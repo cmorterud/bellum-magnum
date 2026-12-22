@@ -137,16 +137,6 @@ export class FrameProfile {
     const device = this.app.graphicsDevice as Device,
       gl = device.gl;
     const debug = gl?.getExtension("WEBGL_debug_renderer_info");
-    // WebGPU names its adapter instead; the log then shows which API really drew.
-    const adapter = (device as unknown as { gpuAdapter?: { info?: { vendor?: string; architecture?: string } } }).gpuAdapter?.info;
-    if (device.isWebGPU)
-      return {
-        renderer: `WebGPU (${[adapter?.vendor, adapter?.architecture].filter(Boolean).join(" ") || "unnamed adapter"})`,
-        gpuTimerQueries: false,
-        canvas: [device.width, device.height],
-        devicePixelRatio: window.devicePixelRatio,
-        maxPixelRatio: device.maxPixelRatio,
-      };
     return {
       vendor: debug ? gl!.getParameter(debug.UNMASKED_VENDOR_WEBGL) : gl?.getParameter(gl.VENDOR),
       renderer: debug ? gl!.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER),

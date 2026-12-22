@@ -14,15 +14,20 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 | `tests` (4 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused |
 | `coop-browser` (Fort Vaux and Ypres) | yes: two browsers play a local co-op round on the build, in parallel jobs after it | — |
 | `render` (every map, `render-maps.yml`) | yes, fast: the same checks on few pixels at low quality, in 5 jobs. Full size with the `render-maps` label | yes, full size, unless **Deploy now** |
-| `checks-passed` (the required check) | build, tests, playable check, co-op rounds and map checks | everything above |
+| `speed` (**Simulation speed against main**) | yes: the same battles on the PR and on main, side by side on one machine | — |
+| `checks-passed` (the required check) | build, tests, playable check, co-op rounds, map checks and speed | everything above |
 | `publish` (**Deploy to Cloudflare**) | — | Records the build as live on `pages-content`, then one `wrangler deploy` ships the site (as static assets) and the co-op Worker from the same commit to `https://bellummagnum.com/`. |
 | `live-check` (**Live site test (solo)**) | — | Hashes every published asset and plays Railhead on the live site, as soon as Cloudflare serves it. |
 | `live-coop` (**Live site test (co-op)**) | — | Right after the deploy, the host raises a squad on the live co-op page (Raise squad, with Open squad switched off so it stays off the public list) and the guest joins by its invite link; both must see each other in the round. Skipped with a notice while `COOP_SQUADS` is off. Fails on a "different game version". |
 | `release` | — | Tags and releases `vYYYY.MM.DD.N` on the deployed commit once both live tests pass, with notes from the PRs merged since the last one. |
 
-PRs deploy nothing: there are no PR previews. Play a PR locally (`npm run dev`) or trust its CI. The fast map checks catch a button, label, minimap marker or control that a change broke; they don't judge how a map looks. Add the `render-maps` label for full-size pictures: it starts a run with them, and so does any push while the label is on. Any other label also starts a fresh run.
+PRs deploy nothing: there are no PR previews. Play a PR locally (`npm run dev`) or trust its CI. The fast map checks catch a button, label, minimap marker or control that a change broke; they don't judge how a map looks. Add the `render-maps` label for full-size pictures: it restarts the PR's run with them (`render-maps-label.yml`), and any push while the label is on draws them too. No label starts a second run of these checks: that hid the first run's `checks-passed` from the merge rule.
 
 Runs are named for what they are: `PR #<n> · <title>`, `Manual run · <branch>` under PR checks; `🚀 Production · <sha>` or `🚀 Deploy now · <sha>` under Production deploy. A production run publishes whenever its commit is newer than what's live, even if main has moved on since, so a burst of merges still ships. It deploys nothing only when the live site already has this commit or a newer one, and its summary says so.
+
+## Speed against main
+
+`tools/speed-compare.mjs` plays three battles (`npm run bench:room`'s) on the PR and on the main it goes into, both at once on the same runner, and compares the simulation's processor time and what each player downloads. It fails past +30% on one battle, +20% over all of them or +15% download, after measuring twice. The run page shows the numbers and which work grew. When a slowdown is worth it, put `slower on purpose: <reason>` on a line of its own in the PR's description and re-run the job. It covers the simulation, not drawing: for that, add the `gpu-profile` label. Locally: `git worktree add ../base origin/main`, link its `node_modules`, `node tools/speed-compare.mjs ../base`.
 
 ## Scheduled checks
 
@@ -43,6 +48,7 @@ Secrets, variables and the one-time Cloudflare and GitHub setup are in [DEPLOY.m
 - The site is at `PAGES_SITE_URL` in `ci.yml` (`https://bellummagnum.com/`), served by the Worker in `worker/wrangler.jsonc`; the build base is `/`. `worker/_headers` lets browsers keep the hashed files in `assets/` for a year. GitHub Pages (source: **GitHub Actions**) only serves the old address's forwarding page.
 - Protect `main` with a ruleset that requires a PR and the `checks-passed` check.
 - Deployment jobs run only for `main` in this repository and never for `pull_request`. Don't add `pull_request_target` triggers.
+- Deploys take turns, but the live tests after them don't. A live test that fails because a newer run deployed meanwhile ends green with the notice "A newer deploy took over", and its run stamps no release. A run overtaken by a merge that changed `.github/workflows` stamps none either, because GitHub refuses that tag. The newer run's release covers both.
 - Re-running only a failed `publish`, `live-check`, `live-coop` or `release` job retries it with the same build.
 - Don't edit `pages-content` by hand. Each publication rewrites it.
 
@@ -50,9 +56,11 @@ Secrets, variables and the one-time Cloudflare and GitHub setup are in [DEPLOY.m
 
 Every `vite build` (local and CI) prints the gzipped size of what a visit
 downloads and fails past the budgets in `tools/bundle-budget-plugin.ts`:
-the website, the whole game, and the game's own code (everything
-but PlayCanvas and the physics engine). The build job's run page shows the
-sizes and the biggest chunks. PlayCanvas and the physics engine are chunks
+the website; a battle, with the workers it starts; the game's own code in that
+(everything but PlayCanvas and the physics engine); and what is fetched only
+when it is needed. Training, the co-op missions and the review hooks are in the
+last group (`src/loads-later.test.ts` keeps them there). The build job's run
+page shows the sizes and the biggest chunks. PlayCanvas and the physics engine are chunks
 of their own, named by content, so after a deploy returning players fetch
 only the game's own code again (assets are cached a year, `worker/_headers`).
 To raise a budget, change it in the same PR and say why; `BUNDLE_BUDGET=off`

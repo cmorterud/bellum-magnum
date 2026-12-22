@@ -1,0 +1,127 @@
+// The page's fixed parts: the HUD's markup, the notices over it and the views drawn into it.
+import { takeAboutGame } from "../about-game";
+import { hudColumns } from "../hud-layout";
+import { TankHitFeedback } from "../tank-hit-feedback";
+import { CombatFeedback } from "../combat-feedback";
+import { CtfAnnouncer } from "../ctf-hud";
+import { KillerPin } from "./killer-pin";
+import { ValourView } from "./valour-view";
+import { SectionView } from "./section-view";
+import { HoldView } from "./hold-view";
+import { FlightHud } from "../flight/hud";
+import { IronView } from "./iron-view";
+import { GasScreen, GasOverlay } from "../gas-ui";
+import { OffensiveNotices } from "../offensive-hud";
+import { ReinforcementNotices } from "../reinforcement-hud";
+import { Minimap } from "../minimap";
+import { ScopeSight } from "./scope-sight";
+import { FieldGlassesView } from "./field-glasses-view";
+
+export const root = document.querySelector<HTMLDivElement>("#ui")!;
+// The static about article leaves the page before the HUD replaces the loading card.
+takeAboutGame();
+root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav><section class="hud-news"></section></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div class="hud-under"><div class="hud-feedback"><div id="tank-hit"></div></div><div class="hud-prompts"><div id="capture"></div></div></div><footer><div id="health"></div><div class="hud-foot"><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div></div><div class="hud-corner"><div id="ammo"></div></div></footer><div id="suppression"></div><div id="charge-vignette"></div><div id="death-veil"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
+export const el = (id: string) => document.getElementById(id)!;
+export const columns = hudColumns(el("hud"));
+export const tankHits = new TankHitFeedback();
+export const combatFeedback = new CombatFeedback(),
+  combatOverlay = document.createElement("div");
+combatOverlay.id = "combat-feedback";
+el("hud").append(combatOverlay);
+// Assist notices: one persistent live region beside the overlay (src/app/hud.ts).
+export const combatNotices = document.createElement("div");
+combatNotices.className = "combat-notices";
+combatNotices.setAttribute("role", "status");
+columns.corner.prepend(combatNotices);
+export const battleSidebar = document.createElement("aside");
+battleSidebar.className = "battle-sidebar";
+battleSidebar.hidden = true;
+battleSidebar.innerHTML =
+  '<div id="minimap" role="img" aria-label="Battlefield minimap, turned to the way you face"></div><ol id="kill-feed" aria-label="Kill feed"></ol>';
+// Profiling switches (npm run profile -- --ab ...): ?minimap=0 hides the
+// turning minimap, ?minimap=round puts back the round clip-path frame,
+// ?minimap=layer the rotor's own composited layer, ?minimap=nomask drops the
+// frame's mask, ?hud=0
+// hides every page layer over the 3D view. They isolate what the page's own
+// layers cost the frame; normal play never sets them.
+{
+  const look = new URLSearchParams(location.search);
+  if (look.get("minimap") === "0") document.documentElement.classList.add("profile-no-minimap");
+  if (look.get("minimap") === "round") document.documentElement.classList.add("profile-round-minimap");
+  if (look.get("minimap") === "layer") document.documentElement.classList.add("profile-layer-minimap");
+  if (look.get("minimap") === "nomask") document.documentElement.classList.add("profile-nomask-minimap");
+  if (look.get("hud") === "0") document.documentElement.classList.add("profile-no-hud");
+}
+export const killNotice = document.createElement("div");
+killNotice.className = "kill-notice";
+killNotice.setAttribute("role", "status");
+export const boundaryNotice = document.createElement("div");
+boundaryNotice.className = "boundary-warning";
+boundaryNotice.setAttribute("role", "alert");
+// Capture the flag's announcer line, across the upper middle of the screen.
+export const flagNotice = document.createElement("div");
+flagNotice.className = "ctf-announcer";
+flagNotice.setAttribute("role", "status");
+export const ctfAnnouncer = new CtfAnnouncer();
+export const reinforcementNotice = document.createElement("div");
+reinforcementNotice.className = "reinforcement-notice";
+reinforcementNotice.setAttribute("role", "status");
+export const reinforcementTallyBox = document.createElement("section");
+reinforcementTallyBox.className = "reinforcement-box";
+export const spectateLabel = document.createElement("div");
+spectateLabel.className = "spectate-label";
+spectateLabel.setAttribute("role", "status");
+// Where the round that killed you came from.
+export const killerPin = new KillerPin(el("hud"));
+export const valourView = new ValourView(el("hud"), columns);
+export const sectionView = new SectionView(el("hud"));
+export const holdView = new HoldView(el("hud"), columns.foot);
+export const flightHud = new FlightHud(el("hud"), columns);
+export const ironView = new IronView(el("hud"));
+export const gasWarning = document.createElement("div");
+gasWarning.className = "field-notice gas-warning";
+gasWarning.setAttribute("role", "status");
+export const emptyFlameNotice = document.createElement("div");
+emptyFlameNotice.className = "field-notice flame-warning";
+emptyFlameNotice.setAttribute("role", "status");
+// The periscope rifle's mirror shot away.
+export const periscopeNotice = document.createElement("div");
+periscopeNotice.className = "periscope-notice";
+periscopeNotice.setAttribute("role", "status");
+// Each life's name and unit, shown for five seconds of match time as it deploys.
+export const identityNotice = document.createElement("div");
+identityNotice.className = "identity-notice";
+identityNotice.setAttribute("role", "status");
+// The banner for the guns, and the line for what is called out (src/app/hud.ts).
+const artilleryBanner = document.createElement("div");
+artilleryBanner.id = "artillery-banner";
+artilleryBanner.hidden = true;
+const artilleryStatus = document.createElement("div");
+artilleryStatus.id = "artillery-status";
+el("hud").append(battleSidebar);
+columns.feedback.prepend(killNotice);
+columns.prompts.append(periscopeNotice, artilleryStatus);
+columns.foot.append(spectateLabel);
+// Most urgent first: the column shows only the first two it has.
+columns.news.append(boundaryNotice, gasWarning, reinforcementNotice, flagNotice, artilleryBanner, emptyFlameNotice, identityNotice);
+export const gasScreen = new GasScreen(el("hud")),
+  minimapGas = new GasOverlay(),
+  tacticalGas = new GasOverlay();
+export const offensiveNotices = new OffensiveNotices();
+export const reinforcementNotices = new ReinforcementNotices();
+export const minimap = new Minimap(el("minimap")),
+  killFeed = el("kill-feed");
+// The closing vignette and next breath of a player's bayonet charge.
+export const chargeVignette = el("charge-vignette");
+// The marksman's telescope: the sight picture and the rifle's wander and breath.
+export const scopeSight = new ScopeSight(el("hud"));
+// Field glasses (src/field-glasses.ts): their own key (N) raises and lowers them; Q is only the map.
+export const glassesView = new FieldGlassesView(el("hud"));
+el("reticle").after(scopeSight.root);
+// The player's own death (src/death-sequence.ts): the canvas loses colour and
+// focus, a veil closes in from the edges, the heart slows and stops.
+export const deathVeil = el("death-veil");
+export const soundCueLayer = document.createElement("div");
+soundCueLayer.id = "sound-cues";
+soundCueLayer.setAttribute("aria-hidden", "true");
+el("hud").append(soundCueLayer);

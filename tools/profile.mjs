@@ -36,8 +36,10 @@
 //                      simworker=0 (simulation on the page thread), msaa=1, ssao=0, shadows=0,
 //                      cascades=1..3, pcf=1|3|5, shadowres=1024, pixels=50 (3D canvas at a fixed percent of CSS pixels),
 //                      gpuhide=soldiers,terrain,scenery,transparent,sky,all (groups left out of the scene pass),
-//                      gpu=webgpu (WebGPU instead of WebGL 2; no GPU times)
-//   --uncapped         turn off vsync and the frame-rate limit, to see headroom past the display rate
+//   --uncapped         every limit off, to see what a frame really costs: vsync, Chrome's frame-rate
+//                      limit, the game's even pace (pace=0) and its automatic resolution (dynres=0:
+//                      a fixed 1x canvas). Give it with --ab, or a variant's saving is spent on
+//                      waiting for the pace or on a sharper picture and does not show
 //   --compare <dir|summary.json>   add a before/after table against an earlier run
 //   --no-build         reuse dist-profile/ from the last run
 //   --rush             click Begin the moment it is enabled, before the briefing's
@@ -691,6 +693,7 @@ async function run(s) {
     record: "1",
     duration: String(Math.max(600, seconds + 60)),
     ...(s.teamSize ? { teamSize: String(s.teamSize) } : {}),
+    ...(uncapped ? { pace: "0", dynres: "0" } : {}),
     ...extraQuery,
     ...(s.query ?? {}),
   });
@@ -751,6 +754,20 @@ async function run(s) {
     .map((r) => ({ atSecond: r1((r[c.t] - t0) / 1000), tick: r[c.tick], frameMs: r1(r[c.intervalMs]) }))
     .sort((a, b) => b.frameMs - a.frameMs)
     .slice(0, 8);
+  // What the game's own code spent each of them on. The rest of a long frame
+  // went to the browser, the graphics driver or another thread.
+  for (const stall of stalls) {
+    const slow = (perf.slowFrames ?? []).find((f) => Math.abs(f.frameMs - stall.frameMs) < 0.2 && Math.abs(f.tick - stall.tick) < 10);
+    if (!slow) continue;
+    stall.phases = Object.fromEntries(
+      Object.entries(slow.phases)
+        .filter(([, ms]) => ms >= 3)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([name, ms]) => [name, r1(ms)]),
+    );
+    stall.counts = Object.fromEntries(Object.entries(slow.counts).filter(([, n]) => n));
+  }
   const linked = play.length ? play.at(-1)[c.shadersLinked] - play[0][c.shadersLinked] : 0;
   const stages = Object.fromEntries(
     Object.entries(perf.stages ?? {}).map(([k, v]) => [k, { mean: r1(v.averageMs), p95: r1(v.p95Ms), max: r1(v.maxMs) }]),
@@ -838,7 +855,7 @@ function markdown(results, before) {
     `# Bellum Magnum performance profile`,
     ``,
     `${system.when.slice(0, 16).replace("T", " ")} UTC · ${system.chrome} · ${system.os} · ${system.cpu} (${system.cores} cores, ${system.memoryGB} GB)${commit ? ` · commit ${commit.slice(0, 7)}` : ""}`,
-    `GPU: ${results[0]?.webgl.renderer ?? "?"} · timer queries: ${results[0]?.webgl.gpuTimerQueries ? "yes" : "no (GPU ms unavailable; see trace)"} · canvas ${results[0]?.webgl.canvas?.join("×")} at DPR ${results[0]?.webgl.devicePixelRatio} · quality ${quality}${uncapped ? " · vsync off" : ""}${headless ? " · HEADLESS SOFTWARE GPU: numbers are not real" : ""}`,
+    `GPU: ${results[0]?.webgl.renderer ?? "?"} · timer queries: ${results[0]?.webgl.gpuTimerQueries ? "yes" : "no (GPU ms unavailable; see trace)"} · canvas ${results[0]?.webgl.canvas?.join("×")} at DPR ${results[0]?.webgl.devicePixelRatio} · quality ${quality}${uncapped ? " · uncapped (no vsync, even pace or automatic resolution unless a query sets them)" : ""}${headless ? " · HEADLESS SOFTWARE GPU: numbers are not real" : ""}`,
     ``,
     `| Scenario | FPS | Frame ms p50 / p95 / p99 / max | Uneven | >16.7 ms | >33 ms | GPU ms p50 / p95 | Draw calls avg (max) | Triangles avg | Load to Begin | Limiter |`,
     `|---|---|---|---|---|---|---|---|---|---|---|`,
@@ -933,6 +950,15 @@ function markdown(results, before) {
     L.push(
       "",
       `Worst frames: ${r.worstFrames.map((f) => `${f.frameMs} ms at ${f.atSecond} s`).join(", ")}.`,
+      ...r.worstFrames
+        .filter((f) => f.phases)
+        .map((f) => {
+          const list = (o) =>
+            Object.entries(o)
+              .map(([k, v]) => `${k} ${v}`)
+              .join(", ");
+          return `- ${f.frameMs} ms at ${f.atSecond} s, game CPU ms: ${list(f.phases) || "under 3 each"}${Object.keys(f.counts).length ? ` (${list(f.counts)})` : ""}`;
+        }),
       `Load: Begin ready after ${(r.load.beginReadyMs / 1000).toFixed(1)} s${r.load.warmUpDoneMs ? `, warm-up done at ${(r.load.warmUpDoneMs / 1000).toFixed(1)} s` : rush ? " (--rush: Begin clicked before the warm-up)" : ""} with ${r.load.longTasks} long tasks (${r.load.longTaskMs} ms total, longest ${r.load.longestTaskMs} ms); Begin to first tick ${fmt(r.load.clickToFirstTickMs)} ms.`,
       `Shaders linked during play: ${r.shaderPrograms.linkedDuringPlay} (${r.shaderPrograms.compileMs} ms)${
         r.shaderPrograms.createdDuringPlay.length

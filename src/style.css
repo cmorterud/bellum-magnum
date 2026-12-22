@@ -74,7 +74,7 @@
 .coop-invite {margin:0 0 12px;}
 .coop-invite input {box-sizing:border-box;width:min(100%,400px);margin:6px auto;background:#182120;border:1px solid #73867c;color:#e0e8e1;padding:6px 8px;font:inherit;}
 .coop-invite [role="status"] {display:block;font-size:13px;}
-/* Who is in the squad (src/coop/squad-roster.ts) and the leader's next-battle pick. */
+/* Who is in the squad (src/coop/muster.ts) and the leader's next-battle pick. */
 .squad-roster, .coop-next {box-sizing:border-box;width:min(100%,520px);margin:10px auto 14px;padding:10px 14px;background:#121b1acc;border:1px solid #3f524b;border-radius:4px;text-align:left;}
 .squad-roster h3, .coop-next h3 {margin:0 0 6px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#aabbb5;}
 .squad-roster ul {list-style:none;margin:0;padding:0;display:grid;gap:5px;}
@@ -712,6 +712,15 @@ a.headquarters-link:hover { background: #3f5856; }
 .objective.active.blue .pin { background: #64bdd6; }
 .objective.active.red .pin { background: #e38e77; }
 .objective.active.contested .pin { background: #efd07b; }
+/* Controls, "Mark flags by shape as well as colour": to some colour-blind eyes an enemy flag's
+   red is close to a neutral flag's buff, so the enemy's are square with a bar and contested ones dashed. */
+.team-shapes :is(.minimap-flag[data-state="red"], .objective.active.red .pin) { border-radius: 0; background-image: linear-gradient(#132222, #132222); background-size: 100% 18%; background-position: 0 100%; background-repeat: no-repeat; }
+.team-shapes .objective.active.red .pin::after { border-radius: 0; }
+.team-shapes .minimap-flag[data-state="contested"] { outline: 2px dashed #efd07b; outline-offset: 1px; }
+.team-shapes .objective.active.contested .pin { border-style: dashed; border-color: #132222; }
+.team-shapes .sector.red { border-width: 1px 1px 4px; }
+.team-shapes .sector.contested { border-style: dashed; }
+.team-shapes .objective.red:not(.active) { outline: 2px solid currentColor; outline-offset: 1px; }
 .objective.active .pin::after { content: ""; position: absolute; inset: -2px; border: 2px solid #ede5c8; border-radius: 50%; animation: objective-pulse 1.6s ease-out infinite; }
 .objective.active small { font-size: 10px; font-weight: 700; color: #ede5c8; }
 .objective.active.contested small { color: #efd07b; }
@@ -924,24 +933,6 @@ a.headquarters-link:hover { background: #3f5856; }
   margin-top: 4px;
   font-size: 9px;
 }
-.pause-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-.pause-actions .secondary:disabled { opacity: .45; cursor: default; }
-.pause-actions .secondary:hover {
-  color: #1c302e;
-}
-.pause-map-picker > p {
-  margin: 0;
-  font-size: 12px;
-  color: #b4c2bc;
-}
-.pause-map-picker :is(.map-choice, .mode-choice) {
-  margin-top: 8px;
-}
-
 #artillery-status {
   text-align: center;
   color: #f4ce86;
@@ -970,6 +961,8 @@ a.headquarters-link:hover { background: #3f5856; }
 }
 /* Two pieces of news at once; what is less urgent waits its turn. */
 .hud-news > :nth-child(n + 3 of :not(:empty, [hidden])) { display: none; }
+/* Under other news your name card is only the name: the whole card would reach the crosshair. */
+.hud-news > :not(:empty, [hidden]) ~ .identity-notice > :not(strong) { display: none; }
 .hud-under {
   position: absolute;
   z-index: 4;
@@ -1284,6 +1277,19 @@ a.headquarters-link:hover { background: #3f5856; }
 .keyboard-key kbd { font-size: 14px; font-weight: 700; }
 .keyboard-key small { font-size: 10px; line-height: 1.05; letter-spacing: normal; overflow-wrap: normal; }
 .controls-binding-status { min-height: 1.25em; margin: 6px 0 0; color: #eee0b0; font-size: 13px; }
+.controls-pad { margin-top: 14px; padding: 12px; border: 1px solid #627773; border-radius: 6px; background: #142222; }
+.controls-pad h3 { margin: 0 0 6px; font-size: 14px; color: #e3d39e; }
+.pad-found { margin: 0 0 10px; color: #d8e0de; font-size: 13px; line-height: 1.5; }
+.pad-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px; }
+.controls-pad .pad-actions button { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0; padding: 5px 8px; border: 1px solid #4f6460; border-radius: 4px; background: #233636; color: #d8e0de; font-size: 13px; line-height: 1.25; letter-spacing: normal; text-align: left; text-transform: none; }
+.controls-pad .pad-actions button:hover { background: #2d4444; }
+.controls-pad .pad-actions button.waiting { border-color: #f3d49a; box-shadow: inset 0 0 0 1px #f3d49a; }
+.pad-actions kbd { flex: none; min-width: 34px; padding: 3px 6px; border-radius: 4px; background: #e3d39e; color: #202b28; font: 700 12px/1.3 inherit; font-family: inherit; text-align: center; white-space: nowrap; }
+.pad-options > label { display: block; margin: 10px 0; }
+.pad-options small { display: block; margin: 4px 0 0 24px; color: #b8c4c0; font-size: 12px; line-height: 1.4; }
+/* With a controller in hand the control in focus is always marked, and the battlefield has no cursor. */
+.pad-input :is(a, button, input, select, textarea, summary, [role="tab"]):focus, .pad-input label:has(input:focus) { outline: 3px solid #f3d49a; outline-offset: 2px; }
+.pad-input #game { cursor: none; }
 .controls-mechanics h3 { margin: 12px 0 10px; color: #e3d39e; }
 .mechanic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; }
 .mechanic-grid article { padding: 12px; border: 1px solid #526460; background: #172626; }
@@ -1753,7 +1759,7 @@ b.behind, span.behind { color: #e0907e; }
 }
 .death-card { opacity: var(--death-card, 1); }
 
-/* Profiling switches (src/main.ts): what the page's layers over the 3D view cost. */
+/* Profiling switches (src/app/page-shell.ts): what the page's layers over the 3D view cost. */
 .profile-no-minimap #minimap { display: none !important; }
 .profile-round-minimap #minimap { border-radius: 50%; clip-path: circle(50%); }
 .profile-nomask-minimap #minimap { -webkit-mask-image: none; mask-image: none; }
@@ -1832,20 +1838,9 @@ b.behind, span.behind { color: #e0907e; }
 .kit-toggle.worn {background:#c8ba8a2a; color:#efe3c8; border-color:#d9b864aa;}
 .kit-toggle:hover, .kit-toggle:focus-visible {border-color:#d9b864;}
 .service-entry li.new-kit b {color:#e8cf86;}
-/* Public battles: report a player from the pause menu (src/coop/fair-play.ts reportListHTML). */
-.report-players {margin:10px 0;text-align:left;}
-.report-players summary {cursor:pointer;font-weight:700;}
-.report-players p {font-size:12px;opacity:.8;margin:6px 0;}
-.report-players ul {list-style:none;margin:0;padding:0;max-height:180px;overflow:auto;}
-.report-players li {display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #ffffff1a;}
-.report-players .report-name {flex:1 1 140px;}
-.report-players .report-name small {opacity:.7;}
-.report-players button.report-button {width:auto;margin:0;padding:3px 8px;font-size:12px;}
-.report-players .report-done {font-size:12px;opacity:.75;}
-
 /* Legible HUD (accessibility, WCAG 1.4.3/1.4.4 in spirit). Small HUD text gets a
    dark halo so it reads over a bright sky, and the HUD text size setting
-   (Controls; --hud-scale on #ui, set in main.ts) enlarges the HUD's panels.
+   (Controls; --hud-scale on #ui, set in src/app/controls.ts) enlarges the HUD's panels.
    zoom scales a panel with its own offsets; world-placed labels use scale so
    their projected positions stay put. */
 #hud > header .hint, #hud > header .brand span, #hud > footer #health, #hud > footer #ammo, #hud nav, .objective, .death-card, .assist-notice {
@@ -1987,3 +1982,51 @@ b.behind, span.behind { color: #e0907e; }
 .mission-stars .won b { color: #efd07b; }
 .mission-stars .now { background: #efd07b22; }
 .mission-return { margin-bottom: 12px; }
+
+/* In an aeroplane (src/flight/hud.ts): the crew has its own marks and dials. */
+.flying #reticle, .flying #spread-ring, .flying :is(#health, #ammo, .controls, .combat-notices), .flying .battle-sidebar, .flying #capture, .flying #artillery-status, .flying #labels, .flying #hit, .flying .coop-mate { display: none !important; }
+#flight-hud { position: absolute; inset: 0; pointer-events: none; color: #ede5c8; text-shadow: 0 1px 3px #000c; font-variant-numeric: tabular-nums; }
+#flight-hud [hidden], :is(.fl-dials, .fl-guns, .fl-prompt, .fl-hints)[hidden], .fl-prompt [hidden] { display: none !important; }
+.fl-dials, .fl-guns, .fl-prompt, .fl-hints { color: #ede5c8; text-shadow: 0 1px 3px #000c; font-variant-numeric: tabular-nums; }
+:is(.fl-dials, .fl-guns) strong { display: inline; font-weight: 700; }
+#flight-hud > .fl-aim, .fl-nose, .fl-bomb, .fl-lead, .fl-pin { position: absolute; left: 0; top: 0; will-change: transform; }
+.fl-aim::before { content: ""; position: absolute; left: -15px; top: -15px; width: 28px; height: 28px; border: 1.5px solid #ede5c8; border-radius: 50%; opacity: 0.9; }
+.fl-aim::after { content: ""; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; background: #ede5c8; border-radius: 50%; }
+.fl-aim.gunner::before { left: -23px; top: -23px; width: 44px; height: 44px; border-width: 1px; opacity: 0.55; }
+.fl-nose::before { content: ""; position: absolute; left: -11px; top: -1px; width: 22px; height: 2px; background: #efd07b; box-shadow: 0 0 3px #000; }
+.fl-nose::after { content: ""; position: absolute; left: -1px; top: -11px; width: 2px; height: 22px; background: #efd07b; box-shadow: 0 0 3px #000; }
+.fl-lead::before { content: ""; position: absolute; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid #e8654c; border-radius: 50%; box-shadow: 0 0 4px #000a; }
+.fl-bomb::before { content: ""; position: absolute; left: -20px; top: -11px; width: 38px; height: 20px; border: 2px dashed #efd07b; border-radius: 50%; }
+.fl-bomb::after { content: ""; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; background: #efd07b; border-radius: 50%; }
+.fl-pin b, .fl-pin small { position: absolute; left: 0; padding: 1px 6px; background: #101a1a99; transform: translateX(-50%); white-space: nowrap; font-size: 11px; letter-spacing: 0.8px; }
+.fl-pin b { top: -42px; }
+.fl-pin small { top: -26px; font-size: 10px; }
+.fl-pin i { position: absolute; left: -6px; top: -8px; border: 6px solid transparent; border-top: 8px solid currentColor; border-bottom: 0; }
+.fl-pin.away i { left: -9px; top: -11px; border: 9px solid transparent; border-bottom: 15px solid currentColor; border-top: 0; }
+.fl-pin.close b, .fl-pin.close small { display: none; }
+.fl-pin.job { color: #efd07b; }
+.fl-pin.enemy { color: #f0806a; }
+.fl-pin.own { color: #8fd0e2; }
+.fl-dials { flex-shrink: 0; display: grid; grid-template-columns: auto auto; gap: 8px 22px; padding: 12px 16px; background: #101a1ab8; }
+.fl-dials small, .fl-guns small { display: block; font-size: 10px; font-weight: 700; letter-spacing: 1px; opacity: 0.8; }
+.fl-dials strong { font-size: 26px; line-height: 1; }
+.fl-dials em { margin-left: 4px; font-size: 11px; font-style: normal; opacity: 0.75; }
+.fl-bar i { display: block; width: 104px; height: 7px; margin-top: 5px; background: #ede5c82e; }
+.fl-bar u { display: block; height: 100%; background: #ede5c8; }
+.fl-bar.state u { background: #8fd0e2; }
+.fl-dials .bad { color: #f0806a; }
+.fl-bar.bad u { background: #f0806a; }
+.fl-guns { display: flex; gap: 24px; padding: 12px 16px; background: #101a1ab8; text-align: right; }
+.fl-guns strong { font-size: 30px; line-height: 1; }
+.fl-guns em { font-size: 14px; font-style: normal; opacity: 0.75; }
+.fl-prompt { padding: 9px 18px; background: #101a1ad9; text-align: center; white-space: nowrap; font-size: 14px; letter-spacing: 0.6px; }
+.match .fl-prompt b { color: inherit; font-size: inherit; line-height: 1.25; letter-spacing: inherit; }
+.fl-prompt.urgent { background: #7a2417e6; }
+.fl-prompt i { display: block; height: 5px; margin-top: 7px; background: #ede5c82e; }
+.fl-prompt u { display: block; height: 100%; background: #efd07b; }
+.fl-hints { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; max-width: 620px; font-size: 11px; letter-spacing: 0.5px; }
+.fl-hints b { color: #efd07b; }
+.fl-hurt { position: absolute; inset: 0; box-shadow: inset 0 0 160px 30px #a0261acc; opacity: 0; }
+.hud-compact .fl-hints { display: none; }
+.hud-compact :is(.fl-dials, .fl-guns) { padding: 8px 12px; }
+.hud-compact .fl-dials { gap: 4px 14px; }

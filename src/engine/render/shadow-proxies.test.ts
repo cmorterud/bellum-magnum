@@ -1,9 +1,10 @@
 import { test, expect } from "vitest";
 import * as pc from "playcanvas";
 import { installShadowProxies, mergeableCaster } from "./shadow-proxies";
+import { cameraOver, drawnBy, multiDrawDevice, stillCasters } from "./still-casters.fixture";
 
 function world() {
-  const device = new pc.NullGraphicsDevice(),
+  const device = multiDrawDevice(),
     root = new pc.Entity("world"),
     scene = new pc.Scene(device);
   scene.layers = new pc.LayerComposition();
@@ -45,31 +46,32 @@ test("a static group's opaque batches cast through one merged depth mesh, built 
   expect(drawn.every((m) => m.castShadow)).toBe(true);
   w.batcher.updateAll();
   expect(drawn.every((m) => !m.castShadow)).toBe(true);
-  const proxies = casters(w.layer).filter((m) => m.node?.name === "shadow proxy");
+  const proxies = stillCasters(w.layer);
   expect(proxies).toHaveLength(1);
   expect(stats).toEqual({ groups: 1, proxies: 1 });
   const proxy = proxies[0];
   // Not drawn in the view: only a shadow caster.
   expect(w.layer.meshInstances.includes(proxy)).toBe(false);
-  const box = w.mesh.indexBuffer[0].numIndices;
-  expect(proxy.mesh!.primitive[0].count).toBe(box * 3);
   // World-space corners: the three boxes span x 0.5..5.5 at z 3.
-  const p: number[] = [];
-  proxy.mesh!.getPositions(p);
-  const xs = p.filter((_, i) => i % 3 === 0),
-    zs = p.filter((_, i) => i % 3 === 2);
+  const { corners } = drawnBy(proxy, cameraOver(100)),
+    xs = corners.map((c) => c[0]),
+    zs = corners.map((c) => c[2]);
+  expect(corners).toHaveLength(w.mesh.indexBuffer[0].numIndices * 3);
   expect(Math.min(...xs)).toBeCloseTo(0.5);
   expect(Math.max(...xs)).toBeCloseTo(5.5);
   expect(Math.min(...zs)).toBeCloseTo(2.5);
   expect(proxy.aabb.getMax().x).toBeCloseTo(5.5);
-  // Regenerating drops the proxy at once; the new batches cast until the next update.
+  // Made again, the new batches cast until the next update, and so does the
+  // last proxy: a batch kept from before (kept-batches.ts) has no other shadow.
   w.batcher.generate([w.group]);
-  expect(casters(w.layer).some((m) => m === proxy)).toBe(false);
+  expect(casters(w.layer)).toContain(proxy);
   expect(batches(w.batcher, w.group).every((b) => b.meshInstance.castShadow)).toBe(true);
   w.batcher.updateAll();
-  expect(casters(w.layer).filter((m) => m.node?.name === "shadow proxy")).toHaveLength(1);
+  const renewed = stillCasters(w.layer);
+  expect(renewed).toHaveLength(1);
+  expect(drawnBy(renewed[0], cameraOver(100)).corners).toHaveLength(corners.length);
   w.batcher.removeGroup(w.group);
-  expect(casters(w.layer).filter((m) => m.node?.name === "shadow proxy")).toHaveLength(0);
+  expect(stillCasters(w.layer)).toHaveLength(0);
 });
 
 test("alpha-tested, blended and vertex-chunk materials keep their own casters", () => {

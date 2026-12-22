@@ -16,14 +16,16 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Capture-the-flag carriers hold the flag in both hands: no weapon and no tank. They may ride home in the patrol car.
 - All infantry-carried weapons share one muzzle velocity; pistols are slower.
 - Fun and immersion come before strict history. Don't tune bot matches to exact parity; avoid lopsided results.
+- Every soldier wears a trench cloak, cut and dyed for his army (`src/cloak-look.ts`). It takes the place of his pack.
 - Lettering looks like memorial capitals, not military stencils.
+- Every map is printed as a 1910s lithograph poster, from one set of inks. [docs/ART_STYLE.md](docs/ART_STYLE.md) says how, and what a new map or model needs.
 - Freezes and hitches are the worst thing for the game. No long job runs on the page or in one server tick: slice it (`src/engine/sliced-work.ts`) or move it to a worker.
 
 ## Code rules
 
 - Bots and shared code never compare a battlefield's id; ask `mapTraits(map)`. `npm run check:map-ids`.
 - Layers import downwards only. `npm run check:deps`; never regenerate its baseline to let a new cycle in.
-- New work goes into the system it belongs to, not into `src/main.ts`, the `Renderer` class or the `Game` class.
+- New work goes into the system it belongs to, not into `src/main.ts`, the `Renderer` class or the `Game` class. The page is `src/app/`, one concern a file (ARCHITECTURE.md). `npm run check:file-size` stops files growing past their limit: move a part out before raising a number.
 - Anything that changes what co-op clients and the room must agree on (the wire or the movement rules) bumps `coopProtocol` in `src/coop/protocol.ts`. If another PR took the number first, take the next one when you merge.
 - Players step 60 times a second and bots 30. Never test `x === g.tick` for something a player does; his shot can fall on the half tick. New `Soldier`, `Command` or `Box` fields go in `src/sim/soldier-shape.ts`, `idle()` and `src/box-shape.ts`.
 - Anything stored in the browser goes through `src/save-store.ts`, and [the privacy page](privacy/index.html) must stay true.

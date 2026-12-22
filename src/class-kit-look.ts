@@ -2,7 +2,7 @@
 // sniper, a gunner or a sapper reads as one across a field before his gun
 // does. Parts are in the same upper-body/hip space as the army kit and merge
 // into the same meshes: triangles, never draw calls.
-import type { KitFaction, KitPart } from "./soldier-kit";
+import { chestStrap, type KitFaction, type KitPart } from "./soldier-kit";
 import type { SoldierClass } from "./soldier-classes";
 
 type P3 = [number, number, number];
@@ -64,7 +64,7 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
         parent: "hips",
         small: true,
       },
-      roll("grenade bag strap", [0.17, 0.52, -0.13], [-0.22, 0.02, -0.2], 0.05, "#9a8f66"),
+      chestStrap("grenade bag strap", 0.17, [-0.22, 0.02], 0.05, "#9a8f66", 0.006),
     ];
   if (cls === "gunner")
     // A steel box of belted or panned rounds on the right hip and the leather
@@ -80,7 +80,7 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
         parent: "hips",
         small: true,
       },
-      roll("ammunition canister strap", [-0.16, 0.5, -0.13], [0.23, 0.02, -0.17], 0.042, "#6d6247"),
+      chestStrap("ammunition canister strap", -0.16, [0.23, 0.02], 0.042, "#6d6247", 0.006),
       // A belt of brass rounds over the other shoulder: the gunner's mark at any range.
       roll("ammunition belt cartridge", [0.17, 0.52, -0.175], [-0.22, 0.03, -0.205], 0.06, "#b08d48"),
       roll("ammunition belt cartridge", [0.15, 0.52, 0.17], [-0.22, 0.03, 0.2], 0.06, "#b08d48"),
@@ -111,7 +111,7 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
         parent: "hips",
         small: true,
       },
-      roll("dressing haversack strap", [-0.17, 0.52, -0.13], [0.22, 0.02, -0.19], 0.045, "#9a9070"),
+      chestStrap("dressing haversack strap", -0.17, [0.22, 0.02], 0.045, "#9a9070", 0.006),
       roll("stretcher pole", [-0.24, -0.05, 0.3], [0.2, 0.75, 0.3], 0.05, "#7a5a36"),
       roll("stretcher pole", [-0.17, -0.08, 0.33], [0.27, 0.72, 0.33], 0.05, "#7a5a36"),
       roll("stretcher canvas", [-0.2, 0.06, 0.32], [0.2, 0.6, 0.32], 0.12, "#a39a7a"),

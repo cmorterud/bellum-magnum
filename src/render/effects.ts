@@ -23,8 +23,7 @@ import {
   nearestFace,
   struckBox,
 } from "../impact-surface";
-import { railheadDressed } from "../railhead-yard";
-import { campSmokePuff, campSmokeRules, trainingCampDressed } from "../training-camp";
+import { campSmokePuff, campSmokeRules } from "../training-camp";
 import { weaponAim } from "../recoil";
 import { scoped } from "../loadouts";
 import { aimBlend } from "../weapon-handling";
@@ -49,7 +48,7 @@ import { impactRules, color, showRifle } from "./shared";
 
 export function drawCampSmoke(self: Renderer, g: RenderScene, alpha: number) {
   const c = self.campSmoke;
-  if (!c || !(trainingCampDressed(self.map) || railheadDressed(self.map))) return;
+  if (!c) return;
   const smoke = self.beginBillboards(c),
     seconds = (self.drawTick(g, alpha) + 1) / 30;
   for (const chimney of c.chimneys)
@@ -411,6 +410,10 @@ export function drawScopeGlints(self: Renderer, g: RenderScene, alpha: number) {
 }
 
 export function effect(self: Renderer, e: Event) {
+  if (e.type === "mission") {
+    if (e.phase === "burst") self.flightView?.burst(e, self.battle().core);
+    return;
+  }
   if (e.type === "flame") {
     const shooter = self.activeGame?.players[e.actor];
     self.fx().flame(e, !!shooter && firstPersonView(shooter, e.actor === self.localPlayerId));

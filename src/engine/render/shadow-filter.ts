@@ -66,53 +66,12 @@ export function nearShadowFilterChunk(engineChunk: string, rules = shadowFilterR
   );
 }
 
-const pcf3WGSL = `
-fn _bmShadowPCF3x3(shadowMap: texture_depth_2d, shadowMapSampler: sampler_comparison, shadowCoord: vec3f, shadowParams: vec3f) -> f32 {
-	let z = shadowCoord.z;
-	let uv = shadowCoord.xy * shadowParams.x;
-	let texel = 1.0 / shadowParams.x;
-	let whole = floor(uv + 0.5);
-	let s = uv.x + 0.5 - whole.x;
-	let t = uv.y + 0.5 - whole.y;
-	let corner = (whole - vec2f(0.5)) * texel;
-	let uw0 = 3.0 - 2.0 * s;
-	let uw1 = 1.0 + 2.0 * s;
-	let vw0 = 3.0 - 2.0 * t;
-	let vw1 = 1.0 + 2.0 * t;
-	let u0 = ((2.0 - s) / uw0 - 1.0) * texel + corner.x;
-	let u1 = (s / uw1 + 1.0) * texel + corner.x;
-	let v0 = ((2.0 - t) / vw0 - 1.0) * texel + corner.y;
-	let v1 = (t / vw1 + 1.0) * texel + corner.y;
-	var sum = uw0 * vw0 * textureSampleCompareLevel(shadowMap, shadowMapSampler, vec2f(u0, v0), z);
-	sum += uw1 * vw0 * textureSampleCompareLevel(shadowMap, shadowMapSampler, vec2f(u1, v0), z);
-	sum += uw0 * vw1 * textureSampleCompareLevel(shadowMap, shadowMapSampler, vec2f(u0, v1), z);
-	sum += uw1 * vw1 * textureSampleCompareLevel(shadowMap, shadowMapSampler, vec2f(u1, v1), z);
-	return sum / 16.0;
-}
-`;
-
-// nearShadowFilterChunk for WebGPU.
-export function nearShadowFilterWGSL(engineChunk: string, rules = shadowFilterRules) {
-  const entry = "\treturn _getShadowPCF5x5(shadowMap, shadowMapSampler, shadowCoord, shadowParams.xyz);",
-    directional = engineChunk.indexOf("fn getShadowPCF5x5("),
-    at = engineChunk.indexOf(entry, directional);
-  // The first call after the directional entry point must be its own.
-  if (directional < 0 || at < 0 || engineChunk.slice(directional, at).includes("}")) return undefined;
-  const choose = `	let bmDepth = 1.0 / pcPosition.w;
-	let bmDither = fract(52.9829189 * fract(dot(pcPosition.xy, vec2f(0.06711056, 0.00583715))));
-	if (bmDepth > ${rules.near.toFixed(1)} + bmDither * ${rules.seam.toFixed(1)}) {
-		return _bmShadowPCF3x3(shadowMap, shadowMapSampler, shadowCoord, shadowParams.xyz);
-	}
-`;
-  return pcf3WGSL + engineChunk.slice(0, at) + choose + engineChunk.slice(at);
-}
-
 // Installs the chunk for every shader the device builds from now on.
 export function installNearShadowFilter(device: pc.GraphicsDevice) {
   const chunks = deviceChunks(device),
-    engine = chunks?.map.get("shadowPCF5PS");
-  const chunk = engine && (chunks!.language === "wgsl" ? nearShadowFilterWGSL(engine) : nearShadowFilterChunk(engine));
+    engine = chunks?.get("shadowPCF5PS"),
+    chunk = engine && nearShadowFilterChunk(engine);
   if (!chunk) return false;
-  chunks!.map.set("shadowPCF5PS", chunk);
+  chunks!.set("shadowPCF5PS", chunk);
   return true;
 }

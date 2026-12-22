@@ -2,6 +2,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { build, defaultClientConditions, defineConfig, type Plugin, type ResolvedConfig } from "vite";
 import { buildVersion } from "./tools/build-version";
+import { bootRetryPlugin } from "./tools/boot-retry-plugin.mjs";
 import { seoPlugin } from "./tools/seo-plugin.mjs";
 import { readDespatches } from "./tools/despatches.mjs";
 import { physicsHeapPlugin } from "./tools/physics-heap-plugin";
@@ -90,6 +91,7 @@ export default defineConfig(async () => {
     ...(profileBuild ? { resolve: { conditions: ["profiler", ...defaultClientConditions] } } : {}),
     plugins: [
       seoPlugin(),
+      bootRetryPlugin(),
       physicsHeapPlugin(),
       gameFilesPlugin(),
       mapGuideBuild(define),

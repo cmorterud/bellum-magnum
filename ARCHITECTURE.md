@@ -71,10 +71,11 @@ proves the engine against the game's own maps lives in the `src/` root
 | `render/shadow-proxies.ts`, `render/shadow-filter.ts`, `render/contact-blobs.ts`, `render/cloud-shadow.ts` | shadows |
 | `render/terrain-blocks.ts`, `render/batch-bounds.ts`, `render/billboards.ts`, `render/fx-quads.ts`, `render/wire-lines.ts`, `render/prop-detail.ts` | geometry and draw-call savers |
 | `render/temporal-aa.ts`, `render/ssao-fade.ts`, `render/tone-curve.ts`, `render/eye-adaptation.ts`, `render/post-finish.ts`, `render/dynamic-resolution.ts` | image quality |
-| `render/gpu-api.ts`, `render/shader-chunks.ts` | WebGPU behind `?gpu=webgpu` (WebGL 2 is the default); every custom shader chunk is a GLSL and WGSL pair, change both |
+| `render/shader-chunks.ts` | The device's table of shader chunks (GLSL, WebGL 2), where every custom chunk goes in |
 | `render/visual-work.ts` | presentation jobs on a frame budget |
 | `render/frame-profile.ts`, `render/draw-breakdown.ts` | the `?profile` recorders |
 | `ui/focus-trap.ts` | keyboard focus inside modal layers |
+| `gamepad.ts`, `ui/pad-focus.ts` | reading a game controller; moving the focus through any page with one |
 
 ### Route finding
 
@@ -158,8 +159,10 @@ a method on one renderer (tests do) still catches every call:
 | `materials.ts` | materials, textures, shared meshes |
 | `soldier-build.ts` | soldier rigs and their weapons |
 | `soldier-pose.ts` | per-frame soldier posing, feet, grips |
+| `stance-pose.ts`, `head.ts` | how he stands, kneels and braces (`src/stance.ts`) and where he looks (`src/head-turn.ts`; the head turns in the shader, as it is part of the torso mesh) |
 | `first-person.ts` | the first-person rig and death camera |
 | `casualties.ts` | ragdolls, settled bodies, stretcher bearers |
+| `cloaks.ts` | every soldier's trench cloak, instanced by army; cuts and colours in `src/cloak-look.ts` |
 | `emplacements.ts` | mortars, field guns, emplacements, dropped weapons |
 | `effects.ts` | grenades, smoke, artillery, tracers, impacts, muzzle flash |
 | `frame.ts` | `draw()`, the per-frame loop, and shader warm-up |
@@ -202,26 +205,40 @@ against the game's.
 
 ## The game's page
 
-`src/main.ts` runs a battle: it owns the page's state (the running
-`Game`, the `Renderer`, settings) as module variables, runs the frame loop and handles input. Larger parts live in
-`src/app/` as functions that take a host object:
+`src/main.ts` opens a battle: it shows the briefing, builds the renderer and
+starts the frame loop. The page itself lives in `src/app/`, each file one
+concern, listed here from the bottom up. A file imports only files above it:
 
 | Module | Holds |
 | --- | --- |
-| `review-hooks.ts` | `window.sectorRenderReview` / `sectorCoopReview`, the bridge CI's render review, README filming and co-op checks drive |
+| `page-shell.ts` | the HUD's markup and the views drawn into it |
+| `params.ts` | what the address asks for: co-op rooms, reviews, recordings |
+| `page-map.ts` | the battlefield and mode this page plays |
+| `graphics-choice.ts` | the graphics quality picked, stored or measured |
+| `battle-state.ts` | the battle on screen (`game`, `renderer`, `paused`, `yaw`, ...) |
+| `sounds.ts`, `controls.ts` | sound; keys, settings and control hints |
+| `soldier.ts`, `kit-choice.ts` | the player's name, side and record; kit, difficulty and battlefield |
+| `reports.ts` | play counts, the War Office tally, field reports |
+| `training-page.ts` | the Training Grounds' own panels |
+| `glasses.ts`, `scope.ts`, `valour-hold.ts` | what the player holds or places |
+| `intro.ts`, `solo-worker.ts`, `coop-page.ts` | the match intro; a solo battle in a worker; a co-op room's page |
+| `battle-flow.ts`, `loading.ts` | start, pause, resume; the way in while the battlefield is built |
+| `battle-events.ts` | what each simulation event looks and sounds like |
 | `hud.ts` | the in-match HUD redrawn each frame; passing messages stand in the columns of `src/hud-layout.ts`, checked by `npm run test:hud` |
-| `coop-session.ts` | joining a co-op room, the squad muster, rematch, following the squad |
-| `briefing.ts` | the briefing and pause menus: side, kit, match settings, co-op room |
+| `hud-host.ts`, `coop-host.ts`, `briefing-host.ts` | what `hud.ts`, `coop-session.ts` and `briefing.ts` read and change |
+| `input.ts`, `frame.ts` | keyboard and mouse; the frame loop |
+| `review-hooks.ts`, `combat-review.ts` | the bridge CI's render review, README filming and co-op checks drive |
 
-Each declares the page state it reads and writes as an interface
-(`HudHost`, `BriefingHost`, ...); `src/main.ts` builds that host from its
-variables with getters (and setters for what the module writes). State that
-several parts share lives in small state modules instead, which the parts
-import directly: `src/app/buttons.ts` (`buttons`: held buttons and one-shot
-presses waiting for the next command) and `src/app/coop-state.ts`
-(`coopState`: the co-op connection, seats, notices and what the last snapshot
-said about them). Moving more of `src/main.ts`'s variables into such modules
-shrinks the hosts further.
+A module's variables are read by importing them. Only the module that declares
+one can assign it, so others call its setter (`setPaused(true)`); a search for
+the setter finds every writer. The few functions a lower module needs from a
+higher one go through `page.ts`, which the higher one fills as it loads.
+`hud.ts`, `coop-session.ts`, `briefing.ts` and `review-hooks.ts` take a host
+object instead, which lets their tests run without a page.
+
+`npm run check:file-size` keeps files from growing back: a new file holds at
+most 1,000 lines, and the longer ones have their own number, which only comes
+down.
 
 ## Co-op wire
 

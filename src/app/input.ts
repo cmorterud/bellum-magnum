@@ -1,0 +1,513 @@
+// Keyboard and mouse, and the command they make each tick.
+import { type Command, idle } from "../command";
+import { buttons } from "./buttons";
+import { rideOf } from "../sidecar";
+import { mountedGun, nearbyGun, setsUpKit, placementFor } from "../emplacements";
+import { coopState } from "./coop-state";
+import { wrapTab } from "../engine/ui/focus-trap";
+import { canDropEmptyFlame } from "../flamethrower";
+import { deployOptions, deployPick } from "./hud";
+import { glassesCalls, glassesRules } from "../field-glasses";
+import { mapCallKey } from "../artillery-map";
+import { canOpenBuilding, buildChoices } from "./hold-view";
+import { isSniper, platePlacement } from "../loophole-plate";
+import { saveControls, keyLabel } from "../controls";
+import { saveStore } from "../save-store";
+import { frontLineRules } from "../hud-preset";
+import { kickTarget } from "../kick";
+import { pads } from "../pads";
+import { scoped } from "../loadouts";
+import { PadPlay } from "./pad-play";
+import { el } from "./page-shell";
+import { coopMode, demo } from "./params";
+import { training } from "./page-map";
+import {
+  yaw,
+  pitch,
+  crouchInput,
+  settings,
+  sprintInput,
+  game,
+  preferredFirstPerson,
+  started,
+  trainingDebriefOpen,
+  escapePause,
+  paused,
+  mouseCaptureNeeded,
+  keys,
+  renderer,
+  setPreferredFirstPerson,
+  setChuteLook,
+  setYaw,
+  setLookedAt,
+  setPitch,
+  spectator,
+  setSpectateStep,
+  setMouseCaptureNeeded,
+  setMouseCapturePending,
+  audio,
+} from "./battle-state";
+import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
+import { veterans } from "./soldier";
+import { chosenLoadout } from "./kit-choice";
+import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, glassesKind, setGlassesKind, glassesCall } from "./glasses";
+import { inScope } from "./scope";
+import { openBuilding, holdOwnGun, pressValour, spendValourOn, strafeOrder, placeWork } from "./valour-hold";
+import { intro, skipIntro } from "./intro";
+import { netProfile, saveNetProfile, startNetProfile } from "./coop-page";
+import { resume, pause, start, captureMouse, unpause, mouseCaptureFailed } from "./battle-flow";
+import { hudHost } from "./hud-host";
+
+export function command(): Command {
+  const c = idle();
+  const { x, z } = steer();
+  // toward: a patrol car goes where the camera looks (src/sidecar.ts driveToward).
+  c.drive = { throttle: z, turn: x, toward: yaw };
+  c.x = x * Math.cos(yaw) + z * Math.sin(yaw);
+  c.z = x * Math.sin(yaw) - z * Math.cos(yaw);
+  c.yaw = yaw;
+  c.pitch = pitch;
+  c.crouch = crouchInput.active || crouchInput.prone;
+  c.prone = crouchInput.prone;
+  c.sprint = (settings.toggleSprint ? sprintInput.active : held("sprint")) || !!padPlay?.sprinting;
+  c.fire =
+    !buttons.placingGun &&
+    !buttons.markingStrafe &&
+    !buttons.building &&
+    (buttons.fire ||
+      (buttons.triggerDown &&
+        (game.localPlayer.mountedGun !== undefined ||
+          game.localPlayer.tank !== undefined ||
+          rideOf(game, game.localPlayer)?.seat === "gunner" ||
+          game.localPlayer.weapon === "machineGun" ||
+          game.localPlayer.weapon === "flamethrower"))) &&
+    !tacticalMap.open;
+  c.interact = !tacticalMap.open && (buttons.pendingInteract || held("interact"));
+  buttons.pendingInteract = false;
+  c.deployGun = buttons.kitCommand === "deploy";
+  c.packGun = buttons.kitCommand === "pack";
+  buttons.kitCommand = undefined;
+  c.equip = buttons.pendingEquip;
+  buttons.pendingEquip = undefined;
+  if (coopMode && buttons.coopKitSends > 0) {
+    c.loadout = chosenLoadout;
+    buttons.coopKitSends--;
+  }
+  buttons.fire = false;
+  c.artillery = buttons.pendingArtillery;
+  c.flare = buttons.pendingFlare;
+  c.gasStrike = buttons.pendingGas;
+  c.gasMask = buttons.pendingMask;
+  buttons.pendingArtillery = buttons.pendingFlare = buttons.pendingGas = undefined;
+  buttons.pendingMask = false;
+  c.aim = buttons.aim && !tacticalMap.open;
+  c.firstPerson = preferredFirstPerson;
+  // Glasses at the eyes: no rifle, no sprint, the view from the eyes.
+  if (glasses) {
+    c.fire = c.aim = c.sprint = false;
+    c.firstPerson = true;
+  }
+  c.reload = buttons.reload;
+  // At a field gun, R calls for the other round.
+  const fieldGun = buttons.reload ? mountedGun(game, game.localPlayer) : undefined;
+  if (fieldGun?.field) c.shell = fieldGun.field.shell === "ap" ? "he" : "ap";
+  c.mantle = buttons.mantle;
+  c.grenade = buttons.grenade;
+  c.smoke = buttons.smoke;
+  c.melee = buttons.melee;
+  c.whistle = buttons.whistle && !tacticalMap.open;
+  c.valour = buttons.pendingValour;
+  buttons.pendingValour = undefined;
+  c.build = buttons.pendingBuild;
+  c.callWave = buttons.pendingCallWave;
+  buttons.pendingBuild = undefined;
+  buttons.pendingCallWave = false;
+  c.order = buttons.order && !tacticalMap.open;
+  // His men from the last battle fall in with this one's section (src/section-veterans.ts).
+  if (veterans.length && !training && !game.sections[game.localPlayerId]) c.veterans = veterans;
+  c.kick = buttons.kick && !tacticalMap.open;
+  buttons.melee = buttons.whistle = buttons.order = buttons.kick = false;
+  buttons.reload = false;
+  buttons.mantle = false;
+  buttons.grenade = false;
+  buttons.smoke = false;
+  return c;
+}
+window.addEventListener("keydown", (e) => {
+  if (controlsPanel.key(e)) return;
+  if (
+    started &&
+    intro &&
+    !e.repeat &&
+    !["Escape", "Tab", "F9", "F11", "F12", "MetaLeft", "MetaRight", "AltLeft", "AltRight", "ControlLeft", "ControlRight"].includes(
+      e.code,
+    ) &&
+    skipIntro()
+  ) {
+    e.preventDefault();
+    return;
+  }
+  // A public battle's vote: F1 yes, F2 no, once.
+  if ((e.code === "F1" || e.code === "F2") && coopState.client && coopState.vote?.mine === null) {
+    e.preventDefault();
+    if (!e.repeat && coopState.client.vote(e.code === "F1")) coopState.vote = { ...coopState.vote, mine: e.code === "F1" };
+    return;
+  }
+  if (e.code === "F9" && coopState.client && !e.repeat) {
+    e.preventDefault();
+    if (netProfile?.recording) saveNetProfile("F9");
+    else startNetProfile();
+    return;
+  }
+  if (e.code === "Escape") {
+    if (trainingDebriefOpen) return;
+    const action = escapePause.press(e, {
+      started,
+      playing: started && game.phase === "playing",
+      paused,
+    });
+    if (action === "resume") {
+      e.preventDefault();
+      resume(true);
+    } else if (action === "pause") {
+      pause();
+      document.exitPointerLock();
+    }
+    return;
+  }
+  // The pause menu is modal: Tab cycles through its controls, never out to the page.
+  if (paused && started && e.code === "Tab" && !el("menu").classList.contains("hidden")) {
+    wrapTab(el("menu"), e);
+    return;
+  }
+  if (paused) return;
+  if (Object.values(settings.bindings).includes(e.code)) e.preventDefault();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (
+    training?.free &&
+    isKey("interact", e.code) &&
+    !e.repeat &&
+    !tacticalMap.open &&
+    !canDropEmptyFlame(game, game.localPlayer) &&
+    !mountedGun(game, game.localPlayer) &&
+    !nearbyGun(game, game.localPlayer)
+  ) {
+    const index = training.interaction(game);
+    if (index !== null) {
+      training.select(index);
+      start();
+      return;
+    }
+  }
+  // While down on a map with forward deployment, number keys pick where to deploy.
+  if (game.localPlayer.hp <= 0 && /^Digit[1-9]$/.test(e.code)) {
+    const options = deployOptions(hudHost, game.localPlayer),
+      n = Number(e.code.slice(5)) - 1;
+    if (options.length > 1) {
+      if (!e.repeat && options[n]) deployPick.choice = options[n].id;
+      return;
+    }
+  }
+  if (mouseCaptureNeeded && e.isTrusted && !e.repeat && Object.values(settings.bindings).includes(e.code)) captureMouse();
+  keys.add(e.code);
+  // In the sights the same key holds the breath (src/scope-steady.ts), not sprint.
+  if (isKey("sprint", e.code) && !inScope) sprintInput.press(e.repeat, settings.toggleSprint);
+  if (isKey("crouch", e.code) && game.localPlayer.hp > 0) crouchInput.press(e.repeat);
+  if (isKey("prone", e.code) && game.localPlayer.hp > 0) crouchInput.pressProne(e.repeat);
+  if (isKey("tactical", e.code) && !e.repeat && game.localPlayer.mountedGun === undefined) {
+    buttons.fire =
+      buttons.aim =
+      buttons.grenade =
+      buttons.smoke =
+      buttons.mantle =
+      buttons.melee =
+      buttons.placingGun =
+      buttons.markingStrafe =
+        false;
+    // The map key only ever opens and closes the map; the glasses have their own key.
+    if (glasses) lowerGlasses();
+    tacticalMap.toggle();
+    return;
+  }
+  if (e.code === "Enter" && !e.repeat && training?.basic) {
+    training.basic.skip(game);
+    return;
+  }
+  if (e.code === "Enter" && !e.repeat && game.hold?.phase === "build") {
+    buttons.pendingCallWave = true;
+    return;
+  }
+  if (isKey("glasses", e.code) && !e.repeat) {
+    if (glasses) lowerGlasses();
+    else if (canRaiseGlasses()) {
+      buttons.fire =
+        buttons.aim =
+        buttons.grenade =
+        buttons.smoke =
+        buttons.mantle =
+        buttons.melee =
+        buttons.placingGun =
+        buttons.markingStrafe =
+          false;
+      tacticalMap.close();
+      setGlasses(true);
+      if (!glassesCalls(game.map).includes(glassesKind)) setGlassesKind("shell");
+    }
+    return;
+  }
+  if (tacticalMap.open && e.code === mapCallKey && !e.repeat) tacticalMap.toggleMode();
+  // The mask works with the map open too: gas does not wait.
+  if (isKey("mask", e.code) && !e.repeat && game.localPlayer.hp > 0) buttons.pendingMask = true;
+  if (tacticalMap.open && !isKey("reload", e.code)) return;
+  if (glasses) {
+    // Through the glasses F steps through what can be called; a weapon key lowers them.
+    if (e.code === mapCallKey && !e.repeat) {
+      const calls = glassesCalls(game.map);
+      setGlassesKind(calls[(calls.indexOf(glassesKind) + 1) % calls.length]);
+      return;
+    }
+    if (isKey("primary", e.code) || isKey("sidearm", e.code) || isKey("reload", e.code)) lowerGlasses();
+    else if (!isKey("interact", e.code) && !isKey("view", e.code)) return;
+  }
+  const player = game.localPlayer;
+  if (isKey("interact", e.code) && !e.repeat) buttons.pendingInteract = true;
+  // Between waves in Hold the Line the same key opens the stores, and numbers choose.
+  if (canOpenBuilding(game, player)) {
+    if (isKey("emplace", e.code)) {
+      if (!e.repeat) openBuilding(!buttons.building);
+      return;
+    }
+    if (buttons.building && /^Digit[1-9]$/.test(e.code)) {
+      const kinds = buildChoices(game),
+        n = Number(e.code.slice(5)) - 1;
+      if (kinds[n]) buttons.building = kinds[n];
+      else if (n === kinds.length && holdOwnGun()) {
+        openBuilding(false);
+        if (game.emplacements.has(player.id)) buttons.kitCommand = "pack";
+        else buttons.placingGun = true;
+      }
+      return;
+    }
+  }
+  if (
+    isKey("emplace", e.code) &&
+    !e.repeat &&
+    player.hp > 0 &&
+    setsUpKit(player) &&
+    player.mountedGun === undefined &&
+    !player.emplacementLost
+  ) {
+    if (game.emplacements.has(player.id)) buttons.kitCommand = "pack";
+    else buttons.placingGun = !buttons.placingGun;
+  }
+  // A sniper props up his loophole plate in front of him (src/loophole-plate.ts).
+  if (isKey("emplace", e.code) && !e.repeat && isSniper(player) && !player.plateLaid && platePlacement(game, player).valid)
+    buttons.kitCommand = "deploy";
+  if (isKey("view", e.code) && !e.repeat && renderer.flightView) renderer.flightView.chase = !renderer.flightView.chase;
+  else if (isKey("view", e.code) && !e.repeat) {
+    setPreferredFirstPerson(!preferredFirstPerson);
+    settings.firstPerson = preferredFirstPerson;
+    try {
+      saveControls(settings, saveStore);
+    } catch {
+      /* Session preference remains. */
+    }
+  }
+  if (isKey("primary", e.code) && !e.repeat) buttons.pendingEquip = "primary";
+  if (isKey("sidearm", e.code) && !e.repeat) buttons.pendingEquip = "sidearm";
+  if (isKey("valour", e.code) && !e.repeat) pressValour();
+  if (isKey("order", e.code) && !e.repeat) buttons.order = true;
+  if (isKey("reload", e.code)) {
+    buttons.reload = true;
+    buttons.ammoPeekUntil = performance.now() + frontLineRules.ammoPeekMs;
+  }
+  // From the belly, Space gets up rather than hopping.
+  if (isKey("mantle", e.code) && !e.repeat) {
+    if (crouchInput.prone) crouchInput.rise();
+    else if (game.localPlayer.dash) {
+      // Out of a slide, straight into a hop or a climb.
+      crouchInput.rise();
+      buttons.mantle = true;
+    } else if (steer().z > -0.4 && kickTarget(game, game.localPlayer)) buttons.kick = true;
+    else buttons.mantle = true;
+  }
+  if (isKey("grenade", e.code) && !e.repeat) buttons.grenade = true;
+  if (isKey("smoke", e.code) && !e.repeat) buttons.smoke = true;
+  if (isKey("melee", e.code) && !e.repeat) buttons.melee = true;
+  if (isKey("whistle", e.code) && !e.repeat) buttons.whistle = true;
+  if (coopMode && isKey("salute", e.code) && !e.repeat) buttons.pendingSalute = true;
+  if (coopMode && isKey("rally", e.code) && !e.repeat) buttons.pendingRally = true;
+  if (coopMode && isKey("spot", e.code) && !e.repeat) buttons.pendingSpot = true;
+});
+window.addEventListener("keyup", (e) => {
+  keys.delete(e.code);
+  if (e.code === "Escape") escapePause.release();
+});
+window.addEventListener("mousemove", (e) => {
+  if (paused) return;
+  // Played with a controller, the loose mouse on the desk turns nothing.
+  if (pads.active && document.pointerLockElement !== renderer.canvas) return;
+  if (tacticalMap.open) {
+    tacticalMap.move(e, document.pointerLockElement === renderer.canvas);
+    return;
+  }
+  const sensitivity =
+    (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002) * settings.lookSpeed;
+  setChuteLook(performance.now());
+  setYaw(yaw + e.movementX * sensitivity);
+  if (training?.basic && e.movementX) setLookedAt(performance.now());
+  setPitch(Math.max(-1.1, Math.min(1.1, pitch - e.movementY * sensitivity * (settings.invertY ? -1 : 1))));
+});
+window.addEventListener("mousedown", (e) => {
+  if (paused) return;
+  if (mouseCaptureNeeded && e.isTrusted && !tacticalMap.open && e.target === renderer.canvas) {
+    captureMouse();
+    return;
+  }
+  if (started && intro && e.target === renderer.canvas && skipIntro()) return;
+  if (glasses) {
+    buttons.fire = buttons.aim = false;
+    if (e.button === 0 || e.button === 2) glassesCall(e.button === 0);
+    return;
+  }
+  if (tacticalMap.open) {
+    buttons.fire = buttons.aim = false;
+    if (e.button === 2) tacticalMap.close();
+    if (e.button === 0) {
+      buttons.triggerDown = true;
+      if (document.pointerLockElement === renderer.canvas) tacticalMap.select();
+    }
+    return;
+  }
+  // Waiting to come back, the buttons choose which comrade you watch.
+  if (!training && spectator.ready(game)) {
+    if (e.button === 0 || e.button === 2) setSpectateStep(e.button === 0 ? 1 : -1);
+    return;
+  }
+  if (buttons.markingStrafe) {
+    if (e.button === 0) spendValourOn(strafeOrder());
+    if (e.button === 2) buttons.markingStrafe = false;
+    return;
+  }
+  if (buttons.building) {
+    if (e.button === 0) placeWork();
+    if (e.button === 2) openBuilding(false);
+    return;
+  }
+  if (buttons.placingGun) {
+    if (e.button === 0 && placementFor(game, game.localPlayer, yaw).valid) {
+      buttons.kitCommand = "deploy";
+      buttons.placingGun = false;
+      buttons.fire = buttons.triggerDown = false;
+    }
+    if (e.button === 2) buttons.placingGun = false;
+    return;
+  }
+  if (e.button === 0) {
+    if (!buttons.triggerDown) buttons.fire = true;
+    buttons.triggerDown = true;
+  }
+  // Toggle aim (Controls): a click raises the sights and the next lowers them.
+  if (e.button === 2) buttons.aim = settings.toggleAim ? !buttons.aim : true;
+});
+window.addEventListener("wheel", (e) => {
+  if (paused || !buttons.building || !e.deltaY) return;
+  const kinds = buildChoices(game);
+  buttons.building = kinds[(kinds.indexOf(buttons.building) + (e.deltaY > 0 ? 1 : kinds.length - 1)) % kinds.length];
+});
+window.addEventListener("mouseup", (e) => {
+  if (e.button === 0) buttons.triggerDown = false;
+  if (e.button === 2 && !settings.toggleAim) buttons.aim = false;
+});
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("pointerlockchange", () => {
+  if (document.pointerLockElement === renderer?.canvas) {
+    if (trainingDebriefOpen) {
+      document.exitPointerLock();
+      return;
+    }
+    setMouseCaptureNeeded(setMouseCapturePending(false));
+    unpause();
+  } else if (started && game.phase === "playing") pause();
+});
+document.addEventListener("pointerlockerror", mouseCaptureFailed);
+document.addEventListener("visibilitychange", () => {
+  netProfile?.mark(document.hidden ? "tab hidden" : "tab shown");
+  if (document.hidden && started) {
+    escapePause.release();
+    document.exitPointerLock();
+    if (game.phase === "playing") pause();
+  }
+});
+window.addEventListener("blur", () => {
+  netProfile?.mark("window lost focus");
+  escapePause.release();
+  if (!demo && started && game.phase === "playing") {
+    document.exitPointerLock();
+    pause();
+  }
+});
+setPadPlay(
+  new PadPlay({
+    settings,
+    get game() {
+      return game;
+    },
+    get canvas() {
+      return renderer.canvas;
+    },
+    get playing() {
+      return started && !paused && !trainingDebriefOpen && game.phase === "playing";
+    },
+    get look() {
+      return { yaw, pitch };
+    },
+    get glasses() {
+      return glasses;
+    },
+    get inScope() {
+      return inScope;
+    },
+    get scoped() {
+      return scoped(game.localPlayer);
+    },
+    map: tacticalMap,
+    callKey: mapCallKey,
+    get voting() {
+      return !!coopState.client && coopState.vote?.mine === null;
+    },
+    deployStep(by) {
+      if (game.localPlayer.hp > 0) return false;
+      const options = deployOptions(hudHost, game.localPlayer);
+      if (options.length < 2) return false;
+      const at = options.findIndex((o) => o.id === deployPick.choice);
+      deployPick.choice = options[(Math.max(0, at) + by + options.length) % options.length].id;
+      return true;
+    },
+    get works() {
+      return buildChoices(game).length;
+    },
+    get next() {
+      return !!training?.basic || game.hold?.phase === "build";
+    },
+    get other() {
+      const p = game.localPlayer,
+        crew = game.mission?.air;
+      if (crew) return crew.pilot === p.id ? "sidearm" : "primary";
+      return p.equippedSlot === "sidearm" ? "primary" : "sidearm";
+    },
+    turn(across, up) {
+      setChuteLook(performance.now());
+      if (training?.basic && across) setLookedAt(performance.now());
+      setYaw(yaw + across);
+      setPitch(Math.max(-1.1, Math.min(1.1, pitch + up)));
+    },
+    pause,
+    wake: () => audio?.wake(),
+    handsChanged() {
+      updateControlHints();
+      updateBriefControls();
+      tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
+    },
+  }),
+);

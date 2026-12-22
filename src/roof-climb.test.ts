@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { battleModes } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { groundHeight, topSurface } from "./map";
 import { roofClimb } from "./roof-climb";
 import { sawmillMap, sawmillPlaces } from "./sawmill-map";

@@ -32,7 +32,7 @@ const battle: SimBattle = {
   stepTicks: 1,
 };
 
-// The page's copy, built the way main.ts builds a solo battle.
+// The page's copy, built the way src/app/battle-flow.ts builds a solo battle.
 function pageGame(b: SimBattle) {
   const map = battlefields.find((m) => m.id === b.map)!;
   const game = new Game(new WorldCollision(map), b.bots, b.durationTicks, b.seed, b.botSettings, {

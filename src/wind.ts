@@ -1,4 +1,5 @@
 import type { MapDefinition } from "./map";
+import { mapScenes } from "./maps/scenes";
 
 // One wind per map: a direction it blows toward, a mean strength and how hard
 // it gusts. Presentation only. It bends tree crowns, scrub, grass and flags in
@@ -15,34 +16,8 @@ export interface Wind {
   gust: number;
 }
 
-// Per map: strength, gust, and the compass bearing the wind blows toward in
-// degrees (0 = +z, 90 = +x). Each follows the map's day where we know it.
-const settings: Record<MapDefinition["id"], { strength: number; gust: number; toward: number }> = {
-  // Frezenberg, August 1917: overcast and windless for days, water stood.
-  trenches: { strength: 0.16, gust: 0.14, toward: 64 },
-  // A night raid: a light, steady night air.
-  "night-raid": { strength: 0.22, gust: 0.12, toward: 110 },
-  // 21 March 1918: dense still fog at dawn, so barely a breath of wind.
-  "spring-offensive": { strength: 0.2, gust: 0.18, toward: 75 },
-  // Fleury, June 1916: a warm summer breeze through the stripped wood.
-  verdun: { strength: 0.42, gust: 0.32, toward: 120 },
-  // Anzac, August 1915: the afternoon sea breeze off the Aegean.
-  gallipoli: { strength: 0.58, gust: 0.42, toward: 95 },
-  // A mountain valley: the breeze runs along it, gusting through the pines.
-  sawmill: { strength: 0.45, gust: 0.38, toward: 90 },
-  village: { strength: 0.4, gust: 0.3, toward: 58 },
-  "test-yard": { strength: 0.32, gust: 0.26, toward: 135 },
-  training: { strength: 0.36, gust: 0.24, toward: 70 },
-  // On an airship's deck high above the cloud.
-  zeppelin: { strength: 0.85, gust: 0.4, toward: 90 },
-  // A walled yard: the wind comes over the sheds in fits.
-  railhead: { strength: 0.28, gust: 0.3, toward: 100 },
-  // Inside the fort: still air.
-  "fort-vaux": { strength: 0, gust: 0, toward: 0 },
-};
-
 export function mapWind(map: Pick<MapDefinition, "id" | "fort">): Wind {
-  const s = settings[map.id] ?? { strength: 0.3, gust: 0.2, toward: 90 };
+  const s = mapScenes[map.id]?.wind ?? { strength: 0.3, gust: 0.2, toward: 90 };
   const a = (s.toward * Math.PI) / 180;
   if (map.fort) return { dir: { x: Math.sin(a), z: Math.cos(a) }, strength: 0, gust: 0 };
   return { dir: { x: Math.sin(a), z: Math.cos(a) }, strength: s.strength, gust: s.gust };
@@ -141,7 +116,7 @@ float windStrength(vec2 p) {
   return wind_state.w * swell + wind_gust.x * front * season;
 }`;
 
-const windTransformGLSL = `
+export const windTransformVS = `
 #ifdef PIXELSNAP
 uniform vec4 screen_size;
 #endif
@@ -199,9 +174,6 @@ vec4 getPosition() {
   vec4 screenPos;
   #ifdef UV1LAYOUT
     screenPos = vec4(vertex_texCoord1.xy * 2.0 - 1.0, 0.5, 1);
-    #ifdef WEBGPU
-      screenPos.y *= -1.0;
-    #endif
   #else
     #ifdef SCREENSPACE
       screenPos = posW;
@@ -223,52 +195,3 @@ vec3 getWorldPosition() {
   return dPositionW;
 }
 `;
-
-// The same for WebGPU: the engine's own transform chunk, less the 2D screen
-// and nine-slice cases no plant uses.
-const windTransformWGSL = `
-attribute wind_sway: vec4f;
-uniform wind_state: vec4f;
-uniform wind_gust: vec4f;
-uniform wind_amp: vec3f;
-fn windStrength(p: vec2f) -> f32 {
-  let along = dot(p, uniform.wind_state.xy);
-  let t = uniform.wind_state.z;
-  let swell = 0.78 + 0.22 * sin(t * 0.53 - along * 0.07);
-  let front = pow(0.5 + 0.5 * sin(t * 0.31 - along * 0.045), 4.0);
-  let season = 0.6 + 0.4 * sin(t * 0.13 + 1.7);
-  return uniform.wind_state.w * swell + uniform.wind_gust.x * front * season;
-}
-fn windOffset(posW: vec3f, modelMatrix: mat4x4f) -> vec3f {
-  let s = windStrength(posW.xz);
-  let t = uniform.wind_state.z;
-  let dir = uniform.wind_state.xy;
-  let sway = sin(t * (1.9 - 0.6 * wind_sway.x) + wind_sway.z * 0.35 + dot(posW.xz, vec2f(0.21, 0.17)));
-  let flutter = sin(t * 7.3 + wind_sway.z) * wind_sway.y;
-  if (uniform.wind_amp.z > 0.5) {
-    let face = normalize(modelMatrix[2].xyz);
-    let wave = sin(t * (3.0 + 4.0 * s) - wind_sway.z + 0.4 * sway);
-    return face * wind_sway.x * uniform.wind_amp.x * (0.35 + s) * wave + vec3f(0.0, flutter * uniform.wind_amp.y * s, 0.0);
-  }
-  let bend = wind_sway.x * uniform.wind_amp.x * s * (0.75 + 0.35 * sway);
-  var offset = vec3f(dir.x, 0.0, dir.y) * bend;
-  offset += vec3f(-dir.y, 0.6, dir.x) * flutter * uniform.wind_amp.y * (0.25 + s);
-  offset.y -= bend * bend * 0.6 * wind_sway.x;
-  return offset;
-}
-fn evalWorldPosition(vertexPosition: vec3f, modelMatrix: mat4x4f) -> vec4f {
-  let posW = modelMatrix * vec4f(getLocalPosition(vertexPosition), 1.0);
-  return vec4f(posW.xyz + windOffset(posW.xyz, modelMatrix), posW.w);
-}
-fn getPosition() -> vec4f {
-  dModelMatrix = getModelMatrix();
-  let posW = evalWorldPosition(vertex_position.xyz, dModelMatrix);
-  dPositionW = posW.xyz;
-  return uniform.matrix_viewProjection * posW;
-}
-fn getWorldPosition() -> vec3f {
-  return dPositionW;
-}
-`;
-
-export const windTransformVS = { glsl: windTransformGLSL, wgsl: windTransformWGSL };

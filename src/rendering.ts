@@ -1,11 +1,14 @@
 import { nightField } from "./night";
 import type { RenderScene } from "./render/scene";
-import { installClampedDepth } from "./engine/render/gpu-api";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
+import { installBatchIds, skipFirstBatch } from "./engine/render/batch-ids";
+import { installBufferPages } from "./engine/render/buffer-pages";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
+import { installKeptBatches } from "./engine/render/kept-batches";
 import type { GroundWorker } from "./ground-worker/client";
+import type { SoldierClass } from "./soldier-classes";
 import type { RememberedPose } from "./soldier-look";
 import type { Emplacement, Placement } from "./emplacements";
 import type { FieldGunModel } from "./field-gun-stats";
@@ -16,6 +19,7 @@ import type { CoopGesture } from "./coop/salute";
 import type { Snapshot } from "./coop/protocol";
 import type { ArchitectureSurface } from "./architecture-geometry";
 import type { ZeppelinRaidView } from "./zeppelin-raid-view";
+import type { FlightView } from "./flight/view";
 import type { sisterFireSites, RaidRound } from "./zeppelin-raid";
 import type { FaceInsets } from "./zeppelin-light";
 import type { Quality } from "./graphics-quality";
@@ -28,7 +32,7 @@ import type { clothGeometry, MistBank } from "./atmosphere";
 // How bright a fresh flare's light is; tuned on a real GPU.
 import type { BillboardBuffer } from "./engine/render/billboards";
 import type { GasView } from "./gas-view";
-import type { WireCache } from "./no-mans-land";
+import type { WireBelts } from "./render/wire-belts";
 import type { PropFollow } from "./prop-follow";
 import type { Footing } from "./prop-settle";
 import type { RevetmentStyle } from "./trench-dressing";
@@ -39,6 +43,7 @@ import type { ModelSurface } from "./model-surfaces";
 import { VisualWorkQueue } from "./engine/render/visual-work";
 import { SceneryBatches } from "./engine/render/scenery-batches";
 import type { DroppedKit } from "./settled-casualties";
+import type { Cloak, CloakView } from "./render/cloaks";
 import type { RearFigure } from "./rear-figures";
 import type { DeathCause } from "./death-style";
 import { deathSequenceEnabled, type DeathFrame } from "./death-sequence";
@@ -46,6 +51,7 @@ import type { GripShift } from "./grip-shift";
 import { shownTeam, viewerOf } from "./team-colors";
 import { CtfMarkers } from "./ctf-render";
 import type { FactionId } from "./loadouts";
+import type { ArtStyle } from "./print-inks";
 import { installToneCurve, toneCurveFor } from "./engine/render/tone-curve";
 import type { ContactBlobs, BlobCaster } from "./engine/render/contact-blobs";
 import type { CloudLayer } from "./cloud-layer";
@@ -78,13 +84,17 @@ import { type SoldierStandIns, standInRules } from "./soldier-standins";
 import type { WeaponFx } from "./weapon-fx";
 import { BattleFx, earthTint, type BlastKind } from "./battle-fx";
 import type { BatteryView } from "./battery-render";
+import type { SetPieces } from "./render/set-pieces";
 import * as pc from "playcanvas";
 import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-moment";
 import { installLazyBatchBounds } from "./engine/render/batch-bounds";
+import { timeBatchRebuilds } from "./engine/render/batch-timing";
+import { installDrawRuns } from "./engine/render/draw-runs";
 import { installMovingCasters } from "./engine/render/moving-casters";
 import { installShownParts } from "./engine/render/shown-parts";
 import { installChangedSkinPalette } from "./engine/render/skin-palette";
-import { installShadowProxies } from "./engine/render/shadow-proxies";
+import { installShadowProxies, shadowProxyRules } from "./engine/render/shadow-proxies";
+import { StillCasters, stillCasterRules } from "./engine/render/still-casters";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
 import { runtimeMap, type Destructible, type DestructionChange, type Crater } from "./destruction";
 import { CraterMarkIndex, craterMarkRules } from "./crater-marks";
@@ -116,8 +126,6 @@ import {
   buildStreams,
   streamMaterial,
   sumpWater,
-  buildTrainingCamp,
-  buildRailheadYard,
   buildTrenchDressing,
   buildBoundaryWire,
   buildCanal,
@@ -330,6 +338,7 @@ import {
   color,
   actorBatchGroups,
   weaponBatchGroups,
+  takenBatchGroups,
   type SoldierRig,
   type FallingTree,
   type FirstPersonRig,
@@ -386,6 +395,8 @@ export class Renderer {
   zeppelinExhausts: { x: number; y: number; z: number }[] = [];
   exhaustAt = 0;
   zeppelinRaid?: ZeppelinRaidView;
+  // The country and the machines of a mission flown in aeroplanes (src/flight/).
+  flightView?: FlightView;
   raidRoundsBuffer: RaidRound[] = [];
   raidFlakSeen = -1;
   raidBurstShown = false;
@@ -418,10 +429,12 @@ export class Renderer {
   // The player's own death, seen from the eye (src/death-sequence.ts): this
   // frame's screen and sound values for the page, null while alive.
   deathFrame: DeathFrame | null = null;
-  // Off with `?deathcam=0` or Reduce motion and flashes (main.ts sets it).
+  // Off with `?deathcam=0` or Reduce motion and flashes (src/app/frame.ts sets it).
   deathSequenceOn = deathSequenceEnabled();
   // Where the living eye last was, for the fall to start from.
-  livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; ground: number };
+  livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; roll?: number; ground: number };
+  // Where the eye was when he was put down (Soldier.downed.since), as a drop from standing.
+  downedEye?: { since: number; drop: number };
   deathAgeSeen = 0;
   // The player's own body, hidden while the eye is in its head.
   localCorpse?: (typeof this.casualties)[number];
@@ -501,8 +514,7 @@ export class Renderer {
   coastalSea?: { water: pc.StandardMaterial; foam: pc.StandardMaterial; time: number; pending: number };
   swingSpans: { crossing: CanalCrossing; pivot: pc.Entity; angle: number }[] = [];
   // Intact and cut no-man's-land wire, rebuilt when a blast cuts a segment.
-  wireBelts?: pc.Entity;
-  wireCache: WireCache = new Map();
+  wireBelts?: WireBelts;
   // Ground mist, brazier and crater smoke, and cloth on the wire.
   atmosphere?: {
     root: pc.Entity;
@@ -543,7 +555,9 @@ export class Renderer {
     z: number;
     age: number;
     // For settling it when its time is up (src/settled-casualties.ts).
-    settle?: { key: string; seed: number; helmet: string; pelvis: number; torso: number };
+    settle?: { key: string; seed: number; helmet: string; pelvis: number; torso: number; legs: number[] };
+    // His cloak, until it is laid over him for good.
+    cloak?: Cloak;
   }[] = [];
   // Bodies frozen where they lay, drawn as stand-in instances, and the
   // helmets and rifles left on the ground (one merged mesh).
@@ -566,15 +580,26 @@ export class Renderer {
   // the whole 128-soldier batch cost a 100-200 ms frame each time.
   actorBatches: number[] = [];
   shadowProxies?: { groups: number; proxies: number };
+  // Shadows of the ground and still scenery, drawn together
+  // (src/engine/render/still-casters.ts); ?stillcasters=0 draws each alone.
+  stillCasters: StillCasters;
+  bufferPages?: ReturnType<typeof installBufferPages>;
   weaponBatches: number[] = [];
+  // Weapons built during the battle, taken from the ground or a new kit: apart,
+  // so that adding one makes only the few of its own group again.
+  takenBatches: number[] = [];
   actorBatchFor(id: number) {
     return this.actorBatches?.length ? this.actorBatches[id % this.actorBatches.length] : -1;
   }
   weaponBatchFor(id: number) {
     return this.weaponBatches?.length ? this.weaponBatches[id % this.weaponBatches.length] : -1;
   }
+  takenBatchFor(id: number) {
+    return this.takenBatches?.length ? this.takenBatches[id % this.takenBatches.length] : this.weaponBatchFor(id);
+  }
   isActorBatch(group: number) {
-    return this.actorBatches?.length ? this.actorBatches.includes(group) || !!this.weaponBatches?.includes(group) : group === -1;
+    if (!this.actorBatches?.length) return group === -1;
+    return this.actorBatches.includes(group) || !!this.weaponBatches?.includes(group) || !!this.takenBatches?.includes(group);
   }
   drawCount = 0;
   // Set when the simulation changed the world since the last frame was drawn,
@@ -632,6 +657,9 @@ export class Renderer {
   heatView?: HeatSeaView;
   // Distant soldiers drawn as instanced stand-ins.
   distantSoldiers?: SoldierStandIns;
+  // Trench cloaks (src/render/cloaks.ts); ?cloaks=0 leaves them, and puts the packs they cover back.
+  cloaks?: CloakView;
+  cloaksOn = onUnlessOff("cloaks");
   // Near-camera grass, stones, brass and litter (src/ground-scatter.ts).
   groundScatter?: GroundScatterView;
   // Milliseconds a frame may spend placing scatter; the shader warm-up fills
@@ -665,13 +693,11 @@ export class Renderer {
     public map: MapDefinition = testYard,
     quality: Quality = "medium",
     // Leave the battlefield unbuilt; buildGradually builds it in slices.
-    options: { deferBuild?: boolean; device?: pc.GraphicsDevice } = {},
+    options: { deferBuild?: boolean } = {},
   ) {
     map = this.map = runtimeMap(map);
     this.app = new pc.Application(canvas, {
       physicsWorld: createPhysicsWorld(),
-      // A WebGPU device, made beforehand (src/engine/render/gpu-api.ts); else WebGL 2.
-      ...(options.device ? { graphicsDevice: options.device } : {}),
       graphicsDeviceOptions: {
         deviceTypes: [pc.DEVICETYPE_WEBGL2],
         antialias: true,
@@ -688,25 +714,38 @@ export class Renderer {
       { length: weaponBatchGroups },
       (_, i) => this.app.batcher!.addGroup(`soldier weapons ${i + 1}`, true, 200).id,
     );
+    this.takenBatches = Array.from(
+      { length: takenBatchGroups },
+      (_, i) => this.app.batcher!.addGroup(`taken weapons ${i + 1}`, true, 200).id,
+    );
+    installBatchIds(this.app.batcher!);
     installLazyBatchBounds(this.app.batcher!);
+    // Static batches share large buffers, and those of one material are drawn
+    // together (src/engine/render/buffer-pages.ts, draw-runs.ts); ?drawruns=0
+    // for buffers and a draw each.
+    if (onUnlessOff("drawruns")) {
+      this.bufferPages = installBufferPages(this.app.graphicsDevice, this.app.batcher!);
+      installDrawRuns(this.app);
+    }
     // Soldier batch palettes copy and upload only parts that moved
     // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
     if (onUnlessOff("skinpalette")) installChangedSkinPalette();
     // Those batches leave out the triangles of hidden soldiers
     // (src/engine/render/shown-parts.ts); ?shownparts=0 draws them all.
     if (onUnlessOff("shownparts")) {
-      const soldiers = [...this.actorBatches, ...this.weaponBatches],
+      const soldiers = [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches],
         lists = installShownParts(this.app, soldiers);
       // Their shadows are drawn together, each cascade's own soldiers only
       // (src/engine/render/moving-casters.ts); ?movingcasters=0 for one draw a batch.
       if (onUnlessOff("movingcasters")) installMovingCasters(this.app, soldiers, lists);
     }
-    installClampedDepth(this.app.graphicsDevice);
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // Static batches cast shadows through one merged depth mesh per group
     // (src/engine/render/shadow-proxies.ts); ?shadowproxies=0 for the old casters.
-    if (onUnlessOff("shadowproxies")) this.shadowProxies = installShadowProxies(this.app, this.app.batcher!);
+    this.stillCasters = new StillCasters(this.app, onUnlessOff("stillcasters") ? stillCasterRules : { vertices: 0, indices: 0 });
+    if (onUnlessOff("shadowproxies"))
+      this.shadowProxies = installShadowProxies(this.app, this.app.batcher!, shadowProxyRules, this.stillCasters);
     // Colours of one scenery material share a batch through vertex colours
     // (src/engine/render/tint-folding.ts); ?tintfold=0 keeps one batch per colour.
     if (onUnlessOff("tintfold")) {
@@ -716,6 +755,10 @@ export class Renderer {
     // Trunks and limbs share a batch though limbs cast only near the eye
     // (src/engine/render/cascade-merge.ts); ?cascademerge=0 keeps them apart.
     if (onUnlessOff("cascademerge")) installCascadeMerge(this.app.graphicsDevice, this.app.batcher!);
+    // A static batch none of whose parts changed is not made again
+    // (src/engine/render/kept-batches.ts); ?keptbatches=0 makes them all.
+    if (onUnlessOff("keptbatches")) installKeptBatches(this.app.batcher!);
+    timeBatchRebuilds(this.app.batcher!);
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is
@@ -732,7 +775,7 @@ export class Renderer {
     // Waiting programs, and canvas resizes, are finished at the start of a
     // frame that finds the browser's command queue empty, where asking the
     // driver doesn't hold up the page (src/engine/render/quiet-moment.ts);
-    // ?quiet=0 finishes them wherever they come up. WebGPU never holds the page.
+    // ?quiet=0 finishes them wherever they come up.
     if (onUnlessOff("quiet") && this.app.graphicsDevice.isWebGL2) {
       this.quiet = new QuietMoment(this.app.graphicsDevice, () => glFence(this.app.graphicsDevice));
       this.app.on("frameupdate", () => !this.driven && this.quiet!.frameStart());
@@ -802,6 +845,7 @@ export class Renderer {
       ...(this.map.sky || this.map.fort ? [] : (["foliage"] as const)),
       "vehicle-plate",
       "prop-detail",
+      ...(this.cloaksOn ? (["cloak-wool", "cloak-canvas"] as const) : []),
       ...battlefieldSurfaces(!!this.map.fort),
       "model-atlas",
     ]);
@@ -818,6 +862,8 @@ export class Renderer {
     yield* collectBakedWeapons(this);
     this.surfaceBaker?.dispose();
     this.surfaceBaker = undefined;
+    // The map's batches are all made by now (src/render/battlefield.ts).
+    skipFirstBatch(this.app);
     this.app.start();
   }
   // Builds a renderer made with deferBuild in short slices, so the page keeps
@@ -1070,17 +1116,6 @@ export class Renderer {
   buildNight() {
     return buildNight(this);
   }
-  // The Training Grounds' depot (src/training-camp.ts): one painted mesh for
-  // everything solid, one swaying mesh for hedges and trees, and the flags.
-  buildTrainingCamp() {
-    return buildTrainingCamp(this);
-  }
-  // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,
-  // and the town and railway outside its walls (src/railhead-backdrop.ts):
-  // one more that casts no shadow, with the burning town's smoke.
-  buildRailheadYard() {
-    return buildRailheadYard(this);
-  }
   campSmoke?: { chimneys: ReturnType<typeof campChimneys>; buffer: BillboardBuffer; mesh: pc.Mesh };
   drawCampSmoke(g: RenderScene, alpha: number) {
     return drawCampSmoke(this, g, alpha);
@@ -1224,6 +1259,8 @@ export class Renderer {
     return buildSkySteps(this, sunAt, rows);
   }
   readonly toneCurve = toneCurveFor();
+  /** Natural colours, or printed as a poster (src/print-inks.ts); read at the first frame. */
+  artStyle?: ArtStyle;
   // Low grades and vignettes in each material's tone map; Medium and High
   // leave that to CameraFrame. Cheap enough to run every frame, which keeps it
   // right through rain, sun climbs, canvas resizes and quality changes.
@@ -1532,8 +1569,8 @@ export class Renderer {
   easeLocalHandover(source: string, at: V3, reset: boolean, dt: number) {
     return easeLocalHandover(this, source, at, reset, dt);
   }
-  createSoldier(p: Soldier) {
-    return createSoldier(this, p);
+  createSoldier(p: Soldier, worn?: SoldierClass) {
+    return createSoldier(this, p, worn);
   }
   // A new weapon in the same soldier's hands: the old weapon's parts go, the
   // new ones are built in place, and only that weapon group is regenerated.
@@ -1587,6 +1624,8 @@ export class Renderer {
   // (shadowCascadeCovers): on High the second cascade starts only 17 m out,
   // where a stale map flickered on walls as the player turned.
   cascadeViews: (CascadeSphere | undefined)[] = [];
+  // Seconds a frame takes, smoothed: how often the far cascades are redrawn.
+  smoothFrameDt = 1 / 60;
   scheduleShadowCascades() {
     return scheduleShadowCascades(this);
   }
@@ -1597,8 +1636,8 @@ export class Renderer {
   boundSoldiers(only?: number) {
     return boundSoldiers(this, only);
   }
-  mergeSoldierKit(upper: pc.Entity, p: Soldier, look?: number) {
-    return mergeSoldierKit(this, upper, p, look);
+  mergeSoldierKit(upper: pc.Entity, p: Soldier, look?: number, worn?: SoldierClass) {
+    return mergeSoldierKit(this, upper, p, look, worn);
   }
   // Soaked kit for rain (polish E4): wool a shade darker, and a sheen that
   // the vertex alpha (mergeSoldierKit) puts mostly on helmets and capes.
@@ -1892,6 +1931,7 @@ export class Renderer {
   tankView?: TankView;
   sidecarView?: SidecarView;
   batteryView?: BatteryView;
+  setPieces?: SetPieces;
   gunGhostValid?: boolean;
   previewMaterials = new Map<boolean, pc.StandardMaterial>();
 
@@ -2197,6 +2237,7 @@ export {
   fortLightLift,
   impactRules,
   shadowCascadeDue,
+  shadowCascadeEvery,
   shadowCascadeReuse,
   shadowCascadeCovers,
   cornerSphere,

@@ -113,7 +113,7 @@ Free, no install, no sign-in.</p>
 | Ypres | 50v50 | Frezenberg, August 1917. Britain attacks across no man's land: the German front trench, the pillboxes behind it, then Frezenberg ridge. Also plays as seven-flag domination and capture the flag with three flags a side |
 | Ypres at night | 50v50 | Ypres after dark. You see about 15 m. Call flares from the tactical map (**F** switches it) to light the field; lamps mark the trenches and white tape the lanes through the wire. Also plays as capture the flag |
 | Verdun sector | 50v50 | Fleury and Thiaumont, June 1916. Germany attacks through shell-stripped woods, craters and communication trenches in three phases. Also plays as seven-flag domination and capture the flag with three flags a side |
-| Spring Offensive | 64v64 | 21 March 1918. Germany attacks out of the fog: take the British forward zone, then the battle zone, against the clock. Tanks on by default. Also plays as nine-flag domination and capture the flag |
+| Spring Offensive | 64v64 | 21 March 1918. Germany attacks out of the fog: take the British forward zone, then the battle zone, against the clock. Tanks on by default. Also plays as ten-flag domination and capture the flag |
 | Village front | 50v50 | Nimy, Mons, 23 August 1914. Germany attacks over the canal bridges, through the town and on to the Mons rear. Also plays as nine-flag domination and capture the flag |
 | Railhead | 6v6 | A walled railway goods yard at Bapaume, March 1918, 44 m across: two sidings of wagons and a shell dump. Five flags in constant close-quarters contact; you come back at whichever corner of your end is furthest from the enemy, or capture the flag with three flags a side. No artillery |
 | Sawmill Valley | 8v8 | Capture the flag only, in a Vosges valley in 1915: one flag in each blockhouse, a ruined sawmill and its bridge in the middle, a hide on each ridge, a sunken lane along the foot of each, a patrol car with a pedestal machine gun at each shed. First to three captures. No artillery |
@@ -197,7 +197,7 @@ TypeScript, [PlayCanvas](https://playcanvas.com/) for rendering, Ammo for collis
 - `src/simulation.ts` runs the game on plain serializable state at 30 ticks a second; online rooms and solo battles (in their worker) step it by half ticks, so players, rounds and grenades move 60 times a second. It has no dependency on PlayCanvas or the DOM, so whole matches run headless in tests.
 - `src/map.ts` and the per-map files define geometry, objectives and navigation.
 - `src/rendering.ts` adapts simulation state to PlayCanvas and builds the procedural models.
-- `src/main.ts` owns input, menus, audio and the frame loop.
+- `src/main.ts` opens a battle; `src/app/` owns input, menus, audio and the frame loop.
 - `tools/` holds simulation audits and performance diagnostics.
 
 ## Documentation

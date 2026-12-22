@@ -828,6 +828,11 @@ export class CoopClient {
       this.predicted = undefined;
       return { ...base, yaw, pitch: Math.max(-0.5, Math.min(0.5, pitch)), command: { ...base.command, firstPerson } };
     }
+    // In an aeroplane (src/missions/): the seat is the server's, the look is his own.
+    if (base.hp > 0 && base.aloft) {
+      this.predicted = undefined;
+      return { ...base, yaw, pitch, command: { ...base.command, firstPerson } };
+    }
     // A thrust or charge: the server's lunge, drawn on the page's clock from
     // the key press (src/coop/melee-prediction.ts).
     const viewTick = this.viewTick ?? this.shownTick;

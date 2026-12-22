@@ -18,6 +18,6 @@ it("thickens with zoom, as through a rifle's aim or a scope", () => {
 });
 
 it("puts the same floor in the shader", () => {
-  expect(wireOpacityPS.glsl).toContain(`clamp(pixels, ${wireRules.floor.toFixed(3)}, 1.0)`);
-  expect(wireOpacityPS.glsl).toContain("void getOpacity()");
+  expect(wireOpacityPS).toContain(`clamp(pixels, ${wireRules.floor.toFixed(3)}, 1.0)`);
+  expect(wireOpacityPS).toContain("void getOpacity()");
 });

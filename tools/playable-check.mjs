@@ -32,10 +32,16 @@ const slowIsFine = process.env.PLAYABLE_SLOW_IS_FINE === "1";
 const maps = (process.env.PLAYABLE_MAPS ?? "sawmill").split(",").filter(Boolean);
 // Seconds of battle that must pass after the whistle.
 const playSeconds = 5;
-// A CI runner's software renderer draws a few frames a second; the battle
-// still runs a few ticks a frame, so this is far more than a healthy page needs.
-const battleLimitMs = 480_000;
+// How long the battle may take to get there, as patience with the machine, not
+// a speed test: a battle that stops still fails. Firefox on a GPU-less Linux
+// runner takes about 4 s a frame, spent on triangles in Mesa's one drawing
+// thread, and needed 465 to 493 s of an earlier 480 s limit.
+const battleLimitMs = 720_000;
 const loadLimitMs = 150_000;
+// The window once the battle is up. The check reads the battle's clock, not its
+// picture, and a quarter of the pixels took a frame from 1.03 s to 0.6 s in
+// Chrome's software renderer. It does little for Firefox.
+const battleWindow = { width: 320, height: 200 };
 
 const preview = spawn(
   process.execPath,
@@ -176,11 +182,13 @@ async function play(engineName, mapId) {
         await page.bringToFront();
         const resume = page.getByRole("button", { name: /^Resume/i });
         if (await resume.isEnabled({ timeout: 1000 }).catch(() => false)) await resume.click({ timeout: 5000 }).catch(() => {});
-        else await page.mouse.click(320, 200);
+        else await page.mouse.click(battleWindow.width / 2, battleWindow.height / 2);
       }
       if (last?.started && last.tick > 0 && !skipped) {
         await page.keyboard.press("KeyK");
         skipped = true;
+        // Real Safari keeps the window it has: it is quick, and its driver can't resize.
+        await page.setViewportSize?.(battleWindow);
       }
       if (last?.started && last.tick >= last.standTo) whistle ??= last.tick;
       if (whistle !== undefined && last.tick >= whistle + playSeconds * 30) break;

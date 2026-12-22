@@ -11,36 +11,12 @@ import type { MapDefinition } from "./map";
 import { publicAsset } from "./public-assets";
 import "./fronts-map.css";
 import { mapTraits } from "./map-traits";
+import { mapCards } from "./maps/cards";
+import type { CardMode, FrontPin } from "./maps/map-card";
+export type { FrontPin };
+import { missionBriefs } from "./missions/brief";
 
-type Sheet = "west" | "east";
-type Side = "above" | "below" | "left" | "right";
-export interface FrontPin {
-  sheet: Sheet;
-  lon: number;
-  lat: number;
-  // Where the medallion sits, from the place itself, in map units: close
-  // battlefields (Ypres, Verdun) fan out on leader lines.
-  dx: number;
-  dy: number;
-  label: Side;
-  // The real place, said in the dossier. Fictional battlefields say where
-  // they are pinned, not a claim about the place.
-  place: string;
-}
-
-export const frontPins: Record<string, FrontPin> = {
-  trenches: { sheet: "west", lon: 2.957, lat: 50.866, dx: 50, dy: -58, label: "right", place: "Frezenberg, east of Ypres" },
-  "night-raid": { sheet: "west", lon: 2.885, lat: 50.851, dx: -48, dy: -66, label: "left", place: "The Ypres salient" },
-  training: { sheet: "west", lon: 1.64, lat: 50.515, dx: -70, dy: -18, label: "left", place: "Étaples, the base depot" },
-  village: { sheet: "west", lon: 2.78, lat: 50.29, dx: -74, dy: 30, label: "left", place: "Artois" },
-  "spring-offensive": { sheet: "west", lon: 3.287, lat: 49.848, dx: -70, dy: 50, label: "below", place: "St. Quentin" },
-  zeppelin: { sheet: "west", lon: 4.2, lat: 49.62, dx: 52, dy: -84, label: "right", place: "Above the Western Front" },
-  verdun: { sheet: "west", lon: 5.43, lat: 49.19, dx: -58, dy: 56, label: "below", place: "Fleury, before Verdun" },
-  "fort-vaux": { sheet: "west", lon: 5.47, lat: 49.2, dx: 62, dy: 34, label: "right", place: "Fort Vaux, Verdun" },
-  sawmill: { sheet: "west", lon: 7.07, lat: 48.01, dx: 40, dy: 44, label: "above", place: "The Vosges" },
-  railhead: { sheet: "west", lon: 2.85, lat: 50.1, dx: 52, dy: 18, label: "right", place: "Bapaume" },
-  gallipoli: { sheet: "east", lon: 26.28, lat: 40.24, dx: -52, dy: -36, label: "above", place: "Anzac Cove" },
-};
+export const frontPins: Record<string, FrontPin> = Object.fromEntries(mapCards.map((card) => [card.id, card.pin]));
 
 // Where the inset sits on the sheet.
 export const inset = { x: 14, y: 510 };
@@ -94,6 +70,7 @@ const frontLine: [number, number][] = [
   [7.12, 47.7],
   [7.15, 47.49],
 ];
+type Side = FrontPin["label"];
 const cities: [string, number, number, Side][] = [
   ["London", -0.13, 51.51, "above"],
   ["Paris", 2.35, 48.86, "right"],
@@ -212,22 +189,21 @@ export interface FrontEntry {
   name: string;
 }
 
-// The order modes, said plainly, for the dossier. Written out: working them out
+// The modes, said plainly, for the dossier. From the card: working them out
 // reads the whole map, which lays a battlefield out (src/lazy-map.ts) and froze
 // the page while a pin was only hovered. fronts-map.test.ts checks them.
-export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly string[]>> = {
-  "fort-vaux": ["Domination"],
-  zeppelin: ["Domination", "Burn the Airship"],
-  training: ["Basic training", "Timed course", "Free practice"],
-  trenches: ["Attack and defend", "Hold the Line", "Domination", "Capture the flag"],
-  "night-raid": ["Domination", "Capture the flag", "Lights Out"],
-  village: ["Attack and defend", "Hold the Line", "Domination", "Capture the flag"],
-  verdun: ["Attack and defend", "Hold the Line", "Domination", "Capture the flag"],
-  "spring-offensive": ["Attack and defend", "Hold the Line", "Domination", "Capture the flag", "Eye in the Sky"],
-  gallipoli: ["Attack and defend", "Hold the Line", "Domination"],
-  sawmill: ["Capture the flag"],
-  railhead: ["Domination", "Capture the flag"],
+const modeWords: Record<Exclude<CardMode, "mission">, string> = {
+  attack: "Attack and defend",
+  hold: "Hold the Line",
+  domination: "Domination",
+  ctf: "Capture the flag",
 };
+export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly string[]>> = Object.fromEntries(
+  mapCards.map((card) => [
+    card.id,
+    card.drills ?? card.modes.map((mode) => (mode === "mission" ? missionBriefs[card.traits.mission!].name : modeWords[mode])),
+  ]),
+);
 export const modeNames = (map: { id: string }): readonly string[] => battlefieldModeNames[map.id as MapDefinition["id"]] ?? [];
 
 const medallion = 15;

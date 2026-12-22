@@ -78,9 +78,14 @@ export interface YpresField {
 // German line they were driving at. Their hulls run along x so the collider
 // (an axis-aligned box) matches what is drawn.
 export const ypresDerelicts: Derelict[] = [
-  { model: "mark-iv", x: -7, z: 19, yaw: Math.PI / 2 + 0.06, pitch: 0.11, roll: 0.07, sink: 0.55 },
+  // Reared up out of the hole its tail slid back into, tracks against the sky:
+  // the picture everyone has of a tank at Passchendaele.
+  { model: "mark-iv", x: -7, z: 19, yaw: Math.PI / 2 + 0.06, pitch: 0.42, roll: 0.07, sink: 0.1 },
   { model: "mark-iv", x: 21, z: -50, yaw: Math.PI / 2 - 0.05, pitch: -0.05, roll: -0.09, sink: 0.45 },
 ];
+
+// Standing on its tail: the hole is behind it rather than under it.
+const reared = (d: Derelict) => d.pitch > 0.3;
 
 // The terrain half: craters, scars and the drowned stream, cut into the
 // ground with the rest of the relief. `keep` lists places to leave whole.
@@ -102,7 +107,7 @@ export function ypresFieldTerrain(keep: Keep[]): YpresField {
     ...along(ypresLanes.railway, 3).map((p) => ({ ...p, r: 0.8 })),
   ];
   // Each derelict sits in the crater it bogged in.
-  for (const d of ypresDerelicts) craters.push({ x: d.x + 1.5, z: d.z, radius: 5.2, depth: 1 });
+  for (const d of ypresDerelicts) craters.push({ x: d.x + (reared(d) ? -4 : 1.5), z: d.z, radius: 5.2, depth: reared(d) ? 1.25 : 1 });
   const clear = (x: number, z: number, radius: number) =>
     !keep.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + radius) &&
     // Overlapping is the look; one crater swallowing another is not.
@@ -208,12 +213,22 @@ export function ypresFieldStanding(map: MapDefinition): { boxes: Box[]; wire: Wi
   // Derelicts: one solid box per hull, its render hidden (src/rendering.ts
   // draws the tank itself), resting on the bottom of its shell hole.
   ypresDerelicts.forEach((d, i) => {
+    if (reared(d)) {
+      // Three blocks stepping up with the hull, each solid down to the mud.
+      const at = groundHeight(d.x, d.z, map) - d.sink;
+      for (const [j, u] of [-2.5, 0, 2.5].entries()) {
+        const { low } = footing(d.x + u, d.z, 2.5, 3.8);
+        const top = at + 2.3 + u * Math.sin(d.pitch);
+        boxes.push({ id: `derelict-${i}-${j}`, kind: "barrier", x: d.x + u, z: d.z, w: 2.5, d: 3.8, h: top - low, baseY: low });
+      }
+      return;
+    }
     const { low } = footing(d.x, d.z, 7.6, 3.8);
     boxes.push({ id: `derelict-${i}`, kind: "barrier", x: d.x, z: d.z, w: 7.6, d: 3.8, h: 2.45 - d.sink, baseY: low });
   });
   // The avenue of the old Frezenberg road crosses no man's land on a slant;
-  // every few metres a trunk still stands, snapped off at a man's height or
-  // two. Hedge stumps lie scattered across the rest.
+  // every few metres a trunk still stands, stripped to a bare pole against the
+  // sky: the road's one line across the field, seen from either trench. Hedge stumps lie scattered across the rest.
   const av = ypresLanes.avenue,
     avLength = Math.hypot(av.to.x - av.from.x, av.to.z - av.from.z);
   const across = { x: -(av.to.z - av.from.z) / avLength, z: (av.to.x - av.from.x) / avLength };
@@ -234,7 +249,8 @@ export function ypresFieldStanding(map: MapDefinition): { boxes: Box[]; wire: Wi
       : { x: (hash(i * 5.5) * 2 - 1) * r.halfWidth, z: (hash(i * 3.9) * 2 - 1) * r.halfDepth };
     const x = p.x + (onRoad ? (hash(i * 7.3) - 0.5) * 0.8 : 0),
       z = p.z + (onRoad ? (hash(i * 1.1) - 0.5) * 0.8 : 0);
-    // The avenue's trunks mostly still stand to a man's height or more.
+    // The avenue's trunks mostly still stand, no thicker than the rest: they
+    // hide no more of a man than a stump does, however high they reach.
     const tall = hash(i * 4.4) < (onRoad ? 0.8 : 0.3),
       w = tall ? 0.4 + hash(i) * 0.2 : 0.7 + hash(i) * 0.3;
     if (Math.abs(x) > r.halfWidth || Math.abs(z) > r.halfDepth || taken(x, z, w, w) || wet(x, z, 0.8)) continue;
@@ -246,12 +262,12 @@ export function ypresFieldStanding(map: MapDefinition): { boxes: Box[]; wire: Wi
         ? {
             id: `field-tree-${i}`,
             kind: "tree",
-            treeStyle: hash(i * 6.6) < 0.6 ? "snapped" : "bare",
+            treeStyle: hash(i * 6.6) < (onRoad ? 0.25 : 0.6) ? "snapped" : "bare",
             x,
             z,
             w,
             d: w,
-            h: 1.6 + hash(i * 8.1) * 3.4 + (high - low),
+            h: (onRoad ? 5 + hash(i * 8.1) * 5 : 1.6 + hash(i * 8.1) * 3.4) + (high - low),
             baseY: low - 0.05,
           }
         : { id: `field-stump-${i}`, kind: "stump", x, z, w, d: w, h: 0.45 + hash(i * 8.1) * 0.4 + (high - low), baseY: low - 0.03 },

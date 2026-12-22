@@ -1,0 +1,144 @@
+import type * as pc from "playcanvas";
+
+// When one piece of scenery changes, the batcher makes every batch of its 32 m
+// cell again, vertex by vertex. In shelled battles 60% of that time went into
+// batches that came out as they were, and 93% of the vertices of the others
+// were already there (measured on Spring Offensive, 2026-12-22). A wall coming
+// down froze the game for 0.1 to 0.25 s.
+//
+// So a static batch whose parts have not changed is kept, and one that has only
+// lost parts gives up their triangles and stays. Only a batch that gains a part
+// is made again. The vertices of lost parts stay in its buffer until then.
+
+type Internals = {
+  _batchList: pc.Batch[];
+  generate(groupIds?: number[]): void;
+  destroyBatch(batch: pc.Batch): void;
+  create(instances: pc.MeshInstance[], dynamic: boolean, groupId: number): pc.Batch | null;
+};
+type Part = { index: number; mesh: pc.Mesh; material: pc.Material; look: number[]; from: number; to: number };
+type Record = { batch: pc.Batch; parts: Map<pc.MeshInstance, Part>; places: Float32Array };
+/** A batch may have something of its own to do when it loses parts (cascade-merge.ts). */
+export type TrimmedBatch = pc.Batch & { trimmed?(kept: ReadonlySet<pc.MeshInstance>): void };
+
+const lookOf = (mi: pc.MeshInstance) => {
+  const own = mi as unknown as { _shaderDefs: number; layer: number };
+  return [own._shaderDefs, own.layer, mi.drawOrder, mi.shadowCascadeMask, mi.castShadow ? 1 : 0];
+};
+const plain = (mi: pc.MeshInstance) => !mi.stencilFront && !mi.stencilBack && !(mi.parameters as unknown as Map<string, unknown>).size;
+
+/** A mesh's triangle list, as the batcher keeps it on the page: from its first triangle on. */
+export function indicesOf(mesh: pc.Mesh): Uint16Array | Uint32Array | undefined {
+  const buffer = mesh.indexBuffer?.[0];
+  if (!buffer) return undefined;
+  const storage = buffer.lock() as ArrayBuffer | Uint16Array | Uint32Array,
+    // 2 is INDEXFORMAT_UINT32.
+    list = ArrayBuffer.isView(storage) ? storage : buffer.getFormat() === 2 ? new Uint32Array(storage) : new Uint16Array(storage);
+  return list.subarray(mesh.primitive[0].base);
+}
+/** Sends the first `count` indices of a mesh's list and draws only those. */
+export function drawIndices(mesh: pc.Mesh, list: Uint16Array | Uint32Array, count: number) {
+  const { base } = mesh.primitive[0],
+    size = list.BYTES_PER_ELEMENT;
+  mesh.primitive[0].count = count;
+  // Whole fours of bytes.
+  if (count) mesh.indexBuffer[0].unlock(base * size, Math.min(list.byteLength, (count * size + 3) & ~3));
+}
+
+function recordOf(batch: pc.Batch, shown: pc.MeshInstance[]): Record | undefined {
+  const mesh = batch.meshInstance?.mesh;
+  if (!mesh || !plain(shown[0])) return undefined;
+  const parts = new Map<pc.MeshInstance, Part>(),
+    places = new Float32Array(shown.length * 16);
+  let at = 0;
+  for (const [index, mi] of shown.entries()) {
+    const primitive = mi.mesh?.primitive[0];
+    if (!primitive?.indexed || !mi.material) return undefined;
+    parts.set(mi, { index, mesh: mi.mesh!, material: mi.material, look: lookOf(mi), from: at, to: at + primitive.count });
+    places.set(mi.node.getWorldTransform().data, index * 16);
+    at += primitive.count;
+  }
+  // As the batcher laid it out: each part's triangles after the last's.
+  return at === mesh.primitive[0].count && parts.size === shown.length ? { batch, parts, places } : undefined;
+}
+// Whether a part is still what its triangles in the batch were made from.
+function same({ parts, places }: Record, mi: pc.MeshInstance) {
+  const part = parts.get(mi);
+  if (!part || part.mesh !== mi.mesh || part.material !== mi.material) return false;
+  const look = lookOf(mi),
+    place = mi.node.getWorldTransform().data,
+    first = part.index * 16;
+  for (let i = 0; i < look.length; i++) if (look[i] !== part.look[i]) return false;
+  for (let i = 0; i < 16; i++) if (place[i] !== places[first + i]) return false;
+  return true;
+}
+function trim({ batch, parts }: Record, shown: pc.MeshInstance[]) {
+  const mesh = batch.meshInstance!.mesh!,
+    list = indicesOf(mesh)!,
+    kept = new Set(shown);
+  let at = 0;
+  // In the batch's own order, so parts only ever move towards the start.
+  for (const [mi, part] of parts) {
+    if (!kept.has(mi)) {
+      parts.delete(mi);
+      continue;
+    }
+    const count = part.to - part.from;
+    if (part.from !== at) list.copyWithin(at, part.from, part.to);
+    part.from = at;
+    part.to = at += count;
+  }
+  drawIndices(mesh, list, at);
+  (batch as TrimmedBatch).trimmed?.(kept);
+}
+
+/** Install last: a batch is kept with whatever the other installers added to it. */
+export function installKeptBatches(batcher: pc.BatchManager) {
+  const internals = batcher as unknown as Internals,
+    { generate, destroyBatch, create } = internals,
+    records = new WeakMap<pc.Batch, Record>(),
+    stats = { kept: 0, trimmed: 0, made: 0 };
+  // Batches the generate under way would have thrown away.
+  let held: Set<pc.Batch> | undefined;
+  let holder: Map<pc.MeshInstance, pc.Batch>;
+
+  internals.generate = function (groupIds) {
+    held = new Set();
+    holder = new Map();
+    try {
+      generate.call(this, groupIds);
+    } finally {
+      const unused = held;
+      held = undefined;
+      for (const batch of unused) destroyBatch.call(this, batch);
+    }
+  };
+  internals.destroyBatch = function (batch) {
+    const record = held && records.get(batch);
+    if (!record) return destroyBatch.call(this, batch);
+    held!.add(batch);
+    for (const mi of record.parts.keys()) holder.set(mi, batch);
+  };
+  internals.create = function (instances, dynamic, groupId) {
+    if (dynamic) return create.call(this, instances, dynamic, groupId);
+    const shown = instances.filter((mi) => mi.visible),
+      old = shown.length ? holder?.get(shown[0]) : undefined,
+      record = old && held?.has(old) && old.batchGroupId === groupId && plain(shown[0]) ? records.get(old) : undefined;
+    if (record && shown.every((mi) => same(record, mi))) {
+      held!.delete(old!);
+      if (shown.length < record.parts.size) {
+        trim(record, shown);
+        stats.trimmed++;
+      } else stats.kept++;
+      old!.origMeshInstances = instances;
+      this._batchList.push(old!);
+      return old!;
+    }
+    const batch = create.call(this, instances, dynamic, groupId),
+      made = batch && shown.length ? recordOf(batch, shown) : undefined;
+    if (made) records.set(batch!, made);
+    stats.made++;
+    return batch;
+  };
+  return stats;
+}

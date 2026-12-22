@@ -246,6 +246,27 @@ describe("battlefield presentation", () => {
     expect(steps.map((c) => c.action)).toEqual(expected);
     expect(steps.every((c) => c.local && c.weaponId === weaponId)).toBe(true);
   });
+  it("lets the man holding the weapon hear it come up, click on empty and work its slide", () => {
+    const { g, p, feedback, cues } = scene();
+    Object.assign(p, { weapon: "shotgun", weaponId: "Trench gun", ammo: 0, reserve: 0, reloadAt: 0, lastShotAt: -1000 });
+    const step = (command: Partial<typeof p.command>) => {
+      Object.assign(p.command, command);
+      g.tick++;
+      const before = cues.length;
+      feedback.step(g);
+      return cues.slice(before).flatMap((c) => c.action ?? []);
+    };
+    step({});
+    expect(step({ aim: true })).toEqual(["raise"]);
+    expect(step({ aim: true })).toEqual([]);
+    expect(step({ fire: true })).toEqual(["dry"]);
+    // Held down it clicks once.
+    expect(step({ fire: true })).toEqual([]);
+    expect(step({ aim: false, fire: false })).toEqual(["raise"]);
+    cues.length = 0;
+    for (const action of ["boltOpen", "boltClose", "cartridges"]) feedback.event(g, event({ type: "weaponAction", actor: 0, action }));
+    expect(cues.map((c) => c.action)).toEqual(["pumpBack", "pumpHome", "shell"]);
+  });
   it("gives a mounted gun its own heavy report and hisses when a barrel seizes", () => {
     const { g, p, feedback, cues } = scene();
     const from = { x: p.x, y: p.y + 1.1, z: p.z };

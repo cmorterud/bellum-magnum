@@ -17,7 +17,8 @@
 # Content-Security-Policy, once a few weeks of reports show nothing the game
 # needs. What it allows and why:
 # - scripts and workers from this origin only (Cloudflare's /cdn-cgi/ scripts
-#   included), with WebAssembly compilation for the physics engine;
+#   included), with WebAssembly compilation for the physics engine, and one
+#   inline script by its hash (tools/boot-retry-plugin.mjs);
 #   Cloudflare's inline bot-detection snippet will show as inline, and the
 #   report endpoint drops exactly that sample;
 # - inline styles (the HUD sets style attributes);
@@ -33,4 +34,4 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'report-sample'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.goatcounter.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://bellummagnum.com https://*.goatcounter.com; frame-ancestors 'self' https://*.crazygames.com https://crazygames.com; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /csp-report
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-k8NZQyG01atzmCNtTcE3eR+R0TQFMA5wluv8JQ1lGEQ=' 'wasm-unsafe-eval' 'report-sample'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.goatcounter.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://bellummagnum.com https://*.goatcounter.com; frame-ancestors 'self' https://*.crazygames.com https://crazygames.com; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /csp-report

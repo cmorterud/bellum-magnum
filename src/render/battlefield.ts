@@ -1,5 +1,5 @@
 // Building a battlefield's world: terrain, trenches, backdrop, forests, wire,
-// streams, coast, canal, the training depot and the railhead yard, and the
+// streams, coast, canal, laid-out yards (yard-kits.ts), and the
 // staged build and reset the Renderer runs over several frames.
 //
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
@@ -17,7 +17,8 @@ import { farCrowns, isFarCrown } from "../foliage";
 import { foliageMaterial } from "./materials";
 import { nearCascades } from "../detail-budget";
 import { streamRibbons } from "../streams";
-import { craterPonds, noMansLandDebris, wireBeltGeometry } from "../no-mans-land";
+import { craterPonds, noMansLandDebris } from "../no-mans-land";
+import { WireBelts } from "./wire-belts";
 import { clearOfMebus, germanLineParts } from "../german-line";
 import { PropFollow } from "../prop-follow";
 import { groupProps, propFooting } from "../prop-settle";
@@ -28,15 +29,15 @@ import { villageGardenProps } from "../village-outdoors";
 import { canalWaterGeometry } from "../canal-geometry";
 import { SceneryBatches } from "../engine/render/scenery-batches";
 import { settledRules } from "../settled-casualties";
+import { CloakView } from "./cloaks";
 import { rearRules } from "../rear-figures";
-import { flagCloth, flagColor } from "../flag";
+import { flagColor } from "../flag";
 import { viewerOf } from "../team-colors";
 import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
-import { railheadDrawsBox, railheadDressed, railheadYard } from "../railhead-yard";
-import { railheadBackdrop, railheadSmokeColumns } from "../railhead-backdrop";
-import { campChimneys, campFlagPixels, campSmokeRules, trainingCamp, trainingCampDressed, type CampMesh } from "../training-camp";
+import { yardKit } from "./yard-kits";
+import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
 import { SoldierStandIns } from "../soldier-standins";
 import { duckboards, intactBoard } from "../battlefield";
@@ -50,15 +51,17 @@ import { scarRubble } from "../terrain-relief";
 import { battlefieldProps, trenchRoots } from "../battlefield-dressing";
 import { forestFloorProps } from "../forest-floor";
 import { forestVariant } from "../forest-geometry";
-import { clothSway, flagDroop } from "../wind";
+import { flagDroop } from "../wind";
 import { hillHeight, playArea, trenchGround, groundHeight, terrainPatchSize, type MapDefinition, type Box, swingClosed } from "../map";
 import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
+import { FlightView } from "../flight/view";
 import type { Renderer } from "../rendering";
-import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig, windSemantic } from "./shared";
+import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig } from "./shared";
 
 export function* buildMapSteps(self: Renderer): Work {
-  const map = self.map;
+  const map = self.map,
+    yard = yardKit(map);
   const trenches = !mapTraits(map).testRange;
   self.mapRoot = self.joint("battlefield", self.app.root);
   self.worldParent = self.mapRoot;
@@ -104,10 +107,10 @@ export function* buildMapSteps(self: Renderer): Work {
       if (b.id?.startsWith("fort-roof-") || b.id?.startsWith("fort-vault-")) obstacle.render!.enabled = false;
       else self.fortStone(obstacle, b.w, b.h, b.d, b.walkable ? "#939081" : "#858073");
     } else if (map.zeppelin) self.zeppelinSurface(obstacle, b);
-    // A derelict tank's collider: the charred hull is drawn in its place.
-    if (b.id?.startsWith("derelict-")) obstacle.render!.enabled = false;
-    // Railhead's wagons, stores and walls: the yard mesh draws them.
-    const yardDrawn = railheadDrawsBox(map, b);
+    // The colliders of a derelict tank and a siege gun: each is drawn in its place.
+    if (/^(derelict|siege-gun)-/.test(b.id ?? "")) obstacle.render!.enabled = false;
+    // A laid-out yard's mesh draws its own wagons, stores and walls (src/render/yard-kits.ts).
+    const yardDrawn = !!yard?.drawsBox?.(b);
     if (yardDrawn) obstacle.render!.enabled = false;
     const modelled = self.map.boxes.some((q) => q.model) && b.kind === "building";
     if (modelled) {
@@ -185,6 +188,8 @@ export function* buildMapSteps(self: Renderer): Work {
       self.buildNoMansLand();
       yield "no man's land";
     }
+    buildSetPieces(self);
+    yield "set pieces";
     for (const d of map.derelicts ?? []) {
       // A wreck never moves: its hundred-odd parts join the static map batch.
       const wreck = self.tanks().placeDerelict(d, self.mapRoot);
@@ -193,17 +198,20 @@ export function* buildMapSteps(self: Renderer): Work {
     }
   }
   self.campSmoke = undefined;
-  if (trainingCampDressed(map)) {
-    self.buildTrainingCamp();
-    yield "camp";
+  if (yard) {
+    yard.build(self);
+    yield "yard";
   }
   if (mapTraits(map).country) {
     buildFieldDressing(self);
     yield "field dressing";
   }
-  if (railheadDressed(map)) {
-    self.buildRailheadYard();
-    yield "yard";
+  if (mapTraits(map).flight && self.app.graphicsDevice) {
+    self.flightView = new FlightView(self.app, self.mapRoot, self.quality, {
+      top: color(self.look.sky.cloud),
+      shade: color(self.look.sky.zenith).lerp(color(self.look.sky.zenith), color(self.look.sky.horizon), 0.55),
+    });
+    yield* self.flightView.build();
   }
   if (self.look.atmosphere) {
     self.buildAtmosphere();
@@ -213,7 +221,7 @@ export function* buildMapSteps(self: Renderer): Work {
     self.buildNight();
     yield "night";
   }
-  for (const [x, z, w, d] of map.coast || map.backdrop || map.sky || trainingCampDressed(map) || railheadDressed(map)
+  for (const [x, z, w, d] of map.coast || map.backdrop || map.sky || yard
     ? []
     : [
         [0, -map.depth / 2, map.width + 1, 1],
@@ -233,10 +241,12 @@ export function* buildMapSteps(self: Renderer): Work {
   // One batch group at a time, so no slice merges them all.
   // Ascending, the order a single generate() call would build them in.
   const groups = [self.mapBatch, self.coverBatch, self.boardBatch, ...(self.sceneryBatches?.ids() ?? [])].sort((x, y) => x - y);
+  self.bufferPages?.wait();
   for (const group of groups) {
     self.app.batcher!.generate([group]);
     yield "batches";
   }
+  for (const _ of self.bufferPages?.gather() ?? []) yield "batches";
   self.worldParent = undefined;
 }
 
@@ -430,6 +440,8 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.heatView = undefined;
   self.zeppelinRaid?.destroy();
   self.zeppelinRaid = undefined;
+  self.flightView?.destroy();
+  self.flightView = undefined;
   self.zeppelinProps = [];
   self.zeppelinInsets = undefined;
   self.groundScatter?.destroy();
@@ -752,33 +764,16 @@ export function buildNoMansLand(self: Renderer) {
   self.buildWireBelts();
 }
 
-// `near` is where a blast landed: segments within 10 m are resampled against
-// the cratered ground; the rest keep their cached geometry.
+// `near` is where a blast landed: only the segments it cut, and those within
+// 10 m, are laid again on the cratered ground.
 export function buildWireBelts(self: Renderer, near?: { x: number; z: number }) {
   if (!self.map.wireBelts?.length) return;
-  self.wireBelts?.destroy();
-  const device = self.app.graphicsDevice,
-    root = (self.wireBelts = self.joint("wire belts", self.mapRoot));
-  const wire = wireBeltGeometry(self.map, self.wireCache, near && ((s) => Math.hypot(s.x - near.x, s.z - near.z) < 10));
-  const solids = backdropBoxMesh(wire.boxes),
-    posts = new pc.Mesh(device);
-  posts.setPositions(solids.positions);
-  posts.setNormals(solids.normals);
-  posts.setColors(solids.colors);
-  posts.setIndices(solids.indices);
-  posts.update(pc.PRIMITIVE_TRIANGLES);
-  const strands = new pc.Mesh(device),
-    lines = new Float32Array(wire.lines);
-  strands.setPositions(lines);
-  strands.setNormals(new Float32Array(lines.length).map((_, i) => (i % 3 === 1 ? 1 : 0)));
-  strands.update(pc.PRIMITIVE_LINES);
-  const instances = [
-    new pc.MeshInstance(posts, self.paintedMaterial(), root),
-    new pc.MeshInstance(strands, self.wireMaterial("#2b2824"), root),
-  ];
-  root.addComponent("render", { meshInstances: instances });
-  // After the component, whose castShadows (on) is copied onto every instance it is given.
-  instances[1].castShadow = false;
+  if (near && self.wireBelts?.relay(self.map, near)) return;
+  self.wireBelts?.root.destroy();
+  self.wireBelts = new WireBelts(self.map, self.app.graphicsDevice, self.joint("wire belts", self.mapRoot), {
+    posts: self.paintedMaterial(),
+    strands: self.wireMaterial("#2b2824"),
+  });
 }
 
 // Crater ponds and trench sumps use the same muted water as the old puddles.
@@ -831,59 +826,6 @@ export function sumpWater(self: Renderer) {
   return material;
 }
 
-// The Training Grounds' depot (src/training-camp.ts): one painted mesh for
-// everything solid, one swaying mesh for hedges and trees, and the flags.
-export function buildTrainingCamp(self: Renderer) {
-  const device = self.app.graphicsDevice,
-    root = self.joint("training camp", self.mapRoot);
-  const camp = trainingCamp(self.map);
-  const upload = (data: CampMesh) => {
-    const mesh = new pc.Mesh(device);
-    mesh.setPositions(data.positions);
-    mesh.setNormals(data.normals);
-    mesh.setColors(data.colors);
-    if (data.sway) mesh.setVertexStream(windSemantic, data.sway, 4);
-    mesh.setIndices(data.indices);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
-    return mesh;
-  };
-  const instances = [new pc.MeshInstance(upload(camp.solid), self.paintedMaterial(), root)];
-  if (camp.foliage.indices.length)
-    instances.push(new pc.MeshInstance(upload(camp.foliage), self.windMaterial(self.paintedMaterial(), "crown", "camp foliage"), root));
-  root.addComponent("render", { meshInstances: instances, castShadows: true, receiveShadows: true });
-  const chimneys = campChimneys(self.map);
-  self.campSmoke = { chimneys, ...self.billboards("camp chimney smoke", root, chimneys.length * campSmokeRules.puffs, "#77756f", 0.5) };
-  for (const f of camp.flags) {
-    const key = `camp flag ${f.kind}`;
-    let cloth = self.materials.get(key) as pc.StandardMaterial | undefined;
-    if (!cloth) {
-      const base = new pc.StandardMaterial();
-      base.diffuseMap = self.texture(key, 64, 32, () => campFlagPixels(f.kind), false);
-      base.diffuseMap.srgb = true;
-      base.cull = pc.CULLFACE_NONE;
-      base.gloss = 0.05;
-      base.update();
-      cloth = self.wind.strength > 0 ? self.windMaterial(base, "flag", key) : base;
-      self.materials.set(key, cloth);
-    }
-    // The sector flag's cloth (src/flag.ts) with a picture on it: its
-    // vertices run pole to fly in 11 columns of 5, once per side.
-    const shape = flagCloth(f.length, f.height, flagDroop(self.wind)),
-      mesh = new pc.Mesh(device),
-      uvs: number[] = [];
-    for (let side = 0; side < 2; side++) for (let c = 0; c <= 10; c++) for (let r = 0; r <= 4; r++) uvs.push(c / 10, 1 - r / 4);
-    mesh.setPositions(shape.positions);
-    mesh.setNormals(shape.normals);
-    mesh.setUvs(0, uvs);
-    mesh.setVertexStream(windSemantic, clothSway(shape.positions, f.length), 4);
-    mesh.setIndices(shape.indices);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
-    const flag = self.joint("camp flag", root, f.x + 0.06, f.y, f.z);
-    flag.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, cloth, flag)], castShadows: false });
-    flag.setLocalEulerAngles(0, self.downwindYaw, 0);
-  }
-}
-
 // Poles, lamps, sheaves, broken kit and undergrowth (src/field-dressing.ts).
 // Each kit is one shared mesh; its copies join 64 m scenery batches, and
 // a shell that lands on one clears it like any other ground dressing.
@@ -934,38 +876,6 @@ export function buildFieldDressing(self: Renderer) {
     const root = self.joint("telegraph wires", self.mapRoot);
     root.addComponent("render", { meshInstances: [new pc.MeshInstance(wires, self.wireMaterial("#2b2824"), root)], castShadows: false });
   }
-}
-
-// The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,
-// and the town and railway outside its walls (src/railhead-backdrop.ts):
-// one more that casts no shadow, with the burning town's smoke.
-export function buildRailheadYard(self: Renderer) {
-  const upload = (data: CampMesh) => {
-    const mesh = new pc.Mesh(self.app.graphicsDevice);
-    mesh.setPositions(data.positions);
-    mesh.setNormals(data.normals);
-    mesh.setColors(data.colors);
-    mesh.setIndices(data.indices);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
-    return mesh;
-  };
-  const root = self.joint("railhead yard", self.mapRoot);
-  root.addComponent("render", {
-    meshInstances: [new pc.MeshInstance(upload(railheadYard(self.map)), self.paintedMaterial(), root)],
-    castShadows: true,
-    receiveShadows: true,
-  });
-  const beyond = self.joint("railhead backdrop", self.mapRoot);
-  beyond.addComponent("render", {
-    meshInstances: [new pc.MeshInstance(upload(railheadBackdrop()), self.paintedMaterial(), beyond)],
-    castShadows: false,
-    receiveShadows: true,
-  });
-  const chimneys = railheadSmokeColumns();
-  self.campSmoke = {
-    chimneys,
-    ...self.billboards("railhead town smoke", beyond, chimneys.length * campSmokeRules.puffs, "#3d3a37", 0.8),
-  };
 }
 
 export function buildTrenchDressing(self: Renderer) {
@@ -1157,7 +1067,8 @@ export function buildTrenchDressing(self: Renderer) {
     quad.setIndices([0, 1, 2, 0, 2, 3]);
     quad.update(pc.PRIMITIVE_TRIANGLES);
     const board = piece(self.joint("signboard", root), post);
-    board.addComponent("render", { meshInstances: [new pc.MeshInstance(quad, material, board)], castShadows: true });
+    // The backing behind it casts the same shadow.
+    board.addComponent("render", { meshInstances: [new pc.MeshInstance(quad, material, board)], castShadows: false });
     piece(self.cube("signboard backing", sign.x - sign.facing * 0.02, sign.y, sign.z, 0.04, 0.42, 1.06, "#4a3c2b", false, root), post);
   }
 }
@@ -1598,6 +1509,9 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     if (self.kitMeshes?.size !== key) yield "soldiers";
   }
   self.createFirstPersonRig(g.localPlayer?.faction);
+  // The first step sorts every piece of ground and cover in the world, 15 to
+  // 28 ms: taken here, not in the frame of the battle's first fall.
+  self.terrainPhysics?.world?.step(1 / 60, 1, 1 / 60);
   for (const rig of self.soldiers) rig.reloadMagazine.setLocalScale(0, 0, 0);
   self.soldiers.forEach((rig, i) => {
     if (!rig.standIn) return;
@@ -1615,6 +1529,15 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
         g.players.length + settledRules.max + rearRules.sentries * 2 + rearRules.party * 2,
       )
     : undefined;
+  self.cloaks?.destroy();
+  self.cloaks = undefined;
+  if (self.cloaksOn && self.app.graphicsDevice) {
+    self.cloaks = new CloakView(self, g.players.length + settledRules.max + rearRules.sentries * 2 + rearRules.party * 2);
+    for (const p of g.players) {
+      self.cloaks.prepare(p.faction);
+      yield "soldiers";
+    }
+  }
   self.ctfMarkers.reset(g);
   for (const s of g.scoring !== "eliminations" && g.scoring !== "ctf" ? g.sectors : []) {
     const ring = new pc.Entity(s.id);

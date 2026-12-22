@@ -36,10 +36,10 @@ jobs:
       # Git Bash turns "/" paths into Windows ones for node unless told not to.
       MSYS2_ENV_CONV_EXCL: PAGES_BASE_PATH
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm

@@ -6,7 +6,7 @@ import { readDifficulty, readCoopMode, roomPattern } from "../coop/protocol";
 import type { TallyClient, TallyCounts } from "../war-tally";
 import { runWarOffice, warOfficeHTML } from "../war-office-board";
 import type { TrainingSession, TrainingArrival } from "../training";
-import { bindTrainingMenu, trainingMenu } from "../training-ui";
+import type { TrainingPack } from "../training-pack";
 import { factions, factionFor, type Loadout } from "../loadouts";
 import { battlefieldInfo } from "../battlefield-info";
 import type { LoadoutPicker } from "../loadout-picker";
@@ -84,6 +84,7 @@ export interface BriefingHost {
   readonly teamSize: number;
   readonly trained: boolean;
   readonly training: TrainingSession | undefined;
+  readonly trainingPack: TrainingPack | undefined;
   trainingReset: boolean;
   readonly updateBriefControls: () => void;
   readonly updateDeploySummary: () => void;
@@ -105,7 +106,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
       ? `<button id="primary">${button} <span>→</span></button>`
       : `<button id="primary" disabled aria-busy="true" data-label="${button}">Preparing battlefield…</button>`;
   host.el("menu").innerHTML =
-    `<section class="panel briefing" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')"><div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>${host.training ? "" : warOfficeHTML(host.tallyAdded)}${extra}${host.training ? trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label><label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div><div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${host.training ? "" : musicHTML}${beginButton}</div></section>`;
+    `<section class="panel briefing" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')"><div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>${host.training ? "" : warOfficeHTML(host.tallyAdded)}${extra}${host.training ? host.trainingPack!.trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label>${graphicsHTML(host)}</div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div><div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${host.training ? "" : musicHTML}${beginButton}</div></section>`;
   if (!host.training && host.warOfficeBoard) runWarOffice(document, host.warOffice);
   // The orders follow the choices.
   const orders = host.el("menu").querySelector(".panel > .brief");
@@ -143,7 +144,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
   }
   const training = host.training;
   if (training) {
-    bindTrainingMenu(host.el("menu"), training, {
+    host.trainingPack!.bindTrainingMenu(host.el("menu"), training, {
       changed: () => {
         host.trainingReset = true;
       },
@@ -182,68 +183,80 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
         else url.searchParams.delete("versus");
         window.history.replaceState(window.history.state, "", url);
       };
-    // Hold the Line brings its own tank, whatever is chosen here.
-    if (supportsTanks(host.map) && !host.map.hold) {
-      const armour = document.createElement("div");
-      armour.className = "loadout-choice";
-      armour.innerHTML =
-        tankChoice(host.map, host.tanksOn) + (host.started ? "<small>Takes effect when you restart the match</small>" : "");
-      host.el("match-options").append(armour);
-      (host.el("tanks") as HTMLInputElement).onchange = (e) => {
-        host.tanksOn = (e.target as HTMLInputElement).checked;
-        // The anti-tank kit is only issued where tanks fight.
-        select.setTanks(host.tanksOn);
-        try {
-          saveStore.setItem(tankStorageKey, host.tanksOn ? "1" : "0");
-        } catch {
-          /* per-viewer convenience only */
-        }
-      };
-    }
-    if (supportsRain(host.map)) {
-      const weather = document.createElement("div");
-      weather.className = "loadout-choice";
-      weather.innerHTML = rainChoice(host.rainOn) + (host.started ? "<small>Takes effect when you restart the match</small>" : "");
-      host.el("match-options").append(weather);
-      (host.el("rain") as HTMLInputElement).onchange = (e) => {
-        host.rainOn = (e.target as HTMLInputElement).checked;
-        try {
-          saveStore.setItem(rainStorageKey, host.rainOn ? "1" : "0");
-        } catch {
-          /* per-viewer convenience only */
-        }
-      };
-    }
     select.onchange = () => host.chooseKit(select.value);
-    // In co-op the room's first soldier sets it for the whole squad; anyone
-    // joining a room that already has one sees it fixed (followCoopRoom).
-    if (host.bots && (!host.coopMode || !host.started)) {
-      const skill = document.createElement("div");
-      skill.className = "loadout-choice difficulty-choice";
-      skill.innerHTML = `<label>Bot difficulty <select id="difficulty">${difficultyOptionsHTML(host)}</select></label><small id="difficulty-note">${host.coopMode ? "Set by the first soldier in the squad, for every bot in both armies" : "Both teams' soldiers: reaction, aim, grenades and squad coordination"}</small>`;
-      host.el("match-options").append(skill);
-      const pick = host.el("difficulty") as HTMLSelectElement;
-      pick.value = host.difficulty;
-      pick.onchange = () => {
-        host.difficulty = pick.value as Difficulty;
-        try {
-          saveStore.setItem(saveKeys.difficulty, host.difficulty);
-        } catch {
-          /* per-viewer convenience only */
-        }
-        if (host.game && !host.coopMode) Object.assign(host.game.botSettings, botSettingsFor(host.game.map, host.difficulty));
-      };
-      if (host.coopRoomDifficulty) fixCoopDifficulty(host, host.coopRoomDifficulty);
-    }
+    addMatchOptions(host, select);
   }
   host.updateBriefControls();
   host.el("primary").onclick = () => action();
+  bindSettings(host);
+  if (!host.training) bindMusic(host);
+}
+
+/** Tanks, rain and the bots' difficulty, on the briefing and the pause page (#match-options). */
+export function addMatchOptions(host: BriefingHost, select: LoadoutPicker) {
+  // Hold the Line brings its own tank, whatever is chosen here.
+  if (supportsTanks(host.map) && !host.map.hold) {
+    const armour = document.createElement("div");
+    armour.className = "loadout-choice";
+    armour.innerHTML = tankChoice(host.map, host.tanksOn) + (host.started ? "<small>Takes effect when you restart the match</small>" : "");
+    host.el("match-options").append(armour);
+    (host.el("tanks") as HTMLInputElement).onchange = (e) => {
+      host.tanksOn = (e.target as HTMLInputElement).checked;
+      // The anti-tank kit is only issued where tanks fight.
+      select.setTanks(host.tanksOn);
+      try {
+        saveStore.setItem(tankStorageKey, host.tanksOn ? "1" : "0");
+      } catch {
+        /* per-viewer convenience only */
+      }
+    };
+  }
+  if (supportsRain(host.map)) {
+    const weather = document.createElement("div");
+    weather.className = "loadout-choice";
+    weather.innerHTML = rainChoice(host.rainOn) + (host.started ? "<small>Takes effect when you restart the match</small>" : "");
+    host.el("match-options").append(weather);
+    (host.el("rain") as HTMLInputElement).onchange = (e) => {
+      host.rainOn = (e.target as HTMLInputElement).checked;
+      try {
+        saveStore.setItem(rainStorageKey, host.rainOn ? "1" : "0");
+      } catch {
+        /* per-viewer convenience only */
+      }
+    };
+  }
+  // In co-op the room's first soldier sets it for the whole squad; anyone
+  // joining a room that already has one sees it fixed (followCoopRoom).
+  if (host.bots && (!host.coopMode || !host.started)) {
+    const skill = document.createElement("div");
+    skill.className = "loadout-choice difficulty-choice";
+    skill.innerHTML = `<label>Bot difficulty <select id="difficulty">${difficultyOptionsHTML(host)}</select></label><small id="difficulty-note">${host.coopMode ? "Set by the first soldier in the squad, for every bot in both armies" : "Both teams' soldiers: reaction, aim, grenades and squad coordination"}</small>`;
+    host.el("match-options").append(skill);
+    const pick = host.el("difficulty") as HTMLSelectElement;
+    pick.value = host.difficulty;
+    pick.onchange = () => {
+      host.difficulty = pick.value as Difficulty;
+      try {
+        saveStore.setItem(saveKeys.difficulty, host.difficulty);
+      } catch {
+        /* per-viewer convenience only */
+      }
+      if (host.game && !host.coopMode) Object.assign(host.game.botSettings, botSettingsFor(host.game.map, host.difficulty));
+    };
+    if (host.coopRoomDifficulty) fixCoopDifficulty(host, host.coopRoomDifficulty);
+  }
+}
+
+/** The picture settings, on the briefing and the pause page. */
+export const graphicsHTML = (host: BriefingHost) =>
+  `<label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>`;
+/** Overall volume, the picture and the way to Controls. */
+export function bindSettings(host: BriefingHost) {
   host.el("controls-settings").onclick = () => host.controlsPanel.show(host.el("controls-settings"));
   host.el("volume").oninput = (e) => {
     host.audioVolume = Number((e.target as HTMLInputElement).value) / 100;
     host.audio?.volume(host.audioVolume);
   };
-  if (!host.training) bindMusic(host);
   const quality = host.el("quality") as HTMLSelectElement;
   quality.value = host.qualityChoice;
   quality.onchange = () => {
@@ -259,10 +272,10 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
 }
 
 // On the bar that is always in reach. Training has no score, and so no switch.
-const musicHTML = `<div class="music-setting" role="group" aria-label="Music"><label class="music-switch"><input id="music-on" type="checkbox"> <b>♪ Music</b></label><input id="music-volume" type="range" min="0" max="100" aria-label="Music volume"><output id="music-level"></output></div>`;
+export const musicHTML = `<div class="music-setting" role="group" aria-label="Music"><label class="music-switch"><input id="music-on" type="checkbox"> <b>♪ Music</b></label><input id="music-volume" type="range" min="0" max="100" aria-label="Music volume"><output id="music-level"></output></div>`;
 // The level the switch brings back after the music was turned off.
 let musicBefore = freshControls().musicVolume;
-function bindMusic(host: BriefingHost) {
+export function bindMusic(host: BriefingHost) {
   const range = host.el("music-volume") as HTMLInputElement,
     on = host.el("music-on") as HTMLInputElement;
   range.oninput = () => {

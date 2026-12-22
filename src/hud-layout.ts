@@ -16,7 +16,7 @@ export interface HudColumns {
   corner: HTMLElement;
 }
 
-/** The columns are part of the HUD's own markup (src/main.ts). */
+/** The columns are part of the HUD's own markup (src/app/page-shell.ts). */
 export const hudColumns = (hud: HTMLElement): HudColumns => {
   const column = (name: string) => hud.querySelector<HTMLElement>(`.hud-${name}`)!;
   return { news: column("news"), feedback: column("feedback"), prompts: column("prompts"), foot: column("foot"), corner: column("corner") };

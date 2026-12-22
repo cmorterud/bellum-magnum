@@ -4,7 +4,7 @@ import { railheadDrawsBox, railheadYard } from "./railhead-yard";
 import { railheadBackdrop, railheadSmokeColumns } from "./railhead-backdrop";
 import { blocked, groundHeight } from "./map";
 import { ctfMap, supportsCtf } from "./ctf";
-import { battleModes } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { coopMapIds } from "./coop/protocol";
 import { loadCoopBattle } from "./coop/maps";
 import { Game } from "./simulation";
@@ -123,7 +123,7 @@ it("fights at once: a minute of bots brings shots and deaths on both sides", () 
 });
 
 it("draws every wagon, store and wall it hides from the plain box renderer", () => {
-  const hidden = railheadMap.boxes.filter((b) => railheadDrawsBox(railheadMap, b));
+  const hidden = railheadMap.boxes.filter((b) => railheadDrawsBox(b));
   expect(hidden.map((b) => b.id).sort()).toEqual(
     railheadMap.boxes
       .filter((b) => b.kind === "container" || b.kind === "building")

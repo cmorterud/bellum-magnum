@@ -107,46 +107,6 @@ void main() {
 }
 `;
 
-export const eyeSourceWGSL = (r = eyeRules) => `
-var sourceTexture: texture_2d<f32>;
-var sourceTextureSampler: sampler;
-var bmEyeBefore: texture_2d<uff>;
-uniform bmEyeSeconds: f32;
-varying uv0: vec2f;
-fn approach(old: f32, goal: f32, seconds: f32) -> f32 { return goal + (old - goal) * exp(-uniform.bmEyeSeconds / seconds); }
-@fragment
-fn fragmentMain(input: FragmentInput) -> FragmentOutput {
-  var output: FragmentOutput;
-  var sum = 0.0;
-  var weight = 0.0;
-  for (var x = 0; x < 8; x++) {
-    for (var y = 0; y < 8; y++) {
-      let uv = (vec2f(f32(x), f32(y)) + 0.5) / 8.0;
-      let w = 1.0 - 0.6 * length(uv - 0.5) * 1.4142;
-      let c = textureSampleLevel(sourceTexture, sourceTextureSampler, uv, 0.0).rgb;
-      let l = dot(c, vec3f(0.2126, 0.7152, 0.0722));
-      if (!(l >= 0.0)) { continue; }
-      sum += log(clamp(l, 1e-5, ${f(r.sampleCap)})) * w;
-      weight += w;
-    }
-  }
-  let before = textureLoad(bmEyeBefore, vec2i(0), 0);
-  var lum = before.r;
-  if (weight > 0.0) { lum = sum / weight; }
-  if (!(before.a > 0.5)) {
-    output.color = vec4f(lum, 1.0, 0.0, select(0.0, 1.0, weight > 0.0));
-    return output;
-  }
-  let base = approach(before.r, lum, select(${f(r.baseFallSeconds)}, ${f(r.baseRiseSeconds)}, lum > before.r));
-  let d = base - lum;
-  let beyond = sign(d) * max(0.0, abs(d) - ${f(r.deadZone)});
-  let goal = clamp(exp(beyond * ${f(r.strength)}), ${f(r.min)}, ${f(r.max)});
-  let exposure = approach(before.g, goal, select(${f(r.closeSeconds)}, ${f(r.openSeconds)}, goal > before.g));
-  output.color = vec4f(base, exposure, 0.0, 1.0);
-  return output;
-}
-`;
-
 type Utils = { createShader(device: pc.GraphicsDevice, options: object): pc.Shader };
 
 // The compose shader reads the exposure from this pixel (tone-curve.ts).
@@ -172,7 +132,7 @@ export function restEye(device: pc.GraphicsDevice) {
 }
 
 // The pass needs a pixel fine enough for a memory that moves over 90 s.
-export const eyePassSupported = (device: pc.GraphicsDevice) => (device.isWebGL2 || device.isWebGPU) && !!device.textureFloatRenderable;
+export const eyePassSupported = (device: pc.GraphicsDevice) => device.isWebGL2 && !!device.textureFloatRenderable;
 
 // The one-pixel eye, drawn each frame from the HDR scene texture into one of
 // two targets while it reads the other.
@@ -191,7 +151,7 @@ export class EyePass extends pc.RenderPassShaderQuad {
     super(device);
     const chunks = deviceChunks(device)!,
       utils = (pc as unknown as { ShaderUtils: Utils }).ShaderUtils;
-    chunks.map.set("bmEyePS", chunks.language === "wgsl" ? eyeSourceWGSL() : eyeSource());
+    chunks.set("bmEyePS", eyeSource());
     this.shader = utils.createShader(device, {
       uniqueName: "BmEyeAdaptation",
       attributes: { aPosition: pc.SEMANTIC_POSITION },

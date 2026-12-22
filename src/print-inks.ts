@@ -1,0 +1,78 @@
+import type { MapDefinition } from "./map";
+import { hexColor } from "./map-look";
+import type { PrintInks } from "./engine/render/print-look";
+
+// The art style: every battlefield is a plate from one portfolio of war
+// posters, printed in seven inks (docs/ART_STYLE.md). Two are the same on
+// every plate, which is most of what makes them a set: the blue-black key and
+// the warm paper. The rest belong to the place.
+//
+// The land's colour also tells the war: harvest gold in 1914, scorched and
+// green in 1915, the sap gone at Verdun in 1916, sulphur and slime at Ypres in
+// 1917, and the first pale green of 1918.
+
+const key = "#1b222e",
+  paper = "#f4e9cf";
+
+interface Plate {
+  /** Shaded ground, leaves and walls. */
+  land: string;
+  /** The same in the sun. */
+  light: string;
+  /** The sky, and all that is far off. */
+  sky: string;
+  /** Brick, tile and rust. */
+  warm: string;
+  /** The sun, or the moon. */
+  disc: string;
+  lift: number;
+  own?: number;
+}
+
+export const plates: Record<MapDefinition["id"], Plate> = {
+  // Nimy, August 1914: wheat, and a clear verdigris sky.
+  village: { land: "#5d7340", light: "#e2bd62", sky: "#9cc0b4", warm: "#b5583a", disc: "#f6c25f", lift: 0.92 },
+  // Anzac, August 1915: burnt ochre against the Aegean.
+  gallipoli: { land: "#a35d38", light: "#ecb970", sky: "#6fb3ad", warm: "#b04f30", disc: "#fff3d6", lift: 1.05 },
+  // The Vosges, June 1915: pine and hay.
+  sawmill: { land: "#2c6353", light: "#c1bf74", sky: "#a9cdbd", warm: "#a8603c", disc: "#f8d47c", lift: 0.95 },
+  // Verdun, June 1916: moss and a flushed dawn.
+  verdun: { land: "#5a5a40", light: "#d9a273", sky: "#eba583", warm: "#a9533a", disc: "#fff0c4", lift: 0.9 },
+  // Fort Vaux, June 1916: lamplight on stone.
+  "fort-vaux": { land: "#5a4c3c", light: "#d2944a", sky: "#9a9a86", warm: "#9d5236", disc: "#f3dfa0", lift: 0.68, own: 0.7 },
+  // Ypres, August 1917: slime under a sulphur sky.
+  trenches: { land: "#565d49", light: "#c3ba84", sky: "#cdb566", warm: "#96553c", disc: "#f7ecc4", lift: 0.62 },
+  // The same field by night: Prussian blue.
+  "night-raid": { land: "#23506b", light: "#7fb0b4", sky: "#1f4a63", warm: "#7d5a55", disc: "#dfe6d2", lift: 0.74, own: 0.9 },
+  // Above the clouds, 1917: plum and coral.
+  zeppelin: { land: "#5b4570", light: "#ea9f70", sky: "#e08b78", warm: "#b5533f", disc: "#ffc765", lift: 0.85 },
+  // The Lys, April 1918: dawn from the air.
+  "flanders-sky": { land: "#4d7a66", light: "#e6c085", sky: "#8cc0bd", warm: "#b5583a", disc: "#f9c56c", lift: 0.95 },
+  // St. Quentin, March 1918: chalk, fog and the first green.
+  "spring-offensive": { land: "#66745f", light: "#d2c79c", sky: "#b7c4bd", warm: "#a4604a", disc: "#f3c98a", lift: 0.92 },
+  // Bapaume, March 1918: coal smoke and rust.
+  railhead: { land: "#634c45", light: "#d6a15c", sky: "#e3b274", warm: "#a94c30", disc: "#fdf0cc", lift: 0.88 },
+  // The depot: khaki, before any of it.
+  training: { land: "#6a6f4b", light: "#d0bd88", sky: "#cfd0ae", warm: "#a8583c", disc: "#fbf0cf", lift: 0.95 },
+  "test-yard": { land: "#6a6f4b", light: "#d0bd88", sky: "#cfd0ae", warm: "#a8583c", disc: "#fbf0cf", lift: 0.95 },
+};
+
+const mixed = new Map<string, PrintInks>();
+
+export function printInksFor(map: Pick<MapDefinition, "id">): PrintInks {
+  let inks = mixed.get(map.id);
+  if (!inks) {
+    const p = plates[map.id] ?? plates.training;
+    const [k, land, light, sky, warm, white, disc] = [key, p.land, p.light, p.sky, p.warm, paper, p.disc].map(hexColor);
+    inks = { key: k, land, light, sky, warm, paper: white, disc, lift: p.lift, own: p.own };
+    mixed.set(map.id, inks);
+  }
+  return inks;
+}
+
+export type ArtStyle = "poster" | "natural";
+/** The game is printed as a poster; `?style=natural` keeps the scene's own colours, to compare. */
+export function artStyle(): ArtStyle {
+  const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("style");
+  return asked === "natural" ? "natural" : "poster";
+}

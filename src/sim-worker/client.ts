@@ -1,6 +1,6 @@
 // The page's side of a solo battle simulated in a worker (?simworker): it
 // starts the worker's battle, sends each frame's inputs, and keeps the
-// results until the frame loop applies them (main.ts).
+// results until the frame loop applies them (src/app/solo-worker.ts).
 import type { Command } from "../command";
 import type { PageMessage, SimBattle, SimInput, SimResult, WorkerMessage } from "./protocol";
 import type { Snapshot } from "../coop/protocol";

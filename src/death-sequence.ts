@@ -1,3 +1,4 @@
+import { limpTicks } from "./downed-pose";
 import { deathStyleTicks, type DeathStyle } from "./death-style";
 
 // What the player sees and hears in the seconds after their own death.
@@ -36,8 +37,10 @@ export const deathSequenceRules = {
 // How the head lands for each style: metres from the feet along the fall,
 // pitch while falling and at rest (radians, + up), roll at rest (degrees),
 // and turn while falling (radians, signed by side).
+// "limp" is a man dying where he lay wounded: his head sinks back and rolls.
+export type EyeStyle = DeathStyle | "limp";
 type Landing = { reach: number; fallPitch: number; restPitch: number; roll: number; turn: number; back: boolean };
-export const deathLandings: Record<DeathStyle, Landing> = {
+export const deathLandings: Record<EyeStyle, Landing> = {
   fall: { reach: 1.3, fallPitch: -0.75, restPitch: -0.06, roll: 70, turn: 0.35, back: false },
   crumple: { reach: 0.55, fallPitch: -0.95, restPitch: -0.1, roll: 74, turn: 0.15, back: false },
   spin: { reach: 1.0, fallPitch: -0.35, restPitch: -0.05, roll: 68, turn: 2.3, back: false },
@@ -45,6 +48,7 @@ export const deathLandings: Record<DeathStyle, Landing> = {
   sag: { reach: 1.05, fallPitch: -0.45, restPitch: -0.08, roll: 72, turn: 0.25, back: false },
   doubled: { reach: 0.95, fallPitch: -1.05, restPitch: -0.12, roll: 72, turn: 0.2, back: false },
   driven: { reach: 1.6, fallPitch: 0.7, restPitch: 0.42, roll: 10, turn: 0.3, back: true },
+  limp: { reach: 0.3, fallPitch: 0.2, restPitch: 0.5, roll: 24, turn: 0.2, back: true },
 };
 
 export type DeathPhase = "fall" | "lie" | "dark" | "lift" | "after";
@@ -88,13 +92,14 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 // Ticks the fall takes: the style's own fall and lie, so the eye lands as
 // the body would; a soldier already low has a short drop.
-export function fallTicks(style: DeathStyle, low = false) {
+export function fallTicks(style: EyeStyle, low = false) {
+  if (style === "limp") return limpTicks.fall + limpTicks.lie;
   if (low) return deathSequenceRules.lowFall;
   const t = deathStyleTicks[style];
   return t.fall + t.lie;
 }
 
-export function deathTimeline(style: DeathStyle, low = false) {
+export function deathTimeline(style: EyeStyle, low = false) {
   const r = deathSequenceRules,
     fall = fallTicks(style, low);
   const lie = Math.max(r.lieEnd, fall + r.lieMin),
@@ -104,7 +109,7 @@ export function deathTimeline(style: DeathStyle, low = false) {
 }
 
 // side: +1 or -1, which cheek the head comes to rest on.
-export function deathFrame(style: DeathStyle, age: number, side: 1 | -1, low = false, previousAge = age): DeathFrame {
+export function deathFrame(style: EyeStyle, age: number, side: 1 | -1, low = false, previousAge = age): DeathFrame {
   const r = deathSequenceRules,
     t = deathTimeline(style, low),
     land = deathLandings[style];
@@ -195,7 +200,7 @@ export function deathFrame(style: DeathStyle, age: number, side: 1 | -1, low = f
 // The body's drop over the fall: slow at first as the knees give, fastest
 // just before the ground. A crumple drops at once; a throw leaves the ground
 // first; a sag goes to the knees and pauses before going over.
-export function fallCurve(style: DeathStyle, p: number) {
+export function fallCurve(style: EyeStyle, p: number) {
   const t = clamp(p);
   switch (style) {
     case "crumple":

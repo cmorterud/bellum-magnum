@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { battlefields, battleModes } from "../battlefields";
+import { battlefields } from "../battlefields";
+import { battleModes } from "../battle-modes";
 import { commandHive } from "./commander";
 import { flankPoint, flankUnderWay, sectionRules, squadDrill } from "./section";
 import { reportSighting } from "./picture";

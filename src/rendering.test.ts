@@ -2,7 +2,7 @@ import { armLengths, boltMotion, weaponProfiles, weaponProfile } from "./weapons
 import { meleeRules } from "./melee";
 import { it, expect, vi } from "vitest";
 import { Entity, Vec3, NullGraphicsDevice, type StandardMaterial, TEXTURELOCK_READ } from "playcanvas";
-import { Renderer, shadowCascadeDue, soldierCadence } from "./rendering";
+import { Renderer, shadowCascadeDue, shadowCascadeEvery, soldierCadence } from "./rendering";
 import { soldierStyle, reloadMotion } from "./soldier-presentation";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -14,7 +14,7 @@ import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
 import { viewDirection, viewMuzzle } from "./player-view";
-import { boltGrip, rifleGeometry, type RifleShape } from "./rifle-geometry";
+import { rifleGeometry, type RifleShape } from "./rifle-geometry";
 import { weaponSurfaceSize } from "./weapon-surfaces";
 import { weaponDesign } from "./weapon-design";
 import { updateAimMotion } from "./weapon-handling";
@@ -28,6 +28,7 @@ type Rig = {
   reloadMagazine: Entity;
   style: ReturnType<typeof soldierStyle>;
   phase: number;
+  feet: { y: number }[];
   upper: Entity;
   rifle: Entity;
   bolt: Entity;
@@ -397,7 +398,8 @@ it("exposes the helmet and rifle while keeping the torso below the firing-step p
   // The national armies carry their own back kit (a British haversack here).
   for (const name of ["torso", "web belt", nodes.has("backpack") ? "backpack" : "haversack", "pelvis"])
     expect(bounds(name).max).toBeLessThan(2.4);
-  expect(bounds("helmet").max).toBeGreaterThan(2.65);
+  // Braced behind the rifle he stands a few centimetres lower than at ease.
+  expect(bounds("helmet").max).toBeGreaterThan(2.6);
   expect(bounds("barrel").min).toBeGreaterThan(2.4);
 });
 
@@ -415,7 +417,8 @@ it("crouches with bent knees and planted boots, keeps the support hand attached,
   visit(r.people[0]);
   for (let i = 0; i < 75; i++) {
     r.animateSoldier(p, p.x, p.z, 1 / 60, 100 + i / 2);
-    for (const leg of rig.legs) expect(leg.ankle.getPosition().y - p.y).toBeGreaterThan(0.07);
+    // On one knee the rear boot is well behind him, on ground of its own.
+    for (const [j, leg] of rig.legs.entries()) expect(leg.ankle.getPosition().y).toBeGreaterThan(rig.feet[j].y - 0.02);
     const wrist = rig.arms[0].elbow.getWorldTransform().transformPoint(new Vec3(0, -armLengths.forearm, 0));
     expect(wrist.distance(rig.supportHand.getPosition())).toBeLessThan(0.0001);
   }
@@ -568,7 +571,7 @@ it("opens, retracts and closes the service bolt with the right wrist on its knob
     r.animateSoldier(p, p.x, p.z, 1 / 60, 100 + age);
     const motion = boltMotion(p, 100 + age)!;
     expect(rig.bolt.getLocalPosition().z).toBeCloseTo(0.13 + 0.1 * motion.pull);
-    const knob = rig.bolt.getWorldTransform().transformPoint(new Vec3(boltGrip.x, boltGrip.y, boltGrip.z));
+    const knob = rig.bolt.getWorldTransform().transformPoint(new Vec3(...weaponDesign(p)!.boltGrip));
     const right = rig.arms[1].elbow.getWorldTransform().transformPoint(new Vec3(0, -armLengths.forearm, 0));
     expect(right.distance(knob)).toBeLessThan(0.001);
     const left = rig.arms[0].elbow.getWorldTransform().transformPoint(new Vec3(0, -armLengths.forearm, 0));
@@ -793,6 +796,22 @@ it("redraws the near shadow cascade every frame and never all three in one frame
   // The second cascade every other frame, the third one frame in four.
   expect(frames.filter((due) => due.includes(1))).toHaveLength(8);
   expect(frames.filter((due) => due.includes(2))).toHaveLength(4);
+});
+
+it("redraws the far shadow cascades 24 to 30 times a second at any frame rate, and never two of them at once", () => {
+  for (const [fps, every] of [
+    [30, 2],
+    [48, 2],
+    [60, 2],
+    [70, 3],
+    [72, 3],
+    [120, 5],
+    [144, 6],
+  ]) {
+    expect(shadowCascadeEvery(1 / fps), `${fps} fps`).toBe(every);
+    for (let frame = 0; frame < every * 8; frame++)
+      expect([1, 2, 3].filter((cascade) => shadowCascadeDue(cascade, frame, every)).length).toBeLessThanOrEqual(1);
+  }
 });
 
 // Switching a soldier's weapon off and on (downed, dead, on a mounted gun)

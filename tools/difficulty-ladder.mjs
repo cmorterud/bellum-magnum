@@ -42,7 +42,8 @@ execFileSync(
 // Which modes each map offers comes from the game itself.
 const modesBundle = join(out, ".modes.mjs");
 execFileSync("npx", ["esbuild", "--bundle", "--platform=node", "--format=esm", `--outfile=${modesBundle}`, "--log-level=warning"], {
-  input: `import { battlefields, battleModes } from "./src/battlefields";
+  input: `import { battlefields } from "./src/battlefields";
+import { battleModes } from "./src/battle-modes";
 console.log(JSON.stringify(Object.fromEntries(battlefields.map((m) => [m.id, battleModes(m).map((b) => b.id)]))));`,
   stdio: ["pipe", "inherit", "inherit"],
 });

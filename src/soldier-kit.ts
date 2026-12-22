@@ -47,16 +47,17 @@ export function bodyFit(life: boolean) {
     pelvis: [0.38, 0.24, 0.27] as Size,
     torso: [0.53, 0.55, 0.33] as Size,
     neck: [0.105, 0.16, 0.115] as Size,
-    thigh: [0.19, 0.205],
-    knee: [0.155, 0.15, 0.165] as Size,
-    shin: [0.14, 0.155],
-    puttee: [0.15, 0.31, 0.155] as Size,
-    boot: [0.13, 0.16, 0.285] as Size,
-    shoulder: [0.165, 0.15, 0.17] as Size,
-    upperArm: [0.135, 0.145],
+    // Breeches cut full in the thigh and gathered at the knee, over a wrapped calf.
+    thigh: [0.212, 0.222],
+    knee: [0.15, 0.15, 0.165] as Size,
+    shin: [0.135, 0.15],
+    puttee: [0.152, 0.34, 0.165] as Size,
+    boot: [0.142, 0.17, 0.315] as Size,
+    shoulder: [0.178, 0.15, 0.162] as Size,
+    upperArm: [0.14, 0.15],
     armband: [0.145, 0.06, 0.155] as Size,
     elbow: [0.118, 0.118, 0.128] as Size,
-    forearm: [0.112, 0.122],
+    forearm: [0.116, 0.126],
   };
 }
 // Collar facings: the German Bluse's darker field-grey collar, the French
@@ -127,21 +128,20 @@ export function front(x: number, lift: number, rx = 0.29, rz = 0.175) {
   const yaw = (-Math.atan2(x / (rx * rx), surface / (rz * rz)) * 180) / Math.PI;
   return { z: -(surface + lift), yaw };
 }
-function sideStrap(name: string, from: [number, number, number], to: [number, number, number], width: number, tint: string): KitPart {
-  const dx = to[0] - from[0],
-    dy = to[1] - from[1],
-    dz = to[2] - from[2];
-  const length = Math.hypot(dx, dy, dz);
-  // Roll in the xy plane, then pitch toward the body's curve.
-  const roll = (Math.atan2(-dx, dy) * 180) / Math.PI,
-    pitch = (Math.atan2(dz, Math.hypot(dx, dy)) * 180) / Math.PI;
+// A flat strap worn over one shoulder and down across the chest to `to`. It
+// lies on the tunic and bends back over the shoulder at the top and round the
+// ribs at the bottom ("strap" in src/figure-geometry.ts).
+export function chestStrap(name: string, shoulder: number, to: [number, number], width: number, tint: string, lift = 0): KitPart {
+  const top = 0.48,
+    dx = to[0] - shoulder,
+    dy = to[1] - top;
   return {
     name,
-    at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
-    size: [width, length, 0.016],
+    at: [(shoulder + to[0]) / 2, (top + to[1]) / 2, -0.105 - lift],
+    size: [width, Math.hypot(dx, dy), 0.14],
     tint,
-    shape: "limb",
-    rotation: [pitch, 0, roll],
+    shape: "strap",
+    rotation: [0, 0, (Math.atan2(dx, -dy) * 180) / Math.PI],
   };
 }
 
@@ -151,29 +151,29 @@ export function faceParts(look: number, faction?: string): KitPart[] {
   const lip = shadeHex(skin, 0.78);
   const parts: KitPart[] = [
     // A shaped nose (bridge, tip and nostril wings), a little broader on some faces.
-    { name: "nose", at: [0, 0.662, -0.142], size: [0.046 + (look % 2) * 0.008, 0.082, 0.05], tint: skin, shape: "nose", small: true },
-    { name: "lip", at: [0, 0.594, -0.131], size: [0.06, 0.016, 0.018], tint: lip, shape: "soft", small: true },
+    { name: "nose", at: [0, 0.662, -0.142], size: [0.048 + (look % 2) * 0.008, 0.088, 0.06], tint: skin, shape: "nose", small: true },
+    { name: "lip", at: [0, 0.594, -0.1245], size: [0.06, 0.016, 0.018], tint: lip, shape: "soft", small: true },
   ];
   for (const side of [-1, 1]) {
     parts.push({
       name: "eye white",
-      at: [side * 0.053, 0.694, -0.12],
-      size: [0.034, 0.018, 0.016],
+      at: [side * 0.053, 0.692, -0.115],
+      size: [0.04, 0.02, 0.018],
       tint: "#aea38f",
       shape: "soft",
       small: true,
     });
     parts.push({
       name: "eye",
-      at: [side * 0.051, 0.694, -0.1265],
-      size: [0.016, 0.017, 0.008],
+      at: [side * 0.05, 0.692, -0.1225],
+      size: [0.018, 0.018, 0.008],
       tint: "#2e251c",
       shape: "soft",
       small: true,
     });
     parts.push({
       name: "brow",
-      at: [side * 0.056, 0.724, -0.137],
+      at: [side * 0.054, 0.722, -0.124],
       size: [0.058, 0.012, 0.016],
       tint: hair,
       shape: "limb",
@@ -298,7 +298,7 @@ export function factionKit(faction: KitFaction, shirt: string, helmet: string, l
         rotation: [0, 0, -6],
         small: true,
       });
-      parts.push(sideStrap("gas mask sling", [0.15, 0.47, -0.15], [-0.215, 0.23, -0.115], 0.022, "#5d5546"));
+      parts.push(chestStrap("gas mask sling", 0.15, [-0.215, 0.23], 0.022, "#5d5546"));
     }
     parts.push({ name: "bread bag", at: [0.235, -0.05, 0.09], size: [0.1, 0.19, 0.2], tint: "#6f6852", shape: "pouch" });
     parts.push({ name: "canteen", at: [0.29, -0.05, 0.14], size: [0.07, 0.16, 0.11], tint: "#5d4e3b", shape: "pouch" });
@@ -341,8 +341,8 @@ export function factionKit(faction: KitFaction, shirt: string, helmet: string, l
       shape: "disc",
       rotation: [0, 0, 90],
     });
-    parts.push(sideStrap("musette sling", [0.16, 0.47, -0.145], [-0.235, 0.06, -0.1], 0.026, "#6d664f"));
-    parts.push(sideStrap("canteen sling", [-0.16, 0.47, -0.145], [0.25, 0.07, -0.1], 0.022, "#4c4232"));
+    parts.push(chestStrap("musette sling", 0.16, [-0.235, 0.06], 0.026, "#6d664f"));
+    parts.push(chestStrap("canteen sling", -0.16, [0.25, 0.07], 0.022, "#4c4232"));
     // Double-breasted greatcoat: the second row of buttons.
     for (let i = 0; i < 5; i++)
       parts.push({
@@ -422,7 +422,7 @@ export function factionKit(faction: KitFaction, shirt: string, helmet: string, l
       shape: "disc",
       rotation: [0, 0, 90],
     });
-    parts.push(sideStrap("canteen sling", [0.16, 0.47, -0.145], [-0.25, 0.06, -0.1], 0.022, "#4c4232"));
+    parts.push(chestStrap("canteen sling", 0.16, [-0.25, 0.06], 0.022, "#4c4232"));
     parts.push({
       name: "bayonet scabbard",
       at: [-0.23, -0.13, 0.0],
@@ -534,15 +534,15 @@ export function uniformParts(faction: KitFaction, shirt: string, look: number): 
     if (faction !== "anzac")
       parts.push({
         name: "shoulder board",
-        at: [side * 0.19, 0.51, -0.005],
-        size: [0.06, 0.014, 0.15],
+        at: [side * 0.185, 0.487, 0],
+        size: [0.13, 0.014, 0.052],
         tint: faction === "german" ? "#56665c" : dark,
         shape: "pouch",
-        rotation: [0, 0, side * -18],
+        rotation: [0, 0, side * -25],
       });
     parts.push({
       name: "shoulder strap button",
-      at: [side * 0.155, 0.528, -0.06],
+      at: [side * 0.14, 0.516, 0],
       size: [0.016, 0.008, 0.016],
       tint: faction === "british" || faction === "anzac" ? brass : "#585a4d",
       shape: "disc",

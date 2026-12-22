@@ -12,7 +12,7 @@ import { battlePerformance } from "../engine/battle-performance";
 import { VisualWorkQueue } from "../engine/render/visual-work";
 import { droppedKitBoxes, droppedKitFor, settledPieces, settledRules, type DroppedKit } from "../settled-casualties";
 import { deathImpulse, deathStyleTicks } from "../death-style";
-import { bearerPose, downedPose, rescuerPose, stretcherHeight } from "../downed-pose";
+import { bearerPose, downedFallRules, downedPose, limpPose, limpWeights, rescuerPose, stretcherHeight, type RigPose } from "../downed-pose";
 import { partyOf, stretcherPlacement, stretcherRules } from "../stretcher";
 import { weaponDesign } from "../weapon-design";
 import { factions } from "../loadouts";
@@ -27,7 +27,7 @@ import { groundHeight } from "../map";
 import type { Event, Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
 import { isSpareWeapon } from "./soldier-build";
-import { rifleShown, supportUpperLength, supportForearmLength, type SoldierRig } from "./shared";
+import { rifleShown, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
   const rig = self.soldiers[p.id],
@@ -78,14 +78,25 @@ export function ragdollPose(self: Renderer, p: Soldier) {
     swing: 45,
     twist: 50,
   });
-  const segment = (name: string, a: pc.Vec3, b: pc.Vec3, radius: number, mass: number, parent: string, hinge?: [number, number]) => {
+  // A limb's body turns with its joint (whose -y runs down the limb), so the
+  // skin built from one pose isn't twisted round the bone in another.
+  const segment = (
+    name: string,
+    limb: pc.Entity,
+    a: pc.Vec3,
+    b: pc.Vec3,
+    radius: number,
+    mass: number,
+    parent: string,
+    hinge?: [number, number],
+  ) => {
     const direction = b.clone().sub(a),
       length = direction.length();
     direction.normalize();
     parts.push({
       name,
       position: a.clone().lerp(a, b, 0.5),
-      rotation: new pc.Quat().setFromDirections(pc.Vec3.UP, direction),
+      rotation: limb.getRotation().clone(),
       mass,
       shape: "capsule",
       size: new pc.Vec3(radius, length, 0),
@@ -104,15 +115,15 @@ export function ragdollPose(self: Renderer, p: Soldier) {
     const shoulder = arm.shoulder.getPosition().clone(),
       elbow = arm.elbow.getPosition().clone();
     const wrist = arm.elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0));
-    segment(`${side} upper arm`, shoulder, elbow, 0.075, 2.5, "torso");
-    segment(`${side} forearm`, elbow, wrist, 0.065, 1.5, `${side} upper arm`, [-5, 125]);
+    segment(`${side} upper arm`, arm.shoulder, shoulder, elbow, 0.075, 2.5, "torso");
+    segment(`${side} forearm`, arm.elbow, elbow, wrist, 0.065, 1.5, `${side} upper arm`, [-5, 125]);
     bindings.set(arm.shoulder, `${side} upper arm`);
     bindings.set(arm.elbow, `${side} forearm`);
     const hip = leg.hip.getPosition().clone(),
       knee = leg.knee.getPosition().clone(),
       ankle = leg.ankle.getPosition().clone();
-    segment(`${side} thigh`, hip, knee, 0.1, 8, "pelvis");
-    segment(`${side} calf`, knee, ankle, 0.08, 5, `${side} thigh`, [-125, 5]);
+    segment(`${side} thigh`, leg.hip, hip, knee, 0.1, 8, "pelvis");
+    segment(`${side} calf`, leg.knee, knee, ankle, 0.08, 5, `${side} thigh`, [-125, 5]);
     parts.push({
       name: `${side} foot`,
       position: leg.ankle.getWorldTransform().transformPoint(new pc.Vec3(0, -0.04, -0.065)),
@@ -160,6 +171,7 @@ export function settleCasualty(self: Renderer, c: (typeof self.casualties)[numbe
   if (self.distantSoldiers?.has(s.key)) {
     const pieces = settledPieces(pelvis, bone(s.torso), groundHeight(at.x, at.z, self.map), 0.08 + (s.seed % 7) * 0.03);
     (self.settled ??= []).push({ key: s.key, ...pieces });
+    if (c.cloak) self.cloaks?.lay(c.cloak, pieces.torso, settledRules.max);
     if (self.settled.length > settledRules.max) self.settled.shift();
     self.soldierStats.settled++;
     const kit = droppedKitFor(s.seed, at, s.helmet);
@@ -205,10 +217,95 @@ export function releaseCasualty(self: Renderer, c: (typeof self.casualties)[numb
   c.entity.destroy();
 }
 
+const joints = (rig: SoldierRig) => [
+  rig.body,
+  rig.hips,
+  rig.upper,
+  rig.rifle,
+  ...rig.legs.flatMap((leg) => [leg.hip, leg.knee, leg.ankle]),
+  ...rig.arms.flatMap((arm) => [arm.shoulder, arm.elbow]),
+];
+export const jointPose = (rig: SoldierRig): JointPose => ({
+  at: rig.body.getLocalPosition().clone(),
+  rifleAt: rig.rifle.getLocalPosition().clone(),
+  turns: joints(rig).map((joint) => joint.getLocalRotation().clone()),
+});
+const turned = new pc.Quat(),
+  moved = new pc.Vec3();
+// Carries the rig's present shape part of the way from an earlier one: each
+// weight is 0 (as he was) to 1 (as now posed).
+function easeFrom(rig: SoldierRig, from: JointPose, weight: { body: number; legs: number; arms: number }) {
+  joints(rig).forEach((joint, i) => {
+    const w = i < 3 ? weight.body : i < 4 || i > 9 ? weight.arms : weight.legs;
+    if (w < 1) joint.setLocalRotation(turned.slerp(from.turns[i], joint.getLocalRotation(), w));
+  });
+  if (weight.body < 1) rig.body.setLocalPosition(moved.lerp(from.at, rig.body.getLocalPosition(), weight.body));
+  if (weight.arms < 1) rig.rifle.setLocalPosition(moved.lerp(from.rifleAt, rig.rifle.getLocalPosition(), weight.arms));
+}
+
+// The left hand's model is part of the weapon it grips: off the weapon, it is
+// put back on the end of the arm (and given back at the next frame).
+function freeLeftHand(rig: SoldierRig) {
+  if (!rifleShown(rig)) return;
+  rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
+  const elbow = rig.arms[0].elbow;
+  rig.supportHand.setPosition(elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0)));
+  rig.supportHand.setRotation(elbow.getRotation());
+}
+
+// Killed where he lay: everything lets go and he sinks flat, from the shape
+// he was in. He never gets up to fall.
+function poseGoLimp(self: Renderer, p: Soldier, rig: SoldierRig, age: number, lieDown: boolean) {
+  const pose = limpPose(rig.lowPose!, p.id % 2 ? 1 : -1),
+    weights = limpWeights(age);
+  layPose(rig, pose);
+  poseHands(self, rig, pose);
+  // What he still holds sinks to the ground in his open right hand.
+  const right = pose.hands[1]!;
+  rig.rifle.setLocalEulerAngles(-82, 0, -70);
+  const grip = rig.rifle.getLocalRotation().transformVector(new pc.Vec3(...(rig.design?.trigger ?? [0, -0.03, 0.14])));
+  rig.rifle.setLocalPosition(right.x - grip.x, right.y - grip.y, right.z - grip.z);
+  easeFrom(rig, rig.deathFrom!, weights);
+  freeLeftHand(rig);
+  if (weights.breath) rig.upper.rotateLocal(5 * weights.breath, 0, 0);
+  // A shell takes him as he is.
+  if (weights.fallen || rig.deathStyle === "thrown") rig.fallReady = true;
+  if (lieDown ? weights.lying : weights.fallen) rig.settled = true;
+}
+
+function layPose(rig: SoldierRig, pose: RigPose, legs = true) {
+  rig.body.setLocalPosition(0, pose.bodyY, pose.bodyZ ?? 0);
+  rig.body.setLocalEulerAngles(pose.bodyPitch, 0, pose.bodyRoll);
+  rig.hips.setLocalEulerAngles(pose.hipsPitch, 0, 0);
+  rig.upper.setLocalEulerAngles(pose.upperPitch, pose.upperTwist, 0);
+  if (!legs) return;
+  rig.legs.forEach((leg, i) => {
+    const l = pose.legs[i];
+    leg.hip.setLocalEulerAngles(l.hip, 0, 0);
+    leg.knee.setLocalEulerAngles(l.knee, 0, 0);
+    leg.ankle.setLocalEulerAngles(l.ankle, 0, 0);
+  });
+}
+
+function poseHands(self: Renderer, rig: SoldierRig, pose: RigPose) {
+  pose.hands.forEach((hand, i) => {
+    if (hand)
+      self.poseArm(
+        rig,
+        i,
+        new pc.Vec3(hand.x, hand.y, hand.z),
+        i ? armLengths.upper : supportUpperLength,
+        i ? armLengths.forearm : supportForearmLength,
+      );
+  });
+}
+
 // Knees give and the body drops and twists away from the hit. The ragdoll
 // starts from this pose once the fall has played (`fallReady`).
 export function poseDeathFall(self: Renderer, p: Soldier, rig: SoldierRig, age: number, lieDown: boolean) {
   if (rig.settled) return;
+  const from = (rig.deathFrom ??= jointPose(rig));
+  if (rig.lowPose) return poseGoLimp(self, p, rig, age, lieDown);
   const hit = self.deathHits.get(p.id);
   const local = hit ? self.people[p.id].getRotation().clone().invert().transformVector(hit) : pc.Vec3.ZERO;
   const style = rig.deathStyle ?? "fall";
@@ -227,8 +324,24 @@ export function poseDeathFall(self: Renderer, p: Soldier, rig: SoldierRig, age: 
   rig.arms[1].shoulder.setLocalEulerAngles(65 - 45 * fall.arm, 0, -8);
   rig.arms[1].elbow.setLocalEulerAngles(25 - 15 * fall.arm, 0, 0);
   self.attachSupportArm(rig);
+  // Out of the shape he was killed in, and never higher than he was: a man
+  // hit crouching or on his way down doesn't straighten up first.
+  const eased = Math.min(1, age / 5);
+  easeFrom(rig, from, { body: eased, legs: eased, arms: eased });
+  const at = rig.body.getLocalPosition();
+  if (style !== "thrown" && at.y > from.at.y) rig.body.setLocalPosition(at.x, from.at.y, at.z);
   if (fall.fallen) rig.fallReady = true;
   if (lieDown ? fall.lying : fall.fallen) rig.settled = true;
+}
+
+// Hit on his belly, he rolls over his shoulder onto his back, staying low:
+// by way of his side, since the short way round would sit him upright.
+function rollOver(rig: SoldierRig, from: JointPose, t: number, side: number) {
+  const w = t * t * (3 - 2 * t);
+  const onSide = new pc.Quat().setFromEulerAngles(0, 0, -side * 80);
+  const down = rig.body.getLocalRotation().clone();
+  easeFrom(rig, from, { body: w, legs: w, arms: w });
+  rig.body.setLocalRotation(w < 0.5 ? turned.slerp(from.turns[0], onSide, w * 2) : turned.slerp(onSide, down, w * 2 - 1));
 }
 
 // Down and bleeding, dragging a comrade, or kneeling to bandage one
@@ -240,8 +353,16 @@ export function poseCasualtyCare(self: Renderer, g: RenderScene, p: Soldier, rig
   rig.crawl = ((rig.crawl ?? 0) + Math.hypot(p.vx, p.vz) * dt * 6) % (Math.PI * 2);
   const party = g.stretchers?.parties.length ? partyOf(g, p) : undefined;
   const lifted = party?.liftedAt !== undefined;
+  const from = p.downed && rig.downedFrom?.since === p.downed.since ? rig.downedFrom : undefined,
+    since = p.downed ? tick - p.downed.since : 0,
+    turning = !!from?.prone;
+  let back = 0;
+  if (p.downed && since < downedFallRules.ticks) {
+    const hit = self.deathHits.get(p.id);
+    if (hit) back = (hit.z * Math.cos(p.yaw) - hit.x * Math.sin(p.yaw)) / (Math.hypot(hit.x, hit.z) || 1);
+  }
   const pose = p.downed
-    ? downedPose(p, tick, rig.crawl, dragged, lifted ? stretcherHeight : undefined)
+    ? downedPose(p, tick, rig.crawl, dragged, lifted ? stretcherHeight : undefined, back, turning)
     : party && lifted
       ? bearerPose(party.front === p.id)
       : p.tending
@@ -250,18 +371,8 @@ export function poseCasualtyCare(self: Renderer, g: RenderScene, p: Soldier, rig
   if (!pose) return false;
   rig.feetActive = false;
   rig.feet = undefined;
-  rig.body.setLocalPosition(0, pose.bodyY, pose.bodyZ ?? 0);
-  rig.body.setLocalEulerAngles(pose.bodyPitch, 0, pose.bodyRoll);
-  rig.hips.setLocalEulerAngles(pose.hipsPitch, 0, 0);
-  rig.upper.setLocalEulerAngles(pose.upperPitch, pose.upperTwist, 0);
   // Backing away with a casualty or carrying a stretcher, the legs keep their walk.
-  if (!p.tending?.dragging && !(party && lifted && !p.downed))
-    rig.legs.forEach((leg, i) => {
-      const l = pose.legs[i];
-      leg.hip.setLocalEulerAngles(l.hip, 0, 0);
-      leg.knee.setLocalEulerAngles(l.knee, 0, 0);
-      leg.ankle.setLocalEulerAngles(l.ankle, 0, 0);
-    });
+  layPose(rig, pose, !p.tending?.dragging && !(party && lifted && !p.downed));
   const grounded = pose.weapon === "ground";
   if (pose.weapon === "aim") {
     if (pose.weaponAt) rig.rifle.setLocalPosition(pose.weaponAt.x, pose.weaponAt.y, pose.weaponAt.z);
@@ -279,17 +390,19 @@ export function poseCasualtyCare(self: Renderer, g: RenderScene, p: Soldier, rig
     rig.rifle.setLocalPosition(0.04, 0.3, 0.3);
     rig.rifle.setLocalEulerAngles(70, 0, 25);
   }
-  pose.hands.forEach((hand, i) => {
-    if (hand)
-      self.poseArm(
-        rig,
-        i,
-        new pc.Vec3(hand.x, hand.y, hand.z),
-        i ? armLengths.upper : supportUpperLength,
-        i ? armLengths.forearm : supportForearmLength,
-      );
-  });
+  poseHands(self, rig, pose);
   if (pose.support) self.attachSupportArm(rig);
+  if (from && since < downedFallRules.ticks) {
+    const t = Math.max(0, since / downedFallRules.ticks);
+    if (turning) rollOver(rig, from, t, p.id % 2 ? 1 : -1);
+    else {
+      const eased = Math.min(1, t / 0.35);
+      easeFrom(rig, from, { body: eased, legs: eased, arms: eased });
+      const at = rig.body.getLocalPosition();
+      if (at.y > from.at.y) rig.body.setLocalPosition(at.x, from.at.y, at.z);
+    }
+  }
+  if (p.downed && pose.hands[0]) freeLeftHand(rig);
   return grounded;
 }
 
@@ -342,7 +455,9 @@ export function queueCasualty(self: Renderer, p: Soldier) {
   const pending = { rig, blasts: [] as { at: pc.Vec3; radius: number; power: number }[] };
   self.pendingCasualties.set(p.id, pending);
   const hit = self.deathHits.get(p.id);
-  const shove = hit ? deathImpulse(rig.deathStyle ?? "fall", hit, p.yaw) : undefined;
+  // A man already on the ground has nothing to be knocked off.
+  const style = rig.lowPose && rig.deathStyle !== "thrown" ? "sag" : (rig.deathStyle ?? "fall");
+  const shove = hit ? deathImpulse(style, hit, p.yaw) : undefined;
   const impulse = shove ? new pc.Vec3(shove.x, shove.y, shove.z) : undefined;
   const game = self.activeGame;
   self.visualWork.set(`casualty:${p.id}`, {
@@ -391,7 +506,8 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   if (!material) {
     material = self.modelMaterial("#ffffff", true).clone();
     material.blendType = pc.BLEND_NORMAL;
-    material.depthWrite = false;
+    // One mesh is the whole man: without depth his pack showed through his chest.
+    material.depthWrite = true;
     material.update();
     self.materials.set("casualty", material);
   }
@@ -420,8 +536,10 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
     helmet: factions[p.faction ?? (p.team === "blue" ? "trainingBlue" : "trainingRed")].helmet,
     pelvis: part("pelvis"),
     torso: part("torso"),
+    // His cloak lies over them.
+    legs: [part("left thigh"), part("left calf"), part("right thigh"), part("right calf")],
   };
-  const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, settle };
+  const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, settle, cloak: self.cloaks?.take(p.id) };
   self.casualties.push(corpse);
   if (p.id === self.localPlayerId) self.localCorpse = corpse;
   self.soldierStats.remnants++;

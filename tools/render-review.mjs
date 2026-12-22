@@ -10,6 +10,7 @@ import { checkArmory, checkBriefing } from "./briefing-review.mjs";
 import { expectedCI, awaitPublishedManifest, newerPublication } from "./pages-preview.mjs";
 import { CDP } from "./cdp.mjs";
 import { reviewViews } from "./review-views.mjs";
+import { offeredMapIds } from "./map-ids.mjs";
 
 // A string spliced into evaluated page code: JSON quoting plus the characters
 // that could end a script block or a line inside it.
@@ -28,20 +29,7 @@ if (viewsPart && Number(viewsPart[1] ?? 1) > Number(viewsPart[2] ?? 1)) throw Er
 // Detail viewpoints: the whole map runs all; a views entry runs its share and nothing else.
 const withViews = onlyMode === undefined || !!viewsPart;
 const ownView = (_, i) => !viewsPart?.[1] || i % Number(viewsPart[2]) === Number(viewsPart[1]) - 1;
-const maps = [
-  "fort-vaux",
-  "zeppelin",
-  "training",
-  "trenches",
-  "night-raid",
-  "village",
-  "verdun",
-  "spring-offensive",
-  "gallipoli",
-  "sawmill",
-  "railhead",
-];
-if (!maps.includes(map)) throw Error("Unknown map");
+if (!offeredMapIds.includes(map)) throw Error("Unknown map");
 if (onlyMode !== undefined && !viewsPart && !["overview", "ground"].includes(onlyMode)) throw Error("Unknown scenario " + onlyMode);
 const onlyScenario = viewsPart ? "ground" : onlyMode;
 const dist = resolve(process.argv[3] ?? "dist"),
@@ -296,7 +284,7 @@ try {
       quality: process.env.REVIEW_QUALITY ?? (fast ? "low" : "high"),
     });
     if (mode === "overview") query.set("overview", "");
-    // The first-visit default (src/main.ts chosenMap) loads with no map named.
+    // The first-visit default (src/app/page-map.ts chosenMap) loads with no map named.
     if (map === "spring-offensive" && mode === "overview" && !visualOnly && !process.env.REVIEW_BASE_URL) query.delete("map");
     // Pages caches a page for up to ten minutes. Like the manifest request, ask
     // for a URL unique to this revision so an earlier deployment's HTML cannot answer.
@@ -348,7 +336,7 @@ try {
       await delay(5000);
     }
     if (!visualOnly && !process.env.REVIEW_BASE_URL && (mode === "overview" || gallipoliSmoke)) {
-      report.briefing = await client.evaluate(`(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(maps)},${!!published})`);
+      report.briefing = await client.evaluate(`(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(offeredMapIds)},${!!published})`);
       if (map === "fort-vaux")
         await client.evaluate(`(()=>{
     const card=document.querySelector('[data-battlefield="fort-vaux"]');

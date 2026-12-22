@@ -1,0 +1,682 @@
+// The frame loop: ticks owed, the camera, then every view drawn over the battle.
+import { ShellShockView, type ShockFrame } from "./shell-shock-view";
+import { deathScreen } from "../death-sequence";
+import { MarkHud } from "./mark-hud";
+import type { Soldier } from "../sim-types";
+import { angleDelta } from "../ai/senses";
+import { flightSounds, engineNote } from "../flight/sound";
+import { coopState } from "./coop-state";
+import { crewBySelf } from "../missions/dawn-patrol";
+import { botCommand } from "../bot-brain";
+import { idle } from "../command";
+import { introRules } from "../match-intro";
+import { buttons } from "./buttons";
+import { deployPick } from "./hud";
+import { takedownTarget, blunt } from "../melee";
+import { playChargeYell } from "../charge-audio";
+import { playThrust } from "../melee-audio";
+import { predictedFire } from "../coop/fire-prediction";
+import { eyeHeightOf } from "../crouch";
+import { battlePerformance } from "../engine/battle-performance";
+import { takeCommand } from "../tanks";
+import { mantleLook } from "../movement";
+import { canOpenBuilding } from "./hold-view";
+import { weaponAim } from "../recoil";
+import { FramePacer, pacingEnabled } from "../engine/frame-pacing";
+import { pads } from "../pads";
+import { frameSeconds } from "../engine/frame-timing";
+import { keyLabel } from "../controls";
+import { situation } from "../music-situation";
+import { siegeReports } from "../siege-guns";
+import { mineLine, mineTremble, mineHeard } from "../mine-view";
+import { enclosure } from "../gun-voices";
+import { fortAcoustics } from "../fort-acoustics";
+import { rainIntensity } from "../weather";
+import { tankEngineVoice } from "../tank-audio";
+import { sidecarEngineVoice } from "../sidecar";
+import { aircraftDrone, aircraftAt } from "../sky-life";
+import { missionAircraft, strafeAircraft, strafeRoar } from "../strafe-planes";
+import { masked } from "../gas";
+import { placementFor, mountedGun } from "../emplacements";
+import { scoped } from "../loadouts";
+import { sighted } from "../player-view";
+import { periscopeRaised } from "../periscope";
+import { mates } from "../coop/hud";
+import { playerSquad } from "../player-squads";
+import type { RallyPoint } from "../coop/protocol";
+import { spotShowing } from "../spotting";
+import { maxNetProfileMs } from "../coop/net-profile";
+import {
+  deathVeil,
+  combatOverlay,
+  el,
+  root,
+  flightHud,
+  combatFeedback,
+  gasScreen,
+  killerPin,
+  ironView,
+  sectionView,
+  battleSidebar,
+  minimap,
+} from "./page-shell";
+import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from "./params";
+import { training } from "./page-map";
+import { qualityChoice, autoQualityStored, autoQuality, saveQuality, setAutoQualityStored } from "./graphics-choice";
+import {
+  paused,
+  renderer,
+  audio,
+  preferredFirstPerson,
+  setPreferredFirstPerson,
+  setChuteView,
+  game,
+  seated,
+  setYaw,
+  setPitch,
+  yaw,
+  setSeated,
+  chuteLook,
+  pitch,
+  started,
+  simWorker,
+  reviewManual,
+  spectator,
+  setCoopPredictedShots,
+  coopPredictedShots,
+  crouchInput,
+  trainingDebriefOpen,
+  recording,
+  botDebug,
+  setAccumulator,
+  reviewFrames,
+  setLast,
+  last,
+  setRawFrameMs,
+  rawFrameMs,
+  settings,
+  setCallout,
+  setCalloutUntil,
+  mineTrembled,
+  setMineTrembled,
+  gasAudio,
+  audioVolume,
+  accumulator,
+  simWorkerReady,
+  simWorkerSpan,
+  cameraReactions,
+  uiTime,
+  setUiTime,
+} from "./battle-state";
+import { sound, battlefield, scored, skyPlanes, updateSoundCues, coopRallyVoices, coopSaluteVoices } from "./sounds";
+import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
+import { tallyReporter, fieldReports } from "./reports";
+import { playBasicSounds, showBasicReport, showTrainingDebrief, updateTrainingMarker, sergeantCalls } from "./training-page";
+import { glasses, drawGlasses } from "./glasses";
+import { steadyScope, drawScope } from "./scope";
+import { openBuilding, holdGhost, drawValour, drawHold } from "./valour-hold";
+import { intro, introHolds, introCamera, introOverlay } from "./intro";
+import { applySimWorker, navigationFrameMs, maxCatchUpTicks, simWorkerAhead } from "./solo-worker";
+import { coopHud, netProfile, saveNetProfile } from "./coop-page";
+import { start } from "./battle-flow";
+import { handle } from "./battle-events";
+import { hud } from "./hud-host";
+import { command } from "./input";
+import { page } from "./page";
+
+// Shell shock as felt (src/app/shell-shock-view.ts), updated each frame.
+let shellShockView: ShellShockView | undefined;
+let shockFrame: ShockFrame = { muffle: 0, knock: 0, yaw: 0, pitch: 0, grit: 0 };
+let deathScreenFilter = "",
+  deathVeilStyle = "",
+  nextHeartbeat = 0;
+function updateDeathScreen(now: number) {
+  const frame = paused ? null : renderer.deathFrame,
+    screen = deathScreen(frame);
+  if (screen.filter !== deathScreenFilter) {
+    renderer.canvas.style.filter = deathScreenFilter = screen.filter;
+  }
+  const veil = [screen.veil, screen.red, frame ? frame.card : 1].map((v) => v.toFixed(3));
+  if (veil.join() !== deathVeilStyle) {
+    deathVeilStyle = veil.join();
+    deathVeil.style.setProperty("--death-dark", veil[0]);
+    deathVeil.style.setProperty("--death-red", veil[1]);
+    combatOverlay.style.setProperty("--death-card", veil[2]);
+  }
+  if (!frame) {
+    nextHeartbeat = 0;
+    return;
+  }
+  if (frame.landed) audio?.bodyFall();
+  if (frame.heart > 0 && now >= nextHeartbeat) {
+    audio?.heartbeat(0.22 + 0.12 * (1 - frame.heart / 120));
+    nextHeartbeat = now + 60000 / frame.heart;
+  } else if (frame.heart === 0) nextHeartbeat = Infinity;
+}
+const markHud = new MarkHud(el("hud"));
+function turnToWatch(p: Soldier, dt: number) {
+  // In an aeroplane his seat comes round with it, and he sees out of it with his own eyes.
+  if (p.aloft) {
+    if (intro) return;
+    if (!preferredFirstPerson) {
+      setPreferredFirstPerson(true);
+      setChuteView(true);
+    }
+    const own = game.mission?.planes?.find((q) => q.side === "ours");
+    if (!own) return;
+    const crew = game.mission?.air;
+    if (crew) {
+      // The pilot looks where he wants her to go, and leans on the rudder; the other man's seat comes round with her.
+      const flies = p.id === crew.pilot,
+        seat = p.id * 2 + Number(flies);
+      if (seated !== seat) {
+        setYaw(own.yaw + (flies ? 0 : Math.PI));
+        setPitch(flies ? 0 : 0.05);
+      } else if (flies) setYaw(yaw + steer().x * 0.9 * dt);
+      else setYaw(yaw + own.turn * 30 * dt);
+      setSeated(seat);
+      return;
+    }
+    if (seated !== p.id) {
+      // He takes his seat looking down over the side at his own men.
+      const man = game.players.find((q) => !q.aloft && q.team === p.team && q.hp > 0);
+      setYaw(man ? Math.atan2(man.x - p.x, p.z - man.z) : own.yaw + Math.PI / 2);
+      setPitch(-0.4);
+    } else setYaw(yaw + own.turn * 30 * dt);
+    setSeated(p.id);
+    return;
+  }
+  setSeated(-1);
+  const hung = p.chute === undefined ? -1 : (game.tick - p.chute) / 30;
+  if (hung < 1 || hung > 3.2 || performance.now() - chuteLook < 1500) return;
+  const ease = 1 - Math.exp(-dt * 3);
+  setYaw(yaw + angleDelta(yaw, Math.atan2(-p.x * 0.6, p.z)) * ease);
+  setPitch(pitch + (0.12 - pitch) * ease);
+}
+// In an aeroplane: the crew's marks and dials (src/flight/hud.ts), and the guns that answer to no soldier's shot.
+let heardTick = -1;
+function drawFlight(tick: number, dt: number) {
+  const m = game.mission,
+    p = game.localPlayer,
+    up = !!m?.air && started;
+  root.classList.toggle("flying", up);
+  if (!m || !up) return flightHud.rest();
+  if (game.tick !== heardTick) {
+    const from = game.tick - heardTick > 10 ? game.tick - 1 : heardTick;
+    heardTick = game.tick;
+    if (audio && !paused) for (const cue of flightSounds(game, from, p)) audio.play(cue);
+  }
+  const key = keyOf;
+  flightHud.draw({
+    mission: m,
+    id: p.id,
+    tick,
+    dt,
+    project: (v) => renderer.project(v),
+    eye: renderer.camera.getPosition(),
+    forward: renderer.camera.forward,
+    show: !paused && !intro,
+    ammo: p.ammo,
+    reserve: p.reserve,
+    reloading: !!p.reloadAt,
+    keys: {
+      forward: key("forward"),
+      backward: key("backward"),
+      left: key("left"),
+      right: key("right"),
+      grenade: key("grenade"),
+      interact: key("interact"),
+      reload: key("reload"),
+      view: key("view"),
+      primary: key("primary"),
+      sidearm: key("sidearm"),
+    },
+  });
+}
+// Seconds a step stands for: a battle at 60 Hz takes an input every half tick (src/engine/tick.ts).
+const stepSeconds = () => (coopState.client?.stepTicks ?? simWorker?.stepTicks ?? 1) / 30;
+function stepSimulation() {
+  const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
+  // A worker's bot decides there, where the battle is.
+  const input = botDriven && !simWorker ? (crewBySelf(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
+  input.firstPerson = preferredFirstPerson;
+  // Through the glasses he is an observer at work: his lenses glint to the enemy.
+  if (glasses && renderer.glasses > 0.5) input.observing = true;
+  if (introHolds()) {
+    // The intro flies the camera; the soldier stands ready, seen from outside
+    // until the drop is nearly in his eyes.
+    const t = intro ? intro.time(game.tick / 30) : Infinity;
+    Object.assign(input, {
+      ...idle(),
+      yaw,
+      pitch,
+      firstPerson: preferredFirstPerson && (!intro || t > intro.plan.length - introRules.drop * 0.35),
+    });
+  }
+  input.redeploy = buttons.pendingRedeploy;
+  buttons.pendingRedeploy = false;
+  if (game.localPlayer.hp <= 0) input.deploy = deployPick.choice;
+  if (coopMode) {
+    const fired = coopState.client?.input(
+      input,
+      {
+        salute: buttons.pendingSalute,
+        rally: buttons.pendingRally,
+        spot: buttons.pendingSpot,
+        back: !!input.melee && !!takedownTarget(game, game.localPlayer),
+        watch: spectator.current ?? undefined,
+      },
+      game.localPlayer,
+    );
+    // V pressed: the thrust is heard now, not a round trip later.
+    const lunged = coopState.client?.melee.take();
+    if (lunged && audio) {
+      if (lunged.kind === "charge") playChargeYell(audio, null, 1, 0.045);
+      else playThrust(audio, null, blunt(lunged.kind));
+    }
+    buttons.pendingSalute = buttons.pendingRally = buttons.pendingSpot = false;
+    // The shot is seen and heard at the trigger; the server's round follows.
+    if (fired && coopState.client) {
+      const drawn = { ...(coopState.client.drawn ?? game.localPlayer), yaw, pitch, ...coopState.client.fire.recoil };
+      handle(predictedFire(drawn, eyeHeightOf(drawn), -setCoopPredictedShots(coopPredictedShots + 1), game.tick));
+    }
+    return;
+  }
+  if (simWorker) {
+    simWorker.input(input, botDriven && !introHolds());
+    return;
+  }
+  renderer.remember(game);
+  const simStart = battlePerformance.begin();
+  game.step(input);
+  // ?tank=1: begin in command of your side's tank.
+  if (game.tick === 1 && params.get("tank") === "1" && !autoplay) takeCommand(game, game.localPlayer);
+  const finaleWasPassed = training?.finalePassed,
+    clockWasRunning = training?.trial?.started;
+  training?.observe(game, input);
+  const basic = training?.basic;
+  if (basic) {
+    playBasicSounds(basic);
+    // A skipped step may have stood him up somewhere else.
+    if (basic.released) {
+      basic.released = false;
+      crouchInput.reset();
+      setYaw(game.localPlayer.yaw);
+      setPitch(game.localPlayer.pitch);
+    }
+    if (training && basic.done && !trainingDebriefOpen) showBasicReport(training, basic);
+  }
+  // A start beep when the clock first runs, a click for each station split.
+  if (training?.trial?.started && !clockWasRunning) sound(880, 0.12, 0.05);
+  if (training?.splitAt !== undefined && training.nextStation !== null) sound(1175, 0.07, 0.04);
+  battlePerformance.end("simulation", simStart);
+  settleTick();
+  const diagnosticsStart = battlePerformance.begin();
+  if (recording)
+    recording.log.presentation = {
+      feedback: { ...battlefield.stats },
+      audio: audio ? structuredClone(audio.stats) : undefined,
+      recent: [...battlefield.recent],
+      soldiers: { ...renderer.soldierStats },
+    };
+  recording?.tick(game, input);
+  battlePerformance.end("diagnostics", diagnosticsStart);
+  if (training?.finalePassed && !finaleWasPassed) showTrainingDebrief(training);
+  const nextStation = training?.advanceRoute(game);
+  if (training && nextStation != null) {
+    training.select(nextStation, false, true);
+    start({ x: game.localPlayer.x, z: game.localPlayer.z, yaw, pitch });
+  }
+}
+// After a tick, on the page or in the worker: the view follows what the
+// soldier became, and the tick's events are heard and shown.
+export function settleTick() {
+  const player = game.localPlayer;
+  if (training && game.events.some((e) => e.type === "respawn" && e.actor === game.localPlayerId)) {
+    setYaw(player.yaw);
+    setPitch(player.pitch);
+    crouchInput.reset();
+  }
+  // In melee the mouse keeps its own look: the soldier turns toward it at the
+  // lunge's turn rate (src/melee.ts) and the view catches up, so no movement
+  // is thrown away.
+  if (player.mountedGun !== undefined) setYaw(player.yaw);
+  else if (player.mantle) setYaw(mantleLook(player.mantle, yaw));
+  if (player.mountedGun !== undefined) setPitch(player.pitch);
+  if (player.hp <= 0 || player.downed) buttons.placingGun = buttons.markingStrafe = false;
+  if (buttons.building && !canOpenBuilding(game, player)) openBuilding(false);
+  const eventStart = battlePerformance.begin();
+  if (tallyReporter) {
+    tallyReporter.observe(game.events);
+    tallyReporter.tick(performance.now());
+  }
+  for (const e of game.events) handle(e);
+  botDebug?.observe(game);
+  battlePerformance.end("events", eventStart);
+  const feedbackStart = battlePerformance.begin();
+  battlefield.step(game);
+  battlePerformance.end("feedback", feedbackStart);
+}
+// `every`: how many ticks between frames, so a review can skip along where nobody looks.
+export function advanceReview(ticks: number, every = 1) {
+  if (!renderReview || !started || paused || !Number.isInteger(ticks) || ticks < 0 || ticks > 900) throw Error("Invalid review advance");
+  for (let i = 0; i < ticks && !paused && game.phase === "playing"; i++) {
+    stepSimulation();
+    renderer.deathView = combatFeedback.camera(game, game.tick, weaponAim(game.localPlayer));
+    if ((ticks - 1 - i) % every === 0) renderer.draw(game, 1, every / 30, params.has("overview"));
+  }
+  setAccumulator(0);
+  hud(performance.now());
+  updateTrainingMarker();
+  return { tick: game.tick, frames: reviewFrames };
+}
+// In co-op a tick only sends an input, and the server walks the soldier in
+// real time, so a long frame still sends every input it owed (up to 0.2 s);
+// dropping them would leave the server's soldier ahead of the page's.
+const coopCatchUpTicks = 6;
+
+// An error thrown anywhere in a frame must not end the loop, or the battle
+// would stand still for good. The next frame is asked for first; the error is
+// still reported.
+let frameErrors = 0;
+// Holds frames to an even pace on fast displays.
+const pacer = new FramePacer();
+const measuringQuality = () => qualityChoice === "auto" && !autoQualityStored;
+export function frame(now: number) {
+  requestAnimationFrame(frame);
+  pacer.free = !pacingEnabled() || renderReview || coopSmoke || measuringQuality();
+  if (!pacer.due(now)) return;
+  const begun = performance.now();
+  renderer?.frameBegin();
+  try {
+    runFrame(now);
+  } catch (error) {
+    if (frameErrors++ < 5) console.error("Frame failed", error);
+    fieldReports.error(error, "frame");
+    setLast(Math.max(last, now));
+  }
+  renderer?.drawFrame(now);
+  const battle = started && !paused;
+  pacer.ran(now, performance.now() - begun, battle, renderer?.dynamicResolution?.room ?? { less: false, more: false });
+}
+function runFrame(now: number) {
+  battlePerformance.frame(now, game?.tick ?? 0, !started || paused);
+  setRawFrameMs(now - last);
+  pads.poll(now);
+  if (renderer) fieldReports.pageReady(now);
+  fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase === "playing");
+  renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
+  renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs);
+  if (started && !paused && !renderReview && measuringQuality()) {
+    const next = autoQuality.frame(rawFrameMs);
+    if (next) renderer.setQuality(next);
+    if (autoQuality.done) {
+      saveQuality("auto:" + autoQuality.quality);
+      setAutoQualityStored(true);
+    }
+  }
+  const dt = frameSeconds(now, last);
+  setLast(Math.max(last, now));
+  if (started) {
+    // Shell shock: the near burst whites out, rings and dulls; shaking wanders the aim.
+    shellShockView ??= new ShellShockView(el("hud"), renderer.canvas);
+    shellShockView.calm = calm;
+    shellShockView.digKey = keyLabel(settings.bindings.interact);
+    renderer.deathSequenceOn = deathcamAllowed && !calm;
+    // A render review's clock is its ticks, so its stills land where it asks.
+    shockFrame = shellShockView.update(game.localPlayer, game.tick, renderReview ? (game.tick * 1000) / 30 : now, paused ? 0 : dt, !paused);
+    renderer.knock = shockFrame.knock;
+    if (!paused && !renderReview) {
+      // Heard from where the camera is: the comrade on screen while you wait.
+      battlefield.watching = renderer.spectating;
+      const watched = game.localPlayer.hp <= 0 && renderer.spectating !== null ? game.players[renderer.spectating] : undefined,
+        p = watched ?? game.localPlayer,
+        view = watched ? (renderer.watchedLook ?? weaponAim(p)) : weaponAim(p);
+      audio?.listener(
+        { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
+        (watched ? null : combatFeedback.camera(game, game.tick, view))?.yaw ?? view.yaw,
+        (watched ? null : combatFeedback.camera(game, game.tick, view))?.pitch ?? view.pitch,
+      );
+      if (!paused) turnToWatch(game.localPlayer, dt);
+      if (!autoplay) {
+        setYaw(yaw + shockFrame.yaw);
+        setPitch(Math.max(-1.1, Math.min(1.1, pitch + shockFrame.pitch)));
+      }
+      if (shockFrame.grit) audio?.helmetGrit(0.25 + shockFrame.grit * 0.3);
+      audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0, shockFrame.muffle));
+      if (audio && scored()) audio.music.update(situation(game));
+      // A co-op page may be on a half tick, and draw no whole one for a while.
+      const wholeTick = Math.floor(game.tick);
+      const mined = mineLine(game);
+      if (mined) {
+        setCallout(mined);
+        setCalloutUntil(performance.now() + 400);
+      }
+      const tremble = mineTremble(game);
+      if (tremble && now - mineTrembled > 260) {
+        if (!mineTrembled) audio?.mineTremble((game.mine!.at - game.tick) / 30, 0.5 * mineHeard({ ...game.mine!, y: 0 }, p).level);
+        setMineTrembled(now);
+        // Felt the same all along both lines.
+        renderer.battle().core.shake(renderer.camera.getPosition(), tremble * 0.32);
+      }
+      if (audio && game.phase === "playing" && game.artillery.enabled)
+        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p)) audio.siegeGun(delay, level);
+      if (wholeTick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
+      if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
+      if (game.rain && wholeTick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));
+      if (audio && wholeTick % 2 === 0) {
+        const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
+          mine = p.hp > 0 ? p.tank : undefined;
+        audio.tanks.update(
+          game.tanks.list
+            .flatMap((t) => {
+              const own = t.id === mine,
+                voice = tankEngineVoice(t, ear, own);
+              return voice
+                ? [
+                    {
+                      id: t.id,
+                      at: own ? ear : { x: t.x, y: t.y + 1.2, z: t.z },
+                      voice,
+                      own,
+                      d: own ? -1 : Math.hypot(t.x - ear.x, t.z - ear.z),
+                    },
+                  ]
+                : [];
+            })
+            .sort((a, b) => a.d - b.d),
+          started && game.phase === "playing" && !paused,
+        );
+        const riding = p.hp > 0 ? p.sidecar : undefined;
+        if (game.sidecars.list.length)
+          audio.motorcycles.update(
+            game.sidecars.list
+              .flatMap((b) => {
+                const own = b.id === riding,
+                  voice = sidecarEngineVoice(b, ear, own);
+                return voice
+                  ? [
+                      {
+                        id: b.id,
+                        at: own ? ear : { x: b.x, y: b.y + 0.5, z: b.z },
+                        voice,
+                        own,
+                        d: own ? -1 : Math.hypot(b.x - ear.x, b.z - ear.z),
+                      },
+                    ]
+                  : [];
+              })
+              .sort((a, b) => a.d - b.d),
+            started && game.phase === "playing" && !paused,
+          );
+      }
+      if (wholeTick % 3 === 0 && game.mission?.air) {
+        const note = engineNote(game.mission);
+        audio?.aircraft(note.level, note.pitch);
+      } else if (wholeTick % 3 === 0 && renderer.skyLifeOn) {
+        const drone = aircraftDrone(aircraftAt(game.map, game.tick / 30, skyPlanes), { x: p.x, y: p.y + eyeHeightOf(p), z: p.z });
+        const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
+          called = missionAircraft(
+            game.mission?.planes?.filter((q) => q.side !== "wreck"),
+            game.tick,
+            strafeAircraft(game.strafes, game.tick, game.map),
+          );
+        const dive = called.length ? aircraftDrone(called, ear) : undefined;
+        audio?.aircraft(drone.level + (dive ? dive.level + strafeRoar(called, ear) : 0), dive?.pitch ?? drone.pitch);
+      }
+      gasAudio.volume(audioVolume);
+      gasAudio.update(game.localPlayer.hp > 0 && masked(game.localPlayer, game.tick), gasScreen.breath, gasScreen.kind);
+      steadyScope(dt, now);
+      applySimWorker(dt);
+      setAccumulator(accumulator + dt);
+      let steps = 0;
+      // All of this frame's ticks share one navigation rebuild budget.
+      if (!coopMode) game.navigationDeadline = performance.now() + navigationFrameMs;
+      const step = stepSeconds(),
+        catchUp = coopMode ? coopCatchUpTicks / 30 : maxCatchUpTicks / 30,
+        most = Math.round(catchUp / step);
+      while (accumulator >= step && steps++ < most && !(simWorker && simWorker.inFlight + steps > simWorkerAhead / simWorker.stepTicks)) {
+        setAccumulator(accumulator - step);
+        stepSimulation();
+        if (paused) break;
+      }
+      simWorker?.flush();
+      if (!coopMode) game.navigationDeadline = Infinity;
+      // After a long frame, catch up over the next frames instead of
+      // running a burst of ticks that makes the next frame long too. A
+      // machine that can't keep up runs slower rather than spiralling.
+      setAccumulator(Math.min(accumulator, catchUp));
+    }
+    renderer.artilleryPreview = null;
+    renderer.machineGunPreview = buttons.placingGun && !paused && !tacticalMap.open ? placementFor(game, game.localPlayer, yaw) : holdGhost;
+    // Ticks still owed are drawn at the latest state rather than extrapolated.
+    // A worker's ticks come back a little after the frame that sent them, so
+    // the screen keeps its own clock across those instead of the accumulator's.
+    const alpha =
+      coopState.client?.alpha(now) ??
+      (simWorker && simWorkerReady
+        ? Math.max(0, Math.min(1, 1 - (game.tick - simWorker.playout.shown) / (simWorkerSpan || 1)))
+        : Math.min(1, accumulator * 30));
+    // Co-op and the worker draw between states half a tick apart or more; every clock runs across that gap.
+    renderer.tickSpan = coopState.client?.span ?? (simWorker && simWorkerReady ? simWorkerSpan : 1);
+    renderer.soldierLead = coopState.client?.lead ?? 0;
+    // The worker's soldier takes the mouse's look a frame late: this page's
+    // copy turns with it now, where nothing but the mouse turns him.
+    if (simWorker && !autoplay) {
+      const p = game.localPlayer;
+      if (p.hp > 0 && !p.downed && !p.mantle && !p.melee && p.mountedGun === undefined && p.tank === undefined && p.sidecar === undefined) {
+        p.yaw = yaw;
+        p.pitch = Math.max(-1.1, Math.min(1.1, pitch));
+      }
+    }
+    const drawTick = renderer.drawTick(game, alpha);
+    renderer.cameraReaction = battlefield.state(drawTick, cameraReactions && !calm && !paused);
+    const drawStart = battlePerformance.begin();
+    renderer.deathView = combatFeedback.camera(game, drawTick, weaponAim(game.localPlayer));
+    introCamera(drawTick);
+    if (renderer.flightView) renderer.flightView.mouse = autoplay && !reviewManual ? undefined : { yaw, pitch };
+    renderer.draw(
+      game,
+      alpha,
+      // A filmed set piece moves only when the review advances it, so its
+      // frames don't depend on how long the software GPU took over the last.
+      paused || (renderer.filmCamera && !intro) ? 0 : dt,
+      !coopMode && params.has("overview"),
+      !paused ? coopState.client?.predict(game, yaw, pitch, preferredFirstPerson, accumulator / stepSeconds(), now) : undefined,
+      coopMode ? coopState.salutes : undefined,
+      coopMode ? coopState.rallies : sergeantCalls(),
+    );
+    drawScope(drawTick, now);
+    drawGlasses(dt);
+    // At a field gun the look is where the handwheels have got the gun to.
+    const laidGun = coopState.client ? mountedGun(game, game.localPlayer) : undefined;
+    if (laidGun?.field) {
+      setYaw(laidGun.yaw);
+      setPitch(laidGun.pitch);
+    }
+    updateTrainingMarker();
+    updateDeathScreen(now);
+    killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
+    drawValour(now);
+    drawHold();
+    drawFlight(drawTick, dt);
+    ironView.draw(game, !paused, audio);
+    sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
+    updateSoundCues(now);
+    introOverlay(drawTick);
+    // The minimap turns with the view every frame, not at the HUD's 20 Hz.
+    // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.
+    if (!battleSidebar.hidden && game.localPlayer.hp > 0) minimap.turn(autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
+    // Enemies a sniper on your side has hit (src/soldier-classes.ts).
+    markHud.draw(
+      renderer,
+      game.localPlayer,
+      game.players,
+      drawTick,
+      !paused &&
+        !held("scoreboard") &&
+        !tacticalMap.open &&
+        game.localPlayer.hp > 0 &&
+        !(scoped(game.localPlayer) && sighted(game.localPlayer, game.tick, true)) &&
+        !periscopeRaised(game.localPlayer),
+    );
+    if (coopHud) {
+      const player = game.localPlayer;
+      // In a split squad the friends on the other side are enemies: no markers.
+      // Teammates on your side; in a public battle, your squad (src/player-squads.ts).
+      const others = mates(player.id, coopState.humans, coopState.connected, coopState.pings).filter(
+        (m) => game.players[m.seat]?.team === player.team && (!battleMode || playerSquad(m.seat) === playerSquad(player.id)),
+      );
+      const playing = !paused && !held("scoreboard") && !tacticalMap.open && player.hp > 0;
+      const hearSignal = !paused && game.phase === "playing" && coopState.connected[player.id];
+      coopRallyVoices.step(
+        drawTick,
+        coopState.rallyTicks,
+        hearSignal ? (seat) => battlefield.coopVoice(game, seat, "on-me", coopState.rallies[seat]?.at) : undefined,
+      );
+      coopSaluteVoices.step(drawTick, coopState.salutes, hearSignal ? (seat) => battlefield.coopVoice(game, seat, "hold-line") : undefined);
+      const showMarkers = playing && !(scoped(player) && sighted(player, game.tick, true)) && !periscopeRaised(player);
+      coopHud.draw(
+        renderer,
+        player,
+        others.map((mate) => {
+          const soldier = game.players[mate.seat],
+            crewed = soldier.tank;
+          return { mate, soldier, tank: crewed === undefined ? undefined : game.tanks.list.find((t) => t.id === crewed) };
+        }),
+        drawTick,
+        coopState.salutes,
+        showMarkers,
+      );
+      // The newest regroup call among the other players.
+      const rally = others
+        .map((m) => coopState.rallies[m.seat])
+        .reduce<RallyPoint | null>((a, r) => (r && (!a || r.tick > a.tick) ? r : a), null);
+      coopHud.drawRally(renderer, player, showMarkers && hearSignal ? rally : null, drawTick);
+      // Spots by you and your squad: an enemy where he is now, else the place.
+      const spots = [player.id, ...others.map((m) => m.seat)].flatMap((seat) => {
+        const mark = coopState.spots[seat];
+        if (!spotShowing(mark, drawTick)) return [];
+        const enemy = mark.enemy !== undefined ? game.players[mark.enemy] : undefined;
+        if (mark.enemy !== undefined && (!enemy || enemy.hp <= 0)) return [];
+        return [{ at: enemy ?? mark.at, enemy: !!enemy }];
+      });
+      coopHud.drawSpots(renderer, player, showMarkers ? spots : []);
+      coopHud.salutes(game.tick, player.id, coopState.salutes, playing && coopState.connected[player.id], others);
+      coopHud.connection(coopState.client && game.phase === "playing" ? coopState.client.connection(now) : undefined, others);
+      if (netProfile?.recording) {
+        if (netProfile.elapsedMs > maxNetProfileMs) saveNetProfile("15 minute limit");
+        else coopHud.recording(netProfile.elapsedMs);
+      }
+    }
+    battlePerformance.end("presentation", drawStart);
+    if (now - uiTime > 50) {
+      const hudStart = battlePerformance.begin();
+      hud(now);
+      battlePerformance.end("hud", hudStart);
+      setUiTime(now);
+    }
+  }
+}
+
+Object.assign(page, { settleTick });

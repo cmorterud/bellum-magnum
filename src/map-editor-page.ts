@@ -9,7 +9,8 @@
 // file straight into the checkout instead.
 import "./map-editor.css";
 import { showBuildVersion } from "./build-version";
-import { battlefields, battleModes } from "./battlefields";
+import { battlefields } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { battlefieldInfo } from "./battlefield-info";
 import { dominationRules } from "./domination";
 import { mapWork, prepareMap } from "./lazy-map";
@@ -31,7 +32,8 @@ import {
   type EditorItem,
   type Team,
 } from "./map-editor-model";
-import { groundStamp, overheadFrame } from "./map-guide-data";
+import { groundStamp } from "./map-guide-data";
+import { overheadFrame } from "./map-overhead";
 import { layoutPatches, patchMode, type ModePatch, type PatchMode } from "./map-layout-patch";
 import { drawPlan } from "./map-plan";
 import { layoutChecks, routeChecks, submittable, type RuleResult } from "./map-rules";
@@ -802,7 +804,7 @@ function download() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $("#me-export").addEventListener("click", download);
-// The game reads the draft this page keeps in the browser (main.ts ?draft).
+// The game reads the draft this page keeps in the browser (src/app/page-map.ts ?draft).
 $("#me-playtest").addEventListener("click", () => {
   save();
   const q = new URLSearchParams({ map: field.id });

@@ -12,6 +12,7 @@ import { needsDesktopNotice, readInputSupport, touchVisit } from "./device-gate"
 import { coverFailed, raiseCover } from "./loading-cover";
 import { isBattleRoom } from "./coop/squads";
 import { mapTraits } from "./map-traits";
+import { pads } from "./pads";
 import { publicAsset } from "./public-assets";
 import { migrateSave } from "./save-store";
 import { fieldById, modeOf } from "./site/catalogue";
@@ -23,6 +24,8 @@ import { deploysItself, isGameVisit } from "./visit";
 migrateSave();
 showBuildVersion();
 countVisit();
+// A game controller works on every page, the website included.
+pads.start();
 
 const params = new URLSearchParams(location.search);
 // A battle lives at the site's root, whichever page its link was made from.

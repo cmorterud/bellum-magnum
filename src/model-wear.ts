@@ -41,17 +41,29 @@ export function modelWear(map: Pick<MapDefinition, "id">): ModelWear {
   };
 }
 
+/** The poster's dye for cloth, for every shader that draws some: uniforms here, cloaks in cloak-shader.ts. */
+export const printClothPS = `uniform float wearPrint;
+// Printed as a poster (src/print-inks.ts), a man stands clear of the land he is
+// on: his army's cloth in its own strong hue, field grey as slate blue, and a
+// shade darker than the ground.
+vec3 printCloth(vec3 c) {
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  float grey = smoothstep(-0.02, 0.06, (c.g - c.r) / max(l, 0.001)) * step(c.b, c.g * 1.1);
+  vec3 hue = mix(l + (c - l) * 1.5, l * vec3(0.66, 1.02, 1.32), grey);
+  return mix(c, max(hue, vec3(0.0)) * 0.88, wearPrint);
+}`;
+
 /**
  * The engine's diffuse chunk plus wear. The atlas alpha is 1 - grime; dust
  * follows the vertex normal (world space, so a soldier lying down loses it
  * from his back and gains it on his side), broken up by the texture's own shade.
  */
-export const modelWearDiffusePS = {
-  glsl: `
+export const modelWearDiffusePS = `
 uniform vec3 material_diffuse;
 uniform vec3 wearSoil;
 uniform vec3 wearDust;
 uniform vec2 wearAmount;
+${printClothPS}
 void getAlbedo() {
   dAlbedo = material_diffuse.rgb;
   float grime = 0.0;
@@ -66,34 +78,9 @@ void getAlbedo() {
   #ifdef STD_DIFFUSE_VERTEX
     dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
   #endif
+  if (wearPrint > 0.0) dAlbedo = printCloth(dAlbedo);
   dAlbedo = mix(dAlbedo, wearSoil * (0.55 + 0.6 * grain), grime);
   float up = smoothstep(0.7, 1.0, dVertexNormalW.y) * wearAmount.y;
   dAlbedo = mix(dAlbedo, wearDust * (0.7 + 0.4 * grain), up * smoothstep(0.55, 0.85, grain + 0.1));
 }
-`,
-  wgsl: `
-uniform material_diffuse: vec3f;
-uniform wearSoil: vec3f;
-uniform wearDust: vec3f;
-uniform wearAmount: vec2f;
-@diagnostic(off, derivative_uniformity)
-fn getAlbedo() {
-  dAlbedo = uniform.material_diffuse.rgb;
-  var grime = 0.0;
-  var grain = 1.0;
-  #ifdef STD_DIFFUSE_TEXTURE
-    let texel = textureSampleBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_NAME}Sampler, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS});
-    let albedoTexture = {STD_DIFFUSE_TEXTURE_DECODE}(texel).rgb;
-    dAlbedo *= albedoTexture;
-    grime = (1.0 - texel.a) * uniform.wearAmount.x;
-    grain = albedoTexture.r;
-  #endif
-  #ifdef STD_DIFFUSE_VERTEX
-    dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
-  #endif
-  dAlbedo = mix(dAlbedo, uniform.wearSoil * (0.55 + 0.6 * grain), grime);
-  let up = smoothstep(0.7, 1.0, dVertexNormalW.y) * uniform.wearAmount.y;
-  dAlbedo = mix(dAlbedo, uniform.wearDust * (0.7 + 0.4 * grain), up * smoothstep(0.55, 0.85, grain + 0.1));
-}
-`,
-};
+`;

@@ -64,6 +64,10 @@ const parts = [
   "#training-action",
   ".basic-steps",
   ".basic-prompt",
+  ".fl-dials",
+  ".fl-guns",
+  ".fl-prompt",
+  ".fl-hints",
 ];
 
 // Each: the page to open, and what to bring up on it (run in the page).
@@ -142,6 +146,21 @@ const stages = {
     run: `kill(3); assist(); callout();
       const goal = g.mission.goals.find((q) => q.open && !q.done && !q.place); if (goal) { Object.assign(p, { x: goal.x, y: goal.y, z: goal.z }); goal.progress = 20; }
       r.tell({ type: "mission", phase: "spotted" }); r.advance(1);`,
+  },
+  // Dawn Patrol: the pilot with a hole in the tank, then the gunner with a job to do.
+  "flight-pilot": {
+    query: "map=flanders-sky",
+    run: `Object.assign(g.mission.air, { pilot: p.id, gunner: 1 - p.id, leak: g.tick }); r.tell({ type: "mission", phase: "spotted" }); r.advance(1);`,
+  },
+  "flight-gunner": {
+    query: "map=flanders-sky",
+    run: `Object.assign(g.mission.air, { pilot: 1 - p.id, gunner: p.id, leak: g.tick, mending: 40 }); r.advance(1);`,
+  },
+  // Over the railhead: the longest line of all.
+  "flight-train": {
+    query: "map=flanders-sky",
+    run: `g.mission.stage = "train"; Object.assign(g.mission.planes[0], { x: 900, y: 200, z: -190 });
+      delete g.mission.air.leak; Object.assign(g.mission.air, { pilot: p.id, gunner: 1 - p.id, ground: false, speed: 45, throttle: 1 }); r.advance(1);`,
   },
   // The last assault of Basic training, with the whole HUD handed over.
   basic: {
@@ -265,6 +284,28 @@ async function check(query, names) {
             { scale, compact: compactHud(width, height, scale) },
           );
           const { found, shown } = await plain.evaluate(overlaps, parts);
+          // News runs out one item at a time and the next in line takes its place,
+          // so whichever is gone first, what is left must still fit.
+          const news = await plain.locator(".hud-news > *").count();
+          for (let i = 0; i < news; i++) {
+            const gone = await plain.evaluate((i) => {
+              const e = document.querySelectorAll(".hud-news > *")[i];
+              if (!e.checkVisibility()) return "";
+              e.dataset.was = e.innerHTML;
+              e.dataset.hid = String(e.hidden);
+              e.innerHTML = "";
+              e.hidden = true;
+              return e.id || e.className;
+            }, i);
+            if (!gone) continue;
+            for (const f of (await plain.evaluate(overlaps, parts)).found)
+              if (!found.some((q) => q.startsWith(f))) found.push(`${f} once ${gone} is gone`);
+            await plain.evaluate((i) => {
+              const e = document.querySelectorAll(".hud-news > *")[i];
+              e.innerHTML = e.dataset.was;
+              e.hidden = e.dataset.hid === "true";
+            }, i);
+          }
           const label = `${name} ${width}x${height} text ${scale * 100}%`;
           console.log(found.length ? `FAIL ${label}: ${found.join("; ")}` : `ok   ${label} (${shown.length} parts)`);
           if (found.length || process.env.HUD_SHOTS) await plain.screenshot({ path: join(outDir, `${name}-${width}-${scale}.png`) });

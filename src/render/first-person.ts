@@ -17,12 +17,12 @@ import type { CoopGesture } from "../coop/salute";
 import { viewReloadPlan } from "../view-reload";
 import { gatherMud, mudCover } from "../uniform-mud";
 import type { ViewHandPose } from "../view-hand";
+import { viewCopy } from "./view-copy";
 import { fitViewArms, leanToReach, reachViewArm, setViewHand } from "./view-arms";
 import { isKitFaction, looksFor } from "../soldier-kit";
 import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
-import type { DeathStyle } from "../death-style";
 import { angleDelta } from "../awareness";
-import { deathFrame, deathLandings, deathSide } from "../death-sequence";
+import { deathFrame, deathLandings, deathSide, type EyeStyle } from "../death-sequence";
 import { gripShift } from "../grip-shift";
 import { markPlacement, woundedPosture, type WoundMark } from "../hit-reaction";
 import { switchPose, aimBlend } from "../weapon-handling";
@@ -37,9 +37,11 @@ import { rifleGeometry, type RifleShape } from "../rifle-geometry";
 import { armLengths, boltMotion } from "../weapons";
 import { reloadMotion, chargePresentation, throwPresentation } from "../soldier-presentation";
 import { handlingWrist } from "../handling-pose";
-import { recoilPulse, recoilFeel, feelFor, recoilBuzz } from "../recoil";
+import { recoilFeel, feelFor, recoilBuzz } from "../recoil";
+import { actionRock, viewKick } from "../view-kick";
 import { firstPersonView, sighted, viewWeaponPosition, weaponPullback, barrelEnd } from "../player-view";
 import * as pc from "playcanvas";
+import { rehang } from "../engine/render/batched-part";
 import { supportHeight } from "../map";
 import { mantleProgress } from "../movement";
 import type { Soldier } from "../sim-types";
@@ -87,10 +89,11 @@ export function deathCamera(self: Renderer, g: RenderScene, p: Soldier, visual: 
     hideOwn(false);
     return false;
   }
-  const style: DeathStyle = rig.deathStyle ?? "fall",
+  // Killed lying wounded, he goes limp where he is.
+  const style: EyeStyle = rig.lowPose === "back" ? "limp" : (rig.deathStyle ?? "fall"),
     land = deathLandings[style];
   const age = self.drawTick(g, alpha) - rig.deathAt,
-    low = living.y - living.ground < 0.8;
+    low = !!rig.lowPose || living.y - living.ground < 0.8;
   const frame = deathFrame(style, age, deathSide(p.id, p.deaths), low, self.deathAgeSeen <= age ? self.deathAgeSeen : age);
   self.deathAgeSeen = age;
   self.deathFrame = frame;
@@ -127,7 +130,7 @@ export function deathCamera(self: Renderer, g: RenderScene, p: Soldier, visual: 
     yaw += angleDelta(yaw, bearing) * frame.towardKiller;
     if (!land.back) pitch += (up - pitch) * frame.towardKiller;
   }
-  let roll = frame.roll,
+  let roll = frame.roll + (living.roll ?? 0) * (1 - Math.min(1, Math.max(0, f))),
     pos = eye;
   if (frame.lift > 0) {
     // Up out of the body: over and a little behind where it lies.
@@ -168,7 +171,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   self.firstPersonRig?.root.destroy();
   const source = self.soldiers[self.localPlayerId];
   const root = self.joint("first-person weapon and arms", self.camera);
-  const rifle = source.rifle.clone();
+  const rifle = viewCopy(source.rifle);
   rifle.setLocalScale(pc.Vec3.ONE); // The body's own may be hidden.
   root.addChild(rifle);
   // Charger and stripper clips stand in the guides while the thumb strips
@@ -176,7 +179,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   const clipStyle = source.design?.clip;
   let seated: pc.Entity | undefined;
   if (clipStyle === "charger" || clipStyle === "stripper") {
-    seated = source.reloadMagazine.clone();
+    seated = viewCopy(source.reloadMagazine);
     seated.name = "seated clip";
     rifle.addChild(seated);
     seated.setLocalRotation(seatedClipRotation);
@@ -185,7 +188,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   const reloading = viewReloadPlan(source.design, self.activeGame?.localPlayer?.weapon),
     loader = reloadLoader(source, rifle, reloading);
   const arms = source.arms.map((arm) => {
-    const shoulder = arm.shoulder.clone();
+    const shoulder = viewCopy(arm.shoulder);
     root.addChild(shoulder);
     return { shoulder, elbow: shoulder.findByName("elbow") as pc.Entity };
   });
@@ -379,7 +382,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   const loading = reloadMotion(p, tick);
   const sprint = source.sprint * (1 - charge.ready) * (throwing || loading ? 0 : 1);
   const hip = viewWeaponPosition(false, p.weapon),
-    aimed = viewWeaponPosition(true, p.weapon);
+    aimed = viewWeaponPosition(true, p.weapon, p.weaponId);
   const target = {
     x: hip.x + (aimed.x - hip.x) * rig.ads,
     y: hip.y + (aimed.y - hip.y) * rig.ads,
@@ -421,8 +424,11 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   // The weapon's own kick: driven back, muzzle up, rolled, and for automatic
   // weapons a buzz that jumps side to side with each round.
   const feel = feelFor(p) ?? recoilFeel.rifle,
-    kick = recoilPulse(p, tick);
+    kick = viewKick(p, tick);
   const buzz = feel.buzz ? recoilBuzz(p.recoilShots, p.id) : 1;
+  // Working the bolt or the slide rocks the weapon, less with the cheek on the stock.
+  const rock = !loading && !throwing && !p.melee ? actionRock(p, tick) : undefined,
+    rocked = 1 - 0.72 * rig.ads;
   const hipBob =
     !p.command.sprint && !p.melee && !loading && !throwing ? (1 - rig.ads) * (Math.cos(source.phase * 2) - 1) * source.motion * 0.004 : 0;
   // Badly wounded, the rifle heaves with slow, heavy breaths (never in the sights).
@@ -446,13 +452,13 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
       sprint * 0.09 +
       charge.ready * 0.11 +
       charge.bob * 0.006 +
-      kick * feel.push * 0.12 -
+      kick.back * feel.push * 0.12 -
       lift * 0.15,
     position.z +
       change.lower * 0.22 +
       present * viewClipPose.z +
       sprint * 0.05 +
-      kick * feel.push -
+      kick.back * feel.push -
       (melee?.thrust ?? 0) * 0.18 -
       charge.ready * 0.04 +
       charge.bob * 0.008,
@@ -466,17 +472,22 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
       sprint * 22 +
       charge.ready * 4 +
       charge.bob * 0.8 +
-      kick * feel.rise -
+      kick.rise * feel.rise -
       lift * 22,
-    10 * lower + present * viewClipPose.yaw + charge.side + kick * feel.buzz * buzz * 0.9,
+    10 * lower + present * viewClipPose.yaw + charge.side + kick.back * feel.buzz * buzz * 0.9 + kick.side * feel.rise * 0.16,
     20 * change.lower -
       28 * lower +
       present * viewClipPose.roll -
       sprint * 18 -
       charge.ready * 5 +
       charge.side * 1.2 +
-      kick * feel.roll * buzz,
+      kick.roll * feel.roll * (feel.buzz ? buzz : 1.6),
   );
+  if (rock) {
+    const at = rig.rifle.getLocalPosition();
+    rig.rifle.setLocalPosition(at.x + rock.x * rocked, at.y + rock.y * rocked, at.z + rock.z * rocked);
+    rig.rifle.rotateLocal(rock.pitch * rocked, rock.yaw * rocked, rock.roll * rocked);
+  }
   if (reload) {
     // Up and canted, its working side to the eye (src/view-reload.ts).
     const at = rig.rifle.getLocalPosition();
@@ -567,7 +578,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   if (toggle) toggle.setLocalRotation((source.bolt.findByName("Luger toggle front link") as pc.Entity).getLocalRotation());
   rig.reloadMagazine.setLocalScale(source.reloadMagazine.getLocalScale());
   self.showViewClips(rig, source, loading);
-  const working = drawReload(rig, source, reload);
+  const working = drawReload(rig, source, reload, p, tick);
   if (working?.left.away) {
     rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
     rig.supportHand.setLocalPosition(working.left.at);
@@ -944,7 +955,7 @@ export function showWounds(self: Renderer, p: Soldier, rig: SoldierRig) {
     }
     const place = markPlacement(mark);
     const parent = place.joint === "leg" ? rig.legs[mark.side < 0 ? 0 : 1].hip : rig.upper;
-    if (patch.part.parent !== parent) patch.part.reparent(parent);
+    rehang(patch.part, parent);
     patch.part.setLocalPosition(place.x, place.y, place.z);
     patch.part.setLocalEulerAngles(0, 0, place.roll);
     patch.part.setLocalScale(patch.scale);

@@ -32,6 +32,7 @@ import {
 } from "../coop/muster";
 import type { NetProfileRecorder } from "../coop/net-profile";
 import { voteLine } from "../coop/fair-play";
+import { inputNames, padVoteKeys } from "../input-names";
 import { rememberRemovedFrom } from "../coop/squads";
 import type { CoopVoices } from "../coop/salute";
 import { countEvent } from "../analytics";
@@ -151,7 +152,9 @@ export function joinCoop(host: CoopSessionHost) {
       },
       state: ({ state: snapshot, local, events, connected, pings, history, idle, vote, honours }, newRound) => {
         coopState.vote = snapshot.phase === "playing" ? vote : undefined;
-        host.coopHud?.vote(coopState.vote && voteLine(coopState.vote, `Player ${coopState.vote.target + 1}`));
+        host.coopHud?.vote(
+          coopState.vote && voteLine(coopState.vote, `Player ${coopState.vote.target + 1}`, inputNames.pad && padVoteKeys),
+        );
         host.coopRoomSetup = snapshot.setup;
         host.coopRoomTeamSize = snapshot.teamSize;
         if (host.netProfileAuto && newRound && snapshot.phase === "playing" && !host.netProfile?.recording) host.startNetProfile();
@@ -567,7 +570,7 @@ export function bindMatch(host: CoopSessionHost) {
     const m = host.musterMaps().find((x) => x.id === mapPick.value)!,
       mode = modePick.value;
     modePick.innerHTML = m.modes.map((o) => `<option value="${o.id}">${o.label}</option>`).join("");
-    modePick.value = m.modes.some((o) => o.id === mode) ? mode : "map";
+    modePick.value = (m.modes.find((o) => o.id === mode) ?? m.modes.find((o) => o.id === "map") ?? m.modes[0]).id;
     modePick.disabled = m.modes.length < 2;
     for (const option of Array.from(sidePick.options)) option.textContent = m.sides[option.value as "blue" | "red"];
     host

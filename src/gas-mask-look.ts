@@ -26,8 +26,10 @@ export interface MaskStyle {
   kind: MaskKind;
   name: string;
   // Eyepieces, in a 160 x 90 view box: horizontal and vertical radius, centre
-  // height and the two centres.
-  lens: { rx: number; ry: number; cy: number; left: number; right: number };
+  // height and the two centres. With both eyes open the two views join, so the
+  // facepiece never crosses the aim point: it only comes down between them to
+  // `brow` above their centre line, and up to `nose` below it.
+  lens: { rx: number; ry: number; cy: number; left: number; right: number; brow: number; nose: number };
   face: [string, string, string];
   // The glass's own colour, and how much of it.
   glass: string;
@@ -47,7 +49,7 @@ export const maskStyles: Record<MaskKind, MaskStyle> = {
   sbr: {
     kind: "sbr",
     name: "small box respirator",
-    lens: { rx: 31, ry: 31, cy: 44, left: 45, right: 115 },
+    lens: { rx: 39.5, ry: 39.5, cy: 44, left: 40, right: 120, brow: 20, nose: 17 },
     face: ["#3c3826", "#1c1a10", "#070604"],
     glass: "#b9c4a0",
     glassTint: 0.09,
@@ -60,7 +62,7 @@ export const maskStyles: Record<MaskKind, MaskStyle> = {
   gummimaske: {
     kind: "gummimaske",
     name: "Gummimaske",
-    lens: { rx: 27, ry: 27, cy: 43, left: 49, right: 111 },
+    lens: { rx: 36, ry: 36, cy: 43.5, left: 43.5, right: 116.5, brow: 17, nose: 15 },
     face: ["#33271a", "#18110a", "#050302"],
     glass: "#d2c48e",
     glassTint: 0.12,
@@ -73,7 +75,7 @@ export const maskStyles: Record<MaskKind, MaskStyle> = {
   m2: {
     kind: "m2",
     name: "M2",
-    lens: { rx: 32, ry: 29.5, cy: 45, left: 44, right: 116 },
+    lens: { rx: 40, ry: 37.5, cy: 44.5, left: 39.5, right: 120.5, brow: 18, nose: 14 },
     face: ["#3e4234", "#1d1f16", "#070806"],
     glass: "#d9c06a",
     glassTint: 0.17,
@@ -102,8 +104,38 @@ const hash = (n: number) => {
 const f = (n: number) => +n.toFixed(2);
 const svg = (body: string) => `<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice">${body}</svg>`;
 const lenses = (s: MaskStyle) => [s.lens.left, s.lens.right];
-const ellipse = (s: MaskStyle, cx: number, grow = 0, extra = "") =>
-  `<ellipse cx="${cx}" cy="${s.lens.cy}" rx="${f(s.lens.rx + grow)}" ry="${f(s.lens.ry + grow)}" ${extra}/>`;
+
+// The edge of what both eyes see together: round each eyepiece's outer side,
+// then a smooth dip at the brow and a rise at the nose between them.
+export function viewOutline(s: MaskStyle, grow = 0) {
+  const { cy, left, right } = s.lens,
+    rx = s.lens.rx + grow,
+    ry = s.lens.ry + grow;
+  // Where a dip leaves the eyepiece (a point on its inner side) and the curve's
+  // control point, on the eyepiece's own tangent there so the join is smooth.
+  const dip = (depth: number) => {
+    const a = Math.asin(Math.min(0.95, (depth + grow) / ry + 0.18));
+    const x = Math.cos(a) * rx,
+      y = Math.sin(a) * ry;
+    const run = ((y - depth - grow) * Math.sin(a) * rx) / (Math.cos(a) * ry);
+    return { x, y, turn: Math.min(80 - left, x + run), depth: depth + grow };
+  };
+  const brow = dip(s.lens.brow),
+    nose = dip(s.lens.nose);
+  const round = `A${f(rx)} ${f(ry)} 0 1`;
+  return (
+    `M${f(left + brow.x)} ${f(cy - brow.y)} Q${f(left + brow.turn)} ${f(cy - brow.depth)} 80 ${f(cy - brow.depth)}` +
+    ` Q${f(right - brow.turn)} ${f(cy - brow.depth)} ${f(right - brow.x)} ${f(cy - brow.y)}` +
+    ` ${round} 1 ${f(right - nose.x)} ${f(cy + nose.y)}` +
+    ` Q${f(right - nose.turn)} ${f(cy + nose.depth)} 80 ${f(cy + nose.depth)}` +
+    ` Q${f(left + nose.turn)} ${f(cy + nose.depth)} ${f(left + nose.x)} ${f(cy + nose.y)}` +
+    ` ${round} 1 ${f(left + brow.x)} ${f(cy - brow.y)} Z`
+  );
+}
+const outline = (s: MaskStyle, grow: number, extra: string) => `<path d="${viewOutline(s, grow)}" ${extra}/>`;
+// Whether a point lies between the eyes, where nothing may clutter the aim.
+const betweenEyes = (s: MaskStyle, x: number, y: number) =>
+  Math.abs(x - 80) < 16 && y > s.lens.cy - s.lens.brow - 1 && y < s.lens.cy + s.lens.nose + 1;
 
 // Fine scratches and scuffs in the glass: a few per eyepiece, the same every
 // time for a given army so the view does not shimmer.
@@ -114,6 +146,7 @@ function scratches(s: MaskStyle, cx: number, seed: number) {
       d = Math.sqrt(hash(seed * 17 + i * 7)) * s.lens.rx * 0.8;
     const x = cx + Math.cos(a) * d,
       y = s.lens.cy + Math.sin(a) * d * (s.lens.ry / s.lens.rx);
+    if (betweenEyes(s, x, y)) continue;
     const len = 2 + hash(seed + i * 13) * 6,
       turn = hash(seed * 3 + i) * Math.PI;
     out += `<path d="M${f(x)} ${f(y)} q${f(Math.cos(turn) * len * 0.5)} ${f(Math.sin(turn) * len * 0.5 + 0.6)} ${f(Math.cos(turn) * len)} ${f(Math.sin(turn) * len)}"/>`;
@@ -126,32 +159,40 @@ export function faceLayer(s: MaskStyle) {
   const id = (name: string) => `gm-${s.kind}-${name}`,
     url = (name: string) => `url(#${id(name)})`;
   const { lens } = s;
-  const rim = (cx: number) => {
+  const rim = () => {
     if (s.kind === "m2")
       return `
   <g filter="${url("soft")}">
-    ${ellipse(s, cx, 0.6, `fill="none" stroke="#1c1d15" stroke-width="2.4"`)}
-    ${ellipse(s, cx, 1.8, `fill="none" stroke="#4a4c3c" stroke-opacity=".7" stroke-width="1.3"`)}
-    ${ellipse(s, cx, 3.6, `fill="none" stroke="#8a8a70" stroke-opacity=".28" stroke-width=".35" stroke-dasharray="1.1 .9"`)}
+    ${outline(s, 0.6, `fill="none" stroke="#1c1d15" stroke-width="2.4"`)}
+    ${outline(s, 1.8, `fill="none" stroke="#4a4c3c" stroke-opacity=".7" stroke-width="1.3"`)}
+    ${outline(s, 3.6, `fill="none" stroke="#8a8a70" stroke-opacity=".28" stroke-width=".35" stroke-dasharray="1.1 .9"`)}
   </g>`;
     // Pressed metal rims: a bright upper-left edge, a dark lower-right one,
     // and the crimp that held glass and fabric together.
-    const crimp = Array.from({ length: 18 }, (_, i) => {
-      const a = (i / 18) * Math.PI * 2,
-        r = lens.rx + 2.6;
-      return `M${f(cx + Math.cos(a) * r)} ${f(lens.cy + Math.sin(a) * r)} l${f(Math.cos(a) * 0.9)} ${f(Math.sin(a) * 0.9)}`;
-    }).join("");
+    const crimp = lenses(s)
+      .flatMap((cx) =>
+        Array.from({ length: 18 }, (_, i) => {
+          const a = (i / 18) * Math.PI * 2,
+            x = cx + Math.cos(a) * (lens.rx + 2.6),
+            y = lens.cy + Math.sin(a) * (lens.ry + 2.6);
+          return Math.abs(x - 80) < 12 ? "" : `M${f(x)} ${f(y)} l${f(Math.cos(a) * 0.9)} ${f(Math.sin(a) * 0.9)}`;
+        }),
+      )
+      .join("");
     const inner =
       s.kind === "gummimaske"
         ? // The Klarscheibe's celluloid edge and its spring ring's two ends.
-          `${ellipse(s, cx, -2.6, `fill="none" stroke="#d8d2a8" stroke-opacity=".22" stroke-width=".55"`)}
-    <circle cx="${f(cx - 4)}" cy="${f(lens.cy + lens.ry - 2.4)}" r=".7" fill="#5a5444"/><circle cx="${f(cx + 4)}" cy="${f(lens.cy + lens.ry - 2.4)}" r=".7" fill="#5a5444"/>`
+          `${outline(s, -2.6, `fill="none" stroke="#d8d2a8" stroke-opacity=".22" stroke-width=".55"`)}
+${lenses(s)
+  .flatMap((cx) => [cx - 4, cx + 4])
+  .map((x) => `<circle cx="${f(x)}" cy="${f(lens.cy + lens.ry - 2.4)}" r=".7" fill="#5a5444"/>`)
+  .join("")}`
         : "";
     return `
   <g filter="${url("soft")}">
-    ${ellipse(s, cx, -1.3, `fill="none" stroke="#080705" stroke-width="1.6"`)}
-    ${ellipse(s, cx, 1, `fill="none" stroke="${url("rim")}" stroke-width="${s.kind === "sbr" ? 3.6 : 3}"`)}
-    ${ellipse(s, cx, 3, `fill="none" stroke="#0b0a07" stroke-opacity=".85" stroke-width="1"`)}
+    ${outline(s, -1.3, `fill="none" stroke="#080705" stroke-width="1.6"`)}
+    ${outline(s, 1, `fill="none" stroke="${url("rim")}" stroke-width="${s.kind === "sbr" ? 3.6 : 3}"`)}
+    ${outline(s, 3, `fill="none" stroke="#0b0a07" stroke-opacity=".85" stroke-width="1"`)}
     <path d="${crimp}" stroke="#14120c" stroke-opacity=".6" stroke-width=".45"/>
     ${inner}
   </g>`;
@@ -160,8 +201,6 @@ export function faceLayer(s: MaskStyle) {
     const k = lens.rx / 25,
       at = (dx: number, dy: number) => `${f(cx + dx * k)} ${f(lens.cy + dy * k)}`;
     return `
-  ${ellipse(s, cx, 0, `fill="${url("glass")}"`)}
-  ${ellipse(s, cx, 0, `fill="${url("glass-edge")}"`)}
   <path d="M${at(-17, -13)} A${f(21 * k)} ${f(21 * k)} 0 0 1 ${at(2, -21)}" fill="none" stroke="#f4f6e6" stroke-opacity=".15" stroke-width="${f(2.2 * k)}" stroke-linecap="round" filter="${url("soft")}"/>
   <path d="M${at(14, 15)} A${f(20 * k)} ${f(20 * k)} 0 0 0 ${at(20, 6)}" fill="none" stroke="#f4f6e6" stroke-opacity=".08" stroke-width="${f(1.4 * k)}" stroke-linecap="round" filter="${url("soft")}"/>
   ${scratches(s, cx, seed)}`;
@@ -178,9 +217,7 @@ export function faceLayer(s: MaskStyle) {
     <ellipse cx="73.5" cy="83" rx="4.2" ry="6.5" fill="#1e1c15"/><ellipse cx="86.5" cy="83" rx="4.2" ry="6.5" fill="#1e1c15"/>
     <ellipse cx="73" cy="80.5" rx="1.6" ry="3" fill="#57523f" opacity=".5"/><ellipse cx="86" cy="80.5" rx="1.6" ry="3" fill="#57523f" opacity=".5"/>
   </g>
-  ${lenses(s)
-    .map((cx) => ellipse(s, cx, 4.6, `fill="none" stroke="#a49d78" stroke-opacity=".06" stroke-width=".35" stroke-dasharray="1.4 1"`))
-    .join("")}
+  ${outline(s, 4.6, `fill="none" stroke="#a49d78" stroke-opacity=".06" stroke-width=".35" stroke-dasharray="1.4 1"`)}
   <path d="M80 4 Q78 22 80 34" fill="none" stroke="#5e5840" stroke-opacity=".35" stroke-width="1.6" filter="${url("blur")}"/>`;
   } else if (s.kind === "gummimaske") {
     // Leather panels sewn down the middle, and the dark mouth of the filter
@@ -205,9 +242,7 @@ export function faceLayer(s: MaskStyle) {
   </g>`;
   }
   return svg(`<defs>
-  <mask id="${id("eyes")}"><rect x="-80" y="-1" width="320" height="131" fill="#fff"/>${lenses(s)
-    .map((cx) => ellipse(s, cx, 0, `fill="#000"`))
-    .join("")}</mask>
+  <mask id="${id("eyes")}"><rect x="-80" y="-1" width="320" height="131" fill="#fff"/>${outline(s, 0, `fill="#000"`)}</mask>
   <filter id="${id("soft")}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".45"/></filter>
   <filter id="${id("blur")}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter>
   <filter id="${id("weave")}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${s.kind === "m2" ? 1.4 : s.kind === "gummimaske" ? 0.5 : 0.9}" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 .16  0 0 0 0 .15  0 0 0 0 .1  0 0 0 ${s.kind === "gummimaske" ? 0.16 : 0.24} 0"/><feGaussianBlur stdDeviation=".25"/><feComposite in2="SourceGraphic" operator="in"/></filter>
@@ -215,7 +250,6 @@ export function faceLayer(s: MaskStyle) {
   <radialGradient id="${id("bridge")}" cx="50%" cy="30%" r="50%"><stop offset="0" stop-color="${s.face[0]}" stop-opacity=".9"/><stop offset="1" stop-color="${s.face[0]}" stop-opacity="0"/></radialGradient>
   <linearGradient id="${id("rim")}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f876a"/><stop offset=".35" stop-color="#4c4632"/><stop offset=".6" stop-color="#211e16"/><stop offset="1" stop-color="#5e5741"/></linearGradient>
   <radialGradient id="${id("glass")}"><stop offset="0" stop-color="${s.glass}" stop-opacity="${f(s.glassTint * 0.5)}"/><stop offset="1" stop-color="${s.glass}" stop-opacity="${f(s.glassTint)}"/></radialGradient>
-  <radialGradient id="${id("glass-edge")}"><stop offset=".7" stop-color="#0e0f0a" stop-opacity="0"/><stop offset="1" stop-color="#0e0f0a" stop-opacity=".6"/></radialGradient>
   <linearGradient id="${id("chin")}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></linearGradient>
   <radialGradient id="${id("vignette")}" cx="50%" cy="50%" r="75%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
 </defs>
@@ -227,18 +261,27 @@ export function faceLayer(s: MaskStyle) {
   ${detail}
   <rect x="-80" y="-1" width="320" height="131" fill="${url("vignette")}"/>
 </g>
+${outline(s, 0, `fill="${url("glass")}"`)}
+${outline(s, 0, `fill="none" stroke="#0e0f0a" stroke-opacity=".6" stroke-width="7" filter="${url("blur")}"`)}
 ${lenses(s)
-  .map((cx, i) => glass(cx, i + 1) + rim(cx))
-  .join("")}`);
+  .map((cx, i) => glass(cx, i + 1))
+  .join("")}${rim()}`);
 }
 
-// Mist on the inside of the glass, thickest from the bottom where the breath
-// rises. One drawing; the breath and the seal both set its opacity.
+// Mist on the inside of the glass, thickest from the bottom of each eyepiece
+// where the breath rises, and thin at the height of the aim point. One drawing;
+// the breath, the seal and long wear all set its opacity.
 export function fogLayer(s: MaskStyle) {
-  const id = `gm-${s.kind}-fog`;
-  return svg(`<defs><radialGradient id="${id}" cx="50%" cy="96%" r="88%"><stop offset="0" stop-color="#e9ecdf" stop-opacity=".8"/><stop offset=".55" stop-color="#e2e6d6" stop-opacity=".42"/><stop offset="1" stop-color="#dde2d0" stop-opacity="0"/></radialGradient></defs>
+  const id = (side: number) => `gm-${s.kind}-fog-${side}`,
+    { lens } = s;
+  return svg(`<defs>${lenses(s)
+    .map(
+      (cx, side) =>
+        `<radialGradient id="${id(side)}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${f(lens.cy + lens.ry * 0.95)}" r="${f(lens.ry * 1.7)}"><stop offset="0" stop-color="#e9ecdf" stop-opacity=".85"/><stop offset=".4" stop-color="#e2e6d6" stop-opacity=".45"/><stop offset="1" stop-color="#dde2d0" stop-opacity="0"/></radialGradient>`,
+    )
+    .join("")}</defs>
 ${lenses(s)
-  .map((cx) => ellipse(s, cx, 0, `fill="url(#${id})"`))
+  .map((_, side) => outline(s, 0, `fill="url(#${id(side)})"`))
   .join("")}`);
 }
 
@@ -253,6 +296,7 @@ export function dropletLayer(s: MaskStyle) {
         edge = 0.8 + 0.19 * Math.sqrt(hash(seed * 5 + 3));
       const x = cx + Math.cos(a) * s.lens.rx * edge,
         y = s.lens.cy + Math.sin(a) * s.lens.ry * edge;
+      if (betweenEyes(s, x, y)) continue;
       const r = 0.18 + hash(seed * 11) ** 2 * 0.62;
       out += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="#dfe4d6" fill-opacity=".16"/>`;
       if (r > 0.4) out += `<circle cx="${f(x - r * 0.3)}" cy="${f(y - r * 0.35)}" r="${f(r * 0.3)}" fill="#fbfcf2" fill-opacity=".3"/>`;
@@ -272,10 +316,10 @@ export function dropletLayer(s: MaskStyle) {
 // yellow for mustard, pale for phosgene. Its colour comes from --gas-film.
 export function filmLayer(s: MaskStyle) {
   const id = `gm-${s.kind}-film`;
-  return svg(`<defs><radialGradient id="${id}"><stop offset=".45" style="stop-color:var(--gas-film,#c3bd52)" stop-opacity="0"/><stop offset=".85" style="stop-color:var(--gas-film,#c3bd52)" stop-opacity=".35"/><stop offset="1" style="stop-color:var(--gas-film,#c3bd52)" stop-opacity=".7"/></radialGradient></defs>
-${lenses(s)
-  .map((cx) => ellipse(s, cx, 0, `fill="url(#${id})"`))
-  .join("")}`);
+  const band = (width: number, opacity: number) =>
+    outline(s, 0, `fill="none" style="stroke:var(--gas-film,#c3bd52)" stroke-opacity="${opacity}" stroke-width="${width}"`);
+  return svg(`<defs><clipPath id="${id}-view">${outline(s, 0, "")}</clipPath><filter id="${id}-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>
+<g clip-path="url(#${id}-view)"><g filter="url(#${id}-soft)">${band(22, 0.35)}${band(9, 0.6)}</g></g>`);
 }
 
 // Your own hands at the facepiece's lower edge while it goes on or comes off,

@@ -4,6 +4,7 @@
 // the scene passes and the shadow passes call once per mesh instance drawn,
 // and groups the draws by the scenery or rig they belong to.
 import type * as pc from "playcanvas";
+import { joinedCorners } from "./draw-runs";
 
 export type DrawGroup = { name: string; draws: number; instances: number; triangles: number; shadowDraws: number; shadowTriangles: number };
 
@@ -34,9 +35,11 @@ const trianglesOf = (m: pc.MeshInstance) => {
       ...((m as unknown as { drawCommands?: Map<number, { count: number; impl: { glCounts?: Int32Array } }> }).drawCommands?.values() ??
         []),
     ],
-    count = picked.length
-      ? picked.reduce((sum, c) => sum + (c.impl.glCounts?.subarray(0, c.count).reduce((a, b) => a + b, 0) ?? 0), 0) / picked.length
-      : p.count;
+    count =
+      joinedCorners(m) ??
+      (picked.length
+        ? picked.reduce((sum, c) => sum + (c.impl.glCounts?.subarray(0, c.count).reduce((a, b) => a + b, 0) ?? 0), 0) / picked.length
+        : p.count);
   const n = count / (p.type === 4 ? 3 : p.type === 5 || p.type === 6 ? 1 : 2),
     instances = m.instancingData ? m.instancingData.count : 1;
   return Math.round(n * Math.max(0, instances));

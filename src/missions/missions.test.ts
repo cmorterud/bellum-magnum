@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { battlefields } from "../battlefields";
+import { everyField } from "../battlefields";
 import { WorldCollision } from "../collision-world";
 import { idle, type Command } from "../command";
 import { coopSetup } from "../coop/protocol";
@@ -12,11 +12,12 @@ import { eyeRules } from "./eye-in-the-sky";
 import { dist, groundHeight } from "../map";
 import { enemies, players, sendAway } from "./crew";
 import { sentry } from "./watch";
+import "./all";
 import { missionMap, missionOf, supportsMission } from "./scripts";
 import { missionObserver, missionPlayers } from "./stand-in";
 import type { MissionId } from "./types";
 
-const field = (id: MissionId) => battlefields.find((m) => supportsMission(m) && missionOf(m) === id)!;
+const field = (id: MissionId) => everyField.find((m) => supportsMission(m) && missionOf(m) === id)!;
 const airship = missionMap(field("airship"));
 function run(map = airship, humans = [0], difficulty: Difficulty = "regular", still = true, stepTicks: StepTicks = 1) {
   const g = new Game(

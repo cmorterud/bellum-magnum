@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { printEdgeGLSL } from "./print-look";
 import { deviceChunks } from "./shader-chunks";
 
 // Temporal anti-aliasing on Medium and High, in place of 2x multisampling
@@ -25,6 +26,9 @@ import { deviceChunks } from "./shader-chunks";
 //   stays sharp, holding still converges to the smoothest edges.
 // - Luma-weighted blend so a muzzle flash or shell burst (HDR, many times
 //   brighter than the scene) cannot leave a bright trail or flicker.
+// - The alpha channel carries the keylines of a printed scene (print-look.ts),
+//   found from the same jittered depth and settled the same way. Where no edge
+//   is near, what a passing soldier left behind fades within a few frames.
 // - A fresh start (no history) on the frame after dynamic resolution resizes
 //   the target, whose history textures then hold nothing.
 //
@@ -44,6 +48,10 @@ export const temporalAa = {
   stillBlend: 0.09,
   movingBlend: 0.22,
   fastPixels: 24,
+  // Keylines: farther than this in a frame is a cut or a flick, and starts them
+  // afresh; off an edge, this share of what a passing shape left goes each frame.
+  jumpPixels: 48,
+  edgeFade: 0.8,
   // Neighbourhood standard deviations the history may sit from the mean.
   clipSigma: 1.25,
   // Extra contrast-adaptive sharpening on top of the finish's (post-finish.ts)
@@ -62,9 +70,12 @@ const f = (n: number) => n.toFixed(4);
 // The resolve shader (GLSL, WebGL2). The uniforms are the ones the engine's
 // RenderPassTAA sets each frame, plus taaFresh.
 export function temporalAaSource(t = temporalAa) {
+  // The edges come before the uniform named textureSize, which hides the
+  // GLSL function they call.
   return `
 #include "sampleCatmullRomPS"
 #include "screenDepthPS"
+${printEdgeGLSL}
 uniform sampler2D sourceTexture;
 uniform sampler2D historyTexture;
 uniform mat4 matrix_viewProjectionPrevious;
@@ -72,6 +83,7 @@ uniform mat4 matrix_viewProjectionInverse;
 uniform vec4 jitters;
 uniform vec2 textureSize;
 uniform float taaFresh;
+uniform vec4 bmPrint;
 varying vec2 uv0;
 
 vec2 reproject(vec2 uv, float depth) {
@@ -120,12 +132,15 @@ void main() {
   bool viewModel = linearDepth < ${f(t.viewModelDepth)};
   vec2 historyUv = viewModel ? uv0 : reproject(uv0, delinearizeDepth(linearDepth));
   bool outside = historyUv.x < 0.0 || historyUv.x > 1.0 || historyUv.y < 0.0 || historyUv.y > 1.0;
+  bool broken = false;
+  float edge = bmPrint.x > 0.5 ? bmPrintEdge(uv0, broken) : 0.0;
   if (outside || taaFresh > 0.5) {
-    gl_FragColor = source;
+    gl_FragColor = vec4(source.rgb, edge);
     return;
   }
 
-  vec3 history = toYCoCg(max(SampleTextureCatmullRom(TEXTURE_PASS(historyTexture), historyUv, textureSize).rgb, vec3(0.0)));
+  vec4 before = SampleTextureCatmullRom(TEXTURE_PASS(historyTexture), historyUv, textureSize);
+  vec3 history = toYCoCg(max(before.rgb, vec3(0.0)));
   history = clipToBox(mean - ${f(t.clipSigma)} * sigma, mean + ${f(t.clipSigma)} * sigma, history);
 
   float pixels = length((uv0 - historyUv) * textureSize);
@@ -133,88 +148,10 @@ void main() {
   float wCurrent = blend / (1.0 + current.x);
   float wHistory = (1.0 - blend) / (1.0 + history.x);
   vec3 resolved = (current * wCurrent + history * wHistory) / (wCurrent + wHistory);
-  gl_FragColor = vec4(max(fromYCoCg(resolved), vec3(0.0)), source.a);
-}
-`;
-}
-
-// The same resolve for WebGPU, whose images start at the top row and whose
-// clip space runs 0 to 1 in depth.
-export function temporalAaWGSL(t = temporalAa) {
-  return `
-#include "sampleCatmullRomPS"
-#include "screenDepthPS"
-var sourceTexture: texture_2d<f32>;
-var sourceTextureSampler: sampler;
-var historyTexture: texture_2d<f32>;
-var historyTextureSampler: sampler;
-uniform matrix_viewProjectionPrevious: mat4x4f;
-uniform matrix_viewProjectionInverse: mat4x4f;
-uniform jitters: vec4f;
-uniform textureSize: vec2f;
-uniform taaFresh: f32;
-varying uv0: vec2f;
-
-fn reproject(uv: vec2f, depth: f32) -> vec2f {
-  let ndc = vec4f(vec2f(uv.x, 1.0 - uv.y) * 2.0 - 1.0 - uniform.jitters.xy, depth, 1.0);
-  var world = uniform.matrix_viewProjectionInverse * ndc;
-  world /= world.w;
-  let previous = uniform.matrix_viewProjectionPrevious * world;
-  let at = (previous.xy / previous.w) * 0.5 + 0.5;
-  return vec2f(at.x, 1.0 - at.y);
-}
-fn toYCoCg(c: vec3f) -> vec3f {
-  return vec3f(dot(c, vec3f(0.25, 0.5, 0.25)), dot(c, vec3f(0.5, 0.0, -0.5)), dot(c, vec3f(-0.25, 0.5, -0.25)));
-}
-fn fromYCoCg(c: vec3f) -> vec3f {
-  return vec3f(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
-}
-fn clipToBox(lo: vec3f, hi: vec3f, q: vec3f) -> vec3f {
-  let centre = 0.5 * (hi + lo);
-  let extent = 0.5 * (hi - lo) + 1e-5;
-  let offset = q - centre;
-  let units = abs(offset / extent);
-  let furthest = max(units.x, max(units.y, units.z));
-  return select(q, centre + offset / furthest, furthest > 1.0);
-}
-
-@fragment
-fn fragmentMain(input: FragmentInput) -> FragmentOutput {
-  var output: FragmentOutput;
-  let source = textureSampleLevel(sourceTexture, sourceTextureSampler, uv0, 0.0);
-  let current = toYCoCg(source.rgb);
-  var m1 = vec3f(0.0);
-  var m2 = vec3f(0.0);
-  for (var x = -1; x <= 1; x++) {
-    for (var y = -1; y <= 1; y++) {
-      let s = toYCoCg(textureSampleLevel(sourceTexture, sourceTextureSampler, uv0 + vec2f(f32(x), f32(y)) / uniform.textureSize, 0.0).rgb);
-      m1 += s;
-      m2 += s * s;
-    }
-  }
-  let mean = m1 / 9.0;
-  let sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3f(0.0)));
-
-  let linearDepth = getLinearScreenDepth(uv0);
-  let viewModel = linearDepth < ${f(t.viewModelDepth)};
-  var historyUv = uv0;
-  if (!viewModel) { historyUv = reproject(uv0, delinearizeDepth(linearDepth)); }
-  let outside = historyUv.x < 0.0 || historyUv.x > 1.0 || historyUv.y < 0.0 || historyUv.y > 1.0;
-  if (outside || uniform.taaFresh > 0.5) {
-    output.color = source;
-    return output;
-  }
-
-  var history = toYCoCg(max(SampleTextureCatmullRom(historyTexture, historyTextureSampler, historyUv, uniform.textureSize).rgb, vec3f(0.0)));
-  history = clipToBox(mean - ${f(t.clipSigma)} * sigma, mean + ${f(t.clipSigma)} * sigma, history);
-
-  let pixels = length((uv0 - historyUv) * uniform.textureSize);
-  let blend = mix(${f(t.stillBlend)}, ${f(t.movingBlend)}, clamp(pixels / ${f(t.fastPixels)}, 0.0, 1.0));
-  let wCurrent = blend / (1.0 + current.x);
-  let wHistory = (1.0 - blend) / (1.0 + history.x);
-  let resolved = (current * wCurrent + history * wHistory) / (wCurrent + wHistory);
-  output.color = vec4f(max(fromYCoCg(resolved), vec3f(0.0)), source.a);
-  return output;
+  // No clipping box holds the edges, so what they were must go at once where
+  // nothing is broken now, and wherever the view has jumped.
+  float renew = pixels > ${f(t.jumpPixels)} ? 1.0 : broken ? blend : ${f(t.edgeFade)};
+  gl_FragColor = vec4(max(fromYCoCg(resolved), vec3(0.0)), clamp(mix(before.a, edge, renew), -1.0, 1.0));
 }
 `;
 }
@@ -223,7 +160,37 @@ type Utils = {
   addScreenDepthChunkDefines(params: unknown, defines: Map<string, string>): string;
   createShader(device: pc.GraphicsDevice, options: object): pc.Shader;
 };
-type TaaPass = { shader: pc.Shader; sourceTexture: pc.Texture; before(): void };
+export type TaaPass = {
+  shader: pc.Shader;
+  sourceTexture: pc.Texture;
+  historyTexture: pc.Texture;
+  historyTextures: pc.Texture[];
+  historyRenderTargets: pc.RenderTarget[];
+  init(target: pc.RenderTarget, options: { resizeSource: pc.Texture }): void;
+  before(): void;
+};
+
+// The engine keeps the history in the scene's own format, which has no alpha.
+function keepAlpha(pass: TaaPass, device: pc.GraphicsDevice) {
+  pass.historyTextures.forEach((old, i) => {
+    pass.historyRenderTargets[i].destroy();
+    old.destroy();
+    const colorBuffer = (pass.historyTextures[i] = new pc.Texture(device, {
+      name: `TAA history with edges ${i}`,
+      width: 4,
+      height: 4,
+      format: pc.PIXELFORMAT_RGBA16F,
+      mipmaps: false,
+      minFilter: pc.FILTER_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+      addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+    }));
+    pass.historyRenderTargets[i] = new pc.RenderTarget({ colorBuffer, depth: false });
+  });
+  pass.historyTexture = pass.historyTextures[0];
+  pass.init(pass.historyRenderTargets[0], { resizeSource: pass.sourceTexture });
+}
 
 // Swaps the engine TAA pass's resolve shader for temporalAaSource and adds
 // the fresh start after a resize. Returns whether it did;
@@ -232,9 +199,8 @@ export function tuneTaaPass(pass: TaaPass | null | undefined, device: pc.Graphic
   const chunks = deviceChunks(device),
     utils = (pc as unknown as { ShaderUtils?: Utils }).ShaderUtils;
   if (!pass || !chunks || !utils || typeof pass.before !== "function") return false;
-  const { map, language } = chunks;
-  if (!map.get("sampleCatmullRomPS") || !map.get("screenDepthPS")) return false;
-  map.set("bmTaaResolvePS", language === "wgsl" ? temporalAaWGSL() : temporalAaSource());
+  if (!chunks.get("sampleCatmullRomPS") || !chunks.get("screenDepthPS")) return false;
+  chunks.set("bmTaaResolvePS", temporalAaSource());
   const defines = new Map<string, string>();
   const depthKey = utils.addScreenDepthChunkDefines(camera.shaderParams, defines);
   pass.shader = utils.createShader(device, {
@@ -244,6 +210,7 @@ export function tuneTaaPass(pass: TaaPass | null | undefined, device: pc.Graphic
     fragmentChunk: "bmTaaResolvePS",
     fragmentDefines: defines,
   });
+  if (pass.historyTextures.length) keepAlpha(pass, device);
   const fresh = device.scope.resolve("taaFresh"),
     engineBefore = pass.before.bind(pass);
   let width = 0,

@@ -1,7 +1,7 @@
 // Renders the map guide's top-down pictures (map-guide/index.html) from the
 // game itself: each battlefield opens with ?overview, the orthographic camera
 // straight down over the whole map (src/rendering.ts), in a window shaped to
-// the map so the picture spans exactly overheadFrame (src/map-guide-data.ts).
+// the map so the picture spans exactly overheadFrame (src/map-overhead.ts).
 //   npx vite build
 //   node tools/map-overheads.mjs [dist] [out] [map...]
 // Writes <out>/<map>.json, naming each picture with the ground stamp it
@@ -150,7 +150,7 @@ try {
         width = Math.round((height * w) / (d + 10));
       await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
       await send("Page.navigate", { url: base + "?" + query });
-      await until(`document.querySelector('#primary')?.textContent.trim().startsWith('Begin')`);
+      await until(`/^(Begin|Fall in)/.test(document.querySelector('#primary')?.textContent.trim())`);
       await evaluate(`document.querySelector('#primary').click()`);
       await until(`window.sectorRenderReview?.state().frames>=2`);
       await evaluate(

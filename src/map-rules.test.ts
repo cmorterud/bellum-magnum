@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { battlefields, battleModes } from "./battlefields";
+import { battlefields } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { addItem, editorItems, moveItem } from "./map-editor-model";
 import { applyModePatch, type ModePatch } from "./map-layout-patch";
 import { layoutChecks, routeChecks, submittable } from "./map-rules";

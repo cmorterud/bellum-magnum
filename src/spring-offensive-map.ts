@@ -7,6 +7,7 @@ import { finish } from "./engine/sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildKitHouse, buildKitTerrace, kitBay, type KitBuilt, type KitPlan } from "./house-kit";
 import { bakery, barn, cottage, manor, narrowTownhouse, tenement } from "./house-kit-plans";
+import { siegeGunBoxes } from "./siege-guns";
 import { ruinKitHouse, type KitRuinOptions } from "./kit-ruin";
 
 // Spring Offensive: the St. Quentin front on the morning of 21 March 1918,
@@ -16,7 +17,7 @@ import { ruinKitHouse, type KitRuinOptions } from "./kit-ruin";
 // line. Imperial Germany (red, east) holds its jump-off trench and a support
 // line. The open chalk plain to the south is the tank lane, with filled
 // crossings left in every line at z 57 to 67. Every mode is played on this
-// same ground and its nine flags.
+// same ground: attack and defend and its nine flags, domination with ten.
 //
 // The fought-over 288 x 176 m area sits inside a 16 m dead zone like Verdun's.
 // Terrain patches are 8 m and start at whole multiples of 8, so both half
@@ -57,6 +58,8 @@ const sites = {
   lane: { x: 46, z: 46 },
   brickworks: { x: -6, z: -50 },
   hq: { x: -90, z: -6 },
+  shellDump: { x: 113, z: -34 },
+  kitchen: { x: 113, z: 46 },
 };
 const lineSpecs: LineSpec[] = (() => {
   const { quarry, hill, lane } = sites;
@@ -376,7 +379,7 @@ function* build() {
   // battle-zone trench, the battle zone (D-F) round the village, and the
   // forward-zone redoubts (G-I) in front of Germany's jump-off trench. In
   // domination each side's home flags are its own end's three.
-  const { quarry, hill, lane, brickworks, hq } = sites;
+  const { quarry, hill, lane, brickworks, hq, shellDump, kitchen } = sites;
   const sectors: MapDefinition["sectors"] = [
     { id: "A", name: "Battle-zone keep", x: -88, z: -44, home: "blue" },
     { id: "B", name: "Brigade HQ", ...hq, home: "blue" },
@@ -389,6 +392,23 @@ function* build() {
     { id: "I", name: "Sunken lane", ...lane, home: "red" },
   ];
   const flag = (id: string) => sectors.find((s) => s.id === id)!;
+  // Domination's ten, lettered from the west: two home flags a side deep in
+  // its rear and six to fight over between them. On the attack's nine every
+  // German flag stood 40 m from the middle, so nine deaths in ten fell in the
+  // village and nobody had a reason to go into the eastern third (map review,
+  // 2026-12-22).
+  const domination: MapDefinition["sectors"] = [
+    ...[flag("A"), flag("C"), flag("D"), flag("E"), flag("F"), flag("G"), flag("H"), flag("I")].map(({ home, ...s }, i) => ({
+      ...s,
+      id: "ABCDEFGH"[i],
+      ...(home === "blue" ? { home } : {}),
+    })),
+    { id: "I", name: "Shell dump", ...shellDump, home: "red" },
+    { id: "J", name: "Field kitchen", ...kitchen, home: "red" },
+  ];
+
+  // Every place kept clear of scattered trees, craters and cover.
+  const places = [...sectors, shellDump, kitchen];
 
   // A: Battle-zone keep. A half-depth earthwork behind the British battle zone,
   // joined to both lines, with a concrete machine-gun post in its west corner.
@@ -620,6 +640,7 @@ function* build() {
   };
   const villageFootprints = plots.map((p) => ({ x: p.x, z: p.z, ...plotSize(p) }));
 
+  let even!: MapDefinition;
   const map: MapDefinition = {
     id: "spring-offensive",
     name: "Spring Offensive",
@@ -656,6 +677,7 @@ function* build() {
       // 25 s of shelling, then a barrage lifting 8 m every 5 s in front of
       // each phase. The British reserves wait 14 m back from it.
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 5 }, spawnClearance: 14 },
+      even: () => even,
     },
     // The Mark IV and the A7V come up the open plain to the south, on the tank lane.
     tankDepot: { blue: { x: -130, z: 62 }, red: { x: 130, z: 62 } },
@@ -912,9 +934,11 @@ function* build() {
   {
     const { x, z } = flag("C");
     add("rail-wagon", x - 8, z - 1.2, 5.2, 2.2, 1.9, "wood", { landmark: "C", farmProp: "cart" });
-    // West of the British rear line: at x - 20 it stood across that line's
-    // crossing and shut the short run of trench north of the cutting.
-    add("rail-wagon-2", x - 32, z + 1.6, 5.2, 2.2, 1.9, "wood", { landmark: "C", farmProp: "cart" });
+    // A railway gun run up from the base, firing over the whole field: west of
+    // the British rear line, whose crossing of the cutting must stay open. A
+    // man can still pass down either side of it.
+    map.siegeGuns = [{ model: "railway-gun", x: x - 36, z, facing: 1, first: 16, every: 40 }];
+    boxes.push(...siegeGunBoxes(map.siegeGuns, map));
     add("rail-sleepers", x + 6, z + 2, 2.4, 1.2, 0.7, "wood", { landmark: "C", farmProp: "timber" });
     add("rail-crates", x + 5, z - 2.2, 1.2, 0.9, 0.8, "wood", { landmark: "C", farmProp: "crate" });
     add("rail-barrels", x - 3, z + 2.3, 1.2, 0.9, 0.9, "wood", { landmark: "C", farmProp: "barrels" });
@@ -994,15 +1018,14 @@ function* build() {
       add(`church-wall-${i}`, cx + dx, cz + dz, w, d, h, "masonry", { landmark: "E" });
     // The tower north of the nave: the tallest thing on the field, seen from
     // both start lines over the fog. Walls to the belfry with the door toward
-    // the nave, four belfry piers, a shell-torn cornice, and the stump of the
-    // spire on it.
+    // the nave, four belfry piers and a shell-torn cornice.
     {
       const tx = cx,
         tz = cz - 10.4,
         half = 2.2,
         t = 0.8,
         belfry = 8.6,
-        cornice = 12;
+        cornice = 14.4;
       const lm = { landmark: "E" };
       add("church-tower-west", tx - half + t / 2, tz, t, half * 2, 9.5, "masonry", lm);
       add("church-tower-east", tx + half - t / 2, tz, t, half * 2, 8.8, "masonry", lm);
@@ -1036,10 +1059,19 @@ function* build() {
       // The cornice in two halves, the east one torn short by a shell.
       add("church-tower-cornice-w", tx - 1.15, tz, 2.3, half * 2 + 0.4, 0.4, "masonry", { ...lm, baseY: cornice, supports: piers });
       add("church-tower-cornice-e", tx + 1.0, tz - 0.4, 2.0, half * 2 - 0.4, 0.4, "masonry", { ...lm, baseY: cornice, supports: piers });
-      add("church-tower-spire", tx - 0.2, tz - 0.2, 1.6, 1.6, 3.4, "masonry", {
+      // On it the dome, and the gilded Virgin knocked over from her feet and
+      // hanging out over the square. She was Albert's, thirty miles off and
+      // the best-known sight on the whole Somme; both armies said the war
+      // would end when she fell, and here a shell in the tower brings her down.
+      add("church-tower-dome", tx, tz, 3, 3, 3.2, "masonry", {
         ...lm,
         baseY: cornice + 0.4,
         supports: ["so-church-tower-cornice-w", "so-church-tower-cornice-e"],
+      });
+      add("church-tower-virgin", tx, tz + 3.1, 1.6, 6.6, 2.8, "masonry", {
+        ...lm,
+        baseY: cornice + 2.9,
+        supports: ["so-church-tower-dome"],
       });
     }
     for (const [i, [dx, dz]] of [
@@ -1204,6 +1236,40 @@ function* build() {
     add("lane-shrine", x + 5, z - 2, 1, 1, 2.1, "masonry", { landmark: "I" });
     add("lane-bags", x - 3.3, z + 1, 0.7, 2.6, 0.75, "sandbag", { landmark: "I" });
   }
+  // Germany's rear, between its two lines: a shell dump and a field kitchen,
+  // domination's two German home flags.
+  {
+    const { x, z } = shellDump;
+    const lm = { landmark: "shell-dump" };
+    for (const [i, [dx, dz]] of [
+      [-4.5, -3.4],
+      [-4.5, 0.4],
+      [3.6, -4.2],
+      [4.4, 3.4],
+    ].entries())
+      add(`dump-shells-${i}`, x + dx, z + dz, 2.2, 1.2, 1.1, "wood", { ...lm, farmProp: "crate" });
+    for (const [i, [dx, dz, w, d]] of [
+      [-7, -1.5, 0.8, 4.4],
+      [0, -7, 4.4, 0.8],
+      [0.5, 7, 4.4, 0.8],
+    ].entries())
+      add(`dump-bags-${i}`, x + dx, z + dz, w, d, 0.9, "sandbag", lm);
+    add("dump-limber", x + 1.5, z + 4.6, 2.6, 1.4, 1.2, "wood", { ...lm, farmProp: "cart" });
+  }
+  {
+    const { x, z } = kitchen;
+    const lm = { landmark: "field-kitchen" };
+    add("kitchen-cart", x - 1.5, z - 4.4, 3, 1.6, 1.5, "wood", { ...lm, farmProp: "cart" });
+    add("kitchen-stove", x + 1.6, z - 4.6, 1, 1, 1.9, "masonry", lm);
+    add("kitchen-barrels", x + 5.2, z - 0.6, 0.9, 1.6, 0.9, "wood", { ...lm, farmProp: "barrels" });
+    add("kitchen-stores", x + 4.6, z - 3.6, 1.8, 1.1, 0.9, "wood", { ...lm, farmProp: "crate" });
+    add("kitchen-logs", x - 3.6, z + 4.4, 2.6, 0.9, 0.8, "log", lm);
+    for (const [i, [dx, dz, w, d]] of [
+      [-7, 1.5, 0.8, 4.4],
+      [0, 7.2, 4.4, 0.8],
+    ].entries())
+      add(`kitchen-bags-${i}`, x + dx, z + dz, w, d, 0.9, "sandbag", lm);
+  }
   // Rear-line bunkers and screens, as on Trench front; behind Germany's
   // support line.
   yield "map";
@@ -1220,7 +1286,7 @@ function* build() {
   for (let i = 0; i < 22; i++) {
     const x = -26 + (i % 6) * 10 + (i % 2) * 3,
       z = -80 + Math.floor(i / 6) * 44 + ((i * 7) % 11);
-    if (sectors.some((f) => Math.hypot(f.x - x, f.z - z) < 13)) continue;
+    if (places.some((f) => Math.hypot(f.x - x, f.z - z) < 13)) continue;
     if (villageFootprints.some((f) => Math.abs(f.x - x) < f.w / 2 + 3 && Math.abs(f.z - z) < f.d / 2 + 3)) continue;
     add(`nml-${i}`, x, z, i % 3 ? 2.4 : 3.2, 0.8, i % 3 ? 0.7 : 0.6, i % 4 === 0 ? "log" : "sandbag");
   }
@@ -1232,7 +1298,7 @@ function* build() {
   let seed = 21;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const clearOfWork = (x: number, z: number, r: number) =>
-    !sectors.some((f) => Math.hypot(f.x - x, f.z - z) < 10 + r) &&
+    !places.some((f) => Math.hypot(f.x - x, f.z - z) < 10 + r) &&
     !boxes.some((b) => Math.abs(b.x - x) < b.w / 2 + r + 1 && Math.abs(b.z - z) < b.d / 2 + r + 1) &&
     !villageFootprints.some((b) => Math.abs(b.x - x) < b.w / 2 + r + 2 && Math.abs(b.z - z) < b.d / 2 + r + 2) &&
     !terrain.rectangles.some((q) => Math.abs(q.x - x) < q.w / 2 + r + 1.5 && Math.abs(q.z - z) < q.d / 2 + r + 1.5) &&
@@ -1272,7 +1338,7 @@ function* build() {
   // The village houses, on the finished ground. A house's floor sits on the
   // highest ground under it, so no corner of the plot is buried.
   const villageClear = [
-    ...sectors.map((f) => ({ x: f.x, z: f.z, r: 3.2 })),
+    ...places.map((f) => ({ x: f.x, z: f.z, r: 3.2 })),
     ...map.streets!.flatMap((st) => st.points.map((p) => ({ ...p, r: 2.2 }))),
   ];
   const village: KitBuilt[] = [];
@@ -1320,7 +1386,7 @@ function* build() {
   // and hedge brush along the sunken road's banks.
   const plantClear = (x: number, z: number, r: number) => {
     for (const s of Object.values(map.spawn)) if (Math.hypot(x - s.x, z - s.z) < 16) return false;
-    if (sectors.some((f) => Math.hypot(f.x - x, f.z - z) < 6)) return false;
+    if (places.some((f) => Math.hypot(f.x - x, f.z - z) < 6)) return false;
     if (boxes.some((b) => Math.abs(x - b.x) < b.w / 2 + r + 0.3 && Math.abs(z - b.z) < b.d / 2 + r + 0.3)) return false;
     for (let dx = -2; dx <= 2; dx++)
       for (let dz = -2; dz <= 2; dz++)
@@ -1402,7 +1468,7 @@ function* build() {
         if (terrain.rectangles.some((r) => near(r, x, z, 3, 4, 2))) continue;
         if (terrain.ramps.some((r) => near(r, x, z, 3, 4, 2))) continue;
         if ([...boxes, ...vegetation].some((b) => b.kind !== "brush" && near(b, x, z, 3, 4, 0.6))) continue;
-        if (sectors.some((f) => Math.hypot(f.x - x, f.z - z) < 10)) continue;
+        if (places.some((f) => Math.hypot(f.x - x, f.z - z) < 10)) continue;
         if (groundHeight(x, z, map) < bankHeight - 1.2) continue;
         wireBelts.push({ id: `belt-${line.team}-${line.role}-${Math.round(section.x)}-${z}`, team: line.team, x, z, w: 3, d: 4 });
       }
@@ -1414,7 +1480,7 @@ function* build() {
 
   // Fine waypoints through the flag works and the village to the coarse field graph.
   yield "map";
-  for (const f of sectors)
+  for (const f of places)
     for (let x = -10; x <= 10; x += 2) for (let z = -10; z <= 10; z += 2) map.navigationPoints!.push({ x: f.x + x, z: f.z + z });
   yield "map";
   for (const r of [...terrain.communicationRoutes!, ...terrain.branchRoutes!])
@@ -1463,6 +1529,11 @@ function* build() {
   };
 
   map.ctfLayout = ctf;
+  const { offensive: _, ...ground } = map;
+  // Britain and Germany start about as far from the six flags between them. A
+  // half metre here decides who takes the first ones: that much further west,
+  // Germany won four bot matches in four; that much further east, Britain did.
+  even = { ...ground, sectors: domination, spawn: { blue: { x: -62.5, z: 0 }, red: { x: 89.5, z: 0 } } };
   return { map, village, ctf };
 }
 

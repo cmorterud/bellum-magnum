@@ -1,4 +1,5 @@
 import { holdSides } from "../hold-sides";
+import { mapCards, type OfferedCard, type OfferedMapId } from "../maps/cards";
 import { workKinds, type WorkKind } from "../hold-works";
 import { readVeterans } from "../section-veterans";
 import {
@@ -24,6 +25,7 @@ import { difficulties, type Event, type Difficulty, type Team } from "../sim-typ
 import { idle, type Command } from "../command";
 import type { V3 } from "../engine/vec";
 import { type StepTicks, ticksPerSecond } from "../engine/tick";
+import { mapTraits } from "../map-traits";
 import { supportsTanks } from "../tanks";
 import { supportsRain } from "../weather";
 import { dropShape, type DroppedWeapon } from "../weapon-drops";
@@ -99,7 +101,12 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // partner, and Soldier.aloft.
 // 55: the Ypres mine (src/mine.ts): Snapshot.mine, the mine event, and "mine"
 // destruction changes, whose ground each page works out from DestructionChange.mine.
-export const coopProtocol = 55;
+// 56: Dawn Patrol (src/missions/dawn-patrol.ts): the flanders-sky field,
+// MissionState.air, the shapes of its planes, and "burst" and "air" events.
+// 57: Soldier.scavenged.
+// 58: the big maps' set pieces: solid siege guns at Verdun and the Spring
+// Offensive, Ypres' reared tank and church gable, and the shell hole behind the tank.
+export const coopProtocol = 58;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -133,20 +140,10 @@ export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 // Every battlefield but the Training Grounds can be fought in co-op, in the
 // map's own mode (attack and defend where it plans one, else domination).
 // Names only: src/coop/maps.ts loads the maps themselves.
-export const coopMapNames = {
-  "fort-vaux": "Fort Vaux",
-  zeppelin: "Zeppelin",
-  trenches: "Ypres",
-  "night-raid": "Ypres at night",
-  village: "Nimy, Mons 1914",
-  verdun: "Verdun sector",
-  "spring-offensive": "Spring Offensive",
-  gallipoli: "Gallipoli",
-  sawmill: "Sawmill Valley",
-  railhead: "Railhead",
-} as const;
-export type CoopMapId = keyof typeof coopMapNames;
-export const coopMapIds = Object.keys(coopMapNames) as CoopMapId[];
+export type CoopMapId = Exclude<OfferedMapId, "training">;
+const coopCards = mapCards.filter((card): card is OfferedCard & { id: CoopMapId } => !card.traits.practice);
+export const coopMapNames = Object.fromEntries(coopCards.map((card) => [card.id, card.name])) as Record<CoopMapId, string>;
+export const coopMapIds: readonly CoopMapId[] = coopCards.map((card) => card.id);
 export const defaultCoopMapId: CoopMapId = "fort-vaux";
 export const isCoopMap = (id: unknown): id is CoopMapId => coopMapIds.includes(id as CoopMapId);
 // The Worker runs the whole battle for every player, and every soldier goes
@@ -194,6 +191,7 @@ export function coopSetup(
 ): CoopSetup {
   // Always together and on one side, whatever was asked for: the side that
   // holds in Hold the Line, and the side the map calls blue in a mission.
+  if (mapTraits({ id: map }).missionOnly) mode = "mission";
   const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : undefined;
   return {
     map,
@@ -212,24 +210,27 @@ export const battleSetup = (map: CoopMapId, side: Team = "blue"): CoopSetup => (
 });
 // The battlefields a public battle moves through, one after another. The two
 // six-a-side interiors seat too few strangers to be worth the wait.
-export const battleRotation: readonly CoopMapId[] = [
-  "spring-offensive",
-  "trenches",
-  "verdun",
-  "gallipoli",
-  "village",
-  "night-raid",
-  "sawmill",
-  "railhead",
-];
+export const battleRotation: readonly CoopMapId[] = coopCards
+  .filter((card) => card.publicTurn)
+  .sort((a, b) => a.publicTurn! - b.publicTurn!)
+  .map((card) => card.id);
 /** Where a public battle fights after this one. */
 export function nextBattle(last: Pick<CoopSetup, "map" | "side">): CoopSetup {
   const at = battleRotation.indexOf(last.map);
   return battleSetup(battleRotation[(at + 1) % battleRotation.length], last.side);
 }
 /** How many players a room seats: a squad's four, or a public battle's, at most every soldier on the field. */
-export const roomSeats = (setup: Pick<CoopSetup, "public">, teamSize: number) =>
-  setup.public ? Math.min(coopBattleSeats, 2 * teamSize) : coopSquadSeats;
+export const roomSeats = (setup: Pick<CoopSetup, "public"> & { map?: CoopMapId }, teamSize: number) =>
+  setup.public
+    ? Math.min(coopBattleSeats, 2 * teamSize)
+    : // A two-seater takes two.
+      setup.map && mapTraits({ id: setup.map }).flight
+      ? 2
+      : coopSquadSeats;
+/** The places a squad has on a battlefield: four, or two in a two-seater. */
+export const squadPlaces = (map: CoopMapId): readonly number[] => squadSeats.slice(0, roomSeats({ map }, coopMaxTeamSize));
+/** Whether everyone in a squad has a place on that battlefield. */
+export const squadFits = (map: CoopMapId, seated: Presence) => !seated.some((here, seat) => here && !squadPlaces(map).includes(seat));
 /** The side a seat fights on: the leader's, or the other one for Players 2 and 4 in a split squad. */
 export const seatSide = (setup: Pick<CoopSetup, "side" | "versus">, seat: number): Team =>
   setup.versus && seat % 2 === 1 ? (setup.side === "blue" ? "red" : "blue") : setup.side;
@@ -438,6 +439,7 @@ export const cardKeys = [
   "sidecar",
   "gasMask",
   "periscope",
+  "scavenged",
   "kills",
   "assists",
   "deaths",

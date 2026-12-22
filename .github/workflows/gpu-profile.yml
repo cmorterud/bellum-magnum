@@ -60,7 +60,7 @@ jobs:
       baseline-run: ${{ steps.baseline.outputs.run }}
     steps:
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: tools/gpu-runner
@@ -107,7 +107,7 @@ jobs:
         id: name
         run: echo "name=gpu-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: tools/gpu-runner
@@ -146,7 +146,7 @@ jobs:
       actions: read
     steps:
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Graphics card
@@ -163,13 +163,6 @@ jobs:
           path: baseline
           run-id: ${{ needs.guard.outputs.baseline-run }}
           github-token: ${{ github.token }}
-      # "gpu-graphics-api: on" in a PR's description: WebGL 2 against WebGPU on one test scene.
-      - name: Compare WebGL 2 and WebGPU
-        if: "${{ contains(github.event.pull_request.body, 'gpu-graphics-api: on') }}"
-        continue-on-error: true
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
-        run: timeout 420 node tools/graphics-api/run.mjs --headless-gpu
       - name: Profile on the T4
         env:
           MAPS: ${{ inputs.maps }}
@@ -240,7 +233,7 @@ jobs:
       id-token: write
     steps:
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: tools/gpu-runner

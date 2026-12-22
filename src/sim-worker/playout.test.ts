@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StepTicks } from "../engine/tick";
 import { SimPlayout } from "./playout";
 
-// The frame loop of main.ts with a worker: inputs go out as the accumulator
+// The frame loop (src/app/frame.ts) with a worker: inputs go out as the accumulator
 // fills, steps come back `latency` later (at most four ticks in flight), and
 // each frame draws the tick the clock is at. Returns the screen's speed in
 // ticks a second for each frame once it has settled, and how far behind the

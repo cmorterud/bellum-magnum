@@ -26,7 +26,7 @@ import {
   type KitFaction,
 } from "../soldier-kit";
 import { modelUV, modelSurfaceFor } from "../model-surfaces";
-import { bayonetMount, weaponDesign } from "../weapon-design";
+import { bayonetMount, weaponDesign, type WeaponDesign } from "../weapon-design";
 import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
 import { classKitLook } from "../class-kit-look";
@@ -38,17 +38,23 @@ import { armLengths, weaponMount } from "../weapons";
 import { soldierStyle } from "../soldier-presentation";
 import { sightHeight } from "../player-view";
 import * as pc from "playcanvas";
+import { rehang } from "../engine/render/batched-part";
+import { underCloak } from "../cloak-geometry";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
 import {
+  actorBody,
+  actorKit,
   color,
   cornerSphere,
   shadowCascadeCovers,
   shadowCascadeDue,
+  shadowCascadeEvery,
   shadowCascadeReuse,
   rifleShown,
   showRifle,
+  wornClass,
   type SoldierRig,
 } from "./shared";
 
@@ -77,7 +83,7 @@ export function easeLocalHandover(self: Renderer, source: string, at: V3, reset:
   return out;
 }
 
-export function createSoldier(self: Renderer, p: Soldier) {
+export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
   const root = self.joint(`soldier-${p.id}`, self.app.root);
   root.setPosition(p.x, p.y, p.z);
   root.setEulerAngles(0, (-p.yaw * 180) / Math.PI, 0);
@@ -108,8 +114,8 @@ export function createSoldier(self: Renderer, p: Soldier) {
     const shaped: Record<string, CharacterShape> = {
       torso: "coat",
       "upper arm": "sleeve",
-      forearm: "sleeve",
-      thigh: "trouser",
+      forearm: "foresleeve",
+      thigh: "breech",
       shin: "trouser",
       boot: "ankleBoot",
       puttee: "puttee",
@@ -150,8 +156,9 @@ export function createSoldier(self: Renderer, p: Soldier) {
   part("pelvis", 0, -0.015, 0, ...fit.pelvis, trousers, hips);
   part("torso", 0, 0.25, 0, ...fit.torso, shirt, upper, "tunic");
   if (!refined) part("vest", 0, 0.27, -0.166, 0.39, 0.34, 0.035, equipment, upper, "tunic");
-  // The national armies carry their own back kit (soldier-kit.ts backKit).
-  if (!refined) part("backpack", 0, 0.27, 0.22, 0.32, 0.36, 0.17, equipment, upper, "tunic");
+  // The national armies carry their own back kit (soldier-kit.ts backKit). A
+  // cloak (src/render/cloaks.ts) hangs where a pack would be, so its wearer has none.
+  if (!refined && !self.cloaksOn) part("backpack", 0, 0.27, 0.22, 0.32, 0.36, 0.17, equipment, upper, "tunic");
   // The throat sits in the shadow of the chin.
   part("neck", 0, refined ? 0.535 : 0.53, refined ? 0.005 : 0, ...fit.neck, refined ? shadeHex(skin, 0.86) : skin, upper, "limb");
   part("head", 0, 0.66, -0.005, 0.255, 0.32, 0.27, skin, upper, "head");
@@ -178,7 +185,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
     part(
       "helmet",
       0,
-      refined ? 0.845 : 0.83,
+      refined ? (p.faction === "french" ? 0.803 : 0.83) : 0.83,
       0,
       refined ? 0.41 : 0.375,
       refined ? 0.28 : 0.2,
@@ -201,7 +208,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
       "disc",
     );
   if (!refined) part("helmet band", 0, 0.77, 0, 0.378, 0.028, 0.398, leather, upper, "disc");
-  if (p.faction === "french") part("Adrian helmet crest", 0, 0.91, 0, 0.04, 0.08, 0.33, helmetTint, upper);
+  if (p.faction === "french") part("Adrian helmet crest", 0, refined ? 0.868 : 0.91, 0, 0.04, 0.08, 0.33, helmetTint, upper);
   if (refined) {
     for (const side of [-1, 1]) {
       // (No chin straps: most men wore them up over the brim, and hanging
@@ -220,11 +227,11 @@ export function createSoldier(self: Renderer, p: Soldier) {
     part(
       "coat hem",
       0,
-      0.015,
+      0.008,
       0,
-      0.51,
-      p.faction === "french" ? 0.18 : p.faction === "british" ? 0.12 : 0.14,
-      0.34,
+      0.53,
+      p.faction === "french" ? 0.194 : p.faction === "british" ? 0.165 : 0.18,
+      0.36,
       shirt,
       hips,
       "coatHem",
@@ -232,21 +239,22 @@ export function createSoldier(self: Renderer, p: Soldier) {
     for (let i = 0; i < 5; i++)
       part("coat button", p.faction === "french" ? 0.045 : 0, 0.09 + i * 0.073, -0.185, 0.017, 0.017, 0.009, "#515345", upper, "disc");
     part("belt buckle", 0, 0.025, -0.201, 0.085, 0.057, 0.022, "#767867", upper, "pouch");
-    const back = p.weapon === "flamethrower" ? [] : backKit(p.faction as KitFaction, shirt);
+    const back = p.weapon === "flamethrower" || self.cloaksOn ? [] : backKit(p.faction as KitFaction, shirt);
     for (const kit of [
       ...factionKit(p.faction as KitFaction, shirt, helmetTint, look, self.map.era),
       ...uniformParts(p.faction as KitFaction, shirt, look),
       ...back,
-      ...classKitLook(classOf(p), p.faction as KitFaction, hat),
+      ...classKitLook(worn, p.faction as KitFaction, hat),
       // The player's own rank and earned kit (src/personal-kit.ts).
       ...(personalKitSig(p)
         ? [
             ...rankParts(p.faction as KitFaction, personalKit.rank),
-            ...earnedKitParts(p.faction as KitFaction, classOf(p), hat, personalKit.worn, personalKit.ribbons),
+            ...earnedKitParts(p.faction as KitFaction, worn, hat, personalKit.worn, personalKit.ribbons),
           ]
         : []),
       ...faceParts(look, p.faction),
     ]) {
+      if (self.cloaksOn && underCloak(kit)) continue;
       const e = part(
         kit.name,
         ...kit.at,
@@ -260,13 +268,13 @@ export function createSoldier(self: Renderer, p: Soldier) {
       if (kit.small) e.tags.add("far-omit");
     }
   }
-  part("team recognition band", 0.278, 0.25, 0, 0.018, 0.09, 0.29, self.shownTeam(p) === "blue" ? "#5c9bb5" : "#b47c6c", upper);
   part("web belt", 0, 0.025, 0, 0.56, 0.075, 0.38, equipment, upper, "disc");
   for (const side of [-1, 1]) {
-    part("webbing strap", side * 0.16, 0.28, -0.169, 0.038, 0.41, 0.027, "#8b8061", upper, "limb");
+    if (refined) part("webbing strap", side * 0.15, 0.275, -0.105, 0.04, 0.42, 0.14, "#8b8061", upper, "strap");
+    else part("webbing strap", side * 0.16, 0.28, -0.169, 0.038, 0.41, 0.027, "#8b8061", upper, "limb");
     if (!refined) part("ammunition pouch", side * 0.2, 0.07, -0.205, 0.12, 0.16, 0.1, "#817152", upper, "tunic");
   }
-  if (!refined) {
+  if (!refined && !self.cloaksOn) {
     part("pack flap", 0, 0.405, 0.29, 0.29, 0.1, 0.04, "#8a8166", upper);
     const blanket = part("rolled blanket", 0, 0.52, 0.23, 0.13, 0.42, 0.13, "#79745d", upper, "limb");
     blanket.setLocalEulerAngles(0, 0, 90);
@@ -287,7 +295,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
     part(
       "puttee",
       0,
-      refined ? -0.245 : -0.23,
+      refined ? -0.235 : -0.23,
       0,
       ...fit.puttee,
       refined ? putteeTint(p.faction as KitFaction, trousers) : "#77715a",
@@ -295,7 +303,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
       "limb",
     );
     const ankle = self.joint("ankle", knee, 0, -0.4);
-    part("boot", 0, refined ? -0.02 : -0.04, refined ? -0.05 : -0.065, ...fit.boot, leather, ankle);
+    part("boot", 0, refined ? -0.025 : -0.04, refined ? -0.06 : -0.065, ...fit.boot, leather, ankle);
     if (mud) {
       // Shin: boot top to knee. Thigh: its lower half (kneeling, wading).
       for (const [parent, bottom, height, w, d, thigh] of [
@@ -314,7 +322,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
   const arms = [-1, 1].map((side) => {
     const support = side < 0;
     const shoulder = self.joint("shoulder", upper, support ? -0.27 : 0.29, 0.41, support ? -0.12 : 0);
-    part("shoulder cap", 0, refined ? 0.01 : 0, 0, ...fit.shoulder, shirt, shoulder);
+    part("shoulder cap", refined ? side * -0.02 : 0, refined ? 0.005 : 0, 0, ...fit.shoulder, shirt, shoulder);
     part("upper arm", 0, -armLengths.upper / 2, 0, fit.upperArm[0], armLengths.upper + 0.045, fit.upperArm[1], shirt, shoulder, "limb");
     part("team armband", 0, -0.12, 0, ...fit.armband, self.shownTeam(p) === "blue" ? "#428fae" : "#b45e4c", shoulder, "disc");
     const elbow = self.joint("elbow", shoulder, 0, -armLengths.upper);
@@ -324,10 +332,10 @@ export function createSoldier(self: Renderer, p: Soldier) {
     part(
       "forearm",
       0,
-      -armLengths.forearm / 2,
+      -armLengths.forearm / 2 + (refined ? 0.02 : 0),
       0,
       fit.forearm[0] * (anzac ? 0.88 : 1),
-      armLengths.forearm + 0.04,
+      armLengths.forearm + (refined ? 0 : 0.04),
       fit.forearm[1] * (anzac ? 0.88 : 1),
       anzac ? skin : shirt,
       elbow,
@@ -337,7 +345,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
     else if (!support && !refined) part("hand", 0, -armLengths.forearm, 0, 0.115, 0.15, 0.145, skin, elbow);
     if (!p.unarmed && !support && refined) self.gripHand("hand", elbow, "right").setLocalPosition(0, -armLengths.forearm, 0);
     if (refined && !anzac)
-      part("sleeve cuff", 0, -armLengths.forearm + 0.03, 0, fit.forearm[0] * 1.08, 0.065, fit.forearm[1] * 1.08, shirt, elbow, "pouch");
+      part("sleeve cuff", 0, -armLengths.forearm + 0.062, 0, fit.forearm[0] * 0.95, 0.06, fit.forearm[1] * 0.95, shirt, elbow, "pouch");
     return { shoulder, elbow };
   });
   const heldGrenade = self.joint("held grenade", arms[1].elbow, 0, -armLengths.forearm - 0.055, -0.025);
@@ -352,11 +360,11 @@ export function createSoldier(self: Renderer, p: Soldier) {
   const heldFresh = freshPose([rifle, supportHand, bolt, magazine, reloadMagazine]);
   // The sidearm too, built now and set aside: the first draw of the pistol
   // then takes it up instead of regenerating the weapon batch (~17 ms).
-  const sidearm = self.batchGroup !== previousGroup && p.id !== self.localPlayerId ? sidearmOf(p) : undefined;
+  const sidearm = self.batchGroup !== previousGroup ? sidearmOf(p) : undefined;
   const spare = sidearm && spareWeapon(self.buildWeapon(sidearm, upper, arms, part, refined, skin));
   self.batchGroup = previousGroup;
   if (p.unarmed) for (const component of heldGrenade.findComponents("render")) component.entity.removeComponent("render");
-  if (self.app.graphicsDevice) self.mergeSoldierKit(upper, p, refined ? look : undefined);
+  if (self.app.graphicsDevice) self.mergeSoldierKit(upper, p, refined ? look : undefined, worn);
   // The gas mask, each army's own (src/gas-mask-look.ts): a joint of its
   // own, scaled away while it is not worn, so masking never rebuilds the
   // soldier's batched kit.
@@ -490,9 +498,12 @@ export type SpareWeapon = ReturnType<Renderer["buildWeapon"]> & {
   // Local transforms of the moving parts as built, put back on reuse.
   fresh: { node: pc.GraphNode; position: pc.Vec3; rotation: pc.Quat; scale: pc.Vec3 }[];
 };
-// Spares kept per soldier besides the weapon in his hands.
-const sparesPerSoldier = 1;
-const spareTag = "spare-weapon";
+// Weapons built during the battle that a soldier keeps set aside. Those he
+// came with always stay: dropping one makes its large batch again.
+const takenSpares = 1;
+const isTaken = (self: Renderer, spare: SpareWeapon) =>
+  (spare.rifle.findComponents("render") as pc.RenderComponent[]).some((r) => self.takenBatches?.includes(r.batchGroupId));
+export const spareTag = "spare-weapon";
 // True for a node under a weapon set aside (casualty and stand-in bakes skip it).
 export const isSpareWeapon = (node: pc.GraphNode) => (node as pc.Entity).tags?.has(spareTag) ?? false;
 const spareKey = (p: Soldier) => `${p.weapon}-${p.weaponId}${p.unarmed ? "-unarmed" : ""}`;
@@ -529,6 +540,34 @@ function freshPose(nodes: pc.GraphNode[]): SpareWeapon["fresh"] {
     rotation: node.getLocalRotation().clone(),
     scale: node.getLocalScale().clone(),
   }));
+}
+
+// Gives a soldier who is up the weapon and kit he has now (`visible` holds the
+// old weapon until a change is half done). Only a change of kit, as at a new
+// life, makes his whole model and the soldiers' batch again.
+export function refitSoldier(self: Renderer, p: Soldier, visible: Soldier) {
+  // Dead actors keep the kit actually rendered at death while setup waits.
+  if (p.hp <= 0) return;
+  const previousKit = self.actorKits.get(p.id),
+    worn = wornClass(p, previousKit),
+    kit = actorKit(visible, worn);
+  self.actorKits.set(p.id, kit);
+  if (previousKit === undefined || previousKit === kit) return;
+  if (previousKit.endsWith("-unarmed") === !!visible.unarmed && actorBody(previousKit) === actorBody(kit) && self.weaponBatches?.length)
+    self.swapWeapon(visible);
+  else {
+    const old = self.people[p.id],
+      { downedFrom, lowPose } = self.soldiers[p.id];
+    self.batchGroup = self.actorBatchFor(p.id);
+    self.createSoldier(visible, worn);
+    self.people[p.id] = self.people.pop()!;
+    self.soldiers[p.id] = Object.assign(self.soldiers.pop()!, { downedFrom, lowPose });
+    old.destroy();
+    self.batchGroup = -1;
+    self.app.batcher!.generate([self.actorBatchFor(p.id), self.weaponBatchFor(p.id)]);
+    self.boundSoldiers(p.id);
+  }
+  if (p.id === self.localPlayerId) self.createFirstPersonRig(p.faction);
 }
 
 // A new weapon in the same soldier's hands: the old weapon is set aside (or
@@ -584,9 +623,9 @@ export function swapWeapon(self: Renderer, p: Soldier) {
       reloadMagazineScale: rig.reloadMagazineScale,
       fresh: rig.heldFresh,
     });
-    // The oldest spare goes once there are too many (Map keeps insertion order).
-    while (spares.size > sparesPerSoldier) {
-      const [key, spare] = spares.entries().next().value!;
+    // The oldest goes once there are too many (Map keeps insertion order).
+    const taken = [...spares].filter(([, spare]) => isTaken(self, spare));
+    for (const [key, spare] of taken.slice(0, Math.max(0, taken.length - takenSpares))) {
       spares.delete(key);
       spare.rifle.destroy();
       spare.reloadMagazine.destroy();
@@ -606,7 +645,7 @@ export function swapWeapon(self: Renderer, p: Soldier) {
     built = spare;
   } else {
     const previousGroup = self.batchGroup;
-    self.batchGroup = self.weaponBatchFor(p.id);
+    self.batchGroup = self.takenBatchFor(p.id);
     let made: ReturnType<Renderer["buildWeapon"]>;
     try {
       made = self.buildWeapon(p, rig.upper, rig.arms, part, refined, skin);
@@ -634,14 +673,80 @@ export function swapWeapon(self: Renderer, p: Soldier) {
   if (magazineHidden) built.magazine.setLocalScale(0, 0, 0);
   if (reloadScale.x === 0) built.reloadMagazine.setLocalScale(0, 0, 0);
   if (spare) return;
-  if (self.app.graphicsDevice)
+  // The player's own stays in parts, as createSoldier leaves it.
+  if (self.app.graphicsDevice && p.id !== self.localPlayerId)
     self.mergeRigidParts(
       built.rifle,
       new Set<pc.GraphNode>([built.rifle, built.supportHand, built.bolt, built.magazine, built.reloadMagazine]),
     );
   settleSoldierShadows(built.rifle);
-  self.app.batcher!.generate([self.weaponBatchFor(p.id)]);
+  self.app.batcher!.generate([self.takenBatchFor(p.id)]);
   self.boundSoldiers(p.id);
+}
+
+// Open sights: a thin blade on its ramp at the muzzle, and a small V at the
+// rear on whatever that weapon carries it on. Both meet the weapon's sight
+// line, so the blade's tip stands in the V when it is aimed.
+function buildSights(self: Renderer, rifle: pc.Entity, design: WeaponDesign) {
+  const line = design.sight ?? sightHeight,
+    ramp = line - 0.0525;
+  self.riflePart("front sight base", 0, 0.025 + ramp / 2, design.front, 0.017, ramp, 0.04, "steel", rifle, "buttplate");
+  self.riflePart("front sight", 0, line - 0.0175, design.front, 0.0068, 0.035, 0.014, "steel", rifle, "slot");
+  // Worn bright at the tip, where it is looked at.
+  self.riflePart("front sight tip", 0, line - 0.002, design.front + 0.001, 0.0072, 0.0045, 0.015, "edge", rifle, "slot");
+  // A shotgun is pointed along its barrel by the bead alone.
+  if (design.kind === "shotgun") {
+    self.riflePart("bead", 0, line - 0.002, design.front, 0.008, 0.008, 0.008, "brass", rifle, "knob");
+    return;
+  }
+  const [width, height] =
+    design.kind === "pistol"
+      ? [0.023, 0.013]
+      : design.kind === "machineGun"
+        ? [0.038, 0.02]
+        : design.kind === "smg"
+          ? [0.029, 0.017]
+          : [0.038, 0.02];
+  // The bottom of the V lies 5 mm (3 on a pistol) under the line.
+  const under = design.kind === "pistol" ? 0.003 : 0.005,
+    y = line - under - height * 0.12,
+    foot = y - height / 2;
+  self.riflePart("rear sight notch", 0, y, design.rear, width, height, 0.008, "steel", rifle, "notch");
+  if (design.kind === "serviceRifle") {
+    // A tangent sight: the leaf hinged at its front and raised on its slide.
+    const seat = 0.062,
+      length = 0.09,
+      rise = foot + 0.004 - seat;
+    self.riflePart("rear sight bed", 0, seat - 0.006, design.rear - 0.04, 0.03, 0.02, 0.12, "steel", rifle, "slot");
+    self
+      .riflePart(
+        "rear sight leaf",
+        0,
+        seat + rise / 2,
+        design.rear - length / 2,
+        0.02,
+        0.005,
+        Math.hypot(length, rise),
+        "steel",
+        rifle,
+        "slot",
+      )
+      .setLocalEulerAngles((-Math.atan2(rise, length) * 180) / Math.PI, 0, 0);
+    self.riflePart(
+      "rear sight slide",
+      0,
+      seat + rise * 0.3,
+      design.rear - length * 0.45,
+      0.028,
+      rise * 0.75,
+      0.014,
+      "steel",
+      rifle,
+      "slot",
+    );
+  } else if (foot > 0.058)
+    // Down to the receiver or frame, deep enough to look cut from it.
+    self.riflePart("rear sight stem", 0, foot - 0.008, design.rear, width * 0.7, 0.02, 0.014, "steel", rifle, "slot");
 }
 
 // The carried weapon: its parts, bolt, magazines and the support hand that
@@ -757,55 +862,41 @@ export function buildWeapon(
     self.cube("rifle", 0, 0, 0, 0.14, 0.16, 0.76, "#232d2e", false, rifle);
     self.cube("barrel", 0, 0.025, -0.45, 0.07, 0.08, 0.25, "#232d2e", false, rifle);
   }
-  if (design) self.riflePart("front sight base", 0, 0.055, design.front, 0.03, 0.06, 0.045, "steel", rifle, "buttplate");
-  // A real open notch and front post share a horizontal sight line.
-  self.cube(
-    "front sight",
-    0,
-    sightHeight - 0.02,
-    design?.front ?? (service ? -0.65 : gunner ? -0.72 : p.weapon === "pistol" ? -0.35 : -0.54),
-    0.008,
-    0.04,
-    0.018,
-    "#202724",
-    false,
-    rifle,
-  );
-  // A shotgun is pointed along its barrel by the bead alone.
-  const beadOnly = p.weapon === "shotgun";
-  // A pistol's notch is cut in a slim frame: narrower ears and bridge.
-  const notch = p.weapon === "pistol" ? 0.55 : 1;
-  for (const side of [-1, 1]) {
-    const ear = self.cube(
-      "rear sight ear",
-      side * 0.018 * notch,
-      sightHeight - 0.0125,
-      design?.rear ?? (service ? -0.13 : 0.08),
+  if (design) buildSights(self, rifle, design);
+  else {
+    // A real open notch and front post share a horizontal sight line.
+    self.cube(
+      "front sight",
+      0,
+      sightHeight - 0.02,
+      service ? -0.65 : gunner ? -0.72 : p.weapon === "pistol" ? -0.35 : -0.54,
       0.008,
-      0.025,
-      0.025,
+      0.04,
+      0.018,
       "#202724",
       false,
       rifle,
     );
-    if ((service || beadOnly) && ear.render) ear.removeComponent("render");
-  }
-  const bridge = self.cube(
-    "rear sight bridge",
-    0,
-    sightHeight - 0.0315,
-    design?.rear ?? (service ? -0.13 : 0.08),
-    0.044 * notch,
-    0.014,
-    0.025,
-    "#202724",
-    false,
-    rifle,
-  );
-  if ((service || beadOnly) && bridge.render) bridge.removeComponent("render");
-  if (design && service) {
-    self.riflePart("V-notch rear sight", 0, 0.1005, design.rear, 0.075, 0.035, 0.04, "steel", rifle, "notch");
-    self.riflePart("rear sight base", 0, 0.064, design.rear, 0.055, 0.045, 0.085, "steel", rifle, "buttplate");
+    // A pistol's notch is cut in a slim frame: narrower ears and bridge.
+    const notch = p.weapon === "pistol" ? 0.55 : 1,
+      rear = service ? -0.13 : 0.08;
+    for (const side of [-1, 1]) {
+      const ear = self.cube(
+        "rear sight ear",
+        side * 0.018 * notch,
+        sightHeight - 0.0125,
+        rear,
+        0.008,
+        0.025,
+        0.025,
+        "#202724",
+        false,
+        rifle,
+      );
+      if (service && ear.render) ear.removeComponent("render");
+    }
+    const bridge = self.cube("rear sight bridge", 0, sightHeight - 0.0315, rear, 0.044 * notch, 0.014, 0.025, "#202724", false, rifle);
+    if (service && bridge.render) bridge.removeComponent("render");
   }
   if (service) {
     // Mounted at this rifle's own muzzle, wherever that is.
@@ -1017,7 +1108,7 @@ export function reuseSoldier(self: Renderer, p: Soldier, root: pc.Entity, rig: S
   rig.magazine.setLocalScale(rig.magazineScale);
   showRifle(rig, true);
   for (const patch of rig.woundPatches ?? []) {
-    patch.part.reparent(rig.upper);
+    rehang(patch.part, rig.upper);
     patch.part.setLocalScale(0, 0, 0);
   }
   for (const patch of rig.mudPatches ?? []) patch.part.setLocalScale(0, 0, 0);
@@ -1201,8 +1292,11 @@ export function scheduleShadowCascades(self: Renderer) {
   const engineLight = (light as unknown as { _light?: { _shadowCascadeDistances?: number[] } })._light;
   const distances = engineLight?._shadowCascadeDistances;
   const world = self.camera.getWorldTransform();
+  // Paused frames and hitches say nothing about the rate.
+  if (self.frameDt > 0 && self.frameDt < 0.1) self.smoothFrameDt += (self.frameDt - self.smoothFrameDt) * 0.05;
+  const every = shadowCascadeEvery(self.smoothFrameDt);
   for (let cascade = 0; cascade < light.numCascades; cascade++) {
-    let due = cascade === 0 || !distances || shadowCascadeDue(cascade, self.drawCount);
+    let due = cascade === 0 || !distances || shadowCascadeDue(cascade, self.drawCount, every);
     let sphere: ReturnType<typeof cornerSphere> | undefined;
     if (cascade > 0 && distances) {
       // The slice as the engine will fit it this frame, unwidened.
@@ -1241,11 +1335,14 @@ export function boundSoldiers(self: Renderer, only?: number) {
   });
 }
 
-export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, look?: number) {
+export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, look?: number, worn = classOf(p)) {
   self.kitMeshes ??= new Map();
-  const key = `${p.team}-${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}${personalKitSig(p) ? `-${personalKitSig(p)}` : ""}`;
+  const key = `${p.team}-${p.faction}-${worn}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}${personalKitSig(p) ? `-${personalKitSig(p)}` : ""}`;
   const textured = isKitFaction(p.faction);
   const parts = upper.children.filter((e) => (e as pc.Entity).render) as pc.Entity[];
+  const looks = looksFor(p.faction),
+    hair = look === undefined ? undefined : new pc.Color().fromString(looks[look % looks.length].hair),
+    cloth = new pc.Color();
   for (const detail of (textured ? ["near", "far"] : ["near"]) as ("near" | "far")[]) {
     const meshKey = `${key}-${detail}`;
     if (self.kitMeshes.has(meshKey)) continue;
@@ -1286,7 +1383,8 @@ export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, lo
           // Baked light: the shape's own creases times where other kit
           // crowds it (under pouches, the collar, the helmet's brim).
           const shade = (baked[(i / 3) * 4] ?? 1) * (occluders ? kitShade(occluders, index, v.x, v.y, v.z, n.x, n.y, n.z) : 1);
-          colors.push(tint.r ** 2.2 * shade, tint.g ** 2.2 * shade, tint.b ** 2.2 * shade, wet);
+          const c = hair && baked[(i / 3) * 4 + 3] < 0.999 ? cloth.lerp(tint, hair, 1 - baked[(i / 3) * 4 + 3]) : tint;
+          colors.push(c.r ** 2.2 * shade, c.g ** 2.2 * shade, c.b ** 2.2 * shade, wet);
           uvs.push(sourceUV[(i / 3) * 2] ?? modelUV(0.5, 0.5, "solid")[0], sourceUV[(i / 3) * 2 + 1] ?? modelUV(0.5, 0.5, "solid")[1]);
         }
         indices.push(...is.map((i) => i + base));
@@ -1351,7 +1449,7 @@ export function castTorsos(self: Renderer) {
       rig.castsTorso = true;
     }
     if (rig.castsTorso && render.enabled && rig.upper.enabled)
-      for (const torso of render.meshInstances) shadows.add(torso, torsoShape(self, rig, torso.mesh!));
+      for (const torso of render.meshInstances) shadows.add(torso, torsoShape(self, rig, torso.mesh!), rig.head?.turn);
   }
   shadows.flush();
 }

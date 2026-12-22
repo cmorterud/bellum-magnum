@@ -1,4 +1,5 @@
 import type { MapDefinition } from "../map";
+import { mapTraits } from "../map-traits";
 import type { CoopMapId, CoopMode } from "./protocol";
 
 // The co-op Worker loads a battlefield when a room first fights on it: built
@@ -13,6 +14,7 @@ const loaders: Record<CoopMapId, () => Promise<MapDefinition>> = {
   "spring-offensive": async () => (await import("../spring-offensive-map")).springOffensiveMap,
   gallipoli: async () => (await import("../gallipoli-map")).gallipoliMap,
   railhead: async () => (await import("../railhead-map")).railheadMap,
+  "flanders-sky": async () => (await import("../flight-map")).flandersSkyMap,
   sawmill: async () => (await import("../sawmill-map")).sawmillMap,
 };
 export const loadCoopMap = (id: CoopMapId) => {
@@ -33,6 +35,8 @@ export async function loadCoopBattle(id: CoopMapId, mode: CoopMode): Promise<{ m
 }
 async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinition; mode: CoopMode }> {
   const base = await loadCoopMap(id);
+  // A field with nothing but a mission on it plays that, whatever was asked for.
+  if (mapTraits(base).missionOnly) mode = "mission";
   if (mode === "ctf") {
     const { ctfMap, supportsCtf } = await import("../ctf");
     if (supportsCtf(base)) return { map: ctfMap(base), mode };
@@ -43,8 +47,12 @@ async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinit
     return { map: holdMap(withLayoutPatch(base)), mode };
   }
   if (mode === "mission") {
-    const { missionMap, supportsMission } = await import("../missions/scripts");
-    if (supportsMission(base)) return { map: missionMap(base), mode };
+    const { loadMission, missionMap, missionOf } = await import("../missions/scripts"),
+      mission = missionOf(base);
+    if (mission) {
+      await loadMission(mission);
+      return { map: missionMap(base), mode };
+    }
   }
   if (mode === "domination" && base.offensive) {
     const { dominationMap } = await import("../offensive");

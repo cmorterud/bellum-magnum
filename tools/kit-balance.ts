@@ -10,7 +10,8 @@ import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import { idle } from "../src/command";
-import { battlefields, battleModes } from "../src/battlefields";
+import { battlefields } from "../src/battlefields";
+import { battleModes } from "../src/battle-modes";
 import { supportsTanks } from "../src/tanks";
 
 const [mapId = "spring-offensive", modeId = "default", seedText = "1", minutesText = "6", sizeText] = process.argv.slice(2);

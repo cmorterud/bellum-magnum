@@ -90,7 +90,8 @@ test("a tank plan spread over ticks finds the same route and keeps each tick wit
 });
 
 test("when a whole side wants new posts in one tick, some wait a few ticks for a new post", async () => {
-  const { battlefields, battleModes } = await import("./battlefields");
+  const { battlefields } = await import("./battlefields"),
+    { battleModes } = await import("./battle-modes");
   const { battlePerformance } = await import("./engine/battle-performance");
   const { villageReplanRules } = await import("./village-tactics");
   const { prepareNavigation } = await import("./navigation");

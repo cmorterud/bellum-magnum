@@ -11,6 +11,7 @@ import type { BillboardBuffer } from "../engine/render/billboards";
 import { GasView } from "../gas-view";
 import { gripHandGeometry } from "../hand-geometry";
 import { sharedModelAtlas, modelAtlasSize, modelUV, type ModelSurface } from "../model-surfaces";
+import { headTurnInstancingVS, headTurnNormalVS, headTurnTransformVS } from "../head-turn";
 import { modelWear, modelWearDiffusePS } from "../model-wear";
 import { propDetailDiffusePS, propDetailPixels, propDetailSize } from "../engine/render/prop-detail";
 import { vehiclePlatePixels, vehiclePlateSize, vehicleUv1, vehicleWearChunk } from "../vehicle-surfaces";
@@ -42,6 +43,7 @@ import { pixelsPerMetre, wireOpacityPS, wireRules } from "../engine/render/wire-
 import { centredSway, clothSway, flagDroop, rootedSway, swayKinds, windTransformVS, type SwayKind } from "../wind";
 import type { Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
+import { installCloakCloth } from "./cloaks";
 import { color, type SoldierRig, windSemantic, forestSway } from "./shared";
 
 export function texture(self: Renderer, name: string, width: number, height: number, pixels: () => Uint8Array, repeat = true) {
@@ -142,7 +144,7 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   const baker = self.surfaceBaker;
   if (!baker) return;
   const kinds = battlefieldSurfaces(!!self.map.fort);
-  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate", "prop-detail", "foliage"]);
+  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate", "prop-detail", "foliage", "cloak-wool", "cloak-canvas"]);
   if (waiting) yield waiting;
   for (const kind of kinds) {
     const set = baker.take(kind);
@@ -157,6 +159,10 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   if (atlas) installModelAtlas(self, atlas);
   const plate = baker.take("vehicle-plate");
   if (plate) installVehiclePlate(self, plate);
+  for (const cloth of ["wool", "canvas"] as const) {
+    const cloak = baker.take(`cloak-${cloth}`);
+    if (cloak) installCloakCloth(self, cloth, cloak);
+  }
   const detail = baker.take("prop-detail");
   if (detail) propDetailTexture(self, detail.diffuse);
 }
@@ -585,6 +591,7 @@ export function installModelAtlas(self: Renderer, maps?: SurfaceSet) {
   }
 }
 
+const instanceSemantics = [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14, pc.SEMANTIC_ATTR15];
 export function modelMaterial(self: Renderer, tint: string, merged = false, shaded = false) {
   installModelAtlas(self);
   // `shaded` meshes carry their own shadows and stains in the vertex colours.
@@ -607,6 +614,15 @@ export function modelMaterial(self: Renderer, tint: string, merged = false, shad
     material.setParameter("wearDust", wear.dust);
     material.setParameter("wearAmount", [wear.soilAmount, wear.dustAmount]);
     setMaterialChunk(material, "diffusePS", modelWearDiffusePS);
+    // The torso mesh carries the head, which turns on the neck.
+    if (merged) {
+      material.setParameter("head_turn", [0, 0, 0, 1]);
+      setMaterialChunk(material, "transformInstancingVS", headTurnInstancingVS);
+      // The engine only wires up these streams for its own instancing chunk.
+      instanceSemantics.forEach((semantic, i) => material!.setAttribute(`instance_line${i + 1}`, semantic));
+      setMaterialChunk(material, "transformVS", headTurnTransformVS);
+      setMaterialChunk(material, "normalVS", headTurnNormalVS);
+    }
     material.update();
     self.materials.set(key, material);
   }
@@ -748,8 +764,9 @@ export function organic(
         const data = characterGeometry(shape, surface ? (detail === "near" ? (coarse ? 8 : 16) : 6) : 10);
         if (surface) data.uvs = data.uvs.flatMap((_, i, a) => (i % 2 ? [] : modelUV(a[i], a[i + 1], surface)));
         // Baked shade (eye sockets, helmet insides) for the merged torso
-        // mesh only: batched limbs keep one vertex format.
-        const colors = shadedFigureShapes.has(shape) && data.shade ? data.shade.flatMap((v) => [v, v, v, 1]) : undefined;
+        // mesh only: batched limbs keep one vertex format. Alpha leaves out hair.
+        const colors =
+          shadedFigureShapes.has(shape) && data.shade ? data.shade.flatMap((v, i) => [v, v, v, 1 - (data.hair?.[i] ?? 0)]) : undefined;
         return { ...data, colors };
       });
     }

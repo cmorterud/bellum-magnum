@@ -70,6 +70,8 @@ const weapons = {
   gasMask: orNothing("gasMask"),
   periscope: sendAsIs,
   club: orNothing("club"),
+  // He keeps the kit he wears when he takes up a fallen man's weapon (src/render/shared.ts wornClass).
+  scavenged: orNothing("scavenged"),
 } satisfies SharedFields;
 const score = {
   kills: sendAsIs,

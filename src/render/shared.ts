@@ -6,11 +6,14 @@ import type { SpareWeapon } from "./soldier-build";
 import type { ViewWeight } from "../view-weight";
 import type { MovementWeight } from "../movement-weight";
 import type { updateFootContact, FootContact, StandTurn } from "../foot-placement";
+import type { Stance } from "../stance";
+import type { HeadState } from "../head-turn";
 import type { Carry } from "../locomotion-pose";
 import type { ViewHand } from "./view-arms";
 import { soldierLookFor } from "../soldier-kit";
-import { classOf } from "../soldier-classes";
+import { classOf, type SoldierClass } from "../soldier-classes";
 import type { DeathStyle } from "../death-style";
+import type { LowPose } from "../downed-pose";
 import type { GaitShape, GroundGait } from "../ground-gait";
 import type { weaponDesign } from "../weapon-design";
 import type { FlagState } from "../flag";
@@ -37,9 +40,15 @@ export const impactRules = { puffs: 90, chips: 45 };
 
 export const color = (hex: string) => new pc.Color().fromString(hex);
 // Whether a shadow cascade is redrawn on a given frame: the first always, the
-// second on odd frames, the third on every fourth, later ones every eighth.
-export const shadowCascadeDue = (cascade: number, frame: number) =>
-  cascade === 0 || (cascade === 1 ? frame % 2 === 1 : cascade === 2 ? frame % 4 === 0 : frame % 8 === 2);
+// second once in `every` frames, the third half as often, later ones half as
+// often again.
+export const shadowCascadeDue = (cascade: number, frame: number, every = 2) =>
+  cascade === 0 || (cascade === 1 ? frame % every === 1 : cascade === 2 ? frame % (every * 2) === 0 : frame % (every * 4) === 2);
+// `every` for a frame rate: a faster game redraws the far shadows about as many
+// times a second as a slower one (24 to 30), not more. At 48 and 60 fps that is
+// every other frame; at 72 every third, some 65 draws a frame fewer on Verdun.
+// The small allowance keeps a 72 that wavers on one side.
+export const shadowCascadeEvery = (frameSeconds: number) => Math.max(2, Math.floor(1 / (24 * frameSeconds) + 0.15));
 // The engine fits each cascade to a sphere around the slice of the view it
 // covers, so a cascade left over from an earlier frame covers where the
 // camera looked then. Where the view's slice now pokes out of that sphere,
@@ -152,15 +161,28 @@ export const supportForearmLength = armLengths.forearm;
 // What a soldier's built model depends on, to match warm-up soldiers to a match's.
 // ANZAC soldiers differ by hat and by shorts, which follow their face.
 export const actorBatchGroups = 1,
-  weaponBatchGroups = 4;
+  weaponBatchGroups = 4,
+  takenBatchGroups = 8;
 // Faction and class lead (the class decides the worn kit, src/class-kit-look.ts); the weapon follows.
 // The player's own earned kit (src/personal-kit.ts) is part of his model too.
-export const actorKit = (p: Soldier) =>
-  `${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
+export const actorKit = (p: Soldier, worn = classOf(p)) =>
+  `${p.faction}-${worn}-${p.weapon}-${p.weaponId}${personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
+/** The class whose kit he wears. Taking up a fallen man's weapon changes his
+ * class (src/weapon-drops.ts) but not what he has on: dressing him again made
+ * every soldier's batch again, 0.15 to 0.25 s in one frame. */
+export const wornClass = (p: Soldier, builtKit: string | undefined) =>
+  (p.scavenged && (builtKit?.split("-", 2)[1] as SoldierClass | undefined)) || classOf(p);
 /** The part of an actorKit that a weapon swap leaves as it is. */
 export const actorBody = (kit: string) => `${kit.split("-", 2).join("-")}${kit.match(/~[^~]*?(?=-unarmed$|$)/)?.[0] ?? ""}`;
 export const standInKit = (p: Soldier) =>
   `${p.team}|${p.faction}|${classOf(p)}|${p.weapon}|${p.weaponId}${p.faction === "anzac" ? `|${soldierLookFor(p.id)}` : ""}${p.unarmed ? "|unarmed" : ""}`;
+// A soldier's joints at one moment (jointPose, casualties.ts).
+export type JointPose = {
+  at: pc.Vec3;
+  rifleAt: pc.Vec3;
+  // body, hips, upper, rifle, then the legs and the arms from the top down.
+  turns: pc.Quat[];
+};
 export type SoldierRig = {
   // One world-space box for all of this soldier's batched parts (boundSoldiers).
   bounds?: pc.BoundingBox;
@@ -192,6 +214,8 @@ export type SoldierRig = {
   still?: boolean;
   // Rifle carried at the low ready or the port while moving (src/locomotion-pose.ts).
   carry?: Carry;
+  // Braced, kneeling or at ease (src/stance.ts).
+  stance?: Stance;
   // The ground under the boots (src/ground-gait.ts): last sample and where it
   // was taken, and the eased wade/mud/slope shape the gait is using.
   ground?: GroundGait & { x: number; z: number };
@@ -212,6 +236,10 @@ export type SoldierRig = {
   // Steel plate, while an iron trooper wears it (src/render/iron-plate.ts).
   ironPlate?: pc.Entity[];
   maskShown?: number;
+  // The mask has been turned with the head since it was put on.
+  maskTurned?: boolean;
+  // Where the head is turned on the neck (src/render/head.ts).
+  head?: HeadState;
   body: pc.Entity;
   hips: pc.Entity;
   upper: pc.Entity;
@@ -249,6 +277,12 @@ export type SoldierRig = {
   // Died beyond ragdoll range: the rig itself falls and lies there.
   downAtRange?: boolean;
   settled?: boolean;
+  // The joints as they were when he was put down or killed: a fall starts
+  // from the shape he was in, not from standing to attention.
+  downedFrom?: JointPose & { since: number; prone: boolean };
+  deathFrom?: JointPose;
+  // How he lay when last drawn alive, if he was on the ground.
+  lowPose?: LowPose;
   // How this soldier goes down (src/death-style.ts), picked at death.
   deathStyle?: DeathStyle;
   // Idle life (src/idle-life.ts): when the soldier last stopped being at ease,
