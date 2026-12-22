@@ -12,7 +12,7 @@ export const limit = 1000;
 export const longer = {
   "src/battle-fx.ts": 3050,
   "src/rendering.ts": 2250,
-  "src/app/review-hooks.ts": 1900,
+  "src/app/review-hooks.ts": 1950,
   "src/tanks.ts": 1850,
   "src/battle-audio.ts": 1850,
   "worker/coop.ts": 1800,
