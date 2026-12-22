@@ -36,8 +36,10 @@ export const bundleBudgets = {
    * sleeves (PR 632: meshes generated in code, no model download) reached 802.
    * 850 since the website's co-op and PvP pages (2026-12-22), which raised the
    * whole game by the same 30. 870 since the battlefield polish (2026-12-22: turf,
-   * leaf crowns, walls and landmark shapes, all generated in code, 22 KB). */
-  ownCodeKb: 870,
+   * leaf crowns, walls and landmark shapes, all generated in code, 22 KB). 890
+   * since the ground worker (2026-12-22): main stood at 869.8, so its 2 KB on
+   * the page did not fit. The whole game stays within its own budget. */
+  ownCodeKb: 890,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */

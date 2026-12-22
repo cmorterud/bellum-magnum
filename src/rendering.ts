@@ -4,6 +4,7 @@ import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
+import type { GroundWorker } from "./ground-worker/client";
 import type { RememberedPose } from "./soldier-look";
 import type { Emplacement, Placement } from "./emplacements";
 import type { FieldGunModel } from "./field-gun-stats";
@@ -128,6 +129,7 @@ import {
 import {
   rebuildTerrainPatch,
   flushTerrainWork,
+  startGroundWorker,
   settleProps,
   uploadTerrainPatch,
   clearEnvironmentEffects,
@@ -597,6 +599,8 @@ export class Renderer {
   worldParent?: pc.Entity;
   terrainPhysics = new TerrainPhysics();
   terrainGeometryCache?: TerrainGeometryCache;
+  // Reshapes the ground off the page's thread once it is started (main.ts).
+  groundWorker?: GroundWorker;
   visualWork = new VisualWorkQueue();
   // Terrain patches reshaped by explosions, rebuilt a few per frame.
   terrainWork = new Set<string>();
@@ -844,6 +848,9 @@ export class Renderer {
   // change here; its mesh is uploaded as visual work on a following frame, so
   // no single frame carries both halves. Bullets and sight lines meet the old
   // ground for the frame or two before a distant patch is rebuilt.
+  startGroundWorker() {
+    return startGroundWorker(this);
+  }
   flushTerrainWork(budgetMs = 4, now = () => performance.now()) {
     return flushTerrainWork(this, budgetMs, now);
   }
