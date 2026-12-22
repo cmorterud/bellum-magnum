@@ -157,8 +157,16 @@ export function installReviewHooks(host: ReviewHost) {
         },
         // Kill a soldier by a shot from a point (default: the player), to watch
         // its weapon fall (src/weapon-drops.ts). Returns the live drop list.
-        kill: (id: number, from?: { x: number; y: number; z: number }, kind: "bullet" | "grenade" = "bullet") => {
-          const p = host.game.localPlayer,
+        // With `by`, that soldier fires, for `damage`, and the page is told of
+        // it: a fight as the death card recaps it.
+        kill: (
+          id: number,
+          from?: { x: number; y: number; z: number },
+          kind: "bullet" | "grenade" = "bullet",
+          by?: number,
+          damage = 1000,
+        ) => {
+          const p = by === undefined ? host.game.localPlayer : host.game.players[by],
             q = host.game.players[id];
           (
             host.game as unknown as {
@@ -170,7 +178,12 @@ export function installReviewHooks(host: ReviewHost) {
                 d: { kind: string; weapon: string; from: { x: number; y: number; z: number } },
               ) => void;
             }
-          ).damage(q, 1000, p.id, p.team, { kind, weapon: "review", from: from ?? { x: p.x, y: p.y + 1.6, z: p.z } });
+          ).damage(q, damage, p.id, p.team, {
+            kind,
+            weapon: by === undefined ? "review" : (p.weaponId ?? p.weapon),
+            from: from ?? { x: p.x, y: p.y + 1.6, z: p.z },
+          });
+          if (by !== undefined) for (const e of host.game.events.splice(0)) host.handle(e);
           return host.game.weaponDrops.list;
         },
         drops: () => host.game.weaponDrops.list,

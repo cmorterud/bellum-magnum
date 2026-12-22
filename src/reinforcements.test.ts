@@ -11,8 +11,8 @@ import {
   reinforcementCountdown,
   reinforcementEndReason,
   reinforcementTally,
-  spectateTarget,
 } from "./reinforcement-hud";
+import { Spectator } from "./spectate";
 import { trenchMap } from "./trench-map";
 import { trainingMap } from "./training-map";
 import { fortVauxMap } from "./fort-vaux-map";
@@ -246,23 +246,27 @@ describe("final-phase reinforcements", () => {
     expect(notices.urgent(0)).toBe(true);
   });
 
-  it("lets the player watch living teammates once their death report has run", () => {
+  it("lets the player watch living teammates to the end once the side is out", () => {
     const g = scene();
     openFinal(g);
-    const p = g.players[0];
+    const p = g.players[0],
+      s = new Spectator();
     g.reinforcements.remaining.blue = 0;
-    kill(g, p);
-    expect(spectateTarget(g, null)).toBeNull();
+    (g as unknown as { damage: (...a: unknown[]) => void }).damage(p, 200, 4, "red", {
+      kind: "bullet",
+      weapon: "Rifle",
+      from: { x: p.x + 10, y: p.y, z: p.z },
+    });
+    expect(p.hp).toBe(0);
+    expect(s.update(g)).toBeNull();
+    // Long past the moment he would have deployed.
     run(g, 150);
-    expect(spectateTarget(g, null)).toBe(1);
-    expect(spectateTarget(g, 1)).toBe(1);
-    expect(spectateTarget(g, 1, true)).toBe(2);
-    expect(spectateTarget(g, 2, true)).toBe(1);
-    kill(g, g.players[1]);
+    const first = s.update(g)!;
+    expect([1, 2]).toContain(first);
+    expect(s.update(g, 1)).toBe(3 - first);
+    kill(g, g.players[3 - first]);
     run(g, 1);
-    expect(spectateTarget(g, 1)).toBe(2);
-    // Never an enemy, and nothing once the side is down to nobody.
-    expect(team(g, "red").map((q) => q.id)).not.toContain(spectateTarget(g, 2, true));
+    expect(s.update(g)).toBe(first);
   });
 
   it("keeps its state in the serializable snapshot", () => {

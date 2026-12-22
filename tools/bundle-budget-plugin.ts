@@ -21,13 +21,14 @@ export const bundleBudgets = {
   /** The boot entry and what it imports statically: the landing's first screen. */
   bootKb: 12,
   /** Every chunk a visit to the game can load (boot + game + vendors). */
-  gameKb: 1760,
+  gameKb: 1780,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
    * adaptation (PRs 609, 610: two GLSL resolves shipped as strings) reached
-   * 780 with the day's other merges. */
-  ownCodeKb: 800,
+   * 780 with the day's other merges. 820 since the death recap, watching
+   * comrades and the round's honours: main stood just under 800 already. */
+  ownCodeKb: 820,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */

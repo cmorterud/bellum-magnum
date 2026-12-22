@@ -1,6 +1,10 @@
 import { coopState } from "./app/coop-state";
 import { buttons } from "./app/buttons";
-import { soldierName } from "./soldier-names";
+import { shownName } from "./soldier-names";
+import { Spectator } from "./spectate";
+import { KillerPin } from "./app/killer-pin";
+import { roundHonours, RoundLedger, type RoundHonours } from "./round-honours";
+import { honoursHTML } from "./round-honours-ui";
 import { isSniper, platePlacement } from "./loophole-plate";
 import { installReviewHooks } from "./app/review-hooks";
 import { battleEnding, type BattleEnding } from "./battle-endings";
@@ -172,7 +176,7 @@ import { GasAudio, GasOverlay, GasScreen } from "./gas-ui";
 import { reinforcementsLeft } from "./reinforcements";
 import { dominationMap, redeployTicks } from "./offensive";
 import { OffensiveNotices, offensiveBrief, offensiveEndReason, offensiveSummary } from "./offensive-hud";
-import { ReinforcementNotices, outOfReinforcements, reinforcementEndReason } from "./reinforcement-hud";
+import { ReinforcementNotices, reinforcementEndReason } from "./reinforcement-hud";
 import {
   casualtyReturn,
   operationOrderHead,
@@ -298,7 +302,14 @@ const reinforcementTallyBox = document.createElement("section");
 const spectateLabel = document.createElement("div");
 spectateLabel.className = "spectate-label";
 spectateLabel.setAttribute("role", "status");
-let spectateNext = false;
+// The comrade on screen while you wait, and a click towards the next or the last.
+const spectator = new Spectator();
+let spectateStep = 0;
+// Where the round that killed you came from.
+const killerPin = new KillerPin(el("hud"));
+// What every soldier did this battle, for the honours at its end. Online the server keeps it.
+const roundLedger = new RoundLedger();
+let onlineHonours: RoundHonours | undefined;
 // Resolves once the battlefield is built (or a phone skips the build): the clip reel starts then.
 let markBattlefieldReady = () => {};
 const battlefieldReady = new Promise<void>((resolve) => {
@@ -1344,6 +1355,8 @@ function presentMatch(operationStart: number | undefined, walkingKeys: readonly 
   renderer.reset(game);
   battlefield.reset(game);
   combatFeedback.reset();
+  roundLedger.reset();
+  onlineHonours = undefined;
   tankHits.reset();
   tankHit = undefined;
   ctfAnnouncer.reset();
@@ -1636,7 +1649,11 @@ function showCoopDebrief() {
     `Operation complete · ${score}`,
     "Ready for rematch",
     () => {},
-    musterHTML("coop-rematch-status") + entry + (lives.length ? casualtyReturn(game, lives) : "") + table(),
+    musterHTML("coop-rematch-status") +
+      (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
+      entry +
+      (lives.length ? casualtyReturn(game, lives) : "") +
+      table(),
   );
   addLoadoutChoice(chosenLoadout, "Choose your kit for the next round");
   el("coop-muster").after(el("kit-slot"));
@@ -2172,6 +2189,7 @@ window.addEventListener("pageshow", (e) => {
 });
 function handle(e: Event) {
   combatFeedback.event(game, e);
+  if (!coopMode && !training) roundLedger.event(game, e);
   // Team work for the service record: a downed comrade bandaged back into
   // the fight, or a hurt one dressed on his feet by a stretcher bearer.
   if (e.type === "revived" && e.rescuer === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.revives++;
@@ -2180,7 +2198,7 @@ function handle(e: Event) {
   offensiveNotices.event(game, e, performance.now());
   if (e.type === "resupplied" && e.actor === game.localPlayerId) {
     resupplyNoticeUntil = performance.now() + 2500;
-    resupplyNoticeText = `${e.grenade ? (e.rounds ? "ROUNDS AND A GRENADE" : "A GRENADE") : "ROUNDS"} FROM ${soldierName(game.players[e.by], map).toUpperCase()}'S AMMUNITION BOX`;
+    resupplyNoticeText = `${e.grenade ? (e.rounds ? "ROUNDS AND A GRENADE" : "A GRENADE") : "ROUNDS"} FROM ${shownName(game, game.players[e.by]).toUpperCase()}'S AMMUNITION BOX`;
   }
   if (e.type === "periscope" && e.owner === 0) {
     periscopeNoticeUntil = performance.now() + 3500;
@@ -2423,6 +2441,7 @@ function handle(e: Event) {
       "Deploy again",
       start,
       (ending ? endingPassage(ending) : "") +
+        (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
         serviceEntry(result, ending?.honour) +
         battlefieldChoices() +
         (lives.length ? casualtyReturn(game, lives) : "") +
@@ -2774,9 +2793,9 @@ window.addEventListener("mousedown", (e) => {
     }
     return;
   }
-  // Out of reinforcements, the trigger cycles which teammate you watch.
-  if (outOfReinforcements(game, game.localPlayer)) {
-    if (e.button === 0) spectateNext = true;
+  // Waiting to come back, the buttons choose which comrade you watch.
+  if (!training && spectator.ready(game)) {
+    if (e.button === 0 || e.button === 2) spectateStep = e.button === 0 ? 1 : -1;
     return;
   }
   if (buttons.placingGun) {
@@ -2854,7 +2873,12 @@ function stepSimulation() {
   if (coopMode) {
     const fired = coopState.client?.input(
       input,
-      { salute: buttons.pendingSalute, rally: buttons.pendingRally, spot: buttons.pendingSpot },
+      {
+        salute: buttons.pendingSalute,
+        rally: buttons.pendingRally,
+        spot: buttons.pendingSpot,
+        watch: spectator.current ?? undefined,
+      },
       game.localPlayer,
     );
     // V pressed: the thrust is heard now, not a round trip later.
@@ -3245,12 +3269,15 @@ function runFrame(now: number) {
     shockFrame = shellShockView.update(game.localPlayer, game.tick, renderReview ? (game.tick * 1000) / 30 : now, paused ? 0 : dt, !paused);
     renderer.knock = shockFrame.knock;
     if (!paused && !renderReview) {
-      const p = game.localPlayer,
-        view = weaponAim(p);
+      // Heard from where the camera is: the comrade on screen while you wait.
+      battlefield.watching = renderer.spectating;
+      const watched = game.localPlayer.hp <= 0 && renderer.spectating !== null ? game.players[renderer.spectating] : undefined,
+        p = watched ?? game.localPlayer,
+        view = watched ? (renderer.watchedLook ?? weaponAim(p)) : weaponAim(p);
       audio?.listener(
         { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
-        combatFeedback.camera(game, game.tick, view)?.yaw ?? view.yaw,
-        combatFeedback.camera(game, game.tick, view)?.pitch ?? view.pitch,
+        (watched ? null : combatFeedback.camera(game, game.tick, view))?.yaw ?? view.yaw,
+        (watched ? null : combatFeedback.camera(game, game.tick, view))?.pitch ?? view.pitch,
       );
       if (!autoplay) {
         yaw += shockFrame.yaw;
@@ -3375,6 +3402,7 @@ function runFrame(now: number) {
     if (laidGun?.field) ({ yaw, pitch } = laidGun);
     updateTrainingMarker();
     updateDeathScreen(now);
+    killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     updateSoundCues(now);
     introOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
@@ -3632,11 +3660,14 @@ const hudHost: HudHost = {
   get spectateLabel() {
     return spectateLabel;
   },
-  get spectateNext() {
-    return spectateNext;
+  get spectator() {
+    return spectator;
   },
-  set spectateNext(v) {
-    spectateNext = v;
+  get spectateStep() {
+    return spectateStep;
+  },
+  set spectateStep(v) {
+    spectateStep = v;
   },
   get table() {
     return table;
@@ -3822,6 +3853,12 @@ const coopSessionHost: CoopSessionHost = {
   },
   get saveNetProfile() {
     return saveNetProfile;
+  },
+  get onlineHonours() {
+    return onlineHonours;
+  },
+  set onlineHonours(v) {
+    onlineHonours = v;
   },
   get showCoopDebrief() {
     return showCoopDebrief;

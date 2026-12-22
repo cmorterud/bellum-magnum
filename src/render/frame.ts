@@ -38,6 +38,7 @@ import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
+import { angleDelta } from "../awareness";
 import { glassesFov } from "../field-glasses";
 import { flagStatus } from "../offensive";
 import { dominationRules } from "../domination";
@@ -52,6 +53,17 @@ import type { Renderer } from "../rendering";
 import type { buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
 import { soldierCadence, beaconColors, showRifle, actorKit, actorBody, standInKit } from "./shared";
+
+// Where the comrade on screen looks, following his turns smoothly.
+function watchedLook(self: Renderer, q: Soldier, dt: number) {
+  const to = weaponAim(q),
+    was = self.watchedLook;
+  if (was?.id !== q.id) return (self.watchedLook = { id: q.id, yaw: to.yaw, pitch: to.pitch });
+  const k = 1 - Math.exp(-7 * dt);
+  was.yaw += angleDelta(was.yaw, to.yaw) * k;
+  was.pitch += (to.pitch - was.pitch) * k;
+  return was;
+}
 
 // warmShaders as a job: the stand-in soldiers are built a few at a time.
 // Stop it (generator return) before deploying a real match.
@@ -495,7 +507,7 @@ export function draw(
     crewed = p.hp > 0 && !overview ? g.drawRules.crewTank(p) : undefined,
     firstPerson = (firstPersonView(p, true) || !!gun) && !overview && !watched && !crewed,
     deathView = p.hp <= 0 && !overview && !watched ? self.deathView : null,
-    baseView = deathView ?? gun ?? weaponAim(watched ?? p),
+    baseView = deathView ?? gun ?? (watched ? watchedLook(self, watched, dt) : weaponAim(p)),
     view = {
       yaw: baseView.yaw + (overview || firstPerson || deathView ? 0 : self.cameraReaction.yaw),
       pitch: baseView.pitch + (overview || firstPerson || deathView ? 0 : self.cameraReaction.pitch),
@@ -544,6 +556,7 @@ export function draw(
     self.deathFrame = null;
     if (self.localCorpse && self.casualties.includes(self.localCorpse)) self.localCorpse.entity.enabled = true;
   }
+  if (!watched) self.watchedLook = undefined;
   if (p.hp > 0 && !overview) self.livingEye = { x: pivot.x, y: pivot.y, z: pivot.z, yaw: view.yaw, pitch: view.pitch, ground: visual.y };
   // Render review only: a fixed camera anywhere, for overviews of the map.
   if (self.reviewCamera) {

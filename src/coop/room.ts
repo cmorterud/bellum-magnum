@@ -35,6 +35,7 @@ import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
 import { SoldierRelay, type RelayView } from "./soldier-relay";
 import { spotFrom, spotRules, spotShowing, type SpotMark } from "../spotting";
 import { warmTankRoutes, type Tank } from "../tanks";
+import { roundHonours, RoundLedger, type RoundHonours } from "../round-honours";
 import { allowedRewind, FairPlayStats, StepBudget } from "./fair-play";
 
 const inputExpiresMs = 500;
@@ -127,6 +128,8 @@ const inputState = () => ({
   last: idle(),
   // Ticks that took no step, waiting for the inputs that should have walked them.
   owed: [] as number[],
+  // While dead, the comrade on the player's screen (Input.watch).
+  watch: undefined as number | undefined,
   // Ticks the player's screen trails the server, from their latest input.
   lag: 0,
   // When the player last did anything (src/coop/protocol.ts coopIdleWarnMs).
@@ -163,6 +166,8 @@ export class CoopRoom {
   private readonly relay = new SoldierRelay();
   private readonly sent = { cards: new SentCopies(), drops: new SentCopies(), rest: new SentTree(), relay: this.relay };
   readonly setup: CoopSetup;
+  private readonly ledger = new RoundLedger();
+  private ended?: RoundHonours;
 
   // map: the battlefield setup.map names (src/coop/maps.ts loads it).
   // kits: one per seat that starts with a player in it; an empty seat
@@ -273,6 +278,7 @@ export class CoopRoom {
     state.arrived++;
     state.pending.push(input);
     if (input.ping !== undefined) state.ping = input.ping;
+    state.watch = input.watch;
     state.backlogMax = Math.max(state.backlogMax, state.pending.length);
     if (state.pending.length > maxPendingInputs) this.walkFolded(seat, this.fold(state).command);
   }
@@ -424,6 +430,7 @@ export class CoopRoom {
     for (const seat of this.seats) if (this.seated(seat) && !commands.has(seat)) this.inputs[seat].steps.earn();
     this.game.stepPlayers(commands);
     this.events.push(...this.game.events);
+    for (const e of this.game.events) this.ledger.event(this.game, e);
     const teamOf = (id: number) => this.game.players[id]?.team;
     for (const seat of this.game.humanPlayerIds) this.inputs[seat]?.fair.count(seat, this.game.events, teamOf);
     for (const e of this.game.events)
@@ -432,6 +439,12 @@ export class CoopRoom {
         this.history.push(e.change);
         this.historyWire.push(JSON.stringify(wireChange(e.change)));
       }
+  }
+
+  /** The round's honours, once it is over. */
+  honours(): RoundHonours | undefined {
+    if (this.game.phase !== "ended") return;
+    return (this.ended ??= roundHonours(this.game, this.ledger, !!this.setup.public));
   }
 
   /** The whole history in its wire form, for a player who joins again. */
@@ -463,7 +476,10 @@ export class CoopRoom {
   }
   /** The soldiers of the last published snapshot due to a seat's page, as the inside of a JSON list. */
   soldiersFor(seat: Seat, view: RelayView): string {
-    const p = this.game.players[seat];
+    const own = this.game.players[seat],
+      watched = own?.hp <= 0 ? this.game.players[this.inputs[seat].watch ?? -1] : undefined;
+    // A dead player sees the field from the comrade they watch, only ever one of their own side.
+    const p = watched && watched.hp > 0 && watched.team === own.team ? watched : own;
     const json = this.relay.json(view, p && !view.everyTick ? { x: p.x, z: p.z, yaw: p.yaw, aim: !!p.command.aim } : undefined);
     // The copies this page now draws from, to judge its rounds against (src/lag-compensation.ts).
     this.game.hitHistory?.pageHeld(seat, this.relay.tick, this.relay.heldTicks(view));

@@ -416,8 +416,10 @@ export class Renderer {
   // README set pieces (tools/readme-media.mjs): a free camera, in world
   // metres, that replaces the player's view; the first-person rig is hidden.
   filmCamera: { x: number; y: number; z: number; tx: number; ty: number; tz: number; fov: number } | null = null;
-  // A living teammate the camera follows once the player is out of reinforcements.
+  // A living teammate the camera follows while the player waits to come back (src/spectate.ts).
   spectating: number | null = null;
+  // Their look, eased: soldiers turn 30 times a second, a step at a time.
+  watchedLook?: { id: number; yaw: number; pitch: number };
   boardBatch = -1;
   boardVisuals: { root: pc.Entity; x: number; z: number; broken?: pc.Entity }[] = [];
   people: pc.Entity[] = [];

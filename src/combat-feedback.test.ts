@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { CombatFeedback, deathCard } from "./combat-feedback";
 import { combatRules } from "./combat-history";
-import { soldierName } from "./soldier-names";
+import { shownName, soldierName } from "./soldier-names";
 import { scoreboardTable } from "./scoreboard";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -190,7 +190,9 @@ it("ranks each roster by personal points and shows K/D in every mode", () => {
 it("keeps names distinct at full roster size and consistent after respawning", () => {
   const g = new Game(new WorldCollision(trenchMap), true, 6000, 1, undefined, { wounds: false, map: trenchMap, teamSize: 50 });
   const names = g.players.map((p) => soldierName(p, g.map));
-  expect(names[0]).toBe("YOU");
+  expect(shownName(g, g.players[0])).toBe("YOU");
+  // The name under it is his own: online, another page shows it (src/soldier-names.ts).
+  expect(names[0]).not.toBe("YOU");
   expect(new Set(names).size).toBe(100);
   expect(names[50]).toBe("F. Müller");
   const fort = new Game(new WorldCollision(fortVauxMap), true, 6000, 1, undefined, { wounds: false, map: fortVauxMap, teamSize: 6 });
