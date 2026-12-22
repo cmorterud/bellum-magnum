@@ -1277,6 +1277,43 @@ export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, lo
   upper.tags.add(`model-near:${key}-near`, `model-far:${key}-${textured ? "far" : "near"}`);
 }
 
+// A soldier's textured torso, head and kit are one mesh outside the actor
+// batches (applyModelDetail swaps it with distance), so each cast on its own:
+// 146 of Spring Offensive's 739 shadow draws (T4 profile, 2026-12-22). They
+// cast as instances instead, once posed for the frame.
+//
+// A kit comes with four sculpted faces, so few men share a mesh. Past the
+// distance where the detail drops a face is a pixel or two of shadow, and all
+// four cast the first one's shape; nearer, each man casts his own.
+function torsoShape(self: Renderer, rig: SoldierRig, mesh: pc.Mesh) {
+  if (!rig.farDetail) return mesh;
+  let shape = self.torsoShapes.get(mesh);
+  if (!shape) {
+    const key = rig.upper.tags.list().find((t) => t.startsWith("model-far:")) ?? "";
+    // ANZAC hats and shorts follow the face, and do show.
+    const kit = key.includes("-anzac-") ? key : key.replace(/-look\d+/, "");
+    shape = self.farTorsos.get(kit) ?? mesh;
+    self.farTorsos.set(kit, shape);
+    self.torsoShapes.set(mesh, shape);
+  }
+  return shape;
+}
+
+export function castTorsos(self: Renderer) {
+  const shadows = self.torsoShadows!;
+  for (const rig of self.soldiers) {
+    const render = rig?.upper.render;
+    if (!render || render.batchGroupId !== -1) continue;
+    if (render.castShadows) {
+      render.castShadows = false;
+      rig.castsTorso = true;
+    }
+    if (rig.castsTorso && render.enabled && rig.upper.enabled)
+      for (const torso of render.meshInstances) shadows.add(torso, torsoShape(self, rig, torso.mesh!));
+  }
+  shadows.flush();
+}
+
 // Soaked kit for rain (polish E4): wool a shade darker, and a sheen that
 // the vertex alpha (mergeSoldierKit) puts mostly on helmets and capes.
 export function wetKit(self: Renderer, dry: pc.StandardMaterial, textured: boolean) {

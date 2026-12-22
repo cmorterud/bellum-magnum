@@ -18,6 +18,8 @@ export interface TerrainPatchArrays {
   indices: ArrayLike<number>;
 }
 
+const floats = (values: ArrayLike<number>) => (values instanceof Float32Array ? values : Float32Array.from(values));
+
 export function terrainBlockKey(patchKey: string) {
   const [x, z] = patchKey.split(",").map(Number);
   return `${Math.floor(x / terrainBlockPatches)},${Math.floor(z / terrainBlockPatches)}`;
@@ -85,13 +87,14 @@ export class TerrainBlocks {
     }
     // Kept as typed arrays: a block re-merges all its patches whenever one
     // changes, and copying typed arrays is a block move where plain arrays
-    // convert number by number (the same Float32 values either way).
+    // convert number by number (the same Float32 values either way). Arrays
+    // that already are Float32 are kept as they come: don't write to them after.
     block.parts.set(patchKey, {
-      positions: Float32Array.from(arrays.positions),
-      normals: Float32Array.from(arrays.normals),
-      uvs: Float32Array.from(arrays.uvs),
-      tangents: arrays.tangents && Float32Array.from(arrays.tangents),
-      colors: Float32Array.from(arrays.colors),
+      positions: floats(arrays.positions),
+      normals: floats(arrays.normals),
+      uvs: floats(arrays.uvs),
+      tangents: arrays.tangents && floats(arrays.tangents),
+      colors: floats(arrays.colors),
       indices: arrays.positions.length / 3 > 0xffff ? Uint32Array.from(arrays.indices) : Uint16Array.from(arrays.indices),
     });
     this.dirty.add(key);
