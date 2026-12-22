@@ -61,6 +61,8 @@ export const printRules = {
   halo: 0.3,
   /** Metres: nearer than this is held in the hands (temporal-aa.ts viewModelDepth). */
   handDepth: 1.15,
+  /** How deep into the fog the sky's ink begins to take over from the land's. */
+  farFrom: 0.18,
   /** How much of a thing's own colour stays in the ink. */
   own: 0.45,
   /** Low has no occlusion to darken its corners, so its shadows open less. */
@@ -275,7 +277,7 @@ export function applyPrint(device: pc.GraphicsDevice, s: PrintState) {
     .setValue([
       s.compose ? 1 : 2,
       inks.lift * (s.compose ? 1 : printRules.lowLift),
-      s.fog.start * 0.6,
+      s.fog.start + (s.fog.end - s.fog.start) * printRules.farFrom,
       Math.max(s.fog.start + 1, s.fog.end * 0.8),
     ]);
   [inks.key, inks.land, inks.light, inks.sky, inks.warm, inks.paper, inks.disc].forEach((c, i) => flat.set(c, i * 3));
