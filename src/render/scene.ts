@@ -66,4 +66,5 @@ export type RenderScene = Pick<
   | "ctf"
   | "rain"
   | "rainSince"
+  | "hold"
 > & { readonly drawRules: RenderHooks };

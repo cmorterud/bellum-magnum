@@ -7,12 +7,16 @@ import type { Game } from "../simulation";
 import { mantleLook } from "../movement";
 import type { Soldier } from "../sim-types";
 import type { Command } from "../command";
+import type { StepTicks } from "../engine/tick";
 import {
+  applyPatch,
   coopMapRevision,
   coopProtocol,
   coopTickRate,
   reconnectMs,
   type CoopSetup,
+  type Pings,
+  type Presence,
   type RoundInput,
   type RoomMessage,
   type Seat,
@@ -21,6 +25,7 @@ import {
   readChange,
   readDrop,
 } from "./protocol";
+import { cloneJson } from "../net/delta";
 import type { MapDefinition } from "../map";
 import { FirePrediction } from "./fire-prediction";
 import { MeleePrediction } from "./melee-prediction";
@@ -30,12 +35,98 @@ import type { NetProbe } from "./net-profile";
 import { decodeSoldier, type LocalSoldierSnapshot } from "./soldier-snapshot";
 import { lmgBrace } from "../lmg-handling";
 
+// Half a tick's move of each machine and falling weapon, from the server's last
+// whole tick, for the half tick after it.
+type Pose6 = { x: number; y: number; z: number; yaw?: number; pitch?: number; roll?: number };
+const poseKeys = ["x", "y", "z", "yaw", "pitch", "roll"] as const;
+const halfMoves = new WeakMap<object, Pose6>();
+function rememberMove(now: Pose6, last: Pose6) {
+  const half: Pose6 = { x: 0, y: 0, z: 0 };
+  for (const key of poseKeys) {
+    if (now[key] === undefined || last[key] === undefined) continue;
+    const by = now[key] - last[key];
+    half[key] = (key === "yaw" || key === "roll" || key === "pitch" ? Math.atan2(Math.sin(by), Math.cos(by)) : by) / 2;
+  }
+  halfMoves.set(now, half);
+}
+function carryHalf(at: Pose6) {
+  const half = halfMoves.get(at);
+  if (half) for (const key of poseKeys) if (at[key] !== undefined && half[key]) at[key] += half[key];
+  return half;
+}
+const poseOf = <T extends Pose6>(p: T) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, roll: p.roll });
+/**
+ * The snapshot between two whole ticks (Snapshot.stepTicks): the players,
+ * rounds and grenades have moved; everything else the page still has, and
+ * carries on for half a tick.
+ */
+function applyHalfTick(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
+  const { emplacements: _e, players, salutes: _s, rallies: _r, setup: _u, teamSize: _t, world: _w, ...state } = snapshot;
+  const { tanks: _tanks, sidecars: _bikes, artillery: _artillery, weaponDrops: _drops, held, ...rest } = state;
+  Object.assign(game, rest);
+  const tanks = new Map<number, Pose6 | undefined>(),
+    bikes = new Map<number, Pose6 | undefined>();
+  for (const t of game.tanks.list) {
+    t.previous = poseOf(t) as typeof t.previous;
+    tanks.set(t.id, carryHalf(t));
+  }
+  for (const s of game.tanks.shells) {
+    s.previous = { x: s.x, y: s.y, z: s.z };
+    carryHalf(s);
+  }
+  for (const b of game.sidecars.list) {
+    b.previous = poseOf(b) as typeof b.previous;
+    bikes.set(b.id, carryHalf(b));
+  }
+  for (const shell of game.artillery.shells)
+    if (!shell.held) {
+      shell.x += shell.vx / (2 * coopTickRate);
+      shell.y += shell.vy / (2 * coopTickRate);
+      shell.z += shell.vz / (2 * coopTickRate);
+    }
+  for (const drop of game.weaponDrops.list) {
+    if (drop.resting) continue;
+    drop.previous = drop.points.map((q) => ({ ...q })) as typeof drop.previous;
+    drop.points.forEach(carryHalf);
+  }
+  game.players = players.map((pose) => {
+    const own = pose.id === game.localPlayerId,
+      kept = !own && held?.has(pose.id) ? game.players[pose.id] : undefined;
+    // Nothing new of him but where he stands.
+    if (kept) Object.assign(kept, { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
+    const p = kept ?? decodeSoldier(pose, own ? local : undefined);
+    const ride = p.tank !== undefined ? tanks.get(p.tank) : p.sidecar !== undefined ? bikes.get(p.sidecar) : undefined;
+    if (ride && p.hp > 0) {
+      p.x += ride.x;
+      p.y += ride.y;
+      p.z += ride.z;
+    }
+    return p;
+  });
+}
+
 export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
-  const { emplacements, players, salutes, rallies, setup, teamSize, tanks, sidecars, artillery, world, weaponDrops, ...state } = snapshot;
+  if (!Number.isInteger(snapshot.tick)) return applyHalfTick(game, snapshot, local);
+  const {
+    emplacements,
+    players,
+    salutes,
+    rallies,
+    setup,
+    teamSize,
+    tanks,
+    sidecars,
+    artillery,
+    world,
+    weaponDrops,
+    held: _h,
+    ...state
+  } = snapshot;
   // Tanks, their shells and falling weapons carry where they were a tick ago
   // for a solo game's frames between ticks. Co-op frames draw between two
-  // snapshots, two ticks apart, so they start from this page's last copy;
-  // a tick's previous would move them half way and jump the rest.
+  // snapshots, half a tick apart or several, so they start from this page's
+  // last copy. The server's previous still says how far to carry them on
+  // over the half tick to come (applyHalfTick).
   const hulls = new Map(game.tanks.list.map((t) => [t.id, t]));
   const shells = new Map(game.tanks.shells.map((s) => [s.id, s]));
   const bikes = new Map(game.sidecars.list.map((b) => [b.id, b]));
@@ -45,6 +136,7 @@ export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSo
     list: weaponDrops.list.map((wire) => {
       const drop = readDrop(wire),
         was = drops.get(drop.id);
+      if (!drop.resting) drop.points.forEach((q, i) => rememberMove(q, drop.previous[i]));
       if (was && !drop.resting) drop.previous = was.points.map((q) => ({ ...q })) as typeof drop.previous;
       return drop;
     }),
@@ -53,16 +145,19 @@ export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSo
   Object.assign(game.tanks, tanks);
   for (const t of game.tanks.list) {
     const was = hulls.get(t.id);
+    rememberMove(t, t.previous);
     if (was) t.previous = { x: was.x, y: was.y, z: was.z, yaw: was.yaw, pitch: was.pitch, roll: was.roll };
   }
   for (const s of game.tanks.shells) {
     const was = shells.get(s.id);
+    rememberMove(s, s.previous);
     if (was) s.previous = { x: was.x, y: was.y, z: was.z };
   }
   // An older room sends none.
   game.sidecars.list = sidecars?.list ?? [];
   for (const b of game.sidecars.list) {
     const was = bikes.get(b.id);
+    rememberMove(b, b.previous);
     if (was) b.previous = { x: was.x, y: was.y, z: was.z, yaw: was.yaw, pitch: was.pitch, roll: was.roll };
   }
   Object.assign(game.artillery, artillery);
@@ -90,7 +185,12 @@ export function applyCoopDestruction(game: Game, changes: readonly DestructionCh
 
 type WirePacket = Extract<RoomMessage, { type: "state" }>;
 // A state message with the snapshot made whole again from the client's copies.
-type StatePacket = Omit<WirePacket, "state" | "copies"> & { state: Snapshot };
+type StatePacket = Omit<WirePacket, "state" | "copies" | "local" | "connected" | "pings"> & {
+  state: Snapshot;
+  local: LocalSoldierSnapshot;
+  connected: Presence;
+  pings: Pings;
+};
 export type ConnectionStats = {
   /** Input sent to input confirmed, smoothed; undefined before a sample. */
   latencyMs?: number;
@@ -123,16 +223,16 @@ type Callbacks = {
 };
 // Enough unconfirmed inputs to replay a ~250 ms round trip plus the playout
 // delay; older ones would be confirmed before they could matter.
-const maxHistory = 32;
-const maxReplay = 24;
+const maxHistoryTicks = 32;
+const maxReplayTicks = 24;
 // A correction this big is a teleport (a respawn, a resync), drawn at once.
 const maxCorrection = 1.5;
 // How fast a correction eases out, per second (about 0.1 s to fade to a third).
 const correctionRate = 10;
 // A hidden tab draws no frames, so snapshots queued for playout are applied
 // as they arrive past this many instead of piling up.
-const maxQueued = 20;
-const pingEvery = 15;
+const maxQueuedTicks = 20;
+const pingEveryTicks = 15;
 const retryIntervalMs = 1_000;
 const handshakeMs = 5_000;
 // A newcomer whose first connection drops or goes unanswered keeps trying this
@@ -161,9 +261,22 @@ export class CoopClient {
   private lastEventId = 0;
   private queue: StatePacket[] = [];
   private readonly copies = new ReceivedCopies();
+  // What each message sends only the changes of, as last known.
+  private own?: LocalSoldierSnapshot;
+  private connected: Presence = [];
+  private pings: Pings = [];
   // The last state message's number on this connection.
   private received?: number;
   private playout = new Playout();
+  /** Ticks the room steps at a time, as its snapshots say: this page sends an input for each step. */
+  get stepTicks() {
+    return this.playout.stepTicks;
+  }
+  private setStep(stepTicks: StepTicks) {
+    if (stepTicks === this.stepTicks) return;
+    this.playout = new Playout(stepTicks);
+    this.fire.stepTicks = stepTicks;
+  }
   private shownFrom = -1;
   private shownTick = -1;
   // The server tick the screen last drew remote soldiers at, sent with each
@@ -336,7 +449,16 @@ export class CoopClient {
       this.resync();
       return;
     }
-    const packet: StatePacket = { ...rest, state };
+    const own = applyPatch(this.own, rest.local) as LocalSoldierSnapshot | undefined;
+    if (!own) {
+      this.resync();
+      return;
+    }
+    this.own = own;
+    this.connected = rest.connected ?? this.connected;
+    this.pings = rest.pings ?? this.pings;
+    // Cloned out, as the soldiers are (ReceivedCopies.read): the copy is what the next change applies to.
+    const packet: StatePacket = { ...rest, state, local: cloneJson(own), connected: this.connected, pings: this.pings };
     const newRound = packet.round > this.round;
     if (newRound) {
       this.probe?.mark(`round ${packet.round}`);
@@ -351,6 +473,7 @@ export class CoopClient {
       this.fire.reset();
       this.melee.reset();
     }
+    this.setStep(state.stepTicks ?? 1);
     const wasEnded = this.ended;
     this.ended = packet.state.phase === "ended";
     this.receivedAt = performance.now();
@@ -395,7 +518,7 @@ export class CoopClient {
     }
     this.playout.arrive(packet.state.tick, this.receivedAt);
     this.queue.push(ready);
-    while (this.queue.length > maxQueued) this.show(this.queue.shift()!, false);
+    while (this.queue.length > maxQueuedTicks / this.stepTicks) this.show(this.queue.shift()!, false);
   }
 
   private measure(ack: number) {
@@ -568,7 +691,8 @@ export class CoopClient {
     }
     const yaw = Math.atan2(Math.sin(command.yaw), Math.cos(command.yaw));
     const message: RoundInput = { type: "input", round: this.round, sequence: ++this.sequence, command: { ...command, yaw } };
-    if (this.latencyMs !== undefined && this.sequence % pingEvery === 0) message.ping = Math.min(9999, Math.round(this.latencyMs));
+    if (this.latencyMs !== undefined && this.sequence % (pingEveryTicks / this.stepTicks) === 0)
+      message.ping = Math.min(9999, Math.round(this.latencyMs));
     if (signals?.salute) message.salute = true;
     if (signals?.rally) message.rally = true;
     if (signals?.spot) message.spot = true;
@@ -576,18 +700,19 @@ export class CoopClient {
     // A late snapshot: the screen carries soldiers on past the newest (lead),
     // so the sights were on where they'd be that much later.
     if (this.viewTick !== undefined && this.viewTick >= 0) message.view = Math.round((this.viewTick + this.lead * this.span) * 10) / 10;
-    if (this.probe && this.sequence % pingEvery === 0) message.profile = true;
+    if (this.probe && this.sequence % (pingEveryTicks / this.stepTicks) === 0) message.profile = true;
     const text = JSON.stringify(message);
     this.socket.send(text);
     this.probe?.input(performance.now(), text.length, this.socket.bufferedAmount);
     this.pending.push(message);
+    const maxHistory = maxHistoryTicks / this.stepTicks;
     if (this.pending.length > maxHistory) this.pending.shift();
     this.sentAt.set(message.sequence, performance.now());
     if (this.sentAt.size > maxHistory * 2) this.sentAt.delete(this.sentAt.keys().next().value!);
     if (!local || this.shownTick < 0) return false;
-    // The server takes one input a tick, so this one lands about as many
-    // ticks after the shown snapshot as it is inputs after that one's last.
-    const serverTick = this.shownTick + (message.sequence - this.shownAck),
+    // The server takes one input a step, so this one lands about as many
+    // steps after the shown snapshot as it is inputs after that one's last.
+    const serverTick = this.shownTick + (message.sequence - this.shownAck) * this.stepTicks,
       viewTick = this.viewTick ?? this.shownTick;
     this.melee.input(local, command, message.sequence, serverTick, viewTick, signals?.back);
     const brace = local.weapon === "machineGun" ? lmgBrace(local, this.map) : undefined;
@@ -623,7 +748,7 @@ export class CoopClient {
 
   /** Ticks between the two snapshots the screen is drawn between (the renderer's tickSpan). */
   get span() {
-    return Math.max(1, this.shownTick - this.shownFrom);
+    return Math.max(this.stepTicks, this.shownTick - this.shownFrom);
   }
 
   connection(now: number): ConnectionStats {
@@ -649,7 +774,7 @@ export class CoopClient {
    * snapshot's copy walked on through every input the server hadn't taken
    * yet. `fraction` is how far the page is toward its next input (0 to 1),
    * so the soldier glides between steps on a fast screen instead of moving
-   * thirty times a second. When a snapshot puts the soldier somewhere a
+   * once a step. When a snapshot puts the soldier somewhere a
    * little different from where this page had walked it (the server took an
    * input a tick late, a lag spike), the difference is eased out over a
    * tenth of a second instead of jumping the eye.
@@ -704,12 +829,14 @@ export class CoopClient {
     }
     const movement = {
       tick: game.tick,
+      dt: this.stepTicks,
       map: game.map,
       collision: game.collision,
       rain: game.rain,
       rainSince: game.rainSince,
       tanks: game.tanks,
     };
+    const maxReplay = maxReplayTicks / this.stepTicks;
     const walked = this.walk(movement, { ...base }, this.pending.slice(0, maxReplay), this.shownAck);
     const { soldier: player, before } = walked;
     const last = this.predicted,

@@ -155,7 +155,11 @@ it("sends only the owning seat's detail and restores remote poses after skipped 
   const { state, local } = apply();
   expect(state.players.every((p: object) => !("inventory" in p) && !("awareness" in p) && !("villagePlan" in p))).toBe(true);
   expect(local.inventory).toEqual(guest.inventory);
-  expect(client.localPlayer).toMatchObject({ vx: guest.vx, staggerUntil: guest.staggerUntil, command: guest.command });
+  expect(client.localPlayer).toMatchObject({
+    vx: guest.vx,
+    staggerUntil: guest.staggerUntil,
+    command: JSON.parse(JSON.stringify(guest.command)),
+  });
   expect(client.players[0].kills).toBe(2);
   expect(reloadMotion(client.players[0], 20)).toEqual(reloadMotion(host, 20));
   expect(weaponAim(client.players[0])).toEqual(weaponAim(host));
@@ -178,7 +182,6 @@ it("keeps sampled Fort Vaux packets under a 12.5 KB average per seat", () => {
   let samples = 0;
   for (let tick = 1; tick <= 900; tick++) {
     room.step((tick * 1000) / 30);
-    if (!room.updateDue()) continue;
     const state = room.snapshot(),
       events = room.takeEvents();
     for (const seat of squadSeats) {

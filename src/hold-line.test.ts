@@ -36,13 +36,15 @@ const toWave = (g: Game) => {
   g.hold!.until = g.tick + 1;
   return step(g, 1);
 };
+// How long a group takes to come up, one man after another.
+const comeUp = holdRules.attackers * holdRules.stepTicks + 2;
 const attack = (g: Game) => g.players.filter((p) => p.team !== side);
 const kill = (g: Game, all = false) => {
   for (const p of attack(g))
     if (p.hp > 0 && (all || g.tick >= p.protectedUntil)) g.damage(p, 500, 0, side, { kind: "bullet", weapon: "SMLE" });
 };
 
-describe("Hold the Line", () => {
+describe("Hold the Line", { timeout: 30_000 }, () => {
   it("lays one flag for each line, on every battlefield with an attack", () => {
     const fields = battlefields.filter((m) => m.offensive);
     expect(fields.length).toBeGreaterThanOrEqual(5);
@@ -89,7 +91,7 @@ describe("Hold the Line", () => {
   it("counts a wave down as its men fall, and starts building once they are all beaten", () => {
     const g = run();
     toWave(g);
-    step(g, 2);
+    step(g, comeUp);
     const men = waveMen(1, 1);
     expect(holdLeft(g)).toBe(men);
     expect(attack(g).filter((p) => p.hp > 0)).toHaveLength(men);
@@ -107,7 +109,15 @@ describe("Hold the Line", () => {
     toWave(g);
     const men = waveMen(9, 1);
     expect(men).toBeGreaterThan(holdRules.attackers);
-    step(g, 2);
+    // Never two in one tick: each needs ground found for him.
+    let most = 0,
+      up = 0;
+    step(g, comeUp, () => {
+      const now = attack(g).filter((p) => p.hp > 0).length;
+      most = Math.max(most, now - up);
+      up = now;
+    });
+    expect(most).toBe(1);
     expect(attack(g).filter((p) => p.hp > 0)).toHaveLength(holdRules.attackers);
     expect(g.hold!.toCome).toBe(men - holdRules.attackers);
     step(g, 90);

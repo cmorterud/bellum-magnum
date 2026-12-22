@@ -73,16 +73,22 @@ const places: Record<string, (flags: string) => Place> = {
 export function mapBriefing(map: MapDefinition, teamSize: number): string {
   const flags = map.sectors.length,
     place = places[map.id]?.(Word(flags)),
-    size = map.sky || map.fort ? `${teamSize}v${teamSize}` : `${teamSize} soldiers per team`;
+    size = map.hold
+      ? "You, your squad and bots to make ten"
+      : map.sky || map.fort
+        ? `${teamSize}v${teamSize}`
+        : `${teamSize} soldiers per team`;
   const rules =
     map.scoring === "ctf"
       ? `first to ${map.ctfCaptureLimit ?? ctfRules.captureLimit} captures or eight minutes`
-      : map.offensive
-        ? `attack and defend in ${word(map.offensive.phases.length)} phases · ${place?.attacker ?? "one side"} attacks against the clock`
-        : `${word(flags)}-flag domination · first to ${dominationScoreLimit(flags)} or eight minutes`;
+      : map.hold
+        ? `hold ${word(map.offensive!.phases.length)} lines against ${word(map.hold.waves)} waves`
+        : map.offensive
+          ? `attack and defend in ${word(map.offensive.phases.length)} phases · ${place?.attacker ?? "one side"} attacks against the clock`
+          : `${word(flags)}-flag domination · first to ${dominationScoreLimit(flags)} or eight minutes`;
   return [
     place?.story,
-    map.offensive ? place?.attack : map.scoring === "ctf" ? undefined : place?.hold,
+    map.hold ? undefined : map.offensive ? place?.attack : map.scoring === "ctf" ? undefined : place?.hold,
     `${size} · ${rules}${map.artillery === false ? " · no artillery" : ""}.`,
   ]
     .filter(Boolean)

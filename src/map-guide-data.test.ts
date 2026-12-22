@@ -64,7 +64,7 @@ describe("map guide", () => {
   });
 
   it("names each mode", () => {
-    expect(guideModes(ypresMap).map((m) => m.label)).toEqual(["Attack and defend", "Domination", "Capture the flag"]);
+    expect(guideModes(ypresMap).map((m) => m.label)).toEqual(["Attack and defend", "Hold the Line", "Domination", "Capture the flag"]);
     expect(guideModes(sawmillMap).map((m) => m.label)).toEqual(["Capture the flag"]);
   });
 });

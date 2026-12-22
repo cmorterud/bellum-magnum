@@ -628,6 +628,9 @@ jobs:
       # Open co-op squads: set the Actions variable COOP_SQUADS to "off" and
       # rerun the deploy to close them (the private test rooms keep working).
       COOP_SQUADS: ${{ vars.COOP_SQUADS || 'on' }}
+      # Co-op rooms step 60 times a second; set this Actions variable to "30"
+      # and deploy again to put them back to 30 (docs/DEPLOY.md).
+      COOP_TICK_RATE: ${{ vars.COOP_TICK_RATE || '60' }}
       # Co-op rooms that may run a round at once (src/coop/room-cap.ts); empty = the default.
       COOP_MAX_ROOMS: ${{ vars.COOP_MAX_ROOMS || '' }}
     steps:
@@ -712,7 +715,7 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/coop-secrets.json"' EXIT
           for attempt in 1 2 3; do
             if npx wrangler deploy --config worker/wrangler.jsonc --assets playtest-artifacts/pages-site \
-                 --domain bellummagnum.com --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" \
+                 --domain bellummagnum.com --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
                  "${caps[@]}" "${secrets[@]}"; then exit 0; fi
             echo "::warning::wrangler deploy failed (attempt $attempt); retrying."
             sleep $((attempt * 20))

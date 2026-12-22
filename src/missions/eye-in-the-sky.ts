@@ -45,8 +45,6 @@ export const eyeRules = {
   liftTicks: 45,
   // How far behind his neck the other lies.
   slung: 0.3,
-  // How much slower a man goes with another on his back.
-  laden: 0.68,
   guards: { recruit: 2, regular: 3, veteran: 3 },
   // Men after the party on foot at once, for one of them and for each more, and how often more come and how many.
   most: { recruit: 4, regular: 5, veteran: 6 },
@@ -320,6 +318,8 @@ function sling(p: Soldier | undefined, bearer: Soldier) {
   p.vx = p.vz = 0;
 }
 function dropPilot(g: Game, m: MissionState, at: V3) {
+  const bearer = carrier(g, m);
+  if (bearer) bearer.burdened = undefined;
   delete m.tally.pilot;
   delete m.tally.atX;
   delete m.tally.atZ;
@@ -332,6 +332,8 @@ function dropPilot(g: Game, m: MissionState, at: V3) {
 
 // One of them is in: back out for the other, or home for good.
 function home(g: Game, m: MissionState) {
+  const bearer = carrier(g, m);
+  if (bearer) bearer.burdened = undefined;
   delete m.tally.pilot;
   delete m.tally.atX;
   delete m.tally.atZ;
@@ -463,7 +465,7 @@ export const eyeInTheSky: MissionScript = {
     scout(g, m, own);
     wave(g, m);
     const gunner = observer(g);
-    for (const e of g.events)
+    for (const e of [...g.earlier, ...g.events])
       if (e.type === "grenadeExplosion" && gunner && e.actor === gunner.id)
         for (const p of afoot(g)) {
           const d = Math.hypot(p.x - e.at.x, p.z - e.at.z);
@@ -495,6 +497,7 @@ export const eyeInTheSky: MissionScript = {
   done(g, m, q, by) {
     if (q.id !== "pilot") return;
     m.tally.pilot = by.id;
+    by.burdened = true;
     goal(m, "home").open = true;
     m.orders = "Bring him in to your line, and keep them off the man who has him";
     // Taken up again after a fall: nothing new.
@@ -504,11 +507,8 @@ export const eyeInTheSky: MissionScript = {
   },
   carry(g, m, p, c) {
     if (!p.aloft) {
-      // With a man on his back he can't run, climb fast or use a rifle.
+      // With a man on his back (Soldier.burdened) he has no hands for a rifle.
       if (m.tally.pilot === p.id && !p.downed) {
-        c.sprint = c.prone = c.grenade = c.smoke = c.melee = false;
-        c.x *= eyeRules.laden;
-        c.z *= eyeRules.laden;
         if (p.equippedSlot !== "sidearm") c.equip = "sidearm";
         else c.equip = undefined;
       }

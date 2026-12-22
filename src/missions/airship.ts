@@ -4,7 +4,7 @@
 import { hullRadius, zeppelinHull, zeppelinLevels } from "../zeppelin-map";
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
-import { bringOn, enemies, hunters, isPlayer, onDifficulty, players, standing } from "./crew";
+import { bringOn, enemies, firedSince, hunters, isPlayer, onDifficulty, players, standing } from "./crew";
 import { finish, hearten, open, recover } from "./flow";
 import type { MissionGoal, MissionPlan, MissionScript, MissionState, Post } from "./types";
 
@@ -260,7 +260,7 @@ export const airship: MissionScript = {
     recover(g);
     if (leaking(g) && (m.tally.leaks ?? 0) < airshipRules.leaksMost)
       for (const p of players(g))
-        if (p.lastShotAt === g.tick && p.chute === undefined && p.y > gallery - 0.6 && p.y < top - 2) {
+        if (firedSince(g, p) && p.chute === undefined && p.y > gallery - 0.6 && p.y < top - 2) {
           m.tally.leaks = (m.tally.leaks ?? 0) + 1;
           if (m.deadline) m.deadline -= airshipRules.leakSeconds * 30;
         }

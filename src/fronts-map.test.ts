@@ -89,6 +89,7 @@ function modeNamesOf(map: MapDefinition) {
     if (id === "mission") return missionBriefs[m.mission!.id].name;
     if (id === "ctf" || m.scoring === "ctf") return "Capture the flag";
     if (id === "domination") return "Domination";
+    if (id === "hold") return "Hold the Line";
     return m.offensive ? "Attack and defend" : m.scoring === "domination" ? "Domination" : m.scoring;
   });
 }

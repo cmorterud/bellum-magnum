@@ -3,6 +3,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { applyDusk } from "./sky-light";
 import { armoured } from "../iron-rules";
 import { poseIronPlate } from "./iron-plate";
 import { drawParachute } from "./parachute";
@@ -249,9 +250,9 @@ export function draw(
     let p = soldier.id === g.localPlayerId ? (predicted ?? soldier) : soldier;
     // A predicted soldier is drawn where it will be, climbing too.
     const blend = p === predicted ? 1 : alpha;
-    // Co-op snapshots come 15 times a second: other soldiers turn and look
-    // between them too, instead of stepping round in 15 Hz jerks.
-    if (self.tickSpan > 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(self.previous[p.id], p, blend);
+    // Co-op snapshots further apart or closer than a tick: other soldiers turn
+    // and look between them too, instead of stepping round in jerks.
+    if (self.tickSpan !== 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(self.previous[p.id], p, blend);
     if (self.strawDummies.size || self.figureTargets.size) hidePracticeTargets(self, p);
     // A pop-up figure is drawn up or down: its stand-in is dead while it lies flat.
     if (p.figureTarget) {
@@ -660,6 +661,7 @@ export function draw(
   self.camera.camera!.nearClip = firstPerson || (dying && (self.deathFrame?.lift ?? 1) < 0.5) ? 0.04 : 0.08;
   if (self.fortRoof) self.fortRoof.enabled = !overview;
   self.applyMatchLight(g, alpha);
+  applyDusk(self, g, alpha, dt);
   if (overview) {
     // Opt-in observer view for reviewing whole-map layouts and bot routes.
     self.camera.camera!.projection = pc.PROJECTION_ORTHOGRAPHIC;
@@ -735,7 +737,7 @@ export function draw(
   self.drawGroundScatter(overview);
   if (g.gas.clouds.length || self.gasView)
     (self.gasView ??= self.createGasView()).draw(g, self.timeAlpha(alpha), self.camera.getPosition(), self.quality);
-  if (self.map.night) self.drawNight(g, alpha);
+  if (self.map.night || self.dusk) self.drawNight(g, alpha);
   self.drawWeaponHeat(g, dt);
   for (const fx of self.effects) {
     fx.life -= dt;

@@ -1,7 +1,19 @@
 import { groundHeight, type MapDefinition, type Box } from "./map";
-import { addDestructible, destructibles, type DestructionChange } from "./destruction";
+import { addDestructible, destructibles, type Destructible, type DestructionChange } from "./destruction";
 import { settleKitBuildings } from "./kit-collapse";
 
+// The parts of buildings that aren't kits. The list only grows, by the pieces
+// a blast adds, so each call looks at the new ones alone.
+const looseLists = new WeakMap<Destructible[], { seen: number; loose: Destructible[] }>();
+function looseParts(parts: Destructible[], kit: ReadonlySet<string>): Destructible[] {
+  let list = looseLists.get(parts);
+  if (!list) looseLists.set(parts, (list = { seen: 0, loose: [] }));
+  for (; list.seen < parts.length; list.seen++) {
+    const part = parts[list.seen];
+    if (!kit.has(part.original.architecture!.building)) list.loose.push(part);
+  }
+  return list.loose.slice();
+}
 // A bounded support graph handles two stories without simulating every brick.
 export function settleBuildings(
   map: MapDefinition,
@@ -11,7 +23,7 @@ export function settleBuildings(
   const state = map.destruction!;
   // Kit buildings follow their own staged support rules (kit-collapse.ts).
   const kit = new Set((map.buildings ?? []).filter((b) => b.kit).map((b) => b.id));
-  const parts = destructibles(state).all.filter((o) => o.original.architecture && !kit.has(o.original.architecture.building));
+  const parts = looseParts(destructibles(state).parts, kit);
   const destroy = (id: string) => {
     const change = { id, hp: 0, stage: 2 };
     changes.push(change);

@@ -51,7 +51,7 @@ export function historyRow(result, { date, sha }) {
 export function summaryTable(results) {
   if (!results.length) return "No simulated matches finished.\n";
   const lines = [
-    "| Map | Side size | Played | Room tick mean / p95 / p99 / max (ms) | Ticks over 33 ms | Room load | Publish p95 | Snapshot (deflated) | Page apply p95 | Page frame p95 | Input to confirm, p50 per player |",
+    "| Map | Side size | Played | Room tick mean / p95 / p99 / max (ms) | Steps over budget | Room load | Publish p95 | Snapshot (deflated) | Page apply p95 | Page frame p95 | Input to confirm, p50 per player |",
     "|---|---|---|---|---|---|---|---|---|---|---|",
   ];
   for (const r of results) {
@@ -122,7 +122,7 @@ export function trendTable(history, nights = 14) {
   const maps = [...new Set(history.map((row) => row.map))];
   if (!maps.length) return "";
   const lines = [
-    "| Map | Tick p95 tonight | vs 7-night median | Tick mean | Over 33 ms | Snapshot KB | Page apply p95 | Last nights, tick p95 (oldest first) |",
+    "| Map | Tick p95 tonight | vs 7-night median | Tick mean | Over budget | Snapshot KB | Page apply p95 | Last nights, tick p95 (oldest first) |",
     "|---|---|---|---|---|---|---|---|",
   ];
   for (const map of maps) {

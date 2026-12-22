@@ -17,8 +17,9 @@ export function weaponAim(p: Soldier) {
   };
 }
 
-export function recoverRecoil(p: Soldier) {
-  const decay = Math.exp(-recoilRules.recovery / 30);
+/** ticks: how much of a tick has passed since the last call. */
+export function recoverRecoil(p: Soldier, ticks = 1) {
+  const decay = Math.exp((-recoilRules.recovery * ticks) / 30);
   p.recoilPitch *= decay;
   p.recoilYaw *= decay;
   if (p.recoilPitch < 0.0001 && Math.abs(p.recoilYaw) < 0.0001) {

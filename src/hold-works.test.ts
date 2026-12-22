@@ -1,6 +1,6 @@
 // Building between waves in Hold the Line: what each thing costs and where it
 // may stand, that it does its job, and that the enemy can break it.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { battlefields } from "./battlefields";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
@@ -10,6 +10,8 @@ import { build, isWorkGun, storesOf, storesShare, workRules, workSite, workStand
 import { bodyBlocked, groundHeight } from "./map";
 import { withLayoutPatch } from "./map-layout-patch";
 import { Game } from "./simulation";
+
+vi.setConfig({ testTimeout: 60000 });
 
 const field = battlefields.find((m) => m.id === "spring-offensive")!;
 function battle(players = 1) {

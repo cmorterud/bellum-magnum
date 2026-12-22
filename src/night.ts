@@ -41,11 +41,14 @@ export const nightRules = {
   muzzleSight: 60,
 };
 
+/** A battlefield fought at night, not one where a night wave passes over (src/hold-waves.ts): what is built or tuned for the dark. */
+export const nightField = (map: Pick<MapDefinition, "night" | "hold">) => !!map.night && !map.hold;
+
 const lampCache = new WeakMap<object, Lamp[]>();
 // The lamps burning on a night map: braziers in the rear trenches, lanterns on
 // the trench walls and at the dugouts, and a shaded lamp at each flag to walk toward.
 export function nightLamps(map: MapDefinition): Lamp[] {
-  if (!map.night) return [];
+  if (!nightField(map)) return [];
   // Destruction copies the map for each match; the lamps stand on its terrain.
   const key = map.terrain ?? map;
   let lamps = lampCache.get(key);

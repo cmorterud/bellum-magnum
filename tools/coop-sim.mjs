@@ -1,6 +1,7 @@
 // Runs simulated online co-op matches (tools/coop-sim.ts), one map at a time
 // so they never share the CPU, and writes <out>/<map>.json plus summary.md.
 //   node tools/coop-sim.mjs [--maps a,b|all] [--seconds N] [--rtt 40,90,140,220] [--out dir]
+//     [--30hz]  (the room steps by whole ticks, as COOP_TICK_RATE=30 has it)
 //     [--cpu-prof]  (also writes a V8 CPU profile per map, for DevTools)
 // Without --seconds each match is a full round, intro included, as players get.
 import { execFileSync } from "node:child_process";
@@ -57,6 +58,7 @@ for (const map of maps) {
         "--out",
         out,
         ...pass,
+        ...(argv.includes("--30hz") ? ["--30hz"] : []),
       ],
       { stdio: "inherit" },
     );

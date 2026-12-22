@@ -4,6 +4,7 @@
 import type { LoadoutPicker as Picker } from "../loadout-picker";
 import type { Loadout } from "../loadouts";
 import { difficultyHints, difficultyNames } from "../coop/squads";
+import { holdBest } from "../hold-best";
 import type { Difficulty } from "../sim-types";
 import type { Changed, ChoiceStore } from "./choices";
 import {
@@ -122,11 +123,22 @@ export function sizeTiles(choices: ChoiceStore, stops: Stops) {
     label: "Battle size",
     className: "size-tiles",
     options: () => {
-      const { mission } = modeOf(choices.now.field, choices.now.mode);
+      const { field, mode, size: own } = choices.now,
+        { mission } = modeOf(field, mode);
       if (mission) return [{ value: "mission", markup: `<b>Alone</b><small>or raise a squad: ${mission.players}</small>` }];
-      return choices.now.field.sizes.map((size) => ({
+      // Hold the Line sets its own.
+      if (mode === "hold") {
+        const best = holdBest(field.id);
+        return [
+          {
+            value: String(own),
+            markup: `<b>10 <em>v</em> ten waves</b><small>${best ? `Your best here: ${best} beaten` : "From 9 men to 50"}</small>`,
+          },
+        ];
+      }
+      return field.sizes.map((size) => ({
         value: String(size),
-        markup: `<b>${size} <em>v</em> ${size}</b><small>${sizeName(choices.now.field, size)}</small>`,
+        markup: `<b>${size} <em>v</em> ${size}</b><small>${sizeName(field, size)}</small>`,
       }));
     },
     chosen: () => (modeOf(choices.now.field, choices.now.mode).mission ? "mission" : String(choices.now.size)),
@@ -158,23 +170,25 @@ export function conditionSwitches(choices: ChoiceStore, stops: Stops) {
     <label class="switch" data-switch="rain"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span><b>Rain</b><small>The trenches flood and the mud drags at you</small></span></label>
   </div>`);
   const paint = () => {
-    const { field, tanks, rain } = choices.now;
+    const { field, mode, tanks, rain } = choices.now,
+      // Hold the Line brings its own tank, for one wave.
+      armoured = hasTanks(field) && mode !== "hold";
     for (const [key, has, on] of [
-      ["tanks", hasTanks(field), tanks],
+      ["tanks", armoured, tanks],
       ["rain", hasRain(field), rain],
     ] as const) {
       const row = box.querySelector<HTMLElement>(`[data-switch="${key}"]`)!;
       row.hidden = !has;
       row.querySelector("input")!.checked = on;
     }
-    box.hidden = !hasTanks(field) && !hasRain(field);
+    box.hidden = !armoured && !hasRain(field);
   };
   box.addEventListener("change", (e) => {
     const input = e.target as HTMLInputElement;
     choices.set({ [input.closest<HTMLElement>("[data-switch]")!.dataset.switch as "tanks" | "rain"]: input.checked });
   });
   paint();
-  stops.add(choices.listen((changed) => any(changed, "field", "tanks", "rain") && paint()));
+  stops.add(choices.listen((changed) => any(changed, "field", "mode", "tanks", "rain") && paint()));
   return box;
 }
 

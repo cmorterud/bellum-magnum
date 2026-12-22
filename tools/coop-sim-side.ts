@@ -19,10 +19,10 @@ export {
   coopProtocol,
   coopSeats,
   coopSetup,
+  coopStepTicks,
   coopTickRate,
   encodeState,
   readClientMessage,
-  snapshotTicks,
   wireEvents,
   withSoldiers,
 } from "../src/coop/protocol";

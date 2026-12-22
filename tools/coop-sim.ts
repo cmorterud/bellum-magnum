@@ -1,6 +1,6 @@
 // Simulated online co-op match: the CPU side of a real co-op round, headless.
 //
-// One CoopRoom plays the Worker (same 30 Hz timer, at most 4 catch-up steps,
+// One CoopRoom plays the Worker (same 60 Hz timer, at most 4 catch-up ticks,
 // the same per-seat snapshot strings), and up to four real CoopClients play
 // the pages, each over its own lagged, jittery, in-order link. The players'
 // hands are bot brains: each page's input is botCommand for its soldier,
@@ -177,8 +177,9 @@ const kits = coopSeats.map((seat) => (seat < players ? ("rifleman" as const) : n
 // A real round: the match intro's stand-to, then the map's full length,
 // unless --seconds asks for a short test round (as the Worker's test rooms do).
 const standTo = seconds === undefined ? server.standToSeconds(serverMap) * coopTickRate : 0;
-const room = new CoopRoom(kits, seconds, setup, serverMap, standTo);
-const tickMs = 1000 / coopTickRate;
+const room = new CoopRoom(kits, seconds, setup, serverMap, standTo, args.includes("--30hz") ? 1 : server.coopStepTicks);
+const stepRate = coopTickRate / room.stepTicks,
+  tickMs = 1000 / stepRate;
 
 // The room's own CPU breakdown, timed on the real clock.
 (battlePerformance as unknown as { clock: () => number }).clock = realPerformanceNow;
@@ -268,8 +269,8 @@ class Motion {
   snapshot(at: V3 & { vx: number; vz: number }) {
     this.previous = this.current ?? at;
     this.current = { x: at.x, y: at.y, z: at.z };
-    // Drawn between two snapshots two ticks apart: that gap's own pace.
-    this.velocity = { vx: (this.current.x - this.previous.x) * 15, vz: (this.current.z - this.previous.z) * 15 };
+    // Drawn between two snapshots a step apart: that gap's own pace.
+    this.velocity = { vx: (this.current.x - this.previous.x) * stepRate, vz: (this.current.z - this.previous.z) * stepRate };
   }
   frame(
     predicted: { x: number; y: number; z: number; vx: number; vz: number; mantle?: unknown } | undefined,
@@ -537,7 +538,7 @@ function serverInput(page: Page, text: string) {
 
 function publish(sentAt: number) {
   const t0 = hr();
-  const { snapshot, wire } = room.publishSnapshot();
+  const { snapshot, wire } = room.publish();
   const evs = room.takeEvents();
   const pings = coopSeats.map((seat) => pages[seat]?.ping ?? null);
   const connected = coopSeats.map((seat) => seat < players);
@@ -549,7 +550,7 @@ function publish(sentAt: number) {
   const messages = pages.map((page) => {
     let history = "";
     if (page.first) {
-      history = ',"history":' + room.historyJson() + ',"copies":' + encodeState(allCopies(snapshot));
+      history = ',"history":' + room.historyJson() + ',"copies":' + encodeState(allCopies(snapshot!));
       page.first = false;
       historyBytes += history.length;
       room.holdsAll(page.relay);
@@ -558,7 +559,7 @@ function publish(sentAt: number) {
     if (soldiers) page.soldierSnapshots++;
     const body = '{"type":"state","round":1,"state":' + withSoldiers(state, soldiers) + rest;
     bodyLength = Math.max(bodyLength, body.length);
-    return body + history + ',"local":' + JSON.stringify(room.localSnapshot(page.seat)) + ',"ack":' + room.ack(page.seat) + "}";
+    return body + history + ',"local":' + room.localFor(page.seat, page.relay) + ',"ack":' + room.ack(page.seat) + "}";
   });
   const ms = hr() - t0;
   publishMs.add(ms);
@@ -567,8 +568,7 @@ function publish(sentAt: number) {
   for (const m of messages) seatBytes.add(m.length);
   // permessage-deflate on the real socket; one message a second is enough
   // to follow the compressed size (each compressed alone: an upper bound).
-  if (publishes++ % Math.round(coopTickRate / server.snapshotTicks) === 0)
-    deflatedBytes.add(deflateRawSync(messages[messages.length - 1]).length);
+  if (publishes++ % stepRate === 0) deflatedBytes.add(deflateRawSync(messages[messages.length - 1]).length);
   pages.forEach((page, i) => {
     const at = page.down.arrival(sentAt + ms);
     schedule(at, () => {
@@ -581,14 +581,16 @@ function publish(sentAt: number) {
   return ms;
 }
 
-// The Worker's setInterval: steps owed since the round began, at most four a call.
+// The Worker's setInterval: steps owed since the round began, at most four ticks a call.
 function serverTimer(due: number) {
   const start = Math.max(due, busyUntil);
   clock = start;
   const t0 = hr();
   let work = 0;
-  const owed = Math.floor(((start - startedAt) * coopTickRate) / 1000) - room.game.tick;
-  const steps = Math.max(0, Math.min(4, owed));
+  const owed = Math.floor(((start - startedAt) * stepRate) / 1000) - room.game.tick / room.stepTicks;
+  let steps = Math.max(0, Math.min(4 / room.stepTicks, owed));
+  // As the Worker: a burst ends on a whole tick.
+  if (steps > 1 && !Number.isInteger(room.game.tick + steps * room.stepTicks)) steps--;
   if (steps > 1) caughtUp++;
   owedMax = Math.max(owedMax, owed - steps);
   for (let i = 0; i < steps && room.game.phase !== "ended"; i++) {
@@ -606,7 +608,7 @@ function serverTimer(due: number) {
     stepMs.add(ms);
     if (ms > tickMs) slowTicks.push({ tick: room.game.tick, ms: Number(ms.toFixed(1)), at: Number(s0.toFixed(3)) });
     work += ms;
-    if (room.updateDue()) work += publish(start + work);
+    if (i === steps - 1 || (room.game.phase as string) === "ended") work += publish(start + work);
   }
   timerMs.add(hr() - t0);
   busyUntil = start + work;
@@ -617,7 +619,7 @@ function serverTimer(due: number) {
   }
 }
 
-// ---- each page: frames at --fps, an input every simulation step (30 Hz) ----
+// ---- each page: frames at --fps, an input every simulation step ----
 const pilots = new Map<Seat, ReturnType<Side["botCommand"]>>();
 function frame(page: Page, at: number, accumulator: number) {
   clock = at;
@@ -729,7 +731,7 @@ const stages = Object.entries(perf.stages as Record<string, { totalMs: number; c
     p99Ms: s.p99Ms,
   }));
 const ticks = stepMs.values.length,
-  simulatedSeconds = ticks / coopTickRate;
+  simulatedSeconds = ticks / stepRate;
 const counts = room.seats.map((seat) => room.inputCounts(seat));
 const result = {
   version: 1,
@@ -825,7 +827,7 @@ writeFileSync(join(out, `${mapId}.json`), JSON.stringify(result, null, 2));
 const s = result.server;
 console.log(
   `${mapId}: ${result.seconds} s in ${result.wallSeconds} s · tick mean ${s.tickMs.mean} p95 ${s.tickMs.p95} p99 ${s.tickMs.p99} max ${s.tickMs.max} ms · ` +
-    `${s.ticksOverBudget} over 33 ms · load ${(s.load * 100).toFixed(0)}% · snapshot ${(s.snapshotBytes.mean / 1024).toFixed(1)} KB · ` +
+    `${s.ticksOverBudget} over budget · load ${(s.load * 100).toFixed(0)}% · snapshot ${(s.snapshotBytes.mean / 1024).toFixed(1)} KB · ` +
     `latency ${result.pages.map((p) => p.latencyMs.p50).join("/")} ms`,
 );
 

@@ -17,9 +17,10 @@
 // soldiers as that player's page drew them, carried-on guesses and all, not
 // where the server had them.
 
+import { ticksPerSecond } from "./engine/tick";
 import { RewindHistory, type RewindPose } from "./net/rewind";
 
-export { heldPosition, maxCarrySeconds, maxHeldTicks, maxRewindTicks, rewindTicks } from "./net/rewind";
+export { arrivingPosition, heldPosition, maxCarrySeconds, maxHeldTicks, maxRewindTicks, rewindTicks } from "./net/rewind";
 
 /** Where a soldier stood: enough for the hit spheres (src/crouch.ts hitCentres). */
 export type HitPose = RewindPose & {
@@ -31,6 +32,7 @@ export type HitPose = RewindPose & {
   prone: boolean;
   downed: boolean;
   alive: boolean;
+  // How he is really moving: his pace, less what a wall in the way takes of it.
   vx: number;
   vz: number;
 };
@@ -49,11 +51,29 @@ type Posed = {
   vz?: number;
 };
 
+// Going at least this share of his pace, nothing is holding a soldier back.
+const freeShare = 0.9;
+/**
+ * How much of a soldier's pace carried him over the last tick, 0 to 1: one
+ * leaning on a wall has the pace and goes nowhere, and carried on along it by
+ * a page he would shuffle into the wall and back.
+ */
+function carriedShare(p: Posed, before: HitPose | undefined) {
+  const vx = p.vx ?? 0,
+    vz = p.vz ?? 0,
+    pace = vx * vx + vz * vz;
+  if (!before?.alive || !pace) return 1;
+  const share = (((p.x - before.x) * vx + (p.z - before.z) * vz) * ticksPerSecond) / pace;
+  return share >= freeShare ? 1 : Math.max(0, share);
+}
 /** The net layer's rewind history (src/net/rewind.ts) recording our soldiers' hit poses. */
 export class HitHistory extends RewindHistory<HitPose> {
-  record(tick: number, players: readonly Posed[]) {
-    const poses: HitPose[] = [];
-    for (const p of players)
+  /** humans: the players' own soldiers, whose pages predict them from their true pace. */
+  record(tick: number, players: readonly Posed[], humans: readonly number[] = []) {
+    const poses: HitPose[] = [],
+      last = this.at(tick - 1);
+    for (const p of players) {
+      const share = humans.includes(p.id) ? 1 : carriedShare(p, last?.[p.id]);
       poses[p.id] = {
         x: p.x,
         y: p.y,
@@ -63,9 +83,10 @@ export class HitHistory extends RewindHistory<HitPose> {
         prone: !!p.prone,
         downed: !!p.downed,
         alive: p.hp > 0 && p.tank === undefined,
-        vx: p.vx ?? 0,
-        vz: p.vz ?? 0,
+        vx: (p.vx ?? 0) * share,
+        vz: (p.vz ?? 0) * share,
       };
+    }
     this.keep(tick, poses);
   }
 }

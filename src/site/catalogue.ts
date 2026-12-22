@@ -4,6 +4,7 @@
 // these few facts. catalogue.test.ts checks every line against the real maps.
 import { battlefieldInfo } from "../battlefield-info";
 import { factionFor, factions, type FactionId, type Loadout } from "../loadouts";
+import { holdSides } from "../hold-sides";
 import { mapTraits } from "../map-traits";
 import type { MapDefinition } from "../map";
 import { missionBriefs } from "../missions/brief";
@@ -11,7 +12,7 @@ import type { MissionId } from "../missions/types";
 import { publicAsset } from "../public-assets";
 
 export type Side = "blue" | "red";
-export type ModeId = "default" | "domination" | "ctf" | "mission";
+export type ModeId = "default" | "domination" | "ctf" | "hold" | "mission";
 export interface FieldMode {
   id: ModeId;
   name: string;
@@ -52,13 +53,18 @@ const flags = (id: ModeId): FieldMode => ({
   name: "Capture the flag",
   brief: "Raid their flag, carry it home, and keep them off yours.",
 });
+const waves: FieldMode = {
+  id: "hold",
+  name: "Hold the Line",
+  brief: "You, up to three friends and a few comrades against ten growing waves. Build between them.",
+};
 const mission = (id: MissionId): FieldMode => ({
   id: "mission",
   name: missionBriefs[id].name,
   brief: missionBriefs[id].line,
   mission: { side: "blue", players: missionBriefs[id].players },
 });
-const offensive = [attack, hold("domination"), flags("ctf")];
+const offensive = [attack, waves, hold("domination"), flags("ctf")];
 
 // In the order the map of the fronts and the thumbnails show them: the big
 // battles first, the small ones after.
@@ -76,7 +82,7 @@ export const fields: readonly Field[] = [
   {
     id: "gallipoli",
     name: "Gallipoli",
-    modes: [attack, hold("domination")],
+    modes: [attack, waves, hold("domination")],
     attacker: "blue",
     size: 50,
     sizes: [16, 32, 50, 64],
@@ -119,7 +125,10 @@ export const hasRain = (field: Pick<Field, "id">) => !!mapTraits(field).rain;
 export const modeOf = (field: Field, id: string | undefined) => field.modes.find((m) => m.id === id) ?? field.modes[0];
 /** "Attacking" or "Defending" in a planned attack; nothing in the other modes. */
 export const roleOf = (field: Field, mode: ModeId, side: Side) =>
-  mode === "default" && field.attacker ? (field.attacker === side ? "Attacking" : "Defending") : "";
+  (mode === "default" || mode === "hold") && field.attacker ? (field.attacker === side ? "Attacking" : "Defending") : "";
+/** The one side a mode is played from, where it has only one: whoever holds the line, or flies the mission. */
+export const onlySide = (field: Field, mode: ModeId): Side | undefined =>
+  mode === "hold" ? holdSides[field.id] : modeOf(field, mode).mission?.side;
 
 /** What each size is called, by where it stands among the battlefield's sizes. */
 export function sizeName(field: Field, size: number) {
@@ -131,10 +140,11 @@ export function sizeName(field: Field, size: number) {
 /** Co-op fights with at most this many a side (src/coop/protocol.ts coopMaxTeamSize). */
 export const coopLargest = 32;
 export const coopSize = (field: Field) => Math.min(coopLargest, field.size);
-/** "32 v 32", or how many a mission takes. */
-export const forces = (mode: FieldMode, size: number) => mode.mission?.players ?? `${size} v ${size}`;
-/** The side the visitor fights on: a mission has only the one. */
-export const sideIn = (field: Field, mode: ModeId, side: Side): Side => modeOf(field, mode).mission?.side ?? side;
+/** "32 v 32", a handful against the waves, or how many a mission takes. */
+export const forces = (mode: FieldMode, size: number) =>
+  mode.id === "hold" ? "10 men v ten waves" : (mode.mission?.players ?? `${size} v ${size}`);
+/** The side the visitor fights on: his choice, where there is one. */
+export const sideIn = (field: Field, mode: ModeId, side: Side): Side => onlySide(field, mode) ?? side;
 /** Co-op's and the invite link's name for a mode: the battlefield's own is "map". */
 export const coopMode = (id: ModeId) => (id === "default" ? "map" : id);
 

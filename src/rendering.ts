@@ -1,3 +1,4 @@
+import { nightField } from "./night";
 import type { RenderScene } from "./render/scene";
 import { installClampedDepth } from "./engine/render/gpu-api";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
@@ -1198,6 +1199,10 @@ export class Renderer {
   skyBake?: Work;
   skyBakedSun?: { elevation: number; azimuth: number };
   sunColor = new pc.Color();
+  // How dark a night wave has made it (src/render/sky-light.ts applyDusk).
+  dusk = 0;
+  duskShown = false;
+  fogColor = new pc.Color();
   applyMatchLight(g: RenderScene, alpha: number) {
     return applyMatchLight(this, g, alpha);
   }
@@ -2082,11 +2087,11 @@ export class Renderer {
     return { x: lag.x, y: lag.y, z: lag.z };
   }
   battle() {
-    const key = `${this.map.id}|${!!this.map.night}|${this.quality}`;
+    const key = `${this.map.id}|${nightField(this.map)}|${this.quality}`;
     if (!this.battleFxView || key !== this.battleFxKey) {
       this.battleFxView?.destroy();
       this.battleFxView = new BattleFx(this.app, (x, z) => groundHeight(x, z, this.map), {
-        night: !!this.map.night,
+        night: nightField(this.map),
         quality: this.quality,
         earth: earthTint(groundMaterial(this.map)),
       });

@@ -9,6 +9,7 @@ import { CoopClient, applyCoopSnapshot } from "./client";
 import { loadCoopMap } from "./maps";
 import { allCopies, coopSeats, coopSetup, encodeState, readClientMessage, wireEvents, type Input } from "./protocol";
 import { CoopRoom } from "./room";
+import { type StepTicks, stepsPerSecond } from "../engine/tick";
 
 // The page's socket, played by the test.
 class FakeSocket {
@@ -40,18 +41,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Rooms stepping by whole ticks (30 Hz) and by halves (60 Hz).
+const rates: StepTicks[] = [1, 0.5];
+
 /**
  * A guest sprints straight on through a 50 ms each-way connection at 120
  * frames a second, the real CoopClient between them. At 2 s the server
  * shoves the guest 0.3 m sideways, which no page could have predicted.
  * Returns where each frame drew the guest, and where the server had him.
  */
-async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
+async function walk(stepTicks: StepTicks, { x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
+  const stepMs = 1000 / stepsPerSecond(stepTicks);
   let clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   vi.stubGlobal("WebSocket", FakeSocket);
   const setup = coopSetup("spring-offensive", false, false);
-  const room = new CoopRoom(["rifleman", "marksman"], 480, setup, await loadCoopMap(setup.map));
+  const room = new CoopRoom(["rifleman", "marksman"], 480, setup, await loadCoopMap(setup.map), 0, stepTicks);
   room.game.commandOverride = () => idle();
   const server = room.game,
     guest = server.players[1];
@@ -93,7 +98,7 @@ async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
     toPage: { at: number; data: string }[] = [];
   let first = true;
   const publish = () => {
-    const { snapshot, wire } = room.publishSnapshot();
+    const { snapshot, wire } = room.publish();
     toPage.push({
       at: clock + 50,
       data: JSON.stringify({
@@ -105,7 +110,7 @@ async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
         pings: [null, null, null, null],
         local: room.localSnapshot(1),
         ack: room.ack(1),
-        ...(first ? { copies: JSON.parse(encodeState(allCopies(snapshot))), history: [] } : {}),
+        ...(first ? { copies: JSON.parse(encodeState(allCopies(snapshot!))), history: [] } : {}),
       }),
     });
     first = false;
@@ -127,16 +132,16 @@ async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
     clock += frameMs;
     while (toServer.length && toServer[0].at <= clock) room.input(1, toServer.shift()!.input, clock);
     serverDue += frameMs;
-    while (serverDue >= 1000 / 30) {
-      serverDue -= 1000 / 30;
-      if (shove && Math.abs(clock - start - 2000) < 1000 / 60 && server.tick % 2) guest.z += 0.3;
+    while (serverDue >= stepMs) {
+      serverDue -= stepMs;
+      if (shove && Math.abs(clock - start - 2000) < 1000 / 60 && server.tick % 2 === 1) guest.z += 0.3;
       room.step(clock);
-      if (room.updateDue()) publish();
+      publish();
     }
     while (toPage.length && toPage[0].at <= clock) socket.emit("message", toPage.shift()!.data);
     accumulator += frameMs / 1000;
-    while (accumulator >= 1 / 30) {
-      accumulator -= 1 / 30;
+    while (accumulator >= stepMs / 1000) {
+      accumulator -= stepMs / 1000;
       const jump = jumpAt >= 0 && frame >= jumpAt && !jumped;
       if (jump) {
         jumped = true;
@@ -147,7 +152,7 @@ async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
     for (; sentCount < socket.sent.length; sentCount++)
       toServer.push({ at: clock + 50, input: readClientMessage(socket.sent[sentCount]) as Input });
     client.alpha(clock);
-    const p = client.predict(game, 0, 0, true, accumulator * 30, clock);
+    const p = client.predict(game, 0, 0, true, (accumulator * 1000) / stepMs, clock);
     if (frame > 60) drawn.push(p ? { x: p.x, y: p.y, z: p.z } : { x: NaN, y: NaN, z: NaN });
     if (guest.fall) fell = true;
     if (guest.hop) hopped = true;
@@ -156,8 +161,8 @@ async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
   return { drawn, truth, fell, floor: guest.y, hopped, jumpFrame };
 }
 
-it("draws the walking player smoothly at 120 frames a second and eases out a server correction", async () => {
-  const { drawn, truth } = await walk();
+it.each(rates)("draws the walking player smoothly at 120 frames a second and eases out a server correction (step %s)", async (rate) => {
+  const { drawn, truth } = await walk(rate);
   expect(drawn.length).toBe(120 * 3.5 - 61);
   const steps = drawn.slice(1).map((p, i) => Math.hypot(p.x - drawn[i].x, p.z - drawn[i].z));
   // A sprint is 7 m/s: about 6 cm a frame at 120 Hz. Before, the soldier sat
@@ -170,9 +175,9 @@ it("draws the walking player smoothly at 120 frames a second and eases out a ser
   expect(Math.abs(last.z - truth.z)).toBeLessThan(0.02);
 });
 
-it("keeps predicting a player who sprints off a trench edge, without pulling them back", async () => {
+it.each(rates)("keeps predicting a player who sprints off a trench edge, without pulling them back (step %s)", async (rate) => {
   // East along z = -30 the ground falls away into a trench about 1.3 s on.
-  const { drawn, fell, floor } = await walk({ x: -84, z: -30, shove: false });
+  const { drawn, fell, floor } = await walk(rate, { x: -84, z: -30, shove: false });
   expect(fell).toBe(true);
   // Before, the page stopped walking the soldier for the whole fall and drew
   // the server's copy, a round trip and a playout behind: undefined here, and
@@ -186,8 +191,8 @@ it("keeps predicting a player who sprints off a trench edge, without pulling the
   expect(drawn[drawn.length - 1].y).toBeCloseTo(floor, 1);
 });
 
-it("starts a jump on the player's screen at the press, not a round trip later", async () => {
-  const { drawn, hopped, jumpFrame } = await walk({ shove: false, jumpAt: 180 });
+it.each(rates)("starts a jump on the player's screen at the press, not a round trip later (step %s)", async (rate) => {
+  const { drawn, hopped, jumpFrame } = await walk(rate, { shove: false, jumpAt: 180 });
   expect(hopped).toBe(true);
   // drawn starts at frame 61; the press is at frame 180 of a 120 Hz page.
   const at = jumpFrame - 61,

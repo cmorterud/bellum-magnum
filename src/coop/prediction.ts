@@ -5,12 +5,16 @@ import { armoured, ironCommand } from "../iron-rules";
 import { swimming } from "../swimming";
 import { keepClearOfTanks } from "../tanks";
 import type { Game } from "../simulation";
-import { mantleStep, startClimb, startHop, canJump, fallStep, hopStep, advanceSoldierStride } from "../movement";
+import { afoot, burdenedCommand, mantleStep, startClimb, startHop, canJump, fallStep, hopStep, advanceSoldierStride } from "../movement";
 import type { Soldier } from "../sim-types";
 import type { Command } from "../command";
 
 /** What a walking step needs from the game; the client's copy and the room's both have it. */
-export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince"> & Partial<Pick<Game, "tanks">>;
+export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince"> &
+  Partial<Pick<Game, "tanks">> & {
+    /** Ticks a step carries the clock: a whole one unless said. */
+    dt?: number;
+  };
 
 /**
  * Whether a soldier's next steps follow from its inputs alone. Riding in a
@@ -20,16 +24,7 @@ export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainS
  * fallStep in src/movement.ts), and drawing the server's copy there held
  * the soldier back a round trip at every jump.
  */
-export const walkingFreely = (p: Soldier) =>
-  p.hp > 0 &&
-  !p.melee &&
-  p.mountedGun === undefined &&
-  p.tank === undefined &&
-  p.sidecar === undefined &&
-  !p.downed &&
-  !p.tending &&
-  p.chute === undefined &&
-  !p.aloft;
+export const walkingFreely = afoot;
 
 /**
  * One input's step, as the server's tick takes it: the stance first (crouch
@@ -41,8 +36,9 @@ export const walkingFreely = (p: Soldier) =>
  */
 export function walkStep(movement: Movement, p: Soldier, command: Command) {
   if (command.melee) return false;
-  movement.tick++;
+  movement.tick += movement.dt ?? 1;
   ironCommand(p, command);
+  burdenedCommand(p, command);
   updateDash(movement, p, command);
   updateCrouch({ tick: movement.tick, map: movement.map, collision: movement.collision, emit() {} } as unknown as Game, p, command);
   // The server takes no jump in the canal (src/simulation.ts step).

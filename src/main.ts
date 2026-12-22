@@ -187,14 +187,16 @@ import { CtfAnnouncer, ctfBrief, modeChoice, type GameMode } from "./ctf-hud";
 import { gasAgent, gasMap, gasStrikeReason, masked } from "./gas";
 import { GasAudio, GasOverlay, GasScreen } from "./gas-ui";
 import { reinforcementsLeft } from "./reinforcements";
-import { holdMap, holdSide, supportsHold } from "./hold-line";
+import { holdMap, holdSide, supportsHold, wavesBeaten } from "./hold-line";
 import { missionMap, missionOf, supportsMission } from "./missions/scripts";
 import { missionBriefs, missionOrders, missionRecords, starsHTML } from "./missions/brief";
 import { missionNotice, missionReturn } from "./app/mission-view";
 import { dominationMap, redeployTicks } from "./offensive";
 import { HoldView, buildChoices, buildOrder, canOpenBuilding } from "./app/hold-view";
 import { workSite, type WorkKind } from "./hold-works";
-import { holdBrief } from "./hold-hud";
+import { nightfall } from "./hold-waves";
+import { enterHoldRun } from "./hold-best";
+import { holdBrief, holdHeadline, holdReport, holdSummary } from "./hold-hud";
 import { OffensiveNotices, offensiveBrief, offensiveEndReason, offensiveSummary } from "./offensive-hud";
 import { ReinforcementNotices, reinforcementEndReason } from "./reinforcement-hud";
 import {
@@ -1724,12 +1726,12 @@ function showCoopDebrief() {
   // The muster leads, so who's ready and what's next read first; the
   // round's returns and scoreboard follow.
   menu(
-    told?.title ?? result,
-    told?.subtitle ?? `Operation complete · ${score}`,
+    told?.title ?? (game.hold ? holdHeadline(game) : result),
+    told?.subtitle ?? `Operation complete · ${game.hold ? holdSummary(game) : score}`,
     told ? "Ready to go again" : "Ready for rematch",
     () => {},
     musterHTML("coop-rematch-status") +
-      (told?.html ?? "") +
+      (told?.html ?? holdRunReport()) +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
       keepSection() +
       entry +
@@ -2373,6 +2375,20 @@ function handle(e: Event) {
     // The defenders' line: the stand-to rattle, they're coming.
     if (listener.team !== e.team) window.setTimeout(() => audio && playStandToRattle(audio, null), 600);
   }
+  // Hold the Line: their whistles along the far line and our stand-to as a wave
+  // comes on, and ours, long, when it is beaten.
+  if (e.type === "hold" && audio) {
+    if (e.phase === "wave") {
+      const o = game.offensive!,
+        flag = game.sectors[o.phases[o.phase][0]],
+        on = Math.sign(game.map.spawn[o.attacker].x - game.map.spawn[o.defender].x);
+      for (const i of [0, 1, 2]) {
+        const at = { x: flag.x + on * 60, y: 2, z: flag.z + (i - 1) * 30 };
+        window.setTimeout(() => audio && playWhistle(audio, at, 0.11), 100 + i * 320);
+      }
+      window.setTimeout(() => audio && playStandToRattle(audio, null), 700);
+    } else if (e.phase === "beaten") window.setTimeout(() => audio && playWhistle(audio, null, 0.08, true), 500);
+  }
   if (e.type === "whistle" && audio && dist(listener, e.at) < 120) {
     playWhistle(audio, e.actor === game.localPlayerId ? null : e.at);
     const men = e.recruits.map((id) => game.players.find((q) => q.id === id)!).filter((q) => q && q.hp > 0);
@@ -2519,7 +2535,7 @@ function handle(e: Event) {
     }
     const reason = offensiveEndReason(game) || reinforcementEndReason(game, teamName);
     menu(
-      result,
+      game.hold ? holdHeadline(game) : result,
       game.offensive
         ? `Operation complete · ${reason ? reason + " · " : ""}${offensiveSummary(game)}`
         : `Operation complete · ${reason ? reason + " · " : ""}${game.scoring === "ctf" ? "Capture the flag · " : game.scoring === "domination" ? "Domination · " : game.scoring === "eliminations" ? "Eliminations · " : ""}${ownThenEnemy(
@@ -2529,7 +2545,8 @@ function handle(e: Event) {
             .join(" / ")}`,
       "Deploy again",
       start,
-      (ending ? endingPassage(ending) : "") +
+      holdRunReport() +
+        (ending ? endingPassage(ending) : "") +
         (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
         keepSection() +
         serviceEntry(result, ending?.honour) +
@@ -2539,6 +2556,17 @@ function handle(e: Event) {
         table(),
     );
   }
+}
+// Hold the Line: how many waves were beaten, and whether that is a new best here.
+// A page that shows the end again (a rejoin) keeps what it said the first time.
+let holdRun: { of: Game; report: string } | undefined;
+function holdRunReport() {
+  if (!game.hold) return "";
+  if (holdRun?.of !== game) {
+    const beaten = wavesBeaten(game.hold, game.winner === game.offensive?.defender);
+    holdRun = { of: game, report: holdReport(game, enterHoldRun(chosenMap.id, beaten)) };
+  }
+  return holdRun.report;
 }
 function table() {
   return scoreboardTable(game);
@@ -3018,6 +3046,8 @@ window.addEventListener("blur", () => {
 let coopPredictedShots = 0;
 // Co-op hit markers already shown as their snapshot arrived (CoopClient arrived).
 const coopEarlyHits = new Set<number>();
+// Seconds a step stands for: a room at 60 Hz takes an input every half tick (src/engine/tick.ts).
+const stepSeconds = () => (coopState.client?.stepTicks ?? 1) / 30;
 function stepSimulation() {
   const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
   // A worker's bot decides there, where the battle is.
@@ -3243,7 +3273,7 @@ const maxCatchUpTicks = 2,
 // In co-op a tick only sends an input, and the server walks the soldier in
 // real time, so a long frame still sends every input it owed (up to 0.2 s);
 // dropping them would leave the server's soldier ahead of the page's.
-const coopCatchUpInputs = 6;
+const coopCatchUpTicks = 6;
 
 // The sergeant's beckon, drawn as a co-op player's regroup call is.
 function sergeantCalls() {
@@ -3367,6 +3397,7 @@ function placeWork() {
   else audio?.fieldTelephone("ready", 0.02);
 }
 function drawHold() {
+  if (game.hold) nightfall(game);
   holdGhost = holdView.draw(renderer, game, !!game.hold && !paused && !tacticalMap.open && !glasses, buttons.building, yaw, pitch, {
     build: keyLabel(settings.bindings.emplace),
     ownGun: holdOwnGun(),
@@ -3572,10 +3603,12 @@ function runFrame(now: number) {
       }
       if (shockFrame.grit) audio?.helmetGrit(0.25 + shockFrame.grit * 0.3);
       audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0, shockFrame.muffle));
-      if (game.tick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
+      // A co-op page may be on a half tick, and draw no whole one for a while.
+      const wholeTick = Math.floor(game.tick);
+      if (wholeTick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
-      if (game.rain && game.tick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));
-      if (audio && game.tick % 2 === 0) {
+      if (game.rain && wholeTick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));
+      if (audio && wholeTick % 2 === 0) {
         const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
           mine = p.hp > 0 ? p.tank : undefined;
         audio.tanks.update(
@@ -3621,7 +3654,7 @@ function runFrame(now: number) {
             started && game.phase === "playing" && !paused,
           );
       }
-      if (game.tick % 3 === 0 && renderer.skyLifeOn) {
+      if (wholeTick % 3 === 0 && renderer.skyLifeOn) {
         const drone = aircraftDrone(aircraftAt(game.map, game.tick / 30, skyPlanes), { x: p.x, y: p.y + eyeHeightOf(p), z: p.z });
         const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
           called = missionAircraft(
@@ -3640,9 +3673,11 @@ function runFrame(now: number) {
       let steps = 0;
       // All of this frame's ticks share one navigation rebuild budget.
       if (!coopMode) game.navigationDeadline = performance.now() + navigationFrameMs;
-      const catchUp = coopMode ? coopCatchUpInputs : maxCatchUpTicks;
-      while (accumulator >= 1 / 30 && steps++ < catchUp && !(simWorker && simWorker.inFlight + steps > simWorkerAhead)) {
-        accumulator -= 1 / 30;
+      const step = stepSeconds(),
+        catchUp = coopMode ? coopCatchUpTicks / 30 : maxCatchUpTicks / 30,
+        most = Math.round(catchUp / step);
+      while (accumulator >= step && steps++ < most && !(simWorker && simWorker.inFlight + steps > simWorkerAhead)) {
+        accumulator -= step;
         stepSimulation();
         if (paused) break;
       }
@@ -3651,7 +3686,7 @@ function runFrame(now: number) {
       // After a long frame, catch up over the next frames instead of
       // running a burst of ticks that makes the next frame long too. A
       // machine that can't keep up runs slower rather than spiralling.
-      accumulator = Math.min(accumulator, catchUp / 30);
+      accumulator = Math.min(accumulator, catchUp);
     }
     renderer.artilleryPreview = null;
     renderer.machineGunPreview = buttons.placingGun && !paused && !tacticalMap.open ? placementFor(game, game.localPlayer, yaw) : holdGhost;
@@ -3661,7 +3696,7 @@ function runFrame(now: number) {
     const alpha =
       coopState.client?.alpha(now) ??
       (simWorker && simWorkerReady ? simWorker.playout.alpha(game.tick, paused ? 0 : dt) : Math.min(1, accumulator * 30));
-    // Co-op draws between snapshots two ticks apart; every clock runs across that gap.
+    // Co-op draws between snapshots, half a tick apart at 60 Hz; every clock runs across that gap.
     renderer.tickSpan = coopState.client?.span ?? 1;
     renderer.soldierLead = coopState.client?.lead ?? 0;
     // The worker's soldier takes the mouse's look a frame late: this page's
@@ -3685,7 +3720,7 @@ function runFrame(now: number) {
       // frames don't depend on how long the software GPU took over the last.
       paused || (renderer.filmCamera && !intro) ? 0 : dt,
       !coopMode && params.has("overview"),
-      !paused ? coopState.client?.predict(game, yaw, pitch, preferredFirstPerson, accumulator * 30, now) : undefined,
+      !paused ? coopState.client?.predict(game, yaw, pitch, preferredFirstPerson, accumulator / stepSeconds(), now) : undefined,
       coopMode ? coopState.salutes : undefined,
       coopMode ? coopState.rallies : sergeantCalls(),
     );

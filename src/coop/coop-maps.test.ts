@@ -10,6 +10,7 @@ import {
   coopMapNames,
   coopSeats,
   coopSetup,
+  coopStepTicks,
   coopTeamSize,
   encodeState,
   readChange,
@@ -42,10 +43,8 @@ function clientGame(room: CoopRoom, seat: 0 | 1) {
 function world(game: Game) {
   const d = game.map.destruction!;
   return {
-    // Dug ground travels to the micrometre (src/coop/protocol.ts wireChange);
-    // a sliver under half a micrometre deep arrives as 0, not -0.
     revision: d.revision,
-    cuts: Object.fromEntries(Object.entries(d.cuts).map(([k, v]) => [k, Math.round(v * 1e6) || 0])),
+    cuts: { ...d.cuts },
     craters: d.craters.map((c) => [c.id, c.x, c.z, c.radius]),
     wire: d.wire ?? {},
     objects: Object.values(d.objects)
@@ -68,7 +67,7 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
     const map = await loadCoopMap(id);
     expect(map).toBe(battlefields.find((b) => b.id === id));
     const setup = coopSetup(id, true, true);
-    const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, map);
+    const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, map, 0, coopStepTicks);
     const g = room.game;
     expect(g.map.id).toBe(map.id);
     expect(g.teamSize).toBe(coopTeamSize(map));
@@ -88,8 +87,8 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
     // Strays fall 15-35 s apart: bring the first inside the window, for maps
     // (night raid) where the player's call can't see its mark.
     g.artillery.ambient.nextAt = Math.min(g.artillery.ambient.nextAt, g.tick + 10 * 30);
-    for (let tick = 0; tick < Number(process.env.COOP_TEST_SECONDS ?? 20) * 30; tick++) {
-      now += 1000 / 30;
+    for (let tick = 0; tick < Number(process.env.COOP_TEST_SECONDS ?? 20) * 30; tick += coopStepTicks) {
+      now += (1000 / 30) * coopStepTicks;
       // Two players; the room's other seats stay bots.
       for (const seat of coopSeats.slice(0, 2)) {
         const command = {
@@ -105,18 +104,17 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
         room.input(seat, input, now);
       }
       room.step(now);
-      if (!room.updateDue()) continue;
       packets++;
       const batch = room.takeEvents();
       events.push(...batch);
-      const { snapshot: full, wire } = room.publishSnapshot();
-      // Every soldier every tick: the screen must match the room exactly (src/coop/soldier-relay.test.ts holds far ones).
+      const { snapshot: full, wire } = room.publish();
+      // Every soldier every step: the screen must match the room exactly (src/coop/soldier-relay.test.ts holds far ones).
       const sent = encodeState(room.wireFor(wire, 0, everyTick));
       wireBytes += sent.length;
       const shown = copies.read(JSON.parse(sent));
       if (!shown) throw Error("a card or still weapon went missing");
       // Made whole again, the snapshot is the one the room would have sent in full.
-      if (packets % 10 === 0) expect(JSON.parse(encodeState(shown))).toEqual(JSON.parse(encodeState(full)));
+      if (full && packets % 10 === 0) expect(JSON.parse(encodeState(shown))).toEqual(JSON.parse(encodeState(full)));
       applyCoopSnapshot(live, shown, JSON.parse(JSON.stringify(room.localSnapshot(0))));
       const changes = JSON.parse(JSON.stringify(wireEvents(batch))).flatMap((e: Event) =>
         e.type === "destruction" ? [readChange(e.change)] : [],
@@ -143,7 +141,7 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
     }
     // A whole snapshot (sent on a join or after skipped ones) stays modest.
     expect(encodeState(room.snapshot()).length).toBeLessThan(48_000);
-    // What goes 30 times a second is only what changed: well under the whole.
+    // What goes 60 times a second is only what changed: well under the whole.
     expect(wireBytes / packets).toBeLessThan(0.7 * encodeState(room.snapshot()).length);
     expect(wireBytes / packets).toBeLessThan(14_000);
   }, 120_000);
