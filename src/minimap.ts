@@ -1,3 +1,5 @@
+import { mineLethal } from "./mine";
+import { mineMarked } from "./mine-view";
 import { closeQuartersRules, isFoundWeapon } from "./close-quarters";
 import { playArea, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
@@ -73,6 +75,7 @@ export class Minimap {
   private frameSize = 0;
   private player = document.createElement("i");
   private barrage = document.createElement("i");
+  private mine = document.createElement("i");
   private north = document.createElement("small");
   private map?: MapDefinition;
   private viewer?: Team;
@@ -89,6 +92,9 @@ export class Minimap {
     this.player.setAttribute("aria-hidden", "true");
     this.barrage.className = "minimap-barrage";
     this.barrage.setAttribute("aria-hidden", "true");
+    this.mine.className = "minimap-mine";
+    this.mine.hidden = true;
+    this.mine.setAttribute("aria-hidden", "true");
     this.north.className = "minimap-north";
     this.north.textContent = "N";
     this.north.title = "North";
@@ -139,7 +145,7 @@ export class Minimap {
       this.loose = g.ctf?.flags.map((f) => marker(`minimap-loose ${hue(g, f.team)}`, "⚑")) ?? [];
       // A gas overlay already on the plane stays there.
       const gas = Array.from(this.plane.children).filter((e) => e.classList.contains("gas-map"));
-      this.plane.replaceChildren(this.canvas, routes, ...gas, this.barrage);
+      this.plane.replaceChildren(this.canvas, routes, ...gas, this.barrage, this.mine);
       this.rotor.replaceChildren(this.plane, this.allies, this.north, ...this.flags, ...this.drops, ...this.loose);
       this.frame.replaceChildren(this.rotor, this.player);
       this.turnLabels();
@@ -208,6 +214,14 @@ export class Minimap {
     this.drawAllies(g);
     // North sits on the rim, straight "up" the unturned map.
     position(this.north, { x: this.centre.x, z: this.centre.z - radius * 2 });
+    this.mine.hidden = !mineMarked(g);
+    if (g.mine && !this.mine.hidden) {
+      const across = mineLethal(map) * 2;
+      this.mine.style.left = `${(g.mine.x / width + 0.5) * 100}%`;
+      this.mine.style.top = `${(g.mine.z / depth + 0.5) * 100}%`;
+      this.mine.style.width = `${(across / width) * 100}%`;
+      this.mine.style.height = `${(across / depth) * 100}%`;
+    }
     const band = activeBarrage(g);
     this.barrage.hidden = !band;
     if (band && g.offensive) {

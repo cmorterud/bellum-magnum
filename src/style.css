@@ -745,6 +745,8 @@ a.headquarters-link:hover { background: #3f5856; }
 /* Zero hour: the band the barrage is falling on (dashed while the guns lift). */
 .minimap-barrage { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(0deg, rgba(240, 120, 60, 0.55) 0 4px, rgba(240, 160, 80, 0.25) 4px 8px); box-shadow: 0 0 6px rgba(255, 120, 40, 0.5); pointer-events: none; }
 .minimap-barrage.waiting { background: repeating-linear-gradient(0deg, rgba(240, 160, 80, 0.45) 0 3px, transparent 3px 9px); box-shadow: none; }
+/* The ground over the mine, from the warning until it goes up. */
+.minimap-mine { position: absolute; border: 2px solid #ffb347; border-radius: 50%; background: rgba(255, 90, 40, 0.38); transform: translate(-50%, -50%); pointer-events: none; }
 /* Fixed in the middle, always pointing up: the map turns, not the arrow. */
 .minimap-player {
   position: absolute;

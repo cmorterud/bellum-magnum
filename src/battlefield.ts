@@ -573,6 +573,10 @@ export class BattlefieldFeedback {
     // A tank gun's report at the muzzle; its shell's burst is a grenadeExplosion.
     if (e.type === "tank" && e.phase === "cannon" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 320)
       this.cue(g, "tankGun", e.at, 0.5, false, true, e.id);
+    if (e.type === "mine" && e.phase === "blow" && p.hp > 0) {
+      const strength = clamp(1 - Math.hypot(p.x - e.at.x, p.z - e.at.z) / 110);
+      if (strength > 0) this.shock = { tick: g.tick, strength: Math.min(1, this.state(g.tick).muffle + strength) };
+    }
     if (e.type === "grenadeExplosion" || e.type === "artilleryImpact") {
       const artillery = e.type === "artilleryImpact";
       const distance = Math.hypot(p.x - e.at.x, p.y + 1 - e.at.y, p.z - e.at.z);

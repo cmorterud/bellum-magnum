@@ -167,6 +167,7 @@ import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
 import { aircraftAt, aircraftDrone, type Aircraft } from "./sky-life";
 import { missionAircraft, strafeAircraft, strafeRoar } from "./strafe-planes";
+import { mineHeard, mineLine, mineTremble } from "./mine-view";
 import { strafeRules } from "./strafe-path";
 import { valourOf, valourReady, valourReason, valourTiers, type ValourOrder } from "./valour";
 import { strafeNotice, ValourView } from "./app/valour-view";
@@ -456,6 +457,8 @@ let difficulty: Difficulty = (difficulties as string[]).includes(new URLSearchPa
     ? (storedDifficulty as Difficulty)
     : "regular";
 // Short text callouts from nearby friendly soldiers and enemy grenade warnings.
+// When the ground last trembled under the player, before the mine.
+let mineTrembled = 0;
 let callout = "",
   calloutUntil = 0;
 // The closing vignette and next breath of a player's bayonet charge.
@@ -2364,6 +2367,14 @@ function handle(e: Event) {
     callout = raked;
     calloutUntil = performance.now() + 3000;
   }
+  if (e.type === "mine" && e.phase === "warning") {
+    audio?.fieldTelephone("ready", 0.05);
+    mineTrembled = 0;
+  }
+  if (e.type === "mine" && e.phase === "blow") {
+    const heard = mineHeard(e.at, listener);
+    audio?.mineBlast(heard.delay, heard.level);
+  }
   const whistled = whistleNotice(game, e, listener);
   if (whistled) {
     callout = whistled;
@@ -3613,6 +3624,18 @@ function runFrame(now: number) {
       audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0, shockFrame.muffle));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
+      const mined = mineLine(game);
+      if (mined) {
+        callout = mined;
+        calloutUntil = performance.now() + 400;
+      }
+      const tremble = mineTremble(game);
+      if (tremble && now - mineTrembled > 260) {
+        if (!mineTrembled) audio?.mineTremble((game.mine!.at - game.tick) / 30, 0.5 * mineHeard({ ...game.mine!, y: 0 }, p).level);
+        mineTrembled = now;
+        // Felt the same all along both lines.
+        renderer.battle().core.shake(renderer.camera.getPosition(), tremble * 0.32);
+      }
       if (wholeTick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
       if (game.rain && wholeTick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));

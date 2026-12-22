@@ -221,3 +221,17 @@ it("pools haze over a heavily shelled stretch, within its cap, and not on low qu
   // Haze lies low over the ground.
   expect(banks.every((p) => p.y < 4)).toBe(true);
 });
+
+it("keeps a mine's column and pall in the sky through a barrage that fills the smoke pool", () => {
+  const c = core();
+  c.mine({ x: 0, y: 0, z: 0 }, 14, 7);
+  const kept = c.smoke.filter((p) => p.kept).length;
+  expect(kept).toBeGreaterThan(300);
+  for (let i = 0; i < 40; i++) {
+    c.blast({ x: 60 + i, y: 0, z: 0 }, "heavy", i);
+    run(c, 0.1);
+  }
+  expect(c.smoke.length).toBe(battleFxLimits.smoke);
+  // Every puff of the mine's that is still alive is still there.
+  expect(c.smoke.filter((p) => p.kept && p.life > 20 && p.age < p.life)).toHaveLength(16);
+});
