@@ -69,6 +69,21 @@ import { tankPanel, tankPrompt } from "../tank-hud";
 import { firesRifleGrenades } from "../rifle-grenade";
 
 // What these read and write of the page's state (src/main.ts).
+/** Both sides' scores, yours first, and the clock, as the header and the pause page show them. */
+export function matchFigures(g: Game): { ours: number; theirs: number; clock: string } {
+  const [own, enemy] = ownThenEnemy(g),
+    t = Math.ceil((g.duration - g.tick) / 30);
+  const clock = g.mission
+    ? missionClock(g)
+    : g.offensive
+      ? offensiveClock(g)
+      : `${Math.floor(t / 60)
+          .toString()
+          .padStart(2, "0")}:${(t % 60).toString().padStart(2, "0")}`;
+  // Hold the Line counts waves beaten against the men still to be beaten.
+  return g.hold ? { ours: g.hold.wave - 1, theirs: holdLeft(g), clock } : { ours: g.scores[own], theirs: g.scores[enemy], clock };
+}
+
 export interface HudHost {
   readonly artilleryNotice: string;
   readonly artilleryNoticeUntil: number;
@@ -311,21 +326,11 @@ export function hud(host: HudHost, now: number) {
   ring.classList.toggle("hidden", !ringRadius);
   if (ringRadius && ring.style.getPropertyValue("--r") !== `${ringRadius}px`) ring.style.setProperty("--r", `${ringRadius}px`);
   // Your side's score sits on the left in blue, the enemy's on the right in red.
-  const [ownSide, enemySide] = ownThenEnemy(host.game);
-  host.el("blue").textContent = String(host.game.scores[ownSide]);
-  host.el("red").textContent = String(host.game.scores[enemySide]);
-  const t = Math.ceil((host.game.duration - host.game.tick) / 30);
-  host.el("clock").textContent = `${Math.floor(t / 60)
-    .toString()
-    .padStart(2, "0")}:${(t % 60).toString().padStart(2, "0")}`;
-  if (host.training) host.el("clock").textContent = "TRAINING";
-  if (host.game.offensive) host.el("clock").textContent = offensiveClock(host.game);
-  // Hold the Line counts waves beaten against the men still to be beaten.
-  if (host.game.hold) {
-    host.el("blue").textContent = String(host.game.hold.wave - 1);
-    host.el("red").textContent = String(holdLeft(host.game));
-  }
-  if (host.game.mission) host.el("clock").textContent = missionClock(host.game);
+  const [ownSide] = ownThenEnemy(host.game),
+    figures = matchFigures(host.game);
+  host.el("blue").textContent = String(figures.ours);
+  host.el("red").textContent = String(figures.theirs);
+  host.el("clock").textContent = host.training ? "TRAINING" : figures.clock;
   host.root.classList.toggle("on-mission", !!host.game.mission);
   staged.sectors = host.game.mission
     ? missionStrip(host.game)

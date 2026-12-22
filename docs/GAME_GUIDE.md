@@ -55,9 +55,17 @@ On Ypres (by day and at night), Verdun sector, Spring Offensive and Village fron
 
 On Ypres (day and night) and Verdun sector that line runs along the side's own reserve trench instead of the open ground behind it, so soldiers come up out of cover. Each soldier stands on the trench floor, in its rear half and clear of any firing step, about 1.6 m apart along the dug stretches; a side too big for one trench fills the next one forward. The rule (`spawnsInTrenches`, `src/spawn-front.ts`) takes the rearmost of the side's own trench lines within 32 m of its spawn point. The village front's line already stands just behind its short trench stretches among the houses, and the Spring Offensive keeps its forward deployment points, so both keep their open-ground lines.
 
-Use **Redeploy** in the pause menu to die at your current position and return to your team spawn after the normal five-second delay. It adds one death without awarding a kill or changing domination team scores. In a domination match's final phase it spends a reinforcement like any other respawn, and it is unavailable once your team has none left.
+**Escape** opens the pause page. **Resume** (or Escape again), the music and the ways out stay on the left; the tabs are:
 
-Use **Select map** in the pause menu to leave the current match and open another battlefield’s start screen. The results screen also offers map choices. Your selected camera view carries over.
+- **Battle**: the score, your side's orders, every flag, your own figures and both sides' scoreboard.
+- **Squad** (co-op) or **Players** (public battle): who is in and how they are doing, an invite link that brings a friend into the running battle, and in a public battle a way to report a player.
+- **Kit**: the kit for your next life.
+- **Settings**: sound, mouse, picture and the keys as you have them. *Change keys and more settings* opens the full Controls panel.
+- **Change battle** (solo): bot difficulty, tanks and rain for this battlefield, and the other battlefields. Picking one ends this battle.
+
+A solo battle stands still while the page is open. An online battle goes on: the page keeps itself up to date and turns red when your soldier is being hit.
+
+**Redeploy** (solo) makes you die at your current position and return to your team spawn after a few seconds. It adds one death without awarding a kill or changing domination team scores. In a domination match's final phase it spends a reinforcement like any other respawn, and it is unavailable once your team has none left. **Restart battle** and **Leave** ask you to press again before they end anything.
 
 GitHub Actions runs `npm ci`, `npm run check -- --maxWorkers=1` (TypeScript and tests), and `npm run build` on every push to `main`. The [Build and test workflow](../.github/workflows/ci.yml) uses Node.js 26 on Ubuntu with npm caching. It can also be started manually from the repository's Actions tab.
 

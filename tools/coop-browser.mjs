@@ -841,7 +841,8 @@ try {
     // the room plays on for the rest.
     await press(third, "Escape");
     await waitFor("the third player's pause menu", () => third.evaluate("Boolean(document.querySelector('#leave-room'))"));
-    await third.evaluate("document.querySelector('#leave-room').click()");
+    // Asked twice: the first press says what it costs.
+    await third.evaluate("document.querySelector('#leave-room').click(); document.querySelector('#leave-room').click()");
     await waitFor(
       "the third seat emptied on the others' screens",
       async () => {

@@ -1,34 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { readClientMessage, squadLeader } from "./protocol";
-import { squadRosterHTML } from "./squad-roster";
+import { squadCode } from "./squads";
 
-describe("squad roster", () => {
-  it("lists every seated player, marks you and the leader", () => {
-    const html = squadRosterHTML(2, [false, true, true, false], [false, true, true, false], [false, true, false, false]);
-    expect(html).toContain("2 of 4</span> in");
-    expect(html.match(/Open place/g)).toHaveLength(2);
-    const rows = [...html.matchAll(/<li[^>]*data-seat="(\d)">(.*?)<\/li>/g)].map((m) => [
-      m[1],
-      m[2]
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim(),
-    ]);
-    expect(rows).toEqual([
-      ["1", "Player 2 squad leader ready"],
-      ["2", "Player 3 you choosing"],
-    ]);
-  });
-  it("names the squad so players can compare", async () => {
-    const { squadCode } = await import("./squads");
+describe("squads", () => {
+  it("names the squad so players can compare", () => {
     expect(squadCode("sq-abcdefghjkmn")).toBe("ABCD-EFGH-JKMN");
     expect(squadCode("review-1")).toBeUndefined();
-    expect(squadRosterHTML(0, [true, false, false, false], [true, false, false, false], undefined, "ABCD-EFGH-JKMN")).toContain(
-      "ABCD-EFGH-JKMN",
-    );
-  });
-  it("shows a dropped player as reconnecting", () => {
-    expect(squadRosterHTML(0, [true, true, false, false], [true, false, false, false])).toMatch(/Player 2.*reconnecting/);
   });
   it("leads from the lowest seat with a player", () => {
     expect(squadLeader([false, false, true, true])).toBe(2);
