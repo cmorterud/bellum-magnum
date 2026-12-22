@@ -27,6 +27,7 @@
     "check": "tsc --noEmit && vitest run",
     "check:deps": "depcruise src worker examples --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json --output-type err-long",
     "check:map-ids": "node tools/check-map-ids.mjs",
+    "check:file-size": "node tools/check-file-size.mjs",
     "test:pages": "node --test \"tools/**/*.test.mjs\"",
     "coverage": "vitest run --coverage",
     "test:coop-browser": "node tools/coop-browser.mjs",

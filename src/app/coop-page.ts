@@ -1,0 +1,252 @@
+// The page's side of a co-op room: setup, muster, invites, reports and net profiles.
+import { CoopHud } from "../coop/hud";
+import { NetProfileRecorder, downloadNetProfile } from "../coop/net-profile";
+import {
+  type CoopSetup,
+  coopProtocol,
+  battleSetup,
+  type CoopMapId,
+  coopSetup,
+  type CoopMode,
+  coopTeamSize,
+  coopMapIds,
+} from "../coop/protocol";
+import { coopState } from "./coop-state";
+import { FrameProfile } from "../engine/render/frame-profile";
+import { battlePerformance } from "../engine/battle-performance";
+import { buildVersionLabel } from "../build-version";
+import type { Difficulty } from "../sim-types";
+import { fieldById } from "../site/catalogue";
+import { raiseCover } from "../loading-cover";
+import { coverCard } from "../site/card";
+import { missionReturn } from "./mission-view";
+import { ownThenEnemy } from "../team-colors";
+import { factions, factionFor } from "../loadouts";
+import { holdHeadline, holdSummary } from "../hold-hud";
+import { musterHTML, type MusterMap, type MusterView } from "../coop/muster";
+import { honoursHTML } from "../round-honours-ui";
+import { casualtyReturn } from "../soldier-record";
+import { isSquadRoom } from "../coop/squads";
+import { saveStore } from "../save-store";
+import { ctfOnly, supportsCtf } from "../ctf";
+import { supportsMission, missionOf } from "../missions/scripts";
+import { missionBriefs } from "../missions/brief";
+import { supportsTanks } from "../tanks";
+import { supportsRain } from "../weather";
+import { publicAsset } from "../public-assets";
+import { el, columns } from "./page-shell";
+import { coopMode, drawingOff, perfAlwaysOn, battleMode, params, netProfileAuto, coopRoom, squadOpenKey } from "./params";
+import { map, pageCoopMode, headquarters, coopMapFor } from "./page-map";
+import { activeQuality } from "./graphics-choice";
+import { renderer, started, game, setPaused, onlineHonours } from "./battle-state";
+import { playerSide, pageVersus, serviceEntry, holdRunReport, keepSection, lives, table } from "./soldier";
+import { tanksOn, rainOn, difficulty, addLoadoutChoice, chosenLoadout } from "./kit-choice";
+import { page } from "./page";
+
+export const coopHud = coopMode ? new CoopHud(el("hud"), columns) : undefined;
+// The players this page reported in a public battle this visit.
+export const coopReported = new Set<number>();
+export let netProfile: NetProfileRecorder | undefined;
+export let coopRoomSetup: CoopSetup | undefined,
+  coopRoomTeamSize = 0;
+export const setCoopRoomSetup = (value: typeof coopRoomSetup) => (coopRoomSetup = value);
+export const setCoopRoomTeamSize = (value: typeof coopRoomTeamSize) => (coopRoomTeamSize = value);
+export function startNetProfile() {
+  if (!coopState.client || !renderer || netProfile?.recording) return;
+  netProfile ??= new NetProfileRecorder(new FrameProfile(renderer.app, () => (started ? game.tick : 0)));
+  battlePerformance.enabled = true;
+  battlePerformance.reset();
+  netProfile.start();
+  coopState.client.probe = netProfile;
+  coopHud?.recording(0);
+}
+export function saveNetProfile(reason: string) {
+  if (!netProfile?.recording) return;
+  netProfile.mark(reason);
+  if (coopState.client) coopState.client.probe = undefined;
+  const seat = coopState.client?.seat ?? (started ? game.localPlayerId : 0);
+  const file = netProfile.finish(
+    {
+      build: buildVersionLabel(),
+      protocol: coopProtocol,
+      seat: seat === 1 ? 1 : 0,
+      setup: coopRoomSetup ?? pageCoopSetup(),
+      teamSize: coopRoomTeamSize,
+      quality: drawingOff ? `${activeQuality()} (drawing off)` : activeQuality(),
+    },
+    battlePerformance.summary(),
+  );
+  battlePerformance.enabled = perfAlwaysOn;
+  coopHud?.recording(undefined);
+  downloadNetProfile(file).then(
+    (name) => coopHud?.recordingNote(`Profile saved to your downloads: ${name}`),
+    (error) => coopHud?.recordingNote(`The profile could not be saved: ${error}`),
+  );
+}
+// An invite opened without the battlefield and side (an older link), or with
+// others, follows the room as soon as the briefing shows, before anyone picks
+// a kit. A refused join that names the room's setup does the same (joinCoop).
+export let followedRoom = false;
+export const setFollowedRoom = (value: typeof followedRoom) => (followedRoom = value);
+// A room that already has soldiers fights at the difficulty its first one chose.
+export let coopRoomDifficulty: Difficulty | undefined;
+export const setCoopRoomDifficulty = (value: typeof coopRoomDifficulty) => (coopRoomDifficulty = value);
+/** The setup this page joins with: its briefing's choices, or a public battle's own. */
+export function pageCoopSetup(): CoopSetup {
+  return battleMode
+    ? battleSetup(map.id as CoopMapId, playerSide())
+    : coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode, pageVersus);
+}
+export function openCoopSetup(mapId: string, side: "blue" | "red", message: string, mode: CoopMode = "map", versus = false) {
+  const status = document.getElementById("coop-status");
+  if (status) status.textContent = message;
+  const next = new URLSearchParams(params);
+  next.set("map", mapId);
+  next.set("side", side);
+  if (mode === "map") next.delete("mode");
+  else next.set("mode", mode);
+  if (versus) next.set("versus", "1");
+  else next.delete("versus");
+  leaveFor(next, "Joining your squad at", true);
+}
+// Another battlefield is another page (this file's state is one battle's).
+// The loading cover goes up first and the next page raises it again at once,
+// so the click shows a loading screen, never a frozen or blank page.
+export function leaveFor(query: URLSearchParams, eyebrow: string, replace = false) {
+  const field = fieldById(query.get("map"));
+  if (field) raiseCover(coverCard(eyebrow, field));
+  const go = () => (replace ? location.replace(`?${query}`) : location.assign(`?${query}`));
+  requestAnimationFrame(() => setTimeout(go));
+}
+export function showCoopDebrief() {
+  if (netProfileAuto) saveNetProfile("final whistle");
+  setPaused(true);
+  page.clear();
+  document.exitPointerLock();
+  const result = game.winner === "draw" ? "Draw" : game.winner === game.localPlayer.team ? "Victory" : "Defeat";
+  const entry = serviceEntry(result);
+  const told = game.mission && missionReturn(game);
+  const score = `${ownThenEnemy(game)
+    .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
+    .join(" / ")}`;
+  // The muster leads, so who's ready and what's next read first; the
+  // round's returns and scoreboard follow.
+  page.menu(
+    told?.title ?? (game.hold ? holdHeadline(game) : result),
+    told?.subtitle ?? `Operation complete · ${game.hold ? holdSummary(game) : score}`,
+    told ? "Ready to go again" : "Ready for rematch",
+    () => {},
+    musterHTML("coop-rematch-status") +
+      (told?.html ?? holdRunReport()) +
+      (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
+      keepSection() +
+      entry +
+      (lives.length ? casualtyReturn(game, lives) : "") +
+      table(),
+  );
+  addLoadoutChoice(chosenLoadout, "Choose your kit for the next round");
+  el("coop-muster").after(el("kit-slot"));
+  el("coop-rematch-status").textContent = "Waiting for the rematch lobby…";
+  (el("primary") as HTMLButtonElement).disabled = true;
+  bindMuster();
+}
+// The invite brings a friend to this squad or battle: its battlefield, side and mode.
+export function inviteLink(setup: CoopSetup | undefined) {
+  const invite = new URL(location.origin);
+  invite.pathname = location.pathname;
+  invite.searchParams.set("coop", coopRoom!);
+  invite.searchParams.set("map", setup?.map ?? map.id);
+  invite.searchParams.set("side", setup?.side ?? playerSide());
+  if (setup && setup.mode !== "map") invite.searchParams.set("mode", setup.mode);
+  if (setup?.versus) invite.searchParams.set("versus", "1");
+  // A squad's invite opens the co-op page, which says who is asking and lets
+  // the friend pick a kit; other rooms are joined on the spot.
+  if (!isSquadRoom(coopRoom!)) invite.searchParams.set("join", "1");
+  return invite.href;
+}
+export function bindMuster() {
+  const leave = document.createElement("button");
+  leave.className = "secondary";
+  leave.id = "leave-room";
+  leave.textContent = "Leave squad";
+  el("coop-muster").append(leave);
+  leave.onclick = () => {
+    coopState.client?.leave();
+    location.assign(headquarters());
+  };
+  const copy = el("muster-invite") as HTMLButtonElement,
+    field = el("muster-invite-url") as HTMLInputElement,
+    said = el("muster-invite-status");
+  copy.onclick = async () => {
+    field.value = inviteLink(musterLast?.setup);
+    try {
+      await navigator.clipboard.writeText(field.value);
+      field.hidden = true;
+      said.textContent = "Invite link copied.";
+    } catch {
+      field.hidden = false;
+      field.focus();
+      field.select();
+      said.textContent = "Copy the selected link to share it.";
+    }
+  };
+  const listed = el("muster-listed") as HTMLInputElement;
+  listed.closest("label")!.hidden = !isSquadRoom(coopRoom!);
+  listed.onchange = () => {
+    try {
+      saveStore.setItem(squadOpenKey, listed.checked ? "1" : "0");
+    } catch {
+      /* this visit only */
+    }
+    coopState.client?.list(listed.checked);
+  };
+}
+// The modes a battlefield plays in co-op, its own first (src/ctf-hud.ts modeChoice offers the same).
+function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
+  const battlefield = coopMapFor(mapId)!;
+  if (ctfOnly(battlefield)) return [{ id: "map" as const, label: "Capture the flag" }];
+  return [
+    { id: "map" as const, label: battlefield.offensive ? "Attack and defend" : "Domination" },
+    ...(battlefield.offensive ? [{ id: "domination" as const, label: "Domination" }] : []),
+    ...(supportsMission(battlefield) ? [{ id: "mission" as const, label: `Mission: ${missionBriefs[missionOf(battlefield)!].name}` }] : []),
+    ...(supportsCtf(battlefield) ? [{ id: "ctf" as const, label: "Capture the flag" }] : []),
+  ];
+}
+let musterMapList: MusterMap[] | undefined;
+export const musterMaps = () =>
+  (musterMapList ??= coopFields().map((m) => {
+    const battlefield = coopMapFor(m.id)!;
+    return { ...m, size: coopTeamSize(battlefield), tanks: supportsTanks(battlefield), rain: supportsRain(battlefield) };
+  }));
+export let musterLast: MusterView | undefined,
+  nextPicking = false;
+export const setMusterLast = (value: typeof musterLast) => (musterLast = value);
+export const setNextPicking = (value: typeof nextPicking) => (nextPicking = value);
+// Every battlefield co-op fights on, with each side's army, for the leader's
+// choice of the next match.
+function coopFields(): Omit<MusterMap, "size" | "tanks" | "rain">[] {
+  return coopMapIds.flatMap((id) => {
+    const battlefield = coopMapFor(id);
+    return battlefield
+      ? [
+          {
+            id,
+            name: battlefield.name,
+            preview: publicAsset(`previews/${id}.jpg`),
+            modes: coopModesFor(id),
+            sides: { blue: factions[factionFor(battlefield, "blue")].name, red: factions[factionFor(battlefield, "red")].name },
+          },
+        ]
+      : [];
+  });
+}
+// "Open squad": the room goes on the co-op page's list. Remembered per browser.
+export function squadOpen() {
+  try {
+    return saveStore.getItem(squadOpenKey) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+Object.assign(page, { leaveFor });

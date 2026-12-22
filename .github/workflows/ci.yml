@@ -242,6 +242,9 @@ jobs:
       - name: Check shared code asks map traits, not map ids
         run: npm run check:map-ids
 
+      - name: Check no source file outgrows its limit
+        run: npm run check:file-size
+
       - name: Build production game
         env:
           # The corner version label: the PR's own head commit, not the merge commit.
@@ -785,6 +788,17 @@ jobs:
             sleep $((attempt * 20))
           done
           exit 1
+      # Cloudflare takes some seconds to have the new files everywhere. The live
+      # tests start once every one of them answers with this build's bytes.
+      - name: Wait until the new files are live
+        if: steps.context.outputs.publish == 'true'
+        env:
+          REVIEW_BASE_URL: ${{ steps.context.outputs.url }}
+          EXPECTED_HEAD_SHA: ${{ steps.context.outputs.head }}
+          EXPECTED_PR_NUMBER: ""
+          EXPECTED_CI_RUN: ${{ steps.context.outputs.run }}
+          EXPECTED_CI_ATTEMPT: ${{ steps.context.outputs.attempt }}
+        run: node tools/pages-preview.mjs verify
       - name: Check the live Worker refuses strangers
         if: steps.context.outputs.publish == 'true'
         env:

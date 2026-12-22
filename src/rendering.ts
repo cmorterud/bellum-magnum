@@ -425,7 +425,7 @@ export class Renderer {
   // The player's own death, seen from the eye (src/death-sequence.ts): this
   // frame's screen and sound values for the page, null while alive.
   deathFrame: DeathFrame | null = null;
-  // Off with `?deathcam=0` or Reduce motion and flashes (main.ts sets it).
+  // Off with `?deathcam=0` or Reduce motion and flashes (src/app/frame.ts sets it).
   deathSequenceOn = deathSequenceEnabled();
   // Where the living eye last was, for the fall to start from.
   livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; roll?: number; ground: number };
