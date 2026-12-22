@@ -381,6 +381,22 @@ describe("Eye in the Sky", () => {
     expect(g.mission).toMatchObject({ result: "failed", reason: "They shot the aeroplane down" });
   });
 
+  it("carries him along evenly at 60 Hz, and answers his trigger", () => {
+    const g = run(spring, [0], "regular", true, 0.5),
+      p = g.players[0];
+    step(g, 60);
+    for (let i = 0; i < 20; i++) {
+      const before = { x: p.x, z: p.z };
+      step(g, 1);
+      expect(dist(p, before)).toBeGreaterThan(0.2);
+      expect(dist(p, before)).toBeLessThan(0.36);
+    }
+    // Pressed on the half step alone, it still fires on the whole one.
+    if (!Number.isInteger(g.tick)) step(g, 1);
+    const shots = [...step(g, 1, { fire: true }), ...step(g, 1)].filter((e) => e.type === "fire" && e.actor === 0);
+    expect(shots.length).toBeGreaterThan(0);
+  });
+
   it("drops its bombs one at a time until they are gone", () => {
     const g = run(spring);
     const thrown = step(g, eyeRules.bombEvery * (eyeRules.bombs + 3), { grenade: true }).filter(
