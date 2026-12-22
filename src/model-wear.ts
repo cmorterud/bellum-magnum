@@ -41,6 +41,18 @@ export function modelWear(map: Pick<MapDefinition, "id">): ModelWear {
   };
 }
 
+/** The poster's dye for cloth, for every shader that draws some: uniforms here, cloaks in cloak-shader.ts. */
+export const printClothPS = `uniform float wearPrint;
+// Printed as a poster (src/print-inks.ts), a man stands clear of the land he is
+// on: his army's cloth in its own strong hue, field grey as slate blue, and a
+// shade darker than the ground.
+vec3 printCloth(vec3 c) {
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  float grey = smoothstep(-0.02, 0.06, (c.g - c.r) / max(l, 0.001)) * step(c.b, c.g * 1.1);
+  vec3 hue = mix(l + (c - l) * 1.5, l * vec3(0.66, 1.02, 1.32), grey);
+  return mix(c, max(hue, vec3(0.0)) * 0.88, wearPrint);
+}`;
+
 /**
  * The engine's diffuse chunk plus wear. The atlas alpha is 1 - grime; dust
  * follows the vertex normal (world space, so a soldier lying down loses it
@@ -51,16 +63,7 @@ uniform vec3 material_diffuse;
 uniform vec3 wearSoil;
 uniform vec3 wearDust;
 uniform vec2 wearAmount;
-uniform float wearPrint;
-// Printed as a poster (src/print-inks.ts), a man stands clear of the land he is
-// on: his army's cloth in its own strong hue, field grey as slate blue, and a
-// shade darker than the ground.
-vec3 printCloth(vec3 c) {
-  float l = dot(c, vec3(0.299, 0.587, 0.114));
-  float grey = smoothstep(-0.02, 0.06, (c.g - c.r) / max(l, 0.001)) * step(c.b, c.g * 1.1);
-  vec3 hue = mix(l + (c - l) * 1.5, l * vec3(0.66, 1.02, 1.32), grey);
-  return mix(c, max(hue, vec3(0.0)) * 0.88, wearPrint);
-}
+${printClothPS}
 void getAlbedo() {
   dAlbedo = material_diffuse.rgb;
   float grime = 0.0;

@@ -1,6 +1,7 @@
 // The cloak's shader: bends one shared cloth along each wearer's strings
 // (src/cloak-motion.ts), and lays weave, seams, wear and the map's mud on it.
 import { cloakChain } from "./cloak-motion";
+import { printClothPS } from "./model-wear";
 
 /** Floats an instance takes: nine vec4s, laid out as below. */
 export const cloakStride = 36;
@@ -116,6 +117,7 @@ uniform vec3 wearDust;
 uniform vec2 wearAmount;
 uniform float cloakWet;
 varying vec4 vCloak;
+${printClothPS}
 void getAlbedo() {
   vec4 kind = vVertexColor;
   float weave = 1.0, broad = 0.5;
@@ -129,6 +131,7 @@ void getAlbedo() {
   // Sun and rain have faded the shoulders and the ridges of the folds.
   float faded = smoothstep(0.6, -0.8, vCloak.x) * 0.16 + (broad - 0.5) * 0.42;
   dye *= 1.0 + faded;
+  if (wearPrint > 0.0) dye = printCloth(dye);
   float patchOn = 1.0 - smoothstep(0.1, 0.2, abs(kind.a - 0.5));
   dye = mix(dye, (vCloak.w > 0.5 ? cloakBlue : cloakRed) * (0.72 + broad * 0.4), patchOn);
   float cloth = smoothstep(0.1, 0.3, kind.a);
@@ -137,7 +140,8 @@ void getAlbedo() {
   float seam = smoothstep(0.62, 0.74, edge) * (1.0 - smoothstep(0.86, 0.97, edge)) * (1.0 - patchOn);
   float rim = 1.0 - smoothstep(0.0, 0.3, edge);
   dye *= 1.0 + rim * 0.28 - seam * 0.36;
-  dAlbedo = dye * weave * (0.35 + 0.65 * kind.r);
+  // Lightness picks a poster's ink, so there the folds are cut deeper and the weave goes.
+  dAlbedo = dye * mix(weave * (0.35 + 0.65 * kind.r), 0.12 + 0.98 * smoothstep(0.3, 1.0, kind.r), wearPrint);
   // Mud climbs from the hem in splashes, darkest where it is still wet.
   float reach = kind.g + (broad - 0.5) * 0.9;
   float mud = smoothstep(0.5, 1.0, reach) * wearAmount.x * vCloak.z;
