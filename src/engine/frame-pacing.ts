@@ -36,18 +36,37 @@ export const pacingRules = {
   slowerDisplayWindows: 3,
 };
 
-// Whether nearly all of these intervals are whole refreshes of a display.
+// Whether these intervals are whole refreshes of a display. The timestamps of
+// single frames wobble (by up to 0.8 ms on an M3 at 144 Hz, 2026-12-22), but a
+// long one is followed by a short one, so their average is exact. That is what
+// tells 144 Hz drawn at every second refresh (13.9 ms) from 75 Hz (13.3 ms).
 const onGrid = (gaps: number[], refresh: number) => {
-  const off = gaps.filter((g) => g < refresh / 2 || Math.abs(g - refresh * Math.round(g / refresh)) > 0.4);
-  return off.length <= gaps.length * 0.1;
+  const wobble = Math.min(1.2, refresh * 0.2);
+  let time = 0,
+    refreshes = 0,
+    off = 0;
+  for (const g of gaps) {
+    const n = Math.round(g / refresh);
+    if (n < 1 || Math.abs(g - refresh * n) > wobble) off++;
+    else {
+      time += g;
+      refreshes += n;
+    }
+  }
+  return off <= gaps.length * 0.1 && Math.abs(time / refreshes / refresh - 1) < 0.01;
 };
 
 // The display's refresh interval from a window of frame intervals: the longest
 // that they are all multiples of, so a machine too slow to make a single
-// refresh still tells. Where a browser rounds its timestamps: the fastest tenth.
-export function displayRefresh(gaps: number[]) {
+// refresh still tells. Undefined where none fits.
+function fittingRefresh(gaps: number[]) {
   for (const hz of [...displayRates].sort((a, b) => a - b)) if (onGrid(gaps, 1000 / hz)) return 1000 / hz;
-  return snapRefresh([...gaps].sort((a, b) => a - b)[Math.floor(gaps.length * 0.1)]);
+  return undefined;
+}
+
+// The same, guessed from the fastest tenth where no rate fits.
+export function displayRefresh(gaps: number[]) {
+  return fittingRefresh(gaps) ?? snapRefresh([...gaps].sort((a, b) => a - b)[Math.floor(gaps.length * 0.1)]);
 }
 
 export type Room = { less: boolean; more: boolean };
@@ -59,6 +78,8 @@ export class FramePacer {
   // Refreshes per frame.
   every = 1;
   private refresh?: number;
+  // Whether that came from intervals that fit it, not from a guess.
+  private fitted = false;
   private asked?: number;
   private drawn?: number;
   private gaps: number[] = [];
@@ -138,10 +159,18 @@ export class FramePacer {
     const gaps = this.gaps;
     this.gaps = [];
     // Skipped refreshes look like a slower display that divides this one.
-    if (this.refresh && onGrid(gaps, this.refresh)) this.longer = 0;
-    else {
-      const seen = displayRefresh(gaps);
-      if (!this.refresh || seen < this.refresh || ++this.longer >= this.rules.slowerDisplayWindows) this.show(seen);
+    if (this.refresh && onGrid(gaps, this.refresh)) {
+      this.longer = 0;
+      this.fitted = true;
+      return;
+    }
+    const fit = fittingRefresh(gaps);
+    // A guess never replaces a rate that has fitted.
+    if (!fit && this.fitted) return;
+    const seen = fit ?? displayRefresh(gaps);
+    if (!this.refresh || seen < this.refresh || (fit && !this.fitted) || ++this.longer >= this.rules.slowerDisplayWindows) {
+      this.fitted = !!fit;
+      if (seen !== this.refresh) this.show(seen);
     }
   }
   private show(refresh: number) {
