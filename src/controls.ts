@@ -54,9 +54,10 @@ export interface ControlSettings {
   toggleAim: boolean;
   /** Shells, enemy fire and near misses shown as markers round the crosshair (src/sound-cues.ts). */
   soundCues: boolean;
-  /** Levels under the battlefield volume, 0..1: the fighting, and weather/wind/the distant front. */
+  /** Levels under the battlefield volume, 0..1: the fighting, weather/wind/the distant front, and the score (src/battle-music.ts). */
   battleVolume: number;
   ambienceVolume: number;
+  musicVolume: number;
 }
 export const lookSpeedRange = { min: 0.25, max: 3, step: 0.05 } as const;
 export const hudScales = [1, 1.25, 1.5] as const;
@@ -114,6 +115,7 @@ export function freshControls(): ControlSettings {
     soundCues: false,
     battleVolume: 1,
     ambienceVolume: 1,
+    musicVolume: 0.7,
   };
 }
 export function loadControls(storage?: Pick<Storage, "getItem">): ControlSettings {
@@ -132,7 +134,7 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
     if (typeof saved.invertY === "boolean") settings.invertY = saved.invertY;
     if (typeof saved.toggleAim === "boolean") settings.toggleAim = saved.toggleAim;
     if (typeof saved.soundCues === "boolean") settings.soundCues = saved.soundCues;
-    for (const key of ["battleVolume", "ambienceVolume"] as const)
+    for (const key of ["battleVolume", "ambienceVolume", "musicVolume"] as const)
       if (typeof saved[key] === "number" && saved[key] >= 0 && saved[key] <= 1) settings[key] = saved[key];
     const bindings = saved.bindings ? { ...saved.bindings } : undefined;
     // Actions added since a layout was saved take their default key, or the

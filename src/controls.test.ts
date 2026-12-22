@@ -119,12 +119,20 @@ it("keeps the HUD text size and reduce motion choices, and follows the system un
 it("keeps the mouse, sound cue and mix choices and drops values out of range", () => {
   const settings = freshControls();
   expect([settings.lookSpeed, settings.invertY, settings.toggleAim, settings.soundCues]).toEqual([1, false, false, false]);
-  Object.assign(settings, { lookSpeed: 1.6, invertY: true, toggleAim: true, soundCues: true, battleVolume: 0.4, ambienceVolume: 0 });
+  Object.assign(settings, {
+    lookSpeed: 1.6,
+    invertY: true,
+    toggleAim: true,
+    soundCues: true,
+    battleVolume: 0.4,
+    ambienceVolume: 0,
+    musicVolume: 0.2,
+  });
   let data = "";
   saveControls(settings, { setItem: (_, v) => (data = v) });
   expect(loadControls({ getItem: () => data })).toEqual(settings);
-  const odd = loadControls({ getItem: () => JSON.stringify({ lookSpeed: 50, battleVolume: -1, ambienceVolume: 7 }) });
-  expect([odd.lookSpeed, odd.battleVolume, odd.ambienceVolume]).toEqual([1, 1, 1]);
+  const odd = loadControls({ getItem: () => JSON.stringify({ lookSpeed: 50, battleVolume: -1, ambienceVolume: 7, musicVolume: 3 }) });
+  expect([odd.lookSpeed, odd.battleVolume, odd.ambienceVolume, odd.musicVolume]).toEqual([1, 1, 1, 0.7]);
 });
 
 it("gives the field glasses their own key in a layout saved before they had one", () => {
