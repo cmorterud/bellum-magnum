@@ -1,12 +1,13 @@
 import { angleDelta } from "./awareness";
 import { combatRules, type DeathReport } from "./combat-history";
-import { soldierName } from "./soldier-names";
+import { shownName } from "./soldier-names";
 import type { Game } from "./simulation";
 import type { Event, Team } from "./sim-types";
 import type { V3 } from "./engine/vec";
 import { reinforcementCountdown } from "./reinforcement-hud";
+import { DeathRecap } from "./death-recap";
 import { hue } from "./team-colors";
-import { weaponStats } from "./weapon-stats";
+import { weaponStats, type HitZone } from "./weapon-stats";
 
 // A marksman's kill tells him how far and where: "HEADSHOT · 214 m".
 const longShot = (weapon: string | undefined) => {
@@ -28,16 +29,25 @@ const killFeedTicks = 6 * 30,
 type FeedSoldier = { name: string; team: Team };
 type FeedDeath = { tick: number; victim: FeedSoldier; killer?: FeedSoldier; cause?: string };
 
+// Where the last round of a killing fight struck.
+const zoneText: Record<HitZone, string> = {
+  head: "hit in the head",
+  chest: "hit in the chest",
+  stomach: "hit in the stomach",
+  arms: "hit in the arm",
+  legs: "hit in the leg",
+};
+// recap: trusted markup under the damage line (src/death-recap.ts).
 // head: trusted markup at the top of the card (the casualty note).
 // The countdown line's text, kept apart from the card so the page can update it
 // without rebuilding the card (which re-reads it to screen readers).
 export const deathCountdownText = (seconds: number, countdown?: string) =>
   countdown ?? `Redeploying in ${Math.max(0, seconds).toFixed(1)}s`;
 // `countdown` null leaves the countdown line empty for the page to fill (CombatFeedback.parts).
-export function deathCard(report: DeathReport, seconds: number, countdown?: string | null, extra = "", head = "") {
+export function deathCard(report: DeathReport, seconds: number, countdown?: string | null, extra = "", head = "", recap = "") {
   const voluntary = report.kind === "redeploy",
     blast = report.kind === "grenade" || report.kind === "artillery";
-  return `<section class="death-card" aria-label="Death report">${head}<small>${voluntary ? "REDEPLOYING" : "KILLED BY"}</small><h2>${escape(report.sourceName)}</h2>${voluntary ? "" : `<p>${escape(report.weapon)}${report.distance !== undefined ? ` · ${blast ? "BLAST" : "DISTANCE"} ${Math.round(report.distance)} m` : ""}</p><div class="death-damage">${damageText(report.damage)} damage · ${report.hits} ${report.hits === 1 ? "hit" : "hits"} from this attacker</div>`}<div class="death-countdown">${countdown === null ? "" : escape(deathCountdownText(seconds, countdown))}</div>${!voluntary && report.from ? `<small>${blast ? "IMPACT LOCATION" : "LAST ATTACK DIRECTION"}</small>` : ""}${extra}</section>`;
+  return `<section class="death-card" aria-label="Death report">${head}<small>${voluntary ? "REDEPLOYING" : "KILLED BY"}</small><h2>${escape(report.sourceName)}</h2>${voluntary ? "" : `<p>${escape(report.weapon)}${report.distance !== undefined ? ` · ${blast ? "BLAST" : "DISTANCE"} ${Math.round(report.distance)} m` : ""}</p><div class="death-damage">${damageText(report.damage)} damage · ${report.hits} ${report.hits === 1 ? "hit" : "hits"} from this attacker${report.zone ? ` · ${zoneText[report.zone]}` : ""}</div>${recap}`}<div class="death-countdown">${countdown === null ? "" : escape(deathCountdownText(seconds, countdown))}</div>${extra}</section>`;
 }
 
 // All directions and camera targets are frozen from real damage events. The
@@ -50,7 +60,9 @@ export class CombatFeedback {
   private deathMarker?: { at: V3; expires: number };
   private viewReport?: DeathReport;
   private clearView = false;
+  readonly recap = new DeathRecap();
   reset() {
+    this.recap.reset();
     this.arcs = [];
     this.notices = [];
     this.deaths = [];
@@ -59,6 +71,7 @@ export class CombatFeedback {
     this.viewReport = undefined;
   }
   event(g: Game, e: Event) {
+    this.recap.event(g, e);
     if (e.type === "damage" && e.actor === g.localPlayerId && e.from && e.at && (e.amount ?? 0) > 0 && e.kind !== "redeploy") {
       const dx = e.from.x - e.at.x,
         dz = e.from.z - e.at.z;
@@ -81,11 +94,11 @@ export class CombatFeedback {
       const victim = g.players[e.actor],
         killer = e.killer === undefined ? undefined : g.players[e.killer];
       if (victim) {
-        const name = soldierName(victim, g.map);
+        const name = shownName(g, victim);
         this.deaths.push({
           tick: e.tick,
           victim: { name, team: victim.team },
-          killer: killer && { name: soldierName(killer, g.map), team: killer.team },
+          killer: killer && { name: shownName(g, killer), team: killer.team },
           cause: e.report?.weapon,
         });
         this.deaths = this.deaths.slice(-4);
@@ -103,7 +116,7 @@ export class CombatFeedback {
     // Wounding an enemy who goes down, or seeing a comrade patch you up.
     if (e.type === "downed" && e.source === g.localPlayerId && e.actor !== g.localPlayerId) {
       const victim = g.players[e.actor];
-      this.notices.push({ tick: e.tick, text: `WOUNDED${victim ? ` · ${soldierName(victim, g.map)}` : ""} · DOWN` });
+      this.notices.push({ tick: e.tick, text: `WOUNDED${victim ? ` · ${shownName(g, victim)}` : ""} · DOWN` });
       this.notices = this.notices.slice(-3);
     }
     if (e.type === "revived" && (e.actor === g.localPlayerId || e.rescuer === g.localPlayerId)) {
@@ -112,8 +125,8 @@ export class CombatFeedback {
         tick: e.tick,
         text:
           e.actor === g.localPlayerId
-            ? `BANDAGED BY ${other ? soldierName(other, g.map) : "A COMRADE"}`
-            : `YOU SAVED ${other ? soldierName(other, g.map) : "A COMRADE"} · NO REINFORCEMENT LOST`,
+            ? `BANDAGED BY ${other ? shownName(g, other) : "A COMRADE"}`
+            : `YOU SAVED ${other ? shownName(g, other) : "A COMRADE"} · NO REINFORCEMENT LOST`,
       });
       this.notices = this.notices.slice(-3);
     }
@@ -126,7 +139,7 @@ export class CombatFeedback {
       const victim = g.players.find((p) => p.id === e.target);
       this.notices.push({
         tick: e.tick,
-        text: `ASSIST · ${damageText(e.damage)} DAMAGE${victim ? ` · ${soldierName(victim, g.map)}` : ""}`,
+        text: `ASSIST · ${damageText(e.damage)} DAMAGE${victim ? ` · ${shownName(g, victim)}` : ""}`,
       });
       this.notices = this.notices.slice(-3);
     }
@@ -173,6 +186,15 @@ export class CombatFeedback {
       zoom: this.clearView ? blend : 0,
     };
   }
+  // An online battle's reports are written on the server, which has no "you":
+  // the killer is named as every other line on this screen names them.
+  private named(g: Game, report: DeathReport): DeathReport {
+    const killer =
+      ["redeploy", "fall"].includes(report.kind) || report.source === g.localPlayerId
+        ? undefined
+        : g.players.find((q) => q.id === report.source);
+    return killer ? { ...report, sourceName: shownName(g, killer) } : report;
+  }
   // extra: trusted markup added to the foot of the death card (the deploy choice);
   // head: trusted markup at its top (the casualty note).
   html(g: Game, yaw: number, extra = "", head = "") {
@@ -199,7 +221,7 @@ export class CombatFeedback {
         : "";
     const dead = p.hp <= 0 && !!p.lastDeath,
       seconds = (p.respawnAt - g.tick) / 30;
-    const card = dead ? deathCard(p.lastDeath!, seconds, null, extra, head) : "";
+    const card = dead ? deathCard(this.named(g, p.lastDeath!), seconds, null, extra, head, this.recap.html(g, p.lastDeath!)) : "";
     const countdown = dead ? deathCountdownText(seconds, reinforcementCountdown(g, p, seconds)) : "";
     const notices = this.notices
       .filter((n) => g.tick - n.tick < 90)

@@ -158,8 +158,16 @@ export const ottoman = {
 };
 const pools = { british, french, german, anzac, trainingBlue: british, trainingRed: german };
 
+/**
+ * A soldier as this page's player reads him: "YOU", "Player 3" for the other
+ * people in an online battle, and everyone else by his own name.
+ */
+export function shownName(g: Pick<Game, "map" | "localPlayerId" | "humanPlayerIds">, p: Soldier): string {
+  if (p.id === g.localPlayerId) return "YOU";
+  return g.humanPlayerIds.includes(p.id) ? `Player ${p.id + 1}` : soldierName(p, g.map);
+}
+/** The name his army's rolls give a soldier, the same on every screen. */
 export function soldierName(p: Soldier, map: Game["map"]): string {
-  if (p.id === 0) return "YOU";
   const faction = p.faction ?? factionFor(map, p.team);
   if (faction === "ottoman") {
     const name = ottoman.names[p.teamIndex % ottoman.names.length];

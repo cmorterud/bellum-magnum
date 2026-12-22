@@ -539,6 +539,30 @@ try {
     (roundSeconds + 10) * 1000,
   );
   assert.equal(results[0].tick, results[1].tick);
+  // The room counts the round's honours once: both debriefs read the same podium.
+  const podiums = await waitFor(
+    "both debriefs to show the round's honours",
+    async () => {
+      const read = await Promise.all(
+        [first, second].map((browser) =>
+          browser.evaluate(
+            `[...document.querySelectorAll(".round-honours .podium li")].map((e) => e.innerText.match(/[\\d,]+ points/)?.[0])`,
+          ),
+        ),
+      );
+      return (results[0].scores.blue + results[0].scores.red === 0 || read.every((list) => list.length)) && read;
+    },
+    15_000,
+  );
+  assert.deepEqual(podiums[0], podiums[1], "both players see the same podium");
+  if (process.env.COOP_SCREENSHOTS)
+    for (const [name, browser] of [
+      ["debrief-host", first],
+      ["debrief-guest", second],
+    ]) {
+      const { data } = await browser.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(process.env.COOP_SCREENSHOTS, `${name}.png`), Buffer.from(data, "base64"));
+    }
   assert.deepEqual(results[0].scores, results[1].scores);
   // Both screens replayed the same craters and broken cover.
   for (const view of results) assert.equal(view.map, mapId);
