@@ -16,6 +16,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Capture-the-flag carriers hold the flag in both hands: no weapon and no tank. They may ride home in the patrol car.
 - All infantry-carried weapons share one muzzle velocity; pistols are slower.
 - Fun and immersion come before strict history. Don't tune bot matches to exact parity; avoid lopsided results.
+- Every soldier wears a trench cloak, cut and dyed for his army (`src/cloak-look.ts`). It takes the place of his pack.
 - Lettering looks like memorial capitals, not military stencils.
 - Freezes and hitches are the worst thing for the game. No long job runs on the page or in one server tick: slice it (`src/engine/sliced-work.ts`) or move it to a worker.
 

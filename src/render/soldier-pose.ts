@@ -150,16 +150,9 @@ export function drawRearFigures(self: Renderer, g: RenderScene, eye: { x: number
       const pose = rearPose(f, seconds);
       if (!rearVisible(pose, eye, enemies, f.near)) continue;
       const swing = Math.sin(pose.phase) * standInRules.swing * 0.55 * pose.walking;
-      self.distantSoldiers.add(
-        key,
-        pose.x,
-        groundHeight(pose.x, pose.z, self.map),
-        pose.z,
-        (-pose.yaw * 180) / Math.PI,
-        swing,
-        0,
-        crouchRules.drop,
-      );
+      const ground = groundHeight(pose.x, pose.z, self.map);
+      self.cloaks?.standIn(undefined, key, pose.x, ground, pose.z, (-pose.yaw * 180) / Math.PI, pose.walking * 1.4, swing, 0);
+      self.distantSoldiers.add(key, pose.x, ground, pose.z, (-pose.yaw * 180) / Math.PI, swing, 0, crouchRules.drop);
     }
   }
 }

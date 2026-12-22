@@ -38,6 +38,7 @@ import { armLengths, weaponMount } from "../weapons";
 import { soldierStyle } from "../soldier-presentation";
 import { sightHeight } from "../player-view";
 import * as pc from "playcanvas";
+import { underCloak } from "../cloak-geometry";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
@@ -153,8 +154,9 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
   part("pelvis", 0, -0.015, 0, ...fit.pelvis, trousers, hips);
   part("torso", 0, 0.25, 0, ...fit.torso, shirt, upper, "tunic");
   if (!refined) part("vest", 0, 0.27, -0.166, 0.39, 0.34, 0.035, equipment, upper, "tunic");
-  // The national armies carry their own back kit (soldier-kit.ts backKit).
-  if (!refined) part("backpack", 0, 0.27, 0.22, 0.32, 0.36, 0.17, equipment, upper, "tunic");
+  // The national armies carry their own back kit (soldier-kit.ts backKit). A
+  // cloak (src/render/cloaks.ts) hangs where a pack would be, so its wearer has none.
+  if (!refined && !self.cloaksOn) part("backpack", 0, 0.27, 0.22, 0.32, 0.36, 0.17, equipment, upper, "tunic");
   // The throat sits in the shadow of the chin.
   part("neck", 0, refined ? 0.535 : 0.53, refined ? 0.005 : 0, ...fit.neck, refined ? shadeHex(skin, 0.86) : skin, upper, "limb");
   part("head", 0, 0.66, -0.005, 0.255, 0.32, 0.27, skin, upper, "head");
@@ -235,7 +237,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     for (let i = 0; i < 5; i++)
       part("coat button", p.faction === "french" ? 0.045 : 0, 0.09 + i * 0.073, -0.185, 0.017, 0.017, 0.009, "#515345", upper, "disc");
     part("belt buckle", 0, 0.025, -0.201, 0.085, 0.057, 0.022, "#767867", upper, "pouch");
-    const back = p.weapon === "flamethrower" ? [] : backKit(p.faction as KitFaction, shirt);
+    const back = p.weapon === "flamethrower" || self.cloaksOn ? [] : backKit(p.faction as KitFaction, shirt);
     for (const kit of [
       ...factionKit(p.faction as KitFaction, shirt, helmetTint, look, self.map.era),
       ...uniformParts(p.faction as KitFaction, shirt, look),
@@ -250,6 +252,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
         : []),
       ...faceParts(look, p.faction),
     ]) {
+      if (self.cloaksOn && underCloak(kit)) continue;
       const e = part(
         kit.name,
         ...kit.at,
@@ -269,7 +272,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     part("webbing strap", side * 0.16, 0.28, -0.169, 0.038, 0.41, 0.027, "#8b8061", upper, "limb");
     if (!refined) part("ammunition pouch", side * 0.2, 0.07, -0.205, 0.12, 0.16, 0.1, "#817152", upper, "tunic");
   }
-  if (!refined) {
+  if (!refined && !self.cloaksOn) {
     part("pack flap", 0, 0.405, 0.29, 0.29, 0.1, 0.04, "#8a8166", upper);
     const blanket = part("rolled blanket", 0, 0.52, 0.23, 0.13, 0.42, 0.13, "#79745d", upper, "limb");
     blanket.setLocalEulerAngles(0, 0, 90);

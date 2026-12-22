@@ -6,6 +6,7 @@
 // as before: either way the pixels are the same.
 import { architecturalTextures, architecturePixels, architectureSize, type ArchitecturalTexture } from "./architecture-surfaces";
 import { surfacePixels, type SurfaceKind } from "./battlefield-look";
+import { cloakClothPixels } from "./cloak-cloth";
 import { modelSurfaceAtlas } from "./model-surfaces";
 import { cutEarthPixels } from "./cut-earth";
 import { foliagePixels } from "./foliage";
@@ -19,7 +20,16 @@ export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
 /** A weapon surface at a size (src/weapon-surfaces.ts): gloss rides in the normal map's alpha. */
 export type WeaponBake = `weapon-${WeaponSurface}-${number}`;
 export type BakeKind =
-  BakedSurface | "model-atlas" | "cut-earth" | "ground-layers" | "foliage" | "vehicle-plate" | "prop-detail" | WeaponBake;
+  | BakedSurface
+  | "model-atlas"
+  | "cut-earth"
+  | "ground-layers"
+  | "foliage"
+  | "vehicle-plate"
+  | "prop-detail"
+  | "cloak-wool"
+  | "cloak-canvas"
+  | WeaponBake;
 export const weaponBake = (kind: WeaponSurface, size: number): WeaponBake => `weapon-${kind}-${size}`;
 export interface SurfaceSet {
   diffuse: Uint8Array;
@@ -38,6 +48,8 @@ export function bakeSurface(kind: BakeKind): SurfaceSet {
     const { diffuse, normal } = drawWeaponSurface(surface as WeaponSurface, Number(size));
     return { diffuse, normal, gloss: new Uint8Array(0) };
   }
+  if (kind === "cloak-wool" || kind === "cloak-canvas")
+    return { ...cloakClothPixels(kind === "cloak-wool" ? "wool" : "canvas"), gloss: new Uint8Array(0) };
   if (kind === "prop-detail") {
     const empty = new Uint8Array(0);
     return { diffuse: propDetailPixels(), normal: empty, gloss: new Uint8Array(0) };

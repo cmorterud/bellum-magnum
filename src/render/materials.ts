@@ -42,6 +42,7 @@ import { pixelsPerMetre, wireOpacityPS, wireRules } from "../engine/render/wire-
 import { centredSway, clothSway, flagDroop, rootedSway, swayKinds, windTransformVS, type SwayKind } from "../wind";
 import type { Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
+import { installCloakCloth } from "./cloaks";
 import { color, type SoldierRig, windSemantic, forestSway } from "./shared";
 
 export function texture(self: Renderer, name: string, width: number, height: number, pixels: () => Uint8Array, repeat = true) {
@@ -142,7 +143,7 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   const baker = self.surfaceBaker;
   if (!baker) return;
   const kinds = battlefieldSurfaces(!!self.map.fort);
-  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate", "prop-detail", "foliage"]);
+  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate", "prop-detail", "foliage", "cloak-wool", "cloak-canvas"]);
   if (waiting) yield waiting;
   for (const kind of kinds) {
     const set = baker.take(kind);
@@ -157,6 +158,10 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   if (atlas) installModelAtlas(self, atlas);
   const plate = baker.take("vehicle-plate");
   if (plate) installVehiclePlate(self, plate);
+  for (const cloth of ["wool", "canvas"] as const) {
+    const cloak = baker.take(`cloak-${cloth}`);
+    if (cloak) installCloakCloth(self, cloth, cloak);
+  }
   const detail = baker.take("prop-detail");
   if (detail) propDetailTexture(self, detail.diffuse);
 }

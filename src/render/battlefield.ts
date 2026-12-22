@@ -29,6 +29,7 @@ import { villageGardenProps } from "../village-outdoors";
 import { canalWaterGeometry } from "../canal-geometry";
 import { SceneryBatches } from "../engine/render/scenery-batches";
 import { settledRules } from "../settled-casualties";
+import { CloakView } from "./cloaks";
 import { rearRules } from "../rear-figures";
 import { flagCloth, flagColor } from "../flag";
 import { viewerOf } from "../team-colors";
@@ -1612,6 +1613,15 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
         g.players.length + settledRules.max + rearRules.sentries * 2 + rearRules.party * 2,
       )
     : undefined;
+  self.cloaks?.destroy();
+  self.cloaks = undefined;
+  if (self.cloaksOn && self.app.graphicsDevice) {
+    self.cloaks = new CloakView(self, g.players.length + settledRules.max + rearRules.sentries * 2 + rearRules.party * 2);
+    for (const p of g.players) {
+      self.cloaks.prepare(p.faction);
+      yield "soldiers";
+    }
+  }
   self.ctfMarkers.reset(g);
   for (const s of g.scoring !== "eliminations" && g.scoring !== "ctf" ? g.sectors : []) {
     const ring = new pc.Entity(s.id);

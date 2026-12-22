@@ -41,6 +41,7 @@ import type { ModelSurface } from "./model-surfaces";
 import { VisualWorkQueue } from "./engine/render/visual-work";
 import { SceneryBatches } from "./engine/render/scenery-batches";
 import type { DroppedKit } from "./settled-casualties";
+import type { Cloak, CloakView } from "./render/cloaks";
 import type { RearFigure } from "./rear-figures";
 import type { DeathCause } from "./death-style";
 import { deathSequenceEnabled, type DeathFrame } from "./death-sequence";
@@ -550,7 +551,9 @@ export class Renderer {
     z: number;
     age: number;
     // For settling it when its time is up (src/settled-casualties.ts).
-    settle?: { key: string; seed: number; helmet: string; pelvis: number; torso: number };
+    settle?: { key: string; seed: number; helmet: string; pelvis: number; torso: number; legs: number[] };
+    // His cloak, until it is laid over him for good.
+    cloak?: Cloak;
   }[] = [];
   // Bodies frozen where they lay, drawn as stand-in instances, and the
   // helmets and rifles left on the ground (one merged mesh).
@@ -646,6 +649,9 @@ export class Renderer {
   heatView?: HeatSeaView;
   // Distant soldiers drawn as instanced stand-ins.
   distantSoldiers?: SoldierStandIns;
+  // Trench cloaks (src/render/cloaks.ts); ?cloaks=0 leaves them, and puts the packs they cover back.
+  cloaks?: CloakView;
+  cloaksOn = onUnlessOff("cloaks");
   // Near-camera grass, stones, brass and litter (src/ground-scatter.ts).
   groundScatter?: GroundScatterView;
   // Milliseconds a frame may spend placing scatter; the shader warm-up fills
@@ -821,6 +827,7 @@ export class Renderer {
       ...(this.map.sky || this.map.fort ? [] : (["foliage"] as const)),
       "vehicle-plate",
       "prop-detail",
+      ...(this.cloaksOn ? (["cloak-wool", "cloak-canvas"] as const) : []),
       ...battlefieldSurfaces(!!this.map.fort),
       "model-atlas",
     ]);
