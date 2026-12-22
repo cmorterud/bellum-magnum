@@ -50,11 +50,14 @@
             <li><a href="#prediction">Prediction and eased corrections</a></li>
             <li><a href="#deploys">Rooms that survive deploys</a></li>
             <li><a href="#measuring">Measuring it</a></li>
+            <li><a href="#firstweeks">Also from the first weeks</a></li>
             <li><a href="#tradeoffs">Trade-offs</a></li>
           </ol>
         </nav>
 
         <p>The game began as single-player, with the simulation and every bot running in the page. Co-op moved that same <code>Game</code> onto the server. The page now sends inputs and draws what comes back. An <a href="https://codymorterud.com/writing/bellum-magnum-co-op-durable-objects/">earlier write-up</a> covers the first two weeks. This one covers the design as it stands, and the work since.</p>
+
+        <div class="note"><b>This is the engineer's version.</b> For a shorter read of the same work, see the posts on <a href="https://codymorterud.com/writing/bellum-magnum-co-op-lag/">lag</a> and <a href="https://codymorterud.com/writing/bellum-magnum-co-op-durable-objects/">how co-op works</a>.<br /><b>Update, 22 December.</b> <a href="https://github.com/cmorterud/bellum-magnum/pull/667">PR 667</a> made rooms step players, rounds and grenades 60 times a second, with bots, vehicles, guns, artillery, gas and melee still at 30. Rooms report their rate to pages, and the Actions variable <code>COOP_TICK_RATE=30</code> goes back. This article describes the 30 Hz design, and every measurement here was taken at 30 Hz.</div>
 
         <p>Two terms used throughout: a <b>tick</b> is one step of the simulation, and a <b>snapshot</b> is the server's picture of the battle sent to a player after a tick.</p>
 
@@ -418,6 +421,32 @@ if (Math.hypot(gap.x + correction.x, gap.z + correction.z) &lt; maxCorrection) {
           <li><b>Room stats.</b> Every room keeps one-second windows of ticks run, ticks owed, timer gaps, snapshot size, KB a second to each player, inputs, folds, input backlog and unsent socket bytes. <code>GET /coop/&lt;room&gt;/stats</code> returns the last five minutes. The room also writes one JSON line a minute to Workers Logs and to Analytics Engine, kept three months. The ~550 KB/s and 145–265 KB/s figures came from that history.</li>
           <li><b>Player profiles.</b> <code>&amp;netprofile</code> or F9 records each snapshot's arrival, size, parse time and jitter on the player's own machine, with the room's numbers riding along once a second. Nothing is uploaded.</li>
           <li><b>A nightly simulated match.</b> One <code>CoopRoom</code> on the same 30 Hz timer and catch-up rule, with four real <code>CoopClient</code>s over lagged, jittery links at 40, 90, 140 and 220 ms round trips, on every battlefield. It reports tick percentiles, snapshot sizes, input-to-confirm latency, and what players would feel: corrections, pull-backs against the direction of travel, and frames where the world stood still. Tonight is compared with the median of the last seven nights.</li>
+        </ul>
+
+        <h2 id="firstweeks">Also from the first weeks</h2>
+        <p><b>In short:</b> details from the first two weeks that the sections above skip.</p>
+
+        <h3>The rejoin loop</h3>
+        <p>A live Spring Offensive run at 32 a side looked healthy on the server: 30 ticks a second, nothing owed, a 33 ms timer gap. The players' own profiles showed both dropping and rejoining about every 11 seconds from 77 seconds in. The loop:</p>
+        <ol>
+          <li>A player rejoins and the room sends the round's whole destruction history in the first packet, by then up to 4.6 MB.</li>
+          <li>The page spends seconds parsing and replaying it, and snapshots pile up behind it.</li>
+          <li>The 5-second "no snapshot" watchdog fires before they are handled, the client declares the connection lost, and rejoins.</li>
+        </ol>
+        <p>Most of the history was shell craters, each change listing every dug ground cell as <code>{"key":"-46,-201","depth":1.7496885576105425}</code>, 93% of its bytes. <a href="https://github.com/cmorterud/bellum-magnum/pull/267">PR 267</a> sends runs along z with depths in whole micrometres, <code>[x, z, count, depth, depth, …]</code>. On Spring Offensive after 200 seconds, the rejoin history went from 4.7 MB to 1.5 MB, its parse from 71 ms to 15 ms, and destruction events from about 31 KB/s to 8 KB/s. The watchdog now looks again 250 ms later when its own timer fired over 500 ms late, since that means the page was blocked, not the network. Twenty-second test rounds never built enough history to show any of this.</p>
+
+        <h3>Profiling the live site</h3>
+        <p>A weekly GitHub Actions workflow (<a href="https://github.com/cmorterud/bellum-magnum/pull/256">PR 256</a>) starts two headless Chromium players against the live site and Worker, plays a few minutes in a separate <code>-profile</code> room, and attaches both profiles, the room's <code>/stats</code> and a summary to the run. The runners draw with SwiftShader at about one frame a second, so the window is 320×200. At 960×640 every snapshot queued behind a 350 ms frame. The first manual run at 180 seconds passed and saved no profile: the <code>seconds</code> input arrived as <code>180.0</code>, Bash's <code>$(( ))</code> rejected it, and the script fell back to the plain join test (<a href="https://github.com/cmorterud/bellum-magnum/pull/260">PR 260</a>). It now strips the fraction, clamps to 30 to 270 seconds, and fails on anything that isn't a number.</p>
+
+        <h3>Opening rooms to everyone</h3>
+        <p>Anyone can raise a squad (<a href="https://github.com/cmorterud/bellum-magnum/pull/279">PR 279</a>). There is no CAPTCHA. Each address gets 60 squad connections (joins, automatic rejoins and setup lookups) per 10 minutes, counted per Worker instance, and the Actions variable <code>COOP_SQUADS=off</code> closes squads on the next deploy. A Turnstile check on room creation is a later step, not built. The open-squads board, <code>SquadLobby</code>, is in review in <a href="https://github.com/cmorterud/bellum-magnum/pull/281">PR 281</a>. Testing found a room hibernating in its lobby forgot its own name and never delisted itself, so it now reads the name back from its socket attachments.</p>
+
+        <h3>Three bugs only the live edge showed</h3>
+        <p>After each production deploy the live tests caught these:</p>
+        <ul>
+          <li>The "refuses strangers" probe sent <code>Upgrade: websocket</code> without <code>Connection: Upgrade</code>. Cloudflare's edge dropped the upgrade and the Worker answered 426 instead of 403. The probe now asks a <code>/setup</code> path with a foreign <code>Origin</code> (<a href="https://github.com/cmorterud/bellum-magnum/pull/275">PR 275</a>).</li>
+          <li>Cloudflare injected its Web Analytics beacon, and the render check, which compared script paths only, took it for a stale file. It now ignores scripts from other origins.</li>
+          <li>Same-origin <code>GET</code> requests carry no <code>Origin</code> header, so the game's own setup lookup got a 403. The Worker now treats <code>Sec-Fetch-Site: same-origin</code>, which page scripts can't set, as its own origin (<a href="https://github.com/cmorterud/bellum-magnum/pull/277">PR 277</a>).</li>
         </ul>
 
         <h2 id="tradeoffs">Trade-offs</h2>
