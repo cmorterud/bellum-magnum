@@ -232,6 +232,7 @@ type Particle = {
   trailR: number;
   trailG: number;
   trailB: number;
+  kept: boolean; // still in the air when the pool is full: not given to a newer puff
 };
 type Burner = { at: V3; age: number; fire: number; smoke: number; carry: number; heavy: boolean; seed: number };
 type Shake = { at: V3; strength: number; age: number; fade: number; reach: number };
@@ -333,6 +334,7 @@ const blank = (): Particle => ({
   trailR: 0,
   trailG: 0,
   trailB: 0,
+  kept: false,
 });
 
 // Particle physics and emitters, with no GPU: writes quads into the two
@@ -342,6 +344,9 @@ export class BattleFxCore {
   readonly smoke: Particle[] = [];
   private nextFire = 0;
   private nextSmoke = 0;
+  // While a mine is being thrown up: a barrage goes through the whole smoke
+  // pool in three seconds, which would wipe its column out of the sky.
+  private keeping = false;
   readonly burners: Burner[] = [];
   private shakes: Shake[] = [];
   streaks: Streak[] = [];
@@ -392,10 +397,13 @@ export class BattleFxCore {
       slot = list[this.nextFire];
       this.nextFire = (this.nextFire + 1) % cap;
     } else {
+      for (let i = 0; i < cap && list[this.nextSmoke].kept && list[this.nextSmoke].age < list[this.nextSmoke].life; i++)
+        this.nextSmoke = (this.nextSmoke + 1) % cap;
       slot = list[this.nextSmoke];
       this.nextSmoke = (this.nextSmoke + 1) % cap;
     }
     Object.assign(slot, blank(), p);
+    slot.kept = this.keeping;
     if (p.r2 === undefined) {
       slot.r2 = slot.r;
       slot.g2 = slot.g;
@@ -670,6 +678,7 @@ export class BattleFxCore {
       [er, eg, eb] = this.options.earth,
       dark = (k: number) => ({ r: er + (0.06 - er) * k, g: eg + (0.055 - eg) * k, b: eb + (0.05 - eb) * k });
     this.stats.blasts++;
+    this.keeping = true;
     // Fire from below, wide and low, seen through the breaking ground.
     for (let i = 0, n = this.count(16); i < n; i++) {
       const a = r(i) * 6.28,
@@ -742,9 +751,9 @@ export class BattleFxCore {
         vy: 12 + h * 62,
         vz: Math.sin(a) * lean * 15,
         age: -(1 - h) * 0.7 - r(700 + i) * 0.15,
-        size: radius * 0.3,
-        grow: radius * (0.55 + h * 0.75),
-        life: 7 + r(800 + i) * 6,
+        size: radius * 0.45,
+        grow: radius * (0.8 + h * 0.9),
+        life: 9 + r(800 + i) * 6,
         drag: 0.95,
         gravity: 3.2,
         wind: 0.45,
@@ -753,6 +762,33 @@ export class BattleFxCore {
         spin: (r(1000 + i) - 0.5) * 0.35,
         ...dark(0.1 + r(1100 + i) * 0.6),
         alpha: 1,
+        fadeIn: 0.03,
+      });
+    }
+    // Soft dust filling the column between its lumps, so no sky shows through.
+    for (let i = 0, n = this.count(44); i < n; i++) {
+      const h = (i + 0.5) / n,
+        a = r(5000 + i) * 6.28,
+        out = 2 + h * 7 * r(5100 + i);
+      this.add("smoke", {
+        x: at.x + Math.cos(a) * radius * 0.3,
+        y: at.y,
+        z: at.z + Math.sin(a) * radius * 0.3,
+        vx: Math.cos(a) * out,
+        vy: 8 + h * 58,
+        vz: Math.sin(a) * out,
+        age: -(1 - h) * 0.7,
+        size: radius * 0.6,
+        grow: radius * (1 + h * 0.8),
+        life: 10 + r(5200 + i) * 7,
+        drag: 0.95,
+        gravity: 2.2,
+        wind: 0.45,
+        frame: smokeFrames.puff[i % smokeFrames.puff.length],
+        roll: r(5300 + i) * 6.28,
+        spin: (r(5400 + i) - 0.5) * 0.2,
+        ...dark(0.35 + r(5500 + i) * 0.3),
+        alpha: 0.9,
         fadeIn: 0.03,
       });
     }
@@ -860,6 +896,7 @@ export class BattleFxCore {
         fadeIn: 0.12,
       });
     }
+    this.keeping = false;
     this.sparks(at, this.count(40), 38, seed, 1.4);
     this.shake(at, 22, 0.9, 420);
     this.feedHaze(at, 3);
