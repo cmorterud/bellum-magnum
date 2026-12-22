@@ -8,6 +8,8 @@ import { breakWalls, orphanFragments, wallBreakAt, type WallBreak } from "./wall
 import {
   hillHeight,
   invalidateCoverLookup,
+  neverCut,
+  runtimeCutRelief,
   updateTerrainCutGrid,
   canalDepthInto,
   baseGroundHeight,
@@ -143,12 +145,16 @@ export interface DestructionState {
 // Every destructible in insertion order, plus the supported roofs, cached so
 // each blast doesn't rebuild these lists from the whole map. Add objects with
 // addDestructible so the cache sees them; hp and stage are read live.
-const destructibleLists = new WeakMap<object, { all: Destructible[]; roofs: Destructible[] }>();
+const destructibleLists = new WeakMap<object, { all: Destructible[]; roofs: Destructible[]; parts: Destructible[] }>();
 export function destructibles(state: DestructionState) {
   let lists = destructibleLists.get(state.objects);
   if (!lists) {
     const all = Object.values(state.objects);
-    lists = { all, roofs: all.filter((o) => o.original.supports && !o.original.architecture) };
+    lists = {
+      all,
+      roofs: all.filter((o) => o.original.supports && !o.original.architecture),
+      parts: all.filter((o) => o.original.architecture),
+    };
     destructibleLists.set(state.objects, lists);
   }
   return lists;
@@ -160,6 +166,10 @@ const destructibleCellSize = 8;
 const destructibleCells = new WeakMap<Destructible[], { index: Map<Destructible, number>; cells: Map<number, Destructible[]> }>();
 const destructibleCellKey = (x: number, z: number) => (x + 32768) * 65536 + (z + 32768);
 export function destructiblesNear(state: DestructionState, at: { x: number; z: number }, reach: number): Destructible[] {
+  return destructiblesWithin(state, at.x - reach, at.x + reach, at.z - reach, at.z + reach);
+}
+/** The same for a rectangle: every object whose footprint meets it, and maybe a few more, in the order of destructibles().all. */
+function destructiblesWithin(state: DestructionState, x0: number, x1: number, z0: number, z1: number): Destructible[] {
   const { all } = destructibles(state),
     size = destructibleCellSize;
   let grid = destructibleCells.get(all);
@@ -169,8 +179,8 @@ export function destructiblesNear(state: DestructionState, at: { x: number; z: n
     destructibleCells.set(all, grid);
   }
   const found = new Set<Destructible>();
-  for (let x = Math.floor((at.x - reach) / size); x <= Math.floor((at.x + reach) / size); x++)
-    for (let z = Math.floor((at.z - reach) / size); z <= Math.floor((at.z + reach) / size); z++)
+  for (let x = Math.floor(x0 / size); x <= Math.floor(x1 / size); x++)
+    for (let z = Math.floor(z0 / size); z <= Math.floor(z1 / size); z++)
       for (const object of grid.cells.get(destructibleCellKey(x, z)) ?? []) found.add(object);
   return [...found].sort((a, b) => grid!.index.get(a)! - grid!.index.get(b)!);
 }
@@ -198,6 +208,7 @@ export function addDestructible(state: DestructionState, object: Destructible) {
   if (lists && !known) {
     lists.all.push(object);
     if (object.original.supports && !object.original.architecture) lists.roofs.push(object);
+    if (object.original.architecture) lists.parts.push(object);
     const grid = destructibleCells.get(lists.all);
     if (grid) gridAdd(grid, object, lists.all.length - 1);
     return;
@@ -334,7 +345,42 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
 const cellOffset = 32768,
   cellStride = 65536;
 const cellKey = (x: number, z: number) => (x + cellOffset) * cellStride + z + cellOffset;
-const patchKey = (x: number, z: number) => `${Math.floor(x / terrainPatchSize)},${Math.floor(z / terrainPatchSize)}`;
+const sides = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const,
+  selfAndSides = [[0, 0], ...sides] as const;
+// A number per ground sample, NaN where none is set: a plain grid 24 m across
+// the blast, and a table for the rare sample past it.
+const sampleGridSize = 96;
+class SampleGrid {
+  private readonly near = new Float64Array(sampleGridSize * sampleGridSize).fill(NaN);
+  private readonly far = new Map<number, number>();
+  private readonly x0: number;
+  private readonly z0: number;
+  constructor(x: number, z: number) {
+    this.x0 = x - sampleGridSize / 2;
+    this.z0 = z - sampleGridSize / 2;
+  }
+  get(x: number, z: number): number {
+    const col = x - this.x0,
+      row = z - this.z0;
+    if (col >= 0 && row >= 0 && col < sampleGridSize && row < sampleGridSize) return this.near[col * sampleGridSize + row];
+    return this.far.get(cellKey(x, z)) ?? NaN;
+  }
+  set(x: number, z: number, value: number) {
+    const col = x - this.x0,
+      row = z - this.z0;
+    if (col >= 0 && row >= 0 && col < sampleGridSize && row < sampleGridSize) this.near[col * sampleGridSize + row] = value;
+    else this.far.set(cellKey(x, z), value);
+  }
+  clear() {
+    this.near.fill(NaN);
+    this.far.clear();
+  }
+}
 export function deformExplosion(
   map: MapDefinition,
   at: Point,
@@ -399,19 +445,23 @@ export function deformExplosion(
   // Grid samples are keyed by number while carving; the stored "x,z" text
   // keys are written once at the end. Insertion order is the same either way.
   const edits = new Map<number, number>();
-  // Authored ground height and stored cut depth per sample; neither changes
-  // until this blast's edits are committed below.
-  const bases = new Map<number, number>();
-  const stored = new Map<number, number>();
+  // Authored ground height and depth so far per sample. A big crater asks for
+  // each of its few thousand samples dozens of times, so those near the blast
+  // are kept in plain grids (SampleGrid).
+  const middleX = Math.round(at.x / terrainResolution),
+    middleZ = Math.round(at.z / terrainResolution);
+  const bases = new SampleGrid(middleX, middleZ),
+    locals = new SampleGrid(middleX, middleZ),
+    depths = new SampleGrid(middleX, middleZ);
+  let dug = runtimeCutRelief(map)?.grid;
   const baseAt = (x: number, z: number) => {
-    const key = cellKey(x, z);
-    let base = bases.get(key);
-    if (base === undefined) {
+    let base = bases.get(x, z);
+    if (base !== base) {
       // baseGroundHeight, with the authored part remembered per vertex.
       base = map.sky
         ? baseGroundHeight(x * terrainResolution, z * terrainResolution, map)
         : vertexBaseHeight(x, z, map) + hillHeight(x * terrainResolution, z * terrainResolution, map);
-      bases.set(key, base);
+      bases.set(x, z, base);
     }
     return base;
   };
@@ -420,25 +470,21 @@ export function deformExplosion(
   // relative to the slope it falls on; measured against absolute height, the
   // slope itself read as a ledge, and one bomb on a hillside cut a scar tens
   // of metres up it.
-  const locals = new Map<number, number>();
   const localAt = (x: number, z: number) => {
-    const key = cellKey(x, z);
-    let local = locals.get(key);
-    if (local === undefined) {
+    let local = locals.get(x, z);
+    if (local !== local) {
       local = baseAt(x, z) - hillHeight(x * terrainResolution, z * terrainResolution, map);
-      locals.set(key, local);
+      locals.set(x, z, local);
     }
     return local;
   };
   const queue: { x: number; z: number }[] = [];
   const read = (x: number, z: number) => {
-    const key = cellKey(x, z);
-    const edited = edits.get(key);
-    if (edited !== undefined) return edited;
-    let depth = stored.get(key);
-    if (depth === undefined) {
-      depth = state.cuts[`${x},${z}`] ?? 0;
-      stored.set(key, depth);
+    let depth = depths.get(x, z);
+    if (depth !== depth) {
+      // Most ground has never been dug, and the grid says so without a text key.
+      depth = neverCut(dug, x, z) ? 0 : (state.cuts[`${x},${z}`] ?? 0);
+      depths.set(x, z, depth);
     }
     return depth;
   };
@@ -456,6 +502,7 @@ export function deformExplosion(
     const next = Math.min(limit, depth);
     if (next <= read(x, z) + 0.0001) return;
     edits.set(cellKey(x, z), next);
+    depths.set(x, z, next);
     queue.push({ x, z });
   };
   const shape = profile.craterVariation
@@ -545,12 +592,7 @@ export function deformExplosion(
       const { x, z } = queue[relaxed];
       const base = localAt(x, z);
       const height = base - read(x, z);
-      for (const [dx, dz] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
+      for (const [dx, dz] of sides) {
         const nx = x + dx,
           nz = z + dz;
         const neighborBase = localAt(nx, nz);
@@ -579,27 +621,24 @@ export function deformExplosion(
       // Blast-damaged, narrow earth traverses should slump, rather than leave a
       // tall sheet between two excavated sides. Freeze the eligible footprint:
       // collapse must never march along an untouched trench wall.
-      const eligible = new Map<number, { x: number; z: number }>();
+      const eligible: { x: number; z: number }[] = [],
+        looked = new SampleGrid(middleX, middleZ);
       for (const { x, z } of queue)
-        for (const [dx, dz] of [
-          [0, 0],
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ]) {
+        for (const [dx, dz] of selfAndSides) {
           const nx = x + dx,
             nz = z + dz;
-          eligible.set(cellKey(nx, nz), { x: nx, z: nz });
+          if (looked.get(nx, nz) === 1) continue;
+          looked.set(nx, nz, 1);
+          // Low ground is no traverse.
+          if (localAt(nx, nz) >= 1.1) eligible.push({ x: nx, z: nz });
         }
       const surface = (x: number, z: number) => Math.max(-0.9, localAt(x, z) - read(x, z));
       // Five samples span 1.25 m on each side: a damaged strip narrower than
       // 2.5 m cannot keep a near-vertical crest > 0.75 m above both shoulders.
       for (let pass = 0; pass < 3; pass++) {
         let changed = false;
-        for (const { x, z } of eligible.values()) {
+        for (const { x, z } of eligible) {
           const base = localAt(x, z);
-          if (base < 1.1) continue;
           for (const [dx, dz] of [
             [5, 0],
             [0, 5],
@@ -720,30 +759,43 @@ export function deformExplosion(
         )
           edits.delete(cell);
     if (!edits.size && !objects.length && !wire.length) return null;
-    const patches = new Set<string>();
+    const patches = new Set<string>(),
+      patched = new Set<number>();
     const bounds: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
     let reach = r;
-    const terrain = new Map<string, number>();
-    for (const [cell, depth] of edits) {
+    const terrain: DestructionChange["terrain"] = [],
+      cells: number[] = [];
+    // In rows, not the order the slope gave way in, so that they travel as long runs.
+    for (const [cell, carved] of [...edits].sort((a, b) => a[0] - b[0])) {
       const x = Math.floor(cell / cellStride) - cellOffset,
         z = (cell % cellStride) - cellOffset,
-        key = `${x},${z}`;
-      terrain.set(key, depth);
+        key = `${x},${z}`,
+        // To the millimetre, as it travels to co-op pages (src/coop/protocol.ts
+        // wireChange): both ends stand on exactly the same ground.
+        depth = Math.round(carved * 1000) / 1000 || 0;
+      terrain.push({ key, depth });
+      cells.push(x, z, depth);
       state.cuts[key] = depth;
       if (shape) reach = Math.max(reach, Math.hypot(x * terrainResolution - at.x, z * terrainResolution - at.z));
       bounds[0] = Math.min(bounds[0], x * terrainResolution);
       bounds[1] = Math.max(bounds[1], x * terrainResolution);
       bounds[2] = Math.min(bounds[2], z * terrainResolution);
       bounds[3] = Math.max(bounds[3], z * terrainResolution);
-      for (const dx of [-terrainResolution, terrainResolution])
-        for (const dz of [-terrainResolution, terrainResolution])
-          patches.add(patchKey(x * terrainResolution + dx, z * terrainResolution + dz));
+      for (let dx = -1; dx <= 1; dx += 2)
+        for (let dz = -1; dz <= 1; dz += 2) {
+          const px = Math.floor(((x + dx) * terrainResolution) / terrainPatchSize),
+            pz = Math.floor(((z + dz) * terrainResolution) / terrainPatchSize),
+            patch = cellKey(px, pz);
+          if (patched.has(patch)) continue;
+          patched.add(patch);
+          patches.add(`${px},${pz}`);
+        }
     }
     if (edits.size) {
       const previous = state.terrainRevision ?? state.revision;
       state.terrainRevision = previous + 1;
       recordTerrainChange(state, previous, bounds);
-      updateTerrainCutGrid(map, previous, terrain);
+      updateTerrainCutGrid(map, previous, cells);
     }
     const failingBefore = new Set(Object.keys(state.failing ?? {}));
     // Walls this blast itself broke (not what fell after): a round hole through them.
@@ -784,7 +836,7 @@ export function deformExplosion(
       geometry: edits.size > 0 || objects.length > 0,
       at: { ...at },
       crater,
-      terrain: [...terrain].map(([key, depth]) => ({ key, depth })),
+      terrain,
       objects,
       patches: [...patches],
     };
@@ -796,9 +848,10 @@ export function deformExplosion(
   if (settleLater && queue.length) {
     const carved = commit(objects, wire, true);
     edits.clear();
-    stored.clear();
+    depths.clear();
     settleLater(() => {
       relaxed = 0;
+      dug = runtimeCutRelief(map)?.grid;
       settle();
       return commit([], [], false);
     });
@@ -934,7 +987,13 @@ function applyCoverChanges(
     dropFragments();
     return collapses;
   }
-  for (const object of destructibles(state).all) {
+  // Only what stands on the dug ground, then the pieces that fell in the
+  // meantime. (A crater used to look through every object on the map.)
+  const { all } = destructibles(state),
+    standing = all.length,
+    near = destructiblesWithin(state, bounds[0] - 0.5, bounds[1] + 0.5, bounds[2] - 0.5, bounds[3] + 0.5);
+  for (let i = 0; i < near.length + all.length - standing; i++) {
+    const object = i < near.length ? near[i] : all[standing + i - near.length];
     if (object.stage === 2) continue;
     const b = object.original;
     if (
@@ -1162,14 +1221,16 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
   if (!state || change.revision <= state.revision) return false;
   if (tick !== undefined) state.tick = tick;
   if (change.terrain.length) {
-    const edits = new Map<string, number>();
+    const cells: number[] = [];
     const bounds: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const { key, depth } of change.terrain) {
-      edits.set(key, depth);
       state.cuts[key] = depth;
       const comma = key.indexOf(","),
-        x = Number(key.slice(0, comma)) * terrainResolution,
-        z = Number(key.slice(comma + 1)) * terrainResolution;
+        ix = Number(key.slice(0, comma)),
+        iz = Number(key.slice(comma + 1)),
+        x = ix * terrainResolution,
+        z = iz * terrainResolution;
+      cells.push(ix, iz, depth);
       bounds[0] = Math.min(bounds[0], x);
       bounds[1] = Math.max(bounds[1], x);
       bounds[2] = Math.min(bounds[2], z);
@@ -1178,7 +1239,7 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
     const previous = state.terrainRevision ?? state.revision;
     state.terrainRevision = previous + 1;
     recordTerrainChange(state, previous, bounds);
-    updateTerrainCutGrid(map, previous, edits);
+    updateTerrainCutGrid(map, previous, cells);
     replayCover(map, change, bounds);
   } else if (change.objects.length) replayCover(map, change);
   for (const id of change.wire ?? []) (state.wire ??= {})[id] = true;

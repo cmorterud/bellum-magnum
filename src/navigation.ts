@@ -197,7 +197,9 @@ export function navigationChangeBounds(map: MapDefinition, change: DestructionCh
   };
   if (cells)
     for (const { key } of change.terrain) {
-      const [x, z] = key.split(",").map(Number);
+      const comma = key.indexOf(","),
+        x = Number(key.slice(0, comma)),
+        z = Number(key.slice(comma + 1));
       include((x - 1) * terrainResolution, (x + 1) * terrainResolution, (z - 1) * terrainResolution, (z + 1) * terrainResolution);
     }
   else

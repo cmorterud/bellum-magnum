@@ -739,15 +739,16 @@ const runtimeCutGrids = new WeakMap<DestructionState, { revision: number; relief
 let lastCutState: DestructionState | undefined, lastCutGrid: { revision: number; relief: TerrainRelief } | undefined;
 // Official explosion edits can patch the existing numeric grid. Rebuilding it
 // from every accumulated sparse sample for each shell grows with match age.
-export function updateTerrainCutGrid(map: MapDefinition, previous: number, edits: Map<string, number>) {
+// `cells` runs x, z, depth, x, z, depth...
+export function updateTerrainCutGrid(map: MapDefinition, previous: number, cells: readonly number[]) {
   const state = map.destruction;
   const cached = state && runtimeCutGrids.get(state);
   if (!state || !cached || cached.revision !== previous || !cached.relief.grid) return;
   const grid = cached.relief.grid;
-  for (const [key, depth] of edits) {
-    const comma = key.indexOf(","),
-      col = Number(key.slice(0, comma)) - grid.originX,
-      row = Number(key.slice(comma + 1)) - grid.originZ;
+  for (let i = 0; i < cells.length; i += 3) {
+    const col = cells[i] - grid.originX,
+      row = cells[i + 1] - grid.originZ,
+      depth = cells[i + 2];
     if (col >= 0 && row >= 0 && col < grid.columns && row < grid.rows) {
       grid.values[row * grid.columns + col] = depth;
       if (grid.present) grid.present[row * grid.columns + col] = 1;
@@ -779,6 +780,13 @@ export function raisedGround(x: number, z: number, map: MapDefinition): boolean 
 export function terrainCut(x: number, z: number, map: MapDefinition): number {
   const relief = runtimeCutRelief(map);
   return relief ? sampleTerrainCuts(x, z, relief, map) : 0;
+}
+/** Whether the grid shows that no blast has ever dug this sample (false when there is no grid to ask). */
+export function neverCut(grid: CutGrid | undefined, ix: number, iz: number): boolean {
+  if (!grid?.present) return false;
+  const col = ix - grid.originX,
+    row = iz - grid.originZ;
+  return col >= 0 && row >= 0 && col < grid.columns && row < grid.rows && grid.present[row * grid.columns + col] === 0;
 }
 // The shell cuts as a numeric grid for the current terrain revision (undefined
 // before the first cut), with which samples exist: terrain meshes ask that of

@@ -40,7 +40,7 @@ import { createWeaponDrops, advanceWeaponDrops, pickUpWeapon, wakeWeaponDrops, t
 import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames, evadeFlame, type FlameState } from "./flamethrower";
 import { advancePeriscope } from "./periscope";
 import { lightMachineGuns, switchWeapon, factionFor, type Loadout } from "./loadouts";
-import { BotScheduler } from "./ai/scheduler";
+import { BotScheduler, botWorkRules } from "./ai/scheduler";
 import { advancePicture, createPicture, observePicture, type Picture } from "./ai/picture";
 import { observeMorale } from "./ai/morale";
 import { startMelee, cancelMelee, meleeMovement, advanceMelee } from "./melee";
@@ -158,6 +158,8 @@ export class Game {
   private readonly pressed = new Map<number, Command>();
   // The last whole tick's events, kept over the half step for the observers that open the next.
   private halfEvents: Event[] = [];
+  // Bots' orders for the coming whole tick, made on the half step before it.
+  private readonly decided = new Map<number, Command>();
   // A performance.now() time after which this frame's navigation rebuild
   // work stops. The browser sets it once per frame; headless games leave it
   // unlimited so their results don't depend on the machine.
@@ -620,6 +622,7 @@ export class Game {
     this.events = [];
     if (this.phase !== "playing") return;
     this.tick += 0.5;
+    this.settleCraters();
     this.halfStepped.clear();
     this.waited.clear();
     const firing: Soldier[] = [];
@@ -665,6 +668,52 @@ export class Game {
     for (const p of firing) if (this.readyToFire(p)) this.fire(p, undefined, true);
     this.advanceProjectiles();
     this.advanceGrenades();
+    this.thinkAhead(playerIds);
+  }
+  /**
+   * The slow work of the coming whole tick that needn't wait for it: routes
+   * rebuilt after shellfire, and what each bot does next. A step that moves
+   * only the players has the time, so the two kinds of step cost about the
+   * same and neither runs over its 17 ms. A bot decides on the field as it
+   * stands half a tick before it acts.
+   */
+  private thinkAhead(playerIds: readonly number[]) {
+    this.rebuildRoutes();
+    if (this.commandOverride) return;
+    const half = this.tick;
+    this.tick = half + 0.5;
+    this.scheduler.begin(this.tick);
+    for (const p of this.players) {
+      if (p.hp <= 0 || playerIds.includes(p.id) || crewTank(this, p)) continue;
+      // The rest decide on the whole tick, against the same tick's budget.
+      if (this.scheduler.usedAll(this.tick) >= botWorkRules.aheadBudget) break;
+      if (!this.scheduler.thinksOn(this.tick, p.id, this.botThinkStride) || this.scheduler.crowded(this.tick, p.id)) continue;
+      this.decided.set(p.id, botCommand(this, p));
+      this.scheduler.thoughtOn(this.tick, p.id);
+    }
+    this.tick = half;
+  }
+  private rebuildRoutes() {
+    advanceNavigation(
+      this.map,
+      this.players.filter((p) => p.hp > 0),
+      this.navigationChecks,
+      this.navigationDeadline,
+      this.navigationSteps,
+      this.navigationRestart,
+    );
+  }
+  // The last step's craters settle (src/destruction.ts deformExplosion).
+  private settleCraters() {
+    if (!this.settling.length) return;
+    const start = battlePerformance.begin();
+    const settling = this.settling;
+    this.settling = [];
+    for (const { actor, settle } of settling) {
+      const change = settle();
+      if (change) this.applyDestruction(actor, change);
+    }
+    battlePerformance.end("explosionSettle", start);
   }
   advanceTick(playerIds: readonly number[], commandFor: (id: number) => Command | undefined) {
     // What has happened since the last whole tick: its own events, then the half step's.
@@ -679,17 +728,7 @@ export class Game {
     this.tick += this.stepTicks;
     observeValour(this, heard);
     this.scheduler.begin(this.tick);
-    // Last tick's craters settle (src/destruction.ts deformExplosion).
-    if (this.settling.length) {
-      const start = battlePerformance.begin();
-      const settling = this.settling;
-      this.settling = [];
-      for (const { actor, settle } of settling) {
-        const change = settle();
-        if (change) this.applyDestruction(actor, change);
-      }
-      battlePerformance.end("explosionSettle", start);
-    }
+    this.settleCraters();
     if (this.tick <= this.standTo) {
       // Standing to: the players may look about; nothing else moves.
       for (const id of playerIds) {
@@ -739,14 +778,8 @@ export class Game {
     }
     advanceTanks(this);
     advanceSidecars(this);
-    advanceNavigation(
-      this.map,
-      this.players.filter((p) => p.hp > 0),
-      this.navigationChecks,
-      this.navigationDeadline,
-      this.navigationSteps,
-      this.navigationRestart,
-    );
+    // A game stepping by halves did this on the half step (thinkAhead).
+    if (this.stepTicks === 1) this.rebuildRoutes();
     this.smokeClouds = this.smokeClouds.filter((s) => {
       if (this.tick < s.expiresAt) return true;
       this.emit({ type: "smokeEnd", cloud: s.id });
@@ -799,6 +832,7 @@ export class Game {
       }
       // An override that returns nothing leaves that soldier to its bot.
       else if (this.commandOverride && (override = this.commandOverride(this, p))) p.command = override;
+      else if ((override = this.decided.get(p.id))) p.command = override;
       else if (!this.scheduler.thinksOn(this.tick, p.id, this.botThinkStride) || this.scheduler.crowded(this.tick, p.id))
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.
         p.command = {
@@ -940,6 +974,7 @@ export class Game {
       this.magazineStep(p, c);
     }
     this.dt = 1;
+    this.decided.clear();
     advanceStretchers(this, (p) => this.evacuate(p));
     advanceDowned(this, (p, fate) => this.finishDowned(p, fate));
     updateAmmoBoxes(this);

@@ -31,6 +31,9 @@ export const botWorkRules = {
   // nodes before it settles for the way toward the goal it has found so far
   // (pathfind, src/navigation.ts); Infinity leaves searches whole.
   tickBudget: 3000,
+  // A game stepping 60 times a second starts on a tick's decisions half a
+  // tick early, and stops for the whole tick to finish once this much is spent.
+  aheadBudget: 700,
   maxCarry: 6,
   hardCarry: 15,
   // Past the ceiling at most this many overdue bots still decide in one
