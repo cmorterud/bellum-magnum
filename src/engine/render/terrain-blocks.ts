@@ -122,7 +122,8 @@ export class TerrainBlocks {
       mesh.update(pc.PRIMITIVE_TRIANGLES);
       if (!block.entity.render) {
         const instance = new pc.MeshInstance(mesh, this.material(), block.entity);
-        block.entity.addComponent("render", { meshInstances: [instance], castShadows: !this.casters });
+        instance.castShadow = !this.casters;
+        block.entity.addComponent("render", { meshInstances: [instance], castShadows: instance.castShadow });
       }
       if (this.casters) {
         block.shape ??= this.casters.add({
