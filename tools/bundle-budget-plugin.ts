@@ -27,7 +27,7 @@ export const bundleBudgets = {
    * WebGPU shaders (24 KB) and the twins of ours (6 KB). 1850 since the
    * website's co-op and PvP pages, 30 more like the own code below. 1870 with the
    * battlefield polish, 20 more like the own code below. */
-  gameKb: 1955,
+  gameKb: 1965,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
@@ -41,11 +41,12 @@ export const bundleBudgets = {
    * the page did not fit. 905 since Hold the Line, a mode of its own (waves,
    * building between them, special waves), and the whole game by 25. 925 since the co-op missions
    * (three scripts, their screens and the sentries, 2026-12-22) and half ticks
-   * reached 909, and the whole game by 20. 965 since Dawn Patrol (2026-12-22): a country
+   * reached 909, and the whole game by 20. 975 since Dawn Patrol (2026-12-22): a country
    * seen from the air, three aeroplanes, their flying and the crew's screen, all made in
-   * code with no model or picture to download (24 KB), on top of the Ypres mine and the reloads
-   * that landed the same day (15 KB), and the whole game by 40. */
-  ownCodeKb: 965,
+   * code with no model or picture to download (24 KB), on top of the Ypres mine, the reloads and
+   * the battle score that landed the same day and left main at 934 (965 in all), and the whole
+   * game by 50. */
+  ownCodeKb: 975,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */
