@@ -3,6 +3,8 @@ import type { WeaponKind } from "./weapons";
 import type { ClipLoading } from "./rifle-reload";
 
 type V = [number, number, number];
+/** How far the line through the sights runs above the bore's frame, unless a weapon says otherwise. */
+export const sightHeight = 0.1125;
 export type ReloadStyle = "clip" | "tube" | "pan" | "belt" | "crescent" | "box" | "revolver" | "shells" | "strip";
 export interface WeaponDesign {
   family: string;
@@ -17,6 +19,8 @@ export interface WeaponDesign {
   muzzle: number;
   front: number;
   rear: number;
+  // The height of this weapon's own sight line.
+  sight?: number;
   feed: V;
   grip: V;
   actionOrigin: V;
@@ -101,7 +105,7 @@ const furniture: Record<string, { rear: [number, BandPiece[]]; front: [number, B
     front: [
       -0.55,
       [
-        [0.065, -0.0675, 0.004],
+        [0.065, -0.0675, 0.001],
         [0.04, 0.002, 0.045],
       ],
     ],
@@ -127,14 +131,42 @@ export function bayonetMount(muzzle: number): { blade: { at: V; size: V }; guard
     guard: { at: [0, 0.0035, muzzle + 0.03], size: [0.03, 0.083, 0.014] },
   };
 }
+// The models were laid out for a figure seen across a field, with everything
+// about half as wide again as life. Seen past the eye that is a drainpipe, so
+// a finished design is narrowed here: widths and sideways places by `by`, and
+// parts that are round stay round.
+function slim(design: WeaponDesign, by: number): WeaponDesign {
+  const across = ([x, y, z]: V): V => [x * by, y, z];
+  const part = (p: RiflePart): RiflePart => {
+    const turned = Math.abs(p.rotation?.[2] ?? 0) > 85 && !p.rotation?.[0],
+      round =
+        p.rotation?.[0] === 90 &&
+        Math.abs(p.size[0] - p.size[2]) <= 0.01 &&
+        p.tint !== "walnut" &&
+        (p.name !== "barrel band" || p.size[0] <= 0.05);
+    const size: V = turned ? [p.size[0], p.size[1] * by, p.size[2]] : [p.size[0] * by, p.size[1], round ? p.size[2] * by : p.size[2]];
+    return { ...p, at: across(p.at), size };
+  };
+  return {
+    ...design,
+    parts: design.parts.map(part),
+    actionParts: design.actionParts.map(part),
+    ...(design.viewParts && { viewParts: design.viewParts.map(part) }),
+    magazine: part(design.magazine),
+    feed: across(design.feed),
+    grip: across(design.grip),
+    actionOrigin: across(design.actionOrigin),
+    boltGrip: across(design.boltGrip),
+  };
+}
 // A straight handle runs all the way from the bolt body into its knob, however
 // far out that rifle's knob stands; the SMLE's turns down to it.
 const rifleAction = (straight: boolean, knob: V): RiflePart[] => [
   round("bolt body", [-0.05, 0.005, 0.02], [0.052, 0.24, 0.052]),
   straight
-    ? part("bolt handle", "steel", [(knob[0] - 0.03) / 2, 0, 0], [0.015, knob[0] + 0.03, 0.015], "steel", [0, 0, -90])
+    ? part("bolt handle", "steel", [(knob[0] - 0.03) / 2, 0, 0], [0.0125, knob[0] + 0.03, 0.0125], "steel", [0, 0, -90])
     : part("bolt handle", "steel", [0.015, 0, 0], [0.015, 0.075, 0.015], "steel", [0, 0, -90]),
-  ...(!straight ? [part("bolt handle bend", "shroud", [0.075, -0.028, 0], [0.014, 0.07, 0.014], "steel", [0, 0, -140])] : []),
+  ...(!straight ? [part("bolt handle bend", "shroud", [0.075, -0.028, 0], [0.0125, 0.07, 0.0125], "steel", [0, 0, -140])] : []),
   part("bolt knob", "knob", knob, [0.031, 0.031, 0.031]),
   round("cocking piece", [-0.05, 0.005, 0.15], [0.06, 0.075, 0.06]),
 ];
@@ -165,7 +197,7 @@ function rifle(family: string, carbine = false): WeaponDesign {
     guard(),
     ...rearBand,
     ...frontBand,
-    box("ejection port", [0.029, 0.058, 0.035], [0.018, 0.018, 0.15], "dark"),
+    box("ejection port", [0.026, 0.05, 0.035], [0.012, 0.012, 0.13], "dark"),
     ...(carbine ? [] : [round("cleaning rod", [0, -0.035, -0.53], [0.007, 0.36, 0.007])]),
     // The top of the loop is sunk 3 mm into the underside of the stock.
     part("sling swivel", "sling", [0, fit.swivel - 0.012, -0.38], [0.009, 0.03, 0.05]),
@@ -175,7 +207,7 @@ function rifle(family: string, carbine = false): WeaponDesign {
     parts.push(round("SMLE full wooden fore-end", [0, -0.02, -0.51], [0.09, 0.21, 0.115], "walnut"));
     parts.push(round("SMLE full nose cap", [0, 0.005, -0.61], [0.106, 0.1, 0.14]));
     for (const side of [-1, 1]) parts.push(box("SMLE protective sight wing", [side * 0.026, 0.095, -0.65], [0.012, 0.08, 0.055]));
-    parts.push(box("SMLE charger bridge", [0, 0.08, 0.035], [0.082, 0.025, 0.045]));
+    parts.push(box("SMLE charger bridge", [0, 0.07, 0.035], [0.07, 0.018, 0.04]));
   } else if (lebel) {
     parts.push(round("Lebel tubular magazine", [0, -0.035, -0.34], [0.06, 0.65, 0.06], "walnut"));
     parts.push(box("Lebel side loading gate", [-0.039, 0.012, -0.015], [0.008, 0.055, 0.09], "dark"));
@@ -192,7 +224,7 @@ function rifle(family: string, carbine = false): WeaponDesign {
     parts.push(round("Mauser 1903 nose cap", [0, 0.005, -0.66], [0.07, 0.07, 0.1]));
   } else {
     parts.push(part("Gewehr Lange sight ramp", "handguard", [0, 0.067, -0.16], [0.055, 0.16, 0.047], "steel", [90, 0, 0]));
-    parts.push(box("Gewehr straight bolt stop", [-0.047, 0.038, 0.12], [0.018, 0.045, 0.055]));
+    parts.push(box("Gewehr straight bolt stop", [-0.04, 0.034, 0.12], [0.014, 0.026, 0.045]));
   }
   const upgraded = berthier || family === "gewehr" || mauser;
   const sightLeaf = box("rear sight leaf seat", [0, 0.054, -0.172], [0.048, 0.034, 0.14]);
@@ -203,7 +235,7 @@ function rifle(family: string, carbine = false): WeaponDesign {
     // The rails are machined into the receiver. Their inner edges stay inside
     // its curved side through the full length of each rail, including during reloads.
     const railX = receiver.size[0] * 0.36;
-    parts.push(box("receiver left rail", [-railX, 0.052, 0.025], [0.017, 0.015, 0.18], "edge"));
+    parts.push(box("receiver left rail", [-railX, 0.052, 0.025], [0.017, 0.015, 0.18]));
     parts.push(box("receiver right rail", [railX, 0.052, 0.025], [0.017, 0.015, 0.18]));
     parts.push(sightLeaf);
     parts.push(part("rear sling loop", "sling", [0.034, -0.105, 0.38], [0.009, 0.04, 0.055]));
@@ -227,30 +259,33 @@ function rifle(family: string, carbine = false): WeaponDesign {
         part("rear sling washer", "band", [parts[0].size[0] * 0.4, -0.09, 0.4], [0.027, 0.01, 0.027], "steel", [0, 0, 90]),
         box("barrel band spring", [-frontBand[0].size[0] * 0.43, frontBand[0].at[1], frontBand[0].at[2] + 0.014], [0.011, 0.022, 0.045]),
       ];
-  return {
-    family: carbine ? `${family}Carbine` : family,
-    kind: "serviceRifle",
-    parts,
-    viewParts,
-    actionParts: rifleAction(!smle, grip),
-    magazine: box(
-      "weapon magazine",
-      [0, smle ? -0.115 : berthier ? -0.12 : -0.08, 0.09],
-      [smle ? 0.09 : 0.067, smle ? 0.13 : berthier ? 0.15 : 0.025, smle ? 0.18 : 0.13],
-    ),
-    reload: lebel ? "tube" : "clip",
-    ...(lebel ? {} : { clip: smle ? ("charger" as const) : berthier ? ("enbloc" as const) : ("stripper" as const) }),
-    muzzle,
-    front: muzzle + 0.055,
-    rear: smle ? -0.17 : -0.13,
-    feed: lebel ? [-0.045, 0.09, -0.015] : [0.015, 0.15, 0.035],
-    grip: [-0.035, -0.06, -0.17],
-    actionOrigin: [0.05, 0.045, 0.13],
-    boltGrip: grip,
-    lift: smle ? 55 : 75,
-    travel: smle ? 0.1 : 0.14,
-    soundPitch: (smle ? 1.12 : berthier ? 1.03 : lebel ? 0.9 : mauser ? 1.01 : 0.97) + (carbine ? 0.05 : 0),
-  };
+  return slim(
+    {
+      family: carbine ? `${family}Carbine` : family,
+      kind: "serviceRifle",
+      parts,
+      viewParts,
+      actionParts: rifleAction(!smle, grip),
+      magazine: box(
+        "weapon magazine",
+        [0, smle ? -0.115 : berthier ? -0.12 : -0.08, 0.09],
+        [smle ? 0.09 : 0.067, smle ? 0.13 : berthier ? 0.15 : 0.025, smle ? 0.18 : 0.13],
+      ),
+      reload: lebel ? "tube" : "clip",
+      ...(lebel ? {} : { clip: smle ? ("charger" as const) : berthier ? ("enbloc" as const) : ("stripper" as const) }),
+      muzzle,
+      front: muzzle + 0.055,
+      rear: smle ? -0.17 : -0.13,
+      feed: lebel ? [-0.045, 0.09, -0.015] : [0.015, 0.15, 0.035],
+      grip: [-0.035, -0.06, -0.17],
+      actionOrigin: [0.05, 0.045, 0.13],
+      boltGrip: grip,
+      lift: smle ? 55 : 75,
+      travel: smle ? 0.1 : 0.14,
+      soundPitch: (smle ? 1.12 : berthier ? 1.03 : lebel ? 0.9 : mauser ? 1.01 : 0.97) + (carbine ? 0.05 : 0),
+    },
+    0.72,
+  );
 }
 // The Tankgewehr M1918: a scaled-up single-shot Mauser, 1.69 m long. A long
 // heavy barrel, a pistol-grip stock and a bipod under the barrel's middle.
@@ -282,26 +317,29 @@ function tankgewehr(): WeaponDesign {
   parts.push(round("bipod clamp", [0, 0.03, -0.62], [0.075, 0.06, 0.075]));
   for (const side of [-1, 1])
     parts.push(part("bipod leg", "steel", [side * 0.07, -0.13, -0.68], [0.022, 0.34, 0.022], "steel", [62, 0, side * 14]));
-  return {
-    family: "tankgewehr",
-    kind: "serviceRifle",
-    parts,
-    viewParts: [],
-    actionParts: rifleAction(true, grip),
-    magazine: round("weapon magazine", [0, 0.06, 0.03], [0.03, 0.13, 0.03], "edge"),
-    reload: "clip",
-    clip: "single",
-    muzzle,
-    front: muzzle + 0.07,
-    rear: -0.13,
-    feed: [0.02, 0.15, 0.03],
-    grip: [-0.035, -0.07, -0.3],
-    actionOrigin: [0.05, 0.05, 0.13],
-    boltGrip: grip,
-    lift: 80,
-    travel: 0.16,
-    soundPitch: 0.62,
-  };
+  return slim(
+    {
+      family: "tankgewehr",
+      kind: "serviceRifle",
+      parts,
+      viewParts: [],
+      actionParts: rifleAction(true, grip),
+      magazine: round("weapon magazine", [0, 0.06, 0.03], [0.03, 0.13, 0.03], "edge"),
+      reload: "clip",
+      clip: "single",
+      muzzle,
+      front: muzzle + 0.07,
+      rear: -0.13,
+      feed: [0.02, 0.15, 0.03],
+      grip: [-0.035, -0.07, -0.3],
+      actionOrigin: [0.05, 0.05, 0.13],
+      boltGrip: grip,
+      lift: 80,
+      travel: 0.16,
+      soundPitch: 0.62,
+    },
+    0.78,
+  );
 }
 function support(family: string): WeaponDesign {
   const lewis = family === "lewis",
@@ -321,12 +359,11 @@ function support(family: string): WeaponDesign {
   if (lewis) {
     parts.push(round("Lewis cooling shroud", [0, 0.02, -0.49], [0.13, 0.56, 0.13]));
     for (let i = 0; i < 12; i++) parts.push(round("Lewis radiator ring", [0, 0.02, -0.25 - i * 0.035], [0.138, 0.007, 0.138]));
-    parts.push(box("Lewis pan spindle", [0, 0.09, -0.055], [0.022, 0.05, 0.022]));
+    parts.push(box("Lewis pan spindle", [0, 0.075, -0.055], [0.022, 0.03, 0.022]));
     // The shroud's mouth narrows to the muzzle, and the gas cylinder runs beneath.
     parts.push(round("Lewis shroud mouth", [0, 0.02, -0.79], [0.07, 0.06, 0.07]));
     parts.push(round("Lewis gas cylinder", [0, -0.035, -0.4], [0.026, 0.5, 0.026], "dark"));
     parts.push(box("Lewis cocking slide", [0.04, 0.0, 0.02], [0.012, 0.02, 0.12], "edge"));
-    parts.push(box("Lewis rear sight leaf", [0, 0.085, 0.1], [0.02, 0.04, 0.012]));
     for (const side of [-1, 1])
       parts.push(part("Lewis receiver pin", "pin", [side * 0.037, 0.0, -0.08], [0.014, 0.006, 0.014], "edge", [0, 0, 90]));
   } else if (chauchat) {
@@ -339,7 +376,7 @@ function support(family: string): WeaponDesign {
     parts.push(box("Chauchat forward grip", [0, -0.13, -0.27], [0.045, 0.18, 0.06], "walnut"));
     parts.push(box("Chauchat pistol grip", [0, -0.11, 0.16], [0.045, 0.16, 0.065], "walnut"));
     parts.push(box("Chauchat side plate", [0.037, 0.01, -0.02], [0.006, 0.08, 0.3], "dark"));
-    parts.push(box("Chauchat rear sight", [0, 0.082, 0.06], [0.03, 0.03, 0.05]));
+    parts.push(box("Chauchat rear sight", [0, 0.074, 0.06], [0.026, 0.02, 0.05]));
   } else {
     parts.push(round("MG08 water jacket", [0, 0.03, -0.44], [0.112, 0.58, 0.112]));
     for (const z of [-0.16, -0.72]) parts.push(round("MG08 jacket collar", [0, 0.03, z], [0.122, 0.025, 0.122]));
@@ -353,7 +390,7 @@ function support(family: string): WeaponDesign {
     for (const side of [-1, 1])
       for (let i = 0; i < 6; i++)
         parts.push(part("MG08 rivet", "knob", [side * 0.048, 0.074, -0.15 + i * 0.05], [0.009, 0.009, 0.009], "edge"));
-    parts.push(box("MG08 tangent sight", [0, 0.1, 0.06], [0.035, 0.016, 0.07]));
+    parts.push(box("MG08 tangent sight", [0, 0.096, 0.06], [0.03, 0.016, 0.07]));
   }
   for (const side of [-1, 1])
     parts.push(part("folded bipod", "steel", [side * 0.05, -0.055, -0.45], [0.02, 0.36, 0.02], "steel", [88, 0, side * 5]));
@@ -367,7 +404,7 @@ function support(family: string): WeaponDesign {
       part("charging handle knob", "knob", [0.032, 0, 0], [0.024, 0.026, 0.026], "edge"),
     ],
     magazine: lewis
-      ? part("weapon magazine", "band", [0, 0.125, -0.055], [0.25, 0.055, 0.25])
+      ? part("weapon magazine", "band", [0, 0.085, -0.055], [0.23, 0.034, 0.23])
       : chauchat
         ? part("weapon magazine", "crescent", [0, -0.19, -0.06], [0.045, 0.55, 0.36])
         : // The hundred-round drum hooked to the receiver's right side.
@@ -376,6 +413,7 @@ function support(family: string): WeaponDesign {
     muzzle: -0.8,
     front: -0.73,
     rear: 0.09,
+    ...(chauchat ? { sight: 0.1 } : {}),
     feed: lewis ? [0, 0.2, -0.055] : chauchat ? [0, -0.16, -0.06] : [0.16, 0.02, -0.1],
     grip: chauchat ? [-0.025, -0.18, -0.27] : [-0.035, -0.07, -0.2],
     actionOrigin: [0.05, 0.045, 0.03],
@@ -405,22 +443,22 @@ function pistol(family: string): WeaponDesign {
   if (webley) {
     absoluteAction.push(round("Webley heavy barrel", [0, 0.025, -0.225], [0.032, 0.31, 0.032]));
     absoluteAction.push(box("Webley top strap", [0, 0.066, -0.015], [0.03, 0.018, 0.16]));
-    parts.push(box("Webley stirrup latch", [0, 0.07, 0.095], [0.044, 0.024, 0.04]));
-    parts.push(box("Webley hammer", [0, 0.075, 0.14], [0.014, 0.05, 0.02]));
+    parts.push(box("Webley stirrup latch", [0, 0.064, 0.095], [0.036, 0.024, 0.04]));
+    parts.push(box("Webley hammer", [0, 0.06, 0.14], [0.012, 0.046, 0.02]));
   } else if (luger) {
     parts.push(round("P08 slender barrel", [0, 0.025, -0.225], [0.024, 0.31, 0.024]));
     absoluteAction.push(box("Luger toggle rear link", [0, 0.035, 0.035], [0.03, 0.026, 0.085]));
     absoluteAction.push(box("Luger toggle front link", [0, 0.035, -0.045], [0.03, 0.026, 0.085]));
     for (const side of [-1, 1])
-      absoluteAction.push(part("knurled toggle knob", "knob", [side * 0.024, 0.035, 0.04], [0.022, 0.03, 0.03], "edge"));
+      absoluteAction.push(part("knurled toggle knob", "knob", [side * 0.022, 0.035, 0.04], [0.016, 0.026, 0.026], "edge"));
   } else if (c96) {
     // The "broomhandle" Mauser: a long thin barrel, a deep frame and the fixed
     // ten-round magazine ahead of the trigger guard; the bolt runs in the frame top.
     parts.push(round("C96 long barrel", [0, 0.035, -0.25], [0.03, 0.38, 0.03]));
     parts.push(box("C96 deep frame", [0, 0.02, -0.03], [0.034, 0.1, 0.2]));
-    parts.push(box("C96 tangent sight", [0, 0.075, -0.06], [0.026, 0.016, 0.06]));
+    parts.push(box("C96 tangent sight", [0, 0.072, -0.06], [0.026, 0.016, 0.06]));
     parts.push(box("C96 front sight", [0, 0.06, -0.43], [0.008, 0.025, 0.015]));
-    parts.push(box("C96 hammer", [0, 0.085, 0.1], [0.016, 0.05, 0.024]));
+    parts.push(box("C96 hammer", [0, 0.066, 0.118], [0.014, 0.044, 0.022]));
     absoluteAction.push(box("C96 bolt", [0, 0.065, 0.045], [0.03, 0.032, 0.1]));
     for (const side of [-1, 1]) absoluteAction.push(box("C96 bolt grip", [side * 0.019, 0.065, 0.085], [0.01, 0.026, 0.026], "edge"));
   } else {
@@ -445,6 +483,7 @@ function pistol(family: string): WeaponDesign {
     muzzle: c96 ? -0.44 : webley || luger ? -0.38 : -0.25,
     front: c96 ? -0.43 : webley || luger ? -0.345 : -0.225,
     rear: 0.085,
+    sight: webley ? 0.094 : luger ? 0.072 : c96 ? 0.1 : 0.083,
     feed: webley ? [0.035, 0.04, 0.025] : c96 ? [0, 0.14, -0.005] : [0, -0.18, 0.09],
     grip: [-0.035, -0.075, 0.08],
     actionOrigin: origin,
@@ -486,7 +525,7 @@ function trenchGun(): WeaponDesign {
     part("wooden stock", "stock", [0, -0.05, 0.3], [0.085, 0.46, 0.165], "walnut", [90, 0, 0]),
     box("receiver", [0, 0.018, 0.02], [0.052, 0.118, 0.25]),
     box("ejection port", [0.024, 0.04, 0.0], [0.008, 0.03, 0.085], "dark"),
-    part("exposed hammer", "steel", [0, 0.072, 0.15], [0.014, 0.05, 0.018], "edge", [-35, 0, 0]),
+    part("exposed hammer", "steel", [0, 0.06, 0.155], [0.013, 0.04, 0.018], "steel", [-35, 0, 0]),
     guard(),
     round("barrel", [0, 0.03, -0.37], [0.032, 0.6, 0.032]),
     round("heat shield", [0, 0.036, -0.4], [0.05, 0.36, 0.05]),
@@ -497,28 +536,32 @@ function trenchGun(): WeaponDesign {
   ];
   for (let i = 0; i < 6; i++)
     for (const side of [-1, 1]) parts.push(box("heat shield slot", [side * 0.018, 0.05, -0.27 - i * 0.052], [0.012, 0.012, 0.03], "dark"));
-  return {
-    family: "trenchGun",
-    kind: "shotgun",
-    parts,
-    actionParts: [
-      round("pump slide", [0, 0, 0], [0.058, 0.17, 0.058], "walnut"),
-      ...[-0.06, -0.03, 0, 0.03, 0.06].map((z) => round("pump groove", [0, 0, z], [0.0605, 0.007, 0.0605], "dark")),
-      box("action bar", [-0.024, 0.012, 0.14], [0.005, 0.012, 0.14]),
-    ],
-    magazine: round("weapon magazine", [0, -0.018, -0.35], [0.034, 0.5, 0.034]),
-    reload: "shells",
-    muzzle: -0.67,
-    front: -0.63,
-    rear: 0.08,
-    feed: [0, -0.07, 0.03],
-    grip: [-0.02, -0.045, -0.3],
-    actionOrigin: [0, -0.018, -0.3],
-    boltGrip: [0, 0, 0],
-    lift: 0,
-    travel: 0.11,
-    soundPitch: 0.74,
-  };
+  return slim(
+    {
+      family: "trenchGun",
+      kind: "shotgun",
+      parts,
+      actionParts: [
+        round("pump slide", [0, 0, 0], [0.058, 0.17, 0.058], "walnut"),
+        ...[-0.06, -0.03, 0, 0.03, 0.06].map((z) => round("pump groove", [0, 0, z], [0.0605, 0.007, 0.0605], "dark")),
+        box("action bar", [-0.024, 0.012, 0.14], [0.005, 0.012, 0.14]),
+      ],
+      magazine: round("weapon magazine", [0, -0.018, -0.35], [0.034, 0.5, 0.034]),
+      reload: "shells",
+      muzzle: -0.67,
+      front: -0.63,
+      rear: 0.08,
+      sight: 0.09,
+      feed: [0, -0.07, 0.03],
+      grip: [-0.02, -0.045, -0.3],
+      actionOrigin: [0, -0.018, -0.3],
+      boltGrip: [0, 0, 0],
+      lift: 0,
+      travel: 0.11,
+      soundPitch: 0.74,
+    },
+    0.8,
+  );
 }
 // Bergmann's MP 18: a tube receiver in a short wooden stock, a perforated
 // jacket over the barrel and the snail drum standing out to the left.
@@ -544,24 +587,28 @@ function mp18(): WeaponDesign {
           "dark",
         ),
       );
-  return {
-    family: "mp18",
-    kind: "smg",
-    parts,
-    actionParts: [part("charging handle", "steel", [0.02, 0, 0], [0.012, 0.05, 0.012], "edge", [0, 0, -90])],
-    magazine: part("weapon magazine", "band", [-0.2, -0.005, -0.06], [0.12, 0.05, 0.12], "steel", [90, 0, 0]),
-    reload: "box",
-    muzzle: -0.5,
-    front: -0.44,
-    rear: -0.02,
-    feed: [-0.16, -0.06, -0.06],
-    grip: [-0.02, -0.055, -0.13],
-    actionOrigin: [0.03, 0.04, 0.02],
-    boltGrip: [0.045, 0, 0],
-    lift: 0,
-    travel: 0.09,
-    soundPitch: 1.22,
-  };
+  return slim(
+    {
+      family: "mp18",
+      kind: "smg",
+      parts,
+      actionParts: [part("charging handle", "steel", [0.02, 0, 0], [0.012, 0.05, 0.012], "edge", [0, 0, -90])],
+      magazine: part("weapon magazine", "band", [-0.2, -0.005, -0.06], [0.12, 0.05, 0.12], "steel", [90, 0, 0]),
+      reload: "box",
+      muzzle: -0.5,
+      front: -0.44,
+      rear: -0.02,
+      sight: 0.092,
+      feed: [-0.16, -0.06, -0.06],
+      grip: [-0.02, -0.055, -0.13],
+      actionOrigin: [0.03, 0.04, 0.02],
+      boltGrip: [0.045, 0, 0],
+      lift: 0,
+      travel: 0.09,
+      soundPitch: 1.22,
+    },
+    0.82,
+  );
 }
 // A trench club: a turned handle, an iron-bound head and rows of hobnails.
 // The fist closes at z 0.2, the head points down -z.

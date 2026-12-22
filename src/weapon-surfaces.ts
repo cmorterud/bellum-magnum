@@ -106,9 +106,9 @@ function steel(u: number, v: number, bare: boolean): Texel {
   const wear = clamp01(rub + thin + scratch * 0.8);
   // Pitting: rust freckles where the oil missed, dull and a touch sunken.
   const pit = band(fbm(u, v, 70, 70, 17, 2), 0.72, 0.84) * band(fbm(u, v, 4, 3, 18, 2), 0.55, 0.7);
-  const blued = mix([26, 28, 34], [56, 57, 62], mottle);
+  const blued = mix([40, 40, 42], [76, 75, 76], mottle);
   // Worn bluing goes plum-brown first, then bright where it is gone entirely.
-  const worn = bare ? [124, 125, 121] : mix([66, 58, 58], [86, 86, 85], band(rub, 0.7, 1));
+  const worn = bare ? [112, 112, 108] : mix([84, 76, 72], [112, 111, 107], band(rub, 0.7, 1));
   let color = mix(blued, worn, wear * (bare ? 1 : 0.7)).map((c) => c * (0.94 + lines * 0.06));
   color = mix(color, [74, 46, 30], pit * 0.6);
   const gloss = (bare ? 0.74 : 0.66) + mottle * 0.06 + wear * 0.12 - (1 - lines) * 0.04 - pit * 0.45;
@@ -184,9 +184,9 @@ export function drawWeaponSurface(kind: WeaponSurface, size: number): WeaponSurf
 // sky slides along a barrel. Oiled walnut keeps a soft warm sheen.
 export const weaponLooks = {
   walnut: { shade: 1, gloss: 0.6, specular: "#2c2622", bump: 0.55 },
-  steel: { shade: 1, gloss: 0.7, specular: "#36383a", bump: 0.35 },
+  steel: { shade: 1, gloss: 0.72, specular: "#585856", bump: 0.35 },
   edge: { shade: 1, gloss: 0.78, specular: "#5c5f5e", bump: 0.3 },
-  dark: { shade: 0.55, gloss: 0.5, specular: "#26292c", bump: 0.3 },
+  dark: { shade: 0.55, gloss: 0.5, specular: "#262626", bump: 0.3 },
   // Cartridge brass: its own maps; a warm metallic specular.
   brass: { shade: 1, gloss: 0.8, specular: "#8a6c3a", bump: 0.25 },
 } as Record<string, { shade: number; gloss: number; specular: string; bump: number; tint?: number[] }>;

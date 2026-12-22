@@ -1,0 +1,63 @@
+import { expect, it } from "vitest";
+import { actionRock, boltStroke, kickSprings, viewKick } from "./view-kick";
+import { weaponProfile } from "./weapons";
+
+const shooter = (weapon: "serviceRifle" | "pistol" | "shotgun" | "machineGun" | "smg", shots = 1) => ({
+  weapon,
+  hp: 100,
+  lastShotAt: 100,
+  reloadAt: 0,
+  recoilShots: shots,
+  id: 0,
+});
+
+it("shoves the weapon back, swings past its rest and comes home without a step", () => {
+  for (const weapon of Object.keys(kickSprings).filter((k) => k !== "rifle") as Parameters<typeof shooter>[0][]) {
+    const p = shooter(weapon),
+      frames = Array.from({ length: 280 }, (_, i) => viewKick(p, 100 + i / 10));
+    expect(frames[0], weapon).toMatchObject({ back: 0, rise: 0 });
+    const top = Math.max(...frames.map((f) => f.rise));
+    expect(top, weapon).toBeGreaterThan(0.6);
+    // It dips under the rest on the way back, but never by as much as it rose.
+    const dip = Math.min(...frames.map((f) => f.rise));
+    expect(dip, weapon).toBeLessThan(-0.01);
+    expect(dip, weapon).toBeGreaterThan(-top * 0.45);
+    for (let i = 1; i < frames.length; i++) expect(Math.abs(frames[i].rise - frames[i - 1].rise), weapon).toBeLessThan(0.45);
+    const last = frames[269];
+    expect(Math.abs(last.rise) + Math.abs(last.back) + Math.abs(last.side) + Math.abs(last.roll), weapon).toBeLessThan(0.002);
+  }
+});
+
+it("gives every round a kick of its own, the same each time it is drawn", () => {
+  const at = (shots: number) => viewKick(shooter("serviceRifle", shots), 101.5);
+  expect(new Set([1, 2, 3, 4].map((n) => at(n).side.toFixed(4))).size).toBe(4);
+  expect(at(3)).toEqual(at(3));
+});
+
+it("rocks the weapon only while the bolt or slide is worked, starting and ending at rest", () => {
+  for (const weapon of ["serviceRifle", "shotgun"] as const) {
+    const p = shooter(weapon),
+      cycle = weaponProfile(p).shotTicks;
+    let most = 0,
+      before = { pitch: 0, roll: 0 };
+    for (let t = 0; t <= cycle; t += 0.25) {
+      const rock = actionRock(p, 100 + t) ?? { pitch: 0, roll: 0 };
+      most = Math.max(most, Math.abs(rock.pitch));
+      expect(Math.abs(rock.roll - before.roll), `${weapon} ${t}`).toBeLessThan(2.5);
+      expect(Math.abs(rock.pitch - before.pitch), `${weapon} ${t}`).toBeLessThan(2.5);
+      before = rock;
+    }
+    expect(most, weapon).toBeGreaterThan(3);
+    expect(actionRock(p, 100 + cycle)).toBeUndefined();
+  }
+  expect(actionRock(shooter("machineGun"), 102)).toBeUndefined();
+});
+
+it("runs an automatic's bolt once a round, home before the next", () => {
+  for (const weapon of ["machineGun", "smg"] as const) {
+    const p = shooter(weapon);
+    expect(Math.max(...Array.from({ length: 30 }, (_, i) => boltStroke(p, 100 + i / 10)))).toBeGreaterThan(0.95);
+    expect(boltStroke(p, 100 + weaponProfile(p).shotTicks)).toBe(0);
+  }
+  expect(boltStroke(shooter("serviceRifle"), 101)).toBe(0);
+});
