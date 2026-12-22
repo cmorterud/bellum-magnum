@@ -415,6 +415,8 @@ export interface MapDefinition {
   // no man's land, src/ypres-field.ts). Drawn as charred hulls; each has a
   // solid "derelict-<i>" barrier box as its collider.
   derelicts?: (Vec & { model: "mark-iv" | "a7v" | "saint-chamond"; yaw: number; pitch: number; roll: number; sink: number })[];
+  // A mine dug under the field, and how long after the whistle it goes up (src/mine.ts).
+  mine?: Vec & { seconds: number };
   scoring?: "sectors" | "eliminations" | "domination" | "ctf";
   // Attack and defend (src/offensive.ts): the flags fall in order, phase by
   // phase, to an attacker with a limited pool and a clock. Flag capture works

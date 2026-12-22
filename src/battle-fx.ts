@@ -234,7 +234,7 @@ type Particle = {
   trailB: number;
 };
 type Burner = { at: V3; age: number; fire: number; smoke: number; carry: number; heavy: boolean; seed: number };
-type Shake = { at: V3; strength: number; age: number };
+type Shake = { at: V3; strength: number; age: number; fade: number; reach: number };
 type Hole = {
   x: number;
   y: number;
@@ -660,6 +660,209 @@ export class BattleFxCore {
     this.sparks(at, this.count(L.sparks), L.ejectaSpeed * 1.4, seed, 0.9);
     this.shake(at, L.shake * Math.min(1.4, s));
     this.feedHaze(at, L.linger / 20);
+  }
+
+  // A mine going up (src/mine.ts): the ground swells and splits over the whole
+  // crater, fire showing through it, then thousands of tons of earth climb in
+  // a slow, spreading column and rain back for ten seconds.
+  mine(at: V3, radius: number, seed: number) {
+    const r = (salt: number) => hash(seed, salt),
+      [er, eg, eb] = this.options.earth,
+      dark = (k: number) => ({ r: er + (0.06 - er) * k, g: eg + (0.055 - eg) * k, b: eb + (0.05 - eb) * k });
+    this.stats.blasts++;
+    // Fire from below, wide and low, seen through the breaking ground.
+    for (let i = 0, n = this.count(16); i < n; i++) {
+      const a = r(i) * 6.28,
+        d = Math.sqrt(r(20 + i)) * radius * 0.55;
+      this.add("fire", {
+        x: at.x + Math.cos(a) * d,
+        y: at.y + 0.5 + r(40 + i) * 2,
+        z: at.z + Math.sin(a) * d,
+        vx: Math.cos(a) * 5,
+        vy: 9 + r(60 + i) * 12,
+        vz: Math.sin(a) * 5,
+        age: -r(80 + i) * 0.25,
+        size: radius * 0.35,
+        grow: radius * 0.6,
+        life: 0.55 + r(100 + i) * 0.6,
+        drag: 2.5,
+        cool: 1.4,
+        frame: i % 3 ? flashFrames.blast[i % flashFrames.blast.length] : flashFrames.glow,
+        roll: r(120 + i) * 6.28,
+        spin: (r(140 + i) - 0.5) * 2,
+        r: 1,
+        g: 0.68,
+        b: 0.3,
+        r2: 0.5,
+        g2: 0.12,
+        b2: 0.02,
+        fadeIn: 0.05,
+      });
+    }
+    // One flash over the field.
+    this.add("fire", {
+      ...{ x: at.x, y: at.y + 3, z: at.z, size: radius * 1.6, grow: radius * 2.4, life: 0.3, frame: flashFrames.glow },
+      ...{ r: 1, g: 0.85, b: 0.6, r2: 1, g2: 0.4, b2: 0.1, fadeIn: 0.001 },
+    });
+    // The swell: the whole of the ground over the charge heaving up as one dome.
+    for (let i = 0, n = this.count(30); i < n; i++) {
+      const a = i * 2.4,
+        d = Math.sqrt((i + 0.5) / n) * radius * 0.95;
+      this.add("smoke", {
+        x: at.x + Math.cos(a) * d,
+        y: at.y - 0.5,
+        z: at.z + Math.sin(a) * d,
+        vx: Math.cos(a) * 1.5,
+        vy: 15 * (1.15 - d / radius) + 3,
+        vz: Math.sin(a) * 1.5,
+        size: radius * 0.4,
+        grow: radius * 0.45,
+        life: 3.5 + r(200 + i) * 2,
+        drag: 1.1,
+        gravity: 5,
+        frame: smokeFrames.dense,
+        roll: r(220 + i) * 6.28,
+        spin: (r(240 + i) - 0.5) * 0.3,
+        ...dark(0.15 + r(260 + i) * 0.35),
+        alpha: 1,
+        fadeIn: 0.03,
+      });
+    }
+    // The column: narrow and black at its heart, climbing sixty metres, its
+    // head opening and curling over as it slows.
+    for (let i = 0, n = this.count(84); i < n; i++) {
+      const h = (i + r(300 + i)) / n,
+        a = r(400 + i) * 6.28,
+        lean = (0.25 + h * 0.9) * (0.3 + r(500 + i) * 0.7);
+      this.add("smoke", {
+        x: at.x + Math.cos(a) * radius * 0.4 * r(600 + i),
+        y: at.y,
+        z: at.z + Math.sin(a) * radius * 0.4 * r(600 + i),
+        vx: Math.cos(a) * lean * 15,
+        vy: 12 + h * 62,
+        vz: Math.sin(a) * lean * 15,
+        age: -(1 - h) * 0.7 - r(700 + i) * 0.15,
+        size: radius * 0.3,
+        grow: radius * (0.55 + h * 0.75),
+        life: 7 + r(800 + i) * 6,
+        drag: 0.95,
+        gravity: 3.2,
+        wind: 0.45,
+        frame: smokeFrames.dense,
+        roll: r(900 + i) * 6.28,
+        spin: (r(1000 + i) - 0.5) * 0.35,
+        ...dark(0.1 + r(1100 + i) * 0.6),
+        alpha: 1,
+        fadeIn: 0.03,
+      });
+    }
+    // Great clods and timbers thrown out on arcs, each trailing earth.
+    for (let i = 0, n = this.count(44); i < n; i++) {
+      const a = (i / n) * 6.28 + r(1200 + i) * 0.4,
+        lift = 0.75 + r(1300 + i) * 0.7,
+        speed = 20 + r(1400 + i) * 19;
+      this.add("smoke", {
+        x: at.x + Math.cos(a) * radius * 0.4,
+        y: at.y + 1,
+        z: at.z + Math.sin(a) * radius * 0.4,
+        vx: Math.cos(a) * Math.cos(lift) * speed,
+        vy: Math.sin(lift) * speed,
+        vz: Math.sin(a) * Math.cos(lift) * speed,
+        age: -r(1500 + i) * 0.35,
+        size: 0.8,
+        grow: 0.4,
+        life: 7,
+        gravity: 9.8,
+        drag: 0.12,
+        floor: 2,
+        frame: smokeFrames.streak,
+        stretch: 0.1,
+        width: 1 + r(1600 + i) * 1.4,
+        ...dark(0.45),
+        alpha: 1,
+        fadeIn: 0.001,
+        trail: this.sparse ? 3 : 1.7,
+        trailR: er,
+        trailG: eg,
+        trailB: eb,
+      });
+    }
+    // Lumps that go up with the column and come down for the next ten seconds.
+    for (let i = 0, n = this.count(170); i < n; i++) {
+      const a = r(2000 + i) * 6.28,
+        out = 2 + r(2200 + i) * 15;
+      this.add("smoke", {
+        x: at.x + Math.cos(a) * radius * 0.5 * r(2400 + i),
+        y: at.y + 1,
+        z: at.z + Math.sin(a) * radius * 0.5 * r(2400 + i),
+        vx: Math.cos(a) * out,
+        vy: 14 + r(2600 + i) * 38,
+        vz: Math.sin(a) * out,
+        age: -r(2800 + i) * 0.5,
+        size: 0.35 + r(3000 + i) ** 2 * 1.3,
+        life: 14,
+        gravity: 9.8,
+        drag: 0.14,
+        floor: 1,
+        frame: smokeFrames.clod,
+        roll: r(3200 + i) * 6.28,
+        spin: (r(3400 + i) - 0.5) * 8,
+        ...dark(0.5),
+        alpha: 1,
+        fadeIn: 0.001,
+      });
+    }
+    // The wall of dust that rolls out over both front lines.
+    for (let i = 0, n = this.count(48); i < n; i++) {
+      const a = (i / n) * 6.28 + r(3600 + i) * 0.3,
+        speed = 24 + r(3700 + i) * 22;
+      this.add("smoke", {
+        x: at.x + Math.cos(a) * radius * 0.8,
+        y: at.y + 1,
+        z: at.z + Math.sin(a) * radius * 0.8,
+        vx: Math.cos(a) * speed,
+        vy: 0.8 + r(3800 + i) * 1.6,
+        vz: Math.sin(a) * speed,
+        age: -0.25,
+        size: 3,
+        grow: 9 + r(3900 + i) * 6,
+        life: 5 + r(4000 + i) * 4,
+        drag: 1.15,
+        wind: 0.8,
+        frame: smokeFrames.puff[i % smokeFrames.puff.length],
+        roll: r(4100 + i) * 6.28,
+        spin: (r(4200 + i) - 0.5) * 0.5,
+        ...dark(0.05),
+        alpha: 0.7,
+        fadeIn: 0.05,
+      });
+    }
+    // And the pall that hangs over the crater for the next half minute.
+    for (let i = 0, n = this.count(16); i < n; i++) {
+      const a = r(4300 + i) * 6.28,
+        d = r(4400 + i) * radius;
+      this.add("smoke", {
+        x: at.x + Math.cos(a) * d,
+        y: at.y + 4 + r(4500 + i) * 26,
+        z: at.z + Math.sin(a) * d,
+        vy: 0.4,
+        age: -1.6,
+        size: radius * 0.8,
+        grow: radius * 1.3,
+        life: 22 + r(4600 + i) * 14,
+        drag: 0.6,
+        wind: 0.8,
+        frame: i % 2 ? smokeFrames.dense : smokeFrames.puff[i % smokeFrames.puff.length],
+        roll: r(4700 + i) * 6.28,
+        spin: (r(4800 + i) - 0.5) * 0.06,
+        ...dark(0.4),
+        alpha: 0.34,
+        fadeIn: 0.12,
+      });
+    }
+    this.sparks(at, this.count(40), 38, seed, 1.4);
+    this.shake(at, 22, 0.9, 420);
+    this.feedHaze(at, 3);
   }
 
   private sparks(at: V3, n: number, speed: number, seed: number, life = 0.6, up = 0.5, toward?: V3) {
@@ -2190,10 +2393,11 @@ export class BattleFxCore {
     }
   }
 
-  shake(at: V3, strength: number) {
+  // `fade`: how fast it dies away (a mine's goes on for seconds); `reach`: how far off it is felt.
+  shake(at: V3, strength: number, fade = 5, reach = 90) {
     if (strength <= 0) return;
     if (this.shakes.length >= battleFxLimits.shakes) this.shakes.shift();
-    this.shakes.push({ at: { ...at }, strength, age: 0 });
+    this.shakes.push({ at: { ...at }, strength, age: 0, fade, reach });
   }
   // How hard near blasts are shaking a point now, 0 to about 1.
   tremor(eye: V3) {
@@ -2203,8 +2407,8 @@ export class BattleFxCore {
       // Sound and ground shock arrive a little after the flash from far off.
       const arrive = d / 340,
         t = s.age - arrive;
-      if (t < 0 || d > 90) continue;
-      total += (s.strength / (1 + (d / 14) ** 2)) * Math.exp(-t * 5);
+      if (t < 0 || d > s.reach) continue;
+      total += (s.strength / (1 + (d / 14) ** 2)) * Math.exp(-t * s.fade);
     }
     return Math.min(1.2, total);
   }
@@ -2216,7 +2420,7 @@ export class BattleFxCore {
     for (const m of this.marks) m.age += dt;
     for (const r of this.ruts) r.age += dt;
     this.advanceHaze(dt);
-    this.shakes = this.shakes.filter((s) => s.age < 2);
+    this.shakes = this.shakes.filter((s) => s.age < 10 / s.fade);
     for (const list of [this.fire, this.smoke])
       for (const p of list) {
         if (p.age >= p.life) continue;

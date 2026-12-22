@@ -608,6 +608,7 @@ export function battleSnapshot(
     emplacements: [...g.emplacements],
     flares: g.flares,
     strafes: g.strafes,
+    ...(g.mine ? { mine: g.mine } : {}),
     sections: g.sections,
     fires: g.fires,
     offensive: g.offensive,

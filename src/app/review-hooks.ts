@@ -1186,6 +1186,11 @@ export function installReviewHooks(host: ReviewHost) {
           host.advanceReview(2);
           return host.game.map.destruction?.craters.at(-1) ?? null;
         },
+        // Send the mine up `seconds` from now (src/mine.ts).
+        mine: (seconds = 0) => {
+          if (host.game.mine) host.game.mine.at = Math.floor(host.game.tick) + 1 + Math.round(seconds * 30);
+          return host.game.mine ?? null;
+        },
         // Kit buildings' solid exterior wall panels (no window or door), to aim
         // blast() at; out is the side the street is on (+1/-1 along the thin axis).
         walls: (building?: string) =>
