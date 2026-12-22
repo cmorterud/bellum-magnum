@@ -567,7 +567,7 @@ export function bindMatch(host: CoopSessionHost) {
     const m = host.musterMaps().find((x) => x.id === mapPick.value)!,
       mode = modePick.value;
     modePick.innerHTML = m.modes.map((o) => `<option value="${o.id}">${o.label}</option>`).join("");
-    modePick.value = m.modes.some((o) => o.id === mode) ? mode : "map";
+    modePick.value = (m.modes.find((o) => o.id === mode) ?? m.modes.find((o) => o.id === "map") ?? m.modes[0]).id;
     modePick.disabled = m.modes.length < 2;
     for (const option of Array.from(sidePick.options)) option.textContent = m.sides[option.value as "blue" | "red"];
     host

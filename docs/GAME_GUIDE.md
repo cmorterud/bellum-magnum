@@ -265,7 +265,7 @@ Choose **Zeppelin** in the start menu or open `?map=zeppelin`. Six a side fight 
 
 ## Co-op missions
 
-A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one player alone or a squad of up to four. The rules are in `src/missions/`; each mission is one script beside `director.ts`, which runs what they share. The website shows them all at `/missions/` (`src/site/missions-page.ts`): a mission appears there, on the co-op page and on the home page once its battlefield lists it in `src/site/catalogue.ts`, and needs a 960 × 540 picture at `public/previews/mission-<id>.jpg`, which `src/site/catalogue.test.ts` checks for.
+A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one player alone or a squad of up to four (two in Dawn Patrol). The rules are in `src/missions/`; each mission is one script beside `director.ts`, which runs what they share. The website shows them all at `/missions/` (`src/site/missions-page.ts`): a mission appears there, on the co-op page and on the home page once its battlefield lists it in `src/site/catalogue.ts`, and needs a 960 × 540 picture at `public/previews/mission-<id>.jpg`, which `src/site/catalogue.test.ts` checks for.
 
 - Only the players fight on their side, and nobody is replaced. A badly wounded player goes down and waits for a friend's bandage. With nobody left standing, the last man can hold Interact for three seconds to drag himself up: three times in a mission on Recruit, two on Regular, one on Veteran. After that the mission is lost and starts again.
 - A player who bleeds out is back beside a friend once the next job is done. Out of trouble for five seconds, everyone gets their breath back.
@@ -287,6 +287,16 @@ Sentries (`src/missions/watch.ts`) walk their beats and don't know anyone is the
 Two airmen are down between the lines on the Spring Offensive (`?map=spring-offensive&mode=mission`). One player has the observer's seat of a two-seater circling overhead, with a Lewis gun and eight small bombs; the others go out on foot, cut the pilot out of the wreck, carry him in, and go back for his observer, who crawled into a hollow. A player alone has the gun, and one of ours makes the run (`src/missions/stand-in.ts`). With more players the seat goes to the next one each time the squad plays again.
 
 A man carrying another is slow and has only his pistol. Nothing hits the gunner himself, but machine guns on the ground wear the aeroplane down until somebody silences them, and on Veteran a German scout comes for it. Bombs hurt friends within 6.5 m. The mission is lost when the aeroplane is shot down, the fuel runs out (7, 6 or 5½ minutes) or nobody on foot can go on.
+
+### Dawn Patrol
+
+Two players in one Bristol Fighter over Flanders, April 1918 (`?map=flanders-sky`; the field has no other mode). One flies her and has the Vickers that fires through the propeller; the other stands behind him with a Lewis gun on a ring. They take off from the aerodrome, burn three observation balloons, blow up an ammunition train at the railhead and land at home, with a red triplane behind them on the way back. A player alone flies with a scripted observer. Keys 1 and 2 ask for the stick and the rear gun: a scripted partner changes over at once, another player has to press his own key within four seconds.
+
+The pilot looks where he wants to go, and the machine banks and pulls round after his look (`src/flight/model.ts`). W and S move the throttle, A and D are the rudder, and the view key puts the camera behind her. Below about 70 km/h she stalls and drops her nose. With the engine more than a third open she won't be flown into the ground; with it shut she will, so that she can be landed. Touching down banked, nose down or too fast breaks her.
+
+Either of them drops the bombs (ten; the broken ring shows where one would fall now). Hits wear the machine down and hole the petrol tank, which goes on costing her until the observer holds Interact for 3.5 seconds with his hands off the gun. Out of trouble he can mend her back to 75%. There are three, two or one spare machines by level, and a new one starts in the air near where the old one was lost. Anti-aircraft shells burst nearer the longer she holds one course.
+
+The country is `src/flight/land.ts` (heights and places), `land-picture.ts` (one painted picture over it) and `scenery.ts`; `view.ts` draws it with the machines, and `hud.ts` the crew's marks and dials. The script is `src/missions/dawn-patrol.ts`.
 
 ## Village front prototype
 

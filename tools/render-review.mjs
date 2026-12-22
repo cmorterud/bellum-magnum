@@ -41,6 +41,8 @@ const maps = [
   "sawmill",
   "railhead",
 ];
+// Fields with only a mission on them close the briefing's picker (src/battlefields.ts missionFields). No battle to render there.
+const missionFields = ["flanders-sky"];
 if (!maps.includes(map)) throw Error("Unknown map");
 if (onlyMode !== undefined && !viewsPart && !["overview", "ground"].includes(onlyMode)) throw Error("Unknown scenario " + onlyMode);
 const onlyScenario = viewsPart ? "ground" : onlyMode;
@@ -348,7 +350,9 @@ try {
       await delay(5000);
     }
     if (!visualOnly && !process.env.REVIEW_BASE_URL && (mode === "overview" || gallipoliSmoke)) {
-      report.briefing = await client.evaluate(`(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(maps)},${!!published})`);
+      report.briefing = await client.evaluate(
+        `(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify([...maps, ...missionFields])},${!!published})`,
+      );
       if (map === "fort-vaux")
         await client.evaluate(`(()=>{
     const card=document.querySelector('[data-battlefield="fort-vaux"]');
