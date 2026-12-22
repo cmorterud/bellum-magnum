@@ -2,7 +2,9 @@ name: Render maps
 
 # The map render checks: headless Chrome plays each map from the
 # production-build artifact the caller uploaded in the same run. ci.yml calls
-# it on main and on a PR labelled `render-maps`.
+# it at full size on main and on a PR labelled `render-maps`, and with `fast`
+# on every other PR: the same checks of buttons, text, minimap and controls on
+# a fraction of the pixels, so a PR can't break them unseen until main runs.
 on:
   workflow_call:
     inputs:
@@ -14,6 +16,10 @@ on:
         description: The Vite base the build was made with (the caller's PAGES_BASE_PATH).
         required: true
         type: string
+      fast:
+        description: Draw few pixels at low quality. Checks everything but how the maps look.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -57,6 +63,7 @@ jobs:
       - name: Render maps and check browser errors
         env:
           MAPS: ${{ matrix.maps }}
+          REVIEW_FAST: ${{ inputs.fast && '1' || '' }}
         run: |
           failed=""
           times="{}"
@@ -83,13 +90,14 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       - name: Save this job's render times
+        if: ${{ !inputs.fast }}
         uses: actions/upload-artifact@v7
         with:
           name: render-time-${{ matrix.group }}
           path: playtest-artifacts/render-time/render-time.json
           retention-days: 3
       - name: Link visual review
-        if: always()
+        if: ${{ always() && !inputs.fast }}
         env:
           MAPS: ${{ matrix.maps }}
           ARTIFACT_URL: ${{ steps.screenshots.outputs.artifact-url }}
@@ -102,7 +110,7 @@ jobs:
   timings:
     name: Save render timings
     needs: render
-    if: ${{ !cancelled() && needs.render.result == 'success' }}
+    if: ${{ !cancelled() && needs.render.result == 'success' && !inputs.fast }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
