@@ -1,4 +1,5 @@
 import { coopState } from "./coop-state";
+import { holdLeft } from "../hold-line";
 import { buttons } from "./buttons";
 import type { MapDefinition } from "../map";
 import { isSniper } from "../loophole-plate";
@@ -317,6 +318,11 @@ export function hud(host: HudHost, now: number) {
     .padStart(2, "0")}:${(t % 60).toString().padStart(2, "0")}`;
   if (host.training) host.el("clock").textContent = "TRAINING";
   if (host.game.offensive) host.el("clock").textContent = offensiveClock(host.game);
+  // Hold the Line counts waves beaten against the men still to be beaten.
+  if (host.game.hold) {
+    host.el("blue").textContent = String(host.game.hold.wave - 1);
+    host.el("red").textContent = String(holdLeft(host.game));
+  }
   staged.sectors = host.game.ctf
     ? ctfStrip(host.game)
     : host.game.offensive
@@ -413,7 +419,7 @@ export function hud(host: HudHost, now: number) {
   const nearby = p.hp > 0 && !gun && !canDropFlame && host.game.emplacements.size ? nearbyGun(host.game, p) : undefined;
   const deployKey = keyLabel(host.settings.bindings.emplace),
     useKey = keyLabel(host.settings.bindings.interact);
-  const placement = host.renderer.machineGunPreview;
+  const placement = buttons.building ? undefined : host.renderer.machineGunPreview;
   if (gun?.mortar) {
     const aim = mortarAim(host.game, gun),
       refused = mortarTargetBlocked(host.game, aim);

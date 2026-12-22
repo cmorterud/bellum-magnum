@@ -39,26 +39,32 @@ export function boxInReach(g: Pick<Game, "players">, q: Soldier): Soldier | unde
   return best;
 }
 
+/** A magazine of reserve back for the weapon in his hands, and a grenade when one is due. */
+export function topUp(g: Pick<Game, "tick">, q: Soldier) {
+  const profile = weaponProfile(q);
+  const rounds = Math.max(0, Math.min(profile.magazine, profile.reserve - q.reserve));
+  q.reserve += rounds;
+  let grenade = false;
+  if (g.tick >= (q.grenadeResupplyAt ?? 0)) {
+    if (q.grenades < grenadesFor(q.loadout)) {
+      q.grenades++;
+      grenade = true;
+    } else if (firesRifleGrenades(q) && (q.rifleGrenades ?? 0) < rifleGrenadeRules.perLife) {
+      q.rifleGrenades = (q.rifleGrenades ?? 0) + 1;
+      grenade = true;
+    }
+    if (grenade) q.grenadeResupplyAt = g.tick + ammoBoxRules.grenadeTicks;
+  }
+  return { rounds, grenade };
+}
+
 export function updateAmmoBoxes(g: Game) {
   if (g.tick % ammoBoxRules.everyTicks !== 0) return;
   for (const q of g.players) {
     if (!fit(q) || q.weapon === "flamethrower") continue;
     const gunner = boxInReach(g, q);
     if (!gunner) continue;
-    const profile = weaponProfile(q);
-    const rounds = Math.max(0, Math.min(profile.magazine, profile.reserve - q.reserve));
-    q.reserve += rounds;
-    let grenade = false;
-    if (g.tick >= (q.grenadeResupplyAt ?? 0)) {
-      if (q.grenades < grenadesFor(q.loadout)) {
-        q.grenades++;
-        grenade = true;
-      } else if (firesRifleGrenades(q) && (q.rifleGrenades ?? 0) < rifleGrenadeRules.perLife) {
-        q.rifleGrenades = (q.rifleGrenades ?? 0) + 1;
-        grenade = true;
-      }
-      if (grenade) q.grenadeResupplyAt = g.tick + ammoBoxRules.grenadeTicks;
-    }
+    const { rounds, grenade } = topUp(g, q);
     if (rounds || grenade) g.emit({ type: "resupplied", actor: q.id, by: gunner.id, rounds, grenade });
   }
 }

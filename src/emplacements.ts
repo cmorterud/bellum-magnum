@@ -114,6 +114,12 @@ export function placementFor(g: Game, p: Soldier, yaw: number): Placement {
   )
     return { ...placement, valid: false, reason: "You need a ready kit and level ground" };
   if (g.emplacements.has(p.id)) return { ...placement, valid: false, reason: "Pack up your existing emplacement first" };
+  const reason = siteTrouble(g, placement, mortar, p);
+  return reason ? { ...placement, valid: false, reason } : { ...placement, valid: true };
+}
+
+/** Why a gun can't stand here, or undefined when it can. `by`: the man setting it up, who may be in the way. */
+export function siteTrouble(g: Game, { at, seat, baseYaw: yaw }: EmplacementPose, mortar: boolean, by?: Soldier): string | undefined {
   // A machine gun needs a clear line ahead; a mortar needs open sky above.
   const breech = offset(at, yaw, 0, 0, mortar ? mortarRules.muzzleHeight : emplacementRules.pivotHeight);
   const muzzle = mortar ? offset(breech, yaw, 0.6, 0, 4) : offset(breech, yaw, emplacementRules.barrelLength);
@@ -123,26 +129,21 @@ export function placementFor(g: Game, p: Soldier, yaw: number): Placement {
     Math.abs(seat.y - at.y) > 0.16 ||
     g.collision.ray(breech, muzzle) < 0.999
   )
-    return {
-      ...placement,
-      valid: false,
-      reason: mortar ? "Find level ground with open sky above the tube" : "Find room for the gun and operator on level ground",
-    };
+    return mortar ? "Find level ground with open sky above the tube" : "Find room for the gun and operator on level ground";
   for (const gun of g.emplacements.values()) {
-    if (Math.abs(gun.at.y - at.y) < 1.3 && Math.hypot(gun.at.x - at.x, gun.at.z - at.z) < 1.8)
-      return { ...placement, valid: false, reason: "Too close to another emplacement" };
+    if (Math.abs(gun.at.y - at.y) < 1.3 && Math.hypot(gun.at.x - at.x, gun.at.z - at.z) < 1.8) return "Too close to another emplacement";
   }
   if (
     g.players.some(
       (q) =>
-        q !== p &&
+        q !== by &&
         q.hp > 0 &&
         Math.abs(q.y - at.y) < 1.3 &&
         (Math.hypot(q.x - at.x, q.z - at.z) < 0.75 || Math.hypot(q.x - seat.x, q.z - seat.z) < 0.65),
     )
   )
-    return { ...placement, valid: false, reason: "Another soldier is in the way" };
-  return { ...placement, valid: true };
+    return "Another soldier is in the way";
+  return undefined;
 }
 
 export function nearbyGun(g: Game, p: Soldier) {
@@ -176,7 +177,7 @@ function profileFor(gun: Pick<Emplacement, "weaponId">) {
   return weaponProfile({ weapon: "machineGun", weaponId: gun.weaponId });
 }
 
-function supply(weaponId: string, mortar = false): GunSupply {
+export function supply(weaponId: string, mortar = false): GunSupply {
   if (mortar) return { ammo: mortarRules.bombs, reserve: 0 };
   const { magazine, reserve } = profileFor({ weaponId });
   return { ammo: magazine, reserve };

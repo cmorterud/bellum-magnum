@@ -5,6 +5,7 @@
 //
 // It reads and writes the page's state through a ReviewHost that src/main.ts
 // builds from its own variables, so this file holds no state of its own.
+import { build, workSite, type WorkKind } from "../hold-works";
 import { dist } from "../engine/vec";
 import { putOnPlate } from "../iron-trooper";
 import { coopState } from "./coop-state";
@@ -643,6 +644,30 @@ export function installReviewHooks(host: ReviewHost) {
           if (!host.training) throw Error("Not a training operation");
           host.training.trialResult = result;
           host.showTrainingDebrief(host.training);
+        },
+        // Hold the Line: the player stood before his flag, something built ahead of him, a wave called.
+        hold: {
+          stand(ahead = 4, side = 0) {
+            const g = host.game,
+              p = g.localPlayer,
+              o = g.offensive!,
+              flag = g.sectors[o.phases[o.phase][0]],
+              on = Math.sign(g.map.spawn[o.attacker].x - g.map.spawn[o.defender].x);
+            const x = flag.x + on * ahead,
+              z = flag.z + side;
+            Object.assign(p, { x, z, y: groundHeight(x, z, g.map), hp: 100, vx: 0, vz: 0, path: [] });
+            host.yaw = (on * Math.PI) / 2;
+            host.pitch = -0.08;
+          },
+          build(kind: WorkKind, ahead = 3, side = 0) {
+            const p = host.game.localPlayer,
+              on = Math.sign(Math.sin(host.yaw));
+            const order = { kind, x: p.x + on * ahead, z: p.z + side, yaw: (on * Math.PI) / 2 };
+            return build(host.game, p, order) || workSite(host.game, p, order).reason;
+          },
+          wave(n: number) {
+            Object.assign(host.game.hold!, { wave: n, phase: "build", until: host.game.tick + 1 });
+          },
         },
         advance: host.advanceReview,
         // Attack and defend: each flag's place and status, and the player's side.

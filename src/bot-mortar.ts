@@ -9,6 +9,7 @@ import { angleDelta } from "./awareness";
 import { gunSite } from "./bot-emplacement";
 import { carriedFlag } from "./ctf";
 import { emplacementRules, mountedGun } from "./emplacements";
+import { isWorkGun } from "./hold-works";
 import { dist } from "./map";
 import type { Vec } from "./engine/vec";
 import { mortarTargetBlocked } from "./mortar";
@@ -109,7 +110,8 @@ export function dodgeMortar(g: Game, p: Soldier, c: Command): Command {
 export function mortarBotCommand(g: Game, p: Soldier, c: Command): Command {
   if (p.hp <= 0 || g.humanPlayerIds.includes(p.id)) return c;
   c = dodgeMortar(g, p, c);
-  if (p.loadout !== "mortar" || p.tank !== undefined || p.mode === "Diving clear") return c;
+  const built = mountedGun(g, p);
+  if ((p.loadout !== "mortar" && !(built?.mortar && isWorkGun(built))) || p.tank !== undefined || p.mode === "Diving clear") return c;
   if (carriedFlag(g, p) && !mountedGun(g, p)) return c;
   const m = remember(g, p);
   const own = g.emplacements.get(p.id);

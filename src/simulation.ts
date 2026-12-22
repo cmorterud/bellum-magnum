@@ -81,6 +81,9 @@ import { automaticWeapon, equippedStats, serviceRifleAction, rosterWeapon, weapo
 import { trenchClub } from "./close-quarters";
 import { dominationRules, dominationScoreLimit, flagOccupant } from "./domination";
 import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ctf";
+import { crewGuns } from "./hold-men";
+import { build } from "./hold-works";
+import { advanceHold, callWave, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
 import type { HitHistory } from "./lag-compensation";
@@ -224,6 +227,8 @@ export class Game {
   reinforcements: ReinforcementState;
   // Attack and defend's phases and clock (src/offensive.ts).
   offensive?: OffensiveState;
+  // Hold the Line's waves (src/hold-line.ts).
+  hold?: HoldState;
   wounds: boolean;
   // Stretcher parties out fetching casualties (src/stretcher.ts).
   stretchers: StretcherState = createStretchers();
@@ -329,6 +334,7 @@ export class Game {
       contested: false,
     }));
     this.offensive = createOffensive(this.map, this.sectors);
+    this.hold = createHold(this.map);
     this.seed = seed;
     if (this.offensive && options.zeroHour !== false) {
       const zero = createZeroHour(this, this.offensive.attacker);
@@ -352,16 +358,17 @@ export class Game {
     const first: Team = options.humanTeam ?? "blue",
       second: Team = first === "blue" ? "red" : "blue";
     const fixedSides = options.humanSides ?? {},
-      places = { [first]: this.teamSize, [second]: this.teamSize } as Record<Team, number>;
+      sizes = sideSizes(this.map, this.teamSize),
+      places = { ...sizes };
     // Only soldiers on this field count: a public battle fixes sides for more seats than a small map has.
-    for (const [id, side] of Object.entries(fixedSides)) if (side && Number(id) < this.teamSize * 2) places[side]--;
+    for (const [id, side] of Object.entries(fixedSides)) if (side && Number(id) < sizes.blue + sizes.red) places[side]--;
     const filled: Record<Team, number> = { blue: 0, red: 0 };
-    for (let i = 0; i < (bots ? this.teamSize * 2 : 1); i++) {
+    for (let i = 0; i < (bots ? sizes.blue + sizes.red : 1); i++) {
       const fixed = fixedSides[i];
       const team: Team = fixed ?? (places[first] > 0 ? first : second);
       if (!fixed) places[team]--;
-      // A soldier's place in his side's roster: 0..teamSize-1.
-      const place = filled[team]++ % this.teamSize;
+      // A soldier's place in his side's roster, from 0.
+      const place = filled[team]++ % sizes[team];
       this.players.push({
         id: i,
         weapon: rosterWeapon(
@@ -449,6 +456,7 @@ export class Game {
       });
       this.respawn(this.players[i]);
     }
+    if (this.hold) clearAttack(this);
     this.tactics = createTactics(this);
     this.picture = createPicture(this);
     this.reinforcements = createReinforcements(this);
@@ -469,6 +477,7 @@ export class Game {
   shiftClocks(ticks: number) {
     if (this.duration !== Number.MAX_SAFE_INTEGER) this.duration += ticks;
     if (this.offensive) this.offensive.deadline += ticks;
+    if (this.hold) this.hold.until += ticks;
     for (const team of ["blue", "red"] as const) {
       this.artillery.readyAt[team] += ticks;
       this.assaults.readyAt[team] += ticks;
@@ -529,6 +538,7 @@ export class Game {
       ctf: this.ctf,
       reinforcements: this.reinforcements,
       offensive: this.offensive,
+      ...(this.hold ? { hold: this.hold } : {}),
       world: this.map.destruction,
     });
   }
@@ -671,12 +681,14 @@ export class Game {
     advanceCharges(this);
     advanceSections(this);
     advanceIron(this);
+    crewGuns(this);
     for (const p of this.players) {
       const playerControlled = playerIds.includes(p.id);
       const input = playerControlled ? commandFor(p.id) : undefined;
       // A kit change counts dead, downed or alive: it waits for the next life
       // (a co-op player picks theirs on the pause menu while they wait).
       if (input?.loadout) this.selectLoadout(p, input.loadout);
+      if (input?.callWave) callWave(this, p);
       if (p.hp <= 0) {
         if (this.tick >= p.respawnAt && takeReinforcement(this, p)) {
           const held = p.triggerHeld;
@@ -811,6 +823,7 @@ export class Game {
       if (changingStance(p, this.tick)) p.triggerPressed = false;
       if (c.whistle) blowWhistle(this, p, c);
       if (c.valour) spendValour(this, p, c.valour);
+      if (c.build && playerControlled) build(this, p, c.build);
       if (c.veterans) callVeterans(this, p, c.veterans);
       if (c.order) giveOrder(this, p);
       if (c.kick) startKick(this, p);
@@ -1033,7 +1046,7 @@ export class Game {
         s,
         crowd(occupants, "blue"),
         crowd(occupants, "red"),
-        this.scoring === "domination" ? dominationRules.captureTicks : 300,
+        this.hold ? holdRules.captureTicks : this.scoring === "domination" ? dominationRules.captureTicks : 300,
       );
       if (this.scoring === "domination" && owner && !s.owner)
         this.emit({
@@ -1065,7 +1078,7 @@ export class Game {
         }
       this.emit({ type: "score", points: { ...this.scores }, held });
     }
-    const decided = advanceOffensive(this) ?? advanceReinforcements(this);
+    const decided = advanceOffensive(this) ?? advanceHold(this) ?? advanceReinforcements(this);
     if (
       decided ||
       this.tick >= this.duration ||

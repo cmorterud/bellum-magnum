@@ -1,3 +1,4 @@
+import { workKinds, type WorkKind } from "../hold-works";
 import { readVeterans } from "../section-veterans";
 import { applyPatch, compactNumber, SentFields as NetSentFields, type Patch, type SentCopies, type SentTree } from "../net/delta";
 export { applyPatch, compactNumber, isPatch, patchOf, SentCopies, SentTree, type Patch } from "../net/delta";
@@ -72,7 +73,11 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // and the "takedown" melee.
 // 49: men who carry over between battles (src/section-veterans.ts):
 // Command.veterans, Soldier.name, SectionMan.battles and Section.reserve.
-export const coopProtocol = 49;
+// 50: Hold the Line (src/hold-line.ts): the "hold" mode, Snapshot.hold,
+// Soldier.away and sides of different sizes.
+// 51: what players build in it (src/hold-works.ts): Command.build and
+// callWave, HoldState's stores and works, DestructionChange.laid and "work" events.
+export const coopProtocol = 51;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -133,8 +138,8 @@ export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, re
 // client from before it was offered sends none and gets Regular.
 // mode: "map" plays the battlefield's own mode (attack and defend where it
 // plans one), "domination" plain domination, "ctf" capture the flag where the
-// map lays it out; the Worker settles a mode the map can't play to "map".
-export const coopModes = ["map", "domination", "ctf"] as const;
+// map lays it out, "hold" Hold the Line where it plans an attack; the Worker settles a mode the map can't play to "map".
+export const coopModes = ["map", "domination", "ctf", "hold"] as const;
 export type CoopMode = (typeof coopModes)[number];
 export const readCoopMode = (value: unknown): CoopMode => (coopModes.includes(value as CoopMode) ? (value as CoopMode) : "map");
 // versus: the squad splits, friends fighting each other: Players 2 and 4
@@ -312,6 +317,7 @@ export type Snapshot = Pick<
   | "sections"
   | "fires"
   | "offensive"
+  | "hold"
   | "rainSince"
   | "standTo"
   | "ctf"
@@ -726,6 +732,7 @@ const booleanKeys = [
   "whistle",
   "order",
   "kick",
+  "callWave",
 ] as const;
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -868,6 +875,12 @@ export function readClientMessage(
       if (!numberWithin(order.x, -2000, 2000) || !numberWithin(order.z, -2000, 2000) || !numberWithin(order.yaw, -100, 100)) return;
       Object.assign(command.valour, { x: order.x, z: order.z, yaw: order.yaw });
     }
+  }
+  if (source.build !== undefined) {
+    const { build } = source;
+    if (!record(build) || !workKinds.includes(build.kind as WorkKind)) return;
+    if (!numberWithin(build.x, -2000, 2000) || !numberWithin(build.z, -2000, 2000) || !numberWithin(build.yaw, -100, 100)) return;
+    command.build = { kind: build.kind as WorkKind, x: build.x, z: build.z, yaw: build.yaw };
   }
   if (source.veterans !== undefined) {
     const veterans = readVeterans(source.veterans);

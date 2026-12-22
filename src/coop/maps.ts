@@ -37,6 +37,11 @@ async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinit
     const { ctfMap, supportsCtf } = await import("../ctf");
     if (supportsCtf(base)) return { map: ctfMap(base), mode };
   }
+  if (mode === "hold" && base.offensive) {
+    const { holdMap } = await import("../hold-line"),
+      { withLayoutPatch } = await import("../map-layout-patch");
+    return { map: holdMap(withLayoutPatch(base)), mode };
+  }
   if (mode === "domination" && base.offensive) {
     const { dominationMap } = await import("../offensive");
     return { map: dominationMap(base), mode };

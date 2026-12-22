@@ -17,6 +17,7 @@ import {
   terrainPatchSize,
   type Box,
   type MapDefinition,
+  type WireSegment,
 } from "./map";
 import type { Vec } from "./engine/vec";
 
@@ -219,6 +220,8 @@ export interface DestructionChange {
   patches: string[];
   // Wire belt segments this explosion cut.
   wire?: string[];
+  // Wire a soldier laid (src/hold-works.ts).
+  laid?: WireSegment[];
   // Canal swing spans this change swung shut.
   swings?: string[];
   // The round hole this blast broke through walls (src/wall-holes.ts).
@@ -1075,6 +1078,11 @@ export function crushWire(map: MapDefinition, ids: string[], at: Point, kind: "t
   };
 }
 
+/** New wire on the ground. Slows whoever crosses it and changes no collision. */
+export function layWire(map: MapDefinition, laid: WireSegment[]) {
+  map.wireBelts = [...(map.wireBelts ?? []), ...laid];
+}
+
 export function damageVegetation(map: MapDefinition, at: Point, damage = 4): DestructionChange | null {
   const state = map.destruction;
   if (!state) return null;
@@ -1181,6 +1189,7 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
     updateTerrainCutGrid(map, previous, edits);
     replayCover(map, change, bounds);
   } else if (change.objects.length) replayCover(map, change);
+  if (change.laid) layWire(map, change.laid);
   for (const id of change.wire ?? []) (state.wire ??= {})[id] = true;
   for (const id of change.swings ?? []) (state.swings ??= {})[id] = true;
   if (change.crater && !state.craters.some((c) => c.id === change.crater!.id)) state.craters.push({ ...change.crater });
