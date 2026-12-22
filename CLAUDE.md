@@ -17,6 +17,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - All infantry-carried weapons share one muzzle velocity; pistols are slower.
 - Fun and immersion come before strict history. Don't tune bot matches to exact parity; avoid lopsided results.
 - Lettering looks like memorial capitals, not military stencils.
+- Every map is printed as a 1910s lithograph poster, from one set of inks. [docs/ART_STYLE.md](docs/ART_STYLE.md) says how, and what a new map or model needs.
 - Freezes and hitches are the worst thing for the game. No long job runs on the page or in one server tick: slice it (`src/engine/sliced-work.ts`) or move it to a worker.
 
 ## Code rules

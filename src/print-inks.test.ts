@@ -1,0 +1,58 @@
+import { expect, it } from "vitest";
+import { mapLooks } from "./map-look";
+import { modelWearDiffusePS } from "./model-wear";
+import { plates, printInksFor } from "./print-inks";
+import { grainVolume, printComposeEnd, printComposeGLSL } from "./engine/render/print-look";
+import { toneMapChunk } from "./engine/render/tone-curve";
+
+const luma = ([r, g, b]: readonly number[]) => 0.299 * r + 0.587 * g + 0.114 * b;
+const ids = Object.keys(mapLooks) as (keyof typeof mapLooks)[];
+
+it("prints every battlefield, all on the same paper with the same key", () => {
+  expect(Object.keys(plates).sort()).toEqual([...ids].sort());
+  const [first, ...rest] = ids.map((id) => printInksFor({ id }));
+  for (const inks of rest) {
+    expect(inks.key).toEqual(first.key);
+    expect(inks.paper).toEqual(first.paper);
+  }
+});
+
+it("keeps each plate's inks in order from dark to light, so the picture reads", () => {
+  for (const id of ids) {
+    const inks = printInksFor({ id });
+    expect(luma(inks.land) - luma(inks.key), id).toBeGreaterThan(0.1);
+    expect(luma(inks.light) - luma(inks.land), id).toBeGreaterThan(0.18);
+    expect(luma(inks.paper) - luma(inks.light), id).toBeGreaterThan(0.1);
+  }
+});
+
+it("leaves strong blue and red to the two sides: no ink comes near them", () => {
+  for (const id of ids) {
+    const { land, light, sky, warm } = printInksFor({ id });
+    for (const ink of [land, light, sky, warm]) {
+      const most = Math.max(...ink),
+        strength = (most - Math.min(...ink)) / most;
+      // The shader passes a colour through as a signal from these up.
+      if (ink[2] === most) expect(strength < 0.62 || most < 0.45, id).toBe(true);
+      if (ink[0] === most) expect(strength < 0.72 || most < 0.72, id).toBe(true);
+    }
+  }
+});
+
+it("prints in the compose pass or, on Low, in each material, by uniforms only", () => {
+  expect(toneMapChunk).toContain("if (bmPrint.x > 1.5)");
+  expect(printComposeEnd).toContain("bmPrint.x > 0.5 && bmPrint.x < 1.5");
+  expect(toneMapChunk).not.toMatch(/#if|#ifdef/);
+  // Only the compose pass has the scene's depth and the grain to read.
+  expect(toneMapChunk).not.toContain("texelFetch(uSceneDepthMap");
+  expect(printComposeGLSL).toContain("sampler3D bmGrain");
+  expect(modelWearDiffusePS).toContain("if (wearPrint > 0.0)");
+});
+
+it("bakes the same grain every time, spread evenly about the middle", () => {
+  const grain = grainVolume(16);
+  expect(grain).toEqual(grainVolume(16));
+  const mean = grain.reduce((sum, v) => sum + v, 0) / grain.length;
+  expect(mean).toBeGreaterThan(118);
+  expect(mean).toBeLessThan(137);
+});

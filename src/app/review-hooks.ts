@@ -177,6 +177,10 @@ export function installReviewHooks(host: ReviewHost) {
           if (!h.includes(host.game.localPlayerId)) h.push(host.game.localPlayerId);
           return h;
         },
+        // Draw the battlefield as a poster or in natural colours (src/print-inks.ts).
+        style: (style: "poster" | "natural") => {
+          host.renderer.artStyle = style;
+        },
         // Kill a soldier by a shot from a point (default: the player), to watch
         // its weapon fall (src/weapon-drops.ts). Returns the live drop list.
         // With `by`, that soldier fires, for `damage`, and the page is told of
