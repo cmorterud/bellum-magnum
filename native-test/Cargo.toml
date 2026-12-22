@@ -1,0 +1,20 @@
+[package]
+name = "verdun-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-only"
+description = "Draws a recorded Verdun battle with native Rust, to compare with the browser"
+
+[dependencies]
+wgpu = { version = "31", features = ["serde"] }
+winit = "0.30"
+pollster = "0.4"
+serde_json = "1"
+zstd = "0.13"
+png = "0.18"
+serde = "1.0.230"
+
+[profile.release]
+debug = 1
+panic = "abort"

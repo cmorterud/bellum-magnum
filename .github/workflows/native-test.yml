@@ -1,0 +1,114 @@
+# Builds the native Rust comparison (native-test/README.md) for Macs with Apple
+# chips: records a Verdun battle from the game, builds the player, tries both on
+# the runner's own graphics card, and leaves a folder to download. Runs only for
+# changes to it.
+name: Native test
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/native-test.yml"
+      - "native-test/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Record the battle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Build the game
+        run: npx vite build --base /sector-control/ --outDir dist-profile --minify false --logLevel warn
+        env:
+          SECTOR_PROFILE_BUILD: "1"
+      # Recording takes a quarter of an hour; only a changed recorder or game needs it again.
+      - uses: actions/cache@v5
+        id: recorded
+        with:
+          path: recording
+          key: native-test-${{ hashFiles('native-test/record/**', 'src/**', 'package-lock.json') }}
+      - name: Record
+        if: steps.recorded.outputs.cache-hit != 'true'
+        run: |
+          npx playwright-core install --with-deps chromium
+          node native-test/record/record.mjs "$RUNNER_TEMP/battle" 360 30
+          node --max-old-space-size=9000 native-test/record/pack.mjs "$RUNNER_TEMP/battle" "$RUNNER_TEMP/verdun.bin"
+          mkdir -p recording
+          zstd -8 --long=27 -T0 "$RUNNER_TEMP/verdun.bin" -o recording/verdun.zst
+          cp "$RUNNER_TEMP"/battle/picture.* recording/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: recording
+          path: recording
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: game
+          path: dist-profile
+          retention-days: 14
+
+  mac:
+    name: Build and try on a Mac
+    needs: record
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build
+        working-directory: native-test
+        run: |
+          rustup update stable --no-self-update
+          cargo test --release
+          cargo build --release
+      - uses: actions/download-artifact@v8
+        with:
+          name: recording
+          path: recording
+      - uses: actions/download-artifact@v8
+        with:
+          name: game
+          path: verdun-native-test/game
+      - name: Make the folder
+        run: |
+          cp -R native-test/web native-test/run.sh native-test/README.md verdun-native-test/
+          cp native-test/target/release/verdun-native recording/verdun.zst verdun-native-test/
+          tar -cf verdun-native-test.tar verdun-native-test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verdun-native-test
+          path: verdun-native-test.tar
+          compression-level: 6
+          retention-days: 30
+      # The runner's card is a virtual one: this shows that it works, not how fast a Mac is.
+      - name: Try it
+        run: |
+          mkdir -p tried
+          cd verdun-native-test
+          ./verdun-native --shots 0,20 --out ../tried
+          bash run.sh --seconds 6
+          cp -R results ../tried/
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: tried
+          path: |
+            tried
+            recording/picture.*

@@ -5,3 +5,8 @@ playtest-artifacts/
 .wrangler/
 dist-profile/
 profiles/
+
+# The native comparison
+native-test/target/
+native-test/verdun.*
+native-test/results/
