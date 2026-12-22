@@ -1610,6 +1610,21 @@ export class BattleAudio {
   mineTremble(seconds: number, level: number) {
     this.rumble(0, seconds, [70, 120], level, seconds * 0.9);
   }
+  // A siege gun's report (src/siege-guns.ts), `delay` seconds from here: a flat
+  // slam, the long roll of it round the horizon, and the ground's own thump.
+  siegeGun(delay: number, level: number) {
+    if (!this.running) return;
+    this.rumble(delay, 0.7, [1900, 160], 1.1 * level, 0.008);
+    this.rumble(delay + 0.05, 3.4, [340, 50], 0.9 * level, 0.09);
+    this.innerThumps(
+      [
+        [delay, 92, 27, 0.7, 1],
+        [delay + 0.1, 44, 21, 1.5, 0.7],
+      ],
+      0.9 * level,
+      0,
+    );
+  }
   // Low noise through a filter sweeping from one pitch to another, dying away after its attack.
   private rumble(delay: number, length: number, [from, to]: [number, number], level: number, attack: number) {
     if (!this.running) return;

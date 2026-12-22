@@ -404,6 +404,9 @@ export interface MapDefinition {
   // no man's land, src/ypres-field.ts). Drawn as charred hulls; each has a
   // solid "derelict-<i>" barrier box as its collider.
   derelicts?: (Vec & { model: "mark-iv" | "a7v" | "saint-chamond"; yaw: number; pitch: number; roll: number; sink: number })[];
+  // Great guns standing on the field and firing over it (src/siege-guns.ts),
+  // each with solid "siege-gun-<i>" barrier boxes as its colliders.
+  siegeGuns?: import("./siege-guns").SiegeGun[];
   // A mine dug under the field, and how long after the whistle it goes up (src/mine.ts).
   mine?: Vec & { seconds: number };
   scoring?: "sectors" | "eliminations" | "domination" | "ctf";

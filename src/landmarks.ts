@@ -5,6 +5,7 @@ import type { Destructible } from "./destruction";
 import { buildKitHouse, kitBay, type KitPlan } from "./house-kit";
 import { bakery, cottage } from "./house-kit-plans";
 import { ruinKitHouse } from "./kit-ruin";
+import { gable, gableTop } from "./set-piece-shapes";
 
 export interface Landmark extends Vec {
   id: string;
@@ -481,14 +482,37 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
     [12.5, -4, 4, 0.6, 2.2],
     [6, 4, 5, 0.6, 2.6],
     [12, 4, 3, 0.6, 3.9],
-    [15.5, 0, 0.6, 7, 4.4],
     [9, 0, 1.6, 1.4, 0.7],
   ].entries()) {
     const wall = place(
-      { id: `landmark-G-nave-${i}`, landmark: "G", kind: i === 5 ? "rubble" : "masonry", x: tower.x + dx, z: tower.z + dz, w, d, h },
+      { id: `landmark-G-nave-${i}`, landmark: "G", kind: i === 4 ? "rubble" : "masonry", x: tower.x + dx, z: tower.z + dz, w, d, h },
       true,
     );
     if (wall) parts.push(wall);
+  }
+  // The nave's east wall still stands to its gable, with the great window in
+  // it and nothing behind but sky (src/set-piece-shapes.ts): the last thing
+  // of the village's a man coming over from the British line sees whole.
+  {
+    const at = { x: tower.x + 15.5, z: tower.z },
+      { half, light, sill, headFoot } = gable,
+      pier = half - light,
+      off = (half + light) / 2;
+    const wall = (part: string, dz: number, d: number, h: number) =>
+      place({ id: `landmark-G-gable-${part}`, landmark: "G", kind: "masonry", x: at.x, z: at.z + dz, w: 0.8, d, h }, true);
+    const north = wall("north", -off, pier, gableTop(-light - 0.01)),
+      south = wall("south", off, pier, gableTop(light)),
+      foot = wall("sill", 0, light * 2, sill);
+    if (north && south && foot) {
+      parts.push(north, south, foot);
+      parts.push({
+        ...foot,
+        id: "landmark-G-gable-head",
+        baseY: foot.baseY! + headFoot,
+        h: gable.top - headFoot,
+        supports: [north.id!, south.id!],
+      });
+    }
   }
   kitHouse("G", "ypres-frezenberg-cottage", "Frezenberg cottage", cottage, 0, { x: 103, z: 13 }, "flanders-brick", 53, clear);
   kitHouse("G", "ypres-frezenberg-bakery", "Frezenberg bakery", bakery, 2, { x: 116, z: 13 }, "flanders-brick-dark", 59, clear);

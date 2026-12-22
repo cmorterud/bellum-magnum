@@ -1,0 +1,247 @@
+// What stands on the horizon of the great battlefields, each the one thing
+// everybody who fought there remembered: the wreck of the Cloth Hall over
+// Ypres, the roofless basilica of Saint-Quentin behind the German line in
+// March 1918, Fort Douaumont on its ridge at Verdun. They lie past the end of
+// the fog, so they are drawn as flat shapes a step darker than the sky
+// (src/render/set-pieces.ts), as a poster would print them. Presentation only.
+import { backdropHeight } from "./backdrop";
+import type { ArchitectureMesh } from "./architecture-geometry";
+import { scatterHash } from "./ground-scatter";
+import type { MapDefinition } from "./map";
+import { pointedArch, Shape, type Band } from "./shape-builder";
+
+export type Skyline = "cloth-hall" | "basilica" | "douaumont";
+// `depth`: how far each stands out of the sky it fades into (0 = lost in it).
+// Those with the sun behind them need more, or its glow swallows them.
+export const skylineAt: Record<Skyline, { x: number; z: number; depth: number }> = {
+  "cloth-hall": { x: -236, z: -20, depth: 0.38 },
+  basilica: { x: 250, z: 10, depth: 0.7 },
+  // On the hill the far ground raises for it (src/verdun-backdrop.ts).
+  douaumont: { x: 268, z: -46, depth: 0.68 },
+};
+
+const rough = (n: number, salt: number) => scatterHash(Math.round(n), salt, 3, 0);
+// A broken wall top: long falls and sudden steps, drawn from its own place.
+const broken = (z: number, step: number, salt: number) => {
+  const i = Math.floor(z / step),
+    t = z / step - i;
+  return rough(i, salt) * (1 - t) + rough(i + 1, salt) * t;
+};
+// The solid of a wall `top` high at u, with an arched light every `every`
+// metres in each of the given rows.
+function pierced(u: number, top: number, every: number, rows: { sill: number; spring: number; half: number }[]): Band[] {
+  const c = (Math.floor(u / every) + 0.5) * every,
+    bands: Band[] = [];
+  let from = 0;
+  for (const { sill, spring, half } of rows) {
+    const open = Math.abs(u - c) < half,
+      lo = Math.min(top, open ? sill : spring),
+      hi = Math.min(top, open ? pointedArch(u - c, half, spring) : spring);
+    bands.push([from, lo]);
+    from = hi;
+  }
+  bands.push([from, top]);
+  return bands;
+}
+
+function clothHall(s: Shape) {
+  // The hall's long front, its upper wall shot away to the north.
+  const rows = [
+    { sill: 1.5, spring: 5.2, half: 1.35 },
+    { sill: 9, spring: 11.6, half: 1.35 },
+  ];
+  const top = (z: number) => {
+    const wreck = Math.min(1, Math.max(0, (z - 14) / 26));
+    return 17.5 - broken(z, 4.2, 5) * (3 + wreck * 9) - wreck * 4;
+  };
+  for (const [a, b] of [
+    [-46, -6.5],
+    [6.5, 46],
+  ])
+    s.slab("stone", "#ffffff", [a, b], 100, 3, (z) => pierced(z, top(z), 4.95, rows), { alongZ: true, shade: 0.9 });
+  // A turret still standing at the south corner.
+  s.block("stone", "#ffffff", [0, 0, -46], [4, 23, 3], 0.82);
+  // The belfry: a square tower with its top torn open, two corners standing.
+  s.slab(
+    "stone",
+    "#ffffff",
+    [-6.5, 6.5],
+    40,
+    12,
+    (z) => {
+      const crown =
+        z < -4.6 ? 47 : z > 4.8 ? 41.5 : z > 2.6 ? 33 + broken(z, 1.1, 8) * 3 : 34.5 + broken(z, 1.4, 9) * 5 - Math.max(0, z + 1) * 1.6;
+      const a = Math.abs(z) - 2.3,
+        light = Math.abs(a) < 1.05;
+      return [
+        [0, light ? 20 : 26],
+        [light ? pointedArch(a, 1.05, 27) : 26, crown],
+      ];
+    },
+    { alongZ: true },
+  );
+  s.slab("stone", "#ffffff", [-7.2, 7.2], 1, 13.4, () => [[18, 19.2]], { alongZ: true, shade: 0.78 });
+  // St Martin's beyond it: the stump of its great tower and a gable.
+  s.slab("stone", "#ffffff", [47, 59], 14, 10, (z) => [[0, 29 - broken(z, 2.1, 11) * 8]], { alongZ: true, off: -14, shade: 0.94 });
+  s.slab(
+    "stone",
+    "#ffffff",
+    [60, 78],
+    26,
+    2,
+    (z) => {
+      const open = Math.abs(z - 69) < 3.6,
+        top = z > 74 ? 12 - (z - 74) * 1.6 : 24 - Math.abs(z - 69) * 1.4;
+      return [
+        [0, open ? 5 : Math.min(11, top)],
+        [open ? pointedArch(z - 69, 3.6, 11) : Math.min(11, top), top],
+      ];
+    },
+    { alongZ: true, off: -14, shade: 0.94 },
+  );
+}
+
+function basilica(s: Shape) {
+  // The nave and choir wall, tall lights below and a clerestory over them,
+  // open to the sky from end to end: the roof burned in August 1917.
+  const rows = [
+    { sill: 5, spring: 13.5, half: 1.9 },
+    { sill: 22, spring: 28, half: 1.9 },
+  ];
+  const nave = (z: number) => 35.5 - broken(z, 3.1, 21) * 2.6 - (z > 30 ? broken(z, 5, 22) * 12 + (z - 30) * 0.3 : 0);
+  s.slab("stone", "#ffffff", [-38, 48], 150, 3, (z) => pierced(z, nave(z), 6.15, rows), { alongZ: true });
+  // Buttresses rising past the wall head to their pinnacles.
+  for (let i = 0; i <= 14; i++) {
+    const z = -38 + i * 6.15;
+    if (i === 6 || i === 7) continue;
+    s.slab("stone", "#ffffff", [z - 0.9, z + 0.9], 2, 6, (u) => [[0, Math.min(nave(z), 33) + 5.5 - Math.abs(u - z) * 5]], {
+      alongZ: true,
+      off: -2,
+      shade: 0.82,
+    });
+  }
+  // The great transept: a gable with a rose shot out of it.
+  s.slab(
+    "stone",
+    "#ffffff",
+    [-3.5, 9.5],
+    44,
+    9,
+    (z) => {
+      const u = z - 3,
+        r = 3.4,
+        rose = Math.abs(u) < r ? Math.sqrt(r * r - u * u) : 0,
+        light = Math.abs(Math.abs(u) - 2.2) < 1.3;
+      return [
+        [0, light ? 6 : 18],
+        [light ? pointedArch(Math.abs(u) - 2.2, 1.3, 16) : 18, 28 - rose],
+        [28 + rose, Math.max(33, 45 - Math.abs(u) * 1.75) - (u > 3 ? broken(z, 0.9, 25) * 4 : 0)],
+      ];
+    },
+    { alongZ: true, off: -3, shade: 0.93 },
+  );
+  // The west tower, blunt and square, its belfry open.
+  s.slab(
+    "stone",
+    "#ffffff",
+    [-54, -38],
+    40,
+    14,
+    (z) => {
+      const a = Math.abs(z + 46) - 3.2,
+        light = Math.abs(a) < 1.5;
+      return [
+        [0, light ? 34 : 42],
+        [light ? pointedArch(a, 1.5, 42) : 42, z < -52.4 || z > -39.6 ? 58 : 52 - broken(z, 2, 27) * 3],
+      ];
+    },
+    { alongZ: true },
+  );
+  // The town at its feet, roofless.
+  for (let i = 0; i < 26; i++) {
+    const z = -110 + i * 9 + rough(i, 31) * 5,
+      w = 5 + rough(i, 32) * 5,
+      h = 5 + rough(i, 33) * 6,
+      gable = rough(i, 34) > 0.45;
+    s.slab(
+      "stone",
+      "#ffffff",
+      [z - w / 2, z + w / 2],
+      6,
+      5,
+      (u) => [[0, h + (gable ? 3 - (Math.abs(u - z) / w) * 6 : broken(u, 1.3, i) * 3)]],
+      {
+        alongZ: true,
+        off: -12 + rough(i, 35) * 8,
+        shade: 0.78,
+      },
+    );
+  }
+}
+
+function douaumont(s: Shape) {
+  // The earth over the concrete: a long flat back with a shoulder at each
+  // end, bitten by eight months of shells.
+  s.slab(
+    "stone",
+    "#ffffff",
+    [-86, 86],
+    90,
+    30,
+    (z) => {
+      const a = Math.abs(z),
+        rise = a < 46 ? 15 : a < 58 ? 15 - (a - 46) * 0.45 : Math.max(0, 9.6 - (a - 58) * 0.34);
+      return [[-6, rise - broken(z, 3.7, 41) * 1.5]];
+    },
+    { alongZ: true },
+  );
+  // The gorge casemates' concrete face, its embrasures looking out over the ravine.
+  s.slab(
+    "stone",
+    "#ffffff",
+    [-30, 24],
+    54,
+    4,
+    (z) => {
+      const c = (Math.floor(z / 9) + 0.5) * 9,
+        open = Math.abs(z - c) < 1.8;
+      return [
+        [2, open ? 8 : 11.2],
+        [11.2, 17.4 - (z > 12 ? broken(z, 2, 43) * 5 : 0)],
+      ];
+    },
+    { alongZ: true, off: -16, shade: 1.12 },
+  );
+  // Its steel: the 155 and the 75 raised in their turrets, and the
+  // observers' bells beside them.
+  const dome = (z: number, r: number, h: number, foot: number) =>
+    s.posed([-6, foot, z], 0, () =>
+      s.lathe(
+        "stone",
+        "#ffffff",
+        [
+          [0, r * 1.5, 2, 0.8],
+          [1, r * 1.4, 2, 0.8],
+          [1, r, 2, 0.62],
+          [h * 0.55, r, 2, 0.62],
+          [h * 0.82, r * 0.8, 2, 0.7],
+          [h, r * 0.3, 2, 0.75],
+        ],
+        18,
+      ),
+    );
+  dome(-20, 5.4, 7.5, 14.5);
+  dome(17, 3.6, 5.5, 14.5);
+  dome(-38, 1.7, 4.2, 14);
+  dome(34, 1.7, 4.2, 14);
+}
+
+const builders: Record<Skyline, (s: Shape) => void> = { "cloth-hall": clothHall, basilica, douaumont };
+
+/** A skyline in the world's own coordinates; its colours are only light and shade. */
+export function skylineMesh(map: MapDefinition, kind: Skyline): ArchitectureMesh {
+  const { x, z } = skylineAt[kind],
+    s = new Shape();
+  s.posed([x, backdropHeight(map, x, z) - 1, z], 0, () => builders[kind](s));
+  return s.meshes()[0];
+}

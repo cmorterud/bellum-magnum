@@ -44,6 +44,7 @@ import { downedDrop, crouchRules, proneAmount, proneRules } from "../crouch";
 import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
+import { drawSetPieces } from "./set-pieces";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
 import { angleDelta } from "../awareness";
 import { glassesFov } from "../field-glasses";
@@ -213,6 +214,7 @@ export function draw(
     () => self.fx(),
     () => self.battle(),
   )).draw(g, self.timeAlpha(alpha), dt, self.camera?.getPosition());
+  drawSetPieces(self, g, alpha);
   battlePerformance.end("batteries", batteryStart);
   if (g.tanks?.list.length || self.tankView) self.tanks().draw(g, alpha, self.timeAlpha(alpha));
   if (g.sidecars?.list.length || self.sidecarView)
