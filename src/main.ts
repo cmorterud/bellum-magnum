@@ -192,7 +192,7 @@ import { HoldView, buildChoices, buildOrder, canOpenBuilding } from "./app/hold-
 import { workSite, type WorkKind } from "./hold-works";
 import { nightfall } from "./hold-waves";
 import { enterHoldRun } from "./hold-best";
-import { holdBrief, holdReport, holdSummary } from "./hold-hud";
+import { holdBrief, holdHeadline, holdReport, holdSummary } from "./hold-hud";
 import { OffensiveNotices, offensiveBrief, offensiveEndReason, offensiveSummary } from "./offensive-hud";
 import { ReinforcementNotices, reinforcementEndReason } from "./reinforcement-hud";
 import {
@@ -1685,7 +1685,7 @@ function showCoopDebrief() {
   // The muster leads, so who's ready and what's next read first; the
   // round's returns and scoreboard follow.
   menu(
-    result,
+    game.hold ? holdHeadline(game) : result,
     `Operation complete · ${game.hold ? holdSummary(game) : score}`,
     "Ready for rematch",
     () => {},
@@ -2471,7 +2471,7 @@ function handle(e: Event) {
     }
     const reason = offensiveEndReason(game) || reinforcementEndReason(game, teamName);
     menu(
-      result,
+      game.hold ? holdHeadline(game) : result,
       game.offensive
         ? `Operation complete · ${reason ? reason + " · " : ""}${offensiveSummary(game)}`
         : `Operation complete · ${reason ? reason + " · " : ""}${game.scoring === "ctf" ? "Capture the flag · " : game.scoring === "domination" ? "Domination · " : game.scoring === "eliminations" ? "Eliminations · " : ""}${ownThenEnemy(

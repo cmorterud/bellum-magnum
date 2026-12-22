@@ -668,6 +668,16 @@ export function installReviewHooks(host: ReviewHost) {
           wave(n: number) {
             Object.assign(host.game.hold!, { wave: n, phase: "build", until: host.game.tick + 1 });
           },
+          // The run over: every wave beaten, or the last line lost.
+          end(won = false) {
+            const g = host.game,
+              o = g.offensive!;
+            if (won) Object.assign(g.hold!, { wave: g.hold!.waves });
+            else o.phase = o.phases.length;
+            g.phase = "ended";
+            g.winner = won ? o.defender : o.attacker;
+            host.handle({ id: -1, tick: g.tick, type: "end", winner: g.winner });
+          },
         },
         advance: host.advanceReview,
         // Attack and defend: each flag's place and status, and the player's side.

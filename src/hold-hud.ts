@@ -108,6 +108,9 @@ export function holdSummary(g: Game): string {
   return won ? `Hold the Line · every wave beaten, all ${beaten} of them` : `Hold the Line · ${waves(beaten)} beaten of ${g.hold!.waves}`;
 }
 
+/** What the end of a run is called: a lost line is no defeat, only how far it went. */
+export const holdHeadline = (g: Game) => (g.winner === g.offensive?.defender ? "The line held" : "The line fell");
+
 /** The end of a run: the waves beaten, large, against the best before it. */
 export function holdReport(g: Game, was: { before: number; record: boolean }): string {
   const h = g.hold!,
@@ -126,7 +129,7 @@ export function holdReport(g: Game, was: { before: number; record: boolean }): s
     ? lost
       ? `You held on ${lineName(lost, o.phases.length).toLowerCase()} and the enemy has nothing left to send.`
       : "You never gave up the front line."
-    : `The last line fell to wave ${h.wave}, after ${Math.round(g.tick / 1800)} minutes.`;
+    : `The last line fell to wave ${h.wave}, ${Math.max(1, Math.round(g.tick / 1800))} min in.`;
   return `<section class="hold-report${was.record ? " record" : ""}" aria-label="Waves beaten"><b>${beaten}<small> / ${h.waves}</small></b><div><small>WAVES BEATEN</small><strong>${best}</strong><p>${stood}</p></div></section>`;
 }
 
