@@ -696,7 +696,7 @@ export function deploymentChoice(host: HudHost, p: Soldier) {
   if (!options.some((o) => o.id === deployPick.choice)) deployPick.choice = "";
   p.deployAt = deployPick.choice || undefined;
   if (options.length === 1)
-    return host.map.deployments && !host.map.offensive
+    return host.map.deployments?.length && !host.map.offensive
       ? `<small class="deploy-heading">DEPLOYING AT THE REAR LINES · HOLD A HOME FLAG TO DEPLOY FORWARD</small>`
       : "";
   const option = (key: number, o: DeployOption) =>
