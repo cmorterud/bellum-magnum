@@ -69,13 +69,13 @@ test("the guns fall on the line", () => {
 
 test("storm troops come with weapons for close work", () => {
   const g = atWave(4);
-  play(g, 20);
+  play(g, 60);
   expect(g.players.filter((p) => p.weapon === "smg").length).toBeGreaterThan(5);
 });
 
 test("iron troopers lead the last wave", () => {
   const g = atWave(10);
-  play(g, 20);
+  play(g, 60);
   // The first two, and every twelfth of the twenty-four there is room for.
   expect(g.players.filter(armoured)).toHaveLength(4);
 });

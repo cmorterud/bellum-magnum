@@ -38,7 +38,10 @@ export const holdRules = {
   men: 9,
   perWave: 4.5,
   // Each player after the first brings this much more of a wave.
-  perPlayer: 0.2,
+  perPlayer: 0.12,
+  // They come up one after another, this far apart: finding each his ground
+  // takes long enough that two dozen in one tick was a hitch of up to 0.3 s.
+  stepTicks: 2,
   // Men still to come arrive together, this often.
   groupTicks: 14 * 30,
   // How long the enemy must have a line to himself to take it.
@@ -158,7 +161,7 @@ export const wavesBeaten = (h: HoldState, won = false) => (won ? h.waves : h.wav
 export function holdReturn(g: Game, p: Soldier): boolean {
   const h = g.hold!;
   if (p.team !== g.offensive!.attacker) return true;
-  if (h.phase !== "wave" || h.toCome <= 0 || g.tick < h.groupAt) return false;
+  if (h.phase !== "wave" || h.toCome <= 0 || g.tick !== h.groupAt + 1 + p.teamIndex * holdRules.stepTicks) return false;
   h.toCome--;
   p.upAt = g.tick;
   return true;
@@ -199,7 +202,7 @@ export function clearAttack(g: Game) {
 function restore(g: Game) {
   for (const p of g.players) {
     if (p.team === g.offensive!.attacker) continue;
-    if (p.hp <= 0) p.respawnAt = Math.min(p.respawnAt, g.tick + 30);
+    if (p.hp <= 0) p.respawnAt = Math.min(p.respawnAt, g.tick + 30 + p.teamIndex * holdRules.stepTicks);
   }
 }
 
@@ -248,7 +251,7 @@ export function advanceHold(g: Game): Team | undefined {
     return undefined;
   }
   // This group is up: the next waits its turn.
-  if (g.tick > h.groupAt) h.groupAt += holdRules.groupTicks;
+  if (g.tick > h.groupAt + g.map.hold!.attackers * holdRules.stepTicks) h.groupAt += holdRules.groupTicks;
   const left = holdLeft(g);
   if (left > holdRules.stragglers) h.fewSince = undefined;
   else if (left) {
