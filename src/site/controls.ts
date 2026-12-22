@@ -16,6 +16,7 @@ import {
   fields,
   hasRain,
   hasTanks,
+  onlySide,
   roleOf,
   sizeName,
   type Side,
@@ -97,13 +98,17 @@ export function sideTiles(choices: ChoiceStore, stops: Stops, name = "side") {
     label: "Side",
     className: "side-tiles",
     options: () =>
-      (["blue", "red"] as const).map((side) => {
-        const { field, mode } = choices.now;
+      (["blue", "red"] as const).flatMap((side) => {
+        const { field, mode } = choices.now,
+          only = onlySide(field, mode);
+        if (only && only !== side) return [];
         const role = roleOf(field, mode, side);
-        return {
-          value: side,
-          markup: `<i class="cloth" style="background:${armyCloth(field, side)}"></i><b>${escapeHTML(armyName(field, side))}</b>${role ? `<small>${role}</small>` : ""}`,
-        };
+        return [
+          {
+            value: side,
+            markup: `<i class="cloth" style="background:${armyCloth(field, side)}"></i><b>${escapeHTML(armyName(field, side))}</b>${role ? `<small>${role}</small>` : ""}`,
+          },
+        ];
       }),
     chosen: () => choices.now.side,
     pick: (side) => choices.set({ side }),
@@ -118,14 +123,18 @@ export function sizeTiles(choices: ChoiceStore, stops: Stops) {
     label: "Battle size",
     className: "size-tiles",
     options: () =>
-      choices.now.field.sizes.map((size) => ({
+      // Hold the Line sets its own.
+      (choices.now.mode === "hold" ? [choices.now.size] : choices.now.field.sizes).map((size) => ({
         value: String(size),
-        markup: `<b>${size} <em>v</em> ${size}</b><small>${sizeName(choices.now.field, size)}</small>`,
+        markup:
+          choices.now.mode === "hold"
+            ? `<b>10 <em>v</em> ten waves</b><small>From 9 men to 50</small>`
+            : `<b>${size} <em>v</em> ${size}</b><small>${sizeName(choices.now.field, size)}</small>`,
       })),
     chosen: () => String(choices.now.size),
     pick: (size) => choices.set({ size: Number(size) }),
   });
-  stops.add(choices.listen((changed) => any(changed, "field", "size") && t.paint()));
+  stops.add(choices.listen((changed) => any(changed, "field", "mode", "size") && t.paint()));
   return t.element;
 }
 

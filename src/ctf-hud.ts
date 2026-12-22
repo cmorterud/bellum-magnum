@@ -5,6 +5,7 @@
 import { factionFor, factions } from "./loadouts";
 import { shownName } from "./soldier-names";
 import { carriedFlag, ctfLayout, ctfOnly, ctfRules, flagPosition, supportsCtf, type CtfEvent, type CtfFlag } from "./ctf";
+import { supportsHold } from "./hold-line";
 import { dist, type MapDefinition } from "./map";
 import type { Game } from "./simulation";
 import type { Event, Soldier, Team } from "./sim-types";
@@ -31,6 +32,7 @@ export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchP
         ? `${map.offensive.phases.length} phases in order · against the clock`
         : "One line to take · against the clock",
     ]);
+  if (supportsHold(map)) modes.push(["hold", "Hold the Line", "You and a few comrades · ten growing waves"]);
   if (map.offensive || supportsCtf(map)) modes.push(["domination", "Domination", "Hold flags to score"]);
   if (supportsCtf(map)) modes.push(["ctf", "Capture the flag", `Three flags a side · first to ${ctfRules.captureLimit}`]);
   if (modes.length < 2) return "";

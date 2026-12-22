@@ -186,12 +186,13 @@ import { CtfAnnouncer, ctfBrief, modeChoice, type GameMode } from "./ctf-hud";
 import { gasAgent, gasMap, gasStrikeReason, masked } from "./gas";
 import { GasAudio, GasOverlay, GasScreen } from "./gas-ui";
 import { reinforcementsLeft } from "./reinforcements";
-import { holdMap, holdSide, supportsHold } from "./hold-line";
+import { holdMap, holdSide, supportsHold, wavesBeaten } from "./hold-line";
 import { dominationMap, redeployTicks } from "./offensive";
 import { HoldView, buildChoices, buildOrder, canOpenBuilding } from "./app/hold-view";
 import { workSite, type WorkKind } from "./hold-works";
 import { nightfall } from "./hold-waves";
-import { holdBrief } from "./hold-hud";
+import { enterHoldRun } from "./hold-best";
+import { holdBrief, holdReport, holdSummary } from "./hold-hud";
 import { OffensiveNotices, offensiveBrief, offensiveEndReason, offensiveSummary } from "./offensive-hud";
 import { ReinforcementNotices, reinforcementEndReason } from "./reinforcement-hud";
 import {
@@ -1685,10 +1686,11 @@ function showCoopDebrief() {
   // round's returns and scoreboard follow.
   menu(
     result,
-    `Operation complete · ${score}`,
+    `Operation complete · ${game.hold ? holdSummary(game) : score}`,
     "Ready for rematch",
     () => {},
     musterHTML("coop-rematch-status") +
+      holdRunReport() +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
       keepSection() +
       entry +
@@ -2320,6 +2322,20 @@ function handle(e: Event) {
     // The defenders' line: the stand-to rattle, they're coming.
     if (listener.team !== e.team) window.setTimeout(() => audio && playStandToRattle(audio, null), 600);
   }
+  // Hold the Line: their whistles along the far line and our stand-to as a wave
+  // comes on, and ours, long, when it is beaten.
+  if (e.type === "hold" && audio) {
+    if (e.phase === "wave") {
+      const o = game.offensive!,
+        flag = game.sectors[o.phases[o.phase][0]],
+        on = Math.sign(game.map.spawn[o.attacker].x - game.map.spawn[o.defender].x);
+      for (const i of [0, 1, 2]) {
+        const at = { x: flag.x + on * 60, y: 2, z: flag.z + (i - 1) * 30 };
+        window.setTimeout(() => audio && playWhistle(audio, at, 0.11), 100 + i * 320);
+      }
+      window.setTimeout(() => audio && playStandToRattle(audio, null), 700);
+    } else if (e.phase === "beaten") window.setTimeout(() => audio && playWhistle(audio, null, 0.08, true), 500);
+  }
   if (e.type === "whistle" && audio && dist(listener, e.at) < 120) {
     playWhistle(audio, e.actor === game.localPlayerId ? null : e.at);
     const men = e.recruits.map((id) => game.players.find((q) => q.id === id)!).filter((q) => q && q.hp > 0);
@@ -2465,7 +2481,8 @@ function handle(e: Event) {
             .join(" / ")}`,
       "Deploy again",
       start,
-      (ending ? endingPassage(ending) : "") +
+      holdRunReport() +
+        (ending ? endingPassage(ending) : "") +
         (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
         keepSection() +
         serviceEntry(result, ending?.honour) +
@@ -2475,6 +2492,17 @@ function handle(e: Event) {
         table(),
     );
   }
+}
+// Hold the Line: how many waves were beaten, and whether that is a new best here.
+// A page that shows the end again (a rejoin) keeps what it said the first time.
+let holdRun: { of: Game; report: string } | undefined;
+function holdRunReport() {
+  if (!game.hold) return "";
+  if (holdRun?.of !== game) {
+    const beaten = wavesBeaten(game.hold, game.winner === game.offensive?.defender);
+    holdRun = { of: game, report: holdReport(game, enterHoldRun(chosenMap.id, beaten)) };
+  }
+  return holdRun.report;
 }
 function table() {
   return scoreboardTable(game);

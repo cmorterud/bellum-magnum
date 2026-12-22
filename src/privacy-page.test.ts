@@ -21,6 +21,7 @@ const described: Record<string, readonly string[]> = {
   ],
   "<b>Your service record:</b>": ["career", "careerOpen", "carried"],
   "<b>Your section:</b>": ["section"],
+  "<b>Hold the Line:</b>": ["holdBest"],
   "<b>Training:</b>": ["trainingDone", "trainingTimes", "leaderboardPlayer"],
   "<b>Public battle removals:</b>": ["removedFrom"],
   "<b>Map editor drafts</b>": ["editorDraft"],

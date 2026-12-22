@@ -17,7 +17,12 @@ export const tankProgressRules = { seconds: 240, window: 15, moved: 1.5, teamSiz
 
 export const tankProgressCases = battlefields
   .filter(supportsTanks)
-  .flatMap((field) => battleModes(field).map((mode) => ({ name: `${field.id} ${mode.id}`, field: field.id, map: mode.map })));
+  // Hold the Line has no tanks of its own but one wave's (src/hold-waves.test.ts).
+  .flatMap((field) =>
+    battleModes(field)
+      .filter((mode) => !mode.map.hold)
+      .map((mode) => ({ name: `${field.id} ${mode.id}`, field: field.id, map: mode.map })),
+  );
 
 export function tankProgressTest(c: (typeof tankProgressCases)[number], seed = 12345) {
   it(`${c.name}: bot tanks keep moving`, () => {

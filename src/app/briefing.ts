@@ -93,7 +93,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
   const info = (battlefieldInfo as Record<string, { setting: string; factions: string } | undefined>)[host.map.id];
   const facts =
     info && !host.coopMode
-      ? `<ul class="hero-facts"><li>${info.setting}</li><li>${info.factions}</li>${!host.training && host.bots ? `<li>${host.teamSize} v ${host.teamSize}</li>` : ""}</ul>`
+      ? `<ul class="hero-facts"><li>${info.setting}</li><li>${info.factions}</li>${!host.training && host.bots ? `<li>${host.map.hold ? "10 men v ten waves" : `${host.teamSize} v ${host.teamSize}`}</li>` : ""}</ul>`
       : "";
   const beginButton =
     host.renderer || action !== host.start
@@ -177,7 +177,8 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
         else url.searchParams.delete("versus");
         window.history.replaceState(window.history.state, "", url);
       };
-    if (supportsTanks(host.map)) {
+    // Hold the Line brings its own tank, whatever is chosen here.
+    if (supportsTanks(host.map) && !host.map.hold) {
       const armour = document.createElement("div");
       armour.className = "loadout-choice";
       armour.innerHTML =
@@ -265,7 +266,8 @@ export function saveSide(host: BriefingHost, side: "blue" | "red") {
 
 // Two tiles, one per army; attack and defend names each side's role.
 export function sideChoiceHTML(host: BriefingHost) {
-  if (!host.sideChoosable()) return "";
+  // One side only holds the line.
+  if (!host.sideChoosable() || host.map.hold) return "";
   const tile = (team: "blue" | "red") => {
     const army = factions[factionFor(host.map, team)];
     const role = host.map.offensive ? (host.map.offensive.attacker === team ? "Attacking" : "Defending") : "";

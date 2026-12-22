@@ -2,7 +2,7 @@
 // fronts or the rail of pictures picks the battlefield; battle, side, size,
 // conditions and kit follow it in place, and the bar at the foot deploys.
 import { mountFrontsMap } from "../fronts-map";
-import { armyName, fields, kitNames, modeOf, roleOf } from "./catalogue";
+import { armyName, fields, kitNames, modeOf, sizeLine, roleOf } from "./catalogue";
 import { conditionSwitches, difficultyTiles, fieldRail, kitScreen, modeTiles, sideTiles, sizeTiles, step } from "./controls";
 import { calmMotion, html, type Stops } from "./dom";
 import type { Site } from "./site";
@@ -37,7 +37,7 @@ export function soloSection(site: Site, stops: Stops) {
     how.textContent = [
       modeOf(c.field, c.mode).name,
       [armyName(c.field, c.side), roleOf(c.field, c.mode, c.side).toLowerCase()].filter(Boolean).join(" "),
-      `${c.size} v ${c.size}`,
+      sizeLine(c.mode, c.size),
       kitNames[c.kit].name,
     ].join(" · ");
   };

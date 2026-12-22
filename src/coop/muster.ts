@@ -87,6 +87,9 @@ export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) =>
   );
 }
 
+/** Hold the Line is a handful against waves; every other mode has two equal sides. */
+export const musterSize = (mode: string, size: number) => (mode === "hold" ? "10 men v ten waves" : `${size} v ${size}`);
+
 /** The match: the leader's choices, or what the leader chose. */
 export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean) {
   const map = maps.find((m) => m.id === v.setup.map) ?? maps[0];
@@ -121,12 +124,12 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
     field(
       v.setup.versus ? "Player 1's army" : "Your army",
       v.setup.side === "red" ? map.sides.red : map.sides.blue,
-      `<select id="coop-next-side">${options(sides, v.setup.side)}</select>`,
+      `<select id="coop-next-side"${mode.id === "hold" ? " disabled" : ""}>${options(sides, v.setup.side)}</select>`,
     ) +
     field(
       "Squad",
       v.setup.versus ? "Split: Players 2 and 4 on the other side" : "Together",
-      `<select id="coop-next-split">${options(
+      `<select id="coop-next-split"${mode.id === "hold" ? " disabled" : ""}>${options(
         [
           { id: "together", label: "Together" },
           { id: "split", label: "Split: Players 2 and 4 on the other side" },
@@ -139,7 +142,7 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
       (levels.find((l) => l.id === v.setup.difficulty) ?? levels[1]).label,
       `<select id="coop-next-difficulty">${options(levels, v.setup.difficulty)}</select>`,
     ) +
-    `<div class="muster-field"><dt>Size</dt><dd>${map.size} v ${map.size}</dd></div>` +
+    `<div class="muster-field"><dt>Size</dt><dd id="coop-next-size">${musterSize(mode.id, map.size)}</dd></div>` +
     `<div class="muster-field"><dt>Tanks</dt><dd>${yesNo(v.setup.tanks, map.tanks)}</dd></div>` +
     `<div class="muster-field"><dt>Rain</dt><dd>${yesNo(v.setup.rain, map.rain)}</dd></div></dl>` +
     (leads ? `<button type="button" class="secondary" id="coop-next-go" hidden>Move the squad</button>` : "") +
