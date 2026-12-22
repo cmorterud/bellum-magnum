@@ -51,7 +51,7 @@ const map = mode.map;
 // A stand-in takes the player's own seat, soldier zero, on the side asked
 // for: the match then treats him as a person. Without one every seat is a bot.
 // Domination and capture the flag last as long as a match in the game does
-// (main.ts plays 480 s unless ?duration= says otherwise), so a scorecard
+// (the page plays 480 s unless ?duration= says otherwise), so a scorecard
 // result there is the one a player would see; an attack's own clock ends it.
 const matchSeconds = 480;
 const g = new Game(

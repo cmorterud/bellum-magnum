@@ -533,7 +533,7 @@ export function setPhase(base: MapDefinition, draft: ModePatch, flag: string, ph
 }
 
 // Where the editor keeps a map's drafts in this browser, and the game reads
-// them for a playtest (main.ts ?draft).
+// them for a playtest (src/app/page-map.ts ?draft).
 export const editorDraftKey = (id: string) => `map-editor:${id}`;
 /** This browser's editor drafts for a battlefield, as patches the game lays on (undefined when there are none). */
 export function editorDraft(

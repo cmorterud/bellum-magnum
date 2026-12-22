@@ -197,7 +197,7 @@ TypeScript, [PlayCanvas](https://playcanvas.com/) for rendering, Ammo for collis
 - `src/simulation.ts` runs the game on plain serializable state at 30 ticks a second; online rooms and solo battles (in their worker) step it by half ticks, so players, rounds and grenades move 60 times a second. It has no dependency on PlayCanvas or the DOM, so whole matches run headless in tests.
 - `src/map.ts` and the per-map files define geometry, objectives and navigation.
 - `src/rendering.ts` adapts simulation state to PlayCanvas and builds the procedural models.
-- `src/main.ts` owns input, menus, audio and the frame loop.
+- `src/main.ts` opens a battle; `src/app/` owns input, menus, audio and the frame loop.
 - `tools/` holds simulation audits and performance diagnostics.
 
 ## Documentation
