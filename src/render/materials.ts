@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { nightField } from "../night";
 import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
 import { architecturePixels, architecturalTextures, architectureSize, type ArchitecturalTexture } from "../architecture-surfaces";
 import type { BillboardBuffer } from "../engine/render/billboards";
@@ -232,7 +233,7 @@ export function dustMaterial(self: Renderer, hex: string, glow = false) {
   const m = new pc.StandardMaterial();
   m.diffuse = color("#000000");
   m.emissive = color(hex);
-  if (self.map.night && !glow) m.emissiveIntensity = 0.14;
+  if (nightField(self.map) && !glow) m.emissiveIntensity = 0.14;
   const texture = self.texture("dust", 128, 128, () => dustPixels(), false);
   m.emissiveMap = texture;
   m.opacityMap = texture;

@@ -3,6 +3,7 @@ import { sawmillMap } from "./sawmill-map";
 import { dominationMap } from "./offensive";
 import { fortVauxMap } from "./fort-vaux-map";
 import { gallipoliMap } from "./gallipoli-map";
+import { holdMap, supportsHold } from "./hold-line";
 import type { MapDefinition } from "./map";
 import { missionMap, supportsMission } from "./missions/scripts";
 import { layoutPatches, withLayoutPatch } from "./map-layout-patch";
@@ -43,7 +44,9 @@ export interface BattleMode {
 export function battleModes(map: MapDefinition, patches = layoutPatches): BattleMode[] {
   return [
     { id: "default", map: withLayoutPatch(map, patches) },
-    // A map that plans an attack (src/offensive.ts) is also played as domination.
+    // A map that plans an attack (src/offensive.ts) is also held against waves of it
+    // (src/hold-line.ts), and played as domination.
+    ...(supportsHold(map) ? [{ id: "hold", map: holdMap(withLayoutPatch(map, patches)) }] : []),
     ...(map.offensive ? [{ id: "domination", map: withLayoutPatch(dominationMap(map), patches) }] : []),
     ...(supportsCtf(map) && !ctfOnly(map) ? [{ id: "ctf", map: withLayoutPatch(ctfMap(map), patches) }] : []),
     ...(supportsMission(map) ? [{ id: "mission", map: missionMap(map) }] : []),

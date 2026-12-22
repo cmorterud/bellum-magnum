@@ -22,6 +22,7 @@ import { freshAwareness } from "../awareness";
 import { smokeRules } from "../smoke";
 import { groundHeight, supportHeight } from "../map";
 import { weaponProfile } from "../weapons";
+import { armAttacker } from "../hold-waves";
 import { holdSpawn } from "../hold-line";
 import { teamSpawn } from "../offensive";
 import { reinforcementsLeft } from "../reinforcements";
@@ -195,6 +196,7 @@ export function respawn(g: Game, p: Soldier) {
   p.mode = "Navigate";
   p.nextThink = g.tick + (p.teamIndex % 30);
   p.command = idle();
+  armAttacker(g, p);
   g.emit({ type: "respawn", actor: p.id });
 }
 

@@ -1614,6 +1614,14 @@ b.behind, span.behind { color: #e0907e; }
 .battle-ending small {display:block; font-size:10px; letter-spacing:2px; color:#c8ba8a; font-weight:700;}
 .battle-ending strong {display:block; margin:4px 0; font-size:17px; color:#f1e8cf;}
 .battle-ending p {margin:0; font-size:13px; line-height:1.55;}
+/* Waves beaten at the end of Hold the Line (src/hold-hud.ts). */
+.hold-report {display:flex; gap:18px; align-items:center; margin:0 0 14px; padding:14px 18px; border-left:3px solid #c8ba8a; background:#1d1a14cc; color:#e2dccb;}
+.hold-report.record {border-left-color:#d9b864;}
+.hold-report > b {font-size:54px; line-height:1; color:#f1e8cf; white-space:nowrap; font-variant-numeric:tabular-nums;}
+.hold-report > b small {display:inline; font-size:20px; font-weight:400; color:#c8ba8a;}
+.hold-report div > small {display:block; font-size:10px; letter-spacing:2px; color:#c8ba8a; font-weight:700;}
+.hold-report strong {display:block; margin:3px 0; font-size:17px; color:#f1e8cf;}
+.hold-report p {margin:0; font-size:13px; line-height:1.5;}
 /* The honours of the battle (src/round-honours-ui.ts). */
 .round-honours {margin:0 0 16px; color:#e2dccb; text-align:left;}
 .round-honours h2 {margin:0 0 8px; font-size:15px; letter-spacing:.03em; color:#f1e8cf;}

@@ -55,11 +55,13 @@ describe("the opening shelling", () => {
         if (!zero) {
           const mid = (g.map.spawn.blue.x + g.map.spawn.red.x) / 2,
             blueLeft = g.map.spawn.blue.x < mid;
-          expect(bursts.some((b) => b.x < mid === blueLeft)).toBe(true);
-          expect(bursts.some((b) => b.x < mid !== blueLeft)).toBe(true);
+          // Hold the Line's handful stand too far forward to be shelled: only
+          // the ground the waves come from is.
+          const on = map.hold ? [g.offensive!.attacker] : (["blue", "red"] as const);
+          for (const side of on) expect(bursts.some((b) => (b.x < mid === blueLeft) === (side === "blue"))).toBe(true);
         }
         // A backdrop: nobody hurt, every burst well clear of where the men stood.
-        if (!zero) expect(g.players.every((p) => p.hp === 100)).toBe(true);
+        if (!zero) expect(g.players.every((p) => p.hp === 100 || p.away)).toBe(true);
         for (const b of bursts)
           for (const p of placed) expect(Math.hypot(b.x - p.x, b.z - p.z)).toBeGreaterThan(openingRules.clearance - 6);
         // The last shells land before the match starts.

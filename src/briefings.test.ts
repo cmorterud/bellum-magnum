@@ -21,7 +21,8 @@ it("briefs every battlefield with its own story and its own rules", () => {
     for (const { map } of battleModes(field)) {
       const text = mapBriefing(map, 6);
       expect(text, field.id).not.toMatch(/undefined|NaN|null/);
-      if (map.offensive) expect(text, field.id).toMatch(/attacks against the clock/);
+      if (map.hold) expect(text, field.id).toMatch(/lines against ten waves/);
+      else if (map.offensive) expect(text, field.id).toMatch(/attacks against the clock/);
       else if (map.scoring !== "ctf") expect(text, field.id).toContain(`${words[map.sectors.length - 1]}-flag domination`);
     }
     stories.add(mapBriefing(field, 6).split(".")[0]);

@@ -40,6 +40,8 @@ export const saveKeys = {
   // The men of the player's section who lived through the last battle.
   section: "bellum-magnum.section",
   careerOpen: "sector-control-career-open",
+  // The most waves beaten in Hold the Line, by battlefield.
+  holdBest: "bellum-magnum.hold-best",
   // The best time at each level of each co-op mission.
   missions: "bellum-magnum.missions",
   trainingDone: "sector-control-training-done",

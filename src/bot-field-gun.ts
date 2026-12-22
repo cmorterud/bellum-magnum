@@ -63,6 +63,8 @@ function roster(g: Game) {
   if (!state) crews.set(g, (state = { tick: -Infinity, byGun: new Map() }));
   if (g.tick - state.tick < botFieldGunRules.rosterTicks) return state.byGun;
   state.tick = g.tick;
+  // In Hold the Line they are the players' own, for the tanks (src/hold-waves.ts).
+  if (g.hold) return state.byGun;
   const taken = new Set<number>();
   for (const gun of fieldGuns(g)) {
     const crew = state.byGun.get(gun.owner);

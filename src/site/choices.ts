@@ -6,7 +6,7 @@
 import { loadoutIds, type Loadout } from "../loadouts";
 import { saveKeys, saveStore } from "../save-store";
 import type { Difficulty } from "../sim-types";
-import { fieldById, fields, firstVisitField, modeOf, type Field, type ModeId, type Side } from "./catalogue";
+import { fieldById, fields, firstVisitField, modeOf, onlySide, type Field, type ModeId, type Side } from "./catalogue";
 
 export interface Choices {
   field: Field;
@@ -50,7 +50,9 @@ export class ChoiceStore {
     this.now = {
       field,
       mode: modeOf(field, params.get("mode") ?? undefined).id,
-      side: side === "red" || side === "blue" ? side : this.sideAt(field),
+      side:
+        onlySide(field, modeOf(field, params.get("mode") ?? undefined).id) ??
+        (side === "red" || side === "blue" ? side : this.sideAt(field)),
       size: field.size,
       kit: stored(store.get(saveKeys.loadout), loadoutIds as Loadout[], "rifleman"),
       difficulty: stored(params.get("difficulty") ?? store.get(saveKeys.difficulty), difficulties, "regular"),
@@ -81,6 +83,8 @@ export class ChoiceStore {
     const now = this.now;
     now.mode = modeOf(now.field, now.mode).id;
     if (!now.field.sizes.includes(now.size)) now.size = now.field.size;
+    // A mode played from one side only has it; the side picked for the others comes back with them.
+    if (!rest.side) now.side = onlySide(now.field, now.mode) ?? this.sideAt(now.field);
     if (rest.mode || rest.size) this.picked.set(now.field.id, { mode: now.mode, size: now.size });
     this.remember(rest);
     const changed = new Set((Object.keys(now) as Changed[]).filter((key) => now[key] !== before[key]));

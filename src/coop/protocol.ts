@@ -1,3 +1,4 @@
+import { holdSides } from "../hold-sides";
 import { workKinds, type WorkKind } from "../hold-works";
 import { readVeterans } from "../section-veterans";
 import { applyPatch, compactNumber, SentFields as NetSentFields, type Patch, type SentCopies, type SentTree } from "../net/delta";
@@ -169,15 +170,17 @@ export function coopSetup(
   mode: CoopMode = "map",
   versus = false,
 ): CoopSetup {
+  // Always together and on one side, whatever was asked for: the side that
+  // holds in Hold the Line, and the side the map calls blue in a mission.
+  const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : undefined;
   return {
     map,
     tanks: tanks && supportsTanks({ id: map }),
     rain: rain && supportsRain({ id: map }),
-    // Missions are all flown and fought by the side the map calls blue, and always together.
-    side: mode === "mission" ? "blue" : side,
+    side: only ?? side,
     difficulty: readDifficulty(difficulty),
     mode: readCoopMode(mode),
-    ...(versus && mode !== "mission" ? { versus: true as const } : {}),
+    ...(versus && !only ? { versus: true as const } : {}),
   };
 }
 /** A public battle on this battlefield: both sides split between strangers, bots in every empty seat. */

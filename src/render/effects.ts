@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { nightField } from "../night";
 import type { RenderScene } from "./scene";
 import { qualityProfiles } from "../graphics-quality";
 import { burstRadius } from "../night";
@@ -723,10 +724,10 @@ export function impactEffect(self: Renderer, e: Extract<Event, { type: "impact" 
 }
 
 export function fx(self: Renderer) {
-  const key = `${self.map.id}|${!!self.map.night}|${self.quality}`;
+  const key = `${self.map.id}|${nightField(self.map)}|${self.quality}`;
   if (!self.weaponFx || key !== self.weaponFxKey) {
     self.weaponFx?.destroy();
-    self.weaponFx = new WeaponFx(self.app, (x, z) => groundHeight(x, z, self.map), { night: !!self.map.night, quality: self.quality });
+    self.weaponFx = new WeaponFx(self.app, (x, z) => groundHeight(x, z, self.map), { night: nightField(self.map), quality: self.quality });
     self.weaponFxKey = key;
   }
   return self.weaponFx;
