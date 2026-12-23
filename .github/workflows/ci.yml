@@ -453,9 +453,10 @@ jobs:
 
   # The gate before any deploy (Cody, 2026-12-19: "an explicit test that the
   # game is playable"): the production build played as a player plays it,
-  # with the default solo path, in the browsers players use: Chrome and Firefox
-  # on Linux and real Safari on macOS (safaridriver). Linux WebKit and Windows'
-  # Chrome, Edge and Firefox run the browser unit tests here. The renders and live check use review modes that
+  # with the default solo path, in the browsers players use: Firefox on Linux,
+  # and real Safari (safaridriver) and Chrome on macOS. Linux Chrome and WebKit
+  # and Windows' Chrome, Edge and Firefox run the browser unit tests here, and
+  # Linux Chrome the HUD overlap check. The renders and live check use review modes that
   # keep the simulation on the page, so on 2026-12-19 a battle frozen at the
   # countdown in Safari reached production. tools/playable-check.mjs.
   playable:
@@ -533,16 +534,24 @@ jobs:
         # - Windows: Chrome and Edge draw about a frame a second on the GPU-less
         #   runner, so a match takes 4-8 minutes. They play every night
         #   instead (windows-playable.yml).
-        if: matrix.browser != 'webkit' && runner.os != 'Windows'
+        # - Linux Chrome: a battle takes 2 to 3.5 min in its software renderer.
+        #   Chrome plays on the Mac below instead.
+        if: contains(fromJSON('["firefox","safari"]'), matrix.browser) && runner.os != 'Windows'
         env:
           PLAYABLE_BROWSERS: ${{ matrix.browser }}
-          CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
           LIBGL_ALWAYS_SOFTWARE: "1"
           # Headless Firefox on Linux has no WebGL; a real window on a virtual display does.
           PLAYABLE_HEADED: ${{ matrix.browser == 'firefox' && runner.os == 'Linux' && '1' || '' }}
         run: |
           if [ "$PLAYABLE_HEADED" = 1 ]; then xvfb-run -a -s "-screen 0 1280x800x24" node tools/playable-check.mjs playtest-artifacts/playable
           else node tools/playable-check.mjs playtest-artifacts/playable; fi
+      # GitHub's Macs have a graphics chip: the same battle takes 45 s there.
+      - name: The same in Chrome
+        if: ${{ !cancelled() && matrix.browser == 'safari' }}
+        env:
+          PLAYABLE_BROWSERS: chrome
+          BROWSER_GPU: "1"
+        run: node tools/playable-check.mjs playtest-artifacts/playable/chrome
       - uses: actions/upload-artifact@v7
         if: always()
         with:
