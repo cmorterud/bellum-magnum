@@ -162,3 +162,30 @@ test("only the batch that gained a part is made again, and thrown away batches l
   expect(w.batches()).toEqual([]);
   expect(w.drawn()).toEqual([]);
 });
+
+test("a part gained by a big batch gets a small one, which takes in the small ones before it", () => {
+  const w = world(true);
+  for (let i = 0; i < 60; i++) w.add(i, 0, everywhere);
+  w.batcher.generate([w.group]);
+  const [big] = w.batches(),
+    sizes = () => w.batches().map((b) => b.origMeshInstances.length);
+  // One new part, then one more each time: 60 stay put, the rest are batched again.
+  for (let i = 60; i < 64; i++) {
+    w.add(i, 0, everywhere);
+    w.batcher.generate([w.group]);
+    expect(w.batches()[0]).toBe(big);
+    expect(sizes()).toEqual([60, i - 59]);
+    expect(w.drawn()).toHaveLength((i + 1) * 12);
+    expect(w.cast(0)).toHaveLength((i + 1) * 12);
+  }
+  w.remove(3);
+  w.remove(61);
+  w.batcher.generate([w.group]);
+  expect(sizes()).toEqual([59, 3]);
+  expect(w.drawn()).toHaveLength(62 * 12);
+  // So many new ones that the big batch is worth making again.
+  for (let i = 64; i < 84; i++) w.add(i, 0, everywhere);
+  w.batcher.generate([w.group]);
+  expect(sizes()).toEqual([82]);
+  expect(w.drawn()).toHaveLength(82 * 12);
+});
