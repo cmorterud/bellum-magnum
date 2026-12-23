@@ -1,5 +1,6 @@
 import { verdunOffensiveMap } from "./verdun-map";
 import { ypresMap } from "./trench-map";
+import { villageOffensiveMap } from "./village-map";
 
 import { ctfMap } from "./ctf";
 import { describe, expect, it, vi } from "vitest";
@@ -27,6 +28,7 @@ import {
   zeroHourRules,
   spawnClearanceOf,
   shellInterval,
+  hastenZeroHour,
 } from "./zero-hour";
 import { barrageProfileFor } from "./artillery";
 
@@ -104,6 +106,46 @@ describe("zero hour", () => {
     // From one end of the line to the other.
     const zs = whistle!.at.map((a) => a.z);
     expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(40);
+  });
+
+  it("comes forward when the intro is skipped, with every barrage and clock timed from it", () => {
+    const g = match(ypresMap),
+      plain = match(ypresMap);
+    const z = g.offensive!.zeroHour!,
+      was = plain.offensive!.zeroHour!;
+    run(g, 60);
+    g.shortenStandTo(90);
+    expect(z.at).toBe(150);
+    const cut = was.at - z.at;
+    expect(z.barrages.map((b) => b.end)).toEqual(was.barrages.map((b) => b.end - cut));
+    expect(z.barrages.slice(1).map((b) => b.start)).toEqual(was.barrages.slice(1).map((b) => b.start - cut));
+    expect(g.offensive!.deadline).toBe(plain.offensive!.deadline - cut);
+    expect(g.duration).toBe(plain.duration - cut);
+    expect(g.artillery.readyAt.red).toBe(plain.artillery.readyAt.red - cut);
+    expect(g.mine!.at).toBe(plain.mine!.at - cut);
+    // Never put back, and nothing to bring forward once the whistle has gone.
+    hastenZeroHour(g, 600);
+    expect(z.at).toBe(150);
+    run(g, 95);
+    expect(z.whistled).toBe(true);
+    hastenZeroHour(g, 0);
+    expect(z.at).toBe(150);
+  });
+
+  it("walks every creep at a pace the attack can follow without long waits", () => {
+    for (const map of [springOffensiveMap, ypresMap, verdunOffensiveMap, villageOffensiveMap]) {
+      const g = match(map),
+        d = attackSign(g.offensive!.attacker);
+      const creep = g.offensive!.zeroHour!.barrages.find((b) => b.kind === "creep")!;
+      const spawn = phaseSpawn(map, 0, g.offensive!.attacker).x * d;
+      for (const i of g.offensive!.phases[0]) {
+        // When the guns let the attack onto the flag's ring, against the ground to cover.
+        const ring = g.sectors[i].x * d - 6;
+        let t = creep.start;
+        while (t < creep.end && barrageBand(creep, t).near - zeroHourRules.followGap < ring) t++;
+        expect((t - creep.start) / 30, `${map.id} ${g.sectors[i].id}`).toBeLessThanOrEqual((ring - spawn) / 2.4);
+      }
+    }
   });
 
   it("holds attacking bots at their jump-off line until the whistle", () => {

@@ -113,16 +113,17 @@ function endIntro(handOver: boolean) {
     window.setTimeout(() => audio && playChargeYell(audio, null, 6, 0.035), 800);
   }
 }
-// Jumps the intro to the drop; a solo match's stand to ends with it.
+// Jumps the intro to the drop; a solo match's stand to, or its opening
+// bombardment, ends with it, so nobody waits out the rest of a skipped flight.
 export function skipIntro() {
   if (!intro || paused) return false;
   const left = intro.skip(game.tick / 30);
   if (!left) return false;
-  if (!coopMode && game.standingTo) {
+  if (!coopMode && (game.standingTo || intro.plan.zeroHour)) {
     game.shortenStandTo(left * 30);
     simWorker?.send({ type: "shortenStandTo", ticks: left * 30 });
     // The intro's star shell goes out with the stand to.
-    for (const f of game.flares.flares) f.endsAt = Math.min(f.endsAt, game.standTo);
+    if (game.standTo) for (const f of game.flares.flares) f.endsAt = Math.min(f.endsAt, game.standTo);
   }
   const root = el("intro");
   root.classList.remove("skipped");

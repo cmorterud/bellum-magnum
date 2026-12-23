@@ -12,7 +12,14 @@ import { gallipoliMap } from "../src/gallipoli-map";
 import { supportsTanks } from "../src/tanks";
 import { verdunOffensiveMap } from "../src/verdun-map";
 import { ypresMap } from "../src/trench-map";
-const maps = { "spring-offensive": springOffensiveMap, gallipoli: gallipoliMap, verdun: verdunOffensiveMap, trenches: ypresMap };
+import { villageOffensiveMap } from "../src/village-map";
+const maps = {
+  "spring-offensive": springOffensiveMap,
+  gallipoli: gallipoliMap,
+  verdun: verdunOffensiveMap,
+  trenches: ypresMap,
+  village: villageOffensiveMap,
+};
 const [id = "spring-offensive", seedText = "12345", sizeText] = process.argv.slice(2);
 const map = maps[id as keyof typeof maps];
 if (!map) throw Error(`Unknown map ${id}; one of ${Object.keys(maps).join(", ")}`);

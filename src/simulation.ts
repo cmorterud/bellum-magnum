@@ -66,7 +66,7 @@ import { suppressionRules } from "./suppression";
 import { createAssaultState, advanceAssaults } from "./assault";
 import { createArtilleryState, requestArtillery, advanceArtillery, artilleryRules } from "./artillery";
 import { digOutMate, recoverShock, restrainBuried } from "./shell-shock";
-import { advanceZeroHour, createZeroHour } from "./zero-hour";
+import { advanceZeroHour, createZeroHour, hastenZeroHour } from "./zero-hour";
 import { advanceFirePlans, requestFirePlan } from "./fire-plans";
 import { advanceOpeningShelling, createOpeningShelling } from "./opening-shelling";
 import { dist, testYard, supportHeight, type MapDefinition, trenchGround } from "./map";
@@ -537,8 +537,9 @@ export class Game {
     this.artillery.ambient.nextAt += ticks;
     for (const p of this.players) p.protectedUntil += ticks;
   }
-  /** Ends the stand to early: the match starts `left` ticks from now. */
+  /** Ends the stand to, or the wait for zero hour, early: the match starts `left` ticks from now. */
   shortenStandTo(left: number) {
+    hastenZeroHour(this, left);
     const cut = this.standTo - Math.max(this.tick, 0) - Math.max(0, Math.round(left));
     if (cut <= 0) return;
     this.standTo -= cut;

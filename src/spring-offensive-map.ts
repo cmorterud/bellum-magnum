@@ -674,9 +674,9 @@ function* build() {
       pool: { perSoldier: 4.5, perPhase: 3 },
       clock: { start: 450, perPhase: 360 },
       defenderRespawn: 9,
-      // 25 s of shelling, then a barrage lifting 8 m every 5 s in front of
+      // 25 s of shelling, then a barrage lifting 8 m every 3 s in front of
       // each phase. The British reserves wait 14 m back from it.
-      zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 5 }, spawnClearance: 14 },
+      zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14 },
       even: () => even,
     },
     // The Mark IV and the A7V come up the open plain to the south, on the tank lane.

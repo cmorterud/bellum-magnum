@@ -55,9 +55,11 @@ export const zeroHourRules = {
   boxLane: 20,
   boxReach: 26,
   // A creeping barrage stands on its last line this long before it stops.
-  holdTicks: 10 * 30,
+  // This, the lift delay and each map's creep are kept short: the attack is
+  // held behind the guns, and players felt the wait (Cody, 2026-12-23).
+  holdTicks: 6 * 30,
   // After a phase falls, the guns need this long to lift onto the next line.
-  liftDelay: 4 * 30,
+  liftDelay: 3 * 30,
   // How far behind the barrage attacking bots keep.
   followGap: 15,
   // No shell falls this close to a side's current spawn line.
@@ -219,6 +221,24 @@ export function createZeroHour(g: Pick<Game, "map" | "artillery" | "seed">, atta
     if (box) barrages.push(box);
   }
   return { at, whistled: false, barrages };
+}
+
+/** Brings the whistle forward to `left` ticks from now, and every barrage and clock timed from it. */
+export function hastenZeroHour(g: Game, left: number) {
+  const z = g.offensive?.zeroHour;
+  if (!z || z.whistled) return;
+  const cut = z.at - Math.max(g.tick, 0) - Math.max(0, Math.round(left));
+  if (cut <= 0) return;
+  for (const b of z.barrages) {
+    // The bombardment stops short; whatever follows it moves up whole.
+    if (b.start >= z.at) b.start -= cut;
+    b.end -= cut;
+  }
+  z.at -= cut;
+  g.duration -= cut;
+  g.offensive!.deadline -= cut;
+  if (g.mine) g.mine.at -= cut;
+  for (const team of ["blue", "red"] as const) g.artillery.readyAt[team] -= cut;
 }
 
 // A later phase's opening bombardment, on a map without a creeping barrage
