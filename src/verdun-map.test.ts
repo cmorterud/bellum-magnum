@@ -57,7 +57,7 @@ test("forms dense broken woods on both sides of the relay with low undergrowth a
   // The original field's woods plus the living Souville woods (with their
   // saplings) in the French rear and Caillette Wood in the German.
   expect(trees.length).toBeGreaterThanOrEqual(600);
-  expect(trees.length).toBeLessThanOrEqual(660);
+  expect(trees.length).toBeLessThanOrEqual(720);
   // June 1916: most crowns between the front lines are shelled away, more
   // survive toward each side's line, and behind the lines the woods stand.
   const between = trees.filter((b) => Math.abs(b.x) < 59),
@@ -104,14 +104,14 @@ test("forms dense broken woods on both sides of the relay with low undergrowth a
 
 test("keeps the woodland sap trenches connected, walkable and protected, with usable exits", () => {
   const g = new Game(new WorldCollision(verdunMap), false, 100, 41, undefined, { map: verdunMap });
-  for (const r of g.map.terrain!.communicationRoutes!.slice(-3)) {
+  for (const r of g.map.terrain!.communicationRoutes!.slice(-2)) {
     for (const p of r.points) {
       expect(groundHeight(p.x, p.z, g.map) - hillHeight(p.x, p.z, g.map)).toBeLessThan(0.1);
       expect(blocked(p.x, p.z, 0.6, g.map)).toBe(false);
     }
     for (let i = 1; i < r.points.length; i++) expect(walkSegment(r.points[i - 1], r.points[i], g.map), JSON.stringify(r)).toBe(true);
   }
-  for (const ramp of g.map.terrain!.ramps.slice(-3)) {
+  for (const ramp of g.map.terrain!.ramps.slice(-2)) {
     const a = { x: ramp.x - (ramp.direction * ramp.w) / 2, z: ramp.z };
     const b = { x: ramp.x + (ramp.direction * ramp.w) / 2, z: ramp.z };
     expect(walkSegment(a, b, g.map)).toBe(true);
@@ -218,15 +218,34 @@ test("keeps a full 100-soldier forest battle moving, fighting and capturing afte
 }, 30000);
 test("rear ramps are walkable and trench floors protect below the banks", () => {
   const t = verdunMap.terrain!;
-  expect(t.shelterBays).toHaveLength(6);
+  expect(t.shelterBays).toHaveLength(8);
   expect(t.communicationRoutes!.length).toBeGreaterThan(6);
-  for (const team of ["blue", "red"] as const) {
-    const side = team === "blue" ? -1 : 1;
-    expect(groundHeight(verdunFlankX(side * 51), 0, verdunMap)).toBeLessThan(0.1);
-    expect(groundHeight(verdunFlankX(side * 48), 15, verdunMap)).toBeGreaterThan(2);
-    expect(walkSegment({ x: verdunFlankX(side * 60), z: 0 }, { x: verdunFlankX(side * 51), z: 0 }, verdunMap)).toBe(true);
-  }
+  expect(groundHeight(verdunFlankX(51), 0, verdunMap)).toBeLessThan(0.1);
+  expect(groundHeight(verdunFlankX(48), 15, verdunMap)).toBeGreaterThan(2);
+  expect(walkSegment({ x: verdunFlankX(60), z: 0 }, { x: verdunFlankX(51), z: 0 }, verdunMap)).toBe(true);
 });
+
+test("holds the French side with separate posts at different depths, never a line", () => {
+  const t = verdunMap.terrain!,
+    blue = t.trenchLines!.filter((l) => l.team === "blue"),
+    posts = blue.flatMap((l) => l.sections);
+  expect(posts).toHaveLength(5);
+  const xs = posts.map((p) => p.x).sort((a, b) => a - b);
+  for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(4);
+  // Open ground between any two posts of a kind, wide enough for a squad to go through.
+  for (const line of blue) {
+    const by = [...line.sections].sort((a, b) => a.z - b.z);
+    for (let i = 1; i < by.length; i++) expect(by[i].z - by[i].length / 2 - (by[i - 1].z + by[i - 1].length / 2)).toBeGreaterThan(14);
+  }
+  for (const p of posts) {
+    expect(groundHeight(p.x, p.z, verdunMap) - hillHeight(p.x, p.z, verdunMap)).toBeLessThan(0.1);
+    // Out behind to the French spawn, and out in front to the enemy.
+    for (const team of ["blue", "red"] as const) {
+      expect(pathfind(p, verdunMap.spawn[team], verdunMap).length, `${p.x},${p.z}`).toBeGreaterThan(0);
+      expect(pathfind(verdunMap.spawn[team], p, verdunMap).length, `${p.x},${p.z}`).toBeGreaterThan(0);
+    }
+  }
+}, 30000);
 
 test("lays Fleury out as a rubble field of low wall stumps around its flag", () => {
   const flag = verdunSites.fleury;

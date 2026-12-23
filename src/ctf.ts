@@ -83,7 +83,7 @@ const trenchLayout = (gap: number): CtfLayout => ({
 // Verdun with its depth (2026-12-09): each side's flags stand at its two
 // strongpoints in front of its trenches and deep in its rear wood (the glacis
 // of Fort Souville, Caillette Wood), so the whole map is raided. The carry
-// ends in the raiders' own front trench, at its centre bay.
+// ends in the raiders' own forward trench, at its centre.
 const verdunLayout: CtfLayout = {
   pickups: [
     { id: "A", team: "blue", name: "Souville glacis", x: -130, z: -26 },
@@ -94,7 +94,7 @@ const verdunLayout: CtfLayout = {
     { id: "F", team: "red", name: "Caillette Wood", x: 130, z: 26 },
   ],
   drops: {
-    blue: { name: "Front trench", x: -63, z: 2 },
+    blue: { name: "Forward post", x: -68, z: 2 },
     red: { name: "Front trench", x: 63, z: 2 },
   },
 };

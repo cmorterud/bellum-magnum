@@ -109,8 +109,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 59: OffensiveState.lanes, Soldier.deployAt "lane:<n>" and the "retaken" event.
 // 60: the Spring Offensive's covered ways and posts, ground both ends walk on.
 // 61: Verdun's attack in four phases, and Fort Souville's gate and ditch, solid, on the field.
-// 62: Nimy's lanes and its two moored barges.
-export const coopProtocol = 62;
+// 62: Verdun's French posts, its second ravine and the living wood.
+// 63: Nimy's lanes and its two moored barges.
+export const coopProtocol = 63;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
