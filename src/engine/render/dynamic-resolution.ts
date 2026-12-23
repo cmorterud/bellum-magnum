@@ -7,7 +7,11 @@
 // - it climbs a step while frames keep up with the display (or 60 fps on a
 //   faster one), and drops as soon as they don't. A step that had to be
 //   dropped is barred for a while, doubling each time, so it doesn't see-saw
-//   at the edge of the budget.
+//   at the edge of the budget;
+// - it never climbs while the pace is slowed (src/engine/frame-pacing.ts).
+//   Frames held to 48 a second come on time, which looked like headroom: a
+//   MacBook Air that had held 72 went to four times the pixels after one rough
+//   spell, heated up and fell to 35 (2026-12-23).
 //
 // The whole canvas steps, not just the 3D scene: the final pass (bloom mix,
 // sharpening, grain, vignette) and the UI layers run at canvas resolution, and
@@ -91,8 +95,9 @@ export class DynamicResolution {
   }
   // One frame's interval. Returns the new scale when it changes. Frames while
   // inactive (menus, pause, review) only teach the refresh interval. `pacedMs`
-  // is the interval frames are held to, if they are.
-  frame(ms: number, active: boolean, pacedMs?: number): number | undefined {
+  // is the interval frames are held to, if they are, and `slowed` whether that
+  // is slower than the pace aims for.
+  frame(ms: number, active: boolean, pacedMs?: number, slowed = false): number | undefined {
     if (!(ms > 0) || ms > 250) return undefined;
     this.clock += ms;
     this.samples.push(ms);
@@ -117,7 +122,7 @@ export class DynamicResolution {
       this.barMs = Math.min(this.rules.maxBarMs, this.barMs * 2);
       this.level = Math.max(0, this.level - drop);
       this.kept = 0;
-    } else if (mean < budget * this.rules.keepAt) {
+    } else if (mean < budget * this.rules.keepAt && !slowed) {
       this.kept++;
       const next = this.level + 1;
       if (this.kept >= this.rules.keepWindows && next <= this.rules.steps && (this.barredUntil.get(next) ?? 0) <= this.clock) {

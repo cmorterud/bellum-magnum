@@ -42,6 +42,17 @@ describe("dynamic resolution", () => {
     expect(d.pixelRatio).toBe(2);
   });
 
+  it("holds still while the pace is slowed, and can still drop", () => {
+    const d = new DynamicResolution(2),
+      paced = 1000 / 48;
+    run(d, 1000 / 60, rules.keepWindows * 2);
+    expect(d.level).toBe(2);
+    for (let i = 0; i < 20 * rules.window; i++) d.frame(paced, true, paced, true);
+    expect(d.level).toBe(2);
+    for (let i = 0; i < rules.window; i++) d.frame(paced * 1.2, true, paced, true);
+    expect(d.level).toBe(1);
+  });
+
   it("only learns the refresh while inactive", () => {
     const d = new DynamicResolution(2);
     expect(run(d, 1000 / 60, 10, false)).toEqual([]);
