@@ -16,6 +16,7 @@ Free, no install, no sign-in.</p>
   <a href="https://github.com/cmorterud/bellum-magnum/actions/workflows/production.yml"><img alt="Production deploy" src="https://github.com/cmorterud/bellum-magnum/actions/workflows/production.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/cmorterud/bellum-magnum/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/cmorterud/bellum-magnum?sort=date&label=release"></a>
   <a href="https://github.com/cmorterud/bellum-magnum/actions/workflows/coverage.yml"><img alt="Test coverage" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fbellummagnum.com%2Fbadges%2Fcoverage.json"></a>
+  <a href="src"><img alt="Lines of code in the game, tests not counted" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fbellummagnum.com%2Fbadges%2Flines.json"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
   <a href="https://bellummagnum.com/"><img alt="War Office tally: shells landed across every battle played" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fbellummagnum.com%2Fwar-office%2Fbadge%3Fcount%3Dshells"></a>
   <img alt="Built with TypeScript and PlayCanvas" src="https://img.shields.io/badge/built%20with-TypeScript%20%C2%B7%20PlayCanvas-3178c6">
