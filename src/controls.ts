@@ -1,6 +1,7 @@
 import type { HudPreset } from "./hud-preset";
 import { inputNames } from "./input-names";
 import { freshPad, loadPad, type PadSettings } from "./pad-controls";
+import { printStrength } from "./print-strength";
 import { saveKeys } from "./save-store";
 export const defaultBindings = {
   forward: "KeyW",
@@ -62,6 +63,8 @@ export interface ControlSettings {
   battleVolume: number;
   ambienceVolume: number;
   musicVolume: number;
+  /** How strongly the battlefield is printed as a lithograph poster, 0..1 (src/print-inks.ts). */
+  posterLook: number;
   /** The game controller: its buttons, sticks and shaking (src/pad-controls.ts). */
   pad: PadSettings;
 }
@@ -131,6 +134,7 @@ export function freshControls(): ControlSettings {
     battleVolume: 1,
     ambienceVolume: 1,
     musicVolume: 0.7,
+    posterLook: printStrength,
     pad: freshPad(),
   };
 }
@@ -151,7 +155,7 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
     if (typeof saved.toggleAim === "boolean") settings.toggleAim = saved.toggleAim;
     if (typeof saved.soundCues === "boolean") settings.soundCues = saved.soundCues;
     if (typeof saved.teamShapes === "boolean") settings.teamShapes = saved.teamShapes;
-    for (const key of ["battleVolume", "ambienceVolume", "musicVolume"] as const)
+    for (const key of ["battleVolume", "ambienceVolume", "musicVolume", "posterLook"] as const)
       if (typeof saved[key] === "number" && saved[key] >= 0 && saved[key] <= 1) settings[key] = saved[key];
     settings.pad = loadPad(saved.pad);
     const bindings = saved.bindings ? { ...saved.bindings } : undefined;

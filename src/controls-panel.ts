@@ -346,6 +346,7 @@ export class ControlsPanel {
       ["battleVolume", "Battle sounds"],
       ["ambienceVolume", "Ambience (weather, wind, the distant front)"],
       ["musicVolume", "Music"],
+      ["posterLook", "Lithograph poster look"],
     ] as const) {
       const level = document.createElement("label");
       level.className = "look-speed";

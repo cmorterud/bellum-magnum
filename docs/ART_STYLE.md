@@ -2,7 +2,7 @@
 
 Every battlefield is a plate from one portfolio of war posters: 1910s lithographs, printed in a few flat inks with crayon grain and a dark keyline. Cody chose it on 22 December 2026, and asked above all that the maps belong together.
 
-The print is laid over the scene's own picture at half strength (`printStrength` in `src/print-inks.ts`). At full strength it went out for a day and a player called it "deep fried": harsh colour, black creases and speckle. Cody had it halved on 23 December 2026, so judge inks and models at half.
+The print is laid over the scene's own picture at half strength (`printStrength` in `src/print-strength.ts`), and each player can move it with the *Lithograph poster look* slider on the pause page (Settings) or in Controls. At full strength it went out for a day and a player called it "deep fried": harsh colour, black creases and speckle. Cody had it halved on 23 December 2026, so judge inks and models at half.
 
 ## What every map shares
 

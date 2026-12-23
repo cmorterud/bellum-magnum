@@ -85,7 +85,7 @@ On Ypres (day and night) and Verdun sector that line runs along the side's own r
 - **Battle**: the score, your side's orders, every flag, your own figures and both sides' scoreboard.
 - **Squad** (co-op) or **Players** (public battle): who is in and how they are doing, an invite link that brings a friend into the running battle, and in a public battle a way to report a player.
 - **Kit**: the kit for your next life.
-- **Settings**: sound, mouse, picture and the keys as you have them. *Change keys and more settings* opens the full Controls panel.
+- **Settings**: sound, mouse, picture and the keys as you have them. *Lithograph poster look* sets how strongly the battlefield is printed as a poster, from none to full (50% to start); the page steps aside while you move it. *Change keys and more settings* opens the full Controls panel.
 - **Change battle** (solo): bot difficulty, tanks and rain for this battlefield, and the other battlefields. Picking one ends this battle.
 
 A solo battle stands still while the page is open. An online battle goes on: the page keeps itself up to date and turns red when your soldier is being hit.

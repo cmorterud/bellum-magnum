@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { mapLooks } from "./map-look";
 import { modelWearDiffusePS } from "./model-wear";
-import { artStrength, plates, printInksFor, printStrength } from "./print-inks";
+import { artStrength, plates, printInksFor } from "./print-inks";
+import { printStrength } from "./print-strength";
 import { grainVolume, printComposeEnd, printComposeGLSL } from "./engine/render/print-look";
 import { toneMapChunk } from "./engine/render/tone-curve";
 
@@ -49,13 +50,14 @@ it("prints in the compose pass or, on Low, in each material, by uniforms only", 
   expect(modelWearDiffusePS).toContain("if (wearPrint > 0.0)");
 });
 
-it("prints at half strength unless the address asks otherwise", () => {
+it("prints at half strength unless the player or the address asks otherwise", () => {
   expect(printStrength).toBe(0.5);
-  for (const odd of [null, "", "poster"]) expect(artStrength(odd)).toBe(printStrength);
-  expect(artStrength("natural")).toBe(0);
-  expect(artStrength("0")).toBe(0);
-  expect(artStrength("25")).toBe(0.25);
-  expect(artStrength("900")).toBe(1);
+  expect(artStrength()).toBe(printStrength);
+  for (const odd of [null, "", "poster"]) expect(artStrength(0.8, odd)).toBe(0.8);
+  expect(artStrength(0.8, "natural")).toBe(0);
+  expect(artStrength(0.8, "0")).toBe(0);
+  expect(artStrength(0.8, "25")).toBe(0.25);
+  expect(artStrength(0.8, "900")).toBe(1);
   // Both ways of printing lay it over the picture they were given.
   expect(toneMapChunk).toContain("mix(plain, printed, bmPrintStrength)");
   expect(printComposeGLSL).toContain("mix(g, c, bmPrintStrength)");

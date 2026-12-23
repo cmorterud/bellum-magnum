@@ -1259,8 +1259,6 @@ export class Renderer {
     return buildSkySteps(this, sunAt, rows);
   }
   readonly toneCurve = toneCurveFor();
-  /** How strongly the battlefield is printed as a poster, 0 to 1 (src/print-inks.ts); read at the first frame. */
-  printStrength?: number;
   // Low grades and vignettes in each material's tone map; Medium and High
   // leave that to CameraFrame. Cheap enough to run every frame, which keeps it
   // right through rain, sun climbs, canvas resizes and quality changes.
