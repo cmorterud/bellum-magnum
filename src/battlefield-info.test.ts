@@ -18,7 +18,7 @@ describe("battlefield cards", () => {
 
   it("gives each open battlefield a soldiers-a-side count", () => {
     expect(teamSizeLine({ id: "night-raid" })).toBe("50 a side. ");
-    expect(teamSizeLine({ id: "spring-offensive" })).toBe("64 a side. ");
+    expect(teamSizeLine({ id: "spring-offensive" })).toBe("40 a side. ");
     expect(teamSizeLine({ id: "fort-vaux" })).toBe("Indoor 6v6. ");
     expect(teamSizeLine({ id: "training" })).toBe("");
   });

@@ -345,7 +345,7 @@ The country is `src/flight/land.ts` (heights and places), `land-picture.ts` (one
 
 ## Village front prototype
 
-Choose **Village front** in the start menu or open [the village map](http://localhost:5173/?map=village). It keeps the trench map's 50v50 roster, service rifles, machine gunners, grenades, bayonets and artillery, with the same domination rules. The slag heap, Mons station and the brewery are the British flags; Nimy church, the pottery works and both bridges are the German ones. All start in nobody's hands. The British come back well behind the brewery, and the Germans behind the church, the pottery works or either bridge, while their side holds it (see **Forward deployment** under Verdun).
+Choose **Village front** in the start menu or open [the village map](http://localhost:5173/?map=village). Attack and defend starts at 40 a side and the other modes at 50. It keeps the trench map's service rifles, machine gunners, grenades, bayonets and artillery, with the same domination rules. The slag heap, Mons station and the brewery are the British flags; Nimy church, the pottery works and both bridges are the German ones. All start in nobody's hands. The British come back well behind the brewery, and the Germans behind the church, the pottery works or either bridge, while their side holds it (see **Forward deployment** under Verdun).
 
 The 180 × 160 m battlefield has nine standing buildings arranged in a 3×3 village. **A Schoolhouse / aid post** and **B Orchard farmhouse** occupy the left corners; **D Village inn** and **E Town hall / post office** occupy the right corners. **C Saint-Martin Manor** is the central fifth flag, captured from its ground-floor entrance hall. The stable, bakery/workshop, smithy/storehouse and groundskeeper's cottage provide simpler intermediate buildings. Cobbled streets, gated stone gardens, rear lanes, carts and orchard trees connect the plots. Each team has three separate sunken approach lanes.
 
@@ -427,7 +427,7 @@ Ten-flag domination plays on the same ground, lettered from west to east: A Batt
 
 **Tanks.** With Tanks ticked the Mark IV and the A7V arrive at tank parks on the open plain to the south and come up the tank lane through the line crossings.
 
-**Players.** 50 a side by default. The map allows up to 64 a side with `?teamSize=64`; the default stays at 50 until frame time at 128 soldiers has been checked on real hardware. Capture the flag puts one of each side's flags deep in its rear and two well forward, with the drop between those (see [Capture the flag](#capture-the-flag)).
+**Players.** 40 a side in attack and defend, 64 in domination and capture the flag; `?teamSize=64` brings the big battle to the attack too. Capture the flag puts one of each side's flags deep in its rear and two well forward, with the drop between those (see [Capture the flag](#capture-the-flag)).
 
 ## Gallipoli
 
