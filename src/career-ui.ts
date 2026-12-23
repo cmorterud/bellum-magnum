@@ -85,7 +85,7 @@ export function recordCard(record: ServiceRecord, faction: FactionId, firstPerso
 }
 
 /**
- * Kit earned with rank (src/kit-unlocks.ts): each earned item is a button
+ * Gear earned with rank (src/kit-unlocks.ts): each earned item is a button
  * that takes it off or puts it back on (main listens for [data-kit] clicks);
  * the next ones show the rank that earns them.
  */
@@ -101,7 +101,7 @@ export function kitLocker(record: ServiceRecord, faction: FactionId) {
       return `<li><button type="button" class="kit-toggle${on ? " worn" : ""}" data-kit="${u.id}" aria-pressed="${on}" title="${escape(u.how)} ${on ? "Click to take it off." : "Click to wear it."}">${name}</button></li>`;
     })
     .join("");
-  return `<div class="kit-locker"><small>KIT EARNED · RANK ${rank + 1} OF ${maxRank + 1}</small><ul aria-label="Kit earned with rank">${items}</ul></div>`;
+  return `<div class="kit-locker"><small>GEAR EARNED · RANK ${rank + 1} OF ${maxRank + 1}</small><ul aria-label="Gear earned with rank">${items}</ul></div>`;
 }
 
 /** Under a finished battle: what it added to the record. */
@@ -128,9 +128,9 @@ export function entryReport(entry: Entry, faction: FactionId, firstPerson: boole
   }
   if (entry.promotedTo !== undefined)
     for (const u of kitBetween(rankFor(r.merit - entry.merit), entry.promotedTo).filter((k) => kitFor(k, faction)))
-      lines.push(`<li class="new-kit"><b>New kit: ${escape(kitName(u, faction))}</b> · ${escape(u.how)}</li>`);
+      lines.push(`<li class="new-kit"><b>New gear: ${escape(kitName(u, faction))}</b> · ${escape(u.how)}</li>`);
   if (entry.teamwork > 0) {
-    lines.push(`<li>Team work: <b>+${number(entry.teamwork)} merit</b> for bandaging and dressing comrades</li>`);
+    lines.push(`<li>Team work: <b>+${number(entry.teamwork)} merit</b> for helping friends</li>`);
   }
   const next = nextRank(r.merit);
   return `<section class="service-entry" aria-label="Service record entry"><small>SERVICE RECORD · +${number(entry.merit)} MERIT</small>${honour ? `<p class="service-honour"><b>${escape(honour)}</b></p>` : ""}${lines.length ? `<ul>${lines.join("")}</ul>` : ""}<p>${escape(rankNames[rankFor(r.merit)])} · ${number(r.merit)} merit${next ? ` · ${number(next.need)} to ${escape(next.name)}` : ""}</p>${next ? `<div class="merit-bar" aria-hidden="true"><i style="width:${Math.round(next.progress * 100)}%"></i></div>` : ""}</section>`;

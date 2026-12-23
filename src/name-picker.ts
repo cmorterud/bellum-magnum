@@ -23,5 +23,5 @@ export function namePickerHTML(current: number, faction: FactionId, choices?: nu
       return `<li><button type="button" class="name-choice${on ? " chosen" : ""}" data-name-seed="${seed}" aria-pressed="${on}">${escape(playerNameLine(seed, faction))}</button></li>`;
     })
     .join("");
-  return `<small>CHOOSE YOUR NAME</small><p>It goes with you to every front, written the way each army would.</p><ul aria-label="Names to choose from">${items}</ul><button type="button" class="name-more" data-name-more>Five more names</button>`;
+  return `<small>PICK A NAME</small><p>You keep it on every map.</p><ul aria-label="Names to choose from">${items}</ul><button type="button" class="name-more" data-name-more>Show 5 more</button>`;
 }

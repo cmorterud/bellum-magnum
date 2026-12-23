@@ -184,7 +184,7 @@ function render(tab: Tab) {
           .join("")}</div>`;
   root.innerHTML = `<header class="masthead">
       <a class="back" href="../">← Back to the game</a>
-      <div class="eyebrow">BELLUM MAGNUM</div><h1>Armory</h1>
+      <div class="eyebrow">BELLUM MAGNUM</div><h1>Weapons</h1>
       <p>Live weapon stats for Britain, Imperial Germany, France, and at Gallipoli the ANZAC and Ottoman armies. Riflemen and marksmen carry bolt-action rifles; inside Fort Vaux, French and German riflemen carry a carbine instead. Support can carry a light machine gun (none reached Gallipoli in 1915) or take an emplacement kit on any map, and where tanks fight, an anti-tank kit whose rounds go through tank plate. On maps with artillery, Support can also set up a trench mortar that lobs bombs one trench line ahead. Each role has a pistol.</p>
     </header>
     <nav class="tabs" role="tablist">${tabs.map(([id, label]) => `<button role="tab" aria-selected="${id === tab}" data-tab="${id}">${escape(label)}</button>`).join("")}</nav>

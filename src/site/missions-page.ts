@@ -34,8 +34,8 @@ function missionCard(site: Site, mission: Mission) {
       <h2 id="${anchor(id)}-name">${escapeHTML(brief.name)}</h2>
       <p>${escapeHTML(brief.line)}</p>
       ${starsHTML(missionRecords()[id])}
-      <details><summary>Read the orders</summary>${missionOrders(id)}</details>
-      <div class="mission-go">${online ? `<button type="button" class="s-button gold" data-raise="${id}">Raise a squad</button>` : ""}<button type="button" class="${online ? "s-text" : "s-button gold"}" data-alone="${id}">Play alone</button></div>
+      <details><summary>How to play it</summary>${missionOrders(id)}</details>
+      <div class="mission-go">${online ? `<button type="button" class="s-button gold" data-raise="${id}">Play with friends</button>` : ""}<button type="button" class="${online ? "s-text" : "s-button gold"}" data-alone="${id}">Play alone</button></div>
     </div>
   </article>`);
   card
@@ -46,7 +46,7 @@ function missionCard(site: Site, mission: Mission) {
           { room: newSquadRoom(), field, side: mode.mission.side, mode: mode.id, difficulty: site.choices.now.difficulty },
           site.params,
         ),
-        coverCard("Raising your squad at", field, mode.id, mode.mission.side),
+        coverCard("Making your squad at", field, mode.id, mode.mission.side),
       ),
     );
   card
@@ -54,7 +54,7 @@ function missionCard(site: Site, mission: Mission) {
     .addEventListener("click", () =>
       site.play(
         deployQuery({ ...site.choices.now, field, mode: mode.id, side: mode.mission.side }, site.params),
-        coverCard("Setting out at", field, mode.id, mode.mission.side),
+        coverCard("Starting at", field, mode.id, mode.mission.side),
       ),
     );
   return card;
@@ -63,7 +63,7 @@ function missionCard(site: Site, mission: Mission) {
 /** The missions as a row of pictures, on the home and co-op pages. */
 export const missionsTeaser = () =>
   html(`<section class="s-section" id="missions" aria-labelledby="missions-title">
-    <div class="landing-section-head"><div class="eyebrow">CO-OP MISSIONS</div><h2 id="missions-title">One squad, one job</h2><p>Short missions for one to four players, over in a few minutes when they go well.</p></div>
+    <div class="landing-section-head"><div class="eyebrow">CO-OP MISSIONS</div><h2 id="missions-title">Short missions</h2><p>For 1 to 4 players. Each takes a few minutes.</p></div>
     <div class="mission-row">${missions
       .map(
         ({ id }) =>
@@ -75,17 +75,17 @@ export function missionsPage(site: Site): Page {
   const stops = new Stops();
   const element = html(`<div class="s-page missions">
     <section class="s-section missions-head" aria-labelledby="missions-page-title">
-      <div><div class="eyebrow">Co-op missions · one to four players</div><h1 id="missions-page-title">One squad, one job</h1>
-      <p class="hero-pitch">Pick a mission and your squad forms at once, with a link to send your friends. Each takes a few minutes, and beating it on each level earns a star.</p></div>
+      <div><div class="eyebrow">Co-op missions · 1 to 4 players</div><h1 id="missions-page-title">Pick a mission</h1>
+      <p class="hero-pitch">Short missions for 1 to 4 players.</p></div>
       <div class="missions-setup"></div>
     </section>
     <section class="s-section mission-cards" aria-label="Missions"></section>
-    <section class="s-section" aria-labelledby="mission-rules-title"><div class="landing-section-head"><h2 id="mission-rules-title">What to expect</h2></div>
-      <ol class="steps"><li><b>Get in</b><p>Raise a squad and send its link. Alone is fine too: every mission can be done by one player.</p></li><li><b>Stay together</b><p>Nobody replaces the fallen. A downed player waits for a friend's bandage, and anyone lost is back when the next job is done.</p></li><li><b>Go again</b><p>Three levels, three stars, and your best time for each, kept in this browser.</p></li></ol>
-      <p class="missions-more">Want a full battle instead? <a data-page="co-op" href="${sitePath("co-op", base)}">Take a squad to any battlefield</a>.</p></section>
+    <section class="s-section" aria-labelledby="mission-rules-title"><div class="landing-section-head"><h2 id="mission-rules-title">How it works</h2></div>
+      <ol class="steps"><li><b>Start</b><p>Play alone, or send friends a link.</p></li><li><b>Stay together</b><p>If a friend goes down, save them. If you're out, you come back after the next job.</p></li><li><b>Earn stars</b><p>Win on Easy, Normal and Hard for three stars.</p></li></ol>
+      <p class="missions-more">Want a big battle instead? <a data-page="co-op" href="${sitePath("co-op", base)}">Play co-op on any map</a>.</p></section>
   </div>`);
   const listed = html(
-    `<label class="switch"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span><b>Open squad</b><small>Listed on the co-op page, so anyone can fill a place</small></span></label>`,
+    `<label class="switch"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span><b>Let anyone join</b><small>Not only people with the link</small></span></label>`,
   );
   const box = listed.querySelector("input")!;
   box.checked = site.choices.now.open;

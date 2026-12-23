@@ -70,7 +70,7 @@ export function startSite(params: URLSearchParams) {
         <a data-page="missions" href="${sitePath("missions", base)}">Missions</a>
         <a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a>
         <a class="nav-extra" href="${base}?map=training">Training</a>
-        <a class="nav-extra armory-link" href="${base}armory/" target="_blank" rel="noopener">Armory</a>
+        <a class="nav-extra armory-link" href="${base}armory/" target="_blank" rel="noopener">Weapons</a>
       </div>
       <button type="button" class="s-button nav-play"></button>
     </div>
@@ -78,7 +78,7 @@ export function startSite(params: URLSearchParams) {
     <div class="site-footer" role="contentinfo">
       <img src="${publicAsset("favicon.svg")}" alt="" width="40" height="40"><span>Bellum Magnum · a First World War shooter in your browser, free and open source</span>
       <a data-page="home" href="${sitePath("home", base)}">Home</a><a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a><a data-page="missions" href="${sitePath("missions", base)}">Missions</a><a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a>
-      <a href="${base}?map=training">Training Grounds</a><a class="armory-link" href="${base}armory/" target="_blank" rel="noopener">Armory</a>
+      <a href="${base}?map=training">Training Grounds</a><a class="armory-link" href="${base}armory/" target="_blank" rel="noopener">Weapons</a>
       <a href="${base}map-guide/" target="_blank" rel="noopener">Map guide</a><a href="https://github.com/cmorterud/bellum-magnum" rel="noopener">Source on GitHub</a><a href="${base}privacy/">Privacy and contact</a>
     </div>
   </div>`);
@@ -154,7 +154,7 @@ export function startSite(params: URLSearchParams) {
       else link.removeAttribute("aria-current");
     // Each mission has its own way in.
     play.hidden = to === "missions";
-    play.textContent = to === "co-op" ? "Raise a squad" : to === "pvp" ? "Quick match" : "Deploy";
+    play.textContent = to === "co-op" ? "Make a squad" : to === "pvp" ? "Quick match" : "Play";
     scrolled();
   };
   /** Swaps the page in place, with the browser's own cross-fade where it has one. */

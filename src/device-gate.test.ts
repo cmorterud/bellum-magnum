@@ -27,7 +27,7 @@ it("is skipped with ?desktop and in automated runs", () => {
 
 it("keeps the PC notice on the phone briefing, with share or copy and try anyway", () => {
   const html = phoneNoticeHTML(false);
-  expect(html).toContain("Optimized for PC");
+  expect(html).toContain("Play this on a computer");
   expect(html).toContain("needs a keyboard and mouse");
   expect(html).toContain("Copy link");
   expect(html).toContain("Try anyway");

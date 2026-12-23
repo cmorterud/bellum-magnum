@@ -13,9 +13,9 @@ export const squadCode = (room: string) =>
 const difficulties: readonly Difficulty[] = ["recruit", "regular", "veteran"];
 export const difficultyNames: Record<Difficulty, string> = { recruit: "Easy", regular: "Normal", veteran: "Hard" };
 export const difficultyHints: Record<Difficulty, string> = {
-  recruit: "slower, looser, fewer grenades",
+  recruit: "bots miss more",
   regular: "",
-  veteran: "quicker, sharper, more grenades",
+  veteran: "bots are fast and accurate",
 };
 const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
 
