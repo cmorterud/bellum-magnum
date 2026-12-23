@@ -15,13 +15,18 @@ export class HudBeat {
       if (a.effect?.getComputedTiming().iterations !== Infinity || this.held.has(a)) continue;
       a.pause();
       this.held.add(a);
+      // Its element is gone, or no longer animated. A step may have come in between and set it going again.
+      const gone = () => {
+        this.held.delete(a);
+        a.cancel();
+      };
+      a.addEventListener("cancel", gone, { once: true });
     }
   }
   // One clock for all, so a mark that is built again carries on where it was.
+  // Never ask one for its `playState` here: Chrome works out the page's styles
+  // anew for each answer, up to 2 ms a frame on a hot M3 (2026-12-23).
   draw(now: number) {
-    for (const a of this.held) {
-      if (a.playState === "paused") a.currentTime = now;
-      else this.held.delete(a);
-    }
+    for (const a of this.held) a.currentTime = now;
   }
 }
