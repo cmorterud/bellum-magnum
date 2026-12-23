@@ -61,7 +61,7 @@ describe("kit earned with rank", () => {
     const e = enterBattle(at(1500), report);
     expect(e.promotedTo).toBe(2);
     const html = entryReport(e, "french", true);
-    expect(html).toContain("New kit: Fourragère");
+    expect(html).toContain("New gear: Fourragère");
     expect(html).toContain("New kit: Sandbag helmet cover");
   });
 });
