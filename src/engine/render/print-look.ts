@@ -63,7 +63,7 @@ export const printRules = {
   halo: 0.12,
   /** Metres: nearer than this is held in the hands (temporal-aa.ts viewModelDepth). */
   handDepth: 1.15,
-  /** How much of the scene's own light and shade stays. The inks alone pull the middle tones apart, which looks burnt. */
+  /** How much of the scene's own light and shade stays. The inks alone pull the middle tones apart, which looks burnt. The darks go without, so that they stay opened by `lift`. */
   tone: 0.6,
   /** How strong the printed colours are. Signals keep all of theirs. */
   chroma: 0.7,
@@ -109,7 +109,7 @@ vec3 bmPrintInk(vec3 g, float far, float grain) {
   float cool = smoothstep(0.12, 0.4, sat) * step(g.r, g.b) * near;
   vec3 printed = ink + (g - luma) * mix(bmPrintOwn * near, max(bmPrintOwn, 0.95), cool);
   float inked = dot(printed, bmLumaWeights);
-  printed = mix(inked, luma, ${f(printRules.tone)}) + (printed - inked) * ${f(printRules.chroma)};
+  printed = mix(inked, luma, ${f(printRules.tone)} * smoothstep(0.08, 0.3, luma)) + (printed - inked) * ${f(printRules.chroma)};
   float blue = smoothstep(0.62, 0.8, sat) * step(g.r, g.b) * smoothstep(0.52, 0.7, hi);
   float hot = smoothstep(0.7, 0.85, sat) * step(g.b, g.r) * smoothstep(0.6, 0.8, hi);
   return mix(printed, g, max(blue, hot) * near);
