@@ -46,9 +46,8 @@ it("says what the killer had left, what you did to them and who else hit you", (
   hurt(0, 30, 6);
   hurt(0, 100, 5, "head");
   const html = f.html(g, 0);
-  expect(html).toContain("They had <b>55 health</b> left · you had hit them for 45");
+  expect(html).toContain("They had <b>55 health</b> left · you did 45 damage");
   expect(html).toContain(`Also hit you: ${soldierName(g.players[6], g.map)} <b>30</b>`);
-  expect(html).toContain("hit in the head");
   // A first meeting has no tally.
   expect(html).not.toContain("This battle");
   // Frozen at the moment of death.
@@ -67,7 +66,7 @@ it("starts each life afresh but keeps the score between the two of you", () => {
   back(g, f, 5);
   hurt(0, 100, 5);
   const html = f.html(g, 0);
-  expect(html).toContain("you never touched them");
+  expect(html).toContain("you did no damage");
   expect(html).not.toContain("Also hit you");
   expect(html).toContain("This battle: killed you twice · you killed them once");
   f.reset();

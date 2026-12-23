@@ -341,24 +341,23 @@ export function placeOfDeath(g: Game, at: { x: number; z: number }) {
   return best.name ? best.name : `flag ${best.id}`;
 }
 
-// Shown for a few seconds as each life deploys.
+// Shown for a few seconds as each life starts.
 export function deployNotice(s: SoldierIdentity) {
-  return `<small>${s.life ? (s.own ? "BACK TO THE LINE · " : "REPLACEMENT · ") : ""}DEPLOYING</small><strong>${escape(soldierTitle(s))}</strong><span>${escape(soldierUnit(s))} · ${escape(s.formation)}</span>`;
+  return `<small>${s.life ? (s.own ? "YOU'RE BACK" : "YOU'RE BACK AS") : "YOU ARE"}</small><strong>${escape(soldierTitle(s))}</strong><span>${escape(plainUnit(s))}</span>`;
 }
 
-// The head of the death card: what the battalion clerk would have written.
-export function casualtyNote(s: SoldierIdentity, map: { id: string; name: string }) {
-  const where = setting(map),
-    killed = s.fate?.kind !== "redeployed";
-  return `<div class="casualty-note"><small>CASUALTY NOTE · ${escape(where.place.toUpperCase())}${where.date ? " · " + escape(where.date.toUpperCase()) : ""}</small><strong>${escape(soldierTitle(s))}</strong><span>${escape(soldierUnit(s))}</span><em>${killed ? (s.own ? `Hit${s.fate ? " near " + escape(s.fate.place) : ""}. Carried back; returns to the line.` : `Killed in action${s.fate ? " near " + escape(s.fate.place) : ""}.`) : "Struck off strength: returned to the line."}</em></div>`;
-}
+// The regiment, without the battalion's number.
+const plainUnit = (s: SoldierIdentity) => s.unit.replace(/^\S+ Bn, /, "");
+
+// The foot of the death card: who this life was.
+export const casualtyNote = (s: SoldierIdentity) => `<div class="casualty-note">${escape(s.name)}, ${escape(plainUnit(s))}</div>`;
 
 // The briefing's head: an operation order addressed to the first life.
 export function operationOrderHead(s: SoldierIdentity, map: { id: string; name: string }, seed: number) {
   const where = setting(map);
-  return `<div class="op-order"><small>SECRET · OPERATION ORDER No. ${(seed % 47) + 3}</small><p><b>To</b> ${escape(soldierTitle(s))}, ${escape(soldierUnit(s))} · ${escape(s.formation)}</p><p><b>Ref.</b> ${escape(where.place)}${where.date ? ", " + escape(where.date) : ""}</p></div>`;
+  return `<div class="op-order"><small>OPERATION ORDER No. ${(seed % 47) + 3}</small><p><b>To</b> ${escape(soldierTitle(s))}, ${escape(soldierUnit(s))} · ${escape(s.formation)}</p><p><b>Ref.</b> ${escape(where.place)}${where.date ? ", " + escape(where.date) : ""}</p></div>`;
 }
-export const orderHeadings = { intention: "1 · INTENTION", method: "2 · METHOD", administration: "3 · ADMINISTRATION", tanks: "4 · TANKS" };
+export const orderHeadings = { win: "1 · HOW TO WIN", fight: "2 · HOW TO FIGHT", survive: "3 · STAY ALIVE", tanks: "4 · TANKS" };
 
 // The match's end: each side's losses and the player's own lives.
 export function casualtyReturn(g: Game, lives: SoldierIdentity[]) {
@@ -372,8 +371,8 @@ export function casualtyReturn(g: Game, lives: SoldierIdentity[]) {
   const record = lives
     .map(
       (s) =>
-        `<li><b>${escape(soldierTitle(s))}</b>, ${escape(soldierUnit(s))}: ${s.fate ? (s.fate.kind === "killed" ? (s.own ? "hit near " : "killed in action near ") + escape(s.fate.place) : "struck off strength") : "survived the action"}</li>`,
+        `<li><b>${escape(soldierTitle(s))}</b>, ${escape(soldierUnit(s))}: ${s.fate ? (s.fate.kind === "killed" ? (s.own ? "hit near " : "killed near ") + escape(s.fate.place) : "started over") : "survived"}</li>`,
     )
     .join("");
-  return `<section class="casualty-return" aria-label="Casualty return"><small>CASUALTY RETURN · ${escape(where.place.toUpperCase())}${where.date ? " · " + escape(where.date.toUpperCase()) : ""}</small><table><thead><tr><th></th><th scope="col">Strength</th><th scope="col">Casualties</th></tr></thead><tbody>${row(g.players[0]?.team ?? "blue")}${row(g.players[0]?.team === "red" ? "blue" : "red")}</tbody></table>${lives.length ? `<small>YOUR SERVICE IN THIS ACTION</small><ol>${record}</ol>` : ""}</section>`;
+  return `<section class="casualty-return" aria-label="Losses"><small>LOSSES · ${escape(where.place.toUpperCase())}${where.date ? " · " + escape(where.date.toUpperCase()) : ""}</small><table><thead><tr><th></th><th scope="col">Soldiers</th><th scope="col">Deaths</th></tr></thead><tbody>${row(g.players[0]?.team ?? "blue")}${row(g.players[0]?.team === "red" ? "blue" : "red")}</tbody></table>${lives.length ? `<small>YOUR SOLDIERS IN THIS BATTLE</small><ol>${record}</ol>` : ""}</section>`;
 }

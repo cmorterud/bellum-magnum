@@ -79,7 +79,7 @@ export class FieldGlassesView {
     this.root.style.setProperty("--raise", f.raise.toFixed(3));
     this.mask.style.transform = `scale(${(1 + (1 - f.raise) * 0.8).toFixed(3)})`;
     this.scale.style.opacity = String(Math.max(0, (f.raise - 0.6) / 0.4));
-    const range = f.range === null ? "NO GROUND IN SIGHT" : `RANGE ${Math.round(f.range)} m${f.sector ? ` · SECTOR ${f.sector}` : ""}`;
+    const range = f.range === null ? "AIM AT THE GROUND" : `${Math.round(f.range)} m AWAY${f.sector ? ` · SQUARE ${f.sector}` : ""}`;
     this.text(0, `<b>${f.kind}</b> · ${range}`);
     const button = (key: string, b: { label: string; ready: boolean }) =>
       `<span class="${b.ready ? "ready" : "refused"}">${key} ${b.label}</span>`;
@@ -89,7 +89,7 @@ export class FieldGlassesView {
         .filter(Boolean)
         .join(" · "),
     );
-    this.text(2, [f.fall ? `LAST ROUND ${f.fall}` : "", f.note ?? ""].filter(Boolean).join(" · "));
+    this.text(2, [f.fall ? `LAST SHOT ${f.fall}` : "", f.note ?? ""].filter(Boolean).join(" · "));
   }
 
   private text(i: number, html: string) {

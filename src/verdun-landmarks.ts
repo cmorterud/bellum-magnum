@@ -4,8 +4,8 @@ import { groundHeight, type Box, type MapDefinition } from "./map";
 // (proposal item 3, 2026-12-09): the Thiaumont work's armoured turret, the
 // four chimneys of the Quatre Cheminées shelter, Fleury's broken church
 // tower, the Poudrière's magazine front, the chapel at the Sainte-Fine
-// crossroads, the Pamart casemate on Fort Souville's glacis and a German
-// dugout in Caillette Wood. Authored stand-ins, not reconstructions.
+// crossroads, the Pamart casemate on Fort Souville's glacis, the forester's
+// house in Chapitre Wood and a German dugout in Caillette Wood. Authored stand-ins, not reconstructions.
 //
 // Laid after the woods and the Fleury ruins, so the forest's layout is
 // unchanged: each piece goes only where no trunk, brush, cover or dug ground
@@ -129,6 +129,23 @@ const landmarks: Landmark[] = [
       ["glacis-wall-e", 4.6, 0, 6, 1, 1.4, "concrete"],
       ["pamart-base", 0, -2.2, 3.2, 2.8, 1.8, "concrete"],
       ["pamart-cupola", 0, -2.6, 1.6, 1.6, 2.8, "concrete"],
+    ],
+  },
+  {
+    // Chapitre Wood, behind the French trenches: the forester's house, its
+    // roof gone and its chimney standing among the trees.
+    site: "M",
+    spots: [
+      [0, -10],
+      [0, 10],
+      [-10, 0],
+    ],
+    pieces: [
+      ["lodge-back", 0, -2.6, 6.4, 0.6, 2.6, "masonry"],
+      ["lodge-west", -2.9, 0, 0.6, 4.4, 2.1, "masonry"],
+      ["lodge-east", 2.9, -1, 0.6, 2.4, 1.4, "masonry"],
+      ["lodge-chimney", 1.4, -1.6, 1.1, 1.1, 5.4, "masonry"],
+      ["lodge-front", -1.6, 2.4, 2, 0.6, 1.1, "masonry"],
     ],
   },
   {

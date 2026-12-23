@@ -34,45 +34,45 @@ export function tankPanel(g: Game, p: Soldier, keys: { interact: string; forward
   const mount = machineGunMounts[t.model][t.mg.mount];
   const mgLoading = t.mg.reloadAt ? 1 - (t.mg.reloadAt - g.tick) / tankRules.mgReloadTicks : 1;
   const mgStatus = t.mg.reloadAt
-    ? line(`NEW BELT · ${((t.mg.reloadAt - g.tick) / 30).toFixed(1)}s`)
+    ? line(`RELOADING · ${((t.mg.reloadAt - g.tick) / 30).toFixed(1)}s`)
     : !t.mg.ammo
-      ? line("OUT OF BELTS", true)
+      ? line("OUT OF BULLETS", true)
       : mount
-        ? line(`${mount.name.toUpperCase()} BEARS · ${fireName()}`)
-        : line("NO GUN BEARS · TURN THE HULL", true);
+        ? line(`READY · ${fireName()}`)
+        : line("CAN'T AIM THERE · TURN THE TANK", true);
   const mg = `<div>${line(`${t.mg.weaponId.toUpperCase()} MACHINE GUNS`)}<strong>${t.mg.ammo}<em> / ${t.mg.reserve}</em></strong>${bar(mgLoading)}${mgStatus}</div>`;
   // Main gun.
   const loading = Math.max(0, t.cannon.nextShot - g.tick);
   const bears = cannonBears(t, p.yaw);
   const refused = t.cannon.held || g.tick - t.cannon.refused < 45;
-  const arc = t.model === "mark-iv" ? "SPONSONS FIRE TO THE SIDES · AIM LEFT OR RIGHT" : "NOSE GUN · TURN THE HULL TO BEAR";
+  const arc = t.model === "mark-iv" ? "SIDE GUNS · AIM LEFT OR RIGHT" : "FRONT GUN · TURN THE TANK";
   const gunStatus = !t.cannon.ammo
-    ? line("NO ROUNDS LEFT", true)
+    ? line("OUT OF SHELLS", true)
     : loading
       ? line(`LOADING · ${(loading / 30).toFixed(1)}s${t.cannon.held ? " · FIRES WHEN LOADED" : ""}`)
       : !bears
         ? line(arc, refused)
         : !t.cannon.clear
-          ? line("GROUND IN THE WAY · THE GUN SITS LOW · AIM FARTHER OUT", refused)
+          ? line("GROUND IN THE WAY · AIM FARTHER", refused)
           : line(`READY · ${aimName()}`);
-  const gun = `<div>${line(tankGun(t.model).toUpperCase())}<strong>${t.cannon.ammo}<em> RDS</em></strong>${bar(1 - loading / tankRules.cannonReloadTicks)}${gunStatus}</div>`;
+  const gun = `<div>${line(tankGun(t.model).toUpperCase())}<strong>${t.cannon.ammo}<em> SHELLS</em></strong>${bar(1 - loading / tankRules.cannonReloadTicks)}${gunStatus}</div>`;
   const kmh = Math.abs(t.speed) * 3.6;
   const drive =
     t.state !== "mobile"
       ? tankLabel(t)
       : Math.abs(t.speed) < 0.05
-        ? "IDLING"
+        ? "STOPPED"
         : t.speed > 0
-          ? `AHEAD · ${kmh.toFixed(1)} KM/H`
-          : `ASTERN · ${kmh.toFixed(1)} KM/H`;
+          ? `FORWARD · ${kmh.toFixed(1)} KM/H`
+          : `BACK · ${kmh.toFixed(1)} KM/H`;
   return (
     `<div class="tank-plate">${tankPlan(t, p.yaw, bears && !loading && t.cannon.clear && t.cannon.ammo > 0, !!mount)}<div>` +
-    `<small>${t.name.toUpperCase()} · ${Math.ceil((t.hp / tankRules.hp) * 100)}% HULL${t.splash > 0.35 ? " · SPLASH ON THE SLITS" : ""}</small>` +
+    `<small>${t.name.toUpperCase()} · ${Math.ceil((t.hp / tankRules.hp) * 100)}% HEALTH${t.splash > 0.35 ? " · VIEW BLOCKED BY HITS" : ""}</small>` +
     `<div class="bar hull${t.hp < tankRules.hp * 0.4 ? " low" : ""}"><i style="width:${(t.hp / tankRules.hp) * 100}%"></i></div>` +
     `<small class="tank-drive${t.state !== "mobile" ? " warn" : ""}">${drive}</small>` +
     `<div class="bar engine"><i style="width:${Math.round((t.effort ?? 0) * 100)}%"></i></div></div></div>` +
     `<div class="tank-guns">${mg}${gun}</div>` +
-    `<small>${keys.forward}/${keys.backward} THROTTLE · ${keys.left}/${keys.right} STEER · ${keys.interact} · CLIMB OUT</small>`
+    `<small>${keys.forward}/${keys.backward} DRIVE · ${keys.left}/${keys.right} STEER · ${keys.interact} · GET OUT</small>`
   );
 }
 
@@ -107,8 +107,7 @@ export function tankPlan(t: Pick<Tank, "model" | "yaw" | "state">, aimYaw: numbe
 export function tankPrompt(g: Game, p: Soldier, interact: string) {
   const t = nearbyTank(g, p);
   if (!t) return "";
-  const crew = t.driver !== undefined ? " · ITS BOT CREW CLIMBS OUT" : "";
-  return `<small>${interact} · TAKE COMMAND OF THE ${t.name.toUpperCase()}${crew}</small>`;
+  return `<small>${interact} · DRIVE TANK</small>`;
 }
 
 // A line for the status strip when something happens to a tank the player
@@ -117,25 +116,24 @@ export function tankNotice(g: Game, e: Event, p: Soldier): string | undefined {
   if (e.type !== "tank") return undefined;
   const own = e.team === p.team,
     mine = crewTank(g, p)?.id === e.tank;
-  const name = tankModelFor(g.map, e.team).name.toUpperCase();
   switch (e.phase) {
     case "spawn":
-      return own ? `OUR ${name} IS MOVING UP` : `ENEMY ${name} REPORTED`;
+      return own ? "OUR TANK IS COMING" : "ENEMY TANK COMING";
     case "knockedOut":
-      return own ? `OUR ${name} IS KNOCKED OUT` : `ENEMY ${name} KNOCKED OUT`;
+      return own ? "OUR TANK IS DESTROYED" : "ENEMY TANK DESTROYED";
     case "immobilized":
-      return mine ? "TRACK THROWN · GUNS STILL FIGHT" : own ? `OUR ${name} HAS THROWN A TRACK` : `ENEMY ${name} IMMOBILIZED`;
+      return mine ? "YOU CAN'T MOVE · GUNS STILL WORK" : own ? "OUR TANK CAN'T MOVE" : "ENEMY TANK CAN'T MOVE";
     case "ditched":
-      return mine ? "DITCHED · THE CREW ARE WORKING HER FREE" : undefined;
+      return mine ? "STUCK · THE CREW IS FREEING IT" : undefined;
     case "stalled":
-      return mine ? "ENGINE STALLED · RESTARTING" : undefined;
+      return mine ? "ENGINE STOPPED · RESTARTING" : undefined;
     case "restarted":
       return mine ? "ENGINE RUNNING" : undefined;
     case "unditched":
-      return mine ? "CLEAR OF THE DITCH" : undefined;
+      return mine ? "FREE AGAIN" : undefined;
     // The shooter reads the hit at the crosshair (src/tank-hit-feedback.ts).
     case "pierced":
-      return mine ? "ROUND THROUGH THE PLATE · ANTI-TANK RIFLE" : undefined;
+      return mine ? "HIT BY AN ANTI-TANK RIFLE" : undefined;
     default:
       return undefined;
   }
@@ -146,8 +144,8 @@ export function tankChoice(map: Pick<MapDefinition, "id" | "offensive">, on: boo
   if (!supportsTanks(map)) return "";
   const sides = (["blue", "red"] as const).filter((team) => fieldsTanks(map, team));
   const names = sides.map((team) => `${factions[factionFor(map, team)].name}: ${tankModelFor(map, team).name}`).join(" · ");
-  return `<label class="tank-choice"><input id="tanks" type="checkbox" ${on ? "checked" : ""}> Tanks<small>${sides.length > 1 ? "One a side" : "One at a time for the attack"}, crewed by bots until you climb in · ${names}</small></label>`;
+  return `<label class="tank-choice"><input id="tanks" type="checkbox" ${on ? "checked" : ""}> Tanks<small>${sides.length > 1 ? "One each side" : "One for the attackers"}. Bots drive until you get in · ${names}</small></label>`;
 }
 
 export const tankBrief = (interact: string) =>
-  `With tanks on, each side fields one at a time, crewed by a bot. Tanks are slow, slower than walking, and cross ordinary trenches but ditch in wider gaps. Ordinary bullets only splash them, blurring the crew's view; knock them out with grenades on or against the plates, artillery, another tank's gun, or Support's anti-tank kit, whose rounds go through the plate and can wound the crew. Walk up to your own and press ${interact} to take command: its bot climbs out. W and S drive, A and D steer, the mouse lays the guns, left button fires whichever machine gun can swing onto the crosshair, and holding the right button fires the main gun each time it is loaded and bears. The Mark IV's 6-pounders sit in side sponsons, so aim left or right of the hull; the A7V and Saint-Chamond carry theirs in the nose.`;
+  `Walk up to your own tank and press ${interact} to drive it. Bullets don't hurt tanks. Stop them with grenades, artillery or the Anti-tank class.`;

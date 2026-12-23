@@ -19,7 +19,7 @@ const content = new Set([
 ]);
 // Files left for later refactor items, with how many checks they hold now.
 // loadouts.ts: a URL shorthand that shares its name with a battlefield.
-const ratchet = { "src/main.ts": 1, "src/map-editor-page.ts": 1, "src/loadouts.ts": 1 };
+const ratchet = { "src/map-editor-page.ts": 1, "src/loadouts.ts": 1 };
 
 const quoted = `"(?:${ids.join("|")})"`;
 const check = new RegExp(`(?:[!=]==\\s*${quoted})|(?:${quoted}\\s*[!=]==)|(?:case\\s+${quoted})`, "g");

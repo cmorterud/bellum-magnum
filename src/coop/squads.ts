@@ -11,7 +11,7 @@ export const squadCode = (room: string) =>
   squadRoomPattern.test(room) ? room.slice(3).toUpperCase().match(/.{4}/g)!.join("-") : undefined;
 // The bot difficulties (src/sim-types.ts difficulties), listed here so this file stays light.
 const difficulties: readonly Difficulty[] = ["recruit", "regular", "veteran"];
-export const difficultyNames: Record<Difficulty, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
+export const difficultyNames: Record<Difficulty, string> = { recruit: "Easy", regular: "Normal", veteran: "Hard" };
 export const difficultyHints: Record<Difficulty, string> = {
   recruit: "slower, looser, fewer grenades",
   regular: "",

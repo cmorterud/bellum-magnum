@@ -388,7 +388,8 @@ export interface MapDefinition {
   playArea?: { width: number; depth: number };
   // A barbed-wire belt this deep lines the play area just outside its edge.
   // A soldier outside the play area for warningTicks draws a lethal salvo.
-  boundary?: { warningTicks: number; wireDepth: number };
+  // `gaps`: where something else closes the edge (a fort's wall) and no wire is strung.
+  boundary?: { warningTicks: number; wireDepth: number; gaps?: Pick<Box, "x" | "z" | "w" | "d">[] };
   // Belts of barbed wire in no-man's land, each owned by the side that laid it.
   // Its own soldiers know the lanes through it; the enemy walks through slowly.
   // Explosions cut segments away (destruction.wire).

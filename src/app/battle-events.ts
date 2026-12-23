@@ -94,12 +94,12 @@ export function handle(e: Event) {
   // the fight, or a hurt one dressed on his feet by a stretcher bearer.
   if (e.type === "revived" && e.rescuer === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.revives++;
   if (e.type === "dressed" && e.by === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.dressings++;
-  reinforcementNotices.event(game, e, performance.now(), teamName);
+  reinforcementNotices.event(game, e, performance.now());
   offensiveNotices.event(game, e, performance.now());
   if (e.type === "resupplied" && e.actor === game.localPlayerId) {
     setResupplyNoticeUntil(performance.now() + 2500);
     setResupplyNoticeText(
-      `${e.grenade ? (e.rounds ? "ROUNDS AND A GRENADE" : "A GRENADE") : "ROUNDS"} FROM ${shownName(game, game.players[e.by]).toUpperCase()}'S AMMUNITION BOX`,
+      `${e.grenade ? (e.rounds ? "AMMO AND A GRENADE" : "A GRENADE") : "AMMO"} FROM ${shownName(game, game.players[e.by]).toUpperCase()}`,
     );
   }
   if (e.type === "periscope" && e.owner === 0) {
@@ -143,7 +143,7 @@ export function handle(e: Event) {
     sound(2700, 2.4, 0.012 * near);
   }
   if (e.type === "flare" && e.phase === "call" && e.actor === game.localPlayerId) {
-    setArtilleryNotice("FLARE AWAY · LIGHT IN 3s");
+    setArtilleryNotice("FLARE · LIGHT IN 3s");
     setArtilleryNoticeUntil(performance.now() + 3000);
     sound(880, 0.2, 0.05);
   }
@@ -159,8 +159,8 @@ export function handle(e: Event) {
     if (e.team === game.localPlayer.team) {
       setArtilleryNotice(
         e.kind === "sos"
-          ? `SOS · THE GUNS BOX NO MAN'S LAND IN ${Math.round((e.start - game.tick) / 30 + artilleryRules.flightTicks / 30)}s`
-          : `LIFTING BARRAGE IN ${Math.round((e.start - game.tick) / 30 + artilleryRules.flightTicks / 30)}s · FOLLOW ${firePlanRules.lift.followGap} m BEHIND IT`,
+          ? `SHELLS LAND IN FRONT OF US IN ${Math.round((e.start - game.tick) / 30 + artilleryRules.flightTicks / 30)}s`
+          : `SHELLS IN ${Math.round((e.start - game.tick) / 30 + artilleryRules.flightTicks / 30)}s · FOLLOW ${firePlanRules.lift.followGap} m BEHIND THEM`,
       );
       setArtilleryNoticeUntil(performance.now() + 4000);
       if (e.actor === game.localPlayerId) audio?.fieldTelephone("confirm", 0.06);
@@ -179,7 +179,7 @@ export function handle(e: Event) {
     setArtilleryNoticeUntil(performance.now() + 2200);
   }
   if (e.type === "mortar" && e.actor === game.localPlayerId && e.phase === "refused") {
-    setArtilleryNotice("TOO CLOSE TO A DEPLOYMENT LINE · LAY THE TUBE ELSEWHERE");
+    setArtilleryNotice("TOO CLOSE TO A SPAWN · AIM ELSEWHERE");
     setArtilleryNoticeUntil(performance.now() + 2000);
   }
   // The hollow cough of a bomb leaving a tube.
@@ -419,7 +419,7 @@ export function handle(e: Event) {
       page.menu(
         told.title,
         told.subtitle,
-        "Go again",
+        "Play again",
         start,
         told.html + serviceEntry(result) + battlefieldChoices() + `<p class="debrief-leave">${headquartersLink()}</p>` + table(),
       );
@@ -429,13 +429,11 @@ export function handle(e: Event) {
     page.menu(
       game.hold ? holdHeadline(game) : result,
       game.offensive
-        ? `Operation complete · ${reason ? reason + " · " : ""}${offensiveSummary(game)}`
-        : `Operation complete · ${reason ? reason + " · " : ""}${game.scoring === "ctf" ? "Capture the flag · " : game.scoring === "domination" ? "Domination · " : game.scoring === "eliminations" ? "Eliminations · " : ""}${ownThenEnemy(
-            game,
-          )
+        ? `${reason ? reason + ". " : ""}${offensiveSummary(game)}`
+        : `${reason ? reason + ". " : ""}${ownThenEnemy(game)
             .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
-            .join(" / ")}`,
-      "Deploy again",
+            .join(", ")}`,
+      "Play again",
       start,
       holdRunReport() +
         (ending ? endingPassage(ending) : "") +

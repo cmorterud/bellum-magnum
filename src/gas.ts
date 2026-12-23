@@ -318,12 +318,11 @@ export function resetGas(p: Soldier) {
 // The same rules as a high-explosive fire mission (range, view, the shared
 // cooldown, one mission at a time), plus no gas onto a deployment.
 export function gasStrikeReason(g: Game, p: Soldier, target: Vec & { area?: boolean }): string | null {
-  if (!gasMap(g.map)) return "NO GAS ON THIS FRONT";
+  if (!gasMap(g.map)) return "NO GAS ON THIS MAP";
   const reason = artilleryTargetReason(g, p, target);
   if (reason) return reason;
   const at = target.area ? artillerySector(g.map, target) : target;
-  if ((["blue", "red"] as const).some((team) => spawnDistance(g, team, at) < gasStrikeRules.deployClearance))
-    return "Too close to a deployment area";
+  if ((["blue", "red"] as const).some((team) => spawnDistance(g, team, at) < gasStrikeRules.deployClearance)) return "Too close to a spawn";
   return null;
 }
 export function requestGasStrike(g: Game, p: Soldier, target: Vec & { area?: boolean }) {

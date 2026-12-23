@@ -256,7 +256,7 @@ try {
     input.dispatchEvent(new Event("change", { bubbles: true }));
   })()`);
   await joinRound(first);
-  await waitFor("a waiting host", async () => (await text(first, "#coop-status"))?.includes("Waiting"));
+  await waitFor("a waiting host", async () => (await text(first, "#coop-status"))?.includes("Send your friends the link"));
   await first.evaluate(`
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
       writeText: async () => { throw new DOMException("Denied", "NotAllowedError"); },
@@ -892,13 +892,13 @@ try {
       false,
       "only the squad leader picks the next battle",
     );
-    assert.match((await text(second, "#muster-match")) ?? "", /Player 1 leads the squad/);
+    assert.match((await text(second, "#muster-match")) ?? "", /Player 1 is the leader/);
     const pick = (id, value) =>
       first.evaluate(`(() => { const pick = document.querySelector('#${id}'); pick.value = "${value}";
       pick.dispatchEvent(new Event("change", { bubbles: true })); })()`);
     await pick("coop-next-map", "night-raid");
     // Picking alone moves nobody: the leader presses the button when done.
-    assert.match((await text(first, "#coop-next-go")) ?? "", /Move the squad to Ypres at night/);
+    assert.match((await text(first, "#coop-next-go")) ?? "", /Go to Ypres at night/);
     await pick("coop-next-mode", "ctf");
     assert.equal(await first.evaluate("location.search.includes('night-raid')"), false);
     await first.evaluate("document.querySelector('#coop-next-go').click()");

@@ -4,7 +4,7 @@
 // game state without touching the DOM.
 import { factionFor, factions } from "./loadouts";
 import { shownName } from "./soldier-names";
-import { carriedFlag, ctfLayout, ctfOnly, ctfRules, flagPosition, supportsCtf, type CtfEvent, type CtfFlag } from "./ctf";
+import { carriedFlag, ctfOnly, ctfRules, flagPosition, supportsCtf, type CtfEvent, type CtfFlag } from "./ctf";
 import { supportsHold } from "./hold-line";
 import { dist, type MapDefinition } from "./map";
 import { missionBriefs } from "./missions/brief";
@@ -31,16 +31,16 @@ export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchP
       "offensive",
       "Attack and defend",
       map.offensive.lanes
-        ? `${map.offensive.lanes.length} lanes, each on its own · against the clock`
+        ? `Take or defend the flags, in ${map.offensive.lanes.length} lanes`
         : map.offensive.phases.length > 1
-          ? `${map.offensive.phases.length} phases in order · against the clock`
-          : "One line to take · against the clock",
+          ? `Take or defend the flags, in ${map.offensive.phases.length} parts`
+          : "Take or defend the flags",
     ]);
-  if (supportsHold(map)) modes.push(["hold", "Hold the Line", "You and a few comrades · ten growing waves"]);
-  if (map.offensive || supportsCtf(map)) modes.push(["domination", "Domination", "Hold flags to score"]);
-  if (supportsCtf(map)) modes.push(["ctf", "Capture the flag", `Three flags a side · first to ${ctfRules.captureLimit}`]);
+  if (supportsHold(map)) modes.push(["hold", "Hold the Line", "Survive ten waves"]);
+  if (map.offensive || supportsCtf(map)) modes.push(["domination", "Domination", "Hold more flags than the enemy"]);
+  if (supportsCtf(map)) modes.push(["ctf", "Capture the flag", `Steal their flag. First to ${ctfRules.captureLimit}`]);
   const mission = missionOf(map);
-  if (mission && !modes.length) modes.push(["domination", "Domination", "Hold flags to score"]);
+  if (mission && !modes.length) modes.push(["domination", "Domination", "Hold more flags than the enemy"]);
   if (mission) modes.push(["mission", `Mission: ${missionBriefs[mission].name}`, missionBriefs[mission].players]);
   if (modes.length < 2) return "";
   const fallback = modes[0][0];
@@ -54,15 +54,13 @@ export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchP
   return `<nav class="mode-choice" aria-label="Game mode">${modes.map(link).join("")}</nav>`;
 }
 
-export function ctfBrief(g: Pick<Game, "map">) {
-  const layout = ctfLayout(g.map),
-    limit = g.map.ctfCaptureLimit ?? ctfRules.captureLimit;
-  // One flag a side, standing at home: the capture is at your own stand.
-  if (layout && layout.pickups.length === 2) {
-    const [a, b] = layout.pickups;
-    return `Each side has one flag, standing in its blockhouse. Take the enemy's flag and carry it home to your own stand. Each capture scores one; first to ${limit} wins, or the higher score after eight minutes. Tied at full time, the next capture wins. A carrier holds the flag high in both hands and cannot fire, throw or sprint, so stay close to your own carriers and escort them home; you can ride home in your side's patrol car. The flag falls where its carrier dies. Touch your own dropped flag to return it, or it goes home after ${ctfRules.returnTicks / 30} seconds. A captured flag is back on its stand ${ctfRules.restockTicks / 30} seconds later. ${escape(teamName(g, a.team))}'s flag is ${a.id}, ${escape(teamName(g, b.team))}'s ${b.id}.`;
-  }
-  return `Cross no-man's land, take an enemy flag from any of its three pickup points and carry it back to your own drop point. Each capture scores one; first to ${ctfRules.captureLimit} wins, or the higher score after eight minutes. Tied at full time, the next capture wins. A carrier holds the flag high in both hands and cannot fire, throw or sprint, so stay close to your own carriers and escort them home; you can still mantle with it. The flag falls where its carrier dies. Touch your own dropped flag to return it, or it goes home after ${ctfRules.returnTicks / 30} seconds; a teammate can pick up a dropped enemy flag. An emptied pickup point restocks ${ctfRules.restockTicks / 30} seconds after a capture. With two minutes left, or once a side has four captures, each side gets a limited pool of reinforcements; a side with nobody standing and none left loses. ${escape(teamName(g, "blue"))} flags are A–C, ${escape(teamName(g, "red"))} flags D–F.`;
+export function ctfBrief(g: Pick<Game, "map">): string[] {
+  const limit = g.map.ctfCaptureLimit ?? ctfRules.captureLimit;
+  return [
+    `<b>Win</b> Bring home ${limit} enemy flags before they bring home ${limit} of yours.`,
+    "<b>First</b> Run to an enemy flag, pick it up and bring it home. You can't shoot while you carry it, so stay with friends.",
+    "<b>Lose</b> The side with fewer flags after eight minutes loses. Touch your own dropped flag to send it home.",
+  ];
 }
 
 // The flag strip under the score: each side's three flags and what became of them.
@@ -80,7 +78,7 @@ export function ctfStrip(g: Game) {
           : f.state === "restocking"
             ? seconds(ctfRules.restockTicks - (g.tick - f.since)) + "s"
             : "";
-    const title = `${f.id} · ${teamName(g, f.team)} flag · ${f.state === "home" ? "on its stand" : f.state === "carried" ? "carried" : f.state === "dropped" ? "dropped, returning" : "restocking"}`;
+    const title = `${f.id} · ${teamName(g, f.team)} flag · ${f.state === "home" ? "on its stand" : f.state === "carried" ? "carried" : f.state === "dropped" ? "dropped, returning" : "on its way back"}`;
     return `<span class="sector ctf-flag ${hue(g, f.team)} ${f.state}" title="${escape(title)}">${f.id}<small>${note || "⚑"}</small></span>`;
   };
   const side = (team: Team) =>
@@ -101,7 +99,7 @@ export const flagLabelHeight = { home: 5.2, carried: 3.9 };
 export function ctfDeployLine(g: Game) {
   const own = hue(g, g.localPlayer.team),
     enemy = own === "blue" ? "red" : "blue";
-  return `<em class="mode-line"><b>⚑ CAPTURE THE FLAG</b> Take a <i class="${enemy}">⚑ ${enemy === "red" ? "red" : "blue"} flag</i>, carry it to your <i class="${own}">DROP</i> point · Guard your <i class="${own}">⚑ ${own === "blue" ? "blue" : "red"} flag${g.ctf && g.ctf.flags.length > 2 ? "s" : ""}</i> · First to ${g.scoreLimit ?? ctfRules.captureLimit}</em>`;
+  return `<em class="mode-line"><b>⚑ CAPTURE THE FLAG</b> Steal a <i class="${enemy}">⚑ ${enemy === "red" ? "red" : "blue"} flag</i>, bring it <i class="${own}">HOME</i> · Guard your <i class="${own}">⚑ ${own === "blue" ? "blue" : "red"} flag${g.ctf && g.ctf.flags.length > 2 ? "s" : ""}</i> · First to ${g.scoreLimit ?? ctfRules.captureLimit}</em>`;
 }
 
 // Screen labels: stands with a flag on them, your drop point, every carrier and
@@ -153,7 +151,7 @@ export function ctfLabels(g: Game, project: (p: V3) => { x: number; y: number; z
       );
   }
   const drop = ctf.drops[viewer.team];
-  out.push(label(drop, 3.4, `${hue(g, viewer.team)} drop`, "DROP", "Your drop point"));
+  out.push(label(drop, 3.4, `${hue(g, viewer.team)} drop`, "BRING FLAG HERE", "Bring the flag here"));
   return out;
 }
 
@@ -163,10 +161,10 @@ export function ctfPrompt(g: Game, p: Soldier) {
   const carried = carriedFlag(g, p);
   if (carried) {
     const drop = g.ctf!.drops[p.team];
-    return `<small class="ctf-carrying">YOU HAVE FLAG ${carried.id} · TAKE IT TO YOUR DROP POINT · ${Math.round(dist(p, drop))}m</small><small>BOTH HANDS ON THE FLAG · NO WEAPON · NO SPRINT</small>`;
+    return `<small class="ctf-carrying">RUN THE FLAG HOME · ${Math.round(dist(p, drop))}m</small><small>YOU CAN'T SHOOT</small>`;
   }
   const own = g.ctf!.flags.find((f) => f.team === p.team && f.state === "dropped" && dist(p, f.at!) < 12);
-  if (own) return `<small>YOUR FLAG ${own.id} IS DOWN · TOUCH IT TO RETURN IT</small>`;
+  if (own) return `<small>YOUR FLAG IS DOWN · TOUCH IT TO SEND IT HOME</small>`;
   return "";
 }
 
@@ -207,11 +205,11 @@ export class CtfAnnouncer {
       case "drop":
         return `${who} dropped flag ${e.flag}`;
       case "return":
-        return e.auto ? `Flag ${e.flag} returned to its stand` : `${who} returned flag ${e.flag}`;
+        return e.auto ? `Flag ${e.flag} is back home` : `${who} sent flag ${e.flag} home`;
       case "capture":
         return `${teamName(g, other(e.team))} captured flag ${e.flag} · ${g.scores.blue}–${g.scores.red}`;
       case "restock":
-        return `Flag ${e.flag} restocked`;
+        return `Flag ${e.flag} is back`;
       case "overtime":
         return "Overtime · the next capture wins";
     }

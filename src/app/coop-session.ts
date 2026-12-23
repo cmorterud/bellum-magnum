@@ -124,7 +124,7 @@ export function joinCoop(host: CoopSessionHost) {
   kit.disabled = true;
   countEvent("coop/join");
   status.textContent = "Connecting to your squad…";
-  coverProgress(1, "Reporting to the front");
+  coverProgress(1, "Joining the battle");
   host.audio ??= new BattleAudio();
   void host.audio.prepareCoopVoices();
   host.audio.resume();
@@ -147,7 +147,7 @@ export function joinCoop(host: CoopSessionHost) {
     host.chosenLoadout,
     {
       waiting: (seat) => {
-        status.textContent = `Player ${seat + 1} · Waiting for squadmates. Send the invite link, or press Ready to start alone.`;
+        status.textContent = `Player ${seat + 1} · Send your friends the link. Or press Ready to start now.`;
         showBriefingMuster(host, "muster");
       },
       state: ({ state: snapshot, local, events, connected, pings, history, idle, vote, honours }, newRound) => {
@@ -353,7 +353,7 @@ export function joinCoop(host: CoopSessionHost) {
           // battle has no muster to come back to.
           const button = host.el("primary") as HTMLButtonElement,
             squad = host.musterLast;
-          button.textContent = squad ? "Rejoin the squad" : "Back to headquarters";
+          button.textContent = squad ? "Rejoin the squad" : "Back to home page";
           button.disabled = false;
           button.onclick = () => (squad ? followSquad(host, squad.setup) : location.assign(host.headquarters()));
           return;
@@ -372,7 +372,7 @@ export function joinCoop(host: CoopSessionHost) {
         host.menu(
           message.startsWith("You were idle") ? "Moved out for being idle" : "Co-op room closed",
           "Reload the invite link to join a new round.",
-          "Back to headquarters",
+          "Back to home page",
           () => location.assign(host.headquarters()),
         );
         host.el("menu").querySelector("p")!.textContent = message;
@@ -566,7 +566,7 @@ export function bindMatch(host: CoopSessionHost) {
     host.el("coop-next-size").textContent = musterSize(modePick.value, host.musterMaps().find((m) => m.id === mapPick.value)!.size);
     go.hidden = !next || JSON.stringify(next) === JSON.stringify(host.musterLast!.setup);
     go.disabled = false;
-    go.textContent = next && next.map !== host.musterLast!.setup.map ? `Move the squad to ${coopMapNames[next.map]}` : "Move the squad";
+    go.textContent = next && next.map !== host.musterLast!.setup.map ? `Go to ${coopMapNames[next.map]}` : "Go there";
   };
   mapPick.onchange = () => {
     // Another battlefield: its armies, its modes (a mode it also plays stays) and its picture.

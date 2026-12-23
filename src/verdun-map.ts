@@ -7,6 +7,7 @@ import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildVerdunForest, verdunWoodland, verdunFlankX, woodlandDensity } from "./verdun-forest";
 import { siegeGunBoxes } from "./siege-guns";
 import { buildVerdunHill } from "./verdun-relief";
+import { gateBoxes, gateGround, souvilleGate } from "./maps/verdun/gate";
 import { buildVerdunLandmarks, verdunLandmarkClearings, rectGap } from "./verdun-landmarks";
 
 // Fleury and Thiaumont, 23 June 1916: the German push toward Fort Souville under
@@ -41,6 +42,8 @@ export const verdunSites = {
   hardaumont: { id: "E", name: "Hardaumont Work", kind: "bunker", x: 49, z: 29, radius: 9 },
   cheminees: { id: "H", name: "Quatre Cheminées", kind: "bunker", x: -14, z: -40, radius: 8 },
   poudriere: { id: "I", name: "The Poudrière", kind: "bunker", x: -47, z: -6, radius: 8 },
+  // The attack's own Chapitre Wood, among the living trees behind the French trenches.
+  chapitreRear: { id: "M", name: "Chapitre Wood", kind: "woodland", x: -95, z: -38, radius: 10 },
   steFine: { id: "J", name: "Chapelle Sainte-Fine", kind: "farmhouse", x: -114, z: 18, radius: 8 },
   souville: { id: "K", name: "Souville glacis", kind: "bunker", x: -130, z: -26, radius: 9 },
   caillette: { id: "L", name: "Caillette Wood", kind: "woodland", x: 130, z: 26, radius: 9 },
@@ -231,7 +234,7 @@ const verdun = onceWork(function* () {
     navSpacing: 4,
     scoring: "domination",
     playArea: { width: playWidth, depth: playDepth },
-    boundary: { warningTicks: 5 * 30, wireDepth: 3 },
+    boundary: { warningTicks: 5 * 30, wireDepth: 3, gaps: [{ ...gateGround, x: souvilleGate.x }] },
     backdrop: true,
     navigationPoints: [],
     spawn: { blue: { x: -93 - verdunRear, z: 0 }, red: { x: 93 + verdunRear, z: 0 } },
@@ -582,6 +585,7 @@ const verdun = onceWork(function* () {
   // lines: M-Gerät batteries shelled Souville from these woods that June.
   verdunMap.siegeGuns = [{ model: "howitzer-42cm", x: 94, z: 4, facing: -1, first: 11, every: 47 }];
   boxes.push(...siegeGunBoxes(verdunMap.siegeGuns, verdunMap));
+  boxes.push(...gateBoxes((x, z) => groundHeight(x, z, verdunMap)));
   // Water stands in the shell scars, and the debris of earlier fighting lies
   // across the whole field between the front lines.
   verdunMap.noMansLand = { width: 112, scarPonds: true };
@@ -609,11 +613,13 @@ export const fleuryRuins = () => finish(verdun()).fleuryRuins;
 // Verdun as it opens by default: attack and defend (?mode=domination for the
 // seven flags end to end, ?mode=ctf for the raids). Fleury, 23 June 1916:
 // Germany comes out of its trenches after a drumfire of phosgene and high
-// explosive and fights west through the whole wood in three phases: the
-// French forward positions at the Thiaumont work and the Quatre Cheminées
-// shelter; the Fleury battle zone (the village, the Poudrière magazine and
-// Chapitre Wood) in front of the French trenches; then the Souville rear,
-// the Sainte-Fine crossroads and the glacis of Fort Souville. Germany forms up
+// explosive and fights west through the whole wood in four phases (Cody,
+// 2026-12-23): the French forward positions at the Thiaumont work and the
+// Quatre Cheminées shelter; the village of Fleury and the Poudrière magazine
+// in front of the French trenches; the living wood behind them, at Chapitre
+// Wood and the Sainte-Fine crossroads; then, alone, the glacis under the gate
+// of Fort Souville. With all three flags of the village line open together,
+// 9 of 12 bot matches ended there and never saw the fort. Germany forms up
 // in its support trench and may file up to the front trench before the
 // whistle; as each phase falls it comes up into the ground just won and France
 // falls back behind the next.
@@ -628,7 +634,7 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       flag("cheminees", "B", "blue"),
       flag("fleury", "C", "blue"),
       flag("poudriere", "D", "blue"),
-      flag("chapitre", "E", "blue"),
+      flag("chapitreRear", "E", "blue"),
       flag("steFine", "F", "blue"),
       flag("souville", "G", "blue"),
     ],
@@ -639,17 +645,15 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       teamSize: 40,
       phases: [
         { flags: ["A", "B"], spawn: { red: { x: 63, z: 0 }, blue: { x: -86, z: 0 } } },
-        { flags: ["C", "D", "E"], spawn: { red: { x: 14, z: 0 }, blue: { x: -100, z: 0 } } },
-        { flags: ["F", "G"], spawn: { red: { x: -84, z: 0 }, blue: { x: -146, z: 0 } } },
+        { flags: ["C", "D"], spawn: { red: { x: 14, z: 0 }, blue: { x: -100, z: 0 } } },
+        { flags: ["E", "F"], spawn: { red: { x: -50, z: 0 }, blue: { x: -146, z: 0 } } },
+        { flags: ["G"], spawn: { red: { x: -90, z: 0 }, blue: { x: -146, z: 0 } } },
       ],
-      // Three phases deep: with one respawn a man per phase the attack ran out
-      // of men short of Souville in all 8 audits; with two, once the living
-      // Souville woods gave it cover, it took Souville in 4 of 4.
-      // 2.25 a man for each line taken: at 1.5, with two of three needed on
-      // the village line, the attack won 12 of 36 under the new brain and ran
-      // out of men there (40 s more on the clock changed no result).
-      pool: { perSoldier: 3, perPhase: 3.4 },
-      clock: { start: 360, perPhase: 270 },
+      // The village line is where the attack runs dry. In bot matches at 40 a
+      // side, 2.3 more a man for each phase taken left it short there in 4 of
+      // 8; with 3.4 it won 4 of 4 with half its reserves unspent.
+      pool: { perSoldier: 3, perPhase: 2.9 },
+      clock: { start: 360, perPhase: 240 },
       defenderRespawn: 6,
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 } },
       // Domination and capture the flag play the seven flags end to end.

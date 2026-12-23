@@ -104,9 +104,9 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
   const beginButton =
     host.renderer || action !== host.start
       ? `<button id="primary">${button} <span>→</span></button>`
-      : `<button id="primary" disabled aria-busy="true" data-label="${button}">Preparing battlefield…</button>`;
+      : `<button id="primary" disabled aria-busy="true" data-label="${button}">Loading the map…</button>`;
   host.el("menu").innerHTML =
-    `<section class="panel briefing" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')"><div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>${host.training ? "" : warOfficeHTML(host.tallyAdded)}${extra}${host.training ? host.trainingPack!.trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label>${graphicsHTML(host)}</div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div><div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${host.training ? "" : musicHTML}${beginButton}</div></section>`;
+    `<section class="panel briefing" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')"><div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PVP BATTLE" : host.coopMode ? "CO-OP SQUAD" : "SOLO BATTLE"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>${host.training ? "" : warOfficeHTML(host.tallyAdded)}${extra}${host.training ? host.trainingPack!.trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label>${graphicsHTML(host)}</div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div><div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${host.training ? "" : musicHTML}${beginButton}</div></section>`;
   if (!host.training && host.warOfficeBoard) runWarOffice(document, host.warOffice);
   // The orders follow the choices.
   const orders = host.el("menu").querySelector(".panel > .brief");
@@ -158,10 +158,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
       restart: () => host.start(),
     });
   } else if (!host.coopMode || !host.started) {
-    const select = host.addLoadoutChoice(
-      host.chosenLoadout,
-      host.started ? "Changes apply on your next spawn" : "Choose before deployment",
-    );
+    const select = host.addLoadoutChoice(host.chosenLoadout, host.started ? "You change class when you next come back" : "Pick your class");
     host.chosenLoadout = select.value as Loadout;
     // Picking a side re-issues the kits in that army's equipment.
     for (const input of Array.from(host.el("menu").querySelectorAll<HTMLInputElement>('input[name="side"]')))
@@ -230,7 +227,7 @@ export function addMatchOptions(host: BriefingHost, select: LoadoutPicker) {
   if (host.bots && (!host.coopMode || !host.started)) {
     const skill = document.createElement("div");
     skill.className = "loadout-choice difficulty-choice";
-    skill.innerHTML = `<label>Bot difficulty <select id="difficulty">${difficultyOptionsHTML(host)}</select></label><small id="difficulty-note">${host.coopMode ? "Set by the first soldier in the squad, for every bot in both armies" : "Both teams' soldiers: reaction, aim, grenades and squad coordination"}</small>`;
+    skill.innerHTML = `<label>Bot difficulty <select id="difficulty">${difficultyOptionsHTML(host)}</select></label><small id="difficulty-note">${host.coopMode ? "The squad leader sets this" : "How good the bots are, on both sides"}</small>`;
     host.el("match-options").append(skill);
     const pick = host.el("difficulty") as HTMLSelectElement;
     pick.value = host.difficulty;
@@ -424,6 +421,6 @@ export function heroLinksHTML(host: BriefingHost) {
   const training =
     mapTraits(host.map).practice || host.coopMode
       ? ""
-      : `<a class="secondary training-link${host.trained ? "" : " recommended"}" href="?map=training">${host.trained ? "Training Grounds" : "New here? Start in training"}</a>`;
-  return `${training}<a class="secondary armory-link" href="${publicAsset("armory/")}" target="_blank" rel="noopener">Armory</a>${host.started ? "" : `<a class="secondary headquarters-link" href="${publicAsset(host.battleMode ? "pvp/" : host.coopMode ? "co-op/" : "")}">Back to headquarters</a>`}`;
+      : `<a class="secondary training-link${host.trained ? "" : " recommended"}" href="?map=training">${host.trained ? "Training Grounds" : "New? Learn to play in 7 minutes"}</a>`;
+  return `${training}<a class="secondary armory-link" href="${publicAsset("armory/")}" target="_blank" rel="noopener">Weapons</a>${host.started ? "" : `<a class="secondary headquarters-link" href="${publicAsset(host.battleMode ? "pvp/" : host.coopMode ? "co-op/" : "")}">Back to home page</a>`}`;
 }

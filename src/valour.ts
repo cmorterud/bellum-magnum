@@ -34,9 +34,9 @@ export type ValourKind = "trenchGun" | "strafe" | "iron";
 export type ValourDeed = "kill" | "defence" | "assist" | "capture" | "rescue" | "iron";
 export type ValourTier = { kind: ValourKind; cost: number; name: string };
 const tiers: readonly ValourTier[] = [
-  { kind: "trenchGun", cost: 300, name: "Trench gun" },
-  { kind: "strafe", cost: 650, name: "Strafing run" },
-  { kind: "iron", cost: 1000, name: "Iron trooper" },
+  { kind: "trenchGun", cost: 300, name: "Shotgun" },
+  { kind: "strafe", cost: 650, name: "Fighter plane" },
+  { kind: "iron", cost: 1000, name: "Armoured soldier" },
 ];
 export type ValourOrder = { kind: ValourKind; x?: number; z?: number; yaw?: number };
 export type ValourEvent =
@@ -85,9 +85,9 @@ export function observeValour(g: Game, events: readonly Event[]) {
 /** Why this reward can't be had now, or null. */
 export function valourReason(g: Game, p: Soldier, order: ValourOrder): string | null {
   const tier = valourTiers(g).find((t) => t.kind === order.kind);
-  if (!tier || g.phase !== "playing" || !g.humanPlayerIds.includes(p.id)) return "Not on this battlefield";
+  if (!tier || g.phase !== "playing" || !g.humanPlayerIds.includes(p.id)) return "Not on this map";
   if (p.hp <= 0 || p.downed) return "Not while you are down";
-  if (valourOf(p) < tier.cost) return `${tier.cost - valourOf(p)} more valour`;
+  if (valourOf(p) < tier.cost) return `${tier.cost - valourOf(p)} more reward points`;
   if (order.kind === "strafe") return strafeReason(g, p, order);
   if (p.unarmed || g.ctf?.flags.some((f) => f.state === "carried" && f.carrier === p.id)) return "Both hands are full";
   if (p.tank !== undefined || p.sidecar || p.mountedGun !== undefined || p.weapon === "flamethrower") return "Both hands are full";

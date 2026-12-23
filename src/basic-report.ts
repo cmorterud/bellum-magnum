@@ -39,7 +39,7 @@ export function basicReportHTML(r: BasicReport, battlefields: string): string {
     <p class="report-says">“${reportWords(r)}” ${sergeantName}</p>
     <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
     <div class="report-posting">
-      <h2>Your first posting: ${firstPosting.name}, as a ${kitName(kit).toLowerCase()}</h2>
+      <h2>Try this first: ${firstPosting.name}, as a ${kitName(kit).toLowerCase()}</h2>
       <p>${why} Six soldiers a side in a railway yard, and the enemy is as green as you are.</p>
       <a class="report-go" id="basic-report-go" href="${postingLink()}">Go up the line</a>
     </div>
@@ -48,6 +48,6 @@ export function basicReportHTML(r: BasicReport, battlefields: string): string {
       <button id="basic-report-trial" class="secondary">Run the timed course</button>
       <button id="basic-report-practice" class="secondary">Free practice</button>
     </div>
-    <details class="training-settings"><summary>Choose another battlefield</summary>${battlefields}</details>
+    <details class="training-settings"><summary>Pick another map</summary>${battlefields}</details>
   </section>`;
 }

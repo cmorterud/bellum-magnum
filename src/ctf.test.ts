@@ -434,7 +434,7 @@ describe("capture the flag presentation", () => {
     expect(ctfLabels(g, (v) => ({ x: v.x, y: v.z, z: 1 }), g.players.find((q) => q.team === "red")!).join("")).toContain("STOP <b>⚑ E</b>");
     expect(labels).toContain("TAKE <b>⚑ D</b>");
     expect(labels).toContain("GUARD <b>⚑ A</b>");
-    expect(labels).toContain("DROP");
+    expect(labels).toContain("BRING FLAG HERE");
     const drop = g.ctf!.drops.blue;
     place(g, 1, drop.x, drop.z);
     for (const v of run(g, 1)) announcer.event(g, v);
@@ -444,8 +444,8 @@ describe("capture the flag presentation", () => {
 
   it("tells the carrier where to go and what he cannot do", () => {
     const { g, p } = carrying();
-    expect(ctfPrompt(g, p)).toContain("YOU HAVE FLAG E");
-    expect(ctfPrompt(g, p)).toContain("BOTH HANDS ON THE FLAG · NO WEAPON · NO SPRINT");
+    expect(ctfPrompt(g, p)).toContain("RUN THE FLAG HOME");
+    expect(ctfPrompt(g, p)).toContain("YOU CAN'T SHOOT");
     expect(ctfPrompt(g, g.players[1])).toBe("");
   });
 

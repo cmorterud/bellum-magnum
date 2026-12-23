@@ -56,7 +56,7 @@ it("refuses a fire mission into dead ground and fires one onto the ridge from th
   expect(human.team).toBe("blue");
   Object.assign(human, { x: 40, z: 0, y: groundHeight(40, 0, map), vx: 0, vz: 0, protectedUntil: 0 });
   g.tick = artilleryRules.initialDelay;
-  expect(artilleryTargetReason(g, human, { x: 96, z: 16, area: true })).toBe("Dead ground: the ships' guns can't reach it");
+  expect(artilleryTargetReason(g, human, { x: 96, z: 16, area: true })).toBe("The ships can't hit that spot");
   const flag = map.sectors.find((s) => s.id === "H")!;
   expect(artilleryTargetReason(g, human, { x: flag.x, z: flag.z, area: true })).toBeNull();
   g.step({ ...idle(), artillery: { x: flag.x, z: flag.z, area: true } });

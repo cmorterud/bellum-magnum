@@ -17,9 +17,9 @@ const deeds: Record<ValourDeed, string> = {
   kill: "ENEMY DOWN",
   defence: "FLAG DEFENDED",
   assist: "ASSIST",
-  capture: "GROUND TAKEN",
-  rescue: "COMRADE SAVED",
-  iron: "IRON TROOPER BEATEN",
+  capture: "FLAG TAKEN",
+  rescue: "FRIEND SAVED",
+  iron: "ARMOURED SOLDIER BEATEN",
 };
 export const valourViewRules = { popMs: 1800, bannerMs: 4500 };
 
@@ -35,7 +35,7 @@ export function valourMeter(g: Game, p: Soldier, key: string) {
     .slice(0, -1)
     .map((t) => `<u style="left:${(t.cost / cap) * 100}%"></u>`)
     .join("");
-  const line = ready ? `${key} · ${ready.name.toUpperCase()} READY` : `VALOUR ${valourOf(p)} / ${next!.cost} · ${next!.name.toUpperCase()}`;
+  const line = ready ? `${key} · ${ready.name.toUpperCase()} READY` : `REWARD ${valourOf(p)} / ${next!.cost} · ${next!.name.toUpperCase()}`;
   return `<small class="valour-line${ready ? " ready" : ""}">${line}</small><div class="bar valour-bar"><i style="width:${(valourOf(p) / cap) * 100}%"></i>${marks}</div>`;
 }
 
@@ -43,9 +43,9 @@ export function valourMeter(g: Game, p: Soldier, key: string) {
 export function strafeNotice(g: Pick<Game, "strafes">, e: Event, p: Soldier): string | undefined {
   if (e.type !== "strafe" || e.phase !== "call" || p.hp <= 0) return;
   const run = g.strafes.find((s) => s.id === e.run);
-  if (e.team === p.team) return e.actor === p.id ? "FIGHTER INBOUND · 3 SECONDS" : undefined;
+  if (e.team === p.team) return e.actor === p.id ? "PLANE COMING · 3 SECONDS" : undefined;
   const far = run ? dist({ x: run.from.x + run.dir.x * 27, z: run.from.z + run.dir.z * 27 }, p) : dist(e.at, p);
-  return far < strafeRules.length ? "ENEMY FIGHTER · GET UNDER COVER" : undefined;
+  return far < strafeRules.length ? "ENEMY PLANE · TAKE COVER" : undefined;
 }
 
 export class ValourView {
@@ -84,7 +84,7 @@ export class ValourView {
     this.tally.set(e.deed, (this.tally.get(e.deed) ?? 0) + e.points);
     this.popUntil = now + valourViewRules.popMs;
     const points = [...this.tally.values()].reduce((a, b) => a + b, 0);
-    this.pop.textContent = `+${points} VALOUR · ${[...this.tally.keys()].map((d) => deeds[d]).join(" · ")}`;
+    this.pop.textContent = `+${points} · ${[...this.tally.keys()].map((d) => deeds[d]).join(" · ")}`;
     const reached = valourTiers(g).some((t) => e.total >= t.cost && e.total - e.points < t.cost);
     if (reached) this.bannerUntil = now + valourViewRules.bannerMs;
     return reached;
@@ -96,7 +96,7 @@ export class ValourView {
     return {
       tone: "ready",
       title: `${ready.name.toUpperCase()} EARNED`,
-      detail: `${key} · ${ready.kind === "strafe" ? "MARK THE LINE" : ready.kind === "iron" ? "PUT ON THE PLATE" : "TAKE IT"}${next ? `, OR SAVE FOR ${next.kind === "iron" ? "AN" : "A"} ${next.name.toUpperCase()}` : ""}`,
+      detail: `${key} · ${ready.kind === "strafe" ? "PICK THE TARGET" : ready.kind === "iron" ? "PUT ON THE ARMOUR" : "TAKE IT"}${next ? `, OR SAVE FOR ${next.kind === "iron" ? "AN" : "A"} ${next.name.toUpperCase()}` : ""}`,
     };
   }
   /** `mark`: the ground he is laying the line on, while he lays it. */
@@ -111,7 +111,7 @@ export class ValourView {
     const mine = g.strafes.find((s) => s.actor === g.localPlayerId && g.tick < s.end);
     const line = marking ? marking.at && strafeLine(marking.at, marking.yaw) : mine;
     if (marking) {
-      const text = marking.reason ? marking.reason.toUpperCase() : `${fireName()} · CALL THE FIGHTER`;
+      const text = marking.reason ? marking.reason.toUpperCase() : `${fireName()} · CALL THE PLANE`;
       const tip = `${text}　 ${aimName()} · CANCEL　 ${marking.key} · ${marking.instead.toUpperCase()} INSTEAD`;
       if (this.tip.textContent !== tip) this.tip.textContent = tip;
     }

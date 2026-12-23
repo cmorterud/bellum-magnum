@@ -106,15 +106,14 @@ it("retains only your death position for six seconds after respawn and resets be
   f.reset();
   expect(f.marker(g)).toBeUndefined();
 });
-it("shows the cause, distance, actual damage/hits and bounded assist notices", () => {
+it("shows the cause, distance, and bounded assist notices", () => {
   const g = scene(),
     f = new CombatFeedback();
   kill(g, f);
   const html = f.html(g, 0);
   expect(html).toContain("KILLED BY");
   expect(html).toContain("AR-01");
-  expect(html).toContain("DISTANCE 10 m");
-  expect(html).toContain("100 damage · 1 hit");
+  expect(html).toContain(" · 10 m");
   expect(html).not.toContain("damage-bearing");
   for (let n = 0; n < 10; n++) f.event(g, { type: "assist", id: n, tick: 0, actor: 0, target: 5, damage: 25 });
   expect(f.html(g, 0).match(/class="assist-notice"/g)).toHaveLength(3);
@@ -127,12 +126,12 @@ it("keeps the death card's markup steady while its countdown ticks, so it isn't 
     f = new CombatFeedback();
   kill(g, f);
   const first = f.parts(g, 0);
-  g.tick += 3;
+  g.tick += 30;
   const later = f.parts(g, 0);
   expect(later.view).toBe(first.view);
   expect(later.countdown).not.toBe(first.countdown);
   expect(first.view).toContain('<div class="death-countdown"></div>');
-  expect(f.html(g, 0)).toContain(later.countdown.split(" ")[0]);
+  expect(f.html(g, 0)).toContain(later.countdown);
 });
 it("confirms only credited player kills and keeps a short team-colored feed", () => {
   const g = scene(),

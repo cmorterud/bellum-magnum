@@ -20,10 +20,10 @@ export function reinforcementTally(g: Game): string {
   // Attack and defend shows the attacker's pool in its own strip (src/offensive-hud.ts).
   if (!r.enabled || g.offensive) return "";
   if (!finalPhase(g))
-    return `<small class="reinforcement-hint">LIMITED REINFORCEMENTS AT ${clock(finalPhaseTicks(g.duration))} OR ${Math.ceil(g.scoreLimit! * reinforcementRules.scoreShare)} ${g.scoring === "ctf" ? "CAPTURES" : "POINTS"}</small>`;
+    return `<small class="reinforcement-hint">LAST STAND AT ${clock(finalPhaseTicks(g.duration))} OR ${Math.ceil(g.scoreLimit! * reinforcementRules.scoreShare)} ${g.scoring === "ctf" ? "CAPTURES" : "POINTS"}</small>`;
   const count = (team: Team) =>
     `<b class="${hue(g, team)}${r.remaining[team] <= lowThreshold(g, team) ? " low" : ""}">${r.remaining[team]}</b>`;
-  return `<div class="reinforcement-tally" title="Respawns each side has left. At zero its fallen stay down.">${count(ownThenEnemy(g)[0])}<small>REINFORCEMENTS</small>${count(ownThenEnemy(g)[1])}</div>`;
+  return `<div class="reinforcement-tally" title="Lives each side has left. At zero, nobody comes back.">${count(ownThenEnemy(g)[0])}<small>LIVES</small>${count(ownThenEnemy(g)[1])}</div>`;
 }
 
 // Whether this soldier is down for the rest of the match.
@@ -34,16 +34,16 @@ export function reinforcementCountdown(g: Game, p: Soldier, seconds: number): st
   if (!limited(g, p.team)) return undefined;
   if (outOfReinforcements(g, p)) {
     const standing = g.players.filter((q) => q.team === p.team && q.hp > 0).length;
-    return `No reinforcements · ${standing} of your side still ${standing === 1 ? "stands" : "stand"}`;
+    return `No lives left · ${standing} of your side still fighting`;
   }
   const left = g.reinforcements.remaining[p.team];
-  return `Redeploying in ${Math.max(0, seconds).toFixed(1)}s · ${left} ${left === 1 ? "reinforcement" : "reinforcements"} left`;
+  return `Back in ${Math.max(0, Math.ceil(seconds))}s · ${left} ${left === 1 ? "life" : "lives"} left`;
 }
 
 export function reinforcementEndReason(g: Game, names: Names): string {
   const out = g.reinforcements.eliminated;
   if (!out.length) return "";
-  return out.length === 2 ? "Both sides ran out of reinforcements" : `${names(out[0])} ran out of reinforcements`;
+  return out.length === 2 ? "Both sides ran out of lives" : `${names(out[0])} ran out of lives`;
 }
 
 // Banners for the phase change and for either side running low or dry,
@@ -53,26 +53,17 @@ export class ReinforcementNotices {
   reset() {
     this.notice = { text: "", until: 0, urgent: false };
   }
-  event(g: Game, e: Event, now: number, names: Names) {
+  event(g: Game, e: Event, now: number) {
     if (e.type !== "reinforcements" || !g.reinforcements.enabled) return;
     const mine = g.localPlayer.team;
     const show = (text: string, urgent = false) => {
       this.notice = { text, until: now + noticeMs, urgent };
     };
     if (e.phase === "final") {
-      const pools = `${e.pool[mine]} REINFORCEMENTS ${e.pool.blue === e.pool.red ? "EACH" : "FOR YOUR SIDE"}`;
-      const leader = g.scores.blue >= g.scores.red ? "blue" : "red";
-      show(
-        `FINAL PHASE${e.trigger === "score" ? ` · ${names(leader).toUpperCase()} NEARS VICTORY` : ""} · ${pools} · THEN THE FALLEN STAY DOWN`,
-      );
-    } else if (e.phase === "low" && e.team === mine) show(`REINFORCEMENTS LOW · ${e.remaining} LEFT`, true);
+      show(`LAST STAND · ${e.pool[mine]} LIVES ${e.pool.blue === e.pool.red ? "EACH SIDE" : "FOR YOUR SIDE"}`);
+    } else if (e.phase === "low" && e.team === mine) show(`ONLY ${e.remaining} ${e.remaining === 1 ? "LIFE" : "LIVES"} LEFT`, true);
     else if (e.phase === "empty")
-      show(
-        e.team === mine
-          ? "NO REINFORCEMENTS LEFT · HOLD ON · IF YOUR SIDE FALLS, IT LOSES"
-          : `${names(e.team).toUpperCase()} HAS NO REINFORCEMENTS · FINISH THEM`,
-        e.team === mine,
-      );
+      show(e.team === mine ? "NO LIVES LEFT · STAY ALIVE" : "ENEMY OUT OF LIVES · FINISH THEM", e.team === mine);
   }
   text(now: number) {
     return now < this.notice.until ? this.notice.text : "";

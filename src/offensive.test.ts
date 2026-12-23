@@ -120,7 +120,7 @@ describe("attack and defend", () => {
     expect(teamSpawn(g, "blue")).toEqual({ ...plan.phases[1].spawn!.blue, x: c.x - attackerSpawnRules.minFlagDistance });
     expect(plan.phases[1].spawn!.blue!.x).toBeGreaterThan(c.x - attackerSpawnRules.minFlagDistance);
     expect(teamSpawn(g, "red")).toEqual(plan.phases[1].spawn!.red);
-    expect(notices.text(0)).toBe("TABLE TOP AND OWEN'S GULLY TAKEN · PHASE 2 OPEN · +06:00 · +9 REINFORCEMENTS");
+    expect(notices.text(0)).toBe("FLAGS TAKEN! · NOW ATTACK C AND D");
     // The taken flags stay ANZAC's even with the defenders on them.
     run(g, dominationRules.captureTicks * 2 + 30, () => red(g).forEach((p) => stand(g, p, "A")));
     expect(g.sectors[0].owner).toBe("blue");
@@ -153,7 +153,7 @@ describe("attack and defend", () => {
     expect(g.winner).toBe("blue");
     expect(g.offensive!.result).toBe("taken");
     expect(g.scores).toEqual({ blue: 8, red: 0 });
-    expect(offensiveEndReason(g)).toBe("ANZAC took every phase");
+    expect(offensiveEndReason(g)).toBe("You took every flag");
   });
 
   it("is won by the defender when the clock runs out", () => {
@@ -161,7 +161,7 @@ describe("attack and defend", () => {
     run(g, plan.clock.start * 30 + 5);
     expect(g.winner).toBe("red");
     expect(g.offensive!.result).toBe("time");
-    expect(offensiveEndReason(g)).toBe("ANZAC ran out of time in phase 1");
+    expect(offensiveEndReason(g)).toBe("Time ran out");
   });
 
   it("is won by the defender when the attacker's pool is spent and its last man falls", () => {
@@ -191,13 +191,14 @@ describe("attack and defend", () => {
   it("shows the phase, the attacker's pool and padlocks on the locked flags", () => {
     const g = still();
     const strip = offensiveStrip(g);
-    expect(strip).toContain("PHASE 1 / 4");
-    expect(strip).toContain("ANZAC · 23 REINFORCEMENTS");
+    expect(strip).toContain("PART 1 OF 4");
+    expect(strip).toContain("YOUR LIVES · 23");
     expect(strip.match(/class="padlock"/g)).toHaveLength(6);
     expect(reinforcementTally(g)).toBe("");
-    expect(offensiveBrief(gallipoliMap)).toContain(
-      "1: Table Top and Owen&#39;s Gully (A and B); 2: Quinn&#39;s Post and Lone Pine (C and D); 3: The Nek and Baby 700 (E and F); 4: Chunuk Bair and Scrubby Knoll (G and H)",
-    );
+    const [win, first, lose] = offensiveBrief(gallipoliMap);
+    expect(win).toContain("ANZAC attacks and must take every flag, in 4 parts.");
+    expect(first).toContain("Table Top and Owen&#39;s Gully");
+    expect(lose).toContain("ANZAC loses if time or lives run out.");
   });
 
   it("sends the bots only to the open phase's flags", () => {

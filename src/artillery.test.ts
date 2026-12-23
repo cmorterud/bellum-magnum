@@ -129,7 +129,7 @@ describe("artillery missions", () => {
     const g = scene(trenchMap),
       p = ready(g);
     Object.assign(p, { x: -23, z: -1, y: 0 });
-    expect(artilleryTargetReason(g, p, { x: 19, z: -1 })).toContain("firing step");
+    expect(artilleryTargetReason(g, p, { x: 19, z: -1 })).toContain("Stand on the step");
     Object.assign(p, { x: -19, y: 0.85 });
     expect(artilleryTargetReason(g, p, { x: 19, z: -1 })).toBeNull();
     const invalid = [

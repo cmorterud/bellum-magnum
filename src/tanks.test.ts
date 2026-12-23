@@ -274,7 +274,7 @@ describe("tanks", () => {
     // The Mark IV's 6-pounders are in the sponsons: dead ahead they cannot
     // bear, and the panel says so rather than staying quiet.
     expect(shots(0, 60)).toBe(0);
-    expect(tankPanel(g, g.players[0], keys)).toContain('class="warn">SPONSONS FIRE TO THE SIDES');
+    expect(tankPanel(g, g.players[0], keys)).toContain('class="warn">SIDE GUNS');
     // Abeam, holding the button fires every time the gun is loaded.
     const n = shots(Math.PI / 2, tankRules.cannonReloadTicks * 4 + 5);
     expect(n).toBe(5);
@@ -386,7 +386,7 @@ describe("tanks", () => {
     const g = scene();
     const events = run(g, 2);
     const spawn = events.find((e) => e.type === "tank" && e.phase === "spawn" && e.team === "red")!;
-    expect(tankNotice(g, spawn, g.players[0])).toBe("ENEMY A7V REPORTED");
+    expect(tankNotice(g, spawn, g.players[0])).toBe("ENEMY TANK COMING");
   });
 
   it("measure a trench's width smoothly as the hull creeps over it", () => {

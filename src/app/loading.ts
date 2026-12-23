@@ -41,7 +41,7 @@ export function showPreparing(stage: string | undefined) {
   coverProgress(0.3 + (0.5 * Math.min(stagesSeen.size, 18)) / 18, doing && `${doing[0].toUpperCase()}${doing.slice(1)}`);
   const primary = document.getElementById("primary") as HTMLButtonElement | null;
   if (!primary?.dataset.label) return;
-  const text = `Preparing battlefield · ${preparingStages[stage ?? ""] ?? "loading"}…`;
+  const text = `Loading the map · ${preparingStages[stage ?? ""] ?? "loading"}…`;
   if (primary.textContent !== text) primary.textContent = text;
 }
 // A phone's briefing: the notice under the hero, and the deploy button shares
@@ -67,7 +67,7 @@ export async function phoneBriefing() {
     primary.dataset.label = label;
     primary.disabled = true;
     primary.setAttribute("aria-busy", "true");
-    primary.textContent = "Preparing battlefield…";
+    primary.textContent = "Loading the map…";
   }
   primary.onclick = action;
 }
@@ -86,7 +86,7 @@ export async function goOver() {
     start();
   };
   if (document.pointerLockElement === renderer.canvas || pads.active) begin();
-  else coverReady("Go over the top", begin);
+  else coverReady("Start battle", begin);
 }
 // Enable the briefing's Begin button once the renderer is built.
 export function armPrimary() {

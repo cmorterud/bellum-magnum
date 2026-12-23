@@ -35,7 +35,7 @@ const stand = (g: Game, q: Game["players"][0], x: number, z: number, yaw = 0) =>
 it("has flares only at night", () => {
   const day = match(trenchMap, [0]);
   day.tick = 600;
-  expect(flareTargetReason(day, day.players[0], { x: 0, z: 0, area: true })).toBe("No flares on this battlefield");
+  expect(flareTargetReason(day, day.players[0], { x: 0, z: 0, area: true })).toBe("No flares on this map");
   expect(requestFlare(day, day.players[0], { x: 0, z: 0, area: true })).toBe(false);
   const night = match(nightRaidMap, [0]);
   night.tick = 600;

@@ -130,7 +130,7 @@ describe("lanes", () => {
     for (const id of "GDAHEBIF") hold(g, "red", id);
     expect(g.phase).toBe("playing");
     expect(flagsTaken(g.offensive!)).toBe(8);
-    expect(offensiveSummary(g)).toContain("8 of 9 flags taken");
+    expect(offensiveSummary(g)).toContain("took 8 of 9 flags");
     hold(g, "red", "C");
     expect(g.winner).toBe("red");
     expect(offensiveEndReason(g)).toContain("took every flag");
@@ -139,13 +139,15 @@ describe("lanes", () => {
 
   it("tells the player about lanes, not phases", () => {
     const g = still();
-    expect(offensiveStrip(g)).toContain("0 / 9 FLAGS TAKEN");
+    expect(offensiveStrip(g)).toContain("0 OF 9 FLAGS TAKEN");
     expect([...offensiveStrip(g).matchAll(/title="([A-I])/g)].map((m) => m[1]).join("")).toBe("GDAHEBIFC");
-    expect(offensiveBrief(map)).toContain("North: Chalk quarry, then Brickworks, then Battle-zone keep (G, D, A)");
+    expect(offensiveBrief(map).join(" ")).toMatch(/in 3 lanes.*Each flag you take opens the next one in its lane/);
     const notices = new OffensiveNotices();
     notices.event(g, hold(g, "red", "G")[0], 0);
     expect(notices.text(0)).toBe(
-      g.players[0].team === "red" ? "CHALK QUARRY TAKEN · ON TO BRICKWORKS · +01:30" : "CHALK QUARRY LOST · WIN IT BACK OR HOLD BRICKWORKS",
+      g.players[0].team === "red"
+        ? "CHALK QUARRY TAKEN · ON TO BRICKWORKS · +01:30"
+        : "CHALK QUARRY LOST · TAKE IT BACK OR DEFEND BRICKWORKS",
     );
   });
 });
