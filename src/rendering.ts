@@ -1,6 +1,7 @@
 import { nightField } from "./night";
 import type { RenderScene } from "./render/scene";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
+import { installSkipUnseenLight } from "./engine/render/skip-unseen-light";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
 import { installBatchIds, skipFirstBatch } from "./engine/render/batch-ids";
@@ -741,6 +742,8 @@ export class Renderer {
     }
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
+    // No shadow reads on faces turned from the sun, no sharp sky on dull ones (src/engine/render/skip-unseen-light.ts).
+    if (onUnlessOff("skipunseen")) installSkipUnseenLight(this.app.graphicsDevice);
     // Static batches cast shadows through one merged depth mesh per group
     // (src/engine/render/shadow-proxies.ts); ?shadowproxies=0 for the old casters.
     this.stillCasters = new StillCasters(this.app, onUnlessOff("stillcasters") ? stillCasterRules : { vertices: 0, indices: 0 });
