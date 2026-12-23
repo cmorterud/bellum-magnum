@@ -24,6 +24,7 @@ import { temporalAa, temporalAaEnabled } from "../engine/render/temporal-aa";
 import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
 import { battlePerformance } from "../engine/battle-performance";
 import { applyPrint } from "../engine/render/print-look";
+import { askForBakeShaders, bakeSkyLight } from "../engine/render/light-bake";
 import { applyToneState } from "../engine/render/tone-curve";
 import { printInksFor, printSettings } from "../print-inks";
 import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture } from "../cloud-layer";
@@ -513,15 +514,21 @@ export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number],
       addressV: pc.ADDRESS_CLAMP_TO_EDGE,
       levels: [faces],
     });
+  askForBakeShaders(self, device, () =>
+    cubemap(
+      "blank sky lighting",
+      4,
+      Array.from({ length: 6 }, () => new Uint8Array(4 * 4 * 4)),
+    ),
+  );
+  yield;
   const skyFaces = yield* skyCubemapFacesWork(self.look, sun, 256, 1 / skyIntensity, rows);
   const lightingFaces = yield* skyCubemapFacesWork(self.look, sun, 64, self.look.ambient / skyIntensity, rows);
   self.app.scene.skybox = cubemap("generated sky", 256, skyFaces);
   // A sky baked in the middle of a night wave stays dark.
   if (!self.dusk) self.app.scene.skyboxIntensity = skyIntensity;
   const lighting = cubemap("generated sky lighting", 64, lightingFaces);
-  const source = pc.EnvLighting.generateLightingSource(lighting);
-  self.app.scene.envAtlas = pc.EnvLighting.generateAtlas(source);
-  source.destroy();
+  self.app.scene.envAtlas = bakeSkyLight(self, lighting);
   lighting.destroy();
 }
 
