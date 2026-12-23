@@ -28,7 +28,7 @@ Runs are named for what they are: `PR #<n> · <title>`, `Manual run · <branch>`
 
 ## Speed against main
 
-`tools/speed-compare.mjs` plays three battles (`npm run bench:room`'s) on the PR and on the main it goes into, both at once on the same runner, and compares the simulation's processor time and what each player downloads. It fails past +30% on one battle, +20% over all of them or +15% download, after measuring twice. The run page shows the numbers and which work grew. When a slowdown is worth it, put `slower on purpose: <reason>` on a line of its own in the PR's description and re-run the job. It covers the simulation, not drawing: for that, add the `gpu-profile` label. Locally: `git worktree add ../base origin/main`, link its `node_modules`, `node tools/speed-compare.mjs ../base`.
+`tools/speed-compare.mjs` plays three battles (`npm run bench:room`'s) on the PR and on the main it goes into, both at once on the same runner, and compares the simulation's processor time and what each player downloads. It fails past +30% on one battle, +20% over all of them or +15% download, after measuring twice. The run page shows the numbers and which work grew. When a slowdown is worth it, put `slower on purpose: <reason>` on a line of its own in the PR's description and re-run the job. It covers the simulation, not drawing: for that, add the `gpu-profile` label. The `mac-gpu` label measures what each part of one held picture costs an Apple graphics chip, on a free GitHub Mac (`npm run gpu:frame-cost`; options on a `mac-gpu:` line in the description). Locally: `git worktree add ../base origin/main`, link its `node_modules`, `node tools/speed-compare.mjs ../base`.
 
 ## Scheduled checks
 

@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "profile": "node tools/profile.mjs",
+    "gpu:frame-cost": "node tools/gpu-frame-cost.mjs",
     "profile:bisect": "node tools/profile-bisect.mjs",
     "bench:room": "mkdir -p playtest-artifacts && esbuild tools/room-bench.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/room-bench.mjs --log-level=warning && node playtest-artifacts/room-bench.mjs",
     "profile:net": "node tools/net-profile.mjs",

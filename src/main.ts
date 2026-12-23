@@ -30,7 +30,7 @@ import { BotDebugView } from "./bot-debug";
 import { FrameProfile } from "./engine/render/frame-profile";
 import { battlePerformance } from "./engine/battle-performance";
 import { recordDrawBreakdown } from "./engine/render/draw-breakdown";
-import { installGpuHide } from "./gpu-hide";
+import { gpuHideSwitch, installGpuHide } from "./gpu-hide";
 import { prepareNavigationWork } from "./navigation";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -259,6 +259,7 @@ try {
         stop: () => profile.stop(),
         info: () => profile.info(),
         started: () => started && game.tick > 0,
+        tick: () => game.tick,
         warmedUp: () => warmedUp,
         perf: () => battlePerformance.summary(),
         audio: () =>
@@ -278,6 +279,8 @@ try {
           shadowProxies: renderer!.shadowProxies ? { ...renderer!.shadowProxies } : null,
         }),
         breakdown: () => recordDrawBreakdown(renderer!.app, renderer!.app.root),
+        // The held picture, for tools/gpu-frame-cost.mjs.
+        held: () => ({ renderer, hide: gpuHideSwitch(renderer!.app, renderer!.camera.camera!.camera) }),
       },
     });
     // ?gpuhide=soldiers: what each group costs the GPU's scene pass (src/gpu-hide.ts).

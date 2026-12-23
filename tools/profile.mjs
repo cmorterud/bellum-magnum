@@ -35,7 +35,7 @@
 //                      visuals=0, blobs=0, clouds=0, heightfog=0, tonechunk=0, ssaoscale=1,
 //                      simworker=0 (simulation on the page thread), msaa=1, ssao=0, shadows=0,
 //                      cascades=1..3, pcf=1|3|5, shadowres=1024, pixels=50 (3D canvas at a fixed percent of CSS pixels),
-//                      gpuhide=soldiers,terrain,scenery,transparent,sky,all (groups left out of the scene pass),
+//                      gpuhide=soldiers,terrain,scenery,lines,transparent,sky,all (groups left out of the scene pass),
 //   --warm 150         seconds of play before the first run, not measured. The default with --ab on a
 //                      laptop, 0 otherwise: an M3 ran Verdun at 71 fps cold and 46 hot, more than
 //                      any switch was worth (2026-12-22)
