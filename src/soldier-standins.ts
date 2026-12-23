@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { uploadInstances } from "./engine/render/used-upload";
 
 // Distant soldiers are drawn as stand-ins: the soldier's own far-detail model
 // baked into three rigid pieces (everything above the hips with the rifle,
@@ -213,7 +214,7 @@ export class SoldierStandIns {
   end() {
     for (const kit of this.kits.values())
       for (const piece of kit.pieces) {
-        if (piece.count) piece.buffer.setData(piece.data);
+        uploadInstances(piece.buffer, piece.data, piece.count);
         piece.instance.instancingCount = piece.count;
         const enabled = piece.count > 0;
         if (piece.instance.node && (piece.instance.node as pc.Entity).enabled !== enabled)

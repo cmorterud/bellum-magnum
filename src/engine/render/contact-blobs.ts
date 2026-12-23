@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { uploadUsed } from "./used-upload";
 
 // Contact blobs (visual upgrades idea 8): a soft dark shadow on the ground
 // under each standing soldier and tank where its real shadow has ended, so
@@ -156,6 +157,6 @@ export class ContactBlobs {
     this.count = n;
     this.instance.instancingCount = n;
     this.instance.visible = n > 0;
-    if (n) this.buffer.unlock();
+    uploadUsed(this.buffer, n);
   }
 }

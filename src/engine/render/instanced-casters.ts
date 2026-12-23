@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { uploadInstances } from "./used-upload";
 
 // Moving models that must stay separate meshes (a soldier's torso swaps its
 // detail with distance) each cost a draw in every shadow cascade. Models with
@@ -65,7 +66,7 @@ export class InstancedCasters {
         instance.visible = count > 0;
         instance.instancingCount = count;
         if (count) {
-          group.buffer.setData(group.data as unknown as ArrayBuffer);
+          uploadInstances(group.buffer, group.data, count);
           instance.aabb = group.bounds;
           group.idle = 0;
         } else if (++group.idle > instancedCasterRules.keep) {

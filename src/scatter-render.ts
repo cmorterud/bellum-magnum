@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { uploadInstances } from "./engine/render/used-upload";
 import type { MapDefinition } from "./map";
 import type { Quality } from "./graphics-quality";
 import { ScatterField, ScatterRing, scatterMesh, scatterRules } from "./ground-scatter";
@@ -55,7 +56,7 @@ export class GroundScatterView {
     if (!this.ring.update(x, y, z, budgetMs)) return false;
     for (const [k, piece] of this.pieces.entries()) {
       const count = this.ring.counts[k];
-      if (count) piece.buffer.setData(this.ring.data[k]);
+      uploadInstances(piece.buffer, this.ring.data[k], count);
       piece.instance.instancingCount = count;
       if (piece.entity.enabled !== count > 0) piece.entity.enabled = count > 0;
     }
