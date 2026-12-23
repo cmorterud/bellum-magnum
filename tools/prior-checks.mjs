@@ -1,7 +1,8 @@
-// Finds an earlier run of this pipeline that already passed the tests or the
-// map renders on this exact source tree, so the current run can skip them
-// (ci.yml's "prior" job). checks-passed uploads tested-tree-<tree> or
-// rendered-tree-<tree> only after its own checks passed, for jobs that ran.
+// Finds an earlier run of this pipeline that already passed the tests, the map
+// renders or the browser play checks on this exact source tree, so the current
+// run can skip them (ci.yml's "prior" job). checks-passed uploads
+// tested-tree-<tree>, rendered-tree-<tree> or playable-tree-<tree> only after
+// its own checks passed, for jobs that ran.
 //
 // A record counts only if it is unexpired, from a run of ci.yml or
 // production.yml in this repository (not a fork), and not this run itself.
@@ -10,7 +11,7 @@ import { pathToFileURL } from "node:url";
 
 export const pipelineFiles = [".github/workflows/ci.yml", ".github/workflows/production.yml"];
 
-/** The run ID that passed `kind` ("tested" or "rendered") on `tree`, or "". */
+/** The run ID that passed `kind` ("tested", "rendered" or "playable") on `tree`, or "". */
 export async function findPassedRun({ api, repositoryId, runId, tree, kind }) {
   if (!/^[0-9a-f]{40}$/.test(tree)) throw Error(`Invalid tree ${tree}`);
   const { artifacts = [] } = await api(`actions/artifacts?name=${kind}-tree-${tree}&per_page=20`);
@@ -67,8 +68,9 @@ async function main() {
     tree: { sha: tree },
   } = await api(`git/commits/${sha}`);
   const repositoryId = Number(REPOSITORY_ID);
-  const tests = await findPassedRun({ api, repositoryId, runId, tree, kind: "tested" });
-  const renders = await findPassedRun({ api, repositoryId, runId, tree, kind: "rendered" });
+  const [tests, renders, played] = await Promise.all(
+    ["tested", "rendered", "playable"].map((kind) => findPassedRun({ api, repositoryId, runId, tree, kind })),
+  );
   // Balancing only: without it the shards use the committed timings.
   const timings = tests
     ? ""
@@ -83,12 +85,17 @@ async function main() {
         return "";
       });
   if (GITHUB_OUTPUT)
-    appendFileSync(GITHUB_OUTPUT, `run=${tests}\nrender-run=${renders}\ntimings-run=${timings}\nrender-timings-run=${renderTimings}\n`);
+    appendFileSync(
+      GITHUB_OUTPUT,
+      `run=${tests}\nrender-run=${renders}\nplayable-run=${played}\ntimings-run=${timings}\nrender-timings-run=${renderTimings}\n`,
+    );
   const link = (run) => `[run ${run}](${server}/${repository}/actions/runs/${run})`;
   const lines = [
     tests && `Source tree \`${tree.slice(0, 7)}\` already passed every test shard in ${link(tests)}; skipping the tests.`,
     renders && `Source tree \`${tree.slice(0, 7)}\` already passed every map render in ${link(renders)}; skipping the renders.`,
-    !tests && !renders && `No earlier run passed source tree \`${tree.slice(0, 7)}\`; running every check.`,
+    played &&
+      `Source tree \`${tree.slice(0, 7)}\` was already played in every browser and in co-op in ${link(played)}; skipping those checks.`,
+    !tests && !renders && !played && `No earlier run passed source tree \`${tree.slice(0, 7)}\`; running every check.`,
     !tests &&
       (timings
         ? `Test shards balance by the timings ${link(timings)} measured.`

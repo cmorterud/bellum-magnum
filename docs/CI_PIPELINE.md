@@ -11,8 +11,9 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 |---|---|---|
 | `prior` | yes | Skips a main run a newer push supersedes. Finds an earlier run that passed the tests or the renders on this exact source tree, so this run skips them. |
 | `build` | yes (no co-op server, no play counts) | yes (production settings) |
-| `tests` (4 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused |
-| `coop-browser` (Fort Vaux and Ypres) | yes: two browsers play a local co-op round on the build, in parallel jobs after it | — |
+| `tests` (4 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused or build only |
+| `coop-browser` (Fort Vaux and Ypres) | yes: two browsers play a local co-op round on the build, in parallel jobs after it | Fort Vaux, unless reused or build only |
+| `playable` (**Playable check**) | yes: a battle in Chrome, Firefox and Safari | yes, unless reused or build only |
 | `render` (every map, `render-maps.yml`) | yes, fast: the same checks on few pixels at low quality, in 5 jobs. Full size with the `render-maps` label | yes, full size, unless **Deploy now** |
 | `speed` (**Simulation speed against main**) | yes: the same battles on the PR and on main, side by side on one machine | — |
 | `checks-passed` (the required check) | build, tests, playable check, co-op rounds, map checks and speed | everything above |
@@ -35,11 +36,18 @@ The nightly and weekly workflows gate nothing, so **Nightly failure issue** keep
 
 ## Deploy now
 
-To publish main right away, open **Actions → Production deploy → Run workflow** on `main`. Tick **Deploy now** and **I understand this deploys straight to production without the map render checks**. The renders are skipped and the tests still run. Also tick **With Deploy now, also skip the game tests** to build and deploy only. Without the confirmation box ticked, the run fails at once. Running a workflow needs write access to the repository.
+To publish main right away, open **Actions → Production deploy → Run workflow** on `main`, and tick **Deploy now** and the confirmation. Without the confirmation the run fails at once. Running a workflow needs write access to the repository.
+
+| Ticked | Checks before it ships | Live after about |
+| --- | --- | --- |
+| Deploy now | Game tests, the playable check and a co-op round; none again if the PR passed them on the same source | 9 min, or 3 if reused |
+| Deploy now + build only | The game compiles | 3 min |
+
+Build only is for a live playtest: the first ones to play that build are the players. The two live site tests still run right after it and fail the run if the site is broken. The push to main that made the commit runs every check as usual, so a mistake shows there too. To undo a bad one, revert its PR and deploy the same way.
 
 ## Reusing passed checks of the same source
 
-When `checks-passed` passes in any run (PR, main or manual), it uploads `tested-tree-<tree SHA>` if the test shards ran and passed, and `rendered-tree-<tree SHA>` if every map render ran and passed. A later run whose commit has the same git tree (the squash merge of a PR last tested on the current main, a re-run, a label change, a Deploy now of an already-tested main) skips those jobs and links the run it reused in its summary. The build, publish, Worker deploy and both live site tests always run. Records last 14 days. The lookup is `tools/prior-checks.mjs`, unit-tested in `tools/prior-checks.test.mjs`.
+When `checks-passed` passes in any run (PR, main or manual), it uploads `tested-tree-<tree SHA>` if the test shards ran and passed, `playable-tree-<tree SHA>` if the playable check and the co-op browser rounds did, and `rendered-tree-<tree SHA>` if every full-size map render did. A later run whose commit has the same git tree (the squash merge of a PR last tested on the current main, a re-run, a label change, a Deploy now of an already-tested main) skips those jobs, and with the tests the build job's checks of the source, and links the run it reused in its summary. A PR's build differs from production's only in its base path, co-op address and play counts, which the live tests cover. The build, the deploy and both live site tests always run. Records last 14 days. The lookup is `tools/prior-checks.mjs`, unit-tested in `tools/prior-checks.test.mjs`.
 
 ## Setup and safety
 

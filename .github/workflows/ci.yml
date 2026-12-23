@@ -82,6 +82,8 @@ jobs:
       fast: ${{ steps.labels.outputs.fast }}
       run: ${{ steps.find.outputs.run }}
       render-run: ${{ steps.find.outputs.render-run }}
+      # The run that already played this source in every browser and in co-op.
+      playable-run: ${{ steps.find.outputs.playable-run }}
       superseded: ${{ steps.newest.outputs.superseded }}
       # The newest run that measured seconds per test file (test-timings).
       timings-run: ${{ steps.find.outputs.timings-run }}
@@ -234,25 +236,34 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # A source tree whose tests passed also passed these checks of the source
+      # (checks-passed needs both), so a deploy of it goes straight to the build.
       - name: Test Pages publication and preview isolation
+        if: needs.prior.outputs.run == '' && !(inputs.deploy_now && inputs.skip_tests && inputs.confirm)
         run: npm run test:pages
 
       - name: Type-check the co-op Worker
+        if: needs.prior.outputs.run == '' && !(inputs.deploy_now && inputs.skip_tests && inputs.confirm)
         run: npm run check:coop
 
       - name: Lint and format check (Biome)
+        if: needs.prior.outputs.run == '' && !(inputs.deploy_now && inputs.skip_tests && inputs.confirm)
         run: npx biome ci .
 
       - name: Type-check the tools
+        if: needs.prior.outputs.run == '' && !(inputs.deploy_now && inputs.skip_tests && inputs.confirm)
         run: npm run check:tools
 
       - name: Check import rules between layers
+        if: needs.prior.outputs.run == '' && !(inputs.deploy_now && inputs.skip_tests && inputs.confirm)
         run: npm run check:deps
 
       - name: Check shared code asks map traits, not map ids
+        if: needs.prior.outputs.run == '' && !(inputs.deploy_now && inputs.skip_tests && inputs.confirm)
         run: npm run check:map-ids
 
       - name: Check no source file outgrows its limit
+        if: needs.prior.outputs.run == '' && !(inputs.deploy_now && inputs.skip_tests && inputs.confirm)
         run: npm run check:file-size
 
       - name: Build production game
@@ -298,7 +309,7 @@ jobs:
     name: Game tests (${{ matrix.shard }}/4)
     needs: prior
     # A failed lookup leaves no run, so everything runs.
-    # A confirmed Deploy now with "skip tests" ticked builds and deploys only.
+    # A confirmed Deploy now with "build only" ticked builds and deploys only.
     if: >-
       ${{ !cancelled() && needs.prior.outputs.run == '' && needs.prior.outputs.superseded != 'true' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
@@ -410,8 +421,11 @@ jobs:
   # own jobs: inside the build job they held the renders back about 5.5 min.
   coop-browser:
     name: Co-op browser round (${{ matrix.map }})
-    needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [prior, build]
+    # A confirmed build-only deploy skips it (Cody, 2026-12-22: "just check build compiles then deploy").
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.prior.outputs.playable-run == '' &&
+          !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -446,8 +460,11 @@ jobs:
   # countdown in Safari reached production. tools/playable-check.mjs.
   playable:
     name: Playable check (${{ matrix.browser }}, ${{ matrix.os }})
-    needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [prior, build]
+    # A confirmed build-only deploy skips it (Cody, 2026-12-22: "just check build compiles then deploy").
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.prior.outputs.playable-run == '' &&
+          !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ${{ matrix.os }}
     # Room for a slow Ubuntu mirror: on 2026-12-22 WebKit's packages took 11 to
     # 20 minutes to download, and a job out of time stops the deploy.
@@ -599,6 +616,7 @@ jobs:
           SUPERSEDED: ${{ needs.prior.outputs.superseded }}
           PRIOR_RUN: ${{ needs.prior.outputs.run }}
           PRIOR_RENDER_RUN: ${{ needs.prior.outputs.render-run }}
+          PRIOR_PLAYABLE_RUN: ${{ needs.prior.outputs.playable-run }}
           BUILD_RESULT: ${{ needs.build.result }}
           COOP_RESULT: ${{ needs.coop-browser.result }}
           PLAYABLE_RESULT: ${{ needs.playable.result }}
@@ -612,10 +630,12 @@ jobs:
           # A superseded main run checks nothing; the newest main run does.
           if [ "$SUPERSEDED" = true ]; then exit 0; fi
           test "$BUILD_RESULT" = success
-          # Every run that could deploy first plays a battle in Chrome, Firefox and Safari.
-          test "$PLAYABLE_RESULT" = success
-          # Co-op browser rounds: every run plays them (PRs two battlefields, others Fort Vaux).
-          test "$COOP_RESULT" = success
+          # Nothing deploys unless this source was played in Chrome, Firefox and
+          # Safari and in co-op browser rounds (PRs two battlefields, others Fort
+          # Vaux): here, or in the earlier run of the same source tree.
+          # Only a confirmed build-only deploy goes without: the live tests play it afterwards.
+          if [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_PLAYABLE_RUN" ]; then test "$PLAYABLE_RESULT" = skipped; test "$COOP_RESULT" = skipped
+          else test "$PLAYABLE_RESULT" = success; test "$COOP_RESULT" = success; fi
           # Tests: passed here, or skipped because an earlier run passed this
           # exact source tree, or skipped on purpose by a confirmed Deploy now.
           if [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_RUN" ]; then test "$TEST_RESULT" = skipped
@@ -635,7 +655,7 @@ jobs:
       # a label change) skip what passed here (see "prior").
       - name: Name the source tree that passed
         id: tree
-        if: env.SUPERSEDED != 'true' && (needs.tests.result == 'success' || needs.render.result == 'success')
+        if: env.SUPERSEDED != 'true' && (needs.tests.result == 'success' || needs.render.result == 'success' || needs.playable.result == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
           SUPERSEDED: ${{ needs.prior.outputs.superseded }}
@@ -647,6 +667,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: tested-tree-${{ steps.tree.outputs.tree }}
+          path: tested-tree
+          retention-days: 14
+          overwrite: true
+      - name: Record that this source tree was played in every browser and in co-op
+        if: steps.tree.outcome == 'success' && needs.playable.result == 'success' && needs.coop-browser.result == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: playable-tree-${{ steps.tree.outputs.tree }}
           path: tested-tree
           retention-days: 14
           overwrite: true
@@ -768,7 +796,7 @@ jobs:
         if: steps.context.outputs.publish == 'true'
         run: npm ci
       - name: Type-check the Worker
-        if: steps.context.outputs.publish == 'true'
+        if: steps.context.outputs.publish == 'true' && !(inputs.deploy_now && inputs.skip_tests && inputs.confirm)
         run: npm run check:coop
       # --old-asset-ttl keeps the previous build's files for a day, so a tab
       # opened before this deploy can still load the code it lazily asks for.
