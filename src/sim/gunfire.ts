@@ -81,7 +81,8 @@ export function sightsRestOn(g: Game, p: Soldier, from: V3, dir: V3, reach: numb
   const rewind = seenRewind(g, p),
     past = rewind ? g.hitHistory?.seenBy(p.id, g.tick - rewind) : undefined;
   for (const q of g.players) {
-    if (q === p || q.hp <= 0 || q.tank !== undefined || (p.sidecar !== undefined && q.sidecar === p.sidecar)) continue;
+    // Nobody hits a man in an aeroplane, only the aeroplane (src/missions/).
+    if (q === p || q.hp <= 0 || q.aloft || q.tank !== undefined || (p.sidecar !== undefined && q.sidecar === p.sidecar)) continue;
     const s: HitPose | Soldier | undefined = past ? past[q.id] : q;
     if (!s || (past && !past[q.id]?.alive)) continue;
     for (const centre of hitCentres(s)) first = Math.min(first, raySphere(from, far, centre, hitRadius(s)));
@@ -256,7 +257,7 @@ export function advanceProjectiles(g: Game) {
   // A prone body reaches past its root's cell: widen the search while anyone lies flat.
   let hitReach = 0.38;
   for (const p of g.players)
-    if (p.hp > 0 && p.tank === undefined) {
+    if (p.hp > 0 && p.tank === undefined && !p.aloft) {
       if (p.prone) hitReach = proneRules.reach;
       const key = `${Math.floor(p.x / 4)},${Math.floor(p.z / 4)}`;
       const list = cells.get(key);
@@ -299,7 +300,8 @@ export function advanceProjectiles(g: Game) {
     if (past) {
       for (const q of g.players) {
         const s = past[q.id];
-        if (q.id === shot.actor || q.hp <= 0 || q.tank !== undefined || !s?.alive || (crew !== undefined && q.sidecar === crew)) continue;
+        if (q.id === shot.actor || q.hp <= 0 || q.aloft || q.tank !== undefined || !s?.alive || (crew !== undefined && q.sidecar === crew))
+          continue;
         for (const centre of hitCentres(s)) {
           const t = raySphere(from, to, centre, hitRadius(s));
           if (t < nearest) {

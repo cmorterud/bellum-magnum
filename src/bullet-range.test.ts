@@ -5,6 +5,7 @@ import { FxQuads } from "./engine/render/fx-quads";
 import { equipLoadout, switchWeapon } from "./loadouts";
 import { testYard } from "./map";
 import { Game } from "./simulation";
+import { flandersSkyMap } from "./flight-map";
 import { spentRound, projectileRange } from "./combat-rules";
 import { botSettingsFor, botLongRange, botReach, botEngagementCap } from "./bot-settings";
 import { WorldCollision } from "./collision-world";
@@ -71,6 +72,8 @@ it("drops a round once it leaves the battlefield or climbs above anything it cou
   expect(spentRound(map, { x: 0, y: 130, z: 0, vy: 50 })).toBe(true);
   // A round falling back through that height is still live.
   expect(spentRound(map, { x: 0, y: 130, z: 0, vy: -50 })).toBe(false);
+  // Aeroplanes fight far above that over Flanders.
+  expect(spentRound(flandersSkyMap, { x: 0, y: 400, z: 0, vy: 50 })).toBe(false);
 });
 
 it("keeps bots firing only within their own engagement range, not the round's reach", () => {

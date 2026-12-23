@@ -3,7 +3,7 @@
 // game it is an empty sky; the country underneath is src/flight/land.ts.
 import type { MapDefinition } from "./map";
 import { lazyMap } from "./lazy-map";
-import { aerodrome, landSize } from "./flight/land";
+import { aerodrome, airspace, landSize } from "./flight/land";
 
 export const flandersSkyMap: MapDefinition = lazyMap({ id: "flanders-sky", name: "The air over Flanders" }, function* () {
   yield "sky";
@@ -20,7 +20,7 @@ export const flandersSkyMap: MapDefinition = lazyMap({ id: "flanders-sky", name:
     gas: false,
     flamethrower: false,
     scoring: "eliminations",
-    sky: { floor: -400, fallLimit: -390, spawnAreas: { blue: area, red: area } },
+    sky: { floor: -400, fallLimit: -390, ceiling: airspace.ceiling + 150, spawnAreas: { blue: area, red: area } },
     spawn: { blue: { x: aerodrome.x, z: aerodrome.z }, red: { x: aerodrome.x, z: aerodrome.z } },
     sectors: [],
     boxes: [],

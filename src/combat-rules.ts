@@ -57,12 +57,17 @@ export const projectileSpeed = weaponProfiles.rifle.projectileSpeed;
 // and all, is about 444 m; Spring Offensive's about 380 m). Rounds that leave
 // the battlefield are dropped sooner.
 export const projectileRange = 450;
-// A round climbing this high above the battlefield can strike nothing more.
+// A round climbing this high above the battlefield can strike nothing more,
+// but on a field where aeroplanes fight (sky.ceiling).
 export const projectileCeiling = 120;
 // A round past the battlefield's edge, or climbing above anything it could
 // strike, flies on unseen; drop it so long reach costs nothing there.
 export function spentRound(map: MapDefinition, shot: { x: number; y: number; z: number; vy: number }) {
-  return Math.abs(shot.x) > map.width / 2 + 2 || Math.abs(shot.z) > map.depth / 2 + 2 || (shot.y > projectileCeiling && shot.vy >= 0);
+  return (
+    Math.abs(shot.x) > map.width / 2 + 2 ||
+    Math.abs(shot.z) > map.depth / 2 + 2 ||
+    (shot.y > (map.sky?.ceiling ?? projectileCeiling) && shot.vy >= 0)
+  );
 }
 export const rifleHeight = (map: MapDefinition, p?: Soldier) => Math.max(0.3, (map.terrain ? 1.65 : 1.45) - stanceDrop(p));
 // Where a bot looks for and aims at an enemy. A raised periscope rifle shows
