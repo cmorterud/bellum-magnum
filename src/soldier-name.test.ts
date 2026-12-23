@@ -84,13 +84,13 @@ describe("the name on paper", () => {
       expect(s.own).toBe(true);
       expect(s.unit).toBe(lives[0].unit);
     }
-    expect(deployNotice(lives[1])).toContain("BACK TO THE LINE");
-    expect(casualtyNote({ ...lives[0], fate: { kind: "killed", place: "flag B" } }, map)).toContain("Carried back");
+    expect(deployNotice(lives[1])).toContain("YOU'RE BACK<");
+    expect(casualtyNote(lives[0])).toContain("J. Hartley, ");
   });
   it("still draws a fresh man per life without a name", () => {
     const a = soldierIdentity(map, "blue", 77, 0),
       b = soldierIdentity(map, "blue", 77, 1);
     expect(a.own).toBeUndefined();
-    expect(deployNotice(b)).toContain("REPLACEMENT");
+    expect(deployNotice(b)).toContain("YOU'RE BACK AS");
   });
 });

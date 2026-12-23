@@ -150,7 +150,7 @@ try {
         width = Math.round((height * w) / (d + 10));
       await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
       await send("Page.navigate", { url: base + "?" + query });
-      await until(`/^(Begin|Fall in)/.test(document.querySelector('#primary')?.textContent.trim())`);
+      await until(`/^(Play|Start training)/.test(document.querySelector('#primary')?.textContent.trim())`);
       await evaluate(`document.querySelector('#primary').click()`);
       await until(`window.sectorRenderReview?.state().frames>=2`);
       await evaluate(

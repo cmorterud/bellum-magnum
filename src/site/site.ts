@@ -115,7 +115,7 @@ export function startSite(params: URLSearchParams) {
     returning: record.battles > 0 || saveStore.get(saveKeys.loadout) !== null,
     deploy() {
       const c = choices.now;
-      site.play(deployQuery(c, params), coverCard("Deploying to", c.field, c.mode, c.side, c.size));
+      site.play(deployQuery(c, params), coverCard("Now loading", c.field, c.mode, c.side, c.size));
     },
     play(query, card) {
       if (touchVisit.notice) {

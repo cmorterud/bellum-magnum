@@ -151,7 +151,7 @@ export function showTrainingDebrief(session: TrainingSession) {
       <button id="training-debrief-replay" class="secondary">Replay final exercise</button>
       <button id="training-debrief-practice" class="secondary">Free Practice</button>
     </div>
-    <details class="training-settings"><summary>Choose a battlefield</summary>${battlefieldChoices()}</details>
+    <details class="training-settings"><summary>Pick a map</summary>${battlefieldChoices()}</details>
   </section>`;
   overlay.classList.remove("hidden");
   el("training-debrief-title").focus();

@@ -149,6 +149,6 @@ function judge(g: Game, m: MissionState, seconds: number) {
   const aboard = party.filter((p) => p.hp > 0 && m.out[p.id] === undefined);
   if (aboard.some((p) => standing(p) || canStandAgain(g, p))) return;
   // Those who got away wait for nobody who can't be reached any more.
-  if (Object.keys(m.out).length) finish(g, m, "won", "Not everyone came back");
+  if (Object.keys(m.out).length) finish(g, m, "won", "You did it, but not everyone made it");
   else finish(g, m, "failed", party.length > 1 ? "Everyone is down" : "You were killed");
 }

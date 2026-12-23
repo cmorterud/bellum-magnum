@@ -664,9 +664,9 @@ export const basicBeats: readonly BasicBeat[] = [
     act: 4,
     glasses: true,
     line: "There's a machine gun in that house. Have a look.",
-    label: "Raise your field glasses",
+    label: "Raise your binoculars",
     keys: [key("glasses")],
-    hint: "Press {glasses} to look through the glasses. Press it again to lower them.",
+    hint: "Press {glasses} to look through the binoculars. Press it again to put them away.",
     marker: () => ({ at: { ...house, y: 0 }, label: "The house", height: 5 }),
     enter: (b, g) => b.clearReds(g),
     tick(b, _, input) {
@@ -685,7 +685,7 @@ export const basicBeats: readonly BasicBeat[] = [
       g.artillery.missions.some((m) => m.actor === 0) ? "On its way. Watch where it bursts." : "One round first, to find the range.",
     label: (_, g) => (g.artillery.missions.some((m) => m.actor === 0) ? "Watch the house" : "Call one shell on the house"),
     keys: (_, g) => (me(g).command.observing ? [key("fire")] : [key("glasses"), key("fire")]),
-    hint: "With the glasses up, put the cross on the house and left-click.",
+    hint: "With the binoculars up, put the cross on the house and left-click.",
     marker: (_, g) => (me(g).command.observing ? undefined : { at: { ...house, y: 0 }, label: "The house", height: 5 }),
     enter: (_, g) => giveGuns(g),
     tick(b, g, _, events) {
@@ -714,7 +714,7 @@ export const basicBeats: readonly BasicBeat[] = [
     glasses: true,
     rest: 70,
     line: (b) => (b.flag ? "Shot out! Watch this." : "Same mark. Now give them the whole battery."),
-    label: (b) => (b.flag ? "Watch the house" : "Fire for effect"),
+    label: (b) => (b.flag ? "Watch the house" : "Fire all guns"),
     keys: (_, g) => (me(g).command.observing ? [key("aim")] : [key("glasses"), key("aim")]),
     hint: "Glasses up, cross on the house, then right-click for all the guns at once.",
     marker: (_, g) => (me(g).command.observing ? undefined : { at: { ...house, y: 0 }, label: "The house", height: 5 }),
@@ -752,7 +752,7 @@ export const basicBeats: readonly BasicBeat[] = [
         : b.age(g) < 60
           ? "Counter-fire! Get down!"
           : "Man down on the road! Get to him!",
-    label: (_, g) => (dist(me(g), casualty) < 2.2 ? "Hold to bandage him" : "Run to the wounded man"),
+    label: (_, g) => (dist(me(g), casualty) < 2.2 ? "Hold to help him" : "Run to the wounded man"),
     keys: (_, g) => (dist(me(g), casualty) < 2.2 ? [key("interact", true)] : [key("sprint", true), key("forward", true)]),
     hint: "Stand over him, stay still and hold {interact} until the bandage is on.",
     marker: (_, g) => ({ at: g.players[casualtyId], label: "Wounded", height: 1.3 }),

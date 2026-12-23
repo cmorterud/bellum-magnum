@@ -45,7 +45,7 @@ describe("ranging fire", () => {
     expect(miss(g)).toBeLessThanOrEqual(rangingRules.error + 0.01);
     expect(g.artillery.readyAt.blue).toBe(ready);
     expect(g.events.find((e) => e.type === "artilleryCall")).toMatchObject({ ranging: true });
-    expect(artilleryTargetReason(g, p, ranging)).toBe("Ranging round in the air");
+    expect(artilleryTargetReason(g, p, ranging)).toBe("Test shot is on its way");
     land(g);
     expect(g.artillery.missions).toHaveLength(0);
     expect(g.artillery.spotting?.blue?.burst).toBeDefined();
@@ -77,7 +77,7 @@ describe("ranging fire", () => {
       land(g);
     }
     expect(rangingLeft(g, "blue")).toBe(0);
-    expect(artilleryTargetReason(g, p, ranging)).toBe("No ranging rounds left: fire for effect");
+    expect(artilleryTargetReason(g, p, ranging)).toBe("No test shots left: fire all guns");
     expect(layUncertainty(g, "blue", mark)).toBeLessThan(rangingRules.error / 2);
     expect(requestArtillery(g, p, mark)).toBe(true);
     const m = g.artillery.missions[0];
@@ -104,7 +104,7 @@ describe("ranging fire", () => {
     const far = { x: 40, z: 0 };
     expect(artilleryTargetReason(g, p, far)).toBeNull();
     expect(artilleryTargetReason(g, p, { ...far, area: true })).toContain("70 m");
-    expect(artilleryTargetReason(g, p, { ...far, area: true, ranging: true })).toBe("Range from the field glasses");
+    expect(artilleryTargetReason(g, p, { ...far, area: true, ranging: true })).toBe("Use the binoculars for a test shot");
   });
   it("gives a bot's call a ranging round ahead of its salvo, without the bot ranging", () => {
     const g = scene(),

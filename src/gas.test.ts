@@ -85,7 +85,7 @@ it("fires gas shells as an alternate artillery strike on the shared artillery co
   g.tick = artilleryRules.initialDelay;
   const target = { x: 10, z: 0, area: true as const };
   // The same rules as a fire mission, plus no gas onto a deployment.
-  expect(gasStrikeReason(g, human, { x: -60, z: 0, area: true })).toBe("Too close to a deployment area");
+  expect(gasStrikeReason(g, human, { x: -60, z: 0, area: true })).toBe("Too close to a spawn");
   expect(gasStrikeReason(g, human, { x: 80, z: 0, area: true })).toBe("Mark ground 15–70 m away");
   const call = run(g, 1, { gasStrike: target }).find((e) => e.type === "gasStrike");
   expect(call).toMatchObject({ phase: "call", actor: 0 });

@@ -16,9 +16,9 @@ export function mapCalls(map: MapDefinition): MapCall[] {
 // The call's name on the map and the glasses.
 export function mapCallName(map: MapDefinition, call: MapCall) {
   return call === "sos"
-    ? "SOS BARRAGE"
+    ? "HELP: SHELL OUR FRONT"
     : call === "lift"
-      ? "LIFTING BARRAGE"
+      ? "MOVING BARRAGE"
       : call === "flare"
         ? "FLARE"
         : call === "gas"
@@ -121,7 +121,7 @@ export class ArtilleryMap {
     const verb =
       this.mode === "flare" ? "SEND A FLARE" : this.mode === "shell" ? "FIRE" : `FIRE ${mapCallName(this.game().map, this.mode)}`;
     // Cancel has its own button below; this row says how to fire.
-    const parts: Node[] = [cap(clickName()), text(` A SECTOR TO ${verb}`)];
+    const parts: Node[] = [cap(clickName()), text(` A SQUARE TO ${verb}`)];
     const modes = this.modes(),
       next = modes[(modes.indexOf(this.mode) + 1) % modes.length];
     if (modes.length > 1) parts.push(text("   "), cap(callName()), text(` ${mapCallName(this.game().map, next)} INSTEAD`));
@@ -150,28 +150,28 @@ export class ArtilleryMap {
       flare = this.mode === "flare",
       gas = this.mode === "gas";
     this.heading.textContent = !artillery
-      ? "FORT VAUX · FLOOR PLAN"
+      ? "MAP"
       : flare
-        ? "FLARE · CHOOSE A SECTOR"
+        ? "FLARE · PICK A SQUARE"
         : this.mode !== "shell"
-          ? `${mapCallName(g.map, this.mode)} · CHOOSE A SECTOR`
-          : "ARTILLERY · CHOOSE A SECTOR";
+          ? `${mapCallName(g.map, this.mode)} · PICK A SQUARE`
+          : "ARTILLERY · PICK A SQUARE";
     this.exerciseIntro = false;
     this.intro.textContent = !artillery
-      ? "Barracks, service gallery, cistern, breached court and east casemate. Battle continues."
+      ? "The battle goes on while you look."
       : flare
-        ? `Lights about ${flareRules.radius} m of ground for ${flareRules.burnTicks / 30} seconds. Its own cooldown. Battle continues.`
+        ? `Lights up the ground for ${flareRules.burnTicks / 30} seconds.`
         : gas
-          ? `${gasStrikeRules.shells} shells over the same ground as a fire mission, each leaving a low cloud about ${gasStrikeRules.radius * 2} m across for ${gasStrikeRules.lifetime / 30} seconds, drifting slowly along the front. It harms anyone unmasked, your own side too. Uses the artillery cooldown. Battle continues.`
+          ? `Leaves gas for ${gasStrikeRules.lifetime / 30} seconds. It hurts anyone without a mask, your side too.`
           : this.mode === "sos"
-            ? `Your red SOS light: the guns box no man's land in front of your line, on the stretch you stand behind, for ${firePlanRules.sos.seconds} seconds. Click anywhere to fire it. Uses the artillery cooldown. Battle continues.`
+            ? `Shells land in front of your trench for ${firePlanRules.sos.seconds} seconds. Click anywhere to call them.`
             : this.mode === "lift"
-              ? `A barrage that starts on the line you pick and walks toward the enemy ${firePlanRules.lift.liftMetres} m every ${firePlanRules.lift.liftTicks / 30} seconds, ${firePlanRules.lift.lifts} lifts. Your side's soldiers follow ${firePlanRules.lift.followGap} m behind it. Uses the artillery cooldown. Battle continues.`
+              ? `Shells start where you pick and move toward the enemy. Follow ${firePlanRules.lift.followGap} m behind them.`
               : this.mode === "shrapnel"
-                ? "Shells burst in the air over the sector: deadly to men in the open, little to men under cover, and no craters. Uses the artillery cooldown. Battle continues."
+                ? "Bursts in the air. Kills men in the open, not men under cover."
                 : this.mode === "smoke"
-                  ? `${artilleryRules.shellCount} smoke shells lay a screen across the sector for ${smokeShellRules.lifetime / 30} seconds. They harm no one. Uses the artillery cooldown. Battle continues.`
-                  : "Broad coordinates, imperfect fire. Battle continues.";
+                  ? `Smoke hides your side for ${smokeShellRules.lifetime / 30} seconds. It hurts no one.`
+                  : "Shells land in and around the square you pick.";
     const modes = this.modes(),
       next = modes[(modes.indexOf(this.mode) + 1) % modes.length];
     this.modeButton.hidden = modes.length < 2;
@@ -353,8 +353,8 @@ export class ArtilleryMap {
         const intro = !exerciseMode
           ? `Switch to ${shells} with F or the button below.`
           : exercise.gridExercise
-            ? `Find grid ${exerciseSector}. The letter is the column and the number is the row.`
-            : `Click highlighted sector ${exerciseSector} to fire.`;
+            ? `Find square ${exerciseSector}. The letter is the column and the number is the row.`
+            : `Click highlighted square ${exerciseSector} to fire.`;
         if (this.intro.textContent !== intro) this.intro.textContent = intro;
         this.exerciseIntro = true;
       } else if (this.exerciseIntro) this.describe();
@@ -366,12 +366,12 @@ export class ArtilleryMap {
         b.title =
           reason ??
           (this.mode === "flare"
-            ? "Send a flare over this sector"
+            ? "Send a flare here"
             : this.mode === "gas"
-              ? "Fire gas shells into this sector"
+              ? "Fire gas shells here"
               : this.mode === "shell"
-                ? "Request broad sector"
-                : `Fire ${mapCallName(g.map, this.mode).toLowerCase()} into this sector`);
+                ? "Fire here"
+                : `Fire ${mapCallName(g.map, this.mode).toLowerCase()} here`);
         b.classList.toggle("selected", sectors[i].name === selected.name);
         b.classList.toggle("exercise-sector", exerciseMode && !exercise?.gridExercise && sectors[i].name === exerciseSector);
       });
@@ -384,7 +384,7 @@ export class ArtilleryMap {
         ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : "CLICK TO SEND A FLARE"} · light in ${flareRules.flightTicks / 30}s`
         : gas
           ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `CLICK TO FIRE ${gasAgent(g.map).shells}`} · cloud in ${gasStrikeRules.flightTicks / 30}s`
-          : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : this.mode === "shell" ? "CLICK TO FIRE" : `CLICK TO FIRE ${mapCallName(g.map, this.mode)}`} · shells in ${artilleryRules.warning / 30}s · ${error === mapCallRules.blind ? "BLIND" : "OBSERVED"} ±${error}m drift + shell scatter`;
+          : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : this.mode === "shell" ? "CLICK TO FIRE" : `CLICK TO FIRE ${mapCallName(g.map, this.mode)}`} · shells in ${artilleryRules.warning / 30}s · ${error === mapCallRules.blind ? "rough aim" : "good aim"}, ±${error}m`;
       this.status.classList.toggle("can-fire", !reason);
       // The circle the shells (or the gas, or the flare's light) will cover.
       const area = playArea(g.map);

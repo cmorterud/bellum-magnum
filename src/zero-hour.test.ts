@@ -250,9 +250,8 @@ describe("zero hour", () => {
     const notices = new OffensiveNotices();
     notices.tick(g, 0);
     // Soldier 0 is Blue, the defender here.
-    expect(notices.text(0)).toMatch(/^BOMBARDMENT · TAKE COVER · THE GUNS LIFT IN 0:25$/);
-    expect(offensiveBrief(springOffensiveMap)).toMatch(/creeping barrage/);
-    expect(offensiveBrief(gallipoliMap)).toMatch(/no creeping barrage/);
+    expect(notices.text(0)).toMatch(/^TAKE COVER · SHELLING ENDS IN 0:25$/);
+    expect(offensiveBrief(springOffensiveMap)[1]).toMatch(/until the shelling stops/);
   });
 
   it("gets the attack across: bots follow the barrage onto the first line", () => {

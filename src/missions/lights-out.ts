@@ -132,11 +132,9 @@ const goal = (m: MissionState, id: string) => m.goals.find((q) => q.id === id);
 export const alarmed = (m: MissionState) => m.tally.alarm !== undefined;
 
 function orders(m: MissionState) {
-  const left = [!goal(m, "line")!.done && "cut the telephone line", !goal(m, "plans")!.done && "take the plans"]
-    .filter(Boolean)
-    .join(" and ");
-  const next = left ? `${left[0].toUpperCase()}${left.slice(1)}` : "Get back to your sap";
-  return alarmed(m) ? `The alarm is up. ${next}${left ? ", then run for home" : " as fast as you can"}` : `${next}, and don't be seen`;
+  const left = [!goal(m, "line")!.done && "cut the phone line", !goal(m, "plans")!.done && "steal the plans"].filter(Boolean).join(" and ");
+  const next = left ? `${left[0].toUpperCase()}${left.slice(1)}` : "Get back to your trench";
+  return alarmed(m) ? `They know you're here! ${next}${left ? ", then run home" : ", fast"}` : `${next}. Don't be seen`;
 }
 
 // Comrades found dead this match; the simulation's own.
@@ -199,7 +197,7 @@ function homeward(g: Game, m: MissionState) {
   const party = players(g).filter((p) => p.hp > 0);
   if (!party.length || !party.every((p) => dist(p, home) < lightsOutRules.home && !p.downed)) return;
   for (const p of party) m.out[p.id] = g.tick;
-  finish(g, m, "won", alarmed(m) ? "Home, with half the German line awake" : "Nobody knew you had been", 6);
+  finish(g, m, "won", alarmed(m) ? "You got home, but they saw you" : "Nobody saw you", 6);
 }
 
 export const lightsOut: MissionScript = {
@@ -208,12 +206,12 @@ export const lightsOut: MissionScript = {
     m.stage = "out";
     for (const p of players(g)) p.y = groundHeight(p.x, p.z, g.map);
     m.goals = [
-      job(g, "line", "Telephone line", "CUT THE LINE", line, lightsOutRules.lineTicks, "THE LINE IS DEAD · HELP WILL COME SLOWLY"),
-      job(g, "plans", "Plans", "TAKE THE PLANS", dugout, lightsOutRules.plansTicks, "YOU HAVE THE PLANS"),
-      { ...job(g, "home", "Your sap", "", sap, 1, ""), mark: "HOME", place: true, open: false },
+      job(g, "line", "Phone line", "CUT THE LINE", line, lightsOutRules.lineTicks, "PHONE LINE CUT · THEIR HELP COMES SLOWLY"),
+      job(g, "plans", "Plans", "STEAL THE PLANS", dugout, lightsOutRules.plansTicks, "YOU HAVE THE PLANS"),
+      { ...job(g, "home", "Your trench", "", sap, 1, ""), mark: "HOME", place: true, open: false },
     ];
     m.goals[0].mark = "CUT";
-    m.orders = `Get through the wire. ${orders(m)}`;
+    m.orders = `Cut through the wire. ${orders(m)}`;
     found.set(m, new Set());
     for (const beat of beats.slice(0, onDifficulty(g, lightsOutRules.sentries))) {
       const route = beat.map((s) => at(g, s));

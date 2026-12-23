@@ -18,45 +18,44 @@ export interface MissionBrief {
 export const missionBriefs: Record<MissionId, MissionBrief> = {
   airship: {
     name: "Burn the Airship",
-    line: "Board a Zeppelin, set three charges and jump before she burns.",
+    line: "Plant 3 bombs on a Zeppelin. Jump before it burns.",
     intention:
-      "You have come down on the stern of a German naval airship. Set a charge at her aft engines, her bomb bay and her forward engines, in any order you like, then get off her.",
+      "You start on the tail of a German airship. Plant bombs at the back engines, the bomb bay and the front engines, in any order.",
     method:
-      "Each charge has to be guarded until its clockwork catches: leave it alone with the crew and they pull it out. The last one sets her alight from the far end. Run ahead of the fire to the end of the top walk and jump.",
-    veteran: "On Veteran, every shot you fire among the gas cells lets gas out, and she burns faster for it.",
+      "Guard each bomb until its timer ends, or the crew removes it. The last bomb starts the fire. Run to the end of the top deck and jump.",
+    veteran: "On Hard, shots inside the airship let gas out, and it burns faster.",
     players: "1 to 4 players",
-    won: "The crews who saw it from the ground counted the parachutes.",
+    won: "Every parachute was seen from the ground.",
   },
   "lights-out": {
     name: "Lights Out",
-    line: "Cross no man's land in the dark, steal the plans and be gone before anyone knows.",
+    line: "Sneak in at night. Steal the plans. Get out.",
     intention:
-      "It is night at Ypres. Go over from your sap, get through the German wire, cut their telephone line and take the plans from the dugout off the support trench, in either order, then bring them home. With the line dead, help comes slowly.",
+      "Cut through the German wire. Then cut their phone line and steal the plans from the dugout, in either order. Bring the plans home. With the phone line cut, their help comes slowly.",
     method:
-      "Sentries see badly in the dark and hear well. Stay low, stay out of the lamplight, and cut the wire where nobody is looking: every man carries cutters. From behind, the knife makes no noise. A shot, or a body found, wakes them all.",
-    veteran: "On Veteran, the alarm ends it: nobody may ever raise it.",
+      "Guards see badly in the dark but hear well. Stay low and stay out of the light. A knife from behind is silent. A gunshot, or a body they find, wakes them all.",
+    veteran: "On Hard, you lose if the alarm goes off.",
     players: "1 to 4 players",
-    won: "The plans were at headquarters before breakfast.",
+    won: "The plans were on the general's desk before breakfast.",
   },
   "eye-in-the-sky": {
     name: "Eye in the Sky",
-    line: "One of you flies with a machine gun and bombs. The rest fetch two downed airmen from between the lines.",
+    line: "One flies. The rest rescue two pilots.",
     intention:
-      "Two of our airmen are down between the lines, one of them stuck in his machine. One of you goes up in the observer's seat of a two-seater with a Lewis gun and eight bombs. The others go out on foot, cut him loose, carry him in and go back for the other.",
+      "Two airmen have crashed in no man's land. One of you guards from a plane, with a machine gun and 8 bombs. The others run out, cut the pilot free, carry him back, then fetch the second man.",
     method:
-      "Whoever has a man on his back is slow and has only a pistol, so he lives by the gun overhead. Up there, watch for machine guns shooting at you, and mind where you drop your bombs: they don't know friend from enemy. The seats change hands each time you go. Alone, you fly and one of our men makes the run.",
-    veteran: "On Veteran, a German scout comes for the aeroplane.",
+      "Whoever carries a man is slow and has only a pistol, so protect them from the plane. Your bombs can hurt friends too. You swap jobs each time you play. Alone, you fly and a bot does the running.",
+    veteran: "On Hard, a German fighter attacks your plane.",
     players: "1 to 4 players",
     won: "Both were back in the air by the summer.",
   },
   "dawn-patrol": {
     name: "Dawn Patrol",
-    line: "Two of you in one Bristol Fighter: a pilot, and a gunner in the back. Burn three balloons, bomb a train and get home.",
-    intention:
-      "Take off at first light and cross the lines. Three balloons are watching for the enemy's guns: burn them. Then bomb the ammunition train at the railhead, and bring the machine home to the aerodrome.",
+    line: "One flies, one shoots. Burn 3 balloons and bomb a train.",
+    intention: "Take off and shoot down 3 enemy balloons. Then bomb the train. Then fly home and land.",
     method:
-      "The pilot flies where he looks, opens the throttle with W and shuts it with S, and has a gun that fires straight ahead. The gunner stands behind him with a Lewis gun: he keeps the scouts off the tail, drops the bombs and plugs the petrol tank when it is hit. Aim ahead of a machine that is crossing you. Alone, you fly and a gunner of ours sits behind you, and you can change seats with him: 1 is the stick, 2 is the rear gun.",
-    veteran: "On Veteran there are more scouts, and one spare machine.",
+      "The plane goes where the pilot looks. W is faster, S is slower. The gunner shoots enemy planes, drops the bombs and fixes fuel leaks. Aim ahead of a moving plane. Alone, a bot takes the other seat. Press 1 to fly or 2 for the rear gun.",
+    veteran: "On Hard there are more enemy fighters, and only one spare plane.",
     players: "1 or 2 players",
     won: "The balloons were not up again for a week.",
   },
@@ -64,7 +63,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
 
 export type Level = "recruit" | "regular" | "veteran";
 export const levels: readonly Level[] = ["recruit", "regular", "veteran"];
-export const levelNames: Record<Level, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
+export const levelNames: Record<Level, string> = { recruit: "Easy", regular: "Normal", veteran: "Hard" };
 /** The best time at each level, in seconds; a level never beaten has none. */
 export type MissionRecord = Partial<Record<Level, number>>;
 type Store = Pick<typeof saveStore, "getItem" | "setItem">;
@@ -108,5 +107,5 @@ export function starsHTML(record: MissionRecord | undefined, now?: Level) {
 /** The orders in the briefing. */
 export const missionOrders = (id: MissionId) => {
   const b = missionBriefs[id];
-  return `<p>${b.intention}</p><p>${b.method}</p><p>Nobody comes up behind you: a downed player waits for a friend to bandage them, and anyone who bleeds out is back once the next job is done. With nobody left standing you can drag yourself up, a few times in a mission; after that, everyone down means starting again. ${b.veteran}</p>`;
+  return `<p>${b.intention}</p><p>${b.method}</p><p>If you go down, a friend can save you. If nobody does, you come back when the next job is done. If everyone is down, you can get up by yourself, a few times in a mission; after that, everyone down means starting again. ${b.veteran}</p>`;
 };

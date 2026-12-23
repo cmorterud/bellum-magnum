@@ -10,16 +10,16 @@ import type { Game } from "../simulation";
 
 export const plateBar = (p: Soldier) =>
   armoured(p)
-    ? `<small>STEEL PLATE</small><div class="bar plate-bar"><i style="width:${Math.min(100, (p.plate! / ironRules.plate) * 100)}%"></i></div>`
+    ? `<small>ARMOUR</small><div class="bar plate-bar"><i style="width:${Math.min(100, (p.plate! / ironRules.plate) * 100)}%"></i></div>`
     : "";
 
 export function ironNotice(g: Pick<Game, "localPlayer" | "localPlayerId">, e: Event): string | undefined {
   if (e.type !== "iron" || e.phase === "hit" || !g.localPlayer) return;
   const own = e.team === g.localPlayer.team;
-  if (e.actor === g.localPlayerId) return e.phase === "broken" ? "YOUR PLATE IS GONE" : undefined;
-  if (e.phase === "up") return own ? "IRON TROOPER ON YOUR SIDE" : "ENEMY IRON TROOPER · GRENADES, FLAME, OR A BLADE IN THE BACK";
-  if (own) return "YOUR SIDE'S IRON TROOPER HAS FALLEN";
-  return e.phase === "broken" ? "HIS PLATE IS GONE · FINISH HIM" : "ENEMY IRON TROOPER DOWN";
+  if (e.actor === g.localPlayerId) return e.phase === "broken" ? "YOUR ARMOUR IS GONE" : undefined;
+  if (e.phase === "up") return own ? "ARMOURED SOLDIER ON YOUR SIDE" : "ARMOURED ENEMY · USE GRENADES";
+  if (own) return "YOUR ARMOURED SOLDIER DIED";
+  return e.phase === "broken" ? "HIS ARMOUR IS GONE · FINISH HIM" : "ARMOURED ENEMY DEAD";
 }
 
 const stride = 1.15;

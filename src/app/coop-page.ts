@@ -107,7 +107,7 @@ export function openCoopSetup(mapId: string, side: "blue" | "red", message: stri
   else next.set("mode", mode);
   if (versus) next.set("versus", "1");
   else next.delete("versus");
-  leaveFor(next, "Joining your squad at", true);
+  leaveFor(next, "Joining your friends at", true);
 }
 // Another battlefield is another page (this file's state is one battle's).
 // The loading cover goes up first and the next page raises it again at once,
@@ -128,13 +128,13 @@ export function showCoopDebrief() {
   const told = game.mission && missionReturn(game);
   const score = `${ownThenEnemy(game)
     .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
-    .join(" / ")}`;
+    .join(", ")}`;
   // The muster leads, so who's ready and what's next read first; the
   // round's returns and scoreboard follow.
   page.menu(
     told?.title ?? (game.hold ? holdHeadline(game) : result),
-    told?.subtitle ?? `Operation complete · ${game.hold ? holdSummary(game) : score}`,
-    told ? "Ready to go again" : "Ready for rematch",
+    told?.subtitle ?? (game.hold ? holdSummary(game) : score),
+    "Ready to play again",
     () => {},
     musterHTML("coop-rematch-status") +
       (told?.html ?? holdRunReport()) +
@@ -144,9 +144,9 @@ export function showCoopDebrief() {
       (lives.length ? casualtyReturn(game, lives) : "") +
       table(),
   );
-  addLoadoutChoice(chosenLoadout, "Choose your kit for the next round");
+  addLoadoutChoice(chosenLoadout, "Pick your class for the next battle");
   el("coop-muster").after(el("kit-slot"));
-  el("coop-rematch-status").textContent = "Waiting for the rematch lobby…";
+  el("coop-rematch-status").textContent = "Waiting for the lobby…";
   (el("primary") as HTMLButtonElement).disabled = true;
   bindMuster();
 }

@@ -297,7 +297,7 @@ export function explode(g: Game, at: V3, actor: number, team: Team | null, profi
           ? profile.kind === "artillery-ambient"
             ? "Ambient artillery"
             : profile.kind === "artillery-boundary"
-              ? "Left the battlefield"
+              ? "Left the map"
               : "Artillery strike"
           : profile.kind === "tank-shell"
             ? "Tank gun"

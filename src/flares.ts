@@ -87,12 +87,12 @@ export function flareLight(g: Lit, p: Vec): number {
 }
 
 export function flareTargetReason(g: Game, p: Soldier, target: Vec & { area?: boolean }): string | null {
-  if (!g.map.night || g.phase !== "playing") return "No flares on this battlefield";
+  if (!g.map.night || g.phase !== "playing") return "No flares on this map";
   if (teamHasHuman(g, p) && !g.humanPlayerIds.includes(p.id)) return "Flares are reserved for your team's human player";
-  if (p.hp <= 0) return "Redeploy before calling a flare";
-  if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return "Choose a target";
+  if (p.hp <= 0) return "Wait until you are back";
+  if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return "Pick a target";
   const area = playArea(g.map);
-  if (Math.abs(target.x) > area.width / 2 || Math.abs(target.z) > area.depth / 2) return "Choose a sector on the map";
+  if (Math.abs(target.x) > area.width / 2 || Math.abs(target.z) > area.depth / 2) return "Pick a square on the map";
   if (g.tick < g.flares.readyAt[p.team]) return "Flare pistol is reloading";
   return null;
 }

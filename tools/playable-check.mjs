@@ -172,9 +172,9 @@ async function play(engineName, mapId) {
       // A browser that kept the mouse at the click (Safari, a page without focus)
       // gets one button on the loading screen once the battle is ready.
       if (!last?.started) {
-        const go = page.getByRole("button", { name: /Go over the top/i });
+        const go = page.locator(".cover-go");
         if (await go.isEnabled({ timeout: 1000 }).catch(() => false)) {
-          log.push("clicked Go over the top");
+          log.push("clicked Play");
           await go.click({ timeout: 5000 }).catch(() => {});
         }
       }

@@ -517,12 +517,12 @@ function toTrain(g: Game, m: MissionState) {
   goal(m, "train").open = true;
   m.air!.bombs = R.bombs;
   m.air!.rounds = Math.max(m.air!.rounds, 400);
-  m.orders = "The guns down there live off an ammunition train at the railhead. Fly along it, and drop your bombs";
+  m.orders = "Bomb the train. Fly along it and drop your bombs";
   open(g, m, "train");
 }
 function toHome(g: Game, m: MissionState) {
   goal(m, "home").open = true;
-  m.orders = "Home. Cross the lines, shut the throttle and set her down on the aerodrome";
+  m.orders = "Fly home and land on the big green field";
   m.air!.rounds = Math.max(m.air!.rounds, 300);
   open(g, m, "home");
   callScouts(g, m, 1, "triplane");
@@ -584,7 +584,7 @@ export const dawnPatrol: MissionScript = {
       { ...place("train", "Ammunition train", railhead, false), said: "THE TRAIN IS GOING UP · TURN FOR HOME" },
       place("home", "Home", aerodrome, false),
     ];
-    m.orders = "Open her up, let her run, and lift her off the grass";
+    m.orders = "Speed up, then look up to take off";
     Object.assign(m.tally, { planes: 1, score: 0, kills: 0, steady: 0, archieAt: 0 });
     m.air = {
       pilot: -1,
@@ -628,7 +628,7 @@ export const dawnPatrol: MissionScript = {
       } else own.at = g.tick;
       if ((t.wreck && g.tick - t.lostAt > 75) || g.tick - t.lostAt > 200) {
         delete t.wreck;
-        if (a.spares <= 0) finish(g, m, "failed", "There are no more machines");
+        if (a.spares <= 0) finish(g, m, "failed", "You have no planes left");
         else {
           a.spares--;
           fresh(g, m, m.stage === "takeoff");
@@ -667,16 +667,16 @@ export const dawnPatrol: MissionScript = {
     m.clock = "FUEL";
     m.deadline ??= g.tick + onDifficulty(g, R.fuelSeconds) * 30;
     if (a.swap && g.tick - a.swap.at > R.swapTicks) a.swap = undefined;
-    if (g.tick >= m.deadline) return finish(g, m, "failed", "The petrol ran out");
+    if (g.tick >= m.deadline) return finish(g, m, "failed", "You ran out of fuel");
     if (m.stage === "takeoff" && !a.ground && own.y > landHeight(own.x, own.z) + 25) {
       goal(m, "balloons").open = true;
-      m.orders = "Three balloons watch our lines for the enemy's guns. Cross over and burn them";
+      m.orders = "Shoot down the 3 enemy balloons";
       open(g, m, "balloons");
     }
     // Home: on the grass and all but stopped.
     if (m.stage === "home" && a.ground && a.speed < 5 && onAerodrome(own) && t.lostAt === undefined) {
       goal(m, "home").done = true;
-      finish(g, m, "won", t.kills ? `Down safe, and ${t.kills} of theirs brought down` : "Down safe", 7);
+      finish(g, m, "won", t.kills ? `You landed safely and shot down ${t.kills}` : "You landed safely", 7);
     }
   },
   done() {},

@@ -20,18 +20,18 @@ export class TankHitFeedback {
       if (this.pierced.size > 64) this.pierced = new Set([...this.pierced].slice(-32));
       const t = g.tanks.list.find((o) => o.id === e.tank);
       if (!t) return undefined;
-      if (t.state === "wreck") return { kind: "knockedOut", text: `${t.name.toUpperCase()} KNOCKED OUT` };
-      const extras = [e.slit ? "SLIT" : "", e.crew ? "CREW HIT" : ""].filter(Boolean).join(" · ");
+      if (t.state === "wreck") return { kind: "knockedOut", text: `${t.name.toUpperCase()} DESTROYED` };
+      const extras = [e.slit ? "WEAK SPOT" : "", e.crew ? "CREW HIT" : ""].filter(Boolean).join(" · ");
       return {
         kind: "pierced",
-        text: `−${Math.round(e.damage ?? 0)} HULL · ${Math.ceil((t.hp / tankRules.hp) * 100)}%${extras ? ` · ${extras}` : ""}`,
+        text: `−${Math.round(e.damage ?? 0)} TANK HEALTH · ${Math.ceil((t.hp / tankRules.hp) * 100)}%${extras ? ` · ${extras}` : ""}`,
       };
     }
     if (e.type === "impact" && e.tank !== undefined && e.actor === player && !this.pierced.has(e.projectile)) {
       const t = g.tanks.list.find((o) => o.id === e.tank);
       const shooter = g.players.find((p) => p.id === player);
       if (!t || !shooter || t.team === shooter.team || t.state === "wreck") return undefined;
-      return { kind: "ricochet", text: "NO PENETRATION" };
+      return { kind: "ricochet", text: "NO DAMAGE" };
     }
     return undefined;
   }

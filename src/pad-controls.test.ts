@@ -142,7 +142,7 @@ it("names the buttons as the controller does, only while it is in use", () => {
   };
   try {
     expect(keyLabel(settings.bindings.interact)).toBe("HOLD X");
-    expect(text().slice(0, 4)).toEqual(["LS DRIVE", "RT MACHINE GUNS", "LT MAIN GUN", "HOLD X CLIMB OUT"]);
+    expect(text().slice(0, 4)).toEqual(["LS DRIVE", "RT MACHINE GUNS", "LT MAIN GUN", "HOLD X GET OUT"]);
   } finally {
     inputNames.pad = undefined;
   }

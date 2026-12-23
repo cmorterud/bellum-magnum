@@ -16,14 +16,14 @@ const stripes = (n: number) => "›".repeat(n);
 const surname = (name: string) => name.replace(/^.*?\. /, "");
 function flagName(g: Game, order: SectionOrder) {
   const s = order.kind !== "form" && order.sector ? g.sectors.find((q) => q.id === order.sector) : undefined;
-  return s ? ` FLAG ${s.id}` : "";
+  return s ? `FLAG ${s.id}` : "";
 }
 /** An order as the key would give it, or as it stands. */
 export function orderText(g: Game, order: SectionOrder) {
-  if (order.kind === "form") return "FORM ON ME";
-  if (order.kind === "gun") return "MAN THAT GUN";
-  if (order.kind === "storm") return `STORM${flagName(g, order)}`;
-  return `HOLD${flagName(g, order) || " THERE"}`;
+  if (order.kind === "form") return "FOLLOW ME";
+  if (order.kind === "gun") return "USE THAT GUN";
+  if (order.kind === "storm") return `SEND THEM TO ${flagName(g, order) || "ATTACK"}`;
+  return `DEFEND ${flagName(g, order) || "THERE"}`;
 }
 
 export function sectionRoster(g: Game, key: string, yaw: number, pitch: number): string {
@@ -37,7 +37,7 @@ export function sectionRoster(g: Game, key: string, yaw: number, pitch: number):
     const state = q.hp <= 0 ? "gone" : q.downed ? "down" : q.hp < 50 ? "hurt" : "";
     return `<span class="${state}">${surname(soldierName(q, g.map))}${m.stripes ? `<b>${stripes(m.stripes)}</b>` : ""}</span>`;
   };
-  const line = same ? "SECTION WITH YOU" : `${key} · ${orderText(g, next)}`;
+  const line = same ? "YOUR MEN" : `${key} · ${orderText(g, next)}`;
   return `<div class="section-roster"><small${same ? "" : ' class="order"'}>${line}</small><div>${section.men.map(man).join("")}</div></div>`;
 }
 
@@ -53,7 +53,7 @@ export function sectionNotice(g: Game, e: Event): string | undefined {
     if (!back.some((m) => m.id === e.man)) return;
     return `${listed(back.map((m) => surname(soldierName(g.players[m.id], g.map)).toUpperCase()))} ${back.length > 1 ? "ARE" : "IS"} BACK WITH YOU`;
   }
-  return e.phase === "stripe" ? `${name} EARNS A STRIPE` : `${name} IS GONE · A REPLACEMENT IS COMING UP`;
+  return e.phase === "stripe" ? `${name} IS PROMOTED` : `${name} IS DEAD · A NEW MAN IS COMING`;
 }
 
 const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} AND ${names.at(-1)}`);
@@ -63,7 +63,7 @@ export function sectionReturn(men: readonly Veteran[]): string {
   if (!men.length) return "";
   const row = (v: Veteran) =>
     `<li>${v.name}${v.stripes ? ` <b>${stripes(v.stripes)}</b>` : ""} <small>${v.battles === 1 ? "first battle" : `${v.battles} battles`}</small></li>`;
-  return `<section class="section-return" aria-label="Your section"><small>YOUR SECTION</small><p>${men.length === 1 ? "One man" : `${["", "", "Two", "Three", "Four", "Five"][men.length]} men`} came through with you. They will be there in the next battle.</p><ul>${men.map(row).join("")}</ul></section>`;
+  return `<section class="section-return" aria-label="Your men"><small>YOUR MEN</small><p>${men.length === 1 ? "One man" : `${["", "", "Two", "Three", "Four", "Five"][men.length]} men`} survived. They join you in the next battle.</p><ul>${men.map(row).join("")}</ul></section>`;
 }
 
 export class SectionView {

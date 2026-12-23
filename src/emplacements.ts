@@ -112,8 +112,8 @@ export function placementFor(g: Game, p: Soldier, yaw: number): Placement {
     g.tick < p.staggerUntil ||
     g.tick < p.throwUntil
   )
-    return { ...placement, valid: false, reason: "You need a ready kit and level ground" };
-  if (g.emplacements.has(p.id)) return { ...placement, valid: false, reason: "Pack up your existing emplacement first" };
+    return { ...placement, valid: false, reason: "Needs flat ground" };
+  if (g.emplacements.has(p.id)) return { ...placement, valid: false, reason: "Pack up your other gun first" };
   const reason = siteTrouble(g, placement, mortar, p);
   return reason ? { ...placement, valid: false, reason } : { ...placement, valid: true };
 }
@@ -131,7 +131,7 @@ export function siteTrouble(g: Game, { at, seat, baseYaw: yaw }: EmplacementPose
   )
     return mortar ? "Find level ground with open sky above the tube" : "Find room for the gun and operator on level ground";
   for (const gun of g.emplacements.values()) {
-    if (Math.abs(gun.at.y - at.y) < 1.3 && Math.hypot(gun.at.x - at.x, gun.at.z - at.z) < 1.8) return "Too close to another emplacement";
+    if (Math.abs(gun.at.y - at.y) < 1.3 && Math.hypot(gun.at.x - at.x, gun.at.z - at.z) < 1.8) return "Too close to another gun";
   }
   if (
     g.players.some(
@@ -142,7 +142,7 @@ export function siteTrouble(g: Game, { at, seat, baseYaw: yaw }: EmplacementPose
         (Math.hypot(q.x - at.x, q.z - at.z) < 0.75 || Math.hypot(q.x - seat.x, q.z - seat.z) < 0.65),
     )
   )
-    return "Another soldier is in the way";
+    return "Someone is in the way";
   return undefined;
 }
 

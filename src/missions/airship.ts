@@ -40,9 +40,9 @@ export const airshipRules = {
 const goal = (id: string, label: string, x: number): MissionGoal => ({
   id,
   label,
-  verb: "SET THE CHARGE",
+  verb: "PLANT THE BOMB",
   mark: "SET",
-  said: `CHARGE SET · ${label.toUpperCase()} · HERE THEY COME`,
+  said: `BOMB PLANTED · GUARD IT`,
   x,
   y: keel,
   z: 0,
@@ -119,7 +119,7 @@ function ticking(g: Game, m: MissionState) {
       q.until = q.pull = undefined;
       g.emit({ type: "mission", phase: "lost", goal: q.id, label: q.label });
       for (const p of enemies(g)) if (m.roles[p.id]?.kind === "pull") m.roles[p.id] = { kind: "hunt" };
-      m.orders = `They have pulled the charge out of the ${q.label.toLowerCase()}. Set another`;
+      m.orders = `They removed a bomb. Plant it again: ${q.label.toLowerCase()}`;
     }
   }
 }
@@ -202,7 +202,7 @@ const leaking = (g: Game) => g.botSettings.difficulty === "veteran";
 function next(g: Game, m: MissionState, goal: MissionGoal) {
   const left = charges(m).filter((q) => !caught(g, q));
   if (left.length) {
-    m.orders = `${left.length === 2 ? "Two charges" : "One charge"} to go: ${left.map((q) => q.label.toLowerCase()).join(" and ")}`;
+    m.orders = `${left.length === 2 ? "Two bombs" : "One bomb"} to go: ${left.map((q) => q.label.toLowerCase()).join(" and ")}`;
     return;
   }
   // The last one lights her, at the end he must run away from.
@@ -210,11 +210,11 @@ function next(g: Game, m: MissionState, goal: MissionGoal) {
   m.tally.way = way;
   m.tally.fire = -way * tip;
   m.deadline = g.tick + (onDifficulty(g, airshipRules.burnSeconds) - airshipRules.leakSeconds * (m.tally.leaks ?? 0)) * 30;
-  m.clock = "SHE BURNS THROUGH";
-  m.orders = `She is alight. Get up to the ${way > 0 ? "bow" : "stern"} end of the top walk and jump`;
+  m.clock = "BURNS UP IN";
+  m.orders = `It's on fire! Run to the ${way > 0 ? "front" : "back"} of the top deck and jump`;
   m.goals.push({
     id: "jump",
-    label: way > 0 ? "Bow, top walk" : "Stern, top walk",
+    label: way > 0 ? "Front of the top deck" : "Back of the top deck",
     verb: "JUMP",
     mark: "JUMP",
     x: way * end,
@@ -237,8 +237,8 @@ export const airship: MissionScript = {
   plan,
   begin(g, m) {
     m.stage = "charges";
-    m.goals = [goal("aft", "Aft engines", -30), goal("bay", "Bomb bay", 0), goal("fore", "Forward engines", 30)];
-    m.orders = "Set a charge at the aft engines, the bomb bay and the forward engines";
+    m.goals = [goal("aft", "Back engines", -30), goal("bay", "Bomb bay", 0), goal("fore", "Front engines", 30)];
+    m.orders = "Plant 3 bombs: back engines, bomb bay, front engines";
     for (const at of watch.slice(0, onDifficulty(g, airshipRules.guards))) bringOn(g, m, at, { kind: "post", at });
   },
   tick(g, m) {
@@ -274,7 +274,7 @@ export const airship: MissionScript = {
           g.damage(p, p.hp, -1, null, { kind: "fall", weapon: "The burning airship" });
         }
       const out = players(g).some((p) => p.chute !== undefined);
-      finish(g, m, out ? "won" : "failed", out ? "She burned from end to end" : "She went up with you still aboard");
+      finish(g, m, out ? "won" : "failed", out ? "The airship burned" : "You didn't jump in time");
     }
   },
   done(g, m, goal, by) {
@@ -283,7 +283,7 @@ export const airship: MissionScript = {
       return;
     }
     goal.until = g.tick + airshipRules.catchTicks;
-    m.orders = `Keep them off the charge in the ${goal.label.toLowerCase()} until its clockwork catches`;
+    m.orders = `Guard the bomb: ${goal.label.toLowerCase()}`;
     rush(g, m, goal);
   },
   carry(g, m, p) {
@@ -318,7 +318,7 @@ function jump(g: Game, m: MissionState, p: Soldier) {
     goal.done = false;
     goal.progress = 0;
     m.orders = players(g).some((q) => isPlayer(g, q) && standing(q) && q.chute === undefined)
-      ? `${Object.keys(m.out).length} away. Get off her before she goes`
+      ? `${Object.keys(m.out).length} jumped. Your turn: jump!`
       : m.orders;
-  } else finish(g, m, "won", "She burned from end to end");
+  } else finish(g, m, "won", "The airship burned");
 }

@@ -7,7 +7,7 @@
 import "./loading-cover.css";
 
 export interface CoverCard {
-  /** "DEPLOYING TO", "JOINING A SQUAD AT"… */
+  /** "NOW LOADING", "JOINING YOUR FRIENDS AT"… */
   eyebrow: string;
   name: string;
   /** Where and when, and how it is fought. */
@@ -17,15 +17,15 @@ export interface CoverCard {
 
 /** Field notes to read while the battlefield is laid out, one at a time. */
 export const fieldNotes: readonly string[] = [
-  "Left-click fires, right-click aims. Hold Shift to sprint, and tap C to crouch below a parapet.",
-  "When the gold ARTILLERY READY banner shows, press N to raise your field glasses and mark the guns' target.",
-  "Hear a shell coming? Get into a trench or flat on the ground with X.",
-  "Badly hit, you go down and bleed. A comrade can bandage you, so crawl to where one can reach you.",
-  "Gas drifts with the wind. Press M for your mask when you hear the gong, and take it off when the air clears.",
-  "Near misses drive soldiers into cover. Fire at the parapet to keep heads down while your side moves.",
-  "More of you on a flag take it faster, up to twice as fast with five.",
-  "A machine gun jams when its barrel overheats. Fire in bursts and watch the gauge.",
-  "Craters are cover, and they stay where the shells make them.",
+  "Left-click to shoot, right-click to aim. Hold Shift to run.",
+  "ARTILLERY READY? Press N, aim, and click to call the guns.",
+  "Hear a shell coming? Get in a trench, or press X to lie flat.",
+  "Down? Crawl to a friend. They can save you.",
+  "Hear the gong? That's gas. Press M for your mask.",
+  "Shoot near enemies to make them hide while your side moves.",
+  "Bring friends to a flag. More of you take it faster.",
+  "Machine guns overheat. Fire in short bursts.",
+  "Shell holes are cover. They stay all battle.",
 ];
 const noteSeconds = 6;
 
@@ -49,10 +49,10 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
         <div class="cover-name" data-cover="name"></div>
         <ul class="cover-facts" data-cover="facts"></ul>
         <div class="cover-foot">
-          <div class="cover-progress"><div class="cover-bar" aria-hidden="true"><i data-cover="bar"></i></div><div class="cover-stage" data-cover="stage">Moving up to the line</div></div>
+          <div class="cover-progress"><div class="cover-bar" aria-hidden="true"><i data-cover="bar"></i></div><div class="cover-stage" data-cover="stage">Loading</div></div>
           <button type="button" class="cover-go" data-cover="go" hidden></button>
           <p class="cover-note" data-cover="note" aria-live="off"></p>
-          <a class="cover-back" data-cover="back">Back to headquarters</a>
+          <a class="cover-back" data-cover="back">Back to home page</a>
           <p class="cover-mouse">Esc frees your mouse</p>
         </div>
       </div>`;

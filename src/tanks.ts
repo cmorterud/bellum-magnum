@@ -1798,9 +1798,9 @@ export function advanceTanks(g: Game) {
 
 export const tankLabel = (t: Tank) =>
   t.state === "wreck"
-    ? "KNOCKED OUT"
+    ? "DESTROYED"
     : t.state === "immobilized"
-      ? "TRACK THROWN · GUNS ONLY"
+      ? "CAN'T MOVE · GUNS STILL WORK"
       : t.state === "ditched"
         ? "DITCHED · CREW UNDITCHING"
         : t.state === "freeing"

@@ -26,16 +26,16 @@ const twistNames: Record<WaveTwist, string> = {
   storm: "STORM TROOPS",
   charge: "BAYONET CHARGE",
   night: "NIGHT ATTACK",
-  bombard: "BOMBARDMENT",
+  bombard: "SHELLING",
   tank: "TANK",
-  iron: "IRON TROOPERS",
+  iron: "ARMOURED SOLDIERS",
 };
 // What to do about it, as the wave comes on.
 const answers: Partial<Record<WaveTwist, string>> = {
-  gas: "MASKS ON",
-  bombard: "GET UNDER COVER",
-  tank: "GRENADES OR A FIELD GUN",
-  iron: "GRENADES, OR A BLADE IN THE BACK",
+  gas: "PUT ON YOUR MASK",
+  bombard: "TAKE COVER",
+  tank: "USE GRENADES",
+  iron: "USE GRENADES",
 };
 /** What the wave brings besides men, or nothing. */
 export const waveName = (g: Game, wave = g.hold!.wave) =>
@@ -81,7 +81,7 @@ export function holdNotice(g: Game, e: Event): HoldNotice | undefined {
     }
     if (e.phase === "beaten" && e.wave < h.waves) {
       const next = waveName(g, e.wave + 1);
-      return { text: `WAVE ${e.wave} BEATEN · ${next ? `${next} NEXT` : "BUILD UP THE LINE"}`, ms: 5000, urgent: false };
+      return { text: `WAVE ${e.wave} BEATEN · ${next ? `${next} NEXT` : "BUILD MORE COVER"}`, ms: 5000, urgent: false };
     }
     return undefined;
   }
@@ -105,7 +105,7 @@ export function holdCountdown(g: Game): string {
 export function holdSummary(g: Game): string {
   const won = g.winner === g.offensive?.defender,
     beaten = wavesBeaten(g.hold!, won);
-  return won ? `Hold the Line · every wave beaten, all ${beaten} of them` : `Hold the Line · ${waves(beaten)} beaten of ${g.hold!.waves}`;
+  return won ? `You beat all ${waves(beaten)}.` : `You beat ${beaten} of ${waves(g.hold!.waves)}.`;
 }
 
 /** What the end of a run is called: a lost line is no defeat, only how far it went. */
@@ -134,8 +134,12 @@ export function holdReport(g: Game, was: { before: number; record: boolean }): s
 }
 
 /** Briefing paragraph. */
-export function holdBrief(g: Pick<Game, "map">): string {
+export function holdBrief(g: Pick<Game, "map">): string[] {
   const lines = g.map.offensive!.phases.length,
     total = g.map.hold!.waves;
-  return `You and a handful of men hold ${lines} lines, one behind the other, against ${total} waves, each bigger than the last. Before each wave you have 40 seconds to build: sandbags, wire, a machine gun, a mortar or an aid post, paid for out of the stores you are brought. The enemy takes a line by having its flag to himself for 18 seconds; then you fall back to the next. Lose the last line and it is over. Beat wave ${total} and you have held.`;
+  return [
+    `<b>Win</b> Beat all ${total} waves. Each one is bigger than the last.`,
+    "<b>First</b> You have 40 seconds before each wave. Build cover, wire and guns.",
+    `<b>Lose</b> Hold ${lines} flags, one behind the other. If a flag falls, fall back to the next. Lose the last one and it is over.`,
+  ];
 }

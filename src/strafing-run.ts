@@ -24,7 +24,7 @@ export function strafeReason(g: Game, p: Soldier, at: { x?: number; z?: number; 
   const mark = { x: at.x!, z: at.z! };
   // A step of slack: he may have moved since he marked it.
   if (dist(p, mark) > strafeRules.range + 5) return `Mark it within ${strafeRules.range} m`;
-  if (beyondPlayArea(mark.x, mark.z, g.map) > 0) return "Mark ground on the battlefield";
+  if (beyondPlayArea(mark.x, mark.z, g.map) > 0) return "Aim inside the map";
   const enemy: Team = p.team === "blue" ? "red" : "blue";
   if (spawnLineDistance(g.map, enemy, mark, teamSpawn(g, enemy)) < spawnClearanceOf(g.map)) return "Too near the enemy's rear";
   if (g.strafes.some((s) => s.team === p.team)) return "A fighter is already on its way";

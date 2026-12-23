@@ -898,7 +898,7 @@ try {
       pick.dispatchEvent(new Event("change", { bubbles: true })); })()`);
     await pick("coop-next-map", "night-raid");
     // Picking alone moves nobody: the leader presses the button when done.
-    assert.match((await text(first, "#coop-next-go")) ?? "", /Move the squad to Ypres at night/);
+    assert.match((await text(first, "#coop-next-go")) ?? "", /Go to Ypres at night/);
     await pick("coop-next-mode", "ctf");
     assert.equal(await first.evaluate("location.search.includes('night-raid')"), false);
     await first.evaluate("document.querySelector('#coop-next-go').click()");

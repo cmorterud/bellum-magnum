@@ -38,7 +38,7 @@ function picker(last: CoopSetup, pick: string) {
   return { parts, left, go: parts["coop-next-go"], note: () => parts["coop-next-note"]?.textContent };
 }
 
-describe("the leader's Move the squad button", () => {
+describe("the leader's Go there button", () => {
   const last = coopSetup("railhead", false, false);
   beforeEach(() => vi.stubGlobal("document", { getElementById: () => null }));
   afterEach(() => {
@@ -56,7 +56,7 @@ describe("the leader's Move the squad button", () => {
     const next = connected(true);
     const { go, note, left } = picker(last, "night-raid");
     expect(go.hidden).toBe(false);
-    expect(go.textContent).toBe("Move the squad to Ypres at night");
+    expect(go.textContent).toBe("Go to Ypres at night");
     go.onclick!();
     expect(next.mock.calls[0][0].map).toBe("night-raid");
     expect(note()).toBe("Telling the squad…");

@@ -120,11 +120,11 @@ export function planTarget(g: Pick<Game, "map" | "offensive">, plan: FirePlan, k
 export function firePlanReason(g: Game, p: Soldier, kind: FirePlanKind, at?: Vec): string | null {
   if (!g.artillery.enabled || g.phase !== "playing" || g.map.artillery === false) return "Artillery unavailable";
   if (teamHasHuman(g, p) && !g.humanPlayerIds.includes(p.id)) return "Artillery is reserved for your team's human player";
-  if (p.hp <= 0) return "Redeploy before calling artillery";
-  if (kind === "lift" && (!at || !Number.isFinite(at.x) || !Number.isFinite(at.z))) return "Choose where the barrage starts";
+  if (p.hp <= 0) return "Wait until you are back";
+  if (kind === "lift" && (!at || !Number.isFinite(at.x) || !Number.isFinite(at.z))) return "Pick where the shells start";
   if (kind === "lift" && at) {
     const area = playArea(g.map);
-    if (Math.abs(at.x) > area.width / 2 || Math.abs(at.z) > area.depth / 2) return "Choose a sector on the map";
+    if (Math.abs(at.x) > area.width / 2 || Math.abs(at.z) > area.depth / 2) return "Pick a square on the map";
     if (dist(p, at) > artilleryRules.maxRange) return `Start it within ${artilleryRules.maxRange} m of you`;
   }
   if (g.tick < g.artillery.readyAt[p.team]) return "Artillery is reloading";
@@ -133,7 +133,7 @@ export function firePlanReason(g: Game, p: Soldier, kind: FirePlanKind, at?: Vec
     g.gas.clouds.some((c) => c.team === p.team && g.tick < c.landAt) ||
     (g.artillery.plans ?? []).some((pl) => pl.team === p.team && g.tick < pl.end)
   )
-    return "Fire mission already active";
+    return "Shells are already coming";
   return null;
 }
 
