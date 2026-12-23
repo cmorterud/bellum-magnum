@@ -101,6 +101,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   yield "weapon effects";
   self.battle();
   yield "battle effects";
+  if (g.tanks?.list.length) yield* self.tanks().warmTracks(g.tanks.list.map((t) => t.model));
   // Broken kit buildings show surfaces (brick, plaster, floorboards…) the
   // intact village may not: bake them now, not on the first shell to land.
   yield* self.prepareBreakageSurfaces();
