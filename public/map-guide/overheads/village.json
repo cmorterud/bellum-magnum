@@ -1,13 +1,14 @@
 {
  "map": "village",
- "commit": "22120c0",
- "rendered": "2026-12-19",
+ "commit": "9898a5b",
+ "rendered": "2026-12-23",
  "images": [
   {
    "file": "village.jpg",
    "ground": "xs5vyl",
    "modes": [
-    "default"
+    "default",
+    "hold"
    ],
    "width": 1453,
    "height": 900
