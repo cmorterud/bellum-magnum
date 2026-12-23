@@ -186,7 +186,7 @@ async function film(piece) {
     scale = preview ? 0.5 : 1,
     // Drawn at twice the size and scaled down: filmed at its own small size, grass and
     // far edges come out as hard speckle, which compression then smears.
-    over = preview || !(piece.frames > 1) ? 1 : 2;
+    over = preview ? 1 : 2;
   const frames = piece.frames ?? 1,
     step = preview && frames > 1 ? 3 : 1,
     shots = [];

@@ -279,7 +279,7 @@ export const setPieces = [
     shot: () => ({ x: -28, y: 6, z: 14, tx: -48, ty: 0.4, tz: 28, fov: 55 }),
   },
   {
-    // Ypres in the rain: a flooded trench and soldiers slogging through it.
+    // Ypres in the rain: a section in cloaks packed into a flooded trench, wire beyond.
     name: "social-ypres",
     social: true,
     file: "ypres.jpg",
@@ -290,7 +290,7 @@ export const setPieces = [
       await review("flood(360)");
       return {};
     },
-    shot: () => ({ x: -4, y: 4.5, z: 5, tx: 2, ty: 0.3, tz: -2, fov: 55, follow: { soldier: 3, fixed: true } }),
+    shot: () => ({ x: -5, y: 3.4, z: 1.5, tx: 0.8, ty: 1, tz: 0, fov: 50, follow: { soldier: 3, fixed: true } }),
   },
   {
     // Gallipoli at midday: over the beach to the pier, small craft and the fleet.
