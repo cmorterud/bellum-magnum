@@ -2,6 +2,7 @@ import { visualSwitch } from "./visual-switches";
 import * as pc from "playcanvas";
 import type { MapLook } from "./map-look";
 import { deviceChunks } from "./engine/render/shader-chunks";
+import { horizonHaze } from "./horizon-haze";
 
 // Height fog with sun in-scatter (visual upgrades idea 2), on every level.
 //
@@ -17,6 +18,9 @@ import { deviceChunks } from "./engine/render/shader-chunks";
 //   the sky.
 // - Sun: looking toward the sun, the fog colour warms toward the sky's glow
 //   colour (a forward-scattering lobe); away from it, it keeps the horizon.
+//
+// - Skylines: toward one, the far land's haze goes over to the skyline's own
+//   colour (src/horizon-haze.ts), so that it stands on the land before it.
 //
 // The fragment's world position comes from gl_FragCoord and the camera's
 // inverse view-projection (uniforms set every frame), so every shader that
@@ -43,6 +47,8 @@ export function heightFogFor(look: MapLook, night: boolean, enabled = heightFogE
 }
 
 export const heightFogEnabled = () => visualSwitch("heightfog");
+
+const f = (v: number) => v.toFixed(3);
 
 export const fogChunk = `
 float dBlendModeFogFactor = 1.0;
@@ -81,6 +87,11 @@ float dBlendModeFogFactor = 1.0;
 	uniform vec3 bmFogEye;
 	uniform vec2 bmFogViewport;
 	uniform mat4 bmFogInvViewProj;
+	// The skyline's colour and how far it shows (0: none), which way it lies
+	// with the cosines of its reach, and the height it gives out over.
+	uniform vec4 bmHaze;
+	uniform vec4 bmHazeAt;
+	uniform float bmHazeFoot;
 	vec3 bmFogWorld() {
 		vec4 ndc = vec4(gl_FragCoord.xy / bmFogViewport * 2.0 - 1.0, gl_FragCoord.z * 2.0 - 1.0, 1.0);
 		vec4 w = bmFogInvViewProj * ndc;
@@ -109,9 +120,19 @@ float dBlendModeFogFactor = 1.0;
 	vec3 bmFogColor() {
 		#if (FOG != NONE)
 			if (bmFog.x > 0.5 && bmFog.w > 0.0) {
-				vec3 view = normalize(bmFogWorld() - bmFogEye);
+				vec3 at = bmFogWorld();
+				vec3 view = normalize(at - bmFogEye);
 				float sun = pow(max(dot(view, bmFogSun), 0.0), 6.0);
-				return mix(fog_color, bmFogGlow, sun * bmFog.w);
+				vec3 haze = mix(fog_color, bmFogGlow, sun * bmFog.w);
+				#if (FOG == LINEAR)
+					if (bmHaze.w > 0.0) {
+						float land = smoothstep(${f(horizonHaze.near)} * fog_end, ${f(horizonHaze.far)} * fog_end, gl_FragCoord.z / gl_FragCoord.w);
+						land *= smoothstep(bmHazeAt.z, bmHazeAt.w, dot(view.xz, bmHazeAt.xy) / max(length(view.xz), 0.001));
+						land *= 1.0 - smoothstep(${f(horizonHaze.over[0])}, ${f(horizonHaze.over[1])}, at.y - bmHazeFoot);
+						haze = mix(haze, bmHaze.rgb, land);
+					}
+				#endif
+				return haze;
 			}
 			return fog_color;
 		#else
@@ -156,4 +177,12 @@ export function applyHeightFog(
   scope.resolve("bmFogSun").setValue(sun);
   scope.resolve("bmFogGlow").setValue(glow);
   scope.resolve("bmFogViewport").setValue([Math.max(1, device.width), Math.max(1, device.height)]);
+}
+
+/** The skyline the far land darkens into: its colour (sRGB), where it lies and its foot. None: no haze of its own. */
+export function applyHorizonHaze(device: pc.GraphicsDevice, haze?: { color: readonly number[]; sector: number[]; foot: number }) {
+  const scope = device.scope;
+  scope.resolve("bmHaze").setValue(haze ? [...haze.color.map((v) => v ** 2.2), 1] : [0, 0, 0, 0]);
+  scope.resolve("bmHazeAt").setValue(haze?.sector ?? [1, 0, 1, 1]);
+  scope.resolve("bmHazeFoot").setValue(haze?.foot ?? 0);
 }

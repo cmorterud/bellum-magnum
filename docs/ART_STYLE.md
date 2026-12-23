@@ -12,6 +12,7 @@ The next day the website's clips still looked fried, so the print itself went ge
 - **One flat sun or moon** with a pale ring, wherever the sky shows it.
 - **Colour kept for meaning.** Own-side blue, enemy red (`src/team-colors.ts`) and fire are the only strong colours, and they pass through unprinted. A test keeps every ink away from them.
 - **Men stand clear of the land.** Cloth prints a shade darker than the ground and in its army's own hue: field grey as slate blue, horizon blue as teal, khaki as olive.
+- **A skyline stands on its land.** Toward one, the far woods and ground fade to the skyline's own dark tone and not to the sky's pale one, or it floats over them (`src/horizon-haze.ts`). It shows only once the mist is thin enough to see that land.
 - **The same few shapes:** the snapped tree, wire, telegraph pole, the trench edge, the cloaked man. Each map adds landmarks of its own.
 - **Lettering** is memorial capitals, never stencil.
 
