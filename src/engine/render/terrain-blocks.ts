@@ -1,14 +1,28 @@
 import * as pc from "playcanvas";
+import { give, type Span, take } from "./spans";
 import type { StillCasters, StillShape } from "./still-casters";
 
 // The ground is built, reshaped and collided in 8 m patches, but drawing one
 // mesh per patch made the ground the largest single source of draw calls:
 // on Spring Offensive some 630 of 1,900 camera draws and about 1,000 shadow
 // casters (2026-12-05 profile). The patches are drawn here merged into 32 m
-// blocks of 4 x 4 patches instead. A block is re-merged from its patches'
-// cached vertex arrays when one of them changes, at most once a frame.
+// blocks of 4 x 4 patches instead.
+//
+// Under shelling a patch or two changes in nearly every second frame, and a
+// block is up to 3 MB. So each patch has a stretch of its own in the block's
+// buffers, and a change writes and sends only that stretch. A patch that needs
+// more corners (a crater is cut finer) takes a free stretch; when none is
+// large enough, the block is laid out again with room to spare.
 
 export const terrainBlockPatches = 4;
+
+export const terrainBlockRules = {
+  // Corners to spare when a block is laid out for the second time, as a share
+  // of those in use and as a number. The first layout has none: most blocks
+  // are never shelled.
+  spare: 0.25,
+  spareVertices: 4096,
+};
 
 export interface TerrainPatchArrays {
   positions: ArrayLike<number>;
@@ -19,6 +33,25 @@ export interface TerrainPatchArrays {
   indices: ArrayLike<number>;
 }
 
+type Patch = {
+  positions: Float32Array;
+  normals: Float32Array;
+  uvs: Float32Array;
+  tangents?: Float32Array;
+  colors: Float32Array;
+  indices: Uint16Array | Uint32Array;
+  low: pc.Vec3;
+  high: pc.Vec3;
+};
+
+const streams = [
+  ["positions", pc.SEMANTIC_POSITION, 3],
+  ["normals", pc.SEMANTIC_NORMAL, 3],
+  ["uvs", pc.SEMANTIC_TEXCOORD0, 2],
+  ["tangents", pc.SEMANTIC_TANGENT, 4],
+  ["colors", pc.SEMANTIC_COLOR, 4],
+] as const;
+
 const floats = (values: ArrayLike<number>) => (values instanceof Float32Array ? values : Float32Array.from(values));
 
 export function terrainBlockKey(patchKey: string) {
@@ -26,44 +59,218 @@ export function terrainBlockKey(patchKey: string) {
   return `${Math.floor(x / terrainBlockPatches)},${Math.floor(z / terrainBlockPatches)}`;
 }
 
-// Concatenates patches into one set of vertex arrays, in key order so a
-// rebuild of the same patches gives the same mesh.
-export function mergeTerrainPatches(parts: Map<string, TerrainPatchArrays>) {
-  const keys = [...parts.keys()].sort();
-  let vertices = 0,
-    indexCount = 0,
-    tangents = true;
-  for (const key of keys) {
-    const p = parts.get(key)!;
-    vertices += p.positions.length / 3;
-    indexCount += p.indices.length;
-    tangents &&= !!p.tangents;
+// Kept as typed arrays: writing a patch is then a block move, where plain
+// arrays convert number by number. Arrays that already are Float32 are kept as
+// they come: don't write to them after.
+function typed(arrays: TerrainPatchArrays): Patch {
+  const positions = floats(arrays.positions),
+    low = new pc.Vec3(Infinity, Infinity, Infinity),
+    high = new pc.Vec3(-Infinity, -Infinity, -Infinity),
+    at = new pc.Vec3();
+  for (let i = 0; i < positions.length; i += 3) {
+    at.set(positions[i], positions[i + 1], positions[i + 2]);
+    low.min(at);
+    high.max(at);
   }
-  const positions = new Float32Array(vertices * 3),
-    normals = new Float32Array(vertices * 3);
-  const uvs = new Float32Array(vertices * 2),
-    colors = new Float32Array(vertices * 4);
-  const tangentData = tangents ? new Float32Array(vertices * 4) : undefined;
-  const indices = vertices > 0xffff ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
-  let v = 0,
-    i = 0;
-  for (const key of keys) {
-    const p = parts.get(key)!,
-      n = p.positions.length / 3;
-    positions.set(p.positions, v * 3);
-    normals.set(p.normals, v * 3);
-    uvs.set(p.uvs, v * 2);
-    colors.set(p.colors, v * 4);
-    if (tangentData) tangentData.set(p.tangents!, v * 4);
-    for (let k = 0; k < p.indices.length; k++) indices[i + k] = p.indices[k] + v;
-    v += n;
-    i += p.indices.length;
-  }
-  return { positions, normals, uvs, colors, tangents: tangentData, indices, vertices };
+  return {
+    positions,
+    normals: floats(arrays.normals),
+    uvs: floats(arrays.uvs),
+    tangents: arrays.tangents && floats(arrays.tangents),
+    colors: floats(arrays.colors),
+    indices: positions.length / 3 > 0xffff ? Uint32Array.from(arrays.indices) : Uint16Array.from(arrays.indices),
+    low,
+    high,
+  };
 }
 
+function same(a?: ArrayLike<number>, b?: ArrayLike<number>) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+class TerrainBlock {
+  readonly mesh: pc.Mesh;
+  readonly parts = new Map<string, Patch>();
+  shape?: StillShape;
+  private stretches = new Map<string, Span>();
+  private free: Span[] = [];
+  private changed = new Set<string>();
+  // Which corners the triangles join is to be written again too.
+  private rejoin = false;
+  constructor(
+    private device: pc.GraphicsDevice,
+    readonly entity: pc.Entity,
+  ) {
+    this.mesh = new pc.Mesh(device);
+  }
+
+  /** Keeps a patch's new arrays for flush(). False when nothing about it changed. */
+  set(key: string, arrays: TerrainPatchArrays) {
+    const patch = typed(arrays),
+      old = this.parts.get(key),
+      joined = !!old && same(old.indices, patch.indices);
+    if (old && joined && streams.every(([name]) => same(old[name], patch[name]))) return false;
+    this.parts.set(key, patch);
+    this.changed.add(key);
+    this.rejoin ||= !joined;
+    return true;
+  }
+
+  /** Brings the buffers up to date. True when they are new ones. */
+  flush() {
+    this.surround();
+    const fits = this.settle();
+    if (fits) this.rewrite();
+    else this.layOut();
+    this.changed.clear();
+    this.rejoin = false;
+    return !fits;
+  }
+
+  // Finds each changed patch a stretch of its size; false when the buffers must be new.
+  private settle() {
+    const buffer = this.mesh.vertexBuffer as pc.VertexBuffer | null;
+    if (!buffer || buffer.format.elements.length !== this.streams().length) return false;
+    for (const key of this.changed) {
+      const size = corners(this.parts.get(key)!),
+        old = this.stretches.get(key);
+      if (old?.size === size) continue;
+      if (old) give(this.free, old);
+      this.stretches.delete(key);
+      const span = take(this.free, size);
+      if (!span) return false;
+      this.stretches.set(key, span);
+      this.rejoin = true;
+    }
+    return !this.rejoin || this.joins() <= this.mesh.indexBuffer[0]!.numIndices;
+  }
+
+  private rewrite() {
+    const buffer = this.mesh.vertexBuffer;
+    for (const key of this.changed) {
+      const patch = this.parts.get(key)!,
+        { from, size } = this.stretches.get(key)!;
+      this.fill(key);
+      for (const { offset, stride } of buffer.format.elements) buffer.unlock(offset + from * stride, size * stride);
+      this.shape?.move(from, patch.positions, this.mesh.aabb);
+    }
+    if (!this.rejoin) return;
+    const indices = this.mesh.indexBuffer[0]!,
+      list = this.join();
+    // Parts of a buffer go out in whole words.
+    indices.unlock(0, Math.min(indices.numBytes, (list.byteLength + 3) & ~3));
+    this.shape?.trim(list, list.length);
+  }
+
+  private layOut() {
+    const again = !!this.mesh.vertexBuffer,
+      used = [...this.parts.values()].reduce((sum, patch) => sum + corners(patch), 0),
+      { spare, spareVertices } = terrainBlockRules,
+      room = again ? Math.ceil(used * (1 + spare)) + spareVertices : used,
+      // Two triangles to four corners, as the ground is cut, unless the patches have more.
+      indexRoom = again ? Math.max(this.joins(), Math.ceil(room * 1.5)) : this.joins();
+    this.mesh.vertexBuffer?.destroy();
+    this.mesh.indexBuffer[0]?.destroy();
+    const format = new pc.VertexFormat(
+      this.device,
+      this.streams().map(([, semantic, components]) => ({ semantic, components, type: pc.TYPE_FLOAT32 })),
+      room,
+    );
+    this.mesh.vertexBuffer = new pc.VertexBuffer(this.device, format, room);
+    this.mesh.indexBuffer[0] = new pc.IndexBuffer(
+      this.device,
+      room > 0xffff ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16,
+      indexRoom,
+      pc.BUFFER_STATIC,
+    );
+    this.stretches.clear();
+    let from = 0;
+    for (const key of [...this.parts.keys()].sort()) {
+      const size = corners(this.parts.get(key)!);
+      this.stretches.set(key, { from, size });
+      this.fill(key);
+      from += size;
+    }
+    this.free = room > from ? [{ from, size: room - from }] : [];
+    this.join();
+    this.mesh.vertexBuffer.unlock();
+    this.mesh.indexBuffer[0]!.unlock();
+  }
+
+  /** Gives the shape that casts the block's shadow all of its corners, spare ones too. */
+  cast() {
+    const buffer = this.mesh.vertexBuffer,
+      indices = this.mesh.indexBuffer[0]!;
+    this.shape?.set(
+      new Float32Array(buffer.lock() as ArrayBuffer, 0, buffer.numVertices * 3),
+      this.joinRoom(),
+      this.mesh.aabb,
+      Math.min(this.mesh.primitive[0].count, indices.numIndices),
+    );
+  }
+
+  // Tangents only when every patch has them.
+  private streams() {
+    const tangents = [...this.parts.values()].every((patch) => patch.tangents);
+    return streams.filter(([name]) => tangents || name !== "tangents");
+  }
+
+  private fill(key: string) {
+    const patch = this.parts.get(key)!,
+      { from } = this.stretches.get(key)!,
+      buffer = this.mesh.vertexBuffer,
+      memory = buffer.lock() as ArrayBuffer;
+    for (const { name, offset, stride } of buffer.format.elements) {
+      const [stream] = streams.find(([, semantic]) => semantic === name)!;
+      new Float32Array(memory, offset + from * stride).set(patch[stream]!);
+    }
+  }
+
+  private joins() {
+    let n = 0;
+    for (const patch of this.parts.values()) n += patch.indices.length;
+    return n;
+  }
+
+  private joinRoom() {
+    const buffer = this.mesh.indexBuffer[0]!,
+      memory = buffer.lock() as ArrayBuffer;
+    return buffer.format === pc.INDEXFORMAT_UINT32 ? new Uint32Array(memory) : new Uint16Array(memory);
+  }
+
+  // Writes every patch's triangles one after another, in key order, so that a
+  // rebuild of the same patches draws them in the same order.
+  private join() {
+    const list = this.joinRoom();
+    let n = 0;
+    for (const key of [...this.parts.keys()].sort()) {
+      const { indices } = this.parts.get(key)!,
+        { from } = this.stretches.get(key)!;
+      for (let i = 0; i < indices.length; i++) list[n++] = indices[i] + from;
+    }
+    this.mesh.primitive[0] = { type: pc.PRIMITIVE_TRIANGLES, base: 0, baseVertex: 0, count: n, indexed: true };
+    return list.subarray(0, n);
+  }
+
+  private surround() {
+    const low = new pc.Vec3(Infinity, Infinity, Infinity),
+      high = new pc.Vec3(-Infinity, -Infinity, -Infinity);
+    for (const patch of this.parts.values()) {
+      low.min(patch.low);
+      high.max(patch.high);
+    }
+    const box = new pc.BoundingBox();
+    box.setMinMax(low, high);
+    this.mesh.aabb = box;
+  }
+}
+
+const corners = (patch: Patch) => patch.positions.length / 3;
+
 export class TerrainBlocks {
-  private blocks = new Map<string, { entity: pc.Entity; mesh: pc.Mesh; shape?: StillShape; parts: Map<string, TerrainPatchArrays> }>();
+  private blocks = new Map<string, TerrainBlock>();
   private dirty = new Set<string>();
   constructor(
     private device: pc.GraphicsDevice,
@@ -79,63 +286,36 @@ export class TerrainBlocks {
   blockOf(patchKey: string) {
     return this.blocks.get(terrainBlockKey(patchKey));
   }
-  // Stores a patch's new vertex arrays; its block is re-merged at flush().
+  // Stores a patch's new vertex arrays; its block takes them at flush().
   set(patchKey: string, arrays: TerrainPatchArrays) {
     const key = terrainBlockKey(patchKey);
     let block = this.blocks.get(key);
-    if (!block) {
-      const entity = this.makeEntity(`terrain block ${key}`);
-      block = { entity, mesh: new pc.Mesh(this.device), parts: new Map() };
-      this.blocks.set(key, block);
-    }
-    // Kept as typed arrays: a block re-merges all its patches whenever one
-    // changes, and copying typed arrays is a block move where plain arrays
-    // convert number by number (the same Float32 values either way). Arrays
-    // that already are Float32 are kept as they come: don't write to them after.
-    block.parts.set(patchKey, {
-      positions: floats(arrays.positions),
-      normals: floats(arrays.normals),
-      uvs: floats(arrays.uvs),
-      tangents: arrays.tangents && floats(arrays.tangents),
-      colors: floats(arrays.colors),
-      indices: arrays.positions.length / 3 > 0xffff ? Uint32Array.from(arrays.indices) : Uint16Array.from(arrays.indices),
-    });
-    this.dirty.add(key);
+    if (!block) this.blocks.set(key, (block = new TerrainBlock(this.device, this.makeEntity(`terrain block ${key}`))));
+    if (block.set(patchKey, arrays)) this.dirty.add(key);
   }
-  // Re-merges blocks with a changed patch, up to `limit`. Returns how many it rebuilt.
+  // Updates blocks with a changed patch, up to `limit`. Returns how many.
   flush(limit = Infinity) {
     if (!this.dirty.size) return 0;
-    let rebuilt = 0;
+    let updated = 0;
     for (const key of this.dirty) {
-      if (rebuilt >= limit) break;
+      if (updated >= limit) break;
       this.dirty.delete(key);
-      const block = this.blocks.get(key);
-      if (!block) continue;
-      const merged = mergeTerrainPatches(block.parts),
-        mesh = block.mesh;
-      mesh.setPositions(merged.positions);
-      mesh.setNormals(merged.normals);
-      mesh.setUvs(0, merged.uvs);
-      if (merged.tangents) mesh.setVertexStream(pc.SEMANTIC_TANGENT, merged.tangents, 4);
-      mesh.setColors(merged.colors);
-      mesh.setIndices(merged.indices);
-      mesh.update(pc.PRIMITIVE_TRIANGLES);
+      const block = this.blocks.get(key)!,
+        fresh = block.flush();
       if (!block.entity.render) {
-        const instance = new pc.MeshInstance(mesh, this.material(), block.entity);
+        const instance = new pc.MeshInstance(block.mesh, this.material(), block.entity);
         instance.castShadow = !this.casters;
         block.entity.addComponent("render", { meshInstances: [instance], castShadows: instance.castShadow });
-      }
-      if (this.casters) {
-        block.shape ??= this.casters.add({
-          cull: block.entity.render!.meshInstances[0].material!.cull,
+        block.shape = this.casters?.add({
+          cull: instance.material!.cull,
           cascades: pc.SHADOW_CASCADE_ALL,
           layers: block.entity.render!.layers,
         });
-        block.shape.set(merged.positions, merged.indices, mesh.aabb);
       }
-      rebuilt++;
+      if (fresh) block.cast();
+      updated++;
     }
-    return rebuilt;
+    return updated;
   }
   destroy() {
     for (const block of this.blocks.values()) {
