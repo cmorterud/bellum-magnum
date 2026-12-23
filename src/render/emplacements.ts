@@ -22,6 +22,7 @@ import { viewDirection } from "../player-view";
 import * as pc from "playcanvas";
 import { dropFrame, type DroppedWeapon, type DropPoints } from "../weapon-drops";
 import { groundHeight } from "../map";
+import { firedTrail, wakeId } from "../round-wakes";
 import type { Renderer } from "../rendering";
 import { color, rifleShown, showRifle, type EmplacementMesh } from "./shared";
 import { paintVehiclePlate } from "./materials";
@@ -581,14 +582,12 @@ export function drawMortarBombs(self: Renderer, g: RenderScene, alpha: number) {
     const speed = Math.hypot(bomb.vx, bomb.vy, bomb.vz) || 1;
     entity.lookAt(bomb.x + bomb.vx / speed, bomb.y + bomb.vy / speed, bomb.z + bomb.vz / speed);
     entity.rotateLocal(-90, 0, 0);
-    // A fuse sputtering after dark, a faint wisp by day.
-    const tail = entity.getPosition();
-    self
-      .battle()
-      .core.trail(
-        { x: tail.x - (bomb.vx / speed) * 0.2, y: tail.y - (bomb.vy / speed) * 0.2, z: tail.z - (bomb.vz / speed) * 0.2 },
-        bomb.id * 31 + g.tick * 7 + alpha,
-      );
+    // Smoke strung out along the lob, which shows where it came from.
+    const at = entity.getPosition(),
+      tail = { x: at.x - (bomb.vx / speed) * 0.2, y: at.y - (bomb.vy / speed) * 0.2, z: at.z - (bomb.vz / speed) * 0.2 };
+    const { core } = self.battle();
+    core.wakes.trail(wakeId.mortar(bomb.id), tail, firedTrail);
+    if (self.map.night) core.fuseSpark(tail, bomb.id * 31 + g.tick * 7 + alpha);
   }
 }
 

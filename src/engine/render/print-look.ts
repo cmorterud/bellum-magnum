@@ -106,7 +106,8 @@ vec3 bmPrintInk(vec3 g, float far, float grain) {
   vec3 printed = ink + (g - luma) * mix(bmPrintOwn * near, max(bmPrintOwn, 0.95), cool);
   float blue = smoothstep(0.62, 0.8, sat) * step(g.r, g.b) * smoothstep(0.52, 0.7, hi);
   float hot = smoothstep(0.7, 0.85, sat) * step(g.b, g.r) * smoothstep(0.6, 0.8, hi);
-  return mix(printed, g, max(blue, hot) * near);
+  // Fire has no depth of its own: a tracer against the sky must not print as sky.
+  return mix(printed, g, max(blue * near, hot));
 }
 vec3 bmPrintDisc(vec3 c, vec2 uv, float aspect, float grain) {
   float r = length((uv - bmPrintSun.xy) * vec2(aspect, 1.0)) / max(bmPrintSun.z, 1e-4) + grain * 0.03;
@@ -121,7 +122,7 @@ vec3 bmPrintDisc(vec3 c, vec2 uv, float aspect, float grain) {
  * empty corners of every glow would show as a pale square.
  */
 export const printMaterialGLSL = `
-#if LIT_BLEND_TYPE != ADDITIVE && LIT_BLEND_TYPE != ADDITIVEALPHA
+#if LIT_BLEND_TYPE != ADDITIVE && LIT_BLEND_TYPE != ADDITIVEALPHA && LIT_BLEND_TYPE != PREMULTIPLIED
   if (bmPrint.x > 1.5) {
     bool open = gl_FragCoord.z > 0.99999;
     vec3 plain = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));

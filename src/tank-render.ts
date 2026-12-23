@@ -11,6 +11,7 @@ import type { RenderScene } from "./render/scene";
 import { vehicleUv1 } from "./vehicle-surfaces";
 import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
+import { wakeId } from "./round-wakes";
 import type { BattleFxCore } from "./battle-fx";
 import type { Work } from "./engine/sliced-work";
 import type { MapDefinition } from "./map";
@@ -97,6 +98,9 @@ const exhaustAt: Record<TankModel, [number, number, number][]> = {
   "saint-chamond": [[-0.9, 2.45, 2.85]],
 };
 
+// Below this many metres a passing shell stirs the ground, every so many metres of flight.
+const shellDust = { height: 3.2, spacing: 3.5 };
+
 export interface TankViewOptions {
   // The merged, vertex-coloured material the hull and tracks draw with.
   meshMaterial: () => pc.Material;
@@ -108,7 +112,7 @@ export interface TankViewOptions {
 
 export class TankView {
   private meshes = new Map<number, TankMesh>();
-  private shells: pc.Entity[] = [];
+  private shellStarts = new Map<number, { x: number; y: number; z: number; dust: number }>();
   // Baked meshes, shared by every tank of a model.
   private hullMeshes = new Map<TankModel, pc.Mesh>();
   private trackMeshes = new Map<string, pc.Mesh>();
@@ -138,44 +142,56 @@ export class TankView {
   reset() {
     for (const mesh of this.meshes.values()) mesh.root.destroy();
     this.meshes.clear();
-    for (const e of this.shells) e.enabled = false;
+    this.shellStarts.clear();
     this.lastTime = -1;
   }
 
-  // A glowing streak for each shell in flight.
+  // Gun shells in flight: a dark shell with its base still glowing, a long
+  // grey wake, and dust swept up where one skims the ground.
   private effects(g: RenderScene, alpha: number) {
-    if (!this.shells.length) {
-      const glow = new pc.StandardMaterial();
-      glow.diffuse = new pc.Color(0.2, 0.15, 0.08);
-      glow.emissive = new pc.Color(1, 0.8, 0.45);
-      glow.emissiveIntensity = 2;
-      glow.useLighting = false;
-      glow.useFog = false;
-      glow.update();
-      for (let i = 0; i < shellPool; i++) {
-        const e = new pc.Entity("tank shell");
-        e.addComponent("render", { type: "cylinder", material: glow, castShadows: false, receiveShadows: false });
-        e.enabled = false;
-        this.app.root.addChild(e);
-        this.shells.push(e);
-      }
-    }
-    const shells = g.tanks?.shells ?? [];
-    this.shells.forEach((e, i) => {
-      const s = shells[i];
-      e.enabled = !!s;
-      if (!s) return;
-      const speed = Math.hypot(s.vx, s.vy, s.vz),
-        length = 6;
-      const x = s.previous.x + (s.x - s.previous.x) * alpha,
+    const core = this.options?.fx?.();
+    if (!core) return;
+    for (const s of g.tanks?.shells ?? []) {
+      const speed = Math.hypot(s.vx, s.vy, s.vz) || 1,
+        x = s.previous.x + (s.x - s.previous.x) * alpha,
         y = s.previous.y + (s.y - s.previous.y) * alpha,
         z = s.previous.z + (s.z - s.previous.z) * alpha;
-      const back = length / 2 / speed;
-      e.setPosition(x - s.vx * back, y - s.vy * back, z - s.vz * back);
-      e.lookAt(x, y, z);
-      e.rotateLocal(90, 0, 0);
-      e.setLocalScale(0.2, length, 0.2);
-    });
+      const dx = s.vx / speed,
+        dy = s.vy / speed,
+        dz = s.vz / speed;
+      // How far it has come, near enough: no wake reaches back through the gun.
+      const start = this.shellStarts.get(s.id) ?? { x: s.previous.x, y: s.previous.y, z: s.previous.z, dust: 0 };
+      this.shellStarts.set(s.id, start);
+      const flown = Math.hypot(x - start.x, y - start.y, z - start.z);
+      core.streaks.push({
+        x,
+        y,
+        z,
+        dx,
+        dy,
+        dz,
+        length: Math.min(Math.max(1.2, flown), speed / 30),
+        kind: "shot",
+        id: wakeId.gun(s.id),
+        speed,
+        flown,
+      });
+      const ground = this.options?.ground?.(x, z);
+      if (ground !== undefined && y - ground < shellDust.height && flown - start.dust > shellDust.spacing) {
+        start.dust = flown;
+        core.skim(
+          { x, y: ground, z },
+          { x: dx, y: dy, z: dz },
+          1 - (y - ground) / shellDust.height,
+          s.id * 3.1 + flown,
+          !!this.options?.wet?.(),
+        );
+      }
+    }
+    if (this.shellStarts.size > 64) {
+      const live = new Set((g.tanks?.shells ?? []).map((s) => s.id));
+      for (const id of this.shellStarts.keys()) if (!live.has(id)) this.shellStarts.delete(id);
+    }
   }
 
   private joint(name: string, parent: pc.Entity, x = 0, y = 0, z = 0) {

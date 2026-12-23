@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { BattleFxCore, battleFxLimits, earthTint, roundRules } from "./battle-fx";
+import { BattleFxCore, battleFxLimits, earthTint } from "./battle-fx";
+import { roundRules } from "./round-wakes";
 import { battlefields } from "./battlefields";
 import { FxQuads } from "./engine/render/fx-quads";
 import { equipLoadout, switchWeapon } from "./loadouts";
@@ -99,8 +100,8 @@ it("draws every ball round at least a couple of pixels wide, even end-on and far
     fire.begin([eye.x, eye.y, eye.z], [1, 0, 0], [0, 1, 0]);
     smoke.begin([eye.x, eye.y, eye.z], [1, 0, 0], [0, 1, 0]);
     c.write(fire, smoke, eye);
-    // A streak and a glint at its head.
-    expect(smoke.end()).toBe(1);
+    // A streak, which has no width to show when it comes straight at the eye, and a glint at its head.
+    expect(smoke.end()).toBe(dz ? 0 : 1);
     expect(fire.end()).toBe(1);
     // The glint is a camera-facing sprite: it shows even when the streak is seen end-on.
     const p = fire.positions,

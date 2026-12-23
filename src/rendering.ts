@@ -209,7 +209,6 @@ import {
   drawCampSmoke,
   drawContactBlobs,
   drawWeaponHeat,
-  drawGrenades,
   drawSmoke,
   drawArtillery,
   blastEffect,
@@ -222,6 +221,7 @@ import {
   heatGlow,
   showHeat,
 } from "./render/effects";
+import { drawGrenades } from "./render/thrown-bombs";
 import {
   texture,
   prepareSurface,

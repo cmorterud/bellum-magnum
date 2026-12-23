@@ -54,6 +54,7 @@ export function drawFlameJet(quads: FxQuads, jet: FlameJet, sparse: boolean) {
       hot,
       hot * (0.9 - t * 0.23),
       hot * (0.73 - t * 0.39),
+      0.45,
     );
   }
   // The axial sheets are narrow when seen along the barrel. Add tumbling,
@@ -81,6 +82,7 @@ export function drawFlameJet(quads: FxQuads, jet: FlameJet, sparse: boolean) {
       hot,
       hot * (0.9 - t * 0.22),
       hot * (0.61 - t * 0.34),
+      0.5,
     );
   }
   // Tiny sparks break away from the jet as they travel.
@@ -108,6 +110,18 @@ export function drawFlameJet(quads: FxQuads, jet: FlameJet, sparse: boolean) {
   if (impact && head === length) {
     const spread = Math.min(1.4, length * 0.42) * (0.9 + 0.15 * Math.sin(phase));
     const glow = fade * 0.5;
-    quads.sprite(to.x - dx * 0.06, to.y - dy * 0.06, to.z - dz * 0.06, spread, spread, 0, flashFrames.glow, glow, glow * 0.58, glow * 0.28);
+    quads.sprite(
+      to.x - dx * 0.06,
+      to.y - dy * 0.06,
+      to.z - dz * 0.06,
+      spread,
+      spread,
+      0,
+      flashFrames.glow,
+      glow,
+      glow * 0.58,
+      glow * 0.28,
+      0.1,
+    );
   }
 }

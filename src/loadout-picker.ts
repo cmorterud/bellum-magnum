@@ -399,7 +399,9 @@ export function itemIcon(icon: Item["icon"] | "emplacement" | "mortar" | "rifle"
           ? `<rect x="15" y="14" width="18" height="26" rx="2" fill="${body}"/><path d="M15 20h18M15 34h18" stroke="#0003" stroke-width="2"/><path d="M24 14c0-4 3-6 6-8" stroke="${fuse}" stroke-width="2.4" fill="none"/>`
           : grenade?.shape === "ball"
             ? `<circle cx="24" cy="28" r="13" fill="${body}"/><circle cx="19" cy="23" r="3" fill="#fff2"/><path d="M24 15c1-4 4-6 7-7" stroke="${fuse}" stroke-width="2.4" fill="none"/>`
-            : `<ellipse cx="24" cy="29" rx="11" ry="13" fill="${body}"/><path d="M14 25h20M14 33h20M24 16v26" stroke="#0004" stroke-width="1.6"/><rect x="20" y="10" width="8" height="7" rx="1" fill="#6f7466"/><path d="M28 12l8 3v16" stroke="${fuse}" stroke-width="2.4" fill="none"/>`,
+            : grenade?.shape === "stick"
+              ? `<path d="M12 40L29 19" stroke="#9a7446" stroke-width="5" stroke-linecap="round"/><path d="M25 17l9-11 8 7-9 11z" fill="${body}"/><path d="M11 41l3-3" stroke="${fuse}" stroke-width="6"/>`
+              : `<ellipse cx="24" cy="29" rx="11" ry="13" fill="${body}"/><path d="M14 25h20M14 33h20M24 16v26" stroke="#0004" stroke-width="1.6"/><rect x="20" y="10" width="8" height="7" rx="1" fill="#6f7466"/><path d="M28 12l8 3v16" stroke="${fuse}" stroke-width="2.4" fill="none"/>`,
       );
     case "smoke":
       return svg(

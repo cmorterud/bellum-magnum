@@ -4,6 +4,7 @@
 // destroyed per shot, so sustained fire adds no garbage and no entities.
 import * as pc from "playcanvas";
 import { drawQuads, FxQuads } from "./engine/render/fx-quads";
+import { solidGlow } from "./engine/render/solid-glow";
 import { drawFlameJet, flameVisual, type FlameJet } from "./flame-visual";
 import {
   drawFlashAtlas,
@@ -57,7 +58,7 @@ export interface HeatFx {
   near: boolean;
 }
 
-type Flash = { at: V3; dir: V3; layers: FlashLayer[]; age: number; life: number; scale: number; fresh: boolean };
+type Flash = { at: V3; dir: V3; layers: FlashLayer[]; age: number; life: number; scale: number; fresh: boolean; held?: boolean };
 type Particle = {
   x: number;
   y: number;
@@ -166,7 +167,7 @@ export class WeaponFx {
     flash.emissiveVertexColorChannel = "rgb";
     // Hot enough that the core clips white and blooms (post-finish.ts).
     flash.emissiveIntensity = options.night ? 4 : 5;
-    flash.blendType = pc.BLEND_ADDITIVE;
+    solidGlow(flash, flashTexture, device);
     flash.depthWrite = false;
     flash.cull = pc.CULLFACE_NONE;
     flash.useLighting = false;
@@ -244,7 +245,7 @@ export class WeaponFx {
     this.stats.shots++;
     const dir = unit(s.dir),
       r = (salt: number) => hash(s.seed, salt);
-    const scale = s.near ? (s.mounted ? 1 : 0.5) : 1;
+    const scale = s.near && !s.mounted ? 0.8 : 1;
     // From the gunner's seat the muzzle sits just under the receiver; lift the
     // flash so its tongues show round the front sight.
     const at = s.near && s.mounted ? { x: s.at.x, y: s.at.y + 0.07, z: s.at.z } : { ...s.at };
@@ -257,11 +258,24 @@ export class WeaponFx {
       life: profile.flashLife * (0.8 + r(40) * 0.5),
       scale,
       fresh: true,
+      held: s.near && !s.mounted,
     });
     this.smoke(s, profile, dir);
     if (profile.dust) this.dust(s, profile, dir);
     if (profile.brass) this.eject(s, profile, dir);
     this.light(s.at, profile);
+  }
+  // The gun in the player's own hands kicks as it fires. Its flash stays on
+  // the muzzle he sees, not where the muzzle was when the round left. In the
+  // sights it rides a little high, so the fire shows round the front sight.
+  hold(at: V3, dir: V3, aimed: number) {
+    for (const f of this.flashes) {
+      if (!f.held) continue;
+      f.at.x = at.x;
+      f.at.y = at.y + aimed * 0.045;
+      f.at.z = at.z;
+      f.dir = dir;
+    }
   }
   // A round striking a surface: a puff in the surface's own colour thrown
   // back toward the shooter, and a spark off metal and concrete.
@@ -515,7 +529,7 @@ export class WeaponFx {
           life: 0.7 + this.random() * 0.6,
           size: 0.06,
           grow: 0.14 + h.heat * 0.12,
-          frame: smokeFrames.wisp[Math.floor(this.random() * 2)],
+          frame: smokeFrames.wisp,
           roll: (this.random() - 0.5) * 0.4,
           spin: (this.random() - 0.5) * 0.6,
           r: 0.9,
@@ -559,7 +573,7 @@ export class WeaponFx {
           life: 1.2 + this.random(),
           size: 0.06,
           grow: 0.3 + this.random() * 0.25,
-          frame: smokeFrames.wisp[Math.floor(this.random() * 2)],
+          frame: smokeFrames.wisp,
           roll: this.random() * 0.6 - 0.3,
           spin: (this.random() - 0.5) * 0.5,
           r: 0.55,
@@ -603,15 +617,20 @@ export class WeaponFx {
       // Full strength for most of its life, then gone: a flash, not a fade.
       const t = f.age / f.life,
         fade = 1 - t * t * t,
+        // Far fire is drawn larger than life, or a trench line shooting back
+        // is a few dim pixels.
+        far = Math.min(2.2, 1 + Math.hypot(f.at.x - e[0], f.at.y - e[1], f.at.z - e[2]) / 60),
+        size = f.scale * far,
         grow = 0.85 + t * 0.4;
       for (const layer of f.layers) {
         const [r, g, b] = flashColor(Math.min(1, layer.warmth + t * 0.5), layer.intensity * fade);
-        const x = f.at.x + f.dir.x * layer.offset,
-          y = f.at.y + f.dir.y * layer.offset,
-          z = f.at.z + f.dir.z * layer.offset;
+        const x = f.at.x + f.dir.x * layer.offset * far,
+          y = f.at.y + f.dir.y * layer.offset * far,
+          z = f.at.z + f.dir.z * layer.offset * far;
+        const solid = layer.kind === "glow" ? 0.15 * fade : 0.95 * fade;
         if (layer.kind === "jet")
-          flashes.axial(x, y, z, f.dir.x, f.dir.y, f.dir.z, layer.width * f.scale * grow, layer.height * f.scale, layer.frame, r, g, b);
-        else flashes.sprite(x, y, z, layer.width * f.scale * grow, layer.height * f.scale * grow, layer.roll, layer.frame, r, g, b);
+          flashes.axial(x, y, z, f.dir.x, f.dir.y, f.dir.z, layer.width * size * grow, layer.height * size, layer.frame, r, g, b, solid);
+        else flashes.sprite(x, y, z, layer.width * size * grow, layer.height * size * grow, layer.roll, layer.frame, r, g, b, solid);
       }
     }
     for (const [actor, jet] of this.flames) {
@@ -637,7 +656,7 @@ export class WeaponFx {
       let alpha = p.alpha * Math.min(1, t * 8) * (1 - t) * (1 - t * 0.4);
       // Keep smoke from filling the screen of the player who made it.
       const distance = Math.hypot(p.x - e[0], p.y - e[1], p.z - e[2]);
-      alpha *= Math.min(1, Math.max(0, (distance - (p.near ? 1.6 : 0.4)) / (p.near ? 3.5 : 1.2)));
+      alpha *= Math.min(1, Math.max(0, (distance - (p.near ? 1 : 0.4)) / (p.near ? 3 : 1.2)));
       smoke.sprite(p.x, p.y, p.z, size, size, p.roll, p.frame, p.r, p.g, p.b, alpha);
     }
     this.casings = this.casings.filter((c) => (c.age += dt) < 6);

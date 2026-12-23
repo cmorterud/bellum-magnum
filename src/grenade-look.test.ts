@@ -2,18 +2,20 @@ import { expect, it, vi } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
 import { trenchMap } from "./trench-map";
 import { groundHeight } from "./map";
-import { grenadeLook } from "./grenade-look";
+import { factionGrenade, grenadeLook } from "./grenade-look";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 
 vi.setConfig({ testTimeout: 120000 });
 
-it("gives Gallipoli's sides their own hand bombs and leaves the western front's alone", () => {
+it("gives each army its own hand bomb", () => {
   expect(grenadeLook(gallipoliMap, "blue")).toMatchObject({ name: "Jam-tin bomb", shape: "tin" });
   expect(grenadeLook(gallipoliMap, "red")).toMatchObject({ name: "Cricket-ball bomb", shape: "ball" });
-  for (const team of ["blue", "red"] as const)
-    expect(grenadeLook(trenchMap, team)).toMatchObject({ name: "Fragmentation grenade", shape: "egg" });
+  expect(factionGrenade("british")).toMatchObject({ name: "Fragmentation grenade", shape: "egg" });
+  expect(factionGrenade("french")).toMatchObject({ name: "Fragmentation grenade", shape: "pineapple" });
+  expect(factionGrenade("german")).toMatchObject({ name: "Stick grenade", shape: "stick" });
+  expect([grenadeLook(trenchMap, "blue").shape, grenadeLook(trenchMap, "red").shape].sort()).toEqual(["egg", "stick"]);
 });
 
 it("names a thrown bomb in the death report after its side's look", () => {

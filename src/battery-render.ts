@@ -10,6 +10,7 @@ import type { RenderScene } from "./render/scene";
 import * as pc from "playcanvas";
 import { BatteryPlan, batteryGuns, batteryRules, isShotShell, shotPosition, shotVelocity, type BatteryShot } from "./artillery-battery";
 import { shellStreak } from "./shell-streak";
+import { wakeId } from "./round-wakes";
 import { factionFor } from "./loadouts";
 import type { MapDefinition } from "./map";
 import type { V3 } from "./engine/vec";
@@ -346,7 +347,7 @@ export class BatteryView {
       const p = shotPosition(shot, seconds, this.position),
         v = shotVelocity(shot, seconds, this.velocity);
       if (!core) continue;
-      core.streaks.push(shellStreak(p, v, eye));
+      core.streaks.push(shellStreak(p, v, eye, wakeId.battery(shot.fireTick * 64 + shot.gun)));
       // Propellant smoke dragged out of the bore, left hanging on the climb.
       if (seconds < wakeSeconds) core.shellWake(p, Math.floor(tick * 3.7) + shot.gun * 131, 1 - seconds / wakeSeconds);
     }
