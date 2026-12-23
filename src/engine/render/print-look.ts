@@ -13,6 +13,8 @@ import * as pc from "playcanvas";
 //   strong blues, reds and fire of a game's signals pass through untouched:
 //   nothing else on the page is that bright.
 // - The sun is one flat disc with a pale ring, in `disc`.
+// - The whole print, lines and grain too, is laid over the scene's own picture
+//   at `strength`.
 //
 // Medium and High print in CameraFrame's compose pass, which has the depth
 // for keylines and far ink. Low has no compose pass: each material prints its
@@ -78,6 +80,7 @@ const f = (n: number) => n.toFixed(4);
 export const printInksGLSL = `
 uniform vec4 bmPrint; // x: 1 in the compose pass, 2 in each material (Low); y: shadow lift; zw: far ink starts and ends
 uniform float bmPrintOwn; // how much of its own colour a pixel keeps
+uniform float bmPrintStrength; // how much of the print shows over the scene's own picture
 uniform vec3 bmInks[7]; // key, land, light, sky, warm, paper, disc
 uniform vec4 bmPrintSun; // xy: on screen, 0..1; z: radius in heights; w: shown
 const vec3 bmLumaWeights = vec3(0.299, 0.587, 0.114);
@@ -116,9 +119,10 @@ vec3 bmPrintDisc(vec3 c, vec2 uv, float aspect, float grain) {
 export const printMaterialGLSL = `
   if (bmPrint.x > 1.5) {
     bool open = gl_FragCoord.z > 0.99999;
-    vec3 printed = bmPrintInk(pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2)), open ? 1.0 : bmPrintFar(1.0 / gl_FragCoord.w), 0.0);
+    vec3 plain = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
+    vec3 printed = bmPrintInk(plain, open ? 1.0 : bmPrintFar(1.0 / gl_FragCoord.w), 0.0);
     if (open && bmPrintSun.w > 0.5) printed = bmPrintDisc(printed, gl_FragCoord.xy / bmViewport, bmViewport.x / bmViewport.y, 0.0);
-    color = pow(max(printed, vec3(0.0)), vec3(2.2));
+    color = pow(max(mix(plain, printed, bmPrintStrength), vec3(0.0)), vec3(2.2));
   }
 `;
 
@@ -194,7 +198,8 @@ vec3 bmPrintPage(vec3 g, vec2 uv, float edge) {
   if (bmPrintLens.w < 0.5) edge = bmPrintEdge(uv, broken);
   else edge = clamp(edge * 1.7, -1.0, 1.0);
   c = mix(c, bmInks[0], max(edge, 0.0) * ${f(printRules.line)});
-  return mix(c, mix(c, bmInks[5], 0.6), max(-edge, 0.0) * ${f(printRules.halo)});
+  c = mix(c, mix(c, bmInks[5], 0.6), max(-edge, 0.0) * ${f(printRules.halo)});
+  return mix(g, c, bmPrintStrength);
 }
 #endif
 `;
@@ -249,6 +254,8 @@ function grainTexture(device: pc.GraphicsDevice) {
 export interface PrintState {
   /** Nothing is printed without them. */
   inks?: PrintInks;
+  /** How much of the print shows over the scene's own picture, 0 to 1. */
+  strength: number;
   /** Whether the compose pass prints (Medium and High) or each material does (Low). */
   compose: boolean;
   fog: { start: number; end: number };
@@ -282,6 +289,7 @@ export function applyPrint(device: pc.GraphicsDevice, s: PrintState) {
     ]);
   [inks.key, inks.land, inks.light, inks.sky, inks.warm, inks.paper, inks.disc].forEach((c, i) => flat.set(c, i * 3));
   scope.resolve("bmPrintOwn").setValue(inks.own ?? printRules.own);
+  scope.resolve("bmPrintStrength").setValue(s.strength);
   scope.resolve("bmInks[0]").setValue(flat);
   scope.resolve("bmGrain").setValue(grainTexture(device));
   const camera = s.camera,

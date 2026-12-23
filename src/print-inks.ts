@@ -70,9 +70,16 @@ export function printInksFor(map: Pick<MapDefinition, "id">): PrintInks {
   return inks;
 }
 
-export type ArtStyle = "poster" | "natural";
-/** The game is printed as a poster; `?style=natural` keeps the scene's own colours, to compare. */
-export function artStyle(): ArtStyle {
-  const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("style");
-  return asked === "natural" ? "natural" : "poster";
+/**
+ * How much of the print shows over the scene's own picture, 0 to 1. Players
+ * found the full print harsh ("deep fried"), so it goes on at half (Cody,
+ * 23 December 2026).
+ */
+export const printStrength = 0.5;
+
+/** `?style=natural` keeps the scene's own colours, and `?style=0` to `100` prints at that strength, to compare. */
+export function artStrength(asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("style")): number {
+  if (asked === "natural") return 0;
+  const percent = asked ? Number(asked) : Number.NaN;
+  return Number.isNaN(percent) ? printStrength : Math.min(1, Math.max(0, percent / 100));
 }

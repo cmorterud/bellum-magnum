@@ -2,6 +2,8 @@
 
 Every battlefield is a plate from one portfolio of war posters: 1910s lithographs, printed in a few flat inks with crayon grain and a dark keyline. Cody chose it on 22 December 2026, and asked above all that the maps belong together.
 
+The print is laid over the scene's own picture at half strength (`printStrength` in `src/print-inks.ts`). At full strength it went out for a day and a player called it "deep fried": harsh colour, black creases and speckle. Cody had it halved on 23 December 2026, so judge inks and models at half.
+
 ## What every map shares
 
 - **Seven inks.** A blue-black key (`#1b222e`) and a warm paper (`#f4e9cf`) are the same on every map, which is most of what makes them a set. Land, light, sky, warm and disc belong to the place.
@@ -45,4 +47,4 @@ The land's colour tells the war: gold in 1914, the life gone from it by 1917, an
 - `src/engine/render/temporal-aa.ts`: finds the keylines and settles them, on Medium and High.
 - Low prints in each material, without keylines or grain.
 
-`?style=natural` keeps the scene's own colours, to compare. On a review page, `sectorRenderReview.style("natural")` switches live. Compare speed with `npm run profile -- --ab "style=natural"`.
+`?style=natural` keeps the scene's own colours, to compare, and `?style=0` to `?style=100` prints at that strength. On a review page, `sectorRenderReview.style("natural")` or `style(0.25)` switches live. Compare speed with `npm run profile -- --ab "style=natural"`.

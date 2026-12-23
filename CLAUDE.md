@@ -18,7 +18,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Fun and immersion come before strict history. Don't tune bot matches to exact parity; avoid lopsided results.
 - Every soldier wears a trench cloak, cut and dyed for his army (`src/cloak-look.ts`). It takes the place of his pack.
 - Lettering looks like memorial capitals, not military stencils.
-- Every map is printed as a 1910s lithograph poster, from one set of inks. [docs/ART_STYLE.md](docs/ART_STYLE.md) says how, and what a new map or model needs.
+- Every map is printed as a 1910s lithograph poster, from one set of inks, laid on at half strength (full looked "deep fried"). [docs/ART_STYLE.md](docs/ART_STYLE.md) says how, and what a new map or model needs.
 - Freezes and hitches are the worst thing for the game. No long job runs on the page or in one server tick: slice it (`src/engine/sliced-work.ts`) or move it to a worker.
 
 ## Code rules
