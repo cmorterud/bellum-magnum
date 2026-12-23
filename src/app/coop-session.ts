@@ -147,7 +147,7 @@ export function joinCoop(host: CoopSessionHost) {
     host.chosenLoadout,
     {
       waiting: (seat) => {
-        status.textContent = `Player ${seat + 1} · Waiting for squadmates. Send the invite link, or press Ready to start alone.`;
+        status.textContent = `Player ${seat + 1} · Send your friends the link. Or press Ready to start now.`;
         showBriefingMuster(host, "muster");
       },
       state: ({ state: snapshot, local, events, connected, pings, history, idle, vote, honours }, newRound) => {
