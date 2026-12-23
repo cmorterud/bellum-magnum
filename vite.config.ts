@@ -5,7 +5,6 @@ import { buildVersion } from "./tools/build-version";
 import { bootRetryPlugin } from "./tools/boot-retry-plugin.mjs";
 import { seoPlugin } from "./tools/seo-plugin.mjs";
 import { readDespatches } from "./tools/despatches.mjs";
-import { physicsHeapPlugin } from "./tools/physics-heap-plugin";
 import { gameFilesPlugin } from "./tools/game-files-plugin";
 import { bundleBudgetPlugin, vendorChunk } from "./tools/bundle-budget-plugin";
 
@@ -36,7 +35,7 @@ function mapGuideBuild(define: Record<string, string>): Plugin {
         publicDir: false,
         logLevel: "warn",
         define,
-        plugins: [seoPlugin(), physicsHeapPlugin()],
+        plugins: [seoPlugin()],
         build: {
           outDir: config.build.outDir,
           emptyOutDir: false,
@@ -92,7 +91,6 @@ export default defineConfig(async () => {
     plugins: [
       seoPlugin(),
       bootRetryPlugin(),
-      physicsHeapPlugin(),
       gameFilesPlugin(),
       mapGuideBuild(define),
       mapLayoutSave(),

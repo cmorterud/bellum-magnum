@@ -1,3 +1,4 @@
+import "./physics-ready.fixture";
 import { expect, test } from "vitest";
 import * as pc from "playcanvas";
 import { Renderer } from "./rendering";

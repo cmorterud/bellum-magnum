@@ -1,3 +1,4 @@
+import "../physics-ready.fixture";
 import { expect, it, vi } from "vitest";
 import * as pc from "playcanvas";
 import { artilleryExplosionProfile, deformExplosion, runtimeMap } from "../destruction";

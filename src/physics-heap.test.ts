@@ -1,7 +1,6 @@
+import "./physics-ready.fixture";
 import { it, expect } from "vitest";
-import { readFileSync } from "node:fs";
 import { Entity } from "playcanvas";
-import { physicsHeapBytes, physicsHeapPlugin } from "../tools/physics-heap-plugin";
 import { TerrainPhysics, terrainTriangleBudget } from "./physics";
 import type { TerrainGeometry } from "./terrain-geometry";
 
@@ -17,23 +16,31 @@ function sheet(n: number, y: number, at = 0) {
     }
   return { positions: new Float32Array(positions), indices: new Uint32Array(indices) } as unknown as TerrainGeometry;
 }
+const shifted = ({ positions }: TerrainGeometry, by: number) => (positions as unknown as Float32Array).map((v, i) => (i % 3 ? v : v + by));
 const heightAt = (physics: TerrainPhysics) => 5 - 10 * physics.ray({ x: 0.3, y: 5, z: 0.2 }, { x: 0.3, y: -5, z: 0.2 });
 
-it("the build gives the physics engine a 256 MB heap, and says so if the library changes shape", () => {
-  const id = "node_modules/sync-ammo/dist/ammo.module.js",
-    plugin = physicsHeapPlugin();
-  const made = plugin.transform(readFileSync(id, "utf8"), "/somewhere/" + id);
-  expect(made?.code.startsWith(`const t={INITIAL_MEMORY:${physicsHeapBytes}};!function`)).toBe(true);
-  expect(physicsHeapBytes).toBe(256 * 1024 * 1024);
-  expect(plugin.transform("export const a = 1;", "/src/physics.ts")).toBeNull();
-  expect(() => plugin.transform("var Module = {};", "/x/" + id)).toThrow(/sync-ammo changed shape/);
+it("the physics engine's memory grows with the ground, which stays solid", () => {
+  const heap = () => (globalThis as unknown as { Ammo: { HEAP8: Int8Array } }).Ammo.HEAP8.length,
+    before = heap(),
+    physics = new TerrainPhysics(),
+    root = new Entity(),
+    patch = sheet(50, 1);
+  try {
+    // 300,000 triangles, three quarters of what Spring Offensive loads.
+    for (let i = 0; i < 60; i++)
+      expect(physics.setPatch(`${i}`, i ? { ...patch, positions: shifted(patch, i * 8) } : patch, root)).toBe(true);
+    expect(physics.triangles).toBe(300_000);
+    expect(heap()).toBeGreaterThan(before);
+    expect(heightAt(physics)).toBeCloseTo(1, 3);
+  } finally {
+    physics.destroy();
+  }
 });
 
-it("the ground's collision never takes more triangles than its share of the heap", () => {
+it("the ground's collision never takes more triangles than its share of the memory", () => {
   // Spring Offensive loads some 413,000 and a barrage adds 2,000 a second:
-  // the 256 MB heap's share leaves a long battle's worth.
-  expect(terrainTriangleBudget(256 * 1024 * 1024)).toBeGreaterThan(2_000_000);
-  expect(terrainTriangleBudget(64 * 1024 * 1024) * 90).toBeLessThan(64 * 1024 * 1024);
+  // its share leaves a long battle's worth.
+  expect(terrainTriangleBudget()).toBeGreaterThan(2_000_000);
   const physics = new TerrainPhysics(),
     root = new Entity();
   try {

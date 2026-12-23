@@ -1,3 +1,4 @@
+import "./physics-ready.fixture";
 import { it, expect } from "vitest";
 import { Entity } from "playcanvas";
 import { Game } from "./simulation";

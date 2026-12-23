@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetReport, vendorChunk, workerImports, type ChunkInfo } from "./bundle-budget-plugin";
+import { budgetReport, chunkInfos, vendorChunk, workerImports, type ChunkInfo } from "./bundle-budget-plugin";
 
 const chunk = (fileName: string, gzipKb: number, extra: Partial<ChunkInfo> = {}): ChunkInfo => ({
   fileName,
@@ -43,6 +43,20 @@ describe("bundle budget", () => {
     expect(r.chunks.filter((c) => c.later).map((c) => c.file)).toEqual(["training-f.js", "village-j.js"]);
   });
 
+  it("counts the physics engine's WebAssembly with the battle that names it, but not as the game's own code", () => {
+    const wasm = new Uint8Array(50_000).map((_, i) => (i * 7919) >> 3);
+    const infos = chunkInfos({
+      a: { type: "chunk", fileName: "assets/boot-a.js", isEntry: true, facadeModuleId: "/repo/index.html", code: "boot" },
+      m: { type: "chunk", fileName: "assets/main-c.js", facadeModuleId: "/repo/src/main.ts", code: 'load("/assets/ammo.wasm-x.wasm")' },
+      w: { type: "asset", fileName: "assets/ammo.wasm-x.wasm", name: "ammo.wasm.wasm", source: wasm },
+    });
+    const r = budgetReport(infos, "/repo/index.html", roomy, ["src/main.ts"]);
+    const engine = r.chunks.find((c) => c.file.endsWith(".wasm"))!;
+    expect(engine.kb).toBe(48.8);
+    expect(r.battleKb).toBeGreaterThanOrEqual(engine.gzipKb);
+    expect(r.ownCodeKb).toBeLessThan(1);
+  });
+
   it("names what went over", () => {
     const r = budgetReport(chunks, "/repo/index.html", { ...roomy, bootKb: 4, battleKb: 1000 });
     expect(r.over).toHaveLength(2);
@@ -62,7 +76,7 @@ describe("bundle budget", () => {
 
   it("keeps the vendors and Vite's helper in chunks of their own", () => {
     expect(vendorChunk("/repo/node_modules/playcanvas/build/playcanvas/src/x.js")).toBe("playcanvas");
-    expect(vendorChunk("/repo/node_modules/sync-ammo/dist/ammo.module.js")).toBe("physics-engine");
+    expect(vendorChunk("/repo/node_modules/ammojs-typed/ammo/ammo.wasm.js")).toBe("physics-engine");
     expect(vendorChunk("\0vite/preload-helper.js")).toBe("preload-helper");
     expect(vendorChunk("/repo/src/main.ts")).toBeUndefined();
   });

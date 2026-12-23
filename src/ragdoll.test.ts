@@ -1,3 +1,4 @@
+import "./physics-ready.fixture";
 import { expect, it, vi } from "vitest";
 import { Vec3, Quat, Mat4, BODYGROUP_STATIC, BODYGROUP_USER_1 } from "playcanvas";
 import { createPhysicsWorld } from "./physics";

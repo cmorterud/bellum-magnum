@@ -62,7 +62,7 @@ export function prefetchGame() {
   for (const file of files) {
     const link = document.createElement("link");
     link.rel = "prefetch";
-    link.as = file.endsWith(".css") ? "style" : "script";
+    link.as = file.endsWith(".css") ? "style" : file.endsWith(".wasm") ? "fetch" : "script";
     link.crossOrigin = "";
     // Only ever a file of our own assets folder, whatever the page's list says.
     link.href = `${import.meta.env.BASE_URL}assets/${encodeURIComponent(file.replace(/^assets\//, ""))}`;

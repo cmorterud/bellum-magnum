@@ -1,3 +1,4 @@
+import "./physics-ready.fixture";
 import { expect, test, vi } from "vitest";
 import { Entity, Quat, Vec3 } from "playcanvas";
 import { RagdollPhysics, ragdollRestRules, type RagdollPart } from "./ragdoll";

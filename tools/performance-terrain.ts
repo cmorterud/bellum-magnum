@@ -8,7 +8,8 @@ import { groundHeight } from "../src/map";
 import { artilleryExplosionProfile } from "../src/destruction";
 import { terrainGeometry, TerrainGeometryCache } from "../src/terrain-geometry";
 import { terrainNormals, invalidateTerrainNormals } from "../src/terrain-shading";
-import { TerrainPhysics } from "../src/physics";
+import { loadPhysics, TerrainPhysics } from "../src/physics";
+await loadPhysics();
 const g = new Game(new WorldCollision(trenchMap), false, 10000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
 const cache = process.argv.includes("--cached") ? new TerrainGeometryCache(g.map) : undefined;
 const physics = new TerrainPhysics(),

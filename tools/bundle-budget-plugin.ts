@@ -24,7 +24,7 @@ export const bundleBudgets = {
   /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike. */
   bootKb: 83,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker. */
-  battleKb: 2225,
+  battleKb: 2130,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads. */
   ownCodeKb: 1235,
@@ -42,7 +42,7 @@ export function vendorChunk(id: string): string | undefined {
   // load before anything else (2 MB for a 1 KB helper).
   if (id.includes("vite/preload-helper")) return "preload-helper";
   if (/[\\/]node_modules[\\/]playcanvas[\\/]/.test(id)) return "playcanvas";
-  if (/[\\/]node_modules[\\/]sync-ammo[\\/]/.test(id)) return "physics-engine";
+  if (/[\\/]node_modules[\\/]ammojs-typed[\\/]/.test(id)) return "physics-engine";
   return undefined;
 }
 
@@ -145,10 +145,12 @@ interface RollupChunkLike {
   source?: string | Uint8Array;
 }
 
-function chunkInfos(bundle: Record<string, RollupChunkLike>): ChunkInfo[] {
+export function chunkInfos(bundle: Record<string, RollupChunkLike>): ChunkInfo[] {
   const files = Object.values(bundle).flatMap((c) => {
     const code = c.type === "chunk" ? (c.code ?? "") : c.fileName.endsWith(".js") && c.source ? String(c.source) : undefined;
-    return code === undefined ? [] : [{ c, code }];
+    // The physics engine is a WebAssembly file, fetched by the script that names it as a worker is started.
+    if (c.fileName.endsWith(".wasm") && c.source) return [{ c, code: "", wasm: Buffer.from(c.source as Uint8Array) }];
+    return code === undefined ? [] : [{ c, code, wasm: undefined }];
   });
   const base = (file: string) => file.slice(file.lastIndexOf("/") + 1);
   const pages = files.filter(({ c }) => c.type === "chunk");
@@ -156,20 +158,20 @@ function chunkInfos(bundle: Record<string, RollupChunkLike>): ChunkInfo[] {
   const started = files
     .filter(({ c }) => c.type === "asset" && pages.some(({ code }) => code.includes(base(c.fileName))))
     .map(({ c }) => c.fileName);
-  return files.map(({ c, code }) => {
+  return files.map(({ c, code, wasm }) => {
     const links =
       c.type === "asset" ? workerImports(c.fileName, code) : { imports: c.imports ?? [], dynamicImports: c.dynamicImports ?? [] };
     // A started script fetches the rest of its worker at once (src/sim-worker/sim.worker.ts says why it is apart).
     if (started.includes(c.fileName)) links.imports.push(...links.dynamicImports.splice(0));
     return {
       fileName: c.fileName,
-      name: c.name ?? "",
+      name: wasm ? "physics-engine" : (c.name ?? ""),
       isEntry: !!c.isEntry,
       facadeModuleId: c.facadeModuleId ?? null,
       ...links,
       workers: c.type === "asset" ? [] : started.filter((file) => code.includes(base(file))),
-      bytes: Buffer.byteLength(code),
-      gzipBytes: gzipSync(code, { level: 9 }).length,
+      bytes: Buffer.byteLength(wasm ?? code),
+      gzipBytes: gzipSync(wasm ?? code, { level: 9 }).length,
     };
   });
 }

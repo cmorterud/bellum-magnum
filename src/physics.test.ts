@@ -1,3 +1,4 @@
+import "./physics-ready.fixture";
 import { it, expect } from "vitest";
 import { Entity, Quat, Vec3, BODYGROUP_STATIC, BODYMASK_ALL } from "playcanvas";
 import { terrainGeometry, terrainPatchKeys } from "./terrain-geometry";
@@ -131,7 +132,7 @@ it("uses real Ammo earth banks for trench protection, firing steps, ramps, and m
 }, 15_000);
 
 it("releases replaced terrain mesh data immediately and preserves collision across repeated rebuilds", async () => {
-  const { default: Ammo } = await import("sync-ammo/dist/ammo.module.js");
+  const { Ammo } = globalThis as unknown as { Ammo: { destroy(shape: object): void } };
   const { vi } = await import("vitest");
   const physics = new TerrainPhysics(),
     root = new Entity("rebuild lifecycle");
