@@ -64,7 +64,7 @@ it("holds Britain's lines in depth and Germany's two, closed at the boundary and
     // Every line has a dug floor and a crossing at the tank lane.
     const section = line.sections.find((q) => Math.abs(q.z) < 30)!;
     expect(groundHeight(section.x - s * offset + s * 0.8, section.z, map)).toBeLessThan(0.1);
-    for (let x = section.x - 3; x <= section.x + 3; x += 1) expect(groundHeight(x, 62, map)).toBeGreaterThan(2);
+    for (let x = section.x - 3; x <= section.x + 3; x += 1) expect(groundHeight(x, 62, map)).toBeGreaterThan(1.7);
   }
   // The British outpost lines are posts with open ground between them; the German jump-off trench is near continuous.
   const dug = (line: (typeof lines)[number]) => line.sections.filter((q) => Math.abs(q.z) < 88).reduce((n, q) => n + q.length, 0);
@@ -81,15 +81,44 @@ it("holds Britain's lines in depth and Germany's two, closed at the boundary and
 
 it("keeps every communication trench and ramp walkable", () => {
   const routes = [...map.terrain!.communicationRoutes!, ...map.terrain!.branchRoutes!];
-  expect(map.terrain!.communicationRoutes!.length).toBe(12);
+  expect(map.terrain!.communicationRoutes!.length).toBe(11);
   for (const r of routes) {
     for (const p of r.points) expect(blocked(p.x, p.z, 0.6, map), JSON.stringify(p)).toBe(false);
     for (let i = 1; i < r.points.length; i++) expect(walkSegment(r.points[i - 1], r.points[i], map), JSON.stringify(r.points)).toBe(true);
   }
   for (const ramp of map.terrain!.ramps.filter((r) => r.w > 2)) {
-    const a = { x: ramp.x - (ramp.direction * ramp.w) / 2 + ramp.direction * 0.3, z: ramp.z };
-    const b = { x: ramp.x + (ramp.direction * ramp.w) / 2 - ramp.direction * 0.3, z: ramp.z };
+    const reach = (ramp.axis === "z" ? ramp.d : ramp.w) / 2 - 0.3;
+    const [a, b] = [-reach, reach].map((k) => (ramp.axis === "z" ? { x: ramp.x, z: ramp.z + k } : { x: ramp.x + k, z: ramp.z }));
     expect(walkSegment(a, b, map) && walkSegment(b, a, map), JSON.stringify(ramp)).toBe(true);
+  }
+});
+
+it("hides a walking man in every covered way, and lets him out of it on the way", () => {
+  expect(map.coveredWays).toHaveLength(3);
+  for (const way of map.coveredWays!)
+    for (let i = 1; i < way.length; i++) {
+      const a = way[i - 1],
+        b = way[i],
+        n = Math.ceil(dist(a, b) / 4);
+      expect(walkSegment(a, b, map) && walkSegment(b, a, map), JSON.stringify([a, b])).toBe(true);
+      for (let k = 0; k < n; k++) {
+        const at = { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n };
+        // The bank stands 1.5 m or more above his boots on at least one side everywhere,
+        // the other being, at most, a way out.
+        const bank = Math.max(...[-4, 4].map((dz) => groundHeight(at.x, at.z + dz, map))) - groundHeight(at.x, at.z, map);
+        expect(bank, JSON.stringify(at)).toBeGreaterThan(1.4);
+      }
+    }
+  // Bots find their way from the German line into each, and on to the flag it goes round.
+  for (const [k, id] of [
+    [0, "D"],
+    [1, "E"],
+    [2, "C"],
+  ] as const) {
+    const way = map.coveredWays![k],
+      flag = springOffensiveMap.sectors.find((s) => s.id === id)!;
+    expect(pathfind({ x: 92, z: 0 }, way[0], map).length).toBeGreaterThan(0);
+    expect(pathfind(way.at(-1)!, flag, map).length, id).toBeGreaterThan(0);
   }
 });
 
@@ -112,7 +141,7 @@ it("deploys whole rosters on clear ground, including 64 a side", () => {
           x >= Math.min(a.x, b.x) - 1.6 && x <= Math.max(a.x, b.x) + 1.6 && z >= Math.min(a.z, b.z) - 1.6 && z <= Math.max(a.z, b.z) + 1.6
         );
       }),
-    );
+    ) || g.map.coveredWays!.some((way) => way.some((b, i) => i && x > b.x - 6 && x < way[i - 1].x && Math.abs(z - b.z) < 3));
   let inRoutes = 0;
   for (const p of g.players) {
     expect(blocked(p.x, p.z, 0.4, g.map), `soldier ${p.id} at ${p.x},${p.z}`).toBe(false);

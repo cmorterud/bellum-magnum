@@ -55,6 +55,8 @@ An attacker that must take every open flag of a phase does not put everything on
 
 Where each lane of an attack advances on its own (`src/offensive-lanes.ts`), the defending commander does not mass its men on one flag to keep: losing any one flag opens only the next in that lane, so it holds every open flag and goes for one it may still win back.
 
+On a map with covered ways (`MapDefinition.coveredWays`), one squad in four of an offensive's attackers goes round whole: into the way where it is nearest, along it past the flag, and out at the defenders' side or rear. A way more than 1.8 times the straight walk (and 30 m) is left alone (`coveredRules` in `src/ai/section.ts`).
+
 ## What a level changes in the hive
 
 A level (`recruit`, `regular`, `veteran`) sets how well a side's links work, on top of the reaction, aim, grenade, squad memory, overwatch and hearing it already set. Aim moves least; the links are where a better side is smarter and not only deadlier.

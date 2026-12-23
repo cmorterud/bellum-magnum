@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { battlefields } from "../battlefields";
 import { battleModes } from "../battle-modes";
-import { commandHive } from "./commander";
-import { flankPoint, flankUnderWay, sectionRules, squadDrill } from "./section";
+import { commandHive, type Mission } from "./commander";
+import { flankPoint, flankUnderWay, leadSection, sectionRules, squadDrill } from "./section";
 import { reportSighting } from "./picture";
 import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";
@@ -59,8 +59,8 @@ test("a squad sent against a defended flag names a flank party and a point to th
     expect(drill.party.size).toBeGreaterThan(0);
     expect(drill.party.size).toBeLessThan(s.members.length / 2 + 1);
     // The squads came from the west, so the point lies north or south of the flag.
-    expect(Math.abs(drill.side.z - flag.z)).toBeGreaterThan(sectionRules.offset * 0.8);
-    expect(Math.abs(drill.side.x - flag.x)).toBeLessThan(sectionRules.offset * 0.5);
+    expect(Math.abs(drill.way[0].z - flag.z)).toBeGreaterThan(sectionRules.offset * 0.8);
+    expect(Math.abs(drill.way[0].x - flag.x)).toBeLessThan(sectionRules.offset * 0.5);
     for (const id of s.members) {
       const p = g.players[id];
       p.objective = drill.flag;
@@ -84,8 +84,8 @@ test("the order outlasts new plans, and a flanker that reaches the point turns o
   for (const id of drill.party) {
     const p = g.players[id];
     p.objective = drill.flag;
-    p.x = drill.side.x + 2;
-    p.z = drill.side.z;
+    p.x = drill.way[0].x + 2;
+    p.z = drill.way[0].z;
     expect(flankPoint(g, p, s)).toBeNull();
   }
   expect(flankUnderWay(g, s, drill.flag)).toBe(false);
@@ -109,4 +109,40 @@ test("a flag nobody is believed to hold is simply walked onto", () => {
   );
   commandHive(g, "blue", squadsOf(g, "blue"));
   expect(squadsOf(g, "blue").some((s) => squadDrill(s))).toBe(false);
+});
+
+test("one attacking squad in four goes round by the covered way, past the flag and back to it", () => {
+  const spring = battlefields.find((m) => m.id === "spring-offensive")!;
+  const g = new Game(new WorldCollision(spring), true, 9000, 7, undefined, {
+    map: spring,
+    teamSize: 40,
+    humanPlayerIds: [],
+    ambientArtillery: false,
+  });
+  const squads = squadsOf(g, "red"),
+    index = g.sectors.findIndex((s) => s.id === "D"),
+    flag = g.sectors[index],
+    centre = { x: 60, z: -55 };
+  const sent = squads.filter((s) => {
+    leadSection(g, s, { kind: "assault", flag: index } as Mission, centre);
+    return squadDrill(s)?.kind === "coveredWay";
+  });
+  expect(sent.length).toBeGreaterThan(0);
+  expect(sent.length).toBeLessThanOrEqual(Math.ceil(squads.length / 3));
+  const way = squadDrill(sent[0])!.way;
+  // In at the near end, out beyond the flag.
+  expect(way[0].x).toBeCloseTo(centre.x, 0);
+  expect(way.at(-1)!.x).toBeLessThan(flag.x - 10);
+  // He takes the points in turn, then turns on the flag.
+  const p = g.players[sent[0].members[0]];
+  p.objective = index;
+  for (const at of way) {
+    expect(flankPoint(g, p, sent[0])).toEqual(at);
+    Object.assign(p, at);
+  }
+  expect(flankPoint(g, p, sent[0])).toBeNull();
+  // The defence never does.
+  const home = squadsOf(g, "blue")[0];
+  leadSection(g, home, { kind: "assault", flag: index } as Mission, centre);
+  expect(squadDrill(home)?.kind).not.toBe("coveredWay");
 });
