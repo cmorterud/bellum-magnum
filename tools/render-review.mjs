@@ -163,7 +163,12 @@ async function until(fn, ms = 45000) {
       const value = await fn();
       if (value) return value;
     } catch (e) {
-      if (!/context was destroyed|Cannot find context|Cannot find default execution context|Inspected target navigated or closed/.test(String(e))) throw e;
+      if (
+        !/context was destroyed|Cannot find context|Cannot find default execution context|Inspected target navigated or closed/.test(
+          String(e),
+        )
+      )
+        throw e;
     }
     if (browser?.exitCode !== null) throw Error("Chrome exited before review: " + chromeLog.slice(-4000));
     await delay(250);
