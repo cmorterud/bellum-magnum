@@ -1,3 +1,4 @@
+import { type MarkLayer, setText } from "./hud-text";
 import { coopState } from "./coop-state";
 import { holdLeft } from "../hold-line";
 import { buttons } from "./buttons";
@@ -104,7 +105,7 @@ export interface HudHost {
   readonly damageUntil: number;
   displayedFeed: string;
   readonly displayedHud: Partial<
-    Record<"combat" | "notices" | "training" | "trainingAction" | "health" | "ammo" | "capture" | "sectors" | "labels", string>
+    Record<"combat" | "notices" | "training" | "trainingAction" | "health" | "ammo" | "capture" | "sectors", string>
   >;
   displayedIdentity: string;
   displayedScoreboard: string;
@@ -152,7 +153,6 @@ export interface HudHost {
     ammo: () => HTMLElement;
     capture: () => HTMLElement;
     sectors: () => HTMLElement;
-    labels: () => HTMLElement;
   };
   readonly identityNotice: HTMLDivElement;
   readonly identityNoticeUntil: number;
@@ -160,6 +160,7 @@ export interface HudHost {
   readonly killNotice: HTMLDivElement;
   readonly lives: SoldierIdentity[];
   readonly map: MapDefinition;
+  readonly markLayer: MarkLayer;
   readonly minimap: Minimap;
   readonly minimapGas: GasOverlay;
   nextChargeBreath: number;
@@ -329,9 +330,7 @@ export function hud(host: HudHost, now: number) {
   // Your side's score sits on the left in blue, the enemy's on the right in red.
   const [ownSide] = ownThenEnemy(host.game),
     figures = matchFigures(host.game);
-  host.el("blue").textContent = String(figures.ours);
-  host.el("red").textContent = String(figures.theirs);
-  host.el("clock").textContent = host.training ? "TRAINING" : figures.clock;
+  let score = [String(figures.ours), String(figures.theirs), host.training ? "TRAINING" : figures.clock];
   host.root.classList.toggle("on-mission", !!host.game.mission);
   staged.sectors = host.game.mission
     ? missionStrip(host.game)
@@ -353,13 +352,10 @@ export function hud(host: HudHost, now: number) {
   if (host.training?.basic) {
     // The last assault counts men still on their feet; the flag strip is a battle's own.
     const left = (team: Soldier["team"]) => String(host.game.players.filter((q) => q.team === team && q.hp > 0).length);
-    host.el("blue").textContent = left("blue");
-    host.el("red").textContent = left("red");
-    host.el("clock").textContent = "MEN LEFT";
+    score = [left("blue"), left("red"), "MEN LEFT"];
     host.trainingOverlay.hidden = host.trainingAction.hidden = true;
   } else if (host.training) {
-    host.el("blue").textContent = String(host.training.completed);
-    host.el("red").textContent = String(trainingStations.length);
+    score = [String(host.training.completed), String(trainingStations.length), "TRAINING"];
     staged.sectors = host.training.trial
       ? '<span class="mode-tag">TIMED COURSE<small>PAUSES DON\u2019T COUNT</small></span>'
       : '<span class="mode-tag">FIELD EXERCISES<small>NO TIME LIMIT</small></span>';
@@ -368,6 +364,7 @@ export function hud(host: HudHost, now: number) {
     if (!host.trainingOverlay.hidden) staged.training = host.trainingPack!.trainingHUD(host.training, host.game);
     if (!host.trainingAction.hidden) staged.trainingAction = host.trainingPack!.trainingPrompt(host.training, host.game, host.settings);
   }
+  ["blue", "red", "clock"].forEach((id, i) => setText(host.el(id), score[i]));
   staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}<small>VITALS / ${factions[p.faction ?? factionFor(host.map, p.team)].name.toUpperCase()}</small><strong>${Math.ceil(p.hp)}<em> HP</em></strong><div class="bar"><i style="width:${p.hp}%"></i></div>${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>SPAWN PROTECTION</small>" : ""}${valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
@@ -397,8 +394,10 @@ export function hud(host: HudHost, now: number) {
   );
   if (gasMap(host.game.map)) staged.ammo += `<small>${gasStatus(host.game, p, keyLabel(host.settings.bindings.mask))}</small>`;
   host.tacticalMap.update();
-  host.el("artillery-status").textContent =
-    now < host.artilleryNoticeUntil ? host.artilleryNotice : now < host.calloutUntil ? host.callout : "";
+  setText(
+    host.el("artillery-status"),
+    now < host.artilleryNoticeUntil ? host.artilleryNotice : now < host.calloutUntil ? host.callout : "",
+  );
   const sector =
     host.game.scoring !== "eliminations" && !host.game.ctf
       ? host.game.sectors.find((s) => (host.game.scoring === "domination" ? flagContains(host.game, p, s) : dist(s, p) <= 8))
@@ -607,7 +606,7 @@ export function hud(host: HudHost, now: number) {
   host.el("hit").style.opacity = now < host.hitUntil || (plate && plate.kind !== "ricochet") ? "1" : "0";
   host.el("hit").classList.toggle("armour", !!plate && plate.kind !== "ricochet" && now >= host.hitUntil);
   const plateLabel = host.el("tank-hit");
-  plateLabel.textContent = plate?.text ?? "";
+  setText(plateLabel, plate?.text ?? "");
   plateLabel.className = plate ? plate.kind : "";
   host.el("damage").style.opacity = now < host.damageUntil ? ".65" : "0";
   const scoreboard = host.el("scoreboard");
@@ -623,7 +622,7 @@ export function hud(host: HudHost, now: number) {
     }
   }
   host.el("labels").classList.toggle("aiming", buttons.aim);
-  staged.labels = host.game.mission
+  const marks = host.game.mission
     ? missionLabels(
         host.game,
         p,
@@ -637,8 +636,9 @@ export function hud(host: HudHost, now: number) {
       ? ctfLabels(host.game, (v) => host.renderer.project(v), p)
       : host.game.scoring === "eliminations" ||
           (host.training && (!host.training.combat || (!host.training.free && host.training.nextGoal === "capture")))
-        ? ""
+        ? []
         : objectiveLabels(host, p, frontLine);
+  host.markLayer.write(host.el("labels"), marks);
   for (const key of Object.keys(staged) as (keyof typeof host.hudTargets)[]) {
     const markup = staged[key]!;
     if (host.displayedHud[key] !== markup) host.hudTargets[key]().innerHTML = host.displayedHud[key] = markup;
@@ -660,25 +660,23 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
     eye = camera.getPosition(),
     forward = camera.forward;
   const pinned: { x: number; y: number }[] = [];
-  return g.sectors
-    .map((s) => {
-      const v = host.renderer.project({ x: s.x, y: (s.y ?? groundHeight(s.x, s.z, g.map)) + 4, z: s.z });
-      const range = Math.round(dist(p, s));
-      if (frontLine && !frontLineFlagShown(range)) return "";
-      const status = flagStatus(g, s),
-        tone = s.contested ? "contested" : s.owner ? hue(g, s.owner) : "";
-      const verb = objectiveVerb(g, s);
-      if (verb) {
-        const edge = offScreen(v, width, height, edgeInset)
-          ? clearOfOthers(edgePoint(bearingTo(eye, forward, s), width, height, edgeInset), pinned, width, edgeInset)
-          : undefined;
-        const at = edge ?? v;
-        return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : ""}${range}m</small></div>`;
-      }
-      if (v.z <= 0) return "";
-      return `<div class="objective ${tone} ${status}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${status === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${status === "open" ? "" : padlock}${s.contested ? " · !" : ""}${status === "open" ? `<small>${range}m</small>` : ""}</div>`;
-    })
-    .join("");
+  return g.sectors.map((s) => {
+    const v = host.renderer.project({ x: s.x, y: (s.y ?? groundHeight(s.x, s.z, g.map)) + 4, z: s.z });
+    const range = Math.round(dist(p, s));
+    if (frontLine && !frontLineFlagShown(range)) return "";
+    const status = flagStatus(g, s),
+      tone = s.contested ? "contested" : s.owner ? hue(g, s.owner) : "";
+    const verb = objectiveVerb(g, s);
+    if (verb) {
+      const edge = offScreen(v, width, height, edgeInset)
+        ? clearOfOthers(edgePoint(bearingTo(eye, forward, s), width, height, edgeInset), pinned, width, edgeInset)
+        : undefined;
+      const at = edge ?? v;
+      return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : ""}${range}m</small></div>`;
+    }
+    if (v.z <= 0) return "";
+    return `<div class="objective ${tone} ${status}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${status === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${status === "open" ? "" : padlock}${s.contested ? " · !" : ""}${status === "open" ? `<small>${range}m</small>` : ""}</div>`;
+  });
 }
 
 // Who is on screen while you wait: name, kit, health and his battle so far.

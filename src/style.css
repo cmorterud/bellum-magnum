@@ -228,7 +228,7 @@ nav {
 }
 .contested {
   color: #efd07b;
-  animation: blink 0.7s infinite alternate;
+  animation: blink 0.7s infinite alternate var(--endless, running);
 }
 #reticle {
   position: absolute;
@@ -419,8 +419,8 @@ em {
   inset: 0 auto 0 0;
   background: linear-gradient(90deg, #d8c58f, #e8a050 60%, #f06a32);
 }
-.barrel-heat.hot i { animation: heat-pulse 0.5s ease-in-out infinite alternate; }
-.barrel-heat.overheated i { background: #ff4a26; animation: heat-pulse 0.25s ease-in-out infinite alternate; }
+.barrel-heat.hot i { animation: heat-pulse 0.5s ease-in-out infinite alternate var(--endless, running); }
+.barrel-heat.overheated i { background: #ff4a26; animation: heat-pulse 0.25s ease-in-out infinite alternate var(--endless, running); }
 @keyframes heat-pulse { to { filter: brightness(1.45); } }
 .gun-traverse {
   position: relative;
@@ -721,9 +721,11 @@ a.headquarters-link:hover { background: #3f5856; }
 .team-shapes .sector.red { border-width: 1px 1px 4px; }
 .team-shapes .sector.contested { border-style: dashed; }
 .team-shapes .objective.red:not(.active) { outline: 2px solid currentColor; outline-offset: 1px; }
-.objective.active .pin::after { content: ""; position: absolute; inset: -2px; border: 2px solid #ede5c8; border-radius: 50%; animation: objective-pulse 1.6s ease-out infinite; }
+.objective.active .pin::after { content: ""; position: absolute; inset: -2px; border: 2px solid #ede5c8; border-radius: 50%; animation: objective-pulse 1.6s ease-out infinite var(--endless, running); will-change: transform, opacity; }
 .objective.active small { font-size: 10px; font-weight: 700; color: #ede5c8; }
 .objective.active.contested small { color: #efd07b; }
+/* Endless animations in the HUD start held: src/app/hud-beat.ts steps them with the pictures. */
+#hud.on-the-beat { --endless: paused; }
 @keyframes objective-pulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .objective.active .pin::after, #minimap .minimap-flag.active::after { animation: none; opacity: 0.5; } }
 /* Off screen: the same marker pinned to the edge, with an arrow toward it. */
@@ -731,7 +733,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .objective.active.edge .pointer { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--bearing)) translateY(-34px); pointer-events: none; }
 .objective.active.edge .pointer::before { content: ""; position: absolute; left: -8px; top: -10px; border: 8px solid transparent; border-top: 0; border-bottom: 11px solid #ede5c8; filter: drop-shadow(0 1px 2px #000); }
 #minimap .minimap-flag.active { width: 17px; height: 17px; font-size: 11px; font-weight: 800; border: 2px solid #ede5c8; z-index: 2; }
-#minimap .minimap-flag.active::after { content: ""; position: absolute; inset: -3px; border: 2px solid #ede5c8; border-radius: 50%; animation: objective-pulse 1.6s ease-out infinite; }
+#minimap .minimap-flag.active::after { content: ""; position: absolute; inset: -3px; border: 2px solid #ede5c8; border-radius: 50%; animation: objective-pulse 1.6s ease-out infinite var(--endless, running); will-change: transform, opacity; }
 #minimap .minimap-flag.active.rim { opacity: 1; }
 .offensive-tag small.blue { color: #8fd0e2; }
 .offensive-tag small.red { color: #eaa18e; }
@@ -1024,7 +1026,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .hud-compact.dead .hud-corner { min-width: 190px; }
 
 /* Down and bleeding (src/downed.ts): the edges darken and pulse red. */
-#ui.downed #damage { opacity: .7 !important; box-shadow: inset 0 0 180px 20px #3a0a08; animation: downed-pulse 1.6s ease-in-out infinite; }
+#ui.downed #damage { opacity: .7 !important; box-shadow: inset 0 0 180px 20px #3a0a08; animation: downed-pulse 1.6s ease-in-out infinite var(--endless, running); }
 @keyframes downed-pulse { 50% { box-shadow: inset 0 0 220px 40px #5e100c; } }
 #capture .downed-title { color: #e98d7b; letter-spacing: .12em; }
 /* None of the strip's keys are any use to him now; the wounded panel has his. */
@@ -1414,7 +1416,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .ctf-flag { min-width: 30px; padding: 5px 8px; text-align: center; }
 .ctf-flag small { margin-top: 2px; font-size: 10px; letter-spacing: 0; line-height: 1.2; }
 .ctf-flag.home { background: color-mix(in srgb, currentColor 22%, #192525cf); }
-.ctf-flag.carried { animation: blink 0.7s infinite alternate; }
+.ctf-flag.carried { animation: blink 0.7s infinite alternate var(--endless, running); }
 .ctf-flag.dropped { border-style: dashed; }
 .ctf-flag.restocking { opacity: .45; border-style: dotted; }
 .ctf-announcer {
@@ -1437,7 +1439,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .identity-notice .mode-line { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid #b8925a66; font-style: normal; font-size: 12px; letter-spacing: .04em; color: #efe3c8; }
 .identity-notice .mode-line b { display: block; margin-bottom: 2px; font-size: 15px; letter-spacing: .14em; color: #e9c46a; }
 .identity-notice .mode-line i { font-style: normal; font-weight: 650; }
-.ctf-label.dropped { animation: blink 0.7s infinite alternate; }
+.ctf-label.dropped { animation: blink 0.7s infinite alternate var(--endless, running); }
 .ctf-label.drop { padding: 1px 5px; border: 1px solid currentColor; background: #142323a8; font-size: 10px; letter-spacing: .1em; }
 .ctf-carrying { color: #f1d283; font-weight: 650; }
 /* The flag takes both hands: nothing to aim. */
@@ -1459,7 +1461,7 @@ a.headquarters-link:hover { background: #3f5856; }
   text-shadow: 0 0 2px #091516, 0 1px 1px #091516;
 }
 .minimap-loose { font-size: 13px; }
-.minimap-loose[data-state="dropped"] { animation: blink 0.7s infinite alternate; }
+.minimap-loose[data-state="dropped"] { animation: blink 0.7s infinite alternate var(--endless, running); }
 .kill-feed-entry.ctf-feed .feed-action { color: inherit; }
 /* The bayonet-charge prompt (src/charge.ts) stands out from flag and ledge prompts. */
 #capture .charge-prompt { color: #f4ce86; font-size: 12px; font-weight: 700; }
@@ -1475,7 +1477,7 @@ a.headquarters-link:hover { background: #3f5856; }
   border-bottom: 2px solid #dfcb8e;
 }
 .reinforcement-tally b { font-size: 18px; font-variant-numeric: tabular-nums; }
-.reinforcement-tally b.low { animation: blink 0.7s infinite alternate; }
+.reinforcement-tally b.low { animation: blink 0.7s infinite alternate var(--endless, running); }
 .reinforcement-tally small { font-size: 11px; color: #f3ead0; }
 .reinforcement-notice {
   padding: 8px 16px;

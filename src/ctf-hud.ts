@@ -152,7 +152,7 @@ export function ctfLabels(g: Game, project: (p: V3) => { x: number; y: number; z
   }
   const drop = ctf.drops[viewer.team];
   out.push(label(drop, 3.4, `${hue(g, viewer.team)} drop`, "DROP", "Your drop point"));
-  return out.join("");
+  return out;
 }
 
 // The carrier's own prompt, or what to do near your own dropped flag.
