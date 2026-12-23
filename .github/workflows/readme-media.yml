@@ -384,7 +384,8 @@ jobs:
         run: |
           find rendered \( -path 'rendered/readme-media-build' -o -path '*/clips' \) -prune -o -type f \( -name '*.gif' -o -name '*.jpg' \) -print -exec cp {} docs/media/ \;
           # The landing page's clips and posters (src/landing-clips.ts).
-          find rendered -path '*/clips/*' -type f \( -name '*.mp4' -o -name '*.jpg' \) -print -exec cp {} public/clips/ \;
+          # Not the built site's: it carries the old clips, which would land on the new.
+          find rendered -path 'rendered/readme-media-build' -prune -o -path '*/clips/*' -type f \( -name '*.mp4' -o -name '*.jpg' \) -print -exec cp {} public/clips/ \;
           if test -d previews; then cp previews/*.jpg public/previews/; fi
           # The map guide's pictures and heatmaps (src/map-guide-page.ts).
           if test -d overheads; then mkdir -p public/map-guide/overheads && cp overheads/* public/map-guide/overheads/; fi
