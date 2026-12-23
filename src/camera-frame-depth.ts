@@ -1,7 +1,9 @@
 import * as pc from "playcanvas";
 import { eyeAdaptationEnabled, EyePass, eyePassSupported } from "./engine/render/eye-adaptation";
+import { type BloomPass, shortenBloom } from "./engine/render/short-bloom";
 import { fadeSsaoPass } from "./engine/render/ssao-fade";
 import { type TaaPass, tuneTaaPass } from "./engine/render/temporal-aa";
+import { onUnlessOff } from "./visual-switches";
 
 // Ambient occlusion reads the scene's depth. With multisampling on (Medium
 // and High), PlayCanvas's CameraFrame cannot write that depth alongside the
@@ -40,6 +42,8 @@ type Hooks = {
   rtSceneColor?: pc.RenderTarget | null;
   taaPass?: TaaPass | null;
   ssaoPass?: { shader: pc.Shader } | null;
+  setupBloomPass(options: FrameOptions, half: pc.Texture): void;
+  bloomPass?: BloomPass | null;
   setupScenePass(options: FrameOptions): unknown;
   frameUpdate(): void;
   reset(): void;
@@ -125,6 +129,11 @@ export class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   setupSsaoPass(options: FrameOptions) {
     super.setupSsaoPass(options);
     fadeSsaoPass(this.hooks.ssaoPass, this.app.graphicsDevice as pc.GraphicsDevice, this.cameraComponent);
+  }
+  // The glow in fewer passes (src/engine/render/short-bloom.ts).
+  setupBloomPass(options: FrameOptions, half: pc.Texture) {
+    super.setupBloomPass(options, half);
+    if (onUnlessOff("shortbloom")) shortenBloom(this.hooks.bloomPass, this.app.graphicsDevice as pc.GraphicsDevice);
   }
   // The light shafts are laid over the scene from its depth. Without
   // multisampling that depth is the scene target's own, which no pass may draw
