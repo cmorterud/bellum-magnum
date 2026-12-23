@@ -248,10 +248,10 @@ export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[
     { x: village.x + 3.4, y: towerY + 8.5, z: village.z - 16.5, w: 1.3, h: 2.2, d: 1.5, color: "#5a564e" },
   );
   stone(village.x + 4, village.z - 22, 12, 6, 5.5, 0, 211);
-  // Fort Souville's gate and the earth over it (src/monuments.ts), as ground
-  // the guns behind keep off: sunk out of sight under what is drawn there.
+  // The ground behind Fort Souville's gate (src/monuments.ts), kept clear of
+  // guns: sunk out of sight.
   boxes.push({
-    x: souvilleGate.x - 8,
+    x: -hx - 5,
     y: ground(souvilleGate.x, souvilleGate.z) - 2,
     z: souvilleGate.z,
     w: 10,

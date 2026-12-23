@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { landmarkMeshes } from "./landmark-shapes";
 import type { ArchitectureMesh } from "./architecture-geometry";
-import { groundHeight, type MapDefinition } from "./map";
+import { groundHeight, walkSegment, type MapDefinition } from "./map";
 import { mapScenes } from "./maps/scenes";
 import { souvilleGate } from "./maps/verdun/gate";
 import { monumentClear, monumentMeshes } from "./monuments";
@@ -96,8 +96,14 @@ describe("skylines", () => {
 });
 
 describe("the fort gate at Verdun", () => {
-  it("stands past the French wire with no tree through it", () => {
-    expect(souvilleGate.x).toBeLessThan(-verdunMap.width / 2);
+  it("closes the French end of the field, solid, with no tree through it", () => {
+    expect(souvilleGate.x).toBe(-verdunMap.playArea!.width / 2);
+    const solid = verdunMap.boxes.filter((b) => b.id?.startsWith("souville-gate-"));
+    // One unbroken front from end to end, that no soldier walks through.
+    for (let z = -30.5; z <= 30.5; z += 0.5) expect(solid.some((b) => Math.abs(souvilleGate.z + z - b.z) <= b.d / 2)).toBe(true);
+    for (const z of [-28, 0, 17])
+      expect(walkSegment({ x: -146, z: souvilleGate.z + z }, { x: -153, z: souvilleGate.z + z }, verdunMap)).toBe(false);
+    for (const t of verdunMap.vegetation!) expect(t.x < -138 && Math.abs(t.z - souvilleGate.z) < 32, t.id).toBe(false);
     expect(monumentClear(souvilleGate, souvilleGate.x, souvilleGate.z)).toBe(true);
     expect(monumentClear(souvilleGate, 0, 0)).toBe(false);
     const { stone, soil } = monumentMeshes(verdunMap, { kind: "fort-gate", ...souvilleGate });

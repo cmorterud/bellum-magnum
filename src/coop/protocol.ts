@@ -106,7 +106,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 57: Soldier.scavenged.
 // 58: the big maps' set pieces: solid siege guns at Verdun and the Spring
 // Offensive, Ypres' reared tank and church gable, and the shell hole behind the tank.
-export const coopProtocol = 58;
+// 59: Verdun's attack in four phases, and Fort Souville's gate and ditch, solid, on the field.
+export const coopProtocol = 59;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

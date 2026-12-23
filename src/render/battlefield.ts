@@ -109,8 +109,8 @@ export function* buildMapSteps(self: Renderer): Work {
       if (b.id?.startsWith("fort-roof-") || b.id?.startsWith("fort-vault-")) obstacle.render!.enabled = false;
       else self.fortStone(obstacle, b.w, b.h, b.d, b.walkable ? "#939081" : "#858073");
     } else if (map.zeppelin) self.zeppelinSurface(obstacle, b);
-    // The colliders of a derelict tank and a siege gun: each is drawn in its place.
-    if (/^(derelict|siege-gun)-/.test(b.id ?? "")) obstacle.render!.enabled = false;
+    // The colliders of a derelict tank, a siege gun and a fort's gate: each is drawn in its place.
+    if (/^(derelict|siege-gun|souville-gate)-/.test(b.id ?? "")) obstacle.render!.enabled = false;
     // A laid-out yard's mesh draws its own wagons, stores and walls (src/render/yard-kits.ts).
     const yardDrawn = !!yard?.drawsBox?.(b);
     if (yardDrawn) obstacle.render!.enabled = false;
