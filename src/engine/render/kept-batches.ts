@@ -7,11 +7,18 @@ import type * as pc from "playcanvas";
 // down froze the game for 0.1 to 0.25 s.
 //
 // So a static batch whose parts have not changed is kept, and one that has only
-// lost parts gives up their triangles and stays. Only a batch that gains a part
-// is made again. The vertices of lost parts stay in its buffer until then.
+// lost parts gives up their triangles and stays. Parts that are new, rubble
+// most often, go into a batch of their own next to it: a cell's batch can hold
+// 200,000 vertices, and making it again for a few hundred new ones took 30 to
+// 50 ms. That small batch takes in the others not much larger than itself, so a
+// cell shelled all battle long has a few batches of a material, not dozens. The
+// vertices of lost parts stay in a batch's buffer for as long as it does.
 
 type Internals = {
+  scene: pc.Scene;
   _batchList: pc.Batch[];
+  _batchGroups: { [id: number]: { layers: number[]; maxAabbSize: number } };
+  prepare(instances: pc.MeshInstance[], dynamic: boolean, maxAabbSize?: number): pc.MeshInstance[][];
   generate(groupIds?: number[]): void;
   destroyBatch(batch: pc.Batch): void;
   create(instances: pc.MeshInstance[], dynamic: boolean, groupId: number): pc.Batch | null;
@@ -21,6 +28,10 @@ type Record = { batch: pc.Batch; parts: Map<pc.MeshInstance, Part>; places: Floa
 /** A batch may have something of its own to do when it loses parts (cascade-merge.ts). */
 export type TrimmedBatch = pc.Batch & { trimmed?(kept: ReadonlySet<pc.MeshInstance>): void };
 
+// New parts take in a batch with fewer than this many times their vertices.
+export const keptBatchRules = { takeIn: 4 };
+
+const verticesOf = (parts: pc.MeshInstance[]) => parts.reduce((n, mi) => n + mi.mesh!.vertexBuffer!.numVertices, 0);
 const lookOf = (mi: pc.MeshInstance) => {
   const own = mi as unknown as { _shaderDefs: number; layer: number };
   return [own._shaderDefs, own.layer, mi.drawOrder, mi.shadowCascadeMask, mi.castShadow ? 1 : 0];
@@ -122,23 +133,53 @@ export function installKeptBatches(batcher: pc.BatchManager) {
   internals.create = function (instances, dynamic, groupId) {
     if (dynamic) return create.call(this, instances, dynamic, groupId);
     const shown = instances.filter((mi) => mi.visible),
-      old = shown.length ? holder?.get(shown[0]) : undefined,
-      record = old && held?.has(old) && old.batchGroupId === groupId && plain(shown[0]) ? records.get(old) : undefined;
-    if (record && shown.every((mi) => same(record, mi))) {
-      held!.delete(old!);
-      if (shown.length < record.parts.size) {
-        trim(record, shown);
+      { stay, fresh } = divide(shown, groupId);
+    for (const [batch, parts] of stay) {
+      const record = records.get(batch)!;
+      held!.delete(batch);
+      if (parts.length < record.parts.size) {
+        trim(record, parts);
         stats.trimmed++;
       } else stats.kept++;
-      old!.origMeshInstances = instances;
-      this._batchList.push(old!);
-      return old!;
+      batch.origMeshInstances = parts;
+      this._batchList.push(batch);
     }
-    const batch = create.call(this, instances, dynamic, groupId),
+    if (!stay.size) return make.call(this, instances, shown, groupId);
+    // The caller adds the batch it gets back to the layers; these are ours to add.
+    if (fresh.length) {
+      const { layers, maxAabbSize } = this._batchGroups[groupId];
+      for (const list of this.prepare(fresh, false, maxAabbSize)) make.call(this, list, list, groupId)?.addToLayers(this.scene, layers);
+    }
+    return stay.keys().next().value!;
+  };
+  // Which of these parts stay in the batch they are in, and which need a new one.
+  function divide(shown: pc.MeshInstance[], groupId: number) {
+    const stay = new Map<pc.Batch, pc.MeshInstance[]>(),
+      fresh: pc.MeshInstance[] = [];
+    if (!held?.size || !shown.length || !plain(shown[0])) return { stay, fresh: shown };
+    for (const mi of shown) {
+      const batch = holder.get(mi),
+        record = batch && held.has(batch) && batch.batchGroupId === groupId ? records.get(batch) : undefined;
+      if (!record || !same(record, mi)) fresh.push(mi);
+      else if (stay.has(batch!)) stay.get(batch!)!.push(mi);
+      else stay.set(batch!, [mi]);
+    }
+    if (!fresh.length) return { stay, fresh };
+    let size = verticesOf(fresh);
+    for (const [batch, parts, vertices] of [...stay].map(([b, p]) => [b, p, verticesOf(p)] as const).sort((a, b) => a[2] - b[2])) {
+      if (vertices >= size * keptBatchRules.takeIn) break;
+      stay.delete(batch);
+      fresh.push(...parts);
+      size += vertices;
+    }
+    return { stay, fresh };
+  }
+  function make(this: Internals, instances: pc.MeshInstance[], shown: pc.MeshInstance[], groupId: number) {
+    const batch = create.call(this, instances, false, groupId),
       made = batch && shown.length ? recordOf(batch, shown) : undefined;
     if (made) records.set(batch!, made);
     stats.made++;
     return batch;
-  };
+  }
   return stats;
 }

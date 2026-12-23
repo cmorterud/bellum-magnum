@@ -1,6 +1,6 @@
 import * as pc from "playcanvas";
 import { cornersOf } from "./buffer-pages";
-import { indicesOf } from "./kept-batches";
+import { indicesOf, keptBatchRules } from "./kept-batches";
 import { StillCasters, type StillShape } from "./still-casters";
 
 // Static scenery is batched by material: one draw per material per 32 m cell
@@ -96,22 +96,45 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
     proxies.delete(id);
   };
 
-  // A proxy whose batches are all still there (kept-batches.ts) is still
-  // right, but for the triangles they have since given up.
-  const refresh = (proxy: Proxy, sources: pc.MeshInstance[]) => {
-    if (sources.length !== proxy.sources.length || proxy.sources.some((s) => !sources.includes(s.mi))) return false;
-    if (proxy.sources.every((s) => s.count === s.mi.mesh!.primitive[0].count)) return true;
+  // A proxy stays right while its batches do (kept-batches.ts), but for the
+  // triangles they have since given up and the batches that are gone.
+  const refresh = (proxy: Proxy, sources: ReadonlySet<pc.MeshInstance>) => {
+    const left = proxy.sources.filter((s) => sources.has(s.mi));
+    if (left.length === proxy.sources.length && left.every((s) => s.count === s.mi.mesh!.primitive[0].count)) return;
     const list = proxy.indices;
     let k = 0;
-    for (const s of proxy.sources) {
+    for (const s of left) {
       const { count } = s.mi.mesh!.primitive[0],
         from = indicesOf(s.mi.mesh!)!,
         move = s.vertex - cornersOf(s.mi.mesh!).from;
       for (let n = 0; n < count; n++) list[k++] = from[n] + move;
       s.count = count;
     }
+    proxy.sources = left;
     proxy.shape.trim(list, k);
-    return true;
+  };
+  const verticesOf = (list: Iterable<pc.MeshInstance>) => {
+    let n = 0;
+    for (const mi of list) n += mi.mesh ? cornersOf(mi.mesh).size : 0;
+    return n;
+  };
+  // The old proxies worth keeping, and the batches that need a new one: those
+  // no proxy has, and those of proxies not much larger than all of that.
+  const divide = (old: Proxy[], sources: pc.MeshInstance[]) => {
+    const all = new Set(sources),
+      loose = new Set(sources),
+      stay = old
+        .map((proxy) => ({ proxy, left: proxy.sources.map((s) => s.mi).filter((mi) => all.has(mi)) }))
+        .filter(({ left }) => left.length)
+        .map((p) => ({ ...p, vertices: verticesOf(p.left) }))
+        .sort((a, b) => b.vertices - a.vertices);
+    for (const { left } of stay) for (const mi of left) loose.delete(mi);
+    for (let size = verticesOf(loose); loose.size && stay.length && stay.at(-1)!.vertices < size * keptBatchRules.takeIn; ) {
+      const { left, vertices } = stay.pop()!;
+      for (const mi of left) loose.add(mi);
+      size += vertices;
+    }
+    return { stay: stay.map((p) => p.proxy), loose: [...loose], all };
   };
 
   const rebuild = (id: number) => {
@@ -135,14 +158,18 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
     const made: Proxy[] = [];
     for (const [mask, sources] of buckets) {
       if (sources.length < rules.minBatches) continue;
-      const at = old.findIndex((p) => p.mask === mask);
-      if (at >= 0 && refresh(old[at], sources)) {
-        for (const mi of sources) mi.castShadow = false;
-        made.push(...old.splice(at, 1));
-        continue;
+      const { stay, loose, all } = divide(
+        old.filter((p) => p.mask === mask),
+        sources,
+      );
+      for (const proxy of stay) {
+        refresh(proxy, all);
+        for (const { mi } of proxy.sources) mi.castShadow = false;
+        made.push(proxy);
+        old.splice(old.indexOf(proxy), 1);
       }
-      const parts = sources.map((mi) => ({ mi, t: mi.mesh ? trianglesOf(mi.mesh) : null }));
-      if (parts.some((p) => !p.t)) continue;
+      const parts = loose.map((mi) => ({ mi, t: mi.mesh ? trianglesOf(mi.mesh) : null }));
+      if (!parts.length || parts.some((p) => !p.t)) continue;
       let vertices = 0,
         count = 0;
       for (const p of parts) {
