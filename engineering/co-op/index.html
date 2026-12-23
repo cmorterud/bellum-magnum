@@ -28,7 +28,17 @@
         <h1>Real-time co-op in one Durable Object per room</h1>
         <p class="byline">Cody Morterud · 13 December 2026</p>
 
-        <p class="lede">{{site.name}}'s co-op puts up to four people into a battle of up to 32 soldiers a side. Everyone who isn't a person is a bot, and the whole battle runs on the server: one Cloudflare Durable Object per room, stepping the simulation 30 times a second and sending every player a snapshot after each step. This is how that works, what it costs, and what it gives up.</p>
+        <p class="lede">{{site.name}}'s co-op puts up to four people into a battle of up to 32 soldiers a side. The bots are the rest of the army. The whole battle runs on a server, one small server per room, 30 steps a second.</p>
+
+        <div class="note"><b>The short version.</b>
+          <ul>
+            <li>Each co-op room is one Cloudflare Durable Object (a small server with its own memory). It runs the whole battle.</li>
+            <li>It sends every player a picture of the battle 30 times a second, with only what changed. That is about 250 KB/s per player.</li>
+            <li>Shots are judged against where the target was on the shooter's screen, so hits land where you aimed.</li>
+            <li>Your own soldier moves instantly in your browser. The server corrects it gently if they disagree.</li>
+            <li>Deploys no longer reset rooms in the middle of a match.</li>
+          </ul>
+        </div>
 
         <nav class="toc" aria-label="Contents">
           <b>Contents</b>
@@ -40,29 +50,36 @@
             <li><a href="#prediction">Prediction and eased corrections</a></li>
             <li><a href="#deploys">Rooms that survive deploys</a></li>
             <li><a href="#measuring">Measuring it</a></li>
+            <li><a href="#firstweeks">Also from the first weeks</a></li>
             <li><a href="#tradeoffs">Trade-offs</a></li>
           </ol>
         </nav>
 
-        <p>The game started single-player, with the simulation and every bot running in the page. Co-op moved that same <code>Game</code> onto the server and turned the page into a client that sends inputs and draws what comes back. An <a href="https://codymorterud.com/writing/bellum-magnum-co-op-durable-objects/">earlier write-up</a> covers the first two weeks: the first deploy, the destruction history, live profiling and the move to one domain. This one covers the design as it stands, and the work since.</p>
+        <p>The game began as single-player, with the simulation and every bot running in the page. Co-op moved that same <code>Game</code> onto the server. The page now sends inputs and draws what comes back. An <a href="https://codymorterud.com/writing/bellum-magnum-co-op-durable-objects/">earlier write-up</a> covers the first two weeks. This one covers the design as it stands, and the work since.</p>
+
+        <div class="note"><b>This is the engineer's version.</b> For a shorter read of the same work, see the posts on <a href="https://codymorterud.com/writing/bellum-magnum-co-op-lag/">lag</a> and <a href="https://codymorterud.com/writing/bellum-magnum-co-op-durable-objects/">how co-op works</a>.<br /><b>Update, 22 December.</b> <a href="https://github.com/cmorterud/bellum-magnum/pull/667">PR 667</a> made rooms step players, rounds and grenades 60 times a second, with bots, vehicles, guns, artillery, gas and melee still at 30. Rooms report their rate to pages, and the Actions variable <code>COOP_TICK_RATE=30</code> goes back. This article describes the 30 Hz design, and every measurement here was taken at 30 Hz.</div>
+
+        <p>Two terms used throughout: a <b>tick</b> is one step of the simulation, and a <b>snapshot</b> is the server's picture of the battle sent to a player after a tick.</p>
 
         <h2 id="room">One room, one object</h2>
 
-        <p>A single Worker serves everything at bellummagnum.com. Production deploys run one <code>wrangler deploy --assets</code>: requests that match a built file get the file, and the rest reach the Worker's code. A request for <code>/coop/&lt;room&gt;</code> is checked against the site's origins and a per-address rate limit, then handed to the Durable Object with that name:</p>
+        <p><b>In short:</b> the room's name is its address, and one line of code routes to it.</p>
+
+        <p>One Worker serves everything at bellummagnum.com. A request for <code>/coop/&lt;room&gt;</code> is checked against the site's origins and a per-address rate limit, then handed to the Durable Object with that name:</p>
 
         <pre><code>return env.COOP_ROOMS.getByName(room).fetch(request);</code></pre>
 
-        <p>That one line is the whole matchmaking and routing layer. Every player who opens the same invite link reaches the same object, wherever Cloudflare placed it, and the object is the only thing that knows the room exists. Rooms opened from the co-op page are named <code>sq-</code> plus 12 random letters and digits, about 60 bits, so the name doubles as the invitation.</p>
+        <p>That line is the whole matchmaking and routing layer. Everyone who opens the same invite link reaches the same object, wherever Cloudflare placed it. Rooms opened from the co-op page are named <code>sq-</code> plus 12 random letters and digits (about 60 bits), so the name doubles as the invitation.</p>
 
         <p>The object, <code>FortVauxRoom</code> in <code>worker/coop.ts</code> (named after the first map it served), owns:</p>
         <ul>
           <li>the players' WebSockets, accepted with the hibernation API, so a quiet lobby can sleep;</li>
           <li>the room's <code>CoopRoom</code>, which wraps the same <code>Game</code> the single-player page runs, with every bot;</li>
-          <li>a queue of inputs per seat, the hit-pose history used for rewind, and the record of what each snapshot field last said;</li>
+          <li>a queue of inputs per seat, the hit-pose history used for rewind, and a record of what each snapshot field last said;</li>
           <li>a little durable storage: seats held for players who dropped, and an alarm for lobby timeouts.</li>
         </ul>
 
-        <p>The battle itself lives only in memory. That choice comes up again under <a href="#deploys">deploys</a>.</p>
+        <p>The battle itself lives only in memory. <a href="#deploys">Deploys</a> comes back to that.</p>
 
         <figure>
           <svg viewBox="0 0 720 330" role="img" aria-labelledby="fig1-title fig1-desc">
@@ -120,16 +137,18 @@
           <figcaption>Figure 1. One Worker serves the site and routes each room by name to its own Durable Object. Rooms report to one <code>SquadLobby</code> object for the open squads board.</figcaption>
         </figure>
 
-        <p>A room holds four seats. A round starts once two players are in; a third and fourth can join mid-round, and each takes over a bot on their side where it stands. A player who leaves hands the soldier back to its bot. Joining adds a snapshot stream, not soldiers to simulate.</p>
+        <p>A room has four seats. A round starts once two players are in. A third and fourth can join mid-round, and each takes over a bot on their side where it stands. A player who leaves hands the soldier back to its bot. Joining adds a snapshot stream, not soldiers to simulate.</p>
 
         <h2 id="tick">The 30 Hz tick</h2>
 
-        <p>The room steps the battle on a plain <code>setInterval</code> at <code>1000 / 30</code> ms. Timers drift, so each callback works out from the wall clock how many ticks are owed rather than assuming one:</p>
+        <p><b>In short:</b> a timer steps the battle 30 times a second, and catches up if it runs late.</p>
+
+        <p>The room steps the battle on a plain <code>setInterval</code> at <code>1000 / 30</code> ms. Timers drift, so each callback works out from the wall clock how many ticks are owed:</p>
 
         <pre><code>const due = Math.floor((now - this.startedAt) * coopTickRate / 1000) - room.game.tick;
 const steps = Math.max(0, Math.min(4, due));</code></pre>
 
-        <p>It runs up to four ticks in one callback to catch up, and when it does, it sends one snapshot after the last of them rather than one per tick. Each tick does three things for each seat: takes that seat's next input, steps the <code>Game</code>, and records every soldier's hit pose. Then the snapshot goes out.</p>
+        <p>It runs up to four ticks in one callback to catch up, then sends one snapshot after the last of them. Each tick does three things per seat: take that seat's next input, step the <code>Game</code>, and record every soldier's hit pose.</p>
 
         <figure>
           <svg viewBox="0 0 720 192" role="img" aria-labelledby="fig2-title fig2-desc">
@@ -161,32 +180,35 @@ const steps = Math.max(0, Math.min(4, due));</code></pre>
         </figure>
 
         <h3>Inputs</h3>
-        <p>Each page sends one input per tick, 30 a second, each carrying the movement, aim and presses for that tick. The room uses exactly one input per seat per tick. That keeps the server's soldier in step with the page's prediction, but real networks deliver inputs in bunches and gaps, so the queue needs rules:</p>
+        <p>Each page sends one input per tick, 30 a second, carrying the movement, aim and presses for that tick. The room uses exactly one input per seat per tick. That keeps the server's soldier in step with the page's prediction. Real networks deliver inputs in bunches and gaps, so the queue has three rules:</p>
         <ul>
           <li><b>A tick with no input</b> keeps the last input's aim, trigger and stance but takes no step, because the page hasn't walked that step either. When the late input lands (within 8 ticks), the next tick walks it as well as its own.</li>
-          <li><b>More than three waiting:</b> the two oldest are folded into one. One-shot presses (fire, reload, grenade, melee and the rest) survive the fold, and the older input's walking step is still taken, so the soldier ends up where the page walked it.</li>
-          <li><b>A standing backlog:</b> if at least two inputs have been waiting at every tick for half a second (15 ticks), one is folded away. On a steady link that queue was a tick of delay on every action. Removing it took input-to-confirm on Fort Vaux at a 40 ms round trip from 105 ms to 72 ms in the simulated match (<a href="https://github.com/cmorterud/bellum-magnum/pull/470">PR 470</a>).</li>
+          <li><b>More than three waiting:</b> the two oldest are folded into one. One-shot presses (fire, reload, grenade, melee and the rest) survive the fold. The older input's walking step is still taken, so the soldier ends up where the page walked it.</li>
+          <li><b>A standing backlog:</b> if at least two inputs have waited at every tick for half a second (15 ticks), one is folded away. On a steady link that queue was a tick of delay on every action. Removing it took input-to-confirm on Fort Vaux at a 40 ms round trip from <b>105 ms to 72 ms</b> in the simulated match (<a href="https://github.com/cmorterud/bellum-magnum/pull/470">PR 470</a>).</li>
         </ul>
         <p>A connected player may send 45 inputs a second sustained, with a short burst allowance. A new socket has 20 seconds to send a valid join.</p>
 
         <h3>CPU</h3>
-        <p>A Worker can't time its own CPU: its clock stands still while code runs. A room short of CPU shows up instead as fewer than 30 ticks a second and as ticks owed, and the room records both in one-second windows. The tick budget is 33 ms. Profiled headless in Node at 32 a side, a Spring Offensive tick ran 6.0 ms mean and 22 ms at p95, most of the spikes from rebuilding the bots' route graph after every new crater. Letting a rebuild finish instead of restarting it at each crater brought that to 4.6 ms mean and 11.3 ms p95 (<a href="https://github.com/cmorterud/bellum-magnum/pull/301">PR 301</a>). A Durable Object is probably slower than a laptop running Node, which is one reason the live numbers below matter more than the local ones.</p>
+        <p>A Worker can't time its own CPU, because its clock stands still while code runs. A room short of CPU shows up as fewer than 30 ticks a second and as ticks owed. The room records both in one-second windows.</p>
+        <p>The tick budget is 33 ms. Profiled headless in Node at 32 a side, a Spring Offensive tick ran 6.0 ms mean and 22 ms at p95. Most spikes came from rebuilding the bots' route graph after every new crater. Letting a rebuild finish instead of restarting it at each crater brought that to <b>4.6 ms mean and 11.3 ms p95</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/301">PR 301</a>). A Durable Object is probably slower than a laptop running Node, so the live numbers below matter more than the local ones.</p>
 
         <h2 id="snapshots">Snapshots that send only what changed</h2>
 
-        <p>After each tick every player gets the whole visible battle: soldiers, rounds in flight, grenades, smoke, gas, fires, flags, scores, plus their own inventory and HUD and the sequence number of the last input the room used. Snapshots are JSON over the WebSocket. Bandwidth is per player, and with every soldier going to every screen 30 times a second, it was the thing that limited battle size.</p>
+        <p><b>In short:</b> bandwidth was the limit on battle size. Sending only changed fields cut a snapshot from 20.0 KB to 8.2 KB.</p>
+
+        <p>After each tick every player gets the whole visible battle: soldiers, rounds in flight, grenades, smoke, gas, fires, flags, scores, plus their own inventory and HUD and the number of the last input the room used. Snapshots are JSON over the WebSocket. Every soldier goes to every screen 30 times a second, so bandwidth limited battle size.</p>
 
         <h3>How it got here</h3>
         <ol>
           <li><b>Cards and resting weapons</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/268">PR 268</a>, then at 15 Hz). A soldier's side, kit, weapon, score, gas mask and wound marks rarely change, so they moved into a "card" sent only on change. Fallen weapons go out once when they come to rest. Spring Offensive at 32 a side went from a 39.9 KB snapshot to 17.7 KB.</li>
           <li><b>30 snapshots a second</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/455">PR 455</a>). Other soldiers were drawn about 30 ms closer to the present, at the cost of roughly doubling bandwidth.</li>
-          <li><b>Sockets backed up</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/487">PR 487</a>). A live two-player Ypres room at 32 a side held 30 ticks a second, but sent about 550 KB/s to each player. Send buffers reached 500 KB per socket and players got 22.6 of 30 snapshots a second, late and in bursts, with 2 to 3 second input round trips. Co-op was cut to 16 a side as a stopgap.</li>
-          <li><b>Changed fields only</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/499">PR 499</a>). Below.</li>
+          <li><b>Sockets backed up</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/487">PR 487</a>). A live two-player Ypres room at 32 a side held 30 ticks a second but sent about 550 KB/s to each player. Send buffers reached 500 KB per socket. Players got 22.6 of 30 snapshots a second, late and in bursts, with 2 to 3 second input round trips. Co-op was cut to 16 a side as a stopgap.</li>
+          <li><b>Changed fields only</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/499">PR 499</a>). Explained below.</li>
           <li><b>Skip, don't queue</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/498">PR 498</a>), and <b>back to 32 a side</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/504">PR 504</a>).</li>
         </ol>
 
         <h3>The delta encoding</h3>
-        <p>Most of a soldier's fields hold still from one tick to the next: timers, poses, actions. The room keeps, per soldier, the last value it sent for every field, rounded to three decimals (a millimetre for positions), and sends only fields whose rounded value changed. Fields that disappeared are listed under <code>"-"</code>. The rest of the snapshot goes key by key the same way, with removed keys under <code>gone</code>, so flags, emplacements, fires and scores go only when they change.</p>
+        <p>Most of a soldier's fields hold still from one tick to the next: timers, poses, actions. So the room keeps, per soldier, the last value it sent for every field, rounded to three decimals (a millimetre for positions). It sends only fields whose rounded value changed. Fields that disappeared are listed under <code>"-"</code>. The rest of the snapshot works key by key the same way, with removed keys under <code>gone</code>.</p>
 
         <pre><code>// src/coop/protocol.ts (SentFields.change, trimmed)
 for (const key in fields) {
@@ -196,7 +218,8 @@ for (const key in fields) {
 for (const key of last.keys()) if (fields[key] === undefined) gone.push(key);
 if (gone.length) out["-"] = gone;</code></pre>
 
-        <p>The "last sent" record is shared by the room, not kept per player, so the changes are encoded once per tick and the same string goes to every socket. Only the player's own HUD and input acknowledgement are added per socket. This works because a WebSocket runs over TCP: every message arrives, in order, so the room never has to track which snapshot each player acknowledged, as a UDP game would. The cost of that is covered next.</p>
+        <p>The "last sent" record is shared by the room, not kept per player. So the changes are encoded once per tick, and the same string goes to every socket. Only the player's own HUD and input acknowledgement are added per socket.</p>
+        <p>This works because a WebSocket runs over TCP: every message arrives, in order. The room never has to track which snapshot each player acknowledged, as a UDP game would. The cost of that is covered next.</p>
 
         <figure>
           <svg viewBox="0 0 720 196" role="img" aria-labelledby="fig3-title fig3-desc">
@@ -232,7 +255,14 @@ if (gone.length) out["-"] = gone;</code></pre>
 
         <h3>Skip, don't queue</h3>
         <p>TCP's guarantee is also its problem. When a player's link can't keep up, snapshots queue in the socket, and each one is already stale when the next is made. One live room had a socket holding 0.35 to 2 MB, seconds of the past, and that player saw 2 to 3 seconds of lag. Halving the whole room's rate to 15 Hz for five seconds didn't catch it up.</p>
-        <p>Now a player whose socket still holds more than 48 KB gets no snapshot that tick. The room keeps that tick's events for them (a shot fired, a crater dug), because a later snapshot can't recreate those. The first snapshot after the buffer drains carries full copies of every soldier and section, plus every missed event. Other players stay at 30 Hz. A player who misses more than 4,000 events, or whose socket passes 512 KB, is closed as fallen behind and rejoins with the full history. A slow link shows a short freeze instead of seconds of queued past.</p>
+        <p>Now a player whose socket still holds more than 48 KB gets no snapshot that tick.</p>
+        <ul>
+          <li>The room keeps that tick's events for them (a shot fired, a crater dug), because a later snapshot can't recreate those.</li>
+          <li>The first snapshot after the buffer drains carries full copies of every soldier and section, plus every missed event.</li>
+          <li>Other players stay at 30 Hz.</li>
+          <li>A player who misses more than 4,000 events, or whose socket passes 512 KB, is closed as fallen behind and rejoins with the full history.</li>
+        </ul>
+        <p>A slow link now shows a short freeze instead of seconds of queued past.</p>
 
         <h3>What it costs per player</h3>
 
@@ -272,15 +302,22 @@ if (gone.length) out["-"] = gone;</code></pre>
           <figcaption>Figure 4. Room stats count the JSON as sent, before WebSocket compression. The middle bar's solid part is the measured range; the faint part runs from zero.</figcaption>
         </figure>
 
-        <div class="note"><b>What the numbers are.</b> The ~550 KB/s figure is from a live room at 32 a side before deltas. The live measurement after deltas, 145 to 265 KB/s with send buffers empty after start-up, was taken in a room at 16 a side. At 32 a side the repository has the measured snapshot size, 8.2 KB raw, which works out to about 246 KB/s at 30 a second. That figure is arithmetic, not a live reading.</div>
+        <div class="note"><b>What the numbers are.</b> The ~550 KB/s figure is from a live room at 32 a side before deltas. The live measurement after deltas, 145 to 265 KB/s with send buffers empty after start-up, was taken in a room at 16 a side. At 32 a side the repository has the measured snapshot size, 8.2 KB raw, which works out to about 246 KB/s at 30 a second. That last figure is arithmetic, not a live reading.</div>
 
-        <p>For one player that is roughly 2 Mbps of JSON. The trade the project took is 30 Hz with deltas rather than 15 Hz with full snapshots: with changed fields only, 30 Hz at 32 a side costs about what 15 Hz did before.</p>
+        <p>For one player that is roughly 2 Mbps of JSON. The project chose 30 Hz with deltas over 15 Hz with full snapshots. With changed fields only, 30 Hz at 32 a side costs about what 15 Hz did before.</p>
 
         <h2 id="rewind">Hits judged as the shooter saw them</h2>
 
-        <p>Every player sees the battle a little in the past. Their input takes half a round trip to reach the room, and the snapshot on their screen took the other half plus the playout delay. That adds up to roughly 100 to 250 ms. Judged against where a bot is on the server, a shot at a running bot lands behind him.</p>
+        <p><b>In short:</b> you see the battle about 100 to 250 ms in the past. The room judges your shots against where targets were then.</p>
 
-        <p>Every input carries <code>view</code>: the server tick, to a tenth, that the screen was drawing when the input was taken. The room keeps a ring of the last 14 ticks of every soldier's hit pose (position, yaw, crouched, prone, downed, alive) and judges that player's round against the soldiers as they stood <code>tick − view</code> ticks ago, along the round's whole flight. Rounds here are real projectiles at 288 m/s, so a long shot is in the air across several ticks, and every one of those ticks is tested against the rewound poses.</p>
+        <p>Every player sees the battle a little in the past. Their input takes half a round trip to reach the room, and the snapshot on their screen took the other half plus the playout delay. Judged against where a bot is on the server now, a shot at a running bot lands behind him.</p>
+
+        <p>So every input carries <code>view</code>: the server tick, to a tenth, that the screen was drawing when the input was taken.</p>
+        <ul>
+          <li>The room keeps a ring of the last 14 ticks of every soldier's hit pose (position, yaw, crouched, prone, downed, alive).</li>
+          <li>It judges that player's round against the soldiers as they stood <code>tick − view</code> ticks ago, along the round's whole flight.</li>
+          <li>Rounds are real projectiles at 288 m/s, so a long shot is in the air across several ticks. Every one of those ticks is tested against the rewound poses.</li>
+        </ul>
 
         <figure>
           <svg viewBox="0 0 720 230" role="img" aria-labelledby="fig5-title fig5-desc">
@@ -308,27 +345,27 @@ if (gone.length) out["-"] = gone;</code></pre>
           <figcaption>Figure 5. An example with a 4-tick rewind. The room accepts 0 to 12 ticks (400 ms); a <code>view</code> further back is judged at 12.</figcaption>
         </figure>
 
-        <p>The room's alternative was to let the client report its own hits. Rounds pass through timber, strike tank plates and periscope mirrors, and suppress the men they pass, so client-reported hits would mean doing all of that in the page and then trusting it. Rewind keeps one authority. The only new thing the server trusts is <code>view</code>, and it is clamped. The history is recorded only when a co-op room asks for it, so single-player pays nothing (<a href="https://github.com/cmorterud/bellum-magnum/pull/241">PR 241</a>).</p>
+        <p><b>Why not let the client report its own hits?</b> Rounds pass through timber, strike tank plates and periscope mirrors, and suppress the men they pass. Client-reported hits would mean doing all of that in the page and then trusting it. Rewind keeps one authority. The only new thing the server trusts is <code>view</code>, and it is clamped. The history is recorded only when a co-op room asks for it, so single-player pays nothing (<a href="https://github.com/cmorterud/bellum-magnum/pull/241">PR 241</a>).</p>
 
-        <p>In the test, a guest on Spring Offensive fires at a bot running 5 m/s across their sights 8 m away, aiming where a 100 ms-late screen shows him. The shot hits with <code>view</code> and misses without it. Melee later moved to the same history: a bayonet thrust at a man running across at 7.5 m/s misses when judged live and lands with a 6-tick view (<a href="https://github.com/cmorterud/bellum-magnum/pull/447">PR 447</a>).</p>
+        <p><b>Test.</b> A guest on Spring Offensive fires at a bot running 5 m/s across their sights 8 m away, aiming where a 100 ms-late screen shows him. The shot hits with <code>view</code> and misses without it. Melee later moved to the same history: a bayonet thrust at a man running across at 7.5 m/s misses when judged live and lands with a 6-tick view (<a href="https://github.com/cmorterud/bellum-magnum/pull/447">PR 447</a>).</p>
 
         <h2 id="prediction">Prediction and eased corrections</h2>
 
-        <p>The page draws two kinds of soldier differently.</p>
+        <p><b>In short:</b> other soldiers are drawn slightly behind, smoothly. Your own soldier is drawn right now, and nudged back into line when the server disagrees.</p>
 
         <h3>Everyone else: a playout buffer</h3>
-        <p>Other soldiers are drawn from snapshots, a little behind the newest one, so there is always a later snapshot to move toward. The delay is one snapshot gap plus the 90th-percentile jitter over the last 60 snapshots (about two seconds at 30 Hz) plus 5 ms, capped at 250 ms. The playout clock slows by up to 10% or speeds up by up to 25% to follow that target, so the delay changes without visible jumps. On a steady link it stays at one gap.</p>
-        <p>When a snapshot is later than the buffer allows, the clock may run on one more gap, 66 ms, carrying soldiers along their last motion, and the late snapshot picks them up from where they were drawn (<a href="https://github.com/cmorterud/bellum-magnum/pull/453">PR 453</a>). In the simulated night raid, the world stood still 7.3 to 12 times a minute before that and 2.7 to 3.3 after. Stalls longer than 66 ms still hold.</p>
+        <p>Other soldiers are drawn from snapshots, a little behind the newest one, so there is always a later snapshot to move toward. The delay is one snapshot gap, plus the 90th-percentile jitter over the last 60 snapshots (about two seconds at 30 Hz), plus 5 ms, capped at 250 ms. The playout clock slows by up to 10% or speeds up by up to 25% to follow that target, so the delay changes without visible jumps. On a steady link it stays at one gap.</p>
+        <p>When a snapshot is later than the buffer allows, the clock may run on one more gap (66 ms), carrying soldiers along their last motion. The late snapshot picks them up from where they were drawn (<a href="https://github.com/cmorterud/bellum-magnum/pull/453">PR 453</a>). In the simulated night raid, the world stood still 7.3 to 12 times a minute before that and <b>2.7 to 3.3</b> after. Stalls longer than 66 ms still hold.</p>
 
         <h3>Your own soldier: predicted</h3>
-        <p>The player's own soldier can't wait a round trip, so the page walks it at once using the same walking code the room uses (<code>src/coop/prediction.ts</code>). Each snapshot says which input the room used last. The page takes the room's position for that input and replays up to 24 inputs the room hasn't confirmed yet on top of it. If the room and the page agree, the result is where the page already drew the soldier, and nothing moves.</p>
+        <p>Your own soldier can't wait a round trip, so the page walks it at once, using the same walking code as the room (<code>src/coop/prediction.ts</code>). Each snapshot says which input the room used last. The page takes the room's position for that input and replays up to 24 unconfirmed inputs on top of it. If the room and the page agree, the result is where the page already drew the soldier, and nothing moves.</p>
         <p>Rubber banding is what you see when they disagree. In live play there were three sources (<a href="https://github.com/cmorterud/bellum-magnum/pull/297">PR 297</a>):</p>
         <ul>
-          <li>When an input arrived a tick late, the room walked the soldier on a guess of the last input and then walked the late input too, one stride ahead (23 cm sprinting). When inputs piled up it folded two into one tick and dropped a stride. The <a href="#tick">input rules</a> above came from this: a tick with no input takes no step, and folded inputs keep their step.</li>
+          <li>When an input arrived a tick late, the room walked the soldier on a guess of the last input and then walked the late input too, ending one stride ahead (23 cm sprinting). When inputs piled up it folded two into one tick and dropped a stride. The <a href="#tick">input rules</a> above came from this: a tick with no input takes no step, and folded inputs keep their step.</li>
           <li>After a long frame, the page sent at most two inputs for three ticks of real time. It now sends up to six owed inputs.</li>
           <li>The page drew its own soldier in 30 Hz steps and showed any correction as a jump.</li>
         </ul>
-        <p>For the last one, the page now draws between its last two predicted steps, and when a snapshot disagrees, it adds the difference to a correction that fades out instead of applying it at once:</p>
+        <p>For the last one, the page now draws between its last two predicted steps. When a snapshot disagrees, it adds the difference to a correction that fades out instead of applying it at once:</p>
 
         <pre><code>// src/coop/client.ts (trimmed)
 const keep = Math.exp(-correctionRate * dt);   // correctionRate = 10 per second
@@ -359,12 +396,14 @@ if (Math.hypot(gap.x + correction.x, gap.z + correction.z) &lt; maxCorrection) {
           <figcaption>Figure 6. <code>e<sup>−10t</sup></code>: two-thirds of a correction fades in about a tenth of a second. Anything over 1.5 m, such as a respawn, snaps.</figcaption>
         </figure>
 
-        <p>In the test for this change, the guest sprints in circles for 10 seconds over a link with 40 ms each way plus 0 to 60 ms of jitter, a 130 ms page stall every 1.5 seconds and a doubled server tick every 0.9 seconds. Corrections over 5 cm went from 53 to 0.</p>
-        <p>Later work closed the remaining gaps where the page stopped predicting. Jumps and climbs now start on the page at the key press, using shared climb and hop functions, instead of standing still for a round trip; at a 140 ms round trip on Ypres, that removed 6 prediction misses a minute with corrections up to 52 cm (<a href="https://github.com/cmorterud/bellum-magnum/pull/469">PR 469</a>). A high-ping player landing after a drop into a trench now glides into place rather than snapping (<a href="https://github.com/cmorterud/bellum-magnum/pull/446">PR 446</a>).</p>
+        <p><b>Test.</b> The guest sprints in circles for 10 seconds over a link with 40 ms each way plus 0 to 60 ms of jitter, a 130 ms page stall every 1.5 seconds and a doubled server tick every 0.9 seconds. Corrections over 5 cm went from <b>53 to 0</b>.</p>
+        <p>Later work closed the remaining gaps where the page stopped predicting. Jumps and climbs now start on the page at the key press, using shared climb and hop functions, instead of standing still for a round trip. At a 140 ms round trip on Ypres, that removed 6 prediction misses a minute with corrections up to 52 cm (<a href="https://github.com/cmorterud/bellum-magnum/pull/469">PR 469</a>). A high-ping player landing after a drop into a trench now glides into place rather than snapping (<a href="https://github.com/cmorterud/bellum-magnum/pull/446">PR 446</a>).</p>
 
         <h2 id="deploys">Rooms that survive deploys</h2>
 
-        <p>On 13 December a squad got "Co-op room closed" in the middle of a match, and the cause was our own deploys (<a href="https://github.com/cmorterud/bellum-magnum/pull/476">PR 476</a>).</p>
+        <p><b>In short:</b> our own deploys were closing live matches. Now they don't.</p>
+
+        <p>On 13 December a squad got "Co-op room closed" in the middle of a match. The cause was our deploys (<a href="https://github.com/cmorterud/bellum-magnum/pull/476">PR 476</a>).</p>
         <p>When new code is deployed, Cloudflare by default holds back a Durable Object's update for up to 300 seconds, waiting for the object to hibernate. A co-op room ticks 30 times a second during a round, so it never hibernates. Every production deploy therefore reset each live room five minutes later. That night's deploys finished at 01:34 and 01:42 UTC, which put the resets at about 01:39 and 01:47. The separate <code>wrangler secret put</code> after each deploy was a second deployment and did the same thing.</p>
         <p>Three changes:</p>
         <ul>
@@ -374,33 +413,55 @@ if (Math.hypot(gap.x + correction.x, gap.z + correction.z) &lt; maxCorrection) {
           <li><b>One deployment per deploy.</b> The optional test-room secret goes up with <code>wrangler deploy --secrets-file</code> instead of a separate <code>secret put</code>.</li>
           <li><b>A reset doesn't end the match.</b> Cloudflare can still restart an object for its own reasons, such as a runtime update, and the battle lives only in memory. A resuming player now says whether they were mid-round (<code>Join.playing</code>). If the room has forgotten their seat, they take a new one, a fresh round of the same battle starts at once, and their squadmates drop back in as they reconnect. The HUD shows "The co-op server restarted · A fresh round is starting for the squad".</li>
         </ul>
-        <p>The test for it starts a room under <code>wrangler dev</code>, joins, kills Wrangler and starts it again. Before the change the resume got "Your previous match is no longer available"; after, a new seat and a new round 1. Another test guards the update strategy in the config and the absence of <code>secret put</code> in the pipeline.</p>
+        <p><b>Test.</b> Start a room under <code>wrangler dev</code>, join, kill Wrangler and start it again. Before the change the resume got "Your previous match is no longer available". After, it gets a new seat and a new round 1. Another test guards the update strategy in the config and the absence of <code>secret put</code> in the pipeline.</p>
 
         <h2 id="measuring">Measuring it</h2>
-        <p>Most of the changes above started from a number, so the measuring is part of the design:</p>
+        <p><b>In short:</b> most changes above started from a number, so the measuring is part of the design. There are three tools.</p>
         <ul>
-          <li><b>Room stats.</b> Every room keeps one-second windows of ticks run, ticks owed, timer gaps, snapshot size, KB a second to each player, inputs, folds, input backlog and unsent socket bytes. <code>GET /coop/&lt;room&gt;/stats</code> returns the last five minutes, and the room writes one JSON line a minute to Workers Logs and to Analytics Engine, kept three months. The ~550 KB/s and 145–265 KB/s figures came from that history.</li>
+          <li><b>Room stats.</b> Every room keeps one-second windows of ticks run, ticks owed, timer gaps, snapshot size, KB a second to each player, inputs, folds, input backlog and unsent socket bytes. <code>GET /coop/&lt;room&gt;/stats</code> returns the last five minutes. The room also writes one JSON line a minute to Workers Logs and to Analytics Engine, kept three months. The ~550 KB/s and 145–265 KB/s figures came from that history.</li>
           <li><b>Player profiles.</b> <code>&amp;netprofile</code> or F9 records each snapshot's arrival, size, parse time and jitter on the player's own machine, with the room's numbers riding along once a second. Nothing is uploaded.</li>
-          <li><b>A nightly simulated match.</b> One <code>CoopRoom</code> on the same 30 Hz timer and catch-up rule, with four real <code>CoopClient</code>s over lagged, jittery links at 40, 90, 140 and 220 ms round trips, on every battlefield. It reports tick percentiles, snapshot sizes, input-to-confirm latency and what players would feel: corrections, pull-backs against the direction of travel and frames where the world stood still. Tonight is compared with the median of the last seven nights.</li>
+          <li><b>A nightly simulated match.</b> One <code>CoopRoom</code> on the same 30 Hz timer and catch-up rule, with four real <code>CoopClient</code>s over lagged, jittery links at 40, 90, 140 and 220 ms round trips, on every battlefield. It reports tick percentiles, snapshot sizes, input-to-confirm latency, and what players would feel: corrections, pull-backs against the direction of travel, and frames where the world stood still. Tonight is compared with the median of the last seven nights.</li>
+        </ul>
+
+        <h2 id="firstweeks">Also from the first weeks</h2>
+        <p><b>In short:</b> details from the first two weeks that the sections above skip.</p>
+
+        <h3>The rejoin loop</h3>
+        <p>A live Spring Offensive run at 32 a side looked healthy on the server: 30 ticks a second, nothing owed, a 33 ms timer gap. The players' own profiles showed both dropping and rejoining about every 11 seconds from 77 seconds in. The loop:</p>
+        <ol>
+          <li>A player rejoins and the room sends the round's whole destruction history in the first packet, by then up to 4.6 MB.</li>
+          <li>The page spends seconds parsing and replaying it, and snapshots pile up behind it.</li>
+          <li>The 5-second "no snapshot" watchdog fires before they are handled, the client declares the connection lost, and rejoins.</li>
+        </ol>
+        <p>Most of the history was shell craters, each change listing every dug ground cell as <code>{"key":"-46,-201","depth":1.7496885576105425}</code>, 93% of its bytes. <a href="https://github.com/cmorterud/bellum-magnum/pull/267">PR 267</a> sends runs along z with depths in whole micrometres, <code>[x, z, count, depth, depth, …]</code>. On Spring Offensive after 200 seconds, the rejoin history went from 4.7 MB to 1.5 MB, its parse from 71 ms to 15 ms, and destruction events from about 31 KB/s to 8 KB/s. The watchdog now looks again 250 ms later when its own timer fired over 500 ms late, since that means the page was blocked, not the network. Twenty-second test rounds never built enough history to show any of this.</p>
+
+        <h3>Profiling the live site</h3>
+        <p>A weekly GitHub Actions workflow (<a href="https://github.com/cmorterud/bellum-magnum/pull/256">PR 256</a>) starts two headless Chromium players against the live site and Worker, plays a few minutes in a separate <code>-profile</code> room, and attaches both profiles, the room's <code>/stats</code> and a summary to the run. The runners draw with SwiftShader at about one frame a second, so the window is 320×200. At 960×640 every snapshot queued behind a 350 ms frame. The first manual run at 180 seconds passed and saved no profile: the <code>seconds</code> input arrived as <code>180.0</code>, Bash's <code>$(( ))</code> rejected it, and the script fell back to the plain join test (<a href="https://github.com/cmorterud/bellum-magnum/pull/260">PR 260</a>). It now strips the fraction, clamps to 30 to 270 seconds, and fails on anything that isn't a number.</p>
+
+        <h3>Opening rooms to everyone</h3>
+        <p>Anyone can raise a squad (<a href="https://github.com/cmorterud/bellum-magnum/pull/279">PR 279</a>). There is no CAPTCHA. Each address gets 60 squad connections (joins, automatic rejoins and setup lookups) per 10 minutes, counted per Worker instance, and the Actions variable <code>COOP_SQUADS=off</code> closes squads on the next deploy. A Turnstile check on room creation is a later step, not built. The open-squads board, <code>SquadLobby</code>, is in review in <a href="https://github.com/cmorterud/bellum-magnum/pull/281">PR 281</a>. Testing found a room hibernating in its lobby forgot its own name and never delisted itself, so it now reads the name back from its socket attachments.</p>
+
+        <h3>Three bugs only the live edge showed</h3>
+        <p>After each production deploy the live tests caught these:</p>
+        <ul>
+          <li>The "refuses strangers" probe sent <code>Upgrade: websocket</code> without <code>Connection: Upgrade</code>. Cloudflare's edge dropped the upgrade and the Worker answered 426 instead of 403. The probe now asks a <code>/setup</code> path with a foreign <code>Origin</code> (<a href="https://github.com/cmorterud/bellum-magnum/pull/275">PR 275</a>).</li>
+          <li>Cloudflare injected its Web Analytics beacon, and the render check, which compared script paths only, took it for a stale file. It now ignores scripts from other origins.</li>
+          <li>Same-origin <code>GET</code> requests carry no <code>Origin</code> header, so the game's own setup lookup got a 403. The Worker now treats <code>Sec-Fetch-Site: same-origin</code>, which page scripts can't set, as its own origin (<a href="https://github.com/cmorterud/bellum-magnum/pull/277">PR 277</a>).</li>
         </ul>
 
         <h2 id="tradeoffs">Trade-offs</h2>
+        <p><b>In short:</b> simple, and bounded by one machine and one pipe per player.</p>
 
-        <p><b>One object is one thread.</b> The whole battle, every bot and every player's snapshot, runs in one Durable Object. There is no splitting a room across machines. That is what makes it simple: no shared state, no locks, one clock. It also means the soldier count is bounded by one tick's CPU and every player's bandwidth. Single-player battles go up to 64 a side; co-op is capped at 32 by one constant, <code>coopMaxTeamSize</code>.</p>
-
-        <p><b>JSON over TCP.</b> Reliable, ordered delivery is what lets the room encode one delta stream for everyone without per-player acknowledgements. It also means a lost packet stalls everything behind it, and a slow link queues stale snapshots. Skipping a backed-up player and resuming with full copies turns that into a short freeze, but it doesn't remove it. The JSON itself is larger than a binary format would be; shorter keys or a binary encoding are the obvious next steps if bandwidth binds again.</p>
-
-        <p><b>Bandwidth scales with players times soldiers.</b> Each extra player adds a full snapshot stream of about 250 KB/s at 32 a side (computed, as above). That is fine for four people on home connections and a reason not to raise the seat count or the soldier cap casually.</p>
-
-        <p><b>Rewind favours the shooter.</b> A target can be hit just after reaching cover, because the shooter's screen hadn't seen him get there yet. Against bots nobody feels cheated. In a split squad, where friends fight each other, that cost lands on a person. Trusting <code>view</code> also means a client could claim an older view than it drew; the 400 ms clamp bounds how much that buys.</p>
-
-        <p><b>Prediction must match exactly.</b> Rubber banding came from places where the room and the page walked differently: late inputs, folded inputs, jumps the page couldn't predict. Sharing the walking code removes most of it, but every new movement mechanic has to be shared too, or it brings corrections back.</p>
-
-        <p><b>Deferred updates trade freshness for continuity.</b> A room that started before a protocol change keeps the old protocol until it empties, for up to a day. A player who reloads into it mid-match gets a "different game version" message until the squad leaves.</p>
-
-        <p><b>The battle lives in memory.</b> A restart loses the round. Writing a 30 Hz battle to storage would cost far more than it saves, so the room starts a fresh round for the squad instead of trying to resume.</p>
-
-        <p><b>Free-plan limits.</b> Each player's 30 inputs a second count as one Durable Object request per 20 messages, so an eight-minute four-player round uses roughly 2,900 requests and 60 GB-s. The free plan's 100,000 requests a day covers about 30 such rounds; after that, Cloudflare refuses co-op connections until the daily reset. The $5 Workers Paid plan raises that to millions.</p>
+        <ul>
+          <li><b>One object is one thread.</b> The whole battle, every bot and every player's snapshot, runs in one Durable Object. A room can't be split across machines. That keeps it simple: no shared state, no locks, one clock. It also means soldier count is bounded by one tick's CPU and every player's bandwidth. Single-player battles go up to 64 a side. Co-op is capped at 32 by one constant, <code>coopMaxTeamSize</code>.</li>
+          <li><b>JSON over TCP.</b> Reliable, ordered delivery lets the room encode one delta stream for everyone with no per-player acknowledgements. But a lost packet stalls everything behind it, and a slow link queues stale snapshots. Skipping a backed-up player and resuming with full copies turns that into a short freeze, but doesn't remove it. The JSON is also larger than a binary format. Shorter keys or a binary encoding are the obvious next steps if bandwidth binds again.</li>
+          <li><b>Bandwidth scales with players times soldiers.</b> Each extra player adds a full snapshot stream of about 250 KB/s at 32 a side (computed, as above). That is fine for four people on home connections, and a reason not to raise the seat count or the soldier cap casually.</li>
+          <li><b>Rewind favours the shooter.</b> A target can be hit just after reaching cover, because the shooter's screen hadn't seen him get there yet. Against bots nobody feels cheated. In a split squad, where friends fight each other, that cost lands on a person. Trusting <code>view</code> also means a client could claim an older view than it drew. The 400 ms clamp bounds how much that buys.</li>
+          <li><b>Prediction must match exactly.</b> Rubber banding came from places where the room and the page walked differently: late inputs, folded inputs, jumps the page couldn't predict. Sharing the walking code removes most of it, but every new movement mechanic has to be shared too, or the corrections come back.</li>
+          <li><b>Deferred updates trade freshness for continuity.</b> A room that started before a protocol change keeps the old protocol until it empties, for up to a day. A player who reloads into it mid-match gets a "different game version" message until the squad leaves.</li>
+          <li><b>The battle lives in memory.</b> A restart loses the round. Writing a 30 Hz battle to storage would cost far more than it saves, so the room starts a fresh round for the squad instead of trying to resume.</li>
+          <li><b>Free-plan limits.</b> Each player's 30 inputs a second count as one Durable Object request per 20 messages. An eight-minute four-player round uses roughly 2,900 requests and 60 GB-s. The free plan's 100,000 requests a day covers about 30 such rounds. After that, Cloudflare refuses co-op connections until the daily reset. The $5 Workers Paid plan raises that to millions.</li>
+        </ul>
 
         <footer>
           <p>The code is in <a href="https://github.com/cmorterud/bellum-magnum">cmorterud/bellum-magnum</a>: the room in <code>worker/coop.ts</code> and <code>src/coop/room.ts</code>, the wire format in <code>src/coop/protocol.ts</code>, rewind in <code>src/lag-compensation.ts</code>, and the client in <code>src/coop/client.ts</code> and <code>src/coop/playout.ts</code>. <a href="../../">Play {{site.name}}</a> and raise a squad on its co-op page.</p>
