@@ -6,13 +6,14 @@
 //   terrain      ground blocks
 //   scenery      every other opaque draw in the world (batches, props, wire)
 //   transparent  every draw in a transparent sub-layer (smoke, fx, water, glass)
+//   lines        opaque draws made of lines: wire and cable, the far belts too
 //   sky          the sky layer
 //   all          nothing at all (what the passes cost with no draws)
 import type * as pc from "playcanvas";
 import { drawGroupName } from "./engine/render/draw-breakdown";
 
-export type GpuHideGroup = "soldiers" | "terrain" | "scenery" | "transparent" | "sky" | "all";
-const groups: GpuHideGroup[] = ["soldiers", "terrain", "scenery", "transparent", "sky", "all"];
+export type GpuHideGroup = "soldiers" | "terrain" | "scenery" | "lines" | "transparent" | "sky" | "all";
+const groups: GpuHideGroup[] = ["soldiers", "terrain", "scenery", "lines", "transparent", "sky", "all"];
 
 export function gpuHideGroups(search = typeof location === "undefined" ? "" : location.search): Set<GpuHideGroup> {
   const raw = new URLSearchParams(search).get("gpuhide") ?? "";
@@ -58,6 +59,9 @@ export function installGpuHide(app: pc.AppBase, camera: pc.Camera, hide = gpuHid
   const keep = (m: pc.MeshInstance) => {
     if (hide.has("all")) return false;
     if (transparent) return !hide.has("transparent");
+    // Every primitive between points (0) and triangles (4) is a kind of line.
+    const kind = m.mesh?.primitive[0].type ?? 4;
+    if (hide.has("lines") && kind > 0 && kind < 4) return false;
     const name = nameOf(m);
     return !names.has(name) && !hide.has(gpuHideGroupOf(name, layerName));
   };

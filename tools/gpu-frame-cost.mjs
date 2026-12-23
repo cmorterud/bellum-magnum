@@ -66,6 +66,7 @@ const variants = {
   "leaves-last": "leavesLast()",
   terrain: "hide(['terrain'])",
   scenery: "hide(['scenery'])",
+  lines: "hide(['lines'])",
   soldiers: "hide(['soldiers'])",
   transparent: "hide(['transparent'])",
   sky: "hide(['sky'])",
