@@ -5,6 +5,7 @@
 //
 // It reads and writes the page's state through a ReviewHost that src/main.ts
 // builds from its own variables, so this file holds no state of its own.
+import { printStrength } from "../print-inks";
 import { build, workSite, type WorkKind } from "../hold-works";
 import { dist } from "../engine/vec";
 import { putDown } from "../downed";
@@ -177,9 +178,10 @@ export function installReviewHooks(host: ReviewHost) {
           if (!h.includes(host.game.localPlayerId)) h.push(host.game.localPlayerId);
           return h;
         },
-        // Draw the battlefield as a poster or in natural colours (src/print-inks.ts).
-        style: (style: "poster" | "natural") => {
-          host.renderer.artStyle = style;
+        // Print the battlefield as players see it, in natural colours, or at a
+        // strength from 0 to 1 (src/print-inks.ts).
+        style: (style: "poster" | "natural" | number) => {
+          host.renderer.printStrength = typeof style === "number" ? style : style === "natural" ? 0 : printStrength;
         },
         // Kill a soldier by a shot from a point (default: the player), to watch
         // its weapon fall (src/weapon-drops.ts). Returns the live drop list.

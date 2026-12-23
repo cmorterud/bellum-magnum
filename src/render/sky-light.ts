@@ -25,7 +25,7 @@ import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
 import { battlePerformance } from "../engine/battle-performance";
 import { applyPrint } from "../engine/render/print-look";
 import { applyToneState } from "../engine/render/tone-curve";
-import { artStyle, printInksFor } from "../print-inks";
+import { artStrength, printInksFor } from "../print-inks";
 import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture } from "../cloud-layer";
 import { applyHeightFog, heightFogFor } from "../height-fog";
 import { hasSwitch, numberSwitch, onUnlessOff, ssaoScaleFor } from "../visual-switches";
@@ -544,11 +544,12 @@ export function applyTone(self: Renderer) {
     viewport: [device.width, device.height],
   });
   const fog = self.app.scene.fog,
-    poster = (self.artStyle ??= artStyle()) === "poster";
+    strength = (self.printStrength ??= artStrength());
   // Soldiers' cloth is dyed for the print in its own shader (src/model-wear.ts).
-  device.scope.resolve("wearPrint").setValue(poster ? 1 : 0);
+  device.scope.resolve("wearPrint").setValue(strength);
   applyPrint(device, {
-    inks: poster ? printInksFor(self.map) : undefined,
+    inks: strength > 0 ? printInksFor(self.map) : undefined,
+    strength,
     compose: !!self.frame,
     settled: !!self.frame?.taa.enabled,
     fog: { start: fog.start, end: fog.end },
