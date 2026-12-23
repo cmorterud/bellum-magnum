@@ -39,6 +39,7 @@ export const frameColumns = [
 ] as const;
 
 type Device = pc.GraphicsDevice & {
+  unmaskedRenderer?: string;
   shaders?: { name?: string }[];
   gpuProfiler?: { enabled: boolean; frameTime?: number; passTimings?: Map<string, number> };
   extDisjointTimerQuery?: unknown;
@@ -68,7 +69,7 @@ export class FrameProfile {
   ) {
     const device = app.graphicsDevice as Device;
     if (device.gpuProfiler) device.gpuProfiler.enabled = true;
-    timeEachPass(device);
+    if (passTimes(device.unmaskedRenderer)) timeEachPass(device);
     app.on("frameupdate", (ms: number) => {
       if (this.recording) this.sample(ms);
     });
@@ -148,6 +149,17 @@ export class FrameProfile {
       maxPixelRatio: device.maxPixelRatio,
     };
   }
+}
+
+// Whether to time each render pass. Not on Apple's Metal: Chrome sends the
+// graphics chip a separate batch of work for every query that starts or ends
+// (ANGLE, QueryMtl.mm), so timing about 28 passes a frame slows the very game
+// being measured, and each pass's time takes in its wait for the one before (a
+// 2x1 pixel pass read 3.7 ms on an M3, 2026-12-23). There the whole frame is
+// timed, with one query. `?passtimes=1` or `=0` decides by hand.
+export function passTimes(renderer = "", query = typeof location === "undefined" ? "" : location.search) {
+  const asked = new URLSearchParams(query).get("passtimes");
+  return asked === null ? !/\bMetal\b/.test(renderer) : asked !== "0";
 }
 
 // WebGL timer queries cannot nest, and the engine's WebGL profiler times only
