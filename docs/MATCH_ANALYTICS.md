@@ -28,6 +28,11 @@ slowest), so a full 3 map x 6 seed batch is about an hour on four cores.
 The **Match analytics** GitHub workflow runs the same batch on demand, one job
 per map, and attaches the report to the run.
 
+To compare team sizes, give each size its own `--out`: file names don't carry
+the size. From 48 a side bots think every other tick (`largeBattleTeamSize`),
+so run one size with `--think 2` on the bundled tool as well, or a change
+across that line mixes sharper bots with fewer men.
+
 ## What is recorded (tools/match-analytics.ts)
 
 - Positions of every living soldier once a second, on a 4 m grid, per side.
@@ -36,6 +41,10 @@ per map, and attaches the report to the run.
   neutralization with its time.
 - Attack and defend: when each phase fell. CTF: takes, captures, and how far
   each side's carriers got toward their drop.
+- Crowding (`crowd`, tools/match-crowding.ts), per side: men within 30 m of
+  each flag being fought over, friends within 5 m, enemies within 80 m with a
+  clear line, seconds from deploying to being felled, and how many bullets
+  came from off the player's screen. `poolLeft` is the attack's reserve at the end.
 - Every 10 s: soldiers alive, the front line (most advanced quarter of each
   side along the attack axis), flag owners and scores.
 - A plan of the map (ground height at 2 m and solid boxes) to draw under the heatmaps.
