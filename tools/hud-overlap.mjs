@@ -257,7 +257,9 @@ async function check(query, names) {
     await page.goto(`${url}?${query}&view=first&renderReview&autoplay&playtest&video=0&quality=low&zerohour=0&intro=0`);
     await page.waitForSelector("#primary:not([disabled])", { state: "attached", timeout: 150_000 });
     await page.evaluate(() => document.querySelector("#primary").click());
-    await page.waitForFunction(() => window.sectorRenderReview?.state().frames > 0, null, { timeout: 60_000 });
+    // As patient as the load above: two battles start at a time on a software
+    // renderer, and Ypres then took 18 to 55 s to its first frame.
+    await page.waitForFunction(() => window.sectorRenderReview?.state().frames > 0, null, { timeout: 150_000 });
     for (const name of names) {
       at = name;
       const { html, css } = await page.evaluate(async (code) => {
