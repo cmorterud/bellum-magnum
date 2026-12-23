@@ -36,6 +36,7 @@
 //                      simworker=0 (simulation on the page thread), msaa=1, ssao=0, shadows=0,
 //                      cascades=1..3, pcf=1|3|5, shadowres=1024, pixels=50 (3D canvas at a fixed percent of CSS pixels),
 //                      gpuhide=soldiers,terrain,scenery,lines,transparent,sky,all (groups left out of the scene pass),
+//                      passtimes=1 (time each render pass on a Mac too, where that slows the game),
 //   --warm 150         seconds of play before the first run, not measured. The default with --ab on a
 //                      laptop, 0 otherwise: an M3 ran Verdun at 71 fps cold and 46 hot, more than
 //                      any switch was worth (2026-12-22)
@@ -1048,7 +1049,11 @@ function markdown(results, before) {
       for (const x of hot.driverWaits) L.push(`| ${x.fn} | ${x.totalMs} | ${x.over5Ms} | ${x.worstMs} |`);
     }
     if (r.gpuPasses?.length) {
-      L.push("", "GPU time per render pass, ms (timer queries; mean / p50 / p95):", "");
+      L.push(
+        "",
+        "GPU time per render pass, ms (timer queries; mean / p50 / p95; on a Mac only the whole frame, as timing each pass slows the game):",
+        "",
+      );
       for (const p of r.gpuPasses.slice(0, 14)) L.push(`- ${p.pass}: ${p.mean} / ${p.p50} / ${p.p95}`);
     }
     if (r.errors.length) L.push("", `Page errors: ${r.errors.map((e) => "`" + String(e).split("\n")[0].slice(0, 160) + "`").join(", ")}`);

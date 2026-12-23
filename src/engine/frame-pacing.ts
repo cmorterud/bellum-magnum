@@ -101,6 +101,11 @@ export class FramePacer {
   get intervalMs() {
     return this.refresh && !this.free && this.goal > 1 ? this.every * this.refresh : undefined;
   }
+  // Held below the rate it starts from: the time to spare belongs to the way
+  // back up, not to a sharper picture.
+  get slowed() {
+    return !this.free && this.every > this.goal;
+  }
   // Refreshes per frame that give 60 fps or a little more.
   private get goal() {
     return this.refresh ? Math.max(1, Math.floor(1000 / this.rules.goalFps / this.refresh + 0.05)) : 1;

@@ -8,8 +8,7 @@
 import { artillerySector } from "./artillery-sectors";
 import { artilleryRules, artilleryTargetReason, barrageOffsets, launchShell, observedLay, teamHasHuman } from "./artillery";
 import { sightLimit } from "./night";
-import { spawnLineDistance } from "./spawn-front";
-import { teamSpawn } from "./offensive";
+import { spawnDistance } from "./spawn-front";
 import { baseGroundHeight, blocked, dist, playArea, walkSegment, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
@@ -323,7 +322,7 @@ export function gasStrikeReason(g: Game, p: Soldier, target: Vec & { area?: bool
   const reason = artilleryTargetReason(g, p, target);
   if (reason) return reason;
   const at = target.area ? artillerySector(g.map, target) : target;
-  if ((["blue", "red"] as const).some((team) => spawnLineDistance(g.map, team, at, teamSpawn(g, team)) < gasStrikeRules.deployClearance))
+  if ((["blue", "red"] as const).some((team) => spawnDistance(g, team, at) < gasStrikeRules.deployClearance))
     return "Too close to a deployment area";
   return null;
 }

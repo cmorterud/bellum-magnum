@@ -29,8 +29,10 @@ it("says what your side has to do in each kind of battle", () => {
     { note: "Contested", tone: "contested" },
     { note: "Nobody's", tone: "neutral" },
   ]);
+  expect(battleOrders(battle("gallipoli"))).toMatch(/^Phase 1 of \d+: (take|defend) \w/);
+  // Where each lane advances on its own, by flags.
   const attack = battle("spring-offensive");
-  expect(battleOrders(attack)).toMatch(/^Phase 1 of \d+: (take|defend) \w/);
+  expect(battleOrders(attack)).toMatch(/^0 of 9 flags taken: (take|defend) \w/);
   const notes = objectiveRows(attack).map((r) => r.note);
   expect(notes.some((note) => note.endsWith("opens later"))).toBe(true);
   const flags = battle("sawmill");

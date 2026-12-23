@@ -58,7 +58,7 @@ import { carriedFlag } from "../ctf";
 import { type CtfAnnouncer, ctfDeployLine, ctfLabels, ctfPrompt, ctfStrip } from "../ctf-hud";
 import { gasMap } from "../gas";
 import { type GasOverlay, type GasScreen, gasNotice, gasStatus } from "../gas-ui";
-import { flagStatus } from "../offensive";
+import { flagStatus, laneDeploy } from "../offensive";
 import { bearingTo, clearOfOthers, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
 import { type ReinforcementNotices, outOfReinforcements, reinforcementTally } from "../reinforcement-hud";
@@ -701,6 +701,7 @@ type DeployOption = { id: string; label: string; open: boolean };
 export function deployOptions(host: HudHost, p: Soldier): DeployOption[] {
   const { game, map } = host;
   const points = map.deployments && !map.offensive ? deploymentPoints(game, p.team) : [];
+  const lanes = game.offensive?.lanes?.map((l, i) => ({ id: laneDeploy(i), label: `${l.name} lane`, open: l.at < l.flags.length })) ?? [];
   const humans = host.coopMode ? coopState.humans : game.humanPlayerIds;
   const mates = humans.flatMap((id) => {
     const q = game.players[id];
@@ -716,7 +717,8 @@ export function deployOptions(host: HudHost, p: Soldier): DeployOption[] {
     return [{ id: mateDeploy(q.id), label: `Player ${q.id + 1}${why ? ` (${why})` : ""}`, open: !why }];
   });
   return [
-    { id: "", label: "Rear lines", open: true },
+    { id: "", label: lanes.length ? "Any lane" : "Rear lines", open: true },
+    ...lanes.filter((l) => l.open),
     ...points.map((q) => ({ id: q.sector, label: `${q.sector} ${q.name}`, open: true })),
     ...mates,
   ].slice(0, 9);

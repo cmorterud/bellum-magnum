@@ -11,8 +11,7 @@ import { mortarExplosionProfile, mortarRules } from "./mortar-stats";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import type { Command } from "./command";
-import { spawnLineDistance } from "./spawn-front";
-import { teamSpawn } from "./offensive";
+import { spawnDistance } from "./spawn-front";
 import { mapTraits } from "./map-traits";
 
 export interface MortarBomb extends V3 {
@@ -70,9 +69,7 @@ function surfaceAt(g: Game, x: number, z: number) {
 // No bombs on either side's deployment line: spawns are not a target.
 export function mortarTargetBlocked(g: Game, at: Vec) {
   return (["blue", "red"] as const).some(
-    (team) =>
-      dist(g.map.spawn[team], at) < mortarRules.spawnClearance ||
-      spawnLineDistance(g.map, team, at, teamSpawn(g, team)) < mortarRules.spawnClearance,
+    (team) => dist(g.map.spawn[team], at) < mortarRules.spawnClearance || spawnDistance(g, team, at) < mortarRules.spawnClearance,
   );
 }
 
