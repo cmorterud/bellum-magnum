@@ -1,21 +1,18 @@
 // Battlefields laid out as one place, whose floor, walls and surroundings a kit
 // draws as a few painted meshes: the Training Grounds' depot and the Railhead
 // goods yard. A map asks for one on its card (traits.dressing); a new kit is a
-// row in `kits`.
+// row in `kits`, or in `fetched` if only one battlefield uses it.
 import * as pc from "playcanvas";
 import { flagCloth } from "../flag";
 import type { Box, MapDefinition } from "../map";
 import { mapTraits, type Dressing } from "../map-traits";
-import { railheadBackdrop, railheadSmokeColumns } from "../railhead-backdrop";
-import { railheadDrawsBox, railheadYard } from "../railhead-yard";
-import { railheadTrains } from "../railhead-trains";
 import type { Renderer } from "../rendering";
 import { campChimneys, campFlagPixels, campSmokeRules, trainingCamp, type CampMesh } from "../training-camp";
 import { clothSway, flagDroop } from "../wind";
 import type { RollingModel } from "./rolling-stock";
 import { windSemantic } from "./shared";
 
-interface YardKit {
+export interface YardKit {
   build(self: Renderer): void;
   /** Solid boxes the kit's own mesh stands for, so they are not drawn again. */
   drawsBox?(box: Pick<Box, "kind" | "id">): boolean;
@@ -24,12 +21,22 @@ interface YardKit {
 }
 const kits: Partial<Record<Dressing, YardKit>> = {
   "training-camp": { build: buildTrainingCamp },
-  "railhead-yard": { build: buildRailheadYard, drawsBox: railheadDrawsBox, rolls: railheadTrains },
 };
+/** Kits that most battles never draw, fetched by loadYardKit. */
+const fetched: Partial<Record<Dressing, () => Promise<YardKit>>> = {
+  "railhead-yard": async () => (await import("./railhead-kit")).railheadKit,
+};
+/** Fetches the map's kit, if it has one of its own: before its battlefield is built. */
+export async function loadYardKit(map: Pick<MapDefinition, "id">) {
+  for (const name of mapTraits(map).dressing ?? []) if (!kits[name] && fetched[name]) kits[name] = await fetched[name]();
+}
 /** The kit that draws this whole battlefield, if it is laid out as one place. */
 export const yardKit = (map: Pick<MapDefinition, "id">) =>
   mapTraits(map)
-    .dressing?.map((kit) => kits[kit])
+    .dressing?.map((name) => {
+      if (fetched[name] && !kits[name]) throw Error(`${name}: loadYardKit comes before the battlefield`);
+      return kits[name];
+    })
     .find(Boolean);
 
 // The Training Grounds' depot (src/training-camp.ts): one painted mesh for
@@ -83,36 +90,4 @@ function buildTrainingCamp(self: Renderer) {
     flag.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, cloth, flag)], castShadows: false });
     flag.setLocalEulerAngles(0, self.downwindYaw, 0);
   }
-}
-
-// The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,
-// and the town and railway outside its walls (src/railhead-backdrop.ts):
-// one more that casts no shadow, with the burning town's smoke.
-function buildRailheadYard(self: Renderer) {
-  const upload = (data: CampMesh) => {
-    const mesh = new pc.Mesh(self.app.graphicsDevice);
-    mesh.setPositions(data.positions);
-    mesh.setNormals(data.normals);
-    mesh.setColors(data.colors);
-    mesh.setIndices(data.indices);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
-    return mesh;
-  };
-  const root = self.joint("railhead yard", self.mapRoot);
-  root.addComponent("render", {
-    meshInstances: [new pc.MeshInstance(upload(railheadYard(self.map)), self.paintedMaterial(), root)],
-    castShadows: true,
-    receiveShadows: true,
-  });
-  const beyond = self.joint("railhead backdrop", self.mapRoot);
-  beyond.addComponent("render", {
-    meshInstances: [new pc.MeshInstance(upload(railheadBackdrop()), self.paintedMaterial(), beyond)],
-    castShadows: false,
-    receiveShadows: true,
-  });
-  const chimneys = railheadSmokeColumns();
-  self.campSmoke = {
-    chimneys,
-    ...self.billboards("railhead town smoke", beyond, chimneys.length * campSmokeRules.puffs, "#3d3a37", 0.8),
-  };
 }
