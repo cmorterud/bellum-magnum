@@ -1,3 +1,6 @@
+import * as pc from "playcanvas";
+import { refillMesh } from "./used-upload";
+
 // Weapon effects as quads written into one dynamic mesh per material, so a
 // battle's worth of muzzle flashes, smoke and brass costs two draws, not an
 // entity per shot. Each quad picks a cell of a texture atlas and carries its
@@ -178,3 +181,15 @@ export class FxQuads {
   }
 }
 const byte = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 255);
+
+/** Puts the frame's quads into the mesh made from them, and draws only those. */
+export function drawQuads(mesh: pc.Mesh, quads: FxQuads) {
+  // At least one, folded to nothing, keeps the draw valid for the shader warm-up.
+  const drawn = Math.max(1, quads.count);
+  refillMesh(
+    mesh,
+    { [pc.SEMANTIC_POSITION]: quads.positions, [pc.SEMANTIC_TEXCOORD0]: quads.uvs, [pc.SEMANTIC_COLOR]: quads.colors },
+    drawn * 4,
+  );
+  mesh.primitive[0].count = drawn * 6;
+}

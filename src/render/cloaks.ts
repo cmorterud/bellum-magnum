@@ -4,6 +4,7 @@
 // the shader bends the cloth along them (src/cloak-shader.ts). Cloaks are in
 // no soldier batch, so nothing here ever makes a batch again.
 import * as pc from "playcanvas";
+import { uploadInstances } from "../engine/render/used-upload";
 import { cloakClothPixels, cloakClothSize } from "../cloak-cloth";
 import { cloakLink, cloakMesh, type CloakDetail } from "../cloak-geometry";
 import { cloakArmyFor, cloakFade, cloakLooks, cloakPatch, type CloakArmy, type CloakCloth } from "../cloak-look";
@@ -349,7 +350,7 @@ export class CloakView {
         const b = buckets[slot];
         b.instance.instancingCount = b.count;
         b.instance.visible = b.count > 0;
-        if (b.count) b.buffer.setData(b.data as unknown as ArrayBuffer);
+        uploadInstances(b.buffer, b.data, b.count);
         b.count = 0;
       }
   }

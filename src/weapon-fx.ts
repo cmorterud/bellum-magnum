@@ -3,7 +3,7 @@
 // and one blended (smoke, steam, dust and brass). Nothing is created or
 // destroyed per shot, so sustained fire adds no garbage and no entities.
 import * as pc from "playcanvas";
-import { FxQuads } from "./engine/render/fx-quads";
+import { drawQuads, FxQuads } from "./engine/render/fx-quads";
 import { drawFlameJet, flameVisual, type FlameJet } from "./flame-visual";
 import {
   drawFlashAtlas,
@@ -702,10 +702,7 @@ export class WeaponFx {
         [this.flashMesh, flashes],
         [this.smokeMesh, smoke],
       ] as const) {
-        mesh.setPositions(quads.positions);
-        mesh.setUvs(0, quads.uvs);
-        mesh.setColors32(quads.colors);
-        mesh.update(pc.PRIMITIVE_TRIANGLES, false);
+        drawQuads(mesh, quads);
       }
     }
     this.wasDrawing = drawing;

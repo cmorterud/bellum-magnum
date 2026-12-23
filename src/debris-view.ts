@@ -4,6 +4,7 @@
 // many pieces fly, where each piece used to be an entity of its own. The
 // per-piece data is a 64-byte matrix, uploaded only when the field changed.
 import * as pc from "playcanvas";
+import { uploadInstances } from "./engine/render/used-upload";
 import { DebrisField, debrisColors, type DebrisChip } from "./debris-field";
 import type { DebrisKind } from "./environment-effects";
 
@@ -196,7 +197,7 @@ export class DebrisView {
       if (count) draws++;
       layer.meshInstance.visible = count > 0;
       layer.meshInstance.instancingCount = count;
-      if (count) layer.buffer.setData(layer.instances.data);
+      uploadInstances(layer.buffer, layer.instances.data, count);
     }
     this.stats.pieces = total;
     this.stats.draws = draws;

@@ -6,7 +6,7 @@
 // draw calls and creates nothing per event. Presentation only: nothing here
 // reads back into the simulation, and it never draws from the game's RNG.
 import * as pc from "playcanvas";
-import { FxQuads } from "./engine/render/fx-quads";
+import { drawQuads, FxQuads } from "./engine/render/fx-quads";
 import { drawFlashAtlas, drawSmokeAtlas, flashFrames, hash, smokeFrames } from "./muzzle-blast";
 import type { ImpactMaterial } from "./impact-surface";
 import type { V3 } from "./engine/vec";
@@ -2984,10 +2984,7 @@ export class BattleFx {
         [this.fireMesh, this.fireQuads],
         [this.smokeMesh, this.smokeQuads],
       ] as const) {
-        mesh.setPositions(quads.positions);
-        mesh.setUvs(0, quads.uvs);
-        mesh.setColors32(quads.colors);
-        mesh.update(pc.PRIMITIVE_TRIANGLES, false);
+        drawQuads(mesh, quads);
       }
     this.wasDrawing = drawing;
   }

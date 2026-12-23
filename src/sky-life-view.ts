@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { refillMesh } from "./engine/render/used-upload";
 import type { MapDefinition } from "./map";
 import { aircraftAt, RatPack, ratRules, type Aircraft, type AircraftType, type V3 } from "./sky-life";
 
@@ -343,10 +344,11 @@ export class SkyLifeView {
     // At least one (degenerate) box keeps the draw valid for the shader warm-up.
     const boxes = Math.max(1, live);
     if (live === 0) w.positions.fill(0, 0, 72);
-    this.mesh.setPositions(w.positions, 3, boxes * 24);
-    this.mesh.setNormals(w.normals, 3, boxes * 24);
-    this.mesh.setColors32(w.colors, boxes * 24);
-    this.mesh.update(pc.PRIMITIVE_TRIANGLES, false);
+    refillMesh(
+      this.mesh,
+      { [pc.SEMANTIC_POSITION]: w.positions, [pc.SEMANTIC_NORMAL]: w.normals, [pc.SEMANTIC_COLOR]: w.colors },
+      boxes * 24,
+    );
     this.mesh.primitive[0].count = boxes * 36;
     this.lastCount = live;
   }
