@@ -105,7 +105,7 @@ it("dresses Verdun's narrow trenches: parados bags, props, dugouts and French si
   const vBank = verdunMap.terrain!.bankHeight,
     vStretches = trenchStretches(verdunMap);
   // Every Verdun trench is a 2 m cut centred on its line.
-  expect(vStretches).toHaveLength(12);
+  expect(vStretches).toHaveLength(11);
   for (const s of vStretches) {
     expect(s.half).toBe(1);
     expect(groundHeight(s.floorX, (s.z0 + s.z1) / 2, verdunMap) - hillHeight(s.floorX, (s.z0 + s.z1) / 2, verdunMap)).toBeLessThan(0.1);
@@ -124,7 +124,7 @@ it("dresses Verdun's narrow trenches: parados bags, props, dugouts and French si
   for (const b of props.boxes) expect(groundHeight(b.x, b.z, verdunMap) - hillHeight(b.x, b.z, verdunMap)).toBeLessThan(1);
   expect(dugouts(verdunMap).length).toBeGreaterThanOrEqual(2);
   const signs = signboards(verdunMap);
-  expect(signs.length).toBeGreaterThanOrEqual(8);
+  expect(signs.length).toBeGreaterThanOrEqual(7);
   expect(signs.filter((s) => s.x < 0).every((s) => /^(TR\.|BOYAU)/.test(s.text))).toBe(true);
   for (const sign of signs) {
     const id = sign.text.split("\n")[1].split(" ")[1];

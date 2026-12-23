@@ -7,10 +7,11 @@ import { dressed } from "./map-traits";
 // The lie of the land under the Verdun woods (proposal item 4, 2026-12-09):
 // the long ridge Fort Souville stands on in the French rear, the Fleury
 // ridge the village straddles, and the Ravin de la Dame, a wooded ravine
-// that climbs out of the German rear past the Dame flag and peters out in
-// the middle of no man's land: a covered lane for the attack to form up in,
-// short of the French line. Authored, not surveyed. (Run on to the Quatre
-// Cheminées it let the defence shoot down into it: Germany won 1 of 4.)
+// that climbs out of the German rear past the Dame flag and runs on between
+// Thiaumont and the Quatre Cheminées to the Poudrière; and a second in the
+// south, round Fleury into the living wood. The ridges are quick and seen
+// from everywhere; the ravines hide a man, and hold the gas. Authored, not
+// surveyed.
 //
 // Laid as the terrain's `hill` field, so the trenches, saps, scars and banks
 // already authored follow it down and up (as on Gallipoli's hillside): a
@@ -55,8 +56,27 @@ export const verdunRelief = {
       { x: 74, z: -29 },
       { x: 44, z: -26 },
       { x: 18, z: -30 },
+      { x: 0, z: -27 },
+      { x: -16, z: -25 },
+      { x: -34, z: -20 },
     ],
     depth: 2.6,
+    floor: 2.5,
+    side: 11,
+    ends: 14,
+  },
+  // A second one in the south, from in front of the German wire past Fleury
+  // into the living wood behind it: a hidden way round the village.
+  southRavine: {
+    points: [
+      { x: 50, z: 50 },
+      { x: 26, z: 44 },
+      { x: 4, z: 38 },
+      { x: -20, z: 48 },
+      { x: -56, z: 52 },
+      { x: -84, z: 50 },
+    ],
+    depth: 2,
     floor: 2.5,
     side: 11,
     ends: 14,
@@ -80,9 +100,9 @@ export const verdunRelief = {
     {
       name: "Fleury",
       points: [
-        { x: -96, z: 52 },
-        { x: -60, z: 30 },
-        { x: -40, z: 22 },
+        { x: -92, z: 18 },
+        { x: -62, z: 20 },
+        { x: -40, z: 20 },
         { x: -28, z: 14 },
       ],
       height: 2.4,
@@ -134,10 +154,12 @@ export function verdunHillAt(x: number, z: number, width: number, depth: number)
     const ends = r.ends ? smooth((t * length) / r.ends) * smooth(((1 - t) * length) / r.ends) : 1;
     h = Math.max(h, r.height * ends * (1 - smooth(distance / r.fall)));
   }
-  const v = verdunRelief.ravine,
-    { distance, t, length } = polylineDistance(v.points, { x, z });
-  const ends = smooth((t * length) / v.ends) * smooth(((1 - t) * length) / v.ends);
-  const cut = v.depth * ends * (1 - smooth((distance - v.floor) / v.side));
+  let cut = 0;
+  for (const v of [verdunRelief.ravine, verdunRelief.southRavine]) {
+    const { distance, t, length } = polylineDistance(v.points, { x, z });
+    const ends = smooth((t * length) / v.ends) * smooth(((1 - t) * length) / v.ends);
+    cut = Math.max(cut, v.depth * ends * (1 - smooth((distance - v.floor) / v.side)));
+  }
   const d = verdunRelief.ditch,
     along = smooth((z - d.z0) / d.ends) * smooth((d.z1 - z) / d.ends),
     ditch = d.depth * along * (1 - smooth((Math.abs(x - d.x) - d.floor) / d.side));

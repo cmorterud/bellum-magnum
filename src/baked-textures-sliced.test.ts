@@ -27,7 +27,7 @@ const recorded = {
   trench: "26da98f539bb77757930448b4e9edd9636d9dae311fd64a0e99dbbaf36d42584",
   // Verdun re-recorded with the living Souville woods (whole and sliced agree).
   // ...and with Fort Souville's gate, its ditch and the road to it (2026-12-23).
-  verdun: "8a14a6cc2af794bcadfc4ca51f9d03e565dc36ecbb7d9e56648da3d8f8c82af7",
+  verdun: "1ffe2e4628479f4769c942e2abbdbb302a145042eb3380d8f9bafdb1ada1627f",
   earth: "311f196545004ebe69ddb6015d5755fa39454e7c1a6d262e10145405f9807183",
   chalk: "e3f8d4c931226675ed01150215b471c4342d191eccdee56fbb01c13e76d0570d",
   sky: "e3077d7aba5b8c9e91217ee8e156bd8b199eb034ebfe5fa89a85c42143d941fe",

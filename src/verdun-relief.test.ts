@@ -18,29 +18,32 @@ test("raises Fleury and Fort Souville on ridges above the ground the Germans com
   for (let x = -168; x <= 168; x += 12) for (const z of [-80, 80]) expect(Math.abs(hill(x, z))).toBeLessThan(0.05);
 });
 
-test("cuts the Ravin de la Dame from the German rear out under no man's land", () => {
-  const { points, depth } = verdunRelief.ravine;
-  // Deep along its middle, a man's height below the ground either side.
-  for (const p of points.slice(1, -1)) {
-    expect(hill(p.x, p.z)).toBeLessThan(-depth * 0.7);
-    expect(Math.max(hill(p.x, p.z + 18), hill(p.x, p.z - 18)) - hill(p.x, p.z)).toBeGreaterThan(1.6);
-  }
-  // It starts in the German rear and peters out in no man's land, short of the French wire.
-  expect(points[0].x).toBeGreaterThan(110);
-  expect(points.at(-1)!.x).toBeGreaterThan(10);
-  expect(points.at(-1)!.x).toBeLessThan(30);
-  // No flag stands in its bed.
-  for (const s of Object.values(verdunSites)) expect(polylineDistance(points, s).distance, s.name).toBeGreaterThan(5);
-  // The ground never climbs steeper than about 1 in 2.5 anywhere on the map.
-  let steepest = 0;
-  for (let x = -150; x <= 150; x += 1)
-    for (let z = -62; z <= 62; z += 1)
-      steepest = Math.max(steepest, Math.abs(hill(x + 1, z) - hill(x, z)), Math.abs(hill(x, z + 1) - hill(x, z)));
-  expect(steepest).toBeLessThan(0.4);
-  // A soldier walks the ravine floor from the German rear to the French front.
-  expect(pathfind({ x: 104, z: -37 }, { x: 18, z: -30 }, verdunMap).length).toBeGreaterThan(0);
-  expect(pathfind({ x: 18, z: -30 }, { x: 104, z: -37 }, verdunMap).length).toBeGreaterThan(0);
-}, 60000);
+test.each(["ravine", "southRavine"] as const)(
+  "cuts the %s deep enough to hide in, clear of every flag, and walkable end to end",
+  (name) => {
+    const { points, depth } = verdunRelief[name];
+    // Deep along its middle, a man's height below the ground either side.
+    for (const p of points.slice(1, -1)) {
+      expect(hill(p.x, p.z)).toBeLessThan(-depth * 0.7);
+      expect(Math.max(hill(p.x, p.z + 18), hill(p.x, p.z - 18)) - hill(p.x, p.z)).toBeGreaterThan(1.6);
+    }
+    // One runs from the German rear to the Poudrière; the other round Fleury into the living wood.
+    expect(points[0].x).toBeGreaterThan(name === "ravine" ? 110 : 40);
+    expect(points.at(-1)!.x).toBeLessThan(name === "ravine" ? -30 : -80);
+    // No flag stands in its bed.
+    for (const s of Object.values(verdunSites)) expect(polylineDistance(points, s).distance, s.name).toBeGreaterThan(5);
+    // The ground never climbs steeper than about 1 in 2.5 anywhere on the map.
+    let steepest = 0;
+    for (let x = -150; x <= 150; x += 1)
+      for (let z = -62; z <= 62; z += 1)
+        steepest = Math.max(steepest, Math.abs(hill(x + 1, z) - hill(x, z)), Math.abs(hill(x, z + 1) - hill(x, z)));
+    expect(steepest).toBeLessThan(0.4);
+    // A soldier walks the floor from one end to the other and back.
+    expect(pathfind(points[1], points.at(-1)!, verdunMap).length).toBeGreaterThan(0);
+    expect(pathfind(points.at(-1)!, points[1], verdunMap).length).toBeGreaterThan(0);
+  },
+  60000,
+);
 
 test("lays corduroy roads through each side's rear woods, bedded on the ground", () => {
   const roads = verdunCorduroy(verdunMap);
