@@ -22,7 +22,8 @@ const digest = (...parts: Uint8Array[]) => {
 const recorded = {
   // Spring, Ypres and Verdun re-recorded when turf and setts moved into the shader (2026-12-22).
   // Spring re-recorded for one layout in every mode (whole and sliced agree).
-  spring: "175867e0fac616be970892976f657b0d00f3f507574995b5cf8cb463998c58e2",
+  // Spring re-recorded again for its covered ways and posts (whole and sliced agree).
+  spring: "c68dbfbe1ca1dd4e28b923e9e701c97e3f7a6cca5539755e8c3c901f53619f5f",
   trench: "26da98f539bb77757930448b4e9edd9636d9dae311fd64a0e99dbbaf36d42584",
   // Verdun re-recorded with the living Souville woods (whole and sliced agree).
   // ...and with Fort Souville's gate, its ditch and the road to it (2026-12-23).

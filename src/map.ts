@@ -429,7 +429,8 @@ export interface MapDefinition {
   // A co-op mission (src/missions/).
   mission?: import("./missions/types").MissionPlan;
   spawn: Record<"blue" | "red", Vec>;
-  // Hidden ways across the map, for a bot bringing a flag home (src/covered-ways.ts).
+  // Hidden ways across the map: for a bot bringing a flag home
+  // (src/covered-ways.ts) and a squad going round a flag (src/ai/section.ts).
   coveredWays?: Vec[][];
   // Places a side may come back at instead of its one spawn: the one furthest
   // from the enemy is used (src/respawn-spots.ts).

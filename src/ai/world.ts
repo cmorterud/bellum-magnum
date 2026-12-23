@@ -166,6 +166,8 @@ export interface AiWorld {
     readonly depth: number;
     readonly playArea?: { width: number; depth: number };
     readonly buildings?: readonly AiBuilding[];
+    // Hidden ways across the map.
+    readonly coveredWays?: readonly (readonly Vec[])[];
   };
   // An offensive: one side attacks, the other defends. With lanes, each flag
   // that falls opens the one behind it, apart from the rest.
