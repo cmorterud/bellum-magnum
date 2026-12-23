@@ -221,6 +221,7 @@ nav {
 .flag-sector {
   min-width: 44px;
 }
+.flag-sector.lane-start { margin-left: 14px; }
 .flag-sector .bar {
   height: 3px;
   width: 100%;

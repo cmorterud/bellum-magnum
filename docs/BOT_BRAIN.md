@@ -53,6 +53,8 @@ A side with nothing open to take (the defender of an attack while it holds every
 
 An attacker that must take every open flag of a phase does not put everything on the main effort when the other flags lie more than `commandRules.broadFront` (40 m) from it: the squads the main effort does not need go at those, each to the nearest. On Spring Offensive, where a line's three flags stand some 50 m apart, taking them one at a time cost the attack its clock.
 
+Where each lane of an attack advances on its own (`src/offensive-lanes.ts`), the defending commander does not mass its men on one flag to keep: losing any one flag opens only the next in that lane, so it holds every open flag and goes for one it may still win back.
+
 ## What a level changes in the hive
 
 A level (`recruit`, `regular`, `veteran`) sets how well a side's links work, on top of the reaction, aim, grenade, squad memory, overwatch and hearing it already set. Aim moves least; the links are where a better side is smarter and not only deadlier.

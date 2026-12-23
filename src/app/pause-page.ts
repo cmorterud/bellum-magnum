@@ -16,7 +16,7 @@ import { hudScales, keyLabel, lookSpeedRange, type ControlAction, type ControlSe
 import { keyActions } from "../controls-panel";
 import { kitName } from "../loadout-picker";
 import { factionFor, factions } from "../loadouts";
-import { flagStatus } from "../offensive";
+import { flagStatus, flagsTaken } from "../offensive";
 import { objectiveVerb } from "../objective-markers";
 import { playerSquad } from "../player-squads";
 import { publicAsset } from "../public-assets";
@@ -78,6 +78,8 @@ export function battleOrders(g: Game): string {
     const phases = g.offensive.phases.length,
       phase = Math.min(g.offensive.phase + 1, phases),
       open = g.sectors.filter((s) => flagStatus(g, s) === "open").map((s) => s.name ?? s.id);
+    if (g.offensive.lanes)
+      return `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${list(open)}.`;
     return `Phase ${phase} of ${phases}: ${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${list(open)}.`;
   }
   if (g.ctf) return g.ctf.overtime ? "Overtime: the next capture wins." : `Carry their flags home. First to ${g.scoreLimit} captures wins.`;
