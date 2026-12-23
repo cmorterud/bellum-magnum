@@ -10,7 +10,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Mustard gas is only an alternate artillery strike, with the same salvo as high explosive.
 - Blue is the player's own side and red the enemy, whichever army. Colours come from `src/team-colors.ts`.
 - Every mode uses the whole map, at the same size and depth. Domination and capture-the-flag flags spread across the full depth.
-- Attack/defend: every flag of a phase must fall before the next phase opens.
+- Attack/defend: every flag of a phase must fall before the next phase opens. On Spring Offensive and Nimy each lane advances on its own instead (`src/offensive-lanes.ts`), so those two are not "two waves shooting at each other"; Ypres and Verdun keep that fight.
 - The match intro keeps its length and shows every objective.
 - Each side can call artillery once a minute, with one strike in the air at a time.
 - Capture-the-flag carriers hold the flag in both hands: no weapon and no tank. They may ride home in the patrol car.
