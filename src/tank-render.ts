@@ -12,6 +12,7 @@ import { vehicleUv1 } from "./vehicle-surfaces";
 import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
 import type { BattleFxCore } from "./battle-fx";
+import type { Work } from "./engine/sliced-work";
 import type { MapDefinition } from "./map";
 import { hullGeometry, runningGear, tankPalette, trackGeometry, trackPhases, trackPitch, type TankMeshData } from "./tank-geometry";
 import { machineGunMounts, mountAt, tankRules, type Tank, type TankModel } from "./tanks";
@@ -227,6 +228,17 @@ export class TankView {
       );
     }
     return mesh;
+  }
+
+  // The tracks at every step of their run, a mesh at a time: made as a tank
+  // first rolled, each step was a hitch of its own.
+  *warmTracks(models: Iterable<TankModel>): Work {
+    for (const model of new Set(models))
+      for (const side of [-1, 1] as const)
+        for (let phase = 0; phase < trackPhases; phase++) {
+          this.trackMesh(model, side, phase);
+          yield "tank tracks";
+        }
   }
 
   private build(t: Tank): TankMesh {
