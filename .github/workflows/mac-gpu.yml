@@ -48,7 +48,7 @@ jobs:
         run: |
           system_profiler SPDisplaysDataType | head -20
           if [ -z "$OPTIONS" ]; then OPTIONS=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^mac-gpu: *//p' | head -n 1); fi
-          ok='^[A-Za-z0-9 =,.&_-]*$'
+          ok='^[A-Za-z0-9 =;,.&_-]*$'
           if ! [[ "$OPTIONS" =~ $ok ]]; then echo "Options hold characters this workflow does not pass on"; exit 1; fi
           read -r -a args <<< "$OPTIONS"
           node tools/gpu-frame-cost.mjs ${args[@]+"${args[@]}"} | tee cost.md

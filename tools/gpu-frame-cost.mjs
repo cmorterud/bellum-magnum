@@ -17,7 +17,7 @@
 //   --ratio 1,2        canvas pixels per CSS pixel
 //   --size 1600x900    browser window size
 //   --only bloom,ssao  variants by name (always with "as shipped")
-//   --query a=b        extra page options
+//   --query "a=b;a=c"  extra page options; each part between semicolons is a battle of its own
 //   --stacks           on a Mac: where Chrome's graphics process spends its time (`sample`),
 //                      as shipped and for each variant named with --only
 //   --dist <dir>       a finished profiler build instead of building one
@@ -153,17 +153,21 @@ async function stacks(page) {
 }
 const median = (list) => list.toSorted((a, b) => a - b)[list.length >> 1];
 try {
-  for (const map of maps) {
+  for (const [map, extra] of maps.flatMap((m) =>
+    option("--query", "")
+      .split(";")
+      .map((q) => [m, q]),
+  )) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Math.max(...ratios) });
     page.on("pageerror", (e) => console.log("page error:", e.message));
-    const query = `map=${map}&autoplay&profile&quality=high&view=first&duration=600&record=1&pace=0&dynres=0&${option("--query", "")}`;
+    const query = `map=${map}&autoplay&profile&quality=high&view=first&duration=600&record=1&pace=0&dynres=0&${extra}`;
     await page.goto(`http://127.0.0.1:${server.address().port}${sitePath}?${query}`);
     await page.waitForFunction(() => document.querySelector("#primary")?.disabled === false && window.sectorProfile?.warmedUp(), null, {
       timeout: 300_000,
       polling: 300,
     });
     const info = await page.evaluate(() => window.sectorProfile.info());
-    console.log(`${map}: ${info.renderer}, canvas ${info.canvas.join("×")}, timer queries ${info.gpuTimerQueries}`);
+    console.log(`${map} ${extra}: ${info.renderer}, canvas ${info.canvas.join("×")}, timer queries ${info.gpuTimerQueries}`);
     if (/swiftshader|llvmpipe|software/i.test(info.renderer) && !software && !flag("--allow-software"))
       throw Error("Chrome has no graphics chip here");
     await page.evaluate(() => document.querySelector("#primary").click());

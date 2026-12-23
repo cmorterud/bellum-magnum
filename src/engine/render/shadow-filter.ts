@@ -70,8 +70,51 @@ export function nearShadowFilterChunk(engineChunk: string, rules = shadowFilterR
 export function installNearShadowFilter(device: pc.GraphicsDevice) {
   const chunks = deviceChunks(device),
     engine = chunks?.get("shadowPCF5PS"),
-    chunk = engine && nearShadowFilterChunk(engine);
+    built = engine && nearShadowFilterChunk(engine),
+    shape = typeof location === "undefined" ? "" : (new URLSearchParams(location.search).get("pcfshape") ?? "");
+  let chunk = built;
   if (!chunk) return false;
+  if (shape.includes("e")) chunk = engine!;
+  if (shape.includes("o"))
+    chunk = built!
+      .replace(pcf3, one)
+      .replace(
+        /if \(bmDepth >[^\n]*\n[^\n]*\n/,
+        (m) => `return bmOne(SHADOWMAP_PASS(shadowMap), shadowCoord, shadowParams.x, ${m.slice(4, m.indexOf(") return"))});\n`,
+      );
+  if (shape.includes("l"))
+    chunk = chunk
+      .replaceAll("textureShadow(shadowMap, ", "textureLod(shadowMap, ")
+      .replace(/(textureLod\(shadowMap, (?:vec3\([^)]*\)|at))\)/g, "$1, 0.0)");
   chunks!.set("shadowPCF5PS", chunk);
   return true;
 }
+
+const one = `
+float bmOne(SHADOWMAP_ACCEPT(shadowMap), vec3 shadowCoord, float size, bool far) {
+	vec2 uv = shadowCoord.xy * size;
+	vec2 base = floor(uv + 0.5);
+	vec2 st = uv + 0.5 - base;
+	base = (base - 0.5) / size;
+	vec3 wx, wy, ox, oy;
+	if (far) {
+		wx = vec3(3.0 - 2.0 * st.x, 1.0 + 2.0 * st.x, 0.0);
+		wy = vec3(3.0 - 2.0 * st.y, 1.0 + 2.0 * st.y, 0.0);
+		ox = vec3((2.0 - st.x) / wx.x - 1.0, st.x / wx.y + 1.0, 0.0);
+		oy = vec3((2.0 - st.y) / wy.x - 1.0, st.y / wy.y + 1.0, 0.0);
+	} else {
+		wx = vec3(4.0 - 3.0 * st.x, 7.0, 1.0 + 3.0 * st.x);
+		wy = vec3(4.0 - 3.0 * st.y, 7.0, 1.0 + 3.0 * st.y);
+		ox = vec3((3.0 - 2.0 * st.x) / wx.x - 2.0, (3.0 + st.x) / 7.0, st.x / wx.z + 2.0);
+		oy = vec3((3.0 - 2.0 * st.y) / wy.x - 2.0, (3.0 + st.y) / 7.0, st.y / wy.z + 2.0);
+	}
+	int n = far ? 2 : 3;
+	float sum = 0.0;
+	for (int j = 0; j < n; j++)
+		for (int i = 0; i < n; i++) {
+			vec3 at = vec3(base + vec2(ox[i], oy[j]) / size, shadowCoord.z);
+			sum += wx[i] * wy[j] * textureShadow(shadowMap, at);
+		}
+	return far ? sum / 16.0 : clamp(sum / 144.0, 0.0, 1.0);
+}
+`;
