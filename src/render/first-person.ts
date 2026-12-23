@@ -30,6 +30,8 @@ import { bayonetMount, weaponDesign } from "../weapon-design";
 import { bodyGrip, gripPoint, staffRotation, viewGrip } from "../flag-carry";
 import { factions, type FactionId } from "../loadouts";
 import { factionGrenade } from "../grenade-look";
+import { bombModel } from "../bomb-geometry";
+import { addBomb } from "./thrown-bombs";
 import { meleePose } from "../melee";
 import { bladeView, heldTick, presentToward } from "../blade-view";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
@@ -208,6 +210,11 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
     ball.setLocalScale(0.11, 0.11, 0.11);
     explosive.addChild(ball);
     self.cube("held bomb fuse", 0, 0.075, 0, 0.025, 0.03, 0.025, bomb.fuse, false, explosive);
+  } else if (bomb.shape === "stick") {
+    // Held by the handle, the can over the fist and leaning away.
+    const stick = self.joint("held stick grenade", explosive, 0, 0.055, -0.01);
+    addBomb(self, stick, "stick", bombModel("stick", bomb.body, bomb.fuse), 1, true);
+    stick.setLocalEulerAngles(-18, 0, -14);
   } else {
     // A cast-iron segmented bomb: the body cut into a grid of squares, a
     // base plug, the striker lever down its side and the ring of the pin.
@@ -568,6 +575,13 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   rig.pullback = Math.max(needed, rig.pullback * Math.exp(-14 * dt));
   const weapon = rig.rifle.getLocalPosition();
   rig.rifle.setLocalPosition(weapon.x, weapon.y, weapon.z + rig.pullback);
+  // Along the eye's own line the gun drew back, so the flash comes with it.
+  const back = self.camera.forward;
+  self.weaponFx?.hold(
+    { x: muzzle.x - back.x * rig.pullback, y: muzzle.y - back.y * rig.pullback, z: muzzle.z - back.z * rig.pullback },
+    self.fpMuzzle.dir,
+    rig.ads,
+  );
   rig.bolt.setLocalPosition(source.bolt.getLocalPosition());
   rig.bolt.setLocalRotation(source.bolt.getLocalRotation());
   const pumped = boltMotion(p, tick);

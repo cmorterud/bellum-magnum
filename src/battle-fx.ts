@@ -10,6 +10,8 @@ import { drawQuads, FxQuads } from "./engine/render/fx-quads";
 import { drawFlashAtlas, drawSmokeAtlas, flashFrames, hash, smokeFrames } from "./muzzle-blast";
 import type { ImpactMaterial } from "./impact-surface";
 import type { V3 } from "./engine/vec";
+import { RoundWakes, trailRoom, wakeCap, writeStreaks, type Streak } from "./round-wakes";
+import { solidGlow } from "./engine/render/solid-glow";
 import { earthFallSeconds, earthRainRules } from "./earth-rain";
 
 export type BlastKind = "grenade" | "mortar" | "tankShell" | "field" | "heavy";
@@ -170,6 +172,8 @@ export function earthTint(material: ImpactMaterial): [number, number, number] {
   }
 }
 
+// Wakes are seen by the day's light; the smoke material dims them after dark.
+const wakeLight = { x: 1, y: 0.985, z: 0.95 };
 const lin = (c: number) => Math.max(0, c) ** 2.2;
 
 export const battleFxLimits = {
@@ -232,6 +236,8 @@ type Particle = {
   trailR: number;
   trailG: number;
   trailB: number;
+  // Fire only: how much of what is behind it a flame hides, 1 for a solid core, 0 for light alone.
+  solid: number;
   kept: boolean; // still in the air when the pool is full: not given to a newer puff
 };
 type Burner = { at: V3; age: number; fire: number; smoke: number; carry: number; heavy: boolean; seed: number };
@@ -281,24 +287,6 @@ type Rut = {
   wet: boolean;
 };
 type HazeCell = { x: number; z: number; y: number; level: number; carry: number };
-// How a ball (non-tracer) round shows in flight: a 2.5 cm streak close up,
-// widened with distance so it never falls under minAngle radians across
-// (about 2 px at 1080p), with a faint warm glint at the head.
-export const roundRules = { width: 0.025, minAngle: 0.0022, alpha: 0.42, head: 2.2, glow: [0.55, 0.47, 0.34] as const };
-// A streak drawn this frame only: a round or shell in flight.
-// `width` thickens it (a far shell is drawn wider so it stays a visible speck).
-export type Streak = {
-  x: number;
-  y: number;
-  z: number;
-  dx: number;
-  dy: number;
-  dz: number;
-  length: number;
-  kind: "tracer" | "ball" | "snap" | "shell";
-  width?: number;
-};
-
 const blank = (): Particle => ({
   x: 0,
   y: 0,
@@ -334,6 +322,7 @@ const blank = (): Particle => ({
   trailR: 0,
   trailG: 0,
   trailB: 0,
+  solid: 0.85,
   kept: false,
 });
 
@@ -350,6 +339,8 @@ export class BattleFxCore {
   readonly burners: Burner[] = [];
   private shakes: Shake[] = [];
   streaks: Streak[] = [];
+  /** What rounds and shells leave hanging in the air behind them. */
+  readonly wakes = new RoundWakes();
   /** This frame's scope glints (src/render/effects.ts drawScopeGlints): lens, size in metres, strength. */
   glints: { x: number; y: number; z: number; size: number; k: number }[] = [];
   readonly holes: Hole[] = [];
@@ -496,7 +487,8 @@ export class BattleFxCore {
         spread = (r(220 + i) - 0.2) * L.columnWidth * s * 1.6;
       // Puffs launched hardest climb highest and are the blackest; the low
       // ones carry the colour of the ground.
-      const h = 0.3 + r(240 + i) * 0.7,
+      // Spread evenly up the column, or it shows as a string of separate balls.
+      const h = 0.1 + (0.9 * (i + r(240 + i))) / n,
         up = L.column * s * h * 2.4,
         [cr, cg, cb] = sooty(Math.min(1, L.soot * (0.5 + h * 0.8)));
       this.add("smoke", {
@@ -506,15 +498,16 @@ export class BattleFxCore {
         vx: Math.cos(a) * spread,
         vy: up,
         vz: Math.sin(a) * spread,
-        size: L.columnWidth * 0.7 * s,
-        grow: L.columnWidth * (2 + r(280 + i) * 1.4) * s,
+        size: L.columnWidth * (1.15 - h * 0.35) * s,
+        grow: L.columnWidth * (2.2 + r(280 + i) * 1.4) * s,
         life: 4 + r(300 + i) * 4,
         drag: 2.2,
         gravity: 1.5,
         wind: 0.5,
         frame: smokeFrames.dense,
-        roll: r(340 + i) * 6.28,
-        spin: (r(360 + i) - 0.5) * 0.6,
+        // The billows are lit from above: tilted, never turned over.
+        roll: (r(340 + i) - 0.5) * 1.5,
+        spin: (r(360 + i) - 0.5) * 0.3,
         r: cr,
         g: cg,
         b: cb,
@@ -539,8 +532,8 @@ export class BattleFxCore {
         life: 1.4 + r(1600 + i) * 0.9,
         drag: 3,
         frame: smokeFrames.dense,
-        roll: r(1620 + i) * 6.28,
-        spin: (r(1640 + i) - 0.5) * 2,
+        roll: (r(1620 + i) - 0.5) * 1.8,
+        spin: (r(1640 + i) - 0.5) * 0.8,
         r: 1,
         g: 0.62,
         b: 0.2,
@@ -666,6 +659,8 @@ export class BattleFxCore {
       });
     }
     this.sparks(at, this.count(L.sparks), L.ejectaSpeed * 1.4, seed, 0.9);
+    this.splinters(at, L, s, seed);
+    this.shockRing(at, L.flash * 1.2 * s);
     this.shake(at, L.shake * Math.min(1.4, s));
     this.feedHaze(at, L.linger / 20);
   }
@@ -902,6 +897,62 @@ export class BattleFxCore {
     this.feedHaze(at, 3);
   }
 
+  // The shell's own case, torn into red-hot splinters that arc out of the
+  // smoke well past the fire and cool as they go.
+  private splinters(at: V3, L: BlastLook, s: number, seed: number) {
+    const r = (salt: number) => hash(seed, salt);
+    for (let i = 0, n = this.count(L.sparks * 0.8); i < n; i++) {
+      const a = r(1700 + i) * 6.28,
+        lift = 0.15 + r(1720 + i) * 1.1,
+        v = L.ejectaSpeed * (1.1 + r(1740 + i) * 1.3) * Math.sqrt(s);
+      this.add("fire", {
+        x: at.x,
+        y: at.y + 0.4 * s,
+        z: at.z,
+        vx: Math.cos(a) * Math.cos(lift) * v,
+        vy: Math.sin(lift) * v,
+        vz: Math.sin(a) * Math.cos(lift) * v,
+        size: 0.2,
+        life: 0.55 + r(1760 + i) * 0.75,
+        gravity: 9.8,
+        drag: 0.9,
+        floor: 2,
+        frame: flashFrames.glow,
+        stretch: 0.055,
+        width: (0.09 + r(1780 + i) * 0.09) * (0.7 + L.flash * 0.07),
+        r: 1,
+        g: 0.78,
+        b: 0.4,
+        r2: 0.95,
+        g2: 0.2,
+        b2: 0.03,
+        cool: 0.7,
+        solid: 1,
+        fadeIn: 0.001,
+      });
+    }
+  }
+  // The pressure wave, a pale ring seen for an instant as it opens.
+  private shockRing(at: V3, width: number) {
+    this.add("fire", {
+      x: at.x,
+      y: at.y + width * 0.08,
+      z: at.z,
+      size: width * 0.3,
+      grow: width * 1.2,
+      life: 0.16,
+      frame: flashFrames.ring,
+      r: 0.3,
+      g: 0.28,
+      b: 0.25,
+      r2: 0.15,
+      g2: 0.14,
+      b2: 0.12,
+      solid: 0.1,
+      fadeIn: 0.001,
+    });
+  }
+
   private sparks(at: V3, n: number, speed: number, seed: number, life = 0.6, up = 0.5, toward?: V3) {
     const r = (salt: number) => hash(seed, salt);
     for (let i = 0; i < n; i++) {
@@ -928,8 +979,9 @@ export class BattleFxCore {
         gravity: 9.8,
         drag: 0.8,
         frame: flashFrames.spark,
-        stretch: 0.025,
-        width: 0.05,
+        stretch: 0.035,
+        width: 0.06,
+        solid: 1,
         r: 1,
         g: 0.8,
         b: 0.45,
@@ -1614,41 +1666,56 @@ export class BattleFxCore {
     }
   }
 
-  // A mortar bomb in flight: a sputtering fuse after dark, a faint wisp by day.
-  trail(at: V3, seed: number) {
-    if (this.options.night)
-      this.add("fire", {
-        ...at,
-        vx: (hash(seed, 1) - 0.5) * 2,
-        vy: hash(seed, 2) * 2,
-        vz: (hash(seed, 3) - 0.5) * 2,
-        size: 0.1,
-        life: 0.25,
-        gravity: 4,
-        frame: flashFrames.spark,
-        r: 1,
-        g: 0.7,
-        b: 0.32,
-        r2: 0.9,
-        g2: 0.25,
-        b2: 0.05,
-        fadeIn: 0.001,
-      });
-    else
+  // A gun's shell going by low: the air it drags lifts a line of dust behind it.
+  skim(at: V3, dir: V3, strength: number, seed: number, wet: boolean) {
+    const [r, g, b] = this.options.earth;
+    for (let i = 0, n = this.count(2); i < n; i++) {
+      const side = (hash(seed, 1 + i) - 0.5) * 3;
       this.add("smoke", {
-        ...at,
-        size: 0.08,
-        grow: 0.35,
-        life: 0.9,
-        drag: 1,
-        wind: 0.6,
-        frame: smokeFrames.wisp[seed & 1],
-        r: 0.75,
-        g: 0.74,
-        b: 0.72,
-        alpha: 0.28,
+        x: at.x + (hash(seed, 10 + i) - 0.5) * 0.8,
+        y: at.y + 0.1,
+        z: at.z + (hash(seed, 20 + i) - 0.5) * 0.8,
+        vx: dir.x * 5 - dir.z * side,
+        vy: 0.8 + hash(seed, 30 + i) * 1.6,
+        vz: dir.z * 5 + dir.x * side,
+        size: 0.35,
+        grow: 1 + hash(seed, 40 + i) * 0.9,
+        life: 0.9 + hash(seed, 50 + i) * 0.8,
+        drag: 2.6,
+        wind: 0.7,
+        frame: smokeFrames.puff[Math.floor(hash(seed, 60 + i) * 6)],
+        roll: hash(seed, 70 + i) * 6.28,
+        spin: hash(seed, 80 + i) - 0.5,
+        r: Math.min(1, r * 1.25),
+        g: Math.min(1, g * 1.25),
+        b: Math.min(1, b * 1.25),
+        alpha: (wet ? 0.3 : 0.55) * (0.4 + 0.6 * strength),
         fadeIn: 0.05,
       });
+    }
+  }
+
+  // Sparks spat by the burning fuse of a bomb in flight; its smoke is a trail
+  // (round-wakes.ts).
+  fuseSpark(at: V3, seed: number) {
+    this.add("fire", {
+      ...at,
+      vx: (hash(seed, 1) - 0.5) * 2.4,
+      vy: hash(seed, 2) * 2,
+      vz: (hash(seed, 3) - 0.5) * 2.4,
+      size: 0.1,
+      life: 0.28,
+      gravity: 5,
+      frame: flashFrames.spark,
+      r: 1,
+      g: 0.75,
+      b: 0.35,
+      r2: 0.95,
+      g2: 0.3,
+      b2: 0.05,
+      solid: 1,
+      fadeIn: 0.001,
+    });
   }
 
   // The propellant smoke a shell drags out of the muzzle for its first few
@@ -1666,7 +1733,7 @@ export class BattleFxCore {
       life: 2.2 + hash(seed, 3) * 1.2,
       drag: 1.2,
       wind: 0.9,
-      frame: smokeFrames.wisp[seed & 1],
+      frame: smokeFrames.wisp,
       roll: hash(seed, 4) * 6.28,
       spin: 0.15,
       r: 0.7,
@@ -2457,6 +2524,7 @@ export class BattleFxCore {
     for (const m of this.marks) m.age += dt;
     for (const r of this.ruts) r.age += dt;
     this.advanceHaze(dt);
+    this.wakes.advance(dt, this.streaks, drift);
     this.shakes = this.shakes.filter((s) => s.age < 10 / s.fade);
     for (const list of [this.fire, this.smoke])
       for (const p of list) {
@@ -2587,7 +2655,7 @@ export class BattleFxCore {
       if (!q.inView(p.x, p.y, p.z, speed ? Math.max(size, speed * p.stretch) + p.width : size)) return;
       const fade = Math.min(1, t / Math.max(1e-3, p.fadeIn)) * (1 - t) * (1 - t * 0.3);
       const k = additive ? fade : 1,
-        a = additive ? 1 : p.alpha * fade;
+        a = additive ? Math.max(0.003, p.solid * fade) : p.alpha * fade;
       // Colours are authored as they should look on screen; the output is
       // gamma-corrected, so they go in linear.
       const c = p.cool === 1 ? t : t ** p.cool;
@@ -2705,114 +2773,13 @@ export class BattleFxCore {
         fade,
       );
     }
-    for (const s of this.streaks) {
-      if (s.kind === "tracer") {
-        // A burning tracer: a hot core inside a soft red-orange halo, and a glow at the head.
-        fire.axial(
-          s.x - s.dx * s.length,
-          s.y - s.dy * s.length,
-          s.z - s.dz * s.length,
-          s.dx,
-          s.dy,
-          s.dz,
-          s.length,
-          0.32,
-          flashFrames.glow,
-          1,
-          lin(0.55),
-          lin(0.3),
-        );
-        fire.axial(
-          s.x - s.dx * s.length * 0.8,
-          s.y - s.dy * s.length * 0.8,
-          s.z - s.dz * s.length * 0.8,
-          s.dx,
-          s.dy,
-          s.dz,
-          s.length * 0.8,
-          0.09,
-          flashFrames.glow,
-          1,
-          lin(0.9),
-          lin(0.65),
-        );
-        fire.sprite(s.x, s.y, s.z, 0.55, 0.55, 0, flashFrames.glow, 1, lin(0.5), lin(0.25));
-      } else if (s.kind === "shell") {
-        // A dark shell body ahead of a hot shimmer: the shape of a shell
-        // blurred along its flight, warm enough to pick out against the sky.
-        const w = s.width ?? 1,
-          body = Math.min(s.length, 0.8 * w);
-        smoke.axial(
-          s.x - s.dx * body,
-          s.y - s.dy * body,
-          s.z - s.dz * body,
-          s.dx,
-          s.dy,
-          s.dz,
-          body,
-          0.26 * w,
-          smokeFrames.clod,
-          lin(0.2),
-          lin(0.19),
-          lin(0.15),
-          1,
-        );
-        fire.axial(
-          s.x - s.dx * s.length,
-          s.y - s.dy * s.length,
-          s.z - s.dz * s.length,
-          s.dx,
-          s.dy,
-          s.dz,
-          s.length,
-          0.38 * w,
-          flashFrames.glow,
-          lin(0.8),
-          lin(0.52),
-          lin(0.26),
-        );
-      } else {
-        // A ball round: a pale streak with a warm glint at its head, never
-        // thinner on screen than roundRules.minAngle, so every shot can be
-        // followed out to where it lands, even end-on from the shooter's eye.
-        const snap = s.kind === "snap",
-          d = length3(s.x - eye.x, s.y - eye.y, s.z - eye.z);
-        const w = Math.max(snap ? 0.05 : roundRules.width, d * roundRules.minAngle);
-        smoke.axial(
-          s.x - s.dx * s.length,
-          s.y - s.dy * s.length,
-          s.z - s.dz * s.length,
-          s.dx,
-          s.dy,
-          s.dz,
-          s.length,
-          w,
-          smokeFrames.streak,
-          lin(0.95),
-          lin(0.92),
-          lin(0.84),
-          snap ? 0.6 : roundRules.alpha,
-        );
-        const head = w * roundRules.head;
-        fire.sprite(
-          s.x,
-          s.y,
-          s.z,
-          head,
-          head,
-          0,
-          flashFrames.glow,
-          lin(roundRules.glow[0]),
-          lin(roundRules.glow[1]),
-          lin(roundRules.glow[2]),
-        );
-      }
-    }
+    this.wakes.write(smoke, eye, wakeLight);
+    writeStreaks(this.streaks, fire, smoke, eye);
     // A telescope's objective catching the light: a hot point and a thin
     // horizontal flare, the way a lens throws it.
     for (const s of this.glints) {
-      fire.sprite(s.x, s.y, s.z, s.size, s.size, 0, flashFrames.glow, s.k, s.k * 0.97, s.k * 0.9);
-      fire.sprite(s.x, s.y, s.z, s.size * 3.4, s.size * 0.28, 0, flashFrames.glow, s.k * 0.5, s.k * 0.48, s.k * 0.44);
+      fire.sprite(s.x, s.y, s.z, s.size, s.size, 0, flashFrames.glow, s.k, s.k * 0.97, s.k * 0.9, 0.01);
+      fire.sprite(s.x, s.y, s.z, s.size * 3.4, s.size * 0.28, 0, flashFrames.glow, s.k * 0.5, s.k * 0.48, s.k * 0.44, 0.01);
     }
     for (const p of this.smoke) put(smoke, p, false);
     this.stats.peakFire = Math.max(this.stats.peakFire, fire.count);
@@ -2857,6 +2824,7 @@ export class BattleFxCore {
     this.haze.clear();
     this.shakes = [];
     this.streaks = [];
+    this.wakes.clear();
     this.glints = [];
     this.nextFire = this.nextSmoke = 0;
   }
@@ -2866,7 +2834,9 @@ export class BattleFxCore {
 export class BattleFx {
   readonly core: BattleFxCore;
   private fireQuads = new FxQuads(battleFxLimits.fire + 600);
-  private smokeQuads = new FxQuads(battleFxLimits.smoke + 300 + battleFxLimits.holes * 2 + battleFxLimits.marks * 2 + battleFxLimits.ruts);
+  private smokeQuads = new FxQuads(
+    battleFxLimits.smoke + 300 + wakeCap + trailRoom + battleFxLimits.holes * 2 + battleFxLimits.marks * 2 + battleFxLimits.ruts,
+  );
   private fireMesh: pc.Mesh;
   private smokeMesh: pc.Mesh;
   private materials: pc.StandardMaterial[] = [];
@@ -2919,7 +2889,7 @@ export class BattleFx {
     // A white-hot core that clips and blooms well past the threshold
     // (post-finish.ts); the fire's colour ramps keep its edges orange.
     fire.emissiveIntensity = options.night ? 4.5 : 6;
-    fire.blendType = pc.BLEND_ADDITIVE;
+    solidGlow(fire, fireTexture, device);
     fire.depthWrite = false;
     fire.cull = pc.CULLFACE_NONE;
     fire.useLighting = false;

@@ -165,8 +165,9 @@ it("draws tracers with a halo, shells with a body, and lets near misses snap pas
     { x: 0, y: 30, z: 0, dx: 0, dy: -1, dz: 0, length: 3, kind: "shell" },
   );
   const drawn = write(c);
-  // Ball rounds and near misses carry a glint at the head as well.
-  expect(drawn.fire).toBe(6);
+  // Two ribbons, a halo and a head to a tracer; a glint each for the ball
+  // round and the near miss; a glowing base and its shimmer for the shell.
+  expect(drawn.fire).toBe(8);
   expect(drawn.smoke).toBe(3);
 });
 

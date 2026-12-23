@@ -164,7 +164,8 @@ a method on one renderer (tests do) still catches every call:
 | `casualties.ts` | ragdolls, settled bodies, stretcher bearers |
 | `cloaks.ts` | every soldier's trench cloak, instanced by army; cuts and colours in `src/cloak-look.ts` |
 | `emplacements.ts` | mortars, field guns, emplacements, dropped weapons |
-| `effects.ts` | grenades, smoke, artillery, tracers, impacts, muzzle flash |
+| `effects.ts` | smoke, artillery, rounds, impacts, muzzle flash; the streaks and the smoke behind them are in `src/round-wakes.ts` |
+| `thrown-bombs.ts` | grenades in flight and in the hand; shapes in `src/bomb-geometry.ts` |
 | `frame.ts` | `draw()`, the per-frame loop, and shader warm-up |
 | `shared.ts` | helpers, scratch values and types the systems share |
 

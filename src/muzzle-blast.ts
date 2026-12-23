@@ -109,10 +109,12 @@ export function hash(seed: number, salt = 0) {
 }
 
 // The atlas both effect materials use: a 4 × 4 grid.
-export const flashFrames = { blast: [0, 1, 2, 3, 4, 5, 6, 7, 14, 15], jet: [8, 9, 10, 11], glow: 12, spark: 13 };
+export const flashFrames = { blast: [0, 1, 2, 3, 4, 5, 6, 7, 14], jet: [8, 9, 10, 11], glow: 12, spark: 13, ring: 15 };
 export const smokeFrames = {
   puff: [0, 1, 2, 3, 4, 5],
-  wisp: [6, 7],
+  wisp: 6,
+  // An even line, soft across: the cross-section of a ribbon (FxQuads.ribbon).
+  thread: 7,
   brass: 8,
   steam: [9, 10, 11],
   streak: 12,
@@ -219,8 +221,8 @@ export function flashColor(warmth: number, intensity: number): [number, number, 
   return [intensity, intensity * (0.86 - warmth * 0.34), intensity * (0.55 - warmth * 0.4)];
 }
 
-// Draws the flash atlas into a square 2D canvas context: ten blast shapes,
-// four side-on jets, a soft glow and a spark. Colour only; the material adds it.
+// Draws the flash atlas into a square 2D canvas context: nine blast shapes,
+// four side-on jets, a soft glow, a spark and a thin ring. Colour only; the material adds it.
 export function drawFlashAtlas(ctx: CanvasRenderingContext2D, size: number) {
   const cell = size / 4;
   ctx.clearRect(0, 0, size, size);
@@ -332,6 +334,21 @@ export function drawFlashAtlas(ctx: CanvasRenderingContext2D, size: number) {
     const [ox, oy] = origin(flashFrames.spark);
     glowAt(ox + cell / 2, oy + cell / 2, cell * 0.22, "rgba(255,240,200,1)", "rgba(255,150,50,0)");
   }
+  {
+    // A pressure wave: sharp at its front, falling off inside.
+    const [ox, oy] = origin(flashFrames.ring),
+      x = ox + cell / 2,
+      y = oy + cell / 2,
+      g = ctx.createRadialGradient(x, y, cell * 0.3, x, y, cell * 0.48);
+    g.addColorStop(0, "rgba(255,240,215,0)");
+    g.addColorStop(0.75, "rgba(255,244,225,0.35)");
+    g.addColorStop(0.92, "rgba(255,250,238,1)");
+    g.addColorStop(1, "rgba(255,250,238,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, cell * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.globalCompositeOperation = "source-over";
 }
 
@@ -375,14 +392,19 @@ export function drawSmokeAtlas(ctx: CanvasRenderingContext2D, size: number) {
         );
       }
     });
-  for (const [variant, frame] of smokeFrames.wisp.entries())
-    clipped(frame, (ox, oy) => {
-      for (let i = 0; i < 9; i++) {
-        const t = i / 8,
-          x = ox + cell / 2 + Math.sin(t * 5 + variant * 2) * cell * 0.12;
-        blob(x, oy + cell * (0.9 - t * 0.8), cell * (0.07 + t * 0.06), 0.3 * (1 - t * 0.5));
-      }
-    });
+  clipped(smokeFrames.wisp, (ox, oy) => {
+    for (let i = 0; i < 9; i++) {
+      const t = i / 8,
+        x = ox + cell / 2 + Math.sin(t * 5) * cell * 0.12;
+      blob(x, oy + cell * (0.9 - t * 0.8), cell * (0.07 + t * 0.06), 0.3 * (1 - t * 0.5));
+    }
+  });
+  clipped(smokeFrames.thread, (ox, oy) => {
+    const g = ctx.createLinearGradient(0, oy, 0, oy + cell);
+    for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(255,255,255,${Math.sin((i / 10) * Math.PI) ** 2})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(ox, oy, cell, cell);
+  });
   clipped(smokeFrames.brass, (ox, oy) => {
     // A casing seen side-on: base rim on the left, shoulder and neck to the right.
     const y = oy + cell / 2,
@@ -438,12 +460,26 @@ export function drawSmokeAtlas(ctx: CanvasRenderingContext2D, size: number) {
       blob(ox + cell / 2 + spread, oy + cell * (0.92 - t * 0.8), cell * (0.08 + t * 0.07), 0.55 - t * 0.2);
     }
   });
-  // A dense, dark-cored billow for the column of a shell burst.
+  // A dense billow for the column of a shell burst: rolls of smoke piled up,
+  // each lit from above and dark underneath, so a column has shape to it.
   clipped(smokeFrames.dense, (ox, oy) => {
-    for (let i = 0; i < 22; i++) {
+    const rolls = Array.from({ length: 30 }, (_, i) => {
       const a = hash(8, 480 + i) * Math.PI * 2,
-        d = cell * 0.27 * Math.sqrt(hash(8, 500 + i));
-      blob(ox + cell / 2 + Math.cos(a) * d, oy + cell / 2 + Math.sin(a) * d * 0.9, cell * (0.07 + hash(8, 520 + i) * 0.12), 0.5);
+        d = cell * 0.26 * Math.sqrt(hash(8, 500 + i));
+      return { x: ox + cell / 2 + Math.cos(a) * d, y: oy + cell / 2 + Math.sin(a) * d, r: cell * (0.08 + hash(8, 520 + i) * 0.09) };
+    }).sort((a, b) => b.r - a.r);
+    // A soft body first, so the rolls' edges sit in smoke, not on air.
+    for (const o of rolls) blob(o.x, o.y, o.r * 1.45, 0.4);
+    for (const o of rolls) {
+      const g = ctx.createRadialGradient(o.x - o.r * 0.25, o.y - o.r * 0.45, o.r * 0.1, o.x, o.y, o.r);
+      g.addColorStop(0, "rgba(255,255,255,0.75)");
+      g.addColorStop(0.5, "rgba(222,222,222,0.55)");
+      g.addColorStop(0.85, "rgba(172,172,172,0.3)");
+      g.addColorStop(1, "rgba(160,160,160,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+      ctx.fill();
     }
   });
 }

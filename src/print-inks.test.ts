@@ -45,7 +45,9 @@ it("prints in the compose pass or, on Low, in each material, by uniforms only", 
   expect(printComposeEnd).toContain("bmPrint.x > 0.5 && bmPrint.x < 1.5");
   // Glows go without: ink in their empty corners showed as pale squares. How a
   // material blends never changes, so this switch compiles nothing in a match.
-  expect(toneMapChunk.match(/#if.*/g)).toEqual(["#if LIT_BLEND_TYPE != ADDITIVE && LIT_BLEND_TYPE != ADDITIVEALPHA"]);
+  expect(toneMapChunk.match(/#if.*/g)).toEqual([
+    "#if LIT_BLEND_TYPE != ADDITIVE && LIT_BLEND_TYPE != ADDITIVEALPHA && LIT_BLEND_TYPE != PREMULTIPLIED",
+  ]);
   // Only the compose pass has the scene's depth and the grain to read.
   expect(toneMapChunk).not.toContain("texelFetch(uSceneDepthMap");
   expect(printComposeGLSL).toContain("sampler3D bmGrain");

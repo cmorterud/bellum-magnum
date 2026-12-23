@@ -170,6 +170,46 @@ export class FxQuads {
     this.quad(frame, r, g, b, a);
     return true;
   }
+  // A soft line from `tail` to `head`, turned to face the camera, whose width
+  // and strength run from one end to the other: a trail that thins and fades
+  // the farther back it goes. It takes its cross-section from the middle of
+  // its atlas cell, so it stays smooth however long it is drawn.
+  ribbon(tail: Point, head: Point, tailWidth: number, headWidth: number, frame: number, tint: Point, tailAlpha: number, headAlpha: number) {
+    if (this.count >= this.capacity || Math.max(tailAlpha, headAlpha) <= 0.002) return false;
+    const dx = head.x - tail.x,
+      dy = head.y - tail.y,
+      dz = head.z - tail.z,
+      vx = tail.x - this.eye[0],
+      vy = tail.y - this.eye[1],
+      vz = tail.z - this.eye[2];
+    // Across the line and across the view, which is the same all along a straight line.
+    let sx = dy * vz - dz * vy,
+      sy = dz * vx - dx * vz,
+      sz = dx * vy - dy * vx;
+    const m = Math.sqrt(sx * sx + sy * sy + sz * sz);
+    if (m < 1e-6) return false;
+    sx /= 2 * m;
+    sy /= 2 * m;
+    sz /= 2 * m;
+    this.corner(0, tail.x - sx * tailWidth, tail.y - sy * tailWidth, tail.z - sz * tailWidth);
+    this.corner(1, head.x - sx * headWidth, head.y - sy * headWidth, head.z - sz * headWidth);
+    this.corner(2, head.x + sx * headWidth, head.y + sy * headWidth, head.z + sz * headWidth);
+    this.corner(3, tail.x + sx * tailWidth, tail.y + sy * tailWidth, tail.z + sz * tailWidth);
+    const q = this.count;
+    this.quad(frame, tint.x, tint.y, tint.z, headAlpha);
+    const middle = ((frame % this.columns) + 0.5) / this.columns,
+      a = byte(tailAlpha);
+    for (let i = 0; i < 4; i++) this.uvs[q * 8 + i * 2] = middle;
+    this.colors[q * 16 + 3] = this.colors[q * 16 + 15] = a;
+    return true;
+  }
+  /** A ribbon of light: what fades is its colour as well as how much it covers. */
+  glowRibbon(tail: Point, head: Point, tailWidth: number, headWidth: number, frame: number, tint: Point, solid: number, tailGlow = 0) {
+    if (!this.ribbon(tail, head, tailWidth, headWidth, frame, tint, solid * tailGlow, solid)) return false;
+    const k = (this.count - 1) * 16;
+    for (const i of [0, 12]) for (let c = 0; c < 3; c++) this.colors[k + i + c] = Math.round(this.colors[k + i + c] * tailGlow);
+    return true;
+  }
   // A quad fixed in the world: centre and two half-axes (a decal on a wall).
   oriented(
     x: number,
@@ -201,6 +241,7 @@ export class FxQuads {
     return this.count;
   }
 }
+type Point = { x: number; y: number; z: number };
 const byte = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 255);
 
 /** Puts the frame's quads into the mesh made from them, and draws only those. */

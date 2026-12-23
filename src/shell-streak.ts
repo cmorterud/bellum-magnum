@@ -2,7 +2,7 @@
 // burst whichever side owns it (the battery's flight or the simulation's last
 // drop): a streak about a frame of its travel long, drawn wider with distance
 // so a shell high over the field stays a visible speck instead of vanishing.
-import type { Streak } from "./battle-fx";
+import type { Streak } from "./round-wakes";
 import type { V3 } from "./engine/vec";
 
 export const shellStreakRules = {
@@ -16,7 +16,8 @@ export const shellStreakRules = {
   maxWidth: 3.5,
 };
 
-export function shellStreak(at: V3, velocity: V3, eye?: V3): Streak {
+/** `id` ties a shell's streaks together from frame to frame, so it drags a wake. */
+export function shellStreak(at: V3, velocity: V3, eye?: V3, id?: number): Streak {
   const r = shellStreakRules,
     speed = Math.hypot(velocity.x, velocity.y, velocity.z) || 1;
   const distance = eye ? Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) : 0;
@@ -31,5 +32,7 @@ export function shellStreak(at: V3, velocity: V3, eye?: V3): Streak {
     length: Math.min(r.maxLength, Math.max(r.minLength, speed * r.perSpeed)) * Math.sqrt(width),
     kind: "shell",
     width,
+    id,
+    speed,
   };
 }

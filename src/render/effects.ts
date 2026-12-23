@@ -9,7 +9,6 @@ import type { RenderScene } from "./scene";
 import { qualityProfiles } from "../graphics-quality";
 import { burstRadius } from "../night";
 import { deathStyle, deathStyleRules } from "../death-style";
-import { grenadeLook } from "../grenade-look";
 import { ContactBlobs, contactBlobRules } from "../engine/render/contact-blobs";
 import { debrisRules } from "../debris-field";
 import { earthRainStrength } from "../earth-rain";
@@ -31,6 +30,7 @@ import { eyeHeightOf } from "../crouch";
 import { WeaponFx } from "../weapon-fx";
 import { blastKind, blastMarkRules, type BlastKind } from "../battle-fx";
 import { shellStreak } from "../shell-streak";
+import { wakeId } from "../round-wakes";
 import { fieldGunMuzzle, tankGunMuzzle, tracerEvery, tracerRound } from "../muzzle-blast";
 import { heatRules } from "../weapon-heat";
 import { firstPersonView, barrelEnd, viewDirection } from "../player-view";
@@ -128,57 +128,6 @@ export function drawWeaponHeat(self: Renderer, g: RenderScene, dt: number) {
       },
       dt,
     );
-  }
-}
-
-export function drawGrenades(self: Renderer, g: RenderScene, alpha: number) {
-  const active = new Set(g.grenades.map((p) => p.id));
-  for (const [id, entity] of self.grenades)
-    if (!active.has(id)) {
-      entity.destroy();
-      self.grenades.delete(id);
-    }
-  for (const grenade of g.grenades) {
-    let entity = self.grenades.get(grenade.id);
-    if (!entity) {
-      entity = self.joint("grenade", self.app.root);
-      // Smoke is the usual canister; a bomb takes its side's look.
-      const look = grenade.kind === "smoke" ? { shape: "egg", body: "#b8b49e", fuse: "#ebc77a" } : grenadeLook(g.map, grenade.team);
-      const shell = new pc.Entity("grenade shell");
-      shell.addComponent("render", {
-        type: look.shape === "tin" || grenade.kind === "charge" ? "cylinder" : "sphere",
-        material: self.material(look.body),
-      });
-      if (grenade.kind === "charge") {
-        // A sapper's bundled charge (src/sapper.ts): six heads wired round a
-        // seventh, its handle out of the bundle.
-        shell.setLocalScale(0.3, 0.16, 0.3);
-        self.cube("charge binding", 0, 0, 0, 0.31, 0.03, 0.31, "#6d5f47", false, entity);
-        self.cube("charge handle", 0, 0.2, 0, 0.04, 0.3, 0.04, "#8a6a44", false, entity);
-      } else if (look.shape === "tin") {
-        // A jam tin, its lid bound down with wire, the fuse out of the top.
-        shell.setLocalScale(0.17, 0.2, 0.17);
-        self.cube("jam tin binding", 0, 0.02, 0, 0.18, 0.025, 0.18, "#6d5f47", false, entity);
-        self.cube("jam tin fuse", 0.03, 0.14, 0, 0.025, 0.09, 0.025, look.fuse, false, entity);
-      } else if (look.shape === "ball") {
-        // A round iron bomb with a short brass fuse.
-        shell.setLocalScale(0.25, 0.25, 0.25);
-        self.cube("bomb fuse", 0, 0.14, 0, 0.05, 0.05, 0.05, look.fuse, false, entity);
-      } else {
-        shell.setLocalScale(0.24, 0.28, 0.24);
-        self.cube("grenade fuse", 0, 0.15, 0, 0.07, 0.06, 0.07, look.fuse, false, entity);
-      }
-      entity.addChild(shell);
-      self.grenades.set(grenade.id, entity);
-    }
-    const previous = self.previousGrenades.get(grenade.id) ?? grenade;
-    entity.setPosition(
-      previous.x + (grenade.x - previous.x) * alpha,
-      previous.y + (grenade.y - previous.y) * alpha,
-      previous.z + (grenade.z - previous.z) * alpha,
-    );
-    const spin = (g.tick - grenade.bornAt + alpha) * 14;
-    entity.setEulerAngles(spin, spin * 0.6, 0);
   }
 }
 
@@ -292,7 +241,7 @@ export function drawArtillery(self: Renderer, g: RenderScene, alpha: number) {
     const x = previous.x + (shell.x - previous.x) * alpha,
       y = previous.y + (shell.y - previous.y) * alpha,
       z = previous.z + (shell.z - previous.z) * alpha;
-    self.battle().core.streaks.push(shellStreak({ x, y, z }, { x: shell.vx, y: shell.vy, z: shell.vz }, eye));
+    self.battle().core.streaks.push(shellStreak({ x, y, z }, { x: shell.vx, y: shell.vy, z: shell.vz }, eye, wakeId.shell(shell.id)));
   }
 }
 
@@ -354,8 +303,22 @@ export function drawProjectiles(self: Renderer, g: RenderScene, alpha: number) {
     // A far ball round is drawn longer, up to one tick's flight, so its
     // motion reads at a distance as well as its streak.
     const far = Math.hypot(ex, ey, ez);
-    const length = Math.max(0.12, Math.min(lit ? 5 : snap ? 3.5 : Math.min(speed / 30, 1.6 + far * 0.03), travelled));
-    core.streaks.push({ x, y, z, dx, dy, dz, length, kind: lit ? "tracer" : snap ? "snap" : "ball" });
+    const length = Math.max(0.12, Math.min(lit ? 9 : snap ? 5 : Math.min(speed / 30, 3 + far * 0.04), travelled));
+    // The player's own wake starts clear of his sights.
+    const flown = Math.max(0, travelled - (p.actor === self.localPlayerId ? 4 : 0));
+    core.streaks.push({
+      x,
+      y,
+      z,
+      dx,
+      dy,
+      dz,
+      length,
+      kind: lit ? "tracer" : snap ? "snap" : "ball",
+      id: wakeId.round(p.id),
+      speed,
+      flown,
+    });
   }
 }
 
@@ -698,6 +661,7 @@ export function impactEffect(self: Renderer, e: Extract<Event, { type: "impact" 
     eye = self.camera.getPosition();
   const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
   if (distance > impactRules.puffs) return;
+  self.battle().core.wakes.end(wakeId.round(e.projectile), at);
   const material = impactSurface(self.map, at, { soldier: e.target !== null, tank: e.tank !== undefined });
   const shooter = self.activeGame?.players[e.actor];
   const toward = shooter
