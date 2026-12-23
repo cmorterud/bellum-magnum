@@ -67,6 +67,7 @@ export { SquadLobby } from "./squad-lobby";
 import type { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
 import { callerAddress, overLimit } from "./limits";
+import { askAgain } from "./ask-again";
 import { cspReportRequest } from "./csp-reports";
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
@@ -237,7 +238,7 @@ export default {
     if (!setup) return env.COOP_ROOMS.getByName(room).fetch(request);
     // What the room is fighting, so an invite page opened without it (or on
     // another battlefield or side) can follow before anyone picks a kit.
-    const answer = await env.COOP_ROOMS.getByName(room).currentSetup();
+    const answer = await askAgain(async () => env.COOP_ROOMS.getByName(room).currentSetup(), "Room setup");
     return Response.json(
       { setup: answer },
       { headers: { "Access-Control-Allow-Origin": origin!, "Cache-Control": "no-store", Vary: "Origin" } },
