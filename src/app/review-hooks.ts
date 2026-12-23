@@ -14,7 +14,7 @@ import { putOnPlate } from "../iron-trooper";
 import { coopState } from "./coop-state";
 import { buttons } from "./buttons";
 import { layPlate } from "../loophole-plate";
-import type { MapDefinition } from "../map";
+import type { Box, MapDefinition } from "../map";
 import type { Game } from "../simulation";
 import type { CombatFeedback } from "../combat-feedback";
 import type { Renderer } from "../rendering";
@@ -50,6 +50,12 @@ import { artilleryTargetReason, requestArtillery } from "../artillery";
 import { glassesMark } from "../field-glasses";
 import { tankRules, toWorld } from "../tanks";
 import { flagStatus } from "../offensive";
+
+/** Just off a wall's broad face: a charge set inside a wall is shielded by it and does nothing. */
+export const againstWall = (b: Box) => {
+  const y = (b.baseY ?? 0) + b.h / 2;
+  return b.w < b.d ? { x: b.x - b.w / 2 - 0.005, y, z: b.z } : { x: b.x, y, z: b.z - b.d / 2 - 0.005 };
+};
 
 // What installReviewHooks reads and writes of the page's state (src/main.ts).
 export interface ReviewHost {
@@ -1150,7 +1156,7 @@ export function installReviewHooks(host: ReviewHost) {
             .slice(0, count);
           for (const o of trees) {
             const b = o.original;
-            host.game.explode({ x: b.x, y: (b.baseY ?? 0) + b.h / 2, z: b.z }, -1, null, pin);
+            host.game.explode(againstWall(b), -1, null, pin);
           }
           host.advanceReview(2);
           return trees.map((o) => ({
@@ -1336,7 +1342,7 @@ export function installReviewHooks(host: ReviewHost) {
             const o = host.game.map.destruction!.objects[id];
             if (!o || o.stage === 2) continue;
             const b = o.original;
-            host.game.explode({ x: b.x, y: (b.baseY ?? 0) + b.h / 2, z: b.z }, -1, null, pin);
+            host.game.explode(againstWall(b), -1, null, pin);
           }
           const parts = chosen.parts.map((id) => host.game.map.destruction!.objects[id]?.original).filter((b) => !!b);
           const at = { x: parts.reduce((n, b) => n + b.x, 0) / parts.length, z: parts.reduce((n, b) => n + b.z, 0) / parts.length };
@@ -1372,7 +1378,7 @@ export function installReviewHooks(host: ReviewHost) {
             .slice(0, count);
           for (const o of walls) {
             const b = o.original;
-            host.game.explode({ x: b.x, y: (b.baseY ?? 0) + b.h / 2, z: b.z }, -1, null, pin);
+            host.game.explode(againstWall(b), -1, null, pin);
           }
           host.advanceReview(45);
           return {
