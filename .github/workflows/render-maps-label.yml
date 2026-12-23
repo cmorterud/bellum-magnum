@@ -37,8 +37,10 @@ jobs:
           if [ "$(status)" != completed ]; then
             # It may finish between the two calls.
             gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run/cancel" || true
-            for _ in $(seq 60); do
+            for i in $(seq 60); do
               [ "$(status)" = completed ] && break
+              # One job slow to stop held a run open for five minutes, too late to restart it (PR 765).
+              [ "$i" = 12 ] && { gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$run/force-cancel" || true; }
               sleep 5
             done
           fi
