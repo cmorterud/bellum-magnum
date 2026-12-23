@@ -115,8 +115,13 @@ vec3 bmPrintDisc(vec3 c, vec2 uv, float aspect, float grain) {
 }
 `;
 
-/** Low: each material prints its own pixels. `color` is linear and tone mapped; in the tone map chunk. */
+/**
+ * Low: each material prints its own pixels. `color` is linear and tone mapped; in the tone map chunk.
+ * What only adds light (flashes, tracers, fire) goes without: the darkest ink isn't black, so the
+ * empty corners of every glow would show as a pale square.
+ */
 export const printMaterialGLSL = `
+#if LIT_BLEND_TYPE != ADDITIVE && LIT_BLEND_TYPE != ADDITIVEALPHA
   if (bmPrint.x > 1.5) {
     bool open = gl_FragCoord.z > 0.99999;
     vec3 plain = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
@@ -124,6 +129,7 @@ export const printMaterialGLSL = `
     if (open && bmPrintSun.w > 0.5) printed = bmPrintDisc(printed, gl_FragCoord.xy / bmViewport, bmViewport.x / bmViewport.y, 0.0);
     color = pow(max(mix(plain, printed, bmPrintStrength), vec3(0.0)), vec3(2.2));
   }
+#endif
 `;
 
 /**

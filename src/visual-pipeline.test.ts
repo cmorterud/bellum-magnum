@@ -12,7 +12,8 @@ it("grades and tone maps Low in the materials' own tone map, switched by uniform
   expect(toneMapChunk).toContain("vec3 toneMap(vec3 color)");
   expect(toneMapChunk).toContain("if (bmGradeOn > 0.5)");
   expect(toneMapChunk).toContain("mix(bmNeutral(color), bmFilmic(color), bmToneCurve)");
-  expect(toneMapChunk).not.toMatch(/#if|#ifdef/);
+  // Only how a material blends may pick its shader, and that never changes in a match.
+  expect((toneMapChunk.match(/#if.*/g) ?? []).filter((line) => !line.includes("LIT_BLEND_TYPE"))).toEqual([]);
   expect(defaultToneCurve).toBe("neutral");
 });
 
