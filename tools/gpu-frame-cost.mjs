@@ -18,6 +18,8 @@
 //   --size 1600x900    browser window size
 //   --only bloom,ssao  variants by name (always with "as shipped")
 //   --query a=b        extra page options
+//   --stacks           on a Mac: where Chrome's graphics process spends its time (`sample`),
+//                      as shipped and for each variant named with --only
 //   --dist <dir>       a finished profiler build instead of building one
 //   --headless         software drawing: only for testing this tool
 //   --allow-software   go on when Chrome has no graphics chip
@@ -55,11 +57,12 @@ const variants = {
   "as shipped": "",
   shadows: "r.sun.light.castShadows=false",
   // The sun's shadow maps stay as they are, but are not drawn again.
-  "shadow drawing": "stillShadows()",
+  "still-shadows": "stillShadows()",
   // One reading a pixel instead of nine or four.
-  "soft shadow edges": "sun.shadowType=pc1",
+  pcf1: "sun.shadowType=pc1",
+  pcf3: "sun.shadowType=0",
   // Leaves, grass and wire drawn after the solid things instead of before them.
-  "leaves first": "leavesLast()",
+  "leaves-last": "leavesLast()",
   terrain: "hide(['terrain'])",
   scenery: "hide(['scenery'])",
   soldiers: "hide(['soldiers'])",
@@ -121,6 +124,33 @@ const browser = await chromium.launch({
     ...(software ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []),
   ],
 });
+// Draws one variant for a few seconds while macOS samples the graphics process.
+async function stacks(page) {
+  const { processInfo } = await (await browser.newBrowserCDPSession()).send("SystemInfo.getProcessInfo");
+  const pid = processInfo.find((p) => p.type === "GPU")?.id;
+  for (const name of names) {
+    const drawing = page.evaluate((n) => window.__keepDrawing(n, 6000), name);
+    await new Promise((r) => setTimeout(r, 1500));
+    const text = execFileSync("sample", [String(pid), "3", "5", "-mayDie"], { encoding: "utf8", maxBuffer: 1 << 28 });
+    console.log(`\nstacks, ${name}: ${await drawing} pictures in 6 s`);
+    const lines = text.split("\n"),
+      top = lines.findIndex((l) => l.startsWith("Sort by top of stack"));
+    console.log(lines.slice(top, top + 25).join("\n"));
+    // The heaviest thread's tree, without its thin branches.
+    const threads = lines.map((l, i) => (/^ {4}\d+ Thread_/.test(l) ? i : -1)).filter((i) => i >= 0);
+    for (const start of threads) {
+      const end = threads.find((i) => i > start) ?? top;
+      const kept = lines.slice(start, end).filter((l) => Number(l.match(/(\d+) /)?.[1]) >= 60 && !/mach_msg|semwait|kevent|psynch/.test(l));
+      if (/CrGpuMain|Metal|metal/.test(lines[start]))
+        console.log(
+          kept
+            .slice(0, 90)
+            .map((l) => l.slice(0, 190))
+            .join("\n"),
+        );
+    }
+  }
+}
 const median = (list) => list.toSorted((a, b) => a - b)[list.length >> 1];
 try {
   for (const map of maps) {
@@ -142,7 +172,7 @@ try {
     for (const { ratio, canvas, ms, sent, passes, tick } of table) {
       const base = median(ms["as shipped"]);
       console.log(`\n${map}, tick ${tick}, canvas ${canvas.join("×")} (ratio ${ratio}), ${draws} draws × ${rounds} rounds, ms a picture`);
-      console.log("| Left out | median ms | lowest to highest | saves ms | page's part, ms |\n|---|---|---|---|---|");
+      console.log("| Changed | median ms | lowest to highest | saves ms | page's part, ms |\n|---|---|---|---|---|");
       for (const name of names) {
         const list = ms[name];
         console.log(
@@ -151,6 +181,7 @@ try {
       }
       for (const [name, times] of Object.entries(passes)) console.log(`GPU timers, ${name}: ${times}`);
     }
+    if (flag("--stacks")) await stacks(page);
     await page.close();
   }
 } finally {
@@ -221,6 +252,16 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
   const apply = Object.fromEntries(
     names.map((n) => [n, new Function("r", "hide", "sun", "leavesLast", "stillShadows", "pc1", variants[n])]),
   );
+  window.__keepDrawing = async (name, ms) => {
+    restore();
+    apply[name](r, hide, sun, leavesLast, stillShadows, 5);
+    let n = 0;
+    for (const end = performance.now() + ms; performance.now() < end; n += 2) {
+      measure(2);
+      await new Promise((done) => setTimeout(done, 0));
+    }
+    return n;
+  };
   const table = [];
   for (const ratio of ratios) {
     r.setPixelRatio(ratio);
