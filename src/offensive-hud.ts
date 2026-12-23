@@ -3,7 +3,8 @@
 // Strings only, so it reads game state without touching the DOM.
 import { factionFor, factions } from "./loadouts";
 import { holdClock, holdCountdown, holdNotice, holdStrip, holdSummary } from "./hold-hud";
-import { flagStatus } from "./offensive";
+import { flagStatus, flagsTaken, laneBonus } from "./offensive";
+import { laneRules } from "./offensive-lanes";
 import { objectiveOrder } from "./objective-markers";
 import { activeBarrage, attackSign, zeroHourRules } from "./zero-hour";
 import type { MapDefinition } from "./map";
@@ -46,6 +47,13 @@ export function offensiveBrief(map: MapDefinition) {
   const opening = !zero
     ? ""
     : ` Zero hour: the battle opens with ${zero.bombardSeconds} seconds of ${attacker}'s guns on ${defender}'s first line. ${attacker} waits in the jump-off trench for the whistles and ${defender} goes to ground; when the guns lift, ${attacker} goes over the top and ${defender} races back to the parapet.${zero.creep ? ` Then the guns walk a creeping barrage ahead of the attack, lifting ${zero.creep.liftMetres} m every ${zero.creep.liftSeconds} seconds, and again onto each later line. Keep about ${zeroHourRules.followGap} m behind it: a barrage kills whoever is under it, its own side included.` : " There is no creeping barrage in 1915: whoever crosses does it in the open."} The clock starts at the whistle.`;
+  if (plan.lanes) {
+    const bonus = laneBonus(plan, map.sectors.length);
+    const lanes = plan.lanes
+      .map((l) => `${escape(l.name)}: ${escape(l.flags.map((id) => flagNames(map, [id])).join(", then "))} (${l.flags.join(", ")})`)
+      .join("; ");
+    return `${attacker} attacks and ${defender} defends.${opening.replace(", and again onto each later line", "")} ${defender} starts holding every flag${held}. The attack runs in ${plan.lanes.length} lanes, each on its own: ${lanes}. When a flag falls, the next one in its lane opens straight away, so a breakthrough can press on or turn on the lane beside it. ${defender} has ${laneRules.counterattackTicks / 30} seconds to win a fallen flag back before it locks. The attack starts with ${minutes(plan.clock.start)} minutes and ${plan.pool.perSoldier} reinforcements per soldier; each flag taken adds ${minutes(bonus.seconds)} minutes and ${bonus.perSoldier} more per soldier. Soldiers come back behind their own lane's front, and a fallen player can pick the lane. Capture works as in domination: neutralize, then hold the ring for 15 seconds. ${defender} redeploys without limit, ${plan.defenderRespawn ?? 5} seconds after falling. ${attacker} wins by taking every flag; ${defender} wins if the clock runs out, or if ${attacker} runs out of reinforcements with nobody left standing.`;
+  }
   return `${attacker} attacks and ${defender} defends.${opening} ${defender} starts holding every flag${held}. Take them phase by phase: ${phases}. Only the open phase's flags can be captured; later flags are locked. Once every flag of a phase is yours (or as many as it asks for) it locks in your hands and the next opens. The attack starts with ${minutes(plan.clock.start)} minutes and ${plan.pool.perSoldier} reinforcements per soldier; each phase taken adds ${minutes(plan.clock.perPhase)} minutes and ${plan.pool.perPhase} more per soldier, ${attacker} deploys closer behind the line it took, and ${defender} falls back to the next. Capture works as in domination: neutralize, then hold the ring for 15 seconds. ${defender} redeploys without limit, ${plan.defenderRespawn ?? 5} seconds after falling. ${attacker} wins by taking the last phase; ${defender} wins if the clock runs out, or if ${attacker} runs out of reinforcements with nobody left standing.`;
 }
 
@@ -59,27 +67,36 @@ export function offensiveStrip(g: Game) {
   const left = r.remaining[o.attacker];
   const low = left <= Math.max(3, Math.ceil(r.pool[o.attacker] * 0.25));
   const order = objectiveOrder(g);
-  const tag = `<span class="mode-tag offensive-tag">PHASE ${phase} / ${o.phases.length}${order ? `<b class="objective-order ${viewerOf(g) === o.attacker ? "attack" : "defend"}">${order}</b>` : ""}<small class="${hue(g, o.attacker)}${low ? " low" : ""}">${escape(attacker)} · ${left} ${left === 1 ? "REINFORCEMENT" : "REINFORCEMENTS"}</small></span>`;
-  const chip = (s: Sector, i: number) => {
+  const tag = `<span class="mode-tag offensive-tag">${o.lanes ? `${flagsTaken(o)} / ${g.sectors.length} FLAGS TAKEN` : `PHASE ${phase} / ${o.phases.length}`}${order ? `<b class="objective-order ${viewerOf(g) === o.attacker ? "attack" : "defend"}">${order}</b>` : ""}<small class="${hue(g, o.attacker)}${low ? " low" : ""}">${escape(attacker)} · ${left} ${left === 1 ? "REINFORCEMENT" : "REINFORCEMENTS"}</small></span>`;
+  const chip = (s: Sector, i: number, first = false) => {
     const status = flagStatus(g, i);
     const state = hueState(g, status === "open" ? (s.contested ? "contested" : (s.owner ?? "")) : (s.owner ?? ""));
-    const title = `${s.id}${s.name ? " · " + s.name : ""} · ${status === "locked" ? "Locked until an earlier phase falls" : status === "taken" ? "Taken and locked" : s.contested ? "Contested" : s.owner ? `Held by ${name(g.map, s.owner)}` : "Neutral"}`;
-    return `<span class="sector flag-sector ${state} ${status}${status === "open" ? " active" : ""}" title="${escape(title)}">${s.id}${status === "open" ? "" : padlock}<div class="bar"><i class="${enemyAhead(s.control, viewerOf(g)) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`;
+    const title = `${s.id}${s.name ? " · " + s.name : ""} · ${status === "locked" ? (o.lanes ? "Locked until the flag before it falls" : "Locked until an earlier phase falls") : status === "taken" ? "Taken and locked" : s.contested ? "Contested" : s.owner ? `Held by ${name(g.map, s.owner)}` : "Neutral"}`;
+    return `<span class="sector flag-sector ${state} ${status}${status === "open" ? " active" : ""}${first ? " lane-start" : ""}" title="${escape(title)}">${s.id}${status === "open" ? "" : padlock}<div class="bar"><i class="${enemyAhead(s.control, viewerOf(g)) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`;
   };
-  return tag + g.sectors.map(chip).join("");
+  // Lanes read as files of flags, the attacker's end first.
+  if (o.lanes) return tag + o.lanes.map((l, k) => l.flags.map((i, n) => chip(g.sectors[i], i, k > 0 && n === 0)).join("")).join("");
+  return tag + g.sectors.map((s, i) => chip(s, i)).join("");
 }
 
 // The flag the player stands on, for the capture prompt.
 export function offensiveFlagNote(g: Game, s: Sector) {
   const status = flagStatus(g, s);
-  return status === "locked" ? "LOCKED · TAKE THE EARLIER PHASE FIRST" : status === "taken" ? "TAKEN · LOCKED" : undefined;
+  return status === "locked"
+    ? g.offensive?.lanes
+      ? "LOCKED · TAKE THE FLAG BEFORE IT FIRST"
+      : "LOCKED · TAKE THE EARLIER PHASE FIRST"
+    : status === "taken"
+      ? "TAKEN · LOCKED"
+      : undefined;
 }
 
 export function offensiveEndReason(g: Game) {
   const o = g.offensive;
   if (!o || g.hold) return "";
   const attacker = name(g.map, o.attacker);
-  if (o.result === "taken") return `${attacker} took every phase`;
+  if (o.result === "taken") return `${attacker} took every ${o.lanes ? "flag" : "phase"}`;
+  if (o.result === "time" && o.lanes) return `${attacker} ran out of time with ${flagsTaken(o)} of ${g.sectors.length} flags taken`;
   if (o.result === "time") return `${attacker} ran out of time in phase ${o.phase + 1}`;
   return "";
 }
@@ -87,6 +104,7 @@ export function offensiveEndReason(g: Game) {
 // The end of match line's mode and score: phases taken, not points.
 export const offensiveSummary = (g: Game) => {
   const o = g.offensive!;
+  if (o.lanes) return `Attack and defend · ${flagsTaken(o)} of ${g.sectors.length} flags taken`;
   return g.hold ? holdSummary(g) : `Attack and defend · ${Math.min(o.phase, o.phases.length)} of ${o.phases.length} phases taken`;
 };
 
@@ -116,6 +134,28 @@ export class OffensiveNotices {
     }
     if (e.type !== "offensive" || !o) return;
     const attacking = g.players[0].team === o.attacker;
+    if (e.phase === "retaken") {
+      this.notice = {
+        text: `${flagNames(g.map, [e.flag]).toUpperCase()} ${attacking ? "LOST AGAIN" : "WON BACK"} · ${e.lane.toUpperCase()} LANE`,
+        until: now + 5000,
+        urgent: attacking,
+      };
+      return;
+    }
+    if (e.phase === "taken" && e.lane) {
+      const place = flagNames(g.map, e.flags).toUpperCase(),
+        next = e.lane.opens && flagNames(g.map, [e.lane.opens]).toUpperCase();
+      this.notice = {
+        text: !next
+          ? `${place} TAKEN · ${e.lane.name.toUpperCase()} LANE THROUGH`
+          : attacking
+            ? `${place} TAKEN · ON TO ${next}${e.added.seconds ? ` · +${clock(e.added.seconds * 30)}` : ""}`
+            : `${place} LOST · WIN IT BACK OR HOLD ${next}`,
+        until: now + 6000,
+        urgent: !attacking,
+      };
+      return;
+    }
     if (e.phase === "taken") {
       const places = flagNames(g.map, e.flags).toUpperCase();
       this.notice = {

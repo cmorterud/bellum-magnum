@@ -409,7 +409,7 @@ function runFrame(now: number) {
   if (renderer) fieldReports.pageReady(now);
   fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase === "playing");
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
-  renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs);
+  renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs, pacer.slowed);
   if (started && !paused && !renderReview && measuringQuality()) {
     const next = autoQuality.frame(rawFrameMs);
     if (next) renderer.setQuality(next);

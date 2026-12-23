@@ -134,7 +134,10 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
   // defence's to fight for: it is the one about to fall.
   const standing = (f: (typeof flags)[number]) => f.s.owner !== g.offensive!.attacker;
   const defending = !!g.offensive && g.offensive.attacker !== team && flags.length > 1 && flags.some(standing);
-  const keeping = defending;
+  // Not where the lanes advance apart: each lane given up opens the ground
+  // behind it, so holding one flag stops only that lane. There the side holds
+  // them all and goes for a flag it has just lost with what it can spare.
+  const keeping = defending && !g.offensive!.lanes;
   if (!keeping && flags.every((f) => f.owned)) {
     board.missions = {};
     board.storm = undefined;
@@ -273,7 +276,7 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
   // An attack down to the phase's last standing flag storms it with every
   // squad it has (src/ai/storm.ts): no reserve is kept back then.
   const attacker = !!g.offensive && g.offensive.attacker === team;
-  const keep = attacker && main && targets.length === 1 && flags.length > 1 ? main : undefined;
+  const keep = attacker && main && targets.length === 1 && (flags.length > 1 || g.offensive!.lanes) ? main : undefined;
   if (main && !keep && units.length >= 4 && ownedFlags.length && free().length >= 3) {
     const post = ownedFlags.reduce((a, b) => (dist(b.s, main!.s) < dist(a.s, main!.s) ? b : a));
     // The squad nearest that flag and farthest from the fight.

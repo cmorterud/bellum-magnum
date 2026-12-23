@@ -176,8 +176,9 @@ test("an attacker that must take every flag presses the far ones with what the m
   expect(on(board.main)).toBeLessThan(missions.length * 0.7);
 });
 
-const attackOn = (id: string, size: number) => {
-  const field = battleModes(battlefields.find((m) => m.id === id)!).find((m) => m.id === "default")!.map;
+const attackOn = (id: string, size: number, lanes = false) => {
+  const map = battleModes(battlefields.find((m) => m.id === id)!).find((m) => m.id === "default")!.map;
+  const field = lanes ? map : { ...map, offensive: { ...map.offensive!, lanes: undefined } };
   const g = new Game(
     new WorldCollision(field),
     true,
@@ -231,6 +232,17 @@ test("against an attack that must take every flag the defender masses on one kee
   const later = look();
   expect(later.board.main).toBe(first.board.main);
   expect(later.missions.map((m) => [m.squad, m.flag])).toEqual(first.missions.map((m) => [m.squad, m.flag]));
+});
+
+test("where the lanes advance apart the defender holds them all, and goes for a flag it has just lost", () => {
+  const { g, team, held, look } = attackOn("spring-offensive", 64, true);
+  // Nothing lost: no keep to mass on, so the squads are dealt out evenly (src/squads.ts).
+  expect(commandHive(g, team, squadsOf(g, team))).toBe(false);
+  const lost = held[0];
+  g.sectors[lost].owner = g.offensive!.attacker;
+  const after = look();
+  expect(after.board.main).toBe(lost);
+  expect(after.on(lost, "assault")).toBeGreaterThanOrEqual(2);
 });
 
 // The commander used to deal its attacking squads afresh every plan: the

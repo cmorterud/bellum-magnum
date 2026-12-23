@@ -1,6 +1,6 @@
 import { sectionOf } from "./section-roster";
 import { dueOn } from "./ai/scheduler";
-import { objectiveOpen } from "./offensive";
+import { objectiveOpen, openFlags } from "./offensive";
 import { dominationRules } from "./domination";
 import { weaponProfile } from "./weapons";
 import { availableCraterCover, craterDepth } from "./crater-cover";
@@ -352,7 +352,9 @@ function screenLaterFlags(g: Game) {
   if (!o || o.phase < 1 || activeBarrage(g)) return;
   if (a.screen && g.tick >= a.screen.startedAt + assaultScreen.holdTicks) a.screen = undefined;
   if (a.screen || (a.screenedAt !== undefined && g.tick < a.screenedAt + assaultScreen.everySeconds * 30)) return;
-  const flags = (o.phases[o.phase] ?? []).map((i) => g.sectors[i]).filter((f) => f.owner !== o.attacker || f.contested);
+  const flags = openFlags(g)
+    .map((i) => g.sectors[i])
+    .filter((f) => f.owner !== o.attacker || f.contested);
   const flag = flags.find((f) => f.id !== a.screened) ?? flags[0];
   if (flag) startScreen(g, o.attacker, flag);
 }

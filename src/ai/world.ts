@@ -167,8 +167,9 @@ export interface AiWorld {
     readonly playArea?: { width: number; depth: number };
     readonly buildings?: readonly AiBuilding[];
   };
-  // An offensive: one side attacks, the other defends.
-  readonly offensive?: { readonly attacker: Side };
+  // An offensive: one side attacks, the other defends. With lanes, each flag
+  // that falls opens the one behind it, apart from the rest.
+  readonly offensive?: { readonly attacker: Side; readonly lanes?: readonly unknown[] };
   // The game's squads, by soldier id.
   readonly tactics?: { readonly squadOf: Record<number, number> };
   readonly artillery: { readonly readyAt: Readonly<Record<Side, number>>; readonly missions: readonly { readonly team: Side }[] };

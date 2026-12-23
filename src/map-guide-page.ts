@@ -320,8 +320,8 @@ function details() {
     const zero = o.zeroHour
       ? ` Zero hour: a ${o.zeroHour.bombardSeconds} s bombardment${o.zeroHour.creep ? ", then a creeping barrage" : ""}.`
       : "";
-    modeHtml = `<h3>Attack and defend</h3><p class="mg-small">${esc(army(field, o.attacker))} (${o.attacker}) attacks with ${o.pool.perSoldier} lives a man, plus ${o.pool.perPhase} a man for each phase taken; ${minutes(o.clock.start)} on the clock, ${minutes(o.clock.perPhase)} more per phase.${zero}</p>
-      <ul class="mg-list">${o.phases.map((p, i) => `<li><b>Phase ${i + 1}</b><span>${p.flags.map(flagName).map(esc).join(", ")}</span></li>`).join("")}</ul>`;
+    modeHtml = `<h3>Attack and defend</h3><p class="mg-small">${esc(army(field, o.attacker))} (${o.attacker}) attacks with ${o.pool.perSoldier} lives a man, plus ${o.pool.perPhase} a man for each phase taken; ${minutes(o.clock.start)} on the clock, ${minutes(o.clock.perPhase)} more per phase.${o.lanes ? " Each lane opens on its own, and the time and lives are shared out by flag." : ""}${zero}</p>
+      <ul class="mg-list">${(o.lanes ?? o.phases.map((p, i) => ({ name: `Phase ${i + 1}`, flags: p.flags }))).map((p) => `<li><b>${esc(p.name)}${o.lanes ? " lane" : ""}</b><span>${p.flags.map(flagName).map(esc).join(", ")}</span></li>`).join("")}</ul>`;
   } else if (m.scoring === "ctf") {
     const side = (t: Team) =>
       `Pickups: ${esc(
