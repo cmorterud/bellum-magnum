@@ -54,6 +54,12 @@ const maps = option("--map", "verdun").split(","),
 const variants = {
   "as shipped": "",
   shadows: "r.sun.light.castShadows=false",
+  // The sun's shadow maps stay as they are, but are not drawn again.
+  "shadow drawing": "stillShadows()",
+  // One reading a pixel instead of nine or four.
+  "soft shadow edges": "sun.shadowType=pc1",
+  // Leaves, grass and wire drawn after the solid things instead of before them.
+  "leaves first": "leavesLast()",
   terrain: "hide(['terrain'])",
   scenery: "hide(['scenery'])",
   soldiers: "hide(['soldiers'])",
@@ -133,16 +139,17 @@ try {
     await page.evaluate(() => document.querySelector("#primary").click());
     await page.waitForTimeout(seconds * 1000);
     const table = await page.evaluate(holdAndMeasure, { variants, names, draws, rounds, ratios });
-    for (const { ratio, canvas, ms, tick } of table) {
+    for (const { ratio, canvas, ms, sent, passes, tick } of table) {
       const base = median(ms["as shipped"]);
       console.log(`\n${map}, tick ${tick}, canvas ${canvas.join("×")} (ratio ${ratio}), ${draws} draws × ${rounds} rounds, ms a picture`);
-      console.log("| Left out | median ms | lowest to highest | saves ms |\n|---|---|---|---|");
+      console.log("| Left out | median ms | lowest to highest | saves ms | page's part, ms |\n|---|---|---|---|---|");
       for (const name of names) {
         const list = ms[name];
         console.log(
-          `| ${name === "as shipped" ? "nothing (as shipped)" : name} | ${median(list).toFixed(2)} | ${Math.min(...list).toFixed(2)} to ${Math.max(...list).toFixed(2)} | ${name === "as shipped" ? "" : (base - median(list)).toFixed(2)} |`,
+          `| ${name === "as shipped" ? "nothing (as shipped)" : name} | ${median(list).toFixed(2)} | ${Math.min(...list).toFixed(2)} to ${Math.max(...list).toFixed(2)} | ${name === "as shipped" ? "" : (base - median(list)).toFixed(2)} | ${median(sent[name]).toFixed(2)} |`,
         );
       }
+      for (const [name, times] of Object.entries(passes)) console.log(`GPU timers, ${name}: ${times}`);
     }
     await page.close();
   }
@@ -166,45 +173,84 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     app.graphicsDevice.activeFramebuffer = undefined;
   };
+  let still = false;
+  const stillShadows = () => {
+    still = true;
+  };
   const measure = (count) => {
     drawn();
     const start = performance.now();
-    for (let i = 0; i < count; i++) app.render();
+    for (let i = 0; i < count; i++) {
+      // The near shadow map every picture, the other two in turn (src/render/soldier-build.ts).
+      sun.shadowUpdateOverrides = still ? [0, 0, 0] : [1, i % 2, 1 - (i % 2)];
+      app.render();
+    }
+    const sent = performance.now();
     drawn();
-    return (performance.now() - start) / count;
+    return { ms: (performance.now() - start) / count, sent: (sent - start) / count };
   };
-  const { frame, sun } = r,
-    shipped = {
-      ssao: frame.ssao.type,
-      shafts: frame.volumetricFog.enabled,
-      bloom: frame.bloom.intensity,
-      shadows: sun.light.castShadows,
-    };
+  const { frame } = r,
+    sun = r.sun.light.light ?? r.sun.light._light,
+    world = app.scene.layers.layerList.filter((l) => l.opaqueSortMode === 2);
+  // Alpha-tested draws after the solid ones; the engine puts them first.
+  const key = (m) => m._sortKeyForward ^ 0x400000;
+  const leavesLast = () => {
+    for (const l of world) {
+      l.customSortCallback = (a, b) => key(b) - key(a) || b.mesh.id - a.mesh.id;
+      l.opaqueSortMode = 5;
+    }
+  };
+  const shipped = {
+    ssao: frame.ssao.type,
+    shafts: frame.volumetricFog.enabled,
+    bloom: frame.bloom.intensity,
+    shadows: r.sun.light.castShadows,
+    type: sun.shadowType,
+  };
   const restore = () => {
     hide([]);
     frame.ssao.type = shipped.ssao;
     frame.volumetricFog.enabled = shipped.shafts;
     frame.bloom.intensity = shipped.bloom;
-    sun.light.castShadows = shipped.shadows;
+    r.sun.light.castShadows = shipped.shadows;
+    if (sun.shadowType !== shipped.type) sun.shadowType = shipped.type;
+    still = false;
+    for (const l of world) l.opaqueSortMode = 2;
     frame.update();
   };
-  const apply = Object.fromEntries(names.map((n) => [n, new Function("r", "hide", variants[n])]));
+  const apply = Object.fromEntries(
+    names.map((n) => [n, new Function("r", "hide", "sun", "leavesLast", "stillShadows", "pc1", variants[n])]),
+  );
   const table = [];
   for (const ratio of ratios) {
     r.setPixelRatio(ratio);
-    const ms = Object.fromEntries(names.map((n) => [n, []]));
+    const ms = Object.fromEntries(names.map((n) => [n, []])),
+      sent = Object.fromEntries(names.map((n) => [n, []])),
+      passes = {};
     // The first round builds shaders and buffers, and is not counted.
     for (let round = 0; round <= rounds; round++)
       for (const name of round % 2 ? names : names.toReversed()) {
         restore();
-        apply[name](r, hide);
+        apply[name](r, hide, sun, leavesLast, stillShadows, 5);
         measure(4);
         const cost = measure(round ? draws : 4);
-        if (round) ms[name].push(cost);
+        if (round) {
+          ms[name].push(cost.ms);
+          sent[name].push(cost.sent);
+        }
+        const timings = app.graphicsDevice.gpuProfiler?.passTimings;
+        if (timings?.size) passes[name] = [...timings].map(([pass, t]) => `${pass} ${t.toFixed(1)}`).join(", ");
         // Lets Chrome show the picture and breathe between measurements.
         await new Promise((done) => setTimeout(done, 30));
       }
-    table.push({ ratio, canvas: [app.graphicsDevice.width, app.graphicsDevice.height], ms, tick: window.sectorProfile.tick() });
+    table.push({
+      ratio,
+      canvas: [app.graphicsDevice.width, app.graphicsDevice.height],
+      ms,
+      sent,
+      passes,
+      tick: window.sectorProfile.tick(),
+    });
   }
   return table;
 }
