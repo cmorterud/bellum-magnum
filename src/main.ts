@@ -22,7 +22,7 @@ import { gasMap, gasAgent } from "./gas";
 import { supportsTanks, deployTank } from "./tanks";
 import { tankBrief } from "./tank-hud";
 import { touchVisit } from "./device-gate";
-import { coverUp, liftCover, coverProgress } from "./loading-cover";
+import { coverUp, liftCoverToScreen, coverProgress } from "./loading-cover";
 import { Renderer } from "./rendering";
 import { onUnlessOff } from "./visual-switches";
 import { coopState } from "./app/coop-state";
@@ -202,7 +202,7 @@ try {
   // A visit that starts by itself keeps the loading cover up; any other reads
   // its briefing while the battlefield is built, with Begin disabled meanwhile.
   const behindCover = (deployed || autoJoin) && !touchVisit.notice && coverUp();
-  if (!behindCover) liftCover();
+  if (!behindCover) liftCoverToScreen();
   // (A hidden tab gets no animation frames, so it goes ahead after a second.)
   await new Promise<void>((done) => {
     requestAnimationFrame(() => setTimeout(done));
@@ -366,8 +366,7 @@ try {
       : setTimeout(() => void runWarmUp(), 500);
   }
 } catch (error) {
-  liftCover();
-  if (document.pointerLockElement) document.exitPointerLock();
+  liftCoverToScreen();
   menu(
     "Unable to initialize",
     "Bellum Magnum needs a desktop browser with WebGL 2, a keyboard and a mouse. " + escapeText(String(error)),

@@ -4,6 +4,7 @@ import { buttons } from "./buttons";
 import { rideOf } from "../sidecar";
 import { mountedGun, nearbyGun, setsUpKit, placementFor } from "../emplacements";
 import { coopState } from "./coop-state";
+import { coverUp } from "../loading-cover";
 import { wrapTab } from "../engine/ui/focus-trap";
 import { canDropEmptyFlame } from "../flamethrower";
 import { deployOptions, deployPick } from "./hud";
@@ -422,7 +423,10 @@ window.addEventListener("mouseup", (e) => {
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("pointerlockchange", () => {
   if (document.pointerLockElement === renderer?.canvas) {
-    if (trainingDebriefOpen) {
+    // The mouse can arrive late, after the battle it was asked for has ended:
+    // a debrief or a squad's lobby needs the pointer, so it goes straight back.
+    if (trainingDebriefOpen || (started ? game.phase !== "playing" : !coverUp())) {
+      setMouseCapturePending(false);
       document.exitPointerLock();
       return;
     }

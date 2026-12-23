@@ -39,7 +39,7 @@ import { countEvent } from "../analytics";
 import { battlePerformance } from "../engine/battle-performance";
 import { factions, factionFor, type Loadout } from "../loadouts";
 import { type LoadoutPicker, kitDetail } from "../loadout-picker";
-import { coverProgress, liftCover } from "../loading-cover";
+import { coverProgress, liftCoverToScreen } from "../loading-cover";
 import type { Renderer } from "../rendering";
 import { Game } from "../simulation";
 import { ListenedCollision } from "../collision-world";
@@ -116,7 +116,7 @@ export function joinCoop(host: CoopSessionHost) {
   const primary = host.el("primary") as HTMLButtonElement;
   const kit = host.loadoutPicker!;
   if (!host.coopEndpoint || !host.coopRoom || !roomPattern.test(host.coopRoom)) {
-    liftCover();
+    liftCoverToScreen();
     status.textContent = "Open a configured co-op room.";
     return;
   }
@@ -134,7 +134,7 @@ export function joinCoop(host: CoopSessionHost) {
   } catch {
     primary.disabled = false;
     kit.disabled = false;
-    liftCover();
+    liftCoverToScreen();
     status.textContent = "The co-op server address is invalid.";
     return;
   }
@@ -342,7 +342,7 @@ export function joinCoop(host: CoopSessionHost) {
           host.openCoopSetup(room.map, room.side, message, readCoopMode(room.mode), room.versus === true);
           return;
         }
-        liftCover();
+        liftCoverToScreen();
         host.coopHud?.status("");
         const rematch = document.getElementById("coop-rematch-status");
         if (rematch) {
@@ -415,7 +415,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
   // with its kit, and the round starts when the break ends.
   if (packet.setup.public) {
     // Between battles the briefing shows, with the kit still to choose.
-    liftCover();
+    liftCoverToScreen();
     const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
     if (status) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} · starting shortly`;
     if (!packet.ready[seat]) coopState.client?.rematch(packet.kit ?? host.chosenLoadout);
@@ -475,7 +475,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
 // first round), and on a page the squad moved to between rounds (the last
 // round was fought elsewhere, so there is nothing of it to show).
 export function showBriefingMuster(host: CoopSessionHost, phase: "muster" | "rematch") {
-  liftCover();
+  liftCoverToScreen();
   if (document.getElementById("coop-muster")) return true;
   const status = document.getElementById("coop-status"),
     hero = host.el("menu").querySelector(".briefing-hero");

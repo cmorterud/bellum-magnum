@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coopSetup, type CoopSetup } from "../coop/protocol";
-import { bindMatch, type CoopSessionHost } from "./coop-session";
+import { bindMatch, showBriefingMuster, type CoopSessionHost } from "./coop-session";
 import { coopState } from "./coop-state";
 
 // The leader's match picker outside a browser: only the elements it touches.
@@ -82,5 +82,18 @@ describe("the leader's Move the squad button", () => {
     expect(note()).toMatch(/Try again/);
     expect(go.disabled).toBe(false);
     expect(left).toHaveLength(0);
+  });
+});
+
+// "Raise squad" on the website takes the mouse for the battle, and the lobby
+// opened with the pointer still captured (Cody, 2026-12-23).
+describe("the squad's lobby", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("gives the mouse back when it opens", () => {
+    const exitPointerLock = vi.fn();
+    vi.stubGlobal("document", { getElementById: () => ({}), pointerLockElement: {}, exitPointerLock });
+    expect(showBriefingMuster({} as CoopSessionHost, "muster")).toBe(true);
+    expect(exitPointerLock).toHaveBeenCalledOnce();
   });
 });
