@@ -3,6 +3,7 @@ import { deathSequenceEnabled } from "../death-sequence";
 import { calmMotion, saveControls, keyLabel, type ControlAction, moveLabel } from "../controls";
 import { battleFxSettings } from "../battle-fx";
 import { compactHud, hudLayoutRules } from "../hud-layout";
+import { artStrength, printSettings } from "../print-inks";
 import { saveStore } from "../save-store";
 import { syncPauseSettings } from "./pause-page";
 import type { PadPlay } from "./pad-play";
@@ -23,6 +24,9 @@ import { soundCues } from "./sounds";
 
 // Accessibility settings (Controls): Reduce motion and flashes, and the HUD's text size.
 export let calm = false;
+// The address may start the poster look elsewhere; from the slider's first move it rules.
+let appliedLook = settings.posterLook;
+printSettings.strength = artStrength(appliedLook);
 export const deathcamAllowed = deathSequenceEnabled();
 function applyAccessibility() {
   calm = calmMotion(settings);
@@ -35,6 +39,7 @@ function applyAccessibility() {
   root.classList.toggle("hud-large", settings.hudScale > 1);
   root.classList.toggle("team-shapes", settings.teamShapes);
   soundCues.enabled = settings.soundCues;
+  if (settings.posterLook !== appliedLook) printSettings.strength = appliedLook = settings.posterLook;
   audio?.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   if (!soundCues.enabled) soundCues.reset();
 }

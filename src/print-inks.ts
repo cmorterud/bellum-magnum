@@ -1,6 +1,7 @@
 import type { MapDefinition } from "./map";
 import { hexColor } from "./map-look";
 import type { PrintInks } from "./engine/render/print-look";
+import { printStrength } from "./print-strength";
 
 // The art style: every battlefield is a plate from one portfolio of war
 // posters, printed in seven inks (docs/ART_STYLE.md). Two are the same on
@@ -71,15 +72,17 @@ export function printInksFor(map: Pick<MapDefinition, "id">): PrintInks {
 }
 
 /**
- * How much of the print shows over the scene's own picture, 0 to 1. Players
- * found the full print harsh ("deep fried"), so it goes on at half (Cody,
- * 23 December 2026).
+ * The strength to start at: the player's (Controls), unless the address asks
+ * for another to compare. `?style=natural` keeps the scene's own colours, and
+ * `?style=0` to `100` prints at that strength.
  */
-export const printStrength = 0.5;
-
-/** `?style=natural` keeps the scene's own colours, and `?style=0` to `100` prints at that strength, to compare. */
-export function artStrength(asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("style")): number {
+export function artStrength(
+  chosen = printStrength,
+  asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("style"),
+): number {
   if (asked === "natural") return 0;
   const percent = asked ? Number(asked) : Number.NaN;
-  return Number.isNaN(percent) ? printStrength : Math.min(1, Math.max(0, percent / 100));
+  return Number.isNaN(percent) ? chosen : Math.min(1, Math.max(0, percent / 100));
 }
+/** What the renderer prints at now; the slider moves it (src/app/controls.ts). */
+export const printSettings = { strength: artStrength() };

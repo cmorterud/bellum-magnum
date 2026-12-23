@@ -216,6 +216,7 @@ const sliders = [
   ["battleVolume", "Guns and explosions", 0, 1, 0.01],
   ["ambienceVolume", "Weather and distant front", 0, 1, 0.01],
   ["lookSpeed", "Mouse look speed", lookSpeedRange.min, lookSpeedRange.max, lookSpeedRange.step],
+  ["posterLook", "Lithograph poster look", 0, 1, 0.01],
 ] as const;
 const switches = [
   ["toggleAim", "Click once to aim, again to lower"],
@@ -266,6 +267,7 @@ function settingsHTML(host: PauseHost) {
       ${slider(sliders[2], settings)}${check(switches[0], settings)}${check(switches[1], settings)}${check(switches[2], settings)}</section>
     <section><h2 class="pause-head">Picture</h2>
       ${graphicsHTML(briefing)}
+      ${slider(sliders[3], settings)}
       <label class="pause-select">HUD text size <select id="pause-hud-scale">${hudScales
         .map((s) => `<option value="${s}"${s === settings.hudScale ? " selected" : ""}>${s === 1 ? "Standard" : percent(s)}</option>`)
         .join("")}</select></label></section>
@@ -573,6 +575,32 @@ function bindInvite(page: HTMLElement, host: PauseHost) {
   };
 }
 
+/** How long the battle stays in view after an arrow key moves the slider. */
+const lookMs = 900;
+/** The picture changes as the slider moves, with the rest of the page out of its way. */
+function showLook(page: HTMLElement, input: HTMLInputElement, save: () => void) {
+  let held = false,
+    timer: ReturnType<typeof setTimeout> | undefined;
+  const hide = () => {
+    held = false;
+    clearTimeout(timer);
+    page.classList.remove("looking");
+  };
+  const look = () => {
+    page.classList.add("looking");
+    clearTimeout(timer);
+    if (!held) timer = setTimeout(hide, lookMs);
+  };
+  input.addEventListener("pointerdown", () => {
+    held = true;
+    look();
+  });
+  for (const end of ["pointerup", "pointercancel", "blur"]) input.addEventListener(end, hide);
+  input.addEventListener("input", () => {
+    look();
+    save();
+  });
+}
 function bindOwnSettings(page: HTMLElement, host: PauseHost) {
   const { settings } = host;
   const volume = page.querySelector<HTMLInputElement>("#volume")!;
@@ -594,6 +622,7 @@ function bindOwnSettings(page: HTMLElement, host: PauseHost) {
       (input.nextElementSibling as HTMLElement).textContent = percent(settings[key]);
     };
     input.onchange = () => host.saveSettings();
+    if (key === "posterLook") showLook(page, input, host.saveSettings);
   }
   const scale = page.querySelector<HTMLSelectElement>("#pause-hud-scale")!;
   scale.onchange = () => {

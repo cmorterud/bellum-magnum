@@ -120,6 +120,10 @@
 .pause-settings .pause-slider input { grid-row: 2; grid-column: 1; width: 100%; margin: 0; }
 .pause-settings .pause-slider output { grid-row: 2; grid-column: 2; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: #f0e6c4; }
 .pause-settings input { accent-color: #c8ba8a; }
+/* While the poster look's slider moves, the battle shows and the rest of the page steps aside. */
+#menu:has(.pause-page.looking) { background: none; backdrop-filter: none; }
+#menu > .panel.pause-page.looking { visibility: hidden; background: none; border-color: transparent; box-shadow: none; }
+.pause-page.looking .pause-slider:has([data-setting="posterLook"]) { visibility: visible; margin: 0 -12px; padding: 5px 12px; background: #142222e6; }
 .pause-settings input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0; }
 .pause-settings label:has(select) { margin: 6px 0; }
 .pause-settings select { flex: 1; min-width: 0; padding: 7px 8px; background: #0f1b1b; border: 1px solid #73867c; color: #e8eee9; font: inherit; }
