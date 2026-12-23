@@ -13,9 +13,14 @@
 // the flag stands. An earlier version re-read it every plan: an order lasted
 // 14 s on average and one flanker in ten came within 10 m of the point
 // (2026-12-12), so nothing was ever flanked.
+//
+// Second drill, the covered way. On a map with hidden ways across it, one
+// squad in four of an attack goes round whole: into the hollow, along it past
+// the flag, and out at the defenders' side or rear.
 import type { AiSoldier, AiSquad, AiWorld } from "./world";
 import type { Vec } from "../engine/vec";
 import type { Mission } from "./commander";
+import { along, lineLength, stretch } from "../engine/polyline";
 import { believedStrength } from "./picture";
 
 export const sectionRules = {
@@ -38,15 +43,52 @@ export const sectionRules = {
   margin: 6,
 };
 
+export const coveredRules = {
+  // One squad in this many of the attack takes a covered way when there is one.
+  every: 4,
+  // A way serves a flag it passes, or comes out, within this of it, metres.
+  reach: 48,
+  // They leave it this far past the flag.
+  past: 16,
+  // The walk may be this many times the straight line, and this much more.
+  detour: 1.8,
+  extra: 30,
+  // A soldier within this of a point goes on to the next.
+  arrive: 6,
+  // One who meets the way within this of it is on it, metres.
+  join: 12,
+};
+
 export interface Drill {
-  kind: "fixAndFlank";
+  kind: "fixAndFlank" | "coveredWay";
   flag: number;
-  // The point to the side of the flag the flank party walks to.
-  side: Vec;
+  // The points the flank party walks to in turn: one to the side of the flag,
+  // or the bends of the covered way.
+  way: Vec[];
   since: number;
   // The flank party, and those of it that have reached the point (or cannot).
   party: Set<number>;
   done: Set<number>;
+  // How many of the points each of them has passed.
+  passed: Map<number, number>;
+}
+// The stretch of covered way that takes a squad from `centre` round `flag`.
+export function coveredApproach(ways: readonly (readonly Vec[])[], centre: Vec, flag: Vec): Vec[] | undefined {
+  const straight = Math.hypot(flag.x - centre.x, flag.z - centre.z);
+  let best: { way: Vec[]; walk: number } | undefined;
+  for (const line of ways) {
+    // The flag lies further along it than the squad.
+    const way = along(flag, line).at < along(centre, line).at ? [...line].reverse() : line;
+    const target = along(flag, way),
+      here = along(centre, way);
+    if (target.off > coveredRules.reach || target.at - here.at < sectionRules.offset) continue;
+    const points = stretch(way, here.at, Math.min(target.length, target.at + coveredRules.past));
+    const last = points.at(-1)!;
+    const walk = here.off + lineLength(points) + Math.hypot(flag.x - last.x, flag.z - last.z);
+    if (walk > straight * coveredRules.detour + coveredRules.extra) continue;
+    if (!best || walk < best.walk) best = { way: points, walk };
+  }
+  return best?.way;
 }
 const drills = new WeakMap<AiSquad, Drill>();
 export const squadDrill = (s: AiSquad) => drills.get(s);
@@ -65,6 +107,22 @@ export function leadSection(g: AiWorld, s: AiSquad, mission: Mission | undefined
   // plan is no flank.
   if (old && old.flag === mission!.flag) return;
   drills.delete(s);
+  const alive = s.members.filter((id) => g.players[id].hp > 0);
+  if (g.offensive?.attacker === s.team && s.id % coveredRules.every === 0 && g.map.coveredWays) {
+    const way = coveredApproach(g.map.coveredWays, centre, flag!);
+    if (way) {
+      drills.set(s, {
+        kind: "coveredWay",
+        flag: mission!.flag,
+        way,
+        since: g.tick,
+        party: new Set(alive),
+        done: new Set(),
+        passed: new Map(),
+      });
+      return;
+    }
+  }
   const dx = flag!.x - centre.x,
     dz = flag!.z - centre.z,
     d = Math.hypot(dx, dz);
@@ -83,12 +141,11 @@ export function leadSection(g: AiWorld, s: AiSquad, mission: Mission | undefined
     foeRight = believedStrength(side, g.tick, right, sectionRules.reach);
   // The emptier side; on a tie, odd and even squads take different sides.
   const pick = foeLeft < foeRight || (foeLeft === foeRight && s.id % 2 === 0) ? left : right;
-  const alive = s.members.filter((id) => g.players[id].hp > 0);
   // Every other soldier from the second on: never the squad's first.
   const count = Math.floor(alive.length * sectionRules.share);
   const party = new Set(alive.filter((_, k) => k % 2 === 1).slice(0, count));
   if (!party.size) return;
-  drills.set(s, { kind: "fixAndFlank", flag: mission!.flag, side: pick, since: g.tick, party, done: new Set() });
+  drills.set(s, { kind: "fixAndFlank", flag: mission!.flag, way: [pick], since: g.tick, party, done: new Set(), passed: new Map() });
 }
 
 // Where a soldier of the flank party is to walk before it turns on the flag;
@@ -97,11 +154,18 @@ export function flankPoint(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): Ve
   if (!s) return null;
   const drill = drills.get(s);
   if (!drill || drill.flag !== p.objective || !drill.party.has(p.id) || drill.done.has(p.id)) return null;
-  if (Math.hypot(p.x - drill.side.x, p.z - drill.side.z) <= sectionRules.arrive) {
-    drill.done.add(p.id);
-    return null;
+  const arrive = drill.kind === "coveredWay" ? coveredRules.arrive : sectionRules.arrive;
+  let next = drill.passed.get(p.id) ?? 0;
+  // One who comes into the way farther along does not walk back to its mouth.
+  if (drill.kind === "coveredWay" && next < drill.way.length - 1) {
+    const { at, off } = along(p, drill.way);
+    if (off < coveredRules.join) while (next < drill.way.length - 1 && at > along(drill.way[next], drill.way).at) next++;
   }
-  return drill.side;
+  while (next < drill.way.length && Math.hypot(p.x - drill.way[next].x, p.z - drill.way[next].z) <= arrive) next++;
+  drill.passed.set(p.id, next);
+  if (next < drill.way.length) return drill.way[next];
+  drill.done.add(p.id);
+  return null;
 }
 // A flanker with no way to the point goes in with the rest.
 export function flankUnreachable(p: AiSoldier, s: AiSquad | undefined) {

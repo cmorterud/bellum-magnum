@@ -50,6 +50,9 @@ type LineSpec = {
   gaps: [number, number][];
   // Wire belts in front: every line but the rearmost of each side.
   wired: boolean;
+  // Separate posts rather than a line: a firing step along every wall, so each
+  // can be held against men who have come round behind it.
+  allRound?: boolean;
 };
 // The forward-zone redoubts, the brickworks and the brigade HQ.
 const sites = {
@@ -61,20 +64,51 @@ const sites = {
   shellDump: { x: 113, z: -34 },
   kitchen: { x: 113, z: 46 },
 };
+const lineEnd = halfPlayZ + 12; // lines run on into the dead zone, closed by sandbags at the boundary
+// Covered ways (src/covered-ways.ts), east to west: cuts deep enough to hide a
+// walking man, each leading an attack round behind a flag. The north hollow
+// passes the quarry and the brickworks; the hollow road comes in between the
+// village and the windmill; the old railway cutting leaves the sunken lane and
+// runs behind the windmill into the battle-zone trench.
+const coveredFloor = bankHeight - 1.7;
+const northHollow: Vec[] = [
+  { x: 80, z: -76 },
+  { x: 20, z: -77 },
+  { x: -28, z: -75 },
+  { x: -50, z: -68 },
+];
+const hollowRoad: Vec[] = [
+  { x: 58, z: 30 },
+  { x: 32, z: 30 },
+  { x: 12, z: 34 },
+];
+const oldCutting: Vec[] = [
+  { x: 44, z: 78 },
+  { x: -66, z: 78 },
+];
 const lineSpecs: LineSpec[] = (() => {
   const { quarry, hill, lane } = sites;
   return [
-    // The British front line west of the village, broken by posts and gaps.
+    // The British front line west of the village: four posts that face every
+    // way, with open ground between them. As one trench it drew both sides up
+    // in facing lines.
     {
       team: "blue",
       x: -38,
       role: "front",
-      floor: { offset: 1, half: 2 },
+      floor: { offset: 1, half: 2.5 },
       step: true,
       wired: true,
-      lengths: [14, 12, 16, 12],
-      jogs: [0, -3, 1, -2],
-      gaps: [[-74, -64], [-40, -30], [-10, -4], [16, 24], ...crossings, [78, 84]],
+      allRound: true,
+      lengths: [16],
+      jogs: [0, 3, -2, 2],
+      gaps: [
+        [-lineEnd, -62],
+        [-46, -27],
+        [-13, 5],
+        [19, 28],
+        [44, lineEnd],
+      ],
     },
     // The battle-zone trench, a wider floor with its own firing step.
     {
@@ -112,10 +146,12 @@ const lineSpecs: LineSpec[] = (() => {
       lengths: [14, 12, 16, 12],
       jogs: [0, -3, 1, -2],
       gaps: [
+        // The covered ways run through at z -76, 30 and 78.
+        [-81, -71],
         [quarry.z - 13, quarry.z + 13],
         [hill.z - 14, hill.z + 14],
-        [lane.z - 13, tankLane.z1],
-        [80, 84],
+        [24, tankLane.z1],
+        [74, 84],
       ],
     },
     // Germany's jump-off trench, almost unbroken, and the support line behind it.
@@ -144,7 +180,6 @@ const lineSpecs: LineSpec[] = (() => {
   ];
 })();
 // A line's sections, and its unbroken runs between gaps.
-const lineEnd = halfPlayZ + 12; // runs on into the dead zone, closed by sandbags at the boundary
 function lineSections(spec: LineSpec) {
   const s = sideOf(spec.team);
   const sections: TrenchLine["sections"] = [];
@@ -252,6 +287,24 @@ function* build() {
             z0: section.z - section.length / 2 + 2,
             z1: section.z + section.length / 2 - 2,
           });
+          if (spec.allRound) {
+            steps.push({ ...steps.at(-1)!, s: -s, x: floorX(section.x) + s * (spec.floor.half - 0.5) });
+            // Across both ends, up to the corners the side steps stop short of.
+            for (const end of [-1, 1] as const) {
+              const wall = section.z + (end * section.length) / 2;
+              platforms.push({ x: floorX(section.x), z: wall - end * 0.5, w: fw, d: 1, h: 0.85 });
+              terrain.ramps.push({
+                x: floorX(section.x),
+                z: wall - end * 1.5,
+                w: fw,
+                d: 1,
+                low: 0,
+                high: 0.85,
+                direction: end,
+                axis: "z",
+              });
+            }
+          }
         }
       });
     // Sandbag blocks close each line where it leaves the play area.
@@ -285,7 +338,8 @@ function* build() {
   // rear line has ramps up to the spawn ground behind it.
   const commZ: Record<Team, [number[], number[]]> = {
     blue: [
-      [-50, -18, 30, 74],
+      // The old railway cutting serves the south.
+      [-50, -18, 34],
       [-62, -20, 24, 76],
     ],
     red: [
@@ -315,7 +369,7 @@ function* build() {
     }
     // Sally ramps out of the first and second lines toward the enemy.
     for (const [n, zs] of [
-      [0, team === "blue" ? [-46, -20, 46] : [-40, 8, 44]],
+      [0, team === "blue" ? [-52, -20, 40] : [-40, 8, 44]],
       [1, [-36, 12, 48]],
     ] as const) {
       const line = lineOf(team, n)!;
@@ -368,7 +422,7 @@ function* build() {
     const served =
       [...terrain.communicationRoutes!, ...terrain.branchRoutes!].some((r) =>
         r.points.some((p) => p.z > z0 && p.z < z1 && Math.abs(p.x - lineX) < 8),
-      ) || terrain.ramps.some((r) => r.w > 2 && r.z > z0 && r.z < z1 && Math.abs(r.x - lineX) < 10);
+      ) || terrain.ramps.some((r) => r.w > 2 && r.d > 1 && r.z > z0 && r.z < z1 && Math.abs(r.x - lineX) < 10);
     if (served) continue;
     const { x, z } = fit(run.line, Math.max(-halfPlayZ + 6, Math.min(halfPlayZ - 6, (z0 + z1) / 2)));
     ramp(x + s * (half + 4), z, 9, 3, 0, bankHeight, s as 1 | -1);
@@ -488,7 +542,58 @@ function* build() {
     // Ramps up either bank: east toward the German lines, west to the outposts.
     ramp(48.2, 38, 4, 4, 1.2, bankHeight, 1);
     ramp(43.5, 52, 4, 4, 1.2, bankHeight, -1);
-    ramp(47.7, 80, 4, 4, 1.2, bankHeight, -1);
+  }
+  // The covered ways: a flat floor between steep banks, with a slope up at
+  // each open end and ways out to the flags on the way.
+  {
+    const slope = 6;
+    const cut = (points: Vec[], w: number) => {
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1],
+          b = points[i],
+          n = Math.ceil(Math.abs(a.x - b.x) / 4);
+        for (let k = 0; k < n; k++) {
+          const t = (k + 0.5) / n;
+          dig(a.x + (b.x - a.x) * t, Math.round((a.z + (b.z - a.z) * t) * 2) / 2, Math.abs(a.x - b.x) / n + 1, w, coveredFloor);
+        }
+      }
+    };
+    const end = (p: Vec, direction: 1 | -1, w: number) =>
+      ramp(p.x + (direction * slope) / 2, p.z, slope, w, coveredFloor, bankHeight, direction);
+    // Out of the side at x, its foot `off` metres from the middle.
+    const out = (x: number, z: number, direction: 1 | -1, off: number) =>
+      terrain.ramps.push({
+        x,
+        z: z + direction * (off + slope / 2),
+        w: 4,
+        d: slope,
+        low: coveredFloor,
+        high: bankHeight,
+        direction,
+        axis: "z",
+      });
+    cut(northHollow, 4);
+    end(northHollow[0], 1, 4);
+    end(northHollow.at(-1)!, -1, 4);
+    for (const [x, z] of [
+      [58, -76.5],
+      [6, -76.5],
+      [-22, -75],
+    ])
+      out(x, z, 1, 2);
+    cut(hollowRoad, 4);
+    end(hollowRoad[0], 1, 4);
+    end(hollowRoad.at(-1)!, -1, 4);
+    out(26, 31, -1, 2);
+    out(20, 32.5, 1, 2);
+    cut(oldCutting, 5);
+    // Out of the sunken lane's floor, and down into the battle-zone trench.
+    ramp(46, 78, 4, 5, coveredFloor, 1.2, 1);
+    const trench = fit(lineOf("blue", 1)!, 78);
+    const wall = trench.x + lineOf("blue", 1)!.floor!.half;
+    dig((wall + oldCutting[1].x) / 2, 78, oldCutting[1].x - wall + 1, 5, coveredFloor);
+    ramp(wall + 1.5, 78, 3, 5, 0, coveredFloor, 1);
+    for (const x of [16, -18, -48]) out(x, 78, -1, 2.5);
   }
 
   // Bake the dug rectangles, then the firing steps on top of them.
@@ -515,7 +620,7 @@ function* build() {
         return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, w: Math.abs(a.x - b.x) + 2, d: Math.abs(a.z - b.z) + 2 };
       }),
     ),
-    ...terrain.ramps.filter((r) => r.w > 2),
+    ...terrain.ramps.filter((r) => r.w > 2 && r.d > 1),
   ];
   const atJunction = (x: number, z: number, margin: number) =>
     junctions.some((j) => Math.abs(j.x - x) < j.w / 2 + margin && Math.abs(j.z - z) < j.d / 2 + margin);
@@ -691,6 +796,7 @@ function* build() {
     vegetation,
     terrain,
     sectors,
+    coveredWays: [northHollow, hollowRoad, oldCutting],
     streets: [
       {
         points: [
@@ -1233,6 +1339,13 @@ function* build() {
     ].entries())
       add(`quarry-bags-${i}`, x + dx, z + dz, 3, 0.8, 0.75, "sandbag", { landmark: "G" });
   }
+  // The old cutting's sleepers, stacked where the pioneers left them.
+  for (const [i, [x, dz]] of [
+    [30, 1.7],
+    [-4, 1.7],
+    [-34, -1.7],
+  ].entries())
+    add(`cutting-sleepers-${i}`, x, 78 + dz, 2.4, 1, 0.8, "wood", { farmProp: "timber" });
   // The lane's cart, a wayside shrine and stores in the cut.
   {
     const { x, z } = lane;
@@ -1294,6 +1407,7 @@ function* build() {
       z = -80 + Math.floor(i / 6) * 44 + ((i * 7) % 11);
     if (places.some((f) => Math.hypot(f.x - x, f.z - z) < 13)) continue;
     if (villageFootprints.some((f) => Math.abs(f.x - x) < f.w / 2 + 3 && Math.abs(f.z - z) < f.d / 2 + 3)) continue;
+    if ([...terrain.rectangles, ...terrain.ramps].some((q) => Math.abs(q.x - x) < q.w / 2 + 2 && Math.abs(q.z - z) < q.d / 2 + 1)) continue;
     add(`nml-${i}`, x, z, i % 3 ? 2.4 : 3.2, 0.8, i % 3 ? 0.7 : 0.6, i % 4 === 0 ? "log" : "sandbag");
   }
   // Sandbag blocks close every line at the boundary.
@@ -1492,8 +1606,18 @@ function* build() {
   for (const r of [...terrain.communicationRoutes!, ...terrain.branchRoutes!])
     for (const point of r.points) map.navigationPoints!.push({ ...point });
   yield "map";
-  for (const r of terrain.ramps.filter((q) => q.w > 2))
-    for (const x of [r.x - r.w / 2, r.x, r.x + r.w / 2]) map.navigationPoints!.push({ x, z: r.z });
+  for (const r of terrain.ramps.filter((q) => q.w > 2 && q.d > 1))
+    for (const k of [-0.5, 0, 0.5])
+      map.navigationPoints!.push(r.axis === "z" ? { x: r.x, z: r.z + k * r.d } : { x: r.x + k * r.w, z: r.z });
+  // Along the covered ways, which the coarse lattice only brushes.
+  for (const way of map.coveredWays!)
+    for (let i = 1; i < way.length; i++) {
+      const a = way[i - 1],
+        b = way[i],
+        n = Math.ceil(Math.abs(a.x - b.x) / 3);
+      for (let k = i > 1 ? 1 : 0; k <= n; k++)
+        map.navigationPoints!.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+    }
   yield "map";
   for (const d of map.deployments!) map.navigationPoints!.push({ x: d.x, z: d.z });
   // The railway cutting is 6 m wide but the 4 m lattice puts one row in it, and
@@ -1508,16 +1632,17 @@ function* build() {
   // village, Germany's at the quarry and the sunken lane. With all three on a
   // line of trench, 175 m from home and right in front of the spawn, bots
   // scored once in eight minutes; laid out so, five or six times (2026-12-22).
+  const front = lineOf("blue", 0)!;
   const floorNear = (line: TrenchLine, z: number) => {
     for (let dz = 0; dz < 20; dz++)
       for (const sign of [1, -1]) {
         const x = floorAt(line, z + sign * dz);
-        // Stand on the rear half of the floor, clear of the firing step's ramp.
-        if (x !== undefined) return { x: x + sideOf(line.team) * 0.8, z: z + sign * dz };
+        // Stand on the rear half of the floor, clear of the firing step's ramp;
+        // the posts have steps on both sides, so in the middle.
+        if (x !== undefined) return { x: x + (line === front ? 0 : sideOf(line.team) * 0.8), z: z + sign * dz };
       }
     throw Error(`Spring Offensive: no floor near ${z}`);
   };
-  const front = lineOf("blue", 0)!;
   const ctf: CtfLayout = {
     pickups: [
       { id: "A", team: "blue", name: "Brigade HQ", x: hq.x, z: hq.z },
