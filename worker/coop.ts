@@ -82,7 +82,7 @@ interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsE
   // Local test rooms only: seconds of doing nothing before a bot takes over
   // (default 90; the warning comes at two thirds of it).
   COOP_TEST_IDLE_SECONDS?: string;
-  // Local test rooms only: how long the rematch lobby stays open (default 60 s).
+  // Local test rooms only: how long the rematch lobby stays open (default 5 min).
   COOP_TEST_REMATCH_SECONDS?: string;
   // Workers Analytics Engine dataset coop_room_stats: every room's
   // per-minute and round-end stats, kept three months (Workers Logs keeps
@@ -161,7 +161,10 @@ const attached = (socket: WebSocket): Connection | null => socket.deserializeAtt
 // so this is generous; maxPending and the join rate limit bound idle sockets.
 const joinTimeoutMs = 20_000;
 const lobbyTimeoutMs = 15 * 60 * 1000;
-const rematchTimeoutMs = 60_000;
+// The squad reads the scores, talks and picks the next battlefield in this
+// time. At one minute the room closed under leaders who were still choosing
+// (Cody's friend, 2026-12-23).
+const rematchTimeoutMs = 5 * 60_000;
 // How long a player's page has to build the battlefield the squad moved to.
 const movedReturnMs = 90_000;
 const maxPending = 2;
@@ -1023,7 +1026,7 @@ export class FortVauxRoom extends DurableObject<Env> {
 
   private readyForRematch(seat: Seat, { kit }: Rematch, now: number) {
     if (now >= this.rematchUntil && !this.room?.setup.public) {
-      this.stop("The rematch lobby closed. Open the invite again to start a new round.");
+      this.stop("The squad's room closed after waiting too long. Press Rejoin the squad to open it again.");
       return;
     }
     this.nextKits[seat] = kit;
@@ -1035,7 +1038,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   private tryRematch(now: number) {
     const battle = !!this.room?.setup.public;
     if (now >= this.rematchUntil && !battle) {
-      this.stop("The rematch lobby closed. Open the invite again to start a new round.");
+      this.stop("The squad's room closed after waiting too long. Press Rejoin the squad to open it again.");
       return;
     }
     const players = this.players(),
@@ -1075,7 +1078,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       () => {
         const now = Date.now();
         if (now >= this.rematchUntil && !this.room?.setup.public)
-          this.stop("The rematch lobby closed. Open the invite again to start a new round.");
+          this.stop("The squad's room closed after waiting too long. Press Rejoin the squad to open it again.");
         else {
           // A seat whose player didn't come back is emptied; the rest may now all be ready.
           this.releaseExpired(now);
