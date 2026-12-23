@@ -145,7 +145,9 @@ describe("lanes", () => {
     const notices = new OffensiveNotices();
     notices.event(g, hold(g, "red", "G")[0], 0);
     expect(notices.text(0)).toBe(
-      g.players[0].team === "red" ? "CHALK QUARRY TAKEN · ON TO BRICKWORKS · +01:30" : "CHALK QUARRY LOST · TAKE IT BACK OR DEFEND BRICKWORKS",
+      g.players[0].team === "red"
+        ? "CHALK QUARRY TAKEN · ON TO BRICKWORKS · +01:30"
+        : "CHALK QUARRY LOST · TAKE IT BACK OR DEFEND BRICKWORKS",
     );
   });
 });
