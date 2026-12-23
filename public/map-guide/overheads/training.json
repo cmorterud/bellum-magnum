@@ -1,11 +1,11 @@
 {
  "map": "training",
- "commit": "22120c0",
- "rendered": "2026-12-19",
+ "commit": "9898a5b",
+ "rendered": "2026-12-23",
  "images": [
   {
    "file": "training.jpg",
-   "ground": "bb4mkl",
+   "ground": "lkotb1",
    "modes": [
     "default"
    ],

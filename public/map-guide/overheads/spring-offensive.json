@@ -1,15 +1,17 @@
 {
  "map": "spring-offensive",
- "commit": "22120c0",
- "rendered": "2026-12-19",
+ "commit": "9898a5b",
+ "rendered": "2026-12-23",
  "images": [
   {
    "file": "spring-offensive.jpg",
-   "ground": "oovmba",
+   "ground": "1s34yos",
    "modes": [
     "default",
+    "hold",
     "domination",
-    "ctf"
+    "ctf",
+    "mission"
    ],
    "width": 1321,
    "height": 900
