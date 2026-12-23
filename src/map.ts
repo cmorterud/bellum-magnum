@@ -229,6 +229,9 @@ export interface KitRuntime {
 }
 export interface OffensivePlan {
   attacker: "blue" | "red";
+  // Soldiers a side in the attack, where it differs from defaultTeamSize: only
+  // two or three flags are open at once, so the same men stand closer together.
+  teamSize?: number;
   // Each phase's flags, opened together. A spawn listed on a phase is where
   // that side deploys while the phase is open; otherwise the last one listed
   // before it, or the map's spawn.

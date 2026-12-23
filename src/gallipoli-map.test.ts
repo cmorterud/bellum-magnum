@@ -91,8 +91,8 @@ it("puts the sea on the west: closed to movement, with a beach running into it a
 
 it("fields ANZAC against the Ottoman army with no tanks, gas or flame kits, and keeps the trench mortar", () => {
   const g = scene(true);
-  expect(g.players).toHaveLength(100);
-  expect(resolveTeamSize(map)).toBe(50);
+  expect(g.players).toHaveLength(80);
+  expect(resolveTeamSize(map)).toBe(40);
   expect(factionFor(map, "blue")).toBe("anzac");
   expect(factionFor(map, "red")).toBe("ottoman");
   expect(supportsTanks(map)).toBe(false);

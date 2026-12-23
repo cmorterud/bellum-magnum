@@ -8,8 +8,9 @@ export const verdun = {
   factions: "France · Imperial Germany",
   description:
     "Fleury and Thiaumont under a phosgene barrage: cratered woods, seven flags and the Thiaumont crossroads at the center. Germany attacks in three phases.",
-  size: 50,
-  sizes: [12, 25, 50],
+  size: 40,
+  otherSize: 50,
+  sizes: [12, 25, 40, 50],
   modes: ["attack", "hold", "domination", "ctf"],
   attacker: "red",
   place: 2,

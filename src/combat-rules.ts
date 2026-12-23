@@ -130,7 +130,7 @@ export function resolveTeamSize(map: MapDefinition, requested?: number) {
   if (map.hold) return map.hold.attackers;
   if (map.mission) return map.mission.crew;
   const traits = mapTraits(map),
-    fallback = map.defaultTeamSize ?? (traits.practice ? 4 : traits.testRange ? 5 : 50);
+    fallback = map.offensive?.teamSize ?? map.defaultTeamSize ?? (traits.practice ? 4 : traits.testRange ? 5 : 50);
   return clamp(Number.isFinite(requested) ? Math.round(requested!) : fallback, 1, map.maxTeamSize ?? 50);
 }
 // More soldiers on an uncontested flag move it faster: each one after the

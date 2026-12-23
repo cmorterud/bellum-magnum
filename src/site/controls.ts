@@ -138,7 +138,7 @@ export function sizeTiles(choices: ChoiceStore, stops: Stops) {
       }
       return field.sizes.map((size) => ({
         value: String(size),
-        markup: `<b>${size} <em>v</em> ${size}</b><small>${sizeName(field, size)}</small>`,
+        markup: `<b>${size} <em>v</em> ${size}</b><small>${sizeName(field, size, mode)}</small>`,
       }));
     },
     chosen: () => (modeOf(choices.now.field, choices.now.mode).mission ? "mission" : String(choices.now.size)),
