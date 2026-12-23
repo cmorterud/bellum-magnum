@@ -1365,8 +1365,8 @@ export class Renderer {
     (this.app as unknown as { tick(now: number): void }).tick(now);
     this.quiet?.frameEnd();
   }
-  resolutionFrame(ms: number, active: boolean, pacedMs?: number) {
-    return resolutionFrame(this, ms, active, pacedMs);
+  resolutionFrame(ms: number, active: boolean, pacedMs?: number, slowed = false) {
+    return resolutionFrame(this, ms, active, pacedMs, slowed);
   }
   eyeFrame(ms: number, active: boolean) {
     return eyeFrame(this, ms, active);
