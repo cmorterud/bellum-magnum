@@ -62,7 +62,7 @@ import { poseHead } from "./head";
 import { jointPose, type buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
 import { warmGuns } from "./emplacements";
-import { soldierCadence, beaconColors, showRifle, standInKit } from "./shared";
+import { soldierCadence, beaconColors, relightRules, showRifle, standInKit } from "./shared";
 import { refitSoldier } from "./soldier-build";
 
 // Where the comrade on screen looks, following his turns smoothly.
@@ -101,6 +101,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   yield "weapon effects";
   self.battle();
   yield "battle effects";
+  if (g.tanks?.list.length) yield* self.tanks().warmTracks(g.tanks.list.map((t) => t.model));
   // Broken kit buildings show surfaces (brick, plaster, floorboards…) the
   // intact village may not: bake them now, not on the first shell to land.
   yield* self.prepareBreakageSurfaces();
@@ -208,11 +209,13 @@ export function draw(
   const rebuilt = impact || (self.visualTurn && self.visualWork.size) ? 0 : self.flushTerrainWork();
   battlePerformance.end("terrainWork", terrainStart);
   const visualStart = battlePerformance.begin();
-  battlePerformance.count("visualJobs", impact || rebuilt ? 0 : self.visualWork.flush());
+  const jobs = impact || rebuilt ? 0 : self.visualWork.flush();
+  battlePerformance.count("visualJobs", jobs);
   battlePerformance.end("visualWork", visualStart);
   const blockStart = battlePerformance.begin();
   if (self.terrainBlocks?.flush()) battlePerformance.end("terrainBlocks", blockStart);
   self.visualTurn = rebuilt > 0;
+  self.relightWaited = impact || rebuilt || jobs || self.dirtyWorldBatches?.size ? self.relightWaited + 1 : 0;
   self.flushWorldBatches();
   self.frameDt = dt;
   self.drawEmplacements(g, alpha);
@@ -753,7 +756,11 @@ export function draw(
   self.drawArtillery(g, alpha);
   self.drawSmoke(g, alpha);
   self.drawEnvironmentEffects(dt);
-  if (self.relightDue.size || self.relightQueue.length) self.relightRooms(g.tick);
+  // Rooms wait for a frame without other heavy work, but not for ever.
+  if ((self.relightDue.size || self.relightQueue.length) && (!self.relightWaited || self.relightWaited > relightRules.mostWait)) {
+    self.relightWaited = 0;
+    self.relightRooms(g.tick);
+  }
   if (self.map.destruction?.failing || self.kitCollapseView) {
     const collapseStart = battlePerformance.begin();
     self.kitCollapse.update(dt, g.tick, self.timeAlpha(alpha));

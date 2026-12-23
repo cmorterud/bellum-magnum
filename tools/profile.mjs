@@ -31,11 +31,14 @@
 //                      automatic resolution steps as it does on a laptop
 //   --query shafts=1   extra page options (URL query) for every scenario, e.g. a feature switch
 //   --ab "minimap=0;hud=0"   play each scenario as shipped and with each variant, mirrored
-//                      (A B B A), and add an A/B table. Switches: minimap=0|round, hud=0,
+//                      (A B C A C B A), and add an A/B table. Switches: minimap=0|round, hud=0,
 //                      visuals=0, blobs=0, clouds=0, heightfog=0, tonechunk=0, ssaoscale=1,
 //                      simworker=0 (simulation on the page thread), msaa=1, ssao=0, shadows=0,
 //                      cascades=1..3, pcf=1|3|5, shadowres=1024, pixels=50 (3D canvas at a fixed percent of CSS pixels),
 //                      gpuhide=soldiers,terrain,scenery,transparent,sky,all (groups left out of the scene pass),
+//   --warm 150         seconds of play before the first run, not measured. The default with --ab on a
+//                      laptop, 0 otherwise: an M3 ran Verdun at 71 fps cold and 46 hot, more than
+//                      any switch was worth (2026-12-22)
 //   --uncapped         every limit off, to see what a frame really costs: vsync, Chrome's frame-rate
 //                      limit, the game's even pace (pace=0) and its automatic resolution (dynres=0:
 //                      a fixed 1x canvas). Give it with --ab, or a variant's saving is spent on
@@ -86,10 +89,17 @@ const headless = flag("--headless"),
 const extraQuery = Object.fromEntries(new URLSearchParams(option("--query", "")));
 const seconds = Number(option("--seconds", 60)),
   traceSeconds = Math.min(Number(option("--trace", 15)), seconds);
+const warmSeconds = Number(option("--warm", option("--ab") && !headless && !headlessGpu ? 150 : 0));
 const quality = option("--quality", "high");
 const [width, height] = option("--size", "1600x900").split("x").map(Number);
 const dpr = Number(option("--dpr", "1"));
-if (!(seconds > 0) || !(traceSeconds >= 0) || !["low", "medium", "high"].includes(quality) || !(width > 0 && height > 0))
+if (
+  !(seconds > 0) ||
+  !(traceSeconds >= 0) ||
+  !(warmSeconds >= 0) ||
+  !["low", "medium", "high"].includes(quality) ||
+  !(width > 0 && height > 0)
+)
   throw Error("Bad option: see --help");
 const baseScenarios = option("--map", "spring-offensive,verdun,night-raid")
   .split(",")
@@ -98,9 +108,10 @@ const baseScenarios = option("--map", "spring-offensive,verdun,night-raid")
     return { map, teamSize: team ? Number(team) : undefined, key: team ? `${map}@${team}` : map };
   });
 // --ab "minimap=0;hud=0": each scenario plays as it ships (A) and with each
-// variant's extra page options, in mirrored order (A B1 B2 B2 B1 A) so a laptop
-// warming up over the runs weighs on both sides alike. The report adds an A/B
-// table: FPS, frame p95 and the frame-time breakdown per variant.
+// variant's extra page options, in mirrored order (A B1 B2 A B2 B1 A) so a laptop
+// warming up over the runs weighs on both sides alike. A plays in the middle
+// too: it is what every variant is held against. The report adds an A/B
+// table: FPS, frame times and the frame-time breakdown per variant.
 const abVariants = option("--ab")
   ? [
       { label: "as shipped", query: {} },
@@ -112,12 +123,12 @@ const abVariants = option("--ab")
   : null;
 const scenarios = abVariants
   ? baseScenarios.flatMap((s) =>
-      [...abVariants, ...[...abVariants].reverse()].map((v, i) => ({
+      [...abVariants, abVariants[0], ...[...abVariants].reverse()].map((v, i, order) => ({
         ...s,
         base: s.key,
         variant: v.label,
         query: v.query,
-        key: `${s.key} [${v.label}] ${i < abVariants.length ? 1 : 2}`,
+        key: `${s.key} [${v.label}] ${order.slice(0, i + 1).filter((o) => o === v).length}`,
       })),
     )
   : baseScenarios;
@@ -714,7 +725,13 @@ async function run(s) {
   const loadLong = await evaluate("window.__profileLong");
   await writeFile(join(dir, "load.json"), JSON.stringify({ readyMs, ...loadLong }, null, 1));
   const info = await evaluate("window.sectorProfile.info()");
-  log(`${s.key}: ready in ${(readyMs / 1000).toFixed(1)} s on ${info.renderer}; playing ${seconds} s`);
+  log(`${s.key}: ready in ${(readyMs / 1000).toFixed(1)} s on ${info.renderer}; playing ${s.warm ?? seconds} s`);
+  if (s.warm) {
+    await evaluate(`document.querySelector('#primary').click()`);
+    await delay(s.warm * 1000);
+    await rm(dir, { recursive: true, force: true });
+    return;
+  }
   await evaluate(`window.__profileLong={tasks:[],frames:[]};window.sectorProfile.start()`);
   if (traceSeconds > 0) await startTrace();
   const clickAt = Date.now();
@@ -751,7 +768,13 @@ async function run(s) {
   const gpuPasses = passes ? passStats(playIndex.map((i) => passes[i])) : null;
   if (passes) await writeFile(join(dir, "gpu-passes.json"), JSON.stringify(playIndex.map((i) => passes[i])));
   const stalls = play
-    .map((r) => ({ atSecond: r1((r[c.t] - t0) / 1000), tick: r[c.tick], frameMs: r1(r[c.intervalMs]) }))
+    .map((r, i) => ({
+      atSecond: r1((r[c.t] - t0) / 1000),
+      tick: r[c.tick],
+      frameMs: r1(r[c.intervalMs]),
+      // What a garbage collection gave back in or right after this frame.
+      heapFreedMB: Math.max(0, Math.round((play[i - 1] ?? r)[c.heapMB] - Math.min(...play.slice(i, i + 3).map((n) => n[c.heapMB])))),
+    }))
     .sort((a, b) => b.frameMs - a.frameMs)
     .slice(0, 8);
   // What the game's own code spent each of them on. The rest of a long frame
@@ -892,17 +915,17 @@ function markdown(results, before) {
     const row = (r, re) => r.trace?.pipeline?.rows?.find((x) => re.test(x.label))?.msPerFrame;
     L.push(
       "",
-      "## A/B (mirrored runs, mean of both)",
+      `## A/B (mirrored runs, means${warmSeconds ? `, after ${warmSeconds} s of play to warm up` : ""})`,
       "",
-      "| Scenario | Variant | FPS | Frame p95 ms | GPU timer p50 ms | Game frame JS ms | Chrome waits for GPU ms | Runs (FPS) |",
-      "|---|---|---|---|---|---|---|---|",
+      "| Scenario | Variant | FPS | Frame mean ms | Frame p95 ms | GPU timer p50 ms | Game frame JS ms | Chrome waits for GPU ms | Runs (FPS) |",
+      "|---|---|---|---|---|---|---|---|---|",
     );
     for (const base of [...new Set(results.map((r) => r.base))])
       for (const v of abVariants) {
         const rs = results.filter((r) => r.base === base && r.variant === v.label);
         if (!rs.length) continue;
         L.push(
-          `| ${base} | ${v.label} | ${fmt(mean(rs.map((r) => r.all?.fps)))} | ${fmt(mean(rs.map((r) => r.all?.frameMs?.p95)))} | ${fmt(mean(rs.map((r) => r.all?.gpuMs?.p50)))} | ${fmt(mean(rs.map((r) => row(r, /animation frame/))))} | ${fmt(mean(rs.map((r) => row(r, /waits for the GPU/))))} | ${rs.map((r) => r.all?.fps).join(", ")} |`,
+          `| ${base} | ${v.label} | ${fmt(mean(rs.map((r) => r.all?.fps)))} | ${fmt(mean(rs.map((r) => 1000 / r.all?.fps)))} | ${fmt(mean(rs.map((r) => r.all?.frameMs?.p95)))} | ${fmt(mean(rs.map((r) => r.all?.gpuMs?.p50)))} | ${fmt(mean(rs.map((r) => row(r, /animation frame/))))} | ${fmt(mean(rs.map((r) => row(r, /waits for the GPU/))))} | ${rs.map((r) => r.all?.fps).join(", ")} |`,
         );
       }
   }
@@ -957,7 +980,7 @@ function markdown(results, before) {
             Object.entries(o)
               .map(([k, v]) => `${k} ${v}`)
               .join(", ");
-          return `- ${f.frameMs} ms at ${f.atSecond} s, game CPU ms: ${list(f.phases) || "under 3 each"}${Object.keys(f.counts).length ? ` (${list(f.counts)})` : ""}`;
+          return `- ${f.frameMs} ms at ${f.atSecond} s, game CPU ms: ${list(f.phases) || "under 3 each"}${Object.keys(f.counts).length ? ` (${list(f.counts)})` : ""}${f.heapFreedMB >= 20 ? `; ${f.heapFreedMB} MB of JS heap freed` : ""}`;
         }),
       `Load: Begin ready after ${(r.load.beginReadyMs / 1000).toFixed(1)} s${r.load.warmUpDoneMs ? `, warm-up done at ${(r.load.warmUpDoneMs / 1000).toFixed(1)} s` : rush ? " (--rush: Begin clicked before the warm-up)" : ""} with ${r.load.longTasks} long tasks (${r.load.longTaskMs} ms total, longest ${r.load.longestTaskMs} ms); Begin to first tick ${fmt(r.load.clickToFirstTickMs)} ms.`,
       `Shaders linked during play: ${r.shaderPrograms.linkedDuringPlay} (${r.shaderPrograms.compileMs} ms)${
@@ -1026,6 +1049,8 @@ function markdown(results, before) {
 
 const results = [];
 try {
+  if (warmSeconds)
+    await run({ ...scenarios[0], key: "warming up", warm: warmSeconds }).catch((e) => log(`warming up failed: ${e.message}`));
   for (const s of scenarios) {
     try {
       results.push(await run(s));
@@ -1059,6 +1084,7 @@ await writeFile(
         traceSeconds,
         quality,
         uncapped,
+        warmSeconds,
         headless,
         rush,
         query: extraQuery,

@@ -1,8 +1,11 @@
+import * as pc from "playcanvas";
 import { describe, expect, it } from "vitest";
+import { modelScene } from "../tools/model-scene";
 import { BattleFxCore, battleFxLimits } from "./battle-fx";
 import { tankEngineVoice } from "./tank-audio";
 import { hullGeometry, trackGeometry, trackPhases, trackPitch } from "./tank-geometry";
 import { tankPlan } from "./tank-hud";
+import { TankView } from "./tank-render";
 import { tankRules, type TankModel } from "./tanks";
 
 const models: TankModel[] = ["mark-iv", "a7v", "saint-chamond"];
@@ -74,4 +77,21 @@ describe("tank look and feel", () => {
     core.trackDust({ x: 0, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, 1, 5, true);
     expect(core.smoke.length).toBeGreaterThan(0);
   });
+});
+
+it("warms the tracks at every step of their run, so a rolling tank builds none", () => {
+  const { r, destroy } = modelScene(),
+    app = r.app;
+  const view = new TankView(
+    app as pc.Application,
+    () => new pc.Entity(),
+    () => new pc.StandardMaterial(),
+  );
+  const meshes = (view as unknown as { trackMeshes: Map<string, pc.Mesh> }).trackMeshes;
+  let steps = 0;
+  for (const _ of view.warmTracks(["mark-iv", "mark-iv"])) expect(meshes.size).toBe(++steps);
+  expect([...meshes.keys()].sort()).toEqual(
+    [-1, 1].flatMap((side) => Array.from({ length: trackPhases }, (_, phase) => `mark-iv:${side}:${phase}`)).sort(),
+  );
+  destroy();
 });
