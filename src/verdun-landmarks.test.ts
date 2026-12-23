@@ -9,7 +9,7 @@ const sites = Object.values(verdunSites);
 
 test("stands one landmark you can pick out at every Verdun objective but the open relay ridges", () => {
   const by = (id: string) => verdunLandmarkBoxes.filter((b) => b.landmark === id);
-  for (const id of ["A", "C", "H", "I", "J", "K", "L"]) expect(by(id).length, id).toBeGreaterThanOrEqual(3);
+  for (const id of ["A", "C", "H", "I", "J", "K", "L", "M"]) expect(by(id).length, id).toBeGreaterThanOrEqual(3);
   // Fleury's church tower is the tallest thing in the woods.
   const tower = verdunLandmarkBoxes.find((b) => b.id === "verdun-landmark-church-tower")!;
   expect(tower.h).toBeGreaterThan(10);

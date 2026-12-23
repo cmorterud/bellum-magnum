@@ -7,6 +7,7 @@ import { WorldCollision } from "./collision-world";
 import type { Event as GameEvent } from "./sim-types";
 import { idle } from "./command";
 import { verdunMap } from "./verdun-map";
+import { souvilleGate } from "./maps/verdun/gate";
 
 const area = playArea(verdunMap);
 
@@ -16,7 +17,7 @@ it("rings Verdun's 304 by 128 m field with a 16 m dead zone", () => {
   // Whole 8 m terrain patches tile the map exactly, edge to edge.
   expect((verdunMap.width / 2) % 8).toBe(0);
   expect((verdunMap.depth / 2) % 8).toBe(0);
-  expect(verdunMap.boundary).toEqual({ warningTicks: 150, wireDepth: 3 });
+  expect(verdunMap.boundary).toMatchObject({ warningTicks: 150, wireDepth: 3 });
   const t = verdunMap.terrain!;
   const inside = [
     ...Object.values(verdunMap.spawn),
@@ -27,8 +28,9 @@ it("rings Verdun's 304 by 128 m field with a 16 m dead zone", () => {
     ...t.communicationRoutes!.flatMap((r) => r.points),
   ];
   for (const point of inside) expect(beyondPlayArea(point.x, point.z, verdunMap)).toBeLessThan(-4);
-  // Every tree, log and stump stands in the field, short of the wire.
-  for (const b of [...verdunMap.boxes, ...verdunMap.vegetation!]) expect(beyondPlayArea(b.x, b.z, verdunMap)).toBeLessThan(-1);
+  // Every tree, log and stump stands in the field, short of the wire; only the fort's wall stands in its line.
+  for (const b of [...verdunMap.boxes, ...verdunMap.vegetation!])
+    if (!b.id?.startsWith("souville-gate-")) expect(beyondPlayArea(b.x, b.z, verdunMap)).toBeLessThan(-1);
   expect(inBoundaryWire(-153.5, 0, verdunMap)).toBe(true);
   expect(inBoundaryWire(0, 65, verdunMap)).toBe(true);
   expect(inBoundaryWire(-151.5, 0, verdunMap)).toBe(false);
@@ -45,6 +47,8 @@ it("rings Verdun's 304 by 128 m field with a 16 m dead zone", () => {
   const wire = boundaryWireGeometry(verdunMap);
   expect(wire.pickets.bases.length).toBeGreaterThan(500);
   for (const b of wire.pickets.bases) expect(beyondPlayArea(b.x, b.z, verdunMap)).toBeGreaterThan(0);
+  // Fort Souville's wall closes its own stretch: no wire runs through the gate.
+  expect(wire.pickets.bases.some((b) => b.x < -150 && Math.abs(b.z - souvilleGate.z) < 31)).toBe(false);
 });
 
 it("shells a soldier who walks out past Verdun's wire and stays there", () => {

@@ -27,6 +27,8 @@ export interface MapTraits {
   mortars?: false;
   /** Rain can fall (src/weather.ts). */
   rain?: true;
+  /** Morning fog that hides men (src/morning-fog.ts): where it starts and ends at the whistle and once it has lifted, metres, and how long it takes to lift. */
+  fog?: { from: { start: number; end: number }; to: { start: number; end: number }; seconds: number };
   /** The gas shells are phosgene, not mustard (names and colour only). */
   phosgene?: true;
   /** Gas sinks into the lowest authored ground. */

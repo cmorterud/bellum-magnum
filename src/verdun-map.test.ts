@@ -34,21 +34,18 @@ test("Verdun initializes French and German rosters with seven reachable flags en
   }
 });
 
-test("attack and defend runs west through the whole wood in three phases", () => {
+test("attack and defend runs west through the whole wood in four phases, to the gate of Fort Souville", () => {
   const o = verdunOffensiveMap.offensive!;
-  expect(o.phases.map((p) => p.flags)).toEqual([
-    ["A", "B"],
-    ["C", "D", "E"],
-    ["F", "G"],
-  ]);
+  expect(o.phases.map((p) => p.flags)).toEqual([["A", "B"], ["C", "D"], ["E", "F"], ["G"]]);
   expect(o.held).toBeUndefined();
   expect(o.even!()).toBe(verdunMap);
   const at = (id: string) => verdunOffensiveMap.sectors.find((s) => s.id === id)!;
-  const depth = o.phases.map((p) => Math.max(...p.flags.map((f) => at(f).x)));
   // Each phase lies further west than the one before, the last deep in the French rear.
-  expect(depth[1]).toBeLessThan(Math.min(...o.phases[0].flags.map((f) => at(f).x)));
-  expect(depth[2]).toBeLessThan(Math.min(...o.phases[1].flags.map((f) => at(f).x)));
-  expect(Math.min(...o.phases[2].flags.map((f) => at(f).x))).toBeLessThan(-120);
+  for (let i = 1; i < o.phases.length; i++)
+    expect(Math.max(...o.phases[i].flags.map((f) => at(f).x))).toBeLessThan(Math.min(...o.phases[i - 1].flags.map((f) => at(f).x)));
+  expect(at("G").x).toBeLessThan(-120);
+  // The third is fought among the living trees.
+  for (const f of o.phases[2].flags) expect(woodZone(at(f).x)).toBe("living");
   // Each side deploys behind the phase that is open, never on a flag.
   for (const phase of o.phases)
     for (const [team, spawn] of Object.entries(phase.spawn!))

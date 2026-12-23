@@ -2,6 +2,7 @@ import { dist, groundHeight, hillHeight, playArea, type Box, type MapDefinition 
 import type { Vec } from "./engine/vec";
 import { verdunRelief } from "./verdun-relief";
 import { verdunLandmarkClearings } from "./verdun-landmarks";
+import { gateGround } from "./maps/verdun/gate";
 
 export interface Woodland {
   belts: (Vec & { radiusX: number; radiusZ: number })[];
@@ -173,7 +174,7 @@ export function buildVerdunForest(map: MapDefinition): Box[] {
   let seed = 0x7e4d1917;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   // Open ground for each flag site's landmark (src/verdun-landmarks.ts).
-  const clearings = map.landmarks ? verdunLandmarkClearings(map, map.landmarks) : [];
+  const clearings = map.landmarks ? [...verdunLandmarkClearings(map, map.landmarks), gateGround] : [];
   const place = (b: Box, clearance: number): boolean => {
     if (Object.values(map.spawn).some((s) => dist(s, b) < 15)) return false;
     if (clearings.some((c) => Math.abs(c.x - b.x) < (c.w + b.w) / 2 + 1.2 && Math.abs(c.z - b.z) < (c.d + b.d) / 2 + 1.2)) return false;

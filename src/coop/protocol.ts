@@ -108,9 +108,10 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // Offensive, Ypres' reared tank and church gable, and the shell hole behind the tank.
 // 59: OffensiveState.lanes, Soldier.deployAt "lane:<n>" and the "retaken" event.
 // 60: the Spring Offensive's covered ways and posts, ground both ends walk on.
-// 61: Railhead's rolling wagons, trolley and footbridge (src/rolling-stock.ts):
+// 61: Verdun's attack in four phases, and Fort Souville's gate and ditch, solid, on the field.
+// 62: Railhead's rolling wagons, trolley and footbridge (src/rolling-stock.ts):
 // a page walks its own rider along with them, and "shunt" changes.
-export const coopProtocol = 61;
+export const coopProtocol = 62;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
