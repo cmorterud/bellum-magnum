@@ -62,7 +62,7 @@ it("shells a soldier who walks out past Verdun's wire and stays there", () => {
   }
   expect(events.find((e) => e.type === "boundary")).toMatchObject({ phase: "warning" });
   expect(p.hp).toBe(0);
-  expect(p.lastDeath?.weapon).toBe("Left the battlefield");
+  expect(p.lastDeath?.weapon).toBe("Left the map");
   expect(g.players.every((q) => q.kills === 0)).toBe(true);
 });
 

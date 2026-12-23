@@ -56,7 +56,7 @@ test("a stretcher bearer dresses a hurt man on his feet back to full, and only a
     place(g, p, 1.2, 0);
     hurt(g, p, 50, red.id);
     expect(p.hp).toBe(50);
-    if (kit === "medic") expect(careHud(g, me, "F")).toContain("DRESS");
+    if (kit === "medic") expect(careHud(g, me, "F")).toContain("HEAL");
     for (let i = 0; i < medicRules.dressTicks; i++) g.step({ ...idle(), interact: true });
     expect(p.hp).toBe(kit === "medic" ? 100 : 50);
     if (kit === "medic") expect(g.events.some((e) => e.type === "dressed" && e.actor === p.id && e.by === me.id)).toBe(true);

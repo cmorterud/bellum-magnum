@@ -325,22 +325,22 @@ export function teamHasHuman(g: Game, p: Soldier): boolean {
 export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?: boolean; ranging?: boolean }): string | null {
   if (!g.artillery.enabled || g.phase !== "playing") return "Artillery unavailable";
   if (teamHasHuman(g, p) && !g.humanPlayerIds.includes(p.id)) return "Artillery is reserved for your team's human player";
-  if (target.area && !g.humanPlayerIds.includes(p.id)) return "Tactical map calls require a human soldier";
-  if (p.hp <= 0) return "Redeploy before calling artillery";
-  if (target.ranging && target.area) return "Range from the field glasses";
-  if (!target.area && (p.mantle || p.hop || p.fall)) return "Stand on solid ground to spot";
-  if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return "Choose a target";
+  if (target.area && !g.humanPlayerIds.includes(p.id)) return "Only players can use the map";
+  if (p.hp <= 0) return "Wait until you are back";
+  if (target.ranging && target.area) return "Use the binoculars for a test shot";
+  if (!target.area && (p.mantle || p.hop || p.fall)) return "Stand still to aim";
+  if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return "Pick a target";
   if (target.area && (Math.abs(target.x) > playArea(g.map).width / 2 || Math.abs(target.z) > playArea(g.map).depth / 2))
-    return "Choose a sector on the map";
+    return "Pick a square on the map";
   if (target.area) target = { ...artillerySector(g.map, target), area: true };
   if (!target.area && g.map.terrain && p.y - hillHeight(p.x, p.z, g.map) + eyeHeightOf(p) < g.map.terrain.bankHeight + 0.04)
-    return "Use a firing step to spot over the parapet";
+    return "Stand on the step to see over the trench";
   const range = dist(p, target),
     reach = artilleryReach(g, p, target);
   if (range < artilleryRules.minRange || range > reach) return `Mark ground ${artilleryRules.minRange}–${reach} m away`;
   const margin = target.area ? 1 : artilleryRules.scatterRadius + 1;
   if (Math.abs(target.x) > playArea(g.map).width / 2 - margin || Math.abs(target.z) > playArea(g.map).depth / 2 - margin)
-    return "Target too close to the map boundary";
+    return "Too close to the edge of the map";
   const from = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   const to = {
     ...target,
@@ -350,15 +350,15 @@ export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?
     ),
   };
   if (!target.area && (smokeBlocks(g, from, to) || g.collision.ray(from, to) < 0.995)) return "No clear view of that area";
-  if (deadGround(g.map, p.team, target)) return "Dead ground: the ships' guns can't reach it";
+  if (deadGround(g.map, p.team, target)) return "The ships can't hit that spot";
   if (g.tick < g.artillery.readyAt[p.team]) return "Artillery is reloading";
   if (
     g.artillery.missions.some((m) => m.team === p.team) ||
     g.gas.clouds.some((c) => c.team === p.team && g.tick < c.landAt) ||
     (g.artillery.plans ?? []).some((pl) => pl.team === p.team && g.tick < pl.end)
   )
-    return g.artillery.missions.some((m) => m.team === p.team && m.ranging) ? "Ranging round in the air" : "Fire mission already active";
-  if (target.ranging && rangingLeft(g, p.team) <= 0) return "No ranging rounds left: fire for effect";
+    return g.artillery.missions.some((m) => m.team === p.team && m.ranging) ? "Test shot is on its way" : "Shells are already coming";
+  if (target.ranging && rangingLeft(g, p.team) <= 0) return "No test shots left: fire all guns";
   return null;
 }
 // How far off a call may fall: through field glasses (a player's own call on

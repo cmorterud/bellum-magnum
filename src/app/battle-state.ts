@@ -158,7 +158,7 @@ document.addEventListener("click", (e) => {
     e.preventDefault();
     const query = new URLSearchParams(new URL(card.href).search);
     query.set("play", "1");
-    page.leaveFor(query, "Deploying to");
+    page.leaveFor(query, "Now loading");
     return;
   }
   const choices = card.closest(".map-choice")!;

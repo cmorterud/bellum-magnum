@@ -324,10 +324,10 @@ function dropPilot(g: Game, m: MissionState, at: V3) {
   delete m.tally.atX;
   delete m.tally.atZ;
   const q = goal(m, "pilot");
-  Object.assign(q, { x: at.x, y: at.y, z: at.z, ticks: eyeRules.liftTicks, progress: 0, done: false, open: true, verb: "TAKE HIM UP" });
+  Object.assign(q, { x: at.x, y: at.y, z: at.z, ticks: eyeRules.liftTicks, progress: 0, done: false, open: true, verb: "PICK HIM UP" });
   goal(m, "home").open = false;
   layPilot(g, m, at);
-  m.orders = "He is lying out there. Take him up again";
+  m.orders = "You dropped him. Pick him up again";
 }
 
 // One of them is in: back out for the other, or home for good.
@@ -339,14 +339,14 @@ function home(g: Game, m: MissionState) {
   delete m.tally.atZ;
   const casualty = g.players[m.tally.casualty];
   if (casualty) sendAway(casualty);
-  if (m.tally.saved) return finish(g, m, "won", "Both of them are in", 6);
+  if (m.tally.saved) return finish(g, m, "won", "You saved both airmen", 6);
   m.tally.saved = 1;
   // One in gives them the heart to get up once more.
   m.winds++;
   const at = on(g, hollow);
   Object.assign(goal(m, "pilot"), {
-    label: "His observer",
-    verb: "TIE UP HIS LEG",
+    label: "Second airman",
+    verb: "BANDAGE HIS LEG",
     x: at.x,
     y: at.y,
     z: at.z,
@@ -357,7 +357,7 @@ function home(g: Game, m: MissionState) {
   });
   goal(m, "home").open = false;
   layPilot(g, m, at);
-  m.orders = "The pilot says his observer crawled off to the right. Go back for him";
+  m.orders = "One more to save. He crawled off to the right";
   m.tally.bombs = Math.min(eyeRules.bombs, m.tally.bombs + 4);
   hearten(g);
   open(g, m, "again");
@@ -406,7 +406,7 @@ export const eyeInTheSky: MissionScript = {
       {
         id: "pilot",
         label: "Pilot",
-        verb: "CUT HIM LOOSE",
+        verb: "CUT HIM FREE",
         mark: "FETCH",
         said: "HE IS OUT · BRING HIM IN",
         ...on(g, stuck),
@@ -418,7 +418,7 @@ export const eyeInTheSky: MissionScript = {
       },
       {
         id: "home",
-        label: "Your line",
+        label: "Your trench",
         verb: "",
         mark: "HOME",
         ...on(g, lines),
@@ -431,7 +431,7 @@ export const eyeInTheSky: MissionScript = {
       },
     ] satisfies MissionGoal[];
     for (const p of players(g)) p.y = groundHeight(p.x, p.z, g.map);
-    m.orders = "Two airmen are down in the open. One of you covers from the air, the rest bring them in";
+    m.orders = "Rescue two pilots. One flies, the rest go on foot";
     Object.assign(m.tally, { plane: 100, bombs: eyeRules.bombs, round: 2.4, cx: -14, cz: -13, next: 12 * 30, flakAt: 20 * 30, bombAt: 0 });
     m.planes = [
       {
@@ -490,16 +490,16 @@ export const eyeInTheSky: MissionScript = {
       }
     }
     if (m.result) return;
-    if (m.tally.plane <= 0) finish(g, m, "failed", "They shot the aeroplane down");
-    else if (g.tick >= m.deadline) finish(g, m, "failed", "The fuel ran out");
-    else if (!afoot(g).some((p) => standing(p) || canStandAgain(g, p))) finish(g, m, "failed", "Nobody is left to bring them in");
+    if (m.tally.plane <= 0) finish(g, m, "failed", "Your plane was shot down");
+    else if (g.tick >= m.deadline) finish(g, m, "failed", "The plane ran out of fuel");
+    else if (!afoot(g).some((p) => standing(p) || canStandAgain(g, p))) finish(g, m, "failed", "Nobody is left to carry them");
   },
   done(g, m, q, by) {
     if (q.id !== "pilot") return;
     m.tally.pilot = by.id;
     by.burdened = true;
     goal(m, "home").open = true;
-    m.orders = "Bring him in to your line, and keep them off the man who has him";
+    m.orders = "Carry him back to your trench";
     // Taken up again after a fall: nothing new.
     if (m.stage === "home" || m.stage === "home again") return;
     hearten(g);

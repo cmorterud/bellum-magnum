@@ -85,10 +85,10 @@ describe("discoverability", () => {
     at(p, 0, 0);
     at(g.players[1], 3, 0);
     blowWhistle(g, p, { yaw: 0, pitch: 0 });
-    expect(whistleNotice(g, whistles(g.events)[0], p)).toBe("OVER THE TOP! · 1 FOLLOWING");
+    expect(whistleNotice(g, whistles(g.events)[0], p)).toBe("CHARGE! · 1 WITH YOU");
     at(red, 0, -30);
     blowWhistle(g, red, { yaw: Math.PI, pitch: 0 });
-    expect(whistleNotice(g, whistles(g.events)[1], p)).toBe("ENEMY WHISTLE · CHARGE INCOMING");
+    expect(whistleNotice(g, whistles(g.events)[1], p)).toBe("ENEMY CHARGE COMING");
     at(red, 0, -80);
     expect(whistleNotice(g, { ...whistles(g.events)[1], at: { x: 0, y: 1, z: -80 } }, p)).toBeUndefined();
   });

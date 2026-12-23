@@ -37,42 +37,36 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
   if (m.result) return { text: "" };
   if (m.tally.lostAt !== undefined)
     return {
-      text:
-        a.spares > 0
-          ? `SHE IS GOING DOWN · ${a.spares} ${a.spares === 1 ? "MACHINE" : "MACHINES"} LEFT`
-          : "SHE IS GOING DOWN · THE LAST MACHINE",
+      text: a.spares > 0 ? `GOING DOWN · ${a.spares} ${a.spares === 1 ? "PLANE" : "PLANES"} LEFT` : "GOING DOWN · THAT WAS YOUR LAST PLANE",
       urgent: true,
     };
   if (a.swap && !alone)
     return a.swap.by === id
-      ? { text: "YOU ASKED TO CHANGE SEATS · WAITING FOR HIM" }
-      : { text: `HE WANTS TO CHANGE SEATS · ${flies ? k.sidearm : k.primary} TO AGREE` };
+      ? { text: "WAITING FOR THEM TO SWAP SEATS" }
+      : { text: `${flies ? k.sidearm : k.primary} · SWAP SEATS WITH YOUR FRIEND` };
   if (a.leak !== undefined) {
-    if (!flies)
-      return { text: `PETROL TANK HOLED · HOLD ${k.interact} TO PLUG IT`, share: a.mending / patrolRules.plugTicks, urgent: true };
-    return { text: "PETROL TANK HOLED · FLY STEADY WHILE HE PLUGS IT", urgent: true };
+    if (!flies) return { text: `FUEL LEAK · HOLD ${k.interact} TO FIX IT`, share: a.mending / patrolRules.plugTicks, urgent: true };
+    return { text: "FUEL LEAK · FLY STEADY", urgent: true };
   }
   if (flies) {
-    if (!a.ground && a.speed < handling.brisfit.stall * 1.15) return { text: `STALLING · NOSE DOWN, HOLD ${k.forward}`, urgent: true };
-    if (Math.abs(own.x) > airspace.x - 40 || Math.abs(own.z) > airspace.z - 40) return { text: "TOO FAR OUT · SHE IS TURNING BACK" };
+    if (!a.ground && a.speed < handling.brisfit.stall * 1.15) return { text: `TOO SLOW · LOOK DOWN, HOLD ${k.forward}`, urgent: true };
+    if (Math.abs(own.x) > airspace.x - 40 || Math.abs(own.z) > airspace.z - 40) return { text: "TOO FAR OUT · TURNING BACK" };
     if (m.stage === "takeoff")
-      return { text: a.speed > handling.brisfit.stall + 1 ? "LOOK UP · LIFT HER OFF" : `HOLD ${k.forward} · OPEN HER UP` };
+      return { text: a.speed > handling.brisfit.stall + 1 ? "LOOK UP TO TAKE OFF" : `HOLD ${k.forward} · SPEED UP` };
     if (m.stage === "home") {
       const d = Math.hypot(own.x - aerodrome.x, own.z - aerodrome.z);
-      if (a.ground) return { text: `HOLD ${k.backward} · LET HER RUN TO A STOP` };
-      if (d < 420)
-        return { text: a.throttle > 0.1 ? `HOLD ${k.backward} · SHUT THE THROTTLE AND LET HER SINK` : "LEVEL HER OUT JUST OVER THE GRASS" };
-      if (d < 1100) return { text: "GET DOWN LOW · YOU LAND ON THE BIG GREEN FIELD" };
+      if (a.ground) return { text: `HOLD ${k.backward} · STOP` };
+      if (d < 420) return { text: a.throttle > 0.1 ? `HOLD ${k.backward} · SLOW DOWN AND SINK` : "FLY LEVEL JUST ABOVE THE GRASS" };
+      if (d < 1100) return { text: "GO LOW · LAND ON THE GREEN FIELD" };
     }
   }
   if (m.stage === "train" && Math.hypot(own.x - railhead.x, own.z - railhead.z) < 900)
     return {
-      text: a.bombs > 0 ? `${k.grenade} · DROP A BOMB WHEN THE MARK IS ON THE TRAIN · ${a.bombs} LEFT` : "NO BOMBS LEFT · SHOOT IT UP",
+      text: a.bombs > 0 ? `${k.grenade} · BOMB WHEN THE MARK IS ON THE TRAIN · ${a.bombs} LEFT` : "NO BOMBS LEFT · SHOOT IT",
     };
   if (!flies) {
-    if (foes(m).some((q) => Math.hypot(q.x - own.x, q.y - own.y, q.z - own.z) < 260))
-      return { text: "SCOUT CLOSING · AIM AT THE RING, NOT AT HIM" };
-    if (a.hp < patrolRules.mended) return { text: `HOLD ${k.interact} · MEND WHAT YOU CAN REACH`, share: a.hp / 100 };
+    if (foes(m).some((q) => Math.hypot(q.x - own.x, q.y - own.y, q.z - own.z) < 260)) return { text: "ENEMY PLANE · AIM AT THE RING" };
+    if (a.hp < patrolRules.mended) return { text: `HOLD ${k.interact} · REPAIR THE PLANE`, share: a.hp / 100 };
   }
   return { text: "" };
 }
@@ -81,20 +75,20 @@ export function flightHints(flies: boolean, k: FlightKeys) {
   const keys: [string, string][] = flies
     ? [
         [lookName(), "FLY"],
-        [`${k.forward} ${k.backward}`, "THROTTLE"],
-        [`${k.left} ${k.right}`, "RUDDER"],
+        [`${k.forward} ${k.backward}`, "SPEED"],
+        [`${k.left} ${k.right}`, "TURN"],
         [fireName(), "GUN"],
         [k.grenade, "BOMB"],
         [k.view, "VIEW"],
         [k.sidearm, "REAR GUN"],
       ]
     : [
-        [lookName(), "SWING THE GUN"],
+        [lookName(), "AIM THE GUN"],
         [fireName(), "FIRE"],
-        [k.reload, "NEW DRUM"],
+        [k.reload, "RELOAD"],
         [k.grenade, "BOMB"],
         [k.interact, "MEND"],
-        [k.primary, "PILOT'S SEAT"],
+        [k.primary, "FLY"],
       ];
   return keys.map(([key, does]) => `<span><b>${key}</b> ${does}</span>`).join("");
 }
@@ -113,10 +107,10 @@ export function flightPins(m: MissionState, tick: number): Pin[] {
     for (const b of balloonsUp(a)) pins.push({ at: { x: b.x, y: b.y + 8, z: b.z }, kind: "job", label: "BALLOON" });
   if (m.stage === "train" && wagonsLeft(a))
     pins.push({ at: { x: railhead.x, y: railhead.y + 9, z: railhead.z }, kind: "job", label: "TRAIN" });
-  if (m.stage === "home") pins.push({ at: { x: aerodrome.x, y: aerodrome.y + 12, z: aerodrome.z }, kind: "own", label: "AERODROME" });
+  if (m.stage === "home") pins.push({ at: { x: aerodrome.x, y: aerodrome.y + 12, z: aerodrome.z }, kind: "own", label: "LAND HERE" });
   for (const p of foes(m)) {
     const q = poseAt(p, tick);
-    pins.push({ at: { x: q.x, y: q.y + 3, z: q.z }, kind: "enemy", label: p.kind === "triplane" ? "TRIPLANE" : "SCOUT" });
+    pins.push({ at: { x: q.x, y: q.y + 3, z: q.z }, kind: "enemy", label: p.kind === "triplane" ? "RED TRIPLANE" : "ENEMY" });
   }
   return pins;
 }
@@ -149,7 +143,7 @@ export class FlightHud {
   });
   private dials = this.part(
     "dials",
-    `<div><small>SPEED</small><strong></strong><em>km/h</em></div><div><small>HEIGHT</small><strong></strong><em>m</em></div><div class="fl-bar throttle"><small>THROTTLE</small><i><u></u></i></div><div class="fl-bar state"><small>MACHINE</small><i><u></u></i></div>`,
+    `<div><small>SPEED</small><strong></strong><em>km/h</em></div><div><small>HEIGHT</small><strong></strong><em>m</em></div><div class="fl-bar throttle"><small>POWER</small><i><u></u></i></div><div class="fl-bar state"><small>PLANE</small><i><u></u></i></div>`,
   );
   private guns = this.part("guns", "<div></div><div></div>");
   private prompt = this.part("prompt", "<b></b><i><u></u></i>");
@@ -253,7 +247,7 @@ export class FlightHud {
       this.guns.children[0] as HTMLElement,
       flies
         ? `<small>VICKERS</small><strong>${a.rounds}</strong>`
-        : `<small>${o.reloading ? "CHANGING THE DRUM" : "LEWIS"}</small><strong>${o.reloading ? "—" : o.ammo}<em> / ${o.reserve}</em></strong>`,
+        : `<small>${o.reloading ? "RELOADING" : "LEWIS"}</small><strong>${o.reloading ? "—" : o.ammo}<em> / ${o.reserve}</em></strong>`,
     );
     this.say(this.guns.children[1] as HTMLElement, `<small>BOMBS</small><strong>${a.bombs}</strong>`);
     const told = flightPrompt(o);

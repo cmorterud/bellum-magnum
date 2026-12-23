@@ -197,7 +197,7 @@ describe("Lights Out", () => {
     expect(g.mission!.result).toBeUndefined();
     Object.assign(g.players[1], { x: 12, y: groundHeight(12, 6, g.map), z: 6 });
     step(g, 5);
-    expect(g.mission!).toMatchObject({ result: "won", reason: "Nobody knew you had been" });
+    expect(g.mission!).toMatchObject({ result: "won", reason: "Nobody saw you" });
   });
 });
 
@@ -379,7 +379,7 @@ describe("Eye in the Sky", () => {
     expect(Math.hypot(p.x - own(g).x, p.z - own(g).z)).toBeLessThan(2.5);
     g.mission!.tally.plane = 0;
     step(g, 2);
-    expect(g.mission).toMatchObject({ result: "failed", reason: "They shot the aeroplane down" });
+    expect(g.mission).toMatchObject({ result: "failed", reason: "Your plane was shot down" });
   });
 
   it("carries him along evenly at 60 Hz, and answers his trigger", () => {
@@ -424,7 +424,7 @@ describe("Eye in the Sky", () => {
       Object.assign(g.mission!.tally, { atX: man.x, atZ: man.z });
       step(g, 3);
     }
-    expect(g.mission).toMatchObject({ result: "won", reason: "Both of them are in" });
+    expect(g.mission).toMatchObject({ result: "won", reason: "You saved both airmen" });
   });
 
   it("leaves the pilot where his bearer is lost, to be taken up again", () => {

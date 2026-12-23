@@ -72,7 +72,7 @@ export const verdunFlankX = (x: number) => x + (x < 0 ? -24 : x > 0 ? 24 : 0);
 // woods fill the whole French rear; Caillette Wood in the German rear stands
 // in broken stands, torn by French counter-battery fire.
 const rearBelts = [
-  { x: -128, z: 0, radiusX: 34, radiusZ: 76 },
+  { x: -112, z: 0, radiusX: 50, radiusZ: 78 },
   { x: 128, z: 46, radiusX: 26, radiusZ: 16 },
   { x: 130, z: -44, radiusX: 26, radiusZ: 18 },
   { x: 146, z: -2, radiusX: 9, radiusZ: 16 },
@@ -151,7 +151,7 @@ function trackDistance(p: Vec, woodland: Woodland): number {
 // trench the Souville woods stand whole; toward the French lines their crowns
 // are torn; between the lines four months of shelling has left stakes; the
 // German wood behind its own lines is torn but standing.
-export const verdunLife = { living: -84, torn: -60, german: 84 };
+export const verdunLife = { living: -70, torn: -50, german: 84 };
 export type WoodZone = "living" | "torn" | "dead" | "german";
 export const woodZone = (x: number): WoodZone =>
   x < verdunLife.living ? "living" : x < verdunLife.torn ? "torn" : x > verdunLife.german ? "german" : "dead";
@@ -162,7 +162,7 @@ export const woodClump = (x: number, z: number) => {
   return Math.max(0.1, Math.min(1, v));
 };
 // Live tree counts for the flanks, the saplings under the living canopy and the brush.
-export const verdunForestRules = { trees: 430, saplings: 70, brush: 120 };
+export const verdunForestRules = { trees: 480, saplings: 90, brush: 140 };
 
 export function buildVerdunForest(map: MapDefinition): Box[] {
   const parts: Box[] = [];

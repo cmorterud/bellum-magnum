@@ -107,8 +107,8 @@ export function recapLines(g: Pick<Game, "map" | "localPlayerId" | "humanPlayerI
   const lines: string[] = [],
     k = r.killer;
   if (k) {
-    const hurt = k.dealt >= 1 ? `you had hit them for ${Math.round(k.dealt)}` : "you never touched them";
-    lines.push(k.health > 0 ? `They had <b>${Math.max(1, Math.round(k.health))} health</b> left · ${hurt}` : "They fell too");
+    const hurt = k.dealt >= 1 ? `you did ${Math.round(k.dealt)} damage` : "you did no damage";
+    lines.push(k.health > 0 ? `They had <b>${Math.max(1, Math.round(k.health))} health</b> left · ${hurt}` : "They died too");
   }
   if (r.others.length)
     lines.push(`Also hit you: ${r.others.map((o) => `${shownName(g, g.players[o.id])} <b>${Math.round(o.damage)}</b>`).join(", ")}`);

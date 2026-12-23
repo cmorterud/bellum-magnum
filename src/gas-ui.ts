@@ -25,14 +25,14 @@ import { looksFor, soldierLookFor } from "./soldier-kit";
 // Empty when there is nothing to say.
 export function gasNotice(g: Game, p: Soldier, maskKey: string) {
   if (p.hp <= 0 || g.phase !== "playing" || !cloudExposure(g, p)) return { text: "", danger: false };
-  if (masked(p, g.tick)) return { text: `IN GAS · MASK ON · ${gasAgent(g.map).masked} · LEAVE THE CLOUD`, danger: true };
-  return { text: `GAS! · ${maskKey} · MASK ON · LEAVE THE CLOUD`, danger: true };
+  if (masked(p, g.tick)) return { text: "MASK ON · STILL LEAVE THE GAS", danger: true };
+  return { text: `GAS! · PRESS ${maskKey} FOR MASK`, danger: true };
 }
 
-// One short status line under the artillery charge.
+// One short line under the weapon, while there is gas about or the mask is on.
 export function gasStatus(g: Game, p: Soldier, maskKey: string) {
-  const mask = p.gasMask?.worn ? (masked(p, g.tick) ? "MASK ON" : "MASKING…") : "MASK OFF";
-  return `${maskKey} · ${mask}`;
+  if (!p.gasMask?.worn && !cloudExposure(g, p)) return "";
+  return `${maskKey} · ${p.gasMask?.worn ? (masked(p, g.tick) ? "TAKE OFF MASK" : "PUTTING ON MASK…") : "PUT ON MASK"}`;
 }
 
 // Gas shell clouds drawn over a plan of the play area.

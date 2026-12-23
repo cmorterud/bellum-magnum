@@ -41,14 +41,14 @@ if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
       room = params.get("coop");
     raiseCover(
       room
-        ? coverCard(isBattleRoom(room) ? "Joining the battle at" : "Joining your squad at", field)
-        : coverCard("Deploying to", field, mode),
+        ? coverCard(isBattleRoom(room) ? "Joining the battle at" : "Joining your friends at", field)
+        : coverCard("Now loading", field, mode),
     );
   }
   // Training has a briefing of its own; the cover hides only the loading.
   if (mapTraits({ id: params.get("map") ?? "" }).practice && !params.has("playtest") && !touchVisit.notice)
     raiseCover({
-      eyebrow: "Reporting to",
+      eyebrow: "Now loading",
       name: "Training Grounds",
       facts: ["Étaples, behind the lines"],
       picture: publicAsset("previews/training.jpg"),

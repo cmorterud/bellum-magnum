@@ -19,29 +19,29 @@ export const keyActions: Record<ControlAction, string> = {
   backward: "Back",
   left: "Left",
   right: "Right",
-  sprint: "Sprint",
+  sprint: "Run",
   crouch: "Crouch",
   reload: "Reload",
-  melee: "Melee",
+  melee: "Bayonet",
   grenade: "Grenade",
   smoke: "Smoke",
-  mantle: "Hop / mantle / kick",
-  tactical: "Tactical map",
+  mantle: "Jump / climb / kick",
+  tactical: "Map and artillery",
   view: "Change view",
   scoreboard: "Scoreboard",
-  primary: "Primary",
-  sidearm: "Sidearm",
-  valour: "Spend valour",
-  order: "Order section",
-  interact: "Interact",
-  emplace: "Set up kit",
-  whistle: "Whistle",
+  primary: "Main weapon",
+  sidearm: "Pistol",
+  valour: "Use reward",
+  order: "Order your men",
+  interact: "Use",
+  emplace: "Set up gun",
+  whistle: "Call a charge",
   mask: "Gas mask",
   salute: "Co-op salute",
-  rally: "On me",
-  spot: "Spot",
-  prone: "Prone",
-  glasses: "Field glasses",
+  rally: "Call friends to you",
+  spot: "Mark an enemy",
+  prone: "Lie down",
+  glasses: "Binoculars",
 };
 const keyboardRows = [
   "Escape Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace",
@@ -222,14 +222,14 @@ export class ControlsPanel {
     const guide = document.createElement("section");
     guide.className = "controls-mechanics";
     guide.innerHTML = `
-      <h3>Field mechanics</h3>
+      <h3>How things work</h3>
       <div class="mechanic-grid">
-        <article><h4>Artillery</h4><p>${key("tactical")} opens the tactical map. Left-click an eligible sector to call a barrage. <kbd>${keyboardKey(mapCallKey)}</kbd> cycles available missions, including gas or night flares. Right-click closes the map.</p></article>
-        <article><h4>Squad whistle</h4><p>Aim where you want the charge to go and press ${key("whistle")} to send nearby friendly riflemen. The team shares a 50-second cooldown.</p></article>
-        <article><h4>Bayonet charge</h4><p>Sprint forward with a service rifle and press ${key("melee")} when the charge prompt appears. Keep sprinting to carry the charge through.</p></article>
-        <article><h4>Your section</h4><p>Up to five riflemen follow you. Look at a flag, a free gun or a spot of ground and press ${key("order")} to send them; press it again to call them back. They throw smoke when you are pinned and fetch you when you are down.</p></article>
-        <article><h4>Valour</h4><p>Kills, captured ground, defence and rescues fill the valour bar beside your health. ${key("valour")} spends it: a trench gun, or save for a fighter that rakes the line you mark. It survives death and starts empty each battle.</p></article>
-        <article><h4>Gas mask</h4><p>Press ${key("mask")} to put on or take off the mask. It reduces gas damage and blocks aiming down sights.</p></article>
+        <article><h4>Artillery</h4><p>${key("tactical")} opens the map. Click a square to shell it. <kbd>${keyboardKey(mapCallKey)}</kbd> switches to gas, smoke or flares. Right-click closes the map.</p></article>
+        <article><h4>Call a charge</h4><p>Look where you want to go and press ${key("whistle")}. Riflemen near you charge there. Your side can do it every 50 seconds.</p></article>
+        <article><h4>Bayonet charge</h4><p>Run at an enemy with a rifle and press ${key("melee")} when the prompt appears. Keep running.</p></article>
+        <article><h4>Your men</h4><p>Up to five riflemen follow you. Look at a flag and press ${key("order")} to send them. Press it again to call them back. They come to help when you are down.</p></article>
+        <article><h4>Reward</h4><p>Kills, flags and saving friends fill the bar beside your health. Press ${key("valour")} to use it: a shotgun first, or save up for a fighter plane. You keep it when you die.</p></article>
+        <article><h4>Gas mask</h4><p>Press ${key("mask")} to put it on or take it off. Gas hurts less with it on, but you can't aim down the sights.</p></article>
       </div>`;
     return guide;
   }

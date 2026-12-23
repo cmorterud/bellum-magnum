@@ -75,7 +75,7 @@ let hintSituation: HintSituation = { kind: "foot" },
   shownHintsKey = "";
 export function updateControlHints(situation = hintSituation) {
   hintSituation = situation;
-  // The full list is for finding your feet: after that only the keys of the moment.
+  // The first keys are for finding your feet: after that only the keys of the moment.
   const settled = trained || (started && game.tick > hudLayoutRules.keyListTicks);
   const hints = shownHints(controlHints(settings, situation), settled, !!mapTraits(map).practice),
     shown = JSON.stringify(hints);
@@ -91,7 +91,7 @@ export function updateControlHints(situation = hintSituation) {
       return span;
     }),
   );
-  document.querySelector(".hint")!.innerHTML = `${keyLabel(settings.bindings.scoreboard)} · SCOREBOARD<br>${pauseName()} · PAUSE`;
+  document.querySelector(".hint")!.innerHTML = `${keyLabel(settings.bindings.scoreboard)} · SCORES<br>${pauseName()} · PAUSE`;
 }
 export const tacticalMap = new ArtilleryMap(
   () => game,

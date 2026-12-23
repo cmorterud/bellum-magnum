@@ -659,7 +659,7 @@ describe("training grounds", () => {
     expect(p.weapon).toBe("flamethrower");
     p.ammo = 0;
     step();
-    expect(trainingPrompt(session, g, freshControls())).toContain("drop the empty kit");
+    expect(trainingPrompt(session, g, freshControls())).toContain("drop the empty one");
     step({ interact: true });
     step();
     expect(kit.at).toEqual(kit.home);
@@ -696,7 +696,7 @@ describe("training grounds", () => {
       ),
     ).toHaveLength(1);
   });
-  it("requires a gas call on the marked sector, then a properly sealed mask and that strike landing", () => {
+  it("requires a gas call on the marked square, then a properly sealed mask and that strike landing", () => {
     const { g, p, session, step, done } = exercise(6, new TrainingSession());
     const target = artillerySector(g.map, session.station.target);
     const gasStrike = { ...target, area: true as const };

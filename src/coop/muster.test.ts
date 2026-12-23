@@ -59,20 +59,20 @@ describe("squad muster", () => {
     const other = musterMatchHTML(view(), maps, false);
     expect(other).not.toContain("<select");
     expect(other).toContain("Attack and defend");
-    expect(other).toContain("Player 1 leads the squad");
+    expect(other).toContain("Player 1 is the leader");
   });
   it("says what the squad waits for", () => {
     expect(musterStatus(view())).toMatch(/Everyone else is ready/);
     expect(musterStatus(view({ ready: [false, true, false, false] }))).toBe("You’re ready · Waiting for Player 1");
     expect(musterStatus(view({ seated: [false, true, false, false], ready: [false, false, false, false] }))).toMatch(
-      /^Waiting for squadmates/,
+      /^Send your friends the link/,
     );
     // A seat held for a reloading page neither blocks the start nor leads.
     expect(musterStatus(view({ away: [true, false, false, false], ready: [false, true, false, false] }))).toMatch(
-      /^Everyone here is ready. Starting; Player 1 can drop in/,
+      /^Everyone here is ready. Starting\. Player 1 can join later/,
     );
     expect(musterLeader(view({ away: [true, false, false, false] }))).toBe(1);
-    expect(musterMatchHTML(view({ away: [true, false, false, false] }), maps, true)).toContain("You lead the squad");
+    expect(musterMatchHTML(view({ away: [true, false, false, false] }), maps, true)).toContain("You are the leader");
   });
   it("reads ready-up and listing messages", () => {
     expect(readClientMessage(JSON.stringify({ type: "ready", kit: "marksman" }))).toEqual({ type: "ready", kit: "marksman" });

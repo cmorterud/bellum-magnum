@@ -210,7 +210,7 @@ async function film(piece) {
   });
   await client.send("Page.navigate", { url: base + "?" + query });
   await until(
-    `document.querySelector('#primary')?.disabled===false&&document.querySelector('#primary').textContent.trim().startsWith('Begin')`,
+    `document.querySelector('#primary')?.disabled===false&&document.querySelector('#primary').textContent.trim().startsWith('Play')`,
     180000,
   );
   await evaluate(`document.querySelector('#primary').click()`);

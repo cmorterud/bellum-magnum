@@ -439,9 +439,8 @@ export function chargeCommand(g: Game, p: Soldier): Command | null {
 // What the player hears of a whistle: their own charge, a friendly one or the enemy's.
 export function whistleNotice(g: Game, e: Event, listener: Soldier) {
   if (e.type !== "whistle" || listener.hp <= 0) return undefined;
-  if (e.actor === listener.id)
-    return e.recruits.length ? `OVER THE TOP! · ${e.recruits.length} FOLLOWING` : "WHISTLE · NO RIFLEMEN IN EARSHOT";
+  if (e.actor === listener.id) return e.recruits.length ? `CHARGE! · ${e.recruits.length} WITH YOU` : "NOBODY CLOSE ENOUGH TO CHARGE";
   const d = dist(listener, e.at);
-  if (e.team === listener.team) return d < 40 ? "OVER THE TOP! · CHARGE!" : undefined;
-  return d < chargeRules.hearing ? "ENEMY WHISTLE · CHARGE INCOMING" : undefined;
+  if (e.team === listener.team) return d < 40 ? "CHARGE!" : undefined;
+  return d < chargeRules.hearing ? "ENEMY CHARGE COMING" : undefined;
 }

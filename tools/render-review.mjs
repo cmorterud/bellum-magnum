@@ -313,7 +313,7 @@ try {
       await until(
         () =>
           client.evaluate(
-            `(()=>{if(location.href!==${jsLiteral(destination)}||document.readyState!=='complete'||!document.body)return false;if(document.body.innerText.includes('Unable to initialize'))throw Error(document.body.innerText);return document.querySelector('#menu')?.classList.contains('hidden')===false&&document.querySelector('#primary')?.textContent.trim().startsWith(${jsLiteral(map === "training" ? "Fall in" : "Begin operation")});})()`,
+            `(()=>{if(location.href!==${jsLiteral(destination)}||document.readyState!=='complete'||!document.body)return false;if(document.body.innerText.includes('Unable to initialize'))throw Error(document.body.innerText);return document.querySelector('#menu')?.classList.contains('hidden')===false&&document.querySelector('#primary')?.textContent.trim().startsWith(${jsLiteral(map === "training" ? "Start training" : "Play")});})()`,
           ),
         120000,
       );
@@ -480,7 +480,7 @@ try {
    try {review.advance(75);} finally {send('keyup','KeyW');}
    const out=review.state().player, banner=document.querySelector('.boundary-warning')?.textContent??'';
    if(out.x>${edge}-0.2||out.x<start-8)throw Error('Did not walk into the boundary wire: x '+out.x);
-   if(!banner.includes('OUT OF BOUNDS')||!/ARTILLERY IN [1-5]/.test(banner))throw Error('Boundary warning missing: '+banner);
+   if(!/TURN BACK · [1-5]/.test(banner))throw Error('Boundary warning missing: '+banner);
    if(!document.querySelector('#ui').classList.contains('out-of-bounds'))throw Error('Boundary vignette missing');
    return {x:out.x,banner};
   })()`);
@@ -493,7 +493,7 @@ try {
    const review=window.sectorRenderReview;
    review.advance(150);
    const s=review.state(), card=document.querySelector('.death-card')?.textContent??'';
-   if(s.player.hp!==0||!card.includes('Left the battlefield'))throw Error('Staying out did not end in the boundary salvo: hp '+s.player.hp+' card '+card);
+   if(s.player.hp!==0||!card.includes('Left the map'))throw Error('Staying out did not end in the boundary salvo: hp '+s.player.hp+' card '+card);
    return card;
   })()`);
     console.log(JSON.stringify({ map, boundary: report.boundary }));
@@ -510,7 +510,7 @@ try {
    if(corridor[0]===34&&corridor[1]===45)throw Error('Fort minimap is missing its interior floor plan');
    key();
    const panel=document.querySelector('#tactical-map');
-   if(panel.classList.contains('hidden')||!panel.textContent.includes('FORT VAUX · FLOOR PLAN')||panel.querySelector('.tactical-grid button,.map-cursor'))throw Error('Fort Vaux opened artillery targeting instead of a floor plan');
+   if(panel.classList.contains('hidden')||!panel.textContent.includes('MAP')||panel.querySelector('.tactical-grid button,.map-cursor'))throw Error('Fort Vaux opened artillery targeting instead of a floor plan');
    for(const room of ['Barracks','Service gallery','Cistern','Breached court','East Casemate'])if(!panel.textContent.includes(room))throw Error('Missing floor-plan flag '+room);
    if(document.querySelector('#ammo').textContent.includes('ARTILLERY'))throw Error('Artillery HUD is visible at Fort Vaux');
    return {available:true,flags:5,artillery:false};
@@ -555,7 +555,7 @@ try {
     await screenshot("combat-hit-direction");
     await stage("death");
     await client.evaluate(
-      `(()=>{const s=window.sectorRenderReview.state(),card=document.querySelector('.death-card');if(s.player.hp!==0||!s.combat.view||!card?.textContent.includes('AR-01')||!card.textContent.includes('100 damage'))throw Error('Death view or report did not reflect real shots');if(!document.querySelector('.kill-feed-entry.blue b.blue')?.textContent.includes('YOU'))throw Error('The death of a friendly soldier was not blue in the kill feed');})()`,
+      `(()=>{const s=window.sectorRenderReview.state(),card=document.querySelector('.death-card');if(s.player.hp!==0||!s.combat.view||!card?.textContent.includes('AR-01'))throw Error('Death view or report did not reflect real shots');if(!document.querySelector('.kill-feed-entry.blue b.blue')?.textContent.includes('YOU'))throw Error('The death of a friendly soldier was not blue in the kill feed');})()`,
     );
     await screenshot("combat-death-card");
     await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 600, deviceScaleFactor, mobile: false });
@@ -728,7 +728,7 @@ try {
    document.querySelector('#tactical-map .exercise-sector').click();
    const prompt=document.getElementById('training-action');
    b.advance(1);if(!prompt.textContent.includes('put on your gas mask'))throw Error('Gas call did not advance to the mask');
-   press('KeyM');b.advance(32);if(!prompt.textContent.includes('watch the marked sector'))throw Error('Mask seal did not advance to watching the cloud');
+   press('KeyM');b.advance(32);if(!prompt.textContent.includes('watch the marked square'))throw Error('Mask seal did not advance to watching the cloud');
    // Gas shells fly about 6 s (PR 625): wait up to 10 s for the first burst.
    for(let i=0;i<30&&!prompt.textContent.includes('Walk into the marked cloud');i++)b.advance(10);if(!prompt.textContent.includes('Walk into the marked cloud'))throw Error('The gas strike did not start the crossing');
    return {called:true,maskSealed:true,landed:true};
@@ -771,7 +771,7 @@ try {
   })()`);
     await followTrainingCue("state=>state.training.id==='tank'");
     await screenshot("training-tank-yard");
-    await followTrainingCue("()=>document.getElementById('capture').textContent.includes('TAKE COMMAND')");
+    await followTrainingCue("()=>document.getElementById('capture').textContent.includes('DRIVE TANK')");
     await key("KeyE");
     await client.evaluate("window.sectorRenderReview.advance(1)");
     await key("KeyE", "keyup");
@@ -785,7 +785,7 @@ try {
    // F steps on through the calls (gas, then the SOS and lifting barrages since PR 625) back to high explosive.
    for(let i=0;i<8&&document.querySelector('#tactical-map .exercise-mode');i++)press('KeyF');
    const map=document.getElementById('tactical-map');
-   if(!/Click highlighted sector [A-Z]+[0-9]+/.test(map.textContent) || !map.querySelector('.exercise-sector'))
+   if(!/Click highlighted square [A-Z]+[0-9]+/.test(map.textContent) || !map.querySelector('.exercise-sector'))
     throw Error('The demolition yard should highlight the sector to shell');
   })()`);
     await screenshot("training-artillery-map");

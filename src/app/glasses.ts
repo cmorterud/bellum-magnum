@@ -9,7 +9,6 @@ import { gasStrikeReason, gasAgent } from "../gas";
 import { type ShellKind, shellKindLabel } from "../shell-kinds";
 import { buttons } from "./buttons";
 import { artillerySector } from "../artillery-sectors";
-import { opRules } from "../observation-posts";
 import { keyLabel } from "../controls";
 import { root, glassesView } from "./page-shell";
 import { autoplay } from "./params";
@@ -114,28 +113,28 @@ export function drawGlasses(dt: number) {
       range: mark ? mark.range : null,
       sector: mark ? artillerySector(game.map, mark).name : undefined,
       primary: sos
-        ? { label: firstRefusal ?? "FIRE THE SOS LIGHT", ready: !firstRefusal }
+        ? { label: firstRefusal ?? "CALL FOR HELP", ready: !firstRefusal }
         : flare
-          ? { label: firstRefusal ?? "FIRE FLARE", ready: !firstRefusal }
-          : { label: firstRefusal ?? `RANGING ROUND (${left} LEFT)`, ready: !firstRefusal },
+          ? { label: firstRefusal ?? "SEND FLARE", ready: !firstRefusal }
+          : { label: firstRefusal ?? `TEST SHOT (${left} LEFT)`, ready: !firstRefusal },
       // One refusal for both buttons is said once.
       secondary:
         flare || sos || (secondRefusal && secondRefusal === firstRefusal)
           ? undefined
           : {
-              label: secondRefusal ?? `FIRE ${kind === "HE" ? "FOR EFFECT" : kind}${lay !== undefined ? ` ±${lay} m` : ""}`,
+              label: secondRefusal ?? `${kind === "HE" ? "FIRE ALL GUNS" : `FIRE ${kind}`}${lay !== undefined ? ` ±${lay} m` : ""}`,
               ready: !secondRefusal,
             },
       note:
         readyIn > 0 && !flare
-          ? `BATTERY READY IN ${readyIn}s`
+          ? `ARTILLERY READY IN ${readyIn}s`
           : spotting && mark && !rangedOn(game, team, mark) && spotting.burst
-            ? "NEW TARGET: RANGE AGAIN"
+            ? "NEW TARGET · TEST SHOT FIRST"
             : post
-              ? `${post.name} · SEE ${opRules.spotRange} m · TIGHTER LAY`
+              ? `${post.name} · BETTER AIM FROM HERE`
               : undefined,
       fall: spotting?.burst ? fallOfShot(p, spotting.aim, spotting.burst) : undefined,
-      keys: `${glassesCalls(game.map).length > 1 ? `${callName()} ${flare ? "FLARE" : kind}  ·  ` : ""}${keyLabel(settings.bindings.glasses)} LOWER  ·  ${keyLabel(settings.bindings.tactical)} MAP`,
+      keys: `${glassesCalls(game.map).length > 1 ? `${callName()} ${flare ? "FLARE" : kind}  ·  ` : ""}${keyLabel(settings.bindings.glasses)} PUT AWAY  ·  ${keyLabel(settings.bindings.tactical)} MAP`,
     },
     window.innerWidth,
     window.innerHeight,

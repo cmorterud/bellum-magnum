@@ -136,7 +136,7 @@ async function play(engineName, mapId) {
       await page.click("#hero-deploy");
       // The loading screen goes up with the click, and the battle's address follows.
       await page.waitForFunction(() => new URLSearchParams(location.search).has("play"), undefined, { timeout: 15_000 }).catch(() => {});
-      if ((await onBattlefield("Deploy")) || attempt >= 2) break;
+      if ((await onBattlefield("Play")) || attempt >= 2) break;
     }
     // Wait for the battle, then skip the intro as most players do.
     // A navigation mid-poll (the page reloading itself) is noted and polled through, not thrown.
@@ -172,9 +172,9 @@ async function play(engineName, mapId) {
       // A browser that kept the mouse at the click (Safari, a page without focus)
       // gets one button on the loading screen once the battle is ready.
       if (!last?.started) {
-        const go = page.getByRole("button", { name: /Go over the top/i });
+        const go = page.getByRole("button", { name: /^Start battle/i });
         if (await go.isEnabled({ timeout: 1000 }).catch(() => false)) {
-          log.push("clicked Go over the top");
+          log.push("clicked Start battle");
           await go.click({ timeout: 5000 }).catch(() => {});
         }
       }

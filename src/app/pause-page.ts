@@ -39,8 +39,8 @@ const tabNames: Record<PauseTab, string> = {
   camp: "Camp",
   squad: "Squad",
   players: "Players",
-  kit: "Kit",
-  match: "Change battle",
+  kit: "Class",
+  match: "Change map",
   settings: "Settings",
 };
 export const pauseTabs: Record<PauseKind, readonly PauseTab[]> = {
@@ -56,12 +56,12 @@ const underFireTicks = 6 * 30;
 export function soldierState(g: Game, p: Soldier = g.localPlayer): { text: string; tone: "calm" | "danger" } {
   if (p.hp <= 0)
     return outOfReinforcements(g, p)
-      ? { text: "You are out of this battle: your side has no reinforcements left", tone: "danger" }
-      : { text: `You were killed. Back in the line in ${Math.max(0, Math.ceil((p.respawnAt - g.tick) / 30))} s`, tone: "danger" };
-  if (p.downed) return { text: "You are down and bleeding. Resume now", tone: "danger" };
-  const health = `${Math.ceil(p.hp)} health`;
-  if (p.lastHit && g.tick - p.lastHit.tick < underFireTicks) return { text: `You are being hit · ${health}`, tone: "danger" };
-  return { text: `Your soldier is standing still · ${health}`, tone: "calm" };
+      ? { text: "You died, and your side has no lives left", tone: "danger" }
+      : { text: `You died. Back in ${Math.max(0, Math.ceil((p.respawnAt - g.tick) / 30))}s`, tone: "danger" };
+  if (p.downed) return { text: "You're down. Go back now", tone: "danger" };
+  const health = `Health: ${Math.ceil(p.hp)}`;
+  if (p.lastHit && g.tick - p.lastHit.tick < underFireTicks) return { text: `You are being hit. ${health}`, tone: "danger" };
+  return { text: `You can still be hit. ${health}`, tone: "calm" };
 }
 
 /** What your side has to do, in a sentence. */
@@ -78,9 +78,10 @@ export function battleOrders(g: Game): string {
     const phases = g.offensive.phases.length,
       phase = Math.min(g.offensive.phase + 1, phases),
       open = g.sectors.filter((s) => flagStatus(g, s) === "open").map((s) => s.name ?? s.id);
-    if (g.offensive.lanes)
-      return `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${list(open)}.`;
-    return `Phase ${phase} of ${phases}: ${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${list(open)}.`;
+    const job = `${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${list(open)}.`;
+    return g.offensive.lanes
+      ? `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${job}`
+      : `Part ${phase} of ${phases}: ${job}`;
   }
   if (g.ctf) return g.ctf.overtime ? "Overtime: the next capture wins." : `Carry their flags home. First to ${g.scoreLimit} captures wins.`;
   if (g.scoring === "domination") return `Take and hold the flags. First to ${g.scoreLimit} points wins.`;
@@ -111,7 +112,7 @@ export function objectiveRows(g: Game): Row[] {
   return g.sectors.map((s) => {
     const status = g.offensive ? flagStatus(g, s) : "open",
       verb = objectiveVerb(g, s);
-    const held = s.contested ? "Contested" : !s.owner ? "Nobody's" : s.owner === own ? "Yours" : "Enemy";
+    const held = s.contested ? "Both sides here" : !s.owner ? "Nobody's" : s.owner === own ? "Yours" : "Enemy";
     return {
       id: s.id,
       name: s.name ?? `Flag ${s.id}`,
@@ -218,7 +219,7 @@ const sliders = [
   ["battleVolume", "Guns and explosions", 0, 1, 0.01],
   ["ambienceVolume", "Weather and distant front", 0, 1, 0.01],
   ["lookSpeed", "Mouse look speed", lookSpeedRange.min, lookSpeedRange.max, lookSpeedRange.step],
-  ["posterLook", "Lithograph poster look", 0, 1, 0.01],
+  ["posterLook", "Poster look", 0, 1, 0.01],
 ] as const;
 const switches = [
   ["toggleAim", "Click once to aim, again to lower"],
@@ -328,27 +329,27 @@ export function pausePage(host: PauseHost) {
   const info = (battlefieldInfo as Record<string, { setting: string } | undefined>)[map.id];
   const eyebrow = { solo: "Solo battle", training: "Training", squad: "Co-op squad", battle: "Public battle" }[kind];
   const note = online
-    ? "The battle goes on while you are here."
+    ? "The battle goes on. You can still be hit."
     : training
       ? training.basic
-        ? "Carry on where you left off, or pick something else to do at the camp."
+        ? "Carry on, or pick something else to do."
         : "Carry on with your exercise, or pick another."
-      : "The battle waits for you.";
+      : "The battle is stopped.";
   const action = (id: string, label: string, confirm = "", attributes = "") =>
     `<button type="button" class="secondary" id="${id}"${confirm ? ` data-confirm="${confirm}"` : ""}${attributes}>${label}</button>`;
   const actions = training
     ? action("restart", training.basic ? "Start again" : "Restart exercise") +
       action("restart-trial", training.trial ? "Restart timed course" : "Run the timed course") +
-      action("headquarters", "Leave the camp")
+      action("headquarters", "Leave training")
     : online
       ? action("leave-room", kind === "battle" ? "Leave battle" : "Leave squad", "Leave now? Press again")
       : action(
           "redeploy",
-          "Redeploy",
+          "Start over from base",
           "",
           redeployable
-            ? ' title="Costs this life. You come back at your side\'s spawn in a few seconds"'
-            : ` disabled title="${g.localPlayer.hp <= 0 ? "You are already on your way back" : "Your side has no reinforcements left"}"`,
+            ? ' title="You die and come back at your base in a few seconds"'
+            : ` disabled title="${g.localPlayer.hp <= 0 ? "You are already on your way back" : "Your side has no lives left"}"`,
         ) +
         action("restart", "Restart battle", "Lose this battle? Press again") +
         action("headquarters", "Leave battle", "Leave now? Press again");
@@ -356,16 +357,16 @@ export function pausePage(host: PauseHost) {
     battle: () => `<div data-live="battle">${battleHTML(g, host.table())}</div>`,
     camp: () => briefing.trainingPack!.trainingMenu(training!, true),
     squad: () =>
-      `${inviteHTML(host, "Your squad", "Send the link to a friend. They drop straight into this battle in an open place.")}<div data-live="squad"></div>`,
+      `${inviteHTML(host, "Your squad", "Send the link to a friend. They join this battle right away.")}<div data-live="squad"></div>`,
     players: () =>
       `${inviteHTML(host, "Players in this battle", "Send the link to a friend to bring them into this battle, if there is room.")}<div data-live="players"></div>
       <p class="pause-fine">A report asks everyone in the battle to vote. If enough say yes, that player is removed from this battle.</p>`,
     kit: () =>
-      `<div id="kit-slot"></div><p class="pause-fine"><a href="${publicAsset("armory/")}" target="_blank" rel="noopener">Look at every weapon in the Armory ↗</a></p>`,
+      `<div id="kit-slot"></div><p class="pause-fine"><a href="${publicAsset("armory/")}" target="_blank" rel="noopener">See every weapon ↗</a></p>`,
     settings: () => settingsHTML(host),
     match: () =>
       `${training ? "" : '<h2 class="pause-head">This battle</h2><div class="match-options" id="match-options"></div>'}
-      <h2 class="pause-head">Go somewhere else <small>Picking a battlefield ends this ${training ? "exercise" : "battle"}</small></h2>${host.battlefields()}`,
+      <h2 class="pause-head">Change map <small>Picking a map ends this ${training ? "exercise" : "battle"}</small></h2>${host.battlefields()}`,
   };
   const menu = briefing.el("menu");
   menu.classList.remove("hidden");
