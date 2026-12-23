@@ -17,9 +17,13 @@ const outputAlpha = `
 // is left red.
 const heat = `
 	float bmHeat = max(dEmission.r, max(dEmission.g, dEmission.b));
+	float bmFire = smoothstep(0.025, 0.08, dEmission.g / max(bmHeat, 0.0001)) * step(dEmission.b, dEmission.r);
+	// Thin flame over a pale sky mixes to salmon: orange gets more yellow, less blue.
+	float bmThin = bmFire * (1.0 - smoothstep(0.15, 0.4, dEmission.g / max(bmHeat, 0.0001)));
+	dEmission *= mix(vec3(1.0), vec3(1.0, 1.7, 0.4), bmThin);
+	bmHeat = max(dEmission.r, max(dEmission.g, dEmission.b));
 	if (bmHeat > 1.0) {
 		vec3 bmHue = dEmission / bmHeat;
-		float bmFire = smoothstep(0.025, 0.08, bmHue.g);
 		float bmOver = bmHeat - 1.0;
 		vec3 bmHot = vec3(bmHue.r, mix(bmHue.g, max(bmHue.g, 0.9), 1.0 - exp(-bmOver * 0.45)), mix(bmHue.b, max(bmHue.b, 0.7), 1.0 - exp(-bmOver * 0.13)));
 		dEmission = mix(dEmission, bmHot * (1.0 + 1.8 * (1.0 - exp(-bmOver * 0.35))), bmFire);

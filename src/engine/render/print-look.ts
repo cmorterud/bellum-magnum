@@ -111,7 +111,8 @@ vec3 bmPrintInk(vec3 g, float far, float grain) {
   float inked = dot(printed, bmLumaWeights);
   printed = mix(inked, luma, ${f(printRules.tone)} * smoothstep(0.08, 0.3, luma)) + (printed - inked) * ${f(printRules.chroma)};
   float blue = smoothstep(0.62, 0.8, sat) * step(g.r, g.b) * smoothstep(0.52, 0.7, hi);
-  float hot = smoothstep(0.7, 0.85, sat) * step(g.b, g.r) * smoothstep(0.6, 0.8, hi);
+  // Fire over the sky is thin and paler, and no sky is that orange.
+  float hot = smoothstep(mix(0.4, 0.7, near), mix(0.6, 0.85, near), sat) * step(g.b, g.r) * smoothstep(0.6, 0.8, hi);
   // Fire has no depth of its own: a tracer against the sky must not print as sky.
   return mix(printed, g, max(blue * near, hot));
 }
