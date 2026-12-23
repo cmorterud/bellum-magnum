@@ -17,6 +17,7 @@
 //   --ratio 1,2        canvas pixels per CSS pixel
 //   --size 1600x900    browser window size
 //   --only bloom,ssao  variants by name (always with "as shipped")
+//   --heaviest 8       also leave out, one at a time, the groups with the most triangles
 //   --query "a=b;a=c"  extra page options; each part between semicolons is a battle of its own
 //   --stacks           on a Mac: where Chrome's graphics process spends its time (`sample`),
 //                      as shipped and for each variant named with --only
@@ -74,8 +75,6 @@ const variants = {
   bloom: "r.frame.bloom.intensity=0;r.frame.update()",
   post: "r.frame.ssao.type='none';r.frame.volumetricFog.enabled=false;r.frame.bloom.intensity=0;r.frame.update()",
 };
-const names = Object.keys(variants).filter((n) => n === "as shipped" || !only || only.includes(n));
-
 if (!option("--dist"))
   execFileSync(
     process.execPath,
@@ -125,7 +124,7 @@ const browser = await chromium.launch({
   ],
 });
 // Draws one variant for a few seconds while macOS samples the graphics process.
-async function stacks(page) {
+async function stacks(page, names) {
   const { processInfo } = await (await browser.newBrowserCDPSession()).send("SystemInfo.getProcessInfo");
   const pid = processInfo.find((p) => p.type === "GPU")?.id;
   for (const name of names) {
@@ -172,20 +171,30 @@ try {
       throw Error("Chrome has no graphics chip here");
     await page.evaluate(() => document.querySelector("#primary").click());
     await page.waitForTimeout(seconds * 1000);
-    const table = await page.evaluate(holdAndMeasure, { variants, names, draws, rounds, ratios });
-    for (const { ratio, canvas, ms, sent, passes, tick } of table) {
+    const heaviest = Number(option("--heaviest", 0));
+    const held = { ...variants };
+    if (heaviest) {
+      const { groups } = await page.evaluate(() => window.sectorProfile.breakdown());
+      for (const g of groups.toSorted((a, b) => b.triangles - a.triangles).slice(0, heaviest)) {
+        held[g.name] = `hide([${JSON.stringify(g.name)}])`;
+        console.log(`${g.name}: ${g.draws} draws, ${Math.round(g.triangles / 1000)}k triangles in the scene`);
+      }
+    }
+    const names = Object.keys(held).filter((n) => !(n in variants) || n === "as shipped" || !only || only.includes(n));
+    const table = await page.evaluate(holdAndMeasure, { variants: held, names, draws, rounds, ratios });
+    for (const { ratio, canvas, ms, sent, passes, drew, tick } of table) {
       const base = median(ms["as shipped"]);
       console.log(`\n${map}, tick ${tick}, canvas ${canvas.join("×")} (ratio ${ratio}), ${draws} draws × ${rounds} rounds, ms a picture`);
-      console.log("| Changed | median ms | lowest to highest | saves ms | page's part, ms |\n|---|---|---|---|---|");
+      console.log("| Changed | median ms | lowest to highest | saves ms | page's part, ms | triangles |\n|---|---|---|---|---|---|");
       for (const name of names) {
         const list = ms[name];
         console.log(
-          `| ${name === "as shipped" ? "nothing (as shipped)" : name} | ${median(list).toFixed(2)} | ${Math.min(...list).toFixed(2)} to ${Math.max(...list).toFixed(2)} | ${name === "as shipped" ? "" : (base - median(list)).toFixed(2)} | ${median(sent[name]).toFixed(2)} |`,
+          `| ${name === "as shipped" ? "nothing (as shipped)" : name} | ${median(list).toFixed(2)} | ${Math.min(...list).toFixed(2)} to ${Math.max(...list).toFixed(2)} | ${name === "as shipped" ? "" : (base - median(list)).toFixed(2)} | ${median(sent[name]).toFixed(2)} | ${Math.round(drew[name] / 1000)}k |`,
         );
       }
       for (const [name, times] of Object.entries(passes)) console.log(`GPU timers, ${name}: ${times}`);
     }
-    if (flag("--stacks")) await stacks(page);
+    if (flag("--stacks")) await stacks(page, names);
     await page.close();
   }
 } finally {
@@ -208,18 +217,54 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     app.graphicsDevice.activeFramebuffer = undefined;
   };
+  // Whole pictures only: in play a draw whose shader is still being built is
+  // left out for a few frames, and a new variant needs new shaders.
+  r.patientShaders = false;
+  // The near shadow map every picture, the other two in turn (src/render/soldier-build.ts).
+  let turn = 0;
+  r.scheduleShadowCascades = () => {
+    turn++;
+    if (r.sun.light.castShadows) sun.shadowUpdateOverrides = still ? [0, 0, 0] : [1, turn % 2, 1 - (turn % 2)];
+  };
   let still = false;
   const stillShadows = () => {
     still = true;
   };
+  // Triangles handed to the graphics chip in two pictures, halved.
+  const triangles = () => {
+    let corners = 0;
+    const undo = [];
+    const count = (on, name, of) => {
+      const own = on[name];
+      on[name] = function (...a) {
+        corners += of(a);
+        return own.apply(this, a);
+      };
+      undo.push(() => (on[name] = own));
+    };
+    const sum = (list, from, n, times, at) => {
+      let total = 0;
+      for (let i = 0; i < n; i++) total += list[from + i] * (times ? times[at + i] : 1);
+      return total;
+    };
+    count(gl, "drawElements", (a) => a[1]);
+    count(gl, "drawArrays", (a) => a[2]);
+    count(gl, "drawElementsInstanced", (a) => a[1] * a[4]);
+    count(gl, "drawArraysInstanced", (a) => a[2] * a[3]);
+    const multi = app.graphicsDevice.extMultiDraw;
+    if (multi) {
+      count(multi, "multiDrawElementsWEBGL", (a) => sum(a[1], a[2], a[6]));
+      count(multi, "multiDrawElementsInstancedWEBGL", (a) => sum(a[1], a[2], a[8], a[6], a[7]));
+    }
+    app.render();
+    app.render();
+    for (const u of undo) u();
+    return Math.round(corners / 6);
+  };
   const measure = (count) => {
     drawn();
     const start = performance.now();
-    for (let i = 0; i < count; i++) {
-      // The near shadow map every picture, the other two in turn (src/render/soldier-build.ts).
-      sun.shadowUpdateOverrides = still ? [0, 0, 0] : [1, i % 2, 1 - (i % 2)];
-      app.render();
-    }
+    for (let i = 0; i < count; i++) app.render();
     const sent = performance.now();
     drawn();
     return { ms: (performance.now() - start) / count, sent: (sent - start) / count };
@@ -271,7 +316,8 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
     r.setPixelRatio(ratio);
     const ms = Object.fromEntries(names.map((n) => [n, []])),
       sent = Object.fromEntries(names.map((n) => [n, []])),
-      passes = {};
+      passes = {},
+      drew = {};
     // The first round builds shaders and buffers, and is not counted.
     for (let round = 0; round <= rounds; round++)
       for (const name of round % 2 ? names : names.toReversed()) {
@@ -282,7 +328,7 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
         if (round) {
           ms[name].push(cost.ms);
           sent[name].push(cost.sent);
-        }
+        } else drew[name] = triangles();
         const timings = app.graphicsDevice.gpuProfiler?.passTimings;
         if (timings?.size) passes[name] = [...timings].map(([pass, t]) => `${pass} ${t.toFixed(1)}`).join(", ");
         // Lets Chrome show the picture and breathe between measurements.
@@ -294,6 +340,7 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
       ms,
       sent,
       passes,
+      drew,
       tick: window.sectorProfile.tick(),
     });
   }

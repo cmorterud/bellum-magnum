@@ -33,7 +33,7 @@ type Renderer = {
 };
 type Batcher = { _batchList: { meshInstance: pc.MeshInstance | null; origMeshInstances: pc.MeshInstance[] }[] };
 
-export function installGpuHide(app: pc.AppBase, camera: pc.Camera, hide = gpuHideGroups()) {
+export function installGpuHide(app: pc.AppBase, camera: pc.Camera, hide = gpuHideGroups(), names: Set<string> = new Set()) {
   if (!hide.size) return false;
   const renderer = (app as unknown as { renderer: Renderer }).renderer,
     batcher = (app as unknown as { batcher?: Batcher }).batcher;
@@ -58,7 +58,8 @@ export function installGpuHide(app: pc.AppBase, camera: pc.Camera, hide = gpuHid
   const keep = (m: pc.MeshInstance) => {
     if (hide.has("all")) return false;
     if (transparent) return !hide.has("transparent");
-    return !hide.has(gpuHideGroupOf(nameOf(m), layerName));
+    const name = nameOf(m);
+    return !names.has(name) && !hide.has(gpuHideGroupOf(name, layerName));
   };
   renderer.renderForwardLayer = function (cam, rt, layer, isTransparent, ...rest) {
     layerName = layer?.name ?? "";
@@ -72,13 +73,16 @@ export function installGpuHide(app: pc.AppBase, camera: pc.Camera, hide = gpuHid
   return true;
 }
 
-// The same as a switch: leaves out the groups last given, none for [].
+// The same as a switch: leaves out what was last given, nothing for []. Besides
+// the groups above it takes the names the draw breakdown gives.
 export function gpuHideSwitch(app: pc.AppBase, camera: pc.Camera) {
-  const hidden = new Set<GpuHideGroup>(["all"]);
-  installGpuHide(app, camera, hidden);
+  const hidden = new Set<GpuHideGroup>(["all"]),
+    names = new Set<string>();
+  installGpuHide(app, camera, hidden, names);
   hidden.clear();
-  return (groups: GpuHideGroup[]) => {
+  return (leave: string[]) => {
     hidden.clear();
-    for (const g of groups) hidden.add(g);
+    names.clear();
+    for (const g of leave) (groups as string[]).includes(g) ? hidden.add(g as GpuHideGroup) : names.add(g);
   };
 }
