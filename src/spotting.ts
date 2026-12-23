@@ -8,6 +8,7 @@ import type { Game } from "./simulation";
 import type { CollisionWorld, Soldier } from "./sim-types";
 import type { V3 } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
+import { fogSight } from "./morning-fog";
 
 export type SpotMark = { tick: number; at: V3; enemy?: number };
 
@@ -26,7 +27,7 @@ export const spotRules = {
 
 /** What p marks looking along (yaw, pitch), or null when the sights rest on nothing in reach. */
 export function spotFrom(
-  g: Pick<Game, "players" | "tick"> & { collision: Pick<CollisionWorld, "ray"> },
+  g: Pick<Game, "map" | "players" | "tick"> & { collision: Pick<CollisionWorld, "ray"> },
   p: Soldier,
   yaw: number,
   pitch: number,
@@ -34,11 +35,13 @@ export function spotFrom(
   const eye = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   const dir = { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
   let best: { q: Soldier; angle: number } | undefined;
+  // Never one the fog hides.
+  const range = Math.min(spotRules.enemyRange, fogSight(g.map, g.tick));
   for (const q of g.players) {
     if (q.team === p.team || q.hp <= 0) continue;
     const to = { x: q.x - eye.x, y: q.y + 1.2 - eye.y, z: q.z - eye.z };
     const d = Math.hypot(to.x, to.y, to.z);
-    if (d < 1 || d > spotRules.enemyRange) continue;
+    if (d < 1 || d > range) continue;
     const along = (to.x * dir.x + to.y * dir.y + to.z * dir.z) / d;
     const angle = Math.acos(Math.max(-1, Math.min(1, along)));
     if (angle > spotRules.cone || (best && angle >= best.angle)) continue;

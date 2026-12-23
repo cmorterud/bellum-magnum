@@ -415,7 +415,7 @@ Germany starts with 7½ minutes and 4.5 reinforcements per soldier. Each flag ad
 
 Ten-flag domination plays on the same ground, lettered from west to east: A Battle-zone keep and B Railhead are Britain's home flags; C Brickworks, D Ruined village, E Windmill crossroads, F Chalk quarry, G Hill Redoubt and H Sunken lane are fought over; I Shell dump and J Field kitchen, between Germany's two trench lines, are Germany's. All ten start in nobody's hands. On the attack's nine flags the German homes stood 40 m from the middle and the eastern third of the field was empty.
 
-**Morning fog.** The match opens in thick white fog that lifts over the first three minutes, from about 55 m of visibility to 300 m. It is presentation only: bots see as usual. Gas comes only from the gas artillery shell.
+**Morning fog.** The match opens in thick white fog that lifts over the first three minutes, from about 55 m of visibility to 300 m. It hides people as well as ground, and bots see through it no better than you do: past the distance at which it has all but swallowed a man, nobody picks him out, unless he has just fired and his flash gives him away a little further off (`src/morning-fog.ts`). Crossing early is the attacker's best chance. Gas comes only from the gas artillery shell.
 
 **Tanks.** With Tanks ticked the Mark IV and the A7V arrive at tank parks on the open plain to the south and come up the tank lane through the line crossings.
 

@@ -1,9 +1,11 @@
 import { hexColor, type MapLook } from "./map-look";
+import { fogLifted } from "./morning-fog";
 
 // Light and weather over a match (polish E8): the sun climbing on Spring
 // Offensive and Verdun, and Ypres's rain coming in showers that open the
 // distance and lift the light between squalls. Pure: match time in, the
-// light to draw out. Presentation only; bots see as they always did.
+// light to draw out. Presentation only, but for Spring Offensive's fog: its
+// times come from src/morning-fog.ts, which also limits what soldiers see.
 
 export type MatchLight = {
   elevation: number;
@@ -67,10 +69,11 @@ export const skyRebakeDegrees = 3;
 // fog's thin top rather than along the ground, and has objectives to show
 // beyond 55 m: it sees the lifted distance from `aloft.full` meters up and
 // the ground fog again by `aloft.from`, so the intro's drop eases back into
-// what the player sees. Presentation only, like the lift itself.
+// what the player sees. That view is presentation only; the fog on the ground
+// also hides men where the map says so (src/morning-fog.ts).
 export const fogAloft = { from: 3, full: 16 };
 export function fogLiftProgress(lift: { seconds: number }, seconds: number, filmHeight?: number) {
-  const time = smooth(Math.min(1, Math.max(0, seconds / lift.seconds)));
+  const time = fogLifted(seconds, lift.seconds);
   if (filmHeight === undefined) return time;
   const up = smooth(Math.min(1, Math.max(0, (filmHeight - fogAloft.from) / (fogAloft.full - fogAloft.from))));
   return Math.max(time, up);

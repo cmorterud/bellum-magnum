@@ -40,6 +40,7 @@ import { rayShields } from "./field-guns";
 import { botWorkRules, dueOn } from "./ai/scheduler";
 import { blockRouteNear, continueTankPlan, routeRules, startTankPlan, type TankPlan, type TankRoute } from "./tank-routes";
 import { mapTraits } from "./map-traits";
+import { fogSight } from "./morning-fog";
 
 export const tankRules = {
   length: 8,
@@ -1522,7 +1523,9 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
     bot.nextScan = g.tick + 10;
     bot.target = -1;
     const eye = { x: t.x, y: t.y + tankRules.height + 0.2, z: t.z };
-    let best = tankRules.sight;
+    // No farther than morning fog lets a crew see.
+    const sight = Math.min(tankRules.sight, fogSight(g.map, g.tick));
+    let best = sight;
     for (const q of g.players) {
       if (q.hp <= 0 || q.team === t.team || q.tank !== undefined || g.tick < q.protectedUntil) continue;
       const d = dist(q, t);
@@ -1533,8 +1536,7 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
     }
     if (bot.target < 0) {
       const enemy = g.tanks.list.find(
-        (o) =>
-          o.team !== t.team && alive(o) && dist(o, t) < tankRules.sight && g.collision.ray(eye, { x: o.x, y: o.y + 1.5, z: o.z }) > 0.99,
+        (o) => o.team !== t.team && alive(o) && dist(o, t) < sight && g.collision.ray(eye, { x: o.x, y: o.y + 1.5, z: o.z }) > 0.99,
       );
       if (enemy) bot.target = -1000 - enemy.id;
     }
