@@ -26,7 +26,9 @@ import {
   missions,
   publicRotation,
   publicSeats,
+  sizeIn,
   squadPlaces,
+  type ModeId,
 } from "./catalogue";
 
 const real = (id: string) => everyField.find((m) => m.id === id)!;
@@ -63,6 +65,9 @@ describe("the website's battlefields", () => {
       const map = real(f.id);
       expect(f.size, f.id).toBe(resolveTeamSize(map));
       expect(f.sizes, f.id).toContain(f.size);
+      // Hold the Line and the missions set their own.
+      for (const mode of battleModes(map))
+        if (!mode.map.hold && !mode.map.mission) expect(sizeIn(f, mode.id as ModeId), `${f.id} ${mode.id}`).toBe(resolveTeamSize(mode.map));
       for (const size of f.sizes) expect(resolveTeamSize(map, size), `${f.id} ${size}`).toBe(size);
     }
   });

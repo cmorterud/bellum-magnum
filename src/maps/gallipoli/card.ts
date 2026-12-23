@@ -8,8 +8,9 @@ export const gallipoli = {
   factions: "ANZAC · Ottoman Empire",
   description:
     "Climb from the beach through scrub gullies to Lone Pine, Quinn's Post, the Nek and the summit of Chunuk Bair, 45 m above the sea. Eight flags in four phases; no gas, no tanks.",
-  size: 50,
-  sizes: [16, 32, 50, 64],
+  size: 40,
+  otherSize: 50,
+  sizes: [16, 32, 40, 50, 64],
   modes: ["attack", "hold", "domination"],
   attacker: "blue",
   gas: false,

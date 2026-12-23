@@ -634,6 +634,9 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
     ],
     offensive: {
       attacker: "red",
+      // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
+      // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
+      teamSize: 40,
       phases: [
         { flags: ["A", "B"], spawn: { red: { x: 63, z: 0 }, blue: { x: -86, z: 0 } } },
         { flags: ["C", "D", "E"], spawn: { red: { x: 14, z: 0 }, blue: { x: -100, z: 0 } } },

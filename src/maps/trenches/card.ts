@@ -8,8 +8,9 @@ export const trenches = {
   factions: "Britain · Imperial Germany",
   description:
     "Frezenberg, east of Ypres: flooded farmland, farm pillboxes and exposed trench crossings. Britain attacks in three phases; domination fights for seven flags.",
-  size: 50,
-  sizes: [12, 25, 50],
+  size: 40,
+  otherSize: 50,
+  sizes: [12, 25, 40, 50],
   modes: ["attack", "hold", "domination", "ctf"],
   attacker: "blue",
   place: 3,

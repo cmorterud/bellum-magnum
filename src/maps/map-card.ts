@@ -32,6 +32,8 @@ export interface MapCard {
   roster?: string;
   /** Soldiers a side: the battlefield's own size, and the sizes offered. */
   size: number;
+  /** Soldiers a side in the modes after its own, where they differ. */
+  otherSize?: number;
   sizes?: readonly number[];
   /** Its own mode first, then the others it is laid out for. */
   modes: readonly CardMode[];

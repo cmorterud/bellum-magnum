@@ -691,6 +691,9 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
     sectors: [...frontFlags.filter((s) => s.home === "red"), flagAt("E", "E", "red"), flagAt("F", "F", "red"), flagAt("G", "G", "red")],
     offensive: {
       attacker: "blue",
+      // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
+      // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
+      teamSize: 40,
       phases: [
         // Germany's reserves come up from well behind the second line: from
         // x 68 they were back in the front trench before a wave could clear

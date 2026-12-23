@@ -29,6 +29,7 @@ export interface Field {
   attacker?: Side;
   /** Soldiers a side: the battlefield's own size, and the sizes offered. */
   size: number;
+  otherSize?: number;
   sizes: readonly number[];
   /** What the kit screen asks of a map (src/loadout-picker.ts). */
   artillery?: false;
@@ -106,9 +107,11 @@ export const roleOf = (field: Field, mode: ModeId, side: Side) =>
 export const onlySide = (field: Field, mode: ModeId): Side | undefined =>
   mode === "hold" ? holdSides[field.id] : modeOf(field, mode).mission?.side;
 
+/** Soldiers a side a mode starts with. */
+export const sizeIn = (field: Field, mode: ModeId) => (mode === "default" ? field.size : (field.otherSize ?? field.size));
 /** What each size is called, by where it stands among the battlefield's sizes. */
-export function sizeName(field: Field, size: number) {
-  if (size === field.size && size === Math.max(...field.sizes)) return "Full battle";
+export function sizeName(field: Field, size: number, mode: ModeId = "default") {
+  if (size === sizeIn(field, mode) && size === Math.max(...field.sizes)) return "Full battle";
   const at = field.sizes.indexOf(size);
   return at === 0 ? "Skirmish" : at === field.sizes.length - 1 ? "Largest" : "Battle";
 }

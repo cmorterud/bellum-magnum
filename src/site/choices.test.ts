@@ -28,11 +28,24 @@ describe("what the visitor picks", () => {
     const choices = open("map=verdun");
     choices.set({ mode: "ctf", size: 12 });
     choices.set({ field: "gallipoli" });
-    expect(choices.now).toMatchObject({ mode: "default", size: 50 });
+    expect(choices.now).toMatchObject({ mode: "default", size: 40 });
     choices.set({ field: "verdun" });
     expect(choices.now).toMatchObject({ mode: "ctf", size: 12 });
     choices.set({ size: 999 });
     expect(choices.now.size).toBe(50);
+  });
+
+  it("starts each battle type at its own size until the visitor picks one", () => {
+    const choices = open("map=verdun");
+    expect(choices.now.size).toBe(40);
+    choices.set({ mode: "domination" });
+    expect(choices.now.size).toBe(50);
+    expect(deployQuery(choices.now).has("teamSize")).toBe(false);
+    choices.set({ size: 40 });
+    expect(deployQuery(choices.now).get("teamSize")).toBe("40");
+    choices.set({ mode: "default" });
+    expect(choices.now.size).toBe(40);
+    expect(deployQuery(choices.now).has("teamSize")).toBe(false);
   });
 
   it("tells listeners only what changed", () => {

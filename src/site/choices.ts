@@ -6,7 +6,7 @@
 import { loadoutIds, type Loadout } from "../loadouts";
 import { saveKeys, saveStore } from "../save-store";
 import type { Difficulty } from "../sim-types";
-import { fieldById, fields, firstVisitField, modeOf, onlySide, type Field, type ModeId, type Side } from "./catalogue";
+import { fieldById, fields, firstVisitField, modeOf, onlySide, sizeIn, type Field, type ModeId, type Side } from "./catalogue";
 
 export interface Choices {
   field: Field;
@@ -53,7 +53,7 @@ export class ChoiceStore {
       side:
         onlySide(field, modeOf(field, params.get("mode") ?? undefined).id) ??
         (side === "red" || side === "blue" ? side : this.sideAt(field)),
-      size: field.size,
+      size: sizeIn(field, modeOf(field, params.get("mode") ?? undefined).id),
       kit: stored(store.get(saveKeys.loadout), loadoutIds as Loadout[], "rifleman"),
       difficulty: stored(params.get("difficulty") ?? store.get(saveKeys.difficulty), difficulties, "regular"),
       tanks: params.has("tanks") ? params.get("tanks") !== "0" : store.flag(saveKeys.tanks, true),
@@ -76,16 +76,20 @@ export class ChoiceStore {
       const again = this.picked.get(field.id);
       this.now.field = field;
       this.now.mode = again?.mode ?? field.modes[0].id;
-      this.now.size = again?.size ?? field.size;
       this.now.side = this.sideAt(field);
     }
     Object.assign(this.now, rest);
     const now = this.now;
     now.mode = modeOf(now.field, now.mode).id;
-    if (!now.field.sizes.includes(now.size)) now.size = now.field.size;
+    if (rest.size) {
+      const size = now.field.sizes.includes(rest.size) ? rest.size : undefined;
+      this.picked.set(now.field.id, { ...this.picked.get(now.field.id), size });
+    }
+    // Until the visitor picks a size, each mode brings its own.
+    now.size = this.picked.get(now.field.id)?.size ?? sizeIn(now.field, now.mode);
     // A mode played from one side only has it; the side picked for the others comes back with them.
     if (!rest.side) now.side = onlySide(now.field, now.mode) ?? this.sideAt(now.field);
-    if (rest.mode || rest.size) this.picked.set(now.field.id, { mode: now.mode, size: now.size });
+    if (rest.mode) this.picked.set(now.field.id, { ...this.picked.get(now.field.id), mode: now.mode });
     this.remember(rest);
     const changed = new Set((Object.keys(now) as Changed[]).filter((key) => now[key] !== before[key]));
     if (changed.size) for (const heard of [...this.listeners]) heard(changed);
@@ -115,7 +119,7 @@ export class ChoiceStore {
 export function deployQuery(c: Choices, extra?: URLSearchParams) {
   const query = new URLSearchParams({ map: c.field.id });
   if (c.mode !== "default") query.set("mode", c.mode);
-  if (c.size !== c.field.size && c.mode !== "mission") query.set("teamSize", String(c.size));
+  if (c.size !== sizeIn(c.field, c.mode) && c.mode !== "mission") query.set("teamSize", String(c.size));
   // Settings an address can carry through the website to the battle.
   for (const key of ["quality", "view", "tanks", "rain"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
   query.set("play", "1");

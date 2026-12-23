@@ -454,6 +454,9 @@ const gallipoli = onceWork(function* () {
     // crest; ANZAC follows up behind each line it takes.
     offensive: {
       attacker: "blue",
+      // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
+      // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
+      teamSize: 40,
       // August 1915 in order: the foothills, Lone Pine and Quinn's Post as the
       // diversion, the Nek and Baby 700, then the summit. The fight swings
       // south and centre, then north, then up.
