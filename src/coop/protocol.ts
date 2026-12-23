@@ -108,7 +108,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // Offensive, Ypres' reared tank and church gable, and the shell hole behind the tank.
 // 59: OffensiveState.lanes, Soldier.deployAt "lane:<n>" and the "retaken" event.
 // 60: the Spring Offensive's covered ways and posts, ground both ends walk on.
-export const coopProtocol = 60;
+// 61: Nimy's lanes and its two moored barges.
+export const coopProtocol = 61;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
