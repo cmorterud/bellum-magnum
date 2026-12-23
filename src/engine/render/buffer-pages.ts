@@ -40,6 +40,8 @@ const slots = new WeakMap<pc.Mesh, Slot>(),
 
 /** Whether these buffers hold many meshes, each a stretch. */
 export const isShared = (buffer: pc.VertexBuffer) => shared.has(buffer);
+/** For meshes that share a buffer from the start (mesh-cells.ts). */
+export const share = (buffer: pc.VertexBuffer) => void shared.add(buffer);
 /** Where a mesh's corners lie in its vertex buffer. */
 export const cornersOf = (mesh: pc.Mesh): Span => slots.get(mesh)?.vertices ?? { from: 0, size: mesh.vertexBuffer.numVertices };
 
