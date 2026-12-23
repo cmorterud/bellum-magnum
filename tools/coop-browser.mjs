@@ -465,44 +465,54 @@ try {
       };
       requestAnimationFrame(look);
     })()`);
-  await Promise.all([watchHands(first), watchHands(second)]);
-  await press(first, "KeyH");
-  let drawn;
-  try {
-    await waitFor(
-      "the raised fist in first person and on the teammate, with a pulsing marker",
-      async () => {
-        const [host, guest] = await Promise.all([first, second].map((browser) => browser.evaluate("window.mostGesture")));
-        drawn = { host, guest };
-        return (
-          guest.marker &&
-          host.firstPerson - beforeSalute.gestureHands.firstPerson > 0.22 &&
-          guest.teammate - watchingSalute.gestureHands.teammate > 0.25
-        );
-      },
-      3_000,
-    );
-  } catch (error) {
-    const { salutes, tick, players } = await state(first);
-    console.error(
-      "Salute",
-      JSON.stringify({
-        drawn,
-        before: beforeSalute.gestureHands,
-        watching: watchingSalute.gestureHands,
-        salutes,
-        tick,
-        player: players[0],
-      }),
-    );
-    throw error;
-  } finally {
-    await Promise.all([first, second].map((browser) => browser.evaluate("window.mostGesture = undefined")));
+  // A busy runner can draw under five pictures a second (2026-12-23: 14 in 3 s),
+  // and then none may fall on the fist at its height. The room lets the seat
+  // call again after four seconds, so a watch with so few pictures is repeated.
+  let calls = 0;
+  for (;;) {
+    let drawn;
+    await Promise.all([watchHands(first), watchHands(second)]);
+    await press(first, "KeyH");
+    calls++;
+    try {
+      await waitFor(
+        "the raised fist in first person and on the teammate, with a pulsing marker",
+        async () => {
+          const [host, guest] = await Promise.all([first, second].map((browser) => browser.evaluate("window.mostGesture")));
+          drawn = { host, guest };
+          return (
+            guest.marker &&
+            host.firstPerson - beforeSalute.gestureHands.firstPerson > 0.22 &&
+            guest.teammate - watchingSalute.gestureHands.teammate > 0.25
+          );
+        },
+        3_000,
+      );
+      break;
+    } catch (error) {
+      const { salutes, tick, players } = await state(first);
+      console.error(
+        "Salute",
+        JSON.stringify({
+          drawn,
+          before: beforeSalute.gestureHands,
+          watching: watchingSalute.gestureHands,
+          salutes,
+          tick,
+          player: players[0],
+        }),
+      );
+      const few = Math.min(drawn?.host?.frames ?? 0, drawn?.guest?.frames ?? 0) < 45;
+      if (!few || calls >= 3 || !/Timed out/.test(String(error))) throw error;
+      await waitFor("the seat to be allowed another call", async () => (await state(first)).tick >= salutes[0] + 125, 15_000);
+    } finally {
+      await Promise.all([first, second].map((browser) => browser.evaluate("window.mostGesture = undefined")));
+    }
   }
   assert.equal(await text(second, "#coop-salute"), "Teammate · Hold the line!");
   await waitFor(
-    "the callout to play once in both seats",
-    async () => (await state(first)).coopVoicesPlayed === 1 && (await state(second)).coopVoicesPlayed === 1,
+    "each callout to play once in both seats",
+    async () => (await state(first)).coopVoicesPlayed === calls && (await state(second)).coopVoicesPlayed === calls,
     3_000,
   );
   await press(second, "KeyH");
@@ -511,8 +521,8 @@ try {
     async () =>
       (await text(first, "#coop-salute")) === "Together · Hold the line!" &&
       (await text(second, "#coop-salute")) === "Together · Hold the line!" &&
-      (await state(first)).coopVoicesPlayed === 2 &&
-      (await state(second)).coopVoicesPlayed === 2,
+      (await state(first)).coopVoicesPlayed === calls + 1 &&
+      (await state(second)).coopVoicesPlayed === calls + 1,
     3_000,
   );
 
@@ -538,7 +548,7 @@ try {
     8_000,
   );
   assert.equal(resumed.players[1].loadout, "marksman");
-  assert.equal(resumed.coopVoicesPlayed, 2);
+  assert.equal(resumed.coopVoicesPlayed, calls + 1);
   // Back the way the first walk came: that ground is known to be clear, where
   // forward may now be a trench wall (Ypres spawns in the reserve trench).
   await key(second, "KeyS");

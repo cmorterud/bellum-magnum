@@ -45,7 +45,18 @@ export interface DebrisSpawn {
   litter?: number;
 }
 
-export type DebrisChip = Debris & { tint: 0 | 1; litter: number; restedAt: number };
+export type DebrisChip = Debris & {
+  tint: 0 | 1;
+  // Its kind and which of the kind's two colours, "earth:0" (src/debris-view.ts).
+  shade: string;
+  litter: number;
+  restedAt: number;
+  // Where it lies, as the view wrote it: a fallen piece is worked out once,
+  // not again for every frame in which some other piece moves.
+  lying?: Float32Array;
+};
+
+export const debrisShade = (p: Pick<DebrisChip, "kind" | "tint">) => `${p.kind}:${p.tint}`;
 
 export class DebrisField {
   pieces: DebrisChip[] = [];
@@ -78,6 +89,7 @@ export class DebrisField {
         }
       }
       piece.tint = (i % 2) as 0 | 1;
+      piece.shade = debrisShade(piece);
       piece.litter = options.litter ?? debrisRules.litter;
       piece.restedAt = -1;
       this.pieces.push(piece);
@@ -113,6 +125,7 @@ export class DebrisField {
         if (p.at.y > floor + 0.03) {
           p.resting = false;
           p.restedAt = -1;
+          p.lying = undefined;
           changed = true;
         }
       }

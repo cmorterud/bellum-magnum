@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Mat4, Vec3 } from "playcanvas";
-import { DebrisField, debrisRules } from "./debris-field";
-import { DebrisInstances, debrisInstanceBytes, debrisShade } from "./debris-view";
+import { DebrisField, debrisRules, debrisShade } from "./debris-field";
+import { DebrisInstances, debrisInstanceBytes } from "./debris-view";
 import { WeaponFx } from "./weapon-fx";
 import { impactStyles } from "./impact-surface";
 
@@ -104,4 +104,23 @@ it("puffs a strike in the struck surface's colour, back toward the shooter, spar
   fx.impact({ x: 0, y: 1, z: 0 }, "metal", { x: 0, y: 0, z: 5 }, 2);
   expect(fx.flashes).toHaveLength(1);
   expect(fx.stats.impacts).toBe(2);
+});
+
+it("draws a piece that lies still from where it lay, and works it out again once it moves", () => {
+  const field = new DebrisField(60),
+    kept = new DebrisInstances(60),
+    fresh = new DebrisInstances(60);
+  let depth = 0,
+    lying = 0;
+  // Pieces fall, lie, drop into a crater dug under them, and fade away.
+  for (let i = 0; i < 1500; i++) {
+    if (i % 300 === 0) field.spawn({ x: i / 300, y: 2, z: 0 }, i % 600 ? "wood" : "earth", 12, i, { litter: 20 });
+    if (i === 700) depth = 1;
+    field.advance(1 / 30, () => -depth, depth);
+    const count = kept.write(field.pieces);
+    expect(fresh.write(field.pieces.map((p) => ({ ...p, lying: undefined })))).toBe(count);
+    expect(kept.data.slice(0, count * 16)).toEqual(fresh.data.slice(0, count * 16));
+    lying += field.pieces.filter((p) => p.lying).length;
+  }
+  expect(lying).toBeGreaterThan(5000);
 });
