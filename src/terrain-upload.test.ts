@@ -55,9 +55,11 @@ test("terrain colliders change immediately while coalesced uploads reuse the blo
   r.visualWork.flush();
   expect(r.terrainBlocks.flush()).toBe(1);
   expect(block.entity.render.meshInstances[0]).toBe(instance);
-  const current: number[] = [];
+  const current: number[] = [],
+    corners = terrainGeometry(g.map, key).positions;
   block.mesh.getPositions(current);
-  expect(current).toEqual(terrainGeometry(g.map, key).positions.map(Math.fround));
+  // The crater is cut finer, so the block has room to spare now.
+  expect(current.slice(0, corners.length)).toEqual(corners.map(Math.fround));
   const buffer = block.mesh.vertexBuffer,
     index = block.mesh.indexBuffer[0];
   r.rebuildTerrainPatch(key, true);

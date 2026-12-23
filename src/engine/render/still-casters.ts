@@ -18,8 +18,10 @@ export const stillCasterRules = {
 };
 
 export type StillShape = {
-  /** World-space corners and triangles, and the box round them. */
-  set(positions: Float32Array, indices: ArrayLike<number>, box: pc.BoundingBox): void;
+  /** World-space corners and triangles, and the box round them. Room for more triangles: only the first `count` indices count. */
+  set(positions: Float32Array, indices: ArrayLike<number>, box: pc.BoundingBox, count?: number): void;
+  /** Some corners at new places, from corner `first` on, and the box now round them all. */
+  move(first: number, positions: Float32Array, box: pc.BoundingBox): void;
   /** Other triangles of the same corners: at most as many as before. */
   trim(indices: ArrayLike<number>, count: number): void;
   remove(): void;
@@ -59,16 +61,16 @@ export class StillCasters {
       slot = undefined;
     };
     return {
-      set: (positions, indices, box) => {
+      set: (positions, indices, box, count = indices.length) => {
         const vertices = positions.length / 3;
         if (slot && (slot.vertices.size !== vertices || slot.indices.size !== indices.length)) drop();
         if (!vertices || !indices.length) return drop();
         slot ??= this.room(look, vertices, indices.length);
-        const { page } = slot;
-        page.corners.set(positions, slot.vertices.from * 3);
-        page.instance.mesh!.vertexBuffer.unlock(slot.vertices.from * 12, vertices * 12);
-        slot.box.copy(box);
-        write(slot, indices, indices.length);
+        place(slot, 0, positions, box);
+        write(slot, indices, count);
+      },
+      move: (first, positions, box) => {
+        if (slot) place(slot, first, positions, box);
       },
       trim: (indices, count) => {
         if (slot) write(slot, indices, Math.min(count, slot.indices.size));
@@ -151,6 +153,13 @@ export class StillCasters {
     this.pages.push(page);
     return page;
   }
+}
+
+function place({ page, vertices, box }: Slot, first: number, positions: Float32Array, now: pc.BoundingBox) {
+  const at = vertices.from + first;
+  page.corners.set(positions, at * 3);
+  page.instance.mesh!.vertexBuffer.unlock(at * 12, positions.length * 4);
+  box.copy(now);
 }
 
 function write(slot: Slot, indices: ArrayLike<number>, count: number) {

@@ -1,15 +1,8 @@
-import { describe, expect, it } from "vitest";
 import * as pc from "playcanvas";
-import { boxesGeometry, mergeTerrainPatches, terrainBlockKey, type TerrainPatchArrays } from "./terrain-blocks";
-
-const patch = (offset: number, vertices: number): TerrainPatchArrays => ({
-  positions: Array.from({ length: vertices * 3 }, (_, i) => offset + i),
-  normals: Array.from({ length: vertices * 3 }, () => 1),
-  uvs: Array.from({ length: vertices * 2 }, (_, i) => i),
-  tangents: Array.from({ length: vertices * 4 }, () => 0.5),
-  colors: Array.from({ length: vertices * 4 }, () => 0.25),
-  indices: [0, 1, 2],
-});
+import { describe, expect, it, vi } from "vitest";
+import { StillCasters } from "./still-casters";
+import { cameraOver, drawnBy, multiDrawDevice, stillCasters } from "./still-casters.fixture";
+import { boxesGeometry, terrainBlockKey, TerrainBlocks, type TerrainPatchArrays } from "./terrain-blocks";
 
 describe("terrain blocks", () => {
   it("groups 4 x 4 patches per block, negative keys included", () => {
@@ -19,33 +12,131 @@ describe("terrain blocks", () => {
     expect(terrainBlockKey("-4,-5")).toBe("-1,-2");
     expect(terrainBlockKey("-1,0")).toBe("-1,0");
   });
-  it("merges patches with offset indices, in key order", () => {
-    const parts = new Map([
-      ["1,0", patch(100, 3)],
-      ["0,0", patch(0, 4)],
-    ]);
-    const merged = mergeTerrainPatches(parts);
-    expect(merged.vertices).toBe(7);
-    expect([...merged.indices]).toEqual([0, 1, 2, 4, 5, 6]);
-    expect(merged.positions[0]).toBe(0);
-    expect(merged.positions[12]).toBe(100);
-    expect(merged.tangents?.length).toBe(28);
-    expect(merged.indices).toBeInstanceOf(Uint16Array);
+});
+
+// A patch as `quads` separate quads, every number of it its own.
+let serial = 0;
+const patch = (quads: number, tangents = true): TerrainPatchArrays => {
+  const numbers = (n: number) => Float32Array.from({ length: n }, () => ++serial);
+  return {
+    positions: numbers(quads * 12),
+    normals: numbers(quads * 12),
+    uvs: numbers(quads * 8),
+    tangents: tangents ? numbers(quads * 16) : undefined,
+    colors: numbers(quads * 16),
+    indices: Array.from({ length: quads * 6 }, (_, i) => Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6]),
+  };
+};
+function ground() {
+  const device = multiDrawDevice(),
+    scene = new pc.Scene(device),
+    layer = new pc.Layer({ id: pc.LAYERID_WORLD });
+  scene.layers = new pc.LayerComposition();
+  scene.layers.pushOpaque(layer);
+  const material = new pc.StandardMaterial(),
+    casters = new StillCasters({ graphicsDevice: device, scene } as unknown as pc.AppBase),
+    entity = (name: string) => {
+      const e = new pc.Entity(name);
+      e.addComponent = ((_: string, options: object) => Object.assign(e, { render: { layers: [pc.LAYERID_WORLD], ...options } })) as never;
+      return e;
+    };
+  return { layer, blocks: new TerrainBlocks(device, entity, () => material, casters) };
+}
+const blockOf = (blocks: TerrainBlocks) => blocks.blockOf("0,0")!;
+// Every corner drawn, triangle by triangle, with all that is known of it.
+function drawn(blocks: TerrainBlocks) {
+  const { mesh } = blockOf(blocks),
+    buffer = mesh.vertexBuffer,
+    index = mesh.indexBuffer[0]!,
+    memory = index.lock() as ArrayBuffer,
+    indices = index.format === pc.INDEXFORMAT_UINT32 ? new Uint32Array(memory) : new Uint16Array(memory),
+    all = [...buffer.format.elements].map(({ offset, numComponents }) => ({
+      size: numComponents,
+      data: new Float32Array(buffer.lock() as ArrayBuffer, offset, buffer.numVertices * numComponents),
+    }));
+  return [...indices.subarray(0, mesh.primitive[0].count)].map((v) =>
+    all.flatMap(({ size, data }) => [...data.subarray(v * size, (v + 1) * size)]),
+  );
+}
+const cast = (layer: pc.Layer) => stillCasters(layer).flatMap((c) => drawnBy(c, cameraOver(Infinity)).corners);
+
+describe("a block of ground", () => {
+  it("draws its patches in key order, whatever order they came in", () => {
+    const { blocks } = ground(),
+      a = patch(1),
+      b = patch(2);
+    blocks.set("1,0", b);
+    blocks.set("0,0", a);
+    expect(blocks.flush()).toBe(1);
+    const corners = drawn(blocks);
+    expect(corners).toHaveLength(18);
+    expect(corners[0].slice(0, 3)).toEqual(Array.from(a.positions).slice(0, 3));
+    expect(corners[6].slice(0, 3)).toEqual(Array.from(b.positions).slice(0, 3));
   });
-  it("leaves tangents out when a patch has none", () => {
-    const flat = { ...patch(0, 3), tangents: undefined };
-    expect(
-      mergeTerrainPatches(
-        new Map([
-          ["0,0", flat],
-          ["1,0", patch(0, 3)],
-        ]),
-      ).tangents,
-    ).toBeUndefined();
+
+  it("does nothing when a patch comes back unchanged", () => {
+    const { blocks } = ground(),
+      a = patch(3);
+    blocks.set("0,0", a);
+    blocks.flush();
+    blocks.set("0,0", { ...a, positions: Float32Array.from(a.positions), indices: [...(a.indices as number[])] });
+    expect(blocks.flush()).toBe(0);
   });
-  it("switches to 32-bit indices past 65,535 vertices", () => {
-    const merged = mergeTerrainPatches(new Map([["0,0", patch(0, 70000)]]));
-    expect(merged.indices).toBeInstanceOf(Uint32Array);
+
+  it("sends only the patch that changed", () => {
+    const { blocks } = ground();
+    for (let i = 0; i < 4; i++) blocks.set(`${i},0`, patch(10));
+    blocks.flush();
+    const { mesh } = blockOf(blocks),
+      buffer = mesh.vertexBuffer,
+      vertices = vi.spyOn(buffer, "unlock"),
+      indices = vi.spyOn(mesh.indexBuffer[0]!, "unlock");
+    blocks.set("2,0", patch(10));
+    blocks.flush();
+    expect(vertices.mock.calls.reduce((sum, [, bytes]) => sum + bytes!, 0)).toBe(buffer.numBytes / 4);
+    expect(indices).not.toHaveBeenCalled();
+    expect(mesh.vertexBuffer).toBe(buffer);
+  });
+
+  it("draws and casts the same through many changes as a block made fresh", () => {
+    const { blocks, layer } = ground(),
+      now = new Map<string, TerrainPatchArrays>();
+    let random = 7;
+    const next = (n: number) => (random = (random * 16807) % 2147483647) % n;
+    let kept = 0,
+      buffer: unknown;
+    for (let turn = 0; turn < 80; turn++) {
+      for (let i = next(3); i >= 0; i--) {
+        const key = `${next(4)},${next(4)}`,
+          before = now.get(key);
+        // Cut finer, or the same cut at new heights. Now and then one without tangents.
+        now.set(key, patch(before && next(2) ? before.indices.length / 6 : 1 + next(60), turn < 60 || next(4) > 0));
+        blocks.set(key, now.get(key)!);
+      }
+      blocks.flush();
+      const { mesh } = blockOf(blocks);
+      if (mesh.vertexBuffer === buffer) kept++;
+      buffer = mesh.vertexBuffer;
+      if (turn % 8 && turn < 60) continue;
+      const fresh = ground();
+      for (const [key, arrays] of now) fresh.blocks.set(key, arrays);
+      fresh.blocks.flush();
+      expect(drawn(blocks)).toEqual(drawn(fresh.blocks));
+      expect(cast(layer)).toEqual(cast(fresh.layer));
+      expect(cast(layer)).toHaveLength(mesh.primitive[0].count);
+      expect(mesh.aabb.center).toEqual(blockOf(fresh.blocks).mesh.aabb.center);
+      expect(mesh.aabb.halfExtents).toEqual(blockOf(fresh.blocks).mesh.aabb.halfExtents);
+    }
+    // Most changes find room.
+    expect(kept).toBeGreaterThan(40);
+  });
+
+  it("counts past 65,535 corners", () => {
+    const { blocks } = ground();
+    blocks.set("0,0", patch(17000));
+    blocks.flush();
+    expect(blockOf(blocks).mesh.indexBuffer[0]!.format).toBe(pc.INDEXFORMAT_UINT32);
+    expect(drawn(blocks).at(-1)!.slice(0, 1)).toEqual([[...blockOf(blocks).parts.get("0,0")!.positions].at(-3)]);
   });
 });
 
