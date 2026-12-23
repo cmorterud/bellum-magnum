@@ -52,6 +52,7 @@
 //                      stops if Chrome falls back to a software GPU
 //   CHROME_PATH=...    another Chrome or Chromium
 // To find the commit that slowed a scenario: npm run profile:bisect -- --good <rev>
+import { busyBetween, busyLine, look, spoilsAt } from "./other-programs.mjs";
 import { createServer } from "node:http";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtemp, readFile, writeFile, mkdir, rm, stat } from "node:fs/promises";
@@ -734,6 +735,7 @@ async function run(s) {
   }
   await evaluate(`window.__profileLong={tasks:[],frames:[]};window.sectorProfile.start()`);
   if (traceSeconds > 0) await startTrace();
+  const programsBefore = await look();
   const clickAt = Date.now();
   await evaluate(`window.sectorProfile.mark('begin');document.querySelector('#primary').click()`);
   let traceGz;
@@ -744,6 +746,15 @@ async function run(s) {
   }
   const left = seconds * 1000 - (Date.now() - clickAt);
   if (left > 0) await delay(left);
+  const programsAfter = await look();
+  const otherPrograms =
+    programsBefore && programsAfter
+      ? busyBetween(programsBefore.programs, programsAfter.programs, (programsAfter.at - programsBefore.at) / 1000, [
+          process.pid,
+          chrome.pid ?? process.pid,
+        ])
+      : null;
+  if (otherPrograms && otherPrograms.percent >= spoilsAt) log(`${s.key}: ${busyLine(otherPrograms).replaceAll("**", "")}`);
   const scene = await evaluate("window.sectorProfile.started()?window.sectorProfile.scene():null");
   // One frame's draws and triangles by what draws them (src/engine/render/draw-breakdown.ts).
   const breakdown = await evaluate("window.sectorProfile.breakdown?.()").catch(() => null);
@@ -798,6 +809,7 @@ async function run(s) {
   const result = {
     key: s.key,
     base: s.base,
+    otherPrograms,
     variant: s.variant,
     map: s.map,
     teamSize: scene ? Math.round(scene.soldiers / 2) : s.teamSize,
@@ -889,6 +901,7 @@ function markdown(results, before) {
       `| ${r.key} | ${fmt(a.fps)} | ${d(a.frameMs)} | ${fmt(a.uneven)}% | ${fmt(a.over16_7ms)}% | ${fmt(a.over33_3ms)}% | ${a.gpuMs ? `${a.gpuMs.p50} / ${a.gpuMs.p95}` : "–"} | ${fmt(a.drawCalls?.mean)} (${fmt(a.drawCalls?.max)}) | ${a.triangles ? Math.round(a.triangles.mean / 1000) + "k" : "–"} | ${(r.load.beginReadyMs / 1000).toFixed(1)} s | ${r.limiter} |`,
     );
   }
+  for (const r of results) if (r.otherPrograms) L.push("", `${r.key}: ${busyLine(r.otherPrograms)}`);
   if (before) {
     L.push(
       "",
