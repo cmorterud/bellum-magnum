@@ -98,6 +98,8 @@ export class FirePrediction {
       periscopeRaised(p)
     )
       return false;
+    // In an aeroplane his gun answers on the whole tick only (Game.halfStep).
+    if (p.aloft && !Number.isInteger(serverTick)) return false;
     if (serverTick < p.staggerUntil || serverTick < p.throwUntil || serverTick < p.nextShot) return false;
     if (changingStance(p, serverTick) || switchPose(p, serverTick).active) return false;
     if (canOverheat(p.weapon) && !barrelReady(p.barrel)) return false;

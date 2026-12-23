@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { WorldCollision } from "../collision-world";
 import { idle, type Command } from "../command";
+import { coopSetup } from "../coop/protocol";
+import { CoopRoom } from "../coop/room";
 import { aerodrome, landHeight } from "../flight/land";
-import { fly, handling, type Flying } from "../flight/model";
+import { fly, handling, toward, type Flying } from "../flight/model";
+import { aboard, gunnerEye, ringMuzzle } from "../flight/ring-gun";
 import { flandersSkyMap } from "../flight-map";
 import type { Difficulty } from "../sim-types";
 import { Game } from "../simulation";
-import { bombFall, crewBySelf } from "./dawn-patrol";
+import { bombFall, crewBySelf, lead, patrolRules } from "./dawn-patrol";
 import "./all";
 import { missionMap } from "./scripts";
 
@@ -156,5 +159,62 @@ describe("Dawn Patrol", () => {
     seatsOf(g).spares = 0;
     wreck();
     expect(g.mission!.result).toBe("failed");
+  });
+});
+
+describe("the rear gun", () => {
+  // A scout sits behind her while the second player, whose screen is `lag` ticks
+  // late, keeps the sight on where he sees it. A picture of the pilot kept for
+  // that lag used to stand right behind the seat and stop every round, and those
+  // going up were dropped at the height where a ground battle has no more use for them.
+  const shootAt = (lag: number) => {
+    const setup = { ...coopSetup("flanders-sky", false, false), mode: "mission" as const },
+      room = new CoopRoom(["rifleman", "marksman"], 907, setup, field, 0, 0.5),
+      g = room.game,
+      seen: { own: ReturnType<typeof own>; scout: { x: number; y: number; z: number; vx: number; vy: number; vz: number } }[] = [];
+    let now = 0,
+      shots = 0,
+      hits = 0,
+      astray = 0,
+      behind = 0;
+    for (let i = 1; i < 2 * 1000; i++) {
+      const she = own(g),
+        a = seatsOf(g);
+      a.hp = 100;
+      if (g.tick < 600) behind = she.yaw;
+      const at = { x: she.x - Math.sin(behind) * 110, y: she.y + 12, z: she.z + Math.cos(behind) * 110 };
+      let scout = g.mission!.planes!.find((p) => p.id === 90);
+      if (g.tick >= 600 && !scout)
+        g.mission!.planes!.push((scout = { ...structuredClone(she), id: 90, side: "theirs", kind: "albatros", hp: 1000 }));
+      if (scout) {
+        if (g.tick > 620) hits += Math.round((1000 - (scout.hp ?? 0)) / patrolRules.lewis.damage);
+        Object.assign(scout, at, { yaw: she.yaw, vx: she.vx, vy: she.vy, vz: she.vz, hp: 1000 });
+      }
+      seen.push({ own: structuredClone(she), scout: { ...at, vx: she.vx, vy: she.vy, vz: she.vz } });
+      const then = seen[Math.max(0, seen.length - 1 - lag * 2)],
+        eye = aboard(then.own, gunnerEye(then.own, { yaw: then.own.yaw + Math.PI, pitch: 0 })),
+        from = { x: then.own.x + eye.x, y: then.own.y + eye.y, z: then.own.z + eye.z },
+        way = toward(from, lead(from, then.own, then.scout));
+      const flies = { ...byItself(g, a.pilot), fire: false },
+        guns = { ...idle(), yaw: way.yaw, pitch: way.pitch, firstPerson: true, fire: g.tick > 620 };
+      room.input(a.pilot, { type: "input", sequence: i, command: flies, view: g.tick }, now);
+      room.input(a.gunner, { type: "input", sequence: i, command: guns, view: Math.max(0, g.tick - lag) }, now);
+      room.step((now += 1000 / 60));
+      for (const e of room.takeEvents()) {
+        if (e.type !== "fire" || e.actor !== a.gunner) continue;
+        shots++;
+        const now = own(g),
+          muzzle = ringMuzzle(now, way).from;
+        astray = Math.max(astray, Math.hypot(e.from.x - now.x - muzzle.x, e.from.y - now.y - muzzle.y, e.from.z - now.z - muzzle.z));
+      }
+    }
+    return { shots, hits, astray };
+  };
+  it.each([0, 5])("hits what the gunner's sight is on, %i ticks behind the room", (lag) => {
+    const { shots, hits, astray } = shootAt(lag);
+    expect(shots).toBeGreaterThan(50);
+    expect(hits / shots).toBeGreaterThan(0.9);
+    // Every round leaves the barrel.
+    expect(astray).toBeLessThan(0.3);
   });
 });

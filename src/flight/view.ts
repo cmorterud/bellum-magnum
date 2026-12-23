@@ -6,12 +6,32 @@ import * as pc from "playcanvas";
 import type { BattleFxCore as BattleFx } from "../battle-fx";
 import { FxQuads } from "../engine/render/fx-quads";
 import type { V3 } from "../engine/vec";
+import { patrolRules } from "../missions/dawn-patrol";
 import type { AirState, MissionState, Plane } from "../missions/types";
 import type { Event } from "../sim-types";
 import { puffPixels } from "../zeppelin-raid-view";
-import { airman, balloonBody, brisfit, brisfitBody, brisfitElevator, brisfitRudder, propeller, ringGun, scoutBody } from "./aircraft";
+import { poseMounted, type MountedParts } from "../render/mounted-gun";
+import {
+  airman,
+  balloonBody,
+  brisfit,
+  brisfitBody,
+  brisfitElevator,
+  brisfitRudder,
+  gunFlash,
+  propeller,
+  ringDrum,
+  ringFeet,
+  ringGun,
+  ringGunParts,
+  ringHandle,
+  ringLeg,
+  ringMount,
+  scoutBody,
+} from "./aircraft";
 import { aerodrome, frontAt, landHeight, landSize, railhead, scatter, trainCars, villages } from "./land";
 import { grainPixels, paintLand } from "./land-picture";
+import { gunnerEye, ringGunRules } from "./ring-gun";
 import { bomb, scenery, wagon } from "./scenery";
 import { Shape, tint } from "./shape";
 
@@ -24,7 +44,8 @@ export interface Pose extends V3 {
 }
 /** Where a machine is at `tick`, carried on from when it was last flown a step. */
 export function poseAt(p: Plane, tick: number): Pose {
-  const late = Math.max(-1, Math.min(6, tick - p.at));
+  // Co-op draws between copies two ticks apart, or more when one is late.
+  const late = Math.max(-6, Math.min(6, tick - p.at));
   return {
     x: p.x + p.vx * late,
     y: p.y + p.vy * late,
@@ -36,7 +57,10 @@ export function poseAt(p: Plane, tick: number): Pose {
 }
 const axis = { x: new pc.Vec3(1, 0, 0), y: new pc.Vec3(0, 1, 0), z: new pc.Vec3(0, 0, 1) };
 const q1 = new pc.Quat(),
-  q2 = new pc.Quat();
+  q2 = new pc.Quat(),
+  q3 = new pc.Quat(),
+  at1 = new pc.Vec3(),
+  at2 = new pc.Vec3();
 export function attitude(p: { yaw: number; pitch: number; roll: number }, out = new pc.Quat()) {
   out.setFromAxisAngle(axis.y, -p.yaw * deg);
   out.mul(q1.setFromAxisAngle(axis.x, p.pitch * deg));
@@ -69,6 +93,15 @@ export class FlightView {
   private pilot!: pc.Entity;
   private gunner!: pc.Entity;
   private gun!: pc.Entity;
+  private mount!: pc.Entity;
+  private legs: pc.Entity[] = [];
+  private flash!: pc.Entity;
+  private noseFlash!: pc.Entity;
+  private lewis!: MountedParts;
+  private manned = false;
+  // Rounds the rear gun has fired since it was last drawn, and the player's own on their way.
+  private fired = 0;
+  private tracers: { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number }[] = [];
   private hands: pc.Entity[] = [];
   private quads = new FxQuads(900, 1, 1);
   private cloudMesh!: pc.Mesh;
@@ -368,7 +401,7 @@ export class FlightView {
       m.elevator = hinge("elevator", brisfitElevator, brisfit.elevator);
       this.pilot = hinge("pilot", () => airman(), brisfit.pilotEye);
       this.gunner = hinge("observer", () => airman(true), brisfit.gunnerEye);
-      this.gun = hinge("ring gun", ringGun, brisfit.ring);
+      this.buildGun(hinge);
       this.hands = brisfit.dials.map((d) =>
         hinge(
           "dial hand",
@@ -386,6 +419,56 @@ export class FlightView {
     }
     this.machines.set(p.id, m);
     return m;
+  }
+  private buildGun(hinge: (name: string, make: () => Shape, o: V3) => pc.Entity) {
+    this.gun = hinge("ring gun", ringGun, brisfit.ring);
+    this.mount = hinge("gun ring", ringMount, brisfit.ring);
+    this.legs = ringFeet.map(() => hinge("gun bow", ringLeg, brisfit.ring));
+    const part = (name: string, make: () => Shape, at: readonly [number, number, number]) => {
+      const e = this.place(name, this.shape(name, make), this.gun);
+      e.setLocalPosition(...at);
+      return e;
+    };
+    const drum = part("drum", ringDrum, ringGunParts.drum),
+      handle = part("cocking handle", ringHandle, ringGunParts.handle);
+    this.lewis = {
+      style: "pan",
+      frame: this.gun,
+      feed: drum,
+      feedAt: new pc.Vec3(...ringGunParts.drum),
+      crank: { joint: handle, at: new pc.Vec3(...ringGunParts.handle), knob: [0.045, 0, 0], turn: 0, draw: 0.1 },
+      grips: ringGunParts.grips,
+      upright: true,
+    };
+    const m = new pc.StandardMaterial();
+    this.materials.push(m);
+    m.diffuse = new pc.Color(0, 0, 0);
+    m.emissive = new pc.Color(1, 1, 1);
+    m.emissiveVertexColor = true;
+    m.emissiveIntensity = 3;
+    m.useLighting = false;
+    m.useFog = false;
+    m.blendType = pc.BLEND_ADDITIVEALPHA;
+    m.depthWrite = false;
+    m.cull = pc.CULLFACE_NONE;
+    m.update();
+    const flash = (parent: pc.Entity) => {
+      const e = this.place("gun flash", this.shape("gun flash", gunFlash), parent, false, m);
+      e.enabled = false;
+      return e;
+    };
+    this.flash = flash(this.gun);
+    this.flash.setLocalPosition(0, 0.012, -ringGunRules.muzzle);
+    this.noseFlash = flash(this.gun.parent as pc.Entity);
+    this.noseFlash.setLocalPosition(0, 0.45, -2.75);
+  }
+  /** The rear gun has fired: seen at the trigger in co-op, before the room has answered (src/coop/fire-prediction.ts). */
+  shot() {
+    this.fired++;
+  }
+  /** The rear gun and what his hands work on it, while the player at this screen has it. */
+  get rearGun(): MountedParts | undefined {
+    return this.manned ? this.lewis : undefined;
   }
   private blurred?: pc.StandardMaterial;
   private blurMaterial() {
@@ -416,7 +499,7 @@ export class FlightView {
     if (!own || !a) return false;
     const pose = poseAt(own, tick),
       flies = id === a.pilot,
-      seat = flies ? brisfit.pilotEye : brisfit.gunnerEye;
+      seat = flies ? brisfit.pilotEye : gunnerEye(pose, look);
     attitude(pose, this.turn);
     const s = this.sway;
     if (this.chase && flies) {
@@ -444,8 +527,23 @@ export class FlightView {
   }
 
   draw(o: {
+    /** The tick the state is of: what is drawn may be a little before it. */
+    now: number;
+    /** 0..1 through a change of drum on the rear gun. */
+    drum?: number;
     mission: MissionState | null | undefined;
-    projectiles: readonly { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; bornAt: number }[];
+    projectiles: readonly {
+      id: number;
+      actor: number;
+      weaponId?: string;
+      x: number;
+      y: number;
+      z: number;
+      vx: number;
+      vy: number;
+      vz: number;
+      bornAt: number;
+    }[];
     camera: pc.Entity;
     core: BattleFx;
     tick: number;
@@ -459,24 +557,25 @@ export class FlightView {
       seconds = tick / 30;
     this.drawClouds(o.camera, seconds);
     this.drawFront(core, o.camera.getPosition(), dt);
+    const own = m?.planes?.find((p) => p.side === "ours"),
+      way = { x: (own?.vx ?? 0) * 30, y: (own?.vy ?? 0) * 30, z: (own?.vz ?? 0) * 30 },
+      late = Math.max(-6, Math.min(1, tick - o.now)) / 30;
     for (const b of o.projectiles) {
-      const v = Math.hypot(b.vx, b.vy, b.vz) || 1,
-        late = Math.max(-1, Math.min(1, tick - Math.floor(tick + 0.999))) / 30,
-        at = { x: b.x + b.vx * late, y: b.y + b.vy * late, z: b.z + b.vz * late };
-      const far = Math.hypot(at.x - this.eye.x, at.y - this.eye.y, at.z - this.eye.z);
-      core.streaks.push({
-        ...at,
-        dx: b.vx / v,
-        dy: b.vy / v,
-        dz: b.vz / v,
-        length: Math.min(11, Math.max(0.5, (tick - b.bornAt + 1) * 12)),
-        kind: "tracer",
-        width: 0.035 + far * 0.00075,
-      });
+      const age = tick - b.bornAt;
+      // His own from the rear gun he saw leave the barrel at the trigger: those are drawn below.
+      if (age < 0 || (a && b.actor === o.local && b.actor === a.gunner && b.weaponId !== "Vickers")) continue;
+      this.streak(core, { x: b.x + b.vx * late, y: b.y + b.vy * late, z: b.z + b.vz * late }, b, b.actor >= 0 ? way : undefined, age);
     }
     if (!m || !a) return;
+    this.manned = false;
     this.drawGround(m, a, core, tick, dt);
     for (const p of m.planes ?? []) this.drawPlane(p, m, a, o, tick, dt, seconds);
+    this.fired = 0;
+    this.tracers = this.tracers.filter((q) => tick >= q.at && tick - q.at < 38);
+    for (const q of this.tracers) {
+      const t = (tick - q.at) / 30;
+      this.streak(core, { x: q.x + q.vx * t, y: q.y + q.vy * t, z: q.z + q.vz * t }, q, way, tick - q.at);
+    }
     for (const [id, q] of this.machines)
       if (!m.planes?.some((p) => p.id === id)) {
         if (id === 1) q.root.enabled = false;
@@ -486,11 +585,39 @@ export class FlightView {
         }
       }
   }
+  /** A round on its way. The crew's own go with the machine as well, so they are drawn along the way the crew see them go. */
+  private streak(core: BattleFx, at: V3, b: { vx: number; vy: number; vz: number }, carried: V3 | undefined, age: number) {
+    const x = b.vx - (carried?.x ?? 0),
+      y = b.vy - (carried?.y ?? 0),
+      z = b.vz - (carried?.z ?? 0),
+      v = Math.hypot(x, y, z) || 1,
+      ex = at.x - this.eye.x,
+      ey = at.y - this.eye.y,
+      ez = at.z - this.eye.z,
+      far = Math.hypot(ex, ey, ez),
+      // No longer than the way it has come, or it would reach back behind the muzzle.
+      length = Math.min(11, Math.max(0.5, age * 12)),
+      // How far back along the streak it comes nearest the eye.
+      back = Math.max(0, Math.min(length, (ex * x + ey * y + ez * z) / v)),
+      near = Math.hypot(ex - (x / v) * back, ey - (y / v) * back, ez - (z / v) * back);
+    // A tracer's glow is half a metre across. At the muzzle it would hide the
+    // sights (the flash is what shows there), and past the camera behind her it would fill the screen.
+    if (carried && (far < 6 || near < 1.2)) return;
+    core.streaks.push({
+      ...at,
+      dx: x / v,
+      dy: y / v,
+      dz: z / v,
+      length,
+      kind: "tracer",
+      width: 0.035 + far * 0.00075,
+    });
+  }
   private drawPlane(
     p: Plane,
     m: MissionState,
     a: AirState,
-    o: { local: number; look: { yaw: number; pitch: number }; core: BattleFx; shake: boolean },
+    o: { local: number; look: { yaw: number; pitch: number }; core: BattleFx; shake: boolean; camera: pc.Entity; drum?: number },
     tick: number,
     dt: number,
     seconds: number,
@@ -527,22 +654,10 @@ export class FlightView {
     this.pilot.enabled = !flies || behind;
     this.gunner.enabled = !mans;
     this.racks.forEach((e, i) => (e.enabled = i < a.bombs));
-    // The gun lies along the observer's look, on the side of the ring he has pulled it to.
-    const looks = mans ? o.look : (this.gunnerLook ?? { yaw: pose.yaw + Math.PI, pitch: 0.1 }),
-      rel = looks.yaw - pose.yaw,
-      eye = brisfit.gunnerEye;
-    const n = { x: Math.sin(looks.yaw) * Math.cos(looks.pitch), y: Math.sin(looks.pitch), z: -Math.cos(looks.yaw) * Math.cos(looks.pitch) },
-      // Held well out where he can see over it; drawn in to him for the pilot, who sits just ahead.
-      reach = mans ? 0.86 : 0.48,
-      kick = Math.max(0, 1 - (tick - this.gunnerFired) / 2) * 0.03,
-      world = this.turn.transformVector(new pc.Vec3(eye.x, eye.y, eye.z));
-    this.gun.setPosition(
-      pose.x + world.x + n.x * (reach - kick),
-      pose.y + world.y + n.y * (reach - kick) - 0.215,
-      pose.z + world.z + n.z * (reach - kick),
-    );
-    this.gun.setRotation(attitude({ yaw: looks.yaw, pitch: looks.pitch, roll: pose.roll * 0.55 * Math.cos(rel) }));
-    this.gunner.setLocalEulerAngles(0, -rel * deg, 0);
+    this.drawGun(o, pose, mans, tick, v);
+    const vickers = tick - a.firedAt;
+    this.noseFlash.enabled = vickers >= 0 && vickers < 1;
+    if (this.noseFlash.enabled) this.noseFlash.setLocalEulerAngles(0, 0, (a.firedAt * 47) % 360);
     // His dials: air speed, height, revolutions and petrol.
     const left = m.deadline ? Math.max(0, Math.min(1, (m.deadline - tick) / 24000)) : 1,
       reads = [a.speed / 70, (pose.y - aerodrome.y) / 620, engine + Math.sin(seconds * 31) * 0.01, left];
@@ -554,9 +669,71 @@ export class FlightView {
     this.sway.x = (Math.sin(t * 47) * 0.6 + Math.sin(t * 31.3) * 0.4) * rough * 0.007 * (o.shake ? 1 : 0.2);
     this.sway.y = (Math.sin(t * 58 + 1) * 0.6 + Math.sin(t * 23.7) * 0.4) * rough * 0.011 * (o.shake ? 1 : 0.2);
   }
-  /** Where the man on the gun looks and when he last fired, when he is somebody else. */
+  /** Where the man on the gun looks, when he is somebody else. */
   gunnerLook?: { yaw: number; pitch: number };
-  gunnerFired = -100;
+  private firedAt = -100;
+  // The gun lies along the observer's look, on the side of the ring he has pulled it to.
+  private drawGun(
+    o: { look: { yaw: number; pitch: number }; camera: pc.Entity; drum?: number },
+    pose: Pose,
+    mans: boolean,
+    tick: number,
+    own: V3,
+  ) {
+    const G = ringGunRules,
+      looks = mans ? o.look : (this.gunnerLook ?? { yaw: pose.yaw + Math.PI, pitch: 0.1 }),
+      rel = looks.yaw - pose.yaw;
+    if (this.fired) this.firedAt = tick;
+    if (this.firedAt > tick) this.firedAt = -100;
+    const since = tick - this.firedAt,
+      kick = Math.max(0, 1 - since / 2.5) * 0.028;
+    if (mans) {
+      // Under his own eye, wherever the machine and her shaking have put it.
+      this.gun.setRotation(o.camera.getRotation());
+      this.gun.setPosition(o.camera.getWorldTransform().transformPoint(at1.set(0, -G.below, -(G.reach - kick))));
+    } else {
+      const roll = pose.roll * 0.55 * Math.cos(rel);
+      this.gun.setRotation(attitude({ yaw: looks.yaw, pitch: looks.pitch, roll }, q3));
+      const e = gunnerEye(pose, looks);
+      this.turn.transformVector(at1.set(e.x, e.y, e.z), at1);
+      q3.transformVector(at2.set(0, -G.below, -(G.reach - kick)), at2);
+      this.gun.setPosition(pose.x + at1.x + at2.x, pose.y + at1.y + at2.y, pose.z + at1.z + at2.z);
+    }
+    this.manned = mans;
+    poseMounted(this.lewis, o.drum);
+    this.gunner.setLocalEulerAngles(0, -rel * deg, 0);
+    this.mount.setLocalEulerAngles(0, -rel * deg, 0);
+    // The bow reaches from the ring to the gun, however he holds it.
+    const c = ringGunParts.cradle,
+      cradle = this.gun.getWorldTransform().transformPoint(at1.set(c.x, c.y, c.z)),
+      ring = this.mount.getWorldTransform();
+    this.legs.forEach((leg, i) => {
+      const f = ringFeet[i],
+        foot = ring.transformPoint(at2.set(f.x, f.y, f.z));
+      leg.setPosition(foot);
+      leg.lookAt(cradle);
+      leg.setLocalScale(1, 1, foot.distance(cradle));
+    });
+    this.flash.enabled = since < 0.8;
+    if (this.flash.enabled) this.flash.setLocalEulerAngles(0, 0, (Math.floor(this.firedAt * 2) * 47) % 360);
+    if (!mans) return;
+    // His rounds leave the barrel he sees, across his line of sight at the range the sights are set for.
+    const eye = o.camera.getPosition(),
+      n = o.camera.forward;
+    for (let i = 0; i < this.fired; i++) {
+      const from = this.gun.getWorldTransform().transformPoint(at1.set(0, 0.012, -G.muzzle)),
+        d = at2.set(eye.x + n.x * G.zero - from.x, eye.y + n.y * G.zero - from.y, eye.z + n.z * G.zero - from.z).normalize();
+      this.tracers.push({
+        x: from.x,
+        y: from.y,
+        z: from.z,
+        vx: d.x * patrolRules.muzzle + own.x,
+        vy: d.y * patrolRules.muzzle + own.y,
+        vz: d.z * patrolRules.muzzle + own.z,
+        at: tick,
+      });
+    }
+  }
   private trail(core: BattleFx, at: V3, tail: V3, v: V3, load: number, cough: boolean, dt: number, every: number) {
     this.carry += dt;
     if (this.carry < every) return;

@@ -11,6 +11,7 @@ import type { RenderScene } from "./scene";
 import { drawScopeGlints } from "./effects";
 import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
 import { blendLook } from "../soldier-look";
+import { weaponProfile } from "../weapons";
 import { drawGunnerHands, gunnersEye, gunnersGun } from "./mounted-gun";
 import { SidecarView } from "../sidecar-render";
 import { vehicleMaterial } from "./materials";
@@ -611,7 +612,8 @@ export function draw(
   self.camera.lookAt(pos.x + dir.x * 20, pos.y + dir.y * 20, pos.z + dir.z * 20);
   // In an aeroplane: from his seat in her, wherever she has carried it by now.
   const flight = overview ? undefined : self.flightView,
-    gaze = flight?.mouse ? { yaw: flight.mouse.yaw + p.recoilYaw, pitch: flight.mouse.pitch + p.recoilPitch } : view,
+    // Both guns are the machine's own: their kick never moves the sights (src/missions/dawn-patrol.ts).
+    gaze = flight?.mouse ?? view,
     seated = !!flight?.look(self.camera, g.mission, p.id, gaze, self.drawTick(g, alpha), battleFxSettings.shake);
   // Lying wounded, the view lists to one side; going down, it nods to the
   // ground as the knees give and tips back as he lands.
@@ -733,16 +735,16 @@ export function draw(
   if (flight) {
     for (const q of g.players) if (q.aloft) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
     const man = g.players[g.mission?.air?.gunner ?? -1];
-    if (man) {
-      flight.gunnerLook = man.id === p.id ? gaze : { yaw: man.yaw, pitch: man.pitch };
-      flight.gunnerFired = man.lastShotAt;
-    }
+    if (man) flight.gunnerLook = man.id === p.id ? gaze : { yaw: man.yaw, pitch: man.pitch };
+    const drawn = self.drawTick(g, alpha);
     flight.draw({
+      now: g.tick,
+      drum: man?.reloadAt ? Math.max(0, Math.min(1, 1 - (man.reloadAt - drawn) / weaponProfile(man).reloadTicks)) : undefined,
       mission: g.mission,
       projectiles: g.projectiles,
       camera: self.camera,
       core: self.battle().core,
-      tick: self.drawTick(g, alpha),
+      tick: drawn,
       dt,
       // From outside, both of them are in their seats.
       local: self.reviewCamera || self.filmCamera ? -1 : p.id,
@@ -750,6 +752,9 @@ export function draw(
       shake: battleFxSettings.shake,
     });
     self.camera.camera!.nearClip = 0.08;
+    // The observer's own hands on his gun, now that she has carried it to where it is.
+    const gunnery = p.hp > 0 && flight.rearGun;
+    if (gunnery && self.firstPersonRig) drawGunnerHands(self, self.firstPersonRig, gunnery, dt);
   } else self.drawProjectiles(g, alpha);
   drawScopeGlints(self, g, alpha);
   self.drawGrenades(g, alpha);

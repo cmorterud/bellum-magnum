@@ -8,8 +8,9 @@ import { angleDelta, turnToward } from "../awareness";
 import { idle, type Command } from "../command";
 import type { V3 } from "../engine/vec";
 import { aerodrome, airGuns, airspace, balloonSites, landHeight, onAerodrome, railhead, trainCars } from "../flight/land";
+import { ringMuzzle } from "../flight/ring-gun";
 import { fly, handling, heading, toward, type AeroplaneKind, type Flying } from "../flight/model";
-import type { Soldier } from "../sim-types";
+import type { Projectile, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { weaponProfile } from "../weapons";
 import { onDifficulty, placeAt, sendAway } from "./crew";
@@ -24,7 +25,8 @@ export const patrolRules = {
   reach: 520,
   // The pilot's Vickers, through the propeller.
   vickers: { every: 3, rounds: 600, damage: 7, spread: 0.004 },
-  lewis: { damage: 9, reserve: 1100, kick: 0.45 },
+  // The Lewis on its ring: every round where the sights are, but for the shake of the machine.
+  lewis: { damage: 9, reserve: 1100, spread: 0.005 },
   bombs: 10,
   bombEvery: 14,
   bombReach: 17,
@@ -42,10 +44,11 @@ export const patrolRules = {
   // Scouts that come after the first balloon, and how many are left to fight before the train.
   scouts: { recruit: 1, regular: 2, veteran: 3 },
   // What one round takes, how true they shoot, and how long they stay away between passes.
-  foeRound: { recruit: 1.4, regular: 1.9, veteran: 2.4 },
-  foeSpread: { recruit: 0.034, regular: 0.026, veteran: 0.021 },
+  // Veteran sends more of them, who shoot truer and come back sooner, so a round of theirs takes less.
+  foeRound: { recruit: 1.4, regular: 1.9, veteran: 1.6 },
+  foeSpread: { recruit: 0.034, regular: 0.026, veteran: 0.024 },
   foeRest: { recruit: 9 * 30, regular: 6.5 * 30, veteran: 5 * 30 },
-  gunRound: { recruit: 1, regular: 1.5, veteran: 2 },
+  gunRound: { recruit: 1, regular: 1.5, veteran: 1.2 },
   archie: { recruit: 3 * 30, regular: 2.2 * 30, veteran: 1.6 * 30 },
   // A holed tank costs her this much a second till it is plugged, which takes this long with nobody on the gun.
   leaks: 0.9,
@@ -87,6 +90,35 @@ function struck(b: { x: number; y: number; z: number; vx: number; vy: number; vz
     u = Math.max(-1, Math.min(0, (dx * x + dy * y + dz * z) / l));
   return Math.hypot(dx - x * u, dy - y * u, dz - z * u) < size;
 }
+// ---- What a player's screen showed -------------------------------------------
+// A co-op player aims at machines drawn from a moment ago, out of a machine that
+// has flown on since: seven metres at a fifth of a second. So the mission keeps
+// where they all were for the last half second, and a player's round is judged
+// from where his own machine was on his screen, against the enemy as his screen
+// had them, all the way along its flight (as src/lag-compensation.ts does on the ground).
+type Way = Pick<Plane, "id" | "x" | "y" | "z" | "vx" | "vy" | "vz" | "yaw" | "pitch" | "roll" | "turn">;
+type Shown = { tick: number; planes: Way[] };
+const pictures = new WeakMap<MissionState, Shown[]>();
+const sights = new WeakMap<Projectile, { lag: number; dx: number; dy: number; dz: number }>();
+const keptPictures = 20;
+function keepPicture(m: MissionState, tick: number) {
+  let kept = pictures.get(m);
+  if (!kept) pictures.set(m, (kept = []));
+  kept.push({
+    tick,
+    planes: m.planes!.map(({ id, x, y, z, vx, vy, vz, yaw, pitch, roll, turn }) => ({ id, x, y, z, vx, vy, vz, yaw, pitch, roll, turn })),
+  });
+  if (kept.length > keptPictures) kept.shift();
+}
+/** A machine as it stood at `tick`, between ticks too, or a tick on from the last one kept. */
+function shownAt(m: MissionState, now: Way, tick: number): Way {
+  const kept = pictures.get(m) ?? [],
+    then = kept.find((q) => q.tick >= tick) ?? kept.at(-1),
+    was = then?.planes.find((q) => q.id === now.id);
+  if (!then || !was) return now;
+  const on = Math.max(-1, Math.min(1, tick - then.tick));
+  return { ...was, x: was.x + was.vx * on, y: was.y + was.vy * on, z: was.z + was.vz * on, yaw: was.yaw + was.turn * on };
+}
 /** Where to shoot so that a round and what it is meant for meet. */
 export function lead(from: V3, own: { vx: number; vy: number; vz: number }, to: V3 & { vx: number; vy: number; vz: number }): V3 {
   let t = apart(from, to) / R.muzzle;
@@ -103,9 +135,10 @@ function shoot(
   from: V3,
   way: { yaw: number; pitch: number },
   spread: number,
-  carried: Plane | undefined,
+  carried: Pick<Plane, "vx" | "vy" | "vz"> | undefined,
   damage: number,
   actor: number,
+  weaponId = actor < 0 ? "Machine gun fire" : "Vickers",
 ) {
   const n = heading({ yaw: way.yaw + (g.random() + g.random() - 1) * spread, pitch: way.pitch + (g.random() + g.random() - 1) * spread }),
     v = {
@@ -113,10 +146,10 @@ function shoot(
       vy: n.y * R.muzzle + (carried ? carried.vy * 30 : 0),
       vz: n.z * R.muzzle + (carried ? carried.vz * 30 : 0),
     };
-  g.projectiles.push({
+  const round: Projectile = {
     origin: { ...from },
     weapon: "machineGun",
-    weaponId: actor < 0 ? "Machine gun fire" : "Vickers",
+    weaponId,
     id: ++g.projectileSequence,
     damage,
     actor,
@@ -125,7 +158,28 @@ function shoot(
     ...v,
     remaining: R.reach,
     bornAt: g.tick,
-  });
+  };
+  g.projectiles.push(round);
+  return round;
+}
+/** One of the crew's own guns: fired from where she is now, judged from where his screen had her. */
+function crewShot(
+  g: Game,
+  m: MissionState,
+  p: Soldier,
+  own: Plane,
+  gun: { damage: number; spread: number; weaponId: string },
+  lay: (seen: Way) => { from: V3; way: { yaw: number; pitch: number } },
+) {
+  const lag = g.viewLag.get(p.id) ?? 0,
+    seen = shownAt(m, own, g.tick - lag),
+    { from, way } = lay(seen),
+    // She has yet to fly this tick; by the time the round is seen she will have.
+    at = { x: own.x + own.vx, y: own.y + own.vy, z: own.z + own.vz };
+  const round = shoot(g, { x: at.x + from.x, y: at.y + from.y, z: at.z + from.z }, way, gun.spread, seen, gun.damage, p.id, gun.weaponId);
+  if (lag) sights.set(round, { lag, dx: seen.x - at.x, dy: seen.y - at.y, dz: seen.z - at.z });
+  p.lastShotAt = g.tick;
+  return round;
 }
 const burst = (g: Game, kind: "archie" | "hit" | "bomb" | "wagon" | "crash" | "balloon" | "plane", at: V3) =>
   g.emit({ type: "mission", phase: "burst", kind, at: { x: at.x, y: at.y, z: at.z } });
@@ -357,17 +411,12 @@ function rounds(g: Game, m: MissionState, own: Plane) {
       }
       continue;
     }
-    // The observer's gun is any soldier's Lewis: up here its rounds are quicker and carry her way.
-    if (b.weaponId !== "Vickers" && b.actor === a.gunner && g.tick - b.bornAt < 1 && b.damage !== R.lewis.damage) {
-      const l = Math.hypot(b.vx, b.vy, b.vz) || 1;
-      b.vx = (b.vx / l) * R.muzzle + own.vx * 30;
-      b.vy = (b.vy / l) * R.muzzle + own.vy * 30;
-      b.vz = (b.vz / l) * R.muzzle + own.vz * 30;
-      b.remaining = R.reach;
-      b.damage = R.lewis.damage;
-    }
+    // A round just fired is still at the muzzle.
+    if (b.bornAt === g.tick) continue;
+    const sight = sights.get(b),
+      s = sight ? { x: b.x + sight.dx, y: b.y + sight.dy, z: b.z + sight.dz, vx: b.vx, vy: b.vy, vz: b.vz } : b;
     for (const q of a.balloons)
-      if (q.burnt === undefined && struck(b, q, R.balloonSize)) {
+      if (q.burnt === undefined && struck(s, q, R.balloonSize)) {
         q.hp -= b.damage ?? 5;
         b.remaining = 0;
         burst(g, "hit", b);
@@ -375,24 +424,26 @@ function rounds(g: Game, m: MissionState, own: Plane) {
         break;
       }
     if (b.remaining > 0)
-      for (const q of foes(m))
-        if (struck(b, q, R.planeSize)) {
-          q.hp = (q.hp ?? 0) - (b.damage ?? 5);
-          b.remaining = 0;
-          burst(g, "hit", b);
-          if (q.hp <= 0) downed(g, m, q);
-          break;
-        }
+      for (const q of foes(m)) {
+        const seen = sight ? shownAt(m, q, g.tick - sight.lag) : q;
+        if (!struck(s, seen, R.planeSize)) continue;
+        q.hp = (q.hp ?? 0) - (b.damage ?? 5);
+        b.remaining = 0;
+        // The splinters fly from him, wherever he has got to.
+        burst(g, "hit", q);
+        if (q.hp <= 0) downed(g, m, q);
+        break;
+      }
     // Into the ground: a gun crew or a wagon in the way of it has it.
-    const floor = landHeight(b.x, b.z);
-    if (b.remaining > 0 && b.y < floor + 0.3) {
+    const floor = landHeight(s.x, s.z);
+    if (b.remaining > 0 && s.y < floor + 0.3) {
       b.remaining = 0;
       airGuns.forEach((q, i) => {
-        if (a.guns[i] > 0 && flat(q, b) < 4.5) a.guns[i] -= 12;
+        if (a.guns[i] > 0 && flat(q, s) < 4.5) a.guns[i] -= 12;
       });
-    } else if (b.remaining > 0 && b.y < floor + 4)
+    } else if (b.remaining > 0 && s.y < floor + 4)
       trainCars.forEach((q, i) => {
-        if (b.remaining > 0 && a.train[i] > 0 && Math.abs(b.x - q.x) < 3 && Math.abs(b.z - q.z) < 6) {
+        if (b.remaining > 0 && a.train[i] > 0 && Math.abs(s.x - q.x) < 3 && Math.abs(s.z - q.z) < 6) {
           b.remaining = 0;
           hitWagon(g, m, i, 3);
         }
@@ -593,6 +644,7 @@ export const dawnPatrol: MissionScript = {
     }
     own.hp = a.hp;
     flyFoes(g, m, own);
+    keepPicture(m, g.tick);
     bombs(g, m);
     rounds(g, m, own);
     // The balloons sway on their cables; once one has been shot at the crews haul the others down.
@@ -663,25 +715,21 @@ export const dawnPatrol: MissionScript = {
       if (c.fire && !idleHands && !a.ground && a.rounds > 0 && g.tick - a.firedAt >= R.vickers.every) {
         a.firedAt = g.tick;
         a.rounds--;
-        // The sight is set so that the rounds go where the nose points; within a hair of the mark they go to the mark.
-        const near = Math.abs(angleDelta(own.yaw, c.yaw)) < 0.07 && Math.abs(c.pitch - own.pitch) < 0.07;
-        shoot(
-          g,
-          { x: own.x + n.x * 2.6, y: own.y + n.y * 2.6 + 0.45, z: own.z + n.z * 2.6 },
-          near ? { yaw: c.yaw, pitch: c.pitch } : own,
-          R.vickers.spread,
-          own,
-          R.vickers.damage,
-          p.id,
-        );
-        p.lastShotAt = g.tick;
+        crewShot(g, m, p, own, { ...R.vickers, weaponId: "Vickers" }, (seen) => {
+          // The sight is set so that the rounds go where the nose points; within a hair of the mark they go to the mark.
+          const near = Math.abs(angleDelta(seen.yaw, c.yaw)) < 0.07 && Math.abs(c.pitch - seen.pitch) < 0.07;
+          return {
+            from: { x: n.x * 2.6, y: n.y * 2.6 + 0.45, z: n.z * 2.6 },
+            way: near ? { yaw: c.yaw, pitch: c.pitch } : { yaw: seen.yaw, pitch: seen.pitch },
+          };
+        });
       }
       if (c.grenade && !idleHands) drop(g, m, own);
       return true;
     }
     // The observer: his gun, the bombs, and his hands.
-    p.recoilPitch *= R.lewis.kick;
-    p.recoilYaw *= R.lewis.kick;
+    // The ring takes the kick: the sights stay where he holds them.
+    p.recoilPitch = p.recoilYaw = 0;
     const mend = !!c.interact && !idleHands && (a.leak !== undefined || a.hp < R.mended);
     if (mend) {
       if (a.leak !== undefined) {
@@ -693,10 +741,29 @@ export const dawnPatrol: MissionScript = {
         }
       } else a.hp = Math.min(R.mended, a.hp + R.mends / 30);
     } else a.mending = Math.max(0, a.mending - 2);
-    const clear = !blocked(own, c);
-    p.triggerPressed = c.fire && !idleHands && !mend && clear;
+    // The gun is the machine's, not one he carries, so its rounds are fired here and never from his shoulder.
+    p.triggerPressed = false;
     p.triggerHeld = c.fire;
     const profile = weaponProfile(p);
+    if (c.fire && !idleHands && !mend && !p.reloadAt && p.ammo > 0 && g.tick >= p.nextShot && !blocked(own, c)) {
+      p.ammo--;
+      p.nextShot = g.tick + profile.shotTicks;
+      p.recoilShots++;
+      const look = { yaw: c.yaw, pitch: Math.max(-1.1, Math.min(1.1, c.pitch)) },
+        b = crewShot(g, m, p, own, { ...R.lewis, weaponId: p.weaponId ?? "Lewis" }, () => ringMuzzle(own, look)),
+        far = R.reach / R.muzzle;
+      g.emit({
+        type: "fire",
+        weapon: "machineGun",
+        weaponId: b.weaponId,
+        actor: p.id,
+        projectile: b.id,
+        recoil: { pitch: 0, yaw: 0 },
+        heat: 0,
+        from: { x: b.x, y: b.y, z: b.z },
+        to: { x: b.x + b.vx * far, y: b.y + b.vy * far, z: b.z + b.vz * far },
+      });
+    }
     if (p.reloadAt && g.tick >= p.reloadAt) {
       const k = Math.min(profile.magazine - p.ammo, p.reserve);
       p.ammo += k;

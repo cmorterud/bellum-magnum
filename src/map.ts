@@ -348,6 +348,8 @@ export interface MapDefinition {
   sky?: {
     floor: number;
     fallLimit: number;
+    // How high rounds still matter, where aeroplanes fight (spentRound in src/combat-rules.ts).
+    ceiling?: number;
     spawnAreas: Record<"blue" | "red", { x0: number; x1: number; z0: number; z1: number }>;
   };
   zeppelin?: ZeppelinLayout;

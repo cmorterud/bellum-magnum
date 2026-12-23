@@ -394,24 +394,117 @@ export function airman(gunner = false) {
     }
   return s;
 }
-/** The gunner's Lewis on its mounting, muzzle toward -z, its pivot at zero. */
+/** The gunner's Lewis, muzzle toward -z, its middle at zero: no cooling jacket up here, the wind does that. */
 export function ringGun() {
   const s = new Shape(),
-    steel = tint("#26282a");
-  s.tube([0, 0, 0.25], [0, 0, -0.35], 0.032, steel, 8, 0.03, true);
-  s.tube([0, 0, -0.35], [0, 0, -0.78], 0.016, steel, 8, 0.02, true);
-  s.tube([0, 0.05, -0.02], [0, 0.095, -0.02], 0.088, tint("#1f2122"), 14, 0.1, true);
-  s.box(0, -0.06, 0.27, 0.03, 0.12, 0.05, tint(wood));
-  // Ring at the muzzle and bead by his eye: the middle of the ring is where it shoots.
-  s.tube([0, 0.02, -0.6], [0, 0.155, -0.6], 0.005, steel, 4);
-  for (const r of [0.06, 0.022])
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2,
-        b = ((i + 1) / 18) * Math.PI * 2;
-      s.tube([Math.cos(a) * r, 0.215 + Math.sin(a) * r, -0.6], [Math.cos(b) * r, 0.215 + Math.sin(b) * r, -0.6], 0.004, steel, 4);
+    steel = tint("#2b2d2f"),
+    worn = tint("#44474a"),
+    mouth = tint(dark);
+  // Body, barrel over gas cylinder, and the sleeve that holds the two together.
+  s.box(0, 0, 0.07, 0.062, 0.088, 0.46, steel, worn);
+  s.box(0, 0.05, 0.16, 0.04, 0.016, 0.26, worn);
+  s.tube([0, 0.012, -0.15], [0, 0.012, -0.8], 0.0165, steel, 12, 0.0145, true);
+  s.tube([0, -0.03, -0.15], [0, -0.03, -0.66], 0.0145, worn, 10, 0.0145, true);
+  for (const z of [-0.22, -0.44, -0.64]) s.box(0, -0.009, z, 0.036, 0.07, 0.022, steel);
+  s.tube([0, 0.012, -0.77], [0, 0.012, -0.86], 0.021, mouth, 12, 0.026, true);
+  // The post the drum turns on.
+  s.tube([0, 0.04, -0.02], [0, 0.066, -0.02], 0.018, worn, 10);
+  // Ring at the front and bead by his eye: the middle of the ring is where it shoots.
+  s.tube([0, 0.03, -0.62], [0, 0.138, -0.62], 0.0045, steel, 6);
+  for (const r of [0.062, 0.02])
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2,
+        b = ((i + 1) / 24) * Math.PI * 2;
+      s.tube([Math.cos(a) * r, 0.2 + Math.sin(a) * r, -0.62], [Math.cos(b) * r, 0.2 + Math.sin(b) * r, -0.62], 0.0032, steel, 4);
     }
-  s.tube([0, -0.03, -0.1], [0, -0.2, -0.05], 0.018, tint("#4a4d4c"), 6);
-  s.tube([-0.14, -0.2, 0], [0.14, -0.2, 0], 0.018, tint("#4a4d4c"), 6);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4,
+      c = Math.cos(a),
+      n = Math.sin(a);
+    s.tube([c * 0.02, 0.2 + n * 0.02, -0.62], [c * 0.062, 0.2 + n * 0.062, -0.62], 0.0022, steel, 3);
+  }
+  // Two upright grips with the trigger between them.
+  s.box(0, -0.028, 0.33, 0.2, 0.022, 0.024, worn);
+  s.box(0, 0.04, 0.33, 0.2, 0.016, 0.02, worn);
+  s.box(0, 0, 0.31, 0.05, 0.075, 0.04, steel);
+  for (const side of [-1, 1]) {
+    s.tube([side * 0.088, -0.092, 0.345], [side * 0.088, 0.046, 0.345], 0.0185, tint("#6b4527"), 10, 0.0165, true);
+    s.box(side * 0.088, -0.028, 0.335, 0.028, 0.026, 0.03, worn);
+  }
+  // The cradle it pivots in.
+  s.box(0, -0.065, -0.05, 0.05, 0.05, 0.09, worn);
+  s.tube([-0.05, -0.085, -0.05], [0.05, -0.085, -0.05], 0.016, steel, 8, 0.016, true);
+  return s;
+}
+/** Where the drum sits and the cocking handle slides, and its two grips, left first. */
+export const ringGunParts = {
+  drum: [0, 0.064, -0.02],
+  handle: [0.034, 0.0, 0.1],
+  grips: [
+    [-0.088, -0.024, 0.345],
+    [0.088, -0.024, 0.345],
+  ],
+  cradle: { x: 0, y: -0.085, z: -0.05 },
+} as const;
+/** The ninety-seven-round drum, ribbed, with the leather strap he lifts it by. */
+export function ringDrum() {
+  const s = new Shape(),
+    steel = tint("#33363a"),
+    rib = tint("#4a4e52");
+  s.tube([0, 0, 0], [0, 0.058, 0], 0.104, steel, 26, 0.104, true);
+  s.tube([0, 0.058, 0], [0, 0.066, 0], 0.045, rib, 16, 0.04, true);
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    s.at(0, 0, 0, a, () => s.box(0.1045, 0.03, 0, 0.004, 0.052, 0.01, rib));
+  }
+  const strap = tint("#5d412a");
+  s.tube([-0.05, 0.06, 0], [-0.025, 0.084, 0], 0.007, strap, 5);
+  s.tube([-0.025, 0.084, 0], [0.025, 0.084, 0], 0.007, strap, 5);
+  s.tube([0.025, 0.084, 0], [0.05, 0.06, 0], 0.007, strap, 5);
+  return s;
+}
+export function ringHandle() {
+  const s = new Shape();
+  s.tube([0, 0, 0], [0.045, 0, 0], 0.007, tint("#4a4e52"), 6, 0.009, true);
+  return s;
+}
+/** What turns on the ring with him: the toothed inner ring, its clamp and the feet of the bow that carries the gun. */
+export const ringFeet = [
+  { x: -0.25, y: 0.05, z: -0.35 },
+  { x: 0.25, y: 0.05, z: -0.35 },
+] as const;
+export function ringMount() {
+  const s = new Shape(),
+    steel = tint("#4b4e4d"),
+    worn = tint("#6d706c");
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2,
+      b = ((i + 1) / 28) * Math.PI * 2;
+    s.tube([Math.cos(a) * 0.43, 0.025, Math.sin(a) * 0.43], [Math.cos(b) * 0.43, 0.025, Math.sin(b) * 0.43], 0.02, steel, 6);
+  }
+  for (const f of ringFeet) {
+    s.box(f.x, f.y - 0.01, f.z, 0.06, 0.05, 0.07, worn);
+    s.tube([f.x - 0.035, f.y, f.z], [f.x + 0.035, f.y, f.z], 0.017, steel, 8, 0.017, true);
+  }
+  return s;
+}
+/** One leg of the bow, a metre of it toward -z. */
+export function ringLeg() {
+  const s = new Shape();
+  s.tube([0, 0, 0], [0, 0, -1], 0.0145, tint("#565a59"), 8, 0.0125, true);
+  return s;
+}
+/** What leaps out of a machine gun's muzzle at each round. */
+export function gunFlash() {
+  const s = new Shape(),
+    hot: Tint = [1, 0.86, 0.5],
+    warm: Tint = [1, 0.42, 0.1];
+  s.tube([0, 0, 0], [0, 0, -0.14], 0.012, hot, 8, 0.036);
+  s.tube([0, 0, -0.14], [0, 0, -0.42], 0.036, warm, 8, 0.002);
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    s.tube([0, 0, -0.03], [Math.cos(a) * 0.12, Math.sin(a) * 0.12, -0.12], 0.014, warm, 5, 0.002);
+  }
   return s;
 }
 
