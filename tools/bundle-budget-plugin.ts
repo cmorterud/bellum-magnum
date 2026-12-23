@@ -146,11 +146,12 @@ interface RollupChunkLike {
 }
 
 export function chunkInfos(bundle: Record<string, RollupChunkLike>): ChunkInfo[] {
-  const files = Object.values(bundle).flatMap((c) => {
+  type File = { c: RollupChunkLike; code: string; wasm?: Buffer };
+  const files = Object.values(bundle).flatMap((c): File[] => {
     const code = c.type === "chunk" ? (c.code ?? "") : c.fileName.endsWith(".js") && c.source ? String(c.source) : undefined;
     // The physics engine is a WebAssembly file, fetched by the script that names it as a worker is started.
     if (c.fileName.endsWith(".wasm") && c.source) return [{ c, code: "", wasm: Buffer.from(c.source as Uint8Array) }];
-    return code === undefined ? [] : [{ c, code, wasm: undefined }];
+    return code === undefined ? [] : [{ c, code }];
   });
   const base = (file: string) => file.slice(file.lastIndexOf("/") + 1);
   const pages = files.filter(({ c }) => c.type === "chunk");
