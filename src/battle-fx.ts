@@ -2582,7 +2582,9 @@ export class BattleFxCore {
     const put = (q: FxQuads, p: Particle, additive: boolean) => {
       if (p.age >= p.life || p.age < 0) return;
       const t = p.age / p.life,
-        size = p.size + p.grow * Math.sqrt(t);
+        size = p.size + p.grow * Math.sqrt(t),
+        speed = p.stretch > 0 && !p.resting ? length3(p.vx, p.vy, p.vz) || 1 : 0;
+      if (!q.inView(p.x, p.y, p.z, speed ? Math.max(size, speed * p.stretch) + p.width : size)) return;
       const fade = Math.min(1, t / Math.max(1e-3, p.fadeIn)) * (1 - t) * (1 - t * 0.3);
       const k = additive ? fade : 1,
         a = additive ? 1 : p.alpha * fade;
@@ -2592,9 +2594,8 @@ export class BattleFxCore {
       const r = lin(p.r + (p.r2 - p.r) * c) * k,
         g = lin(p.g + (p.g2 - p.g) * c) * k,
         b = lin(p.b + (p.b2 - p.b) * c) * k;
-      if (p.stretch > 0 && !p.resting) {
-        const speed = length3(p.vx, p.vy, p.vz) || 1,
-          length = Math.max(size, speed * p.stretch);
+      if (speed) {
+        const length = Math.max(size, speed * p.stretch);
         q.axial(
           p.x - (p.vx / speed) * length,
           p.y - (p.vy / speed) * length,
@@ -2619,7 +2620,7 @@ export class BattleFxCore {
     };
     for (const p of this.fire) put(fire, p, true);
     for (const m of this.marks) {
-      if (m.alpha <= 0) continue;
+      if (m.alpha <= 0 || !smoke.inView(m.x, m.y, m.z, reach(m) * 2)) continue;
       // Scorch and char darken in over a second as the smoke clears.
       const a = m.alpha * Math.min(1, m.age / (m.kind === "splash" ? 0.25 : 1.2));
       const frame = smokeFrames.puff[m.frame % 6];
@@ -2662,13 +2663,13 @@ export class BattleFxCore {
     // Ruts: pressed earth darker than the ground, wet ones glinting a little.
     const [er, eg, eb] = this.options.earth;
     for (const r of this.ruts) {
-      if (r.age >= rutRules.life) continue;
+      if (r.age >= rutRules.life || !smoke.inView(r.x, r.y, r.z, reach(r))) continue;
       const a = Math.min(1, (rutRules.life - r.age) / rutRules.fade) * (r.wet ? 0.8 : 0.6);
       const k = r.shade * (r.wet ? 0.55 : 0.7);
       smoke.oriented(r.x, r.y, r.z, r.ax, r.ay, r.az, r.bx, r.by, r.bz, smokeFrames.dense, lin(er * k), lin(eg * k), lin(eb * k), a);
     }
     for (const h of this.holes) {
-      if (h.age >= hazeRules.holeLife) continue;
+      if (h.age >= hazeRules.holeLife || !smoke.inView(h.x, h.y, h.z, reach(h) * 2.4)) continue;
       const fade = Math.min(1, (hazeRules.holeLife - h.age) / 10);
       // A pale chipped scar round a dark hole.
       smoke.oriented(
@@ -2966,13 +2967,13 @@ export class BattleFx {
     this.root.addChild(entity);
     return mesh;
   }
-  draw(dt: number, eye: pc.Vec3, right: pc.Vec3, up: pc.Vec3, drift: { x: number; z: number }) {
+  draw(dt: number, eye: pc.Vec3, right: pc.Vec3, up: pc.Vec3, drift: { x: number; z: number }, half?: { x: number; y: number }) {
     this.core.advance(dt, drift);
     const e = [eye.x, eye.y, eye.z],
       R = [right.x, right.y, right.z],
       U = [up.x, up.y, up.z];
-    this.fireQuads.begin(e, R, U);
-    this.smokeQuads.begin(e, R, U);
+    this.fireQuads.begin(e, R, U, half);
+    this.smokeQuads.begin(e, R, U, half);
     this.core.write(this.fireQuads, this.smokeQuads, { x: eye.x, y: eye.y, z: eye.z });
     this.core.streaks = [];
     this.core.glints = [];
@@ -2997,3 +2998,6 @@ export class BattleFx {
 // Per-particle lengths: Math.hypot allocates in V8, and this runs for every
 // particle every frame.
 const length3 = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z);
+// No corner of a quad with these half-axes is further from its centre.
+type Axes = { ax: number; ay: number; az: number; bx: number; by: number; bz: number };
+const reach = (q: Axes) => length3(q.ax, q.ay, q.az) + length3(q.bx, q.by, q.bz);
