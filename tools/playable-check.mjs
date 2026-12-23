@@ -172,9 +172,9 @@ async function play(engineName, mapId) {
       // A browser that kept the mouse at the click (Safari, a page without focus)
       // gets one button on the loading screen once the battle is ready.
       if (!last?.started) {
-        const go = page.locator(".cover-go");
+        const go = page.getByRole("button", { name: /^Start battle/i });
         if (await go.isEnabled({ timeout: 1000 }).catch(() => false)) {
-          log.push("clicked Play");
+          log.push("clicked Start battle");
           await go.click({ timeout: 5000 }).catch(() => {});
         }
       }

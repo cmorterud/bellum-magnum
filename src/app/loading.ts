@@ -86,7 +86,7 @@ export async function goOver() {
     start();
   };
   if (document.pointerLockElement === renderer.canvas || pads.active) begin();
-  else coverReady("Play", begin);
+  else coverReady("Start battle", begin);
 }
 // Enable the briefing's Begin button once the renderer is built.
 export function armPrimary() {
