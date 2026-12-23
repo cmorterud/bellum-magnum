@@ -116,7 +116,17 @@ export function coverFailed(message: string, retry: () => void = () => location.
   part("stage")!.textContent = message;
 }
 
-/** Lifts the cover off the battle (or off a screen the player has to answer). */
+/**
+ * Lifts the cover onto a screen to read and click (a squad's lobby, a failed
+ * join), not a battle. The click that raised the cover took the mouse for the
+ * battle, so it goes back to the player; the battle asks for it when it starts.
+ */
+export function liftCoverToScreen() {
+  if (document.pointerLockElement) document.exitPointerLock();
+  liftCover();
+}
+
+/** Lifts the cover off the battle. */
 export function liftCover() {
   if (!cover) return;
   const going = cover;
