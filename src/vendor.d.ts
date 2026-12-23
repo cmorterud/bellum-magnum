@@ -1,4 +1,4 @@
-declare module "sync-ammo/dist/ammo.module.js" {
-  const Ammo: any;
-  export default Ammo;
+declare module "ammojs-typed/wasm" {
+  const createAmmo: (this: unknown, options?: { locateFile?: (file: string) => string }) => Promise<any>;
+  export default createAmmo;
 }

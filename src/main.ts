@@ -23,6 +23,8 @@ import { supportsTanks, deployTank } from "./tanks";
 import { tankBrief } from "./tank-hud";
 import { touchVisit } from "./device-gate";
 import { coverUp, liftCoverToScreen, coverProgress } from "./loading-cover";
+import physicsFile from "ammojs-typed/ammo.wasm.wasm?url";
+import { loadPhysics } from "./physics";
 import { Renderer } from "./rendering";
 import { onUnlessOff } from "./visual-switches";
 import { coopState } from "./app/coop-state";
@@ -203,6 +205,8 @@ try {
   // its briefing while the battlefield is built, with Begin disabled meanwhile.
   const behindCover = (deployed || autoJoin) && !touchVisit.notice && coverUp();
   if (!behindCover) liftCoverToScreen();
+  // Fetched while the page is painted; the renderer below cannot be made without it.
+  const physics = loadPhysics(physicsFile);
   // (A hidden tab gets no animation frames, so it goes ahead after a second.)
   await new Promise<void>((done) => {
     requestAnimationFrame(() => setTimeout(done));
@@ -217,6 +221,7 @@ try {
   // (scrolling, map cards, settings) while it loads. Begin shows the stage.
   // `renderer` is only set once it is whole: input handlers check for it.
   const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
+  await physics;
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });
   const builtQuality = activeQuality();
   await building.buildGradually({

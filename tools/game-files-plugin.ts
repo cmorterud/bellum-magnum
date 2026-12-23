@@ -7,7 +7,7 @@ interface Chunk {
   fileName: string;
   facadeModuleId?: string | null;
   imports?: string[];
-  viteMetadata?: { importedCss?: Set<string> };
+  viteMetadata?: { importedCss?: Set<string>; importedAssets?: Set<string> };
 }
 
 /** The game's entry chunk and everything it imports before it can start. */
@@ -22,6 +22,8 @@ export function gameFiles(bundle: Record<string, Chunk>, entry = "/src/main.ts")
     files.add(file);
     const chunk = bundle[file];
     for (const css of chunk?.viteMetadata?.importedCss ?? []) files.add(css);
+    // The physics engine; pictures and fonts can wait for whoever shows them.
+    for (const asset of chunk?.viteMetadata?.importedAssets ?? []) if (asset.endsWith(".wasm")) files.add(asset);
     waiting.push(...(chunk?.imports ?? []));
   }
   return [...files];

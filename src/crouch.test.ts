@@ -1,3 +1,4 @@
+import "./physics-ready.fixture";
 import { Entity } from "playcanvas";
 import { TerrainPhysics } from "./physics";
 import { terrainGeometry } from "./terrain-geometry";

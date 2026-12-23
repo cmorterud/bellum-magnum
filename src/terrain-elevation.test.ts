@@ -1,3 +1,4 @@
+import "./physics-ready.fixture";
 import { expect, it } from "vitest";
 import { Entity } from "playcanvas";
 import { baseGroundHeight, rampsNear, type Ramp, groundElevation, groundHeight, walkSegment, type MapDefinition } from "./map";

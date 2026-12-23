@@ -1,25 +1,35 @@
 import { AmmoPhysicsWorld, type Entity, Quat, Vec3, BODYGROUP_STATIC, BODYMASK_ALL } from "playcanvas";
 import type { TerrainGeometry } from "./terrain-geometry";
-import Ammo from "sync-ammo/dist/ammo.module.js";
+import createAmmo from "ammojs-typed/wasm";
+
+// Bullet, compiled to WebAssembly. A page has to fetch and compile it first:
+// main.ts waits for loadPhysics before it makes a renderer. (The same library
+// as plain JavaScript was ready at once, but took ten times as long over the
+// first body to fall and twice as long over the rest.)
+let Ammo: any;
+let loading: Promise<void> | undefined;
+/** `file` is the address of ammo.wasm.wasm; without one it is read from the package (tests, tools). */
+export const loadPhysics = (file?: string) =>
+  (loading ??= createAmmo.call(globalThis, file ? { locateFile: () => file } : {}).then((ready) => {
+    Ammo = ready;
+    // PlayCanvas looks for it there.
+    (globalThis as unknown as { Ammo: unknown }).Ammo = ready;
+  }));
 
 export function createPhysicsWorld() {
-  (globalThis as unknown as { Ammo: unknown }).Ammo = Ammo;
+  if (!Ammo) throw Error("The physics library is not loaded: await loadPhysics() first");
   // A standalone Application does not run the editor's library-loading lifecycle.
   return new AmmoPhysicsWorld();
 }
 
-// The physics engine's heap cannot grow (tools/physics-heap-plugin.ts sets its
-// size at build time), and running out aborts the whole engine for good: the
-// game loop then dies with "Aborted(OOM)". The ground is its big tenant: some
-// 82 bytes a collision triangle measured, 40 MB for Spring Offensive at load,
-// and each shell crater adds about 370 triangles. So the ground may take only
-// `share` of the heap; past that a changed patch keeps its last collision
-// shape (the drawn ground still changes) and ragdolls, debris and rays there
-// meet the older surface.
-export const terrainPhysicsRules = { bytesPerTriangle: 90, share: 0.75 };
-export function terrainTriangleBudget(heapBytes: number = Ammo.HEAP8.length) {
-  return Math.floor((heapBytes * terrainPhysicsRules.share) / terrainPhysicsRules.bytesPerTriangle);
-}
+// The ground is the engine's big tenant: some 82 bytes a collision triangle
+// measured, 40 MB for Spring Offensive at load, and each shell crater adds
+// about 370 triangles. The engine's memory grows as it fills; so that a long
+// battle cannot take all the page has, the ground may take only `most`; past that a changed patch keeps its last
+// collision shape (the drawn ground still changes) and ragdolls, debris and
+// rays there meet the older surface.
+export const terrainPhysicsRules = { bytesPerTriangle: 90, most: 192 * 1024 * 1024 };
+export const terrainTriangleBudget = () => Math.floor(terrainPhysicsRules.most / terrainPhysicsRules.bytesPerTriangle);
 // Terrain changes replace geometry permanently. Own its native mesh data rather
 // than putting each revision in the engine's lifetime geometry-source cache.
 export class TerrainPhysics {

@@ -1,3 +1,4 @@
+import "./physics-ready.fixture";
 import { expect, it } from "vitest";
 import { Entity, Vec3, Quat, BODYGROUP_STATIC, BODYMASK_ALL } from "playcanvas";
 import { villageMap } from "./village-map";

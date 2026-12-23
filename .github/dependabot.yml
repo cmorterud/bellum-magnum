@@ -27,7 +27,7 @@ updates:
       # downloads. New majors of these, the engine and Vite each come alone.
       tools:
         patterns: ["*"]
-        exclude-patterns: [playcanvas, sync-ammo, vite, "@fontsource*"]
+        exclude-patterns: [playcanvas, ammojs-typed, vite, "@fontsource*"]
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
