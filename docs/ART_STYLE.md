@@ -4,6 +4,8 @@ Every battlefield is a plate from one portfolio of war posters: 1910s lithograph
 
 The print is laid over the scene's own picture at half strength (`printStrength` in `src/print-strength.ts`), and each player can move it with the *Lithograph poster look* slider on the pause page (Settings) or in Controls. At full strength it went out for a day and a player called it "deep fried": harsh colour, black creases and speckle. Cody had it halved on 23 December 2026, so judge inks and models at half.
 
+The next day the website's clips still looked fried, so the print itself went gentler too (`printRules` in `src/engine/render/print-look.ts`): the scene keeps most of its own light and shade (`tone`), the inks are less strong (`chroma`), the steps blend into each other with little grain, keylines are thinner and none is drawn on what stands in the fog. Sharpening went down with it. The usual causes of a fried picture are those five: contrast, strong colour, speckle, black lines and sharpening. Check a new plate for each, and keep its `light` ink off bright yellow-green.
+
 ## What every map shares
 
 - **Seven inks.** A blue-black key (`#1b222e`) and a warm paper (`#f4e9cf`) are the same on every map, which is most of what makes them a set. Land, light, sky, warm and disc belong to the place.
