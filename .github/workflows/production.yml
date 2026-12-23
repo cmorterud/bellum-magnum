@@ -5,15 +5,16 @@ name: Production deploy
 # the site and co-op Worker, the live solo and co-op tests, forwarding the old
 # GitHub Pages address and a vYYYY.MM.DD.N release. A main run that a newer push supersedes skips itself.
 run-name: >-
-  ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_now && format('🚀 Deploy now · {0}', github.sha) ||
+  ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_now && format(inputs.skip_tests && '🚀 Deploy now, build only · {0}' || '🚀 Deploy now · {0}', github.sha) ||
       format('🚀 Production · {0}', github.sha) }}
 
 on:
   push:
     branches: [main]
   # "Run workflow" on main runs every check and publishes as a push would.
-  # Tick both boxes to deploy right away: build and tests still run, but the
-  # map renders (most of the wait) are skipped.
+  # Tick "Deploy now" and the confirmation to skip the map renders. Tick "build
+  # only" as well to ship as soon as the game compiles, as in a live playtest:
+  # nothing plays it before players do, only the live tests right after.
   workflow_dispatch:
     inputs:
       deploy_now:
@@ -21,11 +22,11 @@ on:
         type: boolean
         default: false
       skip_tests:
-        description: With Deploy now, also skip the game tests (build only)
+        description: With Deploy now, build only (no game tests, no browser play checks; about 3 minutes)
         type: boolean
         default: false
       confirm:
-        description: I understand this deploys straight to production without the map render checks
+        description: I understand this deploys straight to production without the checks skipped above
         type: boolean
         default: false
 

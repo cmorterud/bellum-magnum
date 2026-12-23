@@ -5,7 +5,6 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { glArgs } from "./browser-gl.mjs";
 import { CDP } from "./cdp.mjs";
 
 const profile = await mkdtemp(join(tmpdir(), "sector-control-coop-"));
@@ -229,7 +228,8 @@ try {
       "--no-first-run",
       "--mute-audio",
       "--window-size=960,640",
-      ...glArgs(),
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
       "about:blank",
     ]);
     return waitFor(

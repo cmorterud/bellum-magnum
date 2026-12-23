@@ -19,7 +19,6 @@ import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { glArgs } from "./browser-gl.mjs";
 import { engineOf, launchBrowser } from "./browser-launch.mjs";
 
 const outDir = process.argv[2] ?? "playtest-artifacts/playable";
@@ -71,7 +70,7 @@ async function play(engineName, mapId) {
     // PLAYABLE_HEADED=1 under xvfb-run: headless Firefox on Linux has no WebGL at all.
     headless: process.env.PLAYABLE_HEADED !== "1",
     // Runners have no GPU. SwiftShader: on Windows, Chrome and Edge's own fallback drew about a frame a second.
-    args: chromiumLike ? [...glArgs(), "--mute-audio"] : [],
+    args: chromiumLike ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"] : [],
     // Headless Firefox on a GPU-less runner refuses WebGL 2 unless told the software one is fine.
     ...(engineName === "firefox"
       ? {

@@ -40,6 +40,13 @@ test("keeps tests and renders apart: a test pass never skips the renders", async
   assert.equal(await find(api, "rendered"), "");
 });
 
+test("reuses a run that played this tree, and nothing else stands in for it", async () => {
+  const played = fakeApi([record("playable", 7)], { 7: ".github/workflows/ci.yml" });
+  assert.equal(await find(played.api, "playable"), "7");
+  const tested = fakeApi([record("tested", 1), record("rendered", 2)], { 1: ".github/workflows/ci.yml", 2: ".github/workflows/ci.yml" });
+  assert.equal(await find(tested.api, "playable"), "");
+});
+
 test("ignores expired records, forks, other workflows and this run itself", async () => {
   const { api } = fakeApi(
     [
