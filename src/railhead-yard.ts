@@ -1,13 +1,15 @@
 import type { MapDefinition } from "./map";
-import { railheadRules, railheadWagonPlacements, wagonWidth } from "./railhead-map";
+import { railheadRules } from "./railhead-map";
+import { footbridge } from "./railhead-trains";
 import { Builder, linear, type CampMesh } from "./training-camp";
 
-// The look of the Railhead goods yard (src/railhead-map.ts). The wagons, the
+// The look of the Railhead goods yard (src/railhead-map.ts). The footbridge, the
 // ration stores, the water cranes and the yard walls are plain solid boxes in
 // the map; this draws them, with the sidings' rails and sleepers, as one
 // vertex-coloured mesh (a handful of draws for the whole yard). Presentation
 // only: nothing here collides, and every piece stays inside the box that
-// stands for it, so what a player sees is what stops a bullet.
+// stands for it, so what a player sees is what stops a bullet. What rolls is
+// drawn apart, each rake its own mesh (src/railhead-trains.ts).
 // The map's solid boxes this mesh draws in place of the plain box renderer.
 export const railheadDrawsBox = (box: { kind: string; id?: string }) =>
   (box.kind === "container" || box.kind === "building") && !!box.id?.startsWith("railhead-");
@@ -21,127 +23,15 @@ const hash = (n: number) => {
 };
 const quad = (b: Builder, points: P3[], hex: string, centre: P3) => b.face(points, linear(hex), centre);
 
-// Wheels, axle boxes, the frame and buffers: every wagon's running gear.
-function runningGear(b: Builder, x: number, z: number, length: number) {
-  const gauge = 0.72,
-    r = 0.46;
-  for (const az of [-1, 1]) {
-    const axle = z + az * (length / 2 - 1.15);
-    for (const s of [-1, 1]) {
-      b.frustum([x + s * gauge - 0.05 * s, y0 + 0.12 + r, axle], [s, 0, 0], r, r, 0.1, 12, "#2b2926");
-      b.frustum([x + s * gauge, y0 + 0.12 + r, axle], [s, 0, 0], 0.13, 0.13, 0.26, 6, "#1f1e1c");
-      // Axle box and the leaf spring over it.
-      b.box(x + s * 0.98, y0 + 0.42, axle, 0.24, 0.34, 0.34, "#262523");
-      b.box(x + s * 0.98, y0 + 0.78, axle, 0.14, 0.08, 1.2, "#2f2d2a");
-    }
-    b.box(x, y0 + 0.12 + r - 0.05, axle, 1.7, 0.1, 0.1, "#1f1e1c");
-  }
-  // Solebars and the floor frame.
-  for (const s of [-1, 1]) b.box(x + s * 1.08, y0 + 0.62, z, 0.12, 0.3, length - 0.1, "#2a2826");
-  b.box(x, y0 + 0.66, z, 2.1, 0.22, length - 0.3, "#222120");
-  // Buffer beams and sprung buffers at both ends.
-  for (const e of [-1, 1]) {
-    const end = z + e * (length / 2 - 0.08);
-    b.box(x, y0 + 0.62, end, wagonWidth, 0.3, 0.16, "#4a2a22");
-    for (const s of [-1, 1]) {
-      b.frustum([x + s * 0.85, y0 + 0.8, end], [0, 0, e], 0.09, 0.09, 0.3, 6, "#2b2926");
-      b.frustum([x + s * 0.85, y0 + 0.8, end + e * 0.3], [0, 0, e], 0.17, 0.17, 0.05, 8, "#3a3835");
-    }
-    // The coupling hook and a slack link of chain.
-    b.box(x, y0 + 0.74, end + e * 0.22, 0.08, 0.08, 0.3, "#1f1e1c");
-  }
-}
-
-// Vertical boarding, corner posts and the diagonal braces on both long sides.
-function boarding(
-  b: Builder,
-  x: number,
-  z: number,
-  length: number,
-  from: number,
-  to: number,
-  body: string,
-  seam: string,
-  frame: string,
-  salt: number,
-) {
-  const tall = to - from;
+// The trolley's light railway up the middle of the yard: 60 cm track on steel
+// sleepers, a buffer of old sleepers at each end.
+function lightRailway(b: Builder) {
+  const { trolley } = railheadRules,
+    end = trolley.d / 2 + 8.15;
+  for (let z = -end + 0.2; z < end; z += 0.55) b.box(0, y0 + 0.01, z, 1.15, 0.05, 0.14, hash(z * 5) > 0.4 ? "#3f3a34" : "#4a4138");
   for (const s of [-1, 1]) {
-    const face = x + s * (wagonWidth / 2);
-    for (let k = -length / 2 + 0.3; k < length / 2 - 0.1; k += 0.42) b.box(face + s * 0.004, y0 + from, z + k, 0.012, tall, 0.025, seam);
-    for (const e of [-1, 1]) b.box(face, y0 + from, z + e * (length / 2 - 0.07), 0.08, tall, 0.14, frame);
-    // A planked panel's weathering: a few boards a shade lighter or darker.
-    for (let k = 0; k < 5; k++) {
-      const at = -length / 2 + 0.5 + hash(salt * 17 + k * 3 + s) * (length - 1);
-      b.box(face + s * 0.006, y0 + from + 0.02, z + at, 0.012, tall - 0.04, 0.36, hash(salt + k) > 0.5 ? body : seam);
-    }
-    if (tall > 1.2)
-      for (const e of [-1, 1]) {
-        const span = length / 2 - 0.6,
-          rise = tall - 0.2,
-          angle = Math.atan2(span * 0.9, rise);
-        b.box(
-          face + s * 0.03,
-          y0 + from + 0.08,
-          z + e * (length / 2 - 0.25),
-          0.05,
-          Math.hypot(rise, span * 0.9) * 0.98,
-          0.12,
-          frame,
-          0,
-          -e * angle,
-        );
-      }
-  }
-}
-
-function wagon(b: Builder, p: ReturnType<typeof railheadWagonPlacements>[number], salt: number) {
-  const { x, z, length, height } = p;
-  runningGear(b, x, z, length);
-  // French Nord vans in oxide brown, War Department ones in grey.
-  const grey = hash(salt * 7.3) > 0.5;
-  const body = grey ? "#5c605e" : "#6a3b2b",
-    seam = grey ? "#474b4a" : "#4f2b20",
-    frame = "#2a2826";
-  if (p.type === "van") {
-    const eave = height - 0.26;
-    b.box(x, y0 + 0.82, z, wagonWidth - 0.02, eave - 0.82, length - 0.04, body);
-    boarding(b, x, z, length, 0.82, eave, body, seam, frame, salt);
-    // A sliding door on each side, its runner rail and stencilled capacity board.
-    for (const s of [-1, 1]) {
-      const face = x + s * (wagonWidth / 2 + 0.03);
-      b.box(face, y0 + 0.9, z + 0.25, 0.05, eave - 1.05, 1.7, seam);
-      b.box(face + s * 0.02, y0 + eave - 0.2, z + 0.25, 0.04, 0.06, 3.2, frame);
-      b.box(face + s * 0.03, y0 + 1.1, z + 0.25, 0.03, 0.06, 1.5, frame);
-      b.box(face, y0 + eave - 0.85, z - length / 2 + 1.1, 0.03, 0.42, 0.9, "#cfc6b0");
-      b.box(face + s * 0.005, y0 + eave - 0.75, z - length / 2 + 1.1, 0.03, 0.06, 0.7, "#3a3530");
-      b.box(face + s * 0.005, y0 + eave - 0.62, z - length / 2 + 1.1, 0.03, 0.06, 0.5, "#3a3530");
-    }
-    // A low curved roof: two shallow slopes with an overhang at the ends.
-    b.box(x, y0 + eave - 0.04, z, wagonWidth + 0.08, 0.06, length + 0.12, "#3c3d3b");
-    b.prism(x, y0 + eave + 0.02, z, length + 0.12, wagonWidth + 0.1, 0.24, grey ? "#45494a" : "#4a4440", Math.PI / 2, frame);
-    // Ladder rungs up one end.
-    const end = z + (p.turned ? -1 : 1) * (length / 2 + 0.03);
-    for (let r = 1.0; r < eave - 0.1; r += 0.32) b.box(x + 0.85, y0 + r, end, 0.36, 0.035, 0.035, frame);
-  } else if (p.type === "open") {
-    // A planked open wagon, brim-full of coal: waist-high cover you can climb.
-    for (const s of [-1, 1]) b.box(x + s * (wagonWidth / 2 - 0.05), y0 + 0.82, z, 0.1, height - 0.82, length - 0.04, body);
-    for (const e of [-1, 1]) b.box(x, y0 + 0.82, z + e * (length / 2 - 0.07), wagonWidth - 0.04, height - 0.82, 0.1, body);
-    boarding(b, x, z, length, 0.82, height, body, seam, frame, salt);
-    b.box(x, y0 + 0.82, z, wagonWidth - 0.2, height - 0.86, length - 0.24, "#1c1b1a");
-    for (let k = 0; k < 7; k++) {
-      const cx = x + (hash(salt + k * 5) - 0.5) * 1.6,
-        cz = z + (hash(salt * 3 + k) - 0.5) * (length - 1.2);
-      b.blob(cx, y0 + height - 0.08, cz, 0.7 + hash(k) * 0.5, 0.16, 0.6 + hash(k + 9) * 0.5, k % 2 ? "#232220" : "#161514", salt + k);
-    }
-  } else {
-    // A flat wagon: a plank deck with stanchion pockets; its crates are the map's.
-    b.box(x, y0 + 0.82, z, wagonWidth, height - 0.82, length, "#5b4734");
-    for (let k = -length / 2 + 0.15; k < length / 2; k += 0.3) b.box(x, y0 + height, z + k, wagonWidth - 0.04, 0.006, 0.012, "#3d3024");
-    for (const s of [-1, 1])
-      for (const e of [-1, 0, 1]) b.box(x + s * (wagonWidth / 2 - 0.05), y0 + height, z + e * (length / 2 - 0.4), 0.08, 0.5, 0.08, frame);
-    // Lashing ropes over the load.
-    for (const k of [-0.9, 0.9]) b.box(x, y0 + height + 1.25, z + k, wagonWidth - 0.15, 0.03, 0.03, "#8a7a5c");
+    b.box(s * 0.3, y0 + 0.05, 0, 0.045, 0.06, end * 2, "#5c5852");
+    b.box(0, y0, s * (end + 0.12), 1.3, 0.24, 0.24, "#3a2f25");
   }
 }
 
@@ -308,7 +198,8 @@ function beyond(b: Builder) {
 export function railheadYard(map: MapDefinition): CampMesh {
   const b = new Builder();
   sidings(b);
-  railheadWagonPlacements().forEach((p, i) => wagon(b, p, i + 1));
+  lightRailway(b);
+  footbridge(b);
   for (const box of map.boxes) {
     if (!box.id?.startsWith("railhead-store")) continue;
     store(b, box.x, box.z, box.w, box.d, box.h, box.x < 0 ? 1 : -1);

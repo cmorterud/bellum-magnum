@@ -8,19 +8,23 @@ import type { Box, MapDefinition } from "../map";
 import { mapTraits, type Dressing } from "../map-traits";
 import { railheadBackdrop, railheadSmokeColumns } from "../railhead-backdrop";
 import { railheadDrawsBox, railheadYard } from "../railhead-yard";
+import { railheadTrains } from "../railhead-trains";
 import type { Renderer } from "../rendering";
 import { campChimneys, campFlagPixels, campSmokeRules, trainingCamp, type CampMesh } from "../training-camp";
 import { clothSway, flagDroop } from "../wind";
+import type { RollingModel } from "./rolling-stock";
 import { windSemantic } from "./shared";
 
 interface YardKit {
   build(self: Renderer): void;
   /** Solid boxes the kit's own mesh stands for, so they are not drawn again. */
   drawsBox?(box: Pick<Box, "kind" | "id">): boolean;
+  /** The yard's wagons that move, each its own mesh (src/render/rolling-stock.ts). */
+  rolls?(): RollingModel[];
 }
 const kits: Partial<Record<Dressing, YardKit>> = {
   "training-camp": { build: buildTrainingCamp },
-  "railhead-yard": { build: buildRailheadYard, drawsBox: railheadDrawsBox },
+  "railhead-yard": { build: buildRailheadYard, drawsBox: railheadDrawsBox, rolls: railheadTrains },
 };
 /** The kit that draws this whole battlefield, if it is laid out as one place. */
 export const yardKit = (map: Pick<MapDefinition, "id">) =>

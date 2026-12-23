@@ -1,4 +1,5 @@
 import { renderHooks } from "./render-hooks";
+import { advanceRollingStock, mindTheWagons } from "./rolling-stock";
 import { advanceSwingBridges } from "./swing-bridge";
 import { swimming } from "./swimming";
 import { fireFieldGun, isFieldGun, placeFieldGuns } from "./field-guns";
@@ -667,6 +668,7 @@ export class Game {
     if (this.phase !== "playing") return;
     this.tick += 0.5;
     this.settleCraters();
+    if (this.tick > this.standTo) for (const change of advanceRollingStock(this, this.tick - 0.5)) this.applyDestruction(-1, change);
     this.halfStepped.clear();
     this.waited.clear();
     const firing: Soldier[] = [];
@@ -825,6 +827,7 @@ export class Game {
       this.applyDestruction(-1, change);
     });
     for (const change of advanceSwingBridges(this)) this.applyDestruction(-1, change);
+    for (const change of advanceRollingStock(this, this.tick - this.stepTicks)) this.applyDestruction(-1, change);
     advanceEmplacements(this);
     advanceArmoury(this);
     advanceMortars(this);
@@ -916,7 +919,10 @@ export class Game {
         c.fire = c.aim = c.sprint = c.crouch = c.prone = c.grenade = c.mantle = false;
         c.reload = false;
       }
-      if (!playerControlled) evadeFlame(this, p);
+      if (!playerControlled) {
+        evadeFlame(this, p);
+        mindTheWagons(this, p, c);
+      }
       const interactPressed = !!c.interact && !p.commandInteractHeld;
       p.commandInteractHeld = !!c.interact;
       // Down: crawl and pistol only; held Interact gives up. On your feet,

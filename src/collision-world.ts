@@ -13,6 +13,9 @@ export class WorldCollision implements CollisionWorld {
     this.boxBuckets = undefined;
     invalidateCoverLookup(map);
   }
+  boxesMoved() {
+    this.boxBuckets = undefined;
+  }
   updateWorld(change: DestructionChange) {
     if (change.geometry !== false) {
       this.boxBuckets = undefined;
@@ -252,6 +255,9 @@ export class ListenedCollision implements CollisionWorld {
   updateWorld(change: DestructionChange) {
     this.world.updateWorld(change);
     for (const listener of this.listeners) listener.updateWorld?.(change);
+  }
+  boxesMoved() {
+    this.world.boxesMoved();
   }
   move(from: Vec, delta: Vec) {
     return this.world.move(from, delta);

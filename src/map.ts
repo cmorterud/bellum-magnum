@@ -412,6 +412,8 @@ export interface MapDefinition {
   // Great guns standing on the field and firing over it (src/siege-guns.ts),
   // each with solid "siege-gun-<i>" barrier boxes as its colliders.
   siegeGuns?: import("./siege-guns").SiegeGun[];
+  // Wagons that shunt along their rails during a match (src/rolling-stock.ts).
+  rollingStock?: import("./rolling-stock").RollingTrack[];
   // A mine dug under the field, and how long after the whistle it goes up (src/mine.ts).
   mine?: Vec & { seconds: number };
   scoring?: "sectors" | "eliminations" | "domination" | "ctf";
