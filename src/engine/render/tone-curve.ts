@@ -35,6 +35,18 @@ export const toneCurveFor = (): ToneCurve => {
 // kept behind ?tone=filmic for a later retune of every map's exposure.
 export const defaultToneCurve: ToneCurve = "neutral";
 
+// The engine's contrast is a straight mix about 0.5, which takes the same
+// amount off every channel: at 1.06 anything under 48 of 255 lost its blue,
+// then its green, so dark wood, iron and shaded walls went red and then black.
+// This takes it off the lightness instead, so a colour keeps its hue, and never
+// more than 0.7 of it, so the dark keeps its shapes. The rest looks as it did.
+const engineContrast = "return mix(vec3(0.5), color, con);";
+const hueSafeContrast = `float light = dot(max(color, vec3(0.0)), vec3(0.3, 0.59, 0.11));
+			return color * max((0.5 + (light - 0.5) * con) / max(light, 1e-4), 0.3);`;
+/** The compose pass's grade with that contrast, or undefined when the engine's source no longer has the line. */
+export const gradingSource = (engine: string) =>
+  engine.includes(engineContrast) ? engine.replace(engineContrast, hueSafeContrast) : undefined;
+
 export const toneMapChunk = `
 uniform float bmGradeOn;
 // Eye adaptation's exposure (eye-adaptation.ts). Only the compose shader sets
@@ -83,9 +95,8 @@ vec3 toneMap(vec3 color) {
     float grey = dot(color, vec3(0.3, 0.59, 0.11));
     grey = grey / max(1.0, max(color.r, max(color.g, color.b)));
     color = mix(vec3(grey), color, bmGrade.z);
-    // Contrast as a power curve about linear mid grey. CameraFrame's linear
-    // mix about 0.5 drives dark channels below zero, which on Low (no mist
-    // billboards lifting the darks) turned dark bark pure red.
+    // Contrast as a power curve about linear mid grey: Low has no occlusion or
+    // mist, so its darks need less taken off than the compose pass's.
     color = 0.18 * pow(max(color, vec3(0.0)) / 0.18, vec3(bmGrade.y));
   }
   color *= getExposure() * bmAdapt;
@@ -109,6 +120,13 @@ export function installToneCurve(device: pc.GraphicsDevice) {
   chunks.set("composeMainStartPS", readEye);
   restEye(device);
   return true;
+}
+
+// The compose pass's grade comes with the first CameraFrame: call once there is one.
+export function installContrast(device: pc.GraphicsDevice) {
+  const chunks = deviceChunks(device),
+    grading = gradingSource(chunks?.get("composeGradingPS") ?? "");
+  if (grading) chunks!.set("composeGradingPS", grading);
 }
 
 export interface ToneState {

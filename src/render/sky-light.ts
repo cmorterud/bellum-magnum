@@ -25,7 +25,7 @@ import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
 import { battlePerformance } from "../engine/battle-performance";
 import { applyPrint } from "../engine/render/print-look";
 import { askForBakeShaders, bakeSkyLight } from "../engine/render/light-bake";
-import { applyToneState } from "../engine/render/tone-curve";
+import { applyToneState, installContrast } from "../engine/render/tone-curve";
 import { printInksFor, printSettings } from "../print-inks";
 import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture } from "../cloud-layer";
 import { applyHeightFog, heightFogFor } from "../height-fog";
@@ -678,6 +678,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   }
   const frame = (self.frame ??= new ResolvedDepthCameraFrame(self.app, self.camera.camera!));
   frame.rendering.toneMapping = pc.TONEMAP_NEUTRAL;
+  installContrast(self.app.graphicsDevice as pc.GraphicsDevice);
   // Temporal anti-aliasing replaces multisampling (src/engine/render/temporal-aa.ts);
   // `?taa=0` or `?msaa=` brings multisampling back.
   const taa = temporalAaEnabled() && !hasSwitch("msaa");
