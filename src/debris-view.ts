@@ -27,12 +27,17 @@ export class DebrisInstances {
       if (this.count >= this.capacity) break;
       const fade = DebrisField.fade(p);
       if (fade <= 0) continue;
+      if (p.lying && fade === 1) {
+        this.data.set(p.lying, this.count++ * 16);
+        continue;
+      }
       this.rotation.setFromEulerAngles(p.rotation.x, p.rotation.y, p.rotation.z);
       this.matrix.setTRS(
         this.position.set(p.at.x, p.at.y, p.at.z),
         this.rotation,
         this.scale.set(p.size.x * fade, p.size.y * fade, p.size.z * fade),
       );
+      if (p.resting && fade === 1) p.lying = this.matrix.data.slice();
       this.data.set(this.matrix.data, this.count * 16);
       this.count++;
     }
@@ -105,9 +110,6 @@ export function clodGeometry() {
   }
   return { positions, normals };
 }
-
-// The shade a piece is drawn in: its kind and which of the kind's two colours.
-export const debrisShade = (p: Pick<DebrisChip, "kind" | "tint">) => `${p.kind}:${p.tint}`;
 
 type Layer = { instances: DebrisInstances; buffer: pc.VertexBuffer; meshInstance: pc.MeshInstance; material: pc.StandardMaterial };
 export class DebrisView {
@@ -182,10 +184,9 @@ export class DebrisView {
     this.drawn = field.revision;
     for (const bucket of this.buckets.values()) bucket.length = 0;
     for (const p of field.pieces) {
-      const shade = debrisShade(p);
-      const bucket = this.buckets.get(shade);
+      const bucket = this.buckets.get(p.shade);
       if (bucket) bucket.push(p);
-      else this.buckets.set(shade, [p]);
+      else this.buckets.set(p.shade, [p]);
     }
     let total = 0,
       draws = 0;
