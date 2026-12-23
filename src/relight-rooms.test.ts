@@ -1,4 +1,4 @@
-import type * as pc from "playcanvas";
+import * as pc from "playcanvas";
 import { expect, test } from "vitest";
 import { modelScene } from "../tools/model-scene";
 import { runtimeMap, type Destructible } from "./destruction";
@@ -32,6 +32,8 @@ test("a shell rebuilds the pieces it damaged; the rest of the house is lit again
     roomRelights: 0,
     activeGame: { tick: 100 },
     queueWorldBatch: (id: number) => batches.push(id),
+    // Painting the real walls and floors takes seconds, and nothing here looks at them.
+    surfaceMaterial: () => new pc.StandardMaterial(),
   });
   for (const o of pieces) r.buildDestructible(o);
   const drawn = () => new Map<string, pc.Entity>(r.objectVisuals);
