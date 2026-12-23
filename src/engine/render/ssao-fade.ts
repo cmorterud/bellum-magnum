@@ -11,18 +11,24 @@ import { deviceChunks } from "./shader-chunks";
 //
 // So the occlusion fades out with distance. Up close (trench walls, soldiers,
 // dugouts) it is untouched; the shader gains one smoothstep.
+//
+// Past the end of the fade the answer is always "no occlusion", so the shader
+// stops before working it out: on an open field that is most of the screen.
+// (The two blurs after it run everywhere: at an edge between near and far they
+// carry a little of the near side across, and stopping them changed the picture.)
 export const ssaoFade = { start: 30, end: 60 };
 
-const target = "ao = pow(ao, uPower);";
+const target = "ao = pow(ao, uPower);",
+  costly = "vec3 normal = computeViewSpaceNormal(origin, uv);";
 
 // The engine's occlusion shader with the distance fade, or undefined when the
 // engine's source no longer has the line it hooks onto.
 export function fadedSsaoSource(source: string, fade = ssaoFade) {
-  if (!source.includes(target) || !source.includes("highp vec3 origin")) return undefined;
-  return source.replace(
-    target,
-    `${target}\n\t\tao = mix(ao, 1.0, smoothstep(${fade.start.toFixed(1)}, ${fade.end.toFixed(1)}, abs(origin.z)));`,
-  );
+  if (!source.includes(target) || !source.includes("highp vec3 origin") || !source.includes(costly)) return undefined;
+  const [start, end] = [fade.start.toFixed(1), fade.end.toFixed(1)];
+  return source
+    .replace(target, `${target}\n\t\tao = mix(ao, 1.0, smoothstep(${start}, ${end}, abs(origin.z)));`)
+    .replace(costly, `if (abs(origin.z) >= ${end}) {\n\t\t\tgl_FragColor = vec4(1.0);\n\t\t\treturn;\n\t\t}\n\t\t${costly}`);
 }
 
 type Utils = {
