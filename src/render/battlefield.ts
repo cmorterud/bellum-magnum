@@ -27,6 +27,7 @@ import { backdropBoxMesh, backdropGround, backdropLife, backdropScenery } from "
 import { verdunBackdropScenery, verdunDeadZoneTrees } from "../verdun-backdrop";
 import { villageGardenProps } from "../village-outdoors";
 import { canalWaterGeometry } from "../canal-geometry";
+import { meshCellRules, meshCells } from "../engine/render/mesh-cells";
 import { SceneryBatches } from "../engine/render/scenery-batches";
 import { settledRules } from "../settled-casualties";
 import { CloakView } from "./cloaks";
@@ -52,6 +53,7 @@ import { battlefieldProps, trenchRoots } from "../battlefield-dressing";
 import { forestFloorProps } from "../forest-floor";
 import { forestVariant } from "../forest-geometry";
 import { flagDroop } from "../wind";
+import { onUnlessOff } from "../visual-switches";
 import { hillHeight, playArea, trenchGround, groundHeight, terrainPatchSize, type MapDefinition, type Box, swingClosed } from "../map";
 import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
@@ -459,7 +461,11 @@ export function worldBatch(self: Renderer, base: number, x: number, z: number, c
   return self.sceneryBatches?.group(base, x, z, cell) ?? base;
 }
 
-// Distant land, the continuing front and its silhouettes as three static
+// What goes all round the map is drawn a square at a time, only those in view
+// (src/engine/render/mesh-cells.ts); ?meshcells=0 draws it whole.
+const cellSize = () => (onUnlessOff("meshcells") ? meshCellRules.size : Infinity);
+
+// Distant land, the continuing front and its silhouettes as static
 // meshes, plus a few animated entities that Low quality leaves out.
 export function buildBackdrop(self: Renderer) {
   const device = self.app.graphicsDevice,
@@ -477,7 +483,7 @@ export function buildBackdrop(self: Renderer) {
   soil.diffuseVertexColor = true;
   soil.update();
   const scenery = dressed(self.map, "verdun-backdrop") ? verdunBackdropScenery(self.map) : backdropScenery(self.map);
-  // Far woods in leaf, all in one mesh; Low keeps their solid shapes.
+  // Far woods in leaf; Low keeps their solid shapes.
   const leafy = self.quality === "low" ? [] : scenery.boxes.filter(isFarCrown);
   const solids = backdropBoxMesh(leafy.length ? scenery.boxes.filter((b) => !isFarCrown(b)) : scenery.boxes),
     shapes = new pc.Mesh(device);
@@ -485,7 +491,6 @@ export function buildBackdrop(self: Renderer) {
     shapes.setPositions(solids.positions);
     shapes.setNormals(solids.normals);
     shapes.setColors(solids.colors);
-    shapes.setIndices(solids.indices);
     shapes.update(pc.PRIMITIVE_TRIANGLES);
   }
   const painted = self.paintedMaterial();
@@ -496,10 +501,13 @@ export function buildBackdrop(self: Renderer) {
     wires.setNormals(new Float32Array(wireLines.length).map((_, i) => (i % 3 === 1 ? 1 : 0)));
     wires.update(pc.PRIMITIVE_LINES);
   }
+  // The land goes all round the map, so what stands on it is cut into squares: those behind the camera are not drawn.
+  const cells = (mesh: pc.Mesh, data: { positions: ArrayLike<number>; indices: ArrayLike<number> }, material: pc.Material) =>
+    meshCells(mesh, data.positions, data.indices, 3, cellSize()).map((cell) => new pc.MeshInstance(cell, material, root));
   // A backdrop may have no silhouettes or wires (Gallipoli): an empty mesh cannot be drawn.
   const instances = [
     new pc.MeshInstance(land, soil, root),
-    ...(solids.indices.length ? [new pc.MeshInstance(shapes, painted, root)] : []),
+    ...(solids.indices.length ? cells(shapes, solids, painted) : []),
     ...(wireLines.length ? [new pc.MeshInstance(wires, self.wireMaterial("#2b2824"), root)] : []),
   ];
   // castShadows: false on the component: its default (on) would overwrite each instance's own flag.
@@ -510,9 +518,8 @@ export function buildBackdrop(self: Renderer) {
     leaves.setNormals(data.normals);
     leaves.setUvs(0, data.uvs);
     leaves.setColors(data.colors);
-    leaves.setIndices(data.indices);
     leaves.update(pc.PRIMITIVE_TRIANGLES);
-    instances.push(new pc.MeshInstance(leaves, foliageMaterial(self), root));
+    instances.push(...cells(leaves, data, foliageMaterial(self)));
   }
   root.addComponent("render", { meshInstances: instances, castShadows: false });
   const life = self.joint("backdrop life", root);
@@ -1089,10 +1096,13 @@ export function buildBoundaryWire(self: Renderer) {
   strands.setNormals(new Float32Array(wire.lines.length).map((_, i) => (i % 3 === 1 ? 1 : 0)));
   strands.update(pc.PRIMITIVE_LINES);
   const posts = new pc.MeshInstance(pickets, self.material("#3a332a"), root);
-  const wires = new pc.MeshInstance(strands, self.wireMaterial("#2b2824"), root);
-  root.addComponent("render", { meshInstances: [posts, wires] });
+  const strand = self.wireMaterial("#2b2824"),
+    // Every two corners a strand, in order.
+    corners = Uint32Array.from({ length: wire.lines.length / 3 }, (_, i) => i),
+    wires = meshCells(strands, wire.lines, corners, 2, cellSize()).map((cell) => new pc.MeshInstance(cell, strand, root));
+  root.addComponent("render", { meshInstances: [posts, ...wires] });
   // After the component, whose castShadows (on) is copied onto every instance it is given.
-  wires.castShadow = false;
+  for (const cell of wires) cell.castShadow = false;
 }
 
 // The canal's still water: the coastal water material, ripples drifting.
