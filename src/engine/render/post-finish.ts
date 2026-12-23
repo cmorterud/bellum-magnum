@@ -38,7 +38,7 @@ export function postFinishFor(night: boolean, enabled = true): PostFinish {
   return {
     bloom: night ? 0.5 : 0.45,
     bloomThreshold: night ? 0.65 : 0.8,
-    sharpness: 0.35,
+    sharpness: 0.2,
     grain: night ? 0.022 : 0.014,
     dither: true,
   };

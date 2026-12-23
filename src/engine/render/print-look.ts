@@ -55,14 +55,18 @@ export const printRules = {
   /** Width of a grain, in pixels of a picture 800 high. */
   grainPixels: 2.2,
   /** How far the grain pushes a step's edge about. */
-  grain: 0.42,
+  grain: 0.16,
   /** Keylines fade out between these depths, in metres. */
   lineFade: [45, 120],
-  line: 0.85,
+  line: 0.6,
   /** A pale edge outside the keyline lifts a figure off the ground behind. */
-  halo: 0.3,
+  halo: 0.12,
   /** Metres: nearer than this is held in the hands (temporal-aa.ts viewModelDepth). */
   handDepth: 1.15,
+  /** How much of the scene's own light and shade stays. The inks alone pull the middle tones apart, which looks burnt. The darks go without, so that they stay opened by `lift`. */
+  tone: 0.6,
+  /** How strong the printed colours are. Signals keep all of theirs. */
+  chroma: 0.7,
   /** How deep into the fog the sky's ink begins to take over from the land's. */
   farFrom: 0.18,
   /** How much of a thing's own colour stays in the ink. */
@@ -95,7 +99,7 @@ vec3 bmPrintInk(vec3 g, float far, float grain) {
   float warm = smoothstep(0.55, 0.75, lead) * smoothstep(0.18, 0.4, sat) * (1.0 - far);
   float l = pow(luma, bmPrint.y);
   float t = l * ${f(printRules.steps)} + grain * ${f(printRules.grain)};
-  l = mix(l, (floor(t) + smoothstep(0.28, 0.72, fract(t))) / ${f(printRules.steps)}, 0.8);
+  l = mix(l, (floor(t) + smoothstep(0.1, 0.9, fract(t))) / ${f(printRules.steps)}, 0.5);
   vec3 mid = mix(mix(bmInks[1], bmInks[4] * 0.82, warm), bmInks[3] * 0.74, far);
   vec3 light = mix(mix(bmInks[2], mix(bmInks[4], bmInks[2], 0.35), warm), bmInks[3], far);
   vec3 ink = mix(bmInks[0], mid, smoothstep(0.03, 0.30, l));
@@ -104,6 +108,8 @@ vec3 bmPrintInk(vec3 g, float far, float grain) {
   // Cool cloth keeps its colour: field grey and horizon blue are how a man is known.
   float cool = smoothstep(0.12, 0.4, sat) * step(g.r, g.b) * near;
   vec3 printed = ink + (g - luma) * mix(bmPrintOwn * near, max(bmPrintOwn, 0.95), cool);
+  float inked = dot(printed, bmLumaWeights);
+  printed = mix(inked, luma, ${f(printRules.tone)} * smoothstep(0.08, 0.3, luma)) + (printed - inked) * ${f(printRules.chroma)};
   float blue = smoothstep(0.62, 0.8, sat) * step(g.r, g.b) * smoothstep(0.52, 0.7, hi);
   float hot = smoothstep(0.7, 0.85, sat) * step(g.b, g.r) * smoothstep(0.6, 0.8, hi);
   return mix(printed, g, max(blue, hot) * near);
@@ -203,6 +209,8 @@ vec3 bmPrintPage(vec3 g, vec2 uv, float edge) {
   // A settled line is spread over the pixels it wandered between: ink it full.
   if (bmPrintLens.w < 0.5) edge = bmPrintEdge(uv, broken);
   else edge = clamp(edge * 1.7, -1.0, 1.0);
+  // A rim deep in the fog is not drawn: it stood on the haze like wire.
+  edge *= 1.0 - bmPrintFar(depth);
   c = mix(c, bmInks[0], max(edge, 0.0) * ${f(printRules.line)});
   c = mix(c, mix(c, bmInks[5], 0.6), max(-edge, 0.0) * ${f(printRules.halo)});
   return mix(g, c, bmPrintStrength);

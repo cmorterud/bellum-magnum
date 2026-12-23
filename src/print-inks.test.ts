@@ -3,7 +3,7 @@ import { mapLooks } from "./map-look";
 import { modelWearDiffusePS } from "./model-wear";
 import { artStrength, plates, printInksFor } from "./print-inks";
 import { printStrength } from "./print-strength";
-import { grainVolume, printComposeEnd, printComposeGLSL } from "./engine/render/print-look";
+import { grainVolume, printComposeEnd, printComposeGLSL, printRules } from "./engine/render/print-look";
 import { toneMapChunk } from "./engine/render/tone-curve";
 
 const luma = ([r, g, b]: readonly number[]) => 0.299 * r + 0.587 * g + 0.114 * b;
@@ -63,6 +63,15 @@ it("prints at half strength unless the player or the address asks otherwise", ()
   // Both ways of printing lay it over the picture they were given.
   expect(toneMapChunk).toContain("mix(plain, printed, bmPrintStrength)");
   expect(printComposeGLSL).toContain("mix(g, c, bmPrintStrength)");
+});
+
+// Players called the first print "deep fried", twice.
+it("keeps the print gentle: the scene's own light and shade, soft steps, no lines in the fog", () => {
+  expect(printRules.tone).toBeGreaterThanOrEqual(0.5);
+  expect(printRules.chroma).toBeLessThanOrEqual(0.8);
+  expect(printRules.grain).toBeLessThanOrEqual(0.2);
+  expect(printRules.line).toBeLessThanOrEqual(0.65);
+  expect(printComposeGLSL).toContain("edge *= 1.0 - bmPrintFar(depth)");
 });
 
 it("bakes the same grain every time, spread evenly about the middle", () => {

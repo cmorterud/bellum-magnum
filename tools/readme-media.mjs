@@ -183,7 +183,10 @@ async function film(piece) {
   // is scaled down from the same frames.
   const started = Date.now(),
     [width, height] = piece.clipSize && clips ? piece.clipSize : piece.size,
-    scale = preview ? 0.5 : 1;
+    scale = preview ? 0.5 : 1,
+    // Drawn at twice the size and scaled down: filmed at its own small size, grass and
+    // far edges come out as hard speckle, which compression then smears.
+    over = preview || !(piece.frames > 1) ? 1 : 2;
   const frames = piece.frames ?? 1,
     step = preview && frames > 1 ? 3 : 1,
     shots = [];
@@ -214,7 +217,7 @@ async function film(piece) {
   await until(`window.sectorRenderReview?.state().frames>=2`);
   for (let left = piece.warm ?? 0; left > 0; left -= 300) await review(`advance(${Math.min(300, left)})`);
   const context = (await piece.setup?.(review)) ?? {};
-  await viewport(Math.round(width * scale), Math.round(height * scale));
+  await viewport(Math.round(width * scale * over), Math.round(height * scale * over));
   const dir = await mkdtemp(join(tmpdir(), `readme-${piece.name}-`));
   let last = 0;
   for (const [n, i] of shots.entries()) {
