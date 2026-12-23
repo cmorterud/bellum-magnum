@@ -27,9 +27,10 @@ export const timeoutMinutes = 20;
 /**
  * Every PR runs the same checks fast: a fraction of the pixels at low quality
  * (render-review.mjs REVIEW_FAST), which takes about half the time, and
- * without the detail viewpoints (`:views`), which only take pictures.
+ * without the detail viewpoints (`:views`), which only take pictures. Eight
+ * jobs: with five the slowest took 6 to 13 min and every PR waited for it.
  */
-export const fastGroupCount = 5;
+export const fastGroupCount = 8;
 export const fastShare = 0.5;
 export const fastEntries = (timings) =>
   Object.fromEntries(

@@ -13,8 +13,8 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 | `build` | yes (no co-op server, no play counts) | yes (production settings) |
 | `tests` (4 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused or build only |
 | `coop-browser` (Fort Vaux and Ypres) | yes: two browsers play a local co-op round on the build, in parallel jobs after it | Fort Vaux, unless reused or build only |
-| `playable` (**Playable check**) | yes: a battle in Chrome, Firefox and Safari | yes, unless reused or build only |
-| `render` (every map, `render-maps.yml`) | yes, fast: the same checks on few pixels at low quality, in 5 jobs. Full size with the `render-maps` label | yes, full size, unless **Deploy now** |
+| `playable` (**Playable check**) | yes: a battle in Firefox (Linux), and in Safari and Chrome on a Mac, whose graphics chip draws it fast; plus the HUD overlap check | yes, unless reused or build only |
+| `render` (every map, `render-maps.yml`) | yes, fast: the same checks on few pixels at low quality, in 8 jobs. Full size with the `render-maps` label | yes, full size, unless **Deploy now** |
 | `speed` (**Simulation speed against main**) | yes: the same battles on the PR and on main, side by side on one machine | — |
 | `checks-passed` (the required check) | build, tests, playable check, co-op rounds, map checks and speed | everything above |
 | `publish` (**Deploy to Cloudflare**) | — | Records the build as live on `pages-content`, then one `wrangler deploy` ships the site (as static assets) and the co-op Worker from the same commit to `https://bellummagnum.com/`. |
