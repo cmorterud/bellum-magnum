@@ -82,8 +82,8 @@ it("warns, then walks a salvo onto a soldier who stays outside, credited to no o
   const launches = events.filter((e) => e.type === "artilleryLaunch").map((e) => e.tick - start);
   expect(launches.slice(0, 3)).toEqual([151, 157, 163]);
   expect(p.hp).toBe(0);
-  expect(p.lastDeath?.weapon).toBe("Left the battlefield");
-  expect(p.lastDeath?.sourceName).toBe("Battlefield shellfire");
+  expect(p.lastDeath?.weapon).toBe("Left the map");
+  expect(p.lastDeath?.sourceName).toBe("Artillery");
   expect(g.players.every((q) => q.kills === 0)).toBe(true);
   expect(g.scores).toEqual({ blue: 0, red: 0 });
 });

@@ -51,13 +51,13 @@ export function missionStrip(g: Game) {
   const watch =
     m.wary && !m.result
       ? m.tally.alarm !== undefined
-        ? `<b class="mission-clock urgent">ALARM RAISED</b>`
-        : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "SOMEONE IS LISTENING" : "UNSEEN"}</b>`
+        ? `<b class="mission-clock urgent">ALARM!</b>`
+        : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "THEY HEAR YOU" : "HIDDEN"}</b>`
       : "";
   const leaks = m.tally.leaks ? `<b class="mission-leaks">${m.tally.leaks} ${m.tally.leaks === 1 ? "LEAK" : "LEAKS"}</b>` : "";
   const plane =
     m.tally.plane !== undefined && !m.result
-      ? `<b class="mission-watch${m.tally.plane < 30 ? " sure" : m.tally.plane < 60 ? " wary" : ""}">AEROPLANE ${Math.max(1, Math.round(m.tally.plane))}%</b>`
+      ? `<b class="mission-watch${m.tally.plane < 30 ? " sure" : m.tally.plane < 60 ? " wary" : ""}">PLANE ${Math.max(1, Math.round(m.tally.plane))}%</b>`
       : "";
   return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${jobs}${racing}${leaks}${watch}${plane}</div></div>`;
 }
@@ -146,18 +146,18 @@ export function missionLabels(
 export function missionPrompt(g: Game, p: Soldier, key: string, bombKey = "G"): string {
   const m = g.mission!;
   if (m.result) return "";
-  if (p.chute !== undefined) return "<small>YOU ARE AWAY</small>";
+  if (p.chute !== undefined) return "<small>YOU JUMPED</small>";
   // In a two-seater the crew has its own marks (src/flight/hud.ts).
   if (m.air) return "";
   if (p.aloft)
     return m.tally.bombs > 0
       ? `<small><b>${bombKey} · DROP A BOMB</b> · ${m.tally.bombs} LEFT</small>`
-      : "<small>NO BOMBS LEFT · KEEP THEM OFF HIM WITH THE GUN</small>";
+      : "<small>NO BOMBS LEFT · USE THE GUN</small>";
   if (p.hp <= 0)
-    return `<h2>YOU ARE OUT OF IT</h2><p>${m.goals.some((q) => q.open && !q.done && q.id !== "jump") ? "Back beside a friend when the next job is done" : "Your friends go on without you"}</p>`;
+    return `<h2>YOU'RE OUT</h2><p>${m.goals.some((q) => q.open && !q.done && q.id !== "jump") ? "You come back when the next job is done" : "Your friends can still win"}</p>`;
   if (p.downed && canStandAgain(g, p)) {
     const held = m.rising[p.id] ?? 0;
-    return `<h2 class="downed-title">WOUNDED</h2><p>Bleeding out in ${left(g, p.downed.bleedUntil)}s</p><small><b>HOLD ${key} · GET BACK UP</b> · ${m.winds === 1 ? "THE LAST TIME YOU CAN" : `${m.winds} LEFT`}</small>${held ? bar(held / missionRules.riseTicks) : ""}`;
+    return `<h2 class="downed-title">YOU'RE DOWN · ${left(g, p.downed.bleedUntil)}s</h2><small><b>HOLD ${key} · GET UP</b> · ${m.winds === 1 ? "LAST TIME" : `${m.winds} LEFT`}</small>${held ? bar(held / missionRules.riseTicks) : ""}`;
   }
   if (p.downed) return "";
   const goal = goalInReach(g, p);
@@ -176,14 +176,14 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   if (e.phase === "air") {
     const n = e.count ?? 0;
     const lines: Record<typeof e.news, { text: string; good: boolean }> = {
-      scouts: { text: n > 1 ? `${n} GERMAN SCOUTS COMING DOWN BEHIND YOU` : "A GERMAN SCOUT COMING DOWN BEHIND YOU", good: false },
-      ace: { text: "RED TRIPLANE ON YOUR TAIL · GET HER HOME", good: false },
-      aceDown: { text: "THE RED TRIPLANE IS GOING DOWN", good: true },
-      leak: { text: "THE PETROL TANK IS HOLED", good: false },
-      plugged: { text: "TANK PLUGGED", good: true },
-      lost: { text: "SHE IS HIT AND GOING DOWN", good: false },
-      seats: { text: g.mission?.air?.pilot === g.localPlayerId ? "YOU HAVE THE STICK" : "YOU HAVE THE REAR GUN", good: true },
-      back: { text: n ? `ANOTHER MACHINE IS UP · ${n} LEFT` : "THE LAST MACHINE IS UP", good: false },
+      scouts: { text: n > 1 ? `${n} ENEMY PLANES BEHIND YOU` : "ENEMY PLANE BEHIND YOU", good: false },
+      ace: { text: "RED TRIPLANE BEHIND YOU · FLY HOME", good: false },
+      aceDown: { text: "RED TRIPLANE SHOT DOWN", good: true },
+      leak: { text: "FUEL LEAK", good: false },
+      plugged: { text: "LEAK FIXED", good: true },
+      lost: { text: "YOUR PLANE IS GOING DOWN", good: false },
+      seats: { text: g.mission?.air?.pilot === g.localPlayerId ? "YOU FLY" : "YOU'RE ON THE REAR GUN", good: true },
+      back: { text: n ? `NEW PLANE · ${n} LEFT` : "NEW PLANE · YOUR LAST ONE", good: false },
     };
     return lines[e.news];
   }
@@ -191,15 +191,15 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
     return e.kind === "balloon" && g.mission?.air?.balloons.some((b) => b.burnt === undefined)
       ? { text: "BALLOON BURNING", good: true }
       : undefined;
-  if (e.phase === "spotted") return { text: "A SENTRY HAS SEEN YOU · STOP HIM", good: false };
-  if (e.phase === "alarm") return { text: "THE ALARM IS UP", good: false };
-  if (e.phase === "scout") return { text: "GERMAN SCOUT COMING IN · SHOOT HIM DOWN", good: false };
-  if (e.phase === "downedScout") return { text: "THE SCOUT IS GOING DOWN", good: true };
-  if (e.phase === "stage" && e.stage === "again") return { text: "ONE IN · GO BACK FOR HIS OBSERVER", good: true };
-  if (e.phase === "caught") return { text: `CLOCKWORK CAUGHT · ${e.label.toUpperCase()}`, good: true };
-  if (e.phase === "lost") return { text: `THEY PULLED THE CHARGE · ${e.label.toUpperCase()}`, good: false };
-  if (e.phase === "stage" && e.stage === "burning") return { text: "SHE IS ALIGHT · GET OFF HER", good: false };
-  if (e.phase === "away") return { text: `${name(e.actor)} ${e.actor === g.localPlayerId ? "ARE" : "IS"} AWAY`, good: true };
+  if (e.phase === "spotted") return { text: "A GUARD SEES YOU · STOP HIM", good: false };
+  if (e.phase === "alarm") return { text: "ALARM! THEY KNOW YOU'RE HERE", good: false };
+  if (e.phase === "scout") return { text: "ENEMY PLANE COMING · SHOOT IT DOWN", good: false };
+  if (e.phase === "downedScout") return { text: "ENEMY PLANE SHOT DOWN", good: true };
+  if (e.phase === "stage" && e.stage === "again") return { text: "ONE SAVED · GO BACK FOR THE OTHER", good: true };
+  if (e.phase === "caught") return { text: `BOMB READY · ${e.label.toUpperCase()}`, good: true };
+  if (e.phase === "lost") return { text: `THEY REMOVED THE BOMB · ${e.label.toUpperCase()}`, good: false };
+  if (e.phase === "stage" && e.stage === "burning") return { text: "IT'S ON FIRE · GET OUT", good: false };
+  if (e.phase === "away") return { text: `${name(e.actor)} ${e.actor === g.localPlayerId ? "HAVE" : "HAS"} JUMPED`, good: true };
   if (e.phase === "back") return { text: `${name(e.actor)} ${e.actor === g.localPlayerId ? "ARE" : "IS"} BACK`, good: true };
   return undefined;
 }
@@ -213,12 +213,12 @@ export function missionReturn(g: Game) {
   const won = m.result === "won";
   const said = won ? recordMission(m.id, level, seconds) : undefined;
   const news = !won
-    ? "Everything starts afresh when you go again."
+    ? "Try again. You start from the beginning."
     : said!.star
       ? `${levelNames[level]} star earned.`
       : said!.best
-        ? `Your best time at ${levelNames[level]}, ${Math.max(1, Math.round(said!.before! - seconds))} seconds off the old one.`
-        : `Your best at ${levelNames[level]} is still ${clockText(said!.before!)}.`;
+        ? `New best time on ${levelNames[level]}, ${Math.max(1, Math.round(said!.before! - seconds))} seconds faster.`
+        : `Your best on ${levelNames[level]} is still ${clockText(said!.before!)}.`;
   return {
     title: won ? "Mission complete" : "Mission failed",
     subtitle: `${brief.name} · ${levelNames[level]} · ${clockText(seconds)}${m.reason ? ` · ${escape(m.reason)}` : ""}`,

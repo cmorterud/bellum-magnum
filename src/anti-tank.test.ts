@@ -78,8 +78,8 @@ describe("anti-tank kit", () => {
     expect(pierced).toHaveLength(1);
     // The shooter reads the hit at the crosshair; the crew get the strip notice.
     const feedback = new TankHitFeedback();
-    expect(feedback.event(g, pierced[0], shooter.id)).toEqual({ kind: "pierced", text: expect.stringMatching(/^−55 HULL · 91%/) });
-    expect(tankNotice(g, pierced[0], g.players[t.driver!])).toMatch(/THROUGH THE PLATE/);
+    expect(feedback.event(g, pierced[0], shooter.id)).toEqual({ kind: "pierced", text: expect.stringMatching(/^−55 TANK HEALTH · 91%/) });
+    expect(tankNotice(g, pierced[0], g.players[t.driver!])).toMatch(/ANTI-TANK RIFLE/);
     const impact = events.find((e) => e.type === "impact" && e.tank === t.id)!;
     expect(feedback.event(g, impact, shooter.id)).toBeUndefined();
     const later = volley(g, shooter, tankHits(stats)!.knockOut);
@@ -99,7 +99,7 @@ describe("anti-tank kit", () => {
       .map((e) => feedback.event(g, e, shooter.id))
       .filter(Boolean);
     expect(marks.length).toBeGreaterThan(0);
-    expect(marks.every((m) => m!.kind === "ricochet" && m!.text === "NO PENETRATION")).toBe(true);
+    expect(marks.every((m) => m!.kind === "ricochet" && m!.text === "NO DAMAGE")).toBe(true);
     expect(t.hp).toBe(tankRules.hp);
   });
 

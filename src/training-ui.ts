@@ -144,7 +144,7 @@ export function trainingCue(session: TrainingSession, g: Game): TrainingCue | un
     }
     case "flame": {
       const kit = g.flames.kits[0];
-      if (kit.at) return { at: kit.at, label: "Flame kit", radius: 0.8 };
+      if (kit.at) return { at: kit.at, label: "Flamethrower", radius: 0.8 };
       break;
     }
     case "reload":
@@ -173,7 +173,7 @@ export function trainingCue(session: TrainingSession, g: Game): TrainingCue | un
       return { at: demolitionMarks.crater, label: "Crater practice area", radius: 2.5 };
     case "gasCall":
     case "gasLand":
-      return { at: s.target, label: "Gas target sector", radius: 3.5 };
+      return { at: s.target, label: "Gas target square", radius: 3.5 };
     case "gasExposure": {
       const cloud = session.gasCloud(g);
       return cloud && { at: cloudPosition(cloud, g.tick), label: "Gas crossing", radius: 4 };
@@ -264,7 +264,7 @@ export function trainingPrompt(session: TrainingSession, g: Game, settings: Cont
     const next = session.nextStation;
     const action =
       next === null
-        ? `Press ${inputNames.pad?.pause ?? "Escape"} to replay an exercise or choose a battlefield.`
+        ? `Press ${inputNames.pad?.pause ?? "Escape"} to replay an exercise or choose a map.`
         : session.routePoint?.trench
           ? `Take the marked ramp out of the trench, then follow the road to ${trainingStations[next].name}.`
           : `Follow the marked route to ${trainingStations[next].name}. The exercise starts when you arrive.`;
@@ -370,13 +370,13 @@ export function trainingPrompt(session: TrainingSession, g: Game, settings: Cont
     case "flame": {
       const kit = g.flames.kits[0];
       instruction = canDropEmptyFlame(g, p)
-        ? "Press {interact} to drop the empty kit and try again."
+        ? "Press {interact} to drop the empty one and try again."
         : kit.at
           ? distance > 1.7
-            ? "Move to the highlighted flame kit."
-            : "Press {interact} to pick up the flame kit."
+            ? "Move to the highlighted flamethrower."
+            : "Press {interact} to pick up the flamethrower."
           : p.weapon !== "flamethrower"
-            ? "Press {primary} to ready the flame kit."
+            ? "Press {primary} to ready the flamethrower."
             : distance > flameRules.range - 1
               ? "Move closer to the highlighted target."
               : "Aim at the target and hold LMB.";
@@ -444,22 +444,22 @@ export function trainingPrompt(session: TrainingSession, g: Game, settings: Cont
       else
         instruction =
           goal === "mortarFire"
-            ? "Turn the tube toward the house, wind the range with {forward}/{backward} until the ring sits on it, then click LMB to drop a ranging bomb."
+            ? "Turn the tube toward the house, press {forward}/{backward} until the ring sits on it, then click LMB for a test shot."
             : "Read the splash report, correct the range or the line, and drop another bomb onto the house.";
       break;
     }
     case "breach":
       instruction =
-        "Press {tactical} to open the tactical map and shell the highlighted house to breach a wall. In battle a gold ARTILLERY READY banner tells you when the guns can be called.";
+        "Press {tactical} to open the map and shell the highlighted house. In battle a gold ARTILLERY READY banner tells you when the guns can be called.";
       break;
     case "tree":
       instruction = "Press {tactical} and shell the marked pine.";
       break;
     case "crater":
-      instruction = "Use {grenade} or the tactical map ({tactical}) to blast open ground.";
+      instruction = "Use {grenade} or the map ({tactical}) to blast open ground.";
       break;
     case "gasCall":
-      instruction = "Press {tactical} to open the map and call Gas Shells on the marked sector.";
+      instruction = "Press {tactical} to open the map and call Gas Shells on the marked square.";
       break;
     case "gasMask":
       instruction = masked(p, g.tick)
@@ -469,7 +469,7 @@ export function trainingPrompt(session: TrainingSession, g: Game, settings: Cont
           : "Press {mask} to put on your gas mask.";
       break;
     case "gasLand":
-      instruction = "Stay here and watch the marked sector for the gas cloud.";
+      instruction = "Stay here and watch the marked square for the gas cloud.";
       break;
     case "gasExposure":
       instruction = masked(p, g.tick)
@@ -490,7 +490,7 @@ export function trainingPrompt(session: TrainingSession, g: Game, settings: Cont
       const tank = crewTank(g, p);
       if (!tank)
         instruction = activeTank(g, p.team)
-          ? "Approach the marked tank and press {interact} to take command."
+          ? "Go to the marked tank and press {interact} to drive it."
           : `Open the Training menu with ${inputNames.pad?.pause ?? "Escape"} and reset the exercise to replace the tank.`;
       else if (goal === "tankSteer") instruction = "Use {forward}/{backward} to drive and {left}/{right} to steer through the marked gate.";
       else if (goal === "tankDrive") instruction = "Follow the marked track to the firing bay. Stay on level ground to avoid ditching.";
@@ -571,7 +571,7 @@ export function bindTrainingMenu(
       tanksOn: false,
       faction: session.faction,
       id: "training-loadout",
-      heading: "Armory",
+      heading: "Weapons",
       kits: ["rifleman", "marksman", "support", "emplacement"],
       kit: session.faction === "trainingBlue" ? "trainer" : "service",
     });
@@ -614,19 +614,19 @@ export function trainingMenu(session: TrainingSession, started: boolean) {
     )
     .join(
       "",
-    )}</fieldset><details class="training-settings" ${started && !session.basic ? "open" : ""}><summary>One exercise at a time, and the armory</summary><fieldset class="training-menu"><legend>Training setup</legend>
+    )}</fieldset><details class="training-settings" ${started && !session.basic ? "open" : ""}><summary>One exercise at a time, and every weapon</summary><fieldset class="training-menu"><legend>Training setup</legend>
     <label><input id="training-free" type="checkbox" ${session.free ? "checked" : ""}> Free practice</label>
     <label>Exercise <select id="training-station">${trainingStations.map((s, i) => `<option value="${i}" ${i === session.lesson ? "selected" : ""}>${i + 1}. ${escape(s.name)}</option>`).join("")}</select></label>
     <label>Faction equipment <select id="training-faction">${[
       ["british", "Britain"],
       ["french", "France"],
       ["german", "Imperial Germany"],
-      ["trainingBlue", "Training kit"],
+      ["trainingBlue", "Training uniform"],
     ]
       .map(([id, name]) => `<option value="${id}" ${session.faction === id ? "selected" : ""}>${name}</option>`)
       .join("")}</select></label>
     <div id="training-kit-slot"></div>
-    <small>Guided drills issue the required kit. Select an exercise here to deploy directly. In Free Practice, numbered boards also let you switch exercises.</small>
+    <small>Pick an exercise to go straight to it. You get the weapons it needs.</small>
     ${started ? '<div class="training-actions"><button class="secondary" id="training-refill">Resupply & recharge artillery</button><button class="secondary" id="training-replay">Reset this exercise</button></div>' : ""}
   </fieldset></details>`;
 }

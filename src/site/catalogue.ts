@@ -141,13 +141,13 @@ export const asKitMap = (field: Field) => field as unknown as MapDefinition;
 
 /** Each kit's name and calling, as the kit screen (a larger download) names them. */
 export const kitNames: Record<Loadout, { name: string; tagline: string }> = {
-  rifleman: { name: "Rifleman", tagline: "Takes and clears trenches" },
-  marksman: { name: "Sniper", tagline: "Kills and marks from far off" },
-  periscope: { name: "Periscope sniper", tagline: "Fires over the parapet unseen" },
+  rifleman: { name: "Rifleman", tagline: "Good at everything. Start here" },
+  marksman: { name: "Sniper", tagline: "Kills from far away" },
+  periscope: { name: "Periscope sniper", tagline: "Shoots over the trench, unseen" },
   support: { name: "Machine gunner", tagline: "Pins the enemy down" },
-  emplacement: { name: "Emplacement gunner", tagline: "Holds a sector with a mounted gun" },
+  emplacement: { name: "Heavy gunner", tagline: "Sets up a big gun and holds a flag" },
   mortar: { name: "Trench mortar", tagline: "Drops bombs into the next trench" },
-  medic: { name: "Stretcher bearer", tagline: "Gets the wounded back into the fight" },
-  sapper: { name: "Sapper", tagline: "Opens the way through wire and walls" },
+  medic: { name: "Medic", tagline: "Heals and saves friends" },
+  sapper: { name: "Engineer", tagline: "Cuts wire and blows up walls" },
   antiTank: { name: "Anti-tank", tagline: "Stops tanks" },
 };

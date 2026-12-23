@@ -370,6 +370,6 @@ export function pause() {
   pausePage(page.pauseHost());
 }
 export const headquartersLink = () =>
-  `<a class="secondary headquarters-link" id="headquarters" href="${headquarters()}">Back to headquarters</a>`;
+  `<a class="secondary headquarters-link" id="headquarters" href="${headquarters()}">Back to home page</a>`;
 
 Object.assign(page, { clear, start });

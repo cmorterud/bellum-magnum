@@ -240,7 +240,7 @@ describe("Zeppelin edges", () => {
       report = g.events.find((e) => e.type === "death")?.report;
     }
     expect(report?.kind).toBe("fall");
-    expect(report?.sourceName).toBe("The long fall");
+    expect(report?.sourceName).toBe("The fall");
     expect(p.hp).toBe(0);
   });
 

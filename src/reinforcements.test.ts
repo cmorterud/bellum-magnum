@@ -128,14 +128,14 @@ describe("final-phase reinforcements", () => {
     openFinal(g);
     const p = g.players[0];
     kill(g, p);
-    expect(reinforcementCountdown(g, p, 5)).toBe("Redeploying in 5.0s · 3 reinforcements left");
+    expect(reinforcementCountdown(g, p, 5)).toBe("Back in 5s · 3 lives left");
     g.reinforcements.remaining.blue = 0;
     const events = run(g, 600);
     expect(g.phase).toBe("playing");
     expect(p.hp).toBe(0);
     expect(events.some((e) => e.type === "respawn")).toBe(false);
     expect(outOfReinforcements(g, p)).toBe(true);
-    expect(reinforcementCountdown(g, p, -15)).toBe("No reinforcements · 2 of your side still stand");
+    expect(reinforcementCountdown(g, p, -15)).toBe("No lives left · 2 of your side still fighting");
     // A living soldier can't redeploy around the rule either.
     const mate = g.players[1];
     expect(g.redeploy(mate.id)).toBe(false);
@@ -164,7 +164,7 @@ describe("final-phase reinforcements", () => {
     expect(g.reinforcements.eliminated).toEqual(["red"]);
     expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(["reinforcements", "end"]));
     expect(events.find((e) => e.type === "end")).toMatchObject({ winner: "blue" });
-    expect(reinforcementEndReason(g, names)).toBe("Imperial Germany ran out of reinforcements");
+    expect(reinforcementEndReason(g, names)).toBe("Imperial Germany ran out of lives");
   });
 
   it("doesn't eliminate a side whose dead are still waiting on reinforcements", () => {
@@ -188,7 +188,7 @@ describe("final-phase reinforcements", () => {
     expect(g.phase).toBe("ended");
     expect(g.reinforcements.eliminated).toEqual(["blue", "red"]);
     expect(g.winner).toBe("blue");
-    expect(reinforcementEndReason(g, names)).toBe("Both sides ran out of reinforcements");
+    expect(reinforcementEndReason(g, names)).toBe("Both sides ran out of lives");
   });
 
   it("holds a low side's trench assaults", () => {
@@ -229,20 +229,20 @@ describe("final-phase reinforcements", () => {
 
   it("describes the pools on the HUD and in the banners from the player's side", () => {
     const g = scene();
-    expect(reinforcementTally(g)).toContain("LIMITED REINFORCEMENTS AT 02:00 OR 480 POINTS");
+    expect(reinforcementTally(g)).toContain("LAST STAND AT 02:00 OR 480 POINTS");
     const notices = new ReinforcementNotices();
-    for (const e of openFinal(g)) notices.event(g, e, 0, names);
-    expect(notices.text(0)).toBe("FINAL PHASE · 3 REINFORCEMENTS EACH · THEN THE FALLEN STAY DOWN");
+    for (const e of openFinal(g)) notices.event(g, e, 0);
+    expect(notices.text(0)).toBe("LAST STAND · 3 LIVES EACH SIDE");
     expect(notices.text(10000)).toBe("");
-    expect(reinforcementTally(g)).toMatch(/<b class="blue">3<\/b><small>REINFORCEMENTS<\/small><b class="red">3<\/b>/);
+    expect(reinforcementTally(g)).toMatch(/<b class="blue">3<\/b><small>LIVES<\/small><b class="red">3<\/b>/);
     for (const e of [{ type: "reinforcements", phase: "empty", team: "red", remaining: 0 }] as const)
-      notices.event(g, { ...e, id: 0, tick: g.tick }, 0, names);
+      notices.event(g, { ...e, id: 0, tick: g.tick }, 0);
     g.reinforcements.remaining.red = 2;
     expect(reinforcementTally(g)).toContain('<b class="red low">2</b>');
-    expect(notices.text(0)).toBe("IMPERIAL GERMANY HAS NO REINFORCEMENTS · FINISH THEM");
+    expect(notices.text(0)).toBe("ENEMY OUT OF LIVES · FINISH THEM");
     expect(notices.urgent(0)).toBe(false);
-    notices.event(g, { type: "reinforcements", phase: "low", team: "blue", remaining: 2, id: 0, tick: g.tick }, 0, names);
-    expect(notices.text(0)).toBe("REINFORCEMENTS LOW · 2 LEFT");
+    notices.event(g, { type: "reinforcements", phase: "low", team: "blue", remaining: 2, id: 0, tick: g.tick }, 0);
+    expect(notices.text(0)).toBe("ONLY 2 LIVES LEFT");
     expect(notices.urgent(0)).toBe(true);
   });
 

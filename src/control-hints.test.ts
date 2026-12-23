@@ -13,9 +13,9 @@ describe("control hints", () => {
   });
   it("leads with the emplacement kit's key and swaps the mouse buttons for kit versions", () => {
     expect(bold(controlHints(settings, { kind: "foot", emplacement: "carry" }))[0]).toBe("B SET UP MACHINE GUN");
-    expect(bold(controlHints(settings, { kind: "foot", emplacement: "placed" }))).toEqual(["B PACK UP GUN"]);
+    expect(bold(controlHints(settings, { kind: "foot", emplacement: "placed" }))).toEqual(["B PICK UP GUN"]);
     expect(bold(controlHints(settings, { kind: "foot", scoped: true }))).toEqual(["RMB SCOPE 4×"]);
-    expect(bold(controlHints(settings, { kind: "foot", antiTank: true }))).toEqual(["LMB FIRE AP ROUND"]);
+    expect(bold(controlHints(settings, { kind: "foot", antiTank: true }))).toEqual(["LMB SHOOT TANKS"]);
     expect(controlHints(settings, { kind: "foot", scoped: true }).map((h) => h.text)).not.toContain("RMB AIM");
   });
   it("shows the gas mask key only in gas", () => {
@@ -26,17 +26,27 @@ describe("control hints", () => {
     const rebound = freshControls();
     rebound.bindings.interact = "KeyF";
     const hints = controlHints(rebound, { kind: "tank" });
-    expect(bold(hints)).toEqual(["WASD DRIVE", "LMB MACHINE GUNS", "RMB MAIN GUN", "F CLIMB OUT"]);
-    expect(hints.map((h) => h.text)).not.toContain("Shift SPRINT");
+    expect(bold(hints)).toEqual(["WASD DRIVE", "LMB MACHINE GUNS", "RMB MAIN GUN", "F GET OUT"]);
+    expect(hints.map((h) => h.text)).not.toContain("Shift RUN");
   });
   it("leads with calling artillery while the battery is ready", () => {
     const hints = controlHints(settings, { kind: "foot", artillery: true, gas: true });
-    expect(bold(hints)).toEqual(["M GAS MASK", "N FIELD GLASSES", "Q ARTILLERY MAP"]);
-    expect(hints.map((h) => h.text)).not.toContain("Q TACTICAL MAP");
+    expect(bold(hints)).toEqual(["M GAS MASK", "N BINOCULARS", "Q ARTILLERY MAP"]);
     expect(bold(controlHints(settings, { kind: "tank", artillery: true }))).toContain("Q CALL ARTILLERY");
-    expect(controlHints(settings).map((h) => h.text)).toContain("Q TACTICAL MAP");
+  });
+  it("shows a new player seven keys, and where the rest are", () => {
+    expect(controlHints(settings).map((h) => h.text)).toEqual([
+      "WASD MOVE",
+      "Shift RUN",
+      "RMB AIM",
+      "LMB SHOOT",
+      "R RELOAD",
+      "C CROUCH",
+      "E USE",
+      "ESC ALL KEYS",
+    ]);
   });
   it("lists only gun controls on a mounted gun", () => {
-    expect(bold(controlHints(settings, { kind: "gun" }))).toEqual(["LMB FIRE", "R RELOAD", "E DISMOUNT"]);
+    expect(bold(controlHints(settings, { kind: "gun" }))).toEqual(["LMB FIRE", "R RELOAD", "E GET OFF"]);
   });
 });

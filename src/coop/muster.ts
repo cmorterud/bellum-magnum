@@ -33,17 +33,17 @@ export type MusterView = {
 };
 /** The squad leader: the first seat whose player is here, not one held for a reloading page. */
 export const musterLeader = (v: Pick<MusterView, "seated" | "away">) => firstSeat(v.seated.map((on, seat) => on && !v.away[seat]));
-const difficultyNames: Record<string, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
+const difficultyNames: Record<string, string> = { recruit: "Easy", regular: "Normal", veteran: "Hard" };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** The frame; its parts fill in as the squad's news arrives. */
 export function musterHTML(statusId: string) {
-  return `<section class="muster" id="coop-muster" aria-label="Squad muster">
-    <header class="muster-head"><div class="muster-title"><div class="eyebrow">CO-OP SQUAD</div><h2>Muster</h2></div>
+  return `<section class="muster" id="coop-muster" aria-label="Lobby">
+    <header class="muster-head"><div class="muster-title"><div class="eyebrow">CO-OP SQUAD</div><h2>Lobby</h2></div>
       <div class="muster-code" id="muster-code"></div>
       <div class="muster-share"><button type="button" class="secondary" id="muster-invite">Copy invite link</button>
         <input id="muster-invite-url" type="text" aria-label="Squad invite link" readonly hidden><span id="muster-invite-status" role="status"></span></div>
-      <label class="muster-listed"><input type="checkbox" id="muster-listed"> <span>Open squad: listed on the front page for anyone to join</span></label>
+      <label class="muster-listed"><input type="checkbox" id="muster-listed"> <span>Let anyone join</span></label>
     </header>
     <div class="muster-body"><div class="muster-seats" id="muster-seats"></div><aside class="muster-match" id="muster-match"></aside></div>
     <p class="muster-status" id="${statusId}" role="status"></p>
@@ -52,7 +52,7 @@ export function musterHTML(statusId: string) {
 
 /** The squad's code, which every member's page shows the same. */
 export function musterCodeHTML(code?: string) {
-  return code ? `Squad <b class="squad-code">${esc(code)}</b><small>Everyone in this squad sees this name</small>` : "";
+  return code ? `Squad <b class="squad-code">${esc(code)}</b><small>Your squad's name</small>` : "";
 }
 
 /** Every seat: the players in it, or an open place a bot fills. */
@@ -64,7 +64,7 @@ export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) =>
   const rows = places
     .map((seat) => {
       if (!v.seated[seat])
-        return `<tr class="open" data-open="${seat}"><td class="mark"></td><th scope="row">Open place</th><td>${esc(armyName(seat))}</td><td>Bot</td><td><span class="pill open">bot until someone joins</span></td></tr>`;
+        return `<tr class="open" data-open="${seat}"><td class="mark"></td><th scope="row">Open place</th><td>${esc(armyName(seat))}</td><td>Bot</td><td><span class="pill open">a bot plays for now</span></td></tr>`;
       const tags = [seat === v.localSeat ? "you" : "", seat === leader ? "squad leader" : ""]
         .filter(Boolean)
         .map((t) => `<span class="tag">${t}</span>`)
@@ -83,11 +83,11 @@ export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) =>
     .join("");
   return (
     `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Soldiers · <span class="squad-count">${count} of ${places.length}</span> in</h3>` +
-    `<table class="muster-table"><thead><tr><th></th><th scope="col">Player</th><th scope="col">Army</th><th scope="col">Kit</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<table class="muster-table"><thead><tr><th></th><th scope="col">Player</th><th scope="col">Army</th><th scope="col">Class</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table>` +
     `<p class="muster-note">${
       places.length < squadSeats.length
-        ? "One machine, two seats. A scripted man takes the other until a friend drops in."
-        : "Open places fight as bots of your army. Friends can drop in during the battle too."
+        ? "One plane, two seats. A bot takes the other until a friend joins."
+        : "Bots fill the open places. Friends can join at any time."
     }</p></section>`
   );
 }
@@ -116,7 +116,7 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
     `<div class="muster-preview" style="--preview:url('${esc(encodeURI(map.preview))}')" role="img" aria-label="${esc(map.name)}"></div>` +
     `<h3>The match</h3><dl class="muster-fields">` +
     field(
-      "Battlefield",
+      "Map",
       map.name,
       `<select id="coop-next-map">${options(
         // A squad of three or four has no place in a two-seater.
@@ -136,11 +136,11 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
     ) +
     field(
       "Squad",
-      v.setup.versus ? "Split: Players 2 and 4 on the other side" : "Together",
+      v.setup.versus ? "Split: players 2 and 4 fight you" : "Together",
       `<select id="coop-next-split"${only ? " disabled" : ""}>${options(
         [
           { id: "together", label: "Together" },
-          { id: "split", label: "Split: Players 2 and 4 on the other side" },
+          { id: "split", label: "Split: players 2 and 4 fight you" },
         ],
         v.setup.versus ? "split" : "together",
       )}</select>`,
@@ -153,8 +153,8 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
     `<div class="muster-field"><dt>Size</dt><dd id="coop-next-size">${musterSize(mode.id, map.size)}</dd></div>` +
     `<div class="muster-field"><dt>Tanks</dt><dd>${yesNo(v.setup.tanks, map.tanks)}</dd></div>` +
     `<div class="muster-field"><dt>Rain</dt><dd>${yesNo(v.setup.rain, map.rain)}</dd></div></dl>` +
-    (leads ? `<button type="button" class="secondary" id="coop-next-go" hidden>Move the squad</button>` : "") +
-    `<small id="coop-next-note">${leads ? "You lead the squad: change the match, then move everyone there." : `Player ${leader + 1} leads the squad and sets the match.`}</small>`
+    (leads ? `<button type="button" class="secondary" id="coop-next-go" hidden>Go there</button>` : "") +
+    `<small id="coop-next-note">${leads ? "You are the leader. Change anything, then take everyone there." : `Player ${leader + 1} is the leader and picks the match.`}</small>`
   );
 }
 
@@ -166,15 +166,13 @@ export function musterStatus(v: MusterView) {
   if (!v.ready[v.localSeat]) {
     if (!others.length)
       return v.phase === "muster"
-        ? "Waiting for squadmates. Send the invite link, or press Ready to start alone; others can drop in later."
+        ? "Send your friends the link. Or press Ready to start now. They can join later."
         : "Press Ready for the next round.";
-    return unready.length === 1
-      ? "Everyone else is ready. Press Ready to start."
-      : "Press Ready when your kit is chosen. The battle starts when everyone is ready.";
+    return unready.length === 1 ? "Everyone else is ready. Press Ready to start." : "Pick your class, then press Ready.";
   }
   if (unready.length) return `You’re ready · Waiting for ${unready.map((s) => `Player ${s + 1}`).join(", ")}`;
   // A seat held for a reloading page doesn't hold the start: they drop in.
   return away.length
-    ? `Everyone here is ready. Starting; ${away.map((s) => `Player ${s + 1}`).join(", ")} can drop in…`
+    ? `Everyone here is ready. Starting. ${away.map((s) => `Player ${s + 1}`).join(", ")} can join later…`
     : "Everyone is ready. Starting…";
 }

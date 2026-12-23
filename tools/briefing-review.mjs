@@ -8,7 +8,7 @@ export function checkBriefing(map, maps, newer = false) {
   const picker = document.querySelector("#menu .map-choice");
   if (
     !armory ||
-    armory.textContent.trim() !== "Armory" ||
+    armory.textContent.trim() !== "Weapons" ||
     armory.href !== new URL("armory/", location.href).href ||
     !picker ||
     !(armory.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING)
@@ -49,7 +49,7 @@ export function checkBriefing(map, maps, newer = false) {
     choose("emplacement");
     if (
       screen.querySelector('input[name="loadout"]:checked')?.value !== "emplacement" ||
-      !/Emplacement/.test(screen.querySelector(".kit-detail h3")?.textContent ?? "")
+      !/Heavy gunner/.test(screen.querySelector(".kit-detail h3")?.textContent ?? "")
     )
       throw Error(`${map} briefing did not select the emplacement kit`);
     choose(prior);

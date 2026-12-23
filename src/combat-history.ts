@@ -41,16 +41,16 @@ export function reportDeath(g: Game, p: Soldier, wound: Wound, team: Team | null
     at: { x: p.x, y: p.y, z: p.z },
     sourceName:
       wound.kind === "redeploy"
-        ? "Voluntary redeploy"
+        ? "Starting over"
         : wound.kind === "fall"
-          ? "The long fall"
+          ? "The fall"
           : wound.kind === "gas" && !killer
             ? "Gas"
             : killer?.id === p.id
-              ? "Your own explosive"
+              ? "your own explosive"
               : killer
                 ? soldierName(killer, g.map)
-                : "Battlefield shellfire",
+                : "Artillery",
     distance: wound.from ? Math.hypot(wound.from.x - p.x, wound.from.y - (p.y + 1), wound.from.z - p.z) : undefined,
     damage: incoming.reduce((n, h) => n + h.damage, 0),
     hits: incoming.length,

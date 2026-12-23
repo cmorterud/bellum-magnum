@@ -155,8 +155,8 @@ describe("trench mortar", () => {
       controlHints(settings, s)
         .filter((h) => h.context)
         .map((h) => h.text);
-    expect(bold({ kind: "mortar" })).toEqual(["MOUSE TRAVERSE", "W/S RANGE", "LMB DROP BOMB", "E STAND UP"]);
+    expect(bold({ kind: "mortar" })).toEqual(["MOUSE TURN", "W/S FARTHER / CLOSER", "LMB FIRE", "E STAND UP"]);
     expect(bold({ kind: "foot", emplacement: "carry", mortar: true })).toEqual(["B SET UP MORTAR"]);
-    expect(bold({ kind: "foot", emplacement: "placed", mortar: true })).toEqual(["B PACK UP MORTAR"]);
+    expect(bold({ kind: "foot", emplacement: "placed", mortar: true })).toEqual(["B PICK UP MORTAR"]);
   });
 });

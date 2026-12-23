@@ -7,18 +7,14 @@ import "./pause-page.css";
 import "./match-intro.css";
 import { missionBriefs, starsHTML, missionRecords, missionOrders } from "./missions/brief";
 import { ctfOnly, ctfRules } from "./ctf";
-import { mapBriefing } from "./briefings";
+import { mapBriefing, orderLines, survivalLine } from "./briefings";
 import { squadCode, isSquadRoom } from "./coop/squads";
-import { modeChoice, ctfBrief } from "./ctf-hud";
+import { modeChoice } from "./ctf-hud";
 import { recordCard } from "./career-ui";
-import { factionFor, factions } from "./loadouts";
+import { factionFor } from "./loadouts";
 import { nameControlHTML } from "./name-picker";
 import { soldierTitle, operationOrderHead, orderHeadings } from "./soldier-record";
-import { holdBrief } from "./hold-hud";
-import { offensiveBrief } from "./offensive-hud";
 import { keyLabel } from "./controls";
-import { artilleryRules } from "./artillery";
-import { gasMap, gasAgent } from "./gas";
 import { supportsTanks, deployTank } from "./tanks";
 import { tankBrief } from "./tank-hud";
 import { touchVisit } from "./device-gate";
@@ -179,26 +175,26 @@ try {
   menu(
     map.mission ? missionBriefs[map.mission.id].name : coopMode ? `${map.name} · co-op` : map.name,
     (battleMode
-      ? "Players on both sides, bots filling every empty place; the battle moves to the next battlefield after each round. "
+      ? "Real players on both sides. After each battle, everyone moves to the next map. "
       : coopMode
-        ? `Two to four players fight side by side, each from their own desktop browser; more can join while a round runs. See Controls for “Hold the line!” and “On me.” `
+        ? "Play with up to 3 friends. They can join at any time. "
         : "") +
       (training
-        ? "Sergeant Hobbs takes you from your first step to your first assault: move, shoot, throw, charge, call the guns, save a man, go over the top."
+        ? "Learn to move, shoot and take a flag. It takes about 7 minutes."
         : map.mission
           ? `${missionBriefs[map.mission.id].line} ${missionBriefs[map.mission.id].players}, three stars.`
           : ctfMode && !ctfOnly(map)
-            ? `Capture the flag across the trench lines. Raid any of the enemy's three flags, carry it back to your support trench and defend your own. ${teamSize} soldiers per team · first to ${ctfRules.captureLimit} captures or eight minutes.${map.night ? " After dark you see about fifteen meters." : ""}`
+            ? `Steal their flag. Bring it home. ${teamSize} soldiers a side. First to ${ctfRules.captureLimit} wins.${map.night ? " It's dark: you can't see far." : ""}`
             : mapBriefing(map, teamSize)),
-    coopMode ? "Join squad" : training ? "Fall in" : "Begin operation",
+    coopMode ? "Join squad" : training ? "Start training" : "Play",
     start,
     battleMode
-      ? `<p id="coop-status" role="status">Public battle at ${map.name}: other players on both sides, bots in every empty place. You join the side that needs soldiers. Choose your kit; you deploy as soon as the battlefield is ready.</p>`
+      ? `<p id="coop-status" role="status">Pick your class. You join the battle as soon as the map has loaded.</p>`
       : coopMode
-        ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b> · everyone in this squad sees the same name</p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Choose your kit, then press Join squad. Until someone joins, the squad isn't listed and nobody can find it." : "Choose your kit before joining."}</p><details class="training-settings coop-battlefields"><summary>Choose the battlefield · your teammate joins you there</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}${map.mission ? `<div class="brief"><b>YOUR ORDERS</b>${starsHTML(missionRecords()[map.mission.id])}${missionOrders(map.mission.id)}</div>` : ""}`
+        ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b></p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Pick your class, then press Join squad." : "Pick your class first."}</p><details class="training-settings coop-battlefields"><summary>Change the map</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}${map.mission ? `<div class="brief"><b>YOUR ORDERS</b>${starsHTML(missionRecords()[map.mission.id])}${missionOrders(map.mission.id)}</div>` : ""}`
         : training
-          ? `<details class="training-settings"><summary>Choose another battlefield</summary>${battlefieldChoices()}</details>`
-          : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson, ownName() ?? recordSeed) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}${nameControlHTML(soldierTitle(firstSoldier()))}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${map.mission ? missionBriefs[map.mission.id].name.toUpperCase() : ctfMode ? "CAPTURE THE FLAG" : map.hold ? "HOLD THE LINE" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b>${map.mission ? starsHTML(missionRecords()[map.mission.id]) + missionOrders(map.mission.id) : ""}<p>${map.mission ? "" : ctfMode ? ctfBrief({ map }) : map.hold ? holdBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Basic training teaches you the lot in about seven minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.glasses)} to raise your field glasses. Left-click sends a ranging round onto the ground under the cross; watch where it bursts, mark the target again and right-click to fire for effect, about ${artilleryRules.warning / 30} seconds later. Anything you can see is in reach. ${keyLabel(settings.bindings.tactical)} opens the map for a blind call on a sector 15–70 m away. Ready 10 seconds in, then once a minute, shared with your side. Press F to switch to shrapnel (air bursts over men in the open) or smoke shells (a screen)${gasMap(map) ? `, or ${gasAgent(map).shells.toLowerCase()}` : ""}.`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""}${map.mission ? "" : ` Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.`}</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
+          ? `<details class="training-settings"><summary>Change the map</summary>${battlefieldChoices()}</details>`
+          : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson, ownName() ?? recordSeed) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Pick a map</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}${nameControlHTML(soldierTitle(firstSoldier()))}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> How this battle works</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.win} / ${map.mission ? missionBriefs[map.mission.id].name.toUpperCase() : ctfMode ? "CAPTURE THE FLAG" : map.hold ? "HOLD THE LINE" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "MOST KILLS" : "CAPTURE"}</b>${map.mission ? starsHTML(missionRecords()[map.mission.id]) + missionOrders(map.mission.id) : ""}${map.mission ? "" : orderLines(map, ctfMode)}<b>${orderHeadings.fight}</b><p>${trained ? "" : "New? Training teaches you to play in 7 minutes. "}Controls lists every key.</p><b>${orderHeadings.survive}</b><p>${survivalLine(map, (action) => keyLabel(settings.bindings[action]))}</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
   );
 
   // A visit that starts by itself keeps the loading cover up; any other reads
@@ -353,7 +349,7 @@ try {
     });
   };
   if (behindCover && (deployed || battleMode)) {
-    coverProgress(0.82, "Bringing up the men");
+    coverProgress(0.82, "Adding the soldiers");
     const waiting = window.setInterval(
         () => coverProgress(Math.min(0.97, 0.82 + (0.15 * (performance.now() - warmFrom)) / coveredWarmUpMs)),
         250,

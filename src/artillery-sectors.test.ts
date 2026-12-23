@@ -73,6 +73,6 @@ it("gives clear-view requests less drift and preserves exact bot spotting constr
   expect(artilleryUncertainty(g, p, target)).toBe(mapCallRules.observed);
   p.x = -23;
   p.y = 0;
-  expect(artilleryTargetReason(g, p, target)).toContain("firing step");
+  expect(artilleryTargetReason(g, p, target)).toContain("Stand on the step");
   expect(artilleryTargetReason(g, p, { ...target, area: true })).toBeNull();
 });

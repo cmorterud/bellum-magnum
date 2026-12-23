@@ -133,7 +133,7 @@ describe("walking off terrain edges", () => {
     expect(p.fall).not.toBeNull();
     const snapshot = g.snapshot(),
       velocity = snapshot.players[0].fall!.velocity;
-    expect(artilleryTargetReason(g, p, { x: 19, z: -27 })).toContain("solid ground");
+    expect(artilleryTargetReason(g, p, { x: 19, z: -27 })).toContain("Stand still");
     g.step({ ...idle(), mantle: true });
     expect(p.hop).toBeNull();
     expect(p.mantle).toBeNull();

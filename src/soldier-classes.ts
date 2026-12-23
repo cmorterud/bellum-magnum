@@ -29,13 +29,13 @@ export interface ClassRules {
 }
 export const classRules: Record<SoldierClass, ClassRules> = {
   // The assault man: the most bombs, to clear a bay.
-  rifleman: { name: "Rifleman", role: "Takes and clears trenches", grenades: 4 },
+  rifleman: { name: "Rifleman", role: "Good at everything", grenades: 4 },
   // Hangs back; one bomb for a man who gets too close.
-  sniper: { name: "Sniper", role: "Kills and marks from far off", grenades: 1 },
-  gunner: { name: "Gunner", role: "Pins the enemy and holds ground", grenades: 2 },
+  sniper: { name: "Sniper", role: "Kills from far away", grenades: 1 },
+  gunner: { name: "Gunner", role: "Holds a flag with lots of bullets", grenades: 2 },
   // The stretcher bearer (src/medic.ts): his work is the wounded.
-  medic: { name: "Stretcher bearer", role: "Gets the wounded back into the fight", grenades: 1 },
-  sapper: { name: "Sapper", role: "Opens the way through wire and walls", grenades: 2 },
+  medic: { name: "Medic", role: "Heals and saves friends", grenades: 1 },
+  sapper: { name: "Engineer", role: "Cuts wire and blows up walls", grenades: 2 },
 };
 
 /** Hand grenades a soldier starts a life with (the mortar man carries one: the tube does the rest). */

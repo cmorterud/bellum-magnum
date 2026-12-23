@@ -506,6 +506,19 @@ h2 {
   letter-spacing: 2px;
   color: #c8ba8a;
 }
+.brief .order-lines {
+  margin: 7px 0 17px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #dfe5dc;
+}
+.brief .order-lines b {
+  margin-right: 6px;
+  font-size: 12px;
+  letter-spacing: 0;
+}
 .brief p {
   font-size: 12px;
   color: #aabbb5;
@@ -608,7 +621,6 @@ a.headquarters-link:hover { background: #3f5856; }
 .deploy-option.chosen kbd { background:#f3b39b; }
 .deploy-option.closed { opacity:.55; }
 .death-card small { display:block;font-size:11px;letter-spacing:.12em;color:#c2c6b8; }
-.death-damage { font-size:12px;color:#c9cdbf; }
 .death-recap { margin:8px 0 0;padding:7px 0 0;border-top:1px solid #c2c6b833;list-style:none;font-size:12px;line-height:1.6;color:#d3d6ca; }
 .death-recap b { color:#fff3e4; }
 /* Where the killing round came from (src/app/killer-pin.ts). */
@@ -617,7 +629,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .killer-pin span { order:-1;padding:3px 8px;background:#142323d9;border-bottom:2px solid #e39a80;white-space:nowrap; }
 .killer-pin i { width:0;height:0;border:6px solid transparent;border-top:9px solid #e39a80;border-bottom:0; }
 .killer-pin.edge i { border-top:0;border-bottom:11px solid #e39a80; }
-.death-countdown { margin:13px 0 8px;color:#e2c78a;font-size:13px; }
+.death-countdown { margin:0 0 10px;color:#f3d49a;font-size:22px;font-weight:700; }
 .combat-notices { position:absolute;right:0;bottom:calc(100% + 6px);width:max-content;max-width:280px;text-align:right; }
 .assist-notice { margin:5px 0;padding:8px 11px;background:#142323da;border-right:2px solid #dfcb8e;font-size:11px;letter-spacing:.035em;color:#eee2ba; }
 .battle-sidebar {
@@ -1532,11 +1544,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .identity-notice strong {font-size:17px; letter-spacing:.03em;}
 .identity-notice span {font-size:12px; color:#cfc6b0;}
 @keyframes identity-in {from {opacity:0; transform:translateY(-6px);}}
-.casualty-note {margin:-3px 0 13px; padding-bottom:11px; border-bottom:1px dashed #c2c6b866;}
-.casualty-note strong {display:block; margin:5px 0 2px; font-size:21px; letter-spacing:.015em;}
-.casualty-note span {display:block; font-size:12px; color:#d3d6ca;}
-.casualty-note em {display:block; margin-top:5px; font-size:13px; font-style:italic; color:#f0dcc0;}
-.casualty-note ~ h2 {font-size:18px;}
+.casualty-note {margin-top:11px; font-size:12px; color:#d3d6ca;}
 .op-order {margin:0 0 18px; padding:10px 14px; border-left:2px solid #c8ba8a; background:#c8ba8a12;}
 .op-order small {display:block; font-size:10px; letter-spacing:2px; color:#e2b07a; font-weight:700;}
 .op-order p {margin:5px 0 0 !important; font-size:12px; color:#d8d0b8 !important;}

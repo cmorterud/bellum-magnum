@@ -26,10 +26,10 @@ it("says what your side has to do in each kind of battle", () => {
   domination.sectors[1].contested = true;
   expect(objectiveRows(domination).slice(0, 3)).toMatchObject([
     { note: "Enemy", tone: "red" },
-    { note: "Contested", tone: "contested" },
+    { note: "Both sides here", tone: "contested" },
     { note: "Nobody's", tone: "neutral" },
   ]);
-  expect(battleOrders(battle("gallipoli"))).toMatch(/^Phase 1 of \d+: (take|defend) \w/);
+  expect(battleOrders(battle("gallipoli"))).toMatch(/^Part 1 of \d+: (take|defend) \w/);
   // Where each lane advances on its own, by flags.
   const attack = battle("spring-offensive");
   expect(battleOrders(attack)).toMatch(/^0 of 9 flags taken: (take|defend) \w/);
@@ -59,10 +59,10 @@ it("tells an online player how the soldier left standing is doing", () => {
   expect(soldierState(g)).toMatchObject({ tone: "calm" });
   p.lastHit = { tick: 880 } as NonNullable<typeof p.lastHit>;
   p.hp = 41.2;
-  expect(soldierState(g)).toEqual({ text: "You are being hit · 42 health", tone: "danger" });
+  expect(soldierState(g)).toEqual({ text: "You are being hit. Health: 42", tone: "danger" });
   p.hp = 0;
   p.respawnAt = 990;
-  expect(soldierState(g).text).toContain("Back in the line in 3 s");
+  expect(soldierState(g).text).toContain("You died. Back in 3s");
 });
 
 it("lists the squad's seats, and the open ones", () => {

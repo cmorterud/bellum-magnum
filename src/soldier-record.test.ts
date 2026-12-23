@@ -65,13 +65,11 @@ it("heads the death card with a casualty note naming the fallen life and where i
   });
   for (const e of g.events) f.event(g, e);
   life.fate = { kind: "killed", place: placeOfDeath(g, p) };
-  const html = f.html(g, 0, "", casualtyNote(life, map));
-  expect(html).toContain("CASUALTY NOTE · FREZENBERG · 16 AUGUST 1917");
-  expect(html).toContain(soldierTitle(life));
-  expect(html).toContain(`Killed in action near ${life.fate.place}.`);
-  // The killer and the damage line stay below it.
-  expect(html.indexOf("CASUALTY NOTE")).toBeLessThan(html.indexOf("KILLED BY"));
-  expect(html).toContain("damage ·");
+  const html = f.html(g, 0, "", casualtyNote(life));
+  // When he is back, then who killed him, then who he was.
+  const at = ["Back in ", "KILLED BY", "Gewehr 98 · 10 m", `${life.name}, `].map((text) => html.indexOf(text));
+  expect(at).toEqual([...at].sort((a, b) => a - b));
+  expect(at[0]).toBeGreaterThan(-1);
 });
 
 it("returns both sides' losses and each of the player's lives at the end", () => {
@@ -82,8 +80,8 @@ it("returns both sides' losses and each of the player's lives at the end", () =>
   const html = casualtyReturn(g, [first, soldierIdentity(map, "blue", 2, 1)]);
   expect(html).toContain("16th (Irish) Division</th><td>4</td><td>8</td>");
   expect(html).toContain("12. Reserve-Division</th><td>4</td><td>12</td>");
-  expect(html).toContain("killed in action near flag B");
-  expect(html).toContain("survived the action");
+  expect(html).toContain("killed near flag B");
+  expect(html).toContain("survived");
 });
 
 it("escapes names and units into the deploy slip and the operation order", () => {

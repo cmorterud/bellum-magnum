@@ -18,11 +18,11 @@ const names: Record<WorkKind, string> = {
   aidPost: "AID POST",
 };
 const uses: Record<WorkKind, string> = {
-  sandbags: "COVER TO FIRE OVER",
-  wire: "HOLDS THEM UP UNDER FIRE",
-  machineGun: "MAN IT, OR A COMRADE WILL",
-  mortar: "MAN IT, OR A COMRADE WILL",
-  aidPost: "HEALS, HANDS OUT ROUNDS, SENDS THE FALLEN BACK SOONER",
+  sandbags: "COVER YOU CAN SHOOT OVER",
+  wire: "SLOWS THE ENEMY DOWN",
+  machineGun: "YOU OR A FRIEND CAN FIRE IT",
+  mortar: "YOU OR A FRIEND CAN FIRE IT",
+  aidPost: "HEALS YOU AND GIVES AMMO",
 };
 export const workName = (kind: WorkKind) => names[kind];
 
@@ -88,8 +88,8 @@ function barHTML(g: Game, p: Soldier, kind: WorkKind | undefined, site: WorkSite
     h = g.hold!;
   const ready = h.ready.includes(p.id),
     waiting = g.humanPlayerIds.length > 1 ? ` ${h.ready.length}/${g.humanPlayerIds.length}` : "";
-  const call = `<span><b>${nextName()}</b> ${ready ? "NOT YET" : "CALL THE WAVE"}${waiting}</span>`;
-  if (!kind) return `<p class="hold-line"><span class="stores">STORES ${stores}</span><span><b>${keys.build}</b> BUILD</span>${call}</p>`;
+  const call = `<span><b>${nextName()}</b> ${ready ? "NOT YET" : "START THE WAVE"}${waiting}</span>`;
+  if (!kind) return `<p class="hold-line"><span class="stores">SUPPLIES ${stores}</span><span><b>${keys.build}</b> BUILD</span>${call}</p>`;
   const chips = buildChoices(g)
     .map(
       (k, i) =>
@@ -100,7 +100,7 @@ function barHTML(g: Game, p: Soldier, kind: WorkKind | undefined, site: WorkSite
     ? `<span class="work"><b>${inputNames.pad ? "" : buildChoices(g).length + 1}</b> ${inputNames.pad ? `${ownGunName()} · ` : ""}YOUR OWN GUN</span>`
     : "";
   const note = site?.reason ? `<span class="refused">${site.reason.toUpperCase()}</span>` : `<span>${uses[kind]}</span>`;
-  return `<p class="hold-line"><span class="stores">STORES ${stores}</span>${note}</p><p class="works">${chips}${own}</p><p class="hold-line"><span><b>${fireName()}</b> PLACE</span><span><b>${aimName()}</b> DONE</span>${call}</p>`;
+  return `<p class="hold-line"><span class="stores">SUPPLIES ${stores}</span>${note}</p><p class="works">${chips}${own}</p><p class="hold-line"><span><b>${fireName()}</b> PLACE</span><span><b>${aimName()}</b> DONE</span>${call}</p>`;
 }
 
 // The box it would fill, drawn over the ground: its foot, its top and its corners.

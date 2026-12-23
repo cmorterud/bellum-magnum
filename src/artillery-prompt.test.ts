@@ -75,7 +75,7 @@ describe("artillery prompt", () => {
     requestArtillery(g, p, { x: 10, z: 0, area: true });
     const called = strikeBanner(g, p)!;
     expect(called.tone).toBe("mission");
-    expect(called.title).toMatch(/^FIRE MISSION · /);
+    expect(called.title).toMatch(/^SHELLS COMING · /);
     expect(called.detail).toContain(`${artilleryRules.warning / 30}s`);
     g.tick = g.artillery.missions[0].firstImpactAt;
     expect(strikeBanner(g, p)!.title).toMatch(/^SHELLS LANDING ON /);
@@ -95,8 +95,7 @@ describe("artillery prompt", () => {
     expect(requestArtillery(g, mate, { x: 10, z: 0, area: true })).toBe(true);
     expect(strikeBanner(g, g.players[0])).toMatchObject({ tone: "ally", title: "TEAMMATE CALLED ARTILLERY" });
   });
-  it("names the key and the gas switch", () => {
-    expect(readyBanner("N", "Q", true).detail).toBe("N for field glasses · Q for the map · F for gas");
-    expect(readyBanner("N", "T", false).detail).not.toContain("gas");
+  it("names the key", () => {
+    expect(readyBanner("N").detail).toBe("PRESS N, THEN AIM");
   });
 });

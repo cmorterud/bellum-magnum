@@ -4,7 +4,6 @@ import { artillerySector } from "./artillery-sectors";
 import { gasAgent } from "./gas";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
-import { inputNames } from "./input-names";
 
 // Telling the player when artillery is theirs to call, and what happened when
 // they called it. Presentation only: everything here reads the simulation.
@@ -83,8 +82,8 @@ export function strikeBanner(g: Game, p: Soldier): ArtilleryBanner | null {
     const sector = artillerySector(g.map, cloud).name,
       shells = gasAgent(g.map).shells;
     return mine(cloud.actor)
-      ? { tone: "mission", title: `${shells} ON ${sector}`, detail: `Cloud in ${secondsTo(g, cloud.landAt)}s · keep your mask close` }
-      : { tone: "ally", title: `TEAMMATE CALLED ${shells}`, detail: `Sector ${sector} · cloud in ${secondsTo(g, cloud.landAt)}s` };
+      ? { tone: "mission", title: `${shells} ON ${sector}`, detail: `Gas in ${secondsTo(g, cloud.landAt)}s · keep your mask ready` }
+      : { tone: "ally", title: `TEAMMATE CALLED ${shells}`, detail: `Square ${sector} · gas in ${secondsTo(g, cloud.landAt)}s` };
   }
   return null;
 }
@@ -101,18 +100,16 @@ function missionBanner(g: Game, p: Soldier, m: FireMission): ArtilleryBanner {
     return m.actor === p.id
       ? {
           tone: "mission",
-          title: `RANGING ROUND · ${sector}`,
-          detail: landing
-            ? "Watch where it falls, then correct or fire for effect"
-            : `Lands in ${secondsTo(g, m.firstImpactAt)}s · watch for the burst`,
+          title: `TEST SHOT · ${sector}`,
+          detail: landing ? "See where it lands, then fire all guns" : `Lands in ${secondsTo(g, m.firstImpactAt)}s · watch where`,
         }
-      : { tone: "ally", title: "TEAMMATE RANGING THE GUNS", detail: `Sector ${sector}` };
+      : { tone: "ally", title: "TEAMMATE IS AIMING ARTILLERY", detail: `Square ${sector}` };
   const what = m.shell === "shrapnel" ? "SHRAPNEL" : m.shell === "smoke" ? "SMOKE" : undefined;
   if (m.actor !== p.id)
     return {
       tone: "ally",
       title: what ? `TEAMMATE CALLED ${what}` : "TEAMMATE CALLED ARTILLERY",
-      detail: `Sector ${sector} · ${landing ? "shells landing" : `first shell in ${secondsTo(g, m.firstImpactAt)}s`}`,
+      detail: `Square ${sector} · ${landing ? "shells landing" : `first shell in ${secondsTo(g, m.firstImpactAt)}s`}`,
     };
   return landing
     ? {
@@ -123,22 +120,22 @@ function missionBanner(g: Game, p: Soldier, m: FireMission): ArtilleryBanner {
             : m.shell === "smoke"
               ? `SMOKE SCREEN ON ${sector}`
               : `SHELLS LANDING ON ${sector}`,
-        detail: `${artilleryRules.shellCount} rounds over about four seconds`,
+        detail: `${artilleryRules.shellCount} shells in four seconds`,
       }
     : {
         tone: "mission",
-        title: `${what ? `${what} ` : ""}FIRE MISSION · ${sector}`,
+        title: `${what ? `${what} ` : ""}SHELLS COMING · ${sector}`,
         detail:
           m.shell === "smoke"
-            ? `First shell in ${secondsTo(g, m.firstImpactAt)}s · the screen lasts ${smokeShellRules.lifetime / 30}s`
-            : `First shell in ${secondsTo(g, m.firstImpactAt)}s · keep clear of the sector`,
+            ? `First shell in ${secondsTo(g, m.firstImpactAt)}s · smoke lasts ${smokeShellRules.lifetime / 30}s`
+            : `First shell in ${secondsTo(g, m.firstImpactAt)}s · stay away`,
       };
 }
 
-export function readyBanner(glassesKey: string, mapKey: string, gas: boolean): ArtilleryBanner {
+export function readyBanner(glassesKey: string): ArtilleryBanner {
   return {
     tone: "ready",
     title: "ARTILLERY READY",
-    detail: `${glassesKey} for field glasses · ${mapKey} for the map${gas ? ` · ${inputNames.pad?.call ?? "F"} for gas` : ""}`,
+    detail: `PRESS ${glassesKey}, THEN AIM`,
   };
 }

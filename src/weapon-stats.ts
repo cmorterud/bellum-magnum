@@ -9,6 +9,10 @@ export const hitZones: { id: HitZone; label: string; where: string }[] = [
   { id: "arms", label: "Arms", where: "outside the torso, shoulder to hand" },
   { id: "legs", label: "Legs", where: "below the hips" },
 ];
+const plainNames: Record<string, string> = { "Trench gun": "Shotgun", "Wex-inspired flame kit": "Flamethrower" };
+/** A weapon's name as the battle screen says it: its own, or plain words where that means nothing. */
+export const weaponName = (id: string) => plainNames[id] ?? id;
+
 export const soldierHealth = 100;
 // A tank's hull points (src/tanks.ts), and the share below which it has thrown a track.
 export const tankHullPoints = 600;

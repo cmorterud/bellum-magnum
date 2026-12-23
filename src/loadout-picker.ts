@@ -129,7 +129,7 @@ function armourBar(w: CarriedWeapon): Stat[] {
     {
       label: "Against tanks",
       value: `${plate.knockOut} hits`,
-      note: `to knock out through the plates (${plate.immobilize} throw a track) · ${slit.knockOut} through the vision slits`,
+      note: `to destroy it · ${slit.knockOut} if you hit the vision slits`,
       score: clamp01(fewestTankHits / plate.knockOut),
     },
   ];
@@ -170,82 +170,75 @@ export function weaponBars(w: CarriedWeapon): Stat[] {
 // What each class alone brings, beside its gun (src/soldier-classes.ts).
 const signatures: Record<SoldierClass, string[]> = {
   rifleman: [
-    "Rifle grenades: with the sights up, the grenade key fires a bomb from the muzzle cup, out to about 90 m, bursting where it lands",
-    "Bomber: four hand grenades, the most of any class",
-    "Bayonet charge from a sprint",
+    "Rifle grenades: aim, then press the grenade key to fire one up to 90 m",
+    "Four grenades, the most of any class",
+    "Bayonet charge while running",
   ],
   sniper: [
-    "Every man you hit and leave alive is marked for your whole side for six seconds, and your side's bots know where he is",
-    "Loophole plate: the set-up key props a steel plate in front of you; lie behind it and fire through the slit",
-    "A pale sacking cover hides the helmet's shine and outline",
-    "One grenade: you are meant to be far from the bombing",
+    "Anyone you wound is marked for your whole side for six seconds",
+    "Steel shield: put it down, lie behind it and fire through the slot",
+    "A cloth cover makes your helmet harder to see",
+    "Only one grenade: stay far away",
   ],
-  gunner: ["Ammunition box: every 3 s each comrade within 8 m gets a magazine of reserve back, and every 30 s a grenade", "Two grenades"],
+  gunner: ["Ammo box: friends within 8 m of you get ammo every 3 s, and a grenade every 30 s", "Two grenades"],
   medic: [
-    "Bandages a downed man in 1.5 s instead of 4, and he gets up with 70 health instead of 30",
-    "Hold Interact beside a hurt comrade on his feet to dress him back to full",
-    "Dresses his own wounds as often as he likes, back to full",
-    "Your side's bots send him first when a man goes down, from up to 60 m",
+    "Saves a downed friend in 1.5 s instead of 4, with 70 health instead of 30",
+    "Hold Use beside a hurt friend to heal him to full",
+    "Can heal himself to full, as often as he likes",
+    "Medic bots run to downed friends from up to 60 m away",
   ],
   sapper: [
-    "Wire cutters: hold Interact at a wire belt to cut a lane through it in 2 s",
-    "Bundled charges instead of grenades: bring down timber and walls, cut wire wide and hurt tanks",
+    "Wire cutters: hold Use at barbed wire to cut through it in 2 s",
+    "Big charges instead of grenades: they break walls and wire, and hurt tanks",
   ],
 };
 const descriptions: Record<Loadout, { name: string; tagline: string; description: string }> = {
   rifleman: {
     name: "Rifleman",
-    tagline: "Takes and clears trenches",
-    description:
-      "Goes forward with the squad and takes the flags. The service rifle kills with a head shot and drops a man with two body hits; the bayonet and grenades clear a trench bay.",
+    tagline: "Good at everything. Start here",
+    description: "Take the flags. The rifle kills with one head shot or two body shots. Use the bayonet and grenades up close.",
   },
   marksman: {
     name: "Sniper",
-    tagline: "Kills and marks from far off",
+    tagline: "Kills from far away",
     description:
-      "Hangs back on a firing step or in a ruin and works through a 4× scope. Any chest or head hit kills, and a man you only wound is marked for your side. The bolt is slow and the scope narrows your view.",
+      "Stay back and use the scope. One hit to the chest or head kills, and anyone you wound is marked for your side. The rifle is slow to reload.",
   },
   periscope: {
     name: "Periscope sniper",
-    tagline: "Fires over the parapet unseen",
-    description:
-      "A rifle in a frame with a mirror periscope: it fires over the parapet while your head stays below it. The aim is slow and loose, and the top mirror can be shot away.",
+    tagline: "Shoots over the trench, unseen",
+    description: "Shoot over the trench wall with your head safe below it. Aiming is slow, and the mirror on top can be shot off.",
   },
   support: {
     name: "Machine gunner",
     tagline: "Pins the enemy down",
-    description:
-      "Carries a light machine gun to cover an advance or hold a flag. Long bursts heat the barrel until it jams, so fire in bursts and let it cool.",
+    description: "Lots of bullets, to cover friends or hold a flag. Fire in short bursts: the gun jams if it gets too hot.",
   },
   emplacement: {
-    name: "Emplacement gunner",
-    tagline: "Holds a sector with a mounted gun",
+    name: "Heavy gunner",
+    tagline: "Sets up a big gun and holds a flag",
     description:
-      "Carries a heavy machine gun packed on the back, sets it on the parapet or a wall and sweeps a lane with long bursts. Only the pistol is in hand while the gun is packed.",
+      "An emplacement gunner. Set the heavy machine gun on a wall and fire long bursts. While you carry it, you only have a pistol.",
   },
   mortar: {
     name: "Trench mortar",
     tagline: "Drops bombs into the next trench",
-    description:
-      "Carries a one-man trench mortar. Set it down, wind the range card in or out and lob bombs into the next trench line, out of sight. It hurts both sides; mind your own men.",
+    description: "Set the mortar down and lob bombs over walls into the next trench. They hurt your side too, so watch your aim.",
   },
   medic: {
-    name: "Stretcher bearer",
-    tagline: "Gets the wounded back into the fight",
-    description:
-      "Follows the attack with field dressings and a Red Cross brassard. Kneel by a downed man to bandage him fast and stand him up fit to fight, and patch up anyone hurt who is still on his feet. Carries the service rifle, but his work is the wounded.",
+    name: "Medic",
+    tagline: "Heals and saves friends",
+    description: "A stretcher bearer. Saves downed friends fast, and heals anyone hurt who is still on his feet. Has a rifle too.",
   },
   sapper: {
-    name: "Sapper",
-    tagline: "Opens the way through wire and walls",
-    description:
-      "A pioneer with wire cutters and bundled charges. Cut lanes through the belts in front of the enemy line, and blow in the walls and dugouts the riflemen can't get into. Carries the service rifle.",
+    name: "Engineer",
+    tagline: "Cuts wire and blows up walls",
+    description: "A sapper. Cut through barbed wire, and blow open walls and dugouts with big charges. Has a rifle too.",
   },
   antiTank: {
     name: "Anti-tank",
     tagline: "Stops tanks",
-    description:
-      "Armour-piercing rounds that wear a tank down: put them into its plates, and into the vision slits for the most harm. Still a rifle against infantry.",
+    description: "Bullets that go through tanks. Hit the vision slits to hurt a tank most. It still works on soldiers.",
   },
 };
 
@@ -285,7 +278,7 @@ export function kitDetail(
               ? "One bomb, for a man who gets too close"
               : "Thrown over cover to clear a bay",
     },
-    { name: "Smoke grenade", icon: "smoke", count: smokeRules.perSpawn, detail: "Screens a crossing for a few seconds" },
+    { name: "Smoke grenade", icon: "smoke", count: smokeRules.perSpawn, detail: "Hides you for a few seconds" },
     ...(cls === "rifleman" && primary.kind === "serviceRifle"
       ? [
           {
@@ -297,34 +290,28 @@ export function kitDetail(
         ]
       : []),
     ...(cls === "medic"
-      ? [{ name: "Field dressings", icon: "dressing" as const, detail: "Bandage the downed in 1.5 s; dress the standing back to full" }]
+      ? [{ name: "Bandages", icon: "dressing" as const, detail: "Save downed friends in 1.5 s; heal hurt ones to full" }]
       : []),
     ...(cls === "gunner"
-      ? [{ name: "Ammunition box", icon: "ammo" as const, detail: "Comrades within 8 m draw rounds every 3 s and a grenade every 30 s" }]
+      ? [{ name: "Ammo box", icon: "ammo" as const, detail: "Friends within 8 m get ammo every 3 s and a grenade every 30 s" }]
       : []),
     ...(cls === "sniper"
       ? [
           {
-            name: "Loophole plate",
+            name: "Steel shield",
             icon: "plate" as const,
             detail: "Set-up key: a steel plate with a firing slit, once a life; shells and bombs knock it over",
           },
         ]
       : []),
-    ...(cls === "sapper"
-      ? [{ name: "Wire cutters", icon: "cutters" as const, detail: "Hold Interact at a wire belt: a lane through it in 2 s" }]
-      : []),
-    ...(gasMap(map)
-      ? [{ name: "Gas mask", icon: "mask" as const, detail: "Put it on when the shells hiss; no sights through the eyepieces" }]
-      : []),
+    ...(cls === "sapper" ? [{ name: "Wire cutters", icon: "cutters" as const, detail: "Hold Use at barbed wire to cut it in 2 s" }] : []),
+    ...(gasMap(map) ? [{ name: "Gas mask", icon: "mask" as const, detail: "Put it on in gas. You can't aim down the sights in it" }] : []),
     ...(map.artillery !== false
       ? [
           {
             name: "Field telephone",
             icon: "telephone" as const,
-            detail: gasMap(map)
-              ? "Every kit: call a barrage or gas shells from the tactical map, once a minute"
-              : "Every kit: call a barrage from the tactical map, once a minute",
+            detail: gasMap(map) ? "Every class can call artillery or gas, once a minute" : "Every class can call artillery, once a minute",
           },
         ]
       : []),
