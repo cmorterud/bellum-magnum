@@ -12,7 +12,7 @@ import { stretcherRules } from "./stretcher";
 import { armoured, ironRules } from "./iron-rules";
 import { shoveVelocity } from "./shove";
 import { swimming, swimRules } from "./swimming";
-import { rainPace, floodAt } from "./weather";
+import { rainPace, floodAt, floodPace } from "./weather";
 
 // The crossing part of a vault, and the tucked body's height above its root.
 export const vaultTuck = { from: 0.25, to: 0.85, height: 1.3 };
@@ -208,7 +208,7 @@ export function advanceSoldierStride(
                     : strideRules.walk));
   // A light machine gun is three or four rifles' weight.
   const laden = p.weapon === "machineGun" && !meleeSpeed ? lmgStride(stride, c.sprint && !c.aim, !!c.aim) : stride;
-  const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : laden;
+  const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : g.map.flood ? laden * floodPace(p, g.map) : laden;
   const wired = inWire(p.x, p.z, g.map, p.team) ? Math.min(muddy, boundaryRules.wireSpeed) : muddy;
   const afoot = armoured(p) ? Math.min(wired, ironRules.walk) : wired;
   const loaded = p.burdened ? afoot * burdenedPace : afoot;

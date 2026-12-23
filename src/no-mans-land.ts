@@ -1,6 +1,7 @@
 import type { BackdropBox } from "./backdrop";
 import { hillHeight, groundHeight, type MapDefinition, type WireSegment } from "./map";
 import type { Vec } from "./engine/vec";
+import { floodSurface } from "./standing-water";
 
 // No-man's land dressing: wire belts (simulated in map.wireBelts and cut by
 // blasts), water standing in the old craters, and the debris of earlier
@@ -112,7 +113,9 @@ export function craterPonds(map: MapDefinition): CraterPond[] {
     : [];
   for (const c of [...(source.craters ?? []), ...scars]) {
     const pond = fillCrater(c, map, 0.16, 0.03);
-    if (pond) cached.push({ x: pond.x, z: pond.z, y: pond.y, radius: pond.radius, edge: pond.edge });
+    // A hole under a flooded valley (src/standing-water.ts) has no water of its own.
+    if (pond && !((floodSurface(pond.x, pond.z, map) ?? -Infinity) > pond.y))
+      cached.push({ x: pond.x, z: pond.z, y: pond.y, radius: pond.radius, edge: pond.edge });
   }
   ponds.set(source, cached);
   return cached;

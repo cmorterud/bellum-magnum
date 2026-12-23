@@ -3,6 +3,7 @@ import { FxQuads } from "./engine/render/fx-quads";
 import { backdropBoxMesh } from "./backdrop";
 import { duckboards } from "./battlefield";
 import { groundHeight, type MapDefinition } from "./map";
+import { floodDepth } from "./standing-water";
 import type { Crater } from "./destruction";
 import { duckboardTracks, floatingAt, floatingDebris, trackSurface, type FloatingPiece } from "./ypres-dressing";
 import {
@@ -516,6 +517,7 @@ export class RainView {
       ground ??= groundHeight(x, z, this.map);
       if (trenchFloorWeight(ground) > 0.5) depth = Math.max(depth, trenchWaterLevel(flood) - ground);
     }
+    if (this.map.flood) depth = Math.max(depth, floodDepth(x, z, this.map, ground));
     return Math.max(0, depth);
   }
   setQuality(quality: Quality) {

@@ -125,9 +125,10 @@ export type TrackSegment = {
   // ground under each part (already added).
   boxes: BackdropBox[];
 };
-// Polylines of track: two laid over no man's land, where the August
-// attacks pushed them forward, and the ration and ammunition tracks behind
+// Polylines of track: the first `fieldTracks` laid over no man's land, where
+// the August attacks pushed them forward, and the ration and ammunition tracks behind
 // each side's lines.
+const fieldTracks = 4;
 export const trackRoutes: Vec[][] = [
   [
     { x: -50, z: 6 },
@@ -197,9 +198,9 @@ export function duckboardTracks(map: MapDefinition): TrackSegment[] {
     !map.sectors.some((s) => dist(s, p) < 5) &&
     !map.boxes.some((b) => Math.abs(b.x - p.x) < b.w / 2 + 0.6 && Math.abs(b.z - p.z) < b.d / 2 + 0.6);
   const { widened } = layoutOf(map);
-  trackRoutes
-    .map((route) => route.map(widened))
-    .forEach((route, n) => {
+  // Across no man's land the tracks lie where the ground carries them over the flood.
+  [...(map.flood?.tracks ?? []), ...trackRoutes.slice(map.flood ? fieldTracks : 0).map((route) => route.map(widened))].forEach(
+    (route, n) => {
       for (let i = 1; i < route.length; i++) {
         const a = route[i - 1],
           b = route[i],
@@ -252,7 +253,8 @@ export function duckboardTracks(map: MapDefinition): TrackSegment[] {
           out.push({ x: c.x, z: c.z, yaw, boxes });
         }
       }
-    });
+    },
+  );
   return out;
 }
 // Where a raindrop landing at (x, z) hits a track's slats: its height, or

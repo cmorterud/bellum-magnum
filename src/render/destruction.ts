@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { followFlood } from "../flood-render";
 import { isAidPost } from "../hold-works";
 import { isPlate } from "../loophole-plate";
 import { swingRules } from "../swing-bridge";
@@ -402,6 +403,7 @@ export function drawEnvironmentEffects(self: Renderer, dt: number) {
     const t = s.angle / swingOpenAngle;
     s.pivot.setLocalEulerAngles(0, swingOpenAngle * t * t * (3 - 2 * t), 0);
   }
+  followFlood(self);
   const flow = self.streamFlow;
   if (flow && self.map.streams) {
     flow.time += Math.min(dt, 0.1);

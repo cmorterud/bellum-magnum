@@ -153,7 +153,7 @@ describe("rain on Ypres", () => {
     const board = duckboards(trenchMap)[0];
     expect(onDuckboard(board, trenchMap)).toBe(true);
     expect(rainPace(board, trenchMap, 1)).toBe(1);
-    const field = { x: 0, z: 60 };
+    const field = { x: -30, z: 63 };
     expect(rainPace(field, trenchMap, 1)).toBeCloseTo(weatherRules.mudPace);
     const hole = rainPonds(trenchMap).reduce((a, b) => (b.high - b.low > a.high - a.low ? b : a));
     expect(rainPace(hole, trenchMap, 1)).toBeLessThan(weatherRules.mudPace);
@@ -182,10 +182,10 @@ describe("rain on Ypres", () => {
   test("footsteps squelch in the rain and splash where water stands", () => {
     const board = duckboards(trenchMap)[0];
     expect(footSurface(board, trenchMap, undefined, 1)).toBe("wood");
-    expect(footSurface({ x: 0, z: 60 }, trenchMap, undefined, 1)).toBe("sludge");
+    expect(footSurface({ x: -30, z: 63 }, trenchMap, undefined, 1)).toBe("sludge");
     const hole = rainPonds(trenchMap)[0];
     expect(footSurface(hole, trenchMap, undefined, 1)).toBe("splash");
-    expect(footSurface({ x: 0, z: 60 }, trenchMap)).toBe("mud");
+    expect(footSurface({ x: -30, z: 63 }, trenchMap)).toBe("mud");
   });
 
   test("the rain look is darker and closer than Ypres's dry dawn", () => {

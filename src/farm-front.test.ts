@@ -16,7 +16,8 @@ test("clusters destructible farm cover while keeping deployment, firing posts an
     expect(blocked(p.x, p.z, 0.6, trenchMap)).toBe(false);
   const c = new WorldCollision({ ...trenchMap, boxes: parts, vegetation: [] });
   for (const z of [-54, -32, -18, 0, 18, 32, 54]) expect(c.ray({ x: -17, y: 4, z }, { x: 17, y: 4, z })).toBe(1);
-  for (const b of parts.filter((b) => Math.abs(b.x) < 18)) expect(b.h).toBeLessThan(1.2);
+  // Low cover, measured from the ground it stands on: on the flood's bank a post is also dug in.
+  for (const b of parts.filter((b) => Math.abs(b.x) < 18)) expect(b.baseY! + b.h - groundHeight(b.x, b.z, trenchMap)).toBeLessThan(1.2);
   for (const b of parts.filter((b) => b.farmProp === "cart" || b.farmProp === "crate")) {
     const details = farmPropParts(b, b.h);
     expect(details.length).toBeGreaterThan(5);

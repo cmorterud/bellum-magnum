@@ -1,6 +1,7 @@
 import { duckboards, intactBoard } from "./battlefield";
 import { groundHeight, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
+import { floodDepth, floodSurface, onFloodTrack } from "./standing-water";
 import { fillCrater } from "./no-mans-land";
 import { trenchStretches } from "./trench-dressing";
 import { lookNoise } from "./battlefield-look";
@@ -110,7 +111,8 @@ export function rainPonds(map: MapDefinition): RainPond[] {
     // A broad, gentle bowl (Ypres's field) rarely meets the strict bank test;
     // it still holds the old pond's level, whose whole outline is buried.
     const pond = measurePond(c, map);
-    if (pond) out.push(pond);
+    // A hole the valley's flood stands over holds no water of its own.
+    if (pond && !((floodSurface(pond.x, pond.z, map) ?? -Infinity) > pond.low)) out.push(pond);
   }
   pondCache.set(source, out);
   return out;
@@ -184,6 +186,7 @@ export function waterDepth(p: Vec, map: MapDefinition, flood: number) {
     ground ??= groundHeight(p.x, p.z, map);
     depth = Math.max(depth, trenchWaterLevel(flood) - ground);
   }
+  if (map.flood) depth = Math.max(depth, floodDepth(p.x, p.z, map, ground));
   return Math.max(0, depth);
 }
 
@@ -233,7 +236,13 @@ export function rainPace(p: Vec, map: MapDefinition, flood: number) {
     const depth = pondLevel(pond, flood) - ground;
     if (depth > 0.04) pace = Math.min(pace, 1 - (1 - r.deepWade) * Math.min(1, depth / r.deepWater));
   }
-  return pace;
+  if (!map.flood) return pace;
+  return onFloodTrack(p.x, p.z, map, ground) ? 1 : Math.min(pace, floodPace(p, map, ground));
+}
+/** What wading a flooded valley (MapDefinition.flood) does to a stride, rain or none. */
+export function floodPace(p: Vec, map: MapDefinition, ground?: number) {
+  const depth = floodDepth(p.x, p.z, map, ground);
+  return depth > 0.04 ? 1 - (1 - weatherRules.deepWade) * Math.min(1, depth / weatherRules.deepWater) : 1;
 }
 
 // Presentation only. Showers come and go: 0.55 to 1, varying over a minute
