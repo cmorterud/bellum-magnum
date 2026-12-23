@@ -14,6 +14,9 @@ export class FxQuads {
   private right = [1, 0, 0];
   private up = [0, 1, 0];
   private eye = [0, 0, 0];
+  private ahead = [0, 0, -1];
+  // Half the view's width and height at one metre, and the slant of its sides; none known, all is in view.
+  private view: { x: number; y: number; slantX: number; slantY: number } | undefined;
   constructor(
     readonly capacity: number,
     readonly columns = 4,
@@ -27,13 +30,31 @@ export class FxQuads {
     for (let q = 0; q < capacity; q++) this.indices.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
   }
   // Start a frame with the camera's world position and right and up vectors.
-  begin(eye: ArrayLike<number>, right: ArrayLike<number>, up: ArrayLike<number>) {
+  // `half` is half the width and height a perspective camera sees at one metre.
+  begin(eye: ArrayLike<number>, right: ArrayLike<number>, up: ArrayLike<number>, half?: { x: number; y: number }) {
     this.count = 0;
+    this.view = half && { ...half, slantX: Math.sqrt(1 + half.x * half.x), slantY: Math.sqrt(1 + half.y * half.y) };
+    this.ahead[0] = up[1] * right[2] - up[2] * right[1];
+    this.ahead[1] = up[2] * right[0] - up[0] * right[2];
+    this.ahead[2] = up[0] * right[1] - up[1] * right[0];
     for (let i = 0; i < 3; i++) {
       this.eye[i] = eye[i];
       this.right[i] = right[i];
       this.up[i] = up[i];
     }
+  }
+  /** Whether any of a ball this wide can show: most of a battle's smoke is beside or behind the player. */
+  inView(x: number, y: number, z: number, radius: number) {
+    const v = this.view;
+    if (!v) return true;
+    const dx = x - this.eye[0],
+      dy = y - this.eye[1],
+      dz = z - this.eye[2],
+      depth = dx * this.ahead[0] + dy * this.ahead[1] + dz * this.ahead[2];
+    if (depth < -radius) return false;
+    const across = Math.abs(dx * this.right[0] + dy * this.right[1] + dz * this.right[2]),
+      up = Math.abs(dx * this.up[0] + dy * this.up[1] + dz * this.up[2]);
+    return across <= depth * v.x + radius * v.slantX && up <= depth * v.y + radius * v.slantY;
   }
   // Every quad is written in place: thousands a frame, so no arrays are made
   // per quad (they fed long garbage-collection pauses).

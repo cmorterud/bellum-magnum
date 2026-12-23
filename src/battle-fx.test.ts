@@ -235,3 +235,52 @@ it("keeps a mine's column and pall in the sky through a barrage that fills the s
   // Every puff of the mine's that is still alive is still there.
   expect(c.smoke.filter((p) => p.kept && p.life > 20 && p.age < p.life)).toHaveLength(16);
 });
+
+it("writes only the smoke in view, and leaves out none that shows", () => {
+  const eye = [0, 2, 30],
+    right = [1, 0, 0],
+    up = [0, 1, 0],
+    // 70 degrees high, 16 to 9, looking down -z.
+    y = Math.tan((35 * Math.PI) / 180),
+    half = { x: (y * 16) / 9, y },
+    quads = () => new FxQuads(battleFxLimits.smoke + 2000);
+  const c = core();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    c.blast({ x: Math.sin(a) * 25, y: 0, z: 30 + Math.cos(a) * 25 }, "grenade", i * 1.7, 1);
+  }
+  run(c, 0.6);
+  const draw = (view?: typeof half) => {
+    const fire = quads(),
+      smoke = quads();
+    for (const q of [fire, smoke]) q.begin(eye, right, up, view);
+    c.write(fire, smoke, { x: 0, y: 2, z: 30 });
+    return [fire, smoke];
+  };
+  // A quad shows if it is not wholly outside one side of the view.
+  const showing = (q: FxQuads) => {
+    const seen: string[] = [];
+    for (let i = 0; i < q.count; i++) {
+      const at = Array.from(q.positions.subarray(i * 12, i * 12 + 12)),
+        corners = [0, 3, 6, 9].map((k) => ({ x: at[k], y: at[k + 1] - 2, d: 30 - at[k + 2] }));
+      const outside = (test: (p: (typeof corners)[0]) => boolean) => corners.every(test);
+      if (
+        outside((p) => p.d < 0) ||
+        outside((p) => p.x > p.d * half.x) ||
+        outside((p) => -p.x > p.d * half.x) ||
+        outside((p) => p.y > p.d * half.y) ||
+        outside((p) => -p.y > p.d * half.y)
+      )
+        continue;
+      seen.push(at.join());
+    }
+    return seen;
+  };
+  const all = draw(),
+    seen = draw(half);
+  for (const i of [0, 1]) {
+    expect(showing(all[i]).length).toBeGreaterThan(5);
+    expect(showing(seen[i])).toEqual(showing(all[i]));
+  }
+  expect(seen[1].count).toBeLessThan(all[1].count * 0.6);
+});

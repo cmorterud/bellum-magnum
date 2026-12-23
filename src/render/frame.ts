@@ -846,10 +846,17 @@ export function draw(
   if (self.battleFxView) {
     const wind = self.wind,
       pace = 0.4 + 2.2 * driftSpeed(wind.strength);
-    self.battleFxView.draw(dt, self.camera.getPosition(), self.camera.right, self.camera.up, {
-      x: wind.dir.x * pace,
-      z: wind.dir.z * pace,
-    });
+    // What the camera sees at one metre, a tenth wider in case the window has just changed shape.
+    const { fov, aspectRatio } = self.camera.camera!,
+      y = Math.tan((fov * Math.PI) / 360) * 1.1;
+    self.battleFxView.draw(
+      dt,
+      self.camera.getPosition(),
+      self.camera.right,
+      self.camera.up,
+      { x: wind.dir.x * pace, z: wind.dir.z * pace },
+      overview ? undefined : { x: y * aspectRatio, y },
+    );
   }
   battlePerformance.end("weaponEffects", effectStart);
   if (!self.map.sky && self.blobsOn) self.drawContactBlobs(g);
