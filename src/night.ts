@@ -8,6 +8,7 @@ import { brazierSites } from "./atmosphere";
 import { dugouts, trenchProps } from "./trench-dressing";
 import type { BackdropBox } from "./backdrop";
 import { flareLight, type FlareState } from "./flares";
+import { fogSight } from "./morning-fog";
 
 // A shell or grenade that has just gone off, and how far its flash carries.
 export interface Burst extends Vec {
@@ -94,11 +95,12 @@ export function lightAt(scene: NightScene, p: Vec): number {
   return light;
 }
 
-// The farthest a soldier standing at `target` can be seen from. No limit by day.
+// The farthest a soldier standing at `target` can be seen from. No limit by
+// day, unless morning fog lies on the field (src/morning-fog.ts).
 // A soldier who has just fired has shown where they are by their muzzle flash.
 export function sightLimit(scene: NightScene, target: Vec & { lastShotAt?: number }): number {
   const { map } = scene;
-  if (!map.night) return Infinity;
+  if (!map.night) return fogSight(map, scene.tick ?? 0, target.lastShotAt);
   const lit = map.night.sight + (nightRules.litSight - map.night.sight) * lightAt(scene, target);
   const fired = target.lastShotAt !== undefined && (scene.tick ?? 0) - target.lastShotAt < nightRules.muzzleTicks;
   return fired ? Math.max(lit, nightRules.muzzleSight) : lit;

@@ -3,6 +3,7 @@
 // layer's seat, sits down and lays the gun: on an enemy tank in its arc with
 // armour-piercing, led for the tank's crawl. Crews come out of the riflemen, so
 // the roster's role shares (src/loadouts.ts) stay as they are.
+import { fogSight } from "./morning-fog";
 import { angleDelta, turnToward } from "./awareness";
 import { carriedFlag } from "./ctf";
 import { mountedGun } from "./emplacements";
@@ -120,11 +121,12 @@ function choose(g: Game, gun: FieldGun, p: Soldier): Lay | undefined {
   const inArc = (yaw: number) => Math.abs(angleDelta(gun.baseYaw, yaw)) <= fieldGunRules.traverse;
   const speed = fieldGunSpecs[gun.field.model].shellSpeed;
   let best: Lay | undefined,
-    bestD = Infinity;
+    // No farther than morning fog lets him see.
+    bestD = Math.min(botFieldGunRules.tankRange, fogSight(g.map, g.tick));
   for (const t of g.tanks.list) {
     if (t.team === gun.team || t.state === "wreck") continue;
     const d = Math.hypot(t.x - eye.x, t.z - eye.z);
-    if (d > botFieldGunRules.tankRange || d >= bestD) continue;
+    if (d >= bestD) continue;
     // Lead it by the round's flight.
     const flight = d / speed;
     const x = t.x + Math.sin(t.yaw) * t.speed * flight,
