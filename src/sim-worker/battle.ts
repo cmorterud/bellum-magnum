@@ -131,7 +131,7 @@ export class WorkerBattle {
     else if (message.type === "shortenStandTo") {
       g.shortenStandTo(message.ticks);
       // The intro's star shell goes out with the stand to.
-      for (const f of g.flares.flares) f.endsAt = Math.min(f.endsAt, g.standTo);
+      if (g.standTo) for (const f of g.flares.flares) f.endsAt = Math.min(f.endsAt, g.standTo);
     } else g.flares.flares.push({ ...message.flare, id: ++g.flares.sequence });
   }
 }

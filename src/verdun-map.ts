@@ -648,8 +648,7 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       pool: { perSoldier: 3, perPhase: 3.4 },
       clock: { start: 360, perPhase: 270 },
       defenderRespawn: 6,
-      // The barrage walks quicker here: Thiaumont lies 60 m out.
-      zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 4 } },
+      zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 } },
       // Domination and capture the flag play the seven flags end to end.
       even: () => verdunMap,
     },

@@ -425,7 +425,8 @@ export class BatteryPlan {
     const want = (key: string, team: Team, gun: number, target: Vec, handoff: number, gas = false, earliest = -Infinity) => {
       this.seen.add(key);
       let shot = this.cache.get(key);
-      if (!shot) this.cache.set(key, (shot = plan(g, key, gun, team, target, handoff, gas, earliest)));
+      // Planned anew where the match brought its hand-off forward (a skipped intro).
+      if (!shot || shot.handoffTick !== handoff) this.cache.set(key, (shot = plan(g, key, gun, team, target, handoff, gas, earliest)));
       this.shots.push(shot);
     };
     for (const m of g.artillery.missions)

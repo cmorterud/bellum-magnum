@@ -471,7 +471,7 @@ const gallipoli = onceWork(function* () {
       // creeping barrage yet; whoever crossed did it in the open.
       // Each later line gets its own short shelling from the ships before the
       // whistles blow again.
-      zeroHour: { bombardSeconds: 20, phaseBombard: 12 },
+      zeroHour: { bombardSeconds: 20, phaseBombard: 8 },
     },
     boxes,
     vegetation,
