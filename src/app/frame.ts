@@ -59,6 +59,7 @@ import {
   sectionView,
   battleSidebar,
   minimap,
+  hudBeat,
 } from "./page-shell";
 import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from "./params";
 import { training } from "./page-map";
@@ -607,6 +608,7 @@ function runFrame(now: number) {
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
     // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.
     if (!battleSidebar.hidden && game.localPlayer.hp > 0) minimap.turn(autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
+    hudBeat?.draw(now);
     // Enemies a sniper on your side has hit (src/soldier-classes.ts).
     markHud.draw(
       renderer,

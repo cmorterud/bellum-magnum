@@ -93,7 +93,7 @@ function airMarks(
       const at = edgePoint(bearingTo(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, q), width, height, edge);
       return `<div class="air-mark own away" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px"><b>${text}</b></div>`;
     }),
-  ].join("");
+  ];
 }
 
 const inset: Inset = { top: 200, right: 280, bottom: 200, left: 70 };
@@ -108,8 +108,8 @@ export function missionLabels(
   height: number,
 ) {
   const m = g.mission!;
-  if (m.result || p.chute !== undefined) return "";
-  if (m.air) return "";
+  if (m.result || p.chute !== undefined) return [];
+  if (m.air) return [];
   if (p.aloft) return airMarks(g, p, project, width, height);
   // A sentry growing doubtful has it over his head, fuller as he grows surer.
   const doubts = (m.wary ?? []).map(([id, doubt]) => {
@@ -139,7 +139,7 @@ export function missionLabels(
     .filter(({ q }) => (q.open && !q.done && !ticking) || q.until !== undefined)
     .sort((a, b) => dist(p, a.q) - dist(p, b.q))
     .map(({ q, n }) => mark(q, n));
-  return [...marks, ...doubts].join("");
+  return [...marks, ...doubts];
 }
 
 /** What Interact would do here, or is doing. */

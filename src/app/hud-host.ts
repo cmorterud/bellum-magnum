@@ -1,6 +1,7 @@
 // What the HUD's views read from the page.
 import { type BarrelHeat, heatRules } from "../weapon-heat";
 import { hud as hudView, nextKitLine as nextKitLineView, deploymentChoice as deploymentChoiceView, type HudHost } from "./hud";
+import { MarkLayer } from "./hud-text";
 import type { Soldier } from "../sim-types";
 import {
   combatOverlay,
@@ -80,9 +81,9 @@ const hudTargets = {
   ammo: () => el("ammo"),
   capture: () => el("capture"),
   sectors: () => el("sectors"),
-  labels: () => el("labels"),
 };
 const displayedHud: Partial<Record<keyof typeof hudTargets, string>> = {};
+const markLayer = new MarkLayer();
 export function hud(now: number) {
   return hudView(hudHost, now);
 }
@@ -149,6 +150,7 @@ export const hudHost: HudHost = {
   set displayedFeed(v) {
     setDisplayedFeed(v);
   },
+  markLayer,
   get displayedHud() {
     return displayedHud;
   },
