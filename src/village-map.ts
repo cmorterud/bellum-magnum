@@ -66,8 +66,13 @@ export const villageCanal: Canal = {
       swing: { start: "closed", winch: { x: 106.5, z: 6 }, pivot: { x: 108.6, z: -3.8 } },
     },
     { id: "lock", x: 102.1, z: 56, w: 24, d: 6 },
+    // Two coal barges the lightermen left moored across the cut between the
+    // crossings: a quiet way over for a few men, one behind the other.
+    { id: "barge-north", x: 111.1, z: -22, w: 20, d: 3 },
+    { id: "barge-south", x: 110.2, z: 26, w: 20, d: 3 },
   ],
 };
+const isBarge = (id: string) => id.startsWith("barge");
 export const canalCentreX = (z: number) => {
   const p = villageCanal.points;
   for (let i = 1; i < p.length; i++)
@@ -503,6 +508,33 @@ const village = onceWork(function* () {
     if (c.swing) continue;
     const cut = canalCentreX(c.z),
       span = villageCanal.width + 4;
+    if (isBarge(c.id)) {
+      const lm = { landmark: c.id },
+        long = villageCanal.width + 1;
+      add(`${c.id}-deck`, cut, c.z, long, c.d, 0.12, "wood", { ...lm, walkable: true, baseY: bankHeight - 0.02 });
+      // The hull down into the water, its gunwale a step above the deck.
+      for (const side of [-1, 1])
+        add(
+          `${c.id}-hull-${side < 0 ? "n" : "s"}`,
+          cut,
+          c.z + side * (c.d / 2 + 0.15),
+          long,
+          0.3,
+          bankHeight - villageCanal.bed + 0.35,
+          "wood",
+          {
+            ...lm,
+            baseY: villageCanal.bed,
+          },
+        );
+      // Coal tubs along the gunwales, to go to ground behind.
+      for (const [i, [dx, side]] of [
+        [-3.5, -1],
+        [3, 1],
+      ].entries())
+        add(`${c.id}-tub-${i}`, cut + dx, c.z + side * 1.1, 1.3, 0.7, 0.8, "wood", { ...lm, farmProp: "crate", baseY: bankHeight + 0.1 });
+      continue;
+    }
     add(`${c.id}-deck`, cut, c.z, span, c.d, 0.12, c.id === "lock" ? "wood" : "concrete", { walkable: true, baseY: bankHeight - 0.02 });
     for (const side of [-1, 1])
       add(
@@ -652,6 +684,11 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
   yield* mapWork(villageMap);
   return {
     ...villageMap,
+    // Over the barges and up the bank, round behind the bridgeheads.
+    coveredWays: [-22, 26].map((z) => [
+      { x: canalCentreX(z) + 22, z },
+      { x: canalCentreX(z) - 26, z },
+    ]),
     // The attack moves the spawns with the front instead.
     deployments: undefined,
     canal: {
@@ -671,13 +708,19 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
     offensive: {
       attacker: "red",
       phases: [
-        { flags: ["A", "B", "C"], spawn: { red: { x: 148, z: 0 }, blue: { x: 28, z: 4 } } },
+        { flags: ["A", "B", "C"], spawn: { red: { x: 148, z: 0 }, blue: { x: 8, z: 4 } } },
         { flags: ["D", "E", "F"], spawn: { red: { x: 80, z: 2 }, blue: { x: -40, z: 4 } } },
         { flags: ["G", "H"], spawn: { red: { x: 2, z: 4 }, blue: { x: -116, z: 2 } } },
       ],
-      pool: { perSoldier: 3.3, perPhase: 1.65 },
-      clock: { start: 405, perPhase: 360 },
-      defenderRespawn: 10,
+      // Each crossing opens the town behind it (src/offensive-lanes.ts).
+      lanes: [
+        { name: "North", flags: ["A", "D", "G"] },
+        { name: "Centre", flags: ["B", "E"] },
+        { name: "South", flags: ["C", "F", "H"] },
+      ],
+      pool: { perSoldier: 8, perPhase: 1.65 },
+      clock: { start: 465, perPhase: 360 },
+      defenderRespawn: 23,
       // At the whistle the grey columns march on the canal behind the guns.
       // Sunday morning: the bells ring for mass for the first seconds, until
       // the bombardment opens.
