@@ -91,6 +91,10 @@ function atPost(g: Game, p: Game["players"][number]) {
   // A garrison at its post in a village house (src/village-tactics.ts): on the
   // Spring Offensive the village stands just behind the British forward zone.
   if (p.villagePlan && dist(p, p.villagePlan.goal) < 1.5) return true;
+  // Guarding a flag his side holds, and on the move from one piece of cover there to the next: Verdun's
+  // Souville glacis stands 11 m from where some of its garrison appears (2026-12-23).
+  const guarded = p.villagePlan && g.sectors[p.villagePlan.objective];
+  if (guarded?.owner === p.team && dist(p, guarded) < 12 && Math.hypot(p.vx, p.vz) > 1) return true;
   // Trench attack and defend (Ypres): attackers file up at their launch point
   // and wait for the next wave over the top; defenders man their firing step.
   const post = g.offensive && g.map.terrain?.firingPositions && firingPosition(g, p);

@@ -61,6 +61,8 @@ export const verdunRelief = {
     side: 11,
     ends: 14,
   },
+  // Fort Souville's ditch, along the foot of its wall (src/maps/verdun/gate.ts).
+  ditch: { x: -141.5, z0: -68, z1: 0, depth: 0.9, floor: 1.5, side: 7, ends: 10 },
   // Crest lines and heights; the ground falls away either side over `fall` metres.
   ridges: [
     // Fort Souville's ridge, north to south across the French rear.
@@ -103,10 +105,11 @@ export const verdunRelief = {
   ],
   // Ground the woods' rear tracks run along, laid with logs across them.
   corduroy: [
-    // From the French rear over the Souville ridge down to the support line.
+    // From the gate of Fort Souville over its ridge down to the support line.
     [
-      { x: -150, z: -16 },
-      { x: -132, z: -12 },
+      { x: -148, z: -34 },
+      { x: -139, z: -24 },
+      { x: -128, z: -14 },
       { x: -116, z: -18 },
       { x: -100, z: -10 },
       { x: -86, z: -4 },
@@ -135,9 +138,12 @@ export function verdunHillAt(x: number, z: number, width: number, depth: number)
     { distance, t, length } = polylineDistance(v.points, { x, z });
   const ends = smooth((t * length) / v.ends) * smooth(((1 - t) * length) / v.ends);
   const cut = v.depth * ends * (1 - smooth((distance - v.floor) / v.side));
+  const d = verdunRelief.ditch,
+    along = smooth((z - d.z0) / d.ends) * smooth((d.z1 - z) / d.ends),
+    ditch = d.depth * along * (1 - smooth((Math.abs(x - d.x) - d.floor) / d.side));
   // Nothing at the map's own edge, so the backdrop meets the ground level.
   const edge = smooth((width / 2 - Math.abs(x)) / 10) * smooth((depth / 2 - Math.abs(z)) / 10);
-  return (h - cut) * edge;
+  return (h - cut - ditch) * edge;
 }
 
 export function buildVerdunHill(width: number, depth: number): TerrainElevation {

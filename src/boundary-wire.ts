@@ -38,8 +38,9 @@ export function boundaryWireGeometry(
   };
   if (!map.boundary) return empty;
   const area = playArea(map),
-    depth = map.boundary.wireDepth,
+    { wireDepth: depth, gaps } = map.boundary,
     L = boundaryWireLayout;
+  const open = (x: number, z: number) => !!gaps?.some((g) => Math.abs(x - g.x) < g.w / 2 && Math.abs(z - g.z) < g.d / 2);
   const line = (a: number[], b: number[]) => lines.push(...a, ...b);
   const picket = (x: number, z: number, h: number) => {
     const y = ground(x, z),
@@ -123,27 +124,33 @@ export function boundaryWireGeometry(
       axis === "x" ? [side * (edge + out), along] : [along, side * (edge + out)];
     const seed = (axis === "x" ? 1 : 3) + side;
     const rows = L.rows.map((out, r) => {
-      const posts: number[][] = [];
+      const posts: (number[] | null)[] = [];
       for (let along = -half + (r * L.picketSpacing) / 2; along <= half; along += L.picketSpacing) {
-        const [x, z] = at(along, out),
-          y = picket(x, z, 1.18 + 0.14 * hash(along * 7.1 + seed + r));
+        const [x, z] = at(along, out);
+        if (open(x, z)) {
+          posts.push(null);
+          continue;
+        }
+        const y = picket(x, z, 1.18 + 0.14 * hash(along * 7.1 + seed + r));
         posts.push([x, y, z]);
       }
       L.strandHeights.forEach((h, s) => {
-        for (let i = 1; i < posts.length; i++)
-          strand(
-            [posts[i - 1][0], posts[i - 1][1] + h, posts[i - 1][2]],
-            [posts[i][0], posts[i][1] + h, posts[i][2]],
-            i * 3 + s + seed * 101,
-          );
+        for (let i = 1; i < posts.length; i++) {
+          const from = posts[i - 1],
+            to = posts[i];
+          if (from && to) strand([from[0], from[1] + h, from[2]], [to[0], to[1] + h, to[2]], i * 3 + s + seed * 101);
+        }
       });
       return posts;
     });
     // Apron wires zigzag between the rows, from each post top to the next post foot.
     const [a, b] = rows;
     for (let i = 0; i < Math.min(a.length, b.length); i++) {
-      line([a[i][0], a[i][1] + 1.08, a[i][2]], [b[i][0], b[i][1] + 0.18, b[i][2]]);
-      if (a[i + 1]) line([b[i][0], b[i][1] + 1.08, b[i][2]], [a[i + 1][0], a[i + 1][1] + 0.18, a[i + 1][2]]);
+      const near = a[i],
+        far = b[i],
+        next = a[i + 1];
+      if (near && far) line([near[0], near[1] + 1.08, near[2]], [far[0], far[1] + 0.18, far[2]]);
+      if (far && next) line([far[0], far[1] + 1.08, far[2]], [next[0], next[1] + 0.18, next[2]]);
     }
     const { offset, radius, height, pitch, segments } = L.coil;
     let previous: number[] | null = null;
@@ -151,6 +158,10 @@ export function boundaryWireGeometry(
       const turn = (along / pitch) * Math.PI * 2,
         r = radius * (0.9 + 0.1 * Math.sin(along * 0.7 + seed));
       const [cx, cz] = at(along, offset - Math.cos(turn) * r);
+      if (open(cx, cz)) {
+        previous = null;
+        continue;
+      }
       const point = [cx, ground(cx, cz) + height + Math.sin(turn) * r, cz];
       if (previous) line(previous, point);
       previous = point;

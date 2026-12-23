@@ -1,6 +1,6 @@
-// Great buildings standing just past a battlefield's wire, close enough to be
-// drawn in full: nobody reaches them, so they need no colliders, and they give
-// an attack somewhere it is plainly going. Presentation only.
+// Great buildings standing at a battlefield's edge and drawn in full: they give
+// an attack somewhere it is plainly going. Presentation only: where soldiers
+// can walk up to one, its map lays the colliders (src/maps/verdun/gate.ts).
 import type { ArchitectureMesh } from "./architecture-geometry";
 import { backdropHeight } from "./backdrop";
 import { scatterHash } from "./ground-scatter";
@@ -18,7 +18,7 @@ const limestone = "#d6cbb0",
   dressedStone = "#ece2c8",
   shadowed = "#8f866f",
   steel = "#5d6260",
-  earth = "#5f5743";
+  earth = "#4d4c33";
 
 const ragged = (u: number, step: number, salt: number) => {
   const i = Math.floor(u / step),
@@ -76,6 +76,10 @@ function fortGate(stone: Shape, soil: Shape) {
   }
   stone.slab("fort-stone", dressedStone, [-8.3, 5.4], 1, 0.9, () => [[9.4, 10.2]], { alongZ: true, off: 1.75 });
   stone.block("fort-stone", "#f4ecd6", [1.6, 7.75, 0], [0.3, 1.25, 5.6]);
+  // The gate itself, shut: two leaves of riveted plate.
+  stone.slab("iron", "#3d403c", [-arch.half, arch.half], 24, 0.3, (z) => [[0, Math.max(0, opening(z)[1] - 0.05)]], { alongZ: true });
+  for (const z of [-2.3, -0.16, 0.16, 2.3]) stone.block("iron", steel, [0.2, 0, z], [0.12, 4.4, 0.2]);
+  for (const y of [0.5, 2.3, 4.1]) stone.block("iron", steel, [0.2, y, 0], [0.12, 0.2, 4.8]);
   // The passage behind it, its vault fallen in.
   for (const side of [-1, 1])
     stone.slab("fort-concrete", shadowed, [-9.5, -1.5], 10, 1, (x) => [[0, 5.6 - ragged(x, 1.6, side + 9) * 3.2]], { off: side * 3.2 });
@@ -129,11 +133,17 @@ function fortGate(stone: Shape, soil: Shape) {
       },
     );
     stone.slab("fort-concrete", "#26251f", side > 0 ? [26, 29] : [-29, -26], 1, 0.12, () => [[3, 4.1]], { alongZ: true, off: 4.24 });
-    // Masonry thrown down in front.
-    for (let k = 0; k < (side > 0 ? 9 : 3); k++) {
-      const z = side * (side > 0 ? 14 + k * 0.85 : 20 + k * 2),
-        r = scatterHash(k, side + 4, 5, 0);
-      stone.block("fort-stone", k % 2 ? limestone : "#b3a98f", [2.4 + r * 3.2, -0.2, z], [0.9 + r, 0.5 + r * 0.7, 1 + r * 0.6]);
+    // Masonry thrown down under the breach.
+    for (let k = 0; k < (side > 0 ? 14 : 0); k++) {
+      const z = 14.6 + (k % 7) * 0.85,
+        r = scatterHash(k, side + 4, 5, 0),
+        up = k < 7 ? 0 : 0.35;
+      stone.block(
+        "fort-stone",
+        k % 3 ? limestone : "#b3a98f",
+        [1.7 + r * 1.5 - up * 2, up - 0.3, z],
+        [0.6 + r * 0.9, 0.5 + r * 0.6, 0.6 + r * 0.7],
+      );
     }
   }
   // The earth over the barracks, higher behind, and the steel standing in it.
