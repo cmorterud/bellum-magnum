@@ -12,7 +12,8 @@ import {
 } from "./map";
 import type { Vec } from "./engine/vec";
 import { dominationRules } from "./domination";
-import { teamSpawn } from "./offensive";
+import { laneSpawn, lanesDeploying, soldierLane, teamSpawn } from "./offensive";
+import { laneRules } from "./offensive-lanes";
 import type { Game } from "./simulation";
 import { leavesFrom, pathfind, routesJoin } from "./navigation";
 import type { Soldier, Team } from "./sim-types";
@@ -158,6 +159,18 @@ export function spawnLineDistance(map: MapDefinition, team: Team, at: Vec, spawn
   return Math.hypot(at.x - x, Math.max(f.z0 - at.z, 0, at.z - f.z1));
 }
 
+// How far a point is from where a side comes back just now, lanes included.
+export function spawnDistance(g: Pick<Game, "map" | "offensive" | "tick" | "players">, team: Team, at: Vec): number {
+  const lanes = lanesDeploying(g)?.filter((l) => l.at < l.flags.length);
+  if (!lanes?.length) return spawnLineDistance(g.map, team, at, teamSpawn(g, team));
+  return Math.min(
+    ...lanes.map((l) => {
+      const s = laneSpawn(g, team, l);
+      return Math.hypot(at.x - s.x, Math.max(0, Math.abs(at.z - s.z) - laneRules.spawnHalf));
+    }),
+  );
+}
+
 // Bots must be able to plan a route out: a spot is kept only if the planner
 // joins it to the side's main spawn and, in trenches, to its own front
 // trench. Shelling can cut a stretch of rear trench, main spawn and all, off
@@ -270,6 +283,13 @@ export function trenchSlot(front: SpawnFront, index: number, size: number): (Vec
 // The line position for a soldier on a map that spreads along its front, or null.
 export function frontSpawn(g: Game, p: Soldier): Vec | null {
   if (!spreadsAlongFront(g.map)) return null;
+  const lanes = lanesDeploying(g);
+  if (lanes) {
+    const s = laneSpawn(g, p.team, soldierLane(lanes, p, g.humanPlayerIds.includes(p.id)));
+    const slot = frontSlot({ x: s.x, z0: s.z - laneRules.spawnHalf, z1: s.z + laneRules.spawnHalf }, p.teamIndex, g.teamSize);
+    const rear = p.team === "blue" ? -1 : 1;
+    return clearSpawnSpot(g, p, { x: s.x + rear * slot.row * spawnFrontRules.rowGap, z: slot.z }, rear);
+  }
   const front = spawnFront(g.map, p.team, teamSpawn(g, p.team));
   const back = -Math.sign(g.map.spawn[p.team === "blue" ? "red" : "blue"].x - front.x) || (p.team === "blue" ? -1 : 1);
   const dug = trenchSlot(front, p.teamIndex, g.teamSize);

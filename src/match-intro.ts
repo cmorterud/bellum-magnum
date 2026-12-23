@@ -134,7 +134,7 @@ export function introOrders(g: Pick<Game, "map" | "offensive" | "scoring" | "sec
       .map(flagName);
     const more = o.phases.length - 1 - o.phase > 0;
     return o.attacker === team
-      ? `Take ${list(names)}${more ? ", then push on to the next line" : ""}.`
+      ? `Take ${list(names)}${more ? (o.lanes ? ", then push on wherever you break through" : ", then push on to the next line") : ""}.`
       : `Hold ${list(names)} against the attack.`;
   }
   if (g.scoring === "ctf") return "Bring the enemy's flag home to your own, and keep yours.";

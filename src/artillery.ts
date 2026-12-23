@@ -3,7 +3,7 @@ import { auditArtilleryCall } from "./artillery-audit";
 import { eyeHeightOf } from "./crouch";
 import { carriedFlag } from "./ctf";
 import { smokeBlocks } from "./smoke";
-import { spawnLineDistance } from "./spawn-front";
+import { spawnDistance } from "./spawn-front";
 import { teamSpawn } from "./offensive";
 import { observationPosts, opRules, postAt } from "./observation-posts";
 import { deadGround, shellProfileFor } from "./naval-gunfire";
@@ -293,9 +293,7 @@ function ambientPick(g: Game, state: { seed: number }): { target: Vec; team: Tea
     };
     if (
       Object.values(g.map.spawn).some((s) => dist(s, target) < ambientArtilleryRules.spawnClearance) ||
-      (["blue", "red"] as const).some(
-        (team) => spawnLineDistance(g.map, team, target, teamSpawn(g, team)) < ambientArtilleryRules.spawnLineClearance,
-      )
+      (["blue", "red"] as const).some((team) => spawnDistance(g, team, target) < ambientArtilleryRules.spawnLineClearance)
     )
       continue;
     const team: Team = ambientRandom(state) < 0.5 ? "blue" : "red";

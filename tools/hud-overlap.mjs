@@ -91,7 +91,7 @@ const stages = {
   attack: {
     query: "map=spring-offensive&teamSize=8",
     run: `drop(); kill(3); valour(); assist(); callout();
-      r.tell({ type: "offensive", phase: "taken", flags: [0, 1, 2], next: 1, added: { seconds: 180, reinforcements: 40 } });
+      r.tell({ type: "offensive", phase: "taken", taken: 1, next: 0, flags: ["G"], lane: { name: "North", opens: "D" }, added: { seconds: 90, reinforcements: 40 } });
       r.advance(1);`,
   },
   // The most a co-op player hears at once; a solo page has the columns but not the co-op lines.
@@ -105,7 +105,7 @@ const stages = {
   "attack-deploy": {
     query: "map=spring-offensive&teamSize=8",
     run: `callout(); r.tell({ type: "respawn", actor: p.id });
-      r.tell({ type: "offensive", phase: "taken", flags: [0, 1, 2], next: 1, added: { seconds: 180, reinforcements: 40 } });
+      r.tell({ type: "offensive", phase: "taken", taken: 1, next: 0, flags: ["G"], lane: { name: "North", opens: "D" }, added: { seconds: 90, reinforcements: 40 } });
       r.advance(1);`,
   },
   "attack-down": {
@@ -115,7 +115,7 @@ const stages = {
   "attack-dead": {
     query: "map=spring-offensive&teamSize=8",
     run: `kill(3); callout(); p.protectedUntil = 0; r.kill(p.id, { x: p.x + 40, y: p.y + 2, z: p.z }, "bullet", foe.id, 1000); r.advance(120);
-      r.tell({ type: "offensive", phase: "taken", flags: [0, 1, 2], next: 1, added: { seconds: 180, reinforcements: 40 } }); assist(); r.advance(1);`,
+      r.tell({ type: "offensive", phase: "taken", taken: 1, next: 0, flags: ["G"], lane: { name: "North", opens: "D" }, added: { seconds: 90, reinforcements: 40 } }); assist(); r.advance(1);`,
   },
   gas: {
     query: "map=trenches&mode=domination&teamSize=8",

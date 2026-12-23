@@ -2,7 +2,20 @@ import { groundHeight, playArea, type MapDefinition, type OffensivePlan } from "
 import type { Vec } from "./engine/vec";
 import { flagContains } from "./domination";
 import type { Game } from "./simulation";
-import type { Sector, Team } from "./sim-types";
+import type { Sector, Soldier, Team } from "./sim-types";
+import {
+  advanceLanes,
+  createLanes,
+  flagsFallen,
+  laneOf,
+  laneOpen,
+  laneRules,
+  laneStep,
+  lanesDepth,
+  lanesThrough,
+  laneTaken,
+  type Lane,
+} from "./offensive-lanes";
 import { liftBarrage, type ZeroHourState } from "./zero-hour";
 
 // Attack and defend: an optional mode for a map that sets MapDefinition.offensive.
@@ -24,6 +37,9 @@ export interface OffensiveState {
   phase: number;
   // Sector indices, phase by phase.
   phases: number[][];
+  // Lanes that advance apart (src/offensive-lanes.ts). The phases are then the
+  // lanes' steps in depth, and `phase` the slowest lane's.
+  lanes?: Lane[];
   // Sector indices the attacker holds from the start and never loses (OffensivePlan.held).
   held: number[];
   // Tick at which the attack fails if the open phase still stands.
@@ -43,7 +59,10 @@ export type OffensiveEvent =
       next: number | null;
       flags: string[];
       added: { seconds: number; reinforcements: number };
+      // The lane it fell in, and the flag that opens behind it.
+      lane?: { name: string; opens: string | null };
     }
+  | { type: "offensive"; phase: "retaken"; flag: string; lane: string }
   | { type: "offensive"; phase: "time" };
 
 const other = (t: Team): Team => (t === "blue" ? "red" : "blue");
@@ -78,6 +97,7 @@ export function createOffensive(map: MapDefinition, sectors: Sector[]): Offensiv
     defender,
     phase: 0,
     phases: plan.phases.map((p) => p.flags.map((id) => sectors.findIndex((s) => s.id === id)).filter((i) => i >= 0)),
+    ...(plan.lanes ? { lanes: createLanes(plan.lanes, sectors) } : {}),
     held: (plan.held ?? []).map((id) => sectors.findIndex((s) => s.id === id)).filter((i) => i >= 0),
     deadline: offensiveTicks(plan, 0),
     since: 0,
@@ -90,8 +110,15 @@ const indexOf = (g: Pick<Game, "sectors">, s: Sector | number) => (typeof s === 
 // Whether a flag can change hands now: always, outside this mode.
 export function objectiveOpen(g: Pick<Game, "offensive" | "sectors">, s: Sector | number): boolean {
   const o = g.offensive;
-  return !o || !!o.phases[o.phase]?.includes(indexOf(g, s));
+  if (!o) return true;
+  const i = indexOf(g, s);
+  return o.lanes ? laneOpen(o.lanes, i) : !!o.phases[o.phase]?.includes(i);
 }
+
+// The flags in play now, by index.
+export const openFlags = (g: Pick<Game, "offensive" | "sectors">) => g.sectors.map((_, i) => i).filter((i) => objectiveOpen(g, i));
+// How many flags the attack has taken.
+export const flagsTaken = (o: OffensiveState) => (o.lanes ? flagsFallen(o.lanes) : o.phases.slice(0, o.phase).flat().length);
 
 // Whether a point stands in a locked flag's ring (a later phase's, or one
 // already taken). Bots keep out of these: a soldier crouched in a locked
@@ -109,8 +136,9 @@ export const flagPhase = (o: OffensiveState, i: number) => o.phases.findIndex((p
 export function flagStatus(g: Pick<Game, "offensive" | "sectors">, s: Sector | number): "open" | "taken" | "locked" {
   const o = g.offensive;
   if (!o) return "open";
-  const i = indexOf(g, s),
-    phase = flagPhase(o, i);
+  const i = indexOf(g, s);
+  if (o.lanes) return laneOpen(o.lanes, i) ? "open" : laneTaken(o.lanes, i) ? "taken" : "locked";
+  const phase = flagPhase(o, i);
   if (phase < 0 && o.held.includes(i)) return "taken";
   return phase === o.phase ? "open" : phase >= 0 && phase < o.phase ? "taken" : "locked";
 }
@@ -122,6 +150,33 @@ export function teamSpawn(g: Pick<Game, "map" | "offensive">, team: Team): Vec {
   if (!plan || !o) return g.map.spawn[team];
   return phaseSpawn(g.map, o.phase, team);
 }
+// Where a lane's soldiers come back: behind its own front, or a step further
+// back when the enemy is standing there. Null on a plan without lanes, and
+// until the attack goes in (both sides form up along the whole front).
+export const lanesDeploying = (g: Pick<Game, "offensive" | "tick">) =>
+  g.offensive?.lanes && g.tick > (g.offensive.zeroHour?.at ?? 0) ? g.offensive.lanes : undefined;
+export function laneSpawn(g: Pick<Game, "map" | "offensive" | "players">, team: Team, lane: Lane): Vec {
+  const back = team === g.offensive!.attacker ? -1 : 1,
+    last = lane.flags.length - 1,
+    step = laneStep(lane);
+  const place = (n: number): Vec => ({
+    x: phaseSpawn(g.map, n, team).x,
+    z: g.map.sectors.find((s) => s.id === g.map.offensive!.lanes!.find((l) => l.name === lane.name)!.flags[n])!.z,
+  });
+  const at = place(step),
+    other = Math.max(0, Math.min(last, step + back));
+  const hot = g.players.some((q) => q.team !== team && q.hp > 0 && Math.hypot(q.x - at.x, q.z - at.z) < laneRules.spawnClear);
+  return hot && other !== step ? place(other) : at;
+}
+// The lane a soldier comes back in: the one a player picked (Soldier.deployAt),
+// else his squad's, else his turn among those still fought over.
+export const laneDeploy = (lane: number) => `lane:${lane}`;
+export function soldierLane(lanes: Lane[], p: Pick<Soldier, "deployAt" | "objective" | "teamIndex">, player: boolean): Lane {
+  const live = lanes.filter((l) => l.at < l.flags.length);
+  const picked = player ? live.find((l) => p.deployAt === laneDeploy(lanes.indexOf(l))) : undefined;
+  return picked ?? live.find((l) => l === lanes[laneOf(lanes, p.objective)]) ?? live[p.teamIndex % live.length] ?? lanes[0];
+}
+
 // Where a side deploys while a given phase is open.
 export function phaseSpawn(map: MapDefinition, phase: number, team: Team): Vec {
   const plan = map.offensive;
@@ -178,6 +233,7 @@ export function advanceOffensive(g: Game): Team | undefined {
   const o = g.offensive,
     plan = g.map.offensive;
   if (!o || !plan || g.phase !== "playing") return undefined;
+  if (o.lanes) return advanceLaneAttack(g, o, plan);
   const open = o.phases[o.phase] ?? [];
   const won = (i: number) => g.sectors[i].owner === o.attacker;
   if (open.length && open.every(won)) {
@@ -221,10 +277,60 @@ export function advanceOffensive(g: Game): Team | undefined {
     }
   }
   tally(g);
-  if (g.tick >= o.deadline) {
-    o.result = "time";
-    g.emit({ type: "offensive", phase: "time" });
-    return o.defender;
+  return outOfTime(g, o);
+}
+function outOfTime(g: Game, o: OffensiveState): Team | undefined {
+  if (g.tick < o.deadline) return undefined;
+  o.result = "time";
+  g.emit({ type: "offensive", phase: "time" });
+  return o.defender;
+}
+
+// What each flag of a lane attack pays when it first falls: the plan's time
+// and men for its phases, shared out among the flags.
+export function laneBonus(plan: OffensivePlan, flags: number) {
+  const share = (plan.phases.length - 1) / Math.max(1, flags - 1);
+  return { seconds: Math.floor(plan.clock.perPhase * share), perSoldier: plan.pool.perPhase * share };
+}
+
+function advanceLaneAttack(g: Game, o: OffensiveState, plan: OffensivePlan): Team | undefined {
+  const lanes = o.lanes!;
+  for (const c of advanceLanes(lanes, g.sectors, o.attacker, g.tick)) {
+    const lane = lanes[c.lane],
+      flag = g.sectors[c.flag].id;
+    if (c.kind === "retaken") g.emit({ type: "offensive", phase: "retaken", flag, lane: lane.name });
+    if (c.kind !== "fell") continue;
+    o.since = g.tick;
+    const through = lanesThrough(lanes),
+      bonus = laneBonus(plan, lanes.flatMap((l) => l.flags).length);
+    const men = g.players.filter((p) => p.team === o.attacker).length;
+    const added =
+      through || !c.first
+        ? { seconds: 0, reinforcements: 0 }
+        : { seconds: bonus.seconds, reinforcements: Math.round(men * bonus.perSoldier) };
+    if (added.seconds) {
+      o.deadline += added.seconds * 30;
+      g.reinforcements.remaining[o.attacker] += added.reinforcements;
+      g.reinforcements.pool[o.attacker] = g.reinforcements.remaining[o.attacker];
+      g.reinforcements.low[o.attacker] = false;
+    }
+    const opens = g.sectors[lane.flags[lane.at]]?.id ?? null;
+    g.emit({
+      type: "offensive",
+      phase: "taken",
+      taken: flagsFallen(lanes),
+      next: through ? null : flagsFallen(lanes),
+      flags: [flag],
+      added,
+      lane: { name: lane.name, opens },
+    });
   }
-  return undefined;
+  tally(g);
+  if (lanesThrough(lanes)) {
+    o.phase = o.phases.length;
+    o.result = "taken";
+    return o.attacker;
+  }
+  o.phase = lanesDepth(lanes);
+  return outOfTime(g, o);
 }

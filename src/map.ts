@@ -237,6 +237,10 @@ export interface OffensivePlan {
   // before it, or the map's spawn.
   // A phase falls only once the attacker holds every one of its flags.
   phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>> }[];
+  // Lanes that advance apart (src/offensive-lanes.ts): each a file of flags,
+  // the first to fall first. The phases then only say how deep each flag lies,
+  // for the spawns and the opening barrage.
+  lanes?: { name: string; flags: string[] }[];
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };

@@ -209,7 +209,8 @@ describe("zero hour", () => {
   });
 
   it("lifts onto the next line when a phase falls, starting ahead of the leading attackers", () => {
-    const g = match();
+    // Phases that fall whole: with lanes there is no one line to lift onto.
+    const g = match({ ...springOffensiveMap, offensive: { ...springOffensiveMap.offensive!, lanes: undefined } });
     const o = g.offensive!,
       z = o.zeroHour!,
       d = attackSign(o.attacker);

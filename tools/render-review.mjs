@@ -313,7 +313,7 @@ try {
       await until(
         () =>
           client.evaluate(
-            `(()=>{if(location.href!==${jsLiteral(destination)}||document.readyState!=='complete'||!document.body)return false;if(document.body.innerText.includes('Unable to initialize'))throw Error(document.body.innerText);return document.querySelector('#menu')?.classList.contains('hidden')===false&&document.querySelector('#primary')?.textContent.trim().startsWith(${jsLiteral(map === "training" ? "Fall in" : "Begin operation")});})()`,
+            `(()=>{if(location.href!==${jsLiteral(destination)}||document.readyState!=='complete'||!document.body)return false;if(document.body.innerText.includes('Unable to initialize'))throw Error(document.body.innerText);return document.querySelector('#menu')?.classList.contains('hidden')===false&&document.querySelector('#primary')?.textContent.trim().startsWith(${jsLiteral(map === "training" ? "Start training" : "Play")});})()`,
           ),
         120000,
       );

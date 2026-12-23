@@ -136,7 +136,7 @@ async function play(engineName, mapId) {
       await page.click("#hero-deploy");
       // The loading screen goes up with the click, and the battle's address follows.
       await page.waitForFunction(() => new URLSearchParams(location.search).has("play"), undefined, { timeout: 15_000 }).catch(() => {});
-      if ((await onBattlefield("Deploy")) || attempt >= 2) break;
+      if ((await onBattlefield("Play")) || attempt >= 2) break;
     }
     // Wait for the battle, then skip the intro as most players do.
     // A navigation mid-poll (the page reloading itself) is noted and polled through, not thrown.

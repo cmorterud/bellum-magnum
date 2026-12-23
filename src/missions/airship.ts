@@ -41,7 +41,7 @@ const goal = (id: string, label: string, x: number): MissionGoal => ({
   id,
   label,
   verb: "PLANT THE BOMB",
-  mark: "SET",
+  mark: "BOMB",
   said: `BOMB PLANTED · GUARD IT`,
   x,
   y: keel,

@@ -72,7 +72,7 @@ describe("squad muster", () => {
       /^Everyone here is ready. Starting\. Player 1 can join later/,
     );
     expect(musterLeader(view({ away: [true, false, false, false] }))).toBe(1);
-    expect(musterMatchHTML(view({ away: [true, false, false, false] }), maps, true)).toContain("You lead the squad");
+    expect(musterMatchHTML(view({ away: [true, false, false, false] }), maps, true)).toContain("You are the leader");
   });
   it("reads ready-up and listing messages", () => {
     expect(readClientMessage(JSON.stringify({ type: "ready", kit: "marksman" }))).toEqual({ type: "ready", kit: "marksman" });

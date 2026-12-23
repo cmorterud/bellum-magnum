@@ -143,7 +143,7 @@ export class FlightHud {
   });
   private dials = this.part(
     "dials",
-    `<div><small>SPEED</small><strong></strong><em>km/h</em></div><div><small>HEIGHT</small><strong></strong><em>m</em></div><div class="fl-bar throttle"><small>POWER</small><i><u></u></i></div><div class="fl-bar state"><small>MACHINE</small><i><u></u></i></div>`,
+    `<div><small>SPEED</small><strong></strong><em>km/h</em></div><div><small>HEIGHT</small><strong></strong><em>m</em></div><div class="fl-bar throttle"><small>POWER</small><i><u></u></i></div><div class="fl-bar state"><small>PLANE</small><i><u></u></i></div>`,
   );
   private guns = this.part("guns", "<div></div><div></div>");
   private prompt = this.part("prompt", "<b></b><i><u></u></i>");

@@ -29,7 +29,7 @@ export function mapBriefing(map: MapDefinition, teamSize: number): string {
       : map.hold
         ? `hold ${word(map.offensive!.phases.length)} lines against ${word(map.hold.waves)} waves`
         : map.offensive
-          ? `attack and defend in ${word(map.offensive.phases.length)} phases · ${place?.attacker ?? "one side"} attacks against the clock`
+          ? `attack and defend ${map.offensive.lanes ? `down ${word(map.offensive.lanes.length)} lanes` : `in ${word(map.offensive.phases.length)} phases`} · ${place?.attacker ?? "one side"} attacks against the clock`
           : `${word(flags)}-flag domination · first to ${dominationScoreLimit(flags)} or eight minutes`;
   return [
     place?.story,

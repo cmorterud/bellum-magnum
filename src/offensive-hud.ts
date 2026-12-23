@@ -3,7 +3,7 @@
 // Strings only, so it reads game state without touching the DOM.
 import { factionFor, factions } from "./loadouts";
 import { holdClock, holdCountdown, holdNotice, holdStrip, holdSummary } from "./hold-hud";
-import { flagStatus } from "./offensive";
+import { flagStatus, flagsTaken } from "./offensive";
 import { objectiveOrder } from "./objective-markers";
 import { activeBarrage, attackSign, zeroHourRules } from "./zero-hour";
 import type { MapDefinition } from "./map";
@@ -37,9 +37,13 @@ export function offensiveBrief(map: MapDefinition): string[] {
   const attacker = escape(name(map, plan.attacker)),
     defender = escape(name(map, plan.attacker === "blue" ? "red" : "blue"));
   const lines = plan.phases.length;
+  const split = plan.lanes ? `, in ${plan.lanes.length} lanes` : lines > 1 ? `, in ${lines} parts` : "";
+  // Every lane starts at its own first flag.
+  const first = plan.lanes ? plan.lanes.map((l) => l.flags[0]) : plan.phases[0].flags;
+  const next = plan.lanes ? " Each flag you take opens the next one in its lane." : "";
   return [
-    `<b>Win</b> ${attacker} attacks and must take every flag${lines > 1 ? `, in ${lines} parts` : ""}. ${defender} must stop them.`,
-    `<b>First</b> Go to the glowing flags: ${escape(flagNames(map, plan.phases[0].flags))}.${plan.zeroHour ? " Stay in the trench until the shelling stops." : ""}`,
+    `<b>Win</b> ${attacker} attacks and must take every flag${split}. ${defender} must stop them.`,
+    `<b>First</b> Go to the glowing flags: ${escape(flagNames(map, first))}.${next}${plan.zeroHour ? " Stay in the trench until the shelling stops." : ""}`,
     `<b>Lose</b> ${attacker} loses if time or lives run out. ${defender} loses if every flag falls.`,
   ];
 }
@@ -54,14 +58,16 @@ export function offensiveStrip(g: Game) {
   const left = r.remaining[o.attacker];
   const low = left <= Math.max(3, Math.ceil(r.pool[o.attacker] * 0.25));
   const order = objectiveOrder(g);
-  const tag = `<span class="mode-tag offensive-tag">${order ? `<b class="objective-order ${attacking ? "attack" : "defend"}">${order}</b>` : ""}<small class="${hue(g, o.attacker)}${low ? " low" : ""}">${attacking ? "YOUR" : "ENEMY"} LIVES · ${left}</small><small>PART ${phase} OF ${o.phases.length}</small></span>`;
-  const chip = (s: Sector, i: number) => {
+  const tag = `<span class="mode-tag offensive-tag">${order ? `<b class="objective-order ${attacking ? "attack" : "defend"}">${order}</b>` : ""}<small class="${hue(g, o.attacker)}${low ? " low" : ""}">${attacking ? "YOUR" : "ENEMY"} LIVES · ${left}</small><small>${o.lanes ? `${flagsTaken(o)} OF ${g.sectors.length} FLAGS TAKEN` : `PART ${phase} OF ${o.phases.length}`}</small></span>`;
+  const chip = (s: Sector, i: number, first = false) => {
     const status = flagStatus(g, i);
     const state = hueState(g, status === "open" ? (s.contested ? "contested" : (s.owner ?? "")) : (s.owner ?? ""));
     const title = `${s.id}${s.name ? " · " + s.name : ""} · ${status === "locked" ? "Locked: take the glowing flags first" : status === "taken" ? "Taken and locked" : s.contested ? "Contested" : s.owner ? `Held by ${name(g.map, s.owner)}` : "Neutral"}`;
-    return `<span class="sector flag-sector ${state} ${status}${status === "open" ? " active" : ""}" title="${escape(title)}">${s.id}${status === "open" ? "" : padlock}<div class="bar"><i class="${enemyAhead(s.control, viewerOf(g)) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`;
+    return `<span class="sector flag-sector ${state} ${status}${status === "open" ? " active" : ""}${first ? " lane-start" : ""}" title="${escape(title)}">${s.id}${status === "open" ? "" : padlock}<div class="bar"><i class="${enemyAhead(s.control, viewerOf(g)) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`;
   };
-  return tag + g.sectors.map(chip).join("");
+  // Lanes read as files of flags, the attacker's end first.
+  if (o.lanes) return tag + o.lanes.map((l, k) => l.flags.map((i, n) => chip(g.sectors[i], i, k > 0 && n === 0)).join("")).join("");
+  return tag + g.sectors.map((s, i) => chip(s, i)).join("");
 }
 
 // The flag the player stands on, for the capture prompt.
@@ -85,6 +91,7 @@ export const offensiveSummary = (g: Game) => {
   if (g.hold) return holdSummary(g);
   // Every flag taken says it all already.
   if (o.result === "taken") return "";
+  if (o.lanes) return `${attackers(g)} took ${flagsTaken(o)} of ${g.sectors.length} flags.`;
   return `${attackers(g)} took ${o.phase === 1 ? "1 part" : `${o.phase || "none"}${o.phase ? " parts" : ""}`} of ${o.phases.length}.`;
 };
 
@@ -114,6 +121,28 @@ export class OffensiveNotices {
     }
     if (e.type !== "offensive" || !o) return;
     const attacking = g.players[0].team === o.attacker;
+    if (e.phase === "retaken") {
+      this.notice = {
+        text: `${flagNames(g.map, [e.flag]).toUpperCase()} ${attacking ? "LOST AGAIN" : "TAKEN BACK"} · ${e.lane.toUpperCase()} LANE`,
+        until: now + 5000,
+        urgent: attacking,
+      };
+      return;
+    }
+    if (e.phase === "taken" && e.lane) {
+      const place = flagNames(g.map, e.flags).toUpperCase(),
+        next = e.lane.opens && flagNames(g.map, [e.lane.opens]).toUpperCase();
+      this.notice = {
+        text: !next
+          ? `${place} ${attacking ? "TAKEN" : "LOST"} · ${e.lane.name.toUpperCase()} LANE ${attacking ? "CLEARED" : "GONE"}`
+          : attacking
+            ? `${place} TAKEN! · NOW ATTACK ${next}`
+            : `${place} LOST · TAKE IT BACK OR DEFEND ${next}`,
+        until: now + 6000,
+        urgent: !attacking,
+      };
+      return;
+    }
     if (e.phase === "taken") {
       const next = e.next === null ? "" : ids(o.phases[e.next].map((i) => g.sectors[i].id)).toUpperCase();
       this.notice = {

@@ -30,7 +30,11 @@ export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchP
     modes.push([
       "offensive",
       "Attack and defend",
-      map.offensive.phases.length > 1 ? `Take or defend the flags, in ${map.offensive.phases.length} parts` : "Take or defend the flags",
+      map.offensive.lanes
+        ? `Take or defend the flags, in ${map.offensive.lanes.length} lanes`
+        : map.offensive.phases.length > 1
+          ? `Take or defend the flags, in ${map.offensive.phases.length} parts`
+          : "Take or defend the flags",
     ]);
   if (supportsHold(map)) modes.push(["hold", "Hold the Line", "Survive ten waves"]);
   if (map.offensive || supportsCtf(map)) modes.push(["domination", "Domination", "Hold more flags than the enemy"]);

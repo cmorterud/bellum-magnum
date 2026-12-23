@@ -7,10 +7,9 @@
 import { beyondPlayArea, dist, groundHeight, type MapDefinition } from "./map";
 import type { V3 } from "./engine/vec";
 import { along, strafeLine, strafePlane, strafeRules, strafeTicks, type Strafe } from "./strafe-path";
-import { teamSpawn } from "./offensive";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
-import { spawnLineDistance } from "./spawn-front";
+import { spawnDistance } from "./spawn-front";
 import { spawnClearanceOf } from "./zero-hour";
 
 export const strafeWeapon = "Strafing run";
@@ -26,7 +25,7 @@ export function strafeReason(g: Game, p: Soldier, at: { x?: number; z?: number; 
   if (dist(p, mark) > strafeRules.range + 5) return `Mark it within ${strafeRules.range} m`;
   if (beyondPlayArea(mark.x, mark.z, g.map) > 0) return "Aim inside the map";
   const enemy: Team = p.team === "blue" ? "red" : "blue";
-  if (spawnLineDistance(g.map, enemy, mark, teamSpawn(g, enemy)) < spawnClearanceOf(g.map)) return "Too near the enemy's rear";
+  if (spawnDistance(g, enemy, mark) < spawnClearanceOf(g.map)) return "Too near the enemy's rear";
   if (g.strafes.some((s) => s.team === p.team)) return "A fighter is already on its way";
   return null;
 }

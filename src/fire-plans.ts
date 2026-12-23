@@ -18,7 +18,7 @@
 import { artilleryRules, launchShell, teamHasHuman } from "./artillery";
 import { beyondPlayArea, dist, playArea } from "./map";
 import { teamSpawn } from "./offensive";
-import { spawnLineDistance } from "./spawn-front";
+import { spawnDistance } from "./spawn-front";
 import { spawnClearanceOf } from "./zero-hour";
 import { auditArtilleryCall } from "./artillery-audit";
 import type { Command } from "./command";
@@ -102,7 +102,7 @@ function unit(seed: number, k: number, salt: number) {
 
 // Where shell k falls, or null where it would fall on a spawn line or off the
 // play area (that shell is not fired).
-export function planTarget(g: Pick<Game, "map" | "offensive">, plan: FirePlan, k: number): Vec | null {
+export function planTarget(g: Pick<Game, "map" | "offensive" | "players" | "tick">, plan: FirePlan, k: number): Vec | null {
   const band = planBand(plan, planLaunchTick(plan, k));
   const u = band.near + unit(plan.seed, k, 1) * plan.depth,
     s = (unit(plan.seed, k, 2) - 0.5) * 2 * plan.half;
@@ -111,8 +111,7 @@ export function planTarget(g: Pick<Game, "map" | "offensive">, plan: FirePlan, k
     z: plan.origin.z + plan.dir.z * u + plan.dir.x * s,
   };
   if (beyondPlayArea(target.x, target.z, g.map) > -4) return null;
-  for (const team of ["blue", "red"] as const)
-    if (spawnLineDistance(g.map, team, target, teamSpawn(g, team)) < spawnClearanceOf(g.map)) return null;
+  for (const team of ["blue", "red"] as const) if (spawnDistance(g, team, target) < spawnClearanceOf(g.map)) return null;
   return target;
 }
 
