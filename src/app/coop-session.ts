@@ -348,10 +348,14 @@ export function joinCoop(host: CoopSessionHost) {
         if (rematch) {
           rematch.textContent = message;
           if (host.loadoutPicker) host.loadoutPicker.disabled = true;
-          const button = host.el("primary") as HTMLButtonElement;
-          button.textContent = "Back to headquarters";
+          // The squad's room keeps its address, so anyone can open it again
+          // from here (Leave squad goes back to headquarters). A public
+          // battle has no muster to come back to.
+          const button = host.el("primary") as HTMLButtonElement,
+            squad = host.musterLast;
+          button.textContent = squad ? "Rejoin the squad" : "Back to headquarters";
           button.disabled = false;
-          button.onclick = () => location.assign(host.headquarters());
+          button.onclick = () => (squad ? followSquad(host, squad.setup) : location.assign(host.headquarters()));
           return;
         }
         if (!host.started) {
@@ -453,10 +457,10 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
           ? "Your teammate is ready"
           : "Everyone else is ready"
         : solo
-          ? "Both players must ready up within one minute."
+          ? "The next round starts when both players are ready."
           : !others.length
             ? "Press Ready for the next round."
-            : "Everyone must ready up within one minute.";
+            : "The next round starts when everyone is ready.";
   if (packet.kit) select.value = packet.kit;
   select.disabled = ready;
   button.textContent = ready ? "Cancel ready" : "Ready for rematch";
@@ -589,11 +593,16 @@ export function bindMatch(host: CoopSessionHost) {
       };
   go.onclick = () => {
     const next = chosen();
-    if (next && coopState.client?.next(next)) {
+    if (!next) return;
+    // The room closed while the leader was choosing: they open it again on the
+    // new battlefield, and the others follow when they rejoin.
+    if (!coopState.client) return followSquad(host, next);
+    const told = coopState.client.next(next);
+    if (told) {
       for (const pick of picks) pick.disabled = true;
       go.disabled = true;
-      host.el("coop-next-note").textContent = "Telling the squad…";
     }
+    host.el("coop-next-note").textContent = told ? "Telling the squad…" : "Not connected to the squad just now. Try again in a moment.";
   };
   offer();
 }

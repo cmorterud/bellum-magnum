@@ -212,7 +212,7 @@ try {
     "--var",
     `COOP_TEST_IDLE_SECONDS:${process.env.COOP_TEST_IDLE_SECONDS ?? 600}`,
     // Ypres's briefing reload during the rematch lobby can take most of the
-    // real 60 s window on a CI runner.
+    // room's window on a CI runner.
     "--var",
     `COOP_TEST_REMATCH_SECONDS:${process.env.COOP_TEST_REMATCH_SECONDS ?? 150}`,
   ]);
@@ -622,8 +622,8 @@ try {
   await waitFor(
     "both rematch scoreboards",
     async () =>
-      (await text(first, "#coop-rematch-status"))?.includes("Both players") &&
-      (await text(second, "#coop-rematch-status"))?.includes("Both players"),
+      (await text(first, "#coop-rematch-status"))?.includes("both players") &&
+      (await text(second, "#coop-rematch-status"))?.includes("both players"),
   );
   await pickKit(first, "marksman");
   await ready(first);
@@ -632,7 +632,7 @@ try {
     async () => (await text(second, "#coop-rematch-status")) === "Your teammate is ready",
   );
   await ready(first);
-  await waitFor("ready cancellation", async () => (await text(second, "#coop-rematch-status"))?.includes("Both players"));
+  await waitFor("ready cancellation", async () => (await text(second, "#coop-rematch-status"))?.includes("both players"));
   assert.equal((await state(first)).round, 1);
 
   await pickKit(second, "rifleman");
