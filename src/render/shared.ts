@@ -153,8 +153,10 @@ export const legUpper = new pc.Quat(),
   legFoot = new pc.Quat();
 export const supportUpperLength = armLengths.upper;
 // Rooms baked again after a breach: wait this long after the last hit on
-// the building, then rebuild this many of its pieces per frame.
-export const relightRules = { settleTicks: 30, perFrame: 12 };
+// the building, then rebuild at most this many of its pieces per frame, and
+// start no more once a frame has spent this long on them. Frames with other
+// heavy work are left out, this many in a row at most.
+export const relightRules = { settleTicks: 30, perFrame: 12, budgetMs: 3, mostWait: 6 };
 // Where the free hand presses a wound, in the upper body's space (reused).
 export const woundPress = new pc.Vec3();
 export const supportForearmLength = armLengths.forearm;
