@@ -56,7 +56,7 @@ export const temporalAa = {
   clipSigma: 1.25,
   // Extra contrast-adaptive sharpening on top of the finish's (post-finish.ts)
   // to win back the texture detail the history blend softens.
-  extraSharpness: 0.2,
+  extraSharpness: 0.1,
   // Camera jitter in pixels (the engine's Halton sequence, ±half this).
   jitter: 1,
 };

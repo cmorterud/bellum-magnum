@@ -89,6 +89,9 @@ vec3 earthWeights() {
 // Side projections (walls, crater sides) read \`side\`: the cut-earth tile
 // (src/cut-earth.ts) for soil, the chalk itself for chalk.
 uniform sampler2D cutDiffuse;
+// A side that counts for less than this is not read: flat ground, which is most
+// of it, reads only the map from above. The step is under a shade of the screen.
+#define EARTH_SIDE_SHARE 0.004
 vec3 earthTriplanarSides(sampler2D map, sampler2D side, float sideScale, float far) {
   vec3 p = vPositionW * 0.625;
   vec3 top = texture2DBias(map, p.xz, -0.5 * (1.0 - far)).rgb;
@@ -98,14 +101,14 @@ vec3 earthTriplanarSides(sampler2D map, sampler2D side, float sideScale, float f
   // The side tile's strata and stones are for faces close by: past ~7 m they
   // hand back to the clod tile so a long hillside shows no repeat.
   float handBack = smoothstep(7.0, 18.0, gl_FragCoord.z / gl_FragCoord.w);
-  vec3 sx = vec3(0.0), sz = vec3(0.0);
-  if (handBack < 1.0) {
-    sx = texture2DBias(side, q.zy, -0.5).rgb;
-    sz = texture2DBias(side, q.xy, -0.5).rgb;
+  vec3 sx = top, sz = top;
+  if (w.x > EARTH_SIDE_SHARE) {
+    if (handBack < 1.0) sx = texture2DBias(side, q.zy, -0.5).rgb;
+    if (handBack > 0.0) sx = mix(sx, texture2DBias(map, p.zy, -0.5).rgb, handBack);
   }
-  if (handBack > 0.0) {
-    sx = mix(sx, texture2DBias(map, p.zy, -0.5).rgb, handBack);
-    sz = mix(sz, texture2DBias(map, p.xy, -0.5).rgb, handBack);
+  if (w.z > EARTH_SIDE_SHARE) {
+    if (handBack < 1.0) sz = texture2DBias(side, q.xy, -0.5).rgb;
+    if (handBack > 0.0) sz = mix(sz, texture2DBias(map, p.xy, -0.5).rgb, handBack);
   }
   // Both the atlas and earth albedo use sRGB textures. Samples are already
   // linear here; blend them once without a second gamma conversion.
@@ -204,8 +207,9 @@ void getNormal() {
   w /= max(dot(w, vec3(1.0)), 0.0001);
   vec3 q = vPositionW * ${(1 / cutEarthTile).toFixed(4)};
   float handBack = smoothstep(7.0, 18.0, gl_FragCoord.z / gl_FragCoord.w);
-  vec4 ax = handBack < 0.5 ? texture2DBias(cutNormal, q.zy, -0.5) : texture2DBias(earthNormal, p.zy, -0.5);
-  vec4 az = handBack < 0.5 ? texture2DBias(cutNormal, q.xy, -0.5) : texture2DBias(earthNormal, p.xy, -0.5);
+  vec4 ax = vec4(0.5, 0.5, 1.0, ay.a), az = ax;
+  if (w.x > EARTH_SIDE_SHARE) ax = handBack < 0.5 ? texture2DBias(cutNormal, q.zy, -0.5) : texture2DBias(earthNormal, p.zy, -0.5);
+  if (w.z > EARTH_SIDE_SHARE) az = handBack < 0.5 ? texture2DBias(cutNormal, q.xy, -0.5) : texture2DBias(earthNormal, p.xy, -0.5);
   earthGlossiness = mix(ax.a*w.x + ay.a*w.y + az.a*w.z, ay.a, far);
   vec2 a = ax.rg * 2.0 - 1.0;
   vec2 b = mix(ay.rg * 2.0 - 1.0, groundLayerSlope.xy, groundLayerSlope.z);

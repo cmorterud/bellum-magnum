@@ -36,7 +36,7 @@ export const plates: Record<MapDefinition["id"], Plate> = {
   // Anzac, August 1915: burnt ochre against the Aegean.
   gallipoli: { land: "#a35d38", light: "#ecb970", sky: "#6fb3ad", warm: "#b04f30", disc: "#fff3d6", lift: 1.05 },
   // The Vosges, June 1915: pine and hay.
-  sawmill: { land: "#2c6353", light: "#c1bf74", sky: "#a9cdbd", warm: "#a8603c", disc: "#f8d47c", lift: 0.95 },
+  sawmill: { land: "#41604f", light: "#c2bb88", sky: "#a9cdbd", warm: "#a8603c", disc: "#f8d47c", lift: 0.95 },
   // Verdun, June 1916: moss and a flushed dawn.
   verdun: { land: "#5a5a40", light: "#d9a273", sky: "#eba583", warm: "#a9533a", disc: "#fff0c4", lift: 0.9 },
   // Fort Vaux, June 1916: lamplight on stone.
