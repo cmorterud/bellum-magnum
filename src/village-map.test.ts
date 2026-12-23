@@ -54,7 +54,7 @@ it("keeps the canal to its crossings and landing steps, swum in between", () => 
     // Attack and defend opens with the swing span open along the bank.
     expect(walkSegment({ x: c.x + c.w / 2 + 1, z: c.z }, { x: c.x - c.w / 2 - 1, z: c.z }, attack), c.id).toBe(!c.swing);
   }
-  for (const z of [-80, -42, 24, 80]) {
+  for (const z of [-80, -36, 20, 80]) {
     const x = canalCentreX(z);
     expect(canalDepthInto(x, z, villageMap)).toBeGreaterThan(6);
     // Swimmable, but no walking straight over: the quays stand 2 m above it.

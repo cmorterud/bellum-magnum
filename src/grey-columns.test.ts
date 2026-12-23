@@ -5,6 +5,7 @@ import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
+import { changingStance } from "./crouch";
 import { columnRules } from "./grey-columns";
 
 it("Mons: at the whistle the German attack marches in close-order columns, then shakes out", { timeout: 240_000 }, () => {
@@ -31,7 +32,8 @@ it("Mons: at the whistle the German attack marches in close-order columns, then 
       return Math.hypot(p.x - leader.x, p.z - leader.z);
     });
   expect(gaps.reduce((a, b) => a + b, 0) / gaps.length).toBeLessThan(9);
-  expect(marching.some((p) => p.crouched || p.prone)).toBe(false);
+  // (A medic who has just left a wounded man may still be getting up.)
+  expect(marching.some((p) => (p.crouched || p.prone) && !changingStance(p, g.tick))).toBe(false);
   // Every column has shaken out once the time is up.
   step(columns.until + 30);
   expect(g.players.some((p) => p.mode === "Marching in column" || p.mode === "Advancing in column")).toBe(false);

@@ -359,6 +359,8 @@ The November 14 repair keeps the soldier's height when leaving a destroyed tread
 
 A follow-up shortens both manor stairways to household proportions: 16 treads of 32 cm over a 5.12 m run (about 34°, previously 20 treads over 12.4 m), each ending on its own upper landing. The first-floor slab now covers the rest of the old long stairwell openings. Stair navigation anchors and walk checks use the same 45 cm support footprint as soldiers, so a route cannot rest on a point embedded in the next riser. `villageStairRules` in `src/village-buildings.ts` holds the dimensions.
 
+**Attack and defend at Nimy.** Germany attacks across the canal down three lanes, each on its own (`src/offensive-lanes.ts`, as on Spring Offensive): the railway bridge, the pottery works and Mons station in the north; the swing bridge and the church in the centre; the lock, the town square and the slag heap in the south. Besides the two bridges and the lock there are two barges moored bank to bank, one between the railway bridge and the swing bridge and one between the swing bridge and the lock. Their decks are low and their sides hide a crouching man, and German squads may go round by them.
+
 ## Sawmill Valley
 
 Choose **Sawmill Valley** in the start menu or open `?map=sawmill`. A small capture-the-flag valley in the Vosges, 1915: France against Imperial Germany, 8 a side by default (up to 16). It plays capture the flag only and offers no other mode.
