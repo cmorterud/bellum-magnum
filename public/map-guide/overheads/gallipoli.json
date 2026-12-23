@@ -1,13 +1,14 @@
 {
  "map": "gallipoli",
- "commit": "22120c0",
- "rendered": "2026-12-19",
+ "commit": "9898a5b",
+ "rendered": "2026-12-23",
  "images": [
   {
    "file": "gallipoli.jpg",
    "ground": "ey5pdn",
    "modes": [
     "default",
+    "hold",
     "domination"
    ],
    "width": 1161,
