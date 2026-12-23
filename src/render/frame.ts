@@ -55,6 +55,7 @@ import * as pc from "playcanvas";
 import { GroundScatterView } from "../scatter-render";
 import { driftSpeed } from "../wind";
 import { groundHeight, supportHeight, terrainResolution } from "../map";
+import { rehearseFall } from "../ragdoll";
 import { mantleBodyYaw } from "../movement";
 import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
@@ -106,6 +107,8 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   // Broken kit buildings show surfaces (brick, plaster, floorboards…) the
   // intact village may not: bake them now, not on the first shell to land.
   yield* self.prepareBreakageSurfaces();
+  const falls = g.players.find(({ id }) => id !== self.localPlayerId && self.soldiers[id]);
+  if (falls) yield* rehearseFall(self.terrainPhysics.world, self.map, self.ragdollPose(falls).parts, falls);
   self.skyLife();
   self.scatterBudget = 60;
   try {

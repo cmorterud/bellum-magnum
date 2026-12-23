@@ -1,6 +1,7 @@
 import { battlePerformance } from "./engine/battle-performance";
 import { type AmmoPhysicsWorld, Vec2, Vec3, Quat, Mat4, BODYGROUP_STATIC, BODYGROUP_USER_1, BODYGROUP_USER_2 } from "playcanvas";
-import { supportHeight, type MapDefinition, type Box } from "./map";
+import { groundHeight, supportHeight, type MapDefinition, type Box } from "./map";
+import type { Work } from "./engine/sliced-work";
 
 type Body = ReturnType<AmmoPhysicsWorld["createBody"]>;
 type Joint = ReturnType<AmmoPhysicsWorld["createJoint"]>;
@@ -370,5 +371,29 @@ export class RagdollPhysics {
     this.cover.clear();
     for (const shape of this.shapes.values()) this.world.destroyShape(shape);
     this.shapes.clear();
+  }
+}
+
+// The browser runs the physics slowly until it has seen it work a while. Left
+// to the battle, the first bodies cost 15 to 20 ms a frame at worst and half a
+// second to get quick. So while loading, one falls out of sight, from standing
+// until he lies on the ground.
+export const rehearsal = { steps: 75, slice: 3 };
+/** `parts` may stand anywhere: they are moved to `at`. */
+export function* rehearseFall(world: AmmoPhysicsWorld, map: MapDefinition, parts: RagdollPart[], at: { x: number; z: number }): Work {
+  const move = new Vec3(at.x, groundHeight(at.x, at.z, map) + 1, at.z).sub(parts[0].position);
+  for (const { position, anchor } of parts) {
+    position.add(move);
+    anchor?.add(move);
+  }
+  const physics = new RagdollPhysics(world, map);
+  try {
+    physics.create(parts, new Vec3(0.5, 0, 1.5));
+    for (let i = 0; i < rehearsal.steps; i++) {
+      physics.step(1 / 60);
+      if (i % rehearsal.slice === 0) yield "a fall";
+    }
+  } finally {
+    physics.destroy();
   }
 }

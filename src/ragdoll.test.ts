@@ -1,8 +1,8 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Vec3, Quat, Mat4, BODYGROUP_STATIC, BODYGROUP_USER_1 } from "playcanvas";
 import { createPhysicsWorld } from "./physics";
 import { testYard } from "./map";
-import { RagdollPhysics, type RagdollPart } from "./ragdoll";
+import { RagdollPhysics, rehearseFall, type RagdollPart } from "./ragdoll";
 
 function parts(): RagdollPart[] {
   const body: RagdollPart[] = [
@@ -171,4 +171,24 @@ it("keeps the fall consistent at 30, 60 and 120 presentation frames per second",
   });
   for (const positions of results)
     for (let i = 0; i < positions.length; i++) expect(positions[i].distance(results[1][i])).toBeLessThan(0.04);
+});
+
+it.each([false, true])("rehearses a fall where it is told and leaves nothing in the world, also when stopped halfway: %s", (stopped) => {
+  const s = scene(),
+    body = parts(),
+    count = (name: "addBody" | "removeBody" | "createBody" | "destroyBody" | "createJoint" | "destroyJoint") => vi.spyOn(s.world, name);
+  const made = [count("addBody"), count("createBody"), count("createJoint")],
+    gone = [count("removeBody"), count("destroyBody"), count("destroyJoint")];
+  try {
+    const fall = rehearseFall(s.world, s.physics.map, body, { x: 3, z: -2 });
+    let slices = 0;
+    while (!fall.next().done) if (++slices === 5 && stopped) fall.return();
+    expect(slices).toBe(stopped ? 5 : 25);
+    expect(body[0].position.x).toBeCloseTo(3);
+    expect(body[0].position.z).toBeCloseTo(-2);
+    expect(made[0]).toHaveBeenCalledTimes(13);
+    expect(gone.map((g) => g.mock.calls.length)).toEqual(made.map((m) => m.mock.calls.length));
+  } finally {
+    s.dispose();
+  }
 });
