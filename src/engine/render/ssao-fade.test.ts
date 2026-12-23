@@ -15,7 +15,12 @@ it("finds the line of the engine's occlusion shader the fade hooks onto", () => 
   const faded = fadedSsaoSource(source)!;
   expect(faded).toContain(`smoothstep(${ssaoFade.start.toFixed(1)}, ${ssaoFade.end.toFixed(1)}, abs(origin.z))`);
   // The fade comes after the power curve, just before the colour is written.
-  expect(faded.indexOf("smoothstep")).toBeLessThan(faded.indexOf("gl_FragColor"));
+  expect(faded.indexOf("smoothstep")).toBeLessThan(faded.lastIndexOf("gl_FragColor"));
+  // Past the fade it stops before the eight readings.
+  expect(faded.indexOf(`abs(origin.z) >= ${ssaoFade.end.toFixed(1)}`)).toBeGreaterThan(0);
+  expect(faded.indexOf("return;", faded.indexOf("void main"))).toBeLessThan(
+    faded.indexOf("= scalableAmbientObscurance(uv, origin, normal)"),
+  );
   const proto = pc as unknown as Record<string, unknown>;
   expect(typeof (proto.ShaderUtils as Record<string, unknown>).createShader).toBe("function");
   expect(typeof (proto.ShaderUtils as Record<string, unknown>).addScreenDepthChunkDefines).toBe("function");
