@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { screenDevice, setScreenSamples } from "../engine/render/screen-samples";
 import { missionAircraft, strafeAircraft } from "../strafe-planes";
 import type { RenderScene } from "./scene";
 import { everywhereMask } from "../zeppelin-light";
@@ -670,6 +671,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   const pixels = numberSwitch("pixels", 0, 10, 300);
   self.dynamicResolution = ratio > 1 && !pixels ? new DynamicResolution(ratio) : undefined;
   self.setPixelRatio(pixels ? pixels / 100 : (self.dynamicResolution?.pixelRatio ?? 1));
+  setScreenSamples(screenDevice(self.app), profile.postProcessing && !hasSwitch("canvasmsaa") ? 1 : 4);
   if (!profile.postProcessing) {
     self.frame?.destroy();
     self.frame = undefined;
