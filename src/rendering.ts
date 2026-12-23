@@ -416,6 +416,7 @@ export class Renderer {
   retiredMeshes?: string[];
   relightDue = new Map<string, number>();
   relightQueue: string[] = [];
+  relightWaited = 0;
   // Kit pieces baked again for a breach, for the render review.
   roomRelights = 0;
   fireSites: { id: number; x: number; y: number; z: number; flame: number; smoke: number; embers: number }[] = [];

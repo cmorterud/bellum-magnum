@@ -548,19 +548,19 @@ function crownLook(map: MapDefinition, b: Box, torn: boolean): [FoliageShape, st
   return ["crown", ["#5f7a3a", "#6a8040", "#557038"][green]];
 }
 
-export function buildDestructible(self: Renderer, object: Destructible, batch?: number) {
+// Kit pieces bake the room light, which their building's breaches change.
+function litBuilding(self: Renderer, object: Destructible) {
+  const a = object.original.architecture;
+  return a && !a.roofPitch && object.stage < 2 ? self.map.buildings?.find((x) => x.kit && x.id === a.building) : undefined;
+}
+
+// What a piece is drawn from: drawn again when any of it changes.
+function pieceSignature(object: Destructible, light: number) {
   const b = object.original;
-  // Kit pieces bake the room light, which their building's breaches change.
-  const building =
-    b.architecture && !b.architecture.roofPitch && object.stage < 2
-      ? self.map.buildings?.find((x) => x.kit && x.id === b.architecture!.building)
-      : undefined;
-  const light = building ? breachKey(self.map.destruction, building) : 0;
-  // Crowns thin before trunks break (crownLevel), so a torn crown rebuilds too.
-  const crown = crownLevel(b, object);
-  const signature = JSON.stringify([
+  return JSON.stringify([
     object.stage,
-    crown,
+    // Crowns thin before trunks break (crownLevel), so a torn crown rebuilds too.
+    crownLevel(b, object),
     b.baseY,
     b.w,
     b.h,
@@ -570,6 +570,24 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     // A wall bitten by a blast's hole (src/wall-holes.ts) is drawn again.
     b.architecture?.holes?.length ?? 0,
   ]);
+}
+const lightSlot = 7;
+
+// The piece stands as it is drawn, only its room's light has changed.
+function onlyLightChanged(self: Renderer, object: Destructible) {
+  const building = litBuilding(self, object),
+    drawn = building && self.objectStates.get(object.id);
+  if (!building || !drawn) return false;
+  const light = (JSON.parse(drawn) as number[])[lightSlot];
+  return light !== breachKey(self.map.destruction, building) && drawn === pieceSignature(object, light);
+}
+
+export function buildDestructible(self: Renderer, object: Destructible, batch?: number) {
+  const b = object.original;
+  const building = litBuilding(self, object),
+    light = building ? breachKey(self.map.destruction, building) : 0,
+    crown = crownLevel(b, object),
+    signature = pieceSignature(object, light);
   if (self.objectStates.get(object.id) === signature) return false;
   self.objectStates.set(object.id, signature);
   self.objectVisuals.get(object.id)?.destroy();
@@ -1042,7 +1060,10 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
   for (const changed of change.objects) {
     const object = self.map.destruction!.objects[changed.id];
     self.shedCrown(object);
-    if (self.buildDestructible(object)) self.queueWorldBatch(self.worldBatch(self.coverBatch, object.original.x, object.original.z));
+    // The whole building is lit again once the shelling pauses. Doing these
+    // pieces now as well made one shell bake twenty or thirty in its own frame.
+    if (onlyLightChanged(self, object)) relightSoon(self, object.original.architecture!.building);
+    else if (self.buildDestructible(object)) self.queueWorldBatch(self.worldBatch(self.coverBatch, object.original.x, object.original.z));
   }
   self.noteBreaches(change);
   for (const fall of self.fallingTrees) {
@@ -1190,14 +1211,16 @@ export function flushWorldBatches(self: Renderer) {
 // A breach opened in a kit building: bake its rooms' light again once the
 // shelling there pauses for a second, a few pieces a frame.
 export function noteBreaches(self: Renderer, change: DestructionChange) {
-  const objects = self.map.destruction?.objects,
-    tick = self.activeGame?.tick ?? 0;
+  const objects = self.map.destruction?.objects;
   if (!objects || !self.map.buildings?.some((b) => b.kit)) return;
   for (const o of change.objects) {
     const a = objects[o.id]?.original.architecture;
-    if (a && (a.part === "wall" || a.part === "roof" || a.part === "ceiling"))
-      self.relightDue.set(a.building, tick + relightRules.settleTicks);
+    if (a && (a.part === "wall" || a.part === "roof" || a.part === "ceiling")) relightSoon(self, a.building);
   }
+}
+
+function relightSoon(self: Renderer, building: string) {
+  self.relightDue.set(building, (self.activeGame?.tick ?? 0) + relightRules.settleTicks);
 }
 
 export function relightRooms(self: Renderer, tick: number) {
@@ -1216,8 +1239,10 @@ export function relightRooms(self: Renderer, tick: number) {
     }
   if (!self.relightQueue.length) return;
   const start = battlePerformance.begin(),
+    began = performance.now(),
     failing = self.map.destruction?.failing;
   for (let n = 0; n < relightRules.perFrame && self.relightQueue.length; n++) {
+    if (n && performance.now() - began > relightRules.budgetMs) break;
     const id = self.relightQueue.shift()!,
       object = self.map.destruction?.objects[id];
     // Pieces falling or about to fall are the collapse view's.
