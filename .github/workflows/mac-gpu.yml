@@ -1,0 +1,55 @@
+# What a picture costs an Apple graphics chip, part by part, on a GitHub-hosted
+# Mac (free for a public repository): tools/gpu-frame-cost.mjs.
+#
+# These Macs are virtual, with few cores, so they say which change saves
+# graphics time and roughly what share, never the frame rate a player gets:
+# `npm run profile` on a real Mac stays the final word.
+#
+# It runs on pull requests from this repository with the `mac-gpu` label (a
+# line "mac-gpu: --map verdun --only bloom,ssao" in the description passes
+# options) and by hand on any branch.
+name: Mac graphics cost
+on:
+  workflow_dispatch:
+    inputs:
+      options:
+        description: Options for tools/gpu-frame-cost.mjs, e.g. --map verdun,spring-offensive
+        default: ""
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+concurrency:
+  group: mac-gpu-${{ github.event.pull_request.number || github.run_id }}-${{ contains(github.event.pull_request.labels.*.name, 'mac-gpu') }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    if: >-
+      ${{ github.event_name != 'pull_request' ||
+          (contains(github.event.pull_request.labels.*.name, 'mac-gpu') && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Measure
+        env:
+          OPTIONS: ${{ inputs.options }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          system_profiler SPDisplaysDataType | head -20
+          if [ -z "$OPTIONS" ]; then OPTIONS=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^mac-gpu: *//p' | head -n 1); fi
+          ok='^[A-Za-z0-9 =,.&_-]*$'
+          if ! [[ "$OPTIONS" =~ $ok ]]; then echo "Options hold characters this workflow does not pass on"; exit 1; fi
+          read -r -a args <<< "$OPTIONS"
+          node tools/gpu-frame-cost.mjs ${args[@]+"${args[@]}"} | tee cost.md
+          cat cost.md >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,210 @@
+// What one picture costs the graphics chip, and what each part of it costs:
+//   npm run gpu:frame-cost -- --map verdun
+// Plays the battle hands-off for a while, then stops it and draws the same
+// moment over and over, once per variant (no shadows, no bloom, no ground...).
+// Nothing in the picture moves between variants, so a saving of a few tenths of
+// a millisecond shows, where two played runs differ by a millisecond or more.
+//
+// Two sizes say what limits a variant: at the ordinary one the page's own work
+// can hide the graphics chip's; at `--ratio 2` (four times the pixels) the chip
+// is the slower of the two, and the difference is the cost of the extra pixels.
+//
+// Options (all optional):
+//   --map verdun,spring-offensive   battlefields (default verdun)
+//   --seconds 20       seconds of battle before the picture is held
+//   --draws 40         pictures drawn per measurement
+//   --rounds 5         times the whole list of variants is gone through
+//   --ratio 1,2        canvas pixels per CSS pixel
+//   --size 1600x900    browser window size
+//   --only bloom,ssao  variants by name (always with "as shipped")
+//   --query a=b        extra page options
+//   --dist <dir>       a finished profiler build instead of building one
+//   --headless         software drawing: only for testing this tool
+//   --allow-software   go on when Chrome has no graphics chip
+//   CHROME_PATH=...    another Chrome or Chromium
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { dirname, extname, join, resolve, sep } from "node:path";
+import { platform } from "node:os";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+
+const argv = process.argv.slice(2);
+const option = (name, fallback) => {
+  const i = argv.indexOf(name);
+  return i < 0 ? fallback : argv[i + 1];
+};
+const flag = (name) => argv.includes(name);
+const root = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
+  dist = resolve(option("--dist", join(root, "dist-profile"))),
+  sitePath = "/sector-control/";
+const maps = option("--map", "verdun").split(","),
+  seconds = Number(option("--seconds", 20)),
+  draws = Number(option("--draws", 40)),
+  rounds = Number(option("--rounds", 5)),
+  ratios = option("--ratio", "1,2").split(",").map(Number),
+  [width, height] = option("--size", "1600x900").split("x").map(Number),
+  only = option("--only")?.split(",");
+
+// Each variant changes the held picture (`r` is the Renderer, `hide` leaves
+// groups out of the scene, src/gpu-hide.ts) and returns nothing; the page puts
+// everything back to `as shipped` before the next one.
+const variants = {
+  "as shipped": "",
+  shadows: "r.sun.light.castShadows=false",
+  terrain: "hide(['terrain'])",
+  scenery: "hide(['scenery'])",
+  soldiers: "hide(['soldiers'])",
+  transparent: "hide(['transparent'])",
+  sky: "hide(['sky'])",
+  scene: "hide(['all'])",
+  ssao: "r.frame.ssao.type='none';r.frame.update()",
+  shafts: "r.frame.volumetricFog.enabled=false;r.frame.update()",
+  bloom: "r.frame.bloom.intensity=0;r.frame.update()",
+  post: "r.frame.ssao.type='none';r.frame.volumetricFog.enabled=false;r.frame.bloom.intensity=0;r.frame.update()",
+};
+const names = Object.keys(variants).filter((n) => n === "as shipped" || !only || only.includes(n));
+
+if (!option("--dist"))
+  execFileSync(
+    process.execPath,
+    [join(root, "node_modules/vite/bin/vite.js"), "build", "--base", sitePath, "--outDir", dist, "--minify", "false", "--logLevel", "warn"],
+    { cwd: root, stdio: "inherit", env: { ...process.env, SECTOR_PROFILE_BUILD: "1" } },
+  );
+const types = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".json": "application/json",
+};
+const server = createServer(async (req, res) => {
+  try {
+    const path = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    if (!path.startsWith(sitePath)) throw Error("outside the site");
+    const relative = path.slice(sitePath.length),
+      file = resolve(dist, !relative || relative.endsWith("/") ? relative + "index.html" : relative);
+    if (!file.startsWith(dist + sep)) throw Error("outside the build");
+    const body = await readFile(file);
+    res.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" });
+    res.end(body);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+
+const software = flag("--headless");
+const installed = platform() === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "/usr/bin/google-chrome";
+const browser = await chromium.launch({
+  headless: software,
+  executablePath: process.env.CHROME_PATH ?? (existsSync(installed) ? installed : undefined),
+  args: [
+    "--mute-audio",
+    "--ignore-gpu-blocklist",
+    "--disable-gpu-vsync",
+    "--disable-frame-rate-limit",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    ...(software ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []),
+  ],
+});
+const median = (list) => list.toSorted((a, b) => a - b)[list.length >> 1];
+try {
+  for (const map of maps) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Math.max(...ratios) });
+    page.on("pageerror", (e) => console.log("page error:", e.message));
+    const query = `map=${map}&autoplay&profile&quality=high&view=first&duration=600&record=1&pace=0&dynres=0&${option("--query", "")}`;
+    await page.goto(`http://127.0.0.1:${server.address().port}${sitePath}?${query}`);
+    await page.waitForFunction(() => document.querySelector("#primary")?.disabled === false && window.sectorProfile?.warmedUp(), null, {
+      timeout: 300_000,
+      polling: 300,
+    });
+    const info = await page.evaluate(() => window.sectorProfile.info());
+    console.log(`${map}: ${info.renderer}, canvas ${info.canvas.join("×")}, timer queries ${info.gpuTimerQueries}`);
+    if (/swiftshader|llvmpipe|software/i.test(info.renderer) && !software && !flag("--allow-software"))
+      throw Error("Chrome has no graphics chip here");
+    await page.evaluate(() => document.querySelector("#primary").click());
+    await page.waitForTimeout(seconds * 1000);
+    const table = await page.evaluate(holdAndMeasure, { variants, names, draws, rounds, ratios });
+    for (const { ratio, canvas, ms, tick } of table) {
+      const base = median(ms["as shipped"]);
+      console.log(`\n${map}, tick ${tick}, canvas ${canvas.join("×")} (ratio ${ratio}), ${draws} draws × ${rounds} rounds, ms a picture`);
+      console.log("| Left out | median ms | lowest to highest | saves ms |\n|---|---|---|---|");
+      for (const name of names) {
+        const list = ms[name];
+        console.log(
+          `| ${name === "as shipped" ? "nothing (as shipped)" : name} | ${median(list).toFixed(2)} | ${Math.min(...list).toFixed(2)} to ${Math.max(...list).toFixed(2)} | ${name === "as shipped" ? "" : (base - median(list)).toFixed(2)} |`,
+        );
+      }
+    }
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+}
+
+// Runs in the page. Its loops stop with requestAnimationFrame, so the battle
+// stays where it was and only the pictures below are drawn.
+async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
+  window.requestAnimationFrame = () => 0;
+  await new Promise((r) => setTimeout(r, 500));
+  const { renderer: r, hide } = window.sectorProfile.held(),
+    app = r.app,
+    gl = app.graphicsDevice.gl,
+    pixel = new Uint8Array(4);
+  // Reading a pixel back waits until everything before it is drawn.
+  const drawn = () => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    app.graphicsDevice.activeFramebuffer = undefined;
+  };
+  const measure = (count) => {
+    drawn();
+    const start = performance.now();
+    for (let i = 0; i < count; i++) app.render();
+    drawn();
+    return (performance.now() - start) / count;
+  };
+  const { frame, sun } = r,
+    shipped = {
+      ssao: frame.ssao.type,
+      shafts: frame.volumetricFog.enabled,
+      bloom: frame.bloom.intensity,
+      shadows: sun.light.castShadows,
+    };
+  const restore = () => {
+    hide([]);
+    frame.ssao.type = shipped.ssao;
+    frame.volumetricFog.enabled = shipped.shafts;
+    frame.bloom.intensity = shipped.bloom;
+    sun.light.castShadows = shipped.shadows;
+    frame.update();
+  };
+  const apply = Object.fromEntries(names.map((n) => [n, new Function("r", "hide", variants[n])]));
+  const table = [];
+  for (const ratio of ratios) {
+    r.setPixelRatio(ratio);
+    const ms = Object.fromEntries(names.map((n) => [n, []]));
+    // The first round builds shaders and buffers, and is not counted.
+    for (let round = 0; round <= rounds; round++)
+      for (const name of round % 2 ? names : names.toReversed()) {
+        restore();
+        apply[name](r, hide);
+        measure(4);
+        const cost = measure(round ? draws : 4);
+        if (round) ms[name].push(cost);
+        // Lets Chrome show the picture and breathe between measurements.
+        await new Promise((done) => setTimeout(done, 30));
+      }
+    table.push({ ratio, canvas: [app.graphicsDevice.width, app.graphicsDevice.height], ms, tick: window.sectorProfile.tick() });
+  }
+  return table;
+}

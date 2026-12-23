@@ -71,3 +71,14 @@ export function installGpuHide(app: pc.AppBase, camera: pc.Camera, hide = gpuHid
   };
   return true;
 }
+
+// The same as a switch: leaves out the groups last given, none for [].
+export function gpuHideSwitch(app: pc.AppBase, camera: pc.Camera) {
+  const hidden = new Set<GpuHideGroup>(["all"]);
+  installGpuHide(app, camera, hidden);
+  hidden.clear();
+  return (groups: GpuHideGroup[]) => {
+    hidden.clear();
+    for (const g of groups) hidden.add(g);
+  };
+}
