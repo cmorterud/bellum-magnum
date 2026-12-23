@@ -4,20 +4,19 @@
 import * as pc from "playcanvas";
 import type { ArchitectureMesh } from "../architecture-geometry";
 import { mapScenes } from "../maps/scenes";
+import { applyHorizonHaze } from "../height-fog";
+import { hazeSector, hazeToward, horizonOpen, skylineTone } from "../horizon-haze";
+import { hexColor } from "../map-look";
 import { monumentMeshes } from "../monuments";
 import type { Renderer } from "../rendering";
 import { SiegeGunView } from "../siege-gun-view";
-import { skylineAt, skylineMesh } from "../skylines";
+import { skylineAt, skylineFoot, skylineMesh, type Skyline } from "../skylines";
 import { architectureMaterial } from "./destruction";
 import type { RenderScene } from "./scene";
 
-// How thin a morning's mist must be before the horizon's shapes show at all,
-// and when they show in full: shares of the day's own sight.
-const horizon = { from: 0.15, full: 0.6 };
-
 export interface SetPieces {
   guns?: SiegeGunView;
-  skyline?: { material: pc.StandardMaterial; depth: number; shown: number };
+  skyline?: { material: pc.StandardMaterial; kind: Skyline; foot: number; shown: number };
 }
 
 export function buildSetPieces(self: Renderer) {
@@ -42,7 +41,7 @@ export function buildSetPieces(self: Renderer) {
       castShadows: false,
       receiveShadows: false,
     });
-    pieces.skyline = { material, depth: skylineAt[kind].depth, shown: -1 };
+    pieces.skyline = { material, kind, foot: skylineFoot(self.map, kind), shown: -1 };
   }
   for (const m of self.map.backdrop ? (scene?.monuments ?? []) : []) {
     const root = self.joint(m.kind, self.mapRoot),
@@ -79,16 +78,32 @@ export function buildSetPieces(self: Renderer) {
 export function drawSetPieces(self: Renderer, g: RenderScene, alpha: number) {
   const { guns, skyline } = self.setPieces ?? {};
   guns?.draw(g, self.drawTick(g, alpha), self.camera.getPosition());
+  const device = self.app.graphicsDevice as pc.GraphicsDevice,
+    fog = self.app.scene.fog,
+    k = skyline ? horizonOpen(fog.end, self.look.fog.end) * skylineAt[skyline.kind].depth : 0;
+  if (!skyline || k <= 0) applyHorizonHaze(device);
   if (!skyline) return;
-  const fog = self.app.scene.fog,
-    open = Math.min(1, Math.max(0, (fog.end / self.look.fog.end - horizon.from) / (horizon.full - horizon.from))),
-    k = open * open * (3 - 2 * open) * skyline.depth,
+  const at = skylineAt[skyline.kind],
+    eye = self.camera.getPosition(),
+    up = self.sun.up,
+    day = 1 - 0.97 * self.dusk,
     c = fog.color;
-  // Told apart by what the colour comes to, so it is set again only when it moves.
-  const shown = Math.round(k * 128) + Math.round((c.r + c.g * 3 + c.b * 9) * 256) * 256;
+  const [red, green, blue] = skylineTone(
+    hazeToward(
+      [c.r, c.g, c.b],
+      hexColor(self.look.sky.glow).map((v) => v ** 2.2 * day) as [number, number, number],
+      [up.x, up.y, up.z],
+      [at.x - eye.x, skyline.foot + 10 - eye.y, at.z - eye.z],
+      self.fogSettings,
+    ),
+    k,
+  );
+  // The land before it goes over to the same colour, so it stands on something.
+  if (k > 0) applyHorizonHaze(device, { color: [red, green, blue], sector: hazeSector(eye, at, at.half), foot: skyline.foot });
+  // Set again only when what the colour comes to has moved.
+  const shown = Math.round(red * 255) + Math.round(green * 255) * 256 + Math.round(blue * 255) * 65536;
   if (shown === skyline.shown) return;
   skyline.shown = shown;
-  // The sky's own colour, taken down toward a cold dark.
-  skyline.material.emissive = new pc.Color(c.r * (1 - k), c.g * (1 - k * 0.95), c.b * (1 - k * 0.86));
+  skyline.material.emissive = new pc.Color(red, green, blue);
   skyline.material.update();
 }

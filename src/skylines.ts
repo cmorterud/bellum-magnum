@@ -13,11 +13,13 @@ import { pointedArch, Shape, type Band } from "./shape-builder";
 export type Skyline = "cloth-hall" | "basilica" | "douaumont";
 // `depth`: how far each stands out of the sky it fades into (0 = lost in it).
 // Those with the sun behind them need more, or its glow swallows them.
-export const skylineAt: Record<Skyline, { x: number; z: number; depth: number }> = {
-  "cloth-hall": { x: -236, z: -20, depth: 0.38 },
-  basilica: { x: 250, z: 10, depth: 0.7 },
+// `half`: half its width in metres, which the land before it darkens across
+// (src/horizon-haze.ts).
+export const skylineAt: Record<Skyline, { x: number; z: number; depth: number; half: number }> = {
+  "cloth-hall": { x: -236, z: -20, depth: 0.38, half: 62 },
+  basilica: { x: 250, z: 10, depth: 0.7, half: 84 },
   // On the hill the far ground raises for it (src/verdun-backdrop.ts).
-  douaumont: { x: 268, z: -46, depth: 0.68 },
+  douaumont: { x: 268, z: -46, depth: 0.68, half: 86 },
 };
 
 const rough = (n: number, salt: number) => scatterHash(Math.round(n), salt, 3, 0);
@@ -238,10 +240,13 @@ function douaumont(s: Shape) {
 
 const builders: Record<Skyline, (s: Shape) => void> = { "cloth-hall": clothHall, basilica, douaumont };
 
+/** The height a skyline stands from. */
+export const skylineFoot = (map: MapDefinition, kind: Skyline) => backdropHeight(map, skylineAt[kind].x, skylineAt[kind].z) - 1;
+
 /** A skyline in the world's own coordinates; its colours are only light and shade. */
 export function skylineMesh(map: MapDefinition, kind: Skyline): ArchitectureMesh {
   const { x, z } = skylineAt[kind],
     s = new Shape();
-  s.posed([x, backdropHeight(map, x, z) - 1, z], 0, () => builders[kind](s));
+  s.posed([x, skylineFoot(map, kind), z], 0, () => builders[kind](s));
   return s.meshes()[0];
 }
