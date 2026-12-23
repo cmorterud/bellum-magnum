@@ -121,7 +121,8 @@ it("wires Verdun's front lines without closing a single exit, and only slows the
   for (const b of vBelts) {
     const side = b.team === "blue" ? -1 : 1;
     // In front of its own line, toward the enemy.
-    expect(b.x * side).toBeLessThan(65);
+    // The French posts stand at different depths, the furthest 72 m back.
+    expect(b.x * side).toBeLessThan(b.team === "blue" ? 67 : 65);
     expect(b.x * side).toBeGreaterThan(50);
     expect(beyondPlayArea(b.x, b.z, verdunMap)).toBeLessThan(-10);
     // Clear of every dug sap, route, ramp and trench by 2 m, and of the flags.

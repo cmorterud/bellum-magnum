@@ -16,8 +16,7 @@ import { buildVerdunLandmarks, verdunLandmarkClearings, rectGap } from "./verdun
 // The fought-over 304 x 128 m area sits inside a 16 m dead zone: a barbed-wire
 // belt marks its edge, and soldiers who stay past it are shelled. Terrain patches
 // are 8 m and start at whole multiples of 8, so both half extents stay multiples of 8.
-// The two trench systems and Thiaumont between them were authored first on a
-// 208 m field; verdunRear metres of woodland were then added behind each side
+// The trenches and Thiaumont between them were authored first on a 208 m field; verdunRear metres of woodland were then added behind each side
 // (2026-12-09), so the attack runs on through Fleury to Fort Souville's
 // approaches and every mode is fought over the whole depth.
 export const verdunRear = 48;
@@ -52,6 +51,17 @@ const flag = (site: keyof typeof verdunSites, id: string, home?: "blue" | "red")
   const l = verdunSites[site];
   return { id, name: l.name, x: l.x, z: l.z, ...(home ? { home } : {}) };
 };
+// The French posts, west to east as they stand on the field: `wing` is the end
+// (north -1, south 1) whose trench turns toward the enemy.
+const verdunPosts: { role: "front" | "rear"; x: number; z: number; length: number; wing: 1 | -1 }[] = [
+  { role: "rear", x: -80, z: -14, length: 16, wing: -1 },
+  { role: "rear", x: -88, z: 34, length: 16, wing: -1 },
+  { role: "front", x: -60, z: -40, length: 16, wing: -1 },
+  { role: "front", x: -68, z: 2, length: 18, wing: 1 },
+  { role: "front", x: -72, z: 36, length: 16, wing: 1 },
+];
+// Trenches are laid out on the original 208 m field and moved apart afterwards (verdunFlankX).
+const authored = (x: number) => x + 24;
 const allSites: Site[] = Object.values(verdunSites);
 
 // Laid out on first use (src/lazy-map.ts).
@@ -87,81 +97,89 @@ const verdun = onceWork(function* () {
     terrain.communicationRoutes!.push({ team, entrance: points[0], points });
   }
   yield "map";
-  for (const team of ["blue", "red"] as const) {
-    const side = team === "blue" ? -1 : 1;
-    for (const role of ["rear", "front"] as const) {
-      const x = side * (role === "rear" ? 55 : 43);
-      const sections = [
-        { x, z: -38, length: 26 },
-        { x: x - side * 4, z: -8, length: 34 },
-        { x: x + side * 2, z: 29, length: 40 },
-      ];
-      // Every Verdun trench is a 2 m cut centred on its line, front and rear alike.
-      terrain.trenchLines!.push({ team, role, sections, floor: { offset: 0, half: 1 } });
-      sections.forEach((s, i) => {
-        dig(s.x, s.z, 2, s.length);
-        if (i) {
-          const prev = sections[i - 1],
-            z = s.z - s.length / 2;
-          dig((prev.x + s.x) / 2, z, Math.abs(prev.x - s.x) + 2, 2);
-        }
-      });
-    }
-    for (const [i, z] of [-36, 0, 34].entries()) {
-      const rear = side * (i === 1 ? 51 : i === 2 ? 57 : 55),
-        front = side * (i === 1 ? 39 : i === 2 ? 45 : 43);
+  // France has no line, only posts among the trees (Cody, 2026-12-23): two
+  // facing trench systems made Verdun play like Ypres with trees on it. Each
+  // post is a short trench with a ramp out behind, a wing toward the enemy
+  // with a ramp out in front, and a shelter bay. They stand at different
+  // depths, so there are ways round every one of them.
+  for (const role of ["rear", "front"] as const) {
+    const posts = verdunPosts.filter((p) => p.role === role);
+    terrain.trenchLines!.push({
+      team: "blue",
+      role,
+      sections: posts.map((p) => ({ x: authored(p.x), z: p.z, length: p.length })),
+      floor: { offset: 0, half: 1 },
+    });
+    for (const p of posts) {
+      const x = authored(p.x),
+        end = p.z + p.wing * (p.length / 2 - 1);
+      dig(x, p.z, 2, p.length);
       route(
         [
-          { x: rear, z },
-          { x: side * 48, z },
-          { x: side * 48, z: z + 4 },
-          { x: front, z: z + 4 },
+          { x, z: end },
+          { x: x + 6, z: end },
+          { x: x + 6, z: end + p.wing * 4 },
         ],
-        team,
+        "blue",
       );
-      terrain.ramps.push({ x: rear + side * 4.5, z, w: 9, d: 3, low: 0, high: bankHeight, direction: side as 1 | -1 });
-      // Red's northern exit continues as a low sap trench into the woods below.
-      if (!(team === "red" && i === 0))
-        terrain.ramps.push({ x: front - side * 4.5, z: z + 4, w: 9, d: 3, low: 0, high: bankHeight, direction: -side as 1 | -1 });
-      dig(rear + side * 2, z + 8, 6, 5);
-      terrain.shelterBays!.push({ x: rear + side * 2, z: z + 8, team });
+      terrain.ramps.push({ x: x + 10.5, z: end + p.wing * 4, w: 9, d: 3, low: 0, high: bankHeight, direction: 1 });
+      terrain.ramps.push({ x: x - 4.5, z: p.z + p.wing * 3, w: 9, d: 3, low: 0, high: bankHeight, direction: -1 });
+      const bay = { x: x - 2, z: p.z - p.wing * (p.length / 2 - 3) };
+      dig(bay.x, bay.z, 6, 5);
+      terrain.shelterBays!.push({ ...bay, team: "blue" });
     }
-    // A protected southern route with turns and two exits into the objective area.
-    route(
-      team === "blue"
-        ? [
-            { x: -45, z: 38 },
-            { x: -35, z: 38 },
-            { x: -35, z: 43 },
-            { x: -27, z: 43 },
-            { x: -27, z: 32 },
-            { x: -17, z: 32 },
-          ]
-        : [
-            { x: 45, z: 38 },
-            { x: 36, z: 38 },
-            { x: 36, z: 34 },
-            { x: 28, z: 34 },
-            { x: 28, z: 32 },
-            { x: 17, z: 32 },
-          ],
-      team,
-    );
-    terrain.ramps.push({ x: side * 12.5, z: 32, w: 9, d: 3, low: 0, high: bankHeight, direction: -side as 1 | -1 });
   }
-  // Forward sap trenches turn around woodland islands; separated exits avoid
-  // turning the woods into a single long shooting corridor.
+  for (const role of ["rear", "front"] as const) {
+    const x = role === "rear" ? 55 : 43;
+    const sections = [
+      { x, z: -38, length: 26 },
+      { x: x - 4, z: -8, length: 34 },
+      { x: x + 2, z: 29, length: 40 },
+    ];
+    // Every Verdun trench is a 2 m cut centred on its line, front and rear alike.
+    terrain.trenchLines!.push({ team: "red", role, sections, floor: { offset: 0, half: 1 } });
+    sections.forEach((s, i) => {
+      dig(s.x, s.z, 2, s.length);
+      if (i) {
+        const prev = sections[i - 1],
+          z = s.z - s.length / 2;
+        dig((prev.x + s.x) / 2, z, Math.abs(prev.x - s.x) + 2, 2);
+      }
+    });
+  }
+  for (const [i, z] of [-36, 0, 34].entries()) {
+    const rear = i === 1 ? 51 : i === 2 ? 57 : 55,
+      front = i === 1 ? 39 : i === 2 ? 45 : 43;
+    route(
+      [
+        { x: rear, z },
+        { x: 48, z },
+        { x: 48, z: z + 4 },
+        { x: front, z: z + 4 },
+      ],
+      "red",
+    );
+    terrain.ramps.push({ x: rear + 4.5, z, w: 9, d: 3, low: 0, high: bankHeight, direction: 1 });
+    // Red's northern exit continues as a low sap trench into the woods below.
+    if (i !== 0) terrain.ramps.push({ x: front - 4.5, z: z + 4, w: 9, d: 3, low: 0, high: bankHeight, direction: -1 });
+    dig(rear + 2, z + 8, 6, 5);
+    terrain.shelterBays!.push({ x: rear + 2, z: z + 8, team: "red" });
+  }
+  // A protected southern route with turns and two exits into the objective area.
   route(
     [
-      { x: -43, z: -42 },
-      { x: -35, z: -42 },
-      { x: -35, z: -49 },
-      { x: -26, z: -49 },
-      { x: -26, z: -43 },
+      { x: 45, z: 38 },
+      { x: 36, z: 38 },
+      { x: 36, z: 34 },
+      { x: 28, z: 34 },
+      { x: 28, z: 32 },
+      { x: 17, z: 32 },
     ],
-    "blue",
+    "red",
   );
-  terrain.ramps.push({ x: -21.5, z: -43, w: 9, d: 3, low: 0, high: bankHeight, direction: 1 });
+  terrain.ramps.push({ x: 12.5, z: 32, w: 9, d: 3, low: 0, high: bankHeight, direction: -1 });
+  // Forward sap trenches turn around woodland islands; separated exits avoid
+  // turning the woods into a single long shooting corridor.
   route(
     [
       { x: 43, z: -32 },
@@ -649,10 +667,9 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
         { flags: ["E", "F"], spawn: { red: { x: -50, z: 0 }, blue: { x: -146, z: 0 } } },
         { flags: ["G"], spawn: { red: { x: -90, z: 0 }, blue: { x: -146, z: 0 } } },
       ],
-      // The village line is where the attack runs dry. In bot matches at 40 a
-      // side, 2.3 more a man for each phase taken left it short there in 4 of
-      // 8; with 3.4 it won 4 of 4 with half its reserves unspent.
-      pool: { perSoldier: 3, perPhase: 2.9 },
+      // At 40 a side these won 3 of 8 bot matches. The losses ran out of time
+      // before the ridge or before Souville, most with few men left.
+      pool: { perSoldier: 4, perPhase: 3 },
       clock: { start: 360, perPhase: 240 },
       defenderRespawn: 6,
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 } },

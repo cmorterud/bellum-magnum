@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { brazierSites, clothScraps, mistBanks } from "./atmosphere";
 import { mapLooks } from "./map-look";
-import { beyondPlayArea, groundHeight, inBoundaryWire } from "./map";
+import { beyondPlayArea, groundHeight, hillHeight, inBoundaryWire } from "./map";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 
@@ -54,9 +54,9 @@ it("spreads Verdun's mist across its whole wooded field at the same density, and
   expect(field).toHaveLength(Math.round((60 * 132) / 64));
   for (const b of field) expect(Math.abs(b.x)).toBeLessThanOrEqual(66);
   expect(field.some((b) => b.x < -45) && field.some((b) => b.x > 45)).toBe(true);
-  // Every other one of its twelve trench sections.
+  // Every other one of its eleven trench sections, down on the floor.
   expect(trench).toHaveLength(6);
-  for (const b of trench) expect(groundHeight(b.x, b.z, verdunMap)).toBeLessThan(1);
+  for (const b of trench) expect(groundHeight(b.x, b.z, verdunMap) - hillHeight(b.x, b.z, verdunMap)).toBeLessThan(1);
   for (const site of brazierSites(verdunMap)) expect(beyondPlayArea(site.x, site.z, verdunMap)).toBeLessThan(-4);
   const scraps = clothScraps(verdunMap);
   expect(scraps.length).toBeGreaterThan(20);
