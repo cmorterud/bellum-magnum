@@ -10,6 +10,7 @@ import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { glArgs } from "./browser-gl.mjs";
 import { launchBrowser } from "./browser-launch.mjs";
 import { compactHud } from "../src/hud-layout.ts";
 
@@ -242,7 +243,7 @@ let failed = 0;
 const browser = await (async () => {
   await waitForPreview();
   return launchBrowser(process.env.HUD_BROWSER ?? "chromium", {
-    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"],
+    args: [...glArgs(), "--mute-audio"],
   });
 })().catch((e) => {
   preview.kill();

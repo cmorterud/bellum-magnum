@@ -1,0 +1,44 @@
+name: TEMP Mac browser speed
+on:
+  push:
+    branches: [claude/project-thread-slk1ok]
+permissions:
+  contents: read
+env:
+  BROWSER_GPU: "1"
+  CHROME_PATH: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+jobs:
+  mac:
+    name: ${{ matrix.name }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: browsers }
+          - { name: coop }
+          - { name: renders }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "26", cache: npm }
+      - run: npm ci
+      - run: npx vite build
+      - if: matrix.name == 'browsers' && !cancelled()
+        run: PLAYABLE_BROWSERS=chromium node tools/playable-check.mjs out/play
+      - if: matrix.name == 'browsers' && !cancelled()
+        run: time npx playwright-core install firefox
+      - if: matrix.name == 'browsers' && !cancelled()
+        run: PLAYABLE_BROWSERS=firefox node tools/playable-check.mjs out/play
+      - if: matrix.name == 'browsers' && !cancelled()
+        run: PLAYABLE_BROWSERS=firefox PLAYABLE_HEADED=1 node tools/playable-check.mjs out/play
+      - if: matrix.name == 'browsers' && !cancelled()
+        run: node tools/hud-overlap.mjs out/hud
+      - if: matrix.name == 'coop' && !cancelled()
+        run: COOP_MAP=fort-vaux node tools/coop-browser.mjs
+      - if: matrix.name == 'coop' && !cancelled()
+        run: COOP_MAP=trenches node tools/coop-browser.mjs
+      - if: matrix.name == 'renders' && !cancelled()
+        run: |
+          for m in verdun:ground trenches:overview training:ground village:overview; do s=$SECONDS; REVIEW_FAST=1 node tools/render-review.mjs $m > log.txt 2>&1; r=$?; tail -15 log.txt; echo "$m exit $r took $((SECONDS-s)) s"; done

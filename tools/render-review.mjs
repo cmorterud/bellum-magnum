@@ -5,6 +5,7 @@ import { mkdtemp, readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join, extname, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { glArgs } from "./browser-gl.mjs";
 import { inflateSync } from "node:zlib";
 import { checkArmory, checkBriefing } from "./briefing-review.mjs";
 import { expectedCI, awaitPublishedManifest, newerPublication } from "./pages-preview.mjs";
@@ -235,8 +236,7 @@ try {
       "--disable-background-networking",
       "--mute-audio",
       "--window-size=1280,720",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-swiftshader",
+      ...glArgs(),
       "about:blank",
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
