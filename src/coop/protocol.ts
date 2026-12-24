@@ -118,6 +118,7 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 68: Verdun's German capture-the-flag drop, in the support trench: a page works out the drops for itself.
 // 69: Ypres' closed pillboxes, solid, and a phase's counterattack (OffensiveState.counterattack).
 // 71: Ypres' pillboxes take four direct hits a part, on footings 1.6 m deep: both ends work out what a shell does.
+// 72: Gallipoli's attack in five phases.
 // 73: Sawmill Valley's timber slides (Soldier.slide, src/timber-slides.ts), its
 // motorcycles beside the cars, and the covered way out of each base.
 export const coopProtocol = 73;
