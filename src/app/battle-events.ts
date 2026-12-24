@@ -227,7 +227,8 @@ export function handle(e: Event) {
   }
   // Zero hour: whistles all along the line, a beat apart, then the roar of
   // the men going over (wordless, as every call in the game).
-  if (e.type === "zeroHour" && e.phase === "whistle" && audio) {
+  // Every later wave sounds the same (src/ai/wave.ts).
+  if (((e.type === "zeroHour" && e.phase === "whistle") || e.type === "wave") && audio) {
     const heard = e.at.filter((at) => dist(listener, at) < 160).sort((a, b) => dist(listener, a) - dist(listener, b));
     heard.forEach((at, i) =>
       window.setTimeout(

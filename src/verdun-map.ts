@@ -667,8 +667,11 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
         { flags: ["E", "F"], spawn: { red: { x: -50, z: 0 }, blue: { x: -154, z: 0 } } },
         { flags: ["G"], spawn: { red: { x: -90, z: 0 }, blue: { x: -154, z: 0 } } },
       ],
+      // With everyone back in 5 s these won 0 of 4 bot matches at 40 a side, and
+      // 3 of 5 once the attack went over in waves (2026-12-24).
       pool: { perSoldier: 5.5, perPhase: 3 },
       clock: { start: 480, perPhase: 270 },
+      waves: true,
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 } },
       // Domination and capture the flag play the seven flags end to end.
       even: () => verdunMap,

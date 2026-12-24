@@ -1,0 +1,94 @@
+import { expect, test } from "vitest";
+import { botCommand } from "../bot-brain";
+import { WorldCollision } from "../collision-world";
+import { dist } from "../map";
+import { Game } from "../simulation";
+import { verdunOffensiveMap } from "../verdun-map";
+import { commandHive } from "./commander";
+import { goingOver, planWave, waveFlag, wavePlace, waveRules } from "./wave";
+
+// Verdun's attack, 40 a side, with the whistle already gone.
+function attack() {
+  const g = new Game(
+    new WorldCollision(verdunOffensiveMap),
+    true,
+    9000,
+    7,
+    { linkDelayTicks: 0 },
+    { map: verdunOffensiveMap, humanPlayerIds: [], ambientArtillery: false, zeroHour: false },
+  );
+  const team = g.offensive!.attacker;
+  const squads = g.tactics!.squads.filter((s) => s.team === team && s.commanded);
+  const plan = () => {
+    expect(commandHive(g, team, squads)).toBe(true);
+    return g.picture!.sides[team]!.board!;
+  };
+  const men = g.players.filter((p) => p.team === team);
+  return { g, team, squads, plan, men };
+}
+// Everyone who has a place in the line stands on it.
+function lineUp(g: Game, ids: Iterable<number>) {
+  for (const id of ids) Object.assign(g.players[id], wavePlace(g, g.players[id])!.at);
+}
+
+test("the men of an attack form one line short of the main effort's flag, each on his own place", () => {
+  const { g, plan, men } = attack();
+  const board = plan(),
+    wave = board.waves!.forming!;
+  expect(wave.flag).toBe(board.main);
+  expect(wave.held.size).toBeGreaterThan(20);
+  expect(new Set(wave.held.values()).size).toBe(wave.held.size);
+  for (const k of wave.held.values()) expect(dist(wave.places[k], g.sectors[wave.flag])).toBeGreaterThan(waveRules.close * 2);
+  // Machine gunners are left to cover the rest.
+  for (const p of men) if (p.weapon === "machineGun") expect(wavePlace(g, p)).toBeNull();
+  // Whatever flag his squad was given, a man in the line goes for the wave's.
+  for (const id of wave.held.keys()) expect(waveFlag(g, g.players[id])).toBe(wave.flag);
+});
+
+test("nobody goes until enough stand on the line, then all go on one whistle", () => {
+  const { g, plan } = attack();
+  const ids = [...plan().waves!.forming!.held.keys()];
+  lineUp(g, ids.slice(0, waveRules.few - 1));
+  g.tick += waveRules.waitTicks * 2;
+  expect(plan().waves!.sent).toBe(0);
+  const p = g.players[ids[0]];
+  expect(goingOver(g, p)).toBe(false);
+  // On his place he keeps still and low.
+  p.objective = plan().main;
+  p.target = -1;
+  p.nextThink = g.tick;
+  expect(botCommand(g, p)).toMatchObject({ x: 0, z: 0, crouch: true });
+  lineUp(g, ids);
+  g.events.length = 0;
+  expect(plan().waves!.sent).toBe(1);
+  const whistle = g.events.find((e) => e.type === "wave")!;
+  expect(whistle).toMatchObject({ team: p.team, men: expect.arrayContaining(ids) });
+  expect(ids.every((id) => goingOver(g, g.players[id]))).toBe(true);
+});
+
+test("a few men go after a while rather than wait for a full line, and the run ends near the flag", () => {
+  const { g, plan } = attack();
+  const ids = [...plan().waves!.forming!.held.keys()];
+  lineUp(g, ids.slice(0, waveRules.few));
+  expect(plan().waves!.sent).toBe(0);
+  g.tick += waveRules.waitTicks;
+  const board = plan();
+  expect(board.waves!.sent).toBe(1);
+  const p = g.players[ids[0]],
+    flag = g.sectors[waveFlag(g, p)!];
+  expect(goingOver(g, p)).toBe(true);
+  Object.assign(p, { x: flag.x + waveRules.close - 1, z: flag.z });
+  expect(goingOver(g, p)).toBe(false);
+  // Fallen, he is out of it and forms up with the next.
+  p.hp = 0;
+  plan();
+  expect(board.waves!.gone.has(p.id)).toBe(false);
+});
+
+test("only an attack whose plan asks for waves goes in them", () => {
+  const { g, team, squads, plan } = attack();
+  const board = plan();
+  board.waves = undefined;
+  planWave({ ...g, map: { ...g.map, offensive: undefined } } as never, team, board, board.main, squads);
+  expect(board.waves).toBeUndefined();
+});

@@ -148,6 +148,9 @@ export interface AiHooks {
   // tick).
   heavyWeapon(p: AiSoldier): boolean;
   hasNerves(p: AiSoldier): boolean;
+  // Busy with an order that is not his squad's: in a player's section, crewing
+  // or riding something, being carried.
+  spokenFor(p: AiSoldier): boolean;
   smokeReady(p: AiSoldier): boolean;
   rethinkSoon(p: AiSoldier): void;
   // Fire support: why a mission on this point cannot be called (null when it
@@ -175,6 +178,8 @@ export interface AiWorld {
     readonly buildings?: readonly AiBuilding[];
     // Hidden ways across the map.
     readonly coveredWays?: readonly (readonly Vec[])[];
+    // Whether the attack of an offensive goes in waves (src/ai/wave.ts).
+    readonly offensive?: { readonly waves?: boolean };
   };
   // An offensive: one side attacks, the other defends. With lanes, each flag
   // that falls opens the one behind it, apart from the rest.
@@ -186,6 +191,11 @@ export interface AiWorld {
   picture?: Picture;
   readonly scheduler: { charge(tick: number, kind: BotWorkKind, units: number): void };
   settingsOf(team: Side): AiSettings;
-  emit(e: { type: "morale"; actor: number; state: MoraleState; nerve: number }): void;
+  emit(
+    e:
+      | { type: "morale"; actor: number; state: MoraleState; nerve: number }
+      // A wave goes over: its men, and where the whistles blow along the line.
+      | { type: "wave"; team: Side; flag: number; men: number[]; at: (Vec & { y: number })[] },
+  ): void;
   readonly ai: AiHooks;
 }

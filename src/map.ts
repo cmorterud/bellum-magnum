@@ -251,6 +251,9 @@ export interface OffensivePlan {
   // `counterattack`: the defender's one rush at the attack as it first reaches
   // the phase's flags (src/counterattack.ts), and how long its men keep coming.
   phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>>; counterattack?: { seconds: number } }[];
+  // The attack's men gather on a line and go over together on the whistle
+  // rather than one by one as they come back (src/ai/wave.ts).
+  waves?: true;
   // Lanes that advance apart (src/offensive-lanes.ts): each a file of flags,
   // the first to fall first. The phases then only say how deep each flag lies,
   // for the spawns and the opening barrage.

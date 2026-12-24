@@ -11,6 +11,7 @@ import { artilleryExplosionProfile } from "./destruction";
 import { blocked, dist, groundHeight, walkSegment } from "./map";
 import { pathfind, routesJoin } from "./navigation";
 import { objectiveOpen } from "./offensive";
+import { sectionOf } from "./section-roster";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { botSmokeAvailable } from "./smoke";
@@ -30,6 +31,10 @@ export function gameAiHooks(g: Game): AiHooks {
     // Capture the flag is a game of raids, not of holding ground: no morale
     // there, and none for a person playing.
     hasNerves: (p) => !g.ctf && !g.humanPlayerIds.includes(p.id),
+    spokenFor: (p) => {
+      const q = soldier(p);
+      return q.tank !== undefined || q.sidecar !== undefined || q.mountedGun !== undefined || !!sectionOf(g, q.id);
+    },
     smokeReady: (p) => botSmokeAvailable(g, soldier(p)),
     rethinkSoon: (p) => {
       const q = soldier(p);

@@ -44,6 +44,7 @@ import { reportSighting } from "./ai/picture";
 import { flankPoint, flankUnreachable } from "./ai/section";
 import { hiveSoldier, rememberTarget, scoredTarget } from "./ai/targets";
 import { storming, stormPoint, stormSmoke } from "./ai/storm";
+import { goingOver, waitInLine, waveFlag, wavePlace, wavePoint, waveRules } from "./ai/wave";
 import { breachVault, dist, groundHeight, mantleLanding, walkSegment, walkWork } from "./map";
 import { botMeleeIntent } from "./melee";
 import { pathfind } from "./navigation";
@@ -222,7 +223,12 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
                     observerBotCommand(
                       g,
                       p,
-                      moraleBotCommand(g, p, () => chooseBotCommand(g, p), g.tactics ? storming(g, p, squadOf(g, p)) : false),
+                      moraleBotCommand(
+                        g,
+                        p,
+                        () => chooseBotCommand(g, p),
+                        g.tactics ? storming(g, p, squadOf(g, p)) || goingOver(g, p) : false,
+                      ),
                     ),
                   ),
                 ),
@@ -291,7 +297,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   if (escape) return escape;
   const charge = chargeCommand(g, p);
   if (charge) return charge;
-  const coverReaction = reactionCoverCommand(g, p);
+  const coverReaction = goingOver(g, p) ? null : reactionCoverCommand(g, p);
   if (coverReaction) return coverReaction;
   const duck = suppressionCommand(g, p);
   if (duck) return braceCommand(g, p, duck);
@@ -317,10 +323,11 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   const gunPost = (part ?? ctfRaid ?? hunt) ? undefined : (fieldGunPost(g, p) ?? garrisonPost(g, p)),
     observer = (part ?? ctfRaid ?? hunt ?? gunPost) ? undefined : observerGoal(g, p);
   const raid = part?.goal ?? ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p);
-  const station = raid ? undefined : firingPosition(g, p);
+  const station = raid ? undefined : firingPosition(g, p),
+    over = !raid && goingOver(g, p);
   if (g.tick >= p.nextThink && p.assaultId === null) {
     p.nextThink = g.tick + 30;
-    const ordered = station || raid ? undefined : squadObjective(g, p);
+    const ordered = station || raid ? undefined : (waveFlag(g, p) ?? squadObjective(g, p));
     if (part) sectionRouted(g, p);
     if (part?.over) p.path = [];
     else if (raid) {
@@ -339,9 +346,13 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       // A squad gathering to storm the keep walks to its forming-up point
       // and waits there for the go (src/ai/storm.ts).
       const ambush = planAmbush(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)));
-      const forming = g.ctf || ambush ? null : stormPoint(g, p, squad);
-      const round = g.ctf || forming || ambush ? null : flankPoint(g, p, squad);
-      const goal = forming && !forming.there ? forming.at : round;
+      // So does a man of a wave, and on the whistle runs for the flag with it (src/ai/wave.ts).
+      const forming = g.ctf || ambush ? null : (stormPoint(g, p, squad) ?? wavePlace(g, p));
+      const run = forming || ambush ? null : wavePoint(g, p);
+      // A place in the line, or a run, in place of any post he had picked.
+      if (run || (forming && wavePlace(g, p))) p.villagePlan = null;
+      const round = g.ctf || forming || run || ambush ? null : flankPoint(g, p, squad);
+      const goal = forming && !forming.there ? forming.at : (run ?? round);
       const way = goal ? pathfind(p, goal, g.map, true, wayCost(g, p)) : [];
       if (round && !way.length) flankUnreachable(p, squad);
       if (ambush) {
@@ -458,6 +469,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     changeBotTarget(g, p, -1);
     target = undefined;
   }
+  // Going over with a wave he runs on past men he can see, until one is close.
+  if (over && target && dist(p, target) > waveRules.fightWithin) target = undefined;
   p.awareness.confidence = clamp(p.awareness.confidence + (target && p.awareness.visible ? 1 / 30 : -1 / 20), 0, 1);
   if (startLoneCharge(g, p, target)) return chargeCommand(g, p) ?? c;
   if (botMeleeIntent(g, p, target, c)) return c;
@@ -489,6 +502,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     }
     if (
       g.tactics &&
+      !over &&
       !formUp(g, p, c) &&
       !stackAtDoor(g, p, c) &&
       !overwatchHold(g, p, c, !!target, (at) => villageCover(g, p, at, true)) &&
@@ -614,7 +628,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     // Raiders after an enemy flag or tank keep going (src/ctf.ts pressOn).
     // A storm of the keep, gathering or gone, keeps moving while it shoots
     // (src/ai/storm.ts): stopping to trade shots is what bled attacks out.
-    const forming = stormPoint(g, p, squad);
+    const forming = stormPoint(g, p, squad) ?? wavePlace(g, p);
     const pressing = !!part?.press || storming(g, p, squad) || (!!forming && !forming.there);
     holding = !station && !raid && !pressing && holdsUnderContact(g, p, d);
     const advance = pressing ? 1 : p.villagePlan && dist(p, p.villagePlan.goal) > 1.4 ? 0.75 : 0.2;
@@ -665,6 +679,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     const landing = mantleLanding(p, c, g.map);
     c.mantle ||= !!landing && dist(landing, objective) + 0.3 < dist(p, objective);
   }
+  waitInLine(g, p, c);
   if (usesVillageTactics(g.map)) {
     villageSteering(g, p, c, target ? dist(p, target) : Infinity, holding);
     screenCrossing(g, p, c, objective);

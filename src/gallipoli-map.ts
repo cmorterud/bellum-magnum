@@ -470,6 +470,7 @@ const gallipoli = onceWork(function* () {
         { flags: ["G"] },
       ],
       // Five stages where there were four: about the same men and time in all.
+      waves: true,
       pool: { perSoldier: 6.5, perPhase: 2 },
       clock: { start: 450, perPhase: 280 },
       // August 1915: the ships and the few guns ashore shelled the Ottoman
