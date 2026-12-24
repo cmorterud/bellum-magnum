@@ -14,6 +14,7 @@ export const gallipoliScene: MapScene = {
     ambient: 1.3,
     farClip: 440,
   },
+  skyline: "dardanelles",
   // Anzac, August 1915: the afternoon sea breeze off the Aegean.
   wind: { strength: 0.58, gust: 0.42, toward: 95 },
   // Anzac, August 1915: dry sandstone ridges, bleached grass, jam tins.
@@ -27,7 +28,7 @@ export const gallipoliScene: MapScene = {
   ],
   briefing: () => ({
     story:
-      "Anzac, August 1915. Australian and New Zealand troops come up from the beach through the scrub gullies; the Ottoman army holds the ridge above them and the summit behind it. Take Table Top and Owen's Gully, then Quinn's Post and Lone Pine, storm the Nek and Baby 700, then climb to Scrubby Knoll and Chunuk Bair. Cliffs too steep to climb funnel the attack into the gullies and spurs. No gas and no tanks on this front.",
+      "Anzac, August 1915. Australian and New Zealand troops come up from the beach through the scrub gullies; the Ottoman army holds the ridge above them and the summit behind it. Take Table Top and Owen's Gully, then Quinn's Post and Lone Pine, storm the Nek and Baby 700, then climb to Scrubby Knoll and, last, the summit of Chunuk Bair, where the Dardanelles come into sight. Cliffs too steep to climb funnel the attack into the gullies and spurs. No gas and no tanks on this front.",
     attacker: "ANZAC",
   }),
 };
