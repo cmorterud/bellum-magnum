@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { eyeAdaptationEnabled, EyePass, eyePassSupported } from "./engine/render/eye-adaptation";
+import { shortenFogMarch } from "./engine/render/fog-march";
 import { type BloomPass, shortenBloom } from "./engine/render/short-bloom";
 import { fadeSsaoPass } from "./engine/render/ssao-fade";
 import { type TaaPass, tuneTaaPass } from "./engine/render/temporal-aa";
@@ -145,6 +146,8 @@ export class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
     if (this.resolvedDepth && options.samples === 1)
       this.hooks.rtSceneColor ??= new pc.RenderTarget({ name: "SceneColorOnly", colorBuffers: [this.hooks.sceneTexture!], depth: false });
     super.setupVolumetricFogPass(options);
+    // Fewer steps where the view ends close by (src/engine/render/fog-march.ts).
+    if (onUnlessOff("shaftsteps")) shortenFogMarch(this.app.graphicsDevice as pc.GraphicsDevice);
   }
   // Temporal anti-aliasing with the game's own resolve (src/engine/render/temporal-aa.ts).
   setupTaaPass(options: FrameOptions) {
