@@ -851,7 +851,11 @@ export class Game {
     advanceSections(this);
     advanceIron(this);
     crewGuns(this);
-    for (const p of this.players) {
+    // The side stepped second sees where the first has just gone and lost fewer
+    // men for it (1707 to 1861 over 36 Railhead matches; 1837 to 1829 since,
+    // 2026-12-24): they take it in turns.
+    const order = this.tick % 2 ? this.players : [...this.players].reverse();
+    for (const p of order) {
       const playerControlled = playerIds.includes(p.id);
       const input = playerControlled ? commandFor(p.id) : undefined;
       // A kit change counts dead, downed or alive: it waits for the next life

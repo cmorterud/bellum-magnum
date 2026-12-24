@@ -115,6 +115,9 @@ describe("smoke shells", () => {
     const { g, caller } = scene();
     const victim = g.players.find((p) => p.team === "red")!;
     Object.assign(victim, { x: -6, z: 0, y: groundHeight(-6, 0, g.map), protectedUntil: 0 });
+    // Nobody else is left to put a bullet in him.
+    for (const p of g.players) if (p !== victim && p !== caller) Object.assign(p, { hp: 0, respawnAt: Infinity });
+    victim.ammo = victim.reserve = caller.ammo = caller.reserve = 0;
     expect(requestArtillery(g, caller, { x: -6, z: 0, shell: "smoke" })).toBe(true);
     salvoOnly(g);
     const events = fly(g);
