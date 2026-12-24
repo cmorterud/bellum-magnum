@@ -83,7 +83,7 @@ import { usesVillageTactics, planVillageMove, villageCover, villageSteering, scr
 import { botHoldsFire } from "./weapon-heat";
 import { weaponProfile } from "./weapons";
 import { zeroHourBotCommand } from "./zero-hour";
-import { botAimOffset, safeBotDestination, senses } from "./bot-aim";
+import { botAimHeight, botAimOffset, safeBotDestination, senses } from "./bot-aim";
 
 // Per-soldier variation keeps attention breaks/reactions staggered without
 // consuming the gameplay RNG or changing projectile randomness.
@@ -426,7 +426,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     }
     if ((target?.id ?? -1) !== p.target) changeBotTarget(g, p, target?.id ?? -1);
     if (target) {
-      observeTarget(g, p, target, target.y + exposedAimHeight(g.map, target));
+      observeTarget(g, p, target, target.y + botAimHeight(g, p, target));
       reportContact(g, p, target);
       reportSighting(g, p, target);
     } else listen(g, p);
@@ -560,7 +560,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
         ? p.awareness.observed
         : {
             x: target.x,
-            y: target.y + exposedAimHeight(g.map, target),
+            y: target.y + botAimHeight(g, p, target),
             z: target.z,
           };
     const velocity = g.botSettings.awareness ? p.awareness.velocity : { x: target.vx, z: target.vz };
