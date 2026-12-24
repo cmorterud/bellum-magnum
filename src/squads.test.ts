@@ -8,7 +8,8 @@ import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import type { Event, BotSettings, Soldier } from "./sim-types";
 import { idle } from "./command";
-import { villageMap } from "./village-map";
+import { kitVillage as villageMap } from "./kit-village.fixture";
+import { villageMap as mons } from "./village-map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { testYard, dist, groundHeight, type Box, type MapDefinition } from "./map";
@@ -398,7 +399,8 @@ describe("buildings", () => {
 
 describe("danger-aware routes", () => {
   it("raises danger where soldiers die, fades it over about 30 s, and routes round it", () => {
-    const g = village();
+    // The streets of Mons, where a route has corners and there is another way round.
+    const g = new Game(new WorldCollision(mons), true, 3600, 12345, undefined, { map: mons, humanPlayerIds: [], ambientArtillery: false });
     const victim = blue(g)[0];
     observeTactics(g, [{ id: 1, tick: g.tick, type: "death", actor: victim.id } as Event]);
     expect(dangerAt(g, "blue", victim.x, victim.z)).toBeCloseTo(2.5, 1);

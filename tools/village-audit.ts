@@ -11,8 +11,8 @@ import { artilleryExplosionProfile } from "../src/destruction";
 import { kitWarningMaxTicks } from "../src/kit-collapse";
 import { dominationRules, flagContains } from "../src/domination";
 const destructionOnly = process.argv.includes("--destruction-only");
-// The manor is the Mons station on Nimy; read its site instead of assuming the map centre.
-const manorSite = villageMap.buildings!.find((building) => building.id === "manor")!;
+// The manor is the town hall on the Grand-Place; read its site instead of assuming the map centre.
+const manorSite = villageMap.buildings!.find((building) => building.id === "town-hall")!;
 const g = new Game(new WorldCollision(villageMap), true, 120 * 30, 12345, undefined, { map: villageMap, humanPlayerIds: [] });
 let shots = 0,
   deaths = 0,
@@ -25,7 +25,7 @@ while (!destructionOnly && g.phase === "playing") {
   g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
   for (const p of g.players) {
     if (!Number.isFinite(p.x + p.y + p.z + p.hp)) throw Error("Nonfinite soldier state");
-    if (p.hp > 0 && p.y > 5.65 && Math.abs(p.x - manorSite.x) < 15 && Math.abs(p.z - manorSite.z) < 13) upstairs.add(p.id);
+    if (p.hp > 0 && p.y > 5.65 && Math.abs(p.x - manorSite.x) < 7.5 && Math.abs(p.z - manorSite.z) < 7) upstairs.add(p.id);
     if (p.hp > 0 && Math.abs(p.x) < 60) visits.add(p.team);
   }
   for (const e of g.events) {
@@ -50,12 +50,12 @@ const battle = destructionOnly
     };
 if (!destructionOnly && (shots < 100 || captures < 2 || visits.size !== 2)) throw Error("Battle did not progress");
 const d = new Game(new WorldCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });
-const initial = d.map.boxes.filter((b) => b.architecture?.building === "manor").length;
-const manor = d.map.buildings!.find((building) => building.id === "manor")!.kit!;
+const initial = d.map.boxes.filter((b) => b.architecture?.building === "town-hall").length;
+const manor = d.map.buildings!.find((building) => building.id === "town-hall")!.kit!;
 const disallowedRemainders = () =>
   d.map.boxes.filter(
     (b) =>
-      b.architecture?.building === "manor" &&
+      b.architecture?.building === "town-hall" &&
       !manor.survivors.includes(b.id!) &&
       !(b.architecture.part === "floor" && !b.supports) &&
       !b.id!.includes("porch"),
@@ -67,13 +67,13 @@ const settle = () => {
 };
 const strikes = [];
 const points = [
-  [-10, -10],
-  [10, -10],
-  [-10, 10],
-  [10, 10],
+  [-5, -5],
+  [5, -5],
+  [-5, 5],
+  [5, 5],
   [0, 0],
-  [-14, -4],
-  [14, 4],
+  [-6, -2],
+  [6, 2],
 ];
 for (let n = 0; n < 35; n++) {
   const [dx, dz] = points[n % points.length],
@@ -85,7 +85,7 @@ for (let n = 0; n < 35; n++) {
     at = { x, y: from.y + (to.y - from.y) * fraction + 0.03, z };
   const start = performance.now();
   d.explode(at, -1, null, { ...artilleryExplosionProfile, damage: 0 });
-  const remaining = d.map.boxes.filter((b) => b.architecture?.building === "manor").length;
+  const remaining = d.map.boxes.filter((b) => b.architecture?.building === "town-hall").length;
   strikes.push({ n: n + 1, atY: at.y, remaining, ms: performance.now() - start });
 }
 settle();
@@ -93,7 +93,7 @@ settle();
 // vertical impacts, proving structural failure through real blast/occlusion rules.
 for (let n = 0; n < 80 && disallowedRemainders().length; n++) {
   const object = Object.values(d.map.destruction!.objects).find(
-    (o) => o.stage !== 2 && o.original.architecture?.building === "manor" && o.original.architecture.bearing,
+    (o) => o.stage !== 2 && o.original.architecture?.building === "town-hall" && o.original.architecture.bearing,
   );
   if (!object) break;
   const b = object.original,
@@ -104,7 +104,7 @@ for (let n = 0; n < 80 && disallowedRemainders().length; n++) {
   strikes.push({
     n: strikes.length + 1,
     atY: at.y,
-    remaining: d.map.boxes.filter((b) => b.architecture?.building === "manor").length,
+    remaining: d.map.boxes.filter((b) => b.architecture?.building === "town-hall").length,
     ms: performance.now() - start,
   });
   settle();
@@ -143,9 +143,9 @@ const report = {
   battle,
   destruction: {
     initialManorParts: initial,
-    finalManorParts: d.map.boxes.filter((b) => b.architecture?.building === "manor").length,
+    finalManorParts: d.map.boxes.filter((b) => b.architecture?.building === "town-hall").length,
     finalBoxes: d.map.boxes.length,
-    rubble: d.map.boxes.filter((b) => b.id?.startsWith("village-rubble-manor")).length,
+    rubble: d.map.boxes.filter((b) => b.id?.startsWith("village-rubble-town-hall")).length,
     reachableFlags: reachable.length,
     reachable,
     strikes,

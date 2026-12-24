@@ -135,7 +135,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // that stand on a single support no longer falling to the first blast anywhere.
 // 83: Fort Vaux on three levels: its lamps that go out (Snapshot.lampsOut), sandbag
 // walls (Snapshot.barricades, Soldier.bagging) and attack and defend.
-export const coopProtocol = 83;
+// 84: Mons is a city: every house, street, flag and spawn of the map has moved.
+export const coopProtocol = 84;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

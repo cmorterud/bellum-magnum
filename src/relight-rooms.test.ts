@@ -4,7 +4,7 @@ import { modelScene } from "../tools/model-scene";
 import { runtimeMap, type Destructible } from "./destruction";
 import { applyWorldChange, relightRooms } from "./render/destruction";
 import { relightRules } from "./render/shared";
-import { villageMap } from "./village-map";
+import { kitVillage as villageMap } from "./kit-village.fixture";
 
 // One shell used to bake every piece of the house it listed in its own frame,
 // though most of them only stood in a room that got lighter.

@@ -33,7 +33,7 @@ export const villageScene: MapScene = {
   ],
   skyline: "mons",
   briefing: () => ({
-    story: "Nimy, August 1914. The British hold the canal. The Germans want the bridges and the town behind them.",
+    story: "Mons, August 1914. The British hold the canal. The Germans want the bridges and the city behind them.",
     attacker: "Germany",
   }),
 };

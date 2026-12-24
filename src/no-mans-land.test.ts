@@ -153,6 +153,7 @@ it("stands water in Verdun's shell scars and strews debris across its whole fiel
   expect(debris.some((d) => d.x < -40) && debris.some((d) => d.x > 40)).toBe(true);
   for (const d of debris) expect(d.h).toBeLessThanOrEqual(0.15);
   // Other maps' shell scars stay dry: water there is Verdun's opt-in.
-  expect(villageMap.terrain!.shellScars!.length).toBeGreaterThan(0);
-  expect(craterPonds(villageMap)).toEqual([]);
+  const scarred = { ...villageMap, terrain: { ...villageMap.terrain!, shellScars: verdunMap.terrain!.shellScars } };
+  expect(scarred.terrain.shellScars!.length).toBeGreaterThan(0);
+  expect(craterPonds(scarred)).toEqual([]);
 });

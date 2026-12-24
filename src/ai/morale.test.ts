@@ -59,7 +59,8 @@ it("a broken soldier runs back toward his own side without firing, then rallies"
   expect(moraleState(g, p)).toBe("broken");
   const home = g.map.spawn.blue,
     before = Math.hypot(p.x - home.x, p.z - home.z);
-  for (let i = 0; i < 90; i++) {
+  // Six seconds: his way home goes round the town hall, not through it.
+  for (let i = 0; i < 180; i++) {
     const c = botCommand(g, p);
     expect(c.fire).toBe(false);
     g.step(idle());

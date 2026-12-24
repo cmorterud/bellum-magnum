@@ -116,7 +116,8 @@ describe("ground scatter ring", () => {
   it("draws only pieces within the radius, shrinking them toward its edge", () => {
     const map = runtimeMap(villageMap),
       ring = new ScatterRing(new ScatterField(map));
-    const eye = { x: -40, y: 1.7, z: -30 };
+    // In the coal yards, where grass and flowers grow; the streets are bare.
+    const eye = { x: 116, y: 1.7, z: -14 };
     expect(ring.update(eye.x, eye.y, eye.z, Infinity)).toBe(true);
     expect(ring.total()).toBeGreaterThan(1000);
     let edge = 0;

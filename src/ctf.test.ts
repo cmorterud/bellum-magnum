@@ -68,7 +68,7 @@ describe("capture the flag layout", () => {
     // own side of the town, clear of its spawn, and no carry over 170 m.
     const mons = ctfMap(villageOffensiveMap);
     expect(mons.offensive).toBeUndefined();
-    expect(mons.sectors.filter((s) => s.home === "blue").every((s) => s.x < -20)).toBe(true);
+    expect(mons.sectors.filter((s) => s.home === "blue").every((s) => s.x < -10)).toBe(true);
     expect(mons.sectors.filter((s) => s.home === "red").every((s) => s.x > 0)).toBe(true);
     for (const p of mons.ctfLayout!.pickups) {
       expect(dist(p, mons.spawn[p.team]), p.name).toBeGreaterThan(45);

@@ -147,7 +147,7 @@ const settings: Record<string, Setting> = {
     },
   },
   village: {
-    place: "Nimy, Mons",
+    place: "Mons",
     date: "23 August 1914",
     sides: {
       british: {

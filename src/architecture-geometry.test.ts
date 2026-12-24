@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import * as pc from "playcanvas";
 import { architectureGeometry, architectureKey, architecturePieces, floorboardLift } from "./architecture-geometry";
 import { architecturalTextures, architecturePixels, architectureSize } from "./architecture-surfaces";
-import { villageMap } from "./village-map";
+import { kitVillage as villageMap } from "./kit-village.fixture";
 import { Renderer } from "./rendering";
 import { runtimeMap, artilleryExplosionProfile } from "./destruction";
 import { Game } from "./simulation";

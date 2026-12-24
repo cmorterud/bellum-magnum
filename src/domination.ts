@@ -18,9 +18,21 @@ export const dominationRules = {
 export const dominationScoreLimit = (flags: number) =>
   flags >= dominationRules.largeFlags ? dominationRules.largeScoreLimit : dominationRules.scoreLimit;
 
+// A town's great buildings (MapDefinition.buildings `held`): their flag is
+// taken and held from any room, stair or gallery.
+const heldHalls = new WeakMap<object, NonNullable<Game["map"]["buildings"]>>();
+function heldHall(g: Game, s: Vec) {
+  const { buildings } = g.map;
+  if (!buildings) return undefined;
+  let halls = heldHalls.get(buildings);
+  if (!halls) heldHalls.set(buildings, (halls = buildings.filter((b) => b.held)));
+  return halls.find((b) => Math.abs(s.x - b.x) < b.w / 2 && Math.abs(s.z - b.z) < b.d / 2);
+}
 // A flag belongs to the trench around it. The nearby bank top or another
 // corridor behind solid earth must not capture it through the wall.
 export function flagContains(g: Game, p: Vec & { y: number }, s: Vec): boolean {
+  const hall = heldHall(g, s);
+  if (hall) return Math.abs(p.x - hall.x) < hall.w / 2 && Math.abs(p.z - hall.z) < hall.d / 2 && Math.abs(p.y - hall.baseY - 3) < 4.5;
   if (dist(p, s) > dominationRules.radius + 1e-6) return false;
   // A flag on a deck carries its own height; elsewhere it stands on the ground.
   const y = s.y ?? groundHeight(s.x, s.z, g.map);

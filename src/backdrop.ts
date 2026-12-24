@@ -319,7 +319,7 @@ function monsScenery(map: MapDefinition, boxes: BackdropBox[]) {
   }
   // Collieries: headframes, winding houses and their chimneys.
   const pit = (x: number, z: number, seed: number) => {
-    const y = ground(x, z) - 0.4;
+    const y = ground(x, z) - 1.8;
     for (const dx of [-2, 2]) boxes.push({ x: x + dx, y, z, w: 0.6, h: 16, d: 0.6, lean: dx * 0.04, color: "#2f2d2a" });
     boxes.push(
       { x, y: y + 15, z, w: 4.4, h: 0.8, d: 2, color: "#2f2d2a" },

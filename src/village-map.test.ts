@@ -25,12 +25,12 @@ it("opens as the Mons attack, with every mode fought over the whole depth", () =
     ["D", "E", "F"],
     ["G", "H"],
   ]);
-  // Domination: seven flags from the slag heap to the swing bridge.
+  // Domination: seven flags from the town hall to the swing bridge.
   expect(villageMap.sectors).toHaveLength(7);
   const xs = villageMap.sectors.map((s) => s.x);
-  expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(170);
+  expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(165);
   const attack = villageOffensiveMap.sectors.map((s) => s.x);
-  expect(Math.max(...attack) - Math.min(...attack)).toBeGreaterThan(170);
+  expect(Math.max(...attack) - Math.min(...attack)).toBeGreaterThan(165);
   // 1914: no gas and no flame-throwers on the canal.
   expect(villageMap.gas).toBe(false);
   expect(villageMap.flamethrower).toBe(false);
@@ -146,7 +146,7 @@ it("connects both spawns to every flag in every mode", () => {
 });
 it("turns ruined walls into low rubble cover and persists excavation without editing the source map", () => {
   const g = scene(),
-    wall = g.map.boxes.find((b) => b.id === "kit-school-wall-0-x-0-1-0")!;
+    wall = g.map.boxes.find((b) => b.id === "row-quay-2-n-1-front-0-pier-0")!;
   expect(wall).toBeDefined();
   const point = { x: wall.x, y: (wall.baseY ?? 0) + 0.7, z: wall.z - 0.5 };
   const before = groundHeight(point.x, point.z, g.map);
@@ -164,14 +164,15 @@ it("turns ruined walls into low rubble cover and persists excavation without edi
 });
 it("keeps a distinct paved road and makes excavated paving sound like earth", () => {
   const g = scene();
-  expect(villageRoad(g.map, -6, 30)).toBe(1);
-  expect(villageRoad(g.map, -16, 30)).toBe(0);
-  expect(footSurface({ x: -6, z: 30 }, g.map)).toBe("concrete");
-  g.explode({ x: -6, z: 30, y: groundHeight(-6, 30, g.map) + 0.02 }, -1, null, {
+  expect(villageRoad(g.map, -10, 0)).toBe(1);
+  // A gravel yard behind the houses.
+  expect(villageRoad(g.map, -12, -22)).toBe(0);
+  expect(footSurface({ x: -10, z: 0 }, g.map)).toBe("concrete");
+  g.explode({ x: -10, z: 0, y: groundHeight(-10, 0, g.map) + 0.02 }, -1, null, {
     ...artilleryExplosionProfile,
     damage: 0,
   });
-  expect(footSurface({ x: -6, z: 30 }, g.map)).toBe("mud");
+  expect(footSurface({ x: -10, z: 0 }, g.map)).toBe("mud");
 });
 it("lets both teams advance and contest the village in a live 100-soldier battle", () => {
   const g = scene(true);
@@ -190,7 +191,8 @@ it("lets both teams advance and contest the village in a live 100-soldier battle
   // Squads fire from cover and fight fewer melee scrums than individual bots did.
   expect(shots).toBeGreaterThan(60);
   expect(captures).toBeGreaterThanOrEqual(2);
-}, 30000);
+  // A minute of 100 men in a city of 6,500 pieces: about 20 s on a quiet machine.
+}, 90_000);
 
 describe("bot smoke screens", () => {
   function crossing() {
@@ -198,10 +200,10 @@ describe("bot smoke screens", () => {
       p = g.players[8];
     Object.assign(p, {
       x: -11,
-      z: 18,
-      y: groundHeight(-11, 18, g.map),
+      z: 0,
+      y: groundHeight(-11, 0, g.map),
       objective: 3,
-      path: [{ x: -6, z: 18 }],
+      path: [{ x: -6, z: 0 }],
       nextThink: Infinity,
       protectedUntil: 0,
     });
@@ -225,12 +227,12 @@ describe("bot smoke screens", () => {
 
   it("uses a recent sighting ahead and avoids duplicating a canister or cloud", () => {
     const { g, p } = crossing();
-    p.awareness.observed = { x: 6, y: p.y + 1.5, z: 8 };
+    p.awareness.observed = { x: 6, y: p.y + 1.5, z: 4 };
     p.awareness.seenAt = g.tick - 60;
     expect(botCommand(g, p).smoke).not.toBe(true);
     p.awareness.seenAt = g.tick;
     expect(botCommand(g, p).smoke).toBe(true);
-    const at = { x: 3, y: p.y + 2, z: 20 };
+    const at = { x: 2, y: p.y + 2, z: 3 };
     g.grenades.push({
       ...at,
       id: 1,

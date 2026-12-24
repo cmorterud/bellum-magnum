@@ -4,7 +4,7 @@ The build/test/publish workflow renders its built archive in headless Chrome on 
 
 Each job's artifact holds a `render-<map>` folder per map (`render-<map>-overview` or `render-<map>-ground` for a split one) with up to four PNGs: `overview-intact.png` (HUD hidden for map inspection), `overview-battle.png`, `first-person.png` and `third-person.png`. `report.json`, the overview and ground playtest logs, and `chrome.log` record the source SHA, WebGL renderer, simulation progress, browser errors and actual battle events. A failure screenshot is retained when possible. The job summary links to its artifact. Screenshot artifacts expire after 14 days; the intermediate build expires after seven days.
 
-Village also saves clean, fixed player-height inspection views: `detail-school.png`, `detail-inn.png`, `detail-street.png` and `detail-manor-room.png`. These hide the HUD and first-person weapon to show facade identity, roadside cover and a furnished interior before the battle advances.
+Mons (`village`) also saves clean, fixed player-height inspection views: `detail-street.png`, `detail-grand-place.png`, `detail-lane.png` and `detail-nave.png`. These hide the HUD and first-person weapon to show the painted fronts, the town hall and belfry, a side street and the inside of the church before the battle advances.
 
 Fort Vaux saves inspection views of the roof, the barracks, casemate, Sunken Yard, a rubble way up, the Cistern and both signed tunnel approaches. The browser walks through both yard exits in first person, verifies the 12v12 default and captures the floor plan. It also checks that the map and HUD have no artillery targeting and both scenarios have zero impacts.
 

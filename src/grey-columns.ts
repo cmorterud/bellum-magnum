@@ -68,7 +68,8 @@ function update(g: Game, s: ColumnState) {
     if (s.released[column]) return;
     const living = ids.filter((id) => {
       const p = g.players[id];
-      return p.hp > 0 && !p.downed && p.assaultId == null;
+      // A man at his machine gun covers the others: a column behind him never moved off.
+      return p.hp > 0 && !p.downed && p.assaultId == null && p.mountedGun === undefined;
     });
     const leader = g.players[living[0]];
     if (!leader || living.length < 3) {

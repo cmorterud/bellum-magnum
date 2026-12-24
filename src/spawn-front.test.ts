@@ -122,7 +122,7 @@ it("spreads forward deployment across the flag's sector and never onto a flag", 
 
 it.each([
   { name: "Verdun", map: verdunMap, attack: verdunOffensiveMap, lost: ["B", "C"], reach: 75 },
-  { name: "Nimy", map: villageMap, attack: villageOffensiveMap, lost: ["C"], reach: 92 },
+  { name: "Mons", map: villageMap, attack: villageOffensiveMap, lost: ["C"], reach: 92 },
 ])(
   "lets each side come back behind the forward flags it holds in domination, on $name",
   ({ map, attack, lost, reach }) => {

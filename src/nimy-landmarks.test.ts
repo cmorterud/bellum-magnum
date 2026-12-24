@@ -13,21 +13,17 @@ it("gives every objective a landmark that stands out", () => {
     expect(near.length, flag.name).toBeGreaterThan(0);
   }
   const height = (id: string) => tall(villageMap.boxes.find((b) => b.id === id)!);
-  expect(height("village-pottery-chimney")).toBeGreaterThan(18);
-  expect(height("village-church-tower")).toBeGreaterThan(15);
-  expect(height("village-station-tower-spike")).toBeGreaterThan(17);
-  expect(height("village-headframe-wheel")).toBeGreaterThan(height("village-winding-house") + 6);
-  expect(villageMap.boxes.find((b) => b.id === "village-square-tricolour")?.architecture?.feature).toBe("tricolour");
+  expect(height("village-brewery-chimney")).toBeGreaterThan(18);
+  expect(height("village-church-spire")).toBeGreaterThan(30);
+  expect(height("village-belfry-bulbs")).toBeGreaterThan(height("village-church-spire"));
 });
 it("stands every stacked piece on what holds it, over rolling ground", () => {
   const byId = new Map(villageMap.boxes.map((b) => [b.id, b]));
   const stacked = villageMap.boxes.filter((b) => b.landmark && b.supports && b.id!.startsWith("village-"));
-  expect(stacked.length).toBeGreaterThan(20);
+  expect(stacked.length).toBeGreaterThan(10);
   for (const b of stacked) {
     const tops = b.supports!.map((id) => tall(byId.get(id)!));
-    expect(Math.abs(Math.max(...tops) - b.baseY!), b.id).toBeLessThan(
-      b.id === "village-headframe-wheel" ? 4 : b.architecture?.feature ? 9 : 0.05,
-    );
+    expect(Math.abs(Math.max(...tops) - b.baseY!), b.id).toBeLessThan(0.05);
   }
 });
 it("keeps every landmark whole when a shell lands far away, and the ironwork on its girders", () => {
@@ -39,7 +35,7 @@ it("keeps every landmark whole when a shell lands far away, and the ironwork on 
   for (const b of villageMap.boxes.filter((b) => b.landmark && b.supports && b.id!.startsWith("village-")))
     expect(map.destruction!.objects[b.id!].stage, b.id).toBe(0);
   // A battle's worth of shells on the railway bridge leaves no post hanging.
-  for (let i = 0; i < 24; i++) shell(98 + (i % 6) * 3, -52 + Math.floor(i / 6) * 2.6);
+  for (let i = 0; i < 24; i++) shell(83 + (i % 6) * 3, -52 + Math.floor(i / 6) * 2.6);
   const up = (id: string) => map.destruction!.objects[id].stage < 2;
   for (const b of villageMap.boxes.filter((b) => b.id!.startsWith("village-rail-girder-")))
     if (up(b.id!)) expect(b.supports!.some(up), b.id).toBe(true);

@@ -13,6 +13,7 @@ import type { Command } from "./command";
 import { closeStep, senses } from "./bot-aim";
 import { searchWork } from "./engine/nav/search";
 import { battlePerformance } from "./engine/battle-performance";
+import { houseToClear, roomPost } from "./house-fighting";
 import { mapTraits } from "./map-traits";
 
 // A new post costs up to ten route searches. When a flag falls, a whole side
@@ -52,9 +53,11 @@ export interface VillagePlan {
   // (hive soldiers commit to a post until they have reached it).
   madeAt?: number;
   reachedAt?: number;
+  // The house this soldier is going in to clear (src/house-fighting.ts).
+  clears?: string;
 }
 // A deck post aboard an airship is chosen like a ground post, at its own height.
-type Post = Vec & { cover: number; capture: boolean; window?: number; building?: string; floor?: string; deck?: boolean };
+type Post = Vec & { cover: number; capture: boolean; window?: number; building?: string; floor?: string; deck?: boolean; clears?: string };
 const catalogs = new WeakMap<MapDefinition, Map<string, { until: number; posts: Post[] }>>();
 // Toward the enemy's spawn along x, so a map may put either team on either side.
 const forward = (g: Game, p: Soldier) =>
@@ -194,7 +197,7 @@ function posts(g: Game, p: Soldier) {
     for (const at of g.map.navigationPoints ?? []) {
       if (
         at.y !== undefined ||
-        dist(at, flag) > dominationRules.radius ||
+        (!building.held && dist(at, flag) > dominationRules.radius) ||
         Math.abs(at.x - building.x) > building.w / 2 ||
         Math.abs(at.z - building.z) > building.d / 2 ||
         found.some((q) => dist(q, at) < 0.9) ||
@@ -301,7 +304,9 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
         Math.abs(supportHeight(old.goal.x, old.goal.z, g.map, old.goal.y + 0.02) - old.goal.y) > 0.1
       : blocked(old.goal.x, old.goal.z, 0.65, g.map)) ||
       (old.revision !== g.map.destruction!.revision && old.cover > villageCover(g, p, old.goal) + 0.1));
-  const due = !old || old.objective !== p.objective || expired || stalled || unsafe || invalid;
+  // His squad has found an enemy in a house and wants another man to go in.
+  const house = old?.clears || old?.capture ? undefined : houseToClear(g, p);
+  const due = !!house || !old || old.objective !== p.objective || expired || stalled || unsafe || invalid;
   // This tick's replan work so far, kept by the side's one scheduler.
   const spent = g.scheduler.used(g.tick, "villageReplan");
   const waiting = waitingSince.get(p);
@@ -439,6 +444,8 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
             : null;
       if (flank && (p.x * forward(g, p) < -15 || (old?.approach === flank && dist(p, flank) > 1.5))) approach = flank;
     }
+    const room = house && roomPost(g, house.building, house.at);
+    if (room) candidates.unshift({ at: { ...room, cover: 0, capture: false, clears: house.building }, index: -1, score: -100 });
     // Reachability matters more than a cover score. Only a bounded shortlist
     // needs full A*: the shared catalog uses cheap footprint/height checks.
     for (const { at } of candidates.slice(0, 10)) {
@@ -447,7 +454,7 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
         break;
       }
       if (at.y !== undefined ? bodyBlocked(at.x, at.z, at.y, 0.65, g.map) : blocked(at.x, at.z, 0.65, g.map)) continue;
-      if (capture && !flagContains(g, { ...at, y: at.y ?? groundHeight(at.x, at.z, g.map) }, flag)) continue;
+      if (capture && !at.clears && !flagContains(g, { ...at, y: at.y ?? groundHeight(at.x, at.z, g.map) }, flag)) continue;
       const candidateRoute = route(approach ?? p, at);
       if (!candidateRoute.length) continue;
       chosen = at;
@@ -469,6 +476,7 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
         progress: { x: p.x, z: p.z },
         progressAt: g.tick,
         madeAt: g.tick,
+        ...(chosen.clears ? { clears: chosen.clears } : {}),
         ...(chosen.window === undefined ? {} : { window: chosen.window, building: chosen.building }),
       };
       g.emit({
