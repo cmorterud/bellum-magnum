@@ -771,6 +771,9 @@ function* build() {
     // three on its own, so the front bends instead of moving as one line.
     offensive: {
       attacker: "red",
+      // 40 rather than 64 (Cody, 2026-12-23): in bot matches about seven enemies had
+      // a line on a man near an open flag instead of twelve, and flanking was as common.
+      teamSize: 40,
       phases: [
         { flags: ["G", "H", "I"], spawn: { blue: { x: -36, z: 0 }, red: { x: 92, z: 0 } } },
         { flags: ["D", "E", "F"], spawn: { blue: { x: -55, z: 0 }, red: { x: 50, z: 0 } } },

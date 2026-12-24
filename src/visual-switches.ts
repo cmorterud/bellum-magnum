@@ -10,6 +10,7 @@
 //   ?msaa=1        multisample count on Medium/High (1, 2 or 4); turns TAA off
 //   ?taa=0         multisampling instead of temporal anti-aliasing
 //   ?ssao=0        no ambient occlusion
+//   ?shortbloom=0  the glow in the engine's 15 passes instead of 6
 //   ?shadows=0     no sun shadows
 //   ?cascades=1    sun shadow cascades (1 to 3)
 //   ?pcf=3         sun shadow filter: 1, 3 or 5 (High's default 5, Medium's 3)
