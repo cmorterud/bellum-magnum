@@ -6,7 +6,7 @@ import { weaponProfile } from "./weapons";
 import { availableCraterCover, craterDepth } from "./crater-cover";
 import { hillHeight, dist, mantleLanding, walkSegment } from "./map";
 import type { Vec } from "./engine/vec";
-import { artilleryRules, artilleryThreat, barrageOffsets, launchShell, type FireMission } from "./artillery";
+import { artilleryRules, artilleryThreat, launchShell, layMission } from "./artillery";
 import { lobSmoke, botSmokeAvailable, smokeDensity } from "./smoke";
 import { activeBarrage } from "./zero-hour";
 import type { Game } from "./simulation";
@@ -400,55 +400,14 @@ function bombard(
     !g.artillery.enabled ||
     g.tick < g.artillery.readyAt[team] ||
     g.artillery.missions.some((m) => m.team === team) ||
-    g.gas.clouds.some((c) => c.team === team && g.tick < c.landAt) ||
-    (g.artillery.plans ?? []).some((pl) => pl.team === team && g.tick < pl.end)
+    g.gas.clouds.some((c) => c.team === team && g.tick < c.landAt)
   )
     return g.tick;
   g.artillery.readyAt[team] = g.tick + artilleryRules.cooldown;
   const near = line.sections.slice().sort((a, b) => Math.abs(a.z - flag.z) - Math.abs(b.z - flag.z))[0];
-  const aims = [{ x: near.x, z: near.z }];
-  const half = { x: (g.map.playArea?.width ?? g.map.width) / 2 - 1, z: (g.map.playArea?.depth ?? g.map.depth) / 2 - 1 };
-  let last = g.tick;
-  aims.forEach((aim) => {
-    const first = g.tick + artilleryRules.warning;
-    const mission: FireMission = {
-      id: ++g.artillery.missionSequence,
-      actor: actor.id,
-      team,
-      target: aim,
-      uncertainty: 0,
-      dangerRadius: artilleryRules.dangerRadius,
-      calledAt: g.tick,
-      firstImpactAt: first,
-      endsAt: first + artilleryRules.barrageDuration + 30,
-      launched: 0,
-      impacts: [],
-      impactOffsets: barrageOffsets(g.seed ^ Math.imul(g.artillery.missionSequence, 83492791) ^ g.tick),
-    };
-    for (let k = 0; k < artilleryRules.shellCount; k++) {
-      const a = g.random() * Math.PI * 2,
-        r = Math.sqrt(g.random()) * artilleryRules.scatterRadius * 0.7;
-      mission.impacts.push({
-        x: Math.max(-half.x, Math.min(half.x, aim.x + Math.cos(a) * r)),
-        z: Math.max(-half.z, Math.min(half.z, aim.z + Math.sin(a) * r)),
-      });
-    }
-    g.artillery.missions.push(mission);
-    g.emit({
-      type: "artilleryCall",
-      actor: actor.id,
-      team,
-      mission: mission.id,
-      target: aim,
-      firstImpactAt: first,
-      endsAt: mission.endsAt,
-      radius: mission.dangerRadius!,
-      uncertainty: 0,
-    });
-    last = Math.max(last, first + artilleryRules.barrageDuration);
-  });
+  const mission = layMission(g, { actor: actor.id, team, target: near, radius: artilleryRules.scatterRadius });
   // Over the top as the last shells fall on the far trench.
-  return last - dominationWaves.leanSeconds * 30;
+  return mission.firstImpactAt + artilleryRules.barrageDuration - dominationWaves.leanSeconds * 30;
 }
 
 export function assaultCommand(g: Game, p: Soldier, c: Command): Command {

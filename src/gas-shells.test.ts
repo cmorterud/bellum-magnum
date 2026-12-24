@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { artilleryRules } from "./artillery";
-import { gasStrikeRules } from "./gas";
+import { cloudScatter, gasStrikeRules } from "./gas";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -38,7 +38,7 @@ it("delivers a gas strike by shells: launched, whistling in, bursting into the c
   expect(g.artillery.shells).toHaveLength(0);
   // Each shell lands near the aim point, the first about when the cloud starts.
   for (const e of impacts)
-    if (e.type === "gasShellImpact") expect(Math.hypot(e.at.x - cloud.x, e.at.z - cloud.z)).toBeLessThan(gasStrikeRules.shellScatter + 2);
+    if (e.type === "gasShellImpact") expect(Math.hypot(e.at.x - cloud.x, e.at.z - cloud.z)).toBeLessThan(cloudScatter(cloud) + 2);
   expect(Math.abs(firstImpact - cloud.landAt)).toBeLessThanOrEqual(3);
   // Bursts older than a few seconds are already dropped from the state.
   expect(cloud.bursts!.length).toBeGreaterThan(0);

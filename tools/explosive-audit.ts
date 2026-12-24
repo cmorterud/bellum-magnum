@@ -75,8 +75,7 @@ while (g.phase === "playing" && g.tick - start < seconds * 30) {
       bump("hand grenade hits", e.hits.length);
       bump("hand grenade kills", dead);
     } else if (e.type === "mortar" && e.phase === "launch") bump("mortar bombs");
-    else if (e.type === "artilleryCall")
-      called.add(e.mission), bump(e.ranging ? "artillery ranging calls" : `artillery missions (${e.shell ?? "he"})`);
+    else if (e.type === "artilleryCall") called.add(e.mission), bump(`artillery missions (${e.shell ?? "he"})`);
     else if (e.type === "artilleryLaunch") {
       const shell = g.artillery.shells.find((s) => s.id === e.shell);
       const kind = shell?.barrage
@@ -89,13 +88,10 @@ while (g.phase === "playing" && g.tick - start < seconds * 30) {
               ? "called"
               : "other";
       bump(`shells: ${kind}`);
-    } else if (e.type === "shrapnelBurst") {
-      shellKills += e.hits.filter((h) => g.players[h.target]?.hp <= 0).length;
     } else if (e.type === "artilleryImpact") {
       const dead = (e as { hits?: { target: number }[] }).hits?.filter((h) => g.players[h.target]?.hp <= 0).length ?? 0;
       shellKills += dead;
-    } else if (e.type === "firePlan" && e.phase === "call") bump(`fire plan ${e.kind}`);
-    else if (e.type === "death") kills++;
+    } else if (e.type === "death") kills++;
   }
   g.events.length = 0;
   seen = 0;

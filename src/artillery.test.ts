@@ -87,11 +87,13 @@ describe("artillery missions", () => {
       expect(offsets).toEqual(barrageOffsets(seed));
       expect(offsets).toHaveLength(8);
       expect(offsets[0]).toBe(0);
-      expect(offsets.at(-1)).toBe(120);
+      expect(offsets.at(-1)).toBe(6 * 30);
+      // The first shell is the warning: the others hold off two seconds.
+      expect(offsets[1]).toBe(2 * 30);
       expect(offsets.every(Number.isInteger)).toBe(true);
-      const gaps = offsets.slice(1).map((n, i) => n - offsets[i]);
+      const gaps = offsets.slice(2).map((n, i) => n - offsets[i + 1]);
       expect(Math.min(...gaps)).toBeGreaterThanOrEqual(7);
-      expect(Math.max(...gaps)).toBeLessThanOrEqual(28);
+      expect(Math.max(...gaps)).toBeLessThanOrEqual(32);
       expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThanOrEqual(8);
       patterns.add(offsets.join(","));
     }
@@ -102,13 +104,13 @@ describe("artillery missions", () => {
       expected = scene();
     ready(g);
     ready(expected);
-    // The battery's lay error on a mark in sight, then the eight-shell scatter.
-    for (let i = 0; i < 18; i++) expected.random();
+    // The eight-shell scatter and nothing else.
+    for (let i = 0; i < 16; i++) expected.random();
     requestArtillery(g, g.players[0], target);
     expect(g.seed).toBe(expected.seed);
     const snapshot = g.snapshot();
     snapshot.artillery.missions[0].impactOffsets[1] = 999;
-    expect(g.artillery.missions[0].impactOffsets[1]).toBeLessThan(30);
+    expect(g.artillery.missions[0].impactOffsets[1]).toBe(artilleryRules.follow);
   });
   it("starts locked, spends a shared team charge once, and preserves cooldown through respawn", () => {
     const g = scene(),
@@ -150,7 +152,7 @@ describe("artillery missions", () => {
     expect(g.artillery.readyAt.blue).toBe(300);
     expect(g.artillery.missions).toHaveLength(0);
   });
-  it("gives seven seconds of warning and spreads eight moving shells over the same four-second impact window", () => {
+  it("lands a warning shell in three seconds and the other seven from two seconds after it to six", () => {
     const g = scene();
     ready(g);
     g.step({ ...idle(), artillery: target });
@@ -166,15 +168,16 @@ describe("artillery missions", () => {
     g.step(idle());
     expect(g.artillery.shells[0].y).toBeLessThan(shell.y);
     expect(Math.abs(g.artillery.shells[0].x - shell.x)).toBeGreaterThan(0.3);
-    events.push(...advance(g, 180));
+    events.push(...advance(g, 240));
     const impacts = events.filter((e) => e.type === "artilleryImpact");
-    expect(mission.firstImpactAt - mission.calledAt).toBe(7 * 30);
+    expect(mission.firstImpactAt - mission.calledAt).toBe(3 * 30);
     expect(impacts).toHaveLength(8);
-    expect(impacts.at(-1)!.tick - impacts[0].tick).toBe(120);
+    expect(impacts.at(-1)!.tick - impacts[0].tick).toBe(6 * 30);
     const radii = mission.impacts.map((p) => Math.hypot(p.x - mission.target.x, p.z - mission.target.z));
-    expect(Math.max(...radii)).toBeGreaterThan(15);
-    expect(radii.every((r) => r <= 21)).toBe(true);
-    expect(artilleryRules.dangerRadius).toBe(30);
+    expect(Math.max(...radii)).toBeGreaterThan(9);
+    expect(radii.every((r) => r <= artilleryRules.scatterRadius)).toBe(true);
+    expect(radii[0]).toBeLessThanOrEqual(artilleryRules.scatterRadius / 2);
+    expect(mission.dangerRadius).toBe(artilleryRules.scatterRadius + 9);
     expect(impacts[0].tick).toBe(mission.firstImpactAt);
     expect(impacts[0].tick - launchedAt).toBe(16);
     impacts.forEach((e, i) => expect(e.tick).toBe(mission.firstImpactAt + mission.impactOffsets[i]));

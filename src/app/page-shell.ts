@@ -118,7 +118,7 @@ export const minimap = new Minimap(el("minimap")),
 export const chargeVignette = el("charge-vignette");
 // The marksman's telescope: the sight picture and the rifle's wander and breath.
 export const scopeSight = new ScopeSight(el("hud"));
-// Field glasses (src/field-glasses.ts): their own key (N) raises and lowers them; Q is only the map.
+// Field glasses (src/field-glasses.ts): Q raises and lowers them; N is the map.
 export const glassesView = new FieldGlassesView(el("hud"));
 el("reticle").after(scopeSight.root);
 // The player's own death (src/death-sequence.ts): the canvas loses colour and

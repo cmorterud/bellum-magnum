@@ -57,8 +57,8 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
   if (s.kind === "gun") return [special(`${fires} FIRE`), special(`${key("reload")} RELOAD`), special(`${key("interact")} GET OFF`)];
   const context: ControlHint[] = [];
   if (s.gas) context.push(special(`${key("mask")} GAS MASK`));
-  // The battery has reloaded: the glasses and map keys lead the bar until used.
-  if (s.artillery) context.push(special(`${key("glasses")} BINOCULARS`), special(`${key("tactical")} ARTILLERY MAP`));
+  // The battery has reloaded: the glasses key leads the bar until used.
+  if (s.artillery) context.push(special(`${key("glasses")} CALL ARTILLERY`), special(`${key("tactical")} MAP`));
   const kit = s.mortar ? "MORTAR" : "GUN";
   if (s.emplacement === "preview") context.push(special(`${fires} SET UP ${kit}`), special(`${key("emplace")} CANCEL`));
   else if (s.emplacement === "carry") context.push(special(`${key("emplace")} SET UP ${s.mortar ? "MORTAR" : "MACHINE GUN"}`));

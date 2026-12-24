@@ -551,14 +551,6 @@ export function effect(self: Renderer, e: Event) {
     }
     return;
   }
-  if (e.type === "shrapnelBurst") {
-    self.battle().core.shrapnel(e.at, e.dir, e.shell * 5.13 + e.at.x);
-    return;
-  }
-  if (e.type === "firePlan" && e.phase === "call" && e.kind === "sos") {
-    self.battle().core.veryLight(e.at, e.plan * 3.71);
-    return;
-  }
   if (e.type === "smokeShellImpact") {
     self.battle().core.groundBlast(e.at, { x: 0, y: 1, z: 0 }, 0.35, e.shell * 3.7 + e.at.z);
     return;

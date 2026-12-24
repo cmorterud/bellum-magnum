@@ -500,7 +500,7 @@ try {
   }
   if (!visualOnly && ground && map === "fort-vaux") {
     report.floorPlan = await client.evaluate(`(()=>{
-   const key=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyQ',bubbles:true}));};
+   const key=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyN',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyN',bubbles:true}));};
    const review=window.sectorRenderReview;
    review.survey(true);
    const minimap=document.querySelector('#minimap'), mapCanvas=minimap.querySelector('canvas');
@@ -519,7 +519,7 @@ try {
     report.yardApproaches = await client.evaluate(`(()=>{
    const review=window.sectorRenderReview;
    const send=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));
-   send('keydown','KeyQ');send('keyup','KeyQ');
+   send('keydown','KeyN');send('keyup','KeyN');
    if(review.state().teamSize!==6)throw Error('Fort Vaux did not start 6v6');
    review.manual();
    return ['yard-west','yard-east'].map(side=>{
@@ -571,9 +571,9 @@ try {
       `(()=>{const s=window.sectorRenderReview.state();if(s.player.hp!==0||s.combat.view||s.combat.fov<69)throw Error('The brief death view did not end at a wide field of view');})()`,
     );
     await stage("respawn");
-    await key("KeyQ");
-    await key("KeyQ", "keyup");
-    // Q opens the map in one press (the glasses have their own key); the sidebar hides on the next frame.
+    await key("KeyN");
+    await key("KeyN", "keyup");
+    // N opens the map in one press (Q raises the glasses); the sidebar hides on the next frame.
     await until(() => client.evaluate(`document.querySelector('.battle-sidebar').hidden`));
     await client.evaluate(
       `(()=>{const s=window.sectorRenderReview.state(),m=document.querySelector('.map-death');if(s.player.hp!==100||s.combat.view||!m||m.hidden||!s.combat.marker)throw Error('Respawn did not retain the death marker and restore the camera');})()`,
@@ -583,8 +583,8 @@ try {
     await client.evaluate(
       `(()=>{if(!document.querySelector('.map-death').hidden||window.sectorRenderReview.state().combat.marker)throw Error('Death marker did not expire');})()`,
     );
-    await key("KeyQ");
-    await key("KeyQ", "keyup");
+    await key("KeyN");
+    await key("KeyN", "keyup");
     await stage("assist");
     await client.evaluate(
       `(()=>{if(window.sectorRenderReview.state().player.assists!==1||!document.querySelector('.assist-notice')?.textContent.includes('25 DAMAGE'))throw Error('Real teammate damage did not award an assist');})()`,
@@ -692,9 +692,9 @@ try {
      window.dispatchEvent(new MouseEvent('mouseup',{button:2,bubbles:true}));
     }
     if(i===4){
-     // Q opens the map in one press (the glasses have their own key).
-     press('KeyQ');const map=document.getElementById('tactical-map');
-     check(!map.classList.contains('hidden')&&map.textContent.includes('EXERCISE AREA'),'Q did not open the marked training artillery map');
+     // N opens the map in one press (Q raises the glasses).
+     press('KeyN');const map=document.getElementById('tactical-map');
+     check(!map.classList.contains('hidden')&&map.textContent.includes('EXERCISE AREA'),'N did not open the marked training artillery map');
      const bounds=map.getBoundingClientRect(),cancel=map.querySelector(':scope > button').getBoundingClientRect();
      check(bounds.top>=0&&bounds.bottom<=innerHeight&&cancel.bottom<=innerHeight,'The artillery map or cancel button is clipped by the viewport');
      window.dispatchEvent(new MouseEvent('mousedown',{button:2,bubbles:true}));
@@ -712,12 +712,12 @@ try {
    const change=(id,value)=>{const el=document.getElementById(id);if(typeof value==='boolean')el.checked=value;else el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));};
    change('training-station','6');change('training-free',false);
    document.getElementById('primary').click();b.advance(2);
-   const q=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyQ',bubbles:true}));};
+   const q=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyN',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyN',bubbles:true}));};
    const map=document.getElementById('tactical-map');
-   // Q opens the map in one press (the glasses have their own key).
+   // N opens the map in one press (Q raises the glasses).
    q();
    if(!map.querySelector('.exercise-mode'))throw Error('Gas drill did not highlight the mode switch');
-   // F steps high explosive, shrapnel, smoke, gas (PR 579): step on to gas.
+   // F steps shells, smoke, gas: step on to gas.
    for(let i=0;i<5&&!map.querySelector('.exercise-sector.selected');i++){window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF',bubbles:true}));}
    if(!map.querySelector('.exercise-sector.selected'))throw Error('Gas drill did not highlight and preselect the sector');
   })()`);
@@ -729,7 +729,7 @@ try {
    const prompt=document.getElementById('training-action');
    b.advance(1);if(!prompt.textContent.includes('put on your gas mask'))throw Error('Gas call did not advance to the mask');
    press('KeyM');b.advance(32);if(!prompt.textContent.includes('watch the marked square'))throw Error('Mask seal did not advance to watching the cloud');
-   // Gas shells fly about 6 s (PR 625): wait up to 10 s for the first burst.
+   // Gas shells fly about 3 s: wait up to 10 s for the first burst.
    for(let i=0;i<30&&!prompt.textContent.includes('Walk into the marked cloud');i++)b.advance(10);if(!prompt.textContent.includes('Walk into the marked cloud'))throw Error('The gas strike did not start the crossing');
    return {called:true,maskSealed:true,landed:true};
   })()`);
@@ -781,8 +781,8 @@ try {
     await client.evaluate(`(()=>{
    const b=window.sectorRenderReview,press=code=>{window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code,bubbles:true}));};
    // Artillery calls are taught at the demolition yard; fire support is a mortar mission (#265).
-   b.training(5);b.advance(2);press('KeyQ');
-   // F steps on through the calls (gas, then the SOS and lifting barrages since PR 625) back to high explosive.
+   b.training(5);b.advance(2);press('KeyN');
+   // F steps on through the calls back to shells.
    for(let i=0;i<8&&document.querySelector('#tactical-map .exercise-mode');i++)press('KeyF');
    const map=document.getElementById('tactical-map');
    if(!/Click highlighted square [A-Z]+[0-9]+/.test(map.textContent) || !map.querySelector('.exercise-sector'))
@@ -803,7 +803,7 @@ try {
    const expect=(ok,message)=>{if(!ok)throw Error(message);};
    const select=(id,value)=>{const el=document.getElementById(id);const radio=el.querySelector('input[type=radio][value="'+value+'"]');if(radio){radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));return;}el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));};
    if(code==='preview'){
-    press('KeyQ');press('Escape');
+    press('KeyN');press('Escape');
     expect(b.state().paused,'Could not open training armory');
     select('training-station','1');select('training-loadout','emplacement');select('training-faction','british');
     const free=document.getElementById('training-free');free.checked=true;free.dispatchEvent(new Event('change',{bubbles:true}));

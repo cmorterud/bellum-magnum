@@ -15,7 +15,7 @@ export const defaultBindings = {
   grenade: "KeyG",
   smoke: "KeyF",
   mantle: "Space",
-  tactical: "KeyQ",
+  tactical: "KeyN",
   view: "KeyT",
   scoreboard: "Tab",
   primary: "Digit1",
@@ -30,7 +30,7 @@ export const defaultBindings = {
   rally: "KeyJ",
   spot: "KeyY",
   prone: "KeyX",
-  glasses: "KeyN",
+  glasses: "KeyQ",
 };
 export type ControlAction = keyof typeof defaultBindings;
 export interface ControlSettings {
@@ -100,7 +100,7 @@ export const controlLabels: Record<ControlAction, string> = {
   grenade: "Grenade",
   smoke: "Smoke",
   mantle: "Hop / mantle / kick",
-  tactical: "Field glasses (again: tactical map)",
+  tactical: "Map: call artillery on a square",
   view: "Change view",
   scoreboard: "Scoreboard",
   primary: "Primary weapon",
@@ -159,6 +159,13 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
       if (typeof saved[key] === "number" && saved[key] >= 0 && saved[key] <= 1) settings[key] = saved[key];
     settings.pad = loadPad(saved.pad);
     const bindings = saved.bindings ? { ...saved.bindings } : undefined;
+    // `layout` marks a layout saved since.
+    // Q raises the glasses and N opens the map since 2026-12-24; a layout saved
+    // with the old pair of keys follows, one the player changed stays his.
+    if (saved.layout === undefined && bindings?.tactical === "KeyQ" && (bindings.glasses ?? "KeyN") === "KeyN") {
+      const taken = Object.entries(bindings).some(([action, code]) => code === "KeyN" && action !== "glasses");
+      if (!taken) Object.assign(bindings, { tactical: "KeyN", glasses: "KeyQ" });
+    }
     // Actions added since a layout was saved take their default key, or the
     // first free one, so an older custom layout survives.
     const added: [ControlAction, string[]][] = [
@@ -168,7 +175,7 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
       ["salute", ["KeyH", "KeyJ", "KeyK"]],
       ["rally", ["KeyJ", "KeyK", "KeyL"]],
       ["prone", ["KeyX", "KeyK", "KeyL"]],
-      ["glasses", ["KeyN", "KeyK", "KeyL"]],
+      ["glasses", ["KeyQ", "KeyN", "KeyK"]],
     ];
     for (const [action, preferred] of added)
       if (bindings && bindings[action] === undefined) {
@@ -188,7 +195,7 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
 }
 export function saveControls(settings: ControlSettings, storage?: Pick<Storage, "setItem">) {
   try {
-    storage?.setItem(saveKeys.controls, JSON.stringify(settings));
+    storage?.setItem(saveKeys.controls, JSON.stringify({ ...settings, layout: 2 }));
   } catch {
     /* Session settings remain usable. */
   }

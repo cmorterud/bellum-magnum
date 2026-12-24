@@ -1,7 +1,7 @@
 import { hillHeight, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { backdropHeight } from "./backdrop";
-import { artilleryExplosionProfile, type ExplosionProfile } from "./destruction";
+import { artilleryExplosionProfile, calledShellProfile, type ExplosionProfile } from "./destruction";
 
 // Naval gunfire (MapDefinition.navalGunfire): one side's artillery is its
 // warships offshore. A ship's gun fires flat, so its shell comes down at a
@@ -25,13 +25,13 @@ export const navalExplosionProfile: ExplosionProfile = {
   ...artilleryExplosionProfile,
   kind: "artillery-naval",
   radius: artilleryExplosionProfile.radius * navalRules.power,
-  damage: Math.round(artilleryExplosionProfile.damage * navalRules.power),
+  damage: Math.round(calledShellProfile.damage * navalRules.power),
   structuralRadius: artilleryExplosionProfile.structuralRadius * navalRules.power,
   craterRadius: artilleryExplosionProfile.craterRadius * navalRules.power,
   label: "Naval gunfire",
 };
 export const shellProfileFor = (map: MapDefinition, team: "blue" | "red") =>
-  map.navalGunfire?.team === team ? navalExplosionProfile : artilleryExplosionProfile;
+  map.navalGunfire?.team === team ? navalExplosionProfile : calledShellProfile;
 
 // The turret nearest the mark along the coast fires.
 export function navalGun(map: MapDefinition, target: Vec) {

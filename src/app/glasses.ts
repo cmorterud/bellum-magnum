@@ -1,25 +1,24 @@
 // Field glasses: raising them, what they mark and the calls made through them.
-import { type MapCall, callName } from "../artillery-map";
+import { type MapCall, mapCallName, mapCalls } from "../artillery-map";
 import { rideOf } from "../sidecar";
-import { glassesMark, glassesFov, fallOfShot, glassesCalls } from "../field-glasses";
-import { artilleryReach, artilleryTargetReason, rangingLeft, observerPost, layUncertainty, rangedOn } from "../artillery";
-import { firePlanReason } from "../fire-plans";
-import { flareTargetReason } from "../flares";
-import { gasStrikeReason, gasAgent } from "../gas";
-import { type ShellKind, shellKindLabel } from "../shell-kinds";
+import { glassesMark, glassesFov } from "../field-glasses";
+import { artilleryReach, artilleryRules, artilleryTargetReason, callRadius, observerPost } from "../artillery";
+import { flareRules, flareTargetReason } from "../flares";
+import { gasStrikeReason, gasStrikeRules } from "../gas";
+import { groundHeight } from "../map";
 import { buttons } from "./buttons";
-import { artillerySector } from "../artillery-sectors";
 import { keyLabel } from "../controls";
+import { inputNames } from "../input-names";
 import { root, glassesView } from "./page-shell";
+import type { RingPoint } from "./field-glasses-view";
 import { autoplay } from "./params";
 import { training } from "./page-map";
 import { game, started, reviewManual, yaw, pitch, audio, renderer, paused, settings } from "./battle-state";
 
 export let glasses = false,
-  glassesRaise = 0,
-  glassesKind: MapCall = "shell";
+  glassesRaise = 0;
+let kind: MapCall = "shell";
 export const setGlasses = (value: typeof glasses) => (glasses = value);
-export const setGlassesKind = (value: typeof glassesKind) => (glassesKind = value);
 export function canRaiseGlasses() {
   const p = game.localPlayer;
   return (
@@ -39,42 +38,58 @@ export function canRaiseGlasses() {
 export function lowerGlasses() {
   glasses = false;
 }
-// What the glasses would call now: the mark under the cross and why not.
+/** What the glasses call: the choice at `index`, or the next one along. */
+export function pickGlassesCall(index?: number) {
+  const calls = mapCalls(game.map);
+  kind = calls[index ?? (calls.indexOf(kind) + 1) % calls.length] ?? kind;
+}
+// The mark under the cross.
 function glassesTarget() {
   const p = game.localPlayer;
   return glassesMark(game.map, (a, b) => game.collision.ray(a, b), p, yaw, pitch, artilleryReach(game, p, {}));
 }
-function glassesReason(ranging: boolean): string | null {
+function glassesReason(mark: ReturnType<typeof glassesTarget>): string | null {
   const p = game.localPlayer;
-  // The SOS light needs no mark: it brings the box down in front of his line.
-  if (glassesKind === "sos" || glassesKind === "lift") return firePlanReason(game, p, "sos");
-  const mark = glassesTarget();
-  if (!mark) return "No ground in sight";
+  if (!mark) return "Aim at the ground";
   const at = { x: mark.x, z: mark.z };
-  if (glassesKind === "flare") return flareTargetReason(game, p, at);
-  if (ranging) return artilleryTargetReason(game, p, { ...at, ranging: true });
-  return glassesKind === "gas" ? gasStrikeReason(game, p, at) : artilleryTargetReason(game, p, at);
+  return kind === "flare"
+    ? flareTargetReason(game, p, at)
+    : kind === "gas"
+      ? gasStrikeReason(game, p, at)
+      : artilleryTargetReason(game, p, at);
 }
-// The shell a fire for effect sends, when it isn't high explosive.
-const glassesShell = (): ShellKind | undefined => (glassesKind === "shrapnel" || glassesKind === "smoke" ? glassesKind : undefined);
-// LMB: a ranging round (a flare at night when flares are picked); RMB: fire for effect.
-export function glassesCall(ranging: boolean) {
-  if (glassesKind === "sos" || glassesKind === "lift") {
-    const p = game.localPlayer;
-    if (firePlanReason(game, p, "sos")) audio?.fieldTelephone("ready", 0.02);
-    else buttons.pendingArtillery = { x: p.x, z: p.z, plan: "sos" };
-    return;
-  }
+export function glassesCall() {
   const mark = glassesTarget();
-  if (!mark || glassesReason(ranging && glassesKind !== "flare")) {
+  if (!mark || glassesReason(mark)) {
     audio?.fieldTelephone("ready", 0.02);
     return;
   }
   const at = { x: mark.x, z: mark.z };
-  if (glassesKind === "flare") buttons.pendingFlare = at;
-  else if (ranging) buttons.pendingArtillery = { ...at, ranging: true };
-  else if (glassesKind === "gas") buttons.pendingGas = at;
-  else buttons.pendingArtillery = glassesShell() ? { ...at, shell: glassesShell() } : at;
+  if (kind === "flare") buttons.pendingFlare = at;
+  else if (kind === "gas") buttons.pendingGas = at;
+  else buttons.pendingArtillery = kind === "smoke" ? { ...at, shell: kind } : at;
+}
+// The circle the call covers, laid on the ground and drawn only here, on the
+// caller's own screen. Short posts stand on it, because from a trench a flat
+// ring far off is seen almost edge on.
+const ringSteps = 40,
+  postHeight = 1.4;
+const ring: RingPoint[] = Array.from({ length: ringSteps }, () => ({ x: 0, y: 0, top: 0, shown: false }));
+function callRing(at: { x: number; z: number }, radius: number) {
+  for (let i = 0; i < ringSteps; i++) {
+    // Turned with his view, so that no post stands on the cross.
+    const a = yaw - Math.PI / 2 + ((i + 1) / ringSteps) * Math.PI * 2,
+      x = at.x + Math.cos(a) * radius,
+      z = at.z + Math.sin(a) * radius,
+      y = groundHeight(x, z, game.map) + 0.1;
+    const foot = renderer.project({ x, y, z });
+    const point = ring[i];
+    point.shown = foot.z > 0;
+    point.x = foot.x;
+    point.y = foot.y;
+    point.top = i % 2 ? foot.y : renderer.project({ x, y: y + postHeight, z }).y;
+  }
+  return ring;
 }
 export function drawGlasses(dt: number) {
   if (glasses && !canRaiseGlasses()) lowerGlasses();
@@ -86,55 +101,30 @@ export function drawGlasses(dt: number) {
     return;
   }
   const p = game.localPlayer,
-    mark = glassesTarget(),
-    team = p.team,
-    spotting = game.artillery.spotting?.[team];
-  const flare = glassesKind === "flare",
-    sos = glassesKind === "sos";
-  const kind = sos
-    ? "SOS"
-    : flare
-      ? "FLARE"
-      : glassesKind === "gas"
-        ? gasAgent(game.map).shells.replace(" SHELLS", "")
-        : shellKindLabel(glassesShell());
-  const refusal = (ranging: boolean) => glassesReason(ranging)?.toUpperCase();
-  const firstRefusal = refusal(!flare),
-    secondRefusal = flare ? undefined : refusal(false);
-  const left = rangingLeft(game, team);
-  const readyIn = Math.ceil((game.artillery.readyAt[team] - game.tick) / 30);
+    calls = mapCalls(game.map);
+  if (!calls.includes(kind)) kind = "shell";
+  const mark = glassesTarget(),
+    flare = kind === "flare",
+    refusal = glassesReason(mark);
+  const readyIn = Math.ceil(((flare ? game.flares.readyAt : game.artillery.readyAt)[p.team] - game.tick) / 30);
+  const radius = flare ? flareRules.radius : callRadius(game, p, {}) + (kind === "gas" ? gasStrikeRules.radius : 0);
   const post = observerPost(game, p);
-  const lay = mark && !flare && !sos ? Math.round(layUncertainty(game, team, mark, !!post)) : undefined;
   glassesView.draw(
     {
       raise: renderer.glasses,
       fov: glassesFov,
-      kind,
+      calls: calls.map((call, i) => ({
+        key: inputNames.pad ? "" : String(i + 1),
+        name: mapCallName(game.map, call),
+        chosen: call === kind,
+      })),
+      next: inputNames.pad?.call,
       range: mark ? mark.range : null,
-      sector: mark ? artillerySector(game.map, mark).name : undefined,
-      primary: sos
-        ? { label: firstRefusal ?? "CALL FOR HELP", ready: !firstRefusal }
-        : flare
-          ? { label: firstRefusal ?? "SEND FLARE", ready: !firstRefusal }
-          : { label: firstRefusal ?? `TEST SHOT (${left} LEFT)`, ready: !firstRefusal },
-      // One refusal for both buttons is said once.
-      secondary:
-        flare || sos || (secondRefusal && secondRefusal === firstRefusal)
-          ? undefined
-          : {
-              label: secondRefusal ?? `${kind === "HE" ? "FIRE ALL GUNS" : `FIRE ${kind}`}${lay !== undefined ? ` ±${lay} m` : ""}`,
-              ready: !secondRefusal,
-            },
-      note:
-        readyIn > 0 && !flare
-          ? `ARTILLERY READY IN ${readyIn}s`
-          : spotting && mark && !rangedOn(game, team, mark) && spotting.burst
-            ? "NEW TARGET · TEST SHOT FIRST"
-            : post
-              ? `${post.name} · BETTER AIM FROM HERE`
-              : undefined,
-      fall: spotting?.burst ? fallOfShot(p, spotting.aim, spotting.burst) : undefined,
-      keys: `${glassesCalls(game.map).length > 1 ? `${callName()} ${flare ? "FLARE" : kind}  ·  ` : ""}${keyLabel(settings.bindings.glasses)} PUT AWAY  ·  ${keyLabel(settings.bindings.tactical)} MAP`,
+      refusal: refusal ? `${refusal.toUpperCase()}${readyIn > 0 ? ` · ${readyIn}s` : ""}` : undefined,
+      verb: flare ? "SEND FLARE" : `FIRE · FIRST SHELL IN ${artilleryRules.warning / 30}s`,
+      ring: mark ? callRing(mark, radius) : undefined,
+      note: post ? `${post.name} · TIGHTER SHELLS FROM HERE` : undefined,
+      map: keyLabel(settings.bindings.tactical),
     },
     window.innerWidth,
     window.innerHeight,
