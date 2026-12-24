@@ -252,6 +252,18 @@ function spawn(g: Game, p: Soldier, weapon: WeaponState, toss: Toss, gentle: boo
   return drop;
 }
 
+function primaryToDrop(p: Soldier) {
+  if (!p.inventory || p.unarmed || p.tank !== undefined) return;
+  if (p.loadout === "emplacement" || p.loadout === "mortar") return;
+  const primary = p.flamePrimary ?? p.inventory.primary;
+  return !primary || primary.kind === "flamethrower" || primary.kind === "pistol" ? undefined : primary;
+}
+/** Whether the weapon in his hands would fall from them if he died now. */
+export function dropsHeldWeapon(p: Soldier) {
+  const primary = primaryToDrop(p);
+  return !!primary && p.equippedSlot !== "sidearm" && p.weapon === primary.kind && p.weaponId === primary.id;
+}
+
 // What a soldier lets fall at death: the primary weapon, live ammunition and
 // all. The set-up kits (emplacement, mortar) carry only a pistol; a tank's crew
 // die inside it; the flame kit drops itself (src/flamethrower.ts), with the
@@ -265,12 +277,9 @@ export function dropOnDeath(g: Game, p: Soldier, toss: Toss = {}) {
     const slung = slungWeapon(p.id, g.tick);
     if (slung) spawn(g, p, foundWeapon(slung), toss, false);
   }
-  if (!p.inventory || p.unarmed || p.tank !== undefined) return;
-  if (p.loadout === "emplacement" || p.loadout === "mortar") return;
-  const inHand = p.equippedSlot !== "sidearm";
-  const primary = p.flamePrimary ?? p.inventory.primary;
-  if (!primary || primary.kind === "flamethrower" || primary.kind === "pistol") return;
-  const live = inHand && p.weapon === primary.kind && p.weaponId === primary.id;
+  const primary = primaryToDrop(p);
+  if (!primary) return;
+  const live = dropsHeldWeapon(p);
   const weapon: WeaponState = live ? { ...primary, ammo: p.ammo, reserve: p.reserve } : { ...primary };
   spawn(g, p, weapon, toss, false);
   p.weaponDropped = live;

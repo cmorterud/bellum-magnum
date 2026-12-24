@@ -775,8 +775,10 @@ export function mergeGunParts(self: Renderer, gun: EmplacementMesh) {
 
 // The template for a dropped weapon: from the carrier's own model while it
 // still holds that weapon, else built from the weapon's design.
-export function weaponTemplate(self: Renderer, drop: DroppedWeapon) {
-  const key = `${drop.weapon.kind}|${drop.weapon.id}`;
+export type WeaponCarried = { owner: number; weapon: Pick<DroppedWeapon["weapon"], "kind" | "id"> };
+const weaponKey = (drop: WeaponCarried) => `${drop.weapon.kind}|${drop.weapon.id}`;
+export function weaponTemplate(self: Renderer, drop: WeaponCarried) {
+  const key = weaponKey(drop);
   const cached = self.weaponTemplates.get(key);
   if (cached) return cached;
   let template: { mesh: pc.Mesh; material: pc.Material }[] = [];
@@ -821,7 +823,8 @@ export function weaponTemplate(self: Renderer, drop: DroppedWeapon) {
 // One shape for the shadow of every dropped weapon of a kind: a rifle is five or
 // so materials, and some 60 shadow draws a frame on Verdun were these (M3
 // profiles, 2026-12-22).
-function droppedShape(self: Renderer, key: string, template: { mesh: pc.Mesh; material: pc.Material }[]) {
+export function droppedShape(self: Renderer, drop: WeaponCarried, template = self.weaponTemplate(drop)) {
+  const key = weaponKey(drop);
   if (!self.droppedShapes.has(key)) self.droppedShapes.set(key, castingShape(self.app.graphicsDevice, template));
   return self.droppedShapes.get(key);
 }
@@ -854,7 +857,7 @@ export function drawDroppedWeapons(self: Renderer, g: RenderScene, alpha: number
       // cascade (texels ~15 cm) drew each one again for nothing (src/detail-budget.ts).
       for (const mi of entity.render!.meshInstances) mi.shadowCascadeMask = nearCascades;
       self.app.root.addChild(entity);
-      const shape = droppedShape(self, `${drop.weapon.kind}|${drop.weapon.id}`, template);
+      const shape = droppedShape(self, drop, template);
       if (shape) self.droppedCasters.set(entity, castAs(self.app, entity, shape, self.material("#ffffff"), nearCascades));
       self.droppedWeapons.set(drop.id, entity);
     }

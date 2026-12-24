@@ -26,8 +26,10 @@ import * as pc from "playcanvas";
 import { groundHeight } from "../map";
 import type { Event, Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
+import { dropsHeldWeapon } from "../weapon-drops";
+import { droppedShape } from "./emplacements";
 import { isSpareWeapon } from "./soldier-build";
-import { rifleShown, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
+import { rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
   const rig = self.soldiers[p.id],
@@ -607,6 +609,22 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
     parts,
     hip.y,
   );
+}
+
+/** Build what this soldier's death will draw, as it will look then: his body,
+ * and the weapon that falls from his hands. Left to the battle, the first man
+ * of each kit to die held a frame up for 9 to 19 ms on a laptop. */
+export function prepareFall(self: Renderer, p: Soldier) {
+  const rig = self.soldiers[p.id];
+  if (!rig || !p.weaponId || !dropsHeldWeapon(p)) {
+    self.casualtyMesh(p);
+    return;
+  }
+  if (self.app.graphicsDevice) droppedShape(self, { owner: p.id, weapon: { kind: p.weapon, id: p.weaponId } });
+  const shown = rifleShown(rig);
+  showRifle(rig, false);
+  self.casualtyMesh(p);
+  showRifle(rig, shown);
 }
 
 export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose(p)) {
