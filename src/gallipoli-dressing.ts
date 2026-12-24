@@ -158,14 +158,14 @@ export function gallipoliDugouts(map: MapDefinition): Dugout[] {
       const c = monashCentre(z),
         floor = groundHeight(c, z, map);
       if (hash(z * 3.1 + facing) < 0.25) continue; // not every spot
-      for (let off = 3; off < 12; off += 0.25) {
-        const x = c - facing * off,
-          y = groundHeight(x, z, map);
-        if (y - floor < 1.4) continue;
-        // Cut it into the slope here: the terrace is at this height.
-        out.push({ x, z, floor: y - 0.15, facing });
-        break;
-      }
+      const at = (off: number) => groundHeight(c - facing * off, z, map);
+      // The back of a bench cut in the hillside (the terraces under Quinn's
+      // Post), where there is one: level in front and rising behind.
+      let off = 3;
+      while (off < 12 && !(at(off) - floor > 1.4 && at(off) - at(off - 1.4) < 0.3 && at(off + 1.2) - at(off) > 0.9)) off += 0.25;
+      // Else cut into the slope itself, the terrace at this height.
+      if (off >= 12) for (off = 3; off < 12 && at(off) - floor < 1.4; ) off += 0.25;
+      if (off < 12) out.push({ x: c - facing * off, z, floor: at(off) - 0.15, facing });
     }
   return out;
 }
@@ -175,7 +175,7 @@ export function dugoutParts(g: Dugout): BackdropBox[] {
     k = Math.round(g.x * 13 + g.z * 7);
   const bag = ["#9a8a66", "#8c7c5a", "#a39370"];
   // Spoil terrace thrown out in front, mostly buried in the slope.
-  out.push({ x: g.x + f * 0.9, y: g.floor - 0.62, z: g.z, w: 1.7, h: 0.64, d: 2.9, color: "#86704f" });
+  out.push({ x: g.x + f * 0.9, y: g.floor - 1.58, z: g.z, w: 1.7, h: 1.6, d: 2.9, color: "#86704f" });
   // Sandbag cheek walls running back into the slope either side of the door,
   // stepping down as the ground rises, so the dugout sits in the hillside.
   for (const s of [-1, 1])
