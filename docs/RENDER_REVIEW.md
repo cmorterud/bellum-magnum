@@ -30,10 +30,10 @@ The map picker's card images in `public/previews/` are frames from the game, not
 
 ```sh
 npx vite build --base /sector-control/
-node tools/map-previews.mjs dist public/previews
+node tools/map-previews.mjs dist public
 ```
 
-Each map opens at `quality=high` with the fixed opening seed, runs a short battle and is captured in third person with the HUD hidden, at 1280×720 downscaled to a 640×360 JPEG. Name maps after the output folder to render only those, for example `node tools/map-previews.mjs dist public/previews verdun village`. The per-map camera and timing live in `previewShots` in `tools/map-preview-shots.mjs`. The co-op missions' website pictures are `mission-<id>` entries there (960×540), each with a `stage` that sets the scene. `npm run previews` renders them all into `public/previews/`, and the **README media** workflow re-renders them alongside the README GIFs (untick **Also re-render the map picker's card pictures** to skip them). It runs under SwiftShader, which is slow (about a minute a map); `CHROME_PATH` can point at a Chrome with a GPU.
+Each map opens at `quality=high` with the fixed opening seed, runs a short battle and is captured in third person with the HUD hidden. One frame, drawn at 2560×1440, is scaled down to the card (a 640×360 JPEG in `public/previews/`) and to the loading screen's picture (a 1920×1080 WebP in `public/covers/`), so the two always show the same moment. Name maps after the output folder to render only those, for example `node tools/map-previews.mjs dist public verdun village`. The per-map camera and timing live in `previewShots` in `tools/map-preview-shots.mjs`. The co-op missions' website pictures are `mission-<id>` entries there (960×540), each with a `stage` that sets the scene. `npm run previews` renders them all, and the **README media** workflow re-renders them alongside the README GIFs (untick **Also re-render the map picker's card pictures** to skip them). It runs under SwiftShader, which is slow (two to four minutes a map); `CHROME_PATH` can point at a Chrome with a GPU.
 
 ## Map guide pictures and heatmaps
 

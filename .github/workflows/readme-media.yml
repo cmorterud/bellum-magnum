@@ -284,8 +284,7 @@ jobs:
         env:
           MAP: ${{ matrix.map }}
         run: |
-          mkdir -p previews
-          node tools/map-previews.mjs dist previews "$MAP"
+          node tools/map-previews.mjs dist pictures "$MAP"
       # The map guide's top-down picture (none for a night map: the guide
       # shows its daylight twin's).
       - run: npm ci
@@ -298,7 +297,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: map-preview-${{ matrix.map }}
-          path: previews/
+          path: pictures/
           retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
@@ -358,7 +357,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: map-preview-*
-          path: previews
+          path: pictures
           merge-multiple: true
         # Nothing to download when the run skipped the map pictures.
         continue-on-error: true
@@ -386,11 +385,12 @@ jobs:
           # The landing page's clips and posters (src/landing-clips.ts).
           # Not the built site's: it carries the old clips, which would land on the new.
           find rendered -path 'rendered/readme-media-build' -prune -o -path '*/clips/*' -type f \( -name '*.mp4' -o -name '*.jpg' \) -print -exec cp {} public/clips/ \;
-          if test -d previews; then cp previews/*.jpg public/previews/; fi
+          # The map picker's cards and the loading screen's large pictures.
+          if test -d pictures; then mkdir -p public/covers && cp pictures/previews/*.jpg public/previews/ && cp pictures/covers/*.webp public/covers/; fi
           # The map guide's pictures and heatmaps (src/map-guide-page.ts).
           if test -d overheads; then mkdir -p public/map-guide/overheads && cp overheads/* public/map-guide/overheads/; fi
           if test -d heat; then mkdir -p public/map-guide/heat && cp heat/* public/map-guide/heat/; fi
-          if git diff --quiet -- docs/media public/previews public/clips public/map-guide && test -z "$(git ls-files --others --exclude-standard docs/media public/previews public/clips public/map-guide)"; then
+          if git diff --quiet -- docs/media public/previews public/covers public/clips public/map-guide && test -z "$(git ls-files --others --exclude-standard docs/media public/previews public/covers public/clips public/map-guide)"; then
             echo "The rendered media match docs/media and public/previews; nothing to commit." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -398,7 +398,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add docs/media public/previews public/clips public/map-guide
+          git add docs/media public/previews public/covers public/clips public/map-guide
           git commit -m "Re-render the README GIFs and map pictures" -m "Rendered by $RUN_URL"
           git push origin "$branch"
           note=""

@@ -370,7 +370,7 @@ export function pausePage(host: PauseHost) {
   };
   const menu = briefing.el("menu");
   menu.classList.remove("hidden");
-  menu.innerHTML = `<section class="panel pause-page ${kind}" role="dialog" aria-modal="true" aria-labelledby="pause-title" style="--hero:url('${publicAsset(`previews/${map.id}.jpg`)}')">
+  menu.innerHTML = `<section class="panel pause-page ${kind}" role="dialog" aria-modal="true" aria-labelledby="pause-title" style="--hero:url('${publicAsset(`covers/${map.id}.webp`)}')">
     <div class="pause-rail">
       <div class="pause-title"><span class="eyebrow">${eyebrow}</span><h1 id="pause-title" tabindex="-1">${online ? "Menu" : "Paused"}</h1><p>${note}</p></div>
       <button id="primary"><b>Resume</b> <kbd>Esc</kbd></button>

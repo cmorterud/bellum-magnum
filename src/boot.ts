@@ -15,7 +15,7 @@ import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
 import { publicAsset } from "./public-assets";
 import { migrateSave } from "./save-store";
-import { fieldById, modeOf } from "./site/catalogue";
+import { coverPicture, fieldById, modeOf } from "./site/catalogue";
 import { coverCard } from "./site/card";
 import { startSite } from "./site/site";
 import { deploysItself, isGameVisit } from "./visit";
@@ -52,6 +52,7 @@ if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
       name: "Training Grounds",
       facts: ["Étaples, behind the lines"],
       picture: publicAsset("previews/training.jpg"),
+      large: coverPicture("training"),
     });
   import("./main").catch((error: unknown) => {
     console.error(error);
