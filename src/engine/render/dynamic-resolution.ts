@@ -12,14 +12,20 @@
 //   Frames held to 48 a second come on time, which looked like headroom: a
 //   MacBook Air that had held 72 went to four times the pixels after one rough
 //   spell, heated up and fell to 35 (2026-12-23).
+// - before it climbs it asks how long the graphics chip takes over a picture
+//   now (frame-cost.ts), where the browser can tell, and stays when the larger
+//   one would not fit. Pictures on time say nothing about how much room is
+//   left: a chip at 12 of its 13.9 ms went up a step three times in a minute,
+//   came back down each time, and two late pictures in three fell in those
+//   seconds (MacBook Air, 2026-12-24).
 //
 // The whole canvas steps, not just the 3D scene: the final pass (bloom mix,
 // sharpening, grain, vignette) and the UI layers run at canvas resolution, and
 // scaling only the scene left them at full Retina size, ~2.8 ms more than the
 // old canvas on Spring Offensive on an M3 (2026-12-07 profiles).
 //
-// WebGL2 gives no reliable GPU timer, so frame intervals are the signal: a
-// frame that keeps pace with the display's refresh is taken as headroom.
+// Not every browser can time the graphics chip, so frame intervals are the
+// first signal: a frame that keeps pace with the display's refresh.
 // The refresh interval is learned from the fastest frames seen, including the
 // landing page's, snapped to a common rate.
 //
@@ -47,6 +53,13 @@ export const dynamicResolutionRules = {
   // A dropped step is barred for this long at first (ms), doubling to the max.
   barMs: 8000,
   maxBarMs: 120000,
+  // Share of the budget the larger picture may take, reckoned by its pixels. A
+  // little over the whole at first: a chip with little to do runs slower than
+  // it can. Once that step has been dropped, less than the whole.
+  fits: 1.1,
+  fitsAgain: 0.8,
+  // Too much: asked again after this long (ms).
+  askAgainMs: 10000,
 };
 
 export const displayRates = [240, 165, 144, 120, 100, 90, 75, 60, 50, 30];
@@ -61,6 +74,12 @@ export function snapRefresh(ms: number) {
 export const pixelRatioFor = (devicePixelRatio: number, rules = dynamicResolutionRules) =>
   Math.max(1, Math.min(rules.maxPixelRatio, devicePixelRatio || 1));
 
+/** What a picture costs the graphics chip: ms, undefined while it is being found out, null if it can't be. */
+export interface CostGauge {
+  ask(): number | null | undefined;
+  rest(): void;
+}
+
 export class DynamicResolution {
   // Lowest scale: pixel ratio 1 as a share of the screen's ratio.
   readonly floor: number;
@@ -71,16 +90,29 @@ export class DynamicResolution {
   private clock = 0;
   private barredUntil = new Map<number, number>();
   private barMs: number;
+  // Steps that had to be dropped.
+  private dropped = new Set<number>();
   constructor(
     private maxRatio: number,
     private rules = dynamicResolutionRules,
+    private gauge?: CostGauge,
   ) {
     this.maxRatio = Math.max(1, maxRatio);
     this.floor = 1 / this.maxRatio;
     this.barMs = rules.barMs;
   }
   get scale() {
-    return this.floor >= 1 ? 1 : this.floor + ((1 - this.floor) * this.level) / this.rules.steps;
+    return this.scaleAt(this.level);
+  }
+  private scaleAt(level: number) {
+    return this.floor >= 1 ? 1 : this.floor + ((1 - this.floor) * level) / this.rules.steps;
+  }
+  // Whether the graphics chip has room for a step's picture: undefined until it is known.
+  private fits(step: number, budget: number) {
+    const ms = this.gauge ? this.gauge.ask() : null;
+    if (ms === undefined) return undefined;
+    const larger = (this.scaleAt(step) / this.scale) ** 2;
+    return ms === null || ms * larger <= budget * (this.dropped.has(step) ? this.rules.fitsAgain : this.rules.fits);
   }
   // The canvas pixel ratio for the current step: 1 up to the screen's ratio.
   get pixelRatio() {
@@ -111,6 +143,7 @@ export class DynamicResolution {
     this.refreshMs = Math.min(this.refreshMs ?? fast, fast);
     if (!active || this.floor >= 1) {
       this.kept = 0;
+      this.gauge?.rest();
       return undefined;
     }
     const budget = pacedMs ?? Math.max(this.refreshMs, 1000 / this.rules.targetFps),
@@ -119,6 +152,7 @@ export class DynamicResolution {
     if (mean > budget * missAt && this.level > 0) {
       const drop = mean > budget * this.rules.bigMissAt ? 2 : 1;
       this.barredUntil.set(this.level, this.clock + this.barMs);
+      this.dropped.add(this.level);
       this.barMs = Math.min(this.rules.maxBarMs, this.barMs * 2);
       this.level = Math.max(0, this.level - drop);
       this.kept = 0;
@@ -126,10 +160,14 @@ export class DynamicResolution {
       this.kept++;
       const next = this.level + 1;
       if (this.kept >= this.rules.keepWindows && next <= this.rules.steps && (this.barredUntil.get(next) ?? 0) <= this.clock) {
-        this.level = next;
+        const fits = this.fits(next, budget);
+        if (fits === undefined) return undefined;
+        if (fits) this.level = next;
+        else this.barredUntil.set(next, this.clock + this.rules.askAgainMs);
         this.kept = 0;
       }
     } else this.kept = 0;
+    if (!this.kept) this.gauge?.rest();
     return this.level === before ? undefined : this.scale;
   }
 }
