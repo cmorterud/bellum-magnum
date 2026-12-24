@@ -1,7 +1,25 @@
-// The "Front line" HUD preset: a minimal, presentation-only HUD for players
-// who want the battlefield rather than the dashboard. It changes nothing about
-// the rules. The standard HUD stays the default.
-export type HudPreset = "standard" | "frontLine";
+import { hudLayoutRules } from "./hud-layout";
+
+// How much of the HUD shows. Presentation only: no preset changes the rules.
+// "standard", the default, is quiet: after the first moments of a battle each
+// part shows only while it has something to say (quietHud). "full" keeps every
+// part up, and "frontLine" is for players who want hardly any.
+export const hudPresets = ["standard", "full", "frontLine"] as const;
+export type HudPreset = (typeof hudPresets)[number];
+
+export interface QuietState {
+  preset: HudPreset;
+  /** Lessons point at the HUD's parts, so all of them stay up. */
+  practice: boolean;
+  tick: number;
+  now: number;
+  /** Pressing reload brings everything back for a moment (ammoPeekMs). */
+  peekUntil: number;
+}
+
+/** Whether the parts with nothing to say leave the screen. */
+export const quietHud = (s: QuietState) =>
+  s.preset === "standard" && !s.practice && s.tick > hudLayoutRules.keyListTicks && s.now >= s.peekUntil;
 
 export const frontLineRules = {
   /** How long pressing reload shows the ammo card, so a full magazine can be checked. */

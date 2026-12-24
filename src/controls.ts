@@ -1,4 +1,4 @@
-import type { HudPreset } from "./hud-preset";
+import { hudPresets, type HudPreset } from "./hud-preset";
 import { inputNames } from "./input-names";
 import { freshPad, loadPad, type PadSettings } from "./pad-controls";
 import { printStrength } from "./print-strength";
@@ -37,7 +37,7 @@ export interface ControlSettings {
   bindings: Record<ControlAction, string>;
   toggleSprint: boolean;
   firstPerson: boolean;
-  /** "frontLine" is the minimal HUD preset; see hud-preset.ts. */
+  /** How much of the HUD shows; see hud-preset.ts. */
   hud: HudPreset;
   /** Near blasts shake the camera (position and roll only). */
   cameraShake: boolean;
@@ -145,7 +145,7 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
     if (!saved) return settings;
     if (typeof saved.firstPerson === "boolean") settings.firstPerson = saved.firstPerson;
     if (typeof saved.toggleSprint === "boolean") settings.toggleSprint = saved.toggleSprint;
-    if (saved.hud === "frontLine") settings.hud = "frontLine";
+    if (hudPresets.includes(saved.hud)) settings.hud = saved.hud;
     if (typeof saved.cameraShake === "boolean") settings.cameraShake = saved.cameraShake;
     if (hudScales.includes(saved.hudScale)) settings.hudScale = saved.hudScale;
     if (typeof saved.reduceMotion === "boolean") settings.reduceMotion = saved.reduceMotion;

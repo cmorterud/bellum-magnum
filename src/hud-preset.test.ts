@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { freshControls, loadControls, saveControls } from "./controls";
-import { frontLineAmmoShown, frontLineFlagShown, frontLineRules } from "./hud-preset";
+import { frontLineAmmoShown, frontLineFlagShown, frontLineRules, hudPresets, quietHud } from "./hud-preset";
+import { hudLayoutRules } from "./hud-layout";
 
 const idle = { crewing: false, reloading: false, overheated: false, now: 10_000, peekUntil: 0 };
 
@@ -36,4 +37,17 @@ it("shows ammo only while reloading, overheated, crewing a weapon or just after 
 it("shows a flag marker only near the flag", () => {
   expect(frontLineFlagShown(frontLineRules.flagLabelRange)).toBe(true);
   expect(frontLineFlagShown(frontLineRules.flagLabelRange + 1)).toBe(false);
+});
+
+it("quiets the standard HUD once a battle is under way, and brings it back on reload", () => {
+  const later = { preset: "standard", practice: false, tick: hudLayoutRules.keyListTicks + 1, now: 10_000, peekUntil: 0 } as const;
+  expect(quietHud(later)).toBe(true);
+  expect(quietHud({ ...later, tick: 30 })).toBe(false);
+  expect(quietHud({ ...later, practice: true })).toBe(false);
+  expect(quietHud({ ...later, peekUntil: later.now + frontLineRules.ammoPeekMs })).toBe(false);
+  for (const preset of ["full", "frontLine"] as const) expect(quietHud({ ...later, preset })).toBe(false);
+});
+
+it("remembers every preset it offers", () => {
+  for (const hud of hudPresets) expect(loadControls({ getItem: () => JSON.stringify({ hud }) }).hud).toBe(hud);
 });

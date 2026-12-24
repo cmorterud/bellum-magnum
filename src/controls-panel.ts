@@ -10,6 +10,7 @@ import {
   type ControlSettings,
   type HudScale,
 } from "./controls";
+import { hudPresets, type HudPreset } from "./hud-preset";
 import { controllerSection } from "./controller-panel";
 import { pads } from "./pads";
 
@@ -429,18 +430,31 @@ export class ControlsPanel {
     this.panel.append(size);
     const preset = document.createElement("label");
     preset.className = "hud-preset";
-    const frontLine = document.createElement("input");
-    frontLine.type = "checkbox";
-    frontLine.checked = this.settings.hud === "frontLine";
-    frontLine.onchange = () => {
-      this.settings.hud = frontLine.checked ? "frontLine" : "standard";
-      this.changed();
+    const names: Record<HudPreset, string> = { standard: "What matters now", full: "Everything", frontLine: "Almost nothing (Front line)" };
+    const presetSelect = document.createElement("select");
+    for (const id of hudPresets) {
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = names[id];
+      option.selected = id === this.settings.hud;
+      presetSelect.append(option);
+    }
+    const reload = keyName(this.settings.bindings.reload);
+    const notes: Record<HudPreset, string> = {
+      standard: `Health, rewards and extra keys show when they matter. Press ${reload} to see everything for a moment.`,
+      full: "Everything stays on screen.",
+      frontLine:
+        "No minimap, kill feed, scores, health or controls bar. Ammo shows while reloading or when you press " +
+        `${reload}; flag state shows near a flag. ${keyboardKey(this.settings.bindings.scoreboard)} opens the scoreboard.`,
     };
     const note = document.createElement("small");
-    note.textContent =
-      "No minimap, kill feed, scores, health or controls bar. Ammo shows while reloading or when you press " +
-      `${keyName(this.settings.bindings.reload)}; flag state shows near a flag. ${keyboardKey(this.settings.bindings.scoreboard)} opens the scoreboard.`;
-    preset.append(frontLine, " Front line HUD", note);
+    note.textContent = notes[this.settings.hud];
+    presetSelect.onchange = () => {
+      this.settings.hud = presetSelect.value as HudPreset;
+      note.textContent = notes[this.settings.hud];
+      this.changed();
+    };
+    preset.append("On screen ", presetSelect, note);
     this.panel.append(preset);
     const reset = document.createElement("button");
     reset.textContent = "Reset controls";

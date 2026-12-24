@@ -11,6 +11,7 @@ import {
   blowWhistle,
   chargeCommand,
   chargePromptReady,
+  someoneToCharge,
   chargeRules,
   charging,
   startLoneCharge,
@@ -76,6 +77,24 @@ describe("discoverability", () => {
     g.step({ ...idle(), sprint: true, z: -1, melee: true });
     expect(p.melee?.kind).toBe("charge");
     expect(chargePromptReady(g, p)).toBe(false);
+  });
+
+  it("offers a charge only with an enemy ahead to run at", () => {
+    const g = field(2),
+      p = g.players[0],
+      foe = g.players.find((q) => q.team !== p.team)!;
+    for (const q of g.players) if (q !== p && q !== foe) q.hp = 0;
+    at(p, 0, 0);
+    p.yaw = 0;
+    at(foe, 0, -15);
+    expect(someoneToCharge(g, p)).toBe(true);
+    at(foe, 0, 15);
+    expect(someoneToCharge(g, p)).toBe(false);
+    at(foe, 0, -40);
+    expect(someoneToCharge(g, p)).toBe(false);
+    at(foe, 0, -15);
+    foe.downed = { by: 0 } as unknown as typeof foe.downed;
+    expect(someoneToCharge(g, p)).toBe(false);
   });
 
   it("tells the player whose whistle it was, and warns of the enemy's", () => {
