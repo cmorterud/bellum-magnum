@@ -667,11 +667,12 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
         { flags: ["E", "F"], spawn: { red: { x: -50, z: 0 }, blue: { x: -146, z: 0 } } },
         { flags: ["G"], spawn: { red: { x: -90, z: 0 }, blue: { x: -146, z: 0 } } },
       ],
-      // At 40 a side these won 3 of 8 bot matches. The losses ran out of time
-      // before the ridge or before Souville, most with few men left.
-      pool: { perSoldier: 4, perPhase: 3 },
-      clock: { start: 360, perPhase: 240 },
-      defenderRespawn: 6,
+      // At 40 a side these won 4 of 8 bot matches. With 4 men a soldier, 360 s
+      // and a 6 s French respawn it was 2 of 7 after the artillery revamp
+      // (2026-12-24), and the attack often stalled at the first flags.
+      pool: { perSoldier: 5, perPhase: 3 },
+      clock: { start: 420, perPhase: 240 },
+      defenderRespawn: 11,
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 } },
       // Domination and capture the flag play the seven flags end to end.
       even: () => verdunMap,
