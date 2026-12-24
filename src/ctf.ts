@@ -93,9 +93,12 @@ const verdunLayout: CtfLayout = {
     { id: "E", team: "red", name: "Hardaumont Work", x: 49, z: 29 },
     { id: "F", team: "red", name: "Caillette Wood", x: 130, z: 26 },
   ],
+  // France has only posts and Germany two trenches, so the Germans carry one
+  // line further back. With both drops at the front, Germany won 8 bot matches
+  // of 8 (2026-12-23).
   drops: {
     blue: { name: "Forward post", x: -68, z: 2 },
-    red: { name: "Front trench", x: 63, z: 2 },
+    red: { name: "Support trench", x: 75, z: 2 },
   },
 };
 // Ypres with its rear (MapDefinition.layoutRear): one of each side's flags
