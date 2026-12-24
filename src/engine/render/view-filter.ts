@@ -6,7 +6,10 @@ import { deviceChunks } from "./shader-chunks";
 // again for every picture over the full screen, at a Retina screen's pixels:
 // 72 FPS fell to 28 on an M3 for as long as it lasted (2026-12-24). Here the
 // finished picture is copied and drawn back through a small blur, once across
-// and once down, at the canvas's own size. Costs nothing while nothing shows.
+// and once down, at the canvas's own size. A strong blur leaves nothing finer
+// than two pixels, so it is worked out at half the size, with a quarter of the
+// reads: a close shell is the worst moment to slow down. Costs nothing while
+// nothing shows.
 
 export interface ViewTone {
   /** The blur's standard deviation in CSS pixels, as in CSS. */
@@ -32,20 +35,59 @@ export function mixTones(tones: Iterable<ViewTone>): Required<ViewTone> | undefi
   return all;
 }
 
+/** From this deviation on, in the canvas's pixels, the blur is worked out at half the size. */
+export const halfSizeFrom = 2;
+// What making the picture smaller and larger again blurs by itself, in square
+// pixels: four averaged into one, then a blend between neighbours twice as wide.
+export const halfSizeOwn = 0.25 + 0.75;
+
+export interface BlurPass {
+  /** Of the picture it draws. */
+  size: "whole" | "half";
+  across: 0 | 1;
+  /** Deviation in pixels of the picture it reads. */
+  sigma: number;
+  steps: number;
+}
+/** The passes for a blur; the last one draws to the canvas. */
+export function blurPasses(sigma: number, from = halfSizeFrom): BlurPass[] {
+  const steps = blurSteps(sigma);
+  if (!steps) return [{ size: "whole", across: 0, sigma: 0, steps: 0 }];
+  if (sigma < from)
+    return [
+      { size: "whole", across: 1, sigma, steps },
+      { size: "whole", across: 0, sigma, steps },
+    ];
+  const left = Math.sqrt(sigma * sigma - halfSizeOwn);
+  return [
+    { size: "half", across: 1, sigma: left, steps: blurSteps(left) },
+    { size: "half", across: 0, sigma: left / 2, steps: blurSteps(left / 2) },
+    { size: "whole", across: 0, sigma: 0, steps: 0 },
+  ];
+}
+
 const source = `
 uniform sampler2D bmViewMap;
+uniform vec3 bmViewSize; // of the picture it draws; z: 1 when it reads one twice as large
 uniform vec4 bmViewBlur; // xy: across or down; z: deviation in pixels; w: steps
 uniform vec3 bmViewTone; // saturate, contrast, brightness
 void main() {
   vec2 texel = 1.0 / vec2(textureSize(bmViewMap, 0));
-  vec3 sum = texture2D(bmViewMap, gl_FragCoord.xy * texel).rgb;
+  vec2 at = gl_FragCoord.xy / bmViewSize.xy;
+  vec3 sum = texture2D(bmViewMap, at).rgb;
   float weight = 1.0, fall = -0.5 / max(bmViewBlur.z * bmViewBlur.z, 1e-4);
   for (int i = 0; i < int(bmViewBlur.w); i++) {
     // Two neighbours in one read, between them where their weights balance.
     float a = float(i) * 2.0 + 1.0, b = a + 1.0;
     float wa = exp(a * a * fall), wb = exp(b * b * fall), w = wa + wb;
-    vec2 d = bmViewBlur.xy * (w > 0.0 ? (a * wa + b * wb) / w : a);
-    sum += w * (texture2D(bmViewMap, (gl_FragCoord.xy + d) * texel).rgb + texture2D(bmViewMap, (gl_FragCoord.xy - d) * texel).rgb);
+    float away = w > 0.0 ? (a * wa + b * wb) / w : a;
+    // Half the size: it stands between two pixels already, and so does every second one from there.
+    if (bmViewSize.z > 0.5) {
+      away = b;
+      w = wb;
+    }
+    vec2 d = bmViewBlur.xy * texel * away;
+    sum += w * (texture2D(bmViewMap, at + d).rgb + texture2D(bmViewMap, at - d).rgb);
     weight += 2.0 * w;
   }
   vec3 c = sum / weight;
@@ -68,8 +110,11 @@ export class ViewFilter {
   private readonly tones = new Map<string, ViewTone>();
   private readonly shader: pc.Shader;
   private readonly ids: pc.ScopeId[];
-  // One pixel each until the first time they are needed.
-  private readonly targets: pc.RenderTarget[];
+  private readonly taken: pc.RenderTarget;
+  private readonly whole: pc.RenderTarget;
+  private readonly half: pc.RenderTarget[];
+  /** halfSizeFrom, but tools/gpu-frame-cost.mjs prices the blur at full size too. */
+  halfFrom = halfSizeFrom;
   /** Whether the last picture went through it. */
   shown = false;
   constructor(private readonly app: pc.AppBase) {
@@ -81,8 +126,10 @@ export class ViewFilter {
       vertexChunk: "quadVS",
       fragmentChunk: "bmViewFilterPS",
     });
-    this.ids = ["bmViewMap", "bmViewBlur", "bmViewTone"].map((name) => device.scope.resolve(name));
-    this.targets = [target(device), target(device)];
+    this.ids = ["bmViewMap", "bmViewBlur", "bmViewTone", "bmViewSize"].map((name) => device.scope.resolve(name));
+    this.taken = target(device);
+    this.whole = target(device);
+    this.half = [target(device), target(device)];
     app.on("postrender", () => this.draw());
   }
 
@@ -97,18 +144,31 @@ export class ViewFilter {
       device = this.app.graphicsDevice,
       { width, height } = device;
     this.shown = false;
-    const [taken, across] = this.targets;
     // While the shader compiles its draws are skipped (src/rendering.ts). So it
     // is asked for from the first picture on, on the menu, long before it is needed.
-    if (!(this.shader as unknown as { ready: boolean }).ready) return this.pass(taken.colorBuffer, [0, 0, 0, 0], [1, 1, 1], across);
-    if (!tone || !width || !height) return;
-    for (const t of this.targets) if (t.width !== width || t.height !== height) t.resize(width, height);
-    this.take(taken.colorBuffer);
+    if (!(this.shader as unknown as { ready: boolean }).ready)
+      return this.pass(this.taken.colorBuffer, [0, 0, 0, 0], [1, 1, 1], this.whole);
+    if (!width || !height) return;
+    // So is the memory: a close shell is no time to find it.
+    fit(this.taken, width, height);
+    fit(this.whole, width, height);
+    for (const t of this.half) fit(t, Math.ceil(width / 2), Math.ceil(height / 2));
+    if (!tone) return;
+    this.take(this.taken.colorBuffer);
     this.shown = true;
-    const sigma = tone.blur * (width / (device.canvas.clientWidth || width)),
-      steps = blurSteps(sigma);
-    if (steps) this.pass(taken.colorBuffer, [1, 0, sigma, steps], [1, 1, 1], across);
-    this.pass((steps ? across : taken).colorBuffer, [0, 1, sigma, steps], [tone.saturate, tone.contrast, tone.brightness], null);
+    const passes = blurPasses(tone.blur * (width / (device.canvas.clientWidth || width)), this.halfFrom);
+    let from = this.taken;
+    passes.forEach(({ size, across, sigma, steps }, i) => {
+      const last = i === passes.length - 1,
+        to = last ? null : size === "half" ? this.half[i] : this.whole;
+      this.pass(
+        from.colorBuffer,
+        [across, 1 - across, sigma, steps],
+        last ? [tone.saturate, tone.contrast, tone.brightness] : [1, 1, 1],
+        to,
+      );
+      if (to) from = to;
+    });
   }
 
   // The canvas's finished picture. Where it is drawn with several samples a
@@ -124,11 +184,16 @@ export class ViewFilter {
   }
 
   private pass(map: pc.Texture, blur: number[], tone: number[], to: pc.RenderTarget | null) {
-    [map, blur, tone].forEach((value, i) => this.ids[i].setValue(value));
-    const device = this.app.graphicsDevice;
+    const device = this.app.graphicsDevice,
+      { width, height } = to ?? device;
+    [map, blur, tone, [width, height, map.width > width ? 1 : 0]].forEach((value, i) => this.ids[i].setValue(value));
     device.setDrawStates(pc.BlendState.NOBLEND, pc.DepthState.NODEPTH, pc.CULLFACE_NONE);
     pc.drawQuadWithShader(device, to, this.shader);
   }
+}
+
+function fit(t: pc.RenderTarget, width: number, height: number) {
+  if (t.width !== width || t.height !== height) t.resize(width, height);
 }
 
 function target(device: pc.GraphicsDevice) {

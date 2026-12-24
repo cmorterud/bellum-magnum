@@ -75,6 +75,9 @@ const variants = {
   shafts: "r.frame.volumetricFog.enabled=false;r.frame.update()",
   bloom: "r.frame.bloom.intensity=0;r.frame.update()",
   post: "r.frame.ssao.type='none';r.frame.volumetricFog.enabled=false;r.frame.bloom.intensity=0;r.frame.update()",
+  // These two add to the picture: shell shock at its strongest, and the same with its blur at full size.
+  shock: "view.set('tool',{blur:4,saturate:.3,contrast:.75})",
+  "shock-whole": "view.halfFrom=Infinity;view.set('tool',{blur:4,saturate:.3,contrast:.75})",
 };
 if (!option("--dist"))
   execFileSync(
@@ -208,7 +211,7 @@ try {
 async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
   window.requestAnimationFrame = () => 0;
   await new Promise((r) => setTimeout(r, 500));
-  const { renderer: r, hide } = window.sectorProfile.held(),
+  const { renderer: r, hide, view } = window.sectorProfile.held(),
     app = r.app,
     gl = app.graphicsDevice.gl,
     pixel = new Uint8Array(4);
@@ -287,9 +290,12 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
     bloom: frame.bloom.intensity,
     shadows: r.sun.light.castShadows,
     type: sun.shadowType,
+    halfFrom: view.halfFrom,
   };
   const restore = () => {
     hide([]);
+    view.set("tool", undefined);
+    view.halfFrom = shipped.halfFrom;
     frame.ssao.type = shipped.ssao;
     frame.volumetricFog.enabled = shipped.shafts;
     frame.bloom.intensity = shipped.bloom;
@@ -300,11 +306,11 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
     frame.update();
   };
   const apply = Object.fromEntries(
-    names.map((n) => [n, new Function("r", "hide", "sun", "leavesLast", "stillShadows", "pc1", variants[n])]),
+    names.map((n) => [n, new Function("r", "hide", "sun", "leavesLast", "stillShadows", "pc1", "view", variants[n])]),
   );
   window.__keepDrawing = async (name, ms) => {
     restore();
-    apply[name](r, hide, sun, leavesLast, stillShadows, 5);
+    apply[name](r, hide, sun, leavesLast, stillShadows, 5, view);
     let n = 0;
     for (const end = performance.now() + ms; performance.now() < end; n += 2) {
       measure(2);
@@ -323,7 +329,7 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
     for (let round = 0; round <= rounds; round++)
       for (const name of round % 2 ? names : names.toReversed()) {
         restore();
-        apply[name](r, hide, sun, leavesLast, stillShadows, 5);
+        apply[name](r, hide, sun, leavesLast, stillShadows, 5, view);
         measure(4);
         const cost = measure(round ? draws : 4);
         if (round) {
