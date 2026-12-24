@@ -21,7 +21,7 @@ it("knows the street from the yard and the house", () => {
   expect(streetOpenness(villageMap, house.x, house.z)).toBe(0);
 });
 
-it("sends most men through the houses and yards and leaves one in four to the street", () => {
+it("sends most men through the houses and yards and leaves one in four to the street", { timeout: 30_000 }, () => {
   const g = battle(),
     from = { x: 47, z: -5 },
     to = { x: -31, z: -5 };

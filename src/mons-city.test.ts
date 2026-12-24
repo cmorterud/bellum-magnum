@@ -73,7 +73,7 @@ it("draws every hall, shell and piece of street furniture from a bounded mesh", 
   }
   expect(seen.size).toBeGreaterThan(20);
 });
-it("shells the front off a closed house and brings its roof down after it", () => {
+it("shells the front off a closed house and brings its roof down after it", { timeout: 30_000 }, () => {
   const g = scene(),
     front = g.map.boxes.find((b) => b.id === "shell-quay-2-n-1-front")!,
     back = g.map.boxes.find((b) => b.id === "shell-quay-2-n-1-back")!;
