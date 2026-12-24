@@ -38,7 +38,7 @@ Free, no install, no sign-in.</p>
 
 <table>
   <tr>
-    <td><img src="docs/media/collapse.gif" alt="The town hall on the Grand-Place of Mons losing its walls and coming down in dust"></td>
+    <td><img src="docs/media/collapse.gif" alt="A house on the main street of Mons losing its walls and coming down in dust"></td>
     <td><img src="docs/media/flares.gif" alt="Flares going up over the wire and no man's land at night"></td>
   </tr>
   <tr>

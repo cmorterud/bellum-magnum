@@ -43,7 +43,7 @@ export const setPieces = [
     shot: () => ({ x: -12, y: 4, z: -54, tx: 24, ty: 0, tz: -38, fov: 50 }),
   },
   {
-    // The town hall on the Grand-Place of Mons loses its bearing walls and comes down in dust.
+    // A house on the main street of Mons loses its bearing walls and comes down in dust.
     name: "collapse",
     file: "collapse.gif",
     map: "village",
@@ -54,8 +54,8 @@ export const setPieces = [
     frames: 60,
     ticks: 2,
     warm: 90,
-    setup: (review) => review('collapse("start","town-hall")'),
-    shot: (t, { at }) => ({ ...orbit(at.x, at.z, 21, -1.35), y: 3.2, tx: at.x, ty: 3.5, tz: at.z, fov: 55 }),
+    setup: (review) => review('collapse("start","quay-2-n-1")'),
+    shot: (t, { at }) => ({ ...orbit(at.x, at.z, 16, 2.3), y: 3.2, tx: at.x, ty: 3.5, tz: at.z, fov: 55 }),
   },
   {
     // St Eloi at night: flares go up over the craters.
