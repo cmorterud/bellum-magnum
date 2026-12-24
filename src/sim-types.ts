@@ -4,6 +4,7 @@ import type { ArtilleryEvade } from "./artillery";
 import type { Awareness } from "./awareness";
 import type { BoundaryWarning } from "./boundary";
 import type { SoldierCharge, Shaken, ChargeEvent } from "./charge";
+import type { MusterEvent } from "./muster";
 import type { Wound, DeathReport, DamageDetails } from "./combat-history";
 import type { CombatReaction, CombatCover } from "./combat-reaction";
 import type { Command } from "./command";
@@ -667,6 +668,7 @@ export type Event = { id: number; tick: number } & (
   | MineEvent
   | SectionEvent
   | ChargeEvent
+  | MusterEvent
 );
 export interface Projectile extends V3 {
   origin?: V3;

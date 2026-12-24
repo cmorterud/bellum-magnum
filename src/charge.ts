@@ -17,6 +17,7 @@ import type { Game } from "./simulation";
 import { pathfind } from "./navigation";
 import type { Event, Soldier, Team } from "./sim-types";
 import { idle, type Command } from "./command";
+import type { Muster } from "./muster";
 export const chargeRules = {
   // One whistle per team every 50 s, whoever blows it.
   cooldownTicks: 50 * 30,
@@ -62,6 +63,8 @@ export interface ChargeState {
   active: Charge[];
   // Recent bayonet kills, which shake the victim's neighbours.
   kills: (Vec & { team: Team; tick: number })[];
+  // Men coming up to a player who has whistled for them (src/muster.ts).
+  musters: Partial<Record<Team, Muster>>;
 }
 // A soldier's part in a charge. Squad charges follow a whistle; a lone
 // charge is one bot rushing a close enemy when it has no round to fire.
@@ -89,6 +92,7 @@ export const createChargeState = (): ChargeState => ({
   sequence: 0,
   active: [],
   kills: [],
+  musters: {},
 });
 
 const player = (g: Game, id: number) => (g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id));
@@ -98,6 +102,9 @@ const human = (g: Game, p: Soldier) => g.humanPlayerIds.includes(p.id);
 // Running in the open with a levelled bayonet: what makes a charger easy to hit.
 export const charging = (p: Soldier) =>
   p.hp > 0 && ((p.melee?.kind === "charge" && !p.melee.struck) || (!!p.charge && Math.hypot(p.vx, p.vz) > 4.5));
+
+/** On the run of a whistled charge. */
+export const chargingOver = (g: Game, p: Soldier) => p.charge?.kind === "squad" && g.tick >= p.charge.startAt && g.tick < p.charge.until;
 
 // The HUD's "V · BAYONET CHARGE": pressing melee now would start a charge.
 export const chargePromptReady = (g: Game, p: Soldier) => p.mountedGun === undefined && meleeReady(g, p) && chargeStance(p, p.command);
@@ -164,13 +171,20 @@ export function whistleRecruits(g: Game, p: Soldier) {
     .slice(0, chargeRules.maxRecruits);
 }
 
-export function blowWhistle(g: Game, p: Soldier, aim: { yaw: number; pitch: number }, goal?: Vec) {
+// `formed` is who goes, and for how long at most, where they have formed up first (src/muster.ts).
+export function blowWhistle(
+  g: Game,
+  p: Soldier,
+  aim: { yaw: number; pitch: number },
+  goal?: Vec,
+  formed?: { recruits: Soldier[]; ticks: number },
+) {
   const state = g.charges;
   if (p.hp <= 0 || g.phase !== "playing" || p.mountedGun !== undefined || p.tank !== undefined || g.tick < state.readyAt[p.team])
     return null;
   state.readyAt[p.team] = g.tick + chargeRules.cooldownTicks;
   const target = goal ?? whistleTarget(g, p, aim.yaw, aim.pitch);
-  const recruits = whistleRecruits(g, p);
+  const recruits = formed?.recruits ?? whistleRecruits(g, p);
   const members = human(g, p) ? recruits : [p, ...recruits];
   const charge: Charge = {
     id: ++state.sequence,
@@ -200,13 +214,14 @@ export function blowWhistle(g: Game, p: Soldier, aim: { yaw: number; pitch: numb
     const offset = placed - shift;
     let own = { x: target.x + across.x * offset, z: target.z + across.z * offset };
     if (beyondPlayArea(own.x, own.z, g.map) > -2) own = { ...target };
+    q.artilleryEvade = null;
     q.charge = {
       id: charge.id,
       kind: "squad",
       target: own,
       // A moment to fix bayonets and hear the order, staggered down the line.
       startAt: g.tick + (q === p ? 0 : 4 + (q.id % 4) * 2),
-      until: g.tick + chargeRules.durationTicks + (q.id % 5) * 3,
+      until: g.tick + (formed?.ticks ?? chargeRules.durationTicks) + (q.id % 5) * 3,
     };
   }
   // The enemy hears it too: a whistle gives the charge away.
@@ -346,7 +361,7 @@ function panicCommand(g: Game, p: Soldier, s: Shaken): Command {
 // on an enemy-held flag with the enemy in sight.
 function botWhistle(g: Game, p: Soldier) {
   if (g.tick % 15 !== p.id % 15 || p.weapon !== "serviceRifle") return null;
-  if (g.tick < g.charges.readyAt[p.team] + chargeRules.botGraceTicks) return null;
+  if (g.tick < g.charges.readyAt[p.team] + chargeRules.botGraceTicks || g.charges.musters[p.team]) return null;
   if (awarenessSample(p, Math.floor(g.tick / 90), 811) > 0.35) return null;
   let goal: Vec | undefined;
   const m = p.assaultId !== null ? g.assaults.missions.find((m) => m.id === p.assaultId) : undefined;

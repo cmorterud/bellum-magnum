@@ -107,7 +107,8 @@ import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, ty
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
 import type { HitHistory } from "./lag-compensation";
 import { advanceTactics, createTactics, observeTactics, type Tactics } from "./squads";
-import { advanceCharges, createChargeState, observeCharges, blowWhistle, type ChargeState } from "./charge";
+import { advanceCharges, createChargeState, observeCharges, type ChargeState } from "./charge";
+import { advanceMusters, pressWhistle } from "./muster";
 import { clamp, type V3 } from "./engine/vec";
 import { type Command, foldCommands, idle } from "./command";
 import type { StepTicks } from "./engine/tick";
@@ -866,6 +867,7 @@ export class Game {
     advanceAssaults(this);
     advanceTactics(this);
     advancePicture(this);
+    advanceMusters(this);
     advanceCharges(this);
     advanceSections(this);
     advanceIron(this);
@@ -1012,7 +1014,7 @@ export class Game {
       // One whose page sent nothing for the half step didn't walk it, there or here.
       this.dt = this.stepTicks === 0.5 && playerControlled && !this.waited.has(p.id) ? 0.5 : 1;
       this.weaponStep(p, c, playerControlled, !droppedFlame && !switched);
-      if (c.whistle) blowWhistle(this, p, c);
+      if (c.whistle) pressWhistle(this, p, c);
       if (c.valour) spendValour(this, p, c.valour);
       if (c.build && playerControlled) build(this, p, c.build);
       if (c.veterans) callVeterans(this, p, c.veterans);
