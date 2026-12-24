@@ -4,7 +4,7 @@ import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import { sawmillMap } from "./sawmill-map";
 import { projectileRange } from "./combat-rules";
-import { board, seatAt, sidecarPose, sidecarRules, rideOf, toWorld, type Sidecar } from "./sidecar";
+import { board, seatAt, seatsOn, sidecarPose, sidecarRules, rideOf, toWorld, type Sidecar } from "./sidecar";
 import { groundHeight, type Box } from "./map";
 import { sidecarBotCommand } from "./bot-sidecar";
 
@@ -15,7 +15,7 @@ function valley() {
   g.commandOverride = () => idle();
   g.step(idle());
   const p = g.players[0];
-  const bike = g.sidecars.list.find((b) => b.team === p.team)!;
+  const bike = g.sidecars.list.find((b) => b.team === p.team && !b.solo)!;
   for (const q of g.players) if (q !== p) Object.assign(q, { x: q.team === "blue" ? -158 : 158, z: q.teamIndex * 1.5 - 6 });
   return { g, p, bike };
 }
@@ -23,9 +23,14 @@ const step = (g: Game, c: Partial<Command>, n = 1) => {
   for (let i = 0; i < n; i++) g.step({ ...idle(), yaw: g.players[0].yaw, ...c });
 };
 
-test("each side's patrol car stands at its shed", () => {
+test("each side's patrol car and motorcycle stand at its shed", () => {
   const { g } = valley();
-  expect(g.sidecars.list.map((b) => b.team).sort()).toEqual(["blue", "red"]);
+  expect(g.sidecars.list.map((b) => `${b.team} ${b.solo ? "motorcycle" : "car"}`).sort()).toEqual([
+    "blue car",
+    "blue motorcycle",
+    "red car",
+    "red motorcycle",
+  ]);
   for (const b of g.sidecars.list) expect(Math.abs(b.y - groundHeight(b.x, b.z, g.map))).toBeLessThan(0.5);
 });
 
@@ -50,6 +55,22 @@ test("a soldier climbs on with Interact, drives off fast along the road and clim
   step(g, { interact: true });
   expect(p.sidecar).toBeUndefined();
   expect(Math.hypot(p.x - bike.x, p.z - bike.z)).toBeGreaterThan(0.8);
+});
+
+test("the motorcycle carries two and no gun, and outruns the car", () => {
+  const top = (solo: boolean) => {
+    const { g, p } = valley();
+    const machine = g.sidecars.list.find((b) => b.team === p.team && !!b.solo === solo)!;
+    expect(seatsOn(machine)).toEqual(solo ? ["driver", "pillion"] : expect.arrayContaining(["gunner"]));
+    board(g, machine, p, "driver");
+    let fastest = 0;
+    for (let i = 0; i < 150; i++) {
+      step(g, { drive: { throttle: 1, turn: 0 } });
+      fastest = Math.max(fastest, machine.speed);
+    }
+    return fastest;
+  };
+  expect(top(true)).toBeGreaterThan(top(false) + 1);
 });
 
 test("a wrecked machine throws its riders and a new one stands at the shed later", () => {
@@ -78,7 +99,7 @@ test("a wrecked machine throws its riders and a new one stands at the shed later
   expect(bike.state).toBe("wreck");
   expect(p.sidecar).toBeUndefined();
   step(g, {}, sidecarRules.respawnSeconds * 30 + 2);
-  const fresh = g.sidecars.list.filter((b) => b.team === p.team);
+  const fresh = g.sidecars.list.filter((b) => b.team === p.team && !b.solo);
   expect(fresh).toHaveLength(1);
   expect(fresh[0].state).toBe("ready");
   expect(fresh[0].id).not.toBe(bike.id);

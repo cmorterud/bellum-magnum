@@ -10,14 +10,15 @@ import { sectionOf } from "./section-roster";
 import { dueOn } from "./ai/scheduler";
 import { widenBy, widenedBy } from "./ypres-layout";
 import { dist, groundHeight, mantleLanding, playArea, type MapDefinition } from "./map";
-import { coveredWayHome } from "./covered-ways";
+import { slideTowards } from "./timber-slides";
+import { alongWay, coveredWayHome } from "./covered-ways";
 import type { Vec, V3 } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import type { Command } from "./command";
 import { behind } from "./ai/engage";
 import { climbFor, isNest, outOfReach, perchGoal, pickupWaiting } from "./map-armoury";
-import { seatAt, seatNames, type SeatName } from "./sidecar";
+import { seatAt, seatNames, seatsOn, type SeatName } from "./sidecar";
 import { factionFor, factions } from "./loadouts";
 import { mapTraits } from "./map-traits";
 
@@ -391,10 +392,17 @@ function wedged(g: Game, p: Soldier) {
   }
   return g.tick - last.tick >= 30;
 }
+// Metres from the flag he is sent for at which a raider of a small side stands and fights.
+const standFight = 40;
 function pressOn(g: Game, p: Soldier, c: Command) {
   const role = g.ctf!.roles[p.id];
   const goal = role && moving.has(role.kind) ? ctfGoal(g, p) : undefined;
   if (!goal || p.mantle || p.melee || p.hop || p.fall || g.tick < p.staggerUntil || p.mode === "Evade artillery") return;
+  // A handful of raiders at a guarded stand shoot the guards first: whoever
+  // ran past them for the flag was shot in the back a few metres on.
+  // An escort on his side stops to shoot whoever comes after the flag.
+  if (g.teamSize <= 16 && c.aim && p.target >= 0 && (role.kind === "escort" || (role.kind === "raid" && dist(p, goal) < standFight)))
+    return;
   // The route planner walks only within one side's trench system: banks
   // can be dropped down but not walked up. With no route, cross the way an
   // assault does, straight for the goal, climbing every bank on the way.
@@ -659,7 +667,7 @@ function armouryRoles(g: Game, team: Team, free: Soldier[], previous: Map<number
 // The side's motorcycle (src/bot-sidecar.ts): whoever rides it keeps his
 // seat; while it stands at its shed with nobody at the bars and an enemy flag
 // to take, the nearest raiders climb on as driver, sidecar gunner and pillion.
-export const rideRoleRules = { reach: 45, shed: 30 };
+export const rideRoleRules = { reach: 45, chase: 60, shed: 30 };
 function rideRoles(g: Game, team: Team, free: Soldier[], previous: Map<number, CtfRole | undefined>) {
   const ctf = g.ctf!;
   for (const b of g.sidecars.list) {
@@ -673,10 +681,13 @@ function rideRoles(g: Game, team: Team, free: Soldier[], previous: Map<number, C
         q = id === undefined ? undefined : g.players[id];
       if (q && free.includes(q) && !carriedFlag(g, q)) keep(q, seat);
     }
-    const target = ctf.flags.some((f) => f.team !== team && f.state === "home");
-    if (!target || dist(b, b.home) > rideRoleRules.shed) continue;
-    for (const seat of seatNames) {
-      if (b.seats[seat] !== undefined) continue;
+    // The car raids; the motorcycle waits for our own flag to be carried off, and goes after it.
+    const target = ctf.flags.some((f) => (b.solo ? f.team === team && f.state === "carried" : f.team !== team && f.state === "home"));
+    // A car still at home when a comrade has the flag goes out to bring him in: one man, to drive.
+    const fetch = !b.solo && ctf.flags.some((f) => f.team !== team && f.state === "carried");
+    if (!(target || fetch) || dist(b, b.home) > rideRoleRules.shed) continue;
+    for (const seat of seatsOn(b)) {
+      if (b.seats[seat] !== undefined || (!target && seat !== "driver")) continue;
       if (
         seat !== "driver" &&
         b.seats.driver === undefined &&
@@ -689,10 +700,10 @@ function rideRoles(g: Game, team: Team, free: Soldier[], previous: Map<number, C
       const rider =
         was ??
         nearestFree(
-          free.filter((q) => raidGroup(g, q) >= 0),
+          free.filter((q) => b.solo || fetch || raidGroup(g, q) >= 0),
           seatAt(b, seat),
           1,
-          rideRoleRules.reach,
+          b.solo || fetch ? rideRoleRules.chase : rideRoleRules.reach,
         )[0];
       if (rider) keep(rider, seat);
     }
@@ -722,6 +733,24 @@ function upTo(g: Game, p: Soldier, at: Vec & { y: number }): Vec & { y?: number 
   const climb = climbFor(g.map, at);
   return climb && p.y < at.y - 1 ? { x: climb.points[0].x, z: climb.points[0].z } : { x: at.x, z: at.z, y: at.y };
 }
+// By the stand he goes for the guard he can hear about it before the flag,
+// which takes the weapon out of his hands; not for ever, though.
+const clearRules = { stand: 30, hears: 22, patience: 10 * 30 };
+const clearingSince = new WeakMap<Soldier, number>();
+function guardToClear(g: Game, p: Soldier, f: CtfFlag) {
+  const r = clearRules;
+  if (g.teamSize > 16 || dist(p, f.home) > r.stand) {
+    clearingSince.delete(p);
+    return undefined;
+  }
+  const since = clearingSince.get(p) ?? g.tick;
+  clearingSince.set(p, since);
+  if (g.tick - since > r.patience) return undefined;
+  let near: Soldier | undefined;
+  for (const q of g.players)
+    if (q.team !== p.team && q.hp > 0 && !q.downed && dist(p, q) < (near ? dist(p, near) : r.hears) && Math.abs(q.y - p.y) < 2.5) near = q;
+  return near;
+}
 // Where a bot's CTF order sends it; undefined leaves it to its usual post.
 export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
   const ctf = g.ctf;
@@ -739,11 +768,16 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
           b.seats.driver !== undefined &&
           dist(b, p) < 30 &&
           Math.abs(b.speed) < 3 &&
-          (b.seats.pillion === undefined || b.seats.gunner === undefined),
+          seatsOn(b).some((seat) => b.seats[seat] === undefined),
       );
       if (lift) return seatAt(lift, lift.seats.pillion === undefined ? "pillion" : "gunner");
     }
-    const home = ctf.drops[p.team];
+    const home = ctf.drops[p.team],
+      slide = p.sidecar === undefined && !p.slide ? slideTowards(g.map, p, home) : undefined;
+    if (slide !== undefined) {
+      const { approach, points } = g.map.slides![slide];
+      return (approach && alongWay(approach, p, 12)) ?? { x: points[0].x, z: points[0].z };
+    }
     return (p.sidecar === undefined && coveredWayHome(g.map, p.team, p, home)) || home;
   }
   if (role.kind === "ride") {
@@ -777,10 +811,15 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
     return { x: q.x, z: q.z };
   }
   if (role.kind === "return" || role.kind === "recover") return f.state === "dropped" ? f.at! : undefined;
-  if (role.kind === "raid") return f.state === "home" ? f.home : undefined;
+  if (role.kind === "raid") {
+    if (f.state !== "home") return undefined;
+    const guard = guardToClear(g, p, f);
+    return guard ? { x: guard.x, z: guard.z } : f.home;
+  }
   // Guards spread on a ring around their point.
   if (guardAtPoint.get(p) === f.id) return { x: f.home.x, z: f.home.z };
-  const a = (p.teamIndex * 2.39996) % (Math.PI * 2),
+  // The same places for both sides, each facing the other.
+  const a = ((p.teamIndex * 2.39996) % (Math.PI * 2)) + (p.team === "red" ? Math.PI : 0),
     r = 6 + (p.teamIndex % 3) * 4;
   return { x: f.home.x + Math.cos(a) * r, z: f.home.z + Math.sin(a) * r };
 }

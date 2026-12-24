@@ -274,6 +274,7 @@ runs (browser solo, co-op Worker, tests, bot tools). Around it:
 | `src/sim/gunfire.ts` | shots, rounds in flight, hits and damage |
 | `src/sim/explosives.ts` | grenades and explosions |
 | `src/sim/destruction.ts` | walls and timbers failing, the map's destruction state |
+| `src/timber-slides.ts` | the log tracks a soldier rides down on a sledge, by the tick (Sawmill Valley) |
 | `src/rolling-stock.ts` | wagons that move during a match, by the tick (Railhead) |
 | `src/sim/spawning.ts` | respawn, redeploy, kit choice, the wounded leaving the field |
 | `src/command.ts` | `Command`, the per-tick input of a player or bot, and `idle()` |

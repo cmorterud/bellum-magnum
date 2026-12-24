@@ -13,7 +13,6 @@ import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
 import { blendLook } from "../soldier-look";
 import { weaponProfile } from "../weapons";
 import { drawGunnerHands, gunnersEye, gunnersGun } from "./mounted-gun";
-import { SidecarView } from "../sidecar-render";
 import { vehicleMaterial } from "./materials";
 import { tankCamera } from "../tanks";
 import { mantleGlance } from "../view-weight";
@@ -46,6 +45,7 @@ import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { drawRollingStock } from "./rolling-stock";
+import { rideKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
 import { angleDelta } from "../awareness";
@@ -232,10 +232,11 @@ export function draw(
   )).draw(g, self.timeAlpha(alpha), dt, self.camera?.getPosition());
   drawSetPieces(self, g, alpha);
   drawRollingStock(self, g, alpha, dt);
+  if (self.map.slides) rideKit().drawTimberSlides(self, g, alpha);
   battlePerformance.end("batteries", batteryStart);
   if (g.tanks?.list.length || self.tankView) self.tanks().draw(g, alpha, self.timeAlpha(alpha));
   if (g.sidecars?.list.length || self.sidecarView)
-    (self.sidecarView ??= new SidecarView(
+    (self.sidecarView ??= new (rideKit().SidecarView)(
       self.app,
       (...a) => self.cube(...a),
       (c) => self.material(c),
@@ -351,6 +352,7 @@ export function draw(
       !p.unarmed &&
       p.mountedGun === undefined &&
       p.sidecar === undefined &&
+      !p.slide &&
       !p.downed &&
       !p.tending &&
       !p.carrying &&

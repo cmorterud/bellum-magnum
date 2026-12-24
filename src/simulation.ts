@@ -1,4 +1,5 @@
 import { renderHooks } from "./render-hooks";
+import { fallOffSlide, rideSlide } from "./timber-slides";
 import { advanceRollingStock, mindTheWagons } from "./rolling-stock";
 import { advanceSwingBridges } from "./swing-bridge";
 import { swimming } from "./swimming";
@@ -863,6 +864,7 @@ export class Game {
       // (a co-op player picks theirs on the pause menu while they wait).
       if (input?.loadout) this.selectLoadout(p, input.loadout);
       if (input?.callWave) callWave(this, p);
+      if (p.hp <= 0 || p.downed) fallOffSlide(this, p);
       if (p.hp <= 0) {
         if (this.tick >= p.respawnAt && takeReinforcement(this, p)) {
           const held = p.triggerHeld;
@@ -1045,7 +1047,7 @@ export class Game {
         } else this.throwGrenade(p, !!c.smoke, c.throwSpeed);
       }
       // The pillion's feet stay on the machine (src/sidecar.ts seats him each tick).
-      if (!ride) this.bodyStep(p, c, meleeSpeed);
+      if (!ride && !rideSlide(this, p, c)) this.bodyStep(p, c, meleeSpeed);
       this.magazineStep(p, c);
     }
     this.dt = 1;
