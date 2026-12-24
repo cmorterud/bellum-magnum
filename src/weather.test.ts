@@ -4,7 +4,8 @@ import { groundHeight } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { footSurface, duckboards } from "./battlefield";
+import { footSurface } from "./battlefield";
+import { duckboards } from "./duckboards";
 import { lookFor } from "./map-look";
 import {
   floodAt,

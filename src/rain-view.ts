@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 import { FxQuads } from "./engine/render/fx-quads";
 import { backdropBoxMesh } from "./backdrop";
-import { duckboards } from "./battlefield";
+import { duckboards } from "./duckboards";
 import { groundHeight, type MapDefinition } from "./map";
 import { floodDepth } from "./standing-water";
 import type { Crater } from "./destruction";

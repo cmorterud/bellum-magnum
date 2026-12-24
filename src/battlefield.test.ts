@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { BattlefieldFeedback, farFireRules, impactRules, duckboards, footSurface, intactBoard, type SoundCue } from "./battlefield";
+import { BattlefieldFeedback, farFireRules, impactRules, footSurface, type SoundCue } from "./battlefield";
+import { duckboards, intactBoard } from "./duckboards";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";

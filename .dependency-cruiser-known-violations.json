@@ -170,36 +170,6 @@
   },
   {
     "type": "cycle",
-    "from": "src/battlefield.ts",
-    "to": "src/weather.ts",
-    "unresolvedTo": "./weather",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-runtime-cycles"
-    },
-    "cycle": [
-      {
-        "name": "src/weather.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/battlefield.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
     "from": "src/building-destruction.ts",
     "to": "src/destruction.ts",
     "unresolvedTo": "./destruction",

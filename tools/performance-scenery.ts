@@ -1,7 +1,7 @@
 // CPU-only diagnostic using real duckboard transforms and PlayCanvas's static
 // batch creation with NullGraphicsDevice. This does not measure GPU or FPS.
 import * as pc from "playcanvas";
-import { duckboards } from "../src/battlefield";
+import { duckboards } from "../src/duckboards";
 import { verdunMap } from "../src/verdun-map";
 import { SceneryBatches } from "../src/engine/render/scenery-batches";
 
