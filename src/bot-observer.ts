@@ -1,8 +1,8 @@
 // A side with no human player sends one rifleman up to an observation post
 // (src/observation-posts.ts) to watch for the guns. Map-agnostic: the posts
 // come from map data. At the post he keeps low, glasses up (Command.observing,
-// so his lenses glint and enemy spotters call on him first) and calls fire as
-// any bot spotter does (src/artillery.ts botArtilleryTarget), with the post's
+// so his lenses glint and enemy spotters may call on him) and calls fire as
+// any bot spotter does (src/bot-guns.ts), with the post's
 // longer reach and tighter lay. A player gets the same from the same posts.
 import { observerPost, sidePosts, teamHasHuman } from "./artillery";
 import { carriedFlag } from "./ctf";

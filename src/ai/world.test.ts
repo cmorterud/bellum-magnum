@@ -19,6 +19,8 @@ const hooks: AiHooks = {
   rethinkSoon: () => {},
   fireMissionRefused: () => "no guns",
   fireMissionDanger: 30,
+  inSight: () => true,
+  strongpoint: () => false,
 };
 const settings: AiSettings = { nerve: 1, pictureMemoryTicks: 600, linkDelayTicks: 0 };
 const man = (id: number, team: Side, x: number, z: number): AiSoldier => ({

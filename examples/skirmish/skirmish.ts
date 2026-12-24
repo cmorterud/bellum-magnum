@@ -116,6 +116,8 @@ export class Skirmish implements AiWorld {
       },
       fireMissionRefused: () => "no fire support in this example",
       fireMissionDanger: 30,
+      inSight: () => true,
+      strongpoint: () => false,
     };
     this.picture = createPicture(this);
   }

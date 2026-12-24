@@ -33,7 +33,7 @@ import { DebrisView } from "../debris-view";
 import { groundMaterial, impactDebris } from "../impact-surface";
 import { gallipoliDressed, hollyOakMesh, hollyOakParts } from "../gallipoli-dressing";
 import { duckboardTracks, pillboxScars, worldTrackBoxes, ypresDressed } from "../ypres-dressing";
-import { boardOffsets, intactBoard } from "../battlefield";
+import { boardOffsets, intactBoard } from "../duckboards";
 import * as pc from "playcanvas";
 import type { Destructible, DestructionChange } from "../destruction";
 import { CraterMarkIndex, craterMarkRules, craterSoil, freshScorch } from "../crater-marks";

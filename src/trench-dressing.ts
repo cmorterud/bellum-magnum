@@ -1,5 +1,5 @@
 import type { BackdropBox } from "./backdrop";
-import { duckboards } from "./battlefield";
+import { duckboards } from "./duckboards";
 import { factionFor, type FactionId } from "./loadouts";
 import { groundHeight as worldGround, hillHeight, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";

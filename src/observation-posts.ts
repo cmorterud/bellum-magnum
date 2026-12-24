@@ -8,7 +8,7 @@
 // From a post the field glasses see farther (opRules.spotRange) and the
 // battery lays tighter on what he marks (opRules.radius). The price: the
 // observer at work is a mark. His glasses throw a glint the enemy sees, and
-// enemy spotters call fire on a man watching from a post before anyone else.
+// enemy spotters may call fire on a man watching from a post.
 import { groundHeight, offLand, playArea, type MapDefinition } from "./map";
 import { dist, type Vec } from "./engine/vec";
 import type { Soldier, Team } from "./sim-types";

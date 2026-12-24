@@ -6,8 +6,7 @@
 // enemy; a mask cuts it to a slow burn. Everything here is plain state
 // advanced by the fixed-tick simulation.
 import { artillerySector } from "./artillery-sectors";
-import { artilleryRules, artilleryTargetReason, barrageOffsets, launchShell, callRadius, teamHasHuman } from "./artillery";
-import { sightLimit } from "./night";
+import { artilleryRules, artilleryTargetReason, barrageOffsets, launchShell, callRadius } from "./artillery";
 import { spawnDistance } from "./spawn-front";
 import { baseGroundHeight, blocked, dist, playArea, walkSegment, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
@@ -77,7 +76,7 @@ export const gasStrikeRules = {
   burstTicks: 3 * 30,
   // A bot caller chooses gas over high explosive only for a knot of at least
   // this many enemies, clear of its own soldiers.
-  botCluster: 3,
+  botCluster: 5,
 };
 
 export interface GasCloud {
@@ -381,30 +380,6 @@ export function gasShellTarget(
   if (!area) return v;
   return { x: clamp(v.x, -area.width / 2 + 1, area.width / 2 - 1), z: clamp(v.z, -area.depth / 2 + 1, area.depth / 2 - 1) };
 }
-// A bot team's caller picks gas over high explosive only for a tight knot of
-// enemies 30 to 70 m away, clear of its own soldiers; otherwise it leaves the
-// battery to the ordinary fire mission.
-export function botGasTarget(g: Game, p: Soldier): Vec | null {
-  if (!g.artillery.enabled || !gasMap(g.map) || g.tick < g.artillery.readyAt[p.team] || g.tick % 30 !== p.id % 30 || teamHasHuman(g, p))
-    return null;
-  let best: Vec | null = null,
-    most = gasStrikeRules.botCluster - 1;
-  for (const q of g.players) {
-    if (q.hp <= 0 || q.team === p.team || g.tick < q.protectedUntil || dist(p, q) < 30 || dist(p, q) > 70) continue;
-    if (dist(p, q) >= sightLimit(g, q)) continue;
-    let enemies = 0,
-      friends = 0;
-    // The shells scatter as far as a fire mission's: keep the whole circle clear of friends.
-    for (const o of g.players)
-      if (o.hp > 0 && o.team === p.team ? dist(o, q) < gasStrikeRules.shellScatter + gasStrikeRules.radius : dist(o, q) < 8)
-        o.team === p.team ? friends++ : enemies++;
-    if (friends || enemies <= most || gasStrikeReason(g, p, q)) continue;
-    most = enemies;
-    best = { x: q.x, z: q.z };
-  }
-  return best;
-}
-
 // --- The match -------------------------------------------------------------
 type Damage = (p: Soldier, amount: number, source: number, team: Team | null, weapon: string) => void;
 export function advanceGas(g: Game, damage: Damage) {

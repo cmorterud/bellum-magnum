@@ -44,7 +44,7 @@ import { yardKit } from "./yard-kits";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
 import { SoldierStandIns } from "../soldier-standins";
-import { duckboards, intactBoard } from "../battlefield";
+import { duckboards, intactBoard } from "../duckboards";
 import { dominationRules } from "../domination";
 import * as pc from "playcanvas";
 import { layPropDetail } from "./materials";

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { artilleryRules, requestArtillery } from "./artillery";
+import { artilleryRules, botCallRules, requestArtillery } from "./artillery";
 import { ArtilleryReadyWatch, artilleryPromptRules, artilleryReadiness, dangerBanner, readyBanner, strikeBanner } from "./artillery-prompt";
 import { groundHeight, testYard, type MapDefinition } from "./map";
 
 const open: MapDefinition = {
   ...testYard,
+  // Not the practice yard, where bots never call the guns.
+  id: "prompt-yard" as MapDefinition["id"],
   boxes: [],
   spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
   scoring: "eliminations",
@@ -80,13 +82,14 @@ describe("artillery prompt", () => {
     g.tick = g.artillery.missions[0].firstImpactAt;
     expect(strikeBanner(g, p)!.title).toMatch(/^SHELLS LANDING ON /);
   });
-  it("tells a co-op teammate when the other player calls it, but not about bots", () => {
+  it("tells a co-op teammate when the other player calls it, and the player when his side's bots do", () => {
     const solo = scene(open, undefined, true),
       bot = solo.players.find((q) => q.team === "blue" && q.id !== 0)!;
     solo.tick = artilleryRules.initialDelay;
     Object.assign(bot, { x: -25, z: 2, y: groundHeight(-25, 2, solo.map), protectedUntil: 0 });
-    requestArtillery(solo, bot, { x: 10, z: 0, area: true });
-    expect(strikeBanner(solo, solo.players[0])).toBeNull();
+    solo.tick = solo.artillery.readyAt.blue + botCallRules.idle;
+    expect(requestArtillery(solo, bot, { x: 10, z: 0 })).toBe(true);
+    expect(strikeBanner(solo, solo.players[0])).toMatchObject({ tone: "ally", title: "YOUR SIDE CALLED ARTILLERY" });
     const firstMate = solo.players.find((q) => q.team === "blue" && q.id !== 0)!.id;
     const g = scene(open, [0, firstMate], true),
       mate = g.players[firstMate];

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { botFlareTarget, flareBrightness, flareLight, flarePosition, flareRules, flareTargetReason, requestFlare } from "./flares";
-import { artilleryRules, botArtilleryTarget, requestArtillery } from "./artillery";
+import { artilleryRules, requestArtillery } from "./artillery";
+import { botArtilleryTarget } from "./bot-guns";
 import { sightLimit } from "./night";
 import { nightRaidMap } from "./night-map";
 import { trenchMap } from "./trench-map";
@@ -154,15 +155,22 @@ it("lets a bot spotter call artillery at night only onto ground it can see", () 
     stand(g, enemy, 12, 12);
     stand(g, p, -33, 12, Math.PI / 2);
     enemy.protectedUntil = 0;
+    // A bunch of five, worth the strike.
+    const mates = g.players.filter((q) => q.team === enemy.team && q !== enemy).slice(0, 4);
+    for (const [i, q] of mates.entries()) {
+      stand(g, q, 12 + (i % 2 ? 2 : -2), 12 + (i < 2 ? 1 : -1));
+      q.protectedUntil = 0;
+    }
     if (lit)
       g.flares.flares.push({ id: 1, team: "blue", actor: p.id, x: 12, z: 12, heading: 0, burstAt: g.tick - 30, endsAt: g.tick + 600 });
     for (let i = 0; i < 30 && g.tick % 30 !== p.id % 30; i++) g.tick++;
-    return botArtilleryTarget(g, p);
+    const target = botArtilleryTarget(g, p);
+    return target && Math.hypot(target.x - 12, target.z - 12) < 4;
   };
   // By day the same spotter calls it in, so the setup is sound.
-  expect(spot(trenchMap, false)).toMatchObject({ x: 12, z: 12 });
+  expect(spot(trenchMap, false)).toBe(true);
   expect(spot(nightRaidMap, false)).toBeNull();
-  expect(spot(nightRaidMap, true)).toMatchObject({ x: 12, z: 12 });
+  expect(spot(nightRaidMap, true)).toBe(true);
 });
 
 it("has bots send a flare over enemies they hear firing in the dark", () => {

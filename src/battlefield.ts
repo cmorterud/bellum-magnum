@@ -6,6 +6,7 @@ import { flakBursts } from "./flak";
 import { fallRules, raidFlak, raidGunfire, sisterPoses } from "./zeppelin-raid";
 import { inCraterPond } from "./no-mans-land";
 import { onFloodTrack } from "./standing-water";
+import { duckboards, intactBoard } from "./duckboards";
 import { floodAt, waterDepth } from "./weather";
 import { groundField, villageRoad } from "./ground-surface";
 import { treeHasCrown } from "./vegetation";
@@ -21,7 +22,7 @@ import {
   type PathPoint,
   type ShellSound,
 } from "./shell-sound";
-import { dist, hillHeight, baseGroundHeight, groundHeight, inWire, playArea, type MapDefinition } from "./map";
+import { dist, baseGroundHeight, groundHeight, inWire, playArea, type MapDefinition } from "./map";
 import type { Vec, V3 } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
 import { artilleryRules, shellDrop } from "./artillery";
@@ -130,34 +131,8 @@ export type SoundCue = {
 };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
-// Where a board rests on the ground.
-export const boardOffsets = [
-  [0, 0],
-  [-0.6, 0],
-  [0.6, 0],
-  [0, -0.85],
-  [0, 0.85],
-];
-
 // A takedown (src/melee.ts) is quiet: heard no farther than this.
 export const takedownHeard = 7;
-// Shared by visible planks and footstep classification. Cosmetic, with no collider.
-export function duckboards(map: MapDefinition): Vec[] {
-  return (map.terrain?.trenchLines ?? [])
-    .flatMap((line) =>
-      line.sections.flatMap((s) => {
-        const points: Vec[] = [];
-        for (let z = s.z - s.length / 2 + 1; z < s.z + s.length / 2; z += 2) points.push({ x: s.x, z });
-        return points;
-      }),
-    )
-    .filter((p) =>
-      boardOffsets.every(([dx, dz]) => Math.abs(baseGroundHeight(p.x + dx, p.z + dz, map) - hillHeight(p.x + dx, p.z + dz, map)) < 0.06),
-    );
-}
-export function intactBoard(p: Vec, map: MapDefinition) {
-  return boardOffsets.every(([dx, dz]) => Math.abs(groundHeight(p.x + dx, p.z + dz, map) - hillHeight(p.x + dx, p.z + dz, map)) < 0.06);
-}
 export function footSurface(
   p: Vec,
   map: MapDefinition,

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
+import { botGasTarget } from "./bot-guns";
 import { artilleryRules } from "./artillery";
 import {
-  botGasTarget,
   cloudDensity,
   cloudExposure,
   cloudPatches,
@@ -191,13 +191,13 @@ it("has a bot caller pick gas for a tight knot of enemies clear of its own men",
     map: trenchMap,
     ambientArtillery: false,
     humanPlayerIds: [],
-    teamSize: 4,
+    teamSize: 5,
   });
-  g.players.forEach((q, i) => place(g, q.team === "blue" ? -60 : 60, (i % 4) * 30 - 45, i));
+  g.players.forEach((q, i) => place(g, q.team === "blue" ? -60 : 60, (i % 5) * 30 - 60, i));
   const caller = g.players[0];
   place(g, -20, 0, 0);
   const red = g.players.filter((q) => q.team === "red");
-  red.slice(0, 3).forEach((q, i) => {
+  red.slice(0, 5).forEach((q, i) => {
     place(g, 30 + i, i - 1, q.id);
     q.protectedUntil = 0;
   });

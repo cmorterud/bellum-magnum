@@ -7,7 +7,7 @@ import { artilleryRules, artilleryTargetReason } from "./artillery";
 import { flagContains } from "./domination";
 import type { Vec } from "./engine/vec";
 import { artilleryExplosionProfile } from "./destruction";
-import { blocked, walkSegment } from "./map";
+import { blocked, dist, groundHeight, walkSegment } from "./map";
 import { pathfind, routesJoin } from "./navigation";
 import { objectiveOpen } from "./offensive";
 import type { Soldier } from "./sim-types";
@@ -35,6 +35,11 @@ export function gameAiHooks(g: Game): AiHooks {
       q.nextThink = Math.min(q.nextThink, g.tick + (q.id % 10));
     },
     fireMissionRefused: (p, at: Vec) => artilleryTargetReason(g, soldier(p), at),
+    inSight: (from, at) => {
+      const eye = (v: Vec) => ({ x: v.x, y: groundHeight(v.x, v.z, g.map) + 1.6, z: v.z });
+      return g.collision.ray(eye(from), eye(at)) >= 0.99;
+    },
+    strongpoint: (at, radius) => !!g.map.pillboxes?.some((b) => dist(b, at) < radius),
     fireMissionDanger: artilleryRules.scatterRadius + artilleryExplosionProfile.radius,
   };
 }

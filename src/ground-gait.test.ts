@@ -5,7 +5,7 @@ import { modelScene } from "../tools/model-scene";
 import { trenchMap } from "./trench-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight, testYard, type MapDefinition } from "./map";
-import { duckboards, intactBoard } from "./battlefield";
+import { duckboards, intactBoard } from "./duckboards";
 import { floodStrips, rainPonds } from "./weather";
 import { idle } from "./command";
 

@@ -247,6 +247,7 @@ function stepSimulation() {
   input.firstPerson = preferredFirstPerson;
   // Through the glasses he is an observer at work: his lenses glint to the enemy.
   if (glasses && renderer.glasses > 0.5) input.observing = true;
+  if (tacticalMap.open) input.planning = true;
   if (introHolds()) {
     // The intro flies the camera; the soldier stands ready, seen from outside
     // until the drop is nearly in his eyes.

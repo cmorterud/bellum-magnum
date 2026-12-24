@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { artilleryTargetReason, botArtilleryTarget } from "./artillery";
+import { artilleryTargetReason } from "./artillery";
+import { botArtilleryTarget } from "./bot-guns";
 import { footSurface } from "./battlefield";
 import { grenadeExplosionProfile } from "./destruction";
 import { flagContains } from "./domination";

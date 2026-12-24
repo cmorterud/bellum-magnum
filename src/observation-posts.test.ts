@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { artilleryReach, artilleryRules, botArtilleryTarget, callRadius, observerPost, requestArtillery, sidePosts } from "./artillery";
+import { artilleryReach, artilleryRules, callRadius, observerPost, requestArtillery, sidePosts } from "./artillery";
 import { groundHeight, testYard, type MapDefinition } from "./map";
 import { observationPosts, opRules, postAt } from "./observation-posts";
+import { botArtilleryTarget } from "./bot-guns";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { gallipoliMap } from "./gallipoli-map";
@@ -88,7 +89,7 @@ describe("observation posts", () => {
     expect(postAt(sidePosts(g, "blue"), { ...p, downed: {} as Soldier["downed"] })).toBeUndefined();
   });
 
-  it("sends one bot a side up to a post, where he stops and watches; enemy spotters call on him first", () => {
+  it("sends one bot a side up to a post, where he stops and watches; an enemy spotter with nothing better calls on him", () => {
     const g = new Game(new WorldCollision(open), true, 5000, 7, undefined, { map: open, humanPlayerIds: [], teamSize: 12 });
     g.tick = Math.max(artilleryRules.initialDelay, botObserverRules.fromTick);
     const goals = g.players.map((q) => observerGoal(g, q));
@@ -102,18 +103,18 @@ describe("observation posts", () => {
     const c = observerBotCommand(g, watcher, { ...idle(), x: 1, z: 1 });
     expect(c).toMatchObject({ x: 0, z: 0, crouch: true, observing: true });
     watcher.command = c;
-    // A blue spotter in reach, with others standing nearer, picks the observer.
+    // A blue spotter in reach, with a few men standing nearer, picks the observer.
     const spotter = g.players.find((q) => q.team === "blue" && q !== sent[0])!;
     Object.assign(spotter, { x: post.x - 60, z: post.z, y: groundHeight(post.x - 60, post.z, g.map), protectedUntil: 0 });
-    for (const q of g.players.filter((q) => q.team === "red" && q !== watcher))
+    for (const q of g.players.filter((q) => q.team === "red" && q !== watcher).slice(0, 4))
       Object.assign(q, { x: post.x - 15, z: post.z + 20, protectedUntil: 0 });
     for (const q of g.players) q.protectedUntil = 0;
     g.artillery.readyAt.blue = 0;
     while (g.tick % 30 !== spotter.id % 30) g.tick++;
     const target = botArtilleryTarget(g, spotter);
     expect(target).toMatchObject({ x: watcher.x, z: watcher.z });
-    // Glasses down, he is one more man, and the bunch nearer the spotter draws the fire.
+    // Glasses down, he is one more man, and not worth the strike.
     watcher.command = { ...c, observing: false };
-    expect(botArtilleryTarget(g, spotter)).not.toMatchObject({ x: watcher.x, z: watcher.z });
+    expect(botArtilleryTarget(g, spotter)).toBeNull();
   });
 });
