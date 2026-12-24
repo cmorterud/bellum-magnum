@@ -5,12 +5,13 @@
 // the fog, so they are drawn as flat shapes a step darker than the sky
 // (src/render/set-pieces.ts), as a poster would print them. Presentation only.
 import { backdropHeight } from "./backdrop";
+import { coastalRules } from "./coastal-scenery";
 import type { ArchitectureMesh } from "./architecture-geometry";
 import { scatterHash } from "./ground-scatter";
 import type { MapDefinition } from "./map";
 import { pointedArch, Shape, type Band } from "./shape-builder";
 
-export type Skyline = "cloth-hall" | "basilica" | "douaumont";
+export type Skyline = "cloth-hall" | "basilica" | "douaumont" | "dardanelles";
 // `depth`: how far each stands out of the sky it fades into (0 = lost in it).
 // Those with the sun behind them need more, or its glow swallows them.
 // `half`: half its width in metres, which the land before it darkens across
@@ -20,6 +21,8 @@ export const skylineAt: Record<Skyline, { x: number; z: number; depth: number; h
   basilica: { x: 250, z: 10, depth: 0.7, half: 84 },
   // On the hill the far ground raises for it (src/verdun-backdrop.ts).
   douaumont: { x: 268, z: -46, depth: 0.68, half: 86 },
+  // Seen only from the crest and past it: the whole climb hides it.
+  dardanelles: { x: 330, z: -30, depth: 0.42, half: 190 },
 };
 
 const rough = (n: number, salt: number) => scatterHash(Math.round(n), salt, 3, 0);
@@ -238,10 +241,43 @@ function douaumont(s: Shape) {
   dome(34, 1.7, 4.2, 14);
 }
 
-const builders: Record<Skyline, (s: Shape) => void> = { "cloth-hall": clothHall, basilica, douaumont };
+// The Dardanelles from Chunuk Bair, the water the whole campaign was fought to
+// reach. The strait is the map's own sea, where the land behind the crest has
+// fallen away to it (src/backdrop.ts); these are the hills of Asia beyond.
+// Heights are from a metre under the sea.
+function dardanelles(s: Shape) {
+  // To the south every ridge runs down into the water, where the strait opens
+  // on the Aegean; to the north it falls away behind the hills above Anzac.
+  const down = (z: number, from: number, h: number) => {
+    const t = Math.min(1, Math.max(0, (z - from) / 90, (-120 - z) / 115));
+    return h * (1 - t * t * (3 - 2 * t));
+  };
+  const near = (z: number) => 24 + 6 * Math.sin(z * 0.017 + 0.4) + 4 * Math.max(0, Math.sin(z * 0.043 + 2)) + broken(z, 17, 52) * 2;
+  const far = (z: number) => 41 + 5 * Math.sin(z * 0.013 + 2.2) + 7 * Math.exp(-(((z - 10) / 60) ** 2)) + broken(z, 23, 53) * 1.5;
+  // Mount Ida's range, a day's march inland, nearly lost in the haze.
+  const ida = (z: number) => 54 + 13 * Math.exp(-(((z + 75) / 70) ** 2)) + 3 * Math.sin(z * 0.02) + broken(z, 31, 54) * 1.2;
+  for (const [top, from, off, shade] of [
+    [ida, 20, 12, 0.95],
+    [far, 80, 6, 0.82],
+    [near, 120, 0, 0.66],
+  ] as const)
+    s.slab("stone", "#ffffff", [-235, 215], 190, 2, (z) => [[0, down(z, from, top(z))]], { alongZ: true, off, shade });
+  // Two steamers bringing Istanbul's men down the strait.
+  for (const [x, z] of [
+    [-50, -34],
+    [-42, 44],
+  ]) {
+    s.block("stone", "#ffffff", [x, 0.8, z], [0.8, 1.3, 9], 0.45);
+    s.block("stone", "#ffffff", [x, 2.1, z + 0.6], [0.8, 1.1, 3], 0.45);
+    s.block("stone", "#ffffff", [x, 3.2, z + 0.4], [0.8, 1.8, 0.8], 0.45);
+  }
+}
+
+const builders: Record<Skyline, (s: Shape) => void> = { "cloth-hall": clothHall, basilica, douaumont, dardanelles };
 
 /** The height a skyline stands from. */
-export const skylineFoot = (map: MapDefinition, kind: Skyline) => backdropHeight(map, skylineAt[kind].x, skylineAt[kind].z) - 1;
+export const skylineFoot = (map: MapDefinition, kind: Skyline) =>
+  Math.max(backdropHeight(map, skylineAt[kind].x, skylineAt[kind].z), map.coast ? coastalRules.seaLevel : -Infinity) - 1;
 
 /** A skyline in the world's own coordinates; its colours are only light and shade. */
 export function skylineMesh(map: MapDefinition, kind: Skyline): ArchitectureMesh {

@@ -64,6 +64,8 @@ export type BackdropRelief = {
   roll: number;
   rise: number;
   riseFrom: number;
+  // The land falls away to the east instead, from this x to that, by this much.
+  fall?: { from: number; to: number; height: number };
   hills: { x: number; z: number; radius: number; height: number }[];
 };
 const reliefs: Partial<Record<MapDefinition["id"], BackdropRelief>> = {
@@ -73,10 +75,9 @@ const reliefs: Partial<Record<MapDefinition["id"], BackdropRelief>> = {
     roll: 2.2,
     rise: 26,
     riseFrom: 40,
-    hills: [
-      { x: 170, z: -210, radius: 150, height: 34 },
-      { x: 260, z: 60, radius: 90, height: 12 },
-    ],
+    // Past the crest the ground drops to the Dardanelles (src/skylines.ts).
+    fall: { from: 122, to: 260, height: 74 },
+    hills: [{ x: 170, z: -210, radius: 150, height: 34 }],
   },
 };
 export const backdropRelief = (map: Pick<MapDefinition, "id">): BackdropRelief =>
@@ -94,7 +95,8 @@ export function backdropHeight(map: MapDefinition, x: number, z: number) {
     if (r < 1) hills += hill.height * (1 - r * r) ** 2;
   }
   const away = smooth(backdropRules.flatBand, backdropRules.flatBand + 70, d);
-  const land = bank + (rolling * relief.roll + hills) * away + relief.rise * smooth(relief.riseFrom, backdropRules.radius, d);
+  const drop = relief.fall ? relief.fall.height * smooth(relief.fall.from, relief.fall.to, x) : 0;
+  const land = bank + (rolling * relief.roll + hills) * away + relief.rise * smooth(relief.riseFrom, backdropRules.radius, d) - drop;
   if (!map.terrain?.hill) return land;
   // Inland relief (Verdun's ridges, Spring's knoll) fades out before the edge.
   if (!map.coast) return land + hillHeight(x, z, map);

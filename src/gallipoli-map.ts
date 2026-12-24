@@ -464,10 +464,14 @@ const gallipoli = onceWork(function* () {
         { flags: ["A", "B"], spawn: { red: { x: 30, z: 0 } } },
         { flags: ["C", "D"], spawn: { blue: { x: -24, z: 0 }, red: { x: 74, z: 0 } } },
         { flags: ["E", "F"], spawn: { blue: { x: -16, z: 0 }, red: { x: 96, z: 0 } } },
-        { flags: ["G", "H"], spawn: { blue: { x: 36, z: 0 }, red: { x: 96, z: 0 } } },
+        // Scrubby Knoll alone, then the summit alone: the whole battle ends on
+        // Chunuk Bair, with the Dardanelles in sight beyond it.
+        { flags: ["H"], spawn: { blue: { x: 36, z: 0 }, red: { x: 96, z: 0 } } },
+        { flags: ["G"] },
       ],
-      pool: { perSoldier: 3.75, perPhase: 1.5 },
-      clock: { start: 450, perPhase: 360 },
+      // Five stages where there were four: about the same men and time in all.
+      pool: { perSoldier: 3.75, perPhase: 1.2 },
+      clock: { start: 450, perPhase: 280 },
       defenderRespawn: 12,
       // August 1915: the ships and the few guns ashore shelled the Ottoman
       // trenches, then lifted at zero hour and the line went over. There was no

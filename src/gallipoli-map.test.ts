@@ -79,9 +79,11 @@ it("puts the sea on the west: closed to movement, with a beach running into it a
     expect(beach).toBeGreaterThan(0.3);
     expect(beach).toBeLessThan(1.6);
   }
-  // Past the edge the land runs on: below the sea on the west, up the range on the east.
+  // Past the edge the land runs on: below the sea on the west, up the range on
+  // the north-east, and down behind the crest to the Dardanelles on the east.
   expect(backdropHeight(map, -200, 0)).toBeLessThan(coastalRules.seaLevel - 1);
-  expect(backdropHeight(map, 240, 0)).toBeGreaterThan(groundHeight(119, 0, map));
+  expect(backdropHeight(map, 150, -190)).toBeGreaterThan(groundHeight(119, 0, map));
+  expect(backdropHeight(map, 290, 0)).toBeLessThan(coastalRules.seaLevel);
   expect(backdropHeight(map, map.width / 2, 10)).toBeCloseTo(
     groundHeight(map.width / 2 - 0.01, 10, map) -
       (groundHeight(map.width / 2 - 0.01, 10, map) - hillHeight(map.width / 2 - 0.01, 10, map) - map.terrain!.bankHeight),
