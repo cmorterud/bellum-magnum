@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { battlefields } from "./battlefields";
 import { battleModes } from "./battle-modes";
 import { botCommand } from "./bot-brain";
@@ -8,6 +8,9 @@ import { holdSide } from "./hold-line";
 import { holdSides } from "./hold-sides";
 import { prepareNavigation } from "./navigation";
 import { Game } from "./simulation";
+
+// Played here though players can't pick it now (src/hold-offered.ts).
+vi.mock("./hold-offered", async (real) => ({ ...(await real<typeof import("./hold-offered")>()), holdOffered: true }));
 
 // Hold the Line's share of the bot progress tests (src/bot-progress-suite.ts):
 // on every battlefield that offers it, waves cross the ground, are fought and

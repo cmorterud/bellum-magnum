@@ -11,6 +11,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Blue is the player's own side and red the enemy, whichever army. Colours come from `src/team-colors.ts`.
 - Every mode uses the whole map, at the same size and depth. Domination and capture-the-flag flags spread across the full depth.
 - Attack/defend: every flag of a phase must fall before the next phase opens. On Spring Offensive and Nimy each lane advances on its own instead (`src/offensive-lanes.ts`), so those two are not "two waves shooting at each other"; Ypres and Verdun keep that fight.
+- Hold the Line is switched off for players but kept in the game: `holdOffered` in `src/hold-offered.ts`. Keep its tests passing, and don't list it in menus or docs for players.
 - The match intro keeps its length and shows every objective.
 - Each side can call artillery once a minute, with one strike in the air at a time.
 - Artillery opens the way for infantry: it pins and wounds more than it kills. Calling is one circle and one click, every shell lands inside the circle shown, and the first shell is the warning. No test shots and no other shell types than shells, smoke and gas.

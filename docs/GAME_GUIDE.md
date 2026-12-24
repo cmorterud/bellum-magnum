@@ -39,7 +39,7 @@ Artillery destruction reuses unchanged terrain cells and existing mesh buffers. 
 | D-pad left | Gas mask | Co-op salute |
 | D-pad right | Spend valour | Co-op regroup |
 
-On the tactical map a stick moves the cursor, A or RT calls the guns, Y changes the shell and B closes it. Y changes the shell in the field glasses too. Between waves in Hold the Line, LB and RB choose what to build and D-pad down calls the wave. While you wait to come back, D-pad left and right choose where. **Controls** moves any action to any button (press or hold it when asked) and sets the look speed, dead zone, inverted look, swapped sticks and vibration. With a controller the aim slows near an enemy in plain sight within 70 m; it never turns the aim itself, and never slows for a man behind cover or smoke. Controls can turn that off.
+On the tactical map a stick moves the cursor, A or RT calls the guns, Y changes the shell and B closes it. Y changes the shell in the field glasses too. While you wait to come back, D-pad left and right choose where. **Controls** moves any action to any button (press or hold it when asked) and sets the look speed, dead zone, inverted look, swapped sticks and vibration. With a controller the aim slows near an enemy in plain sight within 70 m; it never turns the aim itself, and never slows for a man behind cover or smoke. Controls can turn that off.
 
 **Mark flags by shape as well as colour** (Controls) makes enemy flags square with a dark bar and contested flags dashed, on the map, in the world and along the top.
 
@@ -261,7 +261,7 @@ The two guns are solid and never move. Their shots are for something miles away:
 
 Partway through every battle at Ypres a mine goes up under no man's land: two minutes after the whistle in attack and defend, short of the German wire between Potsdam and Vampir, and three minutes in in domination and capture the flag, under the Hanebeek Culvert. Both sides are told 20 seconds before. The minimap circles the ground above it, and for the last six seconds the earth trembles.
 
-Everyone still on that ground when it goes up dies, whichever side he is on. Men within another 14 m are hurt, less so behind earth, and those further out are knocked about and deafened. What is left is a crater about 25 m from lip to lip and over 4 m deep, with a raised rim and a skirt of thrown earth. It stays for the rest of the match: you can walk in and out of it on every side and fire over its lip, and in domination flag D now stands at the bottom of it. Bots clear the ground in time and won't walk onto it. There is no mine in Hold the Line or the co-op missions.
+Everyone still on that ground when it goes up dies, whichever side he is on. Men within another 14 m are hurt, less so behind earth, and those further out are knocked about and deafened. What is left is a crater about 25 m from lip to lip and over 4 m deep, with a raised rim and a skirt of thrown earth. It stays for the rest of the match: you can walk in and out of it on every side and fire over its lip, and in domination flag D now stands at the bottom of it. Bots clear the ground in time and won't walk onto it. There is no mine in the co-op missions.
 
 The rules are in `src/mine.ts`, the crater's shape in `src/mine-shape.ts`, and a map's own mine in `MapDefinition.mine`. The crater opens one 8 m patch of ground a tick, and co-op pages work out its earth for themselves, so it costs about 8 KB on the wire.
 

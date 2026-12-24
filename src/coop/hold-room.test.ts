@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { WorldCollision } from "../collision-world";
 import { idle } from "../command";
 import { holdRules, waveMen } from "../hold-line";
@@ -8,6 +8,9 @@ import { applyCoopSnapshot } from "./client";
 import { loadCoopBattle } from "./maps";
 import { coopSetup, coopTickRate, readClientMessage } from "./protocol";
 import { CoopRoom } from "./room";
+
+// Played here though players can't pick it now (src/hold-offered.ts).
+vi.mock("../hold-offered", async (real) => ({ ...(await real<typeof import("../hold-offered")>()), holdOffered: true }));
 
 const squad = async (seats: number, seconds?: number) => {
   const { map, mode } = await loadCoopBattle("trenches", "hold");

@@ -1,3 +1,4 @@
+import { holdOffered } from "../hold-offered";
 import { holdSides } from "../hold-sides";
 import { mapCards, type OfferedCard, type OfferedMapId } from "../maps/cards";
 import { workKinds, type WorkKind } from "../hold-works";
@@ -187,7 +188,9 @@ export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, re
 // map lays it out, "hold" Hold the Line where it plans an attack; the Worker settles a mode the map can't play to "map".
 export const coopModes = ["map", "domination", "ctf", "hold", "mission"] as const;
 export type CoopMode = (typeof coopModes)[number];
-export const readCoopMode = (value: unknown): CoopMode => (coopModes.includes(value as CoopMode) ? (value as CoopMode) : "map");
+// A mode players can't pick now (src/hold-offered.ts) reads as the battlefield's own, on the pages and the Worker alike.
+export const readCoopMode = (value: unknown): CoopMode =>
+  coopModes.includes(value as CoopMode) && (value !== "hold" || holdOffered) ? (value as CoopMode) : "map";
 // versus: the squad splits, friends fighting each other: Players 2 and 4
 // (seats 1 and 3) take the other side (seatSide). side stays the leader's.
 // public: a public battle (a pb- room, src/coop/squads.ts): strangers on both
@@ -215,7 +218,7 @@ export function coopSetup(
 ): CoopSetup {
   // Always together and on one side, whatever was asked for: the side that
   // holds in Hold the Line, and the side the map calls blue in a mission.
-  if (mapTraits({ id: map }).missionOnly) mode = "mission";
+  mode = mapTraits({ id: map }).missionOnly ? "mission" : readCoopMode(mode);
   const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : undefined;
   return {
     map,
@@ -223,7 +226,7 @@ export function coopSetup(
     rain: rain && supportsRain({ id: map }),
     side: only ?? side,
     difficulty: readDifficulty(difficulty),
-    mode: readCoopMode(mode),
+    mode,
     ...(versus && !only ? { versus: true as const } : {}),
   };
 }
