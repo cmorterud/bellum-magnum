@@ -995,7 +995,8 @@ function applyCoverChanges(
           (support.original.baseY ?? 0) + support.original.h * (support.stage === 1 ? 0.6 : 1) >= (roof.original.baseY ?? 0) - 0.1
         );
       }).length;
-      if (remaining < 2) {
+      // A piece that only ever stood on one thing needs just that.
+      if (remaining < Math.min(2, roof.original.supports!.length)) {
         const change = { id: roof.id, hp: 0, stage: 2 };
         changes.push(change);
         apply(change);

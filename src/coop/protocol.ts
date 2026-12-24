@@ -128,7 +128,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // page reads from the tick (src/airship-voyage.ts).
 // 79: Command.planning, so that a side's bots leave the guns to a player with the map open.
 // 80: Verdun's attack has more men and time, and France comes back slower.
-export const coopProtocol = 80;
+// 81: Nimy's barge moved clear of the swing span, tougher crossings, and pieces
+// that stand on a single support no longer falling to the first blast anywhere.
+export const coopProtocol = 81;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

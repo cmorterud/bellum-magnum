@@ -28,8 +28,9 @@ export type BackdropBox = {
   color: string;
   // A box by default. "crown" is a squat eight-faced blob for a broadleaf
   // crown or a turret dome; "spire" a four-sided point for a pine; "ruin" a
-  // wall whose top is broken into a jagged line along its width.
-  shape?: "box" | "crown" | "spire" | "ruin";
+  // wall whose top is broken into a jagged line along its width; "gable" a
+  // pitched roof, its ridge along the width; "cone" a round heap of spoil.
+  shape?: "box" | "crown" | "spire" | "ruin" | "gable" | "cone";
   // Consecutive boxes with the same number are parts of one loose prop, which
   // settles on shelled ground as one piece (src/prop-settle.ts).
   prop?: number;
@@ -79,6 +80,8 @@ const reliefs: Partial<Record<MapDefinition["id"], BackdropRelief>> = {
     fall: { from: 122, to: 260, height: 74 },
     hills: [{ x: 170, z: -210, radius: 150, height: 34 }],
   },
+  // Mons stands on its hill (src/skylines.ts).
+  village: { roll: 2.4, rise: 7, riseFrom: 130, hills: [{ x: -288, z: -18, radius: 95, height: 9 }] },
 };
 export const backdropRelief = (map: Pick<MapDefinition, "id">): BackdropRelief =>
   reliefs[map.id] ?? { roll: 2.4, rise: 7, riseFrom: 130, hills: [] };
@@ -260,84 +263,79 @@ function vosgesScenery(map: MapDefinition, boxes: BackdropBox[]) {
   }
 }
 
-// Mons from Nimy: the baroque belfry on its hill over a sea of slate roofs,
-// the long roof of Sainte-Waudru beside it, pit headframes and chimneys,
-// and the black cones of the slag heaps (terrils) of the Borinage. East,
-// past the canal, the woods the German columns came out of.
-export const monsBelfry = { x: -262, z: -18 };
+// Mons from Nimy: the edge of the town, brick houses under slate roofs either
+// side of the road, with colliery chimneys and black spoil cones beside them.
+// The town behind it, its belfry and Sainte-Waudru lie past the end of the
+// fog: they are the skyline (src/skylines.ts), since solid shapes out there
+// take the fog's pale colour and stood out brighter than the sky.
 function monsScenery(map: MapDefinition, boxes: BackdropBox[]) {
   const ground = (x: number, z: number) => backdropHeight(map, x, z);
   const slate = ["#4f565b", "#5a5f61", "#545552"],
-    brick = ["#6e4d43", "#7a5649", "#644940"];
-  // The town: rows of roofs climbing the hill to the belfry.
-  for (let i = 0; i < 70; i++) {
-    const x = -215 - hash(i * 2.3) * 85,
-      z = -110 + hash(i * 3.1) * 200,
-      rise = Math.max(0, 1 - Math.hypot(x - monsBelfry.x, z - monsBelfry.z) / 90) * 9;
-    const w = 6 + hash(i * 1.3) * 10,
-      d = 5 + hash(i * 4.7) * 6,
-      h = 6 + hash(i * 5.9) * 5,
-      y = ground(x, z) - 0.3 + rise;
-    boxes.push({ x, y, z, w, h, d, yaw: (hash(i * 6.1) - 0.5) * 0.5, color: brick[i % 3] });
-    boxes.push({ x, y: y + h, z, w: w + 0.4, h: 2.2, d: d * 0.6, yaw: (hash(i * 6.1) - 0.5) * 0.5, color: slate[i % 3] });
+    brick = ["#7d5144", "#8a5c4c", "#71503f", "#93836c"],
+    lit = "#3b4044",
+    stone = "#a79e8a";
+  // A house with its foot well in the ground, a pitched roof, a chimney and
+  // rows of windows on the two sides seen from the field.
+  const house = (x: number, z: number, long: number, deep: number, floors: number, turned: boolean, seed: number) => {
+    const y = ground(x, z) - 1.2,
+      h = floors * 3 + 1.4,
+      yaw = turned ? Math.PI / 2 : 0,
+      c = Math.cos(yaw),
+      n = Math.sin(yaw),
+      at = (u: number, w: number) => ({ x: x + u * c + w * n, z: z - u * n + w * c });
+    boxes.push({ x, y, z, w: long, h, d: deep, yaw, color: brick[seed % 4] });
+    boxes.push({ x, y: y + h, z, w: long + 0.5, h: deep * 0.42, d: deep + 0.7, yaw, color: slate[seed % 3], shape: "gable" });
+    boxes.push({
+      ...at(long * 0.34, deep * 0.12),
+      y: y + h + deep * 0.2,
+      w: 0.9,
+      h: deep * 0.36,
+      d: 0.7,
+      yaw,
+      color: brick[(seed + 1) % 3],
+    });
+    for (let f = 0; f < floors; f++)
+      for (let u = -long / 2 + 1.4; u < long / 2 - 0.8; u += 2.3)
+        for (const side of [-1, 1]) {
+          boxes.push({ ...at(u, (side * deep) / 2), y: y + 2.1 + f * 3, w: 0.95, h: 1.5, d: 0.12, yaw, color: lit });
+          boxes.push({ ...at(u, (side * deep) / 2), y: y + 1.95 + f * 3, w: 1.2, h: 0.16, d: 0.26, yaw, color: stone });
+        }
+  };
+  // Terraces along both sides of the road, then back streets behind them.
+  for (const side of [-1, 1])
+    for (let i = 0; i < 9; i++) house(-190 - i * 7.6, 2 + side * 11, 7.6, 8, 2 + (i % 4 === 1 ? 1 : 0), false, i + (side > 0 ? 3 : 0));
+  for (let i = 0; i < 34; i++) {
+    const row = i % 3,
+      side = i % 2 ? 1 : -1;
+    house(
+      -206 - row * 15 - hash(i * 2.3) * 5,
+      2 + side * (30 + Math.floor(i / 6) * 15 + hash(i * 3.1) * 4),
+      8 + hash(i * 1.3) * 5,
+      7.5,
+      hash(i * 5.9) > 0.45 ? 2 : 1,
+      hash(i * 6.1) > 0.5,
+      i,
+    );
   }
-  // The belfry, 87 m in life: a square tower in three diminishing stages,
-  // its bulbous lantern and four corner turrets at the top.
-  const by = ground(monsBelfry.x, monsBelfry.z) + 8,
-    { x: bx, z: bz } = monsBelfry;
-  boxes.push(
-    { x: bx, y: by, z: bz, w: 11, h: 30, d: 11, color: "#7c7466" },
-    { x: bx, y: by + 30, z: bz, w: 9, h: 14, d: 9, color: "#797163" },
-    { x: bx, y: by + 44, z: bz, w: 7, h: 9, d: 7, color: "#756d60" },
-    { x: bx, y: by + 53, z: bz, w: 5.4, h: 6, d: 5.4, color: "#3f4a46", shape: "crown" },
-    { x: bx, y: by + 59, z: bz, w: 3, h: 5, d: 3, color: "#3b4642" },
-    { x: bx, y: by + 64, z: bz, w: 1.2, h: 5, d: 1.2, color: "#3b4642", shape: "spire" },
-  );
-  for (const [dx, dz] of [
-    [-4, -4],
-    [4, -4],
-    [-4, 4],
-    [4, 4],
-  ])
-    boxes.push({ x: bx + dx, y: by + 44, z: bz + dz, w: 1.6, h: 11, d: 1.6, color: "#3f4a46" });
-  // Sainte-Waudru: a long high nave and its squat unfinished tower.
-  const wy = ground(-290, 40) + 6;
-  boxes.push(
-    { x: -290, y: wy, z: 40, w: 12, h: 15, d: 44, color: "#6f6a5f" },
-    { x: -290, y: wy + 15, z: 40, w: 8, h: 6, d: 42, color: "#4c5356" },
-    { x: -290, y: wy, z: 15, w: 10, h: 24, d: 9, color: "#6b665b" },
-  );
-  // Collieries: headframes, winding-house chimneys and terrils.
+  // Collieries: headframes, winding houses and their chimneys.
   const pit = (x: number, z: number, seed: number) => {
-    const y = ground(x, z) - 0.2;
-    for (const dx of [-2, 2]) boxes.push({ x: x + dx, y, z, w: 0.6, h: 22, d: 0.6, lean: dx * 0.04, color: "#2f2d2a" });
+    const y = ground(x, z) - 0.4;
+    for (const dx of [-2, 2]) boxes.push({ x: x + dx, y, z, w: 0.6, h: 16, d: 0.6, lean: dx * 0.04, color: "#2f2d2a" });
     boxes.push(
-      { x, y: y + 21, z, w: 6, h: 1, d: 2, color: "#2f2d2a" },
-      { x: x + 9, y, z: z + 4, w: 10, h: 9, d: 7, color: brick[seed % 3] },
-      { x: x + 13, y, z: z + 9, w: 2.2, h: 30 + (seed % 7), d: 2.2, color: "#5c4038" },
+      { x, y: y + 15, z, w: 4.4, h: 0.8, d: 2, color: "#2f2d2a" },
+      { x: x + 9, y, z: z + 4, w: 10, h: 7, d: 7, color: brick[seed % 3] },
+      { x: x + 9, y: y + 7, z: z + 4, w: 10.5, h: 3, d: 7.6, color: slate[seed % 3], shape: "gable" },
+      { x: x + 13, y, z: z + 11, w: 2, h: 20 + (seed % 4), d: 2, color: "#5c4038" },
     );
   };
-  pit(-222, 132, 1);
-  pit(-236, -150, 4);
-  pit(-300, 104, 2);
-  const terril = (x: number, z: number, r: number, h: number) => {
-    const y = ground(x, z) - 0.5;
-    for (let k = 0; k < 6; k++)
-      boxes.push({
-        x,
-        y: y + (h * k) / 6,
-        z,
-        w: r * 2 * (1 - k / 6),
-        h: h / 6 + 0.1,
-        d: r * 2 * (1 - k / 6),
-        yaw: k * 0.4,
-        color: k % 2 ? "#2a2725" : "#312d2a",
-      });
-  };
-  terril(-228, 150, 34, 30);
-  terril(-290, -140, 40, 38);
-  terril(-210, -170, 22, 18);
-  terril(-330, 140, 30, 26);
+  pit(-204, 118, 1);
+  pit(-206, -132, 4);
+  // Spoil cones, near enough to stand dark in front of the haze.
+  const terril = (x: number, z: number, r: number, h: number) =>
+    boxes.push({ x, y: ground(x, z) - 1.5, z, w: r * 2, h, d: r * 1.9, yaw: x, color: "#35312d", shape: "cone" });
+  terril(-224, 148, 30, 22);
+  terril(-232, -160, 32, 24);
+  terril(-204, -186, 20, 14);
   // The woods east of the canal, dark full crowns.
   for (let i = 0; i < 80; i++) {
     const x = 186 + hash(i * 7.7) * 70,
@@ -600,6 +598,55 @@ const spireTriangles = (() => {
   );
 })();
 
+// A pitched roof, open underneath, its ridge along x.
+const gableTriangles = (() => {
+  const a = [-0.5, 0, -0.5],
+    b = [0.5, 0, -0.5],
+    c = [0.5, 0, 0.5],
+    d = [-0.5, 0, 0.5],
+    e = [-0.5, 1, 0],
+    f = [0.5, 1, 0];
+  return outward(
+    [
+      [a, b, f],
+      [a, f, e],
+      [d, c, f],
+      [d, f, e],
+      [a, d, e],
+      [b, c, f],
+    ],
+    [0, 0.3, 0],
+  );
+})();
+// A heap of tipped spoil: straight sides running out a little at the foot,
+// gullied, under a blunt top.
+const coneTriangles = (() => {
+  const sides = 18,
+    rings = (
+      [
+        [0, 0.5],
+        [0.2, 0.36],
+        [0.62, 0.17],
+        [0.94, 0.045],
+      ] as const
+    ).map(([y, r], k) =>
+      ring(sides, y, r).map(([x, h, z], i) => {
+        const gully = k && k < 3 ? 1 - 0.07 * (i % 2) - 0.05 * (i % 5 === 0 ? 1 : 0) : 1;
+        return [x * gully, h, z * gully];
+      }),
+    ),
+    apex = [0, 1, 0],
+    triangles: number[][][] = [];
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    for (let k = 0; k + 1 < rings.length; k++)
+      triangles.push([rings[k][i], rings[k][j], rings[k + 1][j]], [rings[k][i], rings[k + 1][j], rings[k + 1][i]]);
+    triangles.push([rings[3][i], rings[3][j], apex]);
+  }
+  return outward(triangles, [0, 0.2, 0]);
+})();
+const solids = { crown: crownTriangles, spire: spireTriangles, gable: gableTriangles, cone: coneTriangles };
+
 // A shell-broken wall (visual upgrades idea 5): a slab whose top steps and
 // slopes down in `ruinSteps` broken segments, each corner's height fixed by a
 // hash of the box's place, so the skyline reads as ruins, not crates.
@@ -723,12 +770,8 @@ export function backdropBoxMesh(boxes: BackdropBox[]): BackdropMesh {
       return [lx * cy + lz * sy, ly, -lx * sy + lz * cy];
     };
     const tint = linear(b.color);
-    if (b.shape === "crown" || b.shape === "spire" || b.shape === "ruin") {
-      for (const triangle of b.shape === "crown"
-        ? crownTriangles
-        : b.shape === "spire"
-          ? spireTriangles
-          : ruinTriangles(Math.round(b.x * 7 + b.z * 13))) {
+    if (b.shape && b.shape !== "box") {
+      for (const triangle of b.shape === "ruin" ? ruinTriangles(Math.round(b.x * 7 + b.z * 13)) : solids[b.shape]) {
         const first = positions.length / 3;
         const world = triangle.map((p) => transform([p[0] * b.w, p[1] * b.h, p[2] * b.d]));
         // Flat shading: the face normal, from the scaled and turned corners.

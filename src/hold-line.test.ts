@@ -103,6 +103,42 @@ describe("Hold the Line", { timeout: 30_000 }, () => {
     expect(attack(g).some((p) => p.hp > 0)).toBe(false);
   });
 
+  it("brings a wave up out of the defenders' sight where the ground allows", () => {
+    // Gallipoli's third line: 20 of 24 men used to appear in plain view of the trenches.
+    const field = holdMap(battlefields.find((m) => m.id === "gallipoli" && m.offensive)!),
+      g = new Game(new WorldCollision(field), true, 14400, 12345, undefined, {
+        map: field,
+        humanPlayerIds: [],
+        humanTeam: holdSide(field)!,
+        ambientArtillery: false,
+        wounds: false,
+      });
+    g.artillery.enabled = false;
+    g.commandOverride = () => idle();
+    const enemy = g.offensive!.attacker,
+      own = () => g.players.filter((p) => p.team !== enemy && p.hp > 0);
+    for (const line of [0, 1]) {
+      const s = g.sectors[g.offensive!.phases[line][0]];
+      s.owner = enemy;
+      s.control = enemy === "blue" ? 1 : -1;
+      step(g, 330);
+    }
+    g.hold!.wave = 6;
+    g.hold!.phase = "build";
+    toWave(g);
+    const up = new Set<number>();
+    let seen = 0;
+    step(g, comeUp, () => {
+      for (const p of g.players.filter((q) => q.team === enemy && q.hp > 0 && !up.has(q.id))) {
+        up.add(p.id);
+        const head = { x: p.x, y: (p.y ?? 0) + 1.5, z: p.z };
+        if (own().some((q) => g.collision.ray({ x: q.x, y: (q.y ?? 0) + 1.6, z: q.z }, head) > 0.99)) seen++;
+      }
+    });
+    expect(up.size).toBe(holdRules.attackers);
+    expect(seen).toBeLessThan(up.size / 4);
+  });
+
   it("sends a big wave on in groups, never more men than the field has room for", () => {
     const g = run();
     g.hold!.wave = 9;

@@ -53,6 +53,37 @@ export function farmPropParts(b: Box, h: number): FarmPart[] {
         wood: true,
       });
     }
+  } else if (b.farmProp === "timber" && d > w * 2) {
+    // A long stack of pit props, their length down it, held by stakes.
+    const rows = Math.max(2, Math.round(h / 0.46)),
+      cols = Math.max(2, Math.round(w / 0.5)),
+      thick = h / rows;
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < cols; col++) {
+        const x = ((col + 0.5) / cols - 0.5) * w,
+          y = (row + 0.5) * thick,
+          slip = (((row * 5 + col * 3) % 4) - 1.5) * 0.09;
+        parts.push({
+          name: "pit prop",
+          shape: "cylinder",
+          at: [x, y, slip],
+          size: [w / cols, d - 0.3, thick * 1.04],
+          tint: (row + col) % 2 ? "#6b563f" : "#7b674c",
+          wood: true,
+          rotation: [90, 0, 0],
+        });
+        for (const side of [-1, 1])
+          parts.push({
+            name: "pale prop end",
+            shape: "cylinder",
+            at: [x, y, slip + side * (d / 2 - 0.145)],
+            size: [(w / cols) * 0.92, 0.015, thick * 0.95],
+            tint: "#b39a6b",
+            rotation: [90, 0, 0],
+          });
+      }
+    for (const z of [-0.32, 0.32])
+      for (const side of [-1, 1]) box("stack stake", [side * (w / 2 + 0.05), h * 0.52, z * d], [0.1, h * 1.04, 0.12], "#57462f");
   } else if (b.farmProp === "timber") {
     for (let row = 0; row < 3; row++)
       for (let col = 0; col < 3 - row; col++) {

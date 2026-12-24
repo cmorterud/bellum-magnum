@@ -67,11 +67,17 @@ export const villageCanal: Canal = {
     },
     { id: "lock", x: 102.1, z: 56, w: 24, d: 6 },
     // Two coal barges the lightermen left moored across the cut between the
-    // crossings: a quiet way over for a few men, one behind the other.
-    { id: "barge-north", x: 111.1, z: -22, w: 20, d: 3 },
+    // crossings: a quiet way over for a few men, one behind the other. The
+    // northern one lies clear of the swing span, which reaches to z -22 along
+    // the bank while it stands open.
+    { id: "barge-north", x: 107.6, z: -37, w: 20, d: 3 },
     { id: "barge-south", x: 110.2, z: 26, w: 20, d: 3 },
   ],
 };
+// Shells wear a crossing down slowly: the ground under each deck is a causeway
+// (that is what men walk on), and a deck gone in one salvo left a strip of
+// meadow across the canal with the bridge's ironwork hanging over it.
+const crossingHp = 2400;
 const isBarge = (id: string) => id.startsWith("barge");
 export const canalCentreX = (z: number) => {
   const p = villageCanal.points;
@@ -534,7 +540,7 @@ const village = onceWork(function* () {
     if (isBarge(c.id)) {
       const lm = { landmark: c.id },
         long = villageCanal.width + 1;
-      add(`${c.id}-deck`, cut, c.z, long, c.d, 0.12, "wood", { ...lm, walkable: true, baseY: bankHeight - 0.02 });
+      add(`${c.id}-deck`, cut, c.z, long, c.d, 0.12, "wood", { ...lm, walkable: true, maxHp: crossingHp, baseY: bankHeight - 0.02 });
       // The hull down into the water, its gunwale a step above the deck.
       for (const side of [-1, 1])
         add(
@@ -547,6 +553,7 @@ const village = onceWork(function* () {
           "wood",
           {
             ...lm,
+            maxHp: crossingHp,
             baseY: villageCanal.bed,
           },
         );
@@ -558,7 +565,11 @@ const village = onceWork(function* () {
         add(`${c.id}-tub-${i}`, cut + dx, c.z + side * 1.1, 1.3, 0.7, 0.8, "wood", { ...lm, farmProp: "crate", baseY: bankHeight + 0.1 });
       continue;
     }
-    add(`${c.id}-deck`, cut, c.z, span, c.d, 0.12, c.id === "lock" ? "wood" : "concrete", { walkable: true, baseY: bankHeight - 0.02 });
+    add(`${c.id}-deck`, cut, c.z, span, c.d, 0.12, c.id === "lock" ? "wood" : "concrete", {
+      walkable: true,
+      maxHp: crossingHp,
+      baseY: bankHeight - 0.02,
+    });
     for (const side of [-1, 1])
       add(
         `${c.id}-parapet-${side}`,
@@ -568,7 +579,14 @@ const village = onceWork(function* () {
         0.5,
         bankHeight - villageCanal.water + (c.id === "lock" ? 1.05 : 1.1),
         c.id === "lock" ? "wood" : "masonry",
-        { baseY: villageCanal.water },
+        // The railway's are riveted plate girders, and carry its uprights.
+        {
+          baseY: villageCanal.water,
+          maxHp: crossingHp,
+          ...(c.id === "railway-bridge"
+            ? { landmark: c.id, architecture: { building: `rail-plate-${side}`, part: "wall" as const, level: 0, style: "iron-girder" } }
+            : {}),
+        },
       );
   }
 
@@ -626,10 +644,16 @@ const village = onceWork(function* () {
   // The woods the German attack forms up in, east of the canal: beech and oak,
   // kept off the road and the spawn ground.
   yield "map";
+  // Pit props stacked along the timber road, waiting for the barges: the wood's
+  // trunks alone hid nobody, and the attack came up in plain sight of the bank.
+  const propStacks = [-74, -61, -48, -35, -22, 22, 35, 48, 61, 74].map((z, i) =>
+    add(`wood-stack-${i}`, 142 + (i % 2) * 5, z, 1.7, 8.5, 2.3, "wood", { farmProp: "timber", maxHp: 260 }),
+  );
   for (let i = 0; i < 140; i++) {
     const x = 126 + ((i * 0.618034) % 1) * 34,
       z = -86 + ((i * 0.754877) % 1) * 172;
     if (Math.abs(z) < 7 || Math.hypot(x - 148, z) < 16 || canalDistance({ x, z }) < villageCanal.width / 2 + 8) continue;
+    if (propStacks.some((b) => Math.abs(x - b.x) < b.w / 2 + 1.2 && Math.abs(z - b.z) < b.d / 2 + 1.2)) continue;
     vegetation.push({
       id: `tree-nimy-wood-${i}`,
       x,
@@ -708,10 +732,12 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
   return {
     ...villageMap,
     // Over the barges and up the bank, round behind the bridgeheads.
-    coveredWays: [-22, 26].map((z) => [
-      { x: canalCentreX(z) + 22, z },
-      { x: canalCentreX(z) - 26, z },
-    ]),
+    coveredWays: villageCanal.crossings
+      .filter((c) => isBarge(c.id))
+      .map(({ z }) => [
+        { x: canalCentreX(z) + 22, z },
+        { x: canalCentreX(z) - 26, z },
+      ]),
     // The attack moves the spawns with the front instead.
     deployments: undefined,
     canal: {
