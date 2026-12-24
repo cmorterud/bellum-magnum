@@ -35,6 +35,11 @@ export const botProgressRules = {
   // across, and Verdun's Thiaumont lies 60 m out from the German line.
   creepSeconds: 80,
   ctfSeconds: 90,
+  // A map with timber slides (Sawmill Valley): its raiders fight for the ground
+  // round the flag before they take it, since a take from under the guards'
+  // rifles got nobody home. The first take moved from 61-102 s to 67-133 s
+  // over 16 seeds, and captures from 8 to 26 (2026-12-23).
+  slideCtfSeconds: 140,
   ypresCtfSeconds: 200,
   // Ypres attack and defend: the waves cross 90 m of no man's land and fight
   // into the German trench at Frezenberg, so the first flag falls later. The
@@ -228,7 +233,9 @@ export function botProgressShard(shard: number, count: number) {
                 : botProgressRules.seconds
           : c.map.layoutWiden
             ? botProgressRules.ypresCtfSeconds
-            : botProgressRules.ctfSeconds;
+            : c.map.slides
+              ? botProgressRules.slideCtfSeconds
+              : botProgressRules.ctfSeconds;
         let { stranded, captures, takes } = battle(c.map, seconds);
         if (stranded.length) console.log(stranded.join("\n"));
         expect(

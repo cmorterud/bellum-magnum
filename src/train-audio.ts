@@ -137,6 +137,45 @@ export function playBuffers(audio: BattleAudio, at: V3, volume = 0.16) {
   cleanup(sources, nodes);
 }
 
+/** Wooden runners down a log track: a dry rasp over the rails, knocking on every sleeper, quicker as it gathers. */
+export function playSledge(audio: BattleAudio, at: V3, seconds: number, own: boolean) {
+  if (!audio.live) return;
+  const c = audio.context,
+    now = c.currentTime + 0.01,
+    { node, extra } = output(audio, at, own ? 2 : 6),
+    rasp = noise(c),
+    band = c.createBiquadFilter(),
+    body = c.createGain(),
+    knocks = noise(c),
+    wood = c.createBiquadFilter(),
+    beat = c.createGain(),
+    level = 0.07;
+  band.type = "bandpass";
+  band.frequency.value = 780;
+  band.Q.value = 0.8;
+  body.gain.setValueAtTime(0.0001, now);
+  body.gain.exponentialRampToValueAtTime(level, now + 0.12);
+  body.gain.setValueAtTime(level, now + seconds);
+  body.gain.exponentialRampToValueAtTime(0.0001, now + seconds + 0.15);
+  rasp.connect(band).connect(body).connect(node);
+  wood.type = "bandpass";
+  wood.frequency.value = 310;
+  wood.Q.value = 4;
+  beat.gain.setValueAtTime(0.0001, now);
+  for (let t = 0.03, i = 0; t < seconds; i++) {
+    beat.gain.setValueAtTime(0.0001, now + t);
+    beat.gain.exponentialRampToValueAtTime(0.42 * (i % 3 ? 0.7 : 1), now + t + 0.008);
+    beat.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.055);
+    t += 0.085;
+  }
+  knocks.connect(wood).connect(beat).connect(node);
+  for (const s of [rasp, knocks]) {
+    s.start(now);
+    s.stop(now + seconds + 0.2);
+  }
+  cleanup([rasp, knocks], [band, body, wood, beat, ...extra]);
+}
+
 /** Everything the wagons of a battlefield do that can be heard. */
 export function playTrain(audio: BattleAudio, sound: { kind: "whistle" | "roll" | "buffers"; at: V3; seconds: number; engine: boolean }) {
   if (sound.kind === "whistle") playSteamWhistle(audio, sound.at);

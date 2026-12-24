@@ -67,6 +67,7 @@ const weapons = {
   mountedGun: sendAsIs,
   tank: sendAsIs,
   sidecar: sendAsIs,
+  slide: orNothing("slide"),
   gasMask: orNothing("gasMask"),
   periscope: sendAsIs,
   club: orNothing("club"),

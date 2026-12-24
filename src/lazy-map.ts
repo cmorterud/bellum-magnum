@@ -32,6 +32,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   weaponPickups: 0,
   nests: 0,
   motorcycles: 0,
+  slides: 0,
   fieldGuns: 0,
   artillery: 0,
   navalGunfire: 0,

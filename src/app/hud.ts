@@ -20,7 +20,8 @@ import { trainingStations } from "../training-map";
 import { captureSpeed } from "../combat-rules";
 import { canDropEmptyFlame, flameRules, nearestFlame } from "../flamethrower";
 import { nearestDrop } from "../weapon-drops";
-import { nearbySidecar, rideOf, seatLabel, sidecarRules } from "../sidecar";
+import { nearSlide } from "../timber-slides";
+import { machineLabel, nearbySidecar, rideOf, rulesOf, seatLabel } from "../sidecar";
 import { scoped, type Loadout } from "../loadouts";
 import { kitName } from "../loadout-picker";
 import { keyLabel, type ControlAction } from "../controls";
@@ -537,7 +538,7 @@ export function hud(host: HudHost, now: number) {
     const { bike, seat } = ride,
       key = (action: ControlAction) => keyLabel(host.settings.bindings[action]);
     const kmh = Math.round(Math.abs(bike.speed) * 3.6);
-    const head = `<small>CAR · ${seatLabel[seat]} · ${Math.ceil((bike.hp / sidecarRules.hp) * 100)}%</small>`;
+    const head = `<small>${machineLabel(bike)} · ${seatLabel[seat]} · ${Math.ceil((bike.hp / rulesOf(bike).hp) * 100)}%</small>`;
     if (seat === "driver")
       staged.ammo = `${head}<strong>${kmh}<em> km/h</em></strong><small>${key("forward")} · DRIVE WHERE YOU LOOK　 ${key("backward")} · BRAKE / BACK　 ${useKey} · GET OFF</small>`;
     else if (seat === "gunner")
@@ -546,9 +547,14 @@ export function hud(host: HudHost, now: number) {
     staged.capture = "";
   } else if (p.hp > 0 && !gun && !nearby && !ground && host.game.sidecars.list.length) {
     const near = nearbySidecar(host.game, p);
-    if (near)
-      staged.capture = `<small><b>${useKey} · ${near.seat === "driver" ? "DRIVE CAR" : near.seat === "gunner" ? "USE CAR'S GUN" : "RIDE IN CAR"}</b></small>`;
+    if (near) {
+      const machine = machineLabel(near.bike);
+      staged.capture = `<small><b>${useKey} · ${near.seat === "driver" ? `DRIVE ${machine}` : near.seat === "gunner" ? `USE ${machine}'S GUN` : `RIDE ${near.bike.solo ? "ON" : "IN"} ${machine}`}</b></small>`;
+    }
   }
+  // The timber slide (src/timber-slides.ts): on it, or within reach of its head.
+  if (p.slide) staged.capture = `<small><b>${keyLabel(host.settings.bindings.mantle)} · JUMP OFF</b></small>`;
+  else if (p.hp > 0 && !ride && nearSlide(host.game.map, p)) staged.capture = "<small><b>WALK ON</b> · SLIDE DOWN TO THE MILL</small>";
   // Wounded: down and bleeding, tending a comrade, or dressing your own.
   const care = careHud(host.game, p, useKey);
   if (care) staged.capture = care;

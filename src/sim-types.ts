@@ -155,6 +155,8 @@ export interface SoldierMounts {
   mountedGun?: number;
   // The tank this soldier is crewing (src/tanks.ts).
   tank?: number;
+  // The timber slide he is riding down, and since when (src/timber-slides.ts).
+  slide?: import("./timber-slides").SlideRide;
   // The sidecar motorcycle this soldier rides (src/sidecar.ts).
   sidecar?: number;
   emplacementLost?: boolean;

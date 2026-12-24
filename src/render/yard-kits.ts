@@ -26,7 +26,7 @@ const kits: Partial<Record<Dressing, YardKit>> = {
 const fetched: Partial<Record<Dressing, () => Promise<YardKit>>> = {
   "railhead-yard": async () => (await import("./railhead-kit")).railheadKit,
 };
-/** Fetches the map's kit, if it has one of its own: before its battlefield is built. */
+/** Fetches the map's kit, if it has one of its own: before its battlefield is built (map-models.ts). */
 export async function loadYardKit(map: Pick<MapDefinition, "id">) {
   for (const name of mapTraits(map).dressing ?? []) if (!kits[name] && fetched[name]) kits[name] = await fetched[name]();
 }
@@ -34,7 +34,7 @@ export async function loadYardKit(map: Pick<MapDefinition, "id">) {
 export const yardKit = (map: Pick<MapDefinition, "id">) =>
   mapTraits(map)
     .dressing?.map((name) => {
-      if (fetched[name] && !kits[name]) throw Error(`${name}: loadYardKit comes before the battlefield`);
+      if (fetched[name] && !kits[name]) throw Error(`${name}: loadMapModels comes before the battlefield`);
       return kits[name];
     })
     .find(Boolean);

@@ -49,10 +49,10 @@ const turned = (p: Vec): Vec => ({ x: -p.x, z: -p.z });
 const base = { x: -141, z: 0 };
 const atBase = (dx: number, dz: number): Vec => ({ x: base.x + dx, z: base.z + dz });
 export const sawmillPlaces = {
-  // In the dead ground on the flank, 47 m from the flag. Behind the
+  // In the dead ground on the flank, 59 m from the flag. Behind the
   // blockhouse the whole side came back on top of every carrier: no flag got
   // home in 12 bot matches (map review, 2026-12-22).
-  spawn: atBase(25, -40),
+  spawn: atBase(42, -42),
   knoll: atBase(3, 0),
   blockhouse: atBase(0, 0),
   // The flag stands inside the blockhouse.
@@ -62,6 +62,7 @@ export const sawmillPlaces = {
   shed: atBase(1, 14),
   // The patrol car stands in front of its shed.
   vehicle: atBase(8, 14),
+  motorcycle: atBase(8, 17),
   perch: spread(-42, -49),
   mill: { x: -9, z: -15 },
   // A machine-gun nest beside the mill bridge, off the road; its twin across it.
@@ -117,6 +118,34 @@ export const sawmillLane: Vec[] = [
   { x: 92, z: -45 },
   { x: 112, z: -40 },
 ];
+// The timber slide on the north ridge, from above the east blockhouse to the
+// mill: the way home for a west soldier with the flag. Its twin runs down the
+// south ridge from above the west blockhouse.
+export const sawmillSlide: Vec[] = [
+  { x: 135, z: -41 },
+  { x: 121, z: -49 },
+  { x: 107, z: -55 },
+  { x: 92, z: -56.5 },
+  { x: 76, z: -54.5 },
+  { x: 62, z: -51.5 },
+  { x: 48, z: -47 },
+  { x: 33, z: -41 },
+  { x: 17, z: -35 },
+  { x: 1, z: -30 },
+  { x: -13, z: -26.5 },
+  { x: -25, z: -24 },
+];
+// The back way out of each blockhouse: a covered trench from the rear door,
+// round behind it and up to the head of the slide.
+export const sawmillPassage: Vec[] = [
+  { x: 149, z: 0 },
+  { x: 151.5, z: -8 },
+  { x: 148.5, z: -22 },
+  { x: 140, z: -34 },
+];
+// Each slide starts on a spur of its ridge that comes down close behind the blockhouse.
+const spur = { x: 137, z: -41, height: 8, top: 5, foot: 32 };
+const passageRules = { depth: 1.9, floor: 1.2, bank: 3.6, run: 12 };
 const laneRules = { depth: 1.9, floor: 1.6, bank: 5.5, run: 9 };
 // The mill bridge carries the road over the stream: no water within this of the centre.
 export const bridgeHalf = 5;
@@ -154,6 +183,7 @@ function shape(x: number, z: number) {
     }
   // Each side's knoll under its blockhouse.
   for (const k of [sawmillPlaces.knoll, turned(sawmillPlaces.knoll)]) h += 1.7 * (1 - smooth(9, 19, Math.hypot(x - k.x, z - k.z)));
+  for (const k of [spur, turned(spur)]) h += Math.max(0, spur.height - h) * (1 - smooth(spur.top, spur.foot, Math.hypot(x - k.x, z - k.z)));
   // The mill bridge's approaches are level with its deck.
   {
     const d = Math.hypot(x, z);
@@ -185,6 +215,13 @@ function laneCut(x: number, z: number) {
     const ends = Math.min(...[sawmillLane[0], sawmillLane[sawmillLane.length - 1]].map((e) => Math.hypot(p.x - e.x, p.z - e.z)));
     const fade = smooth(0, laneRules.run, ends) * smooth(3, 8, segmentDistance(p, sawmillStream));
     cut = Math.max(cut, laneRules.depth * fade * (1 - smooth(laneRules.floor, laneRules.bank, d)));
+  }
+  for (const p of [{ x, z }, turned({ x, z })]) {
+    const r = passageRules,
+      d = segmentDistance(p, sawmillPassage);
+    if (d >= r.bank) continue;
+    const ends = Math.min(...[sawmillPassage[0], sawmillPassage[sawmillPassage.length - 1]].map((e) => Math.hypot(p.x - e.x, p.z - e.z)));
+    cut = Math.max(cut, r.depth * smooth(0, r.run, ends) * (1 - smooth(r.floor, r.bank, d)));
   }
   return cut;
 }
@@ -253,6 +290,9 @@ const sawmill = onceWork(function* () {
     motorcycles: [
       { team: "blue", yaw: Math.PI / 2, ...sawmillPlaces.vehicle },
       { team: "red", yaw: -Math.PI / 2, ...turned(sawmillPlaces.vehicle) },
+      // And a motorcycle for two beside it, to run a raider down.
+      { team: "blue", yaw: Math.PI / 2, solo: true, ...sawmillPlaces.motorcycle },
+      { team: "red", yaw: -Math.PI / 2, solo: true, ...turned(sawmillPlaces.motorcycle) },
     ],
     streams,
     coveredWays: [sawmillLane, sawmillLane.map(turned)],
@@ -271,6 +311,7 @@ const sawmill = onceWork(function* () {
       rows: depth,
       cellSize: 1,
       heights,
+      trodden: [sawmillPassage, sawmillPassage.map(turned)].map((points) => ({ width: 2, points })),
       bankHeight,
       rectangles: [],
       ramps: [],
@@ -291,9 +332,18 @@ const sawmill = onceWork(function* () {
   // So do the blockhouses, with an apron round their doors: bots plan routes
   // from the ground under the flag, so it must meet the floor.
   const blockFoot = { x: sawmillPlaces.blockhouse.x, z: sawmillPlaces.blockhouse.z, w: 13, d: 10, h: 1, kind: "building" as const };
+  // And the ground at the head of each slide, where the sledges stand.
+  const slideFoot = { x: sawmillSlide[0].x + 1, z: sawmillSlide[0].z, w: 7, d: 5, h: 1, kind: "building" as const };
   terrain.elevation = buildTrenchElevation({
     ...map,
-    boxes: [millFoot, { ...millFoot, ...turned(millFoot) }, blockFoot, { ...blockFoot, ...turned(blockFoot) }],
+    boxes: [
+      slideFoot,
+      { ...slideFoot, ...turned(slideFoot) },
+      millFoot,
+      { ...millFoot, ...turned(millFoot) },
+      blockFoot,
+      { ...blockFoot, ...turned(blockFoot) },
+    ],
   });
   yield "map";
   terrain.relief = buildTrenchRelief(map, []);
@@ -459,6 +509,73 @@ const sawmill = onceWork(function* () {
     for (const dx of [-2.2, 2.2]) bothLevel(p, 0, `hide-post-${dx}`, p.x + dx, p.z - 1.4, 0.2, 0.2, 2.1, "wood");
   }
 
+  // --- The back way out: baulks of timber over the trench, so a man leaving
+  // by it is seen from the knoll only in the gaps.
+  for (const [k, t] of [0.35, 0.8, 1.25, 1.7].entries()) {
+    const i = Math.floor(t),
+      a = sawmillPassage[i],
+      b = sawmillPassage[i + 1],
+      x = a.x + (b.x - a.x) * (t - i),
+      z = a.z + (b.z - a.z) * (t - i);
+    for (const [side, at] of [
+      ["e", { x, z }],
+      ["w", turned({ x, z })],
+    ] as const) {
+      // Clear of a man's head all the way under it.
+      const floor = Math.max(ground(at.x, at.z), ground(at.x, at.z - 1.1), ground(at.x, at.z + 1.1));
+      add(`${side}-passage-roof-${k}`, at.x, at.z, 5.4, 2.4, 0.18, "wood", { baseY: floor + 2.15 });
+      // Held up by props wherever the bank is lower than the timber.
+      for (const [n, [dx, dz]] of [
+        [-2.45, -1],
+        [2.45, -1],
+        [-2.45, 1],
+        [2.45, 1],
+      ].entries()) {
+        const foot = ground(at.x + dx, at.z + dz) - 0.2,
+          tall = floor + 2.15 - foot;
+        if (tall > 0.35) add(`${side}-passage-prop-${k}-${n}`, at.x + dx, at.z + dz, 0.2, 0.2, tall, "wood", { baseY: foot });
+      }
+    }
+  }
+
+  // --- The slides: a log track on the ridge, then out over the valley floor
+  // on trestles. Both run at one height for the same place on the track,
+  // over whichever side's ground is higher.
+  {
+    const line: Vec[] = [];
+    for (let i = 1; i < sawmillSlide.length; i++) {
+      const a = sawmillSlide[i - 1],
+        b = sawmillSlide[i],
+        n = Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 2);
+      for (let k = i === 1 ? 0 : 1; k <= n; k++) line.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+    }
+    const low = line.map((p) => Math.max(ground(p.x, p.z), ground(-p.x, -p.z)) + 0.25);
+    // Always downhill, and never into the ground: from the foot back up.
+    // It keeps its height out over the valley's edge and drops to the mill.
+    const y = low.map((_, i) => low[0] + (low[low.length - 1] - low[0]) * (i / (low.length - 1)) ** 1.7);
+    for (let i = y.length - 2; i >= 0; i--) y[i] = Math.max(y[i], low[i], y[i + 1] + 0.02);
+    const east = line.map((p, i) => ({ ...p, y: y[i] }));
+    map.slides = [
+      { id: "north", name: "North slide", points: east, approach: sawmillPassage },
+      { id: "south", name: "South slide", points: east.map((p) => ({ ...turned(p), y: p.y })), approach: sawmillPassage.map(turned) },
+    ];
+    east.forEach((p, i) => {
+      const high = p.y - (low[i] - 0.25);
+      if (high < 0.8 || i === east.length - 1) return;
+      // Chest high it stands on cribs of stacked logs; higher, on trestles a man walks between.
+      const crib = high < 2.2;
+      if (!crib && i % 3) return;
+      const size = crib ? 1.3 : 0.4;
+      for (const [side, at] of [
+        ["n", p],
+        ["s", turned(p)],
+      ] as const) {
+        const foot = ground(at.x, at.z) - 0.3;
+        add(`slide-${side}-${i}`, at.x, at.z, size, size, p.y - 0.15 - foot, "wood", { baseY: foot });
+      }
+    });
+  }
+
   // --- The sawmill: a ruined timber mill shed either side of the stream, and
   // the bridge between them. Logs and sawn timber lie in the yard.
   for (const [i, at] of [sawmillPlaces.mill, turned(sawmillPlaces.mill)].entries()) {
@@ -596,6 +713,7 @@ const sawmill = onceWork(function* () {
     segmentDistance({ x, z }, sawmillRoad) > 4 &&
     segmentDistance({ x, z }, perchTrack) > 2.5 &&
     [{ x, z }, turned({ x, z })].every((p) => segmentDistance(p, sawmillLane) > 4) &&
+    [{ x, z }, turned({ x, z })].every((p) => segmentDistance(p, sawmillSlide) > 3 && segmentDistance(p, sawmillPassage) > 3.5) &&
     [sawmillPlaces.perch, turned(sawmillPlaces.perch)].every((p) => Math.hypot(x - p.x, z - p.z) > 9) &&
     Math.abs(x) < width / 2 - 2 &&
     Math.abs(z) < depth / 2 - 2;
@@ -631,6 +749,15 @@ const sawmill = onceWork(function* () {
   // Waypoints along the road, the stream crossings, the tracks, the lanes and round each base.
   const nav = map.navigationPoints!;
   for (const p of sawmillRoad) nav.push({ ...p });
+  const uphill = [...sawmillPassage, sawmillSlide[0]];
+  for (let i = 1; i < uphill.length; i++)
+    for (let t = 0; t < 1; t += 0.2) {
+      const a = uphill[i - 1],
+        b = uphill[i],
+        p = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+      nav.push(p, turned(p));
+    }
+  nav.push({ ...sawmillSlide[0] }, turned(sawmillSlide[0]));
   for (const p of [...perchTrack, ...perchTrack.map(turned), ...sawmillLane, ...sawmillLane.map(turned)]) nav.push({ ...p });
   // Round the hide's west wall to its open back, and in to the rifle.
   {

@@ -166,6 +166,7 @@ export const afoot = (p: Soldier) =>
   p.mountedGun === undefined &&
   p.tank === undefined &&
   p.sidecar === undefined &&
+  !p.slide &&
   !p.downed &&
   !p.tending &&
   p.chute === undefined &&

@@ -19,7 +19,6 @@
 //
 // The car's frame: f forward, s to the right, as src/tanks.ts. Its position
 // is the middle of the chassis, between the axles, on the ground.
-import { carGunReloadTicks } from "./lmg-rules";
 import { carriedFlag } from "./ctf";
 import type { ExplosionProfile } from "./destruction";
 import { factionFor, factions } from "./loadouts";
@@ -33,157 +32,20 @@ import { idle, type Command } from "./command";
 import { weaponAim } from "./recoil";
 import { streamWater } from "./streams";
 import { weaponProfile } from "./weapons";
+import {
+  gunPivot,
+  type CarRules,
+  rulesOf,
+  seatNames,
+  seatPlaces,
+  seatsOn,
+  sidecarRules,
+  soloPlaces,
+  type SeatName,
+  type Sidecar,
+} from "./car-rules";
+export * from "./car-rules";
 
-export const sidecarRules = {
-  // Top speeds, m/s: on a road, across country, in water, in reverse.
-  road: 20,
-  field: 15,
-  water: 3,
-  reverse: 6,
-  accel: 7,
-  brake: 10,
-  coast: 1.8,
-  // Sideways grip, m/s² the tyres can pull the car round with (on a road,
-  // across country, in water), and how much harder they bite as it slides
-  // (per m/s of slide). A fast turn asks for more: the tail steps out and the
-  // car drifts, scrubbing off speed, like an arena buggy (Cody: "more
-  // slippery", "like Halo trial"). Slow turns stay planted.
-  grip: { road: 10, field: 8, water: 3 },
-  slideBite: 4,
-  slideScrub: 0.35,
-  // Across a hillside: gravity pulls the car down the slope sideways; the
-  // tyres hold it to `holdRoll` (radians of lean) and lose their grip by
-  // `slipRoll`, so it slides off a slope too steep to cross instead of
-  // driving along it on its side.
-  holdRoll: 0.42,
-  slipRoll: 0.62,
-  // Wheelbase and the steering lock, radians.
-  wheelbase: 2.5,
-  steer: 0.6,
-  steerRate: 3,
-  maxYawRate: 1.9,
-  // Driving toward the camera: wheel lock per radian off the wanted heading.
-  aimSteer: 2.2,
-  // Off the ground: gravity, m/s², and a landing harder than this, m/s, shakes the riders.
-  gravity: 13,
-  hardLanding: 8,
-  // Gravity's pull along a slope, and the steepest grade it climbs at all.
-  slopePull: 8,
-  maxGrade: 0.55,
-  // The outline, from the chassis's middle.
-  front: 1.8,
-  back: 1.8,
-  left: 0.8,
-  right: 0.8,
-  // Half the track, the wheels' distance from the middle line.
-  track: 0.7,
-  // Low walls and logs it rolls over, metres.
-  clearance: 0.3,
-  // Caught on something with the throttle held this long, s, it eases out
-  // at this speed, m/s, to the nearest clear spot within this reach, m.
-  freeAfter: 1.2,
-  freeSpeed: 2.5,
-  freeReach: 6,
-  hp: 240,
-  // Share of a round's damage the machine takes.
-  bulletShare: 0.4,
-  blastWeight: 1.6,
-  // A crash harder than this, m/s, damages the machine; harder still, its riders.
-  crashSpeed: 6,
-  hurtRidersAbove: 8,
-  // Running down an enemy: from this speed, damage per m/s.
-  runDownSpeed: 5,
-  runDownDamage: 10,
-  // Jumping off faster than this hurts.
-  bailSpeed: 4,
-  // A wreck is replaced at the shed after this long; a machine nobody rides
-  // this far from its shed is fetched back after the idle time.
-  respawnSeconds: 30,
-  strandedSeconds: 45,
-  strandedMetres: 20,
-  boardRange: 2.2,
-  // A flag carrier walking this close to a free passenger seat climbs on.
-  carrierBoard: 1.3,
-  /** A carrier this close to its own drop walks the rest; no climbing back on. */
-  carrierHomeClear: 20,
-  // The pedestal gun turns all the way round; it lays from this far down to this far up.
-  gunDepress: 0.45,
-  gunElevate: 0.5,
-  // The gunner stands this far behind the pedestal, away from the muzzle.
-  gunnerReach: 0.55,
-  gunBelt: 97,
-  gunReserve: 388,
-  gunShotTicks: 3,
-  gunReloadTicks: carGunReloadTicks,
-};
-
-export type SeatName = "driver" | "gunner" | "pillion";
-export const seatNames: SeatName[] = ["driver", "gunner", "pillion"];
-// Where each rider sits (his feet, in the car's frame and above its ground
-// point). The pillion is the front passenger; the gunner's place is the
-// pedestal's foot, and he stands round it opposite the muzzle (seatAt).
-export const seatPlaces: Record<SeatName, { f: number; s: number; y: number }> = {
-  driver: { f: 0.05, s: -0.36, y: 0.5 },
-  pillion: { f: 0.05, s: 0.36, y: 0.5 },
-  gunner: { f: -1.15, s: 0, y: 0.72 },
-};
-// The gun's pivot atop the pedestal in the back, above the front riders' heads.
-export const gunPivot = { f: -1.15, s: 0, y: 2.02 };
-
-export interface MapMotorcycle extends Vec {
-  team: Team;
-  yaw: number;
-}
-export interface Sidecar extends V3 {
-  id: number;
-  team: Team;
-  name: string;
-  // Its shed: an index into MapDefinition.motorcycles.
-  shed: number;
-  yaw: number;
-  pitch: number;
-  roll: number;
-  previous: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
-  speed: number;
-  steer: number;
-  travel: number;
-  hp: number;
-  state: "ready" | "wreck";
-  wreckedAt?: number;
-  // Last tick anyone sat on it.
-  riddenAt: number;
-  seats: Partial<Record<SeatName, number>>;
-  // The driver's throttle and steering, applied at the start of the next tick.
-  input: { throttle: number; turn: number };
-  // Sideways speed, m/s to the right, while it slides (undefined when planted).
-  slip?: number;
-  // Rising speed off the ground, m/s, while airborne (undefined on its wheels),
-  // and the climb it was making along the ground the last tick.
-  air?: number;
-  climb?: number;
-  // Ticks the driver has held the throttle without the car going anywhere,
-  // and the clear spot it is easing to when it has come to rest caught on
-  // something (sim only, not sent to co-op clients).
-  stuck?: number;
-  freeing?: { x: number; z: number; yaw: number };
-  home: { x: number; z: number; yaw: number };
-  aimYaw: number;
-  aimPitch: number;
-  gun: { ammo: number; reserve: number; nextShot: number; reloadAt: number; weaponId: string; firedAt: number };
-  // How hard the engine works, 0 idle to 1 flat out: presentation only.
-  effort: number;
-  hitAt: number;
-}
-export type SidecarEvent = {
-  type: "sidecar";
-  sidecar: number;
-  team: Team;
-  phase: "spawn" | "board" | "exit" | "crash" | "wreck" | "runDown" | "hit" | "land";
-  actor?: number;
-  seat?: SeatName;
-  at: V3;
-  speed?: number;
-};
 type Hurt = (p: Soldier, amount: number, source: number, team: Team | null, details: DamageDetails) => void;
 export interface SidecarState {
   list: Sidecar[];
@@ -212,7 +74,7 @@ export function toLocal(b: { x: number; z: number; yaw: number }, p: Vec) {
 }
 /** A rider's seat in the world, his feet. */
 export function seatAt(b: Sidecar, seat: SeatName): V3 {
-  let place = seatPlaces[seat];
+  let place = (b.solo ? soloPlaces : seatPlaces)[seat];
   if (seat === "gunner") {
     const rel = b.aimYaw - b.yaw,
       reach = sidecarRules.gunnerReach;
@@ -234,22 +96,30 @@ export function rideOf(g: Game, p: Pick<Soldier, "id" | "sidecar">) {
   const seat = seatNames.find((s) => b.seats[s] === p.id);
   return seat ? { bike: b, seat } : undefined;
 }
+// Something worked out once for the car and once for the motorcycle.
+function perKind<T>(make: (r: CarRules) => T) {
+  const known = new Map<CarRules, T>();
+  return (r: CarRules) => {
+    let made = known.get(r);
+    if (!made) known.set(r, (made = make(r)));
+    return made;
+  };
+}
 const alive = (b: Sidecar) => b.state === "ready";
 
 function heightAt(map: MapDefinition, x: number, z: number, near: number) {
   return supportHeight(x, z, map, near + 0.6, 0.3);
 }
 // The body's underside sample points (forward, right), corners and mid-sides.
-const bodyPoints: [number, number][] = [];
-for (const f of [-sidecarRules.back, 0, sidecarRules.front])
-  for (const s of [-sidecarRules.left, 0, sidecarRules.right]) if (f || s) bodyPoints.push([f, s]);
+const underside = (r: CarRules) =>
+  [-r.back, 0, r.front].flatMap((f) => [-r.left, 0, r.right].filter((side) => f || side).map((side): [number, number] => [f, side]));
+const bodyPoints = perKind(underside);
 /** Ground height, pitch and roll of the machine standing at a pose. */
-export function sidecarPose(map: MapDefinition, x: number, z: number, yaw: number, near = groundHeight(x, z, map)) {
-  const r = sidecarRules,
-    at = (f: number, s: number) => {
-      const w = toWorld({ x, z, yaw }, f, s);
-      return heightAt(map, w.x, w.z, near);
-    };
+export function sidecarPose(map: MapDefinition, x: number, z: number, yaw: number, near = groundHeight(x, z, map), r = sidecarRules) {
+  const at = (f: number, s: number) => {
+    const w = toWorld({ x, z, yaw }, f, s);
+    return heightAt(map, w.x, w.z, near);
+  };
   const front = at(r.wheelbase / 2, 0),
     back = at(-r.wheelbase / 2, 0),
     left = at(0, -r.track),
@@ -261,7 +131,7 @@ export function sidecarPose(map: MapDefinition, x: number, z: number, yaw: numbe
   // a bank): lift the car so no part of the body sinks into it.
   const tp = Math.tan(pitch),
     tr = Math.tan(roll);
-  for (const [f, s] of bodyPoints) {
+  for (const [f, s] of bodyPoints(r)) {
     const under = at(f, s) - (y + f * tp + s * tr + r.clearance);
     if (under > 0) y += under;
   }
@@ -269,9 +139,8 @@ export function sidecarPose(map: MapDefinition, x: number, z: number, yaw: numbe
 }
 
 // The outline's sample points: corners and the middle of each edge.
-function outline(x: number, z: number, yaw: number) {
-  const r = sidecarRules,
-    pts: Vec[] = [];
+function outline(x: number, z: number, yaw: number, r: CarRules) {
+  const pts: Vec[] = [];
   for (const f of [-r.back, -r.back / 2, 0, r.front / 2, r.front])
     for (const s of [-r.left, (r.right - r.left) / 2, r.right])
       if (f !== 0 || s !== (r.right - r.left) / 2) pts.push(toWorld({ x, z, yaw }, f, s));
@@ -291,31 +160,32 @@ function pointBlocker(g: Game, p: Vec, y: number, reach = 0.12): unknown {
 // The first thing the car's outline runs into at a pose: a ledge, a box,
 // another car or a tank (undefined: clear).
 function obstacleAt(g: Game, self: Sidecar, x: number, z: number, yaw: number, y: number): unknown {
-  for (const p of outline(x, z, yaw)) {
+  for (const p of outline(x, z, yaw, rulesOf(self))) {
     const hit = pointBlocker(g, p, y);
     if (hit !== undefined) return hit;
   }
-  for (const o of g.sidecars.list) if (o !== self && Math.hypot(o.x - x, o.z - z) < 4.2 && carsOverlap({ x, z, yaw }, o)) return o;
+  for (const o of g.sidecars.list)
+    if (o !== self && Math.hypot(o.x - x, o.z - z) < 4.2 && carsOverlap({ x, z, yaw, solo: self.solo }, o)) return o;
   for (const t of g.tanks?.list ?? []) if (Math.hypot(t.x - x, t.z - z) < 6) return t;
   return undefined;
 }
 // The outline sampled every third of a metre or so, so a box corner can't
 // sit between the points.
-const denseOutline: [number, number][] = [];
-{
-  const r = sidecarRules;
+const denseOutline = perKind((r) => {
+  const points: [number, number][] = [];
   for (let i = 0; i <= 10; i++) {
     const f = -r.back + ((r.front + r.back) * i) / 10;
-    for (const s of [-r.left, 0, r.right]) denseOutline.push([f, s]);
+    for (const side of [-r.left, 0, r.right]) points.push([f, side]);
   }
-  for (const f of [-r.back, r.front]) for (const s of [-r.left / 2, r.right / 2]) denseOutline.push([f, s]);
-}
+  for (const f of [-r.back, r.front]) for (const side of [-r.left / 2, r.right / 2]) points.push([f, side]);
+  return points;
+});
 // How deep the car stands in things at a pose: the dense points caught,
 // plus one for each car or tank it overlaps, and the things themselves.
 function overlapAt(g: Game, self: Sidecar, x: number, z: number, yaw: number, y: number, reach = 0.12) {
   const things = new Set<unknown>();
   let count = 0;
-  for (const [f, s] of denseOutline) {
+  for (const [f, s] of denseOutline(rulesOf(self))) {
     const hit = pointBlocker(g, toWorld({ x, z, yaw }, f, s), y, reach);
     if (hit !== undefined) {
       count++;
@@ -323,15 +193,14 @@ function overlapAt(g: Game, self: Sidecar, x: number, z: number, yaw: number, y:
     }
   }
   for (const o of g.sidecars.list)
-    if (o !== self && Math.hypot(o.x - x, o.z - z) < 4.2 && carsOverlap({ x, z, yaw }, o)) count++, things.add(o);
+    if (o !== self && Math.hypot(o.x - x, o.z - z) < 4.2 && carsOverlap({ x, z, yaw, solo: self.solo }, o)) count++, things.add(o);
   for (const t of g.tanks?.list ?? []) if (Math.hypot(t.x - x, t.z - z) < 6) count++, things.add(t);
   return { count, things };
 }
 // How far the car's outline at a pose sinks into a box, metres (negative:
 // clear of it by that much), by separating axes.
-function boxDepth(x: number, z: number, yaw: number, box: Box) {
-  const r = sidecarRules,
-    fw = forwardOf(yaw),
+function boxDepth(x: number, z: number, yaw: number, box: Box, r: CarRules) {
+  const fw = forwardOf(yaw),
     rt = rightOf(yaw),
     c = toWorld({ x, z, yaw }, (r.front - r.back) / 2, (r.right - r.left) / 2),
     hf = (r.front + r.back) / 2,
@@ -365,7 +234,12 @@ function obstructed(g: Game, self: Sidecar, x: number, z: number, yaw: number, y
   }
   for (const t of there.things) {
     if (!against.has(t)) return true;
-    if (isBox(t) ? boxDepth(x, z, yaw, t) > boxDepth(self.x, self.z, self.yaw, t) + 0.001 : there.count > deepest) return true;
+    if (
+      isBox(t)
+        ? boxDepth(x, z, yaw, t, rulesOf(self)) > boxDepth(self.x, self.z, self.yaw, t, rulesOf(self)) + 0.001
+        : there.count > deepest
+    )
+      return true;
   }
   return false;
 }
@@ -376,14 +250,14 @@ const touchReach = 0.3;
 // under it would lift it well clear of where it sits.
 function caughtInPlace(g: Game, b: Sidecar) {
   if (overlapAt(g, b, b.x, b.z, b.yaw, b.y).count) return true;
-  return Math.abs(sidecarPose(g.map, b.x, b.z, b.yaw, b.y).y - b.y) > 0.3;
+  return Math.abs(sidecarPose(g.map, b.x, b.z, b.yaw, b.y, rulesOf(b)).y - b.y) > 0.3;
 }
 
 // A pose the car could stand at from scratch: on the ground (not up on a
 // box), not too tilted, its body clear of everything.
 function carFits(g: Game, self: Sidecar, x: number, z: number, yaw: number) {
   const ground = groundHeight(x, z, g.map),
-    pose = sidecarPose(g.map, x, z, yaw, ground);
+    pose = sidecarPose(g.map, x, z, yaw, ground, rulesOf(self));
   if (pose.y - ground > 0.35 || Math.abs(pose.pitch) > 0.35 || Math.abs(pose.roll) > sidecarRules.holdRoll) return false;
   return obstacleAt(g, self, x, z, yaw, pose.y) === undefined;
 }
@@ -417,7 +291,7 @@ function easeFree(g: Game, b: Sidecar) {
   const x = b.x + (to.x - b.x) * k,
     z = b.z + (to.z - b.z) * k,
     yaw = b.yaw + Math.atan2(Math.sin(to.yaw - b.yaw), Math.cos(to.yaw - b.yaw)) * k;
-  const pose = sidecarPose(g.map, x, z, yaw, Math.min(b.y, groundHeight(x, z, g.map) + 0.3));
+  const pose = sidecarPose(g.map, x, z, yaw, Math.min(b.y, groundHeight(x, z, g.map) + 0.3), rulesOf(b));
   Object.assign(b, {
     x,
     z,
@@ -437,21 +311,24 @@ function easeFree(g: Game, b: Sidecar) {
 
 // Two cars' outlines (a little margin round each) overlap: separating axes
 // along each car's length and width.
-function carsOverlap(a: { x: number; z: number; yaw: number }, b: { x: number; z: number; yaw: number }) {
-  const r = sidecarRules,
-    m = 0.1;
-  const half = { f: (r.front + r.back) / 2 + m, s: (r.left + r.right) / 2 + m };
-  const centre = (c: typeof a) => toWorld(c, (r.front - r.back) / 2, (r.right - r.left) / 2);
+type Standing = { x: number; z: number; yaw: number; solo?: boolean };
+function carsOverlap(a: Standing, b: Standing) {
+  const m = 0.1;
+  const centre = (c: Standing, r = rulesOf(c)) => toWorld(c, (r.front - r.back) / 2, (r.right - r.left) / 2);
   const ca = centre(a),
     cb = centre(b),
     d = { x: cb.x - ca.x, z: cb.z - ca.z };
   const axes = [a.yaw, b.yaw].flatMap((yaw) => [forwardOf(yaw), rightOf(yaw)]);
-  const extent = (yaw: number, axis: Vec) => {
-    const fw = forwardOf(yaw),
-      rt = rightOf(yaw);
-    return half.f * Math.abs(fw.x * axis.x + fw.z * axis.z) + half.s * Math.abs(rt.x * axis.x + rt.z * axis.z);
+  const extent = (c: Standing, axis: Vec) => {
+    const r = rulesOf(c),
+      fw = forwardOf(c.yaw),
+      rt = rightOf(c.yaw);
+    return (
+      ((r.front + r.back) / 2 + m) * Math.abs(fw.x * axis.x + fw.z * axis.z) +
+      ((r.left + r.right) / 2 + m) * Math.abs(rt.x * axis.x + rt.z * axis.z)
+    );
   };
-  return axes.every((axis) => Math.abs(d.x * axis.x + d.z * axis.z) <= extent(a.yaw, axis) + extent(b.yaw, axis));
+  return axes.every((axis) => Math.abs(d.x * axis.x + d.z * axis.z) <= extent(a, axis) + extent(b, axis));
 }
 
 function lineDistance(p: Vec, points: Vec[]) {
@@ -474,14 +351,15 @@ function onRoad(map: MapDefinition, x: number, z: number) {
 
 function spawn(g: Game, index: number) {
   const spot = g.map.motorcycles![index];
-  const pose = sidecarPose(g.map, spot.x, spot.z, spot.yaw);
+  const pose = sidecarPose(g.map, spot.x, spot.z, spot.yaw, undefined, rulesOf(spot));
   const faction = factions[factionFor(g.map, spot.team)];
   const weaponId = faction.support ?? faction.rifle;
   const b: Sidecar = {
     id: ++g.sidecars.sequence,
     shed: index,
     team: spot.team,
-    name: spot.team === "blue" ? "Blue patrol car" : "Red patrol car",
+    name: `${spot.team === "blue" ? "Blue" : "Red"} ${spot.solo ? "motorcycle" : "patrol car"}`,
+    solo: spot.solo,
     x: spot.x,
     y: pose.y,
     z: spot.z,
@@ -492,7 +370,7 @@ function spawn(g: Game, index: number) {
     speed: 0,
     steer: 0,
     travel: 0,
-    hp: sidecarRules.hp,
+    hp: rulesOf(spot).hp,
     state: "ready",
     riddenAt: g.tick,
     seats: {},
@@ -524,7 +402,7 @@ function seatRider(b: Sidecar, p: Soldier, seat: SeatName) {
 }
 /** Seats a soldier may take: never the handlebars with the flag in his hands. */
 export function seatsFor(g: Game, b: Sidecar, p: Soldier) {
-  return seatNames.filter((s) => b.seats[s] === undefined && !(s === "driver" && carriedFlag(g, p)));
+  return seatsOn(b).filter((s) => b.seats[s] === undefined && !(s === "driver" && carriedFlag(g, p)));
 }
 export function board(g: Game, b: Sidecar, p: Soldier, seat: SeatName) {
   if (rideOf(g, p)) leave(g, p);
@@ -547,8 +425,8 @@ export function board(g: Game, b: Sidecar, p: Soldier, seat: SeatName) {
 
 // Off by the nearest clear side: each over his own side, the gunner over the tail.
 function exitPoint(g: Game, b: Sidecar, seat: SeatName): V3 {
-  const r = sidecarRules,
-    rear = seatPlaces.gunner.f;
+  const r = rulesOf(b),
+    rear = b.solo ? -r.back : seatPlaces.gunner.f;
   const sides: [number, number][] =
     seat === "gunner"
       ? [
@@ -589,7 +467,8 @@ export function leave(g: Game, p: Soldier) {
     Object.assign(p, exitPoint(g, b, seat));
     p.crouched = false;
     const fast = Math.abs(b.speed) - sidecarRules.bailSpeed;
-    if (fast > 0 && alive(b)) g.sidecars.hurt(p, fast * 7, -1, null, { kind: "fall", weapon: "Jumped off a patrol car" });
+    if (fast > 0 && alive(b))
+      g.sidecars.hurt(p, fast * 7, -1, null, { kind: "fall", weapon: `Jumped off a ${machineName(b).toLowerCase()}` });
   }
   p.path = [];
   p.nextThink = g.tick;
@@ -605,7 +484,7 @@ export function nearbySidecar(g: Game, p: Soldier) {
     distance = sidecarRules.boardRange;
   for (const b of g.sidecars.list) {
     if (!alive(b) || b.team !== p.team || Math.abs(b.y - p.y) > 1.2) continue;
-    for (const seat of seatNames) {
+    for (const seat of seatsOn(b)) {
       const taken = b.seats[seat];
       // A human may take a bot's seat: the bot moves over or climbs off.
       const open = taken === undefined || (g.humanPlayerIds.includes(p.id) && !g.humanPlayerIds.includes(taken));
@@ -671,7 +550,7 @@ export function damageSidecar(g: Game, b: Sidecar, amount: number, actor: number
     if (id === undefined) continue;
     const q = g.players[id];
     leave(g, q);
-    g.sidecars.hurt(q, 40, actor, team, { kind: "burn", weapon: "Patrol car wrecked", from: { x: b.x, y: b.y + 0.8, z: b.z } });
+    g.sidecars.hurt(q, 40, actor, team, { kind: "burn", weapon: `${machineName(b)} wrecked`, from: { x: b.x, y: b.y + 0.8, z: b.z } });
   }
   g.sidecars.due[b.shed] = g.tick + sidecarRules.respawnSeconds * 30;
 }
@@ -682,13 +561,13 @@ export function explosionOnSidecars(g: Game, at: V3, actor: number, team: Team |
     if (!alive(b)) continue;
     const d = Math.max(0, Math.hypot(b.x - at.x, b.y + 0.5 - at.y, b.z - at.z) - 1.2);
     if (d >= profile.structuralRadius) continue;
-    damageSidecar(g, b, profile.structuralDamage * sidecarRules.blastWeight * (1 - d / profile.structuralRadius) ** 2, actor, team);
+    damageSidecar(g, b, profile.structuralDamage * rulesOf(b).blastWeight * (1 - d / profile.structuralRadius) ** 2, actor, team);
   }
 }
 
 // The car's hard parts as one low box: bonnet, body sides, wheels and the bed.
 export function raySidecar(b: Sidecar, a: V3, c: V3): number {
-  const r = sidecarRules;
+  const r = rulesOf(b);
   const la = toLocal(b, a),
     lc = toLocal(b, c);
   const ya = a.y - b.y,
@@ -877,7 +756,7 @@ function fireGun(g: Game, b: Sidecar, p: Soldier) {
 // The tyres' sideways grip where the car is.
 function gripAt(g: Game, b: Sidecar) {
   const water = streamWater(b.x, b.z, g.map),
-    grip = sidecarRules.grip;
+    grip = rulesOf(b).grip;
   if (water !== undefined && water - b.y > 0.15) return grip.water;
   return onRoad(g.map, b.x, b.z) ? grip.road : grip.field;
 }
@@ -885,12 +764,12 @@ function gripAt(g: Game, b: Sidecar) {
 function topSpeed(g: Game, b: Sidecar) {
   const water = streamWater(b.x, b.z, g.map);
   if (water !== undefined && water - b.y > 0.15) return sidecarRules.water;
-  return onRoad(g.map, b.x, b.z) ? sidecarRules.road : sidecarRules.field;
+  return onRoad(g.map, b.x, b.z) ? rulesOf(b).road : rulesOf(b).field;
 }
 
 function drive(g: Game, b: Sidecar) {
   if (b.freeing) return easeFree(g, b);
-  const r = sidecarRules,
+  const r = rulesOf(b),
     dt = 1 / 30;
   const flying = b.air !== undefined;
   // In the air the wheels grip nothing: no throttle, brake or steering.
@@ -939,7 +818,7 @@ function drive(g: Game, b: Sidecar) {
     side = rightOf(yaw);
   const x = b.x + (fw.x * b.speed + side.x * slip) * dt,
     z = b.z + (fw.z * b.speed + side.z * slip) * dt;
-  const pose = sidecarPose(g.map, x, z, yaw, b.y + (flying ? 0.5 : 0));
+  const pose = sidecarPose(g.map, x, z, yaw, b.y + (flying ? 0.5 : 0), r);
   if ((!flying && pose.y - b.y > 0.45) || obstructed(g, b, x, z, yaw, Math.max(pose.y, flying ? b.y : pose.y))) {
     crash(g, b);
     return;
@@ -989,7 +868,7 @@ function land(g: Game, b: Sidecar, pose: { y: number; pitch: number; roll: numbe
   damageSidecar(g, b, hard * 12, -1, null);
   for (const seat of seatNames) {
     const id = b.seats[seat];
-    if (id !== undefined) g.sidecars.hurt(g.players[id], hard * 6, -1, null, { kind: "fall", weapon: "Patrol car crash" });
+    if (id !== undefined) g.sidecars.hurt(g.players[id], hard * 6, -1, null, { kind: "fall", weapon: `${machineName(b)} crash` });
   }
 }
 
@@ -1003,7 +882,10 @@ function crash(g: Game, b: Sidecar) {
     for (const seat of seatNames) {
       const id = b.seats[seat];
       if (id !== undefined)
-        g.sidecars.hurt(g.players[id], (hit - sidecarRules.hurtRidersAbove) * 9, -1, null, { kind: "fall", weapon: "Patrol car crash" });
+        g.sidecars.hurt(g.players[id], (hit - sidecarRules.hurtRidersAbove) * 9, -1, null, {
+          kind: "fall",
+          weapon: `${machineName(b)} crash`,
+        });
     }
   if (hit > sidecarRules.crashSpeed) damageSidecar(g, b, (hit - sidecarRules.crashSpeed) * 14, -1, null);
 }
@@ -1011,7 +893,7 @@ function crash(g: Game, b: Sidecar) {
 // Soldiers in the machine's way: friends are shouldered aside, enemies hit
 // at speed are run down.
 function runDown(g: Game, b: Sidecar) {
-  const r = sidecarRules,
+  const r = rulesOf(b),
     driver = b.seats.driver;
   for (const q of g.players) {
     if (q.hp <= 0 || q.sidecar !== undefined || q.tank !== undefined || Math.abs(q.y - b.y) > 1.2) continue;
@@ -1031,7 +913,7 @@ function runDown(g: Game, b: Sidecar) {
       });
       g.sidecars.hurt(q, Math.abs(b.speed) * r.runDownDamage, driver ?? -1, driver === undefined ? null : b.team, {
         kind: "collapse",
-        weapon: "Run down by a patrol car",
+        weapon: `Run down by a ${machineName(b).toLowerCase()}`,
         from: { x: b.x, y: b.y + 0.8, z: b.z },
       });
     }
@@ -1046,8 +928,8 @@ function runDown(g: Game, b: Sidecar) {
 /** Keeps soldiers on foot out of standing machines (called after each one moves). */
 export function keepClearOfSidecars(g: Game, p: Soldier) {
   if (!g.sidecars.list.length || p.sidecar !== undefined) return;
-  const r = sidecarRules;
   for (const b of g.sidecars.list) {
+    const r = rulesOf(b);
     if (Math.abs(b.x - p.x) > 2.5 || Math.abs(b.z - p.z) > 2.5 || Math.abs(p.y - b.y) > 1) continue;
     const l = toLocal(b, p),
       m = 0.3;
@@ -1124,7 +1006,7 @@ export function advanceSidecars(g: Game) {
         const home = g.ctf?.drops[q.team];
         if (home && dist(q, home) < sidecarRules.carrierHomeClear) continue;
         const seat = (["pillion", "gunner"] as const).find(
-          (s) => b.seats[s] === undefined && dist(seatAt(b, s), q) < sidecarRules.carrierBoard,
+          (s) => seatsOn(b).includes(s) && b.seats[s] === undefined && dist(seatAt(b, s), q) < sidecarRules.carrierBoard,
         );
         if (seat) board(g, b, q, seat);
       }
@@ -1140,7 +1022,7 @@ export function advanceSidecars(g: Game) {
 
 /** The engine as heard from a listener (src/tank-audio.ts beds): a quick
  *  twin's beat over a putter at idle, no tracks, a chain-and-belt whine. */
-export function sidecarEngineVoice(b: Pick<Sidecar, "x" | "y" | "z" | "speed" | "effort" | "state">, ear: V3, own: boolean) {
+export function sidecarEngineVoice(b: Pick<Sidecar, "x" | "y" | "z" | "speed" | "effort" | "state" | "solo">, ear: V3, own: boolean) {
   if (b.state === "wreck") return undefined;
   const distance = Math.hypot(b.x - ear.x, b.y - ear.y, b.z - ear.z);
   if (!own && distance > 140) return undefined;
@@ -1148,7 +1030,8 @@ export function sidecarEngineVoice(b: Pick<Sidecar, "x" | "y" | "z" | "speed" | 
     load = Math.max(0, Math.min(1, b.effort));
   const near = own ? 0.8 : Math.min(1, 6 / Math.max(6, distance)) ** 1.1;
   return {
-    beat: 14 + 38 * Math.max(speed, load * 0.7),
+    // The motorcycle's small engine turns over quicker than the car's four.
+    beat: (14 + 38 * Math.max(speed, load * 0.7)) * (b.solo ? 1.5 : 1),
     level: near * (0.45 + 0.55 * load),
     clank: 0,
     clatter: 900 + 1100 * load,
@@ -1156,5 +1039,6 @@ export function sidecarEngineVoice(b: Pick<Sidecar, "x" | "y" | "z" | "speed" | 
   };
 }
 
-export const sidecarLabel = (b: Sidecar) => (b.state === "wreck" ? "WRECKED" : b.hp < sidecarRules.hp * 0.35 ? "SMOKING" : "RUNNING");
+const machineName = (b: Pick<Sidecar, "solo">) => (b.solo ? "Motorcycle" : "Patrol car");
+export const machineLabel = (b: Pick<Sidecar, "solo">) => (b.solo ? "MOTORCYCLE" : "CAR");
 export const seatLabel: Record<SeatName, string> = { driver: "DRIVER", gunner: "GUN", pillion: "PASSENGER" };
