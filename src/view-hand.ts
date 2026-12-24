@@ -32,20 +32,30 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 // Knuckles, bone lengths and flesh of the four fingers, index first (metres).
-const fingerBones: { knuckle: V; bones: V; radius: number; splay: number }[] = [
-  { knuckle: [-0.029, 0.001, -0.09], bones: [0.045, 0.027, 0.02], radius: 0.0098, splay: -5 },
-  { knuckle: [-0.008, 0.004, -0.095], bones: [0.05, 0.031, 0.021], radius: 0.0102, splay: -1 },
-  { knuckle: [0.0125, 0.002, -0.09], bones: [0.046, 0.029, 0.021], radius: 0.0097, splay: 3 },
-  { knuckle: [0.031, -0.003, -0.081], bones: [0.036, 0.022, 0.019], radius: 0.0086, splay: 8 },
+// The measures are an average man's: 19 cm from wrist to fingertip, the palm
+// 11 of them; 9 cm across the knuckles, 6 across the wrist; fingers 2 cm wide
+// at the middle joint and 1.6 at the nail. `radii` are half widths at the
+// knuckle, the two joints and the tip.
+const fingerBones: { knuckle: V; bones: V; radii: readonly [number, number, number, number]; splay: number }[] = [
+  { knuckle: [-0.0315, 0, -0.091], bones: [0.043, 0.025, 0.021], radii: [0.0112, 0.0104, 0.0092, 0.0083], splay: -5 },
+  { knuckle: [-0.0105, 0.004, -0.095], bones: [0.047, 0.029, 0.022], radii: [0.0112, 0.0106, 0.0094, 0.0085], splay: -1 },
+  { knuckle: [0.0108, 0.002, -0.09], bones: [0.044, 0.027, 0.022], radii: [0.0108, 0.01, 0.0089, 0.0081], splay: 3 },
+  { knuckle: [0.0305, -0.004, -0.081], bones: [0.035, 0.02, 0.02], radii: [0.0098, 0.0089, 0.0079, 0.0072], splay: 8 },
 ];
-const thumbRoot: V = [-0.02, -0.007, -0.02],
-  thumbBones: V = [0.046, 0.036, 0.027];
+const thumbRoot: V = [-0.019, -0.008, -0.02],
+  thumbBones: V = [0.045, 0.032, 0.027],
+  thumbRadii = [0.0155, 0.0128, 0.0118, 0.0104] as const;
+// Digits are wider than they are deep, the more so toward the nail.
+const fingerFlat: V = [1.04, 1.08, 1.18],
+  thumbFlat: V = [1, 1.1, 1.3];
 
 // Degrees each finger bends at its three joints, and the way the thumb's
 // three bones point.
 interface Bend {
   fingers: readonly [V, V, V, V];
   thumb: readonly [V, V, V];
+  /** The way the thumbnail faces: away from the fingers, unless it lies along something. */
+  nail?: V;
 }
 const same = (v: V): readonly [V, V, V, V] => [v, v, v, v];
 const wrapThumb: Bend["thumb"] = [
@@ -91,15 +101,15 @@ const bends: Record<ViewHandPose, Bend> = {
   // Thumb down on the rounds, the fingers steadying the far side.
   press: {
     fingers: [
-      [38, 60, 30],
-      [44, 64, 32],
-      [50, 68, 34],
-      [56, 70, 34],
+      [46, 76, 40],
+      [54, 80, 42],
+      [60, 82, 42],
+      [66, 82, 42],
     ],
     thumb: [
-      [-0.62, -0.45, -0.64],
-      [-0.25, -0.62, -0.74],
-      [-0.1, -0.78, -0.62],
+      [-0.72, -0.4, -0.57],
+      [-0.42, -0.5, -0.76],
+      [-0.14, -0.86, -0.48],
     ],
   },
   beckon: {
@@ -152,10 +162,11 @@ const bends: Record<ViewHandPose, Bend> = {
       [42, 42, 26],
     ],
     thumb: [
-      [-0.62, -0.56, -0.55],
-      [-0.2, -0.86, -0.46],
-      [0.06, -0.86, -0.5],
+      [-0.77, -0.59, -0.25],
+      [-0.49, -0.62, -0.61],
+      [-0.3, -0.42, -0.86],
     ],
+    nail: [-0.34, -0.71, 0.62],
   },
   fist: {
     fingers: same([68, 84, 44]),
@@ -167,13 +178,16 @@ const bends: Record<ViewHandPose, Bend> = {
   },
 };
 
-interface Bone {
+export interface Bone {
   a: V;
   b: V;
   ra: number;
   rb: number;
+  /** How much wider than deep it is, and the way its back faces. */
+  flat?: number;
+  back?: V;
 }
-interface Skeleton {
+export interface Skeleton {
   // The palm and wrist, blended softly into one another.
   palm: Bone[];
   // Each finger's bones, then the thumb's.
@@ -181,11 +195,11 @@ interface Skeleton {
   // Outward (back of the hand) direction of each digit's bones.
   backs: V[][];
 }
-function skeleton(pose: ViewHandPose): Skeleton {
+export function skeleton(pose: ViewHandPose): Skeleton {
   const bend = bends[pose],
     digits: Bone[][] = [],
     backs: V[][] = [];
-  fingerBones.forEach(({ knuckle, bones, radius, splay }, f) => {
+  fingerBones.forEach(({ knuckle, bones, radii, splay }, f) => {
     let at = knuckle,
       angle = 0;
     // Curled fingers close together; only an open hand spreads them.
@@ -195,9 +209,10 @@ function skeleton(pose: ViewHandPose): Skeleton {
     bones.forEach((length, i) => {
       angle += (bend.fingers[f][i] * Math.PI) / 180;
       const dir: V = [Math.sin(spread) * Math.cos(angle), -Math.sin(angle), -Math.cos(spread) * Math.cos(angle)];
-      const to = add(at, dir, length - (i === 2 ? radius * 0.8 : 0));
-      chain.push({ a: at, b: to, ra: radius * [1.08, 0.98, 0.9][i], rb: radius * [0.98, 0.9, 0.76][i] });
-      back.push([0, Math.cos(angle), -Math.sin(angle)]);
+      const to = add(at, dir, length - (i === 2 ? radii[3] * 0.8 : 0));
+      const out: V = [0, Math.cos(angle), -Math.sin(angle)];
+      chain.push({ a: at, b: to, ra: radii[i], rb: radii[i + 1], flat: fingerFlat[i], back: out });
+      back.push(out);
       at = to;
     });
     digits.push(chain);
@@ -209,28 +224,51 @@ function skeleton(pose: ViewHandPose): Skeleton {
   bend.thumb.forEach((d, i) => {
     const dir = unit(d),
       to = add(at, dir, thumbBones[i] - (i === 2 ? 0.009 : 0));
-    thumb.push({ a: at, b: to, ra: [0.0165, 0.0125, 0.0112][i], rb: [0.0128, 0.0108, 0.0092][i] });
     // The thumbnail faces away from the fingers.
-    thumbBack.push(unit(cross(cross(dir, [-0.75, 0.66, 0]), dir)));
+    const out = unit(cross(cross(dir, bend.nail ?? [-0.75, 0.66, 0]), dir));
+    thumb.push({ a: at, b: to, ra: thumbRadii[i], rb: thumbRadii[i + 1], flat: thumbFlat[i], back: out });
+    thumbBack.push(out);
     at = to;
   });
   digits.push(thumb);
   backs.push(thumbBack);
+  const between = (a: V, b: V, t: number) => add(a, sub(b, a), t),
+    [index] = fingerBones,
+    ball = thumb[0].b;
   const palm: Bone[] = [
-    // The wrist, broader than deep, runs back into the cuff.
-    { a: [-0.009, 0, 0.03], b: [-0.012, 0, -0.012], ra: 0.0195, rb: 0.0185 },
-    { a: [0.009, 0, 0.03], b: [0.012, 0, -0.012], ra: 0.0195, rb: 0.0175 },
+    // The wrist, broader than deep, rounded about the joint: the forearm carries it
+    // on into the cuff (src/view-sleeve.ts), so a bent wrist shows no stump.
+    { a: [-0.0105, 0, 0.002], b: [-0.013, 0, -0.012], ra: 0.0195, rb: 0.0185 },
+    { a: [0.0105, 0, 0.002], b: [0.013, 0, -0.012], ra: 0.0195, rb: 0.0178 },
     ...fingerBones.map(
-      ({ knuckle, radius }, i): Bone => ({
-        a: [-0.014 + i * 0.0095, -0.001, -0.012],
+      ({ knuckle, radii }, i): Bone => ({
+        a: [-0.0155 + i * 0.0102, -0.001, -0.012],
         b: knuckle,
         ra: 0.0145,
-        rb: radius * 1.2,
+        rb: radii[0] * 1.12,
       }),
     ),
-    // The heel of the hand below the little finger, and the palm's own flesh.
-    { a: [0.016, -0.007, -0.02], b: [0.027, -0.009, -0.062], ra: 0.0145, rb: 0.0115 },
-    { a: [-0.004, -0.006, -0.03], b: [0.004, -0.007, -0.075], ra: 0.013, rb: 0.012 },
+    // The heel of the hand below the little finger, the palm's own flesh, and
+    // the pads under the knuckles.
+    { a: [0.017, -0.008, -0.018], b: [0.03, -0.009, -0.06], ra: 0.0155, rb: 0.012 },
+    { a: [-0.004, -0.006, -0.03], b: [0.004, -0.006, -0.075], ra: 0.013, rb: 0.012 },
+    { a: [-0.026, -0.008, -0.083], b: [0.026, -0.01, -0.076], ra: 0.0098, rb: 0.009 },
+    // The muscle at the root of the thumb.
+    { a: [-0.012, -0.012, -0.016], b: between(thumbRoot, ball, 0.66), ra: 0.0165, rb: 0.0128 },
+    // The web from the thumb across to the first finger, thinning to its edge.
+    ...[0.4, 0.64, 0.86].map(
+      (t, i): Bone => ({
+        a: between(thumbRoot, ball, t),
+        b: between([-0.0155, -0.003, -0.012], index.knuckle, 0.42 + i * 0.17),
+        ra: 0.0118 - i * 0.0026,
+        rb: 0.0125 - i * 0.0018,
+      }),
+    ),
+    // Skin joins the fingers for the first fifth of the way to the next joint.
+    ...digits.slice(0, 3).map((chain, f): Bone => {
+      const next = digits[f + 1][0];
+      return { a: between(chain[0].a, chain[0].b, 0.18), b: between(next.a, next.b, 0.2), ra: 0.0074, rb: 0.0072 };
+    }),
   ];
   return { palm, digits, backs };
 }
@@ -245,13 +283,13 @@ const blend = (a: number, b: number, k: number) => {
 // bones are flattened first and a digit out of reach is passed over whole.
 function flesh({ palm, digits }: Skeleton) {
   const flat = [...palm, ...digits.flat()],
-    bones = new Float64Array(flat.length * 9);
-  flat.forEach(({ a, b, ra, rb }, i) => {
+    bones = new Float64Array(flat.length * 13);
+  flat.forEach(({ a, b, ra, rb, flat = 1, back = [0, 0, 0] }, i) => {
     const d = sub(b, a);
-    bones.set([...a, ...d, 1 / dot(d, d), ra, rb - ra], i * 9);
+    bones.set([...a, ...d, 1 / dot(d, d), ra, rb - ra, ...back, flat], i * 13);
   });
   const capsule = (x: number, y: number, z: number, i: number) => {
-    const o = i * 9,
+    const o = i * 13,
       dx = bones[o + 3],
       dy = bones[o + 4],
       dz = bones[o + 5],
@@ -260,10 +298,22 @@ function flesh({ palm, digits }: Skeleton) {
       pz = z - bones[o + 2];
     let t = (px * dx + py * dy + pz * dz) * bones[o + 6];
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const ex = px - dx * t,
+    let ex = px - dx * t,
       ey = py - dy * t,
       ez = pz - dz * t;
-    return Math.sqrt(ex * ex + ey * ey + ez * ez) - (bones[o + 7] + bones[o + 8] * t);
+    const radius = bones[o + 7] + bones[o + 8] * t,
+      flat = bones[o + 12];
+    if (flat === 1) return Math.sqrt(ex * ex + ey * ey + ez * ez) - radius;
+    // Stretch space along the digit's back; dividing by the stretch keeps the
+    // answer no more than the true distance, which the mesher relies on.
+    const bx = bones[o + 9],
+      by = bones[o + 10],
+      bz = bones[o + 11],
+      deep = (ex * bx + ey * by + ez * bz) * (flat - 1);
+    ex += bx * deep;
+    ey += by * deep;
+    ez += bz * deep;
+    return (Math.sqrt(ex * ex + ey * ey + ez * ez) - radius) / flat;
   };
   // A ball round each digit.
   const balls = digits.map((chain) => {
@@ -272,9 +322,23 @@ function flesh({ palm, digits }: Skeleton) {
     return [...middle, radius + chain[0].ra];
   });
   const palms = palm.length;
+  // And one round each bone of the palm.
+  const reach = new Float64Array(palms * 4);
+  palm.forEach(({ a, b, ra, rb }, i) => {
+    const d = sub(b, a);
+    reach.set([...add(a, d, 0.5), Math.sqrt(dot(d, d)) / 2 + Math.max(ra, rb)], i * 4);
+  });
   return (x: number, y: number, z: number) => {
     let hand = 1;
-    for (let i = 0; i < palms; i++) hand = blend(hand, capsule(x, y, z, i), 0.011);
+    for (let i = 0; i < palms; i++) {
+      // Too far off to change the blend: passed over.
+      const o = i * 4,
+        bx = x - reach[o],
+        by = y - reach[o + 1],
+        bz = z - reach[o + 2],
+        near = hand + 0.011 + reach[o + 3];
+      if (near < 0 || bx * bx + by * by + bz * bz < near * near) hand = blend(hand, capsule(x, y, z, i), 0.011);
+    }
     let ends = 1;
     for (let d = 0; d < balls.length; d++) {
       const ball = balls[d],
@@ -468,7 +532,7 @@ function skinShade(p: V, n: V, open: number, { digits, backs }: Skeleton): V {
  * from the wrist (`along`), the way the palm faces, the point of the hand
  * (in its own frame, right-handed) that sits at `at` in the grip's frame.
  */
-interface ViewGrip {
+export interface ViewGrip {
   along: V;
   palm: V;
   hold: V;
@@ -505,10 +569,11 @@ export interface ViewGripFrame {
   /** The wrist in the grip's frame. */
   wrist: V;
 }
-export function viewGripFrame(side: HandSide, pose: ViewHandPose): ViewGripFrame {
-  const grip = grips[pose],
-    // Every pose but the cradle is written for the right hand.
-    flip = side === "left" && pose !== "cradle" ? -1 : 1;
+// Every pose but the cradle is written for the right hand.
+export const viewGripFrame = (side: HandSide, pose: ViewHandPose) => gripFrame(side, grips[pose], side === "left" && pose !== "cradle");
+/** A grip worked out for one hand; `mirrored` when it is written for the other. */
+export function gripFrame(side: HandSide, grip: ViewGrip, mirrored = false): ViewGripFrame {
+  const flip = mirrored ? -1 : 1;
   const mirror = (v: V): V => [v[0] * flip, v[1], v[2]];
   const z = unit(mirror(grip.along).map((v) => -v) as unknown as V),
     facing = mirror(grip.palm).map((v) => -v) as unknown as V,

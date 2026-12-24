@@ -253,9 +253,6 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   const cut = isKitFaction(player?.faction) ? player.faction : "british",
     skin = looksFor(cut)[source.look ?? 0].skin;
   const hands = fitViewArms(self, arms, supportHand, cut, player?.faction ? factions[player.faction].shirt : factions.british.shirt, skin);
-  // Skin inside the cuff's opening, whichever way the wrist bends.
-  if (hands)
-    for (const arm of arms) self.organic("wrist", 0, -armLengths.forearm + 0.032, 0, 0.05, 0.078, 0.046, skin, arm.elbow, "limb", "skin");
   // Service insignia the career has earned (src/career-insignia.ts).
   // Only the left (support) forearm is in view. On the Training Grounds
   // main sets only the crossed rifles, the course's own gold award.
