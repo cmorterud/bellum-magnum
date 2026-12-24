@@ -96,6 +96,8 @@ describe("the iron trooper", () => {
       const { g, foe } = field({ bots: true, humans });
       for (const q of g.players) if (q.team === foe.team) Object.assign(q, { x: 34, z: 30, y: 0, protectedUntil: Infinity });
       Object.assign(g.players[0], { x: -30, z: -30, hp: 100 });
+      // The player's side would shell the bunch they stand in, and send him to ground.
+      g.artillery.enabled = false;
       g.tick = ironTrooperRules.first;
       let out: number | undefined;
       for (let i = 0; i < 31 && out === undefined; i++) {
