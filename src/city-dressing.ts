@@ -39,6 +39,7 @@ const drawn: Partial<Record<Feature, true>> = {
   tram: true,
   carriage: true,
   "market-stall": true,
+  "street-barricade": true,
   monument: true,
 };
 export const cityFeature = (feature?: Feature) => !!feature && !!drawn[feature];
@@ -159,6 +160,58 @@ export function cityPieces(b: Box, p: Palette): ArchitecturePiece[] {
           "fabric",
         );
       for (const v of [-1, 1]) run("awning valance", 0, h - 0.2, v * (across / 2 - 0.02), length, 0.22, 0.03, "#6b7f86", "fabric");
+      break;
+    }
+    case "street-barricade": {
+      // What the street could spare, thrown across it: paving setts and
+      // barrels below, a dresser, crates and a bed end above, and an upturned
+      // cart's bed for a face. Solid from the ground to the top, as its box is.
+      const wood = ["#7a6046", "#66503b", "#8a7050", "#5a4a3a"],
+        cells = Math.max(2, Math.round(length / 0.95)),
+        cell = length / cells;
+      if (h < 1.3) {
+        run("heap of setts", 0, h * 0.28, 0, length, h * 0.56, across, "#8b8a80", "stone");
+        for (let i = 0; i < cells; i++)
+          run(
+            "sack of earth",
+            (i + 0.5) * cell - length / 2,
+            h * 0.76,
+            0,
+            cell * 0.96,
+            h * 0.44,
+            across * 0.8,
+            i % 2 ? "#a8956a" : "#9a885f",
+            "fabric",
+          );
+        break;
+      }
+      run("heap of setts", 0, h * 0.1, 0, length, h * 0.2, across, "#8b8a80", "stone");
+      for (let i = 0; i < cells; i++) {
+        const u = (i + 0.5) * cell - length / 2,
+          tint = wood[i % 4];
+        if (i % 3 === 1) {
+          // A barrel, with a crate on its head.
+          const x = alongX ? u : 0,
+            z = alongX ? 0 : u,
+            r = Math.min(cell, across) * 0.96;
+          add("barrel", x, h * 0.41, z, r, h * 0.44, r, tint, "wood", "cylinder");
+          for (const y of [0.27, 0.54]) add("barrel hoop", x, h * y, z, r * 1.03, 0.06, r * 1.03, "#4a4b46", "iron", "cylinder");
+          run("crate", u, h * 0.8, 0, cell * 0.98, h * 0.36, across * 0.82, wood[(i + 2) % 4], "floorboards");
+        } else if (i % 3 === 0) {
+          // A dresser on end, its drawers to the street.
+          run("dresser", u, h * 0.57, 0, cell * 0.98, h * 0.76, across * 0.84, tint, "wood");
+          for (const side of [-1, 1])
+            for (const y of [0.34, 0.56, 0.78])
+              run("drawer", u, h * y, side * across * 0.43, cell * 0.8, h * 0.17, 0.05, wood[(i + 1) % 4], "wood");
+        } else {
+          // Crates, and a mattress over them.
+          run("crate", u, h * 0.38, 0, cell * 0.96, h * 0.36, across * 0.92, tint, "floorboards");
+          run("crate", u, h * 0.68, 0, cell * 0.86, h * 0.26, across * 0.76, wood[(i + 1) % 4], "floorboards");
+          run("mattress", u, h * 0.9, 0, cell * 1.06, h * 0.18, across * 0.96, "#b3a988", "fabric");
+        }
+      }
+      for (const side of [-1, 1])
+        run("cart side", side * length * 0.12, h * 0.44, side * across * 0.48, length * 0.42, h * 0.16, 0.06, "#6d5a45", "floorboards");
       break;
     }
     case "monument": {

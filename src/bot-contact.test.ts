@@ -123,12 +123,14 @@ describe("posts round a flag", () => {
   const plan = (g: Game, p: Soldier) => planVillageMove(g, p, (a, b) => pathfind(a, b, g.map));
 
   it("keeps one defender in a contested flag's circle and puts the rest on posts round it", () => {
-    const g = village();
-    const flag = g.sectors[1];
+    // The railway bridge, out of doors: a flag in a hall is held from all its rooms.
+    const g = village(),
+      at = g.sectors.findIndex((s) => s.id === "F");
+    const flag = g.sectors[at];
     Object.assign(flag, { owner: "blue", control: 1, contested: true });
     const soldiers = g.players.filter((p) => p.team === "blue" && p.weapon !== "machineGun").slice(0, 6);
     for (const p of soldiers) {
-      p.objective = 1;
+      p.objective = at;
       g.tick++;
       plan(g, p);
     }

@@ -419,7 +419,7 @@ export function* buildCity(map: MapDefinition, add: Add, bank: number) {
       lap = 1.4,
       size = (n: number): readonly [number, number] => (across === "z" ? [1, n] : [n, 1]),
       place = (t: number): readonly [number, number] => (across === "z" ? [x, z + t] : [x + t, z]),
-      arch = (n: string) => ({ building: `barricade-${id}-${n}`, part: "detail" as const, level: 0, feature: "barricade" as const });
+      arch = (n: string) => ({ building: `barricade-${id}-${n}`, part: "detail" as const, level: 0, feature: "street-barricade" as const });
     add(`barricade-${id}`, ...place(side * (tall / 2 - lap)), ...size(tall), 2, "wood", { maxHp: 220, architecture: arch("a") });
     add(`barricade-${id}-low`, ...place(-side * (low / 2 + lap)), ...size(low), 0.95, "wood", { maxHp: 120, architecture: arch("b") });
   };

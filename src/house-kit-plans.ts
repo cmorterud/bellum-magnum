@@ -578,7 +578,7 @@ const captureHouse = (
   ],
 });
 const kitchenHearth: Furniture = [{ at: "F5", feature: "hearth", w: 0.75, d: 1.6, h: 1.2, dx: 0.6, dz: 0.2 }];
-export const schoolhouse = captureHouse(
+export const schoolhouse = /* @__PURE__ */ captureHouse(
   "school",
   "Schoolhouse",
   { W: "Classroom", H: "Entrance hall", L: "Cloakroom", E: "Aid post", S: "Store", B: "Teacher's room", K: "Kitchen" },
@@ -589,7 +589,7 @@ export const schoolhouse = captureHouse(
     ...kitchenHearth,
   ],
 );
-export const farmhouse = captureHouse(
+export const farmhouse = /* @__PURE__ */ captureHouse(
   "farm",
   "Farmhouse",
   { W: "Parlour", H: "Farm hall", L: "Boot room", E: "Dairy", S: "Feed store", B: "Back kitchen", K: "Kitchen" },
@@ -600,7 +600,7 @@ export const farmhouse = captureHouse(
     ...kitchenHearth,
   ],
 );
-export const villageInn = captureHouse(
+export const villageInn = /* @__PURE__ */ captureHouse(
   "inn",
   "Inn",
   { W: "Bar", H: "Common room", L: "Passage", E: "Dining room", S: "Cellar store", B: "Back room", K: "Kitchen" },
@@ -611,7 +611,7 @@ export const villageInn = captureHouse(
     ...kitchenHearth,
   ],
 );
-export const townHall = captureHouse(
+export const townHall = /* @__PURE__ */ captureHouse(
   "hall",
   "Town hall",
   { W: "Post office", H: "Public hall", L: "Corridor", E: "Mayor's office", S: "Archive", B: "Clerk's room", K: "Kitchen" },

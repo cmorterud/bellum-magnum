@@ -94,6 +94,7 @@ export type Box = Vec & {
       | "bell"
       | "clock"
       | "barricade"
+      | "street-barricade"
       | "tricolour"
       // A town's (src/city-dressing.ts).
       | "spire"
