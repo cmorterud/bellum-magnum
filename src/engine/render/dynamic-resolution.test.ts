@@ -88,4 +88,48 @@ describe("dynamic resolution", () => {
     run(d, 30, 1);
     expect(d.level).toBe(1);
   });
+
+  describe("where the graphics chip can be timed", () => {
+    const timed = (cost: (pixels: number) => number) => {
+      let asked = 0;
+      const d: DynamicResolution = new DynamicResolution(2, undefined, {
+        // The first answer takes a window, as in the browser.
+        ask: () => (asked++ ? cost(d.pixelRatio ** 2) : undefined),
+        rest: () => void (asked = 0),
+      });
+      return d;
+    };
+
+    it("stays where the larger picture would not fit, though frames keep pace", () => {
+      const d = timed((pixels) => 14 * pixels);
+      expect(run(d, 1000 / 60, 100)).toEqual([]);
+      expect(d.pixelRatio).toBe(1);
+    });
+
+    it("climbs as far as there is room", () => {
+      const d = timed((pixels) => 5 * pixels);
+      run(d, 1000 / 60, 100);
+      expect(d.pixelRatio).toBe(1.75);
+    });
+
+    it("climbs once the chip has room again", () => {
+      let each = 14;
+      const d = timed((pixels) => each * pixels);
+      run(d, 1000 / 60, 20);
+      expect(d.level).toBe(0);
+      each = 4;
+      run(d, 1000 / 60, 60);
+      expect(d.level).toBe(rules.steps);
+    });
+
+    it("asks for more room at a step it had to drop", () => {
+      // 11 ms: 17 for the next step up, a little over the 16.7 there are.
+      const d = timed((pixels) => 11 * pixels);
+      run(d, 1000 / 60, rules.keepWindows + 1);
+      expect(d.level).toBe(1);
+      run(d, 19, 1);
+      expect(d.level).toBe(0);
+      expect(run(d, 1000 / 60, 200)).toEqual([]);
+    });
+  });
 });

@@ -20,6 +20,7 @@ import { BillboardBuffer } from "../engine/render/billboards";
 import { backdropBoxMesh, backdropHeight, backdropLife, distantFlares, distantFlashes, flarePosition, flareTicks } from "../backdrop";
 import { ResolvedDepthCameraFrame } from "../camera-frame-depth";
 import { applyPostFinish, postFinishEnabled, postFinishFor } from "../engine/render/post-finish";
+import { frameCost } from "../engine/render/frame-cost";
 import { DynamicResolution, dynamicResolutionEnabled, pixelRatioFor } from "../engine/render/dynamic-resolution";
 import { temporalAa, temporalAaEnabled } from "../engine/render/temporal-aa";
 import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
@@ -669,7 +670,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   // ?pixels=50: the canvas at that percent of CSS pixels, fixed (profiling:
   // does the GPU's time follow the pixel count or the geometry?).
   const pixels = numberSwitch("pixels", 0, 10, 300);
-  self.dynamicResolution = ratio > 1 && !pixels ? new DynamicResolution(ratio) : undefined;
+  self.dynamicResolution = ratio > 1 && !pixels ? new DynamicResolution(ratio, undefined, frameCost(self.app)) : undefined;
   self.setPixelRatio(pixels ? pixels / 100 : (self.dynamicResolution?.pixelRatio ?? 1));
   setScreenSamples(screenDevice(self.app), profile.postProcessing && !hasSwitch("canvasmsaa") ? 1 : 4);
   if (!profile.postProcessing) {
