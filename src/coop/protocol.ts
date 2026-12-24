@@ -116,6 +116,7 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // a page walks its own rider along with them, and "shunt" changes.
 // 66: the flooded Hanebeek at Ypres: MapDefinition.flood, its bed, and the pace of wading it.
 // 68: Verdun's German capture-the-flag drop, in the support trench: a page works out the drops for itself.
+// 69: Ypres' closed pillboxes, solid, and a phase's counterattack (OffensiveState.counterattack).
 // 70: Sawmill Valley's timber slides (Soldier.slide, src/timber-slides.ts), its
 // motorcycles beside the cars, and the covered way out of each base.
 export const coopProtocol = 70;

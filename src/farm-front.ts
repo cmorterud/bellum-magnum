@@ -27,7 +27,8 @@ export function buildFarmFront(map: MapDefinition): { parts: Box[]; farm: FarmFr
   ) => {
     if (Math.abs(x) > playArea(map).width / 2 - 4 || Math.abs(z) > playArea(map).depth / 2 - 3) return;
     if (Object.values(map.spawn).some((p) => dist(p, { x, z }) < 13)) return;
-    if (map.sectors.some((p) => dist(p, { x, z }) < 3)) return;
+    // Flags, and the landmarks the deeper field puts its flags beside.
+    if ([...map.sectors, ...(map.landmarks ?? [])].some((p) => dist(p, { x, z }) < 3)) return;
     if (map.terrain?.firingPositions?.some((p) => Math.abs(x - p.x) < w / 2 + 1.3 && Math.abs(z - p.z) < d / 2 + 1.3)) return;
     // Keep whole footprints off rounded shoulders, trench lanes and entrances.
     const levels: number[] = [];

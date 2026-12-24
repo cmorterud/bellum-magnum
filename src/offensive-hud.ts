@@ -129,6 +129,15 @@ export class OffensiveNotices {
       };
       return;
     }
+    if (e.phase === "counterattack") {
+      const place = flagNames(g.map, [e.flag]).toUpperCase();
+      this.notice = {
+        text: attacking ? `COUNTERATTACK AT ${place} · HOLD YOUR GROUND` : `COUNTERATTACK · DRIVE THEM OUT OF ${place}`,
+        until: now + 5000,
+        urgent: true,
+      };
+      return;
+    }
     if (e.phase === "taken" && e.lane) {
       const place = flagNames(g.map, e.flags).toUpperCase(),
         next = e.lane.opens && flagNames(g.map, [e.lane.opens]).toUpperCase();

@@ -877,7 +877,7 @@ const footedKinds: Box["kind"][] = ["sandbag", "wood", "gun", "masonry", "concre
 // Freestanding cover that was set on the ground when the map was made.
 function footed(o: Destructible) {
   const b = o.original;
-  return !o.lining && !b.architecture && !b.farmProp && !b.supports && !b.walkable && footedKinds.includes(b.kind);
+  return !o.lining && !b.architecture && !b.farmProp && !b.supports && !b.founded && !b.walkable && footedKinds.includes(b.kind);
 }
 // Points under a box's footprint: its centre, then both long edges every 1.5 m
 // or less (corners included), inset a little from the faces.

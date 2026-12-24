@@ -838,9 +838,10 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         solidMesh(self, key + "-" + sheet.surface, sheet, architectureMaterial(self, sheet.surface), b, base, root);
     }
     // Pillbox scars (polish E4) as one vertex-coloured mesh per piece.
-    if (b.kind === "concrete" && b.landmark && ypresDressed(self.map)) {
+    const marks = b.kind === "concrete" && b.landmark && ypresDressed(self.map) ? pillboxScars(b, h, object.stage) : [];
+    if (marks.length) {
       const scars = backdropBoxMesh(
-        pillboxScars(b, h, object.stage).map((part) => ({
+        marks.map((part) => ({
           x: b.x + part.at[0],
           y: base + part.at[1] - part.size[1] / 2,
           z: b.z + part.at[2],

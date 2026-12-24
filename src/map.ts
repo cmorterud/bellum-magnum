@@ -35,6 +35,9 @@ export type Box = Vec & {
     | "rubble";
   landmark?: string;
   supports?: string[];
+  // Poured on a foundation of its own (a closed pillbox, src/pillbox.ts): it
+  // never beds down as the ground round it is dug.
+  founded?: boolean;
   // Kit floors and roofs can rest on a neighbouring bay along their joists,
   // but only when that neighbour is carried directly by a wall.
   spanSupports?: string[];
@@ -237,7 +240,9 @@ export interface OffensivePlan {
   // that side deploys while the phase is open; otherwise the last one listed
   // before it, or the map's spawn.
   // A phase falls only once the attacker holds every one of its flags.
-  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>> }[];
+  // `counterattack`: the defender's one rush at the attack as it first reaches
+  // the phase's flags (src/counterattack.ts), and how long its men keep coming.
+  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>>; counterattack?: { seconds: number } }[];
   // Lanes that advance apart (src/offensive-lanes.ts): each a file of flags,
   // the first to fall first. The phases then only say how deep each flag lies,
   // for the spawns and the opening barrage.
@@ -335,6 +340,8 @@ export interface MapDefinition {
   nests?: MapNest[];
   // Log tracks a soldier rides down on a sledge (src/timber-slides.ts).
   slides?: import("./timber-slides").TimberSlide[];
+  // Closed concrete pillboxes and the flag each guards (src/pillbox.ts).
+  pillboxes?: { id: string; flag: string; x: number; z: number; facing: 1 | -1 }[];
   // Each side's sidecar motorcycle and where its shed stands (src/sidecar.ts).
   motorcycles?: MapMotorcycle[];
   // Where each side's anti-tank field guns stand, exactly, on a tank map

@@ -33,6 +33,9 @@ export interface MapNest extends Vec {
   yaw: number;
   // Stands on the highest surface at its spot (a roof) instead of the ground.
   onTop?: boolean;
+  // Behind an embrasure (src/pillbox.ts): it bears only to the front, and this side's bots keep
+  // a gunner at it while the flag beside it is theirs (src/bot-garrison.ts).
+  garrison?: Team;
 }
 /** Where a nest or waiting weapon stands: the ground, or the roof over it when placed on top. */
 export const armouryHeight = (spot: Vec & { onTop?: boolean }, map: MapDefinition) =>
@@ -104,9 +107,9 @@ function setNest(g: Game, nest: MapNest, index: number) {
     yaw: nest.yaw,
     pitch: 0,
     owner: nestOwner(index),
-    team: "blue",
+    team: nest.garrison ?? "blue",
     neutral: true,
-    turns: true,
+    turns: !nest.garrison,
     weaponId,
     hp: emplacementRules.durability,
     readyAt: g.tick,

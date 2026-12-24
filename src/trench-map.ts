@@ -18,6 +18,7 @@ import {
 import type { Vec } from "./engine/vec";
 import { buildTrenchRelief, buildTrenchElevation } from "./terrain-relief";
 import { cutHanebeek, hanebeek } from "./ypres-flood";
+import { pillboxNest } from "./pillbox";
 import { stretchOf, widenBy, widenedBy, ypresFront, ypresRear, ypresWiden } from "./ypres-layout";
 import { laneDistance, ypresFieldRules, ypresFieldStanding, ypresFieldTerrain, ypresLanes } from "./ypres-field";
 
@@ -264,6 +265,13 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
         kind: "bunker",
       });
   }
+  // Potsdam's and Vampir's pillboxes stand on the bank between the German
+  // trenches (src/landmarks.ts): a ramp out of the support trench leads to each door.
+  if (rear)
+    ramps.push(
+      { x: 65, z: -25, w: 6, d: 3, low: 0, high: bankHeight, direction: -1 },
+      { x: 63.75, z: 55, w: 4.5, d: 3, low: 0, high: bankHeight, direction: -1 },
+    );
   // Alternate rear connections form short loops around retained earth islands.
   // Recessed bays sit behind the rear line, reached through a two-turn neck.
   const carveRoute = (team: "blue" | "red", points: Vec[]) => {
@@ -614,7 +622,7 @@ const depthPlots = [...germanPlots, ...germanPlots.map((p) => ({ ...p, x: -p.x, 
 const smoothStep = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // Frezenberg stands on a low rise, and Wieltje on its twin behind the British line.
 const villageRise = (x: number, z: number) =>
-  1.5 * smoothStep((x - 86) / 12) * smoothStep((134 - x) / 12) * smoothStep((90 - Math.abs(z)) / 20);
+  2.4 * smoothStep((x - 84) / 14) * smoothStep((134 - x) / 12) * smoothStep((90 - Math.abs(z)) / 20);
 export const frezenbergRise = (x: number, z: number) => villageRise(x, z) + villageRise(-x, -z);
 // The railway embankment across no man's land (src/ypres-field.ts
 // ypresLanes) stands proud of the mud, a bank a man can shelter behind from
@@ -696,6 +704,8 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
     // Short of the German wire, between the lanes to Potsdam and Vampir: its lip
     // is cover for the next wave as much as for whoever gets to it first.
     mine: { x: 20, z: 1, seconds: 120 },
+    // A machine gun behind the embrasure of every pillbox still in German hands.
+    nests: trenchMap.pillboxes!.map((b) => pillboxNest(b, b.id, b.facing, "red")),
     sectors: [...frontFlags.filter((s) => s.home === "red"), flagAt("E", "E", "red"), flagAt("F", "F", "red"), flagAt("G", "G", "red")],
     offensive: {
       attacker: "blue",
@@ -708,13 +718,15 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
         // it, and Britain never took both its flags (map review, 2026-12-22).
         { flags: ["C", "D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 114, z: -1 } } },
         { flags: ["E", "F"], spawn: { blue: { x: 57, z: -1 }, red: { x: 118, z: -1 } } },
-        { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 124, z: -1 } } },
+        // The last stand: Frezenberg's garrison comes back at the British
+        // the moment they reach the ruined church.
+        { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 124, z: -1 } }, counterattack: { seconds: 40 } },
       ],
       pool: { perSoldier: 6, perPhase: 2.25 },
       clock: { start: 630, perPhase: 405 },
-      // Up from 20 with the Hanebeek in flood: wading thins the waves, and at
-      // 20 none of six bot attacks took the first line. At 30 three won.
-      defenderRespawn: 30,
+      // The pillboxes hold for the men in them, so those men come back slowly. In six
+      // bot matches at 40 a side Britain won 2 at 30 s and 4 at 36 s.
+      defenderRespawn: 36,
       // Germany had no tanks in Flanders in 1917, and here its one tank parked
       // beside Potsdam and killed more than half the men sent at that flag
       // (all-bot matches, 2026-12-22). Britain's still lead the attack.
