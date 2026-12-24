@@ -1549,6 +1549,10 @@ a.headquarters-link:hover { background: #3f5856; }
 .hud-frontline.ammo-hidden #ammo { display: none; }
 /* The weapon card keeps its corner while the left side is empty. */
 .hud-frontline #hud > footer { justify-content: flex-end; }
+/* The standard HUD once a battle is under way (src/hud-preset.ts quietHud):
+   the name, the reminder of two keys and the flags nobody can take step off. */
+.hud-quiet :is(.brand, .hint, .objective.locked, .objective.taken) { visibility: hidden; }
+.hud-quiet :is(.flag-sector.locked, .flag-sector.taken) { display: none; }
 .controls-panel > label.hud-preset small, .controls-panel > label.reduce-motion small { display: block; margin: 4px 0 0 24px; color: #b8c4c0; font-size: 12px; line-height: 1.4; }
 /* The player's soldier on paper (src/soldier-record.ts): a deploy slip, the
    casualty note heading the death card, the operation order heading the

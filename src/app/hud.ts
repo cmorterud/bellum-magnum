@@ -38,6 +38,7 @@ import { sectionRoster } from "./section-view";
 import { missionClock, missionLabels, missionPrompt, missionStrip } from "./mission-view";
 import { plateBar } from "./iron-view";
 import { valourMeter, type ValourView } from "./valour-view";
+import { valourReady } from "../valour";
 import type { ArtilleryMap } from "../artillery-map";
 import {
   type ArtilleryReadyWatch,
@@ -49,13 +50,13 @@ import {
 } from "../artillery-prompt";
 import type { Minimap } from "../minimap";
 import type { BotDebugView } from "../bot-debug";
-import { frontLineAmmoShown, frontLineFlagShown } from "../hud-preset";
+import { frontLineAmmoShown, frontLineFlagShown, quietHud } from "../hud-preset";
 import { flagContains } from "../domination";
 import type { Renderer } from "../rendering";
 import type { Game } from "../simulation";
 import type { Sector, Soldier } from "../sim-types";
 import { weaponName } from "../weapon-stats";
-import { chargePromptReady, whistleReadyIn } from "../charge";
+import { chargePromptReady, someoneToCharge, whistleReadyIn } from "../charge";
 import { kickTarget } from "../kick";
 import { meleeReach, meleeReady, meleeRules } from "../melee";
 import { playBreath } from "../melee-audio";
@@ -257,6 +258,14 @@ export function hud(host: HudHost, now: number) {
   // Training teaches the standard HUD, so the Front line preset waits for a battle.
   const frontLine = host.settings.hud === "frontLine" && !host.training;
   host.root.classList.toggle("hud-frontline", frontLine);
+  const quiet = quietHud({
+    preset: host.settings.hud,
+    practice: !!host.training,
+    tick: host.game.tick,
+    now,
+    peekUntil: buttons.ammoPeekUntil,
+  });
+  host.root.classList.toggle("hud-quiet", quiet);
   host.root.classList.toggle("dead", p.hp <= 0);
   // The card is rebuilt only when it changes; its countdown ticks in place and
   // the notices keep one live region, so screen readers aren't re-read the card.
@@ -376,7 +385,7 @@ export function hud(host: HudHost, now: number) {
     if (!host.trainingAction.hidden) staged.trainingAction = host.trainingPack!.trainingPrompt(host.training, host.game, host.settings);
   }
   ["blue", "red", "clock"].forEach((id, i) => setText(host.el(id), score[i]));
-  staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}<small>HEALTH</small><strong>${Math.ceil(p.hp)}</strong><div class="bar"><i style="width:${p.hp}%"></i></div>${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>YOU CAN'T BE HURT YET</small>" : ""}${valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
+  staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}${quiet && p.hp >= 100 ? "" : `<small>HEALTH</small><strong>${Math.ceil(p.hp)}</strong><div class="bar"><i style="width:${p.hp}%"></i></div>`}${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>YOU CAN'T BE HURT YET</small>" : ""}${quiet && !valourReady(host.game, p) && !host.valourView.earning(now) ? "" : valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
   const busy = weaponState(host.game, p);
@@ -387,13 +396,16 @@ export function hud(host: HudHost, now: number) {
   const flareIn = Math.max(0, Math.ceil((host.game.flares.readyAt[p.team] - host.game.tick) / 30));
   const flaresLeft = host.game.flares.left?.[p.team];
   const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);
-  staged.ammo += `<small>${keyLabel(host.settings.bindings.whistle)} · CALL A CHARGE${whistleIn ? ` · ${whistleIn}s` : ""}</small>`;
+  if (!quiet)
+    staged.ammo += `<small>${keyLabel(host.settings.bindings.whistle)} · CALL A CHARGE${whistleIn ? ` · ${whistleIn}s` : ""}</small>`;
   const battery = artilleryReadiness(host.game, p);
-  staged.ammo += `<small${battery.ready ? ' class="artillery-ready"' : ""}>${keyLabel(host.settings.bindings[host.game.map.artillery === false ? "tactical" : "glasses"])} · ${
-    host.game.map.artillery === false
-      ? `MAP${host.game.map.night ? ` · ${flaresLeft === undefined ? "FLARE" : `FLARES ${flaresLeft}`}${flaresLeft === 0 ? "" : ` · ${flareIn ? flareIn + "s" : "READY"}`}` : ""}`
-      : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${gunsHeld ? "NOT READY" : readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
-  }</small>`;
+  // Ready guns have their banner and their key in the strip; at night this line counts the flares.
+  if (!quiet || host.game.map.night)
+    staged.ammo += `<small${battery.ready ? ' class="artillery-ready"' : ""}>${keyLabel(host.settings.bindings[host.game.map.artillery === false ? "tactical" : "glasses"])} · ${
+      host.game.map.artillery === false
+        ? `MAP${host.game.map.night ? ` · ${flaresLeft === undefined ? "FLARE" : `FLARES ${flaresLeft}`}${flaresLeft === 0 ? "" : ` · ${flareIn ? flareIn + "s" : "READY"}`}` : ""}`
+        : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${gunsHeld ? "NOT READY" : readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
+    }</small>`;
   if (!host.paused && host.artilleryWatch.update(host.game, p, now, !!host.training)) host.audio?.fieldTelephone("ready");
   // Opening the map answers the prompt; it does not come back on closing.
   if (host.tacticalMap.open) host.artilleryWatch.until = 0;
@@ -417,10 +429,11 @@ export function hud(host: HudHost, now: number) {
     host.game.scoring !== "eliminations" && !host.game.ctf
       ? host.game.sectors.find((s) => (host.game.scoring === "domination" ? flagContains(host.game, p, s) : dist(s, p) <= 8))
       : undefined;
-  if (sector)
+  if (sector && !quiet)
     staged.health += `<small>FLAG ${sector.id}${sector.name ? " · " + sector.name.toUpperCase() : ""} · ${sector.contested ? "BOTH SIDES HERE" : !sector.owner ? "NOBODY'S" : sector.owner === p.team ? "YOURS" : "ENEMY"}</small>`;
   const ledge =
     host.map.terrain && !p.mantle && !p.hop && !p.fall && mantleLanding(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, host.game.map);
+  const chargeReady = chargePromptReady(host.game, p) && (!!host.training || someoneToCharge(host.game, p));
   staged.capture =
     p.hp <= 0
       ? outOfReinforcements(host.game, p)
@@ -432,9 +445,9 @@ export function hud(host: HudHost, now: number) {
           ? `<small>${keyLabel(host.settings.bindings.mantle)} · CLIMB</small>`
           : p.melee?.kind === "charge" && !p.melee.struck
             ? `<small class="charge-prompt">BAYONET CHARGE · KEEP RUNNING</small><div class="bar"><i style="width:${Math.round(chargeBreath * 100)}%"></i></div>`
-            : meleeTarget && !chargePromptReady(host.game, p)
+            : meleeTarget && !chargeReady
               ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · ${meleeTarget.kind === "takedown" ? "TAKE HIM DOWN" : meleeTarget.kind === "bayonet" ? "BAYONET" : meleeTarget.kind === "club" ? "CLUB" : "RIFLE BUTT"}${meleeTarget.kind !== "takedown" && kickTarget(host.game, p) ? ` · ${keyLabel(host.settings.bindings.mantle).toUpperCase()} · KICK` : ""}</small>`
-              : chargePromptReady(host.game, p)
+              : chargeReady
                 ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · BAYONET CHARGE</small>`
                 : sector
                   ? `<small>${flagPrompt(host.game, p, sector)}${!host.game.offensive && !sector.contested && sector.owner !== p.team && (sector.capturers ?? 0) > 1 ? ` · ×${captureSpeed(sector.capturers!)} SPEED` : ""}</small><div class="bar"><i class="${enemyAhead(sector.control, p.team) ? "redbar" : ""}" style="width:${Math.abs(sector.control) * 100}%"></i></div>`

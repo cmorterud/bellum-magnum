@@ -73,6 +73,10 @@ export class ValourView {
     this.popUntil = this.bannerUntil = 0;
     this.pop.hidden = true;
   }
+  /** Points came in just now, so what they add up to is news. */
+  earning(now: number) {
+    return now < this.popUntil;
+  }
   /** True when this deed brought a new reward within reach. */
   event(g: Game, e: Event, now: number): boolean {
     if (e.type !== "valour" || e.actor !== g.localPlayerId || mapTraits(g.map).practice) return false;

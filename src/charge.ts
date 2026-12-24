@@ -102,6 +102,15 @@ export const charging = (p: Soldier) =>
 // The HUD's "V · BAYONET CHARGE": pressing melee now would start a charge.
 export const chargePromptReady = (g: Game, p: Soldier) => p.mountedGun === undefined && meleeReady(g, p) && chargeStance(p, p.command);
 
+/** Someone to charge: an enemy on his feet within reach of a rush, roughly ahead. */
+export const chargePromptRules = { range: 25, cone: 0.6 };
+export const someoneToCharge = (g: Game, p: Soldier) =>
+  g.players.some((q) => {
+    if (q.team === p.team || q.hp <= 0 || q.downed) return false;
+    const d = dist(p, q);
+    return d < chargePromptRules.range && Math.abs(q.y - p.y) < 3 && Math.abs(angleDelta(p.yaw, bearing(p, q))) < chargePromptRules.cone;
+  });
+
 export const whistleReadyIn = (g: Game, team: Team) => Math.max(0, g.charges.readyAt[team] - g.tick);
 
 // Where a whistle sends the charge: an enemy or neutral flag, or the enemy's
