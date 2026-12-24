@@ -1,26 +1,25 @@
 {
  "map": "village",
- "commit": "86436bb",
- "rendered": "2026-12-23",
+ "commit": "f604f31",
+ "rendered": "2026-12-24",
  "images": [
   {
    "file": "village.jpg",
-   "ground": "xs5vyl",
+   "ground": "17ujgii",
    "modes": [
-    "default",
-    "hold"
+    "default"
    ],
-   "width": 1453,
+   "width": 1283,
    "height": 900
   },
   {
    "file": "village.domination.jpg",
-   "ground": "1btsb2j",
+   "ground": "jve33e",
    "modes": [
     "domination",
     "ctf"
    ],
-   "width": 1453,
+   "width": 1283,
    "height": 900
   }
  ]
