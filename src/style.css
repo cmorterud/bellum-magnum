@@ -253,7 +253,7 @@ nav {
   border-bottom: 0;
   filter: drop-shadow(0 1px 2px #000);
 }
-/* The hip-fire cone, sized each HUD tick to where a shot from the hip can land. */
+/* The hip-fire cone, sized to where a shot from the hip can land (src/app/spread-ring.ts). */
 #spread-ring {
   position: absolute;
   left: 50%;
@@ -265,7 +265,6 @@ nav {
   border-radius: 50%;
   box-shadow: 0 0 2px #0008, inset 0 0 2px #0008;
   pointer-events: none;
-  transition: width 0.09s linear, height 0.09s linear;
 }
 #hit {
   position: absolute;

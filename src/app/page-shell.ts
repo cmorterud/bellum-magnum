@@ -1,5 +1,6 @@
 // The page's fixed parts: the HUD's markup, the notices over it and the views drawn into it.
 import { HudBeat } from "./hud-beat";
+import { SpreadRing } from "./spread-ring";
 import { onUnlessOff } from "../visual-switches";
 import { takeAboutGame } from "../about-game";
 import { hudColumns } from "../hud-layout";
@@ -112,6 +113,7 @@ export const gasScreen = new GasScreen(el("hud")),
 export const offensiveNotices = new OffensiveNotices();
 export const reinforcementNotices = new ReinforcementNotices();
 export const hudBeat = onUnlessOff("hudbeat") ? new HudBeat(el("hud")) : undefined;
+export const spreadRing = new SpreadRing(el("spread-ring"));
 export const minimap = new Minimap(el("minimap")),
   killFeed = el("kill-feed");
 // The closing vignette and next breath of a player's bayonet charge.
