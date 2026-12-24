@@ -6,7 +6,7 @@ import type { ModelSurface } from "../model-surfaces";
 import { modelUV } from "../model-surfaces";
 import { armLengths } from "../weapons";
 import { viewGripFrame, viewHandGeometry, type HandSide, type ViewGripFrame, type ViewHandPose, type ViewMesh } from "../view-hand";
-import { sleeveGeometry, type SleeveCut } from "../view-sleeve";
+import { sleeveGeometry, wristGeometry, type SleeveCut } from "../view-sleeve";
 import type { Renderer } from "../rendering";
 import type { FirstPersonRig } from "./shared";
 
@@ -72,6 +72,21 @@ export function fitViewArms(
         sleeve,
       ),
     ];
+    // Out of a cuff comes a bare wrist; an ANZAC's whole forearm is bare. Either
+    // turns with the hand (turnWrist).
+    if (cut !== "anzac") {
+      const wrist = new pc.Entity("wrist");
+      wrist.addComponent("render", {
+        meshInstances: [
+          new pc.MeshInstance(
+            self.modelMesh("view-wrist", () => onSurface(wristGeometry(armLengths.forearm), "skin")),
+            flesh,
+            wrist,
+          ),
+        ],
+      });
+      elbow.addChild(wrist);
+    } else sleeve.tags.add("bare wrist");
     // The figure's own cuff is sized to be read across a field.
     elbow.findByName("sleeve cuff")?.destroy();
     void shoulder;
@@ -125,6 +140,15 @@ export function leanToReach(rig: FirstPersonRig, index: 0 | 1, target: pc.Vec3) 
   if (far > reach) shoulder.setLocalPosition(new pc.Vec3().lerp(from, target, 1 - reach / far));
 }
 
+const across = new pc.Vec3();
+/** The broad of the wrist follows the hand's, as a forearm twists. */
+function turnWrist(elbow: pc.Entity, hand: ViewHand) {
+  const wrist = elbow.findByName("wrist") ?? elbow.findByTag("bare wrist")[0];
+  if (!wrist) return;
+  elbow.getWorldTransform().clone().invert().transformVector(hand.skin.right, across);
+  if (Math.hypot(across.x, across.z) > 0.2) wrist.setLocalEulerAngles(0, (-Math.atan2(across.z, across.x) * 180) / Math.PI, 0);
+}
+
 const turned = new pc.Quat(),
   behind = new pc.Vec3(),
   wristEnd = new pc.Vec3(0, -armLengths.forearm, 0);
@@ -148,4 +172,5 @@ export function reachViewArm(self: Renderer, rig: FirstPersonRig, index: 0 | 1, 
     const wrist = rig.arms[1].elbow.getWorldTransform().transformPoint(wristEnd);
     hand.frame.setPosition(wrist.sub(hand.frame.getRotation().transformVector(hand.wrist)));
   }
+  turnWrist(rig.arms[index].elbow, hand);
 }
