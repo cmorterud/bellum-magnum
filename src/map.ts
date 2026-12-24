@@ -283,6 +283,9 @@ export interface OffensivePlan {
     // trench either side of the flags under attack for this many seconds,
     // so the defenders along it can't close in on them.
     box?: number;
+    // With a box: the guns lay another on a line that still holds, this many
+    // seconds after they last fell silent.
+    again?: number;
     // The weight of the barrage against zeroHourRules' spacing: 0.5 fires
     // half as many shells over the same ground and time. Unset is 1.
     rate?: number;

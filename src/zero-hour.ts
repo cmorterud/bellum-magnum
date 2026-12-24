@@ -92,6 +92,8 @@ export interface Barrage {
 }
 
 export interface ZeroHourState {
+  // When the attack's guns last fell silent (zeroHour.again).
+  quietAt?: number;
   // The whistle's tick.
   at: number;
   whistled: boolean;
@@ -414,8 +416,24 @@ export function advanceZeroHour(g: Game) {
   z.barrages = z.barrages.filter((b) => {
     if (b.fired < barrageShells(b) || g.tick < b.end + 20) return true;
     g.emit({ type: "zeroHour", phase: "barrageEnd", barrage: b.id });
+    z.quietAt = g.tick;
     return false;
   });
+  boxAgain(g, z);
+}
+
+// An attack that has stalled gets its guns back: once they have been quiet for
+// zeroHour.again seconds with the line still untaken, they box its flags again
+// and the whistles blow.
+function boxAgain(g: Game, z: ZeroHourState) {
+  const o = g.offensive!,
+    again = g.map.offensive?.zeroHour?.again;
+  if (!again || z.quietAt === undefined || z.barrages.length || o.phase >= o.phases.length || g.tick < z.quietAt + again * 30) return;
+  const id = ++g.artillery.missionSequence,
+    box = boxBarrage(g.map, id, o.phase, o.attacker, g.tick + zeroHourRules.liftDelay, (g.seed ^ (0x3b0c5 + id * 7919)) >>> 0);
+  if (!box) return;
+  z.barrages.push(box);
+  g.emit({ type: "zeroHour", phase: "whistle", team: o.attacker, at: whistlers(g, o.attacker) });
 }
 
 // Up to eight officers along the attacker's line, spread from end to end.
