@@ -7,9 +7,10 @@ it("settles a co-op mode to what the battlefield plays", async () => {
   expect((await loadCoopBattle("trenches", "domination")).mode).toBe("domination");
   expect((await loadCoopBattle("trenches", "domination")).map.offensive).toBeUndefined();
   expect((await loadCoopBattle("st-eloi", "ctf")).map.scoring).toBe("ctf");
-  // No capture the flag layout at Gallipoli, nothing but domination at Fort Vaux.
+  // No capture the flag layout at Gallipoli or Fort Vaux.
   expect((await loadCoopBattle("gallipoli", "ctf")).mode).toBe("map");
-  expect((await loadCoopBattle("fort-vaux", "domination")).mode).toBe("map");
+  expect((await loadCoopBattle("fort-vaux", "ctf")).mode).toBe("map");
+  expect((await loadCoopBattle("fort-vaux", "domination")).mode).toBe("domination");
 });
 
 it("reads the mode from a join, the battlefield's own when missing or unknown", () => {

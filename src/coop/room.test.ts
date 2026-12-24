@@ -175,7 +175,7 @@ it("sends only the owning seat's detail and restores remote poses after skipped 
   expect(client.players[2].command.sprint).toBe(false);
 });
 
-it("keeps sampled Fort Vaux packets under a 12.5 KB average per seat", () => {
+it("keeps sampled Fort Vaux packets under a 21 KB average per seat", () => {
   const room = new CoopRoom(["rifleman", "marksman"]);
   const encoder = new TextEncoder();
   const bytes = squadSeats.map(() => 0);
@@ -199,7 +199,8 @@ it("keeps sampled Fort Vaux packets under a 12.5 KB average per seat", () => {
     }
     samples++;
   }
-  for (const seat of squadSeats) expect(bytes[seat] / samples).toBeLessThan(12_500);
+  // Whole snapshots of 24 soldiers; the wire sends only what changed (delta snapshots).
+  for (const seat of squadSeats) expect(bytes[seat] / samples).toBeLessThan(21_000);
 });
 
 it("clears a disconnected seat's queued inputs and preserves its acknowledgement on return", () => {

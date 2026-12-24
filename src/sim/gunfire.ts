@@ -3,6 +3,7 @@
 //
 // Functions here take the Game (src/simulation.ts) as `g`; the Game keeps a
 // method of the same name that calls each.
+import { shootLamps } from "../fort-lamps";
 import { missionHurt } from "../missions/crew";
 import { armoured, strikePlate } from "../iron-rules";
 import { isFieldGun, rayShields } from "../field-guns";
@@ -353,6 +354,7 @@ export function advanceProjectiles(g: Game) {
           cz++
         )
           for (const q of cells.get(`${cx},${cz}`) ?? []) suppressNearMiss(g, q, shot, from, shot);
+    shootLamps(g, from, shot);
     const before = shot.remaining;
     shot.remaining = Math.max(0, shot.remaining - travel);
     const through =

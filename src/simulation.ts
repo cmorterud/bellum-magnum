@@ -1,6 +1,7 @@
 import { advanceReports, createReports, type FlagReports } from "./flag-reports";
 import { renderHooks } from "./render-hooks";
 import { fallOffSlide, rideSlide } from "./timber-slides";
+import { advanceBarricades, createBarricades, workBarricade, type BarricadeState } from "./barricades";
 import { advanceVoyage, mindTheFire } from "./airship-voyage";
 import { advanceRollingStock, mindTheWagons } from "./rolling-stock";
 import { advanceSwingBridges } from "./swing-bridge";
@@ -243,6 +244,9 @@ export class Game {
   sectors: Sector[];
   // What each side last saw of the flags, where nobody is told (src/flag-reports.ts).
   reports?: FlagReports;
+  // Fort Vaux: which lamps are shot out (src/fort-lamps.ts), and its sandbag walls (src/barricades.ts).
+  lampsOut?: number[];
+  barricades?: BarricadeState;
   readonly map: MapDefinition;
   readonly scoring: "sectors" | "eliminations" | "domination" | "ctf";
   readonly scoreLimit: number | null;
@@ -385,6 +389,8 @@ export class Game {
       contested: false,
     }));
     this.reports = createReports(this);
+    if (this.map.fort) this.lampsOut = [];
+    this.barricades = createBarricades(this.map);
     this.offensive = createOffensive(this.map, this.sectors);
     this.hold = createHold(this.map);
     this.mission = createMission(this.map, options.attempt);
@@ -595,6 +601,7 @@ export class Game {
       gas: this.gas,
       sectors: this.sectors,
       ...(this.reports ? { reports: this.reports } : {}),
+      ...(this.lampsOut ? { lampsOut: this.lampsOut, barricades: this.barricades } : {}),
       sequence: this.sequence,
       seed: this.seed,
       tactics: this.tactics,
@@ -700,6 +707,7 @@ export class Game {
         p.carrying ||
         p.dressing ||
         p.wireCut ||
+        p.bagging ||
         this.tick < (p.buriedUntil ?? 0)
       ) {
         this.pressed.set(id, input);
@@ -821,6 +829,7 @@ export class Game {
     const failure = advanceStructuralFailures(this.map, this.tick);
     if (failure) this.structuralFailure(failure);
     advanceVoyage(this);
+    advanceBarricades(this);
     advanceFires(this.fires, this.tick, (f) => {
       const objects = this.map.destruction?.objects,
         stages = new Map<string, number>();
@@ -913,7 +922,7 @@ export class Game {
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.
         p.command = {
           ...carryCommand(p.command, !(p.path.length === 1 && dist(p, p.path[0]) <= 0.6)),
-          ...(p.tending || p.dressing || p.wireCut ? { interact: p.command.interact } : {}),
+          ...(p.tending || p.dressing || p.wireCut || p.bagging ? { interact: p.command.interact } : {}),
         };
       else {
         p.command = botCommand(this, p);
@@ -966,6 +975,7 @@ export class Game {
         rescuing = true;
       } else if (updateTending(this, p, c)) rescuing = true;
       else if (this.mission && workGoal(this, p, c)) rescuing = true;
+      else if (workBarricade(this, p, c)) rescuing = true;
       // Dropping the empty kit consumes this press, even beside another interactable.
       const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this, p);
       if (droppedFlame) dropFlame(this, p);

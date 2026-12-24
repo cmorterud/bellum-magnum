@@ -29,7 +29,7 @@ export interface BankJob {
   render: () => Rendered;
 }
 
-const impactKinds: ImpactKind[] = ["earth", "mud", "sand", "chalk", "wood", "stone", "metal", "sandbag", "water", "flesh", "leaf"];
+const impactKinds: ImpactKind[] = ["earth", "mud", "sand", "chalk", "wood", "stone", "metal", "sandbag", "water", "flesh", "leaf", "glass"];
 const ranges: Range[] = ["near", "mid", "far"];
 const repeat = (key: string, count: number, render: (take: number) => Rendered): BankJob[] =>
   Array.from({ length: count }, (_, take) => ({ key, take, render: () => render(take) }));

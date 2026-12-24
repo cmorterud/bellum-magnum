@@ -9,6 +9,7 @@ import { flagPosition } from "./ctf";
 import { flagStatus } from "./offensive";
 import { padlock } from "./offensive-hud";
 import { activeBarrage, attackSign } from "./zero-hour";
+import { fortLevel, fortLevels as levels, type FortLevel } from "./fort-plan";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import type { Team } from "./sim-types";
@@ -81,6 +82,8 @@ export class Minimap {
   private map?: MapDefinition;
   private viewer?: Team;
   private terrainRevision = -1;
+  // Fort Vaux: the level the player is on (src/fort-plan.ts).
+  private level: FortLevel = "gallery";
   private nextDraw = 0;
   private centre: Vec = { x: 0, z: 0 };
   private heading = NaN;
@@ -155,8 +158,10 @@ export class Minimap {
     const revision = map.destruction?.revision ?? 0;
     // Consecutive impacts can change terrain each tick. Redraw at most once a second.
     // The default size shares the tactical map's cached relief.
-    if (revision !== this.terrainRevision && tick >= this.nextDraw) {
-      drawTacticalTerrain(this.canvas, map);
+    const level = map.fort ? fortLevel(g.localPlayer.y) : this.level;
+    if (level !== this.level || (revision !== this.terrainRevision && tick >= this.nextDraw && (!map.fort || this.terrainRevision < 0))) {
+      this.level = level;
+      drawTacticalTerrain(this.canvas, map, undefined, level);
       this.terrainRevision = revision;
       this.nextDraw = tick + 30;
     }
@@ -192,6 +197,10 @@ export class Minimap {
               ? hue(g, sector.owner)
               : "neutral";
         // An old report is drawn faded (src/flag-reports.ts).
+        if (map.fort && sector.y !== undefined) {
+          const off = sector.y - levels[level];
+          flag.dataset.level = Math.abs(off) < 1 ? "" : off > 0 ? "up" : "down";
+        }
         flag.classList.toggle("old-report", reportAge(g, sector) !== undefined);
         // Attack and defend: a flag outside the open phase is greyed with a padlock.
         const status = flagStatus(g, i);
@@ -309,7 +318,10 @@ export class Minimap {
         dx *= rim / distance;
         dz *= rim / distance;
       } else if (distance > reach) continue;
+      // A man on another floor of a fort is drawn faint.
+      ctx.globalAlpha = g.map.fort && a.y !== undefined && fortLevel(a.y) !== this.level ? 0.35 : 1;
       drawAllyDot(ctx, mid + dx * scale, mid + dz * scale, a.human, this.frameSize < 150 ? 0.85 : 1, a.section);
     }
+    ctx.globalAlpha = 1;
   }
 }

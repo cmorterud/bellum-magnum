@@ -5,9 +5,11 @@ import { viewMuzzle } from "./player-view";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
+import { dominationMap } from "./offensive";
 
 function match(humanPlayerIds = [0, 1]) {
-  const game = new Game(new WorldCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds });
+  const map = dominationMap(fortVauxMap),
+    game = new Game(new WorldCollision(map), true, 14400, 12345, undefined, { map, teamSize: 6, humanPlayerIds });
   game.commandOverride = () => idle();
   return game;
 }
@@ -127,10 +129,10 @@ it("contests, captures and scores one shared objective with both players present
   const [first, second] = game.players;
   const flag = game.sectors[1];
   const opponent = game.players[game.teamSize];
-  Object.assign(first, { x: flag.x - 0.5, z: flag.z });
-  Object.assign(second, { x: flag.x + 0.5, z: flag.z });
-  const spawn = { x: opponent.x, z: opponent.z };
-  Object.assign(opponent, { x: flag.x, z: flag.z + 0.5 });
+  Object.assign(first, { x: flag.x - 0.5, z: flag.z, y: flag.y });
+  Object.assign(second, { x: flag.x + 0.5, z: flag.z, y: flag.y });
+  const spawn = { x: opponent.x, z: opponent.z, y: opponent.y };
+  Object.assign(opponent, { x: flag.x, z: flag.z + 0.5, y: flag.y });
   const commands = new Map([
     [first.id, idle()],
     [second.id, idle()],

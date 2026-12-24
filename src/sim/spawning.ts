@@ -118,7 +118,8 @@ export function respawn(g: Game, p: Soldier) {
     p.x = clamp(p.x, area.x0 + 0.5, area.x1 - 0.5);
     p.z = clamp(p.z, area.z0 + 0.5, area.z1 - 0.5);
     p.y = supportHeight(p.x, p.z, g.map, (s.y ?? 0) + 0.23, 0.45);
-  } else p.y = groundHeight(p.x, p.z, g.map);
+  } else if (s.y !== undefined) p.y = supportHeight(p.x, p.z, g.map, s.y + 0.25, 0.3);
+  else p.y = groundHeight(p.x, p.z, g.map);
   p.yaw = !mapTraits(g.map).testRange ? (p.team === "blue" ? Math.PI / 2 : -Math.PI / 2) : 0;
   p.hp = soldierHealth;
   p.recentDamage = [];
@@ -141,6 +142,7 @@ export function respawn(g: Game, p: Soldier) {
   p.rifleGrenades = firesRifleGrenades(p) ? rifleGrenadeRules.perLife : 0;
   p.grenadeResupplyAt = 0;
   p.wireCut = undefined;
+  p.bagging = undefined;
   p.plateLaid = false;
   p.marked = null;
   p.smokes = smokeRules.perSpawn;

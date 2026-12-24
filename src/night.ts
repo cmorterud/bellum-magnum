@@ -9,6 +9,7 @@ import { dugouts, trenchProps } from "./trench-dressing";
 import type { BackdropBox } from "./backdrop";
 import { flareLight, type FlareState } from "./flares";
 import { cloudSight } from "./airship-voyage";
+import { fortSight } from "./fort-lamps";
 import { fogSight } from "./morning-fog";
 
 // A shell or grenade that has just gone off, and how far its flash carries.
@@ -18,7 +19,7 @@ export interface Burst extends Vec {
 }
 // Enough of a match to ask about light: its map and, when it has them, its
 // flares and recent bursts.
-export type NightScene = { map: MapDefinition; tick?: number; flares?: FlareState; bursts?: Burst[] };
+export type NightScene = { map: MapDefinition; tick?: number; lampsOut?: readonly number[]; flares?: FlareState; bursts?: Burst[] };
 
 export type LampKind = "brazier" | "lantern" | "flag";
 // `reveals` is whether a soldier in this lamp's light can be seen from afar.
@@ -101,6 +102,7 @@ export function lightAt(scene: NightScene, p: Vec): number {
 // A soldier who has just fired has shown where they are by their muzzle flash.
 export function sightLimit(scene: NightScene, target: Vec & { lastShotAt?: number }): number {
   const { map } = scene;
+  if (map.fort) return fortSight(map, scene.lampsOut, target, scene.tick ?? 0);
   if (!map.night) return Math.min(fogSight(map, scene.tick ?? 0, target.lastShotAt), cloudSight(map, scene.tick ?? 0, target));
   const lit = map.night.sight + (nightRules.litSight - map.night.sight) * lightAt(scene, target);
   const fired = target.lastShotAt !== undefined && (scene.tick ?? 0) - target.lastShotAt < nightRules.muzzleTicks;

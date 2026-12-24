@@ -205,7 +205,7 @@ Each uncontested flag earns its owner **one point every three seconds**. First t
 
 Playtesters found the end of a close match could become an endless trade of charges with nothing at stake. So the last two minutes are a **final phase** on every domination map except Training. It also starts the moment either side reaches **240 points** (80% of the limit). A shortened match (`?duration=`) uses its last quarter, so `?duration=30` starts it with 7.5 seconds left. Before then the HUD notes when it will come.
 
-When it starts, a banner announces it and each side gets a reinforcement pool of **one respawn per soldier**: 50 on the 50v50 maps, 6 in Fort Vaux, 8 in the Zeppelin, and 24 on Railhead (four a soldier there). Each respawn from then on spends one, including a death just before the phase whose five-second wait ends after it. The pools are shown under the score. Your side's count blinks and a banner warns you when it reaches a quarter of the pool (at least 3, and never at the start). Banners also tell you when either side runs dry. At zero, a side's dead stay dead. Flags keep scoring as normal, and the score or the clock still decides the match unless a side with nobody standing has no reinforcements left: it **loses immediately**, whatever the score. If both sides fall on the same tick, the score decides. The results screen gives the reason, for example "Imperial Germany ran out of reinforcements".
+When it starts, a banner announces it and each side gets a reinforcement pool of **one respawn per soldier**: 50 on the 50v50 maps, 12 in Fort Vaux, 8 in the Zeppelin, and 24 on Railhead (four a soldier there). Each respawn from then on spends one, including a death just before the phase whose five-second wait ends after it. The pools are shown under the score. Your side's count blinks and a banner warns you when it reaches a quarter of the pool (at least 3, and never at the start). Banners also tell you when either side runs dry. At zero, a side's dead stay dead. Flags keep scoring as normal, and the score or the clock still decides the match unless a side with nobody standing has no reinforcements left: it **loses immediately**, whatever the score. If both sides fall on the same tick, the score decides. The results screen gives the reason, for example "Imperial Germany ran out of reinforcements".
 
 When you die with nothing left, the death card reads **No reinforcements** in place of the countdown and says how many of your side still stand. Once the five-second death report has run, the camera follows a living teammate, your squad first; left-click switches to the next and right-click goes back. Redeploy is unavailable from then on.
 
@@ -279,6 +279,18 @@ Choose **St Eloi Craters** in the start menu or open `?map=st-eloi`. April 1916,
 The bots keep one squad of the side as a patrol, sent to the enemy crater they believe is emptiest, and their reserve goes to look at an own crater nobody has seen for a minute.
 
 Ypres at night is still the ground of the mission Lights Out (`?map=night-raid`), and no other battle is fought on it.
+
+## Fort Vaux
+
+Choose **Fort Vaux** in the start menu or open `?map=fort-vaux`. June 1916: 12 a side, on three levels one above another. The roof is open ground, torn by shells. Under it run the galleries, by lamplight, and under those the Cistern, in the dark. Seven ways lead down from the roof: a stair in each entry, one to the service gallery, two along the south wall of the yard, and a slope of rubble in each of the two blown stores. Two stairs lead from the galleries to the Cistern, one on each flank.
+
+**Attack and defend** is the default mode. Germany attacks from the top down, in three phases: 1, A Observation dome and B Gun turret on the roof; 2, C Barracks and D East casemate in the galleries; 3, E Cistern. In the second phase the French come from the powder store beside the Cistern. **Domination** has all five flags at once, with a side starting in each entry.
+
+- **Lamps can be shot out** (`src/fort-lamps.ts`). A round or a blast breaks one for good. In the dark a man is seen from 12 m, in the Cistern from 9 m, and from 45 m for a second after he fires. Daylight reaches the roof, the yard and the foot of each way down. The bots go by the same rule.
+- **Galleries can be shut with sandbags** (`src/barricades.ts`). Hold **Interact** for 5 seconds at one of eight places to stack a wall with a slit to shoot through, or for 6 seconds to pull one down. A grenade beside it does it at once. In an attack only the French build, and four walls stand when it opens; in domination either side does. One way to each flag always stays open, and a fallen wall can't go back up for 20 seconds.
+- **The minimap shows the level you are on.** A small arrow under a flag means it is above or below you, and men on another level are faint.
+
+In eight bot attacks (seeds 1 to 8, 2026-12-24) Germany took the fort four times and France held it four times, each time in the galleries.
 
 ## Zeppelin
 

@@ -26,8 +26,10 @@ export const bundleBudgets = {
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker. */
   battleKb: 2130,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
-   * holds its own copy of the simulation, so code both sides use counts twice, as it downloads. */
-  ownCodeKb: 1235,
+   * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
+   * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
+   * of each floor) run on both sides, 10 KB in all. */
+  ownCodeKb: 1245,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

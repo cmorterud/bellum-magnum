@@ -39,7 +39,7 @@ import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
-import { rideKit } from "./map-models";
+import { fortKit, rideKit } from "./map-models";
 import { yardKit } from "./yard-kits";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
@@ -82,13 +82,13 @@ export function* buildMapSteps(self: Renderer): Work {
   }
   while (self.terrainBlocks?.flush(4)) yield "terrain";
   if (map.terrain) yield* self.buildTrenchTerrain();
-  self.fortRoof = undefined;
   // Buildings, cover and trees follow: take in the surfaces the worker baked
   // meanwhile (the build waits here, page idle, for any still baking).
   yield* self.collectBakedSurfaces();
   if (map.fort) {
     self.buildFort();
     yield "fort";
+    yield* fortKit().buildFortTop(self);
   }
   if (map.zeppelin) {
     self.buildZeppelin();
@@ -112,7 +112,8 @@ export function* buildMapSteps(self: Renderer): Work {
     const base = b.baseY ?? 0;
     const obstacle = self.cube(b.kind, b.x, base + b.h / 2, b.z, b.w, b.h, b.d, c, true);
     if (map.fort) {
-      if (b.id?.startsWith("fort-roof-") || b.id?.startsWith("fort-vault-")) obstacle.render!.enabled = false;
+      if (/^fort-(roof|vault|top|dome|block)-?/.test(b.id ?? "") || /^fort-stair-\w+-stores-/.test(b.id ?? ""))
+        obstacle.render!.enabled = false;
       else self.fortStone(obstacle, b.w, b.h, b.d, b.walkable ? "#939081" : "#858073");
     } else if (map.zeppelin) self.zeppelinSurface(obstacle, b);
     // The colliders of a derelict tank, a siege gun, a fort's gate and a timber slide: each is drawn in its place.
@@ -235,7 +236,7 @@ export function* buildMapSteps(self: Renderer): Work {
     self.buildNight();
     yield "night";
   }
-  for (const [x, z, w, d] of map.coast || map.backdrop || map.sky || yard
+  for (const [x, z, w, d] of map.coast || map.backdrop || map.sky || map.fort || yard
     ? []
     : [
         [0, -map.depth / 2, map.width + 1, 1],
