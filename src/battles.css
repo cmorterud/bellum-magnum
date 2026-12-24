@@ -1,0 +1,6 @@
+/* The battle pages (battles/): the engineering note's look, with pictures and a way into the game. */
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.play { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 1.4em 0; color: var(--muted); font-size: 15px; }
+.play-button { background: var(--gold); color: #1c302e; font-weight: 700; font-size: 17px; text-decoration: none; padding: 11px 22px; border-radius: 6px; }
+.play-button:hover { background: #f7e0a0; }
+.sources { font-size: 15px; }
