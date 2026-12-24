@@ -35,6 +35,7 @@ describe("every battlefield is complete", () => {
         mission || read("src/map-layout-patch.ts").includes(`./layouts/${id}.json`),
       ],
       [`public/previews/${id}.jpg (npm run previews)`, existsSync(`public/previews/${id}.jpg`)],
+      [`public/covers/${id}.webp (npm run previews)`, existsSync(`public/covers/${id}.webp`)],
       [`a shot in tools/map-preview-shots.mjs`, new RegExp(`^  "?${id}"?: \\{`, "m").test(read("tools/map-preview-shots.mjs"))],
       [`a time in tools/render-timings.json`, mission || Object.keys(timings).some((entry) => entry.split(":")[0] === id)],
       ["a briefing in its scene", card.traits.practice || !!mapScenes[id].briefing],

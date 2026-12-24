@@ -3,6 +3,7 @@
 import type { CoverCard } from "../loading-cover";
 import {
   armyName,
+  coverPicture,
   fieldInfo,
   fieldPreview,
   forces,
@@ -26,5 +27,11 @@ export function coverCard(eyebrow: string, field: Field, mode?: ModeId, side?: S
     );
   if (size) facts.push(mode ? forces(modeOf(field, mode), size) : `${size} v ${size}`);
   const mission = mode && modeOf(field, mode).mission;
-  return { eyebrow, name: field.name, facts, picture: mission ? missionPicture(mission.id) : fieldPreview(field) };
+  return {
+    eyebrow,
+    name: field.name,
+    facts,
+    picture: mission ? missionPicture(mission.id) : fieldPreview(field),
+    large: coverPicture(mission ? `mission-${mission.id}` : field.id),
+  };
 }

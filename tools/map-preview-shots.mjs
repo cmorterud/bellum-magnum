@@ -10,8 +10,21 @@ export const previewShots = {
   // Late enough that the morning fog has mostly lifted off the field. The
   // survey viewpoint stands behind a British trench looking into the ruined
   // village; following the autoplay soldier left the camera against a wall.
-  "spring-offensive": { view: "third", ticks: 3300, survey: true },
-  trenches: { view: "third", ticks: 60 },
+  "spring-offensive": {
+    view: "third",
+    ticks: 3300,
+    survey: true,
+    // On up the road, between the houses to the cathedral: from the survey's own spot the sun glares off a puddle.
+    stage: () => {
+      const review = window.sectorRenderReview,
+        me = review.local();
+      review.advance(30);
+      Object.assign(me, { x: me.x + 16, z: me.z + 3 });
+      review.advance(30);
+    },
+  },
+  // Over the flooded shell holes to the bursts beyond, not the trench wall the soldier starts behind.
+  trenches: { view: "third", ticks: 300, survey: true },
   "night-raid": { view: "third", ticks: 540, survey: "trench-dugout" },
   gallipoli: { view: "third", ticks: 600, survey: "summit" },
   railhead: { view: "third", ticks: 420, survey: true },

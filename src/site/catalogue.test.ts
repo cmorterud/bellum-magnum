@@ -98,6 +98,7 @@ describe("the website's battlefields", () => {
     for (const { id, field } of missions) {
       expect(missionOf(real(field.id))).toBe(id);
       expect(existsSync(new URL(`../../public/previews/mission-${id}.jpg`, import.meta.url)), id).toBe(true);
+      expect(existsSync(new URL(`../../public/covers/mission-${id}.webp`, import.meta.url)), id).toBe(true);
     }
   });
 

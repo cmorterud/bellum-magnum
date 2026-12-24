@@ -12,7 +12,10 @@ export interface CoverCard {
   name: string;
   /** Where and when, and how it is fought. */
   facts: readonly string[];
+  /** The card's small picture, which the page mostly has already: a soft wash until the large one is in. */
   picture: string;
+  /** The same moment large enough to fill the screen (public/covers/). */
+  large: string;
 }
 
 /** Field notes to read while the battlefield is laid out, one at a time. */
@@ -77,7 +80,30 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
   part("facts")!.replaceChildren(
     ...card.facts.filter(Boolean).map((text) => Object.assign(doc.createElement("li"), { textContent: text })),
   );
-  part("picture")!.style.backgroundImage = `url("${card.picture}")`;
+  showPicture(part("picture")!, card);
+}
+
+/**
+ * The small picture stretched over a Retina screen shows every speck five
+ * times its size, so it is only ever seen blurred, and the large one fades in
+ * over it once it can be drawn whole.
+ */
+function showPicture(frame: HTMLElement, { picture, large }: CoverCard) {
+  if (frame.dataset.large === large) return;
+  frame.dataset.large = large;
+  frame.classList.remove("sharp");
+  frame.style.setProperty("--soft", `url("${picture}")`);
+  const image = new Image();
+  image.fetchPriority = "high";
+  image.src = large;
+  image.decode().then(
+    () => {
+      if (frame.dataset.large !== large) return;
+      frame.style.setProperty("--sharp", `url("${large}")`);
+      frame.classList.add("sharp");
+    },
+    () => {}, // The soft picture stays.
+  );
 }
 
 /** How far along the loading is, 0 to 1 (it never runs backwards), and what is being done. */

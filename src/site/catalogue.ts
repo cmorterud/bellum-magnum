@@ -88,6 +88,8 @@ export const missions: readonly Mission[] = fields.flatMap((field) =>
   field.modes.flatMap((mode) => (mode.mission ? [{ id: mode.mission.id, field, mode: { ...mode, mission: mode.mission } }] : [])),
 );
 export const missionPicture = (id: MissionId) => publicAsset(`previews/mission-${id}.jpg`);
+/** The loading screen's large picture of a battlefield or a mission ("mission-<id>"), the same moment as its card's. */
+export const coverPicture = (id: string) => publicAsset(`covers/${id}.webp`);
 
 // A first visit opens on the Spring Offensive (Cody, 2026-12-07).
 export const firstVisitField = "spring-offensive";
