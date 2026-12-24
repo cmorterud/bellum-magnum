@@ -3,6 +3,7 @@
 //
 // Functions here take the Game (src/simulation.ts) as `g`; the Game keeps a
 // method of the same name that calls each.
+import { blowOutLamps } from "../fort-lamps";
 import { damageEmplacements } from "../emplacements";
 import { recordHit } from "../hit-reaction";
 import { battlePerformance } from "../engine/battle-performance";
@@ -254,6 +255,7 @@ export function explodeGrenade(g: Game, grenade: Grenade) {
 
 export function explode(g: Game, at: V3, actor: number, team: Team | null, profile: ExplosionProfile) {
   const hits: { target: number; damage: number }[] = [];
+  blowOutLamps(g, at, profile.radius);
   // At night the flash shows the ground around it for a moment (src/night.ts).
   if (g.map.night) {
     g.bursts.push({ x: at.x, z: at.z, tick: g.tick, radius: burstRadius(profile.radius) });

@@ -97,8 +97,11 @@ export type HoldEvent =
 const other = (t: Team): Team => (t === "blue" ? "red" : "blue");
 const flagOf = (map: MapDefinition, id: string) => map.sectors.find((s) => s.id === id)!;
 
-/** Whether players can pick this mode here (src/hold-offered.ts); holdMap lays it out either way. */
-export const supportsHold = (map: Pick<MapDefinition, "offensive">) => holdOffered && !!map.offensive;
+/**
+ * Whether players can pick this mode here (src/hold-offered.ts); holdMap lays it out either way.
+ * Never in a fort: the waves come over open ground at a line, not down stairs.
+ */
+export const supportsHold = (map: Pick<MapDefinition, "offensive" | "fort">) => holdOffered && !!map.offensive && !map.fort;
 
 /** The battlefield laid out for Hold the Line: one flag for each of its lines, the nearest across the front to the last. */
 export function holdMap(map: MapDefinition): MapDefinition {

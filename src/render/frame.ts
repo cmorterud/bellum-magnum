@@ -22,7 +22,7 @@ import { coopGesture } from "../coop/salute";
 import { drawFigureTarget, hidePracticeTargets } from "./practice-figures";
 import type { Snapshot } from "../coop/protocol";
 import { fireLook } from "../timber-fire";
-import { inFortRect } from "../fort-vaux-map";
+import { inFortRect } from "../fort-plan";
 import { maskProgress } from "../gas";
 import { battlePerformance } from "../engine/battle-performance";
 import { deathStyle } from "../death-style";
@@ -47,7 +47,7 @@ import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { drawRollingStock } from "./rolling-stock";
-import { rideKit } from "./map-models";
+import { fortKit, rideKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
 import { angleDelta } from "../awareness";
@@ -521,7 +521,7 @@ export function draw(
       ringColor = flagStatus(g, i) !== "open" ? lockedRingColor : flags ? flagRingColor(state, self.map) : c;
     const root = self.rings[i];
     if (g.scoring === "domination" && positionObjectives) {
-      const water = self.map.fort && inFortRect(s, self.map.fort.water) ? self.map.fort.waterHeight : 0;
+      const water = self.map.fort && s.y === 0 && inFortRect(s, self.map.fort.water) ? self.map.fort.waterHeight : 0;
       root.setPosition(s.x, (s.y ?? groundHeight(s.x, s.z, self.map)) + water + 0.04, s.z);
     }
     for (const child of root.children) {
@@ -543,12 +543,8 @@ export function draw(
               : // A ring in a flooded crater lies on the water.
                 Math.max(groundHeight(s.x + local.x, s.z + local.z, g.map), floodSurface(s.x + local.x, s.z + local.z, g.map) ?? -Infinity),
         };
-        const surface = self.map.fort
-          ? Math.max(
-              supportHeight(point.x, point.z, self.map, 0.23),
-              inFortRect(point, self.map.fort.water) ? self.map.fort.waterHeight : 0,
-            )
-          : point.y;
+        const surface =
+          self.map.fort && s.y === 0 && inFortRect(point, self.map.fort.water) ? Math.max(point.y, self.map.fort.waterHeight) : point.y;
         e.setLocalPosition(local.x, surface - root.getPosition().y + 0.04, local.z);
         // Strips over open drops are left out of the ring's mesh.
         if (g.drawRules.flagContains(point, s)) e.tags.remove("gap");
@@ -712,7 +708,6 @@ export function draw(
   if (self.glasses > 0 && firstPerson) self.camera.camera!.fov = bareFov + (glassesFov - bareFov) * self.glasses;
   else self.camera.camera!.fov += (bareFov - self.camera.camera!.fov) * (1 - Math.exp(-16 * dt));
   self.camera.camera!.nearClip = firstPerson || (dying && (self.deathFrame?.lift ?? 1) < 0.5) ? 0.04 : 0.08;
-  if (self.fortRoof) self.fortRoof.enabled = !overview;
   self.applyMatchLight(g, alpha);
   applyDusk(self, g, alpha, dt);
   if (overview) {
@@ -800,9 +795,10 @@ export function draw(
     );
     battlePerformance.end("rain", rainStart);
   }
+  if (self.map.fort && self.app.graphicsDevice) fortKit().drawFortGloom(self, self.drawTick(g, alpha) + 1, overview);
   if (fortSiegeOn(self.map) && !overview && self.app.graphicsDevice) {
     const siegeStart = battlePerformance.begin();
-    self.drawFortSiege(self.drawTick(g, alpha) + 1, g.standTo);
+    self.drawFortSiege(self.drawTick(g, alpha) + 1, g.standTo, g.lampsOut);
     battlePerformance.end("siege", siegeStart);
   }
   if (heatAndSeaOn(self.map) && !overview && self.app.graphicsDevice) {

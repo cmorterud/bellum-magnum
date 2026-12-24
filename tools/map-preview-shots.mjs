@@ -3,7 +3,8 @@
 // survey: stand at the game's fixed review viewpoint instead of the spawn;
 // a string names one of that map's detail viewpoints.
 export const previewShots = {
-  "fort-vaux": { view: "third", ticks: 420 },
+  // The garrison in the sunken yard, under the stairs to the roof.
+  "fort-vaux": { view: "third", ticks: 30, survey: "yard" },
   zeppelin: { view: "third", ticks: 420, survey: "top" },
   training: { view: "third", ticks: 60, survey: true },
   verdun: { view: "third", ticks: 60 },

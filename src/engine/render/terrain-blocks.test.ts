@@ -61,6 +61,43 @@ function drawn(blocks: TerrainBlocks) {
 const cast = (layer: pc.Layer) => stillCasters(layer).flatMap((c) => drawnBy(c, cameraOver(Infinity)).corners);
 
 describe("a block of ground", () => {
+  it("gives back the memory of arrays that are its own once they are replaced", () => {
+    const { blocks } = ground(),
+      first = patch(2),
+      size = (a: TerrainPatchArrays) => (a.positions as Float32Array).buffer.byteLength,
+      again = { ...first, positions: Float32Array.from(first.positions) },
+      next = patch(2),
+      shared = patch(2);
+    blocks.set("0,0", first, true);
+    blocks.flush();
+    const before = drawn(blocks);
+    // The same ground again: what came is dropped, what is drawn stays.
+    blocks.set(
+      "0,0",
+      {
+        ...again,
+        normals: Float32Array.from(first.normals),
+        uvs: Float32Array.from(first.uvs),
+        tangents: Float32Array.from(first.tangents!),
+        colors: Float32Array.from(first.colors),
+      },
+      true,
+    );
+    expect(size(again)).toBe(0);
+    expect(size(first)).toBeGreaterThan(0);
+    blocks.flush();
+    expect(drawn(blocks)).toEqual(before);
+    blocks.set("0,0", next, true);
+    expect(size(first)).toBe(0);
+    blocks.set("0,0", shared);
+    expect(size(next)).toBe(0);
+    // Arrays the caller still reads are left alone.
+    blocks.set("0,0", patch(2));
+    expect(size(shared)).toBeGreaterThan(0);
+    blocks.flush();
+    expect(drawn(blocks)).toHaveLength(12);
+  });
+
   it("draws its patches in key order, whatever order they came in", () => {
     const { blocks } = ground(),
       a = patch(1),

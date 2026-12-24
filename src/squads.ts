@@ -691,11 +691,20 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
     };
     const flight = range / (rifleGrenadeRules.speed * Math.cos(elevation));
     if (!arcClear(g, muzzle, target, yaw, elevation, rifleGrenadeRules.speed, flight)) return false;
+    // Nor where the shot as he makes it, a little off the mark, meets a wall close by.
+    const madeYaw = yawTo(p, aim),
+      made = rifleGrenadeElevation(aimRange, target.y + 0.3 - (p.y + eyeHeightOf(p))) ?? elevation;
+    const near = rifleGrenadeRules.botMinRange / 2 / (rifleGrenadeRules.speed * Math.cos(made));
+    // The bomb has width: a doorway's edge just beside its path would throw it back at him.
+    for (const side of [-0.3, 0, 0.3]) {
+      const beside = { x: muzzle.x + Math.cos(madeYaw) * side, y: muzzle.y, z: muzzle.z + Math.sin(madeYaw) * side };
+      if (!arcClear(g, beside, aim, madeYaw, made, rifleGrenadeRules.speed, near)) return false;
+    }
     c.grenade = true;
     c.aim = true;
     c.smoke = c.fire = c.reload = false;
-    c.yaw = yawTo(p, aim);
-    c.pitch = (rifleGrenadeElevation(aimRange, target.y + 0.3 - (p.y + eyeHeightOf(p))) ?? elevation) - rifleGrenadeRules.lift;
+    c.yaw = madeYaw;
+    c.pitch = made - rifleGrenadeRules.lift;
     spendFrag(g, t.frags, p.team, kind);
     s.lastGrenade = g.tick;
     t.nextFrag[p.id] = g.tick + Math.max(squadRules.personalGrenadeTicks, rifleGrenadeRules.botGapTicks);

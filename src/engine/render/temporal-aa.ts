@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { printEdgeGLSL } from "./print-look";
+import { sceneGlowGLSL, sceneGlowOf } from "./scene-glow";
 import { deviceChunks } from "./shader-chunks";
 
 // Temporal anti-aliasing on Medium and High, in place of 2x multisampling
@@ -29,6 +30,7 @@ import { deviceChunks } from "./shader-chunks";
 // - The alpha channel carries the keylines of a printed scene (print-look.ts),
 //   found from the same jittered depth and settled the same way. Where no edge
 //   is near, what a passing soldier left behind fades within a few frames.
+// - The light of bursts is laid on here too (scene-glow.ts).
 // - A fresh start (no history) on the frame after dynamic resolution resizes
 //   the target, whose history textures then hold nothing.
 //
@@ -76,6 +78,7 @@ export function temporalAaSource(t = temporalAa) {
 #include "sampleCatmullRomPS"
 #include "screenDepthPS"
 ${printEdgeGLSL}
+${sceneGlowGLSL}
 uniform sampler2D sourceTexture;
 uniform sampler2D historyTexture;
 uniform mat4 matrix_viewProjectionPrevious;
@@ -115,12 +118,16 @@ vec3 clipToBox(vec3 lo, vec3 hi, vec3 q) {
 
 void main() {
   vec4 source = texture2D(sourceTexture, uv0);
+  float linearDepth = getLinearScreenDepth(uv0);
+  vec3 lit, air;
+  bmGlow(uv0, linearDepth, lit, air);
+  source.rgb = bmGlowOn(source.rgb, lit, air);
   vec3 current = toYCoCg(source.rgb);
   vec3 m1 = vec3(0.0);
   vec3 m2 = vec3(0.0);
   for (float x = -1.0; x <= 1.0; ++x) {
     for (float y = -1.0; y <= 1.0; ++y) {
-      vec3 s = toYCoCg(texture2D(sourceTexture, uv0 + vec2(x, y) / textureSize).rgb);
+      vec3 s = toYCoCg(bmGlowOn(texture2D(sourceTexture, uv0 + vec2(x, y) / textureSize).rgb, lit, air));
       m1 += s;
       m2 += s * s;
     }
@@ -128,7 +135,6 @@ void main() {
   vec3 mean = m1 / 9.0;
   vec3 sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
 
-  float linearDepth = getLinearScreenDepth(uv0);
   bool viewModel = linearDepth < ${f(t.viewModelDepth)};
   vec2 historyUv = viewModel ? uv0 : reproject(uv0, delinearizeDepth(linearDepth));
   bool outside = historyUv.x < 0.0 || historyUv.x > 1.0 || historyUv.y < 0.0 || historyUv.y > 1.0;
@@ -145,8 +151,10 @@ void main() {
 
   float pixels = length((uv0 - historyUv) * textureSize);
   float blend = mix(${f(t.stillBlend)}, ${f(t.movingBlend)}, clamp(pixels / ${f(t.fastPixels)}, 0.0, 1.0));
-  float wCurrent = blend / (1.0 + current.x);
-  float wHistory = (1.0 - blend) / (1.0 + history.x);
+  // What was there before a burst is too dark now: kept, it left dark specks in the grass.
+  float fresh = max(blend, bmGlowRise * clamp(lit.r * 8.0, 0.0, 1.0));
+  float wCurrent = fresh / (1.0 + current.x);
+  float wHistory = (1.0 - fresh) / (1.0 + history.x);
   vec3 resolved = (current * wCurrent + history * wHistory) / (wCurrent + wHistory);
   // No clipping box holds the edges, so what they were must go at once where
   // nothing is broken now, and wherever the view has jumped.
@@ -217,6 +225,7 @@ export function tuneTaaPass(pass: TaaPass | null | undefined, device: pc.Graphic
     height = 0;
   pass.before = () => {
     engineBefore();
+    sceneGlowOf(device).aim(camera.camera as unknown as { viewMatrix: pc.Mat4; projectionMatrix: pc.Mat4 });
     const { width: w, height: h } = pass.sourceTexture;
     fresh.setValue(w !== width || h !== height ? 1 : 0);
     width = w;

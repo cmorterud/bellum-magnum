@@ -25,6 +25,7 @@ import { ctfGoal, ctfGoalUnroutable, ctfBotCommand } from "./ctf";
 import { flagOccupant } from "./domination";
 import { downedBotCommand, rescueBotCommand, dressBotCommand, targetable } from "./downed";
 import { medicBotCommand } from "./medic";
+import { barricadeBotCommand } from "./barricade-men";
 import { sapperBotCommand } from "./sapper";
 import { clamp } from "./engine/vec";
 import { botFlareTarget } from "./flares";
@@ -78,7 +79,7 @@ import { suppressionCommand } from "./suppression";
 import { swimming } from "./swimming";
 import { swingWinchGoal } from "./swing-bridge";
 import { holdsFire, planAmbush } from "./ambush";
-import { usesVillageTactics, planVillageMove, villageCover, villageSteering, screenCrossing } from "./village-tactics";
+import { usesVillageTactics, planVillageMove, villageCover, villageSteering, screenCrossing, walkLeft } from "./village-tactics";
 import { botHoldsFire } from "./weapon-heat";
 import { weaponProfile } from "./weapons";
 import { zeroHourBotCommand } from "./zero-hour";
@@ -192,7 +193,8 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
         rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         dressBotCommand(g, p) ??
         medicBotCommand(g, p, () => chooseBotCommand(g, p)) ??
-        sapperBotCommand(g, p, () => chooseBotCommand(g, p)))) ??
+        sapperBotCommand(g, p, () => chooseBotCommand(g, p)) ??
+        barricadeBotCommand(g, p, () => chooseBotCommand(g, p)))) ??
     unstick(
       g,
       p,
@@ -470,7 +472,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   const dest = safeBotDestination(g, p);
   if (
     dest &&
-    (dist(p, objective) > (p.villagePlan ? 0.8 : station ? 0.15 : raid ? 1 : 4) ||
+    (walkLeft(p, objective) > (p.villagePlan ? 0.8 : station ? 0.15 : raid ? 1 : 4) ||
       (usesVillageTactics(g.map) && !flagOccupant(g, p, g.sectors[p.objective])))
   ) {
     const d = dist(p, dest);

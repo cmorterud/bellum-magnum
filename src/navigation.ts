@@ -124,7 +124,8 @@ function authoredNavigationCandidates(map: MapDefinition): NodeCandidate[] {
     list.push(nodeCandidate(x, z, y));
   };
   // The lattice covers the play area only: bots never route through a dead zone.
-  for (let x = -area.width / 2 + step; x <= area.width / 2 - step; x += step)
+  // Fort Vaux has rock down there, but for its Cistern: its own points cover every floor.
+  for (let x = -area.width / 2 + step; !map.fort && x <= area.width / 2 - step; x += step)
     for (let z = -area.depth / 2 + step; z <= area.depth / 2 - step; z += step) add(x, z);
   for (const point of map.navigationPoints ?? []) add(point.x, point.z, point.y);
   for (const b of map.buildings ?? []) for (const post of b.posts) add(post.x, post.z, post.y);

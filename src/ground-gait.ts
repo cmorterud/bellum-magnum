@@ -1,5 +1,5 @@
 import { coastalRules } from "./coastal-scenery";
-import { inFortRect } from "./fort-vaux-map";
+import { inFortRect } from "./fort-plan";
 import { fieldChurn, trenchChurn } from "./ground-surface";
 import { groundHeight, trenchGround, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";

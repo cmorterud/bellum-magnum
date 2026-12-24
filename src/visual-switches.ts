@@ -5,6 +5,7 @@
 //   ?heightfog=0   keep the engine's own fog chunk
 //   ?clouds=0      no cloud layer or cloud shadows
 //   ?blobs=0       no contact blobs
+//   ?burstlight=0  shell bursts throw no light on what is round them
 //   ?ssaoscale=1   SSAO resolution scale on Medium/High (default 0.5)
 // And for finding where the GPU's time goes (npm run profile -- --ab):
 //   ?msaa=1        multisample count on Medium/High (1, 2 or 4); turns TAA off

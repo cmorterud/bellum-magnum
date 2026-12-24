@@ -26,14 +26,17 @@ export const bundleBudgets = {
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker. */
   battleKb: 2130,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
-   * holds its own copy of the simulation, so code both sides use counts twice, as it downloads. */
-  ownCodeKb: 1235,
+   * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
+   * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
+   * of each floor) run on both sides, 10 KB in all. Up from 1245 for Mons as a city: its fronts,
+   * spires, trams and barricades, and the bots' house fighting on both sides, 5 KB in all. */
+  ownCodeKb: 1250,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
    * left an import cycle that had held the airship's layout in every battle, and from 170 for
-   * St Eloi's own ground and layout. */
-  laterKb: 175,
+   * St Eloi's own ground and layout, and from 175 for the streets of Mons, fetched with that map. */
+  laterKb: 181,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

@@ -1,6 +1,6 @@
 import { coastDistance, groundHeight, hillHeight, playArea, terrainResolution, type MapDefinition } from "./map";
 import { type TerrainArea, terrainChangesSince } from "./terrain-changes";
-import type { FortRect } from "./fort-vaux-map";
+import { roofArea, type FortLevel, type FortRect } from "./fort-plan";
 import { hullRadius } from "./zeppelin-map";
 import type { Team } from "./sim-types";
 import { shownTeam } from "./team-colors";
@@ -87,7 +87,13 @@ function cachedRelief(map: MapDefinition, size: number) {
   if (entry?.terrainRevision !== terrainRevision) bySize.set(size, (entry = { terrainRevision, raster: tacticalRelief(map, size) }));
   return entry.raster;
 }
-export function drawTacticalTerrain(canvas: HTMLCanvasElement, map: MapDefinition, size = map.fort || map.zeppelin ? 720 : 256) {
+/** Fort Vaux has a plan for each of its levels; the galleries' unless another is asked for. */
+export function drawTacticalTerrain(
+  canvas: HTMLCanvasElement,
+  map: MapDefinition,
+  size = map.fort || map.zeppelin ? 720 : 256,
+  level: FortLevel = "gallery",
+) {
   // Zeppelin floor plan: the hull from above, the keel's rooms and corridor
   // filled in, the top walk over them in a lighter wash, the gallery as the
   // line along the middle and each stair tower dark.
@@ -149,14 +155,42 @@ export function drawTacticalTerrain(canvas: HTMLCanvasElement, map: MapDefinitio
       ctx.fillStyle = color;
       ctx.fillRect(x0, z0, x1 - x0, z1 - z0);
     };
-    for (const room of [...map.fort.passages, ...map.fort.rooms]) rect(room, "#b7ad90");
-    rect(map.fort.yard, "#c0a174");
-    rect(map.fort.water, "#82a8a5");
-    ctx.fillStyle = "#f0dfb4";
-    ctx.font = "1.85px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("SUNKEN YARD", 0, map.fort.yard.z1 + 2.5);
-    ctx.fillText("SERVICE PASSAGE", 0, -19.5);
+    const { fort } = map,
+      up = fort.stairs.filter((s) => s.base > 0),
+      down = fort.stairs.filter((s) => s.base === 0);
+    const label = (text: string, x: number, z: number) => {
+      ctx.fillStyle = "#f0dfb4";
+      ctx.font = "1.85px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(text, x, z);
+    };
+    if (level === "roof") {
+      rect(roofArea, "#7d7a58");
+      ctx.fillStyle = "#5d5540";
+      for (const h of fort.shellHoles) {
+        ctx.beginPath();
+        ctx.arc(h.x, h.z, h.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (const b of map.boxes)
+        if (/^fort-(dome|block|post)/.test(b.id ?? ""))
+          rect({ x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2 }, "#c9bf9e");
+      rect(fort.yard, "#2a2f28");
+      for (const s of up) rect(s, "#1f2624");
+      label("SUNKEN YARD", 0, fort.yard.z0 - 1);
+    } else if (level === "gallery") {
+      for (const room of [...fort.passages, ...fort.rooms]) rect(room, "#b7ad90");
+      rect(fort.yard, "#c0a174");
+      for (const s of up) rect(s, "#8a8064");
+      for (const s of down) rect(s, "#4d5a58");
+      label("SUNKEN YARD", 0, fort.yard.z1 + 2.5);
+      label("SERVICE PASSAGE", 0, -19.5);
+    } else {
+      for (const room of [...fort.passages, ...fort.rooms, fort.yard]) rect(room, "#323d3a");
+      for (const room of [...fort.lowPassages, ...fort.lowRooms]) rect(room, "#b7ad90");
+      for (const s of down) rect(s, "#8a8064");
+      rect(fort.water, "#82a8a5");
+    }
     return;
   }
   const raster = cachedRelief(map, size);

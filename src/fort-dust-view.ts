@@ -2,7 +2,8 @@ import * as pc from "playcanvas";
 import { FxQuads } from "./engine/render/fx-quads";
 import { fortVaultHeight } from "./fort-vaux-map";
 import type { MapDefinition } from "./map";
-import { dustPoints, fortThumps, type DustPoint } from "./fort-siege";
+import { dustPoints, type DustPoint } from "./fort-marks";
+import { fortThumps } from "./fort-siege";
 
 const hash = (n: number) => {
   const s = Math.sin(n * 78.233 + 1.1) * 43758.5453;
@@ -82,13 +83,15 @@ export class FortDustView {
   draw(tick: number, eye: pc.Vec3, right: pc.Vec3, up: pc.Vec3, standTo = 0) {
     const q = this.quads;
     q.begin([eye.x, eye.y, eye.z], [right.x, right.y, right.z], [up.x, up.y, up.z]);
-    const near = this.points.filter((p) => Math.hypot(p.x - eye.x, p.z - eye.z) < dustRules.reach);
+    const near = this.points.filter(
+      (p) => eye.y > p.floor && eye.y < p.floor + 4.4 && Math.hypot(p.x - eye.x, p.z - eye.z) < dustRules.reach,
+    );
     for (const t of fortThumps(tick - dustRules.life * 30, tick, standTo)) {
       const elapsed = (tick - t.tick) / 30;
       for (const p of near) {
         const k = t.tick * 0.13 + p.x * 3.1 + p.z * 1.7;
         // Not every joint lets go: more of them for a heavier shell.
-        if (hash(k) > t.strength * 0.8 * (1 / (1 + Math.hypot(t.x - p.x, t.z - p.z) / 30))) continue;
+        if (hash(k) > t.strength * 0.8 * (1 / (1 + Math.hypot(t.x - p.x, t.z - p.z) / 90))) continue;
         const delay = hash(k + 1) * 0.35,
           age = elapsed - delay;
         if (age <= 0) continue;
@@ -107,7 +110,7 @@ export class FortDustView {
           0.45 * fade * fade,
         );
         // A thin curtain pouring from the joint, lengthening as it falls.
-        const length = Math.min(p.y - 0.1, 0.4 + age * 1.6);
+        const length = Math.min(p.y - p.floor - 0.1, 0.4 + age * 1.6);
         q.axial(p.x, p.y - length, p.z, 0, 1, 0, length, 0.1 + age * 0.05, 0, 0.75, 0.71, 0.63, 0.3 * fade);
         for (let i = 0; i < dustRules.motes; i++) {
           const j = k + 10 + i,
@@ -116,7 +119,7 @@ export class FortDustView {
           // Grit falls fast, flour-fine dust drifts: a slowed fall.
           const fall = 0.9 * a + 1.1 * a * a,
             y = p.y - 0.05 - fall;
-          if (y < 0.05) continue;
+          if (y < p.floor + 0.05) continue;
           q.sprite(
             p.x + (hash(j + 1) - 0.5) * 0.6 + Math.sin(a * 3 + j) * 0.03,
             y,

@@ -712,6 +712,9 @@ a.headquarters-link:hover { background: #3f5856; }
 .minimap-flag[data-state="contested"] { background: #efd07b; }
 /* Attack and defend: flags outside the open phase are greyed and padlocked. */
 .minimap-flag:is([data-status="locked"], [data-status="taken"]) { filter: grayscale(0.75) brightness(0.8); opacity: 0.6; scale: 0.85; }
+.minimap-flag[data-level="up"]::after { content: "▲"; }
+.minimap-flag[data-level="down"]::after { content: "▼"; }
+.minimap-flag:is([data-level="up"], [data-level="down"])::after { position: absolute; left: 50%; top: 100%; translate: -50% -2px; font-size: 7px; line-height: 1; color: #ede5c8; text-shadow: 0 0 2px #000; }
 .minimap-flag .padlock { position: absolute; right: -5px; top: -5px; width: 7px; height: 8px; color: #ede5c8; filter: drop-shadow(0 0 1px #000); }
 .padlock { width: 0.7em; height: 0.85em; margin-left: 3px; vertical-align: -1px; }
 .flag-sector:is(.locked, .taken) { opacity: 0.4; filter: grayscale(0.8); transform: scale(0.88); }

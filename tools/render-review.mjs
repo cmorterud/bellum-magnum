@@ -346,8 +346,8 @@ try {
         await client.evaluate(`(()=>{
     const card=document.querySelector('[data-battlefield="fort-vaux"]');
     const brief=document.querySelector('#menu .briefing-hero p, #menu .panel > p');
-    if(!card.textContent.includes('6v6')||!card.textContent.includes('Verdun · 1916')||!brief?.textContent.includes('6v6'))
-     throw Error('Fort Vaux card or briefing differs from the 6v6 default');
+    if(!card.textContent.includes('Verdun · 1916')||!brief?.textContent.includes('12v12'))
+     throw Error('Fort Vaux card or briefing differs from the 12v12 default');
    })()`);
       if (armoryStats) armoryURL = await client.evaluate(`document.querySelector('.armory-link')?.href`);
     }
@@ -511,7 +511,7 @@ try {
    key();
    const panel=document.querySelector('#tactical-map');
    if(panel.classList.contains('hidden')||!panel.textContent.includes('MAP')||panel.querySelector('.tactical-grid button,.map-cursor'))throw Error('Fort Vaux opened artillery targeting instead of a floor plan');
-   for(const room of ['Barracks','Service gallery','Cistern','Breached court','East Casemate'])if(!panel.textContent.includes(room))throw Error('Missing floor-plan flag '+room);
+   for(const room of ['Observation dome','Gun turret','Barracks','East casemate','Cistern'])if(!panel.textContent.includes(room))throw Error('Missing floor-plan flag '+room);
    if(document.querySelector('#ammo').textContent.includes('ARTILLERY'))throw Error('Artillery HUD is visible at Fort Vaux');
    return {available:true,flags:5,artillery:false};
   })()`);
@@ -520,7 +520,7 @@ try {
    const review=window.sectorRenderReview;
    const send=(type,code)=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));
    send('keydown','KeyN');send('keyup','KeyN');
-   if(review.state().teamSize!==6)throw Error('Fort Vaux did not start 6v6');
+   if(review.state().teamSize!==12)throw Error('Fort Vaux did not start 12v12');
    review.manual();
    return ['yard-west','yard-east'].map(side=>{
     review.survey(true,side);

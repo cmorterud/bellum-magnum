@@ -340,10 +340,13 @@ it("issues carbines to riflemen in Fort Vaux and rifles everywhere else", () => 
     map: fortVauxMap,
     humanPlayerIds: [],
   });
-  for (const p of fort.players) {
-    expect(p.weapon).toBe("serviceRifle");
+  const riflemen = fort.players.filter((p) => p.weapon === "serviceRifle" && p.loadout !== "marksman");
+  for (const team of ["blue", "red"]) expect(riflemen.filter((p) => p.team === team).length).toBeGreaterThan(6);
+  for (const p of riflemen)
     expect(p.weaponId, `${p.team} ${p.loadout}`).toBe(p.team === "blue" ? "Berthier Mle 1892 M16" : "Karabiner 98AZ");
-    // Marksmen and machine gunners are unchanged where the roster has them.
+  // Marksmen, for the open roof, keep their scoped rifles.
+  expect(fort.players.some((p) => p.weaponId === "Scoped Lebel")).toBe(true);
+  for (const p of fort.players) {
     expect(p.inventory!.sidearm.id).toBe(p.team === "blue" ? "Ruby" : "P08 Luger");
   }
   const trench = new Game(new WorldCollision(trenchMap), true, 600, 12345, undefined, {

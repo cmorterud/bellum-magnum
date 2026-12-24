@@ -87,6 +87,8 @@ function laneWaypoint(g: Game, p: Soldier, flag: Vec & { id: string }): Vec | nu
         : null;
   return lane?.find((w) => !(Math.abs(p.y - w.y!) < 1.2 && (p.x - w.x) * ahead > -1.5)) ?? null;
 }
+// Metres to a goal, and a long way when it lies on the floor above or below.
+export const walkLeft = (p: Vec & { y: number }, at: Vec) => dist(p, at) + (at.y !== undefined && Math.abs(p.y - at.y) > 2 ? 50 : 0);
 const reached = (p: Soldier, at: Vec) => dist(p, at) < 1.5 && (at.y === undefined || Math.abs(p.y - at.y) < 1.2);
 
 // Probe actual geometry toward the opposing approach, or a recently observed
@@ -128,9 +130,11 @@ function posts(g: Game, p: Soldier) {
     found: Post[] = [];
   // Aboard an airship the posts are the deck anchors round the flag: its own
   // floor to capture from, and the bridge or balcony above it for cover.
-  if (g.map.sky)
+  // In a fort of several levels they are the anchors on the flag's own.
+  const decks = !!g.map.sky || !!g.map.fort;
+  if (decks)
     for (const at of g.map.navigationPoints ?? []) {
-      if (at.y === undefined || dist(at, flag) > 10 || Math.abs(at.y - (flag.y ?? 0)) > 6) continue;
+      if (at.y === undefined || dist(at, flag) > 10 || Math.abs(at.y - (flag.y ?? 0)) > (g.map.fort ? 1.2 : 6)) continue;
       if (found.some((q) => dist(q, at) < 0.9 && Math.abs(q.y! - at.y!) < 1)) continue;
       if (bodyBlocked(at.x, at.z, at.y, 0.6, g.map) || Math.abs(supportHeight(at.x, at.z, g.map, at.y + 0.02, 0.45) - at.y) > 0.1) continue;
       found.push({
@@ -143,7 +147,7 @@ function posts(g: Game, p: Soldier) {
       });
     }
   // Offset positions include both capture space and a wider supporting perimeter.
-  if (!g.map.sky)
+  if (!decks)
     for (let dx = -8.4; dx <= 8.5; dx += 2.1)
       for (let dz = -8.4; dz <= 8.5; dz += 2.1) {
         const at = { x: flag.x + dx, z: flag.z + dz };
@@ -282,14 +286,14 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
   // replan timer waits until he has stood there a while or the walk has run
   // far too long, and stopping to fire on the way is not being stuck.
   const hive = postRules.commit && hiveSoldier(g, p);
-  if (hive && old && old.reachedAt === undefined && dist(p, old.goal) < 1.2) {
+  if (hive && old && old.reachedAt === undefined && walkLeft(p, old.goal) < 1.2) {
     old.reachedAt = g.tick;
     old.until = Math.max(old.until, g.tick + postRules.dwellTicks);
   }
   // Nor is holding to cover the half of the squad that is moving.
   if (hive && old && g.tick - (heldInOverwatch.get(p) ?? -Infinity) < postRules.firedWithin) old.progressAt = g.tick;
   const fighting = hive && g.tick - p.lastShotAt < postRules.firedWithin;
-  const stalled = !!old && dist(p, old.goal) > 1.2 && g.tick - old.progressAt >= 90 && !fighting;
+  const stalled = !!old && walkLeft(p, old.goal) > 1.2 && g.tick - old.progressAt >= 90 && !fighting;
   const expired =
     !!old && old.until <= g.tick && (!hive || old.reachedAt !== undefined || g.tick - (old.madeAt ?? 0) > postRules.travelTicks);
   const unsafe = !!old && p.suppression > 0.3 && !villageCover(g, p, old.goal, true);
@@ -431,19 +435,14 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
     const waypoint = !stalled && !unsafe && p.suppression < 0.28 ? laneWaypoint(g, p, flag) : null;
     if (waypoint) approach = waypoint;
     if (g.map.fort && !stalled && !unsafe && p.suppression < 0.28) {
-      // Reserve most soldiers for the short galleries. A few approaching the
-      // center or opposite flag use a side route, then resume ordinary cover play.
-      const entry = g.map.fort.approach.serviceEntry[p.team];
-      const flank =
-        !flag.home && dist(flag, g.map.fort.approach.center) < 1 && p.teamIndex % 4 === 1
-          ? entry
-          : flag.home && flag.home !== p.team && p.teamIndex % 4 === 2
-            ? g.map.fort.approach.yard
+      // Most go straight down the galleries; a few making for the other side's
+      // flag there cross the open yard instead, then resume ordinary cover play.
+      const { yard } = g.map.fort.approach,
+        flank =
+          flag.home && flag.home !== p.team && p.teamIndex % 4 === 2 && Math.abs(p.y - yard.y!) < 1 && Math.abs((flag.y ?? 0) - yard.y!) < 1
+            ? yard
             : null;
-      // A service flanker is only sent to the entry while still behind it, so
-      // one who has passed it carries on along the passage.
-      const behind = flank === entry ? (p.x - entry.x) * forward(g, p) < -1.5 : p.x * forward(g, p) < -15;
-      if (flank && (behind || (old?.approach === flank && dist(p, flank) > 1.5))) approach = flank;
+      if (flank && (p.x * forward(g, p) < -15 || (old?.approach === flank && dist(p, flank) > 1.5))) approach = flank;
     }
     const room = house && roomPost(g, house.building, house.at);
     if (room) candidates.unshift({ at: { ...room, cover: 0, capture: false, clears: house.building }, index: -1, score: -100 });
@@ -542,7 +541,7 @@ export function villageSteering(
 ) {
   const plan = p.villagePlan;
   if (!plan) return;
-  const relocating = dist(p, plan.goal) > 1.4 && !holding;
+  const relocating = walkLeft(p, plan.goal) > 1.4 && !holding;
   if (relocating && targetDistance > 7) {
     c.aim = false;
     c.sprint = dist(p, plan.goal) > 3 && p.suppression < 0.3;
@@ -596,7 +595,7 @@ export function villageSteering(
     if (back || p.target < 0) p.mode = back ? "Clear of window" : "Window post";
     return;
   }
-  const protectedPost = dist(p, plan.goal) < 1.5 && villageCover(g, p, p) > 0.8;
+  const protectedPost = walkLeft(p, plan.goal) < 1.5 && villageCover(g, p, p) > 0.8;
   if (protectedPost) {
     c.crouch = !!p.reloadAt || c.reload || p.suppression > 0.2 || p.target < 0 || (g.tick + p.id * 11) % 90 < 30;
     p.mode = c.crouch ? "Sheltering" : "Covering approach";

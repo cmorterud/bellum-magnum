@@ -6,7 +6,7 @@ Each job's artifact holds a `render-<map>` folder per map (`render-<map>-overvie
 
 Mons (`village`) also saves clean, fixed player-height inspection views: `detail-street.png`, `detail-grand-place.png`, `detail-lane.png` and `detail-nave.png`. These hide the HUD and first-person weapon to show the painted fronts, the town hall and belfry, a side street and the inside of the church before the battle advances.
 
-Fort Vaux saves inspection views of the cistern, barracks, casemate, Sunken Yard and both signed tunnel approaches. The browser walks through both yard exits in first person, verifies the 6v6 default and captures the floor plan. It also checks that the map and HUD have no artillery targeting and both scenarios have zero impacts.
+Fort Vaux saves inspection views of the roof, the barracks, casemate, Sunken Yard, a rubble way up, the Cistern and both signed tunnel approaches. The browser walks through both yard exits in first person, verifies the 12v12 default and captures the floor plan. It also checks that the map and HUD have no artillery targeting and both scenarios have zero impacts.
 
 Village's diagnostic recording window is also ten minutes: software rendering the additional inspection views can exceed the ordinary two-minute wall-clock recording window before the 900-step battle advance begins. The simulated match duration and required tick/frame checks are unchanged.
 
