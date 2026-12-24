@@ -724,9 +724,6 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       ],
       pool: { perSoldier: 6, perPhase: 2.25 },
       clock: { start: 630, perPhase: 405 },
-      // The pillboxes hold for the men in them, so those men come back slowly. In six
-      // bot matches at 40 a side Britain won 2 at 30 s and 4 at 36 s.
-      defenderRespawn: 36,
       // Germany had no tanks in Flanders in 1917, and here its one tank parked
       // beside Potsdam and killed more than half the men sent at that flag
       // (all-bot matches, 2026-12-22). Britain's still lead the attack.

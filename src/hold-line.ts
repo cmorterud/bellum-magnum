@@ -47,8 +47,8 @@ export const holdRules = {
   groupTicks: 14 * 30,
   // How long the enemy must have a line to himself to take it.
   captureTicks: 18 * 30,
-  // A dead defender's wait.
-  respawnSeconds: 9,
+  // A dead defender's wait, before an aid post shortens it (src/offensive.ts redeployTicks).
+  respawnSeconds: 5,
   // Where each side comes up: the defence behind its flag, the attack beyond
   // it, across this much of the front.
   behind: 20,
@@ -123,7 +123,6 @@ export function holdMap(map: MapDefinition): MapDefinition {
       // Neither is counted here: waves bring the men and nothing runs out.
       pool: { perSoldier: 0, perPhase: 0 },
       clock: { start: 24 * 3600, perPhase: 0 },
-      defenderRespawn: holdRules.respawnSeconds,
     },
     hold: { defenders: holdRules.defenders, attackers: holdRules.attackers, waves: holdRules.waves },
   };
@@ -131,12 +130,18 @@ export function holdMap(map: MapDefinition): MapDefinition {
 /** The side players fight on in this mode. */
 export const holdSide = (map: MapDefinition): Team | undefined => (map.hold && map.offensive ? other(map.offensive.attacker) : undefined);
 
-/** How many soldiers each side brings: the same, but for this mode. */
+/** How many soldiers each side brings: the same, but for this mode and where an attack says otherwise. */
 export function sideSizes(map: MapDefinition, teamSize: number): Record<Team, number> {
   const m = map.mission;
   if (m) return m.team === "blue" ? { blue: m.seats, red: m.crew } : { blue: m.crew, red: m.seats };
   const defends = holdSide(map);
-  return { blue: teamSize, red: teamSize, ...(defends ? { [defends]: map.hold!.defenders } : {}) };
+  if (defends) return { blue: teamSize, red: teamSize, [defends]: map.hold!.defenders } as Record<Team, number>;
+  // An attack on strong works is made by more men than hold them.
+  const plan = map.offensive,
+    fewer = plan?.defenders;
+  return plan && fewer
+    ? ({ blue: teamSize, red: teamSize, [other(plan.attacker)]: Math.max(1, Math.round(teamSize * fewer)) } as Record<Team, number>)
+    : { blue: teamSize, red: teamSize };
 }
 
 export function createHold(map: MapDefinition): HoldState | undefined {

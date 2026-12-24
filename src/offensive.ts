@@ -219,15 +219,12 @@ function attackerSetback(map: MapDefinition, plan: OffensivePlan, phase: number,
   return { ...at, x: dir > 0 ? Math.min(end, want) : Math.max(-end, want) };
 }
 
-// How long a soldier waits to redeploy after falling: 3 s (was 5 s before
-// 2026-12-13). The death sequence (src/death-sequence.ts) fits inside it.
-export const redeployTicks = 90;
-// How long a soldier of this side waits to redeploy. The defender comes back
-// without limit, so in an attack it waits longer, except in a counterattack.
-export const respawnTicks = (g: Pick<Game, "map" | "offensive" | "tick">, team: Team) =>
-  g.offensive && team === g.offensive.defender && g.tick >= (g.offensive.counterattack?.until ?? 0)
-    ? (g.map.offensive?.defenderRespawn ?? 5) * 30
-    : redeployTicks;
+// How long every soldier waits to come back after falling: 5 s, whichever side
+// he is on, on every map and in every mode (Cody, 2026-12-24). An attack is
+// balanced by where each side comes back (phases[].spawn) and by the attacker's
+// men and time, never by a longer wait. The death sequence
+// (src/death-sequence.ts) fits inside it.
+export const redeployTicks = 150;
 
 // Flags each side holds: the score strip and the end of match line.
 function tally(g: Game) {

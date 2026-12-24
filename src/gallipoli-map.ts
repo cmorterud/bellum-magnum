@@ -472,7 +472,6 @@ const gallipoli = onceWork(function* () {
       // Five stages where there were four: about the same men and time in all.
       pool: { perSoldier: 3.75, perPhase: 1.2 },
       clock: { start: 450, perPhase: 280 },
-      defenderRespawn: 12,
       // August 1915: the ships and the few guns ashore shelled the Ottoman
       // trenches, then lifted at zero hour and the line went over. There was no
       // creeping barrage yet; whoever crossed did it in the open.

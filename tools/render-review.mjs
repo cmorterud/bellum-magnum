@@ -565,7 +565,7 @@ try {
     await screenshot("combat-death-card-600");
     await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor, mobile: false });
     // Past the 75-tick killer view (combatRules.killerViewTicks) but inside the
-    // 90-tick redeploy (redeployTicks): the death stage already ran 20 ticks.
+    // 150-tick redeploy (redeployTicks): the death stage already ran 20 ticks.
     await client.evaluate(`window.sectorRenderReview.advance(62)`);
     await client.evaluate(
       `(()=>{const s=window.sectorRenderReview.state();if(s.player.hp!==0||s.combat.view||s.combat.fov<69)throw Error('The brief death view did not end at a wide field of view');})()`,

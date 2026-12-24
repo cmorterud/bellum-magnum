@@ -441,7 +441,6 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       ambush: true,
       pool: { perSoldier: 6, perPhase: 1.65 },
       clock: { start: 465, perPhase: 360 },
-      defenderRespawn: 11,
       // At the whistle the grey columns march on the canal behind the guns.
       // Sunday morning: the bells ring for mass for the first seconds, until
       // the bombardment opens.

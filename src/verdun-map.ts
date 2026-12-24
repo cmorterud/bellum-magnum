@@ -672,7 +672,6 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       // (2026-12-24), and the attack often stalled at the first flags.
       pool: { perSoldier: 5, perPhase: 3 },
       clock: { start: 420, perPhase: 240 },
-      defenderRespawn: 11,
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 } },
       // Domination and capture the flag play the seven flags end to end.
       even: () => verdunMap,

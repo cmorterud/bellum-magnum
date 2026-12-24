@@ -443,7 +443,6 @@ export const fortVauxMap: MapDefinition = {
     ],
     pool: { perSoldier: 9, perPhase: 6 },
     clock: { start: 330, perPhase: 210 },
-    defenderRespawn: 15,
   },
   sectors: flags,
   navigationPoints: [

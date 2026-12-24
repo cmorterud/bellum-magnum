@@ -17,7 +17,7 @@ import {
   objectiveOpen,
   offensiveDuration,
   phaseSpawn,
-  respawnTicks,
+  redeployTicks,
   teamSpawn,
 } from "./offensive";
 import { OffensiveNotices, offensiveBrief, offensiveClock, offensiveEndReason, offensiveStrip } from "./offensive-hud";
@@ -169,12 +169,11 @@ describe("attack and defend", () => {
     // Game.damage is private; a test reaches it to fell a man with no pool left.
     const kill = (p: Soldier) =>
       (g as unknown as { damage: (...a: unknown[]) => void }).damage(p, 200, -1, null, { kind: "redeploy", weapon: "Redeploy" });
-    // The defender comes back as often as it falls, twelve seconds later.
+    // The defender comes back as often as it falls, five seconds later, like everyone.
     const r = red(g)[0];
     kill(r);
-    expect(r.respawnAt - g.tick).toBe(respawnTicks(g, "red"));
-    expect(respawnTicks(g, "red")).toBe(360);
-    expect(respawnTicks(g, "blue")).toBe(90);
+    expect(redeployTicks).toBe(5 * 30);
+    expect(r.respawnAt - g.tick).toBe(redeployTicks);
     for (let i = 0; i < 6 && g.phase === "playing"; i++) {
       for (const p of blue(g)) if (p.hp > 0) kill(p);
       run(g, 160);

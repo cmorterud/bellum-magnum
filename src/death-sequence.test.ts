@@ -16,7 +16,7 @@ describe("player death sequence", () => {
   });
 
   it("fits every phase inside the 3 s redeploy", () => {
-    expect(redeployTicks).toBe(90);
+    expect(redeployTicks).toBe(150);
     for (const style of styles) for (const low of [false, true]) expect(deathTimeline(style, low).lift).toBeLessThanOrEqual(redeployTicks);
   });
 
