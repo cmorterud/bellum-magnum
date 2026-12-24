@@ -37,6 +37,7 @@ import { viewerOf } from "../team-colors";
 import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
+import { buildRollingStock } from "./rolling-stock";
 import { yardKit } from "./yard-kits";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
@@ -91,7 +92,8 @@ export function* buildMapSteps(self: Renderer): Work {
     yield "zeppelin";
   }
   for (const b of map.boxes) {
-    if (map.destruction?.objects[b.id!]) continue;
+    // Wagons that move are drawn, with their colliders, by src/render/rolling-stock.ts.
+    if (map.destruction?.objects[b.id!] || (yard?.rolls && map.rollingStock?.some((t) => t.boxes.includes(b.id!)))) continue;
     yield "boxes";
     const c =
       b.kind === "building"
@@ -204,6 +206,7 @@ export function* buildMapSteps(self: Renderer): Work {
     yard.build(self);
     yield "yard";
   }
+  buildRollingStock(self, yard?.rolls?.());
   if (mapTraits(map).country) {
     buildFieldDressing(self);
     yield "field dressing";
@@ -1576,7 +1579,8 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     });
     self.drawRing(ring);
     if (g.scoring === "domination") {
-      const flagScale = self.map.fort ? 0.64 : 1;
+      // Short under a vault, and on a trolley that rolls under a bridge.
+      const flagScale = self.map.fort ? 0.64 : self.map.rollingStock?.some((t) => t.flag === s.id) ? 0.82 : 1;
       self.cube("flagpole", 0, 1.9 * flagScale, 0, 0.07, 3.8 * flagScale, 0.07, "#a5a697", false, ring);
       // A hanging cloth instead of a board: limp under the fort's vaults,
       // lifted a little by the wind outdoors.

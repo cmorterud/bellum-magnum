@@ -5,6 +5,7 @@
 // candidate tests out on our ground, what a walk is, what swimming costs and
 // which region a destruction change touches. The exported functions keep
 // taking a `MapDefinition`, so callers never see the world object.
+import { rollingLane } from "./rolling-stock";
 import { botWorkRules } from "./ai/scheduler";
 import { runtimeMap, runtimeSource, type DestructionChange } from "./destruction";
 import * as routes from "./engine/nav/route-graph";
@@ -215,6 +216,8 @@ export function navigationChangeBounds(map: MapDefinition, change: DestructionCh
     const c = map.canal?.crossings.find((q) => q.id === id);
     if (c) include(c.x - c.w / 2 - 2, c.x + c.w / 2 + 2, c.z - c.d / 2 - 2, c.z + c.d / 2 + 2);
   }
+  const lane = change.rolled && rollingLane(map, change.rolled);
+  if (lane) include(lane.x0 - 1, lane.x1 + 1, lane.z0 - 1, lane.z1 + 1);
   return Number.isFinite(minX) ? { minX, maxX, minZ, maxZ } : undefined;
 }
 

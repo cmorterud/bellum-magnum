@@ -48,6 +48,7 @@ import {
   drawingOff,
   bots,
 } from "./app/params";
+import { loadYardKit } from "./render/yard-kits";
 import { map, training, ctfMode, teamSize, chosenMap, gameMode, trainingPack } from "./app/page-map";
 import { activeQuality } from "./app/graphics-choice";
 import {
@@ -202,7 +203,7 @@ try {
   const behindCover = (deployed || autoJoin) && !touchVisit.notice && coverUp();
   if (!behindCover) liftCoverToScreen();
   // Fetched while the page is painted; the renderer below cannot be made without it.
-  const physics = loadPhysics(physicsFile);
+  const physics = Promise.all([loadPhysics(physicsFile), loadYardKit(map)]);
   // (A hidden tab gets no animation frames, so it goes ahead after a second.)
   await new Promise<void>((done) => {
     requestAnimationFrame(() => setTimeout(done));

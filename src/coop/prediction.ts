@@ -2,6 +2,7 @@ import { updateCrouch } from "../crouch";
 import { updateDash } from "../dash";
 import { supportHeight } from "../map";
 import { armoured, ironCommand } from "../iron-rules";
+import { rideRollingStock } from "../rolling-stock";
 import { swimming } from "../swimming";
 import { keepClearOfTanks } from "../tanks";
 import type { Game } from "../simulation";
@@ -37,6 +38,7 @@ export const walkingFreely = afoot;
 export function walkStep(movement: Movement, p: Soldier, command: Command) {
   if (command.melee) return false;
   movement.tick += movement.dt ?? 1;
+  rideRollingStock(movement.map, p, movement.tick - (movement.dt ?? 1), movement.tick);
   ironCommand(p, command);
   burdenedCommand(p, command);
   updateDash(movement, p, command);
