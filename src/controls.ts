@@ -133,7 +133,7 @@ export function freshControls(): ControlSettings {
     teamShapes: false,
     battleVolume: 1,
     ambienceVolume: 1,
-    musicVolume: 0.7,
+    musicVolume: 0.1,
     posterLook: printStrength,
     pad: freshPad(),
   };
@@ -157,6 +157,9 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
     if (typeof saved.teamShapes === "boolean") settings.teamShapes = saved.teamShapes;
     for (const key of ["battleVolume", "ambienceVolume", "musicVolume", "posterLook"] as const)
       if (typeof saved[key] === "number" && saved[key] >= 0 && saved[key] <= 1) settings[key] = saved[key];
+    // The music started at 70% until 2026-12-24, and any saved setting stored that
+    // too. An untouched 70% follows the new default; any other level stays.
+    if (saved.musicVolume === 0.7 && !(saved.layout >= 3)) settings.musicVolume = freshControls().musicVolume;
     settings.pad = loadPad(saved.pad);
     const bindings = saved.bindings ? { ...saved.bindings } : undefined;
     // `layout` marks a layout saved since.
@@ -195,7 +198,7 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
 }
 export function saveControls(settings: ControlSettings, storage?: Pick<Storage, "setItem">) {
   try {
-    storage?.setItem(saveKeys.controls, JSON.stringify({ ...settings, layout: 2 }));
+    storage?.setItem(saveKeys.controls, JSON.stringify({ ...settings, layout: 3 }));
   } catch {
     /* Session settings remain usable. */
   }
