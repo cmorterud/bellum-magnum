@@ -1,1 +1,0 @@
-var e=()=>`323a2fd`;function t(t=document){let n=t.querySelector(`.build-version`);if(n)return n;let r=t.createElement(`div`);return r.className=`build-version`,r.setAttribute(`aria-hidden`,`true`),r.textContent=e(),t.body.append(r),r}export{t as n,e as t};
