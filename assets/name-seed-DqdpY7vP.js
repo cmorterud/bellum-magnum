@@ -1,0 +1,1 @@
+var e=2**31,t=t=>Number.isInteger(t)&&t>=0&&t<e;function n(t=Math.random){return Math.min(e-1,Math.floor(t()*e))}export{n,t};
