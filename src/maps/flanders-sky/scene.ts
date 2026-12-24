@@ -16,7 +16,6 @@ export const flandersSkyScene: MapScene = {
   },
   wind: { strength: 0.5, gust: 0.3, toward: 80 },
   briefing: () => ({
-    story:
-      "First light over the Lys, April 1918. The German armies are pushing for the Channel ports, and their balloons see every road behind our lines. One Bristol Fighter goes over to put that right.",
+    story: "First light, April 1918. German balloons can see all our roads. Take one plane over and burn them.",
   }),
 };

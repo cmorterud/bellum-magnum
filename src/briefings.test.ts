@@ -23,11 +23,19 @@ it("briefs every battlefield with its own story and its own rules", () => {
       const text = mapBriefing(map, 6);
       expect(text, field.id).not.toMatch(/undefined|NaN|null/);
       if (map.hold) expect(text, field.id).toMatch(/lines against ten waves/);
-      else if (map.offensive) expect(text, field.id).toMatch(/attacks against the clock/);
-      else if (map.scoring !== "ctf") expect(text, field.id).toContain(`${words[map.sectors.length - 1]}-flag domination`);
+      else if (map.offensive) expect(text, field.id).toMatch(/ attacks (in \w+ parts|down \w+ lanes)\./);
+      else if (map.scoring !== "ctf") expect(text, field.id).toMatch(new RegExp(`${words[map.sectors.length - 1]} flags\\. First to`, "i"));
     }
     stories.add(mapBriefing(field, 6).split(".")[0]);
   }
   // Railhead's start card once told the player about Ypres.
   expect(stories.size).toBe(battlefields.filter((f) => f.id !== "training").length);
+});
+
+it("keeps every map's text short: a card in one or two lines, a briefing in a few short sentences", () => {
+  for (const field of battlefields) {
+    expect(battlefieldInfo[field.id].description.split(" ").length, `${field.id}'s card`).toBeLessThanOrEqual(20);
+    for (const { map } of battleModes(field))
+      expect(mapBriefing(map, 6).split(" ").length, `${field.id}'s briefing`).toBeLessThanOrEqual(45);
+  }
 });
