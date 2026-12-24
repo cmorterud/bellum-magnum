@@ -42,7 +42,7 @@ function context(map: MapDefinition) {
       for (let i = 1; i < points.length; i++) paths.push({ a: points[i - 1], b: points[i] });
     }
     const farmPaths: Segment[] = [];
-    for (const track of map.farmland?.tracks ?? [])
+    for (const track of [...(map.farmland?.tracks ?? []), ...(map.terrain?.trodden ?? [])])
       for (let i = 1; i < track.points.length; i++) farmPaths.push({ a: track.points[i - 1], b: track.points[i], width: track.width });
     for (const track of map.woodland?.tracks ?? [])
       for (let i = 1; i < track.points.length; i++) paths.push({ a: track.points[i - 1], b: track.points[i] });

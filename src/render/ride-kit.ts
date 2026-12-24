@@ -1,0 +1,4 @@
+// The models of what a soldier rides: the patrol car, the motorcycle and the
+// timber slides. Fetched only for a battlefield that has them (map-models.ts).
+export { SidecarView } from "../sidecar-render";
+export { buildTimberSlides, drawTimberSlides } from "./timber-slides";

@@ -338,6 +338,8 @@ export interface MapDefinition {
   // can man (src/map-armoury.ts).
   weaponPickups?: MapPickup[];
   nests?: MapNest[];
+  // Log tracks a soldier rides down on a sledge (src/timber-slides.ts).
+  slides?: import("./timber-slides").TimberSlide[];
   // Closed concrete pillboxes and the flag each guards (src/pillbox.ts).
   pillboxes?: { id: string; flag: string; x: number; z: number; facing: 1 | -1 }[];
   // Each side's sidecar motorcycle and where its shed stands (src/sidecar.ts).
@@ -464,6 +466,8 @@ export interface MapDefinition {
     firingPositions?: (Vec & { team: "blue" | "red" })[];
     trenchLines?: TrenchLine[];
     communicationRoutes?: CommunicationRoute[];
+    /** Paths worn to bare earth, on the look of the ground only. */
+    trodden?: { points: Vec[]; width: number }[];
     branchRoutes?: CommunicationRoute[];
     shelterBays?: (Vec & { team: "blue" | "red" })[];
     cellSize: number;

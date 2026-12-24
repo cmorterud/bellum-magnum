@@ -29,7 +29,8 @@ import { keyLabel } from "../controls";
 import { situation } from "../music-situation";
 import { siegeReports } from "../siege-guns";
 import { rollingLine, rollingSounds } from "../rolling-stock-view";
-import { playTrain } from "../train-audio";
+import { dist } from "../map";
+import { playSledge, playTrain } from "../train-audio";
 import { mineLine, mineTremble, mineHeard } from "../mine-view";
 import { enclosure } from "../gun-voices";
 import { fortAcoustics } from "../fort-acoustics";
@@ -466,6 +467,13 @@ function runFrame(now: number) {
         for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p)) audio.siegeGun(delay, level);
       if (game.phase === "playing")
         for (const s of rollingSounds(game.map, wholeTick)) if (audio) playTrain(audio, { ...s, engine: !!s.track.crushes });
+      // Sledges on the timber slides, the nearest few, half a second at a time.
+      if (audio && game.map.slides && game.phase === "playing" && wholeTick % 15 === 0)
+        for (const q of game.players
+          .filter((q) => q.slide && q.hp > 0 && dist(q, p) < 80)
+          .sort((a, b) => dist(a, p) - dist(b, p))
+          .slice(0, 3))
+          playSledge(audio, { x: q.x, y: q.y, z: q.z }, 0.5, q === p);
       if (wholeTick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
       if (game.rain && wholeTick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));

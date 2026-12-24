@@ -28,9 +28,10 @@ export const bundleBudgets = {
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads. */
   ownCodeKb: 1235,
-  /** All that is fetched only when it is needed. Up from 130 when Railhead's models
-   * moved here (src/render/railhead-kit.ts), out of every other battle's download. */
-  laterKb: 140,
+  /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
+   * and then the patrol car's and the slides', moved here out of every other
+   * battle's download (src/render/map-models.ts). */
+  laterKb: 150,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

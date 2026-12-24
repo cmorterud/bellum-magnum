@@ -831,8 +831,9 @@ export class CoopClient {
       this.predicted = undefined;
       return { ...base, yaw, pitch: Math.max(-0.5, Math.min(0.5, pitch)), command: { ...base.command, firstPerson } };
     }
-    // In an aeroplane (src/missions/): the seat is the server's, the look is his own.
-    if (base.hp > 0 && base.aloft) {
+    // In an aeroplane (src/missions/) or on a timber sledge (src/timber-slides.ts):
+    // the seat is the server's, the look is his own.
+    if (base.hp > 0 && (base.aloft || base.slide)) {
       this.predicted = undefined;
       return { ...base, yaw, pitch, command: { ...base.command, firstPerson } };
     }
