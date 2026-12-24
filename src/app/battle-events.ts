@@ -4,8 +4,6 @@ import { shownName } from "../soldier-names";
 import { battlePerformance } from "../engine/battle-performance";
 import { placeOfDeath, soldierIdentity, casualtyReturn } from "../soldier-record";
 import { dist } from "../map";
-import { artilleryRules } from "../artillery";
-import { firePlanRules } from "../fire-plans";
 import { earthRainStrength, earthRainRules, earthFallSeconds } from "../earth-rain";
 import { blastKind } from "../battle-fx";
 import { splashReport } from "../mortar";
@@ -149,23 +147,6 @@ export function handle(e: Event) {
   }
   // The banner follows the mission; the telephone rings back to confirm it.
   if (e.type === "artilleryCall" && e.actor === game.localPlayerId) audio?.fieldTelephone("confirm", 0.06);
-  // A fire plan (src/fire-plans.ts): the Very pistol's thump and the line's banner.
-  if (e.type === "firePlan" && e.phase === "call") {
-    if (e.kind === "sos" && dist(game.localPlayer, e.at) < 160) {
-      const near = Math.max(0.25, 1 - dist(game.localPlayer, e.at) / 160);
-      sound(140, 0.12, 0.06 * near);
-      sound(620, 0.5, 0.012 * near);
-    }
-    if (e.team === game.localPlayer.team) {
-      setArtilleryNotice(
-        e.kind === "sos"
-          ? `SHELLS LAND IN FRONT OF US IN ${Math.round((e.start - game.tick) / 30 + artilleryRules.flightTicks / 30)}s`
-          : `SHELLS IN ${Math.round((e.start - game.tick) / 30 + artilleryRules.flightTicks / 30)}s · FOLLOW ${firePlanRules.lift.followGap} m BEHIND THEM`,
-      );
-      setArtilleryNoticeUntil(performance.now() + 4000);
-      if (e.actor === game.localPlayerId) audio?.fieldTelephone("confirm", 0.06);
-    }
-  }
   if (e.type === "artilleryImpact") {
     if (e.actor === game.localPlayerId && e.hits.some((hit) => hit.target !== game.localPlayerId)) setHitUntil(performance.now() + 200);
     // The earth it threw up patters down round him as it lands.

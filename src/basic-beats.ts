@@ -197,7 +197,6 @@ const house = { x: 0, z: -8 };
 const onHouse = (at: Vec, margin = 16) => dist(at, house) < margin;
 const giveGuns = (g: Game) => {
   g.artillery.readyAt.blue = Math.min(g.artillery.readyAt.blue, g.tick);
-  if (g.artillery.spotting) delete g.artillery.spotting.blue;
 };
 /** A siege battery's shell: too heavy for a wall to stand up to, as an ordinary splash lets it. */
 const heavyShell: ExplosionProfile = {
@@ -676,55 +675,20 @@ export const basicBeats: readonly BasicBeat[] = [
     skip: () => {},
   },
   {
-    id: "ranging",
+    id: "salvo",
     act: 4,
     glasses: true,
-    // The battery takes no new call until the round's mission is over.
-    rest: 40,
-    line: (_, g) =>
-      g.artillery.missions.some((m) => m.actor === 0) ? "On its way. Watch where it bursts." : "One round first, to find the range.",
-    label: (_, g) => (g.artillery.missions.some((m) => m.actor === 0) ? "Watch the house" : "Call one shell on the house"),
+    rest: 70,
+    line: (b) =>
+      b.count ? "There! Now watch the rest." : b.flag ? "On its way. One shell, then the lot." : "Put the circle on it and give the word.",
+    label: (b) => (b.flag ? "Watch the house" : "Call the guns on the house"),
     keys: (_, g) => (me(g).command.observing ? [key("fire")] : [key("glasses"), key("fire")]),
-    hint: "With the binoculars up, put the cross on the house and left-click.",
+    hint: "Press {glasses}, put the gold circle on the house and left-click. The shells land inside it.",
     marker: (_, g) => (me(g).command.observing ? undefined : { at: { ...house, y: 0 }, label: "The house", height: 5 }),
     enter: (_, g) => giveGuns(g),
     tick(b, g, _, events) {
       for (const e of events) {
         if (e.type === "artilleryCall" && e.actor === 0) {
-          b.flag = onHouse(e.target) ? 1 : 2;
-          // Straight to the salvo: he can have it.
-          if (!e.ranging && b.flag === 1) return true;
-        }
-        if (e.type === "artilleryImpact" && e.actor === 0) {
-          if (b.flag === 1) {
-            b.coach(g, "There. The battery has the range now.", true);
-            return true;
-          }
-          b.coach(g, "That's a field. Put the cross on the house.");
-          giveGuns(g);
-        }
-      }
-      return false;
-    },
-    skip: () => {},
-  },
-  {
-    id: "salvo",
-    act: 4,
-    glasses: true,
-    rest: 70,
-    line: (b) => (b.flag ? "Shot out! Watch this." : "Same mark. Now give them the whole battery."),
-    label: (b) => (b.flag ? "Watch the house" : "Fire all guns"),
-    keys: (_, g) => (me(g).command.observing ? [key("aim")] : [key("glasses"), key("aim")]),
-    hint: "Glasses up, cross on the house, then right-click for all the guns at once.",
-    marker: (_, g) => (me(g).command.observing ? undefined : { at: { ...house, y: 0 }, label: "The house", height: 5 }),
-    enter(b, g) {
-      if (g.artillery.missions.some((m) => m.actor === 0 && !m.ranging)) b.flag = 1;
-      else g.artillery.readyAt.blue = Math.min(g.artillery.readyAt.blue, g.tick);
-    },
-    tick(b, g, _, events) {
-      for (const e of events) {
-        if (e.type === "artilleryCall" && e.actor === 0 && !e.ranging) {
           if (onHouse(e.target)) b.flag = 1;
           else b.coach(g, "Not there! The house, man.");
         }
@@ -733,8 +697,7 @@ export const basicBeats: readonly BasicBeat[] = [
           if (b.count === 3) finishHouse(b, g);
         }
       }
-      if (!b.flag && !g.artillery.missions.some((m) => m.actor === 0))
-        g.artillery.readyAt.blue = Math.min(g.artillery.readyAt.blue, g.tick);
+      if (!b.flag && !g.artillery.missions.some((m) => m.actor === 0)) giveGuns(g);
       return b.count >= artilleryRules.shellCount;
     },
     progress: (b) => (b.flag ? b.count / artilleryRules.shellCount : 0),

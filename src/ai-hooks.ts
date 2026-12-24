@@ -6,6 +6,7 @@ import type { AiHooks, AiObjective, AiSoldier } from "./ai/world";
 import { artilleryRules, artilleryTargetReason } from "./artillery";
 import { flagContains } from "./domination";
 import type { Vec } from "./engine/vec";
+import { artilleryExplosionProfile } from "./destruction";
 import { blocked, walkSegment } from "./map";
 import { pathfind, routesJoin } from "./navigation";
 import { objectiveOpen } from "./offensive";
@@ -34,6 +35,6 @@ export function gameAiHooks(g: Game): AiHooks {
       q.nextThink = Math.min(q.nextThink, g.tick + (q.id % 10));
     },
     fireMissionRefused: (p, at: Vec) => artilleryTargetReason(g, soldier(p), at),
-    fireMissionDanger: artilleryRules.dangerRadius,
+    fireMissionDanger: artilleryRules.scatterRadius + artilleryExplosionProfile.radius,
   };
 }

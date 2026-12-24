@@ -12,7 +12,6 @@ import {
 } from "./controls";
 import { controllerSection } from "./controller-panel";
 import { pads } from "./pads";
-import { mapCallKey } from "./artillery-map";
 
 export const keyActions: Record<ControlAction, string> = {
   forward: "Forward",
@@ -26,7 +25,7 @@ export const keyActions: Record<ControlAction, string> = {
   grenade: "Grenade",
   smoke: "Smoke",
   mantle: "Jump / climb / kick",
-  tactical: "Map and artillery",
+  tactical: "Map",
   view: "Change view",
   scoreboard: "Scoreboard",
   primary: "Main weapon",
@@ -41,7 +40,7 @@ export const keyActions: Record<ControlAction, string> = {
   rally: "Call friends to you",
   spot: "Mark an enemy",
   prone: "Lie down",
-  glasses: "Binoculars",
+  glasses: "Call artillery",
 };
 const keyboardRows = [
   "Escape Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace",
@@ -224,7 +223,7 @@ export class ControlsPanel {
     guide.innerHTML = `
       <h3>How things work</h3>
       <div class="mechanic-grid">
-        <article><h4>Artillery</h4><p>${key("tactical")} opens the map. Click a square to shell it. <kbd>${keyboardKey(mapCallKey)}</kbd> switches to gas, smoke or flares. Right-click closes the map.</p></article>
+        <article><h4>Artillery</h4><p>${key("glasses")} raises your binoculars. Put the circle on the enemy and click. <kbd>1</kbd> shells, <kbd>2</kbd> smoke, <kbd>3</kbd> gas. ${key("tactical")} opens the map to call on ground you can't see.</p></article>
         <article><h4>Call a charge</h4><p>Look where you want to go and press ${key("whistle")}. Riflemen near you charge there. Your side can do it every 50 seconds.</p></article>
         <article><h4>Bayonet charge</h4><p>Run at an enemy with a rifle and press ${key("melee")} when the prompt appears. Keep running.</p></article>
         <article><h4>Your men</h4><p>Up to five riflemen follow you. Look at a flag and press ${key("order")} to send them. Press it again to call them back. They come to help when you are down.</p></article>

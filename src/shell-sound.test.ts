@@ -83,7 +83,8 @@ it("hears each fire-mission shell coming once, along the path it really flies, b
     const path = voice.cue.path!;
     expect(path[0].t).toBe(0);
     expect(path.at(-1)!.t).toBeCloseTo((impact.tick - voice.tick) / 30, 1);
-    expect(Math.abs(path.at(-1)!.at.y - impact.at.y)).toBeLessThan(0.6);
+    // Within the depth of a crater: a shell before it may have dug the ground there.
+    expect(Math.abs(path.at(-1)!.at.y - impact.at.y)).toBeLessThan(2);
     // It comes down from the firing side, high and steep.
     expect(path[0].at.y).toBeGreaterThan(path.at(-1)!.at.y + 20);
     expect(path[0].at.x).toBeLessThan(path.at(-1)!.at.x);

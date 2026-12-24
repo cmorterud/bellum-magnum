@@ -64,7 +64,8 @@ it("adds the emplacement binding without resetting an older custom layout", () =
   expect(restored.bindings.forward).toBe("KeyB");
   expect(restored.bindings.interact).toBe("KeyH");
   expect(restored.bindings.emplace).not.toBe("KeyB");
-  expect(restored.bindings.salute).toBe("KeyJ");
+  expect(restored.bindings.emplace).toBe("KeyJ");
+  expect(restored.bindings.salute).toBe("KeyK");
 });
 
 it("adds the whistle binding to a layout saved before it existed, on Z or the first free letter", () => {
@@ -138,13 +139,17 @@ it("keeps the mouse, sound cue and mix choices and drops values out of range", (
   expect([odd.lookSpeed, odd.battleVolume, odd.ambienceVolume, odd.musicVolume, odd.posterLook]).toEqual([1, 1, 1, 0.7, 0.5]);
 });
 
-it("gives the field glasses their own key in a layout saved before they had one", () => {
-  const original = freshControls();
-  expect(original.bindings.glasses).toBe("KeyN");
-  const { glasses: _missing, ...bindings } = original.bindings;
-  expect(loadControls({ getItem: () => JSON.stringify({ ...original, bindings }) }).bindings.glasses).toBe("KeyN");
-  const taken = loadControls({ getItem: () => JSON.stringify({ ...original, bindings: { ...bindings, emplace: "KeyN" } }) });
-  expect(taken.bindings.emplace).toBe("KeyN");
-  expect(taken.bindings.glasses).toBe("KeyK");
-  expect(taken.bindings.tactical).toBe("KeyQ");
+it("raises the glasses with Q and opens the map with N, in layouts saved with the old keys too", () => {
+  const original = freshControls(),
+    load = (bindings: object, extra = {}) => loadControls({ getItem: () => JSON.stringify({ ...original, bindings, ...extra }) }).bindings;
+  expect(original.bindings).toMatchObject({ glasses: "KeyQ", tactical: "KeyN" });
+  const old = { ...original.bindings, tactical: "KeyQ", glasses: "KeyN" };
+  expect(load(old)).toMatchObject({ glasses: "KeyQ", tactical: "KeyN" });
+  // From before the glasses had a key.
+  const { glasses: _missing, ...older } = old;
+  expect(load(older)).toMatchObject({ glasses: "KeyQ", tactical: "KeyN" });
+  // N already taken: the map stays where he had it.
+  expect(load({ ...older, emplace: "KeyN" })).toMatchObject({ emplace: "KeyN", tactical: "KeyQ", glasses: "KeyK" });
+  // Chosen since: his own.
+  expect(load(old, { layout: 2 })).toMatchObject({ tactical: "KeyQ", glasses: "KeyN" });
 });

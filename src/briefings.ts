@@ -71,7 +71,7 @@ export function survivalLine(map: MapDefinition, key: (action: ControlAction) =>
   const guns =
     map.artillery === false
       ? `Press ${key("tactical")} for the map.`
-      : `Artillery: press ${key("glasses")}, aim, and click for a test shot. Right-click fires all the guns. You can call it once a minute.${map.navalGunfire ? " Dark squares on the map can't be hit." : ""}`;
+      : `Artillery: press ${key("glasses")}, put the circle on the enemy and click. The first shell lands in 3 seconds. You can call it once a minute.${map.navalGunfire ? " Dark squares on the map can't be hit." : ""}`;
   const down = map.mission
     ? ""
     : ` Down? Crawl to a friend, or hold ${key("interact")} to give up. Hold ${key("interact")} next to a downed friend to help them.`;

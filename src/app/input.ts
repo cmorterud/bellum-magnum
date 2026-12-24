@@ -8,8 +8,8 @@ import { coverUp } from "../loading-cover";
 import { wrapTab } from "../engine/ui/focus-trap";
 import { canDropEmptyFlame } from "../flamethrower";
 import { deployOptions, deployPick } from "./hud";
-import { glassesCalls, glassesRules } from "../field-glasses";
-import { mapCallKey } from "../artillery-map";
+import { glassesRules } from "../field-glasses";
+import { callIndex, mapCallKey } from "../artillery-map";
 import { canOpenBuilding, buildChoices } from "./hold-view";
 import { isSniper, platePlacement } from "../loophole-plate";
 import { saveControls, keyLabel } from "../controls";
@@ -51,7 +51,7 @@ import {
 import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
 import { veterans } from "./soldier";
 import { chosenLoadout } from "./kit-choice";
-import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, glassesKind, setGlassesKind, glassesCall } from "./glasses";
+import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, pickGlassesCall, glassesCall } from "./glasses";
 import { inScope } from "./scope";
 import { openBuilding, holdOwnGun, pressValour, spendValourOn, strafeOrder, placeWork } from "./valour-hold";
 import { intro, skipIntro } from "./intro";
@@ -215,7 +215,11 @@ window.addEventListener("keydown", (e) => {
   if (isKey("sprint", e.code) && !inScope) sprintInput.press(e.repeat, settings.toggleSprint);
   if (isKey("crouch", e.code) && game.localPlayer.hp > 0) crouchInput.press(e.repeat);
   if (isKey("prone", e.code) && game.localPlayer.hp > 0) crouchInput.pressProne(e.repeat);
-  if (isKey("tactical", e.code) && !e.repeat && game.localPlayer.mountedGun === undefined) {
+  // Where there are no guns to call, and at the drill stations that teach the
+  // map, the glasses key opens the map as well.
+  const noGuns =
+    isKey("glasses", e.code) && ((!game.artillery.enabled && !game.map.night) || (!!training && !training.free && !training.basic));
+  if ((isKey("tactical", e.code) || noGuns) && !e.repeat && game.localPlayer.mountedGun === undefined) {
     buttons.fire =
       buttons.aim =
       buttons.grenade =
@@ -252,19 +256,21 @@ window.addEventListener("keydown", (e) => {
           false;
       tacticalMap.close();
       setGlasses(true);
-      if (!glassesCalls(game.map).includes(glassesKind)) setGlassesKind("shell");
     }
     return;
   }
-  if (tacticalMap.open && e.code === mapCallKey && !e.repeat) tacticalMap.toggleMode();
+  if (tacticalMap.open && !e.repeat) {
+    if (e.code === mapCallKey) tacticalMap.toggleMode();
+    else if (callIndex(e.code) >= 0) tacticalMap.pick(callIndex(e.code));
+  }
   // The mask works with the map open too: gas does not wait.
   if (isKey("mask", e.code) && !e.repeat && game.localPlayer.hp > 0) buttons.pendingMask = true;
   if (tacticalMap.open && !isKey("reload", e.code)) return;
   if (glasses) {
-    // Through the glasses F steps through what can be called; a weapon key lowers them.
-    if (e.code === mapCallKey && !e.repeat) {
-      const calls = glassesCalls(game.map);
-      setGlassesKind(calls[(calls.indexOf(glassesKind) + 1) % calls.length]);
+    // Through the glasses the number keys choose what to call; reloading or
+    // drawing the other weapon by another key lowers them.
+    if (e.code === mapCallKey || callIndex(e.code) >= 0) {
+      if (!e.repeat) pickGlassesCall(e.code === mapCallKey ? undefined : callIndex(e.code));
       return;
     }
     if (isKey("primary", e.code) || isKey("sidearm", e.code) || isKey("reload", e.code)) lowerGlasses();
@@ -368,7 +374,8 @@ window.addEventListener("mousedown", (e) => {
   if (started && intro && e.target === renderer.canvas && skipIntro()) return;
   if (glasses) {
     buttons.fire = buttons.aim = false;
-    if (e.button === 0 || e.button === 2) glassesCall(e.button === 0);
+    if (e.button === 0) glassesCall();
+    if (e.button === 2) lowerGlasses();
     return;
   }
   if (tacticalMap.open) {

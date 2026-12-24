@@ -348,7 +348,7 @@ it("rejects malformed moves and keeps actor IDs and bot actions out of the wire 
 it("passes the tactical map's calls, the gas mask, tank driving and a kit change, and rejects bad ones", () => {
   const command = {
     ...idle(),
-    artillery: { x: 12.5, z: -4, area: true, shell: "shrapnel" },
+    artillery: { x: 12.5, z: -4, area: true, shell: "smoke" },
     flare: { x: 1, z: 2 },
     gasStrike: { x: -3, z: 9 },
     gasMask: true,

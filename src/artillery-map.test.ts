@@ -14,6 +14,7 @@ vi.mock(import("./tactical-terrain"), async (importOriginal) => ({
 class Element {
   children: Element[] = [];
   attributes = new Map<string, string>();
+  dataset: Record<string, string> = {};
   style: Record<string, unknown> = { setProperty: vi.fn() };
   classList = { add() {}, remove() {}, toggle() {} };
   constructor(
@@ -47,7 +48,9 @@ it.each([villageMap])("draws $id streets as unfilled strokes over the terrain", 
     "--tactical-aspect",
     String((map.playArea ?? map).width / (map.playArea ?? map).depth),
   );
-  const svg = ui.children[0].children.find((e) => e.tagName === "div")!.children.find((e) => e.tagName === "svg")!;
+  const svg = ui.children[0].children
+    .find((e) => (e as { className?: string }).className === "tactical-grid")!
+    .children.find((e) => e.tagName === "svg")!;
   const roads = svg.children.filter((e) => e.attributes.get("stroke") === "#b1a587");
   expect(roads).toHaveLength(map.streets!.length);
   for (const road of roads) {

@@ -36,7 +36,14 @@ import { missionClock, missionLabels, missionPrompt, missionStrip } from "./miss
 import { plateBar } from "./iron-view";
 import { valourMeter, type ValourView } from "./valour-view";
 import type { ArtilleryMap } from "../artillery-map";
-import { type ArtilleryReadyWatch, artilleryReadiness, readyBanner, strikeBanner, type ArtilleryBanner } from "../artillery-prompt";
+import {
+  type ArtilleryReadyWatch,
+  artilleryReadiness,
+  dangerBanner,
+  readyBanner,
+  strikeBanner,
+  type ArtilleryBanner,
+} from "../artillery-prompt";
 import type { Minimap } from "../minimap";
 import type { BotDebugView } from "../bot-debug";
 import { frontLineAmmoShown, frontLineFlagShown } from "../hud-preset";
@@ -378,7 +385,7 @@ export function hud(host: HudHost, now: number) {
   const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);
   staged.ammo += `<small>${keyLabel(host.settings.bindings.whistle)} · CALL A CHARGE${whistleIn ? ` · ${whistleIn}s` : ""}</small>`;
   const battery = artilleryReadiness(host.game, p);
-  staged.ammo += `<small${battery.ready ? ' class="artillery-ready"' : ""}>${keyLabel(host.settings.bindings.tactical)} · ${
+  staged.ammo += `<small${battery.ready ? ' class="artillery-ready"' : ""}>${keyLabel(host.settings.bindings[host.game.map.artillery === false ? "tactical" : "glasses"])} · ${
     host.game.map.artillery === false
       ? "MAP"
       : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${gunsHeld ? "NOT READY" : readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
@@ -389,7 +396,8 @@ export function hud(host: HudHost, now: number) {
   host.showArtilleryBanner(
     !playing || host.tacticalMap.open || p.hp <= 0
       ? null
-      : (strikeBanner(host.game, p) ??
+      : (dangerBanner(host.game, p, keyLabel(host.settings.bindings.prone)) ??
+          strikeBanner(host.game, p) ??
           (now < host.artilleryWatch.until
             ? readyBanner(keyLabel(host.settings.bindings.glasses))
             : host.valourView.banner(host.game, p, keyLabel(host.settings.bindings.valour), now))),

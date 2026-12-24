@@ -107,8 +107,9 @@ export const setNextChargeBreath = (value: typeof nextChargeBreath) => (nextChar
 let shownBannerKey = "";
 export function showArtilleryBanner(banner: ArtilleryBanner | null) {
   const key = banner ? `${banner.tone}|${banner.title}|${banner.detail}` : "";
-  if (key === shownBannerKey) return;
   const box = el("artillery-banner");
+  if (banner?.bearing !== undefined) box.style.setProperty("--bearing", `${banner.bearing.toFixed(2)}rad`);
+  if (key === shownBannerKey) return;
   // Restart the entrance only when a new kind of banner goes up.
   const fresh = !shownBannerKey || shownBannerKey.split("|")[0] !== banner?.tone;
   shownBannerKey = key;

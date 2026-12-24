@@ -68,7 +68,6 @@ import { createAssaultState, advanceAssaults } from "./assault";
 import { createArtilleryState, requestArtillery, advanceArtillery, artilleryRules } from "./artillery";
 import { digOutMate, recoverShock, restrainBuried } from "./shell-shock";
 import { advanceZeroHour, createZeroHour, hastenZeroHour } from "./zero-hour";
-import { advanceFirePlans, requestFirePlan } from "./fire-plans";
 import { advanceOpeningShelling, createOpeningShelling } from "./opening-shelling";
 import { dist, testYard, supportHeight, type MapDefinition, trenchGround } from "./map";
 import {
@@ -1000,8 +999,7 @@ export class Game {
       if (c.melee && !p.meleeHeld) startMelee(this, p, c);
       p.meleeHeld = !!c.melee;
       const meleeSpeed = meleeMovement(this, p, c);
-      if (c.artillery?.plan) requestFirePlan(this, p, c.artillery.plan, c.artillery);
-      else if (c.artillery) requestArtillery(this, p, c.artillery);
+      if (c.artillery) requestArtillery(this, p, c.artillery);
       else if (c.gasStrike) requestGasStrike(this, p, c.gasStrike);
       if (c.flare) requestFlare(this, p, c.flare);
       this.lookStep(p, c);
@@ -1112,7 +1110,6 @@ export class Game {
     advanceBoundary(this);
     advanceGas(this, (p, n, source, team, weapon) => this.damage(p, n, source, team, { kind: "gas", weapon }));
     advanceZeroHour(this);
-    advanceFirePlans(this);
     advanceOpeningShelling(this);
     advanceArtillery(this);
     advanceFlares(this);

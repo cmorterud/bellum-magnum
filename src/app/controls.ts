@@ -98,7 +98,6 @@ export const tacticalMap = new ArtilleryMap(
   (target, kind) => {
     if (kind === "flare") buttons.pendingFlare = target;
     else if (kind === "gas") buttons.pendingGas = target;
-    else if (kind === "sos" || kind === "lift") buttons.pendingArtillery = { ...target, plan: kind };
     else buttons.pendingArtillery = kind === "shell" ? target : { ...target, shell: kind };
   },
   () => {

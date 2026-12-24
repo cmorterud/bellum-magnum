@@ -2,16 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import {
-  artilleryReach,
-  artilleryRules,
-  botArtilleryTarget,
-  layUncertainty,
-  observerPost,
-  rangingRules,
-  requestArtillery,
-  sidePosts,
-} from "./artillery";
+import { artilleryReach, artilleryRules, botArtilleryTarget, callRadius, observerPost, requestArtillery, sidePosts } from "./artillery";
 import { groundHeight, testYard, type MapDefinition } from "./map";
 import { observationPosts, opRules, postAt } from "./observation-posts";
 import { trenchMap } from "./trench-map";
@@ -68,7 +59,7 @@ describe("observation posts", () => {
     expect(observationPosts({ ...open, artillery: false }, "blue", open.spawn.blue, open.spawn.red)).toEqual([]);
   });
 
-  it("gives the observer at a post longer glasses and a tighter lay", () => {
+  it("gives the observer at a post longer glasses and a tighter circle", () => {
     const g = scene(),
       p = g.players[0],
       post = sidePosts(g, "blue")[0];
@@ -76,20 +67,21 @@ describe("observation posts", () => {
     expect(observerPost(g, p)).toBeUndefined();
     expect(artilleryReach(g, p, {})).toBe(artilleryRules.spotRange);
     const mark = { x: post.x + 100, z: 0 };
-    expect(layUncertainty(g, "blue", mark, !!observerPost(g, p))).toBe(rangingRules.error);
+    expect(callRadius(g, p, {})).toBe(artilleryRules.scatterRadius);
     stand(g, post);
     expect(observerPost(g, p)).toEqual(post);
     expect(artilleryReach(g, p, {})).toBe(opRules.spotRange);
-    expect(layUncertainty(g, "blue", mark, !!observerPost(g, p))).toBeCloseTo(rangingRules.error * opRules.lay);
-    // A map call is still the blind call, post or not.
-    expect(artilleryReach(g, p, { area: true })).toBe(artilleryRules.maxRange);
-    // Ranging rounds from the post land inside the post's smaller error.
+    expect(callRadius(g, p, {})).toBe(opRules.radius);
+    // A map call needs no sight of the ground, post or not.
+    expect(artilleryReach(g, p, { area: true })).toBe(artilleryRules.mapRange);
+    expect(callRadius(g, p, { area: true })).toBe(artilleryRules.mapRadius);
+    // Every shell called from the post lands inside its smaller circle.
     for (let seed = 1; seed <= 12; seed++) {
       const h = scene(seed);
       stand(h, post);
-      expect(requestArtillery(h, h.players[0], { ...mark, ranging: true })).toBe(true);
+      expect(requestArtillery(h, h.players[0], mark)).toBe(true);
       const m = h.artillery.missions[0];
-      expect(Math.hypot(m.impacts[0].x - mark.x, m.impacts[0].z - mark.z)).toBeLessThanOrEqual(rangingRules.error * opRules.lay + 0.01);
+      for (const at of m.impacts) expect(Math.hypot(at.x - mark.x, at.z - mark.z)).toBeLessThanOrEqual(opRules.radius + 0.01);
     }
     // Only on his own side's posts, and only on his feet.
     expect(postAt(sidePosts(g, "red"), p)).toBeUndefined();

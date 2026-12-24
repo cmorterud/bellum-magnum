@@ -134,7 +134,7 @@ it("keeps the firing-step battle active through a full eight-minute match", () =
         const source = damageSources.get(e.actor);
         if (source === -1) environmentalDeaths++;
         // Mortar bombs hurt both sides; a kill only scores against the enemy.
-        // A barrage shell (a bot's SOS box, src/fire-plans.ts) kills whoever
+        // A barrage shell (zero hour's box) kills whoever
         // it falls on and scores for no one.
         else if (e.report?.weapon === barrageExplosionProfile.label) environmentalDeaths++;
         else if (source !== undefined && source !== e.actor && game.players[source]?.team !== game.players[e.actor].team) creditedDeaths++;

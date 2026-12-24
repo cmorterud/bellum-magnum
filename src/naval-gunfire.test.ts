@@ -6,7 +6,7 @@ import { gallipoliShips, gallipoliTurrets } from "./backdrop";
 import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight } from "./map";
 import { deadGround, navalExplosionProfile, navalRules, shellProfileFor } from "./naval-gunfire";
-import { artilleryExplosionProfile } from "./destruction";
+import { artilleryExplosionProfile, calledShellProfile } from "./destruction";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
@@ -111,9 +111,9 @@ it("fires the warships flat and fast all the way to where each shell bursts", ()
 it("hits a quarter harder and wider than field artillery, for the fleet's side only", () => {
   expect(navalRules.power).toBe(1.25);
   expect(navalExplosionProfile.radius).toBeCloseTo(artilleryExplosionProfile.radius * 1.25, 6);
-  expect(navalExplosionProfile.damage).toBe(Math.round(artilleryExplosionProfile.damage * 1.25));
+  expect(navalExplosionProfile.damage).toBe(Math.round(calledShellProfile.damage * 1.25));
   expect(navalExplosionProfile.label).toBe("Naval gunfire");
   expect(shellProfileFor(gallipoliMap, "blue")).toBe(navalExplosionProfile);
-  expect(shellProfileFor(gallipoliMap, "red")).toBe(artilleryExplosionProfile);
-  expect(shellProfileFor(trenchMap, "blue")).toBe(artilleryExplosionProfile);
+  expect(shellProfileFor(gallipoliMap, "red")).toBe(calledShellProfile);
+  expect(shellProfileFor(trenchMap, "blue")).toBe(calledShellProfile);
 });
