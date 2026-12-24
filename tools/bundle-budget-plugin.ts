@@ -29,9 +29,9 @@ export const bundleBudgets = {
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads. */
   ownCodeKb: 1235,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
-   * and then the patrol car's and the slides', moved here out of every other
-   * battle's download (src/render/map-models.ts). */
-  laterKb: 150,
+   * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
+   * every other battle's download (src/render/map-models.ts). */
+  laterKb: 165,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

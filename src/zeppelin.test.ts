@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zeppelinMap, zeppelinLevels, hullRadius } from "./zeppelin-map";
+import { undersideLevel } from "./zeppelin-underside";
 import { hullSkin, skinOpening } from "./zeppelin-geometry";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
@@ -28,11 +29,11 @@ describe("Zeppelin layout", () => {
     expect(g.players.filter((p) => p.faction === "german")).toHaveLength(8);
     expect(g.flames.kits).toHaveLength(0);
     expect(g.sectors.map((s) => [s.id, s.name, s.y])).toEqual([
-      ["A", "Aft engines", keel],
+      ["A", "Stern car", undersideLevel],
       ["B", "Aft gun platform", top],
       ["C", "Bomb bay", keel],
       ["D", "Forward gun platform", top],
-      ["E", "Forward engines", keel],
+      ["E", "Control car", undersideLevel],
     ]);
     for (const p of g.players) {
       const area = zeppelinMap.sky!.spawnAreas[p.team];
@@ -52,14 +53,19 @@ describe("Zeppelin layout", () => {
     }
   });
 
-  it("is the same airship both ways round", () => {
+  it("is the same airship both ways round, but for the one catwalk under the keel", () => {
     const key = (b: { x: number; z: number; w: number; d: number; baseY?: number; h: number; walkable?: boolean }) =>
       [b.x, b.z, b.w, b.d, b.baseY ?? 0, b.h].map((v) => v.toFixed(3)).join(",") + (b.walkable ? "w" : "");
     const boxes = new Set(zeppelinMap.boxes.map(key));
-    expect(zeppelinMap.boxes.filter((b) => !boxes.has(key({ ...b, x: -b.x, z: -b.z })))).toEqual([]);
+    // The engine cars the catwalk's stairs come up into lose a wall to them.
+    const catwalk = (id: string) => id.includes("under-") || /^zep-(car-1-aft|bow-car-0-fore)$/.test(id);
+    expect(zeppelinMap.boxes.filter((b) => !catwalk(b.id!) && !boxes.has(key({ ...b, x: -b.x, z: -b.z }))).map((b) => b.id)).toEqual([]);
     const anchor = (p: Vec) => `${p.x.toFixed(3)},${p.z.toFixed(3)},${p.y!.toFixed(3)}`;
     const anchors = new Set(zeppelinMap.navigationPoints!.map(anchor));
-    expect(zeppelinMap.navigationPoints!.filter((p) => !anchors.has(anchor({ x: -p.x, z: -p.z, y: p.y })))).toEqual([]);
+    // The heads of the catwalk's two stairs, in the engine cars.
+    const stairTop = (p: Vec) => p.y === keel && p.z === 9.1;
+    const aboard = zeppelinMap.navigationPoints!.filter((p) => p.y! >= keel && !stairTop(p));
+    expect(aboard.filter((p) => !anchors.has(anchor({ x: -p.x, z: -p.z, y: p.y })))).toEqual([]);
     const flags = zeppelinMap.sectors;
     expect(flags[0].x).toBe(-flags[4].x);
     expect(flags[1].x).toBe(-flags[3].x);
@@ -77,12 +83,14 @@ describe("Zeppelin layout", () => {
   it("reaches every flag, level and engine car from both spawns, by routes of equal length", () => {
     prepareNavigation(zeppelinMap);
     const goals: [string, Vec][] = [
-      ["A", at(-30, 0, keel)],
+      ["A", at(-52.4, 0.4, undersideLevel)],
+      ["aft engine station", at(-30, 0, keel)],
       ["B", at(-18.5, 0, top)],
       ["B outboard", at(-19, 4.5, top)],
       ["C", at(0, 0, keel)],
       ["D", at(18.5, 0, top)],
-      ["E", at(30, 0, keel)],
+      ["forward engine station", at(30, 0, keel)],
+      ["E", at(52.4, -0.4, undersideLevel)],
       ["gallery", at(-45, -0.5, gallery)],
       ["A bridge", at(-30, 0, gallery)],
       ["B bridge", at(-5, 0, gallery)],
@@ -109,6 +117,10 @@ describe("Zeppelin layout", () => {
 
   it("counts a flag's capture from its floor, not from the bridge above it", () => {
     const g = match();
+    for (const s of g.sectors.filter((s) => s.y === undersideLevel)) {
+      expect(flagContains(g, { x: s.x - Math.sign(s.x), z: s.z, y: undersideLevel }, s)).toBe(true);
+      expect(flagContains(g, { x: s.x, z: s.z, y: keel }, s)).toBe(false);
+    }
     for (const s of g.sectors.filter((s) => s.y === keel)) {
       expect(flagContains(g, { x: s.x + 2, z: s.z + 0.5, y: keel }, s)).toBe(true);
       expect(flagContains(g, { x: s.x + 2, z: s.z, y: gallery }, s)).toBe(false);
@@ -143,6 +155,9 @@ describe("Zeppelin layout", () => {
     expect(open([-25.5, 1, hullRadius(-25.5) - 0.5])).toBe(true);
     expect(open([-55, 12, 3])).toBe(true);
     expect(open([-0.7, -2.2, 2.5])).toBe(true);
+    // And the stairs down to the slung cars.
+    expect(open([44, -1.5, -1])).toBe(true);
+    expect(open([-44, -1.5, 1])).toBe(true);
     expect(open([-40, layout.hull.axis + layout.hull.radius, 0])).toBe(false);
   });
 });

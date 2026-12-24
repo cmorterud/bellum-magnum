@@ -5,14 +5,36 @@ import { loadYardKit } from "./yard-kits";
 
 type RideKit = typeof import("./ride-kit");
 let rides: RideKit | undefined;
+type AirshipKit = typeof import("./zeppelin");
+let airship: AirshipKit | undefined;
+type FortKit = typeof import("./fort");
+let fort: FortKit | undefined;
 
 export async function loadMapModels(map: MapDefinition) {
   const wanted = !!map.motorcycles || !!map.slides;
-  await Promise.all([loadYardKit(map), wanted && import("./ride-kit").then((kit) => (rides = kit))]);
+  await Promise.all([
+    loadYardKit(map),
+    wanted && import("./ride-kit").then((kit) => (rides = kit)),
+    map.zeppelin && import("./zeppelin").then((kit) => (airship = kit)),
+    // The airship's walkways are clad with the fort's own surfaces.
+    (map.fort || map.zeppelin) && import("./fort").then((kit) => (fort = kit)),
+  ]);
 }
 
 /** The patrol car's, motorcycle's and timber slides' models. */
 export function rideKit(): RideKit {
   if (!rides) throw Error("loadMapModels comes before the battlefield");
   return rides;
+}
+
+/** The Zeppelin's skin, interior, raid and course. */
+export function airshipKit(): AirshipKit {
+  if (!airship) throw Error("loadMapModels comes before the battlefield");
+  return airship;
+}
+
+/** Fort Vaux's stone, yard and siege. */
+export function fortKit(): FortKit {
+  if (!fort) throw Error("loadMapModels comes before the battlefield");
+  return fort;
 }

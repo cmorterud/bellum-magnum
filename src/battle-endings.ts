@@ -1,6 +1,6 @@
 // How a historical battle ends (Mons proposal item 8, 2026-12-09): a short
 // closing passage on the end screen, the bugle call that ends the day, and
-// the battle honour written into the service record. Nimy only so far.
+// the battle honour written into the service record.
 import { factionFor, type FactionId } from "./loadouts";
 import type { Team } from "./sim-types";
 
@@ -10,7 +10,8 @@ export interface BattleEnding {
   honour: string;
   title: string;
   text: string;
-  call: BugleCall;
+  // None aboard an airship.
+  call?: BugleCall;
 }
 
 type Winner = Team | "draw" | null | undefined;
@@ -30,16 +31,34 @@ const endings: Record<string, (held: boolean) => Omit<BattleEnding, "honour">> =
           text: "The bridges are lost and the bugles sound the Retire. The Royal Fusiliers fall back through Nimy and the Mons streets, carrying their wounded. By nightfall the BEF is giving up the canal: the retreat from Mons has begun.",
           call: "retire",
         },
+  // 20 October 1917: L 49 came down almost whole in a field at Bourbonne-les-Bains.
+  zeppelin: (taken) =>
+    taken
+      ? {
+          title: "Down in a French field",
+          text: "The French have the wheel. The airship sinks through the clouds and settles in a field, almost whole. Farmers with shotguns are first to reach it.",
+        }
+      : {
+          title: "Home for Germany",
+          text: "The last boarders are gone. The crew turn the wheel for home, and the airship slips away above the clouds.",
+        },
 };
-const honours: Record<string, string> = { village: "Mons, 23 August 1914" };
+const honours: Record<string, string> = { village: "Mons, 23 August 1914", zeppelin: "Airship L 49, October 1917" };
 
-/** The battle's ending, or undefined on a battlefield without one. A draw counts as the line held. */
+const sides: Record<string, { army: FactionId; draw: boolean }> = {
+  village: { army: "british", draw: true },
+  // Nobody took her from the crew.
+  zeppelin: { army: "french", draw: false },
+};
+
+/** The battle's ending, or undefined on a battlefield without one. A draw counts for the side that only had to hold. */
 export function battleEnding(map: { id: string }, winner: Winner): BattleEnding | undefined {
   const ending = endings[map.id],
     honour = honours[map.id];
   if (!ending || !honour) return undefined;
-  const british: FactionId = "british";
-  const held = winner === "draw" || winner == null || factionFor(map, winner) === british;
+  // The army each ending is told for, and who has the day on a draw.
+  const { army, draw } = sides[map.id];
+  const held = winner === "draw" || winner == null ? draw : factionFor(map, winner) === army;
   return { honour, ...ending(held) };
 }
 

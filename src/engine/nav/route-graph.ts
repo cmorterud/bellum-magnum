@@ -59,6 +59,8 @@ export interface NavWorld {
   keepsNode?(y: number | undefined): boolean;
   /** An extra cost per edge, never negative (swimming), or undefined. */
   readonly edgeCost?: (u: Vec, v: Vec) => number;
+  /** Whether something passing lies across the straight way from `a` to `b` (a fire): the graph's own costs find the way round. */
+  barred?(a: Vec, b: Vec): boolean;
   /** For a match's copy of an authored world: the authored world, whose pristine graph it may share. */
   source?(): NavWorld | undefined;
   /** For an authored world: a private copy to build its pristine graph on. */
@@ -552,7 +554,8 @@ export function pathfind(
   // the search stops as soon as none can exist.
   limit = Infinity,
 ): Vec[] {
-  if (world.walk(a, b)) return [{ ...b }];
+  const straight = (to: Vec) => world.walk(a, to) && !world.barred?.(a, to);
+  if (straight(b)) return [{ ...b }];
   const available = deferred ? finishedGraph(world) : graph(world);
   if (!available) return [];
   const { nodes, edges } = available;
@@ -582,7 +585,7 @@ export function pathfind(
   // alone took up to 32,000 ground samples in one decision. The walker asks
   // again long before it gets that far. The first anchor is always tested,
   // however far the next lies: it may be behind the walker.
-  for (let first = true; route.length > 1 && (first || dist(a, route[1]) <= routeTrimReach) && world.walk(a, route[1]); first = false)
+  for (let first = true; route.length > 1 && (first || dist(a, route[1]) <= routeTrimReach) && straight(route[1]); first = false)
     route.shift();
   return route;
 }

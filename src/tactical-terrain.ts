@@ -123,12 +123,18 @@ export function drawTacticalTerrain(canvas: HTMLCanvasElement, map: MapDefinitio
       "#5e5b52",
     );
     fill(z.bombDoors, "#2c3149");
+    // What hangs under her, the two cars and the catwalk between them, as a dotted outline.
+    ctx.strokeStyle = "#2c3149";
+    ctx.lineWidth = 0.3;
+    ctx.setLineDash([0.9, 0.6]);
+    for (const r of [...z.slungCars, ...z.plan.under]) ctx.strokeRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
+    ctx.setLineDash([]);
     ctx.fillStyle = "#f0dfb4";
     ctx.font = "1.7px sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("STAIRS", -55, -4.5);
     ctx.fillText("STAIRS", 55, 6.5);
-    ctx.fillText("GALLERY ALONG THE MIDDLE · TOP WALK ABOVE", 0, -12);
+    ctx.fillText("GALLERY ALONG THE MIDDLE · TOP WALK ABOVE · CATWALK BELOW (DOTTED)", 0, -12);
     return;
   }
   if (map.fort) {

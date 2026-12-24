@@ -278,6 +278,7 @@ export interface Sector extends Vec {
   name?: string;
   id: string;
   home?: Team;
+  draw?: number;
   control: number;
   owner: Team | null;
   contested: boolean;

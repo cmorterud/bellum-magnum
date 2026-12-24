@@ -12,6 +12,7 @@ import { insideCrushZone, kitCrushZone, kitFall, type KitFall } from "./kit-fall
 import { angleDelta, semiAutoIntent, turnToward } from "./awareness";
 import { flagContains } from "./domination";
 import { objectiveOpen } from "./offensive";
+import { voyageCost } from "./airship-voyage";
 import { gasCost } from "./gas";
 import { maskedBotAim } from "./hip-fire";
 import type { Game } from "./simulation";
@@ -185,8 +186,8 @@ export function raiseDanger(g: Game, team: Team, at: Vec, amount: number) {
 // Extra A* cost: each metre through a dangerous cell costs more than open
 // ground. Distance stays a lower bound, so the search remains exact.
 export function dangerCost(g: Game, team: Team) {
-  // Gas is a danger every soldier can see, squad or not.
-  const gas = gasCost(g);
+  // Gas is a danger every soldier can see, squad or not; so is a burning gallery.
+  const gas = gasCost(g) ?? voyageCost(g);
   if (!squadFeatures.danger || !g.tactics?.danger[team].size) return gas;
   const danger = (a: Vec, b: Vec) => dist(a, b) * squadRules.dangerWeight * dangerAt(g, team, (a.x + b.x) / 2, (a.z + b.z) / 2);
   return gas ? (a: Vec, b: Vec) => danger(a, b) + gas(a, b) : danger;
@@ -388,7 +389,7 @@ function commandTeam(g: Game, team: Team) {
       (f.owned && !f.threatened ? 45 : 0) -
       (f.threatened ? 25 : 0) -
       (f.s.contested ? 15 : 0) -
-      (f.s.owner && !f.owned ? 10 + 15 * behind : 0) +
+      (f.s.owner && !f.owned ? 10 + 15 * behind + (f.s.draw ?? 0) : 0) +
       assigned[f.i] * 45 +
       // An attacker in an offensive goes for the flag it has seen fewer defenders on.
       (attacking ? contacts.filter((c) => dist(c, f.s) < 25).length * 12 : 0);

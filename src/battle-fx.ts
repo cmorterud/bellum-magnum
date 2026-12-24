@@ -1944,9 +1944,10 @@ export class BattleFxCore {
 
   // A burning airship far off (src/zeppelin-raid.ts): great sheets of flame
   // licking up off the hull and a pall of black smoke left hanging behind it
-  // as it falls. Call every frame per burning point; `heat` 0..1.
+  // as it falls. Call every frame per burning point; `heat` 0..1. `scale` makes
+  // the same fire one inside her.
   private skyCarry = new Map<number, { fire: number; smoke: number; n: number }>();
-  skyFire(id: number, at: V3, heat: number, dt: number) {
+  skyFire(id: number, at: V3, heat: number, dt: number, scale = 1) {
     dt = Math.min(0.1, Math.max(0, dt));
     let c = this.skyCarry.get(id);
     if (!c) this.skyCarry.set(id, (c = { fire: 0, smoke: 0, n: 0 }));
@@ -1956,14 +1957,14 @@ export class BattleFxCore {
     while (c.fire >= 1) {
       c.fire--;
       this.add("fire", {
-        x: at.x + (r() - 0.5) * 6,
-        y: at.y + (r() - 0.5) * 3,
-        z: at.z + (r() - 0.5) * 6,
-        vx: (r() - 0.5) * 3,
-        vy: 5 + r() * 6,
-        vz: (r() - 0.5) * 3,
-        size: 10 + r() * 12 * heat,
-        grow: 8,
+        x: at.x + (r() - 0.5) * 6 * scale,
+        y: at.y + (r() - 0.5) * 3 * scale,
+        z: at.z + (r() - 0.5) * 6 * scale,
+        vx: (r() - 0.5) * 3 * scale,
+        vy: (5 + r() * 6) * scale,
+        vz: (r() - 0.5) * 3 * scale,
+        size: (10 + r() * 12 * heat) * scale,
+        grow: 8 * scale,
         life: 0.7 + r() * 0.6,
         drag: 0.8,
         frame: flashFrames.blast[Math.floor(r() * flashFrames.blast.length)],
@@ -1981,14 +1982,14 @@ export class BattleFxCore {
       // also laid down opaque, so the fire reads at dusk from 200 m.
       if (c.n % 2)
         this.add("smoke", {
-          x: at.x + (r() - 0.5) * 5,
-          y: at.y + r() * 2,
-          z: at.z + (r() - 0.5) * 5,
-          vx: (r() - 0.5) * 2,
-          vy: 4 + r() * 5,
-          vz: (r() - 0.5) * 2,
-          size: 9 + r() * 10 * heat,
-          grow: 7,
+          x: at.x + (r() - 0.5) * 5 * scale,
+          y: at.y + r() * 2 * scale,
+          z: at.z + (r() - 0.5) * 5 * scale,
+          vx: (r() - 0.5) * 2 * scale,
+          vy: (4 + r() * 5) * scale,
+          vz: (r() - 0.5) * 2 * scale,
+          size: (9 + r() * 10 * heat) * scale,
+          grow: 7 * scale,
           life: 0.8 + r() * 0.5,
           drag: 0.8,
           frame: smokeFrames.puff[Math.floor(r() * 6)],
@@ -2008,14 +2009,14 @@ export class BattleFxCore {
       c.smoke--;
       const grey = 0.05 + r() * 0.06;
       this.add("smoke", {
-        x: at.x + (r() - 0.5) * 5,
-        y: at.y + 3,
-        z: at.z + (r() - 0.5) * 5,
-        vx: (r() - 0.5) * 2,
-        vy: 3 + r() * 2,
-        vz: (r() - 0.5) * 2,
-        size: 15,
-        grow: 12 + r() * 8,
+        x: at.x + (r() - 0.5) * 5 * scale,
+        y: at.y + 3 * scale,
+        z: at.z + (r() - 0.5) * 5 * scale,
+        vx: (r() - 0.5) * 2 * scale,
+        vy: (3 + r() * 2) * scale,
+        vz: (r() - 0.5) * 2 * scale,
+        size: 15 * scale,
+        grow: (12 + r() * 8) * scale,
         life: 24 + r() * 12,
         drag: 0.5,
         wind: 0.6,
