@@ -9,6 +9,7 @@ import { emplacementBotCommand } from "./bot-emplacement";
 import { respectTarget } from "./ai/engage";
 import { fieldGunBotCommand, fieldGunPost } from "./bot-field-gun";
 import { mortarBotCommand } from "./bot-mortar";
+import { garrisonPost } from "./bot-garrison";
 import { nestBotCommand } from "./bot-nest";
 import { observerBotCommand, observerGoal, observerUnroutable } from "./bot-observer";
 import { botSosCall, liftBotCommand } from "./fire-plans";
@@ -324,7 +325,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // Some attackers on the Nimy bank make for the swing bridge's gear.
   // Riflemen called up to crew a field gun walk to its seat.
   // One rifleman a side goes up to an observation post (src/bot-observer.ts).
-  const gunPost = (part ?? ctfRaid ?? hunt) ? undefined : fieldGunPost(g, p),
+  const gunPost = (part ?? ctfRaid ?? hunt) ? undefined : (fieldGunPost(g, p) ?? garrisonPost(g, p)),
     observer = (part ?? ctfRaid ?? hunt ?? gunPost) ? undefined : observerGoal(g, p);
   const raid = part?.goal ?? ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p);
   const station = raid ? undefined : firingPosition(g, p);

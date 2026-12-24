@@ -84,6 +84,26 @@ class Sheet {
       [top, top, top, top],
     );
   }
+  /** The face underneath a slab, where it can be seen from below. */
+  under(x0: number, x1: number, y: number, z0: number, z1: number, tint: string) {
+    const dim = linear(tint, 0.55);
+    this.quad(
+      [
+        [x0, y, z0],
+        [x1, y, z0],
+        [x1, y, z1],
+        [x0, y, z1],
+      ],
+      [0, -1, 0],
+      [
+        [x0 / tile, z0 / tile],
+        [x1 / tile, z0 / tile],
+        [x1 / tile, z1 / tile],
+        [x0 / tile, z1 / tile],
+      ],
+      [dim, dim, dim, dim],
+    );
+  }
 }
 
 export interface WallStyle {
@@ -93,6 +113,8 @@ export interface WallStyle {
   coping?: string;
   /** A flat, unbroken top (poured concrete, a quay's walk). */
   flat?: boolean;
+  /** Carried on something else and open below: a pillbox's roof and lintels. */
+  raised?: boolean;
 }
 
 /** A free-standing wall or pier, centred on x and z with its foot at y 0. */
@@ -126,8 +148,10 @@ export function wallMeshes(b: Pick<Box, "w" | "d" | "id">, h: number, style: Wal
       );
     }
     out.push(stones.mesh);
-  } else if (style.flat || h < 0.5) lay(wall, -length / 2, length / 2, 0, h, thick / 2, style.tint, 1, true);
-  else {
+  } else if (style.flat || h < 0.5) {
+    lay(wall, -length / 2, length / 2, 0, h, thick / 2, style.tint, 1, !style.raised);
+    if (style.raised) wall.under(-b.w / 2, b.w / 2, 0, -b.d / 2, b.d / 2, style.tint);
+  } else {
     // Courses knocked off unevenly, a brick's height at a time.
     const steps = Math.max(2, Math.round(length / 0.38)),
       course = 0.08;

@@ -18,6 +18,7 @@ const boxKeys: Record<keyof Box, 1> = {
   baseY: 1,
   walkable: 1,
   supports: 1,
+  founded: 1,
   architecture: 1,
   maxHp: 1,
   startHp: 1,
