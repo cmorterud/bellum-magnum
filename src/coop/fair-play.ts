@@ -324,6 +324,8 @@ export async function addressKey(address: string, room: string) {
   return [...bytes.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** A player as a vote or report names them: "J. Hartley (Player 5)", so that he can be found in the list. */
+export const seatName = (seat: number, name?: string) => (name ? `${name} (Player ${seat + 1})` : `Player ${seat + 1}`);
 /** The line a vote shows on every page. */
 export function voteLine(view: VoteView, name: string, keys = { yes: "F1", no: "F2" }) {
   const what = `${view.server ? "The battle asks: remove" : "Vote to remove"} ${name} · ${reportReasonLabels[view.reason]}`;

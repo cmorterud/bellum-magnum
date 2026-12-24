@@ -88,6 +88,7 @@
 .pause-invite [role="status"] { font-size: 13px; color: #9fd49a; }
 .pause-squad, .pause-players ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 :is(.pause-squad, .pause-players) li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 28px; padding: 9px 14px; background: #1a2a29; border-left: 3px solid #87bade; font-size: 14px; }
+.pause-name { color: #d9e2dc; }
 .pause-squad li { min-height: 40px; }
 .pause-squad li.out { border-left-color: #e98d7b; }
 .pause-players .red li { border-left-color: #ee8f7f; }

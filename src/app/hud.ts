@@ -767,7 +767,7 @@ export function deployOptions(host: HudHost, p: Soldier): DeployOption[] {
           : game.players.some((e) => e.team !== q.team && e.hp > 0 && Math.hypot(e.x - q.x, e.z - q.z) < squadSpawnRules.enemyClear)
             ? "in a fight"
             : "";
-    return [{ id: mateDeploy(q.id), label: `Player ${q.id + 1}${why ? ` (${why})` : ""}`, open: !why }];
+    return [{ id: mateDeploy(q.id), label: `${shownName(game, q)}${why ? ` (${why})` : ""}`, open: !why }];
   });
   return [
     { id: "", label: lanes.length ? "Any lane" : "Base", open: true },

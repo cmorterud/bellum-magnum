@@ -10,7 +10,7 @@ import { waveName } from "../hold-hud";
 import { holdLeft } from "../hold-line";
 import { battlefieldInfo } from "../battlefield-info";
 import { connectionText, linkQuality } from "../coop/hud";
-import { reportControlsHTML } from "../coop/fair-play";
+import { reportControlsHTML, seatName } from "../coop/fair-play";
 import { squadLeader, squadPlaces, squadSeats, type CoopMapId, type Presence } from "../coop/protocol";
 import { squadCode } from "../coop/squads";
 import { hudScales, keyLabel, lookSpeedRange, type ControlAction, type ControlSettings, type HudScale } from "../controls";
@@ -178,6 +178,8 @@ const pingHTML = (ping: number | null | undefined, connected: boolean) =>
 const tallyHTML = (p: Soldier) =>
   `<span class="pause-tally" title="Kills / assists / deaths">${p.kills} / ${p.assists ?? 0} / ${p.deaths}</span>`;
 
+const ownNameHTML = (p: Soldier) => (p.name ? `<span class="pause-name">${escape(p.name)}</span>` : "");
+
 /** The squad's places (four, or two in a two-seater): who is in, how they are doing, and the ones still open. */
 export function squadHTML(g: Game, mine: number, humans: readonly number[], link: Link) {
   const seated = squadSeats.map((seat) => humans.includes(seat)),
@@ -188,7 +190,7 @@ export function squadHTML(g: Game, mine: number, humans: readonly number[], link
       return `<li class="empty" data-open="${seat}"><b>Open place</b><small>A bot fights here until someone joins</small></li>`;
     const connected = seat === mine || !!link.connected[seat];
     const tags = [seat === mine ? "you" : "", seat === leader ? "squad leader" : "", p.team === g.players[mine]?.team ? "" : "other side"];
-    return `<li class="${seat === mine ? "you" : ""}${p.hp <= 0 || p.downed || !connected ? " out" : ""}" data-seat="${seat}"><b>Player ${seat + 1}</b>${tags
+    return `<li class="${seat === mine ? "you" : ""}${p.hp <= 0 || p.downed || !connected ? " out" : ""}" data-seat="${seat}"><b>Player ${seat + 1}</b>${ownNameHTML(p)}${tags
       .filter(Boolean)
       .map((tag) => `<span class="tag">${tag}</span>`)
       .join("")}<small>${p.loadout ? `${kitName(p.loadout)} · ` : ""}${playerState(p, connected)}</small>${tallyHTML(p)}${
@@ -205,8 +207,8 @@ export function playersHTML(g: Game, mine: number, humans: readonly number[], li
     const p = g.players[seat],
       connected = seat === mine || !!link.connected[seat];
     const tag = seat === mine ? "you" : p.team === own && playerSquad(seat) === playerSquad(mine) ? "your squad" : "";
-    return `<li data-seat="${seat}"${seat === mine ? ' class="you"' : ""}><b>Player ${seat + 1}</b>${tag ? `<span class="tag">${tag}</span>` : ""}${tallyHTML(p)}${
-      seat === mine ? "" : pingHTML(link.pings[seat], connected) + reportControlsHTML(seat, `Player ${seat + 1}`, reported.has(seat))
+    return `<li data-seat="${seat}"${seat === mine ? ' class="you"' : ""}><b>Player ${seat + 1}</b>${ownNameHTML(p)}${tag ? `<span class="tag">${tag}</span>` : ""}${tallyHTML(p)}${
+      seat === mine ? "" : pingHTML(link.pings[seat], connected) + reportControlsHTML(seat, seatName(seat, p.name), reported.has(seat))
     }</li>`;
   };
   const side = (team: Team) => {

@@ -6,9 +6,11 @@
 //
 // Players choose from generated names and never type one, so nothing anyone
 // else sees is free text and there is nothing to moderate.
-import type { FactionId } from "./loadouts";
+import { factionFor, type FactionId } from "./loadouts";
 import { newNameSeed } from "./name-seed";
 import { anzac, british, french, german, ottoman } from "./soldier-names";
+import type { Soldier } from "./sim-types";
+import type { Game } from "./simulation";
 
 export { isNameSeed, newNameSeed } from "./name-seed";
 
@@ -77,6 +79,25 @@ export function playerName(seed: number, faction: FactionId): PlayerName {
   const name = `${initials(faction)[initialIndex(seed)]}. ${surnameRows[row(seed)][language(faction)]}`;
   const numbered = faction === "british" || faction === "anzac" || faction === "trainingBlue";
   return numbered ? { name, number: String(1000 + numberPart(seed)) } : { name };
+}
+
+/** As much of the seed as the name itself needs: what a page tells an online room, without the regimental number. */
+export const nameOnly = (seed: number) => seed % (rows * 8);
+
+/**
+ * Writes an online player's name on his soldier, where every screen reads it.
+ * The names are few, so if another person here has the same one he takes his
+ * next initial.
+ */
+export function takeName(g: Pick<Game, "map" | "players" | "humanPlayerIds">, p: Soldier, seed: number) {
+  const faction = p.faction ?? factionFor(g.map, p.team);
+  const taken = new Set(g.humanPlayerIds.filter((id) => id !== p.id).map((id) => g.players[id]?.name));
+  for (let i = 0; i < 8; i++) {
+    const { name } = playerName(seed + i * rows, faction);
+    if (taken.has(name)) continue;
+    p.name = name;
+    return;
+  }
 }
 
 /** One line: "4127 J. Hartley", or the name alone where the army used no number. */
