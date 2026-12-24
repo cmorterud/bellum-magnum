@@ -57,6 +57,8 @@ Where each lane of an attack advances on its own (`src/offensive-lanes.ts`), the
 
 On a map with covered ways (`MapDefinition.coveredWays`), one squad in four of an offensive's attackers goes round whole: into the way where it is nearest, along it past the flag, and out at the defenders' side or rear. A way more than 1.8 times the straight walk (and 30 m) is left alone (`coveredRules` in `src/ai/section.ts`).
 
+Where an offensive has `waves` set (`OffensivePlan.waves`, Verdun so far), its attackers go over together instead of coming on one by one as they return (`src/ai/wave.ts`). At the end of each plan the commander gathers every man farther from the main effort's flag than a line 38 to 58 m short of it, on the nearest ground the flag can't see. They wait there, low, in three ranks. When two in five of the side's living men are on the line, or the first has waited 22 seconds and at least six are there, the whistles blow (event `wave`) and the line runs for the flag, fighting only what is within 9 m until it is 15 m from it. Machine guns, squads in a covered way, men in a player's section and men already near the flag are left out, and no wave forms while a storm gathers. On Verdun at 40 a side, 15 or more men running together went from about once in three minutes to more than once a minute, and Germany won 12 of 36 bot matches: 3 at recruit, 5 at regular and 4 at veteran, against 12, 3 and 5 before (seeds 1 to 12, 2026-12-24).
+
 Where an offensive has `ambush` set, one defender in three of a lane whose flag has just fallen leaves the squad's orders for a while and waits by the way to the next flag (`src/ambush.ts`).
 
 ## What a level changes in the hive

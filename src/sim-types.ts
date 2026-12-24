@@ -458,6 +458,7 @@ export type Event = { id: number; tick: number } & (
     }
   | { type: "smokeEnd"; cloud: number }
   | { type: "suppression"; actor: number; source: number; level: number }
+  | { type: "wave"; team: Team; flag: number; men: number[]; at: V3[] }
   | { type: "morale"; actor: number; state: import("./ai/morale").MoraleState; nerve: number }
   | {
       type: "combatReaction";
