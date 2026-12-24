@@ -14,7 +14,8 @@ import { displayRates, snapRefresh } from "./render/dynamic-resolution";
 //   screen is never held to 30, so there this changes nothing.
 // - It takes one fewer after a few windows of frames on time, when the page's
 //   own work would fit. Past the starting rate it does so only at full
-//   resolution. A step that did not hold is barred for a while, longer each time.
+//   resolution. A step that did not hold is barred for a while, longer each time
+//   until one holds.
 
 export const pacingRules = {
   goalFps: 60,
@@ -28,10 +29,16 @@ export const pacingRules = {
   roughWindows: 2,
   // Steady windows before it tries a faster pace.
   steadyWindows: 3,
-  // The page's work (90th percentile) must fit this share of a faster pace.
+  // The page's work (90th percentile) must fit this share of a pace faster than
+  // the starting one, and of the starting pace on the way back to it. An M3 at
+  // 72 fps with work at 0.96 of its pace had 4 late frames in a hundred
+  // (2026-12-24). At 0.8 it could never have come back to that pace from 48.
   workShare: 0.8,
+  returnShare: 0.95,
   barMs: 8000,
   maxBarMs: 240000,
+  // A faster pace that lasted this long did hold: the next bar is a short one.
+  heldMs: 30000,
   // Windows of longer refreshes before a slower display is believed.
   slowerDisplayWindows: 3,
 };
@@ -90,6 +97,7 @@ export class FramePacer {
   private rough = 0;
   private barredUntil = 0;
   private barMs: number;
+  private wentUp = 0;
   constructor(private rules = pacingRules) {
     this.barMs = rules.barMs;
   }
@@ -140,6 +148,7 @@ export class FramePacer {
       if (this.every >= this.slowest || (this.every >= this.goal && room.less)) return;
       this.every++;
       this.rough = 0;
+      if (now - this.wentUp > this.rules.heldMs) this.barMs = this.rules.barMs;
       this.barredUntil = now + this.barMs;
       this.barMs = Math.min(this.rules.maxBarMs, this.barMs * 2);
       return;
@@ -152,9 +161,11 @@ export class FramePacer {
     this.steady++;
     const faster = this.every - 1;
     if (this.steady < this.rules.steadyWindows || faster < 1 || now < this.barredUntil) return;
-    if (heavy > faster * this.refresh * this.rules.workShare) return;
+    const share = faster < this.goal ? this.rules.workShare : this.rules.returnShare;
+    if (heavy > faster * this.refresh * share) return;
     if (faster < this.goal && room.more) return;
     this.every = faster;
+    this.wentUp = now;
     this.steady = 0;
   }
   private learn(gap: number) {
