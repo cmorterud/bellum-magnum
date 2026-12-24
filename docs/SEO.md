@@ -2,14 +2,19 @@
 
 - Page names, addresses, the description and structured data come from `tools/site.mjs`;
   `tools/seo-plugin.mjs` fills `{{site.*}}` placeholders and the `<!--seo:head-->` slot in
-  `index.html` and `armory/index.html` at build time. A rebrand: set `BRAND_NAME` and
+  every page at build time. A rebrand: set `BRAND_NAME` and
   `SITE_URL` for the build and for `npm run brand`.
 - `index.html` carries a plain "about" article (h1, battlefields, weapons, requirements) that
   search engines read without running the game. The landing briefing shows the same text,
   folded, as its last section (`src/about-game.ts`). A new battlefield belongs in it
   (`src/about-game.test.ts` checks).
+- The map guide and the Armory draw themselves with scripts, so `map-guide/index.html` and
+  `armory/index.html` also carry plain text naming every battlefield and weapon
+  (`src/page-text.test.ts` checks). Page titles start with what people search for ("WW1
+  co-op shooter"), not the game's name; `src/site/site.ts` repeats them for page changes
+  without a load.
 - Builds under `/pr-preview/` say `noindex`, so only the production site is listed.
-- The build writes `sitemap.xml` (both pages, build date as `lastmod`), and `robots.txt` points to it.
+- The build writes `sitemap.xml` (every page, build date as `lastmod`), and `robots.txt` points to it.
 
 ## By hand (site owner)
 

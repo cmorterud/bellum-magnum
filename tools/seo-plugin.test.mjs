@@ -69,6 +69,16 @@ test("every page template uses only known placeholders and the head slot", async
   }
 });
 
+test("the website keeps each page's own title when it changes page without a load", async () => {
+  const source = await readFile("src/site/site.ts", "utf8");
+  for (const path of ["index.html", "co-op/index.html", "missions/index.html", "pvp/index.html"]) {
+    const title = fillTemplate((await readFile(path, "utf8")).match(/<title>([^<]+)<\/title>/)[1], site);
+    assert.ok(title.length <= 60, title);
+    assert.match(title, /WW1/);
+    assert.ok(source.includes(`"${title}"`), title);
+  }
+});
+
 test("robots.txt keeps previews out and points at the sitemap", () => {
   assert.equal(robots(site), "User-agent: *\nDisallow: /pr-preview/\n\nSitemap: https://bellummagnum.com/sitemap.xml\n");
 });

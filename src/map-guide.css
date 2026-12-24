@@ -86,3 +86,6 @@ td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mg-copy { float: right; min-height: 36px; margin-bottom: 6px; }
 ol { padding-left: 22px; }
 ol li { margin-bottom: 6px; }
+/* Room for the viewer while the script loads, so the text below doesn't jump. */
+#mg-app:empty { min-height: 100vh; }
+.mg-battles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px 32px; }

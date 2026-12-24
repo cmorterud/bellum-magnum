@@ -53,7 +53,8 @@ type Heat = {
   >;
 };
 
-const root = document.getElementById("map-guide")!;
+// The heading and the battles' text are in map-guide/index.html, readable without scripts.
+const root = document.getElementById("mg-app")!;
 showBuildVersion();
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -93,12 +94,6 @@ function pictureFor(ground: string) {
 const anyPicture = (id: string) => (overheads.get(id)?.images.length ? overheads.get(id)! : undefined);
 
 root.innerHTML = `
-<header class="mg-head">
-  <a class="back" href="${publicAsset("")}">← Back to the game</a>
-  <h1>Map guide</h1>
-  <p>Every battlefield seen from straight above, with its flags, phases, spawns and capture the flag points drawn from the game's own map data. Below the maps: the rules a new map follows, the numbers to design around, and how a map is written and added in the code.</p>
-  <nav class="mg-nav" aria-label="Sections"><a href="#maps">Maps</a><a href="#compare">All maps compared</a><a href="#rules">Design rules</a><a href="#numbers">Numbers</a><a href="#code">How a map is built</a><a href="${publicAsset("map-editor/")}">Map editor ↗</a></nav>
-</header>
 <section id="maps">
   <div class="mg-tabs" id="mg-tabs" role="toolbar" aria-label="Choose a map">${battlefields.map((m) => `<button type="button" data-id="${m.id}" aria-pressed="false"><img src="${publicAsset(`previews/${m.id}.jpg`)}" alt="" width="128" height="72" loading="lazy"><span>${esc(m.name)}</span></button>`).join("")}</div>
   <div class="mg-viewer">

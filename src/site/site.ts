@@ -41,10 +41,10 @@ export interface Site {
 
 const base = import.meta.env.BASE_URL;
 const titles: Record<SitePage, string> = {
-  home: "Bellum Magnum: WW1 trench shooter in your browser",
-  "co-op": "Co-op for up to four players · Bellum Magnum",
-  missions: "Co-op missions for one to four players · Bellum Magnum",
-  pvp: "PvP multiplayer for up to 32 players · Bellum Magnum",
+  home: "Bellum Magnum: free WW1 shooter in your browser",
+  "co-op": "WW1 co-op shooter for up to 4 players · Bellum Magnum",
+  missions: "WW1 co-op missions for 1 to 4 players · Bellum Magnum",
+  pvp: "WW1 multiplayer shooter for 32 players · Bellum Magnum",
 };
 const pages: Record<SitePage, (site: Site) => Page> = { home: homePage, "co-op": coopPage, missions: missionsPage, pvp: pvpPage };
 
