@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+// A page opened in the seconds after a deploy can name a file that Cloudflare doesn't have everywhere yet. Wait for it, then load again.
+(() => {
+  const failed = (event) => {
+    const { nodeName, src, href } = event.target;
+    const tries = history.state?.bootRetry ?? 0;
+    if (!/^(SCRIPT|LINK)$/.test(nodeName) || !(src || href)?.includes("/assets/") || tries > 2) return;
+    removeEventListener("error", failed, true);
+    const giveUp = Date.now() + 60000;
+    const look = async () => {
+      const files = [...document.querySelectorAll("script[src],link[rel=modulepreload],link[rel=stylesheet]")]
+        .map((e) => e.src || e.href)
+        .filter((url) => url.includes("/assets/"));
+      const there = await Promise.all(
+        files.map((url) =>
+          fetch(url, { cache: "reload" }).then(
+            (r) => r.ok,
+            () => false,
+          ),
+        ),
+      );
+      if (there.every(Boolean)) {
+        history.replaceState({ ...history.state, bootRetry: tries + 1 }, "");
+        location.reload();
+      } else if (Date.now() < giveUp) setTimeout(look, 2000);
+    };
+    setTimeout(look, 1000);
+  };
+  addEventListener("error", failed, true);
+  // Later on, a file that fails is the game's to handle: never reload a battle.
+  addEventListener("load", () => removeEventListener("error", failed, true));
+})();
+</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Battle of Ypres 1917: free WW1 browser game · Bellum Magnum</title>
+    <meta name="description" content="Passchendaele's August 1917 fighting for the pillboxes east of Ypres: what happened, and how to play it in a free First World War shooter in your browser." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://bellummagnum.com/battles/ypres/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Bellum Magnum" />
+    <meta property="og:title" content="The Third Battle of Ypres, August 1917" />
+    <meta property="og:description" content="Passchendaele's August 1917 fighting for the pillboxes east of Ypres: what happened, and how to play it in a free First World War shooter in your browser." />
+    <meta property="og:url" content="https://bellummagnum.com/battles/ypres/" />
+    <meta property="og:image" content="https://bellummagnum.com/previews/trenches.jpg" />
+    <meta property="og:image:alt" content="A British soldier in a trench cloak looks across flooded shell holes at Ypres, in the rain" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#202c2c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="stylesheet" crossorigin href="/assets/engineering-BuWgY3LH.css">
+    <link rel="stylesheet" crossorigin href="/assets/battles-BRJrwmJa.css">
+  </head>
+  <body>
+    <main>
+      <a class="back" href="../../">← Bellum Magnum</a>
+      <article>
+        <h1>The Third Battle of Ypres, August 1917</h1>
+        <p class="lede">The Third Battle of Ypres is remembered by the name of the village where it ended: Passchendaele. This map is the August fighting, when rain, mud and concrete pillboxes stopped one British attack after another. You can play it here in your browser for free.</p>
+        <p class="play"><a class="play-button" href="../../?map=trenches">Play Ypres</a> <span>Free. No download, no sign-in. Needs a computer.</span></p>
+        <figure>
+          <img src="/covers/trenches.webp" width="1920" height="1080" alt="A British soldier in a trench cloak looks across flooded shell holes at Ypres, in the rain" />
+          <figcaption>Ypres in the game.</figcaption>
+        </figure>
+
+        <h2>What happened</h2>
+        <p>The battle began on 31 July 1917, and heavy rain began with it. Shellfire had torn up the fields around Ypres, and the rain turned them into deep mud. The fighting went on until 10 November. The Imperial War Museum puts the losses at over 250,000 for the Allies and around 200,000 for Germany.</p>
+        <p>The German army held this ground from concrete pillboxes, many of them built into ruined farms. British soldiers knew them by names such as Potsdam, Vampir, Borry Farm and Beck House.</p>
+        <p>On 22 August, at 4:45 in the morning, men of the 15th (Scottish) Division attacked Potsdam, Vampir and Borry Farm. The attack failed.</p>
+        <p>The farms fell four weeks later. On 20 September the South African Brigade went forward behind a creeping barrage and took Beck House, Borry Farm and Vampir. The pillboxes at Potsdam held out until they were attacked from three sides.</p>
+
+        <h2>How it plays</h2>
+        <p>Britain attacks and Germany defends. The attack has three stages, and every flag in one must fall before the next opens:</p>
+        <ol>
+          <li><b>Potsdam</b> and <b>Vampir</b>, in the German front line</li>
+          <li><b>Beck House</b> and <b>Borry Farm</b>, the pillboxes behind it</li>
+          <li><b>Frezenberg</b>, on the ridge</li>
+        </ol>
+        <p>The flooded Hanebeek stream runs across the middle. Cross by the duckboards, where everyone is looking, or wade between the shell holes. Smoke helps, and so does the one British tank. Two minutes after the whistle a mine goes up in no man's land.</p>
+        <p>You can also fight over this ground after dark, on <a href="../../?map=night-raid">Ypres at night</a>.</p>
+        <p>Play it alone with bots on both sides, with up to three friends in <a href="../../co-op/">co-op</a>, or against other players in <a href="../../pvp/">PvP</a>.</p>
+        <figure>
+          <img src="/map-guide/overheads/trenches.jpg" width="1283" height="900" loading="lazy" alt="The Ypres map from above, with the trenches of both sides and the flooded valley between" />
+          <figcaption>The whole battlefield from above. The <a href="../../map-guide/#trenches">map guide</a> marks every flag and spawn.</figcaption>
+        </figure>
+
+        <h2>What is real and what is not</h2>
+        <ul>
+          <li><b>True to 1917:</b> the rain and mud, the names of the strongpoints, and the creeping barrage.</li>
+          <li><b>Changed for the game:</b> the order of the ground. In September the British attacked from Frezenberg ridge, but here it is the last thing they take. The mine is our addition.</li>
+        </ul>
+        <p class="play"><a class="play-button" href="../../?map=trenches">Play Ypres</a></p>
+
+        <h2>Sources</h2>
+        <ul class="sources">
+          <li><a href="https://www.iwm.org.uk/history/what-you-need-to-know-about-the-third-battle-of-ypres-passchendaele" rel="noopener">The Third Battle of Ypres, Imperial War Museums</a></li>
+          <li><a href="https://military-history.fandom.com/wiki/Action_of_22_August_1917" rel="noopener">Action of 22 August 1917, Military Wiki</a></li>
+          <li><a href="https://www.samilitaryhistory.org/jnl2/vol196ab.html" rel="noopener">The South African Brigade in 1917, South African Military History Society</a></li>
+          <li><a href="https://en.wikipedia.org/wiki/Battle_of_the_Menin_Road_Ridge" rel="noopener">Battle of the Menin Road Ridge, Wikipedia</a></li>
+        </ul>
+
+        <footer>
+          <p>More battles: <a href="../verdun/">Verdun</a> · <a href="../gallipoli/">Gallipoli</a> · <a href="../spring-offensive/">Spring Offensive</a>. See also <a href="../../armory/">every weapon</a> in the game.</p>
+        </footer>
+      </article>
+    </main>
+  </body>
+</html>

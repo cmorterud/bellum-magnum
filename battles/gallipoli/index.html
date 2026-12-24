@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+// A page opened in the seconds after a deploy can name a file that Cloudflare doesn't have everywhere yet. Wait for it, then load again.
+(() => {
+  const failed = (event) => {
+    const { nodeName, src, href } = event.target;
+    const tries = history.state?.bootRetry ?? 0;
+    if (!/^(SCRIPT|LINK)$/.test(nodeName) || !(src || href)?.includes("/assets/") || tries > 2) return;
+    removeEventListener("error", failed, true);
+    const giveUp = Date.now() + 60000;
+    const look = async () => {
+      const files = [...document.querySelectorAll("script[src],link[rel=modulepreload],link[rel=stylesheet]")]
+        .map((e) => e.src || e.href)
+        .filter((url) => url.includes("/assets/"));
+      const there = await Promise.all(
+        files.map((url) =>
+          fetch(url, { cache: "reload" }).then(
+            (r) => r.ok,
+            () => false,
+          ),
+        ),
+      );
+      if (there.every(Boolean)) {
+        history.replaceState({ ...history.state, bootRetry: tries + 1 }, "");
+        location.reload();
+      } else if (Date.now() < giveUp) setTimeout(look, 2000);
+    };
+    setTimeout(look, 1000);
+  };
+  addEventListener("error", failed, true);
+  // Later on, a file that fails is the game's to handle: never reload a battle.
+  addEventListener("load", () => removeEventListener("error", failed, true));
+})();
+</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gallipoli 1915: free WW1 browser game · Bellum Magnum</title>
+    <meta name="description" content="Lone Pine, the Nek and Chunuk Bair in August 1915: what happened at Gallipoli, and how to play it in a free First World War shooter in your browser." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://bellummagnum.com/battles/gallipoli/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Bellum Magnum" />
+    <meta property="og:title" content="Gallipoli, the August Offensive of 1915" />
+    <meta property="og:description" content="Lone Pine, the Nek and Chunuk Bair in August 1915: what happened at Gallipoli, and how to play it in a free First World War shooter in your browser." />
+    <meta property="og:url" content="https://bellummagnum.com/battles/gallipoli/" />
+    <meta property="og:image" content="https://bellummagnum.com/previews/gallipoli.jpg" />
+    <meta property="og:image:alt" content="A soldier on the summit above the sea at Gallipoli, with warships offshore" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#202c2c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="stylesheet" crossorigin href="/assets/engineering-BuWgY3LH.css">
+    <link rel="stylesheet" crossorigin href="/assets/battles-BRJrwmJa.css">
+  </head>
+  <body>
+    <main>
+      <a class="back" href="../../">← Bellum Magnum</a>
+      <article>
+        <h1>Gallipoli, the August Offensive of 1915</h1>
+        <p class="lede">In August 1915 the Allies made their last big attempt to break out of the beachhead at Anzac. Lone Pine, the Nek and Chunuk Bair were all fought over within a few days. You can play it here in your browser, as ANZAC or Ottoman, for free.</p>
+        <p class="play"><a class="play-button" href="../../?map=gallipoli">Play Gallipoli</a> <span>Free. No download, no sign-in. Needs a computer.</span></p>
+        <figure>
+          <img src="/covers/gallipoli.webp" width="1920" height="1080" alt="A soldier on the summit above the sea at Gallipoli, with warships offshore" />
+          <figcaption>Gallipoli in the game.</figcaption>
+        </figure>
+
+        <h2>What happened</h2>
+        <p>Allied troops had landed on the Gallipoli peninsula in April 1915 and been held close to the beaches ever since. The August offensive was meant to take the high ground above them.</p>
+        <h3>Lone Pine, 6 to 10 August</h3>
+        <p>Australian infantry attacked here on the afternoon of 6 August to draw Ottoman troops away from the main attack. They took the trenches and held them. The Australian War Memorial counts 2,277 Australian casualties; Ottoman losses are put at over 5,000.</p>
+        <h3>The Nek, 7 August</h3>
+        <p>Early the next morning, dismounted Australian light horsemen charged across a narrow saddle in four waves, one after another. They gained nothing. Well over half of the 600 or so men who attacked were killed or wounded.</p>
+        <h3>Chunuk Bair, 8 to 10 August</h3>
+        <p>New Zealand's Wellington Battalion reached the summit before dawn on 8 August and held it all day. When it was relieved that evening, 70 of its 760 men were still standing. Its commander, William Malone, was among the dead. At dawn on 10 August an Ottoman counter-attack led by Mustafa Kemal, later the first president of Turkey, took the summit back.</p>
+        <p>The offensive had failed. In December the Allies began to leave the peninsula.</p>
+
+        <h2>How it plays</h2>
+        <p>ANZAC attacks from the beach and the Ottoman army defends the heights. The attack has five stages, and every flag in one must fall before the next opens:</p>
+        <ol>
+          <li><b>Table Top</b> and <b>Owen's Gully</b>, the foothills</li>
+          <li><b>Quinn's Post</b> and <b>Lone Pine</b></li>
+          <li><b>The Nek</b> and <b>Baby 700</b></li>
+          <li><b>Scrubby Knoll</b>, with the Ottoman headquarters</li>
+          <li><b>Chunuk Bair</b>, the summit</li>
+        </ol>
+        <p>The cliffs are too steep to climb, so the way up is through the gullies. ANZAC's artillery is the guns of two warships offshore. A marksman can carry a periscope rifle, which fires over a parapet while your head stays below it.</p>
+        <p>Play it alone with bots on both sides, with up to three friends in <a href="../../co-op/">co-op</a>, or against other players in <a href="../../pvp/">PvP</a>.</p>
+        <figure>
+          <img src="/map-guide/overheads/gallipoli.jpg" width="1161" height="900" loading="lazy" alt="The Gallipoli map from above, with the beach in the west and the ridges in the east" />
+          <figcaption>The whole battlefield from above. The <a href="../../map-guide/#gallipoli">map guide</a> marks every flag and spawn.</figcaption>
+        </figure>
+
+        <h2>What is real and what is not</h2>
+        <ul>
+          <li><b>True to 1915:</b> the names, the log roofs over the trenches at Lone Pine, the narrow saddle at the Nek, and no tanks, gas or light machine guns.</li>
+          <li><b>Changed for the game:</b> the real attacks overlapped and were spread over kilometres. Here they come one after another on a single hillside, and the places are only roughly where they stood.</li>
+        </ul>
+        <p class="play"><a class="play-button" href="../../?map=gallipoli">Play Gallipoli</a></p>
+
+        <h2>Sources</h2>
+        <ul class="sources">
+          <li><a href="https://www.awm.gov.au/visit/exhibitions/anzac-voices/august-offensive" rel="noopener">The August Offensive, Australian War Memorial</a></li>
+          <li><a href="https://www.anzacmemorial.nsw.gov.au/lone-pine" rel="noopener">Lone Pine, Anzac Memorial</a></li>
+          <li><a href="https://nzhistory.govt.nz/wellington-battalion-captures-chunuk-bair" rel="noopener">Wellington Battalion captures Chunuk Bair, NZHistory</a></li>
+          <li><a href="https://anzacportal.dva.gov.au/node/278" rel="noopener">Chunuk Bair, Anzac Portal</a></li>
+        </ul>
+
+        <footer>
+          <p>More battles: <a href="../verdun/">Verdun</a> · <a href="../ypres/">Ypres</a> · <a href="../spring-offensive/">Spring Offensive</a>. See also <a href="../../armory/">every weapon</a> in the game.</p>
+        </footer>
+      </article>
+    </main>
+  </body>
+</html>

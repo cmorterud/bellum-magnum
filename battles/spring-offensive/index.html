@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+// A page opened in the seconds after a deploy can name a file that Cloudflare doesn't have everywhere yet. Wait for it, then load again.
+(() => {
+  const failed = (event) => {
+    const { nodeName, src, href } = event.target;
+    const tries = history.state?.bootRetry ?? 0;
+    if (!/^(SCRIPT|LINK)$/.test(nodeName) || !(src || href)?.includes("/assets/") || tries > 2) return;
+    removeEventListener("error", failed, true);
+    const giveUp = Date.now() + 60000;
+    const look = async () => {
+      const files = [...document.querySelectorAll("script[src],link[rel=modulepreload],link[rel=stylesheet]")]
+        .map((e) => e.src || e.href)
+        .filter((url) => url.includes("/assets/"));
+      const there = await Promise.all(
+        files.map((url) =>
+          fetch(url, { cache: "reload" }).then(
+            (r) => r.ok,
+            () => false,
+          ),
+        ),
+      );
+      if (there.every(Boolean)) {
+        history.replaceState({ ...history.state, bootRetry: tries + 1 }, "");
+        location.reload();
+      } else if (Date.now() < giveUp) setTimeout(look, 2000);
+    };
+    setTimeout(look, 1000);
+  };
+  addEventListener("error", failed, true);
+  // Later on, a file that fails is the game's to handle: never reload a battle.
+  addEventListener("load", () => removeEventListener("error", failed, true));
+})();
+</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spring Offensive 1918: free WW1 browser game · Bellum Magnum</title>
+    <meta name="description" content="Operation Michael, 21 March 1918: storm troops, fog and the first German tanks near St. Quentin, and how to play it in a free WW1 shooter in your browser." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://bellummagnum.com/battles/spring-offensive/" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Bellum Magnum" />
+    <meta property="og:title" content="The Spring Offensive, 21 March 1918" />
+    <meta property="og:description" content="Operation Michael, 21 March 1918: storm troops, fog and the first German tanks near St. Quentin, and how to play it in a free WW1 shooter in your browser." />
+    <meta property="og:url" content="https://bellummagnum.com/battles/spring-offensive/" />
+    <meta property="og:image" content="https://bellummagnum.com/previews/spring-offensive.jpg" />
+    <meta property="og:image:alt" content="A British soldier looks along the road into a ruined village on the Spring Offensive map" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#202c2c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="stylesheet" crossorigin href="/assets/engineering-BuWgY3LH.css">
+    <link rel="stylesheet" crossorigin href="/assets/battles-BRJrwmJa.css">
+  </head>
+  <body>
+    <main>
+      <a class="back" href="../../">← Bellum Magnum</a>
+      <article>
+        <h1>The Spring Offensive, 21 March 1918</h1>
+        <p class="lede">On 21 March 1918 Germany opened its last great offensive in the west. Storm troops came out of thick fog near St. Quentin and slipped between the British posts. You can play that morning here in your browser, as either side, for free.</p>
+        <p class="play"><a class="play-button" href="../../?map=spring-offensive">Play the Spring Offensive</a> <span>Free. No download, no sign-in. Needs a computer.</span></p>
+        <figure>
+          <img src="/covers/spring-offensive.webp" width="1920" height="1080" alt="A British soldier looks along the road into a ruined village on the Spring Offensive map" />
+          <figcaption>Spring Offensive in the game.</figcaption>
+        </figure>
+
+        <h2>What happened</h2>
+        <p>The attack was called Operation Michael. It began at 4:40 in the morning with a bombardment of about five hours along more than 40 miles of front, high explosive mixed with gas and smoke. Then the infantry came forward through dense fog.</p>
+        <p>The British Fifth Army was spread thin. It had only lately taken over part of the line from the French, and its defences were not finished. Its forward redoubts could not all cover each other, so storm troops went between them and left the strongpoints to be surrounded.</p>
+        <p>One of those was Manchester Hill, near St. Quentin. Lieutenant Colonel Wilfrith Elstob is remembered for telling his men, "Here we fight, and here we die." Of the 168 men who defended it, 17 got back to the British lines. Elstob was killed, and was awarded the Victoria Cross.</p>
+        <p>It was also the day Germany's own tank, the A7V, first went into battle. Five were sent forward, north of the St. Quentin Canal. The offensive won a great deal of ground but not the war, and Operation Michael ended on 5 April.</p>
+
+        <h2>How it plays</h2>
+        <p>Germany attacks and Britain defends. The attack runs down three lanes, and each one advances on its own:</p>
+        <ul>
+          <li><b>North:</b> Chalk quarry, Brickworks, Battle-zone keep</li>
+          <li><b>Centre:</b> Hill Redoubt, Ruined village, Brigade HQ</li>
+          <li><b>South:</b> Sunken lane, Windmill crossroads, Railhead</li>
+        </ul>
+        <p>The battle opens with a short bombardment and thick fog, which lifts over the first three minutes. That is the attacker's best chance to cross. The guns then walk ahead of the storm troops: stay close behind the shells, but not under them. Each side has a tank, a British Mark IV against a German A7V.</p>
+        <p>The same ground has a co-op mission too. Two airmen are down between the lines: see the <a href="../../missions/">co-op missions</a>.</p>
+        <p>Play it alone with bots on both sides, with up to three friends in <a href="../../co-op/">co-op</a>, or against other players in <a href="../../pvp/">PvP</a>.</p>
+        <figure>
+          <img src="/map-guide/overheads/spring-offensive.jpg" width="1321" height="900" loading="lazy" alt="The Spring Offensive map from above, with three lines of British trenches and the ruined village" />
+          <figcaption>The whole battlefield from above. The <a href="../../map-guide/#spring-offensive">map guide</a> marks every flag and spawn.</figcaption>
+        </figure>
+
+        <h2>What is real and what is not</h2>
+        <ul>
+          <li><b>True to 1918:</b> the fog, the creeping barrage, a thin outpost line that attackers can slip through, and the A7V.</li>
+          <li><b>Changed for the game:</b> the quarry, brickworks, village and railhead are invented, not real places near St. Quentin. The bombardment lasts 25 seconds instead of five hours.</li>
+        </ul>
+        <p class="play"><a class="play-button" href="../../?map=spring-offensive">Play the Spring Offensive</a></p>
+
+        <h2>Sources</h2>
+        <ul class="sources">
+          <li><a href="https://en.wikipedia.org/wiki/Operation_Michael" rel="noopener">Operation Michael, Wikipedia</a></li>
+          <li><a href="https://www.cwgc.org/our-work/news/9-facts-about-operation-michael/" rel="noopener">9 facts about Operation Michael, CWGC</a></li>
+          <li><a href="https://www.manchester.gov.uk/mcrhill" rel="noopener">The battle of Manchester Hill, Manchester City Council</a></li>
+          <li><a href="https://tankmuseum.org/action-debut-of-the-a7v-tank/" rel="noopener">Action debut of the A7V, The Tank Museum</a></li>
+        </ul>
+
+        <footer>
+          <p>More battles: <a href="../verdun/">Verdun</a> · <a href="../ypres/">Ypres</a> · <a href="../gallipoli/">Gallipoli</a>. See also <a href="../../armory/">every weapon</a> in the game.</p>
+        </footer>
+      </article>
+    </main>
+  </body>
+</html>
