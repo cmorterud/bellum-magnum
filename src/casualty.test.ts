@@ -12,6 +12,9 @@ import { TerrainPhysics } from "./physics";
 import type { VisualWorkQueue } from "./engine/render/visual-work";
 import { terrainGeometry } from "./terrain-geometry";
 import type { Ragdoll, RagdollPhysics } from "./ragdoll";
+import { prepareFall } from "./render/casualties";
+import { rifleShown, showRifle } from "./render/shared";
+import { dropsHeldWeapon } from "./weapon-drops";
 
 it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavation and releases native/GPU resources", () => {
   const map = { ...testYard, boxes: [] };
@@ -265,6 +268,43 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   const transformed = (moved.skin.matrices[0] as pc.Mat4).transformPoint(vertex);
   expect(transformed.x - vertex.x).toBeCloseTo(4, 4);
   expect(transformed.z - vertex.z).toBeCloseTo(3, 4);
+  r.drawCasualties(30);
+  // Loading builds the body his death will draw: his rifle falls from his
+  // hands, so it is the one without it, and nothing is left for the battle.
+  p.hp = 100;
+  expect(dropsHeldWeapon(p)).toBe(true);
+  const weapon = `${p.weapon}|${p.weaponId}`,
+    rig = r.soldiers[0] as { rifle: pc.Entity; upper: pc.Entity; farDetail?: boolean };
+  Object.assign(r, {
+    weaponTemplates: new Map([[weapon, []]]),
+    droppedShapes: new Map([[weapon, undefined]]),
+    kitMeshes: new Map([
+      ["fine", rig.upper.render!.meshInstances[0].mesh!],
+      ["plain", mesh],
+    ]),
+  });
+  rig.upper.tags.clear();
+  rig.upper.tags.add("model-near:fine", "model-far:plain");
+  rig.upper.render!.batchGroupId = -1;
+  prepareFall(r as unknown as Renderer, p);
+  expect(rifleShown(rig)).toBe(true);
+  expect(rig.farDetail).toBe(false);
+  expect(r.casualtyTemplates.size).toBe(3);
+  showRifle(rig, false);
+  r.retainCasualty(p);
+  expect(r.casualtyTemplates.size).toBe(3);
+  // The plain model of him while he lies far off, the fine one close to.
+  const near = r.casualties[0].mesh,
+    drawn = () => r.casualties[0].entity.render!.meshInstances[0].mesh;
+  expect(near).not.toBe(first.mesh);
+  expect(drawn()).toBe(near);
+  r.camera.setPosition(60, 1.7, 0);
+  r.drawCasualties(0);
+  expect(drawn()).not.toBe(near);
+  expect([...r.casualtyTemplates.values()]).toContain(drawn());
+  r.camera.setPosition(0, 1.7, 0);
+  r.drawCasualties(0);
+  expect(drawn()).toBe(near);
   r.drawCasualties(30);
   for (const template of r.casualtyTemplates.values()) {
     template.decRefCount();
