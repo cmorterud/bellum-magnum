@@ -11,7 +11,7 @@
 // wins.
 //
 // The player's side always defends, whichever army that is.
-import type { MapDefinition, OffensivePlan } from "./map";
+import { groundHeight, playArea, type MapDefinition, type OffensivePlan } from "./map";
 import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
@@ -54,6 +54,10 @@ export const holdRules = {
   beyond: 72,
   defenceWidth: 24,
   attackWidth: 64,
+  // A man of the wave comes up at his own place in that line, or at the nearest
+  // to it that the fewest defenders can see: so far to each side and so far
+  // back are tried, and never this close to one of them.
+  hide: { aside: [0, 6, -6, 12, -12, 19, -19, 27, -27], back: [0, 9, 18], clear: 40 },
   // The last few of a wave are marked for both sides after this long, and after
   // this long again they have run.
   stragglers: 4,
@@ -182,11 +186,43 @@ export function holdSpawn(g: Game, p: Soldier): Vec | null {
   // Side by side in order, two ranks deep.
   const column = (Math.floor(p.teamIndex / 2) + 0.5) / Math.ceil(size / 2) - 0.5,
     rank = p.teamIndex % 2;
-  const half = g.map.width / 2 - 14,
-    deep = g.map.depth / 2 - 8;
+  // Inside the wire, where men may stand (clearSpawnSpot).
+  const area = playArea(g.map),
+    half = Math.min(g.map.width / 2 - 14, area.width / 2 - 4),
+    deep = Math.min(g.map.depth / 2 - 8, area.depth / 2 - 4);
   const x = attacking ? flag.x - on * (holdRules.beyond + rank * 3) : flag.x + on * (holdRules.behind + rank * 2.5);
   const at = { x: Math.max(-half, Math.min(half, x)), z: Math.max(-deep, Math.min(deep, flag.z + column * width)) };
+  if (attacking)
+    for (const spot of hiddenFirst(g, p, at, -on, half, deep)) {
+      const clear = clearSpawnSpot(g, p, spot, -on, 3);
+      if (clear) return clear;
+    }
   return clearSpawnSpot(g, p, at, attacking ? -on : on, 10);
+}
+
+/** Places round `at` for a man of the wave to come up, those the fewest defenders have in sight first. */
+function hiddenFirst(g: Game, p: Soldier, at: Vec, back: number, half: number, deep: number): Vec[] {
+  const { aside, back: steps, clear } = holdRules.hide,
+    watch = g.players.filter((q) => q.team !== p.team && standing(q)),
+    spots: { x: number; z: number; seen: number }[] = [];
+  for (const step of steps)
+    for (const dz of aside) {
+      const x = at.x + back * step,
+        z = at.z + dz;
+      if (Math.abs(x) > half || Math.abs(z) > deep) continue;
+      const head = { x, y: groundHeight(x, z, g.map) + 1.5, z };
+      let seen = 0;
+      for (const q of watch) {
+        const away = Math.hypot(q.x - x, q.z - z);
+        if (away < clear) seen += watch.length;
+        else if (g.collision.ray({ x: q.x, y: (q.y ?? 0) + 1.6, z: q.z }, head) > 0.99) seen++;
+      }
+      spots.push({ x, z, seen });
+      // Out of everybody's sight, and nearer his own place than any still to try.
+      if (!seen) return [{ x, z }, ...spots.sort((a, b) => a.seen - b.seen)];
+    }
+  // Sorting keeps the order of equals, so the nearest to his place wins.
+  return spots.sort((a, b) => a.seen - b.seen);
 }
 
 /** Every attacker off the field: how a run starts, and how the last of a wave run. */

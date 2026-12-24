@@ -11,7 +11,7 @@ import { scatterHash } from "./ground-scatter";
 import type { MapDefinition } from "./map";
 import { pointedArch, Shape, type Band } from "./shape-builder";
 
-export type Skyline = "cloth-hall" | "basilica" | "douaumont" | "dardanelles";
+export type Skyline = "cloth-hall" | "basilica" | "douaumont" | "dardanelles" | "mons";
 // `depth`: how far each stands out of the sky it fades into (0 = lost in it).
 // Those with the sun behind them need more, or its glow swallows them.
 // `half`: half its width in metres, which the land before it darkens across
@@ -23,6 +23,8 @@ export const skylineAt: Record<Skyline, { x: number; z: number; depth: number; h
   douaumont: { x: 268, z: -46, depth: 0.68, half: 86 },
   // Seen only from the crest and past it: the whole climb hides it.
   dardanelles: { x: 330, z: -30, depth: 0.42, half: 190 },
+  // Down the Rue de Mons from Nimy, on the hill the far ground raises for it.
+  mons: { x: -288, z: -18, depth: 0.4, half: 130 },
 };
 
 const rough = (n: number, salt: number) => scatterHash(Math.round(n), salt, 3, 0);
@@ -273,7 +275,154 @@ function dardanelles(s: Shape) {
   }
 }
 
-const builders: Record<Skyline, (s: Shape) => void> = { "cloth-hall": clothHall, basilica, douaumont, dardanelles };
+// Mons on its hill, whole in 1914: the baroque belfry with its bulbs, the
+// long roof of Sainte-Waudru, slate roofs down both slopes and the smoking
+// chimneys and spoil cones of the Borinage beyond them.
+function mons(s: Shape) {
+  const hill = (z: number) => 13 * Math.exp(-((z / 62) ** 2));
+  // The cones: straight sides at the angle loose spoil lies at, a blunt top.
+  const cone = (at: number, h: number, shade: number) => {
+    const half = h * 1.45;
+    s.slab(
+      "stone",
+      "#ffffff",
+      [at - half, at + half],
+      32,
+      4,
+      (z) => {
+        const u = Math.abs(z - at) / half;
+        return [[-4, Math.min(h * 0.95, h * (1 - u)) + broken(z, 5, 61) * 0.6]];
+      },
+      { alongZ: true, off: -14, shade },
+    );
+  };
+  for (const [at, h, shade] of [
+    [-128, 27, 1.02],
+    [-92, 19, 1.08],
+    [116, 31, 1.02],
+    [158, 21, 1.08],
+  ])
+    cone(at, h, shade);
+  // Works chimneys between them and the town.
+  for (const [z, h] of [
+    [-104, 24],
+    [-74, 21],
+    [83, 26],
+    [92, 19],
+    [138, 23],
+  ])
+    s.posed([-10, -4, z], 0, () =>
+      s.lathe(
+        "stone",
+        "#ffffff",
+        [
+          [0, 1.3],
+          [h + 2, 0.8],
+          [h + 2, 1.05],
+          [h + 4, 1],
+        ],
+        8,
+      ),
+    );
+  // The town: street behind street of gables climbing the hill.
+  for (const [row, off] of [
+    [0, -6],
+    [1, 0],
+    [2, 6],
+  ])
+    for (let i = 0; i < 24; i++) {
+      const z = -92 + i * 8 + rough(i, 70 + row) * 4,
+        w = 6 + rough(i, 73 + row) * 4.5,
+        foot = hill(z) * (1 - row * 0.3),
+        eaves = foot + 5.5 + rough(i, 76 + row) * 3,
+        side = rough(i, 79 + row) > 0.55;
+      s.slab(
+        "stone",
+        "#ffffff",
+        [z - w / 2, z + w / 2],
+        4,
+        4,
+        // Gable end on, or the long side of a roof with its hips.
+        (u) => [[-4, eaves + (side ? Math.min(2.6, (w / 2 - Math.abs(u - z)) * 2.4) : 3.6 * (1 - Math.abs(u - z) / (w / 2)))]],
+        { alongZ: true, off, shade: 0.94 - row * 0.09 },
+      );
+      if (rough(i, 82 + row) > 0.4) s.block("stone", "#ffffff", [off, eaves, z + w * 0.24], [1, 4.6, 0.9], 0.8 - row * 0.05);
+    }
+  // Sainte-Waudru: a long high roof, buttressed, and the tower it never got.
+  const w = 38,
+    church = hill(w) + 2;
+  s.slab(
+    "stone",
+    "#ffffff",
+    [w - 22, w + 22],
+    88,
+    10,
+    (z) => {
+      const u = Math.abs(z - w),
+        pier = (((z - w) % 5.5) + 5.5) % 5.5 < 1.1;
+      return [[-4, church + Math.max(pier ? 17.5 : 15, Math.min(25, 15 + (22 - u) * 2.6))]];
+    },
+    { alongZ: true, off: -4, shade: 0.88 },
+  );
+  s.block("stone", "#ffffff", [-4, 0, w - 24], [9, church + 24, 8], 0.84);
+  s.posed([-4, church + 25, w + 4], 0, () =>
+    s.lathe(
+      "stone",
+      "#ffffff",
+      [
+        [0, 1.4],
+        [2.4, 1.2],
+        [9, 0.1],
+      ],
+      8,
+    ),
+  );
+  // The belfry, 87 m in life: a plain shaft, the bell stage with its tall
+  // lights, four bulbs on the corners and the great one over the lantern.
+  const foot = hill(0);
+  s.block("stone", "#ffffff", [-2, -4, 0], [10, foot + 36, 10], 0.86);
+  s.block("stone", "#ffffff", [-2, foot + 31, 0], [11.4, 1.2, 11.4], 0.74);
+  s.slab(
+    "stone",
+    "#ffffff",
+    [-4.6, 4.6],
+    46,
+    9,
+    (z) => {
+      const a = Math.abs(z) - 2,
+        light = Math.abs(a) < 0.95;
+      return [
+        [foot + 32, light ? foot + 35 : foot + 42],
+        [light ? pointedArch(a, 0.95, foot + 41) : foot + 42, foot + 46],
+      ];
+    },
+    { alongZ: true, off: -2, shade: 0.88 },
+  );
+  s.block("stone", "#ffffff", [-2, foot + 46, 0], [11, 1.1, 11], 0.74);
+  const bulb = (z: number, y: number, r: number) =>
+    s.posed([-2, y, z], 0, () =>
+      s.lathe(
+        "stone",
+        "#ffffff",
+        [
+          [0, r * 0.72, 2, 0.78],
+          [r * 1.1, r * 0.72, 2, 0.78],
+          [r * 1.5, r * 1.05, 2, 0.74],
+          [r * 2.1, r * 1.1, 2, 0.74],
+          [r * 2.8, r * 0.66, 2, 0.76],
+          [r * 3.3, r * 0.26, 2, 0.78],
+          [r * 4.8, r * 0.05, 2, 0.78],
+        ],
+        14,
+      ),
+    );
+  bulb(-4.2, foot + 47, 1.25);
+  bulb(4.2, foot + 47, 1.25);
+  bulb(0, foot + 47, 3);
+  bulb(0, foot + 57.6, 1.35);
+}
+
+const builders: Record<Skyline, (s: Shape) => void> = { "cloth-hall": clothHall, basilica, douaumont, dardanelles, mons };
 
 /** The height a skyline stands from. */
 export const skylineFoot = (map: MapDefinition, kind: Skyline) =>

@@ -130,7 +130,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 80: Verdun's attack has more men and time, and France comes back slower.
 // 81: St Eloi's craters: each side's own reports of the flags (Snapshot.reports)
 // and a fixed number of flares; Ypres at night keeps only its mission.
-export const coopProtocol = 81;
+// 82: Nimy's barge moved clear of the swing span, tougher crossings, and pieces
+// that stand on a single support no longer falling to the first blast anywhere.
+export const coopProtocol = 82;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

@@ -38,6 +38,10 @@ export const nimyLandmarkSpots = {
 export function addNimyLandmarks(map: MapDefinition, add: Add, at: NimyPlaces) {
   const bank = map.terrain?.bankHeight ?? 0,
     S = nimyLandmarkSpots;
+  // Stacked pieces stand on the ground where the lowest one does, which rolls
+  // below the bank's level here and there: measured from the bank instead, a
+  // kiln's shoulder hung in the air over its base.
+  const foot = (p: Vec) => groundHeight(p.x, p.z, map);
   const iron = (building: string) => ({ building: "rail-" + building, part: "wall" as const, level: 0, style: "iron-girder" });
   const brick = (building: string) => ({ building, part: "wall" as const, level: 0, style: "hainaut-brick-dark" });
   // Whatever garden wall stands where a landmark goes gives way to it.
@@ -63,11 +67,19 @@ export function addNimyLandmarks(map: MapDefinition, add: Add, at: NimyPlaces) {
       for (let k = 0; k <= 9; k++) {
         const id = `rail-girder-${n}-post-${k}`;
         uprights.push("village-" + id);
-        add(id, c.x - span / 2 + k * (span / 9), z, 0.22, 0.3, 2.3, "masonry", { ...lm, baseY: bank + 1.1, architecture: iron(id) });
+        add(id, c.x - span / 2 + k * (span / 9), z, 0.22, 0.3, 2.3, "masonry", {
+          ...lm,
+          baseY: bank + 1.1,
+          maxHp: 600,
+          // They stand on the plate girder along the deck's edge and fall with it.
+          supports: [`village-railway-bridge-parapet-${side}`],
+          architecture: iron(id),
+        });
       }
       add(`rail-girder-${n}-chord`, c.x, z, span + 0.4, 0.4, 0.4, "masonry", {
         ...lm,
         baseY: bank + 3.4,
+        maxHp: 600,
         supports: uprights,
         architecture: iron("chord"),
       });
@@ -95,7 +107,7 @@ export function addNimyLandmarks(map: MapDefinition, add: Add, at: NimyPlaces) {
         facade: { stories: 1, bays: 1, door: 0 },
       },
     });
-    add("swing-cabin-roof", x, z, 3, 2.6, 0.22, "wood", { ...lm, baseY: bank + 2.6, supports: ["village-swing-cabin"] });
+    add("swing-cabin-roof", x, z, 3, 2.6, 0.22, "wood", { ...lm, baseY: foot(S.cabin) + 2.6, supports: ["village-swing-cabin"] });
   }
   // C: the lock's timber gates across the cut at each end of the walkway,
   // and their long balance beams lying out over the quays.
@@ -122,17 +134,18 @@ export function addNimyLandmarks(map: MapDefinition, add: Add, at: NimyPlaces) {
   {
     const lm = { landmark: "pottery" };
     S.kilns.forEach(({ x, z }, k) => {
+      const y0 = foot({ x, z });
       clear(x, z, 5, 5);
       add(`kiln-${k}-base`, x, z, 4.6, 4.6, 3.6, "masonry", { ...lm, architecture: brick(`kiln-${k}`) });
       add(`kiln-${k}-shoulder`, x, z, 3.4, 3.4, 2.6, "masonry", {
         ...lm,
-        baseY: bank + 3.6,
+        baseY: y0 + 3.6,
         supports: [`village-kiln-${k}-base`],
         architecture: brick(`kiln-${k}-s`),
       });
       add(`kiln-${k}-neck`, x, z, 1.8, 1.8, 2.8, "masonry", {
         ...lm,
-        baseY: bank + 6.2,
+        baseY: y0 + 6.2,
         supports: [`village-kiln-${k}-shoulder`],
         architecture: brick(`kiln-${k}-n`),
       });
@@ -153,11 +166,12 @@ export function addNimyLandmarks(map: MapDefinition, add: Add, at: NimyPlaces) {
   // F: the Belgian tricolour over the square, on a pole before the maison communale.
   {
     const { x, z } = S.flag,
+      y0 = foot(S.flag),
       lm = { landmark: "square" };
     add("square-flagpole", x, z, 0.2, 0.2, 9, "wood", lm);
     add("square-tricolour", x, z + 1.3, 0.06, 2.4, 1.6, "wood", {
       ...lm,
-      baseY: bank + 7.2,
+      baseY: y0 + 7.2,
       supports: ["village-square-flagpole"],
       architecture: { building: "square-flag", part: "detail", level: 0, feature: "tricolour" },
     });
@@ -165,18 +179,19 @@ export function addNimyLandmarks(map: MapDefinition, add: Add, at: NimyPlaces) {
   // G: the station's clock tower, square brick under a slate cap.
   {
     const { x, z } = S.clockTower,
+      y0 = foot(S.clockTower),
       lm = { landmark: "station" },
       arch = { building: "station-tower", level: 0, style: "hainaut-brick" };
     clear(x, z, 4, 4);
     add("station-tower", x, z, 3.6, 3.6, 10, "masonry", { ...lm, architecture: { ...arch, part: "wall", exterior: 1, wallRow: 0 } });
     add("station-tower-clock", x, z, 3.8, 3.8, 3, "masonry", {
       ...lm,
-      baseY: bank + 10,
+      baseY: y0 + 10,
       supports: ["village-station-tower"],
       architecture: { ...arch, part: "wall", level: 1, feature: "clock" },
     });
-    add("station-tower-cap", x, z, 4.2, 4.2, 0.6, "wood", { ...lm, baseY: bank + 13, supports: ["village-station-tower-clock"] });
-    add("station-tower-spike", x, z, 1.4, 1.4, 2.4, "wood", { ...lm, baseY: bank + 13.6, supports: ["village-station-tower-cap"] });
+    add("station-tower-cap", x, z, 4.2, 4.2, 0.6, "wood", { ...lm, baseY: y0 + 13, supports: ["village-station-tower-clock"] });
+    add("station-tower-spike", x, z, 1.4, 1.4, 2.4, "wood", { ...lm, baseY: y0 + 13.6, supports: ["village-station-tower-cap"] });
   }
   // The brewery yard (a domination flag): the brewhouse chimney and a stack
   // of beer barrels by the gate.
