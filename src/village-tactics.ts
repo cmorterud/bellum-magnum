@@ -69,8 +69,19 @@ export const usesVillageTactics = (map: { id: string }) => !!mapTraits(map).cove
 function laneWaypoint(g: Game, p: Soldier, flag: Vec & { id: string }): Vec | null {
   const lanes = g.map.zeppelin?.lanes[p.team];
   if (!lanes) return null;
-  const lane = p.teamIndex % 3 === 1 ? lanes.gallery : p.teamIndex % 3 === 2 && flag.id === "C" ? lanes.top : null;
-  const ahead = forward(g, p);
+  const ahead = forward(g, p),
+    third = p.teamIndex % 3;
+  // The enemy's slung car: two in three come at it along the catwalk, the rest down his stair.
+  const slung = (flag.y ?? 0) < -1;
+  const lane = slung
+    ? third && flag.x * ahead > 0
+      ? lanes.under
+      : null
+    : third === 1
+      ? lanes.gallery
+      : third === 2 && flag.id === "C"
+        ? lanes.top
+        : null;
   return lane?.find((w) => !(Math.abs(p.y - w.y!) < 1.2 && (p.x - w.x) * ahead > -1.5)) ?? null;
 }
 const reached = (p: Soldier, at: Vec) => dist(p, at) < 1.5 && (at.y === undefined || Math.abs(p.y - at.y) < 1.2);

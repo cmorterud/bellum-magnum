@@ -353,7 +353,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
         open: objectiveOpen(g, i),
         weight:
           dist(p, s) +
-          (s.owner === p.team ? 32 : 0) +
+          (s.owner === p.team ? 32 : -(s.draw ?? 0)) +
           (s.contested ? -10 : 0) +
           g.players.filter((q) => q !== p && q.team === p.team && q.objective === i).length * 14,
       }));

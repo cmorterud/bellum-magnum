@@ -1,5 +1,6 @@
 import { renderHooks } from "./render-hooks";
 import { fallOffSlide, rideSlide } from "./timber-slides";
+import { advanceVoyage, mindTheFire } from "./airship-voyage";
 import { advanceRollingStock, mindTheWagons } from "./rolling-stock";
 import { advanceSwingBridges } from "./swing-bridge";
 import { swimming } from "./swimming";
@@ -813,6 +814,7 @@ export class Game {
     }
     const failure = advanceStructuralFailures(this.map, this.tick);
     if (failure) this.structuralFailure(failure);
+    advanceVoyage(this);
     advanceFires(this.fires, this.tick, (f) => {
       const objects = this.map.destruction?.objects,
         stages = new Map<string, number>();
@@ -928,6 +930,7 @@ export class Game {
       if (!playerControlled) {
         evadeFlame(this, p);
         mindTheWagons(this, p, c);
+        mindTheFire(this, p, c);
       }
       const interactPressed = !!c.interact && !p.commandInteractHeld;
       p.commandInteractHeld = !!c.interact;

@@ -45,6 +45,10 @@ export class ZeppelinRaidView {
   private banks: CloudBank[] = [];
   private top: pc.Color;
   private shade: pc.Color;
+  private into = new pc.Quat();
+  private eye = new pc.Vec3();
+  private right = new pc.Vec3();
+  private up = new pc.Vec3();
   stats = { ships: 0, puffs: 0 };
   constructor(app: pc.AppBase, parent: pc.Entity, layout: ZeppelinLayout, look: MapLook) {
     const device = app.graphicsDevice;
@@ -152,7 +156,12 @@ export class ZeppelinRaidView {
     this.stats.ships = shown;
     // Cloud banks: each a cluster of puffs, brighter on top.
     const q = this.quads;
-    q.begin([eye.x, eye.y, eye.z], [right.x, right.y, right.z], [up.x, up.y, up.z]);
+    // The world turns about the ship as she steers: the eye goes into its frame.
+    const into = this.into.copy(this.root.getRotation()).invert(),
+      e = into.transformVector(eye, this.eye),
+      r1 = into.transformVector(right, this.right),
+      u1 = into.transformVector(up, this.up);
+    q.begin([e.x, e.y, e.z], [r1.x, r1.y, r1.z], [u1.x, u1.y, u1.z]);
     let puffs = 0;
     for (const b of cloudBanks(seconds, this.banks)) {
       for (let k = 0; k < cloudPuffs; k++) {

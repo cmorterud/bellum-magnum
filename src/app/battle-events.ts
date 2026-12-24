@@ -378,7 +378,7 @@ export function handle(e: Event) {
     fieldReports.endBattle();
     sound(440, 0.6);
     const ending = battleEnding(map, e.winner);
-    if (ending) {
+    if (ending?.call) {
       // Where the bugles close the day, they close it alone.
       audio?.music.stop();
       audio?.bugle(ending.call);

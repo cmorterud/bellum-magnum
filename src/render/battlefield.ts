@@ -95,7 +95,8 @@ export function* buildMapSteps(self: Renderer): Work {
   }
   for (const b of map.boxes) {
     // Wagons that move are drawn, with their colliders, by src/render/rolling-stock.ts.
-    if (map.destruction?.objects[b.id!] || (yard?.rolls && map.rollingStock?.some((t) => t.boxes.includes(b.id!)))) continue;
+    if (map.destruction?.objects[b.id!] || ((yard?.rolls || map.zeppelin) && map.rollingStock?.some((t) => t.boxes.includes(b.id!))))
+      continue;
     yield "boxes";
     const c =
       b.kind === "building"
@@ -157,7 +158,7 @@ export function* buildMapSteps(self: Renderer): Work {
       for (let y = 2; y < b.h; y += 3) self.cube("band", b.x, base + y, b.z, b.w + 0.05, 0.12, b.d + 0.05, "#b4b2a0");
     }
     if (b.kind === "container" && !yardDrawn)
-      for (let i = -b.d / 2 + 0.4; i < b.d / 2; i += 0.7) self.cube("rib", b.x, b.h / 2, b.z + i, b.w + 0.08, b.h, 0.07, "#465f61");
+      for (let i = -b.d / 2 + 0.4; i < b.d / 2; i += 0.7) self.cube("rib", b.x, base + b.h / 2, b.z + i, b.w + 0.08, b.h, 0.07, "#465f61");
   }
   for (const object of Object.values(map.destruction!.objects)) {
     self.buildDestructible(object);
@@ -1586,8 +1587,8 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     });
     self.drawRing(ring);
     if (g.scoring === "domination") {
-      // Short under a vault, and on a trolley that rolls under a bridge.
-      const flagScale = self.map.fort ? 0.64 : self.map.rollingStock?.some((t) => t.flag === s.id) ? 0.82 : 1;
+      // Short under a vault or a slung car's roof, and on a trolley that rolls under a bridge.
+      const flagScale = self.map.fort || s.draw ? 0.6 : self.map.rollingStock?.some((t) => t.flag === s.id) ? 0.82 : 1;
       self.cube("flagpole", 0, 1.9 * flagScale, 0, 0.07, 3.8 * flagScale, 0.07, "#a5a697", false, ring);
       // A hanging cloth instead of a board: limp under the fort's vaults,
       // lifted a little by the wind outdoors.

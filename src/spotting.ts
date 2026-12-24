@@ -8,6 +8,7 @@ import type { Game } from "./simulation";
 import type { CollisionWorld, Soldier } from "./sim-types";
 import type { V3 } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
+import { cloudSight } from "./airship-voyage";
 import { fogSight } from "./morning-fog";
 
 export type SpotMark = { tick: number; at: V3; enemy?: number };
@@ -41,7 +42,7 @@ export function spotFrom(
     if (q.team === p.team || q.hp <= 0) continue;
     const to = { x: q.x - eye.x, y: q.y + 1.2 - eye.y, z: q.z - eye.z };
     const d = Math.hypot(to.x, to.y, to.z);
-    if (d < 1 || d > range) continue;
+    if (d < 1 || d > Math.min(range, cloudSight(g.map, g.tick, q))) continue;
     const along = (to.x * dir.x + to.y * dir.y + to.z * dir.z) / d;
     const angle = Math.acos(Math.max(-1, Math.min(1, along)));
     if (angle > spotRules.cone || (best && angle >= best.angle)) continue;

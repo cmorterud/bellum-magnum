@@ -124,6 +124,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 76: Sawmill Valley's timber slides (Soldier.slide, src/timber-slides.ts), its
 // motorcycles beside the cars, and the covered way out of each base.
 // 77: Gallipoli's terraces, narrower Nek and cliff path, ground both ends walk on.
+// 78: the Zeppelin's slung cars and catwalk, her loose chests, and the voyage a
+// page reads from the tick (src/airship-voyage.ts).
 // 79: Command.planning, so that a side's bots leave the guns to a player with the map open.
 export const coopProtocol = 79;
 // The clock's ticks a second: every time on the wire counts these.

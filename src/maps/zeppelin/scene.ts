@@ -19,6 +19,7 @@ export const zeppelinScene: MapScene = {
   // On an airship's deck high above the cloud.
   wind: { strength: 0.85, gust: 0.4, toward: 90 },
   briefing: () => ({
-    story: "High above the clouds. The French hold the back of a German airship. Its crew holds the front.",
+    story:
+      "The French hold the back of a German airship. Its crew holds the front. A catwalk joins the two cars slung underneath. Watch for cloud and fire.",
   }),
 };

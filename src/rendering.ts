@@ -165,20 +165,7 @@ import {
   noteBreaches,
   relightRooms,
 } from "./render/destruction";
-import {
-  drawFortSiege,
-  fortStone,
-  zeppelinSurface,
-  buildZeppelin,
-  shadeUnderSkin,
-  drawZeppelinRaid,
-  zeppelinGlow,
-  zeppelinBlur,
-  buildFort,
-  fortYardBanks,
-  fortPortal,
-  fortSign,
-} from "./render/fort-zeppelin";
+import { airshipKit, fortKit } from "./render/map-models";
 import {
   buildNight,
   billboards,
@@ -976,7 +963,7 @@ export class Renderer {
   // Fort Vaux under siege (polish E6): lamps swing and flicker and dust falls
   // from the vaults after each thump on the roof (src/fort-siege.ts).
   drawFortSiege(tick: number, standTo = 0) {
-    return drawFortSiege(this, tick, standTo);
+    return fortKit().drawFortSiege(this, tick, standTo);
   }
   // A new crater's spray reaches past the ground it cut: repaint those
   // patches from their kept geometry (no collider work), and start its scorch.
@@ -1008,50 +995,50 @@ export class Renderer {
     surface: ArchitectureSurface = "fort-stone",
     inset?: FaceInsets,
   ) {
-    return fortStone(this, entity, w, h, d, tint, surface, inset);
+    return fortKit().fortStone(this, entity, w, h, d, tint, surface, inset);
   }
   // Zeppelin: each box keeps its collider and takes the look of what it is.
   // The hull's fill shows only from inside, as girder sides along the keel
   // and gas-cell linen above it.
   zeppelinSurface(e: pc.Entity, b: Box) {
-    return zeppelinSurface(this, e, b);
+    return airshipKit().zeppelinSurface(this, e, b);
   }
   // The airship outside its walkways: doped-linen skin over the main rings,
   // tail fins, the gondolas under bow and stern and an engine and propeller
   // behind each engine car. Presentation only; nothing here collides.
   buildZeppelin() {
-    return buildZeppelin(this);
+    return airshipKit().buildZeppelin(this);
   }
   // Everything under the Zeppelin's skin drops out of the sun's light mask
   // (src/zeppelin-light.ts), before the static batches merge it: the hull's
   // lamps and the sky light it, with no sun leaking through in streaks the
   // shadow map redraws differently as the view turns.
   shadeUnderSkin() {
-    return shadeUnderSkin(this);
+    return airshipKit().shadeUnderSkin(this);
   }
   // The raid round the Zeppelin (src/zeppelin-raid.ts): propellers turning,
   // sister ships, cloud streaming past, the French scouts' tracer, Archie
   // all match and L 44 going down in flames.
   drawZeppelinRaid(g: RenderScene, alpha: number, dt: number) {
-    return drawZeppelinRaid(this, g, alpha, dt);
+    return airshipKit().drawZeppelinRaid(this, g, alpha, dt);
   }
   zeppelinGlow(hex: string) {
-    return zeppelinGlow(this, hex);
+    return airshipKit().zeppelinGlow(this, hex);
   }
   zeppelinBlur() {
-    return zeppelinBlur(this);
+    return airshipKit().zeppelinBlur(this);
   }
   buildFort() {
-    return buildFort(this);
+    return fortKit().buildFort(this);
   }
   fortYardBanks(yard: FortRect, mouthStart: number, mouthEnd: number) {
-    return fortYardBanks(this, yard, mouthStart, mouthEnd);
+    return fortKit().fortYardBanks(this, yard, mouthStart, mouthEnd);
   }
   fortPortal(x: number, z: number, yaw: number, halfWidth: number) {
-    return fortPortal(this, x, z, yaw, halfWidth);
+    return fortKit().fortPortal(this, x, z, yaw, halfWidth);
   }
   fortSign(label: string, x: number, y: number, z: number, yaw: number, subtitle?: string, arrow?: "↑" | "←" | "→", width = 1.55) {
-    return fortSign(this, label, x, y, z, yaw, subtitle, arrow, width);
+    return fortKit().fortSign(this, label, x, y, z, yaw, subtitle, arrow, width);
   }
   // Distant land, the continuing front and its silhouettes as three static
   // meshes, plus a few animated entities that Low quality leaves out.

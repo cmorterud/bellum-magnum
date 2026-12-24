@@ -28,6 +28,7 @@ import { frameSeconds } from "../engine/frame-timing";
 import { keyLabel } from "../controls";
 import { situation } from "../music-situation";
 import { siegeReports } from "../siege-guns";
+import { voyageLine } from "../airship-voyage";
 import { rollingLine, rollingSounds } from "../rolling-stock-view";
 import { dist } from "../map";
 import { playSledge, playTrain } from "../train-audio";
@@ -452,7 +453,7 @@ function runFrame(now: number) {
       if (audio && scored()) audio.music.update(situation(game));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
-      const mined = mineLine(game) ?? rollingLine(game);
+      const mined = mineLine(game) ?? rollingLine(game) ?? voyageLine(game);
       if (mined) {
         setCallout(mined);
         setCalloutUntil(performance.now() + 400);

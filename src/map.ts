@@ -457,7 +457,8 @@ export interface MapDefinition {
   landmarks?: Landmark[];
   farmland?: FarmFront;
   woodland?: Woodland;
-  sectors: (Vec & { id: string; name?: string; home?: "blue" | "red" })[];
+  // `draw`: metres nearer than it is that bots count this flag while the other side holds it.
+  sectors: (Vec & { id: string; name?: string; home?: "blue" | "red"; draw?: number })[];
   boxes: Box[];
   vegetation?: Box[];
   destruction?: DestructionState;
