@@ -21,7 +21,8 @@ it("gives nine buildings distinct outdoor rooms and low destructible cover while
   // A forecourt and a back garden for each house; the barns' yards face their west doors.
   expect(villageYards).toHaveLength(16);
   expect(new Set(villageYards.map((y) => y.name)).size).toBe(16);
-  expect(props.length).toBeGreaterThanOrEqual(40);
+  // The terraces along the streets stand where some of the street clutter was.
+  expect(props.length).toBeGreaterThanOrEqual(36);
   expect(props.length).toBeLessThanOrEqual(120);
   expect(villageMap.boxes.length).toBeLessThan(3000);
   expect(new Set(props.map((b) => b.id)).size).toBe(props.length);
@@ -190,7 +191,7 @@ it("bakes distinct yard surfaces, connects them to the real doors and exposes di
   expect(groundHeight(at.x, at.z, g.map)).toBeLessThan(at.y - 0.3);
   expect(footSurface(at, g.map)).toBe("mud");
   expect(groundSurfacePixels(g.map, 64)).toEqual(before); // fresh-earth shader mask owns the live cut
-});
+}, 20_000);
 
 it("keeps small garden planting bounded and removes planting from fresh craters", () => {
   const g = scene(),

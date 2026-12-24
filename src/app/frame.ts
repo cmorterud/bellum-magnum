@@ -28,6 +28,8 @@ import { frameSeconds } from "../engine/frame-timing";
 import { keyLabel } from "../controls";
 import { situation } from "../music-situation";
 import { siegeReports } from "../siege-guns";
+import { rollingLine, rollingSounds } from "../rolling-stock-view";
+import { playTrain } from "../train-audio";
 import { mineLine, mineTremble, mineHeard } from "../mine-view";
 import { enclosure } from "../gun-voices";
 import { fortAcoustics } from "../fort-acoustics";
@@ -448,7 +450,7 @@ function runFrame(now: number) {
       if (audio && scored()) audio.music.update(situation(game));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
-      const mined = mineLine(game);
+      const mined = mineLine(game) ?? rollingLine(game);
       if (mined) {
         setCallout(mined);
         setCalloutUntil(performance.now() + 400);
@@ -462,6 +464,8 @@ function runFrame(now: number) {
       }
       if (audio && game.phase === "playing" && game.artillery.enabled)
         for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p)) audio.siegeGun(delay, level);
+      if (game.phase === "playing")
+        for (const s of rollingSounds(game.map, wholeTick)) if (audio) playTrain(audio, { ...s, engine: !!s.track.crushes });
       if (wholeTick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
       if (game.rain && wholeTick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));

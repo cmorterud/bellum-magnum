@@ -42,22 +42,22 @@ export interface Field {
 const attack: FieldMode = {
   id: "default",
   name: "Attack and defend",
-  brief: "One army storms the line phase by phase. The other holds it.",
+  brief: "One side attacks the flags. The other defends them.",
 };
 const hold = (id: ModeId): FieldMode => ({
   id,
   name: "Domination",
-  brief: "Every flag at once. Hold more of them for longer than the enemy.",
+  brief: "Hold more flags than the enemy.",
 });
 const flags = (id: ModeId): FieldMode => ({
   id,
   name: "Capture the flag",
-  brief: "Raid their flag, carry it home, and keep them off yours.",
+  brief: "Steal their flag. Bring it home.",
 });
 const waves: FieldMode = {
   id: "hold",
   name: "Hold the Line",
-  brief: "You, up to three friends and a few comrades against ten growing waves. Build between them.",
+  brief: "Survive ten waves. Build between them.",
 };
 const mission = (id: MissionId): FieldMode => ({
   id: "mission",

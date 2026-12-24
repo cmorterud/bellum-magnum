@@ -1,4 +1,5 @@
 import type { ReportReason } from "./fair-play";
+import { placeRollingStock } from "../rolling-stock";
 import { replayDestruction, type DestructionChange } from "../destruction";
 import type { Loadout } from "../loadouts";
 import { gunAim, mountedGun, type Emplacement } from "../emplacements";
@@ -76,6 +77,7 @@ export function applyHalfTick(
   local: LocalSoldierSnapshot,
 ) {
   Object.assign(game, state);
+  if (placeRollingStock(game.map, game.tick)) game.collision.boxesMoved?.();
   const tanks = new Map<number, Pose6 | undefined>(),
     bikes = new Map<number, Pose6 | undefined>();
   for (const t of game.tanks.list) {
@@ -144,6 +146,7 @@ export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSo
   const bikes = new Map(game.sidecars.list.map((b) => [b.id, b]));
   const drops = new Map(game.weaponDrops.list.map((d) => [d.id, d]));
   Object.assign(game, state);
+  if (placeRollingStock(game.map, game.tick)) game.collision.boxesMoved?.();
   game.weaponDrops = {
     list: weaponDrops.list.map((wire) => {
       const drop = readDrop(wire),

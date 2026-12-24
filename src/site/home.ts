@@ -24,8 +24,7 @@ import type { Site } from "./site";
 import { showInWarRoom, soloSection } from "./solo";
 
 const base = import.meta.env.BASE_URL;
-export const pitch =
-  "Go over the top with dozens of soldiers a side on the real battlefields of the First World War, from Ypres and Verdun to Gallipoli. Free in your browser, with nothing to install.";
+export const pitch = "A free WW1 shooter. Huge battles, right in your browser.";
 
 function hero(site: Site, stops: Stops) {
   const { choices, online } = site;
@@ -35,19 +34,19 @@ function hero(site: Site, stops: Stops) {
       <h1 class="hero-wordmark"><img src="${wordmarkURL}" alt="Bellum Magnum" width="1413" height="234"></h1>
       <p class="hero-pitch">${pitch}</p>
       <div class="hero-go"><button type="button" class="s-button deploy" id="hero-deploy"><b></b><small></small></button>
-        <a class="s-text" href="${base}?map=training">${trained ? "Training Grounds" : "New here? Basic training, seven minutes"}</a></div>
+        <a class="s-text" href="${base}?map=training">${trained ? "Training" : "New? Learn to play in 7 minutes"}</a></div>
     </div>
     <div class="doors" role="group" aria-label="Three ways to play">
-      <a class="door solo-door" href="#solo"><span class="door-picture" style="background-image:url('${publicAsset("previews/spring-offensive.jpg")}')"></span><span class="door-words"><small>You and the bots</small><b>Solo</b><span>Lead from the front in battles of up to 64 a side. Set it up your way.</span><i>Set up a battle</i></span></a>
-      <a class="door coop-door" data-page="co-op" href="${sitePath("co-op", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/wounded.jpg")}')"></span><span class="door-words"><small>Two to four friends</small><b>Co-op</b><span>One squad on any battlefield, or on a mission of its own.</span><i data-now="squads">Raise a squad</i></span></a>
-      <a class="door pvp-door" data-page="pvp" href="${sitePath("pvp", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/gas.jpg")}')"></span><span class="door-words"><small>Up to 32 players</small><b>PvP</b><span>Players on both sides of no man's land. Walk into a battle at any moment.</span><i data-now="players">Quick match</i></span></a>
+      <a class="door solo-door" href="#solo"><span class="door-picture" style="background-image:url('${publicAsset("previews/spring-offensive.jpg")}')"></span><span class="door-words"><small>You and the bots</small><b>Solo</b><span>Pick a map and play.</span><i>Choose a map</i></span></a>
+      <a class="door coop-door" data-page="co-op" href="${sitePath("co-op", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/wounded.jpg")}')"></span><span class="door-words"><small>Up to 4 friends</small><b>Co-op</b><span>Send a link. Fight on the same side.</span><i data-now="squads">Play with friends</i></span></a>
+      <a class="door pvp-door" data-page="pvp" href="${sitePath("pvp", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/gas.jpg")}')"></span><span class="door-words"><small>Up to 32 players</small><b>PvP</b><span>Jump into a battle that is already going.</span><i data-now="players">Find a battle</i></span></a>
     </div>
   </section>`);
   box.prepend(filmReel(["zerohour", "tanks", "gas", "collapse", "rain"], stops));
   const deploy = box.querySelector<HTMLButtonElement>("#hero-deploy")!;
   const say = () => {
     const { field, kit, size } = choices.now;
-    deploy.querySelector("b")!.textContent = site.returning ? `Continue as ${kitNames[kit].name.toLowerCase()}` : "Deploy now";
+    deploy.querySelector("b")!.textContent = site.returning ? `Play as ${kitNames[kit].name.toLowerCase()}` : "Play now";
     deploy.querySelector("small")!.textContent = `${field.name} · ${size} v ${size}`;
   };
   say();
@@ -73,9 +72,9 @@ function frontSection(site: Site) {
   const { day, when } = warDayFor(new Date());
   const field = fieldById(day.map);
   const box =
-    html(`<section class="s-section" id="front" aria-labelledby="front-title">${head("THE FRONT RIGHT NOW", "Every battle, by every player", "The War Office keeps the tally of the whole war, played by everyone, everywhere, and its communiqué marks the day in the Great War.", "front-title")}
+    html(`<section class="s-section" id="front" aria-labelledby="front-title">${head("THE WAR SO FAR", "Every battle, by every player", "What everyone has done so far, and what happened on this day in WW1.", "front-title")}
     <article class="communique" aria-label="War Office communiqué"><div class="communique-head"><div class="communique-crest">WAR OFFICE</div><div class="communique-title">COMMUNIQUÉ</div><div class="communique-date">${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div></div>
-    <div class="communique-body"><div class="communique-day"><div class="eyebrow">${when === "today" ? "ON THIS DAY IN THE GREAT WAR" : when === "season" ? "THIS SEASON IN THE GREAT WAR" : "FROM THE CALENDAR OF THE GREAT WAR"}</div><h3>${escapeHTML(warDate(day))}</h3><p>${escapeHTML(day.text)}</p>${field ? `<button type="button" class="communique-go">Fight at ${escapeHTML(field.name)}</button>` : ""}</div>${warOfficeHTML()}</div></article></section>`);
+    <div class="communique-body"><div class="communique-day"><div class="eyebrow">${when === "today" ? "ON THIS DAY IN WW1" : when === "season" ? "THIS SEASON IN WW1" : "FROM THE CALENDAR OF WW1"}</div><h3>${escapeHTML(warDate(day))}</h3><p>${escapeHTML(day.text)}</p>${field ? `<button type="button" class="communique-go">Play ${escapeHTML(field.name)}</button>` : ""}</div>${warOfficeHTML()}</div></article></section>`);
   const go = box.querySelector<HTMLButtonElement>(".communique-go");
   if (go) go.onclick = () => showInWarRoom(site, day.map);
   return box;
@@ -84,7 +83,7 @@ function frontSection(site: Site) {
 /** The soldier's record, his name and the kit he has earned. */
 function serviceSection(site: Site, stops: Stops) {
   const box =
-    html(`<section class="s-section" id="service" aria-labelledby="service-title">${head("YOUR SERVICE", "Your war so far", "Kept in this browser, with no account.", "service-title")}<div class="service-card"></div>
+    html(`<section class="s-section" id="service" aria-labelledby="service-title">${head("YOUR RECORD", "Your progress", "Saved in this browser. No account needed.", "service-title")}<div class="service-card"></div>
     <div class="soldier-name"><button type="button" class="name-change" data-name-change aria-expanded="false" aria-controls="name-picker">Change your soldier's name</button><div id="name-picker" class="name-picker" hidden></div></div></section>`);
   const army = () => armyOf(site.choices.now.field, "blue"),
     card = box.querySelector(".service-card")!,
@@ -131,7 +130,7 @@ function despatchSection() {
   const latest = builtDespatches();
   if (!latest.length) return;
   const box = html(
-    `<section class="s-section" id="despatches" aria-labelledby="despatches-title">${head("DESPATCHES FROM THE FRONT", "Fresh from the front", "Bellum Magnum changes most days. Each release is stamped once it has passed its live check; these are the latest.", "despatches-title")}</section>`,
+    `<section class="s-section" id="despatches" aria-labelledby="despatches-title">${head("NEWS", "What's new", "The game changes most days. These are the latest updates.", "despatches-title")}</section>`,
   );
   box.append(despatchCards(latest));
   return box;

@@ -238,6 +238,8 @@ export interface DestructionChange {
   laid?: WireSegment[];
   // Canal swing spans this change swung shut.
   swings?: string[];
+  // The rake of wagons that came to rest (src/rolling-stock.ts).
+  rolled?: string;
   // The round hole this blast broke through walls (src/wall-holes.ts).
   breaks?: WallBreak;
   // A tile of a mine's crater (src/mine-shape.ts). Its ground is worked out

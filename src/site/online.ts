@@ -156,8 +156,8 @@ export function battleRowHTML(battle: BattleListing, now: number, ping?: number 
 
 /** "3 open squads now", for a door or a hero. */
 export const squadsNow = (front: Front) =>
-  front.squads.length ? `${front.squads.length} open squad${front.squads.length === 1 ? "" : "s"} now` : "Raise a squad, share the link";
+  front.squads.length ? `${front.squads.length} open squad${front.squads.length === 1 ? "" : "s"} now` : "Send a link and play";
 export function playersNow(front: Front) {
   const players = front.battles.reduce((sum, b) => sum + b.players, 0);
-  return players ? `${players} player${players === 1 ? "" : "s"} fighting now` : "One click into a battle";
+  return players ? `${players} player${players === 1 ? "" : "s"} playing now` : "One click and you're in";
 }

@@ -242,6 +242,9 @@ export interface OffensivePlan {
   // the first to fall first. The phases then only say how deep each flag lies,
   // for the spawns and the opening barrage.
   lanes?: { name: string; flags: string[] }[];
+  // With lanes: some of a fallen flag's defenders lie in wait in the houses on
+  // the way to the next (src/ambush.ts).
+  ambush?: true;
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };
@@ -420,6 +423,8 @@ export interface MapDefinition {
   // Great guns standing on the field and firing over it (src/siege-guns.ts),
   // each with solid "siege-gun-<i>" barrier boxes as its colliders.
   siegeGuns?: import("./siege-guns").SiegeGun[];
+  // Wagons that shunt along their rails during a match (src/rolling-stock.ts).
+  rollingStock?: import("./rolling-stock").RollingTrack[];
   // A mine dug under the field, and how long after the whistle it goes up (src/mine.ts).
   mine?: Vec & { seconds: number };
   scoring?: "sectors" | "eliminations" | "domination" | "ctf";

@@ -57,6 +57,8 @@ Where each lane of an attack advances on its own (`src/offensive-lanes.ts`), the
 
 On a map with covered ways (`MapDefinition.coveredWays`), one squad in four of an offensive's attackers goes round whole: into the way where it is nearest, along it past the flag, and out at the defenders' side or rear. A way more than 1.8 times the straight walk (and 30 m) is left alone (`coveredRules` in `src/ai/section.ts`).
 
+Where an offensive has `ambush` set, one defender in three of a lane whose flag has just fallen leaves the squad's orders for a while and waits by the way to the next flag (`src/ambush.ts`).
+
 ## What a level changes in the hive
 
 A level (`recruit`, `regular`, `veteran`) sets how well a side's links work, on top of the reaction, aim, grenade, squad memory, overwatch and hearing it already set. Aim moves least; the links are where a better side is smarter and not only deadlier.

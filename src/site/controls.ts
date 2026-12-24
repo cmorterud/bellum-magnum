@@ -66,7 +66,7 @@ export function tiles<T extends string>(o: {
 export function fieldRail(choices: ChoiceStore, stops: Stops, name = "field") {
   const rail = tiles({
     name,
-    label: "Battlefield",
+    label: "Map",
     className: "field-rail",
     options: () =>
       fields.map((f) => ({
@@ -84,7 +84,7 @@ export function fieldRail(choices: ChoiceStore, stops: Stops, name = "field") {
 export function modeTiles(choices: ChoiceStore, stops: Stops, name = "mode") {
   const t = tiles({
     name,
-    label: "Battle",
+    label: "Game mode",
     className: "mode-tiles",
     options: () => choices.now.field.modes.map((m) => ({ value: m.id, markup: `<b>${m.name}</b><small>${m.brief}</small>` })),
     chosen: () => choices.now.mode,
@@ -125,7 +125,7 @@ export function sizeTiles(choices: ChoiceStore, stops: Stops) {
     options: () => {
       const { field, mode, size: own } = choices.now,
         { mission } = modeOf(field, mode);
-      if (mission) return [{ value: "mission", markup: `<b>Alone</b><small>or raise a squad: ${mission.players}</small>` }];
+      if (mission) return [{ value: "mission", markup: `<b>Alone</b><small>or with friends: ${mission.players}</small>` }];
       // Hold the Line sets its own.
       if (mode === "hold") {
         const best = holdBest(field.id);
@@ -166,8 +166,8 @@ export function difficultyTiles(choices: ChoiceStore, stops: Stops, name = "diff
 /** Tanks and rain, where the battlefield has them. */
 export function conditionSwitches(choices: ChoiceStore, stops: Stops) {
   const box = html(`<div class="switches">
-    <label class="switch" data-switch="tanks"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span><b>Tanks</b><small>One a side, crewed by bots until you climb in</small></span></label>
-    <label class="switch" data-switch="rain"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span><b>Rain</b><small>The trenches flood and the mud drags at you</small></span></label>
+    <label class="switch" data-switch="tanks"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span><b>Tanks</b><small>One per side. Climb in to drive</small></span></label>
+    <label class="switch" data-switch="rain"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span><b>Rain</b><small>Trenches flood and mud slows you</small></span></label>
   </div>`);
   const paint = () => {
     const { field, mode, tanks, rain } = choices.now,
@@ -209,7 +209,7 @@ export const loadKitScreen = () =>
  * the kits in a quiet moment, so the click itself paints first.
  */
 export function kitScreen(choices: ChoiceStore, stops: Stops) {
-  const slot = html(`<div class="kit-slot" id="kit-slot"><p class="kit-wait">Laying out your kit…</p></div>`);
+  const slot = html(`<div class="kit-slot" id="kit-slot"><p class="kit-wait">Loading your class…</p></div>`);
   let picker: Picker | undefined,
     issued = "",
     waiting: (() => void) | undefined,
@@ -225,10 +225,10 @@ export function kitScreen(choices: ChoiceStore, stops: Stops) {
     picker = new LoadoutPicker({
       map: asKitMap(field),
       chosen: kit,
-      caption: "Change it any time, even between lives",
+      caption: "You can change it any time you die",
       tanksOn: tanks,
       faction: armyOf(field, side),
-      heading: "Your kit",
+      heading: "Your class",
     });
     const mine = picker;
     picker.onchange = () => mine === picker && choices.set({ kit: mine.value });
@@ -238,9 +238,7 @@ export function kitScreen(choices: ChoiceStore, stops: Stops) {
     waiting?.();
     waiting = whenIdle(
       () =>
-        void issue().catch(
-          () => (slot.innerHTML = `<p class="kit-wait">The kit screen didn't load. You still deploy with your last kit.</p>`),
-        ),
+        void issue().catch(() => (slot.innerHTML = `<p class="kit-wait">This didn't load. You can still play with your last class.</p>`)),
       300,
     );
   };
@@ -263,7 +261,7 @@ export function kitScreen(choices: ChoiceStore, stops: Stops) {
 export function kitChips(choices: ChoiceStore, stops: Stops, kits: readonly { id: Loadout; name: string; tagline: string }[]) {
   const t = tiles({
     name: "kit-chip",
-    label: "Kit",
+    label: "Class",
     className: "kit-chips",
     options: () => kits.map((k) => ({ value: k.id, markup: `<b>${escapeHTML(k.name)}</b><small>${escapeHTML(k.tagline)}</small>` })),
     chosen: () => (kits.some((k) => k.id === choices.now.kit) ? choices.now.kit : "rifleman"),

@@ -762,4 +762,6 @@ export interface Fall {
 export interface CollisionWorld extends Collider {
   setMap?(map: MapDefinition): void;
   updateWorld?(change: DestructionChange): void;
+  /** Boxes of the map have moved where they are (src/rolling-stock.ts). */
+  boxesMoved?(): void;
 }

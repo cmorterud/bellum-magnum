@@ -17,7 +17,7 @@ export const terraceRules = {
   // Window bays across each front.
   bays: 2,
   // Most houses on the map, and the shortest run built as a terrace.
-  houses: 26,
+  houses: 48,
   minRun: 2,
   longestRun: 6,
   // Keep this clear of every flag and capture-the-flag point, and of the
