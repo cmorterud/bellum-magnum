@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { buildFlood } from "../flood-render";
 import { trenchClub } from "../close-quarters";
 import type { RenderScene } from "./scene";
 import { viewHandMesh, viewHandMeshes } from "./view-arms";
@@ -172,6 +173,10 @@ export function* buildMapSteps(self: Renderer): Work {
   if (map.streams) {
     self.buildStreams();
     yield "streams";
+  }
+  if (map.flood) {
+    buildFlood(self);
+    yield "flood";
   }
   if (map.boundary) {
     self.buildBoundaryWire();

@@ -17,6 +17,7 @@ import {
 } from "./map";
 import type { Vec } from "./engine/vec";
 import { buildTrenchRelief, buildTrenchElevation } from "./terrain-relief";
+import { cutHanebeek, hanebeek } from "./ypres-flood";
 import { stretchOf, widenBy, widenedBy, ypresFront, ypresRear, ypresWiden } from "./ypres-layout";
 import { laneDistance, ypresFieldRules, ypresFieldStanding, ypresFieldTerrain, ypresLanes } from "./ypres-field";
 
@@ -522,6 +523,13 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
   yield "map";
   trenchMap.terrain!.elevation = buildTrenchElevation(trenchMap, 30 + gap, rear ? ypresRise : undefined, rear ? depthPlots : []);
 
+  // The Hanebeek floods the middle of the wider no man's land (src/ypres-flood.ts).
+  if (rear) {
+    yield "map";
+    trenchMap.flood = hanebeek;
+    cutHanebeek(trenchMap, hanebeek, [{ x: 8.5, z: -4 }]);
+  }
+
   // Timber belongs against solid earth, never across a communication trench or ramp.
   // Clip each decorative panel to the actual terrain boundary so its visible shape
   // agrees with the earth collision, including the independently authored communication junctions.
@@ -704,7 +712,9 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       ],
       pool: { perSoldier: 6, perPhase: 2.25 },
       clock: { start: 630, perPhase: 405 },
-      defenderRespawn: 20,
+      // Up from 20 with the Hanebeek in flood: wading thins the waves, and at
+      // 20 none of six bot attacks took the first line. At 30 three won.
+      defenderRespawn: 30,
       // Germany had no tanks in Flanders in 1917, and here its one tank parked
       // beside Potsdam and killed more than half the men sent at that flag
       // (all-bot matches, 2026-12-22). Britain's still lead the attack.

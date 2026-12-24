@@ -7,7 +7,7 @@ export const trenches = {
   setting: "Ypres salient · August 1917",
   factions: "Britain · Imperial Germany",
   description:
-    "Frezenberg, east of Ypres: flooded farmland, farm pillboxes and exposed trench crossings. Britain attacks in three phases; domination fights for seven flags.",
+    "Frezenberg, east of Ypres: a flooded valley to cross by duckboard or by wading, then farm pillboxes. Britain attacks in three phases; domination fights for seven flags.",
   size: 40,
   otherSize: 50,
   sizes: [12, 25, 40, 50],

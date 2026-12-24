@@ -2,6 +2,7 @@
 // water, solid boxes by kind, trees), in the overhead frame the rendered
 // pictures use (src/map-overhead.ts). The map guide shows it
 // when no current picture exists; the map editor draws it under its edits.
+import { floodDepth } from "./standing-water";
 import { groundHeight, type MapDefinition } from "./map";
 import { overheadFrame } from "./map-overhead";
 import { yieldToBrowser } from "./engine/sliced-work";
@@ -42,7 +43,8 @@ export async function drawPlan(map: MapDefinition): Promise<HTMLCanvasElement> {
         const dx = (hs[r * cols + Math.min(cols - 1, q + 1)] - hs[r * cols + Math.max(0, q - 1)]) / (2 * metres);
         const dz = (hs[Math.min(rows - 1, r + 1) * cols + q] - hs[Math.max(0, r - 1) * cols + q]) / (2 * metres);
         const shade = Math.max(0.45, Math.min(1.35, 1 + (-dx - dz) * 0.6));
-        const wet = v < -0.5;
+        const wet =
+          v < -0.5 || (!!map.flood && floodDepth(f.x0 + ((q + 0.5) * step) / scale, f.z0 + ((r + 0.5) * step) / scale, map, v) > 0);
         const [R, G, B] = wet ? [70, 92, 104] : [96 + 70 * t, 92 + 62 * t, 64 + 44 * t];
         g.fillStyle = `rgb(${(R * shade) | 0},${(G * shade) | 0},${(B * shade) | 0})`;
         g.fillRect(q * step, r * step, step, step);

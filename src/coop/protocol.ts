@@ -114,7 +114,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 64: Nimy's new terraces and the side street between them.
 // 65: Railhead's rolling wagons, trolley and footbridge (src/rolling-stock.ts):
 // a page walks its own rider along with them, and "shunt" changes.
-export const coopProtocol = 65;
+// 66: the flooded Hanebeek at Ypres: MapDefinition.flood, its bed, and the pace of wading it.
+export const coopProtocol = 66;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

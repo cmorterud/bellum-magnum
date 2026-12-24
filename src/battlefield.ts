@@ -5,6 +5,7 @@ import { fortThumps } from "./fort-siege";
 import { flakBursts } from "./flak";
 import { fallRules, raidFlak, raidGunfire, sisterPoses } from "./zeppelin-raid";
 import { inCraterPond } from "./no-mans-land";
+import { onFloodTrack } from "./standing-water";
 import { floodAt, waterDepth } from "./weather";
 import { groundField, villageRoad } from "./ground-surface";
 import { treeHasCrown } from "./vegetation";
@@ -182,6 +183,7 @@ export function footSurface(
   const board = boards.find((b) => Math.abs(p.x - b.x) <= 0.65 && Math.abs(p.z - b.z) <= 0.9);
   if (board && intactBoard(board, map)) return "wood";
   const y = groundHeight(p.x, p.z, map);
+  if (onFloodTrack(p.x, p.z, map, y)) return "wood";
   if (map.woodland && y > 1.5 && y >= baseGroundHeight(p.x, p.z, map) - 0.15 && groundField(map, p.x, p.z).litter > 0.35) return "leaves";
   if (flood !== undefined) return waterDepth(p, map, flood) > 0.03 ? "splash" : "sludge";
   return inCraterPond(p, map) ? "splash" : "mud";

@@ -1,5 +1,6 @@
 // What a round or a blast struck, as far as its look is concerned: the dust,
 // chips and sparks it throws. Presentation only; nothing here feeds the sim.
+import { floodSurface } from "./standing-water";
 import { streamWater } from "./streams";
 import { craterPonds } from "./no-mans-land";
 import { groundHeight, type Box, type MapDefinition } from "./map";
@@ -139,6 +140,10 @@ export function impactSurface(map: MapDefinition, at: Vec & { y: number }, conte
   if (Math.abs(at.y - ground) < 0.4)
     for (const pond of craterPonds(map))
       if (Math.hypot(at.x - pond.x, at.z - pond.z) < pond.radius * 0.8 && Math.abs(at.y - pond.y) < 0.25) return "water";
+  if (map.flood) {
+    const water = floodSurface(at.x, at.z, map);
+    if (water !== undefined && water > ground && Math.abs(at.y - water) < 0.4) return "water";
+  }
   if (map.streams) {
     const water = streamWater(at.x, at.z, map);
     if (water !== undefined && Math.abs(at.y - water) < 0.3) return "water";

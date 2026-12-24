@@ -7,6 +7,7 @@ import type { FortLayout } from "./fort-vaux-map";
 import type { ZeppelinLayout } from "./zeppelin-map";
 import type { MapNest, MapPickup } from "./map-armoury";
 import type { MapMotorcycle } from "./sidecar";
+import type { Flood } from "./standing-water";
 import { dist, type Vec } from "./engine/vec";
 import { dressed } from "./map-traits";
 export const terrainResolution = 0.25;
@@ -326,6 +327,8 @@ export interface MapDefinition {
   // channel the map cut along `points`, except within `gap` metres of the
   // map's centre where a bridge carries the ground over it.
   streams?: { points: Vec[]; gap?: number }[];
+  // A flooded valley across the field (src/standing-water.ts).
+  flood?: Flood;
   // Weapons waiting at fixed spots and machine guns in fixed nests either side
   // can man (src/map-armoury.ts).
   weaponPickups?: MapPickup[];
