@@ -37,7 +37,8 @@ export const frameColumns = [
   "heapMB",
   // The 3D scene's share of the canvas, in percent (automatic resolution, src/engine/render/dynamic-resolution.ts).
   "renderScalePct",
-  // What a fixed piece of work took the graphics chip (gpu-yardstick.ts): once a second, else -1.
+  // What a fixed piece of work took the graphics chip (gpu-yardstick.ts): every three seconds, else -1.
+  // The picture before each was not drawn.
   "yardstickMs",
   // 1 while a CSS filter lies over the whole canvas (shell shock, the player's death).
   "canvasFilter",
@@ -134,7 +135,8 @@ export class FrameProfile {
     this.marks = [];
     this.newShaders = [];
     this.shadersSeen = (this.app.graphicsDevice as Device).shaders?.length ?? 0;
-    if (this.withYardstick) this.yardstick ??= GpuYardstick.make((this.app.graphicsDevice as Device).unmaskedRenderer);
+    if (this.withYardstick)
+      this.yardstick ??= GpuYardstick.make((this.app.graphicsDevice as Device).unmaskedRenderer, (on) => (this.app.autoRender = !on));
     this.recording = true;
   }
   mark(label: string) {
@@ -142,6 +144,7 @@ export class FrameProfile {
   }
   stop() {
     this.recording = false;
+    this.yardstick?.release();
     return { columns: frameColumns, rows: this.rows, passes: this.passes, marks: this.marks, shaders: this.newShaders };
   }
   info() {
