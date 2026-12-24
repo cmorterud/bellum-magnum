@@ -1013,7 +1013,7 @@ function markdown(results, before) {
       if (fixed)
         L.push(
           "",
-          "The fixed test is the same work each time: when it takes longer, the graphics chip itself has slowed down or is shared.",
+          "The fixed test is the same work each time, on a chip left idle for one picture: when it takes longer, the graphics chip itself has slowed down.",
         );
     }
     L.push("", "CPU per frame, ms (mean / p95 / max):", "");

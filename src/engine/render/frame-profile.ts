@@ -135,7 +135,8 @@ export class FrameProfile {
     this.marks = [];
     this.newShaders = [];
     this.shadersSeen = (this.app.graphicsDevice as Device).shaders?.length ?? 0;
-    if (this.withYardstick)
+    // Not where something else already decides which pictures are drawn.
+    if (this.withYardstick && this.app.autoRender)
       this.yardstick ??= GpuYardstick.make((this.app.graphicsDevice as Device).unmaskedRenderer, (on) => (this.app.autoRender = !on));
     this.recording = true;
   }
