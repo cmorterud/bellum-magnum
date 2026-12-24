@@ -212,7 +212,9 @@ export function advanceAssaults(g: Game) {
             )[0];
         const target = flag
           ? { x: flag.x, z: flag.z }
-          : opposing.sections.map((s) => ({ x: s.x + side * 1.6, z: s.stepZ ?? s.z })).sort((a, b) => dist(a, nearest) - dist(b, nearest))[0];
+          : opposing.sections
+              .map((s) => ({ x: s.x + side * 1.6, z: s.stepZ ?? s.z }))
+              .sort((a, b) => dist(a, nearest) - dist(b, nearest))[0];
         // On a widened field the hole past the middle is still 30 m short:
         // a wave gathers for its rush in the last one before the flag.
         const last =

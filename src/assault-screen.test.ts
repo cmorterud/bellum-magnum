@@ -49,17 +49,27 @@ const fullBattle = () =>
     zeroHour: false,
   });
 
+// Past the front trench, with these flags open at once.
+function openTogether(g: Game, ids: string[]) {
+  const o = g.offensive!;
+  o.phase = 2;
+  o.phases[2] = ids.map((id) => g.sectors.findIndex((s) => s.id === id));
+}
+
 it("brings the German garrison back to the second line once the front trench is lost", () => {
   const g = fullBattle();
   const garrison = g.players.filter((p) => p.team === "red" && firingPosition(g, p));
   expect(garrison.length).toBeGreaterThan(20);
+  // Potsdam is in the front trench too: they hold it until that has gone as well.
   g.offensive!.phase = 1;
+  expect(garrison.some((p) => firingPosition(g, p))).toBe(true);
+  g.offensive!.phase = 2;
   for (const p of garrison) expect(firingPosition(g, p)).toBeUndefined();
 });
 
 it("keeps screening the later flags with smoke, one then the other", () => {
   const g = fullBattle();
-  g.offensive!.phase = 1;
+  openTogether(g, ["E", "F"]);
   const screened: string[] = [];
   for (g.tick = 1; g.tick <= assaultScreen.everySeconds * 30 * 2 + 60; g.tick++) {
     advanceAssaults(g);
@@ -73,7 +83,7 @@ it("puts both sides' squads under command past the front trench, and sends the a
   const g = fullBattle();
   advanceTactics(g);
   expect(g.tactics!.squads.some((s) => s.commanded)).toBe(false);
-  g.offensive!.phase = 1;
+  openTogether(g, ["E", "F"]);
   for (let i = 0; i <= squadRules.commandTicks; i++) {
     g.tick++;
     advanceTactics(g);

@@ -38,14 +38,14 @@ export const ypresFieldRules = {
 // the flag use all of it), so the lanes are laid turned about the centre:
 // the railway runs out from the British line and gives out about 15 m short
 // of the German wire (x 35.5), the avenue does the same from the German side,
-// and the sunken road stops well short of both. The last rush onto a trench
-// is always made in the open.
+// and the sunken road stops well short of both. The spurs below run on toward
+// the front-trench flags, but a trench itself is still rushed in the open.
 export const ypresLanes = {
   railway: { from: { x: -40, z: -58 }, to: { x: 20, z: -66 }, height: 1.4, top: 1.5, slope: 2.5 },
   road: { from: { x: -24, z: 13 }, to: { x: 24, z: 8 }, depth: 1.1, halfWidth: 2.3 },
   // Off the sunken road's line, a shallow way worn toward each front-trench
   // flag and ending in a deep hole short of the wire: men died in the last
-  // 25 m, on ground with no cover at all (Cody, 2026-12-24).
+  // 25 m, on ground with no cover at all (bot matches, 2026-12-24).
   spurs: [
     { from: { x: 10, z: -33 }, to: { x: 48, z: -37 }, hole: { x: 32, z: -37 } },
     { from: { x: 10, z: 36 }, to: { x: 45, z: 41 }, hole: { x: 31, z: 40 } },

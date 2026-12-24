@@ -85,7 +85,7 @@ describe("Ypres' closed pillboxes", () => {
       zeroHour: false,
     });
     g.commandOverride = () => idle();
-    g.offensive!.phase = 2;
+    g.offensive!.phase = g.offensive!.phases.length - 1;
     const i = boxes.findIndex((b) => b.id === "G0"),
       b = boxes[i],
       flag = g.sectors.find((s) => s.id === "G")!,

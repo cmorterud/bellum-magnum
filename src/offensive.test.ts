@@ -76,9 +76,9 @@ describe("attack and defend", () => {
     expect(g.sectors.map((s) => s.owner)).toEqual(Array(8).fill("red"));
     expect(g.sectors.map((s) => flagStatus(g, s))).toEqual(["open", "open", "locked", "locked", "locked", "locked", "locked", "locked"]);
     expect(g.duration).toBe(offensiveDuration(plan) + 1);
-    expect(offensiveClock(g)).toBe("07:30");
-    // ANZAC gets three respawns a man; the Ottoman army is never counted.
-    expect(g.reinforcements.remaining.blue).toBe(23);
+    expect(offensiveClock(g)).toBe("08:00");
+    // ANZAC gets eight respawns a man; the Ottoman army is never counted.
+    expect(g.reinforcements.remaining.blue).toBe(48);
     expect(reinforcementsLeft(g, "red")).toBe(true);
     expect(teamSpawn(g, "blue")).toEqual(gallipoliMap.spawn.blue);
     expect(teamSpawn(g, "red")).toEqual(plan.phases[0].spawn!.red);
@@ -111,9 +111,9 @@ describe("attack and defend", () => {
         }
       if (!taken) blue(g).forEach((p) => stand(g, p, "B"));
     });
-    expect(taken).toMatchObject({ phase: "taken", taken: 1, next: 1, flags: ["A", "B"], added: { seconds: 280, reinforcements: 7 } });
-    expect(g.offensive!.deadline).toBe(before.deadline + 280 * 30);
-    expect(g.reinforcements.remaining.blue).toBe(before.pool + 7);
+    expect(taken).toMatchObject({ phase: "taken", taken: 1, next: 1, flags: ["A", "B"], added: { seconds: 270, reinforcements: 12 } });
+    expect(g.offensive!.deadline).toBe(before.deadline + 270 * 30);
+    expect(g.reinforcements.remaining.blue).toBe(before.pool + 12);
     expect(g.sectors.map((s) => flagStatus(g, s))).toEqual(["taken", "taken", "open", "open", "locked", "locked", "locked", "locked"]);
     // ANZAC deploys 40 m behind Quinn's Post rather than at its planned spot.
     const c = gallipoliMap.sectors.find((s) => s.id === "C")!;
@@ -148,7 +148,7 @@ describe("attack and defend", () => {
 
   it("is won by the attacker when the last phase falls", () => {
     const g = still();
-    for (let phase = 0; phase < 5 && g.phase === "playing"; phase++) takePhase(g);
+    for (let phase = 0; phase < plan.phases.length && g.phase === "playing"; phase++) takePhase(g);
     expect(g.phase).toBe("ended");
     expect(g.winner).toBe("blue");
     expect(g.offensive!.result).toBe("taken");
@@ -174,7 +174,7 @@ describe("attack and defend", () => {
     kill(r);
     expect(redeployTicks).toBe(5 * 30);
     expect(r.respawnAt - g.tick).toBe(redeployTicks);
-    for (let i = 0; i < 6 && g.phase === "playing"; i++) {
+    for (let i = 0; i < 10 && g.phase === "playing"; i++) {
       for (const p of blue(g)) if (p.hp > 0) kill(p);
       run(g, 160);
     }
@@ -190,12 +190,12 @@ describe("attack and defend", () => {
   it("shows the phase, the attacker's pool and padlocks on the locked flags", () => {
     const g = still();
     const strip = offensiveStrip(g);
-    expect(strip).toContain("PART 1 OF 5");
-    expect(strip).toContain("YOUR LIVES · 23");
+    expect(strip).toContain("PART 1 OF 6");
+    expect(strip).toContain("YOUR LIVES · 48");
     expect(strip.match(/class="padlock"/g)).toHaveLength(6);
     expect(reinforcementTally(g)).toBe("");
     const [win, first, lose] = offensiveBrief(gallipoliMap);
-    expect(win).toContain("ANZAC attacks and must take every flag, in 5 parts.");
+    expect(win).toContain("ANZAC attacks and must take every flag, in 6 parts.");
     expect(first).toContain("Table Top and Owen&#39;s Gully");
     expect(lose).toContain("ANZAC loses if time or lives run out.");
   });

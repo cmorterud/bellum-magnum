@@ -11,7 +11,7 @@ import { groundHeight } from "./map";
 vi.setConfig({ testTimeout: 60000 });
 
 describe("a phase's counterattack", () => {
-  it("brings the fallen back at once, blows the whistle and is spent after one go", () => {
+  it("blows the whistle, brings nobody back early and is spent after one go", () => {
     const g = new Game(new WorldCollision(ypresMap), true, 3600, 7, undefined, {
       map: ypresMap,
       humanPlayerIds: [],
@@ -43,7 +43,8 @@ describe("a phase's counterattack", () => {
     Object.assign(first, { x: flag.x, z: flag.z, y: groundHeight(flag.x, flag.z, ypresMap), protectedUntil: Infinity });
     run(3);
     expect(o.counterattack).toMatchObject({ phase: last });
-    expect(red.every((p) => p.hp > 0)).toBe(true);
+    // Both sides wait alike (Cody, 2026-12-24): the fallen are no sooner back for it.
+    expect(red.slice(0, 3).every((p) => p.hp <= 0)).toBe(true);
     run(counterattackRules.formTicks + 5);
     const told = heard.filter((e) => e.type === "offensive" && e.phase === "counterattack");
     expect(told).toHaveLength(1);
