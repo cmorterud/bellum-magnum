@@ -23,7 +23,8 @@ import { lmgRules } from "./lmg-rules";
 import { mortarExplosionProfile, mortarRules, mortarStats, type MortarStats } from "./mortar-stats";
 
 type Tab = FactionId | "compare";
-const root = document.getElementById("armory")!;
+// The heading, introduction and weapon list are in armory/index.html, readable without scripts.
+const root = document.getElementById("armory-cards")!;
 showBuildVersion();
 const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const seconds = (s: number) => (s === 0 ? "instant" : `${s.toFixed(2).replace(/\.?0+$/, "")} s`);
@@ -182,12 +183,7 @@ function render(tab: Tab) {
           .filter((m) => m.faction === tab)
           .map(mortarCard)
           .join("")}</div>`;
-  root.innerHTML = `<header class="masthead">
-      <a class="back" href="../">← Back to the game</a>
-      <div class="eyebrow">BELLUM MAGNUM</div><h1>Weapons</h1>
-      <p>Live weapon stats for Britain, Imperial Germany, France, and at Gallipoli the ANZAC and Ottoman armies. Riflemen and marksmen carry bolt-action rifles; inside Fort Vaux, French and German riflemen carry a carbine instead. Support can carry a light machine gun (none reached Gallipoli in 1915) or take an emplacement kit on any map, and where tanks fight, an anti-tank kit whose rounds go through tank plate. On maps with artillery, Support can also set up a trench mortar that lobs bombs one trench line ahead. Each role has a pistol.</p>
-    </header>
-    <nav class="tabs" role="tablist">${tabs.map(([id, label]) => `<button role="tab" aria-selected="${id === tab}" data-tab="${id}">${escape(label)}</button>`).join("")}</nav>
+  root.innerHTML = `<nav class="tabs" role="tablist">${tabs.map(([id, label]) => `<button role="tab" aria-selected="${id === tab}" data-tab="${id}">${escape(label)}</button>`).join("")}</nav>
     <section>${content}</section>
     <footer><p>Damage and time to kill assume full health, close range and a clear shot. Pistol damage drops over distance. Time starts with the first hit. Ordinary rounds only blur a tank crew's view; tank hits assume the side plates unless the vision slits are named.</p></footer>`;
   root.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach(

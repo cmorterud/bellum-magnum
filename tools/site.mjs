@@ -14,7 +14,7 @@ export function siteConfig(env = process.env) {
     // What the address bar shows, for the preview image: bellummagnum.com
     displayUrl: env.BRAND_URL || (url.host + url.pathname).replace(/\/$/, ""),
     // Search results show about 60 characters of title and 155 of description.
-    title: `${name}: WW1 trench shooter in your browser`,
+    title: `${name}: free WW1 shooter in your browser`,
     description:
       "A free First World War shooter in your browser. Go over the top at Verdun, Ypres and Gallipoli in big battles with artillery, gas, tanks and stretcher bearers.",
     image: new URL("social-preview.png", url).href,

@@ -20,7 +20,7 @@ body {
   line-height: 1.45;
 }
 main { max-width: 1240px; margin: 0 auto; padding: 28px 16px 48px; }
-.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .18em; color: var(--gold); }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .18em; color: var(--gold); text-transform: uppercase; }
 .masthead h1 { margin: 6px 0 8px; font-size: 44px; line-height: 1; letter-spacing: -.01em; }
 .masthead p { max-width: 70ch; margin: 0; color: var(--muted); }
 .back { display: inline-block; margin-bottom: 18px; color: var(--muted); text-decoration: none; font-size: 14px; }
@@ -78,6 +78,15 @@ table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .kill-cell { color: var(--gold); font-weight: 700; }
 
 footer { margin-top: 28px; color: var(--faint); font-size: 13px; }
+
+/* Room for the cards while the script loads, so the list below doesn't jump. */
+#armory-cards:empty { min-height: 100vh; }
+.all-weapons { margin-top: 36px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--muted); }
+.all-weapons h2, .all-weapons h3 { color: var(--text); }
+.all-weapons h2 { margin: 0 0 8px; font-size: 24px; }
+.all-weapons h3 { margin: 0 0 6px; font-size: 16px; }
+.all-weapons ul { margin: 0; padding-left: 18px; font-size: 14px; }
+.armies { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px 28px; margin-top: 18px; }
 
 @media (max-width: 560px) {
   .masthead h1 { font-size: 34px; }
