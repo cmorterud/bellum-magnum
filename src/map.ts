@@ -253,7 +253,7 @@ export interface OffensivePlan {
   // A phase falls only once the attacker holds every one of its flags.
   // `counterattack`: the defender's one rush at the attack as it first reaches
   // the phase's flags (src/counterattack.ts), and how long its men keep coming.
-  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>>; counterattack?: { seconds: number } }[];
+  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", PhaseSpawn>>; counterattack?: { seconds: number } }[];
   // The attack's men gather on a line and go over together on the whistle
   // rather than one by one as they come back (src/ai/wave.ts).
   waves?: true;
