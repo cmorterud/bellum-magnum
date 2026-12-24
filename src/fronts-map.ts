@@ -7,6 +7,7 @@
 // static data, so the drawing is built as markup.
 import { battlefieldInfo, teamSizeLine } from "./battlefield-info";
 import { eastLand, eastSheet, westBorders, westLand, westRivers, westSheet, type FrontsSheet } from "./fronts-geography";
+import { offeredModes } from "./hold-offered";
 import type { MapDefinition } from "./map";
 import { publicAsset } from "./public-assets";
 import "./fronts-map.css";
@@ -201,7 +202,8 @@ const modeWords: Record<Exclude<CardMode, "mission">, string> = {
 export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly string[]>> = Object.fromEntries(
   mapCards.map((card) => [
     card.id,
-    card.drills ?? card.modes.map((mode) => (mode === "mission" ? missionBriefs[card.traits.mission!].name : modeWords[mode])),
+    card.drills ??
+      offeredModes(card.modes).map((mode) => (mode === "mission" ? missionBriefs[card.traits.mission!].name : modeWords[mode])),
   ]),
 );
 export const modeNames = (map: { id: string }): readonly string[] => battlefieldModeNames[map.id as MapDefinition["id"]] ?? [];

@@ -16,6 +16,7 @@ import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import { abandonGuns, advanceWorks, aidPostStands, bringStores, refitWorks, storesShare, workRules, type Work } from "./hold-works";
+import { holdOffered } from "./hold-offered";
 import { advanceWaves } from "./hold-waves";
 import { clearSpawnSpot } from "./spawn-front";
 
@@ -96,7 +97,8 @@ export type HoldEvent =
 const other = (t: Team): Team => (t === "blue" ? "red" : "blue");
 const flagOf = (map: MapDefinition, id: string) => map.sectors.find((s) => s.id === id)!;
 
-export const supportsHold = (map: Pick<MapDefinition, "offensive">) => !!map.offensive;
+/** Whether players can pick this mode here (src/hold-offered.ts); holdMap lays it out either way. */
+export const supportsHold = (map: Pick<MapDefinition, "offensive">) => holdOffered && !!map.offensive;
 
 /** The battlefield laid out for Hold the Line: one flag for each of its lines, the nearest across the front to the last. */
 export function holdMap(map: MapDefinition): MapDefinition {

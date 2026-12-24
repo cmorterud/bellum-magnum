@@ -3,6 +3,7 @@
 // one lays it out, which used to freeze the page; the website only needs
 // these few facts. catalogue.test.ts checks every line against the real maps.
 import { factionFor, factions, type FactionId, type Loadout } from "../loadouts";
+import { offeredModes } from "../hold-offered";
 import { holdSides } from "../hold-sides";
 import { mapTraits } from "../map-traits";
 import { mapCard, mapCards, type OfferedCard } from "../maps/cards";
@@ -66,7 +67,7 @@ const mission = (id: MissionId): FieldMode => ({
   mission: { id, side: "blue", players: missionBriefs[id].players },
 });
 const modesOn = (card: OfferedCard): FieldMode[] =>
-  card.modes.map((mode, i) => {
+  offeredModes(card.modes).map((mode, i) => {
     const id = (own: ModeId) => (i === 0 ? "default" : own);
     if (mode === "attack") return attack;
     if (mode === "hold") return waves;

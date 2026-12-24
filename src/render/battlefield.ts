@@ -62,6 +62,7 @@ import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
 import { FlightView } from "../flight/view";
 import type { Renderer } from "../rendering";
+import { prepareFall } from "./casualties";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig } from "./shared";
 
 export function* buildMapSteps(self: Renderer): Work {
@@ -1516,7 +1517,7 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   }
   // Merge each distinct rendered kit once during deployment, not mid-blast.
   for (const p of g.players) {
-    self.casualtyMesh(p);
+    prepareFall(self, p);
     yield "soldiers";
   }
   self.batchGroup = -1;

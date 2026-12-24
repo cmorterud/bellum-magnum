@@ -2,8 +2,9 @@ import { test, expect } from "vitest";
 import * as pc from "playcanvas";
 import { weaponDesign } from "./weapon-design";
 import { modelScene } from "../tools/model-scene";
-import { viewGripFrame, viewHandGeometry, type ViewHandPose } from "./view-hand";
-import { sleeveGeometry, sleeveRadius } from "./view-sleeve";
+import { skeleton, viewGripFrame, viewHandGeometry, type ViewHandPose } from "./view-hand";
+import { gripHandGeometry } from "./hand-geometry";
+import { sleeveGeometry, sleeveRadius, wristGeometry } from "./view-sleeve";
 import { idle } from "./command";
 import { weaponProfile, weaponProfiles } from "./weapons";
 
@@ -44,6 +45,43 @@ test("each close-up hand pose is one closed skin, life size, and faces outward",
       seen.add(positions.slice(0, 3000).join());
     }
   expect(seen.size).toBe(poses.length * 2);
+});
+
+test("the hand keeps a man's proportions", () => {
+  const { positions } = viewHandGeometry("right", "plant"),
+    // Width of the skin between two distances from the wrist, without the thumb.
+    across = (from: number, to: number) => {
+      const xs: number[] = [];
+      for (let i = 0; i < positions.length; i += 3) if (-positions[i + 2] > from && -positions[i + 2] < to) xs.push(positions[i]);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+  const length = -Math.min(...positions.filter((_, i) => i % 3 === 2));
+  expect(length).toBeGreaterThan(0.185);
+  expect(length).toBeLessThan(0.205);
+  // Across the knuckles, clear of the thumb's tip, 8.5 to 9.5 cm; the wrist two thirds of that.
+  expect(across(0.108, 0.112)).toBeGreaterThan(0.075);
+  expect(across(0.108, 0.112)).toBeLessThan(0.095);
+  expect(across(-0.004, 0.004)).toBeGreaterThan(0.054);
+  expect(across(-0.004, 0.004)).toBeLessThan(0.066);
+  // The thumb ends beside the first finger's first bone, no farther.
+  const { digits } = skeleton("plant");
+  expect(digits[4][2].b[2]).toBeGreaterThan(digits[0][0].b[2]);
+  // The wrist fills the hand's own end, whichever way it bends.
+  const wrist = wristGeometry(0.36).positions;
+  expect(Math.max(...wrist.filter((_, i) => i % 3 === 0))).toBeLessThan(sleeveRadius("british", 0.03) - 0.006);
+});
+
+test("other soldiers' hands are life size", () => {
+  for (const side of ["left", "right"] as const) {
+    const { positions, normals } = gripHandGeometry(side);
+    const size = [0, 1, 2].map((k) => {
+      const v = positions.filter((_, i) => i % 3 === k);
+      return Math.max(...v) - Math.min(...v);
+    });
+    // A closed hand, wrist to knuckles, is under 15 cm any way it is measured.
+    expect(Math.max(...size)).toBeLessThan(0.15);
+    for (let i = 0; i < normals.length; i += 3) expect(Math.hypot(...normals.slice(i, i + 3))).toBeCloseTo(1);
+  }
 });
 
 test("a grip frame is a turn, and the left hand mirrors the right", () => {

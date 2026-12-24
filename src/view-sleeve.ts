@@ -38,6 +38,47 @@ export function sleeveRadius(cut: SleeveCut, up: number) {
   return up < mouth + cuffs[cut].height ? sleeve + proud : sleeve;
 }
 
+// Half width and half depth of the bare wrist, `up` metres from its joint: it
+// meets the hand's own (src/view-hand.ts), and is closed below the joint with
+// a round end the hand turns about.
+const bareWrist = (up: number, r: number): [number, number] => {
+  const wrist = 1 - smooth(0.02, 0.13, up),
+    end = up < 0 ? Math.sqrt(Math.max(0.004, 1 - (up / wristEnd) ** 2)) : 1;
+  return [r * (1 + 0.16 * wrist) * end, r * (1 - 0.2 * wrist) * end];
+};
+const wristEnd = 0.019,
+  wristRings = [-wristEnd, -0.0185, -0.017, -0.0135, -0.008, 0];
+
+/** The bare wrist that runs up inside a cuff, in the same frame as the sleeve. */
+export function wristGeometry(length: number, sides = 24): ViewMesh {
+  const rings = [...wristRings, 0.015, 0.035, 0.06, 0.085];
+  return tube(
+    rings.map((up) => ({ up, radii: bareWrist(up, 0.0245 + 0.05 * Math.max(0, up)) })),
+    length,
+    sides,
+  );
+}
+function tube(rings: { up: number; radii: [number, number] }[], length: number, sides: number): ViewMesh {
+  const mesh: ViewMesh = { positions: [], normals: [], indices: [], uvs: [], colors: [] };
+  rings.forEach(({ up, radii: [rx, rz] }, k) => {
+    for (let s = 0; s <= sides; s++) {
+      const a = (s / sides) * Math.PI * 2;
+      mesh.positions.push(rx * Math.cos(a), -length + up, rz * Math.sin(a));
+      mesh.uvs.push(s / sides, k / (rings.length - 1));
+      // In the shade of the cuff's mouth.
+      const lit = 1 - 0.75 * smooth(0.012, 0.05, up);
+      mesh.colors.push(lit, lit * 0.97, lit * 0.95, 1);
+      if (k && s < sides) {
+        const p = (k - 1) * (sides + 1) + s,
+          q = k * (sides + 1) + s;
+        mesh.indices.push(p, q, q + 1, p, q + 1, p + 1);
+      }
+    }
+  });
+  smoothNormals(mesh, rings.length, sides);
+  return mesh;
+}
+
 export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): ViewMesh {
   type Ring = { up: number; radius: number; shade: readonly [number, number, number]; fold: number; slant: number };
   const rings: Ring[] = [],
@@ -45,8 +86,8 @@ export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): View
     dim = (s: readonly number[], k: number) => s.map((v) => v * k) as unknown as readonly [number, number, number];
   const top = length + 0.012;
   if (cut === "anzac") {
-    for (let i = 0; i <= 28; i++) {
-      const up = -0.004 + ((top + 0.004) * i) / 28;
+    for (let i = 1 - wristRings.length; i <= 28; i++) {
+      const up = i < 0 ? wristRings[i + wristRings.length - 1] : (top * i) / 28;
       rings.push({ up, radius: sleeveRadius(cut, up), shade: white, fold: 0, slant: 0 });
     }
   } else {
@@ -108,10 +149,8 @@ export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): View
       let rx = r,
         rz = r * 1.04;
       if (cut === "anzac") {
-        const wrist = 1 - smooth(0.02, 0.12, ring.up);
         r += 0.003 * Math.sin(a + 0.8) * smooth(0.1, 0.22, ring.up);
-        rx = r * (1 + 0.08 * wrist);
-        rz = r * (1 - 0.06 * wrist);
+        [rx, rz] = bareWrist(ring.up, r);
       }
       mesh.positions.push(rx * c, -length + up, rz * n);
       mesh.uvs.push(s / sides, clamp((up - Math.min(first, mouth)) / span));
@@ -125,6 +164,11 @@ export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): View
       }
     }
   });
+  smoothNormals(mesh, rings.length, sides);
+  return mesh;
+}
+
+function smoothNormals(mesh: ViewMesh, rings: number, sides: number) {
   const sums = new Float64Array(mesh.positions.length),
     P = mesh.positions;
   for (let i = 0; i < mesh.indices.length; i += 3) {
@@ -142,7 +186,7 @@ export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): View
     }
   }
   // The seam's two edges share one normal.
-  for (let k = 0; k < rings.length; k++)
+  for (let k = 0; k < rings; k++)
     for (let axis = 0; axis < 3; axis++) {
       const a = k * (sides + 1) * 3 + axis,
         b = a + sides * 3;
@@ -152,5 +196,4 @@ export function sleeveGeometry(cut: SleeveCut, length: number, sides = 40): View
     const l = Math.hypot(sums[i], sums[i + 1], sums[i + 2]) || 1;
     mesh.normals.push(sums[i] / l, sums[i + 1] / l, sums[i + 2] / l);
   }
-  return mesh;
 }

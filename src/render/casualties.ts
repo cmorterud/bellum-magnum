@@ -5,7 +5,8 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import type { RenderScene } from "./scene";
-import { nearCascades, standInKeeps } from "../detail-budget";
+import { modelDetailRules, nearCascades, standInKeeps, viewDistanceScale } from "../detail-budget";
+import { setModelDetail } from "./materials";
 import { backdropBoxMesh } from "../backdrop";
 import { modelUV } from "../model-surfaces";
 import { battlePerformance } from "../engine/battle-performance";
@@ -26,8 +27,10 @@ import * as pc from "playcanvas";
 import { groundHeight } from "../map";
 import type { Event, Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
+import { dropsHeldWeapon } from "../weapon-drops";
+import { droppedShape } from "./emplacements";
 import { isSpareWeapon } from "./soldier-build";
-import { rifleShown, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
+import { rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
   const rig = self.soldiers[p.id],
@@ -609,10 +612,38 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
   );
 }
 
+/** Build what this soldier's death will draw, as it will look then: his body,
+ * and the weapon that falls from his hands. Left to the battle, the first man
+ * of each kit to die held a frame up for 9 to 19 ms on a laptop. */
+export function prepareFall(self: Renderer, p: Soldier) {
+  const rig = self.soldiers[p.id];
+  if (!rig || !p.weaponId || !dropsHeldWeapon(p)) {
+    self.casualtyMesh(p);
+    return;
+  }
+  if (self.app.graphicsDevice) droppedShape(self, { owner: p.id, weapon: { kind: p.weapon, id: p.weaponId } });
+  const shown = rifleShown(rig),
+    plain = !!rig.farDetail;
+  showRifle(rig, false);
+  // Fine and plain, as for the living: from one stance, so that a body can
+  // change from one to the other as the player comes near.
+  setModelDetail(self, rig, false);
+  const near = self.casualtyMesh(p),
+    trunk = rig.upper.render?.meshInstances[0].mesh;
+  setModelDetail(self, rig, true);
+  if (near && rig.upper.render?.meshInstances[0].mesh !== trunk) {
+    const far = self.casualtyMesh(p);
+    if (far) for (const mesh of [near, far]) bodyDetail.set(mesh, { near, far });
+  }
+  setModelDetail(self, rig, plain);
+  showRifle(rig, shown);
+}
+const bodyDetail = new WeakMap<pc.Mesh, { near: pc.Mesh; far: pc.Mesh }>();
+
 export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose(p)) {
   self.casualtyTemplates ??= new Map();
   const look = self.soldiers[p.id]?.look;
-  const key = `${p.team}-${self.actorKits?.get(p.id) ?? `${p.faction}-${p.weapon}-${p.weaponId}`}${look === undefined ? "" : `-look${look}`}${self.soldiers[p.id] && !rifleShown(self.soldiers[p.id]) ? "-bare" : ""}`;
+  const key = `${p.team}-${self.actorKits?.get(p.id) ?? `${p.faction}-${p.weapon}-${p.weaponId}`}${look === undefined ? "" : `-look${look}`}${self.soldiers[p.id] && !rifleShown(self.soldiers[p.id]) ? "-bare" : ""}${self.soldiers[p.id]?.farDetail ? "-far" : ""}`;
   const existing = self.casualtyTemplates.get(key);
   if (existing) return existing;
   const positions: number[] = [],
@@ -747,6 +778,8 @@ export function blastCasualties(self: Renderer, e: Extract<Event, { type: "grena
 
 export function drawCasualties(self: Renderer, dt: number) {
   self.ragdollPhysics?.step(dt);
+  const eye = self.camera.getPosition(),
+    zoom = viewDistanceScale(self.camera.camera?.fov ?? 70);
   self.casualties = self.casualties.filter((c) => {
     c.age += dt;
     if (c.age >= casualtyRules.lifetime) {
@@ -763,7 +796,14 @@ export function drawCasualties(self: Renderer, dt: number) {
       }
       c.poseVersion = c.ragdoll.poseVersion;
     }
-    c.entity.render!.meshInstances[0].setParameter("material_opacity", Math.min(1, (casualtyRules.lifetime - c.age) / 2));
+    const body = c.entity.render!.meshInstances[0],
+      detail = bodyDetail.get(body.mesh!);
+    if (detail) {
+      const distance = c.ragdoll.positions[0].distance(eye) * zoom;
+      if (body.mesh === detail.near && distance > modelDetailRules.enter) body.mesh = detail.far;
+      else if (body.mesh === detail.far && distance < modelDetailRules.leave) body.mesh = detail.near;
+    }
+    body.setParameter("material_opacity", Math.min(1, (casualtyRules.lifetime - c.age) / 2));
     return true;
   });
 }

@@ -116,6 +116,22 @@ function checkJoints(doll: ReturnType<RagdollPhysics["create"]>) {
   }
 }
 
+it("lets a man who lies still go to rest though a foot of his keeps twitching", () => {
+  const s = scene();
+  try {
+    const doll = s.physics.create(parts(), new Vec3(1, 0, 0)),
+      foot = doll.bodies[doll.parts.findIndex((p) => p.name === "left foot")];
+    // As the solver leaves some feet on broken ground, for good.
+    vi.spyOn(foot, "getLinearVelocity").mockImplementation((v) => void v.set(0, 1.5, 0));
+    vi.spyOn(foot, "getAngularVelocity").mockImplementation((v) => void v.set(14, 0, 0));
+    for (let i = 0; i < 480 && !doll.frozen; i++) s.physics.step(1 / 60);
+    expect(doll.frozen).toBe(true);
+    checkJoints(doll);
+  } finally {
+    s.dispose();
+  }
+});
+
 it("drops a real 13-body/12-joint Ammo ragdoll onto earth while keeping the limbs connected", () => {
   const s = scene();
   try {

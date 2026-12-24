@@ -101,7 +101,6 @@ import { CraterMarkIndex, craterMarkRules } from "./crater-marks";
 import type { TerrainGeometryCache, TerrainGeometry } from "./terrain-geometry";
 import type { FoliageShape } from "./foliage";
 import type { GroundScatterView } from "./scatter-render";
-import type { DroppedWeapon } from "./weapon-drops";
 import type { ForestShape } from "./forest-geometry";
 import { SkyLifeView } from "./sky-life-view";
 import type { Aircraft } from "./sky-life";
@@ -319,6 +318,7 @@ import {
   drawMortarRing,
   bakeWeapon,
   weaponTemplate,
+  type WeaponCarried,
   drawDroppedWeapons,
 } from "./render/emplacements";
 import {
@@ -2001,7 +2001,7 @@ export class Renderer {
   }
   // The template for a dropped weapon: from the carrier's own model while it
   // still holds that weapon, else built from the weapon's design.
-  weaponTemplate(drop: DroppedWeapon) {
+  weaponTemplate(drop: WeaponCarried) {
     return weaponTemplate(this, drop);
   }
   drawDroppedWeapons(g: RenderScene, alpha: number) {
