@@ -6,8 +6,8 @@ export type MeshData = { positions: number[]; normals: number[]; uvs: number[]; 
 type Point = [number, number, number];
 
 // Where something passes through the skin, so that patch of skin is left out:
-// the top of each stair tower, each gangway out to an engine car and each
-// bomb door.
+// the top of each stair tower, each gangway out to an engine car, each bomb
+// door and each stair to a car slung below.
 export function skinOpening(layout: ZeppelinLayout): (p: Point) => boolean {
   const inside = (r: Rect, x: number, z: number, margin = 0) =>
     x > r.x0 - margin && x < r.x1 + margin && z > r.z0 - margin && z < r.z1 + margin;
@@ -15,7 +15,7 @@ export function skinOpening(layout: ZeppelinLayout): (p: Point) => boolean {
   return ([x, y, z]) =>
     towers.some((r) => inside(r, x, z, 0.4)) ||
     layout.engineCars.some((c) => Math.abs(x - (c.x0 + c.x1) / 2) < 1.3 && Math.sign(z) === Math.sign(c.z0) && y < 2.9 && y > -1) ||
-    layout.bombDoors.some((d) => inside(d, x, z, 0.3) && y < 0.5);
+    [...layout.bombDoors, ...layout.carHatches].some((d) => inside(d, x, z, 0.3) && y < 0.5);
 }
 
 // A band of the hull between two stations along its length, `inflate`

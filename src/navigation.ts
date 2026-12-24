@@ -5,6 +5,7 @@
 // candidate tests out on our ground, what a walk is, what swimming costs and
 // which region a destruction change touches. The exported functions keep
 // taking a `MapDefinition`, so callers never see the world object.
+import { throughFire } from "./airship-voyage";
 import { rollingLane } from "./rolling-stock";
 import { botWorkRules } from "./ai/scheduler";
 import { runtimeMap, runtimeSource, type DestructionChange } from "./destruction";
@@ -73,6 +74,7 @@ export function navWorld(map: MapDefinition): NavWorld {
     },
     // In the sky, a point with no deck under it is open air, not a route.
     keepsNode: map.sky ? (y) => !(y! < map.sky!.fallLimit) : undefined,
+    barred: map.zeppelin ? (a, b) => throughFire(map, a, b) : undefined,
     // A metre swum costs a planner several walked (src/swimming.ts).
     edgeCost: map.canal
       ? (u, v) => {

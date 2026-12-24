@@ -154,7 +154,9 @@ a method on one renderer (tests do) still catches every call:
 | --- | --- |
 | `battlefield.ts` | terrain, trenches, backdrop, forests, wire, water, staged build and reset |
 | `destruction.ts` | terrain patches after shelling, destructible buildings, falling trees, craters |
-| `fort-zeppelin.ts` | Fort Vaux and the Zeppelin |
+| `fort.ts` | Fort Vaux |
+| `zeppelin.ts` | the Zeppelin's skin, interior and raid, fetched only for her |
+| `airship-voyage.ts` | the Zeppelin's course, listing, cloud and gallery fire, drawn |
 | `sky-light.ts` | match light, clouds, fog, flares, atmosphere, quality settings |
 | `materials.ts` | materials, textures, shared meshes |
 | `soldier-build.ts` | soldier rigs and their weapons |
@@ -276,6 +278,7 @@ runs (browser solo, co-op Worker, tests, bot tools). Around it:
 | `src/sim/destruction.ts` | walls and timbers failing, the map's destruction state |
 | `src/timber-slides.ts` | the log tracks a soldier rides down on a sledge, by the tick (Sawmill Valley) |
 | `src/rolling-stock.ts` | wagons that move during a match, by the tick (Railhead) |
+| `src/airship-voyage.ts` | the Zeppelin listing into cloud, its gallery burning and its course, by the tick and the score |
 | `src/sim/spawning.ts` | respawn, redeploy, kit choice, the wounded leaving the field |
 | `src/command.ts` | `Command`, the per-tick input of a player or bot, and `idle()` |
 | `src/movement.ts` | stride, hops, falls and mantles |

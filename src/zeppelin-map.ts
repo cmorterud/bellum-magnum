@@ -1,12 +1,24 @@
+import type { Voyage } from "./airship-voyage";
 import type { Box, MapDefinition } from "./map";
+import {
+  carHatch,
+  catwalkLanes,
+  controlCar,
+  hangUnderside,
+  sternCar,
+  sternHatch,
+  undersideAnchors,
+  undersideLevel,
+  undersidePlan,
+} from "./zeppelin-underside";
 import type { Vec } from "./engine/vec";
 
 // Zeppelin: an 8v8 Domination map aboard a German naval airship drifting above
 // the clouds at dusk. Three lanes run its length one above another: the keel
 // corridor, a gallery through the gas cells and the walk along the top of the
-// hull. Five flags span its length and its levels: an engine station near
-// each spawn and the bomb bay amidships down in the keel, and between them a
-// gun platform out on the top walk on either side of the bay, open to the
+// hull. Five flags span its length and its levels: a car slung under
+// the hull at each end (src/zeppelin-underside.ts), the bomb bay amidships
+// down in the keel, and between them a gun platform out on the top walk on either side of the bay, open to the
 // sky and the French scouts.
 //
 // x runs along the hull from the stern (Blue, -x) to the bow (Red, +x); y is
@@ -63,11 +75,17 @@ export interface ZeppelinLayout {
   towers: ZeppelinTower[];
   engineCars: Rect[];
   bombDoors: Rect[];
+  // The stairs down through the hull to the cars slung under each end
+  // (src/zeppelin-underside.ts), and those cars: the control car, then the stern's.
+  carHatches: Rect[];
+  slungCars: Rect[];
+  // How she lists, burns and steers through a match.
+  voyage: Voyage;
   // Walkable floor of each level, for the floor plan.
-  plan: { keel: Rect[]; gallery: Rect[]; top: Rect[] };
+  plan: { keel: Rect[]; gallery: Rect[]; top: Rect[]; under: Rect[] };
   // Waypoints that send a bot along the gallery or the top walk instead of
   // the keel, which is every route's shortest.
-  lanes: Record<"blue" | "red", { gallery: Vec[]; top: Vec[] }>;
+  lanes: Record<"blue" | "red", { gallery: Vec[]; top: Vec[]; under: Vec[] }>;
 }
 
 const box = (id: string, r: Rect, y0: number, y1: number, kind: Box["kind"], extra: Partial<Box> = {}): Box => ({
@@ -469,9 +487,12 @@ function sternHalf(): Box[] {
     box(id, { x0: x - 0.8, x1: x + 0.8, z0: side > 0 ? 0.5 : -2, z1: side > 0 ? 2 : -0.5 }, keel, 2.2, "container", { maxHp: 240 });
   const crate = (id: string, x: number, z: number, w: number, d: number, h: number, y = keel) =>
     box(id, { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }, y, y + h, "wood", { maxHp: 64, farmProp: "crate" });
+  // Iron-bound chests stand loose, and slide as she lists (looseCrates): too stout for a grenade.
+  const chest = (id: string, x: number, z: number, w: number, d: number, h: number) =>
+    box(id, { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }, keel, keel + h, "container");
   parts.push(tank("tank-0", -45.5, 1), tank("tank-1", -41.5, -1), crate("keel-crate-0", -38.5, 1.5, 1.4, 1.0, 1.0));
-  parts.push(tank("tank-2", -20.5, -1), tank("tank-3", -16, 1), crate("keel-crate-1", -12.5, -1.5, 1.4, 1.0, 1.0));
-  parts.push(crate("station-crate-0", -27.5, 1.0, 1.6, 0.9, 1.1), crate("station-crate-1", -32.5, -1.0, 1.6, 0.9, 1.1));
+  parts.push(tank("tank-2", -20.5, -1), tank("tank-3", -16, 1), chest("keel-crate-1", -12.5, -1.5, 1.4, 1.0, 1.0));
+  parts.push(chest("station-crate-0", -27.5, 1.0, 1.6, 0.9, 1.1), chest("station-crate-1", -32.5, -1.0, 1.6, 0.9, 1.1));
   parts.push(crate("bomb-rack", -6.5, -4.4, 2.4, 1.0, 1.3));
   // Valve housings on the gallery and gas vents on the top walk break up the
   // long sight lines down each.
@@ -552,14 +573,14 @@ const turnTower = (t: ZeppelinTower): ZeppelinTower => ({
 
 // Navigation anchors every 1.25 m along each walkway, at its own height, so
 // the coarse lattice (which finds no deck under open sky) is never needed.
+// Points are centred in the rectangle, at least 0.6 m in from its sides.
+function along(a: number, b: number, spacing: number) {
+  const n = Math.max(1, Math.floor((b - a - 1.2) / spacing + 1e-6) + 1),
+    mid = (a + b) / 2;
+  return Array.from({ length: n }, (_, i) => mid + (i - (n - 1) / 2) * spacing);
+}
 function anchors(): Vec[] {
   const points: Vec[] = [];
-  // Points are centred in the rectangle, at least 0.6 m in from its sides.
-  const along = (a: number, b: number, spacing: number) => {
-    const n = Math.max(1, Math.floor((b - a - 1.2) / spacing + 1e-6) + 1),
-      mid = (a + b) / 2;
-    return Array.from({ length: n }, (_, i) => mid + (i - (n - 1) / 2) * spacing);
-  };
   // None stands over a hatch in the top walk, where only a stair is below.
   const overHatch = (x: number, z: number, y: number) =>
     y === top && hatches.some((h) => x > h.x0 - 0.5 && x < h.x1 + 0.5 && z > h.z0 - 0.5 && z < h.z1 + 0.5);
@@ -636,13 +657,33 @@ function anchors(): Vec[] {
   return points;
 }
 const sternAnchors = anchors();
+function shipAnchors(): Vec[] {
+  // None stands over a slung car's hatch.
+  const points = [...sternAnchors, ...sternAnchors.map((p) => ({ x: -p.x, z: -p.z, y: p.y }))].filter((p) => {
+    const x = Math.abs(p.x),
+      z = p.z * Math.sign(p.x);
+    return !(p.y === keel && x > carHatch.x0 - 0.2 && x < carHatch.x1 + 0.3 && z < carHatch.z1 + 0.5);
+  });
+  // The way left past it.
+  for (const x of along(carHatch.x0, carHatch.x1, 1.25)) points.push({ x, z: 0.95, y: keel }, { x: -x, z: -0.95, y: keel });
+  undersideAnchors(
+    (r, y, spacing = 1.25) => {
+      for (const x of along(r.x0, r.x1, spacing)) for (const z of along(r.z0, r.z1, spacing)) points.push({ x, z, y });
+    },
+    (p) => points.push(p),
+    zeppelinStep,
+  );
+  return points;
+}
 
+// The cars hang at the far end of everything, so bots need telling that they are worth the walk.
+const slungDraw = 35;
 const flags = [
-  { id: "A", name: "Aft engines", x: -30, z: 0, y: keel, home: "blue" },
+  { id: "A", name: "Stern car", x: -52.4, z: 0.4, y: undersideLevel, home: "blue", draw: slungDraw },
   { id: "B", name: "Aft gun platform", x: -18.5, z: 0, y: top },
   { id: "C", name: "Bomb bay", x: 0, z: 0, y: keel },
   { id: "D", name: "Forward gun platform", x: 18.5, z: 0, y: top },
-  { id: "E", name: "Forward engines", x: 30, z: 0, y: keel, home: "red" },
+  { id: "E", name: "Control car", x: 52.4, z: -0.4, y: undersideLevel, home: "red", draw: slungDraw },
 ] satisfies MapDefinition["sectors"];
 
 const lanePoints = (team: "blue" | "red") => {
@@ -655,6 +696,18 @@ const lanePoints = (team: "blue" | "red") => {
     top: [p(-58, 1.4, top), p(-30, 0, top), p(-3.25, -3.1, top)],
   };
 };
+
+const listing = { first: 150, every: 180, seconds: 20, roll: 9, sight: 12 };
+// Metres along z each slides. She leans to +z first: what already stands
+// against that side, as the bow half's do, waits for the next.
+const looseCrates = [
+  { id: "zep-keel-crate-1", slide: 3 },
+  { id: "zep-station-crate-0", slide: -1.6 },
+  { id: "zep-station-crate-1", slide: 2 },
+].flatMap(({ id, slide }) => [
+  { id, slide },
+  { id: id.replace("zep-", "zep-bow-"), slide: -slide },
+]);
 
 export const zeppelinMap: MapDefinition = {
   id: "zeppelin",
@@ -681,14 +734,31 @@ export const zeppelinMap: MapDefinition = {
         keel: both([...spawnRoom, keelWalk, station, bombBay, ...gangways, ...engineCars]),
         gallery: both([galleryHead, galleryWalk]),
         top: both([deck, platform, gunPlatform]),
+        under: undersidePlan,
       };
     })(),
     bombDoors: [...bombDoors, ...bombDoors.map(turnRect)],
-    lanes: { blue: lanePoints("blue"), red: lanePoints("red") },
+    carHatches: [carHatch, sternHatch],
+    slungCars: [controlCar, sternCar],
+    voyage: {
+      list: listing,
+      fire: { first: 240, every: 180, seconds: 40, x0: -6, x1: 6, z0: -5.2, z1: 5.2, y0: gallery - 0.4, y1: gallery + 2.6 },
+    },
+    lanes: { blue: { ...lanePoints("blue"), under: catwalkLanes.blue }, red: { ...lanePoints("red"), under: catwalkLanes.red } },
   },
   spawn: { blue: { x: -55, z: -1.6, y: keel }, red: { x: 55, z: 1.6, y: keel } },
+  // The crates standing loose in the keel slide across it as she lists, and back at the next.
+  rollingStock: looseCrates.map(({ id, slide }) => ({
+    id,
+    name: "Crate",
+    boxes: [id],
+    stops: [0, slide],
+    first: listing.first + 2 + (slide > 0 ? 0 : listing.every),
+    every: listing.every,
+    move: 1.8,
+  })),
   sectors: flags,
-  navigationPoints: [...sternAnchors, ...sternAnchors.map((p) => ({ x: -p.x, z: -p.z, y: p.y }))],
+  navigationPoints: shipAnchors(),
   buildings: [],
-  boxes: [...stern, ...stern.map(turn)],
+  boxes: hangUnderside([...stern, ...stern.map(turn)], { box, floor, rail, flight, step: zeppelinStep, subtract }),
 };

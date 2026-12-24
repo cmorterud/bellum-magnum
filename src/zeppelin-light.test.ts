@@ -13,7 +13,7 @@ const extent = (id: string) => {
 
 describe("Zeppelin interior light", () => {
   it("leaves the sun out under the skin and in the open air on the top walk and engine cars", () => {
-    for (const id of ["zep-keel-aft", "zep-gallery-aft", "zep-bay-floor-0", "zep-hull-16", "zep-bay-tower-wall-2", "zep-bow-gallery-aft"])
+    for (const id of ["zep-keel-aft-0", "zep-gallery-aft", "zep-bay-floor-0", "zep-hull-14", "zep-bay-tower-wall-2", "zep-bow-gallery-aft"])
       expect(underZeppelinSkin(...extent(id)), id).toBe(true);
     for (const id of [
       "zep-deck-0",
@@ -60,7 +60,16 @@ describe("Zeppelin interior light", () => {
     expect(shared).toEqual([]);
     // The floor keeps its top; the linen fill under it gives way.
     expect(insets.get("zep-gallery-aft")?.[2] ?? 0).toBe(0);
-    expect(insets.get("zep-hull-16")?.[2]).toBe(faceInset);
+    const [low, high] = extent("zep-gallery-aft");
+    const under = zeppelinMap.boxes.filter(
+      (b) =>
+        b.id!.startsWith("zep-hull-") &&
+        Math.abs(b.baseY! + b.h - high.y) < 1e-6 &&
+        Math.min(b.x + b.w / 2, high.x) - Math.max(b.x - b.w / 2, low.x) > 0.1 &&
+        Math.min(b.z + b.d / 2, high.z) - Math.max(b.z - b.d / 2, low.z) > 0.1,
+    );
+    expect(under.length).toBeGreaterThan(0);
+    for (const b of under) expect(insets.get(b.id!)?.[2], b.id).toBeGreaterThanOrEqual(faceInset);
     for (const row of insets.values()) for (const v of row) expect(v).toBeLessThanOrEqual(4 * faceInset);
   });
 });
