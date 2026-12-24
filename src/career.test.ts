@@ -227,6 +227,11 @@ describe("sleeve insignia", () => {
     for (const p of parts) expect(p.at[0]).toBeGreaterThan(0.04);
     expect(insigniaParts({ woundStripes: 0, serviceChevrons: 0, crossedRifles: 0 })).toEqual([]);
   });
+  it("leaves the bare ANZAC forearm unmarked, with no cloth to sew a badge to", () => {
+    const earned = { woundStripes: 3, serviceChevrons: 2, crossedRifles: 1 };
+    expect(insigniaParts(earned, "anzac")).toEqual([]);
+    for (const cut of ["british", "french", "german", "ottoman"] as const) expect(insigniaParts(earned, cut)).not.toEqual([]);
+  });
   it("keeps the crossed rifles low enough to be seen, below any chevrons", () => {
     const parts = insigniaParts({ woundStripes: 2, serviceChevrons: 3, crossedRifles: 1 });
     const rifles = parts.filter((p) => p.name.startsWith("crossed rifles"));

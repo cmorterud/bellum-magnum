@@ -7,6 +7,8 @@
 // service chevrons above them and gold wound stripes nearer the elbow.
 // (The British Army wore chevrons on the right sleeve; the French wore their
 // front chevrons on the left. A deliberate liberty, so they can be seen.)
+// ANZAC sleeves are rolled above the elbow: badges are sewn to cloth, never
+// to skin, so an ANZAC's bare forearm shows none.
 import { noInsignia, type Insignia } from "./career";
 import type { KitPart } from "./soldier-kit";
 import { sleeveRadius, type SleeveCut } from "./view-sleeve";
@@ -20,6 +22,7 @@ const brass = "#c9a544",
 
 /** Parts for the left forearm, sewn to the surface of that army's sleeve. */
 export function insigniaParts(insignia: Insignia, sleeve: SleeveCut = "british"): KitPart[] {
+  if (sleeve === "anzac") return [];
   const parts: KitPart[] = [];
   // The outer face of the forearm as it is held, toward the camera: +x.
   const top = (y: number, across: number, lift = 0.004): [number, number, number] => [sleeveRadius(sleeve, y) + lift, y, across];
