@@ -1,3 +1,4 @@
+import { reportAge, shownFlags } from "./flag-reports";
 import { mineLethal } from "./mine";
 import { mineMarked } from "./mine-view";
 import { closeQuartersRules, isFoundWeapon } from "./close-quarters";
@@ -173,8 +174,9 @@ export class Minimap {
       marker.style.top = `${at.top}%`;
       marker.classList.toggle("rim", at.edge);
     };
+    const shown = shownFlags(g);
     this.flags.forEach((flag, i) => {
-      const sector = g.sectors[i];
+      const sector = shown[i];
       flag.hidden = !showFlags;
       if (showFlags) {
         position(flag, sector);
@@ -189,6 +191,8 @@ export class Minimap {
             : sector.owner
               ? hue(g, sector.owner)
               : "neutral";
+        // An old report is drawn faded (src/flag-reports.ts).
+        flag.classList.toggle("old-report", reportAge(g, sector) !== undefined);
         // Attack and defend: a flag outside the open phase is greyed with a padlock.
         const status = flagStatus(g, i);
         flag.classList.toggle("active", !!g.offensive && status === "open");

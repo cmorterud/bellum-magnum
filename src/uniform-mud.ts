@@ -9,6 +9,7 @@ import type { MapDefinition } from "./map";
 // Seconds of steady walking to be caked to mid-thigh, and the colour, per ground.
 export const mudLooks: Partial<Record<MapDefinition["id"], { seconds: number; color: string }>> = {
   trenches: { seconds: 200, color: "#5e4b36" },
+  "st-eloi": { seconds: 190, color: "#54432f" },
   "night-raid": { seconds: 200, color: "#54432f" },
   verdun: { seconds: 260, color: "#5b4a36" },
   // Chalk: grey-white paste.

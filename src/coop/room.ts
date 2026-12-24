@@ -593,6 +593,7 @@ export function battleSnapshot(
     scores: g.scores,
     players: g.players.map((p) => pose(p.id)),
     sectors: g.sectors,
+    ...(g.reports ? { reports: g.reports } : {}),
     projectiles: g.projectiles,
     grenades: g.grenades,
     smokeClouds: g.smokeClouds,

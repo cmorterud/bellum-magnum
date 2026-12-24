@@ -1,5 +1,6 @@
 import { artillerySector, artillerySectors } from "./artillery-sectors";
 import { artilleryRules, artilleryTargetReason, sidePosts } from "./artillery";
+import { agoText, reportAge, shownFlags } from "./flag-reports";
 import { flareRules, flareTargetReason } from "./flares";
 import { gasAgent, gasMap, gasStrikeReason, gasStrikeRules } from "./gas";
 import { smokeShellRules, type ShellKind } from "./shell-kinds";
@@ -11,8 +12,15 @@ export type MapCall = "shell" | ShellKind | "flare" | "gas";
 // What can be called on this map. Its place in the list is its number key, on
 // the map and through the glasses: 1 shells, 2 smoke, then gas, and a flare at night.
 export function mapCalls(map: MapDefinition): MapCall[] {
-  return ["shell", "smoke", ...(gasMap(map) ? ["gas" as const] : []), ...(map.night ? ["flare" as const] : [])];
+  const guns = map.artillery !== false;
+  return [
+    ...(guns ? (["shell", "smoke"] as const) : []),
+    ...(gasMap(map) ? ["gas" as const] : []),
+    ...(map.night ? ["flare" as const] : []),
+  ];
 }
+/** Whether there is anything at all to call here: guns, or only flares. */
+export const callsMade = (map: MapDefinition) => mapCalls(map).length > 0;
 // The number key a choice sits on, as its place in the list.
 export const callIndex = (code: string) => (/^Digit[1-9]$/.test(code) ? Number(code.slice(5)) - 1 : -1);
 export function mapCallName(map: MapDefinition, call: MapCall) {
@@ -59,7 +67,7 @@ export class ArtilleryMap {
   private buttons: HTMLButtonElement[] = [];
   private exerciseMarker?: SVGGElement;
   private exerciseIntro = false;
-  private flagMarkers: { id: string; dot: Element }[] = [];
+  private flagMarkers: { id: string; dot: Element; age?: Element }[] = [];
   // Drawn over the map after each update, such as the gas front.
   decorate?: (grid: HTMLElement) => void;
   constructor(
@@ -134,7 +142,7 @@ export class ArtilleryMap {
   }
   private describe() {
     const g = this.game(),
-      artillery = g.map.artillery !== false,
+      artillery = callsMade(g.map),
       flare = this.mode === "flare",
       gas = this.mode === "gas";
     this.heading.textContent = !artillery
@@ -179,7 +187,8 @@ export class ArtilleryMap {
     const g = this.game(),
       p = g.localPlayer;
     if (p.hp <= 0) return;
-    const artillery = (this.targeting = g.map.artillery !== false);
+    const artillery = (this.targeting = callsMade(g.map));
+    if (artillery && !this.modes().includes(this.mode)) this.mode = this.modes()[0];
     this.panel.setAttribute("aria-label", artillery ? "Artillery tactical map" : "Fort floor plan");
     if (!this.modes().includes(this.mode)) this.mode = "shell";
     this.describe();
@@ -230,7 +239,21 @@ export class ArtilleryMap {
           name.textContent = s.name;
           svg.append(name);
         }
-        this.flagMarkers.push({ id: s.id, dot });
+        // How old your side's last report of it is (src/flag-reports.ts).
+        let age: Element | undefined;
+        if (g.reports) {
+          age = document.createElementNS(svg.namespaceURI, "text");
+          for (const [k, v] of Object.entries({
+            x: s.x + playArea(g.map).width / 2,
+            y: s.z + playArea(g.map).depth / 2 - 3.2,
+            "text-anchor": "middle",
+            "font-size": 1.9,
+            fill: "#172324",
+          }))
+            age.setAttribute(k, String(v));
+          svg.append(age);
+        }
+        this.flagMarkers.push({ id: s.id, dot, age });
       }
     if (mapTraits(g.map).practice) {
       const mark = (this.exerciseMarker = document.createElementNS("http://www.w3.org/2000/svg", "g"));
@@ -265,7 +288,7 @@ export class ArtilleryMap {
     this.update();
   }
   move(e: MouseEvent, locked: boolean) {
-    if (this.game().map.artillery === false) return;
+    if (!callsMade(this.game().map)) return;
     const bounds = this.grid.getBoundingClientRect();
     if (locked) {
       this.cursor.x += e.movementX / bounds.width;
@@ -280,7 +303,7 @@ export class ArtilleryMap {
   }
   /** A stick pushes the cursor by shares of the map. */
   steer(x: number, z: number) {
-    if (this.game().map.artillery === false) return;
+    if (!callsMade(this.game().map)) return;
     this.cursor.x = Math.max(0, Math.min(0.999, this.cursor.x + x));
     this.cursor.z = Math.max(0, Math.min(0.999, this.cursor.z + z));
     this.update();
@@ -288,7 +311,7 @@ export class ArtilleryMap {
   select(target?: Vec) {
     if (!this.open) return;
     const g = this.game();
-    if (g.map.artillery === false) return;
+    if (!callsMade(g.map)) return;
     const selected = target ?? this.selected();
     const request = { x: selected.x, z: selected.z, area: true as const };
     if (this.reason(request)) {
@@ -326,7 +349,7 @@ export class ArtilleryMap {
       drawTacticalTerrain(this.terrain, g.map);
       this.terrainRevision = revision;
     }
-    if (g.map.artillery !== false) {
+    if (callsMade(g.map)) {
       const sectors = artillerySectors(g.map),
         selected = this.selected();
       const exercise = this.exerciseTarget?.();
@@ -407,7 +430,10 @@ export class ArtilleryMap {
       this.death.style.top = `${edge(death.z / playArea(g.map).depth)}%`;
     }
     for (const marker of this.flagMarkers) {
-      const s = g.sectors.find((s) => s.id === marker.id)!;
+      const s = shownFlags(g).find((s) => s.id === marker.id)!,
+        age = reportAge(g, s);
+      marker.dot.setAttribute("opacity", age === undefined ? "1" : "0.45");
+      if (marker.age) marker.age.textContent = age === undefined ? "" : `seen ${agoText(age)}`;
       marker.dot.setAttribute("fill", s.contested ? "#efd07b" : s.owner ? (hue(g, s.owner) === "blue" ? "#64bdd6" : "#e38e77") : "#d0c7a3");
     }
     this.drawAllies(g);

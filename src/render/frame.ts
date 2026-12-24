@@ -3,6 +3,8 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { floodSurface } from "../standing-water";
+import { shownFlags } from "../flag-reports";
 import { applyDusk } from "./sky-light";
 import { armoured } from "../iron-rules";
 import { poseIronPlate } from "./iron-plate";
@@ -505,8 +507,9 @@ export function draw(
   const changedSince = self.objectiveTerrainRevision !== objectiveRevision;
   // Only rings a terrain change reaches are laid again (src/terrain-changes.ts).
   const terrainChanges = changedSince ? terrainChangesSince(g.map.destruction, self.objectiveTerrainRevision) : undefined;
+  const shown = shownFlags(g);
   for (let i = 0; i < self.rings.length; i++) {
-    const s = g.sectors[i],
+    const s = shown[i],
       positionObjectives =
         changedSince && (!terrainChanges || nearTerrainChange(terrainChanges, s.x, s.z, dominationRules.radius, terrainResolution + 1)),
       // Coloured from the player's side: their own flags blue, the enemy's red.
@@ -537,7 +540,8 @@ export function draw(
           y:
             s.y !== undefined
               ? supportHeight(s.x + local.x, s.z + local.z, g.map, s.y + 0.23, 0.45)
-              : groundHeight(s.x + local.x, s.z + local.z, g.map),
+              : // A ring in a flooded crater lies on the water.
+                Math.max(groundHeight(s.x + local.x, s.z + local.z, g.map), floodSurface(s.x + local.x, s.z + local.z, g.map) ?? -Infinity),
         };
         const surface = self.map.fort
           ? Math.max(

@@ -28,6 +28,7 @@ The land's colour tells the war: gold in 1914, the life gone from it by 1917, an
 | Verdun | June 1916 | Moss under a flushed dawn |
 | Fort Vaux | June 1916 | Lamplight on stone |
 | Ypres | August 1917 | Slime under a sulphur sky |
+| St Eloi Craters | April 1916 | Wet clay and flood water under flares |
 | Night Raid | 1917 | Prussian blue, and lamps |
 | Zeppelin | 1917 | Plum and coral above the clouds |
 | Flanders Sky | April 1918 | Green fields and dawn |

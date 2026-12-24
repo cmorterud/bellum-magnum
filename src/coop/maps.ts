@@ -14,6 +14,7 @@ const loaders: Record<CoopMapId, () => Promise<MapDefinition>> = {
   "spring-offensive": async () => (await import("../spring-offensive-map")).springOffensiveMap,
   gallipoli: async () => (await import("../gallipoli-map")).gallipoliMap,
   railhead: async () => (await import("../railhead-map")).railheadMap,
+  "st-eloi": async () => (await import("../st-eloi-map")).stEloiMap,
   "flanders-sky": async () => (await import("../flight-map")).flandersSkyMap,
   sawmill: async () => (await import("../sawmill-map")).sawmillMap,
 };

@@ -19,7 +19,7 @@ export const reviewViews = {
     "trench-sign",
     "no-mans-land",
   ],
-  // By lamplight at a dugout, in the dark of no-man's land, and from a firing step.
-  "night-raid": ["trench-dugout", "no-mans-land", "firing-step"],
+  // A side's own trench and dugout, a crater from its lip, and the great crater from the water in it.
+  "st-eloi": ["trench", "dugout", "lip", "bowl", "line"],
   "fort-vaux": ["cistern", "barracks", "casemate", "yard", "barracks-junction", "service-junction", "service-cistern"],
 };

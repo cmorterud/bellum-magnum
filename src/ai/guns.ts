@@ -48,7 +48,7 @@ const fit = (q: AiSoldier) => q.hp > 0 && !q.downed;
 
 // Whether an objective is the enemy's to defend and a side's to take now.
 const toTake = (g: AiWorld, team: Side, i: number) => {
-  const s = g.sectors[i];
+  const s = g.ai.objectives(team)[i];
   return !!s && !!s.owner && s.owner !== team && g.ai.objectiveOpen(i);
 };
 

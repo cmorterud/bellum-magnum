@@ -8,8 +8,8 @@ import type { Event } from "./sim-types";
 import { idle, type Command } from "./command";
 import { blocked, dist, groundHeight } from "./map";
 import { trenchMap } from "./trench-map";
-import { nightRaidMap } from "./night-map";
-import { classicNightRaidMap } from "./classic-trench-map";
+import { stEloiMap } from "./st-eloi-map";
+import { classicTrenchMap } from "./classic-trench-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap, villageOffensiveMap } from "./village-map";
 import { fortVauxMap } from "./fort-vaux-map";
@@ -29,6 +29,13 @@ function scene(map = ctfMap(trenchMap), duration = 20000) {
   for (const p of g.players) p.protectedUntil = 0;
   return g;
 }
+// The classic trenches after dark.
+const classicNight: typeof classicTrenchMap = {
+  ...classicTrenchMap,
+  id: "night-raid",
+  night: { sight: 15 },
+  ctfLayout: ctfLayout(classicTrenchMap),
+};
 const flag = (g: Game, id: string) => g.ctf!.flags.find((f) => f.id === id)!;
 const place = (g: Game, id: number, x: number, z: number) =>
   Object.assign(g.players[id], { x, z, y: groundHeight(x, z, g.map), vx: 0, vz: 0 });
@@ -54,7 +61,7 @@ function carrying(g = scene()) {
 
 describe("capture the flag layout", () => {
   it("is offered on the trench maps and leaves their domination maps untouched", () => {
-    expect([trenchMap, nightRaidMap, verdunMap, villageMap, villageOffensiveMap].every(supportsCtf)).toBe(true);
+    expect([trenchMap, stEloiMap, verdunMap, villageMap, villageOffensiveMap].every(supportsCtf)).toBe(true);
     expect(supportsCtf(zeppelinMap)).toBe(false);
     expect(ctfMap(zeppelinMap)).toBe(zeppelinMap);
     // Mons plays capture the flag on its even layout: a side's flags on its
@@ -101,7 +108,7 @@ describe("capture the flag layout", () => {
         // Down in a trench, out of sight of the enemy line.
         expect(groundHeight(drop.x, drop.z, g.map)).toBeLessThan(0.1);
         // Ypres: two pickups at outposts in front of the trench, one in the village behind.
-        if (map === trenchMap || map === nightRaidMap) {
+        if (map === trenchMap) {
           expect(points.filter((f) => side * (drop.x - f.home.x) > 8)).toHaveLength(2);
           expect(points.filter((f) => side * f.home.x > 100)).toHaveLength(1);
         }
@@ -150,7 +157,7 @@ describe("capture the flag rules", () => {
   it("cannot take a flag from the bank top above it", () => {
     // On the classic layout, whose pickups stand on the front trench floors
     // (Ypres's own stand in each side's depth).
-    const g = scene(ctfMap(classicNightRaidMap));
+    const g = scene(ctfMap(classicNight));
     const e = flag(g, "E");
     // Beside the stand horizontally, but up on the parapet.
     for (const dx of [2, -2, 1.5]) {
@@ -217,7 +224,7 @@ describe("capture the flag rules", () => {
       for (const p of layout.pickups.filter((q) => q.team === team)) expect(dist(p, drop)).toBeGreaterThan(8);
     }
     // The classic layout keeps its support-trench drop.
-    expect(ctfLayout(classicNightRaidMap)!.drops.blue.name).toBe("Support trench");
+    expect(ctfLayout(classicNight)!.drops.blue.name).toBe("Support trench");
   });
 
   it("still mantles out of a trench while carrying", () => {
@@ -475,7 +482,7 @@ describe("capture the flag bots", () => {
     // On the classic, narrower layout: with Ypres's 90 m no man's land a
     // capture takes most of a match (accepted, Cody 2026-12-07), so the
     // live map is checked for raids reaching a flag in bot-progress instead.
-    const map = ctfMap(classicNightRaidMap);
+    const map = ctfMap(classicNight);
     // A fallen flag is taken up again in about four matches of six on
     // any build (seeds 1-6, 2026-12-10), and seed 2 stopped being one of them
     // when bots began spreading their decisions over ticks. Seed 1 since the

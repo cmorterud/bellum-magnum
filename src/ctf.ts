@@ -130,7 +130,6 @@ type LayoutSource = Pick<MapDefinition, "layoutWiden" | "layoutRear" | "landmark
 const ypresLayout = (map: LayoutSource) => (map.layoutRear && depthLayout(map)) || trenchLayout(map.layoutWiden ?? 0);
 const layouts: Partial<Record<MapDefinition["id"], (map: LayoutSource) => CtfLayout>> = {
   trenches: ypresLayout,
-  "night-raid": ypresLayout,
   verdun: () => verdunLayout,
 };
 // A map can also carry its own layout (MapDefinition.ctfLayout), which wins:

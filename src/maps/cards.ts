@@ -6,6 +6,7 @@ import { gallipoli } from "./gallipoli/card";
 import { nightRaid } from "./night-raid/card";
 import { railhead } from "./railhead/card";
 import { sawmill } from "./sawmill/card";
+import { stEloi } from "./st-eloi/card";
 import { springOffensive } from "./spring-offensive/card";
 import { training } from "./training/card";
 import { trenches } from "./trenches/card";
@@ -19,7 +20,7 @@ const list = [
   zeppelin,
   training,
   trenches,
-  nightRaid,
+  stEloi,
   village,
   verdun,
   springOffensive,
@@ -27,6 +28,7 @@ const list = [
   sawmill,
   railhead,
   flandersSky,
+  nightRaid,
 ] as const;
 
 /** A battlefield offered to players. */

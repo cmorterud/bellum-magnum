@@ -1,3 +1,4 @@
+import { knownFlags } from "./flag-reports";
 import { antiTankHunt, blockAntiTankHunt, antiTankBotAim } from "./anti-tank";
 import { evadeMine } from "./mine";
 import { evadeArtillery } from "./artillery";
@@ -348,7 +349,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       else if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
     } else {
-      const ranks = g.sectors.map((s, i) => ({
+      const ranks = knownFlags(g, p.team).map((s, i) => ({
         i,
         open: objectiveOpen(g, i),
         weight:

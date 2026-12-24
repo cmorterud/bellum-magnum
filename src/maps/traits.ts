@@ -8,6 +8,7 @@ import { gallipoliTraits } from "./gallipoli/traits";
 import { nightRaidTraits } from "./night-raid/traits";
 import { railheadTraits } from "./railhead/traits";
 import { sawmillTraits } from "./sawmill/traits";
+import { stEloiTraits } from "./st-eloi/traits";
 import { springOffensiveTraits } from "./spring-offensive/traits";
 import { testYardTraits } from "./test-yard/traits";
 import { trainingTraits } from "./training/traits";
@@ -24,6 +25,7 @@ export const traitsById: Record<MapId, MapTraits> = {
   railhead: railheadTraits,
   sawmill: sawmillTraits,
   "spring-offensive": springOffensiveTraits,
+  "st-eloi": stEloiTraits,
   "test-yard": testYardTraits,
   training: trainingTraits,
   trenches: trenchesTraits,

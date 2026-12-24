@@ -896,21 +896,21 @@ try {
     const pick = (id, value) =>
       first.evaluate(`(() => { const pick = document.querySelector('#${id}'); pick.value = "${value}";
       pick.dispatchEvent(new Event("change", { bubbles: true })); })()`);
-    await pick("coop-next-map", "night-raid");
+    await pick("coop-next-map", "st-eloi");
     // Picking alone moves nobody: the leader presses the button when done.
-    assert.match((await text(first, "#coop-next-go")) ?? "", /Go to Ypres at night/);
+    assert.match((await text(first, "#coop-next-go")) ?? "", /Go to St Eloi Craters/);
     await pick("coop-next-mode", "ctf");
-    assert.equal(await first.evaluate("location.search.includes('night-raid')"), false);
+    assert.equal(await first.evaluate("location.search.includes('st-eloi')"), false);
     await first.evaluate("document.querySelector('#coop-next-go').click()");
     await waitFor(
-      "both pages moved to Ypres at night, capture the flag, and back in the squad lobby",
+      "both pages moved to St Eloi Craters, capture the flag, and back in the squad lobby",
       async () => {
         const urls = await Promise.all([first.evaluate("location.search"), second.evaluate("location.search")]);
         const lobbies = await Promise.all([text(first, "#coop-rematch-status"), text(second, "#coop-rematch-status")]);
         return (
-          urls.every((url) => url.includes("map=night-raid") && url.includes("mode=ctf")) &&
+          urls.every((url) => url.includes("map=st-eloi") && url.includes("mode=ctf")) &&
           lobbies.every(Boolean) &&
-          (await text(second, "#muster-match"))?.includes("Ypres at night") &&
+          (await text(second, "#muster-match"))?.includes("St Eloi Craters") &&
           (await text(second, "#muster-match"))?.includes("Capture the flag") &&
           (await first.evaluate("document.querySelector('#primary:not(:disabled)') !== null")) &&
           (await second.evaluate("document.querySelector('#primary:not(:disabled)') !== null"))
@@ -921,13 +921,13 @@ try {
     await ready(first);
     await ready(second);
     const nextRound = await waitFor(
-      "the squad's next round: capture the flag at Ypres at night, same seats",
+      "the squad's next round: capture the flag at the St Eloi craters, same seats",
       async () => {
         const views = await Promise.all([state(first), state(second)]);
         return (
           views.every(
             (view) =>
-              view?.round === 3 && view.phase === "playing" && view.map === "night-raid" && view.scoring === "ctf" && view.ctfFlags === 6,
+              view?.round === 3 && view.phase === "playing" && view.map === "st-eloi" && view.scoring === "ctf" && view.ctfFlags === 6,
           ) && views
         );
       },
@@ -942,7 +942,7 @@ try {
   assert.deepEqual(browserErrors, []);
   console.log(`Co-op browser test passed on ${mapId}:`, results[0].cover, "destruction changes on both screens.");
   console.log(
-    `Co-op browser test passed: invite copying and fallback, joins, movement, voiced salute and answer, reconnect, active and post-round reloads, shared result, ready cancellation, rematch, and pinned voiced regroup markers from both seats${mapId === "fort-vaux" ? ", and third and fourth players joining the running round and one leaving" : ", and the squad moving together to capture the flag at Ypres at night for the next round"}.`,
+    `Co-op browser test passed: invite copying and fallback, joins, movement, voiced salute and answer, reconnect, active and post-round reloads, shared result, ready cancellation, rematch, and pinned voiced regroup markers from both seats${mapId === "fort-vaux" ? ", and third and fourth players joining the running round and one leaving" : ", and the squad moving together to capture the flag at St Eloi Craters for the next round"}.`,
   );
 } catch (error) {
   try {

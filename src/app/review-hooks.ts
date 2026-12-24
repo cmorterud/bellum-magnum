@@ -1396,6 +1396,7 @@ export function installReviewHooks(host: ReviewHost) {
             training: [0, 66, 0, 47],
             trenches: [-10, -16, 8, -8],
             "night-raid": [-10, -16, 8, -8],
+            "st-eloi": [-19, 3, 0, 0],
             verdun: [-10, -18, 8, 0],
             "spring-offensive": [-30, -4, 0, 0],
             gallipoli: [-80, 0, -40, 8],
@@ -1519,22 +1520,32 @@ export function installReviewHooks(host: ReviewHost) {
             lane: [-74, -45, -40, -46],
             "east-hide": [66, 75, 60, 60],
           };
+          // St Eloi: a home trench, a dugout, and craters from the lip and from the water.
+          const craterDetails: Record<string, [number, number, number, number]> = {
+            trench: [-65, -20, -65, 0],
+            dugout: [-58, 5, -51, 3.5],
+            lip: [-26, -21, -8, -34],
+            bowl: [6, 3, -6, -3],
+            line: [-62, -6, -40, -21],
+          };
           const view = detail
             ? host.map.id === "sawmill"
               ? sawmillDetails[detail]
-              : host.map.fort
-                ? fortDetails[detail]
-                : host.map.sky
-                  ? zeppelinDetails[detail]
-                  : host.map.id === "village"
-                    ? villageDetails[detail]
-                    : host.map.id === "verdun"
-                      ? verdunDetails[detail]
-                      : host.map.id === "gallipoli"
-                        ? gallipoliDetails[detail]
-                        : trenchGround(host.map)
-                          ? trenchDetails[detail]
-                          : undefined
+              : host.map.id === "st-eloi"
+                ? craterDetails[detail]
+                : host.map.fort
+                  ? fortDetails[detail]
+                  : host.map.sky
+                    ? zeppelinDetails[detail]
+                    : host.map.id === "village"
+                      ? villageDetails[detail]
+                      : host.map.id === "verdun"
+                        ? verdunDetails[detail]
+                        : host.map.id === "gallipoli"
+                          ? gallipoliDetails[detail]
+                          : trenchGround(host.map)
+                            ? trenchDetails[detail]
+                            : undefined
             : host.map.sky
               ? zeppelinDetails.keel
               : poses[host.map.id];

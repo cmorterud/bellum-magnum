@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        map: [railhead, trenches, night-raid, verdun, village, training, fort-vaux, zeppelin]
+        map: [railhead, trenches, st-eloi, verdun, village, training, fort-vaux, zeppelin]
     steps:
       - uses: actions/checkout@v7
         with:

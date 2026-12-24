@@ -102,7 +102,7 @@ export function drawGlasses(dt: number) {
   }
   const p = game.localPlayer,
     calls = mapCalls(game.map);
-  if (!calls.includes(kind)) kind = "shell";
+  if (!calls.includes(kind)) kind = calls[0];
   const mark = glassesTarget(),
     flare = kind === "flare",
     refusal = glassesReason(mark);

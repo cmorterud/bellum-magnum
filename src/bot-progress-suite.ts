@@ -40,6 +40,9 @@ export const botProgressRules = {
   // rifles got nobody home. The first take moved from 61-102 s to 67-133 s
   // over 16 seeds, and captures from 8 to 26 (2026-12-23).
   slideCtfSeconds: 140,
+  // St Eloi by night: raiders climb round seven craters and look before they
+  // go in, so the first take comes at 79-114 s over four seeds (2026-12-24).
+  nightCtfSeconds: 150,
   ypresCtfSeconds: 200,
   // Ypres attack and defend: the waves cross 90 m of no man's land and fight
   // into the German trench at Frezenberg, so the first flag falls later. The
@@ -235,7 +238,9 @@ export function botProgressShard(shard: number, count: number) {
             ? botProgressRules.ypresCtfSeconds
             : c.map.slides
               ? botProgressRules.slideCtfSeconds
-              : botProgressRules.ctfSeconds;
+              : c.map.night
+                ? botProgressRules.nightCtfSeconds
+                : botProgressRules.ctfSeconds;
         let { stranded, captures, takes } = battle(c.map, seconds);
         if (stranded.length) console.log(stranded.join("\n"));
         expect(
