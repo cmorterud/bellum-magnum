@@ -62,6 +62,7 @@ import {
   killerPin,
   ironView,
   sectionView,
+  musterView,
   battleSidebar,
   minimap,
   hudBeat,
@@ -617,6 +618,7 @@ function runFrame(now: number) {
     drawFlight(drawTick, dt);
     ironView.draw(game, !paused, audio);
     sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
+    musterView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     updateSoundCues(now);
     introOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.

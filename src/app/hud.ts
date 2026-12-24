@@ -56,6 +56,7 @@ import type { Renderer } from "../rendering";
 import type { Game } from "../simulation";
 import type { Sector, Soldier } from "../sim-types";
 import { weaponName } from "../weapon-stats";
+import { musterCount, musterOf } from "../muster";
 import { chargePromptReady, someoneToCharge, whistleReadyIn } from "../charge";
 import { kickTarget } from "../kick";
 import { meleeReach, meleeReady, meleeRules } from "../melee";
@@ -396,7 +397,9 @@ export function hud(host: HudHost, now: number) {
   const flareIn = Math.max(0, Math.ceil((host.game.flares.readyAt[p.team] - host.game.tick) / 30));
   const flaresLeft = host.game.flares.left?.[p.team];
   const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);
-  if (!quiet)
+  const forming = musterOf(host.game, p),
+    line = forming && musterCount(host.game, forming);
+  if (!line && !quiet)
     staged.ammo += `<small>${keyLabel(host.settings.bindings.whistle)} · CALL A CHARGE${whistleIn ? ` · ${whistleIn}s` : ""}</small>`;
   const battery = artilleryReadiness(host.game, p);
   // Ready guns have their banner and their key in the strip; at night this line counts the flares.
@@ -414,6 +417,13 @@ export function hud(host: HudHost, now: number) {
       ? null
       : (dangerBanner(host.game, p, keyLabel(host.settings.bindings.prone)) ??
           strikeBanner(host.game, p) ??
+          (line
+            ? {
+                tone: "ready" as const,
+                title: `${line.up} OF ${line.all} MEN READY`,
+                detail: `${keyLabel(host.settings.bindings.whistle)} TO GO`,
+              }
+            : null) ??
           (now < host.artilleryWatch.until
             ? readyBanner(keyLabel(host.settings.bindings.glasses))
             : host.valourView.banner(host.game, p, keyLabel(host.settings.bindings.valour), now))),

@@ -139,7 +139,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 84: Mons is a city: every house, street, flag and spawn of the map has moved.
 // 85: a player's own name: Command.nameSeed, and Soldier.name on a person.
 // 86: an attack in waves whistles its men over: the event "wave" (src/ai/wave.ts).
-export const coopProtocol = 86;
+// 87: a player's whistle forms men up on him first (ChargeState.musters, the event "muster").
+export const coopProtocol = 87;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
