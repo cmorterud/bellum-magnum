@@ -10,16 +10,11 @@ export type ArmyId = "british" | "french" | "german" | "anzac" | "ottoman";
 export const armyIds: readonly ArmyId[] = ["british", "french", "german", "anzac", "ottoman"];
 
 const blurbs: Record<ArmyId, string> = {
-  british:
-    "Khaki serge, the Brodie steel helmet and webbing heavy with ammunition. With the SMLE's ten-round magazine, a trained British rifleman could fire fifteen aimed rounds a minute.",
-  french:
-    "Horizon blue cloth and the Adrian helmet with its crest. The poilu held Verdun for ten months, under the heaviest shelling the world had seen.",
-  german:
-    "Field grey and the Stahlhelm, a helmet so well made that its shape outlived the war. Storm troops led the great offensives of 1918.",
-  anzac:
-    "Sun-faded khaki drill and the slouch hat. Australians and New Zealanders came ashore at Anzac Cove in April 1915 and held on through eight months of summer heat and winter cold.",
-  ottoman:
-    "Khaki-brown wool and the cloth kabalak. The Ottoman Army held the heights over Anzac Cove, and won back Chunuk Bair two days after losing it.",
+  british: "Khaki uniform and a wide steel helmet. The rifle holds ten rounds and fires fast.",
+  french: "Pale blue uniform and a crested helmet. They held Verdun for ten months.",
+  german: "Grey uniform and the famous Stahlhelm helmet. Storm troops led the attacks of 1918.",
+  anzac: "Slouch hats and sun-faded khaki. Australians and New Zealanders held Anzac Cove for eight months.",
+  ottoman: "Brown wool and a cloth helmet. They held the hills above Anzac Cove.",
 };
 
 export const armyClip = (army: ArmyId) => publicAsset(`clips/army-${army}.mp4`);
@@ -78,7 +73,7 @@ export function armiesHTML(selected: ArmyId) {
     )
     .join("");
   return `<section class="landing-armies" id="landing-armies" aria-labelledby="landing-armies-title">
-    <div class="landing-section-head"><div class="eyebrow">THE ARMIES</div><h2 id="landing-armies-title">Five armies, as they fought</h2><p>Every army wears its own uniform and carries its own rifles, machine guns and pistols, each with its own handling. Drag a soldier to turn him round.</p></div>
+    <div class="landing-section-head"><div class="eyebrow">THE ARMIES</div><h2 id="landing-armies-title">Five armies</h2><p>Each has its own uniform and weapons. Drag a soldier to turn him around.</p></div>
     <div class="armies">
       <div class="army-tabs" role="tablist" aria-label="Army">${tabs}</div>
       <div class="army-stage">

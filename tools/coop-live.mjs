@@ -255,18 +255,14 @@ try {
   // The host raises a squad on the co-op page, as a player does, invite-only
   // so the test squad stays off the public list.
   const host = await open("Host", coopPage.href);
-  await waitFor(
-    "the co-op page's Raise squad button",
-    () => host.evaluate("Boolean(document.querySelector('#raise-squad'))"),
-    briefingLoad,
-  );
+  await waitFor("the co-op page's Make squad button", () => host.evaluate("Boolean(document.querySelector('#raise-squad'))"), briefingLoad);
   const listed = await host.evaluate(
     "(() => { const box = document.querySelector('#squad-listed'); if (!box) return null; if (box.checked) box.click(); return box.checked; })()",
   );
   if (listed !== false) throw Error("The co-op page has no Open squad switch to turn off.");
   await press(host, "Host", "#raise-squad");
   room = await waitFor("the squad's address", () => host.evaluate("new URLSearchParams(location.search).get('coop') ?? ''"));
-  if (!/^sq-/.test(room)) throw Error("Raise squad opened no squad.");
+  if (!/^sq-/.test(room)) throw Error("Make squad opened no squad.");
   await mustered(host, "Host");
   // The guest follows the invite link the muster copies.
   const invite = await host.evaluate(
