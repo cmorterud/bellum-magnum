@@ -1,4 +1,4 @@
-import { groundHeight, playArea, type MapDefinition, type OffensivePlan } from "./map";
+import { groundHeight, playArea, type MapDefinition, type OffensivePlan, type PhaseSpawn } from "./map";
 import type { Vec } from "./engine/vec";
 import { flagContains } from "./domination";
 import type { Game } from "./simulation";
@@ -148,7 +148,7 @@ export function flagStatus(g: Pick<Game, "offensive" | "sectors">, s: Sector | n
 }
 
 // Where a side deploys now.
-export function teamSpawn(g: Pick<Game, "map" | "offensive">, team: Team): Vec {
+export function teamSpawn(g: Pick<Game, "map" | "offensive">, team: Team): PhaseSpawn {
   const plan = g.map.offensive,
     o = g.offensive;
   if (!plan || !o) return g.map.spawn[team];
@@ -182,13 +182,13 @@ export function soldierLane(lanes: Lane[], p: Pick<Soldier, "deployAt" | "object
 }
 
 // Where a side deploys while a given phase is open.
-export function phaseSpawn(map: MapDefinition, phase: number, team: Team): Vec {
+export function phaseSpawn(map: MapDefinition, phase: number, team: Team): PhaseSpawn {
   const plan = map.offensive;
   if (!plan) return map.spawn[team];
   const at = plannedSpawn(plan, map, phase, team);
   return team === plan.attacker && phase > 0 ? attackerSetback(map, plan, phase, at) : at;
 }
-function plannedSpawn(plan: OffensivePlan, map: MapDefinition, phase: number, team: Team): Vec {
+function plannedSpawn(plan: OffensivePlan, map: MapDefinition, phase: number, team: Team): PhaseSpawn {
   for (let i = Math.min(phase, plan.phases.length - 1); i >= 0; i--) {
     const at = plan.phases[i].spawn?.[team];
     if (at) return at;
@@ -203,7 +203,7 @@ function plannedSpawn(plan: OffensivePlan, map: MapDefinition, phase: number, te
 // is the first phase (zero hour forms up there); the line stops short of the
 // play area's end.
 export const attackerSpawnRules = { minFlagDistance: 40, endMargin: 12 };
-function attackerSetback(map: MapDefinition, plan: OffensivePlan, phase: number, at: Vec): Vec {
+function attackerSetback(map: MapDefinition, plan: OffensivePlan, phase: number, at: PhaseSpawn): PhaseSpawn {
   const defender = plan.attacker === "red" ? "blue" : "red";
   const dir = Math.sign(map.spawn[plan.attacker].x - map.spawn[defender].x);
   const flags = plan.phases[Math.min(phase, plan.phases.length - 1)].flags

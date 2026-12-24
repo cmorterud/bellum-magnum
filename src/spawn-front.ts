@@ -8,6 +8,7 @@ import {
   playArea,
   walkSegment,
   type MapDefinition,
+  type PhaseSpawn,
   type TrenchLine,
 } from "./map";
 import type { Vec } from "./engine/vec";
@@ -122,10 +123,10 @@ const fronts = new WeakMap<MapDefinition, Map<string, SpawnFront>>();
 // Where a side's line runs: across z at its spawn's x, as long as the land and
 // play area allow, and no longer than the side's own trench lines where it has them.
 // Attack and defend moves a side's spawn as phases fall (src/offensive.ts).
-export function spawnFront(map: MapDefinition, team: Team, s: Vec = map.spawn[team]): SpawnFront {
+export function spawnFront(map: MapDefinition, team: Team, s: PhaseSpawn = map.spawn[team]): SpawnFront {
   let cache = fronts.get(map);
   if (!cache) fronts.set(map, (cache = new Map()));
-  const key = `${team}:${s.x},${s.z}`;
+  const key = `${team}:${s.x},${s.z},${s.half ?? ""}`;
   const known = cache.get(key);
   if (known) return known;
   const m = spawnFrontRules.edgeMargin;
@@ -137,13 +138,17 @@ export function spawnFront(map: MapDefinition, team: Team, s: Vec = map.spawn[te
     lo = Math.max(lo, Math.min(...lines.flatMap((l) => l.sections.map((q) => q.z - q.length / 2))));
     hi = Math.min(hi, Math.max(...lines.flatMap((l) => l.sections.map((q) => q.z + q.length / 2))));
   }
+  if (s.half) {
+    lo = Math.max(lo, s.z - s.half);
+    hi = Math.min(hi, s.z + s.half);
+  }
   // Walk out from the spawn while there is land under foot.
   const land = (z: number) => !offLand(s.x, z, 2, map) && (!map.coast || coastDistance(s.x, z, map) > 4);
   let z0 = s.z,
     z1 = s.z;
   while (z0 - 1 >= lo && land(z0 - 1)) z0--;
   while (z1 + 1 <= hi && land(z1 + 1)) z1++;
-  const trenches = spawnsInTrenches(map) ? spawnTrenches(map, team, s, -limit, limit) : [];
+  const trenches = spawnsInTrenches(map) ? spawnTrenches(map, team, s, s.half ? lo : -limit, s.half ? hi : limit) : [];
   const front: SpawnFront = trenches.length
     ? { x: trenchStandX(trenches[0].line, s.z), z0: trenches[0].z0, z1: trenches[0].z1, trenches }
     : { x: s.x, z0, z1 };
@@ -152,7 +157,7 @@ export function spawnFront(map: MapDefinition, team: Team, s: Vec = map.spawn[te
 }
 
 // How far a point is from a side's spawn line, for keeping shells and gas off it.
-export function spawnLineDistance(map: MapDefinition, team: Team, at: Vec, spawn: Vec = map.spawn[team]): number {
+export function spawnLineDistance(map: MapDefinition, team: Team, at: Vec, spawn: PhaseSpawn = map.spawn[team]): number {
   if (!spreadsAlongFront(map)) return dist(at, spawn);
   const f = spawnFront(map, team, spawn);
   const x = f.trenches ? trenchStandX(f.trenches[0].line, Math.min(f.z1, Math.max(f.z0, at.z))) : f.x;

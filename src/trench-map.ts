@@ -680,11 +680,10 @@ export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" 
 // Ypres as it opens by default: attack and defend (?mode=domination for the
 // seven flags, ?mode=ctf for the raids). Frezenberg, 31 July 1917: Britain
 // goes over from its own lines behind a creeping barrage and fights its way
-// east in depth (2026-12-08): first the German front trench, both of its
-// bays (C Potsdam and D Vampir, each marked by its pillbox); then the
-// strongpoints on the support line, Beck House (E) and Borry Farm (F); then
-// Frezenberg itself (G) on its rise. Every flag of a line must be taken for
-// it to fall, as on every map. Britain's own flags A and B are not in
+// east in depth (2026-12-08), one strongpoint after another: D Vampir and
+// C Potsdam in the German front trench, each marked by its pillbox; E Beck
+// House and F Borry Farm on the support line; then Frezenberg itself (G) on
+// its rise. Britain's own flags A and B are not in
 // play: the attack is fought only for ground it can take. Britain forms up in
 // its support trench and may file up to the front trench before the whistle;
 // Germany holds its support trench, only 17 m behind the front one, so the
@@ -712,18 +711,23 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
+      // One strongpoint at a time (2026-12-24): with both flags of a trench to
+      // hold at once, and everyone back in 5 s, Britain opened the first line in
+      // 2 of 8 trials. The British come up behind the flag they are after; the
+      // Germans come back from the second line and Frezenberg, more of them
+      // toward the other end, with further to run. With the attack going over
+      // in waves that won 2 of 4 bot matches at 40 a side, 0 of 4 with the
+      // Germans back along the whole line.
       phases: [
-        // Germany's reserves come up from well behind the second line: from
-        // x 68 they were back in the front trench before a wave could clear
-        // it, and Britain never took both its flags (map review, 2026-12-22).
-        { flags: ["D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 114, z: -1 } } },
-        { flags: ["C"], spawn: { blue: { x: 26, z: -1 }, red: { x: 122, z: -1 } } },
-        { flags: ["E"], spawn: { blue: { x: 60, z: -1 }, red: { x: 124, z: -1 } } },
-        { flags: ["F"], spawn: { blue: { x: 64, z: -1 }, red: { x: 124, z: -1 } } },
-        // The last stand: Frezenberg's garrison comes back at the British
-        // the moment they reach the ruined church.
-        { flags: ["G"], spawn: { blue: { x: 90, z: -1 }, red: { x: 124, z: -1 } }, counterattack: { seconds: 40 } },
+        { flags: ["D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 114, z: -20, half: 45 } } },
+        { flags: ["C"], spawn: { blue: { x: 11, z: -34, half: 26 }, red: { x: 114, z: 20, half: 45 } } },
+        { flags: ["E"], spawn: { blue: { x: 57, z: -34, half: 26 }, red: { x: 118, z: 20, half: 45 } } },
+        { flags: ["F"], spawn: { blue: { x: 57, z: 34, half: 26 }, red: { x: 118, z: -20, half: 45 } } },
+        // The last stand: Frezenberg's garrison counterattacks the moment the
+        // British reach the ruined church.
+        { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 124, z: -1 } }, counterattack: { seconds: 40 } },
       ],
+      waves: true,
       pool: { perSoldier: 6, perPhase: 2 },
       clock: { start: 510, perPhase: 270 },
       // Germany had no tanks in Flanders in 1917, and here its one tank parked
@@ -734,7 +738,7 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       // a creeping barrage the infantry leaned into. Played as the defender it
       // was overwhelming at full weight (Cody, 2026-12-13): 60% of the shells,
       // each lethal to 4 m rather than 5.25 m, and a 35 s box. Bot audits 2-2.
-      zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14, box: 35, again: 75, rate: 0.6, shellDamage: 180 },
+      zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14, box: 35, rate: 0.6, shellDamage: 180 },
       // Domination and capture the flag play the seven flags across the field.
       even: () => trenchMap,
     },

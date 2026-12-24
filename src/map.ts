@@ -239,6 +239,9 @@ export interface KitRuntime {
   // Fallen upper levels per 4 m rubble cell, which sets the rubble height there.
   fallen: Record<string, number[]>;
 }
+/** Where a side comes back in a phase: along its whole front, or only `half` metres either side of here. */
+export type PhaseSpawn = Vec & { half?: number };
+
 export interface OffensivePlan {
   attacker: "blue" | "red";
   // Soldiers a side in the attack, where it differs from defaultTeamSize: only
@@ -250,7 +253,7 @@ export interface OffensivePlan {
   // A phase falls only once the attacker holds every one of its flags.
   // `counterattack`: the defender's one rush at the attack as it first reaches
   // the phase's flags (src/counterattack.ts), and how long its men keep coming.
-  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>>; counterattack?: { seconds: number } }[];
+  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", PhaseSpawn>>; counterattack?: { seconds: number } }[];
   // The attack's men gather on a line and go over together on the whistle
   // rather than one by one as they come back (src/ai/wave.ts).
   waves?: true;
@@ -286,9 +289,6 @@ export interface OffensivePlan {
     // trench either side of the flags under attack for this many seconds,
     // so the defenders along it can't close in on them.
     box?: number;
-    // With a box: the guns lay another on a line that still holds, this many
-    // seconds after they last fell silent.
-    again?: number;
     // The weight of the barrage against zeroHourRules' spacing: 0.5 fires
     // half as many shells over the same ground and time. Unset is 1.
     rate?: number;
