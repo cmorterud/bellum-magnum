@@ -117,7 +117,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 66: the flooded Hanebeek at Ypres: MapDefinition.flood, its bed, and the pace of wading it.
 // 68: Verdun's German capture-the-flag drop, in the support trench: a page works out the drops for itself.
 // 69: Ypres' closed pillboxes, solid, and a phase's counterattack (OffensiveState.counterattack).
-export const coopProtocol = 69;
+// 71: Ypres' pillboxes take four direct hits a part, on footings 1.6 m deep: both ends work out what a shell does.
+export const coopProtocol = 71;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
