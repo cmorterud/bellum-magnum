@@ -85,11 +85,23 @@ describe("the HUD's writes", () => {
 
 describe("the HUD's beat", () => {
   const animation = (iterations: number) => ({
-    playState: "running",
+    state: "running",
+    asked: 0,
+    get playState() {
+      this.asked++;
+      return this.state;
+    },
     currentTime: 0,
     effect: { getComputedTiming: () => ({ iterations }) },
     pause() {
-      this.playState = "paused";
+      this.state = "paused";
+    },
+    cancel() {
+      this.state = "idle";
+    },
+    cancelled: () => {},
+    addEventListener(_: string, f: () => void) {
+      this.cancelled = f;
     },
   });
   it("steps endless animations with the pictures and leaves the others to Chrome", () => {
@@ -102,13 +114,13 @@ describe("the HUD's beat", () => {
       flash = animation(1);
     start({ target: { getAnimations: () => [ring, flash] } });
     beat.draw(500);
-    expect([ring.playState, ring.currentTime]).toEqual(["paused", 500]);
-    expect([flash.playState, flash.currentTime]).toEqual(["running", 0]);
+    expect([ring.state, ring.currentTime]).toEqual(["paused", 500]);
+    expect([flash.state, flash.currentTime]).toEqual(["running", 0]);
+    // Each answer would cost a pass over the page's styles.
+    expect(ring.asked).toBe(0);
     // Its element is gone: Chrome has cancelled it.
-    ring.playState = "idle";
-    beat.draw(600);
-    ring.playState = "paused";
+    ring.cancelled();
     beat.draw(700);
-    expect(ring.currentTime).toBe(500);
+    expect([ring.state, ring.currentTime]).toEqual(["idle", 500]);
   });
 });
