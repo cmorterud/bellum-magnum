@@ -87,7 +87,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       sections: [
         { x: 25, z: -65, length: 20 },
         { x: 21, z: -49, length: 12 },
-        { x: 27, z: -37, length: 12 },
+        { x: 22, z: -37, length: 12 },
         { x: 23, z: -25, length: 12 },
         { x: 21, z: -1, length: 36 },
         { x: 29, z: 25, length: 16 },
@@ -435,7 +435,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     sectors: [
       { id: "A", x: -21, z: -43, home: "blue" as const },
       { id: "B", x: -21, z: 45, home: "blue" as const },
-      { id: "C", x: 27, z: -37, home: "red" as const },
+      { id: "C", x: 22, z: -37, home: "red" as const },
       { id: "D", x: 23, z: 41, home: "red" as const },
     ].map(widened),
     boxes: cover,

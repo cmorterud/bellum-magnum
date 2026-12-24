@@ -78,6 +78,8 @@ export const exposedAimHeight = (map: MapDefinition, p?: Soldier) =>
     : Math.max(0.25, (map.terrain ? 1.65 : 1.25) - stanceDrop(p));
 // Firing steps this near an open flag are part of its defence.
 const stationReach = 15;
+// This far in front of his own front trench a man of the attack is out in the field.
+const fieldBegins = 8;
 export function firingPosition(g: Game, p: Soldier): Vec | undefined {
   const positions = g.map.terrain?.firingPositions?.filter((position) => position.team === p.team);
   // Attacking in attack and defend (only Ypres has firing steps), a side
@@ -92,6 +94,10 @@ export function firingPosition(g: Game, p: Soldier): Vec | undefined {
     if ((p.team === "blue" ? p.x : -p.x) > 0) return undefined;
     const front = g.map.terrain!.trenchLines?.find((l) => l.team === p.team && l.role === "front");
     if (!front?.sections.length) return undefined;
+    // Nor does a man out in the field once the attack is on: he makes for the
+    // flag, and does not walk back to his trench to wait for the next wave.
+    const out = p.team === "blue" ? p.x - Math.max(...front.sections.map((q) => q.x)) : Math.min(...front.sections.map((q) => q.x)) - p.x;
+    if (out > fieldBegins && g.offensive.zeroHour?.whistled !== false) return undefined;
     // Eight men to a launch point, the points those facing the flags under
     // attack, so each wave goes over together where it counts.
     const open = (g.offensive.phases[g.offensive.phase] ?? []).map((i) => g.sectors[i]);

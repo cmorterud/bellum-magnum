@@ -25,8 +25,10 @@ export function availableCraterCover(map: MapDefinition): CraterCover[] {
     ...(map.destruction?.craters ?? []).slice(-80).map((c) => ({ ...c, created: true })),
   ];
   const result: CraterCover[] = [];
+  // The ground between the wires, out to where a widened field puts them.
+  const reach = 14 + (map.layoutWiden ?? 0);
   for (const c of source) {
-    if (Math.abs(c.x) >= 14 || Math.abs(c.z) > playArea(map).depth / 2 - 4 || blocked(c.x, c.z, 0.8, map)) continue;
+    if (Math.abs(c.x) >= reach || Math.abs(c.z) > playArea(map).depth / 2 - 4 || blocked(c.x, c.z, 0.8, map)) continue;
     const depth = craterDepth(map, c, c.radius);
     if (depth < 0.35) continue;
     const duplicate = result.findIndex((q) => Math.hypot(q.x - c.x, q.z - c.z) < 2);

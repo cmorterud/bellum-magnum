@@ -774,10 +774,13 @@ function* build() {
       // 40 rather than 64 (Cody, 2026-12-23): in bot matches about seven enemies had
       // a line on a man near an open flag instead of twelve, and flanking was as common.
       teamSize: 40,
+      // How far back the British come up sets the balance: in bot matches Germany
+      // won 0 of 3 with them 10 m nearer and 4 of 4 with them 10 m further back,
+      // and 3 of 4 here (2026-12-24).
       phases: [
-        { flags: ["G", "H", "I"], spawn: { blue: { x: -36, z: 0 }, red: { x: 92, z: 0 } } },
-        { flags: ["D", "E", "F"], spawn: { blue: { x: -55, z: 0 }, red: { x: 50, z: 0 } } },
-        { flags: ["A", "B", "C"], spawn: { blue: { x: -128, z: 0 }, red: { x: -46, z: 0 } } },
+        { flags: ["G", "H", "I"], spawn: { blue: { x: -62, z: 0 }, red: { x: 92, z: 0 } } },
+        { flags: ["D", "E", "F"], spawn: { blue: { x: -80, z: 0 }, red: { x: 50, z: 0 } } },
+        { flags: ["A", "B", "C"], spawn: { blue: { x: -141, z: 0 }, red: { x: -46, z: 0 } } },
       ],
       lanes: [
         { name: "North", flags: ["G", "D", "A"] },

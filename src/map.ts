@@ -263,8 +263,6 @@ export interface OffensivePlan {
   pool: { perSoldier: number; perPhase: number };
   // Seconds on the clock at the start, and added as each phase falls.
   clock: { start: number; perPhase: number };
-  // The defender's men as a share of the attacker's; the same number when unset.
-  defenders?: number;
   // False where only the attack has tanks (Ypres: Germany had none in 1917).
   defenderTanks?: false;
   // Flags behind the attacker's own start line: the attacker holds them from
