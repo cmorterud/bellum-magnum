@@ -728,6 +728,11 @@ export function applyModelDetail(self: Renderer, p: Soldier, rig: SoldierRig) {
   // Measured as seen: through a scope or zoomed sights a man looks closer.
   const distance = self.people[p.id].getPosition().distance(self.camera.getPosition()) * viewDistanceScale(self.camera.camera?.fov ?? 70);
   const far = p.id !== self.localPlayerId && distance > (rig.farDetail ? modelDetailRules.leave : modelDetailRules.enter);
+  setModelDetail(self, rig, far);
+}
+
+/** Dress him in the fine or the plain model of his trunk, head and kit. */
+export function setModelDetail(self: Renderer, rig: SoldierRig, far: boolean) {
   if (rig.farDetail === far) return;
   rig.farDetail = far;
   // This single torso/head/equipment mesh is deliberately outside actor
