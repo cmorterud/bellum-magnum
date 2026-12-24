@@ -22,7 +22,6 @@ export const nightRaidScene: MapScene = {
   // Frezenberg, 1917: trodden Flanders clay; grass only on the rear ground.
   scatter: [tuft("#4d5536", "#7a7c4f", 1.1), clods("#3b3228", "#463b2e"), fragments(), brass(), tins(), stakes(0.022)],
   briefing: () => ({
-    story:
-      "Ypres after dark. You can see about fifteen meters; beyond that, only what a lamp, a flare or a shell burst shows. Capture the flags and hold them to score.",
+    story: "Ypres after dark. You can't see far. Lamps, flares and shell bursts light the way.",
   }),
 };

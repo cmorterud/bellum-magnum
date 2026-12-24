@@ -28,7 +28,7 @@ export const gallipoliScene: MapScene = {
   ],
   briefing: () => ({
     story:
-      "Anzac, August 1915. Australian and New Zealand troops come up from the beach through the scrub gullies; the Ottoman army holds the ridge above them and the summit behind it. Take Table Top and Owen's Gully, then Quinn's Post and Lone Pine, storm the Nek and Baby 700, then climb to Scrubby Knoll and, last, the summit of Chunuk Bair, where the Dardanelles come into sight. Cliffs too steep to climb funnel the attack into the gullies and spurs. No gas and no tanks on this front.",
+      "Gallipoli, August 1915. The ANZACs climb from the beach. The Ottoman army holds the hills. The cliffs are too steep to climb, so use the gullies.",
     attacker: "ANZAC",
   }),
 };

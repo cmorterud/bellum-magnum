@@ -6,8 +6,7 @@ export const training = {
   name: "Training grounds",
   setting: "Field training camp",
   factions: "British, French & German equipment",
-  description:
-    "Basic training with Sergeant Hobbs, from your first step to your first assault in about seven minutes. Then a timed course of ten stations, and free practice with every weapon.",
+  description: "Learn to play in about 7 minutes. Then race the clock or try every weapon.",
   size: 4,
   modes: [],
   drills: ["Basic training", "Timed course", "Free practice"],

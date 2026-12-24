@@ -6,8 +6,7 @@ export const zeppelin = {
   name: "Zeppelin",
   setting: "Western Front · 1917",
   factions: "France · Imperial Germany",
-  description:
-    "Board a German airship adrift above the clouds at dusk. Fight along its keel, gallery and top walk for both engine stations, the bomb bay and the gun platforms out on the hull, while French scouts attack the raid. No artillery.",
+  description: "Fight inside a German airship above the clouds. Watch your step on the outside.",
   roster: "Airship",
   size: 8,
   sizes: [5, 8],

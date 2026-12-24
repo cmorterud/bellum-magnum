@@ -17,6 +17,6 @@ export interface MapScene {
   skyline?: Skyline;
   /** What stands just past its wire, seen in full and never reached. */
   monuments?: Monument[];
-  /** The start card's text; `flags` is how many the map has, in words. */
-  briefing?: (flags: string) => { story: string; attacker?: string; attack?: string; hold?: string };
+  /** The start card's story, in two to four short sentences, and who attacks. The rules are added to it. */
+  briefing?: () => { story: string; attacker?: string };
 }
