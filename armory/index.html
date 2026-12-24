@@ -50,17 +50,92 @@
     <meta name="theme-color" content="#202c2c" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
-    <script type="module" crossorigin src="/assets/armory-BAtMR-xm.js"></script>
+    <script type="module" crossorigin src="/assets/armory-Cxrtinb_.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-BonPLR5H.js">
-    <link rel="modulepreload" crossorigin href="/assets/build-version-DCBQRf_3.js">
+    <link rel="modulepreload" crossorigin href="/assets/build-version-HJdrENXI.js">
     <link rel="modulepreload" crossorigin href="/assets/weapons-D40JFWUE.js">
     <link rel="modulepreload" crossorigin href="/assets/map-traits-Bj74iIcU.js">
     <link rel="modulepreload" crossorigin href="/assets/loadouts-rrMdiV76.js">
     <link rel="modulepreload" crossorigin href="/assets/mortar-stats-BeuU1hCc.js">
     <link rel="stylesheet" crossorigin href="/assets/build-version-CJxQHCjm.css">
-    <link rel="stylesheet" crossorigin href="/assets/armory-Ci_rZ80b.css">
+    <link rel="stylesheet" crossorigin href="/assets/armory-DdfzmDwH.css">
   </head>
   <body>
-    <main id="armory"></main>
+    <!-- The cards are drawn from src/weapon-stats.ts (src/armory-page.ts). The list at the end is plain
+         text for readers and search engines without scripts; src/page-text.test.ts keeps it complete. -->
+    <main id="armory">
+      <header class="masthead">
+        <a class="back" href="../">← Back to the game</a>
+        <div class="eyebrow">Bellum Magnum</div>
+        <h1>First World War weapons</h1>
+        <p>Live weapon stats for Britain, Imperial Germany, France, and at Gallipoli the ANZAC and Ottoman armies. Riflemen and marksmen carry bolt-action rifles; inside Fort Vaux, French and German riflemen carry a carbine instead. Support can carry a light machine gun (none reached Gallipoli in 1915) or take an emplacement kit on any map, and where tanks fight, an anti-tank kit whose rounds go through tank plate. On maps with artillery, Support can also set up a trench mortar that lobs bombs one trench line ahead. Each role has a pistol.</p>
+      </header>
+      <div id="armory-cards"></div>
+      <section class="all-weapons">
+        <h2>Every weapon by army</h2>
+        <p>Any soldier can also pick up a <b>Trench gun</b>, a pump-action shotgun, or an <b>MP 18</b> submachine gun, found near the flags and beside the fallen.</p>
+        <div class="armies">
+          <div>
+            <h3>Britain</h3>
+            <ul>
+              <li><b>SMLE Mk III</b>: bolt-action rifle, .303 British</li>
+              <li><b>Scoped SMLE</b>: scoped rifle, .303 British</li>
+              <li><b>Webley Mk VI</b>: pistol, .455 Webley</li>
+              <li><b>Lewis Mk I</b>: light machine gun, .303 British</li>
+              <li><b>Vickers</b>: emplaced machine gun, .303 British</li>
+              <li><b>SMLE Mk III · AP</b>: anti-tank, .303 Mk VII.W armour-piercing</li>
+              <li><b>Stokes 3-inch mortar</b>: trench mortar</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Imperial Germany</h3>
+            <ul>
+              <li><b>Gewehr 98</b>: bolt-action rifle, 7.92×57 mm</li>
+              <li><b>Karabiner 98AZ</b>: bolt-action carbine, 7.92×57 mm</li>
+              <li><b>Scoped Gewehr 98</b>: scoped rifle, 7.92×57 mm</li>
+              <li><b>P08 Luger</b>: pistol, 9×19 mm</li>
+              <li><b>MG 08/15</b>: light machine gun, 7.92×57 mm</li>
+              <li><b>MG 08</b>: emplaced machine gun, 7.92×57 mm</li>
+              <li><b>Tankgewehr M1918</b>: anti-tank, 13.2 mm TuF</li>
+              <li><b>Granatenwerfer 16</b>: trench mortar</li>
+            </ul>
+          </div>
+          <div>
+            <h3>France</h3>
+            <ul>
+              <li><b>Berthier Mle 1916</b>: bolt-action rifle, 8 mm Lebel</li>
+              <li><b>Berthier Mle 1892 M16</b>: bolt-action carbine, 8 mm Lebel</li>
+              <li><b>Scoped Lebel</b>: scoped rifle, 8 mm Lebel</li>
+              <li><b>Ruby</b>: pistol, .32 ACP</li>
+              <li><b>Chauchat</b>: light machine gun, 8 mm Lebel</li>
+              <li><b>Hotchkiss M1914</b>: emplaced machine gun, 8 mm Lebel</li>
+              <li><b>Berthier Mle 1916 · AP</b>: anti-tank, 8 mm Lebel armour-piercing</li>
+              <li><b>Mortier de 58 mm T No. 2</b>: trench mortar</li>
+            </ul>
+          </div>
+          <div>
+            <h3>ANZAC</h3>
+            <ul>
+              <li><b>SMLE Mk III</b>: bolt-action rifle, .303 British</li>
+              <li><b>Scoped SMLE</b>: scoped rifle, .303 British</li>
+              <li><b>Periscope rifle</b>: periscope rifle, .303 British</li>
+              <li><b>Webley Mk VI</b>: pistol, .455 Webley</li>
+              <li><b>Maxim .303</b>: emplaced machine gun, .303 British</li>
+              <li><b>Garland trench mortar</b>: trench mortar</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Ottoman Empire</h3>
+            <ul>
+              <li><b>Mauser 1903</b>: bolt-action rifle, 7.65×53 mm</li>
+              <li><b>Scoped Mauser 1903</b>: scoped rifle, 7.65×53 mm</li>
+              <li><b>Mauser C96</b>: pistol, 7.63×25 mm Mauser</li>
+              <li><b>Maxim M1909</b>: emplaced machine gun, 7.65×53 mm</li>
+              <li><b>Light bomb thrower</b>: trench mortar</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
   </body>
 </html>

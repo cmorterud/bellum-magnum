@@ -17,12 +17,81 @@
     <meta name="theme-color" content="#202c2c" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
-    <script type="module" crossorigin src="/assets/mapGuide-DedypsSl.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/save-store-DG2vJXci.js">
+    <script type="module" crossorigin src="/assets/mapGuide-CSxLrsz0.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/save-store-CCqSxxke.js">
     <link rel="stylesheet" crossorigin href="/assets/save-store-CJxQHCjm.css">
-    <link rel="stylesheet" crossorigin href="/assets/mapGuide-D68Y2Mav.css">
+    <link rel="stylesheet" crossorigin href="/assets/mapGuide-CycaBQ0n.css">
   </head>
   <body>
-    <main id="map-guide"></main>
+    <main id="map-guide">
+      <header class="mg-head">
+        <a class="back" href="../">← Back to the game</a>
+        <h1>Map guide</h1>
+        <p>Every battlefield seen from straight above, with its flags, phases, spawns and capture the flag points drawn from the game's own map data. Below the maps: the rules a new map follows, the numbers to design around, how a map is written and added in the code, and the battles behind the maps.</p>
+        <nav class="mg-nav" aria-label="Sections"><a href="#maps">Maps</a><a href="#compare">All maps compared</a><a href="#rules">Design rules</a><a href="#numbers">Numbers</a><a href="#code">How a map is built</a><a href="#battles">The battles</a><a href="../map-editor/">Map editor ↗</a></nav>
+      </header>
+      <div id="mg-app"></div>
+      <!-- Plain text for readers and search engines without scripts. A new battlefield belongs here too (src/page-text.test.ts). -->
+      <section id="battles">
+        <h2>The battles behind the maps</h2>
+        <div class="mg-battles">
+        <article>
+          <h3><a href="../?map=trenches">Ypres</a></h3>
+          <p class="mg-small">Ypres salient, August 1917</p>
+          <p>Third Ypres, the battle remembered as Passchendaele, opened on 31 July 1917 and sank into rain and mud. The map is the ground before Frezenberg: Britain attacks across the flooded Hanebeek, past concrete pillboxes, to the ridge.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=night-raid">Ypres at night</a></h3>
+          <p class="mg-small">Ypres salient, 1917</p>
+          <p>The same trenches after dark. You see about 15 metres, so flares, lamps and white tape decide who finds whom.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=verdun">Verdun sector</a></h3>
+          <p class="mg-small">Verdun, June 1916</p>
+          <p>The battle of Verdun ran from February to December 1916. This is the June fighting round Fleury and Thiaumont: Germany attacks through a wood stripped bare by shells, towards Fort Souville.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=fort-vaux">Fort Vaux</a></h3>
+          <p class="mg-small">Verdun, 1916</p>
+          <p>In June 1916 French and German soldiers fought for this fort in its own corridors. Teams of six fight through the vaulted galleries and an open sunken yard. There is no artillery.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=spring-offensive">Spring Offensive</a></h3>
+          <p class="mg-small">St. Quentin, March 1918</p>
+          <p>On 21 March 1918 Germany attacked out of the fog near St. Quentin. Storm troops push down three lanes, from the British outposts to the railhead, with tanks on both sides.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=gallipoli">Gallipoli</a></h3>
+          <p class="mg-small">Anzac, August 1915</p>
+          <p>The August 1915 attacks from the Anzac beachhead. ANZAC troops climb from the shore through scrub gullies to Lone Pine and the Nek, and on to the summit of Chunuk Bair.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=village">Nimy, Mons 1914</a></h3>
+          <p class="mg-small">Nimy, Mons, August 1914</p>
+          <p>At Mons on 23 August 1914 the British army fought its first big battle of the war. Germany attacks over the canal bridges at Nimy, then through the town.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=sawmill">Sawmill Valley</a></h3>
+          <p class="mg-small">Vosges, 1915</p>
+          <p>A small capture the flag map in a mountain valley: a blockhouse at each end, a ruined sawmill and its bridge between them, and a sniper's hide on each ridge.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=railhead">Railhead</a></h3>
+          <p class="mg-small">Bapaume, March 1918</p>
+          <p>Six against six in a walled goods yard, with two sidings of wagons, a shell dump and no long way round.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=zeppelin">Zeppelin</a></h3>
+          <p class="mg-small">Western Front, 1917</p>
+          <p>French boarders fight the crew inside a German airship above the clouds, along the keel, the gas cells and the walk on top.</p>
+        </article>
+        <article>
+          <h3><a href="../?map=training">Training grounds</a></h3>
+          <p class="mg-small">Field training camp</p>
+          <p>A sergeant takes you round in about seven minutes. After that, ten stations let you practise movement, weapons, artillery and tanks.</p>
+        </article>
+        </div>
+      </section>
+    </main>
   </body>
 </html>
