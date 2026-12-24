@@ -133,7 +133,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // and a fixed number of flares; Ypres at night keeps only its mission.
 // 82: Nimy's barge moved clear of the swing span, tougher crossings, and pieces
 // that stand on a single support no longer falling to the first blast anywhere.
-export const coopProtocol = 82;
+// 83: Mons is a city: every house, street, flag and spawn of the map has moved.
+export const coopProtocol = 83;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
