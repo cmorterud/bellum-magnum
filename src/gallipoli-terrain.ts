@@ -109,6 +109,55 @@ const gully = (across: number, depth: number, floor: number, wall: number) => -d
 // falling `steep` metres per metre once `top` metres off the crest line.
 const spur = (across: number, rise: number, top: number, steep: number) => rise - Math.max(0, Math.abs(across) - top) * steep;
 
+// Where the saddle's sides break away, z.
+const nekLip = { north: -57.8, south: -26.5 };
+// The ledge round the north of the Nek, west to east, with its height above the sea.
+export const cliffPath = {
+  half: 1.9,
+  points: [
+    { x: -20, z: -63, y: 11.5 },
+    { x: -8, z: -62.5, y: 14 },
+    { x: 4, z: -60, y: 18.5 },
+    { x: 16, z: -63, y: 23.5 },
+    { x: 28, z: -64.5, y: 28.5 },
+    { x: 38, z: -64, y: 33.5 },
+    { x: 45, z: -62, y: 36.8 },
+  ],
+};
+function onPath(x: number, z: number) {
+  let off = Infinity,
+    y = 0;
+  const { points } = cliffPath;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i],
+      dx = b.x - a.x,
+      dz = b.z - a.z,
+      t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz))),
+      d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+    if (d < off) {
+      off = d;
+      y = a.y + (b.y - a.y) * t;
+    }
+  }
+  return { off, y };
+}
+// Two benches between the valley floor at x -18 and the lip at x -8.
+function terraces(x: number, h: number) {
+  const foot = 13.5,
+    steps = [
+      [-18, foot],
+      [-16, foot + 1.5],
+      [-14, foot + 1.6],
+      [-12, foot + 3.5],
+      [-10, foot + 3.6],
+    ];
+  if (x <= -18 || x > -10) return h;
+  const i = Math.min(steps.length - 2, Math.floor((x + 18) / 2)),
+    t = (x + 18) / 2 - i;
+  return steps[i][1] + (steps[i + 1][1] - steps[i][1]) * t;
+}
+
 // Height above the sea at (x, z).
 export function gallipoliHeight(x: number, z: number): number {
   const shore = shoreX(z),
@@ -186,15 +235,39 @@ export function gallipoliHeight(x: number, z: number): number {
   }
 
   // --- The ridge --------------------------------------------------------
-  // The Nek: a saddle about 30 m wide with steep drops both sides. North into
-  // Malone's Gully, south into the head of Monash Valley (the Bloody Angle),
-  // which eases out toward Lone Pine. Both gully heads open west and close
-  // under Baby 700 to the east.
+  // The Nek: a saddle 31 m wide behind either trench and pinched to 21 m
+  // between them, sheer on both sides. North into Malone's Gully, whose head
+  // under Baby 700 is a cliff; south into the head of Monash Valley (the
+  // Bloody Angle), which eases out toward Lone Pine.
   {
-    const span = smooth(-34, -8, x) * (1 - smooth(22, 40, x)),
-      off = z - p.nek.z;
-    const drop = off < 0 ? 8 * smooth(15, 21, -off) : 7 * smooth(15, 21, off) * (1 - smooth(-14, 18, z));
-    h -= span * drop;
+    const pinch = 5 * band(x, 2, 7, 3),
+      west = smooth(-34, -8, x),
+      north = nekLip.north + pinch - z,
+      southward = z - (nekLip.south - pinch);
+    h -= west * (1 - smooth(27, 34, x)) * 12.5 * smooth(0, 4.5, north) * smooth(-84, -73, z);
+    h -= west * (1 - smooth(22, 40, x)) * 7 * smooth(0, 3.5, southward) * (1 - smooth(-14, 18, z));
+  }
+  // Quinn's Post: the ANZAC line stands on the lip of the valley, and the slope
+  // behind it is cut into two terraces, each a bench wide enough for a dugout.
+  // The profile is laid on the terrain's own 2 m columns, and every riser can
+  // still be climbed.
+  {
+    const post = band(z, -9, 15, 5);
+    if (post > 0 && x > -24 && x < 8) {
+      h += 2.2 * post * band(x, -8, -1, 8);
+      // The slope is left whole under the two ramps out of the line.
+      const cut = band(x, -18, -8, 2) * post * smooth(2.5, 4, Math.abs(z + 4)) * smooth(2.5, 4, Math.abs(z - 10));
+      if (cut > 0) h += (terraces(x, h) - h) * cut;
+    }
+  }
+  // The cliff path: a ledge along the Nek's north face, out of sight of the
+  // trenches above, that comes up behind Baby 700.
+  {
+    const ledge = onPath(x, z);
+    if (ledge.off < cliffPath.half + 6) {
+      const give = Math.max(0, ledge.off - cliffPath.half) * 2.4;
+      h = Math.max(ledge.y - give, Math.min(ledge.y + give, h));
+    }
   }
   // Lone Pine: a broad, nearly level plateau.
   {
