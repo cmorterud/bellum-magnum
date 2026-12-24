@@ -40,7 +40,9 @@ await prepareMap(
 // (src/offensive.ts). Otherwise the map's own mode: attack and defend where it
 // plans one, else domination.
 export const ctfMode = ctfOnly(chosenMap) || (params.get("mode") === "ctf" && supportsCtf(chosenMap));
-const holdMode = params.get("mode") === "hold" && supportsHold(chosenMap);
+// Hold the Line is out of players' reach for now (src/hold-offered.ts); a review page still plays it.
+const holdMode =
+  params.get("mode") === "hold" && (supportsHold(chosenMap) || (!coopMode && params.has("renderReview") && !!chosenMap.offensive));
 const missionMode = (params.get("mode") === "mission" || !!mapTraits(chosenMap).missionOnly) && supportsMission(chosenMap);
 if (missionMode) await loadMission(missionOf(chosenMap)!);
 const laidOut = ctfMode
