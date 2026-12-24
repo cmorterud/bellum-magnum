@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { gallipoliMap as map } from "./gallipoli-map";
-import { gallipoliGround, gallipoliHeight, shoreX } from "./gallipoli-terrain";
+import { cliffPath, gallipoliGround, gallipoliHeight, shoreX } from "./gallipoli-terrain";
 import { blocked, coastDistance, groundHeight, hillHeight, outOfBounds, walkSegment } from "./map";
 import { Game } from "./simulation";
 import { resolveTeamSize } from "./combat-rules";
@@ -172,10 +172,12 @@ it("plays a 100-soldier attack in which both sides climb, fight and capture", ()
 
 it("roofs the Lone Pine trench in lengths over the rear of its floor, clear of the step and D's pole, on posts that bring it down", () => {
   const roofs = map.boxes.filter((b) => b.id?.startsWith("gp-pine-roof-") && b.supports);
-  expect(roofs.length).toBeGreaterThan(5);
+  // The front trench and the support line behind it.
+  expect(roofs.filter((r) => r.x < 20).length).toBeGreaterThan(5);
+  expect(roofs.filter((r) => r.x > 20).length).toBeGreaterThan(3);
   const d = map.sectors.find((s) => s.id === "D")!;
   for (const roof of roofs) {
-    expect(Math.abs(roof.z - d.z)).toBeGreaterThan(3);
+    expect(Math.hypot(roof.x - d.x, roof.z - d.z)).toBeGreaterThan(3);
     const floor = groundHeight(roof.x, roof.z, map);
     // Flush with the ground at the trench lip, with headroom underneath.
     expect(roof.baseY! + roof.h - (hillHeight(roof.x, roof.z, map) + map.terrain!.bankHeight)).toBeCloseTo(0, 1);
@@ -186,6 +188,34 @@ it("roofs the Lone Pine trench in lengths over the rear of its floor, clear of t
   }
   // The firing step in front of every roof stays walkable.
   for (const roof of roofs) expect(blocked(roof.x - roof.w / 2 - 1.2, roof.z, 0.4, map), roof.id).toBe(false);
+});
+
+it("pinches the Nek between sheer drops, and leads a ledge round its north face to the ground behind Baby 700", () => {
+  // A man can't walk up either side of the saddle between the trenches.
+  for (const [z0, z1] of [
+    [-60, -50],
+    [-24, -34],
+  ])
+    expect(walkSegment({ x: 4, z: z0 }, { x: 4, z: z1 }, map), `side at ${z0}`).toBe(false);
+  // The ledge is walkable end to end, both ways, and lies well below the trenches it passes.
+  const { points } = cliffPath;
+  for (let i = 1; i < points.length; i++) {
+    expect(walkSegment(points[i - 1], points[i], map), `leg ${i}`).toBe(true);
+    expect(walkSegment(points[i], points[i - 1], map), `leg ${i} back`).toBe(true);
+  }
+  expect(above(4, -50) - above(4, -60)).toBeGreaterThan(5);
+  const end = points[points.length - 1];
+  expect(end.x).toBeGreaterThan(map.sectors.find((s) => s.id === "F")!.x + 5);
+  expect(pathfind(map.spawn.blue, end, map).length).toBeGreaterThan(0);
+});
+
+it("cuts terraces into the slope behind Quinn's Post", () => {
+  // Two benches, each level across, with a climb of about two metres between.
+  const bench = (x: number) => hillHeight(x, 2, map);
+  expect(Math.abs(bench(-14) - bench(-16))).toBeLessThan(0.4);
+  expect(Math.abs(bench(-10) - bench(-12))).toBeLessThan(0.4);
+  expect(bench(-12) - bench(-14)).toBeGreaterThan(1.6);
+  expect(walkSegment({ x: -20, z: 2 }, { x: -11, z: 2 }, map)).toBe(true);
 });
 
 it("dresses the beach and puts warships offshore", () => {

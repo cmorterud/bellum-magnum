@@ -48,7 +48,7 @@ import {
   drawingOff,
   bots,
 } from "./app/params";
-import { loadYardKit } from "./render/yard-kits";
+import { loadMapModels } from "./render/map-models";
 import { map, training, ctfMode, teamSize, chosenMap, gameMode, trainingPack } from "./app/page-map";
 import { activeQuality } from "./app/graphics-choice";
 import {
@@ -203,7 +203,7 @@ try {
   const behindCover = (deployed || autoJoin) && !touchVisit.notice && coverUp();
   if (!behindCover) liftCoverToScreen();
   // Fetched while the page is painted; the renderer below cannot be made without it.
-  const physics = Promise.all([loadPhysics(physicsFile), loadYardKit(map)]);
+  const physics = loadPhysics(physicsFile);
   // (A hidden tab gets no animation frames, so it goes ahead after a second.)
   await new Promise<void>((done) => {
     requestAnimationFrame(() => setTimeout(done));
@@ -218,7 +218,7 @@ try {
   // (scrolling, map cards, settings) while it loads. Begin shows the stage.
   // `renderer` is only set once it is whole: input handlers check for it.
   const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
-  await physics;
+  await Promise.all([physics, loadMapModels(map)]);
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });
   const builtQuality = activeQuality();
   await building.buildGradually({

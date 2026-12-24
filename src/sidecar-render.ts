@@ -26,6 +26,7 @@ import {
   carWheelRadius,
   steeringGrips,
 } from "./car-geometry";
+import { MotorcycleView } from "./motorcycle-render";
 import { gunAt, gunPivot, sidecarRules, type Sidecar } from "./sidecar";
 import type { TankMeshData } from "./tank-geometry";
 
@@ -100,17 +101,23 @@ export class SidecarView {
   // Baked meshes, shared by every car.
   private baked = new Map<string, pc.Mesh>();
   private charred?: pc.Material;
+  private solo: MotorcycleView;
   private lastTime = -1;
   constructor(
     private app: pc.Application,
     private cube: Cube,
     private material: Material,
     private options?: SidecarViewOptions,
-  ) {}
+  ) {
+    this.solo = new MotorcycleView(app, (name, parent, key, shape, x, y, z) =>
+      this.meshEntity(name, parent, this.bake(key, shape), x, y, z),
+    );
+  }
 
   reset() {
     for (const m of this.meshes.values()) m.root.destroy();
     this.meshes.clear();
+    this.solo.reset();
     this.lastTime = -1;
   }
 
@@ -254,7 +261,7 @@ export class SidecarView {
    */
   handHolds(id: number, seat: string): [pc.Vec3, pc.Vec3] | undefined {
     const m = this.meshes.get(id);
-    if (!m) return undefined;
+    if (!m) return this.solo.handHolds(id, seat);
     if (seat === "driver") {
       const t = m.steering.getWorldTransform();
       return [t.transformPoint(new pc.Vec3(...steeringGrips[0])), t.transformPoint(new pc.Vec3(...steeringGrips[1]))];
@@ -287,7 +294,9 @@ export class SidecarView {
         m.root.destroy();
         this.meshes.delete(id);
       }
+    this.solo.draw(list, g.tick, alpha);
     for (const b of list) {
+      if (b.solo) continue;
       let m = this.meshes.get(b.id);
       if (!m) this.meshes.set(b.id, (m = this.build(b)));
       const p = b.previous,

@@ -53,6 +53,7 @@ const unset: Record<Exclude<Optional, SetAtOnce>, undefined> = {
   mountedGun: undefined,
   tank: undefined,
   sidecar: undefined,
+  slide: undefined,
   emplacementLost: undefined,
   packedEmplacement: undefined,
   flameKit: undefined,

@@ -381,7 +381,7 @@ export function groundShape(
   dt: number,
 ) {
   const shape = (rig.groundShape ??= flatShape());
-  if (!rig.alive || p.mantle || p.hop || p.fall || p.mountedGun !== undefined || p.sidecar !== undefined)
+  if (!rig.alive || p.mantle || p.hop || p.fall || p.mountedGun !== undefined || p.sidecar !== undefined || p.slide)
     return easeShape(shape, flatShape(), dt * 4);
   let ground = rig.ground;
   if (!ground || Math.hypot(x - ground.x, z - ground.z) > groundGaitRules.resample || distance >= 2) {
@@ -405,7 +405,7 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
     at = root.getPosition(),
     distance = at.distance(self.camera.getPosition());
   // A rider's boots go with the car: nothing to plant on the ground.
-  if (p.hp <= 0 || p.mantle || p.hop || p.fall || teleported || p.sidecar !== undefined) {
+  if (p.hp <= 0 || p.mantle || p.hop || p.fall || teleported || p.sidecar !== undefined || p.slide) {
     rig.feetActive = false;
     rig.feet = undefined;
     return;
@@ -555,7 +555,8 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
     dz = z - rig.z;
   const distance = Math.hypot(dx, dz);
   // Animate actual travel, not requested velocity against a wall or a respawn jump.
-  const moved = p.hp > 0 && rig.alive && !p.mantle && !p.hop && !p.fall && distance < 2 && p.sidecar === undefined ? distance : 0;
+  const moved =
+    p.hp > 0 && rig.alive && !p.mantle && !p.hop && !p.fall && distance < 2 && p.sidecar === undefined && !p.slide ? distance : 0;
   const speed = moved / Math.max(dt, 0.001);
   const blend = 1 - Math.exp(-12 * dt);
   const travelForward = speed > 0.05 ? (dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / Math.max(distance, 0.001) : 0;

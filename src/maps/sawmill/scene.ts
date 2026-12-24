@@ -30,6 +30,6 @@ export const sawmillScene: MapScene = {
   ],
   briefing: () => ({
     story:
-      "The mountains of France, 1915. Steal the enemy flag from their blockhouse and bring it to yours. The road is fast. The sunken lanes hide you.",
+      "The mountains of France, 1915. Steal the enemy flag from their blockhouse and bring it to yours. The road is fast. The sunken lanes hide you. The timber slide is quickest.",
   }),
 };

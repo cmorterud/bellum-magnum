@@ -29,10 +29,19 @@ export function coveredWayHome(map: Pick<MapDefinition, "coveredWays" | "spawn">
   const left = length - at;
   if (left < coveredWayRules.leave) return undefined;
   if (off + left + dist(way[way.length - 1], home) > dist(p, home) * coveredWayRules.detour) return undefined;
+  return nextBend(way, at, off);
+}
+// The bend after this far along a way; one still off it goes to where he is nearest.
+function nextBend(way: readonly Vec[], at: number, off: number) {
   let run = 0;
   for (let i = 0; i < way.length; i++) {
     if (i) run += dist(way[i - 1], way[i]);
     if (run > at + (off > coveredWayRules.passed ? -1 : coveredWayRules.passed)) return way[i];
   }
   return way[way.length - 1];
+}
+/** The next bend of a way that leads somewhere, for a man close by it; undefined past its last or far from it. */
+export function alongWay(way: readonly Vec[], p: Vec, reach: number): Vec | undefined {
+  const { off, at, length } = along(p, way);
+  return off > reach || length - at < 3 ? undefined : nextBend(way, at, off);
 }

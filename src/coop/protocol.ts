@@ -121,8 +121,11 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 72: Gallipoli's attack in five phases.
 // 75: the artillery revamp: calls reach 150 m on the map, shells fall inside a
 // FireMission's `radius`, and shrapnel, ranging rounds and fire plans are gone.
-// 76: Command.planning, so that a side's bots leave the guns to a player with the map open.
-export const coopProtocol = 76;
+// 76: Sawmill Valley's timber slides (Soldier.slide, src/timber-slides.ts), its
+// motorcycles beside the cars, and the covered way out of each base.
+// 77: Gallipoli's terraces, narrower Nek and cliff path, ground both ends walk on.
+// 79: Command.planning, so that a side's bots leave the guns to a player with the map open.
+export const coopProtocol = 79;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

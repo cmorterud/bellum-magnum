@@ -21,17 +21,25 @@ import type { Game } from "./simulation";
 import { botAimOffset } from "./bot-aim";
 import { botEngagementCap } from "./bot-settings";
 import { pathfind } from "./navigation";
+import { slideTowards } from "./timber-slides";
 import type { Soldier } from "./sim-types";
 import type { Command } from "./command";
 import { gunAt, rideOf, seatAt, sidecarRules, type SeatName, type Sidecar } from "./sidecar";
 
 export const botSidecarRules = {
+  // The motorcycle stops this far from its shed, doesn't stop for the man it
+  // is after, and waits for him at the foot of a slide until he is this near it.
+  parked: 3,
+  ram: 20,
+  ambush: 15,
   // The driver stops this far from the enemy's flag and lets his party off.
   dropOff: 24,
   // ... and this far from his own stand with a carrier aboard.
   homeOff: 9,
   // He pulls up this close to a carrier he has come to fetch.
   fetch: 3,
+  // ... or to the foot of the slide he is coming down.
+  meet: 7,
   // A route is planned again this often, ticks.
   replan: 30,
   // Looking this far along the route for the waypoint to steer at.
@@ -130,6 +138,27 @@ function teamCarrier(g: Game, team: Soldier["team"]) {
   return undefined;
 }
 
+/** The motorcycle runs down whoever has our flag, or is there when he comes off a slide; then it goes back to its shed. */
+function chase(g: Game, b: Sidecar) {
+  const ctf = g.ctf!,
+    r = botSidecarRules,
+    lost = ctf.flags.find((f) => f.team === b.team && (f.state === "carried" || f.state === "dropped"));
+  if (!lost) return { at: b.home, stop: r.parked, why: "Back to the shed" };
+  if (lost.state === "dropped") return { at: lost.at!, stop: r.fetch, why: "After our flag" };
+  const thief = g.players[lost.carrier!];
+  const slide = thief.slide?.id;
+  if (slide !== undefined && dist(thief, g.map.slides![slide].points.at(-1)!) > r.ambush)
+    return { at: g.map.slides![slide].points.at(-1)!, stop: r.meet, why: "To the foot of the slide" };
+  return { at: thief, stop: -r.ram, why: "Running the thief down" };
+}
+/** Whether a man on the motorcycle does better on his feet: the chase is over, or it can get no closer. */
+function doneChasing(g: Game, p: Soldier, b: Sidecar, goal: { at: Vec; stop: number; why: string }) {
+  if (Math.abs(b.speed) > 1) return false;
+  if (goal.why === "Back to the shed" || goal.why === "After our flag") return dist(b, goal.at) < goal.stop + 4;
+  const drive = drives.get(p);
+  return goal.stop < 0 && dist(b, goal.at) < 25 && !!drive && g.tick < drive.reverseUntil;
+}
+
 /** Where a bot driver is taking his machine, and how close he means to get. */
 export function driveGoal(g: Game, b: Sidecar): { at: Vec; stop: number; why: string; turnTo?: Vec } | undefined {
   const ctf = g.ctf;
@@ -137,7 +166,11 @@ export function driveGoal(g: Game, b: Sidecar): { at: Vec; stop: number; why: st
   const aboard = (Object.values(b.seats) as number[]).map((id) => g.players[id]);
   const carrier = aboard.find((q) => carriedFlag(g, q));
   if (carrier) return { at: ctf.drops[b.team], stop: botSidecarRules.homeOff, why: "Running the flag home" };
+  if (b.solo) return chase(g, b);
   const fetch = teamCarrier(g, b.team);
+  // One who comes home by a slide (src/timber-slides.ts) is met where it ends.
+  const slide = fetch && (fetch.slide?.id ?? slideTowards(g.map, fetch, ctf.drops[b.team]));
+  if (slide !== undefined) return { at: g.map.slides![slide].points.at(-1)!, stop: botSidecarRules.meet, why: "To the foot of the slide" };
   if (fetch) return { at: fetch, stop: botSidecarRules.fetch, why: "Fetching the carrier" };
   const target = ctf.flags.find((f) => f.team !== b.team && f.state !== "carried");
   const at = target && flagPosition(g, target);
@@ -268,6 +301,7 @@ export function sidecarBotCommand(g: Game, p: Soldier, c: Command): Command {
     }
     p.mode = goal.why;
     steer(g, p, b, c, goal);
+    if (b.solo && doneChasing(g, p, b, goal)) c.interact = !p.commandInteractHeld;
     return c;
   }
   // Passengers shoot from the car (a carrier's hands are full of flag).

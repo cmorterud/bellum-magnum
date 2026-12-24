@@ -577,31 +577,33 @@ const gallipoli = onceWork(function* () {
   }
   for (const b of boxes) b.baseY = groundHeight(b.x, b.z, map) - 0.03 + (b.baseY ?? 0);
 
-  // Lone Pine: the Ottoman front trench roofed with pine logs, earthed over and
+  // Lone Pine: the Ottoman trenches, front and support, roofed with pine logs, earthed over and
   // flush with the ground, in short lengths with gaps between them where the
   // attackers dropped in. The roof covers the rear half of the floor, so the
   // firing step and the ramp up to it stay open along the front wall, and the
   // flag pole stands in a gap. Each length rests on log posts
   // against the rear wall: shell the posts away and the roof comes down.
   {
-    const s = sideOf(pineOttoman.team),
-      half = pineOttoman.floor!.half,
-      d = flag("D");
-    for (const section of pineOttoman.sections) {
-      const floorX = section.x - s * pineOttoman.floor!.offset;
-      const x0 = floorX + s * 0.3,
-        x1 = floorX + s * half,
-        cx = (x0 + x1) / 2,
-        w = Math.abs(x1 - x0);
-      for (let z = section.z - section.length / 2 + 0.6; z + 3 <= section.z + section.length / 2 - 0.6; z += 4) {
-        const cz = z + 1.5;
-        if (Math.abs(cz - d.z) < 3.5 || atJunction(cx, z, 0.6) || atJunction(cx, z + 3, 0.6)) continue;
-        const floor = groundHeight(cx, cz, map),
-          id = `pine-roof-${boxes.length}`;
-        const posts = [z + 0.15, z + 2.85].map((pz, j) =>
-          add(`${id}-post-${j}`, x1 - s * 0.12, pz, 0.22, 0.22, bankHeight - 0.25, "log", { landmark: "D", baseY: floor - 0.03 }),
-        );
-        add(id, cx, cz, w, 3, 0.25, "log", { landmark: "D", baseY: floor + bankHeight - 0.25, supports: posts.map((b) => b.id!) });
+    const d = flag("D");
+    for (const line of [pineOttoman, pineRear]) {
+      const s = sideOf(line.team),
+        half = line.floor!.half;
+      for (const section of line.sections) {
+        const floorX = section.x - s * line.floor!.offset;
+        const x0 = floorX + s * (line === pineRear ? 0 : 0.3),
+          x1 = floorX + s * half,
+          cx = (x0 + x1) / 2,
+          w = Math.abs(x1 - x0);
+        for (let z = section.z - section.length / 2 + 0.6; z + 3 <= section.z + section.length / 2 - 0.6; z += 4) {
+          const cz = z + 1.5;
+          if (Math.hypot(cx - d.x, cz - d.z) < 3.8 || atJunction(cx, z, 0.6) || atJunction(cx, z + 3, 0.6)) continue;
+          const floor = groundHeight(cx, cz, map),
+            id = `pine-roof-${boxes.length}`;
+          const posts = [z + 0.15, z + 2.85].map((pz, j) =>
+            add(`${id}-post-${j}`, x1 - s * 0.12, pz, 0.22, 0.22, bankHeight - 0.25, "log", { landmark: "D", baseY: floor - 0.03 }),
+          );
+          add(id, cx, cz, w, 3, 0.25, "log", { landmark: "D", baseY: floor + bankHeight - 0.25, supports: posts.map((b) => b.id!) });
+        }
       }
     }
   }
@@ -680,7 +682,10 @@ const gallipoli = onceWork(function* () {
     const c = flag("C"),
       x = c.x + spot.quinnsTower[0],
       z = c.z + spot.quinnsTower[1];
-    add("quinns-tower", x, z, 2, 2, 2.6, "sandbag", { landmark: "C", baseY: on(x, z) });
+    // Built up from the low side of the slope it stands on.
+    const top = on(x, z) + 2.6,
+      foot = Math.min(...[-1, 1].flatMap((dx) => [-1, 1].map((dz) => on(x + dx, z + dz))));
+    add("quinns-tower", x, z, 2, 2, top - foot, "sandbag", { landmark: "C", baseY: foot });
   }
   // B: brush screens in front of the Ottoman sniper hides, and a dead tree
   // over the spring in the gully floor.
