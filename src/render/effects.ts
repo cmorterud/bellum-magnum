@@ -34,6 +34,7 @@ import { wakeId } from "../round-wakes";
 import { fieldGunMuzzle, tankGunMuzzle, tracerEvery, tracerRound } from "../muzzle-blast";
 import { heatRules } from "../weapon-heat";
 import { firstPersonView, barrelEnd, viewDirection } from "../player-view";
+import { dustShare } from "../shell-dust";
 import { smokeRules, smokeDensity } from "../smoke";
 import { artilleryRules } from "../artillery";
 import * as pc from "playcanvas";
@@ -254,6 +255,8 @@ export function blastEffect(self: Renderer, at: V3, _radius: number, kind: Blast
   // Far bursts still show, but a little smaller than their full look.
   const d = Math.hypot(at.x - eye.x, at.z - eye.z);
   self.battle().core.blast(at, kind, seed + self.blastSequence * 0.137, d > 220 ? 0.8 : 1);
+  // An artillery shell's dirt hangs low for a moment: what is drawn is what hides (src/shell-dust.ts).
+  if (kind === "field" || kind === "heavy") self.battle().core.shellDust(at, dustShare(self.map), seed + self.blastSequence * 0.531);
   // A close one brings its earth down all round the man watching.
   const rain = earthRainStrength(at, eye, kind);
   if (rain > 0) self.battle().core.earthRain(at, eye, rain, seed + self.blastSequence * 0.413);

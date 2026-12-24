@@ -12,6 +12,7 @@ import type { ImpactMaterial } from "./impact-surface";
 import type { V3 } from "./engine/vec";
 import { RoundWakes, trailRoom, wakeCap, writeStreaks, type Streak } from "./round-wakes";
 import { solidGlow } from "./engine/render/solid-glow";
+import { shellDustRules } from "./shell-dust";
 import { earthFallSeconds, earthRainRules } from "./earth-rain";
 
 export type BlastKind = "grenade" | "mortar" | "tankShell" | "field" | "heavy";
@@ -220,6 +221,8 @@ type Particle = {
   cool: number;
   alpha: number;
   fadeIn: number;
+  // Share of its life it stays at full strength before it thins; 0 thins from the start.
+  hold: number;
   drag: number;
   gravity: number;
   wind: number;
@@ -310,6 +313,7 @@ const blank = (): Particle => ({
   cool: 1,
   alpha: 1,
   fadeIn: 0.05,
+  hold: 0,
   drag: 0,
   gravity: 0,
   wind: 0,
@@ -663,6 +667,42 @@ export class BattleFxCore {
     this.shockRing(at, L.flash * 1.2 * s);
     this.shake(at, L.shake * Math.min(1.4, s));
     this.feedHaze(at, L.linger / 20);
+  }
+
+  // The low cloud of dirt a shell leaves for about three seconds, filling the
+  // shape that hides men in the rules (src/shell-dust.ts). `share` is how much
+  // of it the ground gives up: wet earth makes little.
+  shellDust(at: V3, share: number, seed: number) {
+    const r = (salt: number) => hash(seed, salt),
+      { radius, height, lifetime, fade } = shellDustRules,
+      [er, eg, eb] = this.options.earth;
+    for (let i = 0, n = this.count(12 * share); i < n; i++) {
+      const a = i * 2.4 + r(i) * 0.6,
+        d = Math.sqrt((i + 0.4) / n) * radius * 0.6,
+        light = 1 + r(20 + i) * 0.2;
+      this.add("smoke", {
+        x: at.x + Math.cos(a) * d * 0.5,
+        y: at.y + height * (0.15 + r(40 + i) * 0.4),
+        z: at.z + Math.sin(a) * d * 0.5,
+        vx: Math.cos(a) * d * 1.6,
+        vy: 0.3,
+        vz: Math.sin(a) * d * 1.6,
+        size: radius * 0.6,
+        grow: radius * 0.3,
+        life: (lifetime / 30) * (0.92 + r(60 + i) * 0.1),
+        drag: 3,
+        wind: 0.25,
+        frame: i % 2 ? smokeFrames.dense : smokeFrames.puff[i % smokeFrames.puff.length],
+        roll: r(80 + i) * 6.28,
+        spin: (r(100 + i) - 0.5) * 0.3,
+        r: er * light,
+        g: eg * light,
+        b: eb * light,
+        alpha: share < 1 ? 0.75 : 1,
+        fadeIn: 0.08,
+        hold: 1 - fade / lifetime,
+      });
+    }
   }
 
   // A mine going up (src/mine.ts): the ground swells and splits over the whole
@@ -2564,7 +2604,8 @@ export class BattleFxCore {
         size = p.size + p.grow * Math.sqrt(t),
         speed = p.stretch > 0 && !p.resting ? length3(p.vx, p.vy, p.vz) || 1 : 0;
       if (!q.inView(p.x, p.y, p.z, speed ? Math.max(size, speed * p.stretch) + p.width : size)) return;
-      const fade = Math.min(1, t / Math.max(1e-3, p.fadeIn)) * (1 - t) * (1 - t * 0.3);
+      const thin = p.hold ? Math.min(1, (1 - t) / (1 - p.hold)) : (1 - t) * (1 - t * 0.3);
+      const fade = Math.min(1, t / Math.max(1e-3, p.fadeIn)) * thin;
       const k = additive ? fade : 1,
         a = additive ? Math.max(0.003, p.solid * fade) : p.alpha * fade;
       // Colours are authored as they should look on screen; the output is
