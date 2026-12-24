@@ -21,7 +21,12 @@ export const pillboxRules = {
   rifle: { from: 1.2, to: 1.75, width: 1.5 },
   door: 1.25,
   // How far the walls go down into the ground, for shell holes dug against them.
-  footing: 0.8,
+  footing: 1.6,
+  // How much each part takes, against 340 for a ruin's concrete: four direct
+  // hits by a shell in the same place, so a strike keeps the crew in but seldom
+  // opens the box, and it is taken from behind (Cody, 2026-12-23: shells and
+  // pillboxes have to fit together).
+  strength: 1000,
   // The gun stands this far in from the outer face, so its barrel lies in the embrasure.
   gunBack: 1.55,
 };
@@ -53,6 +58,7 @@ export function pillboxParts(
       landmark: flag,
       kind: "concrete",
       founded: true,
+      maxHp: R.strength,
       ...at,
       h: floor + to - baseY,
       baseY,
@@ -82,6 +88,7 @@ export function pillboxParts(
     landmark: flag,
     kind: "concrete",
     founded: true,
+    maxHp: R.strength,
     ...c,
     w: R.w + R.eaves * 2,
     d: R.d + R.eaves * 2,

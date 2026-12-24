@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { garrisonNest } from "./bot-garrison";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
+import { artilleryExplosionProfile } from "./destruction";
 import { blocked, groundHeight, walkSegment } from "./map";
 import { nestOwner } from "./map-armoury";
 import { pathfind, prepareNavigation } from "./navigation";
@@ -46,6 +47,28 @@ describe("Ypres' closed pillboxes", () => {
     }
   });
 
+  it("keeps shells off the men inside until the fourth direct hit on its roof, and does not mind near misses", () => {
+    const g = new Game(new WorldCollision(ypresMap), true, 300, 1, undefined, { map: ypresMap, teamSize: 2 });
+    const objects = Object.values(g.map.destruction!.objects),
+      roof = objects.find((o) => o.id === "landmark-C-roof")!,
+      at = roof.original,
+      top = at.baseY! + at.h,
+      inside = g.players[1];
+    for (const p of g.players) p.protectedUntil = 0;
+    Object.assign(inside, { x: at.x, z: at.z, y: at.baseY! - pillboxRules.height });
+    const shell = (x: number, y: number) => g.explode({ x, y, z: at.z }, -1, null, artilleryExplosionProfile);
+    for (let i = 0; i < 4; i++) shell(at.x - at.w / 2 - 3, inside.y + 0.1);
+    expect(objects.filter((o) => o.id.startsWith("landmark-C-") && o.stage === 2)).toEqual([]);
+    // Splinters do come in at the slit from a shell just in front of it.
+    inside.hp = 100;
+    for (let i = 0; i < 3; i++) shell(at.x, top + 0.05);
+    expect(roof.stage).toBe(1);
+    expect(inside.hp).toBe(100);
+    shell(at.x, top + 0.05);
+    expect(roof.stage).toBe(2);
+    shell(at.x, top + 0.05);
+    expect(inside.hp).toBe(0);
+  });
   it("is on a route from the German rear", () => {
     prepareNavigation(ypresMap);
     // One a budgeted search: Potsdam's, the hardest, up its ramp from the support trench.
