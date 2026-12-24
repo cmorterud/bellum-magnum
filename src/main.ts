@@ -284,7 +284,7 @@ try {
         }),
         breakdown: () => recordDrawBreakdown(renderer!.app, renderer!.app.root),
         // The held picture, for tools/gpu-frame-cost.mjs.
-        held: () => ({ renderer, hide: gpuHideSwitch(renderer!.app, renderer!.camera.camera!.camera) }),
+        held: () => ({ renderer, hide: gpuHideSwitch(renderer!.app, renderer!.camera.camera!.camera), view: viewFilter(renderer!.app) }),
       },
     });
     // ?gpuhide=soldiers: what each group costs the GPU's scene pass (src/gpu-hide.ts).
