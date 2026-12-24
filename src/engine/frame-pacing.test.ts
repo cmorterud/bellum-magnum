@@ -75,6 +75,33 @@ describe("frame pacing", () => {
     expect(pacer.every).toBe(2);
   });
 
+  it("comes back up with work that only just fits", () => {
+    const pacer = new FramePacer();
+    const busy = play(pacer, 144, wobble(12, 20), 10);
+    expect(pacer.every).toBe(3);
+    play(pacer, 144, wobble(8, 13.5), 15, { less: false, more: true }, busy.end);
+    expect(pacer.every).toBe(2);
+  });
+
+  it("waits longer after each step that fails, and short again once one has held", () => {
+    const pacer = new FramePacer(),
+      room = { less: false, more: true };
+    // Seconds until it is back at 72 with light work, tried every second.
+    const back = (from: number) => {
+      for (let s = 1; s < 300; s++) if ((from = play(pacer, 144, () => 9, 1, room, from).end) && pacer.every === 2) return { s, end: from };
+      throw new Error("never came back");
+    };
+    const slow = (from: number) => {
+      for (let s = 1; s < 60; s++) if ((from = play(pacer, 144, wobble(12, 20), 1, room, from).end) && pacer.every === 3) return from;
+      throw new Error("never slowed");
+    };
+    const first = back(slow(0)),
+      second = back(slow(first.end));
+    expect(second.s).toBeGreaterThan(first.s + 5);
+    const held = play(pacer, 144, () => 9, 40, room, second.end);
+    expect(back(slow(held.end)).s).toBeLessThanOrEqual(first.s + 1);
+  });
+
   it("learns that the window moved to a slower display", () => {
     const pacer = new FramePacer();
     const fast = play(pacer, 144, wobble(7, 13), 10);
