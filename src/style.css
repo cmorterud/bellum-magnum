@@ -1350,7 +1350,8 @@ a.headquarters-link:hover { background: #3f5856; }
    the earth that comes down after it. */
 #shell-shock {position:absolute; inset:0; pointer-events:none; z-index:3; overflow:hidden;}
 #shell-shock .shock-flash {position:absolute; inset:0; background:radial-gradient(circle at 50% 45%, #fffdf6, #f1eadb 55%, #d9d2c2); opacity:0;}
-#shell-shock .shock-earth {position:absolute; inset:0; width:100%; height:100%; filter:blur(.7px) drop-shadow(0 1px 1px #0006);}
+#shell-shock .shock-earth {position:absolute; inset:0;}
+#shell-shock .shock-earth canvas {position:absolute; will-change:transform, opacity;}
 #shell-shock .shock-buried {position:absolute; left:-4%; right:-4%; bottom:0; height:var(--depth, 40%); opacity:0; transition:height .25s ease-out; background:radial-gradient(120% 90% at 50% 100%, #2b2016 55%, #3a2b1d 78%, #4a3926cc 90%, #4a392600); filter:blur(1.5px); border-radius:48% 52% 0 0 / 22% 26% 0 0;}
 #shell-shock .shock-buried-prompt {position:absolute; left:0; right:0; bottom:calc(100% + 12px); text-align:center; font:600 15px/1.2 var(--ui-font, system-ui); letter-spacing:.12em; color:#f2e6cf; text-shadow:0 1px 3px #000c; filter:none;}
 /* Field glasses (src/app/field-glasses-view.ts): two round fields on black,

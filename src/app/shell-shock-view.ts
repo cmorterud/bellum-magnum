@@ -33,13 +33,15 @@ export interface ShockFrame {
   grit: number;
 }
 
-const ns = "http://www.w3.org/2000/svg";
-type Clod = { el: SVGPathElement; x: number; y: number; size: number; born: number; slide: number };
+// `x`, `y`, `size` and `slide` are in hundredths of the view.
+type Clod = { el: HTMLCanvasElement; x: number; y: number; size: number; born: number; slide: number; painted: boolean };
+// A clod's specks lie within this many of its sizes, up and down and to each side.
+const reach = { x: 1.5, y: 2.4 };
 
 export class ShellShockView {
   readonly root: HTMLElement;
   private readonly flash: HTMLElement;
-  private readonly earth: SVGSVGElement;
+  private readonly earth: HTMLElement;
   private readonly buried: HTMLElement;
   private readonly buriedPrompt: HTMLElement;
   /** The Interact key's label for the dig-out prompt. */
@@ -63,10 +65,8 @@ export class ShellShockView {
     this.root.setAttribute("aria-hidden", "true");
     this.flash = document.createElement("div");
     this.flash.className = "shock-flash";
-    this.earth = document.createElementNS(ns, "svg");
-    this.earth.setAttribute("class", "shock-earth");
-    this.earth.setAttribute("viewBox", "0 0 100 100");
-    this.earth.setAttribute("preserveAspectRatio", "none");
+    this.earth = document.createElement("div");
+    this.earth.className = "shock-earth";
     // Half-buried: earth up over the chest and the edge of the view.
     this.buried = document.createElement("div");
     this.buried.className = "shock-buried";
@@ -148,12 +148,16 @@ export class ShellShockView {
     for (let i = 0; i < count; i++) {
       const delay = 250 + Math.random() * 900 * strength;
       const size = 1.2 + Math.random() * 5 * strength;
-      const el = document.createElementNS(ns, "path");
-      el.setAttribute("d", clodPath(size));
-      el.setAttribute("fill", Math.random() < 0.5 ? "#2a2117" : "#3b2e20");
-      el.style.opacity = "0";
-      this.earth.append(el);
-      this.clods.push({ el, x: 4 + Math.random() * 92, y: Math.random() * 70, size, born: now + delay, slide: 2 + Math.random() * 7 });
+      const el = document.createElement("canvas");
+      this.clods.push({
+        el,
+        x: 4 + Math.random() * 92,
+        y: Math.random() * 70,
+        size,
+        born: now + delay,
+        slide: 2 + Math.random() * 7,
+        painted: false,
+      });
       if (i < 5) this.pendingGrit.push(now + delay);
     }
     this.pendingGrit.sort((a, b) => a - b);
@@ -167,11 +171,39 @@ export class ShellShockView {
         return false;
       }
       if (age < 0) return true;
+      if (!c.painted) this.paint(c);
       const fade = age < 0.06 ? age / 0.06 : Math.max(0, 1 - (age - 1.2) / 2.8);
       c.el.style.opacity = (fade * 0.92).toFixed(3);
-      c.el.setAttribute("transform", `translate(${c.x.toFixed(2)} ${(c.y + c.slide * age * age).toFixed(2)})`);
+      c.el.style.transform = `translateY(${((c.slide * age * age * 50) / (c.size * reach.y)).toFixed(2)}%)`;
       return true;
     });
+  }
+
+  // Each clod is painted once, soft edge and shadow included, as it lands. A
+  // CSS filter over all of them was worked out anew for the whole screen every
+  // time Chrome put the page together.
+  private paint(c: Clod) {
+    c.painted = true;
+    const w = c.size * reach.x,
+      h = c.size * reach.y,
+      ratio = Math.min(2, devicePixelRatio || 1),
+      { el } = c;
+    el.width = Math.max(1, Math.ceil((innerWidth * ratio * w * 2) / 100));
+    el.height = Math.max(1, Math.ceil((innerHeight * ratio * h * 2) / 100));
+    Object.assign(el.style, { left: `${c.x - w}%`, top: `${c.y - h}%`, width: `${w * 2}%`, height: `${h * 2}%` });
+    const ctx = el.getContext("2d");
+    if (ctx) {
+      // Safari knows no canvas filters: there only the soft edge is missing.
+      if ("filter" in ctx) ctx.filter = `blur(${0.7 * ratio}px)`;
+      ctx.shadowColor = "#0006";
+      ctx.shadowOffsetY = ratio;
+      ctx.shadowBlur = 2 * ratio;
+      ctx.scale(el.width / (w * 2), el.height / (h * 2));
+      ctx.translate(w, h);
+      ctx.fillStyle = Math.random() < 0.5 ? "#2a2117" : "#3b2e20";
+      ctx.fill(new Path2D(clodPath(c.size)));
+    }
+    this.earth.append(el);
   }
 
   clear() {
