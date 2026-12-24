@@ -89,8 +89,8 @@ jobs:
     needs: guard
     if: ${{ needs.guard.outputs.allowed == 'true' }}
     runs-on: ubuntu-latest
-    # Up to 15 of these go to waiting for the T4 quota, shared with another project.
-    timeout-minutes: 30
+    # Up to 45 of these go to waiting for the T4 quota, shared with another project.
+    timeout-minutes: 60
     environment:
       name: gpu
       deployment: false
@@ -131,6 +131,9 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'japanwest' }}
           GPU_MONTHLY_CAP: ${{ vars.GPU_MONTHLY_CAP || '120' }}
+          # Nobody waits on the nightly, so it gives the other project longer to
+          # finish. Under an hour: the GitHub App token made above lasts that long.
+          QUOTA_WAIT_MINUTES: ${{ github.event_name == 'schedule' && '45' || '15' }}
         run: bash tools/gpu-runner/launch.sh
 
   profile:

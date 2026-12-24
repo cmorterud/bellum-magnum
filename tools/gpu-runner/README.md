@@ -18,7 +18,7 @@ commits on one machine; `npm run profile` on the Mac stays the final word.
    label. Fork pull requests never start a VM.
 2. **launch** (hosted, environment `gpu`): signs in to Azure with OIDC (no stored
    password), refuses if this month's spend has reached `GPU_MONTHLY_CAP`, waits
-   up to 15 minutes for the T4 quota (below), asks
+   up to 15 minutes (45 for the nightly) for the T4 quota (below), asks
    GitHub for a just-in-time runner whose only label is the VM's name
    (`gpu-<run id>-<attempt>`), and starts the VM from the gallery image.
 3. **profile** (the VM): no secrets, read-only token, no Azure sign-in.
@@ -65,7 +65,9 @@ Optional repository variables (Settings > Secrets and variables > Actions):
 ## Sharing the quota with another project
 
 The quota fits one VM. When something else holds it, a GPU job looks again every
-30 seconds for up to 15 minutes (`QUOTA_WAIT_MINUTES` on the launch step), and
+30 seconds for up to 15 minutes, or 45 for the nightly profile
+(`QUOTA_WAIT_MINUTES` on the launch step; keep it under an hour, when the GitHub
+App token runs out), and
 goes back to waiting if the cores are taken just as it starts its VM. After that
 a profile or image build fails, and README media films on a hosted runner.
 
