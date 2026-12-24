@@ -253,6 +253,7 @@ try {
       renderer.app,
       () => (started ? game.tick : 0),
       () => renderer!.resolutionScale,
+      true,
     );
     Object.assign(window, {
       sectorProfile: {

@@ -73,7 +73,7 @@ proves the engine against the game's own maps lives in the `src/` root
 | `render/temporal-aa.ts`, `render/ssao-fade.ts`, `render/tone-curve.ts`, `render/eye-adaptation.ts`, `render/post-finish.ts`, `render/dynamic-resolution.ts` | image quality |
 | `render/shader-chunks.ts` | The device's table of shader chunks (GLSL, WebGL 2), where every custom chunk goes in |
 | `render/visual-work.ts` | presentation jobs on a frame budget |
-| `render/frame-profile.ts`, `render/draw-breakdown.ts` | the `?profile` recorders |
+| `render/frame-profile.ts`, `render/draw-breakdown.ts`, `render/gpu-yardstick.ts` | the `?profile` recorders |
 | `ui/focus-trap.ts` | keyboard focus inside modal layers |
 | `gamepad.ts`, `ui/pad-focus.ts` | reading a game controller; moving the focus through any page with one |
 

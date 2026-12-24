@@ -685,6 +685,27 @@ function frameStats(rows, col) {
   };
 }
 
+// The recording in stretches of ten seconds, to show when it changed. The fixed
+// test (src/engine/render/gpu-yardstick.ts) is the same work every time: longer
+// means a slower graphics chip, not a heavier picture.
+function stretches(rows, col, t0, length = 10) {
+  const c = Object.fromEntries(col.map((n, i) => [n, i])),
+    by = Map.groupBy(rows, (r) => Math.floor((r[c.t] - t0) / 1000 / length));
+  return [...by].map(([k, v]) => ({
+    from: k * length,
+    fps: r1((1000 * v.length) / v.reduce((a, r) => a + r[c.intervalMs], 0)),
+    gpuMs: spread(v.map((r) => r[c.gpuMs]))?.p50 ?? null,
+    yardstickMs: quickest(v.map((r) => r[c.yardstickMs])),
+    filteredPct: Math.round((100 * v.filter((r) => r[c.canvasFilter] > 0).length) / v.length),
+  }));
+}
+// The quickest, to a hundredth of a millisecond: anything else the chip was
+// doing at the time only adds to it.
+function quickest(values) {
+  const v = values.filter((x) => x >= 0);
+  return v.length ? Math.round(Math.min(...v) * 100) / 100 : null;
+}
+
 async function run(s) {
   log(`${s.key}: loading`);
   errors = [];
@@ -835,6 +856,7 @@ async function run(s) {
       play.filter((r) => r[c.t] >= (traceSeconds > 0 ? cut : t0 + 10000)),
       columns,
     ),
+    stretches: stretches(play, columns, t0),
     worstFrames: stalls,
     shaderPrograms: {
       createdDuringPlay: (shaders ?? []).map((x) => ({ atSecond: r1((x.t - t0) / 1000), name: x.name })),
@@ -980,6 +1002,20 @@ function markdown(results, before) {
         L.push(
           `| ${name} | ${w.fps} | ${d(w.frameMs)} | ${w.gpuMs ? `${w.gpuMs.p50} / ${w.gpuMs.p95} / ${w.gpuMs.max}` : "–"} | ${w.drawCalls?.p50} / ${w.drawCalls?.p95} | ${fmt(w.shadowDraws?.p50)} | ${w.renderScalePct ? `${w.renderScalePct.p50} / ${w.renderScalePct.mean}` : "–"} |`,
         );
+    if (r.stretches?.length) {
+      const fixed = r.stretches.some((x) => x.yardstickMs !== null);
+      L.push(
+        "",
+        "| From second | FPS | GPU ms p50 | Fixed graphics test, quickest ms | Frames blurred by shell shock or death |",
+        "|---|---|---|---|---|",
+        ...r.stretches.map((x) => `| ${x.from} | ${x.fps} | ${fmt(x.gpuMs)} | ${fmt(x.yardstickMs)} | ${x.filteredPct}% |`),
+      );
+      if (fixed)
+        L.push(
+          "",
+          "The fixed test is the same work each time: when it takes longer, the graphics chip itself has slowed down or is shared.",
+        );
+    }
     L.push("", "CPU per frame, ms (mean / p95 / max):", "");
     for (const [k, v] of Object.entries(r.cpuStages)) L.push(`- game ${k}: ${v.mean} / ${v.p95} / ${v.max}`);
     if (r.profilerCounters && r.all)

@@ -6,6 +6,7 @@
 // build, which fills the detailed counters; a normal build leaves them 0.
 // Normal play never installs this.
 import type * as pc from "playcanvas";
+import { GpuYardstick } from "./gpu-yardstick";
 
 // One row per animation frame. The PlayCanvas counters describe the frame
 // drawn just before this callback; the GPU time lags a few frames behind.
@@ -36,6 +37,10 @@ export const frameColumns = [
   "heapMB",
   // The 3D scene's share of the canvas, in percent (automatic resolution, src/engine/render/dynamic-resolution.ts).
   "renderScalePct",
+  // What a fixed piece of work took the graphics chip (gpu-yardstick.ts): once a second, else -1.
+  "yardstickMs",
+  // 1 while a CSS filter lies over the whole canvas (shell shock, the player's death).
+  "canvasFilter",
 ] as const;
 
 type Device = pc.GraphicsDevice & {
@@ -62,10 +67,12 @@ export class FrameProfile {
   // Shaders first created while recording: what the briefing warm-up missed.
   private newShaders: { t: number; name: string }[] = [];
   private shadersSeen = 0;
+  private yardstick?: GpuYardstick;
   constructor(
     private app: pc.AppBase,
     private tick: () => number,
     private renderScale: () => number = () => 1,
+    private withYardstick = false,
   ) {
     const device = app.graphicsDevice as Device;
     if (device.gpuProfiler) device.gpuProfiler.enabled = true;
@@ -117,6 +124,8 @@ export class FrameProfile {
       (v.tex + v.vb + v.ib + v.ub + v.sb) / 1048576,
       heap / 1048576,
       Math.round(this.renderScale() * 100),
+      this.yardstick?.step(performance.now()) ?? -1,
+      device.canvas?.style.filter ? 1 : 0,
     ]);
   }
   start() {
@@ -125,6 +134,7 @@ export class FrameProfile {
     this.marks = [];
     this.newShaders = [];
     this.shadersSeen = (this.app.graphicsDevice as Device).shaders?.length ?? 0;
+    if (this.withYardstick) this.yardstick ??= GpuYardstick.make((this.app.graphicsDevice as Device).unmaskedRenderer);
     this.recording = true;
   }
   mark(label: string) {
