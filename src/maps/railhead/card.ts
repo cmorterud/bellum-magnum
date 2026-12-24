@@ -6,8 +6,7 @@ export const railhead = {
   name: "Railhead",
   setting: "Bapaume · March 1918",
   factions: "Britain · Imperial Germany",
-  description:
-    "A walled goods yard still at work: engines shunt their wagons through the fight, and the middle flag rides a shell trolley under a footbridge. Close quarters, five flags, no artillery.",
+  description: "A tiny train yard. Wagons move and one flag rides on them. Five flags.",
   roster: "Close quarters",
   size: 6,
   sizes: [6, 10],

@@ -6,8 +6,7 @@ export const flandersSky = {
   name: "The air over Flanders",
   setting: "Flanders · April 1918",
   factions: "Britain · Imperial Germany",
-  description:
-    "Two of you in one Bristol Fighter at first light: one flies, one mans the gun in the back. Cross the lines, burn three balloons, bomb an ammunition train and bring her home. A mission for one or two.",
+  description: "Fly a two-seat plane, alone or with a friend. Burn three balloons, bomb a train, then fly home.",
   size: 2,
   sizes: [2],
   modes: ["mission"],

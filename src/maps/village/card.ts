@@ -6,8 +6,7 @@ export const village = {
   name: "Nimy, Mons 1914",
   setting: "Nimy, Mons · August 1914",
   factions: "Britain · Imperial Germany",
-  description:
-    "The Mons–Condé canal at Nimy: the railway bridge, swing bridge and lock, Nimy church and the town square, back to Mons station and the slag heap. Germany attacks across the canal down three lanes, over the bridges, the lock and two moored barges. No gas.",
+  description: "Storm the canal bridges, then fight through the town. Germany attacks down three lanes.",
   size: 40,
   otherSize: 50,
   sizes: [12, 25, 40, 50],

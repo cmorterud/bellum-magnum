@@ -6,7 +6,7 @@ export const fortVaux = {
   name: "Fort Vaux",
   setting: "Verdun · 1916",
   factions: "France · Imperial Germany",
-  description: "Fight through flooded chambers, vaulted galleries and a breached court for five flags. No artillery.",
+  description: "Close fighting inside a flooded fort. Five flags in dark rooms and tunnels.",
   roster: "Indoor",
   size: 6,
   sizes: [4, 6],

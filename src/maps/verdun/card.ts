@@ -6,8 +6,7 @@ export const verdun = {
   name: "Verdun sector",
   setting: "Verdun · June 1916",
   factions: "France · Imperial Germany",
-  description:
-    "Fleury and Thiaumont under a phosgene barrage: cratered woods, seven flags and the Thiaumont crossroads at the center. Germany attacks in four phases, to the gate of Fort Souville.",
+  description: "A shelled wood, full of craters and gas. Germany attacks.",
   size: 40,
   otherSize: 50,
   sizes: [12, 25, 40, 50],

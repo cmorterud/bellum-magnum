@@ -6,8 +6,7 @@ export const springOffensive = {
   name: "Spring Offensive",
   setting: "St. Quentin · March 1918",
   factions: "Britain · Imperial Germany",
-  description:
-    "Britain's defence in depth in morning fog: forward-zone redoubts, a battle zone round a ruined village and brickworks, a rear zone at the railhead, and a tank lane. Germany storms all three zones; domination fights for ten flags from the railhead to the German support line.",
+  description: "Germany attacks out of the fog. Trenches, a ruined village and tanks.",
   size: 40,
   otherSize: 64,
   sizes: [16, 32, 40, 64],

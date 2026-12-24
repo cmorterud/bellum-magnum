@@ -30,6 +30,6 @@ export const sawmillScene: MapScene = {
   ],
   briefing: () => ({
     story:
-      "The Vosges, 1915. French chasseurs and German mountain troops hold a blockhouse at each end of a narrow valley. Take the enemy's flag from their blockhouse and bring it home to your own. The road over the bridge is the quick way across and the sunken lane under each ridge the hidden one. Behind the blockhouse a covered trench climbs to the timber slide, and a sledge down it is the fast way back.",
+      "The mountains of France, 1915. Steal the enemy flag from their blockhouse and bring it to yours. The road is fast. The sunken lanes hide you. A sledge down the timber slide is the quickest way back.",
   }),
 };

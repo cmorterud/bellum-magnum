@@ -6,7 +6,7 @@ export const nightRaid = {
   name: "Ypres at night",
   setting: "Ypres salient · 1917",
   factions: "Britain · Imperial Germany",
-  description: "Ypres after dark. You see fifteen meters; lamps, flares and shell bursts show the rest. Seven flags.",
+  description: "Ypres in the dark. You can't see far until a flare goes up. Seven flags.",
   size: 50,
   sizes: [12, 25, 50],
   modes: ["domination", "ctf", "mission"],

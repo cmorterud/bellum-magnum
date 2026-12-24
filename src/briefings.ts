@@ -1,5 +1,5 @@
 // The briefing text on each battlefield's start card: its story from
-// src/maps/<id>/scene.ts, and the rules worked out here. How many flags
+// src/maps/<id>/scene.ts, then the rules in one line. How many flags
 // there are and what wins come from the map itself: written by hand, half of
 // them had gone stale as the maps grew.
 import type { ControlAction } from "./controls";
@@ -17,27 +17,18 @@ const Word = (n: number) => word(n)[0].toUpperCase() + word(n).slice(1);
 
 export function mapBriefing(map: MapDefinition, teamSize: number): string {
   const flags = map.sectors.length,
-    place = mapScenes[map.id]?.briefing?.(Word(flags)),
-    size = map.hold
-      ? "You, your squad and bots to make ten"
-      : map.sky || map.fort
-        ? `${teamSize}v${teamSize}`
-        : `${teamSize} soldiers per team`;
+    place = mapScenes[map.id]?.briefing?.(),
+    parts = map.offensive?.phases.length ?? 0;
   const rules =
     map.scoring === "ctf"
-      ? `first to ${map.ctfCaptureLimit ?? ctfRules.captureLimit} captures or eight minutes`
+      ? `First to ${map.ctfCaptureLimit ?? ctfRules.captureLimit} captures wins.`
       : map.hold
-        ? `hold ${word(map.offensive!.phases.length)} lines against ${word(map.hold.waves)} waves`
+        ? `Hold ${word(parts)} lines against ${word(map.hold.waves)} waves.`
         : map.offensive
-          ? `attack and defend ${map.offensive.lanes ? `down ${word(map.offensive.lanes.length)} lanes` : `in ${word(map.offensive.phases.length)} phases`} · ${place?.attacker ?? "one side"} attacks against the clock`
-          : `${word(flags)}-flag domination · first to ${dominationScoreLimit(flags)} or eight minutes`;
-  return [
-    place?.story,
-    map.hold ? undefined : map.offensive ? place?.attack : map.scoring === "ctf" ? undefined : place?.hold,
-    `${size} · ${rules}${map.artillery === false ? " · no artillery" : ""}.`,
-  ]
-    .filter(Boolean)
-    .join(" ");
+          ? `${place?.attacker ?? "One side"} attacks ${map.offensive.lanes ? `down ${word(map.offensive.lanes.length)} lanes` : `in ${word(parts)} parts`}.`
+          : `${Word(flags)} flags. First to ${dominationScoreLimit(flags)} points wins.`;
+  const size = map.hold ? "Ten of you, bots included." : map.sky || map.fort ? `${teamSize}v${teamSize}.` : `${teamSize} soldiers a side.`;
+  return [place?.story, rules, size, map.artillery === false ? "No artillery." : undefined].filter(Boolean).join(" ");
 }
 
 /** The orders in three lines: how to win, what to do first, how you lose. */

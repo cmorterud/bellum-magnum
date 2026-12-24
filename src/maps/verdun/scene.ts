@@ -39,12 +39,8 @@ export const verdunScene: MapScene = {
   skyline: "douaumont",
   // Souville itself: what the attack has been going for since Thiaumont.
   monuments: [{ kind: "fort-gate", ...souvilleGate }],
-  briefing: (flags) => ({
-    story:
-      "Verdun, 23 June 1916. Under a phosgene barrage, Imperial Germany pushes west through the shattered woods from Fort Douaumont toward Fort Souville.",
+  briefing: () => ({
+    story: "Verdun, June 1916. A shelled wood, full of craters. Watch for gas.",
     attacker: "Germany",
-    attack:
-      "Germany storms the French forward positions (the Thiaumont work and the Quatre Cheminées shelter), then the village of Fleury and the Poudrière, then the living wood behind the French trenches (Chapitre Wood and the Sainte-Fine crossroads), and last the gate of Fort Souville.",
-    hold: `${flags} flags through the whole wood, from the glacis of Fort Souville in the French rear, through Fleury, Chapitre Wood and the Thiaumont work, to Caillette Wood in the German rear.`,
   }),
 };

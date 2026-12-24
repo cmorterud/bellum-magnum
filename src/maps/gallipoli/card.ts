@@ -6,8 +6,7 @@ export const gallipoli = {
   name: "Gallipoli",
   setting: "Anzac · August 1915",
   factions: "ANZAC · Ottoman Empire",
-  description:
-    "Climb from the beach through scrub gullies to Lone Pine, Quinn's Post, the Nek and the summit of Chunuk Bair, 45 m above the sea. Eight flags in five phases; no gas, no tanks.",
+  description: "Climb from the beach to the hilltops. Eight flags on steep ground.",
   size: 40,
   otherSize: 50,
   sizes: [16, 32, 40, 50, 64],

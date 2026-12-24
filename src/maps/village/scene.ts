@@ -31,12 +31,8 @@ export const villageScene: MapScene = {
     brass(0.05),
     fragments(0.03),
   ],
-  briefing: (flags) => ({
-    story:
-      "Nimy, Mons, Sunday 23 August 1914. The British Expeditionary Force holds the loop of the Mons-Condé canal against the German First Army.",
+  briefing: () => ({
+    story: "Nimy, August 1914. The British hold the canal. The Germans want the bridges and the town behind them.",
     attacker: "Germany",
-    attack:
-      "Germany storms the canal crossings (the railway bridge, the swing bridge and the lock), then Nimy (the pottery works, the church and the town square), then the Mons rear (the station and the slag heap).",
-    hold: `${flags} flags through the whole town, from the slag heap and Mons station in the British rear, through the brewery, the church and the pottery works, to the railway and swing bridges on the German bank.`,
   }),
 };

@@ -19,7 +19,6 @@ export const fortVauxScene: MapScene = {
   // Inside Fort Vaux there is no open ground; its few yards get rubble.
   scatter: [stones("#b3ab98", "#8f8878", "stone", 0.3), brass(0.06), tins("#66625a", "#6e4c32"), fragments(0.06)],
   briefing: () => ({
-    story:
-      "France and Imperial Germany fight for the flooded cistern under Fort Vaux. The cistern opens north to the service gallery and south to the breached court, and both lead round to the barracks and the east casemate.",
+    story: "Fort Vaux, 1916. French and German soldiers fight in the dark rooms under a fort.",
   }),
 };
