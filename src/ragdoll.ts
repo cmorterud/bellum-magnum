@@ -149,19 +149,22 @@ export class Ragdoll {
     const elapsed = this.restClock;
     this.restClock = 0;
     if (this.awake >= ragdollRestRules.awakeLimit && this.creeping()) return true;
+    // Tiny constrained feet can keep spinning in contact after the rest of him
+    // lies still: at a metre a second and more, for good, in one fall of eight
+    // on Verdun. They don't count, so that this solver jitter doesn't keep the
+    // entire corpse active for its full lifetime.
     for (let i = 0; i < this.bodies.length; i++) {
       const body = this.bodies[i],
-        core = this.parts[i].name === "torso" || this.parts[i].name === "pelvis";
+        name = this.parts[i].name,
+        core = name === "torso" || name === "pelvis";
+      if (name.endsWith("foot")) continue;
       body.getLinearVelocity(this.velocity);
       if (this.velocity.lengthSq() > (core ? 0.08 : 0.4) ** 2) {
         this.quietTime = 0;
         return false;
       }
       body.getAngularVelocity(this.velocity);
-      // Tiny constrained feet can keep spinning in contact after the trunk
-      // rests. Bound limb translation and core rotation without letting that
-      // solver jitter keep the entire corpse active for its full lifetime.
-      if (!this.parts[i].name.endsWith("foot") && this.velocity.lengthSq() > (core ? 0.4 : 1.2) ** 2) {
+      if (this.velocity.lengthSq() > (core ? 0.4 : 1.2) ** 2) {
         this.quietTime = 0;
         return false;
       }
@@ -169,11 +172,12 @@ export class Ragdoll {
     this.quietTime += Math.min(elapsed, 0.2);
     return this.quietTime >= 0.75;
   }
-  // Every body slower than creepSpeed: sliding or twitching, not falling.
+  // Every body but the feet slower than creepSpeed: sliding or twitching, not falling.
   private creeping() {
     const limit = ragdollRestRules.creepSpeed ** 2;
-    for (const body of this.bodies) {
-      body.getLinearVelocity(this.velocity);
+    for (let i = 0; i < this.bodies.length; i++) {
+      if (this.parts[i].name.endsWith("foot")) continue;
+      this.bodies[i].getLinearVelocity(this.velocity);
       if (this.velocity.lengthSq() > limit) return false;
     }
     return true;
