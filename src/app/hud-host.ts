@@ -16,6 +16,7 @@ import {
   emptyFlameNotice,
   flagNotice,
   gasScreen,
+  spreadRing,
   gasWarning,
   identityNotice,
   killFeed,
@@ -180,6 +181,9 @@ export const hudHost: HudHost = {
   },
   get gasScreen() {
     return gasScreen;
+  },
+  get spreadRing() {
+    return spreadRing;
   },
   get gasWarning() {
     return gasWarning;

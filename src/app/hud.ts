@@ -29,6 +29,7 @@ import type { HintSituation } from "../control-hints";
 import { sighted } from "../player-view";
 import { lmgBrace } from "../lmg-handling";
 import { spreadRingRadius } from "../spread-reticle";
+import type { SpreadRing } from "./spread-ring";
 import { deploymentPoints } from "../deployment";
 import { mateDeploy, playerSquad, squadSpawnRules } from "../player-squads";
 import { weaponProfiles } from "../weapons";
@@ -123,6 +124,7 @@ export interface HudHost {
   readonly flagNotice: HTMLDivElement;
   readonly game: Game;
   readonly gasScreen: GasScreen;
+  readonly spreadRing: SpreadRing;
   readonly gasWarning: HTMLDivElement;
   readonly heatGauge: (b: BarrelHeat) => string;
   readonly held: (
@@ -320,22 +322,21 @@ export function hud(host: HudHost, now: number) {
   if (host.spectateLabel.innerHTML !== watching) host.spectateLabel.innerHTML = watching;
   host.el("reticle").classList.toggle("hidden", sighted(p, host.game.tick, true) && !scoped(p) && !periscopeView);
   host.el("reticle").classList.toggle("melee-reach", !!meleeTarget);
-  const ring = host.el("spread-ring"),
-    ringRadius =
-      host.paused || host.tacticalMap.open || host.renderer.deathView
-        ? 0
-        : Math.round(
-            spreadRingRadius(
-              p,
-              host.game.tick,
-              host.renderer.camera.camera!.fov,
-              innerHeight,
-              true,
-              p.weapon === "machineGun" ? lmgBrace(p, host.game.map) : undefined,
-            ),
-          );
-  ring.classList.toggle("hidden", !ringRadius);
-  if (ringRadius && ring.style.getPropertyValue("--r") !== `${ringRadius}px`) ring.style.setProperty("--r", `${ringRadius}px`);
+  host.spreadRing.aim(
+    host.paused || host.tacticalMap.open || host.renderer.deathView
+      ? 0
+      : Math.round(
+          spreadRingRadius(
+            p,
+            host.game.tick,
+            host.renderer.camera.camera!.fov,
+            innerHeight,
+            true,
+            p.weapon === "machineGun" ? lmgBrace(p, host.game.map) : undefined,
+          ),
+        ),
+    now,
+  );
   // Your side's score sits on the left in blue, the enemy's on the right in red.
   const [ownSide] = ownThenEnemy(host.game),
     figures = matchFigures(host.game);
