@@ -426,6 +426,7 @@ function runFrame(now: number) {
     // Shell shock: the near burst whites out, rings and dulls; shaking wanders the aim.
     shellShockView ??= new ShellShockView(el("hud"), (tone) => viewFilter(renderer.app).set("shock", tone));
     shellShockView.calm = calm;
+    renderer.battle().core.lights.calm = calm;
     shellShockView.digKey = keyLabel(settings.bindings.interact);
     renderer.deathSequenceOn = deathcamAllowed && !calm;
     // A render review's clock is its ticks, so its stills land where it asks.
