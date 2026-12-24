@@ -150,6 +150,8 @@ const mustered = (client, name) =>
   );
 
 const status = (client) => client.evaluate("document.querySelector('#coop-status')?.textContent ?? ''");
+// By the name in his own service record (src/soldier-name.ts): "J. Hartley".
+const ownName = /\p{Lu}\. \p{L}+/u;
 const teammate = (client) => client.evaluate("document.querySelector('#coop-teammate:not([hidden])')?.textContent ?? ''");
 // Anything the server refused with ends the wait at once, with its own words.
 const refusal = /different game version|timed out|invalid|full|not accept|could not|unreachable|closed/i;
@@ -292,7 +294,7 @@ try {
     async () => {
       await noRefusal("Host", host);
       await noRefusal("Guest", guest);
-      return (await teammate(host)).includes("Teammate") && (await teammate(guest)).includes("Teammate");
+      return ownName.test(await teammate(host)) && ownName.test(await teammate(guest));
     },
     60_000,
   );
