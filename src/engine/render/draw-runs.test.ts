@@ -99,7 +99,7 @@ test("see-through batches, and any with something of its own to say, are drawn a
   expect(w.forward([a, b, c, h, g]).map((d) => d.stretches)).toEqual([[stretch(a), stretch(c)], [stretch(b)], [stretch(h)], [stretch(g)]]);
 });
 
-test("a batch made again in battle takes the room there is, and the last to leave takes the buffer along", () => {
+test("a batch made again in battle takes the room there is, and one emptied is kept for the next", () => {
   const w = world(),
     cells = [0, 0, 0].map((m) => w.cell(m));
   for (const _ of w.pages.gather());
@@ -111,10 +111,17 @@ test("a batch made again in battle takes the room there is, and the last to leav
   expect(cells[1].batch().meshInstance!.mesh!.vertexBuffer).not.toBe(buffer);
   expect(w.pages.pages.size).toBe(2);
   for (const c of cells) w.batcher.removeGroup(c.group);
-  expect(w.pages.pages.size).toBe(0);
+  expect(w.pages.pages.size).toBe(1);
+  const later = w.cell(0),
+    kept = later.batch().meshInstance!.mesh!.vertexBuffer;
+  expect(kept).not.toBe(buffer);
+  expect(w.pages.pages.size).toBe(1);
+  w.batcher.removeGroup(later.group);
+  expect(w.cell(0).batch().meshInstance!.mesh!.vertexBuffer).toBe(kept);
   // The next map waits for its own gathering.
   w.pages.wait();
   const next = w.cell(0).batch().meshInstance!.mesh!;
-  expect(w.pages.pages.size).toBe(0);
+  expect(w.pages.pages.size).toBe(1);
+  expect(next.vertexBuffer).not.toBe(kept);
   expect(next.primitive[0].base).toBe(0);
 });

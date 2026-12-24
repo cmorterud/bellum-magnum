@@ -1,3 +1,4 @@
+import { destroyBuffer, giveBack } from "./give-back";
 import * as pc from "playcanvas";
 import { give, type Span, take } from "./spans";
 import type { StillCasters, StillShape } from "./still-casters";
@@ -42,6 +43,8 @@ type Patch = {
   indices: Uint16Array | Uint32Array;
   low: pc.Vec3;
   high: pc.Vec3;
+  /** Nothing but the block reads these arrays. */
+  own: boolean;
 };
 
 const streams = [
@@ -62,7 +65,7 @@ export function terrainBlockKey(patchKey: string) {
 // Kept as typed arrays: writing a patch is then a block move, where plain
 // arrays convert number by number. Arrays that already are Float32 are kept as
 // they come: don't write to them after.
-function typed(arrays: TerrainPatchArrays): Patch {
+function typed(arrays: TerrainPatchArrays, own: boolean): Patch {
   const positions = floats(arrays.positions),
     low = new pc.Vec3(Infinity, Infinity, Infinity),
     high = new pc.Vec3(-Infinity, -Infinity, -Infinity),
@@ -81,7 +84,13 @@ function typed(arrays: TerrainPatchArrays): Patch {
     indices: positions.length / 3 > 0xffff ? Uint32Array.from(arrays.indices) : Uint16Array.from(arrays.indices),
     low,
     high,
+    own,
   };
+}
+
+function drop(patch: Patch) {
+  giveBack(patch.indices);
+  if (patch.own) for (const [name] of streams) giveBack(patch[name]);
 }
 
 function same(a?: ArrayLike<number>, b?: ArrayLike<number>) {
@@ -107,11 +116,15 @@ class TerrainBlock {
   }
 
   /** Keeps a patch's new arrays for flush(). False when nothing about it changed. */
-  set(key: string, arrays: TerrainPatchArrays) {
-    const patch = typed(arrays),
+  set(key: string, arrays: TerrainPatchArrays, own: boolean) {
+    const patch = typed(arrays, own),
       old = this.parts.get(key),
       joined = !!old && same(old.indices, patch.indices);
-    if (old && joined && streams.every(([name]) => same(old[name], patch[name]))) return false;
+    if (old && joined && streams.every(([name]) => same(old[name], patch[name]))) {
+      drop(patch);
+      return false;
+    }
+    if (old) drop(old);
     this.parts.set(key, patch);
     this.changed.add(key);
     this.rejoin ||= !joined;
@@ -171,8 +184,8 @@ class TerrainBlock {
       room = again ? Math.ceil(used * (1 + spare)) + spareVertices : used,
       // Two triangles to four corners, as the ground is cut, unless the patches have more.
       indexRoom = again ? Math.max(this.joins(), Math.ceil(room * 1.5)) : this.joins();
-    this.mesh.vertexBuffer?.destroy();
-    this.mesh.indexBuffer[0]?.destroy();
+    destroyBuffer(this.mesh.vertexBuffer);
+    destroyBuffer(this.mesh.indexBuffer[0]);
     const format = new pc.VertexFormat(
       this.device,
       this.streams().map(([, semantic, components]) => ({ semantic, components, type: pc.TYPE_FLOAT32 })),
@@ -286,12 +299,13 @@ export class TerrainBlocks {
   blockOf(patchKey: string) {
     return this.blocks.get(terrainBlockKey(patchKey));
   }
-  // Stores a patch's new vertex arrays; its block takes them at flush().
-  set(patchKey: string, arrays: TerrainPatchArrays) {
+  // Stores a patch's new vertex arrays; its block takes them at flush(). `own`
+  // when nothing else reads them: their memory goes back once they are replaced.
+  set(patchKey: string, arrays: TerrainPatchArrays, own = false) {
     const key = terrainBlockKey(patchKey);
     let block = this.blocks.get(key);
     if (!block) this.blocks.set(key, (block = new TerrainBlock(this.device, this.makeEntity(`terrain block ${key}`))));
-    if (block.set(patchKey, arrays)) this.dirty.add(key);
+    if (block.set(patchKey, arrays, own)) this.dirty.add(key);
   }
   // Updates blocks with a changed patch, up to `limit`. Returns how many.
   flush(limit = Infinity) {

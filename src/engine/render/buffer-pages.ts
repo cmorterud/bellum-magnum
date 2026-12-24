@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { destroyBuffer, giveBack } from "./give-back";
 import { give, type Span, take } from "./spans";
 
 // A static batch is one material's pieces in one 32 m cell, with buffers of its
@@ -16,6 +17,9 @@ export const bufferPageRules = {
   // Corners in one buffer, at most, and in one made during a battle.
   most: 262144,
   later: 32768,
+  // Triangle corners to a corner in those: scenery made again has 3.5. With
+  // two, buffers were full of triangles with a third of their corners free.
+  joins: 4,
   // Room left over for batches made again in battle.
   spare: 1 / 16,
 };
@@ -33,7 +37,11 @@ type Slot = { page: Page; vertices: Span; indices: Span };
 type Element = { name: string; dataType: number; numComponents: number; normalize: boolean; offset: number; stride: number; size: number };
 /** A batch may have something of its own to do when its buffers move (cascade-merge.ts). */
 export type MovedBatch = pc.Batch & { moved?(): void };
-type Batcher = { _batchList: MovedBatch[]; create(instances: pc.MeshInstance[], dynamic: boolean, groupId: number): pc.Batch | null };
+type Batcher = {
+  _batchList: MovedBatch[];
+  create(instances: pc.MeshInstance[], dynamic: boolean, groupId: number): pc.Batch | null;
+  collectBatchedMeshData(instances: pc.MeshInstance[], dynamic: boolean): { streams: Record<string, { buffer?: ArrayBufferView }> | null };
+};
 
 const slots = new WeakMap<pc.Mesh, Slot>(),
   shared = new WeakSet<pc.VertexBuffer>();
@@ -102,8 +110,8 @@ export class BufferPages {
       base = slot.indices.from;
     for (let i = 0; i < primitive.count; i++) page.list[base + i] = list[i] + first;
     page.indices.unlock(base * 4, primitive.count * 4);
-    own.destroy();
-    ownIndices.destroy();
+    destroyBuffer(own);
+    destroyBuffer(ownIndices);
     mesh.vertexBuffer = page.vertices;
     mesh.indexBuffer[0] = page.indices;
     mesh.primitive[0] = { ...primitive, base };
@@ -122,9 +130,13 @@ export class BufferPages {
     give(page.freeVertices, slot.vertices);
     give(page.freeIndices, slot.indices);
     if (--page.used) return;
+    // One is kept for the next batch of its format: in a shelled battle there
+    // is one within seconds, and two buffers in three were made for nothing.
+    const later = (p: Page) => p.vertices.numVertices === this.rules.later;
+    if (later(page) && !this.pages.some((p) => p !== page && p.key === page.key && !p.used && later(p))) return;
     this.pages.splice(this.pages.indexOf(page), 1);
-    page.vertices.destroy();
-    page.indices.destroy();
+    destroyBuffer(page.vertices);
+    destroyBuffer(page.indices);
   }
 
   /** Moves these, packed tight, those of one material side by side. A step a batch. */
@@ -168,7 +180,7 @@ export class BufferPages {
       if (slot) return slot;
     }
     const size = Math.max(vertices, this.rules.later);
-    return this.fit(this.page(key, elements, size, Math.max(indices, size * 2)), vertices, indices)!;
+    return this.fit(this.page(key, elements, size, Math.max(indices, size * this.rules.joins)), vertices, indices)!;
   }
 
   private fit(page: Page, vertices: number, indices: number): Slot | undefined {
@@ -219,7 +231,9 @@ export function installBufferPages(device: pc.GraphicsDevice, batcher: pc.BatchM
   let gathered = false;
   internals.create = function (instances, dynamic, groupId) {
     if (dynamic) return create.call(this, instances, dynamic, groupId);
-    const batch = gathered ? quietly(() => create.call(this, instances, dynamic, groupId)) : create.call(this, instances, dynamic, groupId),
+    const batch = gathered
+        ? quietly(internals, () => create.call(this, instances, dynamic, groupId))
+        : create.call(this, instances, dynamic, groupId),
       mesh = batch?.meshInstance?.mesh;
     if (!batch || !mesh) return batch;
     if (gathered && !pages.adopt(mesh)) {
@@ -249,15 +263,25 @@ export function installBufferPages(device: pc.GraphicsDevice, batcher: pc.BatchM
   };
 }
 
-// Lets the batcher fill buffers without sending them: they are about to be moved.
-function quietly<T>(run: () => T): T {
+// Lets the batcher fill buffers without sending them: they are about to be
+// moved. The arrays it gathers the pieces in are of no more use after.
+function quietly<T>(batcher: Batcher, run: () => T): T {
   const vertices = pc.VertexBuffer.prototype,
     indices = pc.IndexBuffer.prototype,
-    own = [vertices.unlock, indices.unlock] as const;
+    own = [vertices.unlock, indices.unlock] as const,
+    { collectBatchedMeshData } = batcher,
+    gathered: { buffer?: ArrayBufferView }[] = [];
+  batcher.collectBatchedMeshData = function (instances, dynamic) {
+    const data = collectBatchedMeshData.call(this, instances, dynamic);
+    if (data.streams) gathered.push(...Object.values(data.streams));
+    return data;
+  };
   vertices.unlock = indices.unlock = () => {};
   try {
     return run();
   } finally {
     [vertices.unlock, indices.unlock] = own;
+    batcher.collectBatchedMeshData = collectBatchedMeshData;
+    for (const { buffer } of gathered) giveBack(buffer);
   }
 }
