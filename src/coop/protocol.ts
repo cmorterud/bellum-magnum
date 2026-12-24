@@ -118,9 +118,10 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 68: Verdun's German capture-the-flag drop, in the support trench: a page works out the drops for itself.
 // 69: Ypres' closed pillboxes, solid, and a phase's counterattack (OffensiveState.counterattack).
 // 71: Ypres' pillboxes take four direct hits a part, on footings 1.6 m deep: both ends work out what a shell does.
-// 72: the artillery revamp: calls reach 150 m on the map, shells fall inside a
+// 72: Gallipoli's attack in five phases.
+// 75: the artillery revamp: calls reach 150 m on the map, shells fall inside a
 // FireMission's `radius`, and shrapnel, ranging rounds and fire plans are gone.
-export const coopProtocol = 72;
+export const coopProtocol = 75;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

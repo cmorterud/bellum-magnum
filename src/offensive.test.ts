@@ -111,9 +111,9 @@ describe("attack and defend", () => {
         }
       if (!taken) blue(g).forEach((p) => stand(g, p, "B"));
     });
-    expect(taken).toMatchObject({ phase: "taken", taken: 1, next: 1, flags: ["A", "B"], added: { seconds: 360, reinforcements: 9 } });
-    expect(g.offensive!.deadline).toBe(before.deadline + 360 * 30);
-    expect(g.reinforcements.remaining.blue).toBe(before.pool + 9);
+    expect(taken).toMatchObject({ phase: "taken", taken: 1, next: 1, flags: ["A", "B"], added: { seconds: 280, reinforcements: 7 } });
+    expect(g.offensive!.deadline).toBe(before.deadline + 280 * 30);
+    expect(g.reinforcements.remaining.blue).toBe(before.pool + 7);
     expect(g.sectors.map((s) => flagStatus(g, s))).toEqual(["taken", "taken", "open", "open", "locked", "locked", "locked", "locked"]);
     // ANZAC deploys 40 m behind Quinn's Post rather than at its planned spot.
     const c = gallipoliMap.sectors.find((s) => s.id === "C")!;
@@ -148,7 +148,7 @@ describe("attack and defend", () => {
 
   it("is won by the attacker when the last phase falls", () => {
     const g = still();
-    for (let phase = 0; phase < 4 && g.phase === "playing"; phase++) takePhase(g);
+    for (let phase = 0; phase < 5 && g.phase === "playing"; phase++) takePhase(g);
     expect(g.phase).toBe("ended");
     expect(g.winner).toBe("blue");
     expect(g.offensive!.result).toBe("taken");
@@ -191,12 +191,12 @@ describe("attack and defend", () => {
   it("shows the phase, the attacker's pool and padlocks on the locked flags", () => {
     const g = still();
     const strip = offensiveStrip(g);
-    expect(strip).toContain("PART 1 OF 4");
+    expect(strip).toContain("PART 1 OF 5");
     expect(strip).toContain("YOUR LIVES · 23");
     expect(strip.match(/class="padlock"/g)).toHaveLength(6);
     expect(reinforcementTally(g)).toBe("");
     const [win, first, lose] = offensiveBrief(gallipoliMap);
-    expect(win).toContain("ANZAC attacks and must take every flag, in 4 parts.");
+    expect(win).toContain("ANZAC attacks and must take every flag, in 5 parts.");
     expect(first).toContain("Table Top and Owen&#39;s Gully");
     expect(lose).toContain("ANZAC loses if time or lives run out.");
   });
