@@ -147,6 +147,7 @@ it("only enables ambient artillery on trench maps, snapshots the schedule and re
 it("draws stray heavy shells with the heavy burst look and regular fire with the field-gun look", () => {
   function render(ambient: boolean) {
     const kinds: string[] = [];
+    let dust = 0;
     const r = Object.assign(Object.create(Renderer.prototype), {
       camera: new Entity("camera"),
       casualties: [],
@@ -158,6 +159,7 @@ it("draws stray heavy shells with the heavy burst look and regular fire with the
           blast: (_at: unknown, kind: string) => kinds.push(kind),
           mark: () => {},
           earthRain: () => {},
+          shellDust: () => dust++,
           options: { earth: [0, 0, 0] },
         },
       }),
@@ -174,6 +176,8 @@ it("draws stray heavy shells with the heavy burst look and regular fire with the
       hits: [],
       ambient,
     });
+    // Every shell throws up its dirt, a stray one too.
+    expect(dust).toBe(1);
     return kinds;
   }
   expect(render(false)).toEqual(["field"]);
