@@ -6,7 +6,7 @@ import { weaponSurfaceMaps, weaponSurfaceSizes } from "./weapon-surfaces";
 
 describe("surface bake", () => {
   it("bakes the pixels the renderer would", () => {
-    // Compared as buffers: toEqual walks a megabyte of pixels one by one, 5 s on a busy machine.
+    // Compared as bytes: a million values one by one takes seconds on a slow machine.
     expect(Buffer.from(bakeSurface("plaster").diffuse).equals(Buffer.from(surfacePixels("plaster", 512).diffuse))).toBe(true);
     expect(surfaceSize("brick")).toBe(512);
     expect(Buffer.from(bakeSurface("brick").normal).equals(Buffer.from(architecturePixels("brick", 512).normal))).toBe(true);
