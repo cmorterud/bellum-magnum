@@ -17,7 +17,7 @@ import { observerBotCommand, observerGoal, observerUnroutable } from "./bot-obse
 import { botWorkRules, dueOn } from "./ai/scheduler";
 import { sidecarBotCommand } from "./bot-sidecar";
 import { unstick } from "./bot-unstick";
-import { chargeCommand, startLoneCharge, charging, chargeRules } from "./charge";
+import { chargeCommand, startLoneCharge, charging, chargingOver, chargeRules } from "./charge";
 import { reactionCoverCommand, braceCommand } from "./combat-reaction";
 import { type Command, idle } from "./command";
 import { eyeHeightOf } from "./crouch";
@@ -45,6 +45,8 @@ import { flankPoint, flankUnreachable } from "./ai/section";
 import { hiveSoldier, rememberTarget, scoredTarget } from "./ai/targets";
 import { storming, stormPoint, stormSmoke } from "./ai/storm";
 import { goingOver, waitInLine, waveFlag, wavePlace, wavePoint, waveRules } from "./ai/wave";
+import { calledFlag } from "./ai/call";
+import { musterPart, waitForWhistle } from "./muster";
 import { breachVault, dist, groundHeight, mantleLanding, walkSegment, walkWork } from "./map";
 import { botMeleeIntent } from "./melee";
 import { pathfind } from "./navigation";
@@ -289,7 +291,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   if (swim) return swim;
   const clear = evadeMine(g, p);
   if (clear) return clear;
-  const evasion = evadeArtillery(g, p);
+  // A whistled charge runs on through falling shells: one near burst used to send the whole line back to its shelters.
+  const evasion = chargingOver(g, p) ? null : evadeArtillery(g, p);
   if (evasion) return evasion;
   const gasEscape = escapeGas(g, p);
   if (gasEscape) return gasEscape;
@@ -311,8 +314,9 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   if (stormSmoke(g, p, squad, c)) return c;
   // A capture-the-flag order, or for the anti-tank kit an enemy tank to hunt
   // down (src/anti-tank.ts), outranks the firing step or the flag.
-  // A player's section goes where he sends it (src/section.ts).
-  const part = (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p))) ?? sectionPart(g, p);
+  // A player's section goes where he sends it (src/section.ts), and men he has
+  // whistled for come to him (src/muster.ts).
+  const part = (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p))) ?? sectionPart(g, p) ?? musterPart(g, p);
   // Sent somewhere, he drops whatever position he had picked for himself.
   if (part) p.villagePlan = null;
   const ctfRaid = part ? undefined : ctfGoal(g, p),
@@ -327,7 +331,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     over = !raid && goingOver(g, p);
   if (g.tick >= p.nextThink && p.assaultId === null) {
     p.nextThink = g.tick + 30;
-    const ordered = station || raid ? undefined : (waveFlag(g, p) ?? squadObjective(g, p));
+    const ordered = station || raid ? undefined : (calledFlag(g, p) ?? waveFlag(g, p) ?? squadObjective(g, p));
     if (part) sectionRouted(g, p);
     if (part?.over) p.path = [];
     else if (raid) {
@@ -680,6 +684,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     c.mantle ||= !!landing && dist(landing, objective) + 0.3 < dist(p, objective);
   }
   waitInLine(g, p, c);
+  waitForWhistle(g, p, c);
   if (usesVillageTactics(g.map)) {
     villageSteering(g, p, c, target ? dist(p, target) : Infinity, holding);
     screenCrossing(g, p, c, objective);

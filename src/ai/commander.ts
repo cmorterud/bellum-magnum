@@ -24,6 +24,7 @@ import { believedStrength } from "./picture";
 import { flankUnderWay, leadSection } from "./section";
 import { planStorm, type Storm } from "./storm";
 import { planWave, type Waves } from "./wave";
+import type { Called } from "./call";
 
 export const commandRules = {
   // Strength within this of a flag bears on it.
@@ -108,6 +109,8 @@ export interface IntentBoard {
   storm?: Storm;
   // The men forming up to go over together, and those who have (src/ai/wave.ts).
   waves?: Waves;
+  // Men a player has taken with him, and the flag they fight for (src/ai/call.ts).
+  called?: Called;
 }
 export const createBoard = (): IntentBoard => ({ main: -1, mainSince: 0, missions: {}, plannedAt: -1 });
 

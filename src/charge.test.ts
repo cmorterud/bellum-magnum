@@ -128,7 +128,7 @@ describe("the whistle", () => {
     g.players[5].weapon = "machineGun"; // gunners keep covering
     at(g.players[6], -12, 3); // other squad, near
     at(g.players[7], 0, 21); // other squad, beyond the general radius
-    g.step({ ...idle(), whistle: true });
+    blowWhistle(g, p, { yaw: 0, pitch: 0 });
     const [e] = whistles(g.events);
     expect(e).toMatchObject({ actor: 0, team: "blue", recruits: [1, 2, 3, 6] });
     expect(whistleReadyIn(g, "blue")).toBe(chargeRules.cooldownTicks);
@@ -136,13 +136,12 @@ describe("the whistle", () => {
     expect(g.players[0].charge).toBeUndefined();
     // The target is ahead, where the player looked (yaw 0 faces -z).
     expect(e.target.z).toBeLessThan(-10);
-    g.step({ ...idle(), whistle: true });
-    expect(whistles(g.events)).toHaveLength(0);
+    g.step(idle());
+    expect(blowWhistle(g, p, { yaw: 0, pitch: 0 })).toBeNull();
     // Red's whistle is its own.
     expect(blowWhistle(g, g.players[9], { yaw: Math.PI, pitch: 0 })).not.toBeNull();
-    g.tick = g.charges.readyAt.blue - 1;
-    g.step({ ...idle(), whistle: true });
-    expect(whistles(g.events)).toHaveLength(1);
+    g.tick = g.charges.readyAt.blue;
+    expect(blowWhistle(g, p, { yaw: 0, pitch: 0 })).not.toBeNull();
   });
 
   it("sends the charge at an enemy flag roughly where the whistler aims", () => {
@@ -183,7 +182,7 @@ describe("charging bots", () => {
     g.botSettings.engagementRange = 0;
     at(p, 0, 0);
     for (const id of [1, 2, 3]) at(g.players[id], id * 3, 2);
-    g.step({ ...idle(), whistle: true, pitch: 0.3 });
+    blowWhistle(g, p, { yaw: 0, pitch: 0.3 });
     const recruits = [1, 2, 3].map((id) => g.players[id]);
     const start = recruits.map((q) => ({ x: q.x, z: q.z }));
     const target = whistles(g.events)[0].target;

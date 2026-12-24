@@ -1974,7 +1974,27 @@ b.behind, span.behind { color: #e0907e; }
   pointer-events: none;
 }
 .section-mark { padding-bottom: 3px; border-bottom: 2px solid #64bdd6; color: #fff; }
-.section-name[hidden], .section-mark[hidden] { display: none; }
+.section-name[hidden], .section-mark[hidden], .muster-mark[hidden] { display: none; }
+/* Over the men coming to the player's whistle (src/app/muster-view.ts). */
+.muster-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+.muster-mark::before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: 0 auto;
+  border: 2px solid #f3d16a;
+  border-radius: 50%;
+  box-shadow: 0 0 3px #000;
+}
+.muster-mark.up::before { background: #f3d16a; }
 #health .plate-bar i { background: #aab4bb; }
 .iron-visor {
   position: absolute;

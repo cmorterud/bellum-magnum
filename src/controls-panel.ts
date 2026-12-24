@@ -225,7 +225,7 @@ export class ControlsPanel {
       <h3>How things work</h3>
       <div class="mechanic-grid">
         <article><h4>Artillery</h4><p>${key("glasses")} raises your binoculars. Put the circle on the enemy and click. <kbd>1</kbd> shells, <kbd>2</kbd> smoke, <kbd>3</kbd> gas. ${key("tactical")} opens the map to call on ground you can't see.</p></article>
-        <article><h4>Call a charge</h4><p>Look where you want to go and press ${key("whistle")}. Riflemen near you charge there. Your side can do it every 50 seconds.</p></article>
+        <article><h4>Call a charge</h4><p>Look where you want to go and press ${key("whistle")}. Up to 12 men form up on you. Press again to go. Your side can do it every 50 seconds.</p></article>
         <article><h4>Bayonet charge</h4><p>Run at an enemy with a rifle and press ${key("melee")} when the prompt appears. Keep running.</p></article>
         <article><h4>Your men</h4><p>Up to five riflemen follow you. Look at a flag and press ${key("order")} to send them. Press it again to call them back. They come to help when you are down.</p></article>
         <article><h4>Reward</h4><p>Kills, flags and saving friends fill the bar beside your health. Press ${key("valour")} to use it: a shotgun first, or save up for a fighter plane. You keep it when you die.</p></article>

@@ -33,7 +33,13 @@ export function gameAiHooks(g: Game): AiHooks {
     hasNerves: (p) => !g.ctf && !g.humanPlayerIds.includes(p.id),
     spokenFor: (p) => {
       const q = soldier(p);
-      return q.tank !== undefined || q.sidecar !== undefined || q.mountedGun !== undefined || !!sectionOf(g, q.id);
+      return (
+        q.tank !== undefined ||
+        q.sidecar !== undefined ||
+        q.mountedGun !== undefined ||
+        !!sectionOf(g, q.id) ||
+        !!g.charges.musters[q.team]?.men.some((m) => m.id === q.id)
+      );
     },
     smokeReady: (p) => botSmokeAvailable(g, soldier(p)),
     rethinkSoon: (p) => {

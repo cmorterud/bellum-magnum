@@ -18,6 +18,7 @@ import { playPlate } from "../iron-audio";
 import { strafeNotice } from "./valour-view";
 import { mineHeard } from "../mine-view";
 import { whistleNotice } from "../charge";
+import { musterNotice } from "../muster";
 import { coopState } from "./coop-state";
 import { takedownHeard } from "../battlefield";
 import { playThrust, playBladeHit } from "../melee-audio";
@@ -186,8 +187,8 @@ export function handle(e: Event) {
     setCallout(told);
     setCalloutUntil(performance.now() + 2600);
   }
-  // One short blast gives a section its order.
-  if (e.type === "section" && e.phase === "order" && audio && dist(listener, e.at) < 50)
+  // One short blast gives a section its order, and calls men to form up.
+  if (((e.type === "section" && e.phase === "order") || (e.type === "muster" && e.phase === "call")) && audio && dist(listener, e.at) < 50)
     playWhistle(audio, e.actor === game.localPlayerId ? null : e.at, 0.07, true);
   // Under the canopy he is seen from outside, with the airship going up behind him.
   if (e.type === "mission" && e.phase === "away" && e.actor === game.localPlayerId && preferredFirstPerson) {
@@ -220,7 +221,7 @@ export function handle(e: Event) {
     const heard = mineHeard(e.at, listener);
     audio?.mineBlast(heard.delay, heard.level);
   }
-  const whistled = whistleNotice(game, e, listener);
+  const whistled = musterNotice(e, listener) ?? whistleNotice(game, e, listener);
   if (whistled) {
     setCallout(whistled);
     setCalloutUntil(performance.now() + 2600);
