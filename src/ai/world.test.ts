@@ -15,6 +15,7 @@ const hooks: Omit<AiHooks, "objectives"> = {
   onObjective: (p, o) => Math.hypot(p.x - o.x, p.z - o.z) < 5,
   heavyWeapon: () => false,
   hasNerves: () => true,
+  spokenFor: () => false,
   smokeReady: () => false,
   rethinkSoon: () => {},
   fireMissionRefused: () => "no guns",

@@ -110,6 +110,7 @@ export class Skirmish implements AiWorld {
       objectiveOpen: () => true,
       onObjective: (p, o) => dist(p, o) < 6,
       heavyWeapon: () => false,
+      spokenFor: () => false,
       hasNerves: () => true,
       smokeReady: () => false,
       rethinkSoon: (p) => {

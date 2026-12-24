@@ -23,6 +23,7 @@ import { dist, type Vec } from "../engine/vec";
 import { believedStrength } from "./picture";
 import { flankUnderWay, leadSection } from "./section";
 import { planStorm, type Storm } from "./storm";
+import { planWave, type Waves } from "./wave";
 
 export const commandRules = {
   // Strength within this of a flag bears on it.
@@ -105,6 +106,8 @@ export interface IntentBoard {
   plannedAt: number;
   // The storm of the phase's last standing flag (src/ai/storm.ts).
   storm?: Storm;
+  // The men forming up to go over together, and those who have (src/ai/wave.ts).
+  waves?: Waves;
 }
 export const createBoard = (): IntentBoard => ({ main: -1, mainSince: 0, missions: {}, plannedAt: -1 });
 
@@ -370,6 +373,7 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
   planStorm(g, team, board, keep?.i ?? -1, keep?.foe ?? 0, units, missions);
   // Each squad's leader turns its mission into a drill (src/ai/section.ts).
   for (const u of units) if (u.n) leadSection(g, u.s, missions[u.s.id], u.at);
+  if (attacker) planWave(g, team, board, main?.i ?? -1, squads);
   board.missions = missions;
   board.plannedAt = g.tick;
   return true;
