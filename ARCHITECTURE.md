@@ -154,7 +154,7 @@ a method on one renderer (tests do) still catches every call:
 | --- | --- |
 | `battlefield.ts` | terrain, trenches, backdrop, forests, wire, water, staged build and reset |
 | `destruction.ts` | terrain patches after shelling, destructible buildings, falling trees, craters |
-| `fort.ts` | Fort Vaux |
+| `fort.ts`, `fort-top.ts` | Fort Vaux below ground, and its roof with the hills round it |
 | `zeppelin.ts` | the Zeppelin's skin, interior and raid, fetched only for her |
 | `airship-voyage.ts` | the Zeppelin's course, listing, cloud and gallery fire, drawn |
 | `sky-light.ts` | match light, clouds, fog, flares, atmosphere, quality settings |

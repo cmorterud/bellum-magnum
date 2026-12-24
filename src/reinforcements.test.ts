@@ -16,6 +16,7 @@ import { Spectator } from "./spectate";
 import { trenchMap } from "./trench-map";
 import { trainingMap } from "./training-map";
 import { fortVauxMap } from "./fort-vaux-map";
+import { dominationMap } from "./offensive";
 
 // Small idle sides on Ypres: the rule only needs bodies, not tactics.
 function scene(teamSize = 3, duration = 14400) {
@@ -278,7 +279,8 @@ describe("final-phase reinforcements", () => {
 });
 
 it("finishes a seeded Fort Vaux bot battle with the reinforcement rule in force", () => {
-  const g = new Game(new WorldCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds: [] });
+  const map = dominationMap(fortVauxMap),
+    g = new Game(new WorldCollision(map), true, 14400, 5, undefined, { map, teamSize: 6, humanPlayerIds: [] });
   const respawns = { blue: 0, red: 0 };
   let finalAt: number | null = null;
   while (g.phase === "playing") {

@@ -44,6 +44,7 @@ const unset: Record<Exclude<Optional, SetAtOnce>, undefined> = {
   grenadeResupplyAt: undefined,
   plateLaid: undefined,
   wireCut: undefined,
+  bagging: undefined,
   shock: undefined,
   concussedAt: undefined,
   concussion: undefined,

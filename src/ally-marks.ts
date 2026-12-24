@@ -13,7 +13,7 @@ export const allyColour = "#64bdd6";
 export const enemyColour = "#e2705c";
 export const teammateColour = "#ffffff";
 
-export type AllyMark = { x: number; z: number; human: boolean; id: number; section?: boolean };
+export type AllyMark = { x: number; z: number; y?: number; human: boolean; id: number; section?: boolean };
 
 // Living soldiers on the local player's side, the local player left out;
 // squadmates (co-op seats in the player's squad, src/player-squads.ts) come
@@ -31,6 +31,7 @@ export function allyMarks(
     const mark = {
       x: p.x,
       z: p.z,
+      y: p.y,
       human: g.humanPlayerIds.includes(p.id) && playerSquad(p.id) === playerSquad(g.localPlayerId),
       id: p.id,
       ...(own.has(p.id) ? { section: true } : {}),

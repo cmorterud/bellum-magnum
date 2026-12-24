@@ -1392,7 +1392,7 @@ export function installReviewHooks(host: ReviewHost) {
           };
         },
         survey: (firstPerson: boolean, detail?: string) => {
-          const poses: Record<string, [number, number, number, number]> = {
+          const poses: Record<string, [number, number, number, number, number?]> = {
             training: [0, 66, 0, 47],
             trenches: [-10, -16, 8, -8],
             "night-raid": [-10, -16, 8, -8],
@@ -1403,7 +1403,7 @@ export function installReviewHooks(host: ReviewHost) {
             village: [-40, -30, 10, -10],
             sawmill: [-74, -4, 20, 6],
             railhead: [-20.5, -20.5, 4, 4],
-            "fort-vaux": [-6.4, 5.6, 5, -3],
+            "fort-vaux": [-9, 9, 18, -3, 10.625],
           };
           const villageDetails: Record<string, [number, number, number, number]> = {
             school: [-40, 52, -54, 66],
@@ -1411,24 +1411,34 @@ export function installReviewHooks(host: ReviewHost) {
             street: [-36, -4, -6, 8],
             "manor-room": [-73.3, -46.4, -76.8, -49.6],
           };
-          const fortDetails: Record<string, [number, number, number, number]> = {
-            cistern: poses["fort-vaux"],
-            barracks: [-35.4, 2, -23, -1],
-            casemate: [34.5, 1, 23, -1],
-            yard: [-6, 19, 7, 18],
-          };
+          // Fort Vaux: the roof, the galleries under it and the Cistern under those.
+          const fortDetails: Record<string, [number, number, number, number, number]> = {};
           if (host.map.fort) {
             const {
               yard,
               yardPassage: { z },
+              levels: { roof, gallery, cistern },
             } = host.map.fort;
-            fortDetails["yard-west"] = [yard.x0 - 5.5, z, 0, z];
-            fortDetails["yard-east"] = [yard.x1 + 5.5, z, 0, z];
-            fortDetails["barracks-junction"] = [-29, 1.7, -29, 7.04];
-            fortDetails["service-junction"] = [-5.5, -16, 0, -15.5];
-            fortDetails["service-cistern"] = [0, -11.5, 0, -7];
-            fortDetails["cistern-court"] = [3.4, -3, 0, 7];
-            fortDetails["court-cistern"] = [2, 22, 0, 14];
+            Object.assign(fortDetails, {
+              roof: poses["fort-vaux"],
+              dome: [-33, 6, -20, 0, roof],
+              cistern: [-6.4, 5.6, 5, -3, cistern],
+              "cistern-stair": [-18, -3.2, -10, -3.3, gallery],
+              powder: [0, 25.5, 0, 16, cistern],
+              barracks: [-35.4, 2, -23, -1, gallery],
+              casemate: [34.5, 1, 23, -1, gallery],
+              central: [-6.4, 5.6, 5, -3, gallery],
+              yard: [-6, 19, 7, 18, gallery],
+              "roof-stair": [-56, 3, -48, 6, gallery],
+              "store-ramp": [-25, -18, -31, -13, gallery],
+              "yard-west": [yard.x0 - 5.5, z, 0, z, gallery],
+              "yard-east": [yard.x1 + 5.5, z, 0, z, gallery],
+              "barracks-junction": [-29, 1.7, -29, 7.04, gallery],
+              "service-junction": [-5.5, -16, 0, -15.5, gallery],
+              "service-cistern": [0, -11.5, 0, -7, gallery],
+              "cistern-court": [3.4, -3, 0, 7, gallery],
+              "court-cistern": [2, 22, 0, 14, gallery],
+            });
           }
           // Across the boundary wire behind Blue's spawn, and up Blue's front line to its trench block.
           // "no-mans-land" looks from the centre over a crater pond to Blue's wire belt.
@@ -1552,7 +1562,7 @@ export function installReviewHooks(host: ReviewHost) {
           if (!view) throw Error("Unknown review viewpoint");
           const [x, z, tx, tz] = view,
             p = host.game.localPlayer,
-            deck = host.map.sky ? view[4] : undefined;
+            deck = host.map.sky || host.map.fort ? view[4] : undefined;
           const floor = (x: number, z: number) =>
             deck === undefined ? groundHeight(x, z, host.game.map) : supportHeight(x, z, host.game.map, deck + 0.23, 0.45);
           const unclear = (x: number, z: number) =>

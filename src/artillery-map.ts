@@ -32,6 +32,7 @@ export const callName = () => inputNames.pad?.call ?? mapCallKey.slice(3);
 import type { Game } from "./simulation";
 import { playArea } from "./map";
 import type { Vec } from "./engine/vec";
+import { fortLevel, type FortLevel } from "./fort-plan";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import { allyMarks, drawAllyDot, fitCanvas, teammateColour } from "./ally-marks";
@@ -60,6 +61,7 @@ export class ArtilleryMap {
   private allies = document.createElement("canvas");
   private alliesSize = { width: 0, height: 0 };
   private terrainRevision = -1;
+  private level?: FortLevel;
   private shortcut = "N";
   private targeting = true;
   private mode: MapCall = "shell";
@@ -345,8 +347,11 @@ export class ArtilleryMap {
       return;
     }
     const revision = g.map.destruction?.revision ?? 0;
-    if (revision !== this.terrainRevision) {
-      drawTacticalTerrain(this.terrain, g.map);
+    // A fort's plan is of the level the player is on.
+    const level = g.map.fort ? fortLevel(p.y) : undefined;
+    if (revision !== this.terrainRevision || level !== this.level) {
+      this.level = level;
+      drawTacticalTerrain(this.terrain, g.map, undefined, level);
       this.terrainRevision = revision;
     }
     if (callsMade(g.map)) {

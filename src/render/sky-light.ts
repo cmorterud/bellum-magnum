@@ -495,7 +495,7 @@ export function* rebakeSkyWork(self: Renderer, sun: [number, number, number]): W
   battlePerformance.end("skyRebake", start);
 }
 
-const skyIntensity = 1.6;
+export const skyIntensity = 1.6;
 export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number], rows = 32): Work {
   const up = self.sun.up,
     sun: [number, number, number] = sunAt ?? [up.x, up.y, up.z],
@@ -567,7 +567,7 @@ export function applyTone(self: Renderer) {
 }
 
 export function cloudCover(self: Renderer) {
-  return cloudsEnabled() ? cloudCoverFor(self.look ?? lookFor(self.map), nightField(self.map), !!self.map.sky || !!self.map.fort) : 0;
+  return cloudsEnabled() ? cloudCoverFor(self.look ?? lookFor(self.map), nightField(self.map), !!self.map.sky) : 0;
 }
 
 // The cloud noise, shared by the sheet and the ground's shade.

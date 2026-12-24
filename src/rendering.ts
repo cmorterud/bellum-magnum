@@ -25,7 +25,6 @@ import type { sisterFireSites, RaidRound } from "./zeppelin-raid";
 import type { FaceInsets } from "./zeppelin-light";
 import type { Quality } from "./graphics-quality";
 import { lookFor, type MapLook } from "./map-look";
-import type { FortRect } from "./fort-vaux-map";
 import type { DeathView } from "./combat-feedback";
 import type { ArchitecturalTexture } from "./architecture-surfaces";
 import type { clothGeometry, MistBank } from "./atmosphere";
@@ -613,7 +612,6 @@ export class Renderer {
   mapRoot!: pc.Entity;
   // Built the first time a gas shell cloud is drawn.
   gasView?: GasView;
-  fortRoof?: pc.Entity;
   worldParent?: pc.Entity;
   terrainPhysics = new TerrainPhysics();
   terrainGeometryCache?: TerrainGeometryCache;
@@ -640,7 +638,14 @@ export class Renderer {
   gaitFlood?: number;
   // Rain over the maps that have weather, when the match turns it on (src/weather.ts).
   rainView?: RainView;
-  fortLamps: { pivot: pc.Entity; light: pc.LightComponent; intensity: number; seed: number }[] = [];
+  fortLamps: {
+    pivot: pc.Entity;
+    light: pc.LightComponent;
+    glass: pc.Entity;
+    glow: pc.Material;
+    intensity: number;
+    seed: number;
+  }[] = [];
   fortDust?: FortDustView;
   heatView?: HeatSeaView;
   // Distant soldiers drawn as instanced stand-ins.
@@ -962,8 +967,8 @@ export class Renderer {
   }
   // Fort Vaux under siege (polish E6): lamps swing and flicker and dust falls
   // from the vaults after each thump on the roof (src/fort-siege.ts).
-  drawFortSiege(tick: number, standTo = 0) {
-    return fortKit().drawFortSiege(this, tick, standTo);
+  drawFortSiege(tick: number, standTo = 0, out?: readonly number[]) {
+    return fortKit().drawFortSiege(this, tick, standTo, out);
   }
   // A new crater's spray reaches past the ground it cut: repaint those
   // patches from their kept geometry (no collider work), and start its scorch.
@@ -1030,9 +1035,6 @@ export class Renderer {
   }
   buildFort() {
     return fortKit().buildFort(this);
-  }
-  fortYardBanks(yard: FortRect, mouthStart: number, mouthEnd: number) {
-    return fortKit().fortYardBanks(this, yard, mouthStart, mouthEnd);
   }
   fortPortal(x: number, z: number, yaw: number, halfWidth: number) {
     return fortKit().fortPortal(this, x, z, yaw, halfWidth);

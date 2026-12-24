@@ -1,4 +1,5 @@
 import { bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./downed";
+import { barricadeAt, barricadeRules } from "./barricades";
 import { isMedic, medicRules, patientInReach } from "./medic";
 import { sapperRules, wireInReach } from "./sapper";
 import { shownName } from "./soldier-names";
@@ -60,6 +61,14 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   // A sapper at the wire (src/sapper.ts).
   if (p.wireCut) return `<small>CUTTING WIRE · KEEP HOLDING ${use}</small>${bar(p.wireCut.ticks / sapperRules.cutTicks)}`;
   if (wireInReach(g, p)) return `<small class="care-prompt">HOLD ${use} · CUT WIRE</small>`;
+  // A gallery of Fort Vaux to shut or clear (src/barricades.ts).
+  const wall = barricadeAt(g, p);
+  if (wall && p.bagging) {
+    const doing = wall.work === "build" ? "STACKING SANDBAGS" : "PULLING DOWN SANDBAGS";
+    return `<small>${doing} · KEEP HOLDING ${use}</small>${bar(p.bagging / (barricadeRules[wall.work] * 30))}`;
+  }
+  if (wall && !wall.trouble)
+    return `<small class="care-prompt">HOLD ${use} · ${wall.work === "build" ? "STACK SANDBAGS" : "PULL DOWN SANDBAGS"}</small>`;
   // A stretcher bearer beside a hurt comrade on his feet.
   const patient = patientInReach(g, p);
   if (patient) return `<small class="care-prompt">HOLD ${use} · HEAL ${shownName(g, patient).toUpperCase()}</small>`;

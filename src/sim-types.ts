@@ -125,6 +125,8 @@ export interface SoldierWeapons {
   plateLaid?: boolean;
   // A sapper cutting wire (src/sapper.ts): which length, and ticks cut so far.
   wireCut?: { id: string; ticks: number };
+  // Ticks so far at a sandbag wall, putting it up or pulling it down (src/barricades.ts).
+  bagging?: number;
   reloadAt: number;
   nextShot: number;
   triggerHeld: boolean;
@@ -622,6 +624,8 @@ export type Event = { id: number; tick: number } & (
   | import("./offensive").OffensiveEvent
   | import("./hold-line").HoldEvent
   | import("./hold-works").WorkEvent
+  | import("./barricades").BarricadeEvent
+  | import("./fort-lamps").LampEvent
   | import("./missions/types").MissionEvent
   | import("./zero-hour").ZeroHourEvent
   | { type: "periscope"; phase: "broken"; owner: number; actor: number; at: V3 }

@@ -21,5 +21,5 @@ export const reviewViews = {
   ],
   // A side's own trench and dugout, a crater from its lip, and the great crater from the water in it.
   "st-eloi": ["trench", "dugout", "lip", "bowl", "line"],
-  "fort-vaux": ["cistern", "barracks", "casemate", "yard", "barracks-junction", "service-junction", "service-cistern"],
+  "fort-vaux": ["roof", "barracks", "casemate", "yard", "store-ramp", "service-junction", "cistern"],
 };

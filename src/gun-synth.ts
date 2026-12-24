@@ -605,12 +605,12 @@ export function ricochet(seed: number): Rendered {
 
 // ---- Impacts ----
 
-export type ImpactKind = "earth" | "mud" | "sand" | "chalk" | "wood" | "stone" | "metal" | "sandbag" | "water" | "flesh" | "leaf";
+export type ImpactKind = "earth" | "mud" | "sand" | "chalk" | "wood" | "stone" | "metal" | "sandbag" | "water" | "flesh" | "leaf" | "glass";
 
 export function impact(kind: ImpactKind, seed: number): Rendered {
   const r = rng(seed * 8191 + kind.length * 97),
     rate = 32000;
-  const n = Math.round((kind === "metal" ? 0.5 : kind === "water" ? 0.3 : 0.25) * rate),
+  const n = Math.round((kind === "metal" ? 0.5 : kind === "glass" ? 0.7 : kind === "water" ? 0.3 : 0.25) * rate),
     out = new Float32Array(n);
   const thud = (hz: number, decay: number, level: number) => {
     const x = noise(n, r);
@@ -679,6 +679,14 @@ export function impact(kind: ImpactKind, seed: number): Rendered {
       nWave(out, rate, 0, 0.0002, 1);
       knock(out, rate, 0, 1100 + r() * 700, 1.2, r, 0.09, [1, 2.76, 4.07, 5.4, 6.8]);
       thud(3000, 0.004, 0.8);
+      break;
+    case "glass":
+      // A lamp chimney: a sharp crack, then the shards ringing on the stones.
+      thud(6500, 0.005, 1.4);
+      for (let k = 0; k < 13; k++) {
+        const at = k < 4 ? r() * 0.012 : 0.05 + Math.pow(r(), 1.4) * 0.45;
+        knock(out, rate, at, 3400 + r() * 5200, (k < 4 ? 0.8 : 0.42) * (0.4 + r() * 0.6), r, 0.012 + r() * 0.03, [1, 1.47, 2.09]);
+      }
       break;
     case "sandbag":
       thud(420, 0.025, 2.6);

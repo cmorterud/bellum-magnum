@@ -10,7 +10,7 @@ import { duckboards, intactBoard } from "./duckboards";
 import { floodAt, waterDepth } from "./weather";
 import { groundField, villageRoad } from "./ground-surface";
 import { treeHasCrown } from "./vegetation";
-import { inFortRect } from "./fort-vaux-map";
+import { fortLevel, inFortRect } from "./fort-plan";
 import { fortAcoustics } from "./fort-acoustics";
 import {
   batteryPath,
@@ -142,7 +142,9 @@ export function footSurface(
   flood?: number,
 ): "wood" | "mud" | "concrete" | "leaves" | "splash" | "sludge" {
   if (map.fort) {
-    if ((p.y ?? 0) < map.fort.waterHeight && inFortRect(p, map.fort.water)) return "splash";
+    const level = fortLevel(p.y ?? 0);
+    if (level === "roof") return "mud";
+    if (level === "cistern") return (p.y ?? 0) < map.fort.waterHeight && inFortRect(p, map.fort.water) ? "splash" : "concrete";
     if (map.fort.rooms.some((room) => room.id === "barracks" && inFortRect(p, room))) return "wood";
   }
   // An airship's keel, catwalks and decks are all planked.
@@ -514,6 +516,13 @@ export class BattlefieldFeedback {
         }
       }
     }
+    // A lamp shot out in Fort Vaux, and sandbags stacked or falling there.
+    if (e.type === "lampOut" && Math.hypot(p.x - e.at.x, p.y - e.at.y, p.z - e.at.z) < 45)
+      this.cue(g, "impact", e.at, 0.34, false, true, e.id, undefined, { surface: "glass" });
+    if (e.type === "barricade" && Math.hypot(p.x - e.at.x, p.y - e.at.y, p.z - e.at.z) < 35)
+      this.cue(g, e.phase === "down" ? "debris" : "impact", e.at, e.phase === "down" ? 0.3 : 0.4, false, true, e.id, undefined, {
+        surface: "sandbag",
+      });
     // A trench mortar's bomb leaving the tube: the hollow thoonk.
     if (e.type === "mortar" && e.phase === "launch") {
       const at = e.from ?? e.at;
@@ -622,13 +631,13 @@ export class BattlefieldFeedback {
       this.trenchAmbience(g);
     }
     if (mapTraits(g.map).practice && g.phase === "playing" && listener.hp > 0) this.campAmbience(g);
-    // Fort Vaux: heavy shells on the roof, heard as muffled thumps (polish E6).
+    // Fort Vaux: heavy shells on the slopes, heard as muffled thumps (polish E6).
     if (g.map.fort && g.phase === "playing" && listener.hp > 0)
       for (const t of fortThumps(wholeFrom, g.tick, g.standTo))
         this.cue(
           g,
           "distantBattle",
-          { x: listener.x + (t.x - listener.x) * 0.2, y: 7, z: listener.z + (t.z - listener.z) * 0.2 },
+          { x: listener.x + (t.x - listener.x) * 0.2, y: g.map.fort.levels.roof, z: listener.z + (t.z - listener.z) * 0.2 },
           0.35 + t.strength * 0.4,
           false,
           false,
@@ -690,6 +699,12 @@ export class BattlefieldFeedback {
     this.clipReloads(g, nearby);
     this.gunReloads(g);
     this.ownHands(g);
+    // One bag after another going up on a wall, or coming off it.
+    for (const p of nearby)
+      if (p.bagging && p.bagging % 24 === 12)
+        this.cue(g, "impact", { x: p.x, y: p.y + 0.5, z: p.z }, 0.2, p.id === g.localPlayerId, false, g.tick + p.id, undefined, {
+          surface: "sandbag",
+        });
     for (const p of g.players) {
       const old = this.feet.get(p.id);
       const travel = old ? Math.hypot(p.x - old.x, p.z - old.z) : 0;

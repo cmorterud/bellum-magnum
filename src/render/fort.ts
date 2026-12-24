@@ -1,21 +1,58 @@
 import type { ArchitectureSurface } from "../architecture-geometry";
 import type { FaceInsets } from "../zeppelin-light";
-import { fortVault, fortVaultHeight, type FortRect } from "../fort-vaux-map";
+import { fortLevels, fortVault, fortVaultHeight, type FortRect } from "../fort-vaux-map";
+import { inFortRect, slabsOver } from "../fort-plan";
+import { fortAcoustics } from "../fort-acoustics";
 import { cisternWaterNormals } from "../architecture-surfaces";
 import { backdropBoxMesh } from "../backdrop";
-import { lookNoise } from "../battlefield-look";
 import { FortDustView } from "../fort-dust-view";
-import { siegeMarks, thumpShake } from "../fort-siege";
+import { skyIntensity } from "./sky-light";
+import { siegeMarks } from "../fort-marks";
+import { thumpShake } from "../fort-siege";
 import * as pc from "playcanvas";
 import type { Renderer } from "../rendering";
 import { fortLightLift, color } from "./shared";
 
+export { buildFortTop } from "./fort-top";
+
+const { gallery } = fortLevels;
+
+// How much of the sky's light reaches a man on each level, and how far he sees
+// through the haze there. The Cistern is meant to be dark.
+const gloomRules = { roof: 1, gallery: 0.72, cistern: 0.26, haze: { start: 34, end: 120 }, seconds: 0.35 };
+let gloom = 1,
+  gloomTick = 0;
+export function drawFortGloom(self: Renderer, tick: number, overview: boolean) {
+  const eye = self.camera.getPosition(),
+    fort = self.map.fort!,
+    { roof, cistern } = fortLevels;
+  const share = (from: number, to: number) => Math.max(0, Math.min(1, (eye.y - from) / (to - from)));
+  const { yard } = fortAcoustics(fort, eye);
+  let sky = gloomRules.cistern + (gloomRules.gallery - gloomRules.cistern) * share(cistern + 1.6, gallery + 1.6);
+  sky += (gloomRules.roof - gloomRules.gallery) * Math.max(share(gallery + 2.6, roof + 1.2), eye.y > gallery + 0.5 ? yard : 0);
+  if (overview) sky = 1;
+  const seconds = Math.max(0, (tick - gloomTick) / 30);
+  gloomTick = tick;
+  gloom = seconds > 1 || seconds === 0 ? sky : gloom + (sky - gloom) * (1 - Math.exp(-seconds / gloomRules.seconds));
+  const { scene } = self.app,
+    open = Math.max(0, (gloom - gloomRules.gallery) / (1 - gloomRules.gallery)),
+    { fog } = self.look;
+  scene.skyboxIntensity = skyIntensity * gloom;
+  scene.fog.start = gloomRules.haze.start + (fog.start - gloomRules.haze.start) * open;
+  scene.fog.end = gloomRules.haze.end + (fog.end - gloomRules.haze.end) * open;
+}
+
 // Fort Vaux under siege (polish E6): lamps swing and flicker and dust falls
 // from the vaults after each thump on the roof (src/fort-siege.ts).
-export function drawFortSiege(self: Renderer, tick: number, standTo = 0) {
+export function drawFortSiege(self: Renderer, tick: number, standTo = 0, out: readonly number[] = []) {
   const eye = self.camera.getPosition(),
     seconds = tick / 30;
-  for (const lamp of self.fortLamps) {
+  for (const [i, lamp] of self.fortLamps.entries()) {
+    const burning = !out.includes(i);
+    if (lamp.light.enabled !== burning) {
+      lamp.light.enabled = burning;
+      lamp.glass.render!.material = burning ? lamp.glow : self.material("#26231f");
+    }
     const at = lamp.pivot.getPosition(),
       shake = thumpShake(tick, { x: at.x, z: at.z }, standTo);
     // A pendulum kicked by the shake, with a slow idle drift.
@@ -78,8 +115,6 @@ export function buildFort(self: Renderer) {
     siege.addComponent("render", { meshInstances: [instance], castShadows: false });
   }
   const previous = self.batchGroup;
-  self.fortRoof = self.joint("fort roof", self.mapRoot);
-  const roof = self.fortRoof;
   const slab = (
     name: string,
     r: FortRect,
@@ -95,22 +130,38 @@ export function buildFort(self: Renderer) {
     self.fortStone(e, w, h, d, tint, surface);
     return e;
   };
+  self.batchGroup = self.mapBatch;
+  // Slabs of a paved floor, a little proud of the concrete that bears a man.
+  const pave = (rects: FortRect[], floor: number) => {
+    for (const rect of rects) slab("passage floor", rect, floor + 0.022, 0.035, "#736d60", self.mapRoot, "slate");
+  };
+  const below = [...fort.stairs.filter((s) => s.base < gallery)];
+  pave(
+    slabsOver([...fort.passages, ...fort.rooms.filter((r) => !r.vault)], [...below, ...fort.rooms.filter((r) => r.vault), fort.yard]),
+    gallery,
+  );
+  pave(
+    slabsOver(
+      [...fort.lowPassages, ...fort.lowRooms.filter((r) => !r.vault)],
+      fort.lowRooms.filter((r) => r.vault),
+    ),
+    0,
+  );
   for (const b of fort.ceilings) {
     const rect = { x0: b.x - b.w / 2, x1: b.x + b.w / 2, z0: b.z - b.d / 2, z1: b.z + b.d / 2 };
-    self.batchGroup = self.mapBatch;
-    slab("passage floor", rect, 0.022, 0.035, "#736d60", self.mapRoot, "slate");
-    self.batchGroup = -1;
-    slab("concrete overhead", rect, b.baseY! + b.h, b.h, "#777a71", roof, "fort-concrete");
+    slab("concrete overhead", rect, b.baseY! + b.h, b.h, "#777a71", self.mapRoot, "fort-concrete");
   }
-  self.batchGroup = self.mapBatch;
   const { yard, yardPassage, yardLink } = fort;
+  // The same, from the galleries' floor up.
+  const deck = (name: string, r: FortRect, top: number, ...rest: [number, string, pc.Entity, ArchitectureSurface?]) =>
+    slab(name, r, gallery + top, ...rest);
   const mouthStart = yardPassage.z - yardPassage.width / 2;
   const mouthEnd = yardPassage.z + yardPassage.width / 2;
   const drainX = (yard.x0 + yard.x1) / 2;
   const drainWidth = 0.44;
-  slab("west yard paving", { ...yard, x1: drainX - drainWidth / 2 }, 0.045, 0.06, "#a29988", self.mapRoot);
-  slab("east yard paving", { ...yard, x0: drainX + drainWidth / 2 }, 0.045, 0.06, "#a29988", self.mapRoot);
-  slab(
+  deck("west yard paving", { ...yard, x1: drainX - drainWidth / 2 }, 0.045, 0.06, "#a29988", self.mapRoot);
+  deck("east yard paving", { ...yard, x0: drainX + drainWidth / 2 }, 0.045, 0.06, "#a29988", self.mapRoot);
+  deck(
     "yard drainage channel",
     { ...yard, x0: drainX - drainWidth / 2, x1: drainX + drainWidth / 2 },
     0.01,
@@ -121,15 +172,15 @@ export function buildFort(self: Renderer) {
   );
   for (const side of [-1, 1]) {
     const edge = drainX + (side * drainWidth) / 2;
-    slab("stone drain edging", { ...yard, x0: edge - 0.055, x1: edge + 0.055 }, 0.05, 0.046, "#a6a399", self.mapRoot);
+    deck("stone drain edging", { ...yard, x0: edge - 0.055, x1: edge + 0.055 }, 0.05, 0.046, "#a6a399", self.mapRoot);
   }
   for (const end of [yard.z0 + 0.45, yard.z1 - 0.45]) {
     for (let bar = -3; bar <= 3; bar++) {
-      self.cube("iron drain grate", drainX, 0.026, end + bar * 0.09, drainWidth, 0.032, 0.043, "#434640", false, self.mapRoot);
+      self.cube("iron drain grate", drainX, gallery + 0.026, end + bar * 0.09, drainWidth, 0.032, 0.043, "#434640", false, self.mapRoot);
     }
   }
   const overhang = 0.28;
-  const coping = (rect: FortRect) => slab("yard wall coping", rect, 4.46, 0.21, "#a8a699", self.mapRoot);
+  const coping = (rect: FortRect) => deck("yard wall coping", rect, 4.46, 0.21, "#a8a699", self.mapRoot);
   for (const z of [yard.z0, yard.z1]) {
     coping({ x0: yard.x0 - overhang, x1: yard.x1 + overhang, z0: z - overhang, z1: z + overhang });
   }
@@ -138,15 +189,15 @@ export function buildFort(self: Renderer) {
     coping({ x0: x - overhang, x1: x + overhang, z0: mouthEnd, z1: yard.z1 - overhang });
     // The stone frame sits outside the clear passage and carries the visible end of its roof.
     const portal = { x0: x - 0.45, x1: x + 0.45, z0: mouthStart - 0.37, z1: mouthEnd + 0.37 };
-    slab("yard portal lintel", portal, 3.42, 0.585, "#b0a18c", self.mapRoot);
-    slab("yard portal cornice", { ...portal, x0: x - 0.52, x1: x + 0.52 }, 4.5, 0.27, "#a8a699", self.mapRoot);
+    deck("yard portal lintel", portal, 3.42, 0.585, "#b0a18c", self.mapRoot);
+    deck("yard portal cornice", { ...portal, x0: x - 0.52, x1: x + 0.52 }, 4.5, 0.27, "#a8a699", self.mapRoot);
     for (const jamb of [
       { ...portal, z1: mouthStart + 0.22 },
       { ...portal, z0: mouthEnd - 0.22 },
     ]) {
-      slab("yard portal jamb", jamb, 2.85, 2.85, "#b0a18c", self.mapRoot);
+      deck("yard portal jamb", jamb, 2.85, 2.85, "#b0a18c", self.mapRoot);
     }
-    slab("yard threshold", { x0: x - 0.46, x1: x + 0.46, z0: mouthStart, z1: mouthEnd }, 0.054, 0.065, "#a9a79a", self.mapRoot);
+    deck("yard threshold", { x0: x - 0.46, x1: x + 0.46, z0: mouthStart, z1: mouthEnd }, 0.054, 0.065, "#a9a79a", self.mapRoot);
   }
   {
     // The same frame round the way in from the Cistern, in the north wall.
@@ -154,26 +205,24 @@ export function buildFort(self: Renderer) {
       x0 = yardLink.x - yardLink.width / 2,
       x1 = yardLink.x + yardLink.width / 2,
       portal = { x0: x0 - 0.37, x1: x1 + 0.37, z0: z - 0.45, z1: z + 0.45 };
-    slab("yard portal lintel", portal, 3.42, 0.585, "#b0a18c", self.mapRoot);
-    slab("yard portal cornice", { ...portal, z0: z - 0.52, z1: z + 0.52 }, 4.5, 0.27, "#a8a699", self.mapRoot);
-    slab("yard portal jamb", { ...portal, x1: x0 + 0.22 }, 2.85, 2.85, "#b0a18c", self.mapRoot);
-    slab("yard portal jamb", { ...portal, x0: x1 - 0.22 }, 2.85, 2.85, "#b0a18c", self.mapRoot);
-    slab("yard threshold", { x0, x1, z0: z - 0.46, z1: z + 0.46 }, 0.054, 0.065, "#a9a79a", self.mapRoot);
+    deck("yard portal lintel", portal, 3.42, 0.585, "#b0a18c", self.mapRoot);
+    deck("yard portal cornice", { ...portal, z0: z - 0.52, z1: z + 0.52 }, 4.5, 0.27, "#a8a699", self.mapRoot);
+    deck("yard portal jamb", { ...portal, x1: x0 + 0.22 }, 2.85, 2.85, "#b0a18c", self.mapRoot);
+    deck("yard portal jamb", { ...portal, x0: x1 - 0.22 }, 2.85, 2.85, "#b0a18c", self.mapRoot);
+    deck("yard threshold", { x0, x1, z0: z - 0.46, z1: z + 0.46 }, 0.054, 0.065, "#a9a79a", self.mapRoot);
   }
-  self.fortYardBanks(yard, mouthStart, mouthEnd);
-  for (const room of fort.rooms.filter((r) => r.vault)) {
+  for (const room of [...fort.rooms, ...fort.lowRooms].filter((r) => r.vault)) {
     self.batchGroup = self.mapBatch;
     slab(
       `${room.name} floor`,
       room,
-      0.023,
+      room.y + 0.023,
       0.035,
       room.id === "barracks" ? "#9a8061" : "#78827b",
       self.mapRoot,
       room.id === "barracks" ? "floorboards" : "slate",
     );
-    self.batchGroup = -1;
-    const ceiling = self.joint(`${room.name} barrel vault`, roof);
+    const ceiling = self.joint(`${room.name} barrel vault`, self.mapRoot, 0, room.y, 0);
     const mesh = self.modelMesh(`vault:${room.id}`, () => {
       const positions: number[] = [],
         uvs: number[] = [],
@@ -192,6 +241,7 @@ export function buildFort(self: Renderer) {
       meshInstances: [new pc.MeshInstance(mesh, material, ceiling)],
       castShadows: true,
       receiveShadows: true,
+      batchGroupId: self.mapBatch,
     });
   }
   self.batchGroup = -1;
@@ -239,18 +289,14 @@ export function buildFort(self: Renderer) {
     });
     return light;
   };
-  const lamp = (x: number, z: number, tint: string, intensity: number, range: number, fixture = true) => {
-    const light = fortLight("fort light", x, 2.47, z, tint, intensity, range);
-    if (!fixture) return;
-    const metal = "#3c3530";
+  const metalOf = "#3c3530";
+  for (const [index, at] of fort.lamps.entries()) {
+    const tint = "#ffbd77",
+      intensity = 1.6;
+    const light = fortLight("fort light", at.x, at.y + 0.04, at.z, tint, intensity, at.radius);
+    const metal = metalOf;
     // The fixture hangs from its hook, so a thump overhead can swing it (polish E6).
     const hang = self.joint("lantern pivot", light, 0, 0.38, 0);
-    self.fortLamps.push({
-      pivot: hang,
-      light: light.light!,
-      intensity: intensity * fortLightLift.intensity,
-      seed: self.fortLamps.length,
-    });
     self.cube("lantern base", 0, -0.6, 0, 0.2, 0.075, 0.2, metal, false, hang);
     self.cube("lantern roof", 0, -0.24, 0, 0.22, 0.1, 0.22, metal, false, hang);
     self.cube("lantern hook", 0, -0.1, 0, 0.046, 0.22, 0.05, metal, false, hang);
@@ -265,44 +311,39 @@ export function buildFort(self: Renderer) {
     }
     glass.render!.material = glow;
     glass.render!.castShadows = false;
+    self.fortLamps.push({
+      pivot: hang,
+      light: light.light!,
+      glass,
+      glow,
+      intensity: intensity * fortLightLift.intensity,
+      seed: index,
+    });
+    // The rod it hangs by, up to the slab or the vault.
+    const room = [...fort.rooms, ...fort.lowRooms].find((r) => r.vault && Math.abs(r.y - at.y) < 3 && inFortRect(at, r)),
+      over = (room ? fortVaultHeight((at.z - room.z0) / (room.z1 - room.z0)) : 2.85) - 2.42;
+    self.cube("lantern rod", 0, over / 2, 0, 0.022, over, 0.022, metal, false, hang);
     for (const dx of [-0.08, 0.08])
       for (const dz of [-0.08, 0.08]) self.cube("lantern frame", dx, -0.42, dz, 0.018, 0.36, 0.018, metal, false, hang);
-  };
-  for (const [x, z] of [
-    [-49, -0.9],
-    [-32, -3.7],
-    [-25, 4.2],
-    [-17, 1.3],
-    [-5.7, 4.8],
-    [-2.8, -5.7],
-    [4.3, 5.6],
-    [-30, -18],
-    [-12, -16],
-    [2.6, -14.5],
-    [14, -16],
-    [30, -19],
-    [-29, 16.5],
-    [29, 15],
-    [46, 0],
-  ])
-    lamp(x, z, "#ffbd77", 1.6, 7.2);
-  lamp(6.4, -3.9, "#a6c5d6", 1.4, 9, false);
-  lamp(16, -3, "#a2bdcc", 1.15, 8, false);
-  lamp(30, -2.3, "#c4d7df", 1.8, 10, false);
-  lamp(53, -2, "#b4ccda", 1.5, 8, false);
+  }
+  // Daylight down the shafts and in at the breach.
+  for (const stair of fort.stairs.filter((q) => q.base === gallery)) {
+    const middle = { x: (stair.x0 + stair.x1) / 2, z: (stair.z0 + stair.z1) / 2 };
+    fortLight("daylight down a shaft", middle.x, gallery + 4.4, middle.z, "#cfdfe8", 1.5, 7.5);
+  }
 
-  fortLight("sunken yard daylight", (yard.x0 + yard.x1) / 2, 4.6, yardPassage.z, "#cee0ed", 2.35, 13);
+  fortLight("sunken yard daylight", (yard.x0 + yard.x1) / 2, gallery + 4.6, yardPassage.z, "#cee0ed", 2.35, 13);
   for (const [facing, edge] of [
     [-1, yard.x0],
     [1, yard.x1],
   ]) {
-    fortLight("yard doorway daylight", edge - facing * 0.85, 2.5, yardPassage.z, "#d8e7ef", 1.35, 5.4);
+    fortLight("yard doorway daylight", edge - facing * 0.85, gallery + 2.5, yardPassage.z, "#d8e7ef", 1.35, 5.4);
     const x = edge + facing * 0.72,
-      y = 2.53,
+      y = 2.53, // Above the galleries' floor, like every sign.
       z = yardPassage.z;
-    self.cube("yard sign backing", x, y, z, 0.075, 0.39, 1.55, "#393228", false, self.mapRoot);
+    self.cube("yard sign backing", x, gallery + y, z, 0.075, 0.39, 1.55, "#393228", false, self.mapRoot);
     for (const offset of [-0.59, 0.59]) {
-      self.cube("yard sign bracket", x, 2.79, z + offset, 0.037, 0.15, 0.037, "#64594a", false, self.mapRoot);
+      self.cube("yard sign bracket", x, gallery + 2.79, z + offset, 0.037, 0.15, 0.037, "#64594a", false, self.mapRoot);
     }
     self.fortSign("COUR", x + facing * 0.041, y, z, facing * 90, "SUNKEN YARD");
     self.fortSign(
@@ -319,9 +360,9 @@ export function buildFort(self: Renderer) {
   self.fortPortal(7.86, -3, -90, 1.86);
   self.fortPortal(0, -6.88, 0, 1.65);
   self.fortPortal(yardLink.x, 6.88, 180, 1.65);
-  fortLight("yard doorway daylight", yardLink.x, 2.5, yard.z0 - 0.85, "#d8e7ef", 1.35, 5.4);
+  fortLight("yard doorway daylight", yardLink.x, gallery + 2.5, yard.z0 - 0.85, "#d8e7ef", 1.35, 5.4);
   self.fortSign("COUR", yardLink.x, 2.98, 6.25, 180, "SUNKEN YARD");
-  self.fortSign("CITERNE", yardLink.x, 3.14, yard.z0 + 0.5, 0, "CISTERN");
+  self.fortSign("CASEMATE", yardLink.x, 3.14, yard.z0 + 0.5, 0, "DRESSING STATION");
   self.fortSign("CASEMATE", 7.85, 3.22, -3, -90);
   self.fortSign("STORES", 0, 2.98, -6.25, 0);
   self.fortSign("BARRACKS", -7.85, 3.25, 3, 90);
@@ -331,11 +372,22 @@ export function buildFort(self: Renderer) {
   self.fortSign("MAGASINS", -52, 2.54, -6.84, 0, "VIA WEST STORES", "↑");
   self.fortSign("GALERIE", -24.06, 2.55, -19, -90, "SERVICE PASSAGE", "↑");
   self.fortSign("GALERIE", 24.06, 2.55, -19, 90, "SERVICE PASSAGE", "↑");
-  self.fortSign("CITERNE", -2.05, 2.55, -16, -90, "CISTERN", "→");
-  self.fortSign("CITERNE", 2.05, 2.55, -16, 90, "CISTERN", "←");
-  self.fortSign("CITERNE", 0, 2.54, -7.18, 180, "CISTERN");
+  self.fortSign("CASEMATE", -2.05, 2.55, -16, -90, "DRESSING STATION", "→");
+  self.fortSign("CASEMATE", 2.05, 2.55, -16, 90, "DRESSING STATION", "←");
+  self.fortSign("CASEMATE", 0, 2.54, -7.18, 180, "DRESSING STATION");
   self.fortSign("COUR", -29, 2.55, 6.92, 180, "SUNKEN YARD", "↑");
   self.fortSign("COUR", 29, 2.55, 6.92, 180, "SUNKEN YARD", "↑");
+
+  // The ways up to the roof, and down.
+  for (const side of [-1, 1]) {
+    self.fortSign("TOIT", side * 56.2, 2.2, 6.78, 180, "ROOF", "↑");
+    self.fortSign("TOIT", side * 24.22, 2.2, -13.3, side * 90, "ROOF", "↑");
+    self.fortSign("CITERNE", side * 18, 2.2, side * 4.18, side < 0 ? 0 : 180, "CISTERN", "→");
+  }
+  self.fortSign("TOIT", 1.9, 2.2, -17.53, 0, "ROOF", "←", 1.2);
+  self.fortSign("TOIT", 0, 2.2, 24.78, 180, "ROOF", "↑");
+  self.fortSign("POUDRES", 0, 2.98 - gallery, 6.75, 180, "POWDER STORE");
+  self.fortSign("CITERNE", 0, 2.3 - gallery, 16.25, 0, "CISTERN");
 
   // Repeat a large painted reservoir mark on the columns facing the two
   // galleries. The existing masonry and collisions stay in place.
@@ -343,104 +395,13 @@ export function buildFort(self: Renderer) {
     [-1, 2.2],
     [1, -2.2],
   ]) {
-    self.fortSign("B", side * 6.105, 1.95, z, side * 90, "CITERNE", undefined, 0.92);
+    self.fortSign("E", side * 6.105, 1.95 - gallery, z, side * 90, "CITERNE", undefined, 0.92);
   }
   self.batchGroup = previous;
 }
 
-export function fortYardBanks(self: Renderer, yard: FortRect, mouthStart: number, mouthEnd: number) {
-  const sides = [
-    { x: yard.x0, z: yard.z0, dx: yard.x1 - yard.x0, dz: 0, nx: 0, nz: -1 },
-    { x: yard.x1, z: yard.z1, dx: yard.x0 - yard.x1, dz: 0, nx: 0, nz: 1 },
-    { x: yard.x0, z: mouthStart, dx: 0, dz: yard.z0 - mouthStart, nx: -1, nz: 0 },
-    { x: yard.x0, z: yard.z1, dx: 0, dz: mouthEnd - yard.z1, nx: -1, nz: 0 },
-    { x: yard.x1, z: yard.z0, dx: 0, dz: mouthStart - yard.z0, nx: 1, nz: 0 },
-    { x: yard.x1, z: mouthEnd, dx: 0, dz: yard.z1 - mouthEnd, nx: 1, nz: 0 },
-  ];
-  const profile = [
-    { inset: 0.23, y: 4.29, turf: 0 },
-    { inset: 0.62, y: 4.86, turf: 0.15 },
-    { inset: 1.23, y: 5.36, turf: 1 },
-    { inset: 2.14, y: 5.27, turf: 1 },
-    { inset: 3, y: 4.24, turf: 0.55 },
-  ];
-  const crest = (x: number, z: number) => (lookNoise(x * 0.6, z * 0.6, 29) - 0.5) * 0.42;
-  const bankHeight = (y: number, turf: number, x: number, z: number, along: number, length: number) => {
-    const taper = Math.min(1, 0.2 + Math.min(along, length - along) / 1.3);
-    return 4.29 + (y - 4.29 + crest(x, z) * (0.35 + 0.65 * turf)) * taper;
-  };
-  const bank = self.modelMesh("fort sunken yard earth", () => {
-    const positions: number[] = [],
-      uvs: number[] = [],
-      indices: number[] = [],
-      colors: number[] = [];
-    for (const { x, z, dx, dz, nx, nz } of sides) {
-      const length = Math.hypot(dx, dz);
-      const steps = Math.ceil(length * 1.35);
-      const start = positions.length / 3,
-        rows = profile.length;
-      for (let i = 0; i <= steps; i++) {
-        for (const { inset, y, turf } of profile) {
-          const px = x + (dx * i) / steps + nx * inset,
-            pz = z + (dz * i) / steps + nz * inset;
-          positions.push(px, bankHeight(y, turf, px, pz, (length * i) / steps, length), pz);
-          uvs.push(px * 0.4, pz * 0.4);
-          const tone = lookNoise(px * 1.8, pz * 1.8, 19) * 0.15;
-          colors.push(0.44 - 0.04 * turf + tone, 0.31 + 0.16 * turf + tone, 0.22 + 0.025 * turf + tone, 1);
-        }
-        if (i === steps) continue;
-        for (let j = 0; j < rows - 1; j++) {
-          const a = start + i * rows + j,
-            b = a + rows;
-          indices.push(a, b, a + 1, a + 1, b, b + 1);
-        }
-      }
-    }
-    return { positions, uvs, indices, colors, normals: pc.calculateNormals(positions, indices) };
-  });
-  const materialKey = "fort yard earth";
-  let material = self.materials.get(materialKey);
-  if (!material) {
-    material = self.surfaceMaterial("fort-concrete", "#ffffff").clone();
-    material.diffuseVertexColor = true;
-    material.gloss = 0.24;
-    material.update();
-    self.materials.set(materialKey, material);
-  }
-  const root = self.joint("earth banks beyond the yard walls", self.mapRoot);
-  root.addComponent("render", {
-    meshInstances: [new pc.MeshInstance(bank, material, root)],
-    batchGroupId: self.mapBatch,
-  });
-  const { inset, y } = profile[2];
-  for (const { x, z, dx, dz, nx, nz } of sides) {
-    const length = Math.hypot(dx, dz);
-    const tufts = Math.ceil(length * 0.92);
-    for (let i = 0; i < tufts; i++) {
-      const offset = (i + 0.5) / tufts;
-      const px = x + dx * offset + nx * inset,
-        pz = z + dz * offset + nz * inset;
-      const height = bankHeight(y, 1, px, pz, length * offset, length) - 0.055;
-      const patch = self.forestPart(
-        "yard crest grass",
-        "grass",
-        i % 4,
-        px,
-        height,
-        pz,
-        0.8,
-        0.31 + lookNoise(px, pz, 31) * 0.33,
-        0.82,
-        i % 3 === 0 ? "#797a4d" : "#667347",
-        root,
-      );
-      patch.render!.castShadows = false;
-    }
-  }
-}
-
 export function fortPortal(self: Renderer, x: number, z: number, yaw: number, halfWidth: number) {
-  const portal = self.joint("stone portal", self.mapRoot, x, 0, z);
+  const portal = self.joint("stone portal", self.mapRoot, x, gallery, z);
   portal.setEulerAngles(0, yaw, 0);
   const tint = "#a19885";
   for (const side of [-1, 1]) {
@@ -468,6 +429,8 @@ export function fortPortal(self: Renderer, x: number, z: number, yaw: number, ha
   portal.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, self.surfaceMaterial("fort-stone", tint), portal)] });
 }
 
+export type FortArrow = "↑" | "←" | "→";
+// Its height is above the galleries' floor.
 export function fortSign(
   self: Renderer,
   label: string,
@@ -476,7 +439,7 @@ export function fortSign(
   z: number,
   yaw: number,
   subtitle?: string,
-  arrow?: "↑" | "←" | "→",
+  arrow?: FortArrow,
   width = 1.55,
 ) {
   const key = `fort sign:${label}/${subtitle ?? ""}/${arrow ?? ""}`;
@@ -520,7 +483,7 @@ export function fortSign(
     material.update();
     self.materials.set(key, material);
   }
-  const sign = self.joint(label, self.mapRoot, x, y, z);
+  const sign = self.joint(label, self.mapRoot, x, gallery + y, z);
   sign.addComponent("render", { type: "plane", material, castShadows: false });
   sign.setEulerAngles(90, yaw, 0);
   sign.setLocalScale(width, 1, 0.39);

@@ -210,6 +210,8 @@ function attackerSetback(map: MapDefinition, plan: OffensivePlan, phase: number,
     .map((id) => map.sectors.find((s) => s.id === id))
     .filter((s) => !!s);
   if (!dir || !flags.length) return at;
+  // On the floor above the flags (Fort Vaux) they already have the stairs to come down.
+  if (at.y !== undefined && flags.every((s) => s.y !== undefined && Math.abs(s.y - at.y!) > 3)) return at;
   const nearest = dir > 0 ? Math.max(...flags.map((s) => s.x)) : Math.min(...flags.map((s) => s.x));
   const want = nearest + dir * attackerSpawnRules.minFlagDistance;
   if ((at.x - want) * dir >= 0) return at;

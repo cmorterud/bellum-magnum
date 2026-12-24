@@ -11,6 +11,7 @@
 // clock runs until the count ends.
 import { factions, factionFor } from "./loadouts";
 import { phaseSpawn } from "./offensive";
+import { fortLevel, fortLevels } from "./fort-plan";
 import { setting } from "./soldier-record";
 import type { MapDefinition } from "./map";
 import type { V3, Vec } from "./engine/vec";
@@ -740,7 +741,7 @@ export class MatchIntro {
  */
 export function fortPlanSVG(
   map: MapDefinition,
-  sectors: readonly { id: string; name?: string; x: number; z: number; owner: Team | null; home?: Team }[],
+  sectors: readonly { id: string; name?: string; x: number; z: number; y?: number; owner: Team | null; home?: Team }[],
   team: Team,
 ) {
   const fort = map.fort;
@@ -752,9 +753,19 @@ export function fortPlanSVG(
     z1 = Math.max(...rects.map((r) => r.z1)) + 6;
   const rect = (r: { x0: number; x1: number; z0: number; z1: number }, cls: string, i: number) =>
     `<rect class="${cls}" style="--i:${i}" x="${r.x0}" y="${r.z0}" width="${r.x1 - r.x0}" height="${r.z1 - r.z0}" pathLength="100"/>`;
-  const names = fort.rooms
-    .map((r) => `<text class="plan-room" x="${(r.x0 + r.x1) / 2}" y="${r.z1 + 2.6}">${escape(r.name.toUpperCase())}</text>`)
-    .join("");
+  const label = (x: number, y: number, text: string) => `<text class="plan-room" x="${x}" y="${y}">${escape(text.toUpperCase())}</text>`;
+  // Flags on the roof and in the Cistern are named with their level.
+  const names =
+    fort.rooms
+      .filter((r) => r.id !== "central")
+      .map((r) => label((r.x0 + r.x1) / 2, r.z1 + 2.6, r.name))
+      .join("") +
+    sectors
+      .flatMap((s) => {
+        const level = fortLevel(s.y ?? fortLevels.gallery);
+        return level === "gallery" ? [] : [label(s.x, s.z + 9.6, `${s.name ?? s.id}, ${level === "roof" ? "on the roof" : "below"}`)];
+      })
+      .join("");
   const flags = sectors
     .map((s) => {
       const holder = s.owner ?? s.home ?? null,

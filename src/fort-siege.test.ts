@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dustPoints, fortThumps, siegeMarks, thumpShake } from "./fort-siege";
+import { dustPoints, siegeMarks } from "./fort-marks";
+import { fortThumps, thumpShake } from "./fort-siege";
 import { fortVauxMap, fortVaultHeight, inFortRect } from "./fort-vaux-map";
 import { trenchMap } from "./trench-map";
 
@@ -28,29 +29,39 @@ describe("Fort Vaux under siege (polish E6)", () => {
       points = dustPoints(fort, fortVaultHeight);
     expect(points.length).toBeGreaterThan(40);
     for (const p of points) {
-      expect([...fort.rooms, ...fort.passages].some((r) => inFortRect(p, r))).toBe(true);
-      expect(p.y).toBeGreaterThan(2.7);
+      const low = p.floor === fort.levels.cistern;
+      expect(low || p.floor === fort.levels.gallery).toBe(true);
+      const plan = low ? [...fort.lowRooms, ...fort.lowPassages] : [...fort.rooms, ...fort.passages, ...fort.stairs];
+      expect(plan.some((r) => inFortRect(p, r))).toBe(true);
+      expect(p.y - p.floor).toBeGreaterThan(2.7);
+      expect(p.y - p.floor).toBeLessThan(4.4);
     }
+  });
+  it("lands the shells on the slopes, clear of the men on the roof", () => {
+    for (const t of fortThumps(0, 30 * 600, 300))
+      expect(Math.abs(t.x) > 61 || Math.abs(t.z) > 32 || Math.hypot(t.x / 61, t.z / 32) > 1).toBe(true);
   });
   it("marks the walls without blocking any route, and leaves other maps alone", () => {
     const fort = fortVauxMap.fort!,
       marks = siegeMarks(fortVauxMap);
     expect(marks.length).toBeGreaterThan(80);
     expect(siegeMarks(trenchMap)).toEqual([]);
+    const above = (b: { y: number }) => b.y - (b.y >= fort.levels.gallery - 0.2 ? fort.levels.gallery : 0);
     // Wall marks are plates on the faces; anything standing on the floor
     // (bags, tins) stays low and hugs a wall or the walkway.
-    for (const b of marks.filter((m) => m.y < 0.5 && Math.min(m.w, m.d) > 0.05)) {
-      expect(b.y + b.h).toBeLessThan(0.7);
+    for (const b of marks.filter((m) => above(m) < 0.5 && Math.min(m.w, m.d) > 0.05)) {
+      expect(above(b) + b.h).toBeLessThan(0.7);
       expect(Object.values(fortVauxMap.spawn).every((s) => Math.hypot(s.x - b.x, s.z - b.z) > 2)).toBe(true);
-      expect(fortVauxMap.sectors.every((s) => Math.hypot(s.x - b.x, s.z - b.z) > 2.5)).toBe(true);
+      expect(fortVauxMap.sectors.every((s) => Math.abs(s.y! - b.y) > 3 || Math.hypot(s.x - b.x, s.z - b.z) > 2.5)).toBe(true);
     }
-    // Every mark stands inside the fort's walls.
-    for (const b of marks)
-      expect(
-        [...fort.rooms, ...fort.passages, fort.yard].some((r) =>
-          inFortRect({ x: b.x, z: b.z }, { x0: r.x0 - 0.05, x1: r.x1 + 0.05, z0: r.z0 - 0.05, z1: r.z1 + 0.05 }),
-        ),
-      ).toBe(true);
+    // Every mark stands inside the walls of its own level.
+    for (const b of marks) {
+      const plan =
+        b.y >= fort.levels.gallery - 0.2 ? [...fort.rooms, ...fort.passages, fort.yard] : [...fort.lowRooms, ...fort.lowPassages];
+      expect(plan.some((r) => inFortRect({ x: b.x, z: b.z }, { x0: r.x0 - 0.05, x1: r.x1 + 0.05, z0: r.z0 - 0.05, z1: r.z1 + 0.05 }))).toBe(
+        true,
+      );
+    }
   });
 });
 
