@@ -181,7 +181,7 @@ try {
     });
     console.log(
       fixed.length
-        ? `Fixed graphics test, ${fixed.length} times: ${Math.min(...fixed).toFixed(2)} to ${Math.max(...fixed).toFixed(2)} ms, median ${median(fixed).toFixed(2)}`
+        ? `Fixed graphics test, ms: ${fixed.map((ms) => ms.toFixed(1)).join(", ")}; quickest ${Math.min(...fixed).toFixed(2)}, median ${median(fixed).toFixed(2)}`
         : "Fixed graphics test: not timed here",
     );
     const heaviest = Number(option("--heaviest", 0));

@@ -4,11 +4,10 @@
 // read tells the two apart. This work never changes, so when it takes twice as
 // long, the chip is running at half speed or is busy with something else.
 //
-// It draws in a WebGL context of its own: the engine keeps track of the state
-// of the game's, and timer queries cannot nest. A chip in the middle of the
-// game's picture would share itself out and the time would say nothing (0 to
-// 24 ms for the same work on Chrome's Metal), so the game leaves out one picture
-// first and the work runs on an idle chip.
+// It draws in a WebGL context of its own (the engine keeps track of the state
+// of the game's) and waits for the answer by the clock. Chrome's Metal timer
+// queries read anything from 0 to 33 ms for the same work. The game leaves out
+// one picture first, so the chip is idle and the wait is short.
 export const yardstickRules = { everyMs: 3000, side: 256, rounds: 4000 };
 
 const vertex = `#version 300 es
@@ -24,31 +23,29 @@ void main() {
   colour = v;
 }`;
 
-type Timer = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
-
 export class GpuYardstick {
-  private query: WebGLQuery | null = null;
+  private pixel = new Uint8Array(4);
   private last = -Infinity;
   private resting = false;
   private constructor(
     private gl: WebGL2RenderingContext,
-    private timer: Timer,
     private hold: (on: boolean) => void,
     private rules: typeof yardstickRules,
+    private clock: () => number,
   ) {}
 
-  // Undefined where it cannot time anything, or where the processor does the drawing.
+  // Undefined where the processor does the drawing.
   // `hold` stops the game's drawing (true) and lets it go on (false).
   static make(
     renderer: string | undefined,
     hold: (on: boolean) => void,
     canvas: () => { getContext(kind: "webgl2"): unknown } = offscreen,
     rules = yardstickRules,
+    clock = () => performance.now(),
   ) {
     if (/swiftshader|llvmpipe|software/i.test(renderer ?? "")) return undefined;
-    const gl = canvas().getContext("webgl2") as WebGL2RenderingContext | null,
-      timer = gl?.getExtension("EXT_disjoint_timer_query_webgl2") as Timer | null;
-    if (!gl || !timer) return undefined;
+    const gl = canvas().getContext("webgl2") as WebGL2RenderingContext | null;
+    if (!gl) return undefined;
     const program = gl.createProgram()!;
     for (const [kind, source] of [
       [gl.VERTEX_SHADER, vertex],
@@ -63,31 +60,36 @@ export class GpuYardstick {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return undefined;
     gl.useProgram(program);
     gl.uniform1i(gl.getUniformLocation(program, "rounds"), rules.rounds);
-    return new GpuYardstick(gl, timer, hold, rules);
+    const yardstick = new GpuYardstick(gl, hold, rules, clock);
+    yardstick.work(); // The first one also pays for compiling the shader.
+    return yardstick;
   }
 
-  /** Call once a frame, before the game draws. Returns the milliseconds the last piece of work took when they are in, else -1. */
+  /** Call once a frame, before the game draws. Returns the milliseconds the work took in the frames that do it, else -1. */
   step(now: number): number {
-    const { gl, timer } = this;
-    let ms = -1;
-    if (this.query && gl.getQueryParameter(this.query, gl.QUERY_RESULT_AVAILABLE)) {
-      if (!gl.getParameter(timer.GPU_DISJOINT_EXT)) ms = gl.getQueryParameter(this.query, gl.QUERY_RESULT) / 1e6 || -1; // Metal sometimes answers 0: not timed.
-      gl.deleteQuery(this.query);
-      this.query = null;
-    }
     if (this.resting) {
       this.release();
-      this.query = gl.createQuery();
-      gl.beginQuery(timer.TIME_ELAPSED_EXT, this.query!);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.endQuery(timer.TIME_ELAPSED_EXT);
-      gl.flush();
-    } else if (!this.query && now - this.last >= this.rules.everyMs) {
+      return this.work();
+    }
+    if (now - this.last >= this.rules.everyMs) {
       this.last = now;
       this.resting = true;
       this.hold(true);
     }
-    return ms;
+    return -1;
+  }
+
+  private work() {
+    this.finish(); // What is left of the game's last picture.
+    const from = this.clock();
+    this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
+    this.finish();
+    return this.clock() - from;
+  }
+
+  // Reading a pixel waits for the drawing; Chrome's gl.finish() does not.
+  private finish() {
+    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.pixel);
   }
 
   /** Lets the game draw again if the recording ends in the picture left out. */
