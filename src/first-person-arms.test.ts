@@ -150,4 +150,6 @@ test.each(["french", "german"] as const)(
       destroy();
     }
   },
+  // The first builds every model: 3 to 4 s on a normal CI machine, longer on a slow one.
+  30_000,
 );
