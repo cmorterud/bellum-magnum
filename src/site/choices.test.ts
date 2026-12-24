@@ -54,7 +54,7 @@ describe("what the visitor picks", () => {
     const stop = choices.listen((changed) => heard.push([...changed]));
     choices.set({ kit: "support" });
     choices.set({ kit: "support" });
-    choices.set({ field: "spring-offensive" });
+    choices.set({ field: "railhead" });
     stop();
     choices.set({ kit: "rifleman" });
     expect(heard).toEqual([["kit"], ["field", "size"]]);

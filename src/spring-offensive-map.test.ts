@@ -124,6 +124,7 @@ it("hides a walking man in every covered way, and lets him out of it on the way"
 
 it("deploys whole rosters on clear ground, including 64 a side", () => {
   expect(resolveTeamSize(map)).toBe(64);
+  expect(resolveTeamSize(springOffensiveMap)).toBe(40);
   expect(resolveTeamSize(map, 64)).toBe(64);
   expect(resolveTeamSize(map, 80)).toBe(64);
   expect(resolveTeamSize(trenchMap, 64)).toBe(50);

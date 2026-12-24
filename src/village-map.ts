@@ -730,6 +730,9 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
     ],
     offensive: {
       attacker: "red",
+      // 40 rather than 50 (Cody, 2026-12-23): in bot matches about six enemies had
+      // a line on a man near an open flag instead of nine, and flanking was as common.
+      teamSize: 40,
       phases: [
         { flags: ["A", "B", "C"], spawn: { red: { x: 148, z: 0 }, blue: { x: 8, z: 4 } } },
         { flags: ["D", "E", "F"], spawn: { red: { x: 80, z: 2 }, blue: { x: -40, z: 4 } } },
