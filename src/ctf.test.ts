@@ -105,11 +105,11 @@ describe("capture the flag layout", () => {
           expect(points.filter((f) => side * (drop.x - f.home.x) > 8)).toHaveLength(2);
           expect(points.filter((f) => side * f.home.x > 100)).toHaveLength(1);
         }
-        // Verdun's drop is its front trench's centre bay: two pickups stand in
-        // front of it and one deep in the rear wood behind it (2026-12-09).
+        // Verdun's drop is France's centre post and Germany's rear trench: two
+        // pickups stand in front of it and one deep in the rear wood behind it.
         if (map === verdunMap) {
           expect(points.filter((f) => side * (f.home.x - drop.x) < -8)).toHaveLength(2);
-          expect(points.filter((f) => side * (f.home.x - drop.x) > 60)).toHaveLength(1);
+          expect(points.filter((f) => side * (f.home.x - drop.x) > 50)).toHaveLength(1);
         }
         // Defenders can reach every pickup point from their spawn through
         // their own lines. Ypres's outposts lie over the parapet, which they

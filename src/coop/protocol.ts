@@ -115,7 +115,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 65: Railhead's rolling wagons, trolley and footbridge (src/rolling-stock.ts):
 // a page walks its own rider along with them, and "shunt" changes.
 // 66: the flooded Hanebeek at Ypres: MapDefinition.flood, its bed, and the pace of wading it.
-export const coopProtocol = 66;
+// 68: Verdun's German capture-the-flag drop, in the support trench: a page works out the drops for itself.
+export const coopProtocol = 68;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
