@@ -361,6 +361,8 @@ A follow-up shortens both manor stairways to household proportions: 16 treads of
 
 **Attack and defend at Nimy.** Germany attacks across the canal down three lanes, each on its own (`src/offensive-lanes.ts`, as on Spring Offensive): the railway bridge, the pottery works and Mons station in the north; the swing bridge and the church in the centre; the lock, the town square and the slag heap in the south. Besides the two bridges and the lock there are two barges moored bank to bank, one between the railway bridge and the swing bridge and one between the swing bridge and the lock. Their decks are low and their sides hide a crouching man, and German squads may go round by them.
 
+Brick terraces line the streets on both sides of the Rue de Mons, 47 houses in all, with gardens and back lanes behind them, and a side street of them runs north to the pottery works. When a flag falls, one in three of the British defenders of that lane waits at a window or behind a corner on the way to the next flag, holds his fire until the Germans are within 22 m, fights for eight seconds and then falls back to the flag (`src/ambush.ts`).
+
 ## Sawmill Valley
 
 Choose **Sawmill Valley** in the start menu or open `?map=sawmill`. A small capture-the-flag valley in the Vosges, 1915: France against Imperial Germany, 8 a side by default (up to 16). It plays capture the flag only and offers no other mode.

@@ -266,6 +266,20 @@ const buildings: NonNullable<MapDefinition["buildings"]> = plots.map((p) => ({
   posts: [],
 }));
 
+// The town's infill: level ground for brick terraces (src/village-terraces.ts)
+// along stretches of street that were open field, so each lane of the attack
+// fights down streets with back lanes behind them rather than across a meadow.
+const terracePlots = [
+  { x: 1.7, z: -16, w: 8, d: 20 },
+  { x: 18.8, z: -16, w: 8, d: 20 },
+  { x: 33.2, z: -16, w: 8, d: 20 },
+  { x: 65.7, z: -16, w: 8, d: 18 },
+  { x: 65.7, z: 40, w: 8, d: 20 },
+  { x: 50.3, z: 21, w: 8, d: 20 },
+  { x: 50.3, z: 54, w: 8, d: 20 },
+  { x: -53.7, z: -15, w: 8, d: 20 },
+];
+
 // The roads: the Rue de Mons from the swing bridge west to Mons, the road on
 // from the bridge into the woods, three cross streets, and lanes.
 const streets: NonNullable<MapDefinition["streets"]> = [
@@ -328,6 +342,14 @@ const streets: NonNullable<MapDefinition["streets"]> = [
     points: [
       { x: 58, z: 60 },
       { x: 86, z: 60 },
+    ],
+  },
+  // A side street of workers' houses off the Rue de Mons.
+  {
+    width: 4,
+    points: [
+      { x: 26, z: -30 },
+      { x: 26, z: 0 },
     ],
   },
 ];
@@ -439,6 +461,7 @@ const village = onceWork(function* () {
     boxes: [
       ...buildings.map((b) => ({ x: b.x, z: b.z, w: b.w + 3, d: b.d + 3, h: 1, kind: "building" as const })),
       ...villageCanal.crossings.map((c) => ({ x: c.x, z: c.z, w: c.w + 6, d: c.d + 4, h: 1, kind: "building" as const })),
+      ...terracePlots.map((p) => ({ x: p.x, z: p.z, w: p.w + 3, d: p.d + 3, h: 1, kind: "building" as const })),
     ],
   });
 
@@ -718,6 +741,7 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
         { name: "Centre", flags: ["B", "E"] },
         { name: "South", flags: ["C", "F", "H"] },
       ],
+      ambush: true,
       pool: { perSoldier: 8, perPhase: 1.65 },
       clock: { start: 465, perPhase: 360 },
       defenderRespawn: 23,

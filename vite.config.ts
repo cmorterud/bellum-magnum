@@ -6,6 +6,7 @@ import { bootRetryPlugin } from "./tools/boot-retry-plugin.mjs";
 import { seoPlugin } from "./tools/seo-plugin.mjs";
 import { readDespatches } from "./tools/despatches.mjs";
 import { gameFilesPlugin } from "./tools/game-files-plugin";
+import { lineCountPlugin } from "./tools/line-count-plugin";
 import { bundleBudgetPlugin, vendorChunk } from "./tools/bundle-budget-plugin";
 
 // The website's four pages (home, co-op, missions and PvP, all booted by src/boot.ts, which also opens the game), the
@@ -92,6 +93,7 @@ export default defineConfig(async () => {
       seoPlugin(),
       bootRetryPlugin(),
       gameFilesPlugin(),
+      lineCountPlugin(),
       mapGuideBuild(define),
       mapLayoutSave(),
       bundleBudgetPlugin({

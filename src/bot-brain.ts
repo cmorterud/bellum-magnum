@@ -75,6 +75,7 @@ import { stretcherBotCommand } from "./stretcher";
 import { suppressionCommand } from "./suppression";
 import { swimming } from "./swimming";
 import { swingWinchGoal } from "./swing-bridge";
+import { holdsFire, planAmbush } from "./ambush";
 import { usesVillageTactics, planVillageMove, villageCover, villageSteering, screenCrossing } from "./village-tactics";
 import { botHoldsFire } from "./weapon-heat";
 import { weaponProfile } from "./weapons";
@@ -347,12 +348,15 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       // the side of the flag first (src/ai/section.ts).
       // A squad gathering to storm the keep walks to its forming-up point
       // and waits there for the go (src/ai/storm.ts).
-      const forming = g.ctf ? null : stormPoint(g, p, squad);
-      const round = g.ctf || forming ? null : flankPoint(g, p, squad);
+      const ambush = planAmbush(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
+      const forming = g.ctf || ambush ? null : stormPoint(g, p, squad);
+      const round = g.ctf || forming || ambush ? null : flankPoint(g, p, squad);
       const goal = forming && !forming.there ? forming.at : round;
       const way = goal ? pathfind(p, goal, g.map, true, dangerCost(g, p.team)) : [];
       if (round && !way.length) flankUnreachable(p, squad);
-      if (forming?.there) p.path = [];
+      if (ambush) {
+        // He has his window, and the way to it.
+      } else if (forming?.there) p.path = [];
       else if (way.length) p.path = way;
       else if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
@@ -405,6 +409,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       const d = dist(q, p);
       // At night an unlit soldier is only seen close up (src/night.ts).
       if (d >= Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q))) return false;
+      if (holdsFire(p, d)) return false;
       if (d > botEngagementCap && q.id !== p.target && ++farLooks > farLookRules.perLook) return false;
       return sightClear(g, p, q);
     };

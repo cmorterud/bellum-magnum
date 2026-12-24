@@ -241,6 +241,9 @@ export interface OffensivePlan {
   // the first to fall first. The phases then only say how deep each flag lies,
   // for the spawns and the opening barrage.
   lanes?: { name: string; flags: string[] }[];
+  // With lanes: some of a fallen flag's defenders lie in wait in the houses on
+  // the way to the next (src/ambush.ts).
+  ambush?: true;
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };

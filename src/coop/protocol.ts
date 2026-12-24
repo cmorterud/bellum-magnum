@@ -111,9 +111,10 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 61: Verdun's attack in four phases, and Fort Souville's gate and ditch, solid, on the field.
 // 62: Verdun's French posts, its second ravine and the living wood.
 // 63: Nimy's lanes and its two moored barges.
-// 64: Railhead's rolling wagons, trolley and footbridge (src/rolling-stock.ts):
+// 64: Nimy's new terraces and the side street between them.
+// 65: Railhead's rolling wagons, trolley and footbridge (src/rolling-stock.ts):
 // a page walks its own rider along with them, and "shunt" changes.
-export const coopProtocol = 64;
+export const coopProtocol = 65;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

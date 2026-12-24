@@ -45,8 +45,8 @@ export const touchVisit = { notice: false };
 
 export function phoneNoticeHTML(canShare: boolean): string {
   return `<div class="phone-notice" role="note">
-  <div><b>Optimized for PC · play on a computer</b>
-  <p>Bellum Magnum needs a keyboard and mouse. You aim by moving the mouse and use about twenty keys, so it can't be played on a touchscreen. Look around here, pick your battlefield and kit, then open this page in a desktop browser to deploy.</p>
+  <div><b>Play this on a computer</b>
+  <p>Bellum Magnum needs a keyboard and mouse, or a controller. Send yourself the link and open it on a computer.</p>
   <p class="device-gate-status" id="phone-notice-status" role="status"></p></div>
   <div class="phone-notice-actions"><button type="button" id="phone-notice-link">${canShare ? "Share link" : "Copy link"} <span>→</span></button>
   <button type="button" class="device-gate-anyway" id="phone-notice-anyway">Try anyway</button></div>
