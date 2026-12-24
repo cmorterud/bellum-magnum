@@ -1,6 +1,6 @@
 import { antiTankHunt, blockAntiTankHunt, antiTankBotAim } from "./anti-tank";
 import { evadeMine } from "./mine";
-import { evadeArtillery, botArtilleryTarget } from "./artillery";
+import { evadeArtillery } from "./artillery";
 import { assaultCommand } from "./assault";
 import { angleDelta, awarenessSample, canNotice, freshAwareness, observeTarget, semiAutoIntent, turnToward } from "./awareness";
 import { battlePerformance } from "./engine/battle-performance";
@@ -26,7 +26,8 @@ import { medicBotCommand } from "./medic";
 import { sapperBotCommand } from "./sapper";
 import { clamp } from "./engine/vec";
 import { botFlareTarget } from "./flares";
-import { escapeGas, botGasTarget } from "./gas";
+import { botGuns } from "./bot-guns";
+import { escapeGas } from "./gas";
 import { columnBotCommand } from "./grey-columns";
 import { armoured } from "./iron-rules";
 import { holdBotCommand, holdPart } from "./hold-men";
@@ -39,7 +40,7 @@ import { moraleBotCommand } from "./ai/morale";
 import { reportSighting } from "./ai/picture";
 import { flankPoint, flankUnreachable } from "./ai/section";
 import { hiveSoldier, rememberTarget, scoredTarget } from "./ai/targets";
-import { stormFireMission, storming, stormPoint, stormSmoke } from "./ai/storm";
+import { storming, stormPoint, stormSmoke } from "./ai/storm";
 import { breachVault, dist, groundHeight, mantleLanding, walkSegment, walkWork } from "./map";
 import { botMeleeIntent } from "./melee";
 import { pathfind } from "./navigation";
@@ -292,11 +293,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   const duck = suppressionCommand(g, p);
   if (duck) return braceCommand(g, p, duck);
   const c = idle();
-  // Gas onto a tight knot of enemies, otherwise high explosive.
-  c.gasStrike = botGasTarget(g, p) ?? undefined;
-  // A storm of the keep calls the guns onto it first (src/ai/storm.ts).
   const squad = g.tactics ? squadOf(g, p) : undefined;
-  if (!c.gasStrike) c.artillery = stormFireMission(g, p, squad) ?? botArtilleryTarget(g, p) ?? undefined;
+  botGuns(g, p, squad, c);
   c.flare = botFlareTarget(g, p) ?? undefined;
   c.reload = p.ammo < 1 || (p.ammo < (p.weapon === "serviceRifle" ? 2 : 15) && p.target < 0);
   c.yaw = p.yaw;

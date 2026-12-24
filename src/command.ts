@@ -24,8 +24,11 @@ export interface Command {
   prone?: boolean;
   firstPerson?: boolean;
   // Looking through the field glasses (src/observation-posts.ts): his lenses
-  // glint to the enemy, and at a post he is the enemy spotters' first mark.
+  // glint to the enemy, and at a post he is worth an enemy strike.
   observing?: boolean;
+  // Has the map open, picking a target: his side's bots leave the guns to him
+  // (src/artillery.ts botsMayCall).
+  planning?: boolean;
   equip?: WeaponSlot;
   loadout?: Loadout;
   interact?: boolean;
@@ -84,6 +87,7 @@ export const idle = (): Command => ({
   prone: undefined,
   firstPerson: undefined,
   observing: undefined,
+  planning: undefined,
   equip: undefined,
   loadout: undefined,
   interact: undefined,

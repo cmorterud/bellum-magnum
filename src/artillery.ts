@@ -14,6 +14,7 @@ import { safeBotDestination } from "./bot-aim";
 import { pathfind } from "./navigation";
 import type { Soldier, Team } from "./sim-types";
 import { idle, type Command } from "./command";
+import { mapTraits } from "./map-traits";
 import {
   ambientArtilleryExplosionProfile,
   boundaryArtilleryExplosionProfile,
@@ -21,7 +22,6 @@ import {
   type ExplosionProfile,
 } from "./destruction";
 import { artillerySector } from "./artillery-sectors";
-import { sightLimit } from "./night";
 import { cloudExposure } from "./gas";
 import { botWorkRules } from "./ai/scheduler";
 import { searchWork } from "./engine/nav/search";
@@ -281,12 +281,22 @@ function advanceAmbient(g: Game) {
   const pick = ambientPick(g, state);
   if (pick) launchShell(g, pick.target, ++g.artillery.missionSequence, -1, pick.team, true);
 }
-export function teamHasHuman(g: Game, p: Soldier): boolean {
+export function teamHasHuman(g: Game, p: Pick<Soldier, "team">): boolean {
   return g.players.some((q) => q.team === p.team && g.humanPlayerIds.includes(q.id));
+}
+// Whether a side's bots may call the guns. Beside a player the strike is his
+// first: they take it only once it has lain ready and unused for `idle`, and
+// never while he has his glasses or the map up (Command.observing, planning).
+export const botCallRules = { idle: 45 * 30 };
+export function botsMayCall(g: Game, team: Team): boolean {
+  const players = g.players.filter((q) => q.team === team && g.humanPlayerIds.includes(q.id));
+  if (!players.length) return true;
+  if (mapTraits(g.map).practice || mapTraits(g.map).testRange || g.tick < g.artillery.readyAt[team] + botCallRules.idle) return false;
+  return !players.some((q) => q.command.observing || q.command.planning);
 }
 export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?: boolean }): string | null {
   if (!g.artillery.enabled || g.phase !== "playing") return "Artillery unavailable";
-  if (teamHasHuman(g, p) && !g.humanPlayerIds.includes(p.id)) return "Artillery is reserved for your team's human player";
+  if (!g.humanPlayerIds.includes(p.id) && !botsMayCall(g, p.team)) return "Artillery is the player's to call";
   if (target.area && !g.humanPlayerIds.includes(p.id)) return "Only players can use the map";
   if (p.hp <= 0) return "Wait until you are back";
   if (!target.area && (p.mantle || p.hop || p.fall)) return "Stand still to aim";
@@ -531,48 +541,6 @@ export function perceivedArtillery(g: Game, p: Vec, team?: Team): { id: number; 
   if (shell) return { id: shell.mission, at: shell, endsAt: g.tick + 90 };
   const report = (g.artillery.reports ?? []).find((r) => g.tick - r.tick < 60 && dist(p, r.at) < 24 && !(own && r.barrage));
   if (report) return { id: report.mission, at: report.at, endsAt: report.tick + 90 };
-}
-export function botArtilleryTarget(g: Game, p: Soldier): Vec | null {
-  if (!g.artillery.enabled || g.tick < g.artillery.readyAt[p.team] || g.tick % 30 !== p.id % 30 || teamHasHuman(g, p)) return null;
-  const reach = artilleryReach(g, p, {});
-  // An enemy tank in reach is worth a fire mission on its own.
-  const armour = g.tanks?.list.find(
-    (t) =>
-      t.team !== p.team &&
-      t.state !== "wreck" &&
-      dist(p, t) >= 35 &&
-      dist(p, t) <= reach &&
-      dist(p, t) < sightLimit(g, t) &&
-      !artilleryTargetReason(g, p, t),
-  );
-  if (armour) return { x: armour.x, z: armour.z };
-  // A spotter 35 m off and more can't pick out men lying flat: he calls fire
-  // on those he can see standing or crouched (src/bot-contact.ts puts
-  // halted soldiers down).
-  // An enemy observer at work on a post is seen by his glinting glasses,
-  // even lying flat, and is called on before anyone else.
-  const watching = (q: Soldier) => !!q.command.observing && !!observerPost(g, q);
-  const targets = g.players.filter(
-    (q) =>
-      q.hp > 0 &&
-      q.tank === undefined &&
-      q.team !== p.team &&
-      (!q.prone || watching(q)) &&
-      g.tick >= q.protectedUntil &&
-      dist(p, q) >= 35 &&
-      dist(p, q) <= reach,
-  );
-  targets.sort(
-    (a, b) =>
-      Number(watching(b)) - Number(watching(a)) ||
-      g.players.filter((q) => q.hp > 0 && !q.prone && q.team !== p.team && dist(q, b) < 10).length -
-        g.players.filter((q) => q.hp > 0 && !q.prone && q.team !== p.team && dist(q, a) < 10).length ||
-      dist(p, a) - dist(p, b),
-  );
-  // At night a spotter must be able to see what it calls fire onto: lit by a
-  // flare or a fire, or close. Darkness hides the rest (src/night.ts).
-  const target = targets.find((target) => dist(p, target) < sightLimit(g, target) && !artilleryTargetReason(g, p, target));
-  return target ? { x: target.x, z: target.z } : null;
 }
 // Planning a way out of a barrage. Every soldier under a fire mission hears
 // it in the same tick, and each tried up to eight routes at once: on

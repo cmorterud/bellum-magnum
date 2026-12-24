@@ -151,6 +151,10 @@ export interface AiHooks {
   // can) and how near it own men must not stand.
   fireMissionRefused(p: AiSoldier, at: Vec): string | null;
   readonly fireMissionDanger: number;
+  // Whether a man standing at `at` is in plain sight from a point, and whether
+  // a strongpoint (a pillbox) stands within `radius` of it.
+  inSight(from: Vec, at: Vec): boolean;
+  strongpoint(at: Vec, radius: number): boolean;
 }
 
 // The world the AI plays in.

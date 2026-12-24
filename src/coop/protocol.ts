@@ -121,7 +121,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 72: Gallipoli's attack in five phases.
 // 75: the artillery revamp: calls reach 150 m on the map, shells fall inside a
 // FireMission's `radius`, and shrapnel, ranging rounds and fire plans are gone.
-export const coopProtocol = 75;
+// 76: Command.planning, so that a side's bots leave the guns to a player with the map open.
+export const coopProtocol = 76;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -877,6 +878,7 @@ const booleanKeys = [
   "prone",
   "firstPerson",
   "observing",
+  "planning",
   "interact",
   "deployGun",
   "packGun",
