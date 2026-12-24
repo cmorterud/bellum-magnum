@@ -14,6 +14,7 @@ it("finds the CameraFrame hooks the resolved-depth pass overrides", () => {
     "sanitizeOptions",
     "setupTaaPass",
     "setupVolumetricFogPass",
+    "setupBloomPass",
     "frameUpdate",
     "reset",
   ])
