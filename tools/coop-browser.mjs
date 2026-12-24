@@ -169,6 +169,10 @@ async function openBrowser(port, player, url, lag) {
 }
 
 const state = (browser) => browser.evaluate("window.sectorCoopReview()");
+// A player by the name in his own service record (src/soldier-name.ts): "J. Hartley".
+const ownName = /\p{Lu}\. \p{L}+/u;
+// How many players the corner lists after "You 40 ms", each with a latency or "offline".
+const othersIn = (line) => (line ? line.split(" · ").length - 1 : 0);
 const text = (browser, selector) => browser.evaluate(`document.querySelector(${JSON.stringify(selector + ":not([hidden])")})?.textContent`);
 const key = (browser, code, type = "keydown") =>
   browser.evaluate(`dispatchEvent(new KeyboardEvent(${JSON.stringify(type)}, { code: ${JSON.stringify(code)}, bubbles: true }))`);
@@ -355,8 +359,8 @@ try {
     return (
       host?.seat === 0 &&
       guest?.seat === 1 &&
-      (await text(first, "#coop-teammate"))?.includes("Teammate") &&
-      (await text(second, "#coop-teammate"))?.includes("Teammate") && [host, guest]
+      ownName.test(await text(first, "#coop-teammate")) &&
+      ownName.test(await text(second, "#coop-teammate")) && [host, guest]
     );
   });
   assert.equal(starting[0].players[1].loadout, "marksman");
@@ -370,8 +374,8 @@ try {
     "both players' latency in the corner",
     async () => {
       const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
-      const value = (line, who) => Number(line?.match(new RegExp(who + " (\\d+) ms"))?.[1]);
-      const result = { host: value(host, "You"), guestSeenByHost: value(host, "Teammate"), guest: value(guest, "You") };
+      const value = (line, who) => Number(line?.match(new RegExp(who + " (\\d+) ms", "u"))?.[1]);
+      const result = { host: value(host, "You"), guestSeenByHost: value(host, ownName.source), guest: value(guest, "You") };
       return Object.values(result).every(Number.isFinite) && result;
     },
     10_000,
@@ -509,7 +513,7 @@ try {
       await Promise.all([first, second].map((browser) => browser.evaluate("window.mostGesture = undefined")));
     }
   }
-  assert.equal(await text(second, "#coop-salute"), "Teammate · Hold the line!");
+  assert.match(await text(second, "#coop-salute"), new RegExp(`${ownName.source} · Hold the line!`, "u"));
   await waitFor(
     "each callout to play once in both seats",
     async () => (await state(first)).coopVoicesPlayed === calls && (await state(second)).coopVoicesPlayed === calls,
@@ -530,7 +534,7 @@ try {
   await second.evaluate('window.reviewSocket.close(4000, "Playtest interruption")');
   await waitFor(
     "a disconnected teammate notice",
-    async () => (await text(first, "#coop-connection"))?.includes("Teammate disconnected"),
+    async () => (await text(first, "#coop-connection"))?.match(new RegExp(`${ownName.source} disconnected`, "u")),
     5_000,
   );
   const resumed = await waitFor(
@@ -814,14 +818,7 @@ try {
       async () => {
         const view = await state(third);
         const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
-        return (
-          view?.seat === 2 &&
-          view.round === 2 &&
-          view.phase === "playing" &&
-          host?.includes("Player 3") &&
-          guest?.includes("Player 3") &&
-          view
-        );
+        return view?.seat === 2 && view.round === 2 && view.phase === "playing" && othersIn(host) === 2 && othersIn(guest) === 2 && view;
       },
       60_000,
     );
@@ -832,11 +829,7 @@ try {
       async () => {
         const views = await Promise.all([state(first), state(second), state(third), state(fourth)]);
         const lines = await Promise.all([first, second, third, fourth].map((b) => text(b, "#coop-ping span")));
-        return (
-          views[3]?.seat === 3 &&
-          views.every((view) => view?.round === 2) &&
-          lines.every((line) => (line?.match(/Player \d/g) ?? []).length === 3)
-        );
+        return views[3]?.seat === 3 && views.every((view) => view?.round === 2) && lines.every((line) => othersIn(line) === 3);
       },
       60_000,
     );
@@ -861,7 +854,7 @@ try {
       "the third seat emptied on the others' screens",
       async () => {
         const [host, last] = await Promise.all([text(first, "#coop-ping span"), text(fourth, "#coop-ping span")]);
-        return host?.includes("Player 4") && !host.includes("Player 3") && last?.includes("Player 1") && !last.includes("Player 3");
+        return othersIn(host) === 2 && othersIn(last) === 2;
       },
       20_000,
     );

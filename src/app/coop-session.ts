@@ -31,7 +31,7 @@ import {
   type MusterView,
 } from "../coop/muster";
 import type { NetProfileRecorder } from "../coop/net-profile";
-import { voteLine } from "../coop/fair-play";
+import { seatName, voteLine } from "../coop/fair-play";
 import { inputNames, padVoteKeys } from "../input-names";
 import { rememberRemovedFrom } from "../coop/squads";
 import type { CoopVoices } from "../coop/salute";
@@ -152,8 +152,11 @@ export function joinCoop(host: CoopSessionHost) {
       },
       state: ({ state: snapshot, local, events, connected, pings, history, idle, vote, honours }, newRound) => {
         coopState.vote = snapshot.phase === "playing" ? vote : undefined;
+        // From the snapshot: the first one comes before this page has a game.
+        const nameOf = (id: number) => snapshot.players.find((p) => p.id === id)?.name;
         host.coopHud?.vote(
-          coopState.vote && voteLine(coopState.vote, `Player ${coopState.vote.target + 1}`, inputNames.pad && padVoteKeys),
+          coopState.vote &&
+            voteLine(coopState.vote, seatName(coopState.vote.target, nameOf(coopState.vote.target)), inputNames.pad && padVoteKeys),
         );
         host.coopRoomSetup = snapshot.setup;
         host.coopRoomTeamSize = snapshot.teamSize;
@@ -169,7 +172,7 @@ export function joinCoop(host: CoopSessionHost) {
         }
         coopState.connected = connected;
         coopState.salutes = snapshot.salutes;
-        const away = mates(client.seat!, coopState.humans, connected, coopState.pings).find((m) => !m.connected);
+        const away = mates(client.seat!, coopState.humans, connected, coopState.pings, nameOf).find((m) => !m.connected);
         host.coopHud?.status(
           performance.now() < coopState.noticeUntil
             ? coopState.notice

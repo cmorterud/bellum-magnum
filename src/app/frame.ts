@@ -641,7 +641,7 @@ function runFrame(now: number) {
       const player = game.localPlayer;
       // In a split squad the friends on the other side are enemies: no markers.
       // Teammates on your side; in a public battle, your squad (src/player-squads.ts).
-      const others = mates(player.id, coopState.humans, coopState.connected, coopState.pings).filter(
+      const others = mates(player.id, coopState.humans, coopState.connected, coopState.pings, (seat) => game.players[seat]?.name).filter(
         (m) => game.players[m.seat]?.team === player.team && (!battleMode || playerSquad(m.seat) === playerSquad(player.id)),
       );
       const playing = !paused && !held("scoreboard") && !tacticalMap.open && player.hp > 0;

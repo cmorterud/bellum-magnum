@@ -2,6 +2,7 @@ import { holdOffered } from "../hold-offered";
 import { holdSides } from "../hold-sides";
 import { mapCards, type OfferedCard, type OfferedMapId } from "../maps/cards";
 import { workKinds, type WorkKind } from "../hold-works";
+import { isNameSeed } from "../name-seed";
 import { readVeterans } from "../section-veterans";
 import {
   applyPatch,
@@ -136,7 +137,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 83: Fort Vaux on three levels: its lamps that go out (Snapshot.lampsOut), sandbag
 // walls (Snapshot.barricades, Soldier.bagging) and attack and defend.
 // 84: Mons is a city: every house, street, flag and spawn of the map has moved.
-export const coopProtocol = 84;
+// 85: a player's own name: Command.nameSeed, and Soldier.name on a person.
+export const coopProtocol = 85;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -1055,6 +1057,10 @@ export function readClientMessage(
     const veterans = readVeterans(source.veterans);
     if (!veterans) return;
     command.veterans = veterans;
+  }
+  if (source.nameSeed !== undefined) {
+    if (!isNameSeed(source.nameSeed)) return;
+    command.nameSeed = source.nameSeed;
   }
   if (source.gasMask !== undefined) {
     if (typeof source.gasMask !== "boolean") return;

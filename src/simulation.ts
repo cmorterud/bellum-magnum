@@ -55,6 +55,7 @@ import { updateDash } from "./dash";
 import { smokeRules, type SmokeCloud } from "./smoke";
 import type { Burst } from "./night";
 import { advanceSections, callVeterans, giveOrder } from "./section";
+import { takeName } from "./soldier-name";
 import type { Section } from "./section-roster";
 import type { Strafe } from "./strafe-path";
 import { advanceMine, createMine, type MineState } from "./mine";
@@ -1015,6 +1016,7 @@ export class Game {
       if (c.valour) spendValour(this, p, c.valour);
       if (c.build && playerControlled) build(this, p, c.build);
       if (c.veterans) callVeterans(this, p, c.veterans);
+      if (c.nameSeed !== undefined && playerControlled) takeName(this, p, c.nameSeed);
       if (c.order) giveOrder(this, p);
       if (c.kick) startKick(this, p);
       if (c.melee && !p.meleeHeld) startMelee(this, p, c);

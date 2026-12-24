@@ -50,6 +50,8 @@ export interface Command {
   kick?: boolean;
   /** The men who lived through his last battle (src/section-veterans.ts), until his section forms. */
   veterans?: Veteran[];
+  /** The number behind his own name (src/soldier-name.ts), until the room has it. */
+  nameSeed?: number;
   // Hold the Line: put this up here (src/hold-works.ts), and call for the next wave early.
   build?: import("./hold-works").WorkOrder;
   callWave?: boolean;
@@ -102,6 +104,7 @@ export const idle = (): Command => ({
   order: undefined,
   kick: undefined,
   veterans: undefined,
+  nameSeed: undefined,
   build: undefined,
   callWave: undefined,
   deploy: undefined,
@@ -133,6 +136,7 @@ export function foldCommands(older: Command, newer: Command): Command {
   const command: Command = { ...newer };
   for (const key of pressKeys) if (older[key]) command[key] = true;
   command.equip = newer.equip ?? older.equip;
+  command.nameSeed = newer.nameSeed ?? older.nameSeed;
   for (const key of orderKeys) if (!command[key] && older[key]) Object.assign(command, { [key]: older[key] });
   if (older.gasMask) command.gasMask = true;
   if (!command.shell && older.shell) command.shell = older.shell;

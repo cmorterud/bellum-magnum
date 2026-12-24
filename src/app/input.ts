@@ -49,7 +49,8 @@ import {
   audio,
 } from "./battle-state";
 import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
-import { veterans } from "./soldier";
+import { ownName, veterans } from "./soldier";
+import { nameOnly } from "../soldier-name";
 import { chosenLoadout } from "./kit-choice";
 import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, pickGlassesCall, glassesCall } from "./glasses";
 import { inScope } from "./scope";
@@ -126,6 +127,9 @@ export function command(): Command {
   c.order = buttons.order && !tacticalMap.open;
   // His men from the last battle fall in with this one's section (src/section-veterans.ts).
   if (veterans.length && !training && !game.sections[game.localPlayerId]) c.veterans = veterans;
+  // Online, his own name, until the room has written it on his soldier.
+  const seed = coopMode && !game.localPlayer.name ? ownName() : undefined;
+  if (seed !== undefined) c.nameSeed = nameOnly(seed);
   c.kick = buttons.kick && !tacticalMap.open;
   buttons.melee = buttons.whistle = buttons.order = buttons.kick = false;
   buttons.reload = false;

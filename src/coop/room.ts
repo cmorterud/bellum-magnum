@@ -227,7 +227,11 @@ export class CoopRoom {
   join(seat: Seat, kit: Loadout) {
     const ids = this.game.humanPlayerIds,
       p = this.game.players[seat];
-    if (!ids.includes(seat)) ids.push(seat);
+    if (!ids.includes(seat)) {
+      ids.push(seat);
+      // The bot's name goes; the newcomer's own comes with his first inputs.
+      p.name = undefined;
+    }
     // A newcomer's inputs count from one again.
     this.inputs[seat] = inputState(this.stepTicks);
     this.rallies[seat] = null;
@@ -243,7 +247,10 @@ export class CoopRoom {
   leave(seat: Seat) {
     const ids = this.game.humanPlayerIds,
       at = ids.indexOf(seat);
-    if (at >= 0) ids.splice(at, 1);
+    if (at >= 0) {
+      ids.splice(at, 1);
+      this.game.players[seat].name = undefined;
+    }
     this.clearInput(seat);
     this.rallies[seat] = null;
   }

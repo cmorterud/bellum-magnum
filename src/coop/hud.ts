@@ -18,17 +18,18 @@ const ms = (value: number | null | undefined) => (value == null ? "–" : `${Mat
 export const teammateTankRoof = 3.4;
 // Another player in the room, as this screen names them.
 export type Mate = { seat: number; name: string; ping: number | null; connected: boolean };
-/** The other seated players: "Teammate" when there is one, else "Player 3" and so on. */
+/** The other seated players by name; until one is known, "Teammate" when there is one, else "Player 3" and so on. */
 export function mates(
   localSeat: number,
   humans: readonly number[],
   connected: readonly boolean[],
   pings: readonly (number | null)[],
+  names: (seat: number) => string | undefined = () => undefined,
 ): Mate[] {
   const others = humans.filter((seat) => seat !== localSeat);
   return others.map((seat) => ({
     seat,
-    name: others.length === 1 ? "Teammate" : `Player ${seat + 1}`,
+    name: names(seat) ?? (others.length === 1 ? "Teammate" : `Player ${seat + 1}`),
     ping: pings[seat] ?? null,
     connected: !!connected[seat],
   }));
