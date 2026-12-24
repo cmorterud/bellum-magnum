@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { artilleryRules, requestArtillery } from "./artillery";
-import { ArtilleryReadyWatch, artilleryPromptRules, artilleryReadiness, readyBanner, strikeBanner } from "./artillery-prompt";
+import { ArtilleryReadyWatch, artilleryPromptRules, artilleryReadiness, dangerBanner, readyBanner, strikeBanner } from "./artillery-prompt";
 import { groundHeight, testYard, type MapDefinition } from "./map";
 
 const open: MapDefinition = {
@@ -96,6 +96,30 @@ describe("artillery prompt", () => {
     expect(strikeBanner(g, g.players[0])).toMatchObject({ tone: "ally", title: "TEAMMATE CALLED ARTILLERY" });
   });
   it("names the key", () => {
-    expect(readyBanner("N").detail).toBe("PRESS N, THEN AIM");
+    expect(readyBanner("Q").detail).toBe("PRESS Q, AIM, CLICK");
+  });
+  it("tells a man under an enemy strike to get down once its first shell lands, and where it fell", () => {
+    const g = scene(open, undefined, true),
+      p = g.players[0],
+      enemy = g.players.find((q) => q.team === "red")!;
+    g.tick = artilleryRules.initialDelay;
+    Object.assign(enemy, { x: 25, z: 0, y: groundHeight(25, 0, g.map), protectedUntil: 0 });
+    expect(requestArtillery(g, enemy, { x: p.x, z: p.z })).toBe(true);
+    // Nobody is told of a strike that has only been called.
+    expect(dangerBanner(g, p, "X")).toBeNull();
+    const m = g.artillery.missions[0];
+    g.tick = m.firstImpactAt;
+    p.yaw = 0;
+    const first = m.impacts[0];
+    expect(dangerBanner(g, p, "X")).toMatchObject({ tone: "danger", title: "SHELLS · GET DOWN", detail: "X TO LIE FLAT, OR RUN" });
+    expect(dangerBanner(g, p, "X")!.bearing).toBeCloseTo(Math.atan2(first.x - p.x, p.z - first.z));
+    p.prone = true;
+    expect(dangerBanner(g, p, "X")!.detail).toBe("STAY FLAT");
+    p.x = m.target.x - m.dangerRadius - 1;
+    expect(dangerBanner(g, p, "X")).toBeNull();
+    // His own side's shells do him no harm.
+    p.x = m.target.x;
+    m.team = "blue";
+    expect(dangerBanner(g, p, "X")).toBeNull();
   });
 });

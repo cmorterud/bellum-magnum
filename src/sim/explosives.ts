@@ -15,7 +15,7 @@ import { stanceDrop, hitCentres } from "../crouch";
 import { smokeRules, type SmokeCloud } from "../smoke";
 import { burstRadius } from "../night";
 import { groundHeight } from "../map";
-import { deformExplosion, grenadeExplosionProfile, type ExplosionProfile } from "../destruction";
+import { deformExplosion, grenadeExplosionProfile, proneShare, type ExplosionProfile } from "../destruction";
 import { flagOccupant } from "../domination";
 import { clamp, type V3 } from "../engine/vec";
 import type { Grenade, Soldier, Team } from "../sim-types";
@@ -285,7 +285,12 @@ export function explode(g: Game, at: V3, actor: number, team: Team | null, profi
       if (artillery) g.artilleryAudit.damagePrevented += rawDamage;
       continue;
     }
-    const damage = Math.ceil(profile.damage * (1 - distance / profile.radius) * (profile.partialCover ? exposed / probes.length : 1));
+    const damage = Math.ceil(
+      profile.damage *
+        (1 - distance / profile.radius) *
+        (profile.partialCover ? exposed / probes.length : 1) *
+        (p.prone ? proneShare(profile, distance) : 1),
+    );
     const capturing = g.scoring === "domination" && g.sectors.some((s) => s.owner !== p.team && flagOccupant(g, p, s));
     hits.push({ target: p.id, damage });
     const hpBefore = p.hp;

@@ -41,6 +41,9 @@ export interface ExplosionProfile {
   // A deep bite into a trench wall brings the bank down as a mound (D3 PR 2).
   slump?: boolean;
   craterVariation?: number;
+  // A man lying flat takes this share of the damage, once the burst is well
+  // clear of him (proneShare in this file).
+  prone?: number;
   // Hurts the firer's own side too (trench mortar bombs).
   friendlyFire?: boolean;
   // What the casualty report names the blast, when not the profile's default.
@@ -75,7 +78,12 @@ export const artilleryExplosionProfile: ExplosionProfile = {
   bankDepth: 1.6 * artilleryScale,
   slump: true,
   craterVariation: 0.18,
+  prone: 0.45,
 };
+// Lying flat is no help against a shell that lands on him: all of the damage
+// within 2.5 m, easing to the profile's share at 4.5 m.
+export const proneShare = (profile: Pick<ExplosionProfile, "prone">, distance: number) =>
+  1 - (1 - (profile.prone ?? 1)) * Math.max(0, Math.min(1, (distance - 2.5) / 2));
 // Polish D3 PR 2: when a shell cuts at least `minSamples` quarter-metre cells
 // out of a trench wall, the earth it loosened slumps into the trench as a
 // mound up to `height` above the floor and `radius` round, centred `out` from the cut
@@ -87,7 +95,11 @@ export const slumpRules = { minSamples: 20, height: 0.8, radius: 1.6, out: 0.7, 
 export const boundaryArtilleryExplosionProfile: ExplosionProfile = {
   ...artilleryExplosionProfile,
   kind: "artillery-boundary",
+  prone: 1,
 };
+// A shell from a called strike: it wounds more than it kills (Cody 2026-12-24),
+// but digs and breaks cover like any other.
+export const calledShellProfile: ExplosionProfile = { ...artilleryExplosionProfile, damage: 150 };
 // Zero hour's bombardment and creeping barrage: a field gun's shell.
 export const barrageExplosionProfile: ExplosionProfile = {
   ...artilleryExplosionProfile,

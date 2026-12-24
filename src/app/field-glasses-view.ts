@@ -1,30 +1,36 @@
 // The picture through field glasses (src/field-glasses.ts), drawn every frame:
 // - the two round fields of a binocular, closing in as the glasses come up;
-// - a period mil scale across the middle and a range ladder below it, so a
-//   burst can be read off against the mark;
-// - the observer's slip along the bottom: what is called, the range and
-//   sector under the cross, what each button does or why the battery can't,
-//   and where the last ranging round fell.
+// - the circle the call will cover, laid on the ground under the cross;
+// - along the bottom: what can be called, what a click does or why it can't.
 // Presentation only: the cross is the page's look, unchanged here.
 import { aimName, fireName } from "../input-names";
+/** A point of the circle on the screen: its foot, and the top of its post. */
+export interface RingPoint {
+  x: number;
+  y: number;
+  top: number;
+  /** In front of the camera. */
+  shown: boolean;
+}
 export interface GlassesFrame {
   /** 0 lowered to 1 at the eyes. */
   raise: number;
-  /** Vertical field of view, degrees (to space the mil scale). */
+  /** Vertical field of view, degrees. */
   fov: number;
-  /** "HE", "GAS" or "FLARE". */
-  kind: string;
-  /** Range in metres and sector under the cross, or null against the sky. */
+  /** What can be called here, with the key for each. */
+  calls: { key: string; name: string; chosen: boolean }[];
+  /** On a controller, the button that takes the next one. */
+  next?: string;
+  /** Range in metres under the cross, or null against the sky. */
   range: number | null;
-  sector?: string;
-  /** What the two buttons will do now, or why not. */
-  primary: { label: string; ready: boolean };
-  secondary?: { label: string; ready: boolean };
-  /** A line about the battery: reloading, rounds left, the last fall of shot. */
+  /** Why a click would not call now. */
+  refusal?: string;
+  /** What a click does. */
+  verb: string;
+  ring?: readonly RingPoint[];
   note?: string;
-  fall?: string;
-  /** Keys for cycling the shell kind and opening the map. */
-  keys: string;
+  /** The key for the map. */
+  map: string;
 }
 
 const ns = "http://www.w3.org/2000/svg";
@@ -34,6 +40,8 @@ export class FieldGlassesView {
   private readonly mask: SVGSVGElement;
   private readonly maskPath: SVGPathElement;
   private readonly scale: SVGSVGElement;
+  private readonly cross: SVGGElement;
+  private readonly ring: SVGPathElement;
   private readonly slip: HTMLElement;
   private readonly lines: HTMLElement[];
   private size = { w: 0, h: 0, fov: 0 };
@@ -51,6 +59,9 @@ export class FieldGlassesView {
     this.mask.append(this.maskPath);
     this.scale = document.createElementNS(ns, "svg");
     this.scale.setAttribute("class", "glasses-scale");
+    this.cross = document.createElementNS(ns, "g");
+    this.ring = document.createElementNS(ns, "path");
+    this.scale.append(this.ring, this.cross);
     this.slip = document.createElement("div");
     this.slip.className = "glasses-slip";
     this.lines = [0, 1, 2].map(() => {
@@ -79,24 +90,47 @@ export class FieldGlassesView {
     this.root.style.setProperty("--raise", f.raise.toFixed(3));
     this.mask.style.transform = `scale(${(1 + (1 - f.raise) * 0.8).toFixed(3)})`;
     this.scale.style.opacity = String(Math.max(0, (f.raise - 0.6) / 0.4));
-    const range = f.range === null ? "AIM AT THE GROUND" : `${Math.round(f.range)} m AWAY${f.sector ? ` · SQUARE ${f.sector}` : ""}`;
-    this.text(0, `<b>${f.kind}</b> · ${range}`);
-    const button = (key: string, b: { label: string; ready: boolean }) =>
-      `<span class="${b.ready ? "ready" : "refused"}">${key} ${b.label}</span>`;
+    this.drawRing(f);
+    this.text(
+      0,
+      f.calls
+        .map((c) => `<span class="choice${c.chosen ? " chosen" : ""}">${c.key ? `<kbd>${c.key}</kbd> ` : ""}${c.name}</span>`)
+        .join("") + (f.next ? `<span>${f.next} NEXT</span>` : ""),
+    );
     this.text(
       1,
-      [button(fireName(), f.primary), f.secondary ? button(aimName(), f.secondary) : "", `<span>${f.keys}</span>`]
-        .filter(Boolean)
-        .join(" · "),
+      f.refusal
+        ? `<span class="refused">${f.refusal}</span>`
+        : `<span class="ready">${fireName()} ${f.verb}</span>${f.range === null ? "" : ` · ${Math.round(f.range)} m AWAY`}`,
     );
-    this.text(2, [f.fall ? `LAST SHOT ${f.fall}` : "", f.note ?? ""].filter(Boolean).join(" · "));
+    this.text(2, `${aimName()} PUT AWAY · ${f.map} MAP${f.note ? ` · ${f.note}` : ""}`);
+  }
+
+  // The circle's outline and its posts, broken where it runs behind the camera.
+  private drawRing(f: GlassesFrame) {
+    let line = "",
+      posts = "",
+      open = false;
+    const points = f.ring ?? [];
+    for (let i = 0; i <= points.length && points.length; i++) {
+      const p = points[i % points.length];
+      if (!p.shown) {
+        open = false;
+        continue;
+      }
+      line += `${open ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+      open = true;
+      if (p.top !== p.y && i < points.length) posts += `M${p.x.toFixed(1)},${p.y.toFixed(1)}V${p.top.toFixed(1)}`;
+    }
+    this.ring.setAttribute("d", line + posts);
+    this.ring.setAttribute("class", f.refusal ? "call-ring refused" : "call-ring");
   }
 
   private text(i: number, html: string) {
     if (this.lines[i].innerHTML !== html) this.lines[i].innerHTML = html;
   }
 
-  // Two overlapping round fields on black, and the mil scale for this size.
+  // Two overlapping round fields on black, and the cross for this size.
   private layout(w: number, h: number, fov: number) {
     this.size = { w, h, fov };
     const r = Math.min(h * 0.47, w * 0.29),
@@ -118,26 +152,9 @@ export class FieldGlassesView {
         ? `M${cx},${cy - dy} A${r},${r} 0 1,0 ${cx},${cy + dy} A${r},${r} 0 1,0 ${cx},${cy - dy} Z`
         : `${circle(left)} ${circle(right)}`;
     this.maskPath.setAttribute("d", `M-${w},-${h} H${2 * w} V${2 * h} H-${w} Z ${union}`);
-    // A mil is a thousandth of the range: pixels per mil at this field of view.
-    const perMil = h / ((fov * Math.PI) / 180) / 1000;
-    const ink = 'stroke="#101411" stroke-opacity=".85" fill="none"';
-    const parts: string[] = [`<line x1="${cx - 60 * perMil}" y1="${cy}" x2="${cx + 60 * perMil}" y2="${cy}" ${ink} stroke-width="1.2"/>`];
-    for (let m = -60; m <= 60; m += 5) {
-      if (m === 0) continue;
-      const x = cx + m * perMil,
-        long = m % 10 === 0;
-      parts.push(`<line x1="${x}" y1="${cy - (long ? 9 : 5)}" x2="${x}" y2="${cy + (long ? 9 : 5)}" ${ink} stroke-width="1"/>`);
-      if (long && m % 20 === 0) parts.push(`<text x="${x}" y="${cy - 14}" text-anchor="middle" class="mil">${Math.abs(m)}</text>`);
-    }
-    // The cross: a short upright at the mark, open in the middle.
-    parts.push(`<line x1="${cx}" y1="${cy - 30 * perMil}" x2="${cx}" y2="${cy - 4}" ${ink} stroke-width="1.2"/>`);
-    parts.push(`<line x1="${cx}" y1="${cy + 4}" x2="${cx}" y2="${cy + 20 * perMil}" ${ink} stroke-width="1.2"/>`);
-    // The range ladder: steps below the line for reading a fall short or over.
-    for (let m = 5; m <= 20; m += 5) {
-      const y = cy + m * perMil,
-        half = (m % 10 === 0 ? 6 : 3) * perMil;
-      parts.push(`<line x1="${cx - half}" y1="${y}" x2="${cx + half}" y2="${y}" ${ink} stroke-width="1"/>`);
-    }
-    this.scale.innerHTML = parts.join("");
+    // The cross, open in the middle.
+    const arm = (dx: number, dy: number) =>
+      `<line x1="${cx + dx * 5}" y1="${cy + dy * 5}" x2="${cx + dx * 16}" y2="${cy + dy * 16}" stroke="#101411" stroke-opacity=".85" stroke-width="1.5"/>`;
+    this.cross.innerHTML = arm(1, 0) + arm(-1, 0) + arm(0, 1) + arm(0, -1);
   }
 }

@@ -1820,58 +1820,6 @@ export class BattleFxCore {
     this.sparks(at, this.count(10), 14, seed, 0.7, -0.6);
   }
 
-  // A field gun's shrapnel shell bursting over men (src/shell-kinds.ts): a
-  // hard flash, a tight white-grey ball of smoke that hangs, and the balls
-  // driven on down along the shell's line.
-  shrapnel(at: V3, dir: V3, seed: number) {
-    const r = (salt: number) => hash(seed, salt);
-    this.add("fire", {
-      x: at.x,
-      y: at.y,
-      z: at.z,
-      size: 2.8,
-      grow: 3.5,
-      life: 0.09,
-      frame: flashFrames.glow,
-      r: 1,
-      g: 0.95,
-      b: 0.82,
-      r2: 1,
-      g2: 0.55,
-      b2: 0.2,
-      fadeIn: 0.001,
-    });
-    for (let i = 0, n = this.count(8); i < n; i++) {
-      const a = r(i) * 6.28,
-        e = (r(20 + i) - 0.5) * 2,
-        v = 1.2 + r(40 + i) * 2.2;
-      this.add("smoke", {
-        x: at.x,
-        y: at.y,
-        z: at.z,
-        vx: Math.cos(a) * Math.cos(e) * v + dir.x * 2.5,
-        vy: Math.sin(e) * v + dir.y * 1.2,
-        vz: Math.sin(a) * Math.cos(e) * v + dir.z * 2.5,
-        size: 1.6,
-        grow: 5 + r(60 + i) * 3,
-        life: 10 + r(80 + i) * 6,
-        drag: 1.8,
-        wind: 1,
-        frame: i % 2 ? smokeFrames.dense : smokeFrames.puff[i % smokeFrames.puff.length],
-        roll: r(100 + i) * 6.28,
-        spin: (r(120 + i) - 0.5) * 0.1,
-        // Grey-white, a shade warmer and lighter than high explosive's smoke,
-        // so it still shows against an overcast sky.
-        r: i < 3 ? 0.42 : 0.62,
-        g: i < 3 ? 0.4 : 0.6,
-        b: i < 3 ? 0.37 : 0.56,
-        alpha: 0.95,
-        fadeIn: 0.01,
-      });
-    }
-    this.sparks(at, this.count(16), 30, seed, 0.45, -1.2, dir);
-  }
-
   // Earth thrown up by a close burst coming down round the man at `eye`
   // (src/earth-rain.ts): after the column has gone up, streaks of grit and
   // tumbling clods drop all round him, thickest on the burst's side, each
@@ -1992,70 +1940,6 @@ export class BattleFxCore {
         fadeIn: 0.25,
       });
     }
-  }
-
-  // A Very light fired straight up (src/fire-plans.ts SOS): a hissing red
-  // streak climbing some 40 m, then a red star that hangs and sinks slowly.
-  veryLight(at: V3, seed: number, colour: [number, number, number] = [1, 0.18, 0.1]) {
-    const r = (salt: number) => hash(seed, salt);
-    const [cr, cg, cb] = colour;
-    const climb = 2.2;
-    this.add("fire", {
-      x: at.x,
-      y: at.y + 1.6,
-      z: at.z,
-      vx: (r(1) - 0.5) * 1.2,
-      vy: 28,
-      vz: (r(2) - 0.5) * 1.2,
-      size: 0.35,
-      life: climb,
-      gravity: 3,
-      frame: flashFrames.glow,
-      stretch: 0.08,
-      width: 0.25,
-      r: cr,
-      g: cg + 0.4,
-      b: cb + 0.2,
-      fadeIn: 0.01,
-    });
-    // The star: lit at the top of its climb, it hangs ten seconds.
-    const top = { x: at.x, y: at.y + 1.6 + 28 * climb - 1.5 * climb * climb, z: at.z };
-    this.add("fire", {
-      ...top,
-      vy: 0.6,
-      size: 1.6,
-      grow: 0.6,
-      life: 10,
-      age: -climb,
-      gravity: 0.15,
-      drag: 1.2,
-      wind: 0.8,
-      frame: flashFrames.glow,
-      r: cr,
-      g: cg,
-      b: cb,
-      r2: cr * 0.6,
-      g2: cg * 0.3,
-      b2: cb * 0.3,
-      fadeIn: 0.05,
-    });
-    for (let i = 0; i < 6; i++)
-      this.add("fire", {
-        ...top,
-        vx: (r(10 + i) - 0.5) * 6,
-        vy: r(20 + i) * 3,
-        vz: (r(30 + i) - 0.5) * 6,
-        size: 0.3,
-        life: 1.4,
-        age: -climb,
-        gravity: 4,
-        drag: 1,
-        frame: flashFrames.glow,
-        r: cr,
-        g: cg + 0.3,
-        b: cb,
-        fadeIn: 0.01,
-      });
   }
 
   // A burning airship far off (src/zeppelin-raid.ts): great sheets of flame

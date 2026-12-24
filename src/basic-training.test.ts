@@ -142,9 +142,7 @@ describe("basic training", () => {
     );
     run(c, "toGuns");
     expect(b.glasses).toBe(true);
-    until("ranging", () => step({ observing: true }), 60);
-    step({ observing: true, artillery: { x: 8, z: -1, ranging: true } });
-    until("salvo", () => step({ observing: true }), 400);
+    until("salvo", () => step({ observing: true }), 60);
     step({ observing: true, artillery: { x: 8, z: -1 } });
     until("bandage", () => step({ observing: true }), 900);
     expect(g.artillery.readyAt.blue).toBe(Number.MAX_SAFE_INTEGER);

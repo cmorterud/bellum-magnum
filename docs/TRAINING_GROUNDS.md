@@ -14,7 +14,7 @@ One unbroken run of about seven minutes, led by Sergeant Hobbs. He walks the cam
 | Rifle range | Aim, drop three pop-up figures at 15, 25 and 35 m, reload, then a thirty-second mad minute with a grade |
 | Grenade bay | Land one grenade among three figures |
 | Bayonet lane | Charge a row of sacks with the whole section on the whistle |
-| The guns | Raise the field glasses, call one ranging round on a house, then fire for effect and watch it come down |
+| The guns | Raise the field glasses, put the circle on a house, click, and watch it come down |
 | Man down | Run to a wounded man on the road and bandage him |
 | Over the top | Mask on for a gas alarm, wait out the bombardment to zero hour, climb out with the section and take the flag from live enemies |
 

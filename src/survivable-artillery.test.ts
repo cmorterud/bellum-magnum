@@ -3,7 +3,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { testYard, groundHeight, blocked, walkSegment } from "./map";
-import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
+import { artilleryExplosionProfile, calledShellProfile, grenadeExplosionProfile } from "./destruction";
 import { requestArtillery, perceivedArtillery, evadeArtillery } from "./artillery";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
@@ -51,6 +51,20 @@ it("protects partially exposed bodies and crouched soldiers behind earth without
     craterRadius: 0,
   });
   expect(g.players[1].hp).toBe(20);
+});
+it("wounds more than it kills when called, and spares a man lying flat unless it lands on him", () => {
+  const at = (x: number, prone: boolean) => {
+    const g = scene();
+    g.players.push({ ...g.players[0], id: 1, x, team: "red", hp: 100, prone, crouched: false });
+    g.explode({ x: 0, y: 0.2, z: 0 }, 0, "blue", { ...calledShellProfile, structuralDamage: 0, craterRadius: 0 });
+    return 100 - g.players[1].hp;
+  };
+  expect(at(2, false)).toBe(100);
+  expect(at(5, false)).toBeLessThan(80);
+  expect(at(2, true)).toBe(100);
+  // ceil(150 x (1 - 5 / 9) x .45), against 66 standing.
+  expect(at(5, true)).toBe(30);
+  expect(at(5, true)).toBeLessThan(at(5, false) / 2);
 });
 it("lets actual trench earth shield the floor and crouched step while exposed heads take damage", () => {
   const g = new Game(new WorldCollision(trenchMap), false, 5000, 12345, undefined, { wounds: false, map: trenchMap });

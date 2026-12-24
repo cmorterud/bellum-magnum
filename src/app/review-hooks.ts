@@ -468,10 +468,9 @@ export function installReviewHooks(host: ReviewHost) {
           return { laid: !!change, pieces: change?.shapes?.length ?? 0 };
         },
         // Field glasses (src/field-glasses.ts): stand at a point looking
-        // along heading/tilt with the glasses up and, optionally, send a
-        // ranging round or fire for effect onto the ground under the cross,
-        // then let `ticks` pass.
-        glasses: (x: number, z: number, heading: number, tilt: number, call?: "ranging" | "effect" | "shrapnel" | "smoke", ticks = 0) => {
+        // along heading/tilt with the glasses up and, optionally, call shells
+        // or smoke onto the ground under the cross, then let `ticks` pass.
+        glasses: (x: number, z: number, heading: number, tilt: number, call?: "shell" | "smoke", ticks = 0) => {
           host.reviewManual = true;
           host.keys.clear();
           buttons.triggerDown = buttons.fire = buttons.aim = false;
@@ -501,10 +500,10 @@ export function installReviewHooks(host: ReviewHost) {
             requestArtillery(host.game, p, {
               x: mark.x,
               z: mark.z,
-              ...(call === "ranging" ? { ranging: true } : call === "shrapnel" || call === "smoke" ? { shell: call } : {}),
+              ...(call === "smoke" ? { shell: call } : {}),
             });
           if (ticks) host.advanceReview(ticks);
-          return { mark, called, spotting: host.game.artillery.spotting?.[p.team] ?? null };
+          return { mark, called };
         },
         // Shell shock (src/shell-shock.ts): a field shell bursts `distance`
         // metres in front of the player standing at a point; `ticks` pass.

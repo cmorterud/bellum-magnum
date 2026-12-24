@@ -13,6 +13,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Attack/defend: every flag of a phase must fall before the next phase opens. On Spring Offensive and Nimy each lane advances on its own instead (`src/offensive-lanes.ts`), so those two are not "two waves shooting at each other"; Ypres and Verdun keep that fight.
 - The match intro keeps its length and shows every objective.
 - Each side can call artillery once a minute, with one strike in the air at a time.
+- Artillery opens the way for infantry: it pins and wounds more than it kills. Calling is one circle and one click, every shell lands inside the circle shown, and the first shell is the warning. No test shots and no other shell types than shells, smoke and gas.
 - Capture-the-flag carriers hold the flag in both hands: no weapon and no tank. They may ride home in the patrol car.
 - All infantry-carried weapons share one muzzle velocity; pistols are slower.
 - Fun and immersion come before strict history. Don't tune bot matches to exact parity; avoid lopsided results.

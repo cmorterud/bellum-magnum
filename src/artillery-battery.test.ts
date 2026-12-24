@@ -118,7 +118,8 @@ it("fires every fire-mission shell from its own side's guns, arriving exactly wh
     expect(apexAt / Math.hypot(at.x - shot.muzzle.x, at.z - shot.muzzle.z)).toBeGreaterThan(0.5);
     const climb = Math.atan2(shot.v0.y, Math.hypot(shot.v0.x, shot.v0.z)),
       fall = Math.atan2(-v.y, Math.hypot(v.x, v.z));
-    expect(climb).toBeGreaterThan((40 * Math.PI) / 180);
+    // On three seconds' notice the guns fire a little flatter than at long range.
+    expect(climb).toBeGreaterThan((35 * Math.PI) / 180);
     expect(fall).toBeGreaterThan(climb);
     // The air slows it all the way: the speed along the range only ever falls.
     let last = Infinity;

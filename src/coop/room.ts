@@ -582,8 +582,6 @@ export function battleSnapshot(
   pose = (id: number) => soldierSnapshot(g.players[id], g.tick),
 ): Snapshot {
   const { readyAt, missions, shells, reports, boundary } = g.artillery;
-  const spotting = g.artillery.spotting ?? {},
-    plans = g.artillery.plans ?? [];
   return {
     setup: squad.setup,
     teamSize: g.teamSize,
@@ -621,7 +619,7 @@ export function battleSnapshot(
     // A tank's bot plans stay on the server, like a soldier's.
     tanks: { list: g.tanks.list.map(({ bot: _bot, ...tank }) => tank as Tank), shells: g.tanks.shells },
     sidecars: { list: g.sidecars.list },
-    artillery: { readyAt, missions, shells, reports, boundary, spotting, plans },
+    artillery: { readyAt, missions, shells, reports, boundary },
     world: g.map.destruction!.revision,
     humans: [...g.humanPlayerIds].sort((a, b) => a - b),
     salutes: squad.salutes,

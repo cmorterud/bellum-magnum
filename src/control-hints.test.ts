@@ -31,8 +31,8 @@ describe("control hints", () => {
   });
   it("leads with calling artillery while the battery is ready", () => {
     const hints = controlHints(settings, { kind: "foot", artillery: true, gas: true });
-    expect(bold(hints)).toEqual(["M GAS MASK", "N BINOCULARS", "Q ARTILLERY MAP"]);
-    expect(bold(controlHints(settings, { kind: "tank", artillery: true }))).toContain("Q CALL ARTILLERY");
+    expect(bold(hints)).toEqual(["M GAS MASK", "Q CALL ARTILLERY", "N MAP"]);
+    expect(bold(controlHints(settings, { kind: "tank", artillery: true }))).toContain("N CALL ARTILLERY");
   });
   it("shows a new player seven keys, and where the rest are", () => {
     expect(controlHints(settings).map((h) => h.text)).toEqual([

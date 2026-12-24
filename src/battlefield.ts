@@ -577,9 +577,7 @@ export class BattlefieldFeedback {
     // A gas shell lands with a dull plop, not a blast.
     if (e.type === "gasShellImpact" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 160)
       this.cue(g, "gasShell", e.at, 0.32, false, true, e.shell);
-    // A shrapnel shell's burst overhead is a hard crack, a smoke shell's a dull pop.
-    if (e.type === "shrapnelBurst" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 420)
-      this.cue(g, "fieldGun", e.at, 0.75, false, true, e.shell);
+    // A smoke shell's is a dull pop.
     if (e.type === "smokeShellImpact" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 160)
       this.cue(g, "gasShell", e.at, 0.32, false, true, e.shell);
     // A field gun's report: the battery's crack, close to.
