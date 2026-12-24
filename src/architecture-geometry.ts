@@ -2,6 +2,7 @@ import type { Box } from "./map";
 import type { SurfaceKind } from "./battlefield-look";
 import type { ArchitecturalTexture } from "./architecture-surfaces";
 import { holeChord } from "./wall-hole-shape";
+import { cityFeature, cityPalettes, cityPieces } from "./city-dressing";
 
 export type ArchitectureSurface = Exclude<SurfaceKind, "mud" | "bark"> | ArchitecturalTexture;
 type Point = [number, number, number];
@@ -13,7 +14,7 @@ export type ArchitecturePiece = {
   surface: ArchitectureSurface;
   rotation?: number;
   chipped?: boolean;
-  shape?: "bell" | "cylinder";
+  shape?: "bell" | "cylinder" | "cone";
   topSlope?: number;
 };
 export type ArchitectureMesh = {
@@ -72,6 +73,7 @@ export const architecturePalette = (id: string) =>
       },
       // Riveted girders of the railway bridge, painted iron grey.
       "iron-girder": { wall: "#3c403e", trim: "#2f3331", wood: "#2f3331", roof: "#3c403e", roofSurface: "slate", wallSurface: "iron" },
+      ...cityPalettes,
       "picardy-chalk": { wall: "#d8d2c1", trim: "#c4bba5", wood: "#5a4e3d", roof: "#8a6550", roofSurface: "tiles" },
     }) as Record<
       string,
@@ -157,6 +159,7 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
     if (Math.min(sx, sy, sz) <= 0) return;
     pieces.push({ name, at: [x, y - h / 2, z], size: [sx, sy, sz], tint, surface, rotation, chipped });
   };
+  if (cityFeature(a?.feature)) return cityPieces(b, p);
   if (!a && b.rubbleStyle) {
     // A house's rubble (src/kit-ruin.ts): its own brick, plaster and roof
     // tile in a lumpy heap that rises to the middle, inside the collision envelope.
@@ -603,7 +606,27 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
           for (let y = 0.16; y < h; y += 0.34)
             face("dressed corner stone", a.corner * (length / 2 - 0.15), y, side, 0.3, 0.29, 0.04, p.trim, "stone");
       }
-      if (a.facade && outside) {
+      if (a.facade?.arched) {
+        // The tall windows of a church or a hall, seen from both sides.
+        const bay = length / a.facade.bays,
+          wide = Math.min(1.5, bay * 0.42),
+          tall = h * 0.5,
+          foot = h * 0.22;
+        for (let i = 0; i < a.facade.bays; i++) {
+          const u = -length / 2 + (i + 0.5) * bay,
+            glass = outside ? "#2b3335" : "#c9cdbd";
+          for (const [grow, y, high] of [
+            [1, 0, tall],
+            [0.76, tall, wide * 0.32],
+            [0.4, tall + wide * 0.32, wide * 0.22],
+          ]) {
+            face("stone window surround", u, foot + y + high / 2, side, wide * grow + 0.36, high + 0.26, 0.05, p.trim, "stone");
+            face("tall window glass", u, foot + y + high / 2, side, wide * grow, high + 0.02, 0.075, glass, "iron");
+          }
+          face("window mullion", u, foot + tall / 2, side, 0.09, tall, 0.1, p.trim, "stone");
+          for (const t of [0.33, 0.66]) face("window transom", u, foot + tall * t, side, wide, 0.07, 0.1, p.trim, "stone");
+        }
+      } else if (a.facade && outside) {
         // Sash windows in brick reveals, stone sills, a brick arch over each,
         // and the street door with its fanlight; the back has plainer ones.
         const f = a.facade,
@@ -718,10 +741,12 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
     }
     if (a.feature === "clock")
       for (const side of [-1, 1]) {
-        face("clock stone surround", 0, h * 0.53, side, 0.95, 0.95, 0.07, p.trim, "stone");
-        face("clock face", 0, h * 0.53, side, 0.76, 0.76, 0.085, "#eee5ca", "plaster");
-        face("clock vertical hand", 0, h * 0.6, side, 0.035, 0.27, 0.095, "#394038", "iron");
-        face("clock horizontal hand", 0.12, h * 0.53, side, 0.28, 0.035, 0.095, "#394038", "iron");
+        // A tower's clock is read from the street.
+        const s = (alongX ? w : d) > 4 ? 2.4 : 1;
+        face("clock stone surround", 0, h * 0.53, side, 0.95 * s, 0.95 * s, 0.07, p.trim, "stone");
+        face("clock face", 0, h * 0.53, side, 0.76 * s, 0.76 * s, 0.085, "#eee5ca", "plaster");
+        face("clock vertical hand", 0, h * 0.53 + 0.13 * s, side, 0.035 * s, 0.27 * s, 0.095, "#394038", "iron");
+        face("clock horizontal hand", 0.12 * s, h * 0.53, side, 0.28 * s, 0.035 * s, 0.095, "#394038", "iron");
       }
     if (a.sign)
       for (const side of a.signBothSides ? [-1, 1] : [a.exterior ?? -1]) {
@@ -973,18 +998,18 @@ export function architectureGeometry(b: Box, stage: number): ArchitectureMesh[] 
         [-w, h, d],
       ],
       faces = boxFaces;
-    if (piece.shape === "bell" || piece.shape === "cylinder") {
-      const sides = 12;
+    if (piece.shape) {
+      const sides = piece.shape === "cone" ? 8 : 12;
       corners = Array.from({ length: sides * 2 }, (_, i) => {
         const angle = ((i % sides) / sides) * Math.PI * 2,
-          radius = i < sides || piece.shape === "cylinder" ? 1 : 0.45;
+          radius = i < sides || piece.shape === "cylinder" ? 1 : piece.shape === "cone" ? 0.01 : 0.45;
         return [Math.cos(angle) * w * radius, i < sides ? -h : h, Math.sin(angle) * d * radius];
       });
       corners.push([0, h, 0], [0, -h, 0]);
       faces = [];
       for (let i = 0; i < sides; i++) {
         const next = (i + 1) % sides;
-        faces.push([i + sides, next + sides, next, i], [24, next + sides, i + sides], [25, i, next]);
+        faces.push([i + sides, next + sides, next, i], [sides * 2, next + sides, i + sides], [sides * 2 + 1, i, next]);
       }
     }
     const pts = corners.map(([a, c, e], i) => {

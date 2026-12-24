@@ -94,7 +94,14 @@ export type Box = Vec & {
       | "bell"
       | "clock"
       | "barricade"
-      | "tricolour";
+      | "tricolour"
+      // A town's (src/city-dressing.ts).
+      | "spire"
+      | "bulbs"
+      | "tram"
+      | "carriage"
+      | "market-stall"
+      | "monument";
     // A steep slate mansard slope standing in for the top story's facade.
     mansard?: boolean;
     // Palette name when it differs from the building id (kit buildings).
@@ -103,7 +110,7 @@ export type Box = Vec & {
     openingWidth?: number;
     // A solid terrace front drawn with its windows and door (src/village-terraces.ts):
     // `bays` windows on each of `stories`, the door in bay `door` downstairs.
-    facade?: { stories: number; bays: number; door?: number; back?: boolean };
+    facade?: { stories: number; bays: number; door?: number; back?: boolean; arched?: boolean };
     // A piece of a house left as a ruin (src/kit-ruin.ts): drawn lived-in and
     // wrecked (wallpaper, clutter, plaster on the furniture). Looks only.
     ruin?: boolean;
@@ -394,6 +401,9 @@ export interface MapDefinition {
     kit?: KitRuntime;
   }[];
   streets?: { points: Vec[]; width: number }[];
+  // A town's paving, and the gravel yards and gardens cut out of it
+  // (src/village-outdoors.ts).
+  yards?: { x: number; z: number; w: number; d: number; surface: "paving" | "gravel" | "garden" }[];
   // Closed outline of the playable land. Ground beyond it is sea: authored
   // below the land and closed to movement, navigation and deployment.
   coast?: Vec[];

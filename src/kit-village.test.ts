@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { villageMap } from "./village-map";
+import { kitVillage as villageMap } from "./kit-village.fixture";
 import { bodyBlocked, groundHeight, supportHeight, walkSegment } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";

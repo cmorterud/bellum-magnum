@@ -115,7 +115,7 @@ it("moves toward cover under distant fire, then crouches behind real low cover w
   const g = scene(),
     p = g.players[1];
   p.x = -16;
-  p.z = 4;
+  p.z = 0;
   p.y = groundHeight(p.x, p.z, g.map);
   p.objective = 3;
   plan(g, p);
@@ -124,8 +124,8 @@ it("moves toward cover under distant fire, then crouches behind real low cover w
   expect(c.sprint).toBe(true);
   expect(c.fire).toBe(false);
   expect(c.aim).toBe(false);
-  // Probe points beside the authored low garden walls, not an invented cover flag.
-  const at = { x: -4.4, z: 28.75 };
+  // Probe points behind the sandbags at the swing bridge, not an invented cover flag.
+  const at = { x: 79.4, z: -3 };
   p.x = at.x;
   p.z = at.z;
   p.y = groundHeight(p.x, p.z, g.map);
@@ -139,7 +139,7 @@ it("moves toward cover under distant fire, then crouches behind real low cover w
 it("does not give hidden enemy positions to the cover planner", () => {
   const g = scene(),
     p = g.players[1],
-    at = { x: -4.4, z: 28.75 };
+    at = { x: 79.4, z: -3 };
   const initial = villageCover(g, p, at, true);
   for (const q of g.players.filter((q) => q.team !== p.team)) {
     q.x = at.x - 4;
@@ -160,14 +160,14 @@ it("reacts to suppression by replacing an exposed post with cover against a reme
     p = g.players[1];
   p.objective = 3;
   plan(g, p);
-  // Out on the Rue de Mons, looking down it at the enemy.
-  p.x = -12;
-  p.z = 4;
+  // Out on the main street, looking down it at the enemy.
+  p.x = 2;
+  p.z = 0;
   p.y = groundHeight(p.x, p.z, g.map);
-  p.villagePlan!.goal = { x: -11, z: 4 };
+  p.villagePlan!.goal = { x: 3, z: 0 };
   p.villagePlan!.cover = 0;
   p.suppression = 0.5;
-  p.awareness.observed = { x: 20, y: p.y + 1.65, z: 4 };
+  p.awareness.observed = { x: 14, y: p.y + 1.65, z: 0 };
   p.awareness.seenAt = g.tick;
   expect(blocked(p.villagePlan!.goal.x, p.villagePlan!.goal.z, 0.6, g.map)).toBe(false);
   expect(villageCover(g, p, p.villagePlan!.goal, true)).toBe(0);
@@ -195,18 +195,18 @@ it("passes approaching teammates on opposite world sides without steering throug
     a = g.players[1],
     b = g.players[2];
   for (const p of g.players) if (p !== a && p !== b) p.hp = 0;
-  a.x = -24;
-  a.z = 18;
+  a.x = 5;
+  a.z = 3;
   a.y = groundHeight(a.x, a.z, g.map);
   a.vx = 4;
-  b.x = -22.3;
-  b.z = 18;
+  b.x = 6.7;
+  b.z = 3;
   b.y = groundHeight(b.x, b.z, g.map);
   b.vx = -4;
   plan(g, a);
   plan(g, b);
-  a.villagePlan!.goal = { x: 20, z: 18 };
-  b.villagePlan!.goal = { x: -30, z: 18 };
+  a.villagePlan!.goal = { x: 20, z: 3 };
+  b.villagePlan!.goal = { x: -30, z: 3 };
   const ca = { ...idle(), x: 1 },
     cb = { ...idle(), x: -1 };
   villageSteering(g, a, ca, Infinity);

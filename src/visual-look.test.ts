@@ -4,7 +4,7 @@ import { AutoQuality, parseQuality, qualityProfiles } from "./graphics-quality";
 import { hexColor, lookFor, mapLooks, sunDirection } from "./map-look";
 import { cubeDirection, skyColor, skyCubemapFaces } from "./sky";
 import { insideBuilding, roomLight, shadeArchitecture } from "./room-light";
-import { villageMap } from "./village-map";
+import { kitVillage as villageMap } from "./kit-village.fixture";
 import { architectureGeometry } from "./architecture-geometry";
 
 it("parses quality choices and keeps Low free of post-processing", () => {

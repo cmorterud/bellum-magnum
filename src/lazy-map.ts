@@ -48,6 +48,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   navigationPoints: 0,
   buildings: 0,
   streets: 0,
+  yards: 0,
   coast: 0,
   canal: 0,
   playArea: 0,

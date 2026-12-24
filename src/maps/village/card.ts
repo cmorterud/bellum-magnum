@@ -3,10 +3,10 @@ import { villageTraits } from "./traits";
 
 export const village = {
   id: "village",
-  name: "Nimy, Mons 1914",
-  setting: "Nimy, Mons · August 1914",
+  name: "Mons 1914",
+  setting: "Mons, Belgium · August 1914",
   factions: "Britain · Imperial Germany",
-  description: "Storm the canal bridges, then fight through the town. Germany attacks down three lanes.",
+  description: "Storm the canal bridges, then fight through the city house by house. Germany attacks down three lanes.",
   size: 40,
   otherSize: 50,
   sizes: [12, 25, 40, 50],

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { WorldCollision } from "../collision-world";
 import { artilleryExplosionProfile } from "../destruction";
 import { Game } from "../simulation";
-import { villageMap } from "../village-map";
+import { kitVillage as villageMap } from "../kit-village.fixture";
 import { againstWall } from "./review-hooks";
 
 // The website's collapse clip (tools/readme-set-pieces.mjs) showed a house that never fell.

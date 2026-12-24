@@ -28,7 +28,7 @@ const endings: Record<string, (held: boolean) => Omit<BattleEnding, "honour">> =
         }
       : {
           title: "Withdrawal from the salient",
-          text: "The bridges are lost and the bugles sound the Retire. The Royal Fusiliers fall back through Nimy and the Mons streets, carrying their wounded. By nightfall the BEF is giving up the canal: the retreat from Mons has begun.",
+          text: "The bridges are lost and the bugles sound the Retire. The Royal Fusiliers fall back through the streets of Mons, carrying their wounded. By nightfall the BEF is giving up the canal: the retreat from Mons has begun.",
           call: "retire",
         },
   // 20 October 1917: L 49 came down almost whole in a field at Bourbonne-les-Bains.

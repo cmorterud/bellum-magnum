@@ -5,6 +5,6 @@ export const villageTraits: MapTraits = {
   front: true,
   coverPosts: true,
   country: "harvest-village",
-  landmark: { boxes: "village-church-tower", label: "NIMY CHURCH" },
+  landmark: { boxes: "village-church-tower", label: "THE CHURCH" },
   dressing: ["village-outdoors"],
 };
