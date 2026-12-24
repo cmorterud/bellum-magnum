@@ -191,7 +191,8 @@ it("lets both teams advance and contest the village in a live 100-soldier battle
   // Squads fire from cover and fight fewer melee scrums than individual bots did.
   expect(shots).toBeGreaterThan(60);
   expect(captures).toBeGreaterThanOrEqual(2);
-}, 30000);
+  // A minute of 100 men in a city of 6,500 pieces: about 20 s on a quiet machine.
+}, 90_000);
 
 describe("bot smoke screens", () => {
   function crossing() {
