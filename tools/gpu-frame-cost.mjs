@@ -171,7 +171,19 @@ try {
     if (/swiftshader|llvmpipe|software/i.test(info.renderer) && !software && !flag("--allow-software"))
       throw Error("Chrome has no graphics chip here");
     await page.evaluate(() => document.querySelector("#primary").click());
+    await page.evaluate(() => window.sectorProfile.start());
     await page.waitForTimeout(seconds * 1000);
+    // How fast this machine's graphics chip was meanwhile (src/engine/render/gpu-yardstick.ts):
+    // two runs whose times differ here were not on equal machines.
+    const fixed = await page.evaluate(() => {
+      const { columns, rows } = window.sectorProfile.stop();
+      return rows.map((r) => r[columns.indexOf("yardstickMs")]).filter((ms) => ms >= 0);
+    });
+    console.log(
+      fixed.length
+        ? `Fixed graphics test, ${fixed.length} times: ${Math.min(...fixed).toFixed(2)} to ${Math.max(...fixed).toFixed(2)} ms, median ${median(fixed).toFixed(2)}`
+        : "Fixed graphics test: not timed here",
+    );
     const heaviest = Number(option("--heaviest", 0));
     const held = { ...variants };
     if (heaviest) {
