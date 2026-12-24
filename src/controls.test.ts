@@ -136,7 +136,20 @@ it("keeps the mouse, sound cue and mix choices and drops values out of range", (
   const odd = loadControls({
     getItem: () => JSON.stringify({ lookSpeed: 50, battleVolume: -1, ambienceVolume: 7, musicVolume: 3, posterLook: 2 }),
   });
-  expect([odd.lookSpeed, odd.battleVolume, odd.ambienceVolume, odd.musicVolume, odd.posterLook]).toEqual([1, 1, 1, 0.7, 0.5]);
+  expect([odd.lookSpeed, odd.battleVolume, odd.ambienceVolume, odd.musicVolume, odd.posterLook]).toEqual([1, 1, 1, 0.1, 0.5]);
+});
+
+it("starts the music at 10%, also for a player whose saved settings hold the old 70% default", () => {
+  const load = (saved: object) => loadControls({ getItem: () => JSON.stringify(saved) }).musicVolume;
+  expect(freshControls().musicVolume).toBe(0.1);
+  expect(load({ musicVolume: 0.7, layout: 2 })).toBe(0.1);
+  expect(load({ musicVolume: 0.7 })).toBe(0.1);
+  // Levels the player chose stay, off among them, and so does 70% picked since.
+  expect(load({ musicVolume: 0.4, layout: 2 })).toBe(0.4);
+  expect(load({ musicVolume: 0, layout: 2 })).toBe(0);
+  let data = "";
+  saveControls({ ...freshControls(), musicVolume: 0.7 }, { setItem: (_, v) => (data = v) });
+  expect(loadControls({ getItem: () => data }).musicVolume).toBe(0.7);
 });
 
 it("raises the glasses with Q and opens the map with N, in layouts saved with the old keys too", () => {
