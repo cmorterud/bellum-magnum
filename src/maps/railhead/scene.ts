@@ -26,7 +26,6 @@ export const railheadScene: MapScene = {
     fragments(0.04),
   ],
   briefing: () => ({
-    story:
-      "Bapaume, March 1918. Britain and Imperial Germany fight over a walled railway goods yard, 44 meters across. The yard is still at work: when an engine whistles its wagons are about to move, so keep off the rails. Hold the gates at either end, your own siding and the flag that rides the shell trolley. You come back at whichever corner of your end is furthest from the enemy.",
+    story: "A train yard, March 1918. When an engine whistles, get off the rails. One flag rides on a wagon.",
   }),
 };

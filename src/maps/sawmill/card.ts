@@ -6,8 +6,7 @@ export const sawmill = {
   name: "Sawmill Valley",
   setting: "Vosges · 1915",
   factions: "France · Imperial Germany",
-  description:
-    "A small mountain valley for capture the flag: one flag in each blockhouse, a ruined sawmill in the middle, and three ways home: the car, the sunken lane, or a sledge down the timber slide. Eight a side.",
+  description: "Steal the enemy flag from their blockhouse. Drive it home, sneak it home, or slide it home.",
   size: 8,
   sizes: [8, 12, 16],
   modes: ["ctf"],

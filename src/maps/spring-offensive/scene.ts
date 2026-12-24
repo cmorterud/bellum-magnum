@@ -32,11 +32,8 @@ export const springOffensiveScene: MapScene = {
     fragments(0.04),
   ],
   skyline: "basilica",
-  briefing: (flags) => ({
-    story: "21 March 1918. Imperial Germany comes out of the morning fog against Britain's defence in depth.",
+  briefing: () => ({
+    story: "France, 21 March 1918. German soldiers come out of the fog. The British hold the trenches.",
     attacker: "Germany",
-    attack:
-      "Germany storms the forward zone's redoubts (the chalk quarry, the Hill Redoubt and the sunken lane), then the battle zone (the brickworks, the ruined village and the windmill crossroads), then the rear zone behind the switch line (the keep, brigade HQ and the railhead).",
-    hold: `${flags} flags across the whole depth of the field: Britain's rear zone (the keep, brigade HQ and the railhead), the battle zone (the brickworks, the ruined village and the windmill crossroads) and the forward redoubts in front of the German jump-off trench (the chalk quarry, the Hill Redoubt and the sunken lane).`,
   }),
 };
