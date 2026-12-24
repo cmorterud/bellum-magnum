@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { giveBack } from "../engine/render/give-back";
 import { followFlood } from "../flood-render";
 import { isAidPost } from "../hold-works";
 import { isPlate } from "../loophole-plate";
@@ -155,7 +156,10 @@ function takeWorkedGround(self: Renderer, worker: GroundWorker, budgetMs: number
     // A mesh the page still had waiting shows older ground.
     self.visualWork.delete(`terrain:${key}`);
     self.terrainPatches.get(key)!.data = undefined;
-    groundBlocks(self).set(key, { ...patch, positions: patch.drawn });
+    groundBlocks(self).set(key, { ...patch, positions: patch.drawn }, true);
+    // The collider took copies.
+    giveBack(patch.positions);
+    giveBack(patch.indices);
   }
   for (const queue of [self.terrainWork, worker.repaint]) {
     if (worker.free <= 0) break;

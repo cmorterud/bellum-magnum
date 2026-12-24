@@ -22,7 +22,9 @@ function world(keep: boolean, share = false) {
   scene.layers.pushOpaque(layer);
   const batcher = new pc.BatchManager(device, root, scene),
     app = { graphicsDevice: device, scene } as unknown as pc.AppBase;
-  const pages = share ? installBufferPages(device, batcher, new BufferPages(device, { most: 1000, later: 200, spare: 1 / 16 })) : undefined;
+  const pages = share
+    ? installBufferPages(device, batcher, new BufferPages(device, { most: 1000, later: 200, joins: 4, spare: 1 / 16 }))
+    : undefined;
   installShadowProxies(app, batcher, { minBatches: 2, budgetMs: 1000 }, new StillCasters(app, { vertices: 3000, indices: 6000 }));
   installCascadeMerge(device, batcher);
   const stats = keep ? installKeptBatches(batcher) : undefined;
@@ -138,8 +140,8 @@ test.each([false, true])(
     }
     if (share) {
       expect(kept.batches().every((b) => isShared(b.meshInstance!.mesh!.vertexBuffer))).toBe(true);
-      // Buffers that emptied are gone.
-      expect(kept.pages!.pages.size).toBeLessThan(4);
+      // Buffers that emptied are gone, but for one kept for the next batch.
+      expect(kept.pages!.pages.size).toBeLessThan(5);
     }
     expect(kept.stats!.trimmed).toBeGreaterThan(10);
     expect(kept.stats!.kept).toBeGreaterThan(50);
