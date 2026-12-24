@@ -15,6 +15,17 @@ describe("text in the pages", () => {
     for (const map of battlefields) expect(html, map.id).toContain(`<a href="../?map=${map.id}">${map.name}</a>`);
   });
 
+  it("names every flag of the attack on its battle's page", () => {
+    const battles = { verdun: "verdun", trenches: "ypres", gallipoli: "gallipoli", "spring-offensive": "spring-offensive" };
+    for (const [id, folder] of Object.entries(battles)) {
+      const html = page(`battles/${folder}/index.html`),
+        map = battlefields.find((m) => m.id === id)!;
+      expect(html).toContain(`href="../../?map=${id}"`);
+      for (const flag of map.offensive!.phases.flatMap((p) => p.flags))
+        expect(html, `${id} ${flag}`).toContain(map.sectors.find((s) => s.id === flag)!.name);
+    }
+  });
+
   it("lists every weapon under each army that carries it", () => {
     const html = page("armory/index.html");
     const everyArmy = html.slice(html.indexOf("Any soldier can also pick up"), html.indexOf('<div class="armies">'));

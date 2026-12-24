@@ -20,6 +20,10 @@ export const pages = [
   { path: "pvp/", file: "pvp/index.html" },
   { path: "armory/", file: "armory/index.html" },
   { path: "map-guide/", file: "map-guide/index.html" },
+  { path: "battles/verdun/", file: "battles/verdun/index.html" },
+  { path: "battles/ypres/", file: "battles/ypres/index.html" },
+  { path: "battles/gallipoli/", file: "battles/gallipoli/index.html" },
+  { path: "battles/spring-offensive/", file: "battles/spring-offensive/index.html" },
   { path: "engineering/co-op/", file: "engineering/co-op/index.html" },
   { path: "privacy/", file: "privacy/index.html" },
 ];
