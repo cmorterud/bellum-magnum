@@ -284,6 +284,8 @@ export interface Sector extends Vec {
   contested: boolean;
   /** Soldiers of the one side moving the flag this tick (0 when contested or empty). */
   capturers?: number;
+  /** In a side's own reports (src/flag-reports.ts): the tick it last saw this flag. */
+  seenAt?: number;
 }
 export interface BotSettings {
   awareness: boolean;
@@ -606,6 +608,8 @@ export type Event = { id: number; tick: number } & (
   | { type: "capture"; sector: string; team: Team }
   | { type: "neutralized"; sector: string; previous: Team; team: Team }
   | { type: "contested"; sector: string }
+  // Word reaches a side that a flag is not held by whom it thought (src/flag-reports.ts).
+  | { type: "report"; team: Team; sector: string; owner: Team | null }
   | { type: "stance"; actor: number; crouched: boolean; prone?: boolean }
   | { type: "fall"; actor: number; phase: "start" | "land"; at: V3 }
   | {

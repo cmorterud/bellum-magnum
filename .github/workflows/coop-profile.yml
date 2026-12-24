@@ -28,7 +28,7 @@ on:
         description: Battlefield
         type: choice
         default: fort-vaux
-        options: [fort-vaux, zeppelin, trenches, night-raid, village, verdun, spring-offensive, gallipoli]
+        options: [fort-vaux, zeppelin, trenches, st-eloi, village, verdun, spring-offensive, gallipoli]
       seconds:
         description: Seconds to play (at most 270, so the Worker's five-minute stats cover it)
         type: number

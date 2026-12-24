@@ -12,6 +12,8 @@ Where a unit is marked *checked*, a source names it in that action. *Era* units 
 |---|---|---|---|
 | Ypres (Frezenberg, 16 Aug 1917) and Ypres at night | British | 9th Royal Dublin Fusiliers; 8th Royal Inniskilling Fusiliers; 7th/8th Royal Irish Fusiliers; 2nd Royal Irish Regiment (16th Irish Division) | checked: Battle of Langemarck (1917), Wikipedia; 8th Inniskillings' report, losthistory.net/xvidiv |
 | | German | Reserve-Infanterie-Regimenter 23, 38, 51 (12. Reserve-Division) | era: the 12th Reserve Division was the counter-attack division in this sector; the regiments facing the 16th Division at Borry Farm were not confirmed |
+| St Eloi Craters (Apr 1916) | British | 4th Royal Fusiliers; 1st Northumberland Fusiliers (3rd Division) | checked at division level: Actions of St Eloi Craters, Wikipedia; battalions from the division's order of battle |
+| | German | Reserve-Infanterie-Regimenter 214, 216 (46. Reserve-Division) | checked at division level, same page; regiments from the division's order of battle |
 | Verdun (Fleury, 23 Jun 1916) | French | 121e bataillon de chasseurs à pied | checked: Fleury-devant-Douaumont, Wikipédia |
 | | German | Bayerisches Infanterie-Leib-Regiment; Jäger-Regiment Nr. 2 (Alpenkorps) | checked at corps level (Alpenkorps and the "Garde bavaroise"); regiments from the Alpenkorps' order of battle |
 | Fort Vaux (Jun 1916) | French | 142e RI (6e compagnie, 3e cie de mitrailleurs); 101e RI; 53e RI machine-gun company | checked: Fort de Vaux, Wikipédia |

@@ -6,6 +6,7 @@ import type { MapDefinition } from "./map";
 import { mapCards, type OfferedMapId } from "./maps/cards";
 import { nightRaidMap } from "./night-map";
 import { railheadMap } from "./railhead-map";
+import { stEloiMap } from "./st-eloi-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { trainingMap } from "./training-map";
 import { ypresMap } from "./trench-map";
@@ -25,6 +26,7 @@ const byId: Record<OfferedMapId, MapDefinition> = {
   gallipoli: gallipoliMap,
   sawmill: sawmillMap,
   railhead: railheadMap,
+  "st-eloi": stEloiMap,
   "flanders-sky": flandersSkyMap,
 };
 // Maps offered in the briefing, in card order. A new map added here is picked up by the bot progress

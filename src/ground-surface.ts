@@ -85,7 +85,9 @@ export function trenchChurn(map: MapDefinition, x: number, z: number) {
       if (line.role === "front") front = Math.min(front, Math.abs(s.x));
       trench = Math.min(trench, Math.hypot(Math.max(0, Math.abs(x - s.x) - 2), Math.max(0, Math.abs(z - s.z) - s.length / 2)));
     }
-  if (front === Infinity) return 0;
+  // A field with no front line of its own (St Eloi) is churned as far as its no man's land goes.
+  if (front === Infinity) front = (map.noMansLand?.width ?? 0) / 2;
+  if (!front) return 0;
   const between = (1 - smooth(front - 6, front, Math.abs(x))) * (0.75 + lookNoise(x * 0.09 + 3, z * 0.09) * 0.25);
   return Math.max(between, (1 - smooth(1.5, 7, trench)) * 0.8);
 }

@@ -16,7 +16,7 @@ describe("aircraft", () => {
     for (const id of ["trenches", "spring-offensive", "verdun", "gallipoli", "village", "training", "zeppelin"])
       expect(sweep(id, 0, 600).length, id).toBeGreaterThan(20);
     expect(new Set(sweep("zeppelin", 0, 600).map((a) => a.type.marking))).toEqual(new Set(["cocarde"]));
-    for (const id of ["night-raid", "fort-vaux", "zeppelin"]) {
+    for (const id of ["st-eloi", "fort-vaux", "zeppelin"]) {
       expect(mapAircraft[id as keyof typeof mapAircraft]).toBeUndefined();
       if (id !== "zeppelin") expect(sweep(id, 0, 600, 5)).toEqual([]);
     }

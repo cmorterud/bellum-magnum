@@ -94,6 +94,8 @@ export interface AiObjective extends Vec {
   // Both sides on it; and how far it has swung, -1 (red) to 1 (blue).
   contested: boolean;
   control: number;
+  // Set where a side must see for itself: whether it is time to go and look again.
+  seenAt?: number;
 }
 
 // A building, for where a defence stands; kit marks one worth holding.
@@ -135,8 +137,9 @@ export interface AiHooks {
   route(from: Vec, to: Vec): Vec[];
   reaches(from: Vec, goals: readonly Vec[]): boolean | undefined;
   // Objectives: whether one can be taken now (an offensive opens them in
-  // phases) and whether a soldier stands on it.
+  // phases), how a side believes they stand, and whether a soldier stands on it.
   objectiveOpen(index: number): boolean;
+  objectives(team: Side): readonly AiObjective[];
   onObjective(p: AiSoldier, objective: AiObjective): boolean;
   // Soldiers: whether he carries a weapon worth killing first, whether a
   // morale break can touch him (a person playing never), whether he has smoke

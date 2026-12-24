@@ -6,7 +6,7 @@ import { advancePicture, control, createPicture, pictureRules, reportSighting } 
 import { scoredTarget } from "./targets";
 import type { AiHooks, AiObjective, AiSettings, AiSoldier, AiSquad, AiWorld, Side } from "./world";
 
-const hooks: AiHooks = {
+const hooks: Omit<AiHooks, "objectives"> = {
   blocked: () => false,
   walkable: () => true,
   route: (_from, to) => [to],
@@ -48,17 +48,18 @@ function world(): AiWorld & { tick: number } {
     contested: false,
     control: owner === "blue" ? 1 : owner === "red" ? -1 : 0,
   });
+  const sectors = [flag(-40, "blue"), flag(0, null), flag(40, "red")];
   const w: AiWorld & { tick: number } = {
     tick: 0,
     bots: true,
     players: [man(0, "blue", -60, 0), man(1, "blue", -58, 4), man(2, "red", 60, 0), man(3, "red", 58, -4)],
-    sectors: [flag(-40, "blue"), flag(0, null), flag(40, "red")],
+    sectors,
     map: { spawn: { blue: { x: -70, z: 0 }, red: { x: 70, z: 0 } }, width: 160, depth: 80 },
     artillery: { readyAt: { blue: 0, red: 0 }, missions: [] },
     scheduler: { charge: () => {} },
     settingsOf: () => settings,
     emit: () => {},
-    ai: hooks,
+    ai: { ...hooks, objectives: () => sectors },
   };
   w.picture = createPicture(w);
   return w;

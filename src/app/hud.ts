@@ -1,3 +1,4 @@
+import { agoText, reportAge, shownFlags } from "../flag-reports";
 import { type MarkLayer, setText } from "./hud-text";
 import { coopState } from "./coop-state";
 import { holdLeft } from "../hold-line";
@@ -353,10 +354,10 @@ export function hud(host: HudHost, now: number) {
           : (host.game.scoring === "domination"
               ? `<span class="mode-tag">DOMINATION<small>FIRST TO ${host.game.scoreLimit}</small></span>`
               : "") +
-            host.game.sectors
+            shownFlags(host.game)
               .map(
                 (s) =>
-                  `<span class="sector flag-sector ${s.contested ? "contested" : s.owner ? hue(host.game, s.owner) : ""}" title="${s.id}${s.name ? " · " + s.name : ""} · ${s.contested ? "Contested · scoring paused" : s.owner ? (s.owner === ownSide ? "Held by your side" : "Held by the enemy") : "Neutral"}">${s.id}<div class="bar"><i class="${enemyAhead(s.control, ownSide) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`,
+                  `<span class="sector flag-sector${oldReport(host.game, s) ? " old-report" : ""} ${s.contested ? "contested" : s.owner ? hue(host.game, s.owner) : ""}" title="${s.id}${s.name ? " · " + s.name : ""} · ${s.contested ? "Contested · scoring paused" : s.owner ? (s.owner === ownSide ? "Held by your side" : "Held by the enemy") : "Neutral"}${oldReport(host.game, s)}">${s.id}<div class="bar"><i class="${enemyAhead(s.control, ownSide) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`,
               )
               .join("");
   if (host.training?.basic) {
@@ -384,12 +385,13 @@ export function hud(host: HudHost, now: number) {
   const gunsHeld = host.game.artillery.readyAt[p.team] === Number.MAX_SAFE_INTEGER;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
   const flareIn = Math.max(0, Math.ceil((host.game.flares.readyAt[p.team] - host.game.tick) / 30));
+  const flaresLeft = host.game.flares.left?.[p.team];
   const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);
   staged.ammo += `<small>${keyLabel(host.settings.bindings.whistle)} · CALL A CHARGE${whistleIn ? ` · ${whistleIn}s` : ""}</small>`;
   const battery = artilleryReadiness(host.game, p);
   staged.ammo += `<small${battery.ready ? ' class="artillery-ready"' : ""}>${keyLabel(host.settings.bindings[host.game.map.artillery === false ? "tactical" : "glasses"])} · ${
     host.game.map.artillery === false
-      ? "MAP"
+      ? `MAP${host.game.map.night ? ` · ${flaresLeft === undefined ? "FLARE" : `FLARES ${flaresLeft}`}${flaresLeft === 0 ? "" : ` · ${flareIn ? flareIn + "s" : "READY"}`}` : ""}`
       : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${gunsHeld ? "NOT READY" : readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
   }</small>`;
   if (!host.paused && host.artilleryWatch.update(host.game, p, now, !!host.training)) host.audio?.fieldTelephone("ready");
@@ -670,6 +672,12 @@ function weaponState(g: Game, p: Soldier) {
   return "";
 }
 
+// " · seen 2 min ago" once your side's last report of a flag is old (src/flag-reports.ts).
+function oldReport(g: Game, s: Sector) {
+  const age = reportAge(g, s);
+  return age === undefined ? "" : ` · seen ${agoText(age)}`;
+}
+
 // What to do on the flag he stands on.
 function flagPrompt(g: Game, p: Soldier, s: Sector) {
   const shut = offensiveFlagNote(g, s);
@@ -691,13 +699,14 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
     eye = camera.getPosition(),
     forward = camera.forward;
   const pinned: { x: number; y: number }[] = [];
-  return g.sectors.map((s) => {
+  return shownFlags(g).map((s, i) => {
     const v = host.renderer.project({ x: s.x, y: (s.y ?? groundHeight(s.x, s.z, g.map)) + 4, z: s.z });
     const range = Math.round(dist(p, s));
     if (frontLine && !frontLineFlagShown(range)) return "";
-    const status = flagStatus(g, s),
+    const status = flagStatus(g, i),
+      old = oldReport(g, s),
       tone = s.contested ? "contested" : s.owner ? hue(g, s.owner) : "";
-    const verb = objectiveVerb(g, s);
+    const verb = objectiveVerb(g, g.sectors[i]);
     if (verb) {
       const edge = offScreen(v, width, height, edgeInset)
         ? clearOfOthers(edgePoint(bearingTo(eye, forward, s), width, height, edgeInset), pinned, width, edgeInset)
@@ -706,7 +715,7 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
       return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : ""}${range}m</small></div>`;
     }
     if (v.z <= 0) return "";
-    return `<div class="objective ${tone} ${status}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${status === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${status === "open" ? "" : padlock}${s.contested ? " · !" : ""}${status === "open" ? `<small>${range}m</small>` : ""}</div>`;
+    return `<div class="objective ${tone} ${status}${old ? " old-report" : ""}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${status === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${status === "open" ? "" : padlock}${s.contested ? " · !" : ""}${status === "open" ? `<small>${range}m</small>` : ""}${old ? `<small>${old.slice(3)}</small>` : ""}</div>`;
   });
 }
 

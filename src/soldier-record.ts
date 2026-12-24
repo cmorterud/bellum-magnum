@@ -37,6 +37,26 @@ const ypres1917: Setting["sides"] = {
 const settings: Record<string, Setting> = {
   trenches: { place: "Frezenberg", date: "16 August 1917", sides: ypres1917 },
   "night-raid": { place: "Ypres salient", date: "August 1917", sides: ypres1917 },
+  "st-eloi": {
+    place: "St Eloi",
+    date: "April 1916",
+    sides: {
+      british: {
+        division: "3rd Division",
+        units: [
+          { name: "4th Bn, Royal Fusiliers", formation: "9th Brigade, 3rd Division" },
+          { name: "1st Bn, Northumberland Fusiliers", formation: "9th Brigade, 3rd Division" },
+        ],
+      },
+      german: {
+        division: "46. Reserve-Division",
+        units: [
+          { name: "Reserve-Infanterie-Regiment Nr. 214", formation: "46. Reserve-Division", private: "Reservist" },
+          { name: "Reserve-Infanterie-Regiment Nr. 216", formation: "46. Reserve-Division", private: "Reservist" },
+        ],
+      },
+    },
+  },
   verdun: {
     place: "Fleury",
     date: "23 June 1916",

@@ -4,6 +4,7 @@
 //
 // Bots only use what their team could know: what a member saw or heard, where
 // fire came from, and public flag state. No hidden enemy position is read.
+import { knownFlags } from "./flag-reports";
 import { commandHive } from "./ai/commander";
 import { reportHeard } from "./ai/picture";
 import { dist, walkSegment, type Box } from "./map";
@@ -351,7 +352,8 @@ function commandTeam(g: Game, team: Team) {
     .filter((s) => s.team === team && s.contact && fresh(g, s.contact, g.settingsOf(team).squadMemoryTicks))
     .map((s) => s.contact!);
   // Attack and defend: only the open phase's flags are worth sending anyone to.
-  const flags = g.sectors
+  const known = knownFlags(g, team);
+  const flags = known
     .map((s, i) => {
       const owned = s.owner === team;
       const threatened = owned && (s.contested || Math.abs(s.control) < 0.97 || contacts.some((c) => dist(c, s) < 25));
@@ -401,7 +403,7 @@ function commandTeam(g: Game, team: Team) {
   // Behind on flags: mass half the squads on one enemy-held flag, so they
   // arrive together instead of one squad at a time.
   const target = t.assault[team];
-  if (!behind || (target && g.sectors[target.flag].owner === team) || (target && !g.sectors[target.flag].owner)) t.assault[team] = null;
+  if (!behind || (target && known[target.flag].owner === team) || (target && !known[target.flag].owner)) t.assault[team] = null;
   if (behind && !t.assault[team]) {
     const held = flags.filter((f) => f.s.owner && !f.owned);
     const mid = squads.map(centre).reduce((a, b) => ({ x: a.x + b.x / squads.length, z: a.z + b.z / squads.length }), { x: 0, z: 0 });
@@ -428,7 +430,7 @@ function commandTeam(g: Game, team: Team) {
 export function formUp(g: Game, p: Soldier, c: Command) {
   const s = squadOf(g, p);
   if (!s || s.assault === null || !squadFeatures.commander) return false;
-  const flag = g.sectors[s.objective];
+  const flag = knownFlags(g, p.team)[s.objective];
   if (!flag || !flag.owner || flag.owner === p.team || g.tick - s.assault > squadRules.formUpTicks) return false;
   const d = dist(p, flag);
   if (d > 32 || d < 18) return false;

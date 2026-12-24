@@ -222,6 +222,10 @@ nav {
   min-width: 44px;
 }
 .flag-sector.lane-start { margin-left: 14px; }
+/* A flag your side last saw a while ago: it may have changed hands (src/flag-reports.ts). */
+:is(.flag-sector, .minimap-flag).old-report { opacity: 0.45; }
+.minimap-flag.old-report { border-style: dashed; }
+.objective.old-report { opacity: 0.4; }
 .flag-sector .bar {
   height: 3px;
   width: 100%;

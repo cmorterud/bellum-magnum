@@ -16,6 +16,7 @@ import { finish, runSliced, type SliceOptions, type Work } from "./engine/sliced
 const fields: Record<keyof MapDefinition, 0> = {
   id: 0,
   night: 0,
+  reports: 0,
   name: 0,
   width: 0,
   depth: 0,
@@ -61,6 +62,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   siegeGuns: 0,
   rollingStock: 0,
   mine: 0,
+  captureTicks: 0,
   scoring: 0,
   offensive: 0,
   hold: 0,

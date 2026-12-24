@@ -7,14 +7,14 @@ import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
-import { nightRaidMap } from "../src/night-map";
+import { stEloiMap } from "../src/st-eloi-map";
 import { verdunMap } from "../src/verdun-map";
 import { villageMap } from "../src/village-map";
 import { fortVauxMap } from "../src/fort-vaux-map";
 import { zeppelinMap } from "../src/zeppelin-map";
 const maps = {
   trenches: trenchMap,
-  "night-raid": nightRaidMap,
+  "st-eloi": stEloiMap,
   verdun: verdunMap,
   village: villageMap,
   "fort-vaux": fortVauxMap,

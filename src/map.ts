@@ -304,7 +304,11 @@ export interface MapDefinition {
   id: MapId;
   // A night map (src/night.ts): an unlit soldier is seen only within `sight`
   // metres. Light from lamps, flares and bursts restores the usual range.
-  night?: { sight: number };
+  // `flares`: how many each side has for the whole match; as many as it likes when unset.
+  night?: { sight: number; flares?: number };
+  // Nobody is told who holds a flag: each side knows only what its own men
+  // last saw there (src/flag-reports.ts).
+  reports?: true;
   name: string;
   width: number;
   depth: number;
@@ -436,6 +440,8 @@ export interface MapDefinition {
   rollingStock?: import("./rolling-stock").RollingTrack[];
   // A mine dug under the field, and how long after the whistle it goes up (src/mine.ts).
   mine?: Vec & { seconds: number };
+  // Ticks one man needs to swing a flag from nobody's to his side's, when not dominationRules.captureTicks.
+  captureTicks?: number;
   scoring?: "sectors" | "eliminations" | "domination" | "ctf";
   // Attack and defend (src/offensive.ts): the flags fall in order, phase by
   // phase, to an attacker with a limited pool and a clock. Flag capture works

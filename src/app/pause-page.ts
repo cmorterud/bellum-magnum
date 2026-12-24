@@ -2,6 +2,7 @@
 // rail that is always in view, and tabs for the battle so far, the squad or
 // the players, the kit and the settings. Online the battle runs on behind it,
 // so the page keeps itself up to date and says how your soldier is doing.
+import { agoText, reportAge, shownFlags } from "../flag-reports";
 import { coopState } from "./coop-state";
 import { addMatchOptions, bindMusic, bindSettings, graphicsHTML, musicHTML, type BriefingHost } from "./briefing";
 import { matchFigures } from "./hud";
@@ -109,9 +110,10 @@ export function objectiveRows(g: Game): Row[] {
       tone: hue(g, f.team),
     }));
   if (g.scoring === "eliminations") return [];
-  return g.sectors.map((s) => {
-    const status = g.offensive ? flagStatus(g, s) : "open",
-      verb = objectiveVerb(g, s);
+  return shownFlags(g).map((s, i) => {
+    const status = g.offensive ? flagStatus(g, i) : "open",
+      verb = objectiveVerb(g, g.sectors[i]),
+      age = reportAge(g, s);
     const held = s.contested ? "Both sides here" : !s.owner ? "Nobody's" : s.owner === own ? "Yours" : "Enemy";
     return {
       id: s.id,
@@ -123,7 +125,9 @@ export function objectiveRows(g: Game): Row[] {
             ? "Taken for good"
             : verb
               ? `${held} · ${verb[0]}${verb.slice(1).toLowerCase()}`
-              : held,
+              : age === undefined
+                ? held
+                : `${held} · seen ${agoText(age)}`,
       tone: `${s.contested && status === "open" ? "contested" : s.owner ? hue(g, s.owner) : "neutral"}${status === "open" ? "" : " shut"}`,
     };
   });

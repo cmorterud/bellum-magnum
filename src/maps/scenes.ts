@@ -6,6 +6,7 @@ import { gallipoliScene } from "./gallipoli/scene";
 import { nightRaidScene } from "./night-raid/scene";
 import { railheadScene } from "./railhead/scene";
 import { sawmillScene } from "./sawmill/scene";
+import { stEloiScene } from "./st-eloi/scene";
 import { springOffensiveScene } from "./spring-offensive/scene";
 import { testYardScene } from "./test-yard/scene";
 import { trainingScene } from "./training/scene";
@@ -28,5 +29,6 @@ export const mapScenes: Record<MapId, MapScene> = {
   sawmill: sawmillScene,
   railhead: railheadScene,
   "flanders-sky": flandersSkyScene,
+  "st-eloi": stEloiScene,
   "test-yard": testYardScene,
 };

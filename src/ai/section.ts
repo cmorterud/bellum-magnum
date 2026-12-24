@@ -96,7 +96,7 @@ export const squadDrill = (s: AiSquad) => drills.get(s);
 // Called when the side plans: gives each attacking squad its drill.
 export function leadSection(g: AiWorld, s: AiSquad, mission: Mission | undefined, centre: Vec) {
   const side = g.picture?.sides[s.team];
-  const flag = mission ? g.sectors[mission.flag] : undefined;
+  const flag = mission ? g.ai.objectives(s.team)[mission.flag] : undefined;
   const attacking = !!mission && !!flag && (mission.kind === "assault" || mission.kind === "fix") && flag.owner !== s.team;
   if (!side || !attacking) {
     drills.delete(s);

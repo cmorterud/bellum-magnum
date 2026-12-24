@@ -120,7 +120,7 @@ export function planStorm(
     board.storm = undefined;
     return;
   }
-  const flag = g.sectors[keep];
+  const flag = g.ai.objectives(team)[keep];
   const storming = units.filter((u) => u.n > 0 && missions[u.s.id]?.flag === keep && missions[u.s.id].kind === "assault");
   if (!storming.length) {
     board.storm = undefined;
