@@ -11,7 +11,7 @@ import { artilleryExplosionProfile } from "../src/destruction";
 import { kitWarningMaxTicks } from "../src/kit-collapse";
 import { dominationRules, flagContains } from "../src/domination";
 const destructionOnly = process.argv.includes("--destruction-only");
-// The manor is the Mons station on Nimy; read its site instead of assuming the map centre.
+// The manor is the town hall on Mons; read its site instead of assuming the map centre.
 const manorSite = villageMap.buildings!.find((building) => building.id === "manor")!;
 const g = new Game(new WorldCollision(villageMap), true, 120 * 30, 12345, undefined, { map: villageMap, humanPlayerIds: [] });
 let shots = 0,

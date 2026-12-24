@@ -397,6 +397,8 @@ export interface MapDefinition {
     stories: number;
     baseY: number;
     flag?: string;
+    // The flag inside is taken and held from any room or floor of the building.
+    held?: true;
     posts: Vec[];
     kit?: KitRuntime;
   }[];

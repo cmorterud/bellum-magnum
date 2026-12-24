@@ -304,7 +304,7 @@ const village = onceWork(function* () {
       );
   }
 
-  // The swing span's gear on the Nimy bank: a cast-iron winch drum.
+  // The swing span's gear on the town's bank: a cast-iron winch drum.
   yield "map";
   for (const c of villageCanal.crossings)
     if (c.swing) add(`${c.id}-winch`, c.swing.winch.x, c.swing.winch.z, 0.9, 0.9, 1.05, "concrete", { baseY: bankHeight });

@@ -43,6 +43,8 @@ export interface MapTraits {
   trenchSpawns?: true;
   /** Bots pick individual cover posts round a flag (src/village-tactics.ts). */
   coverPosts?: true;
+  /** A town: bots go through the houses and yards, and clear houses in pairs (src/house-fighting.ts). */
+  houseToHouse?: true;
   /** Scoped rifles are issued at the sniper perches (src/issued-kits.ts). */
   scopedPerches?: true;
   /** The co-op mission laid over this battlefield (src/missions/). */

@@ -219,7 +219,7 @@ A barbed-wire belt surrounds the sector, just outside the playable area. Inside 
 
 ## Capture the flag
 
-Ypres, St Eloi Craters, Verdun sector, Spring Offensive and Nimy offer capture the flag beside their other modes. Choose **Capture the flag** under the map cards in the briefing, or add `?mode=ctf` to the URL (`?map=trenches&mode=ctf`). Domination stays the default, and other maps ignore the parameter. The mode came from playtest feedback that a domination match on Ypres invites camping one flag: here each side has **three flag pickup points**, so no single spot can be held against every raid, and one **drop point**.
+Ypres, St Eloi Craters, Verdun sector, Spring Offensive and Mons offer capture the flag beside their other modes. Choose **Capture the flag** under the map cards in the briefing, or add `?mode=ctf` to the URL (`?map=trenches&mode=ctf`). Domination stays the default, and other maps ignore the parameter. The mode came from playtest feedback that a domination match on Ypres invites camping one flag: here each side has **three flag pickup points**, so no single spot can be held against every raid, and one **drop point**.
 
 | | Blue pickup points | Red pickup points | Drop points |
 | --- | --- | --- | --- |
@@ -227,7 +227,7 @@ Ypres, St Eloi Craters, Verdun sector, Spring Offensive and Nimy offer capture t
 | Verdun sector | A Souville glacis, in the rear; B Chapitre Wood, C Fleury | D Dame Ravine, E Hardaumont Work; F Caillette Wood, in the rear | The French post at (-68, 2); the German front trench, at its centre bay |
 | Spring Offensive | A Brigade HQ, in the rear; B North post, C South post, on the front trench floor | D Chalk quarry, E Sunken lane; F Jump-off trench, in the rear | The British front trench; the Hill Redoubt |
 | St Eloi Craters (first to 3) | A North, B Middle and C South dugout, in front of the British trench | D South, E Middle and F North dugout, in front of the German trench | Each side's trench, at its centre |
-| Nimy | A The slag heap and B Mons station, in the rear; C Brewery yard | D Railway bridge and F The lock, on the canal; E Nimy church | Each side's end of the Rue de Mons |
+| Mons | A Grand-Place, B Station, C Market hall | D Railway bridge and F The lock, on the canal; E Church | Britain the town hall steps, Germany the street behind the swing bridge |
 
 Each side has at least one flag deep in its own ground, so raids cross the whole map, and at least one within about 110 m of the raiders' drop point, so a carry can succeed. Where every carry was 130 m or more, bots scored about once in eight minutes. Spawns stand well clear of the forward flags: a carrier who meets men coming back beside the flag he has just taken gets no further.
 
@@ -332,25 +332,25 @@ Either of them drops the bombs (ten; the broken ring shows where one would fall 
 
 The country is `src/flight/land.ts` (heights and places), `land-picture.ts` (one painted picture over it) and `scenery.ts`; `view.ts` draws it with the machines, and `hud.ts` the crew's marks and dials. The script is `src/missions/dawn-patrol.ts`.
 
-## Village front prototype
+## Mons 1914
 
-Choose **Village front** in the start menu or open [the village map](http://localhost:5173/?map=village). Attack and defend starts at 40 a side and the other modes at 50. It keeps the trench map's service rifles, machine gunners, grenades, bayonets and artillery, with the same domination rules. The slag heap, Mons station and the brewery are the British flags; Nimy church, the pottery works and both bridges are the German ones. All start in nobody's hands. The British come back well behind the brewery, and the Germans behind the church, the pottery works or either bridge, while their side holds it (see **Forward deployment** under Verdun).
+Choose **Mons 1914** in the start menu or open `?map=village`. A city map: Germany against Britain on Sunday 23 August 1914, 40 a side in attack and defend and 50 in the other modes. The fought-over ground is 256 × 160 m. The history is the crossing of the canal; the house fighting behind it is ours, for play.
 
-The 180 × 160 m battlefield has nine standing buildings arranged in a 3×3 village. **A Schoolhouse / aid post** and **B Orchard farmhouse** occupy the left corners; **D Village inn** and **E Town hall / post office** occupy the right corners. **C Saint-Martin Manor** is the central fifth flag, captured from its ground-floor entrance hall. The stable, bakery/workshop, smithy/storehouse and groundskeeper's cottage provide simpler intermediate buildings. Cobbled streets, gated stone gardens, rear lanes, carts and orchard trees connect the plots. Each team has three separate sunken approach lanes.
+**The city** (`src/mons-city.ts`). Cobbled streets run east to west between blocks of houses, crossed by side streets. About sixty houses can be entered (`src/row-house.ts`, `src/shell-house.ts`): a room at the front, a room at the back, stairs, and a yard behind with a way through to the neighbours. Barricades lie across the main streets, so a man who keeps to the street is slow and seen, and a man who goes through the houses and yards is neither. The large buildings are halls you can fight through (`src/great-hall.ts`): the brewery, the church, the market hall, the station, the goods shed and the town hall on the Grand-Place. Walls, floors and roofs break as they do in every house (docs/HOUSE_KIT.md).
 
-The manor has two playable floors, two stairways, internal rooms and upper window positions. Soldiers stand on explicit floor/stair supports independently of the earth beneath; upstairs cannot capture the ground-floor flag through a ceiling. A limited number of bots reserve upstairs covering posts while others pursue flags. Bots avoid teammates on other stories, select real cover and reroute when entrances, floors or shelter are destroyed. Their smoke-crossing decisions follow the new streets.
+**The canal.** The railway bridge, the swing bridge and the lock cross it, and two barges lie moored from bank to bank for a few men at a time. The swing bridge opens and closes with the gear on the town's bank. Shells wear every crossing down slowly, so one salvo does not take a deck away. Landing steps let a swimmer out.
 
-Walls consist of separate masonry panels with actual door/window openings. Pitched roof panels, gable ends, upper floor sections, porches and chimneys share the destruction system. Local blasts open breaches and remove floor/roof sections; losing supports causes connected failures, and losing about two-thirds of ground-floor bearing sections collapses the remaining structure. Persistent low rubble replaces destroyed sections with a bounded number of colliders. Terrain and trees remain destructible. Falling floor occupants and physical corpses lose their support; collision, shots and bot routes update with the surviving geometry.
+**Attack and defend.** Germany attacks down three lanes, each on its own (`src/offensive-lanes.ts`):
 
-Playtest logs include `botPosition` reasons and destruction events. The November 14 redesign has simulation and native Ammo checks; Chrome's inspection service failed to start, so no new rendered performance result or current-layout gameplay recording is claimed. Earlier Village recordings describe the superseded seven-ruin layout. See HANDOFF.md for final validation and publication status.
+| Lane | Flags in order |
+| --- | --- |
+| North | Railway bridge, brewery, station |
+| Centre | Swing bridge, church, town hall |
+| South | The lock, market hall |
 
-The November 14 repair keeps the soldier's height when leaving a destroyed tread or floor, then uses gravity instead of snapping to ground level. Footprint support prevents falling into surviving stairs; hops keep their airborne state. Space can vault low walls and cover with a checked far-side landing and head/body clearance, while retaining terrain mantles. Ground floors now have physical planks or paving with bare foundation soil underneath. Artillery pressure does 20% of its former structural damage to buildings and structural cover unless the burst is in direct contact (within 20 cm); soldier damage, crater rules and grenade damage are unchanged. The next proposed architectural art pass is in [VILLAGE_DETAIL_PASS.md](archive/VILLAGE_DETAIL_PASS.md).
+**Flags in the halls.** A flag inside a hall belongs to the whole building: a man in any of its rooms, on any floor, takes it or holds it, so it has to be cleared rather than stood on (`held` in `MapDefinition.buildings`).
 
-A follow-up shortens both manor stairways to household proportions: 16 treads of 32 cm over a 5.12 m run (about 34°, previously 20 treads over 12.4 m), each ending on its own upper landing. The first-floor slab now covers the rest of the old long stairwell openings. Stair navigation anchors and walk checks use the same 45 cm support footprint as soldiers, so a route cannot rest on a point embedded in the next riser. `villageStairRules` in `src/village-buildings.ts` holds the dimensions.
-
-**Attack and defend at Nimy.** Germany attacks across the canal down three lanes, each on its own (`src/offensive-lanes.ts`, as on Spring Offensive): the railway bridge, the pottery works and Mons station in the north; the swing bridge and the church in the centre; the lock, the town square and the slag heap in the south. Besides the two bridges and the lock there are two barges moored bank to bank, one between the railway bridge and the swing bridge and one between the swing bridge and the lock. Their decks are low and their sides hide a crouching man, and German squads may go round by them. Shells wear every crossing down slowly, so a salvo no longer takes a bridge's deck away. Stacks of pit props in the woods beyond the canal hide the Germans as they come up; in Hold the Line, on every map, each man of a wave comes up near his place in the line where the fewest defenders can see him.
-
-Brick terraces line the streets on both sides of the Rue de Mons, 47 houses in all, with gardens and back lanes behind them, and a side street of them runs north to the pottery works. When a flag falls, one in three of the British defenders of that lane waits at a window or behind a corner on the way to the next flag, holds his fire until the Germans are within 22 m, fights for eight seconds and then falls back to the flag (`src/ambush.ts`).
+**How the bots fight here** (`src/house-fighting.ts`, on a map with the `houseToHouse` trait). Most of them reckon an open street dear and a yard or a room cheap, so they go through the houses; one in four keeps to the street. When an enemy was seen in a house near by, up to two men go in and clear it from room to room. When a flag falls, one in three of the defenders of that lane waits at a window or behind a corner on the way to the next flag, holds his fire until the Germans are within 22 m, fights for eight seconds and then falls back (`src/ambush.ts`).
 
 ## Sawmill Valley
 

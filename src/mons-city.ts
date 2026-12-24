@@ -1,7 +1,7 @@
 import { buildHall } from "./great-hall";
 import { buildKitHouse } from "./house-kit";
 import { manor } from "./house-kit-plans";
-import type { Box, MapDefinition } from "./map";
+import { blocked, type Box, type MapDefinition } from "./map";
 import { buildRow, rowHouseRules, rowLength } from "./row-house";
 import { buildShells } from "./shell-house";
 
@@ -293,6 +293,7 @@ export function* buildCity(map: MapDefinition, add: Add, bank: number) {
     clock: true,
     entrance: { at: "C1", side: "north", sign: "HOTEL DE VILLE", porch: true },
   });
+  map.buildings!.find((b) => b.id === S.townHall.id)!.held = true;
   add("belfry", -106.5, 0, 6, 6, 20, "masonry", {
     landmark: "town-hall",
     maxHp: 2000,
@@ -411,6 +412,7 @@ export function* buildCity(map: MapDefinition, add: Add, bank: number) {
   // closes a little over half, high enough to break the view down the street,
   // with a lower piece to fire over.
   yield "map";
+  const middle = (x: number) => [49.5, 9.5, -33.5].reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
   const barricade = (id: string, x: number, z: number, across: "x" | "z", side: -1 | 1, tall = 4.6) => {
     const low = 1.7,
       // Past the middle of the street, so nobody looks down its centre line.
@@ -426,6 +428,21 @@ export function* buildCity(map: MapDefinition, add: Add, bank: number) {
     [66, 30, -12, -70, -108].forEach((x, i) => barricade(`cross-${r}-${i}`, x, z, "z", (i + r) % 2 ? 1 : -1, 4.2));
   for (const [c, x] of [49.5, 9.5, -33.5].entries())
     [-62, -24, 22, 60].forEach((z, i) => barricade(`long-${c}-${i}`, x, z, "x", (i + c) % 2 ? 1 : -1, 4.2));
+
+  // Ways round the barricades and through the alleys, which the map's own four
+  // metre grid of waypoints steps over.
+  const way = (x: number, z: number) => map.navigationPoints!.push({ x, z });
+  for (const b of map.boxes.filter((b) => b.id!.startsWith("village-barricade-") && !b.id!.endsWith("-low"))) {
+    const alongX = b.w < b.d;
+    for (const across of [-5.4, -3.6, 3.6, 5.4])
+      for (const along of [-2.4, 0, 2.4]) {
+        const line = alongX ? { x: b.x + along, z: Math.round(b.z / 41.5) * 41.5 + across } : { x: middle(b.x) + across, z: b.z + along };
+        if (!blocked(line.x, line.z, 0.6, map)) way(line.x, line.z);
+      }
+  }
+  // An alley runs in from the street past either end of each side house.
+  for (const b of map.boxes.filter((b) => /^shell-.*-(east|west)-1-back$/.test(b.id!)))
+    for (const t of [-4.8, 4.8]) for (const u of [-1.6, 0, 2, 4, 6, 8, 10.4]) way(b.x + (b.id!.includes("-east-") ? 1 : -1) * u, b.z + t);
 
   // The Grand-Place on market day: rows of stalls, two trams stopped where the
   // current failed, and a mounted count over it all. Nowhere on it can a man

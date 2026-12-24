@@ -22,7 +22,7 @@ The land's colour tells the war: gold in 1914, the life gone from it by 1917, an
 
 | Map | When | Inks |
 | --- | --- | --- |
-| Nimy | August 1914 | Harvest gold under a clear verdigris sky |
+| Mons | August 1914 | Harvest gold under a clear verdigris sky |
 | Sawmill Valley | June 1915 | Pine green and hay |
 | Gallipoli | August 1915 | Burnt ochre against the Aegean |
 | Verdun | June 1916 | Moss under a flushed dawn |

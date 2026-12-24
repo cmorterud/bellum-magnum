@@ -14,7 +14,7 @@ export function checkBriefing(map, maps, newer = false) {
     !(armory.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING)
   )
     throw Error("The briefing needs an Armory link above the map picker");
-  // Nimy, Mons 1914 (village) issues no light machine gun: neither army had
+  // Mons 1914 (village) issues no light machine gun: neither army had
   // one in August 1914 (loadouts.ts lightMachineGuns), so it has no Support kit.
   const third = map === "gallipoli" ? ["periscope"] : map === "village" ? [] : ["support"];
   // Sawmill Valley issues no Marksman kit: the scoped rifles wait in the

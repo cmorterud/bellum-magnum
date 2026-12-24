@@ -1,3 +1,4 @@
+import { wayCost } from "./house-fighting";
 import { knownFlags } from "./flag-reports";
 import { antiTankHunt, blockAntiTankHunt, antiTankBotAim } from "./anti-tank";
 import { evadeMine } from "./mine";
@@ -57,7 +58,6 @@ import {
   audible,
   checkCorners,
   collapseEscape,
-  dangerCost,
   formUp,
   grenadeCommand,
   heard,
@@ -322,7 +322,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     if (part) sectionRouted(g, p);
     if (part?.over) p.path = [];
     else if (raid) {
-      p.path = pathfind(p, raid, g.map, true, dangerCost(g, p.team));
+      p.path = pathfind(p, raid, g.map, true, wayCost(g, p));
       if (!p.path.length && dist(p, raid) > 1) {
         if (ctfRaid) ctfGoalUnroutable(g, p);
         else if (hunt) blockAntiTankHunt(g, p);
@@ -336,18 +336,18 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       // the side of the flag first (src/ai/section.ts).
       // A squad gathering to storm the keep walks to its forming-up point
       // and waits there for the go (src/ai/storm.ts).
-      const ambush = planAmbush(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
+      const ambush = planAmbush(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)));
       const forming = g.ctf || ambush ? null : stormPoint(g, p, squad);
       const round = g.ctf || forming || ambush ? null : flankPoint(g, p, squad);
       const goal = forming && !forming.there ? forming.at : round;
-      const way = goal ? pathfind(p, goal, g.map, true, dangerCost(g, p.team)) : [];
+      const way = goal ? pathfind(p, goal, g.map, true, wayCost(g, p)) : [];
       if (round && !way.length) flankUnreachable(p, squad);
       if (ambush) {
         // He has his window, and the way to it.
       } else if (forming?.there) p.path = [];
       else if (way.length) p.path = way;
-      else if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
-      else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
+      else if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)));
+      else p.path = pathfind(p, g.sectors[p.objective], g.map, true, wayCost(g, p));
     } else {
       const ranks = knownFlags(g, p.team).map((s, i) => ({
         i,
@@ -361,8 +361,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       ranks.sort((a, b) => Number(b.open) - Number(a.open) || a.weight - b.weight);
       const current = ranks.find((rank) => rank.i === p.objective)!;
       if (!current.open || ranks[0].weight + 12 < current.weight) p.objective = ranks[0].i;
-      if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
-      else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
+      if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)));
+      else p.path = pathfind(p, g.sectors[p.objective], g.map, true, wayCost(g, p));
     }
   }
   // The farthest any line reaches; each enemy's own reach is read from the

@@ -292,6 +292,7 @@ export function buildHall(map: MapDefinition, plan: HallPlan): Box[] {
     stories: 2,
     baseY: base,
     flag: plan.flag,
+    ...(plan.flag ? { held: true as const } : {}),
     posts: [],
     kit,
   });
