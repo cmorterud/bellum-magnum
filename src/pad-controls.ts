@@ -122,7 +122,7 @@ export const padActionLabels: Record<PadAction, string> = {
   grenade: "Grenade",
   smoke: "Smoke",
   mantle: "Hop / mantle / kick",
-  tactical: "Tactical map",
+  tactical: "Map",
   view: "Change view",
   scoreboard: "Scoreboard",
   valour: "Spend valour",
@@ -134,7 +134,7 @@ export const padActionLabels: Record<PadAction, string> = {
   salute: "Co-op salute",
   rally: "Co-op regroup",
   spot: "Spot (online)",
-  glasses: "Field glasses",
+  glasses: "Call artillery",
 };
 
 export type PadFamily = "xbox" | "playstation" | "nintendo";

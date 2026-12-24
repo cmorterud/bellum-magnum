@@ -2,6 +2,7 @@ import { smokeShellRules } from "./shell-kinds";
 import { artilleryRules, type FireMission } from "./artillery";
 import { artillerySector } from "./artillery-sectors";
 import { gasAgent } from "./gas";
+import { dist } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 
@@ -26,9 +27,11 @@ export function artilleryReadiness(g: Game, p: Soldier): ArtilleryReadiness {
 
 /** A banner across the middle of the screen: the battery is ready, or a strike is on its way. */
 export interface ArtilleryBanner {
-  tone: "ready" | "mission" | "ally";
+  tone: "ready" | "mission" | "ally" | "danger";
   title: string;
   detail: string;
+  /** Danger: which way the shell fell, turned right from where he looks (radians). */
+  bearing?: number;
 }
 
 export const artilleryPromptRules = {
@@ -96,39 +99,23 @@ function humanActor(g: Game, actor: number, p: Soldier) {
 function missionBanner(g: Game, p: Soldier, m: FireMission): ArtilleryBanner {
   const sector = artillerySector(g.map, m.target).name;
   const landing = g.tick >= m.firstImpactAt;
-  if (m.ranging)
-    return m.actor === p.id
-      ? {
-          tone: "mission",
-          title: `TEST SHOT · ${sector}`,
-          detail: landing ? "See where it lands, then fire all guns" : `Lands in ${secondsTo(g, m.firstImpactAt)}s · watch where`,
-        }
-      : { tone: "ally", title: "TEAMMATE IS AIMING ARTILLERY", detail: `Square ${sector}` };
-  const what = m.shell === "shrapnel" ? "SHRAPNEL" : m.shell === "smoke" ? "SMOKE" : undefined;
+  const smoke = m.shell === "smoke";
   if (m.actor !== p.id)
     return {
       tone: "ally",
-      title: what ? `TEAMMATE CALLED ${what}` : "TEAMMATE CALLED ARTILLERY",
+      title: `TEAMMATE CALLED ${smoke ? "SMOKE" : "ARTILLERY"}`,
       detail: `Square ${sector} · ${landing ? "shells landing" : `first shell in ${secondsTo(g, m.firstImpactAt)}s`}`,
     };
   return landing
     ? {
         tone: "mission",
-        title:
-          m.shell === "shrapnel"
-            ? `SHRAPNEL BURSTING OVER ${sector}`
-            : m.shell === "smoke"
-              ? `SMOKE SCREEN ON ${sector}`
-              : `SHELLS LANDING ON ${sector}`,
-        detail: `${artilleryRules.shellCount} shells in four seconds`,
+        title: `${smoke ? "SMOKE" : "SHELLS"} LANDING ON ${sector}`,
+        detail: `${artilleryRules.shellCount} shells in ${artilleryRules.barrageDuration / 30} seconds`,
       }
     : {
         tone: "mission",
-        title: `${what ? `${what} ` : ""}SHELLS COMING · ${sector}`,
-        detail:
-          m.shell === "smoke"
-            ? `First shell in ${secondsTo(g, m.firstImpactAt)}s · smoke lasts ${smokeShellRules.lifetime / 30}s`
-            : `First shell in ${secondsTo(g, m.firstImpactAt)}s · stay away`,
+        title: `${smoke ? "SMOKE" : "SHELLS"} COMING · ${sector}`,
+        detail: `First shell in ${secondsTo(g, m.firstImpactAt)}s · ${smoke ? `smoke lasts ${smokeShellRules.lifetime / 30}s` : "stay away"}`,
       };
 }
 
@@ -136,6 +123,30 @@ export function readyBanner(glassesKey: string): ArtilleryBanner {
   return {
     tone: "ready",
     title: "ARTILLERY READY",
-    detail: `PRESS ${glassesKey}, THEN AIM`,
+    detail: `PRESS ${glassesKey}, AIM, CLICK`,
+  };
+}
+
+/**
+ * The first shell of a strike has landed and he is inside its circle: seven
+ * more are coming. Only a strike that can hurt him: the enemy's, or his own.
+ */
+export function dangerBanner(g: Game, p: Soldier, proneKey: string): ArtilleryBanner | null {
+  if (p.hp <= 0 || p.tank !== undefined) return null;
+  const m = g.artillery.missions.find(
+    (m) =>
+      !m.shell &&
+      (m.team !== p.team || m.actor === p.id) &&
+      g.tick >= m.firstImpactAt &&
+      g.tick <= m.firstImpactAt + artilleryRules.barrageDuration &&
+      dist(p, m.target) < m.dangerRadius,
+  );
+  if (!m) return null;
+  const first = m.impacts[0];
+  return {
+    tone: "danger",
+    title: "SHELLS · GET DOWN",
+    detail: p.prone ? "STAY FLAT" : `${proneKey} TO LIE FLAT, OR RUN`,
+    bearing: Math.atan2(first.x - p.x, p.z - first.z) - p.yaw,
   };
 }

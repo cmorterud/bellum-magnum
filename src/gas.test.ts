@@ -86,7 +86,8 @@ it("fires gas shells as an alternate artillery strike on the shared artillery co
   const target = { x: 10, z: 0, area: true as const };
   // The same rules as a fire mission, plus no gas onto a deployment.
   expect(gasStrikeReason(g, human, { x: -60, z: 0, area: true })).toBe("Too close to a spawn");
-  expect(gasStrikeReason(g, human, { x: 80, z: 0, area: true })).toBe("Mark ground 15–70 m away");
+  expect(gasStrikeReason(g, human, { x: 80, z: 0 })).not.toBeNull();
+  expect(gasStrikeReason(g, human, { x: -20, z: 0, area: true })).toBe("Mark ground 15–150 m away");
   const call = run(g, 1, { gasStrike: target }).find((e) => e.type === "gasStrike");
   expect(call).toMatchObject({ phase: "call", actor: 0 });
   expect(g.artillery.readyAt.blue).toBe(g.tick + artilleryRules.cooldown);
@@ -224,7 +225,6 @@ it("fires phosgene at Verdun in June 1916 and mustard on the 1917 maps", () => {
 it("fires the same salvo as a fire mission: shell count, scatter circle and arrival span", () => {
   expect(gasStrikeRules.shells).toBe(artilleryRules.shellCount);
   expect(gasStrikeRules.shellScatter).toBe(artilleryRules.scatterRadius);
-  expect(gasStrikeRules.deployClearance).toBe(artilleryRules.scatterRadius + gasStrikeRules.radius);
   let far = 0;
   for (let id = 1; id <= 60; id++) {
     const cloud = { id, x: 0, z: 0 };

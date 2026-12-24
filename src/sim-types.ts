@@ -410,10 +410,7 @@ export type Event = { id: number; tick: number } & (
       firstImpactAt: number;
       endsAt: number;
       radius: number;
-      uncertainty?: number;
-      // A single ranging round (src/artillery.ts rangingRules).
-      ranging?: boolean;
-      // Shrapnel or smoke; high explosive when absent (src/shell-kinds.ts).
+      // Smoke; high explosive when absent (src/shell-kinds.ts).
       shell?: ShellKind;
     }
   | {
@@ -434,31 +431,8 @@ export type Event = { id: number; tick: number } & (
       radius: number;
       hits: { target: number; damage: number }[];
     }
-  | {
-      // A shrapnel shell's airburst (src/shell-kinds.ts).
-      type: "shrapnelBurst";
-      actor: number;
-      mission: number;
-      shell: number;
-      at: V3;
-      // The balls' cone axis (shrapnelAxis).
-      dir: V3;
-      hits: { target: number; damage: number }[];
-    }
   // A mate pulled a half-buried man out of the earth (src/shell-shock.ts).
   | { type: "dugOut"; actor: number; target: number }
-  // A fire plan (src/fire-plans.ts): the SOS light or a lifting barrage called, and its end.
-  | {
-      type: "firePlan";
-      phase: "call";
-      plan: number;
-      kind: "sos" | "lift";
-      actor: number;
-      team: Team;
-      at: { x: number; y: number; z: number };
-      start: number;
-    }
-  | { type: "firePlan"; phase: "end"; plan: number; kind: "sos" | "lift"; team: Team }
   | { type: "smokeShellImpact"; actor: number; mission: number; shell: number; at: V3 }
   | {
       type: "smokeBloom";

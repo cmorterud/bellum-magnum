@@ -27,7 +27,6 @@ export const longer = {
   "src/gun-synth.ts": 1150,
   "src/architecture-geometry.ts": 1100,
   "src/coop/protocol.ts": 1100,
-  "src/artillery.ts": 1050,
   "src/house-kit.ts": 1050,
   "src/main.ts": 450,
 };

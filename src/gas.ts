@@ -6,7 +6,7 @@
 // enemy; a mask cuts it to a slow burn. Everything here is plain state
 // advanced by the fixed-tick simulation.
 import { artillerySector } from "./artillery-sectors";
-import { artilleryRules, artilleryTargetReason, barrageOffsets, launchShell, observedLay, teamHasHuman } from "./artillery";
+import { artilleryRules, artilleryTargetReason, barrageOffsets, launchShell, callRadius, teamHasHuman } from "./artillery";
 import { sightLimit } from "./night";
 import { spawnDistance } from "./spawn-front";
 import { baseGroundHeight, blocked, dist, playArea, walkSegment, type MapDefinition } from "./map";
@@ -52,7 +52,7 @@ export const gasRules = {
 // scatter and arrival pattern); each shell leaves its own patch of gas.
 export const gasStrikeRules = {
   // From the call to the first shell landing and its gas starting to spread.
-  flightTicks: 6 * 30,
+  flightTicks: 3 * 30,
   // How long each shell's patch of gas lasts from the moment it lands.
   lifetime: 25 * 30,
   grow: 3 * 30,
@@ -66,16 +66,13 @@ export const gasStrikeRules = {
   // seconds; masked, mustard still blisters skin at a slow burn.
   damagePerSecond: 12,
   maskedPerSecond: 1.5,
-  // No gas onto either team's deployment: the strike's aim point stays this
-  // far off (shell scatter + a patch), so no shell's patch reaches it.
-  deployClearance: 21 + 7,
   edgeMargin: 6,
   // Shells per strike, landing over the same span as a fire mission, within
   // this distance of the aim point. The cloud starts with the first. Plain
   // numbers because artillery.ts imports this file; gas-shells.test.ts holds
   // them equal to artilleryRules.shellCount and scatterRadius.
   shells: 8,
-  shellScatter: 21,
+  shellScatter: 14,
   // How long a shell's own jet of gas stays visible as it bursts.
   burstTicks: 3 * 30,
   // A bot caller chooses gas over high explosive only for a knot of at least
@@ -92,6 +89,8 @@ export interface GasCloud {
   heading: number;
   landAt: number;
   endsAt: number;
+  // How far from (x, z) its shells land (gasStrikeRules.shellScatter when absent).
+  scatter?: number;
   // Shells fired so far, and where each burst. A cloud made without shells
   // (a test or a review scene) leaves these out.
   launched?: number;
@@ -322,7 +321,9 @@ export function gasStrikeReason(g: Game, p: Soldier, target: Vec & { area?: bool
   const reason = artilleryTargetReason(g, p, target);
   if (reason) return reason;
   const at = target.area ? artillerySector(g.map, target) : target;
-  if ((["blue", "red"] as const).some((team) => spawnDistance(g, team, at) < gasStrikeRules.deployClearance)) return "Too close to a spawn";
+  // No gas onto either team's deployment: no shell's patch reaches it.
+  if ((["blue", "red"] as const).some((team) => spawnDistance(g, team, at) < callRadius(g, p, target) + gasStrikeRules.radius))
+    return "Too close to a spawn";
   return null;
 }
 export function requestGasStrike(g: Game, p: Soldier, target: Vec & { area?: boolean }) {
@@ -330,13 +331,7 @@ export function requestGasStrike(g: Game, p: Soldier, target: Vec & { area?: boo
   const gas = g.gas,
     area = playArea(g.map),
     m = gasStrikeRules.edgeMargin;
-  let at: Vec = target.area ? artillerySector(g.map, target) : target;
-  // Through field glasses the battery lays with what ranging taught it.
-  if (!target.area && g.humanPlayerIds.includes(p.id)) {
-    const error = observedLay(g, p, target);
-    at = { x: at.x + error.x, z: at.z + error.z };
-  }
-  if (g.artillery.spotting) delete g.artillery.spotting[p.team];
+  const at: Vec = target.area ? artillerySector(g.map, target) : target;
   const cloud: GasCloud = {
     id: ++gas.sequence,
     team: p.team,
@@ -347,6 +342,7 @@ export function requestGasStrike(g: Game, p: Soldier, target: Vec & { area?: boo
     heading: ((gas.sequence % 2 ? 1 : -1) * Math.PI) / 2 + 0.3 * Math.sin(gas.sequence * 1.7),
     landAt: g.tick + gasStrikeRules.flightTicks,
     endsAt: g.tick + gasStrikeRules.flightTicks + gasStrikeSpan(),
+    scatter: callRadius(g, p, target),
     launched: 0,
     bursts: [],
   };
@@ -371,11 +367,16 @@ export function requestGasStrike(g: Game, p: Soldier, target: Vec & { area?: boo
 // replay matches. The first lands close to the aim point, so the ground
 // marked is always gassed. `area` keeps shells inside the play area, as a
 // fire mission's are.
+export const cloudScatter = (cloud: Pick<GasCloud, "scatter">) => cloud.scatter ?? gasStrikeRules.shellScatter;
 const frac = (v: number) => v - Math.floor(v);
-export function gasShellTarget(cloud: Pick<GasCloud, "id" | "x" | "z">, index: number, area?: { width: number; depth: number }): Vec {
+export function gasShellTarget(
+  cloud: Pick<GasCloud, "id" | "x" | "z" | "scatter">,
+  index: number,
+  area?: { width: number; depth: number },
+): Vec {
   const a = (cloud.id * 2.39996 + index * 2.39996 * 1.618) % (Math.PI * 2);
   const u = frac(Math.sin(cloud.id * 12.9898 + index * 78.233) * 43758.5453);
-  const r = gasStrikeRules.shellScatter * (index ? Math.sqrt(0.01 + 0.99 * u) : 0.1 * u);
+  const r = cloudScatter(cloud) * (index ? Math.sqrt(0.01 + 0.99 * u) : 0.1 * u);
   const v = { x: cloud.x + Math.cos(a) * r, z: cloud.z + Math.sin(a) * r };
   if (!area) return v;
   return { x: clamp(v.x, -area.width / 2 + 1, area.width / 2 - 1), z: clamp(v.z, -area.depth / 2 + 1, area.depth / 2 - 1) };
@@ -575,7 +576,7 @@ function safePoint(g: Game, p: Soldier, cloud: GasCloud, patch: Vec): Vec {
   // First just past the patch the bot stands in, then clear of the whole strike.
   for (const [from, r] of [
     [patch, cloudRadius(1) + 6],
-    [c, gasStrikeRules.shellScatter + cloudRadius(1) + 4],
+    [c, cloudScatter(cloud) + cloudRadius(1) + 4],
   ] as const) {
     for (let i = 0; i < 12; i++) {
       const a = (i * Math.PI) / 6,
@@ -591,7 +592,7 @@ function safePoint(g: Game, p: Soldier, cloud: GasCloud, patch: Vec): Vec {
     }
     if (best) return best;
   }
-  const r = gasStrikeRules.shellScatter + cloudRadius(1) + 4;
+  const r = cloudScatter(cloud) + cloudRadius(1) + 4;
   return { x: clamp(c.x + home * r, -area.width / 2 + m, area.width / 2 - m), z: c.z };
 }
 // A bot in a cloud, or at its edge, walks out of it first.

@@ -12,7 +12,6 @@ import { mortarBotCommand } from "./bot-mortar";
 import { garrisonPost } from "./bot-garrison";
 import { nestBotCommand } from "./bot-nest";
 import { observerBotCommand, observerGoal, observerUnroutable } from "./bot-observer";
-import { botSosCall, liftBotCommand } from "./fire-plans";
 import { botWorkRules, dueOn } from "./ai/scheduler";
 import { sidecarBotCommand } from "./bot-sidecar";
 import { unstick } from "./bot-unstick";
@@ -201,29 +200,25 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
         zeroHourBotCommand(
           g,
           p,
-          liftBotCommand(
+          fieldGunBotCommand(
             g,
             p,
-            fieldGunBotCommand(
+            mortarBotCommand(
               g,
               p,
-              mortarBotCommand(
+              sidecarBotCommand(
                 g,
                 p,
-                sidecarBotCommand(
+                nestBotCommand(
                   g,
                   p,
-                  nestBotCommand(
+                  emplacementBotCommand(
                     g,
                     p,
-                    emplacementBotCommand(
+                    observerBotCommand(
                       g,
                       p,
-                      observerBotCommand(
-                        g,
-                        p,
-                        moraleBotCommand(g, p, () => chooseBotCommand(g, p), g.tactics ? storming(g, p, squadOf(g, p)) : false),
-                      ),
+                      moraleBotCommand(g, p, () => chooseBotCommand(g, p), g.tactics ? storming(g, p, squadOf(g, p)) : false),
                     ),
                   ),
                 ),
@@ -301,14 +296,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   c.gasStrike = botGasTarget(g, p) ?? undefined;
   // A storm of the keep calls the guns onto it first (src/ai/storm.ts).
   const squad = g.tactics ? squadOf(g, p) : undefined;
-  // A defender's SOS light when the enemy is out in front of his line in
-  // numbers (src/fire-plans.ts), else a fire mission on what he sees.
-  if (!c.gasStrike)
-    c.artillery =
-      stormFireMission(g, p, squad) ??
-      (botSosCall(g, p) ? { x: p.x, z: p.z, plan: "sos" as const } : undefined) ??
-      botArtilleryTarget(g, p) ??
-      undefined;
+  if (!c.gasStrike) c.artillery = stormFireMission(g, p, squad) ?? botArtilleryTarget(g, p) ?? undefined;
   c.flare = botFlareTarget(g, p) ?? undefined;
   c.reload = p.ammo < 1 || (p.ammo < (p.weapon === "serviceRifle" ? 2 : 15) && p.target < 0);
   c.yaw = p.yaw;
