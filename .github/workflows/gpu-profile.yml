@@ -25,6 +25,9 @@ on:
       maps:
         description: Scenarios, e.g. spring-offensive@64,verdun (empty for the usual three)
         default: ""
+      ab:
+        description: Page switches to compare with the game as shipped, e.g. burstlight=0;shadows=0
+        default: ""
   pull_request:
     types: [labeled, synchronize, reopened]
 
@@ -169,6 +172,7 @@ jobs:
       - name: Profile on the T4
         env:
           MAPS: ${{ inputs.maps }}
+          AB: ${{ inputs.ab }}
           CHROME_PATH: /usr/bin/google-chrome
           # A PR may ask for an A/B of page switches and fewer scenarios with
           # lines in its description, e.g. "gpu-profile-ab: simworker=0" and
@@ -178,7 +182,8 @@ jobs:
           args=(--headless-gpu --out "$RUNNER_TEMP/gpu-profile")
           if [ -z "$MAPS" ]; then MAPS=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-maps: *//p' | head -n 1); fi
           if [[ "$MAPS" =~ ^[a-z0-9@,-]+$ ]]; then args+=(--map "$MAPS"); fi
-          ab=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-ab: *//p' | head -n 1)
+          ab=$AB
+          if [ -z "$ab" ]; then ab=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-ab: *//p' | head -n 1); fi
           # "&" joins switches inside one variant, e.g. "pixels=200&ssao=0".
           ab_ok='^[A-Za-z0-9=;,.&_-]+$'
           if [[ "$ab" =~ $ab_ok ]]; then args+=(--ab "$ab"); fi
@@ -216,7 +221,7 @@ jobs:
           if-no-files-found: ignore
       # Nightly main runs become the baseline PRs compare against.
       - name: Save as the main baseline
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.maps == '')
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.maps == '' && inputs.ab == '')
         uses: actions/upload-artifact@v7
         with:
           name: gpu-profile-main
