@@ -22,7 +22,9 @@ export const ypresDressed = (map: MapDefinition) => dressed(map, "ypres-field");
 
 // Weathered concrete for the pillbox pieces: darker and greener than the
 // fresh grey other maps use, after a wet month under fire.
-export const pillboxConcrete = (stage: number) => (stage ? "#5a5b53" : "#64655c");
+// A closed one still held (src/pillbox.ts) is newer and paler, and tells from the ruins.
+export const pillboxConcrete = (stage: number, closed = false) =>
+  closed ? (stage ? "#8b897d" : "#9d9b8d") : stage ? "#5a5b53" : "#64655c";
 
 // The scar palette (drawn as one vertex-coloured mesh per piece).
 export const scarTints = { dark: "#262722", pock: "#3e3f39", mud: "#43392b", rust: "#5a3a26", lump: "#64655c", grass: "#454a2e" } as const;
@@ -39,10 +41,12 @@ export function pillboxScars(b: Box, h: number, stage = 0): FarmPart[] {
   const r = (k: number) => hash(seed * 7.13 + k * 3.71);
   const add = (name: string, at: FarmPart["at"], size: FarmPart["size"], tint: string, extra: Partial<FarmPart> = {}) =>
     parts.push({ name, shape: "box", at, size, tint, ...extra });
-  const roof = h < 0.6;
+  const roof = h < 0.65;
   // Pocks and spalls: shallow darker plates proud of each face by a few
   // millimetres, ragged by their mixed sizes. More once the piece is damaged.
-  const pocks = (roof ? 4 : 7) + stage * 4;
+  // A closed pillbox (src/pillbox.ts) is whole until it is hit.
+  if (b.founded && !roof && !stage) return parts;
+  const pocks = (b.founded ? 0 : roof ? 4 : 7) + stage * 4;
   for (let i = 0; i < pocks; i++) {
     const face = Math.floor(r(i) * 4),
       u = r(i + 40) - 0.5,
@@ -56,7 +60,7 @@ export function pillboxScars(b: Box, h: number, stage = 0): FarmPart[] {
   }
   // A broken corner: a bite out of the top edge shown as a dark socket, with
   // rebar ends bent out of it.
-  const corners = roof ? 2 : 1 + (stage ? 1 : 0);
+  const corners = b.founded ? Math.min(1, stage) : roof ? 2 : 1 + (stage ? 1 : 0);
   for (let i = 0; i < corners; i++) {
     const sx = r(200 + i) < 0.5 ? -1 : 1,
       sz = r(210 + i) < 0.5 ? -1 : 1,
@@ -79,7 +83,7 @@ export function pillboxScars(b: Box, h: number, stage = 0): FarmPart[] {
   }
   if (!roof) {
     // Camouflage mud thrown up the walls: broad low smears, thinning upward.
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < (b.founded ? 0 : 8); i++) {
       const face = i % 4,
         u = r(300 + i) - 0.5,
         tall = h * (0.3 + r(310 + i) * 0.4),
@@ -90,7 +94,7 @@ export function pillboxScars(b: Box, h: number, stage = 0): FarmPart[] {
       add("camouflage mud", [x, tall / 2, z], face < 2 ? [width, tall, 0.012] : [0.012, tall, width], scarTints.mud);
     }
     // A firing slit in the tall piers, facing west toward the British.
-    if (h > 2.2) add("loophole", [-(w / 2 + 0.01), h * 0.62, 0], [0.012, 0.16, Math.min(0.8, d * 0.6)], scarTints.dark);
+    if (h > 2.2 && !b.founded) add("loophole", [-(w / 2 + 0.01), h * 0.62, 0], [0.012, 0.16, Math.min(0.8, d * 0.6)], scarTints.dark);
     // Lumps of concrete at the foot.
     for (let i = 0; i < 2 + stage * 2; i++) {
       const a = r(400 + i) * Math.PI * 2,

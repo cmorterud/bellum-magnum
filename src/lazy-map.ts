@@ -29,6 +29,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   ctfCaptureLimit: 0,
   streams: 0,
   flood: 0,
+  pillboxes: 0,
   weaponPickups: 0,
   nests: 0,
   motorcycles: 0,

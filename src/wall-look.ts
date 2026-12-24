@@ -17,8 +17,9 @@ export function wallLook(map: MapDefinition, b: Box, stage: number): WallStyle {
   if (b.kind === "concrete")
     return {
       surface: "fort-concrete",
-      tint: ypresDressed(map) && b.landmark ? pillboxConcrete(stage) : knocked ? "#9b9789" : "#aeaa9c",
+      tint: ypresDressed(map) && b.landmark ? pillboxConcrete(stage, b.founded) : knocked ? "#9b9789" : "#aeaa9c",
       flat: true,
+      raised: b.founded && !!b.supports,
     };
   if (gallipoliDressed(map)) return { surface: "stone", tint: knocked ? "#a59a84" : "#c9bda2" };
   const stone = dressedStone.test(id);

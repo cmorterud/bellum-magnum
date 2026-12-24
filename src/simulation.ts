@@ -98,6 +98,7 @@ import {
 } from "./missions/director";
 import { goalInReach } from "./missions/crew";
 import type { MissionState } from "./missions/types";
+import { advanceCounterattack } from "./counterattack";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
 import type { HitHistory } from "./lag-compensation";
@@ -1166,6 +1167,7 @@ export class Game {
         }
       this.emit({ type: "score", points: { ...this.scores }, held });
     }
+    advanceCounterattack(this);
     const decided = advanceOffensive(this) ?? advanceHold(this) ?? advanceMission(this) ?? advanceReinforcements(this);
     if (
       decided ||

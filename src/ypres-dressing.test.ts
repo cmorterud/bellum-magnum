@@ -31,7 +31,11 @@ describe("Ypres dressing (polish E4)", () => {
     expect(top(0, -70)).toBeUndefined();
   });
   it("scars pillbox concrete within the piece and more once damaged", () => {
-    for (const b of trenchMap.boxes.filter((q) => q.landmark === "D")) {
+    // The broken ones of the ruins; a closed pillbox (src/pillbox.ts) is clean until it is hit.
+    const wall = trenchMap.boxes.find((q) => q.founded && !q.supports)!;
+    expect(pillboxScars(wall, wall.h, 0)).toEqual([]);
+    expect(pillboxScars(wall, wall.h, 1).length).toBeGreaterThan(0);
+    for (const b of trenchMap.boxes.filter((q) => q.landmark === "D").map((q) => ({ ...q, founded: undefined }))) {
       const fresh = pillboxScars(b, b.h, 0),
         hit = pillboxScars(b, b.h, 1);
       expect(fresh.length).toBeGreaterThan(5);

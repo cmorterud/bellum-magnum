@@ -16,6 +16,7 @@ import {
   laneTaken,
   type Lane,
 } from "./offensive-lanes";
+import type { CounterattackState } from "./counterattack";
 import { liftBarrage, type ZeroHourState } from "./zero-hour";
 
 // Attack and defend: an optional mode for a map that sets MapDefinition.offensive.
@@ -49,6 +50,8 @@ export interface OffensiveState {
   result: "taken" | "time" | null;
   // The opening bombardment, the whistles and the barrages (src/zero-hour.ts).
   zeroHour?: ZeroHourState;
+  // The last counterattack to go in (src/counterattack.ts).
+  counterattack?: CounterattackState;
 }
 
 export type OffensiveEvent =
@@ -63,6 +66,7 @@ export type OffensiveEvent =
       lane?: { name: string; opens: string | null };
     }
   | { type: "offensive"; phase: "retaken"; flag: string; lane: string }
+  | { type: "offensive"; phase: "counterattack"; flag: string }
   | { type: "offensive"; phase: "time" };
 
 const other = (t: Team): Team => (t === "blue" ? "red" : "blue");
@@ -217,9 +221,11 @@ function attackerSetback(map: MapDefinition, plan: OffensivePlan, phase: number,
 // 2026-12-13). The death sequence (src/death-sequence.ts) fits inside it.
 export const redeployTicks = 90;
 // How long a soldier of this side waits to redeploy. The defender comes back
-// without limit, so in an attack it waits longer.
-export const respawnTicks = (g: Pick<Game, "map" | "offensive">, team: Team) =>
-  g.offensive && team === g.offensive.defender ? (g.map.offensive?.defenderRespawn ?? 5) * 30 : redeployTicks;
+// without limit, so in an attack it waits longer, except in a counterattack.
+export const respawnTicks = (g: Pick<Game, "map" | "offensive" | "tick">, team: Team) =>
+  g.offensive && team === g.offensive.defender && g.tick >= (g.offensive.counterattack?.until ?? 0)
+    ? (g.map.offensive?.defenderRespawn ?? 5) * 30
+    : redeployTicks;
 
 // Flags each side holds: the score strip and the end of match line.
 function tally(g: Game) {

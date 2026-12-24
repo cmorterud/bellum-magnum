@@ -212,7 +212,12 @@ describe("trench prototype", () => {
             ),
         ).toBe(true);
     }
-    expect(map.terrain!.ramps.filter((r) => r.high === 2.4).every((r) => Math.abs(r.x) > widen(40))).toBe(true);
+    expect(
+      // Except the two up to the pillboxes between the German trenches.
+      map
+        .terrain!.ramps.filter((r) => r.high === 2.4 && !map.pillboxes?.some((b) => Math.hypot(b.x - r.x, b.z - r.z) < 12))
+        .every((r) => Math.abs(r.x) > widen(40)),
+    ).toBe(true);
     const entry = map.terrain!.ramps.find((r) => r.high === 2.4 && r.z === -1)!;
     expect(groundHeight(entry.x, entry.z, map)).toBeCloseTo(1.2);
   });

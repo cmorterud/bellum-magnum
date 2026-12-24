@@ -111,7 +111,7 @@ Free, no install, no sign-in.</p>
 | Map | Size | Objective |
 | --- | --- | --- |
 | Training grounds | Basic training, timed course, free practice | A seven-minute first run with a sergeant, then ten stations covering movement, weapons, gas, artillery, destruction, tanks and squad combat |
-| Ypres | 50v50 | Frezenberg, August 1917. Britain attacks across the flooded Hanebeek, by the duckboard tracks or wading among the shell holes: the German front trench, the pillboxes behind it, then Frezenberg ridge. Also plays as seven-flag domination and capture the flag with three flags a side |
+| Ypres | 50v50 | Frezenberg, August 1917. Britain attacks across the flooded Hanebeek, by the duckboard tracks or wading among the shell holes: the German front trench, the closed pillboxes behind it, then Frezenberg ridge, where one counterattack decides it. Also plays as seven-flag domination and capture the flag with three flags a side |
 | Ypres at night | 50v50 | Ypres after dark. You see about 15 m. Call flares from the tactical map (**F** switches it) to light the field; lamps mark the trenches and white tape the lanes through the wire. Also plays as capture the flag |
 | Verdun sector | 50v50 | Fleury and Thiaumont, June 1916. Germany attacks through shell-stripped woods, craters and communication trenches in four phases, to the gate of Fort Souville. Also plays as seven-flag domination and capture the flag with three flags a side |
 | Spring Offensive | 40v40, 64v64 in other modes | 21 March 1918. Germany attacks out of the fog: three lanes that advance apart, from the British outposts to the railhead, against the clock. Tanks on by default. Also plays as ten-flag domination and capture the flag |

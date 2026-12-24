@@ -5,6 +5,7 @@ import type { Destructible } from "./destruction";
 import { buildKitHouse, kitBay, type KitPlan } from "./house-kit";
 import { bakery, cottage } from "./house-kit-plans";
 import { ruinKitHouse } from "./kit-ruin";
+import { pillboxParts, pillboxSite, pillboxWays } from "./pillbox";
 import { gable, gableTop } from "./set-piece-shapes";
 
 export interface Landmark extends Vec {
@@ -255,7 +256,7 @@ export function buildLandmarks(map: MapDefinition): {
   };
   // A concrete pillbox (a German MEBU) built into the ground just behind a
   // front-trench flag, the best of the sites near it, with its slab roof.
-  const pillbox = (flag: string, id: string, sites: Vec[], open = false) => {
+  const crumbled = (flag: string, id: string, sites: Vec[], open = false) => {
     // An open pillbox keeps 2 m of bank between it and any trench, so a man
     // climbing out beside it is not walled in.
     const banked = (c: Vec) => {
@@ -284,6 +285,27 @@ export function buildLandmarks(map: MapDefinition): {
       });
     return site.c;
   };
+  // The deeper Ypres has them closed (src/pillbox.ts), at the best site nearest the first one asked for.
+  const closed = (flag: string, id: string, sites: Vec[], facing: 1 | -1 = -1) => {
+    const ok = sites.map((c) => ({ c, site: pillboxSite(map, c, [...map.boxes, ...parts]) })).filter((s) => s.site);
+    const best = ok.sort(
+      (a, b) =>
+        a.site!.level -
+        b.site!.level +
+        (Math.hypot(a.c.x - sites[0].x, a.c.z - sites[0].z) - Math.hypot(b.c.x - sites[0].x, b.c.z - sites[0].z)) * 0.05,
+    )[0];
+    if (!best) return null;
+    parts.push(...pillboxParts(best.c, flag, id, facing, best.site!.floor, lowestUnder));
+    (map.pillboxes ??= []).push({ id, flag, x: best.c.x, z: best.c.z, facing });
+    (map.navigationPoints ??= []).push(...pillboxWays(best.c, facing));
+    return best.c;
+  };
+  const lowestUnder = (b: Vec & { w: number; d: number }) => {
+    let low = Infinity;
+    for (const dx of [-0.5, 0, 0.5])
+      for (const dz of [-0.5, 0, 0.5]) low = Math.min(low, groundHeight(b.x + dx * b.w, b.z + dz * b.d, map));
+    return low;
+  };
   const grid = (x0: number, x1: number, z0: number, z1: number) => {
     const out: Vec[] = [];
     for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) out.push({ x: widen(x), z });
@@ -291,15 +313,19 @@ export function buildLandmarks(map: MapDefinition): {
   };
   // C and D: the German front trench's two bays, each marked by its pillbox.
   // Potsdam and Vampir were strongpoints on this stretch of the German line.
-  const potsdam = gap ? pillbox("C", "C", grid(31, 37, -46, -24), true) : null;
+  const potsdam = map.layoutRear
+    ? closed("C", "C", near({ x: 55, z: -25 }, 1))
+    : gap
+      ? crumbled("C", "C", grid(31, 37, -46, -24), true)
+      : null;
   landmarks.push(
     potsdam
       ? { id: "C", name: "Potsdam", kind: "bunker", radius: 5, ...potsdam }
       : { id: "C", name: "Potsdam", kind: "gunpit", radius: 5, ...pit },
   );
-  const vampir = pillbox("D", "D", grid(31, 35, 35, 48));
+  const vampir = map.layoutRear ? closed("D", "D", near({ x: 57, z: 55 }, 1)) : crumbled("D", "D", grid(31, 35, 35, 48));
   landmarks.push({ id: "D", name: "Vampir", kind: "bunker", radius: 5, ...(vampir ?? { x: widen(33), z: 41 }) });
-  if (map.layoutRear) landmarks.push(...depthLandmarks(map, parts, place, pillbox));
+  if (map.layoutRear) landmarks.push(...depthLandmarks(map, parts, place, closed));
   return { landmarks, parts };
 }
 export const isStructure = (b: Box) =>
@@ -373,7 +399,7 @@ const near = (c: Vec, reach: number, step = 1) => {
 // like, so a man can steer by it from the British jump-off trench.
 //   E Beck House: a red-brick Flemish farmhouse in ruins, its chimney still
 //     standing, with a pillbox poured in front of it facing the British.
-//   F Borry Farm: three low grey pillboxes in what was the farmyard, inside
+//   F Borry Farm: two low grey pillboxes in what was the farmyard, inside
 //     the stumps of its brick walls.
 //   G Frezenberg: the village on its rise, the broken tower of its church
 //     standing 12 m, the tallest thing on the battlefield.
@@ -417,34 +443,14 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
     // The flag stands in the farmyard on the house's south side: its ring
     // takes in the ruin's south rooms and the yard, open to the sky.
     landmarks.push({ id: "E", name: "Beck House", kind: "farmhouse", radius: 7, x: beck.x, z: beck.z - beck.d / 2 - 3.5 });
-    pillbox("E", "E", near({ x: beck.x - beck.w / 2 - 4.5, z: beck.z }, 3));
+    pillbox("E", "E", near({ x: beck.x - 12, z: beck.z - 3 }, 1));
   }
 
-  // F: Borry Farm. The cluster's centre is the flag; each pillbox takes the
-  // best site near its own spot.
-  const borry = { x: 84, z: 46 };
-  const offsets = [
-    [-4.5, -4.5],
-    [4.5, -2.5],
-    [-0.5, 5.5],
-  ] as const;
-  let bestCentre: Vec | null = null,
-    bestCount = -1;
-  for (const c of near(borry, 4)) {
-    const count = offsets.reduce((n, [dx, dz]) => {
-      const probe = { x: c.x + dx, z: c.z + dz };
-      const ok = place({ id: "probe", kind: "concrete", ...probe, w: 6.4, d: 4.8, h: 2.7 });
-      return n + (ok ? 1 : 0);
-    }, 0);
-    if (count > bestCount) {
-      bestCount = count;
-      bestCentre = c;
-    }
-    if (count === offsets.length) break;
-  }
-  if (bestCentre) {
-    const c = bestCentre;
-    offsets.forEach(([dx, dz], i) => pillbox("F", `F${i}`, near({ x: c.x + dx, z: c.z + dz }, 1)));
+  // F: Borry Farm. Two pillboxes stand in the farmyard, the flag between and behind them.
+  {
+    const c = { x: 84, z: 46 };
+    pillbox("F", "F0", near({ x: c.x - 3, z: c.z - 4 }, 2));
+    pillbox("F", "F1", near({ x: c.x - 3, z: c.z + 4 }, 1));
     // The farmyard's brick walls, broken to stumps with wide gaps.
     for (const [i, [dx, dz, w, d, h]] of [
       [-9, -2, 0.45, 5, 1.1],
@@ -529,6 +535,9 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
     if (prop) parts.push(prop);
   }
   landmarks.push({ id: "G", name: "Frezenberg", kind: "farmhouse", radius: 10, ...square });
+  // Two pillboxes on the brow of the rise either side of the village: the last line.
+  pillbox("G", "G0", near({ x: 101, z: -21 }, 3));
+  pillbox("G", "G1", near({ x: 101, z: 0 }, 3));
 
   // Behind the British line, the same depth turned about the centre (every
   // mode uses the whole field, Cody 2026-12-08): a farm and a cluster on the

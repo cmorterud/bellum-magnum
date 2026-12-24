@@ -5,6 +5,7 @@
 // a soldier sent up to his side's hide takes up the scoped rifle lying there
 // and keeps low behind its sandbags.
 import { angleDelta } from "./awareness";
+import { garrisonNest } from "./bot-garrison";
 import { armouryRoleRules, restNest } from "./ctf";
 import { mountedGun } from "./emplacements";
 import { factionFor, factions } from "./loadouts";
@@ -76,7 +77,7 @@ function climbTo(g: Game, p: Soldier, c: Command, at: { x: number; y: number; z:
   return true;
 }
 export function nestBotCommand(g: Game, p: Soldier, c: Command): Command {
-  if (p.hp <= 0 || p.tank !== undefined || g.humanPlayerIds.includes(p.id) || !g.ctf) return c;
+  if (p.hp <= 0 || p.tank !== undefined || g.humanPlayerIds.includes(p.id) || !(g.ctf || g.map.nests?.length)) return c;
   const mounted = mountedGun(g, p);
   const target = g.players.find((q) => q.id === p.target && q.hp > 0);
   if (mounted && isNest(mounted)) {
@@ -86,18 +87,21 @@ export function nestBotCommand(g: Game, p: Soldier, c: Command): Command {
     const onTarget = !!target && Math.abs(angleDelta(c.yaw, bearing)) < 0.08;
     c.fire = onTarget && !botHoldsFire(mounted.barrel) && (g.tick + p.id * 7) % botNestRules.burstCycle < botNestRules.burstOn;
     c.reload = mounted.ammo === 0;
-    if (g.tick - idleSince.get(p)! > botNestRules.idleTicks) {
+    // A garrison keeps its gun while its flag stands (src/bot-garrison.ts).
+    const done = g.ctf ? g.tick - idleSince.get(p)! > botNestRules.idleTicks : garrisonNest(g, p) !== mounted.owner;
+    if (done) {
       c.fire = false;
       c.interact = !p.commandInteractHeld;
       idleSince.delete(p);
-      restNest(g, mounted.owner, p.team);
+      if (g.ctf) restNest(g, mounted.owner, p.team);
     }
     return c;
   }
   idleSince.delete(p);
-  const role = g.ctf.roles[p.id];
-  if (role?.kind === "man") {
-    const gun = g.emplacements.get(role.nest!);
+  const role = g.ctf?.roles[p.id],
+    nest = role?.kind === "man" ? role.nest : garrisonNest(g, p);
+  if (nest !== undefined) {
+    const gun = g.emplacements.get(nest);
     if (!gun || gun.operator !== undefined) return c;
     if (climbTo(g, p, c, gun.seat) || Math.abs(gun.seat.y - p.y) > botNestRules.seatLevel) return c;
     const d = Math.hypot(gun.seat.x - p.x, gun.seat.z - p.z);
