@@ -6,6 +6,7 @@
 // build, which fills the detailed counters; a normal build leaves them 0.
 // Normal play never installs this.
 import type * as pc from "playcanvas";
+import { viewFilter } from "./view-filter";
 import { GpuYardstick } from "./gpu-yardstick";
 
 // One row per animation frame. The PlayCanvas counters describe the frame
@@ -40,8 +41,8 @@ export const frameColumns = [
   // What a fixed piece of work took the graphics chip (gpu-yardstick.ts): every three seconds, else -1.
   // The picture before each was not drawn.
   "yardstickMs",
-  // 1 while a CSS filter lies over the whole canvas (shell shock, the player's death).
-  "canvasFilter",
+  // 1 while the whole view is blurred or drained of colour (view-filter.ts).
+  "viewFilter",
 ] as const;
 
 type Device = pc.GraphicsDevice & {
@@ -126,7 +127,7 @@ export class FrameProfile {
       heap / 1048576,
       Math.round(this.renderScale() * 100),
       this.yardstick?.step(performance.now()) ?? -1,
-      device.canvas?.style.filter ? 1 : 0,
+      viewFilter(this.app).shown ? 1 : 0,
     ]);
   }
   start() {

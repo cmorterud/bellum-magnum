@@ -1,6 +1,7 @@
 // The frame loop: ticks owed, the camera, then every view drawn over the battle.
 import { ShellShockView, type ShockFrame } from "./shell-shock-view";
 import { deathScreen } from "../death-sequence";
+import { viewFilter } from "../engine/render/view-filter";
 import { MarkHud } from "./mark-hud";
 import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
@@ -133,15 +134,12 @@ import { page } from "./page";
 // Shell shock as felt (src/app/shell-shock-view.ts), updated each frame.
 let shellShockView: ShellShockView | undefined;
 let shockFrame: ShockFrame = { muffle: 0, knock: 0, yaw: 0, pitch: 0, grit: 0 };
-let deathScreenFilter = "",
-  deathVeilStyle = "",
+let deathVeilStyle = "",
   nextHeartbeat = 0;
 function updateDeathScreen(now: number) {
   const frame = paused ? null : renderer.deathFrame,
     screen = deathScreen(frame);
-  if (screen.filter !== deathScreenFilter) {
-    renderer.canvas.style.filter = deathScreenFilter = screen.filter;
-  }
+  viewFilter(renderer.app).set("death", screen.tone);
   const veil = [screen.veil, screen.red, frame ? frame.card : 1].map((v) => v.toFixed(3));
   if (veil.join() !== deathVeilStyle) {
     deathVeilStyle = veil.join();
@@ -426,7 +424,7 @@ function runFrame(now: number) {
   setLast(Math.max(last, now));
   if (started) {
     // Shell shock: the near burst whites out, rings and dulls; shaking wanders the aim.
-    shellShockView ??= new ShellShockView(el("hud"), renderer.canvas);
+    shellShockView ??= new ShellShockView(el("hud"), (tone) => viewFilter(renderer.app).set("shock", tone));
     shellShockView.calm = calm;
     shellShockView.digKey = keyLabel(settings.bindings.interact);
     renderer.deathSequenceOn = deathcamAllowed && !calm;

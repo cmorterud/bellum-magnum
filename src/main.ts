@@ -25,6 +25,7 @@ import { Renderer } from "./rendering";
 import { onUnlessOff } from "./visual-switches";
 import { coopState } from "./app/coop-state";
 import { BotDebugView } from "./bot-debug";
+import { viewFilter } from "./engine/render/view-filter";
 import { FrameProfile } from "./engine/render/frame-profile";
 import { battlePerformance } from "./engine/battle-performance";
 import { recordDrawBreakdown } from "./engine/render/draw-breakdown";
@@ -289,6 +290,7 @@ try {
     // ?gpuhide=soldiers: what each group costs the GPU's scene pass (src/gpu-hide.ts).
     installGpuHide(renderer.app, renderer.camera.camera!.camera);
   }
+  viewFilter(renderer.app);
   if (params.has("standIns")) renderer.standInDistance = Number(params.get("standIns")) > 0 ? Number(params.get("standIns")) : Infinity;
   let renderStart: number | undefined;
   renderer.app.on("prerender", () => {

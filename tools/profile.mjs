@@ -696,7 +696,7 @@ function stretches(rows, col, t0, length = 10) {
     fps: r1((1000 * v.length) / v.reduce((a, r) => a + r[c.intervalMs], 0)),
     gpuMs: spread(v.map((r) => r[c.gpuMs]))?.p50 ?? null,
     yardstickMs: quickest(v.map((r) => r[c.yardstickMs])),
-    filteredPct: Math.round((100 * v.filter((r) => r[c.canvasFilter] > 0).length) / v.length),
+    filteredPct: Math.round((100 * v.filter((r) => r[c.viewFilter] > 0).length) / v.length),
   }));
 }
 // The quickest, to a hundredth of a millisecond: anything else the chip was

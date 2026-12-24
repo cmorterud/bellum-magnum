@@ -1,3 +1,4 @@
+import type { ViewTone } from "./engine/render/view-filter";
 import { limpTicks } from "./downed-pose";
 import { deathStyleTicks, type DeathStyle } from "./death-style";
 
@@ -222,13 +223,10 @@ export const deathSide = (id: number, life: number): 1 | -1 => (((id * 73856093)
 // shots.
 export const deathSequenceEnabled = () => typeof location === "undefined" || new URLSearchParams(location.search).get("deathcam") !== "0";
 
-// The canvas filter and veil for a frame (null = clear).
-export function deathScreen(f: DeathFrame | null) {
-  if (!f) return { filter: "", veil: 0, red: 0 };
-  const parts: string[] = [];
-  if (f.saturation < 0.995) parts.push(`saturate(${f.saturation.toFixed(3)})`);
-  if (f.blur > 0.05) parts.push(`blur(${f.blur.toFixed(2)}px)`);
-  const bright = 1 - f.dark * 0.45;
-  if (bright < 0.995) parts.push(`brightness(${bright.toFixed(3)})`);
-  return { filter: parts.join(" "), veil: f.dark, red: f.red };
+// What the view goes through (src/engine/render/view-filter.ts) and the veil for a frame (null = clear).
+export function deathScreen(f: DeathFrame | null): { tone?: ViewTone; veil: number; red: number } {
+  if (!f) return { veil: 0, red: 0 };
+  const tone = { saturate: f.saturation, blur: f.blur > 0.05 ? f.blur : 0, brightness: 1 - f.dark * 0.45 };
+  const clear = tone.saturate >= 0.995 && !tone.blur && tone.brightness >= 0.995;
+  return { tone: clear ? undefined : tone, veil: f.dark, red: f.red };
 }

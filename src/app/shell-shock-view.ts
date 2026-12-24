@@ -9,6 +9,7 @@
 // - shelling that goes on leaves the aim wandering (`wander`, added to the
 //   look as the scope's sway is, so the sim and the co-op wire don't change).
 import { shellShockRules } from "../shell-shock";
+import type { ViewTone } from "../engine/render/view-filter";
 import type { Soldier } from "../sim-types";
 
 export const shellShockViewRules = {
@@ -52,13 +53,13 @@ export class ShellShockView {
   private wanderPhase = Math.random() * 100;
   private lastWander = { yaw: 0, pitch: 0 };
   private pendingGrit: number[] = [];
-  private canvasFilter = "";
   /** Reduce motion and flashes (src/controls.ts): no whiteout, blur, knock-down roll or aim wander; the ears still ring. */
   calm = false;
 
   constructor(
     parent: HTMLElement,
-    private canvas: HTMLCanvasElement,
+    // Blurs and drains the picture (src/engine/render/view-filter.ts).
+    private filter: (tone: ViewTone | undefined) => void,
   ) {
     this.root = document.createElement("div");
     this.root.id = "shell-shock";
@@ -93,13 +94,13 @@ export class ShellShockView {
     const swim = s >= shellShockViewRules.whiteout ? Math.max(0, 1 - age / (1 + 3 * s)) * s : 0;
     this.flash.style.opacity = enabled && !this.calm ? (white * 0.92).toFixed(3) : "0";
     // Calm keeps only the colour draining, so the hit still reads without a flash or blur.
-    const filter =
-      enabled && swim > 0.02
-        ? this.calm
-          ? `saturate(${(1 - swim * 0.5).toFixed(2)})`
-          : `blur(${(swim * 4).toFixed(2)}px) saturate(${(1 - swim * 0.7).toFixed(2)}) contrast(${(1 - swim * 0.25).toFixed(2)})`
-        : "";
-    if (filter !== this.canvasFilter) this.canvas.style.filter = this.canvasFilter = filter;
+    this.filter(
+      !enabled || swim <= 0.02
+        ? undefined
+        : this.calm
+          ? { saturate: 1 - swim * 0.5 }
+          : { blur: swim * 4, saturate: 1 - swim * 0.7, contrast: 1 - swim * 0.25 },
+    );
     this.drawClods(now);
     // Half-buried: the earth stands while he's in it and falls away as he digs.
     const left = p.hp > 0 && enabled ? (p.buriedUntil ?? 0) - tick : 0;
@@ -213,7 +214,7 @@ export class ShellShockView {
     this.blast = { at: -Infinity, strength: 0 };
     this.flash.style.opacity = "0";
     this.buried.style.opacity = "0";
-    if (this.canvasFilter) this.canvas.style.filter = this.canvasFilter = "";
+    this.filter(undefined);
   }
 }
 

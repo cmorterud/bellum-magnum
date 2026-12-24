@@ -82,7 +82,9 @@ describe("player death sequence", () => {
   });
 
   it("clears the screen when alive", () => {
-    expect(deathScreen(null)).toEqual({ filter: "", veil: 0, red: 0 });
-    expect(deathScreen(deathFrame("fall", 60, 1)).filter).toMatch(/saturate.*blur.*brightness/);
+    expect(deathScreen(null)).toEqual({ veil: 0, red: 0 });
+    const tone = deathScreen(deathFrame("fall", 60, 1)).tone!;
+    expect(tone.blur).toBeGreaterThan(0);
+    expect(Math.max(tone.saturate!, tone.brightness!)).toBeLessThan(1);
   });
 });
