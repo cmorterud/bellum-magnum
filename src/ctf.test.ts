@@ -462,7 +462,9 @@ describe("capture the flag presentation", () => {
     expect(domination).toContain('href="?map=trenches&view=third&mode=ctf"');
     expect(domination).toMatch(/<span aria-current="page"><strong>Domination/);
     expect(modeChoice(trenchMap, "ctf", new URLSearchParams("map=trenches&mode=ctf"))).toContain('href="?map=trenches"');
-    expect(modeChoice(fortVauxMap, "domination", query)).toBe("");
+    const fort = modeChoice(fortVauxMap, "domination", query);
+    expect(fort).toContain("Attack and defend");
+    expect(fort).not.toContain("mode=ctf");
     // A battlefield with a co-op mission offers it beside its battle.
     expect(modeChoice(zeppelinMap, "domination", query)).toMatch(/mode=mission"><strong>Mission: Burn the Airship/);
   });

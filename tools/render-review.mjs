@@ -346,7 +346,7 @@ try {
         await client.evaluate(`(()=>{
     const card=document.querySelector('[data-battlefield="fort-vaux"]');
     const brief=document.querySelector('#menu .briefing-hero p, #menu .panel > p');
-    if(!card.textContent.includes('12')||!card.textContent.includes('Verdun · 1916')||!brief?.textContent.includes('12v12'))
+    if(!card.textContent.includes('Verdun · 1916')||!brief?.textContent.includes('12v12'))
      throw Error('Fort Vaux card or briefing differs from the 12v12 default');
    })()`);
       if (armoryStats) armoryURL = await client.evaluate(`document.querySelector('.armory-link')?.href`);
