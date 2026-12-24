@@ -29,6 +29,9 @@ export const flareRules = {
   edgeMargin: 4,
 };
 
+// Where flares are few, how many a bot must hear firing, and how far ahead of the clock a side may spend them.
+const limitedFlares = { heard: 3, ahead: 0.05 };
+
 export interface Flare {
   id: number;
   team: Team;
@@ -45,11 +48,14 @@ export interface FlareState {
   // Called and on the way up, and burning overhead.
   flares: Flare[];
   sequence: number;
+  // How many each side has left, where a map gives it only so many.
+  left?: Record<Team, number>;
 }
-export const createFlareState = (): FlareState => ({
+export const createFlareState = (each?: number): FlareState => ({
   readyAt: { blue: flareRules.initialDelay, red: flareRules.initialDelay },
   flares: [],
   sequence: 0,
+  ...(each === undefined ? {} : { left: { blue: each, red: each } }),
 });
 
 type Lit = { tick: number; flares?: FlareState };
@@ -93,6 +99,7 @@ export function flareTargetReason(g: Game, p: Soldier, target: Vec & { area?: bo
   if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return "Pick a target";
   const area = playArea(g.map);
   if (Math.abs(target.x) > area.width / 2 || Math.abs(target.z) > area.depth / 2) return "Pick a square on the map";
+  if (g.flares.left && g.flares.left[p.team] <= 0) return "No flares left";
   if (g.tick < g.flares.readyAt[p.team]) return "Flare pistol is reloading";
   return null;
 }
@@ -115,6 +122,7 @@ export function requestFlare(g: Game, p: Soldier, target: Vec & { area?: boolean
   };
   g.flares.flares.push(flare);
   g.flares.readyAt[p.team] = g.tick + flareRules.cooldown;
+  if (g.flares.left) g.flares.left[p.team]--;
   g.emit({
     type: "flare",
     phase: "call",
@@ -152,6 +160,13 @@ export function botFlareTarget(g: Game, p: Soldier): Vec | null {
   const heard = g.players.filter(
     (q) => q.hp > 0 && q.team !== p.team && g.tick - q.lastShotAt < 90 && dist(p, q) > 18 && dist(p, q) < 80 && dark(q),
   );
+  // With only a few for the whole battle, he waits for a crowd worth lighting,
+  // and keeps the last ones for later.
+  const left = g.flares.left?.[p.team];
+  if (left !== undefined) {
+    const spent = 1 - left / (g.map.night.flares ?? 1);
+    if (heard.length < limitedFlares.heard || spent > g.tick / g.duration + limitedFlares.ahead) return null;
+  }
   // The busiest spot first.
   heard.sort(
     (a, b) => heard.filter((q) => dist(q, b) < 15).length - heard.filter((q) => dist(q, a) < 15).length || dist(p, a) - dist(p, b),

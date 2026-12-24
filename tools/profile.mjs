@@ -21,7 +21,7 @@
 //   <scenario>/end.jpg      what the screen showed at the end
 //
 // Options (all optional):
-//   --map spring-offensive,verdun   scenarios (default: spring-offensive, verdun, night-raid)
+//   --map spring-offensive,verdun   scenarios (default: spring-offensive, verdun, st-eloi)
 //   --map verdun@50                 a map at a team size
 //   --seconds 60       measured seconds per scenario, from the Begin click
 //   --trace 15         seconds of Chrome trace from the Begin click (0: none)
@@ -103,7 +103,7 @@ if (
   !(width > 0 && height > 0)
 )
   throw Error("Bad option: see --help");
-const baseScenarios = option("--map", "spring-offensive,verdun,night-raid")
+const baseScenarios = option("--map", "spring-offensive,verdun,st-eloi")
   .split(",")
   .map((s) => {
     const [map, team] = s.trim().split("@");

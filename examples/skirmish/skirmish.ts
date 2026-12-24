@@ -106,6 +106,7 @@ export class Skirmish implements AiWorld {
       walkable: (a, b) => walk(a, b),
       route: (a, b) => pathfind(a, b, navWorld),
       reaches: (a, goals) => routesJoin(a, goals, navWorld),
+      objectives: () => this.sectors,
       objectiveOpen: () => true,
       onObjective: (p, o) => dist(p, o) < 6,
       heavyWeapon: () => false,

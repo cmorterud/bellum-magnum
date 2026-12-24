@@ -1,4 +1,5 @@
 // What each event of the simulation sounds and looks like to the player.
+import { witnessed } from "../flag-reports";
 import type { Event } from "../sim-types";
 import { shownName } from "../soldier-names";
 import { battlePerformance } from "../engine/battle-performance";
@@ -354,15 +355,24 @@ export function handle(e: Event) {
       gasAudio.gong(0.5);
     }
   }
+  // Nobody of yours was there to see it, so you are not told (src/flag-reports.ts).
+  const unseen = e.type === "capture" && !witnessed(game, game.localPlayer.team, e.sector);
   if (audio && scored()) {
-    audio.music.stir(stirs(game, e));
+    if (!unseen) audio.music.stir(stirs(game, e));
     const ours = game.localPlayer.team;
-    if (e.type === "capture") audio.music.accent(e.team === ours ? "gain" : "loss");
+    if (e.type === "capture" && !unseen) audio.music.accent(e.team === ours ? "gain" : "loss");
     if (e.type === "flag" && e.action === "capture") audio.music.accent(e.team === ours ? "loss" : "stride");
     if (e.type === "offensive" && e.phase === "taken") audio.music.accent(game.offensive?.attacker === ours ? "stride" : "loss");
     if (e.type === "hold" && e.phase === "beaten") audio.music.accent("gain");
   }
-  if (e.type === "capture") sound(740, 0.35);
+  if (e.type === "capture" && !unseen) sound(740, 0.35);
+  // Word comes back from a crater, and it is not as the map said.
+  if (e.type === "report" && e.team === game.localPlayer.team && game.localPlayer.hp > 0) {
+    const flag = game.sectors.find((s) => s.id === e.sector),
+      name = (flag?.name ?? `Flag ${e.sector}`).toUpperCase();
+    setCallout(`${name}: ${!e.owner ? "NOBODY HOLDS IT" : e.owner === e.team ? "OURS" : "THE ENEMY HAS IT"}`);
+    setCalloutUntil(performance.now() + 3000);
+  }
   if (e.type === "flag") {
     ctfAnnouncer.event(game, e);
     const ours = e.team === game.localPlayer.team;

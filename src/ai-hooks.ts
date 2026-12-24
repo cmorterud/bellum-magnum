@@ -5,6 +5,7 @@
 import type { AiHooks, AiObjective, AiSoldier } from "./ai/world";
 import { artilleryRules, artilleryTargetReason } from "./artillery";
 import { flagContains } from "./domination";
+import { knownFlags } from "./flag-reports";
 import type { Vec } from "./engine/vec";
 import { artilleryExplosionProfile } from "./destruction";
 import { blocked, dist, groundHeight, walkSegment } from "./map";
@@ -23,6 +24,7 @@ export function gameAiHooks(g: Game): AiHooks {
     route: (from, to) => pathfind(from, to, g.map, true),
     reaches: (from, goals) => routesJoin(from, goals, g.map),
     objectiveOpen: (index) => objectiveOpen(g, index),
+    objectives: (team) => knownFlags(g, team),
     onObjective: (p, objective: AiObjective) => flagContains(g, soldier(p), objective),
     heavyWeapon: (p) => soldier(p).weapon === "machineGun" || soldier(p).mountedGun !== undefined,
     // Capture the flag is a game of raids, not of holding ground: no morale

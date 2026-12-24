@@ -15,7 +15,7 @@ export const warDays: readonly WarDay[] = [
   { date: "1914-11-11", map: "trenches", text: "At Nonne Bosschen, east of Ypres, the Prussian Guard's attack is thrown back." },
   {
     date: "1914-12-25",
-    map: "night-raid",
+    map: "st-eloi",
     text: "The Christmas truce: along stretches of the line near Ypres, British and German soldiers meet in no man's land.",
   },
   { date: "1915-01-19", map: "zeppelin", text: "The first Zeppelin raid on Britain: L 3 and L 4 bomb Great Yarmouth and King's Lynn." },
@@ -37,6 +37,11 @@ export const warDays: readonly WarDay[] = [
   { date: "1916-01-09", map: "gallipoli", text: "The last British troops leave Cape Helles, and the Gallipoli campaign is over." },
   { date: "1916-02-21", map: "verdun", text: "The Battle of Verdun begins with a bombardment from more than a thousand German guns." },
   { date: "1916-02-25", map: "verdun", text: "Fort Douaumont, the strongest of Verdun's forts, falls to a handful of German soldiers." },
+  {
+    date: "1916-03-27",
+    map: "st-eloi",
+    text: "Six mines go up under the German trenches at St Eloi, south of Ypres, and the fight for the craters begins.",
+  },
   { date: "1916-06-02", map: "fort-vaux", text: "German troops reach the roof of Fort Vaux, and the siege of its galleries begins." },
   { date: "1916-06-07", map: "fort-vaux", text: "Out of water, Major Raynal surrenders Fort Vaux after a week underground." },
   { date: "1916-06-23", map: "verdun", text: "Phosgene shells fall ahead of the German attack on Fleury and Thiaumont." },
@@ -71,7 +76,7 @@ export const warDays: readonly WarDay[] = [
     map: "spring-offensive",
     text: "Operation Michael: in thick fog, the German Spring Offensive falls on the British line around St. Quentin.",
   },
-  { date: "1918-04-09", map: "night-raid", text: "Operation Georgette: the German offensive on the Lys threatens Ypres once more." },
+  { date: "1918-04-09", map: "st-eloi", text: "Operation Georgette: the German offensive on the Lys threatens Ypres once more." },
   {
     date: "1918-04-24",
     map: "spring-offensive",

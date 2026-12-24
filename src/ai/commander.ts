@@ -27,6 +27,10 @@ import { planStorm, type Storm } from "./storm";
 export const commandRules = {
   // Strength within this of a flag bears on it.
   near: 30,
+  // Where a side must see for itself (AiObjective.seenAt), its reserve goes to
+  // look at an own flag nobody has seen for this long, and one squad of three
+  // or more is a patrol: it slips off to the enemy flag thought emptiest.
+  lookAgain: 60 * 30,
   // The main effort is sent this many soldiers for each enemy believed on the
   // flag, and never fewer than minMass or less than massShare of the
   // soldiers free to attack.
@@ -118,7 +122,8 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
   const side = g.picture?.sides[team];
   if (!side || !squads.length) return false;
   const board = (side.board ??= createBoard());
-  const flags = g.sectors
+  const known = g.ai.objectives(team);
+  const flags = known
     .map((s, i) => ({ s, i }))
     .filter((f) => g.ai.objectiveOpen(f.i))
     .map((f) => {
@@ -278,7 +283,10 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
   const attacker = !!g.offensive && g.offensive.attacker === team;
   const keep = attacker && main && targets.length === 1 && (flags.length > 1 || g.offensive!.lanes) ? main : undefined;
   if (main && !keep && units.length >= 4 && ownedFlags.length && free().length >= 3) {
-    const post = ownedFlags.reduce((a, b) => (dist(b.s, main!.s) < dist(a.s, main!.s) ? b : a));
+    const unseen = ownedFlags
+      .filter((f) => f.s.seenAt !== undefined && g.tick - f.s.seenAt > commandRules.lookAgain)
+      .sort((a, b) => a.s.seenAt! - b.s.seenAt! || a.i - b.i)[0];
+    const post = unseen ?? ownedFlags.reduce((a, b) => (dist(b.s, main!.s) < dist(a.s, main!.s) ? b : a));
     // The squad nearest that flag and farthest from the fight.
     // The squad that was the reserve stays the reserve; otherwise the squad
     // nearest that flag, and not one in the middle of an attack.
@@ -290,6 +298,17 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
     const pool = free().filter(fresh);
     reserve = was ?? (pool.length ? pool : free()).sort((a, b) => dist(a.at, post.s) - dist(b.at, post.s) || a.s.id - b.s.id)[0];
     give(reserve, "reserve", post.i);
+  }
+  if (main && others.length && others[0].s.seenAt !== undefined && units.length >= 3 && free().length >= 2) {
+    const was = free().find((u) => {
+      const old = board.missions[u.s.id];
+      return old?.kind === "fix" && others.some((f) => f.i === old.flag) && g.tick - old.on < commandRules.stickTicks * 2;
+    });
+    if (was) give(was, "fix", board.missions[was.s.id].flag);
+    else {
+      const empty = [...others].sort((a, b) => a.foe - b.foe || dist(b.s, main!.s) - dist(a.s, main!.s) || a.i - b.i)[0];
+      send(empty, "fix", 0, 1, 1);
+    }
   }
   if (main) {
     const mass = Math.max(
@@ -344,7 +363,7 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
   // gathered (src/squads.ts formUp).
   for (const u of units) {
     const m = missions[u.s.id];
-    const massed = m?.kind === "assault" && !!g.sectors[m.flag].owner && g.sectors[m.flag].owner !== team;
+    const massed = m?.kind === "assault" && !!known[m.flag].owner && known[m.flag].owner !== team;
     if (massed) u.s.assault ??= g.tick;
     else u.s.assault = null;
   }

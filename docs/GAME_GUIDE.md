@@ -219,13 +219,14 @@ A barbed-wire belt surrounds the sector, just outside the playable area. Inside 
 
 ## Capture the flag
 
-Ypres, Ypres at night, Verdun sector, Spring Offensive and Nimy offer capture the flag beside their other modes. Choose **Capture the flag** under the map cards in the briefing, or add `?mode=ctf` to the URL (`?map=trenches&mode=ctf`). Domination stays the default, and other maps ignore the parameter. The mode came from playtest feedback that a domination match on Ypres invites camping one flag: here each side has **three flag pickup points**, so no single spot can be held against every raid, and one **drop point**.
+Ypres, St Eloi Craters, Verdun sector, Spring Offensive and Nimy offer capture the flag beside their other modes. Choose **Capture the flag** under the map cards in the briefing, or add `?mode=ctf` to the URL (`?map=trenches&mode=ctf`). Domination stays the default, and other maps ignore the parameter. The mode came from playtest feedback that a domination match on Ypres invites camping one flag: here each side has **three flag pickup points**, so no single spot can be held against every raid, and one **drop point**.
 
 | | Blue pickup points | Red pickup points | Drop points |
 | --- | --- | --- | --- |
-| Ypres (by day or at night) | A Wieltje, in the rear; B North outpost and C South outpost, in no man's land | D Frezenberg, in the rear; E North outpost, F South outpost | Each side's front trench, in its centre stretch |
+| Ypres | A Wieltje, in the rear; B North outpost and C South outpost, in no man's land | D Frezenberg, in the rear; E North outpost, F South outpost | Each side's front trench, in its centre stretch |
 | Verdun sector | A Souville glacis, in the rear; B Chapitre Wood, C Fleury | D Dame Ravine, E Hardaumont Work; F Caillette Wood, in the rear | The French post at (-68, 2); the German front trench, at its centre bay |
 | Spring Offensive | A Brigade HQ, in the rear; B North post, C South post, on the front trench floor | D Chalk quarry, E Sunken lane; F Jump-off trench, in the rear | The British front trench; the Hill Redoubt |
+| St Eloi Craters (first to 3) | A North, B Middle and C South dugout, in front of the British trench | D South, E Middle and F North dugout, in front of the German trench | Each side's trench, at its centre |
 | Nimy | A The slag heap and B Mons station, in the rear; C Brewery yard | D Railway bridge and F The lock, on the canal; E Nimy church | Each side's end of the Rue de Mons |
 
 Each side has at least one flag deep in its own ground, so raids cross the whole map, and at least one within about 110 m of the raiders' drop point, so a carry can succeed. Where every carry was 130 m or more, bots scored about once in eight minutes. Spawns stand well clear of the forward flags: a carrier who meets men coming back beside the flag he has just taken gets no further.
@@ -258,41 +259,26 @@ The two guns are solid and never move. Their shots are for something miles away:
 
 ## The Ypres mine
 
-Partway through every battle at Ypres, by day or night, a mine goes up under no man's land: two minutes after the whistle in attack and defend, short of the German wire between Potsdam and Vampir, and three minutes in in domination and capture the flag, under the Hanebeek Culvert. Both sides are told 20 seconds before. The minimap circles the ground above it, and for the last six seconds the earth trembles.
+Partway through every battle at Ypres a mine goes up under no man's land: two minutes after the whistle in attack and defend, short of the German wire between Potsdam and Vampir, and three minutes in in domination and capture the flag, under the Hanebeek Culvert. Both sides are told 20 seconds before. The minimap circles the ground above it, and for the last six seconds the earth trembles.
 
 Everyone still on that ground when it goes up dies, whichever side he is on. Men within another 14 m are hurt, less so behind earth, and those further out are knocked about and deafened. What is left is a crater about 25 m from lip to lip and over 4 m deep, with a raised rim and a skirt of thrown earth. It stays for the rest of the match: you can walk in and out of it on every side and fire over its lip, and in domination flag D now stands at the bottom of it. Bots clear the ground in time and won't walk onto it. There is no mine in Hold the Line or the co-op missions.
 
 The rules are in `src/mine.ts`, the crater's shape in `src/mine-shape.ts`, and a map's own mine in `MapDefinition.mine`. The crater opens one 8 m patch of ground a tick, and co-op pages work out its earth for themselves, so it costs about 8 KB on the wire.
 
-## Ypres at night
+## St Eloi Craters
 
-Choose **Ypres at night** in the start menu or open `?map=night-raid`. It is Ypres's ground after dark, 208 by 160 m with 50 soldiers a side as by day: the same trenches, wire and four flags, so knowing the day map is knowing this one.
+Choose **St Eloi Craters** in the start menu or open `?map=st-eloi`. April 1916, south of Ypres, at night: Britain against Imperial Germany, 16 a side on 160 by 112 m. Mines have blown seven craters across the line. Each is a flag: a high lip to climb, broken down in two places, and water in the bottom round a hump of mud. There is no trench between the sides, only one at each end. In capture the flag the flags stand in the dugouts in front of each trench.
 
-- **You see about fifteen meters.** Beyond that the ground is black. Bots follow the same rule: a soldier in the dark is seen only within 15 m, however clear the line to them.
-- **A fire gives you away.** Braziers burn in the rear trenches and light about seven meters around them. A soldier standing in that light is seen from across the field, by players and bots alike.
-- **Steer by the lamps.** Lanterns hang at the dugouts and along the trench walls, and each flag has a lamp on its pole. They are shaded: enough to walk toward, too little to be shot by.
-- **Follow the tape.** Each side has pegged two lines of white tape through the lanes it left in its own wire.
+- **The map can be wrong.** Nobody tells you who holds a crater. The flags on your screen, the minimap and the map show what your own side last saw there. After 20 seconds without a man near it a crater is drawn faded, with how long ago it was seen. A man within 18 m sees who is in it; under a flare, from 65 m. The bots plan on the same reports as you (`src/flag-reports.ts`).
+- **You hear of it when somebody looks.** A crater lost while nobody was there makes no sound. When one of yours sees it, you are told.
+- **You see about fifteen metres.** Beyond that the ground is black, for bots too. A shot shows you to 60 m, and bots hear running, reloading and shots. The knife is silent.
+- **Four flares a side for the whole match**, and no artillery. A flare lights 45 m of ground for 25 seconds, which also brings every report under it up to date if one of yours can see that far. Send one from the map or through the glasses.
+- **A crater turns fast**: 8 seconds for one man, where other fields take 15. A patrol can take one and be gone.
+- **Steer by the lamps and follow the tape.** Each flag has a shaded lamp. Fires in the trenches give away whoever stands by them. White tape marks the lanes each side left in its own wire.
 
-### Flares
+The bots keep one squad of the side as a patrol, sent to the enemy crater they believe is emptiest, and their reserve goes to look at an own crater nobody has seen for a minute.
 
-Open the tactical map and press **the number beside FLARE**, then choose a square as you would for artillery.
-
-- A flare bursts 42 m up three seconds after the call, sinks on its parachute for 25 seconds, and lights the ground for about 45 m around it. The wind carries it along the front.
-- It has its own 20-second cooldown. Calling a flare does not delay a fire mission, and a fire mission does not delay a flare. The HUD shows both.
-- Everyone under a flare can be seen from across the field: you, your side, and the enemy.
-- Bots send flares over enemies they hear firing in the dark, and now and then over the ground in front of their line.
-- At night a bot spotter can only call artillery onto ground it can see, so flares come before barrages.
-
-`src/flares.ts` holds the rules; its light feeds the same `sightLimit`.
-
-### Bursts and muzzle flash
-
-- **A burst shows the ground around it.** For under half a second a shell lights about 36 m and a grenade about 28 m. A barrage strobes no-man's land, and anyone caught in a flash can be glimpsed from across the field.
-- **Firing gives you away.** For a second after a shot, the shooter can be seen from up to 60 m.
-- **Craters glow.** A fresh crater's embers burn for twenty seconds. They mark where a shell fell; they do not light anyone.
-- Smoke and dust are dark at night unless something lights them.
-
-The rule lives in `src/night.ts`: `sightLimit(map, target)` is 15 m in the dark and rises to 90 m beside an open fire. The renderer places a light at every lamp the rule lists, so what you see and what a bot sees agree.
+Ypres at night is still the ground of the mission Lights Out (`?map=night-raid`), and no other battle is fought on it.
 
 ## Zeppelin
 

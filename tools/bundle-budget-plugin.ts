@@ -31,8 +31,9 @@ export const bundleBudgets = {
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
-   * left an import cycle that had held the airship's layout in every battle. */
-  laterKb: 170,
+   * left an import cycle that had held the airship's layout in every battle, and from 170 for
+   * St Eloi's own ground and layout. */
+  laterKb: 175,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

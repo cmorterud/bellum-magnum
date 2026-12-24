@@ -1,3 +1,4 @@
+import { advanceReports, createReports, type FlagReports } from "./flag-reports";
 import { renderHooks } from "./render-hooks";
 import { fallOffSlide, rideSlide } from "./timber-slides";
 import { advanceVoyage, mindTheFire } from "./airship-voyage";
@@ -222,7 +223,7 @@ export class Game {
   walkHeld = new Set<number>();
   grenades: Grenade[] = [];
   artillery = createArtilleryState();
-  flares = createFlareState();
+  flares!: ReturnType<typeof createFlareState>;
   // Fighters called with valour (src/strafing-run.ts).
   strafes: Strafe[] = [];
   strafeSequence = 0;
@@ -240,6 +241,8 @@ export class Game {
   grenadeSequence = 0;
   projectileSequence = 0;
   sectors: Sector[];
+  // What each side last saw of the flags, where nobody is told (src/flag-reports.ts).
+  reports?: FlagReports;
   readonly map: MapDefinition;
   readonly scoring: "sectors" | "eliminations" | "domination" | "ctf";
   readonly scoreLimit: number | null;
@@ -340,6 +343,7 @@ export class Game {
       this.map.artillery !== false && (options.ambientArtillery ?? (!mapTraits(this.map).testRange && !mapTraits(this.map).practice)),
     );
     this.artillery.enabled = this.map.artillery !== false;
+    this.flares = createFlareState(this.map.night?.flares);
     // Capture the flag sends its own raiding parties (src/ctf.ts).
     this.assaults.enabled = (options.assaults ?? true) && trenchGround(this.map) && this.map.scoring !== "ctf";
     this.collision.setMap?.(this.map);
@@ -380,6 +384,7 @@ export class Game {
       owner: held && s.home ? s.home : null,
       contested: false,
     }));
+    this.reports = createReports(this);
     this.offensive = createOffensive(this.map, this.sectors);
     this.hold = createHold(this.map);
     this.mission = createMission(this.map, options.attempt);
@@ -589,6 +594,7 @@ export class Game {
       smokeSequence: this.smokeSequence,
       gas: this.gas,
       sectors: this.sectors,
+      ...(this.reports ? { reports: this.reports } : {}),
       sequence: this.sequence,
       seed: this.seed,
       tactics: this.tactics,
@@ -1141,7 +1147,7 @@ export class Game {
         s,
         crowd(occupants, "blue"),
         crowd(occupants, "red"),
-        this.hold ? holdRules.captureTicks : this.scoring === "domination" ? dominationRules.captureTicks : 300,
+        this.hold ? holdRules.captureTicks : this.scoring === "domination" ? (this.map.captureTicks ?? dominationRules.captureTicks) : 300,
       );
       if (this.scoring === "domination" && owner && !s.owner)
         this.emit({
@@ -1160,6 +1166,7 @@ export class Game {
         this.emit({ type: "capture", sector: s.id, team });
       }
     }
+    advanceReports(this);
     if (this.scoring === "sectors" && this.tick % 150 === 0) {
       for (const s of this.sectors) if (s.owner) this.scores[s.owner]++;
       this.emit({ type: "score" });

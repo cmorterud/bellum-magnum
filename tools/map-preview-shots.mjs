@@ -25,6 +25,17 @@ export const previewShots = {
   },
   // Over the flooded shell holes to the bursts beyond, not the trench wall the soldier starts behind.
   trenches: { view: "third", ticks: 300, survey: true },
+  // From the lip of the great crater over the water to its flag, under a flare.
+  "st-eloi": {
+    view: "third",
+    ticks: 300,
+    survey: true,
+    stage: () => {
+      const review = window.sectorRenderReview;
+      review.flare(4, -4);
+      review.advance(30);
+    },
+  },
   "night-raid": { view: "third", ticks: 540, survey: "trench-dugout" },
   gallipoli: { view: "third", ticks: 600, survey: "summit" },
   railhead: { view: "third", ticks: 420, survey: true },

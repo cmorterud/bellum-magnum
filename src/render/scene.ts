@@ -68,6 +68,7 @@ export type RenderScene = Pick<
   | "emplacements"
   | "mortars"
   | "sectors"
+  | "reports"
   | "ctf"
   | "rain"
   | "rainSince"

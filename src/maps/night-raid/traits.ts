@@ -8,4 +8,5 @@ export const nightRaidTraits: MapTraits = {
   trenchSpawns: true,
   dressing: ["ypres-ground"],
   mission: "lights-out",
+  missionOnly: true,
 };

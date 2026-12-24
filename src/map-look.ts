@@ -18,6 +18,8 @@ export interface MapLook {
   farClip?: number;
   // Ground mist, brazier and crater smoke, cloth on the wire (src/atmosphere.ts).
   atmosphere?: Atmosphere;
+  // How bright a flare looks against the usual, for ground that takes the light badly.
+  flare?: number;
   // Night maps: what the eye makes out unaided. A soft light that travels with
   // the viewer and reaches about as far as the map's sight rule, so distant
   // ground is dark until a lamp, a flare or a burst lights it.

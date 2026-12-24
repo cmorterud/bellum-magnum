@@ -6,7 +6,7 @@ import { CoopRoom } from "./room";
 it("settles a co-op mode to what the battlefield plays", async () => {
   expect((await loadCoopBattle("trenches", "domination")).mode).toBe("domination");
   expect((await loadCoopBattle("trenches", "domination")).map.offensive).toBeUndefined();
-  expect((await loadCoopBattle("night-raid", "ctf")).map.scoring).toBe("ctf");
+  expect((await loadCoopBattle("st-eloi", "ctf")).map.scoring).toBe("ctf");
   // No capture the flag layout at Gallipoli, nothing but domination at Fort Vaux.
   expect((await loadCoopBattle("gallipoli", "ctf")).mode).toBe("map");
   expect((await loadCoopBattle("fort-vaux", "domination")).mode).toBe("map");
@@ -21,8 +21,8 @@ it("reads the mode from a join, the battlefield's own when missing or unknown", 
 });
 
 it("sends capture the flag's flags to every screen, without the bots' orders", async () => {
-  const { map } = await loadCoopBattle("night-raid", "ctf");
-  const room = new CoopRoom(["rifleman"], 60, coopSetup("night-raid", false, false, "blue", "regular", "ctf"), map);
+  const { map } = await loadCoopBattle("st-eloi", "ctf");
+  const room = new CoopRoom(["rifleman"], 60, coopSetup("st-eloi", false, false, "blue", "regular", "ctf"), map);
   for (let i = 0; i < 60; i++) room.step(0);
   const snapshot = room.snapshot();
   expect(snapshot.ctf?.flags).toHaveLength(6);

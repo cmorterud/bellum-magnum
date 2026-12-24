@@ -58,10 +58,10 @@ export const setPieces = [
     shot: (t, { at }) => ({ ...orbit(at.x, at.z, 16, 1.45), y: 3.2, tx: at.x, ty: 3.5, tz: at.z, fov: 55 }),
   },
   {
-    // Night raid at Ypres: flares go up over no man's land and light the wire.
+    // St Eloi at night: flares go up over the craters.
     name: "flares",
     file: "flares.gif",
-    map: "night-raid",
+    map: "st-eloi",
     size: [480, 270],
     clipSize: [960, 540],
     crf: 23,
@@ -70,12 +70,12 @@ export const setPieces = [
     ticks: 2,
     warm: 300,
     setup: async (review) => {
-      await review("flare(4,-34)");
+      await review("flare(-6,-30)");
       await review("advance(24)");
       return {};
     },
-    events: { 30: "flare(14,-14)" },
-    shot: () => ({ x: -28, y: 4.2, z: -44, tx: 18, ty: 0, tz: -27, fov: 52 }),
+    events: { 30: "flare(8,-6)" },
+    shot: () => ({ x: -27, y: 7.5, z: -30, tx: 4, ty: 1, tz: -12, fov: 58 }),
   },
   {
     // Rain at Ypres: soldiers slog along a flooded trench under a downpour.

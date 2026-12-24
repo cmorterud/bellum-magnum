@@ -52,7 +52,7 @@ jobs:
           MAPS: ${{ github.event_name == 'pull_request' && 'fort-vaux' || inputs.maps || 'all' }}
         run: |
           if [ "$MAPS" = all ]; then
-            MAPS=fort-vaux,zeppelin,trenches,night-raid,village,verdun,spring-offensive,gallipoli
+            MAPS=fort-vaux,zeppelin,trenches,st-eloi,village,verdun,spring-offensive,gallipoli
           fi
           echo "maps=$(jq -cn --arg m "$MAPS" '$m | split(",") | map(gsub("^ +| +$"; ""))')" >> "$GITHUB_OUTPUT"
 

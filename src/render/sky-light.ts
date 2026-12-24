@@ -289,7 +289,7 @@ export function drawNight(self: Renderer, g: RenderScene, alpha: number) {
     if (!flare) return;
     const { at, strength } = flare;
     rig.light.setPosition(at.x, at.y, at.z);
-    rig.light.light!.intensity = flareLightIntensity * strength * (self.map.hold ? duskLight.flare : 1);
+    rig.light.light!.intensity = flareLightIntensity * strength * (self.map.hold ? duskLight.flare : (self.look.flare ?? 1));
     // Reach the edge of the lit circle from wherever it hangs, and no farther,
     // so the ground a player sees lit is the ground the rule calls lit.
     rig.light.light!.range = Math.hypot(at.y, flareRules.radius) + 6;
