@@ -408,7 +408,7 @@ export class ControlsPanel {
     shakeBox.disabled = calmBox.checked;
     const calmNote = document.createElement("small");
     calmNote.textContent =
-      "No camera shake, shell-shock whiteout, knock-down roll or aim wander, and a gentler death. Follows your system's reduce motion setting until you change it.";
+      "No camera shake, light flashing off shell bursts, shell-shock whiteout, knock-down roll or aim wander, and a gentler death. Follows your system's reduce motion setting until you change it.";
     calm.append(calmBox, " Reduce motion and flashes", calmNote);
     this.panel.append(calm);
     const size = document.createElement("label");

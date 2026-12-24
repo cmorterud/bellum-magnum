@@ -5,12 +5,14 @@
 // tracers) and one blended (earth, smoke, spray), so a whole barrage costs two
 // draw calls and creates nothing per event. Presentation only: nothing here
 // reads back into the simulation, and it never draws from the game's RNG.
+import { BurstLights } from "./burst-light";
 import * as pc from "playcanvas";
 import { drawQuads, FxQuads } from "./engine/render/fx-quads";
 import { drawFlashAtlas, drawSmokeAtlas, flashFrames, hash, smokeFrames } from "./muzzle-blast";
 import type { ImpactMaterial } from "./impact-surface";
 import type { V3 } from "./engine/vec";
 import { RoundWakes, trailRoom, wakeCap, writeStreaks, type Streak } from "./round-wakes";
+import { sceneGlowOf } from "./engine/render/scene-glow";
 import { solidGlow } from "./engine/render/solid-glow";
 import { shellDustRules } from "./shell-dust";
 import { earthFallSeconds, earthRainRules } from "./earth-rain";
@@ -351,6 +353,8 @@ export class BattleFxCore {
   private nextHole = 0;
   readonly marks: Mark[] = [];
   private nextMark = 0;
+  /** The light bursts throw on what is round them. */
+  readonly lights: BurstLights;
   readonly haze = new Map<number, HazeCell>();
   readonly ruts: Rut[] = [];
   private nextRut = 0;
@@ -376,7 +380,9 @@ export class BattleFxCore {
   constructor(
     private ground: (x: number, z: number) => number,
     readonly options: { quality: string; night: boolean; earth: [number, number, number] },
-  ) {}
+  ) {
+    this.lights = new BurstLights(options.night);
+  }
   get sparse() {
     return this.options.quality === "low";
   }
@@ -421,6 +427,7 @@ export class BattleFxCore {
     const x = at.x,
       y = at.y,
       z = at.z;
+    this.lights.add(at, L.flash * s);
     // The flash: one white-hot core, a wide glow, and a ragged blast shape.
     this.add("fire", {
       x,
@@ -744,6 +751,7 @@ export class BattleFxCore {
       });
     }
     // One flash over the field.
+    this.lights.add(at, radius * 1.6);
     this.add("fire", {
       ...{ x: at.x, y: at.y + 3, z: at.z, size: radius * 1.6, grow: radius * 2.4, life: 0.3, frame: flashFrames.glow },
       ...{ r: 1, g: 0.85, b: 0.6, r2: 1, g2: 0.4, b2: 0.1, fadeIn: 0.001 },
@@ -2778,6 +2786,7 @@ export class BattleFxCore {
     this.streaks = [];
     this.wakes.clear();
     this.glints = [];
+    this.lights.clear();
     this.nextFire = this.nextSmoke = 0;
   }
 }
@@ -2891,6 +2900,8 @@ export class BattleFx {
   }
   draw(dt: number, eye: pc.Vec3, right: pc.Vec3, up: pc.Vec3, drift: { x: number; z: number }, half?: { x: number; y: number }) {
     this.core.advance(dt, drift);
+    this.core.lights.advance(dt);
+    sceneGlowOf(this.app.graphicsDevice).set(this.core.lights.lights(eye));
     const e = [eye.x, eye.y, eye.z],
       R = [right.x, right.y, right.z],
       U = [up.x, up.y, up.z];
@@ -2912,6 +2923,7 @@ export class BattleFx {
     this.wasDrawing = drawing;
   }
   destroy() {
+    sceneGlowOf(this.app.graphicsDevice).set([]);
     this.root.destroy();
     for (const m of this.materials) m.destroy();
     for (const t of this.textures) t.destroy();
