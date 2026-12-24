@@ -1,1 +1,0 @@
-import{n as e}from"./cards-BTfQJ_vM.js";var t=Object.fromEntries(e.filter(e=>e.modes.includes(`hold`)).map(e=>[e.id,e.attacker===`red`?`blue`:`red`]));export{t};
