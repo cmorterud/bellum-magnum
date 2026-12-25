@@ -1,25 +1,38 @@
 // Lights Out: a raiding party crosses no man's land at Ypres in the dark, gets
 // through the wire, cuts the telephone line and takes the plans out of a
-// dugout, and goes home. Nobody knows they are there until a sentry is sure
-// of it; then the flares go up and it is a run for home.
+// dugout, and goes home. Flares go up over the field as they cross, and whoever
+// moves under one is seen. A guard who is sure of them shouts: that wakes his
+// stretch of the trench, and one man runs for the gong. If he gets there
+// everyone is awake, and it is a run for home. Places are in raid-ground.ts.
 import { groundHeight, dist } from "../map";
 import { requestFlare } from "../flares";
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
+import { turnToward } from "../awareness";
+import { idle } from "../command";
 import { apart, bringOn, enemies, hunters, nearestPlayer, onDifficulty, players, standing } from "./crew";
 import { finish, hearten, open, recover } from "./flow";
-import type { MissionGoal, MissionPlan, MissionScript, MissionState, Post } from "./types";
-import { keepWatch, sentry, sentryCommand } from "./watch";
-
-const west = -Math.PI / 2,
-  east = Math.PI / 2,
-  north = 0,
-  south = Math.PI;
+import { doors, dugout, gong, jumpOff, patrolRound, phoneLine, setBeats, spareBeats, starts, type Spot } from "./raid-ground";
+import type { CrewRole, MissionGoal, MissionPlan, MissionScript, MissionState, Post, Sentry } from "./types";
+import { keepWatch, runTo, sentry, sentryCommand } from "./watch";
 
 export const lightsOutRules = {
   lineTicks: 3 * 30,
   plansTicks: 4 * 30,
   sentries: { recruit: 8, regular: 11, veteran: 13 },
+  patrol: { recruit: 2, regular: 3, veteran: 3 },
+  // Flares over the field before anyone is found: from the pop to the light, how long one burns, and
+  // the least and most ticks of dark between two.
+  flare: { warns: 2 * 30, burns: 9 * 30, dark: { recruit: [13 * 30, 20 * 30], regular: [10 * 30, 16 * 30], veteran: [7 * 30, 12 * 30] } },
+  // They light the field, not the German trenches: this far east at most.
+  flareEast: 24,
+  // A shout wakes everyone this near. One of them runs for the gong and beats it so long; if he
+  // falls, another goes after a while. With nobody to run, the noise itself wakes the rest in the end.
+  shout: 17,
+  runs: 40,
+  rings: 70,
+  next: 4 * 30,
+  noise: 25 * 30,
   // After the alarm: men after them at once, for one player and for each more, and how often another comes.
   hunters: { recruit: 3, regular: 4, veteran: 5 },
   huntersEach: 1,
@@ -32,84 +45,15 @@ export const lightsOutRules = {
   home: 5,
 };
 
-// Everything is given on the ground plan; the height comes from the ground itself.
-type Spot = { x: number; z: number; yaw?: number };
-const beats: Spot[][] = [
-  // Up top behind the middle of their wire, looking the way the raiders come.
-  [
-    { x: 39, z: -5, yaw: west },
-    { x: 39, z: 9, yaw: west },
-  ],
-  // The front trench either side of the middle.
-  [
-    { x: 45, z: -10, yaw: west },
-    { x: 47, z: -26, yaw: west },
-  ],
-  [
-    { x: 45, z: 4, yaw: west },
-    { x: 53, z: 24, yaw: west },
-  ],
-  // By the telephone, and at the dugout door.
-  [
-    { x: 61, z: 7, yaw: north },
-    { x: 61, z: 14, yaw: south },
-  ],
-  [{ x: 68.6, z: -24, yaw: west }],
-  // The support trench, the ways into it, and the trench between.
-  [
-    { x: 61, z: -17, yaw: south },
-    { x: 61, z: -1, yaw: north },
-  ],
-  [{ x: 50, z: -6, yaw: west }],
-  [
-    { x: 53, z: -12, yaw: south },
-    { x: 53, z: 1, yaw: north },
-  ],
-  [{ x: 56, z: -15, yaw: west }],
-  [
-    { x: 62, z: 18, yaw: north },
-    { x: 69, z: 27, yaw: west },
-  ],
-  [
-    { x: 51, z: -38, yaw: west },
-    { x: 51, z: -31, yaw: west },
-  ],
-  [
-    { x: 54, z: -39, yaw: west },
-    { x: 63, z: -38, yaw: south },
-  ],
-  [
-    { x: 40, z: -13, yaw: west },
-    { x: 41, z: -27, yaw: west },
-  ],
-];
-// Where help comes from once they are found.
-const doors: Spot[] = [
-  { x: 63, z: -46 },
-  { x: 65, z: 45 },
-  { x: 78, z: -24 },
-  { x: 69, z: 31 },
-  { x: 47, z: 46 },
-  { x: 45, z: -47 },
-];
-const sap = { x: 12, z: 4 };
-const line = { x: 61.7, z: 4.6 },
-  dugout = { x: 70, z: -26.4 };
-
 const at = (g: Pick<Game, "map">, s: Spot): Post => ({ ...s, y: groundHeight(s.x, s.z, g.map) });
 
 const plan: MissionPlan = {
   id: "lights-out",
   team: "blue",
   seats: 4,
-  crew: 18,
+  crew: 22,
   cutters: true,
-  start: [
-    { x: 14, y: 0, z: 4, yaw: east },
-    { x: 13, y: 0, z: 6, yaw: east },
-    { x: 13, y: 0, z: 2, yaw: east },
-    { x: 11.5, y: 0, z: 4, yaw: east },
-  ],
+  start: starts.map((s) => ({ ...s, y: 0 })),
   seconds: 15 * 60,
 };
 
@@ -133,8 +77,114 @@ export const alarmed = (m: MissionState) => m.tally.alarm !== undefined;
 
 function orders(m: MissionState) {
   const left = [!goal(m, "line")!.done && "cut the phone line", !goal(m, "plans")!.done && "steal the plans"].filter(Boolean).join(" and ");
-  const next = left ? `${left[0].toUpperCase()}${left.slice(1)}` : "Get back to your trench";
+  const next = left ? `${left[0].toUpperCase()}${left.slice(1)}` : "Go home, back to your own trench";
   return alarmed(m) ? `They know you're here! ${next}${left ? ", then run home" : ", fast"}` : `${next}. Don't be seen`;
+}
+
+// ---- The night before anyone is found ---------------------------------------
+
+function pick<T>(g: Game, from: readonly T[], n: number): T[] {
+  const left = [...from],
+    out: T[] = [];
+  while (left.length && out.length < n) out.push(...left.splice(Math.floor(g.random() * left.length), 1));
+  return out;
+}
+function setWatch(g: Game, m: MissionState) {
+  for (const beat of [...setBeats, ...pick(g, spareBeats, onDifficulty(g, lightsOutRules.sentries) - setBeats.length)]) {
+    const route = beat.map((s) => at(g, s));
+    bringOn(g, m, route[0], sentry(route));
+  }
+  // The patrol sets out from anywhere on its round.
+  const from = Math.floor(g.random() * patrolRound.length),
+    round = [...patrolRound.slice(from), ...patrolRound.slice(0, from)].map((s) => at(g, s));
+  let leader = -1;
+  for (let place = 0; place < onDifficulty(g, lightsOutRules.patrol); place++) {
+    const p = bringOn(g, m, at(g, { x: round[0].x + place * 1.2, z: round[0].z, yaw: round[0].yaw }), sentry(round));
+    if (!p) break;
+    if (!place) leader = p.id;
+    (m.roles[p.id] as Sentry).file = { leader, place };
+  }
+}
+/** A flare over whoever is out in the field, every so often: a pop, a breath to stand still in, and light. */
+function skyLight(g: Game, m: MissionState) {
+  const R = lightsOutRules.flare,
+    [least, most] = onDifficulty(g, R.dark);
+  m.tally.flare ??= g.tick + 8 * 30;
+  if (g.tick < m.tally.flare) return;
+  const out = players(g).filter((p) => p.hp > 0 && p.x > jumpOff.x + 4 && p.x < 40),
+    over = out[Math.floor(g.random() * out.length)],
+    by = enemies(g).find((p) => p.hp > 0);
+  if (!over || !by) return;
+  const burstAt = g.tick + R.warns,
+    flare = {
+      id: ++g.flares.sequence,
+      team: by.team,
+      actor: by.id,
+      x: Math.min(lightsOutRules.flareEast, over.x + (g.random() - 0.3) * 24),
+      z: over.z + (g.random() - 0.5) * 30,
+      heading: Math.PI / 2,
+      burstAt,
+      endsAt: burstAt + R.burns,
+    };
+  g.flares.flares.push(flare);
+  g.emit({
+    type: "flare",
+    phase: "call",
+    flare: flare.id,
+    actor: by.id,
+    team: by.team,
+    at: { x: flare.x, z: flare.z },
+    burstAt,
+    endsAt: flare.endsAt,
+  });
+  m.tally.flare = Math.round(flare.endsAt + least + g.random() * (most - least));
+}
+
+// ---- Found: the shout, the gong, the alarm ----------------------------------
+
+const awake = (g: Game, m: MissionState) =>
+  enemies(g).filter((p) => p.hp > 0 && (m.roles[p.id]?.kind === "hunt" || m.roles[p.id]?.kind === "gong"));
+const isStirred = (m: MissionState) => m.tally.shout !== undefined;
+
+/** One man has shouted: those near him are awake and come for the party. */
+function stir(g: Game, m: MissionState, by: Soldier) {
+  for (const p of enemies(g))
+    if (p.hp > 0 && m.roles[p.id]?.kind === "watch" && (p === by || apart(p, by) < lightsOutRules.shout)) {
+      m.roles[p.id] = { kind: "hunt" };
+      p.path = [];
+    }
+  if (isStirred(m)) return;
+  m.tally.shout = g.tick;
+  m.tally.runs = g.tick + lightsOutRules.runs;
+  g.emit({ type: "mission", phase: "stir", actor: by.id });
+}
+function spread(g: Game, m: MissionState) {
+  const men = awake(g, m);
+  if (!men.length) {
+    // Every man who knew is dead, and nobody else has heard.
+    delete m.tally.shout;
+    delete m.tally.runs;
+    g.emit({ type: "mission", phase: "calm", actor: players(g)[0]?.id ?? 0 });
+    return;
+  }
+  const runner = men.find((p) => m.roles[p.id].kind === "gong"),
+    to = at(g, gong);
+  if (runner) {
+    const role = m.roles[runner.id] as Extract<CrewRole, { kind: "gong" }>;
+    // Shown to everyone: he is the man to stop.
+    (m.wary ??= []).push([runner.id, 2]);
+    m.tally.runs = g.tick + lightsOutRules.next;
+    if (dist(runner, to) < 1.3) role.rings ??= g.tick;
+    if (role.rings !== undefined && g.tick - role.rings >= lightsOutRules.rings) return raise(g, m, runner);
+  } else if (g.tick >= m.tally.runs) {
+    // Whoever is nearest the gong, of those who aren't out in the field.
+    const next = men.filter((p) => p.x > 38).sort((a, b) => apart(a, to) - apart(b, to))[0];
+    if (next) {
+      m.roles[next.id] = { kind: "gong", goal: to, since: g.tick };
+      next.path = [];
+    }
+  }
+  if (g.tick - m.tally.shout >= lightsOutRules.noise) raise(g, m, runner ?? men[0]);
 }
 
 // Comrades found dead this match; the simulation's own.
@@ -144,7 +194,7 @@ function raise(g: Game, m: MissionState, by: Soldier) {
   m.tally.alarm = g.tick;
   m.wary = [];
   g.emit({ type: "mission", phase: "alarm", actor: by.id });
-  if (g.botSettings.difficulty === "veteran") {
+  if (g.botSettings.difficulty === "veteran" && !goal(m, "plans")!.done) {
     finish(g, m, "failed", "They raised the alarm");
     return;
   }
@@ -162,6 +212,7 @@ function raise(g: Game, m: MissionState, by: Soldier) {
         : { kind: "post", at: { x: p.x, y: p.y, z: p.z, yaw: p.yaw } };
   m.tally.next = g.tick + 5 * 30;
   m.tally.flare = g.tick + 20;
+  delete m.tally.shout;
 }
 
 // A star shell over the party every so often: there is no more hiding.
@@ -204,19 +255,15 @@ export const lightsOut: MissionScript = {
   plan,
   begin(g, m) {
     m.stage = "out";
-    for (const p of players(g)) p.y = groundHeight(p.x, p.z, g.map);
     m.goals = [
-      job(g, "line", "Phone line", "CUT THE LINE", line, lightsOutRules.lineTicks, "PHONE LINE CUT · THEIR HELP COMES SLOWLY"),
+      job(g, "line", "Phone line", "CUT THE LINE", phoneLine, lightsOutRules.lineTicks, "PHONE LINE CUT · THEIR HELP COMES SLOWLY"),
       job(g, "plans", "Plans", "STEAL THE PLANS", dugout, lightsOutRules.plansTicks, "YOU HAVE THE PLANS"),
-      { ...job(g, "home", "Your trench", "", sap, 1, ""), mark: "HOME", place: true, open: false },
+      { ...job(g, "home", "Your trench", "", jumpOff, 1, ""), mark: "HOME", place: true, open: false },
     ];
     m.goals[0].mark = "CUT";
-    m.orders = `Cut through the wire. ${orders(m)}`;
+    m.orders = `Cross to the German trench. ${orders(m)}`;
     found.set(m, new Set());
-    for (const beat of beats.slice(0, onDifficulty(g, lightsOutRules.sentries))) {
-      const route = beat.map((s) => at(g, s));
-      bringOn(g, m, route[0], sentry(route));
-    }
+    setWatch(g, m);
   },
   tick(g, m) {
     if (m.result) return;
@@ -225,7 +272,9 @@ export const lightsOut: MissionScript = {
       let lost = found.get(m);
       if (!lost) found.set(m, (lost = new Set()));
       const by = keepWatch(g, m, lost);
-      if (by) raise(g, m, by);
+      if (by) stir(g, m, by);
+      if (isStirred(m)) spread(g, m);
+      if (!alarmed(m)) skyLight(g, m);
     } else {
       light(g, m);
       help(g, m);
@@ -240,5 +289,12 @@ export const lightsOut: MissionScript = {
     }
     m.orders = orders(m);
   },
-  play: (g, m, p) => (m.result ? undefined : sentryCommand(g, m, p)),
+  play(g, m, p) {
+    if (m.result) return undefined;
+    const role = m.roles[p.id];
+    if (role?.kind !== "gong") return sentryCommand(g, m, p);
+    // At the gong he stands and beats it.
+    if (role.rings === undefined) return runTo(g, p, role.goal);
+    return { ...idle(), yaw: turnToward(p.yaw, Math.PI / 2, 0.2), pitch: 0 };
+  },
 };

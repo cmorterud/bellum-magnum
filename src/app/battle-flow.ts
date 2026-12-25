@@ -99,7 +99,7 @@ import {
 import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
 import { tallyReporter, setTallyReporter, tallyReports, warOffice, setTallyAdded, countStart, fieldReports } from "./reports";
 import { introWanted, introShort, beginIntro } from "./intro";
-import { startSimWorker } from "./solo-worker";
+import { drawBattleSeed, startSimWorker } from "./solo-worker";
 import { page } from "./page";
 
 export let nextChargeBreath = 0;
@@ -243,7 +243,7 @@ export function start(arrival?: TrainingArrival) {
       new ListenedCollision(map, [renderer]),
       training ? true : bots,
       Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
-      12345,
+      drawBattleSeed(),
       training?.basic ? { difficulty: "recruit" } : training ? undefined : { difficulty },
       {
         map,
