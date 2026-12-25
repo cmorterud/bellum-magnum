@@ -332,6 +332,10 @@ A night raid at Ypres (`?map=night-raid&mode=mission`). The party starts in the 
 
 **The guards** (`src/missions/watch.ts`). Three posts are always held; the rest are drawn from fifteen beats for each raid. They don't know anyone is there. A crouching man is made out at about six tenths of the distance the light allows, a crawling man at four tenths and a man lying still at a quarter; runners are heard at 15 m and walkers at 6.5 m, and a man bent low is not. Doubt fills a mark over a guard's head. Half sure, he goes to look; quite sure, he shouts about two seconds later unless he is stopped. A shot within 26 m or a body found makes him sure at once; a shot further off makes him look. The knife from behind makes no sound.
 
+**The lights** (`src/night.ts`). A searchlight behind the German line goes up and down the wire: only a man lying still is safe in it. Electric bulbs light stretches of the trenches, and a man under one is seen from about 40 m. All of it runs off one generator, in a side trench at the south end, and can be heard from there. Pulling its lever is not needed to win. It puts out every light at once, the guards see about half as far for the rest of the raid, and two of them come with lanterns to look.
+
+**The dugout.** The plans lie on the map table of a room under the ground, down three steps behind the support trench. An officer is awake in it and one or two men are asleep. Walking wakes them; going low does not.
+
 **The alarm** (`src/missions/lights-out.ts`). A shout wakes the guards within 17 m, and they come for the party, out of the trench if they have to. One of them runs for the gas gong in the support trench, with a mark over him. If he falls, another goes four seconds later. If every guard who is awake is killed, the raid is secret again. If the gong is beaten, or 25 seconds pass, everyone is awake: the nearest men come, flares go up over the party and help keeps arriving, at half the pace when the line has been cut. On Hard the full alarm loses the mission unless the plans are already taken.
 
 ### Eye in the Sky

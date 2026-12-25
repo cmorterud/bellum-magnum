@@ -146,9 +146,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 90: the cavalry charge at Beersheba (src/missions/charge.ts): Soldier.horse, .thrown and
 // the ride in MissionState, and its field.
 // 91: Gallipoli's defenders take a line at their flag (OffensivePlan.stand).
-// 92: Lights Out crosses all of no man's land: its start, the wire of Ypres at night, and the
-// mission events "stir" and "calm".
-export const coopProtocol = 92;
+// 92: Lights Out crosses all of no man's land: its start, the wire, and events "stir" and "calm".
+// 93: its dugout, generator and searchlight: the ground, MissionState.asleep and .lanterns.
+export const coopProtocol = 93;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

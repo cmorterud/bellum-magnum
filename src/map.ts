@@ -8,7 +8,7 @@ import type { ZeppelinLayout } from "./zeppelin-map";
 import type { MapNest, MapPickup } from "./map-armoury";
 import type { MapMotorcycle } from "./sidecar";
 import type { Flood } from "./standing-water";
-import { dist, type Vec } from "./engine/vec";
+import { dist, type V3, type Vec } from "./engine/vec";
 import { dressed } from "./map-traits";
 export const terrainResolution = 0.25;
 export const terrainPatchSize = 8;
@@ -492,6 +492,8 @@ export interface MapDefinition {
   boxes: Box[];
   vegetation?: Box[];
   destruction?: DestructionState;
+  /** Electric light off one generator: its bulbs and its searchlight (src/night.ts). */
+  power?: { lamps: V3[]; searchlight: V3 };
   terrain?: {
     bankHeight: number;
     firingPositions?: (Vec & { team: "blue" | "red" })[];

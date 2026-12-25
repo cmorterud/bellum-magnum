@@ -176,6 +176,46 @@ export function playSledge(audio: BattleAudio, at: V3, seconds: number, own: boo
   cleanup([rasp, knocks], [band, body, wood, beat, ...extra]);
 }
 
+/** A petrol generator for a while: a flat thudding beat over the hum of its dynamo. Played end to end it runs on. */
+export function playGenerator(audio: BattleAudio, at: V3, seconds: number) {
+  if (!audio.live) return;
+  const c = audio.context,
+    now = c.currentTime + 0.02,
+    { node, extra } = output(audio, at, 5),
+    hum = c.createOscillator(),
+    whine = c.createOscillator(),
+    body = c.createGain(),
+    thud = noise(c),
+    low = c.createBiquadFilter(),
+    beat = c.createGain();
+  hum.type = "triangle";
+  hum.frequency.value = 100;
+  whine.type = "sine";
+  whine.frequency.value = 302;
+  body.gain.setValueAtTime(0.0001, now);
+  body.gain.linearRampToValueAtTime(0.045, now + 0.06);
+  body.gain.setValueAtTime(0.045, now + seconds);
+  body.gain.linearRampToValueAtTime(0.0001, now + seconds + 0.06);
+  low.type = "lowpass";
+  low.frequency.value = 210;
+  beat.gain.setValueAtTime(0.0001, now);
+  const strokes = Math.round(seconds * 9);
+  for (let i = 0; i < strokes; i++) {
+    const t = now + (i * seconds) / strokes;
+    beat.gain.setValueAtTime(0.0001, t);
+    beat.gain.exponentialRampToValueAtTime(i % 3 ? 0.42 : 0.6, t + 0.012);
+    beat.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+  }
+  for (const tone of [hum, whine]) tone.connect(body);
+  body.connect(node);
+  thud.connect(low).connect(beat).connect(node);
+  for (const s of [hum, whine, thud]) {
+    s.start(now);
+    s.stop(now + seconds + 0.08);
+  }
+  cleanup([hum, whine, thud], [body, low, beat, ...extra]);
+}
+
 /** Everything the wagons of a battlefield do that can be heard. */
 export function playTrain(audio: BattleAudio, sound: { kind: "whistle" | "roll" | "buffers"; at: V3; seconds: number; engine: boolean }) {
   if (sound.kind === "whistle") playSteamWhistle(audio, sound.at);

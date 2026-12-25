@@ -33,7 +33,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     intention:
       "Cross to the German trench and cut through the wire. Then cut their phone line and steal the plans from the dugout, in either order. Bring the plans home. With the phone line cut, their help comes slowly.",
     method:
-      "Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. If a guard shouts, one man runs for the gong. Stop him, or they all wake up.",
+      "Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. Stop their generator and every light goes out, so they see half as far. If a guard shouts, one man runs for the gong. Stop him, or they all wake up.",
     veteran: "On Hard, you lose if the gong sounds before you have the plans.",
     players: "1 to 4 players",
     won: "The plans were on the general's desk before breakfast.",

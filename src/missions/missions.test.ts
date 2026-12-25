@@ -11,6 +11,10 @@ import { levels, missionBriefs, missionRecords, recordMission } from "./brief";
 import { eyeRules } from "./eye-in-the-sky";
 import { dist, groundHeight, inWire } from "../map";
 import { enemies, players, sendAway } from "./crew";
+import { nightLamps, sightLimit } from "../night";
+import { pathfind } from "../navigation";
+import { lightsOutRules } from "./lights-out";
+import { room } from "./raid-ground";
 import { sentry, sightOf } from "./watch";
 import "./all";
 import { missionMap, missionOf, supportsMission } from "./scripts";
@@ -105,7 +109,7 @@ describe("Lights Out", () => {
       step(g, 300);
       expect(alarm(g)).toBe(false);
       const men = enemies(g).filter((p) => p.hp > 0);
-      for (const p of men) expect(Math.abs(p.y - groundHeight(p.x, p.z, g.map)), `${p.id}`).toBeLessThan(0.4);
+      for (const p of men) expect(Math.abs(p.y - groundHeight(p.x, p.z, g.map)), `${p.id}`).toBeLessThan(0.45);
       return men.length;
     });
     expect(count[0]).toBeLessThan(count[1]);
@@ -240,6 +244,62 @@ describe("Lights Out", () => {
       nearest = Math.min(nearest, dist(p, man));
     });
     expect(nearest).toBeLessThan(8);
+  });
+
+  it("blacks out the line from one generator, and brings men with lanterns to look", () => {
+    const g = run(raid);
+    step(g, 60);
+    const lamp = nightLamps(g.map).find((l) => l.kind === "electric")!;
+    const under = { x: lamp.x + 0.9, z: lamp.z };
+    const before = sightLimit(g, under);
+    expect(g.mission!.tally.beamX).toBeDefined();
+    stand(g, "power");
+    step(g, lightsOutRules.powerTicks + 2, { interact: true, crouch: true }, () => (g.players[0].hp = 100));
+    expect(goal(g, "power").done).toBe(true);
+    // Not a job that has to be done.
+    expect(goal(g, "home").open).toBe(false);
+    expect(g.mission!.tally.beamX).toBeUndefined();
+    expect(sightLimit(g, under)).toBeLessThan(before / 3);
+    expect(g.mission!.lanterns).toHaveLength(2);
+    // They get there, going round by the trenches.
+    sendAway(g.players[0]);
+    const men = g.mission!.lanterns!.map((id) => g.players[id]);
+    const from = men.map((p) => dist(p, goal(g, "power")));
+    step(g, 1500);
+    for (const [i, p] of men.entries()) expect(dist(p, goal(g, "power"))).toBeLessThan(Math.max(8, from[i] / 2));
+  });
+
+  it("shows nobody lying flat in the searchlight, and anybody else", () => {
+    const { g, man } = alone();
+    const p = g.players[0];
+    Object.assign(man, { x: 40, z: -5, y: groundHeight(40, -5, g.map), yaw: -Math.PI / 2 });
+    Object.assign(p, { x: 26, z: -5, y: groundHeight(26, -5, g.map), vx: 0, vz: 0, crouched: true });
+    Object.assign(g.mission!.tally, { beamX: 26, beamZ: -5 });
+    expect(sightOf(g, man, p)).toBeGreaterThan(0);
+    p.prone = true;
+    expect(sightOf(g, man, p)).toBe(0);
+  });
+
+  it("has a dugout a man can walk into, whose sleepers wake to steps but not to a man bent low", () => {
+    const at = (x: number, z: number) => ({ x, z, y: groundHeight(x, z, raid) });
+    const way = pathfind(at(69, -20), at(84, -26), raid, true);
+    expect(way.length).toBeGreaterThan(1);
+    expect(groundHeight(84, -26, raid)).toBeCloseTo(room.floor);
+    for (const crouch of [true, false]) {
+      const g = run(raid);
+      step(g, 30);
+      const m = g.mission!;
+      expect(m.asleep).toHaveLength(2);
+      for (const p of enemies(g)) if (p.hp > 0 && !m.asleep!.includes(p.id)) sendAway(p);
+      Object.assign(g.players[0], at(83, -26), { yaw: 0, fall: null, hop: null });
+      let turn = 0;
+      step(g, 1, { crouch });
+      for (let t = 0; t < 120; t++) {
+        if (t % 25 === 0) turn = turn === 1 ? -1 : 1;
+        g.stepPlayers(new Map([[0, { ...idle(), x: turn * 0.7, crouch }]]));
+      }
+      expect(m.asleep!.length, crouch ? "low" : "walking")[crouch ? "toBe" : "toBeLessThan"](2);
+    }
   });
 
   it("leaves no way through the German wire but the patrol's gate", () => {

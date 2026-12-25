@@ -32,7 +32,9 @@ import { siegeReports } from "../siege-guns";
 import { voyageLine } from "../airship-voyage";
 import { rollingLine, rollingSounds } from "../rolling-stock-view";
 import { dist } from "../map";
-import { playSledge, playTrain } from "../train-audio";
+import { blackedOut } from "../night";
+import { generator } from "../missions/raid-ground";
+import { playGenerator, playSledge, playTrain } from "../train-audio";
 import { mineLine, mineTremble, mineHeard } from "../mine-view";
 import { enclosure } from "../gun-voices";
 import { fortAcoustics } from "../fort-acoustics";
@@ -477,6 +479,8 @@ function runFrame(now: number) {
           .sort((a, b) => dist(a, p) - dist(b, p))
           .slice(0, 3))
           playSledge(audio, { x: q.x, y: q.y, z: q.z }, 0.5, q === p);
+      if (audio && game.map.power && !blackedOut(game) && wholeTick % 30 === 0 && dist(p, generator) < 70)
+        playGenerator(audio, { ...generator, y: 0.6 }, 1);
       if (wholeTick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
       if (game.rain && wholeTick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));

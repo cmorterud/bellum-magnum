@@ -12,6 +12,8 @@ type FortKit = typeof import("./fort");
 let fort: FortKit | undefined;
 type CavalryKit = typeof import("../cavalry/view");
 let cavalry: CavalryKit | undefined;
+type RaidKit = typeof import("./raid-kit");
+let raid: RaidKit | undefined;
 
 export async function loadMapModels(map: MapDefinition) {
   const wanted = !!map.motorcycles || !!map.slides;
@@ -21,6 +23,7 @@ export async function loadMapModels(map: MapDefinition) {
     map.zeppelin && import("./zeppelin").then((kit) => (airship = kit)),
     // The airship's walkways are clad with the fort's own surfaces.
     (map.fort || map.zeppelin) && import("./fort").then((kit) => (fort = kit)),
+    map.power && import("./raid-kit").then((kit) => (raid = kit)),
     mapTraits(map).cavalry && import("../cavalry/view").then((kit) => (cavalry = kit)),
   ]);
 }
@@ -47,4 +50,10 @@ export function fortKit(): FortKit {
 export function cavalryKit(): CavalryKit {
   if (!cavalry) throw Error("loadMapModels comes before the battlefield");
   return cavalry;
+}
+
+/** The dugout, the generator and the electric light of a night raid. */
+export function raidKit(): RaidKit {
+  if (!raid) throw Error("loadMapModels comes before the battlefield");
+  return raid;
 }

@@ -9,6 +9,7 @@ import { missionRules } from "../missions/director";
 import { clockText, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
 import { balloonsUp, wagonsLeft } from "../missions/dawn-patrol";
 import type { MissionGoal } from "../missions/types";
+import { searchlightOn } from "../night";
 import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { rideNotice, rideNumbers, toTrench } from "../cavalry/hud";
@@ -54,9 +55,11 @@ export function missionStrip(g: Game) {
     m.wary && !m.result
       ? m.tally.alarm !== undefined
         ? `<b class="mission-clock urgent">ALARM!</b>`
-        : doubt < 1 && flareLight(g, g.localPlayer) > 0.05
-          ? `<b class="mission-watch wary">FLARE · STAND STILL</b>`
-          : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "THEY HEAR YOU" : "HIDDEN"}</b>`
+        : doubt < 1 && searchlightOn(g, g.localPlayer) > 0.05
+          ? `<b class="mission-watch wary">SEARCHLIGHT · LIE DOWN</b>`
+          : doubt < 1 && flareLight(g, g.localPlayer) > 0.05
+            ? `<b class="mission-watch wary">FLARE · STAND STILL</b>`
+            : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "THEY HEAR YOU" : "HIDDEN"}</b>`
       : "";
   const leaks = m.tally.leaks ? `<b class="mission-leaks">${m.tally.leaks} ${m.tally.leaks === 1 ? "LEAK" : "LEAKS"}</b>` : "";
   const plane =
