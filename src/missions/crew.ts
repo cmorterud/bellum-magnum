@@ -51,7 +51,7 @@ export const hurt = { recruit: 0.3, regular: 0.4, veteran: 0.42 };
 /** The man who fills in is nobody's to steer, so he is given more rope still. */
 const partnerHurt = 0.55;
 /** How much of a wound to a man on horseback his horse takes. */
-const horseHurt = { recruit: 0.35, regular: 0.5, veteran: 0.68 };
+const horseHurt = { recruit: 0.6, regular: 0.75, veteran: 1.1 };
 // A man who has just gone down is let be for as long as getting up by himself takes.
 const mercy = 4.5 * 30;
 export function missionHurt(g: Game, victim: Soldier, source: number, amount = 0) {

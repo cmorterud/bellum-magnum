@@ -88,7 +88,7 @@ function plan(s: ChargeSetting): MissionPlan {
     seats: 4,
     crew: 46,
     // Far more rifles than in the other missions, and most of the way there is no cover from them.
-    hurt: 0.6,
+    hurt: 0.35,
     friends: 14,
     start: [0, 1, 2, 3].map((seat) => ({ ...playerPlace(s, seat), y: 0, yaw: -Math.PI / 2 })),
     seconds: 14 * 60,
@@ -131,7 +131,9 @@ function garrison(g: Game, m: MissionState, s: ChargeSetting) {
       from = t.pieces[0].from,
       to = t.pieces.at(-1)!.to;
     for (let k = 0; k < men; k++) {
-      const z = from + ((k + 0.3 + g.random() * 0.4) / men) * (to - from),
+      // Shoulder to shoulder in the middle, where the players jump, and thinner toward the ends.
+      const share = ((k + 0.3 + g.random() * 0.4) / men) * 2 - 1,
+        z = (from + to) / 2 + (share * Math.abs(share) ** (line ? 0.2 : 0.5) * (to - from - 2)) / 2,
         at = onGround(g, trenchAt(t, z)! + 0.3, z, Math.PI / 2);
       bringOn(g, m, at, { kind: "post", at });
     }
@@ -282,6 +284,8 @@ function lines(g: Game, m: MissionState, s: ChargeSetting, seconds: number) {
       if (under) g.damage(under, 300, -1, "blue", { kind: "melee", weapon: "Sabre", from: { x: now.x + 3, y: under.y + 1, z: now.z } });
     }
     const tx = trenchAt(s.trenches[0], now.z);
+    // Not under the hooves of a player coming on behind.
+    if (players(g).some((p) => p.horse && Math.abs(p.z - now.z) < 5)) continue;
     if (i % R.dismount === 1 && tx !== undefined && was.x > tx - 5.5 && now.x <= tx - 5.5) {
       const man = g.players.find((p) => p.team === g.map.mission!.team && p.hp <= 0 && !isPlayer(g, p) && !m.roles[p.id]);
       if (!man) continue;
@@ -602,7 +606,9 @@ function riderBySelf(g: Game, m: MissionState, s: ChargeSetting, p: Soldier): Co
   const h = p.horse,
     c: Command = { ...idle(), yaw: -Math.PI / 2, pitch: -0.02, firstPerson: p.command.firstPerson },
     press = Math.floor(g.tick) % 10 === 0;
-  if (p.hp <= 0 || p.downed) return undefined;
+  if (p.hp <= 0) return undefined;
+  // Down, he gets himself up again.
+  if (p.downed) return { ...c, interact: true };
   if (h?.tied || m.result) return c;
   const goal = m.goals.filter((q) => q.open && !q.done).sort((a, b) => flat(a, p) - flat(b, p))[0],
     d = goal && flat(goal, p);
