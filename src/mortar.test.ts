@@ -132,6 +132,41 @@ describe("trench mortar", () => {
     expect(fresh.ammo).toBe(mortarRules.bombs);
   });
 
+  it("comes with the next life when he left a machine gun standing in the last one", () => {
+    const { game, player, teammate, step, mount } = field();
+    game.respawn(Object.assign(player, { pendingLoadout: "emplacement" }));
+    Object.assign(player, { x: 0, z: 30 });
+    step({ deployGun: true });
+    const gun = game.emplacements.get(player.id)!;
+    expect(gun.mortar).toBeUndefined();
+    // A friend is on it when he comes back as a mortarman.
+    Object.assign(gun, { operator: teammate.id });
+    teammate.mountedGun = player.id;
+    game.selectLoadout(player, "mortar");
+    game.respawn(player);
+    expect(game.emplacements.size).toBe(0);
+    expect(teammate.mountedGun).toBeUndefined();
+    Object.assign(player, { x: 0, z: 30 });
+    expect(placementFor(game, player, 0).valid).toBe(true);
+    mount();
+    step({ interact: false });
+    step({ interact: true });
+    step({ packGun: true });
+    expect(player.packedEmplacement).toBeDefined();
+  });
+
+  it("leaves the machine gun for his side when he comes back with a rifle, or with the same gun", () => {
+    for (const kit of ["rifleman", "emplacement"] as const) {
+      const { game, player, step } = field();
+      game.respawn(Object.assign(player, { pendingLoadout: "emplacement" }));
+      Object.assign(player, { x: 0, z: 30 });
+      step({ deployGun: true });
+      game.selectLoadout(player, kit);
+      game.respawn(player);
+      expect(game.emplacements.has(player.id), kit).toBe(true);
+    }
+  });
+
   it("refuses to fire at a deployment line", () => {
     const { game, step, mount } = field("village", Math.PI / 2);
     const gun = mount();

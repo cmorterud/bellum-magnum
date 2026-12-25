@@ -12,6 +12,7 @@
 // never gives, so riders have their own: the nearest enemy in clear sight,
 // the gun or rifle swung onto him at a turning rate, an aim error that
 // grows with the car's speed, and bursts from the pedestal gun.
+import { smokeHides } from "./smoke";
 import { angleDelta, turnToward } from "./awareness";
 import { eyeHeightOf } from "./crouch";
 import { carriedFlag, flagPosition, rideRoleRules } from "./ctf";
@@ -82,7 +83,7 @@ function riderGunnery(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c: Comman
     const score = held?.id === q.id ? d * 0.8 : d;
     if (score >= reach) continue;
     const at = { x: q.x, y: q.y + (q.prone || q.downed ? 0.25 : q.crouched ? 0.9 : 1.25), z: q.z };
-    if (g.collision.ray(eye, at) < 0.98) continue;
+    if (smokeHides(g, eye, at) || g.collision.ray(eye, at) < 0.98) continue;
     best = { q, at };
     reach = score;
   }

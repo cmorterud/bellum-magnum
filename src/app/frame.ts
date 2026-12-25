@@ -48,6 +48,7 @@ import { flightKit } from "../render/map-models";
 import { missionAircraft, strafeAircraft, strafeRoar } from "../strafe-planes";
 import { masked } from "../gas";
 import { placementFor, mountedGun } from "../emplacements";
+import { gunLook, layForDrawing } from "../gun-look";
 import { scoped } from "../loadouts";
 import { sighted } from "../player-view";
 import { periscopeRaised } from "../periscope";
@@ -384,9 +385,13 @@ export function settleTick() {
   // In melee the mouse keeps its own look: the soldier turns toward it at the
   // lunge's turn rate (src/melee.ts) and the view catches up, so no movement
   // is thrown away.
-  if (player.mountedGun !== undefined) setYaw(player.yaw);
-  else if (player.mantle) setYaw(mantleLook(player.mantle, yaw));
-  if (player.mountedGun !== undefined) setPitch(player.pitch);
+  // At a gun or mortar too, held within its arc (src/gun-look.ts).
+  const crewed = mountedGun(game, player);
+  if (crewed) {
+    const look = gunLook(crewed, { yaw, pitch }, player, autoplay && !reviewManual);
+    setYaw(look.yaw);
+    setPitch(look.pitch);
+  } else if (player.mantle) setYaw(mantleLook(player.mantle, yaw));
   if (player.hp <= 0 || player.downed) buttons.placingGun = buttons.markingStrafe = false;
   if (buttons.building && !canOpenBuilding(game, player)) openBuilding(false);
   const eventStart = battlePerformance.begin();
@@ -628,6 +633,10 @@ function runFrame(now: number) {
     const drawTick = renderer.drawTick(game, alpha);
     renderer.cameraReaction = battlefield.state(drawTick, cameraReactions && !calm && !paused);
     const drawStart = battlePerformance.begin();
+    // Solo, the gun he works follows the mouse on every frame, not only when a tick lays it. Online, predict does it.
+    const own = game.localPlayer,
+      crewed = coopState.client || (autoplay && !reviewManual) || own.hp <= 0 || own.downed ? undefined : mountedGun(game, own),
+      layBack = crewed && layForDrawing(crewed, yaw, pitch);
     renderer.deathView = combatFeedback.camera(game, drawTick, weaponAim(game.localPlayer));
     introCamera(drawTick);
     if (renderer.flightView) renderer.flightView.mouse = autoplay && !reviewManual ? undefined : { yaw, pitch };
@@ -642,6 +651,7 @@ function runFrame(now: number) {
       coopMode ? coopState.salutes : undefined,
       coopMode ? coopState.rallies : sergeantCalls(),
     );
+    layBack?.();
     drawScope(drawTick, now);
     drawGlasses(dt);
     // At a field gun the look is where the handwheels have got the gun to.

@@ -3,7 +3,7 @@ import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import type { V3, Vec } from "./engine/vec";
 import { groundHeight, type MapDefinition } from "./map";
-import { dustBetween } from "./shell-dust";
+import { dustBetween, dustClouds } from "./shell-dust";
 
 export interface SmokeCloud extends V3 {
   id: number;
@@ -40,6 +40,11 @@ export function lobSmoke(map: MapDefinition, p: Pick<Soldier, "x" | "y" | "z">, 
 export function smokeDensity(cloud: SmokeCloud, tick: number): number {
   return Math.max(0, Math.min(1, (tick - cloud.bornAt) / smokeRules.grow, (cloud.expiresAt - tick) / smokeRules.fade));
 }
+/** The ellipsoid a cloud fills now: what hides, and so what is drawn (src/render/effects.ts drawSmoke). */
+export function smokeShape(cloud: SmokeCloud, tick: number) {
+  const density = smokeDensity(cloud, tick);
+  return { density, radius: smokeRules.radius * (0.3 + 0.7 * density), height: smokeRules.height * (0.5 + 0.5 * density) };
+}
 // How much of the way from `from` to `to` (0 to 1) lies inside an ellipsoid cloud.
 function throughCloud(from: V3, to: V3, cloud: V3, radius: number, height: number): number {
   const x = (from.x - cloud.x) / radius,
@@ -57,26 +62,32 @@ function throughCloud(from: V3, to: V3, cloud: V3, radius: number, height: numbe
   return Math.max(0, Math.min(1, (-b + root) / (2 * a)) - Math.max(0, (-b - root) / (2 * a)));
 }
 // Metres of thick smoke or dust that hide what is behind them.
-const opaque = 1.5;
+export const smokeOpaque = 1.5;
 type Seen = Pick<Game, "smokeClouds" | "tick"> & Partial<Pick<Game, "map">> & { artillery?: Partial<Pick<Game["artillery"], "reports">> };
+/** Every cloud of smoke and shell dust hanging at `tick`, for the drawing of what they hide. */
+export function hangingClouds(g: Pick<Game, "smokeClouds"> & { artillery?: Seen["artillery"] }, map: MapDefinition, tick: number) {
+  const smoke = g.smokeClouds.map((c) => ({ x: c.x, y: c.y, z: c.z, ...smokeShape(c, tick) }));
+  return [...smoke, ...dustClouds({ tick, map, artillery: g.artillery })].filter((c) => c.density > 0);
+}
 // Integrate the visible segment through each cloud, smoke and shell dust
 // alike; the same envelope drives rendering.
 export function smokeBlocks(g: Seen, from: V3, to: V3): boolean {
-  if (g.map && foliageBlocks(g.map, from, to)) return true;
+  return (!!g.map && foliageBlocks(g.map, from, to)) || smokeHides(g, from, to);
+}
+/** Smoke and shell dust alone, for those who see over the leaves or through them: tank crews, gun layers, a man pointing. */
+export function smokeHides(g: Seen, from: V3, to: V3): boolean {
   const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
   if (length < 0.001) return false;
   let opacity = 0;
   for (const cloud of g.smokeClouds) {
-    const density = smokeDensity(cloud, g.tick);
+    const { density, radius, height } = smokeShape(cloud, g.tick);
     if (density <= 0) continue;
-    const radius = smokeRules.radius * (0.3 + 0.7 * density),
-      height = smokeRules.height * (0.5 + 0.5 * density);
     opacity += throughCloud(from, to, cloud, radius, height) * length * density;
-    if (opacity >= opaque) return true;
+    if (opacity >= smokeOpaque) return true;
   }
   if (g.artillery?.reports?.length)
     dustBetween(g, from, to, (dust) => {
       opacity += throughCloud(from, to, dust, dust.radius, dust.height) * length * dust.density;
     });
-  return opacity >= opaque;
+  return opacity >= smokeOpaque;
 }

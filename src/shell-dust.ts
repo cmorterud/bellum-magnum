@@ -45,14 +45,25 @@ export function dustBetween(g: Dusty, from: V3, to: V3, each: (cloud: V3 & { rad
     const ox = from.x + dx * t - r.at.x,
       oz = from.z + dz * t - r.at.z;
     if (ox * ox + oz * oz >= shellDustRules.radius ** 2) continue;
-    const share = dustShare(g.map);
-    each({
-      x: r.at.x,
-      y: groundHeight(r.at.x, r.at.z, g.map) + 0.6,
-      z: r.at.z,
-      radius: shellDustRules.radius * (0.5 + 0.5 * density),
-      height: shellDustRules.height * (0.5 + 0.5 * density),
-      density: density * share,
-    });
+    each(dustCloud(r.at, density, g.map));
   }
+}
+
+const dustCloud = (at: Vec, density: number, map: MapDefinition) => ({
+  x: at.x,
+  y: groundHeight(at.x, at.z, map) + 0.6,
+  z: at.z,
+  radius: shellDustRules.radius * (0.5 + 0.5 * density),
+  height: shellDustRules.height * (0.5 + 0.5 * density),
+  density: density * dustShare(map),
+});
+
+/** Every dust cloud that hangs now. */
+export function dustClouds(g: Dusty) {
+  const map = g.map;
+  if (!map) return [];
+  return (g.artillery?.reports ?? []).flatMap((r) => {
+    const density = dustDensity(g.tick - r.tick);
+    return density > 0 ? [dustCloud(r.at, density, map)] : [];
+  });
 }

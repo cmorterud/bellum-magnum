@@ -4,6 +4,7 @@
 // wherever he moves; otherwise the spot is the place the sights rest on, a
 // "here" for the squad. The room judges it from the player's own eye, so a
 // mark only ever shows what he could see. Wordless: a tick, never a voice.
+import { smokeHides } from "./smoke";
 import type { Game } from "./simulation";
 import type { CollisionWorld, Soldier } from "./sim-types";
 import type { V3 } from "./engine/vec";
@@ -28,7 +29,7 @@ export const spotRules = {
 
 /** What p marks looking along (yaw, pitch), or null when the sights rest on nothing in reach. */
 export function spotFrom(
-  g: Pick<Game, "map" | "players" | "tick"> & { collision: Pick<CollisionWorld, "ray"> },
+  g: Pick<Game, "map" | "players" | "tick" | "smokeClouds"> & { collision: Pick<CollisionWorld, "ray"> },
   p: Soldier,
   yaw: number,
   pitch: number,
@@ -46,7 +47,8 @@ export function spotFrom(
     const along = (to.x * dir.x + to.y * dir.y + to.z * dir.z) / d;
     const angle = Math.acos(Math.max(-1, Math.min(1, along)));
     if (angle > spotRules.cone || (best && angle >= best.angle)) continue;
-    if (g.collision.ray(eye, { x: q.x, y: q.y + 1.2, z: q.z }) < 0.98) continue;
+    const at = { x: q.x, y: q.y + 1.2, z: q.z };
+    if (smokeHides(g, eye, at) || g.collision.ray(eye, at) < 0.98) continue;
     best = { q, angle };
   }
   if (best) return { tick: g.tick, at: { x: best.q.x, y: best.q.y, z: best.q.z }, enemy: best.q.id };

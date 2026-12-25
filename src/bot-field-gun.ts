@@ -3,6 +3,7 @@
 // layer's seat, sits down and lays the gun: on an enemy tank in its arc with
 // armour-piercing, led for the tank's crawl. Crews come out of the riflemen, so
 // the roster's role shares (src/loadouts.ts) stay as they are.
+import { smokeHides } from "./smoke";
 import { fogSight } from "./morning-fog";
 import { angleDelta, turnToward } from "./awareness";
 import { carriedFlag } from "./ctf";
@@ -117,7 +118,7 @@ type Lay = { yaw: number; pitch: number; shell: FieldGunShell; tank?: Tank };
 // in view.
 function choose(g: Game, gun: FieldGun, p: Soldier): Lay | undefined {
   const { eye } = fieldGunView(gun);
-  const seen = (to: V3) => g.collision.ray(eye, to) > 0.995;
+  const seen = (to: V3) => !smokeHides(g, eye, to) && g.collision.ray(eye, to) > 0.995;
   const inArc = (yaw: number) => Math.abs(angleDelta(gun.baseYaw, yaw)) <= fieldGunRules.traverse;
   const speed = fieldGunSpecs[gun.field.model].shellSpeed;
   let best: Lay | undefined,

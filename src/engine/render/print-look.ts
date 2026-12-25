@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { smokeVeilGLSL } from "./smoke-veil";
 
 // The scene printed like a lithograph: a few flat inks laid in steps, crayon
 // grain where one ink gives way to the next, and a dark keyline round every
@@ -180,6 +181,7 @@ export const printComposeGLSL = `
 uniform highp sampler2D uSceneDepthMap;
 uniform highp sampler3D bmGrain;
 ${printEdgeGLSL}
+${smokeVeilGLSL}
 uniform vec3 bmPrintEye;
 uniform vec3 bmPrintRight;
 uniform vec3 bmPrintUp;
@@ -205,14 +207,18 @@ vec3 bmPrintPage(vec3 g, vec2 uv, float edge) {
   float depth = bmPrintDepth(p, size);
   float grain = bmPrintGrain(uv, aspect, min(depth, bmPrintLens.y));
   bool open = depth > bmPrintLens.y * 0.97;
-  vec3 c = bmPrintInk(g, open ? 1.0 : bmPrintFar(depth), grain);
-  if (open && bmPrintSun.w > 0.5) c = bmPrintDisc(c, uv, aspect, grain);
+  // Smoke has no depth: what stands behind it must not be drawn on it, nor choose its ink.
+  vec2 clear = 1.0 - bmVeil(vec3((uv * 2.0 - 1.0) * vec2(aspect, 1.0) * bmPrintLens.z, -1.0) * depth);
+  grain *= clear.y;
+  vec3 c = bmPrintInk(g, (open ? 1.0 : bmPrintFar(depth)) * clear.y, grain);
+  if (open && bmPrintSun.w > 0.5) c = mix(c, bmPrintDisc(c, uv, aspect, grain), clear.y);
   bool broken;
   // A settled line is spread over the pixels it wandered between: ink it full.
   if (bmPrintLens.w < 0.5) edge = bmPrintEdge(uv, broken);
   else edge = clamp(edge * 1.7, -1.0, 1.0);
   // A rim deep in the fog is not drawn: it stood on the haze like wire.
   edge *= 1.0 - bmPrintFar(depth);
+  edge *= clear.x;
   c = mix(c, bmInks[0], max(edge, 0.0) * ${f(printRules.line)});
   c = mix(c, mix(c, bmInks[5], 0.6), max(-edge, 0.0) * ${f(printRules.halo)});
   return mix(g, c, bmPrintStrength);

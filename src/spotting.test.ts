@@ -36,6 +36,19 @@ it("spots the enemy near the crosshair, else marks the place the sights rest on,
   // A little off the crosshair still counts; well off it does not.
   expect(spotFrom(g, me, yaw + spotRules.cone * 0.5, pitch)?.enemy).toBe(enemy.id);
   expect(spotFrom(g, me, yaw + spotRules.cone * 3, pitch)?.enemy).toBeUndefined();
+  // Nobody points out a man he can't see for smoke.
+  g.smokeClouds.push({
+    id: 1,
+    actor: enemy.id,
+    team: enemy.team,
+    x: (me.x + enemy.x) / 2,
+    y: me.y + 1.2,
+    z: (me.z + enemy.z) / 2,
+    bornAt: g.tick - 100,
+    expiresAt: g.tick + 300,
+  });
+  expect(spotFrom(g, me, yaw, pitch)?.enemy).toBeUndefined();
+  g.smokeClouds = [];
   // Looking down at the ground: a place, never an enemy.
   enemy.x = me.x + 200;
   const place = spotFrom(g, me, yaw, -0.6);

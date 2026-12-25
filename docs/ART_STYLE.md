@@ -49,6 +49,7 @@ The land's colour tells the war: gold in 1914, the life gone from it by 1917, an
 ## Where it lives
 
 - `src/engine/render/print-look.ts`: how a pixel is printed. It knows nothing of this game.
+- `src/engine/render/smoke-veil.ts`: smoke writes no depth, so the print would draw the outline of a man over the cloud that hides him. This tells it and the ambient shading what smoke covers. Anything new that draws from the depth must ask it too.
 - `src/print-inks.ts`: each map's inks, and the switch.
 - `src/engine/render/temporal-aa.ts`: finds the keylines and settles them, on Medium and High.
 - Low prints in each material, without keylines or grain.

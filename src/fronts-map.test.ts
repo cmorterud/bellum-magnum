@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { battlefields } from "./battlefields";
 import { battleModes } from "./battle-modes";
+import { fields } from "./site/catalogue";
 import { missionBriefs } from "./missions/brief";
 import { mapTraits } from "./map-traits";
 import type { MapDefinition } from "./map";
@@ -55,7 +56,7 @@ describe("map of the fronts", () => {
 
   it("keeps medallions apart, on the sheet, and clear of the inset and legend", () => {
     const points = Object.entries(frontPins)
-      .filter(([id]) => battlefields.some((map) => map.id === id))
+      .filter(([id]) => fields.some((field) => field.id === id) && id !== "beersheba")
       .map(([id, pin]) => ({ id, pin, ...pinPoint(pin) }));
     for (const a of points) {
       expect(a.mx, a.id).toBeGreaterThan(20);
@@ -68,6 +69,29 @@ describe("map of the fronts", () => {
       expect(a.mx > 790 && a.my < 148, `${a.id} under the legend`).toBe(false);
       for (const b of points) if (a !== b) expect(Math.hypot(a.mx - b.mx, a.my - b.my), `${a.id} / ${b.id}`).toBeGreaterThan(40);
     }
+  });
+
+  // A mission's field shares its ground with a battlefield, and two names printed over each other read as one.
+  it("prints every name clear of the other names and medallions", () => {
+    const boxes = fields
+      .filter((field) => field.id !== "beersheba")
+      .map(({ id, name }) => {
+        const pin = frontPins[id],
+          { mx, my } = pinPoint(pin),
+          // 12.5 px capitals, spaced.
+          wide = name.length * 9.6;
+        const left = pin.label === "left" ? mx - 23 - wide : pin.label === "right" ? mx + 23 : mx - wide / 2,
+          foot = pin.label === "above" ? my - 23 : pin.label === "below" ? my + 31 : my + 4;
+        return { id, mx, my, left, right: left + wide, top: foot - 12, foot };
+      });
+    for (const a of boxes)
+      for (const b of boxes) {
+        if (a === b) continue;
+        const names = a.left < b.right && b.left < a.right && a.top < b.foot && b.top < a.foot;
+        expect(names, `${a.id} / ${b.id} names`).toBe(false);
+        const over = Math.hypot(b.mx - Math.max(a.left, Math.min(b.mx, a.right)), b.my - Math.max(a.top, Math.min(b.my, a.foot))) < 15;
+        expect(over, `${a.id} name over ${b.id}`).toBe(false);
+      }
   });
 
   it("draws the sheet from static data", () => {

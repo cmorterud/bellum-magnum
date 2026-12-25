@@ -12,6 +12,7 @@
 // tank throws a track and becomes a pillbox; a destroyed one leaves a wreck
 // that stops bullets, and its crew bail out. Tanks also ditch in gaps too
 // wide to bridge, such as shell-widened trenches, and now and then stall.
+import { smokeHides } from "./smoke";
 import { objectiveOpen } from "./offensive";
 import { angleDelta } from "./awareness";
 import { carriedFlag } from "./ctf";
@@ -1530,14 +1531,17 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
       if (q.hp <= 0 || q.team === t.team || q.tank !== undefined || g.tick < q.protectedUntil) continue;
       const d = dist(q, t);
       if (d >= best) continue;
-      if (g.collision.ray(eye, { x: q.x, y: q.y + 1.2, z: q.z }) < 0.99) continue;
+      const at = { x: q.x, y: q.y + 1.2, z: q.z };
+      if (smokeHides(g, eye, at) || g.collision.ray(eye, at) < 0.99) continue;
       best = d;
       bot.target = q.id;
     }
     if (bot.target < 0) {
-      const enemy = g.tanks.list.find(
-        (o) => o.team !== t.team && alive(o) && dist(o, t) < sight && g.collision.ray(eye, { x: o.x, y: o.y + 1.5, z: o.z }) > 0.99,
-      );
+      const enemy = g.tanks.list.find((o) => {
+        if (o.team === t.team || !alive(o) || dist(o, t) >= sight) return false;
+        const at = { x: o.x, y: o.y + 1.5, z: o.z };
+        return !smokeHides(g, eye, at) && g.collision.ray(eye, at) > 0.99;
+      });
       if (enemy) bot.target = -1000 - enemy.id;
     }
   }

@@ -13,7 +13,7 @@ export const stEloi = {
   artillery: false,
   place: 6,
   publicTurn: 6,
-  pin: { sheet: "west", lon: 2.885, lat: 50.81, dx: -48, dy: -66, label: "left", place: "St Eloi, south of Ypres" },
+  pin: { sheet: "west", lon: 2.885, lat: 50.81, dx: -82, dy: 40, label: "left", place: "St Eloi, south of Ypres" },
   ribbon: { name: "St Eloi 1916", stripes: ["#1f2633", "#8a8a52", "#1f2633"] },
   traits: stEloiTraits,
 } as const satisfies MapCard;
