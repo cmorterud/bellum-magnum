@@ -346,12 +346,13 @@ export const riderBone = (name: RiderBone) => riderBones.indexOf(name);
 /** His joints as he sits upright, in the horse's own measure; arms hang straight down. */
 export const riderJoints = {
   seat: [0, 1.6, 0.02] as P3,
-  neck: [0, 2.2, 0] as P3,
-  cape: [0, 2.13, 0.12] as P3,
-  hem: [0, 1.82, 0.17] as P3,
-  shoulder: [0.2, 2.12, 0.01] as P3,
-  elbow: [0.23, 1.83, 0.01] as P3,
-  hand: [0.23, 1.57, 0.01] as P3,
+  neck: [0, 2.17, 0] as P3,
+  cape: [0, 2.02, 0.18] as P3,
+  hem: [0, 1.76, 0.2] as P3,
+  // The regular soldiers' arms, a little drawn in: their parts are his (src/cavalry/rider-shape.ts).
+  shoulder: [0.25, 2.09, 0.005] as P3,
+  elbow: [0.27, 1.77, 0.005] as P3,
+  hand: [0.27, 1.45, 0.005] as P3,
   hip: [0.13, 1.58, -0.04] as P3,
 };
 const R = riderJoints;
@@ -373,13 +374,13 @@ function sit(o: Sit): Rigid[] {
     face = chain(chest, about(R.neck, chain(yawed(o.turn * 0.4), pitched(o.lean * 0.85))));
   const cape = chain(chest, about(R.cape, pitched(-o.cape + o.lean * 0.7))),
     hem = chain(cape, about(R.hem, pitched(-o.flap)));
-  const arm = (side: 1 | -1, fore: number, out: number, bend: number) => {
+  const arm = (side: 1 | -1, fore: number, out: number, bend: number, inward = 0) => {
     const at = (p: P3): P3 => [p[0] * side, p[1], p[2]],
       upper = chain(chest, about(at(R.shoulder), chain(pitched(fore + o.lean * 0.6), rolled(out * side))));
-    return [upper, chain(upper, about(at(R.elbow), pitched(bend)))] as const;
+    return [upper, chain(upper, about(at(R.elbow), chain(yawed(inward * side), pitched(bend))))] as const;
   };
   const right = arm(1, o.arm.fore, o.arm.out, o.arm.bend),
-    left = arm(-1, o.rein, 0.12, 1.15 - o.rein * 0.4);
+    left = arm(-1, o.rein, 0.03, 1.15 - o.rein * 0.4, 0.5);
   const leg = (side: 1 | -1) => chain(shift(0, o.rise * 0.45, 0), about([R.hip[0] * side, R.hip[1], R.hip[2]], pitched(-o.lean * 0.12)));
   const blade = chain(right[1], about(R.hand, chain(yawed(o.arm.twist), pitched(o.arm.wrist))));
   return [seat, chest, face, cape, hem, right[0], right[1], blade, left[0], left[1], leg(-1), leg(1)];
@@ -411,7 +412,7 @@ export function riderPose(clip: RiderClip, t: number): Rigid[] {
     });
   switch (clip) {
     case "easy":
-      return sit(ride(0.03, 0, { fore: 0.1, out: 0.1, bend: 1.2, wrist: -1.2, twist: 0 }, 0.06, 0.012));
+      return sit(ride(0.03, 0, { fore: 0.1, out: 0.1, bend: 1.2, wrist: 2.05, twist: 0 }, 0.06, 0.012));
     case "post":
       // Rising to the trot: up on one pair of feet and down on the other.
       return sit({ ...ride(0.14, 0.05, carry, 0.3, 0.02), rise: 0.045 + 0.045 * Math.cos(tau * t) });

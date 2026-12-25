@@ -38,7 +38,9 @@ export function missionStrip(g: Game) {
             ? `${balloonsUp(m.air).length} UP`
             : q.id === "train"
               ? `${wagonsLeft(m.air)} LEFT`
-              : ""
+              : q.id === "dogfight"
+                ? `${m.tally.fight ?? 0} OF ${m.tally.fightNeed ?? 0}`
+                : ""
           : "";
       const note = air || (q.until !== undefined ? `${left(g, q.until)}s` : q.done ? "✓" : "");
       return `<span class="mission-job ${state}">${escape(q.label)}${note ? ` <b>${note}</b>` : ""}</span>`;
@@ -207,6 +209,9 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       hunted: { text: "ENEMY BEHIND OUR PLANE · HELP HIM", good: false },
       saved: { text: "YOU SAVED A FRIEND", good: true },
       mateDown: { text: `WE LOST A PLANE · ${n} OF OURS LEFT`, good: false },
+      melee: { text: `${n} ENEMY PLANES AHEAD · STAY TOGETHER`, good: false },
+      fled: { text: "THEY ARE RUNNING", good: true },
+      aceHurt: { text: "THE TRIPLANE IS HIT · HE WILL BE BACK", good: true },
       winch: { text: "WINCH SMASHED · THAT BALLOON STAYS UP", good: true },
       back: { text: n ? `NEW PLANE · ${n} LEFT` : "NEW PLANE · YOUR LAST ONE", good: false },
     };

@@ -2069,6 +2069,8 @@ b.behind, span.behind { color: #e0907e; }
 .fl-pin.mate { color: #8fd0e2; }
 .fl-pin.mate :is(b, small) { display: none; }
 .fl-pin.mate i { left: -4px; top: -6px; border-width: 4px; border-top-width: 6px; border-bottom: 0; opacity: 0.8; }
+.fl-pin.far :is(b, small) { display: none; }
+.fl-pin.far i { left: -4px; top: -6px; border-width: 4px; border-top-width: 6px; border-bottom: 0; }
 .fl-pin.winch { color: #d9c795; }
 .fl-pin.winch b { font-size: 10px; opacity: 0.85; }
 .fl-pin.hunting { color: #ff9a5c; }

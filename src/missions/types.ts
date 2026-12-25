@@ -259,7 +259,10 @@ export type MissionEvent =
         | "hunted"
         | "saved"
         | "mateDown"
-        | "winch";
+        | "winch"
+        | "melee"
+        | "fled"
+        | "aceHurt";
       count?: number;
     }
   | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }

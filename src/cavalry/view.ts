@@ -14,7 +14,7 @@ import { isPlayerPlace, riderAt, type CourseRider } from "./course";
 import { clipRow, gaits, riderRow, type HorseClip, type RiderClip } from "./gait";
 import { horseRules, leapShare, plainHeight, rideGround, type Horse } from "./horse";
 import { PlainScatter } from "./plain-scatter";
-import { RidersView, type Mounted } from "./riders-view";
+import { RidersView, type Mounted, type RiderSurfaces } from "./riders-view";
 import { RideAudio, type Heard } from "./sound";
 import type { BattleAudio } from "../battle-audio";
 
@@ -86,10 +86,16 @@ export class ChargeView {
     private map: MapDefinition,
     material: pc.Material,
     look: { blue: string; red: string; dust: string },
+    surfaces: RiderSurfaces,
     quality: "low" | "medium" | "high",
   ) {
-    this.riders = new RidersView(app, parent, 160, look, quality !== "low");
+    this.riders = new RidersView(app, parent, 160, look, surfaces, quality !== "low");
     this.scatter = new PlainScatter(app, parent, map, material, { low: 0.45, medium: 0.75, high: 1 }[quality]);
+  }
+
+  /** What there is to make before it can be drawn, in steps. */
+  build() {
+    return this.riders.build();
   }
 
   /** The rows of a horse's legs, easing from one pace into the next. */
