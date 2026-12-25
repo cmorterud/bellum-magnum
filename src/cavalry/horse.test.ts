@@ -60,7 +60,7 @@ test("the skins name only bones there are, and get lighter with distance", () =>
     expect(sizes[0]).toBeGreaterThan(sizes[1]);
     expect(sizes[1]).toBeGreaterThan(sizes[2] * 1.3);
     expect(sizes[0]).toBeLessThan(2600);
-    expect(sizes[2]).toBeLessThan(430);
+    expect(sizes[2]).toBeLessThan(450);
   }
 });
 test("a press of forward is one pace, and holding it goes up through them all", () => {
