@@ -182,6 +182,45 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
       own(9.3, "SMLE Mk III");
       return { seconds: 11.5, space: "open", enclosed: 0.8, weapons: ["MG 08/15", "SMLE Mk III"], steps };
     }
+    case "enemy-direction": {
+      // An enemy rifle, then a machine gun, from the left, the right, ahead
+      // and behind, each alone; then the same four with a battle going on.
+      const round = [
+        [-30, -4],
+        [30, -4],
+        [0, -32],
+        [0, 32],
+      ];
+      for (const pass of [0, 13]) {
+        round.forEach(([x, z], i) => {
+          const t = pass + 0.4 + i * 3;
+          for (let k = 0; k < 2; k++)
+            cue(t + k * 0.7, { kind: "serviceRifle", at: at(x, z), volume: 0.3, weaponId: "Gewehr 98", hostile: true, seed: i * 5 + k });
+          for (let k = 0; k < 6; k++)
+            cue(t + 1.5 + k * 0.12, {
+              kind: "machineGun",
+              at: at(x, z),
+              volume: 0.3,
+              weaponId: "MG 08/15",
+              hostile: true,
+              seed: i * 9 + k,
+            });
+        });
+      }
+      for (let i = 0; i < 40; i++) {
+        const a = i * 2.4,
+          d = 45 + ((i * 37) % 200);
+        cue(13.2 + i * 0.3, {
+          kind: "serviceRifle",
+          at: at(Math.sin(a) * d, -Math.cos(a) * d),
+          volume: 0.3,
+          weaponId: i % 2 ? "SMLE Mk III" : "Gewehr 98",
+          hostile: i % 2 === 0,
+          seed: 200 + i,
+        });
+      }
+      return { seconds: 27, space: "open", weapons: ["Gewehr 98", "MG 08/15", "SMLE Mk III"], steps };
+    }
     case "artillery": {
       cue(0.3, { kind: "grenade", at: at(9, -10, 0.2), volume: 0.65, blast: "grenade" });
       shock(0.3, 13, 16);

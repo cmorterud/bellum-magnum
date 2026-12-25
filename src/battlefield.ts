@@ -128,6 +128,8 @@ export type SoundCue = {
   soft?: boolean;
   heavy?: boolean;
   actor?: number;
+  // Fired by the other side: placed more exactly, so his direction can be heard.
+  hostile?: boolean;
 };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
@@ -267,12 +269,7 @@ export class BattlefieldFeedback {
     occlusion = true,
     seed = g.tick,
     line?: CoopVoiceLine,
-    weapon?: Partial<
-      Pick<
-        SoundCue,
-        "weaponId" | "action" | "delay" | "shell" | "path" | "arrived" | "surface" | "blast" | "subsonic" | "soft" | "heavy" | "actor"
-      >
-    >,
+    weapon?: Partial<Omit<SoundCue, "kind" | "at" | "volume" | "local" | "occluded" | "distance" | "seed" | "line">>,
   ) {
     const p = this.ear(g);
     const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
@@ -347,6 +344,7 @@ export class BattlefieldFeedback {
     // Rifle fire carries a long way: out to a bullet's reach a report is
     // heard as a far pop and roll. Beyond 125 m only a couple a step are
     // voiced, without the cover check, so a 64-a-side battle stays cheap.
+    const hostile = e.type === "fire" && !!g.players[e.actor] && g.players[e.actor].team !== p.team;
     const fireRange = e.type === "fire" ? Math.hypot(p.x - e.from.x, p.z - e.from.z) : 0;
     if (
       e.type === "fire" &&
@@ -371,7 +369,10 @@ export class BattlefieldFeedback {
                 : e.weapon === "serviceRifle"
                   ? "serviceRifle"
                   : "rifle";
-        this.cue(g, kind, e.from, e.emplacement !== undefined ? 0.38 : 0.3, false, false, e.id, undefined, { weaponId: e.weaponId });
+        this.cue(g, kind, e.from, e.emplacement !== undefined ? 0.38 : 0.3, false, false, e.id, undefined, {
+          weaponId: e.weaponId,
+          hostile,
+        });
         this.stats.distantRifles++;
       }
     }
@@ -401,7 +402,7 @@ export class BattlefieldFeedback {
         true,
         e.id,
         undefined,
-        { weaponId: e.weaponId },
+        { weaponId: e.weaponId, hostile },
       );
       this.stats.rifles++;
       // The player's spent case lands a moment later; a machine gun's every third.
