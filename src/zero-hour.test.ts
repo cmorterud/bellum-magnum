@@ -327,23 +327,23 @@ describe("the box barrage at Ypres", () => {
     expect(shells.some((t) => t.z < flag.z) && shells.some((t) => t.z > flag.z)).toBe(true);
   });
 
-  it("holds the front trench until both bays fall, then walks a creep onto the strongpoints behind", () => {
+  it("boxes the second bay as soon as the first falls, then walks a creep onto the strongpoints behind", () => {
     const g = match(ypresMap);
     const o = g.offensive!,
       z = o.zeroHour!;
     for (const b of z.barrages) b.fired = barrageShells(b);
     g.tick = z.at + 10;
     z.whistled = true;
-    const [first, second] = o.phases[0];
-    g.sectors[second].owner = o.attacker;
-    run(g, 2);
-    // One bay is not the line: every flag of a phase must be taken.
-    expect(o.phase).toBe(0);
-    g.sectors[first].owner = o.attacker;
-    run(g, 2);
-    expect(o.phase).toBe(1);
-    const fresh = z.barrages.filter((b) => b.phase === 1);
-    expect(fresh.map((b) => b.kind)).toEqual(["creep", "box"]);
+    const next = () => {
+      const phase = o.phase;
+      for (const i of o.phases[phase]) g.sectors[i].owner = o.attacker;
+      run(g, 2);
+      expect(o.phase).toBe(phase + 1);
+      return z.barrages.filter((b) => b.phase === phase + 1).map((b) => b.kind);
+    };
+    // Vampir, then Potsdam in the same trench, then Beck House on the line behind.
+    expect(next()).toEqual(["box"]);
+    expect(next()).toEqual(["creep", "box"]);
   });
 });
 

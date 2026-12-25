@@ -28,7 +28,7 @@ import { firstPersonView, viewMuzzle } from "../player-view";
 import { suppressNearMiss, suppressionRules } from "../suppression";
 import { damageVegetation } from "../destruction";
 import { weaponProfiles, weaponProfile, equippedStats, weaponMount } from "../weapons";
-import { respawnTicks } from "../offensive";
+import { redeployTicks } from "../offensive";
 import type { HitPose } from "../lag-compensation";
 import { raySphere, type V3 } from "../engine/vec";
 import type { Projectile, Soldier, Team } from "../sim-types";
@@ -528,7 +528,7 @@ export function damage(g: Game, victim: Soldier, amount: number, source: number,
       g.players.find((p) => p.id === credit.actor)!.assists++;
       g.emit({ type: "assist", actor: credit.actor, target: victim.id, damage: credit.damage });
     }
-    victim.respawnAt = g.tick + respawnTicks(g, victim.team);
+    victim.respawnAt = g.tick + redeployTicks;
     victim.mode = "Respawn";
     victim.reloadAt = 0;
     victim.throwUntil = 0;

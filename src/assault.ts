@@ -198,7 +198,7 @@ export function advanceAssaults(g: Game) {
               : p.y > 0.65 && p.y < 1.5 && dist(p, launch) < 4),
         );
         const first = near.slice().sort((a, b) => dist(launch, a) - a.depth * 2 - (dist(launch, b) - b.depth * 2))[0];
-        const last = far.slice().sort((a, b) => dist(first, a) - a.depth * 2 - (dist(first, b) - b.depth * 2))[0];
+        const nearest = far.slice().sort((a, b) => dist(first, a) - a.depth * 2 - (dist(first, b) - b.depth * 2))[0];
         const flag =
           surgeFlag ??
           flags.find((f) => f.id === screen?.objective) ??
@@ -206,13 +206,21 @@ export function advanceAssaults(g: Game) {
             .slice()
             .sort(
               (a, b) =>
-                dist(a, last) +
+                dist(a, nearest) +
                 active.filter((m) => m.objective === a.id).length * 24 -
-                (dist(b, last) + active.filter((m) => m.objective === b.id).length * 24),
+                (dist(b, nearest) + active.filter((m) => m.objective === b.id).length * 24),
             )[0];
         const target = flag
           ? { x: flag.x, z: flag.z }
-          : opposing.sections.map((s) => ({ x: s.x + side * 1.6, z: s.stepZ ?? s.z })).sort((a, b) => dist(a, last) - dist(b, last))[0];
+          : opposing.sections
+              .map((s) => ({ x: s.x + side * 1.6, z: s.stepZ ?? s.z }))
+              .sort((a, b) => dist(a, nearest) - dist(b, nearest))[0];
+        // On a widened field the hole past the middle is still 30 m short:
+        // a wave gathers for its rush in the last one before the flag.
+        const last =
+          wave && flag && g.map.layoutWiden
+            ? far.slice().sort((a, b) => dist(a, target) - a.depth * 2 - (dist(b, target) - b.depth * 2))[0]
+            : nearest;
         const screened = g.smokeClouds.some((c) => smokeDensity(c, g.tick) > 0.65 && dist(c, first) < 7);
         return {
           launch,

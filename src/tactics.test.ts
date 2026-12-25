@@ -470,8 +470,9 @@ describe("covered squad advances", () => {
   it("runs a real 25v25 advance through smoke into crater cover with sustained covering fire", () => {
     // Seed 778: since each side spreads along its whole front to spawn, Blue's
     // second assault on seed 12345 starts just after its first one ends; 777
-    // stopped fitting once sides deployed into their reserve trenches.
-    const g = new Game(new WorldCollision(trenchMap), true, 90 * 30, 778, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
+    // stopped fitting once sides deployed into their reserve trenches. 779 since
+    // Ypres's ground moved (2026-12-24): 777, 779, 780 and 12345 fit, 778 has a ninth man out.
+    const g = new Game(new WorldCollision(trenchMap), true, 90 * 30, 779, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
     const log = new PlaytestLog();
     for (let i = 0; i < 90 * 30; i++) {
       const c = botCommand(g, g.players[0]);

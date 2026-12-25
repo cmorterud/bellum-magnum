@@ -38,11 +38,20 @@ export const ypresFieldRules = {
 // the flag use all of it), so the lanes are laid turned about the centre:
 // the railway runs out from the British line and gives out about 15 m short
 // of the German wire (x 35.5), the avenue does the same from the German side,
-// and the sunken road stops well short of both. The last rush onto a trench
-// is always made in the open.
+// and the sunken road stops well short of both. The spurs below run on toward
+// the front-trench flags, but a trench itself is still rushed in the open.
 export const ypresLanes = {
   railway: { from: { x: -40, z: -58 }, to: { x: 20, z: -66 }, height: 1.4, top: 1.5, slope: 2.5 },
   road: { from: { x: -24, z: 13 }, to: { x: 24, z: 8 }, depth: 1.1, halfWidth: 2.3 },
+  // Off the sunken road's line, a shallow way worn toward each front-trench
+  // flag and ending in a deep hole short of the wire: men died in the last
+  // 25 m, on ground with no cover at all (bot matches, 2026-12-24).
+  spurs: [
+    { from: { x: 10, z: -40 }, to: { x: 46, z: -44 }, hole: { x: 31, z: -43 } },
+    { from: { x: 10, z: 36 }, to: { x: 45, z: 41 }, hole: { x: 31, z: 40 } },
+    { from: { x: -10, z: 40 }, to: { x: -46, z: 44 }, hole: { x: -31, z: 43 } },
+    { from: { x: -10, z: -36 }, to: { x: -45, z: -41 }, hole: { x: -31, z: -40 } },
+  ],
   avenue: { from: { x: 40, z: 58 }, to: { x: -20, z: 66 }, spacing: 4, offset: 2.6 },
 };
 // Distance from a point to a lane's centre line, and how far along it (0..1).
@@ -105,14 +114,16 @@ export function ypresFieldTerrain(keep: Keep[]): YpresField {
     ...keep,
     ...along(ypresLanes.road, 3).map((p) => ({ ...p, r: 1.5 })),
     ...along(ypresLanes.railway, 3).map((p) => ({ ...p, r: 0.8 })),
+    ...ypresLanes.spurs.flatMap((l) => along(l, 3).map((p) => ({ ...p, r: 1.5 }))),
   ];
   // Each derelict sits in the crater it bogged in.
   for (const d of ypresDerelicts) craters.push({ x: d.x + (reared(d) ? -4 : 1.5), z: d.z, radius: 5.2, depth: reared(d) ? 1.25 : 1 });
+  for (const l of ypresLanes.spurs) craters.push({ ...l.hole, radius: 3.6, depth: 1.2 });
   const clear = (x: number, z: number, radius: number) =>
     !keep.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + radius) &&
     // Overlapping is the look; one crater swallowing another is not.
     !craters.some((c) => Math.hypot(x - c.x, z - c.z) < (c.radius + radius) * 0.62);
-  for (let i = 0; craters.length < r.craters + ypresDerelicts.length && i < 2000; i++) {
+  for (let i = 0; craters.length < r.craters + ypresDerelicts.length + ypresLanes.spurs.length && i < 2000; i++) {
     // Thicker toward the middle, where the barrages fell on both sides' lines
     // and on the attacks between them.
     const u = hash(i * 3.1) * 2 - 1,
@@ -162,22 +173,26 @@ export function ypresFieldTerrain(keep: Keep[]): YpresField {
   }
   // The sunken road: a cart track worn a metre below the fields, its bed a
   // chain of long hollows (as the Hanebeek is) that shallow out at each end.
-  const road = ypresLanes.road,
-    heading = Math.atan2(road.to.z - road.from.z, road.to.x - road.from.x);
-  const bed = along(road, 3.5);
-  bed.forEach((p, i) => {
-    const ends = Math.min(1, (i + 1) / 3, (bed.length - i) / 3);
-    scars.push({
-      x: p.x,
-      z: p.z,
-      radiusX: 4.6,
-      radiusZ: road.halfWidth,
-      depth: road.depth * ends,
-      rotation: -heading,
-      irregularity: 0.06,
-      phase: 90 + i,
+  const road = ypresLanes.road;
+  const sink = (lane: { from: Vec; to: Vec }, phase: number) => {
+    const bed = along(lane, 3.5),
+      heading = Math.atan2(lane.to.z - lane.from.z, lane.to.x - lane.from.x);
+    bed.forEach((p, i) => {
+      const ends = Math.min(1, (i + 1) / 3, lane === road ? (bed.length - i) / 3 : 1);
+      scars.push({
+        x: p.x,
+        z: p.z,
+        radiusX: 4.6,
+        radiusZ: road.halfWidth,
+        depth: road.depth * ends,
+        rotation: -heading,
+        irregularity: 0.06,
+        phase: phase + i,
+      });
     });
-  });
+  };
+  sink(road, 90);
+  ypresLanes.spurs.forEach((l, i) => sink(l, 110 + i * 10));
   return { craters, scars, derelicts: ypresDerelicts };
 }
 

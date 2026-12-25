@@ -774,20 +774,21 @@ function* build() {
       // 40 rather than 64 (Cody, 2026-12-23): in bot matches about seven enemies had
       // a line on a man near an open flag instead of twelve, and flanking was as common.
       teamSize: 40,
+      // How far back the British come up sets the balance: in bot matches Germany
+      // won 0 of 3 with them 10 m nearer and 4 of 4 with them 10 m further back,
+      // and 2 of 4 here (2026-12-25).
       phases: [
-        { flags: ["G", "H", "I"], spawn: { blue: { x: -36, z: 0 }, red: { x: 92, z: 0 } } },
-        { flags: ["D", "E", "F"], spawn: { blue: { x: -55, z: 0 }, red: { x: 50, z: 0 } } },
-        { flags: ["A", "B", "C"], spawn: { blue: { x: -128, z: 0 }, red: { x: -46, z: 0 } } },
+        { flags: ["G", "H", "I"], spawn: { blue: { x: -62, z: 0 }, red: { x: 92, z: 0 } } },
+        { flags: ["D", "E", "F"], spawn: { blue: { x: -80, z: 0 }, red: { x: 50, z: 0 } } },
+        { flags: ["A", "B", "C"], spawn: { blue: { x: -134, z: 0 }, red: { x: -46, z: 0 } } },
       ],
       lanes: [
         { name: "North", flags: ["G", "D", "A"] },
         { name: "Centre", flags: ["H", "E", "B"] },
         { name: "South", flags: ["I", "F", "C"] },
       ],
-      pool: { perSoldier: 4.5, perPhase: 3 },
-      clock: { start: 450, perPhase: 360 },
-      // At 9 s the British won 4 of 4 bot matches with lanes; at 12 s both sides win.
-      defenderRespawn: 12,
+      pool: { perSoldier: 5.5, perPhase: 3 },
+      clock: { start: 510, perPhase: 360 },
       // 25 s of shelling, then a barrage lifting 8 m every 3 s in front of
       // each phase. The British reserves wait 14 m back from it.
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14 },

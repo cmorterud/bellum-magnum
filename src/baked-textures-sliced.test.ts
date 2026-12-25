@@ -24,7 +24,8 @@ const recorded = {
   // Spring re-recorded for one layout in every mode (whole and sliced agree).
   // Spring re-recorded again for its covered ways and posts (whole and sliced agree).
   spring: "c68dbfbe1ca1dd4e28b923e9e701c97e3f7a6cca5539755e8c3c901f53619f5f",
-  trench: "26da98f539bb77757930448b4e9edd9636d9dae311fd64a0e99dbbaf36d42584",
+  // Ypres re-recorded when its trench at Potsdam was straightened (whole and sliced agree, 2026-12-24).
+  trench: "2bc3d9d1b7ec59c9eb32aab90daf4f38afee58fd62ea6d5d14fc94ce7292b99e",
   // Verdun re-recorded with the living Souville woods (whole and sliced agree).
   // ...and with Fort Souville's gate, its ditch and the road to it (2026-12-23).
   verdun: "1ffe2e4628479f4769c942e2abbdbb302a145042eb3380d8f9bafdb1ada1627f",

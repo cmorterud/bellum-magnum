@@ -428,9 +428,9 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       // a line on a man near an open flag instead of nine, and flanking was as common.
       teamSize: 40,
       phases: [
-        { flags: ["A", "B", "C"], spawn: { red: { x: 123, z: 0 }, blue: { x: 31, z: 0 } } },
-        { flags: ["D", "E", "F"], spawn: { red: { x: 74, z: 0 }, blue: { x: -44, z: 0 } } },
-        { flags: ["G", "H"], spawn: { red: { x: -12, z: 0 }, blue: { x: -122, z: 0 } } },
+        { flags: ["A", "B", "C"], spawn: { red: { x: 123, z: 0 }, blue: { x: -4, z: 0 } } },
+        { flags: ["D", "E", "F"], spawn: { red: { x: 74, z: 0 }, blue: { x: -80, z: 0 } } },
+        { flags: ["G", "H"], spawn: { red: { x: -12, z: 0 }, blue: { x: -120, z: 0 } } },
       ],
       // Each crossing opens the town behind it (src/offensive-lanes.ts).
       lanes: [
@@ -439,9 +439,12 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
         { name: "South", flags: ["C", "F"] },
       ],
       ambush: true,
-      pool: { perSoldier: 6, perPhase: 1.65 },
+      // The lanes stay apart; men only gather before each rush on the main effort's
+      // flag. Germany won 2 of 4 bot matches at 40 a side with this, and 0 of 4
+      // without it, even with more men (2026-12-25).
+      waves: true,
+      pool: { perSoldier: 7.25, perPhase: 2 },
       clock: { start: 465, perPhase: 360 },
-      defenderRespawn: 11,
       // At the whistle the grey columns march on the canal behind the guns.
       // Sunday morning: the bells ring for mass for the first seconds, until
       // the bombardment opens.

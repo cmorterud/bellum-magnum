@@ -8,9 +8,8 @@ import type { Soldier } from "./sim-types";
 // A phase's one counterattack (OffensivePlan.phases[].counterattack), in the
 // German manner of 1917: the ground is given up, then won back by fresh men
 // before the attack can dig in. The first time an attacker reaches one of the
-// phase's flags, every defender waiting to come back does so at once, a
-// whistle sends the men nearest it in with the bayonet, and for some seconds
-// the fallen come back as quickly as the attack does.
+// phase's flags, a whistle sends the men nearest it in with the bayonet. The
+// fallen wait as long as anyone else: both sides always come back alike.
 export const counterattackRules = {
   // How close to a flag's ring the attack has to come, metres.
   reach: 4,
@@ -19,7 +18,7 @@ export const counterattackRules = {
 };
 
 export interface CounterattackState {
-  // The phase it answers, the flag it is for, and when its men stop coming back early.
+  // The phase it answers, the flag it is for, and when it is spent.
   phase: number;
   flag: number;
   until: number;
@@ -47,7 +46,6 @@ export function advanceCounterattack(g: Game) {
     until: g.tick + rules.seconds * 30,
     whistleAt: g.tick + counterattackRules.formTicks,
   };
-  for (const p of g.players) if (p.team === o.defender && p.hp <= 0) p.respawnAt = Math.min(p.respawnAt, g.tick);
   g.emit({ type: "offensive", phase: "counterattack", flag: g.sectors[flag].id });
 }
 
