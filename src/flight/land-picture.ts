@@ -2,7 +2,7 @@
 // and villages, the river, woods, the railway, and down the middle the brown
 // band of the front with its shell holes, wire and zigzag trenches. One picture
 // laid over the land mesh (src/flight/view.ts); heights are src/flight/land.ts.
-import { aerodrome, airGuns, frontAt, landSize, railhead, riverAt, riverWidth, scatter, villages, woods } from "./land";
+import { aerodrome, airGuns, frontAt, landSize, railhead, railway, riverAt, riverWidth, scatter, tunnelAt, villages, woods } from "./land";
 
 export const roads: readonly (readonly [number, number])[][] = [
   [
@@ -319,7 +319,7 @@ export function* paintLand(c: CanvasRenderingContext2D, wide: number, high: numb
     );
   }
   yield "villages";
-  // The railway: up from the north edge to the railhead's sidings.
+  // The railway and the railhead's sidings.
   const R = railhead;
   c.fillStyle = "#6a6252";
   c.beginPath();
@@ -339,22 +339,21 @@ export function* paintLand(c: CanvasRenderingContext2D, wide: number, high: numb
       "#a5a29a",
     );
   };
+  const run = (part: typeof railway) => rail(part.map((q) => [q.x, q.z]));
+  run(railway.filter((q) => q.s <= tunnelAt + 4));
+  // Out again on the far side of the hill.
+  run(railway.filter((q) => q.z < -1228));
   rail([
-    [R.x, R.z + 130],
-    [R.x, R.z - 120],
-    [R.x + 20, R.z - 420],
-    [R.x + 160, R.z - 900],
-    [R.x + 210, -2000],
-  ]);
-  rail([
+    [R.x + 1, R.z + 190],
     [R.x + 9, R.z + 120],
     [R.x + 9, R.z - 110],
-    [R.x + 14, R.z - 260],
+    [R.x + 9, R.z - 190],
+    [R.x + 2, R.z - 270],
   ]);
   rail([
     [R.x + 18, R.z + 100],
     [R.x + 18, R.z - 100],
-    [R.x + 16, R.z - 300],
+    [R.x + 10, R.z - 190],
   ]);
   for (let i = 0; i < 30; i++) {
     c.fillStyle = rgb(near(96, 30), near(84, 20), 62);

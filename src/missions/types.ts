@@ -89,8 +89,10 @@ export interface AirState {
   /** Where the pilot is asking her to go. */
   aim: { yaw: number; pitch: number };
   balloons: Balloon[];
-  /** Ammunition wagons and the engine: what each has left. */
+  /** The train, its gun wagon first and its engine last: what each has left, 0 a wreck and -1 away into the tunnel. */
   train: number[];
+  /** How far along the railway each is (src/flight/land.ts railAt), and how fast it goes, metres a second. */
+  line: { at: number[]; speed: number[] };
   /** What is left of the winch under each balloon. */
   winches: number[];
   /** Keeping their place in the squadron, and how far aside and above it the pilot has gone. */
@@ -253,6 +255,8 @@ export type MissionEvent =
         | "saved"
         | "mateDown"
         | "winch"
+        | "gunWagon"
+        | "trainAway"
         | "melee"
         | "fled"
         | "aceHurt";

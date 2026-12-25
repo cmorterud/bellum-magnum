@@ -156,10 +156,10 @@ const stages = {
     query: "map=flanders-sky",
     run: `Object.assign(g.mission.air, { pilot: 1 - p.id, gunner: p.id, leak: g.tick, mending: 40 }); r.advance(1);`,
   },
-  // Over the railhead: the longest line of all.
+  // Low behind the train: the longest line of all.
   "flight-train": {
     query: "map=flanders-sky",
-    run: `g.mission.stage = "train"; Object.assign(g.mission.planes[0], { x: 900, y: 200, z: -190 });
+    run: `g.mission.stage = "train"; Object.assign(g.mission.planes[0], { x: 900, y: 200, z: 800 });
       delete g.mission.air.leak; Object.assign(g.mission.air, { pilot: p.id, gunner: 1 - p.id, ground: false, rails: false, speed: 45, throttle: 1 }); r.advance(1);`,
   },
   // The last assault of Basic training, with the whole HUD handed over.

@@ -7,7 +7,7 @@
 import { angleDelta } from "../awareness";
 import { idle, type Command } from "../command";
 import type { V3 } from "../engine/vec";
-import { aerodrome, airGuns, balloonSites, landHeight, onAerodrome, railhead, trainCars } from "../flight/land";
+import { aerodrome, airGuns, balloonSites, landHeight, onAerodrome, railhead } from "../flight/land";
 import { heading, toward } from "../flight/model";
 import { ringMuzzle } from "../flight/ring-gun";
 import type { Soldier } from "../sim-types";
@@ -17,12 +17,13 @@ import { onDifficulty } from "./crew";
 import { crewBySelf, flyBySelf, gunBySelf } from "./dawn/by-self";
 import { callScouts, flyFoes, groundFire } from "./dawn/foes";
 import { advance, apart, burst, crewShot, flying, keepPicture, newPlane, news, safeAim } from "./dawn/planes";
-import { balloonsUp, foes, goal, ours, wagonsLeft } from "./dawn/state";
+import { balloonsUp, foes, goal, ours } from "./dawn/state";
 import { callCircus, runMelee, scatterCircus } from "./dawn/melee";
 import { patrolRules as R, plan, rails } from "./dawn/rules";
 import { blocked, changeSeats, seats } from "./dawn/seats";
 import { drift, flySquadron, musterSquadron, rideRails, signals } from "./dawn/squadron";
 import { bombs, drop, rounds } from "./dawn/targets";
+import { makeUpTrain, runTrain } from "./dawn/train";
 import { finish, open } from "./flow";
 import type { MissionGoal, MissionScript, MissionState } from "./types";
 
@@ -37,7 +38,8 @@ function toTrain(g: Game, m: MissionState) {
   goal(m, "train").open = true;
   m.air!.bombs = R.bombs;
   m.air!.rounds = Math.max(m.air!.rounds, 400);
-  m.orders = "Bomb the train. Fly along it and drop your bombs";
+  m.orders = "Bomb the train before it reaches the tunnel";
+  Object.assign(m.air!, makeUpTrain(g, R.train.cars));
   open(g, m, "train");
 }
 function toMelee(g: Game, m: MissionState) {
@@ -131,9 +133,12 @@ function chapters(g: Game, m: MissionState) {
       toTrain(g, m);
     }
   }
-  if (m.stage === "train" && wagonsLeft(a) <= 2) {
-    goal(m, "train").done = true;
-    g.emit({ type: "mission", phase: "goal", goal: "train", label: "Ammunition train", actor: a.gunner });
+  if (m.stage === "train" && runTrain(g, m, own)) {
+    // Both of them away: the war goes on, and so does the flight, without it.
+    if (t.train) {
+      goal(m, "train").done = true;
+      g.emit({ type: "mission", phase: "goal", goal: "train", label: "Ammunition train", actor: a.gunner });
+    } else goal(m, "train").open = false;
     toMelee(g, m);
   }
   if (m.stage === "melee" && runMelee(g, m, own)) {
@@ -195,7 +200,7 @@ export const dawnPatrol: MissionScript = {
       mending: 0,
       aim: { yaw: aerodrome.start.yaw, pitch: 0 },
       balloons: balloonSites.map((s, i) => ({ id: i, x: s.x, z: s.z, y: landHeight(s.x, s.z) + R.balloonUp, hp: R.balloonHp })),
-      train: trainCars.map((q) => (q.engine ? 90 : 60)),
+      ...makeUpTrain(g, R.train.cars),
       winches: balloonSites.map(() => R.winchHp),
       drift: { side: 0, up: 0 },
       guns: airGuns.map(() => 40),
