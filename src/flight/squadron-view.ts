@@ -22,9 +22,9 @@ const lights = { green: [0.25, 1, 0.35], red: [1, 0.2, 0.12] } as const;
 const lightSeconds = 4.5;
 
 /** A mechanic in overalls, his feet at the bottom of him, looking toward -z. His right arm swings by itself. */
-function mechanic() {
+export function mechanic(dress = "#5d5a45", helmet?: string) {
   const s = new Shape(),
-    cloth = tint("#5d5a45"),
+    cloth = tint(dress),
     boots = tint("#2a221a");
   for (const side of [-1, 1]) {
     s.tube([side * 0.13, 0.1, 0.02], [side * 0.1, 0.86, 0], 0.08, cloth, 8, 0.1);
@@ -35,8 +35,12 @@ function mechanic() {
   s.tube([-0.22, 1.4, 0], [-0.27, 1.12, -0.06], 0.06, cloth, 8, 0.05);
   s.tube([-0.27, 1.12, -0.06], [-0.24, 0.9, -0.2], 0.05, cloth, 8, 0.04);
   s.ball([0, 1.62, 0], 0.095, 0.125, 0.11, tint("#c39a78"), 10, 7);
-  s.tube([0, 1.68, 0], [0, 1.76, 0], 0.115, tint("#6a6448"), 10, 0.125, true);
-  s.box(0, 1.69, -0.12, 0.17, 0.02, 0.1, tint("#4a4632"));
+  // A cap, or an airman's leather helmet.
+  if (helmet) s.ball([0, 1.645, 0.025], 0.108, 0.13, 0.115, tint(helmet), 10, 7);
+  else {
+    s.tube([0, 1.68, 0], [0, 1.76, 0], 0.115, tint("#6a6448"), 10, 0.125, true);
+    s.box(0, 1.69, -0.12, 0.17, 0.02, 0.1, tint("#4a4632"));
+  }
   return s;
 }
 /** An arm hanging from the shoulder, at zero. */
@@ -91,6 +95,7 @@ export class SquadronView {
   private leader?: { arm: pc.Entity; tails: pc.Entity[] };
   private signalled = -100;
   private chutes: pc.Entity[] = [];
+  private crowd: { root: pc.Entity; arm: pc.Entity; x: number; z: number }[] = [];
   private jumped = new Map<number, number>();
   constructor(
     private stage: Stage,
@@ -153,6 +158,7 @@ export class SquadronView {
     this.drawLights(core, t, dt);
     this.drawMechanic(m, tick);
     this.drawChutes(a, core, tick, dt);
+    this.drawCrowd(m, a, tick);
     const lead = m.planes?.find((p) => p.id === 2);
     if (!this.leader || !lead) {
       this.leader = undefined;
@@ -220,6 +226,39 @@ export class SquadronView {
       reach = s < 0 ? 0.4 : pull < 0 ? 2.5 : pull < 0.6 ? 2.5 - pull * 3.6 : away >= 1 ? 2.8 + Math.sin(s * 5) * 0.25 : 0.4;
     this.man.arm.setLocalEulerAngles(reach * deg, 0, 0);
   }
+  // Everybody on the field runs out to her, and waves when he gets there.
+  private drawCrowd(m: MissionState, a: AirState, tick: number) {
+    const own = m.planes!.find((p) => p.side === "ours");
+    if (a.landed === undefined || !own) {
+      for (const q of this.crowd) q.root.enabled = false;
+      return;
+    }
+    const s = (tick - a.landed) / 30;
+    for (let i = 0; i < 6; i++) {
+      let q = this.crowd[i];
+      if (!q) {
+        const { shape, place } = this.stage,
+          root = place("ground crew", shape("mechanic", mechanic)),
+          hand = place("ground crew's arm", shape("mechanic's arm", arm), root);
+        hand.setLocalPosition(0.23, 1.4, 0);
+        q = this.crowd[i] = { root, arm: hand, x: 0, z: 0 };
+      }
+      // From the hangars, making for where she will have rolled to.
+      const roll = Math.min(100, (Math.hypot(own.vx, own.vz) * 30) ** 2 / 7);
+      if (s < 0.1 || !q.x) Object.assign(q, { x: own.x + Math.sin(own.yaw) * roll - 24 + i * 9, z: own.z + 40 + (i % 3) * 7 });
+      const by = 0.5 + i * 0.36,
+        to = { x: own.x + Math.cos(by) * 7.5, z: own.z + Math.sin(by) * 7.5 },
+        far = Math.hypot(to.x - q.x, to.z - q.z),
+        k = Math.min(1, Math.max(0, s - 0.4 - i * 0.15) / Math.min(9, far / 6.2)),
+        x = q.x + (to.x - q.x) * k,
+        z = q.z + (to.z - q.z) * k,
+        there = k >= 1;
+      q.root.enabled = true;
+      q.root.setPosition(x, landHeight(x, z) + Math.abs(Math.sin(s * (there ? 5 : 9) + i)) * (there ? 0.16 : 0.09), z);
+      q.root.setEulerAngles(there ? 0 : -9, -Math.atan2(own.x - x, z - own.z) * deg, 0);
+      q.arm.setLocalEulerAngles((there ? 2.9 + Math.sin(s * 9 + i * 2) * 0.35 : Math.sin(s * 9 + i) * 0.9) * deg, 0, 0);
+    }
+  }
   // Two men go over the side of each basket as she catches, and come down slowly with the wind.
   private drawChutes(a: AirState, core: BattleFx, tick: number, dt: number) {
     a.balloons.forEach((b, i) => {
@@ -231,7 +270,7 @@ export class SquadronView {
       if (!this.jumped.has(i)) this.jumped.set(i, b.y - 14);
       for (const k of [0, 1]) {
         const age = (tick - b.burnt) / 30 - 0.3 - k * 1.1,
-          s = balloonSites[i],
+          s = balloonSites[b.id],
           x = s.x + 3 + k * 4 + Math.max(0, age) * 2.2,
           z = s.z + (k ? 5 : -4),
           fallen = age < 1.2 ? 4.9 * age * age : 7 + (age - 1.2) * 4.6,

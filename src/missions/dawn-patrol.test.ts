@@ -232,6 +232,8 @@ describe("the enemy in the air", () => {
     m.stage = "home";
     seatsOf(g).rails = false;
     m.tally.speed90 = 45;
+    // Her engine doesn't catch fire this time.
+    m.tally.burnt = 1;
     // Straight and flat out, with the red triplane a long way behind.
     const she = own(g),
       yaw = Math.PI / 2;
@@ -291,6 +293,8 @@ describe("the squadron", () => {
     m.planes = m.planes!.filter((p) => p.side !== "theirs" && (p.side !== "friends" || p === friend));
     m.planes.push({ ...structuredClone(friend), id: 90, side: "theirs", kind: "albatros", hp: 60, x: friend.x - 90, prey: friend.id });
     m.tally.speed90 = 45;
+    // Her engine doesn't catch fire this time.
+    m.tally.burnt = 1;
     return { g, m, friend, foe: m.planes.at(-1)! };
   };
   it("loses a man nobody helps", () => {
@@ -339,10 +343,12 @@ describe("the squadron", () => {
     till(g, "balloons");
     const a = seatsOf(g);
     a.balloons[1].hp -= 1;
-    a.falling.push({ id: 99, x: 720, y: 60, z: -90, vx: 0, vy: 0, vz: 0 });
+    const { id, x, z } = a.balloons[1],
+      was = a.balloons.map((b) => b.y);
+    a.falling.push({ id: 99, x, y: 60, z, vx: 0, vy: 0, vz: 0 });
     for (let i = 0; i < 200; i++) g.step({ ...idle(), yaw: own(g).yaw });
-    expect(a.winches[1]).toBe(0);
-    expect(a.balloons[1].y - a.balloons[0].y).toBeGreaterThan(3);
+    expect(a.winches[id]).toBe(0);
+    expect(a.balloons[1].y - was[1]).toBeGreaterThan(a.balloons[0].y - was[0] + 3);
   });
 });
 
@@ -472,4 +478,99 @@ describe("the big dogfight", () => {
     expect(m.tally[`rest${ace.id}`]).toBe(g.tick + patrolRules.aceBack);
     expect(m.tally.aceFled).toBe(1);
   });
+});
+
+describe("the way home", () => {
+  /** On the way home at a place, with nobody about. */
+  const start = (at: object = {}, difficulty: Difficulty = "regular") => {
+    const g = patrol([0], difficulty),
+      m = g.mission!;
+    while (m.stage !== "balloons" && g.tick < 6000) g.step(byItself(g, 0));
+    m.planes = m.planes!.filter((p) => p.side !== "theirs");
+    for (const q of m.goals) {
+      q.done = q.id !== "home";
+      q.open = q.id === "home";
+    }
+    m.stage = "home";
+    m.since = g.tick - 1000;
+    Object.assign(own(g), { x: 200, y: 330, z: 40, yaw: -Math.PI / 2, pitch: 0, roll: 0 }, at);
+    Object.assign(seatsOf(g), { hp: 90, leak: undefined, speed: 45, aim: { yaw: -Math.PI / 2, pitch: 0 } });
+    return g;
+  };
+  it.each(["recruit", "regular", "veteran"] as const)(
+    "catches fire, is put out from the wing, and is glided home with no engine, on %s",
+    (difficulty) => {
+      const g = start({}, difficulty),
+        m = g.mission!,
+        a = seatsOf(g);
+      let out = 0,
+        dead = 0,
+        least = 100;
+      while (!m.result && g.tick < 12000) {
+        g.step(byItself(g, 0));
+        out = Math.max(out, a.fire?.out ?? 0);
+        least = Math.min(least, a.hp);
+        if (a.engine === "dead") {
+          dead++;
+          expect(a.throttle).toBe(0);
+        }
+      }
+      expect(out).toBe(1);
+      expect(least).toBeGreaterThan(15);
+      expect(dead).toBeGreaterThan(200);
+      expect(m.tally.lostAt).toBeUndefined();
+      expect(m.result).toBe("won");
+      expect(a.landed).toBeDefined();
+    },
+  );
+  it("gets nowhere with the fire while she is thrown about", () => {
+    const g = start(),
+      a = seatsOf(g),
+      m = g.mission!;
+    while (!(a.fire?.out === 1) && g.tick < 6000) g.step(byItself(g, 0));
+    a.hp = 1000;
+    const was = a.fire!.left;
+    let yaw = own(g).yaw;
+    for (let i = 0; i < 60; i++) g.step({ ...idle(), yaw: (yaw += 0.05), pitch: 0 });
+    const turning = was - a.fire!.left;
+    for (let i = 0; i < 60; i++) g.step({ ...idle(), yaw });
+    const before = a.fire!.left;
+    for (let i = 0; i < 60; i++) g.step({ ...idle(), yaw });
+    expect(m.stage).toBe("home");
+    expect(before - a.fire!.left).toBeGreaterThan(turning * 2);
+  });
+  it("runs on till the field is within a glide, however low she is", () => {
+    const g = start({ x: -250, y: 90 }),
+      a = seatsOf(g);
+    seatsOf(g).engine = "failing";
+    Object.assign(g.mission!.tally, { burnt: 1, fireOut: g.tick - 500 });
+    let from = 0;
+    while (!g.mission!.result && g.tick < 12000) {
+      g.step(byItself(g, 0));
+      if (a.engine === "dead") from ||= Math.hypot(own(g).x - aerodrome.x, own(g).z - aerodrome.z);
+    }
+    expect(from).toBeGreaterThan(150);
+    expect(from).toBeLessThan(620);
+    expect(g.mission!.result).toBe("won");
+  });
+  it("brings the rest in one behind another, with a gap for each who was lost", () => {
+    const g = start(),
+      m = g.mission!;
+    m.planes = m.planes!.filter((p) => p.id !== 4);
+    while (!m.result && g.tick < 12000) g.step(byItself(g, 0));
+    const down: Record<number, number> = {};
+    for (let i = 0; g.tick < m.curtain! - 1; i++) {
+      g.step(byItself(g, 0));
+      for (const p of m.planes!)
+        if (p.side === "friends" && i > 60 && p.y < landHeight(p.x, p.z) + 1.8) down[p.id] ??= (g.tick - m.since) / 30;
+    }
+    expect(Object.keys(down)).toEqual(["2", "3", "5", "6"]);
+    expect(down[5] - down[3]).toBeCloseTo(2 * (down[3] - down[2]), 0);
+  });
+});
+
+it("is not the same flight every time", () => {
+  const flights = Array.from({ length: 24 }, (_, i) => seatsOf(patrol([0], "regular", 1 + i * 7919)));
+  expect(new Set(flights.map((a) => a.balloons.map((b) => b.id).join())).size).toBeGreaterThan(3);
+  expect(new Set(flights.map((a) => a.sky)).size).toBe(3);
 });

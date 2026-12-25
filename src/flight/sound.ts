@@ -17,6 +17,9 @@ export function engineNote(m: MissionState, tick: number) {
   if (m.tally.wreck) return { level: 0, pitch: 0.6 };
   // Till the propeller is swung there is only the rest of the squadron, warming up on either side.
   if (m.stage === "takeoff" && patrolSeconds(m, tick) < rails.swing) return { level: 0.35, pitch: 0.7 };
+  // Nothing but the wind in the wires; or coughing.
+  if (a.engine === "dead") return { level: 0.12, pitch: 0.4 };
+  if (a.engine === "failing" && (tick * 7) % 31 < 9) return { level: 0.3, pitch: 0.55 };
   // Ticking over she grumbles; flat out in a dive she howls.
   return {
     level: dead ? 0.35 : 0.75 + a.throttle * 0.9 + Math.max(0, a.speed / 54 - 0.6) * 0.6,

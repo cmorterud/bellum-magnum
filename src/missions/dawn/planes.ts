@@ -120,6 +120,21 @@ export function crewShot(
 export const burst = (g: Game, kind: Extract<MissionEvent, { phase: "burst" }>["kind"], at: V3) =>
   g.emit({ type: "mission", phase: "burst", kind, at: { x: at.x, y: at.y, z: at.z } });
 
+/** Puts a machine where it has to be this tick, and the way it goes there. */
+export function setPlane(p: Plane, to: V3 & { yaw: number; pitch: number }, tick: number) {
+  const near = apart(p, to) < 12;
+  Object.assign(p, {
+    vx: near ? to.x - p.x : 0,
+    vy: near ? to.y - p.y : 0,
+    vz: near ? to.z - p.z : 0,
+    ...to,
+    roll: 0,
+    turn: 0,
+    nod: 0,
+    lean: 0,
+    at: tick,
+  });
+}
 export function newPlane(id: number, side: Plane["side"], kind: AeroplaneKind, at: V3 & { yaw: number }, hp: number, tick: number): Plane {
   return {
     id,

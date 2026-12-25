@@ -8,7 +8,7 @@ import { canStandAgain, goalInReach, players } from "../missions/crew";
 import { missionRules } from "../missions/director";
 import { clockText, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
 import { missionScript } from "../missions/scripts";
-import { balloonsUp, wagonsLeft } from "../missions/dawn/state";
+import { balloonsUp, mates, wagonsLeft } from "../missions/dawn/state";
 import type { MissionGoal } from "../missions/types";
 import { searchlightOn } from "../night";
 import type { Event, Soldier } from "../sim-types";
@@ -222,6 +222,9 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       winch: { text: "WINCH SMASHED · THAT BALLOON STAYS UP", good: true },
       gunWagon: { text: "THE TRAIN'S GUNS ARE GONE · BOMB THE WAGONS", good: true },
       trainAway: { text: "THE TRAIN GOT AWAY · ONE MORE IS COMING", good: false },
+      fire: { text: "ENGINE ON FIRE", good: false },
+      fireOut: { text: "FIRE OUT · THE ENGINE IS FAILING", good: true },
+      engineStops: { text: "THE ENGINE HAS STOPPED · GLIDE HOME", good: false },
       back: { text: n ? `NEW PLANE · ${n} LEFT` : "NEW PLANE · YOUR LAST ONE", good: false },
     };
     return lines[e.news];
@@ -247,6 +250,21 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   return undefined;
 }
 
+/** What each of the crew did, and who came home. */
+function flightNumbers(g: Game): (readonly [string, string])[] {
+  const m = g.mission!,
+    t = m.tally,
+    crew = [...new Set([m.air!.pilot, m.air!.gunner])].filter((id) => id >= 0);
+  const name = (id: number) => (id === m.partner ? "your crewmate" : id === g.localPlayerId ? "you" : escape(shownName(g, g.players[id])));
+  return [
+    ...crew
+      .sort((a, b) => Number(b === g.localPlayerId) - Number(a === g.localPlayerId))
+      .map((id) => [`Shot down by ${name(id)}`, `${t[`by${id}`] ?? 0}`] as const),
+    ["Friends saved", `${t.saved ?? 0}`],
+    ["Train", t.train === 2 ? "First try" : t.train ? "Second try" : "Got away"],
+    ["Planes home", `${mates(m).length + (m.result === "won" ? 1 : 0)} of 6`],
+  ];
+}
 /** The end of it: the time, the star, and what stands in the record. Writes a win down, so call it once. */
 export function missionReturn(g: Game) {
   const m = g.mission!,
@@ -262,7 +280,13 @@ export function missionReturn(g: Game) {
       : said!.best
         ? `New best time on ${levelNames[level]}, ${Math.max(1, Math.round(said!.before! - seconds))} seconds faster.`
         : `Your best on ${levelNames[level]} is still ${clockText(said!.before!)}.`;
-  const told = m.ride ? rideNumbers(g) : won ? missionScript(m.id).view?.numbers?.(g, (p) => escape(shownName(g, p))) : undefined;
+  const told = m.ride
+    ? rideNumbers(g)
+    : m.air
+      ? flightNumbers(g)
+      : won
+        ? missionScript(m.id).view?.numbers?.(g, (p) => escape(shownName(g, p)))
+        : undefined;
   const numbers = told
     ? `<dl class="mission-numbers">${told.map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join("")}</dl>`
     : "";

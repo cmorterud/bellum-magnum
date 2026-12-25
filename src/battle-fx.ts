@@ -2026,7 +2026,7 @@ export class BattleFxCore {
   // as it falls. Call every frame per burning point; `heat` 0..1. `scale` makes
   // the same fire one inside her.
   private skyCarry = new Map<number, { fire: number; smoke: number; n: number }>();
-  skyFire(id: number, at: V3, heat: number, dt: number, scale = 1) {
+  skyFire(id: number, at: V3, heat: number, dt: number, scale = 1, by: V3 = { x: 0, y: 0, z: 0 }) {
     dt = Math.min(0.1, Math.max(0, dt));
     let c = this.skyCarry.get(id);
     if (!c) this.skyCarry.set(id, (c = { fire: 0, smoke: 0, n: 0 }));
@@ -2039,9 +2039,9 @@ export class BattleFxCore {
         x: at.x + (r() - 0.5) * 6 * scale,
         y: at.y + (r() - 0.5) * 3 * scale,
         z: at.z + (r() - 0.5) * 6 * scale,
-        vx: (r() - 0.5) * 3 * scale,
-        vy: (5 + r() * 6) * scale,
-        vz: (r() - 0.5) * 3 * scale,
+        vx: by.x + (r() - 0.5) * 3 * scale,
+        vy: by.y + (5 + r() * 6) * scale,
+        vz: by.z + (r() - 0.5) * 3 * scale,
         size: (10 + r() * 12 * heat) * scale,
         grow: 8 * scale,
         life: 0.7 + r() * 0.6,
@@ -2064,9 +2064,9 @@ export class BattleFxCore {
           x: at.x + (r() - 0.5) * 5 * scale,
           y: at.y + r() * 2 * scale,
           z: at.z + (r() - 0.5) * 5 * scale,
-          vx: (r() - 0.5) * 2 * scale,
-          vy: (4 + r() * 5) * scale,
-          vz: (r() - 0.5) * 2 * scale,
+          vx: by.x + (r() - 0.5) * 2 * scale,
+          vy: by.y + (4 + r() * 5) * scale,
+          vz: by.z + (r() - 0.5) * 2 * scale,
           size: (9 + r() * 10 * heat) * scale,
           grow: 7 * scale,
           life: 0.8 + r() * 0.5,
@@ -2091,9 +2091,9 @@ export class BattleFxCore {
         x: at.x + (r() - 0.5) * 5 * scale,
         y: at.y + 3 * scale,
         z: at.z + (r() - 0.5) * 5 * scale,
-        vx: (r() - 0.5) * 2 * scale,
-        vy: (3 + r() * 2) * scale,
-        vz: (r() - 0.5) * 2 * scale,
+        vx: by.x + (r() - 0.5) * 2 * scale,
+        vy: by.y + (3 + r() * 2) * scale,
+        vz: by.z + (r() - 0.5) * 2 * scale,
         size: 15 * scale,
         grow: (12 + r() * 8) * scale,
         life: 24 + r() * 12,

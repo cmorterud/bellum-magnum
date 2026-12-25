@@ -10,6 +10,7 @@ import { balloonsUp, carAt, foes, mates, trainMark } from "../missions/dawn/stat
 import { patrolRules, rails } from "../missions/dawn/rules";
 import { patrolSeconds } from "../missions/dawn/squadron";
 import { flat } from "../missions/dawn/planes";
+import { rough } from "../missions/dawn/fire";
 import { bombFall } from "../missions/dawn/targets";
 import type { V3 } from "../engine/vec";
 import { angleDelta } from "../awareness";
@@ -51,6 +52,20 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
     return a.swap.by === id
       ? { text: "WAITING FOR THEM TO SWAP SEATS" }
       : { text: `${flies ? k.sidearm : k.primary} · SWAP SEATS WITH YOUR FRIEND` };
+  if (a.fire && a.fire.left > 0) {
+    const wild = rough(own) >= 1;
+    if (flies)
+      return {
+        text: wild ? "FLY STRAIGHT · HE IS ONLY HOLDING ON" : "ENGINE ON FIRE · FLY STRAIGHT",
+        share: 1 - a.fire.left,
+        urgent: true,
+      };
+    return {
+      text: a.fire.out >= 1 && wild ? "HOLD ON · WAIT TILL THE PLANE FLIES STRAIGHT" : `ENGINE ON FIRE · HOLD ${k.interact} TO PUT IT OUT`,
+      share: 1 - a.fire.left,
+      urgent: true,
+    };
+  }
   if (a.leak !== undefined) {
     if (!flies) return { text: `FUEL LEAK · HOLD ${k.interact} TO FIX IT`, share: a.mending / patrolRules.plugTicks, urgent: true };
     return { text: "FUEL LEAK · FLY STEADY", urgent: true };
@@ -67,12 +82,15 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
   if (flies && a.rails && !foes(m).length) return { text: "" };
   if (flies && a.rails) return { text: `${k.left} ${k.right} · MOVE OVER, SO YOUR GUNNER CAN SHOOT` };
   if (flies) {
-    if (!a.ground && a.speed < handling.brisfit.stall * 1.15) return { text: `TOO SLOW · LOOK DOWN, HOLD ${k.forward}`, urgent: true };
+    if (!a.ground && a.speed < handling.brisfit.stall * 1.15)
+      return { text: a.engine === "dead" ? "TOO SLOW · LOOK DOWN" : `TOO SLOW · LOOK DOWN, HOLD ${k.forward}`, urgent: true };
     if (Math.abs(own.x) > airspace.x - 40 || Math.abs(own.z) > airspace.z - 40) return { text: "TOO FAR OUT · TURNING BACK" };
     if (m.stage === "home") {
       const d = Math.hypot(own.x - aerodrome.x, own.z - aerodrome.z);
       if (a.ground) return { text: `HOLD ${k.backward} · STOP` };
       if (d < 420) return { text: a.throttle > 0.1 ? `HOLD ${k.backward} · SLOW DOWN AND SINK` : "FLY LEVEL JUST ABOVE THE GRASS" };
+      if (a.engine === "dead") return { text: "NO ENGINE · GLIDE TO THE GREEN FIELD", urgent: true };
+      if (a.engine === "failing") return { text: "THE ENGINE IS FAILING · STAY HIGH, FLY HOME" };
       if (d < 1100) return { text: "GO LOW · LAND ON THE GREEN FIELD" };
     }
   }
@@ -250,7 +268,7 @@ export class FlightHud {
     const { mission: m, id, tick, project, show } = o,
       a = m.air,
       own = m.planes?.find((p) => p.side === "ours");
-    if (!show || !a || !own) return this.rest();
+    if (!show || !a || !own || (m.result === "won" && a.landed !== undefined)) return this.rest();
     this.root.hidden = this.dials.hidden = this.guns.hidden = this.hints.hidden = false;
     const flies = id === a.pilot,
       gone = m.tally.lostAt !== undefined,

@@ -38,6 +38,8 @@ export function gunBySelf(g: Game, m: MissionState, p: Soldier): Command {
   const wagon = m.stage === "train" ? trainMark(a) : undefined,
     car = wagon === undefined ? undefined : carAt(a, wagon),
     train = car && apart(car, eye) < 330 ? { x: car.x, y: car.y + 2, z: car.z } : undefined;
+  // The fire before anything.
+  if (a.fire?.left) return { ...c, interact: true };
   // The hole in the tank comes first unless there is somebody right on them.
   if (a.leak !== undefined && !(near && near.d < 110)) return { ...c, interact: true };
   if (!near && !up && !train && a.hp < R.mended) return { ...c, interact: true };
@@ -164,7 +166,11 @@ export function flyBySelf(g: Game, m: MissionState, p: Soldier): Command {
     // Round to the west of the field if need be, then in over the grass with the engine shut.
     const d = flat(own, aerodrome),
       glide = own.y - aerodrome.y;
-    if (a.ground) {
+    if (a.fire?.left) {
+      // Straight on for home while somebody is out on the wing.
+      look({ yaw: own.yaw + Math.max(-0.12, Math.min(0.12, angleDelta(own.yaw, toward(own, aerodrome).yaw))), pitch: 0.02 });
+      throttle(0.9);
+    } else if (a.ground) {
       look({ yaw: own.yaw, pitch: 0 });
       throttle(0);
     } else if (d < 760 || m.tally.gliding) {
