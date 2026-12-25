@@ -70,6 +70,7 @@ export function sendAway(p: Soldier) {
   p.downed = p.tending = null;
   p.away = true;
   p.path = [];
+  p.horse = p.thrown = undefined;
   p.y = nowhere;
   p.vx = p.vz = 0;
   p.respawnAt = never;
