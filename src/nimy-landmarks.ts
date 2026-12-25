@@ -89,17 +89,17 @@ export function addNimyLandmarks(map: MapDefinition, add: Add, at: NimyPlaces) {
     for (const side of [-1, 1]) {
       const z = c.z + side * (c.d / 2 + 0.35);
       add(`lock-gate-${side < 0 ? "n" : "s"}`, c.x, z, at.canalWidth + 0.6, 0.5, bank - at.bed - 0.25, "wood", { ...lm, baseY: at.bed });
-      for (const end of [-1, 1])
-        add(
-          `lock-beam-${side < 0 ? "n" : "s"}-${end < 0 ? "w" : "e"}`,
-          c.x + end * (at.canalWidth / 2 + 2.4),
-          z + side * 0.6,
-          4.8,
-          0.32,
-          0.32,
-          "wood",
-          { ...lm, baseY: bank + 0.85 },
-        );
+      for (const end of [-1, 1]) {
+        const name = `${side < 0 ? "n" : "s"}-${end < 0 ? "w" : "e"}`,
+          heel = { x: c.x + end * (at.canalWidth / 2 + 0.2), z: z + side * 0.4 };
+        // The gate's heel post, standing up out of the quay to carry the beam.
+        add(`lock-heel-${name}`, heel.x, heel.z, 0.34, 0.34, 1.15, "wood", { ...lm, baseY: bank - 0.3 });
+        add(`lock-beam-${name}`, c.x + end * (at.canalWidth / 2 + 2.4), heel.z, 4.8, 0.32, 0.32, "wood", {
+          ...lm,
+          baseY: bank + 0.85,
+          supports: [`village-lock-heel-${name}`],
+        });
+      }
     }
   }
 }

@@ -356,6 +356,8 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
           z,
           w: wall.w,
           d: wall.d / segments,
+          // At the foot of its bank, on a hillside as on the flat.
+          baseY: hillHeight(wall.x + floorDirection * 0.2, z, source),
           h: source.terrain!.banks ? 0.45 : source.terrain!.bankHeight - 0.1,
         },
         true,
@@ -1066,6 +1068,18 @@ function applyCoverChanges(
         if (!changes.some((q) => q.id === b.id)) changes.push({ id: object.id, hp: object.hp, stage: object.stage });
       }
       if (!isStructure(b)) continue;
+    }
+    // A fallen log or a pit prop beds down into the hole under it.
+    if (b.kind === "log" && !b.supports && !b.architecture) {
+      const verdict = footingVerdict(map, b, Infinity);
+      if (typeof verdict === "number") {
+        b.baseY = verdict;
+        const box = map.boxes.find((q) => q.id === b.id);
+        if (box) box.baseY = verdict;
+        invalidateCoverLookup(map);
+        if (!changes.some((q) => q.id === b.id)) changes.push({ id: object.id, hp: object.hp, stage: object.stage });
+      }
+      continue;
     }
     if (isStructure(b) || b.kind === "rubble") {
       const ground = groundHeight(b.x, b.z, map);

@@ -36,30 +36,7 @@ import type { SpotMark } from "../spotting";
 import type { RoundHonours } from "../round-honours";
 import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 
-// What each number changed. Those before 32 are in this file's history.
-// 33: public battles (and Command.deploy: where a dead player comes back, a squadmate included) (CoopSetup.public, pb- rooms) seat up to 32 players, split between the sides.
-// 32: objects and lists in a snapshot (tanks, field guns, artillery...) go as
-// nested changes (WireSnapshot.patch), and tanks no longer carry their bot's plans.
-// 34: soldiers by relevance (src/coop/soldier-relay.ts): far soldiers go less
-// often, each player's own; a soldier left out of a snapshot is held.
-// 35: classes (src/soldier-classes.ts): a sniper's hit marks the man (Soldier.marked), and grenades per class.
-// 36: fair play (src/coop/fair-play.ts): input step budget, reports and vote-kick.
-// 37: field glasses (src/field-glasses.ts): Command.artillery.ranging calls a
-// ranging round; the snapshot's artillery carries each side's spotting, and
-// each player's own soldier carries shell shock (src/shell-shock.ts);
-// Command.artillery.shell fires shrapnel or smoke (src/shell-kinds.ts).
-// 38: gunners' ammunition boxes ("resupplied") and sappers' wire cutting
-// ("wireCut", Soldier.wireCut) and bundled charges (Grenade.kind "charge").
-// 39: snipers' loophole plates (src/loophole-plate.ts): Soldier.plateLaid and
-// "plate" destruction changes carrying their pieces as shapes.
-// 40: half-buried soldiers (src/shell-shock.ts): Soldier.buriedUntil/buriedAt
-// in the local snapshot, and the dugOut event.
-// 41: observers (src/observation-posts.ts): Command.observing in input and the
-// pose command; fire plans (src/fire-plans.ts): Command.artillery.plan, the
-// snapshot's artillery.plans and the firePlan event.
-// 42: a dead player's input names the comrade on their screen (Input.watch), so
-// the soldiers round him come every snapshot; the final state carries the
-// round's honours (src/round-honours.ts).
+// What each number changed. Those before 43 are in this file's history.
 // 43: slides and dives (src/dash.ts): Soldier.dash and nextDash, and the dash event.
 // 44: close-quarters weapons (src/close-quarters.ts): the shotgun, smg and club
 // weapon kinds, Soldier.club and the "club" melee.
@@ -148,7 +125,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 102: the ride in to the airship (src/missions/airship-ride.ts): its clock and who has jumped, in MissionState.tally.
 // 103: Gallipoli's defenders take a full line, and waves go in under their own shells (src/ai/wave.ts).
 // 104: ways up out of the German support trench at Ypres, and its Germans hold a line (src/trench-map.ts).
-export const coopProtocol = 104;
+// 105: cover is built down to the ground under it (src/seat-cover.ts), so its boxes are taller.
+export const coopProtocol = 105;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

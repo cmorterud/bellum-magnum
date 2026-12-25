@@ -5,7 +5,7 @@
 import * as pc from "playcanvas";
 import { backdropBoxMesh } from "../backdrop";
 import type { MapDefinition, WireSegment } from "../map";
-import { wireSegmentGeometry } from "../no-mans-land";
+import { groundWire, wireSegmentGeometry } from "../no-mans-land";
 
 // A cut segment is laid with 3 broken stakes and a tangle of 18 strands.
 const cutBoxes = 3,
@@ -33,7 +33,7 @@ export class WireBelts {
     readonly root: pc.Entity,
     materials: { posts: pc.Material; strands: pc.Material },
   ) {
-    const built = map.wireBelts!.map((segment, n) => {
+    const built = groundWire(map).map((segment, n) => {
       const cut = isCut(map, segment);
       return { cut, ...wireSegmentGeometry(map, segment, n, cut) };
     });
@@ -83,7 +83,7 @@ export class WireBelts {
   /** Lays the newly cut segments again, and those a blast at `near` moved the ground under.
    * False when the map has other belts than these: new wire needs new meshes. */
   relay(map: MapDefinition, near: { x: number; z: number }) {
-    const belts = map.wireBelts ?? [];
+    const belts = groundWire(map);
     if (belts.length !== this.slots.length) return false;
     for (const [n, segment] of belts.entries()) {
       const slot = this.slots[n],

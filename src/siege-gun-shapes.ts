@@ -104,7 +104,7 @@ function howitzerCarriage(s: Shape) {
       ),
     );
   // The shell hoist over the breech, and three shells as tall as a man.
-  s.beam("iron", steel, [-1.9, 0.9, -1.15], [-1.9, 4.1, -1.15], 0.16);
+  s.beam("iron", steel, [-1.9, -0.2, -1.15], [-1.9, 4.1, -1.15], 0.16);
   s.beam("iron", steel, [-1.9, 4.05, -1.25], [-1.5, 4.35, 0.5], 0.13);
   s.beam("iron", tarred, [-1.5, 4.3, 0.45], [-1.5, 3.3, 0.45], 0.04);
   for (let i = 0; i < 3; i++)

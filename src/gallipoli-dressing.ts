@@ -1,3 +1,4 @@
+import { asOneProp } from "./prop-settle";
 import type { BackdropBox } from "./backdrop";
 import { groundHeight, type Box, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
@@ -573,30 +574,11 @@ function sphinx(map: MapDefinition, out: BackdropBox[]) {
 
 function northDressing(map: MapDefinition, out: BackdropBox[], y: (x: number, z: number) => number) {
   const s = landmarkSpots,
-    flags = map.sectors,
-    bag = ["#9a8a66", "#8c7c5a", "#a39370"];
-  // E: the nests' bags laid in courses over each cover step.
-  for (const [n, p] of s.nekNests.entries()) {
-    const { x, z } = at(flags, "E", p);
-    for (const [i, h] of [0.6, 1.0, 1.4].entries())
-      for (let c = 0; c * 0.22 < h; c++)
-        for (let j = 0; j < 5; j++)
-          out.push({
-            x: x - 0.9 + i * 0.9 - 0.47,
-            y: y(x - 0.9 + i * 0.9, z) + c * 0.22,
-            z: z - 1.0 + j * 0.5 + (c % 2 ? 0.2 : 0),
-            w: 0.1,
-            h: 0.23,
-            d: 0.48,
-            yaw: (hash(n * 31 + i * 7 + c * 3 + j) - 0.5) * 0.1,
-            color: bag[(c + j + i) % 3],
-          });
-  }
-  // F: the redoubt's log banding and the gun on its sandbag shelf.
+    flags = map.sectors;
+  // F: the gun on its sandbag shelf.
   {
     const { x, z } = at(flags, "F", s.redoubt),
       foot = y(x, z);
-    for (let c = 0; c < 4; c++) out.push({ x: x - 2.03, y: foot + c * 0.32, z, w: 0.12, h: 0.06, d: 4.0, color: "#3f3428" });
     out.push({ x: x - 1.6, y: foot + 1.9, z, w: 1.1, h: 0.12, d: 0.12, color: "#22231f" });
     out.push({ x: x - 0.9, y: foot + 1.75, z, w: 0.5, h: 0.28, d: 0.24, color: "#2c2d28" });
     for (const dz of [-0.25, 0.25])
@@ -623,14 +605,15 @@ function northDressing(map: MapDefinition, out: BackdropBox[], y: (x: number, z:
     const f = at(flags, "G", s.farm);
     for (let i = 0; i < 3; i++)
       out.push({
-        x: f.x - 2 + i * 0.8,
-        y: y(f.x, f.z) + 1.5,
-        z: f.z + 1.5,
+        // Fallen at one end: the foot on the hut's floor, the head on its west wall.
+        x: f.x - 1.5,
+        y: y(f.x - 1.5, f.z + 0.8 + i * 0.7) - 0.05,
+        z: f.z + 0.8 + i * 0.7,
         w: 0.14,
-        h: 0.14,
-        d: 3.2,
-        yaw: (hash(i + 90) - 0.5) * 0.4,
-        lean: (hash(i + 95) - 0.5) * 0.5,
+        h: 3.1,
+        d: 0.14,
+        yaw: (hash(i + 90) - 0.5) * 0.2,
+        lean: 0.9 + (hash(i + 95) - 0.5) * 0.08,
         color: "#4a3d2e",
       });
   }
@@ -649,6 +632,7 @@ function northDressing(map: MapDefinition, out: BackdropBox[], y: (x: number, z:
     out.push({ x: l.x, y: lf + 2.9, z: l.z, w: 2.4, h: 0.14, d: 2.4, color: "#5d4b36" });
     for (const sgn of [-1, 1]) out.push({ x: l.x + sgn * 1.15, y: lf + 3.04, z: l.z, w: 0.08, h: 0.9, d: 2.3, color: "#6b583f" });
     out.push({ x: l.x - 1.15, y: lf + 3.6, z: l.z, w: 0.06, h: 0.4, d: 0.3, color: "#2c2d28" });
+    for (const dz of [0.33, 0.87]) out.push({ x: l.x + 1.35, y: lf - 0.4, z: l.z + dz, w: 0.07, h: 3.6, d: 0.07, color: "#5d4b36" });
     for (let r = 0; r < 9; r++)
       out.push({ x: l.x + 1.35, y: lf + 0.15 + r * 0.32, z: l.z + 0.6, w: 0.06, h: 0.05, d: 0.5, color: "#5d4b36" });
     let last: { x: number; z: number; top: number } | undefined;
@@ -685,7 +669,7 @@ function northDressing(map: MapDefinition, out: BackdropBox[], y: (x: number, z:
 export function gallipoliDressingParts(map: MapDefinition): { fixed: BackdropBox[]; loose: BackdropBox[] } {
   if (!gallipoliDressed(map)) return { fixed: [], loose: [] };
   return {
-    fixed: [...gallipoliDugouts(map).flatMap(dugoutParts), ...landmarkDressing(map)],
+    fixed: [...gallipoliDugouts(map).flatMap((d, i) => asOneProp(dugoutParts(d), 1000 + i)), ...landmarkDressing(map)],
     loose: gallipoliDumps.flatMap((d) => dumpParts(map, d)),
   };
 }

@@ -782,10 +782,12 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
         face("aid post cross horizontal", length / 2 + 0.33, -0.2, side, 0.33, 0.095, 0.065, "#9e4c3c", "iron");
       }
       // Unlit lanterns give entrances scale without lights or per-frame work.
-      const lanternY = b.landmark ? h * 0.12 : h * 0.45;
-      face("entrance lantern bracket", -length / 2 - 0.2, lanternY + 0.25, side, 0.08, 0.07, 0.28, "#42483c", "iron");
-      face("entrance lantern frame", -length / 2 - 0.2, lanternY, side, 0.19, 0.32, 0.18, "#42483c", "iron");
-      face("entrance lantern glass", -length / 2 - 0.2, lanternY, side, 0.12, 0.22, 0.195, "#b7b59a", "iron");
+      const lanternY = b.landmark ? h * 0.12 : h * 0.45,
+        // On the wall beside the door where the wall is that wide, else just past its end.
+        jamb = a.openingWidth && length > a.openingWidth + 0.9 ? -a.openingWidth / 2 - 0.3 : -length / 2 - 0.2;
+      face("entrance lantern bracket", jamb, lanternY + 0.25, side, 0.08, 0.07, 0.28, "#42483c", "iron");
+      face("entrance lantern frame", jamb, lanternY, side, 0.19, 0.32, 0.18, "#42483c", "iron");
+      face("entrance lantern glass", jamb, lanternY, side, 0.12, 0.22, 0.195, "#b7b59a", "iron");
     }
   } else if (a.part === "floor" || a.part === "ceiling" || a.part === "stair") {
     const paved = b.kind === "concrete";
