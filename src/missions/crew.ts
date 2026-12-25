@@ -1,6 +1,6 @@
 // The enemy's men in a mission: brought on where the script wants them, each
 // with a post to hold or a player to hunt.
-import { dist } from "../map";
+import { dist, mantleLanding } from "../map";
 import { turnToward } from "../awareness";
 import type { Command } from "../command";
 import { horseTakes } from "../cavalry/horse";
@@ -104,9 +104,23 @@ export function bringOn(g: Game, m: MissionState, at: Post, role: CrewRole): Sol
 
 export const hunters = (g: Game, m: MissionState) => enemies(g).filter((p) => p.hp > 0 && m.roles[p.id]?.kind === "hunt");
 
+/**
+ * After a player who has got up out of the trench: no route leads up its
+ * side, so he makes straight for him and climbs, as a man at the parapet does.
+ */
+export function climbOut(g: Game, p: Soldier, c: Command, to: V3 | undefined = nearestPlayer(g, p)): Command {
+  if (!g.map.terrain || !to || to.y - p.y < 1 || p.path.length || p.hop || p.fall || p.downed) return c;
+  if (p.mantle) return c;
+  const d = Math.max(0.1, dist(p, to)),
+    way = { x: (to.x - p.x) / d, z: (to.z - p.z) / d };
+  const mantle = g.tick >= p.nextMantle && !!mantleLanding(p, way, g.map);
+  return { ...c, ...way, yaw: Math.atan2(way.x, -way.z), fire: false, aim: false, crouch: false, prone: false, sprint: false, mantle };
+}
+
 /** At his post with nobody in sight he looks where he was put to look. */
 export function crewBotCommand(g: Game, p: Soldier, c: Command): Command {
   const role = g.mission?.roles[p.id];
+  if (role?.kind === "hunt") return climbOut(g, p, c);
   // Bombing the charge would do the players' work for them: they come to pull it out by hand.
   if (role?.kind === "pull") return { ...c, grenade: false };
   if (role?.kind !== "post" || p.target >= 0 || c.fire || dist(p, role.at) > 1.2) return c;

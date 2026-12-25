@@ -9,7 +9,7 @@
 //   ticks          battle ticks between frames (2 at 15 fps is real time)
 //   shot(t, ctx)   the camera at t from 0 to 1, for sectorRenderReview.film:
 //                  {x, y, z, tx, ty, tz, fov?, follow?}, heights above ground
-//   events         {frameIndex: 'hook(args)'} run before that frame
+//   events         {frameIndex: 'hook(args)'}, or a list of them, run before that frame
 //   size, colors   output size and GIF palette; budget in bytes
 //   clipOnly       the landing page's clip and poster only, no README GIF
 //   poster         which filmed frame is the poster (default the first)
@@ -126,6 +126,32 @@ export const setPieces = [
     ticks: 2,
     warm: 600,
     shot: () => ({ x: 2, y: 2.6, z: -4, tx: -14, ty: 0.6, tz: 0, fov: 55, follow: { soldier: 70, fixed: true } }),
+  },
+  {
+    // Beersheba at sunset: over the three lines at the gallop, then low beside
+    // the first trench as two of them jump it. The lines keep to a clock
+    // (src/cavalry/course.ts): the players' is at x 516.6 at frame 0 and goes
+    // 11.6 m a second; the event skips the rest of the plain.
+    name: "charge",
+    file: "charge.gif",
+    clipOnly: true,
+    map: "beersheba",
+    size: [480, 270],
+    clipSize: [960, 540],
+    crf: 25,
+    fps: 30,
+    frames: 179,
+    ticks: 1,
+    poster: 40,
+    warm: 2760,
+    events: { 87: ["advance(600)", "advance(436)"] },
+    shot: (t) => {
+      const frame = Math.round(t * 178),
+        line = 516.6 - (frame * 11.6) / 30;
+      return frame < 87
+        ? { x: line - 25, y: 6, z: 20, tx: line + 6, ty: 1, tz: -6, fov: 42 }
+        : { x: 55.5, y: 0.7, z: -10, tx: 62, ty: 2.1, tz: 0, fov: 48 };
+    },
   },
   {
     // Verdun, June 1916: a French section in masks as phosgene shells burst

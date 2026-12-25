@@ -6,19 +6,21 @@ import { angleDelta, turnToward } from "../awareness";
 import { exposedAimHeight, rifleHeight } from "../combat-rules";
 import { idle, type Command } from "../command";
 import type { V3 } from "../engine/vec";
-import { dist } from "../map";
+import { flareLight } from "../flares";
+import { dist, inWire } from "../map";
 import { pathfind } from "../navigation";
 import { sightLimit } from "../night";
 import { smokeBlocks } from "../smoke";
+import { floodDepth, onFloodTrack } from "../standing-water";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
-import { enemies, firedSince, onDifficulty, players } from "./crew";
+import { climbOut, enemies, firedSince, onDifficulty, players } from "./crew";
 import type { MissionState, Post, Sentry } from "./types";
 
 export const watchRules = {
-  // Half the angle he takes in, and how far he makes out a man standing, crouching or lying, as a share of what the light allows.
+  // Half the angle he takes in, and how far he makes out a man standing, crouching, crawling or lying still, as a share of what the light allows.
   view: 1.05,
-  stance: { standing: 1, crouched: 0.62, prone: 0.38 },
+  stance: { standing: 1, crouched: 0.62, prone: 0.38, flat: 0.24 },
   // How fast doubt grows at the edge of sight and right in front of him, a second.
   edge: 0.45,
   near: 2.8,
@@ -38,9 +40,25 @@ export const watchRules = {
   goes: 0.5,
   // How long he stands staring and shouting before the alarm is up.
   shouts: { recruit: 75, regular: 54, veteran: 40 },
-  // Shots and bombs are heard at once by everyone this near; a dead comrade is seen this near.
+  // A shot or a bomb this near is no mistaking; further off, up to `shot`, it sends him to look.
+  shotSure: 26,
   shot: 75,
+  // A comrade's shots, once somebody is found, draw him from this far.
+  comrades: 45,
+  // A dead comrade is seen this near.
   body: 11,
+  // Under a flare whoever moves is made out this far off; whoever keeps slower than this is no plainer than in the dark.
+  flare: 80,
+  still: 0.4,
+  // In deep water a man shows this share of himself, unless he runs.
+  water: { deep: 0.25, shows: 0.6 },
+  // Metres off that wire is heard being cut by a man on his feet, or rattling as he shoves through it.
+  tins: 14,
+  // He goes to look no further than this from where he stands.
+  strays: 24,
+  // A patrol keeps this far apart, and halts while a flare is brighter than this.
+  spacing: 2.4,
+  halts: 0.08,
   pace: 0.42,
   strides: 0.62,
 };
@@ -54,11 +72,19 @@ export const watching = (m: MissionState, p: Soldier) => {
   return role?.kind === "watch" ? role : undefined;
 };
 
+const wading = (g: Game, q: Soldier) =>
+  !!g.map.flood && floodDepth(q.x, q.z, g.map) > watchRules.water.deep && !onFloodTrack(q.x, q.z, g.map);
+
 /** How plainly this sentry sees that player, 0 to 1. */
 export function sightOf(g: Game, p: Soldier, q: Soldier): number {
   const d = Math.hypot(q.x - p.x, q.z - p.z);
-  const stance = q.prone || q.downed ? "prone" : q.crouched ? "crouched" : "standing";
-  const limit = Math.min(60, sightLimit(g, q)) * watchRules.stance[stance];
+  const still = Math.hypot(q.vx, q.vz) < watchRules.still,
+    lit = g.flares.flares.length > 0 && flareLight(g, q) > 0.05;
+  const stance = q.prone || q.downed ? (still ? "flat" : "prone") : q.crouched ? "crouched" : "standing";
+  // A man who freezes under a flare is one more hump in the mud.
+  const light = lit && still ? sightLimit({ map: g.map, tick: g.tick, bursts: g.bursts }, q) : sightLimit(g, q);
+  const wet = !lit && Math.hypot(q.vx, q.vz) < 5 && wading(g, q) ? watchRules.water.shows : 1;
+  const limit = Math.min(lit && !still ? watchRules.flare : 60, light) * watchRules.stance[stance] * wet;
   if (d > Math.max(limit, watchRules.plain)) return 0;
   if (Math.abs(angleDelta(p.yaw, facing(p, q))) > watchRules.view) return 0;
   const to = { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z },
@@ -67,10 +93,15 @@ export function sightOf(g: Game, p: Soldier, q: Soldier): number {
   return d < watchRules.plain && Math.abs(q.y - p.y) < 1.6 ? 1 : Math.max(0.05, 1 - d / limit);
 }
 /** How far this player's going can be heard. */
-export function noiseOf(q: Soldier): number {
-  if (q.prone || q.downed || q.crouched) return 0;
-  const speed = Math.hypot(q.vx, q.vz);
-  return speed > 5 ? watchRules.runs : speed > 1.2 ? watchRules.walks : 0;
+export function noiseOf(g: Game, q: Soldier): number {
+  if (q.downed) return 0;
+  const speed = Math.hypot(q.vx, q.vz),
+    low = q.prone || q.crouched;
+  // Empty tins hang on the wire.
+  const tins = (q.wireCut && !low) || (speed > 0.5 && inWire(q.x, q.z, g.map, q.team)) ? watchRules.tins : 0;
+  const steps = low ? 0 : speed > 5 ? watchRules.runs : speed > 1.2 ? watchRules.walks : 0;
+  // Water splashes round a man on his feet.
+  return Math.max(tins, steps && wading(g, q) ? steps * 1.6 : steps);
 }
 
 function sure(g: Game, s: Sentry, at: V3) {
@@ -81,11 +112,19 @@ function sure(g: Game, s: Sentry, at: V3) {
   return true;
 }
 
-/** Every sentry's senses for this tick. Returns the man who has just raised the alarm, if one has. */
+function suspects(g: Game, s: Sentry, at: V3, doubt: number) {
+  if (s.doubt >= doubt) return;
+  s.doubt = doubt;
+  s.sign = { x: at.x, y: at.y, z: at.z };
+  s.signAt = g.tick;
+}
+
+/** Every sentry's senses for this tick. Returns a man who has just shouted, if one has. */
 export function keepWatch(g: Game, m: MissionState, lost: Set<number>): Soldier | undefined {
   const party = players(g).filter((q) => q.hp > 0 && !q.away);
   const bangs: V3[] = party.filter((q) => firedSince(g, q));
   for (const e of [...g.earlier, ...g.events]) if (e.type === "grenadeExplosion") bangs.push(e.at);
+  const ours = enemies(g).filter((q) => q.hp > 0 && !q.away && firedSince(g, q));
   const bodies = enemies(g).filter((p) => p.hp <= 0 && !p.away && p.lastDeath && !lost.has(p.id));
   const sharp = onDifficulty(g, watchRules.sharp);
   let alarm: Soldier | undefined;
@@ -103,7 +142,7 @@ export function keepWatch(g: Game, m: MissionState, lost: Set<number>): Soldier 
         s.signAt = g.tick;
         continue;
       }
-      const heard = noiseOf(q),
+      const heard = noiseOf(g, q),
         d = dist(p, q);
       if (heard && d < heard && Math.abs(q.y - p.y) < 3) {
         s.doubt = Math.max(s.doubt, Math.min(watchRules.heard, s.doubt + ((1 - d / heard) * 1.6 * sharp) / 30));
@@ -111,8 +150,11 @@ export function keepWatch(g: Game, m: MissionState, lost: Set<number>): Soldier 
         s.signAt = g.tick;
       }
     }
-    const bang = bangs.find((b) => dist(b, p) < watchRules.shot);
-    if (bang) sure(g, s, bang);
+    const bang = bangs.sort((a, b) => dist(a, p) - dist(b, p))[0];
+    if (bang && dist(bang, p) < watchRules.shotSure) sure(g, s, bang);
+    else if (bang && dist(bang, p) < watchRules.shot) suspects(g, s, bang, 0.9);
+    const fight = ours.find((q) => dist(q, p) < watchRules.comrades);
+    if (fight) suspects(g, s, fight, 0.6);
     // He comes on a comrade lying dead.
     if ((g.tick + p.id) % 6 === 0)
       for (const b of bodies)
@@ -150,11 +192,21 @@ export function sentryCommand(g: Game, m: MissionState, p: Soldier): Command | u
     p.mode = "Listening";
     const far = dist(p, s.sign);
     s.wait = g.tick + 60;
-    if (s.doubt >= watchRules.goes && far > 2.2 && Math.abs(s.sign.y - p.y) < 1.4 && walk(g, p, s, c, s.sign)) return c;
+    if (s.doubt >= watchRules.goes && far > 2.2 && far < watchRules.strays && Math.abs(s.sign.y - p.y) < 1.4 && walk(g, p, s, c, s.sign))
+      return c;
     c.yaw = turnToward(p.yaw, facing(p, s.sign) + (far < 2.5 ? Math.sin(g.tick / 18) * 0.9 : 0), 0.09);
     return c;
   }
   p.mode = "On watch";
+  if (s.file) {
+    if (flareLight(g, p) > watchRules.halts) {
+      c.crouch = true;
+      s.wait = g.tick + 45;
+      return c;
+    }
+    const leader = g.players[s.file.leader];
+    if (leader && leader !== p && leader.hp > 0 && watching(m, leader)) return follow(g, p, s, c, leader, s.file.place);
+  }
   const at = s.route[s.at % s.route.length];
   if (dist(p, at) > 0.9 && g.tick >= s.wait) {
     if (walk(g, p, s, c, at)) return c;
@@ -169,6 +221,31 @@ export function sentryCommand(g: Game, m: MissionState, p: Soldier): Command | u
   }
   c.yaw = turnToward(p.yaw, (at.yaw ?? p.yaw) + (at.yaw === undefined ? 0 : Math.sin((g.tick + p.id * 97) / 45) * 0.6), 0.05);
   return c;
+}
+
+// In the track of the man in front, a few paces behind him.
+function follow(g: Game, p: Soldier, s: Sentry, c: Command, leader: Soldier, place: number): Command {
+  const gap = watchRules.spacing * place,
+    at = { x: leader.x - Math.sin(leader.yaw) * gap, y: leader.y, z: leader.z + Math.cos(leader.yaw) * gap };
+  // While he stands and looks about, they keep their places.
+  if (Math.hypot(leader.vx, leader.vz) > 0.3 && dist(p, at) > 0.8) walk(g, p, s, c, at);
+  else c.yaw = turnToward(p.yaw, leader.yaw + (place % 2 ? 0.9 : -0.9) + Math.sin((g.tick + p.id * 97) / 45) * 0.5, 0.05);
+  return c;
+}
+
+/** A man on his way to the gong: at a run, along the trenches where they lead there and straight for it where they don't. */
+export function runTo(g: Game, p: Soldier, to: V3): Command {
+  const c: Command = { ...idle(), yaw: p.yaw, pitch: 0 };
+  p.target = -1;
+  p.mode = "Running for the gong";
+  if (!p.path.length || (g.tick + p.id) % 30 === 0) p.path = pathfind(p, to, g.map, true);
+  while (p.path.length && dist(p, p.path[0]) < 0.8) p.path.shift();
+  const next = p.path[0] ?? to,
+    d = Math.max(0.1, dist(p, next));
+  c.x = (next.x - p.x) / d;
+  c.z = (next.z - p.z) / d;
+  c.yaw = turnToward(p.yaw, facing(p, next), 0.25);
+  return climbOut(g, p, c, to);
 }
 
 // Along the trenches to a place at a sentry's pace. False when there is no way on.

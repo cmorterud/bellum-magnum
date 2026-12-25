@@ -2,6 +2,7 @@
 // in the strip under the clock, a mark on each job, the prompt while it is
 // done, and the page at the end. Strings only.
 import { dist } from "../map";
+import { flareLight } from "../flares";
 import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-markers";
 import { canStandAgain, goalInReach, players } from "../missions/crew";
 import { missionRules } from "../missions/director";
@@ -53,7 +54,9 @@ export function missionStrip(g: Game) {
     m.wary && !m.result
       ? m.tally.alarm !== undefined
         ? `<b class="mission-clock urgent">ALARM!</b>`
-        : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "THEY HEAR YOU" : "HIDDEN"}</b>`
+        : doubt < 1 && flareLight(g, g.localPlayer) > 0.05
+          ? `<b class="mission-watch wary">FLARE · STAND STILL</b>`
+          : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "THEY HEAR YOU" : "HIDDEN"}</b>`
       : "";
   const leaks = m.tally.leaks ? `<b class="mission-leaks">${m.tally.leaks} ${m.tally.leaks === 1 ? "LEAK" : "LEAKS"}</b>` : "";
   const plane =
@@ -119,8 +122,14 @@ export function missionLabels(
   const doubts = (m.wary ?? []).map(([id, doubt]) => {
     const man = g.players[id],
       v = project({ x: man.x, y: man.y + 2.15, z: man.z });
+    // The man on his way to the gong is pointed to wherever he is.
+    if (doubt > 1) {
+      const out = offScreen(v, width, height, inset),
+        at = out ? edgePoint(bearingTo(eye, forward, man), width, height, inset) : v;
+      return `<div class="air-mark enemy${out ? " away" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px"><b>STOP HIM · ${Math.round(dist(p, man))}m</b>${out ? "" : "<i></i>"}</div>`;
+    }
     if (offScreen(v, width, height, { top: 60, right: 20, bottom: 60, left: 20 })) return "";
-    return `<div class="wary${doubt >= 1 ? " sure" : ""}" style="left:${v.x.toFixed(0)}px;top:${v.y.toFixed(0)}px;--doubt:${Math.round(doubt * 100)}%"><b>${doubt >= 1 ? "!" : "?"}</b></div>`;
+    return `<div class="doubt-mark${doubt >= 1 ? " sure" : ""}" style="left:${v.x.toFixed(0)}px;top:${v.y.toFixed(0)}px;--doubt:${Math.round(doubt * 100)}%"><b>${doubt >= 1 ? "!" : "?"}</b></div>`;
   });
   // Jobs down one passage line up on the screen: only the nearest shows, and the strip names the rest.
   const taken: { x: number; y: number }[] = [];
@@ -169,8 +178,12 @@ export function missionPrompt(g: Game, p: Soldier, key: string, bombKey = "G"): 
   return `<small><b>HOLD ${key} · ${escape(goal.verb)}</b> · ${escape(goal.label.toUpperCase())}</small>${goal.progress ? bar(goal.progress / goal.ticks) : ""}`;
 }
 
+/** Still hidden, with guards about: a flare is one of theirs, and not a call of the player's. */
+const underWatch = (g: Game) => !!g.mission?.wary && !g.mission.result && g.mission.tally.alarm === undefined;
+
 /** A line across the screen when something changes, and whether it is good news. */
 export function missionNotice(g: Game, e: Event): { text: string; good: boolean } | undefined {
+  if (e.type === "flare" && e.phase === "call" && underWatch(g)) return { text: "FLARE · STAND STILL", good: false };
   if (e.type !== "mission") return undefined;
   const name = (id: number) => (id === g.localPlayerId ? "YOU" : shownName(g, g.players[id]).toUpperCase());
   if (e.phase === "goal") {
@@ -201,6 +214,8 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       ? { text: "BALLOON BURNING", good: true }
       : undefined;
   if (e.phase === "spotted") return { text: "A GUARD SEES YOU · STOP HIM", good: false };
+  if (e.phase === "stir") return { text: "ONE RUNS FOR THE GONG · STOP HIM", good: false };
+  if (e.phase === "calm") return { text: "NOBODY ELSE HEARD", good: true };
   if (e.phase === "alarm") return { text: "ALARM! THEY KNOW YOU'RE HERE", good: false };
   if (e.phase === "scout") return { text: "ENEMY PLANE COMING · SHOOT IT DOWN", good: false };
   if (e.phase === "downedScout") return { text: "ENEMY PLANE SHOT DOWN", good: true };

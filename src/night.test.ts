@@ -19,8 +19,10 @@ it("is Ypres's ground after dark, with a raiding party each side", () => {
   expect(resolveTeamSize(nightRaidMap)).toBe(50);
   expect(resolveTeamSize(trenchMap)).toBe(50);
   // The same trenches, wire, flags and spawns: knowing the day map is knowing this one.
-  for (const key of ["terrain", "sectors", "spawn", "wireBelts", "playArea", "boundary", "boxes", "width", "depth"] as const)
+  for (const key of ["terrain", "sectors", "spawn", "playArea", "boundary", "boxes", "width", "depth"] as const)
     expect(nightRaidMap[key], key).toBe(trenchMap[key]);
+  // Its German wire has no gaps left in it but the patrol's gate.
+  expect(nightRaidMap.wireBelts!.slice(0, trenchMap.wireBelts!.length)).toEqual(trenchMap.wireBelts);
   expect(trenchGround(nightRaidMap)).toBe(true);
   expect(trenchGround(trenchMap)).toBe(true);
   expect(nightRaidMap.night).toEqual({ sight: 15 });
@@ -148,10 +150,9 @@ it("lets a bot see an enemy standing by a brazier from well beyond the sight dis
 });
 
 it("tapes the lanes each side left through its own wire", () => {
-  expect(wireLanes(trenchMap).length).toBe(wireLanes(nightRaidMap).length);
   const lanes = wireLanes(nightRaidMap);
   expect(lanes.filter((l) => l.team === "blue").length).toBeGreaterThanOrEqual(3);
-  expect(lanes.filter((l) => l.team === "red").length).toBeGreaterThanOrEqual(3);
+  expect(wireLanes(trenchMap).filter((l) => l.team === "red").length).toBeGreaterThanOrEqual(3);
   for (const lane of lanes) {
     // A lane is a real way through: its center is clear of that side's belt for an enemy too.
     expect(inWire(lane.x, lane.z, nightRaidMap, lane.team === "blue" ? "red" : "blue")).toBe(false);
