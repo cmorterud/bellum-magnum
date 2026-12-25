@@ -173,6 +173,7 @@ export function advanceScenes(g: Game) {
     return;
   }
   if (!o.lanes) return;
+  if (g.tick === 1200 && o.scenesDue !== -1) return callScene(g, o, 1, 4, 1); // Measuring only: the tower at 40 s.
   for (const e of g.events) {
     if (e.type !== "offensive" || e.phase !== "taken" || e.next === null) continue;
     const taken = (id: string) =>
