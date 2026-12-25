@@ -17,6 +17,7 @@ import {
   type Lane,
 } from "./offensive-lanes";
 import type { CounterattackState } from "./counterattack";
+import { orderSpawn, type OrdersState } from "./orders";
 import type { PhaseScene } from "./phase-scenes";
 import { liftBarrage, type ZeroHourState } from "./zero-hour";
 
@@ -116,7 +117,10 @@ export function createOffensive(map: MapDefinition, sectors: Sector[]): Offensiv
 const indexOf = (g: Pick<Game, "sectors">, s: Sector | number) => (typeof s === "number" ? s : g.sectors.indexOf(s));
 
 // Whether a flag can change hands now: always, outside this mode.
-export function objectiveOpen(g: Pick<Game, "offensive" | "sectors">, s: Sector | number): boolean {
+type Fought = Pick<Game, "offensive" | "sectors"> & { orders?: OrdersState };
+export function objectiveOpen(g: Fought, s: Sector | number): boolean {
+  // Changing Orders is fought at one flag at a time (src/orders.ts).
+  if (g.orders) return g.orders.flag === indexOf(g, s);
   const o = g.offensive;
   if (!o) return true;
   const i = indexOf(g, s);
@@ -124,15 +128,15 @@ export function objectiveOpen(g: Pick<Game, "offensive" | "sectors">, s: Sector 
 }
 
 // The flags in play now, by index.
-export const openFlags = (g: Pick<Game, "offensive" | "sectors">) => g.sectors.map((_, i) => i).filter((i) => objectiveOpen(g, i));
+export const openFlags = (g: Fought) => g.sectors.map((_, i) => i).filter((i) => objectiveOpen(g, i));
 // How many flags the attack has taken.
 export const flagsTaken = (o: OffensiveState) => (o.lanes ? flagsFallen(o.lanes) : o.phases.slice(0, o.phase).flat().length);
 
 // Whether a point stands in a locked flag's ring (a later phase's, or one
 // already taken). Bots keep out of these: a soldier crouched in a locked
 // flag's pit looks as though he is trying to take it.
-export function inLockedRing(g: Pick<Game, "offensive" | "sectors" | "map" | "collision">, at: Vec): boolean {
-  if (!g.offensive) return false;
+export function inLockedRing(g: Fought & Pick<Game, "map" | "collision">, at: Vec): boolean {
+  if (!g.offensive && !g.orders) return false;
   const p = { ...at, y: groundHeight(at.x, at.z, g.map) };
   return g.sectors.some((s, i) => !objectiveOpen(g, i) && flagContains(g as Game, p, s));
 }
@@ -141,7 +145,8 @@ export function inLockedRing(g: Pick<Game, "offensive" | "sectors" | "map" | "co
 export const flagPhase = (o: OffensiveState, i: number) => o.phases.findIndex((p) => p.includes(i));
 
 // "open", "taken" (locked for the attacker) or "locked" (a later phase).
-export function flagStatus(g: Pick<Game, "offensive" | "sectors">, s: Sector | number): "open" | "taken" | "locked" {
+export function flagStatus(g: Fought, s: Sector | number): "open" | "taken" | "locked" {
+  if (g.orders) return objectiveOpen(g, s) ? "open" : "locked";
   const o = g.offensive;
   if (!o) return "open";
   const i = indexOf(g, s);
@@ -152,7 +157,8 @@ export function flagStatus(g: Pick<Game, "offensive" | "sectors">, s: Sector | n
 }
 
 // Where a side deploys now.
-export function teamSpawn(g: Pick<Game, "map" | "offensive">, team: Team): PhaseSpawn {
+export function teamSpawn(g: Pick<Game, "map" | "offensive"> & { orders?: OrdersState }, team: Team): PhaseSpawn {
+  if (g.orders) return orderSpawn(g, team);
   const plan = g.map.offensive,
     o = g.offensive;
   if (!plan || !o) return g.map.spawn[team];

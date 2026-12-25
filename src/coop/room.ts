@@ -621,6 +621,7 @@ export function battleSnapshot(
     fires: g.fires,
     offensive: g.offensive,
     ...(g.hold ? { hold: g.hold } : {}),
+    ...(g.orders ? { orders: g.orders } : {}),
     ...(g.mission ? { mission: { ...g.mission, roles: {} } } : {}),
     rainSince: g.rainSince,
     standTo: g.standTo,

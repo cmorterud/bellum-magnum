@@ -30,6 +30,8 @@ function wantedGoal(g: Game, p: Soldier): Vec | undefined {
 
 // Orders that keep a bot where it is on purpose.
 const keptStill = new Set([
+  "Laying the charge",
+  "Pulling the charge",
   "Waiting for zero hour",
   "Following the barrage",
   "Falling back behind the barrage",

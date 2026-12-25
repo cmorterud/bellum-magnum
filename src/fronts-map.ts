@@ -197,6 +197,7 @@ const modeWords: Record<Exclude<CardMode, "mission">, string> = {
   attack: "Attack and defend",
   hold: "Hold the Line",
   domination: "Domination",
+  orders: "Changing Orders",
   ctf: "Capture the flag",
 };
 export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly string[]>> = Object.fromEntries(

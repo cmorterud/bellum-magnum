@@ -492,6 +492,14 @@ Germany starts with 8½ minutes and 5.5 reinforcements per soldier. Each flag ad
 
 Ten-flag domination plays on the same ground, lettered from west to east: A Battle-zone keep and B Railhead are Britain's home flags; C Brickworks, D Ruined village, E Windmill crossroads, F Chalk quarry, G Hill Redoubt and H Sunken lane are fought over; I Shell dump and J Field kitchen, between Germany's two trench lines, are Germany's. All ten start in nobody's hands. On the attack's nine flags the German homes stood 40 m from the middle and the eastern third of the field was empty.
 
+**Changing Orders** (`src/orders.ts`) is one match whose objective changes as it goes, with no trip back to a menu. Choose it under the modes, or add `?mode=orders`. There are five orders and the first side to win three wins the match: hold the ruined village, raid a gun, defend a post, hold the windmill crossroads, and a raid again. Each is fought at one flag, with 20 seconds between them to run there.
+
+- **Hold**: neither side has the flag. The first to hold it for 75 seconds in all wins, or whoever held it longer after 3½ minutes.
+- **Raid**: the attackers have three minutes to blow up a great gun, Britain's railway gun or Germany's 42 cm howitzer. Hold **Interact** by the gun for 4 seconds to set a bomb. It goes off 25 seconds later unless a defender holds **Interact** for 4 seconds to stop it, and it kills whoever stands beside it. A gun blown up stays a wreck, silent, for the rest of the match. The side that won the order before raids first; the last raid is the other side's.
+- **Defend**: whoever won the raid keeps the ground beside that gun for 2½ minutes. One attacker or many take the flag at the same pace.
+
+It plays at 24 a side, alone or in co-op. Dead men come back after 5 seconds, near the order being fought (`MapDefinition.ordersLayout`). `tools/orders-audit.ts` plays bot matches of it, whole or one order at a time.
+
 **Morning fog.** The match opens in thick white fog that lifts over the first three minutes, from about 55 m of visibility to 300 m. It hides people as well as ground, and bots see through it no better than you do: past the distance at which it has all but swallowed a man, nobody picks him out, unless he has just fired and his flash gives him away a little further off (`src/morning-fog.ts`). Crossing early is the attacker's best chance. Gas comes only from the gas artillery shell.
 
 **Tanks.** With Tanks ticked the Mark IV and the A7V arrive at tank parks on the open plain to the south and come up the tank lane through the line crossings.

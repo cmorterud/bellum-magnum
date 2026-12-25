@@ -13,7 +13,7 @@ import type { MissionId } from "../missions/types";
 import { publicAsset } from "../public-assets";
 
 export type Side = "blue" | "red";
-export type ModeId = "default" | "domination" | "ctf" | "hold" | "mission";
+export type ModeId = "default" | "domination" | "orders" | "ctf" | "hold" | "mission";
 export interface FieldMode {
   id: ModeId;
   name: string;
@@ -31,6 +31,7 @@ export interface Field {
   /** Soldiers a side: the battlefield's own size, and the sizes offered. */
   size: number;
   otherSize?: number;
+  ordersSize?: number;
   sizes: readonly number[];
   /** What the kit screen asks of a map (src/loadout-picker.ts). */
   artillery?: false;
@@ -55,6 +56,11 @@ const flags = (id: ModeId): FieldMode => ({
   name: "Capture the flag",
   brief: "Steal their flag. Bring it home.",
 });
+const orders: FieldMode = {
+  id: "orders",
+  name: "Changing Orders",
+  brief: "Hold a flag, blow up a gun, defend a post. Win three orders of five.",
+};
 const waves: FieldMode = {
   id: "hold",
   name: "Hold the Line",
@@ -72,6 +78,7 @@ const modesOn = (card: OfferedCard): FieldMode[] =>
     if (mode === "attack") return attack;
     if (mode === "hold") return waves;
     if (mode === "domination") return hold(id("domination"));
+    if (mode === "orders") return orders;
     if (mode === "ctf") return flags(id("ctf"));
     return mission(card.traits.mission!);
   });
@@ -111,7 +118,8 @@ export const onlySide = (field: Field, mode: ModeId): Side | undefined =>
   mode === "hold" ? holdSides[field.id] : modeOf(field, mode).mission?.side;
 
 /** Soldiers a side a mode starts with. */
-export const sizeIn = (field: Field, mode: ModeId) => (mode === "default" ? field.size : (field.otherSize ?? field.size));
+export const sizeIn = (field: Field, mode: ModeId) =>
+  mode === "default" ? field.size : ((mode === "orders" ? field.ordersSize : field.otherSize) ?? field.size);
 /** What each size is called, by where it stands among the battlefield's sizes. */
 export function sizeName(field: Field, size: number, mode: ModeId = "default") {
   if (size === sizeIn(field, mode) && size === Math.max(...field.sizes)) return "Full battle";
@@ -121,7 +129,7 @@ export function sizeName(field: Field, size: number, mode: ModeId = "default") {
 
 /** Co-op fights with at most this many a side (src/coop/protocol.ts coopMaxTeamSize). */
 export const coopLargest = 32;
-export const coopSize = (field: Field) => Math.min(coopLargest, field.size);
+export const coopSize = (field: Field, mode?: ModeId) => Math.min(coopLargest, mode === "orders" ? sizeIn(field, mode) : field.size);
 /** "32 v 32", a handful against the waves, or how many a mission takes. */
 export const forces = (mode: FieldMode, size: number) =>
   mode.id === "hold" ? "10 men v ten waves" : (mode.mission?.players ?? `${size} v ${size}`);

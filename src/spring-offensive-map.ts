@@ -9,6 +9,7 @@ import { finish } from "./engine/sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildKitHouse, buildKitTerrace, kitBay, type KitBuilt, type KitPlan } from "./house-kit";
 import { bakery, barn, cottage, manor, narrowTownhouse, tenement } from "./house-kit-plans";
+import type { OrderPlan } from "./orders";
 import { siegeGunBoxes } from "./siege-guns";
 import { ruinKitHouse, type KitRuinOptions } from "./kit-ruin";
 
@@ -65,6 +66,7 @@ const sites = {
   hq: { x: -90, z: -6 },
   shellDump: { x: 113, z: -34 },
   kitchen: { x: 113, z: 46 },
+  howitzer: { x: 115, z: 24 },
 };
 const lineEnd = halfPlayZ + 12; // lines run on into the dead zone, closed by sandbags at the boundary
 // Covered ways (src/covered-ways.ts), east to west: cuts deep enough to hide a
@@ -435,7 +437,7 @@ function* build() {
   // battle-zone trench, the battle zone (D-F) round the village, and the
   // forward-zone redoubts (G-I) in front of Germany's jump-off trench. In
   // domination each side's home flags are its own end's three.
-  const { quarry, hill, lane, brickworks, hq, shellDump, kitchen } = sites;
+  const { quarry, hill, lane, brickworks, hq, shellDump, kitchen, howitzer } = sites;
   const sectors: MapDefinition["sectors"] = [
     { id: "A", name: "Battle-zone keep", x: -88, z: -44, home: "blue" },
     { id: "B", name: "Brigade HQ", ...hq, home: "blue" },
@@ -1705,7 +1707,51 @@ function* build() {
     spawn: { blue: { x: -128, z: 0 }, red: { x: 138, z: 0 } },
   };
 
+  // A gun is raided from the far side of the field it fires over; its own men
+  // come back at the other corner of their rear.
+  const raid: OrderPlan = {
+    kind: "raid",
+    sites: {
+      blue: { flag: "A", spawn: { blue: { x: -130, z: 12, half: 24 }, red: { x: -32, z: 40, half: 34 } } },
+      red: { flag: "F", spawn: { red: { x: 134, z: -44, half: 24 }, blue: { x: 48, z: 20, half: 34 } } },
+    },
+  };
   map.ctfLayout = ctf;
+  // Changing Orders (src/orders.ts), west to east: Britain's railway gun and
+  // its brigade HQ, the village and the windmill between the lines, and a
+  // German dump and howitzer as deep in Germany's rear.
+  map.ordersLayout = {
+    teamSize: 24,
+    sectors: [
+      { id: "A", name: "Railway gun", x: -124, z: 53, home: "blue" },
+      { id: "B", name: "Brigade HQ", ...hq, home: "blue" },
+      { id: "C", name: "Ruined village", x: 0, z: 0 },
+      { id: "D", name: "Windmill crossroads", x: 4, z: 52 },
+      { id: "E", name: "Shell dump", ...shellDump, home: "red" },
+      { id: "F", name: "Heavy howitzer", ...howitzer, home: "red" },
+    ],
+    siegeGuns: [{ model: "howitzer-42cm", x: howitzer.x, z: howitzer.z - 5.5, facing: -1, first: 31, every: 47 }],
+    guns: { A: 0, F: 1 },
+    orders: [
+      { kind: "hold", site: { flag: "C", spawn: { blue: { x: -66, z: 0 }, red: { x: 62, z: 0 } } } },
+      raid,
+      {
+        kind: "defend",
+        sites: {
+          blue: {
+            blue: { flag: "B", spawn: { blue: { x: -132, z: 3, half: 24 }, red: { x: -36, z: -6, half: 40 } } },
+            red: { flag: "B", spawn: { red: { x: -54, z: -6, half: 34 }, blue: { x: -130, z: 42, half: 24 } } },
+          },
+          red: {
+            red: { flag: "E", spawn: { red: { x: 135, z: -8, half: 24 }, blue: { x: 58, z: -30, half: 40 } } },
+            blue: { flag: "E", spawn: { blue: { x: 78, z: -30, half: 34 }, red: { x: 133, z: 6, half: 24 } } },
+          },
+        },
+      },
+      { kind: "hold", site: { flag: "D", spawn: { blue: { x: -66, z: 20 }, red: { x: 62, z: 20 } } } },
+      raid,
+    ],
+  };
   const { offensive: _, ...ground } = map;
   // Britain and Germany start about as far from the six flags between them. A
   // half metre here decides who takes the first ones: that much further west,

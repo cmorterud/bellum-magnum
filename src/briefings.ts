@@ -9,11 +9,14 @@ import { dominationScoreLimit } from "./domination";
 import { holdBrief } from "./hold-hud";
 import type { MapDefinition } from "./map";
 import { mapScenes } from "./maps/scenes";
+import { ordersBrief, ordersRule } from "./orders-hud";
+import { ordersToWin } from "./orders";
 import { offensiveBrief } from "./offensive-hud";
 
 const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const word = (n: number) => words[n] ?? String(n);
-const Word = (n: number) => word(n)[0].toUpperCase() + word(n).slice(1);
+const Cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const Word = (n: number) => Cap(word(n));
 
 export function mapBriefing(map: MapDefinition, teamSize: number): string {
   const flags = map.sectors.length,
@@ -26,7 +29,9 @@ export function mapBriefing(map: MapDefinition, teamSize: number): string {
         ? `Hold ${word(parts)} lines against ${word(map.hold.waves)} waves.`
         : map.offensive
           ? `${place?.attacker ?? "One side"} attacks ${map.offensive.lanes ? `down ${word(map.offensive.lanes.length)} lanes` : `in ${word(parts)} parts`}.`
-          : `${Word(flags)} flags. First to ${dominationScoreLimit(flags)} points wins.`;
+          : map.orders
+            ? `${Cap(ordersRule(map))}. First to win ${word(ordersToWin(map))} wins.`
+            : `${Word(flags)} flags. First to ${dominationScoreLimit(flags)} points wins.`;
   const size = map.hold ? "Ten of you, bots included." : map.sky || map.fort ? `${teamSize}v${teamSize}.` : `${teamSize} soldiers a side.`;
   return [place?.story, rules, size, map.artillery === false ? "No artillery." : undefined].filter(Boolean).join(" ");
 }
@@ -41,19 +46,21 @@ export function orderLines(map: MapDefinition, ctf: boolean): string {
       ? holdBrief({ map })
       : map.offensive
         ? offensiveBrief(map)
-        : map.scoring === "eliminations"
-          ? [
-              "<b>Win</b> Get more kills than the enemy.",
-              "<b>First</b> Stand on the step to shoot over the trench wall. Step down to hide.",
-              "<b>Lose</b> The enemy gets more kills.",
-            ]
-          : [
-              map.scoring === "domination"
-                ? `<b>Win</b> Get to ${dominationScoreLimit(map.sectors.length)} points first. Every flag your side holds scores points.`
-                : `<b>Win</b> Hold flags ${first} to ${last}. They score points.`,
-              "<b>First</b> Stand on a flag to take it. It goes faster with friends.",
-              "<b>Lose</b> The enemy gets there first, or has more points after eight minutes.",
-            ];
+        : map.orders
+          ? ordersBrief(map)
+          : map.scoring === "eliminations"
+            ? [
+                "<b>Win</b> Get more kills than the enemy.",
+                "<b>First</b> Stand on the step to shoot over the trench wall. Step down to hide.",
+                "<b>Lose</b> The enemy gets more kills.",
+              ]
+            : [
+                map.scoring === "domination"
+                  ? `<b>Win</b> Get to ${dominationScoreLimit(map.sectors.length)} points first. Every flag your side holds scores points.`
+                  : `<b>Win</b> Hold flags ${first} to ${last}. They score points.`,
+                "<b>First</b> Stand on a flag to take it. It goes faster with friends.",
+                "<b>Lose</b> The enemy gets there first, or has more points after eight minutes.",
+              ];
   return `<ul class="order-lines">${lines.map((line) => `<li>${line}</li>`).join("")}</ul>`;
 }
 

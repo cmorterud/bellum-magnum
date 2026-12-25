@@ -106,7 +106,7 @@ function raiseCard(site: Site, stops: Stops) {
     listed.checked = c.open;
     box.querySelector('[data-strip="field"]')!.textContent = c.field.name;
     box.querySelector('[data-strip="how"]')!.textContent =
-      `${modeOf(c.field, c.mode).name} · ${armyName(c.field, sideIn(c.field, c.mode, c.side))} · ${forces(modeOf(c.field, c.mode), coopSize(c.field))}`;
+      `${modeOf(c.field, c.mode).name} · ${armyName(c.field, sideIn(c.field, c.mode, c.side))} · ${forces(modeOf(c.field, c.mode), coopSize(c.field, c.mode))}`;
   };
   say();
   stops.add(choices.listen(say));
@@ -118,7 +118,7 @@ function raiseCard(site: Site, stops: Stops) {
         { room: newSquadRoom(), field: c.field, side: sideIn(c.field, c.mode, c.side), mode: c.mode, difficulty: c.difficulty },
         site.params,
       ),
-      coverCard("Making your squad at", c.field, c.mode, c.side, coopSize(c.field)),
+      coverCard("Making your squad at", c.field, c.mode, c.side, coopSize(c.field, c.mode)),
     );
   };
   return box;

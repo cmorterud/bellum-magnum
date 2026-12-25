@@ -631,6 +631,7 @@ export type Event = { id: number; tick: number } & (
   | import("./reinforcements").ReinforcementEvent
   | import("./offensive").OffensiveEvent
   | import("./hold-line").HoldEvent
+  | import("./orders").OrdersEvent
   | import("./hold-works").WorkEvent
   | import("./barricades").BarricadeEvent
   | import("./fort-lamps").LampEvent

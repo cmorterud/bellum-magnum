@@ -28,8 +28,8 @@ export const bundleBudgets = {
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from
    * 2140 when the Dawn Patrol's country, machines and dials moved out of every battle (src/flight/kit.ts).
    * Up from 2122 for the 1.2 KB that src/seat-cover.ts and its like added to our own code. Up from 2124
-   * for the mortar's map, below. Up from 2128 for the scenes between phases, below. */
-  battleKb: 2135,
+   * for the mortar's map, below. Up from 2128 for Changing Orders, and from 2136 for the scenes between phases, below. */
+  battleKb: 2143,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -43,9 +43,10 @@ export const bundleBudgets = {
    * Patrol's drawing fetched only with it. Up from 1267 for cover, boards, roofs and wire that
    * stand on the ground they are over (src/seat-cover.ts), 1.2 KB. Up from 1269 for the map the mortar is
    * laid on (src/app/mortar-map.ts), which any battle can call for. Up from 1270 for the bots'
-   * room to stand (src/bot-elbow-room.ts), on both sides. Up from 1272 for the scenes between phases
-   * (src/phase-scenes.ts), their rules on both sides and the falling tower on the page, 7 KB in all. */
-  ownCodeKb: 1279,
+   * room to stand (src/bot-elbow-room.ts), on both sides. Up from 1272 for Changing Orders (src/orders.ts, src/bot-orders.ts,
+   * src/orders-hud.ts): its rules and bots on both sides, and what the HUD says, 7 KB in all. Up from 1280 for the scenes
+   * between phases (src/phase-scenes.ts), their rules on both sides and the falling tower on the page, 7 KB in all. */
+  ownCodeKb: 1287,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

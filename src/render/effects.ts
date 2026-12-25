@@ -638,6 +638,14 @@ export function effect(self: Renderer, e: Event) {
     else self.battle().core.smoulder(hull, seed);
     return;
   }
+  // A gun blown up in Changing Orders: it goes up and burns.
+  if (e.type === "orders") {
+    if (e.phase === "blown") {
+      self.battle().core.wreck(e.at, e.at.x * 3.1 + e.at.z);
+      flash(self, e.at, burstRadius(10), self.activeGame?.tick ?? 0);
+    }
+    return;
+  }
   if (e.type === "overheat") {
     const g = self.activeGame,
       gun = e.emplacement === undefined ? undefined : g?.emplacements.get(e.emplacement);

@@ -476,6 +476,9 @@ export interface MapDefinition {
   offensive?: OffensivePlan;
   // Hold the Line (src/hold-line.ts): waves against one flag of each phase.
   hold?: import("./hold-line").HoldPlan;
+  // Changing Orders (src/orders.ts): how the battlefield lays it out, and set once it is being played.
+  ordersLayout?: import("./orders").OrdersLayout;
+  orders?: import("./orders").OrdersLayout;
   // A co-op mission (src/missions/).
   mission?: import("./missions/types").MissionPlan;
   spawn: Record<"blue" | "red", Vec>;

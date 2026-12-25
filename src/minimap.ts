@@ -205,7 +205,7 @@ export class Minimap {
         flag.classList.toggle("old-report", reportAge(g, sector) !== undefined);
         // Attack and defend: a flag outside the open phase is greyed with a padlock.
         const status = flagStatus(g, i);
-        flag.classList.toggle("active", !!g.offensive && status === "open");
+        flag.classList.toggle("active", !!(g.offensive || g.orders) && status === "open");
         if (flag.dataset.status !== status) {
           flag.dataset.status = status;
           flag.innerHTML = sector.id + (status === "open" ? "" : padlock);

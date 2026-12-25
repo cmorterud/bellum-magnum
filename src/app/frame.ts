@@ -514,7 +514,7 @@ function runFrame(now: number) {
         renderer.battle().core.shake(renderer.camera.getPosition(), tremble * 0.32);
       }
       if (audio && game.phase === "playing" && game.artillery.enabled)
-        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p)) audio.siegeGun(delay, level);
+        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, game.orders?.blown)) audio.siegeGun(delay, level);
       if (game.phase === "playing")
         for (const s of rollingSounds(game.map, wholeTick)) if (audio) playTrain(audio, { ...s, engine: !!s.track.crushes });
       // Sledges on the timber slides, the nearest few, half a second at a time.

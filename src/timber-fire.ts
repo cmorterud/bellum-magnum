@@ -26,6 +26,18 @@ export const fireRules = {
   spreadCatch: 0.3,
 };
 
+// A flaming site biting the timber it sits on and touches.
+export const timberFireBite = {
+  kind: "flame",
+  radius: 0,
+  damage: 0,
+  structuralRadius: fireRules.reach,
+  structuralDamage: fireRules.bite,
+  craterRadius: 0,
+  craterDepth: 0,
+  terrainReach: 0,
+};
+
 export type TimberFire = {
   id: number;
   x: number;

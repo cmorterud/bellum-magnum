@@ -69,6 +69,8 @@ const fields: Record<keyof MapDefinition, 0> = {
   scoring: 0,
   offensive: 0,
   hold: 0,
+  ordersLayout: 0,
+  orders: 0,
   mission: 0,
   spawn: 0,
   respawnSpots: 0,

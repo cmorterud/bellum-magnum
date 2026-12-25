@@ -1,6 +1,7 @@
 // What the score needs to know of the battle (src/music-director.ts), read off
 // the game for the soldier on this page. It never changes anything.
 import { objectiveOpen } from "./offensive";
+import { ordersToWin } from "./orders";
 import type { Game } from "./simulation";
 import type { Event } from "./sim-types";
 import type { Situation } from "./music-director";
@@ -18,16 +19,16 @@ export function situation(g: Game): Situation {
   if (waiting > 0 || g.phase !== "playing") return { waiting, down, floor };
   // A mission is won by stealth or on its own clock; only its shooting counts.
   if (g.mission) return { waiting, down, floor: g.mission.tally.alarm !== undefined ? 0.5 : 0 };
-  const inRing = g.sectors.some(
-    (s, i) => (!g.offensive || objectiveOpen(g, i)) && Math.hypot(s.x - p.x, s.z - p.z) < 14 && (s.contested || !!s.capturers),
-  );
+  const inRing = g.sectors.some((s, i) => objectiveOpen(g, i) && Math.hypot(s.x - p.x, s.z - p.z) < 14 && (s.contested || !!s.capturers));
   if (inRing) floor = 0.5;
   if (g.hold) {
     if (g.hold.phase === "wave") floor = Math.max(floor, g.hold.wave >= g.hold.waves ? 0.8 : 0.3);
     return { waiting, down, floor };
   }
-  const left = ((g.offensive ? g.offensive.deadline : g.duration) - g.tick) / 30;
+  const left = ((g.offensive?.deadline ?? g.orders?.deadline ?? g.duration) - g.tick) / 30;
   if (left < 60) floor = Math.max(floor, 0.8);
+  // One order won by either side decides the match, or a fuse is burning.
+  if (g.orders && (g.orders.charge || Math.min(g.scores.blue, g.scores.red) === ordersToWin(g.map) - 1)) floor = Math.max(floor, 0.8);
   // The attack's last phase: everything is on this one.
   if (g.offensive && g.offensive.phase >= g.offensive.phases.length - 1) floor = Math.max(floor, inRing ? 0.8 : 0.3);
   if (g.ctf?.flags.some((f) => f.state === "carried" && f.carrier === p.id)) floor = Math.max(floor, 0.8);

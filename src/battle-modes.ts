@@ -1,5 +1,6 @@
 import { ctfMap, ctfOnly, supportsCtf } from "./ctf";
 import { dominationMap } from "./offensive";
+import { ordersMap, supportsOrders } from "./orders";
 import { holdMap, supportsHold } from "./hold-line";
 import type { MapDefinition } from "./map";
 import { mapTraits } from "./map-traits";
@@ -24,6 +25,7 @@ export function battleModes(map: MapDefinition, patches = layoutPatches): Battle
     // (src/hold-line.ts), and played as domination.
     ...(supportsHold(map) ? [{ id: "hold", map: holdMap(withLayoutPatch(map, patches)) }] : []),
     ...(map.offensive ? [{ id: "domination", map: withLayoutPatch(dominationMap(map), patches) }] : []),
+    ...(supportsOrders(map) ? [{ id: "orders", map: withLayoutPatch(ordersMap(dominationMap(map)), patches) }] : []),
     ...(supportsCtf(map) && !ctfOnly(map) ? [{ id: "ctf", map: withLayoutPatch(ctfMap(map), patches) }] : []),
     ...(supportsMission(map) ? [{ id: "mission", map: missionMap(map) }] : []),
   ];
