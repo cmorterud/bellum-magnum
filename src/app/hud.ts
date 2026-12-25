@@ -57,6 +57,8 @@ import { flagContains } from "../domination";
 import type { Renderer } from "../rendering";
 import type { Game } from "../simulation";
 import type { Sector, Soldier } from "../sim-types";
+import { trenchClub } from "../close-quarters";
+import { bodyInReach } from "../missions/bodies";
 import { weaponName } from "../weapon-stats";
 import { musterCount, musterOf } from "../muster";
 import { chargePromptReady, someoneToCharge, whistleReadyIn } from "../charge";
@@ -392,7 +394,8 @@ export function hud(host: HudHost, now: number) {
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
   const busy = weaponState(host.game, p);
-  staged.ammo = `<small>${weaponName(p.weaponId ?? weaponProfiles[p.weapon].label)}</small><strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong>${busy ? `<small>${busy}</small>` : ""}${p.weapon === "machineGun" && p.hp > 0 && !p.reloadAt ? host.heatGauge(p.barrel) : ""}<small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "SHIELD IS DOWN" : "PUT DOWN SHIELD"}</small>` : ""}`;
+  const raid = host.map.mission?.raid;
+  staged.ammo = `<small>${p.slung ? trenchClub : weaponName(p.weaponId ?? weaponProfiles[p.weapon].label)}</small>${p.slung ? "" : `<strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong>`}${busy ? `<small>${busy}</small>` : ""}${p.weapon === "machineGun" && !p.slung && p.hp > 0 && !p.reloadAt ? host.heatGauge(p.barrel) : ""}<small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · ${raid ? "TINS" : "SMOKE"} ${p.smokes}</small>${raid && p.club && p.equippedSlot !== "sidearm" ? `<small>${keyLabel(host.settings.bindings.primary)} · ${p.slung ? "RIFLE" : "CLUB"}</small>` : ""}${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "SHIELD IS DOWN" : "PUT DOWN SHIELD"}</small>` : ""}`;
   // Training holds the guns back with a date that never comes: no countdown to show.
   const gunsHeld = host.game.artillery.readyAt[p.team] === Number.MAX_SAFE_INTEGER;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
@@ -403,14 +406,14 @@ export function hud(host: HudHost, now: number) {
     line = forming && musterCount(host.game, forming);
   // On his own, or with only other players by him, there is nobody to answer it.
   const heard = !host.game.mission || host.game.players.some((q) => q.team === p.team && q.hp > 0 && !isPlayer(host.game, q));
-  if (!line && !quiet && heard)
+  if (!line && !quiet && !raid && heard)
     staged.ammo += `<small>${keyLabel(host.settings.bindings.whistle)} · CALL A CHARGE${whistleIn ? ` · ${whistleIn}s` : ""}</small>`;
   const battery = artilleryReadiness(host.game, p);
   // Ready guns have their banner and their key in the strip; at night this line counts the flares.
   if (!quiet || host.game.map.night)
     staged.ammo += `<small${battery.ready ? ' class="artillery-ready"' : ""}>${keyLabel(host.settings.bindings[host.game.map.artillery === false ? "tactical" : "glasses"])} · ${
       host.game.map.artillery === false
-        ? `MAP${host.game.map.night ? ` · ${flaresLeft === undefined ? "FLARE" : `FLARES ${flaresLeft}`}${flaresLeft === 0 ? "" : ` · ${flareIn ? flareIn + "s" : "READY"}`}` : ""}`
+        ? `MAP${host.game.map.night && !raid ? ` · ${flaresLeft === undefined ? "FLARE" : `FLARES ${flaresLeft}`}${flaresLeft === 0 ? "" : ` · ${flareIn ? flareIn + "s" : "READY"}`}` : ""}`
         : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${gunsHeld ? "NOT READY" : readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
     }</small>`;
   if (!host.paused && host.artilleryWatch.update(host.game, p, now, !!host.training)) host.audio?.fieldTelephone("ready");
@@ -551,7 +554,10 @@ export function hud(host: HudHost, now: number) {
   if (pickup)
     staged.capture = `<small>${keyLabel(host.settings.bindings.interact)} · SWAP FOR FLAMETHROWER · ${(pickup.fuel / 30).toFixed(1)}s FUEL</small>`;
   // A weapon on the ground within reach: take it in place of the primary.
-  const ground = !gun && !nearby && !placement && !pickup && !crewTank(host.game, p) ? nearestDrop(host.game, p) : undefined;
+  const ground =
+    !gun && !nearby && !placement && !pickup && !crewTank(host.game, p) && !bodyInReach(host.game, p)
+      ? nearestDrop(host.game, p)
+      : undefined;
   if (ground) {
     const rounds = ground.weapon.ammo + ground.weapon.reserve;
     if (ground.weapon.kind === "club")

@@ -103,6 +103,7 @@ export const meleeReady = (g: Game, p: Soldier) =>
 // thrust. The HUD prompt and charging bots read the same test.
 export const chargeStance = (p: Soldier, c: Command, speed = meleeRules.chargeSpeed) =>
   p.weapon === "serviceRifle" &&
+  !p.slung &&
   c.sprint &&
   !c.aim &&
   !p.crouched &&

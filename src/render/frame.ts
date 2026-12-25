@@ -47,6 +47,7 @@ import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { drawRollingStock } from "./rolling-stock";
+import { poseSlung } from "./club";
 import { fortKit, rideKit, raidKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
@@ -488,6 +489,8 @@ export function draw(
       showRifle(rig, p.mountedGun === undefined && !grounded);
       if (carriers.has(p.id) && !visible.downed) self.poseFlagCarry(rig);
       else if (p.sidecar !== undefined) self.poseCarHands(g, p, rig);
+      else if (visible.slung && !grounded && !visible.tending && !visible.mantle && proneAmount(visible, tick) === 0)
+        poseSlung(self, rig, visible, tick);
       if (rig.carFrame) self.poseCarStep(rig, rig.carFrame);
       self.applyModelDetail(p, rig);
       self.poseGasMask(rig, maskProgress(p, tick));

@@ -375,10 +375,25 @@ export function drawScopeGlints(self: Renderer, g: RenderScene, alpha: number) {
   }
 }
 
+/** Lights a burst's flash from the slot that has been dark longest; only a night map has any. */
+function flash(self: Renderer, at: V3, radius: number, tick: number) {
+  if (!self.burstLights?.length) return;
+  const burst = self.burstLights.reduce((a, b) => (a.bornAt <= b.bornAt ? a : b));
+  burst.bornAt = tick;
+  burst.radius = radius;
+  burst.light.setPosition(at.x, at.y + 2.5, at.z);
+  burst.light.light!.range = radius * 1.25;
+}
+
 export function effect(self: Renderer, e: Event) {
   if (e.type === "mission") {
     if (e.phase === "burst") self.flightView?.burst(e, self.battle().core);
     self.chargeView?.event(e, self.battle().core, self.camera.getPosition(), self.localPlayerId);
+    // A shell on the ground a mission is fought over, seen from that ground (src/missions/lights-out.ts).
+    if (e.phase === "burst" && !self.flightView && !self.chargeView) {
+      self.blastEffect(e.at, 10, "field", e.at.x * 3.7 + e.at.z);
+      flash(self, e.at, burstRadius(10), e.tick);
+    }
     return;
   }
   if (e.type === "flame") {
@@ -459,14 +474,7 @@ export function effect(self: Renderer, e: Event) {
   if (e.type === "grenadeExplosion" || e.type === "artilleryImpact") self.blastCasualties(e);
   // Burst lights are built only on night maps.
   if (self.burstLights?.length && (e.type === "grenadeExplosion" || e.type === "artilleryImpact")) {
-    // Light the flash from the slot that has been dark longest.
-    const burst = self.burstLights.reduce((a, b) => (a.bornAt <= b.bornAt ? a : b));
-    {
-      burst.bornAt = e.tick;
-      burst.radius = burstRadius(e.type === "artilleryImpact" ? e.radius : grenadeExplosionProfile.radius);
-      burst.light.setPosition(e.at.x, e.at.y + 2.5, e.at.z);
-      burst.light.light!.range = burst.radius * 1.25;
-    }
+    flash(self, e.at, burstRadius(e.type === "artilleryImpact" ? e.radius : grenadeExplosionProfile.radius), e.tick);
   }
   if (e.type === "mine" && e.phase === "blow") {
     const eye = self.camera.getPosition();

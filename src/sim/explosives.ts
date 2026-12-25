@@ -3,6 +3,7 @@
 //
 // Functions here take the Game (src/simulation.ts) as `g`; the Game keeps a
 // method of the same name that calls each.
+import { raiderRules } from "../missions/raider";
 import { blowOutLamps } from "../fort-lamps";
 import { damageEmplacements } from "../emplacements";
 import { recordHit } from "../hit-reaction";
@@ -66,11 +67,15 @@ export function grenadeSweep(g: Game, from: V3, to: V3) {
 }
 
 export function throwGrenade(g: Game, p: Soldier, smoke = false, botSpeed?: number) {
-  const speed = smoke
-    ? smokeSpeed
-    : botSpeed && !g.humanPlayerIds.includes(p.id)
-      ? clamp(botSpeed, minThrowSpeed, grenadeSpeed)
-      : grenadeSpeed;
+  // On a raid the smoke key throws an empty tin (src/missions/raider.ts).
+  const tin = smoke && !!g.map.mission?.raid;
+  const speed = tin
+    ? raiderRules.tinSpeed
+    : smoke
+      ? smokeSpeed
+      : botSpeed && !g.humanPlayerIds.includes(p.id)
+        ? clamp(botSpeed, minThrowSpeed, grenadeSpeed)
+        : grenadeSpeed;
   const human = g.humanPlayerIds.includes(p.id);
   // A planned bot frag may skim low through a doorway.
   const elevation = human ? clamp(p.pitch + 0.1, -1.1, 1.25) : clamp(p.pitch + 0.65, botSpeed && !smoke ? 0.05 : 0.15, 1.25);
@@ -130,8 +135,8 @@ export function throwGrenade(g: Game, p: Soldier, smoke = false, botSpeed?: numb
     vy: Math.sin(elevation) * speed,
     vz: -Math.cos(p.yaw) * Math.cos(elevation) * speed,
     bornAt: g.tick,
-    explodeAt: g.tick + (smoke ? smokeRules.fuse : grenadeFuseTicks),
-    ...(smoke ? { kind: "smoke" as const } : isSapper(p) ? { kind: "charge" as const } : {}),
+    explodeAt: g.tick + (tin ? 180 : smoke ? smokeRules.fuse : grenadeFuseTicks),
+    ...(tin ? { kind: "tin" as const } : smoke ? { kind: "smoke" as const } : isSapper(p) ? { kind: "charge" as const } : {}),
   };
   if (smoke) {
     p.smokes--;
@@ -188,6 +193,7 @@ export function advanceGrenades(g: Game) {
           if (f < 1) {
             // A rifle grenade bursts where it strikes (src/rifle-grenade.ts).
             if (grenade.kind === "rifle" && g.tick - grenade.bornAt >= rifleGrenadeRules.armTicks) grenade.explodeAt = g.tick;
+            if (grenade.kind === "tin") grenade.explodeAt = Math.min(grenade.explodeAt, g.tick + raiderRules.clatter);
             if (Math.abs(grenade[velocity]) > 2.25) bounced = true;
             grenade[velocity] *= -0.38;
             if (axis === "y") {
@@ -212,6 +218,10 @@ export function advanceGrenades(g: Game) {
 }
 
 export function explodeGrenade(g: Game, grenade: Grenade) {
+  if (grenade.kind === "tin") {
+    g.emit({ type: "mission", phase: "tin", actor: grenade.actor, at: { x: grenade.x, y: grenade.y, z: grenade.z } });
+    return;
+  }
   if (grenade.kind === "smoke") {
     const cloud: SmokeCloud = {
       id: ++g.smokeSequence,

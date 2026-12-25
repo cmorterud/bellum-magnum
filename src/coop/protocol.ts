@@ -115,8 +115,7 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // page reads from the tick (src/airship-voyage.ts).
 // 79: Command.planning, so that a side's bots leave the guns to a player with the map open.
 // 80: Verdun's attack has more men and time, and France comes back slower.
-// 81: St Eloi's craters: each side's own reports of the flags (Snapshot.reports)
-// and a fixed number of flares; Ypres at night keeps only its mission.
+// 81: St Eloi's craters: each side's own reports of the flags (Snapshot.reports), so many flares each.
 // 82: Nimy's barge moved clear of the swing span, tougher crossings, and pieces
 // that stand on a single support no longer falling to the first blast anywhere.
 // 83: Fort Vaux on three levels: its lamps that go out (Snapshot.lampsOut), sandbag
@@ -143,7 +142,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 98: Burn the Airship's fire and jump (src/missions/airship-fire.ts): her walkway that falls
 // in, its numbers in MissionState.tally, and the cord a falling man pulls.
 // 99: the Dawn Patrol's engine fire and the glide home: AirState.fire, .engine, .landed and .sky, balloons by their place, and "air" events.
-export const coopProtocol = 99;
+// 100: Lights Out's raiders: Soldier.slung, a body in Soldier.tending, a "tin" thrown, and shells on the run home.
+export const coopProtocol = 100;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

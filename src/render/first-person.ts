@@ -4,7 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
-import { clubSwing } from "../club-swing";
+import { clubCarried, clubSwing } from "../club-swing";
 import { poseViewBoot } from "./boot";
 import { clubTurn, poseViewClub, workPump } from "./club";
 import { drawReload, reloadFrame, reloadLoader, reloadView } from "./view-reload";
@@ -405,7 +405,12 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   const reload = reloadFrame(rig, p, tick, dt);
   const present = loading?.plan ? loading.lower : 0;
   const lower = loading?.plan || reload ? 0 : (loading?.lower ?? 0);
-  const club = p.melee ? clubSwing(p.melee, heldTick(p.melee, tick), "view") : null;
+  const slung = !!p.slung && p.hp > 0 && !p.downed;
+  const club = slung
+    ? clubCarried(p.melee, p.melee ? heldTick(p.melee, tick) : tick, "view")
+    : p.melee
+      ? clubSwing(p.melee, heldTick(p.melee, tick), "view")
+      : null;
   const melee = p.melee && !club ? meleePose(p.melee, heldTick(p.melee, tick)) : null;
   // The bayonet comes into view when a lunge would find a man, or a thrust starts.
   const game = self.activeGame;
@@ -615,7 +620,9 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   if (!gripStill || rig.gripSince === undefined) rig.gripSince = tick;
   const grip = gripShift(p.id, (tick - rig.gripSince) / 30, rig.ads > 0.5);
   if (grip) self.shiftGrip(rig, grip);
-  const left = rig.rifle.getLocalTransform().transformPoint(rig.supportHand.getLocalPosition());
+  // On his back: out of view, not scaled away (keeps the meshes in their batches).
+  if (slung) rig.rifle.setLocalPosition(0, -4, 0);
+  const left = slung ? new pc.Vec3(-0.3, -0.62, -0.14) : rig.rifle.getLocalTransform().transformPoint(rig.supportHand.getLocalPosition());
   if (rig.hands) setViewHand(self, rig.hands[0], working?.left.pose ?? (p.weapon === "flamethrower" ? "grip" : "cradle"), dt);
   if (working) leanToReach(rig, 0, left);
   reachViewArm(self, rig, 0, left);
@@ -646,7 +653,16 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   } else if (gesture) {
     right.lerp(right, new pc.Vec3(0.24, 0.07 + 0.04 * gesture.punch, -0.45 - 0.08 * gesture.punch), lift);
   }
-  if (club) right.lerp(right, new pc.Vec3(club.hand.x, club.hand.y, club.hand.z), club.ready);
+  if (club) {
+    const walk = slung && !p.melee ? source.motion : 0;
+    // It swings a little with his step, and is out of the way while he has both hands full.
+    const fist = new pc.Vec3(
+      club.hand.x + Math.sin(source.phase) * walk * 0.012,
+      club.hand.y + (Math.cos(source.phase * 2) - 1) * walk * 0.008 - (p.tending ? 0.4 : 0),
+      club.hand.z,
+    );
+    if (!throwing) right.lerp(right, fist, club.ready);
+  }
   rig.grenade.enabled = !!throwing?.held;
   rig.explosive.enabled = !p.throwAction?.smoke;
   rig.smoke.enabled = !!p.throwAction?.smoke;
@@ -693,7 +709,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     if (gesture) self.poseGestureWrist(rig, gesture);
     if (club) rig.hands?.[1].frame.setRotation(rig.root.getRotation().clone().mul(clubTurn(club)));
   });
-  poseViewClub(self, rig, club, right);
+  poseViewClub(self, rig, throwing ? null : club, right);
   poseViewBoot(self, rig, p, tick);
 }
 

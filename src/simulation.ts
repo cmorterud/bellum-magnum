@@ -101,6 +101,7 @@ import {
   riseAlone,
   workGoal,
 } from "./missions/director";
+import { raiderCommand } from "./missions/raider";
 import { goalInReach } from "./missions/crew";
 import type { MissionState } from "./missions/types";
 import { advanceCounterattack } from "./counterattack";
@@ -718,10 +719,12 @@ export class Game {
         continue;
       }
       // His trigger, jump and reload are answered here; the rest are kept.
-      this.pressed.set(id, { ...input, fire: false, mantle: false, reload: false });
+      // With a club in his fist the trigger swings it, on the whole tick.
+      this.pressed.set(id, { ...input, fire: false, mantle: false, reload: false, melee: input.melee || (!!p.slung && input.fire) });
       this.halfStepped.add(id);
       const c: Command = { ...input, grenade: false, smoke: false, melee: false, interact: false };
       if (maskBlocksAim(p)) c.aim = false;
+      if (p.slung) c.fire = c.aim = c.reload = false;
       ironCommand(p, c);
       burdenedCommand(p, c);
       ctfCommand(this, p, c);
@@ -942,6 +945,7 @@ export class Game {
       ironCommand(p, c);
       burdenedCommand(p, c);
       ctfCommand(this, p, c);
+      if (this.mission) raiderCommand(this, p, c);
       // Swimming the canal: no weapon up, no stance but upright, no sprint.
       if (swimming(this.map, p)) {
         c.fire = c.aim = c.sprint = c.crouch = c.prone = c.grenade = c.mantle = false;

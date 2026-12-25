@@ -54,6 +54,8 @@ export const watchRules = {
   water: { deep: 0.25, shows: 0.6 },
   // Metres off that wire is heard being cut by a man on his feet, or rattling as he shoves through it.
   tins: 14,
+  // An empty tin thrown this near sends him to look, and keeps his mind on it this many ticks.
+  tin: { heard: 15, doubt: 0.65, holds: 4 * 30 },
   // He goes to look no further than this from where he stands.
   strays: 24,
   // A patrol keeps this far apart, and halts while a flare is brighter than this.
@@ -131,8 +133,11 @@ function suspects(g: Game, s: Sentry, at: V3, doubt: number) {
 /** Every sentry's senses for this tick. Returns a man who has just shouted, if one has. */
 export function keepWatch(g: Game, m: MissionState, lost: Set<number>): Soldier | undefined {
   const party = players(g).filter((q) => q.hp > 0 && !q.away);
-  const bangs: V3[] = party.filter((q) => firedSince(g, q));
-  for (const e of [...g.earlier, ...g.events]) if (e.type === "grenadeExplosion") bangs.push(e.at);
+  const bangs: V3[] = party.filter((q) => firedSince(g, q)),
+    tins: V3[] = [];
+  for (const e of [...g.earlier, ...g.events])
+    if (e.type === "grenadeExplosion") bangs.push(e.at);
+    else if (e.type === "mission" && e.phase === "tin") tins.push(e.at);
   const ours = enemies(g).filter((q) => q.hp > 0 && !q.away && firedSince(g, q));
   const bodies = enemies(g).filter((p) => p.hp <= 0 && !p.away && p.lastDeath && !lost.has(p.id));
   const sharp = onDifficulty(g, watchRules.sharp);
@@ -177,6 +182,13 @@ export function keepWatch(g: Game, m: MissionState, lost: Set<number>): Soldier 
         if (!most) s.sign = { x: q.x, y: q.y, z: q.z };
         s.signAt = g.tick;
       }
+    }
+    const tin = tins.find((t) => dist(t, p) < watchRules.tin.heard && Math.abs(t.y - p.y) < 3.5);
+    // Unless he has eyes on one of them, the clatter has all his mind.
+    if (tin && !most && s.sureAt === undefined) {
+      s.doubt = Math.max(s.doubt, watchRules.tin.doubt);
+      s.sign = { x: tin.x, y: tin.y, z: tin.z };
+      s.signAt = g.tick + watchRules.tin.holds;
     }
     const bang = bangs.sort((a, b) => dist(a, p) - dist(b, p))[0];
     if (bang && dist(bang, p) < watchRules.shotSure) sure(g, s, bang);

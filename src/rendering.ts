@@ -544,6 +544,8 @@ export class Renderer {
     x: number;
     z: number;
     age: number;
+    // Whose body it is.
+    id?: number;
     // For settling it when its time is up (src/settled-casualties.ts).
     settle?: { key: string; seed: number; helmet: string; pelvis: number; torso: number; legs: number[] };
     // His cloak, until it is laid over him for good.

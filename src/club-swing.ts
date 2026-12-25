@@ -42,6 +42,21 @@ export interface ClubSwing {
   knife?: boolean;
 }
 
+// In his fist all the time (Soldier.slung): where the fist rests, and which way the head points from it.
+const carried: Record<keyof typeof clubPaths, V3> = { view: { x: 0.29, y: -0.34, z: -0.47 }, figure: { x: 0.3, y: 0.02, z: -0.22 } };
+const carriedPointing = { x: -0.12, y: 0.72, z: -0.68 };
+/** The club of a man who carries it in his hand, through a swing and between them. */
+export function clubCarried(a: MeleeAttack | null | undefined, tick: number, view: keyof typeof clubPaths): ClubSwing {
+  const swing = a ? clubSwing(a, tick, view) : null,
+    rest = carried[view],
+    n = Math.hypot(carriedPointing.x, carriedPointing.y, carriedPointing.z);
+  const toward = { x: carriedPointing.x / n, y: carriedPointing.y / n, z: carriedPointing.z / n };
+  if (!swing) return { hand: rest, toward, ready: 1, sweep: 0, jolt: 0 };
+  // Out of the carry and back into it, instead of from the belt.
+  const t = swing.ready;
+  return { ...swing, hand: mix(rest, swing.hand, t), toward: mix(toward, swing.toward, t), ready: 1 };
+}
+
 export function clubSwing(a: MeleeAttack, tick: number, view: keyof typeof clubPaths): ClubSwing | null {
   const knife = a.kind === "takedown";
   if (a.kind !== "club" && !knife) return null;

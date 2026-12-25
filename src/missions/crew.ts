@@ -7,6 +7,7 @@ import { horseTakes } from "../cavalry/horse";
 import type { V3 } from "../engine/vec";
 import type { Game } from "../simulation";
 import type { Difficulty, Soldier } from "../sim-types";
+import { kitRaider } from "./raider";
 import type { CrewRole, MissionGoal, MissionState, Post } from "./types";
 
 export const standing = (p: Soldier | undefined): p is Soldier => !!p && p.hp > 0 && !p.downed;
@@ -85,6 +86,7 @@ export function placeAt(g: Game, p: Soldier, at: Post) {
   p.z = at.z;
   if (at.yaw !== undefined) p.yaw = at.yaw;
   p.pitch = 0;
+  kitRaider(g, p);
 }
 
 // How long a fallen man lies before he may come on again as another.

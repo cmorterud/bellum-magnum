@@ -2,16 +2,17 @@
 // through the wire, cuts the telephone line and takes the plans out of a
 // dugout, and goes home. Flares go up over the field as they cross, and whoever
 // moves under one is seen. A guard who is sure of them shouts: that wakes his
-// stretch of the trench, and one man runs for the gong. If he gets there
-// everyone is awake, and it is a run for home. Places are in raid-ground.ts.
-import { groundHeight, dist } from "../map";
+// stretch of the trench, and one man runs for the gong. The theft is found out
+// in any case a while after it. Once everyone is awake it is a run for home,
+// with our guns' shells round the trench behind. Places are in raid-ground.ts.
+import { groundHeight, dist, playArea } from "../map";
 import { requestFlare } from "../flares";
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
 import { turnToward } from "../awareness";
 import { idle } from "../command";
 import { pathfind } from "../navigation";
-import { apart, bringOn, enemies, hunters, nearestPlayer, onDifficulty, players, standing } from "./crew";
+import { apart, bringOn, enemies, firedSince, hunters, nearestPlayer, onDifficulty, players, standing } from "./crew";
 import { finish, hearten, open, recover } from "./flow";
 import {
   bunkHeight,
@@ -32,6 +33,7 @@ import {
   starts,
   type Spot,
 } from "./raid-ground";
+import { kitRaider } from "./raider";
 import type { CrewRole, MissionGoal, MissionPlan, MissionScript, MissionState, Post, Sentry } from "./types";
 import { keepWatch, runTo, sentry, sentryCommand, watching } from "./watch";
 
@@ -68,6 +70,11 @@ export const lightsOutRules = {
   cutSlows: 2,
   cutSpares: 2,
   flareEvery: 24 * 30,
+  // The theft is found out this long after it, longer with the telephone dead, and at once where a guard has shouted.
+  found: { clean: 40 * 30, cut: 20 * 30, messy: 3 * 30 },
+  // Then our guns put a wall of shells round the trench: behind it and to both sides, one every so many ticks. None
+  // comes nearer than this to anybody of the party or to his way home. Through it their help comes slower still.
+  box: { every: 13, clear: 20, west: 38, side: 26, behind: 12, slows: 1.4 },
   // How near the sap the whole party must be to be home.
   home: 5,
 };
@@ -80,6 +87,7 @@ const plan: MissionPlan = {
   seats: 4,
   crew: 25,
   cutters: true,
+  raid: { tins: 5 },
   start: starts.map((s) => ({ ...s, y: 0 })),
   seconds: 15 * 60,
 };
@@ -103,9 +111,10 @@ const goal = (m: MissionState, id: string) => m.goals.find((q) => q.id === id);
 export const alarmed = (m: MissionState) => m.tally.alarm !== undefined;
 
 function orders(m: MissionState) {
-  const left = [!goal(m, "line")!.done && "cut the phone line", !goal(m, "plans")!.done && "steal the plans"].filter(Boolean).join(" and ");
-  const next = left ? `${left[0].toUpperCase()}${left.slice(1)}` : "Go home, back to your own trench";
-  return alarmed(m) ? `They know you're here! ${next}${left ? ", then run home" : ", fast"}` : `${next}. Don't be seen`;
+  const cut = goal(m, "line")!.done;
+  if (goal(m, "plans")!.done) return alarmed(m) ? "They know! Run home, our guns cover you" : "Go home before they find out";
+  if (alarmed(m)) return "They know you're here! Steal the plans, then run home";
+  return cut ? "Steal the plans. Don't be seen" : "Cut the phone line for more time. Steal the plans";
 }
 
 // ---- The night before anyone is found ---------------------------------------
@@ -233,6 +242,8 @@ function stir(g: Game, m: MissionState, by: Soldier) {
       p.path = [];
     }
   if (isStirred(m)) return;
+  m.tally.messy = 1;
+  if (m.tally.found) sooner(g, m, lightsOutRules.found.messy);
   m.tally.shout = g.tick;
   m.tally.runs = g.tick + lightsOutRules.runs;
   g.emit({ type: "mission", phase: "stir", actor: by.id });
@@ -272,6 +283,7 @@ const found = new WeakMap<MissionState, Set<number>>();
 function raise(g: Game, m: MissionState, by: Soldier) {
   m.tally.alarm = g.tick;
   m.wary = [];
+  m.deadline = m.clock = undefined;
   g.emit({ type: "mission", phase: "alarm", actor: by.id });
   if (g.botSettings.difficulty === "veteran" && !goal(m, "plans")!.done) {
     finish(g, m, "failed", "They raised the alarm");
@@ -310,7 +322,8 @@ function help(g: Game, m: MissionState) {
   const cut = goal(m, "line")!.done,
     party = players(g).filter(standing);
   if (!party.length) return;
-  m.tally.next = g.tick + onDifficulty(g, lightsOutRules.huntEvery) * (cut ? lightsOutRules.cutSlows : 1);
+  m.tally.next =
+    g.tick + onDifficulty(g, lightsOutRules.huntEvery) * (cut ? lightsOutRules.cutSlows : 1) * (boxed(m) ? lightsOutRules.box.slows : 1);
   const most =
     onDifficulty(g, lightsOutRules.hunters) + lightsOutRules.huntersEach * (party.length - 1) - (cut ? lightsOutRules.cutSpares : 0);
   if (hunters(g, m).length >= most) return;
@@ -321,13 +334,75 @@ function help(g: Game, m: MissionState) {
   if (door) bringOn(g, m, door, { kind: "hunt" });
 }
 
+// ---- The run home ------------------------------------------------------------
+
+/** The table is bare, and somebody will notice: the clock starts. */
+function missed(g: Game, m: MissionState) {
+  const R = lightsOutRules.found;
+  if (alarmed(m)) return;
+  m.tally.found = m.deadline = g.tick + (m.tally.messy ? R.messy : R.clean + (goal(m, "line")!.done ? R.cut : 0));
+  m.clock = "UNTIL THEY FIND OUT";
+}
+function sooner(g: Game, m: MissionState, ticks: number) {
+  m.tally.found = m.deadline = Math.min(m.tally.found, g.tick + ticks);
+}
+const boxed = (m: MissionState) => alarmed(m) && goal(m, "plans")!.done;
+
+/** How far this place is from the straight way between two others. */
+function offWay(at: Spot, from: Spot, to: Spot) {
+  const dx = to.x - from.x,
+    dz = to.z - from.z,
+    t = Math.max(0, Math.min(1, ((at.x - from.x) * dx + (at.z - from.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(at.x - from.x - dx * t, at.z - from.z - dz * t);
+}
+/** Where the next shell of the box falls; none where every place tried is too near the party or its way home. */
+export function boxShell(g: Pick<Game, "random" | "map">, party: Spot[]): Spot | undefined {
+  const R = lightsOutRules.box,
+    { width, depth } = playArea(g.map),
+    east = width / 2 - 6,
+    side = depth / 2 - 6;
+  const deepest = Math.max(R.west, ...party.map((p) => p.x)),
+    middle = party.reduce((sum, p) => sum + p.z, 0) / (party.length || 1);
+  for (let go = 0; go < 8; go++) {
+    const back = g.random() < 0.45;
+    const z = back ? (g.random() * 2 - 1) * side : middle + (g.random() < 0.5 ? -1 : 1) * (R.side + g.random() * 30);
+    const x = back ? deepest + R.behind + g.random() * 30 : R.west + g.random() * (east - R.west);
+    if (x > east || Math.abs(z) > side) continue;
+    if (party.every((p) => offWay({ x, z }, p, jumpOff) > R.clear)) return { x, z };
+  }
+  return undefined;
+}
+/** For the eye and the ear, and to keep the Germans' heads down: these shells hurt nobody and dig nothing. */
+function boxBarrage(g: Game, m: MissionState) {
+  if (!boxed(m) || g.tick % lightsOutRules.box.every) return;
+  const shell = boxShell(
+    g,
+    players(g).filter((p) => p.hp > 0),
+  );
+  if (shell) g.emit({ type: "mission", phase: "burst", kind: "shell", at: at(g, shell) });
+}
+
+// ---- What the report says -----------------------------------------------------
+
+function keepCount(g: Game, m: MissionState) {
+  const t = m.tally;
+  for (const p of enemies(g)) if (p.hp > 0 && watching(m, p)?.sureAt === g.tick) t.seen = (t.seen ?? 0) + 1;
+  for (const p of players(g)) if (p.hp > 0 && firedSince(g, p)) t.shots = (t.shots ?? 0) + 1;
+  for (const e of [...g.earlier, ...g.events])
+    if (e.type === "death" && e.killer !== undefined && g.players[e.actor].team !== plan.team && g.players[e.killer]?.team === plan.team)
+      t.kills = (t.kills ?? 0) + 1;
+  // In and out of the dugout before any guard was sure of them.
+  if (goal(m, "plans")!.done && t.unseen === undefined && !players(g).some((p) => p.hp > 0 && inDugout(p)))
+    t.unseen = t.seen || alarmed(m) ? 0 : 1;
+}
+
 function homeward(g: Game, m: MissionState) {
   const home = goal(m, "home")!;
   if (!home.open) return;
   const party = players(g).filter((p) => p.hp > 0);
   if (!party.length || !party.every((p) => dist(p, home) < lightsOutRules.home && !p.downed)) return;
   for (const p of party) m.out[p.id] = g.tick;
-  finish(g, m, "won", alarmed(m) ? "You got home, but they saw you" : "Nobody saw you", 6);
+  finish(g, m, "won", alarmed(m) ? "You got home with the plans" : "You were home before they knew", 6);
 }
 
 export const lightsOut: MissionScript = {
@@ -335,7 +410,7 @@ export const lightsOut: MissionScript = {
   begin(g, m) {
     m.stage = "out";
     m.goals = [
-      job(g, "line", "Phone line", "CUT THE LINE", phoneLine, lightsOutRules.lineTicks, "PHONE LINE CUT · THEIR HELP COMES SLOWLY"),
+      job(g, "line", "Phone line", "CUT THE LINE", phoneLine, lightsOutRules.lineTicks, "PHONE LINE CUT · YOU HAVE MORE TIME"),
       job(g, "plans", "Plans", "STEAL THE PLANS", dugout, lightsOutRules.plansTicks, "YOU HAVE THE PLANS"),
       job(g, "power", "Lights", "PUT OUT THE LIGHTS", lever, lightsOutRules.powerTicks, "THE LIGHTS ARE OUT"),
       { ...job(g, "home", "Your trench", "", jumpOff, 1, ""), mark: "HOME", place: true, open: false },
@@ -347,7 +422,10 @@ export const lightsOut: MissionScript = {
     setWatch(g, m);
   },
   tick(g, m) {
+    boxBarrage(g, m);
     if (m.result) return;
+    // His class is issued again as the page sets out, and with it goes what a raider carries.
+    if (g.tick === m.began) for (const p of players(g)) kitRaider(g, p);
     recover(g);
     searchlight(g, m);
     m.asleep = enemies(g)
@@ -360,11 +438,13 @@ export const lightsOut: MissionScript = {
       const by = keepWatch(g, m, lost);
       if (by) stir(g, m, by);
       if (isStirred(m)) spread(g, m);
+      if (!alarmed(m) && m.tally.found && g.tick >= m.tally.found) raise(g, m, enemies(g).find((p) => p.hp > 0) ?? enemies(g)[0]);
       if (!alarmed(m)) skyLight(g, m);
     } else {
       light(g, m);
       help(g, m);
     }
+    keepCount(g, m);
     if (!m.result) homeward(g, m);
   },
   done(g, m, q, by) {
@@ -373,10 +453,11 @@ export const lightsOut: MissionScript = {
       return;
     }
     hearten(g);
-    if (goal(m, "plans")!.done && goal(m, "line")!.done) {
+    if (q.id === "plans") {
       goal(m, "home")!.open = true;
       open(g, m, "home");
-    }
+      missed(g, m);
+    } else if (m.tally.found && !alarmed(m) && !m.tally.messy) m.tally.found = m.deadline = m.tally.found + lightsOutRules.found.cut;
     m.orders = orders(m);
   },
   play(g, m, p) {

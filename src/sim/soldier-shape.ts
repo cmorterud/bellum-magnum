@@ -27,6 +27,7 @@ const unset: Record<Exclude<Optional, SetAtOnce>, undefined> = {
   weaponDropped: undefined,
   scavenged: undefined,
   club: undefined,
+  slung: undefined,
   valour: undefined,
   kick: undefined,
   shove: undefined,

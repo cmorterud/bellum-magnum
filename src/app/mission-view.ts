@@ -9,6 +9,7 @@ import { missionRules } from "../missions/director";
 import { clockText, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
 import { missionScript } from "../missions/scripts";
 import { balloonsUp, mates, wagonsLeft } from "../missions/dawn/state";
+import { raidReport } from "../missions/raid-report";
 import type { MissionGoal } from "../missions/types";
 import { searchlightOn } from "../night";
 import type { Event, Soldier } from "../sim-types";
@@ -236,7 +237,11 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   if (e.phase === "spotted") return { text: "A GUARD SEES YOU · STOP HIM", good: false };
   if (e.phase === "stir") return { text: "ONE RUNS FOR THE GONG · STOP HIM", good: false };
   if (e.phase === "calm") return { text: "NOBODY ELSE HEARD", good: true };
-  if (e.phase === "alarm") return { text: "ALARM! THEY KNOW YOU'RE HERE", good: false };
+  if (e.phase === "alarm")
+    return {
+      text: g.mission?.goals.some((q) => q.id === "plans" && q.done) ? "THEY KNOW · RUN HOME" : "ALARM! THEY KNOW YOU'RE HERE",
+      good: false,
+    };
   if (e.phase === "scout") return { text: "ENEMY PLANE COMING · SHOOT IT DOWN", good: false };
   if (e.phase === "downedScout") return { text: "ENEMY PLANE SHOT DOWN", good: true };
   if (e.phase === "stage" && e.stage === "again") return { text: "ONE SAVED · GO BACK FOR THE OTHER", good: true };
@@ -272,7 +277,7 @@ export function missionReturn(g: Game) {
     level = g.botSettings.difficulty as Level,
     seconds = (m.took ?? 0) / 30;
   const won = m.result === "won";
-  const said = won ? recordMission(m.id, level, seconds) : undefined;
+  const said = won ? recordMission(m.id, level, seconds, undefined, m.tally.unseen === 1) : undefined;
   const news = !won
     ? "Try again. You start from the beginning."
     : said!.star
@@ -280,19 +285,22 @@ export function missionReturn(g: Game) {
       : said!.best
         ? `New best time on ${levelNames[level]}, ${Math.max(1, Math.round(said!.before! - seconds))} seconds faster.`
         : `Your best on ${levelNames[level]} is still ${clockText(said!.before!)}.`;
+  const ghost = won && m.tally.unseen === 1 ? ` ${said!.mark ? "New mark" : "Mark"} ◆: in and out of the dugout unseen.` : "";
   const told = m.ride
     ? rideNumbers(g)
     : m.air
       ? flightNumbers(g)
-      : won
-        ? missionScript(m.id).view?.numbers?.(g, (p) => escape(shownName(g, p)))
-        : undefined;
+      : g.map.mission?.raid
+        ? raidReport(g)
+        : won
+          ? missionScript(m.id).view?.numbers?.(g, (p) => escape(shownName(g, p)))
+          : undefined;
   const numbers = told
     ? `<dl class="mission-numbers">${told.map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join("")}</dl>`
     : "";
   return {
     title: won ? "Mission complete" : "Mission failed",
     subtitle: `${brief.name} · ${levelNames[level]} · ${clockText(seconds)}${m.reason ? ` · ${escape(m.reason)}` : ""}`,
-    html: `<section class="mission-return" aria-label="Mission record">${starsHTML(missionRecords()[m.id], won ? level : undefined)}<p>${news}${won ? ` ${brief.won}` : ""}</p>${numbers}</section>`,
+    html: `<section class="mission-return" aria-label="Mission record">${starsHTML(missionRecords()[m.id], won ? level : undefined)}<p>${news}${ghost}${won ? ` ${brief.won}` : ""}</p>${numbers}</section>`,
   };
 }

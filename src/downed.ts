@@ -1,4 +1,5 @@
 import { dist, supportHeight, walkSegment } from "./map";
+import { bodyInReach, isBody } from "./missions/bodies";
 import type { Vec, V3 } from "./engine/vec";
 import { switchWeapon } from "./loadouts";
 import type { Game } from "./simulation";
@@ -66,6 +67,8 @@ export interface Tending {
   // Ticks of bandaging done so far; dragging pauses it.
   progress: number;
   dragging: boolean;
+  /** A body of the enemy's he is hauling out of sight (src/missions/raider.ts). */
+  body?: true;
 }
 export type DownedEvent =
   | { type: "downed"; actor: number; source: number; at: V3 }
@@ -182,6 +185,9 @@ export function restrainDowned(g: Game, p: Soldier, c: Command): boolean {
   return d.giveUp >= downedRules.giveUpTicks;
 }
 
+/** Whether what he has hold of is still what he took hold of: a man bleeding, or a body. */
+const holds = (p: Soldier, q: Soldier) => (p.tending?.body ? isBody(q) : !!q.downed && q.hp > 0);
+
 // A soldier on their feet holding Interact beside a downed comrade drags
 // them while moving and bandages them while still. Returns true while
 // tending, which takes Interact from everything else.
@@ -190,21 +196,21 @@ export function updateTending(g: Game, p: Soldier, c: Command): boolean {
   const current = p.tending ? g.players[p.tending.target] : undefined;
   const target = busy
     ? undefined
-    : current?.downed && current.hp > 0 && dist(p, current) <= downedRules.reach + 0.8
+    : current && holds(p, current) && dist(p, current) <= downedRules.reach + 0.8
       ? current
-      : casualtyInReach(g, p);
+      : (casualtyInReach(g, p) ?? bodyInReach(g, p));
   if (!target) {
     stopTending(g, p);
     return false;
   }
   if (p.tending?.target !== target.id) {
     stopTending(g, p);
-    p.tending = { target: target.id, since: g.tick, progress: 0, dragging: false };
+    p.tending = { target: target.id, since: g.tick, progress: 0, dragging: false, ...(target.downed ? {} : { body: true }) };
     g.emit({ type: "tend", actor: p.id, target: target.id, phase: "start" });
   }
-  target.downed!.rescuer = p.id;
+  if (target.downed) target.downed.rescuer = p.id;
   const t = p.tending!;
-  t.dragging = Math.hypot(c.x, c.z) > 0.1;
+  t.dragging = !!t.body || Math.hypot(c.x, c.z) > 0.1;
   c.fire = c.aim = c.sprint = c.grenade = c.smoke = c.melee = c.mantle = false;
   c.equip = undefined;
   if (!t.dragging && ++t.progress >= bandageTicksOf(p)) revive(g, target, p);
@@ -250,11 +256,11 @@ export function advanceDowned(g: Game, finish: (p: Soldier, fate: DownedFate) =>
     const t = p.tending;
     if (!t) continue;
     const q = g.players[t.target];
-    if (!standing(p) || !q?.downed || q.hp <= 0 || dist(p, q) > downedRules.reach + 1.2) {
+    if (!standing(p) || !q || !holds(p, q) || dist(p, q) > downedRules.reach + 1.2) {
       stopTending(g, p);
       continue;
     }
-    q.downed.bleedUntil++;
+    if (q.downed) q.downed.bleedUntil++;
     if (t.dragging) drag(g, p, q);
   }
   for (const p of g.players) {
