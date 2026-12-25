@@ -31,10 +31,10 @@ interface Plate {
 }
 
 export const plates: Record<MapDefinition["id"], Plate> = {
-  // Nimy, August 1914: wheat, and a clear verdigris sky.
-  village: { land: "#5d7340", light: "#e2bd62", sky: "#9cc0b4", warm: "#b5583a", disc: "#f6c25f", lift: 0.92 },
-  // Anzac, August 1915: burnt ochre against the Aegean.
-  gallipoli: { land: "#a35d38", light: "#ecb970", sky: "#6fb3ad", warm: "#b04f30", disc: "#fff3d6", lift: 1.05 },
+  // Nimy, August 1914: dusty straw and brick, and a pale sky.
+  village: { land: "#5b6450", light: "#cdbf98", sky: "#a9b4af", warm: "#94604c", disc: "#efcf94", lift: 0.9 },
+  // Anzac, August 1915: dry clay against a hazy Aegean.
+  gallipoli: { land: "#85695a", light: "#d6c4a2", sky: "#9aaeae", warm: "#93604c", disc: "#fff3d6", lift: 1.0 },
   // The Vosges, June 1915: pine and hay.
   sawmill: { land: "#41604f", light: "#c2bb88", sky: "#a9cdbd", warm: "#a8603c", disc: "#f8d47c", lift: 0.95 },
   // Verdun, June 1916: moss and a flushed dawn.

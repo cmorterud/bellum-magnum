@@ -285,15 +285,26 @@ describe("near-miss suppression", () => {
 });
 
 describe("covered squad advances", () => {
-  function formedSquad() {
+  function formedSquad(busy: (g: Game) => void = () => {}) {
     const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
     g.artillery.enabled = false;
     g.botSettings.engagementRange = 0;
     for (const p of g.players) Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
     g.tick = 540;
+    busy(g);
     advanceAssaults(g);
     return { g, m: g.assaults.missions[0] };
   }
+  it("leaves a man at a gun or lying wounded out of it", () => {
+    const { m: first } = formedSquad();
+    const [gunner, wounded] = first.members;
+    const { g } = formedSquad((g) => {
+      g.players[gunner].mountedGun = gunner;
+      g.players[wounded].downed = { ...({} as NonNullable<(typeof g.players)[number]["downed"]>) };
+    });
+    expect(g.players[gunner].assaultId).toBeNull();
+    expect(g.players[wounded].assaultId).toBeNull();
+  });
   it("replaces a dead smoke carrier and still gets survivors out into the field", () => {
     const { g, m } = formedSquad();
     g.players[m.leader].hp = 0;
