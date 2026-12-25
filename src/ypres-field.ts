@@ -47,9 +47,9 @@ export const ypresLanes = {
   // flag and ending in a deep hole short of the wire: men died in the last
   // 25 m, on ground with no cover at all (bot matches, 2026-12-24).
   spurs: [
-    { from: { x: 10, z: -33 }, to: { x: 48, z: -37 }, hole: { x: 32, z: -37 } },
+    { from: { x: 10, z: -40 }, to: { x: 46, z: -44 }, hole: { x: 31, z: -43 } },
     { from: { x: 10, z: 36 }, to: { x: 45, z: 41 }, hole: { x: 31, z: 40 } },
-    { from: { x: -10, z: 33 }, to: { x: -48, z: 37 }, hole: { x: -32, z: 37 } },
+    { from: { x: -10, z: 40 }, to: { x: -46, z: 44 }, hole: { x: -31, z: 43 } },
     { from: { x: -10, z: -36 }, to: { x: -45, z: -41 }, hole: { x: -31, z: -40 } },
   ],
   avenue: { from: { x: 40, z: 58 }, to: { x: -20, z: 66 }, spacing: 4, offset: 2.6 },

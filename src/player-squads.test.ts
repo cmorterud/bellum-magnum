@@ -26,7 +26,7 @@ it("deploys a dead player beside a quiet squadmate, and at the rear when the mat
   expect(enemy.team).not.toBe(me.team);
   // The squadmate has gone well forward of the spawn, every enemy far away: he is quiet.
   const ahead = g.map.spawn[enemy.team];
-  const k = 60 / Math.hypot(ahead.x - mate.x, ahead.z - mate.z);
+  const k = 50 / Math.hypot(ahead.x - mate.x, ahead.z - mate.z);
   mate.x += (ahead.x - mate.x) * k;
   mate.z += (ahead.z - mate.z) * k;
   mate.lastHit = null;
