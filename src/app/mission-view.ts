@@ -7,7 +7,7 @@ import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-marker
 import { canStandAgain, goalInReach, players } from "../missions/crew";
 import { missionRules } from "../missions/director";
 import { clockText, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
-import { balloonsUp, wagonsLeft } from "../missions/dawn-patrol";
+import { balloonsUp, wagonsLeft } from "../missions/dawn/state";
 import type { MissionGoal } from "../missions/types";
 import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
@@ -200,6 +200,11 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       plugged: { text: "LEAK FIXED", good: true },
       lost: { text: "YOUR PLANE IS GOING DOWN", good: false },
       seats: { text: g.mission?.air?.pilot === g.localPlayerId ? "YOU FLY" : "YOU'RE ON THE REAR GUN", good: true },
+      free: { text: "YOU HAVE THE CONTROLS · GO FOR THE BALLOONS", good: true },
+      hunted: { text: "ENEMY BEHIND OUR PLANE · HELP HIM", good: false },
+      saved: { text: "YOU SAVED A FRIEND", good: true },
+      mateDown: { text: `WE LOST A PLANE · ${n} OF OURS LEFT`, good: false },
+      winch: { text: "WINCH SMASHED · THAT BALLOON STAYS UP", good: true },
       back: { text: n ? `NEW PLANE · ${n} LEFT` : "NEW PLANE · YOUR LAST ONE", good: false },
     };
     return lines[e.news];

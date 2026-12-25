@@ -9,7 +9,11 @@ import { aboard, gunnerEye, ringMuzzle } from "../flight/ring-gun";
 import { flandersSkyMap } from "../flight-map";
 import type { Difficulty } from "../sim-types";
 import { Game } from "../simulation";
-import { bombFall, crewBySelf, lead, patrolRules } from "./dawn-patrol";
+import { crewBySelf } from "./dawn/by-self";
+import { shaken } from "./dawn/foes";
+import { lead } from "./dawn/planes";
+import { patrolRules } from "./dawn/rules";
+import { bombFall } from "./dawn/targets";
 import "./all";
 import { missionMap } from "./scripts";
 
@@ -225,6 +229,7 @@ describe("the enemy in the air", () => {
     while (g.tick < 700) g.step(byItself(g, 0));
     const m = g.mission!;
     m.stage = "home";
+    seatsOf(g).rails = false;
     m.tally.speed90 = 45;
     // Straight and flat out, with the red triplane a long way behind.
     const she = own(g),
@@ -240,5 +245,102 @@ describe("the enemy in the air", () => {
       nearest = Math.min(nearest, Math.hypot(foe.x - me.x, foe.y - me.y, foe.z - me.z));
     }
     expect(nearest).toBeLessThan(140);
+  });
+});
+
+describe("the squadron", () => {
+  const friends = (g: Game) => g.mission!.planes!.filter((p) => p.side === "friends" && p.down === undefined);
+  const till = (g: Game, stage: string, c?: () => Command) => {
+    while (g.mission!.stage !== stage && g.tick < 4000) g.step(c?.() ?? byItself(g, 0));
+    expect(g.mission!.stage).toBe(stage);
+  };
+  it("takes off six together, keeps the players in their place and lets them go past the lines", () => {
+    const g = patrol();
+    // He looks all over the place and holds one key: she keeps with the rest, and moves aside a little.
+    let strays = 0;
+    till(g, "balloons", () => {
+      const yaw = own(g).yaw + Math.sin(g.tick / 40) * 2;
+      if (seatsOf(g).rails && g.tick > 700) {
+        const by = friends(g)[0];
+        strays = Math.max(strays, Math.hypot(own(g).x - by.x, own(g).z - by.z));
+      }
+      return { ...idle(), yaw, x: Math.cos(yaw), z: Math.sin(yaw) };
+    });
+    expect(strays).toBeLessThan(75);
+    expect(own(g).x).toBeGreaterThan(200);
+    expect(own(g).y).toBeGreaterThan(200);
+    expect(seatsOf(g).rails).toBe(false);
+    expect(friends(g).length).toBeGreaterThanOrEqual(4);
+  });
+  it("never lets the players be shot down before they have the stick", () => {
+    const g = patrol([0], "veteran");
+    till(g, "cross");
+    for (let i = 0; i < 300; i++) {
+      seatsOf(g).hp = Math.min(seatsOf(g).hp, patrolRules.scoutHp.regular);
+      g.step({ ...byItself(g, 0), fire: false });
+    }
+    expect(seatsOf(g).hp).toBeGreaterThan(30);
+  });
+  // An enemy behind one of ours, close, with the rest of the sky empty.
+  const chase = () => {
+    const g = patrol([0], "regular");
+    till(g, "balloons");
+    const m = g.mission!,
+      friend = friends(g)[1];
+    m.planes = m.planes!.filter((p) => p.side !== "theirs" && (p.side !== "friends" || p === friend));
+    m.planes.push({ ...structuredClone(friend), id: 90, side: "theirs", kind: "albatros", hp: 60, x: friend.x - 90, prey: friend.id });
+    m.tally.speed90 = 45;
+    return { g, m, friend, foe: m.planes.at(-1)! };
+  };
+  it("loses a man nobody helps", () => {
+    const { g, friend, foe } = chase();
+    for (let i = 0; i < 60 * 30 && friend.down === undefined; i++) {
+      foe.hp = 60;
+      Object.assign(seatsOf(g), { hp: 100 });
+      // The rear gunner looks the other way.
+      g.players[g.mission!.partner!].ammo = 0;
+      g.players[g.mission!.partner!].reserve = 0;
+      g.step({ ...idle(), yaw: own(g).yaw });
+    }
+    expect(friend.down).toBeDefined();
+    expect(friends(g)).toHaveLength(0);
+  });
+  it("counts him saved when the players' rounds drive the enemy off", () => {
+    const { g, m, friend, foe } = chase();
+    for (let i = 0; i < 40 * 30 && foe.onTail === undefined; i++) g.step({ ...idle(), yaw: own(g).yaw });
+    foe.hp = 20;
+    foe.onTail ??= g.tick;
+    m.tally.saved = 0;
+    shaken(g, m, foe);
+    expect(m.tally.saved).toBe(1);
+    expect(foe.prey).toBeUndefined();
+    expect(friend.down).toBeUndefined();
+  });
+  it("lets the gunner point out a plane to the pilot", () => {
+    const g = patrol([0, 1]);
+    const step = (c: Partial<Command> = {}) =>
+      g.stepPlayers(
+        new Map([
+          [0, byItself(g, 0)],
+          [1, { ...idle(), ...c }],
+        ]),
+      );
+    while (!g.mission!.planes!.some((p) => p.side === "theirs")) step();
+    const foe = g.mission!.planes!.find((p) => p.side === "theirs")!;
+    step({ ...toward(own(g), foe), order: true });
+    expect(seatsOf(g).mark?.id).toBe(foe.id);
+    g.mission!.planes = g.mission!.planes!.filter((p) => p.side !== "theirs");
+    step();
+    expect(seatsOf(g).mark).toBeUndefined();
+  });
+  it("leaves a balloon up once her winch is smashed", () => {
+    const g = patrol();
+    till(g, "balloons");
+    const a = seatsOf(g);
+    a.balloons[1].hp -= 1;
+    a.falling.push({ id: 99, x: 720, y: 60, z: -90, vx: 0, vy: 0, vz: 0 });
+    for (let i = 0; i < 200; i++) g.step({ ...idle(), yaw: own(g).yaw });
+    expect(a.winches[1]).toBe(0);
+    expect(a.balloons[1].y - a.balloons[0].y).toBeGreaterThan(3);
   });
 });
