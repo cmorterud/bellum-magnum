@@ -52,9 +52,10 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
   "dawn-patrol": {
     name: "Dawn Patrol",
     line: "One flies, one shoots. Burn 3 balloons and bomb a train.",
-    intention: "Take off and shoot down 3 enemy balloons. Then bomb the train. Then fly home and land.",
+    intention:
+      "Take off with the squadron and cross the front together. Then shoot down 3 enemy balloons, bomb the train, fly home and land.",
     method:
-      "The plane goes where the pilot looks. W is faster, S is slower. The gunner shoots enemy planes, drops the bombs and fixes fuel leaks. Aim ahead of a moving plane. Alone, a bot takes the other seat. Press 1 to fly or 2 for the rear gun.",
+      "The plane goes where the pilot looks. W is faster, S is slower. The gunner shoots enemy planes, drops the bombs and fixes fuel leaks. Aim ahead of a moving plane. If an enemy is behind one of our planes, help him. The gunner can press 4 to mark a plane for the pilot. Alone, a bot takes the other seat. Press 1 to fly or 2 for the rear gun.",
     veteran: "On Hard there are more enemy fighters, and only one spare plane.",
     players: "1 or 2 players",
     won: "The balloons were not up again for a week.",

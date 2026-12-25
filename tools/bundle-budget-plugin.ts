@@ -25,9 +25,9 @@ export const bundleBudgets = {
   bootKb: 83,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
-   * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's,
-   * and from 2140 for its electric light, which the sentries' sight and the page both go by. */
-  battleKb: 2142,
+   * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from
+   * 2140 when the Dawn Patrol's country, machines and dials moved out of every battle (src/flight/kit.ts). */
+  battleKb: 2122,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -37,18 +37,18 @@ export const bundleBudgets = {
    * up on a player's whistle (src/muster.ts), on both sides, 4 KB in all. Up from 1259 for
    * the defenders' line and the attack's big push (src/ai/stand.ts, src/ai/wave.ts), on both sides, 4 KB in all.
    * Up from 1263 for the cavalry charge at Beersheba: the horse's paces, his wounds and the ride's rules on both
-   * sides, 19 KB in all. Up from 1282 for the raid of Lights Out, 1 KB,
-   * and from 1284 for its electric light on both sides, 1 KB. */
-  ownCodeKb: 1286,
+   * sides, 19 KB in all. Up from 1282 for the raid of Lights Out, 1 KB. Down from 1284 with the Dawn
+   * Patrol's drawing fetched only with it. */
+  ownCodeKb: 1267,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
    * left an import cycle that had held the airship's layout in every battle, and from 170 for
    * St Eloi's own ground and layout, and from 175 for the streets of Mons, fetched with that map,
    * and from 181 for the cavalry charge: the horse, his gait and the town, fetched with its mission,
-   * and from 212 for the guards, the patrol and the flares of Lights Out, fetched with the missions,
-   * and from 215 for its dugout, generator and searchlight, fetched with that map. */
-  laterKb: 221,
+   * and from 212 for the guards, the patrol and the flares of Lights Out, fetched with the missions.
+   * From 215 when all that draws the Dawn Patrol moved here out of every battle, 35 KB, and its squadron joined it. */
+  laterKb: 268,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

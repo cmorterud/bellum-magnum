@@ -39,7 +39,7 @@ import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
-import { cavalryKit, fortKit, rideKit, raidKit } from "./map-models";
+import { cavalryKit, flightKit, fortKit, rideKit, raidKit } from "./map-models";
 import { yardKit } from "./yard-kits";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
@@ -60,7 +60,6 @@ import { onUnlessOff } from "../visual-switches";
 import { hillHeight, playArea, trenchGround, groundHeight, terrainPatchSize, type MapDefinition, type Box, swingClosed } from "../map";
 import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
-import { FlightView } from "../flight/view";
 import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig } from "./shared";
@@ -227,7 +226,7 @@ export function* buildMapSteps(self: Renderer): Work {
     yield "field dressing";
   }
   if (mapTraits(map).flight && self.app.graphicsDevice) {
-    self.flightView = new FlightView(self.app, self.mapRoot, self.quality, {
+    self.flightView = new (flightKit().FlightView)(self.app, self.mapRoot, self.quality, {
       top: color(self.look.sky.cloud),
       shade: color(self.look.sky.zenith).lerp(color(self.look.sky.zenith), color(self.look.sky.horizon), 0.55),
     });
