@@ -276,12 +276,13 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
   // Farm can go straight at it: with one ramp out each, and Borry Farm's
   // coming up against its pillbox, men walked four times the distance. The
   // trench's wall is broken down beside Borry Farm, and on the British side
-  // north of Beck House, and every shelter bay has a way out at the back.
+  // north of Beck House, and two shelter bays have a way out at the back. The
+  // third is where the raid at night digs its dugout (src/missions/raid-ground.ts).
   if (rear)
     ramps.push(
       { x: 69, z: 37.5, w: 6, d: 3, low: 0, high: bankHeight, direction: 1 },
       { x: 63, z: -56, w: 6, d: 4, low: 0, high: bankHeight, direction: -1 },
-      ...[-65, -25, 59].map((z) => ({ x: 82, z, w: 6, d: 3, low: 0, high: bankHeight, direction: 1 as const })),
+      ...[-65, 59].map((z) => ({ x: 82, z, w: 6, d: 3, low: 0, high: bankHeight, direction: 1 as const })),
     );
   // Alternate rear connections form short loops around retained earth islands.
   // Recessed bays sit behind the rear line, reached through a two-turn neck.
