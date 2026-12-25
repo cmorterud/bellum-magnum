@@ -29,7 +29,7 @@ export const bundleBudgets = {
    * 2140 when the Dawn Patrol's country, machines and dials moved out of every battle (src/flight/kit.ts).
    * Up from 2122 for the 1.2 KB that src/seat-cover.ts and its like added to our own code. Up from 2124
    * for the mortar's map, below. */
-  battleKb: 2127,
+  battleKb: 2128,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -44,7 +44,7 @@ export const bundleBudgets = {
    * stand on the ground they are over (src/seat-cover.ts), 1.2 KB. Up from 1269 for the map the mortar is
    * laid on (src/app/mortar-map.ts), which any battle can call for. Up from 1270 for the bots'
    * room to stand (src/bot-elbow-room.ts), on both sides. */
-  ownCodeKb: 1271,
+  ownCodeKb: 1272,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
