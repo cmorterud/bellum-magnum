@@ -25,6 +25,7 @@ import type { AiCommand, AiSoldier, AiSquad, AiWorld, Side } from "./world";
 import { dist, type Vec } from "../engine/vec";
 import type { IntentBoard } from "./commander";
 import { squadDrill } from "./section";
+import { seenByDefence } from "./storm";
 
 export const waveRules = {
   // The line forms this far from the flag: the first of these the flag can't see.
@@ -49,10 +50,33 @@ export const waveRules = {
   // The run lasts until he is this near the flag, or this long.
   close: 15,
   goTicks: 22 * 30,
+  // Every man of it is after the flag itself, not a post round it, for this long.
+  takeTicks: 45 * 30,
   // An enemy this near is fought, run or no run.
   fightWithin: 9,
   // Lines stay on the map by this much.
   margin: 6,
+  // One wave in `every` is a big push, the first of them the third: the side
+  // saves its men for a little longer and goes behind shells or smoke. It doesn't
+  // stop the attack for that: men already fighting near the flag stay there, the
+  // guns fire when they can, and with men on the flag it goes like any other
+  // wave. A push that pulled men back and kept the guns for itself stopped
+  // Germany's attack on Verdun while it gathered (2026-12-25).
+  big: {
+    every: 3,
+    share: 0.62,
+    waitTicks: 26 * 30,
+    few: 12,
+    // It waits for the guns if they are ready within this,
+    guns: 5 * 30,
+    // but never longer than this once the line is full.
+    prepTicks: 12 * 30,
+    // One man in this many throws smoke ahead as the line fills; it needs this long to spread.
+    smoke: 6,
+    smokeTicks: 4 * 30,
+    // It goes this long before the last of the shells, to be on the defenders as they get up.
+    lead: 2.5 * 30,
+  },
 };
 
 export interface Wave {
@@ -67,6 +91,8 @@ export interface Wave {
   held: Map<number, number>;
   // When the first man reached his place, -1 while nobody has.
   waiting: number;
+  // A big push: when its line was full, whether the side's shells have come, and who has thrown smoke.
+  big?: { full: number; shelled: boolean; smoked: Set<number> };
 }
 // A man who has gone over: with which wave's flag, when, and how far to the
 // side of the flag he runs, so the line stays a line.
@@ -97,7 +123,7 @@ function formLine(g: AiWorld, flag: number, men: AiSoldier[], sent: number): Wav
   });
   // Never behind the men it is for.
   const reach = waveRules.lineAt.filter((r) => r <= d + 6);
-  const hidden = reach.find((r) => [-12, 0, 12].filter((aside) => g.ai.inSight(at, point(r, aside))).length <= 1);
+  const hidden = reach.find((r) => [-12, 0, 12].filter((aside) => seenByDefence(g, at, point(r, aside))).length <= 1);
   const back = hidden ?? Math.min(waveRules.openLineAt, Math.max(waveRules.lineAt[0], d));
   const places: Vec[] = [];
   for (let rank = 0; rank < waveRules.ranks; rank++)
@@ -108,7 +134,17 @@ function formLine(g: AiWorld, flag: number, men: AiSoldier[], sent: number): Wav
       if (!g.ai.blocked(place.x, place.z, 0.6) && g.ai.reaches(men[0], [place]) !== false) places.push(place);
     }
   if (places.length < waveRules.few) return undefined;
-  return { flag, sent, line: point(back, 0), facing, places, held: new Map(), waiting: -1 };
+  const big = sent % waveRules.big.every === waveRules.big.every - 1;
+  return {
+    flag,
+    sent,
+    line: point(back, 0),
+    facing,
+    places,
+    held: new Map(),
+    waiting: -1,
+    ...(big ? { big: { full: -1, shelled: false, smoked: new Set<number>() } } : {}),
+  };
 }
 
 /** Called at the end of each plan of an attack that goes in waves; `main` is the main effort's flag, or -1. */
@@ -158,9 +194,40 @@ export function planWave(g: AiWorld, team: Side, board: IntentBoard, main: numbe
   if (ready.length && wave.waiting < 0) wave.waiting = g.tick;
   if (!ready.length) wave.waiting = -1;
   const living = squads.reduce((n, s) => n + s.members.filter((id) => fit(g.players[id])).length, 0);
-  const long = wave.waiting >= 0 && g.tick - wave.waiting >= waveRules.waitTicks;
-  if (ready.length < living * waveRules.share && !(long && ready.length >= waveRules.few)) return;
+  const big = flag.contested ? undefined : wave.big,
+    rule = big ? waveRules.big : waveRules;
+  const long = wave.waiting >= 0 && g.tick - wave.waiting >= rule.waitTicks;
+  if (ready.length < living * rule.share && !(long && ready.length >= rule.few)) return;
+  if (big && !prepared(g, team, big)) return;
   sendWave(g, team, waves, wave, ready);
+}
+
+// A big push goes in behind its shells, once they have stopped, or behind smoke when the guns can't be had.
+function prepared(g: AiWorld, team: Side, big: NonNullable<Wave["big"]>) {
+  if (big.full < 0) big.full = g.tick;
+  const shells = g.artillery.missions.filter((m) => m.team === team),
+    falling = shells.some((m) => m.endsAt > g.tick + waveRules.big.lead),
+    waited = g.tick - big.full;
+  if (shells.length) big.shelled = true;
+  if (waited >= waveRules.big.prepTicks) return true;
+  if (falling || waited < waveRules.big.smokeTicks) return false;
+  return big.shelled || g.artillery.readyAt[team] > big.full + waveRules.big.guns;
+}
+
+/** One man in a few of a big push throws smoke ahead of the line once it is full. True when this command is the throw. */
+export function waveSmoke(g: AiWorld, p: AiSoldier, c: AiCommand): boolean {
+  const wave = wavesOf(g, p)?.forming,
+    k = wave?.held.get(p.id);
+  if (!wave?.big || wave.big.full < 0 || k === undefined || k % waveRules.big.smoke !== 1 || wave.big.smoked.has(k)) return false;
+  if (!onPlace(wave, p) || !g.ai.smokeReady(p) || g.tick < p.nextGrenade || p.reloadAt || p.hop || p.fall || p.mantle) return false;
+  wave.big.smoked.add(k);
+  c.smoke = true;
+  c.grenade = c.fire = c.aim = false;
+  c.x = c.z = 0;
+  c.yaw = Math.atan2(wave.facing.x, -wave.facing.z);
+  c.pitch = 0.32;
+  p.mode = "Screening the wave";
+  return true;
 }
 
 function sendWave(g: AiWorld, team: Side, waves: Waves, wave: Wave, ready: AiSoldier[]) {
@@ -185,6 +252,7 @@ function sendWave(g: AiWorld, team: Side, waves: Waves, wave: Wave, ready: AiSol
     team,
     flag: wave.flag,
     men: near.map((p) => p.id),
+    ...(wave.big ? { big: true as const } : {}),
     at: blowers.map((p) => ({ x: p.x, y: p.y + 1.6, z: p.z })),
   });
 }
@@ -226,6 +294,12 @@ export function waitInLine(g: AiWorld, p: AiSoldier, c: AiCommand) {
 export function goingOver(g: AiWorld, p: AiSoldier): boolean {
   const gone = wavesOf(g, p)?.gone.get(p.id);
   return !!gone && g.tick - gone.at < waveRules.goTicks && dist(p, g.sectors[gone.flag]) > waveRules.close;
+}
+
+/** Whether he came over with a wave to take this flag, and is to go right onto it. */
+export function cameToTake(g: AiWorld, p: AiSoldier): boolean {
+  const gone = wavesOf(g, p)?.gone.get(p.id);
+  return !!gone && gone.flag === p.objective && g.tick - gone.at < waveRules.takeTicks;
 }
 
 /** Where he runs to: the flag, as far to its side as he stood in the line, drawing in as he nears it. */

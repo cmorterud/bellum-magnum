@@ -92,3 +92,30 @@ test("only an attack whose plan asks for waves goes in them", () => {
   planWave({ ...g, map: { ...g.map, offensive: undefined } } as never, team, board, board.main, squads);
   expect(board.waves).toBeUndefined();
 });
+
+test("every third wave is a big push: it waits for more men, and goes behind shells or smoke", () => {
+  const { g, team, plan } = attack();
+  plan();
+  const side = g.picture!.sides[team]!.board!;
+  side.waves!.forming = undefined;
+  side.waves!.sent = waveRules.big.every - 1;
+  const wave = plan().waves!.forming!;
+  expect(wave.big).toBeDefined();
+  const ids = [...wave.held.keys()];
+  // Enough for an ordinary wave is not enough for this one.
+  lineUp(g, ids.slice(0, Math.ceil(40 * waveRules.share) + 1));
+  expect(plan().waves!.sent).toBe(waveRules.big.every - 1);
+  lineUp(g, ids);
+  g.artillery.readyAt[team] = g.tick + 60 * 30;
+  plan();
+  // The line is full: first the smoke has to spread.
+  expect(wave.big!.full).toBe(g.tick);
+  expect(side.waves!.sent).toBe(waveRules.big.every - 1);
+  g.tick += waveRules.big.smokeTicks;
+  g.events.length = 0;
+  plan();
+  expect(side.waves!.sent).toBe(waveRules.big.every);
+  const whistle = g.events.find((e) => e.type === "wave")!;
+  expect(whistle).toMatchObject({ big: true });
+  expect((whistle as { men: number[] }).men.length).toBeGreaterThanOrEqual(25);
+});
