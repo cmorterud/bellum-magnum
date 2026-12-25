@@ -23,6 +23,7 @@ export interface GuideMode {
 export function modeLabel(field: MapDefinition, id: string, map: MapDefinition): string {
   if (mapTraits(field).practice) return "Training exercises";
   if (id === "domination") return "Domination";
+  if (id === "orders") return "Changing Orders";
   if (id === "hold") return "Hold the Line";
   if (id === "ctf") return "Capture the flag";
   if (map.offensive) return "Attack and defend";

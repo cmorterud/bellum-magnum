@@ -78,6 +78,7 @@ import { type GasOverlay, type GasScreen, gasNotice, gasStatus } from "../gas-ui
 import { flagStatus, laneDeploy } from "../offensive";
 import { bearingTo, clearOfOthers, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
+import { ordersFlagNote, ordersPrompt } from "../orders-hud";
 import { type ReinforcementNotices, outOfReinforcements, reinforcementTally } from "../reinforcement-hud";
 import type { Spectator } from "../spectate";
 import { shownName } from "../soldier-names";
@@ -94,7 +95,7 @@ export function matchFigures(g: Game): { ours: number; theirs: number; clock: st
     t = Math.ceil((g.duration - g.tick) / 30);
   const clock = g.mission
     ? missionClock(g)
-    : g.offensive
+    : g.offensive || g.orders
       ? offensiveClock(g)
       : `${Math.floor(t / 60)
           .toString()
@@ -361,7 +362,7 @@ export function hud(host: HudHost, now: number) {
     ? missionStrip(host.game)
     : host.game.ctf
       ? ctfStrip(host.game)
-      : host.game.offensive
+      : host.game.offensive || host.game.orders
         ? offensiveStrip(host.game)
         : host.game.scoring === "eliminations"
           ? '<span class="sector">MOST KILLS WINS</span>'
@@ -612,6 +613,8 @@ export function hud(host: HudHost, now: number) {
       ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.grenade), keyLabel(host.settings.bindings.mantle))
       : "";
   if (mission) staged.capture = mission;
+  const bomb = ordersPrompt(host.game, p, useKey);
+  if (bomb) staged.capture = bomb;
   staged.health += dressingHint(host.game, p, useKey);
   if (host.game.mission?.ride) {
     const key = (action: ControlAction) => keyLabel(host.settings.bindings[action]);
@@ -734,6 +737,8 @@ function oldReport(g: Game, s: Sector) {
 
 // What to do on the flag he stands on.
 function flagPrompt(g: Game, p: Soldier, s: Sector) {
+  const order = ordersFlagNote(g, p, s.id);
+  if (order) return order;
   const shut = offensiveFlagNote(g, s);
   if (shut) return `FLAG ${s.id} · ${shut}`;
   if (s.contested) return "ENEMY ON THE FLAG · CLEAR THEM OUT";

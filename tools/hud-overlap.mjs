@@ -117,6 +117,14 @@ const stages = {
     run: `kill(3); callout(); p.protectedUntil = 0; r.kill(p.id, { x: p.x + 40, y: p.y + 2, z: p.z }, "bullet", foe.id, 1000); r.advance(120);
       r.tell({ type: "offensive", phase: "taken", taken: 1, next: 0, flags: ["G"], lane: { name: "North", opens: "D" }, added: { seconds: 90, reinforcements: 40 } }); assist(); r.advance(1);`,
   },
+  // Changing Orders at the gun: the longest strip, the bomb's banner and its prompt.
+  orders: {
+    query: "map=spring-offensive&mode=orders&teamSize=8",
+    run: `kill(3); valour(); assist(); callout();
+      g.orders.opensAt = g.tick; g.orders.deadline = g.tick; g.orders.held.blue = 9; r.advance(3); g.orders.opensAt = g.tick; r.advance(2);
+      const s = g.sectors[g.orders.flag]; Object.assign(p, { x: s.x, z: s.z }); r.advance(2);
+      Object.assign(p, { x: s.x, z: s.z }); r.tell({ type: "orders", phase: "laid", actor: p.id, team: p.team, flag: s.id }); r.advance(1);`,
+  },
   gas: {
     query: "map=trenches&mode=domination&teamSize=8",
     run: `drop(); kill(2); valour(); callout(); r.tell({ type: "respawn", actor: p.id });

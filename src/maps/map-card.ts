@@ -20,7 +20,7 @@ export interface FrontPin {
 }
 
 /** The modes a battlefield can offer, as src/site/catalogue.ts words them. */
-export type CardMode = "attack" | "hold" | "domination" | "ctf" | "mission";
+export type CardMode = "attack" | "hold" | "domination" | "orders" | "ctf" | "mission";
 
 export interface MapCard {
   id: string;
@@ -34,6 +34,8 @@ export interface MapCard {
   size: number;
   /** Soldiers a side in the modes after its own, where they differ. */
   otherSize?: number;
+  /** Soldiers a side in Changing Orders, where it is laid out. */
+  ordersSize?: number;
   sizes?: readonly number[];
   /** Its own mode first, then the others it is laid out for. */
   modes: readonly CardMode[];
