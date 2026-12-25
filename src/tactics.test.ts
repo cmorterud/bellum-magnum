@@ -295,6 +295,19 @@ describe("covered squad advances", () => {
     advanceAssaults(g);
     return { g, m: g.assaults.missions[0] };
   }
+  it("lets a man go who gets nowhere against a wall, and keeps the ones still running", () => {
+    const { g, m } = formedSquad();
+    const [stuck, runner] = m.members.map((id) => g.players[id]);
+    for (let i = 0; i < 150; i++) {
+      g.tick++;
+      stuck.mode = runner.mode = "Advancing with squad";
+      stuck.x += i % 2 ? 0.5 : -0.5;
+      runner.x += 0.1;
+      advanceAssaults(g);
+    }
+    expect(stuck.assaultId).toBeNull();
+    expect(runner.assaultId).toBe(m.id);
+  });
   it("leaves a man at a gun or lying wounded out of it", () => {
     const { m: first } = formedSquad();
     const [gunner, wounded] = first.members;

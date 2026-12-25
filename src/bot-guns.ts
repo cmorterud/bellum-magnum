@@ -24,8 +24,10 @@ import type { Squad } from "./squads";
 
 export const botGunRules = {
   // A bunch worth the strike: this many enemies on their feet within `within`.
+  // Up from 10 m since men keep room between them (src/bot-elbow-room.ts): at 10
+  // the guns were called in 4 Ypres battles of 16, at 11 in 14, and in 12 before.
   bunch: 5,
-  within: 10,
+  within: 11,
   // Nearer than this a caller is fighting, not spotting.
   minRange: 35,
 };
