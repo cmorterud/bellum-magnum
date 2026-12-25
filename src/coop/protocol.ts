@@ -135,9 +135,11 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // mission events "stir" and "calm".
 // 93: the Dawn Patrol's squadron (src/missions/dawn/squadron.ts): Plane.side "friends", .prey and .onTail,
 // AirState.rails, .drift, .winches and .mark, and more "air" and "burst" events.
-// 94: Burn the Airship's fire and jump (src/missions/airship-fire.ts): her walkway that falls
+// 94: with one lane left the defence comes back along its whole line (lanesInUse), and
+// Germany's men and time on Mons.
+// 95: Burn the Airship's fire and jump (src/missions/airship-fire.ts): her walkway that falls
 // in, its numbers in MissionState.tally, and the cord a falling man pulls.
-export const coopProtocol = 94;
+export const coopProtocol = 95;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
