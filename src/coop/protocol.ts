@@ -147,7 +147,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // wheel, their numbers in MissionState.tally and MissionGoal.wait.
 // 102: the ride in to the airship (src/missions/airship-ride.ts): its clock and who has jumped, in MissionState.tally.
 // 103: Gallipoli's defenders take a full line, and waves go in under their own shells (src/ai/wave.ts).
-export const coopProtocol = 103;
+// 104: ways up out of the German support trench at Ypres, and its Germans hold a line (src/trench-map.ts).
+export const coopProtocol = 104;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
