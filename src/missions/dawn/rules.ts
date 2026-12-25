@@ -96,6 +96,21 @@ export const patrolRules = {
   mended: 75,
   fuelSeconds: { recruit: 900, regular: 780, veteran: 690 },
   swapTicks: 4 * 30,
+  // The engine catches fire on the way home: where, and how long after the dogfight at the soonest; what is left
+  // of her then at the least; seconds to climb out to it and to beat it down with her held straight; what it
+  // costs her a second; and how hard she may turn before he can only hold on, radians a second.
+  fire: {
+    where: 60,
+    after: 16 * 30,
+    least: 55,
+    climbs: 1.6,
+    beats: 8,
+    burns: { recruit: 0.9, regular: 1.5, veteran: 2.2 },
+    holdsOn: 0.32,
+    // The engine runs on for a bit, and gives out once she can glide home: metres forward to one down.
+    coughs: 75,
+    glides: 3.8,
+  },
   // How long an enemy the gunner has pointed out stays marked.
   marked: 14 * 30,
 };
@@ -117,6 +132,9 @@ export const slots: Record<number, { right: number; up: number; back: number }> 
   5: { right: -52, up: 8, back: 52 },
   6: { right: 6, up: 12, back: 74 },
 };
+/** The last sight of the flight: when the picture changes, when the first of them touches down and the others after
+ * him (seconds), how fast they come in and how long they roll, and where, metres from the players' machine. */
+export const homecoming = { cut: 1.6, first: 3.6, apart: 1.5, speed: 27, rolls: 7, touch: 45, lane: 27, wide: 13, curtain: 13 };
 /** Off the grass and over the lines the squadron keeps together: the pilot can move about in his place, and no more. */
 export const rails = {
   // Seconds from the start: the propeller is swung, the leader's green light, and he rolls. The rest follow him this far apart.

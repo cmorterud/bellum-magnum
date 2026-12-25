@@ -50,8 +50,9 @@ export const bundleBudgets = {
    * From 215 when all that draws the Dawn Patrol moved here out of every battle, 35 KB, and its squadron joined it.
    * Up from 268 for the riders and horses in full detail and the Dawn Patrol's railway, tunnel and gun wagon.
    * Up from 272 for the raid's dugout, generator and searchlight, 6 KB,
-   * and from 279 for the airship burning and breaking up: its rules, wreck and roar, fetched with that map. */
-  laterKb: 289,
+   * and from 279 for the airship burning and breaking up: its rules, wreck and roar, fetched with that map.
+   * Up from 289 for the Dawn Patrol's engine fire, ground crew and weather, 4 KB. */
+  laterKb: 293,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

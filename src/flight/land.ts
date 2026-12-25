@@ -11,10 +11,14 @@ export const airspace = { x: 2050, z: 1500, ceiling: 620 };
 export const aerodrome = { x: -1330, z: 60, y: 9, radius: 300, start: { x: -1450, z: 60, yaw: Math.PI / 2 } };
 /** The railhead: sheds and sidings beside the line the ammunition trains run on. */
 export const railhead = { x: 1290, z: -190, y: 12, radius: 260 };
+/** Where the balloons can stand; a flight has one of each pair up. */
 export const balloonSites = [
   { x: 560, z: 520 },
+  { x: 640, z: 240 },
   { x: 720, z: -90 },
+  { x: 880, z: -170 },
   { x: 540, z: -680 },
+  { x: 660, z: -420 },
 ] as const;
 export const villages = [
   { x: -900, z: 520, size: 26, ruin: 0 },
@@ -143,18 +147,23 @@ const comesTo = (z: number) => railway.find((q) => q.z <= z)!.s;
 /** Where a train is when it is first seen, and the mouth of the tunnel. */
 export const trainFrom = comesTo(1010),
   tunnelAt = comesTo(-948);
-/** Machine guns that shoot at anything low, and the anti-aircraft guns behind the front ("Archie"). */
-export const airGuns = [
-  { x: 520, z: 460 },
-  { x: 620, z: 580 },
-  { x: 690, z: -40 },
-  { x: 770, z: -150 },
-  { x: 500, z: -620 },
-  { x: 610, z: -730 },
+/** Machine guns that shoot at anything low: two by each balloon, manned while it is up there, and two at the railhead. */
+export const airGuns: readonly { x: number; z: number; site?: number }[] = [
+  { x: 520, z: 460, site: 0 },
+  { x: 620, z: 580, site: 0 },
+  { x: 610, z: 180, site: 1 },
+  { x: 710, z: 290, site: 1 },
+  { x: 690, z: -40, site: 2 },
+  { x: 770, z: -150, site: 2 },
+  { x: 850, z: -110, site: 3 },
+  { x: 940, z: -220, site: 3 },
+  { x: 500, z: -620, site: 4 },
+  { x: 610, z: -730, site: 4 },
+  { x: 620, z: -360, site: 5 },
+  { x: 720, z: -470, site: 5 },
   { x: 1240, z: -270 },
   { x: 1345, z: -110 },
-] as const;
-
+];
 /** Repeatable noise for laying things out: a number in [0, 1) for a place in a list. */
 export function scatter(seed: number) {
   let s = seed >>> 0;

@@ -20,11 +20,11 @@ export function callScouts(
   n: number,
   kind: "albatros" | "triplane" = "albatros",
   after: (number | undefined)[] = [],
-  from = { back: 520, up: 90 },
+  from: { back: number; up: number; side?: number } = { back: 520, up: 90 },
 ) {
   for (let i = 0; i < n; i++) {
     const id = ++m.tally.planes,
-      off = own.yaw + Math.PI * (0.75 + 0.5 * (n > 1 ? i / (n - 1) : 0.5));
+      off = own.yaw + (from.side ?? 0) + Math.PI * (0.75 + 0.5 * (n > 1 ? i / (n - 1) : 0.5));
     const at = {
       x: own.x + Math.sin(off) * from.back,
       z: own.z - Math.cos(off) * from.back,

@@ -7,6 +7,8 @@ import { Shape, tint, type P3, type Tint } from "./shape";
 export const brisfit = {
   pilotEye: { x: 0, y: 0.96, z: 0.5 },
   gunnerEye: { x: 0, y: 1.32, z: 1.62 },
+  // On the lower wing beside the engine, where he can reach a fire: his feet.
+  wing: { x: 1.05, y: -0.62, z: -1.25 },
   ring: { x: 0, y: 0.66, z: 1.62 },
   prop: { x: 0, y: 0.02, z: -3.28 },
   rudder: { x: 0, y: 0.35, z: 4.28 },

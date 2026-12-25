@@ -91,7 +91,7 @@ function hitWinch(g: Game, a: AirState, i: number, amount: number) {
   a.winches[i] = Math.max(0, a.winches[i] - amount);
   if (a.winches[i] > 0) return;
   burst(g, "crash", { ...balloonSites[i], y: landHeight(balloonSites[i].x, balloonSites[i].z) });
-  if (a.balloons[i].burnt === undefined) news(g, "winch");
+  if (a.balloons.some((b) => b.id === i && b.burnt === undefined)) news(g, "winch");
 }
 function burnBalloon(g: Game, m: MissionState, q: AirState["balloons"][number]) {
   q.hp = 0;

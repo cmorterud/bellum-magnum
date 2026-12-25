@@ -142,7 +142,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 97: Lights Out's dugout, generator and searchlight: the ground, MissionState.asleep and .lanterns.
 // 98: Burn the Airship's fire and jump (src/missions/airship-fire.ts): her walkway that falls
 // in, its numbers in MissionState.tally, and the cord a falling man pulls.
-export const coopProtocol = 98;
+// 99: the Dawn Patrol's engine fire and the glide home: AirState.fire, .engine, .landed and .sky, balloons by their place, and "air" events.
+export const coopProtocol = 99;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

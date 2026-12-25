@@ -9,6 +9,7 @@ import { handling, toward, type Flying } from "../../flight/model";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
 import type { AirState, MissionState, Plane } from "../types";
+import { comeHome } from "./fire";
 import { hunt } from "./foes";
 import { advance, apart, burst, falls, flat, flying, mate, newPlane, news } from "./planes";
 import { foes, mates } from "./state";
@@ -148,6 +149,7 @@ export function flySquadron(g: Game, m: MissionState, own: Plane) {
     a = m.air!,
     wanted = foes(m),
     met = new Set<Plane>();
+  if (m.result === "won" && a.landed && comeHome(g, m, own)) return;
   let helpers = onDifficulty(g, R.helps);
   for (const p of m.planes!.filter((q) => q.side === "friends")) {
     if (p.down !== undefined) {

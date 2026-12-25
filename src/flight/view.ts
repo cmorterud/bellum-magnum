@@ -6,7 +6,7 @@ import * as pc from "playcanvas";
 import type { BattleFxCore as BattleFx } from "../battle-fx";
 import { FxQuads } from "../engine/render/fx-quads";
 import type { V3 } from "../engine/vec";
-import { patrolRules, rails } from "../missions/dawn/rules";
+import { homecoming, patrolRules, rails } from "../missions/dawn/rules";
 import { carAt } from "../missions/dawn/state";
 import { patrolSeconds } from "../missions/dawn/squadron";
 import type { AirState, MissionState, Plane } from "../missions/types";
@@ -33,10 +33,10 @@ import {
 } from "./aircraft";
 import { aerodrome, frontAt, landHeight, landSize, scatter, villages } from "./land";
 import { grainPixels, paintLand } from "./land-picture";
-import { gunnerEye, ringGunRules } from "./ring-gun";
+import { gunnerEye, ringGunRules, wingEye } from "./ring-gun";
 import { bomb, gunWagon, scenery, wagon } from "./scenery";
 import { Shape, tint } from "./shape";
-import { SquadronView } from "./squadron-view";
+import { mechanic, SquadronView } from "./squadron-view";
 
 const deg = 180 / Math.PI;
 type Machine = { root: pc.Entity; prop: pc.Entity; blur: pc.Entity; rudder?: pc.Entity; elevator?: pc.Entity; seen: number };
@@ -312,18 +312,32 @@ export class FlightView {
       yield "land";
     }
   }
-  private buildClouds() {
-    const r = scatter(88);
+  private sky?: AirState["sky"];
+  /** This flight's morning: clear and far, broken cloud, or low cloud with the far country gone in haze. */
+  private setWeather(sky: AirState["sky"]) {
+    this.sky = sky;
+    const { fog } = this.app.scene;
+    this.clear ??= { start: fog.start, end: fog.end };
+    fog.start = this.clear.start * [1.35, 1, 0.6][sky];
+    fog.end = this.clear.end * [1.1, 1, 0.68][sky];
+    const front = this.clouds.filter((c) => c.smoke),
+      r = scatter(88 + sky * 7);
+    this.clouds.length = 0;
     // Heaps of morning cloud to dodge among, over the lines and the way there.
-    for (let i = 0; i < 46; i++)
+    for (let i = 0; i < [18, 46, 54][sky]; i++)
       this.clouds.push({
         x: (r() - 0.5) * 5600,
-        y: 390 + r() * 270,
+        y: [520, 390, 330][sky] + r() * [160, 270, 190][sky],
         z: (r() - 0.5) * 4200,
-        size: 70 + r() * 110,
+        size: (70 + r() * 110) * [0.8, 1, 1.15][sky],
         seed: 1 + i * 31,
         d: 0,
       });
+    this.clouds.push(...front);
+  }
+  private clear?: { start: number; end: number };
+  private buildClouds() {
+    const r = scatter(88);
     // The front smokes.
     for (let i = 0; i < 9; i++) {
       const z = (i / 8 - 0.5) * 3300;
@@ -510,9 +524,20 @@ export class FlightView {
     if (!own || !a) return false;
     const pose = poseAt(own, tick),
       flies = id === a.pilot,
-      seat = flies ? brisfit.pilotEye : gunnerEye(pose, look);
+      seat = flies ? brisfit.pilotEye : a.fire?.out ? wingEye(a.fire.out) : gunnerEye(pose, look),
+      since = (tick - m.since) / 30;
     attitude(pose, this.turn);
     const s = this.sway;
+    // The last of it is seen from the grass beside her: the rest of them coming in.
+    this.watching = m.result === "won" && a.landed !== undefined && since >= homecoming.cut;
+    if (this.watching) {
+      const k = Math.min(1, (since - homecoming.cut) / 9),
+        side = own.z > aerodrome.z ? -1 : 1;
+      this.eye.set(own.x - 14, landHeight(own.x, own.z) + 2.1, own.z - side * 5);
+      camera.setPosition(this.eye);
+      camera.lookAt(own.x + 75 - 55 * k, this.eye.y + 15 - 9 * k, own.z + side * 42);
+      return true;
+    }
     if (this.chase && flies) {
       const n = { x: Math.sin(look.yaw) * Math.cos(look.pitch), y: Math.sin(look.pitch), z: -Math.cos(look.yaw) * Math.cos(look.pitch) };
       this.eye.set(pose.x - n.x * 15, pose.y - n.y * 15 + 3.4, pose.z - n.z * 15);
@@ -566,6 +591,7 @@ export class FlightView {
     const { mission: m, core, tick, dt } = o,
       a = m?.air,
       seconds = tick / 30;
+    if (m && a && a.sky !== this.sky) this.setWeather(a.sky);
     this.drawClouds(o.camera, seconds);
     this.drawFront(core, o.camera.getPosition(), dt);
     const own = m?.planes?.find((p) => p.side === "ours"),
@@ -643,12 +669,16 @@ export class FlightView {
     q.root.setPosition(pose.x, pose.y, pose.z);
     q.root.setRotation(attitude(pose, this.turn));
     const swung = own && m.stage === "takeoff" ? patrolSeconds(m, tick) - rails.swing : 1,
-      engine = own ? (a.hp <= 0 || swung < 0 ? 0 : 0.25 + a.throttle * 0.75) : p.down !== undefined ? 0.15 : 1,
+      engine = own ? (a.hp <= 0 || swung < 0 || a.engine === "dead" ? 0 : 0.25 + a.throttle * 0.75) : p.down !== undefined ? 0.15 : 1,
       fast = engine > 0.3;
     q.blur.enabled = fast;
     q.prop.enabled = !fast;
     // Still, till the mechanic pulls it over.
-    q.prop.setLocalEulerAngles(0, 0, swung < 0 ? 70 + Math.max(0, swung + 0.5) * 500 : (seconds * 700 * Math.max(0.2, engine)) % 360);
+    q.prop.setLocalEulerAngles(
+      0,
+      0,
+      own && a.engine === "dead" ? 25 : swung < 0 ? 70 + Math.max(0, swung + 0.5) * 500 : (seconds * 700 * Math.max(0.2, engine)) % 360,
+    );
     const v = { x: p.vx * 30, y: p.vy * 30, z: p.vz * 30 },
       tail = this.turn.transformVector(new pc.Vec3(0, 0.2, 1));
     if (p.down !== undefined && !own) {
@@ -663,12 +693,13 @@ export class FlightView {
     if (a.hp < 45) this.trail(o.core, pose, tail, v, 0.2, a.hp < 25, dt, a.hp < 25 ? 0.05 : 0.1);
     if (a.hp <= 0) o.core.skyFire(8001, pose, 0.35, dt);
     const flies = o.local === a.pilot,
-      mans = o.local === a.gunner,
-      behind = this.chase && flies;
+      mans = o.local === a.gunner && !this.watching,
+      behind = (this.chase && flies) || this.watching;
     this.pilot.enabled = !flies || behind;
-    this.gunner.enabled = !mans;
+    this.gunner.enabled = (!mans || behind) && !a.fire?.out;
+    this.drawFire(a, o.core, v, mans, tick, dt);
     this.racks.forEach((e, i) => (e.enabled = i < a.bombs));
-    this.drawGun(o, pose, mans, tick, v);
+    this.drawGun(o, pose, mans && !a.fire?.out, tick, v);
     const vickers = tick - a.firedAt;
     this.noseFlash.enabled = vickers >= 0 && vickers < 1;
     if (this.noseFlash.enabled) this.noseFlash.setLocalEulerAngles(0, 0, (a.firedAt * 47) % 360);
@@ -683,6 +714,38 @@ export class FlightView {
     this.sway.x = (Math.sin(t * 47) * 0.6 + Math.sin(t * 31.3) * 0.4) * rough * 0.007 * (o.shake ? 1 : 0.2);
     this.sway.y = (Math.sin(t * 58 + 1) * 0.6 + Math.sin(t * 23.7) * 0.4) * rough * 0.011 * (o.shake ? 1 : 0.2);
   }
+  /** Flames out of the cowling, and the gunner on the wing with his extinguisher on them. */
+  private drawFire(a: AirState, core: BattleFx, v: V3, mans: boolean, tick: number, dt: number) {
+    const out = a.fire?.out ?? 0,
+      left = a.fire?.left ?? 0,
+      root = this.machines.get(1)!.root.getWorldTransform();
+    if (left > 0)
+      core.skyFire(8002, root.transformPoint(at1.set(0.1, 0.45, -2)), 0.25 + 0.75 * left, dt, 0.075, {
+        x: v.x * 0.93,
+        y: v.y * 0.93,
+        z: v.z * 0.93,
+      });
+    if (out > 0 && !this.climber) {
+      this.climber = this.place(
+        "man on the wing",
+        this.shape("man on the wing", () => mechanic("#4a3222", "#38261a")),
+        this.machines.get(1)!.root,
+      );
+    }
+    if (this.climber) this.climber.enabled = out > 0 && !mans;
+    if (!out) return;
+    const e = wingEye(out);
+    this.climber!.setLocalPosition(e.x, e.y - 1.5, e.z);
+    // Down on one knee to the wind, facing the engine.
+    this.climber!.setLocalEulerAngles(-12, 25 + Math.sin(tick / 7) * 4, 0);
+    this.spray -= dt;
+    if (out < 1 || left <= 0 || this.spray > 0) return;
+    this.spray = 0.05;
+    core.steam(root.transformPoint(at1.set(0.45, 0.45, -1.8 - Math.random() * 0.4)), this.burst0++, 2.2);
+  }
+  private climber?: pc.Entity;
+  private spray = 0;
+  private watching = false;
   /** Where the man on the gun looks, when he is somebody else. */
   gunnerLook?: { yaw: number; pitch: number };
   private firedAt = -100;

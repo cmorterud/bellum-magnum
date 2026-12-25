@@ -98,13 +98,21 @@ export interface AirState {
   train: number[];
   /** How far along the railway each is (src/flight/land.ts railAt), and how fast it goes, metres a second. */
   line: { at: number[]; speed: number[] };
-  /** What is left of the winch under each balloon. */
+  /** What is left of the winch at each place a balloon can stand, by its id. */
   winches: number[];
   /** Keeping their place in the squadron, and how far aside and above it the pilot has gone. */
   rails?: boolean;
   drift: { side: number; up: number };
   /** The enemy the gunner has pointed out to the pilot. */
   mark?: { id: number; at: number };
+  /** The engine is on fire: what is left to put out (nothing while he climbs back in), and how far the gunner has climbed out to it, 0 to 1 each. */
+  fire?: { left: number; out: number };
+  /** Afterwards it runs badly, and then not at all. */
+  engine?: "failing" | "dead";
+  /** The tick she came to the grass of home. */
+  landed?: number;
+  /** The weather of this flight: a clear morning, broken cloud, or low cloud and haze. */
+  sky: 0 | 1 | 2;
   /** Machine guns on the ground, by src/flight/land.ts airGuns. */
   guns: number[];
   /** Bombs on their way down. */
@@ -269,6 +277,9 @@ export type MissionEvent =
         | "saved"
         | "mateDown"
         | "winch"
+        | "fire"
+        | "fireOut"
+        | "engineStops"
         | "gunWagon"
         | "trainAway"
         | "melee"

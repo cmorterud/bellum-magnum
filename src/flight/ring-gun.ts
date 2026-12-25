@@ -42,6 +42,15 @@ export function gunnerEye(p: Turned, look: Look): V3 {
     e = brisfit.gunnerEye;
   return { x: e.x + Math.sin(rel) * out, y: e.y, z: e.z - Math.cos(rel) * out };
 }
+/** The way along the wing to the engine: his eye there, from the gun at 0 to beside it at 1. */
+export function wingEye(out: number): V3 {
+  const k = out * out * (3 - 2 * out),
+    from = brisfit.gunnerEye,
+    to = brisfit.wing,
+    // Over the side first, then forward.
+    side = Math.min(1, k * 1.8);
+  return { x: from.x + (to.x - from.x) * side, y: from.y + (to.y + 1.5 - from.y) * side, z: from.z + (to.z - from.z) * k };
+}
 /** From the middle of the machine to the muzzle, and the way a round leaves it to cross his line of sight. */
 export function ringMuzzle(p: Turned, look: Look): { from: V3; way: Look } {
   const eye = aboard(p, gunnerEye(p, look)),

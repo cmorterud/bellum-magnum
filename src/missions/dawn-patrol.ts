@@ -15,11 +15,12 @@ import type { Game } from "../simulation";
 import { weaponProfile } from "../weapons";
 import { onDifficulty } from "./crew";
 import { crewBySelf, flyBySelf, gunBySelf } from "./dawn/by-self";
+import { runFire } from "./dawn/fire";
 import { callScouts, flyFoes, groundFire } from "./dawn/foes";
 import { advance, apart, burst, crewShot, flying, keepPicture, newPlane, news, safeAim } from "./dawn/planes";
 import { balloonsUp, foes, goal, ours } from "./dawn/state";
 import { callCircus, runMelee, scatterCircus } from "./dawn/melee";
-import { patrolRules as R, plan, rails } from "./dawn/rules";
+import { homecoming, patrolRules as R, plan, rails } from "./dawn/rules";
 import { blocked, changeSeats, seats } from "./dawn/seats";
 import { drift, flySquadron, musterSquadron, rideRails, signals } from "./dawn/squadron";
 import { bombs, drop, rounds } from "./dawn/targets";
@@ -80,6 +81,8 @@ function fresh(g: Game, m: MissionState, first: boolean) {
     leak: undefined,
     mark: undefined,
     rails: first,
+    fire: undefined,
+    engine: undefined,
     drift: { side: 0, up: 0 },
     mending: 0,
     aim: { yaw: at.yaw, pitch: 0 },
@@ -109,10 +112,14 @@ function chapters(g: Game, m: MissionState) {
     m.orders = "Cross the front with the squadron";
     open(g, m, "cross");
   }
-  // Out of the sun, at the last man and at the players, behind them where the gunner has his whole field of fire.
+  // At the last man and at the players, behind them where the gunner has his whole field of fire.
   if (m.stage === "cross" && !t.dived && g.tick - m.since > 150) {
     t.dived = 1;
-    callScouts(g, m, own, onDifficulty(g, R.divers), "albatros", [6], { back: 340, up: 130 });
+    callScouts(g, m, own, onDifficulty(g, R.divers), "albatros", [6], {
+      back: 340,
+      // Out of the sun, up from under them, or from one side: never the same way twice running.
+      ...[{ up: 130 }, { up: -70 }, { up: 60, side: 0.55 }, { up: 60, side: -0.55 }][Math.floor(g.random() * 4)],
+    });
     burst(g, "red", own);
   }
   if ((m.stage === "takeoff" || m.stage === "cross") && !a.rails) toBalloons(g, m);
@@ -167,6 +174,8 @@ export const dawnPatrol: MissionScript = {
   bySelf: (g, _m, p) => crewBySelf(g, p),
   begin(g, m) {
     m.stage = "takeoff";
+    // One of each pair of places has its balloon up today.
+    const up = [0, 2, 4].map((k) => k + Math.floor(g.random() * 2));
     const place = (id: string, label: string, at: V3, isOpen: boolean): MissionGoal => ({
       id,
       label,
@@ -179,7 +188,7 @@ export const dawnPatrol: MissionScript = {
       done: false,
     });
     m.goals = [
-      { ...place("balloons", "Balloons", { ...balloonSites[1], y: R.balloonUp }, false), said: "ALL THREE BURNING · NOW THE TRAIN" },
+      { ...place("balloons", "Balloons", { ...balloonSites[up[1]], y: R.balloonUp }, false), said: "ALL THREE BURNING · NOW THE TRAIN" },
       { ...place("train", "Ammunition train", railhead, false), said: "THE TRAIN IS GOING UP · TURN FOR HOME" },
       place("dogfight", "Dogfight", { x: 330, y: 380, z: 0 }, false),
       place("home", "Home", aerodrome, false),
@@ -199,11 +208,15 @@ export const dawnPatrol: MissionScript = {
       firedAt: -100,
       mending: 0,
       aim: { yaw: aerodrome.start.yaw, pitch: 0 },
-      balloons: balloonSites.map((s, i) => ({ id: i, x: s.x, z: s.z, y: landHeight(s.x, s.z) + R.balloonUp, hp: R.balloonHp })),
+      balloons: up.map((id) => {
+        const s = balloonSites[id];
+        return { id, x: s.x, z: s.z, y: landHeight(s.x, s.z) + R.balloonUp, hp: R.balloonHp };
+      }),
+      sky: Math.floor(g.random() * 3) as 0 | 1 | 2,
       ...makeUpTrain(g, R.train.cars),
       winches: balloonSites.map(() => R.winchHp),
       drift: { side: 0, up: 0 },
-      guns: airGuns.map(() => 40),
+      guns: airGuns.map((q) => (q.site === undefined || up.includes(q.site) ? 40 : 0)),
       falling: [],
     };
     fresh(g, m, true);
@@ -276,10 +289,18 @@ export const dawnPatrol: MissionScript = {
     if (g.tick >= m.deadline) return finish(g, m, "failed", "You ran out of fuel");
     if (a.mark && !foes(m).some((q) => q.id === a.mark!.id && g.tick - a.mark!.at < R.marked)) a.mark = undefined;
     chapters(g, m);
-    // Home: on the grass and all but stopped.
-    if (m.stage === "home" && a.ground && a.speed < 5 && onAerodrome(own) && t.lostAt === undefined) {
+    if (m.stage !== "home") return;
+    runFire(g, m, own);
+    if (a.engine === "dead") a.throttle = 0;
+    // Home: on the grass and all but stopped. With no engine any field this side of the lines will do.
+    if (a.ground && onAerodrome(own)) a.landed ??= g.tick;
+    if (!a.ground || a.speed >= 5 || t.lostAt !== undefined) return;
+    if (onAerodrome(own)) {
       goal(m, "home").done = true;
-      finish(g, m, "won", t.kills ? `You landed safely and shot down ${t.kills}` : "You landed safely", 7);
+      finish(g, m, "won", t.kills ? `You landed safely and shot down ${t.kills}` : "You landed safely", homecoming.curtain);
+    } else if (a.engine === "dead" && own.x < 0) {
+      goal(m, "home").done = true;
+      finish(g, m, "won", "You came down in a field, short of home", 7);
     }
   },
   done() {},
@@ -334,7 +355,9 @@ export const dawnPatrol: MissionScript = {
     // The observer: his gun, the bombs, and his hands.
     // The ring takes the kick: the sights stay where he holds them.
     p.recoilPitch = p.recoilYaw = 0;
-    const mend = !!c.interact && !idleHands && (a.leak !== undefined || a.hp < R.mended);
+    if (a.fire && c.interact && !idleHands) m.tally.beats = g.tick;
+    const busy = !!a.fire && a.fire.out > 0,
+      mend = !!c.interact && !idleHands && !a.fire && (a.leak !== undefined || a.hp < R.mended);
     if (mend) {
       if (a.leak !== undefined) {
         a.mending++;
@@ -349,7 +372,7 @@ export const dawnPatrol: MissionScript = {
     p.triggerPressed = false;
     p.triggerHeld = c.fire;
     const profile = weaponProfile(p);
-    if (c.fire && !idleHands && !mend && !p.reloadAt && p.ammo > 0 && g.tick >= p.nextShot && !blocked(own, c)) {
+    if (c.fire && !idleHands && !mend && !busy && !p.reloadAt && p.ammo > 0 && g.tick >= p.nextShot && !blocked(own, c)) {
       p.ammo--;
       p.nextShot = g.tick + profile.shotTicks;
       p.recoilShots++;

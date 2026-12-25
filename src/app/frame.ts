@@ -187,6 +187,13 @@ function turnToWatch(p: Soldier, dt: number) {
         setPitch(flies ? 0 : 0.05);
       } else if (flies && !crew.rails) setYaw(yaw + steer().x * 0.9 * dt);
       else setYaw(yaw + own.turn * 30 * dt);
+      // Climbing out along the wing he faces the fire, and his gun again on the way back.
+      if (!flies && crew.fire && crew.fire.out > 0 && crew.fire.out < 1) {
+        const ease = 1 - Math.exp(-dt * 5),
+          out = crew.fire.left > 0;
+        setYaw(yaw + angleDelta(yaw, own.yaw + (out ? -0.5 : Math.PI)) * ease);
+        setPitch(pitch + ((out ? -0.25 : 0.05) - pitch) * ease);
+      }
       setSeated(seat);
       return;
     }
