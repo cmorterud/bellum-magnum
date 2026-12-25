@@ -344,7 +344,7 @@ The pilot looks where he wants to go, and the machine banks and pulls round afte
 
 The observer's Lewis hangs on its ring mount in front of him, under a ring sight set for 200 m. The mission fires from the muzzle he sees and draws his hands on the grips (`src/flight/ring-gun.ts`), and in co-op both guns are judged against the machines as the shooter's own screen showed them.
 
-Either of them drops the bombs (ten; the broken ring shows where one would fall now). Hits wear the machine down and hole the petrol tank, which goes on costing her until the observer holds Interact for 3.5 seconds with his hands off the gun. Out of trouble he can mend her back to 75%. There are three, two or one spare machines by level, and a new one starts in the air near where the old one was lost. Anti-aircraft shells burst nearer the longer she holds one course.
+Either of them drops the bombs (ten; the broken ring shows where one would fall now). Hits wear the machine down and hole the petrol tank, which goes on costing her until the observer holds Interact for 3.5 seconds with his hands off the gun. Out of trouble he can mend her back to 75%. There are three, two or one spare machines by level, and a new one starts in the air near where the old one was lost. Anti-aircraft shells burst nearer the longer she holds one course. No enemy is outrun: the further one has dropped behind, the faster he comes on (`foeGain`). Hard is set so that a scripted crew brings her home about four times in ten.
 
 The country is `src/flight/land.ts` (heights and places), `land-picture.ts` (one painted picture over it) and `scenery.ts`; `view.ts` draws it with the machines, and `hud.ts` the crew's marks and dials. The script is `src/missions/dawn-patrol.ts`.
 

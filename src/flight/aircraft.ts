@@ -241,8 +241,8 @@ export function brisfitBody() {
     }
   s.tube([0, 0.7, -1.9], [0, 0.945, -1.9], 0.006, tint(dark), 4);
   s.ball([0, 0.955, -1.9], 0.013, 0.013, 0.013, tint(dark), 6, 4);
-  // Wings: the upper just above his eyes, the lower hung clear below the body.
-  const top = 1.42,
+  // Wings: the upper high enough for him to see out under it, the lower hung clear below the body.
+  const top = 1.78,
     low = -0.92,
     chord = 1.68,
     z1 = -1.98,
