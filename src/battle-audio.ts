@@ -27,7 +27,25 @@ export const sampledRules = {
   maxFlames: 3,
   wet: 0.36,
   wetReach: 60,
+  // The nearest enemy shots go through the browser's model of the head and
+  // ears (HRTF), which tells front from behind as well as left from right on
+  // headphones. It costs more than a plain pan, so only this many at once.
+  placed: 6,
+  placedReach: 150,
+  // The echo comes from all round, so close enemy fire sends less to it, and
+  // what it does send leans to the gun's side: this share within `clearTo`
+  // metres, back to all of it at `clearBy`.
+  clearShare: 0.35,
+  clearTo: 60,
+  clearBy: 120,
 };
+/** How much of its usual echo an enemy shot keeps at this distance. */
+export function shotEcho(distance: number) {
+  const { clearShare, clearTo, clearBy } = sampledRules,
+    t = Math.max(0, Math.min(1, (distance - clearTo) / (clearBy - clearTo)));
+  return clearShare + (1 - clearShare) * t;
+}
+const shotKinds = new Set<SoundCue["kind"]>(["rifle", "serviceRifle", "machineGun", "pistol", "heavyGun"]);
 
 // Local synthesized effects and two bundled wordless co-op calls; no microphone or speech service.
 // Sounds of the place rather than the fight: the Ambience slider's share.
@@ -51,6 +69,8 @@ export class BattleAudio {
   private worldGain: GainNode;
   private duck: GainNode;
   private bank?: SoundBank;
+  // Enemy shots sounding now through HRTF.
+  private placed = 0;
   private spaces?: {
     send: GainNode;
     outdoor: ConvolverNode;
@@ -998,7 +1018,8 @@ export class BattleAudio {
     if (sound.want) bank.want(sound.want);
     const buffer = bank.take(sound.key, cue.seed);
     if (!buffer) return false;
-    const ownShot = !!cue.local && ["rifle", "serviceRifle", "machineGun", "pistol", "heavyGun"].includes(cue.kind);
+    const ownShot = !!cue.local && shotKinds.has(cue.kind);
+    const enemyShot = !cue.local && !!cue.hostile && shotKinds.has(cue.kind);
     // Far and middle-distance reports have their own budget, so a battle
     // raging out on the flanks never crowds out what is close. A new report
     // cuts short the oldest one's roll rather than going unheard, so a
@@ -1035,7 +1056,8 @@ export class BattleAudio {
     gain.gain.value = volume;
     source.connect(gain);
     const nodes: AudioNode[] = [source, gain];
-    let output: AudioNode = gain;
+    let output: AudioNode = gain,
+      placed = false;
     if (!cue.local) {
       // The air takes the top off with distance, and a wall or a bank more.
       if (sound.tier !== "far" || cue.occluded) {
@@ -1048,7 +1070,9 @@ export class BattleAudio {
         nodes.push(air);
       }
       const pan = c.createPanner();
-      pan.panningModel = "equalpower";
+      placed = enemyShot && cue.distance < sampledRules.placedReach && this.placed < sampledRules.placed;
+      this.placed += Number(placed);
+      pan.panningModel = placed ? "HRTF" : "equalpower";
       pan.distanceModel = "inverse";
       pan.refDistance = sound.ref;
       pan.rolloffFactor = sound.rolloff;
@@ -1064,15 +1088,31 @@ export class BattleAudio {
     if (this.spaces && sound.wet > 0) {
       const send = c.createGain();
       send.gain.value =
-        sampledRules.wet * sound.wet * Math.sqrt(sampledRules.wetReach / (sampledRules.wetReach + cue.distance)) * (cue.occluded ? 0.8 : 1);
-      gain.connect(send).connect(this.spaces.send);
+        sampledRules.wet *
+        sound.wet *
+        Math.sqrt(sampledRules.wetReach / (sampledRules.wetReach + cue.distance)) *
+        (cue.occluded ? 0.8 : 1) *
+        (enemyShot ? shotEcho(cue.distance) : 1);
+      gain.connect(send);
       nodes.push(send);
+      if (enemyShot) {
+        // Turned towards the gun, at the same level however far off it is.
+        const lean = c.createPanner();
+        lean.panningModel = "equalpower";
+        lean.rolloffFactor = 0;
+        lean.positionX.value = cue.at.x;
+        lean.positionY.value = cue.at.y;
+        lean.positionZ.value = cue.at.z;
+        send.connect(lean).connect(this.spaces.send);
+        nodes.push(lean);
+      } else send.connect(this.spaces.send);
     }
     if (this.fort && cue.kind !== "crack" && (this.fort.mix.passage || this.fort.mix.cistern)) gain.connect(this.fort.send);
     let cleaned = false;
     const stop = () => {
       if (cleaned) return;
       cleaned = true;
+      this.placed -= Number(placed);
       source.onended = null;
       try {
         source.stop();

@@ -784,7 +784,12 @@ export function watchLine(g: Game, q: Soldier) {
 export function nextKitLine(host: HudHost, p: Soldier) {
   if (host.training || outOfReinforcements(host.game, p)) return "";
   const next = host.coopMode ? host.chosenLoadout : (p.pendingLoadout ?? host.chosenLoadout);
-  return `<small class="deploy-heading next-kit"><kbd>${pauseName()}</kbd> CHANGE CLASS (${kitName(next).toUpperCase()})</small>`;
+  // Once a battle, on the second death: the help there is for hearing where fire comes from.
+  const sounds =
+    p.deaths === 2 && !host.settings.soundCues
+      ? `<small class="deploy-heading next-kit">CAN'T TELL WHERE SHOTS COME FROM? <kbd>${pauseName()}</kbd> CONTROLS · SHOW SOUNDS ON SCREEN</small>`
+      : "";
+  return `<small class="deploy-heading next-kit"><kbd>${pauseName()}</kbd> CHANGE CLASS (${kitName(next).toUpperCase()})</small>${sounds}`;
 }
 
 // Where a dead player may come back: the rear lines, each home flag their side

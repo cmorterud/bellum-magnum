@@ -1,6 +1,6 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { treeLandTime } from "./environment-effects";
-import { BattleAudio } from "./battle-audio";
+import { BattleAudio, sampledRules, shotEcho } from "./battle-audio";
 import type { SoundCue } from "./battlefield";
 import { readFileSync } from "node:fs";
 class Param {
@@ -469,3 +469,21 @@ it("borrows the old synthesis for the new cues until the bank has them", () => {
   expect(a.stats.byKind.artillery).toBe(1);
   expect(a.stats.byKind.grenade).toBe(1);
 });
+
+it("places the nearest enemy shots through HRTF, a few at once, and clears their echo", async () => {
+  const { a, c } = await banked();
+  const models = (cueOf: Partial<SoundCue>) => {
+    const first = c.nodes.length;
+    a.play({ ...cue, kind: "rifle", distance: 30, ...cueOf });
+    return c.nodes.slice(first).map((n) => (n as unknown as { panningModel?: string }).panningModel);
+  };
+  expect(models({})).not.toContain("HRTF");
+  expect(models({ hostile: true, distance: 200 })).not.toContain("HRTF");
+  for (let i = 0; i < sampledRules.placed; i++) expect(models({ hostile: true, seed: i })).toContain("HRTF");
+  expect(models({ hostile: true })).not.toContain("HRTF");
+  // Once the shots have died away, there is room again.
+  a.reset();
+  expect(models({ hostile: true })).toContain("HRTF");
+  expect(shotEcho(20)).toBeCloseTo(sampledRules.clearShare);
+  expect(shotEcho(300)).toBe(1);
+}, 60000);
