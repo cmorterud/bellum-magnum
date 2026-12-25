@@ -733,7 +733,7 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       // toward the other end, with further to run. How far is what the defender
       // line (stand) is balanced on: with them back along the middle of the line
       // Britain won 0 of 24 bot matches at 40 a side, with them right out at one
-      // end 20 of 24, and as here 14 of 24 (2026-12-25).
+      // end 20 of 24, and as here 12 of 24 (2026-12-25).
       phases: [
         { flags: ["D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 114, z: -20, half: 45 } } },
         { flags: ["C"], spawn: { blue: { x: 11, z: -34, half: 26 }, red: { x: 114, z: 20, half: 45 } } },
