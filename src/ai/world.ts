@@ -125,6 +125,9 @@ export interface AiEvent {
   killer?: number;
   amount?: number;
   from?: Vec;
+  // A whistle: whose, and where it was blown.
+  team?: Side;
+  at?: Vec | readonly Vec[];
 }
 
 // The rules the AI asks the game to judge.
@@ -161,6 +164,9 @@ export interface AiHooks {
   // a strongpoint (a pillbox) stands within `radius` of it.
   inSight(from: Vec, at: Vec): boolean;
   strongpoint(at: Vec, radius: number): boolean;
+  // How well a man standing at `at` is covered from a point: 1 behind cover he
+  // can fire over, less behind cover he can't, 0 in the open.
+  cover(at: Vec, from: Vec): number;
 }
 
 // The world the AI plays in.
@@ -179,14 +185,21 @@ export interface AiWorld {
     // Hidden ways across the map.
     readonly coveredWays?: readonly (readonly Vec[])[];
     // Whether the attack of an offensive goes in waves (src/ai/wave.ts).
-    readonly offensive?: { readonly waves?: boolean };
+    readonly offensive?: {
+      readonly waves?: boolean;
+      // and whether its defenders take a line at each flag (src/ai/stand.ts).
+      readonly stand?: boolean;
+    };
   };
   // An offensive: one side attacks, the other defends. With lanes, each flag
   // that falls opens the one behind it, apart from the rest.
   readonly offensive?: { readonly attacker: Side; readonly lanes?: readonly unknown[] };
   // The game's squads, by soldier id.
   readonly tactics?: { readonly squadOf: Record<number, number> };
-  readonly artillery: { readonly readyAt: Readonly<Record<Side, number>>; readonly missions: readonly { readonly team: Side }[] };
+  readonly artillery: {
+    readonly readyAt: Readonly<Record<Side, number>>;
+    readonly missions: readonly { readonly team: Side; readonly endsAt: number }[];
+  };
   // The AI's own state for this match.
   picture?: Picture;
   readonly scheduler: { charge(tick: number, kind: BotWorkKind, units: number): void };
@@ -195,7 +208,7 @@ export interface AiWorld {
     e:
       | { type: "morale"; actor: number; state: MoraleState; nerve: number }
       // A wave goes over: its men, and where the whistles blow along the line.
-      | { type: "wave"; team: Side; flag: number; men: number[]; at: (Vec & { y: number })[] },
+      | { type: "wave"; team: Side; flag: number; men: number[]; big?: true; at: (Vec & { y: number })[] },
   ): void;
   readonly ai: AiHooks;
 }

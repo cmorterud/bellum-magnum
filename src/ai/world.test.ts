@@ -22,6 +22,7 @@ const hooks: Omit<AiHooks, "objectives"> = {
   fireMissionDanger: 30,
   inSight: () => true,
   strongpoint: () => false,
+  cover: () => 0,
 };
 const settings: AiSettings = { nerve: 1, pictureMemoryTicks: 600, linkDelayTicks: 0 };
 const man = (id: number, team: Side, x: number, z: number): AiSoldier => ({

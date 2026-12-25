@@ -4,6 +4,7 @@ import { dominationRules, flagContains } from "./domination";
 import { angleDelta, turnToward } from "./awareness";
 import { buildingUnsafe, heldInOverwatch, squadAnchor, squadContact, squadFeatures, squadOf } from "./squads";
 import { storming } from "./ai/storm";
+import { cameToTake } from "./ai/wave";
 import { hiveSoldier, postRules } from "./ai/targets";
 import { villageRoad } from "./ground-surface";
 import { botSmokeAvailable, smokeRules } from "./smoke";
@@ -55,6 +56,8 @@ export interface VillagePlan {
   reachedAt?: number;
   // The house this soldier is going in to clear (src/house-fighting.ts).
   clears?: string;
+  // His place in the line of the flag he defends (src/bot-stand.ts).
+  stand?: true;
 }
 // A deck post aboard an airship is chosen like a ground post, at its own height.
 type Post = Vec & { cover: number; capture: boolean; window?: number; building?: string; floor?: string; deck?: boolean; clears?: string };
@@ -329,9 +332,10 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
     const capture =
       p.weapon !== "machineGun" &&
       (flag.owner !== p.team || flag.contested) &&
-      // Every soldier of a storm that has gone makes for the flag itself
-      // (src/ai/storm.ts); otherwise a few take it under the rest's fire.
+      // Every soldier of a storm or a wave that has gone makes for the flag itself
+      // (src/ai/storm.ts, src/ai/wave.ts); otherwise a few take it under the rest's fire.
       (storming(g, p, squadOf(g, p)) ||
+        cameToTake(g, p) ||
         reserved.filter((q) => q.villagePlan!.capture).length < (holdingIn ? 1 : flag.contested && !g.ctf ? 2 : 3));
     const manorPost = !!g.map.buildings && !g.map.sky && !capture && p.teamIndex % 11 === 4;
     const tactics = !!g.tactics && squadFeatures.windows;

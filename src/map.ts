@@ -257,6 +257,9 @@ export interface OffensivePlan {
   // The attack's men gather on a line and go over together on the whistle
   // rather than one by one as they come back (src/ai/wave.ts).
   waves?: true;
+  // The defence takes a line at each flag it holds, and stands to at the
+  // attack's whistle (src/ai/stand.ts).
+  stand?: true;
   // Lanes that advance apart (src/offensive-lanes.ts): each a file of flags,
   // the first to fall first. The phases then only say how deep each flag lies,
   // for the spawns and the opening barrage.
