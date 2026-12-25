@@ -259,7 +259,8 @@ export interface OffensivePlan {
   waves?: true;
   // The defence takes a line at each flag it holds, and stands to at the
   // attack's whistle (src/ai/stand.ts).
-  stand?: true;
+  // A number is the most men in a line, where a full one is too strong.
+  stand?: true | number;
   // Lanes that advance apart (src/offensive-lanes.ts): each a file of flags,
   // the first to fall first. The phases then only say how deep each flag lies,
   // for the spawns and the opening barrage.
