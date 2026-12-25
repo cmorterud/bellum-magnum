@@ -8,7 +8,9 @@ import { setMaterialChunk } from "../engine/render/shader-chunks";
 import { uploadInstances } from "../engine/render/used-upload";
 import { poseTable, tableBones, tableRows } from "./gait";
 import { riderDiffusePS, riderInstancingVS, riderNormalVS, riderStride, riderTransformVS } from "./horse-shader";
-import { horseMesh, riderMesh, type Detail, type SkinnedMesh } from "./horse-shape";
+import { horseMesh } from "./horse-shape";
+import { riderFaces, riderMesh } from "./rider-shape";
+import type { Detail, SkinnedMesh } from "./skin-builder";
 
 /** One horse and whoever is on him, as this frame should draw them. */
 export interface Mounted {
@@ -39,7 +41,7 @@ export interface Mounted {
 }
 export const ridersRules = {
   // Metres from the eye at which the full shape and then the middle one give way.
-  near: 11,
+  near: 15,
   mid: 42,
   // Shadows of their own, near the eye; a dark patch does for the rest.
   shadow: 30,
@@ -52,7 +54,13 @@ const linear = (hex: string) => [1, 3, 5].map((i) => (Number.parseInt(hex.slice(
 const semantics = [pc.SEMANTIC_ATTR10, pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR13];
 type Bucket = { instance: pc.MeshInstance; buffer: pc.VertexBuffer; data: Float32Array; count: number; shadow: boolean };
 const details: Detail[] = ["near", "mid", "far"];
-type Slot = `${"horse" | "rider"}-${Detail | "shadow"}`;
+type Slot = `horse-${Detail | "shadow"}` | `rider-${"mid" | "far" | "shadow"}` | `rider-near-${number}`;
+/** The regular soldiers' surface atlas (src/model-surfaces.ts), as the renderer has it. */
+export interface RiderSurfaces {
+  diffuse: pc.Texture;
+  normal: pc.Texture;
+  gloss: pc.Texture;
+}
 
 export interface RidersLook {
   blue: string;
@@ -73,16 +81,29 @@ export class RidersView {
     parent: pc.Entity,
     private capacity: number,
     look: RidersLook,
+    surfaces: RiderSurfaces,
     private shadows = true,
   ) {
     parent.addChild(this.root);
     this.poses = this.table();
-    this.material = this.dress(look);
+    this.material = this.dress(look, surfaces);
+  }
+  /** Makes the bodies, one a step: together they would hold the page up. */
+  *build() {
     for (const who of ["horse", "rider"] as const)
       for (const detail of details) {
+        // Close by every man has a face of his own.
+        if (who === "rider" && detail === "near") {
+          for (let face = 0; face < riderFaces; face++) {
+            this.buckets[`rider-near-${face}`] = this.bucket(this.mesh(riderMesh("near", face)), false);
+            yield "a rider";
+          }
+          continue;
+        }
         const mesh = this.mesh(who === "horse" ? horseMesh(detail) : riderMesh(detail));
-        this.buckets[`${who}-${detail}`] = this.bucket(mesh, false);
-        if (detail === "mid" && shadows) this.buckets[`${who}-shadow`] = this.bucket(mesh, true);
+        this.buckets[`${who}-${detail}` as Slot] = this.bucket(mesh, false);
+        if (detail === "mid" && this.shadows) this.buckets[`${who}-shadow`] = this.bucket(mesh, true);
+        yield who;
       }
   }
   private table() {
@@ -102,12 +123,17 @@ export class RidersView {
     texture.unlock();
     return texture;
   }
-  private dress(look: RidersLook) {
+  private dress(look: RidersLook, surfaces: RiderSurfaces) {
     const m = new pc.StandardMaterial();
     m.name = "horse and rider";
     m.diffuseVertexColor = true;
-    m.gloss = 0.32;
-    m.specular = new pc.Color(0.09, 0.085, 0.08);
+    m.diffuseMap = surfaces.diffuse;
+    m.normalMap = surfaces.normal;
+    m.bumpiness = 0.45;
+    m.glossMap = surfaces.gloss;
+    m.glossMapChannel = "r";
+    m.gloss = 0.7;
+    m.specular = new pc.Color(0.13, 0.125, 0.11);
     m.cull = pc.CULLFACE_NONE;
     m.twoSidedLighting = true;
     m.setParameter("riderCoats[0]", coats.flatMap(linear));
@@ -130,6 +156,7 @@ export class RidersView {
     m.setPositions(s.positions);
     m.setNormals(s.normals);
     m.setColors(s.colors);
+    m.setUvs(0, s.uvs);
     m.setVertexStream(pc.SEMANTIC_ATTR8, s.skin, 4);
     m.setIndices(s.indices);
     m.update(pc.PRIMITIVE_TRIANGLES);
@@ -175,7 +202,8 @@ export class RidersView {
     const detail = distance < ridersRules.near ? "near" : distance < ridersRules.mid ? "mid" : "far";
     if (seen) {
       if (m.horse) this.write(this.buckets[`horse-${detail}`], m);
-      if (m.rider) this.write(this.buckets[`rider-${detail}`], m);
+      const slot: Slot = detail === "near" ? `rider-near-${Math.floor(m.own * 13) % riderFaces}` : `rider-${detail}`;
+      if (m.rider) this.write(this.buckets[slot], m);
     }
     if (this.shadows && distance < ridersRules.shadow) {
       if (m.horse) this.write(this.buckets["horse-shadow"], m);
