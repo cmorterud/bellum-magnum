@@ -23,6 +23,7 @@
 // Options (all optional):
 //   --map spring-offensive,verdun   scenarios (default: spring-offensive, verdun, st-eloi)
 //   --map verdun@50                 a map at a team size
+//   --map airship-fire              a moment deep in a mission ("moments" below)
 //   --seconds 60       measured seconds per scenario, from the Begin click
 //   --trace 15         seconds of Chrome trace from the Begin click (0: none)
 //   --quality high     low | medium | high
@@ -103,10 +104,25 @@ if (
   !(width > 0 && height > 0)
 )
   throw Error("Bad option: see --help");
+// Moments a battle left to itself would never come to: a name for --map, the
+// page to open, and what to run in it so many seconds after the click on Begin.
+// The battle runs on the page, where it can be reached, not in its worker.
+const moments = {
+  // Burn the Airship from the last bomb: the fire along her, the jump and both halves falling.
+  "airship-fire": {
+    map: "zeppelin",
+    query: { mode: "mission", simworker: "0" },
+    after: 8,
+    // By the bow engines when they go up, the whole length of her to run.
+    stage: `(()=>{const g=window.sectorProfile.game();for(const q of g.mission.goals){q.done=true;if(q.id==="fore")q.until=g.tick+15}
+      Object.assign(g.localPlayer,{x:40,y:0,z:0,hp:400,fall:null,hop:null,mantle:null})})()`,
+  },
+};
 const baseScenarios = option("--map", "spring-offensive,verdun,st-eloi")
   .split(",")
   .map((s) => {
     const [map, team] = s.trim().split("@");
+    if (moments[map]) return { ...moments[map], key: map };
     return { map, teamSize: team ? Number(team) : undefined, key: team ? `${map}@${team}` : map };
   });
 // --ab "minimap=0;hud=0": each scenario plays as it ships (A) and with each
@@ -129,7 +145,7 @@ const scenarios = abVariants
         ...s,
         base: s.key,
         variant: v.label,
-        query: v.query,
+        query: { ...s.query, ...v.query },
         key: `${s.key} [${v.label}] ${order.slice(0, i + 1).filter((o) => o === v).length}`,
       })),
     )
@@ -760,6 +776,10 @@ async function run(s) {
   const programsBefore = await look();
   const clickAt = Date.now();
   await evaluate(`window.sectorProfile.mark('begin');document.querySelector('#primary').click()`);
+  if (s.stage)
+    void delay(s.after * 1000)
+      .then(() => evaluate(s.stage))
+      .catch((e) => log(`${s.key}: could not be set up: ${e.message}`));
   let traceGz;
   if (traceSeconds > 0) {
     await delay(traceSeconds * 1000);
