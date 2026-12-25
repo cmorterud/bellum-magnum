@@ -188,7 +188,8 @@ export interface AiWorld {
     readonly offensive?: {
       readonly waves?: boolean;
       // and whether its defenders take a line at each flag (src/ai/stand.ts).
-      readonly stand?: boolean;
+      // A number is the most men in a line.
+      readonly stand?: true | number;
     };
   };
   // An offensive: one side attacks, the other defends. With lanes, each flag

@@ -145,7 +145,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 89: a big push is marked in the event "wave" (src/ai/wave.ts).
 // 90: the cavalry charge at Beersheba (src/missions/charge.ts): Soldier.horse, .thrown and
 // the ride in MissionState, and its field.
-export const coopProtocol = 90;
+// 91: Gallipoli's defenders take a line at their flag (OffensivePlan.stand).
+export const coopProtocol = 91;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

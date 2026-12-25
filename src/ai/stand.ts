@@ -91,10 +91,10 @@ function enemySide(g: AiWorld, team: Side, flag: Vec): Vec {
   return { x: (from.x - flag.x) / d, z: (from.z - flag.z) / d };
 }
 
-function layLine(g: AiWorld, flag: Vec, facing: Vec, from: Vec): Vec[] {
+function layLine(g: AiWorld, flag: Vec, facing: Vec, from: Vec, most: number): Vec[] {
   const side = { x: -facing.z, z: facing.x },
     places: Vec[] = [];
-  for (let i = 0; i < standRules.most; i++) {
+  for (let i = 0; i < most; i++) {
     const aside = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * standRules.gap;
     let best: Vec | undefined,
       worth = -Infinity;
@@ -139,7 +139,7 @@ export function planStand(g: AiWorld, team: Side, board: IntentBoard, squads: re
       const turned = !stand || facing.x * stand.facing.x + facing.z * stand.facing.z < standRules.turn;
       if (turned) {
         laid = true;
-        const places = layLine(g, flag, facing, men[0]);
+        const places = layLine(g, flag, facing, men[0], g.map.offensive.stand === true ? standRules.most : g.map.offensive.stand);
         if (places.length < standRules.few) continue;
         stand = { flag: i, facing, places, held: new Map(), back: new Set(), laidAt: g.tick, standTo: -1, loose: false };
         stands.set(i, stand);
