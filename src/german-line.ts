@@ -1,3 +1,4 @@
+import { asOneProp } from "./prop-settle";
 import type { BackdropBox } from "./backdrop";
 import { factionFor } from "./loadouts";
 import { groundHeight, type Box, type MapDefinition } from "./map";
@@ -191,8 +192,8 @@ export function germanLineParts(map: MapDefinition): { fixed: BackdropBox[]; loo
   if (!germanConcrete(map)) return { fixed: [], loose: [] };
   return {
     fixed: [
-      ...mebuSites(map).flatMap((site) => mebuBoxes(map, site)),
-      ...stollenSites(map).flatMap((site) => stollenBoxes(map, site)),
+      ...mebuSites(map).flatMap((site, i) => asOneProp(mebuBoxes(map, site), 1000 + i)),
+      ...stollenSites(map).flatMap((site, i) => asOneProp(stollenBoxes(map, site), 2000 + i)),
       ...feldbahnWagonDetail(map),
     ],
     loose: feldbahnTrack(map),

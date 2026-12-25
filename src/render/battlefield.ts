@@ -18,11 +18,11 @@ import { farCrowns, isFarCrown } from "../foliage";
 import { foliageMaterial, modelAtlas } from "./materials";
 import { nearCascades } from "../detail-budget";
 import { streamRibbons } from "../streams";
-import { craterPonds, noMansLandDebris } from "../no-mans-land";
+import { craterPonds, isGroundWire, noMansLandDebris } from "../no-mans-land";
 import { WireBelts } from "./wire-belts";
 import { clearOfMebus, germanLineParts } from "../german-line";
 import { PropFollow } from "../prop-follow";
-import { groupProps, propFooting } from "../prop-settle";
+import { asOneProp, groupProps, propFooting } from "../prop-settle";
 import { dugoutBoxes, dugouts, paradosBags, scalingLadders, signboards, trenchProps, type RevetmentStyle } from "../trench-dressing";
 import { backdropBoxMesh, backdropGround, backdropLife, backdropScenery } from "../backdrop";
 import { verdunBackdropScenery, verdunDeadZoneTrees } from "../verdun-backdrop";
@@ -127,7 +127,10 @@ export function* buildMapSteps(self: Renderer): Work {
       obstacle.render!.enabled = false;
       if (b.model) self.placeLandmark(b, obstacle);
     }
-    if (b.kind === "wire" && base > 0.5) {
+    if (b.kind === "wire" && isGroundWire(b, map))
+      // Drawn with the wire belts, on the ground as it is after a shelling.
+      obstacle.render!.enabled = false;
+    else if (b.kind === "wire" && base > 0.5) {
       // A crawl canopy: stakes from the ground on both sides, strands
       // criss-crossing overhead at the collider's height.
       obstacle.render!.enabled = false;
@@ -392,7 +395,10 @@ export function* buildTrenchTerrain(self: Renderer): Work {
   }
   yield "ground detail";
   for (const b of duckboards(self.map)) {
-    const root = self.joint("duckboard walkway", self.mapRoot, b.x, 0, b.z);
+    // Laid on the trench floor, which on a hillside climbs and falls.
+    const floor = (z: number) => hillHeight(b.x, z, self.map),
+      root = self.joint("duckboard walkway", self.mapRoot, b.x, floor(b.z), b.z);
+    root.setLocalEulerAngles((-Math.atan2(floor(b.z + 0.85) - floor(b.z - 0.85), 1.7) * 180) / Math.PI, 0, 0);
     for (let i = 0; i < 9; i++) {
       const wear = Math.sin(b.x * 19 + b.z * 31 + i * 13);
       const plank = self.cube(
@@ -760,7 +766,7 @@ export function revetmentMaterial(self: Renderer, style: Exclude<RevetmentStyle,
   return m;
 }
 
-// Standing water in old craters and flat debris, then the wire belts.
+// Standing water in old craters, then the wire belts.
 export function buildNoMansLand(self: Renderer) {
   self.dryPonds = undefined;
   const device = self.app.graphicsDevice,
@@ -782,14 +788,7 @@ export function buildNoMansLand(self: Renderer) {
       indices.push(centre, centre + 1 + ((i + 1) % n), centre + 1 + i);
     }
   }
-  const debris = backdropBoxMesh(noMansLandDebris(self.map)),
-    litter = new pc.Mesh(device);
-  litter.setPositions(debris.positions);
-  litter.setNormals(debris.normals);
-  litter.setColors(debris.colors);
-  litter.setIndices(debris.indices);
-  litter.update(pc.PRIMITIVE_TRIANGLES);
-  const instances: pc.MeshInstance[] = [new pc.MeshInstance(litter, self.paintedMaterial(), root)];
+  const instances: pc.MeshInstance[] = [];
   if (indices.length) {
     pond.setPositions(positions);
     pond.setNormals(normals);
@@ -799,7 +798,7 @@ export function buildNoMansLand(self: Renderer) {
     // Under rain the flooded shell holes take their place.
     self.dryPonds.visible = !self.raining;
   }
-  root.addComponent("render", { meshInstances: instances, castShadows: false });
+  if (instances.length) root.addComponent("render", { meshInstances: instances, castShadows: false });
   self.buildWireBelts();
 }
 
@@ -933,7 +932,9 @@ export function buildTrenchDressing(self: Renderer) {
       ...groupProps(scalingLadders(self.map)),
       ...groupProps(german.loose),
       ...groupProps(gallipoli.loose),
-      ...groupProps([...dugouts(self.map).flatMap(dugoutBoxes), ...german.fixed, ...gallipoli.fixed], true),
+      // The litter between the lines goes with the ground it lies on, too.
+      ...groupProps(trenchGround(self.map) || self.map.noMansLand ? noMansLandDebris(self.map) : []),
+      ...groupProps([...dugouts(self.map).flatMap((d, i) => asOneProp(dugoutBoxes(d), i)), ...german.fixed, ...gallipoli.fixed], true),
     ],
     ground,
     terrainPatchSize,
@@ -1041,6 +1042,9 @@ export function buildTrenchDressing(self: Renderer) {
     piece(self.cube("lantern", l.x, l.y, l.z, 0.12, 0.18, 0.12, "#000000", false, root), wall, true).render!.material =
       self.glowMaterial("#ffcf7a");
     piece(self.cube("lantern cap", l.x, l.y + 0.12, l.z, 0.14, 0.05, 0.14, "#2a2621", false, root), wall, true);
+    // The iron arm it hangs from, driven into the wall.
+    const rear = l.rear ?? Math.sign(l.x);
+    piece(self.cube("lantern bracket", l.x + rear * 0.22, l.y + 0.16, l.z, 0.5, 0.03, 0.03, "#2a2621", false, root), wall, true);
   }
   for (const d of dugouts(self.map))
     piece(self.cube("dugout lantern", d.x - d.rear * 0.16, d.floor + 1.55, d.z + 0.8, 0.11, 0.16, 0.11, "#000000", false, root), d, true)
@@ -1257,7 +1261,15 @@ export function buildLogs(
   const bark = ["#6e5a44", "#5f4e3c", "#76624a", "#665846", "#58493a"];
   const logs: { c: number; y: number; dia: number }[] = [];
   const lying = h < length * 0.6 && across < length * 0.6;
-  if (lying && h >= 0.5 && length > 2.4 * Math.min(across, h)) {
+  if (lying && across > 2 * h && h < 0.5) {
+    // A roof of logs, side by side.
+    const n = Math.round(across / (h * 1.3));
+    for (let i = 0; i < n; i++) logs.push({ c: ((i + 0.5) / n - 0.5) * across, y: h / 2, dia: across / n });
+  } else if (lying && h > 1.5 * across) {
+    // A wall of logs, one on another.
+    const n = Math.round(h / across);
+    for (let i = 0; i < n; i++) logs.push({ c: 0, y: ((i + 0.5) / n) * h, dia: h / n });
+  } else if (lying && h >= 0.5 && length > 2.4 * Math.min(across, h)) {
     const n = Math.max(2, Math.min(4, Math.round(across / (h * 0.55)))),
       dia = Math.min(across / n, h * 0.56);
     for (let i = 0; i < n; i++) logs.push({ c: (i - (n - 1) / 2) * dia, y: dia / 2, dia });
@@ -1275,6 +1287,18 @@ export function buildLogs(
     const tint = bark[Math.floor(r(4) * bark.length)],
       butt = r(5) < 0.5 ? 1 : -1;
     const y = base + log.y - (log.dia - dia) / 2;
+    // Many together are plain lengths, each with a pale end: a roof seen whole.
+    if (logs.length > 4) {
+      const at = place(shift, log.c);
+      lay(primitive("log bark", "cylinder", at.x, y, at.z, dia, len, dia, tint), 0, (r(9) - 0.5) * 2);
+      for (const half of [-1, 1]) {
+        const end = place(shift + half * (len / 2 + 0.012), log.c),
+          disc = primitive("log end grain", "cylinder", end.x, y, end.z, dia * 0.94, 0.02, dia * 0.94, "#b39469");
+        lay(disc, 0, 0);
+        disc.render!.castShadows = false;
+      }
+      return;
+    }
     // Two lengths: the butt half fatter, the top half thinner and bent a little.
     for (const half of [-1, 1]) {
       const fat = half === butt ? 1.05 : 0.9,

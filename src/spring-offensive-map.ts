@@ -1,4 +1,5 @@
 import { groundHeight, type Box, type MapDefinition, type TrenchLine, type WireSegment } from "./map";
+import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
 import type { CtfLayout } from "./ctf";
 import { buildTrenchBanks } from "./trench-banks";
@@ -1078,7 +1079,7 @@ function* build() {
       baseY: 5,
       supports: ["so-water-tower-west", "so-water-tower-east"],
     });
-    add("water-tower-spout", tx + 1.4, tz + 2.6, 0.3, 1.6, 0.3, "wood", {
+    add("water-tower-spout", tx + 0.8, tz + 2.4, 0.3, 2, 0.3, "wood", {
       ...lm,
       baseY: 5.6,
       supports: ["so-water-tower-tank", "so-water-tower-east"],
@@ -1600,6 +1601,7 @@ function* build() {
   }
   yield "map";
   map.wireBelts = wireBelts;
+  seatCover(map);
   map.noMansLand = { width: 84, scarPonds: true };
 
   // Fine waypoints through the flag works and the village to the coarse field graph.

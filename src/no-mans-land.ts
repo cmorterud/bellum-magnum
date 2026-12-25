@@ -1,5 +1,5 @@
 import type { BackdropBox } from "./backdrop";
-import { hillHeight, groundHeight, type MapDefinition, type WireSegment } from "./map";
+import { baseGroundHeight, hillHeight, groundHeight, type Box, type MapDefinition, type WireSegment } from "./map";
 import type { Vec } from "./engine/vec";
 import { floodSurface } from "./standing-water";
 
@@ -13,6 +13,46 @@ const hash = (n: number) => {
   return s - Math.floor(s);
 };
 
+/** A low wire fence set on open ground as cover (a redoubt's apron), not a canopy men crawl under. */
+export const isGroundWire = (b: Box, map: MapDefinition) =>
+  b.kind === "wire" && !!map.wireBelts?.length && (b.baseY ?? 0) <= baseGroundHeight(b.x, b.z, map) + 0.3;
+/** Every length of wire drawn on the ground: the belts, then the fences. */
+export const groundWire = (map: MapDefinition): WireSegment[] => [
+  ...(map.wireBelts ?? []),
+  ...map.boxes.filter((b) => isGroundWire(b, map)).map((b) => ({ id: b.id!, team: "blue" as const, x: b.x, z: b.z, w: b.w, d: b.d })),
+];
+
+// One row of short pickets along the fence with two strands and a loose coil,
+// each picket on the ground under it.
+function fenceGeometry(map: MapDefinition, s: WireSegment) {
+  const boxes: BackdropBox[] = [],
+    lines: number[] = [],
+    alongX = s.w > s.d,
+    length = Math.max(s.w, s.d),
+    spans = Math.max(1, Math.round(length / 1.5));
+  const at = (t: number, up: number, off = 0) => {
+    const x = s.x + (alongX ? (t - 0.5) * length : off),
+      z = s.z + (alongX ? off : (t - 0.5) * length);
+    return [x, groundHeight(x, z, map) + up, z];
+  };
+  for (let i = 0; i <= spans; i++) {
+    const [x, y, z] = at(i / spans, -0.15);
+    boxes.push({ x, y, z, w: 0.07, h: 0.95, d: 0.07, color: "#3a332a" });
+    if (!i) continue;
+    for (const h of [0.35, 0.7]) {
+      const sag = at((i - 0.5) / spans, h - 0.05);
+      lines.push(...at((i - 1) / spans, h), ...sag, ...sag, ...at(i / spans, h));
+    }
+  }
+  const turns = Math.round(length / 0.32) * 8;
+  for (let i = 0; i < turns; i++)
+    for (const k of [i, i + 1]) {
+      const a = (k / 8) * Math.PI * 2;
+      lines.push(...at(k / turns, 0.36 + Math.sin(a) * 0.32, Math.cos(a) * 0.32));
+    }
+  return { boxes, lines };
+}
+
 // Pickets, strands, apron wire and a coil for an intact segment; a few
 // broken stakes and a low tangle where a blast has cut one. How many of each
 // depends on the segment and its cut alone, never on the ground: the meshes
@@ -20,6 +60,7 @@ const hash = (n: number) => {
 export function wireSegmentGeometry(map: MapDefinition, s: WireSegment, n: number, isCut: boolean) {
   const boxes: BackdropBox[] = [],
     lines: number[] = [];
+  if (Math.min(s.w, s.d) < 1) return fenceGeometry(map, s);
   const ground = (x: number, z: number) => groundHeight(x, z, map);
   const line = (a: number[], b: number[]) => lines.push(...a, ...b);
   {
@@ -220,6 +261,9 @@ export function noMansLandDebris(map: MapDefinition): BackdropBox[] {
     if (belts.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.5 && Math.abs(z - b.z) < b.d / 2 + 0.5)) continue;
     const y = groundHeight(x, z, map);
     if (y - hillHeight(x, z, map) < (map.terrain?.bankHeight ?? 0) - 1.2) continue;
+    // Not on the lip of a trench or a bank, where it hangs out over the drop.
+    if ([-0.4, 0.4].some((o) => Math.abs(groundHeight(x + o, z, map) - y) > 0.35 || Math.abs(groundHeight(x, z + o, map) - y) > 0.35))
+      continue;
     const kind = kinds[i % kinds.length];
     out.push({ ...kind, x, y: y - 0.02, z, yaw: hash(i * 3.7) * Math.PI, lean: kind.h > 0.1 ? 0 : (hash(i * 4.1) - 0.5) * 0.1 });
   }
