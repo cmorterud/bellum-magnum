@@ -133,6 +133,24 @@ export function flyBySelf(g: Game, m: MissionState, p: Soldier): Command {
       if (!a.bombs) a.bombs = human ? 0 : a.bombs;
     }
     throttle(0.8);
+  } else if (m.stage === "melee") {
+    // Whoever is on a friend's tail first, then the nearest; round again when he gets too close.
+    const by = foes(m)
+        .filter((q) => q.kind !== "triplane")
+        .sort((x, y) => apart(x, own) - (x.onTail ? 400 : 0) - apart(y, own) + (y.onTail ? 400 : 0))[0],
+      d = by ? apart(by, own) : 0;
+    if (!by) return c;
+    if (m.tally.away || d < 45) {
+      m.tally.away ||= g.tick;
+      look({ yaw: own.yaw + 0.5, pitch: own.y < 420 ? 0.35 : 0 });
+      if (d > 170 || g.tick - m.tally.away > 90) delete m.tally.away;
+    } else {
+      const mark = d < 300 ? lead(own, own, by) : by,
+        way = toward(own, mark);
+      look({ yaw: way.yaw, pitch: Math.max(-0.7, Math.min(0.6, way.pitch)) });
+      c.fire = d < 260 && Math.abs(angleDelta(own.yaw, way.yaw)) < 0.045 && Math.abs(own.pitch - way.pitch) < 0.05;
+    }
+    throttle(0.95);
   } else if (m.stage === "home") {
     // Round to the west of the field if need be, then in over the grass with the engine shut.
     const d = flat(own, aerodrome),

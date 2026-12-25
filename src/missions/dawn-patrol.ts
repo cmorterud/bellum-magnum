@@ -18,6 +18,7 @@ import { crewBySelf, flyBySelf, gunBySelf } from "./dawn/by-self";
 import { callScouts, flyFoes, groundFire } from "./dawn/foes";
 import { advance, apart, burst, crewShot, flying, keepPicture, newPlane, news, safeAim } from "./dawn/planes";
 import { balloonsUp, foes, goal, ours, wagonsLeft } from "./dawn/state";
+import { callCircus, runMelee, scatterCircus } from "./dawn/melee";
 import { patrolRules as R, plan, rails } from "./dawn/rules";
 import { blocked, changeSeats, seats } from "./dawn/seats";
 import { drift, flySquadron, musterSquadron, rideRails, signals } from "./dawn/squadron";
@@ -39,12 +40,21 @@ function toTrain(g: Game, m: MissionState) {
   m.orders = "Bomb the train. Fly along it and drop your bombs";
   open(g, m, "train");
 }
+function toMelee(g: Game, m: MissionState) {
+  goal(m, "dogfight").open = true;
+  m.orders = "Shoot them down. Help friends with an enemy behind them";
+  m.air!.rounds = R.vickers.rounds;
+  open(g, m, "melee");
+  callCircus(g, m, ours(m));
+}
 function toHome(g: Game, m: MissionState) {
   goal(m, "home").open = true;
   m.orders = "Fly home and land on the big green field";
   m.air!.rounds = Math.max(m.air!.rounds, 300);
   open(g, m, "home");
-  callScouts(g, m, ours(m), 1, "triplane");
+  // The man who led them has the players to himself.
+  if (foes(m).some((p) => p.kind === "triplane")) news(g, "ace", 1);
+  else callScouts(g, m, ours(m), 1, "triplane");
 }
 function fresh(g: Game, m: MissionState, first: boolean) {
   const a = m.air!,
@@ -53,7 +63,9 @@ function fresh(g: Game, m: MissionState, first: boolean) {
       ? { x: aerodrome.start.x, y: aerodrome.y + 1.75, z: aerodrome.start.z, yaw: aerodrome.start.yaw }
       : m.stage === "home"
         ? { x: 420, y: 330, z: 0, yaw: -Math.PI / 2 }
-        : { x: -420, y: 300, z: ours(m).z * 0.4, yaw: Math.PI / 2 };
+        : m.stage === "melee"
+          ? { x: -260, y: 380, z: ours(m).z * 0.4, yaw: Math.PI / 2 }
+          : { x: -420, y: 300, z: ours(m).z * 0.4, yaw: Math.PI / 2 };
   const p = newPlane(1, "ours", "brisfit", at, 100, g.tick);
   m.planes = [p, ...(m.planes ?? []).filter((q) => q.side !== "ours")];
   Object.assign(a, {
@@ -122,6 +134,13 @@ function chapters(g: Game, m: MissionState) {
   if (m.stage === "train" && wagonsLeft(a) <= 2) {
     goal(m, "train").done = true;
     g.emit({ type: "mission", phase: "goal", goal: "train", label: "Ammunition train", actor: a.gunner });
+    toMelee(g, m);
+  }
+  if (m.stage === "melee" && runMelee(g, m, own)) {
+    goal(m, "dogfight").done = true;
+    g.emit({ type: "mission", phase: "goal", goal: "dogfight", label: "Dogfight", actor: a.pilot });
+    scatterCircus(m, g.tick);
+    news(g, "fled");
     toHome(g, m);
   }
 }
@@ -157,6 +176,7 @@ export const dawnPatrol: MissionScript = {
     m.goals = [
       { ...place("balloons", "Balloons", { ...balloonSites[1], y: R.balloonUp }, false), said: "ALL THREE BURNING · NOW THE TRAIN" },
       { ...place("train", "Ammunition train", railhead, false), said: "THE TRAIN IS GOING UP · TURN FOR HOME" },
+      place("dogfight", "Dogfight", { x: 330, y: 380, z: 0 }, false),
       place("home", "Home", aerodrome, false),
     ];
     m.orders = "Take off with the squadron";

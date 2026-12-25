@@ -124,7 +124,7 @@ export function flightHints(flies: boolean, k: FlightKeys, onRails = false) {
 
 interface Pin {
   at: V3;
-  kind: "job" | "enemy" | "own" | "mate" | "enemy marked" | "enemy hunting" | "winch";
+  kind: "job" | "enemy" | "own" | "mate" | "enemy marked" | "enemy hunting" | "enemy far" | "winch";
   label: string;
 }
 /** What is worth a mark in the sky or on the ground now. */
@@ -144,9 +144,15 @@ export function flightPins(m: MissionState, tick: number): Pin[] {
   if (m.stage === "train" && wagonsLeft(a))
     pins.push({ at: { x: railhead.x, y: railhead.y + 9, z: railhead.z }, kind: "job", label: "TRAIN" });
   if (m.stage === "home") pins.push({ at: { x: aerodrome.x, y: aerodrome.y + 12, z: aerodrome.z }, kind: "own", label: "LAND HERE" });
+  // In a crowd only those who matter have a name: on a friend's tail, marked, or after the players themselves.
   for (const p of foes(m)) {
     const q = poseAt(p, tick),
       marked = a.mark?.id === p.id;
+    if (m.tally[`flees${p.id}`]) continue;
+    if (m.stage === "melee" && !marked && p.onTail === undefined && !m.tally[`for${p.id}`]) {
+      pins.push({ at: { x: q.x, y: q.y + 3, z: q.z }, kind: "enemy far", label: "" });
+      continue;
+    }
     pins.push({
       at: { x: q.x, y: q.y + 3, z: q.z },
       kind: marked ? "enemy marked" : p.onTail !== undefined ? "enemy hunting" : "enemy",
@@ -251,7 +257,8 @@ export class FlightHud {
     const near = foes(m)
       .map((q) => ({ q, at: poseAt(q, tick) }))
       .map((f) => ({ ...f, d: Math.hypot(f.at.x - pose.x, f.at.y - pose.y, f.at.z - pose.z) }))
-      .filter((f) => f.d < 420);
+      .filter((f) => f.d < 420)
+      .sort((x, y) => x.d - y.d);
     this.lead.forEach((e, i) => {
       const f = near[i],
         at = f && !gone ? on(lead(o.eye, own, { ...f.at, vx: f.q.vx, vy: f.q.vy, vz: f.q.vz })) : undefined;
@@ -270,7 +277,7 @@ export class FlightHud {
       const v = project(q.at),
         away = offScreen(v, wide, high, inset);
       // One of ours, or a winch, is marked where it is seen and never from the edge.
-      if (away && (q.kind === "mate" || q.kind === "winch")) {
+      if (away && (q.kind === "mate" || (q.kind === "enemy far" && m.tally.met) || q.kind === "winch")) {
         p.e.hidden = true;
         return;
       }

@@ -80,6 +80,7 @@ function burnBalloon(g: Game, m: MissionState, q: AirState["balloons"][number]) 
 function downed(g: Game, m: MissionState, q: Plane, by: number) {
   q.hp = 0;
   q.down = g.tick;
+  m.tally.down = (m.tally.down ?? 0) + 1;
   // What each of the players shot down, for the page at the end; the squadron's own are theirs.
   if (by >= 0) {
     m.tally.kills++;

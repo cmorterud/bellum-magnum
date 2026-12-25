@@ -137,7 +137,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // AirState.rails, .drift, .winches and .mark, and more "air" and "burst" events.
 // 94: with one lane left the defence comes back along its whole line (lanesInUse), and
 // Germany's men and time on Mons.
-export const coopProtocol = 94;
+// 95: its big dogfight: the stage "melee" and its "air" events.
+export const coopProtocol = 95;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
