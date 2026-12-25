@@ -48,7 +48,7 @@ import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { drawRollingStock } from "./rolling-stock";
 import { poseSlung } from "./club";
-import { fortKit, rideKit, raidKit } from "./map-models";
+import { airshipKit, fortKit, rideKit, raidKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
 import { angleDelta } from "../awareness";
@@ -125,6 +125,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   const clearBreakage = warmBreakage(self, ahead);
   const clearGuns = warmGuns(self, self.camera.getPosition());
   const clearScatter = self.groundScatter?.warm(ahead);
+  const clearMission = self.map.zeppelin && airshipKit().warmMission(self, ahead);
   // One of the stand-ins as a body on the ground, taken to be near the camera:
   // on Beersheba they deploy 800 m from the ridge, too far off to be given one.
   const eye = self.camera.getPosition();
@@ -174,6 +175,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     clearBreakage();
     clearGuns();
     clearScatter?.();
+    if (clearMission) clearMission();
     if (corpse && self.casualties.includes(corpse)) {
       self.casualties.splice(self.casualties.indexOf(corpse), 1);
       self.releaseCasualty(corpse);

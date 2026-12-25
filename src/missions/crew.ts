@@ -6,6 +6,7 @@ import type { Command } from "../command";
 import { horseTakes } from "../cavalry/horse";
 import type { V3 } from "../engine/vec";
 import type { Game } from "../simulation";
+import { weaponProfile } from "../weapons";
 import type { Difficulty, Soldier } from "../sim-types";
 import { kitRaider } from "./raider";
 import type { CrewRole, MissionGoal, MissionState, Post } from "./types";
@@ -157,4 +158,20 @@ export function crewPart(g: Game, p: Soldier): Part | undefined {
   const here = p.target >= 0 && dist(prey, p) < 14 && Math.abs(prey.y - p.y) < 2;
   const at = here ? p : prey;
   return { goal: { x: at.x, y: at.y, z: at.z }, press: !here, facing: p.yaw, low: false };
+}
+
+/** Sights, trigger and magazine for a man who is carried along: the rest of his tick is the machine's. */
+export function gunAloft(g: Game, p: Soldier, c: Command) {
+  p.triggerPressed = c.fire && !g.mission!.result;
+  p.triggerHeld = c.fire;
+  const profile = weaponProfile(p);
+  if (p.reloadAt && g.tick >= p.reloadAt) {
+    const n = Math.min(profile.magazine - p.ammo, p.reserve);
+    p.ammo += n;
+    p.reserve -= n;
+    p.reloadAt = 0;
+  } else if (!p.reloadAt && p.ammo < profile.magazine && p.reserve > 0 && (c.reload || p.ammo === 0)) {
+    p.reloadAt = g.tick + profile.reloadTicks;
+    g.emit({ type: "reload", actor: p.id });
+  }
 }

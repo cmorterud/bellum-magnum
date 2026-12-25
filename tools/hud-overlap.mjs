@@ -143,7 +143,7 @@ const stages = {
   },
   mission: {
     query: "map=zeppelin&mode=mission",
-    run: `kill(3); assist(); callout();
+    run: `g.mission.tally.ride = -1e5; r.advance(3); kill(3); assist(); callout();
       const goal = g.mission.goals.find((q) => q.open && !q.done && !q.place); if (goal) { Object.assign(p, { x: goal.x, y: goal.y, z: goal.z }); goal.progress = 20; }
       r.tell({ type: "mission", phase: "spotted" }); r.advance(1);`,
   },
@@ -171,9 +171,13 @@ const stages = {
     query: "map=training",
     run: `r.training(4); callout(); r.advance(1);`,
   },
+  "mission-ride": {
+    query: "map=zeppelin&mode=mission",
+    run: `callout(); g.mission.tally.ride = g.tick - 32 * 30; r.advance(1);`,
+  },
   "mission-down": {
     query: "map=zeppelin&mode=mission",
-    run: `kill(3); callout(); p.hp = 20; p.downed = { since: g.tick, bleedUntil: g.tick + 600, wound: { kind: "bullet", weapon: "Rifle", source: -1, tick: g.tick, damage: 85 }, team: null, giveUp: 0 }; r.advance(1);`,
+    run: `g.mission.tally.ride = -1e5; r.advance(3); kill(3); callout(); p.hp = 20; p.downed = { since: g.tick, bleedUntil: g.tick + 600, wound: { kind: "bullet", weapon: "Rifle", source: -1, tick: g.tick, damage: 85 }, team: null, giveUp: 0 }; r.advance(1);`,
   },
 };
 

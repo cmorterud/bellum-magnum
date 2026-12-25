@@ -624,7 +624,7 @@ export function hud(host: HudHost, now: number) {
     else if (p.horse) staged.capture = "";
   }
   // In the observer's seat there is the gun, the bombs and the aeroplane, and nothing to be hit but her.
-  if (p.aloft) {
+  if (p.aloft && host.game.mission?.stage !== "ride") {
     staged.health = "";
     staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${p.ammo}<em> / ${p.reserve}</em></strong><small>${p.reloadAt ? `RELOADING · ${((p.reloadAt - host.game.tick) / 30).toFixed(1)}s` : "HOLD TO FIRE"}</small>`;
   }

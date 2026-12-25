@@ -322,7 +322,9 @@ A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one p
 
 ### Burn the Airship
 
-A boarding party lands on the stern of the Zeppelin with three jobs (`src/missions/airship-jobs.ts`). The first two can be done in any order, and a party may split up for them.
+**The way in** (`src/missions/airship-ride.ts`). Each player lies on the wing of a French two-seater for about 32 seconds, up out of the cloud and along the airship's side. Nothing can hurt him there, and he can shoot at the men on her back, who shoot at the aeroplanes. Jump drops him to the top deck as his machine skims over it; two and a half seconds later he is off anyway. The mission's clock starts when everyone is down. The first time it plays in full. After that Interact skips it, if everyone still flying holds it.
+
+The party has three jobs (`src/missions/airship-jobs.ts`). The first two can be done in any order, and a party may split up for them.
 
 - **The engine car.** A charge goes on the car at the end of a gangway behind the first station: three and a half seconds to set, nine to burn. The car tears off, and takes whoever is still out there with it. She swings over and stays leaning.
 - **Her own bombs.** Two levers in the bomb bay, one by each pair of doors, two seconds each. With both racks empty she rears up.

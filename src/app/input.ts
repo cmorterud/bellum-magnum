@@ -20,6 +20,7 @@ import { pads } from "../pads";
 import { scoped } from "../loadouts";
 import { PadPlay } from "./pad-play";
 import { el } from "./page-shell";
+import { flownIn } from "../missions/brief";
 import { coopMode, demo } from "./params";
 import { training } from "./page-map";
 import {
@@ -87,6 +88,8 @@ export function command(): Command {
     !tacticalMap.open;
   c.interact = !tacticalMap.open && (buttons.pendingInteract || held("interact"));
   buttons.pendingInteract = false;
+  // The way in to a mission is only skipped by someone who has seen it.
+  if (game.mission?.stage === "ride" && game.localPlayer.aloft && !flownIn()) c.interact = false;
   c.deployGun = buttons.kitCommand === "deploy";
   c.packGun = buttons.kitCommand === "pack";
   buttons.kitCommand = undefined;

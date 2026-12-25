@@ -66,6 +66,9 @@ export const previewShots = {
       const review = window.sectorRenderReview,
         me = review.local(),
         mission = review.mission();
+      // On her deck, the ride in long over.
+      mission.tally.ride = -1e5;
+      review.advance(3);
       for (const goal of mission.goals) Object.assign(goal, { done: true, until: undefined });
       Object.assign(mission.tally, { racks1: 1, racks2: 1, leap: 1, lurch: 1, ram: 0.9999 });
       me.hp = 1000;

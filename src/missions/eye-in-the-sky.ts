@@ -10,8 +10,20 @@ import { artilleryExplosionProfile } from "../destruction";
 import { dist, groundHeight } from "../map";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
-import { weaponProfile } from "../weapons";
-import { apart, bringOn, canStandAgain, enemies, goalInReach, hunters, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
+import {
+  apart,
+  bringOn,
+  canStandAgain,
+  enemies,
+  goalInReach,
+  gunAloft,
+  hunters,
+  onDifficulty,
+  placeAt,
+  players,
+  sendAway,
+  standing,
+} from "./crew";
 import { finish, hearten, open, recover } from "./flow";
 import { missionPlayers } from "./stand-in";
 import type { MissionGoal, MissionPlan, MissionScript, MissionState, Plane, Post } from "./types";
@@ -526,18 +538,7 @@ export const eyeInTheSky: MissionScript = {
     // The gun's ring takes most of its kick.
     p.recoilPitch *= eyeRules.kick;
     p.recoilYaw *= eyeRules.kick;
-    p.triggerPressed = c.fire && !m.result;
-    p.triggerHeld = c.fire;
-    const profile = weaponProfile(p);
-    if (p.reloadAt && g.tick >= p.reloadAt) {
-      const n = Math.min(profile.magazine - p.ammo, p.reserve);
-      p.ammo += n;
-      p.reserve -= n;
-      p.reloadAt = 0;
-    } else if (!p.reloadAt && p.ammo < profile.magazine && p.reserve > 0 && (c.reload || p.ammo === 0)) {
-      p.reloadAt = g.tick + profile.reloadTicks;
-      g.emit({ type: "reload", actor: p.id });
-    }
+    gunAloft(g, p, c);
     if (c.grenade && !m.result && m.tally.bombs > 0 && g.tick >= m.tally.bombAt) {
       m.tally.bombs--;
       m.tally.bombAt = g.tick + eyeRules.bombEvery;

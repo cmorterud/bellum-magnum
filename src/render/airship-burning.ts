@@ -145,6 +145,9 @@ export function wreckMesh(layout: ZeppelinLayout, side: -1 | 1) {
   return { positions, normals, colors, indices };
 }
 
+/** The halves she breaks into, for the shader warm-up. */
+export const burningHidden = (self: Renderer) => views.get(self)?.halves.map((h) => h.root) ?? [];
+
 /** Called as she is built for the mission. */
 export function readyBurning(self: Renderer) {
   const device = self.app.graphicsDevice;
