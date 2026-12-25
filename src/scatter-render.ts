@@ -62,6 +62,25 @@ export class GroundScatterView {
     }
     return true;
   }
+  // For the shader warm-up: one piece of each kind drawn at `at`. A match that
+  // opens off the laid-out field (the cavalry's ridge) has none near the eye,
+  // and the first one ridden up to built its shader. Returns the undo.
+  warm(at: pc.Vec3) {
+    const matrix = new pc.Mat4().setTranslate(at.x, at.y, at.z).data;
+    for (const [k, { buffer, instance, entity }] of this.pieces.entries()) {
+      if (entity.enabled) continue;
+      this.ring.data[k].set(matrix);
+      uploadInstances(buffer, this.ring.data[k], 1);
+      instance.instancingCount = 1;
+      entity.enabled = true;
+    }
+    return () => {
+      for (const [k, { instance, entity }] of this.pieces.entries()) {
+        instance.instancingCount = this.ring.counts[k];
+        entity.enabled = this.ring.counts[k] > 0;
+      }
+    };
+  }
   // Chunks share the terrain patch grid, so a crater's patch keys name them.
   invalidate(keys: Iterable<string>) {
     this.ring.invalidate(keys);

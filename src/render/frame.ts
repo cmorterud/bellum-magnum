@@ -123,9 +123,12 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   const ahead = self.camera.getPosition().clone().add(self.camera.forward.clone().mulScalar(warmAhead));
   const clearBreakage = warmBreakage(self, ahead);
   const clearGuns = warmGuns(self, self.camera.getPosition());
-  // One of the stand-ins near the camera as a body on the ground.
+  const clearScatter = self.groundScatter?.warm(ahead);
+  // One of the stand-ins as a body on the ground, taken to be near the camera:
+  // on Beersheba they deploy 800 m from the ridge, too far off to be given one.
+  const eye = self.camera.getPosition();
   let corpse: ReturnType<typeof buildCasualty>;
-  for (const p of g.players) if (p.id !== self.localPlayerId && (corpse = self.retainCasualty(p))) break;
+  for (const p of g.players) if (p.id !== self.localPlayerId && (corpse = self.retainCasualty({ ...p, x: eye.x, z: eye.z }))) break;
   // Let it fall a moment: a body's first steps run physics code nothing else
   // has, and cost 25 ms where later ones take 4.
   for (let i = 0; i < 4; i++) self.ragdollPhysics?.step(1 / 60);
@@ -169,6 +172,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     color.destroy();
     clearBreakage();
     clearGuns();
+    clearScatter?.();
     if (corpse && self.casualties.includes(corpse)) {
       self.casualties.splice(self.casualties.indexOf(corpse), 1);
       self.releaseCasualty(corpse);
