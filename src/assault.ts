@@ -81,8 +81,31 @@ export const createAssaultState = (): AssaultState => ({
   sequence: 0,
   missions: [],
 });
+
+// A man of an assault runs straight at his next point and plans no route. One
+// who meets something he can't run through gets `ticks` to be `metres` from
+// where he was; then he leaves the assault and finds his own way (at Ypres two
+// pushed at a trench wall for over a minute, 2026-12-25).
+const blockedRules = { ticks: 4 * 30, metres: 2.5 };
+const pushing = new WeakMap<Soldier, { x: number; z: number; since: number }>();
+function freeBlocked(g: Game) {
+  for (const p of g.players) {
+    if (p.assaultId === null) continue;
+    const from = pushing.get(p);
+    if (p.hp <= 0 || p.downed || p.mode !== "Advancing with squad") pushing.delete(p);
+    else if (!from || dist(from, p) > blockedRules.metres) pushing.set(p, { x: p.x, z: p.z, since: g.tick });
+    else if (g.tick - from.since >= blockedRules.ticks) {
+      pushing.delete(p);
+      p.assaultId = null;
+      p.path = [];
+      p.nextThink = g.tick;
+    }
+  }
+}
+
 export function advanceAssaults(g: Game) {
   if (!g.assaults.enabled || !g.map.terrain?.firingPositions) return;
+  if (g.tick % 10 === 0) freeBlocked(g);
   g.assaults.missions = g.assaults.missions.filter((m) => {
     const living = m.members.filter((id) => g.players[id]?.hp > 0 && g.players[id].assaultId === m.id);
     if (g.tick < m.expiresAt && living.some((id) => m.progress[id] < 3)) return true;
