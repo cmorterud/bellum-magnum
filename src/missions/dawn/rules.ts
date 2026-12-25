@@ -1,0 +1,109 @@
+// The numbers of the Dawn Patrol (src/missions/dawn-patrol.ts), and what the game has to know of it beforehand.
+import { aerodrome } from "../../flight/land";
+import type { MissionPlan } from "../types";
+
+export const patrolRules = {
+  // The seats, from the middle of the machine: the pilot under the wing, the observer behind him with his back to him.
+  pilot: { back: 0.55, up: -0.62 },
+  gunner: { back: 1.55, up: -0.55 },
+  muzzle: 420,
+  reach: 520,
+  // The pilot's Vickers, through the propeller.
+  vickers: { every: 3, rounds: 600, damage: 7, spread: 0.004 },
+  // The Lewis on its ring: every round where the sights are, but for the shake of the machine.
+  lewis: { damage: 9, reserve: 1100, spread: 0.005 },
+  bombs: 10,
+  bombEvery: 14,
+  bombReach: 17,
+  // More than one pass of the pilot's gun: both guns are wanted, or a second go.
+  balloonHp: 190,
+  // The lorry whose winch hauls a balloon down; with it smashed she stays up.
+  winchHp: 60,
+  // How near the middle of a balloon, or of a machine, a round has to pass.
+  balloonSize: 6.2,
+  planeSize: 2.7,
+  // The balloon's height, and what its crew can haul her down to once they know she is wanted, and how fast.
+  balloonUp: 250,
+  balloonLow: 95,
+  winch: { recruit: 0.8, regular: 1.6, veteran: 2.4 },
+  spares: { recruit: 3, regular: 2, veteran: 1 },
+  scoutHp: { recruit: 45, regular: 60, veteran: 75 },
+  aceHp: { recruit: 120, regular: 160, veteran: 170 },
+  // The best man they have beside the rest: his rounds, and how long he is away between his passes.
+  aceRound: 1,
+  aceRest: 1,
+  // Scouts that come after the first balloon, and how many are left to fight before the train.
+  scouts: { recruit: 1, regular: 2, veteran: 3 },
+  // What comes at the squadron on the way over the lines, and after the second balloon.
+  divers: { recruit: 2, regular: 2, veteran: 3 },
+  raiders: { recruit: 1, regular: 2, veteran: 2 },
+  // Seconds one of ours lasts with an enemy on his tail, and what our gunners' rounds take.
+  hunted: { recruit: 22, regular: 16, veteran: 12 },
+  mateHp: 100,
+  mateRound: 2.4,
+  // How many of ours go after the enemy at once; the rest keep station over the players.
+  helps: { recruit: 3, regular: 2, veteran: 1 },
+  // With this much of him left a scout who is shot at by the players lets go of the man he is after.
+  letsGo: 0.6,
+  // What one round takes, how true they shoot, and how long they stay away between passes.
+  // Veteran sends more of them and is short of spare machines, so a round of theirs takes less.
+  foeRound: { recruit: 1.4, regular: 1.9, veteran: 1.05 },
+  foeSpread: { recruit: 0.034, regular: 0.026, veteran: 0.028 },
+  // How hard they turn beside what their machine can do, and how much faster than she is they come when they have dropped behind.
+  foeTurns: { recruit: 0.88, regular: 0.97, veteran: 1.03 },
+  foeGain: { recruit: 14, regular: 18, veteran: 22 },
+  foeRest: { recruit: 9 * 30, regular: 6.5 * 30, veteran: 8 * 30 },
+  gunRound: { recruit: 1, regular: 1.5, veteran: 0.8 },
+  archie: { recruit: 3 * 30, regular: 2.2 * 30, veteran: 1.6 * 30 },
+  // A holed tank costs her this much a second till it is plugged, which takes this long with nobody on the gun.
+  leaks: 0.9,
+  plugTicks: 3.5 * 30,
+  // Out of trouble the observer can put right what he can reach, so many a second, no further than this.
+  mends: 5,
+  mended: 75,
+  fuelSeconds: { recruit: 900, regular: 780, veteran: 690 },
+  swapTicks: 4 * 30,
+  // How long an enemy the gunner has pointed out stays marked.
+  marked: 14 * 30,
+};
+export const plan: MissionPlan = {
+  id: "dawn-patrol",
+  team: "blue",
+  seats: 2,
+  crew: 1,
+  start: [0, 1].map((i) => ({ x: aerodrome.start.x - i, y: aerodrome.y, z: aerodrome.start.z, yaw: aerodrome.start.yaw })),
+  seconds: 17 * 60,
+};
+
+/** Where each of the squadron keeps, beside the leader: metres to his right, above him and behind him. The players' own is 1, the leader 2. */
+export const slots: Record<number, { right: number; up: number; back: number }> = {
+  1: { right: 26, up: 4, back: 30 },
+  2: { right: 0, up: 0, back: 0 },
+  3: { right: -26, up: 4, back: 26 },
+  4: { right: 52, up: 8, back: 58 },
+  5: { right: -52, up: 8, back: 52 },
+  6: { right: 6, up: 12, back: 74 },
+};
+/** Off the grass and over the lines the squadron keeps together: the pilot can move about in his place, and no more. */
+export const rails = {
+  // Seconds from the start: the propeller is swung, the leader's green light, and he rolls. The rest follow him this far apart.
+  swing: 3,
+  light: 6.5,
+  roll: 8,
+  apart: 0.35,
+  cruise: 42,
+  // How far to a side, and up and down, he can go from his place, and how fast.
+  side: 15,
+  height: 9,
+  drift: 8,
+  // Where the leader goes, and from which leg on the enemy is about; past the last he lets them go.
+  way: [
+    { x: -820, y: 130, z: 20 },
+    { x: -420, y: 260, z: -330 },
+    { x: -40, y: 330, z: -230 },
+    { x: 330, y: 335, z: 60 },
+  ],
+  cross: 1,
+  // Nobody is shot down before he has had the stick: this much is always left of her.
+  floor: 45,
+};

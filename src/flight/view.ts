@@ -6,7 +6,8 @@ import * as pc from "playcanvas";
 import type { BattleFxCore as BattleFx } from "../battle-fx";
 import { FxQuads } from "../engine/render/fx-quads";
 import type { V3 } from "../engine/vec";
-import { patrolRules } from "../missions/dawn-patrol";
+import { patrolRules, rails } from "../missions/dawn/rules";
+import { patrolSeconds } from "../missions/dawn/squadron";
 import type { AirState, MissionState, Plane } from "../missions/types";
 import type { Event } from "../sim-types";
 import { puffPixels } from "../zeppelin-raid-view";
@@ -34,6 +35,7 @@ import { grainPixels, paintLand } from "./land-picture";
 import { gunnerEye, ringGunRules } from "./ring-gun";
 import { bomb, scenery, wagon } from "./scenery";
 import { Shape, tint } from "./shape";
+import { SquadronView } from "./squadron-view";
 
 const deg = 180 / Math.PI;
 type Machine = { root: pc.Entity; prop: pc.Entity; blur: pc.Entity; rudder?: pc.Entity; elevator?: pc.Entity; seen: number };
@@ -112,6 +114,7 @@ export class FlightView {
   private eye = new pc.Vec3();
   private turn = new pc.Quat();
   private carry = 0;
+  private squadron: SquadronView;
   constructor(
     private app: pc.AppBase,
     parent: pc.Entity,
@@ -124,6 +127,10 @@ export class FlightView {
     m.gloss = 0.28;
     m.cull = pc.CULLFACE_NONE;
     m.update();
+    this.squadron = new SquadronView(
+      { shape: this.shape.bind(this), place: (name, mesh, on, shadows, material) => this.place(name, mesh, on, shadows, material) },
+      this.materials,
+    );
   }
 
   private mesh(s: Shape) {
@@ -133,6 +140,8 @@ export class FlightView {
     m.setColors(s.colors);
     m.setIndices(s.indices);
     m.update(pc.PRIMITIVE_TRIANGLES);
+    // Held here: or it would go with the last thing drawn from it, and the next one would have nothing.
+    m.incRefCount();
     this.meshes.push(m);
     return m;
   }
@@ -391,6 +400,7 @@ export class FlightView {
     );
     blur.setLocalPosition(at.x, at.y, at.z);
     m = { root, prop, blur, seen: 0 };
+    if (p.side === "friends") this.squadron.crew(p, root);
     if (own) {
       const hinge = (name: string, make: () => Shape, o: V3) => {
         const e = this.place(name, this.shape(name, make), root);
@@ -569,6 +579,7 @@ export class FlightView {
     if (!m || !a) return;
     this.manned = false;
     this.drawGround(m, a, core, tick, dt);
+    this.squadron.draw(m, a, core, tick, dt);
     for (const p of m.planes ?? []) this.drawPlane(p, m, a, o, tick, dt, seconds);
     this.fired = 0;
     this.tracers = this.tracers.filter((q) => tick >= q.at && tick - q.at < 38);
@@ -630,11 +641,13 @@ export class FlightView {
     if (wrecked) return;
     q.root.setPosition(pose.x, pose.y, pose.z);
     q.root.setRotation(attitude(pose, this.turn));
-    const engine = own ? (a.hp <= 0 ? 0 : 0.25 + a.throttle * 0.75) : p.down !== undefined ? 0.15 : 1,
+    const swung = own && m.stage === "takeoff" ? patrolSeconds(m, tick) - rails.swing : 1,
+      engine = own ? (a.hp <= 0 || swung < 0 ? 0 : 0.25 + a.throttle * 0.75) : p.down !== undefined ? 0.15 : 1,
       fast = engine > 0.3;
     q.blur.enabled = fast;
     q.prop.enabled = !fast;
-    q.prop.setLocalEulerAngles(0, 0, (seconds * 700 * Math.max(0.2, engine)) % 360);
+    // Still, till the mechanic pulls it over.
+    q.prop.setLocalEulerAngles(0, 0, swung < 0 ? 70 + Math.max(0, swung + 0.5) * 500 : (seconds * 700 * Math.max(0.2, engine)) % 360);
     const v = { x: p.vx * 30, y: p.vy * 30, z: p.vz * 30 },
       tail = this.turn.transformVector(new pc.Vec3(0, 0.2, 1));
     if (p.down !== undefined && !own) {
@@ -864,7 +877,8 @@ export class FlightView {
       core.flak(at, seed);
       const d = Math.hypot(at.x - this.eye.x, at.y - this.eye.y, at.z - this.eye.z);
       if (d < 45) this.sway.roll += (seed % 2 ? 1 : -1) * 0.12 * (1 - d / 45);
-    } else if (e.kind === "hit") core.exhaust(at, { x: 0, y: 1, z: 0 }, 0.6, seed);
+    } else if (e.kind === "green" || e.kind === "red") this.squadron.fire(e.kind, at);
+    else if (e.kind === "hit") core.exhaust(at, { x: 0, y: 1, z: 0 }, 0.6, seed);
     else if (e.kind === "bomb") core.blast(at, "heavy", seed, 1.3);
     else if (e.kind === "wagon") {
       core.blast(at, "heavy", seed, 2.6);
