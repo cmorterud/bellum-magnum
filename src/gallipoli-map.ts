@@ -473,6 +473,7 @@ const gallipoli = onceWork(function* () {
         { flags: ["G"], spawn: { blue: { x: 22, z: -40, half: 22 }, red: { x: 106, z: 42, half: 22 } } },
       ],
       waves: true,
+      // ANZAC won 2 of 4 bot matches at 40 a side with these (2026-12-24).
       pool: { perSoldier: 8, perPhase: 2 },
       clock: { start: 480, perPhase: 270 },
       // August 1915: the ships and the few guns ashore shelled the Ottoman

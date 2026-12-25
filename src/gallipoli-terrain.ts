@@ -279,6 +279,11 @@ export function gallipoliHeight(x: number, z: number): number {
   h += 2.8 * bump(x - p.chunukBair.x, z - p.chunukBair.z, 26);
   h += 1.2 * bump(x - p.scrubbyKnoll.x, z - p.scrubbyKnoll.z, 16) - 1.6 * smooth(10, 24, z) * smooth(30, 50, x);
 
+  // A shallow draw runs up toward Scrubby Knoll: dead ground from the crest,
+  // where the attack can gather and climb most of the way unseen. It stalled
+  // here more than anywhere (bot matches, 2026-12-24).
+  h += gully(z - p.scrubbyKnoll.z - 8, 2 * band(x, 20, 42, 8), 3, 6);
+
   // Small irregular relief everywhere but the beach, gentler near the flags.
   const rough = 0.45 * Math.sin(x * 0.31 + z * 0.17) * Math.sin(z * 0.23 - x * 0.07) + 0.3 * Math.sin(x * 0.13 - z * 0.29 + 1.7);
   const calm = Math.min(...Object.values(p).map((q) => Math.hypot(x - q.x, z - q.z))) < 12 ? 0.3 : 1;
