@@ -12,6 +12,13 @@ import { deviceChunks } from "./shader-chunks";
 // `?pcfnear=0` keeps PCF5 everywhere.
 export const shadowFilterRules = { near: 14, seam: 4 };
 
+// Whether anything gets PCF5 is a uniform, so taking it away in the middle of a
+// battle needs no new shaders. As a shadow type of its own, PCF3 made every
+// material's shader again, and the ground was gone until the last was compiled.
+export function setNearShadowFilter(device: pc.GraphicsDevice, soft: boolean) {
+  device.scope.resolve("bmShadowNear").setValue(soft ? shadowFilterRules.near : -1000);
+}
+
 const pcf3 = `
 float _bmShadowPCF3x3(SHADOWMAP_ACCEPT(shadowMap), vec3 shadowCoord, vec3 shadowParams) {
 	float z = shadowCoord.z;
@@ -50,16 +57,16 @@ export function nearShadowFilterChunk(engineChunk: string, rules = shadowFilterR
   const entry =
     /float getShadowPCF5x5\(SHADOWMAP_ACCEPT\(shadowMap\), vec3 shadowCoord, vec4 shadowParams\) \{\s*return _getShadowPCF5x5\(SHADOWMAP_PASS\(shadowMap\), shadowCoord, shadowParams\.xyz\);\s*\}/;
   if (!entry.test(engineChunk)) return undefined;
-  const near = rules.near.toFixed(1),
-    seam = rules.seam.toFixed(1);
+  const seam = rules.seam.toFixed(1);
   return (
+    `\nuniform float bmShadowNear;\n` +
     pcf3 +
     engineChunk.replace(
       entry,
       `float getShadowPCF5x5(SHADOWMAP_ACCEPT(shadowMap), vec3 shadowCoord, vec4 shadowParams) {
 	float bmDepth = 1.0 / gl_FragCoord.w;
 	float bmDither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-	if (bmDepth > ${near} + bmDither * ${seam}) return _bmShadowPCF3x3(SHADOWMAP_PASS(shadowMap), shadowCoord, shadowParams.xyz);
+	if (bmDepth > bmShadowNear + bmDither * ${seam}) return _bmShadowPCF3x3(SHADOWMAP_PASS(shadowMap), shadowCoord, shadowParams.xyz);
 	return _getShadowPCF5x5(SHADOWMAP_PASS(shadowMap), shadowCoord, shadowParams.xyz);
 }`,
     )
@@ -73,5 +80,6 @@ export function installNearShadowFilter(device: pc.GraphicsDevice) {
     chunk = engine && nearShadowFilterChunk(engine);
   if (!chunk) return false;
   chunks!.set("shadowPCF5PS", chunk);
+  setNearShadowFilter(device, true);
   return true;
 }

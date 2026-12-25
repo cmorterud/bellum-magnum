@@ -29,6 +29,26 @@ export const qualityProfiles: Record<Quality, QualityProfile> = {
   high: { postProcessing: true, ssao: { scale: 0.5, samples: 8 }, samples: 2, cascades: 3, shadowDistance: 120, shadowResolution: 2048 },
 };
 
+// Low draws straight to the canvas, for which every shader of the scene is
+// another one: switched to in a battle, sky, ground and men were gone for the
+// seconds they took to compile (2026-12-25). So a battle under way that is too
+// slow at Medium stays there with Low's shadow size and reach, coarser ambient
+// occlusion and fewer pixels. None of these needs a new shader; one cascade
+// instead of two, or no occlusion, would. The next page load starts at Low.
+export interface EasedProfile extends QualityProfile {
+  pixelRatio: number;
+}
+export const easedProfile: EasedProfile = {
+  ...qualityProfiles.medium,
+  ssao: { scale: 0.25, samples: 8 },
+  shadowDistance: qualityProfiles.low.shadowDistance,
+  shadowResolution: qualityProfiles.low.shadowResolution,
+  pixelRatio: 0.75,
+};
+/** What a level is drawn with; `eased` only counts at Medium. */
+export const profileOf = (quality: Quality, eased = false): QualityProfile & { pixelRatio?: number } =>
+  eased && quality === "medium" ? easedProfile : qualityProfiles[quality];
+
 export const qualityStorageKey = saveKeys.quality;
 export function parseQuality(value: string | null | undefined): QualityChoice | undefined {
   return (qualityChoices as string[]).includes(value ?? "") ? (value as QualityChoice) : undefined;

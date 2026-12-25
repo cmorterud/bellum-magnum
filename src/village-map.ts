@@ -440,11 +440,11 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       ],
       ambush: true,
       // The lanes stay apart; men only gather before each rush on the main effort's
-      // flag. Germany won 2 of 4 bot matches at 40 a side with this, and 0 of 4
-      // without it, even with more men (2026-12-25).
+      // flag.
       waves: true,
-      pool: { perSoldier: 7.25, perPhase: 2 },
-      clock: { start: 465, perPhase: 360 },
+      // Germany won 10 of 16 bot matches at 40 a side with these (2026-12-25).
+      pool: { perSoldier: 8.25, perPhase: 2.25 },
+      clock: { start: 510, perPhase: 375 },
       // At the whistle the grey columns march on the canal behind the guns.
       // Sunday morning: the bells ring for mass for the first seconds, until
       // the bombardment opens.

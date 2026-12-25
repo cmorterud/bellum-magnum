@@ -370,23 +370,29 @@ try {
       [side, side],
     );
   // Each player sees both connections; the guest's lag shows on both screens.
-  const pings = await waitFor(
-    "both players' latency in the corner",
-    async () => {
-      const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
-      const value = (line, who) => Number(line?.match(new RegExp(who + " (\\d+) ms", "u"))?.[1]);
-      const result = { host: value(host, "You"), guestSeenByHost: value(host, ownName.source), guest: value(guest, "You") };
-      return Object.values(result).every(Number.isFinite) && result;
-    },
-    10_000,
-  );
+  const latencies = async () => {
+    const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
+    const value = (line, who) => Number(line?.match(new RegExp(who + " (\\d+) ms", "u"))?.[1]);
+    const result = { host: value(host, "You"), guestSeenByHost: value(host, ownName.source), guest: value(guest, "You") };
+    return Object.values(result).every(Number.isFinite) && result;
+  };
+  const pings = await waitFor("both players' latency in the corner", latencies, 10_000);
   assert.ok(pings.guest > 2 * guestLag.baseMs, `guest latency ${pings.guest} ms includes the simulated lag`);
   assert.ok(pings.guestSeenByHost > 2 * guestLag.baseMs, "the host sees the guest's latency");
   // On a big battlefield a shared CI runner's simulation load (32 a side in the
   // local Worker, two software-rendered browsers) adds 200+ ms to both seats,
   // which swamps the guest's ~80 ms of simulated lag; compare them on Fort Vaux.
+  // Even there the first readings are of two browsers still loading the round
+  // (519 v 385 ms on a busy runner, 2026-12-25), so give them time to settle.
   if (mapId === "fort-vaux")
-    assert.ok(pings.host < pings.guest, `the host's clean connection reads lower (${pings.host} vs ${pings.guest} ms)`);
+    await waitFor(
+      "the host's clean connection to read lower than the guest's",
+      async () => {
+        const now = await latencies();
+        return now && now.host < now.guest;
+      },
+      30_000,
+    );
   if (process.env.COOP_SCREENSHOTS)
     for (const [name, browser] of [
       ["host", first],

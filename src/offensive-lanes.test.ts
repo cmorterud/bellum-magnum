@@ -112,6 +112,30 @@ describe("lanes", () => {
     expect(laneSpawn(g, "red", lane).x).toBe(plan.phases[0].spawn!.red!.x);
   });
 
+  it("brings the defence back along its whole line once one lane is left, the attack behind its front", () => {
+    const g = still();
+    wait(g, 2);
+    const o = g.offensive!,
+      last = o.lanes![2],
+      z = map.sectors[index("C")].z;
+    for (const l of o.lanes!) l.at = l === last ? l.flags.length - 1 : l.flags.length;
+    away(g, "blue");
+    away(g, "red");
+    const back = (team: "blue" | "red") =>
+      side(g, team).map((p) => {
+        p.objective = index("C");
+        g.respawn(p);
+        return Math.abs(p.z - z) < laneRules.spawnHalf + 8;
+      });
+    expect(back("red").every(Boolean)).toBe(true);
+    const blue = back("blue");
+    expect(blue).toContain(true);
+    expect(blue).toContain(false);
+    // The guns stay off all of that line.
+    away(g, "red");
+    for (const l of o.lanes!) expect(spawnDistance(g, "blue", laneSpawn(g, "blue", l))).toBe(0);
+  });
+
   it("brings a player back in the lane he picked and a bot back in his squad's", () => {
     const g = still([0]);
     wait(g, 2);
