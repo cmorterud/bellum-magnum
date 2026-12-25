@@ -74,8 +74,7 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 60: the Spring Offensive's covered ways and posts, ground both ends walk on.
 // 61: Verdun's attack in four phases, and Fort Souville's gate and ditch, solid, on the field.
 // 62: Verdun's French posts, its second ravine and the living wood.
-// 63: Nimy's lanes and its two moored barges.
-// 64: Nimy's new terraces and the side street between them.
+// 63: Nimy's lanes and its two moored barges. 64: its new terraces and the side street between them.
 // 65: Railhead's rolling wagons, trolley and footbridge (src/rolling-stock.ts):
 // a page walks its own rider along with them, and "shunt" changes.
 // 66: the flooded Hanebeek at Ypres: MapDefinition.flood, its bed, and the pace of wading it.
@@ -126,7 +125,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 103: Gallipoli's defenders take a full line, and waves go in under their own shells (src/ai/wave.ts).
 // 104: ways up out of the German support trench at Ypres, and its Germans hold a line (src/trench-map.ts).
 // 105: cover is built down to the ground under it (src/seat-cover.ts), so its boxes are taller.
-export const coopProtocol = 105;
+// 106: a horse kills whoever he touches ("trod", src/missions/charge.ts).
+export const coopProtocol = 106;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

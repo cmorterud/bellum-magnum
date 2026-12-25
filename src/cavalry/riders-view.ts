@@ -9,7 +9,7 @@ import { uploadInstances } from "../engine/render/used-upload";
 import { poseTable, tableBones, tableRows } from "./gait";
 import { riderDiffusePS, riderInstancingVS, riderNormalVS, riderStride, riderTransformVS } from "./horse-shader";
 import { horseMesh } from "./horse-shape";
-import { riderFaces, riderMesh } from "./rider-shape";
+import { gunnerMesh, riderFaces, riderMesh } from "./rider-shape";
 import type { Detail, SkinnedMesh } from "./skin-builder";
 
 /** One horse and whoever is on him, as this frame should draw them. */
@@ -36,6 +36,8 @@ export interface Mounted {
   blow: number;
   horse: boolean;
   rider: boolean;
+  /** A gunner on his own feet, in place of a rider. */
+  afoot?: boolean;
   /** The player himself, seen with his own eyes: arms, legs and sabre, but no head or body in the way. */
   bare?: boolean;
 }
@@ -54,7 +56,7 @@ const linear = (hex: string) => [1, 3, 5].map((i) => (Number.parseInt(hex.slice(
 const semantics = [pc.SEMANTIC_ATTR10, pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR13];
 type Bucket = { instance: pc.MeshInstance; buffer: pc.VertexBuffer; data: Float32Array; count: number; shadow: boolean };
 const details: Detail[] = ["near", "mid", "far"];
-type Slot = `horse-${Detail | "shadow"}` | `rider-${"mid" | "far" | "shadow"}` | `rider-near-${number}`;
+type Slot = `horse-${Detail | "shadow"}` | `rider-${"mid" | "far" | "shadow"}` | `rider-near-${number}` | "gunner";
 /** The regular soldiers' surface atlas (src/model-surfaces.ts), as the renderer has it. */
 export interface RiderSurfaces {
   diffuse: pc.Texture;
@@ -105,6 +107,8 @@ export class RidersView {
         if (detail === "mid" && this.shadows) this.buckets[`${who}-shadow`] = this.bucket(mesh, true);
         yield who;
       }
+    this.buckets.gunner = this.bucket(this.mesh(gunnerMesh()), false);
+    yield "a gunner";
   }
   private table() {
     const width = tableBones * 3,
@@ -199,6 +203,10 @@ export class RidersView {
   }
   /** One more to draw, this far from the eye; `seen` false when he is behind it and only his shadow could show. */
   add(m: Mounted, distance: number, seen = true) {
+    if (m.afoot) {
+      if (seen) this.write(this.buckets.gunner, m);
+      return;
+    }
     const detail = distance < ridersRules.near ? "near" : distance < ridersRules.mid ? "mid" : "far";
     if (seen) {
       if (m.horse) this.write(this.buckets[`horse-${detail}`], m);

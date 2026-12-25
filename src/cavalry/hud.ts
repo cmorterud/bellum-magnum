@@ -3,7 +3,7 @@
 import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { chargeSetting, horseInReach } from "../missions/charge";
-import { paceNames, paces } from "./horse";
+import { jumpAhead, paceNames, paces } from "./horse";
 import { trenchAt } from "./setting";
 
 const bar = (share: number, kind = "") =>
@@ -29,6 +29,8 @@ export interface RideKeys {
   interact: string;
   jump: string;
 }
+/** Seconds before a trench or a wall that the player is told to get ready, and to jump. */
+const jumpCall = { ready: 2.6, now: 0.7 };
 const warn = (text: string) => `<small class="charge-prompt">${text}</small>`;
 
 /** The one thing he should know or do now. */
@@ -45,11 +47,13 @@ export function ridePrompt(g: Game, p: Soldier, k: RideKeys): string {
     return r.loose.some((q) => q.mate === p.id) && m.stage !== "wells" ? "<small>ANOTHER HORSE IS COMING TO YOU</small>" : "";
   }
   if (h.tied) return "<small>WAIT FOR THE WHISTLE</small>";
-  const far = toTrench(g, p);
-  if (m.stage === "ride") {
-    if (far > 0 && far < Math.max(9, h.speed * 1.5) && h.air === undefined) return warn(`${k.jump} · JUMP`);
-    return "";
+  // In good time for whatever lies across his way, and then the moment to go.
+  const far = jumpAhead(g.map, p, h, jumpCall.ready);
+  if (far !== undefined) {
+    const now = far <= h.speed * jumpCall.now;
+    return `<div class="jump-call${now ? " now" : ""}"><kbd>${k.jump}</kbd><strong>${now ? "JUMP!" : "GET READY TO JUMP"}</strong></div>`;
   }
+  if (m.stage === "ride") return "";
   const well = m.goals.find((q) => q.open && !q.done && q.reach > 0 && Math.hypot(q.x - p.x, q.z - p.z) < 14);
   if (well)
     return `<small><b>${h.speed > 4.5 ? `${k.backward} · SLOW DOWN` : `${k.interact} · GET OFF`}</b> · ${well.label.toUpperCase()}</small>`;

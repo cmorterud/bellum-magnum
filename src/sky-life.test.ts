@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { beershebaMap } from "./beersheba-map";
 import { battlefields } from "./battlefields";
 import { groundHeight } from "./map";
 import { aircraftAt, aircraftDrone, mapAircraft, RatPack, ratRules, type Aircraft } from "./sky-life";
 import { airframeParts, basisFor, BoxWriter, ratParts, skyLifeCaps } from "./sky-life-view";
 
-const map = (id: string) => battlefields.find((m) => m.id === id)!;
+const map = (id: string) => [...battlefields, beershebaMap].find((m) => m.id === id)!;
 const sweep = (id: string, from: number, to: number, step = 1) => {
   const seen: Aircraft[] = [];
   for (let t = from; t < to; t += step) seen.push(...aircraftAt(map(id), t).map((a) => ({ ...a })));

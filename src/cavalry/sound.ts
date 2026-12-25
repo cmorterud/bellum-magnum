@@ -194,7 +194,11 @@ export class RideAudio {
       this.hiss(audio, at, 0.5, 420, 0.7, 0.5, 160);
       if (mine) audio.bodyFall();
     } else if (e.news === "cut") this.hiss(audio, at, 0.6, 1900, 1.2, 0.12, 500);
-    else if (e.news === "mount") this.blow(audio, 0.12, 0.5);
+    else if (e.news === "trod") {
+      // Shoulder and hooves: a dull, heavy knock.
+      this.hiss(audio, at, 1, 190, 0.9, 0.28, 70);
+      this.hiss(audio, at, 0.35, 900, 0.8, 0.09, 300);
+    } else if (e.news === "mount") this.blow(audio, 0.12, 0.5);
   }
   destroy() {
     if (!this.bed) return;

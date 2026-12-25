@@ -17,6 +17,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Each side can call artillery once a minute, with one strike in the air at a time.
 - Artillery opens the way for infantry: it pins and wounds more than it kills. Calling is one circle and one click, every shell lands inside the circle shown, and the first shell is the warning. No test shots and no other shell types than shells, smoke and gas.
 - Capture-the-flag carriers hold the flag in both hands: no weapon and no tank. They may ride home in the patrol car.
+- In the cavalry charge the horse is a weapon: any part of him that touches an enemy kills. The sabre only reaches further.
 - All infantry-carried weapons share one muzzle velocity; pistols are slower.
 - Fun and immersion come before strict history. Don't tune bot matches to exact parity; avoid lopsided results.
 - Every soldier wears a trench cloak, cut and dyed for his army (`src/cloak-look.ts`). It takes the place of his pack.

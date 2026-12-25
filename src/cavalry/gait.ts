@@ -120,12 +120,13 @@ export const joints = {
   body: [0, 1.15, 0] as P3,
   neck: [0, 1.28, -0.55] as P3,
   poll: [0, 1.93, -1.02] as P3,
-  dock: [0, 1.36, 0.74] as P3,
-  brush: [0, 1.08, 0.92] as P3,
-  hip: [0.15, 1.16, 0.44] as P3,
-  stifle: [0.17, 0.9, 0.3] as P3,
-  hock: [0.15, 0.54, 0.66] as P3,
-  hindFetlock: [0.14, 0.17, 0.6] as P3,
+  dock: [0, 1.36, 0.77] as P3,
+  brush: [0, 1.08, 0.98] as P3,
+  // The hind leg hangs from the point of the buttock: hock and cannon stand plumb under it.
+  hip: [0.15, 1.17, 0.56] as P3,
+  stifle: [0.17, 0.89, 0.4] as P3,
+  hock: [0.15, 0.55, 0.79] as P3,
+  hindFetlock: [0.14, 0.17, 0.75] as P3,
   elbow: [0.16, 0.95, -0.5] as P3,
   knee: [0.15, 0.53, -0.52] as P3,
   foreFetlock: [0.14, 0.17, -0.5] as P3,
@@ -215,7 +216,7 @@ export function footfall(gait: Gait, leg: number, phase: number): Step {
     sweep = gait.duty * gait.stride,
     rest = hind ? stand.hind : stand.fore,
     // Hind feet come down well under him, forefeet well out in front, the more so the faster.
-    middle = rest.z + (hind ? -0.12 : -0.06) * Math.min(1, gait.stride / 3.7);
+    middle = rest.z + (hind ? -0.1 : -0.06) * Math.min(1, gait.stride / 3.7);
   if (u < gait.duty) {
     const t = u / gait.duty;
     return {
@@ -355,6 +356,8 @@ export const riderJoints = {
   hand: [0.27, 1.45, 0.005] as P3,
   hip: [0.13, 1.58, -0.04] as P3,
 };
+/** How far down from the saddle his boots stand. */
+export const riderAfoot = 0.66;
 const R = riderJoints;
 interface Sit {
   /** Out of the saddle (metres), leaning forward, turned to his right, and his head brought up against it. */
@@ -385,6 +388,7 @@ function sit(o: Sit): Rigid[] {
   const blade = chain(right[1], about(R.hand, chain(yawed(o.arm.twist), pitched(o.arm.wrist))));
   return [seat, chest, face, cape, hem, right[0], right[1], blade, left[0], left[1], leg(-1), leg(1)];
 }
+const afoot = (o: Sit) => sit(o).map((m) => chain(shift(0, -riderAfoot, 0), m));
 // The sabre lies along his forearm's way when `wrist` is 0, that is straight down with his arm at his side.
 const carry = { fore: 0.12, out: 0.12, bend: 1.35, wrist: 1.65, twist: 0 };
 const point = { fore: 1.28, out: 0.16, bend: 0.22, wrist: 0.12, twist: 0 };
@@ -397,7 +401,7 @@ const between = (a: Arm, b: Arm, t: number): Arm => ({
   twist: mix(a.twist, b.twist, t),
 });
 
-export type RiderClip = "easy" | "post" | "carry" | "point" | "low" | "draw" | "cutRight" | "cutLeft" | "thrown";
+export type RiderClip = "easy" | "post" | "carry" | "point" | "low" | "draw" | "cutRight" | "cutLeft" | "thrown" | "serve" | "guard";
 /** How far he folds and streams at each clip's pace, going round with the horse's stride. */
 export function riderPose(clip: RiderClip, t: number): Rigid[] {
   const beat = Math.sin(tau * t),
@@ -450,6 +454,24 @@ export function riderPose(clip: RiderClip, t: number): Rigid[] {
       const swing = swell(t, 0.2, 0.42, 0.6, 0.95);
       return sit({ ...ride(0.4, 0.06, arm, 0.85, 0), lean: 0.4 + 0.22 * swing, turn: (left ? -0.75 : 0.55) * swing });
     }
+    // On foot, by the guns: his seat let down until his boots are on the ground.
+    case "guard":
+      return afoot({
+        ...ride(0.02, 0, { fore: -0.12, out: 0.1, bend: 0.5, wrist: 0, twist: 0 }, 0.05, 0),
+        turn: 0.14 * Math.sin(tau * t),
+        rein: -0.1 + 0.05 * beat,
+      });
+    case "serve": {
+      // Bent to the breech: a round up from the trail, home, and clear of the recoil.
+      const lift = swell(t, 0, 0.18, 0.26, 0.46),
+        ram = swell(t, 0.3, 0.42, 0.5, 0.7);
+      return afoot({
+        ...ride(0.12, 0, { fore: 0.5 + 0.7 * ram, out: 0.12, bend: 1.15 - 0.7 * ram + 0.3 * lift, wrist: 0, twist: 0 }, 0.08, 0),
+        lean: 0.12 + 0.55 * lift + 0.2 * ram,
+        turn: 0.7 * lift - 0.15 * ram,
+        rein: 0.45 + 0.6 * ram,
+      });
+    }
     case "thrown": {
       // Over the horse's shoulder and on to the ground, where he stays.
       const go = ease(t / 0.75),
@@ -487,6 +509,8 @@ export const riderRows = {
   cutRight: 24,
   cutLeft: 24,
   thrown: 40,
+  serve: 48,
+  guard: 32,
 } as const satisfies Record<RiderClip, number>;
 const round = new Set<HorseClip | RiderClip>([
   "stand",
@@ -500,6 +524,8 @@ const round = new Set<HorseClip | RiderClip>([
   "carry",
   "point",
   "low",
+  "serve",
+  "guard",
 ]);
 
 const starts = <K extends string>(rows: Record<K, number>, from: number) => {

@@ -18,7 +18,17 @@ import {
   shellsBetween,
   type ShellFall,
 } from "../cavalry/course";
-import { bladeReaches, horseRules, newHorse, plainHeight, rideGround, rideStep, type Horse, type Rail } from "../cavalry/horse";
+import {
+  bladeReaches,
+  horseRules,
+  horseTouches,
+  newHorse,
+  plainHeight,
+  rideGround,
+  rideStep,
+  type Horse,
+  type Rail,
+} from "../cavalry/horse";
 import { beersheba, trenchAt, type ChargeSetting } from "../cavalry/setting";
 import { wrapAngle, type V3 } from "../engine/vec";
 import { blocked, groundHeight } from "../map";
@@ -58,7 +68,8 @@ export const chargeRules = {
   mount: 3.9,
   // The sabre, and being ridden down.
   sabre: 130,
-  trample: 90,
+  // The horse is a weapon himself: nobody he touches gets up.
+  trample: 400,
   // Of the riders who reach the trench, one in so many jumps down to clear it.
   dismount: 4,
   // Seconds from the last gun to the first well going up, and between wells.
@@ -318,6 +329,23 @@ function storm(g: Game, m: MissionState, s: ChargeSetting) {
 
 // ---- The players' horses ------------------------------------------------------
 
+/** Whoever has just come in, or come back, is given a horse while there is still a ride to be had. */
+function giveHorses(g: Game, m: MissionState, s: ChargeSetting) {
+  for (const p of players(g)) {
+    if (!standing(p) || p.horse || p.thrown !== undefined || m.result) continue;
+    if (m.stage !== "muster" && !(m.stage === "ride" && !m.tally[`rode${p.id}`])) continue;
+    m.tally[`rode${p.id}`] = 1;
+    const place = m.stage === "muster" ? playerPlace(s, p.teamIndex) : { x: p.x, z: p.z };
+    p.x = place.x;
+    p.z = place.z;
+    p.horse = newHorse(-Math.PI / 2, (p.id * 3 + 1) % 4);
+    if (m.stage === "muster") p.horse.tied = true;
+    else p.horse.speed = 6;
+    p.yaw = -Math.PI / 2;
+    p.y = rideGround(p.x, p.z, g.map).y + horseRules.saddle;
+  }
+}
+
 function thrown(g: Game, m: MissionState, p: Soldier) {
   const h = p.horse!,
     r = m.ride!,
@@ -421,7 +449,6 @@ function getOff(g: Game, m: MissionState, p: Soldier) {
 }
 /** What the blade and the horse himself do to whoever is in the way. */
 function strike(g: Game, m: MissionState, p: Soldier, h: Horse) {
-  if (!h.point && !h.cut && h.speed < 5) return;
   const fx = Math.sin(h.yaw),
     fz = -Math.cos(h.yaw);
   for (const q of enemies(g)) {
@@ -432,19 +459,12 @@ function strike(g: Game, m: MissionState, p: Soldier, h: Horse) {
     const ahead = dx * fx + dz * fz,
       across = dx * -fz + dz * fx,
       hit = !h.low && bladeReaches(h, g.tick, ahead, across, q.y + 1 - p.y),
-      under =
-        !hit &&
-        h.air === undefined &&
-        h.speed > 5 &&
-        ahead > -0.4 &&
-        ahead < 1.9 &&
-        Math.abs(across) < 0.75 &&
-        Math.abs(q.y + 0.76 - p.y) < 0.7;
+      under = horseTouches(h, ahead, across, q.y + horseRules.saddle - p.y, q.prone ? 0.5 : 1.6);
     if (!hit && !under) continue;
     const from = { x: p.x, y: p.y + 1.2, z: p.z };
-    g.damage(q, hit ? R.sabre : R.trample, p.id, p.team, { kind: "melee", weapon: hit ? "Sabre" : "Horse", from });
+    g.damage(q, under ? R.trample : R.sabre, p.id, p.team, { kind: "melee", weapon: under ? "Horse" : "Sabre", from });
     if (q.hp <= 0) m.ride!.cut++;
-    g.emit({ type: "mission", phase: "horse", news: "cut", actor: p.id, at: { x: q.x, y: q.y + 1.2, z: q.z } });
+    g.emit({ type: "mission", phase: "horse", news: under ? "trod" : "cut", actor: p.id, at: { x: q.x, y: q.y + 1.2, z: q.z } });
   }
 }
 
@@ -668,23 +688,12 @@ export function chargeScript(s: ChargeSetting): MissionScript {
       // The ways over the field and the ground a round flies over are worked out now, not at the first shot.
       pathfind({ x: s.town.x + 8, z: s.town.z }, s.posts[0], g.map);
       g.collision.ray({ x: 0, y: 40, z: 0 }, { x: 60, y: 0, z: 10 });
+      // In the saddle before the first tick: the opening camera comes down to his eyes.
+      giveHorses(g, m, s);
     },
     tick(g, m) {
       const r = m.ride!;
-      // Whoever has just come in, or come back, is given a horse while there is still a ride to be had.
-      for (const p of players(g)) {
-        if (!standing(p) || p.horse || p.thrown !== undefined || m.result) continue;
-        if (m.stage !== "muster" && !(m.stage === "ride" && !m.tally[`rode${p.id}`])) continue;
-        m.tally[`rode${p.id}`] = 1;
-        const place = m.stage === "muster" ? playerPlace(s, p.teamIndex) : { x: p.x, z: p.z };
-        p.x = place.x;
-        p.z = place.z;
-        p.horse = newHorse(-Math.PI / 2, (p.id * 3 + 1) % 4);
-        if (m.stage === "muster") p.horse.tied = true;
-        else p.horse.speed = 6;
-        p.yaw = -Math.PI / 2;
-        p.y = rideGround(p.x, p.z, g.map).y + horseRules.saddle;
-      }
+      giveHorses(g, m, s);
       if (m.stage === "muster" && g.tick - m.began >= s.muster * 30 && !m.result) {
         r.from = g.tick;
         for (const p of players(g)) if (p.horse) p.horse.tied = undefined;

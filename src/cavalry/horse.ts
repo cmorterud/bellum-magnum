@@ -78,7 +78,11 @@ export const horseRules = {
   scramble: 0.5,
   // The highest thing he steps over, and half his width.
   step: 0.35,
+  // The highest wall he jumps.
+  clears: 1.12,
   half: 0.55,
+  // Faster than this, whoever he touches goes under him.
+  tramples: 1.2,
   // Ticks a cut takes, and when in it the blade is where it can hit.
   cutTicks: 16,
   cutHits: [4, 10],
@@ -105,6 +109,22 @@ function blocked(map: MapDefinition, x: number, z: number, y: number) {
     if (Math.abs(b.x - x) > b.w / 2 + H.half || Math.abs(b.z - z) > b.d / 2 + H.half || !solid(b)) continue;
     const foot = b.baseY ?? 0;
     if (foot + b.h > y + H.step && foot < y + 1.9) return b;
+  }
+  return undefined;
+}
+
+/** Metres to the next ditch or low wall before him that he can clear, as far as he goes in `seconds`. */
+export function jumpAhead(map: MapDefinition, p: Pick<Rider, "x" | "z">, h: Horse, seconds: number) {
+  if (h.speed <= H.leapFrom || h.air !== undefined) return undefined;
+  const fx = Math.sin(h.yaw),
+    fz = -Math.cos(h.yaw);
+  for (let far = 0.5; far <= h.speed * seconds; far += 0.5) {
+    const x = p.x + fx * far,
+      z = p.z + fz * far,
+      ground = rideGround(x, z, map);
+    if (ground.ditch) return far;
+    const wall = blocked(map, x, z, ground.y);
+    if (wall) return (wall.baseY ?? 0) + wall.h - ground.y < H.clears ? far : undefined;
   }
   return undefined;
 }
@@ -248,6 +268,9 @@ function sword(o: Going, h: Horse, c: Command) {
   // To the side he looks; his sword hand when he looks straight on.
   h.cut ??= { at: o.tick, side: wrapAngle(c.yaw - h.yaw) < -0.12 ? -1 : 1 };
 }
+/** Whether any part of a horse, nose to tail, touches a man this far ahead, across and above the ground he gallops on. */
+export const horseTouches = (h: Pick<Horse, "speed">, ahead: number, across: number, up: number, tall: number) =>
+  h.speed > H.tramples && ahead > -1.2 && ahead < 1.75 && Math.abs(across) < 0.82 && up + tall > 0 && up < 1.9;
 /** How far along the horse's jump is, 0 at the take-off to 1 as he lands. */
 export function leapShare(h: Pick<Horse, "air" | "climb">) {
   if (h.air === undefined) return undefined;

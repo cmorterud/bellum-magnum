@@ -338,9 +338,12 @@ try {
     standIn.tanks.shells.push({ ...at, previous: at, id: 0, tank: 0, actor: 0, team: "blue", vx: 1, vy: 0, vz: 0, remaining: 1 });
     standIn.selectLoadout(standIn.players[0], chosenLoadout);
     standIn.players[0].command.firstPerson = true;
-    // A weapon on the ground is drawn unlike one in the hands.
-    dropOnDeath(standIn, standIn.players[0]);
-    standIn.players[0].weaponDropped = false;
+    // A mission may put him on a horse at once, with nothing in his hands.
+    standIn.players[0].horse = undefined;
+    // A weapon on the ground is drawn unlike one in the hands: one of each kind lies at his feet, or the
+    // first of the enemy's to fall stops the picture while it is made.
+    const { x, y, z } = standIn.players[0];
+    for (const p of new Map(standIn.players.map((q) => [q.inventory?.primary?.id, q])).values()) dropOnDeath(standIn, { ...p, x, y, z });
     gasScreen.prepare(standIn, standIn.players[0]);
     yield "soldiers";
     yield* renderer.warmShadersWork(standIn);

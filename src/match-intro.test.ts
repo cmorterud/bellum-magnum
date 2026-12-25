@@ -1,3 +1,6 @@
+import "./missions/all";
+import { missionMap } from "./missions/scripts";
+import { beershebaMap } from "./beersheba-map";
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -223,4 +226,21 @@ it("inks Fort Vaux's plan with its rooms and flags in your side's colours", () =
   expect((svg.match(/<rect /g) ?? []).length).toBe(g.map.fort!.rooms.length + g.map.fort!.passages.length + 1);
   expect(svg).toContain("CISTERN");
   expect((svg.match(/plan-flag/g) ?? []).length).toBe(g.sectors.length);
+});
+
+it("ends the charge's flight with a cut to the rider's own lines, and comes in on him over the guns", () => {
+  const { plan, intro, home, scene, g } = setUp(missionMap(beershebaMap), "blue");
+  // He is on his horse, on the ground he stands on, from the start.
+  expect(g.localPlayer.horse?.tied).toBe(true);
+  expect(plan.stops.length).toBeGreaterThan(1);
+  const { back } = plan.signature.behind!;
+  let before = intro.shot(plan.dropAt - 0.02, home)!;
+  expect(Math.abs(before.x - home.eye.x)).toBeGreaterThan(400);
+  for (let t = plan.dropAt; t < plan.length; t += 1 / 60) {
+    const c = intro.shot(t, home)!;
+    expect(Math.hypot(c.x - home.eye.x, c.z - home.eye.z)).toBeLessThan(back + 3);
+    expect(c.y).toBeGreaterThan(scene.ground(c.x, c.z) + 1.5);
+    if (t > plan.dropAt) expect(Math.hypot(c.x - before.x, c.z - before.z) * 60).toBeLessThan(65);
+    before = c;
+  }
 });

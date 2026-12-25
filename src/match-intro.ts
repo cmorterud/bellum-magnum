@@ -48,6 +48,11 @@ export interface IntroSignature {
   plan?: boolean;
   /** The title card opens far out on the airship before closing in. */
   wide?: boolean;
+  /**
+   * The last look comes from this far behind the soldier and this high, over his side's guns: after a flight
+   * the picture cuts there, as he waits too far from the objectives to fly to.
+   */
+  behind?: { back: number; up: number };
 }
 export interface IntroTitle {
   place: string;
@@ -251,7 +256,15 @@ export function introLandmark(map: MapDefinition): IntroStop | null {
 
 /** The battlefield's own moment in its intro. */
 export function introSignature(map: MapDefinition): IntroSignature {
-  return map.night ? { flare: true } : map.fort ? { plan: true } : map.sky ? { wide: true } : {};
+  return map.night
+    ? { flare: true }
+    : map.fort
+      ? { plan: true }
+      : map.sky
+        ? { wide: true }
+        : mapTraits(map).cavalry
+          ? { behind: { back: 74, up: 3.5 } }
+          : {};
 }
 
 export function planIntro(
@@ -281,7 +294,7 @@ export function planIntro(
     length,
     dropAt: length - introRules.drop,
     short,
-    signature: short ? {} : introSignature(g.map),
+    signature: short && !mapTraits(g.map).cavalry ? {} : introSignature(g.map),
     stops,
     title: {
       place: where.place,
@@ -524,11 +537,22 @@ export class MatchIntro {
     return lerp(us[lo], us[hi], (t - ts[lo]) / (ts[hi] - ts[lo] || 1));
   }
 
+  /** The first sample after the picture cuts to the soldier's own lines, if it does. */
+  private get cut() {
+    return this.flies && this.plan.signature.behind ? Math.ceil(this.plan.dropAt * trackRate) : undefined;
+  }
+  private rear(home: IntroHome): FilmShot {
+    const { back, up } = this.plan.signature.behind!,
+      dx = Math.sin(home.yaw),
+      dz = -Math.cos(home.yaw),
+      { x, y, z } = home.eye;
+    return { x: x - dx * back, y: y + up, z: z - dz * back, tx: x + dx * 25, ty: y - 1, tz: z + dz * 25, fov: introRules.fov };
+  }
   // The camera as scripted, before smoothing.
   private raw(t: number, home: IntroHome): FilmShot {
     if (t >= this.plan.dropAt) {
-      const from = this.raw(this.plan.dropAt - 1e-6, home),
-        to = homeShot(home);
+      const to = homeShot(home),
+        from = this.cut === undefined ? this.raw(this.plan.dropAt - 1e-6, home) : this.rear(home);
       const s = (t - this.plan.dropAt) / (this.plan.length - this.plan.dropAt),
         k = smooth(s);
       // Over the soldier first, then down into him: the height comes off late,
@@ -550,11 +574,12 @@ export class MatchIntro {
       // (the short intro) from higher over his shoulder.
       const h = homeShot({ ...home, firstPerson: true }),
         k = smooth(t / this.plan.dropAt),
-        open = !this.scene.enclosed;
+        open = !this.scene.enclosed,
+        far = this.plan.signature.behind;
       const dx = Math.sin(home.yaw),
         dz = -Math.cos(home.yaw),
-        back = lerp(open ? 9 : 6, 2.2, k),
-        up = lerp(open ? 3.5 : 0.5, 0.5, k);
+        back = lerp(far?.back ?? (open ? 9 : 6), 2.2, k),
+        up = lerp(far?.up ?? (open ? 3.5 : 0.5), 0.5, k);
       const c = {
         x: h.x - dx * back - dz * 0.5,
         y: h.y + up,
@@ -601,9 +626,10 @@ export class MatchIntro {
         for (let c = 0; c < channels; c++) data[i * channels + c] = raw[i * channels + c];
         continue;
       }
-      const reach = Math.ceil(sigma * 3);
+      const reach = Math.ceil(sigma * 3),
+        cut = this.cut ?? 0;
       let weights = 0;
-      for (let j = Math.max(0, i - reach); j <= Math.min(count - 1, i + reach); j++) {
+      for (let j = Math.max(i < cut ? 0 : cut, i - reach); j <= Math.min(i < cut ? cut - 1 : count - 1, i + reach); j++) {
         const w = Math.exp(-0.5 * ((j - i) / sigma) ** 2);
         weights += w;
         for (let c = 0; c < channels; c++) data[i * channels + c] += raw[j * channels + c] * w;
@@ -660,13 +686,16 @@ export class MatchIntro {
       f = clamp(t * trackRate, 0, count - 1),
       i = Math.min(count - 2, Math.floor(f)),
       u = f - i;
-    // Past either end the curve runs straight on, so it starts and ends without a kink.
-    const at = (k: number, c: number) =>
-      k < 0
-        ? 2 * data[c] - data[channels + c]
-        : k >= count
-          ? 2 * data[(count - 1) * channels + c] - data[(count - 2) * channels + c]
-          : data[k * channels + c];
+    // Past either end the curve runs straight on, so it starts and ends without a kink. Nothing is drawn between two sides of a cut.
+    const cut = this.cut ?? 0,
+      at = (sample: number, c: number) => {
+        const k = i < cut ? Math.min(sample, cut - 1) : cut ? Math.max(sample, cut) : sample;
+        return k < 0
+          ? 2 * data[c] - data[channels + c]
+          : k >= count
+            ? 2 * data[(count - 1) * channels + c] - data[(count - 2) * channels + c]
+            : data[k * channels + c];
+      };
     const v: number[] = [];
     for (let c = 0; c < channels; c++) {
       const p0 = at(i - 1, c),

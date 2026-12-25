@@ -2,7 +2,7 @@
 // eye, the lines of riders, the horses that fell or run loose, their dust, and
 // the small things on the plain going by. Where the riders are is worked out
 // from the clock (course.ts), so a page needs only the mission's state.
-import type * as pc from "playcanvas";
+import * as pc from "playcanvas";
 import type { BattleFxCore } from "../battle-fx";
 import { angleDelta } from "../awareness";
 import type { V3 } from "../engine/vec";
@@ -10,9 +10,11 @@ import { groundHeight, type MapDefinition } from "../map";
 import { chargeSetting, fellAt, rideSeconds } from "../missions/charge";
 import type { Event, Soldier } from "../sim-types";
 import type { MissionState } from "../missions/types";
+import { BatteryLine } from "./battery";
 import { isPlayerPlace, riderAt, type CourseRider } from "./course";
 import { clipRow, gaits, riderRow, type HorseClip, type RiderClip } from "./gait";
 import { horseRules, leapShare, plainHeight, rideGround, type Horse } from "./horse";
+import { plainDressing } from "./plain-dressing";
 import { PlainScatter } from "./plain-scatter";
 import { RidersView, type Mounted, type RiderSurfaces } from "./riders-view";
 import { RideAudio, type Heard } from "./sound";
@@ -25,6 +27,8 @@ export const chargeViewRules = {
   bob: 0.42,
   // Dust: puffs a second at a full gallop, how far off they are worth drawing, and how many metres a puff stands for.
   dust: { rate: 170, reach: 110 },
+  // Sand on the wind: sheets a second, and how near and far from the eye they rise.
+  sand: { rate: 7, from: 14, to: 75 },
   // Seconds a fallen horse and man take to lie still.
   fall: 1.5,
   tumble: 1.35,
@@ -71,6 +75,10 @@ interface Frame {
 export class ChargeView {
   private riders: RidersView;
   private scatter: PlainScatter;
+  private guns: BatteryLine;
+  private dressing = new pc.Entity("plain dressing");
+  private ear: V3 = { x: 0, y: 0, z: 0 };
+  private sandDue = 0;
   private legs = new Map<string, Legs>();
   private followed = new Map<string, Followed>();
   private dustDue = 0;
@@ -81,21 +89,37 @@ export class ChargeView {
   private heard: Heard = { speed: 0, mass: 0, pace: 0 };
   private cutAt = 0;
   constructor(
-    app: pc.AppBase,
+    private app: pc.AppBase,
     parent: pc.Entity,
     private map: MapDefinition,
-    material: pc.Material,
+    private material: pc.Material,
     look: { blue: string; red: string; dust: string },
     surfaces: RiderSurfaces,
     quality: "low" | "medium" | "high",
   ) {
     this.riders = new RidersView(app, parent, 160, look, surfaces, quality !== "low");
     this.scatter = new PlainScatter(app, parent, map, material, { low: 0.45, medium: 0.75, high: 1 }[quality]);
+    this.guns = new BatteryLine(app, parent, map, chargeSetting(map), material);
+    parent.addChild(this.dressing);
   }
 
   /** What there is to make before it can be drawn, in steps. */
-  build() {
-    return this.riders.build();
+  *build() {
+    yield* this.riders.build();
+    this.guns.build();
+    yield "the guns";
+    const instances: pc.MeshInstance[] = [];
+    for (const data of yield* plainDressing(this.map, chargeSetting(this.map))) {
+      const mesh = new pc.Mesh(this.app.graphicsDevice);
+      mesh.setPositions(data.positions);
+      mesh.setNormals(data.normals);
+      mesh.setColors(data.colors);
+      mesh.setIndices(data.indices);
+      mesh.update(pc.PRIMITIVE_TRIANGLES);
+      instances.push(new pc.MeshInstance(mesh, this.material, this.dressing));
+      yield "the plain";
+    }
+    this.dressing.addComponent("render", { meshInstances: instances, castShadows: true, receiveShadows: true });
   }
 
   /** The rows of a horse's legs, easing from one pace into the next. */
@@ -242,7 +266,10 @@ export class ChargeView {
       else core.blast(e.at, "field", seed, 1.25);
       if (d < 40) this.kick += (seed % 2 ? 1 : -1) * 3.2 * (1 - d / 40);
     } else if (e.phase === "horse" && e.news === "cut") core.exhaust(e.at, { x: 0, y: 0.4, z: 0 }, 0.1, this.seed++);
-    else if (e.phase === "horse" && e.news === "thrown" && e.actor === local) this.jolt = 1;
+    else if (e.phase === "horse" && e.news === "trod") {
+      for (let i = 0; i < 3; i++) core.exhaust({ ...e.at, y: e.at.y - 0.4 * i }, { x: 0, y: 0.5, z: 0 }, 0.2, this.seed++);
+      if (e.actor === local) this.kick += this.seed % 2 ? 2.4 : -2.4;
+    } else if (e.phase === "horse" && e.news === "thrown" && e.actor === local) this.jolt = 1;
   }
 
   draw(f: Frame) {
@@ -282,6 +309,9 @@ export class ChargeView {
       else if (q.down !== undefined && q.down < 0.5)
         dustFrom.push({ x: q.x, z: q.z, yaw: q.yaw, speed: 14, d: Math.hypot(q.x - eye.x, q.z - eye.z) });
     }
+    // ---- the guns behind them
+    this.ear = { x: eye.x, y: eye.y, z: eye.z };
+    this.guns.draw({ seconds, ride, eye, over: !!m.result, core: f.core }, (q, d, seen) => this.riders.add(q, d, seen), ahead);
     // ---- the players and their horses
     for (const id of f.players.keys()) {
       const p = id === f.local ? f.own : f.players[id];
@@ -322,6 +352,7 @@ export class ChargeView {
     this.heard.mass += (Math.min(1, close.reduce((sum, q) => sum + 1 / (1 + q.d / 22), 0) / 9) - this.heard.mass) * Math.min(1, f.dt * 3);
     if (close.length) this.heard.pace = close.reduce((sum, q) => sum + q.speed, 0) / close.length;
     this.dust(dustFrom, f);
+    this.sand(eye, f);
     for (const [key, q] of this.followed) if (f.tick - q.seen > 60 || f.tick < q.seen - 5) this.followed.delete(key);
   }
   private line(q: CourseRider, i: number, seconds: number, alone: boolean, m: MissionState, own: V3, add: (q: Mounted) => void) {
@@ -488,9 +519,24 @@ export class ChargeView {
       );
     }
   }
+  /** The evening wind lifts a little of the plain, whoever rides over it: low sheets of dust that drift across his way. */
+  private sand(eye: V3, f: Frame) {
+    if (f.dt <= 0) return;
+    this.sandDue = Math.min(3, this.sandDue + R.sand.rate * f.dt);
+    while (this.sandDue >= 1) {
+      this.sandDue--;
+      const seed = this.seed++,
+        a = seed * 2.39996,
+        d = R.sand.from + (R.sand.to - R.sand.from) * ((seed * 0.618) % 1),
+        x = eye.x + Math.cos(a) * d,
+        z = eye.z + Math.sin(a) * d;
+      f.core.hoofDust({ x, y: plainHeight(x, z, this.map) - 0.4, z }, { x: 1.4, y: 0, z: 0.25 }, 0.62, seed);
+    }
+  }
   /** Every frame of play: the hooves, the wind and the blade. */
   hear(audio: BattleAudio, own: Soldier) {
     this.audio.update(audio, this.heard);
+    this.guns.hear(audio, this.ear);
     const cut = own.horse?.cut?.at ?? 0;
     if (cut > this.cutAt) this.audio.swing(audio);
     this.cutAt = cut;
@@ -505,6 +551,8 @@ export class ChargeView {
     this.audio.destroy();
     this.riders.destroy();
     this.scatter.destroy();
+    this.guns.destroy();
+    this.dressing.destroy();
   }
 }
 const plain: Mounted = {
