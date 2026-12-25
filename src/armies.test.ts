@@ -18,7 +18,7 @@ it("films every army and says where it fights and what it carries", () => {
       army,
     ).toEqual(expect.arrayContaining(["Service rifle", "Sidearm"]));
   }
-  expect(armyFields("anzac").map((m) => m.id)).toEqual(["gallipoli"]);
+  expect(armyFields("anzac").map((m) => m.id)).toEqual(["gallipoli", "beersheba"]);
   expect(armyKit("anzac").map(([k]) => k)).toContain("Periscope rifle");
 });
 

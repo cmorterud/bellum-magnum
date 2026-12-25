@@ -156,14 +156,17 @@ function objectives(g: Pick<Game, "map" | "offensive" | "sectors" | "ctf" | "mis
   const along = (p: Vec) => ((p.x - home.x) * ax + (p.z - home.z) * az) / n;
   let stops: IntroStop[];
   if (g.mission) {
-    stops = g.mission.goals.map((q) => ({
-      x: q.x,
-      y: q.y,
-      z: q.z,
-      label: q.label.toUpperCase(),
-      side: "theirs",
-      note: q.place ? "GO HERE" : q.verb,
-    }));
+    const planned = g.map.mission?.stops;
+    stops = (planned ?? []).map((q) => ({ ...q, side: "theirs" }));
+    if (!planned)
+      stops = g.mission.goals.map((q) => ({
+        x: q.x,
+        y: q.y,
+        z: q.z,
+        label: q.label.toUpperCase(),
+        side: "theirs",
+        note: q.place ? "GO HERE" : q.verb,
+      }));
   } else if (g.ctf) {
     stops = g.ctf.flags.map((f) => ({
       x: f.home.x,

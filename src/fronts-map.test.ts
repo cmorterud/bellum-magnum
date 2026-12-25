@@ -38,7 +38,8 @@ describe("map of the fronts", () => {
     expect(onLand(westLand, ...project(westSheet, 2.35, 48.86))).toBe(true);
     expect(onLand(westLand, ...project(westSheet, 1.0, 51.6))).toBe(false); // the Thames estuary's sea
     for (const [id, pin] of Object.entries(frontPins)) {
-      if (id === "zeppelin") continue;
+      // Palestine is off both sheets, and its field, a mission's alone, is not on this map.
+      if (id === "zeppelin" || id === "beersheba") continue;
       const [x, y] = project(pin.sheet === "west" ? westSheet : eastSheet, pin.lon, pin.lat);
       // A coastal place may sit a hair off the simplified coast.
       const near = [

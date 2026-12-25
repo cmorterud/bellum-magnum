@@ -8,7 +8,7 @@ import type { AeroplaneKind } from "../flight/model";
 import type { Game } from "../simulation";
 import type { Soldier, Team } from "../sim-types";
 
-export type MissionId = "airship" | "lights-out" | "eye-in-the-sky" | "dawn-patrol";
+export type MissionId = "airship" | "lights-out" | "eye-in-the-sky" | "dawn-patrol" | "charge";
 
 /** A place to stand, and the way to look from it. */
 export interface Post extends V3 {
@@ -22,8 +22,14 @@ export interface MissionPlan {
   seats: number;
   /** Players it takes to begin; one when unset. */
   needs?: number;
+  /** Men of the players' side the script brings on beside them. */
+  friends?: number;
+  /** What the opening flight names on its way, where the jobs open only later. */
+  stops?: { x: number; y: number; z: number; label: string; note: string }[];
   /** Enemy soldiers it can have on the field at once. */
   crew: number;
+  /** How much of the usual wounds the players take here, where it is not all of them. */
+  hurt?: number;
   /** Everyone carries wire cutters, whatever his kit. */
   cutters?: true;
   /** Where each seat starts. */
@@ -88,6 +94,35 @@ export interface AirState {
   /** Who has asked to change seats, and when. */
   swap?: { by: number; at: number };
 }
+/** A horse nobody is on: waiting for his rider, coming up to one, or running off. */
+export interface LooseHorse extends V3 {
+  id: number;
+  yaw: number;
+  speed: number;
+  run: number;
+  coat: number;
+  hp: number;
+  /** The soldier he has come for. */
+  mate?: number;
+}
+/** What the cavalry charge (src/missions/charge.ts) keeps of its riders. */
+export interface RidersState {
+  /** The tick of the whistle; none before it. */
+  from?: number;
+  seed: number;
+  /** For each rider of the lines, the tick he fell; less than 0, the tick he jumped down to fight; 0 while he rides. */
+  fell: number[];
+  /** The players' horses that were shot, where they went down. */
+  shot: (V3 & { at: number; yaw: number; coat: number; speed: number; rider: number })[];
+  loose: LooseHorse[];
+  /** Wells blown up, and those made safe, by their place in the setting. */
+  blown: number[];
+  safe: number[];
+  /** Men sabred or ridden down, riders who reached the first trench, and the longest jump, metres. */
+  cut: number;
+  over: number;
+  leap: number;
+}
 /** Something to do somewhere: hold Interact there until it is done. */
 export interface MissionGoal extends V3 {
   id: string;
@@ -146,6 +181,8 @@ export interface MissionState {
   planes?: Plane[];
   /** The machine the players fly themselves, and what they fly at. */
   air?: AirState;
+  /** The lines of horse, and the players' own. */
+  ride?: RidersState;
   /** What the enemy's men are doing; stays with the simulation. */
   roles: Record<number, CrewRole>;
 }
@@ -164,15 +201,29 @@ export interface Sentry {
   signAt: number;
   sureAt?: number;
 }
-export type CrewRole = { kind: "post"; at: Post } | { kind: "hunt" } | { kind: "flak" } | { kind: "pull"; goal: V3 } | Sentry;
+export type CrewRole =
+  | { kind: "post"; at: Post; gun?: number; low?: number; runs?: true }
+  | { kind: "storm"; goal: V3 }
+  | { kind: "run"; goal: V3 }
+  | { kind: "hunt" }
+  | { kind: "flak" }
+  | { kind: "pull"; goal: V3 }
+  | Sentry;
 
 export type MissionEvent =
   | { type: "mission"; phase: "goal"; goal: string; label: string; actor: number }
   | { type: "mission"; phase: "caught" | "lost"; goal: string; label: string }
   | { type: "mission"; phase: "stage"; stage: string }
   | { type: "mission"; phase: "scout" | "downedScout" }
-  | { type: "mission"; phase: "burst"; kind: "archie" | "hit" | "bomb" | "wagon" | "crash" | "balloon" | "plane"; at: V3 }
+  | {
+      type: "mission";
+      phase: "burst";
+      kind: "archie" | "hit" | "bomb" | "wagon" | "crash" | "balloon" | "plane" | "shell" | "shrapnel" | "well";
+      at: V3;
+    }
   | { type: "mission"; phase: "air"; news: "scouts" | "ace" | "aceDown" | "leak" | "plugged" | "lost" | "seats" | "back"; count?: number }
+  | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }
+  | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "leap"; actor: number; at: V3 }
   | { type: "mission"; phase: "won" | "failed"; reason: string }
   | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "alarm"; actor: number };
 
@@ -187,4 +238,8 @@ export interface MissionScript {
   carry?(g: Game, m: MissionState, p: Soldier, c: Command): boolean;
   /** An enemy's whole command, where the script plays him itself. */
   play?(g: Game, m: MissionState, p: Soldier): Command | undefined;
+  /** What he would do as a player with nobody at the keys: for tests, and for a page that plays itself. */
+  bySelf?(g: Game, m: MissionState, p: Soldier): Command | undefined;
+  /** The step between two whole ticks for a player the script carries; true when it took it. */
+  halfway?(g: Game, m: MissionState, p: Soldier, c: Command): boolean;
 }

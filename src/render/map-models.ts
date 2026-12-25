@@ -1,6 +1,7 @@
 // Models that only some battlefields use, fetched before one that has them is
 // built (src/main.ts), so nobody else downloads them.
 import type { MapDefinition } from "../map";
+import { mapTraits } from "../map-traits";
 import { loadYardKit } from "./yard-kits";
 
 type RideKit = typeof import("./ride-kit");
@@ -9,6 +10,8 @@ type AirshipKit = typeof import("./zeppelin");
 let airship: AirshipKit | undefined;
 type FortKit = typeof import("./fort");
 let fort: FortKit | undefined;
+type CavalryKit = typeof import("../cavalry/view");
+let cavalry: CavalryKit | undefined;
 
 export async function loadMapModels(map: MapDefinition) {
   const wanted = !!map.motorcycles || !!map.slides;
@@ -18,6 +21,7 @@ export async function loadMapModels(map: MapDefinition) {
     map.zeppelin && import("./zeppelin").then((kit) => (airship = kit)),
     // The airship's walkways are clad with the fort's own surfaces.
     (map.fort || map.zeppelin) && import("./fort").then((kit) => (fort = kit)),
+    mapTraits(map).cavalry && import("../cavalry/view").then((kit) => (cavalry = kit)),
   ]);
 }
 
@@ -37,4 +41,10 @@ export function airshipKit(): AirshipKit {
 export function fortKit(): FortKit {
   if (!fort) throw Error("loadMapModels comes before the battlefield");
   return fort;
+}
+
+/** The horses and riders of a cavalry charge. */
+export function cavalryKit(): CavalryKit {
+  if (!cavalry) throw Error("loadMapModels comes before the battlefield");
+  return cavalry;
 }

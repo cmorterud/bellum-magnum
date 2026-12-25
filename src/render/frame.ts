@@ -123,9 +123,12 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   const ahead = self.camera.getPosition().clone().add(self.camera.forward.clone().mulScalar(warmAhead));
   const clearBreakage = warmBreakage(self, ahead);
   const clearGuns = warmGuns(self, self.camera.getPosition());
-  // One of the stand-ins near the camera as a body on the ground.
+  const clearScatter = self.groundScatter?.warm(ahead);
+  // One of the stand-ins as a body on the ground, taken to be near the camera:
+  // on Beersheba they deploy 800 m from the ridge, too far off to be given one.
+  const eye = self.camera.getPosition();
   let corpse: ReturnType<typeof buildCasualty>;
-  for (const p of g.players) if (p.id !== self.localPlayerId && (corpse = self.retainCasualty(p))) break;
+  for (const p of g.players) if (p.id !== self.localPlayerId && (corpse = self.retainCasualty({ ...p, x: eye.x, z: eye.z }))) break;
   // Let it fall a moment: a body's first steps run physics code nothing else
   // has, and cost 25 ms where later ones take 4.
   for (let i = 0; i < 4; i++) self.ragdollPhysics?.step(1 / 60);
@@ -169,6 +172,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     color.destroy();
     clearBreakage();
     clearGuns();
+    clearScatter?.();
     if (corpse && self.casualties.includes(corpse)) {
       self.casualties.splice(self.casualties.indexOf(corpse), 1);
       self.releaseCasualty(corpse);
@@ -358,6 +362,7 @@ export function draw(
       !p.downed &&
       !p.tending &&
       !p.carrying &&
+      !p.horse &&
       !p.prone &&
       !carriers.has(p.id) &&
       standInDue(Math.hypot(x - eye.x, y + 1 - eye.y, z - eye.z), !!rig.standIn, zoomed, self.standInDistance) &&
@@ -621,7 +626,25 @@ export function draw(
   const flight = overview ? undefined : self.flightView,
     // Both guns are the machine's own: their kick never moves the sights (src/missions/dawn-patrol.ts).
     gaze = flight?.mouse ?? view,
-    seated = !!flight?.look(self.camera, g.mission, p.id, gaze, self.drawTick(g, alpha), battleFxSettings.shake);
+    seated = !!flight?.look(self.camera, g.mission, p.id, gaze, self.drawTick(g, alpha), battleFxSettings.shake),
+    // On a horse: from the saddle, or from behind him.
+    charge = self.chargeView,
+    riding =
+      !!charge &&
+      !overview &&
+      charge.look(
+        {
+          mission: g.mission,
+          tick: self.drawTick(g, alpha),
+          camera: self.camera,
+          own: p,
+          first: firstPerson,
+          shake: battleFxSettings.shake,
+          dt,
+        },
+        visual,
+        view,
+      );
   // Lying wounded, the view lists to one side; going down, it nods to the
   // ground as the knees give and tips back as he lands.
   const list = lying && firstPerson && !watched ? -7 * downed : 0;
@@ -725,7 +748,7 @@ export function draw(
   // At a mounted machine gun the gunner sees his own hands on it.
   const mounted = firstPerson && p.hp > 0 && self.firstPersonRig && gunnersGun(self, g, p, gun);
   if (mounted) drawGunnerHands(self, self.firstPersonRig!, mounted, dt);
-  if (self.firstPersonRig && (self.glasses > 0.5 || seated)) self.firstPersonRig.root.enabled = false;
+  if (self.firstPersonRig && (self.glasses > 0.5 || seated || riding)) self.firstPersonRig.root.enabled = false;
   if (self.firstPersonRig && self.filmCamera && !overview) self.firstPersonRig.root.enabled = false;
   self.ctfMarkers.placeView(g, self.viewStaffFrame(), self.firstPersonRig?.flagBob);
   const film = overview ? null : self.filmCamera;
@@ -762,6 +785,21 @@ export function draw(
     const gunnery = p.hp > 0 && flight.rearGun;
     if (gunnery && self.firstPersonRig) drawGunnerHands(self, self.firstPersonRig, gunnery, dt);
   } else self.drawProjectiles(g, alpha);
+  if (charge) {
+    for (const q of g.players) if (q.hp > 0 && (q.horse || q.thrown !== undefined)) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
+    charge.draw({
+      mission: g.mission,
+      players: g.players,
+      at: (id) => self.people[id].getPosition(),
+      own: p,
+      local: p.id,
+      first: riding && firstPerson && !!p.horse && !self.reviewCamera && !self.filmCamera,
+      camera: self.camera,
+      core: self.battle().core,
+      tick: self.drawTick(g, alpha),
+      dt,
+    });
+  }
   drawScopeGlints(self, g, alpha);
   self.drawGrenades(g, alpha);
   self.drawArtillery(g, alpha);

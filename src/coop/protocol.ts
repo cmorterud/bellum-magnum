@@ -143,7 +143,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 88: everyone comes back after 5 s; bots aim at the chest; new spawns on every attack, and new
 // ground and flag order on Ypres and Gallipoli (OffensivePlan.phases).
 // 89: a big push is marked in the event "wave" (src/ai/wave.ts).
-export const coopProtocol = 89;
+// 90: the cavalry charge at Beersheba (src/missions/charge.ts): Soldier.horse, .thrown and
+// the ride in MissionState, and its field.
+export const coopProtocol = 90;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -190,7 +192,8 @@ export const isCoopMap = (id: unknown): id is CoopMapId => coopMapIds.includes(i
 // ~200-260 KB/s with nothing queued, and a backed-up socket now skips stale
 // snapshots, so co-op fronts fight 32 a side again.
 export const coopMaxTeamSize = 32;
-export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, resolveTeamSize(map));
+/** A mission sets its own two sides, which come to no more men in all than two full teams. */
+export const coopTeamSize = (map: MapDefinition) => (map.mission ? map.mission.crew : Math.min(coopMaxTeamSize, resolveTeamSize(map)));
 // What the first player in a room chose on the briefing; the room plays it.
 // side: the army both players fight for (the map's first army is blue).
 // difficulty: how well every bot in the room fights, both armies alike. A

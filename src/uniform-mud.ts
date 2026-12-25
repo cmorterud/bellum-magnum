@@ -16,6 +16,7 @@ export const mudLooks: Partial<Record<MapDefinition["id"], { seconds: number; co
   "spring-offensive": { seconds: 280, color: "#8a8474" },
   // Dust off the scrub.
   gallipoli: { seconds: 380, color: "#9a8764" },
+  beersheba: { seconds: 300, color: "#a08a62" },
   village: { seconds: 420, color: "#64553f" },
   // Dry valley turf and sawdust; the stream wets boots and puttees.
   sawmill: { seconds: 440, color: "#5f553f" },

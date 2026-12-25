@@ -60,7 +60,7 @@ function seats(g: Game) {
       // He may be put down, patched up and put down again.
       p.downedThisLife = p.dressed = false;
       // A man of ours the script has put out there stays.
-    } else if (!p.away && p.id !== g.mission!.tally.casualty) sendAway(p);
+    } else if (!p.away && p.id !== g.mission!.tally.casualty && !g.mission!.roles[p.id]) sendAway(p);
   }
   for (const p of g.players) if (p.hp <= 0) p.respawnAt = never;
 }
@@ -104,7 +104,8 @@ export function workGoal(g: Game, p: Soldier, c: Command): boolean {
   return true;
 }
 /** Between two whole ticks whoever is up in an aeroplane goes half a tick on with it, or his view would jerk along. */
-export function rideAlong(g: Game, p: Soldier) {
+export function rideAlong(g: Game, p: Soldier, c: Command) {
+  if (g.mission && missionScript(g.mission.id).halfway?.(g, g.mission, p, c)) return true;
   const own = p.aloft && p.hp > 0 && g.mission?.planes?.find((q) => q.side === "ours");
   if (!own) return false;
   p.x += own.vx / 2;
@@ -118,6 +119,7 @@ export function carryPlayer(g: Game, p: Soldier, c: Command): boolean {
   if (!isPlayer(g, p) || !missionScript(m.id).carry?.(g, m, p, c)) return false;
   p.yaw = c.yaw;
   p.pitch = Math.max(-1.1, Math.min(1.1, c.pitch));
+  if (p.horse) return true;
   if (!p.aloft) p.triggerPressed = p.triggerHeld = false;
   c.x = c.z = 0;
   c.fire = c.aim = c.sprint = false;
@@ -129,6 +131,9 @@ export const playScripted = (g: Game, p: Soldier): Command | undefined => {
   const m = g.mission!;
   return missionScript(m.id).play?.(g, m, p);
 };
+
+/** What a player does with nobody at the keys, where a mission has more to it than a bot knows. */
+export const playsItself = (g: Game, p: Soldier): Command | undefined => g.mission && missionScript(g.mission.id).bySelf?.(g, g.mission, p);
 
 /** Once a tick, after everyone has moved: the winner once the last scene is over. */
 export function advanceMission(g: Game): Team | undefined {

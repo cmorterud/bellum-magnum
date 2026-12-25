@@ -3,6 +3,7 @@
 import { dist } from "../map";
 import { turnToward } from "../awareness";
 import type { Command } from "../command";
+import { horseTakes } from "../cavalry/horse";
 import type { V3 } from "../engine/vec";
 import type { Game } from "../simulation";
 import type { Difficulty, Soldier } from "../sim-types";
@@ -49,15 +50,18 @@ export const firedSince = (g: Pick<Game, "tick">, p: Pick<Soldier, "lastShotAt">
 export const hurt = { recruit: 0.3, regular: 0.4, veteran: 0.42 };
 /** The man who fills in is nobody's to steer, so he is given more rope still. */
 const partnerHurt = 0.55;
+/** How much of a wound to a man on horseback his horse takes. */
+const horseHurt = { recruit: 0.6, regular: 0.75, veteran: 1.1 };
 // A man who has just gone down is let be for as long as getting up by himself takes.
 const mercy = 4.5 * 30;
-export function missionHurt(g: Game, victim: Soldier, source: number) {
+export function missionHurt(g: Game, victim: Soldier, source: number, amount = 0) {
   // Whoever is up in an aeroplane is not hit: the aeroplane is.
   if (victim.aloft) return 0;
   const by = g.players[source];
   if (!isPlayer(g, victim) || !by || by.team === victim.team) return 1;
   if (victim.downed && g.tick - victim.downed.since < mercy) return 0;
-  return onDifficulty(g, hurt) * (g.mission?.partner === victim.id ? partnerHurt : 1);
+  const share = onDifficulty(g, hurt) * (g.map.mission?.hurt ?? 1) * (g.mission?.partner === victim.id ? partnerHurt : 1);
+  return victim.horse ? share * horseTakes(victim, amount * share * onDifficulty(g, horseHurt), g.tick) : share;
 }
 
 /** Takes a man off the field without a death. */
@@ -66,6 +70,7 @@ export function sendAway(p: Soldier) {
   p.downed = p.tending = null;
   p.away = true;
   p.path = [];
+  p.horse = p.thrown = undefined;
   p.y = nowhere;
   p.vx = p.vz = 0;
   p.respawnAt = never;
@@ -119,6 +124,9 @@ export function crewPart(g: Game, p: Soldier): Part | undefined {
     const { x, y, z, yaw } = role.at;
     return { goal: { x, y, z }, press: false, facing: yaw ?? p.yaw, low: false };
   }
+  // Straight at a place the enemy holds.
+  if (role.kind === "run") return { goal: role.goal, press: false, facing: p.yaw, low: false };
+  if (role.kind === "storm") return { goal: role.goal, press: true, facing: p.yaw, low: false };
   // Straight for the charge, shooting as he comes.
   if (role.kind === "pull") return { goal: role.goal, press: true, facing: p.yaw, low: false };
   const prey = nearestPlayer(g, p);

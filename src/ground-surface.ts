@@ -422,7 +422,7 @@ export interface GroundPuddle extends Vec {
   indices: number[];
 }
 export function groundPuddles(map: MapDefinition): GroundPuddle[] {
-  if (!map.terrain) return [];
+  if (!map.terrain || mapTraits(map).dry) return [];
   const base = context(map).base;
   const candidates = [...(map.terrain.shellScars ?? []), ...(map.terrain.depressions ?? [])];
   return [...candidates.slice(0, 9), ...(map.farmland?.pools ?? [])].flatMap((c, index) => {

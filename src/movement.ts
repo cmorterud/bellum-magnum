@@ -170,7 +170,9 @@ export const afoot = (p: Soldier) =>
   !p.downed &&
   !p.tending &&
   p.chute === undefined &&
-  !p.aloft;
+  !p.aloft &&
+  !p.horse &&
+  p.thrown === undefined;
 // Metres a second on foot, standing (the map guide quotes these).
 export const strideRules = { walk: 4.5, sprint: 7 };
 /** How much slower a man goes with another on his back (src/missions/eye-in-the-sky.ts). */

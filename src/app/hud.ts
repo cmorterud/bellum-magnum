@@ -35,6 +35,7 @@ import { deploymentPoints } from "../deployment";
 import { mateDeploy, playerSquad, squadSpawnRules } from "../player-squads";
 import { weaponProfiles } from "../weapons";
 import { sectionRoster } from "./section-view";
+import { horseHealth, ridePanel, ridePrompt } from "../cavalry/hud";
 import { missionClock, missionLabels, missionPrompt, missionStrip } from "./mission-view";
 import { plateBar } from "./iron-view";
 import { valourMeter, type ValourView } from "./valour-view";
@@ -442,7 +443,12 @@ export function hud(host: HudHost, now: number) {
   if (sector && !quiet)
     staged.health += `<small>FLAG ${sector.id}${sector.name ? " · " + sector.name.toUpperCase() : ""} · ${sector.contested ? "BOTH SIDES HERE" : !sector.owner ? "NOBODY'S" : sector.owner === p.team ? "YOURS" : "ENEMY"}</small>`;
   const ledge =
-    host.map.terrain && !p.mantle && !p.hop && !p.fall && mantleLanding(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, host.game.map);
+    host.map.terrain &&
+    !host.game.mission?.result &&
+    !p.mantle &&
+    !p.hop &&
+    !p.fall &&
+    mantleLanding(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, host.game.map);
   const chargeReady = chargePromptReady(host.game, p) && (!!host.training || someoneToCharge(host.game, p));
   staged.capture =
     p.hp <= 0
@@ -596,11 +602,23 @@ export function hud(host: HudHost, now: number) {
     host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.grenade)) : "";
   if (mission) staged.capture = mission;
   staged.health += dressingHint(p, useKey);
+  if (host.game.mission?.ride) {
+    const key = (action: ControlAction) => keyLabel(host.settings.bindings[action]);
+    if (p.horse) {
+      staged.health += horseHealth(p);
+      staged.ammo = ridePanel(p, key("sprint"));
+    }
+    const prompt = ridePrompt(host.game, p, { forward: key("forward"), backward: key("backward"), interact: useKey, jump: key("mantle") });
+    if (prompt && !staged.capture.includes("CUT THE FUSE")) staged.capture = prompt;
+    else if (p.horse) staged.capture = "";
+  }
   // In the observer's seat there is the gun, the bombs and the aeroplane, and nothing to be hit but her.
   if (p.aloft) {
     staged.health = "";
     staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${p.ammo}<em> / ${p.reserve}</em></strong><small>${p.reloadAt ? `RELOADING · ${((p.reloadAt - host.game.tick) / 30).toFixed(1)}s` : "HOLD TO FIRE"}</small>`;
   }
+  host.root.classList.toggle("riding", !!p.horse);
+  host.root.classList.toggle("off-map", Math.abs(p.x) > host.game.map.width / 2 + 4);
   host.root.classList.toggle("downed", !!p.downed);
   host.root.classList.toggle(
     "ammo-hidden",
@@ -615,26 +633,28 @@ export function hud(host: HudHost, now: number) {
   );
   const artilleryReady = p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
   host.updateControlHints(
-    crewed
-      ? { kind: "tank", artillery: artilleryReady }
-      : gun
-        ? { kind: gun.mortar ? "mortar" : gun.field ? "fieldGun" : "gun" }
-        : {
-            kind: "foot",
-            scoped: scoped(p),
-            flame: p.weapon === "flamethrower",
-            gas: gasLine.danger,
-            antiTank: p.loadout === "antiTank" && p.equippedSlot !== "sidearm",
-            emplacement: placement
-              ? "preview"
-              : !setsUpKit(p) || p.emplacementLost
-                ? undefined
-                : host.game.emplacements.has(p.id)
-                  ? "placed"
-                  : "carry",
-            mortar: p.loadout === "mortar",
-            artillery: artilleryReady,
-          },
+    p.horse
+      ? { kind: "horse" }
+      : crewed
+        ? { kind: "tank", artillery: artilleryReady }
+        : gun
+          ? { kind: gun.mortar ? "mortar" : gun.field ? "fieldGun" : "gun" }
+          : {
+              kind: "foot",
+              scoped: scoped(p),
+              flame: p.weapon === "flamethrower",
+              gas: gasLine.danger,
+              antiTank: p.loadout === "antiTank" && p.equippedSlot !== "sidearm",
+              emplacement: placement
+                ? "preview"
+                : !setsUpKit(p) || p.emplacementLost
+                  ? undefined
+                  : host.game.emplacements.has(p.id)
+                    ? "placed"
+                    : "carry",
+              mortar: p.loadout === "mortar",
+              artillery: artilleryReady,
+            },
   );
   if (!gun && !crewed && p.weapon === "flamethrower")
     staged.ammo = `<small>FLAMETHROWER · ${flameRules.range}m</small><strong>${(p.ammo / 30).toFixed(1)}<em>s FUEL</em></strong><small>${p.ammo > 0 ? "HOLD TO FIRE" : "OUT OF FUEL"} · ${keyLabel(host.settings.bindings.sidearm)} PISTOL</small>`;

@@ -7,6 +7,7 @@ import type { SoldierCharge, Shaken, ChargeEvent } from "./charge";
 import type { MusterEvent } from "./muster";
 import type { Wound, DeathReport, DamageDetails } from "./combat-history";
 import type { CombatReaction, CombatCover } from "./combat-reaction";
+import type { Horse } from "./cavalry/horse";
 import type { Command } from "./command";
 import type { CtfEvent } from "./ctf";
 import type { ValourEvent } from "./valour";
@@ -107,6 +108,9 @@ export interface SoldierWeapons {
   chute?: number;
   // Up in an aeroplane, or otherwise out of reach of the fight (src/missions/).
   aloft?: true;
+  // The horse he rides (src/cavalry/horse.ts), and the tick he was thrown from one, while he lies where he fell.
+  horse?: Horse;
+  thrown?: number;
   // Has a wounded man across his shoulders.
   burdened?: true;
   // Steel plate left on an iron trooper (src/iron-rules.ts).

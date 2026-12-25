@@ -438,7 +438,7 @@ export function attackOrigin(g: Game, source: number): V3 | undefined {
 
 export function damage(g: Game, victim: Soldier, amount: number, source: number, team: Team | null, details?: DamageDetails) {
   if (victim.hp <= 0 || !Number.isFinite(amount) || amount <= 0) return;
-  if (g.mission) amount *= missionHurt(g, victim, source);
+  if (g.mission) amount *= missionHurt(g, victim, source, amount);
   if (amount <= 0) return;
   // Down, any further wound is the last.
   if (victim.downed) amount = victim.hp;

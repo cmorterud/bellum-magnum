@@ -51,6 +51,8 @@ export const plates: Record<MapDefinition["id"], Plate> = {
   zeppelin: { land: "#5b4570", light: "#ea9f70", sky: "#e08b78", warm: "#b5533f", disc: "#ffc765", lift: 0.85 },
   // The Lys, April 1918: dawn from the air.
   "flanders-sky": { land: "#4d7a66", light: "#e6c085", sky: "#8cc0bd", warm: "#b5583a", disc: "#f9c56c", lift: 0.95 },
+  // Beersheba, October 1917: burnt sand under a copper evening.
+  beersheba: { land: "#8a5a38", light: "#efbd72", sky: "#e59a62", warm: "#a8472c", disc: "#ffe3a6", lift: 0.98 },
   // St. Quentin, March 1918: chalk, fog and the first green.
   "spring-offensive": { land: "#66745f", light: "#d2c79c", sky: "#b7c4bd", warm: "#a4604a", disc: "#f3c98a", lift: 0.92 },
   // Bapaume, March 1918: coal smoke and rust.

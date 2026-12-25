@@ -2,6 +2,7 @@
 // because the simulation's workers need these and none of the cards' words.
 import type { MapTraits } from "../map-traits";
 import type { MapId } from "./cards";
+import { beershebaTraits } from "./beersheba/traits";
 import { flandersSkyTraits } from "./flanders-sky/traits";
 import { fortVauxTraits } from "./fort-vaux/traits";
 import { gallipoliTraits } from "./gallipoli/traits";
@@ -18,6 +19,7 @@ import { villageTraits } from "./village/traits";
 import { zeppelinTraits } from "./zeppelin/traits";
 
 export const traitsById: Record<MapId, MapTraits> = {
+  beersheba: beershebaTraits,
   "flanders-sky": flandersSkyTraits,
   "fort-vaux": fortVauxTraits,
   gallipoli: gallipoliTraits,

@@ -240,6 +240,8 @@ export function warmGuns(self: Renderer, at: pc.Vec3) {
     names.add(emplacedGunName(faction, self.map.era)).add(mortarFor(faction).name);
   }
   const roots = [...names].map((name) => buildEmplacement(self, name).root);
+  // And one hot barrel: the glow is its own shader, hidden until a gun has fired long.
+  if (roots.length) self.heatGlow(roots[0], 0, 0.05, 0.5).enabled = true;
   for (const root of roots) root.setPosition(at);
   return () => {
     for (const root of roots) root.destroy();

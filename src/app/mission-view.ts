@@ -10,6 +10,7 @@ import { balloonsUp, wagonsLeft } from "../missions/dawn-patrol";
 import type { MissionGoal } from "../missions/types";
 import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
+import { rideNotice, rideNumbers, toTrench } from "../cavalry/hud";
 import { shownName } from "../soldier-names";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -59,7 +60,10 @@ export function missionStrip(g: Game) {
     m.tally.plane !== undefined && !m.result
       ? `<b class="mission-watch${m.tally.plane < 30 ? " sure" : m.tally.plane < 60 ? " wary" : ""}">PLANE ${Math.max(1, Math.round(m.tally.plane))}%</b>`
       : "";
-  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${jobs}${racing}${leaks}${watch}${plane}</div></div>`;
+  // On the ride out there is no job yet, only the ground still to cover.
+  const far = m.ride && m.stage === "ride" && !m.result ? toTrench(g, g.localPlayer) : 0,
+    trench = far ? `<b class="mission-watch">${far} M TO THE TRENCH</b>` : "";
+  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${trench}${jobs}${racing}${leaks}${watch}${plane}</div></div>`;
 }
 
 // What the man in the aeroplane has to tell apart from up there: his own men, whoever is closing
@@ -197,6 +201,8 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   if (e.phase === "downedScout") return { text: "ENEMY PLANE SHOT DOWN", good: true };
   if (e.phase === "stage" && e.stage === "again") return { text: "ONE SAVED · GO BACK FOR THE OTHER", good: true };
   if (e.phase === "caught") return { text: `BOMB READY · ${e.label.toUpperCase()}`, good: true };
+  if (e.phase === "ride" || e.phase === "horse") return rideNotice(g, e);
+  if (e.phase === "lost" && g.mission?.ride) return { text: `WELL BLOWN UP · ${e.label.toUpperCase()}`, good: false };
   if (e.phase === "lost") return { text: `THEY REMOVED THE BOMB · ${e.label.toUpperCase()}`, good: false };
   if (e.phase === "stage" && e.stage === "burning") return { text: "IT'S ON FIRE · GET OUT", good: false };
   if (e.phase === "away") return { text: `${name(e.actor)} ${e.actor === g.localPlayerId ? "HAVE" : "HAS"} JUMPED`, good: true };
@@ -219,9 +225,14 @@ export function missionReturn(g: Game) {
       : said!.best
         ? `New best time on ${levelNames[level]}, ${Math.max(1, Math.round(said!.before! - seconds))} seconds faster.`
         : `Your best on ${levelNames[level]} is still ${clockText(said!.before!)}.`;
+  const numbers = m.ride
+    ? `<dl class="mission-numbers">${rideNumbers(g)
+        .map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`)
+        .join("")}</dl>`
+    : "";
   return {
     title: won ? "Mission complete" : "Mission failed",
     subtitle: `${brief.name} · ${levelNames[level]} · ${clockText(seconds)}${m.reason ? ` · ${escape(m.reason)}` : ""}`,
-    html: `<section class="mission-return" aria-label="Mission record">${starsHTML(missionRecords()[m.id], won ? level : undefined)}<p>${news}${won ? ` ${brief.won}` : ""}</p></section>`,
+    html: `<section class="mission-return" aria-label="Mission record">${starsHTML(missionRecords()[m.id], won ? level : undefined)}<p>${news}${won ? ` ${brief.won}` : ""}</p>${numbers}</section>`,
   };
 }

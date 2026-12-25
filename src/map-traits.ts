@@ -51,6 +51,10 @@ export interface MapTraits {
   mission?: import("./missions/types").MissionId;
   /** ...and nothing else is played on it. */
   missionOnly?: true;
+  /** No water stands in its shell holes. */
+  dry?: true;
+  /** Ridden over on horseback (src/cavalry/). */
+  cavalry?: true;
   /** Fought from aeroplanes over the country of src/flight/. */
   flight?: true;
   /** Only capture the flag is fought here. */
@@ -75,7 +79,8 @@ export type Dressing =
   | "heat-and-sea"
   | "village-outdoors"
   | "railhead-yard"
-  | "training-camp";
+  | "training-camp"
+  | "beersheba-town";
 
 const traits: Record<string, MapTraits | undefined> = traitsById;
 

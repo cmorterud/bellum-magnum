@@ -1614,6 +1614,37 @@ export class BattleFxCore {
     });
   }
 
+  // What a galloping horse kicks up: a low, wide sheet that hangs, drifts and thins.
+  hoofDust(at: V3, dir: V3, strength: number, seed: number) {
+    this.stats.trackDust++;
+    const [er, eg, eb] = this.options.earth,
+      j = (k: number) => hash(seed, k) - 0.5;
+    this.add("smoke", {
+      x: at.x + j(1) * 1.6,
+      y: at.y + 0.9,
+      z: at.z + j(2) * 1.6,
+      vx: dir.x * 2 + j(3) * 1.6,
+      vy: 0.8 + hash(seed, 4) * 0.7,
+      vz: dir.z * 2 + j(5) * 1.6,
+      size: 1.2 + hash(seed, 6) * 0.9,
+      grow: 1.2 + strength * 1.7,
+      hold: 0.25,
+      life: 3 + strength * 2,
+      drag: 1,
+      wind: 0.7,
+      floor: 1,
+      frame: smokeFrames.puff[Math.floor(hash(seed, 7) * 6)],
+      roll: hash(seed, 8) * 6.28,
+      spin: j(9) * 0.3,
+      // Dry dust is far paler than the ground it comes off.
+      r: 0.45 + er * 0.55,
+      g: 0.36 + eg * 0.55,
+      b: 0.22 + eb * 0.55,
+      alpha: 0.18 + strength * 0.22,
+      fadeIn: 0.1,
+    });
+  }
+
   // Earth thrown off the tracks where they leave the ground: a rolling dust
   // cloud on dry ground, flung clods and spray on wet. `dir` points back
   // along the track, `strength` grows with speed.

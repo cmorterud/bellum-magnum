@@ -370,7 +370,9 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       else if (way.length) p.path = way;
       else if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)));
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, wayCost(g, p));
-    } else {
+      // A mission's field may have no flags to go to.
+    } else if (!g.sectors.length) p.path = [];
+    else {
       const ranks = knownFlags(g, p.team).map((s, i) => ({
         i,
         open: objectiveOpen(g, i),
@@ -683,6 +685,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     !p.fall &&
     g.tick >= p.nextMantle &&
     Math.abs(p.x) < 34 &&
+    objective &&
     dueOn(g.tick, p.id, 6)
   ) {
     const landing = mantleLanding(p, c, g.map);

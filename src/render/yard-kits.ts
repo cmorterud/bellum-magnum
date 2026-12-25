@@ -24,6 +24,7 @@ const kits: Partial<Record<Dressing, YardKit>> = {
 };
 /** Kits that most battles never draw, fetched by loadYardKit. */
 const fetched: Partial<Record<Dressing, () => Promise<YardKit>>> = {
+  "beersheba-town": async () => (await import("./beersheba-kit")).beershebaKit,
   "railhead-yard": async () => (await import("./railhead-kit")).railheadKit,
 };
 /** Fetches the map's kit, if it has one of its own: before its battlefield is built (map-models.ts). */

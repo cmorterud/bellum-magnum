@@ -914,6 +914,7 @@ export class CoopClient {
     // A hop or fall in flight is stepped in place; the copy it came from keeps its own.
     if (soldier.hop) soldier.hop = { ...soldier.hop };
     if (soldier.fall) soldier.fall = { ...soldier.fall };
+    if (soldier.horse) soldier.horse = { ...soldier.horse };
     if (soldier.mantle) soldier.mantle = { ...soldier.mantle };
     let before = { x: soldier.x, y: soldier.y, z: soldier.z };
     for (const { command, sequence: s } of inputs) {

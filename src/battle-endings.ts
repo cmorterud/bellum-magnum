@@ -4,7 +4,7 @@
 import { factionFor, type FactionId } from "./loadouts";
 import type { Team } from "./sim-types";
 
-export type BugleCall = "ceaseFire" | "retire";
+export type BugleCall = "ceaseFire" | "retire" | "charge";
 export interface BattleEnding {
   // The battle honour, as the service record names it.
   honour: string;
@@ -73,6 +73,18 @@ export const bugleNotes: Record<BugleCall, [number, number, number][]> = {
     [5, 1.6, 1.4],
     [4, 3.2, 0.25],
     [3, 3.5, 1.6],
+  ],
+  // The cavalry's "Charge": three times up the chord, each quicker than the last.
+  charge: [
+    [2, 0, 0.13],
+    [3, 0.15, 0.13],
+    [4, 0.3, 0.32],
+    [2, 0.68, 0.12],
+    [3, 0.82, 0.12],
+    [4, 0.96, 0.3],
+    [3, 1.3, 0.11],
+    [4, 1.43, 0.11],
+    [5, 1.56, 1.1],
   ],
   retire: [
     [3, 0, 0.3],

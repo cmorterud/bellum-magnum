@@ -348,6 +348,16 @@ Either of them drops the bombs (ten; the broken ring shows where one would fall 
 
 The country is `src/flight/land.ts` (heights and places), `land-picture.ts` (one painted picture over it) and `scenery.ts`; `view.ts` draws it with the machines, and `hud.ts` the crew's marks and dials. The script is `src/missions/dawn-patrol.ts`.
 
+### The Last Charge
+
+A hundred riders of the Australian Light Horse against the trenches in front of Beersheba, 31 October 1917, at sunset (`?map=beersheba`; the field has no other mode). For one to four players, about five minutes. The lines form up behind a ridge, go over on the whistle, trot, canter and then gallop while our guns shell the trenches. The shelling is mostly for effect: it keeps heads down and leaves the trenches standing and manned. They jump the trenches, stop the machine guns at the edge of the town, and cut the fuses on three wells before two of them are blown.
+
+Up to the first trench the charge runs on rails: every horse keeps its line and pace, and a player can only drift a few metres aside, press on or hang back a little, look about, use the sabre and time the jump. Past the trench the horse is his to ride.
+
+The horse turns to where the rider looks. Forward and back change the pace, sprint spurs him on until he is out of breath, jump jumps, the mouse button cuts with the sabre, crouching lies low on his neck, and Interact gets on and off. A horse takes most of what is fired at his rider; when he falls the rider is thrown clear, and another horse comes up. Levels change how hard the guns hit and how long the fuses burn. The Light Horse in fact charged with bayonets in their hands; the sabres are a liberty.
+
+The place is data in `src/cavalry/setting.ts` (lines, trenches, wells, shelling, words), apart from the rules: `src/cavalry/horse.ts` moves a horse, `course.ts` works out from the clock where every other rider is, so the server only sends who fell and when, and `src/missions/charge.ts` is the script. `src/cavalry/view.ts` draws it all, fetched only with this mission. Another charge needs a setting and a field of its own.
+
 ## Mons 1914
 
 Choose **Mons 1914** in the start menu or open `?map=village`. A city map: Germany against Britain on Sunday 23 August 1914, 40 a side in attack and defend and 50 in the other modes. The fought-over ground is 256 × 160 m. The history is the crossing of the canal; the house fighting behind it is ours, for play.
