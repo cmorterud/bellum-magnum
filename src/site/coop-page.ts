@@ -51,7 +51,7 @@ function hero(site: Site, stops: Stops, invite: string | undefined) {
       ${["You", "Friend", "Friend", "Friend"].map((who, i) => `<li class="${i ? "open" : "held"}"><i aria-hidden="true">${["I", "II", "III", "IV"][i]}</i><b>${who}</b><small ${i ? "" : "data-own-kit"}>${i ? "Waiting for your link" : ""}</small></li>`).join("")}
     </ol>
   </section>`);
-  box.prepend(filmReel(["wounded", "sidecar", "zerohour", "spring"], stops));
+  box.prepend(filmReel(["charge", "wounded", "sidecar", "zerohour", "spring"], stops));
   const kit = box.querySelector("[data-own-kit]")!;
   const say = () => (kit.textContent = kitNames[site.choices.now.kit].name);
   say();
