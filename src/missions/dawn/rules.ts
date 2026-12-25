@@ -34,20 +34,53 @@ export const patrolRules = {
   aceRest: 1,
   // Scouts that come after the first balloon, and how many are left to fight before the train.
   scouts: { recruit: 1, regular: 2, veteran: 3 },
+  // The ammunition train: wagons, guns and engine in all, and in the one that follows if it gets away; metres
+  // from one to the next; metres a second, and when shot at; how it gathers speed, rolls out and stops as a wreck.
+  train: {
+    cars: 8,
+    second: 5,
+    length: 12,
+    speed: 14,
+    hurried: { recruit: 16, regular: 18, veteran: 20 },
+    gathers: 0.8,
+    rollsOut: 1.6,
+    wreckStops: 7,
+    // A bomb on a wagon does for it; its shells going up do the rest to the next, all of it on Easy.
+    wagonHp: { recruit: 60, regular: 90, veteran: 110 },
+    chain: { recruit: 60, regular: 35, veteran: 25 },
+    engineHp: { recruit: 120, regular: 160, veteran: 200 },
+    gunHp: { recruit: 60, regular: 85, veteran: 100 },
+    // What a round of the crew's guns does to any of it.
+    round: 5,
+    gunReach: 430,
+    gunRound: { recruit: 0.9, regular: 1.5, veteran: 1.1 },
+  },
   // What comes at the squadron on the way over the lines, and after the second balloon.
   divers: { recruit: 2, regular: 2, veteran: 3 },
   raiders: { recruit: 1, regular: 2, veteran: 2 },
   // Seconds one of ours lasts with an enemy on his tail, and what our gunners' rounds take.
-  hunted: { recruit: 22, regular: 16, veteran: 12 },
+  hunted: { recruit: 22, regular: 17, veteran: 14 },
   mateHp: 100,
   mateRound: 2.4,
+  // The big dogfight on the way home: how many meet them beside the triplane, what each can take, how
+  // many go for the players at once, how many can be deadly to a friend at once, planes shot down and
+  // friends saved to win it, and the seconds after which they have had enough anyway.
+  circus: { recruit: 12, regular: 12, veteran: 12 },
+  meleeHp: { recruit: 32, regular: 42, veteran: 54 },
+  onPlayers: { recruit: 2, regular: 3, veteran: 3 },
+  deadly: { recruit: 1, regular: 1, veteran: 2 },
+  fightNeed: { recruit: 7, regular: 9, veteran: 10 },
+  fightSeconds: 150,
+  // Hurt this much the triplane goes off, and is back after so long.
+  aceBreaks: 0.5,
+  aceBack: 11 * 30,
   // How many of ours go after the enemy at once; the rest keep station over the players.
   helps: { recruit: 3, regular: 2, veteran: 1 },
   // With this much of him left a scout who is shot at by the players lets go of the man he is after.
   letsGo: 0.6,
   // What one round takes, how true they shoot, and how long they stay away between passes.
   // Veteran sends more of them and is short of spare machines, so a round of theirs takes less.
-  foeRound: { recruit: 1.4, regular: 1.9, veteran: 1.05 },
+  foeRound: { recruit: 1.4, regular: 1.9, veteran: 0.95 },
   foeSpread: { recruit: 0.034, regular: 0.026, veteran: 0.028 },
   // How hard they turn beside what their machine can do, and how much faster than she is they come when they have dropped behind.
   foeTurns: { recruit: 0.88, regular: 0.97, veteran: 1.03 },

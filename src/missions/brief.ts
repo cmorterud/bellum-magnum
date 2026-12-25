@@ -33,7 +33,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     intention:
       "Cross to the German trench and cut through the wire. Then cut their phone line and steal the plans from the dugout, in either order. Bring the plans home. With the phone line cut, their help comes slowly.",
     method:
-      "Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. If a guard shouts, one man runs for the gong. Stop him, or they all wake up.",
+      "Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. Stop their generator and every light goes out, so they see half as far. If a guard shouts, one man runs for the gong. Stop him, or they all wake up.",
     veteran: "On Hard, you lose if the gong sounds before you have the plans.",
     players: "1 to 4 players",
     won: "The plans were on the general's desk before breakfast.",
@@ -53,7 +53,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     name: "Dawn Patrol",
     line: "One flies, one shoots. Burn 3 balloons and bomb a train.",
     intention:
-      "Take off with the squadron and cross the front together. Then shoot down 3 enemy balloons, bomb the train, fly home and land.",
+      "Take off with the squadron and cross the front together. Then shoot down 3 enemy balloons, bomb the train, win the dogfight on the way back, and land at home.",
     method:
       "The plane goes where the pilot looks. W is faster, S is slower. The gunner shoots enemy planes, drops the bombs and fixes fuel leaks. Aim ahead of a moving plane. If an enemy is behind one of our planes, help him. The gunner can press 4 to mark a plane for the pilot. Alone, a bot takes the other seat. Press 1 to fly or 2 for the rear gun.",
     veteran: "On Hard there are more enemy fighters, and only one spare plane.",

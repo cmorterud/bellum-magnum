@@ -9,7 +9,7 @@ import type { V3 } from "../engine/vec";
 import { flareLight } from "../flares";
 import { dist, inWire } from "../map";
 import { pathfind } from "../navigation";
-import { sightLimit } from "../night";
+import { searchlightOn, sightLimit } from "../night";
 import { smokeBlocks } from "../smoke";
 import { floodDepth, onFloodTrack } from "../standing-water";
 import type { Soldier } from "../sim-types";
@@ -59,6 +59,10 @@ export const watchRules = {
   // A patrol keeps this far apart, and halts while a flare is brighter than this.
   spacing: 2.4,
   halts: 0.08,
+  // Steps this near wake a man asleep in the same room, after this many seconds of them at his side.
+  wakes: { near: 7, seconds: 1.1 },
+  // What a man with a lantern sees by it.
+  lantern: 9,
   pace: 0.42,
   strides: 0.62,
 };
@@ -79,12 +83,17 @@ const wading = (g: Game, q: Soldier) =>
 export function sightOf(g: Game, p: Soldier, q: Soldier): number {
   const d = Math.hypot(q.x - p.x, q.z - p.z);
   const still = Math.hypot(q.vx, q.vz) < watchRules.still,
-    lit = g.flares.flares.length > 0 && flareLight(g, q) > 0.05;
+    beam = searchlightOn(g, q) > 0.05,
+    lit = beam || (g.flares.flares.length > 0 && flareLight(g, q) > 0.05);
+  // Under a flare it is enough to stand still; the searchlight passes over nobody but a man lying flat.
+  const hides = still && (!beam || q.prone);
   const stance = q.prone || q.downed ? (still ? "flat" : "prone") : q.crouched ? "crouched" : "standing";
   // A man who freezes under a flare is one more hump in the mud.
-  const light = lit && still ? sightLimit({ map: g.map, tick: g.tick, bursts: g.bursts }, q) : sightLimit(g, q);
+  const tally = g.mission?.tally.dark;
+  const unlit = { map: g.map, tick: g.tick, bursts: g.bursts, mission: tally === undefined ? undefined : { tally: { dark: tally } } };
+  const light = Math.max(sightLimit(lit && hides ? unlit : g, q), watching(g.mission!, p)?.lantern ? watchRules.lantern : 0);
   const wet = !lit && Math.hypot(q.vx, q.vz) < 5 && wading(g, q) ? watchRules.water.shows : 1;
-  const limit = Math.min(lit && !still ? watchRules.flare : 60, light) * watchRules.stance[stance] * wet;
+  const limit = Math.min(lit && !hides ? watchRules.flare : 60, light) * watchRules.stance[stance] * wet;
   if (d > Math.max(limit, watchRules.plain)) return 0;
   if (Math.abs(angleDelta(p.yaw, facing(p, q))) > watchRules.view) return 0;
   const to = { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z },
@@ -132,6 +141,25 @@ export function keepWatch(g: Game, m: MissionState, lost: Set<number>): Soldier 
   for (const p of enemies(g)) {
     const s = watching(m, p);
     if (!s || p.hp <= 0) continue;
+    if (s.asleep) {
+      for (const q of party) {
+        const d = dist(p, q);
+        if (d > Math.min(watchRules.wakes.near, noiseOf(g, q)) || Math.abs(q.y - p.y) > 1.6) continue;
+        s.doubt += ((1.2 - d / watchRules.wakes.near) * sharp) / watchRules.wakes.seconds / 30;
+        s.sign = { x: q.x, y: q.y, z: q.z };
+        s.signAt = g.tick;
+      }
+      // He wakes, and doesn't know yet what woke him.
+      if (s.doubt >= 1 || bangs.some((b) => dist(b, p) < watchRules.shotSure)) {
+        delete s.asleep;
+        s.doubt = 0.6;
+        s.signAt = g.tick;
+      } else {
+        if (g.tick - s.signAt > watchRules.forgets) s.doubt = Math.max(0, s.doubt - watchRules.calms / 30);
+        if (s.doubt > 0.12) m.wary.push([p.id, Math.round(s.doubt * 10) / 10]);
+        continue;
+      }
+    }
     let most = 0;
     for (const q of party) {
       const seen = sightOf(g, p, q);
@@ -182,6 +210,11 @@ export function sentryCommand(g: Game, m: MissionState, p: Soldier): Command | u
   if (!s) return undefined;
   const c: Command = { ...idle(), yaw: p.yaw, pitch: 0 };
   p.target = -1;
+  if (s.asleep) {
+    p.mode = "Asleep";
+    c.prone = true;
+    return c;
+  }
   if (s.sureAt !== undefined && s.sign) {
     p.mode = "Alarmed";
     c.yaw = turnToward(p.yaw, facing(p, s.sign), 0.2);

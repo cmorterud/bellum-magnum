@@ -98,7 +98,8 @@ it("bursts overhead after its flight, sinks and drifts, then burns out", () => {
 it("lights a circle of ground and lifts the sight limit inside it", () => {
   const g = match(nightRaidMap, [0]);
   run(g, flareRules.initialDelay + 1);
-  requestFlare(g, g.players[0], { x: 0, z: 10 });
+  // Out in no man's land, clear of the electric light on the German trenches.
+  requestFlare(g, g.players[0], { x: -25, z: 10 });
   run(g, flareRules.flightTicks + 15);
   const at = flarePosition(g.flares.flares[0], g.tick)!;
   expect(sightLimit(g, { x: at.x, z: at.z })).toBeGreaterThan(80);

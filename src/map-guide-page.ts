@@ -84,7 +84,7 @@ const manifests = Promise.all(
     if (h) heats.set(m.id, h);
   }),
 );
-// Any map's picture of the same ground serves (Ypres at night shows Ypres by day).
+// Any map's picture of the same ground serves; a ground without one is drawn as a plan.
 function pictureFor(ground: string) {
   for (const o of overheads.values())
     for (const i of o.images)

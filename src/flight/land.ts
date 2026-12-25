@@ -9,7 +9,7 @@ export const landSize = { width: 5000, depth: 3800 };
 export const airspace = { x: 2050, z: 1500, ceiling: 620 };
 
 export const aerodrome = { x: -1330, z: 60, y: 9, radius: 300, start: { x: -1450, z: 60, yaw: Math.PI / 2 } };
-/** The railhead: a siding along z with an ammunition train standing on it. */
+/** The railhead: sheds and sidings beside the line the ammunition trains run on. */
 export const railhead = { x: 1290, z: -190, y: 12, radius: 260 };
 export const balloonSites = [
   { x: 560, z: 520 },
@@ -40,6 +40,8 @@ export const woods = [
   { x: -1300, z: -900, r: 210, burnt: 0 },
   { x: 1250, z: 1250, r: 180, burnt: 0 },
   { x: -700, z: 1200, r: 200, burnt: 0 },
+  // On the hill the railway goes through.
+  { x: 1345, z: -1090, r: 95, burnt: 0 },
 ] as const;
 
 const bump = (d: number) => Math.exp(-d * d);
@@ -64,6 +66,8 @@ function rolling(x: number, z: number) {
   return hills - (hills - 1) * bump(d / 95);
 }
 const flats = [aerodrome, railhead];
+/** The hill the railway goes through. */
+const hill = { x: 1342, z: -1090, radius: 150, height: 44 };
 /** Metres above the sea at a place. */
 export function landHeight(x: number, z: number) {
   let h = rolling(x, z);
@@ -71,18 +75,74 @@ export function landHeight(x: number, z: number) {
     const d = Math.hypot(x - f.x, z - f.z);
     if (d < f.radius * 1.6) h += (f.y - h) * smooth((f.radius * 1.6 - d) / (f.radius * 0.6));
   }
+  const up = Math.hypot(x - hill.x, z - hill.z);
+  if (up < hill.radius) h += hill.height * smooth((hill.radius - up) / (hill.radius * 0.7));
   return h;
 }
 /** On the grass of the aerodrome. */
 export const onAerodrome = (p: { x: number; z: number }) => Math.hypot(p.x - aerodrome.x, p.z - aerodrome.z) < aerodrome.radius;
 
-/** The ammunition train: an engine and its wagons, nose to the south. */
-export const trainCars: (V3 & { engine?: boolean })[] = Array.from({ length: 8 }, (_, i) => ({
-  x: railhead.x,
-  y: railhead.y,
-  z: railhead.z - 42 + i * 12,
-  ...(i === 7 ? { engine: true } : {}),
-}));
+/** The railway: up from the south, past the railhead, through the hill and away to the north. */
+const line = [
+  [1010, 2100],
+  [1030, 1500],
+  [1050, 1200],
+  [1130, 850],
+  [1240, 480],
+  [1290, 150],
+  [1290, -190],
+  [1295, -480],
+  [1320, -760],
+  [1338, -950],
+  [1352, -1260],
+  [1420, -1600],
+  [1500, -2100],
+] as const;
+/** The line as it runs: its places a few metres apart, with how far along it each is. */
+export const railway: (V3 & { s: number })[] = [];
+for (let i = 0; i + 1 < line.length; i++) {
+  const [p0, p1, p2, p3] = [line[Math.max(0, i - 1)], line[i], line[i + 1], line[Math.min(line.length - 1, i + 2)]],
+    steps = Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 8);
+  for (let k = i ? 1 : 0; k <= steps; k++) {
+    const t = k / steps,
+      at = (a: 0 | 1) =>
+        0.5 *
+        (2 * p1[a] +
+          (p2[a] - p0[a]) * t +
+          (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * t * t +
+          (3 * p1[a] - p0[a] - 3 * p2[a] + p3[a]) * t ** 3),
+      x = at(0),
+      z = at(1),
+      last = railway[railway.length - 1];
+    railway.push({ x, y: landHeight(x, z), z, s: last ? last.s + Math.hypot(x - last.x, z - last.z) : 0 });
+  }
+}
+/** A place on the line, so many metres along it, and the way it runs there: north is yaw 0. */
+export function railAt(s: number) {
+  let lo = 0,
+    hi = railway.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (railway[mid].s <= s) lo = mid;
+    else hi = mid;
+  }
+  const a = railway[lo],
+    b = railway[hi],
+    k = (s - a.s) / (b.s - a.s),
+    flat = b.s - a.s;
+  return {
+    x: a.x + (b.x - a.x) * k,
+    y: a.y + (b.y - a.y) * k,
+    z: a.z + (b.z - a.z) * k,
+    yaw: Math.atan2(b.x - a.x, a.z - b.z),
+    pitch: Math.atan2(b.y - a.y, flat),
+  };
+}
+/** How far along the line it comes to this z: it runs north all the way. */
+const comesTo = (z: number) => railway.find((q) => q.z <= z)!.s;
+/** Where a train is when it is first seen, and the mouth of the tunnel. */
+export const trainFrom = comesTo(1010),
+  tunnelAt = comesTo(-948);
 /** Machine guns that shoot at anything low, and the anti-aircraft guns behind the front ("Archie"). */
 export const airGuns = [
   { x: 520, z: 460 },

@@ -3,7 +3,7 @@ import { WorldCollision } from "../collision-world";
 import { idle, type Command } from "../command";
 import { coopSetup } from "../coop/protocol";
 import { CoopRoom } from "../coop/room";
-import { aerodrome, landHeight } from "../flight/land";
+import { aerodrome, landHeight, tunnelAt } from "../flight/land";
 import { fly, handling, toward, type Flying } from "../flight/model";
 import { aboard, gunnerEye, ringMuzzle } from "../flight/ring-gun";
 import { flandersSkyMap } from "../flight-map";
@@ -13,6 +13,7 @@ import { crewBySelf } from "./dawn/by-self";
 import { shaken } from "./dawn/foes";
 import { lead } from "./dawn/planes";
 import { patrolRules } from "./dawn/rules";
+import { carAt, wagonsLeft } from "./dawn/state";
 import { bombFall } from "./dawn/targets";
 import "./all";
 import { missionMap } from "./scripts";
@@ -342,5 +343,133 @@ describe("the squadron", () => {
     for (let i = 0; i < 200; i++) g.step({ ...idle(), yaw: own(g).yaw });
     expect(a.winches[1]).toBe(0);
     expect(a.balloons[1].y - a.balloons[0].y).toBeGreaterThan(3);
+  });
+});
+
+describe("the running train", () => {
+  const start = () => {
+    const g = patrol();
+    while (g.mission!.stage !== "train" && g.tick < 6000) g.step(byItself(g, 0));
+    expect(g.mission!.stage).toBe("train");
+    return g;
+  };
+  /** Nobody touches it: she goes round and round, out of harm. */
+  const wait = (g: Game, ticks: number) => {
+    for (let i = 0; i < ticks && g.mission!.stage === "train"; i++) {
+      Object.assign(own(g), { x: -600, y: 400, z: 0 });
+      seatsOf(g).hp = 100;
+      g.step({ ...idle(), yaw: own(g).yaw });
+    }
+  };
+  it("runs north on the rails, wagon behind wagon", () => {
+    const g = start(),
+      a = seatsOf(g),
+      was = carAt(a, 7);
+    wait(g, 300);
+    const now = carAt(a, 7);
+    expect(was.z - now.z).toBeGreaterThan(patrolRules.train.speed * 10 * 0.8);
+    for (let i = 0; i < 7; i++) expect(a.line.at[i + 1] - a.line.at[i]).toBeCloseTo(patrolRules.train.length, 3);
+  });
+  it("leaves behind what a wreck cuts off, and the rest runs on", () => {
+    const g = start(),
+      a = seatsOf(g);
+    a.train[4] = 0;
+    wait(g, 500);
+    expect(a.line.speed.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
+    expect(a.line.speed[5]).toBeGreaterThanOrEqual(patrolRules.train.speed);
+    for (let i = 0; i < 7; i++) expect(a.line.at[i + 1] - a.line.at[i]).toBeGreaterThan(patrolRules.train.length - 0.01);
+  });
+  it("sends one more when the first gets away, and flies on without the job when that does", () => {
+    const g = start(),
+      m = g.mission!,
+      a = seatsOf(g);
+    a.bombs = 0;
+    wait(g, 6000 - g.tick + 30 * 60);
+    expect(m.tally.second).toBe(1);
+    expect(a.train).toHaveLength(patrolRules.train.second);
+    expect(a.bombs).toBe(patrolRules.bombs);
+    a.line.at = a.line.at.map((s) => s + tunnelAt - a.line.at[4] - 60);
+    wait(g, 600);
+    expect(m.stage).toBe("melee");
+    expect(m.goals.find((q) => q.id === "train")).toMatchObject({ done: false, open: false });
+  });
+  it("is hit by a bomb let go when the ring stands on a wagon", () => {
+    const g = start(),
+      a = seatsOf(g),
+      p = own(g),
+      q = carAt(a, 3);
+    Object.assign(p, { x: q.x, y: q.y + 110, z: q.z + 200, vx: Math.sin(q.yaw) * 1.5, vy: 0, vz: -Math.cos(q.yaw) * 1.5 });
+    // Slid along till the ring is on it.
+    for (let i = 0; i < 20; i++) {
+      const at = bombFall(p, a);
+      p.x += q.x - at.x;
+      p.z += q.z - at.z;
+    }
+    a.falling.push({ id: 5, x: p.x, y: p.y - 1.4, z: p.z, vx: p.vx * 30, vy: 0, vz: p.vz * 30 });
+    wait(g, 190);
+    expect(a.train[3]).toBe(0);
+    expect(wagonsLeft(a)).toBeLessThan(6);
+  });
+});
+
+describe("the big dogfight", () => {
+  const start = (difficulty: Difficulty = "regular") => {
+    const g = patrol([0], difficulty);
+    while (g.mission!.stage !== "train" && g.tick < 6000) g.step(byItself(g, 0));
+    // The train goes up at once.
+    g.mission!.tally.away = 0;
+    seatsOf(g).train = seatsOf(g).train.map(() => 0);
+    g.step(byItself(g, 0));
+    expect(g.mission!.stage).toBe("melee");
+    return g;
+  };
+  it.each(["recruit", "veteran"] as const)(
+    "sends few of them at the players, and lets few be deadly to a friend, on %s",
+    (difficulty) => {
+      const g = start(difficulty),
+        m = g.mission!,
+        up = (side: string) => m.planes!.filter((p) => p.side === side && p.down === undefined);
+      expect(up("theirs").length).toBeGreaterThanOrEqual(13);
+      let at = 0,
+        deadly = 0;
+      while (m.stage === "melee" && g.tick < 12000) {
+        seatsOf(g).hp = 100;
+        g.step(byItself(g, 0));
+        at = Math.max(at, up("theirs").filter((p) => m.tally[`for${p.id}`]).length);
+        deadly = Math.max(deadly, up("theirs").filter((p) => p.onTail !== undefined).length);
+      }
+      expect(at).toBeGreaterThan(0);
+      expect(at).toBeLessThanOrEqual(patrolRules.onPlayers[difficulty]);
+      expect(deadly).toBeGreaterThan(0);
+      expect(deadly).toBeLessThanOrEqual(patrolRules.deadly[difficulty]);
+      // Then home, with only the triplane still after them.
+      expect(m.stage).toBe("home");
+      for (let i = 0; i < 1300 && !m.result; i++) {
+        seatsOf(g).hp = 100;
+        g.step({ ...idle(), yaw: -Math.PI / 2, pitch: 0.1 });
+      }
+      expect(up("theirs").every((p) => p.kind === "triplane")).toBe(true);
+    },
+    30_000,
+  );
+  it("ends by itself for a crew that hits nothing", () => {
+    const g = start();
+    for (let i = 0; i < (patrolRules.fightSeconds + 5) * 30 && g.mission!.stage === "melee"; i++) {
+      seatsOf(g).hp = 100;
+      const spare = g.players[g.mission!.partner!];
+      spare.ammo = spare.reserve = 0;
+      g.step({ ...idle(), yaw: g.tick / 90 });
+    }
+    expect(g.mission!.stage).toBe("home");
+  });
+  it("sees the triplane off once before he can be shot down for good", () => {
+    const g = start(),
+      m = g.mission!,
+      ace = m.planes!.find((p) => p.kind === "triplane")!;
+    m.stage = "home";
+    ace.hp = patrolRules.aceHp.regular * 0.4;
+    shaken(g, m, ace);
+    expect(m.tally[`rest${ace.id}`]).toBe(g.tick + patrolRules.aceBack);
+    expect(m.tally.aceFled).toBe(1);
   });
 });

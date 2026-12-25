@@ -1289,8 +1289,16 @@ export class Renderer {
   // Applies a graphics quality level: shadow cascades, and on Medium and High
   // post-processing (tone mapping, grade, vignette and ambient occlusion).
   setQuality(quality: Quality) {
+    this.eased = false;
     return setQuality(this, quality);
   }
+  // Auto's step down in the middle of a battle: nothing the scene is drawn
+  // with is compiled again (easedProfile, src/graphics-quality.ts).
+  stepDown(quality: Quality) {
+    this.eased = quality === "low" && !!this.frame;
+    return setQuality(this, this.eased ? "medium" : quality);
+  }
+  eased = false;
   // Automatic resolution on High: one frame's interval, and whether the
   // battle is live (menus, pause and review frames only learn the refresh).
   dynamicResolution?: DynamicResolution;
@@ -1825,7 +1833,7 @@ export class Renderer {
     this.raining = on;
     this.look = lookFor(this.map, on);
     this.applyLook();
-    this.setQuality(this.quality);
+    setQuality(this, this.quality);
     const ground = this.materials.get("surface-mud-#ffffff");
     if (ground) {
       // Darker, and the sheen of water over the whole field.

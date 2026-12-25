@@ -130,7 +130,7 @@ const round = (n: number | undefined) => (n === undefined ? "" : (Math.round(n *
 /**
  * A short fingerprint of what an overhead render shows: the map's size, its
  * solid boxes and its ground heights (sampled, to 0.1 m). Two maps with the
- * same ground (Ypres by day and at night) share it.
+ * same ground share it.
  */
 export function groundStamp(map: MapDefinition): string {
   const parts = [map.width, map.depth, playArea(map).width, playArea(map).depth, map.boxes.length, map.vegetation?.length ?? 0].join(",");

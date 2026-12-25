@@ -94,8 +94,10 @@ export interface AirState {
   /** Where the pilot is asking her to go. */
   aim: { yaw: number; pitch: number };
   balloons: Balloon[];
-  /** Ammunition wagons and the engine: what each has left. */
+  /** The train, its gun wagon first and its engine last: what each has left, 0 a wreck and -1 away into the tunnel. */
   train: number[];
+  /** How far along the railway each is (src/flight/land.ts railAt), and how fast it goes, metres a second. */
+  line: { at: number[]; speed: number[] };
   /** What is left of the winch under each balloon. */
   winches: number[];
   /** Keeping their place in the squadron, and how far aside and above it the pilot has gone. */
@@ -189,6 +191,9 @@ export interface MissionState {
   tally: Record<string, number>;
   /** Sentries who half believe they have seen something, and how sure they are, 0 to 1; 2 for one on his way to wake the rest (src/missions/watch.ts). */
   wary?: [id: number, doubt: number][];
+  /** Men asleep in their bunks, and men who carry a lantern. */
+  asleep?: number[];
+  lanterns?: number[];
   /** The man of the players' side who fills in for a player who isn't there. */
   partner?: number;
   /** How often this squad has been at it before, so jobs change hands. */
@@ -216,6 +221,10 @@ export interface Sentry {
   sign?: V3;
   signAt: number;
   sureAt?: number;
+  /** Asleep: he sees nothing, and a noise close by wakes him. */
+  asleep?: true;
+  /** He carries a lantern, and sees by it. */
+  lantern?: true;
   /** On patrol: behind this man, so many places back. A patrol stands still while a flare burns. */
   file?: { leader: number; place: number };
 }
@@ -259,13 +268,18 @@ export type MissionEvent =
         | "hunted"
         | "saved"
         | "mateDown"
-        | "winch";
+        | "winch"
+        | "gunWagon"
+        | "trainAway"
+        | "melee"
+        | "fled"
+        | "aceHurt";
       count?: number;
     }
   | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }
   | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "leap"; actor: number; at: V3 }
   | { type: "mission"; phase: "won" | "failed"; reason: string }
-  | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "stir" | "calm" | "alarm"; actor: number };
+  | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "stir" | "calm" | "dark" | "alarm"; actor: number };
 
 /** The mission's own lines on the page (src/app/mission-view.ts), fetched with its script. */
 export interface MissionView {

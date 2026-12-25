@@ -47,8 +47,11 @@ export const bundleBudgets = {
    * St Eloi's own ground and layout, and from 175 for the streets of Mons, fetched with that map,
    * and from 181 for the cavalry charge: the horse, his gait and the town, fetched with its mission,
    * and from 212 for the guards, the patrol and the flares of Lights Out, fetched with the missions.
-   * From 215 when all that draws the Dawn Patrol moved here out of every battle, 35 KB, and its squadron joined it. */
-  laterKb: 268,
+   * From 215 when all that draws the Dawn Patrol moved here out of every battle, 35 KB, and its squadron joined it.
+   * Up from 268 for the riders and horses in full detail and the Dawn Patrol's railway, tunnel and gun wagon.
+   * Up from 272 for the raid's dugout, generator and searchlight, 6 KB,
+   * and from 279 for the airship burning and breaking up: its rules, wreck and roar, fetched with that map. */
+  laterKb: 289,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

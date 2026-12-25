@@ -2,7 +2,9 @@ import { expect, test } from "vitest";
 import { idle, type Command } from "../command";
 import type { MapDefinition } from "../map";
 import { gaits, gaitPose, horseBone, horsePose, joints, poseTable, riderPose, tableBones, tableRows } from "./gait";
-import { horseMesh, riderMesh, riderFrom } from "./horse-shape";
+import { horseMesh } from "./horse-shape";
+import { riderMesh } from "./rider-shape";
+import { riderFrom } from "./skin-builder";
 import { horseRules, leapShare, newHorse, paces, rideStep, type Horse } from "./horse";
 import { place } from "./rigid";
 
@@ -59,7 +61,10 @@ test("the skins name only bones there are, and get lighter with distance", () =>
     });
     expect(sizes[0]).toBeGreaterThan(sizes[1]);
     expect(sizes[1]).toBeGreaterThan(sizes[2] * 1.3);
-    expect(sizes[0]).toBeLessThan(2600);
+    // Near, as fine as a regular soldier; the shadow and the lines behind take the middle one.
+    expect(sizes[0]).toBeGreaterThan(10_000);
+    expect(sizes[0]).toBeLessThan(18_000);
+    expect(sizes[1]).toBeLessThan(5500);
     expect(sizes[2]).toBeLessThan(450);
   }
 });

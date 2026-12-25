@@ -10,11 +10,30 @@ import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
 import { turnToward } from "../awareness";
 import { idle } from "../command";
+import { pathfind } from "../navigation";
 import { apart, bringOn, enemies, hunters, nearestPlayer, onDifficulty, players, standing } from "./crew";
 import { finish, hearten, open, recover } from "./flow";
-import { doors, dugout, gong, jumpOff, patrolRound, phoneLine, setBeats, spareBeats, starts, type Spot } from "./raid-ground";
+import {
+  bunkHeight,
+  bunks,
+  doors,
+  dugout,
+  generator,
+  gong,
+  inDugout,
+  jumpOff,
+  lever,
+  officerBeat,
+  patrolRound,
+  phoneLine,
+  room,
+  setBeats,
+  spareBeats,
+  starts,
+  type Spot,
+} from "./raid-ground";
 import type { CrewRole, MissionGoal, MissionPlan, MissionScript, MissionState, Post, Sentry } from "./types";
-import { keepWatch, runTo, sentry, sentryCommand } from "./watch";
+import { keepWatch, runTo, sentry, sentryCommand, watching } from "./watch";
 
 export const lightsOutRules = {
   lineTicks: 3 * 30,
@@ -26,6 +45,14 @@ export const lightsOutRules = {
   flare: { warns: 2 * 30, burns: 9 * 30, dark: { recruit: [13 * 30, 20 * 30], regular: [10 * 30, 16 * 30], veteran: [7 * 30, 12 * 30] } },
   // They light the field, not the German trenches: this far east at most.
   flareEast: 24,
+  // The searchlight goes up and down in front of the wire, x and half its length, and the seconds of a round.
+  sweep: { x: 31, half: 36, round: { recruit: 56, regular: 42, veteran: 34 } },
+  // After the alarm it follows whoever is out there, metres a second.
+  follows: 6,
+  // How long the lever takes, and how many come to see what is wrong with the generator.
+  powerTicks: 45,
+  lanterns: 2,
+  sleepers: { recruit: 1, regular: 2, veteran: 2 },
   // A shout wakes everyone this near. One of them runs for the gong and beats it so long; if he
   // falls, another goes after a while. With nobody to run, the noise itself wakes the rest in the end.
   shout: 17,
@@ -51,7 +78,7 @@ const plan: MissionPlan = {
   id: "lights-out",
   team: "blue",
   seats: 4,
-  crew: 22,
+  crew: 25,
   cutters: true,
   start: starts.map((s) => ({ ...s, y: 0 })),
   seconds: 15 * 60,
@@ -94,6 +121,12 @@ function setWatch(g: Game, m: MissionState) {
     const route = beat.map((s) => at(g, s));
     bringOn(g, m, route[0], sentry(route));
   }
+  // The headquarters: an officer awake, and men asleep.
+  bringOn(g, m, at(g, officerBeat[0]), sentry(officerBeat.map((s) => at(g, s))));
+  for (const b of bunks.slice(0, onDifficulty(g, lightsOutRules.sleepers))) {
+    const bed = { ...at(g, b), y: room.floor + bunkHeight };
+    bringOn(g, m, bed, { ...sentry([bed]), asleep: true });
+  }
   // The patrol sets out from anywhere on its round.
   const from = Math.floor(g.random() * patrolRound.length),
     round = [...patrolRound.slice(from), ...patrolRound.slice(0, from)].map((s) => at(g, s));
@@ -104,6 +137,52 @@ function setWatch(g: Game, m: MissionState) {
     if (!place) leader = p.id;
     (m.roles[p.id] as Sentry).file = { leader, place };
   }
+}
+/** The searchlight, for as long as the generator runs: up and down the wire, and after the alarm on whoever is in the open. */
+function searchlight(g: Game, m: MissionState) {
+  const t = m.tally;
+  if (t.dark !== undefined) return;
+  const R = lightsOutRules.sweep,
+    turn = ((g.tick / 30 / onDifficulty(g, R.round)) * 2 + 0.5) * Math.PI;
+  let x = R.x + Math.sin(turn * 3.3) * 2.5,
+    z = R.half * Math.sin(turn);
+  const prey = alarmed(m) && players(g).find((p) => p.hp > 0 && p.x > -30 && p.x < 42);
+  if (prey && t.beamX !== undefined) {
+    const d = Math.max(0.01, Math.hypot(prey.x - t.beamX, prey.z - t.beamZ)),
+      step = Math.min(1, lightsOutRules.follows / 30 / d);
+    x = t.beamX + (prey.x - t.beamX) * step;
+    z = t.beamZ + (prey.z - t.beamZ) * step;
+  }
+  t.beamX = Math.round(x * 100) / 100;
+  t.beamZ = Math.round(z * 100) / 100;
+}
+/** The lever is over: every bulb and the searchlight are out at once, and the nearest men come with lanterns to see why. */
+function blackout(g: Game, m: MissionState, by: Soldier) {
+  m.tally.dark = g.tick;
+  delete m.tally.beamX;
+  delete m.tally.beamZ;
+  g.emit({ type: "mission", phase: "dark", actor: by.id });
+  if (alarmed(m)) return;
+  const men = enemies(g)
+    .filter((p) => p.hp > 0 && !inDugout(p))
+    .map((p) => ({ p, s: watching(m, p) }))
+    .filter(({ s }) => s && !s.file && s.sureAt === undefined)
+    .sort((a, b) => apart(a.p, by) - apart(b.p, by))
+    // Of the nearest few, those the trenches lead there: a man up on the bank would only fall in.
+    .slice(0, 6)
+    .filter(({ p }) => pathfind(p, at(g, lever), g.map, true).length)
+    .slice(0, lightsOutRules.lanterns);
+  for (const [i, { p, s }] of men.entries()) {
+    Object.assign(s!, {
+      route: [at(g, { x: generator.x - 1.6 - i, z: generator.z - 1.4 })],
+      at: 0,
+      wait: g.tick + 45 + i * 50,
+      lantern: true,
+    });
+    delete s!.arrived;
+    delete s!.way;
+  }
+  m.lanterns = men.map(({ p }) => p.id);
 }
 /** A flare over whoever is out in the field, every so often: a pop, a breath to stand still in, and light. */
 function skyLight(g: Game, m: MissionState) {
@@ -258,9 +337,11 @@ export const lightsOut: MissionScript = {
     m.goals = [
       job(g, "line", "Phone line", "CUT THE LINE", phoneLine, lightsOutRules.lineTicks, "PHONE LINE CUT · THEIR HELP COMES SLOWLY"),
       job(g, "plans", "Plans", "STEAL THE PLANS", dugout, lightsOutRules.plansTicks, "YOU HAVE THE PLANS"),
+      job(g, "power", "Lights", "PUT OUT THE LIGHTS", lever, lightsOutRules.powerTicks, "THE LIGHTS ARE OUT"),
       { ...job(g, "home", "Your trench", "", jumpOff, 1, ""), mark: "HOME", place: true, open: false },
     ];
     m.goals[0].mark = "CUT";
+    m.goals[2].mark = "LIGHTS";
     m.orders = `Cross to the German trench. ${orders(m)}`;
     found.set(m, new Set());
     setWatch(g, m);
@@ -268,6 +349,11 @@ export const lightsOut: MissionScript = {
   tick(g, m) {
     if (m.result) return;
     recover(g);
+    searchlight(g, m);
+    m.asleep = enemies(g)
+      .filter((p) => p.hp > 0 && watching(m, p)?.asleep)
+      .map((p) => p.id);
+    if (m.lanterns) m.lanterns = m.lanterns.filter((id) => g.players[id].hp > 0);
     if (!alarmed(m)) {
       let lost = found.get(m);
       if (!lost) found.set(m, (lost = new Set()));
@@ -281,7 +367,11 @@ export const lightsOut: MissionScript = {
     }
     if (!m.result) homeward(g, m);
   },
-  done(g, m, q) {
+  done(g, m, q, by) {
+    if (q.id === "power") {
+      blackout(g, m, by);
+      return;
+    }
     hearten(g);
     if (goal(m, "plans")!.done && goal(m, "line")!.done) {
       goal(m, "home")!.open = true;

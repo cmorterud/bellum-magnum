@@ -2,7 +2,7 @@
 // many times, its bones read from a table of poses (src/cavalry/gait.ts), so a
 // hundred riders cost the page a hundred short rows of numbers a frame.
 import { printClothPS } from "../model-wear";
-import { riderFrom } from "./horse-shape";
+import { riderFrom } from "./skin-builder";
 
 /** Floats an instance takes: four vec4s. */
 export const riderStride = 16;
@@ -80,7 +80,7 @@ vec3 getNormal() {
   return normalize(dNormalMatrix * vertex_normal);
 }
 `;
-// Vertex colour's fourth: 1 the coat, 0.75 mane and points, 0.25 his side's patch, 0 as it stands.
+// Vertex colour's fourth: 1 the coat, 0.75 mane and points, 0.5 a white marking that one in three has, 0.25 his side's patch, 0 as it stands.
 export const riderDiffusePS = `
 uniform vec3 riderCoats[4];
 uniform vec3 riderManes[4];
@@ -93,11 +93,19 @@ void getAlbedo() {
   vec4 kind = vVertexColor;
   int coat = int(vRider.x + 0.5);
   vec3 dye = kind.rgb;
-  if (kind.a > 0.9) dye *= riderCoats[coat] * (0.86 + 0.28 * vRider.z);
+  vec3 own = riderCoats[coat] * (0.86 + 0.28 * vRider.z);
+  if (kind.a > 0.9) dye *= own;
   else if (kind.a > 0.6) dye *= riderManes[coat];
+  else if (kind.a > 0.4) dye *= fract(vRider.z * 7.0) > 0.66 ? vec3(0.62, 0.57, 0.5) : own;
   else if (kind.a > 0.12) dye = vRider.y > 0.5 ? riderBlue : riderRed;
+  // The weave, grain and wear of the soldiers' own atlas, and the plain's soil worked into them.
+  #ifdef STD_DIFFUSE_TEXTURE
+    vec4 texel = texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS});
+    dye *= {STD_DIFFUSE_TEXTURE_DECODE}(texel).rgb;
+    dye = mix(dye, riderDust * 0.6, (1.0 - texel.a) * 0.3);
+  #endif
   // The plain's dust lies on his legs and belly.
-  dye = mix(dye, riderDust, 0.34 * (1.0 - smoothstep(0.1, 1.15, vRider.w)));
+  dye = mix(dye, riderDust, 0.16 * (1.0 - smoothstep(0.05, 0.8, vRider.w)));
   if (wearPrint > 0.0) dye = printCloth(dye);
   dAlbedo = dye;
 }

@@ -7,6 +7,7 @@ import type { BattleFxCore as BattleFx } from "../battle-fx";
 import { FxQuads } from "../engine/render/fx-quads";
 import type { V3 } from "../engine/vec";
 import { patrolRules, rails } from "../missions/dawn/rules";
+import { carAt } from "../missions/dawn/state";
 import { patrolSeconds } from "../missions/dawn/squadron";
 import type { AirState, MissionState, Plane } from "../missions/types";
 import type { Event } from "../sim-types";
@@ -30,10 +31,10 @@ import {
   ringMount,
   scoutBody,
 } from "./aircraft";
-import { aerodrome, frontAt, landHeight, landSize, railhead, scatter, trainCars, villages } from "./land";
+import { aerodrome, frontAt, landHeight, landSize, scatter, villages } from "./land";
 import { grainPixels, paintLand } from "./land-picture";
 import { gunnerEye, ringGunRules } from "./ring-gun";
-import { bomb, scenery, wagon } from "./scenery";
+import { bomb, gunWagon, scenery, wagon } from "./scenery";
 import { Shape, tint } from "./shape";
 import { SquadronView } from "./squadron-view";
 
@@ -90,6 +91,7 @@ export class FlightView {
   private machines = new Map<number, Machine>();
   private balloons: { root: pc.Entity; cable: pc.Entity }[] = [];
   private wagons: pc.Entity[] = [];
+  private puff = 0;
   private bombs: pc.Entity[] = [];
   private racks: pc.Entity[] = [];
   private pilot!: pc.Entity;
@@ -165,12 +167,11 @@ export class FlightView {
       yield "country";
     }
     const box = this.shape("wagon", () => wagon()),
-      engine = this.shape("engine", () => wagon(true));
-    this.wagons = trainCars.map((q) => {
-      const e = this.place("ammunition train", q.engine ? engine : box);
-      e.setPosition(q.x, q.y, q.z);
-      return e;
-    });
+      engine = this.shape("engine", () => wagon(true)),
+      guns = this.shape("gun wagon", gunWagon);
+    this.wagons = Array.from({ length: patrolRules.train.cars }, (_, i) =>
+      this.place("ammunition train", i === 0 ? guns : i === patrolRules.train.cars - 1 ? engine : box),
+    );
     const bag = this.shape("balloon", balloonBody),
       cable = this.shape("cable", () => {
         const s = new Shape();
@@ -760,6 +761,14 @@ export class FlightView {
     );
   }
 
+  /** What the engine leaves over the train, thicker the harder she is driven. */
+  private steam(core: BattleFx, q: ReturnType<typeof carAt>, speed: number, dt: number) {
+    this.puff -= dt;
+    if (this.puff > 0) return;
+    this.puff = speed > 15 ? 0.09 : 0.14;
+    const n = { x: Math.sin(q.yaw), z: -Math.cos(q.yaw) };
+    core.steam({ x: q.x + n.x * 4, y: q.y + 4.8, z: q.z + n.z * 4 }, this.burst0++, 9);
+  }
   private drawGround(m: MissionState, a: AirState, core: BattleFx, tick: number, dt: number) {
     a.balloons.forEach((b, i) => {
       const e = this.balloons[i],
@@ -778,14 +787,22 @@ export class FlightView {
       e.cable.setPosition(b.x, low, b.z);
       e.cable.setLocalScale(1, Math.max(1, b.y - 8 - low), 1);
     });
-    a.train.forEach((hp, i) => {
-      const e = this.wagons[i],
-        gone = hp <= 0;
-      e.setLocalScale(1, gone ? 0.35 : 1, 1);
-      e.setEulerAngles(0, gone ? 14 * Math.sin(i * 7) : 0, gone ? 18 * Math.sin(i * 5) : 0);
-      if (gone) core.skyFire(8200 + i, { x: railhead.x, y: railhead.y + 2, z: trainCars[i].z }, 0.16 + 0.1 * Math.sin(tick / 40 + i), dt);
-    });
     const late = Math.max(0, Math.min(1, tick - Math.floor(tick))) / 30;
+    // Its engine is always the last of them here, however short the train.
+    const spare = this.wagons.length - a.train.length;
+    this.wagons.forEach((e, slot) => {
+      const i = slot === this.wagons.length - 1 ? a.train.length - 1 : slot,
+        hp = slot < this.wagons.length - 1 && slot >= this.wagons.length - 1 - spare ? undefined : a.train[i];
+      e.enabled = hp !== undefined && hp >= 0;
+      if (!e.enabled) return;
+      const q = carAt(a, i, late),
+        gone = hp! <= 0;
+      e.setPosition(q.x, q.y, q.z);
+      e.setLocalScale(1, gone ? 0.35 : 1, 1);
+      e.setEulerAngles(-q.pitch * deg, 180 - q.yaw * deg + (gone ? 14 * Math.sin(i * 7) : 0), gone ? 18 * Math.sin(i * 5) : 0);
+      if (gone) core.skyFire(8200 + i, { x: q.x, y: q.y + 2, z: q.z }, 0.16 + 0.1 * Math.sin(tick / 40 + i), dt);
+      else if (i === a.train.length - 1 && m.stage === "train") this.steam(core, q, a.line.speed[i], dt);
+    });
     this.bombs.forEach((e, i) => {
       const b = a.falling[i];
       e.enabled = !!b;

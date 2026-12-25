@@ -7,8 +7,9 @@ import { handling, heading, toward } from "../../flight/model";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
 import type { MissionState, Plane } from "../types";
+import { idles } from "./melee";
 import { advance, apart, burst, enemy, falls, flying, hurt, lead, newPlane, news, shoot } from "./planes";
-import { mates } from "./state";
+import { foes, mates } from "./state";
 import { patrolRules as R } from "./rules";
 
 /** Brings enemies on behind the players and above them, after them or after the ones of ours named in `after`. */
@@ -110,6 +111,14 @@ export function flyFoes(g: Game, m: MissionState, own: Plane) {
       falls(g, m, p);
       continue;
     }
+    if (t[`flees${p.id}`]) {
+      flee(g, m, p, own);
+      continue;
+    }
+    if (idles(m, p)) {
+      wheel(g, m, p);
+      continue;
+    }
     const friend = p.prey === undefined ? undefined : mates(m).find((q) => q.id === p.prey);
     if (!friend) {
       p.prey = p.onTail = undefined;
@@ -124,6 +133,12 @@ export function flyFoes(g: Game, m: MissionState, own: Plane) {
       continue;
     }
     if (p.onTail === undefined) {
+      // In the big fight only one or two are ever really dangerous, with a little time between them.
+      if (
+        m.stage === "melee" &&
+        (g.tick < (t.huntAt ?? 0) || foes(m).filter((q) => q.onTail !== undefined).length >= onDifficulty(g, R.deadly))
+      )
+        continue;
       p.onTail = g.tick;
       if (friend.hp === R.mateHp) news(g, "hunted");
     }
@@ -131,18 +146,44 @@ export function flyFoes(g: Game, m: MissionState, own: Plane) {
     if (friend.hp > 0) continue;
     friend.hp = 0;
     friend.down = g.tick;
+    t.huntAt = g.tick + 240;
+    p.prey = p.onTail = undefined;
     t.mourned = (t.mourned ?? 0) + 1;
     burst(g, "plane", friend);
     news(g, "mateDown", mates(m).length);
   }
 }
+// Round and round over one place, high up, where he can be seen from a long way off.
+function wheel(g: Game, m: MissionState, p: Plane) {
+  const s = `speed${p.id}`,
+    f = flying(p, m.tally[s] ?? 45, 0.75),
+    high = p.kind === "triplane" ? 470 : 360 + (p.id % 4) * 24;
+  advance(p, f, { yaw: p.yaw + 0.42, pitch: Math.max(-0.25, Math.min(0.25, (high - p.y) / 90)) }, p.kind!, g.tick);
+  m.tally[s] = f.speed;
+}
+// He has had enough, and makes for his own side of the lines.
+function flee(g: Game, m: MissionState, p: Plane, own: Plane) {
+  const s = `speed${p.id}`,
+    f = flying(p, m.tally[s] ?? 45, 1);
+  advance(p, f, { yaw: Math.PI / 2 + ((p.id % 5) - 2) * 0.16, pitch: p.y < 220 ? 0.2 : -0.04 }, p.kind!, g.tick, { top: 58 });
+  m.tally[s] = f.speed;
+  if (apart(p, own) < 1300 && g.tick - m.tally[`flees${p.id}`] < 1200) return;
+  m.planes = m.planes!.filter((q) => q !== p);
+}
 /** One of the players' rounds has met him: hurt enough, he leaves the man he is after alone. */
 export function shaken(g: Game, m: MissionState, p: Plane) {
+  if (p.kind === "triplane" && !m.tally.aceFled && p.hp! > 0 && p.hp! < onDifficulty(g, R.aceHp) * R.aceBreaks) {
+    m.tally.aceFled = 1;
+    m.tally[`rest${p.id}`] = g.tick + R.aceBack;
+    news(g, "aceHurt");
+    return;
+  }
   if (p.prey === undefined) return;
   const gone = p.hp! <= 0;
-  if (!gone && p.hp! > onDifficulty(g, R.scoutHp) * R.letsGo) return;
+  if (!gone && p.hp! > onDifficulty(g, m.stage === "melee" ? R.meleeHp : R.scoutHp) * R.letsGo) return;
   if (p.onTail !== undefined || mates(m).some((q) => q.id === p.prey && q.hp! < R.mateHp)) {
     m.tally.saved = (m.tally.saved ?? 0) + 1;
+    m.tally.huntAt = g.tick + 180;
     news(g, "saved");
   }
   p.prey = p.onTail = undefined;

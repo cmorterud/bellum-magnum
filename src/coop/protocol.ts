@@ -137,9 +137,12 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // AirState.rails, .drift, .winches and .mark, and more "air" and "burst" events.
 // 94: with one lane left the defence comes back along its whole line (lanesInUse), and
 // Germany's men and time on Mons.
-// 95: Burn the Airship's fire and jump (src/missions/airship-fire.ts): her walkway that falls
+// 95: its big dogfight: the stage "melee" and its "air" events.
+// 96: its running train: AirState.line, and "air" events for its guns and its escape.
+// 97: Lights Out's dugout, generator and searchlight: the ground, MissionState.asleep and .lanterns.
+// 98: Burn the Airship's fire and jump (src/missions/airship-fire.ts): her walkway that falls
 // in, its numbers in MissionState.tally, and the cord a falling man pulls.
-export const coopProtocol = 95;
+export const coopProtocol = 98;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

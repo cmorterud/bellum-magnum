@@ -10,6 +10,7 @@ import { clockText, levelNames, missionBriefs, missionRecords, recordMission, st
 import { missionScript } from "../missions/scripts";
 import { balloonsUp, wagonsLeft } from "../missions/dawn/state";
 import type { MissionGoal } from "../missions/types";
+import { searchlightOn } from "../night";
 import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { rideNotice, rideNumbers, toTrench } from "../cavalry/hud";
@@ -38,7 +39,9 @@ export function missionStrip(g: Game) {
             ? `${balloonsUp(m.air).length} UP`
             : q.id === "train"
               ? `${wagonsLeft(m.air)} LEFT`
-              : ""
+              : q.id === "dogfight"
+                ? `${m.tally.fight ?? 0} OF ${m.tally.fightNeed ?? 0}`
+                : ""
           : "";
       const note = air || (q.until !== undefined ? `${left(g, q.until)}s` : q.done ? "✓" : "");
       return `<span class="mission-job ${state}">${escape(q.label)}${note ? ` <b>${note}</b>` : ""}</span>`;
@@ -55,9 +58,11 @@ export function missionStrip(g: Game) {
     m.wary && !m.result
       ? m.tally.alarm !== undefined
         ? `<b class="mission-clock urgent">ALARM!</b>`
-        : doubt < 1 && flareLight(g, g.localPlayer) > 0.05
-          ? `<b class="mission-watch wary">FLARE · STAND STILL</b>`
-          : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "THEY HEAR YOU" : "HIDDEN"}</b>`
+        : doubt < 1 && searchlightOn(g, g.localPlayer) > 0.05
+          ? `<b class="mission-watch wary">SEARCHLIGHT · LIE DOWN</b>`
+          : doubt < 1 && flareLight(g, g.localPlayer) > 0.05
+            ? `<b class="mission-watch wary">FLARE · STAND STILL</b>`
+            : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "THEY HEAR YOU" : "HIDDEN"}</b>`
       : "";
   const own = m.result ? undefined : missionScript(m.id).view?.chip?.(g, g.localPlayer),
     chip = own ? `<b class="mission-clock${own.urgent ? " urgent" : ""}">${escape(own.text)}</b>` : "";
@@ -211,7 +216,12 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       hunted: { text: "ENEMY BEHIND OUR PLANE · HELP HIM", good: false },
       saved: { text: "YOU SAVED A FRIEND", good: true },
       mateDown: { text: `WE LOST A PLANE · ${n} OF OURS LEFT`, good: false },
+      melee: { text: `${n} ENEMY PLANES AHEAD · STAY TOGETHER`, good: false },
+      fled: { text: "THEY ARE RUNNING", good: true },
+      aceHurt: { text: "THE TRIPLANE IS HIT · HE WILL BE BACK", good: true },
       winch: { text: "WINCH SMASHED · THAT BALLOON STAYS UP", good: true },
+      gunWagon: { text: "THE TRAIN'S GUNS ARE GONE · BOMB THE WAGONS", good: true },
+      trainAway: { text: "THE TRAIN GOT AWAY · ONE MORE IS COMING", good: false },
       back: { text: n ? `NEW PLANE · ${n} LEFT` : "NEW PLANE · YOUR LAST ONE", good: false },
     };
     return lines[e.news];

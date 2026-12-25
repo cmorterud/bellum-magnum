@@ -1,8 +1,8 @@
 // Where things are in Lights Out: the ground of Ypres at night
 // (src/night-map.ts), given on the plan. Heights come from the ground itself.
-import type { BackdropBox } from "../backdrop";
 import type { Vec } from "../engine/vec";
-import { groundHeight, type MapDefinition, type WireSegment } from "../map";
+import { groundHeight, type Box, type MapDefinition, type WireSegment } from "../map";
+import { buildTrenchBanks } from "../trench-banks";
 
 const west = -Math.PI / 2,
   east = Math.PI / 2,
@@ -14,7 +14,8 @@ export type Spot = { x: number; z: number; yaw?: number };
 export const jumpOff = { x: -45, z: -1 };
 export const starts: Spot[] = [-1, 1, -3, 3].map((z) => ({ x: jumpOff.x, z, yaw: east }));
 export const phoneLine = { x: 61.7, z: 4.6 };
-export const dugout = { x: 70, z: -26.4 };
+/** The map table in the headquarters dugout. */
+export const dugout = { x: 86.2, z: -27.2 };
 /** The gas gong in the support trench, by its fire: whoever reaches it wakes them all. */
 export const gong = { x: 61.2, z: -4.5 };
 
@@ -131,19 +132,116 @@ export const closedWire = (belts: readonly WireSegment[]): WireSegment[] => [
   ].map((p) => ({ id: `raid-red-${p.x}-${p.z}`, team: "red" as const, ...p, w: 3, d: 4 })),
 ];
 
-/** A shell case hung from a trestle, with its striker. */
-export function gongBoxes(map: MapDefinition, at: Vec = gong): BackdropBox[] {
-  const y = groundHeight(at.x, at.z, map),
-    x = at.x + 0.55,
-    wood = "#4a3a28",
-    brass = "#a9863f";
-  return [
-    { x, y, z: at.z - 0.42, w: 0.08, h: 1.75, d: 0.08, color: wood },
-    { x, y, z: at.z + 0.42, w: 0.08, h: 1.75, d: 0.08, color: wood },
-    { x, y: y + 1.7, z: at.z, w: 0.09, h: 0.09, d: 1.05, color: wood },
-    { x, y: y + 1.5, z: at.z, w: 0.02, h: 0.2, d: 0.02, color: "#8d8672" },
-    { x, y: y + 0.95, z: at.z, w: 0.17, h: 0.56, d: 0.17, color: brass },
-    { x, y: y + 0.93, z: at.z, w: 0.21, h: 0.04, d: 0.21, color: brass },
-    { x: x - 0.02, y: y + 1.05, z: at.z + 0.3, w: 0.05, h: 0.62, d: 0.05, color: wood },
+// ---- The dugout and the generator --------------------------------------------
+
+/** The dugout's room and the steps down to it, off the bay behind the support trench, and how deep it lies. */
+export const room = { x0: 82, x1: 88, z0: -30, z1: -24, floor: -0.8, ceiling: 1.4 };
+export const steps = { x0: 79, x1: 82, z0: -27, z1: -25, falls: 0.2 };
+/** The side trench the generator stands in, and the generator. */
+export const pit = { x0: 70, x1: 74, z0: 32, z1: 35 };
+export const generator = { x: 72.4, z: 34.2 };
+/** Where its lever is worked from. */
+export const lever = { x: 72.3, z: 33.4 };
+/** Where he stands who sleeps in the dugout, and the officer's round of it: the map table, the stove, the door. */
+export const bunks: Spot[] = [
+  { x: 83.4, z: -29.4, yaw: east },
+  { x: 86, z: -29.4, yaw: east },
+];
+export const bunkHeight = 0.42;
+export const officerBeat: Spot[] = [
+  { x: 85, z: -27, yaw: east },
+  { x: 83, z: -25, yaw: west },
+  { x: 87, z: -25, yaw: south },
+];
+export const inDugout = (p: Vec & { y?: number }) =>
+  p.x > steps.x0 && p.x < room.x1 && p.z > room.z0 && p.z < room.z1 && (p.y ?? 0) < room.ceiling;
+
+/** Electric bulbs on the German trench walls and in the dugout, all fed by the generator: x, height over the floor, z. */
+const bulbs: [x: number, up: number, z: number][] = [
+  [44.2, 2, -17],
+  [44.2, 2, -4],
+  [44.2, 2, 11],
+  [52.2, 2, 21],
+  [52.2, 2, 32],
+  [52.2, 2, -13.2],
+  [52.2, 2, 3.2],
+  [60.2, 2, -14],
+  [60.2, 2, 8],
+  [67.6, 2, -21.4],
+  [76, 2, -26.6],
+  [68.2, 2, 22],
+  [69, 2, 30],
+  [85, 2, -26.6],
+  [71.4, 2, 32.5],
+];
+/** The searchlight, on a timber stand behind the support trench. */
+export const searchlight = { x: 75.5, z: 6, up: 5.2 };
+export const raidPower = (map: MapDefinition): NonNullable<MapDefinition["power"]> => ({
+  lamps: bulbs.map(([x, up, z]) => ({ x, y: groundHeight(x + (x === 76 || x === 85 || x === 71.4 ? 0 : 0.9), z, map) + up, z })),
+  searchlight: { ...searchlight, y: groundHeight(searchlight.x, searchlight.z, map) + searchlight.up },
+});
+
+/** The same ground with the dugout, its steps and the generator's side trench dug into it. */
+export function digRaid(map: MapDefinition): MapDefinition {
+  const old = map.terrain!,
+    heights = old.heights.slice();
+  const dig = (x0: number, x1: number, z0: number, z1: number, h: (x: number) => number) => {
+    for (let x = x0; x < x1; x++) for (let z = z0; z < z1; z++) heights[(z + map.depth / 2) * old.columns + x + map.width / 2] = h(x);
+  };
+  dig(room.x0, room.x1, room.z0, room.z1, () => room.floor);
+  dig(steps.x0, steps.x1, steps.z0, steps.z1, (x) => -steps.falls * (x - steps.x0 + 1));
+  dig(pit.x0, pit.x1, pit.z0, pit.z1, () => 0);
+  // The ways in, so whoever finds his way by the trenches finds these too.
+  const ways = [
+    [
+      { x: 76, z: -24 },
+      { x: 78, z: -26 },
+      { x: 80.5, z: -26 },
+      { x: 83, z: -26 },
+      { x: 84.6, z: -27.4 },
+      { x: 86.5, z: -25 },
+    ],
+    [
+      { x: 69, z: 33 },
+      { x: 71.2, z: 33 },
+    ],
+  ].map((points) => ({ team: "red" as const, entrance: points[0], points }));
+  const dug: MapDefinition = { ...map, terrain: { ...old, heights, branchRoutes: [...(old.branchRoutes ?? []), ...ways] } };
+  dug.terrain!.banks = buildTrenchBanks(dug);
+  // The earth over the room: a strip to each metre, as high as the ground was before it was dug.
+  const roof: Box[] = [];
+  for (let x = steps.x1 - 1; x < room.x1 + 1; x++) {
+    const top = groundHeight(x + 0.5, (room.z0 + room.z1) / 2, map) + 0.03;
+    const z0 = x < room.x0 ? steps.z0 - 1 : room.z0 - 1,
+      z1 = x < room.x0 ? steps.z1 + 1 : room.z1 + 1;
+    roof.push({
+      id: `raid-roof-${x}`,
+      x: x + 0.5,
+      z: (z0 + z1) / 2,
+      w: 1,
+      d: z1 - z0,
+      h: top - room.ceiling,
+      baseY: room.ceiling,
+      kind: "bunker",
+      walkable: true,
+    });
+  }
+  dug.boxes = [
+    ...map.boxes,
+    ...roof,
+    ...bunks.map((b, i) => ({
+      id: `raid-bunk-${i}`,
+      x: b.x,
+      z: b.z,
+      w: 2.2,
+      d: 0.9,
+      h: bunkHeight,
+      baseY: room.floor,
+      kind: "bunker" as const,
+      walkable: true,
+    })),
+    { id: "raid-table", x: dugout.x + 0.5, z: dugout.z, w: 0.9, d: 1.7, h: 0.8, baseY: room.floor, kind: "bunker" },
+    { id: "raid-generator", x: generator.x, z: generator.z, w: 1.9, d: 0.9, h: 1.05, baseY: 0, kind: "bunker" },
   ];
+  return dug;
 }

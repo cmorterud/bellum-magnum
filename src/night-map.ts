@@ -5,13 +5,16 @@
 // same size as by day, 50 a side across the full 160 m sector.
 import type { MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
-import { closedWire } from "./missions/raid-ground";
+import { closedWire, digRaid, raidPower } from "./missions/raid-ground";
 import { lazyMap, mapWork } from "./lazy-map";
 
 export const nightRaidMap: MapDefinition = lazyMap({ id: "night-raid", name: "Ypres at night" }, function* () {
   yield* mapWork(trenchMap);
+  const ground = digRaid(trenchMap);
+  yield "map";
   return {
-    ...trenchMap,
+    ...ground,
+    power: raidPower(ground),
     id: "night-raid",
     name: "Ypres at night",
     night: { sight: 15 },
