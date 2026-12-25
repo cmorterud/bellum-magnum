@@ -70,7 +70,9 @@ export type BackdropRelief = {
   hills: { x: number; z: number; radius: number; height: number }[];
   // The country beyond is the map's own field of heights and no more, drawn out
   // to here: what is ridden over must be what is seen (src/beersheba-map.ts).
-  country?: { x0: number; x1: number; z0: number; z1: number; cell: number };
+  // Past that it runs on to the horizon in dunes, `out` metres each way, in ever
+  // larger cells.
+  country?: { x0: number; x1: number; z0: number; z1: number; cell: number; out: number };
 };
 const reliefs: Partial<Record<MapDefinition["id"], BackdropRelief>> = {
   verdun: { roll: 3.4, rise: 15, riseFrom: 70, hills: [{ x: 270, z: -46, radius: 75, height: 9 }] },
@@ -86,11 +88,20 @@ const reliefs: Partial<Record<MapDefinition["id"], BackdropRelief>> = {
   // Mons stands on its hill (src/skylines.ts).
   village: { roll: 2.4, rise: 7, riseFrom: 130, hills: [{ x: -288, z: -18, radius: 95, height: 9 }] },
   // The plain the charge crosses, and the hills behind the town.
-  beersheba: { roll: 0, rise: 0, riseFrom: 1e6, hills: [], country: { x0: -520, x1: 1240, z0: -520, z1: 520, cell: 10 } },
+  beersheba: { roll: 0, rise: 0, riseFrom: 1e6, hills: [], country: { x0: -520, x1: 1240, z0: -520, z1: 520, cell: 10, out: 1500 } },
 };
 export const backdropRelief = (map: Pick<MapDefinition, "id">): BackdropRelief =>
   reliefs[map.id] ?? { roll: 2.4, rise: 7, riseFrom: 130, hills: [] };
 
+/** The land past the edge of a country's own heights: long dunes, then low hills that close the view. */
+function dunes(c: NonNullable<BackdropRelief["country"]>, x: number, z: number) {
+  const d = Math.hypot(Math.max(0, c.x0 - x, x - c.x1), Math.max(0, c.z0 - z, z - c.z1));
+  if (!d) return 0;
+  const long = Math.sin(x * 0.0061 + z * 0.0098 + 1.7 * Math.sin(z * 0.0027 + 0.6)),
+    cross = Math.sin(z * 0.0143 - x * 0.0072 + 2.1),
+    hill = Math.sin(x * 0.0031 + 0.9) * Math.sin(z * 0.0037 + 2.4);
+  return smooth(0, 160, d) * (5.5 * long * Math.abs(long) + 2.6 * cross) + smooth(260, 1100, d) * (13 + 24 * Math.max(0, hill));
+}
 export function backdropHeight(map: MapDefinition, x: number, z: number) {
   const bank = map.terrain?.bankHeight ?? 0,
     d = beyondEdge(map, x, z),
@@ -106,6 +117,7 @@ export function backdropHeight(map: MapDefinition, x: number, z: number) {
   const drop = relief.fall ? relief.fall.height * smooth(relief.fall.from, relief.fall.to, x) : 0;
   const land = bank + (rolling * relief.roll + hills) * away + relief.rise * smooth(relief.riseFrom, backdropRules.radius, d) - drop;
   if (!map.terrain?.hill) return land;
+  if (relief.country) return land + hillHeight(x, z, map) + dunes(relief.country, x, z);
   // Inland relief (Verdun's ridges, Spring's knoll) fades out before the edge.
   if (!map.coast) return land + hillHeight(x, z, map);
   // A hillside runs on past the edge as the edge's own ground, read from the
@@ -137,6 +149,12 @@ export function backdropGround(map: MapDefinition): BackdropMesh {
     ticks = (edge: number, from: number, to: number) => {
       const set = new Set<number>([-edge, edge]);
       for (let v = from; v <= to; v += country?.cell ?? cell) set.add(v);
+      if (country)
+        for (let d = 0, step = country.cell; d < country.out; ) {
+          step *= 1.24;
+          d = Math.min(country.out, d + step);
+          set.add(from - d).add(to + d);
+        }
       return [...set].sort((a, b) => a - b);
     };
   const xs = ticks(hx, country?.x0 ?? -radius, country?.x1 ?? radius),
@@ -833,6 +851,20 @@ export const backdropSmoke = [
   { x: 180, z: 105, scale: 1.3 },
   { x: 40, z: -215, scale: 0.9 },
 ];
+// The town burns behind the trenches, and our own balloon watches from behind the guns.
+const beershebaLife = {
+  balloons: [
+    { x: -290, z: 120, y: 74, yaw: 0.3 },
+    { x: 1105, z: -120, y: 66, yaw: 2.9 },
+  ],
+  smoke: [
+    { x: -152, z: -64, scale: 1.7 },
+    { x: -186, z: 58, scale: 1.4 },
+    { x: -140, z: -224, scale: 1.2 },
+    { x: 34, z: 104, scale: 0.9 },
+    { x: 436, z: 86, scale: 0.7 },
+  ],
+};
 // Verdun's balloons hang behind each side's rear, clear of the village and the fort.
 const verdunLife = {
   balloons: [
@@ -858,7 +890,9 @@ export const backdropLife = (map: Pick<MapDefinition, "id">) =>
     ? verdunLife
     : dressed(map, "gallipoli-scrub")
       ? gallipoliLife
-      : { balloons: backdropBalloons, smoke: backdropSmoke };
+      : dressed(map, "beersheba-town")
+        ? beershebaLife
+        : { balloons: backdropBalloons, smoke: backdropSmoke };
 
 // Distant shell bursts and flares follow a fixed timetable from the match tick,
 // so the flash and its delayed rumble can be produced independently and agree.

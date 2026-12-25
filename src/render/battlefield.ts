@@ -212,7 +212,8 @@ export function* buildMapSteps(self: Renderer): Work {
   }
   self.campSmoke = undefined;
   if (yard) {
-    yard.build(self);
+    const work = yard.build(self);
+    if (work) yield* work;
     yield "yard";
   }
   buildRollingStock(self, yard?.rolls?.());

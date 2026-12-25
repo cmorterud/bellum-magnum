@@ -1497,6 +1497,10 @@ a.headquarters-link:hover { background: #3f5856; }
 .kill-feed-entry.ctf-feed .feed-action { color: inherit; }
 /* The bayonet-charge prompt (src/charge.ts) stands out from flag and ledge prompts. */
 #capture .charge-prompt { color: #f4ce86; font-size: 12px; font-weight: 700; }
+#capture .jump-call { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 8px; color: #f4ce86; font-size: 20px; letter-spacing: .08em; }
+#capture .jump-call kbd { padding: 6px 14px; border: 2px solid currentColor; border-radius: 6px; font: inherit; font-weight: 700; text-transform: uppercase; }
+#capture .jump-call.now { color: #fff; font-size: 30px; }
+#capture .jump-call.now kbd { background: #f4ce86; border-color: #f4ce86; color: #2a1d10; }
 /* Final-phase reinforcements: the pools under the score and a phase banner. */
 .reinforcement-hint { margin-top: 6px; font-size: 11px; color: #c7c8b9; }
 .reinforcement-tally {

@@ -292,7 +292,7 @@ export type MissionEvent =
       count?: number;
     }
   | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }
-  | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "leap"; actor: number; at: V3 }
+  | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "trod" | "leap"; actor: number; at: V3 }
   // An empty tin has come down.
   | { type: "mission"; phase: "tin"; actor: number; at: V3 }
   | { type: "mission"; phase: "won" | "failed"; reason: string }

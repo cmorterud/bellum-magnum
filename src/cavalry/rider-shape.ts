@@ -61,7 +61,14 @@ export function riderMesh(detail: Detail, look = 0, dress: RiderDress = lightHor
   return b;
 }
 
-function kitRider(b: SkinBuilder, detail: "near" | "mid", look: number, dress: RiderDress) {
+/** One of the gunners behind the lines: the same man on his own two feet, without the sabre. */
+export function gunnerMesh(dress: RiderDress = lightHorse): SkinBuilder {
+  const b = new SkinBuilder();
+  kitRider(b, "mid", 1, dress, true);
+  return b;
+}
+
+function kitRider(b: SkinBuilder, detail: "near" | "mid", look: number, dress: RiderDress, afoot = false) {
   const near = detail === "near",
     face = looksFor("anzac")[look % riderFaces],
     fit = bodyFit(true),
@@ -159,11 +166,11 @@ function kitRider(b: SkinBuilder, detail: "near" | "mid", look: number, dress: R
     // Breeches cut full in the thigh, leather leggings strapped over the calf, and boots home in the irons.
     const leg = man(`${L}Leg` as RiderBone),
       hip: P3 = [0.13 * side, R.hip[1] + 0.02, -0.02],
-      knee: P3 = [0.335 * side, 1.29, -0.34],
-      ankle: P3 = [0.375 * side, 0.85, -0.2],
-      thigh = along(knee, hip, [0, 0.6, -0.8]),
+      knee: P3 = afoot ? [0.15 * side, 1.17, -0.03 - 0.09 * side] : [0.335 * side, 1.29, -0.34],
+      ankle: P3 = afoot ? [0.17 * side, 0.74, 0.03 - 0.12 * side] : [0.375 * side, 0.85, -0.2],
+      thigh = along(knee, hip, afoot ? undefined : [0, 0.6, -0.8]),
       shin = along(ankle, knee),
-      foot = chain(shift(...ankle), pitched(0.12));
+      foot = chain(shift(...ankle), pitched(afoot ? 0 : 0.12));
     const down = Math.hypot(hip[0] - knee[0], hip[1] - knee[1], hip[2] - knee[2]),
       calf = Math.hypot(knee[0] - ankle[0], knee[1] - ankle[1], knee[2] - ankle[2]);
     add("thigh", [0, down / 2, 0], [0.2, down + 0.06, 0.225], dress.breeches, "breech", thigh, (p) =>

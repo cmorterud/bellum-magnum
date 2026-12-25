@@ -140,6 +140,8 @@ export const mapAircraft: Partial<Record<MapId, { types: AircraftType[]; every: 
   village: { types: [re8, albatros], every: 95, first: 35 },
   // The Vosges, 1915: Nieuport scouts and the Fokker monoplane up the valley.
   sawmill: { types: [nieuport, eindecker], every: 110, first: 45 },
+  // Beersheba, October 1917: No. 67 Squadron's two-seaters over the town.
+  beersheba: { types: [be2c, re8], every: 40, first: 6 },
   training: { types: [avro], every: 110, first: 20 },
 };
 

@@ -20,9 +20,10 @@ const trunkFlesh: Swell[] = [
   { at: [0, 1.46, -0.3], r: [0.06, 0.06, 0.16], h: 0.0297 },
   { at: [0.25, 1.24, 0.24], r: [0.1, 0.12, 0.06], h: -0.0243 },
   { at: [0.2, 1.36, 0.3], r: [0.07, 0.06, 0.06], h: 0.027 },
-  { at: [0.24, 1.2, 0.48], r: [0.12, 0.16, 0.13], h: 0.0405 },
-  { at: [0.2, 1.05, 0.66], r: [0.1, 0.16, 0.07], h: 0.0216 },
-  { at: [0, 1.42, 0.55], r: [0.018, 0.1, 0.16], h: -0.0135 },
+  { at: [0.24, 1.2, 0.56], r: [0.12, 0.16, 0.15], h: 0.0405 },
+  { at: [0.16, 1.1, 0.84], r: [0.1, 0.16, 0.08], h: 0.03 },
+  { at: [0, 1.1, 0.9], r: [0.022, 0.2, 0.08], h: -0.03 },
+  { at: [0, 1.42, 0.6], r: [0.018, 0.1, 0.16], h: -0.0135 },
   ...[0, 1, 2, 3, 4].map((i): Swell => ({ at: [0.28, 1.04, -0.12 + i * 0.075], r: [0.1, 0.13, 0.016], h: 0.0047 })),
 ];
 const neckFlesh: Swell[] = [
@@ -55,9 +56,9 @@ export function horseMesh(detail: Detail): SkinBuilder {
     };
   b.surface = "skin";
   const trunk: Ring[] = [
-    { at: [0, 1.2, 0.82], w: 0.05, up: 0.06, down: 0.14, bones: horse("body") },
-    { at: [0, 1.15, 0.73], w: 0.17, up: 0.18, down: 0.2, bones: horse("body") },
-    { at: [0, 1.16, 0.55], w: 0.245, up: 0.255, down: 0.22, bones: horse("body") },
+    { at: [0, 1.17, 0.87], w: 0.07, up: 0.08, down: 0.13, bones: horse("body") },
+    { at: [0, 1.15, 0.79], w: 0.175, up: 0.18, down: 0.21, bones: horse("body") },
+    { at: [0, 1.16, 0.6], w: 0.25, up: 0.25, down: 0.23, bones: horse("body") },
     { at: [0, 1.16, 0.33], w: 0.265, up: 0.28, down: 0.2, bones: horse("body") },
     { at: [0, 1.13, 0.1], w: 0.275, up: 0.255, down: 0.26, bones: horse("body") },
     { at: [0, 1.11, -0.14], w: 0.285, up: 0.265, down: 0.34, bones: horse("body") },
@@ -111,10 +112,11 @@ export function horseMesh(detail: Detail): SkinBuilder {
       cannon = `${L}hCannon` as HorseBone,
       foot = `${L}hHoof` as HorseBone;
     const hind: Knot[] = [
-      { at: at(J.hip, -0.03, 0.13, 0.05), r: 0.1, bones: horse("body", thigh, 0.8) },
-      { at: at(J.hip, -0.005, -0.08, 0), r: 0.17, bones: horse(thigh, "body", 0.7), flat: 0.6 },
-      { at: at(J.stifle, -0.01, 0, 0.06), r: 0.135, bones: horse(thigh, gaskin, 0.6), flat: 0.56 },
-      { at: at(J.stifle, -0.01, -0.17, 0.16), r: 0.082, bones: horse(gaskin), flat: 0.66 },
+      // The whole haunch, croup to buttock, narrows down to the gaskin without a step.
+      { at: at(J.hip, -0.03, 0.12, 0.04), r: 0.13, bones: horse("body", thigh, 0.8), flat: 0.7 },
+      { at: at(J.hip, -0.01, -0.03, 0.03), r: 0.235, bones: horse(thigh, "body", 0.62), flat: 0.48 },
+      { at: at(J.stifle, -0.015, 0.05, 0.165), r: 0.21, bones: horse(thigh, gaskin, 0.75), flat: 0.46 },
+      { at: at(J.stifle, -0.015, -0.12, 0.225), r: 0.128, bones: horse(gaskin, thigh, 0.8), flat: 0.6 },
       { at: at(J.hock, 0, 0.06, 0), r: 0.05, bones: horse(gaskin, cannon, 0.6), flat: 0.72 },
       { at: at(J.hock, 0, -0.05, 0), r: 0.045, bones: horse(cannon), flat: 0.76 },
       { at: at(J.hindFetlock, 0, 0.12, 0.01), r: 0.031, bones: horse(cannon), tone: dark, flat: 0.8 },
@@ -125,9 +127,9 @@ export function horseMesh(detail: Detail): SkinBuilder {
     b.surface = "skin";
     b.limb(thin(hind, [1, 3, 5, 7]), legSides, coat(0.9), legSteps);
     flesh(first, [
-      { at: [J.stifle[0] + 0.05, J.stifle[1] + 0.02, J.stifle[2] - 0.04], r: [0.08, 0.05, 0.05], h: 0.016 },
-      { at: [0.2, 1.0, 0.5], r: [0.08, 0.16, 0.03], h: -0.013 },
-      { at: [0.18, 0.76, 0.5], r: [0.06, 0.1, 0.05], h: 0.013 },
+      { at: [J.stifle[0] + 0.04, J.stifle[1] + 0.02, J.stifle[2] - 0.03], r: [0.08, 0.06, 0.05], h: 0.018 },
+      { at: [0.22, 1.0, 0.68], r: [0.08, 0.18, 0.03], h: -0.013 },
+      { at: [0.18, 0.76, 0.6], r: [0.06, 0.1, 0.05], h: 0.013 },
       { at: [J.hock[0], J.hock[1] + 0.05, J.hock[2] + 0.06], r: [0.05, 0.05, 0.03], h: 0.02 },
       { at: [J.hock[0] + 0.04, 0.34, J.hock[2] - 0.0], r: [0.02, 0.12, 0.009], h: -0.006 },
     ]);
@@ -409,14 +411,14 @@ function hair(b: SkinBuilder, detail: Detail) {
   }
   // The tail: a dock, and hair that spreads and streams.
   const line: [number, number][] = [
-      [1.37, 0.72],
-      [1.25, 0.84],
-      [1.06, 0.92],
-      [0.82, 0.95],
-      [0.6, 0.94],
+      [1.37, 0.75],
+      [1.26, 0.89],
+      [1.06, 0.98],
+      [0.82, 1.01],
+      [0.6, 1.0],
     ],
     tail = (i: number) => (i < 2 ? horse("tail") : i === 2 ? horse("tail", "brush", 0.5) : horse("brush")),
-    girth = near ? [0.034, 0.042, 0.05, 0.034, 0.006] : [0.035, 0.05, 0.075, 0.075, 0.015];
+    girth = near ? [0.016, 0.042, 0.05, 0.034, 0.006] : [0.035, 0.05, 0.075, 0.075, 0.015];
   b.limb(
     line.map(([y, z], i) => ({ at: [0, y, z] as P3, r: girth[i], bones: tail(i) })),
     far ? 4 : near ? 8 : 6,

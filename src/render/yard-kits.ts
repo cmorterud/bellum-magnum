@@ -13,7 +13,8 @@ import type { RollingModel } from "./rolling-stock";
 import { windSemantic } from "./shared";
 
 export interface YardKit {
-  build(self: Renderer): void;
+  /** A kit with much to make hands it over in steps. */
+  build(self: Renderer): Generator<string> | void;
   /** Solid boxes the kit's own mesh stands for, so they are not drawn again. */
   drawsBox?(box: Pick<Box, "kind" | "id">): boolean;
   /** The yard's wagons that move, each its own mesh (src/render/rolling-stock.ts). */

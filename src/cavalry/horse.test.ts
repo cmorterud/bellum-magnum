@@ -5,8 +5,11 @@ import { gaits, gaitPose, horseBone, horsePose, joints, poseTable, riderPose, ta
 import { horseMesh } from "./horse-shape";
 import { riderMesh } from "./rider-shape";
 import { riderFrom } from "./skin-builder";
-import { horseRules, leapShare, newHorse, paces, rideStep, type Horse } from "./horse";
+import { beershebaMap } from "../beersheba-map";
+import { batteryRules, gunPlaces, roundAt } from "./battery";
+import { horseRules, horseTouches, jumpAhead, leapShare, newHorse, paces, rideStep, type Horse } from "./horse";
 import { place } from "./rigid";
+import { beersheba } from "./setting";
 
 const open = { id: "test", width: 40, depth: 40, boxes: [] } as unknown as MapDefinition;
 const rider = (horse: Horse, map = open) => ({ p: { x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, horse }, map });
@@ -118,4 +121,38 @@ test("a horse stops at a wall he can't step over", () => {
   expect(r.p.z).toBeGreaterThan(-9.5);
   expect(r.p.horse.speed).toBe(0);
   expect(horseRules.saddle).toBeGreaterThan(0.5);
+});
+
+test("the rider is told of a trench and a low wall in time to jump, and not of a house", () => {
+  const west = -Math.PI / 2,
+    horse = { ...newHorse(west), speed: paces[4] };
+  const trench = jumpAhead(beershebaMap, { x: 80, z: 0 }, horse, 2.6)!;
+  expect(trench).toBeGreaterThan(14);
+  expect(trench).toBeLessThan(20);
+  expect(jumpAhead(beershebaMap, { x: 120, z: 0 }, horse, 2.6)).toBeUndefined();
+  expect(jumpAhead(beershebaMap, { x: -20, z: -30 }, horse, 2.6)).toBeLessThan(11);
+  expect(jumpAhead(beershebaMap, { x: -70, z: -58 }, horse, 2.6)).toBeUndefined();
+  expect(jumpAhead(beershebaMap, { x: 80, z: 0 }, { ...horse, air: 0.4 }, 2.6)).toBeUndefined();
+});
+test("any part of a moving horse is deadly, and no part of a standing one", () => {
+  const h = { speed: paces[1] };
+  for (const [ahead, across] of [
+    [1.7, 0],
+    [-1.1, 0.3],
+    [0.5, -0.8],
+  ])
+    expect(horseTouches(h, ahead, across, 0, 1.6)).toBe(true);
+  expect(horseTouches(h, 0, 1.1, 0, 1.6)).toBe(false);
+  expect(horseTouches({ speed: 0.5 }, 0, 0, 0, 1.6)).toBe(false);
+  // He clears a man down in the trench, but not one who stands on the bank.
+  expect(horseTouches(h, 0, 0, -2.1, 1.6)).toBe(false);
+  expect(horseTouches(h, 0, 0, -0.9, 1.6)).toBe(true);
+});
+test("the guns stand behind the last line, each on its own beat", () => {
+  const places = gunPlaces(beersheba),
+    last = beersheba.start + (beersheba.lines.count - 2) * beersheba.lines.behind;
+  for (const p of places) expect(p.x).toBeGreaterThan(last + 15);
+  expect(new Set(places.map((p) => p.phase)).size).toBe(batteryRules.guns);
+  expect(roundAt(1, 0)).toBeUndefined();
+  expect(roundAt(1, 2.2 + batteryRules.every * 3)).toMatchObject({ n: 3 });
 });

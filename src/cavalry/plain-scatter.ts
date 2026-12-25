@@ -5,40 +5,43 @@ import * as pc from "playcanvas";
 import { uploadInstances } from "../engine/render/used-upload";
 import { hillHeight, type MapDefinition } from "../map";
 import { Builder } from "../training-camp";
+import { rock } from "./plain-dressing";
 
 const rules = { cell: 4.2, reach: 92, step: 7, share: 0.62 };
 const hash = (x: number, z: number, k: number) => {
   const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
   return s - Math.floor(s);
 };
+const leaf = (["#7a7350", "#8a7f58", "#6c6646"] as const).map(
+  (hex) => [1, 3, 5].map((i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as [number, number, number],
+);
 function kinds(): Builder["mesh"][] {
   const bush = new Builder(),
     tuft = new Builder(),
     stone = new Builder();
-  // Camel thorn: a low grey dome of twigs with small dry leaf on it.
-  for (let i = 0; i < 13; i++) {
+  // Camel thorn: a low dome of grey twigs, fine and tangled, with small dry leaf at their ends.
+  for (let i = 0; i < 30; i++) {
     const a = i * 2.4,
-      out = 0.08 + (i / 13) * 0.42;
-    bush.frustum(
-      [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05],
-      lean(a, 0.35 + out * 2.2),
-      0.014,
-      0.004,
-      0.36 + (i % 3) * 0.07,
-      3,
-      "#6a5a40",
-      false,
-    );
-    bush.blob(
-      Math.cos(a) * out,
-      0.31 - out * 0.34 + (i % 3) * 0.05,
-      Math.sin(a) * out,
-      0.17 + (i % 4) * 0.02,
-      0.1,
-      0.16,
-      ["#7a7350", "#8a7f58", "#6c6646"][i % 3],
-      i,
-    );
+      out = Math.sqrt((i + 0.5) / 30),
+      long = 0.3 + 0.16 * hash(i, 3, 1),
+      way = lean(a, 0.15 + out * 1.7),
+      foot: [number, number, number] = [Math.cos(a) * 0.08 * out, 0, Math.sin(a) * 0.08 * out];
+    bush.frustum(foot, way, 0.011, 0.003, long, 3, ["#6a5a40", "#75654a", "#5c4e38"][i % 3], false);
+    for (let k = 0; k < 4; k++) {
+      const t = long * (0.55 + 0.15 * k),
+        q = a + k * 1.9,
+        s = 0.035 + 0.025 * hash(i, k, 2),
+        [x, y, z] = [foot[0] + way[0] * t, way[1] * t, foot[2] + way[2] * t];
+      bush.face(
+        [
+          [x, y, z],
+          [x + Math.cos(q) * s * 2, y + s * 0.9, z + Math.sin(q) * s * 2],
+          [x + Math.cos(q + 0.9) * s * 1.7, y + s * 0.2, z + Math.sin(q + 0.9) * s * 1.7],
+        ],
+        leaf[(i + k) % 3],
+        [x, y - 3, z],
+      );
+    }
   }
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4;
@@ -53,8 +56,9 @@ function kinds(): Builder["mesh"][] {
       false,
     );
   }
-  stone.blob(0, 0.05, 0, 0.42, 0.26, 0.34, "#b39c76", 2);
-  stone.blob(0.3, 0.02, 0.16, 0.2, 0.13, 0.17, "#a08a66", 5);
+  rock(stone, 0, -0.03, 0, 0.5, 0.24, "#b39c76", 2);
+  rock(stone, 0.34, -0.02, 0.18, 0.24, 0.12, "#a08a66", 5);
+  rock(stone, -0.22, -0.02, 0.27, 0.15, 0.08, "#a8926c", 9);
   return [bush.mesh, tuft.mesh, stone.mesh];
 }
 const lean = (a: number, s: number): [number, number, number] => {
