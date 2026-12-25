@@ -1,4 +1,5 @@
-// Burn the Airship: a boarding party on the stern of a Zeppelin tears an engine
+// Burn the Airship: a boarding party rides in on the wings of aeroplanes
+// (airship-ride.ts), jumps down on the stern of a Zeppelin, tears an engine
 // car off her, lets her own bombs go, takes the wheel and turns her into the
 // next airship, and gets off by parachute ahead of the fire that starts.
 // The jobs are in airship-jobs.ts, the fire and the jump in airship-fire.ts.
@@ -7,8 +8,9 @@ import type { Game } from "../simulation";
 import { bringOn, enemies, firedSince, hunters, onDifficulty, players, sendAway } from "./crew";
 import { airshipField, blast, breaksAt, burnOn, comeDown, fireRules, fireView, flames, lightHer, runForIt, wayOut } from "./airship-fire";
 import { firstOrders, jobBySelf, jobDone, jobs, jobView, loosenCar, wayToJob, wheelTurning, workJobs } from "./airship-jobs";
-import { recover } from "./flow";
-import type { MissionPlan, MissionScript, MissionState, Post } from "./types";
+import { hearten, open, recover } from "./flow";
+import { atMachines, beginRide, carryRider, halfwayOn, rideOn, rideView } from "./airship-ride";
+import type { MissionPlan, MissionScript, MissionState, MissionView, Post } from "./types";
 
 const { keel, gallery, top } = zeppelinLevels;
 const toStern = -Math.PI / 2,
@@ -80,13 +82,14 @@ function hunt(g: Game, m: MissionState) {
 
 const leaking = (g: Game) => g.botSettings.difficulty === "veteran";
 
+const views: Record<string, Pick<MissionView, "prompt">> = { ride: rideView, jobs: jobView };
+
 export const airship: MissionScript = {
   plan,
   begin(g, m) {
-    m.stage = "jobs";
     m.goals = jobs();
-    m.orders = firstOrders;
     for (const at of watch.slice(0, onDifficulty(g, airshipRules.guards))) bringOn(g, m, at, { kind: "post", at });
+    beginRide(g, m);
   },
   tick(g, m) {
     if (m.result) {
@@ -105,6 +108,15 @@ export const airship: MissionScript = {
         g.weaponDrops.list.length = 0;
         g.fires.list.length = 0;
       }
+      return;
+    }
+    if (m.stage === "ride") {
+      if (!rideOn(g, m)) return;
+      // The clock starts when their boots are on her.
+      m.began = g.tick;
+      m.orders = firstOrders;
+      hearten(g);
+      open(g, m, "jobs");
       return;
     }
     recover(g);
@@ -127,13 +139,18 @@ export const airship: MissionScript = {
   },
   done: jobDone,
   carry(g, m, p, c) {
+    if (carryRider(g, m, p, c)) return true;
     if (p.chute === undefined) return false;
     comeDown(g, m, p, c);
     return true;
   },
-  play: (g, m, p) => (m.stage === "burning" && m.roles[p.id]?.kind === "flee" ? runForIt(g, m, p) : undefined),
+  halfway: halfwayOn,
+  play(g, m, p) {
+    if (m.stage === "ride") return atMachines(g, m, p);
+    return m.stage === "burning" && m.roles[p.id]?.kind === "flee" ? runForIt(g, m, p) : undefined;
+  },
   bySelf: (g, m, p) => (m.stage === "burning" ? runForIt(g, m, p) : jobBySelf(g, m, p)),
   mark: (m, goal, p) => (goal.id === "jump" ? wayOut(m, p) : wayToJob(goal, p)),
   field: (map) => airshipField({ ...map, boxes: loosenCar(map.boxes) }),
-  view: { ...fireView, prompt: (g, p, key) => (g.mission!.stage === "jobs" ? jobView : fireView).prompt!(g, p, key) },
+  view: { ...fireView, prompt: (g, p, key) => (views[g.mission!.stage] ?? fireView).prompt!(g, p, key) },
 };

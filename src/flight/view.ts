@@ -185,7 +185,10 @@ export class FlightView {
     yield "balloons";
     // Three more of the squadron's machines on the grass.
     for (let i = 0; i < 3; i++) {
-      const e = this.place("parked", this.shape("brisfit", brisfitBody)),
+      const e = this.place(
+          "parked",
+          this.shape("brisfit", () => brisfitBody()),
+        ),
         x = aerodrome.x - 130 + i * 48,
         z = aerodrome.z + 158;
       e.setPosition(x, landHeight(x, z) + 1.72, z);
@@ -393,7 +396,10 @@ export class FlightView {
       kind = p.kind ?? "albatros";
     let m = this.machines.get(p.id);
     if (m) return m;
-    const root = this.place(kind, this.shape(kind, kind === "brisfit" ? brisfitBody : () => scoutBody(kind)));
+    const root = this.place(
+      kind,
+      this.shape(kind, () => (kind === "brisfit" ? brisfitBody() : scoutBody(kind))),
+    );
     const at = kind === "brisfit" ? brisfit.prop : { x: 0, y: 0.02, z: kind === "triplane" ? -2.9 : -3.25 };
     const prop = this.place(
       "propeller",
@@ -423,7 +429,7 @@ export class FlightView {
         return e;
       };
       m.rudder = hinge("rudder", brisfitRudder, brisfit.rudder);
-      m.elevator = hinge("elevator", brisfitElevator, brisfit.elevator);
+      m.elevator = hinge("elevator", () => brisfitElevator(), brisfit.elevator);
       this.pilot = hinge("pilot", () => airman(), brisfit.pilotEye);
       this.gunner = hinge("observer", () => airman(true), brisfit.gunnerEye);
       this.buildGun(hinge);

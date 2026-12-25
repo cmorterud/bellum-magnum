@@ -6,7 +6,7 @@ import { flareLight } from "../flares";
 import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-markers";
 import { canStandAgain, goalInReach, players } from "../missions/crew";
 import { missionRules } from "../missions/director";
-import { clockText, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
+import { clockText, flownIn, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
 import { missionScript } from "../missions/scripts";
 import { balloonsUp, mates, wagonsLeft } from "../missions/dawn/state";
 import { raidReport } from "../missions/raid-report";
@@ -126,6 +126,7 @@ export function missionLabels(
   const m = g.mission!;
   if (m.result || p.chute !== undefined) return [];
   if (m.air) return [];
+  if (m.stage === "ride") return [];
   if (p.aloft) return airMarks(g, p, project, width, height);
   // A sentry growing doubtful has it over his head, fuller as he grows surer.
   const doubts = (m.wary ?? []).map(([id, doubt]) => {
@@ -167,11 +168,19 @@ export function missionLabels(
   return [...marks, ...doubts];
 }
 
+/** On the way in, for someone who has been before; everyone still flying has to ask for it. */
+function skipRide(g: Game, p: Soldier, key: string) {
+  const m = g.mission!;
+  if (m.stage !== "ride" || !p.aloft || m.tally[`off${p.id}`] !== undefined || !flownIn()) return "";
+  const others = players(g).filter((q) => q !== p && q.aloft && !m.tally[`skip${q.id}`]).length;
+  return m.tally[`skip${p.id}`] && others ? `<small>WAITING FOR ${others}</small>` : `<small>HOLD ${key} · SKIP THE FLIGHT</small>`;
+}
+
 /** What Interact would do here, or is doing. */
 export function missionPrompt(g: Game, p: Soldier, key: string, bombKey = "G", jumpKey = "SPACE"): string {
   const m = g.mission!;
   const own = missionScript(m.id).view?.prompt?.(g, p, { interact: key, jump: jumpKey });
-  if (own !== undefined) return own;
+  if (own !== undefined) return own + skipRide(g, p, key);
   if (m.result) return "";
   // In a two-seater the crew has its own marks (src/flight/hud.ts).
   if (m.air) return "";

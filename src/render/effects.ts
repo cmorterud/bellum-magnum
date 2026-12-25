@@ -388,6 +388,8 @@ function flash(self: Renderer, at: V3, radius: number, tick: number) {
 export function effect(self: Renderer, e: Event) {
   if (e.type === "mission") {
     if (e.phase === "burst") self.flightView?.burst(e, self.battle().core);
+    // Round the aeroplanes on their way in to the airship.
+    if (e.phase === "burst" && self.map.zeppelin) self.battle().core.flak(e.at, Math.round(e.at.x * 7 + e.at.z * 13));
     self.chargeView?.event(e, self.battle().core, self.camera.getPosition(), self.localPlayerId);
     // A shell on the ground a mission is fought over, seen from that ground (src/missions/lights-out.ts).
     if (e.phase === "burst" && !self.flightView && !self.chargeView) {

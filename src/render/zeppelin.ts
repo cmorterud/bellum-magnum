@@ -4,10 +4,14 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { aboutShip, applyVoyage, readyVoyage } from "./airship-voyage";
-import { burnable, drawBurning, readyBurning } from "./airship-burning";
-import { drawJobs, hangCar, readyJobs } from "./airship-jobs";
+import { burnable, burningHidden, drawBurning, readyBurning } from "./airship-burning";
+import { drawJobs, hangCar, jobsHidden, readyJobs } from "./airship-jobs";
 import { looseCar } from "../missions/airship-jobs";
 import { hearFire } from "./airship-fire-sound";
+import { drawRide, readyRide } from "./airship-ride";
+import { hearRide } from "./airship-ride-sound";
+import { chuteOpens, drawParachute } from "./parachute";
+import type { BattleAudio } from "../battle-audio";
 import type { RenderScene } from "./scene";
 import type { ArchitectureSurface } from "../architecture-geometry";
 import { longitudinals, lowerSkin, ringBands, tailSurfaces, upperSkin, type MeshData as ZeppelinMesh } from "../zeppelin-geometry";
@@ -274,6 +278,7 @@ export function buildZeppelin(self: Renderer) {
   if (loose) {
     onLoose(false);
     readyJobs(self, loose);
+    readyRide(self);
   }
   self.batchGroup = previous;
   if (burns) readyBurning(self);
@@ -341,12 +346,30 @@ export function drawZeppelinRaid(self: Renderer, g: RenderScene, alpha: number, 
     self.raidBurstShown = burning;
     for (const f of sisterFireSites(l44, self.raidFireSites)) core.skyFire(4400 + f.id, aboutShip(view.root, f), f.heat, dt);
   }
+  drawRide(self, g, tick, dt);
   drawJobs(self, g, tick, dt, view);
   drawBurning(self, g, tick, dt, view.root);
   battlePerformance.end("zeppelinRaid", start);
 }
 
-export { burnable, hearFire };
+export { burnable };
+/** Shows the shader warm-up what the mission only brings out later, so that nothing compiles as the ships meet or a man pulls his cord. */
+export function warmMission(self: Renderer, at: pc.Vec3) {
+  const hidden = [...jobsHidden(self), ...burningHidden(self)].filter((e) => !e.enabled);
+  if (!hidden.length) return;
+  for (const e of hidden) e.enabled = true;
+  drawParachute(self, -1, at, chuteOpens.at + chuteOpens.over);
+  return () => {
+    for (const e of hidden) e.enabled = false;
+    drawParachute(self, -1, undefined);
+  };
+}
+
+/** What a mission adds to her sound: the aeroplanes of the way in, and the fire. */
+export function hearAirship(audio: BattleAudio, g: RenderScene) {
+  hearRide(audio, g);
+  hearFire(audio, g);
+}
 
 export function zeppelinGlow(self: Renderer, hex: string) {
   const key = `zeppelin glow ${hex}`;
