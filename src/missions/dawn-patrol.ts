@@ -40,15 +40,21 @@ export const patrolRules = {
   winch: { recruit: 0.8, regular: 1.6, veteran: 2.4 },
   spares: { recruit: 3, regular: 2, veteran: 1 },
   scoutHp: { recruit: 45, regular: 60, veteran: 75 },
-  aceHp: { recruit: 90, regular: 120, veteran: 150 },
+  aceHp: { recruit: 120, regular: 160, veteran: 170 },
+  // The best man they have beside the rest: his rounds, and how long he is away between his passes.
+  aceRound: 1,
+  aceRest: 1,
   // Scouts that come after the first balloon, and how many are left to fight before the train.
   scouts: { recruit: 1, regular: 2, veteran: 3 },
   // What one round takes, how true they shoot, and how long they stay away between passes.
-  // Veteran sends more of them, who shoot truer and come back sooner, so a round of theirs takes less.
-  foeRound: { recruit: 1.4, regular: 1.9, veteran: 1.6 },
-  foeSpread: { recruit: 0.034, regular: 0.026, veteran: 0.024 },
-  foeRest: { recruit: 9 * 30, regular: 6.5 * 30, veteran: 5 * 30 },
-  gunRound: { recruit: 1, regular: 1.5, veteran: 1.2 },
+  // Veteran sends more of them and is short of spare machines, so a round of theirs takes less.
+  foeRound: { recruit: 1.4, regular: 1.9, veteran: 0.65 },
+  foeSpread: { recruit: 0.034, regular: 0.026, veteran: 0.028 },
+  // How hard they turn beside what their machine can do, and how much faster than she is they come when they have dropped behind.
+  foeTurns: { recruit: 0.88, regular: 0.97, veteran: 1.03 },
+  foeGain: { recruit: 14, regular: 18, veteran: 22 },
+  foeRest: { recruit: 9 * 30, regular: 6.5 * 30, veteran: 8 * 30 },
+  gunRound: { recruit: 1, regular: 1.5, veteran: 0.8 },
   archie: { recruit: 3 * 30, regular: 2.2 * 30, veteran: 1.6 * 30 },
   // A holed tank costs her this much a second till it is plugged, which takes this long with nobody on the gun.
   leaks: 0.9,
@@ -206,10 +212,16 @@ function newPlane(id: number, side: Plane["side"], kind: AeroplaneKind, at: V3 &
   };
 }
 /** Flies one of the mission's machines a tick on, and notes how it moved so that a screen can draw it in between. */
-function advance(p: Plane, f: Flying, aim: { yaw: number; pitch: number }, kind: AeroplaneKind, tick: number, ease = 1) {
+function advance(
+  p: Plane,
+  f: Flying,
+  aim: { yaw: number; pitch: number },
+  kind: AeroplaneKind,
+  tick: number,
+  as: Partial<(typeof handling)[AeroplaneKind]> = {},
+) {
   const was = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, roll: p.roll };
-  const h = handling[kind],
-    met = fly(f, aim, ease === 1 ? h : { ...h, top: h.top * ease, turns: h.turns * ease }, landHeight(f.x, f.z), 1 / 30);
+  const met = fly(f, aim, { ...handling[kind], ...as }, landHeight(f.x, f.z), 1 / 30);
   Object.assign(p, { x: f.x, y: f.y, z: f.z, yaw: f.yaw, pitch: f.pitch, roll: f.roll });
   p.vx = p.x - was.x;
   p.vy = p.y - was.y;
@@ -336,25 +348,34 @@ function flyFoes(g: Game, m: MissionState, own: Plane) {
       // Away and up, to one side or the other.
       const side = (p.id % 2 ? 1 : -1) * 0.9,
         away = toward(own, p);
-      aim = { yaw: away.yaw + side * Math.min(1, 200 / Math.max(80, d)), pitch: p.y < own.y + 60 ? 0.3 : 0 };
+      // Far enough off he keeps her company, waiting for his next go, rather than flying out of the fight.
+      aim = {
+        yaw: d > 260 ? own.yaw - side * 0.3 : away.yaw + side * Math.min(1, 200 / Math.max(80, d)),
+        pitch: p.y < own.y + 60 ? 0.3 : 0,
+      };
     } else {
       const n = heading(own),
         far = Math.min(90, d * 0.3),
         tail = d > 190 ? { x: own.x - n.x * far, y: own.y + 14, z: own.z - n.z * far } : lead(p, p, own);
       aim = toward(p, tail);
       // Too close: he breaks off before he flies into her.
-      if (d < 34) t[`rest${p.id}`] = g.tick + onDifficulty(g, R.foeRest) * (0.8 + g.random() * 0.5) * (p.kind === "triplane" ? 0.6 : 1);
+      if (d < 34)
+        t[`rest${p.id}`] = g.tick + onDifficulty(g, R.foeRest) * (0.8 + g.random() * 0.5) * (p.kind === "triplane" ? R.aceRest : 1);
     }
     const floor = landHeight(p.x, p.z) + 45;
     if (p.y < floor) aim.pitch = Math.max(aim.pitch, 0.35);
     if (p.y > airspace.ceiling) aim.pitch = Math.min(aim.pitch, -0.1);
-    advance(p, f, aim, p.kind!, g.tick, onDifficulty(g, { recruit: 0.88, regular: 0.97, veteran: 1.03 }));
+    // Nobody is outrun: the further behind, the harder he comes after her.
+    const h = handling[p.kind!],
+      behind = Math.max(0, Math.min(1, (d - 130) / 200)),
+      top = Math.max(h.top * onDifficulty(g, R.foeTurns), behind ? a.speed + onDifficulty(g, R.foeGain) * behind : 0);
+    advance(p, f, aim, p.kind!, g.tick, { top, pull: h.pull * (1 + behind), turns: h.turns * onDifficulty(g, R.foeTurns) });
     // He throttles back behind her rather than running past.
     t[s] = !resting && d < 110 ? Math.max(a.speed + 5, f.speed - 0.5) : f.speed;
     const way = toward(p, lead(p, p, own)),
       off = Math.hypot(angleDelta(p.yaw, way.yaw), way.pitch - p.pitch);
     if (!resting && d < 210 && off < 0.11 && (g.tick + p.id * 11) % 50 < 32 && g.tick % 4 === 0)
-      shoot(g, p, way, onDifficulty(g, R.foeSpread), p, onDifficulty(g, R.foeRound) * (p.kind === "triplane" ? 1.25 : 1), -1);
+      shoot(g, p, way, onDifficulty(g, R.foeSpread), p, onDifficulty(g, R.foeRound) * (p.kind === "triplane" ? R.aceRound : 1), -1);
   }
 }
 // From the ground: Archie bursting round her when she is high, machine guns when she is low.

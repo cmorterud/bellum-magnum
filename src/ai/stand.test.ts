@@ -8,14 +8,14 @@ import { commandHive } from "./commander";
 import { heldFire, observeStands, type Stand, standingTo, standPlace, standRules } from "./stand";
 
 // Verdun's defence, 40 a side, every man of it already near his flag.
-function defence() {
+function defence(map = verdunOffensiveMap) {
   const g = new Game(
-    new WorldCollision(verdunOffensiveMap),
+    new WorldCollision(map),
     true,
     9000,
     7,
     { linkDelayTicks: 0 },
-    { map: verdunOffensiveMap, humanPlayerIds: [], ambientArtillery: false, zeroHour: false },
+    { map, humanPlayerIds: [], ambientArtillery: false, zeroHour: false },
   );
   const attacker = g.offensive!.attacker,
     team = attacker === "red" ? "blue" : "red";
@@ -53,6 +53,12 @@ test("a flag's defenders take one line on the enemy's side of it, with a few hel
   const rifles = [...stand.held].filter(([id]) => g.players[id].weapon !== "machineGun").map(([, k]) => k);
   const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
   if (guns.length) expect(mean(guns)).toBeGreaterThan(mean(rifles));
+});
+
+test("a plan can keep its lines short", () => {
+  const { stands } = defence({ ...verdunOffensiveMap, offensive: { ...verdunOffensiveMap.offensive!, stand: 6 } });
+  expect(stands.length).toBeGreaterThan(0);
+  for (const stand of stands) expect(stand.held.size).toBeLessThanOrEqual(6);
 });
 
 test("at the whistle the line stands to and holds its fire until one enemy is close, then all fire", () => {

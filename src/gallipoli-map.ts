@@ -472,6 +472,9 @@ const gallipoli = onceWork(function* () {
         { flags: ["G"], spawn: { blue: { x: 22, z: -40, half: 22 }, red: { x: 96, z: 0 } } },
       ],
       waves: true,
+      // Nine men: a full line of 17 left ANZAC 8 of 24 bot matches, none of them
+      // at regular. With nine it won 12, with no line 17 (2026-12-25).
+      stand: 9,
       // ANZAC won 3 of 4 bot matches at 40 a side with these (2026-12-24).
       pool: { perSoldier: 4.5, perPhase: 1.25 },
       clock: { start: 450, perPhase: 240 },
