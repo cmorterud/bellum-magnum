@@ -40,6 +40,10 @@ const simWorkers =
 // Solo battles step by half ticks too, for 60 a second as online (?solohz=30: whole ticks). An
 // autoplaying soldier is a bot, and bots act on whole ticks.
 const soloStepTicks = params.get("solohz") === "30" || autoplay ? 1 : 0.5;
+// What this battle's chances are drawn from. A mission sets its guards afresh each time it is played.
+export let battleSeed = 12345;
+export const drawBattleSeed = () =>
+  (battleSeed = map.mission && !renderReview && !params.has("playtest") ? 1 + Math.floor(Math.random() * 1e6) : 12345);
 // Ticks sent ahead of the last the page has drawn: past this the battle waits for the worker.
 export const simWorkerAhead = 4;
 // The battle just built on the page, built again in the worker that will run it.
@@ -64,7 +68,7 @@ export function startSimWorker() {
       revision: coopMapRevision(map),
       bots,
       durationTicks: Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
-      seed: 12345,
+      seed: battleSeed,
       botSettings: { difficulty },
       teamSize,
       humanPlayerIds: autoplay && !map.mission ? [] : [0],

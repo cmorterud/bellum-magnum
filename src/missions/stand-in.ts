@@ -3,6 +3,7 @@
 // to shoot what he sees, helps a man who is down and patches himself up. For
 // tests and for measuring how hard a mission is, not a model of a person.
 import { angleDelta, turnToward } from "../awareness";
+import { flareLight } from "../flares";
 import { dist } from "../map";
 import type { Vec } from "../engine/vec";
 import { idle, type Command } from "../command";
@@ -89,7 +90,7 @@ export function missionObserver(aim = 0.02) {
 
 /**
  * A scripted raider for a mission nobody is to notice: goes low along a way he
- * has been given, lies still when a sentry grows doubtful, and takes with the
+ * has been given, stops dead under a flare, lies still when a sentry grows doubtful, and takes with the
  * knife whoever stands with his back to him in it.
  */
 export function missionRaider(route: Vec[]) {
@@ -116,6 +117,7 @@ export function missionRaider(route: Vec[]) {
       c.crouch = false;
       return c;
     }
+    if (flareLight(g, p) > 0.03 || g.flares.flares.some((f) => f.burstAt - g.tick < 20 && f.burstAt > g.tick && dist(f, p) < 60)) return c;
     if (wary >= 0.3 && wary < 1) still = g.tick + 45;
     if (g.tick < still) {
       c.prone = true;

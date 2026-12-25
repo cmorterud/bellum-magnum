@@ -10,9 +10,9 @@ import { cordPulled, fireLine, fireRules, gapAt } from "./airship-fire";
 import { airshipRules } from "./airship";
 import { levels, missionBriefs, missionRecords, recordMission } from "./brief";
 import { eyeRules } from "./eye-in-the-sky";
-import { dist, groundHeight } from "../map";
+import { dist, groundHeight, inWire } from "../map";
 import { enemies, players, sendAway } from "./crew";
-import { sentry } from "./watch";
+import { sentry, sightOf } from "./watch";
 import "./all";
 import { playsItself } from "./director";
 import { missionMap, missionOf, supportsMission } from "./scripts";
@@ -125,7 +125,7 @@ describe("Lights Out", () => {
     near(tall.g, -4);
     const events = step(tall.g, 200);
     expect(events.some((e) => e.type === "mission" && e.phase === "spotted")).toBe(true);
-    expect(alarm(tall.g)).toBe(true);
+    expect(events.some((e) => e.type === "mission" && e.phase === "stir")).toBe(true);
     expect(tall.g.mission!.result).toBeUndefined();
   });
 
@@ -150,7 +150,11 @@ describe("Lights Out", () => {
     const shot = alone();
     near(shot.g, -25);
     step(shot.g, 3, { fire: true });
+    // The shout first, and the gong once the man has run to it.
     step(shot.g, 80);
+    expect(shot.g.mission!.tally.shout).toBeDefined();
+    expect(alarm(shot.g)).toBe(false);
+    step(shot.g, 400, { prone: true }, () => (shot.g.players[0].hp = 100));
     expect(alarm(shot.g)).toBe(true);
     // Flares go up over them and men come.
     step(shot.g, 400);
@@ -167,15 +171,88 @@ describe("Lights Out", () => {
       const shots = step(g, 1, { fire: true, pitch: 1 }).filter((e) => e.type === "fire");
       expect(shots.map((e) => e.tick % 1)).toEqual([wait ? 0 : 0.5]);
       step(g, 200, { prone: true });
-      expect(alarm(g)).toBe(true);
+      expect(g.mission!.tally.shout).toBeDefined();
     }
   });
 
-  it("is over at the first alarm on Veteran", () => {
+  it("is over at the alarm on Veteran, unless the plans are already taken", () => {
     const { g } = alone("veteran");
     near(g, -4);
-    step(g, 200);
+    step(g, 700);
     expect(g.mission!).toMatchObject({ result: "failed", reason: "They raised the alarm" });
+    const late = alone("veteran").g;
+    goal(late, "plans").done = true;
+    near(late, -4);
+    step(late, 700, {}, () => (late.players[0].hp = 100));
+    expect(alarm(late)).toBe(true);
+    expect(late.mission!.result).toBeUndefined();
+  });
+
+  it("draws other guards for another raid, and the same for the same one", () => {
+    const beats = (seed: number) => {
+      const g = new Game(new WorldCollision(raid), true, 14400, seed, {}, { map: raid, humanPlayerIds: [0], humanTeam: "blue" });
+      g.stepPlayers(new Map([[0, idle()]]));
+      return enemies(g)
+        .filter((p) => p.hp > 0)
+        .map((p) => `${p.x.toFixed(0)},${p.z.toFixed(0)}`)
+        .join(" ");
+    };
+    expect(beats(4)).toBe(beats(4));
+    expect(beats(4)).not.toBe(beats(5));
+  });
+
+  it("shows a man who moves under a flare from far off, and not one who stands still", () => {
+    const { g, man } = alone();
+    const p = g.players[0];
+    Object.assign(man, { x: 40, z: -5, y: groundHeight(40, -5, g.map), yaw: -Math.PI / 2 });
+    Object.assign(p, { x: 5, z: -5, y: groundHeight(5, -5, g.map) });
+    g.flares.flares.push({ id: 1, team: "red", actor: man.id, x: 5, z: -5, heading: 0, burstAt: g.tick - 30, endsAt: g.tick + 300 });
+    Object.assign(p, { vx: 2, vz: 0 });
+    expect(sightOf(g, man, p)).toBeGreaterThan(0);
+    Object.assign(p, { vx: 0 });
+    expect(sightOf(g, man, p)).toBe(0);
+  });
+
+  it("keeps the raid secret when the man running for the gong is stopped", () => {
+    const { g, man } = alone();
+    near(g, -4);
+    const runs = () => g.mission!.roles[man.id]?.kind === "gong";
+    const events = step(g, 200, {}, () => {
+      g.players[0].hp = 100;
+      if (runs()) g.damage(man, 999, 0, null);
+    });
+    const phases = events.flatMap((e) => (e.type === "mission" ? [e.phase] : []));
+    expect(phases).toContain("stir");
+    expect(phases).toContain("calm");
+    step(g, 900, { prone: true });
+    expect(alarm(g)).toBe(false);
+  });
+
+  it("sends the guards out of their trench after a man in the open", () => {
+    const { g, man } = alone();
+    const p = g.players[0];
+    Object.assign(p, { x: 30, z: -10, y: groundHeight(30, -10, g.map) });
+    g.mission!.roles[man.id] = { kind: "hunt" };
+    g.commandOverride = undefined;
+    // Out of sight and unarmed, so he has to come up to him.
+    let nearest = 99;
+    step(g, 600, { prone: true }, () => {
+      p.hp = 100;
+      man.ammo = man.reserve = 0;
+      nearest = Math.min(nearest, dist(p, man));
+    });
+    expect(nearest).toBeLessThan(8);
+  });
+
+  it("leaves no way through the German wire but the patrol's gate", () => {
+    const gaps: number[] = [];
+    for (let z = -44.25; z <= 46; z += 0.5) {
+      let shut = false;
+      for (let x = 30; x <= 46 && !shut; x += 0.25) shut = inWire(x, z, raid, "blue");
+      if (!shut) gaps.push(z);
+    }
+    expect(gaps.length).toBeGreaterThan(0);
+    for (const z of gaps) expect(Math.abs(z - 41)).toBeLessThan(4);
   });
 
   it("gives any kit wire cutters, and is won with the line cut, the plans taken and everyone home", () => {
@@ -193,11 +270,11 @@ describe("Lights Out", () => {
       expect(goal(g, id).done).toBe(true);
     }
     expect(goal(g, "home").open).toBe(true);
-    Object.assign(p, { x: 12, y: groundHeight(12, 4, g.map), z: 4 });
+    Object.assign(p, { x: -45, y: groundHeight(-45, 0, g.map), z: 0 });
     Object.assign(g.players[1], { x: 40, y: groundHeight(40, 4, g.map), z: 4 });
     step(g, 5);
     expect(g.mission!.result).toBeUndefined();
-    Object.assign(g.players[1], { x: 12, y: groundHeight(12, 6, g.map), z: 6 });
+    Object.assign(g.players[1], { x: -45, y: groundHeight(-45, -2, g.map), z: -2 });
     step(g, 5);
     expect(g.mission!).toMatchObject({ result: "won", reason: "Nobody saw you" });
   });

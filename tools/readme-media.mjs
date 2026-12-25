@@ -221,7 +221,7 @@ async function film(piece) {
   const dir = await mkdtemp(join(tmpdir(), `readme-${piece.name}-`));
   let last = 0;
   for (const [n, i] of shots.entries()) {
-    for (let e = last + 1; e <= i; e++) if (piece.events?.[e]) await review(piece.events[e]);
+    for (let e = last + 1; e <= i; e++) for (const call of [piece.events?.[e] ?? []].flat()) await review(call);
     if (!n && piece.events?.[0]) await review(piece.events[0]);
     const shot = piece.shot(frames > 1 ? i / (frames - 1) : 0, context);
     const ticks = n ? (i - last) * (piece.ticks ?? 2) : 0;

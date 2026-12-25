@@ -176,7 +176,7 @@ export interface MissionState {
   out: Record<number, number>;
   /** Numbers only this mission keeps. */
   tally: Record<string, number>;
-  /** Sentries who half believe they have seen something, and how sure they are, 0 to 1 (src/missions/watch.ts). */
+  /** Sentries who half believe they have seen something, and how sure they are, 0 to 1; 2 for one on his way to wake the rest (src/missions/watch.ts). */
   wary?: [id: number, doubt: number][];
   /** The man of the players' side who fills in for a player who isn't there. */
   partner?: number;
@@ -205,6 +205,8 @@ export interface Sentry {
   sign?: V3;
   signAt: number;
   sureAt?: number;
+  /** On patrol: behind this man, so many places back. A patrol stands still while a flare burns. */
+  file?: { leader: number; place: number };
 }
 export type CrewRole =
   | { kind: "post"; at: Post; gun?: number; low?: number; runs?: true }
@@ -214,6 +216,8 @@ export type CrewRole =
   // Making for the way off her, with no fight left in him.
   | { kind: "flee" }
   | { kind: "flak" }
+  // To the gong, to wake everyone; and the tick he began to beat it.
+  | { kind: "gong"; goal: V3; rings?: number; since: number }
   | { kind: "pull"; goal: V3 }
   | Sentry;
 
@@ -232,7 +236,7 @@ export type MissionEvent =
   | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }
   | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "leap"; actor: number; at: V3 }
   | { type: "mission"; phase: "won" | "failed"; reason: string }
-  | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "alarm"; actor: number };
+  | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "stir" | "calm" | "alarm"; actor: number };
 
 /** The mission's own lines on the page (src/app/mission-view.ts), fetched with its script. */
 export interface MissionView {

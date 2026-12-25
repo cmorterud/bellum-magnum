@@ -536,6 +536,9 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     yield "map";
     trenchMap.flood = hanebeek;
     cutHanebeek(trenchMap, hanebeek, [{ x: 8.5, z: -4 }]);
+    // The old remnants in the middle go down with the ground that was cut from under them.
+    for (const b of cover)
+      if (Math.abs(b.x) < 16 + gap) b.baseY = Math.min(...[-0.5, 0, 0.5].map((side) => groundHeight(b.x + side * b.w, b.z, trenchMap)));
   }
 
   // Timber belongs against solid earth, never across a communication trench or ramp.

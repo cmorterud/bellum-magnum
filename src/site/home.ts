@@ -15,7 +15,7 @@ import { runWarOffice, warOfficeHTML } from "../war-office-board";
 import { TallyClient } from "../war-tally";
 import { trainingDone } from "../onboarding";
 import { saveStore } from "../save-store";
-import { armyOf, fieldById, kitNames } from "./catalogue";
+import { armyOf, fieldById, forces, kitNames, modeOf } from "./catalogue";
 import { html, type Page, Stops, escapeHTML } from "./dom";
 import { filmReel } from "./film";
 import { playersNow, squadsNow } from "./online";
@@ -42,12 +42,12 @@ function hero(site: Site, stops: Stops) {
       <a class="door pvp-door" data-page="pvp" href="${sitePath("pvp", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/gas.jpg")}')"></span><span class="door-words"><small>Up to 32 players</small><b>PvP</b><span>Jump into a battle that is already going.</span><i data-now="players">Find a battle</i></span></a>
     </div>
   </section>`);
-  box.prepend(filmReel(["zerohour", "tanks", "gas", "collapse", "rain"], stops));
+  box.prepend(filmReel(["charge", "zerohour", "tanks", "gas", "collapse", "rain"], stops));
   const deploy = box.querySelector<HTMLButtonElement>("#hero-deploy")!;
   const say = () => {
-    const { field, kit, size } = choices.now;
+    const { field, mode, kit, size } = choices.now;
     deploy.querySelector("b")!.textContent = site.returning ? `Play as ${kitNames[kit].name.toLowerCase()}` : "Play now";
-    deploy.querySelector("small")!.textContent = `${field.name} · ${size} v ${size}`;
+    deploy.querySelector("small")!.textContent = `${field.name} · ${forces(modeOf(field, mode), size)}`;
   };
   say();
   stops.add(choices.listen(say));
