@@ -53,6 +53,7 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
     ];
   if (s.kind === "mortar")
     return [
+      special(`${aims} MAP`),
       special(`${lookName()} TURN`),
       special(`${key("forward")}/${key("backward")} FARTHER / CLOSER`),
       special(`${fires} FIRE`),

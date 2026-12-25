@@ -655,7 +655,7 @@ export function drawMortarRing(self: Renderer, g: RenderScene) {
     const floor = groundHeight(x, z, g.map);
     return floor + 40 * (1 - self.ray({ x, y: floor + 40, z }, { x, y: floor - 0.02, z })) + 0.07;
   };
-  // Stakes grow with range so they read the same size at 40 m and 80 m.
+  // Stakes grow with range so they read the same size near and far.
   const n = ring.marks.length,
     chord = (2 * Math.PI * radius) / n,
     k = gun.mortar.range / 25;

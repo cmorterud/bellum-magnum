@@ -88,7 +88,7 @@ function mortarCard(m: MortarStats) {
   return `<article class="card mortar">
     <header><div class="eyebrow">TRENCH MORTAR</div><h2>${escape(m.name)}</h2><div class="round">${escape(m.bomb)}</div></header>
     <dl class="stats">
-      <div><dt>Range</dt><dd>${mortarRules.minRange}–${mortarRules.maxRange} m<small> set with forward/back · ${escape(m.historical.range)} historical</small></dd></div>
+      <div><dt>Range</dt><dd>${mortarRules.minRange}–${mortarRules.maxRange} m<small> set with forward/back, or on the map while you hold aim · ${escape(m.historical.range)} historical</small></dd></div>
       <div><dt>Blast</dt><dd>${mortarExplosionProfile.radius} m<small> · ${mortarExplosionProfile.damage} damage at the burst, falling to nothing at the edge · hurts both sides</small></dd></div>
       <div><dt>Bombs</dt><dd>${mortarRules.bombs}<small> per life · refilled on respawn</small></dd></div>
       <div><dt>Rate of fire</dt><dd>${seconds(mortarRules.loadTicks / weaponTicksPerSecond)}<small> between bombs</small></dd></div>

@@ -340,7 +340,7 @@ export function kitDetail(
       kind: "mortar",
       detail: tube.summary,
       stats: [
-        { label: "Range", value: `${mortarRules.minRange}–${mortarRules.maxRange} m`, note: "About one trench line ahead", score: 0.7 },
+        { label: "Range", value: `${mortarRules.minRange}–${mortarRules.maxRange} m`, note: "Hold aim at the tube for a map", score: 0.7 },
         {
           label: "Blast",
           value: `${mortarExplosionProfile.radius} m`,

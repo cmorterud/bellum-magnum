@@ -1,11 +1,11 @@
 // The trench mortar: Support's second set-up kit. It goes down like the
 // emplaced machine gun (src/emplacements.ts), then the mortarman turns the
-// tube, winds the range card between 40 and 80 m and drops bombs one at a
+// tube, winds the range card between 30 and 120 m and drops bombs one at a
 // time. Each bomb lobs high and lands inside a ring around the aim point that
 // blooms when the tube is moved or fired and settles while it is still.
 import { angleDelta } from "./awareness";
 import { gunAim, type Emplacement } from "./emplacements";
-import { dist, groundHeight } from "./map";
+import { groundHeight } from "./map";
 import type { Vec, V3 } from "./engine/vec";
 import { mortarExplosionProfile, mortarRules } from "./mortar-stats";
 import type { Game } from "./simulation";
@@ -66,11 +66,9 @@ function surfaceAt(g: Game, x: number, z: number) {
   return above.y + (below.y - above.y) * g.collision.ray(above, below);
 }
 
-// No bombs on either side's deployment line: spawns are not a target.
+// No bombs where either side comes back just now. A line the front has left behind is fair game.
 export function mortarTargetBlocked(g: Game, at: Vec) {
-  return (["blue", "red"] as const).some(
-    (team) => dist(g.map.spawn[team], at) < mortarRules.spawnClearance || spawnDistance(g, team, at) < mortarRules.spawnClearance,
-  );
+  return (["blue", "red"] as const).some((team) => spawnDistance(g, team, at) < mortarRules.spawnClearance);
 }
 
 export function operateMortar(g: Game, p: Soldier, gun: Emplacement, c: Command) {
