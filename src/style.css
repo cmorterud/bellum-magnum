@@ -246,6 +246,8 @@ nav {
 /* An enemy inside bayonet reach: the cross turns gold and a blade point
    sits under it, so V is known to land before it is pressed. */
 #reticle.melee-reach { color: #f4ce86; }
+/* On a friend: hold your fire. A bayonet in reach of an enemy says more. */
+#reticle.on-friend:not(.melee-reach) { color: #74c6ea; }
 #reticle.melee-reach::after {
   content: "";
   position: absolute;
@@ -1396,11 +1398,11 @@ a.headquarters-link:hover { background: #3f5856; }
    full-screen effects of being hit, suppressed or masked, and the kill
    confirmation and kill feed stay (so a scoped kill still pops up). The build
    label sits outside #ui on purpose, so scoped screenshots still name their build. */
-#ui.scoped #hud > :not(#reticle, #scope-sight, #hit, #damage, #suppression, .gas-lens, .gas-haze, .hud-under, .battle-sidebar),
+#ui.scoped #hud > :not(#reticle, #scope-sight, #hit, #damage, #suppression, .gas-lens, .gas-haze, .hud-under, .battle-sidebar, .friend-mark),
 #ui.scoped :is(.hud-prompts, .hud-feedback > :not(.kill-notice)),
 #ui.scoped :is(#training-lesson, #training-action, #training-marker, #minimap),
 /* The periscope's mirror the same way, keeping its own notice. */
-#ui.periscope #hud > :not(#reticle, #hit, #damage, #suppression, .gas-lens, .gas-haze, .hud-under, .battle-sidebar),
+#ui.periscope #hud > :not(#reticle, #hit, #damage, #suppression, .gas-lens, .gas-haze, .hud-under, .battle-sidebar, .friend-mark),
 #ui.periscope :is(.hud-prompts > :not(.periscope-notice), .hud-feedback > :not(.kill-notice)),
 #ui.periscope :is(#training-lesson, #training-action, #training-marker, #minimap) {display:none !important;}
 /* Above the scope's black ring and the periscope's wooden frame, with a
@@ -1975,6 +1977,18 @@ b.behind, span.behind { color: #e0907e; }
   white-space: nowrap;
   pointer-events: none;
 }
+/* A friend near the crosshair (src/app/friend-marks-view.ts). */
+.friend-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 11px;
+  height: 7px;
+  background: #74c6ea;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  pointer-events: none;
+}
+.friend-mark[hidden] { display: none; }
 .section-mark { padding-bottom: 3px; border-bottom: 2px solid #64bdd6; color: #fff; }
 .section-name[hidden], .section-mark[hidden], .muster-mark[hidden] { display: none; }
 /* Over the men coming to the player's whistle (src/app/muster-view.ts). */

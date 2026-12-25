@@ -39,7 +39,7 @@ export function bodyFit(life: boolean) {
       boot: [0.205, 0.145, 0.32] as Size,
       shoulder: [0.195, 0.18, 0.21] as Size,
       upperArm: [0.18, 0.2],
-      armband: [0.185, 0.065, 0.205] as Size,
+      armband: [0.19, 0.115, 0.21] as Size,
       elbow: [0.15, 0.145, 0.17] as Size,
       forearm: [0.145, 0.17],
     };
@@ -55,7 +55,7 @@ export function bodyFit(life: boolean) {
     boot: [0.142, 0.17, 0.315] as Size,
     shoulder: [0.178, 0.15, 0.162] as Size,
     upperArm: [0.14, 0.15],
-    armband: [0.145, 0.06, 0.155] as Size,
+    armband: [0.15, 0.115, 0.16] as Size,
     elbow: [0.118, 0.118, 0.128] as Size,
     forearm: [0.116, 0.126],
   };
