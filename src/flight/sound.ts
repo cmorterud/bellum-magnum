@@ -63,6 +63,12 @@ export function burstSounds(e: Extract<Event, { type: "mission" }>, p: V3): Soun
       return cue("artillery", 1400, 1);
     case "crash":
       return cue("artillery", 900, d < 12 ? 1 : 0.6);
+    case "shell":
+      return cue("artillery", 1100, 0.7, { blast: "field" });
+    case "well":
+      return cue("artillery", 1400, 1, { blast: "heavy" });
+    case "shrapnel":
+      return cue("grenade", 420, 0.55);
     case "balloon":
       return cue("artillery", 900, 0.6);
     default:

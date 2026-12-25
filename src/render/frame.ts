@@ -626,7 +626,21 @@ export function draw(
     // On a horse: from the saddle, or from behind him.
     charge = self.chargeView,
     riding =
-      !!charge && !overview && charge.look({ camera: self.camera, own: p, first: firstPerson, shake: battleFxSettings.shake, dt }, visual, view);
+      !!charge &&
+      !overview &&
+      charge.look(
+        {
+          mission: g.mission,
+          tick: self.drawTick(g, alpha),
+          camera: self.camera,
+          own: p,
+          first: firstPerson,
+          shake: battleFxSettings.shake,
+          dt,
+        },
+        visual,
+        view,
+      );
   // Lying wounded, the view lists to one side; going down, it nods to the
   // ground as the knees give and tips back as he lands.
   const list = lying && firstPerson && !watched ? -7 * downed : 0;

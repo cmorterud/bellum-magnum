@@ -123,6 +123,7 @@ export function crewPart(g: Game, p: Soldier): Part | undefined {
     return { goal: { x, y, z }, press: false, facing: yaw ?? p.yaw, low: false };
   }
   // Straight at a place the enemy holds.
+  if (role.kind === "run") return { goal: role.goal, press: false, facing: p.yaw, low: false };
   if (role.kind === "storm") return { goal: role.goal, press: true, facing: p.yaw, low: false };
   // Straight for the charge, shooting as he comes.
   if (role.kind === "pull") return { goal: role.goal, press: true, facing: p.yaw, low: false };

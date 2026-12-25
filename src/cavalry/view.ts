@@ -15,6 +15,8 @@ import { clipRow, gaits, riderRow, type HorseClip, type RiderClip } from "./gait
 import { horseRules, leapShare, plainHeight, rideGround, type Horse } from "./horse";
 import { PlainScatter } from "./plain-scatter";
 import { RidersView, type Mounted } from "./riders-view";
+import { RideAudio, type Heard } from "./sound";
+import type { BattleAudio } from "../battle-audio";
 
 export const chargeViewRules = {
   // The eye from behind: how far back and up.
@@ -26,11 +28,14 @@ export const chargeViewRules = {
   // Seconds a fallen horse and man take to lie still.
   fall: 1.5,
   tumble: 1.35,
+  // Seconds after the last well before the eye goes to the horses drinking.
+  finale: { after: 2 },
   blend: 0.22,
 };
 const R = chargeViewRules;
 /** The pace a horse is drawn at for how fast he goes. */
-const clipFor = (speed: number): HorseClip => (speed < 0.35 ? "stand" : speed < 2.9 ? "walk" : speed < 5.6 ? "trot" : speed < 9.3 ? "canter" : "gallop");
+const clipFor = (speed: number): HorseClip =>
+  speed < 0.35 ? "stand" : speed < 2.9 ? "walk" : speed < 5.6 ? "trot" : speed < 9.3 ? "canter" : "gallop";
 interface Legs {
   clip: HorseClip;
   from: number;
@@ -72,8 +77,9 @@ export class ChargeView {
   private seed = 1;
   private jolt = 0;
   private kick = 0;
-  /** How hard the player's own hooves come down, for the sound: the stride he is in. */
-  stride = 0;
+  private audio = new RideAudio();
+  private heard: Heard = { speed: 0, mass: 0, pace: 0 };
+  private cutAt = 0;
   constructor(
     app: pc.AppBase,
     parent: pc.Entity,
@@ -89,7 +95,8 @@ export class ChargeView {
   /** The rows of a horse's legs, easing from one pace into the next. */
   private step(key: string, speed: number, run: number, own: number, seconds: number) {
     const clip = clipFor(speed),
-      t = clip === "stand" || clip === "drink" ? seconds / 8 + own : clip === "jump" || clip === "fall" ? 0 : run / gaits[clip].stride + own,
+      t =
+        clip === "stand" || clip === "drink" ? seconds / 8 + own : clip === "jump" || clip === "fall" ? 0 : run / gaits[clip].stride + own,
       row = clipRow(clip, t);
     let legs = this.legs.get(key);
     if (!legs) this.legs.set(key, (legs = { clip, from: row, at: -9, row }));
@@ -125,12 +132,30 @@ export class ChargeView {
   }
   private man(h: Horse, tick: number, clip: HorseClip, t: number) {
     if (h.cut) return riderRow(h.cut.side > 0 ? "cutRight" : "cutLeft", (tick - h.cut.at) / horseRules.cutTicks);
-    const pose: RiderClip = h.low ? "low" : h.point ? "point" : clip === "gallop" || clip === "canter" ? "carry" : clip === "trot" ? "post" : "easy";
+    const pose: RiderClip = h.low
+      ? "low"
+      : h.point
+        ? "point"
+        : clip === "gallop" || clip === "canter"
+          ? "carry"
+          : clip === "trot"
+            ? "post"
+            : "easy";
     return riderRow(pose, t);
   }
 
   /** Where the player's eye goes: in the saddle, or behind his horse. False when he is not riding. */
-  look(f: Pick<Frame, "camera" | "own" | "first" | "dt"> & { shake: boolean }, visual: V3, view: { yaw: number; pitch: number }) {
+  look(
+    f: Pick<Frame, "camera" | "own" | "first" | "dt" | "mission" | "tick"> & { shake: boolean },
+    visual: V3,
+    view: { yaw: number; pitch: number },
+  ) {
+    if (
+      f.mission?.result === "won" &&
+      f.tick - f.mission.since > R.finale.after * 30 &&
+      this.finale(f.camera, f.mission, (f.tick - f.mission.since) / 30)
+    )
+      return true;
     const h = f.own.horse;
     if (f.own.hp > 0 && f.own.thrown !== undefined) return this.fallen(f.camera, visual, view);
     if (!h || f.own.hp <= 0) return false;
@@ -153,7 +178,11 @@ export class ChargeView {
         // Low on his neck the eye goes down and forward.
         fx = Math.sin(h.yaw),
         fz = -Math.cos(h.yaw);
-      f.camera.setPosition(visual.x + fx * (0.1 + low * 0.24), visual.y + 1.66 + up - low * 0.42 - this.jolt * 0.16, visual.z + fz * (0.1 + low * 0.24));
+      f.camera.setPosition(
+        visual.x + fx * (0.1 + low * 0.24),
+        visual.y + 1.66 + up - low * 0.42 - this.jolt * 0.16,
+        visual.z + fz * (0.1 + low * 0.24),
+      );
     } else {
       const { back, up: over } = R.chase,
         x = visual.x - dir.x * back,
@@ -163,10 +192,31 @@ export class ChargeView {
     }
     const p = f.camera.getPosition();
     f.camera.lookAt(p.x + dir.x * 20, p.y + dir.y * 20, p.z + dir.z * 20);
-    if (f.first) f.camera.rotateLocal(rock * (g?.rock ?? 0) * 7 * share - this.jolt * 3, 0, -(this.followed.get(`man ${f.own.id}`)?.lean ?? 0) * 34 * share + this.kick);
+    if (f.first)
+      f.camera.rotateLocal(
+        rock * (g?.rock ?? 0) * 7 * share - this.jolt * 3,
+        0,
+        -(this.followed.get(`man ${f.own.id}`)?.lean ?? 0) * 34 * share + this.kick,
+      );
     return true;
   }
 
+  /** The last look: the horses come in to a well that was saved, and drink. */
+  private finale(camera: pc.Entity, m: MissionState, age: number) {
+    const s = chargeSetting(this.map),
+      i = [1, 0, 2].find((w) => s.wells[w] && !m.ride!.blown.includes(w));
+    if (i === undefined) return false;
+    const well = s.wells[i],
+      t = age - R.finale.after,
+      a = 0.45 + t * 0.045,
+      far = 13.5 - t * 0.35,
+      at = { x: well.x, z: well.z + 3.6 },
+      x = at.x + Math.cos(a) * far,
+      z = at.z + Math.sin(a) * far;
+    camera.setPosition(x, groundHeight(x, z, this.map) + 1.9 + t * 0.06, z);
+    camera.lookAt(at.x, groundHeight(at.x, at.z, this.map) + 1.7, at.z);
+    return true;
+  }
   /** Thrown, he is seen from behind: rolling in the dust from his own eyes only sickens. */
   private fallen(camera: pc.Entity, at: V3, view: { yaw: number; pitch: number }) {
     const back = 4.6,
@@ -196,6 +246,8 @@ export class ChargeView {
       ahead = f.camera.forward;
     this.scatter.update(eye.x, eye.z);
     this.riders.begin(f.tick / 30, eye);
+    this.heard.own = undefined;
+    this.heard.speed = 0;
     if (!m || !r) return this.riders.end();
     const s = chargeSetting(this.map),
       seconds = f.tick / 30,
@@ -219,8 +271,10 @@ export class ChargeView {
       if (!q) continue;
       const alone = r.fell[i] < 0;
       this.line(q, i, seconds, alone, m, own, add);
-      if (q.down === undefined && q.speed > 3) dustFrom.push({ x: q.x, z: q.z, yaw: q.yaw, speed: q.speed, d: Math.hypot(q.x - eye.x, q.z - eye.z) });
-      else if (q.down !== undefined && q.down < 0.5) dustFrom.push({ x: q.x, z: q.z, yaw: q.yaw, speed: 14, d: Math.hypot(q.x - eye.x, q.z - eye.z) });
+      if (q.down === undefined && q.speed > 3)
+        dustFrom.push({ x: q.x, z: q.z, yaw: q.yaw, speed: q.speed, d: Math.hypot(q.x - eye.x, q.z - eye.z) });
+      else if (q.down !== undefined && q.down < 0.5)
+        dustFrom.push({ x: q.x, z: q.z, yaw: q.yaw, speed: 14, d: Math.hypot(q.x - eye.x, q.z - eye.z) });
     }
     // ---- the players and their horses
     for (const id of f.players.keys()) {
@@ -241,10 +295,26 @@ export class ChargeView {
       q.x += Math.sin(h.yaw) * h.speed * f.dt + (h.x - q.x) * k;
       q.z -= Math.cos(h.yaw) * h.speed * f.dt - (h.z - q.z) * k;
       const legs = this.step(`loose ${h.id}`, h.speed, q.run, 0.3, seconds);
-      add({ ...plain, x: q.x, y: rideGround(q.x, q.z, this.map).y, z: q.z, yaw: q.yaw, lean: q.lean, coat: h.coat, row: legs.row, from: legs.from, blend: legs.blend, blow: Math.min(1, h.speed / 10), rider: false });
+      add({
+        ...plain,
+        x: q.x,
+        y: rideGround(q.x, q.z, this.map).y,
+        z: q.z,
+        yaw: q.yaw,
+        lean: q.lean,
+        coat: h.coat,
+        row: legs.row,
+        from: legs.from,
+        blend: legs.blend,
+        blow: Math.min(1, h.speed / 10),
+        rider: false,
+      });
     }
     if (m.result === "won") this.watering(m, f, seconds, add);
     this.riders.end();
+    const close = dustFrom.filter((q) => q.d < 75);
+    this.heard.mass += (Math.min(1, close.reduce((sum, q) => sum + 1 / (1 + q.d / 22), 0) / 9) - this.heard.mass) * Math.min(1, f.dt * 3);
+    if (close.length) this.heard.pace = close.reduce((sum, q) => sum + q.speed, 0) / close.length;
     this.dust(dustFrom, f);
     for (const [key, q] of this.followed) if (f.tick - q.seen > 60 || f.tick < q.seen - 5) this.followed.delete(key);
   }
@@ -265,7 +335,17 @@ export class ChargeView {
         far = 3.6 * (1 - (1 - t) ** 2) + 0.5,
         mx = x + Math.sin(q.yaw) * far,
         mz = z - Math.cos(q.yaw) * far;
-      add({ ...plain, x: mx, y: rideGround(mx, mz, this.map).y, z: mz, yaw: q.yaw, own: q.own, row: clipRow("stand", 0), riderRow: riderRow("thrown", t), horse: false });
+      add({
+        ...plain,
+        x: mx,
+        y: rideGround(mx, mz, this.map).y,
+        z: mz,
+        yaw: q.yaw,
+        own: q.own,
+        row: clipRow("stand", 0),
+        riderRow: riderRow("thrown", t),
+        horse: false,
+      });
       return;
     }
     const legs = this.step(`line ${i}`, q.speed, q.run, q.own, seconds),
@@ -304,7 +384,10 @@ export class ChargeView {
       legs = this.step(`man ${p.id}`, h.speed, q.run, 0, seconds),
       leap = leapShare(h),
       local = p.id === f.local;
-    if (local) this.stride = legs.clip === "stand" ? 0 : legs.t;
+    if (local) {
+      this.heard.speed = h.speed;
+      this.heard.own = h.air === undefined ? { clip: legs.clip, strides: legs.t } : undefined;
+    }
     const x = at.x,
       y = at.y - horseRules.saddle,
       z = at.z;
@@ -327,7 +410,8 @@ export class ChargeView {
       },
       4,
     );
-    if (h.speed > 3 && h.air === undefined && !(local && f.first)) dustFrom.push({ x, z, yaw: q.yaw, speed: h.speed, d: Math.hypot(x - eye.x, z - eye.z) });
+    if (h.speed > 3 && h.air === undefined && !(local && f.first))
+      dustFrom.push({ x, z, yaw: q.yaw, speed: h.speed, d: Math.hypot(x - eye.x, z - eye.z) });
   }
   private thrown(p: Soldier, f: Frame, m: MissionState, add: (q: Mounted) => void) {
     const shot = m.ride!.shot.filter((q) => q.rider === p.id).at(-1);
@@ -354,7 +438,21 @@ export class ChargeView {
           legs = this.step(`water ${w} ${k}`, far > 0 ? 4.4 : 0, -far, own, seconds),
           dips = age - (15 + own * 9) / 4.4;
         const drinks = far === 0 && dips > 0.3 + own;
-        add({ ...plain, x, y: groundHeight(x, z, this.map), z, yaw, own, coat: (w + k) % 4, row: drinks ? clipRow("drink", seconds / 5 + own) : legs.row, from: legs.from, blend: drinks ? 1 : legs.blend, riderRow: riderRow("easy", legs.t), blow: 0.1, rider: k % 3 !== 1 });
+        add({
+          ...plain,
+          x,
+          y: groundHeight(x, z, this.map),
+          z,
+          yaw,
+          own,
+          coat: (w + k) % 4,
+          row: drinks ? clipRow("drink", seconds / 5 + own) : legs.row,
+          from: legs.from,
+          blend: drinks ? 1 : legs.blend,
+          riderRow: riderRow("easy", legs.t),
+          blow: 0.1,
+          rider: k % 3 !== 1,
+        });
       }
     }
   }
@@ -370,19 +468,35 @@ export class ChargeView {
     while (this.dustDue >= 1) {
       this.dustDue--;
       const seed = this.seed++,
-        q = near[Math.floor((((Math.sin(seed * 12.9898) * 43758.5453) % 1) + 1) % 1 * near.length)];
+        q = near[Math.floor(((((Math.sin(seed * 12.9898) * 43758.5453) % 1) + 1) % 1) * near.length)];
       // It hangs behind his hocks and drifts off with the wind; none right in the player's face.
       const back = 1.2 + (seed % 5) * 0.5,
         x = q.x - Math.sin(q.yaw) * back,
         z = q.z + Math.cos(q.yaw) * back;
       if (Math.hypot(x - at.x, z - at.z) < 5) continue;
-f.core.hoofDust({ x, y: plainHeight(x, z, this.map), z }, { x: -Math.sin(q.yaw) * 0.6, y: 0, z: Math.cos(q.yaw) * 0.6 }, Math.min(1.1, q.speed / 11), seed);
+      f.core.hoofDust(
+        { x, y: plainHeight(x, z, this.map), z },
+        { x: -Math.sin(q.yaw) * 0.6, y: 0, z: Math.cos(q.yaw) * 0.6 },
+        Math.min(1.1, q.speed / 11),
+        seed,
+      );
     }
+  }
+  /** Every frame of play: the hooves, the wind and the blade. */
+  hear(audio: BattleAudio, own: Soldier) {
+    this.audio.update(audio, this.heard);
+    const cut = own.horse?.cut?.at ?? 0;
+    if (cut > this.cutAt) this.audio.swing(audio);
+    this.cutAt = cut;
+  }
+  heardEvent(audio: BattleAudio, e: Extract<Event, { type: "mission" }>, local: number) {
+    this.audio.event(audio, e, local);
   }
   drawn() {
     return this.riders.drawn();
   }
   destroy() {
+    this.audio.destroy();
     this.riders.destroy();
     this.scatter.destroy();
   }

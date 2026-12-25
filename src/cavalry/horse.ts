@@ -221,7 +221,7 @@ export function leapShare(h: Pick<Horse, "air" | "climb">) {
 export function bladeReaches(h: Pick<Horse, "cut" | "point">, tick: number, ahead: number, across: number, up: number) {
   // From over a trench he can lean down to the men in it.
   if (up < -2.4 || up > 1.4) return false;
-  if (h.point) return ahead > -0.4 && ahead < 2.9 && Math.abs(across) < 1.5;
+  if (h.point) return ahead > -0.4 && ahead < 3.1 && Math.abs(across) < 1.8;
   if (!h.cut) return false;
   const age = tick - h.cut.at;
   if (age < H.cutHits[0] || age > H.cutHits[1]) return false;

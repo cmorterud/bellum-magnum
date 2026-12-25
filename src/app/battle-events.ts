@@ -196,6 +196,7 @@ export function handle(e: Event) {
     setChuteView(true);
   }
   if (e.type === "mission" && e.phase === "burst" && audio) for (const cue of burstSounds(e, listener)) audio.play(cue);
+  if (e.type === "mission" && audio) renderer?.chargeView?.heardEvent(audio, e, game.localPlayerId);
   const mission = missionNotice(game, e);
   if (mission) {
     setCallout(mission.text);

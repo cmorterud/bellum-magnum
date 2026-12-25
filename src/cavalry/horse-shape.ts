@@ -89,7 +89,12 @@ class Builder implements SkinnedMesh {
           y = Math.cos(a),
           h = y > 0 ? r.up : (r.down ?? r.up);
         const k1 = shade ? shade(x, y) : 1;
-        this.vertex([r.at[0] + x * r.w, r.at[1] + y * h * c, r.at[2] + y * h * s], [0, 0, 0], [t[0] * k1, t[1] * k1, t[2] * k1, t[3]], r.bones);
+        this.vertex(
+          [r.at[0] + x * r.w, r.at[1] + y * h * c, r.at[2] + y * h * s],
+          [0, 0, 0],
+          [t[0] * k1, t[1] * k1, t[2] * k1, t[3]],
+          r.bones,
+        );
       }
     });
     for (let j = 0; j + 1 < rings.length; j++)

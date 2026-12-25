@@ -25,15 +25,18 @@ import { nestOwner } from "../map-armoury";
 import { pathfind } from "../navigation";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
-import { bringOn, enemies, isPlayer, onDifficulty, placeAt, players, standing } from "./crew";
+import { bringOn, enemies, goalInReach, isPlayer, onDifficulty, placeAt, players, standing } from "./crew";
 import { finish, hearten, open, recover } from "./flow";
 import type { CrewRole, LooseHorse, MissionGoal, MissionPlan, MissionScript, MissionState, Post, RidersState } from "./types";
 
 export const chargeRules = {
   // Machine guns manned, men in each trench, and mates beside each gunner.
   guns: { recruit: 2, regular: 3, veteran: 4 },
-  first: { recruit: 11, regular: 13, veteran: 14 },
+  first: { recruit: 8, regular: 9, veteran: 10 },
   second: { recruit: 4, regular: 5, veteran: 6 },
+  // Men caught in the open between the trenches, who run when the horses are this near.
+  open: { recruit: 9, regular: 9, veteran: 9 },
+  runs: 58,
   mates: 2,
   // The enemy opens fire at this range, and one man in so many has a player in his sights.
   range: 420,
@@ -43,7 +46,7 @@ export const chargeRules = {
   // The share of the other riders who go down before the first trench.
   falls: { recruit: 0.24, regular: 0.32, veteran: 0.4 },
   // How much of a wound the horse takes for his rider, and the little the rider feels.
-  horse: 1.25,
+  horse: { recruit: 0.35, regular: 0.5, veteran: 0.68 },
   rider: 0.22,
   // Our own shells: they kill this near, and keep heads down this far off, for so many ticks.
   shell: { kills: 3.2, stuns: 15, ticks: 80, horse: 9 },
@@ -60,7 +63,7 @@ export const chargeRules = {
   // Of the riders who reach the trench, one in so many jumps down to clear it.
   dismount: 4,
   // Seconds from the last gun to the first well going up, and between wells.
-  fuse: { recruit: 120, regular: 90, veteran: 70 },
+  fuse: { recruit: 120, regular: 85, veteran: 60 },
   between: 32,
   pull: 3 * 30,
   // Engineers and their guard at each well, and more from the town.
@@ -88,6 +91,11 @@ function plan(s: ChargeSetting): MissionPlan {
     friends: 24,
     start: [0, 1, 2, 3].map((seat) => ({ ...playerPlace(s, seat), y: 0, yaw: -Math.PI / 2 })),
     seconds: 14 * 60,
+    stops: [
+      { ...s.wells[1], y: 1.25, label: "THE WELLS", note: "SAVE THEM" },
+      { ...s.posts[2], y: 1.25, label: "MACHINE GUNS", note: "TAKE THEM" },
+      { x: trenchAt(s.trenches[0], 0)!, z: 0, y: 1.25, label: "THE TRENCH", note: "JUMP IT" },
+    ].map(({ x, y, z, label, note }) => ({ x, y, z, label, note })),
   };
 }
 
@@ -98,13 +106,25 @@ function garrison(g: Game, m: MissionState, s: ChargeSetting) {
   const guns = onDifficulty(g, R.guns);
   s.posts.slice(0, guns).forEach((post, i) => {
     const gun = g.emplacements.get(nestOwner(i)),
-      gunner = bringOn(g, m, onGround(g, post.x - 0.8, post.z, post.yaw), { kind: "post", at: onGround(g, post.x - 0.8, post.z, post.yaw), gun: i });
+      gunner = bringOn(g, m, onGround(g, post.x - 0.8, post.z, post.yaw), {
+        kind: "post",
+        at: onGround(g, post.x - 0.8, post.z, post.yaw),
+        gun: i,
+      });
     if (gunner && gun) mountGun(gunner, gun);
     for (let k = 0; k < R.mates; k++) {
       const at = onGround(g, post.x - 1.6, post.z + (k ? 1.5 : -1.5), post.yaw);
       bringOn(g, m, at, { kind: "post", at, gun: i });
     }
   });
+  const open = onDifficulty(g, R.open),
+    [front, back] = [s.trenches[0].pieces[0].x, (s.trenches[1] ?? s.trenches[0]).pieces[0].x];
+  for (let k = 0; k < open; k++) {
+    // Thickest in the middle, where the players come.
+    const share = ((k + 0.5) / open) * 2 - 1,
+      at = onGround(g, back + (front - back) * (0.3 + g.random() * 0.45), share * Math.abs(share) ** 0.4 * s.half * 0.6, Math.PI / 2);
+    bringOn(g, m, at, { kind: "post", at, runs: true });
+  }
   s.trenches.slice(0, 2).forEach((t, line) => {
     const men = onDifficulty(g, line ? R.second : R.first),
       from = t.pieces[0].from,
@@ -115,6 +135,19 @@ function garrison(g: Game, m: MissionState, s: ChargeSetting) {
       bringOn(g, m, at, { kind: "post", at });
     }
   });
+}
+/** They stood in the open to shoot; when the horses are nearly on them they run for the town. */
+function run(g: Game, m: MissionState, s: ChargeSetting) {
+  const near = [
+    ...players(g).filter((p) => p.hp > 0),
+    ...(rideSeconds(m.ride!, g.tick) > 0 ? [{ x: lineAt(s, rideSeconds(m.ride!, g.tick)) - s.lines.ahead, z: 0 }] : []),
+  ];
+  for (const p of enemies(g)) {
+    const role = m.roles[p.id];
+    if (role?.kind === "post" && role.runs && near.some((q) => q.x - p.x < R.runs))
+      m.roles[p.id] = { kind: "run", goal: { x: s.town.x + 26, y: p.y, z: p.z * 0.8 } };
+    else if (role?.kind === "run" && p.x < role.goal.x + 2) m.roles[p.id] = { kind: "hunt" };
+  }
 }
 function mountGun(p: Soldier, gun: NonNullable<ReturnType<Game["emplacements"]["get"]>>) {
   gun.operator = p.id;
@@ -151,7 +184,7 @@ function shootAtRiders(g: Game, m: MissionState, s: ChargeSetting, p: Soldier, r
   const mounted = players(g).filter((q) => standing(q) && flat(q, p) < R.range),
     near = mounted.some((q) => flat(q, p) < 45);
   let at: V3 | undefined, way: { x: number; z: number } | undefined;
-  if (mounted.length && pick(1) < onDifficulty(g, R.atPlayers) * (near ? 3 : 1)) {
+  if (mounted.length && pick(1) < onDifficulty(g, R.atPlayers) * (near ? 1.6 : 1)) {
     const q = mounted[Math.floor(pick(2) * mounted.length)];
     at = { x: q.x, y: q.y + 0.5, z: q.z };
     way = { x: q.vx, z: q.vz };
@@ -268,7 +301,11 @@ function storm(g: Game, m: MissionState, s: ChargeSetting) {
       : wanted.length
         ? wanted[p.id % wanted.length]
         : undefined;
-    if (to) role.goal = m.stage === "wells" && !trench.length ? { x: to.x + 4, y: groundHeight(to.x + 4, to.z, g.map), z: to.z } : { x: to.x, y: to.y, z: to.z };
+    if (to)
+      role.goal =
+        m.stage === "wells" && !trench.length
+          ? { x: to.x + 4, y: groundHeight(to.x + 4, to.z, g.map), z: to.z }
+          : { x: to.x, y: to.y, z: to.z };
   }
 }
 
@@ -345,7 +382,17 @@ function mount(g: Game, r: RidersState, p: Soldier, h: LooseHorse) {
 function getOff(g: Game, m: MissionState, p: Soldier) {
   const h = p.horse!,
     side = { x: Math.cos(h.yaw), z: Math.sin(h.yaw) };
-  m.ride!.loose.push({ id: ++m.tally.horses, x: p.x, y: h.air ? p.y : p.y - horseRules.saddle, z: p.z, yaw: h.yaw, speed: h.speed, run: h.run, coat: h.coat, hp: h.hp });
+  m.ride!.loose.push({
+    id: ++m.tally.horses,
+    x: p.x,
+    y: h.air ? p.y : p.y - horseRules.saddle,
+    z: p.z,
+    yaw: h.yaw,
+    speed: h.speed,
+    run: h.run,
+    coat: h.coat,
+    hp: h.hp,
+  });
   p.horse = undefined;
   // Down on the near side, his left.
   p.x -= side.x * 0.95;
@@ -365,7 +412,14 @@ function strike(g: Game, m: MissionState, p: Soldier, h: Horse) {
     const ahead = dx * fx + dz * fz,
       across = dx * -fz + dz * fx,
       hit = !h.low && bladeReaches(h, g.tick, ahead, across, q.y + 1 - p.y),
-      under = !hit && h.air === undefined && h.speed > 5 && ahead > -0.4 && ahead < 1.9 && Math.abs(across) < 0.75 && Math.abs(q.y + 0.76 - p.y) < 0.7;
+      under =
+        !hit &&
+        h.air === undefined &&
+        h.speed > 5 &&
+        ahead > -0.4 &&
+        ahead < 1.9 &&
+        Math.abs(across) < 0.75 &&
+        Math.abs(q.y + 0.76 - p.y) < 0.7;
     if (!hit && !under) continue;
     const from = { x: p.x, y: p.y + 1.2, z: p.z };
     g.damage(q, hit ? R.sabre : R.trample, p.id, p.team, { kind: "melee", weapon: hit ? "Sabre" : "Horse", from });
@@ -379,7 +433,13 @@ function strike(g: Game, m: MissionState, p: Soldier, h: Horse) {
 const say = (g: Game, news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over", at?: V3) =>
   g.emit({ type: "mission", phase: "ride", news, ...(at ? { at } : {}) });
 const paceSaid = [undefined, undefined, "trot", "canter", "gallop"] as const;
-const paceOrders = ["", "", "Trot. Keep your place in the line", "Canter. Press W to keep up", "Gallop! Draw your sabre and jump the trenches"];
+const paceOrders = [
+  "",
+  "",
+  "Trot. Keep your place in the line",
+  "Canter. Press W to keep up",
+  "Gallop! Draw your sabre and jump the trenches",
+];
 
 function ride(g: Game, m: MissionState, s: ChargeSetting) {
   const r = m.ride!,
@@ -433,7 +493,9 @@ function guns(g: Game, m: MissionState, s: ChargeSetting) {
       gun = g.emplacements.get(nestOwner(i));
     if (!men.some(standing)) {
       q.done = true;
-      const near = players(g).filter(standing).sort((a, b) => flat(a, q) - flat(b, q))[0];
+      const near = players(g)
+        .filter(standing)
+        .sort((a, b) => flat(a, q) - flat(b, q))[0];
       g.emit({ type: "mission", phase: "goal", goal: q.id, label: q.label, actor: near && flat(near, q) < 25 ? near.id : -1 });
       return;
     }
@@ -477,7 +539,8 @@ function toWells(g: Game, m: MissionState, s: ChargeSetting) {
       const at = onGround(g, w.x - 3.5, w.z + (k ? 2.4 : -2.4), Math.PI / 2);
       bringOn(g, m, at, { kind: "post", at });
     }
-  for (let k = 0; k < onDifficulty(g, R.reserve); k++) bringOn(g, m, onGround(g, s.town.x + 2, s.town.z - 6 + k * 3, Math.PI / 2), { kind: "hunt" });
+  for (let k = 0; k < onDifficulty(g, R.reserve); k++)
+    bringOn(g, m, onGround(g, s.town.x + 2, s.town.z - 6 + k * 3, Math.PI / 2), { kind: "hunt" });
   m.tally.fuse = g.tick + onDifficulty(g, R.fuse) * 30;
 }
 function wells(g: Game, m: MissionState, s: ChargeSetting) {
@@ -498,7 +561,13 @@ function wells(g: Game, m: MissionState, s: ChargeSetting) {
   r.blown.push(next);
   g.emit({ type: "mission", phase: "burst", kind: "well", at: { x: w.x, y: groundHeight(w.x, w.z, g.map), z: w.z } });
   g.emit({ type: "mission", phase: "lost", goal: w.id, label: w.name });
-  for (const p of g.players) if (p.hp > 0 && flat(p, w) < 9) g.damage(p, 160 * (1 - flat(p, w) / 11), -1, null, { kind: "artillery", weapon: "Demolition charge", from: { x: w.x, y: p.y, z: w.z } });
+  for (const p of g.players)
+    if (p.hp > 0 && flat(p, w) < 9)
+      g.damage(p, 160 * (1 - flat(p, w) / 11), -1, null, {
+        kind: "artillery",
+        weapon: "Demolition charge",
+        from: { x: w.x, y: p.y, z: w.z },
+      });
   if (r.blown.length > s.wells.length - 2) finish(g, m, "failed", "The wells are gone");
 }
 
@@ -510,7 +579,17 @@ export function chargeScript(s: ChargeSetting): MissionScript {
       m.orders = s.words.muster;
       m.goals = [];
       Object.assign(m.tally, { leg: -1, horses: 0 });
-      m.ride = { seed: Math.floor(g.random() * 997), fell: Array.from({ length: riderCount(s) }, () => 0), shot: [], loose: [], blown: [], safe: [], cut: 0, over: 0, leap: 0 };
+      m.ride = {
+        seed: Math.floor(g.random() * 997),
+        fell: Array.from({ length: riderCount(s) }, () => 0),
+        shot: [],
+        loose: [],
+        blown: [],
+        safe: [],
+        cut: 0,
+        over: 0,
+        leap: 0,
+      };
       garrison(g, m, s);
       // The ways over the field and the ground a round flies over are worked out now, not at the first shot.
       pathfind({ x: s.town.x + 8, z: s.town.z }, s.posts[0], g.map);
@@ -564,6 +643,7 @@ export function chargeScript(s: ChargeSetting): MissionScript {
         }
       }
       looseHorses(g, m);
+      run(g, m, s);
       if (m.result) return;
       recover(g);
       storm(g, m, s);
@@ -597,7 +677,8 @@ export function chargeScript(s: ChargeSetting): MissionScript {
       }
       const r = m.ride;
       if (!p.horse) {
-        if (!pressed || !r || p.downed || m.result) return false;
+        // At a well his hands are for the fuse, however near his horse stands.
+        if (!pressed || !r || p.downed || m.result || goalInReach(g, p)) return false;
         const h = horseInReach(r, p);
         if (!h) return false;
         mount(g, r, p, h);
@@ -623,13 +704,17 @@ export function chargeScript(s: ChargeSetting): MissionScript {
     },
     hurt(g, _m, p, amount) {
       if (!p.horse) return 1;
-      p.horse.hp -= amount * R.horse;
+      p.horse.hp -= amount * onDifficulty(g, R.horse);
       p.horse.hurtAt = g.tick;
       // Nobody is shot out of the saddle: his horse goes first.
       return p.hp < 30 ? 0 : R.rider;
     },
     play(g, m, p) {
       const role = m.roles[p.id];
+      if (role?.kind === "run") {
+        const yaw = Math.atan2(role.goal.x - p.x, -(role.goal.z - p.z)) + 0.35 * Math.sin(g.tick / 23 + p.id * 2.1);
+        return { ...idle(), yaw, pitch: 0, x: Math.sin(yaw), z: -Math.cos(yaw), sprint: true };
+      }
       if (role?.kind !== "post" || (m.stage !== "ride" && m.stage !== "muster")) return undefined;
       return shootAtRiders(g, m, s, p, role);
     },

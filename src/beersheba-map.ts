@@ -39,7 +39,9 @@ export function plainRise(x: number, z: number) {
     flanks = 5 * smooth(150, 460, Math.abs(z)),
     west = smooth(-170, -480, x) * (24 + 13 * Math.sin(z * 0.011 + 1) + 6 * Math.sin(z * 0.031)),
     dip = -1.2 * smooth(100, 300, x) * smooth(s.start - 100, 500, x);
-  return (swell + 1.4) * out * (1 - 0.6 * smooth(s.start - 160, s.start - 20, x)) + ridge + flanks * smooth(90, 300, Math.abs(z)) + west + dip;
+  return (
+    (swell + 1.4) * out * (1 - 0.6 * smooth(s.start - 160, s.start - 20, x)) + ridge + flanks * smooth(90, 300, Math.abs(z)) + west + dip
+  );
 }
 
 export interface House extends Vec {
@@ -143,8 +145,16 @@ const beershebaField = onceWork(function* () {
     vegetation: [],
     terrain,
   };
-  const solid = (id: string, x: number, z: number, w: number, d: number, h: number, kind: Box["kind"] = "building", extra: Partial<Box> = {}) =>
-    boxes.push({ id: `beersheba-${id}`, x, z, w, d, h, kind, baseY: bankHeight - 0.05, ...extra });
+  const solid = (
+    id: string,
+    x: number,
+    z: number,
+    w: number,
+    d: number,
+    h: number,
+    kind: Box["kind"] = "building",
+    extra: Partial<Box> = {},
+  ) => boxes.push({ id: `beersheba-${id}`, x, z, w, d, h, kind, baseY: bankHeight - 0.05, ...extra });
   for (const h of houses) {
     solid(`house-${h.id}`, h.x, h.z, h.w, h.d, h.h);
     if (h.upper)
@@ -174,7 +184,15 @@ const beershebaField = onceWork(function* () {
       radius = 1.6 + hash(i * 7.9) * 1.7;
     if (s.trenches.some((t) => Math.abs((trenchAt(t, z) ?? 999) - x) < radius + 3)) continue;
     if (s.posts.some((p) => Math.hypot(p.x - x, p.z - z) < radius + 5)) continue;
-    scars.push({ x, z, radiusX: radius, radiusZ: radius * (0.8 + hash(i) * 0.4), depth: 0.35 + hash(i * 9.7) * 0.3, irregularity: 0.16, phase: i });
+    scars.push({
+      x,
+      z,
+      radiusX: radius,
+      radiusZ: radius * (0.8 + hash(i) * 0.4),
+      depth: 0.35 + hash(i * 9.7) * 0.3,
+      irregularity: 0.16,
+      phase: i,
+    });
   }
   terrain.shellScars = scars;
   terrain.banks = buildTrenchBanks(map);
@@ -194,7 +212,8 @@ const beershebaField = onceWork(function* () {
       for (let dx = 0; dx <= 8; dx += 2) nav.push({ x: p.x - dx, z: at }, { x: p.x + dx, z: at - 8 });
     }
   for (const p of s.posts) for (const dx of [0, -2, -4, -7]) nav.push({ x: p.x + dx, z: p.z });
-  for (const w of s.wells) for (let i = 0; i < 8; i++) nav.push({ x: w.x + Math.cos((i * Math.PI) / 4) * 3, z: w.z + Math.sin((i * Math.PI) / 4) * 3 });
+  for (const w of s.wells)
+    for (let i = 0; i < 8; i++) nav.push({ x: w.x + Math.cos((i * Math.PI) / 4) * 3, z: w.z + Math.sin((i * Math.PI) / 4) * 3 });
   // Nothing hangs over a scar.
   for (const b of boxes) if (b.kind === "sandbag") b.baseY = Math.min(b.baseY!, groundHeight(b.x, b.z, map) - 0.05);
   return map;

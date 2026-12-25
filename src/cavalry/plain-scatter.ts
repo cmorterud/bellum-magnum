@@ -19,12 +19,39 @@ function kinds(): Builder["mesh"][] {
   for (let i = 0; i < 13; i++) {
     const a = i * 2.4,
       out = 0.08 + (i / 13) * 0.42;
-    bush.frustum([Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05], lean(a, 0.35 + out * 2.2), 0.014, 0.004, 0.36 + (i % 3) * 0.07, 3, "#6a5a40", false);
-    bush.blob(Math.cos(a) * out, 0.31 - out * 0.34 + (i % 3) * 0.05, Math.sin(a) * out, 0.17 + (i % 4) * 0.02, 0.1, 0.16, ["#7a7350", "#8a7f58", "#6c6646"][i % 3], i);
+    bush.frustum(
+      [Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05],
+      lean(a, 0.35 + out * 2.2),
+      0.014,
+      0.004,
+      0.36 + (i % 3) * 0.07,
+      3,
+      "#6a5a40",
+      false,
+    );
+    bush.blob(
+      Math.cos(a) * out,
+      0.31 - out * 0.34 + (i % 3) * 0.05,
+      Math.sin(a) * out,
+      0.17 + (i % 4) * 0.02,
+      0.1,
+      0.16,
+      ["#7a7350", "#8a7f58", "#6c6646"][i % 3],
+      i,
+    );
   }
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4;
-    tuft.frustum([Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07], lean(a, 0.45), 0.018, 0.002, 0.22 + (i % 3) * 0.07, 3, i % 2 ? "#b79f63" : "#a08a52", false);
+    tuft.frustum(
+      [Math.cos(a) * 0.07, 0, Math.sin(a) * 0.07],
+      lean(a, 0.45),
+      0.018,
+      0.002,
+      0.22 + (i % 3) * 0.07,
+      3,
+      i % 2 ? "#b79f63" : "#a08a52",
+      false,
+    );
   }
   stone.blob(0, 0.05, 0, 0.42, 0.26, 0.34, "#b39c76", 2);
   stone.blob(0.3, 0.02, 0.16, 0.2, 0.13, 0.17, "#a08a66", 5);

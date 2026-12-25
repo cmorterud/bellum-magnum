@@ -87,7 +87,16 @@ function dome(b: Builder, x: number, y: number, z: number, r: number, h: number,
   for (let i = 0; i < rings; i++) {
     const a = (i / rings) * (Math.PI / 2),
       c = ((i + 1) / rings) * (Math.PI / 2);
-    b.frustum([x, y + Math.sin(a) * h, z], [0, 1, 0], Math.cos(a) * r, Math.max(0, Math.cos(c) * r), (Math.sin(c) - Math.sin(a)) * h, 18, hex, false);
+    b.frustum(
+      [x, y + Math.sin(a) * h, z],
+      [0, 1, 0],
+      Math.cos(a) * r,
+      Math.max(0, Math.cos(c) * r),
+      (Math.sin(c) - Math.sin(a)) * h,
+      18,
+      hex,
+      false,
+    );
   }
   b.frustum([x, y + h - 0.05, z], [0, 1, 0], 0.09, 0.02, 1.1, 6, "#8f7a45");
 }
@@ -144,7 +153,11 @@ function palm(b: Builder, x: number, y: number, z: number, h: number, seed: numb
       [cx, cy - 4, cz],
       [cx, cy + 9, cz],
     ] as [number, number, number][]) {
-      b.face([at(0.1, 0.1, -0.08), at(0.1, 0.1, 0.08), at(long * 0.55, up + 0.15, 0.36), at(long * 0.55, up + 0.15, -0.36)], tint(green), c);
+      b.face(
+        [at(0.1, 0.1, -0.08), at(0.1, 0.1, 0.08), at(long * 0.55, up + 0.15, 0.36), at(long * 0.55, up + 0.15, -0.36)],
+        tint(green),
+        c,
+      );
       b.face([at(long * 0.55, up + 0.15, -0.36), at(long * 0.55, up + 0.15, 0.36), at(long, up - 1.05, 0)], tint(green), c);
     }
   }

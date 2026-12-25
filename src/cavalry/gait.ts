@@ -26,10 +26,58 @@ interface Gait {
   nod: number;
 }
 export const gaits: Record<Exclude<Pace, "stand">, Gait> = {
-  walk: { stride: 1.75, duty: 0.62, falls: [0, 0.5, 0.25, 0.75], lift: 0.13, bob: 0.018, bobs: 2, high: 0.2, rock: 0.012, rears: 0.1, neck: 0.06, nod: 0.07 },
-  trot: { stride: 2.7, duty: 0.4, falls: [0, 0.5, 0.5, 0], lift: 0.24, bob: 0.05, bobs: 2, high: 0.45, rock: 0.01, rears: 0, neck: 0.02, nod: 0.02 },
-  canter: { stride: 3.7, duty: 0.32, falls: [0, 0.3, 0.32, 0.62], lift: 0.32, bob: 0.08, bobs: 1, high: 0.98, rock: 0.075, rears: 0.1, neck: 0.16, nod: 0.1 },
-  gallop: { stride: 5.3, duty: 0.215, falls: [0, 0.12, 0.4, 0.54], lift: 0.42, bob: 0.095, bobs: 1, high: 0.88, rock: 0.1, rears: 0.08, neck: 0.4, nod: 0.15 },
+  walk: {
+    stride: 1.75,
+    duty: 0.62,
+    falls: [0, 0.5, 0.25, 0.75],
+    lift: 0.13,
+    bob: 0.018,
+    bobs: 2,
+    high: 0.2,
+    rock: 0.012,
+    rears: 0.1,
+    neck: 0.06,
+    nod: 0.07,
+  },
+  trot: {
+    stride: 2.7,
+    duty: 0.4,
+    falls: [0, 0.5, 0.5, 0],
+    lift: 0.24,
+    bob: 0.05,
+    bobs: 2,
+    high: 0.45,
+    rock: 0.01,
+    rears: 0,
+    neck: 0.02,
+    nod: 0.02,
+  },
+  canter: {
+    stride: 3.7,
+    duty: 0.32,
+    falls: [0, 0.3, 0.32, 0.62],
+    lift: 0.32,
+    bob: 0.08,
+    bobs: 1,
+    high: 0.98,
+    rock: 0.075,
+    rears: 0.1,
+    neck: 0.16,
+    nod: 0.1,
+  },
+  gallop: {
+    stride: 5.3,
+    duty: 0.215,
+    falls: [0, 0.12, 0.4, 0.54],
+    lift: 0.42,
+    bob: 0.095,
+    bobs: 1,
+    high: 0.88,
+    rock: 0.1,
+    rears: 0.08,
+    neck: 0.4,
+    nod: 0.15,
+  },
 };
 const tau = Math.PI * 2;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -44,11 +92,25 @@ const frac = (v: number) => v - Math.floor(v);
 // ---- The horse at rest --------------------------------------------------------
 
 export const horseBones = [
-  "body", "neck", "head", "tail", "brush",
-  "lhThigh", "lhGaskin", "lhCannon", "lhHoof",
-  "rhThigh", "rhGaskin", "rhCannon", "rhHoof",
-  "lfArm", "lfCannon", "lfHoof",
-  "rfArm", "rfCannon", "rfHoof",
+  "body",
+  "neck",
+  "head",
+  "tail",
+  "brush",
+  "lhThigh",
+  "lhGaskin",
+  "lhCannon",
+  "lhHoof",
+  "rhThigh",
+  "rhGaskin",
+  "rhCannon",
+  "rhHoof",
+  "lfArm",
+  "lfCannon",
+  "lfHoof",
+  "rfArm",
+  "rfCannon",
+  "rfHoof",
 ] as const;
 export type HorseBone = (typeof horseBones)[number];
 export const horseBone = (name: HorseBone) => horseBones.indexOf(name);
@@ -156,7 +218,12 @@ export function footfall(gait: Gait, leg: number, phase: number): Step {
     middle = rest.z + (hind ? -0.12 : -0.06) * Math.min(1, gait.stride / 3.7);
   if (u < gait.duty) {
     const t = u / gait.duty;
-    return { y: rest.y - 0.035 * Math.sin(Math.PI * t), z: middle + sweep * (t - 0.5), flick: ease((t - 0.7) / 0.3) * 0.5, tip: mix(-0.22, 0.5, t) };
+    return {
+      y: rest.y - 0.035 * Math.sin(Math.PI * t),
+      z: middle + sweep * (t - 0.5),
+      flick: ease((t - 0.7) / 0.3) * 0.5,
+      tip: mix(-0.22, 0.5, t),
+    };
   }
   const v = (u - gait.duty) / (1 - gait.duty),
     // It trails a little as it leaves the ground and reaches out before it comes back to meet it.
@@ -245,7 +312,12 @@ export function fallPose(t: number): Rigid[] {
       tip: 0,
     });
   const hind = (k: number): Step =>
-    from({ y: J.hindFetlock[1] + 0.12 * kick * k, z: J.hindFetlock[2] + 0.35 * knees - (0.3 - 0.2 * k) * rest, flick: 0.5, tip: 0.5 - 0.3 * rest });
+    from({
+      y: J.hindFetlock[1] + 0.12 * kick * k,
+      z: J.hindFetlock[2] + 0.35 * knees - (0.3 - 0.2 * k) * rest,
+      flick: 0.5,
+      tip: 0.5 - 0.3 * rest,
+    });
   return pose(body, 0.45 * knees - 0.15 * rest, -0.4 * knees + 0.25 * rest, -0.35 * over + 0.2 * rest, { up: 0.4 - 0.3 * rest, sway: 0 }, [
     hind(1),
     hind(-0.6),
@@ -354,7 +426,12 @@ export function riderPose(clip: RiderClip, t: number): Rigid[] {
       const hilt: Arm = { fore: 0.35, out: -0.5, bend: 1.3, wrist: -1.4, twist: 0.6 },
         high: Arm = { fore: 2.5, out: 0.25, bend: 0.25, wrist: 0.35, twist: 0 };
       const from: Arm = { fore: 0.1, out: 0.1, bend: 1.2, wrist: -1.2, twist: 0 };
-      const arm = t < 0.3 ? between(from, hilt, ease(t / 0.3)) : t < 0.62 ? between(hilt, high, ease((t - 0.3) / 0.32)) : between(high, carry, ease((t - 0.72) / 0.28));
+      const arm =
+        t < 0.3
+          ? between(from, hilt, ease(t / 0.3))
+          : t < 0.62
+            ? between(hilt, high, ease((t - 0.3) / 0.32))
+            : between(high, carry, ease((t - 0.72) / 0.28));
       return sit({ ...ride(0.04, 0, arm, 0.1, 0), turn: -0.25 * swell(t, 0, 0.25, 0.35, 0.6) });
     }
     case "cutRight":
@@ -363,7 +440,12 @@ export function riderPose(clip: RiderClip, t: number): Rigid[] {
       const left = clip === "cutLeft",
         high: Arm = { fore: 2.35, out: left ? 0.7 : 0.35, bend: 1.1, wrist: 0.7, twist: 0 },
         low: Arm = { fore: left ? 0.75 : -0.35, out: left ? -0.75 : 0.65, bend: 0.12, wrist: 0.1, twist: left ? 0.5 : -0.3 };
-      const arm = t < 0.28 ? between(carry, high, ease(t / 0.28)) : t < 0.55 ? between(high, low, ((t - 0.28) / 0.27) ** 1.4) : between(low, carry, ease((t - 0.6) / 0.4));
+      const arm =
+        t < 0.28
+          ? between(carry, high, ease(t / 0.28))
+          : t < 0.55
+            ? between(high, low, ((t - 0.28) / 0.27) ** 1.4)
+            : between(low, carry, ease((t - 0.6) / 0.4));
       const swing = swell(t, 0.2, 0.42, 0.6, 0.95);
       return sit({ ...ride(0.4, 0.06, arm, 0.85, 0), lean: 0.4 + 0.22 * swing, turn: (left ? -0.75 : 0.55) * swing });
     }
@@ -371,10 +453,20 @@ export function riderPose(clip: RiderClip, t: number): Rigid[] {
       // Over the horse's shoulder and on to the ground, where he stays.
       const go = ease(t / 0.75),
         down = Math.min(1, t / 0.8),
-        spin = chain(shift(-0.7 * go, -1.42 * down ** 2 + 0.35 * Math.sin(Math.PI * down), -1.9 * go), about([0, 1.75, 0], chain(pitched(-Math.PI * 0.54 * go), rolled(0.5 * go))));
-      return sit({ ...ride(0.2 + 0.25 * Math.sin(Math.PI * down), 0, { fore: 1.6 * go, out: 0.8 * go, bend: 0.4, wrist: 0.5, twist: 0 }, 0.4 * (1 - go), 0), rein: 1.4 * go }).map((m) =>
-        chain(spin, m),
-      );
+        spin = chain(
+          shift(-0.7 * go, -1.42 * down ** 2 + 0.35 * Math.sin(Math.PI * down), -1.9 * go),
+          about([0, 1.75, 0], chain(pitched(-Math.PI * 0.54 * go), rolled(0.5 * go))),
+        );
+      return sit({
+        ...ride(
+          0.2 + 0.25 * Math.sin(Math.PI * down),
+          0,
+          { fore: 1.6 * go, out: 0.8 * go, bend: 0.4, wrist: 0.5, twist: 0 },
+          0.4 * (1 - go),
+          0,
+        ),
+        rein: 1.4 * go,
+      }).map((m) => chain(spin, m));
     }
   }
 }
@@ -384,8 +476,30 @@ export function riderPose(clip: RiderClip, t: number): Rigid[] {
 /** Rows a clip takes; a clip that goes round comes back to its first after its last. */
 export const clipRows = { stand: 96, walk: 48, trot: 48, canter: 48, gallop: 48, jump: 24, fall: 40, drink: 48 } as const;
 export type HorseClip = keyof typeof clipRows;
-export const riderRows = { easy: 24, post: 24, carry: 24, point: 24, low: 24, draw: 48, cutRight: 24, cutLeft: 24, thrown: 40 } as const satisfies Record<RiderClip, number>;
-const round = new Set<HorseClip | RiderClip>(["stand", "walk", "trot", "canter", "gallop", "drink", "easy", "post", "carry", "point", "low"]);
+export const riderRows = {
+  easy: 24,
+  post: 24,
+  carry: 24,
+  point: 24,
+  low: 24,
+  draw: 48,
+  cutRight: 24,
+  cutLeft: 24,
+  thrown: 40,
+} as const satisfies Record<RiderClip, number>;
+const round = new Set<HorseClip | RiderClip>([
+  "stand",
+  "walk",
+  "trot",
+  "canter",
+  "gallop",
+  "drink",
+  "easy",
+  "post",
+  "carry",
+  "point",
+  "low",
+]);
 
 const starts = <K extends string>(rows: Record<K, number>, from: number) => {
   const out = {} as Record<K, number>;
@@ -423,7 +537,11 @@ export function poseTable(): Float32Array {
   const fill = (row: number, bones: Rigid[]) => {
     for (let i = 0; i < tableBones; i++) out.set(bones[i] ?? still, row * width + i * 12);
   };
-  const lay = <K extends HorseClip | RiderClip>(rows: Record<K, number>, from: Record<K, number>, make: (clip: K, t: number) => Rigid[]) => {
+  const lay = <K extends HorseClip | RiderClip>(
+    rows: Record<K, number>,
+    from: Record<K, number>,
+    make: (clip: K, t: number) => Rigid[],
+  ) => {
     for (const clip of Object.keys(rows) as K[])
       for (let i = 0; i < rows[clip]; i++) fill(from[clip] + i, make(clip, i / (round.has(clip) ? rows[clip] : rows[clip] - 1)));
   };

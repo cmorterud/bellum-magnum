@@ -22,6 +22,7 @@ export type HintSituation =
     }
   | { kind: "tank"; artillery?: boolean }
   | { kind: "gun" }
+  | { kind: "horse" }
   | { kind: "fieldGun" }
   | { kind: "mortar" };
 
@@ -39,6 +40,16 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
       special(`${aims} MAIN GUN`),
       special(`${key("interact")} GET OUT`),
       s.artillery ? special(`${key("tactical")} CALL ARTILLERY`) : plain(`${key("tactical")} MAP`),
+    ];
+  if (s.kind === "horse")
+    return [
+      special(`${key("forward")}/${key("backward")} FASTER / SLOWER`),
+      special(`${lookName()} STEER`),
+      special(`${fires} SABRE`),
+      special(`${key("mantle")} JUMP`),
+      special(`${key("sprint")} SPRINT`),
+      special(`${key("crouch")} LIE LOW`),
+      plain(`${pauseName()} ALL KEYS`),
     ];
   if (s.kind === "mortar")
     return [

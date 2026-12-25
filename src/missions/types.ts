@@ -24,6 +24,8 @@ export interface MissionPlan {
   needs?: number;
   /** Men of the players' side the script brings on beside them. */
   friends?: number;
+  /** What the opening flight names on its way, where the jobs open only later. */
+  stops?: { x: number; y: number; z: number; label: string; note: string }[];
   /** Enemy soldiers it can have on the field at once. */
   crew: number;
   /** Everyone carries wire cutters, whatever his kit. */
@@ -197,14 +199,26 @@ export interface Sentry {
   signAt: number;
   sureAt?: number;
 }
-export type CrewRole = { kind: "post"; at: Post; gun?: number; low?: number } | { kind: "storm"; goal: V3 } | { kind: "hunt" } | { kind: "flak" } | { kind: "pull"; goal: V3 } | Sentry;
+export type CrewRole =
+  | { kind: "post"; at: Post; gun?: number; low?: number; runs?: true }
+  | { kind: "storm"; goal: V3 }
+  | { kind: "run"; goal: V3 }
+  | { kind: "hunt" }
+  | { kind: "flak" }
+  | { kind: "pull"; goal: V3 }
+  | Sentry;
 
 export type MissionEvent =
   | { type: "mission"; phase: "goal"; goal: string; label: string; actor: number }
   | { type: "mission"; phase: "caught" | "lost"; goal: string; label: string }
   | { type: "mission"; phase: "stage"; stage: string }
   | { type: "mission"; phase: "scout" | "downedScout" }
-  | { type: "mission"; phase: "burst"; kind: "archie" | "hit" | "bomb" | "wagon" | "crash" | "balloon" | "plane" | "shell" | "shrapnel" | "well"; at: V3 }
+  | {
+      type: "mission";
+      phase: "burst";
+      kind: "archie" | "hit" | "bomb" | "wagon" | "crash" | "balloon" | "plane" | "shell" | "shrapnel" | "well";
+      at: V3;
+    }
   | { type: "mission"; phase: "air"; news: "scouts" | "ace" | "aceDown" | "leak" | "plugged" | "lost" | "seats" | "back"; count?: number }
   | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }
   | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "leap"; actor: number; at: V3 }

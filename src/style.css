@@ -2029,6 +2029,11 @@ b.behind, span.behind { color: #e0907e; }
 .mission-clock.urgent { background: #e38e77; }
 .mission-leaks { color: #eaa18e; }
 .on-mission #blue, .on-mission #red, .on-mission #minimap .minimap-flag { display: none; }
+/* On horseback there is no rifle to aim, and out on the plain nothing on the map. */
+.riding #reticle, .riding #spread-ring, .off-map #minimap { display: none; }
+.mission-numbers { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 12px 0 0; }
+.mission-numbers dt { font-size: 12px; opacity: 0.75; }
+.mission-numbers dd { margin: 0; font-size: 20px; font-weight: 700; }
 .mission-stars { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 12px; }
 .mission-stars > span { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; padding: 6px 12px; border: 1px solid #ede5c840; opacity: 0.75; }
 .mission-stars b { grid-row: span 2; font-size: 26px; line-height: 1; }

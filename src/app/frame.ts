@@ -619,6 +619,7 @@ function runFrame(now: number) {
     ironView.draw(game, !paused, audio);
     sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     musterView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
+    if (audio && !paused) renderer.chargeView?.hear(audio, game.localPlayer);
     updateSoundCues(now);
     introOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.

@@ -708,7 +708,7 @@ export class BattlefieldFeedback {
     for (const p of g.players) {
       const old = this.feet.get(p.id);
       const travel = old ? Math.hypot(p.x - old.x, p.z - old.z) : 0;
-      const grounded = p.hp > 0 && !p.hop && !p.fall && !p.mantle && !p.aloft;
+      const grounded = p.hp > 0 && !p.hop && !p.fall && !p.mantle && !p.aloft && !p.horse && p.thrown === undefined;
       let stride = old?.stride ?? (p.id % 5) * 0.12;
       if (!grounded || travel > 0.7 || !audible.has(p.id)) stride = 0;
       else if (travel > 0.002) {
