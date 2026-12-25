@@ -19,8 +19,11 @@ it("is Ypres's ground after dark, with a raiding party each side", () => {
   expect(resolveTeamSize(nightRaidMap)).toBe(50);
   expect(resolveTeamSize(trenchMap)).toBe(50);
   // The same trenches, wire, flags and spawns: knowing the day map is knowing this one.
-  for (const key of ["terrain", "sectors", "spawn", "playArea", "boundary", "boxes", "width", "depth"] as const)
+  for (const key of ["sectors", "spawn", "playArea", "boundary", "width", "depth"] as const)
     expect(nightRaidMap[key], key).toBe(trenchMap[key]);
+  // A dugout and a side trench are dug into it, and nothing else is moved.
+  expect(nightRaidMap.boxes.slice(0, trenchMap.boxes.length)).toEqual(trenchMap.boxes);
+  expect(nightRaidMap.terrain!.heights.filter((h, i) => h !== trenchMap.terrain!.heights[i]).length).toBe(36 + 6 + 12);
   // Its German wire has no gaps left in it but the patrol's gate.
   expect(nightRaidMap.wireBelts!.slice(0, trenchMap.wireBelts!.length)).toEqual(trenchMap.wireBelts);
   expect(trenchGround(nightRaidMap)).toBe(true);
@@ -58,11 +61,12 @@ it("burns lamps at the braziers, lanterns and flags, and nowhere by day", () => 
   expect(kinds("lantern").length).toBeGreaterThanOrEqual(8);
   // A budget the renderer can light without shadows on a modest machine
   // (seven flags since Ypres uses its whole depth, 2026-12-08).
-  expect(lamps.length).toBeLessThanOrEqual(44);
+  expect(lamps.length - kinds("electric").length).toBeLessThanOrEqual(44);
+  // (Of the electric bulbs only the nearest few throw light: src/render/raid-kit.ts.)
   for (const lamp of lamps) {
     expect(lamp.radius).toBe(nightRules.radius[lamp.kind]);
-    // Only an open fire gives away whoever stands in its light.
-    expect(lamp.reveals).toBe(lamp.kind === "brazier");
+    // Only an open fire or an electric bulb gives away whoever stands in its light.
+    expect(lamp.reveals).toBe(lamp.kind === "brazier" || lamp.kind === "electric");
     expect(lamp.y).toBeGreaterThan(groundHeight(lamp.x, lamp.z, nightRaidMap));
     expect(lamp.y).toBeLessThan(groundHeight(lamp.x, lamp.z, nightRaidMap) + 2.2);
   }
@@ -181,7 +185,7 @@ it("shows the ground around a burst for a moment, and only at night", () => {
   expect(burstRadius(grenadeExplosionProfile.radius)).toBe(28);
   expect(lightAt(g, { x: 14, z: 12 })).toBeGreaterThan(0.8);
   expect(sightLimit(g, { x: 14, z: 12 })).toBeGreaterThan(70);
-  expect(lightAt(g, { x: 4 + 37, z: 12 })).toBe(0);
+  expect(lightAt(g, { x: 4 + 37, z: 3 })).toBe(0);
   // The flash fades and is gone in under half a second.
   g.tick += 6;
   const fading = lightAt(g, { x: 14, z: 12 });

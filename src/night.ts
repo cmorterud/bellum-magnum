@@ -19,9 +19,17 @@ export interface Burst extends Vec {
 }
 // Enough of a match to ask about light: its map and, when it has them, its
 // flares and recent bursts.
-export type NightScene = { map: MapDefinition; tick?: number; lampsOut?: readonly number[]; flares?: FlareState; bursts?: Burst[] };
+export type NightScene = {
+  map: MapDefinition;
+  tick?: number;
+  lampsOut?: readonly number[];
+  flares?: FlareState;
+  bursts?: Burst[];
+  // A mission's own numbers: the tick the electric light went out, and where the searchlight points.
+  mission?: { tally: Record<string, number> };
+};
 
-export type LampKind = "brazier" | "lantern" | "flag";
+export type LampKind = "brazier" | "lantern" | "flag" | "electric";
 // `reveals` is whether a soldier in this lamp's light can be seen from afar.
 export interface Lamp extends Vec {
   y: number;
@@ -31,10 +39,16 @@ export interface Lamp extends Vec {
 }
 export const nightRules = {
   // How far each kind of lamp throws useful light, in meters.
-  radius: { brazier: 7, lantern: 3.5, flag: 3 } as Record<LampKind, number>,
+  radius: { brazier: 7, lantern: 3.5, flag: 3, electric: 5.5 } as Record<LampKind, number>,
   // An open fire lights whoever stands by it. Lanterns and flag lamps are
   // shaded: enough to steer by, too little to be shot by from the far trench.
-  reveals: { brazier: true, lantern: false, flag: false } as Record<LampKind, boolean>,
+  reveals: { brazier: true, lantern: false, flag: false, electric: true } as Record<LampKind, boolean>,
+  // A bulb is weaker than an open fire.
+  bulb: 0.35,
+  // The pool the searchlight throws, and how far it is full.
+  beam: { radius: 5, full: 3.5 },
+  // With the electric light gone, eyes used to it make out this share of what they did.
+  blackout: 0.55,
   // A fully lit soldier is seen from this far, which is past any rifle fight here.
   litSight: 90,
   // A burst lights the ground around it for this long: a glimpse, not a view.
@@ -69,11 +83,22 @@ export function nightLamps(map: MapDefinition): Lamp[] {
       ...props.embers.map((e) => lamp(e.x, groundHeight(e.x, e.z, map) + 0.35, e.z, "brazier")),
       ...props.lanterns.map((l) => lamp(l.x, l.y, l.z, "lantern")),
       ...dugouts(map).map((d) => lamp(d.x - d.rear * 0.16, d.floor + 1.55, d.z + 0.8, "lantern")),
+      ...(map.power?.lamps ?? []).map((l) => lamp(l.x, l.y, l.z, "electric")),
       ...map.sectors.map((s) => lamp(s.x, groundHeight(s.x, s.z, map) + 1.5, s.z, "flag")),
     ];
     lampCache.set(key, lamps);
   }
   return lamps;
+}
+
+/** Whether the generator has been stopped. */
+export const blackedOut = (scene: Pick<NightScene, "mission">) => scene.mission?.tally.dark !== undefined;
+/** How brightly the searchlight falls on a point, 0 to 1. */
+export function searchlightOn(scene: Pick<NightScene, "mission">, p: Vec): number {
+  const at = scene.mission?.tally;
+  if (at?.beamX === undefined) return 0;
+  const { radius, full } = nightRules.beam;
+  return Math.max(0, Math.min(1, (radius - Math.hypot(p.x - at.beamX, p.z - at.beamZ)) / (radius - full)));
 }
 
 // How brightly a point is lit for anyone watching from a distance, from 0
@@ -89,12 +114,13 @@ export function lightAt(scene: NightScene, p: Vec): number {
     if (age >= 0 && age < nightRules.burstTicks && d < burst.radius)
       light = Math.max(light, (1 - age / nightRules.burstTicks) * (1 - (d / burst.radius) ** 2));
   }
+  const dark = blackedOut(scene);
   for (const lamp of nightLamps(map)) {
-    if (!lamp.reveals) continue;
+    if (!lamp.reveals || (dark && lamp.kind === "electric")) continue;
     const d = Math.hypot(p.x - lamp.x, p.z - lamp.z);
-    if (d < lamp.radius) light = Math.max(light, 1 - (d / lamp.radius) ** 2);
+    if (d < lamp.radius) light = Math.max(light, (1 - (d / lamp.radius) ** 2) * (lamp.kind === "electric" ? nightRules.bulb : 1));
   }
-  return light;
+  return Math.max(light, searchlightOn(scene, p));
 }
 
 // The farthest a soldier standing at `target` can be seen from. No limit by
@@ -104,7 +130,8 @@ export function sightLimit(scene: NightScene, target: Vec & { lastShotAt?: numbe
   const { map } = scene;
   if (map.fort) return fortSight(map, scene.lampsOut, target, scene.tick ?? 0);
   if (!map.night) return Math.min(fogSight(map, scene.tick ?? 0, target.lastShotAt), cloudSight(map, scene.tick ?? 0, target));
-  const lit = map.night.sight + (nightRules.litSight - map.night.sight) * lightAt(scene, target);
+  const sight = map.night.sight * (blackedOut(scene) ? nightRules.blackout : 1);
+  const lit = sight + (nightRules.litSight - sight) * lightAt(scene, target);
   const fired = target.lastShotAt !== undefined && (scene.tick ?? 0) - target.lastShotAt < nightRules.muzzleTicks;
   return fired ? Math.max(lit, nightRules.muzzleSight) : lit;
 }

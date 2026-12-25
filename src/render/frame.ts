@@ -47,7 +47,7 @@ import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { drawRollingStock } from "./rolling-stock";
-import { fortKit, rideKit } from "./map-models";
+import { fortKit, rideKit, raidKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
 import { angleDelta } from "../awareness";
@@ -239,6 +239,7 @@ export function draw(
   drawSetPieces(self, g, alpha);
   drawRollingStock(self, g, alpha, dt);
   if (self.map.slides) rideKit().drawTimberSlides(self, g, alpha);
+  if (self.map.power) raidKit().drawRaid(self, g);
   battlePerformance.end("batteries", batteryStart);
   if (g.tanks?.list.length || self.tankView) self.tanks().draw(g, alpha, self.timeAlpha(alpha));
   if (g.sidecars?.list.length || self.sidecarView)
@@ -293,7 +294,11 @@ export function draw(
       continue;
     }
     // Training reserves inactive actors for other stations, and a wave's men wait to come up (src/hold-line.ts).
-    if (p.away || (mapTraits(g.map).practice && p.id !== self.localPlayerId && p.hp <= 0 && p.deaths === 0)) {
+    if (
+      p.away ||
+      g.mission?.asleep?.includes(p.id) ||
+      (mapTraits(g.map).practice && p.id !== self.localPlayerId && p.hp <= 0 && p.deaths === 0)
+    ) {
       self.people[p.id].setLocalScale(pc.Vec3.ZERO);
       continue;
     }

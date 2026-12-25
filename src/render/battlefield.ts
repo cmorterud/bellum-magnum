@@ -39,7 +39,7 @@ import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
-import { cavalryKit, flightKit, fortKit, rideKit } from "./map-models";
+import { cavalryKit, flightKit, fortKit, rideKit, raidKit } from "./map-models";
 import { yardKit } from "./yard-kits";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
@@ -116,7 +116,8 @@ export function* buildMapSteps(self: Renderer): Work {
       else self.fortStone(obstacle, b.w, b.h, b.d, b.walkable ? "#939081" : "#858073");
     } else if (map.zeppelin) self.zeppelinSurface(obstacle, b);
     // The colliders of a derelict tank, a siege gun, a fort's gate and a timber slide: each is drawn in its place.
-    if (/^(derelict|siege-gun|souville-gate|sawmill-slide)-/.test(b.id ?? "")) obstacle.render!.enabled = false;
+    if (/^(derelict|siege-gun|souville-gate|sawmill-slide|raid-(bunk|table|generator))-?/.test(b.id ?? ""))
+      obstacle.render!.enabled = false;
     // A laid-out yard's mesh draws its own wagons, stores and walls (src/render/yard-kits.ts).
     const yardDrawn = !!yard?.drawsBox?.(b);
     if (yardDrawn) obstacle.render!.enabled = false;
@@ -216,6 +217,10 @@ export function* buildMapSteps(self: Renderer): Work {
   }
   buildRollingStock(self, yard?.rolls?.());
   if (self.map.slides) yield* rideKit().buildTimberSlides(self);
+  if (map.power) {
+    raidKit().buildRaid(self);
+    yield "raid";
+  }
   if (mapTraits(map).country) {
     buildFieldDressing(self);
     yield "field dressing";

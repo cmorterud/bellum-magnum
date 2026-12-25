@@ -107,10 +107,13 @@ export function missionRaider(route: Vec[]) {
       c.interact = true;
       return c;
     }
+    // The last few metres to a job are his own to find.
+    const by = g.mission!.goals.find((q) => q.open && !q.done && !q.place && dist(q, p) < 4 && Math.abs(q.y - p.y) < 1.2);
     // Found out: no more creeping.
     if (g.mission!.tally.alarm !== undefined) {
       while (next < route.length && dist(p, route[next]) < 1.8) next++;
-      if (next < route.length) moveTo(g, p, st, c, route[next], `way${next}`, 0.5);
+      if (by) moveTo(g, p, st, c, by, by.id, 0.5);
+      else if (next < route.length) moveTo(g, p, st, c, route[next], `way${next}`, 0.5);
       c.crouch = false;
       return c;
     }
@@ -141,7 +144,8 @@ export function missionRaider(route: Vec[]) {
       return c;
     }
     while (next < route.length && dist(p, route[next]) < 1.2) next++;
-    if (next < route.length) moveTo(g, p, st, c, route[next], `way${next}`, 0.5);
+    if (by) moveTo(g, p, st, c, by, by.id, 0.5);
+    else if (next < route.length) moveTo(g, p, st, c, route[next], `way${next}`, 0.5);
     c.sprint = false;
     return c;
   };
