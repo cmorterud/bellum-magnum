@@ -1,5 +1,6 @@
 // Every battlefield's scene (map-scene.ts), by id. The compiler asks for a new one here.
 import type { MapId } from "./cards";
+import { beershebaScene } from "./beersheba/scene";
 import { flandersSkyScene } from "./flanders-sky/scene";
 import { fortVauxScene } from "./fort-vaux/scene";
 import { gallipoliScene } from "./gallipoli/scene";
@@ -28,6 +29,7 @@ export const mapScenes: Record<MapId, MapScene> = {
   gallipoli: gallipoliScene,
   sawmill: sawmillScene,
   railhead: railheadScene,
+  beersheba: beershebaScene,
   "flanders-sky": flandersSkyScene,
   "st-eloi": stEloiScene,
   "test-yard": testYardScene,

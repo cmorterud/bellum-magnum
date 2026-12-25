@@ -1,0 +1,638 @@
+// The cavalry charge: one to four players ride in the front line of a hundred
+// horses over a kilometre of open plain, over the first trench, and then deal
+// with the machine guns and the charges in the wells behind it. Where it is
+// ridden is one ChargeSetting (src/cavalry/setting.ts); everything here holds
+// for any of them. How a horse goes is src/cavalry/horse.ts, where the riders
+// nobody steers have got to is src/cavalry/course.ts.
+import { idle, type Command } from "../command";
+import {
+  gunTimes,
+  isPlayerPlace,
+  legAt,
+  lineAt,
+  playerPlace,
+  riderAt,
+  riderCount,
+  secondsTo,
+  shellsBetween,
+  type ShellFall,
+} from "../cavalry/course";
+import { bladeReaches, horseRules, newHorse, plainHeight, rideGround, rideStep, type Horse } from "../cavalry/horse";
+import { beersheba, trenchAt, type ChargeSetting } from "../cavalry/setting";
+import { wrapAngle, type V3 } from "../engine/vec";
+import { groundHeight } from "../map";
+import { nestOwner } from "../map-armoury";
+import { pathfind } from "../navigation";
+import type { Soldier } from "../sim-types";
+import type { Game } from "../simulation";
+import { bringOn, enemies, isPlayer, onDifficulty, placeAt, players, standing } from "./crew";
+import { finish, hearten, open, recover } from "./flow";
+import type { CrewRole, LooseHorse, MissionGoal, MissionPlan, MissionScript, MissionState, Post, RidersState } from "./types";
+
+export const chargeRules = {
+  // Machine guns manned, men in each trench, and mates beside each gunner.
+  guns: { recruit: 2, regular: 3, veteran: 4 },
+  first: { recruit: 11, regular: 13, veteran: 14 },
+  second: { recruit: 4, regular: 5, veteran: 6 },
+  mates: 2,
+  // The enemy opens fire at this range, and one man in so many has a player in his sights.
+  range: 420,
+  atPlayers: { recruit: 0.1, regular: 0.14, veteran: 0.19 },
+  // How wide he shoots at a galloping horse, radians.
+  wide: { recruit: 0.024, regular: 0.018, veteran: 0.014 },
+  // The share of the other riders who go down before the first trench.
+  falls: { recruit: 0.24, regular: 0.32, veteran: 0.4 },
+  // How much of a wound the horse takes for his rider, and the little the rider feels.
+  horse: 1.25,
+  rider: 0.22,
+  // Our own shells: they kill this near, and keep heads down this far off, for so many ticks.
+  shell: { kills: 3.2, stuns: 15, ticks: 80, horse: 9 },
+  shrapnel: { reach: 11, horse: 16 },
+  // Thrown clear: ticks he lies there, and how far he slides.
+  thrown: 42,
+  slide: 5,
+  // A loose horse comes from this far, at this pace, and stops this near.
+  comes: { from: 42, speed: 10.5, near: 2.9 },
+  mount: 3.9,
+  // The sabre, and being ridden down.
+  sabre: 130,
+  trample: 90,
+  // Of the riders who reach the trench, one in so many jumps down to clear it.
+  dismount: 4,
+  // Seconds from the last gun to the first well going up, and between wells.
+  fuse: { recruit: 120, regular: 90, veteran: 70 },
+  between: 32,
+  pull: 3 * 30,
+  // Engineers and their guard at each well, and more from the town.
+  guards: { recruit: 1, regular: 2, veteran: 2 },
+  reserve: { recruit: 2, regular: 3, veteran: 4 },
+};
+const R = chargeRules;
+const spread = (g: Game, wide: number) => (g.random() + g.random() - 1) * wide;
+const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+export const chargeSettings: Partial<Record<string, ChargeSetting>> = { beersheba };
+/** The charge a field is laid out for. */
+export const chargeSetting = (map: { id: string }): ChargeSetting => chargeSettings[map.id] ?? beersheba;
+
+/** Seconds since the whistle, less than 0 before it. */
+export const rideSeconds = (r: Pick<RidersState, "from">, tick: number) => (r.from === undefined ? -1 : (tick - r.from) / 30);
+export const fellAt = (r: RidersState, i: number) => (r.fell[i] > 0 ? (r.fell[i] - r.from!) / 30 : undefined);
+
+function plan(s: ChargeSetting): MissionPlan {
+  return {
+    id: "charge",
+    team: "blue",
+    seats: 4,
+    crew: 32,
+    friends: 24,
+    start: [0, 1, 2, 3].map((seat) => ({ ...playerPlace(s, seat), y: 0, yaw: -Math.PI / 2 })),
+    seconds: 14 * 60,
+  };
+}
+
+// ---- The enemy --------------------------------------------------------------
+
+const onGround = (g: Game, x: number, z: number, yaw: number): Post => ({ x, z, y: groundHeight(x, z, g.map), yaw });
+function garrison(g: Game, m: MissionState, s: ChargeSetting) {
+  const guns = onDifficulty(g, R.guns);
+  s.posts.slice(0, guns).forEach((post, i) => {
+    const gun = g.emplacements.get(nestOwner(i)),
+      gunner = bringOn(g, m, onGround(g, post.x - 0.8, post.z, post.yaw), { kind: "post", at: onGround(g, post.x - 0.8, post.z, post.yaw), gun: i });
+    if (gunner && gun) mountGun(gunner, gun);
+    for (let k = 0; k < R.mates; k++) {
+      const at = onGround(g, post.x - 1.6, post.z + (k ? 1.5 : -1.5), post.yaw);
+      bringOn(g, m, at, { kind: "post", at, gun: i });
+    }
+  });
+  s.trenches.slice(0, 2).forEach((t, line) => {
+    const men = onDifficulty(g, line ? R.second : R.first),
+      from = t.pieces[0].from,
+      to = t.pieces.at(-1)!.to;
+    for (let k = 0; k < men; k++) {
+      const z = from + ((k + 0.3 + g.random() * 0.4) / men) * (to - from),
+        at = onGround(g, trenchAt(t, z)! + 0.3, z, Math.PI / 2);
+      bringOn(g, m, at, { kind: "post", at });
+    }
+  });
+}
+function mountGun(p: Soldier, gun: NonNullable<ReturnType<Game["emplacements"]["get"]>>) {
+  gun.operator = p.id;
+  gun.team = p.team;
+  p.mountedGun = gun.owner;
+  p.protectedUntil = 0;
+}
+const manning = (g: Game, m: MissionState, gun: number) =>
+  enemies(g).filter((p) => {
+    const role = m.roles[p.id];
+    return p.hp > 0 && role?.kind === "post" && role.gun === gun;
+  });
+/** Guns that can still fire on the ride: somebody is there and has his head up. */
+function firing(g: Game, m: MissionState) {
+  const men = enemies(g).filter((p) => standing(p) && m.roles[p.id]?.kind === "post"),
+    up = men.filter((p) => (m.roles[p.id] as { low?: number }).low === undefined || (m.roles[p.id] as { low: number }).low < g.tick);
+  return men.length ? (0.35 + (0.65 * up.length) / men.length) * Math.min(1, men.length / 14) : 0;
+}
+
+/** What one of the garrison does while the charge comes on: down while the shells fall, and firing at the horses between them. */
+function shootAtRiders(g: Game, m: MissionState, s: ChargeSetting, p: Soldier, role: Extract<CrewRole, { kind: "post" }>): Command {
+  const r = m.ride!,
+    c: Command = { ...idle(), yaw: p.yaw, pitch: p.pitch },
+    seconds = rideSeconds(r, g.tick);
+  if ((role.low ?? 0) > g.tick) {
+    c.crouch = true;
+    return c;
+  }
+  const watch = Math.floor((g.tick + p.id * 13) / 40),
+    pick = (n: number) => {
+      const v = Math.sin(watch * 12.9898 + p.id * 78.233 + n * 3.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+  const mounted = players(g).filter((q) => standing(q) && flat(q, p) < R.range),
+    near = mounted.some((q) => flat(q, p) < 45);
+  let at: V3 | undefined, way: { x: number; z: number } | undefined;
+  if (mounted.length && pick(1) < onDifficulty(g, R.atPlayers) * (near ? 3 : 1)) {
+    const q = mounted[Math.floor(pick(2) * mounted.length)];
+    at = { x: q.x, y: q.y + 0.5, z: q.z };
+    way = { x: q.vx, z: q.vz };
+  } else
+    for (let k = 0; k < 4 && !at; k++) {
+      const i = Math.floor(pick(3 + k) * r.fell.length);
+      if (r.fell[i] !== 0 || seconds < 0) continue;
+      const q = riderAt(s, i, seconds);
+      if (!q || flat(q, p) > R.range) continue;
+      at = { x: q.x, y: plainHeight(q.x, q.z, g.map) + 1.6 + q.up, z: q.z };
+      way = { x: Math.sin(q.yaw) * q.speed, z: -Math.cos(q.yaw) * q.speed };
+    }
+  if (!at || !way) return c;
+  const gun = p.mountedGun !== undefined,
+    d = flat(at, p),
+    t = d / 288,
+    x = at.x + way.x * t - p.x,
+    z = at.z + way.z * t - p.z,
+    wide = onDifficulty(g, R.wide);
+  c.yaw = Math.atan2(x, -z) + spread(g, wide);
+  c.pitch = Math.atan2(at.y - (p.y + (gun ? 1.05 : 1.6)) + 4.9 * t * t, Math.hypot(x, z)) + spread(g, wide * 0.6);
+  c.aim = true;
+  c.fire = gun ? (g.tick + p.id * 17) % 62 < 34 : (g.tick + p.id * 11) % 58 < 3;
+  c.reload = p.ammo < 1;
+  return c;
+}
+
+// ---- Shells -----------------------------------------------------------------
+
+function shellFalls(g: Game, m: MissionState, s: ChargeSetting, f: ShellFall) {
+  const at = { x: f.x, y: (f.up ? plainHeight(f.x, f.z, g.map) : groundHeight(f.x, f.z, g.map)) + f.up, z: f.z };
+  g.emit({ type: "mission", phase: "burst", kind: f.ours ? "shell" : "shrapnel", at });
+  for (const p of players(g)) {
+    if (!standing(p)) continue;
+    const d = flat(p, at);
+    if (f.ours && d < R.shell.horse) {
+      if (p.horse) p.horse.hp -= 85 * (1 - d / R.shell.horse);
+      else if (d < 5) g.damage(p, 60, -1, null, { kind: "artillery", weapon: "Shell", from: at });
+      if (p.horse) p.horse.hurtAt = g.tick;
+    } else if (!f.ours && d < R.shrapnel.reach && p.horse && !p.horse.tied) {
+      p.horse.hp -= R.shrapnel.horse * onDifficulty(g, { recruit: 0.6, regular: 0.9, veteran: 1.2 }) * (1 - d / R.shrapnel.reach);
+      p.horse.hurtAt = g.tick;
+    }
+  }
+  if (!f.ours) {
+    const r = m.ride!,
+      seconds = rideSeconds(r, g.tick);
+    if (g.random() < 0.5) {
+      const under = r.fell.findIndex((fell, i) => {
+        if (fell !== 0 || isPlayerPlace(s, i)) return false;
+        const q = riderAt(s, i, seconds);
+        return !!q && flat(q, at) < 5;
+      });
+      if (under >= 0) r.fell[under] = g.tick;
+    }
+    return;
+  }
+  for (const p of enemies(g)) {
+    const role = m.roles[p.id],
+      d = flat(p, at);
+    if (p.hp <= 0 || role?.kind !== "post" || d > R.shell.stuns) continue;
+    role.low = Math.max(role.low ?? 0, g.tick + R.shell.ticks * (1.2 - d / R.shell.stuns) * (0.7 + g.random() * 0.6));
+    if (d < R.shell.kills && g.random() < 0.4) g.damage(p, 400, -1, null, { kind: "artillery", weapon: "Shell", from: at });
+  }
+}
+
+// ---- The riders nobody steers -------------------------------------------------
+
+function lines(g: Game, m: MissionState, s: ChargeSetting, seconds: number) {
+  const r = m.ride!,
+    first = s.trenches[0].pieces.reduce((sum, p) => sum + p.x, 0) / s.trenches[0].pieces.length,
+    toGo = lineAt(s, seconds) - first;
+  // The nearer they come the more of them go down.
+  if (toGo < R.range - 20 && toGo > -40) {
+    const share = Math.min(1, 1 - toGo / R.range),
+      whole = onDifficulty(g, R.falls) * riderCount(s) * 1.35 * firing(g, m),
+      gone = R.range / 11.6;
+    if (g.random() < (whole * (0.35 + 1.3 * share)) / gone / 30) {
+      const i = Math.floor(g.random() * r.fell.length);
+      if (r.fell[i] === 0 && !isPlayerPlace(s, i) && riderAt(s, i, seconds)) r.fell[i] = g.tick;
+    }
+  }
+  if (toGo > 12 + s.lines.ahead) return;
+  for (let i = 0; i < r.fell.length; i++) {
+    if (r.fell[i] !== 0 || isPlayerPlace(s, i)) continue;
+    const now = riderAt(s, i, seconds),
+      was = riderAt(s, i, seconds - 1 / 30);
+    if (!now || !was) continue;
+    // In the middle of the leap: whoever is under him may be ridden down.
+    if ((now.leap ?? 0) >= 0.5 && (was.leap ?? 0) < 0.5 && g.random() < 0.45) {
+      const under = enemies(g).find((p) => p.hp > 0 && p.mountedGun === undefined && flat(p, now) < 2.4);
+      if (under) g.damage(under, 300, -1, "blue", { kind: "melee", weapon: "Sabre", from: { x: now.x + 3, y: under.y + 1, z: now.z } });
+    }
+    const tx = trenchAt(s.trenches[0], now.z);
+    if (i % R.dismount === 1 && tx !== undefined && was.x > tx - 5.5 && now.x <= tx - 5.5) {
+      const man = g.players.find((p) => p.team === g.map.mission!.team && p.hp <= 0 && !isPlayer(g, p) && !m.roles[p.id]);
+      if (!man) continue;
+      r.fell[i] = -g.tick;
+      placeAt(g, man, onGround(g, now.x, now.z, now.yaw));
+      m.roles[man.id] = { kind: "storm", goal: { x: tx, y: groundHeight(tx, now.z, g.map), z: now.z } };
+    }
+  }
+}
+/** Our men on foot go for whatever is left to take. */
+function storm(g: Game, m: MissionState, s: ChargeSetting) {
+  if (g.tick % 30) return;
+  for (const p of g.players) {
+    const role = m.roles[p.id];
+    if (role?.kind !== "storm" || p.hp <= 0) continue;
+    const trench = enemies(g).filter((q) => standing(q) && flat(q, p) < 34),
+      wanted = m.goals.filter((q) => q.open && !q.done);
+    const to: V3 | undefined = trench.length
+      ? trench.sort((a, b) => flat(a, p) - flat(b, p))[0]
+      : wanted.length
+        ? wanted[p.id % wanted.length]
+        : undefined;
+    if (to) role.goal = m.stage === "wells" && !trench.length ? { x: to.x + 4, y: groundHeight(to.x + 4, to.z, g.map), z: to.z } : { x: to.x, y: to.y, z: to.z };
+  }
+}
+
+// ---- The players' horses ------------------------------------------------------
+
+function thrown(g: Game, m: MissionState, p: Soldier) {
+  const h = p.horse!,
+    r = m.ride!,
+    ground = rideGround(p.x, p.z, g.map).y;
+  r.shot.push({ x: p.x, y: ground, z: p.z, at: g.tick, yaw: h.yaw, coat: h.coat, speed: h.speed, rider: p.id });
+  p.horse = undefined;
+  p.thrown = g.tick;
+  p.y = groundHeight(p.x, p.z, g.map);
+  p.protectedUntil = g.tick + R.thrown + 30;
+  p.vx = p.vz = 0;
+  g.emit({ type: "mission", phase: "horse", news: "thrown", actor: p.id, at: { x: p.x, y: p.y, z: p.z } });
+  // One of the horses that has lost his own rider comes up behind.
+  const last = m.stage === "ride" || p.x > Math.max(...s0(g).trenches[0].pieces.map((q) => q.x)) + 8;
+  if (last)
+    r.loose.push({
+      id: ++m.tally.horses,
+      x: p.x + R.comes.from,
+      z: p.z + (g.random() - 0.5) * 14,
+      y: 0,
+      yaw: -Math.PI / 2,
+      speed: R.comes.speed,
+      run: g.random() * 20,
+      coat: (h.coat + 1 + Math.floor(g.random() * 3)) % 4,
+      hp: 85,
+      mate: p.id,
+    });
+}
+const s0 = (g: Game) => chargeSetting(g.map);
+function looseHorses(g: Game, m: MissionState) {
+  const r = m.ride!;
+  for (const h of r.loose) {
+    const mate = h.mate === undefined ? undefined : g.players[h.mate],
+      waits = mate && standing(mate) && !mate.horse,
+      d = waits ? flat(mate, h) : 0;
+    let want = 0;
+    if (waits && d > (h.speed > 0.5 ? R.comes.near : R.comes.near + 5)) {
+      want = Math.min(R.comes.speed, 1.5 + (d - R.comes.near) * 1.4);
+      // He comes up beside his man, not over him.
+      const side = h.x > mate.x ? 1.5 : 0,
+        to = Math.atan2(mate.x - h.x, -(mate.z + side - h.z));
+      h.yaw = wrapAngle(h.yaw + Math.max(-0.09, Math.min(0.09, wrapAngle(to - h.yaw))));
+    }
+    h.speed += Math.max(-0.35, Math.min(0.2, want - h.speed));
+    if (h.speed > 0.05) {
+      const x = h.x + (Math.sin(h.yaw) * h.speed) / 30,
+        z = h.z - (Math.cos(h.yaw) * h.speed) / 30;
+      h.x = x;
+      h.z = z;
+      h.run += h.speed / 30;
+    } else h.speed = 0;
+    h.y = rideGround(h.x, h.z, g.map).y;
+  }
+  if (r.loose.length > 8) r.loose.splice(0, r.loose.length - 8);
+}
+export const horseInReach = (r: Pick<RidersState, "loose">, p: Pick<Soldier, "x" | "z">): LooseHorse | undefined =>
+  r.loose.filter((h) => flat(h, p) < R.mount && h.speed < 4).sort((a, b) => flat(a, p) - flat(b, p))[0];
+function mount(g: Game, r: RidersState, p: Soldier, h: LooseHorse) {
+  r.loose = r.loose.filter((q) => q !== h);
+  p.horse = { ...newHorse(h.yaw, h.coat), hp: h.hp, run: h.run, speed: h.speed };
+  p.x = h.x;
+  p.z = h.z;
+  p.y = h.y + horseRules.saddle;
+  p.crouched = p.prone = false;
+  p.hop = p.fall = p.mantle = p.melee = null;
+  p.reloadAt = 0;
+  p.vx = p.vz = 0;
+  g.emit({ type: "mission", phase: "horse", news: "mount", actor: p.id, at: { x: p.x, y: p.y, z: p.z } });
+}
+function getOff(g: Game, m: MissionState, p: Soldier) {
+  const h = p.horse!,
+    side = { x: Math.cos(h.yaw), z: Math.sin(h.yaw) };
+  m.ride!.loose.push({ id: ++m.tally.horses, x: p.x, y: h.air ? p.y : p.y - horseRules.saddle, z: p.z, yaw: h.yaw, speed: h.speed, run: h.run, coat: h.coat, hp: h.hp });
+  p.horse = undefined;
+  // Down on the near side, his left.
+  p.x -= side.x * 0.95;
+  p.z -= side.z * 0.95;
+  p.y = groundHeight(p.x, p.z, g.map);
+}
+/** What the blade and the horse himself do to whoever is in the way. */
+function strike(g: Game, m: MissionState, p: Soldier, h: Horse) {
+  if (!h.point && !h.cut && h.speed < 5) return;
+  const fx = Math.sin(h.yaw),
+    fz = -Math.cos(h.yaw);
+  for (const q of enemies(g)) {
+    if (q.hp <= 0) continue;
+    const dx = q.x - p.x,
+      dz = q.z - p.z;
+    if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
+    const ahead = dx * fx + dz * fz,
+      across = dx * -fz + dz * fx,
+      hit = !h.low && bladeReaches(h, g.tick, ahead, across, q.y + 1 - p.y),
+      under = !hit && h.air === undefined && h.speed > 5 && ahead > -0.4 && ahead < 1.9 && Math.abs(across) < 0.75 && Math.abs(q.y + 0.76 - p.y) < 0.7;
+    if (!hit && !under) continue;
+    const from = { x: p.x, y: p.y + 1.2, z: p.z };
+    g.damage(q, hit ? R.sabre : R.trample, p.id, p.team, { kind: "melee", weapon: hit ? "Sabre" : "Horse", from });
+    if (q.hp <= 0) m.ride!.cut++;
+    g.emit({ type: "mission", phase: "horse", news: "cut", actor: p.id, at: { x: q.x, y: q.y + 1.2, z: q.z } });
+  }
+}
+
+// ---- Chapter by chapter ---------------------------------------------------------
+
+const say = (g: Game, news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over", at?: V3) =>
+  g.emit({ type: "mission", phase: "ride", news, ...(at ? { at } : {}) });
+const paceSaid = [undefined, undefined, "trot", "canter", "gallop"] as const;
+const paceOrders = ["", "", "Trot. Keep your place in the line", "Canter. Press W to keep up", "Gallop! Draw your sabre and jump the trenches"];
+
+function ride(g: Game, m: MissionState, s: ChargeSetting) {
+  const r = m.ride!,
+    seconds = rideSeconds(r, g.tick),
+    leg = legAt(s, seconds);
+  if (leg !== m.tally.leg) {
+    m.tally.leg = leg;
+    const pace = s.legs[leg].pace;
+    m.orders = paceOrders[pace];
+    if (paceSaid[pace]) say(g, paceSaid[pace]);
+  }
+  const guns = gunTimes(s);
+  for (const [news, at] of [
+    ["guns", guns.open + 1.5],
+    ["lift", guns.lifts],
+  ] as const)
+    if (seconds >= at && !m.tally[news]) {
+      m.tally[news] = 1;
+      say(g, news);
+    }
+  const first = Math.max(...s.trenches[0].pieces.map((p) => p.x));
+  if (seconds > secondsTo(s, first - 12) + 5 || players(g).some((p) => standing(p) && p.x < first - 7)) split(g, m, s);
+}
+function split(g: Game, m: MissionState, s: ChargeSetting) {
+  m.ride!.over = m.ride!.fell.filter((f, i) => f <= 0 && !isPlayerPlace(s, i)).length;
+  say(g, "over");
+  open(g, m, "split");
+  m.orders = "You're through. Now take the machine guns";
+  m.goals = s.posts.slice(0, onDifficulty(g, R.guns)).map(
+    (post, i): MissionGoal => ({
+      id: `gun-${i}`,
+      label: post.name,
+      verb: "",
+      mark: "TAKE",
+      said: "MACHINE GUN TAKEN",
+      x: post.x,
+      y: groundHeight(post.x, post.z, g.map),
+      z: post.z,
+      reach: 0,
+      ticks: 1,
+      progress: 0,
+      open: true,
+      done: false,
+    }),
+  );
+}
+function guns(g: Game, m: MissionState, s: ChargeSetting) {
+  m.goals.forEach((q, i) => {
+    if (q.done) return;
+    const men = manning(g, m, i),
+      gun = g.emplacements.get(nestOwner(i));
+    if (!men.some(standing)) {
+      q.done = true;
+      const near = players(g).filter(standing).sort((a, b) => flat(a, q) - flat(b, q))[0];
+      g.emit({ type: "mission", phase: "goal", goal: q.id, label: q.label, actor: near && flat(near, q) < 25 ? near.id : -1 });
+      return;
+    }
+    // The next man takes over the gun.
+    if (gun && gun.operator === undefined && g.tick % 45 === 0) {
+      const next = men.find((p) => standing(p) && p.mountedGun === undefined && flat(p, gun.seat) < 5);
+      if (next) mountGun(next, gun);
+    }
+  });
+  if (m.goals.every((q) => q.done)) toWells(g, m, s);
+}
+function toWells(g: Game, m: MissionState, s: ChargeSetting) {
+  hearten(g);
+  open(g, m, "wells");
+  m.orders = s.words.wells;
+  m.clock = "WELL BLOWS IN";
+  m.goals = [
+    ...m.goals.map((q) => ({ ...q, open: false })),
+    ...s.wells.map(
+      (w, i): MissionGoal => ({
+        id: w.id,
+        label: w.name,
+        verb: "CUT THE FUSE",
+        mark: "SAVE",
+        said: "WELL SAVED",
+        x: w.x,
+        y: groundHeight(w.x, w.z, g.map),
+        z: w.z,
+        reach: 2.9,
+        ticks: R.pull,
+        progress: 0,
+        open: true,
+        done: false,
+      }),
+    ),
+  ];
+  // Whoever is still about goes for the wells too, and the engineers have friends in the town.
+  const guards = onDifficulty(g, R.guards);
+  for (const w of s.wells)
+    for (let k = 0; k < guards; k++) {
+      const at = onGround(g, w.x - 3.5, w.z + (k ? 2.4 : -2.4), Math.PI / 2);
+      bringOn(g, m, at, { kind: "post", at });
+    }
+  for (let k = 0; k < onDifficulty(g, R.reserve); k++) bringOn(g, m, onGround(g, s.town.x + 2, s.town.z - 6 + k * 3, Math.PI / 2), { kind: "hunt" });
+  m.tally.fuse = g.tick + onDifficulty(g, R.fuse) * 30;
+}
+function wells(g: Game, m: MissionState, s: ChargeSetting) {
+  const r = m.ride!,
+    left = s.wells.map((_, i) => i).filter((i) => !r.safe.includes(i) && !r.blown.includes(i));
+  if (!left.length) {
+    const all = !r.blown.length;
+    return finish(g, m, "won", all ? s.words.won : "Two wells are safe. The horses can drink", 11);
+  }
+  // They go up one after another, the middle one last.
+  const next = left[0],
+    at = m.tally.fuse + (r.safe.length + r.blown.length) * R.between * 30;
+  m.deadline = at;
+  if (g.tick < at) return;
+  const w = s.wells[next],
+    goal = m.goals.find((q) => q.id === w.id)!;
+  goal.open = false;
+  r.blown.push(next);
+  g.emit({ type: "mission", phase: "burst", kind: "well", at: { x: w.x, y: groundHeight(w.x, w.z, g.map), z: w.z } });
+  g.emit({ type: "mission", phase: "lost", goal: w.id, label: w.name });
+  for (const p of g.players) if (p.hp > 0 && flat(p, w) < 9) g.damage(p, 160 * (1 - flat(p, w) / 11), -1, null, { kind: "artillery", weapon: "Demolition charge", from: { x: w.x, y: p.y, z: w.z } });
+  if (r.blown.length > s.wells.length - 2) finish(g, m, "failed", "The wells are gone");
+}
+
+export function chargeScript(s: ChargeSetting): MissionScript {
+  return {
+    plan: plan(s),
+    begin(g, m) {
+      m.stage = "muster";
+      m.orders = s.words.muster;
+      m.goals = [];
+      Object.assign(m.tally, { leg: -1, horses: 0 });
+      m.ride = { seed: Math.floor(g.random() * 997), fell: Array.from({ length: riderCount(s) }, () => 0), shot: [], loose: [], blown: [], safe: [], cut: 0, over: 0, leap: 0 };
+      garrison(g, m, s);
+      // The ways over the field and the ground a round flies over are worked out now, not at the first shot.
+      pathfind({ x: s.town.x + 8, z: s.town.z }, s.posts[0], g.map);
+      g.collision.ray({ x: 0, y: 40, z: 0 }, { x: 60, y: 0, z: 10 });
+    },
+    tick(g, m) {
+      const r = m.ride!;
+      // Whoever has just come in, or come back, is given a horse while there is still a ride to be had.
+      for (const p of players(g)) {
+        if (!standing(p) || p.horse || p.thrown !== undefined || m.result) continue;
+        if (m.stage !== "muster" && !(m.stage === "ride" && !m.tally[`rode${p.id}`])) continue;
+        m.tally[`rode${p.id}`] = 1;
+        const place = m.stage === "muster" ? playerPlace(s, p.teamIndex) : { x: p.x, z: p.z };
+        p.x = place.x;
+        p.z = place.z;
+        p.horse = newHorse(-Math.PI / 2, (p.id * 3 + 1) % 4);
+        if (m.stage === "muster") p.horse.tied = true;
+        else p.horse.speed = 6;
+        p.yaw = -Math.PI / 2;
+        p.y = rideGround(p.x, p.z, g.map).y + horseRules.saddle;
+      }
+      if (m.stage === "muster" && g.tick - m.began >= s.muster * 30 && !m.result) {
+        r.from = g.tick;
+        for (const p of players(g)) if (p.horse) p.horse.tied = undefined;
+        open(g, m, "ride");
+        say(g, "whistle", { x: s.start + 3, y: plainHeight(s.start, 0, g.map) + 2, z: 5 });
+      }
+      const seconds = rideSeconds(r, g.tick);
+      if (r.from !== undefined) {
+        for (const f of shellsBetween(s, seconds - 1 / 30, seconds, r.seed)) shellFalls(g, m, s, f);
+        if (seconds < secondsTo(s, -60) + 12) lines(g, m, s, seconds);
+      }
+      for (const p of players(g)) {
+        const h = p.horse;
+        if (!h) {
+          if (p.thrown !== undefined && g.tick - p.thrown >= R.thrown) p.thrown = undefined;
+          continue;
+        }
+        if (p.hp <= 0 || p.downed) {
+          p.horse = undefined;
+          p.y = groundHeight(p.x, p.z, g.map);
+          continue;
+        }
+        strike(g, m, p, h);
+        if (h.hp <= 0) thrown(g, m, p);
+        else if (g.tick - (h.hurtAt ?? -1000) > 150) h.hp = Math.min(100, h.hp + 0.25);
+        // Longer leaps than any before are worth a word.
+        if (h.landed !== undefined && h.leapt !== undefined && g.tick - h.landed < 1) {
+          const long = ((h.landed - h.leapt) / 30) * h.speed;
+          if (long > r.leap) r.leap = Math.round(long * 10) / 10;
+        }
+      }
+      looseHorses(g, m);
+      if (m.result) return;
+      recover(g);
+      storm(g, m, s);
+      if (m.stage === "ride") ride(g, m, s);
+      else if (m.stage === "split") guns(g, m, s);
+      else if (m.stage === "wells") wells(g, m, s);
+    },
+    done(g, m, goal) {
+      const i = s.wells.findIndex((w) => w.id === goal.id);
+      if (i < 0) return;
+      goal.open = false;
+      m.ride!.safe.push(i);
+      hearten(g);
+    },
+    carry(g, m, p, c) {
+      const pressed = !!c.interact && !p.commandInteractHeld;
+      if (p.thrown !== undefined) {
+        // He goes on over the ground a little way, and lies there getting his breath.
+        const shot = m.ride!.shot.filter((q) => q.rider === p.id).at(-1),
+          age = (g.tick - p.thrown) / 30;
+        if (shot && age < 0.9) {
+          const v = R.slide * Math.min(1, shot.speed / 8) * 1.7 * (1 - age / 0.9);
+          p.x += (Math.sin(shot.yaw) * v) / 30;
+          p.z -= (Math.cos(shot.yaw) * v) / 30;
+        }
+        p.y = groundHeight(p.x, p.z, g.map);
+        p.prone = true;
+        p.crouched = false;
+        p.commandInteractHeld = !!c.interact;
+        return true;
+      }
+      const r = m.ride;
+      if (!p.horse) {
+        if (!pressed || !r || p.downed || m.result) return false;
+        const h = horseInReach(r, p);
+        if (!h) return false;
+        mount(g, r, p, h);
+        p.commandInteractHeld = true;
+        return true;
+      }
+      if (p.hp <= 0 || p.downed) return false;
+      p.commandInteractHeld = !!c.interact;
+      p.triggerPressed = p.triggerHeld = false;
+      p.crouched = p.prone = false;
+      if (m.result) c.x = c.z = 0;
+      if (pressed && !p.horse.tied && p.horse.speed < 6 && p.horse.air === undefined) {
+        getOff(g, m, p);
+        return true;
+      }
+      rideStep({ tick: g.tick, map: g.map, dt: g.halfStepped.has(p.id) ? 0.5 : 1 }, p, c);
+      return true;
+    },
+    halfway(g, _m, p, c) {
+      if (!p.horse || p.hp <= 0 || p.downed) return false;
+      rideStep({ tick: g.tick, map: g.map, dt: 0.5 }, p, c);
+      return true;
+    },
+    hurt(g, _m, p, amount) {
+      if (!p.horse) return 1;
+      p.horse.hp -= amount * R.horse;
+      p.horse.hurtAt = g.tick;
+      // Nobody is shot out of the saddle: his horse goes first.
+      return p.hp < 30 ? 0 : R.rider;
+    },
+    play(g, m, p) {
+      const role = m.roles[p.id];
+      if (role?.kind !== "post" || (m.stage !== "ride" && m.stage !== "muster")) return undefined;
+      return shootAtRiders(g, m, s, p, role);
+    },
+  };
+}
+export const charge = chargeScript(beersheba);

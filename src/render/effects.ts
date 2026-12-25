@@ -378,6 +378,7 @@ export function drawScopeGlints(self: Renderer, g: RenderScene, alpha: number) {
 export function effect(self: Renderer, e: Event) {
   if (e.type === "mission") {
     if (e.phase === "burst") self.flightView?.burst(e, self.battle().core);
+    self.chargeView?.event(e, self.battle().core, self.camera.getPosition(), self.localPlayerId);
     return;
   }
   if (e.type === "flame") {

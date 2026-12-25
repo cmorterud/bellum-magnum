@@ -59,6 +59,17 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     players: "1 or 2 players",
     won: "The balloons were not up again for a week.",
   },
+  charge: {
+    name: "The Last Charge",
+    line: "Ride with a hundred horses. Jump the trenches. Save the wells.",
+    intention:
+      "Ride in the front line of a cavalry charge at Beersheba. Gallop over a kilometre of open ground and jump the trenches. Then stop the machine guns, and save the wells before the enemy blows them up.",
+    method:
+      "W goes faster, one press at a time, and S slows down. The horse turns where you look. Hold fire to use your sabre. Jump over trenches, and spur him on with Shift. Stay with the line: our own shells land ahead of it. If your horse is hit, another one comes for you. Use the interact key to get on or off.",
+    veteran: "On Hard there are more machine guns, and less time to save the wells.",
+    players: "1 to 4 players",
+    won: "The horses drank for the first time in two days.",
+  },
 };
 
 export type Level = "recruit" | "regular" | "veteran";

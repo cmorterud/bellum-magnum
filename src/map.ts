@@ -418,6 +418,9 @@ export interface MapDefinition {
   // `water` metres above the map's zero. Soldiers swim it slowly; the
   // crossings (bridges and lock gates) keep the ground at bank height.
   canal?: Canal;
+  // The ground goes on past the laid-out terrain, over the same `terrain.hill`:
+  // rounds fly over it and men and horses may cross it (src/beersheba-map.ts).
+  open?: true;
   // The fought-over rectangle, centred like the map. The terrain may extend
   // past it as a dead zone that bots never use and humans are shelled in.
   playArea?: { width: number; depth: number };
@@ -1248,6 +1251,7 @@ export function swimmingAt(x: number, z: number, feet: number, map: MapDefinitio
 // not out of bounds: soldiers swim it, and climb out only where the quays
 // give way to landing steps (src/village-map.ts).
 export function outOfBounds(x: number, z: number, margin: number, map: MapDefinition): boolean {
+  if (map.open) return false;
   return Math.abs(x) > map.width / 2 - margin || Math.abs(z) > map.depth / 2 - margin || (!!map.coast && coastDistance(x, z, map) < margin);
 }
 // Nowhere to deploy: out of bounds or in the canal.

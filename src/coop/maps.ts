@@ -16,6 +16,7 @@ const loaders: Record<CoopMapId, () => Promise<MapDefinition>> = {
   railhead: async () => (await import("../railhead-map")).railheadMap,
   "st-eloi": async () => (await import("../st-eloi-map")).stEloiMap,
   "flanders-sky": async () => (await import("../flight-map")).flandersSkyMap,
+  beersheba: async () => (await import("../beersheba-map")).beershebaMap,
   sawmill: async () => (await import("../sawmill-map")).sawmillMap,
 };
 export const loadCoopMap = (id: CoopMapId) => {

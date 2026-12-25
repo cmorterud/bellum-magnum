@@ -68,6 +68,9 @@ export type BackdropRelief = {
   // The land falls away to the east instead, from this x to that, by this much.
   fall?: { from: number; to: number; height: number };
   hills: { x: number; z: number; radius: number; height: number }[];
+  // The country beyond is the map's own field of heights and no more, drawn out
+  // to here: what is ridden over must be what is seen (src/beersheba-map.ts).
+  country?: { x0: number; x1: number; z0: number; z1: number; cell: number };
 };
 const reliefs: Partial<Record<MapDefinition["id"], BackdropRelief>> = {
   verdun: { roll: 3.4, rise: 15, riseFrom: 70, hills: [{ x: 270, z: -46, radius: 75, height: 9 }] },
@@ -82,6 +85,8 @@ const reliefs: Partial<Record<MapDefinition["id"], BackdropRelief>> = {
   },
   // Mons stands on its hill (src/skylines.ts).
   village: { roll: 2.4, rise: 7, riseFrom: 130, hills: [{ x: -288, z: -18, radius: 95, height: 9 }] },
+  // The plain the charge crosses, and the hills behind the town.
+  beersheba: { roll: 0, rise: 0, riseFrom: 1e6, hills: [], country: { x0: -520, x1: 1240, z0: -520, z1: 520, cell: 10 } },
 };
 export const backdropRelief = (map: Pick<MapDefinition, "id">): BackdropRelief =>
   reliefs[map.id] ?? { roll: 2.4, rise: 7, riseFrom: 130, hills: [] };
@@ -128,13 +133,14 @@ export function backdropGround(map: MapDefinition): BackdropMesh {
   const { radius, cell } = backdropRules,
     hx = map.width / 2,
     hz = map.depth / 2;
-  const ticks = (edge: number) => {
-    const set = new Set<number>([-edge, edge]);
-    for (let v = -radius; v <= radius; v += cell) set.add(v);
-    return [...set].sort((a, b) => a - b);
-  };
-  const xs = ticks(hx),
-    zs = ticks(hz);
+  const { country } = backdropRelief(map),
+    ticks = (edge: number, from: number, to: number) => {
+      const set = new Set<number>([-edge, edge]);
+      for (let v = from; v <= to; v += country?.cell ?? cell) set.add(v);
+      return [...set].sort((a, b) => a - b);
+    };
+  const xs = ticks(hx, country?.x0 ?? -radius, country?.x1 ?? radius),
+    zs = ticks(hz, country?.z0 ?? -radius, country?.z1 ?? radius);
   const positions: number[] = [],
     normals: number[] = [],
     uvs: number[] = [],
@@ -218,6 +224,8 @@ export function backdropTrenches(map: MapDefinition) {
 export function backdropScenery(map: MapDefinition): { boxes: BackdropBox[]; lines: number[] } {
   const boxes: BackdropBox[] = [],
     lines: number[] = [];
+  // Open country: what stands in it belongs to the battlefield's own kit.
+  if (backdropRelief(map).country) return { boxes, lines };
   // Gallipoli's trenches stop short of its edges, and the Western Front's
   // woods, villages and towns have no place on the peninsula. Offshore lie
   // the warships and transports supporting the landing.

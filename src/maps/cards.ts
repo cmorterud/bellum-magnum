@@ -1,5 +1,6 @@
 // Every battlefield's card, in the briefing's order. A new battlefield is a
 // folder here (docs/ADDING_A_MAP.md); src/maps/maps.test.ts says what is missing.
+import { beersheba } from "./beersheba/card";
 import { flandersSky } from "./flanders-sky/card";
 import { fortVaux } from "./fort-vaux/card";
 import { gallipoli } from "./gallipoli/card";
@@ -28,6 +29,7 @@ const list = [
   sawmill,
   railhead,
   flandersSky,
+  beersheba,
   nightRaid,
 ] as const;
 

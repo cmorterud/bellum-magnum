@@ -1,3 +1,4 @@
+import { beershebaMap } from "./beersheba-map";
 import { sawmillMap } from "./sawmill-map";
 import { flandersSkyMap } from "./flight-map";
 import { fortVauxMap } from "./fort-vaux-map";
@@ -28,6 +29,7 @@ const byId: Record<OfferedMapId, MapDefinition> = {
   railhead: railheadMap,
   "st-eloi": stEloiMap,
   "flanders-sky": flandersSkyMap,
+  beersheba: beershebaMap,
 };
 // Maps offered in the briefing, in card order. A new map added here is picked up by the bot progress
 // tests (src/bot-progress-suite.ts) on every mode battleModes (src/battle-modes.ts) lists for it.

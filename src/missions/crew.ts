@@ -6,6 +6,7 @@ import type { Command } from "../command";
 import type { V3 } from "../engine/vec";
 import type { Game } from "../simulation";
 import type { Difficulty, Soldier } from "../sim-types";
+import { missionScript } from "./scripts";
 import type { CrewRole, MissionGoal, MissionState, Post } from "./types";
 
 export const standing = (p: Soldier | undefined): p is Soldier => !!p && p.hp > 0 && !p.downed;
@@ -51,13 +52,15 @@ export const hurt = { recruit: 0.3, regular: 0.4, veteran: 0.42 };
 const partnerHurt = 0.55;
 // A man who has just gone down is let be for as long as getting up by himself takes.
 const mercy = 4.5 * 30;
-export function missionHurt(g: Game, victim: Soldier, source: number) {
+export function missionHurt(g: Game, victim: Soldier, source: number, amount = 0) {
   // Whoever is up in an aeroplane is not hit: the aeroplane is.
   if (victim.aloft) return 0;
   const by = g.players[source];
   if (!isPlayer(g, victim) || !by || by.team === victim.team) return 1;
   if (victim.downed && g.tick - victim.downed.since < mercy) return 0;
-  return onDifficulty(g, hurt) * (g.mission?.partner === victim.id ? partnerHurt : 1);
+  const share = onDifficulty(g, hurt) * (g.mission?.partner === victim.id ? partnerHurt : 1),
+    script = missionScript(g.mission!.id);
+  return share * (script.hurt?.(g, g.mission!, victim, amount * share) ?? 1);
 }
 
 /** Takes a man off the field without a death. */
@@ -119,6 +122,8 @@ export function crewPart(g: Game, p: Soldier): Part | undefined {
     const { x, y, z, yaw } = role.at;
     return { goal: { x, y, z }, press: false, facing: yaw ?? p.yaw, low: false };
   }
+  // Straight at a place the enemy holds.
+  if (role.kind === "storm") return { goal: role.goal, press: true, facing: p.yaw, low: false };
   // Straight for the charge, shooting as he comes.
   if (role.kind === "pull") return { goal: role.goal, press: true, facing: p.yaw, low: false };
   const prey = nearestPlayer(g, p);

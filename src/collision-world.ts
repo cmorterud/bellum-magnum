@@ -172,7 +172,10 @@ export class WorldCollision implements CollisionWorld {
     const x = a.x + dx * t,
       y = a.y + dy * t,
       z = a.z + dz * t;
-    if (y < 4 && (Math.abs(x) > this.map.width / 2 - 0.5 || Math.abs(z) > this.map.depth / 2 - 0.5)) return true;
+    if (Math.abs(x) > this.map.width / 2 - 0.5 || Math.abs(z) > this.map.depth / 2 - 0.5) {
+      if (this.map.open) return y < groundHeight(x, z, this.map);
+      if (y < 4) return true;
+    }
     // Most samples of a sight line pass over all the ground of their cell.
     if (ceilings && y > ceilingAt(ceilings, x, z) && !raisedGround(x, z, this.map)) return false;
     return y < groundHeight(x, z, this.map);

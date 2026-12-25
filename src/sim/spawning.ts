@@ -81,7 +81,7 @@ export function respawn(g: Game, p: Soldier) {
     p.x = s.x + ((p.teamIndex % columns) - (columns - 1) / 2) * 1.8;
     p.z = s.z + (Math.floor(p.teamIndex / columns) - (rows - 1) / 2) * 1.8;
   }
-  p.slide = p.away = p.chute = p.aloft = p.burdened = undefined;
+  p.slide = p.away = p.chute = p.aloft = p.burdened = p.horse = p.thrown = undefined;
   const line = holdSpawn(g, p) ?? frontSpawn(g, p);
   if (line) {
     p.x = line.x;

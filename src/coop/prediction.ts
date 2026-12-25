@@ -1,3 +1,4 @@
+import { rideStep } from "../cavalry/horse";
 import { updateCrouch } from "../crouch";
 import { updateDash } from "../dash";
 import { supportHeight } from "../map";
@@ -23,9 +24,10 @@ export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainS
  * drawn as it comes instead. Jumps, climbs and falls are walked: each is the
  * same sum on both sides (canJump, startClimb, startHop, mantleStep, hopStep,
  * fallStep in src/movement.ts), and drawing the server's copy there held
- * the soldier back a round trip at every jump.
+ * the soldier back a round trip at every jump. A horse is ridden the same
+ * way (rideStep in src/cavalry/horse.ts).
  */
-export const walkingFreely = afoot;
+export const walkingFreely = (p: Soldier) => (p.hp > 0 && !p.downed && !!p.horse) || afoot(p);
 
 /**
  * One input's step, as the server's tick takes it: the stance first (crouch
@@ -36,8 +38,12 @@ export const walkingFreely = afoot;
  * lunge, whose path only the server knows.
  */
 export function walkStep(movement: Movement, p: Soldier, command: Command) {
-  if (command.melee) return false;
+  if (command.melee && !p.horse) return false;
   movement.tick += movement.dt ?? 1;
+  if (p.horse) {
+    rideStep(movement, p, command);
+    return true;
+  }
   rideRollingStock(movement.map, p, movement.tick - (movement.dt ?? 1), movement.tick);
   ironCommand(p, command);
   burdenedCommand(p, command);

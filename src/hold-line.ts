@@ -134,7 +134,10 @@ export const holdSide = (map: MapDefinition): Team | undefined => (map.hold && m
 /** How many soldiers each side brings: the same, but for this mode. */
 export function sideSizes(map: MapDefinition, teamSize: number): Record<Team, number> {
   const m = map.mission;
-  if (m) return m.team === "blue" ? { blue: m.seats, red: m.crew } : { blue: m.crew, red: m.seats };
+  if (m) {
+    const own = m.seats + (m.friends ?? 0);
+    return m.team === "blue" ? { blue: own, red: m.crew } : { blue: m.crew, red: own };
+  }
   const defends = holdSide(map);
   return { blue: teamSize, red: teamSize, ...(defends ? { [defends]: map.hold!.defenders } : {}) };
 }

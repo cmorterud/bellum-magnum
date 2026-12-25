@@ -701,7 +701,7 @@ export class Game {
         continue;
       }
       // In an aeroplane he goes along with it; his gun and bombs wait for the whole tick.
-      if (this.mission && rideAlong(this, p)) this.halfStepped.add(id);
+      if (this.mission && rideAlong(this, p, input)) this.halfStepped.add(id);
       // Busy hands (a dressing, the wire, a mission's work) and a half-buried man are the whole tick's.
       if (
         !afoot(p) ||

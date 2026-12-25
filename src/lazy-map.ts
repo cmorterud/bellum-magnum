@@ -51,6 +51,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   yards: 0,
   coast: 0,
   canal: 0,
+  open: 0,
   playArea: 0,
   boundary: 0,
   wireBelts: 0,
