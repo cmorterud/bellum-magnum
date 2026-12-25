@@ -910,7 +910,7 @@ jobs:
     needs: publish
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     outputs:
       overtaken: ${{ steps.play.outputs.overtaken }}
     steps:
@@ -934,7 +934,16 @@ jobs:
             echo "::notice title=Live co-op skipped::COOP_SQUADS is off, so nobody can raise a squad; the live co-op test needs open squads."
             exit 0
           fi
-          node tools/coop-live.mjs playtest-artifacts/coop-live || node tools/pages-preview.mjs overtaken
+          # 75: the site and the Worker are on different versions. Right after a
+          # deploy that can be an edge still on the old one, so try twice more.
+          for attempt in 1 2 3; do
+            result=0
+            node tools/coop-live.mjs playtest-artifacts/coop-live || result=$?
+            if [ "$result" -ne 75 ] || [ "$attempt" -eq 3 ]; then break; fi
+            echo "::notice title=Live co-op tried again::The Worker still ran another game version (attempt $attempt)."
+            sleep 45
+          done
+          [ "$result" -eq 0 ] || node tools/pages-preview.mjs overtaken
       - uses: actions/upload-artifact@v7
         if: always()
         with:
