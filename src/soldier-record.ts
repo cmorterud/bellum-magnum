@@ -216,6 +216,26 @@ const settings: Record<string, Setting> = {
       },
     },
   },
+  beersheba: {
+    place: "Beersheba",
+    date: "31 October 1917",
+    sides: {
+      anzac: {
+        division: "Australian Mounted Division",
+        units: [
+          { name: "4th Light Horse Regiment", formation: "4th Light Horse Brigade", private: "Tpr." },
+          { name: "12th Light Horse Regiment", formation: "4th Light Horse Brigade", private: "Tpr." },
+        ],
+      },
+      ottoman: {
+        division: "Ottoman Eighth Army",
+        units: [
+          { name: "67. Alay (67th Regiment)", formation: "27. Tümen" },
+          { name: "81. Alay (81st Regiment)", formation: "27. Tümen" },
+        ],
+      },
+    },
+  },
   "test-yard": {
     place: "Training ground",
     sides: {

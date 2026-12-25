@@ -443,7 +443,12 @@ export function hud(host: HudHost, now: number) {
   if (sector && !quiet)
     staged.health += `<small>FLAG ${sector.id}${sector.name ? " · " + sector.name.toUpperCase() : ""} · ${sector.contested ? "BOTH SIDES HERE" : !sector.owner ? "NOBODY'S" : sector.owner === p.team ? "YOURS" : "ENEMY"}</small>`;
   const ledge =
-    host.map.terrain && !p.mantle && !p.hop && !p.fall && mantleLanding(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, host.game.map);
+    host.map.terrain &&
+    !host.game.mission?.result &&
+    !p.mantle &&
+    !p.hop &&
+    !p.fall &&
+    mantleLanding(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, host.game.map);
   const chargeReady = chargePromptReady(host.game, p) && (!!host.training || someoneToCharge(host.game, p));
   staged.capture =
     p.hp <= 0

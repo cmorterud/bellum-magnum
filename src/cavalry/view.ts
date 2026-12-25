@@ -2,7 +2,7 @@
 // eye, the lines of riders, the horses that fell or run loose, their dust, and
 // the small things on the plain going by. Where the riders are is worked out
 // from the clock (course.ts), so a page needs only the mission's state.
-import * as pc from "playcanvas";
+import type * as pc from "playcanvas";
 import type { BattleFxCore } from "../battle-fx";
 import { angleDelta } from "../awareness";
 import type { V3 } from "../engine/vec";

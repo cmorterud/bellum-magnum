@@ -3,10 +3,10 @@
 import { dist } from "../map";
 import { turnToward } from "../awareness";
 import type { Command } from "../command";
+import { horseTakes } from "../cavalry/horse";
 import type { V3 } from "../engine/vec";
 import type { Game } from "../simulation";
 import type { Difficulty, Soldier } from "../sim-types";
-import { missionScript } from "./scripts";
 import type { CrewRole, MissionGoal, MissionState, Post } from "./types";
 
 export const standing = (p: Soldier | undefined): p is Soldier => !!p && p.hp > 0 && !p.downed;
@@ -50,6 +50,8 @@ export const firedSince = (g: Pick<Game, "tick">, p: Pick<Soldier, "lastShotAt">
 export const hurt = { recruit: 0.3, regular: 0.4, veteran: 0.42 };
 /** The man who fills in is nobody's to steer, so he is given more rope still. */
 const partnerHurt = 0.55;
+/** How much of a wound to a man on horseback his horse takes. */
+const horseHurt = { recruit: 0.35, regular: 0.5, veteran: 0.68 };
 // A man who has just gone down is let be for as long as getting up by himself takes.
 const mercy = 4.5 * 30;
 export function missionHurt(g: Game, victim: Soldier, source: number, amount = 0) {
@@ -58,9 +60,8 @@ export function missionHurt(g: Game, victim: Soldier, source: number, amount = 0
   const by = g.players[source];
   if (!isPlayer(g, victim) || !by || by.team === victim.team) return 1;
   if (victim.downed && g.tick - victim.downed.since < mercy) return 0;
-  const share = onDifficulty(g, hurt) * (g.mission?.partner === victim.id ? partnerHurt : 1),
-    script = missionScript(g.mission!.id);
-  return share * (script.hurt?.(g, g.mission!, victim, amount * share) ?? 1);
+  const share = onDifficulty(g, hurt) * (g.mission?.partner === victim.id ? partnerHurt : 1);
+  return victim.horse ? share * horseTakes(victim, amount * share * onDifficulty(g, horseHurt), g.tick) : share;
 }
 
 /** Takes a man off the field without a death. */

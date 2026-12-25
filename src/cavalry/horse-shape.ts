@@ -538,6 +538,35 @@ export function riderMesh(detail: Detail, dress: RiderDress = lightHorse): Skinn
     far ? 5 : near ? 9 : 6,
     skin,
   );
+  if (near) {
+    // Hair behind, and enough of a face to be somebody: brow, nose, eyes and a moustache.
+    const hair = plain("#2c2018"),
+      stroke = (from: P3, to: P3, r: number, end: number, tone: Tone) =>
+        b.limb(
+          [
+            { at: from, r, bones: man("face") },
+            { at: to, r: end, bones: man("face") },
+          ],
+          5,
+          tone,
+        );
+    b.body(
+      [
+        { at: [0, 2.24, 0.03], w: 0.066, up: 0.062, tilt: Math.PI / 2, bones: man("face") },
+        { at: [0, 2.3, 0.022], w: 0.083, up: 0.08, tilt: Math.PI / 2, bones: man("face") },
+        { at: [0, 2.365, 0.018], w: 0.086, up: 0.084, tilt: Math.PI / 2, bones: man("face") },
+      ],
+      8,
+      hair,
+    );
+    stroke([0, 2.315, -0.1], [0, 2.262, -0.122], 0.009, 0.015, skin);
+    stroke([0, 2.2, -0.075], [0, 2.185, -0.066], 0.032, 0.026, skin);
+    for (const s of [-1, 1]) {
+      stroke([0.014 * s, 2.324, -0.106], [0.052 * s, 2.32, -0.082], 0.009, 0.007, hair);
+      stroke([0.022 * s, 2.3, -0.1], [0.044 * s, 2.3, -0.088], 0.0075, 0.006, plain("#1a120d"));
+      stroke([0.002 * s, 2.246, -0.114], [0.036 * s, 2.236, -0.096], 0.01, 0.005, hair);
+    }
+  }
   const hat = plain(dress.hat);
   b.body(
     [

@@ -140,7 +140,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 85: a player's own name: Command.nameSeed, and Soldier.name on a person.
 // 86: an attack in waves whistles its men over: the event "wave" (src/ai/wave.ts).
 // 87: a player's whistle forms men up on him first (ChargeState.musters, the event "muster").
-export const coopProtocol = 87;
+// 89: the cavalry charge at Beersheba (src/missions/charge.ts): Soldier.horse, .thrown and
+// the ride in MissionState, and its field. 88 is taken by another change on its way in.
+export const coopProtocol = 89;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

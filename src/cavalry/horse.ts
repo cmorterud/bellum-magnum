@@ -228,3 +228,12 @@ export function bladeReaches(h: Pick<Horse, "cut" | "point">, tick: number, ahea
   const side = across * h.cut.side;
   return side > -0.5 && side < 2.4 && ahead > -1.2 && ahead < 2.3;
 }
+/**
+ * A round meant for the rider goes into his horse. Gives the share of the
+ * wound he feels himself; nobody is shot out of the saddle, as his horse goes first.
+ */
+export function horseTakes(p: Pick<Soldier, "horse" | "hp">, amount: number, tick: number) {
+  p.horse!.hp -= amount;
+  p.horse!.hurtAt = tick;
+  return p.hp < 30 ? 0 : 0.22;
+}

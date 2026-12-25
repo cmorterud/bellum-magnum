@@ -45,9 +45,6 @@ export const chargeRules = {
   wide: { recruit: 0.024, regular: 0.018, veteran: 0.014 },
   // The share of the other riders who go down before the first trench.
   falls: { recruit: 0.24, regular: 0.32, veteran: 0.4 },
-  // How much of a wound the horse takes for his rider, and the little the rider feels.
-  horse: { recruit: 0.35, regular: 0.5, veteran: 0.68 },
-  rider: 0.22,
   // Our own shells: they kill this near, and keep heads down this far off, for so many ticks.
   shell: { kills: 3.2, stuns: 15, ticks: 80, horse: 9 },
   shrapnel: { reach: 11, horse: 16 },
@@ -701,13 +698,6 @@ export function chargeScript(s: ChargeSetting): MissionScript {
       if (!p.horse || p.hp <= 0 || p.downed) return false;
       rideStep({ tick: g.tick, map: g.map, dt: 0.5 }, p, c);
       return true;
-    },
-    hurt(g, _m, p, amount) {
-      if (!p.horse) return 1;
-      p.horse.hp -= amount * onDifficulty(g, R.horse);
-      p.horse.hurtAt = g.tick;
-      // Nobody is shot out of the saddle: his horse goes first.
-      return p.hp < 30 ? 0 : R.rider;
     },
     play(g, m, p) {
       const role = m.roles[p.id];

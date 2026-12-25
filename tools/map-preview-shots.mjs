@@ -45,6 +45,13 @@ export const previewShots = {
   village: { view: "third", ticks: 540, survey: "street" },
   // The mission of an empty sky: this field has no other mode, so the picture is of that, from the cockpit.
   "flanders-sky": { view: "first", ticks: 480 },
+  // Another field with a mission only: the first line at the trench, with the town and the sunset behind it.
+  beersheba: {
+    view: "third",
+    ticks: 3900,
+    stage: () => window.sectorRenderReview.aerial({ x: 74, y: 3, z: 9 }, { x: 56, y: 2.9, z: -1 }),
+    crop: [60, 0, 870],
+  },
   // The co-op missions' pictures on the website (src/site/missions-page.ts),
   // named mission-<id>. stage: run in the page to set the scene and hold the
   // camera, once the mission has begun. crop: left, top and width taken from
@@ -107,6 +114,15 @@ export const previewShots = {
         { x: plane.x + x * 5, y: plane.y - 1.5, z: plane.z + z * 5 },
       );
     },
+  },
+  "mission-charge": {
+    map: "beersheba",
+    mission: true,
+    view: "third",
+    ticks: 3645,
+    // Before the first line at the gallop, sabres drawn, with the rest of the charge in its dust.
+    stage: () => window.sectorRenderReview.aerial({ x: 153, y: 2.6, z: 7.4 }, { x: 166, y: 2.6, z: -8.6 }),
+    crop: [270, 170, 640],
   },
   "mission-dawn-patrol": {
     map: "flanders-sky",

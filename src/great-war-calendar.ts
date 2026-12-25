@@ -68,6 +68,7 @@ export const warDays: readonly WarDay[] = [
     map: "zeppelin",
     text: "Blown south by a gale, the Zeppelin L 49 comes down in France and is captured almost intact.",
   },
+  { date: "1917-10-31", map: "beersheba", text: "The Australian Light Horse charges the trenches at Beersheba, at sunset, for its wells." },
   { date: "1917-11-06", map: "trenches", text: "Canadian troops take the ruins of Passchendaele." },
   { date: "1917-11-20", map: "spring-offensive", text: "Cambrai: hundreds of tanks lead a surprise attack into the Hindenburg Line." },
   { date: "1917-12-07", map: "spring-offensive", text: "The Battle of Cambrai ends, most of its gains lost to the German counter-attack." },

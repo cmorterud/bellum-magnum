@@ -238,6 +238,4 @@ export interface MissionScript {
   play?(g: Game, m: MissionState, p: Soldier): Command | undefined;
   /** The step between two whole ticks for a player the script carries; true when it took it. */
   halfway?(g: Game, m: MissionState, p: Soldier, c: Command): boolean;
-  /** What a wound to one of the players comes to, as a share of itself. */
-  hurt?(g: Game, m: MissionState, p: Soldier, amount: number): number;
 }
