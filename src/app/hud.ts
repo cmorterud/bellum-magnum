@@ -612,7 +612,7 @@ export function hud(host: HudHost, now: number) {
       ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.grenade), keyLabel(host.settings.bindings.mantle))
       : "";
   if (mission) staged.capture = mission;
-  staged.health += dressingHint(p, useKey);
+  staged.health += dressingHint(host.game, p, useKey);
   if (host.game.mission?.ride) {
     const key = (action: ControlAction) => keyLabel(host.settings.bindings[action]);
     if (p.horse) {

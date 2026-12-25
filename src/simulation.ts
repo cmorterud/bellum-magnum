@@ -10,6 +10,7 @@ import { fireFieldGun, isFieldGun, placeFieldGuns } from "./field-guns";
 import { advanceEmplacements, emplacementCommand, mountedGun, operateGun, type Emplacement } from "./emplacements";
 import type { DamageDetails } from "./combat-history";
 import { advanceStretchers, carried, createStretchers, type StretcherState } from "./stretcher";
+import { advanceAidPosts, layAidPosts, type AidPost } from "./aid-posts";
 import { advanceDowned, restrainDowned, updateDressing, updateTending, type DownedFate } from "./downed";
 import { battlePerformance } from "./engine/battle-performance";
 import { advanceBoundary } from "./boundary";
@@ -282,6 +283,8 @@ export class Game {
   // A co-op mission's goals, clock and outcome (src/missions/).
   mission?: MissionState;
   wounds: boolean;
+  // Where hurt men are patched up near the front (src/aid-posts.ts).
+  aidPosts: AidPost[];
   // Stretcher parties out fetching casualties (src/stretcher.ts).
   stretchers: StretcherState = createStretchers();
   // In big battles each bot decides on every other tick, half of them on
@@ -396,6 +399,7 @@ export class Game {
     if (this.map.fort) this.lampsOut = [];
     this.barricades = createBarricades(this.map);
     this.offensive = createOffensive(this.map, this.sectors);
+    this.aidPosts = layAidPosts(this);
     this.hold = createHold(this.map);
     this.mission = createMission(this.map, options.attempt);
     this.seed = seed;
@@ -1081,6 +1085,7 @@ export class Game {
     this.decided.clear();
     advanceStretchers(this, (p) => this.evacuate(p));
     advanceDowned(this, (p, fate) => this.finishDowned(p, fate));
+    advanceAidPosts(this);
     updateAmmoBoxes(this);
     for (const p of this.players) {
       const action = reloadCue(p, this.tick);

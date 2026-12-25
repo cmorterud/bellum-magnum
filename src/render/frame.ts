@@ -3,6 +3,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { drawAidPosts } from "./aid-posts";
 import { floodSurface } from "../standing-water";
 import { shownFlags } from "../flag-reports";
 import { applyDusk } from "./sky-light";
@@ -575,6 +576,7 @@ export function draw(
   }
   self.objectiveTerrainRevision = objectiveRevision;
   self.ctfMarkers.draw(g, overview);
+  drawAidPosts(self, g);
   const p = predicted ?? g.localPlayer,
     watched =
       p.hp <= 0 && !overview && self.spectating !== null && g.players[self.spectating]?.hp > 0 ? g.players[self.spectating] : undefined,

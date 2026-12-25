@@ -66,6 +66,7 @@ import {
   killerPin,
   ironView,
   sectionView,
+  aidPostView,
   friendMarks,
   musterView,
   battleSidebar,
@@ -658,6 +659,7 @@ function runFrame(now: number) {
     drawFlight(drawTick, dt);
     ironView.draw(game, !paused, audio);
     sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
+    aidPostView.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !glasses && settings.hud !== "frontLine");
     // Co-op friends carry their own markers; in a public battle, his squad's do.
     friendMarks.draw(
       renderer,
