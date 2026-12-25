@@ -87,3 +87,14 @@ export function drawIronMark(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.strokeStyle = "#f4f1e6";
   ctx.strokeRect(x - r, y - r, r * 2, r * 2);
 }
+
+/** An aid post on the minimap or the artillery map: a red cross on a white square. */
+export function drawAidMark(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.fillStyle = "#0d1a1c";
+  ctx.fillRect(x - r - 1, y - r - 1, 2 * r + 2, 2 * r + 2);
+  ctx.fillStyle = "#f4f1e6";
+  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  ctx.fillStyle = "#b3261e";
+  ctx.fillRect(x - r * 0.7, y - r * 0.24, r * 1.4, r * 0.48);
+  ctx.fillRect(x - r * 0.24, y - r * 0.7, r * 0.48, r * 1.4);
+}

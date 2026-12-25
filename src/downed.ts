@@ -38,7 +38,12 @@ export const downedRules = {
   // A downed soldier draws enemy fire again for this long after firing.
   shotExposureTicks: 60,
   // Self-dressing a light wound, once per life.
-  dressHp: 60,
+  // Below which it can be dressed, and what it mends to: a rifle bullet in
+  // the chest (85) then leaves him standing. Bots wait until they are worse
+  // hurt: stopping at 70 kept them from the fight and from calling the guns.
+  dressBelow: 70,
+  botDressBelow: 60,
+  dressHp: 90,
   dressTicks: 75,
   // Bots: how far they come to help, how often helpers are chosen, how far
   // they drag an exposed casualty toward the rear.
@@ -227,7 +232,7 @@ export function updateDressing(g: Game, p: Soldier, c: Command) {
     !c.interact ||
     p.downed ||
     (p.dressed && !medic) ||
-    p.hp >= (medic ? soldierHealth : downedRules.dressHp) ||
+    p.hp >= (medic ? soldierHealth : downedRules.dressBelow) ||
     p.hp <= 0 ||
     p.tank !== undefined ||
     p.mountedGun !== undefined ||
@@ -452,7 +457,7 @@ export function downedBotCommand(c: Command): Command {
 
 // A bot with a light wound and nobody to shoot stops to dress it.
 export function dressBotCommand(g: Game, p: Soldier): Command | null {
-  if (p.dressed || p.hp >= downedRules.dressHp || p.downed || p.tank !== undefined || p.mountedGun !== undefined) return null;
+  if (p.dressed || p.hp >= downedRules.botDressBelow || p.downed || p.tank !== undefined || p.mountedGun !== undefined) return null;
   const last = p.recentDamage?.at(-1)?.tick ?? -Infinity;
   if (!p.dressing && (p.target >= 0 || g.tick - last < 90)) return null;
   p.mode = "Dressing";

@@ -1,3 +1,4 @@
+import { aidPostAt, aidPostFor, aidPostsOpen } from "./aid-posts";
 import { bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./downed";
 import { barricadeAt, barricadeRules } from "./barricades";
 import { bodyInReach } from "./missions/bodies";
@@ -6,6 +7,7 @@ import { sapperRules, wireInReach } from "./sapper";
 import { shownName } from "./soldier-names";
 import { partyOf } from "./stretcher";
 import { dist } from "./map";
+import { soldierHealth } from "./weapon-stats";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 
@@ -75,11 +77,15 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   // A stretcher bearer beside a hurt comrade on his feet.
   const patient = patientInReach(g, p);
   if (patient) return `<small class="care-prompt">HOLD ${use} · HEAL ${shownName(g, patient).toUpperCase()}</small>`;
+  const post = p.hp < soldierHealth ? aidPostAt(aidPostsOpen(g), p) : undefined;
+  if (post) return `<small>AID POST · HEALING</small>${bar(p.hp / soldierHealth)}`;
   return "";
 }
 
 // A quieter line under the vitals for a light wound you can still dress.
-export function dressingHint(p: Soldier, use: string): string {
-  if (isMedic(p)) return p.hp > 0 && !p.downed && p.hp < 100 ? `<small>HOLD ${use} · HEAL</small>` : "";
-  return p.hp > 0 && !p.downed && !p.dressed && p.hp < downedRules.dressHp ? `<small>HOLD ${use} · HEAL (ONCE)</small>` : "";
+export function dressingHint(g: Pick<Game, "aidPosts" | "offensive" | "sectors">, p: Soldier, use: string): string {
+  const post = aidPostFor(aidPostsOpen(g), p),
+    way = post && !aidPostAt([post], p) ? `<small>AID POST · ${Math.round(dist(post, p))} m</small>` : "";
+  if (isMedic(p)) return p.hp > 0 && !p.downed && p.hp < 100 ? `<small>HOLD ${use} · HEAL</small>` : way;
+  return p.hp > 0 && !p.downed && !p.dressed && p.hp < downedRules.dressBelow ? `<small>HOLD ${use} · HEAL (ONCE)</small>` : way;
 }

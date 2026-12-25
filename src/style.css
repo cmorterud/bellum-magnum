@@ -1989,6 +1989,31 @@ b.behind, span.behind { color: #e0907e; }
   pointer-events: none;
 }
 .friend-mark[hidden] { display: none; }
+/* The way to an aid post, for a hurt man (src/app/aid-post-view.ts). */
+.aid-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #f4f1e6;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+  pointer-events: none;
+}
+.aid-mark[hidden] { display: none; }
+.aid-mark i {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0 auto 2px;
+  border-radius: 2px;
+  background:
+    linear-gradient(#b3261e, #b3261e) center / 12px 4px no-repeat,
+    linear-gradient(#b3261e, #b3261e) center / 4px 12px no-repeat,
+    #f4f1e6;
+  box-shadow: 0 1px 3px #000a;
+}
 .section-mark { padding-bottom: 3px; border-bottom: 2px solid #64bdd6; color: #fff; }
 .section-name[hidden], .section-mark[hidden], .muster-mark[hidden] { display: none; }
 /* Over the men coming to the player's whistle (src/app/muster-view.ts). */

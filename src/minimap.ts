@@ -13,7 +13,8 @@ import { fortLevel, fortLevels as levels, type FortLevel } from "./fort-plan";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import type { Team } from "./sim-types";
-import { allyMarks, drawAllyDot, drawIronMark, fitCanvas } from "./ally-marks";
+import { aidPostsOpen } from "./aid-posts";
+import { allyMarks, drawAidMark, drawAllyDot, drawIronMark, fitCanvas } from "./ally-marks";
 import { armoured } from "./iron-rules";
 import { sidePosts } from "./artillery";
 
@@ -281,6 +282,13 @@ export class Minimap {
         ctx.fillStyle = "#efd07b";
         ctx.fill();
       }
+    // Your side's aid posts, where hurt men are patched up.
+    for (const post of aidPostsOpen(g)) {
+      const dx = post.x - this.centre.x,
+        dz = post.z - this.centre.z;
+      if (post.team !== g.localPlayer.team || Math.hypot(dx, dz) > reach) continue;
+      drawAidMark(ctx, mid + dx * scale, mid + dz * scale, this.frameSize < 150 ? 3.5 : 4.5);
+    }
     // Close-quarters weapons lying near: small white diamonds.
     for (const drop of g.weaponDrops.list) {
       if (!isFoundWeapon(drop.weapon)) continue;
