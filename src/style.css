@@ -2066,6 +2066,15 @@ b.behind, span.behind { color: #e0907e; }
 .fl-pin.job { color: #efd07b; }
 .fl-pin.enemy { color: #f0806a; }
 .fl-pin.own { color: #8fd0e2; }
+.fl-pin.mate { color: #8fd0e2; }
+.fl-pin.mate :is(b, small) { display: none; }
+.fl-pin.mate i { left: -4px; top: -6px; border-width: 4px; border-top-width: 6px; border-bottom: 0; opacity: 0.8; }
+.fl-pin.winch { color: #d9c795; }
+.fl-pin.winch b { font-size: 10px; opacity: 0.85; }
+.fl-pin.hunting { color: #ff9a5c; }
+.fl-pin.marked { color: #ffd84a; }
+.fl-pin.marked i::after { content: ""; position: absolute; left: -17px; top: -20px; width: 30px; height: 30px; border: 2px solid currentColor; border-radius: 50%; }
+.fl-pin.marked.away i::after { top: -9px; }
 .fl-dials { flex-shrink: 0; display: grid; grid-template-columns: auto auto; gap: 8px 22px; padding: 12px 16px; background: #101a1ab8; }
 .fl-dials small, .fl-guns small { display: block; font-size: 10px; font-weight: 700; letter-spacing: 1px; opacity: 0.8; }
 .fl-dials strong { font-size: 26px; line-height: 1; }
