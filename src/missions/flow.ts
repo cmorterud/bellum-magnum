@@ -12,8 +12,9 @@ export function open(g: Game, m: MissionState, stage: string) {
   m.since = g.tick;
   g.emit({ type: "mission", phase: "stage", stage });
 }
-export function finish(g: Game, m: MissionState, result: "won" | "failed", reason: string, seconds = curtainSeconds[result]) {
+export function finish(g: Game, m: MissionState, result: "won" | "failed", reason: string, seconds?: number) {
   if (m.result) return;
+  seconds ??= (result === "won" && g.map.mission?.curtain) || curtainSeconds[result];
   m.result = result;
   m.reason = reason;
   m.since = g.tick;

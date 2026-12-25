@@ -67,6 +67,10 @@ export function canopyGeometry() {
   return { positions, normals, uvs, indices, colors };
 }
 
+/** How long his canopy has been on its way, in the ticks drawParachute counts: streaming behind him until the cord is pulled. */
+export const canopySince = (tick: number, jumped: number, cord: number | undefined) =>
+  cord === undefined ? Math.min(tick - jumped, chuteOpens.at - 1) : Math.max(0, tick - cord) + chuteOpens.at - 4;
+
 /** Hangs the canopy over him at this tick, or takes it away. */
 export function drawParachute(self: Renderer, id: number, at: { x: number; y: number; z: number } | undefined, since = 0) {
   const canopies = self.parachutes;

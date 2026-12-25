@@ -37,6 +37,7 @@ import { groundLayerPixelsWork, groundLayerSize } from "../ground-layers";
 import { surfacePixels, dustPixels, type SurfaceKind } from "../battlefield-look";
 import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
 import * as pc from "playcanvas";
+import { airshipKit } from "./map-models";
 import { forestGeometry, type ForestShape } from "../forest-geometry";
 import { setMaterialChunk } from "../engine/render/shader-chunks";
 import { pixelsPerMetre, wireOpacityPS, wireRules } from "../engine/render/wire-lines";
@@ -168,12 +169,20 @@ export function* collectBakedSurfaces(self: Renderer): Work {
 }
 
 export function surfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
-  const key = `surface-${kind}-${tint}`;
+  // Linen that a mission is to burn has a material of its own (src/render/airship-burning.ts).
+  const burns = kind === "fabric" && !!self.map.mission?.burns,
+    family = `surface-${kind}${burns ? "-burns" : ""}`,
+    key = `${family}-${tint}`;
   if (!self.materials.has(key)) {
-    const m = buildSurfaceMaterial(self, kind, tint);
+    const make = (dye: string) => {
+      const made = buildSurfaceMaterial(self, kind, dye);
+      if (burns) airshipKit().burnable(self, made);
+      return made;
+    };
+    const m = make(tint);
     // Tints of one textured surface fold into one vertex-coloured batch
     // material (src/engine/render/tint-folding.ts); the ground has its own shader and stays.
-    if (kind !== "mud") self.tintFolding?.register(m, `surface-${kind}`, color(tint), () => buildSurfaceMaterial(self, kind, "#ffffff"));
+    if (kind !== "mud") self.tintFolding?.register(m, family, color(tint), () => make("#ffffff"));
     self.materials.set(key, m);
   }
   return self.materials.get(key)!;

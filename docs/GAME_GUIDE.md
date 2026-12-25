@@ -322,7 +322,11 @@ A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one p
 
 ### Burn the Airship
 
-A boarding party lands on the stern of the Zeppelin. A charge goes in at the aft engines, the bomb bay and the forward engines, in any order. Setting one takes five seconds, and for 28 seconds afterwards the crew come to pull it out: one of them alone at it for three seconds has it. When the third catches, fire runs the length of the hull from the far end, in 125, 100 or 85 seconds. The way off is the end of the top walk ahead of it, by parachute. On Veteran every shot fired in the gallery lets gas out and takes a second off the clock, up to thirty.
+A boarding party lands on the stern of the Zeppelin. A charge goes in at the aft engines, the bomb bay and the forward engines, in any order. Setting one takes five seconds, and for 28 seconds afterwards the crew come to pull it out: one of them alone at it for three seconds has it. When the third catches, she is alight at the far end and the fire comes after the party (`src/missions/airship-fire.ts`).
+
+The fire breaks out 18, 14 or 11 m behind the hindmost player, by difficulty, and runs along her at 2.5, 3.3 or 4.1 m/s. It comes on faster when it has been left far behind, only creeps while the way out still leads back towards it, and holds back for six seconds once, the first time somebody goes down in front of it, so a friend can drag him clear. What it reaches burns: the skin goes to bare ribs and the gas cells burst. The crew stop fighting and run too. On Veteran every shot fired in the gallery lets gas out, which starts the fire nearer and brings it on faster.
+
+Near the end a length of the top walk drops out and has to be jumped; a man who falls short climbs out of the hole. Running off the end of the walk needs no key. The cord answers to Interact or Jump from 0.6 s, and the parachute opens by itself after 3.2 s. When the last man is off, her back breaks and both halves go down past the parachutes. The debrief says how near the fire came, who was last off and how many of the crew were left aboard.
 
 ### Lights Out
 

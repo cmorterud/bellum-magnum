@@ -8,6 +8,7 @@ import type { V3 } from "../engine/vec";
 import { rollingAt, type RollingTrack } from "../rolling-stock";
 import type { Renderer } from "../rendering";
 import type { RenderScene } from "./scene";
+import { burningPitch } from "./airship-burning";
 
 interface VoyageView {
   wheel: pc.Entity;
@@ -90,8 +91,8 @@ export function applyVoyage(self: Renderer, g: RenderScene, tick: number, dt: nu
     turning = Math.max(-step, Math.min(step, bound - view.course));
   view.course = tick < 30 ? bound : view.course + turning;
   view.wheel.setLocalEulerAngles(view.course * 200, 0, 0);
-  const falling = ended && bound > 0 ? Math.min(1, view.over / down.seconds) : 0,
-    pitch = falling * falling * down.pitch;
+  const falling = ended && bound > 0 && !g.mission ? Math.min(1, view.over / down.seconds) : 0,
+    pitch = g.mission ? burningPitch(self, g, dt) : falling * falling * down.pitch;
   turnOf(view.course * voyageRules.turn + 0.01, roll, pitch, view.world);
   self.app.scene.skyboxRotation = view.world;
   self.sun.setRotation(new pc.Quat().mul2(view.world, view.base));

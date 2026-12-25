@@ -29,6 +29,7 @@ export const supportsMission = (map: Pick<MapDefinition, "id">) => !!missionOf(m
 export function missionMap(map: MapDefinition): MapDefinition {
   const id = missionOf(map);
   if (!id) return map;
-  const { offensive: _offensive, ...rest } = map;
-  return { ...rest, scoring: "eliminations", artillery: false, mission: missionScript(id).plan };
+  const { plan, field } = missionScript(id);
+  const { offensive: _offensive, ...rest } = field ? field(map) : map;
+  return { ...rest, scoring: "eliminations", artillery: false, mission: plan };
 }

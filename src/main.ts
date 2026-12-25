@@ -264,6 +264,8 @@ try {
         info: () => profile.info(),
         started: () => started && game.tick > 0,
         tick: () => game.tick,
+        // For a scenario that starts from a moment deep in a mission (tools/profile.mjs, "airship-fire").
+        game: () => game,
         warmedUp: () => warmedUp,
         perf: () => battlePerformance.summary(),
         audio: () =>

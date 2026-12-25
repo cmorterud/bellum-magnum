@@ -1,3 +1,4 @@
+import { isPlayer } from "../missions/crew";
 import { agoText, reportAge, shownFlags } from "../flag-reports";
 import { type MarkLayer, setText } from "./hud-text";
 import { coopState } from "./coop-state";
@@ -400,7 +401,9 @@ export function hud(host: HudHost, now: number) {
   const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);
   const forming = musterOf(host.game, p),
     line = forming && musterCount(host.game, forming);
-  if (!line && !quiet)
+  // On his own, or with only other players by him, there is nobody to answer it.
+  const heard = !host.game.mission || host.game.players.some((q) => q.team === p.team && q.hp > 0 && !isPlayer(host.game, q));
+  if (!line && !quiet && heard)
     staged.ammo += `<small>${keyLabel(host.settings.bindings.whistle)} · CALL A CHARGE${whistleIn ? ` · ${whistleIn}s` : ""}</small>`;
   const battery = artilleryReadiness(host.game, p);
   // Ready guns have their banner and their key in the strip; at night this line counts the flares.
@@ -599,7 +602,9 @@ export function hud(host: HudHost, now: number) {
   const care = careHud(host.game, p, useKey);
   if (care) staged.capture = care;
   const mission =
-    host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.grenade)) : "";
+    host.game.mission && (!care || p.downed)
+      ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.grenade), keyLabel(host.settings.bindings.mantle))
+      : "";
   if (mission) staged.capture = mission;
   staged.health += dressingHint(p, useKey);
   if (host.game.mission?.ride) {
