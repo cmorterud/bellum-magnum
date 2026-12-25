@@ -66,6 +66,7 @@ import {
   killerPin,
   ironView,
   sectionView,
+  friendMarks,
   musterView,
   battleSidebar,
   minimap,
@@ -657,6 +658,15 @@ function runFrame(now: number) {
     drawFlight(drawTick, dt);
     ironView.draw(game, !paused, audio);
     sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
+    // Co-op friends carry their own markers; in a public battle, his squad's do.
+    friendMarks.draw(
+      renderer,
+      game,
+      yaw,
+      pitch,
+      !paused && !held("scoreboard") && !tacticalMap.open && !glasses && settings.hud !== "frontLine" && !periscopeRaised(game.localPlayer),
+      (q) => coopMode && game.humanPlayerIds.includes(q.id) && (!battleMode || playerSquad(q.id) === playerSquad(game.localPlayerId)),
+    );
     musterView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     if (audio && !paused) renderer.chargeView?.hear(audio, game.localPlayer);
     if (audio && !paused && game.map.zeppelin) airshipKit().hearAirship(audio, game);

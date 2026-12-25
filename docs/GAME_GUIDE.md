@@ -160,6 +160,8 @@ A side has one out at a time. Where every player is on one side (solo and co-op)
 
 ### Your section
 
+**Friend or enemy.** A small blue mark shows over friends you can see near your crosshair within 60 m (further through a scope), and the crosshair turns blue while it rests on one. Nobody is marked through walls, smoke or fog, and enemies are never marked. Every man also wears an armband and a patch between the shoulder blades, blue on your side and red on the enemy's. *Almost nothing* hides the marks and the blue crosshair (`src/friend-marks.ts`).
+
 Once you move off, up to five bots of your side fall in behind you: five on the big fields, three when it is six a side, shared out when several players are on one side (none at all when that leaves fewer than two each). Their names stand over your health, and over their heads within 20 m; on the maps they are the larger dots with a white rim. Press **4** (remappable as *Order your section*) to give the one order that fits what you are looking at, shown above their names before you press:
 
 - **A flag you don't hold**: they storm it, moving while they fight, and stay to hold it once it is yours.

@@ -249,8 +249,8 @@ export function cloakMesh(army: CloakArmy, detail: CloakDetail): CloakMesh {
   const cells = detail === "near" ? 5 : detail === "mid" ? 2 : 1,
     top = look.neck === "hood" ? 0.37 : 0.245;
   grid(
-    Array.from({ length: cells + 1 }, (_, i) => -0.1 + (0.2 * i) / cells),
-    Array.from({ length: cells + 1 }, (_, i) => top + (0.075 * i) / cells),
+    Array.from({ length: cells + 1 }, (_, i) => -0.15 + (0.3 * i) / cells),
+    Array.from({ length: cells + 1 }, (_, i) => top + (0.115 * i) / cells),
     patchAt,
     () => [0.95, 0, 1, 0.5],
   );
