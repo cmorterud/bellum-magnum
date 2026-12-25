@@ -30,7 +30,7 @@ export const botMortarRules = {
   // An enemy group is anyone within this of the aim point.
   groupRadius: 5,
   // Set up only with an enemy this far off: nearer, fight with the pistol.
-  setUpBetween: [36, 84] as const,
+  setUpBetween: [32, 110] as const,
   tooClose: 22,
   // With no target this long and orders elsewhere, pack up and move on.
   idleTicks: 25 * 30,

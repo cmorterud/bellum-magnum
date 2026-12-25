@@ -169,8 +169,10 @@ it("sends bots out of a cloud and masks them on the way", () => {
 // soldiers go down and stretcher bearers fetch them, seed 3's choose only gas.
 // Seed 9 since Ypres's ground moved (2026-12-24): one battle in four calls the
 // battery inside two minutes, before that change and after it (seeds 1 to 9).
+// Seed 4 since the mortar reaches 120 m (2026-12-25): 11 battles of 16 call it,
+// 12 before; seed 9 went from one call to none, and seed 4 makes two either way.
 it("finishes a seeded 20v20 battle by score with bots calling the battery on a gas front", () => {
-  const g = new Game(new WorldCollision(trenchMap), true, 120 * 30, 9, undefined, { map: trenchMap, humanPlayerIds: [], teamSize: 20 });
+  const g = new Game(new WorldCollision(trenchMap), true, 120 * 30, 4, undefined, { map: trenchMap, humanPlayerIds: [], teamSize: 20 });
   let gasCalls = 0,
     shellCalls = 0;
   while (g.phase === "playing") {

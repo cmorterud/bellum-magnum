@@ -19,7 +19,7 @@ import { kickTarget } from "../kick";
 import { pads } from "../pads";
 import { scoped } from "../loadouts";
 import { PadPlay } from "./pad-play";
-import { el } from "./page-shell";
+import { el, mortarMap } from "./page-shell";
 import { flownIn } from "../missions/brief";
 import { coopMode, demo } from "./params";
 import { training } from "./page-map";
@@ -66,7 +66,7 @@ export function command(): Command {
   const c = idle();
   const { x, z } = steer();
   // toward: a patrol car goes where the camera looks (src/sidecar.ts driveToward).
-  c.drive = { throttle: z, turn: x, toward: yaw };
+  c.drive = { throttle: mortarMap.wind(game, z), turn: x, toward: yaw };
   c.x = x * Math.cos(yaw) + z * Math.sin(yaw);
   c.z = x * Math.sin(yaw) - z * Math.cos(yaw);
   c.yaw = yaw;
@@ -367,6 +367,11 @@ window.addEventListener("mousemove", (e) => {
     tacticalMap.move(e, document.pointerLockElement === renderer.canvas);
     return;
   }
+  const laid = mortarMap.drag(game, yaw, e.movementX, e.movementY, settings.lookSpeed);
+  if (laid !== undefined) {
+    setYaw(laid);
+    return;
+  }
   const sensitivity =
     (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002) * settings.lookSpeed;
   setChuteLook(performance.now());
@@ -517,6 +522,12 @@ setPadPlay(
       return p.equippedSlot === "sidearm" ? "primary" : "sidearm";
     },
     turn(across, up) {
+      // The map works in pixels of mouse travel, 0.002 of a turn each.
+      const laid = mortarMap.drag(game, yaw, across / 0.002, -up / 0.002, 1);
+      if (laid !== undefined) {
+        setYaw(laid);
+        return;
+      }
       setChuteLook(performance.now());
       if (training?.basic && across) setLookedAt(performance.now());
       setYaw(yaw + across);

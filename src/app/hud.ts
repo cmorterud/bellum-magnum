@@ -499,7 +499,7 @@ export function hud(host: HudHost, now: number) {
       `<small>${gun.weaponId} · ${Math.ceil(gun.hp)} HEALTH</small><strong>${gun.ammo}<em> / ${mortarRules.bombs} BOMBS</em></strong>` +
       `<small class="mortar-card">${Math.round(gun.mortar.range)} m AWAY · LANDS IN ${(flightTicks(gun.mortar.range) / 30).toFixed(1)} s · ±${mortarSpread(gun).toFixed(1)} m</small>` +
       `<small${refused ? ' class="mortar-refused"' : ""}>${loading}</small><div class="gun-traverse" aria-label="Mortar traverse"><i style="left:${traverse}%"></i></div>` +
-      `<small>${key("forward")}/${key("backward")} · FARTHER / CLOSER　 ${useKey} · STAND UP</small>`;
+      `<small>${key("forward")}/${key("backward")} · FARTHER / CLOSER　 HOLD ${aimName()} · MAP</small><small>${useKey} · STAND UP</small>`;
   } else if (gun?.field) {
     const field = gun.field,
       spec = fieldGunSpecs[field.model];

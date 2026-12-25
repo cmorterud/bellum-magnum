@@ -68,6 +68,7 @@ import {
   ironView,
   sectionView,
   aidPostView,
+  mortarMap,
   friendMarks,
   musterView,
   battleSidebar,
@@ -670,6 +671,7 @@ function runFrame(now: number) {
     ironView.draw(game, !paused, audio);
     sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     aidPostView.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !glasses && settings.hud !== "frontLine");
+    mortarMap.update(game, buttons.aim && !paused && !held("scoreboard") && !tacticalMap.open);
     // Co-op friends carry their own markers; in a public battle, his squad's do.
     friendMarks.draw(
       renderer,

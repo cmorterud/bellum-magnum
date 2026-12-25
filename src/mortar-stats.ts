@@ -88,17 +88,18 @@ export const mortarFor = (faction: FactionId | undefined) => mortarStats.find((m
 export const isMortarWeapon = (name: string) => mortarStats.some((m) => m.name === name);
 
 export const mortarRules = {
-  // One trench line ahead: never under the bomb's arming distance, never at the rear.
-  minRange: 40,
-  maxRange: 80,
+  // From the next trench to the line behind it, never under the bomb's arming distance.
+  minRange: 30,
+  maxRange: 120,
   startRange: 60,
-  // W/S (or a bot's order) wind the range card in or out this fast, in metres per second.
-  rangeRate: 12,
+  // The range card winds in or out at up to this, in metres per second (W and S
+  // turn it at half that, src/app/mortar-map.ts).
+  rangeRate: 24,
   bombs: 7,
   // A bomb down the tube every two seconds.
   loadTicks: 60,
-  // A high lob: 2.5 s at the shortest range, 4 s at the longest.
-  flightTicks: [75, 120] as const,
+  // A high lob: 2.2 s at the shortest range, 5 s at the longest.
+  flightTicks: [66, 150] as const,
   gravity: 9.8,
   // Bombs land inside this ring around the aim point when the tube has settled (m).
   spread: 1.5,
@@ -106,13 +107,13 @@ export const mortarRules = {
   // then settles back over a couple of seconds.
   bloomMax: 5,
   bloomPerRadian: 6,
-  bloomPerMetre: 0.12,
+  bloomPerMetre: 0.06,
   bloomPerShot: 1.6,
   bloomSettle: 2.2,
   // The bomb's whistle is heard this long before it lands.
   whistleTicks: 36,
-  // Aim points this close to either side's deployment line are refused.
-  spawnClearance: 34,
+  // Aim points this close to where either side comes back just now are refused.
+  spawnClearance: 20,
   // The tube's mouth above its baseplate, and where the bomb leaves it.
   muzzleHeight: 0.9,
   // How far behind the baseplate the mortarman kneels.

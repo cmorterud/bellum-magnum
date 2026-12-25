@@ -3,12 +3,15 @@ import { controlHints } from "./control-hints";
 import { freshControls } from "./controls";
 import { mountedGun, placementFor } from "./emplacements";
 import { testYard, type MapDefinition } from "./map";
-import { flightTicks, mortarAim, mortarMap, mortarSpread, splashReport, tubeElevation } from "./mortar";
+import { flightTicks, mortarAim, mortarMap, mortarSpread, mortarTargetBlocked, splashReport, tubeElevation } from "./mortar";
 import { mortarExplosionProfile, mortarFor, mortarRules } from "./mortar-stats";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
+import { battlefields } from "./battlefields";
+import { battleModes } from "./battle-modes";
+import { phaseSpawn, teamSpawn } from "./offensive";
 
 function field(id: MapDefinition["id"] = "village", yaw = 0) {
   const map: MapDefinition = { ...testYard, id, boxes: [], ...(id === "fort-vaux" ? { artillery: false as const } : {}) };
@@ -175,6 +178,22 @@ describe("trench mortar", () => {
     expect(gun.ammo).toBe(mortarRules.bombs);
   });
 
+  it("only guards the line a side comes back to now", () => {
+    const field = battlefields.find((m) => m.id === "trenches")!,
+      map = battleModes(field)[0].map,
+      g = new Game(new WorldCollision(map), true, 9000, 5, undefined, { map, teamSize: 4 });
+    const { offensive } = g,
+      last = offensive!.phases.length - 1;
+    for (const phase of [0, last]) {
+      offensive!.phase = phase;
+      for (const team of ["blue", "red"] as const) expect(mortarTargetBlocked(g, teamSpawn(g, team))).toBe(true);
+    }
+    // The attack has moved on: the ground it set out from is open again.
+    const start = phaseSpawn(map, 0, offensive!.attacker);
+    expect(Math.abs(start.x - teamSpawn(g, offensive!.attacker).x)).toBeGreaterThan(mortarRules.spawnClearance);
+    expect(mortarTargetBlocked(g, start)).toBe(false);
+  });
+
   it("reads the splash along and across the line of fire", () => {
     const from = { x: 0, z: 0 },
       aim = { x: 0, z: -60 };
@@ -190,7 +209,7 @@ describe("trench mortar", () => {
       controlHints(settings, s)
         .filter((h) => h.context)
         .map((h) => h.text);
-    expect(bold({ kind: "mortar" })).toEqual(["MOUSE TURN", "W/S FARTHER / CLOSER", "LMB FIRE", "E STAND UP"]);
+    expect(bold({ kind: "mortar" })).toEqual(["RMB MAP", "MOUSE TURN", "W/S FARTHER / CLOSER", "LMB FIRE", "E STAND UP"]);
     expect(bold({ kind: "foot", emplacement: "carry", mortar: true })).toEqual(["B SET UP MORTAR"]);
     expect(bold({ kind: "foot", emplacement: "placed", mortar: true })).toEqual(["B PICK UP MORTAR"]);
   });
