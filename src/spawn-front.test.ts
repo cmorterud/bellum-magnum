@@ -2,8 +2,9 @@ import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
-import { blocked, dist, groundElevation, groundHeight, walkSegment, type MapDefinition } from "./map";
-import { trenchMap } from "./trench-map";
+import { beyondPlayArea, blocked, dist, groundElevation, groundHeight, walkSegment, type MapDefinition } from "./map";
+import { trenchMap, ypresMap } from "./trench-map";
+import { gallipoliMap } from "./gallipoli-map";
 import { nightRaidMap } from "./night-map";
 import { villageMap, villageOffensiveMap } from "./village-map";
 import { verdunMap, verdunOffensiveMap } from "./verdun-map";
@@ -12,7 +13,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { zeppelinMap } from "./zeppelin-map";
 import { deploymentRules } from "./deployment";
 import { ctfMap } from "./ctf";
-import { dominationMap, teamSpawn } from "./offensive";
+import { dominationMap, phaseSpawn, teamSpawn } from "./offensive";
 import { frontSlot, spawnFront, spawnFrontRules, spawnLineDistance, spreadsAlongFront, trenchStandX } from "./spawn-front";
 import { ambientArtilleryRules } from "./artillery";
 
@@ -151,6 +152,18 @@ it.each([
   },
   60000,
 );
+
+// A spawn planned past the edge finds no spot there, and its men came up in the
+// middle of the field instead: on Scrubby Knoll, at Gallipoli (2026-12-24).
+it("plans every spawn of an attack well inside the play area", () => {
+  for (const map of [ypresMap, gallipoliMap, verdunOffensiveMap, villageOffensiveMap, springOffensiveMap])
+    map.offensive!.phases.forEach((_, i) => {
+      for (const team of ["blue", "red"] as const) {
+        const at = phaseSpawn(map, i, team);
+        expect(beyondPlayArea(at.x, at.z, map), `${map.id} phase ${i + 1} ${team}`).toBeLessThan(-3);
+      }
+    });
+});
 
 it("keeps stray heavy shells and gas off the whole spawn line", () => {
   // Ypres spawns along its reserve trench, so the line follows that trench's bends.

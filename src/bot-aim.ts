@@ -1,4 +1,5 @@
 import { aimWander } from "./ai/aim";
+import { exposedAimHeight, rifleHeight } from "./combat-rules";
 import type { Vec } from "./engine/vec";
 import { dist, navigationStep } from "./map";
 import type { BotSettings, Soldier } from "./sim-types";
@@ -9,6 +10,21 @@ export function botAimOffset(p: Soldier, tick: number, baseSpread: number) {
   const wander = aimWander(p.id, tick);
   const spread = baseSpread * (1 + 0.75 * p.aimBloom + shellShockRules.botSpread * (p.shock ?? 0));
   return { yaw: wander.yaw * spread, pitch: wander.pitch * spread };
+}
+/** How far below the first part of a man a bot sees (exposedAimHeight) his chest is. */
+const chestBelow = { standing: 0.42, low: 0.2 };
+/**
+ * Where a bot aims on a man, above his feet: his chest when nothing stands
+ * between, or else whatever shows over the cover. A head shot skips the
+ * wounded state, so aiming at every head left few men to save. On maps whose
+ * aim height is the chest already, and at a raised periscope, nothing changes.
+ */
+export function botAimHeight(g: Game, p: Soldier, target: Soldier) {
+  const shows = exposedAimHeight(g.map, target);
+  if (!g.map.terrain || (target.periscope && !target.periscope.broken && target.periscope.lift > 0.05)) return shows;
+  const chest = shows - (target.crouched || target.prone || target.downed ? chestBelow.low : chestBelow.standing);
+  const from = { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z };
+  return g.collision.ray(from, { x: target.x, y: target.y + chest, z: target.z }) > 0.99 ? chest : shows;
 }
 export const navigationSteps = new WeakMap<Soldier, { revision: number; point: Vec }>();
 export const closeWaypoint = 1;

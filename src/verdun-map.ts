@@ -662,17 +662,15 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
       phases: [
-        { flags: ["A", "B"], spawn: { red: { x: 63, z: 0 }, blue: { x: -86, z: 0 } } },
-        { flags: ["C", "D"], spawn: { red: { x: 14, z: 0 }, blue: { x: -100, z: 0 } } },
-        { flags: ["E", "F"], spawn: { red: { x: -50, z: 0 }, blue: { x: -146, z: 0 } } },
-        { flags: ["G"], spawn: { red: { x: -90, z: 0 }, blue: { x: -146, z: 0 } } },
+        { flags: ["A", "B"], spawn: { red: { x: 63, z: 0 }, blue: { x: -120, z: 0 } } },
+        { flags: ["C", "D"], spawn: { red: { x: 14, z: 0 }, blue: { x: -140, z: 0 } } },
+        { flags: ["E", "F"], spawn: { red: { x: -50, z: 0 }, blue: { x: -145, z: 0 } } },
+        { flags: ["G"], spawn: { red: { x: -90, z: 0 }, blue: { x: -145, z: 0 } } },
       ],
-      // At 40 a side these won 4 of 8 bot matches. With 4 men a soldier, 360 s
-      // and a 6 s French respawn it was 2 of 7 after the artillery revamp
-      // (2026-12-24), and the attack often stalled at the first flags.
-      pool: { perSoldier: 5, perPhase: 3 },
-      clock: { start: 420, perPhase: 240 },
-      defenderRespawn: 11,
+      // With everyone back in 5 s these won 0 of 4 bot matches at 40 a side, and
+      // 2 of 4 once the attack went over in waves (2026-12-24).
+      pool: { perSoldier: 5.5, perPhase: 3 },
+      clock: { start: 480, perPhase: 270 },
       waves: true,
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 } },
       // Domination and capture the flag play the seven flags end to end.

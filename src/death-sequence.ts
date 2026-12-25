@@ -4,8 +4,8 @@ import { deathStyleTicks, type DeathStyle } from "./death-style";
 
 // What the player sees and hears in the seconds after their own death.
 // Presentation only: the simulation has already decided the soldier is dead,
-// and the redeploy clock runs exactly as before (redeployTicks, 3 s for most
-// sides; the longest fall's lift ends right on it).
+// and the redeploy clock runs exactly as before (redeployTicks, 5 s; the
+// longest fall's lift is over well before it).
 //
 //   fall   the eye goes down with the body, in the same time as the death
 //          style's fall (src/death-style.ts): forward onto the ground, thrown

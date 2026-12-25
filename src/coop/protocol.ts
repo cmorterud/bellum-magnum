@@ -140,8 +140,10 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 85: a player's own name: Command.nameSeed, and Soldier.name on a person.
 // 86: an attack in waves whistles its men over: the event "wave" (src/ai/wave.ts).
 // 87: a player's whistle forms men up on him first (ChargeState.musters, the event "muster").
+// 88: everyone comes back after 5 s; bots aim at the chest; new spawns on every attack, and new
+// ground and flag order on Ypres and Gallipoli (OffensivePlan.phases).
 // 89: the cavalry charge at Beersheba (src/missions/charge.ts): Soldier.horse, .thrown and
-// the ride in MissionState, and its field. 88 is taken by another change on its way in.
+// the ride in MissionState, and its field.
 export const coopProtocol = 89;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;

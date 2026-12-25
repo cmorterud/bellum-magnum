@@ -239,6 +239,9 @@ export interface KitRuntime {
   // Fallen upper levels per 4 m rubble cell, which sets the rubble height there.
   fallen: Record<string, number[]>;
 }
+/** Where a side comes back in a phase: along its whole front, or only `half` metres either side of here. */
+export type PhaseSpawn = Vec & { half?: number };
+
 export interface OffensivePlan {
   attacker: "blue" | "red";
   // Soldiers a side in the attack, where it differs from defaultTeamSize: only
@@ -250,7 +253,7 @@ export interface OffensivePlan {
   // A phase falls only once the attacker holds every one of its flags.
   // `counterattack`: the defender's one rush at the attack as it first reaches
   // the phase's flags (src/counterattack.ts), and how long its men keep coming.
-  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>>; counterattack?: { seconds: number } }[];
+  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", PhaseSpawn>>; counterattack?: { seconds: number } }[];
   // The attack's men gather on a line and go over together on the whistle
   // rather than one by one as they come back (src/ai/wave.ts).
   waves?: true;
@@ -266,8 +269,6 @@ export interface OffensivePlan {
   pool: { perSoldier: number; perPhase: number };
   // Seconds on the clock at the start, and added as each phase falls.
   clock: { start: number; perPhase: number };
-  // Seconds the defender waits to redeploy; 5 (everyone's usual) when unset.
-  defenderRespawn?: number;
   // False where only the attack has tanks (Ypres: Germany had none in 1917).
   defenderTanks?: false;
   // Flags behind the attacker's own start line: the attacker holds them from
