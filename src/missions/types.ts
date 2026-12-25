@@ -46,7 +46,8 @@ export interface MissionPlan {
 /** An aeroplane at tick `at`, with how far it goes and turns in a tick, so a screen can draw it between them. */
 export interface Plane extends V3 {
   id: number;
-  side: "ours" | "theirs" | "wreck";
+  /** The players' own, the enemy, one that will not fly again, or the rest of the players' squadron. */
+  side: "ours" | "theirs" | "wreck" | "friends";
   yaw: number;
   pitch: number;
   roll: number;
@@ -62,6 +63,9 @@ export interface Plane extends V3 {
   /** What is left of her out of 100, and the tick she was shot down. */
   hp?: number;
   down?: number;
+  /** The one of ours an enemy is after, where it is not the players, and since when he has been on his tail. */
+  prey?: number;
+  onTail?: number;
 }
 /** A kite balloon on its cable. */
 export interface Balloon extends V3 {
@@ -92,6 +96,13 @@ export interface AirState {
   balloons: Balloon[];
   /** Ammunition wagons and the engine: what each has left. */
   train: number[];
+  /** What is left of the winch under each balloon. */
+  winches: number[];
+  /** Keeping their place in the squadron, and how far aside and above it the pilot has gone. */
+  rails?: boolean;
+  drift: { side: number; up: number };
+  /** The enemy the gunner has pointed out to the pilot. */
+  mark?: { id: number; at: number };
   /** Machine guns on the ground, by src/flight/land.ts airGuns. */
   guns: number[];
   /** Bombs on their way down. */
@@ -229,10 +240,28 @@ export type MissionEvent =
   | {
       type: "mission";
       phase: "burst";
-      kind: "archie" | "hit" | "bomb" | "wagon" | "crash" | "balloon" | "plane" | "shell" | "shrapnel" | "well";
+      kind: "archie" | "hit" | "bomb" | "wagon" | "crash" | "balloon" | "plane" | "shell" | "shrapnel" | "well" | "green" | "red";
       at: V3;
     }
-  | { type: "mission"; phase: "air"; news: "scouts" | "ace" | "aceDown" | "leak" | "plugged" | "lost" | "seats" | "back"; count?: number }
+  | {
+      type: "mission";
+      phase: "air";
+      news:
+        | "scouts"
+        | "ace"
+        | "aceDown"
+        | "leak"
+        | "plugged"
+        | "lost"
+        | "seats"
+        | "back"
+        | "free"
+        | "hunted"
+        | "saved"
+        | "mateDown"
+        | "winch";
+      count?: number;
+    }
   | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }
   | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "leap"; actor: number; at: V3 }
   | { type: "mission"; phase: "won" | "failed"; reason: string }

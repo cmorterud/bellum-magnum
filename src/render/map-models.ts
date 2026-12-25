@@ -12,6 +12,8 @@ type FortKit = typeof import("./fort");
 let fort: FortKit | undefined;
 type CavalryKit = typeof import("../cavalry/view");
 let cavalry: CavalryKit | undefined;
+type FlightKit = typeof import("../flight/kit");
+let flight: FlightKit | undefined;
 
 export async function loadMapModels(map: MapDefinition) {
   const wanted = !!map.motorcycles || !!map.slides;
@@ -22,6 +24,7 @@ export async function loadMapModels(map: MapDefinition) {
     // The airship's walkways are clad with the fort's own surfaces.
     (map.fort || map.zeppelin) && import("./fort").then((kit) => (fort = kit)),
     mapTraits(map).cavalry && import("../cavalry/view").then((kit) => (cavalry = kit)),
+    mapTraits(map).flight && import("../flight/kit").then((kit) => (flight = kit)),
   ]);
 }
 
@@ -47,4 +50,10 @@ export function fortKit(): FortKit {
 export function cavalryKit(): CavalryKit {
   if (!cavalry) throw Error("loadMapModels comes before the battlefield");
   return cavalry;
+}
+
+/** The country from the air, the aeroplanes over it and the crew's marks and dials. */
+export function flightKit(): FlightKit {
+  if (!flight) throw Error("loadMapModels comes before the battlefield");
+  return flight;
 }

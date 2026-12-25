@@ -36,19 +36,7 @@ import type { SpotMark } from "../spotting";
 import type { RoundHonours } from "../round-honours";
 import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 
-// 20: bayonet lunge, one-thrust kills and rewound melee contact (src/melee.ts).
-// 21: the squad leader picks the next battlefield after a round ("next"), the
-// rematch message carries it, and lobbies hear who is in the squad ("squad").
-// 22: a co-op room picks its mode (CoopSetup.mode), and snapshots carry capture the flag.
-// 23: the squad musters before the first round ("ready", "listed"): the squad and rematch
-// messages carry every seat's kit and readiness, the setup and the listing.
-// 24: soldiers' hot fields go only when they change (null = gone); copies carry every soldier whole.
-// 25: field guns on the tank maps (src/field-guns.ts): Emplacement.field, their shells, Command.shell.
-// 28: destruction changes carry the round hole a blast broke through walls
-// (DestructionChange.breaks, src/wall-holes.ts); clients make the same remnants.
-// 29: Sawmill's run vehicle is a patrol car: Command.drive.toward (drive where
-// you look), Sidecar.air/climb (airborne over crests), the 360° pedestal gun.
-// 30, 31: the patrol car slides through fast turns and down hillsides too steep to cross (Sidecar.slip).
+// What each number changed. Those before 32 are in this file's history.
 // 33: public battles (and Command.deploy: where a dead player comes back, a squadmate included) (CoopSetup.public, pb- rooms) seat up to 32 players, split between the sides.
 // 32: objects and lists in a snapshot (tanks, field guns, artillery...) go as
 // nested changes (WireSnapshot.patch), and tanks no longer carry their bot's plans.
@@ -145,9 +133,11 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 91: Gallipoli's defenders take a line at their flag (OffensivePlan.stand).
 // 92: Lights Out crosses all of no man's land: its start, the wire of Ypres at night, and the
 // mission events "stir" and "calm".
-// 93: Burn the Airship's fire and jump (src/missions/airship-fire.ts): her walkway that falls
+// 93: the Dawn Patrol's squadron (src/missions/dawn/squadron.ts): Plane.side "friends", .prey and .onTail,
+// AirState.rails, .drift, .winches and .mark, and more "air" and "burst" events.
+// 94: Burn the Airship's fire and jump (src/missions/airship-fire.ts): her walkway that falls
 // in, its numbers in MissionState.tally, and the cord a falling man pulls.
-export const coopProtocol = 93;
+export const coopProtocol = 94;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

@@ -5,7 +5,6 @@ import { viewFilter } from "../engine/render/view-filter";
 import { MarkHud } from "./mark-hud";
 import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
-import { flightSounds, engineNote } from "../flight/sound";
 import { coopState } from "./coop-state";
 import { missionScript } from "../missions/scripts";
 import { airshipKit } from "../render/map-models";
@@ -42,6 +41,7 @@ import { rainIntensity } from "../weather";
 import { tankEngineVoice } from "../tank-audio";
 import { sidecarEngineVoice } from "../sidecar";
 import { aircraftDrone, aircraftAt } from "../sky-life";
+import { flightKit } from "../render/map-models";
 import { missionAircraft, strafeAircraft, strafeRoar } from "../strafe-planes";
 import { masked } from "../gas";
 import { placementFor, mountedGun } from "../emplacements";
@@ -58,7 +58,6 @@ import {
   combatOverlay,
   el,
   root,
-  flightHud,
   combatFeedback,
   gasScreen,
   killerPin,
@@ -69,6 +68,7 @@ import {
   minimap,
   hudBeat,
   spreadRing,
+  columns,
 } from "./page-shell";
 import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from "./params";
 import { training } from "./page-map";
@@ -161,6 +161,7 @@ function updateDeathScreen(now: number) {
   } else if (frame.heart === 0) nextHeartbeat = Infinity;
 }
 const markHud = new MarkHud(el("hud"));
+let railed = false;
 function turnToWatch(p: Soldier, dt: number) {
   // In an aeroplane his seat comes round with it, and he sees out of it with his own eyes.
   if (p.aloft) {
@@ -175,11 +176,14 @@ function turnToWatch(p: Soldier, dt: number) {
     if (crew) {
       // The pilot looks where he wants her to go, and leans on the rudder; the other man's seat comes round with her.
       const flies = p.id === crew.pilot,
-        seat = p.id * 2 + Number(flies);
-      if (seated !== seat) {
+        seat = p.id * 2 + Number(flies),
+        // In the squadron he only looks about; when he is given the stick she goes on the way she was going.
+        handed = flies && !crew.rails && railed && Math.abs(angleDelta(own.yaw, yaw)) > 0.5;
+      railed = !!crew.rails;
+      if (seated !== seat || handed) {
         setYaw(own.yaw + (flies ? 0 : Math.PI));
         setPitch(flies ? 0 : 0.05);
-      } else if (flies) setYaw(yaw + steer().x * 0.9 * dt);
+      } else if (flies && !crew.rails) setYaw(yaw + steer().x * 0.9 * dt);
       else setYaw(yaw + own.turn * 30 * dt);
       setSeated(seat);
       return;
@@ -202,18 +206,20 @@ function turnToWatch(p: Soldier, dt: number) {
 }
 // In an aeroplane: the crew's marks and dials (src/flight/hud.ts), and the guns that answer to no soldier's shot.
 let heardTick = -1;
+let flightHud: import("../flight/kit").FlightHud | undefined;
 function drawFlight(tick: number, dt: number) {
   const m = game.mission,
     p = game.localPlayer,
     up = !!m?.air && started;
   root.classList.toggle("flying", up);
-  if (!m || !up) return flightHud.rest();
+  if (!m || !up) return flightHud?.rest();
   if (game.tick !== heardTick) {
     const from = game.tick - heardTick > 10 ? game.tick - 1 : heardTick;
     heardTick = game.tick;
-    if (audio && !paused) for (const cue of flightSounds(game, from, p)) audio.play(cue);
+    if (audio && !paused) for (const cue of flightKit().flightSounds(game, from, p)) audio.play(cue);
   }
   const key = keyOf;
+  if (!flightHud) flightHud = new (flightKit().FlightHud)(el("hud"), columns);
   flightHud.draw({
     mission: m,
     id: p.id,
@@ -237,6 +243,7 @@ function drawFlight(tick: number, dt: number) {
       view: key("view"),
       primary: key("primary"),
       sidearm: key("sidearm"),
+      order: key("order"),
     },
   });
 }
@@ -529,7 +536,7 @@ function runFrame(now: number) {
           );
       }
       if (wholeTick % 3 === 0 && game.mission?.air) {
-        const note = engineNote(game.mission);
+        const note = flightKit().engineNote(game.mission, game.tick);
         audio?.aircraft(note.level, note.pitch);
       } else if (wholeTick % 3 === 0 && renderer.skyLifeOn) {
         const drone = aircraftDrone(aircraftAt(game.map, game.tick / 30, skyPlanes), { x: p.x, y: p.y + eyeHeightOf(p), z: p.z });
