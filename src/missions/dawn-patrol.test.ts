@@ -344,3 +344,64 @@ describe("the squadron", () => {
     expect(a.balloons[1].y - a.balloons[0].y).toBeGreaterThan(3);
   });
 });
+
+describe("the big dogfight", () => {
+  const start = (difficulty: Difficulty = "regular") => {
+    const g = patrol([0], difficulty);
+    while (g.mission!.stage !== "train" && g.tick < 6000) g.step(byItself(g, 0));
+    // The train goes up at once.
+    seatsOf(g).train = seatsOf(g).train.map(() => 0);
+    g.step(byItself(g, 0));
+    expect(g.mission!.stage).toBe("melee");
+    return g;
+  };
+  it.each(["recruit", "veteran"] as const)(
+    "sends few of them at the players, and lets few be deadly to a friend, on %s",
+    (difficulty) => {
+      const g = start(difficulty),
+        m = g.mission!,
+        up = (side: string) => m.planes!.filter((p) => p.side === side && p.down === undefined);
+      expect(up("theirs").length).toBeGreaterThanOrEqual(13);
+      let at = 0,
+        deadly = 0;
+      while (m.stage === "melee" && g.tick < 12000) {
+        seatsOf(g).hp = 100;
+        g.step(byItself(g, 0));
+        at = Math.max(at, up("theirs").filter((p) => m.tally[`for${p.id}`]).length);
+        deadly = Math.max(deadly, up("theirs").filter((p) => p.onTail !== undefined).length);
+      }
+      expect(at).toBeGreaterThan(0);
+      expect(at).toBeLessThanOrEqual(patrolRules.onPlayers[difficulty]);
+      expect(deadly).toBeGreaterThan(0);
+      expect(deadly).toBeLessThanOrEqual(patrolRules.deadly[difficulty]);
+      // Then home, with only the triplane still after them.
+      expect(m.stage).toBe("home");
+      for (let i = 0; i < 1300 && !m.result; i++) {
+        seatsOf(g).hp = 100;
+        g.step({ ...idle(), yaw: -Math.PI / 2, pitch: 0.1 });
+      }
+      expect(up("theirs").every((p) => p.kind === "triplane")).toBe(true);
+    },
+    30_000,
+  );
+  it("ends by itself for a crew that hits nothing", () => {
+    const g = start();
+    for (let i = 0; i < (patrolRules.fightSeconds + 5) * 30 && g.mission!.stage === "melee"; i++) {
+      seatsOf(g).hp = 100;
+      const spare = g.players[g.mission!.partner!];
+      spare.ammo = spare.reserve = 0;
+      g.step({ ...idle(), yaw: g.tick / 90 });
+    }
+    expect(g.mission!.stage).toBe("home");
+  });
+  it("sees the triplane off once before he can be shot down for good", () => {
+    const g = start(),
+      m = g.mission!,
+      ace = m.planes!.find((p) => p.kind === "triplane")!;
+    m.stage = "home";
+    ace.hp = patrolRules.aceHp.regular * 0.4;
+    shaken(g, m, ace);
+    expect(m.tally[`rest${ace.id}`]).toBe(g.tick + patrolRules.aceBack);
+    expect(m.tally.aceFled).toBe(1);
+  });
+});

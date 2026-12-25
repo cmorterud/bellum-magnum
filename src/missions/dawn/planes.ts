@@ -207,7 +207,7 @@ export function falls(g: Game, m: MissionState, p: Plane) {
   if (!met && p.y >= landHeight(p.x, p.z) + 3) return;
   burst(g, "crash", p);
   m.planes = m.planes!.filter((q) => q !== p);
-  for (const k of ["speed", "rest", "hurt"]) delete m.tally[`${k}${p.id}`];
+  for (const k of ["speed", "rest", "for", "flees", "up"]) delete m.tally[`${k}${p.id}`];
 }
 /** The players' own machine is hit. */
 export function hurt(g: Game, m: MissionState, amount: number) {
