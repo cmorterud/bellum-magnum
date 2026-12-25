@@ -7,7 +7,7 @@ import { forwardDeployment } from "../deployment";
 import { squadDeployment } from "../player-squads";
 import { frontSpawn } from "../spawn-front";
 import { respawnPlace } from "../respawn-spots";
-import { dismount } from "../emplacements";
+import { dismount, kitOwns, setsUpKit } from "../emplacements";
 import { soldierHealth } from "../weapon-stats";
 import type { DownedFate } from "../downed";
 import { resetGas } from "../gas";
@@ -39,15 +39,20 @@ export function selectLoadout(g: Game, p: Soldier, loadout: Loadout) {
   if (g.tick === 0) equipLoadout(p, loadout, kitFor(g.map));
 }
 
+// The gun he left standing in his last life. A mortar is lost with its bombs;
+// the new life carries a fresh one. A machine gun stays for his side, unless he
+// comes back with the other set-up kit: he could neither pack the old gun nor
+// set up the new one while it stood.
+function clearLeftGun(g: Game, p: Soldier) {
+  const left = g.emplacements.get(p.id);
+  if (!left || !(left.mortar || (setsUpKit(p) && !kitOwns(p, left)))) return;
+  const operator = left.operator === undefined ? undefined : g.players[left.operator];
+  if (operator) dismount(g, operator, false);
+  g.emplacements.delete(p.id);
+}
+
 export function respawn(g: Game, p: Soldier) {
   dismount(g, p, false);
-  // A mortar left behind is lost with its bombs; the new life carries a fresh one.
-  const left = g.emplacements.get(p.id);
-  if (left?.mortar) {
-    const operator = left.operator === undefined ? undefined : g.players[left.operator];
-    if (operator) dismount(g, operator, false);
-    g.emplacements.delete(p.id);
-  }
   p.emplacementLost = false;
   p.packedEmplacement = undefined;
   dropFlame(g, p);
@@ -64,6 +69,7 @@ export function respawn(g: Game, p: Soldier) {
       (g.humanPlayerIds.includes(p.id) ? "rifleman" : rostered === "marksman" && scopedAtPerches(g.map) ? "rifleman" : rostered),
     kitFor(g.map),
   );
+  clearLeftGun(g, p);
   const retainedKind = legacyWeapon ?? (retainedPrimary?.kind !== "flamethrower" ? retainedPrimary?.kind : undefined);
   if (retainedKind && p.inventory && p.loadout !== "emplacement" && p.loadout !== "mortar") {
     p.weapon = retainedKind;

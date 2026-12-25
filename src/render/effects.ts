@@ -35,7 +35,8 @@ import { fieldGunMuzzle, tankGunMuzzle, tracerEvery, tracerRound } from "../muzz
 import { heatRules } from "../weapon-heat";
 import { firstPersonView, barrelEnd, viewDirection } from "../player-view";
 import { dustShare } from "../shell-dust";
-import { smokeRules, smokeDensity } from "../smoke";
+import { hangingClouds, smokeOpaque, smokeShape } from "../smoke";
+import { smokeVeilOf } from "../engine/render/smoke-veil";
 import { artilleryRules } from "../artillery";
 import * as pc from "playcanvas";
 import { grenadeExplosionProfile } from "../destruction";
@@ -133,6 +134,9 @@ export function drawWeaponHeat(self: Renderer, g: RenderScene, dt: number) {
 }
 
 export function drawSmoke(self: Renderer, g: RenderScene, alpha: number) {
+  const now = self.drawTick(g, alpha) + 1;
+  if (self.app.graphicsDevice)
+    smokeVeilOf(self.app.graphicsDevice as pc.GraphicsDevice).set(hangingClouds(g, self.map, now), self.camera, smokeOpaque);
   const wind = self.wind;
   const active = new Set(g.smokeClouds.map((s) => s.id));
   for (const [id, volume] of self.smokeVolumes)
@@ -159,11 +163,9 @@ export function drawSmoke(self: Renderer, g: RenderScene, alpha: number) {
       self.smokeVolumes.set(cloud.id, volume);
     }
     const age = (g.tick - cloud.bornAt + alpha) / 30,
-      density = smokeDensity(cloud, self.drawTick(g, alpha) + 1);
-    const radius = smokeRules.radius * (0.3 + 0.7 * density),
-      height = smokeRules.height * (0.5 + 0.5 * density);
+      { density, radius, height } = smokeShape(cloud, now);
     volume.root.setPosition(cloud.x, cloud.y, cloud.z);
-    volume.material.opacity = density * 1.3;
+    volume.material.opacity = density * 2.2;
     volume.material.update();
     for (let i = 0; i < volume.root.children.length; i++) {
       const puff = volume.root.children[i],
@@ -175,13 +177,13 @@ export function drawSmoke(self: Renderer, g: RenderScene, alpha: number) {
         lean = radius * 0.06 * Math.min(1, windStrength(wind, age, cloud.x, cloud.z)) * (rise + 1) * 0.5;
       puff.setLocalPosition(
         Math.cos(angle) * radius * ring * (1 - 0.12 * ring) + wind.dir.x * lean,
-        rise * height * 0.16,
+        rise * height * 0.25,
         Math.sin(angle) * radius * ring * (1 - 0.12 * ring) + wind.dir.z * lean,
       );
       const swell = 1 + Math.sin(age * 0.8 + i) * 0.06;
       self.faceCamera(puff as pc.Entity, Math.sin(i * 2.4 + age * 0.15) * 9);
       // Keep the visible billows within the existing optical envelope.
-      puff.setLocalScale(radius * 1.15 * swell, 1, height * 1.5 * swell);
+      puff.setLocalScale(radius * 1.15 * swell, 1, height * 1.75 * swell);
     }
   }
 }

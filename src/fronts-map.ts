@@ -227,7 +227,7 @@ function pinSVG(id: string, pin: FrontPin, entry: FrontEntry, index: number) {
   const glyph =
     id === "zeppelin"
       ? `<path class="fm-pin-glyph" d="M-8 0C-8-3.4-3-4.6 1-4.6S8-2.6 9 0C8 2.6 5 4.6 1 4.6S-8 3.4-8 0ZM-8 0L-11-3.5V3.5Z"/>`
-      : `<text class="fm-pin-number" y="4.5" text-anchor="middle">${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"][index] ?? index + 1}</text>`;
+      : `<text class="fm-pin-number" y="4.5" text-anchor="middle">${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII"][index] ?? index + 1}</text>`;
   return `<g class="fm-pin" data-front="${id}" role="radio" tabindex="-1" aria-checked="false" aria-label="${name}, ${escape(pin.place)}" style="--i:${index}">
     <circle class="fm-reach" cx="${n(mx)}" cy="${n(my)}" r="24"/>
     <path class="fm-leader" d="M${n(x)} ${n(y)}L${n(mx - ux * medallion)} ${n(my - uy * medallion)}"/>
