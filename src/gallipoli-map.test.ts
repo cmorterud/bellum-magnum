@@ -144,7 +144,7 @@ it("plays a 100-soldier attack in which both sides climb, fight and capture", ()
   // 74, 133, never, 155, 72, 113 and 161 s, and seed 5 lost its spurs in CI.
   // Seed 2 since the classes (rifle grenades, stretcher bearers; 2026-12-19):
   // seeds 1-5 and 8 take the first spurs inside three minutes, 6 and 7 do not.
-  const g = new Game(new WorldCollision(map), true, 180 * 30, 2, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, 240 * 30, 2, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
   let shots = 0,
     deaths = 0,
     captures = 0;
@@ -155,7 +155,9 @@ it("plays a 100-soldier attack in which both sides climb, fight and capture", ()
   // 80 to 153 s over the same seeds (115 s on average, 103 s before; this
   // seed at 153 s), while the attack's wins over 48 full matches on four
   // maps went from 32 to 37 (2026-12-12): three minutes.
-  for (let i = 0; i < 180 * 30; i++) {
+  // Four since the attack goes over in waves: men gather before the first rush
+  // (2026-12-24).
+  for (let i = 0; i < 240 * 30; i++) {
     g.step(botCommand(g, g.players[0]));
     for (const e of g.events) {
       if (e.type === "fire") shots++;
@@ -166,7 +168,7 @@ it("plays a 100-soldier attack in which both sides climb, fight and capture", ()
   expect(shots).toBeGreaterThan(200);
   expect(deaths).toBeGreaterThan(10);
   expect(captures).toBeGreaterThan(1);
-  // Played as attack and defend, ANZAC takes the first spurs inside three minutes.
+  // Played as attack and defend, ANZAC takes the first spurs inside four minutes.
   expect(g.offensive!.phase).toBeGreaterThanOrEqual(1);
 });
 

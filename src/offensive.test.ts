@@ -32,6 +32,9 @@ import { rosterRoles } from "./loadouts";
 vi.setConfig({ testTimeout: 120000 });
 
 const plan = gallipoliMap.offensive!;
+// ANZAC's men in a match of six a side: at the start, and for each phase taken.
+const pool = Math.round(6 * plan.pool.perSoldier),
+  added = Math.round(6 * plan.pool.perPhase);
 // A small, still match: nobody moves or fires unless a test puts them somewhere.
 function still(teamSize = 6, map = gallipoliMap) {
   const g = new Game(new WorldCollision(map), true, 3600, 1915, undefined, {
@@ -76,9 +79,9 @@ describe("attack and defend", () => {
     expect(g.sectors.map((s) => s.owner)).toEqual(Array(8).fill("red"));
     expect(g.sectors.map((s) => flagStatus(g, s))).toEqual(["open", "open", "locked", "locked", "locked", "locked", "locked", "locked"]);
     expect(g.duration).toBe(offensiveDuration(plan) + 1);
-    expect(offensiveClock(g)).toBe("08:00");
-    // ANZAC gets eight respawns a man; the Ottoman army is never counted.
-    expect(g.reinforcements.remaining.blue).toBe(48);
+    expect(offensiveClock(g)).toBe("07:30");
+    // ANZAC gets its plan's respawns a man; the Ottoman army is never counted.
+    expect(g.reinforcements.remaining.blue).toBe(pool);
     expect(reinforcementsLeft(g, "red")).toBe(true);
     expect(teamSpawn(g, "blue")).toEqual(gallipoliMap.spawn.blue);
     expect(teamSpawn(g, "red")).toEqual(plan.phases[0].spawn!.red);
@@ -111,9 +114,15 @@ describe("attack and defend", () => {
         }
       if (!taken) blue(g).forEach((p) => stand(g, p, "B"));
     });
-    expect(taken).toMatchObject({ phase: "taken", taken: 1, next: 1, flags: ["A", "B"], added: { seconds: 270, reinforcements: 12 } });
-    expect(g.offensive!.deadline).toBe(before.deadline + 270 * 30);
-    expect(g.reinforcements.remaining.blue).toBe(before.pool + 12);
+    expect(taken).toMatchObject({
+      phase: "taken",
+      taken: 1,
+      next: 1,
+      flags: ["A", "B"],
+      added: { seconds: plan.clock.perPhase, reinforcements: added },
+    });
+    expect(g.offensive!.deadline).toBe(before.deadline + plan.clock.perPhase * 30);
+    expect(g.reinforcements.remaining.blue).toBe(before.pool + added);
     expect(g.sectors.map((s) => flagStatus(g, s))).toEqual(["taken", "taken", "open", "open", "locked", "locked", "locked", "locked"]);
     // ANZAC deploys 40 m behind Quinn's Post rather than at its planned spot.
     const c = gallipoliMap.sectors.find((s) => s.id === "C")!;
@@ -191,7 +200,7 @@ describe("attack and defend", () => {
     const g = still();
     const strip = offensiveStrip(g);
     expect(strip).toContain("PART 1 OF 6");
-    expect(strip).toContain("YOUR LIVES · 48");
+    expect(strip).toContain(`YOUR LIVES · ${pool}`);
     expect(strip.match(/class="padlock"/g)).toHaveLength(6);
     expect(reinforcementTally(g)).toBe("");
     const [win, first, lose] = offensiveBrief(gallipoliMap);

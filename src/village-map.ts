@@ -440,7 +440,7 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       ],
       ambush: true,
       // Germany won 3 of 4 bot matches with these men and spawns (2026-12-24).
-      pool: { perSoldier: 7.25, perPhase: 2 },
+      pool: { perSoldier: 8.5, perPhase: 2.25 },
       clock: { start: 465, perPhase: 360 },
       // At the whistle the grey columns march on the canal behind the guns.
       // Sunday morning: the bells ring for mass for the first seconds, until
