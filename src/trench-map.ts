@@ -731,6 +731,9 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
         { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 124, z: -1 } }, counterattack: { seconds: 40 } },
       ],
       waves: true,
+      // No defender line here: a flag can't fall while one German stands on it, and
+      // with a line they are never all off it. Britain won 1 of 24 bot matches with
+      // one, short or long, elastic or not, and 17 with none (2026-12-25).
       pool: { perSoldier: 6, perPhase: 2 },
       clock: { start: 510, perPhase: 270 },
       // Germany had no tanks in Flanders in 1917, and here its one tank parked

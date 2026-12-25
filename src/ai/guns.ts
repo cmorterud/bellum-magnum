@@ -36,6 +36,19 @@ export const gunRules = {
   smokeShort: 12,
   // How finely that ground is looked at.
   sample: 6,
+  // The set piece: men who go in together go behind their own shells.
+  // The shells fall this far in front of the flag, where its defenders lie, or
+  // on the enemies believed within `line` of that spot.
+  lineShort: 7,
+  line: 16,
+  // The men set off so long before the last shell that, at this many metres a
+  // second, they are `inside` metres from the flag as it lands: called shells
+  // don't hurt the caller's own side, and those under them stay down for a while.
+  run: 5.5,
+  inside: 9,
+  // A soldier with sight of the spot makes the call; if none has in this long,
+  // it is made off the map, with the wider circle a player's has.
+  sightedTicks: 30,
 };
 
 export interface GunOrder {
@@ -85,6 +98,28 @@ function openGround(g: AiWorld, from: Vec, flag: Vec) {
   return open;
 }
 
+/** How long before the end of a fire mission men this far from the flag set off to come in with its last shell. */
+export const followTicks = (metres: number) => Math.round((Math.max(0, metres - gunRules.inside) / gunRules.run) * 30);
+
+/** Where shells break a flag's defence for men who come from `from`: on the line in front of it. */
+export function lineTarget(g: AiWorld, team: Side, flag: Vec, from: Vec): Vec {
+  const d = Math.max(1, dist(from, flag)),
+    short = {
+      x: flag.x + ((from.x - flag.x) / d) * gunRules.lineShort,
+      z: flag.z + ((from.z - flag.z) / d) * gunRules.lineShort,
+    };
+  const seen = believedNear(g, team, short, gunRules.line);
+  if (seen.length < 3) return short;
+  return { x: seen.reduce((n, b) => n + b.x, 0) / seen.length, z: seen.reduce((n, b) => n + b.z, 0) / seen.length };
+}
+
+/** The call for a set piece: by sight at first, and off the map once `waited` is long enough. Null when he can't make it. */
+export function setPieceCall(g: AiWorld, p: AiSoldier, at: Vec, waited: number): (Vec & { area?: boolean }) | null {
+  if (!g.ai.fireMissionRefused(p, at)) return at;
+  const off = { ...at, area: true };
+  return waited >= gunRules.sightedTicks && !g.ai.fireMissionRefused(p, off) ? off : null;
+}
+
 // What this soldier should call for his squad's attack now, or null.
 export function gunOrder(g: AiWorld, p: AiSoldier, squad: AiSquad | undefined): GunOrder | null {
   const team = p.team,
@@ -92,6 +127,9 @@ export function gunOrder(g: AiWorld, p: AiSoldier, squad: AiSquad | undefined): 
   if (g.tick < g.artillery.readyAt[team] || squad?.reserve || !toTake(g, team, flag)) return null;
   // A storm calls its own (src/ai/storm.ts).
   if (g.picture?.sides[team]?.board?.storm?.flag === flag) return null;
+  // Men are standing on a wave's line: the strike is theirs (src/ai/wave.ts).
+  const wave = g.picture?.sides[team]?.board?.waves?.forming;
+  if (wave?.flag === flag && wave.waiting >= 0) return null;
   const at = g.sectors[flag];
   if (dist(p, at) >= gunRules.close) return null;
   const danger = g.ai.fireMissionDanger;

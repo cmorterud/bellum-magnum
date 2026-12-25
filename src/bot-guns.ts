@@ -10,6 +10,7 @@
 // delay, warning shell and minute, and only onto ground the caller can see.
 import { gunOrder, gunsHeld } from "./ai/guns";
 import { stormFireMission } from "./ai/storm";
+import { waveFireMission } from "./ai/wave";
 import { artilleryReach, artilleryRules, artilleryTargetReason, botsMayCall, observerPost } from "./artillery";
 import type { Command } from "./command";
 import { calledShellProfile } from "./destruction";
@@ -98,9 +99,9 @@ export function botGasTarget(g: Game, p: Soldier): Vec | null {
 // Writes a bot's call for the guns into his command, if he makes one.
 export function botGuns(g: Game, p: Soldier, squad: Squad | undefined, c: Command) {
   if (!g.artillery.enabled || g.tick < g.artillery.readyAt[p.team] || !botsMayCall(g, p.team)) return;
-  // A storm of the keep calls the guns onto it first (src/ai/storm.ts).
-  const storm = stormFireMission(g, p, squad);
-  if (storm) {
+  // Men about to go in together call the guns onto the line in front of the flag first (src/ai/storm.ts, wave.ts).
+  const storm = stormFireMission(g, p, squad) ?? waveFireMission(g, p);
+  if (storm && !ontoPlayer(g, p, storm)) {
     c.artillery = storm;
     return;
   }

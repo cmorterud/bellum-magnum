@@ -31,6 +31,7 @@
 import type { AiCommand, AiSoldier, AiSquad, AiWorld, Side } from "./world";
 import { dist, type Vec } from "../engine/vec";
 import type { IntentBoard, Mission } from "./commander";
+import { followTicks, lineTarget, setPieceCall } from "./guns";
 import { believedStrength } from "./picture";
 const stormReach = (at: Vec, from: Vec, g: AiWorld) => g.ai.reaches(from, [at]);
 
@@ -56,8 +57,6 @@ export const stormRules = {
   prepTicks: 6 * 30,
   // and at most this long for a fire mission to finish.
   prepMaxTicks: 16 * 30,
-  // It goes this long before the last of them, to be on the defenders as they get up.
-  lead: 2.5 * 30,
   // The smoke goes this far from the thrower toward the keep.
   smokeAhead: 14,
   // A storm that has not taken the keep in this long gathers again.
@@ -228,7 +227,7 @@ export function planStorm(
     }
   } else if (storm.stage === "prepare") {
     const long = g.tick - storm.since;
-    const shelling = g.artillery.missions.some((m) => m.team === team && m.endsAt > g.tick + stormRules.lead);
+    const shelling = g.artillery.missions.some((m) => m.team === team && m.endsAt > g.tick + followTicks(stormRules.gatherAt));
     if ((long >= stormRules.prepTicks && !shelling) || long >= stormRules.prepMaxTicks) {
       storm.stage = "go";
       storm.since = g.tick;
@@ -267,18 +266,15 @@ export function storming(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): bool
 
 // The fire mission on the keep, for one storming soldier with the guns
 // ready, once in a storm.
-export function stormFireMission(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): Vec | null {
+export function stormFireMission(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): (Vec & { area?: boolean }) | null {
   const storm = stormOf(g, p);
   if (!storm || storm.stage !== "prepare" || storm.called || groupOf(storm, s) === undefined) return null;
   // Guns not ready, or not this soldier's turn to look (each look casts a ray).
   if (g.tick < g.artillery.readyAt[p.team] || g.tick % 10 !== p.id % 10) return null;
   const flag = g.sectors[storm.flag];
-  // Never onto his own men.
-  if (g.players.some((q) => q.team === p.team && q.hp > 0 && dist(q, flag) < g.ai.fireMissionDanger)) return null;
-  const target = { x: flag.x, z: flag.z };
-  if (g.ai.fireMissionRefused(p, target)) return null;
-  storm.called = true;
-  return target;
+  const call = setPieceCall(g, p, lineTarget(g, p.team, flag, storm.points[1]), g.tick - storm.since);
+  if (call) storm.called = true;
+  return call;
 }
 
 // One man of each storming squad throws smoke toward the keep while the

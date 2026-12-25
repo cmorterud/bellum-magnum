@@ -2,7 +2,7 @@
 // it and keeps it, as he would a post he had picked for himself
 // (src/village-tactics.ts), so all that a man at a post does, he does there.
 import { standingTo, standPlace } from "./ai/stand";
-import { stormPoint } from "./ai/storm";
+import { storming, stormPoint } from "./ai/storm";
 import { goingOver, wavePlace } from "./ai/wave";
 import { perceivedArtillery } from "./artillery";
 import { idle, type Command } from "./command";
@@ -80,7 +80,7 @@ function placeInLine(g: Game, p: Soldier): { there: boolean; near: boolean } | n
  * Whether shells falling near don't send him running: he is on his place or nearly, or has gone over. One still on
  * his way up takes shelter like anyone, so shells on the way hold up the men who come to fill a line.
  */
-export const keepsPlace = (g: Game, p: Soldier) => goingOver(g, p) || !!placeInLine(g, p)?.near;
+export const keepsPlace = (g: Game, p: Soldier) => goingOver(g, p) || storming(g, p, squadOf(g, p)) || !!placeInLine(g, p)?.near;
 
 /** Shells falling near a man on his place: he gets down where he is until they stop, and shoots only at an enemy who is on him. */
 export function lieLow(g: Game, p: Soldier): Command | null {

@@ -4,8 +4,10 @@ import { WorldCollision } from "../collision-world";
 import { dist } from "../map";
 import { Game } from "../simulation";
 import { verdunOffensiveMap } from "../verdun-map";
+import { requestArtillery } from "../artillery";
 import { commandHive } from "./commander";
-import { goingOver, planWave, waveFlag, wavePlace, waveRules } from "./wave";
+import { followTicks, gunRules } from "./guns";
+import { goingOver, planWave, waveFireMission, waveFlag, wavePlace, waveRules } from "./wave";
 
 // Verdun's attack, 40 a side, with the whistle already gone.
 function attack() {
@@ -46,7 +48,9 @@ test("the men of an attack form one line short of the main effort's flag, each o
 });
 
 test("nobody goes until enough stand on the line, then all go on one whistle", () => {
-  const { g, plan } = attack();
+  const { g, team, plan } = attack();
+  // The guns are busy: with them ready a line waits for its shells.
+  g.artillery.readyAt[team] = Infinity;
   const ids = [...plan().waves!.forming!.held.keys()];
   lineUp(g, ids.slice(0, waveRules.few - 1));
   g.tick += waveRules.waitTicks * 2;
@@ -67,7 +71,9 @@ test("nobody goes until enough stand on the line, then all go on one whistle", (
 });
 
 test("a few men go after a while rather than wait for a full line, and the run ends near the flag", () => {
-  const { g, plan } = attack();
+  const { g, team, plan } = attack();
+  // The guns are busy: with them ready a line waits for its shells.
+  g.artillery.readyAt[team] = Infinity;
   const ids = [...plan().waves!.forming!.held.keys()];
   lineUp(g, ids.slice(0, waveRules.few));
   expect(plan().waves!.sent).toBe(0);
@@ -109,7 +115,7 @@ test("every third wave is a big push: it waits for more men, and goes behind she
   g.artillery.readyAt[team] = g.tick + 60 * 30;
   plan();
   // The line is full: first the smoke has to spread.
-  expect(wave.big!.full).toBe(g.tick);
+  expect(wave.full).toBe(g.tick);
   expect(side.waves!.sent).toBe(waveRules.big.every - 1);
   g.tick += waveRules.big.smokeTicks;
   g.events.length = 0;
@@ -118,4 +124,30 @@ test("every third wave is a big push: it waits for more men, and goes behind she
   const whistle = g.events.find((e) => e.type === "wave")!;
   expect(whistle).toMatchObject({ big: true });
   expect((whistle as { men: number[] }).men.length).toBeGreaterThanOrEqual(25);
+});
+
+test("a full line has the guns called on the defenders in front of the flag, and goes in under the last shells", () => {
+  const { g, team, plan } = attack();
+  plan();
+  const side = g.picture!.sides[team]!.board!,
+    wave = side.waves!.forming!,
+    flag = g.sectors[wave.flag];
+  lineUp(g, [...wave.held.keys()]);
+  g.tick = g.artillery.readyAt[team] + 10;
+  plan();
+  expect(side.waves!.sent).toBe(0);
+  // Nobody on the line sees the flag, so after a moment the call is made off the map.
+  g.tick += gunRules.sightedTicks;
+  const caller = [...wave.held.keys()].map((id) => g.players[id]).find((p) => p.id % 10 === g.tick % 10)!;
+  const call = waveFireMission(g, caller)!;
+  expect(dist(call, flag)).toBeLessThan(gunRules.lineShort + gunRules.line);
+  expect(wave.called).toBe(true);
+  expect(requestArtillery(g, caller, call)).toBe(true);
+  const shells = g.artillery.missions.at(-1)!;
+  g.tick = shells.firstImpactAt - 30;
+  plan();
+  expect(side.waves!.sent).toBe(0);
+  g.tick = shells.endsAt - followTicks(dist(wave.line, flag));
+  plan();
+  expect(side.waves!.sent).toBe(1);
 });

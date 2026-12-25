@@ -116,6 +116,7 @@ export class Skirmish implements AiWorld {
       rethinkSoon: (p) => {
         (p as Trooper).nextThink = Math.min((p as Trooper).nextThink, this.tick + 1 + (p.id % 5));
       },
+      mayCallGuns: () => false,
       fireMissionRefused: () => "no fire support in this example",
       fireMissionDanger: 30,
       inSight: () => true,

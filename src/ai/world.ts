@@ -158,7 +158,9 @@ export interface AiHooks {
   rethinkSoon(p: AiSoldier): void;
   // Fire support: why a mission on this point cannot be called (null when it
   // can) and how near it own men must not stand.
-  fireMissionRefused(p: AiSoldier, at: Vec): string | null;
+  // Whether a side's bots may call at all: beside a player the strike is his first.
+  mayCallGuns(team: Side): boolean;
+  fireMissionRefused(p: AiSoldier, at: Vec & { area?: boolean }): string | null;
   readonly fireMissionDanger: number;
   // Whether a man standing at `at` is in plain sight from a point, and whether
   // a strongpoint (a pillbox) stands within `radius` of it.
@@ -199,7 +201,7 @@ export interface AiWorld {
   readonly tactics?: { readonly squadOf: Record<number, number> };
   readonly artillery: {
     readonly readyAt: Readonly<Record<Side, number>>;
-    readonly missions: readonly { readonly team: Side; readonly endsAt: number }[];
+    readonly missions: readonly { readonly team: Side; readonly target: Vec; readonly endsAt: number }[];
   };
   // The AI's own state for this match.
   picture?: Picture;

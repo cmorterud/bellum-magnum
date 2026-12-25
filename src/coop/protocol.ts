@@ -146,7 +146,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 101: Burn the Airship's jobs (src/missions/airship-jobs.ts): the engine car that falls off, the bombs, the
 // wheel, their numbers in MissionState.tally and MissionGoal.wait.
 // 102: the ride in to the airship (src/missions/airship-ride.ts): its clock and who has jumped, in MissionState.tally.
-export const coopProtocol = 102;
+// 103: Gallipoli's defenders take a full line, and waves go in under their own shells (src/ai/wave.ts).
+export const coopProtocol = 103;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
