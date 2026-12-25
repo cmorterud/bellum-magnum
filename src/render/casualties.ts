@@ -248,7 +248,7 @@ function easeFrom(rig: SoldierRig, from: JointPose, weight: { body: number; legs
 
 // The left hand's model is part of the weapon it grips: off the weapon, it is
 // put back on the end of the arm (and given back at the next frame).
-function freeLeftHand(rig: SoldierRig) {
+export function freeLeftHand(rig: SoldierRig) {
   if (!rifleShown(rig)) return;
   rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
   const elbow = rig.arms[0].elbow;
@@ -542,7 +542,7 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
     // His cloak lies over them.
     legs: [part("left thigh"), part("left calf"), part("right thigh"), part("right calf")],
   };
-  const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, settle, cloak: self.cloaks?.take(p.id) };
+  const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, id: p.id, settle, cloak: self.cloaks?.take(p.id) };
   self.casualties.push(corpse);
   if (p.id === self.localPlayerId) self.localCorpse = corpse;
   self.soldierStats.remnants++;
@@ -776,7 +776,22 @@ export function blastCasualties(self: Renderer, e: Extract<Event, { type: "grena
   }
 }
 
+// On a raid a body can be taken hold of at any time and dragged off (src/missions/raider.ts): it never
+// hardens into a stand-in, and while someone has it the chest is drawn along to where it is.
+const hold = new pc.Vec3();
+function haulBodies(self: Renderer) {
+  if (!self.map.mission?.raid || !self.activeGame) return;
+  for (const c of self.casualties) c.age = Math.min(c.age, casualtyRules.lifetime - 3);
+  for (const p of self.activeGame.players) {
+    if (!p.tending?.body) continue;
+    const body = self.activeGame.players[p.tending.target],
+      c = self.casualties.find((o) => o.id === body?.id);
+    if (c) c.ragdoll.haul(hold.set(body.x, body.y + 0.32, body.z));
+  }
+}
+
 export function drawCasualties(self: Renderer, dt: number) {
+  haulBodies(self);
   self.ragdollPhysics?.step(dt);
   const eye = self.camera.getPosition(),
     zoom = viewDistanceScale(self.camera.camera?.fov ?? 70);

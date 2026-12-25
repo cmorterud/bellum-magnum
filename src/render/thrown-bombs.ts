@@ -22,7 +22,8 @@ export const thrownBombRules = {
 /** What a bomb in the air is: smoke, a rifle grenade and a charge look alike for both sides. */
 export function bombInFlight(map: Pick<MapDefinition, "id">, g: Pick<Grenade, "kind" | "team">): { shape: BombShape; model: BombModel } {
   const look = grenadeLook(map, g.team);
-  const shape: BombShape = g.kind === "smoke" ? "canister" : g.kind === "rifle" ? "rifle" : g.kind === "charge" ? "charge" : look.shape;
+  const shape: BombShape =
+    g.kind === "smoke" || g.kind === "tin" ? "canister" : g.kind === "rifle" ? "rifle" : g.kind === "charge" ? "charge" : look.shape;
   const body = shape === "canister" ? "#9b9c8a" : shape === "rifle" ? "#4a4c40" : shape === "charge" ? "#5b6357" : look.body;
   return { shape, model: bombModel(shape, body, look.fuse) };
 }
@@ -79,7 +80,7 @@ export function drawGrenades(self: Renderer, g: RenderScene, alpha: number) {
       entity.rotateLocal(age * 21, 0, 0);
     } else entity.setEulerAngles(age * 14, age * 8.4, 0);
     // The canister on the ground makes its own cloud (drawSmoke).
-    if (speed < thrownBombRules.still) continue;
+    if (speed < thrownBombRules.still || grenade.kind === "tin") continue;
     entity.getWorldTransform().transformPoint(tail.set(0, flight.model.fuse * flight.scale, 0), tail);
     const { core } = self.battle();
     core.wakes.trail(wakeId.bomb(grenade.id), tail, flight.shape === "rifle" || flight.shape === "canister" ? firedTrail : fuseTrail);

@@ -93,6 +93,8 @@ export interface SoldierWeapons {
   scavenged?: boolean;
   // Carries a trench club, swung with the melee key (src/close-quarters.ts).
   club?: boolean;
+  // On a raid: the club is in his fist and the rifle on his back (src/missions/raider.ts).
+  slung?: boolean;
   // Players only: valour earned this battle and not yet spent (src/valour.ts).
   valour?: number;
   // A kick under way, and a man thrown back by one (src/kick.ts).
@@ -698,8 +700,9 @@ export interface Projectile extends V3 {
 }
 export interface Grenade extends V3 {
   // A smoke canister, a rifle grenade that bursts where it lands (src/rifle-grenade.ts),
-  // or a sapper's bundled charge (src/sapper.ts).
-  kind?: "smoke" | "rifle" | "charge";
+  // a sapper's bundled charge (src/sapper.ts),
+  // or a raider's empty tin, which only makes a noise (src/missions/raider.ts).
+  kind?: "smoke" | "rifle" | "charge" | "tin";
   id: number;
   actor: number;
   team: Team;

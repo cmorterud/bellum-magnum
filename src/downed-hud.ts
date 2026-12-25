@@ -1,5 +1,6 @@
 import { bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./downed";
 import { barricadeAt, barricadeRules } from "./barricades";
+import { bodyInReach } from "./missions/bodies";
 import { isMedic, medicRules, patientInReach } from "./medic";
 import { sapperRules, wireInReach } from "./sapper";
 import { shownName } from "./soldier-names";
@@ -43,6 +44,7 @@ export function careHud(g: Game, p: Soldier, use: string): string {
       `<small>${help}</small>${g.mission ? "" : `<small>HOLD ${use} · GIVE UP</small>${giving > 0 ? bar(giving) : ""}`}`
     );
   }
+  if (p.tending?.body) return `<small>DRAGGING THE BODY · LET GO OF ${use} TO DROP IT</small>`;
   if (p.tending) {
     const q = g.players[p.tending.target];
     const name = q ? shownName(g, q).toUpperCase() : "";
@@ -52,6 +54,7 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   }
   const casualty = casualtyInReach(g, p);
   if (casualty) return `<small class="care-prompt">HOLD ${use} · HELP ${shownName(g, casualty).toUpperCase()}</small>`;
+  if (bodyInReach(g, p)) return `<small class="care-prompt">HOLD ${use} · DRAG THE BODY</small>`;
   if (p.dressing && p.dressingOf !== undefined) {
     const q = g.players[p.dressingOf];
     return `<small>HEALING ${q ? shownName(g, q).toUpperCase() : ""} · KEEP HOLDING ${use}</small>${bar(p.dressing / medicRules.dressTicks)}`;

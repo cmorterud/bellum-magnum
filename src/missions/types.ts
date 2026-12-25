@@ -33,6 +33,8 @@ export interface MissionPlan {
   hurt?: number;
   /** Everyone carries wire cutters, whatever his kit. */
   cutters?: true;
+  /** A raid by night: club in hand, rifle on the back, and so many empty tins to throw (src/missions/raider.ts). */
+  raid?: { tins: number };
   /** Where each seat starts. */
   start: Post[];
   /** The longest it can run, in seconds. */
@@ -289,6 +291,8 @@ export type MissionEvent =
     }
   | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }
   | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "leap"; actor: number; at: V3 }
+  // An empty tin has come down.
+  | { type: "mission"; phase: "tin"; actor: number; at: V3 }
   | { type: "mission"; phase: "won" | "failed"; reason: string }
   | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "stir" | "calm" | "dark" | "alarm"; actor: number };
 

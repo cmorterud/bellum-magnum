@@ -271,7 +271,7 @@ export function dropsHeldWeapon(p: Soldier) {
 export function dropOnDeath(g: Game, p: Soldier, toss: Toss = {}) {
   p.weaponDropped = false;
   const club = p.club;
-  p.club = undefined;
+  p.club = p.slung = undefined;
   if (club) spawn(g, p, foundWeapon("club"), toss, false);
   else if (p.id !== 0 && !g.humanPlayerIds.includes(p.id) && !mapTraits(g.map).practice && !mapTraits(g.map).testRange) {
     const slung = slungWeapon(p.id, g.tick);
@@ -446,6 +446,7 @@ export function pickUpWeapon(g: Game, p: Soldier) {
 /** Puts a weapon in a soldier's hands in place of his primary, which is laid down where he stands. */
 export function armWith(g: Game, p: Soldier, weapon: WeaponState) {
   if (!p.inventory) return;
+  p.slung = undefined;
   beginWeaponChange(p, g.tick);
   g.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponId });
   const inHand = p.equippedSlot !== "sidearm";

@@ -8,20 +8,21 @@ import type { Difficulty, Event } from "../sim-types";
 import { Game } from "../simulation";
 import { cordPulled, fireLine, fireRules, gapAt } from "./airship-fire";
 import { airshipRules } from "./airship";
-import { levels, missionBriefs, missionRecords, recordMission } from "./brief";
+import { levels, missionBriefs, missionRecords, recordMission, starsHTML } from "./brief";
 import { eyeRules } from "./eye-in-the-sky";
 import { dist, groundHeight, inWire } from "../map";
 import { enemies, players, sendAway } from "./crew";
 import { nightLamps, sightLimit } from "../night";
 import { pathfind } from "../navigation";
-import { lightsOutRules } from "./lights-out";
-import { room } from "./raid-ground";
+import { boxShell, lightsOutRules } from "./lights-out";
+import { jumpOff, room } from "./raid-ground";
+import { raidReport } from "./raid-report";
 import { sentry, sightOf } from "./watch";
 import "./all";
 import { playsItself } from "./director";
 import { missionMap, missionOf, supportsMission } from "./scripts";
 import { missionObserver, missionPlayers } from "./stand-in";
-import type { MissionId } from "./types";
+import type { MissionId, Sentry } from "./types";
 
 const field = (id: MissionId) => everyField.find((m) => supportsMission(m) && missionOf(m) === id)!;
 const airship = missionMap(field("airship"));
@@ -74,6 +75,16 @@ describe("missions", () => {
     }
   });
 
+  it("marks a dugout robbed unseen beside the star, and keeps the mark", () => {
+    const kept = new Map<string, string>();
+    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+    recordMission("lights-out", "recruit", 400, store);
+    expect(recordMission("lights-out", "recruit", 500, store, true)).toMatchObject({ best: false, mark: true });
+    recordMission("lights-out", "recruit", 300, store);
+    recordMission("airship", "regular", 200, store);
+    expect(missionRecords(store)["lights-out"]).toEqual({ recruit: 300, unseen: ["recruit"] });
+    expect(starsHTML(missionRecords(store)["lights-out"]).match(/◆/g)).toHaveLength(1);
+  });
   it("keeps a star and the best time for each level", () => {
     const kept = new Map<string, string>();
     const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
@@ -153,6 +164,7 @@ describe("Lights Out", () => {
     expect(alarm(knife.g)).toBe(false);
     const shot = alone();
     near(shot.g, -25);
+    shot.g.players[0].slung = undefined;
     step(shot.g, 3, { fire: true });
     // The shout first, and the gong once the man has run to it.
     step(shot.g, 80);
@@ -170,6 +182,7 @@ describe("Lights Out", () => {
     for (const wait of [0, 1]) {
       const { g } = alone("regular", 0.5);
       near(g, -25);
+      g.players[0].slung = undefined;
       step(g, wait);
       // Over his head: only the bang can wake him.
       const shots = step(g, 1, { fire: true, pitch: 1 }).filter((e) => e.type === "fire");
@@ -330,13 +343,137 @@ describe("Lights Out", () => {
       expect(goal(g, id).done).toBe(true);
     }
     expect(goal(g, "home").open).toBe(true);
+    // Nobody left to be sure of them, in the dugout or out of it.
+    expect(g.mission!.tally.unseen).toBeUndefined();
     Object.assign(p, { x: -45, y: groundHeight(-45, 0, g.map), z: 0 });
     Object.assign(g.players[1], { x: 40, y: groundHeight(40, 4, g.map), z: 4 });
     step(g, 5);
     expect(g.mission!.result).toBeUndefined();
     Object.assign(g.players[1], { x: -45, y: groundHeight(-45, -2, g.map), z: -2 });
     step(g, 5);
-    expect(g.mission!).toMatchObject({ result: "won", reason: "Nobody saw you" });
+    expect(g.mission!).toMatchObject({ result: "won", reason: "You were home before they knew" });
+    expect(g.mission!.tally.unseen).toBe(1);
+    expect(raidReport(g)).toEqual([
+      ["Guards who saw you", "None"],
+      ["Dugout", "In and out unseen"],
+      ["Germans killed", "0"],
+      ["Shots fired", "0"],
+      ["Home", "2 of 2"],
+    ]);
+  });
+
+  it("finds the theft out after a while, later with the telephone dead and soon where a guard has shouted", () => {
+    const { clean, cut, messy } = lightsOutRules.found;
+    const taken = (before: (g: Game) => void) => {
+      const { g, man } = alone();
+      Object.assign(man, { x: 60, z: 40, y: groundHeight(60, 40, g.map) });
+      before(g);
+      stand(g, "plans");
+      step(g, lightsOutRules.plansTicks + 1, { interact: true });
+      return { g, left: g.mission!.tally.found - g.tick };
+    };
+    const plain = taken(() => {});
+    expect(plain.left).toBeGreaterThan(clean - 5);
+    expect(plain.left).toBeLessThanOrEqual(clean);
+    expect(plain.g.mission!.deadline).toBe(plain.g.mission!.tally.found);
+    expect(taken((g) => (goal(g, "line").done = true)).left).toBeGreaterThan(clean + cut - 5);
+    expect(taken((g) => (g.mission!.tally.messy = 1)).left).toBeLessThanOrEqual(messy);
+    // The wall of shells goes up behind them once it is.
+    const { g } = plain;
+    sendAway(enemies(g).find((p) => p.hp > 0)!);
+    g.mission!.tally.found = g.tick + 20;
+    const events = step(g, 200, {}, () => (g.players[0].hp = 100));
+    expect(alarm(g)).toBe(true);
+    expect(g.mission!.deadline).toBeUndefined();
+    expect(events.filter((e) => e.type === "mission" && e.phase === "burst").length).toBeGreaterThan(5);
+  });
+
+  it("keeps the shells of the box off the party and the way home", () => {
+    let seed = 1;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const party of [
+      [{ x: 86, z: -27 }],
+      [
+        { x: 61, z: 4 },
+        { x: 20, z: -30 },
+      ],
+      [{ x: 0, z: 30 }],
+    ]) {
+      const shells = Array.from({ length: 300 }, () => boxShell({ random, map: raid }, party)).filter((s) => !!s);
+      expect(shells.length).toBeGreaterThan(150);
+      for (const s of shells)
+        for (const p of party)
+          for (let t = 0; t <= 1; t += 0.05)
+            expect(Math.hypot(p.x + (jumpOff.x - p.x) * t - s.x, p.z + (jumpOff.z - p.z) * t - s.z)).toBeGreaterThan(19.9);
+    }
+  });
+
+  it("starts with the club in hand and the rifle on the back, without a whistle or flares", () => {
+    for (const stepTicks of [1, 0.5] as const) {
+      const { g, man } = alone("regular", stepTicks);
+      near(g, -11.2);
+      const p = g.players[0];
+      p.yaw = 0;
+      man.yaw = Math.PI;
+      expect(p).toMatchObject({ slung: true, club: true, smokes: 5 });
+      // Face to face there is no knife: the trigger swings the club.
+      Object.assign(p, { z: -9, yaw: 0 });
+      const swung = step(g, 20, { fire: true, whistle: true, flare: { x: 0, z: 0 } });
+      expect(swung.filter((e) => e.type === "melee" && e.phase === "start")).toMatchObject([{ kind: "club" }]);
+      expect(swung.some((e) => e.type === "fire" || e.type === "flare" || e.type === "muster")).toBe(false);
+      expect(man.hp).toBeLessThanOrEqual(0);
+      // The rifle's key takes it off his back, and puts it back.
+      const { ammo } = p;
+      step(g, 60);
+      step(g, 1 / stepTicks, { equip: "primary" });
+      expect(p.slung).toBeUndefined();
+      step(g, 60);
+      step(g, 3, { fire: true, pitch: 1 });
+      expect(p.ammo).toBe(ammo - 1);
+      step(g, 60);
+      step(g, 1, { equip: "primary" });
+      expect(p.slung).toBe(true);
+    }
+  });
+
+  it("sends a guard to look where an empty tin comes down", () => {
+    const { g, man } = alone();
+    near(g, 4);
+    Object.assign(man, { yaw: 0, z: -10 });
+    g.mission!.roles[man.id] = sentry([{ x: 45, y: man.y, z: -10, yaw: 0 }]);
+    // Down the trench, over his head.
+    const events = step(g, 1, { smoke: true, crouch: true, pitch: 0.35 });
+    events.push(...step(g, 75, { prone: true }));
+    const tin = events.find((e) => e.type === "mission" && e.phase === "tin");
+    expect(tin).toBeDefined();
+    expect(g.smokeClouds).toHaveLength(0);
+    expect(g.players[0].smokes).toBe(4);
+    const role = g.mission!.roles[man.id] as Sentry;
+    expect(role.doubt).toBeGreaterThan(0.5);
+    expect(role.sureAt).toBeUndefined();
+    const at = tin!.type === "mission" && tin!.phase === "tin" ? tin!.at : man;
+    const from = dist(man, at);
+    step(g, 90, { prone: true });
+    if (from > 4) expect(dist(man, at)).toBeLessThan(from - 1);
+  });
+
+  it("drags a body out of sight", () => {
+    const { g, man } = alone();
+    near(g, -11.4);
+    const p = g.players[0];
+    p.yaw = Math.PI;
+    step(g, 60, { melee: true, crouch: true });
+    expect(man.hp).toBeLessThanOrEqual(0);
+    const from = { x: man.x, z: man.z };
+    step(g, 100, { interact: true, z: -1 });
+    expect(p.tending).toMatchObject({ target: man.id, body: true });
+    expect(dist(man, from)).toBeGreaterThan(3);
+    expect(dist(man, p)).toBeLessThan(2);
+    step(g, 2);
+    expect(p.tending ?? null).toBeNull();
+    const there = { x: man.x, z: man.z };
+    step(g, 30, { z: -1 });
+    expect(dist(man, there)).toBeLessThan(0.01);
   });
 });
 

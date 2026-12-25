@@ -31,9 +31,9 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     name: "Lights Out",
     line: "Sneak in at night. Steal the plans. Get out.",
     intention:
-      "Cross to the German trench and cut through the wire. Then cut their phone line and steal the plans from the dugout, in either order. Bring the plans home. With the phone line cut, their help comes slowly.",
+      "Cross to the German trench and cut through the wire. Steal the plans from the dugout and run home. They always find out, then our guns cover you. Cut their phone line first and they find out later.",
     method:
-      "Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. Stop their generator and every light goes out, so they see half as far. If a guard shouts, one man runs for the gong. Stop him, or they all wake up.",
+      "Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. Drag the body away, or the next guard finds it. Throw a tin to make a guard look the other way. Stop their generator and every light goes out, so they see half as far. If a guard shouts, one man runs for the gong. Stop him, or they all wake up.",
     veteran: "On Hard, you lose if the gong sounds before you have the plans.",
     players: "1 to 4 players",
     won: "The plans were on the general's desk before breakfast.",
@@ -77,7 +77,10 @@ export type Level = "recruit" | "regular" | "veteran";
 export const levels: readonly Level[] = ["recruit", "regular", "veteran"];
 export const levelNames: Record<Level, string> = { recruit: "Easy", regular: "Normal", veteran: "Hard" };
 /** The best time at each level, in seconds; a level never beaten has none. */
-export type MissionRecord = Partial<Record<Level, number>>;
+export type MissionRecord = Partial<Record<Level, number>> & {
+  /** Levels where the dugout was robbed without a guard being sure of anyone (Lights Out). */
+  unseen?: Level[];
+};
 type Store = Pick<typeof saveStore, "getItem" | "setItem">;
 
 export function missionRecords(store: Store = saveStore): Partial<Record<MissionId, MissionRecord>> {
@@ -89,21 +92,27 @@ export function missionRecords(store: Store = saveStore): Partial<Record<Mission
         const time = all?.[id]?.[level];
         if (typeof time === "number" && time > 0 && Number.isFinite(time)) (read[id] ??= {})[level] = time;
       }
+    for (const id of Object.keys(read) as MissionId[]) {
+      const unseen = all[id].unseen;
+      if (Array.isArray(unseen)) read[id]!.unseen = levels.filter((level) => unseen.includes(level));
+    }
     return read;
   } catch {
     return {};
   }
 }
 /** Writes a win into the record. */
-export function recordMission(id: MissionId, level: Level, seconds: number, store: Store = saveStore) {
+export function recordMission(id: MissionId, level: Level, seconds: number, store: Store = saveStore, unseen = false) {
   const all = missionRecords(store),
     before = all[id]?.[level];
   const best = before === undefined || seconds < before;
-  if (best) {
-    all[id] = { ...all[id], [level]: Math.round(seconds * 10) / 10 };
+  const marked = all[id]?.unseen ?? [],
+    mark = unseen && !marked.includes(level);
+  if (best || mark) {
+    all[id] = { ...all[id], ...(best ? { [level]: Math.round(seconds * 10) / 10 } : {}), ...(mark ? { unseen: [...marked, level] } : {}) };
     store.setItem(saveKeys.missions, JSON.stringify(all));
   }
-  return { star: before === undefined, best, before };
+  return { star: before === undefined, best, before, mark };
 }
 export const clockText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
@@ -112,7 +121,7 @@ export function starsHTML(record: MissionRecord | undefined, now?: Level) {
   return `<div class="mission-stars" role="list" aria-label="Stars">${levels
     .map((level) => {
       const time = record?.[level];
-      return `<span role="listitem" class="${time === undefined ? "" : "won"}${now === level ? " now" : ""}"><b aria-hidden="true">${time === undefined ? "☆" : "★"}</b><strong>${levelNames[level]}</strong><small>${time === undefined ? "not beaten" : `best ${clockText(time)}`}</small></span>`;
+      return `<span role="listitem" class="${time === undefined ? "" : "won"}${now === level ? " now" : ""}"><b aria-hidden="true">${time === undefined ? "☆" : "★"}</b><strong>${levelNames[level]}${record?.unseen?.includes(level) ? ' <i title="In and out of the dugout unseen">◆</i>' : ""}</strong><small>${time === undefined ? "not beaten" : `best ${clockText(time)}`}</small></span>`;
     })
     .join("")}</div>`;
 }

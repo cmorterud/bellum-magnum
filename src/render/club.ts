@@ -1,13 +1,15 @@
 // The trench club: on the belt until it is swung (src/club-swing.ts), in the
 // figure's hand and in the player's own view.
 import * as pc from "playcanvas";
-import { clubSwing, type ClubSwing } from "../club-swing";
+import { clubCarried, clubSwing, type ClubSwing } from "../club-swing";
 import { trenchClub } from "../close-quarters";
 import { weaponDesign } from "../weapon-design";
 import { rifleGeometry } from "../rifle-geometry";
 import type { Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
-import type { FirstPersonRig, SoldierRig } from "./shared";
+import { armLengths } from "../weapons";
+import { freeLeftHand } from "./casualties";
+import { supportForearmLength, supportUpperLength, type FirstPersonRig, type SoldierRig } from "./shared";
 
 function makeClub(self: Renderer, parent: pc.Entity, view: boolean) {
   const design = weaponDesign({ weapon: "club", weaponId: trenchClub })!,
@@ -81,6 +83,18 @@ export function poseClub(self: Renderer, rig: SoldierRig, p: Soldier, tick: numb
     club.setLocalPosition(0.21, -0.12, 0.13);
     club.setLocalEulerAngles(-78, 0, 8);
   }
+}
+
+/** The rifle across his back, the club in his right fist and the left arm free (Soldier.slung). */
+export function poseSlung(self: Renderer, rig: SoldierRig, p: Soldier, tick: number) {
+  const swing = clubCarried(p.melee, tick, "figure"),
+    fist = new pc.Vec3(swing.hand.x, swing.hand.y, swing.hand.z);
+  rig.rifle.setLocalPosition(0.05, 0.28, 0.24);
+  rig.rifle.setLocalEulerAngles(72, 0, 28);
+  self.poseArm(rig, 1, fist, armLengths.upper, armLengths.forearm);
+  self.poseArm(rig, 0, new pc.Vec3(-0.3, -0.06 + 0.04 * Math.sin(rig.phase), -0.14), supportUpperLength, supportForearmLength);
+  freeLeftHand(rig);
+  if (rig.club && !swing.knife) hold(rig.club, clubTurn(swing), fist);
 }
 
 export function poseViewClub(self: Renderer, rig: FirstPersonRig, swing: ClubSwing | null, hand: pc.Vec3) {

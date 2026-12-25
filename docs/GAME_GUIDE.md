@@ -330,7 +330,7 @@ Near the end a length of the top walk drops out and has to be jumped; a man who 
 
 ### Lights Out
 
-A night raid at Ypres (`?map=night-raid&mode=mission`). The party starts in the British front trench, crosses 80 m of flooded ground to the German wire, cuts the telephone line in the support trench and takes the plans out of a dugout, in either order, then brings everyone home. Every man carries wire cutters. Places are in `src/missions/raid-ground.ts`.
+A night raid at Ypres (`?map=night-raid&mode=mission`). The party starts in the British front trench, crosses 80 m of flooded ground to the German wire, takes the plans out of a dugout and brings everyone home. Cutting the telephone line in the support trench on the way is not needed to win, but buys time. Every man carries wire cutters. Places are in `src/missions/raid-ground.ts`.
 
 **The crossing.** The Germans send up a flare every so often, more often on harder levels. It pops two seconds before it lights. Whoever moves under one can be seen from 80 m; whoever stands still is no plainer than in the dark. The duckboards are quick and bare. Wading hides a man, but on his feet he splashes. A patrol of two or three walks along the front of the wire, and halts under a flare too. The wire has no gap but the patrol's own gate at the south end; cutting it on your feet, or shoving through it, rattles the tins on it.
 
@@ -341,6 +341,12 @@ A night raid at Ypres (`?map=night-raid&mode=mission`). The party starts in the 
 **The dugout.** The plans lie on the map table of a room under the ground, down three steps behind the support trench. An officer is awake in it and one or two men are asleep. Walking wakes them; going low does not.
 
 **The alarm** (`src/missions/lights-out.ts`). A shout wakes the guards within 17 m, and they come for the party, out of the trench if they have to. One of them runs for the gas gong in the support trench, with a mark over him. If he falls, another goes four seconds later. If every guard who is awake is killed, the raid is secret again. If the gong is beaten, or 25 seconds pass, everyone is awake: the nearest men come, flares go up over the party and help keeps arriving, at half the pace when the line has been cut. On Hard the full alarm loses the mission unless the plans are already taken.
+
+**What a raider carries** (`src/missions/raider.ts`, `MissionPlan.raid`). He sets out with a trench club in his fist and the rifle on his back: the trigger swings the club, and the rifle's key takes the rifle off his back and puts it back again. The smoke key throws one of five empty tins, and guards within 15 m of where it comes down go to look. Hold Interact beside a dead German to drag him out of sight (`src/missions/bodies.ts`), since a guard who finds a body raises the alarm. There is no whistled charge, and no flares of his own.
+
+**The run home**. The theft is always found out: 40 seconds after the plans are taken, a minute if the telephone line is cut, and after 3 seconds if a guard has shouted at any time. The clock at the top counts it down. Then the alarm is up and British guns put a box of shells round the raided trench, behind it and to both sides. Those shells hurt nobody and dig nothing, never fall within 20 m of the party or its straight way home, and make German help come more slowly.
+
+**The report** (`src/missions/raid-report.ts`) on the last page says how many guards were sure of the party, how many Germans were killed, how many shots were fired and who got home. Getting out of the dugout with the plans before any guard was sure of anyone earns a ◆ beside that level's star, whatever happens on the way home.
 
 ### Eye in the Sky
 

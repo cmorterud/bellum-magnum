@@ -58,6 +58,7 @@ import { openBuilding, holdOwnGun, pressValour, spendValourOn, strafeOrder, plac
 import { intro, skipIntro } from "./intro";
 import { netProfile, saveNetProfile, startNetProfile } from "./coop-page";
 import { resume, pause, start, captureMouse, unpause, mouseCaptureFailed } from "./battle-flow";
+import { clubInHand } from "../missions/raider";
 import { hudHost } from "./hud-host";
 
 export function command(): Command {
@@ -117,6 +118,7 @@ export function command(): Command {
   c.grenade = buttons.grenade;
   c.smoke = buttons.smoke;
   c.melee = buttons.melee;
+  if (game.localPlayer.slung) clubInHand(c);
   c.whistle = buttons.whistle && !tacticalMap.open;
   c.valour = buttons.pendingValour;
   buttons.pendingValour = undefined;

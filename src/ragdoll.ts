@@ -200,6 +200,18 @@ export class Ragdoll {
     if (relative.length() > 0.35) relative.normalize().mulScalar(0.35);
     this.bodies[nearest].applyImpulse(impulse, relative);
   }
+  /** Drawn along by the chest to a place, no faster than a man hauls. */
+  haul(to: Vec3) {
+    this.wake();
+    this.read();
+    const chest = Math.max(
+      0,
+      this.parts.findIndex((p) => p.name === "torso"),
+    );
+    const pull = to.clone().sub(this.positions[chest]).mulScalar(7);
+    if (pull.length() > 3.4) pull.normalize().mulScalar(3.4);
+    this.bodies[chest].setLinearVelocity(pull);
+  }
   blast(at: Vec3, radius: number, power: number) {
     this.read();
     const center = this.positions[0],
