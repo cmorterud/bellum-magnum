@@ -9,6 +9,7 @@ import { rollingAt, type RollingTrack } from "../rolling-stock";
 import type { Renderer } from "../rendering";
 import type { RenderScene } from "./scene";
 import { burningPitch } from "./airship-burning";
+import { jobTrim, ramOf } from "./airship-jobs";
 
 interface VoyageView {
   wheel: pc.Entity;
@@ -89,14 +90,17 @@ export function applyVoyage(self: Renderer, g: RenderScene, tick: number, dt: nu
   // A quarter of a minute to come right round.
   const step = (ended ? 0.3 : 0.13) * dt,
     turning = Math.max(-step, Math.min(step, bound - view.course));
-  view.course = tick < 30 ? bound : view.course + turning;
+  // In the mission the wheel has her, and she comes round with it.
+  const trim = jobTrim(g.mission, tick);
+  view.course = g.mission ? ramOf(self) : tick < 30 ? bound : view.course + turning;
   view.wheel.setLocalEulerAngles(view.course * 200, 0, 0);
   const falling = ended && bound > 0 && !g.mission ? Math.min(1, view.over / down.seconds) : 0,
-    pitch = g.mission ? burningPitch(self, g, dt) : falling * falling * down.pitch;
-  turnOf(view.course * voyageRules.turn + 0.01, roll, pitch, view.world);
+    pitch = g.mission ? burningPitch(self, g, dt) + trim.pitch : falling * falling * down.pitch;
+  turnOf(view.course * voyageRules.turn + 0.01, roll + trim.roll, pitch, view.world);
   self.app.scene.skyboxRotation = view.world;
   self.sun.setRotation(new pc.Quat().mul2(view.world, view.base));
   raid.setRotation(view.world);
+  raid.setLocalPosition(0, -trim.lift, 0);
   // In the cloud only a man outside loses sight of her; from inside it is white at every opening.
   const eye = self.camera.getPosition(),
     thick = Math.max(cloud, falling * 0.9),

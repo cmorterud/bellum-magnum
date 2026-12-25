@@ -108,14 +108,15 @@ if (
 // page to open, and what to run in it so many seconds after the click on Begin.
 // The battle runs on the page, where it can be reached, not in its worker.
 const moments = {
-  // Burn the Airship from the last bomb: the fire along her, the jump and both halves falling.
+  // Burn the Airship from just before the two airships meet: the ramming, the fire along her, the jump and both halves falling.
   "airship-fire": {
     map: "zeppelin",
     query: { mode: "mission", simworker: "0" },
     after: 8,
-    // By the bow engines when they go up, the whole length of her to run.
-    stage: `(()=>{const g=window.sectorProfile.game();for(const q of g.mission.goals){q.done=true;if(q.id==="fore")q.until=g.tick+15}
-      Object.assign(g.localPlayer,{x:40,y:0,z:0,hp:400,fall:null,hop:null,mantle:null})})()`,
+    // In the control car, the whole length of her to run.
+    stage: `(()=>{const g=window.sectorProfile.game();for(const q of g.mission.goals)Object.assign(q,{done:true,until:undefined});
+      Object.assign(g.mission.tally,{racks1:g.tick,racks2:g.tick,leap:g.tick,lurch:g.tick,ram:0.85});
+      Object.assign(g.localPlayer,{x:53,y:-5.1,z:0,hp:400,fall:null,hop:null,mantle:null})})()`,
   },
 };
 const baseScenarios = option("--map", "spring-offensive,verdun,st-eloi")

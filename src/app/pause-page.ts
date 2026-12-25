@@ -99,7 +99,7 @@ export function objectiveRows(g: Game): Row[] {
       .map((q) => ({
         id: q.done ? "✓" : "",
         name: q.label,
-        note: q.done ? "Done" : q.until !== undefined ? "Fuse lit" : q.open ? "To do" : "Later",
+        note: q.done ? "Done" : q.until !== undefined ? "In progress" : q.open ? "To do" : "Later",
         tone: q.done ? "done" : q.open ? "open" : "shut",
       }));
   if (g.ctf)

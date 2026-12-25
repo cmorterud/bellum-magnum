@@ -38,7 +38,7 @@ it("sends a mission's goals to every screen, and keeps the crew's orders to itse
   for (let i = 0; i < 60; i++) room.step(0);
   const { mission, players, setup } = JSON.parse(JSON.stringify(room.snapshot()));
   expect(setup).toMatchObject({ mode: "mission", side: "blue" });
-  expect(mission.goals).toHaveLength(3);
+  expect(mission.goals).toHaveLength(4);
   expect(mission.roles).toEqual({});
   expect(players.filter((p: { team: string; away?: boolean }) => p.team === "blue" && !p.away)).toHaveLength(2);
 }, 60_000);

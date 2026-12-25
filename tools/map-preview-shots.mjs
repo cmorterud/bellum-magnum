@@ -61,17 +61,14 @@ export const previewShots = {
     mission: true,
     view: "third",
     ticks: 60,
-    // All three charges gone off, and a man under his parachute as both burning halves of her go down behind him.
+    // The two airships have met, and a man under his parachute as both burning halves of his go down behind him.
     stage: () => {
       const review = window.sectorRenderReview,
         me = review.local(),
         mission = review.mission();
-      for (const goal of mission.goals.slice()) {
-        goal.done = true;
-        goal.until = mission.since;
-        review.advance(24);
-        me.hp = 1000;
-      }
+      for (const goal of mission.goals) Object.assign(goal, { done: true, until: undefined });
+      Object.assign(mission.tally, { racks1: 1, racks2: 1, leap: 1, lurch: 1, ram: 0.9999 });
+      me.hp = 1000;
       review.advance(24);
       const way = mission.tally.way;
       // The fire most of the way along her, and he on the last of the walk.

@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { shipsOwn } from "../airship-wreck";
 import { giveBack } from "../engine/render/give-back";
 import { followFlood } from "../flood-render";
 import { isAidPost } from "../hold-works";
@@ -605,6 +606,13 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
   const root = self.joint(object.id, self.mapRoot);
   const h = b.h * (object.stage === 1 && !b.architecture ? 0.6 : 1),
     base = b.baseY ?? 0;
+  // A piece of the airship that the mission can let fall looks like the rest of her.
+  if (self.map.zeppelin && object.maxHp >= shipsOwn) {
+    self.zeppelinSurface(self.cube(b.kind, b.x, base + b.h / 2, b.z, b.w, b.h, b.d, "#aaa58d", true, root), b);
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
   const landmark = landmarkMeshes(b, h, object.stage);
   if (landmark) {
     const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#8b8c80", true, root);

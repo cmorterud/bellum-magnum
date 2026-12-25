@@ -244,33 +244,33 @@ export function interiorBoxes(): BackdropBox[] {
 
 // The bombs: 100 kg and 300 kg drop bombs, finned, hanging nose forward
 // under the rack (stern half).
-export function bombs(out: ColouredMesh) {
-  for (let x = -9.2, i = 0; x <= -1.8; x += 1.85, i++) {
-    const heavy = i % 2 === 0,
-      r = heavy ? 0.2 : 0.15,
-      length = heavy ? 1.5 : 1.15,
-      y = keel + 3.0 - r;
-    lathe(
-      x - length / 2,
-      x + length / 2,
-      y,
-      -4.62,
-      (t) => r * Math.sin(Math.PI * Math.min(1, t * 1.6)) ** 0.5 * (t > 0.7 ? 1 - (t - 0.7) * 1.6 : 1),
-      interiorTints.bomb,
-      out,
-    );
-    lathe(x - length * 0.05, x + length * 0.05, y, -4.62, () => r * 1.03, interiorTints.bombBand, out, 10, 1);
-  }
+export const bombPlaces = Array.from({ length: 5 }, (_, i) => {
+  const heavy = i % 2 === 0;
+  return { x: -9.2 + i * 1.85, y: keel + 3.0 - (heavy ? 0.2 : 0.15), z: -4.62, heavy };
+});
+export function bomb(out: ColouredMesh, { x, y, z, heavy }: (typeof bombPlaces)[number]) {
+  const r = heavy ? 0.2 : 0.15,
+    length = heavy ? 1.5 : 1.15;
+  lathe(
+    x - length / 2,
+    x + length / 2,
+    y,
+    z,
+    (t) => r * Math.sin(Math.PI * Math.min(1, t * 1.6)) ** 0.5 * (t > 0.7 ? 1 - (t - 0.7) * 1.6 : 1),
+    interiorTints.bomb,
+    out,
+  );
+  lathe(x - length * 0.05, x + length * 0.05, y, z, () => r * 1.03, interiorTints.bombBand, out, 10, 1);
 }
 
-/** Every piece of the interior for both halves: boxes and the curved mesh. */
-export function zeppelinInterior() {
+/** Every piece of the interior for both halves: boxes and the curved mesh. `racked` false leaves the bombs out of it. */
+export function zeppelinInterior(racked = true) {
   const turn = (b: BackdropBox): BackdropBox => ({ ...b, x: -b.x, z: -b.z, yaw: (b.yaw ?? 0) + Math.PI });
   const half = interiorBoxes(),
     boxes = [...half, ...half.map(turn)];
   const curved: ColouredMesh = { positions: [], normals: [], colors: [], indices: [] };
   for (const w of cellWalls()) cushion(w[0], w[1], w[2], w[3], w[4], w[5], cellBulge(w), curved);
-  bombs(curved);
+  if (racked) for (const at of bombPlaces) bomb(curved, at);
   // The bow half: every vertex turned 180 degrees about the vertical axis.
   const n = curved.positions.length / 3,
     count = curved.indices.length;

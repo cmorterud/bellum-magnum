@@ -143,7 +143,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // in, its numbers in MissionState.tally, and the cord a falling man pulls.
 // 99: the Dawn Patrol's engine fire and the glide home: AirState.fire, .engine, .landed and .sky, balloons by their place, and "air" events.
 // 100: Lights Out's raiders: Soldier.slung, a body in Soldier.tending, a "tin" thrown, and shells on the run home.
-export const coopProtocol = 100;
+// 101: Burn the Airship's jobs (src/missions/airship-jobs.ts): the engine car that falls off, the bombs, the
+// wheel, their numbers in MissionState.tally and MissionGoal.wait.
+export const coopProtocol = 101;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

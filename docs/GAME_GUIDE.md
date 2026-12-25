@@ -322,9 +322,15 @@ A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one p
 
 ### Burn the Airship
 
-A boarding party lands on the stern of the Zeppelin. A charge goes in at the aft engines, the bomb bay and the forward engines, in any order. Setting one takes five seconds, and for 28 seconds afterwards the crew come to pull it out: one of them alone at it for three seconds has it. When the third catches, she is alight at the far end and the fire comes after the party (`src/missions/airship-fire.ts`).
+A boarding party lands on the stern of the Zeppelin with three jobs (`src/missions/airship-jobs.ts`). The first two can be done in any order, and a party may split up for them.
 
-The fire breaks out 18, 14 or 11 m behind the hindmost player, by difficulty, and runs along her at 2.5, 3.3 or 4.1 m/s. It comes on faster when it has been left far behind, only creeps while the way out still leads back towards it, and holds back for six seconds once, the first time somebody goes down in front of it, so a friend can drag him clear. What it reaches burns: the skin goes to bare ribs and the gas cells burst. The crew stop fighting and run too. On Veteran every shot fired in the gallery lets gas out, which starts the fire nearer and brings it on faster.
+- **The engine car.** A charge goes on the car at the end of a gangway behind the first station: three and a half seconds to set, nine to burn. The car tears off, and takes whoever is still out there with it. She swings over and stays leaning.
+- **Her own bombs.** Two levers in the bomb bay, one by each pair of doors, two seconds each. With both racks empty she rears up.
+- **The wheel.** Then the control car opens, down the stair near the bow or along the catwalk. Tying the wheel over takes two and a half seconds. She needs 60 seconds to come round into the next airship, or 40 with a player at the wheel. The crew come for it down the stair and along the catwalk; one of them alone at it for three seconds cuts it free, she falls back towards her old course and it has to be tied again.
+
+The two meet bow to bow, both catch, and the fire comes after the party from the bow (`src/missions/airship-fire.ts`), so the way off is always the stern. `src/render/airship-jobs.ts` draws the car, the bombs and the other ship.
+
+The fire breaks out 18, 14 or 11 m behind the hindmost player, by difficulty, and runs along her at 3, 4 or 4.7 m/s. It comes on faster when it has been left far behind, only creeps while the way out still leads back towards it, and holds back for six seconds once, the first time somebody goes down in front of it, so a friend can drag him clear. What it reaches burns: the skin goes to bare ribs and the gas cells burst. The crew stop fighting and run too. On Veteran every shot fired in the gallery lets gas out, which starts the fire nearer and brings it on faster.
 
 Near the end a length of the top walk drops out and has to be jumped; a man who falls short climbs out of the hole. Running off the end of the walk needs no key. The cord answers to Interact or Jump from 0.6 s, and the parachute opens by itself after 3.2 s. When the last man is off, her back breaks and both halves go down past the parachutes. The debrief says how near the fire came, who was last off and how many of the crew were left aboard.
 

@@ -36,6 +36,7 @@ const hash = (n: number, salt: number) => {
 export class ZeppelinRaidView {
   readonly root: pc.Entity;
   private ships: pc.Entity[] = [];
+  readonly painted: pc.StandardMaterial;
   private burnMaterial: pc.StandardMaterial;
   private mesh: pc.Mesh;
   private quads = new FxQuads(cloudPuffs * 16, 1, 1);
@@ -66,6 +67,7 @@ export class ZeppelinRaidView {
     painted.gloss = 0.2;
     painted.cull = pc.CULLFACE_NONE;
     painted.update();
+    this.painted = painted;
     const burn = (this.burnMaterial = new pc.StandardMaterial());
     burn.diffuseVertexColor = true;
     burn.gloss = 0.2;
@@ -124,6 +126,13 @@ export class ZeppelinRaidView {
     instance.cull = false;
     clouds.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: false });
     this.root.addChild(clouds);
+  }
+  /** One of the ships, for a mission that steers for her; and paint for her other than the usual. */
+  ship(name: SisterPose["name"]): pc.Entity | undefined {
+    return this.ships[this.poses.findIndex((p) => p.name === name)];
+  }
+  paint(name: SisterPose["name"], material: pc.StandardMaterial) {
+    for (const mi of this.ship(name)?.render?.meshInstances ?? []) if (mi.material !== material) mi.material = material;
   }
   get sisterPoses(): readonly SisterPose[] {
     return this.poses;

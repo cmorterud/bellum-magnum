@@ -5,6 +5,9 @@
 import type { V3 } from "./engine/vec";
 import { hullRadius, zeppelinHull } from "./zeppelin-map";
 
+/** Hit points of the pieces of her that only the mission lets fall: nothing a man carries breaks them. */
+export const shipsOwn = 1e6;
+
 export const wreckRules = {
   // How fast she gathers way, metres a second each second, and the most she makes of it.
   gather: 2.6,

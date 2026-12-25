@@ -2,7 +2,7 @@
 // along her after whoever is hindmost, a length of the walkway drops out, her
 // crew run for it too, and everyone goes off the far end of the top walk with
 // a parachute. src/render/airship-burning.ts draws it.
-import { onWreck, wreckHalf } from "../airship-wreck";
+import { onWreck, shipsOwn, wreckHalf } from "../airship-wreck";
 import { idle, type Command } from "../command";
 import { setCoverDamage, addDestructible, type CoverShape, type DestructionChange } from "../destruction";
 import type { Box, MapDefinition } from "../map";
@@ -13,7 +13,7 @@ import type { Game } from "../simulation";
 import { gunPlatform, subtract, zeppelinLevels, type Volume } from "../zeppelin-map";
 import { enemies, isPlayer, onDifficulty, players } from "./crew";
 import { finish, open } from "./flow";
-import type { MissionGoal, MissionState, MissionView } from "./types";
+import type { MissionState, MissionView } from "./types";
 
 const { gallery, top } = zeppelinLevels;
 // The ends of the top walk, and where her fire starts at the farthest.
@@ -22,7 +22,7 @@ const end = 59,
 
 export const fireRules = {
   // Metres a second along the hull. A man running for it makes about 4.6 along his whole way out, 7 flat out.
-  pace: { recruit: 2.5, regular: 3.3, veteran: 4.1 },
+  pace: { recruit: 3, regular: 4, veteran: 4.7 },
   // How far behind the hindmost man it breaks out.
   lead: { recruit: 18, regular: 14, veteran: 11 },
   // Farther behind him than this it comes on faster, up to so many times.
@@ -52,7 +52,7 @@ export const breaksAt = 3.4;
 
 /** The stretch of the top walk that falls in, on the stern half; the bow's is the same turned about the bomb bay. */
 export const gapAt = { x0: -38.2, x1: -35.5, floor: top - 1.4 };
-const heavy = 1e6;
+const heavy = shipsOwn;
 
 // Both ends of her have the same plan, turned half round. `flip` takes a
 // place to the frame of the stern half, where the way off is always at -x.
@@ -142,13 +142,22 @@ function change(g: Game, at: V3, objects: DestructionChange["objects"], shapes?:
     ...(shapes ? { shapes } : {}),
   });
 }
-function dropAway(g: Game, id: string) {
-  const object = g.map.destruction?.objects[id];
-  if (!object || object.stage === 2) return;
-  const gone = { id, hp: 0, stage: 2 };
-  setCoverDamage(g.map, object, gone);
-  const { x, z, baseY } = object.original;
-  change(g, { x, y: baseY ?? 0, z }, [gone]);
+/** Lets go of the pieces of her with these ids. */
+export function dropAway(g: Game, wanted: (id: string) => boolean) {
+  const objects = Object.values(g.map.destruction!.objects).filter((o) => o.stage !== 2 && wanted(o.id));
+  if (!objects.length) return;
+  const gone = objects.map((o) => ({ id: o.id, hp: 0, stage: 2 }));
+  objects.forEach((o, i) => setCoverDamage(g.map, o, gone[i]));
+  const { x, z, baseY } = objects[0].original;
+  change(g, { x, y: baseY ?? 0, z }, gone);
+}
+/** Something of hers goes up. It hurts nobody: whatever it does to them the script says. */
+export const blast = (g: Game, x: number, y: number, z: number, radius: number) =>
+  g.emit({ type: "grenadeExplosion", actor: -1, grenade: -1, at: { x, y, z }, radius, hits: [] });
+
+/** Nobody comes back from this: a first wound may only put him down, the next is the last. */
+export function kill(g: Game, p: Soldier, kind: "burn" | "fall", weapon: string) {
+  for (let i = 0; i < 2 && p.hp > 0; i++) g.damage(p, 9999, -1, null, { kind, weapon });
 }
 
 // The stair tower at the end he makes for comes down inside, so the way out
@@ -190,6 +199,13 @@ interface Leg {
 }
 /** What lies between him and the open air, for a man at this place in the stern half's frame. */
 function leg(x: number, y: number): Leg {
+  // From the control car or the catwalk, up the stair he is nearest.
+  if (y < -0.6)
+    return x > 47
+      ? { x: 41, y: 0, z: -1.1, back: x }
+      : x > 14
+        ? { x: 37, y: 0, z: 9.1, back: Math.max(x, 48) }
+        : { x: -23, y: 0, z: 9.1, back: Math.max(x, 2) };
   if (y > top - 0.5) return { x: -end, y: top, z: -0.9, back: x };
   // On a tower's stair he has only to go up.
   const tower = x > 14 ? 24 : x > -7 ? -1.5 : -14,
@@ -214,8 +230,8 @@ export function wayOut(m: MissionState, p: V3): V3 {
 
 const aboard = (p: Soldier) => p.hp > 0 && p.chute === undefined;
 
-/** She catches. `at` is the bomb that lit her, so the men run from it to the farther end. */
-export function lightHer(g: Game, m: MissionState, at: MissionGoal, blast: (x: number, y: number, z: number, radius: number) => void) {
+/** She catches at `at`, and the men run from there to the farther end. */
+export function lightHer(g: Game, m: MissionState, at: { x: number }) {
   const way = at.x < 0 ? 1 : -1,
     f = flip(way),
     hindmost = Math.max(
@@ -226,7 +242,7 @@ export function lightHer(g: Game, m: MissionState, at: MissionGoal, blast: (x: n
     );
   const lead = onDifficulty(g, fireRules.lead) - fireRules.leakLead * (m.tally.leaks ?? 0);
   m.tally.way = way;
-  m.tally.fire = Math.min(tip, hindmost + lead) * f;
+  m.tally.fire = Math.min(tip + 8, hindmost + lead) * f;
   m.tally.close = 99;
   m.orders = `It's on fire! Get up to the top deck, run to the ${way > 0 ? "front" : "back"} and jump`;
   m.goals.push({
@@ -247,9 +263,8 @@ export function lightHer(g: Game, m: MissionState, at: MissionGoal, blast: (x: n
   // Nobody has any fight left in him.
   for (const p of enemies(g)) if (p.hp > 0) m.roles[p.id] = { kind: "flee" };
   open(g, m, "burning");
-  dropAway(g, way > 0 ? "zep-bow-rail-deck-end" : "zep-rail-deck-end");
-  blast(m.tally.fire, gallery, 0, 9);
-  blast(at.x, 1, 0, 3);
+  dropAway(g, (id) => id === (way > 0 ? "zep-bow-rail-deck-end" : "zep-rail-deck-end"));
+  blast(g, m.tally.fire, gallery, 0, 9);
 }
 
 // Flames kept burning along the last few metres of the front, on every deck.
@@ -303,7 +318,7 @@ function climbOut(g: Game, p: Soldier, way: number) {
 }
 
 /** Once a tick while she burns. */
-export function burnOn(g: Game, m: MissionState, blast: (x: number, y: number, z: number, radius: number) => void) {
+export function burnOn(g: Game, m: MissionState) {
   const { way } = fireLine(m),
     f = flip(way),
     before = m.tally.fire;
@@ -313,15 +328,15 @@ export function burnOn(g: Game, m: MissionState, blast: (x: number, y: number, z
   if (g.tick % 20 === 0 && Math.abs(x) < 58)
     flames(g, x - way * (1 + g.random() * 3), [0.1, gallery + 0.1, top + 0.1][(g.tick / 20) % 3], (g.random() - 0.5) * 3);
   // Her gas cells go up one after another.
-  if (Math.floor(x / 14) !== Math.floor(before / 14) && Math.abs(x) < 60) blast(x, gallery + 2, 0, 6);
+  if (Math.floor(x / 14) !== Math.floor(before / 14) && Math.abs(x) < 60) blast(g, x, gallery + 2, 0, 6);
   if (m.tally.walk === undefined) {
     const lip = gapAt.x1;
     const near = players(g).some((p) => aboard(p) && p.y > top - 0.6 && p.x * f - lip < fireRules.dropAt && p.x * f > lip + 1);
     const over = g.players.some((p) => aboard(p) && p.y > top - 0.6 && Math.abs(p.x * f - (gapAt.x0 + lip) / 2) < 1.8);
     if ((near && !over) || x * f - lip < fireRules.dropFire) {
       m.tally.walk = g.tick;
-      dropAway(g, `zep-walkway-${side(way)}`);
-      blast(((gapAt.x0 + lip) / 2) * f, gapAt.floor, 0, 3);
+      dropAway(g, (id) => id === `zep-walkway-${side(way)}`);
+      blast(g, ((gapAt.x0 + lip) / 2) * f, gapAt.floor, 0, 3);
     }
   }
   for (const p of g.players) {
@@ -343,12 +358,8 @@ export function burnOn(g: Game, m: MissionState, blast: (x: number, y: number, z
     });
   }
   if (m.result || x * way < end + 2) return;
-  for (let at = -48; at <= 48; at += 16) blast(at, gallery + 2, 0, 9);
-  for (const p of g.players)
-    if (aboard(p)) {
-      p.downed = null;
-      g.damage(p, p.hp, -1, null, { kind: "burn", weapon: "The burning airship" });
-    }
+  for (let at = -48; at <= 48; at += 16) blast(g, at, gallery + 2, 0, 9);
+  for (const p of g.players) if (aboard(p)) kill(g, p, "burn", "The burning airship");
   const out = players(g).some((p) => p.chute !== undefined);
   finish(g, m, out ? "won" : "failed", out ? "The airship burned" : "You didn't jump in time");
 }
