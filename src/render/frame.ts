@@ -19,6 +19,7 @@ import { drawGunnerHands, gunnersEye, gunnersGun } from "./mounted-gun";
 import { vehicleMaterial } from "./materials";
 import { tankCamera } from "../tanks";
 import { mantleGlance } from "../view-weight";
+import { sceneNow } from "../phase-scenes";
 import { coopGesture } from "../coop/salute";
 import { drawFigureTarget, hidePracticeTargets } from "./practice-figures";
 import type { Snapshot } from "../coop/protocol";
@@ -280,6 +281,9 @@ export function draw(
     zoomed = self.camera.camera!.fov < 45;
   // A section man's hand goes up to his leader's order as a player's salute does.
   const answers = new Map(Object.values(g.sections).flatMap((s) => (s.answer ? [[s.answer.id, s.answer.tick] as const] : [])));
+  // So do the hands of the men a scene shows, one after another.
+  const scene = sceneNow(g);
+  scene?.cast.forEach((id, i) => answers.set(id, scene.at + 22 + i * 5));
   const gestureFor = (p: Soldier, tick: number) => coopGesture(p, tick, answers.get(p.id) ?? salutes?.[p.id], rallies?.[p.id]);
   self.distantSoldiers?.begin();
   // Flag carriers (src/flag-carry.ts): always drawn in full, holding the staff.
@@ -781,7 +785,8 @@ export function draw(
     self.camera.camera!.nearClip = 0.08;
     if (self.firstPersonRig) self.firstPersonRig.root.enabled = false;
   }
-  if (firstPerson) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
+  // His own body is there to see when the picture is of him.
+  if (firstPerson && !(film && scene)) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
   if (flight) {
     for (const q of g.players) if (q.aloft) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
     const man = g.players[g.mission?.air?.gunner ?? -1];

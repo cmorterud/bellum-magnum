@@ -17,6 +17,7 @@ import {
   type Lane,
 } from "./offensive-lanes";
 import type { CounterattackState } from "./counterattack";
+import type { PhaseScene } from "./phase-scenes";
 import { liftBarrage, type ZeroHourState } from "./zero-hour";
 
 // Attack and defend: an optional mode for a map that sets MapDefinition.offensive.
@@ -52,6 +53,9 @@ export interface OffensiveState {
   zeroHour?: ZeroHourState;
   // The last counterattack to go in (src/counterattack.ts).
   counterattack?: CounterattackState;
+  // The last scene shown as a line fell, and which have had their turn, a bit each (src/phase-scenes.ts).
+  scene?: PhaseScene;
+  scenesDue?: number;
 }
 
 export type OffensiveEvent =

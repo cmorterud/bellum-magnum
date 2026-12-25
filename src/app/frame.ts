@@ -134,6 +134,7 @@ import { glasses, drawGlasses } from "./glasses";
 import { steadyScope, drawScope } from "./scope";
 import { openBuilding, holdGhost, drawValour, drawHold } from "./valour-hold";
 import { intro, introHolds, introCamera, introOverlay } from "./intro";
+import { sceneCamera, sceneOverlay, sceneShown } from "./phase-scene";
 import { applySimWorker, navigationFrameMs, maxCatchUpTicks, simWorkerAhead } from "./solo-worker";
 import { coopHud, netProfile, saveNetProfile } from "./coop-page";
 import { start } from "./battle-flow";
@@ -289,6 +290,7 @@ function stepSimulation() {
   // Through the glasses he is an observer at work: his lenses glint to the enemy.
   if (glasses && renderer.glasses > 0.5) input.observing = true;
   if (tacticalMap.open) input.planning = true;
+  if (sceneShown()) Object.assign(input, { ...idle(), yaw, pitch, firstPerson: preferredFirstPerson });
   if (introHolds()) {
     // The intro flies the camera; the soldier stands ready, seen from outside
     // until the drop is nearly in his eyes.
@@ -641,13 +643,14 @@ function runFrame(now: number) {
       layBack = crewed && layForDrawing(crewed, yaw, pitch);
     renderer.deathView = combatFeedback.camera(game, drawTick, weaponAim(game.localPlayer));
     introCamera(drawTick);
+    sceneCamera(drawTick);
     if (renderer.flightView) renderer.flightView.mouse = autoplay && !reviewManual ? undefined : { yaw, pitch };
     renderer.draw(
       game,
       alpha,
       // A filmed set piece moves only when the review advances it, so its
       // frames don't depend on how long the software GPU took over the last.
-      paused || (renderer.filmCamera && !intro) ? 0 : dt,
+      paused || (renderer.filmCamera && !intro && (reviewManual || !sceneShown())) ? 0 : dt,
       !coopMode && params.has("overview"),
       !paused ? coopState.client?.predict(game, yaw, pitch, preferredFirstPerson, accumulator / stepSeconds(), now) : undefined,
       coopMode ? coopState.salutes : undefined,
@@ -686,6 +689,7 @@ function runFrame(now: number) {
     if (audio && !paused && game.map.zeppelin) airshipKit().hearAirship(audio, game);
     updateSoundCues(now);
     introOverlay(drawTick);
+    sceneOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
     // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.
     if (!battleSidebar.hidden && game.localPlayer.hp > 0) minimap.turn(autoplay && !reviewManual ? game.localPlayer.yaw : yaw);

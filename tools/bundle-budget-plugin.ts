@@ -28,8 +28,8 @@ export const bundleBudgets = {
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from
    * 2140 when the Dawn Patrol's country, machines and dials moved out of every battle (src/flight/kit.ts).
    * Up from 2122 for the 1.2 KB that src/seat-cover.ts and its like added to our own code. Up from 2124
-   * for the mortar's map, below. */
-  battleKb: 2128,
+   * for the mortar's map, below. Up from 2128 for the scenes between phases, below. */
+  battleKb: 2135,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -43,8 +43,9 @@ export const bundleBudgets = {
    * Patrol's drawing fetched only with it. Up from 1267 for cover, boards, roofs and wire that
    * stand on the ground they are over (src/seat-cover.ts), 1.2 KB. Up from 1269 for the map the mortar is
    * laid on (src/app/mortar-map.ts), which any battle can call for. Up from 1270 for the bots'
-   * room to stand (src/bot-elbow-room.ts), on both sides. */
-  ownCodeKb: 1272,
+   * room to stand (src/bot-elbow-room.ts), on both sides. Up from 1272 for the scenes between phases
+   * (src/phase-scenes.ts), their rules on both sides and the falling tower on the page, 7 KB in all. */
+  ownCodeKb: 1279,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
@@ -60,8 +61,8 @@ export const bundleBudgets = {
    * Up from 293 for the airship's engine car, bombs and wheel, and the ship she rams.
    * Up from 298 for the ride in to her on the wing, and its engine.
    * Up from 303 for the charge's guns and gunners, its camp and roadside, and a finer town at Beersheba, 6 KB,
-   * all fetched with that mission. */
-  laterKb: 309,
+   * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB. */
+  laterKb: 310,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

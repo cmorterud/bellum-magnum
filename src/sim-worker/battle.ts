@@ -2,6 +2,7 @@
 // (src/sim-worker/sim.worker.ts), or straight in a test. It builds the same
 // Game the page would, steps it on the page's inputs and hands back what the
 // page draws from (src/coop/client.ts applyCoopSnapshot).
+import { skipScene } from "../phase-scenes";
 import { botCommand } from "../bot-brain";
 import { WorldCollision } from "../collision-world";
 import { battleSnapshot } from "../coop/room";
@@ -35,6 +36,7 @@ export class WorkerBattle {
       tanks: b.tanks,
       rain: b.rain,
       zeroHour: b.zeroHour,
+      scenes: b.scenes,
       standTo: b.standTo,
       wounds: b.wounds,
       stepTicks: b.stepTicks,
@@ -135,7 +137,8 @@ export class WorkerBattle {
       g.shortenStandTo(message.ticks);
       // The intro's star shell goes out with the stand to.
       if (g.standTo) for (const f of g.flares.flares) f.endsAt = Math.min(f.endsAt, g.standTo);
-    } else g.flares.flares.push({ ...message.flare, id: ++g.flares.sequence });
+    } else if (message.type === "skipScene") skipScene(g);
+    else g.flares.flares.push({ ...message.flare, id: ++g.flares.sequence });
   }
 }
 

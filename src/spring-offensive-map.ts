@@ -1,6 +1,7 @@
 import { groundHeight, type Box, type MapDefinition, type TrenchLine, type WireSegment } from "./map";
 import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
+import type { FallPlan } from "./phase-scenes";
 import type { CtfLayout } from "./ctf";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, onceWork } from "./lazy-map";
@@ -747,6 +748,40 @@ function* build() {
   const villageFootprints = plots.map((p) => ({ x: p.x, z: p.z, ...plotSize(p) }));
 
   let even!: MapDefinition;
+  // As the village falls, a shell in the tower brings it down through the nave
+  // into the square, the Virgin before it. The heap is cover for whoever fights
+  // over the flag after; gaps in it leave the way north open.
+  const heap = (n: number, x: number, z: number, w: number, d: number, h: number): Box => ({
+    id: `so-fallen-tower-${n}`,
+    x,
+    z,
+    w,
+    d,
+    h,
+    kind: "rubble",
+    landmark: "E",
+    rubbleStyle: "picardy-chalk",
+    maxHp: 400,
+  });
+  const churchFalls: FallPlan = {
+    pieces: "so-church-tower-",
+    figure: "so-church-tower-virgin",
+    lies: "so-fallen-virgin",
+    foot: { x: 0, z: -19.2 },
+    toward: { x: 0, z: 1 },
+    camera: { x: 4, y: 1.5, z: 12 },
+    look: { x: -0.5, y: 8.5, z: -17 },
+    leaves: [
+      { id: "so-fallen-virgin", x: -5.4, z: -4.6, w: 1.5, d: 6.4, h: 1.15, kind: "rubble", landmark: "E", maxHp: 600 },
+      heap(0, -1.9, -16, 2.6, 2.2, 1.3),
+      heap(1, 1.7, -11.4, 2.4, 2.2, 1.15),
+      heap(2, -1.4, -7.4, 2.8, 1.8, 1.25),
+      heap(3, 1.9, -5, 2.4, 1.5, 0.95),
+      // The stump of the tower.
+      heap(4, -1.2, -21.6, 2.6, 3.6, 2.1),
+      heap(5, 1.3, -21, 2.4, 3.2, 1.5),
+    ],
+  };
   const map: MapDefinition = {
     id: "spring-offensive",
     name: "Spring Offensive",
@@ -794,6 +829,11 @@ function* build() {
       // each phase. The British reserves wait 14 m back from it.
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14 },
       even: () => even,
+      scenes: [
+        { flags: ["G", "H", "I"], title: "The outpost line has fallen" },
+        { flags: ["E"], title: "The village has fallen", fall: churchFalls },
+        { flags: ["D", "E", "F"], title: "The battle zone has fallen" },
+      ],
     },
     // The Mark IV and the A7V come up the open plain to the south, on the tank lane.
     tankDepot: { blue: { x: -130, z: 62 }, red: { x: 130, z: 62 } },

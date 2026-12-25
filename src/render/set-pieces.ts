@@ -12,10 +12,12 @@ import type { Renderer } from "../rendering";
 import { SiegeGunView } from "../siege-gun-view";
 import { skylineAt, skylineFoot, skylineMesh, type Skyline } from "../skylines";
 import { architectureMaterial } from "./destruction";
+import { drawLandmarkFall, type LandmarkFall } from "./landmark-fall";
 import type { RenderScene } from "./scene";
 
 export interface SetPieces {
   guns?: SiegeGunView;
+  fall?: LandmarkFall;
   skyline?: { material: pc.StandardMaterial; kind: Skyline; foot: number; shown: number };
 }
 
@@ -78,6 +80,7 @@ export function buildSetPieces(self: Renderer) {
 export function drawSetPieces(self: Renderer, g: RenderScene, alpha: number) {
   const { guns, skyline } = self.setPieces ?? {};
   guns?.draw(g, self.drawTick(g, alpha), self.camera.getPosition());
+  drawLandmarkFall(self, g, self.drawTick(g, alpha));
   const device = self.app.graphicsDevice as pc.GraphicsDevice,
     fog = self.app.scene.fog,
     k = skyline ? horizonOpen(fog.end, self.look.fog.end) * skylineAt[skyline.kind].depth : 0;

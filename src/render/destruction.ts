@@ -14,6 +14,7 @@ import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
 import { architectureGeometry, architectureKey, type ArchitectureMesh, type ArchitectureSurface } from "../architecture-geometry";
 import { rockMesh, sandbagMesh, wallMeshes } from "../masonry-geometry";
+import { dropLandmarkFall, landPieces } from "./landmark-fall";
 import { landmarkMeshes } from "../landmark-shapes";
 import { wallLook } from "../wall-look";
 import { breaches, breachKey, shadeArchitecture } from "../room-light";
@@ -265,6 +266,7 @@ function groundBlocks(self: Renderer) {
 }
 
 export function clearEnvironmentEffects(self: Renderer) {
+  dropLandmarkFall(self);
   self.kitCollapseView?.clear();
   self.kitCollapseView = undefined;
   for (const fall of self.fallingTrees) fall.pivot.destroy();
@@ -1076,6 +1078,7 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
         view.release(o.id);
         self.objectStates.delete(o.id);
       }
+  if (change.kind === "landmark") landPieces(self, change);
   for (const changed of change.objects) {
     const object = self.map.destruction!.objects[changed.id];
     self.shedCrown(object);

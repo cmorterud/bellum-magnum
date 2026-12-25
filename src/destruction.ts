@@ -261,7 +261,10 @@ export interface DestructionChange {
   // rest on the server, so a replaying client places them exactly.
   shapes?: CoverShape[];
 }
-export type CoverShape = Pick<Box, "x" | "z" | "w" | "d" | "h" | "baseY" | "kind" | "walkable"> & { id: string; maxHp: number };
+export type CoverShape = Pick<Box, "x" | "z" | "w" | "d" | "h" | "baseY" | "kind" | "walkable" | "rubbleStyle"> & {
+  id: string;
+  maxHp: number;
+};
 const settlingKinds: Box["kind"][] = ["rubble", "log", "stump"];
 /** Records where the settling pieces a change touched lie now (see DestructionChange.shapes). */
 export function recordShapes(map: MapDefinition, change: DestructionChange) {
@@ -272,7 +275,21 @@ export function recordShapes(map: MapDefinition, change: DestructionChange) {
       b = o?.original;
     // Footed cover settles onto craters too (footingVerdict).
     return b && (settlingKinds.includes(b.kind) || footed(o))
-      ? [{ id, kind: b.kind, walkable: b.walkable, maxHp: o.maxHp, x: b.x, z: b.z, w: b.w, d: b.d, h: b.h, baseY: b.baseY }]
+      ? [
+          {
+            id,
+            kind: b.kind,
+            walkable: b.walkable,
+            maxHp: o.maxHp,
+            x: b.x,
+            z: b.z,
+            w: b.w,
+            d: b.d,
+            h: b.h,
+            baseY: b.baseY,
+            ...(b.rubbleStyle ? { rubbleStyle: b.rubbleStyle } : {}),
+          },
+        ]
       : [];
   });
   if (shapes.length) change.shapes = shapes;
@@ -936,13 +953,18 @@ export function setCoverDamage(map: MapDefinition, object: Destructible, change:
   if (object.stage === 2) map.boxes = map.boxes.filter((b) => b.id !== object.id);
 }
 
-function applyCoverChanges(
+/** So strong that only a script brings it down (src/phase-scenes.ts): no blast, and no hole dug under it. */
+export const scriptedHp = 1e6;
+
+export function applyCoverChanges(
   map: MapDefinition,
   changes: DestructionChange["objects"],
   at: Point,
   bounds?: [number, number, number, number],
   // Filled with the pieces a collapse or a felled tree left.
   raised: string[] = [],
+  // A landmark's fall lays its own (src/lay-pieces.ts).
+  rubble = true,
 ) {
   const state = map.destruction!;
   const collapses: string[] = [];
@@ -953,7 +975,7 @@ function applyCoverChanges(
     if (object.original.architecture && was !== 2 && object.stage === 2) collapses.push(object.id);
     if (!object.original.architecture && isStructure(object.original) && was !== 2 && object.stage === 2) {
       collapses.push(object.id);
-      for (const part of collapsedStructureParts(map, object)) {
+      for (const part of rubble ? collapsedStructureParts(map, object) : []) {
         const hp = 110;
         addDestructible(state, {
           id: part.id!,
@@ -1025,7 +1047,7 @@ function applyCoverChanges(
     near = destructiblesWithin(state, bounds[0] - 0.5, bounds[1] + 0.5, bounds[2] - 0.5, bounds[3] + 0.5);
   for (let i = 0; i < near.length + all.length - standing; i++) {
     const object = i < near.length ? near[i] : all[standing + i - near.length];
-    if (object.stage === 2) continue;
+    if (object.stage === 2 || object.maxHp >= scriptedHp) continue;
     const b = object.original;
     if (
       b.x + b.w / 2 + 0.5 < bounds[0] ||
@@ -1386,6 +1408,7 @@ function replayCover(map: MapDefinition, change: DestructionChange, bounds?: [nu
     change.at,
     bounds,
     raised,
+    change.kind !== "landmark",
   );
   // A heap the server's rules didn't raise, on a slope just too steep to hold one.
   const extra = raised.filter((id) => !change.objects.some((o) => o.id === id));

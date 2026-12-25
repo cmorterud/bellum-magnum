@@ -19,7 +19,7 @@ const clock = (ticks: number) => {
     .toString()
     .padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 };
-const flagNames = (map: Pick<MapDefinition, "sectors">, ids: string[]) => {
+export const flagNames = (map: Pick<MapDefinition, "sectors">, ids: string[]) => {
   const names = ids.map((id) => map.sectors.find((s) => s.id === id)?.name ?? id);
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
 };
