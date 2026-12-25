@@ -11,7 +11,7 @@ import { splashReport } from "../mortar";
 import { tankNotice } from "../tank-hud";
 import { sectionNotice } from "./section-view";
 import { playWhistle, playChargeYell, playStandToRattle } from "../charge-audio";
-import { burstSounds } from "../flight/sound";
+import { burstSounds } from "../burst-sound";
 import { missionNotice, missionReturn } from "./mission-view";
 import { ironNotice } from "./iron-view";
 import { playPlate } from "../iron-audio";

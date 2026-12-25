@@ -5,10 +5,15 @@
 import type { HudColumns } from "../hud-layout";
 import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-markers";
 import type { MissionState } from "../missions/types";
-import { balloonsUp, bombFall, foes, lead, patrolRules, wagonsLeft } from "../missions/dawn-patrol";
+import { apart, lead } from "../missions/dawn/planes";
+import { balloonsUp, foes, mates, wagonsLeft } from "../missions/dawn/state";
+import { patrolRules, rails } from "../missions/dawn/rules";
+import { patrolSeconds } from "../missions/dawn/squadron";
+import { bombFall } from "../missions/dawn/targets";
 import type { V3 } from "../engine/vec";
-import { aerodrome, airspace, landHeight, railhead } from "./land";
-import { handling, heading } from "./model";
+import { angleDelta } from "../awareness";
+import { aerodrome, airspace, balloonSites, landHeight, railhead } from "./land";
+import { handling, heading, toward } from "./model";
 import { poseAt } from "./view";
 import { fireName, lookName } from "../input-names";
 
@@ -23,6 +28,7 @@ export interface FlightKeys {
   view: string;
   primary: string;
   sidearm: string;
+  order: string;
 }
 type Project = (v: V3) => { x: number; y: number; z: number };
 type Seen = { mission: MissionState; id: number; tick: number; keys: FlightKeys; ammo: number; reserve: number; reloading: boolean };
@@ -48,11 +54,20 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
     if (!flies) return { text: `FUEL LEAK · HOLD ${k.interact} TO FIX IT`, share: a.mending / patrolRules.plugTicks, urgent: true };
     return { text: "FUEL LEAK · FLY STEADY", urgent: true };
   }
+  if (a.rails && m.stage === "takeoff")
+    return { text: patrolSeconds(m, tick) < rails.light ? "WAIT FOR THE LEADER'S GREEN LIGHT" : "TAKING OFF TOGETHER · LOOK AROUND" };
+  const marked = a.mark && foes(m).find((q) => q.id === a.mark!.id);
+  if (flies && marked) {
+    const off = angleDelta(own.yaw, toward(own, marked).yaw);
+    return {
+      text: `YOUR GUNNER MARKED A PLANE · ${Math.abs(off) < 0.35 ? "STRAIGHT AHEAD" : a.rails ? "BEHIND YOU" : off < 0 ? "TURN LEFT" : "TURN RIGHT"}`,
+    };
+  }
+  if (flies && a.rails && !foes(m).length) return { text: "" };
+  if (flies && a.rails) return { text: `${k.left} ${k.right} · MOVE OVER, SO YOUR GUNNER CAN SHOOT` };
   if (flies) {
     if (!a.ground && a.speed < handling.brisfit.stall * 1.15) return { text: `TOO SLOW · LOOK DOWN, HOLD ${k.forward}`, urgent: true };
     if (Math.abs(own.x) > airspace.x - 40 || Math.abs(own.z) > airspace.z - 40) return { text: "TOO FAR OUT · TURNING BACK" };
-    if (m.stage === "takeoff")
-      return { text: a.speed > handling.brisfit.stall + 1 ? "LOOK UP TO TAKE OFF" : `HOLD ${k.forward} · SPEED UP` };
     if (m.stage === "home") {
       const d = Math.hypot(own.x - aerodrome.x, own.z - aerodrome.z);
       if (a.ground) return { text: `HOLD ${k.backward} · STOP` };
@@ -65,37 +80,51 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
       text: a.bombs > 0 ? `${k.grenade} · BOMB WHEN THE MARK IS ON THE TRAIN · ${a.bombs} LEFT` : "NO BOMBS LEFT · SHOOT IT",
     };
   if (!flies) {
+    const chased = hunted(m);
+    if (chased && apart(chased, own) < 420) return { text: "ENEMY BEHIND OUR PLANE · HELP HIM", urgent: true };
     if (foes(m).some((q) => Math.hypot(q.x - own.x, q.y - own.y, q.z - own.z) < 260)) return { text: "ENEMY PLANE · AIM AT THE RING" };
     if (a.hp < patrolRules.mended) return { text: `HOLD ${k.interact} · REPAIR THE PLANE`, share: a.hp / 100 };
   }
   return { text: "" };
 }
-/** The keys that matter in this seat. */
-export function flightHints(flies: boolean, k: FlightKeys) {
-  const keys: [string, string][] = flies
-    ? [
-        [lookName(), "FLY"],
-        [`${k.forward} ${k.backward}`, "SPEED"],
-        [`${k.left} ${k.right}`, "TURN"],
-        [fireName(), "GUN"],
-        [k.grenade, "BOMB"],
-        [k.view, "VIEW"],
-        [k.sidearm, "REAR GUN"],
-      ]
-    : [
-        [lookName(), "AIM THE GUN"],
-        [fireName(), "FIRE"],
-        [k.reload, "RELOAD"],
-        [k.grenade, "BOMB"],
-        [k.interact, "MEND"],
-        [k.primary, "FLY"],
-      ];
+/** The enemy who is on the tail of one of ours. */
+const hunted = (m: MissionState) => foes(m).find((q) => q.onTail !== undefined);
+/** The keys that matter in this seat; there are fewer while the pilot keeps his place in the squadron. */
+export function flightHints(flies: boolean, k: FlightKeys, onRails = false) {
+  const keys: [string, string][] =
+    flies && onRails
+      ? [
+          [lookName(), "LOOK"],
+          [`${k.left} ${k.right}`, "MOVE OVER"],
+          [`${k.forward} ${k.backward}`, "UP AND DOWN"],
+          [k.view, "VIEW"],
+          [k.sidearm, "REAR GUN"],
+        ]
+      : flies
+        ? [
+            [lookName(), "FLY"],
+            [`${k.forward} ${k.backward}`, "SPEED"],
+            [`${k.left} ${k.right}`, "TURN"],
+            [fireName(), "GUN"],
+            [k.grenade, "BOMB"],
+            [k.view, "VIEW"],
+            [k.sidearm, "REAR GUN"],
+          ]
+        : [
+            [lookName(), "AIM THE GUN"],
+            [fireName(), "FIRE"],
+            [k.reload, "RELOAD"],
+            [k.grenade, "BOMB"],
+            [k.interact, "MEND"],
+            [k.order, "MARK A PLANE"],
+            [k.primary, "FLY"],
+          ];
   return keys.map(([key, does]) => `<span><b>${key}</b> ${does}</span>`).join("");
 }
 
 interface Pin {
   at: V3;
-  kind: "job" | "enemy" | "own";
+  kind: "job" | "enemy" | "own" | "mate" | "enemy marked" | "enemy hunting" | "winch";
   label: string;
 }
 /** What is worth a mark in the sky or on the ground now. */
@@ -103,19 +132,36 @@ export function flightPins(m: MissionState, tick: number): Pin[] {
   const a = m.air!,
     pins: Pin[] = [];
   if (m.result) return pins;
-  if (m.stage === "takeoff" || m.stage === "balloons")
-    for (const b of balloonsUp(a)) pins.push({ at: { x: b.x, y: b.y + 8, z: b.z }, kind: "job", label: "BALLOON" });
+  if (m.stage === "takeoff") return pins;
+  if (m.stage === "cross" || m.stage === "balloons")
+    for (const b of balloonsUp(a)) {
+      pins.push({ at: { x: b.x, y: b.y + 8, z: b.z }, kind: "job", label: "BALLOON" });
+      // Once they are hauling them down, the winch is worth a burst or a bomb.
+      const s = balloonSites[b.id];
+      if (m.stage === "balloons" && a.winches[b.id] > 0 && a.balloons.some((q) => q.burnt !== undefined))
+        pins.push({ at: { x: s.x, y: landHeight(s.x, s.z) + 4, z: s.z }, kind: "winch", label: "WINCH" });
+    }
   if (m.stage === "train" && wagonsLeft(a))
     pins.push({ at: { x: railhead.x, y: railhead.y + 9, z: railhead.z }, kind: "job", label: "TRAIN" });
   if (m.stage === "home") pins.push({ at: { x: aerodrome.x, y: aerodrome.y + 12, z: aerodrome.z }, kind: "own", label: "LAND HERE" });
   for (const p of foes(m)) {
+    const q = poseAt(p, tick),
+      marked = a.mark?.id === p.id;
+    pins.push({
+      at: { x: q.x, y: q.y + 3, z: q.z },
+      kind: marked ? "enemy marked" : p.onTail !== undefined ? "enemy hunting" : "enemy",
+      label: marked ? "SHOOT THIS ONE" : p.kind === "triplane" ? "RED TRIPLANE" : p.onTail !== undefined ? "STOP HIM" : "ENEMY",
+    });
+  }
+  // The squadron: a small mark in our own colour, so that nobody shoots at a friend.
+  for (const p of mates(m)) {
     const q = poseAt(p, tick);
-    pins.push({ at: { x: q.x, y: q.y + 3, z: q.z }, kind: "enemy", label: p.kind === "triplane" ? "RED TRIPLANE" : "ENEMY" });
+    pins.push({ at: { x: q.x, y: q.y + 3, z: q.z }, kind: "mate", label: "" });
   }
   return pins;
 }
 const inset: Inset = { top: 200, right: 60, bottom: 150, left: 60 };
-const poolSize = 10;
+const poolSize = 24;
 
 export class FlightHud {
   readonly root = document.createElement("div");
@@ -222,8 +268,13 @@ export class FlightHud {
       p.e.hidden = !q;
       if (!q) return;
       const v = project(q.at),
-        away = offScreen(v, wide, high, inset),
-        at = away ? edgePoint(bearingTo(o.eye, o.forward, q.at), wide, high, inset) : v,
+        away = offScreen(v, wide, high, inset);
+      // One of ours, or a winch, is marked where it is seen and never from the edge.
+      if (away && (q.kind === "mate" || q.kind === "winch")) {
+        p.e.hidden = true;
+        return;
+      }
+      const at = away ? edgePoint(bearingTo(o.eye, o.forward, q.at), wide, high, inset) : v,
         d = Math.hypot(q.at.x - pose.x, q.at.y - pose.y, q.at.z - pose.z),
         // Close to, the thing itself says what it is.
         // Nor does a name stand over the sights.
@@ -259,7 +310,7 @@ export class FlightHud {
     const bar = this.prompt.children[1] as HTMLElement;
     bar.hidden = told.share === undefined;
     if (told.share !== undefined) (bar.firstElementChild as HTMLElement).style.width = `${Math.round(told.share * 100)}%`;
-    this.say(this.hints, flightHints(flies, o.keys));
+    this.say(this.hints, flightHints(flies, o.keys, a.rails));
     // A blink of red at the edges when she is hit.
     if (a.hp < this.hp - 0.5) this.flash = Math.min(1, this.flash + (this.hp - a.hp) / 9);
     this.hp = a.hp;
