@@ -14,6 +14,7 @@ import { fogLiftProgress, matchLight, skyRebakeDegrees } from "../match-light";
 import { skyCubemapFacesWork } from "../sky";
 import { duskAt } from "../hold-waves";
 import { brazierSites, clothGeometry, clothScraps, mistBanks } from "../atmosphere";
+import { gongBoxes } from "../missions/raid-ground";
 import { nightField, nightLamps, nightRules, tapeBoxes } from "../night";
 import { flareBrightness, flarePosition as starShellPosition, flareRules } from "../flares";
 import { BillboardBuffer } from "../engine/render/billboards";
@@ -113,7 +114,7 @@ export function buildNight(self: Renderer) {
       self.cube("flag lamp cap", lamp.x + 0.09, lamp.y + 0.1, lamp.z, 0.13, 0.04, 0.13, "#2a2621", false, root);
     }
   }
-  const tape = backdropBoxMesh(tapeBoxes(self.map)),
+  const tape = backdropBoxMesh([...tapeBoxes(self.map), ...(self.map.mission?.id === "lights-out" ? gongBoxes(self.map) : [])]),
     mesh = new pc.Mesh(self.app.graphicsDevice);
   mesh.setPositions(tape.positions);
   mesh.setNormals(tape.normals);

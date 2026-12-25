@@ -170,6 +170,7 @@ export class CoopRoom {
     standTo = 0,
     readonly stepTicks: StepTicks = 1,
     attempt = 0,
+    seed = 12345,
   ) {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
@@ -184,7 +185,7 @@ export class CoopRoom {
       new WorldCollision(map),
       true,
       (seconds ?? 480) * coopTickRate,
-      12345,
+      seed,
       { difficulty: setup.difficulty ?? "regular" },
       {
         map,
