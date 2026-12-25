@@ -35,7 +35,8 @@ import type { Vec } from "./engine/vec";
 import { fortLevel, type FortLevel } from "./fort-plan";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
-import { allyMarks, drawAllyDot, fitCanvas, teammateColour } from "./ally-marks";
+import { aidPostsOpen } from "./aid-posts";
+import { allyMarks, drawAidMark, drawAllyDot, fitCanvas, teammateColour } from "./ally-marks";
 import { mapTraits } from "./map-traits";
 import { aimName, clickName, inputNames } from "./input-names";
 
@@ -472,6 +473,8 @@ export class ArtilleryMap {
       ctx.strokeText(o.name, x, y - 9);
       ctx.fillText(o.name, x, y - 9);
     }
+    for (const post of aidPostsOpen(g))
+      if (post.team === g.localPlayer.team) drawAidMark(ctx, at(post.x, area.width, width), at(post.z, area.depth, height), 6);
     for (const a of allyMarks(g)) {
       const x = at(a.x, area.width, width),
         y = at(a.z, area.depth, height);

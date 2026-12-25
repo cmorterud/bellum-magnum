@@ -313,18 +313,18 @@ export function dropletLayer(s: MaskStyle) {
 }
 
 // A film of gas on the outside of the glass, creeping in from the rim:
-// yellow for mustard, pale for phosgene. Its colour comes from --gas-film.
-export function filmLayer(s: MaskStyle) {
+// yellow for mustard, pale for phosgene.
+export function filmLayer(s: MaskStyle, colour: string) {
   const id = `gm-${s.kind}-film`;
   const band = (width: number, opacity: number) =>
-    outline(s, 0, `fill="none" style="stroke:var(--gas-film,#c3bd52)" stroke-opacity="${opacity}" stroke-width="${width}"`);
+    outline(s, 0, `fill="none" stroke="${colour}" stroke-opacity="${opacity}" stroke-width="${width}"`);
   return svg(`<defs><clipPath id="${id}-view">${outline(s, 0, "")}</clipPath><filter id="${id}-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>
 <g clip-path="url(#${id}-view)"><g filter="url(#${id}-soft)">${band(22, 0.35)}${band(9, 0.6)}</g></g>`);
 }
 
 // Your own hands at the facepiece's lower edge while it goes on or comes off,
-// out of focus this close to the eye. Their colour comes from --gas-skin.
-export function handsLayer() {
+// out of focus this close to the eye.
+export function handsLayer(skin: string) {
   // Fingertips curled round the facepiece's upper sides, the thumb below:
   // the grip that stretches it over the chin and pulls the straps back.
   const hand = (flip: number) => {
@@ -341,7 +341,7 @@ export function handsLayer() {
   return svg(`<defs><filter id="gm-hands-blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.8"/></filter>
 <linearGradient id="gm-hands-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient></defs>
 <g filter="url(#gm-hands-blur)">
-  <g style="fill:var(--gas-skin,#bba185)">${hand(1)}${hand(-1)}</g>
+  <g fill="${skin}">${hand(1)}${hand(-1)}</g>
   <g fill="url(#gm-hands-shade)">${hand(1)}${hand(-1)}</g>
 </g>`);
 }

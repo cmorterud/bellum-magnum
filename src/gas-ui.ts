@@ -2,9 +2,10 @@
 // minimap and tactical map, the mask's lens, the haze of standing in gas, and
 // the alarm gong and breathing. Plain DOM and Web Audio only.
 import "./gas.css";
-import { cloudPatches, cloudExposure, gasAgent, gasRules, maskProgress, masked } from "./gas";
+import { cloudPatches, cloudExposure, gasAgent, gasMap, gasRules, maskProgress, masked } from "./gas";
 import { playArea } from "./map";
 import type { Game } from "./simulation";
+import { MaskLayer } from "./gas-mask-paint";
 import type { Soldier } from "./sim-types";
 import {
   BreathClock,
@@ -74,10 +75,11 @@ export class GasOverlay {
 // instead of washing out the view.
 //
 // The view is your own army's respirator from inside (src/gas-mask-look.ts):
-// the facepiece, rims and scratched glass drawn once, then separate layers for
-// the breath's mist, the condensation that gathers, a film of gas on the glass
-// and your hands while it goes on. Per frame only those layers' opacity and the
-// mask's transform change, which the compositor does without repainting.
+// the facepiece, rims and scratched glass, then separate layers for the
+// breath's mist, the condensation that gathers, a film of gas on the glass and
+// your hands while it goes on. Each is painted before it is needed (`prepare`,
+// src/gas-mask-paint.ts). Per frame only those layers' opacity and the mask's
+// transform change, which the compositor does without repainting.
 const reducedMotion = () => {
   try {
     return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -85,11 +87,15 @@ const reducedMotion = () => {
     return false;
   }
 };
+const windowView = () => ({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio || 1 });
 export class GasScreen {
   private lens = document.createElement("div");
   private haze = document.createElement("div");
   private layers: Record<"face" | "fog" | "drops" | "film" | "hands", HTMLElement>;
-  private drawn?: MaskKind;
+  private pictures: Record<"face" | "fog" | "drops" | "film" | "hands", MaskLayer>;
+  private drawn = "";
+  private painting = Promise.resolve();
+  private view = windowView();
   private last = 0;
   readonly breath = new BreathClock();
   kind: MaskKind = "sbr";
@@ -105,21 +111,44 @@ export class GasScreen {
         return [name, layer];
       }),
     ) as unknown as GasScreen["layers"];
-    this.layers.hands.innerHTML = handsLayer();
+    this.pictures = Object.fromEntries(
+      Object.entries(this.layers).map(([name, layer]) => [name, new MaskLayer(layer)]),
+    ) as GasScreen["pictures"];
     this.haze.className = "gas-haze";
     this.haze.setAttribute("aria-hidden", "true");
+    // Measured here, not each frame, and once the window has settled.
+    let settled = 0;
+    addEventListener("resize", () => {
+      clearTimeout(settled);
+      settled = window.setTimeout(() => (this.view = windowView()), 400);
+    });
     // First in the HUD, so health, ammo and notices draw over them.
     parent.prepend(this.haze, this.lens);
   }
-  private draw(kind: MaskKind) {
-    if (this.drawn === kind) return;
-    this.drawn = kind;
-    const s = maskStyles[kind];
-    this.layers.face.innerHTML = faceLayer(s);
-    this.layers.fog.innerHTML = fogLayer(s);
-    this.layers.drops.innerHTML = dropletLayer(s);
-    this.layers.film.innerHTML = filmLayer(s);
+  // Paints this soldier's mask for this window, one layer after another, if it
+  // isn't painted yet. Called while the battle loads; a new side, a new face or
+  // another window size paints again.
+  prepare(g: Game, p: Soldier) {
+    if (!gasMap(g.map)) return;
+    const kind = maskKindFor(p.faction, p.team),
+      skin = looksFor(p.faction)[soldierLookFor(p.id) % 4]?.skin ?? "#bba185",
+      film = gasAgent(g.map).cloud,
+      { view } = this,
+      key = [kind, skin, film, view.width, view.height, view.ratio].join();
+    if (this.drawn === key) return;
+    this.drawn = key;
     this.lens.dataset.mask = kind;
+    const s = maskStyles[kind];
+    for (const [layer, picture] of [
+      [this.pictures.face, { svg: faceLayer(s) }],
+      [this.pictures.hands, { svg: handsLayer(skin), soft: true }],
+      [this.pictures.fog, { svg: fogLayer(s), soft: true }],
+      [this.pictures.drops, { svg: dropletLayer(s) }],
+      [this.pictures.film, { svg: filmLayer(s, film), soft: true }],
+    ] as const)
+      this.painting = this.painting
+        .then(() => (this.drawn === key ? layer.paint(picture, view) : undefined))
+        .catch((error) => console.warn("Gas mask not painted", error));
   }
   update(g: Game | undefined, p: Soldier | undefined, firstPerson: boolean, visible: boolean) {
     const now = performance.now(),
@@ -129,6 +158,7 @@ export class GasScreen {
     const progress = live ? maskProgress(p!, g!.tick) : 0;
     const lens = firstPerson ? progress : 0;
     if (p) this.kind = maskKindFor(p.faction, p.team);
+    if (g && p) this.prepare(g, p);
     const sealed = live && masked(p!, g!.tick);
     // Effort: running, then wounds. Breathing follows it over a few seconds.
     const effort = live
@@ -149,7 +179,6 @@ export class GasScreen {
     }
     this.haze.style.opacity = haze.toFixed(2);
     if (lens <= 0) return;
-    this.draw(this.kind);
     const s = maskStyles[this.kind],
       m = p!.gasMask!,
       pose = maskPose(lens, !!m.worn);
@@ -166,14 +195,9 @@ export class GasScreen {
     const cloud = sealed ? cloudExposure(g!, p!, 1) : undefined;
     const film = cloud ? Math.min(0.85, 0.25 + cloud.strength * 0.7) : 0;
     this.layers.film.hidden = film <= 0;
-    if (film > 0) {
-      this.layers.film.style.opacity = film.toFixed(3);
-      this.lens.style.setProperty("--gas-film", gasAgent(g!.map).cloud);
-    }
+    if (film > 0) this.layers.film.style.opacity = film.toFixed(3);
     this.layers.hands.hidden = pose.hands <= 0;
     if (pose.hands > 0) {
-      const look = looksFor(p!.faction)[soldierLookFor(p!.id) % 4];
-      this.lens.style.setProperty("--gas-skin", look?.skin ?? "#bba185");
       this.layers.hands.style.opacity = pose.hands.toFixed(3);
       this.layers.hands.style.transform = `translateY(${(-pose.spread * 30).toFixed(1)}%) scaleX(${(1 + pose.spread * 0.9).toFixed(3)})`;
     }
