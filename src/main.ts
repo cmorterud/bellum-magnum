@@ -35,7 +35,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { dropOnDeath } from "./weapon-drops";
 import { runSliced, WorkCancelled } from "./engine/sliced-work";
-import { combatFeedback } from "./app/page-shell";
+import { combatFeedback, gasScreen } from "./app/page-shell";
 import {
   renderReview,
   coopReview,
@@ -341,6 +341,7 @@ try {
     // A weapon on the ground is drawn unlike one in the hands.
     dropOnDeath(standIn, standIn.players[0]);
     standIn.players[0].weaponDropped = false;
+    gasScreen.prepare(standIn, standIn.players[0]);
     yield "soldiers";
     yield* renderer.warmShadersWork(standIn);
     setWarmedUp(true);
