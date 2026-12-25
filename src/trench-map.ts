@@ -272,6 +272,18 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       { x: 65, z: -25, w: 6, d: 3, low: 0, high: bankHeight, direction: -1 },
       { x: 63.75, z: 55, w: 4.5, d: 3, low: 0, high: bankHeight, direction: -1 },
     );
+  // Ways over the German support trench, so an attack on Beck House or Borry
+  // Farm can go straight at it: with one ramp out each, and Borry Farm's
+  // coming up against its pillbox, men walked four times the distance. The
+  // trench's wall is broken down beside Borry Farm, and on the British side
+  // north of Beck House, and two shelter bays have a way out at the back. The
+  // third is where the raid at night digs its dugout (src/missions/raid-ground.ts).
+  if (rear)
+    ramps.push(
+      { x: 69, z: 37.5, w: 6, d: 3, low: 0, high: bankHeight, direction: 1 },
+      { x: 63, z: -56, w: 6, d: 4, low: 0, high: bankHeight, direction: -1 },
+      ...[-65, 59].map((z) => ({ x: 82, z, w: 6, d: 3, low: 0, high: bankHeight, direction: 1 as const })),
+    );
   // Alternate rear connections form short loops around retained earth islands.
   // Recessed bays sit behind the rear line, reached through a two-turn neck.
   const carveRoute = (team: "blue" | "red", points: Vec[]) => {
@@ -718,22 +730,21 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       // hold at once, and everyone back in 5 s, Britain opened the first line in
       // 2 of 8 trials. The British come up behind the flag they are after; the
       // Germans come back from the second line and Frezenberg, more of them
-      // toward the other end, with further to run. With the attack going over
-      // in waves that won 3 of 4 bot matches at 40 a side, 0 of 4 with the
-      // Germans back along the whole line.
+      // toward the other end, with further to run. How far is what the defender
+      // line (stand) is balanced on: with them back along the middle of the line
+      // Britain won 0 of 24 bot matches at 40 a side, with them right out at one
+      // end 20 of 24, and as here 12 of 24 (2026-12-25).
       phases: [
         { flags: ["D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 114, z: -20, half: 45 } } },
         { flags: ["C"], spawn: { blue: { x: 11, z: -34, half: 26 }, red: { x: 114, z: 20, half: 45 } } },
-        { flags: ["E"], spawn: { blue: { x: 57, z: -34, half: 26 }, red: { x: 118, z: 20, half: 45 } } },
-        { flags: ["F"], spawn: { blue: { x: 57, z: 34, half: 26 }, red: { x: 118, z: -20, half: 45 } } },
+        { flags: ["E"], spawn: { blue: { x: 57, z: -34, half: 26 }, red: { x: 118, z: 35, half: 30 } } },
+        { flags: ["F"], spawn: { blue: { x: 57, z: 34, half: 26 }, red: { x: 118, z: -35, half: 30 } } },
         // The last stand: Frezenberg's garrison counterattacks the moment the
         // British reach the ruined church.
-        { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 124, z: -1 } }, counterattack: { seconds: 40 } },
+        { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 122, z: -42, half: 25 } }, counterattack: { seconds: 40 } },
       ],
       waves: true,
-      // No defender line here: a flag can't fall while one German stands on it, and
-      // with a line they are never all off it. Britain won 1 of 24 bot matches with
-      // one, short or long, elastic or not, and 17 with none (2026-12-25).
+      stand: true,
       pool: { perSoldier: 6, perPhase: 2 },
       clock: { start: 510, perPhase: 270 },
       // Germany had no tanks in Flanders in 1917, and here its one tank parked
