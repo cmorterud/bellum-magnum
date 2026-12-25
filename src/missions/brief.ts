@@ -20,7 +20,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     name: "Burn the Airship",
     line: "Ram one Zeppelin into another. Jump before it burns.",
     intention:
-      "You start on the tail of a German airship. Blow off an engine car and pull the two levers that drop her bombs, in any order. Then go down to the control car at the front, tie the wheel and steer into the next airship.",
+      "You fly in on the wing of an aeroplane and jump down onto a German airship. Blow off an engine car and pull the two levers that drop her bombs, in any order. Then go down to the control car at the front, tie the wheel and steer into the next airship.",
     method:
       "Get back inside before the engine car falls. The crew try to cut the wheel free, so guard it. She turns faster if a player holds it. When the airships hit, run from the fire to the back of the top deck, jump, and pull the cord.",
     veteran: "On Hard, the fire runs almost as fast as you do. Shots inside the airship let gas out, and the fire starts nearer.",
@@ -114,6 +114,11 @@ export function recordMission(id: MissionId, level: Level, seconds: number, stor
   }
   return { star: before === undefined, best, before, mark };
 }
+/** The ride in to the airship plays in full the first time; after that it may be skipped. */
+export const flownIn = (store: Store = saveStore) => store.getItem(saveKeys.flownIn) === "1";
+export const recordFlight = (store: Store = saveStore) => {
+  if (!flownIn(store)) store.setItem(saveKeys.flownIn, "1");
+};
 export const clockText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 /** Three stars, one for each level beaten, with the times under them. */

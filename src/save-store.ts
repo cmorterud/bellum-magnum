@@ -44,6 +44,8 @@ export const saveKeys = {
   holdBest: "bellum-magnum.hold-best",
   // The best time at each level of each co-op mission.
   missions: "bellum-magnum.missions",
+  // The ride in to the airship has been seen to its end, and may be skipped.
+  flownIn: "bellum-magnum.flown-in",
   trainingDone: "sector-control-training-done",
   trainingTimes: "sector-control-training-times",
   // Bookkeeping.

@@ -9,6 +9,7 @@ import { Game } from "../simulation";
 import { cordPulled, fireLine, fireRules, gapAt } from "./airship-fire";
 import { airshipRules } from "./airship";
 import { jobRules } from "./airship-jobs";
+import { escort, machine, overDeck, rideRules } from "./airship-ride";
 import { levels, missionBriefs, missionRecords, recordMission, starsHTML } from "./brief";
 import { eyeRules } from "./eye-in-the-sky";
 import { dist, groundHeight, inWire } from "../map";
@@ -37,6 +38,8 @@ function run(map = airship, humans = [0], difficulty: Difficulty = "regular", st
     { map, humanPlayerIds: humans, humanTeam: map.mission!.team, stepTicks },
   );
   if (still) g.commandOverride = () => idle();
+  // The ride in is long over, unless the test is about it.
+  if (g.mission?.stage === "ride") g.mission.tally.ride = -1e5;
   return g;
 }
 const step = (g: Game, ticks: number, command: Partial<Command> = {}, each?: () => void) => {
@@ -490,7 +493,7 @@ describe("Burn the Airship", () => {
     step(g, 5);
     expect(players(g).map((p) => p.id)).toEqual([0, 1]);
     expect(g.players.filter((p) => p.team === "blue" && !p.away)).toHaveLength(2);
-    expect(enemies(g).filter((p) => p.hp > 0)).toHaveLength(airshipRules.guards.regular);
+    expect(enemies(g).filter((p) => p.hp > 0)).toHaveLength(airshipRules.guards.regular + rideRules.lookouts.regular);
     const guard = enemies(g).find((p) => p.hp > 0)!;
     g.damage(guard, 999, 0, null);
     step(g, 600);
@@ -617,6 +620,82 @@ describe("Burn the Airship", () => {
     meet(g);
     return g;
   };
+  /** From the first tick of the way in. */
+  const flying = (humans = [0], difficulty: Difficulty = "regular", still = true, stepTicks: StepTicks = 1) => {
+    const g = run(airship, humans, difficulty, still, stepTicks);
+    g.mission!.tally.ride = g.tick;
+    return g;
+  };
+  it("flies each player in on a wing, where nothing can hurt him, and puts him on the deck when he jumps", () => {
+    const g = flying([0, 1]),
+      [a, b] = g.players;
+    step(g, 60);
+    expect(g.mission!.stage).toBe("ride");
+    expect([a, b].map((p) => p.aloft && p.prone)).toEqual([true, true]);
+    expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeGreaterThan(10);
+    g.damage(a, 500, -1, null);
+    expect(a.hp).toBe(100);
+    // Too early to jump.
+    step(g, 30, { mantle: true });
+    expect(a.aloft).toBe(true);
+    const shots = step(g, 30 * 20, { fire: true }).filter((e) => e.type === "fire" && e.actor === 0);
+    expect(shots.length).toBeGreaterThan(0);
+    while (!overDeck(g.mission!, 0, g.tick)) step(g, 1);
+    step(g, 1);
+    step(g, 1, { mantle: true });
+    step(g, Math.ceil(rideRules.drop * 30) + 2);
+    expect(a.aloft).toBeUndefined();
+    expect(a.y).toBeCloseTo(12.75, 1);
+    expect(b.aloft).toBe(true);
+    // The other is off whether he jumps or not, and the clock starts then.
+    step(g, 30 * 6);
+    expect(b.aloft).toBeUndefined();
+    expect(g.mission!.stage).toBe("jobs");
+    expect(g.tick - g.mission!.began).toBeLessThan(30 * 6);
+    step(g, 30);
+    for (const p of [a, b]) expect(p.y).toBeCloseTo(12.75, 1);
+  });
+
+  it("skips the ride only when everyone still flying asks for it", () => {
+    const g = flying([0, 1]);
+    for (let i = 0; i < 40; i++)
+      g.stepPlayers(
+        new Map([
+          [0, { ...idle(), interact: true }],
+          [1, idle()],
+        ]),
+      );
+    expect(g.mission!.stage).toBe("ride");
+    step(g, rideRules.skipTicks + 3, { interact: true });
+    expect(g.mission!.stage).toBe("jobs");
+    expect(g.players[0].y).toBeCloseTo(12.75, 1);
+  });
+
+  it("flies the machines smoothly, clear of the airship and of each other", () => {
+    for (let place = 0; place < 4; place++) {
+      let last = machine(place, 0);
+      for (let t = 1 / 30; t < rideRules.gone; t += 1 / 30) {
+        const at = machine(place, t),
+          went = Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z);
+        expect(went).toBeGreaterThan(0.1);
+        expect(went).toBeLessThan(1.4);
+        expect(Math.abs(at.roll - last.roll)).toBeLessThan(0.06);
+        expect(Math.abs(at.yaw - last.yaw)).toBeLessThan(0.05);
+        // Its wheels over the vents on her back, or its wings outside her skin.
+        if (Math.abs(at.x) < 80 && Math.hypot(at.z, at.y - 3.4) < 19) expect(at.y - 1.8).toBeGreaterThan(14.6);
+        for (let other = 0; other < place; other++) {
+          const by = machine(other, t);
+          expect(Math.hypot(at.x - by.x, at.y - by.y, at.z - by.z)).toBeGreaterThan(8);
+        }
+        if (t < rideRules.lost + 9) {
+          const e = escort(t);
+          expect(Math.hypot(at.x - e.x, at.y - e.y, at.z - e.z)).toBeGreaterThan(8);
+        }
+        last = at;
+      }
+    }
+  });
+
   it("burns whoever the fire overtakes, and says it was the fire", () => {
     const g = alight();
     step(g, 60 * 30, {}, () => clear(g));

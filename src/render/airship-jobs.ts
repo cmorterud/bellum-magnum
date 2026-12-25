@@ -110,6 +110,12 @@ export function hangCar(self: Renderer): pc.Entity {
   return self.joint("engine car", pivot, -hinge.x, -hinge.y, -hinge.z);
 }
 
+/** What a job brings into sight later on, for the shader warm-up. */
+export const jobsHidden = (self: Renderer) => {
+  const view = views.get(self);
+  return view ? [view.shell, view.ropes] : [];
+};
+
 /** Called as she is built for the mission, with the parent hangCar gave. */
 export function readyJobs(self: Renderer, car: pc.Entity) {
   const device = self.app.graphicsDevice;

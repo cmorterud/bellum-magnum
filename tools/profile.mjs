@@ -115,6 +115,7 @@ const moments = {
     after: 8,
     // In the control car, the whole length of her to run.
     stage: `(()=>{const g=window.sectorProfile.game();for(const q of g.mission.goals)Object.assign(q,{done:true,until:undefined});
+      g.mission.stage="jobs";for(const p of g.players)p.aloft=undefined;
       Object.assign(g.mission.tally,{racks1:g.tick,racks2:g.tick,leap:g.tick,lurch:g.tick,ram:0.85});
       Object.assign(g.localPlayer,{x:53,y:-5.1,z:0,hp:400,fall:null,hop:null,mantle:null})})()`,
   },

@@ -84,12 +84,21 @@ function wing(
     }
   }
 }
-const roundel = (s: Shape, at: P3, facing: P3, r: number) => {
+/** Whose machine she is: the cloth from above and below, and the rings of her roundels from the outside in. */
+export interface Livery {
+  top: string;
+  under: string;
+  rings: readonly [string, string, string];
+}
+const british: Livery = { top: olive, under: linen, rings: ["#22315f", "#e9e4d6", "#a8261d"] };
+/** Clear varnished linen, and the cocarde. */
+export const french: Livery = { top: "#b9a676", under: "#cfc194", rings: ["#a8261d", "#e9e4d6", "#2d4a86"] };
+const rings = (s: Shape, at: P3, facing: P3, r: number, colours: Livery["rings"]) => {
   const step = 0.006;
   [
-    ["#22315f", 1],
-    ["#e9e4d6", 0.68],
-    ["#a8261d", 0.36],
+    [colours[0], 1],
+    [colours[1], 0.68],
+    [colours[2], 0.36],
   ].forEach(([c, k], i) =>
     s.disc(
       [at[0] + facing[0] * step * i, at[1] + facing[1] * step * i, at[2] + facing[2] * step * i],
@@ -130,10 +139,11 @@ function hoop(z: number, y: number, w: number, h: number, square = 0.5, sides = 
 const wire = (s: Shape, a: P3, b: P3) => s.tube(a, b, 0.007, tint("#8d8f8c"), 3);
 const strut = (s: Shape, a: P3, b: P3, r = 0.032) => s.tube(a, b, r, tint(wood), 6);
 
-export function brisfitBody() {
+export function brisfitBody(livery: Livery = british) {
   const s = new Shape(),
-    skin = tint(olive),
-    pale = tint(linen);
+    skin = tint(livery.top),
+    pale = tint(livery.under),
+    roundel = (on: Shape, at: P3, facing: P3, r: number) => rings(on, at, facing, r, livery.rings);
   // Radiator and cowling, then the cloth-covered body running down to a knife edge at the tail.
   const cowl = tint(metal);
   s.loft(
@@ -327,7 +337,7 @@ export function brisfitRudder() {
   stripe(0.46, 0.68, 0.8, 0.42, "#a8261d");
   return s;
 }
-export function brisfitElevator() {
+export function brisfitElevator(livery: Livery = british) {
   const s = new Shape();
   for (const side of [-1, 1])
     wing(s, {
@@ -336,8 +346,8 @@ export function brisfitElevator() {
       y: 0,
       z: 0.03,
       chord: 0.52,
-      top: tint(olive),
-      under: tint(linen),
+      top: tint(livery.top),
+      under: tint(livery.under),
       tip: 0.4,
     });
   return s;

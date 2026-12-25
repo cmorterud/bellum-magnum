@@ -6,6 +6,7 @@ import { MarkHud } from "./mark-hud";
 import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
 import { coopState } from "./coop-state";
+import { recordFlight } from "../missions/brief";
 import { missionScript } from "../missions/scripts";
 import { airshipKit } from "../render/map-models";
 import { playsItself } from "../missions/director";
@@ -89,6 +90,7 @@ import {
   yaw,
   setSeated,
   chuteLook,
+  chuteView,
   pitch,
   started,
   simWorker,
@@ -172,6 +174,15 @@ function turnToWatch(p: Soldier, dt: number) {
       setPreferredFirstPerson(true);
       setChuteView(true);
     }
+    if (game.mission?.stage === "ride") {
+      // On the wing he starts out looking across at the airship, and then looks where he likes.
+      if (seated !== p.id) {
+        setYaw(p.yaw);
+        setPitch(p.pitch);
+      }
+      setSeated(p.id);
+      return;
+    }
     const own = game.mission?.planes?.find((q) => q.side === "ours");
     if (!own) return;
     const crew = game.mission?.air;
@@ -205,6 +216,14 @@ function turnToWatch(p: Soldier, dt: number) {
     } else setYaw(yaw + own.turn * 30 * dt);
     setSeated(p.id);
     return;
+  }
+  // Down on her deck: back to the view he plays in.
+  if (seated >= 0 && game.map.mission?.id === "airship") {
+    recordFlight();
+    if (chuteView) {
+      setPreferredFirstPerson(settings.firstPerson);
+      setChuteView(false);
+    }
   }
   setSeated(-1);
   const look = game.mission && performance.now() - chuteLook >= 1500 ? missionScript(game.mission.id).view?.look?.(game, p) : undefined;
@@ -640,7 +659,7 @@ function runFrame(now: number) {
     sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     musterView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     if (audio && !paused) renderer.chargeView?.hear(audio, game.localPlayer);
-    if (audio && !paused && game.map.zeppelin) airshipKit().hearFire(audio, game);
+    if (audio && !paused && game.map.zeppelin) airshipKit().hearAirship(audio, game);
     updateSoundCues(now);
     introOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
