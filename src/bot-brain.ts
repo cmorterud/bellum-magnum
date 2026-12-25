@@ -44,8 +44,10 @@ import { reportSighting } from "./ai/picture";
 import { flankPoint, flankUnreachable } from "./ai/section";
 import { hiveSoldier, rememberTarget, scoredTarget } from "./ai/targets";
 import { storming, stormPoint, stormSmoke } from "./ai/storm";
-import { goingOver, waitInLine, waveFlag, wavePlace, wavePoint, waveRules } from "./ai/wave";
+import { goingOver, waitInLine, waveFlag, wavePlace, wavePoint, waveRules, waveSmoke } from "./ai/wave";
 import { calledFlag } from "./ai/call";
+import { heldFire } from "./ai/stand";
+import { keepsPlace, lieLow, planStandMove, standReady } from "./bot-stand";
 import { musterPart, waitForWhistle } from "./muster";
 import { breachVault, dist, groundHeight, mantleLanding, walkSegment, walkWork } from "./map";
 import { botMeleeIntent } from "./melee";
@@ -292,7 +294,10 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   const clear = evadeMine(g, p);
   if (clear) return clear;
   // A whistled charge runs on through falling shells: one near burst used to send the whole line back to its shelters.
-  const evasion = chargingOver(g, p) ? null : evadeArtillery(g, p);
+  // Nor does a man with a place in a line leave it, attacking or defending: he lies low there, or runs on to it (src/bot-stand.ts).
+  const low = lieLow(g, p);
+  if (low) return low;
+  const evasion = chargingOver(g, p) || keepsPlace(g, p) ? null : evadeArtillery(g, p);
   if (evasion) return evasion;
   const gasEscape = escapeGas(g, p);
   if (gasEscape) return gasEscape;
@@ -311,7 +316,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   c.reload = p.ammo < 1 || (p.ammo < (p.weapon === "serviceRifle" ? 2 : 15) && p.target < 0);
   c.yaw = p.yaw;
   c.pitch = p.pitch;
-  if (stormSmoke(g, p, squad, c)) return c;
+  if (stormSmoke(g, p, squad, c) || waveSmoke(g, p, c)) return c;
   // A capture-the-flag order, or for the anti-tank kit an enemy tank to hunt
   // down (src/anti-tank.ts), outranks the firing step or the flag.
   // A player's section goes where he sends it (src/section.ts), and men he has
@@ -359,8 +364,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       const goal = forming && !forming.there ? forming.at : (run ?? round);
       const way = goal ? pathfind(p, goal, g.map, true, wayCost(g, p)) : [];
       if (round && !way.length) flankUnreachable(p, squad);
-      if (ambush) {
-        // He has his window, and the way to it.
+      if (ambush || planStandMove(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)))) {
+        // He has his window, or his place in the flag's line, and the way to it.
       } else if (forming?.there) p.path = [];
       else if (way.length) p.path = way;
       else if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)));
@@ -414,7 +419,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       const d = dist(q, p);
       // At night an unlit soldier is only seen close up (src/night.ts).
       if (d >= Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q))) return false;
-      if (holdsFire(p, d)) return false;
+      if (holdsFire(p, d) || heldFire(g, p, d)) return false;
       if (d > botEngagementCap && q.id !== p.target && ++farLooks > farLookRules.perLook) return false;
       return sightClear(g, p, q);
     };
@@ -687,6 +692,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   waitForWhistle(g, p, c);
   if (usesVillageTactics(g.map)) {
     villageSteering(g, p, c, target ? dist(p, target) : Infinity, holding);
+    standReady(g, p, c, !!target);
     screenCrossing(g, p, c, objective);
   }
   // The anti-tank kit turns on an enemy tank in sight (src/anti-tank.ts).

@@ -120,6 +120,7 @@ export class Skirmish implements AiWorld {
       fireMissionDanger: 30,
       inSight: () => true,
       strongpoint: () => false,
+      cover: () => 0,
     };
     this.picture = createPicture(this);
   }

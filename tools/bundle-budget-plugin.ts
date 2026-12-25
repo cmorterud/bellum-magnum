@@ -31,8 +31,9 @@ export const bundleBudgets = {
    * of each floor) run on both sides, 10 KB in all. Up from 1245 for Mons as a city: its fronts,
    * spires, trams and barricades, and the bots' house fighting on both sides, 5 KB in all. Up from 1250 for the attack
    * going over in waves (src/ai/wave.ts), on both sides, 3 KB in all. Up from 1255 for the men who form
-   * up on a player's whistle (src/muster.ts), on both sides, 4 KB in all. */
-  ownCodeKb: 1259,
+   * up on a player's whistle (src/muster.ts), on both sides, 4 KB in all. Up from 1259 for
+   * the defenders' line and the attack's big push (src/ai/stand.ts, src/ai/wave.ts), on both sides, 4 KB in all. */
+  ownCodeKb: 1263,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

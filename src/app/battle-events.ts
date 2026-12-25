@@ -231,7 +231,9 @@ export function handle(e: Event) {
   // Every later wave sounds the same (src/ai/wave.ts).
   if (((e.type === "zeroHour" && e.phase === "whistle") || e.type === "wave") && audio) {
     const heard = e.at.filter((at) => dist(listener, at) < 160).sort((a, b) => dist(listener, a) - dist(listener, b));
-    heard.forEach((at, i) =>
+    // A big push is whistled over twice.
+    const calls = e.type === "wave" && e.big ? [...heard, ...heard] : heard;
+    calls.forEach((at, i) =>
       window.setTimeout(
         () => audio && playWhistle(audio, at, 0.16 * Math.max(0.35, 1 - dist(listener, at) / 160)),
         120 + i * 260 + (i % 2) * 90,

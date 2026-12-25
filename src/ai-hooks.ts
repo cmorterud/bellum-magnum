@@ -52,6 +52,12 @@ export function gameAiHooks(g: Game): AiHooks {
       const eye = (v: Vec) => ({ x: v.x, y: groundHeight(v.x, v.z, g.map) + 1.6, z: v.z });
       return g.collision.ray(eye(from), eye(at)) >= 0.99;
     },
+    cover: (at, from) => {
+      const y = groundHeight(at.x, at.z, g.map),
+        clear = (h: number) =>
+          g.collision.ray({ x: at.x, y: y + h, z: at.z }, { x: from.x, y: groundHeight(from.x, from.z, g.map) + 1.3, z: from.z }) >= 0.98;
+      return clear(0.65) ? 0 : clear(1.6) ? 1 : 0.3;
+    },
     strongpoint: (at, radius) => !!g.map.pillboxes?.some((b) => dist(b, at) < radius),
     fireMissionDanger: artilleryRules.scatterRadius + artilleryExplosionProfile.radius,
   };

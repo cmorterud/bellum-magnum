@@ -56,6 +56,8 @@ export const stormRules = {
   prepTicks: 6 * 30,
   // and at most this long for a fire mission to finish.
   prepMaxTicks: 16 * 30,
+  // It goes this long before the last of them, to be on the defenders as they get up.
+  lead: 2.5 * 30,
   // The smoke goes this far from the thrower toward the keep.
   smokeAhead: 14,
   // A storm that has not taken the keep in this long gathers again.
@@ -86,12 +88,22 @@ export interface Storm {
 
 const living = (g: AiWorld, s: AiSquad) => s.members.map((id) => g.players[id]).filter((q) => q && q.hp > 0 && !q.downed);
 
+// Whether men standing at `at` are in plain sight from a flag, or from in front
+// of it, where its defenders lie (src/ai/stand.ts).
+export function seenByDefence(g: AiWorld, flag: Vec, at: Vec) {
+  const d = Math.max(1, dist(flag, at)),
+    out = Math.min(10, d / 2);
+  return g.ai.inSight(flag, at) || g.ai.inSight({ x: flag.x + ((at.x - flag.x) / d) * out, z: flag.z + ((at.z - flag.z) / d) * out }, at);
+}
+
 // A walkable spot near the wanted forming-up point, a little nearer or
-// farther and a little round, or the wanted point when none is clear.
+// farther and a little round: the first the defence can't see, or the first
+// clear one when it sees them all, or the wanted point when none is clear.
 function clearPoint(g: AiWorld, keep: Vec, bearing: number): Vec {
   const halfW = g.map.width / 2 - 6,
     halfD = g.map.depth / 2 - 6;
-  for (const r of [0, 4, -4, 8])
+  let open: Vec | undefined;
+  for (const r of [0, 4, 8, 13, 18, -4])
     for (const turn of [0, 0.2, -0.2, 0.4, -0.4]) {
       const d = stormRules.gatherAt + r,
         a = bearing + turn;
@@ -99,8 +111,11 @@ function clearPoint(g: AiWorld, keep: Vec, bearing: number): Vec {
         x: Math.max(-halfW, Math.min(halfW, keep.x + Math.sin(a) * d)),
         z: Math.max(-halfD, Math.min(halfD, keep.z + Math.cos(a) * d)),
       };
-      if (!g.ai.blocked(at.x, at.z, 0.7)) return at;
+      if (g.ai.blocked(at.x, at.z, 0.7)) continue;
+      if (!seenByDefence(g, keep, at)) return at;
+      open ??= at;
     }
+  if (open) return open;
   return { x: keep.x + Math.sin(bearing) * stormRules.gatherAt, z: keep.z + Math.cos(bearing) * stormRules.gatherAt };
 }
 
@@ -213,7 +228,7 @@ export function planStorm(
     }
   } else if (storm.stage === "prepare") {
     const long = g.tick - storm.since;
-    const shelling = g.artillery.missions.some((m) => m.team === team);
+    const shelling = g.artillery.missions.some((m) => m.team === team && m.endsAt > g.tick + stormRules.lead);
     if ((long >= stormRules.prepTicks && !shelling) || long >= stormRules.prepMaxTicks) {
       storm.stage = "go";
       storm.since = g.tick;

@@ -142,7 +142,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 87: a player's whistle forms men up on him first (ChargeState.musters, the event "muster").
 // 88: everyone comes back after 5 s; bots aim at the chest; new spawns on every attack, and new
 // ground and flag order on Ypres and Gallipoli (OffensivePlan.phases).
-export const coopProtocol = 88;
+// 89: a big push is marked in the event "wave" (src/ai/wave.ts).
+export const coopProtocol = 89;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

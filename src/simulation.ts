@@ -46,6 +46,7 @@ import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames,
 import { advancePeriscope } from "./periscope";
 import { lightMachineGuns, switchWeapon, factionFor, type Loadout } from "./loadouts";
 import { BotScheduler, botWorkRules } from "./ai/scheduler";
+import { observeStands } from "./ai/stand";
 import { advancePicture, createPicture, observePicture, type Picture } from "./ai/picture";
 import { observeMorale } from "./ai/morale";
 import { startMelee, cancelMelee, meleeMovement, advanceMelee } from "./melee";
@@ -797,6 +798,7 @@ export class Game {
     this.halfEvents = [];
     observeTactics(this, heard);
     observePicture(this, heard);
+    observeStands(this, heard);
     observeMorale(this, heard);
     observeCharges(this, heard);
     this.events = [];

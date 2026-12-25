@@ -24,6 +24,7 @@ import { believedStrength } from "./picture";
 import { flankUnderWay, leadSection } from "./section";
 import { planStorm, type Storm } from "./storm";
 import { planWave, type Waves } from "./wave";
+import { planStand, type Stand } from "./stand";
 import type { Called } from "./call";
 
 export const commandRules = {
@@ -111,6 +112,8 @@ export interface IntentBoard {
   waves?: Waves;
   // Men a player has taken with him, and the flag they fight for (src/ai/call.ts).
   called?: Called;
+  // The lines a defence has taken, by flag (src/ai/stand.ts).
+  stands?: Map<number, Stand>;
 }
 export const createBoard = (): IntentBoard => ({ main: -1, mainSince: 0, missions: {}, plannedAt: -1 });
 
@@ -153,6 +156,7 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
     board.missions = {};
     board.storm = undefined;
     board.main = -1;
+    planStand(g, team, board, squads);
     return false;
   }
   const units = squads.map((s) => {
@@ -208,6 +212,7 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
     for (const u of units) if (!u.taken) post(u, stand.i);
     board.missions = missions;
     board.plannedAt = g.tick;
+    planStand(g, team, board, squads);
     return true;
   }
   const missions: Record<number, Mission> = {};
@@ -377,6 +382,7 @@ export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean 
   // Each squad's leader turns its mission into a drill (src/ai/section.ts).
   for (const u of units) if (u.n) leadSection(g, u.s, missions[u.s.id], u.at);
   if (attacker) planWave(g, team, board, main?.i ?? -1, squads);
+  else if (g.offensive) planStand(g, team, board, squads);
   board.missions = missions;
   board.plannedAt = g.tick;
   return true;
