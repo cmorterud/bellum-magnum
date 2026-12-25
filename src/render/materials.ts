@@ -591,6 +591,13 @@ export function installModelAtlas(self: Renderer, maps?: SurfaceSet) {
   }
 }
 
+/** The atlas for a model with a shader of its own (the riders of src/cavalry). */
+export function modelAtlas(self: Renderer) {
+  installModelAtlas(self);
+  const [diffuse, normal, gloss] = ["diffuse", "normal", "gloss"].map((channel) => self.textures.get(`model-atlas-${channel}`)!);
+  return { diffuse, normal, gloss };
+}
+
 const instanceSemantics = [pc.SEMANTIC_ATTR11, pc.SEMANTIC_ATTR12, pc.SEMANTIC_ATTR14, pc.SEMANTIC_ATTR15];
 export function modelMaterial(self: Renderer, tint: string, merged = false, shaded = false) {
   installModelAtlas(self);
