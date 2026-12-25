@@ -226,7 +226,9 @@ export class FlightHud {
         at = away ? edgePoint(bearingTo(o.eye, o.forward, q.at), wide, high, inset) : v,
         d = Math.hypot(q.at.x - pose.x, q.at.y - pose.y, q.at.z - pose.z),
         // Close to, the thing itself says what it is.
-        said = `fl-pin ${q.kind}${away ? " away" : d < 230 ? " close" : ""}`,
+        // Nor does a name stand over the sights.
+        sighted = Math.abs(at.x - wide / 2) < 80 && at.y > high / 2 - 30 && at.y < high / 2 + 75,
+        said = `fl-pin ${q.kind}${away ? " away" : d < 230 || sighted ? " close" : ""}`,
         far = `${Math.round(d / 10) * 10} m`;
       if (p.e.className !== said) p.e.className = said;
       if (p.said !== q.label) p.name.textContent = p.said = q.label;

@@ -218,3 +218,27 @@ describe("the rear gun", () => {
     expect(astray).toBeLessThan(0.3);
   });
 });
+
+describe("the enemy in the air", () => {
+  it.each(["recruit", "regular", "veteran"] as const)("cannot be outrun on %s", (difficulty) => {
+    const g = patrol([0], difficulty);
+    while (g.tick < 700) g.step(byItself(g, 0));
+    const m = g.mission!;
+    m.stage = "home";
+    m.tally.speed90 = 45;
+    // Straight and flat out, with the red triplane a long way behind.
+    const she = own(g),
+      yaw = Math.PI / 2;
+    Object.assign(she, { x: -1500, y: 400, z: 0, yaw });
+    m.planes!.push({ ...structuredClone(she), id: 90, side: "theirs", kind: "triplane", hp: 1e6, x: -2020 });
+    let nearest = Infinity;
+    for (let i = 0; i < 45 * 30; i++) {
+      seatsOf(g).hp = 100;
+      g.step({ ...idle(), yaw, x: 1 });
+      const foe = m.planes!.find((p) => p.id === 90)!,
+        me = own(g);
+      nearest = Math.min(nearest, Math.hypot(foe.x - me.x, foe.y - me.y, foe.z - me.z));
+    }
+    expect(nearest).toBeLessThan(140);
+  });
+});
