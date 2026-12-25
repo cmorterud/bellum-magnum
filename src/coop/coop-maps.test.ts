@@ -79,7 +79,8 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
     const g = room.game;
     expect(g.map.id).toBe(map.id);
     expect(g.teamSize).toBe(coopTeamSize(map));
-    expect(g.teamSize).toBeLessThanOrEqual(32);
+    // What the wire carries is everyone in the battle: a mission may split them unevenly.
+    expect(g.players.length).toBeLessThanOrEqual(64);
     expect(g.players.slice(0, 2).map((p) => p.team)).toEqual(["blue", "blue"]);
     // One player watches every packet as it arrives; the other joins late
     // and catches up from the round's history.

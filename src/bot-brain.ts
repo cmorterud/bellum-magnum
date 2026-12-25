@@ -680,6 +680,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     !p.fall &&
     g.tick >= p.nextMantle &&
     Math.abs(p.x) < 34 &&
+    objective &&
     dueOn(g.tick, p.id, 6)
   ) {
     const landing = mantleLanding(p, c, g.map);

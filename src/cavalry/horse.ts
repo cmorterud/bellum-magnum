@@ -7,6 +7,13 @@ import { clamp, wrapAngle } from "../engine/vec";
 import { groundHeight, hillHeight, type Box, type MapDefinition } from "../map";
 import type { Soldier } from "../sim-types";
 
+/** A place in a line: which way it rides, the pace it calls for to stay level, and where across the field it is. */
+export interface Rail {
+  yaw: number;
+  speed: number;
+  ask: number;
+  z: number;
+}
 export interface Horse {
   /** What is left of him out of 100. */
   hp: number;
@@ -32,6 +39,8 @@ export interface Horse {
   /** Ticks the forward or back key has been down, so that each press is one pace. */
   held: number;
   coat: number;
+  /** Kept in his place while the lines ride together (`onRails`); free to go anywhere without it. */
+  rail?: Rail;
   /** Held at the start line until the whistle. */
   tied?: true;
   /** The tick he was hit, for a moment's flinch. */
@@ -47,6 +56,12 @@ export const horseRules = {
   ease: 4.2,
   // Holding the key asks for the next pace after this many ticks.
   again: 16,
+  // In the line: metres he may drift to either side, how far he turns to do it, and what his rider's keys add to the pace.
+  drift: 7,
+  aside: 0.3,
+  press: 1.5,
+  // How far aside he looks for a way round what stands before him, radians.
+  swerves: [0.4, 0.8, 1.2],
   // Radians a second he can be turned, standing and at a full gallop.
   turn: { slow: 2.7, fast: 0.72 },
   spur: 2.3,
@@ -113,8 +128,12 @@ export function rideStep(o: Going, p: Rider, c: Command) {
     return;
   }
   // The keys come as a way over the ground, turned by where he looks.
-  const push = c.x * Math.sin(c.yaw) - c.z * Math.cos(c.yaw);
-  if (Math.abs(push) > 0.3) {
+  const push = c.x * Math.sin(c.yaw) - c.z * Math.cos(c.yaw),
+    rail = h.rail;
+  if (rail) {
+    h.ask = rail.ask;
+    h.held = 0;
+  } else if (Math.abs(push) > 0.3) {
     const way = Math.sign(push),
       was = Math.sign(h.held) === way ? Math.abs(h.held) : 0,
       now = was + ticks;
@@ -127,20 +146,33 @@ export function rideStep(o: Going, p: Rider, c: Command) {
   if (!flying) {
     const quick = clamp(h.speed / paces[4], 0, 1),
       rate = (H.turn.slow + (H.turn.fast - H.turn.slow) * Math.sqrt(quick)) * dt,
-      off = wrapAngle(c.yaw - h.yaw);
+      off = wrapAngle((rail ? onRails(rail, p, c) : c.yaw) - h.yaw);
     h.yaw = wrapAngle(h.yaw + clamp(off * Math.min(1, 5 * dt), -rate, rate));
   }
   const spurred = c.sprint && h.ask === paces.length - 1 && h.wind > 0 && !flying;
   h.wind = clamp(h.wind + (spurred ? -dt / H.spurt : dt / H.rest), 0, 1);
   if (!flying) {
     // A hurt horse has less to give.
-    const want = (paces[h.ask] + (spurred ? H.spur : 0)) * (0.75 + 0.25 * clamp(h.hp / 60, 0, 1)),
+    const asked = rail ? Math.max(0, rail.speed + clamp(push, -1, 1) * Math.min(H.press, rail.speed * 0.3)) : paces[h.ask],
+      want = (asked + (spurred ? H.spur : 0)) * (0.75 + 0.25 * clamp(h.hp / 60, 0, 1)),
       d = want - h.speed;
     h.speed += clamp(d, -H.ease * dt, H.quicken * dt);
     if (c.mantle && h.speed > H.leapFrom) leap(o, h, H.leap * (0.72 + 0.28 * Math.min(1, h.speed / 9)));
   }
   go(o, p, h, dt);
   sword(o, h, c);
+}
+/** Which way a horse in the line heads: on with the rest, and a little aside for a look or a key that way. */
+function onRails(rail: Rail, p: Rider, c: Command) {
+  const key = c.x * Math.cos(c.yaw) + c.z * Math.sin(c.yaw),
+    look = wrapAngle(c.yaw - rail.yaw),
+    // Looking well round is looking, not steering.
+    glance = clamp(look, -0.5, 0.5) * clamp((1.2 - Math.abs(look)) / 0.7, 0, 1),
+    across = (p.z - rail.z) * Math.sin(rail.yaw),
+    aside = clamp(glance * 0.6 + key * H.aside, -H.aside, H.aside),
+    room = clamp((H.drift - across * Math.sign(aside)) / 3, 0, 1),
+    out = across - clamp(across, -H.drift, H.drift);
+  return rail.yaw + aside * room - clamp(out * 0.1, -H.aside, H.aside);
 }
 function leap(o: Going, h: Horse, up: number) {
   h.air = 0;
@@ -154,17 +186,23 @@ function go(o: Going, p: Rider, h: Horse, dt: number) {
     foot = was.y + (h.air ?? 0);
   let x = p.x + fx * h.speed * dt,
     z = p.z + fz * h.speed * dt;
-  if (blocked(o.map, x, z, foot)) {
-    // Along the wall if there is a way, or he stops short of it.
-    if (!blocked(o.map, x, p.z, foot) && Math.abs(fx) > 0.35) z = p.z;
-    else if (!blocked(o.map, p.x, z, foot) && Math.abs(fz) > 0.35) x = p.x;
+  // Wherever he stands already, he may leave.
+  if (blocked(o.map, x, z, foot) && !blocked(o.map, p.x, p.z, foot)) {
+    // He goes round it by the side his rider looks to, or the other, and stops where there is no way.
+    const side = wrapAngle(p.yaw - h.yaw) < 0 ? -1 : 1,
+      step = h.speed * dt,
+      way = H.swerves
+        .flatMap((a) => [a * side, -a * side])
+        .find((a) => !blocked(o.map, p.x + Math.sin(h.yaw + a) * step, p.z - Math.cos(h.yaw + a) * step, foot));
+    x = p.x;
+    z = p.z;
+    if (way === undefined) h.speed = h.ask = 0;
     else {
-      x = p.x;
-      z = p.z;
-      h.speed = 0;
-      h.ask = 0;
+      x += Math.sin(h.yaw + way) * step;
+      z -= Math.cos(h.yaw + way) * step;
+      h.yaw = wrapAngle(h.yaw + clamp(way, -H.turn.slow * dt, H.turn.slow * dt));
+      if (h.speed > paces[2]) h.speed *= Math.exp(-3 * dt);
     }
-    h.speed *= Math.exp(-3 * dt);
   }
   const now = rideGround(x, z, o.map);
   if (h.air !== undefined) {

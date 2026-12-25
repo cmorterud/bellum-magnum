@@ -132,6 +132,9 @@ export const playScripted = (g: Game, p: Soldier): Command | undefined => {
   return missionScript(m.id).play?.(g, m, p);
 };
 
+/** What a player does with nobody at the keys, where a mission has more to it than a bot knows. */
+export const playsItself = (g: Game, p: Soldier): Command | undefined => g.mission && missionScript(g.mission.id).bySelf?.(g, g.mission, p);
+
 /** Once a tick, after everyone has moved: the winner once the last scene is over. */
 export function advanceMission(g: Game): Team | undefined {
   const m = g.mission,

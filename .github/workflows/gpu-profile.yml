@@ -196,6 +196,9 @@ jobs:
           # "gpu-profile-dpr: 2": a Retina screen's pixel ratio, so High's automatic resolution steps.
           dpr=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-dpr: *//p' | head -n 1)
           if [[ "$dpr" =~ ^[12]$ ]]; then args+=(--dpr "$dpr"); fi
+          # "gpu-profile-seconds: 150": long enough to reach what comes late in a battle.
+          seconds=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-seconds: *//p' | head -n 1)
+          if [[ "$seconds" =~ ^[0-9]{2,3}$ ]]; then args+=(--seconds "$seconds"); fi
           summary=$(find baseline -name summary.json -print -quit 2>/dev/null || true)
           if [ -n "$summary" ]; then args+=(--compare "$summary"); fi
           node tools/profile.mjs "${args[@]}"

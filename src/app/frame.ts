@@ -7,7 +7,7 @@ import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
 import { flightSounds, engineNote } from "../flight/sound";
 import { coopState } from "./coop-state";
-import { crewBySelf } from "../missions/dawn-patrol";
+import { playsItself } from "../missions/director";
 import { botCommand } from "../bot-brain";
 import { idle } from "../command";
 import { introRules } from "../match-intro";
@@ -243,7 +243,7 @@ const stepSeconds = () => (coopState.client?.stepTicks ?? simWorker?.stepTicks ?
 function stepSimulation() {
   const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
   // A worker's bot decides there, where the battle is.
-  const input = botDriven && !simWorker ? (crewBySelf(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
+  const input = botDriven && !simWorker ? (playsItself(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
   input.firstPerson = preferredFirstPerson;
   // Through the glasses he is an observer at work: his lenses glint to the enemy.
   if (glasses && renderer.glasses > 0.5) input.observing = true;

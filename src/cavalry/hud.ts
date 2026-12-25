@@ -2,8 +2,7 @@
 // trench still is, and one line on what to do next. Strings only.
 import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
-import { chargeSetting, horseInReach, rideSeconds } from "../missions/charge";
-import { gunTimes, lineAt } from "./course";
+import { chargeSetting, horseInReach } from "../missions/charge";
 import { paceNames, paces } from "./horse";
 import { trenchAt } from "./setting";
 
@@ -48,11 +47,7 @@ export function ridePrompt(g: Game, p: Soldier, k: RideKeys): string {
   if (h.tied) return "<small>WAIT FOR THE WHISTLE</small>";
   const far = toTrench(g, p);
   if (m.stage === "ride") {
-    const seconds = rideSeconds(r, g.tick),
-      ahead = lineAt(s, seconds) - p.x;
     if (far > 0 && far < Math.max(9, h.speed * 1.5) && h.air === undefined) return warn(`${k.jump} · JUMP`);
-    if (ahead > s.lines.ahead + 9 && seconds < gunTimes(s).lifts) return warn("TOO FAR AHEAD · OUR OWN SHELLS LAND HERE");
-    if (ahead < -14) return `<small><b>${k.forward} · FASTER</b> · YOU ARE BEHIND THE LINE</small>`;
     return "";
   }
   const well = m.goals.find((q) => q.open && !q.done && q.reach > 0 && Math.hypot(q.x - p.x, q.z - p.z) < 14);
@@ -69,7 +64,7 @@ export function rideNotice(g: Game, e: Extract<Event, { type: "mission" }>): { t
       trot: { text: "TROT!", good: true },
       canter: { text: "CANTER!", good: true },
       gallop: { text: "GALLOP! CHARGE!", good: true },
-      guns: { text: "OUR GUNS ARE FIRING · STAY WITH THE LINE", good: true },
+      guns: { text: "OUR GUNS ARE FIRING", good: true },
       over: { text: "YOU ARE THROUGH · TAKE THE MACHINE GUNS", good: true },
     };
     return lines[e.news];

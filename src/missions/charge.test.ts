@@ -25,19 +25,10 @@ const charge = (humans: number[] = [0], stepTicks: 0.5 | 1 = 1, difficulty: Diff
     { map: field, humanPlayerIds: humans, teamSize: 32, stepTicks },
   );
 
-/** Someone who keeps his place in the line, and jumps the trench. */
-function keepUp(g: Game, id: number, even: boolean): Command {
-  const p = g.players[id],
-    m = g.mission!,
-    line = lineAt(beersheba, rideSeconds(m.ride!, g.tick)),
-    c = { ...idle(), yaw: west };
-  if (!p.horse || p.horse.tied) return c;
-  const want = p.x > line + 1 ? 4 : p.x < line - 1 ? 2 : p.horse.ask;
-  // A press of a key for each pace.
-  if (even && p.horse.ask !== want) c.x = p.horse.ask < want ? -1 : 1;
-  c.fire = p.horse.speed > 9;
-  c.mantle = p.x < 65.5 && p.x > 58;
-  return c;
+/** Someone who rides with the line, and jumps the trench. */
+function keepUp(g: Game, id: number): Command {
+  const p = g.players[id];
+  return { ...idle(), yaw: west, fire: (p.horse?.speed ?? 0) > 9, mantle: p.x < 65.5 && p.x > 58 };
 }
 
 describe("the course", () => {
@@ -65,13 +56,26 @@ describe("The Last Charge", () => {
     g.step(idle());
     const p = g.players[0];
     expect(p.horse?.tied).toBe(true);
-    let even = false;
     while (g.tick < 30 * 150 && g.mission!.stage !== "split" && !g.mission!.result) {
-      g.step(keepUp(g, 0, (even = !even)));
+      g.step(keepUp(g, 0));
       if (g.tick < 30 * 19) expect(p.x).toBeGreaterThan(955);
     }
     expect(g.mission!.stage).toBe("split");
     expect(g.mission!.goals.length).toBeGreaterThan(1);
+  });
+  it("keeps a player in the line, whatever he does with the reins, and lets go of them past the trench", { timeout: 60_000 }, () => {
+    for (const c of [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: -1, z: 0, sprint: true }, { yaw: 0.4 }, { interact: true }]) {
+      const g = charge(),
+        p = g.players[0];
+      while (g.tick < 30 * 75) g.step({ ...idle(), yaw: west, ...c });
+      expect(p.horse).toBeDefined();
+      expect(Math.abs(p.x - lineAt(beersheba, rideSeconds(g.mission!.ride!, g.tick)))).toBeLessThan(12);
+      expect(Math.abs(p.z - p.horse!.rail!.z)).toBeLessThan(9);
+    }
+    const g = charge();
+    while ((g.tick < 30 * 150 && g.mission!.stage === "ride") || g.tick < 30) g.step(keepUp(g, 0));
+    g.step(idle());
+    expect(g.players[0].horse?.rail).toBeUndefined();
   });
   it("rides evenly at sixty steps a second, and no faster than at thirty", { timeout: 60_000 }, () => {
     const ride = (stepTicks: 0.5 | 1) => {
@@ -80,7 +84,7 @@ describe("The Last Charge", () => {
         strides: number[] = [];
       while (g.tick < 30 * 50) {
         const from = p.x;
-        g.step({ ...idle(), yaw: west, x: g.tick % 40 < 2 ? -1 : 0 });
+        g.step({ ...idle(), yaw: west });
         if (g.tick > 30 * 45) strides.push(from - p.x);
       }
       return { x: p.x, strides };
@@ -93,8 +97,7 @@ describe("The Last Charge", () => {
   it("throws a rider whose horse is shot, and brings him another", { timeout: 60_000 }, () => {
     const g = charge(),
       p = g.players[0];
-    let even = false;
-    while (g.tick < 30 * 60) g.step(keepUp(g, 0, (even = !even)));
+    while (g.tick < 30 * 60) g.step(keepUp(g, 0));
     p.horse!.hp = 0;
     g.step(idle());
     expect(p.horse).toBeUndefined();
@@ -136,10 +139,8 @@ describe("The Last Charge", () => {
     const kits = ["rifleman", "rifleman", "rifleman", "rifleman"] as const,
       room = new CoopRoom([...kits], 907, { ...coopSetup("beersheba", false, false), mode: "mission" as const }, field, 0, 0.5),
       g = room.game;
-    let even = false;
     while (g.tick < 30 * 60) {
-      even = !even;
-      g.stepPlayers(new Map([0, 1, 2, 3].map((id) => [id, keepUp(g, id, even)])));
+      g.stepPlayers(new Map([0, 1, 2, 3].map((id) => [id, keepUp(g, id)])));
     }
     expect(g.players.slice(0, 4).every((p) => p.horse && p.x < 800)).toBe(true);
     // The others' places come from the clock, so a hundred horses cost the wire next to nothing.
@@ -148,8 +149,7 @@ describe("The Last Charge", () => {
   it("is ridden on the page just as in the room", { timeout: 60_000 }, () => {
     const g = charge([0], 0.5),
       p = g.players[0];
-    let even = false;
-    while (g.tick < 30 * 40) g.step(keepUp(g, 0, (even = !even)));
+    while (g.tick < 30 * 40) g.step(keepUp(g, 0));
     const page = structuredClone(p);
     let furthest = 0;
     for (let i = 0; i < 120; i++) {

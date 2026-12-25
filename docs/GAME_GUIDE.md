@@ -350,7 +350,9 @@ The country is `src/flight/land.ts` (heights and places), `land-picture.ts` (one
 
 ### The Last Charge
 
-A hundred riders of the Australian Light Horse against the trenches in front of Beersheba, 31 October 1917, at sunset (`?map=beersheba`; the field has no other mode). For one to four players, about five minutes. The lines form up behind a ridge, go over on the whistle, trot, canter and then gallop while our guns shell the trenches. The guns lift when the riders are close, so whoever gets too far ahead rides into his own shells. They jump the trenches, stop the machine guns at the edge of the town, and cut the fuses on three wells before two of them are blown.
+A hundred riders of the Australian Light Horse against the trenches in front of Beersheba, 31 October 1917, at sunset (`?map=beersheba`; the field has no other mode). For one to four players, about five minutes. The lines form up behind a ridge, go over on the whistle, trot, canter and then gallop while our guns shell the trenches. The shelling is mostly for effect: it keeps heads down and leaves the trenches standing and manned. They jump the trenches, stop the machine guns at the edge of the town, and cut the fuses on three wells before two of them are blown.
+
+Up to the first trench the charge runs on rails: every horse keeps its line and pace, and a player can only drift a few metres aside, press on or hang back a little, look about, use the sabre and time the jump. Past the trench the horse is his to ride.
 
 The horse turns to where the rider looks. Forward and back change the pace, sprint spurs him on until he is out of breath, jump jumps, the mouse button cuts with the sabre, crouching lies low on his neck, and Interact gets on and off. A horse takes most of what is fired at his rider; when he falls the rider is thrown clear, and another horse comes up. Levels change how hard the guns hit and how long the fuses burn. The Light Horse in fact charged with bayonets in their hands; the sabres are a liberty.
 

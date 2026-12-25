@@ -60,7 +60,7 @@ export function missionHurt(g: Game, victim: Soldier, source: number, amount = 0
   const by = g.players[source];
   if (!isPlayer(g, victim) || !by || by.team === victim.team) return 1;
   if (victim.downed && g.tick - victim.downed.since < mercy) return 0;
-  const share = onDifficulty(g, hurt) * (g.mission?.partner === victim.id ? partnerHurt : 1);
+  const share = onDifficulty(g, hurt) * (g.map.mission?.hurt ?? 1) * (g.mission?.partner === victim.id ? partnerHurt : 1);
   return victim.horse ? share * horseTakes(victim, amount * share * onDifficulty(g, horseHurt), g.tick) : share;
 }
 

@@ -28,6 +28,8 @@ export interface MissionPlan {
   stops?: { x: number; y: number; z: number; label: string; note: string }[];
   /** Enemy soldiers it can have on the field at once. */
   crew: number;
+  /** How much of the usual wounds the players take here, where it is not all of them. */
+  hurt?: number;
   /** Everyone carries wire cutters, whatever his kit. */
   cutters?: true;
   /** Where each seat starts. */
@@ -236,6 +238,8 @@ export interface MissionScript {
   carry?(g: Game, m: MissionState, p: Soldier, c: Command): boolean;
   /** An enemy's whole command, where the script plays him itself. */
   play?(g: Game, m: MissionState, p: Soldier): Command | undefined;
+  /** What he would do as a player with nobody at the keys: for tests, and for a page that plays itself. */
+  bySelf?(g: Game, m: MissionState, p: Soldier): Command | undefined;
   /** The step between two whole ticks for a player the script carries; true when it took it. */
   halfway?(g: Game, m: MissionState, p: Soldier, c: Command): boolean;
 }

@@ -566,6 +566,7 @@ function lose(g: Game, m: MissionState, how: "hit" | "crash") {
 
 export const dawnPatrol: MissionScript = {
   plan,
+  bySelf: (g, _m, p) => crewBySelf(g, p),
   begin(g, m) {
     m.stage = "takeoff";
     const place = (id: string, label: string, at: V3, isOpen: boolean): MissionGoal => ({

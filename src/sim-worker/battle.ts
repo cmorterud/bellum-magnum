@@ -7,6 +7,7 @@ import { WorldCollision } from "../collision-world";
 import { battleSnapshot } from "../coop/room";
 import { localSoldierSnapshot, soldierSnapshot } from "../coop/soldier-snapshot";
 import type { MapDefinition } from "../map";
+import { playsItself } from "../missions/director";
 import { prepareNavigation } from "../navigation";
 import type { Event } from "../sim-types";
 import { Game } from "../simulation";
@@ -69,7 +70,9 @@ export class WorkerBattle {
       }
       const { command: own, bot } = input,
         command =
-          bot && g.localPlayer.hp > 0 ? { ...botCommand(g, g.localPlayer), firstPerson: own.firstPerson, redeploy: own.redeploy } : own;
+          bot && g.localPlayer.hp > 0
+            ? { ...(playsItself(g, g.localPlayer) ?? botCommand(g, g.localPlayer)), firstPerson: own.firstPerson, redeploy: own.redeploy }
+            : own;
       if (g.tick + g.stepTicks === Math.ceil(g.tick + 0.25)) this.before = posesOf(g);
       g.step(command);
       if (g.tick === 1 && this.battle.tank) takeCommand(g, g.localPlayer);
