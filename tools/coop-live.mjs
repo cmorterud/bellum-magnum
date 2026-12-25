@@ -5,7 +5,9 @@
 // opens the host's invite link and joins. Both must see each other in the
 // same round. It runs after the site and Worker deploy, so a site and Worker
 // on different game versions ("This client has a different game version")
-// fail the pipeline instead of reaching players.
+// fail the pipeline instead of reaching players. That refusal exits with 75:
+// for a moment after a deploy an edge can still answer with the old Worker, so
+// the pipeline tries again a little later before it counts.
 //
 // The live site has no automation hooks (they exist on loopback only), so this
 // drives the page the way a player does and reads only what is on screen.
@@ -318,7 +320,7 @@ try {
     }
   for (const e of errors) console.error("  " + hide(e).slice(0, 500));
   console.error(hide(error?.stack ?? error));
-  process.exitCode = 1;
+  process.exitCode = /different game version/.test(String(error?.message)) ? 75 : 1;
 } finally {
   // Leaving through the page frees the seats for real players straight away.
   for (const { client } of players) {

@@ -694,6 +694,8 @@ export async function verifyPublished(base, head, pr, fetcher = fetch, build = {
   console.log(`Verified ${Object.keys(manifest.files).length} published files for ${head}`);
 }
 
+// Cloudflare took over a minute to put a new site on every edge on 2026-12-25,
+// and answered from the old and the new by turns until then. Three minutes.
 async function verifyWithRetry() {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -706,7 +708,7 @@ async function verifyWithRetry() {
       );
       return;
     } catch (error) {
-      if (attempt === 11) throw error;
+      if (attempt === 35) throw error;
       console.log(`Waiting for Pages CDN: ${error.message}`);
       await delay(5000);
     }
