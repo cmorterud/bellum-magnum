@@ -135,7 +135,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // mission events "stir" and "calm".
 // 93: the Dawn Patrol's squadron (src/missions/dawn/squadron.ts): Plane.side "friends", .prey and .onTail,
 // AirState.rails, .drift, .winches and .mark, and more "air" and "burst" events.
-export const coopProtocol = 93;
+// 94: with one lane left the defence comes back along its whole line (lanesInUse), and
+// Germany's men and time on Mons.
+export const coopProtocol = 94;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
