@@ -145,7 +145,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 100: Lights Out's raiders: Soldier.slung, a body in Soldier.tending, a "tin" thrown, and shells on the run home.
 // 101: Burn the Airship's jobs (src/missions/airship-jobs.ts): the engine car that falls off, the bombs, the
 // wheel, their numbers in MissionState.tally and MissionGoal.wait.
-export const coopProtocol = 101;
+// 102: Gallipoli's defenders take a full line, and waves go in under their own shells (src/ai/wave.ts).
+export const coopProtocol = 102;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

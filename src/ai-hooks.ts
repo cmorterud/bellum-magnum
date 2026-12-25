@@ -3,7 +3,7 @@
 // only ever hands back soldiers it was given from Game.players, so each hook
 // reads them as this game's Soldier.
 import type { AiHooks, AiObjective, AiSoldier } from "./ai/world";
-import { artilleryRules, artilleryTargetReason } from "./artillery";
+import { artilleryRules, artilleryTargetReason, botsMayCall } from "./artillery";
 import { flagContains } from "./domination";
 import { knownFlags } from "./flag-reports";
 import type { Vec } from "./engine/vec";
@@ -47,7 +47,8 @@ export function gameAiHooks(g: Game): AiHooks {
       if (q.villagePlan) q.villagePlan.until = 0;
       q.nextThink = Math.min(q.nextThink, g.tick + (q.id % 10));
     },
-    fireMissionRefused: (p, at: Vec) => artilleryTargetReason(g, soldier(p), at),
+    mayCallGuns: (team) => g.artillery.enabled && botsMayCall(g, team),
+    fireMissionRefused: (p, at) => artilleryTargetReason(g, soldier(p), at),
     inSight: (from, at) => {
       const eye = (v: Vec) => ({ x: v.x, y: groundHeight(v.x, v.z, g.map) + 1.6, z: v.z });
       return g.collision.ray(eye(from), eye(at)) >= 0.99;

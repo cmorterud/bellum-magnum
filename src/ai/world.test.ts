@@ -18,6 +18,7 @@ const hooks: Omit<AiHooks, "objectives"> = {
   spokenFor: () => false,
   smokeReady: () => false,
   rethinkSoon: () => {},
+  mayCallGuns: () => false,
   fireMissionRefused: () => "no guns",
   fireMissionDanger: 30,
   inSight: () => true,

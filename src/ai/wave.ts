@@ -24,6 +24,7 @@
 import type { AiCommand, AiSoldier, AiSquad, AiWorld, Side } from "./world";
 import { dist, type Vec } from "../engine/vec";
 import type { IntentBoard } from "./commander";
+import { followTicks, lineTarget, setPieceCall } from "./guns";
 import { squadDrill } from "./section";
 import { seenByDefence } from "./storm";
 
@@ -67,16 +68,16 @@ export const waveRules = {
     share: 0.62,
     waitTicks: 26 * 30,
     few: 12,
-    // It waits for the guns if they are ready within this,
-    guns: 5 * 30,
-    // but never longer than this once the line is full.
-    prepTicks: 12 * 30,
     // One man in this many throws smoke ahead as the line fills; it needs this long to spread.
     smoke: 6,
     smokeTicks: 4 * 30,
-    // It goes this long before the last of the shells, to be on the defenders as they get up.
-    lead: 2.5 * 30,
   },
+  // Any wave goes in behind the side's shells when the guns are ready within this of its line being full,
+  guns: 6 * 30,
+  // counting shells that fall this near the flag,
+  onFlag: 26,
+  // and is never kept longer than this.
+  prepTicks: 16 * 30,
 };
 
 export interface Wave {
@@ -91,8 +92,11 @@ export interface Wave {
   held: Map<number, number>;
   // When the first man reached his place, -1 while nobody has.
   waiting: number;
-  // A big push: when its line was full, whether the side's shells have come, and who has thrown smoke.
-  big?: { full: number; shelled: boolean; smoked: Set<number> };
+  // When its line was full, -1 before that, and whether its shells have been called.
+  full: number;
+  called: boolean;
+  // A big push, and who has thrown smoke for it.
+  big?: { smoked: Set<number> };
 }
 // A man who has gone over: with which wave's flag, when, and how far to the
 // side of the flag he runs, so the line stays a line.
@@ -143,7 +147,9 @@ function formLine(g: AiWorld, flag: number, men: AiSoldier[], sent: number): Wav
     places,
     held: new Map(),
     waiting: -1,
-    ...(big ? { big: { full: -1, shelled: false, smoked: new Set<number>() } } : {}),
+    full: -1,
+    called: false,
+    ...(big ? { big: { smoked: new Set<number>() } } : {}),
   };
 }
 
@@ -167,7 +173,15 @@ export function planWave(g: AiWorld, team: Side, board: IntentBoard, main: numbe
     .filter((s) => squadDrill(s)?.kind !== "coveredWay")
     .flatMap((s) => s.members.map((id) => g.players[id]))
     .filter(
-      (p) => fit(p) && !waves.gone.has(p.id) && !g.ai.heavyWeapon(p) && !g.ai.spokenFor(p) && dist(p, flag) > line + waveRules.behind,
+      (p) =>
+        fit(p) &&
+        !waves.gone.has(p.id) &&
+        !g.ai.heavyWeapon(p) &&
+        !g.ai.spokenFor(p) &&
+        dist(p, flag) > line + waveRules.behind &&
+        // A man with no route to the flag has none to the line: on Ypres one still
+        // in the British trench had every line measured from him given up (2026-12-25).
+        g.ai.reaches(p, [flag]) !== false,
     );
   if (!men.length) return;
   const wave = (waves.forming ??= formLine(g, main, men, waves.sent));
@@ -198,27 +212,40 @@ export function planWave(g: AiWorld, team: Side, board: IntentBoard, main: numbe
     rule = big ? waveRules.big : waveRules;
   const long = wave.waiting >= 0 && g.tick - wave.waiting >= rule.waitTicks;
   if (ready.length < living * rule.share && !(long && ready.length >= rule.few)) return;
-  if (big && !prepared(g, team, big)) return;
+  if (!flag.contested && !prepared(g, team, wave)) return;
   sendWave(g, team, waves, wave, ready);
 }
 
-// A big push goes in behind its shells, once they have stopped, or behind smoke when the guns can't be had.
-function prepared(g: AiWorld, team: Side, big: NonNullable<Wave["big"]>) {
-  if (big.full < 0) big.full = g.tick;
-  const shells = g.artillery.missions.filter((m) => m.team === team),
-    falling = shells.some((m) => m.endsAt > g.tick + waveRules.big.lead),
-    waited = g.tick - big.full;
-  if (shells.length) big.shelled = true;
-  if (waited >= waveRules.big.prepTicks) return true;
-  if (falling || waited < waveRules.big.smokeTicks) return false;
-  return big.shelled || g.artillery.readyAt[team] > big.full + waveRules.big.guns;
+// A wave goes in under the last of its shells, so that the men on the flag are still down when it comes. Without the
+// guns a big push waits for its smoke, and any other goes at once.
+function prepared(g: AiWorld, team: Side, wave: Wave) {
+  if (wave.full < 0) wave.full = g.tick;
+  const waited = g.tick - wave.full,
+    lead = followTicks(dist(wave.line, g.sectors[wave.flag]));
+  if (waited >= waveRules.prepTicks) return true;
+  if (wave.big && waited < waveRules.big.smokeTicks) return false;
+  // A player's own strike on the flag serves as well as one of theirs.
+  const falling = g.artillery.missions.find((m) => m.team === team && dist(m.target, g.sectors[wave.flag]) < waveRules.onFlag);
+  if (falling) return g.tick >= falling.endsAt - lead;
+  return wave.called || !g.ai.mayCallGuns(team) || g.artillery.readyAt[team] > wave.full + waveRules.guns;
+}
+
+/** The fire mission a full line waits for, for one man of it with the guns ready; once in a wave. */
+export function waveFireMission(g: AiWorld, p: AiSoldier): (Vec & { area?: boolean }) | null {
+  const wave = wavesOf(g, p)?.forming;
+  if (!wave || wave.full < 0 || wave.called || !wave.held.has(p.id)) return null;
+  // Guns not ready, or not this man's turn to look (each look casts a ray).
+  if (g.tick < g.artillery.readyAt[p.team] || g.tick % 10 !== p.id % 10) return null;
+  const call = setPieceCall(g, p, lineTarget(g, p.team, g.sectors[wave.flag], wave.line), g.tick - wave.full);
+  if (call) wave.called = true;
+  return call;
 }
 
 /** One man in a few of a big push throws smoke ahead of the line once it is full. True when this command is the throw. */
 export function waveSmoke(g: AiWorld, p: AiSoldier, c: AiCommand): boolean {
   const wave = wavesOf(g, p)?.forming,
     k = wave?.held.get(p.id);
-  if (!wave?.big || wave.big.full < 0 || k === undefined || k % waveRules.big.smoke !== 1 || wave.big.smoked.has(k)) return false;
+  if (!wave?.big || wave.full < 0 || k === undefined || k % waveRules.big.smoke !== 1 || wave.big.smoked.has(k)) return false;
   if (!onPlace(wave, p) || !g.ai.smokeReady(p) || g.tick < p.nextGrenade || p.reloadAt || p.hop || p.fall || p.mantle) return false;
   wave.big.smoked.add(k);
   c.smoke = true;

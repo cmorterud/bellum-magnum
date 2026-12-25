@@ -297,7 +297,6 @@ export function botsMayCall(g: Game, team: Team): boolean {
 export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?: boolean }): string | null {
   if (!g.artillery.enabled || g.phase !== "playing") return "Artillery unavailable";
   if (!g.humanPlayerIds.includes(p.id) && !botsMayCall(g, p.team)) return "Artillery is the player's to call";
-  if (target.area && !g.humanPlayerIds.includes(p.id)) return "Only players can use the map";
   if (p.hp <= 0) return "Wait until you are back";
   if (!target.area && (p.mantle || p.hop || p.fall)) return "Stand still to aim";
   if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return "Pick a target";
