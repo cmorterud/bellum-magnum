@@ -1,6 +1,6 @@
 // What stands on the country under the Dawn Patrol: trees, houses, hangars, the
 // railhead, balloon winches and gun posts, as solid shapes in a grid of blocks.
-import { aerodrome, airGuns, balloonSites, frontAt, landHeight, railhead, scatter, villages, woods } from "./land";
+import { aerodrome, airGuns, balloonSites, frontAt, landHeight, railAt, railhead, scatter, tunnelAt, villages, woods } from "./land";
 import { roads } from "./land-picture";
 import { Shape, tint, type P3 } from "./shape";
 
@@ -205,6 +205,24 @@ export function* scenery(thick = 1): Generator<Shape, void> {
     s.box(x, railhead.y + 0.9, z, 4, 1.8, 6, tint(i % 3 ? "#6f6a4c" : "#7f6844"));
   }
   for (let i = 0; i < 6; i++) lorry(railhead.x - 14 - (i % 2) * 5, railhead.z - 60 + i * 21, 0.3 * i, "#62645a");
+  // The mouth of the tunnel: a stone face with a dark way in, and earth banked against it.
+  {
+    const q = railAt(tunnelAt),
+      s = at(q.x, q.z),
+      stone = tint("#8b8371"),
+      edge = tint("#a59c86");
+    s.at(q.x, q.y, q.z, -q.yaw, () => {
+      for (const side of [-1, 1]) {
+        s.box(side * 5.2, 3.6, -1, 5.4, 9, 2.4, stone);
+        s.box(side * 10.4, 1.6, -1, 5.2, 7, 2, stone);
+        s.box(side * 2.6, 2.9, -7, 0.3, 6, 14, tint("#1c1a17"));
+      }
+      s.box(0, 7.2, -1, 6, 2.6, 2.4, stone);
+      s.box(0, 8.6, -1, 16.6, 0.6, 3, edge);
+      s.box(0, 6, -7, 5.4, 0.3, 14, tint("#1c1a17"));
+      s.box(0, 3, -13.6, 5.4, 7, 0.4, tint("#060606"));
+    });
+  }
   // A winch lorry and a scatter of tents under each balloon.
   for (const b of balloonSites) {
     lorry(b.x, b.z, 0.7, "#5a5c55");
@@ -258,6 +276,33 @@ export function wagon(engine = false) {
     for (const side of [-1, 1]) {
       s.box(side * 1.37, 2.4, 0, 0.06, 2.3, 2.4, tint("#543826"));
       for (const z of [-3.6, 3.6]) s.tube([side * 0.9, 0.5, z], [side * 1.1, 0.5, z], 0.5, tint("#24211d"), 10, 0.5, true);
+    }
+  }
+  return s;
+}
+/** The last wagon of a train: a flat one with sandbags round two machine guns and the men who serve them. */
+export function gunWagon() {
+  const s = new Shape(),
+    iron = tint("#23272a"),
+    grey = tint("#5c6457");
+  s.box(0, 1, 0, 2.7, 0.35, 10.6, tint("#2e2b26"));
+  s.box(0, 1.35, 0, 2.7, 0.35, 10.2, tint("#5d4a38"));
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 9; i++)
+      for (const up of [0, 1])
+        s.ball([side * 1.25, 1.8 + up * 0.45, -4.4 + i * 1.1], 0.34, 0.27, 0.62, tint(up ? "#9a8a66" : "#87785a"), 6, 4);
+    for (const z of [-3.6, 3.6]) s.tube([side * 0.9, 0.5, z], [side * 1.1, 0.5, z], 0.5, tint("#24211d"), 10, 0.5, true);
+  }
+  for (const end of [-1, 1])
+    for (let i = -1; i < 2; i++)
+      for (const up of [0, 1]) s.ball([i * 0.85, 1.8 + up * 0.45, end * 4.9], 0.52, 0.27, 0.34, tint("#8f8060"), 6, 4);
+  for (const z of [-2.6, 2.4]) {
+    s.tube([0, 1.5, z], [0, 2.8, z], 0.09, iron, 5);
+    s.tube([0, 2.7, z + 0.4], [0, 3.7, z - 1.3], 0.1, iron, 7, 0.06);
+    s.box(0, 2.75, z + 0.35, 0.3, 0.3, 0.6, iron);
+    for (const side of [-0.7, 0.7]) {
+      s.tube([side, 1.5, z + 0.7], [side * 0.8, 2.75, z + 0.5], 0.24, grey, 7, 0.2, true);
+      s.ball([side * 0.8, 3, z + 0.45], 0.19, 0.17, 0.21, tint("#4c5348"), 7, 5);
     }
   }
   return s;

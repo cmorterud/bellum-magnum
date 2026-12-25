@@ -2,14 +2,14 @@
 import { angleDelta, turnToward } from "../../awareness";
 import { idle, type Command } from "../../command";
 import type { V3 } from "../../engine/vec";
-import { aerodrome, railhead, trainCars } from "../../flight/land";
+import { aerodrome, tunnelAt } from "../../flight/land";
 import { toward } from "../../flight/model";
 import type { Soldier } from "../../sim-types";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
 import type { MissionState } from "../types";
 import { apart, flat, lead } from "./planes";
-import { balloonsUp, foes, ours } from "./state";
+import { balloonsUp, carAt, foes, ours, trainMark } from "./state";
 import { patrolRules as R } from "./rules";
 import { blocked } from "./seats";
 import { bombFall } from "./targets";
@@ -35,11 +35,14 @@ export function gunBySelf(g: Game, m: MissionState, p: Soldier): Command {
     .map((q) => ({ q, d: apart(q, eye) }))
     .filter(({ d }) => d < 230)
     .sort((x, y) => x.d - y.d)[0];
+  const wagon = m.stage === "train" ? trainMark(a) : undefined,
+    car = wagon === undefined ? undefined : carAt(a, wagon),
+    train = car && apart(car, eye) < 330 ? { x: car.x, y: car.y + 2, z: car.z } : undefined;
   // The hole in the tank comes first unless there is somebody right on them.
   if (a.leak !== undefined && !(near && near.d < 110)) return { ...c, interact: true };
-  if (!near && !up && a.hp < R.mended) return { ...c, interact: true };
+  if (!near && !up && !train && a.hp < R.mended) return { ...c, interact: true };
   const still = { vx: 0, vy: 0, vz: 0 },
-    target = near ? lead(eye, own, near.q) : up ? lead(eye, own, { ...up.q, ...still }) : undefined;
+    target = near ? lead(eye, own, near.q) : up || train ? lead(eye, own, { ...(up?.q ?? train!), ...still }) : undefined;
   if (!target) {
     // Nothing about: he watches the sky behind.
     c.yaw = turnToward(p.yaw + own.turn, own.yaw + Math.PI + Math.sin(g.tick / 80) * 0.9, 0.05);
@@ -114,23 +117,29 @@ export function flyBySelf(g: Game, m: MissionState, p: Soldier): Command {
       throttle(0.9);
     }
   } else if (m.stage === "train") {
-    // In along the siding from the north or the south, low and level, and away.
-    const left = trainCars.filter((_, i) => a.train[i] > 0),
-      mid = left.reduce((s, q) => s + q.z, 0) / Math.max(1, left.length),
-      height = railhead.y + 105;
-    const run = m.tally.run ?? 0;
-    if (!run) {
-      const from = own.z > mid ? 1 : -1,
-        gate = { x: railhead.x, y: height, z: mid + from * 420 };
-      look(along(own, gate));
-      if (flat(own, gate) < 90) m.tally.run = -from;
+    // Up behind it, low and level along the line, and round again.
+    const at = trainMark(a);
+    if (at === undefined) return c;
+    const q = carAt(a, at),
+      n = { x: Math.sin(q.yaw), z: -Math.cos(q.yaw) },
+      // How far behind it he is, and how far to its right.
+      back = (q.x - own.x) * n.x + (q.z - own.z) * n.z,
+      aside = -(own.x - q.x) * n.z + (own.z - q.z) * n.x;
+    const level = (ahead: number) => ({ x: q.x + n.x * ahead, y: q.y + 85, z: q.z + n.z * ahead });
+    if (!m.tally.run) {
+      look(along(own, level(-520)));
+      if (back > 330 && Math.abs(aside) < 260) m.tally.run = 1;
     } else {
-      const at = { x: railhead.x, y: height, z: mid + run * 500 };
-      look(along(own, { ...at, z: own.z + run * 160 }));
-      const fall = bombFall(own);
-      c.grenade = Math.abs(fall.x - railhead.x) < 9 && left.some((q) => Math.abs(q.z - fall.z) < 7);
-      if ((own.z - mid) * run > 330) m.tally.run = 0;
-      if (!a.bombs) a.bombs = human ? 0 : a.bombs;
+      look(along(own, level(180 - Math.max(0, back))));
+      // The guns at its tail first, if they can be shot away on the way in.
+      const way = toward(own, { ...q, y: q.y + 2 });
+      if (a.train[0] > 0 && back > 150 && back < 380) {
+        look(way);
+        c.fire = Math.abs(angleDelta(own.yaw, way.yaw)) < 0.04 && Math.abs(own.pitch - way.pitch) < 0.04;
+      }
+      const fall = bombFall(own, a);
+      c.grenade = a.train.some((hp, i) => hp > 0 && a.line.at[i] < tunnelAt && flat(carAt(a, i), fall) < 7);
+      if (back < -130) m.tally.run = 0;
     }
     throttle(0.8);
   } else if (m.stage === "melee") {

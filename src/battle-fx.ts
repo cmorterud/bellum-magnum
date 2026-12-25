@@ -1589,7 +1589,7 @@ export class BattleFxCore {
   }
 
   // White steam from a whistle: quick, thin and gone in a second or two.
-  steam(at: V3, seed: number) {
+  steam(at: V3, seed: number, big = 1) {
     const j = (k: number) => hash(seed, k) - 0.5;
     this.add("smoke", {
       x: at.x + j(1) * 0.08,
@@ -1598,9 +1598,9 @@ export class BattleFxCore {
       vx: j(3) * 0.8,
       vy: 4 + hash(seed, 4) * 1.6,
       vz: j(5) * 0.8,
-      size: 0.14,
-      grow: 1.9,
-      life: 1.3 + hash(seed, 6) * 0.7,
+      size: 0.14 * big,
+      grow: 1.9 * big ** 0.5,
+      life: (1.3 + hash(seed, 6) * 0.7) * big ** 0.6,
       drag: 2.2,
       wind: 1,
       frame: smokeFrames.puff[Math.floor(hash(seed, 9) * 6)],

@@ -2057,6 +2057,7 @@ b.behind, span.behind { color: #e0907e; }
 .fl-lead::before { content: ""; position: absolute; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid #e8654c; border-radius: 50%; box-shadow: 0 0 4px #000a; }
 .fl-bomb::before { content: ""; position: absolute; left: -20px; top: -11px; width: 38px; height: 20px; border: 2px dashed #efd07b; border-radius: 50%; }
 .fl-bomb::after { content: ""; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; background: #efd07b; border-radius: 50%; }
+.fl-bomb.on::before { border: 3px solid #ff9a5c; }
 .fl-pin b, .fl-pin small { position: absolute; left: 0; padding: 1px 6px; background: #101a1a99; transform: translateX(-50%); white-space: nowrap; font-size: 11px; letter-spacing: 0.8px; }
 .fl-pin b { top: -42px; }
 .fl-pin small { top: -26px; font-size: 10px; }
@@ -2071,6 +2072,9 @@ b.behind, span.behind { color: #e0907e; }
 .fl-pin.mate i { left: -4px; top: -6px; border-width: 4px; border-top-width: 6px; border-bottom: 0; opacity: 0.8; }
 .fl-pin.far :is(b, small) { display: none; }
 .fl-pin.far i { left: -4px; top: -6px; border-width: 4px; border-top-width: 6px; border-bottom: 0; }
+.fl-pin.wagon { color: #efd07b; }
+.fl-pin.wagon :is(b, small) { display: none; }
+.fl-pin.wagon i, .fl-pin.wagon.away i { left: -4px; top: -4px; width: 8px; height: 8px; border: 1.5px solid currentColor; transform: none !important; }
 .fl-pin.winch { color: #d9c795; }
 .fl-pin.winch b { font-size: 10px; opacity: 0.85; }
 .fl-pin.hunting { color: #ff9a5c; }

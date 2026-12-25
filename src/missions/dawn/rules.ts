@@ -34,6 +34,27 @@ export const patrolRules = {
   aceRest: 1,
   // Scouts that come after the first balloon, and how many are left to fight before the train.
   scouts: { recruit: 1, regular: 2, veteran: 3 },
+  // The ammunition train: wagons, guns and engine in all, and in the one that follows if it gets away; metres
+  // from one to the next; metres a second, and when shot at; how it gathers speed, rolls out and stops as a wreck.
+  train: {
+    cars: 8,
+    second: 5,
+    length: 12,
+    speed: 14,
+    hurried: { recruit: 16, regular: 18, veteran: 20 },
+    gathers: 0.8,
+    rollsOut: 1.6,
+    wreckStops: 7,
+    // A bomb on a wagon does for it; its shells going up do the rest to the next, all of it on Easy.
+    wagonHp: { recruit: 60, regular: 90, veteran: 110 },
+    chain: { recruit: 60, regular: 35, veteran: 25 },
+    engineHp: { recruit: 120, regular: 160, veteran: 200 },
+    gunHp: { recruit: 60, regular: 85, veteran: 100 },
+    // What a round of the crew's guns does to any of it.
+    round: 5,
+    gunReach: 430,
+    gunRound: { recruit: 0.9, regular: 1.5, veteran: 1.1 },
+  },
   // What comes at the squadron on the way over the lines, and after the second balloon.
   divers: { recruit: 2, regular: 2, veteran: 3 },
   raiders: { recruit: 1, regular: 2, veteran: 2 },
