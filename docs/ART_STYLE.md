@@ -19,13 +19,13 @@ The next day the website's clips still looked fried, so the print itself went ge
 
 ## The plates, in the order of the war
 
-The land's colour tells the war: gold in 1914, the life gone from it by 1917, and the first green of 1918.
+The land's colour tells the war: straw in 1914, the life gone from it by 1917, and the first green of 1918.
 
 | Map | When | Inks |
 | --- | --- | --- |
-| Mons | August 1914 | Harvest gold under a clear verdigris sky |
+| Mons | August 1914 | Dusty straw and brick under a pale sky |
 | Sawmill Valley | June 1915 | Pine green and hay |
-| Gallipoli | August 1915 | Burnt ochre against the Aegean |
+| Gallipoli | August 1915 | Dry clay against a hazy Aegean |
 | Verdun | June 1916 | Moss under a flushed dawn |
 | Fort Vaux | June 1916 | Lamplight on stone |
 | Ypres | August 1917 | Slime under a sulphur sky |

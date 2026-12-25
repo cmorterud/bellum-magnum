@@ -27,12 +27,14 @@ export const settleRules = {
   rise: 0.5,
   // Ground under one side this much lower than under the other: torn out.
   tear: 0.7,
+  // Left standing on its edge with this much air under its middle, it has toppled into the hole.
+  hang: 0.3,
   // Steeper than this (radians) a prop does not stay standing.
   tilt: 0.6,
   // A prop leaning on a wall falls when the wall it leans on drops this much.
   restDrop: 0.3,
   // A built-in piece goes when the ground at its foot falls this much.
-  fixedGone: 0.6,
+  fixedGone: 0.4,
   // Footprints are sampled at least this far out, so a thin pole still tilts with the ground.
   minHalf: 0.25,
 };
@@ -140,7 +142,7 @@ export function settleProp(f: Footing, ground: Ground): Settle {
   if (Math.atan(Math.hypot(gx, gz)) > r.tilt) return { kind: "gone" };
   // The tilted foot rests on the highest ground left under it.
   const dy = Math.max(...samples.map((p, i) => d[i] - gx * (p.x - f.cx) - gz * (p.z - f.cz)));
-  if (dy < -r.sink || dy > r.rise) return { kind: "gone" };
+  if (dy < -r.sink || dy > r.rise || dy - d[0] > r.hang) return { kind: "gone" };
   return { kind: "moved", dy, gx, gz, pivot: { x: f.cx, y: f.by, z: f.cz } };
 }
 
@@ -209,6 +211,9 @@ export function placeSettled(
     to.normals[i + 2] = m20 * a + m21 * b + m22 * e;
   }
 }
+
+/** These boxes as one prop: a dugout's door frame goes whole, never leaving its door in the air. */
+export const asOneProp = (boxes: BackdropBox[], number: number): BackdropBox[] => boxes.map((b) => ({ ...b, prop: number }));
 
 // Boxes in build order into props: consecutive boxes sharing a `prop` number
 // are one prop; any other box is a prop of its own.

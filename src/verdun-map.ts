@@ -1,4 +1,5 @@
 import { groundHeight, hillHeight, type MapDefinition, type Box, type WireSegment } from "./map";
+import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, mapWork, onceWork } from "./lazy-map";
@@ -293,7 +294,9 @@ const verdun = onceWork(function* () {
     const heavy = flag.id === "E" || flag.id === "K";
     add(`${flag.id}-west`, flag.x - 5, flag.z - 1, 0.65, 5, heavy ? 2 : 1.2, heavy ? "concrete" : "masonry");
     add(`${flag.id}-north`, flag.x - 1.5, flag.z - 5, 7, 0.65, heavy ? 1.5 : 1);
-    add(`${flag.id}-east`, flag.x + 5, flag.z + 2, 0.65, 5, 1.1, "sandbag");
+    // Hardaumont Work's stops short of the trench that runs in south of it.
+    const cut = flag.id === "E" ? 2 : 0;
+    add(`${flag.id}-east`, flag.x + 5, flag.z + 2 - cut / 2, 0.65, 5 - cut, 1.1, "sandbag");
     for (const [i, dx, dz] of [
       [0, -4, 4],
       [1, 3, -3],
@@ -603,6 +606,7 @@ const verdun = onceWork(function* () {
   // lines: M-Gerät batteries shelled Souville from these woods that June.
   verdunMap.siegeGuns = [{ model: "howitzer-42cm", x: 94, z: 4, facing: -1, first: 11, every: 47 }];
   boxes.push(...siegeGunBoxes(verdunMap.siegeGuns, verdunMap));
+  seatCover(verdunMap);
   boxes.push(...gateBoxes((x, z) => groundHeight(x, z, verdunMap)));
   // Water stands in the shell scars, and the debris of earlier fighting lies
   // across the whole field between the front lines.

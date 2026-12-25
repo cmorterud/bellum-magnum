@@ -1,4 +1,5 @@
 import { groundHeight, hillHeight, type Box, type MapDefinition, type TrenchLine } from "./map";
+import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, onceWork } from "./lazy-map";
@@ -574,7 +575,11 @@ const gallipoli = onceWork(function* () {
     // A sandbag front and a timber lintel where the beach meets the first slope.
     const x = -77.5;
     add(`dugout-${i}-bags`, x - 0.4, z, 0.8, 2.6, 0.9, "sandbag", { landmark: "beach" });
-    add(`dugout-${i}-lintel`, x - 0.1, z, 0.3, 2.2, 0.22, "wood", { landmark: "beach", baseY: 1.25 });
+    add(`dugout-${i}-lintel`, x - 0.1, z, 0.3, 2.2, 0.22, "wood", {
+      landmark: "beach",
+      baseY: 1.25,
+      supports: [0, 1].map((j) => `gp-dugout-${i}-post-${j}`),
+    });
     add(`dugout-${i}-post-0`, x - 0.1, z - 1.05, 0.22, 0.22, 1.25, "wood", { landmark: "beach" });
     add(`dugout-${i}-post-1`, x - 0.1, z + 1.05, 0.22, 0.22, 1.25, "wood", { landmark: "beach" });
   }
@@ -636,7 +641,7 @@ const gallipoli = onceWork(function* () {
     const s = sideOf(line.team),
       half = line.floor!.half;
     for (const section of line.sections) {
-      const x = section.x - s * line.floor!.offset + s * (half + 0.55);
+      const x = section.x - s * line.floor!.offset + s * (half + 1.05);
       for (let z = section.z - section.length / 2 + 0.6; z + 1.6 <= section.z + section.length / 2; z += 2.2) {
         if (atJunction(x, z + 0.8, 0.6)) continue;
         add(`nek-parados-${boxes.length}`, x, z + 0.8, 0.9, 1.6, 0.6, "sandbag", {
@@ -823,6 +828,8 @@ const gallipoli = onceWork(function* () {
         add(`pier-pile-${boxes.length}`, x, z + dz, 0.25, 0.25, deck + 3, "wood", { landmark: "beach", baseY: -3 });
   }
 
+  seatCover(map);
+
   // Revetment along the dug walls of the front lines.
   for (const line of lines.filter((l) => l.role === "front")) {
     const half = line.floor!.half,
@@ -868,6 +875,13 @@ const gallipoli = onceWork(function* () {
       baseY: groundHeight(x, z, map) - 0.025,
     });
   }
+
+  // None on a face too steep to hold a bush: it stood out from the cliff into the air.
+  map.vegetation = vegetation.filter((b) => {
+    if (b.kind !== "brush") return true;
+    const around = [-0.7, 0, 0.7].flatMap((dx) => [-0.7, 0, 0.7].map((dz) => groundHeight(b.x + dx, b.z + dz, map)));
+    return Math.max(...around) - Math.min(...around) < 1.5;
+  });
 
   // Fine waypoints through the flag works and every trench route, joined to the coarse field graph.
   for (const f of sectors)

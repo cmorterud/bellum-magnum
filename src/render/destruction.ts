@@ -748,7 +748,10 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         self.batchGroup = previousBatch;
         return true;
       }
-      if (b.kind === "log") self.buildLogs(b, base, h, seed, primitive);
+      // A log taller than it is long is a post, standing.
+      if (b.kind === "log" && h > 1.5 * Math.max(b.w, b.d))
+        primitive("log post", "cylinder", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage ? "#4c3c2c" : "#66503a");
+      else if (b.kind === "log") self.buildLogs(b, base, h, seed, primitive);
       else primitive(b.kind, "cylinder", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage ? "#4c3c2c" : "#66503a");
     }
     if (b.kind === "brush" && gallipoliDressed(self.map)) {
@@ -1050,7 +1053,8 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
   invalidateTerrainNormals(self.map, change);
   self.terrainGeometryCache?.invalidate(change);
   self.groundWorker?.change(change);
-  if (change.wire?.length || change.laid?.length) self.buildWireBelts(change.at);
+  // Wire that was not cut still follows the ground a crater moved under it.
+  if (change.wire?.length || change.laid?.length || change.patches.length) self.buildWireBelts(change.at);
   // Overlapping blasts share one rebuild per patch; see flushTerrainWork.
   for (const key of change.patches) {
     self.terrainWork.add(key);

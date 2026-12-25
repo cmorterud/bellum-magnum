@@ -113,7 +113,7 @@ export function farmPropParts(b: Box, h: number): FarmPart[] {
     for (const x of [-w * 0.36, w * 0.36])
       for (const z of [-d * 0.34, d * 0.34]) box("trestle leg", [x, h * 0.45, z], [0.11, h * 0.9, 0.11]);
     for (let i = 0; i < 4; i++) box("workyard table plank", [0, h * 0.91, (i - 1.5) * d * 0.24], [w, h * 0.12, d * 0.22]);
-    box("trestle stretcher", [0, h * 0.25, 0], [w * 0.78, 0.1, 0.1]);
+    for (const z of [-d * 0.34, d * 0.34]) box("trestle stretcher", [0, h * 0.25, z], [w * 0.78, 0.1, 0.1]);
     box("wooden tool tray", [-w * 0.22, h * 0.99, 0], [w * 0.3, h * 0.02, d * 0.5]);
   } else if (b.farmProp === "trough") {
     const stone = (name: string, at: FarmPart["at"], size: FarmPart["size"]) =>
@@ -181,8 +181,21 @@ export function farmPropParts(b: Box, h: number): FarmPart[] {
     parts.push({ name: "splintered signal mast", shape: "cylinder", at: [0, h / 2, 0], size: [w, h, d], tint: "#62513b", wood: true });
     for (const side of [-1, 1]) box("broken insulator", [side * w * 0.33, h * 0.83, 0], [w * 0.25, 0.13, d * 0.85], "#8d9690", false);
     // Thin severed cables are cosmetic and disappear with their wooden mast.
-    for (let i = 0; i < 6; i++)
-      box("severed telephone wire", [0.18 + i * 0.4, h * (0.8 - i * 0.11), 0.02], [0.55, 0.015, 0.015], "#343b36", false);
+    // They hang from the insulator to the ground, each length from the end of the last.
+    const run = [0, 0.3, 0.7, 1.2, 1.8, 2.5],
+      fall = [0.83, 0.5, 0.28, 0.13, 0.04, 0.01];
+    for (let i = 1; i < run.length; i++) {
+      const across = run[i] - run[i - 1],
+        down = (fall[i] - fall[i - 1]) * h;
+      parts.push({
+        name: "severed telephone wire",
+        shape: "box",
+        at: [w * 0.33 + (run[i] + run[i - 1]) / 2, ((fall[i] + fall[i - 1]) * h) / 2, 0.02],
+        size: [Math.hypot(across, down) + 0.02, 0.015, 0.015],
+        tint: "#343b36",
+        rotation: [0, 0, (Math.atan2(down, across) * 180) / Math.PI],
+      });
+    }
   } else if (b.farmProp === "radio") {
     box("field telephone case", [0, h * 0.45, 0], [w, h * 0.9, d], "#4b5140");
     box("telephone control panel", [0, h * 0.53, -d * 0.51], [w * 0.8, h * 0.5, 0.025], "#292f2a", false);
