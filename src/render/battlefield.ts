@@ -15,7 +15,7 @@ import { boundaryWireGeometry } from "../boundary-wire";
 import { brazierSites } from "../atmosphere";
 import { dressingShare, fieldDressing, kits } from "../field-dressing";
 import { farCrowns, isFarCrown } from "../foliage";
-import { foliageMaterial } from "./materials";
+import { foliageMaterial, modelAtlas } from "./materials";
 import { nearCascades } from "../detail-budget";
 import { streamRibbons } from "../streams";
 import { craterPonds, noMansLandDebris } from "../no-mans-land";
@@ -236,9 +236,10 @@ export function* buildMapSteps(self: Renderer): Work {
       self.paintedMaterial(),
       // The armbands of src/render/soldier-build.ts.
       { blue: "#428fae", red: "#b45e4c", dust: "#c2a271" },
+      modelAtlas(self),
       self.quality,
     );
-    yield "riders";
+    yield* self.chargeView.build();
   }
   if (self.look.atmosphere) {
     self.buildAtmosphere();

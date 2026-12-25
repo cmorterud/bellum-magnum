@@ -25,8 +25,9 @@ export const bundleBudgets = {
   bootKb: 83,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
-   * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. */
-  battleKb: 2140,
+   * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's.
+   * Up from 2140 for the soldiers' surfaces and parts being handed to the cavalry's riders. */
+  battleKb: 2142,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -36,16 +37,18 @@ export const bundleBudgets = {
    * up on a player's whistle (src/muster.ts), on both sides, 4 KB in all. Up from 1259 for
    * the defenders' line and the attack's big push (src/ai/stand.ts, src/ai/wave.ts), on both sides, 4 KB in all.
    * Up from 1263 for the cavalry charge at Beersheba: the horse's paces, his wounds and the ride's rules on both
-   * sides, 19 KB in all. Up from 1282 for the raid of Lights Out, 1 KB. */
-  ownCodeKb: 1284,
+   * sides, 19 KB in all. Up from 1282 for the raid of Lights Out, 1 KB, and from 1284 for the riders' share of the
+   * soldiers' parts, 1 KB. */
+  ownCodeKb: 1286,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
    * left an import cycle that had held the airship's layout in every battle, and from 170 for
    * St Eloi's own ground and layout, and from 175 for the streets of Mons, fetched with that map,
    * and from 181 for the cavalry charge: the horse, his gait and the town, fetched with its mission,
-   * and from 212 for the guards, the patrol and the flares of Lights Out, fetched with the missions. */
-  laterKb: 215,
+   * and from 212 for the guards, the patrol and the flares of Lights Out, fetched with the missions,
+   * and from 215 for the horses' and riders' finer shapes, tack and kit, fetched with the charge. */
+  laterKb: 224,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */
