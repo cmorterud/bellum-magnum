@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
+import { redeployTicks } from "./offensive";
 import { idle } from "./command";
 import { villageMap } from "./village-map";
 it("redeploys through a recorded self-death and the normal five-second respawn, without awarding a kill", () => {
@@ -23,7 +24,7 @@ it("redeploys through a recorded self-death and the normal five-second respawn, 
   expect(p.fall).toBeNull();
   expect(g.events.filter((e) => e.type === "death" && e.actor === 0)).toHaveLength(1);
   const due = p.respawnAt;
-  expect(due - g.tick).toBe(90);
+  expect(due - g.tick).toBe(redeployTicks);
   expect(g.redeploy()).toBe(false);
   expect(p.deaths).toBe(1);
   while (g.tick < due) g.step(idle());

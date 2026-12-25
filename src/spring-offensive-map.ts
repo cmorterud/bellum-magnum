@@ -780,7 +780,7 @@ function* build() {
       phases: [
         { flags: ["G", "H", "I"], spawn: { blue: { x: -62, z: 0 }, red: { x: 92, z: 0 } } },
         { flags: ["D", "E", "F"], spawn: { blue: { x: -80, z: 0 }, red: { x: 50, z: 0 } } },
-        { flags: ["A", "B", "C"], spawn: { blue: { x: -141, z: 0 }, red: { x: -46, z: 0 } } },
+        { flags: ["A", "B", "C"], spawn: { blue: { x: -134, z: 0 }, red: { x: -46, z: 0 } } },
       ],
       lanes: [
         { name: "North", flags: ["G", "D", "A"] },

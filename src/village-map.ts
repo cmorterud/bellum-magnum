@@ -430,7 +430,7 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       phases: [
         { flags: ["A", "B", "C"], spawn: { red: { x: 123, z: 0 }, blue: { x: -4, z: 0 } } },
         { flags: ["D", "E", "F"], spawn: { red: { x: 74, z: 0 }, blue: { x: -80, z: 0 } } },
-        { flags: ["G", "H"], spawn: { red: { x: -12, z: 0 }, blue: { x: -130, z: 0 } } },
+        { flags: ["G", "H"], spawn: { red: { x: -12, z: 0 }, blue: { x: -120, z: 0 } } },
       ],
       // Each crossing opens the town behind it (src/offensive-lanes.ts).
       lanes: [
