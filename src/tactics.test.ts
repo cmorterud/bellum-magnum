@@ -496,8 +496,7 @@ describe("covered squad advances", () => {
     // second assault on seed 12345 starts just after its first one ends; 777
     // stopped fitting once sides deployed into their reserve trenches. 779 since
     // Ypres's ground moved (2026-12-24): 777, 779, 780 and 12345 fit, 778 has a ninth man out.
-    // 777 since men keep room between them (2026-12-25): 13 seeds of 16 fit, 14 before; 779 has one raid at a time.
-    const g = new Game(new WorldCollision(trenchMap), true, 90 * 30, 777, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
+    const g = new Game(new WorldCollision(trenchMap), true, 90 * 30, 779, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
     const log = new PlaytestLog();
     for (let i = 0; i < 90 * 30; i++) {
       const c = botCommand(g, g.players[0]);

@@ -5,6 +5,7 @@
 // standing with a comrade against him steps aside, along the trench rather
 // than out of it, and stays on the flag he is holding.
 import { dueOn } from "./ai/scheduler";
+import { firingPosition } from "./combat-rules";
 import type { Command } from "./command";
 import { dominationRules } from "./domination";
 import type { Vec } from "./engine/vec";
@@ -60,6 +61,12 @@ const pressed = (g: Game, p: Soldier) =>
       dist(q, p) < elbowRules.close,
   );
 
+/** On the firing step that is his: each man has one of his own, so he stays and others make the room. */
+function atPost(g: Game, p: Soldier) {
+  const post = p.forwardPost ? undefined : firingPosition(g, p);
+  return !!post && dist(p, post) < 1.6;
+}
+
 function place(g: Game, p: Soldier): Vec | undefined {
   const flag = g.sectors.find((s) => dist(s, p) < dominationRules.radius),
     ground = groundHeight(p.x, p.z, g.map),
@@ -111,7 +118,7 @@ export function elbowRoom(g: Game, p: Soldier, c: Command): Command {
   }
   if (!free) return c;
   if (!step) {
-    if (!dueOn(g.tick, p.id, elbowRules.every) || !mapTraits(g.map).front || !pressed(g, p)) return c;
+    if (!dueOn(g.tick, p.id, elbowRules.every) || !mapTraits(g.map).front || !pressed(g, p) || atPost(g, p)) return c;
     const to = place(g, p);
     if (!to) return c;
     going.set(p, (step = { to, until: g.tick + (p.prone ? elbowRules.crawl : elbowRules.walk) }));
