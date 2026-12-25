@@ -4,6 +4,7 @@ import { antiTankHunt, blockAntiTankHunt, antiTankBotAim } from "./anti-tank";
 import { evadeMine } from "./mine";
 import { evadeArtillery } from "./artillery";
 import { assaultCommand } from "./assault";
+import { elbowRoom } from "./bot-elbow-room";
 import { angleDelta, awarenessSample, canNotice, freshAwareness, observeTarget, semiAutoIntent, turnToward } from "./awareness";
 import { battlePerformance } from "./engine/battle-performance";
 import { holdsUnderContact, holdStance } from "./bot-contact";
@@ -200,38 +201,42 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
         medicBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         sapperBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         barricadeBotCommand(g, p, () => chooseBotCommand(g, p)))) ??
-    unstick(
+    elbowRoom(
       g,
       p,
-      (sectionOf(g, p.id) ? sectionBotCommand : g.hold ? holdBotCommand : columnBotCommand)(
+      unstick(
         g,
         p,
-        zeroHourBotCommand(
+        (sectionOf(g, p.id) ? sectionBotCommand : g.hold ? holdBotCommand : columnBotCommand)(
           g,
           p,
-          fieldGunBotCommand(
+          zeroHourBotCommand(
             g,
             p,
-            mortarBotCommand(
+            fieldGunBotCommand(
               g,
               p,
-              sidecarBotCommand(
+              mortarBotCommand(
                 g,
                 p,
-                nestBotCommand(
+                sidecarBotCommand(
                   g,
                   p,
-                  emplacementBotCommand(
+                  nestBotCommand(
                     g,
                     p,
-                    observerBotCommand(
+                    emplacementBotCommand(
                       g,
                       p,
-                      moraleBotCommand(
+                      observerBotCommand(
                         g,
                         p,
-                        () => chooseBotCommand(g, p),
-                        g.tactics ? storming(g, p, squadOf(g, p)) || goingOver(g, p) : false,
+                        moraleBotCommand(
+                          g,
+                          p,
+                          () => chooseBotCommand(g, p),
+                          g.tactics ? storming(g, p, squadOf(g, p)) || goingOver(g, p) : false,
+                        ),
                       ),
                     ),
                   ),
