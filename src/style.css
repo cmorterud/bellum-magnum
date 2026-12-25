@@ -964,6 +964,8 @@ a.headquarters-link:hover { background: #3f5856; }
 
 /* News reads over the flag markers that wander behind it. */
 #hud > header { z-index: 5; }
+/* The pause menu and the page at the end cover all of the HUD, whatever its order among itself. */
+#menu { z-index: 10; }
 /* HUD columns (src/hud-layout.ts): everything that comes and goes on the HUD
    stands in one of these, stacked, so no two messages share a place. */
 .hud-news {

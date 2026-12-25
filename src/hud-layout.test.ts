@@ -33,3 +33,9 @@ it("keeps every passing message in a column, not at a place of its own on the sc
     expect(css.split("\n").slice(rule).join("\n").split("}")[0], name).not.toMatch(/position:\s*(absolute|fixed)/);
   }
 });
+
+it("puts the menu over every part of the HUD that has a place in the order", () => {
+  const css = readFileSync(new URL("./style.css", import.meta.url), "utf8"),
+    order = (selector: string) => Number(css.split(`\n${selector} {`)[1]?.match(/^[^}]*z-index:\s*(\d+)/)?.[1]);
+  for (const part of ["#hud > header", ".battle-sidebar", ".hud-under"]) expect(order("#menu"), part).toBeGreaterThan(order(part));
+});
