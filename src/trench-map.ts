@@ -716,7 +716,7 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       // 2 of 8 trials. The British come up behind the flag they are after; the
       // Germans come back from the second line and Frezenberg, more of them
       // toward the other end, with further to run. With the attack going over
-      // in waves that won 2 of 4 bot matches at 40 a side, 0 of 4 with the
+      // in waves that won 3 of 4 bot matches at 40 a side, 0 of 4 with the
       // Germans back along the whole line.
       phases: [
         { flags: ["D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 114, z: -20, half: 45 } } },

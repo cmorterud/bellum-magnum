@@ -463,8 +463,7 @@ const gallipoli = onceWork(function* () {
       phases: [
         { flags: ["A", "B"], spawn: { red: { x: 48, z: 0 } } },
         { flags: ["C", "D"], spawn: { blue: { x: -24, z: 0 }, red: { x: 90, z: 0 } } },
-        // One hill at a time: ANZAC comes up behind it, and the Ottomans come
-        // back at the far end of the crest, with its length to cross.
+        // One hill at a time, with ANZAC coming up behind it.
         { flags: ["E"], spawn: { blue: { x: -16, z: -34, half: 24 }, red: { x: 96, z: 0 } } },
         { flags: ["F"], spawn: { blue: { x: -6, z: -34, half: 24 }, red: { x: 96, z: 0 } } },
         // Scrubby Knoll alone, then the summit alone: the whole battle ends on
@@ -473,7 +472,7 @@ const gallipoli = onceWork(function* () {
         { flags: ["G"], spawn: { blue: { x: 22, z: -40, half: 22 }, red: { x: 96, z: 0 } } },
       ],
       waves: true,
-      // ANZAC won 2 of 4 bot matches at 40 a side with these (2026-12-24).
+      // ANZAC won 3 of 4 bot matches at 40 a side with these (2026-12-24).
       pool: { perSoldier: 4.5, perPhase: 1.25 },
       clock: { start: 450, perPhase: 240 },
       // August 1915: the ships and the few guns ashore shelled the Ottoman
