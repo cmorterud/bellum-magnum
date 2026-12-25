@@ -59,12 +59,16 @@ describe("scenes between phases", () => {
     const g = make({ humanTeam: "red" });
     openVillage(g);
     const { deadline } = g.offensive!,
-      { duration } = g;
+      { duration } = g,
+      fallen = g.players.find((q) => q.team === "blue")!,
+      back = g.tick + 5 * 30;
+    Object.assign(fallen, { hp: 0, respawnAt: back });
     run(g, sceneRules.lead);
     const s = g.offensive!.scene!,
       long = s.until - s.at;
     expect(g.offensive!.deadline).toBe(deadline + long);
     expect(g.duration).toBe(duration + long);
+    expect(fallen.respawnAt).toBe(back + long);
     const p = g.localPlayer,
       before = g.players.map((q) => ({ x: q.x, z: q.z, hp: q.hp }));
     g.damage(p, 500, -1, null);

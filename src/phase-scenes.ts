@@ -152,7 +152,11 @@ function holdClocks(g: Game, o: OffensiveState, ticks: number) {
   o.deadline += ticks;
   g.duration += ticks;
   for (const lane of o.lanes ?? []) if (lane.openUntil !== undefined) lane.openUntil += ticks;
-  for (const p of g.players) if (p.downed) p.downed.bleedUntil += ticks;
+  for (const p of g.players) {
+    if (p.downed) p.downed.bleedUntil += ticks;
+    // Nor do the fallen come back while the living stand still: that filled up the defence for nothing.
+    if (p.hp <= 0) p.respawnAt += ticks;
+  }
 }
 
 /** Runs once a tick, after the attack's flags are settled. */
