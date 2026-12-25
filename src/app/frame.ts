@@ -7,6 +7,8 @@ import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
 import { flightSounds, engineNote } from "../flight/sound";
 import { coopState } from "./coop-state";
+import { missionScript } from "../missions/scripts";
+import { airshipKit } from "../render/map-models";
 import { playsItself } from "../missions/director";
 import { botCommand } from "../bot-brain";
 import { idle } from "../command";
@@ -192,11 +194,11 @@ function turnToWatch(p: Soldier, dt: number) {
     return;
   }
   setSeated(-1);
-  const hung = p.chute === undefined ? -1 : (game.tick - p.chute) / 30;
-  if (hung < 1 || hung > 3.2 || performance.now() - chuteLook < 1500) return;
-  const ease = 1 - Math.exp(-dt * 3);
-  setYaw(yaw + angleDelta(yaw, Math.atan2(-p.x * 0.6, p.z)) * ease);
-  setPitch(pitch + (0.12 - pitch) * ease);
+  const look = game.mission && performance.now() - chuteLook >= 1500 ? missionScript(game.mission.id).view?.look?.(game, p) : undefined;
+  if (!look) return;
+  const ease = 1 - Math.exp(-dt * 2.4);
+  setYaw(yaw + angleDelta(yaw, look.yaw) * ease);
+  setPitch(pitch + (look.pitch - pitch) * ease);
 }
 // In an aeroplane: the crew's marks and dials (src/flight/hud.ts), and the guns that answer to no soldier's shot.
 let heardTick = -1;
@@ -620,6 +622,7 @@ function runFrame(now: number) {
     sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     musterView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     if (audio && !paused) renderer.chargeView?.hear(audio, game.localPlayer);
+    if (audio && !paused && game.map.zeppelin) airshipKit().hearFire(audio, game);
     updateSoundCues(now);
     introOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.

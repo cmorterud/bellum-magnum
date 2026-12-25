@@ -6,6 +6,7 @@ import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-marker
 import { canStandAgain, goalInReach, players } from "../missions/crew";
 import { missionRules } from "../missions/director";
 import { clockText, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
+import { missionScript } from "../missions/scripts";
 import { balloonsUp, wagonsLeft } from "../missions/dawn-patrol";
 import type { MissionGoal } from "../missions/types";
 import type { Event, Soldier } from "../sim-types";
@@ -55,6 +56,8 @@ export function missionStrip(g: Game) {
         ? `<b class="mission-clock urgent">ALARM!</b>`
         : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "THEY HEAR YOU" : "HIDDEN"}</b>`
       : "";
+  const own = m.result ? undefined : missionScript(m.id).view?.chip?.(g, g.localPlayer),
+    chip = own ? `<b class="mission-clock${own.urgent ? " urgent" : ""}">${escape(own.text)}</b>` : "";
   const leaks = m.tally.leaks ? `<b class="mission-leaks">${m.tally.leaks} ${m.tally.leaks === 1 ? "LEAK" : "LEAKS"}</b>` : "";
   const plane =
     m.tally.plane !== undefined && !m.result
@@ -63,7 +66,7 @@ export function missionStrip(g: Game) {
   // On the ride out there is no job yet, only the ground still to cover.
   const far = m.ride && m.stage === "ride" && !m.result ? toTrench(g, g.localPlayer) : 0,
     trench = far ? `<b class="mission-watch">${far} M TO THE TRENCH</b>` : "";
-  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${trench}${jobs}${racing}${leaks}${watch}${plane}</div></div>`;
+  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${trench}${jobs}${racing}${chip}${leaks}${watch}${plane}</div></div>`;
 }
 
 // What the man in the aeroplane has to tell apart from up there: his own men, whoever is closing
@@ -124,7 +127,10 @@ export function missionLabels(
   });
   // Jobs down one passage line up on the screen: only the nearest shows, and the strip names the rest.
   const taken: { x: number; y: number }[] = [];
-  const mark = (q: MissionGoal, n: number) => {
+  const mark = (goal: MissionGoal, n: number) => {
+    // A goal several decks off is shown by the next stair on the way there.
+    const next = missionScript(m.id).mark?.(m, goal, p),
+      q = next ? { ...goal, ...next } : goal;
     const v = project({ x: q.x, y: q.y + 1.7, z: q.z });
     const edge = offScreen(v, width, height, inset) ? edgePoint(bearingTo(eye, forward, q), width, height, inset) : undefined;
     const at = edge ?? v,
@@ -147,10 +153,11 @@ export function missionLabels(
 }
 
 /** What Interact would do here, or is doing. */
-export function missionPrompt(g: Game, p: Soldier, key: string, bombKey = "G"): string {
+export function missionPrompt(g: Game, p: Soldier, key: string, bombKey = "G", jumpKey = "SPACE"): string {
   const m = g.mission!;
+  const own = missionScript(m.id).view?.prompt?.(g, p, { interact: key, jump: jumpKey });
+  if (own !== undefined) return own;
   if (m.result) return "";
-  if (p.chute !== undefined) return "<small>YOU JUMPED</small>";
   // In a two-seater the crew has its own marks (src/flight/hud.ts).
   if (m.air) return "";
   if (p.aloft)
@@ -225,10 +232,9 @@ export function missionReturn(g: Game) {
       : said!.best
         ? `New best time on ${levelNames[level]}, ${Math.max(1, Math.round(said!.before! - seconds))} seconds faster.`
         : `Your best on ${levelNames[level]} is still ${clockText(said!.before!)}.`;
-  const numbers = m.ride
-    ? `<dl class="mission-numbers">${rideNumbers(g)
-        .map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`)
-        .join("")}</dl>`
+  const told = m.ride ? rideNumbers(g) : won ? missionScript(m.id).view?.numbers?.(g, (p) => escape(shownName(g, p))) : undefined;
+  const numbers = told
+    ? `<dl class="mission-numbers">${told.map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join("")}</dl>`
     : "";
   return {
     title: won ? "Mission complete" : "Mission failed",

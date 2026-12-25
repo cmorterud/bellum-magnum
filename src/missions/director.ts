@@ -113,10 +113,10 @@ export function rideAlong(g: Game, p: Soldier, c: Command) {
   p.z += own.vz / 2;
   return true;
 }
-/** A player the script moves itself (under a parachute, in an aeroplane): his tick is done. */
+/** A man the script moves itself (under a parachute, or a player in an aeroplane): his tick is done. */
 export function carryPlayer(g: Game, p: Soldier, c: Command): boolean {
   const m = g.mission!;
-  if (!isPlayer(g, p) || !missionScript(m.id).carry?.(g, m, p, c)) return false;
+  if (!(isPlayer(g, p) || p.chute !== undefined) || !missionScript(m.id).carry?.(g, m, p, c)) return false;
   p.yaw = c.yaw;
   p.pitch = Math.max(-1.1, Math.min(1.1, c.pitch));
   if (p.horse) return true;

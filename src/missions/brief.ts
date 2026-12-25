@@ -22,8 +22,8 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     intention:
       "You start on the tail of a German airship. Plant bombs at the back engines, the bomb bay and the front engines, in any order.",
     method:
-      "Guard each bomb until its timer ends, or the crew removes it. The last bomb starts the fire. Run to the end of the top deck and jump.",
-    veteran: "On Hard, shots inside the airship let gas out, and it burns faster.",
+      "Guard each bomb until its timer ends, or the crew removes it. The last bomb starts the fire. Outrun it to the end of the top deck, jump, and pull the cord.",
+    veteran: "On Hard, the fire runs almost as fast as you do. Shots inside the airship let gas out, and the fire starts nearer.",
     players: "1 to 4 players",
     won: "Every parachute was seen from the ground.",
   },

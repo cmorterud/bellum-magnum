@@ -42,8 +42,9 @@ export const bundleBudgets = {
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
    * left an import cycle that had held the airship's layout in every battle, and from 170 for
    * St Eloi's own ground and layout, and from 175 for the streets of Mons, fetched with that map,
-   * and from 181 for the cavalry charge: the horse, his gait and the town, fetched with its mission. */
-  laterKb: 212,
+   * and from 181 for the cavalry charge: the horse, his gait and the town, fetched with its mission.
+   * Up from 212 for the airship burning and breaking up: its rules and its wreck, 7 KB, fetched with that mission. */
+  laterKb: 222,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

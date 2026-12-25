@@ -3,6 +3,7 @@
 // plan (data, on the map as MapDefinition.mission), a state that goes to every
 // player's screen (Game.mission) and a script (src/missions/scripts.ts).
 import type { V3 } from "../engine/vec";
+import type { MapDefinition } from "../map";
 import type { Command } from "../command";
 import type { AeroplaneKind } from "../flight/model";
 import type { Game } from "../simulation";
@@ -36,6 +37,10 @@ export interface MissionPlan {
   start: Post[];
   /** The longest it can run, in seconds. */
   seconds: number;
+  /** The battlefield's own linen can be burnt off it (src/render/airship-burning.ts). */
+  burns?: true;
+  /** Seconds its last scene plays after a win, where it is not the usual few. */
+  curtain?: number;
 }
 
 /** An aeroplane at tick `at`, with how far it goes and turns in a tick, so a screen can draw it between them. */
@@ -206,6 +211,8 @@ export type CrewRole =
   | { kind: "storm"; goal: V3 }
   | { kind: "run"; goal: V3 }
   | { kind: "hunt" }
+  // Making for the way off her, with no fight left in him.
+  | { kind: "flee" }
   | { kind: "flak" }
   | { kind: "pull"; goal: V3 }
   | Sentry;
@@ -227,8 +234,23 @@ export type MissionEvent =
   | { type: "mission"; phase: "won" | "failed"; reason: string }
   | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "alarm"; actor: number };
 
+/** The mission's own lines on the page (src/app/mission-view.ts), fetched with its script. */
+export interface MissionView {
+  /** A chip in the strip, and whether it is urgent. */
+  chip?(g: Game, p: Soldier): { text: string; urgent: boolean } | undefined;
+  /** What a key would do for him now, already marked up; nothing where the usual prompts apply. */
+  prompt?(g: Game, p: Soldier, key: { interact: string; jump: string }): string | undefined;
+  /** Numbers for the page at the end. */
+  numbers?(g: Game, name: (p: Soldier) => string): [string, string][];
+  /** Which way his eye is turned unless he looks elsewhere himself. */
+  look?(g: Game, p: Soldier): { yaw: number; pitch: number } | undefined;
+}
 export interface MissionScript {
   plan: MissionPlan;
+  /** The battlefield changed for it, where the mission needs something there that a battle doesn't have. */
+  field?(map: MapDefinition): MapDefinition;
+  /** Where a goal's mark stands for this man, where that is not at the goal: the next step of his way there. */
+  mark?(m: MissionState, goal: MissionGoal, p: Soldier): V3 | undefined;
   begin(g: Game, m: MissionState): void;
   /** Once a tick, after everyone has moved. */
   tick(g: Game, m: MissionState): void;
@@ -240,6 +262,8 @@ export interface MissionScript {
   play?(g: Game, m: MissionState, p: Soldier): Command | undefined;
   /** What he would do as a player with nobody at the keys: for tests, and for a page that plays itself. */
   bySelf?(g: Game, m: MissionState, p: Soldier): Command | undefined;
+  /** What only this mission has to say on the screen. */
+  view?: MissionView;
   /** The step between two whole ticks for a player the script carries; true when it took it. */
   halfway?(g: Game, m: MissionState, p: Soldier, c: Command): boolean;
 }

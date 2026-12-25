@@ -4,6 +4,8 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { aboutShip, applyVoyage, readyVoyage } from "./airship-voyage";
+import { burnable, drawBurning, readyBurning } from "./airship-burning";
+import { hearFire } from "./airship-fire-sound";
 import type { RenderScene } from "./scene";
 import type { ArchitectureSurface } from "../architecture-geometry";
 import { longitudinals, lowerSkin, ringBands, tailSurfaces, upperSkin, type MeshData as ZeppelinMesh } from "../zeppelin-geometry";
@@ -70,7 +72,9 @@ export function buildZeppelin(self: Renderer) {
   shell("airship skin, clear doped", "zeppelin:skin-top", () => upperSkin(layout), "fabric", "#c3c2b8");
   shell("airship skin, black doped", "zeppelin:skin-under", () => lowerSkin(layout), "fabric", "#232425");
   shell("airship ring bands", "zeppelin:rings", () => ringBands(layout), "iron", "#7d7f78");
-  shell("airship longitudinals", "zeppelin:longitudinals", () => longitudinals(layout), "fabric", "#8e8d85");
+  // Where she is to burn, the girders are what stays when the linen has gone.
+  const burns = !!self.map.mission?.burns;
+  shell("airship longitudinals", "zeppelin:longitudinals", () => longitudinals(layout), burns ? "iron" : "fabric", "#8e8d85");
   // Cruciform tail: fixed fins, with the rudders and elevators behind
   // them doped dark.
   shell("tail fins", "zeppelin:fins", () => tailSurfaces(layout).fins, "fabric", "#b4b2a8");
@@ -233,7 +237,7 @@ export function buildZeppelin(self: Renderer) {
     mesh.setIndices(m.indices);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     const e = self.joint(name, parent),
-      instance = new pc.MeshInstance(mesh, self.paintedMaterial(), e);
+      instance = new pc.MeshInstance(mesh, burns && name === "airship gas cells and bombs" ? cells(self) : self.paintedMaterial(), e);
     e.addComponent("render", { meshInstances: [instance], castShadows: true, receiveShadows: true });
   }
   self.zeppelinExhausts = [];
@@ -256,6 +260,17 @@ export function buildZeppelin(self: Renderer) {
     for (const x of [c.x0 + 0.5, c.x1 - 0.5]) part("engine car strut", x, 3.6, inner + side * 0.15, 0.12, 2.1, 0.12, "#3d413e");
   }
   self.batchGroup = previous;
+  if (burns) readyBurning(self);
+}
+function cells(self: Renderer) {
+  let m = self.materials.get("burning gas cells") as pc.StandardMaterial | undefined;
+  if (!m) {
+    m = self.paintedMaterial().clone() as pc.StandardMaterial;
+    burnable(self, m);
+    m.update();
+    self.materials.set("burning gas cells", m);
+  }
+  return m;
 }
 
 // Everything under the Zeppelin's skin drops out of the sun's light mask
@@ -310,8 +325,11 @@ export function drawZeppelinRaid(self: Renderer, g: RenderScene, alpha: number, 
     self.raidBurstShown = burning;
     for (const f of sisterFireSites(l44, self.raidFireSites)) core.skyFire(4400 + f.id, aboutShip(view.root, f), f.heat, dt);
   }
+  drawBurning(self, g, tick, dt, view.root);
   battlePerformance.end("zeppelinRaid", start);
 }
+
+export { burnable, hearFire };
 
 export function zeppelinGlow(self: Renderer, hex: string) {
   const key = `zeppelin glow ${hex}`;

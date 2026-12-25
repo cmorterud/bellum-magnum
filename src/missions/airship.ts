@@ -4,16 +4,14 @@
 import { hullRadius, zeppelinHull, zeppelinLevels } from "../zeppelin-map";
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
-import { bringOn, enemies, firedSince, hunters, isPlayer, onDifficulty, players, standing } from "./crew";
-import { finish, hearten, open, recover } from "./flow";
+import { bringOn, enemies, firedSince, hunters, onDifficulty, players, sendAway } from "./crew";
+import { airshipField, breaksAt, burnOn, comeDown, fireRules, fireView, flames, lightHer, runForIt, wayOut } from "./airship-fire";
+import { hearten, recover } from "./flow";
 import type { MissionGoal, MissionPlan, MissionScript, MissionState, Post } from "./types";
 
 const { keel, gallery, top } = zeppelinLevels;
 const toStern = -Math.PI / 2,
   toBow = Math.PI / 2;
-// The ends of the top walk, where a man can step off her, and where her fire starts.
-const end = 57.4,
-  tip = 64;
 
 export const airshipRules = {
   plantTicks: 5 * 30,
@@ -23,17 +21,12 @@ export const airshipRules = {
   // How many come for it: for one player, and for each more.
   rush: { recruit: 2, regular: 3, veteran: 4 },
   rushEach: 0.5,
-  // How long the fire takes to run from one end of the hull to the other.
-  burnSeconds: { recruit: 125, regular: 100, veteran: 85 },
-  // Hit points a second in it.
-  burn: 40,
   guards: { recruit: 7, regular: 9, veteran: 11 },
   // Men hunting the party at once, for one player and for each more; how often another comes.
   hunters: { recruit: 2, regular: 3, veteran: 4 },
   huntersEach: 0.7,
   huntEvery: { recruit: 15 * 30, regular: 11 * 30, veteran: 8 * 30 },
-  // On Veteran a shot loosed among the gas cells lets gas out, and the fire runs faster for it.
-  leakSeconds: 1,
+  // On Veteran a shot loosed among the gas cells lets gas out, and the fire starts nearer and runs faster for it.
   leaksMost: 30,
 };
 
@@ -54,19 +47,20 @@ const goal = (id: string, label: string, x: number): MissionGoal => ({
 });
 
 // The watch, in the order they are filled: every place has someone at the
-// easiest setting but the last few.
+// easiest setting but the last few. Each stands clear of the bomb racks and
+// where the way to the rest of her starts, or he could never leave it.
 const watch: Post[] = [
   // Out on the forward half of the walk, his back to the men climbing over the stern.
   { x: -20, y: top, z: 3, yaw: toBow },
-  { x: -28, y: keel, z: 0.6, yaw: toBow },
-  { x: -6, y: keel, z: -3.6, yaw: toStern },
-  { x: 28, y: keel, z: -0.6, yaw: toStern },
-  { x: 6, y: keel, z: 3.6, yaw: toBow },
+  { x: -30, y: keel, z: 0.6, yaw: toBow },
+  { x: -6, y: keel, z: -3, yaw: toStern },
+  { x: 30, y: keel, z: -0.6, yaw: toStern },
+  { x: 6, y: keel, z: 3, yaw: toBow },
   { x: -12, y: gallery, z: 0, yaw: toStern },
   { x: -25.5, y: keel, z: 9, yaw: 0 },
   { x: 14, y: top, z: -3, yaw: toStern },
   { x: 25.5, y: keel, z: -9, yaw: Math.PI },
-  { x: 16, y: gallery, z: 0.6, yaw: toStern },
+  { x: 14, y: gallery, z: 0.6, yaw: toStern },
   { x: 35, y: keel, z: 0.8, yaw: toStern },
 ];
 const doors: Record<"stern" | "bow", Post> = {
@@ -86,11 +80,11 @@ const plan: MissionPlan = {
     { x: -56, y: top, z: -1.5, yaw: toBow },
   ],
   seconds: 600,
+  curtain: fireRules.curtain,
+  burns: true,
 };
 
 export const charges = (m: MissionState) => m.goals.filter((q) => q.id !== "jump");
-/** How far the fire has come, and which way it runs: 0 before there is one. */
-export const fireLine = (m: MissionState) => ({ x: m.tally.fire ?? 0, way: m.tally.way ?? 0 });
 
 /** Set, and past the point where the crew could still pull it. */
 const caught = (g: Game, q: MissionGoal) => q.done && (q.until === undefined || g.tick >= q.until);
@@ -155,46 +149,15 @@ function hunt(g: Game, m: MissionState) {
   const most = Math.round(onDifficulty(g, airshipRules.hunters) + airshipRules.huntersEach * (party.length - 1));
   m.tally.next = g.tick + onDifficulty(g, airshipRules.huntEvery) / (party.length > 1 ? 1.4 : 1);
   if (hunters(g, m).length >= most) return;
-  // They come out of whichever crew space the party is farther from, or on the way out ahead of it.
+  // They come out of whichever crew space the party is farther from.
   const near = (x: number) => Math.min(...party.map((p) => Math.abs(p.x - x)));
-  const way = m.tally.way ?? 0;
-  const door = way ? (way > 0 ? doors.bow : doors.stern) : near(doors.bow.x) >= near(doors.stern.x) ? doors.bow : doors.stern;
+  const door = near(doors.bow.x) >= near(doors.stern.x) ? doors.bow : doors.stern;
   if (near(door.x) < 16) return;
   bringOn(g, m, door, { kind: "hunt" });
 }
 
-function blast(g: Game, x: number, y: number, z: number, radius: number) {
+const blaster = (g: Game) => (x: number, y: number, z: number, radius: number) =>
   g.emit({ type: "grenadeExplosion", actor: -1, grenade: -1, at: { x, y, z }, radius, hits: [] });
-}
-
-// Flames kept burning along the last few metres of the front, on every deck.
-function light(g: Game, x: number, y: number, z: number) {
-  const f = g.fires;
-  const id = ++f.sequence;
-  f.list.push({ id, x, y, z, object: `mission-${id}`, bornAt: g.tick, flamesUntil: g.tick + 14 * 30, outAt: g.tick + 18 * 30 });
-  while (f.list.length > 14) f.list.shift();
-}
-
-function burn(g: Game, m: MissionState) {
-  const { way } = fireLine(m);
-  const left = Math.max(1, (m.deadline ?? g.tick) - g.tick);
-  const before = m.tally.fire;
-  // Whatever leaks have taken off the clock, she is alight from end to end when it runs out.
-  m.tally.fire += (way * tip - before) / left;
-  const x = m.tally.fire;
-  if (g.tick % 24 === 0) {
-    const deck = [keel + 0.1, gallery + 0.1, top + 0.1][(g.tick / 24) % 3];
-    if (Math.abs(x) < 58) light(g, x - way * (1 + g.random() * 3), deck, (g.random() - 0.5) * 3);
-  }
-  if (Math.floor(x / 14) !== Math.floor(before / 14) && Math.abs(x) < 60) blast(g, x, gallery + 2, 0, 6);
-  for (const p of g.players)
-    if (p.hp > 0 && p.chute === undefined && (p.x - x) * way < 0)
-      g.damage(p, airshipRules.burn / 30, -1, null, {
-        kind: "burn",
-        weapon: "The burning airship",
-        from: { x: x - way * 2, y: p.y + 1, z: p.z },
-      });
-}
 
 const leaking = (g: Game) => g.botSettings.difficulty === "veteran";
 
@@ -205,32 +168,8 @@ function next(g: Game, m: MissionState, goal: MissionGoal) {
     m.orders = `${left.length === 2 ? "Two bombs" : "One bomb"} to go: ${left.map((q) => q.label.toLowerCase()).join(" and ")}`;
     return;
   }
-  // The last one lights her, at the end he must run away from.
-  const way = goal.x < 0 ? 1 : -1;
-  m.tally.way = way;
-  m.tally.fire = -way * tip;
-  m.deadline = g.tick + (onDifficulty(g, airshipRules.burnSeconds) - airshipRules.leakSeconds * (m.tally.leaks ?? 0)) * 30;
-  m.clock = "BURNS UP IN";
-  m.orders = `It's on fire! Run to the ${way > 0 ? "front" : "back"} of the top deck and jump`;
-  m.goals.push({
-    id: "jump",
-    label: way > 0 ? "Front of the top deck" : "Back of the top deck",
-    verb: "JUMP",
-    mark: "JUMP",
-    x: way * end,
-    y: top,
-    // Clear of the hatch over the last stair.
-    z: way * 0.9,
-    reach: 2.6,
-    ticks: 12,
-    progress: 0,
-    open: true,
-    done: false,
-  });
-  open(g, m, "burning");
-  blast(g, -way * 58, gallery, 0, 9);
-  blast(g, goal.x, keel + 1, 0, 3);
-  m.tally.next = g.tick + 4 * 30;
+  // The last one lights her, and he must run from it to the far end.
+  lightHer(g, m, goal, blaster(g));
 }
 
 export const airship: MissionScript = {
@@ -243,82 +182,50 @@ export const airship: MissionScript = {
   },
   tick(g, m) {
     if (m.result) {
-      // She goes up behind them as they hang there.
-      if (g.tick % 14 === 0 && g.tick - m.since < 9 * 30) {
+      // She goes up behind them as they fall, until she breaks (src/render/airship-burning.ts).
+      if (g.tick % 14 === 0 && g.tick - m.since < breaksAt * 30) {
         // Bursting out through her sides, where they can see it.
         const x = (g.random() - 0.5) * 120,
           out = (hullRadius(x) + 0.6) * (g.random() < 0.5 ? 1 : -1),
           a = g.random() * 1.2 - 0.3;
-        blast(g, x, zeppelinHull.axis + Math.sin(a) * Math.abs(out), out * Math.cos(a), 9);
-        light(g, x, zeppelinHull.axis + Math.sin(a) * Math.abs(out), out * Math.cos(a));
+        blaster(g)(x, zeppelinHull.axis + Math.sin(a) * Math.abs(out), out * Math.cos(a), 9);
+        flames(g, x, zeppelinHull.axis + Math.sin(a) * Math.abs(out), out * Math.cos(a));
       }
+      // Whoever and whatever is still aboard goes with her.
+      if (g.tick === m.since + Math.ceil(breaksAt * 30)) {
+        for (const p of g.players) if (p.chute === undefined) sendAway(p);
+        g.weaponDrops.list.length = 0;
+        g.fires.list.length = 0;
+      }
+      return;
+    }
+    recover(g);
+    if (m.stage === "burning") {
+      burnOn(g, m, blaster(g));
       return;
     }
     hunt(g, m);
     send(g, m);
     ticking(g, m);
-    recover(g);
     if (leaking(g) && (m.tally.leaks ?? 0) < airshipRules.leaksMost)
       for (const p of players(g))
         if (firedSince(g, p) && p.chute === undefined && p.y > gallery - 0.6 && p.y < top - 2) {
           m.tally.leaks = (m.tally.leaks ?? 0) + 1;
-          if (m.deadline) m.deadline -= airshipRules.leakSeconds * 30;
         }
-    if (m.stage !== "burning") return;
-    burn(g, m);
-    if (g.tick >= m.deadline!) {
-      for (let x = -48; x <= 48; x += 16) blast(g, x, gallery + 2, 0, 9);
-      for (const p of g.players)
-        if (p.hp > 0 && p.chute === undefined) {
-          p.downed = null;
-          g.damage(p, p.hp, -1, null, { kind: "fall", weapon: "The burning airship" });
-        }
-      const out = players(g).some((p) => p.chute !== undefined);
-      finish(g, m, out ? "won" : "failed", out ? "The airship burned" : "You didn't jump in time");
-    }
   },
-  done(g, m, goal, by) {
-    if (goal.id === "jump") {
-      jump(g, m, by);
-      return;
-    }
+  done(g, m, goal) {
     goal.until = g.tick + airshipRules.catchTicks;
     m.orders = `Guard the bomb: ${goal.label.toLowerCase()}`;
     rush(g, m, goal);
   },
-  carry(g, m, p) {
+  carry(g, m, p, c) {
     if (p.chute === undefined) return false;
-    const t = (g.tick - p.chute) / 30,
-      way = fireLine(m).way,
-      seat = p.teamIndex;
-    // A second's fall, the canopy cracks open, and he hangs in the slipstream.
-    const drop = t < 1.4 ? 9 * t : Math.max(3.2, 12.6 - (t - 1.4) * 14),
-      along = t < 1.4 ? 4 : 1.6;
-    p.x += (way * along) / 30;
-    // He leaps for the side, clear of the hull swelling out below the walk.
-    const clear = Math.max(1 + seat * 0.5, t < 1 ? 8 : 8 - (t - 1) * 8);
-    p.z += ((seat % 2 ? 1 : -1) * clear) / 30;
-    p.y -= drop / 30;
-    p.vx = way * along;
-    p.vz = 0;
+    comeDown(g, m, p, c);
     return true;
   },
+  play: (g, m, p) => (m.stage === "burning" && m.roles[p.id]?.kind === "flee" ? runForIt(g, m, p) : undefined),
+  bySelf: (g, m, p) => (m.stage === "burning" ? runForIt(g, m, p) : undefined),
+  mark: (m, goal, p) => (goal.id === "jump" ? wayOut(m, p) : undefined),
+  field: airshipField,
+  view: fireView,
 };
-
-function jump(g: Game, m: MissionState, p: Soldier) {
-  p.chute = g.tick;
-  p.mantle = p.hop = p.fall = p.melee = null;
-  p.reloadAt = 0;
-  p.crouched = p.prone = false;
-  m.out[p.id] = g.tick;
-  g.emit({ type: "mission", phase: "away", actor: p.id });
-  // The next man has the same step to take.
-  const goal = m.goals.find((q) => q.id === "jump")!;
-  if (players(g).some((q) => q.hp > 0 && q.chute === undefined)) {
-    goal.done = false;
-    goal.progress = 0;
-    m.orders = players(g).some((q) => isPlayer(g, q) && standing(q) && q.chute === undefined)
-      ? `${Object.keys(m.out).length} jumped. Your turn: jump!`
-      : m.orders;
-  } else finish(g, m, "won", "The airship burned");
-}

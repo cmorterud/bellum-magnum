@@ -109,6 +109,9 @@ export function crewBotCommand(g: Game, p: Soldier, c: Command): Command {
   const role = g.mission?.roles[p.id];
   // Bombing the charge would do the players' work for them: they come to pull it out by hand.
   if (role?.kind === "pull") return { ...c, grenade: false };
+  // Off her while he can: he looks where he is going and shoots at nobody.
+  if (role?.kind === "flee")
+    return { ...c, fire: false, aim: false, grenade: false, melee: false, crouch: false, prone: false, sprint: true };
   if (role?.kind !== "post" || p.target >= 0 || c.fire || dist(p, role.at) > 1.2) return c;
   if (p.awareness.observed && g.tick - p.awareness.seenAt < 90) return c;
   const sweep = Math.sin((g.tick + p.id * 97) / 70) * 0.7;
@@ -123,6 +126,10 @@ export function crewPart(g: Game, p: Soldier): Part | undefined {
   if (role.kind === "post") {
     const { x, y, z, yaw } = role.at;
     return { goal: { x, y, z }, press: false, facing: yaw ?? p.yaw, low: false };
+  }
+  if (role.kind === "flee") {
+    const out = g.mission!.goals.find((q) => q.place && !q.done) ?? p;
+    return { goal: { x: out.x, y: out.y, z: out.z }, press: true, facing: p.yaw, low: false };
   }
   // Straight at a place the enemy holds.
   if (role.kind === "run") return { goal: role.goal, press: false, facing: p.yaw, low: false };

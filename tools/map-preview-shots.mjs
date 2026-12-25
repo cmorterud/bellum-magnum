@@ -61,27 +61,29 @@ export const previewShots = {
     mission: true,
     view: "third",
     ticks: 60,
-    // All three charges gone off, and the fire close behind a man on the top walk.
+    // All three charges gone off, and a man under his parachute as both burning halves of her go down behind him.
     stage: () => {
       const review = window.sectorRenderReview,
         me = review.local(),
         mission = review.mission();
-      const run = (ticks) => {
-        for (let left = ticks; left > 0; left -= 12) {
-          review.advance(12);
-          me.hp = 1000;
-          if (mission.tally.way) Object.assign(me, { x: mission.tally.fire + mission.tally.way * 3, y: 12.75, z: 0.6, yaw: -Math.PI / 2 });
-        }
-      };
       for (const goal of mission.goals.slice()) {
         goal.done = true;
         goal.until = mission.since;
-        run(24);
+        review.advance(24);
+        me.hp = 1000;
       }
-      run(1850);
-      review.aerial({ x: me.x - 7, y: 16.75, z: 0.5 }, { x: me.x + 6, y: 14.2, z: -0.4 });
+      review.advance(24);
+      const way = mission.tally.way;
+      // The fire most of the way along her, and he on the last of the walk.
+      Object.assign(mission.tally, { fire: way * 46, walk: 20 });
+      Object.assign(me, { x: way * 58.6, y: 12.75, z: 0.5, hp: 100, downed: null, yaw: (way * Math.PI) / 2, pitch: 0 });
+      for (let left = 330; left > 0; left -= 3) {
+        if (me.chute === undefined) me.x += way * 0.4;
+        else Object.assign(me, { yaw: Math.atan2(4 * way - me.x * 0.75, me.z), pitch: 0.2 - 0.0022 * (330 - left) });
+        review.advance(3);
+      }
     },
-    crop: [330, 150, 760],
+    crop: [250, 60, 900],
   },
   "mission-lights-out": {
     map: "night-raid",

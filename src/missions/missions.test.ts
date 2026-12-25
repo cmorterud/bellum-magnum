@@ -6,6 +6,7 @@ import { coopSetup } from "../coop/protocol";
 import type { StepTicks } from "../engine/tick";
 import type { Difficulty, Event } from "../sim-types";
 import { Game } from "../simulation";
+import { cordPulled, fireLine, fireRules, gapAt } from "./airship-fire";
 import { airshipRules } from "./airship";
 import { levels, missionBriefs, missionRecords, recordMission } from "./brief";
 import { eyeRules } from "./eye-in-the-sky";
@@ -13,6 +14,7 @@ import { dist, groundHeight } from "../map";
 import { enemies, players, sendAway } from "./crew";
 import { sentry } from "./watch";
 import "./all";
+import { playsItself } from "./director";
 import { missionMap, missionOf, supportsMission } from "./scripts";
 import { missionObserver, missionPlayers } from "./stand-in";
 import type { MissionId } from "./types";
@@ -226,17 +228,17 @@ describe("Burn the Airship", () => {
     step(g, 2);
     for (const id of ["bay", "aft", "fore"]) charge(g, id);
     expect(g.mission!.stage).toBe("burning");
-    expect(g.mission!.deadline).toBeGreaterThan(g.tick);
     // The last was forward, so the fire comes from the bow and the way off is the stern.
     expect(goal(g, "jump").x).toBeLessThan(0);
-    stand(g, "jump");
-    g.players[0].x += 1.5;
-    const events = step(g, 30, { interact: true });
+    expect(fireLine(g.mission!)).toMatchObject({ way: -1 });
+    // No key to hold: he runs on past the end of the walk.
+    Object.assign(g.players[0], { x: -56, y: 12.75, z: -0.9, fall: null, hop: null });
+    const events = step(g, 60, { x: -1, sprint: true });
     expect(events.some((e) => e.type === "mission" && e.phase === "away")).toBe(true);
     expect(g.mission!.result).toBe("won");
     const y = g.players[0].y;
-    const end = step(g, 400);
-    expect(g.players[0].y).toBeLessThan(y - 10);
+    const end = step(g, fireRules.curtain * 30 + 10);
+    expect(g.players[0].y).toBeLessThan(y - 40);
     expect(g.players[0].hp).toBeGreaterThan(0);
     expect(end.some((e) => e.type === "end" && e.winner === "blue")).toBe(true);
   });
@@ -289,13 +291,113 @@ describe("Burn the Airship", () => {
     expect(end.some((e) => e.type === "end" && e.winner === "red")).toBe(true);
   });
 
-  it("burns whoever the fire overtakes, and goes up with anyone left aboard", () => {
-    const g = run();
+  const alight = (humans = [0], difficulty: Difficulty = "regular") => {
+    const g = run(airship, humans, difficulty);
     step(g, 2);
     for (const id of ["aft", "bay", "fore"]) charge(g, id);
-    step(g, airshipRules.burnSeconds.regular * 30 + 200, {}, () => clear(g));
+    return g;
+  };
+  it("burns whoever the fire overtakes, and says it was the fire", () => {
+    const g = alight();
+    step(g, 60 * 30, {}, () => clear(g));
     expect(g.mission!.result).toBe("failed");
     expect(g.players[0].hp).toBeLessThanOrEqual(0);
+    expect(g.players[0].lastDeath?.sourceName).toBe("The fire");
+  });
+
+  it("keeps the fire at his heels, slower than he runs, and quicker on the harder levels", () => {
+    const speed = (difficulty: Difficulty) => {
+      const g = alight([0], difficulty);
+      Object.assign(g.players[0], { x: 0, y: 12.75, z: -1.2, fall: null, hop: null });
+      const from = (g.mission!.tally.fire = 14);
+      step(g, 60, { x: -1 }, () => clear(g));
+      return (from - g.mission!.tally.fire) / 2;
+    };
+    const [easy, normal, hard] = (["recruit", "regular", "veteran"] as const).map(speed);
+    expect(easy).toBeLessThan(normal);
+    expect(normal).toBeLessThan(hard);
+    // A walk is 4.5 m a second.
+    expect(hard).toBeLessThan(4.5);
+    const g = alight();
+    Object.assign(g.players[0], { x: -20, y: 12.75, z: -1.2, fall: null, hop: null });
+    g.mission!.tally.fire = 60;
+    step(g, 30, {}, () => clear(g));
+    // Left far behind, it catches up.
+    expect(60 - g.mission!.tally.fire).toBeGreaterThan(fireRules.pace.regular * 1.5);
+  });
+
+  it("holds the fire back once for a man who goes down in front of it", () => {
+    const g = alight([0, 1]);
+    for (const p of g.players.slice(0, 2)) Object.assign(p, { x: -10, y: 12.75, z: -1.2, fall: null, hop: null });
+    g.mission!.tally.fire = 6;
+    g.damage(g.players[1], 150, -1, null);
+    step(g, 5, {}, () => clear(g));
+    const from = g.mission!.tally.fire;
+    step(g, 60, {}, () => clear(g));
+    expect(g.mission!.tally.fire).toBeCloseTo(from, 5);
+    step(g, fireRules.mercy, {}, () => clear(g));
+    expect(g.mission!.tally.fire).toBeLessThan(from - 2);
+  });
+
+  it("drops a length of the walkway in front of him, that a hop clears and a man who misses it climbs out of", () => {
+    const g = alight();
+    const p = g.players[0];
+    Object.assign(p, { x: -22, y: 12.75, z: -1.2, fall: null, hop: null });
+    const boxes = g.map.boxes.length;
+    step(g, 25, { x: -1 }, () => clear(g));
+    expect(g.mission!.tally.walk).toBeDefined();
+    expect(g.map.boxes.length).toBeLessThan(boxes);
+    g.mission!.tally.fire = 40;
+    // Straight on into the hole, and up the far side of it.
+    let low = p.y;
+    for (let i = 0; i < 200 && p.x > gapAt.x0 - 1; i++) {
+      step(g, 1, { x: -1 }, () => clear(g));
+      low = Math.min(low, p.y);
+    }
+    expect(low).toBeCloseTo(gapAt.floor, 1);
+    expect(p.y).toBeCloseTo(12.75, 1);
+    expect(p.x).toBeLessThan(gapAt.x0);
+    // And over it with a run.
+    Object.assign(p, { x: -31, y: 12.75, z: -1.2, vx: 0, vz: 0, fall: null, hop: null, mantle: null, nextHop: 0, nextMantle: 0 });
+    low = p.y;
+    for (let i = 0; i < 60; i++) {
+      step(g, 1, { x: -1, sprint: true, mantle: p.x < gapAt.x1 + 0.6 && p.x > gapAt.x1 }, () => clear(g));
+      low = Math.min(low, p.y);
+    }
+    expect(p.x).toBeLessThan(gapAt.x0 - 1);
+    expect(low).toBeGreaterThan(12.5);
+  });
+
+  it("has the crew throw away the fight and jump too", () => {
+    const g = run(airship, [0], "regular", false);
+    step(g, 2);
+    const last = goal(g, "fore");
+    for (const q of g.mission!.goals) q.done = true;
+    last.until = g.tick + 1;
+    let shots = 0;
+    Object.assign(g.players[0], { x: 40, y: 0, z: 0 });
+    step(g, 60);
+    for (let i = 0; i < 25 * 30; i++) {
+      // Nothing touches the player, and nobody shoots at him.
+      Object.assign(g.players[0], { x: -40, y: 12.75, z: 1.7, hp: 100, downed: null, fall: null });
+      shots += step(g, 1).filter((e) => e.type === "fire" && g.players[e.actor]?.team === "red").length;
+    }
+    expect(shots).toBe(0);
+    expect(enemies(g).filter((p) => p.chute !== undefined).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("lets him pull his own cord, and opens by itself if he forgets", () => {
+    const falls = (command: Partial<Command>) => {
+      const g = alight();
+      clear(g);
+      Object.assign(g.players[0], { x: -58.5, y: 12.75, z: -0.9, fall: null, hop: null });
+      step(g, 25, { x: -1, sprint: true });
+      const jumped = g.players[0].chute!;
+      step(g, 8 * 30, command);
+      return (cordPulled(g.mission!, 0)! - jumped) / 30;
+    };
+    expect(falls({ interact: true })).toBeLessThan(1.1);
+    expect(falls({})).toBeCloseTo(fireRules.cordBy, 0);
   });
 
   it("can be won by a scripted player from end to end", () => {
@@ -312,7 +414,7 @@ describe("Burn the Airship", () => {
           humanTeam: "blue",
         },
       );
-      const play = missionPlayers();
+      const play = missionPlayers(playsItself);
       while (g.phase === "playing" && g.tick < 12000) g.stepPlayers(new Map([[0, play(g, g.players[0])]]));
       return g.mission!.result === "won";
     });

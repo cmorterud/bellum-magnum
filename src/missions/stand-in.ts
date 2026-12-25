@@ -13,7 +13,8 @@ import { takedownTarget } from "../melee";
 import { wireInReach } from "../sapper";
 import { apart, canStandAgain, enemies, goalInReach, off, players, standing } from "./crew";
 
-export function missionPlayers() {
+/** `own`: what a mission's script would have him do itself, where it has a say (director.ts, playsItself). */
+export function missionPlayers(own?: (g: Game, p: Soldier) => Command | undefined) {
   const states = new Map<number, State>();
   return (g: Game, p: Soldier): Command => {
     const c: Command = { ...idle(), yaw: p.yaw, pitch: p.pitch, firstPerson: true };
@@ -25,6 +26,8 @@ export function missionPlayers() {
       c.interact = canStandAgain(g, p);
       return c;
     }
+    const scripted = own?.(g, p);
+    if (scripted) return scripted;
     const mate = players(g).find((q) => q !== p && q.downed && q.hp > 0 && apart(q, p) < 25);
     // Two men take different jobs where they can.
     const open = m.goals.filter((q) => q.open && !q.done).sort((a, b) => apart(a, p) - apart(b, p));
@@ -42,7 +45,7 @@ export function missionPlayers() {
       }
     }
     const fighting = engage(g, p, st, c, 60);
-    const hurry = m.deadline !== undefined;
+    const hurry = m.deadline !== undefined || m.stage === "burning";
     if (fighting && !hurry) c.x = c.z = 0;
     if (fighting) return c;
     if (mate && dist(mate, p) < 1.5) c.interact = true;
