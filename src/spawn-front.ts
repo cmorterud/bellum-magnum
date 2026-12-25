@@ -13,7 +13,7 @@ import {
 } from "./map";
 import type { Vec } from "./engine/vec";
 import { dominationRules } from "./domination";
-import { laneSpawn, lanesDeploying, soldierLane, teamSpawn } from "./offensive";
+import { laneSpawn, lanesDeploying, lanesInUse, soldierLane, teamSpawn } from "./offensive";
 import { laneRules } from "./offensive-lanes";
 import type { Game } from "./simulation";
 import { leavesFrom, pathfind, routesJoin } from "./navigation";
@@ -166,7 +166,8 @@ export function spawnLineDistance(map: MapDefinition, team: Team, at: Vec, spawn
 
 // How far a point is from where a side comes back just now, lanes included.
 export function spawnDistance(g: Pick<Game, "map" | "offensive" | "tick" | "players">, team: Team, at: Vec): number {
-  const lanes = lanesDeploying(g)?.filter((l) => l.at < l.flags.length);
+  const all = lanesDeploying(g),
+    lanes = all && lanesInUse(all, team !== g.offensive!.attacker);
   if (!lanes?.length) return spawnLineDistance(g.map, team, at, teamSpawn(g, team));
   return Math.min(
     ...lanes.map((l) => {
@@ -290,7 +291,7 @@ export function frontSpawn(g: Game, p: Soldier): Vec | null {
   if (!spreadsAlongFront(g.map)) return null;
   const lanes = lanesDeploying(g);
   if (lanes) {
-    const s = laneSpawn(g, p.team, soldierLane(lanes, p, g.humanPlayerIds.includes(p.id)));
+    const s = laneSpawn(g, p.team, soldierLane(lanes, p, g.humanPlayerIds.includes(p.id), p.team !== g.offensive!.attacker));
     const slot = frontSlot({ x: s.x, z0: s.z - laneRules.spawnHalf, z1: s.z + laneRules.spawnHalf }, p.teamIndex, g.teamSize);
     const rear = p.team === "blue" ? -1 : 1;
     return clearSpawnSpot(g, p, { x: s.x + rear * slot.row * spawnFrontRules.rowGap, z: slot.z }, rear);

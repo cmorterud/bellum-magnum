@@ -148,7 +148,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 91: Gallipoli's defenders take a line at their flag (OffensivePlan.stand).
 // 92: Lights Out crosses all of no man's land: its start, the wire of Ypres at night, and the
 // mission events "stir" and "calm".
-export const coopProtocol = 92;
+// 93: with one lane left the defence comes back along its whole line (lanesInUse), and
+// Germany's men and time on Mons.
+export const coopProtocol = 93;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

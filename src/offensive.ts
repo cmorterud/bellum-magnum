@@ -170,15 +170,34 @@ export function laneSpawn(g: Pick<Game, "map" | "offensive" | "players">, team: 
   const at = place(step),
     other = Math.max(0, Math.min(last, step + back));
   const hot = g.players.some((q) => q.team !== team && q.hp > 0 && Math.hypot(q.x - at.x, q.z - at.z) < laneRules.spawnClear);
-  return hot && other !== step ? place(other) : at;
+  if (!hot) return at;
+  if (other !== step) return place(other);
+  // The defence always has the rear of its last line to fall back on.
+  return back > 0 ? { x: phaseSpawn(g.map, g.map.offensive!.phases.length - 1, team).x, z: at.z } : at;
 }
+// The lanes a side comes back in. While one lane is still fought over, the
+// defence comes back along its whole line rather than all of it straight behind
+// the last flag: on Mons Germany won 3 of 30 bot matches when it did, most of
+// them lost in front of one last flag (2026-12-25).
+export const lanesInUse = (lanes: Lane[], defending: boolean) => {
+  const live = lanes.filter((l) => l.at < l.flags.length);
+  return defending && live.length === 1 ? lanes : live;
+};
 // The lane a soldier comes back in: the one a player picked (Soldier.deployAt),
 // else his squad's, else his turn among those still fought over.
 export const laneDeploy = (lane: number) => `lane:${lane}`;
-export function soldierLane(lanes: Lane[], p: Pick<Soldier, "deployAt" | "objective" | "teamIndex">, player: boolean): Lane {
-  const live = lanes.filter((l) => l.at < l.flags.length);
+export function soldierLane(
+  lanes: Lane[],
+  p: Pick<Soldier, "deployAt" | "objective" | "teamIndex">,
+  player: boolean,
+  defending = false,
+): Lane {
+  const live = lanes.filter((l) => l.at < l.flags.length),
+    use = lanesInUse(lanes, defending);
   const picked = player ? live.find((l) => p.deployAt === laneDeploy(lanes.indexOf(l))) : undefined;
-  return picked ?? live.find((l) => l === lanes[laneOf(lanes, p.objective)]) ?? live[p.teamIndex % live.length] ?? lanes[0];
+  // Spread along the whole line, or behind his own squad's objective.
+  const own = use.length === live.length ? live.find((l) => l === lanes[laneOf(lanes, p.objective)]) : undefined;
+  return picked ?? own ?? use[p.teamIndex % use.length] ?? lanes[0];
 }
 
 // Where a side deploys while a given phase is open.
