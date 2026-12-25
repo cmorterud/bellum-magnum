@@ -6,12 +6,12 @@ import { aidPostsOpen } from "../aid-posts";
 import { aidPostShape } from "../aid-post-shape";
 import { groundHeight } from "../map";
 import type { Renderer } from "../rendering";
-import type { Game } from "../simulation";
+import type { RenderScene } from "./scene";
 
 const drawnFor = new WeakMap<pc.Entity, { mesh: pc.Mesh; posts: pc.Entity[]; at: number }>();
 const refreshTicks = 15;
 
-export function drawAidPosts(self: Renderer, g: Pick<Game, "aidPosts" | "offensive" | "sectors" | "map" | "tick">) {
+export function drawAidPosts(self: Renderer, g: RenderScene) {
   if (!g.aidPosts?.length || !self.app.graphicsDevice) return;
   let kept = drawnFor.get(self.mapRoot);
   if (!kept) {
