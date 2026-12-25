@@ -13,7 +13,7 @@ type Overheads = { images: { file: string; ground: string; modes: string[] }[] }
 
 describe("map guide", () => {
   // Every battlefield needs a picture for the guide: render one with
-  // tools/map-overheads.mjs. A night map shares its daylight twin's.
+  // tools/map-overheads.mjs. A night map without one is drawn as a plan.
   it.each(battlefields.filter((m) => !m.night).map((m) => m.id))("has an overhead picture of %s", (id) => {
     const manifest = publicFile(`map-guide/overheads/${id}.json`);
     expect(existsSync(manifest), `Render it: node tools/map-overheads.mjs dist public/map-guide/overheads ${id}`).toBe(true);
@@ -22,8 +22,9 @@ describe("map guide", () => {
     for (const image of images) expect(existsSync(publicFile(`map-guide/overheads/${image.file}`))).toBe(true);
   });
 
-  it("finds Ypres by day under Ypres at night", () => {
-    expect(groundStamp(nightRaidMap)).toBe(groundStamp(ypresMap));
+  // The raid's dugout and generator trench are dug into it, so it is no longer the same ground.
+  it("tells Ypres at night from Ypres by day", () => {
+    expect(groundStamp(nightRaidMap)).not.toBe(groundStamp(ypresMap));
     expect(layoutStamp(nightRaidMap)).not.toBe(layoutStamp(ypresMap));
   });
 
