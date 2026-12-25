@@ -422,7 +422,7 @@ function runFrame(now: number) {
   renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs, pacer.slowed);
   if (started && !paused && !renderReview && measuringQuality()) {
     const next = autoQuality.frame(rawFrameMs);
-    if (next) renderer.setQuality(next);
+    if (next) renderer.stepDown(next);
     if (autoQuality.done) {
       saveQuality("auto:" + autoQuality.quality);
       setAutoQualityStored(true);

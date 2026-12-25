@@ -8,7 +8,8 @@ import { screenDevice, setScreenSamples } from "../engine/render/screen-samples"
 import { missionAircraft, strafeAircraft } from "../strafe-planes";
 import type { RenderScene } from "./scene";
 import { everywhereMask } from "../zeppelin-light";
-import { qualityProfiles, type Quality } from "../graphics-quality";
+import { setNearShadowFilter } from "../engine/render/shadow-filter";
+import { profileOf, type Quality } from "../graphics-quality";
 import { lookFor, hexColor } from "../map-look";
 import { fogLiftProgress, matchLight, skyRebakeDegrees } from "../match-light";
 import { skyCubemapFacesWork } from "../sky";
@@ -649,11 +650,11 @@ export function setEarthDetailRange(self: Renderer, m: pc.StandardMaterial) {
 export function setQuality(self: Renderer, quality: Quality) {
   self.quality = quality;
   for (const [key, m] of self.materials) if (key.startsWith("surface-mud-")) self.setEarthDetailRange(m);
-  if (self.backdrop) self.backdrop.life.enabled = quality !== "low";
-  if (self.atmosphere) self.atmosphere.root.enabled = quality !== "low";
+  if (self.backdrop) self.backdrop.life.enabled = quality !== "low" && !self.eased;
+  if (self.atmosphere) self.atmosphere.root.enabled = quality !== "low" && !self.eased;
   self.rainView?.setQuality(quality);
   self.heatView?.setQuality(quality);
-  const profile = qualityProfiles[quality],
+  const profile = profileOf(quality, self.eased),
     light = self.sun.light!,
     look = self.look;
   light.numCascades = numberSwitch("cascades", profile.cascades, 1, 3);
@@ -662,7 +663,11 @@ export function setQuality(self: Renderer, quality: Quality) {
   light.shadowDistance = profile.shadowDistance;
   light.shadowResolution = numberSwitch("shadowres", profile.shadowResolution, 256, 4096);
   // ?pcf=1|3|5 forces the shadow filter (profiling the cost of soft edges).
-  const pcf = numberSwitch("pcf", quality === "high" ? 5 : 3, 1, 5);
+  // Medium's PCF3 is High's PCF5 with the near ground's share off: the same
+  // shaders, so Auto can step down in a battle (src/engine/render/shadow-filter.ts).
+  const oneShader = profile.postProcessing && onUnlessOff("pcfnear"),
+    pcf = numberSwitch("pcf", quality === "high" || oneShader ? 5 : 3, 1, 5);
+  if (oneShader) setNearShadowFilter(self.app.graphicsDevice, quality === "high" || hasSwitch("pcf"));
   light.shadowType = pcf >= 5 ? pc.SHADOW_PCF5 : pcf >= 3 ? pc.SHADOW_PCF3 : pc.SHADOW_PCF1;
   // High draws the canvas at the screen's pixel ratio, with the scene's
   // scale stepped by frame times (src/engine/render/dynamic-resolution.ts).
@@ -672,7 +677,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   // does the GPU's time follow the pixel count or the geometry?).
   const pixels = numberSwitch("pixels", 0, 10, 300);
   self.dynamicResolution = ratio > 1 && !pixels ? new DynamicResolution(ratio, undefined, frameCost(self.app)) : undefined;
-  self.setPixelRatio(pixels ? pixels / 100 : (self.dynamicResolution?.pixelRatio ?? 1));
+  self.setPixelRatio(pixels ? pixels / 100 : (self.dynamicResolution?.pixelRatio ?? profile.pixelRatio ?? 1));
   setScreenSamples(screenDevice(self.app), profile.postProcessing && !hasSwitch("canvasmsaa") ? 1 : 4);
   if (!profile.postProcessing) {
     self.frame?.destroy();
