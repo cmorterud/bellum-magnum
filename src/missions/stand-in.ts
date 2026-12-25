@@ -36,13 +36,16 @@ export function missionPlayers(own?: (g: Game, p: Soldier) => Command | undefine
     const goal = open[Math.min(order, open.length - 1)] ?? open[0];
     // A job that still has to be guarded keeps them both by it.
     const guard = m.goals.find((q) => q.until !== undefined);
-    const to: (Vec & { y?: number }) | undefined = mate ?? guard ?? goal;
+    // At the wheel one has hold of it and the rest stand between him and the door.
+    const helm = guard?.id === "wheel" && order > 0 ? { ...guard, x: guard.x - 1.6 * order, z: order % 2 ? -1.3 : 1.3 } : guard;
+    const to: (Vec & { y?: number }) | undefined = mate ?? helm ?? goal;
     if (to) {
       const there = moveTo(g, p, st, c, to, mate ? `mate${mate.id}` : (guard ?? goal).id, mate ? 1.1 : (guard ?? goal).reach * 0.6);
-      // Watching first one way, then the other.
+      // Watching first one way, then the other; with her bow behind him in the control car there is only the one.
       if (there && guard && !mate) {
         c.crouch = true;
-        c.yaw = turnToward(p.yaw, (((g.tick / 75) | 0) + p.id) % 2 ? Math.PI / 2 : -Math.PI / 2, 0.08);
+        const ahead = guard.id !== "wheel" && (((g.tick / 75) | 0) + p.id) % 2;
+        c.yaw = turnToward(p.yaw, ahead ? Math.PI / 2 : -Math.PI / 2, 0.08);
       }
     }
     const fighting = engage(g, p, st, c, 60);

@@ -5,6 +5,8 @@
 // a renderer still sees every call go through it.
 import { aboutShip, applyVoyage, readyVoyage } from "./airship-voyage";
 import { burnable, drawBurning, readyBurning } from "./airship-burning";
+import { drawJobs, hangCar, readyJobs } from "./airship-jobs";
+import { looseCar } from "../missions/airship-jobs";
 import { hearFire } from "./airship-fire-sound";
 import type { RenderScene } from "./scene";
 import type { ArchitectureSurface } from "../architecture-geometry";
@@ -79,8 +81,15 @@ export function buildZeppelin(self: Renderer) {
   // them doped dark.
   shell("tail fins", "zeppelin:fins", () => tailSurfaces(layout).fins, "fabric", "#b4b2a8");
   shell("rudders and elevators", "zeppelin:controls", () => tailSurfaces(layout).controls, "fabric", "#2c2e30");
+  // What the parts go on: the ship, or the engine car that the mission tears off her.
+  let hold = parent;
+  const loose = burns ? hangCar(self) : undefined;
+  const onLoose = (is: boolean) => {
+    hold = is ? loose! : parent;
+    self.batchGroup = is ? -1 : self.mapBatch;
+  };
   const part = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, tint: string) =>
-    self.cube(name, x, y, z, w, h, d, tint, false, parent);
+    self.cube(name, x, y, z, w, h, d, tint, false, hold);
   // Propellers turn (drawZeppelinRaid), so they stay out of the batch:
   // a hub with four blades on a pivot about the thrust line (x).
   self.zeppelinProps = [];
@@ -89,7 +98,7 @@ export function buildZeppelin(self: Renderer) {
     self.batchGroup = previous;
     const pivot = new pc.Entity("propeller");
     pivot.setLocalPosition(x, y, z);
-    parent.addChild(pivot);
+    hold.addChild(pivot);
     self.cube("propeller hub", 0, 0, 0, 0.35, 0.35, 0.35, "#2f3230", false, pivot);
     for (const a of [0, 90]) {
       const blade = self.cube("propeller blade", -0.05, 0, 0, 0.08, 3.6, 0.26, "#5a4632", false, pivot);
@@ -149,12 +158,14 @@ export function buildZeppelin(self: Renderer) {
   // Rails are bars on posts.
   for (const b of self.map.boxes) {
     if (!/^zep-(bow-)?rail-/.test(b.id ?? "")) continue;
+    if (loose) onLoose(/^zep-rail-gangway-1-/.test(b.id!));
     const long = b.w >= b.d,
       length = long ? b.w : b.d,
       floor = (b.baseY ?? 0) - 0.95;
     for (let s = -length / 2; s <= length / 2 + 1e-6; s += Math.max(0.6, length / Math.ceil(length / 1.6)))
       part("rail post", long ? b.x + s : b.x, floor + 0.5, long ? b.z : b.z + s, 0.06, 1.0, 0.06, "#454a47");
   }
+  if (loose) onLoose(false);
   // Duralumin frames: a post up each keel wall and a beam across every 2.5 m;
   // in the gallery, a post up each gas-cell wall every 5 m, with stringers
   // along them. Warm lamps hang between.
@@ -212,7 +223,7 @@ export function buildZeppelin(self: Renderer) {
   for (const x of [-30, 0, 30]) for (const z of [-3.5, 3.5]) lamp(x + z, 9.4, z);
   // Inside the hull (src/zeppelin-interior.ts): gas cells bulging between
   // the frames, the keel's girders, pipes, netting, bombs and bomb doors.
-  const inside = zeppelinInterior(),
+  const inside = zeppelinInterior(!burns),
     struts = backdropBoxMesh(inside.boxes),
     device = self.app.graphicsDevice;
   for (const [name, m] of [
@@ -246,6 +257,7 @@ export function buildZeppelin(self: Renderer) {
     const z = (c.z0 + c.z1) / 2,
       side = Math.sign(z),
       inner = side > 0 ? c.z0 : c.z1;
+    if (loose) onLoose(c.x0 === looseCar.x0 && c.z0 === looseCar.z0);
     // A six-cylinder Maybach: crankcase, a row of cylinders with their
     // exhaust manifold and stack, and the radiator ahead of it.
     part("engine", c.x0 - 0.75, 0.75, z, 1.5, 0.9, 1.5, "#4c504b");
@@ -258,6 +270,10 @@ export function buildZeppelin(self: Renderer) {
     self.zeppelinExhausts.push({ x: c.x0 - 0.05, y: 2.5, z: z + side * 0.32 });
     propeller(c.x0 - 1.65, 1.1, z);
     for (const x of [c.x0 + 0.5, c.x1 - 0.5]) part("engine car strut", x, 3.6, inner + side * 0.15, 0.12, 2.1, 0.12, "#3d413e");
+  }
+  if (loose) {
+    onLoose(false);
+    readyJobs(self, loose);
   }
   self.batchGroup = previous;
   if (burns) readyBurning(self);
@@ -325,6 +341,7 @@ export function drawZeppelinRaid(self: Renderer, g: RenderScene, alpha: number, 
     self.raidBurstShown = burning;
     for (const f of sisterFireSites(l44, self.raidFireSites)) core.skyFire(4400 + f.id, aboutShip(view.root, f), f.heat, dt);
   }
+  drawJobs(self, g, tick, dt, view);
   drawBurning(self, g, tick, dt, view.root);
   battlePerformance.end("zeppelinRaid", start);
 }

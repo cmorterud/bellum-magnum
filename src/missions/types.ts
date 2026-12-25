@@ -160,6 +160,8 @@ export interface MissionGoal extends V3 {
   /** The word on its mark on the screen, and what is said when it is done. */
   mark?: string;
   said?: string;
+  /** The word on its mark while it runs by itself (`until`), where that is not to guard it. */
+  wait?: string;
   /** How near he must be, and how long he must hold. */
   reach: number;
   ticks: number;

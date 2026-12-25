@@ -153,7 +153,7 @@ export function missionLabels(
     if (taken.some((o) => Math.abs(o.x - at.x) < 120 && Math.abs(o.y - at.y) < 56)) return "";
     taken.push(at);
     const ticking = q.until !== undefined;
-    const verb = ticking ? "GUARD" : (q.mark ?? "GO");
+    const verb = ticking ? (q.wait ?? "GUARD") : (q.mark ?? "GO");
     const level = up > 2 ? " ▲" : up < -2 ? " ▼" : "";
     return `<div class="objective active mission${ticking ? " contested" : ""}${edge ? " edge" : ""}" aria-label="${escape(q.label)}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${q.pull ? "THEY ARE AT IT" : verb}</b><span class="pin">${ticking ? left(g, q.until!) : n}</span><small>${escape(q.label)} · ${Math.round(dist(p, q))}m${level}</small></div>`;
   };
@@ -245,10 +245,11 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   if (e.phase === "scout") return { text: "ENEMY PLANE COMING · SHOOT IT DOWN", good: false };
   if (e.phase === "downedScout") return { text: "ENEMY PLANE SHOT DOWN", good: true };
   if (e.phase === "stage" && e.stage === "again") return { text: "ONE SAVED · GO BACK FOR THE OTHER", good: true };
-  if (e.phase === "caught") return { text: `BOMB READY · ${e.label.toUpperCase()}`, good: true };
+  if (e.phase === "caught") return { text: "ENGINE CAR GONE", good: true };
   if (e.phase === "ride" || e.phase === "horse") return rideNotice(g, e);
   if (e.phase === "lost" && g.mission?.ride) return { text: `WELL BLOWN UP · ${e.label.toUpperCase()}`, good: false };
-  if (e.phase === "lost") return { text: `THEY REMOVED THE BOMB · ${e.label.toUpperCase()}`, good: false };
+  if (e.phase === "lost") return { text: "THEY CUT THE WHEEL FREE · TIE IT AGAIN", good: false };
+  if (e.phase === "stage" && e.stage === "wheel") return { text: "GO DOWN TO THE CONTROL CAR · TAKE THE WHEEL", good: true };
   if (e.phase === "stage" && e.stage === "burning") return { text: "IT'S ON FIRE · GET OUT", good: false };
   if (e.phase === "away") return { text: `${name(e.actor)} ${e.actor === g.localPlayerId ? "HAVE" : "HAS"} JUMPED`, good: true };
   if (e.phase === "back") return { text: `${name(e.actor)} ${e.actor === g.localPlayerId ? "ARE" : "IS"} BACK`, good: true };

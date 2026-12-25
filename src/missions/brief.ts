@@ -18,11 +18,11 @@ export interface MissionBrief {
 export const missionBriefs: Record<MissionId, MissionBrief> = {
   airship: {
     name: "Burn the Airship",
-    line: "Plant 3 bombs on a Zeppelin. Jump before it burns.",
+    line: "Ram one Zeppelin into another. Jump before it burns.",
     intention:
-      "You start on the tail of a German airship. Plant bombs at the back engines, the bomb bay and the front engines, in any order.",
+      "You start on the tail of a German airship. Blow off an engine car and pull the two levers that drop her bombs, in any order. Then go down to the control car at the front, tie the wheel and steer into the next airship.",
     method:
-      "Guard each bomb until its timer ends, or the crew removes it. The last bomb starts the fire. Outrun it to the end of the top deck, jump, and pull the cord.",
+      "Get back inside before the engine car falls. The crew try to cut the wheel free, so guard it. She turns faster if a player holds it. When the airships hit, run from the fire to the back of the top deck, jump, and pull the cord.",
     veteran: "On Hard, the fire runs almost as fast as you do. Shots inside the airship let gas out, and the fire starts nearer.",
     players: "1 to 4 players",
     won: "Every parachute was seen from the ground.",
