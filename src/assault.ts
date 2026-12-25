@@ -181,6 +181,9 @@ export function advanceAssaults(g: Game) {
             !g.humanPlayerIds.includes(p.id) &&
             p.weapon !== "machineGun" &&
             p.hp > 0 &&
+            // A mortarman at his tube was picked, and on losing it ran at the trench wall till the wave was over.
+            p.mountedGun === undefined &&
+            !p.downed &&
             p.ammo >= Math.min(10, Math.ceil(weaponProfile(p).magazine * 0.6)) &&
             !p.mantle &&
             !p.hop &&
