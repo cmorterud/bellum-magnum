@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import * as pc from "playcanvas";
-import { installNearShadowFilter, nearShadowFilterChunk } from "./shadow-filter";
+import { installNearShadowFilter, nearShadowFilterChunk, setNearShadowFilter } from "./shadow-filter";
 
 test("the engine's PCF5 chunk gets a depth switch to PCF3 past the near distance", () => {
   const device = new pc.NullGraphicsDevice();
@@ -12,11 +12,15 @@ test("the engine's PCF5 chunk gets a depth switch to PCF3 past the near distance
   const chunk = nearShadowFilterChunk(engine, { near: 14, seam: 4 })!;
   expect(chunk).toBeDefined();
   expect(chunk).toContain("_bmShadowPCF3x3");
-  expect(chunk).toMatch(/bmDepth > 14\.0 \+ bmDither \* 4\.0\) return _bmShadowPCF3x3/);
+  expect(chunk).toMatch(/bmDepth > bmShadowNear \+ bmDither \* 4\.0\) return _bmShadowPCF3x3/);
   // Spot lights keep the full filter.
   expect(chunk).toMatch(/getShadowSpotPCF5x5[^}]*_getShadowPCF5x5/);
   expect(installNearShadowFilter(device)).toBe(true);
   expect(chunks.get("shadowPCF5PS")).toBe(chunk);
+  const near = device.scope.resolve("bmShadowNear");
+  expect(near.value).toBe(14);
+  setNearShadowFilter(device, false);
+  expect(near.value).toBeLessThan(-4);
 });
 
 test("an engine chunk of another shape is left alone", () => {
