@@ -61,6 +61,10 @@ const briefingLoad = 90_000;
 // opened its debugging port when the default 20 s ran out (twice on
 // 2026-12-10: trenches with two browsers, Fort Vaux with four).
 const chromeStart = 60_000;
+// Two battles drawn in software at once stand nearly still for their first
+// seconds, and players' names come only once they run. On two cores that took
+// 19 to 20 s (2026-12-25), and the default ran out twice in CI.
+const battleStart = 60_000;
 async function waitFor(label, check, timeout = 20_000) {
   const until = Date.now() + timeout;
   while (Date.now() < until) {
@@ -354,15 +358,19 @@ try {
       (await first.evaluate(`document.querySelector('#coop-roster tr[data-seat="1"]')?.textContent`))?.includes("Sniper"),
   );
   await joinRound(first);
-  const starting = await waitFor("two players and teammate markers", async () => {
-    const [host, guest] = await Promise.all([state(first), state(second)]);
-    return (
-      host?.seat === 0 &&
-      guest?.seat === 1 &&
-      ownName.test(await text(first, "#coop-teammate")) &&
-      ownName.test(await text(second, "#coop-teammate")) && [host, guest]
-    );
-  });
+  const starting = await waitFor(
+    "two players and teammate markers",
+    async () => {
+      const [host, guest] = await Promise.all([state(first), state(second)]);
+      return (
+        host?.seat === 0 &&
+        guest?.seat === 1 &&
+        ownName.test(await text(first, "#coop-teammate")) &&
+        ownName.test(await text(second, "#coop-teammate")) && [host, guest]
+      );
+    },
+    battleStart,
+  );
   assert.equal(starting[0].players[1].loadout, "marksman");
   for (const view of starting)
     assert.deepEqual(
