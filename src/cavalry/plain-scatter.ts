@@ -52,13 +52,13 @@ function kinds(): Builder["mesh"][] {
       0.002,
       0.22 + (i % 3) * 0.07,
       3,
-      i % 2 ? "#b79f63" : "#a08a52",
+      i % 2 ? "#8f7c4c" : "#7d6b40",
       false,
     );
   }
-  rock(stone, 0, -0.03, 0, 0.5, 0.24, "#b39c76", 2);
-  rock(stone, 0.34, -0.02, 0.18, 0.24, 0.12, "#a08a66", 5);
-  rock(stone, -0.22, -0.02, 0.27, 0.15, 0.08, "#a8926c", 9);
+  rock(stone, 0, -0.03, 0, 0.5, 0.24, "#7d6a4b", 2);
+  rock(stone, 0.34, -0.02, 0.18, 0.24, 0.12, "#6f5d41", 5);
+  rock(stone, -0.22, -0.02, 0.27, 0.15, 0.08, "#76644a", 9);
   return [bush.mesh, tuft.mesh, stone.mesh];
 }
 const lean = (a: number, s: number): [number, number, number] => {

@@ -68,7 +68,7 @@ import type { Renderer } from "../rendering";
 import { poseHead } from "./head";
 import { jointPose, type buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
-import { warmGuns } from "./emplacements";
+import { droppedShape, warmGuns } from "./emplacements";
 import { soldierCadence, beaconColors, relightRules, showRifle, standInKit } from "./shared";
 import { refitSoldier } from "./soldier-build";
 
@@ -114,6 +114,10 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   yield* self.prepareBreakageSurfaces();
   const falls = g.players.find(({ id }) => id !== self.localPlayerId && self.soldiers[id]);
   if (falls) yield* rehearseFall(self.terrainPhysics.world, self.map, self.ragdollPose(falls).parts, falls);
+  for (const drop of g.weaponDrops?.list ?? []) {
+    droppedShape(self, drop);
+    yield "weapons on the ground";
+  }
   self.skyLife();
   self.scatterBudget = 60;
   try {

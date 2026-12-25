@@ -274,7 +274,7 @@ export function* plainDressing(map: MapDefinition, s: ChargeSetting): Generator<
       const px = x + 3.4 * (hash(i + k * 7) - 0.5) * k,
         pz = z + 3.4 * (hash(i * 3 + k) - 0.5) * k,
         w = (0.8 + 2.4 * hash(i * 11 + k) ** 2) * (k ? 0.7 : 1.2);
-      if (Math.abs(pz) > clear) rock(b, px, y(px, pz), pz, w, w * (0.45 + 0.3 * hash(k + i)), i % 3 ? "#a38a66" : "#94795a", i * 5 + k);
+      if (Math.abs(pz) > clear) rock(b, px, y(px, pz), pz, w, w * (0.45 + 0.3 * hash(k + i)), i % 3 ? "#7a6748" : "#6d583e", i * 5 + k);
     }
   }
   for (const [x, z, yaw] of [
