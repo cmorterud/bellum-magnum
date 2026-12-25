@@ -24,11 +24,13 @@ const jobs = {
   raid: ["BLOW UP", "DEFEND"],
   defend: ["TAKE", "DEFEND"],
 } as const satisfies Record<OrderKind, readonly [attacking: string, defending: string]>;
-export type OrdersVerb = (typeof jobs)[OrderKind][number];
+// With the bomb set, they keep it safe or stop it.
+const withBomb = ["GUARD", "SAVE"] as const;
+export type OrdersVerb = (typeof jobs)[OrderKind][number] | (typeof withBomb)[number];
 /** What a side has to do in the order being fought. */
 export const ordersVerb = (g: Pick<Game, "orders">, viewer: Team): OrdersVerb => {
   const o = g.orders!;
-  return jobs[o.kind][o.attacker && o.attacker !== viewer ? 1 : 0];
+  return (o.charge ? withBomb : jobs[o.kind])[o.attacker && o.attacker !== viewer ? 1 : 0];
 };
 const flagOf = (g: Pick<Game, "orders" | "sectors">) => g.sectors[g.orders!.flag];
 const place = (g: Pick<Game, "orders" | "sectors">) => (flagOf(g).name ?? `Flag ${flagOf(g).id}`).toUpperCase();

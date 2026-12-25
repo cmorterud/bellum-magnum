@@ -116,6 +116,8 @@ describe("Changing Orders", () => {
     expect(g.orders!.charge).toBeDefined();
     put("blue", 0, 60, 0);
     const q = put("red", 0);
+    expect(objectiveVerb(g, g.sectors[g.orders!.flag], "blue")).toBe("GUARD");
+    expect(objectiveVerb(g, g.sectors[g.orders!.flag], "red")).toBe("SAVE");
     expect(ordersPrompt(g, q, "E")).toContain("STOP THE BOMB");
     run(ordersRules.pullTicks + 2, { [q.id]: { interact: true } });
     expect(g.orders!.charge).toBeUndefined();
