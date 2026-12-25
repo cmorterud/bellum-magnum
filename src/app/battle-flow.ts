@@ -254,6 +254,7 @@ export function start(arrival?: TrainingArrival) {
         tanks: training ? training.id === "tank" : tanksOn,
         rain: !training && rainOn,
         zeroHour: params.get("zerohour") !== "0",
+        scenes: params.get("scenes") !== "0",
         standTo: introWanted() ? standToSeconds(map, introShort()) * 30 : 0,
         // Scripted reviews assert deaths; the wounded/stretcher hooks set downs by hand.
         wounds: renderReview ? false : undefined,

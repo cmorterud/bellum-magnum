@@ -75,5 +75,6 @@ export type RenderScene = Pick<
   | "rain"
   | "rainSince"
   | "hold"
+  | "offensive"
   | "orders"
 > & { readonly drawRules: RenderHooks };

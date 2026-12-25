@@ -12,6 +12,7 @@
 // tank throws a track and becomes a pillbox; a destroyed one leaves a wreck
 // that stops bullets, and its crew bail out. Tanks also ditch in gaps too
 // wide to bridge, such as shell-widened trenches, and now and then stall.
+import { sceneHolds } from "./phase-scenes";
 import { smokeHides } from "./smoke";
 import { objectiveOpen } from "./offensive";
 import { angleDelta } from "./awareness";
@@ -745,7 +746,7 @@ function fill(g: Game, t: Tank) {
 }
 
 export function damageTank(g: Game, t: Tank, amount: number, actor: number, team: Team | null) {
-  if (!alive(t) || amount <= 0) return;
+  if (!alive(t) || amount <= 0 || sceneHolds(g)) return;
   t.hp = Math.max(0, t.hp - amount);
   if (t.hp <= 0) {
     t.state = "wreck";

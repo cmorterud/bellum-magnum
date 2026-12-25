@@ -27,6 +27,7 @@ export type SimBattle = {
   tanks: boolean;
   rain: boolean;
   zeroHour: boolean;
+  scenes?: boolean;
   standTo: number;
   wounds?: boolean;
   loadout: Loadout;
@@ -49,6 +50,7 @@ export type PageMessage =
   | { type: "step"; inputs: SimInput[] }
   | { type: "loadout"; kit: Loadout }
   | { type: "shortenStandTo"; ticks: number }
+  | { type: "skipScene" }
   | { type: "flare"; flare: Omit<Flare, "id"> };
 
 /**

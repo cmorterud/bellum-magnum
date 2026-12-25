@@ -50,6 +50,7 @@ import { artilleryTargetReason, requestArtillery } from "../artillery";
 import { glassesMark } from "../field-glasses";
 import { tankRules, toWorld } from "../tanks";
 import { flagStatus } from "../offensive";
+import { callScene } from "../phase-scenes";
 
 /** Just off a wall's broad face: a charge set inside a wall is shielded by it and does nothing. */
 export const againstWall = (b: Box) => {
@@ -1221,6 +1222,24 @@ export function installReviewHooks(host: ReviewHost) {
         mine: (seconds = 0) => {
           if (host.game.mine) host.game.mine.at = Math.floor(host.game.tick) + 1 + Math.round(seconds * 30);
           return host.game.mine ?? null;
+        },
+        // Call one of the scenes between phases (src/phase-scenes.ts), with a squad stood at its last flag.
+        scene: (plan = 1) => {
+          const g = host.game,
+            flags = g.map.offensive!.scenes![plan].flags,
+            flag = g.sectors.findIndex((q) => q.id === flags.at(-1)),
+            at = g.sectors[flag];
+          const men = g.players.filter((p) => p.team === g.offensive!.attacker && p.hp > 0).slice(-6);
+          men.forEach((p, i) => {
+            p.x = at.x + (i % 3) * 1.6 - 1.6;
+            p.z = at.z + 2 + Math.floor(i / 3) * 2;
+            p.y = groundHeight(p.x, p.z, g.map);
+            p.path = [];
+          });
+          at.owner = g.offensive!.attacker;
+          const lane = g.offensive!.lanes?.find((l) => l.flags.includes(flag));
+          callScene(g, g.offensive!, plan, flag, lane?.flags[lane.flags.indexOf(flag) + 1]);
+          return g.offensive!.scene;
         },
         // Kit buildings' solid exterior wall panels (no window or door), to aim
         // blast() at; out is the side the street is on (+1/-1 along the thin axis).

@@ -41,9 +41,10 @@ function dome(s: Shape, half: number, h: number) {
 // Notre-Dame de Brebières, as the shell of January 1915 left her: knocked
 // over from the foot, face down over the street, the Child still held out at
 // arm's length. She lies along +z from her pedestal at the box's near end.
-function leaningVirgin(s: Shape, h: number, d: number) {
-  const lean = (100 * Math.PI) / 180,
-    foot: V = [0, h * 0.7, -d / 2 + 0.3],
+// `lying`: come down at last, on her side in the rubble.
+function leaningVirgin(s: Shape, h: number, d: number, lying = false) {
+  const lean = ((lying ? 93 : 100) * Math.PI) / 180,
+    foot: V = [0, h * (lying ? 0.62 : 0.7), -d / 2 + 0.3],
     // Half as big again as life, for a figure looked at from across the field.
     size = 1.32;
   const turned = (tint: string, profile: number[][], y = 0, sides = 14) =>
@@ -100,6 +101,7 @@ function leaningVirgin(s: Shape, h: number, d: number) {
     },
     "x",
   );
+  if (lying) return;
   // The iron the engineers wired her up with, to keep her from falling.
   s.beam("iron", "#3a3936", [0, 0.1, -d / 2 + 0.1], [0, h * 0.6, -d / 2 + 1.9], 0.11);
 }
@@ -183,6 +185,7 @@ export function setPieceShape(s: Shape, b: Pick<Box, "id" | "w" | "d">, h: numbe
     part = /-gable-(north|south|sill|head)$/.exec(id)?.[1];
   if (/church-tower-dome$/.test(id)) dome(s, Math.min(b.w, b.d) / 2, h);
   else if (/church-tower-virgin$/.test(id)) leaningVirgin(s, h, b.d);
+  else if (/fallen-virgin$/.test(id)) leaningVirgin(s, h, b.d, true);
   else if (part) gablePiece(s, part, b.w, h, stage);
   else return false;
   return true;

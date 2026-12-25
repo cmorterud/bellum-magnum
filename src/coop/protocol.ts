@@ -127,7 +127,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 105: cover is built down to the ground under it (src/seat-cover.ts), so its boxes are taller.
 // 106: a horse kills whoever he touches ("trod", src/missions/charge.ts).
 // 108: Changing Orders (src/orders.ts): the "orders" mode, Snapshot.orders and "orders" events.
-export const coopProtocol = 108;
+// 109: scenes as a line falls (src/phase-scenes.ts): OffensiveState.scene, nobody hurt while one
+// plays, and "landmark" changes that lay new cover (DestructionChange.shapes).
+export const coopProtocol = 109;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

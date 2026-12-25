@@ -23,6 +23,8 @@ function still(humanPlayerIds: number[] = []) {
     tanks: false,
     teamSize: 6,
     zeroHour: false,
+    // Flags fall back to back here, faster than the scenes between them (phase-scenes.test.ts) would let them.
+    scenes: false,
   });
   g.commandOverride = () => idle();
   return g;

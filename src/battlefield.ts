@@ -1,3 +1,4 @@
+import { sceneNow, sceneRules } from "./phase-scenes";
 import { strafePlane, strafeTicks } from "./strafe-path";
 import { BatteryPlan, batteryGuns, type BatteryShot } from "./artillery-battery";
 import { distantFlashes } from "./backdrop";
@@ -626,6 +627,16 @@ export class BattlefieldFeedback {
       if (listener.hp > 0) this.overhead(g);
     }
     if (g.map.woodland && g.phase === "playing" && listener.hp > 0) this.forestAmbience(g);
+    // A landmark struck in its scene (src/phase-scenes.ts), heard as near as it is seen: the shell, and its bell.
+    const scene = sceneNow(g),
+      strikes = scene?.lands === undefined ? -1 : scene.lands - sceneRules.drop,
+      near = { x: listener.x, y: listener.y + 8, z: listener.z - 12 };
+    if (strikes >= wholeFrom && strikes <= g.tick) {
+      this.cue(g, "artillery", near, 0.7, true, false, strikes);
+      this.cue(g, "churchBell", near, 0.8, true, false, 5);
+    }
+    if (scene?.lands !== undefined && scene.lands >= wholeFrom && scene.lands <= g.tick)
+      this.cue(g, "debris", near, 0.7, true, false, scene.lands);
     if (g.map.bells && g.phase === "playing" && !this.bellsSilenced) this.churchBells(g, g.map.bells);
     if (g.map.backdrop && g.phase === "playing" && listener.hp > 0) {
       this.backdropRumble(g);

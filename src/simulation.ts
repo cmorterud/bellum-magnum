@@ -60,6 +60,8 @@ import { advanceSections, callVeterans, giveOrder } from "./section";
 import { takeName } from "./soldier-name";
 import type { Section } from "./section-roster";
 import type { Strafe } from "./strafe-path";
+import { shiftClocks } from "./shift-clocks";
+import { advanceScenes, readyScenes, sceneCommand, sceneHolds } from "./phase-scenes";
 import { advanceMine, createMine, type MineState } from "./mine";
 import { advanceStrafes } from "./strafing-run";
 import { earnValour, observeValour, spendValour } from "./valour";
@@ -104,17 +106,7 @@ import {
 } from "./missions/director";
 import { raiderCommand } from "./missions/raider";
 import { goalInReach } from "./missions/crew";
-import {
-  advanceOrders,
-  createOrders,
-  gunWork,
-  orderCaptures,
-  ordersDuration,
-  ordersToWin,
-  type OrdersState,
-  shiftOrders,
-  workGun,
-} from "./orders";
+import { advanceOrders, createOrders, gunWork, orderCaptures, ordersDuration, ordersToWin, type OrdersState, workGun } from "./orders";
 import type { MissionState } from "./missions/types";
 import { advanceCounterattack } from "./counterattack";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
@@ -325,6 +317,7 @@ export class Game {
       wounds?: boolean;
       // Attack and defend's opening bombardment and barrages (src/zero-hour.ts); on by default.
       zeroHour?: boolean;
+      scenes?: boolean; // as its lines fall (src/phase-scenes.ts); on by default
       // The side the first players (the human seats) fight for; blue by default.
       humanTeam?: Team;
       // Soldiers (by id) put on a given side whatever humanTeam says: co-op
@@ -550,6 +543,7 @@ export class Game {
     this.picture = createPicture(this);
     this.reinforcements = createReinforcements(this);
     this.mine = createMine(this);
+    readyScenes(this, options.scenes !== false);
     if (options.standTo && options.standTo > 0 && !this.offensive?.zeroHour) {
       this.standTo = Math.round(options.standTo);
       this.shiftClocks(this.standTo);
@@ -565,17 +559,7 @@ export class Game {
     return renderHooks(this);
   }
   shiftClocks(ticks: number) {
-    if (this.duration !== Number.MAX_SAFE_INTEGER) this.duration += ticks;
-    if (this.offensive) this.offensive.deadline += ticks;
-    if (this.hold) this.hold.until += ticks;
-    if (this.orders) shiftOrders(this.orders, ticks);
-    if (this.mine) this.mine.at += ticks;
-    for (const team of ["blue", "red"] as const) {
-      this.artillery.readyAt[team] += ticks;
-      this.assaults.readyAt[team] += ticks;
-    }
-    this.artillery.ambient.nextAt += ticks;
-    for (const p of this.players) p.protectedUntil += ticks;
+    shiftClocks(this, ticks);
   }
   /** Ends the stand to, or the wait for zero hour, early: the match starts `left` ticks from now. */
   shortenStandTo(left: number) {
@@ -717,8 +701,9 @@ export class Game {
     this.dt = 0.5;
     for (const id of playerIds) {
       const p = this.players[id],
-        input = commandFor(id);
-      if (!p || !input) continue;
+        given = commandFor(id),
+        input = p && given && (sceneCommand(this, p, given) ?? given);
+      if (!input) continue;
       if (this.tick <= this.standTo) {
         if (p.hp <= 0) continue;
         p.yaw = input.yaw;
@@ -781,7 +766,7 @@ export class Game {
   private thinkAhead(playerIds: readonly number[]) {
     this.rebuildRoutes();
     // A field with no flags on it is a mission's alone (src/missions/): its script says what everyone does.
-    if (this.commandOverride || !this.map.sectors.length) return;
+    if (this.commandOverride || !this.map.sectors.length || sceneHolds(this)) return;
     const half = this.tick;
     this.tick = half + 0.5;
     this.scheduler.begin(this.tick);
@@ -932,8 +917,9 @@ export class Game {
       }
       p.suppression = Math.max(0, p.suppression - suppressionRules.recoveryPerTick);
       const crewed = crewTank(this, p);
-      let override: Command | undefined;
-      if (crewed && !this.humanPlayerIds.includes(p.id)) p.command = tankBotCommand(this, p, crewed);
+      let override = sceneCommand(this, p, input);
+      if (override) p.command = override;
+      else if (crewed && !this.humanPlayerIds.includes(p.id)) p.command = tankBotCommand(this, p, crewed);
       else if (playerControlled) {
         // A missing update leaves the seat idle and preserves its last view and stance.
         p.command = input ?? {
@@ -1171,7 +1157,7 @@ export class Game {
     advanceStrafes(this);
     advanceMine(this);
     advanceCtf(this);
-    for (const s of this.scoring !== "eliminations" && this.scoring !== "ctf" ? this.sectors : []) {
+    for (const s of this.scoring !== "eliminations" && this.scoring !== "ctf" && !sceneHolds(this) ? this.sectors : []) {
       // Attack and defend: a flag outside the open phase is locked.
       if (!objectiveOpen(this, s) || (this.orders && !orderCaptures(this))) {
         s.contested = false;
@@ -1227,6 +1213,7 @@ export class Game {
     advanceCounterattack(this);
     const decided =
       advanceOffensive(this) ?? advanceHold(this) ?? advanceOrders(this) ?? advanceMission(this) ?? advanceReinforcements(this);
+    advanceScenes(this);
     if (
       decided ||
       this.tick >= this.duration ||

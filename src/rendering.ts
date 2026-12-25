@@ -949,8 +949,8 @@ export class Renderer {
   liftDestructible(id: string) {
     return liftDestructible(this, id);
   }
-  buildDestructible(object: Destructible) {
-    return buildDestructible(this, object);
+  buildDestructible(object: Destructible, batch?: number) {
+    return buildDestructible(this, object, batch);
   }
   // Polish D3 PR 1: a damaged trench lining splinters and leans over the
   // floor; one blown out with its backing lies wrecked at the foot

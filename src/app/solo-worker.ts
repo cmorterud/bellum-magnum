@@ -76,6 +76,7 @@ export function startSimWorker() {
       tanks: tanksOn,
       rain: rainOn,
       zeroHour: params.get("zerohour") !== "0",
+      scenes: params.get("scenes") !== "0",
       standTo: game.standTo,
       loadout: chosenLoadout,
       tank: params.get("tank") === "1" && !autoplay,

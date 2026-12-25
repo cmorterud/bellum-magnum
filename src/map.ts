@@ -1,4 +1,5 @@
 import type { MapId } from "./maps/cards";
+import type { ScenePlan } from "./phase-scenes";
 import type { FarmFront } from "./farm-front";
 import type { Woodland } from "./verdun-forest";
 import type { Landmark } from "./landmarks";
@@ -314,6 +315,8 @@ export interface OffensivePlan {
   // the attack is fought over different ground (the Spring Offensive's
   // assault opens from further east). Built on first use.
   even?: () => MapDefinition;
+  // Short scenes as its lines fall (src/phase-scenes.ts).
+  scenes?: ScenePlan[];
 }
 
 export interface MapDefinition {

@@ -712,6 +712,39 @@ export class BattleFxCore {
     }
   }
 
+  // Masonry coming down (src/render/landmark-fall.ts): pale dust that billows
+  // out along the ground, climbs and hangs in the street.
+  stoneDust(at: V3, size: number, seed: number) {
+    const r = (salt: number) => hash(seed, salt);
+    for (let i = 0, n = this.count(14); i < n; i++) {
+      const a = i * 2.4 + r(i) * 0.6,
+        out = 1 + r(20 + i) * 2.6,
+        shade = 0.88 + r(40 + i) * 0.18;
+      this.add("smoke", {
+        x: at.x + Math.cos(a) * size * 0.35,
+        y: at.y + size * (0.15 + r(60 + i) * 0.45),
+        z: at.z + Math.sin(a) * size * 0.35,
+        vx: Math.cos(a) * out * size,
+        vy: 0.6 + r(80 + i) * 1.5,
+        vz: Math.sin(a) * out * size,
+        size: size * (0.55 + r(100 + i) * 0.3),
+        grow: size * 0.35,
+        life: 3.6 + r(120 + i) * 2.4,
+        drag: 2.6,
+        wind: 0.5,
+        frame: i % 2 ? smokeFrames.dense : smokeFrames.puff[i % smokeFrames.puff.length],
+        roll: r(140 + i) * 6.28,
+        spin: (r(160 + i) - 0.5) * 0.3,
+        r: 0.84 * shade,
+        g: 0.8 * shade,
+        b: 0.72 * shade,
+        alpha: 0.85,
+        fadeIn: 0.1,
+        hold: 0.35,
+      });
+    }
+  }
+
   // A mine going up (src/mine.ts): the ground swells and splits over the whole
   // crater, fire showing through it, then thousands of tons of earth climb in
   // a slow, spreading column and rain back for ten seconds.

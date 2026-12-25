@@ -57,6 +57,7 @@ import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, pickGlassesCall, gl
 import { inScope } from "./scope";
 import { openBuilding, holdOwnGun, pressValour, spendValourOn, strafeOrder, placeWork } from "./valour-hold";
 import { intro, skipIntro } from "./intro";
+import { sceneShown, skipSceneShown } from "./phase-scene";
 import { netProfile, saveNetProfile, startNetProfile } from "./coop-page";
 import { resume, pause, start, captureMouse, unpause, mouseCaptureFailed } from "./battle-flow";
 import { clubInHand } from "../missions/raider";
@@ -147,12 +148,12 @@ window.addEventListener("keydown", (e) => {
   if (controlsPanel.key(e)) return;
   if (
     started &&
-    intro &&
+    (intro || sceneShown()) &&
     !e.repeat &&
     !["Escape", "Tab", "F9", "F11", "F12", "MetaLeft", "MetaRight", "AltLeft", "AltRight", "ControlLeft", "ControlRight"].includes(
       e.code,
     ) &&
-    skipIntro()
+    (skipIntro() || skipSceneShown())
   ) {
     e.preventDefault();
     return;
@@ -385,7 +386,7 @@ window.addEventListener("mousedown", (e) => {
     captureMouse();
     return;
   }
-  if (started && intro && e.target === renderer.canvas && skipIntro()) return;
+  if (started && (intro || sceneShown()) && e.target === renderer.canvas && (skipIntro() || skipSceneShown())) return;
   if (glasses) {
     buttons.fire = buttons.aim = false;
     if (e.button === 0) glassesCall();
