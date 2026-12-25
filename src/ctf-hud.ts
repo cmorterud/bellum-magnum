@@ -7,6 +7,7 @@ import { shownName } from "./soldier-names";
 import { carriedFlag, ctfOnly, ctfRules, flagPosition, supportsCtf, type CtfEvent, type CtfFlag } from "./ctf";
 import { supportsHold } from "./hold-line";
 import { dist, type MapDefinition } from "./map";
+import { supportsOrders } from "./orders";
 import { missionBriefs } from "./missions/brief";
 import { missionOf } from "./missions/scripts";
 import type { Game } from "./simulation";
@@ -21,7 +22,7 @@ const other = (team: Team): Team => (team === "blue" ? "red" : "blue");
 
 // The modes a map offers, as briefing links: attack and defend where the map
 // plans one (src/offensive.ts), domination, and capture the flag where laid out.
-export type GameMode = "offensive" | "domination" | "ctf" | "hold" | "mission";
+export type GameMode = "offensive" | "domination" | "orders" | "ctf" | "hold" | "mission";
 export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchParams) {
   // A battlefield laid out for capture the flag alone offers nothing else.
   if (ctfOnly(map)) return "";
@@ -38,6 +39,7 @@ export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchP
     ]);
   if (supportsHold(map)) modes.push(["hold", "Hold the Line", "Survive ten waves"]);
   if (map.offensive || supportsCtf(map)) modes.push(["domination", "Domination", "Hold more flags than the enemy"]);
+  if (supportsOrders(map)) modes.push(["orders", "Changing Orders", "Hold, raid, defend. Win three orders of five"]);
   if (supportsCtf(map)) modes.push(["ctf", "Capture the flag", `Steal their flag. First to ${ctfRules.captureLimit}`]);
   const mission = missionOf(map);
   if (mission && !modes.length) modes.push(["domination", "Domination", "Hold more flags than the enemy"]);

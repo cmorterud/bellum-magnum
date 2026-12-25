@@ -14,7 +14,7 @@ import { advanceAidPosts, layAidPosts, type AidPost } from "./aid-posts";
 import { advanceDowned, restrainDowned, updateDressing, updateTending, type DownedFate } from "./downed";
 import { battlePerformance } from "./engine/battle-performance";
 import { advanceBoundary } from "./boundary";
-import { advanceFires, createFires, fireRules, type FireState } from "./timber-fire";
+import { advanceFires, createFires, timberFireBite, type FireState } from "./timber-fire";
 import { advanceGas, createGasState, requestGasStrike, type GasState } from "./gas";
 import { weaponDesign } from "./weapon-design";
 import { reloadCue, switchPose, switchRules, updateAimMotion } from "./weapon-handling";
@@ -104,6 +104,17 @@ import {
 } from "./missions/director";
 import { raiderCommand } from "./missions/raider";
 import { goalInReach } from "./missions/crew";
+import {
+  advanceOrders,
+  createOrders,
+  gunWork,
+  orderCaptures,
+  ordersDuration,
+  ordersToWin,
+  type OrdersState,
+  shiftOrders,
+  workGun,
+} from "./orders";
 import type { MissionState } from "./missions/types";
 import { advanceCounterattack } from "./counterattack";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
@@ -280,6 +291,7 @@ export class Game {
   offensive?: OffensiveState;
   // Hold the Line's waves (src/hold-line.ts).
   hold?: HoldState;
+  orders?: OrdersState; // Changing Orders (src/orders.ts).
   // A co-op mission's goals, clock and outcome (src/missions/).
   mission?: MissionState;
   wounds: boolean;
@@ -365,7 +377,9 @@ export class Game {
       this.scoring === "ctf"
         ? (this.map.ctfCaptureLimit ?? ctfRules.captureLimit)
         : this.scoring === "domination" && !mapTraits(this.map).practice && !this.map.offensive
-          ? dominationScoreLimit(this.map.sectors.length)
+          ? this.map.orders
+            ? ordersToWin(this.map)
+            : dominationScoreLimit(this.map.sectors.length)
           : null;
     this.ctf = createCtf(this.map);
     layOutArmoury(this);
@@ -401,6 +415,7 @@ export class Game {
     this.offensive = createOffensive(this.map, this.sectors);
     this.aidPosts = layAidPosts(this);
     this.hold = createHold(this.map);
+    this.orders = createOrders(this);
     this.mission = createMission(this.map, options.attempt);
     this.seed = seed;
     if (this.offensive && options.zeroHour !== false) {
@@ -423,7 +438,9 @@ export class Game {
           )
         : this.map.mission
           ? (this.map.mission.seconds + 60) * 30
-          : duration;
+          : this.map.orders && !options.capDuration
+            ? ordersDuration(this.map)
+            : duration;
     const first: Team = options.humanTeam ?? "blue",
       second: Team = first === "blue" ? "red" : "blue";
     const fixedSides = options.humanSides ?? {},
@@ -551,6 +568,7 @@ export class Game {
     if (this.duration !== Number.MAX_SAFE_INTEGER) this.duration += ticks;
     if (this.offensive) this.offensive.deadline += ticks;
     if (this.hold) this.hold.until += ticks;
+    if (this.orders) shiftOrders(this.orders, ticks);
     if (this.mine) this.mine.at += ticks;
     for (const team of ["blue", "red"] as const) {
       this.artillery.readyAt[team] += ticks;
@@ -617,6 +635,7 @@ export class Game {
       reinforcements: this.reinforcements,
       offensive: this.offensive,
       ...(this.hold ? { hold: this.hold } : {}),
+      ...(this.orders ? { orders: this.orders } : {}),
       ...(this.mission ? { mission: this.mission } : {}),
       world: this.map.destruction,
     });
@@ -711,7 +730,7 @@ export class Game {
       // Busy hands (a dressing, the wire, a mission's work) and a half-buried man are the whole tick's.
       if (
         !afoot(p) ||
-        (input.interact && goalInReach(this, p)) ||
+        (input.interact && (goalInReach(this, p) || gunWork(this, p))) ||
         p.carrying ||
         p.dressing ||
         p.wireCut ||
@@ -988,7 +1007,7 @@ export class Game {
         rescuing = true;
       } else if (updateTending(this, p, c)) rescuing = true;
       else if (this.mission && workGoal(this, p, c)) rescuing = true;
-      else if (workBarricade(this, p, c)) rescuing = true;
+      else if (workGun(this, p, c) || workBarricade(this, p, c)) rescuing = true;
       // Dropping the empty kit consumes this press, even beside another interactable.
       const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this, p);
       if (droppedFlame) dropFlame(this, p);
@@ -1154,14 +1173,14 @@ export class Game {
     advanceCtf(this);
     for (const s of this.scoring !== "eliminations" && this.scoring !== "ctf" ? this.sectors : []) {
       // Attack and defend: a flag outside the open phase is locked.
-      if (!objectiveOpen(this, s)) {
+      if (!objectiveOpen(this, s) || (this.orders && !orderCaptures(this))) {
         s.contested = false;
         continue;
       }
       // Attack and defend keeps its tuned, headcount-blind capture timing.
       const crowd = (on: Soldier[], team: Team) => {
         const n = on.filter((p) => p.team === team).length;
-        return this.offensive ? Math.min(1, n) : n;
+        return this.offensive || this.orders?.kind === "defend" ? Math.min(1, n) : n;
       };
       const occupants = this.players.filter((p) =>
           this.scoring === "domination" ? flagOccupant(this, p, s) : p.hp > 0 && !p.downed && !p.mantle && dist(p, s) <= 8,
@@ -1196,7 +1215,7 @@ export class Game {
       for (const s of this.sectors) if (s.owner) this.scores[s.owner]++;
       this.emit({ type: "score" });
     }
-    if (this.scoring === "domination" && !this.offensive && this.tick % dominationRules.scoreInterval === 0) {
+    if (this.scoring === "domination" && !this.offensive && !this.orders && this.tick % dominationRules.scoreInterval === 0) {
       const held = { blue: 0, red: 0 };
       for (const s of this.sectors)
         if (s.owner && !s.contested) {
@@ -1206,7 +1225,8 @@ export class Game {
       this.emit({ type: "score", points: { ...this.scores }, held });
     }
     advanceCounterattack(this);
-    const decided = advanceOffensive(this) ?? advanceHold(this) ?? advanceMission(this) ?? advanceReinforcements(this);
+    const decided =
+      advanceOffensive(this) ?? advanceHold(this) ?? advanceOrders(this) ?? advanceMission(this) ?? advanceReinforcements(this);
     if (
       decided ||
       this.tick >= this.duration ||
@@ -1428,14 +1448,3 @@ export class Game {
     return applyDestruction(this, actor, change);
   }
 }
-// A flaming site biting the timber it sits on and touches.
-export const timberFireBite = {
-  kind: "flame",
-  radius: 0,
-  damage: 0,
-  structuralRadius: fireRules.reach,
-  structuralDamage: fireRules.bite,
-  craterRadius: 0,
-  craterDepth: 0,
-  terrainReach: 0,
-};

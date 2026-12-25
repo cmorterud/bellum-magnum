@@ -126,7 +126,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 104: ways up out of the German support trench at Ypres, and its Germans hold a line (src/trench-map.ts).
 // 105: cover is built down to the ground under it (src/seat-cover.ts), so its boxes are taller.
 // 106: a horse kills whoever he touches ("trod", src/missions/charge.ts).
-export const coopProtocol = 106;
+// 108: Changing Orders (src/orders.ts): the "orders" mode, Snapshot.orders and "orders" events.
+export const coopProtocol = 108;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -180,9 +181,9 @@ export const coopTeamSize = (map: MapDefinition) => (map.mission ? map.mission.c
 // difficulty: how well every bot in the room fights, both armies alike. A
 // client from before it was offered sends none and gets Regular.
 // mode: "map" plays the battlefield's own mode (attack and defend where it
-// plans one), "domination" plain domination, "ctf" capture the flag where the
+// plans one), "domination" plain domination, "orders" Changing Orders where it is laid out, "ctf" capture the flag where the
 // map lays it out, "hold" Hold the Line where it plans an attack; the Worker settles a mode the map can't play to "map".
-export const coopModes = ["map", "domination", "ctf", "hold", "mission"] as const;
+export const coopModes = ["map", "domination", "orders", "ctf", "hold", "mission"] as const;
 export type CoopMode = (typeof coopModes)[number];
 // A mode players can't pick now (src/hold-offered.ts) reads as the battlefield's own, on the pages and the Worker alike.
 export const readCoopMode = (value: unknown): CoopMode =>
@@ -375,6 +376,7 @@ export type Snapshot = Pick<
   | "fires"
   | "offensive"
   | "hold"
+  | "orders"
   | "mission"
   | "rainSince"
   | "standTo"

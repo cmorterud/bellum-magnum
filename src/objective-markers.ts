@@ -3,20 +3,24 @@
 // an arrow pinned to the screen edge when they are off screen; later or taken
 // flags stay quiet. Strings and geometry only, no DOM.
 import { flagStatus } from "./offensive";
+import { type OrdersVerb, ordersVerb } from "./orders-hud";
 import type { Game } from "./simulation";
 import type { Sector, Team } from "./sim-types";
 import { viewerOf } from "./team-colors";
 
-export type ObjectiveVerb = "ATTACK" | "HOLD" | "DEFEND" | "RETAKE";
+export type ObjectiveVerb = "ATTACK" | "HOLD" | "DEFEND" | "RETAKE" | OrdersVerb;
 
-type Viewed = Pick<Game, "offensive" | "sectors" | "localPlayer">;
+type Viewed = Pick<Game, "offensive" | "orders" | "sectors" | "localPlayer">;
 
-// True for a flag of the open phase on attack and defend; never in other modes.
-export const activeObjective = (g: Pick<Game, "offensive" | "sectors">, s: Sector | number) => !!g.offensive && flagStatus(g, s) === "open";
+// True for a flag of the open phase on attack and defend, and for the one
+// Changing Orders is fought at; never in other modes.
+export const activeObjective = (g: Pick<Game, "offensive" | "orders" | "sectors">, s: Sector | number) =>
+  !!(g.offensive || g.orders) && flagStatus(g, s) === "open";
 
 // What the viewer's side has to do at an open flag.
 export function objectiveVerb(g: Viewed, s: Sector, viewer: Team = viewerOf(g)): ObjectiveVerb | undefined {
   const o = g.offensive;
+  if (g.orders && activeObjective(g, s)) return ordersVerb(g, viewer);
   if (!o || !activeObjective(g, s)) return undefined;
   const ours = s.owner === viewer;
   return viewer === o.attacker ? (ours ? "HOLD" : "ATTACK") : ours ? "DEFEND" : "RETAKE";

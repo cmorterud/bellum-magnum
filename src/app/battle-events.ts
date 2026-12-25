@@ -29,6 +29,7 @@ import { battleEnding } from "../battle-endings";
 import { countEvent, eventName } from "../analytics";
 import { offensiveEndReason, offensiveSummary } from "../offensive-hud";
 import { reinforcementEndReason } from "../reinforcement-hud";
+import { ordersSummary } from "../orders-hud";
 import { holdHeadline } from "../hold-hud";
 import { ownThenEnemy } from "../team-colors";
 import { factions, factionFor } from "../loadouts";
@@ -264,6 +265,12 @@ export function handle(e: Event) {
       window.setTimeout(() => audio && playStandToRattle(audio, null), 700);
     } else if (e.phase === "beaten") window.setTimeout(() => audio && playWhistle(audio, null, 0.08, true), 500);
   }
+  // Changing Orders: our whistle sends us to the next place and starts the fight there; a bomb set or stopped is a short call.
+  if (e.type === "orders") {
+    if (audio && (e.phase === "next" || e.phase === "open"))
+      window.setTimeout(() => audio && playWhistle(audio, null, 0.08, e.phase === "next"), e.phase === "next" ? 900 : 0);
+    if (e.phase === "laid" || e.phase === "pulled") sound(e.team === game.localPlayer.team ? 660 : 300, 0.5, 0.05);
+  }
   if (e.type === "whistle" && audio && dist(listener, e.at) < 120) {
     playWhistle(audio, e.actor === game.localPlayerId ? null : e.at);
     const men = e.recruits.map((id) => game.players.find((q) => q.id === id)!).filter((q) => q && q.hp > 0);
@@ -374,6 +381,7 @@ export function handle(e: Event) {
     if (e.type === "capture" && !unseen) audio.music.accent(e.team === ours ? "gain" : "loss");
     if (e.type === "flag" && e.action === "capture") audio.music.accent(e.team === ours ? "loss" : "stride");
     if (e.type === "offensive" && e.phase === "taken") audio.music.accent(game.offensive?.attacker === ours ? "stride" : "loss");
+    if (e.type === "orders" && e.phase === "won") audio.music.accent(e.team === ours ? "stride" : "loss");
     if (e.type === "hold" && e.phase === "beaten") audio.music.accent("gain");
   }
   if (e.type === "capture" && !unseen) sound(740, 0.35);
@@ -430,11 +438,13 @@ export function handle(e: Event) {
     const reason = offensiveEndReason(game) || reinforcementEndReason(game, teamName);
     page.menu(
       game.hold ? holdHeadline(game) : result,
-      game.offensive
-        ? `${reason ? reason + ". " : ""}${offensiveSummary(game)}`
-        : `${reason ? reason + ". " : ""}${ownThenEnemy(game)
-            .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
-            .join(", ")}`,
+      game.orders
+        ? ordersSummary(game)
+        : game.offensive
+          ? `${reason ? reason + ". " : ""}${offensiveSummary(game)}`
+          : `${reason ? reason + ". " : ""}${ownThenEnemy(game)
+              .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
+              .join(", ")}`,
       "Play again",
       start,
       holdRunReport() +

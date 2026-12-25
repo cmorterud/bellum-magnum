@@ -3,6 +3,7 @@
 // Strings only, so it reads game state without touching the DOM.
 import { factionFor, factions } from "./loadouts";
 import { holdClock, holdCountdown, holdNotice, holdStrip, holdSummary } from "./hold-hud";
+import { ordersClock, ordersCountdown, ordersNotice, ordersStrip } from "./orders-hud";
 import { flagStatus, flagsTaken } from "./offensive";
 import { objectiveOrder } from "./objective-markers";
 import { activeBarrage, attackSign, zeroHourRules } from "./zero-hour";
@@ -29,7 +30,7 @@ const ids = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(", 
 export const padlock = `<svg class="padlock" viewBox="0 0 10 12" aria-hidden="true"><path d="M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="5" width="8" height="6.5" rx="1" fill="currentColor"/></svg>`;
 
 // The time the attack has left.
-export const offensiveClock = (g: Game) => (g.hold ? holdClock(g) : clock(g.offensive!.deadline - g.tick));
+export const offensiveClock = (g: Game) => (g.hold ? holdClock(g) : g.orders ? ordersClock(g) : clock(g.offensive!.deadline - g.tick));
 
 // The orders for a map that plays attack and defend: how to win, what to do first, how you lose.
 export function offensiveBrief(map: MapDefinition): string[] {
@@ -51,6 +52,7 @@ export function offensiveBrief(map: MapDefinition): string[] {
 // The strip under the score: the phase, the attacker's pool and each flag.
 export function offensiveStrip(g: Game) {
   if (g.hold) return holdStrip(g);
+  if (g.orders) return ordersStrip(g);
   const o = g.offensive!,
     r = g.reinforcements;
   const attacking = viewerOf(g) === o.attacker;
@@ -105,8 +107,8 @@ export class OffensiveNotices {
   }
   event(g: Game, e: Event, now: number) {
     const o = g.offensive;
-    if (g.hold) {
-      const told = holdNotice(g, e);
+    if (g.hold || g.orders) {
+      const told = g.hold ? holdNotice(g, e) : ordersNotice(g, e);
       if (told) this.notice = { text: told.text, until: now + told.ms, urgent: told.urgent };
       return;
     }
@@ -214,12 +216,13 @@ export class OffensiveNotices {
   // A minute and then ten seconds before the clock runs out.
   tick(g: Game, now: number) {
     const o = g.offensive;
-    if (!o || g.phase !== "playing") return;
-    if (g.hold) {
-      const text = holdCountdown(g);
+    if ((!o && !g.orders) || g.phase !== "playing") return;
+    if (g.hold || g.orders) {
+      const text = g.hold ? holdCountdown(g) : ordersCountdown(g);
       if (text) this.notice = { text, until: now + 200, urgent: true };
       return;
     }
+    if (!o) return;
     // A phase falling or the whistle keeps its banner up for its time.
     if (now >= this.notice.until && this.zeroHour(g, now)) return;
     const left = Math.ceil((o.deadline - g.tick) / 30);

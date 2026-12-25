@@ -22,6 +22,8 @@ import { coverCard } from "../site/card";
 import { missionReturn } from "./mission-view";
 import { ownThenEnemy } from "../team-colors";
 import { factions, factionFor } from "../loadouts";
+import { supportsOrders } from "../orders";
+import { ordersSummary } from "../orders-hud";
 import { holdHeadline, holdSummary } from "../hold-hud";
 import { musterHTML, type MusterMap, type MusterView } from "../coop/muster";
 import { honoursHTML } from "../round-honours-ui";
@@ -133,7 +135,7 @@ export function showCoopDebrief() {
   // round's returns and scoreboard follow.
   page.menu(
     told?.title ?? (game.hold ? holdHeadline(game) : result),
-    told?.subtitle ?? (game.hold ? holdSummary(game) : score),
+    told?.subtitle ?? (game.hold ? holdSummary(game) : game.orders ? ordersSummary(game) : score),
     "Ready to play again",
     () => {},
     musterHTML("coop-rematch-status") +
@@ -208,6 +210,7 @@ function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
   return [
     { id: "map" as const, label: battlefield.offensive ? "Attack and defend" : "Domination" },
     ...(battlefield.offensive ? [{ id: "domination" as const, label: "Domination" }] : []),
+    ...(supportsOrders(battlefield) ? [{ id: "orders" as const, label: "Changing Orders" }] : []),
     ...(supportsMission(battlefield) ? [{ id: "mission" as const, label: `Mission: ${missionBriefs[missionOf(battlefield)!].name}` }] : []),
     ...(supportsCtf(battlefield) ? [{ id: "ctf" as const, label: "Capture the flag" }] : []),
   ];

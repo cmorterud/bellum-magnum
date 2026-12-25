@@ -18,6 +18,7 @@ import { keyActions } from "../controls-panel";
 import { kitName } from "../loadout-picker";
 import { factionFor, factions } from "../loadouts";
 import { flagStatus, flagsTaken } from "../offensive";
+import { ordersLine } from "../orders-hud";
 import { objectiveVerb } from "../objective-markers";
 import { playerSquad } from "../player-squads";
 import { publicAsset } from "../public-assets";
@@ -84,6 +85,7 @@ export function battleOrders(g: Game): string {
       ? `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${job}`
       : `Part ${phase} of ${phases}: ${job}`;
   }
+  if (g.orders) return ordersLine(g);
   if (g.ctf) return g.ctf.overtime ? "Overtime: the next capture wins." : `Carry their flags home. First to ${g.scoreLimit} captures wins.`;
   if (g.scoring === "domination") return `Take and hold the flags. First to ${g.scoreLimit} points wins.`;
   return "Beat the enemy in the trenches. Every kill counts.";
@@ -111,7 +113,7 @@ export function objectiveRows(g: Game): Row[] {
     }));
   if (g.scoring === "eliminations") return [];
   return shownFlags(g).map((s, i) => {
-    const status = g.offensive ? flagStatus(g, i) : "open",
+    const status = flagStatus(g, i),
       verb = objectiveVerb(g, g.sectors[i]),
       age = reportAge(g, s);
     const held = s.contested ? "Both sides here" : !s.owner ? "Nobody's" : s.owner === own ? "Yours" : "Enemy";
@@ -120,7 +122,9 @@ export function objectiveRows(g: Game): Row[] {
       name: s.name ?? `Flag ${s.id}`,
       note:
         status === "locked"
-          ? `${held} · opens later`
+          ? g.orders
+            ? "Not in this order"
+            : `${held} · opens later`
           : status === "taken"
             ? "Taken for good"
             : verb

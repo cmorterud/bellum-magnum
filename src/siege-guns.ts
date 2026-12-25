@@ -64,13 +64,13 @@ export const siegeGunBase = (gun: SiegeGun, map: MapDefinition) => {
   );
 };
 
-/** The gun's colliders; what is drawn is src/siege-gun-view.ts's. */
-export function siegeGunBoxes(guns: readonly SiegeGun[], map: MapDefinition): Box[] {
+/** The guns' colliders, counted on from `first`; what is drawn is src/siege-gun-view.ts's. */
+export function siegeGunBoxes(guns: readonly SiegeGun[], map: MapDefinition, first = 0): Box[] {
   return guns.flatMap((gun, n) => {
     const baseY = siegeGunBase(gun, map) - 0.04;
     return siegeGunRules[gun.model].solid.map(
       ([along, across, w, d, h, foot = 0], i): Box => ({
-        id: `siege-gun-${n}-${i}`,
+        id: `siege-gun-${first + n}-${i}`,
         kind: "barrier",
         x: gun.x + gun.facing * along,
         z: gun.z + across,
@@ -110,8 +110,9 @@ export function siegeHeard(gun: Vec, ear: Vec) {
 /** Which guns this page has heard, by the tick of the shot. */
 const heard = new WeakMap<SiegeGun, number>();
 /** The reports of guns that have fired since this was last asked, for an ear. */
-export function siegeReports(guns: readonly SiegeGun[] | undefined, tick: number, ear: Vec) {
-  return (guns ?? []).flatMap((gun) => {
+export function siegeReports(guns: readonly SiegeGun[] | undefined, tick: number, ear: Vec, blown: readonly { gun: number }[] = []) {
+  return (guns ?? []).flatMap((gun, n) => {
+    if (blown.some((b) => b.gun === n)) return [];
     const shot = siegeShotAt(gun, tick);
     // One long gone when the page came to it (a match joined late) is let go.
     if (shot === undefined || shot === heard.get(gun) || tick - shot > 5) return [];

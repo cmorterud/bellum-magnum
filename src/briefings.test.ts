@@ -24,6 +24,7 @@ it("briefs every battlefield with its own story and its own rules", () => {
       expect(text, field.id).not.toMatch(/undefined|NaN|null/);
       if (map.hold) expect(text, field.id).toMatch(/lines against ten waves/);
       else if (map.offensive) expect(text, field.id).toMatch(/ attacks (in \w+ parts|down \w+ lanes)\./);
+      else if (map.orders) expect(text, field.id).toMatch(/Five orders, one after another\. First to win three wins\./);
       else if (map.scoring !== "ctf") expect(text, field.id).toMatch(new RegExp(`${words[map.sectors.length - 1]} flags\\. First to`, "i"));
     }
     stories.add(mapBriefing(field, 6).split(".")[0]);

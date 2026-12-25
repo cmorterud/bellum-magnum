@@ -35,6 +35,7 @@ import { escapeGas } from "./gas";
 import { columnBotCommand } from "./grey-columns";
 import { armoured } from "./iron-rules";
 import { holdBotCommand, holdPart } from "./hold-men";
+import { ordersBotCommand, ordersPart } from "./bot-orders";
 import { ironBotCommand, ironPart } from "./iron-trooper";
 import { crewBotCommand, crewPart } from "./missions/crew";
 import { sectionBotCommand, sectionPart, sectionRouted, sectionUnroutable } from "./section";
@@ -207,7 +208,7 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
       unstick(
         g,
         p,
-        (sectionOf(g, p.id) ? sectionBotCommand : g.hold ? holdBotCommand : columnBotCommand)(
+        (sectionOf(g, p.id) ? sectionBotCommand : g.hold ? holdBotCommand : g.orders ? ordersBotCommand : columnBotCommand)(
           g,
           p,
           zeroHourBotCommand(
@@ -326,7 +327,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // down (src/anti-tank.ts), outranks the firing step or the flag.
   // A player's section goes where he sends it (src/section.ts), and men he has
   // whistled for come to him (src/muster.ts).
-  const part = (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p))) ?? sectionPart(g, p) ?? musterPart(g, p);
+  const part =
+    (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p) ?? ordersPart(g, p))) ?? sectionPart(g, p) ?? musterPart(g, p);
   // Sent somewhere, he drops whatever position he had picked for himself.
   if (part) p.villagePlan = null;
   const ctfRaid = part ? undefined : ctfGoal(g, p),

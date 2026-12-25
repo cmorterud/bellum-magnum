@@ -1959,6 +1959,11 @@ b.behind, span.behind { color: #e0907e; }
 .hold-lines i { width: 16px; height: 4px; background: #dff1f255; }
 .hold-lines i.now { background: #8fd0ea; }
 .hold-lines i.lost { background: #b0503e; }
+.orders-won small { display: flex; gap: 3px; margin-top: 4px; }
+.orders-won i { width: 16px; height: 4px; background: #dff1f255; }
+.orders-won i.now { background: #ede5c8; }
+.orders-won i.blue { background: #64bdd6; }
+.orders-won i.red { background: #e38e77; }
 
 /* The player's section (src/app/section-view.ts). */
 .section-roster { margin-bottom: 8px; }

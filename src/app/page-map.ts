@@ -11,6 +11,7 @@ import { supportsHold, holdMap } from "../hold-line";
 import { mapTraits } from "../map-traits";
 import { supportsMission, loadMission, missionOf, missionMap } from "../missions/scripts";
 import { withLayoutPatch } from "../map-layout-patch";
+import { ordersMap, supportsOrders } from "../orders";
 import { dominationMap } from "../offensive";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
@@ -45,24 +46,30 @@ const holdMode =
   params.get("mode") === "hold" && (supportsHold(chosenMap) || (!coopMode && params.has("renderReview") && !!chosenMap.offensive));
 const missionMode = (params.get("mode") === "mission" || !!mapTraits(chosenMap).missionOnly) && supportsMission(chosenMap);
 if (missionMode) await loadMission(missionOf(chosenMap)!);
+// One match whose objective changes as it goes (src/orders.ts).
+const ordersMode = params.get("mode") === "orders" && supportsOrders(chosenMap);
 const laidOut = ctfMode
   ? ctfMap(chosenMap)
   : missionMode
     ? missionMap(chosenMap)
     : holdMode
       ? holdMap(withLayoutPatch(chosenMap))
-      : params.get("mode") === "domination"
-        ? dominationMap(chosenMap)
-        : chosenMap;
+      : ordersMode
+        ? ordersMap(dominationMap(chosenMap))
+        : params.get("mode") === "domination"
+          ? dominationMap(chosenMap)
+          : chosenMap;
 export const pageCoopMode: CoopMode = ctfMode
   ? "ctf"
   : holdMode
     ? "hold"
     : missionMode
       ? "mission"
-      : laidOut !== chosenMap
-        ? "domination"
-        : "map";
+      : ordersMode
+        ? "orders"
+        : laidOut !== chosenMap
+          ? "domination"
+          : "map";
 // With the battlefield's committed layout patch on top (src/map-layout-patch.ts),
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
@@ -93,9 +100,11 @@ export const gameMode: GameMode = ctfMode
     ? "hold"
     : missionMode
       ? "mission"
-      : map.offensive
-        ? "offensive"
-        : "domination";
+      : ordersMode
+        ? "orders"
+        : map.offensive
+          ? "offensive"
+          : "domination";
 export const trainingPack = mapTraits(map).practice ? await import("../training-pack") : undefined;
 export const training = trainingPack && new trainingPack.TrainingSession();
 training?.startBasic();
