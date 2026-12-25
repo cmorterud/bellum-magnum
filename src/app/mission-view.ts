@@ -213,6 +213,8 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       fled: { text: "THEY ARE RUNNING", good: true },
       aceHurt: { text: "THE TRIPLANE IS HIT · HE WILL BE BACK", good: true },
       winch: { text: "WINCH SMASHED · THAT BALLOON STAYS UP", good: true },
+      gunWagon: { text: "THE TRAIN'S GUNS ARE GONE · BOMB THE WAGONS", good: true },
+      trainAway: { text: "THE TRAIN GOT AWAY · ONE MORE IS COMING", good: false },
       back: { text: n ? `NEW PLANE · ${n} LEFT` : "NEW PLANE · YOUR LAST ONE", good: false },
     };
     return lines[e.news];
