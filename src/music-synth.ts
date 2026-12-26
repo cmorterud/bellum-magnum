@@ -1,6 +1,6 @@
 // The band and the strings of the battle's score (src/music-score.ts), built
 // from numbers like the guns in src/gun-synth.ts: a low string section, upper
-// strings, a solo cello, horns, cornets, Highland pipes, fifes, a zurna,
+// strings, horns, cornets, Highland pipes, fifes, a zurna,
 // kettledrums, side drum and bass drum. Each instrument is one buffer every
 // three semitones, and the player (src/battle-music.ts) bends the nearest one
 // to the note. Pure Float32Array DSP with no Web Audio, so the sound bank's
@@ -10,7 +10,7 @@ import { biquad, highpass, lowpass, rng, type Rendered } from "./gun-synth";
 const TAU = Math.PI * 2;
 export const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
-export type Pitched = "low" | "strings" | "solo" | "short" | "horn" | "cornet" | "pipes" | "drone" | "fife" | "zurna" | "timpani";
+export type Pitched = "low" | "strings" | "short" | "horn" | "cornet" | "pipes" | "drone" | "fife" | "zurna" | "timpani";
 export type Unpitched = "tap" | "stroke" | "roll" | "bassDrum" | "timpaniRoll" | "cymbal";
 export type Instrument = Pitched | Unpitched;
 
@@ -84,27 +84,6 @@ export const sections: Record<Pitched, Section> = {
       [470, 1.5, 3],
       [1100, 1, 2],
       [3000, 1, -3],
-    ],
-  },
-  solo: {
-    from: 45,
-    to: 72,
-    rate: 24000,
-    seconds: 3.1,
-    players: 1,
-    spread: 0,
-    vibrato: { rate: 5.3, cents: 24, after: 0.35 },
-    attack: 0.11,
-    ragged: 0,
-    dark: (n, f) => bowed(n, f) / Math.pow(n, 0.4),
-    bright: bowed,
-    swell: (t) => 0.6 + 0.4 * Math.sin(Math.min(1, t / 1.0) * (Math.PI / 2)),
-    air: [0.02, 2400],
-    body: [
-      [175, 1.6, 4],
-      [400, 1.6, 4],
-      [900, 1.3, 2],
-      [2400, 1, -2],
     ],
   },
   short: {

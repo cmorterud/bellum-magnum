@@ -9,4 +9,5 @@ export const nightRaidTraits: MapTraits = {
   dressing: ["ypres-ground"],
   mission: "lights-out",
   missionOnly: true,
+  quietStart: true,
 };

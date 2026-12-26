@@ -53,6 +53,8 @@ export interface MapTraits {
   missionOnly?: true;
   /** No water stands in its shell holes. */
   dry?: true;
+  /** Goes in silence: no whistle and no yell as the match starts. */
+  quietStart?: true;
   /** Ridden over on horseback (src/cavalry/). */
   cavalry?: true;
   /** Fought from aeroplanes over the country of src/flight/. */

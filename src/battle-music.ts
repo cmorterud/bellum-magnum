@@ -1,14 +1,13 @@
-// Plays the score (src/music-score.ts) through the battle's own mixer: asks
-// the director (src/music-director.ts) for each bar as it comes, and starts
-// its notes from the sound bank a moment ahead of time on the audio clock.
-// Nothing is a loop, so the band can follow the fight from one bar to the
-// next, and nothing is downloaded: the instruments are rendered in the sound
+// Plays the opening's score (src/music-score.ts) through the battle's own mixer:
+// it swells while you wait for the whistle, goes over with you, and is gone
+// some eight seconds later (Cody, 2026-12-26: music at the start of a match
+// only). Notes start from the sound bank a moment ahead of time on the audio
+// clock. Nothing is downloaded: the instruments are rendered in the sound
 // bank's worker once the battle's guns are done.
 import type { SoundBank } from "./sound-bank";
 import type { FactionId } from "./loadouts";
 import { drumTakes, isPitched, nearest, type Instrument } from "./music-synth";
-import { MusicDirector, directorRules, type BarPlan, type Situation } from "./music-director";
-import { accent, barSeconds, beatSeconds, fieldInstruments, finale, overTheTop, writeBar, type Accent, type Note } from "./music-score";
+import { barSeconds, beatSeconds, fieldInstruments, muster, overTheTop, type Note } from "./music-score";
 
 export const musicMix = {
   /** The whole band under the battle, at the Music slider's top. */
@@ -16,11 +15,12 @@ export const musicMix = {
   hall: 0.42,
   /** Notes start this far ahead of the clock (s), so a slow frame never drops one. */
   ahead: 0.35,
+  /** The wait for the whistle swells over this many seconds. */
+  swell: 12,
   /** Where each player stands, left to right, and how loud he is among the rest. */
   seats: {
     low: [0.25, 0.9],
     strings: [-0.3, 0.62],
-    solo: [0.12, 0.85],
     short: [0.1, 0.8],
     horn: [-0.2, 0.7],
     cornet: [0.2, 0.55],
@@ -51,14 +51,11 @@ const band: Instrument[] = [
   "cornet",
   "timpaniRoll",
   "cymbal",
-  "solo",
 ];
 
-// `call`: part of an accent, which a bigger one on the same beat replaces.
-type Queued = Note & { when: number; call?: boolean };
+type Queued = Note & { when: number };
 
 export class BattleMusic {
-  readonly director = new MusicDirector();
   private mix?: { out: GainNode; dry: GainNode; hall: ConvolverNode };
   private seats = new Map<Instrument, AudioNode>();
   private queue: Queued[] = [];
@@ -69,13 +66,12 @@ export class BattleMusic {
   private level = 0;
   /** When the next bar starts on the audio clock; 0 when the band isn't playing. */
   private bar = 0;
-  private from = 0;
-  private plan: BarPlan = { passage: "silent", strain: 0, bar: 0 };
-  private heardAt = 0;
+  private bars = 0;
   private waiting = 0;
-  private over = false;
+  /** The whistle has gone: what is queued plays out and nothing follows. */
+  private gone = false;
   private taken = 0;
-  stats = { notes: 0, missing: 0, late: 0, bars: {} as Record<string, number>, peak: 0 };
+  stats = { notes: 0, missing: 0, late: 0, bars: 0, peak: 0 };
 
   constructor(
     private context: BaseAudioContext,
@@ -117,10 +113,9 @@ export class BattleMusic {
   /** Stops everything and forgets the battle. */
   reset() {
     this.hush(0.25);
-    this.director.reset();
-    this.wanted = this.over = false;
-    this.waiting = this.heardAt = 0;
-    this.stats = { notes: 0, missing: 0, late: 0, bars: {}, peak: 0 };
+    this.wanted = this.gone = false;
+    this.waiting = this.bars = 0;
+    this.stats = { notes: 0, missing: 0, late: 0, bars: 0, peak: 0 };
   }
   private hush(seconds: number) {
     const t = this.context.currentTime;
@@ -132,65 +127,33 @@ export class BattleMusic {
       source.stop(t + seconds * 1.5);
     }
   }
-  /** Something happened that quickens the pulse. */
-  stir(amount: number) {
-    if (amount > 0) this.director.stir(amount);
-  }
-  /** A flag won or lost: a call over the top, on the next beat. */
-  accent(kind: Accent) {
-    if (!this.live || this.over || this.plan.passage === "muster") return;
-    const now = this.context.currentTime + 0.03,
-      beat = Math.max(0, Math.ceil((now - this.from) / beatSeconds));
-    this.queue = this.queue.filter((n) => !n.call);
-    this.put(accent(kind, this.plan.strain, this.plan.bar), this.bar ? this.from + beat * beatSeconds : now, true);
-  }
-  /** The battle is over. Its last notes are all set down at once, since nothing calls update() behind the results. */
-  finish(result: "won" | "lost" | "drawn") {
-    if (!this.live || this.over) return;
-    this.hush(0.5);
-    this.over = true;
-    this.put(finale(result, this.faction), this.context.currentTime + 0.35);
-    this.start(Infinity);
-  }
-  /** The battle is over and something else has the last word (a bugle). */
-  stop() {
-    this.hush(1.2);
-    this.over = true;
-  }
-  /** Every frame of the battle. */
-  update(now: Situation) {
+  /** Every frame of the battle, with the seconds left to the whistle (src/music-situation.ts). */
+  update(waiting: number) {
+    if (!this.live) return;
     const t = this.context.currentTime;
-    if (this.heardAt) this.director.cool(Math.max(0, t - this.heardAt));
-    this.heardAt = t;
-    if (!this.live || this.over) return;
-    if (this.waiting > 0 && now.waiting === 0) {
+    if (!this.gone && waiting > 0) {
+      // Starting up, or back from a tab nobody was looking at.
+      if (!this.bar || this.bar < t - 0.2) this.bar = t + 0.05;
+      while (this.bar < t + musicMix.ahead) {
+        this.put(muster(this.bars++, 1 - Math.max(0, waiting - barSeconds / 2) / musicMix.swell), this.bar);
+        this.bar += barSeconds;
+        this.stats.bars++;
+      }
+    } else if (!this.gone && this.waiting > 0) {
       // The whistle: drop the waiting where it stands and come in together.
       this.hush(0.12);
-      this.director.charge();
-      this.put(overTheTop(), t + 0.05);
-      this.bar = t + 0.05;
+      this.gone = true;
+      this.put(overTheTop(this.faction), t + 0.05);
     }
-    this.waiting = now.waiting;
-    // Starting up, or back from a tab nobody was looking at.
-    if (!this.bar || this.bar < t - 0.2) this.bar = t + 0.05;
-    while (this.bar < t + musicMix.ahead) {
-      this.plan = this.director.next(now);
-      const { passage } = this.plan;
-      this.stats.bars[passage] = (this.stats.bars[passage] ?? 0) + 1;
-      this.from = this.bar;
-      this.put(
-        writeBar({ ...this.plan, faction: this.faction, near: 1 - Math.max(0, now.waiting - barSeconds / 2) / directorRules.muster }),
-        this.bar,
-      );
-      this.bar += barSeconds;
-    }
+    // A soldier who joins a battle under way never waited, and hears nothing.
+    this.waiting = waiting;
     this.start(t + musicMix.ahead);
   }
   private get live() {
     return this.level > 0 && !!this.bank && this.wanted;
   }
-  private put(notes: Note[], at: number, call = false) {
-    for (const n of notes) this.queue.push({ ...n, when: at + n.at * beatSeconds, call });
+  private put(notes: Note[], at: number) {
+    for (const n of notes) this.queue.push({ ...n, when: at + n.at * beatSeconds });
   }
   private start(until: number) {
     const later: Queued[] = [];
