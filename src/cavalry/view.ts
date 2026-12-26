@@ -301,7 +301,6 @@ export class ChargeView {
       if (isPlayerPlace(s, i)) continue;
       const fell = fellAt(r, i),
         q = riderAt(s, i, Math.max(0, ride), fell);
-      if (!q) continue;
       const alone = r.fell[i] < 0;
       this.line(q, i, seconds, alone, m, own, add);
       if (q.down === undefined && q.speed > 3)
@@ -388,7 +387,7 @@ export class ChargeView {
     const legs = this.step(`line ${i}`, q.speed, q.run, q.own, seconds),
       gallop = legs.clip === "gallop",
       // Swords come out as the canter becomes a gallop, one after another.
-      drawn = m.stage !== "muster" && q.speed > 8.2 - q.own;
+      drawn = m.stage !== "muster" && (q.through || q.speed > 8.2 - q.own);
     add({
       ...plain,
       x,

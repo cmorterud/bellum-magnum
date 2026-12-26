@@ -76,6 +76,9 @@ export const horseRules = {
   ditch: 0.75,
   // What he keeps of his speed when he has to scramble over one he was not put at.
   scramble: 0.5,
+  // Over a ditch that runs on before him he turns for the nearest bank, no further off than this, and as fast as this at least.
+  bank: 7,
+  climbs: 3.4,
   // The highest thing he steps over, and half his width.
   step: 0.35,
   // The highest wall he jumps.
@@ -100,6 +103,33 @@ export function rideGround(x: number, z: number, map: MapDefinition) {
   const lie = plainHeight(x, z, map),
     ground = groundHeight(x, z, map);
   return ground < lie - H.ditch ? { y: lie, ditch: true } : { y: ground, ditch: false };
+}
+
+/**
+ * Which way out of the ditch he is over: the nearest bank he can stand on, sooner one before him than
+ * one behind. Undefined where there is none.
+ */
+export function wayOut(map: MapDefinition, p: { x: number; z: number }, yaw: number) {
+  let best: number | undefined,
+    least = Number.POSITIVE_INFINITY;
+  for (let k = 0; k < 16; k++) {
+    const off = wrapAngle((k * Math.PI) / 8),
+      fx = Math.sin(yaw + off),
+      fz = -Math.cos(yaw + off);
+    for (let far = 0.5; far <= H.bank; far += 0.5) {
+      const cost = far + Math.abs(off) * 1.2;
+      if (cost >= least) break;
+      const x = p.x + fx * far,
+        z = p.z + fz * far,
+        ground = rideGround(x, z, map);
+      if (ground.ditch) continue;
+      if (blocked(map, x, z, ground.y)) break;
+      least = cost;
+      best = wrapAngle(yaw + off);
+      break;
+    }
+  }
+  return best;
 }
 
 const solid = (b: Box) => b.kind !== "wire" && b.h > 0;
@@ -169,6 +199,12 @@ export function rideStep(o: Going, p: Rider, c: Command) {
       off = wrapAngle((rail ? onRails(rail, p, c) : c.yaw) - h.yaw);
     h.yaw = wrapAngle(h.yaw + clamp(off * Math.min(1, 5 * dt), -rate, rate));
   }
+  // Down in a ditch, or as good as: he makes for the bank, whatever his rider would have.
+  else if (h.speed < paces[3] && rideGround(p.x, p.z, o.map).ditch) {
+    const out = wayOut(o.map, p, h.yaw),
+      most = H.turn.slow * 2 * dt;
+    if (out !== undefined) h.yaw = wrapAngle(h.yaw + clamp(wrapAngle(out - h.yaw), -most, most));
+  }
   const spurred = c.sprint && h.ask === paces.length - 1 && h.wind > 0 && !flying;
   h.wind = clamp(h.wind + (spurred ? -dt / H.spurt : dt / H.rest), 0, 1);
   if (!flying) {
@@ -232,14 +268,14 @@ function go(o: Going, p: Rider, h: Horse, dt: number) {
       // Short of the far side: he gets there on his knees, but he gets there.
       h.air = 0;
       h.climb = 2;
-      h.speed *= H.scramble;
+      h.speed = Math.max(H.climbs, h.speed * H.scramble);
     } else if (y <= now.y) {
       h.air = h.climb = undefined;
       h.landed = o.tick;
     } else h.air = y - now.y;
   } else if (now.ditch) {
     // Nobody put him at it: he hops it as he can.
-    h.speed = Math.max(3.4, h.speed * H.scramble);
+    h.speed = Math.max(H.climbs, h.speed * H.scramble);
     leap(o, h, 2.6);
   } else if (now.y < was.y - 0.2 && h.speed > 6) {
     h.air = was.y - now.y;

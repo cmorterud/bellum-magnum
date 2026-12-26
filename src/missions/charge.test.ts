@@ -41,6 +41,22 @@ describe("the course", () => {
     const at = first.map((r) => r.x);
     expect(Math.max(...at) - Math.min(...at)).toBeLessThan(16);
   });
+  it("keeps the riders who come through about the trenches, sabre in hand, as long as it lasts", () => {
+    const through = secondsTo(beersheba, 0) + 10;
+    for (let i = 0; i < riderCount(beersheba); i += 5) {
+      let was = riderAt(beersheba, i, through);
+      for (let t = through; t < through + 500; t += 0.1) {
+        const q = riderAt(beersheba, i, t);
+        // Clear of the guns and the field walls behind them, which he would ride through.
+        expect(q.x).toBeGreaterThan(0);
+        expect(q.x).toBeLessThan(110);
+        expect(Math.abs(q.z)).toBeLessThan(115);
+        expect(Math.hypot(q.x - was.x, q.z - was.z)).toBeLessThan(1.4);
+        expect(q.through).toBe(true);
+        was = q;
+      }
+    }
+  });
   it("draws the same shells from the same seed, and none of ours once the riders are close", () => {
     const all = shellsBetween(beersheba, 0, 200, 5);
     expect(all).toEqual(shellsBetween(beersheba, 0, 200, 5));

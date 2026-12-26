@@ -7,7 +7,7 @@ import { riderMesh } from "./rider-shape";
 import { riderFrom } from "./skin-builder";
 import { beershebaMap } from "../beersheba-map";
 import { batteryRules, gunPlaces, roundAt } from "./battery";
-import { horseRules, horseTouches, jumpAhead, leapShare, newHorse, paces, rideStep, type Horse } from "./horse";
+import { horseRules, horseTouches, jumpAhead, leapShare, newHorse, paces, rideGround, rideStep, type Horse } from "./horse";
 import { place } from "./rigid";
 import { beersheba } from "./setting";
 
@@ -155,4 +155,25 @@ test("the guns stand behind the last line, each on its own beat", () => {
   expect(new Set(places.map((p) => p.phase)).size).toBe(batteryRules.guns);
   expect(roundAt(1, 0)).toBeUndefined();
   expect(roundAt(1, 2.2 + batteryRules.every * 3)).toMatchObject({ n: 3 });
+});
+
+test("no way into a trench is one he cannot come out of, whichever way he is ridden", () => {
+  const map = beershebaMap;
+  for (const trench of beersheba.trenches)
+    for (const piece of trench.pieces)
+      for (let k = 0; k < 8; k++)
+        for (const ask of [1, 2, 4]) {
+          const yaw = (k * Math.PI) / 4,
+            horse = { ...newHorse(yaw), ask, speed: paces[ask] },
+            p = { x: piece.x, y: 1, z: (piece.from + piece.to) / 2, vx: 0, vz: 0, yaw, pitch: 0, horse };
+          let over = 0,
+            most = 0;
+          // His rider looks along the trench all the while.
+          for (let t = 1; t <= 240; t++) {
+            rideStep({ tick: t, map }, p, { ...idle(), yaw });
+            over = rideGround(p.x, p.z, map).ditch ? over + 1 : 0;
+            most = Math.max(most, over);
+          }
+          expect(most, `${piece.x},${piece.from} heading ${k} at ${ask}`).toBeLessThan(75);
+        }
 });

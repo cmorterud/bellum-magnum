@@ -9,7 +9,7 @@ export const riderStride = 16;
 // 0-3   where he stands, and which way he faces
 // 4-7   nose up, leaning, size, a number of his own from 0 to 1
 // 8-11  his row in the table, the row he comes from, how far he has come, the rider's row
-// 12-15 the coat (0-3), his side (1 the player's, and 2 more for the player's own eyes: no head or body), how hard he is blown about, seconds
+// 12-15 the coat (0-3), his side (1 the player's, and 2 more for the player's own eyes: no head), how hard he is blown about, seconds
 
 export const riderInstancingVS = `
 attribute vec4 rider_a;
@@ -28,6 +28,7 @@ mat4 getModelMatrix() {
 export const riderTransformVS = `
 attribute vec4 rider_skin;
 uniform highp sampler2D riderPoses;
+const float ownCollar = 2.1;
 varying vec4 vRider;
 mat3 riderFrame;
 mat4 riderBone(float bone, float row) {
@@ -54,11 +55,16 @@ vec4 riderPosition(vec3 rest, mat4 model) {
   p.z += blow * 0.05 * (1.0 + sin(t * 17.0 + rest.y * 7.0));
   p.y += blow * 0.035 * sin(t * 15.0 + rest.z * 11.0 + rest.x * 6.0);
   mat4 all = model * bones;
-  // Chest, face and cape: he does not see his own.
-  if (rider_d.y > 1.5 && rider_skin.x > ${riderFrom}.5 && rider_skin.x < ${riderFrom}.0 + 4.5) all = mat4(0.0);
+  // His own eyes see his chest and shoulders below them, set back a little as his eyes are before his neck, but no head and no stump of a neck.
+  vec4 back = vec4(0.0);
+  if (rider_d.y > 1.5 && rider_skin.x > ${riderFrom}.5) {
+    if (rider_skin.x > ${riderFrom}.0 + 1.5 && rider_skin.x < ${riderFrom}.0 + 2.5) all = mat4(0.0);
+    else back = model * vec4(0.0, 0.0, 0.2 * smoothstep(1.55, 2.1, rest.y), 0.0);
+    p.y = min(p.y, ownCollar + 0.12 * (p.y - ownCollar));
+  }
   riderFrame = mat3(all);
   vRider = vec4(rider_d.x, mod(rider_d.y, 2.0), rider_b.w, rest.y);
-  return all * vec4(p, 1.0);
+  return all * vec4(p, 1.0) + back;
 }
 vec4 evalWorldPosition(vec3 vertexPosition, mat4 modelMatrix) {
   return riderPosition(vertexPosition, modelMatrix);
