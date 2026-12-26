@@ -1,14 +1,13 @@
 {
  "map": "trenches",
- "commit": "86436bb",
- "rendered": "2026-12-23",
+ "commit": "b33d0fa",
+ "rendered": "2026-12-26",
  "images": [
   {
    "file": "trenches.jpg",
-   "ground": "venxqe",
+   "ground": "bqih04",
    "modes": [
     "default",
-    "hold",
     "domination",
     "ctf"
    ],
