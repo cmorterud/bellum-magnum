@@ -26,6 +26,7 @@ import {
   plainHeight,
   rideGround,
   rideStep,
+  wayOut,
   type Horse,
   type Rail,
 } from "../cavalry/horse";
@@ -56,6 +57,9 @@ export const chargeRules = {
   wide: { recruit: 0.024, regular: 0.018, veteran: 0.014 },
   // The share of the other riders who go down before the first trench.
   falls: { recruit: 0.24, regular: 0.32, veteran: 0.4 },
+  // Past the first trench: the share of them that falls each second under all the guns, and how often
+  // one who jumps over a man cuts him down.
+  fight: { falls: 0.0035, cuts: 0.12 },
   // Our own shells are mainly for effect (Cody, 2026-12-24): they keep heads down this far off, for so
   // many ticks, and kill this near. They don't harm the trench, and leave it full of men.
   shell: { kills: 3.2, stuns: 15, ticks: 80, horse: 9 },
@@ -207,7 +211,7 @@ function shootAtRiders(g: Game, m: MissionState, s: ChargeSetting, p: Soldier, r
       const i = Math.floor(pick(3 + k) * r.fell.length);
       if (r.fell[i] !== 0 || seconds < 0) continue;
       const q = riderAt(s, i, seconds);
-      if (!q || flat(q, p) > R.range) continue;
+      if (flat(q, p) > R.range) continue;
       at = { x: q.x, y: plainHeight(q.x, q.z, g.map) + 1.6 + q.up, z: q.z };
       way = { x: Math.sin(q.yaw) * q.speed, z: -Math.cos(q.yaw) * q.speed };
     }
@@ -250,7 +254,7 @@ function shellFalls(g: Game, m: MissionState, s: ChargeSetting, f: ShellFall) {
       const under = r.fell.findIndex((fell, i) => {
         if (fell !== 0 || isPlayerPlace(s, i)) return false;
         const q = riderAt(s, i, seconds);
-        return !!q && flat(q, at) < 5;
+        return flat(q, at) < 5;
       });
       if (under >= 0) r.fell[under] = g.tick;
     }
@@ -280,7 +284,7 @@ function lines(g: Game, m: MissionState, s: ChargeSetting, seconds: number) {
       gone = R.range / 11.6;
     if (g.random() < (whole * (0.35 + 1.3 * share)) / gone / 30) {
       const i = Math.floor(g.random() * r.fell.length);
-      if (r.fell[i] === 0 && !isPlayerPlace(s, i) && riderAt(s, i, seconds)) r.fell[i] = g.tick;
+      if (r.fell[i] === 0 && !isPlayerPlace(s, i)) r.fell[i] = g.tick;
     }
   }
   if (toGo > 12 + s.lines.ahead) return;
@@ -288,7 +292,6 @@ function lines(g: Game, m: MissionState, s: ChargeSetting, seconds: number) {
     if (r.fell[i] !== 0 || isPlayerPlace(s, i)) continue;
     const now = riderAt(s, i, seconds),
       was = riderAt(s, i, seconds - 1 / 30);
-    if (!now || !was) continue;
     // In the middle of the leap: whoever is under him may be ridden down.
     if ((now.leap ?? 0) >= 0.5 && (was.leap ?? 0) < 0.5 && g.random() < 0.45) {
       const under = enemies(g).find((p) => p.hp > 0 && p.mountedGun === undefined && flat(p, now) < 2.4);
@@ -304,6 +307,24 @@ function lines(g: Game, m: MissionState, s: ChargeSetting, seconds: number) {
       placeAt(g, man, onGround(g, now.x, now.z, now.yaw));
       m.roles[man.id] = { kind: "storm", goal: { x: tx, y: groundHeight(tx, now.z, g.map), z: now.z } };
     }
+  }
+}
+/** Those who came through ride on over the trenches, cutting at whoever is in them, and now and then one is brought down. */
+function melee(g: Game, m: MissionState, s: ChargeSetting, seconds: number) {
+  const every = 3;
+  if (g.tick % every) return;
+  const r = m.ride!,
+    falls = (R.fight.falls * firing(g, m) * every) / 30;
+  for (let i = 0; i < r.fell.length; i++) {
+    if (r.fell[i] !== 0 || isPlayerPlace(s, i)) continue;
+    if (g.random() < falls) {
+      r.fell[i] = g.tick;
+      continue;
+    }
+    const now = riderAt(s, i, seconds);
+    if ((now.leap ?? 0) < 0.5 || (riderAt(s, i, seconds - every / 30).leap ?? 0) >= 0.5 || g.random() > R.fight.cuts) continue;
+    const under = enemies(g).find((p) => p.hp > 0 && p.mountedGun === undefined && flat(p, now) < 2.4);
+    if (under) g.damage(under, 300, -1, "blue", { kind: "melee", weapon: "Sabre", from: { x: now.x + 3, y: under.y + 1, z: now.z } });
   }
 }
 /** Our men on foot go for whatever is left to take. */
@@ -387,6 +408,12 @@ function looseHorses(g: Game, m: MissionState) {
       const side = h.x > mate.x ? 1.5 : 0,
         to = Math.atan2(mate.x - h.x, -(mate.z + side - h.z));
       h.yaw = wrapAngle(h.yaw + Math.max(-0.09, Math.min(0.09, wrapAngle(to - h.yaw))));
+    }
+    // Left over a trench he climbs out of it before he stands.
+    if (h.speed < horseRules.climbs && rideGround(h.x, h.z, g.map).ditch) {
+      want = Math.max(want, horseRules.climbs);
+      const out = wayOut(g.map, h, h.yaw);
+      if (out !== undefined) h.yaw = wrapAngle(h.yaw + Math.max(-0.18, Math.min(0.18, wrapAngle(out - h.yaw))));
     }
     h.speed += Math.max(-0.35, Math.min(0.2, want - h.speed));
     if (h.speed > 0.05) {
@@ -704,6 +731,7 @@ export function chargeScript(s: ChargeSetting): MissionScript {
       if (r.from !== undefined) {
         for (const f of shellsBetween(s, seconds - 1 / 30, seconds, r.seed)) shellFalls(g, m, s, f);
         if (seconds < secondsTo(s, -60) + 12) lines(g, m, s, seconds);
+        else if (!m.result) melee(g, m, s, seconds);
       }
       for (const p of players(g)) {
         const h = p.horse;
@@ -775,7 +803,13 @@ export function chargeScript(s: ChargeSetting): MissionScript {
       p.triggerPressed = p.triggerHeld = false;
       p.crouched = p.prone = false;
       if (m.result) c.x = c.z = 0;
-      if (pressed && !p.horse.tied && !p.horse.rail && p.horse.speed < 6 && p.horse.air === undefined) {
+      if (
+        pressed &&
+        !p.horse.tied &&
+        !p.horse.rail &&
+        p.horse.speed < 6 &&
+        (p.horse.air === undefined || rideGround(p.x, p.z, g.map).ditch)
+      ) {
         getOff(g, m, p);
         return true;
       }

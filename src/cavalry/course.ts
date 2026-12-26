@@ -1,7 +1,7 @@
 // The riders nobody steers: where each of them is, worked out from the clock
 // alone, so a hundred horses cost the co-op room nothing to send. The room says
 // only which of them have fallen, and when. The shells are timed the same way.
-import { clamp } from "../engine/vec";
+import { clamp, wrapAngle } from "../engine/vec";
 import { horseRules, paces } from "./horse";
 import { trenchAt, type ChargeSetting } from "./setting";
 
@@ -10,10 +10,20 @@ const hash = (n: number) => {
   return s - Math.floor(s);
 };
 export const courseRules = {
-  // Past the first trench the riders wheel away to either side, on this curve and as far round as this.
+  // Past the first trench the riders stay and fight: round and round over both trenches, each half of
+  // the field wheeling outward. So far on to the west, a half turn this wide, back past the first
+  // trench by so much, and round again. All of one size, so that a line stays a line.
   wheelAt: 6,
-  wheel: 40,
-  round: 1.3,
+  on: 24,
+  back: 14,
+  wheel: 24,
+  // They ease from a gallop to this share of it, over about so many metres.
+  eased: 0.68,
+  easing: 45,
+  // Each line goes this much faster than the one before, to be spread round the field in a while, and in
+  // a lane of its own, so that nobody rides through another.
+  apart: 0.08,
+  lane: 1.13,
   // How much of a length each horse gains and loses on the others at a gallop.
   stray: 2.6,
   // A jump begins and ends this far from the middle of the trench, and rises this high.
@@ -23,8 +33,6 @@ export const courseRules = {
   slide: 0.55,
   // Shells land this near a trench, or a gun, or anywhere behind.
   wide: 9,
-  // Riders are gone once they are this far round.
-  gone: 330,
 };
 const C = courseRules;
 
@@ -64,6 +72,25 @@ const along = (table: Float32Array, seconds: number) => {
     i = Math.floor(at);
   return table[i] + (table[i + 1] - table[i]) * (at - i);
 };
+/** Metres covered, on past the end of the table. */
+const covered = (ride: Ride, seconds: number) => {
+  const end = (ride.metres.length - 1.001) * step;
+  return along(ride.metres, seconds) + Math.max(0, seconds - end) * ride.speed[ride.speed.length - 1];
+};
+/** How far round the fight a rider is who has come `over` metres past the first trench, from there: metres west and outward, and his turn. */
+function lap(over: number, wheel: number) {
+  const { on, back } = C,
+    half = Math.PI * wheel;
+  let d = over % (2 * (on + back + half));
+  if (d < on) return { west: d, out: 0, turn: 0 };
+  d -= on;
+  if (d < half) return { west: on + wheel * Math.sin(d / wheel), out: wheel * (1 - Math.cos(d / wheel)), turn: d / wheel };
+  d -= half;
+  if (d < on + back) return { west: on - d, out: 2 * wheel, turn: Math.PI };
+  d -= on + back;
+  if (d < half) return { west: -back - wheel * Math.sin(d / wheel), out: wheel * (1 + Math.cos(d / wheel)), turn: Math.PI + d / wheel };
+  return { west: d - half - back, out: 0, turn: 2 * Math.PI };
+}
 /** Where the players' line is, and how fast it goes. */
 export const lineAt = (s: ChargeSetting, seconds: number) => s.start - along(rideOf(s).metres, seconds);
 export const lineSpeed = (s: ChargeSetting, seconds: number) => (seconds <= 0 ? 0 : along(rideOf(s).speed, seconds));
@@ -105,6 +132,8 @@ export interface CourseRider {
   speed: number;
   /** Metres covered, for his horse's legs. */
   run: number;
+  /** Through the first trench, and fighting. */
+  through?: true;
   /** How far into a jump, 0 to 1, and how high. */
   leap?: number;
   up: number;
@@ -112,8 +141,8 @@ export interface CourseRider {
   down?: number;
   own: number;
 }
-/** Where rider `i` is, `seconds` after the whistle; `fell` is when he went down. Undefined once he has ridden out of sight. */
-export function riderAt(s: ChargeSetting, i: number, seconds: number, fell?: number): CourseRider | undefined {
+/** Where rider `i` is, `seconds` after the whistle; `fell` is when he went down. */
+export function riderAt(s: ChargeSetting, i: number, seconds: number, fell?: number): CourseRider {
   const at = fell !== undefined ? Math.min(seconds, fell) : seconds,
     { men } = s.lines,
     line = Math.floor(i / men),
@@ -123,30 +152,37 @@ export function riderAt(s: ChargeSetting, i: number, seconds: number, fell?: num
     // The lines behind set off a breath later.
     late = line * 1.1 + own * 0.5,
     t = Math.max(0, at - late),
-    pace = along(ride.speed, t),
-    loose = clamp(pace / paces[4], 0, 1),
+    gallop = along(ride.speed, t),
+    loose = clamp(gallop / paces[4], 0, 1),
     stray = C.stray * loose * Math.sin(t * (0.17 + 0.12 * own) + own * 40),
-    run = along(ride.metres, t) + stray;
-  let x = s.start + lineBack(s, line) + (hash(i * 5.3) - 0.5) * 1.6 - run,
+    far = covered(ride, t) + stray;
+  let pace = gallop,
+    run = far,
+    x = s.start + lineBack(s, line) + (hash(i * 5.3) - 0.5) * 1.6 - far,
     z = z0 + 0.9 * loose * Math.sin(t * 0.23 + own * 17),
     yaw = -Math.PI / 2;
   const first = trenchAt(s.trenches[0], clamp(z0, -s.half + 0.5, s.half - 0.5))!,
     over = first - C.wheelAt - x;
   if (over > 0) {
-    const side = z0 < 0 ? -1 : 1,
-      reach = C.wheel * (0.85 + 0.5 * own),
-      turn = Math.min(C.round, over / reach),
-      rest = over - turn * reach;
-    x = first - C.wheelAt - (reach * Math.sin(turn) + rest * Math.cos(turn));
-    z += side * (reach * (1 - Math.cos(turn)) + rest * Math.sin(turn));
-    yaw = -Math.PI / 2 - side * turn;
-    if (over > C.gone) return undefined;
+    const share = Math.exp(-over / C.easing),
+      lane = line - (s.lines.count - 1) / 2,
+      eased = C.eased + lane * C.apart,
+      gone = eased * over + (1 - eased) * C.easing * (1 - share),
+      side = z0 < 0 ? -1 : 1,
+      at = lap(gone, C.wheel - lane * C.lane);
+    run += gone - over;
+    pace *= eased + (1 - eased) * share;
+    x = first - C.wheelAt - at.west;
+    z += side * (at.out + lane * C.lane * (1 - share));
+    yaw = wrapAngle(-Math.PI / 2 - side * at.turn);
   }
   const out: CourseRider = { x, z, yaw, speed: t > 0 ? pace : 0, run, up: 0, own };
+  if (over > 0) out.through = true;
   for (const trench of s.trenches) {
     const tx = trenchAt(trench, z);
     if (tx === undefined) continue;
-    const share = (tx + C.leap - x) / (C.leap * 2);
+    const west = (tx + C.leap - x) / (C.leap * 2),
+      share = Math.sin(yaw) < 0 ? west : 1 - west;
     if (share > 0 && share < 1) {
       out.leap = share;
       out.up = C.height * 4 * share * (1 - share);

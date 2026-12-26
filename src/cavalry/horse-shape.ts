@@ -355,6 +355,35 @@ function hair(b: SkinBuilder, detail: Detail) {
   };
   const bones = (t: number) => (t < 0.12 ? horse("neck", "head", 0.4) : t > 0.85 ? horse("neck", "body", 0.6) : horse("neck"));
   if (near) {
+    // The roots stand up along the crest, thick enough to be seen from the saddle, where the locks are edge-on.
+    b.limb(
+      [0, 0.12, 0.3, 0.5, 0.7, 0.88, 1].map((t) => {
+        const [y, z] = on(t);
+        return { at: [0.004, y + 0.004, z] as P3, r: 0.018 * Math.sin(Math.PI * (0.14 + 0.76 * t)) + 0.012, bones: bones(t) };
+      }),
+      8,
+      mane(1.3),
+      2,
+    );
+    // And hair under the locks on the side the mane falls, so that no neck shows between them: a streak at a time.
+    const falls = 34;
+    for (let k = 0; k < falls; k++) {
+      const edge = (t: number, d: number, j: number) => {
+        const [y, z] = on(Math.min(1, t)),
+          drop = (0.15 + 0.09 * own(j + 90)) * d;
+        return [0.01 + 0.068 * Math.sin(d * 1.5), y + 0.024 - drop, z + 0.03 * d] as P3;
+      };
+      b.strip(
+        [0, 0.35, 0.7, 1].map((d) => ({
+          a: edge(k / falls, d, k),
+          b: edge((k + 1) / falls, d, k + 1),
+          n: [0.45 + 0.5 * d, 0.75 - 0.55 * d, 0.5 * (own(k + 70) - 0.5)] as P3,
+          bones: bones((k + 0.5) / falls),
+          blow: 0.8 * d ** 1.4,
+        })),
+        mane(0.8 + 1.1 * own(k + 40)),
+      );
+    }
     const locks = 46;
     for (let k = 0; k < locks; k++) {
       const t = k / (locks - 1),
@@ -367,13 +396,13 @@ function hair(b: SkinBuilder, detail: Detail) {
         off = layer === 2 ? -0.35 : 1;
       b.strip(
         [0, 0.2, 0.45, 0.72, 1].map((d) => {
-          const out = off * (0.018 + 0.092 * Math.sin(d * 1.75) + 0.012 * layer),
+          const out = off * (0.016 + 0.066 * Math.sin(d * 1.6) + 0.007 * layer),
             drop = long * (layer === 2 ? 0.45 : 1) * d ** 1.15,
-            wide = 0.026 * (1 - 0.8 * d ** 2),
+            wide = 0.03 * (1 - 0.7 * d ** 3),
             zz = z + drift * 0.09 * d + 0.03 * d;
           return {
-            a: [out, y + 0.022 - drop - 0.004, zz - wide] as P3,
-            b: [out + 0.006, y + 0.022 - drop + 0.004, zz + wide] as P3,
+            a: [out - off * 0.004, y + 0.022 - drop - 0.004, zz - wide] as P3,
+            b: [out + off * 0.016 * (1 - d), y + 0.022 - drop + 0.004, zz + wide] as P3,
             n: [off * (0.45 + 0.5 * d), 0.75 - 0.55 * d, 0.2 * drift] as P3,
             bones: bones(t),
             blow: 1.15 * d ** 1.4,
