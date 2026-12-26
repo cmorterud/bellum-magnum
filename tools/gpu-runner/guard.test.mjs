@@ -28,10 +28,10 @@ test("nothing starts until every setup value is in the gpu environment", () => {
   assert.match(result.reason, /GPU_APP_KEY/);
 });
 
-test("the nightly run, manual runs and published releases start a VM", () => {
+test("scheduled and manual runs start a VM, a release does not", () => {
   assert.equal(check("schedule").allowed, true);
   assert.equal(check("workflow_dispatch").allowed, true);
-  assert.equal(check("release").allowed, true);
+  assert.equal(check("release").allowed, false);
 });
 
 test("a same-repository pull request starts a VM when the label is added or it gets new commits", () => {

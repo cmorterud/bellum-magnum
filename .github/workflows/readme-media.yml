@@ -1,29 +1,36 @@
 name: README media
 
-# Re-renders the README's GIFs (tools/readme-set-pieces.mjs), the map
-# picker's card pictures (tools/map-previews.mjs) and the map guide's
-# top-down pictures and bot heatmaps (tools/map-overheads.mjs,
-# tools/map-guide-heat.mjs) from a fresh production build and opens a pull
-# request with any that changed.
-# Run it by hand from the Actions tab (optionally naming set pieces), and it
-# runs on its own when a release is published.
-# The set pieces film on the GPU runner (a throwaway Azure T4 VM,
+# Keeps the pictures and films of the game current, on the website and in the
+# README: the map cards and loading screens (tools/map-previews.mjs), the map
+# guide's top-down pictures and bot heatmaps (tools/map-overheads.mjs,
+# tools/map-guide-heat.mjs), and the clips and GIFs
+# (tools/readme-set-pieces.mjs). It films only what no longer shows the game
+# as it is (tools/media-stamps.mjs), from a fresh production build, and
+# publishes it by itself once it passes the checks:
+#   - every four hours, the cards and loading screens of maps that changed
+#   - every night, the clips and every picture too, if the game's look changed
+#   - on Sunday nights, the README's GIFs as well (35 MB a set, kept in git)
+#   - by hand from the Actions tab: what is out of date, named ones, or all
+# The clips film on the GPU runner (a throwaway Azure T4 VM,
 # tools/gpu-runner/README.md) when it is set up and free, all on one VM; if
 # it isn't, or anything there fails, they film on free hosted runners with
-# SwiftShader as before.
+# SwiftShader.
 on:
+  schedule:
+    - cron: "37 3,11,15,19,23 * * *"
+    # 2:37 at night in Detroit. The Sunday one is named in "plan" below.
+    - cron: "37 7 * * 1-6"
+    - cron: "37 7 * * 0"
   workflow_dispatch:
     inputs:
-      pieces:
-        description: Set pieces to render, separated by spaces (empty for all)
+      names:
+        description: Set pieces and map pictures to film, separated by spaces (empty for whatever is out of date)
         type: string
         default: ''
-      previews:
-        description: Also re-render the map picker's card pictures and the map guide's pictures and heatmaps
+      everything:
+        description: Film everything, out of date or not
         type: boolean
-        default: true
-  release:
-    types: [published]
+        default: false
 
 permissions:
   contents: read
@@ -36,12 +43,21 @@ env:
   PAGES_BASE_PATH: /
 
 jobs:
-  build:
+  plan:
+    name: What is out of date?
+    # The repository's numeric id, so a fork's schedule films nothing.
+    if: github.repository_id == 1442270370
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      pieces: ${{ steps.pieces.outputs.pieces }}
-      maps: ${{ steps.pieces.outputs.maps }}
+      pieces: ${{ steps.choose.outputs.pieces }}
+      pictures: ${{ steps.choose.outputs.pictures }}
+      heat: ${{ steps.choose.outputs.heat }}
+      readme: ${{ steps.choose.outputs.readme }}
+      film: ${{ steps.quiet.outputs.quiet }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,24 +66,68 @@ jobs:
         with:
           node-version: "26"
           cache: npm
-      - name: Choose set pieces
-        id: pieces
+      - run: npm ci
+      - name: Choose what to film
+        id: choose
         env:
-          REQUESTED: ${{ inputs.pieces }}
+          NAMES: ${{ inputs.names }}
+          EVERYTHING: ${{ inputs.everything }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
-          node --input-type=module -e '
-            // Stills for the link preview (social: true) are filmed by hand: see tools/brand-images.mjs.
-            const setPieces=(await import("./tools/readme-set-pieces.mjs")).setPieces.filter(p=>!p.social);
-            const asked=(process.env.REQUESTED??"").split(/\s+/).filter(Boolean);
-            const unknown=asked.filter(n=>!setPieces.some(p=>p.name===n));
-            if(unknown.length)throw Error("Unknown set piece: "+unknown.join(", "));
-            const names=asked.length?asked:setPieces.map(p=>p.name);
-            console.log("pieces="+JSON.stringify(names));
-          ' >> "$GITHUB_OUTPUT"
-          node --input-type=module -e '
-            const {previewShots}=await import("./tools/map-preview-shots.mjs");
-            console.log("maps="+JSON.stringify(Object.keys(previewShots)));
-          ' >> "$GITHUB_OUTPUT"
+          readme=--readme
+          case "$SCHEDULE" in
+            "") if [ "$EVERYTHING" = true ] || [ -n "$NAMES" ]; then what=(all); else what=(stale --look --readme); fi ;;
+            "37 7 * * 0") what=(stale --look --readme) ;;
+            "37 7 * * 1-6") what=(stale --look); readme="" ;;
+            *) what=(stale); readme="" ;;
+          esac
+          plan=$(node tools/media-stamps.mjs "${what[@]}")
+          if [ -n "$NAMES" ]; then
+            plan=$(jq -c --arg names "$NAMES" '
+              ($names | [splits("\\s+") | select(. != "")]) as $asked | ($asked - .pictures - .clips) as $unknown |
+              if $unknown != [] then error("Nothing is filmed as " + ($unknown | join(", ")))
+              else {pictures: (.pictures - (.pictures - $asked)), clips: (.clips - (.clips - $asked)), heat: (.heat - (.heat - $asked))} end' <<<"$plan")
+          fi
+          {
+            echo "pieces=$(jq -c .clips <<<"$plan")"
+            echo "pictures=$(jq -c .pictures <<<"$plan")"
+            echo "heat=$(jq -c .heat <<<"$plan")"
+            echo "readme=$readme"
+            echo "any=$(jq '(.pictures + .clips + .heat) != []' <<<"$plan")"
+          } >> "$GITHUB_OUTPUT"
+          jq -r '"Pictures to retake: \(.pictures | join(", ") | if . == "" then "none" else . end)",
+            "Clips to refilm: \(.clips | join(", ") | if . == "" then "none" else . end)",
+            "Bot heatmaps to replay: \(.heat | join(", ") | if . == "" then "none" else . end)"' <<<"$plan" | sed 's/$/  /' | tee -a "$GITHUB_STEP_SUMMARY"
+      # Filming can take 30 machines, and a deploy needs some of the same 20 at a time.
+      - name: Let a deploy finish first
+        id: quiet
+        if: steps.choose.outputs.any == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 45); do
+            busy=0
+            for status in queued in_progress; do
+              busy=$((busy + $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/production.yml/runs?status=$status&per_page=1" --jq .total_count)))
+            done
+            if [ "$busy" = 0 ]; then echo "quiet=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            sleep 60
+          done
+          echo "::notice title=Nothing filmed::Deploys kept running for 45 minutes. The next run films this."
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.film == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
       - run: npm ci
       - run: npm run build -- --base "$PAGES_BASE_PATH"
       - uses: actions/upload-artifact@v7
@@ -81,8 +141,8 @@ jobs:
   # profile and image builds and one VM fills the quota, so when another is
   # running the launch fails and the hosted render below takes over.
   gpu-guard:
-    needs: build
-    if: ${{ vars.GPU_RUNNER != 'off' }}
+    needs: [plan, build]
+    if: ${{ vars.GPU_RUNNER != 'off' && needs.plan.outputs.pieces != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     environment:
@@ -155,7 +215,7 @@ jobs:
         run: bash tools/gpu-runner/launch.sh
 
   gpu-render:
-    needs: [build, gpu-launch]
+    needs: [plan, build, gpu-launch]
     if: ${{ needs.gpu-launch.outputs.ready == 'true' }}
     runs-on: ${{ needs.gpu-launch.outputs.name }}
     timeout-minutes: 60
@@ -171,20 +231,20 @@ jobs:
           path: dist
       - name: Film every set piece on the T4
         env:
-          PIECES: ${{ needs.build.outputs.pieces }}
+          PIECES: ${{ needs.plan.outputs.pieces }}
           CHROME_PATH: /usr/bin/google-chrome
         run: |
           mapfile -t pieces < <(jq -r '.[]' <<<"$PIECES")
           for piece in "${pieces[@]}"; do
             start=$SECONDS
-            node tools/readme-media.mjs "$piece" --gpu --out media --clips media/clips
+            node tools/readme-media.mjs "$piece" --gpu --out filmed/docs/media --clips filmed/public/clips
             echo "$piece took $((SECONDS - start)) s"
           done
       # Only a complete set: a partial one would ship next to the hosted render's copies.
       - uses: actions/upload-artifact@v7
         with:
-          name: readme-media-gpu
-          path: media/
+          name: filmed-gpu
+          path: filmed/
           retention-days: 14
 
   gpu-teardown:
@@ -226,8 +286,8 @@ jobs:
 
   # Free hosted runners with SwiftShader: only when the GPU didn't film them.
   render:
-    needs: [build, gpu-render]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.gpu-render.result != 'success' }}
+    needs: [plan, build, gpu-render]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.plan.outputs.pieces != '[]' && needs.gpu-render.result != 'success' }}
     runs-on: ubuntu-latest
     # SwiftShader takes 5-15 s a frame at 480x270; a piece is 60-120 frames.
     # The landing clips film at 960x540 (clipSize), about twice as slow:
@@ -236,7 +296,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        piece: ${{ fromJSON(needs.build.outputs.pieces) }}
+        piece: ${{ fromJSON(needs.plan.outputs.pieces) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -253,22 +313,22 @@ jobs:
       - name: Film ${{ matrix.piece }}
         env:
           PIECE: ${{ matrix.piece }}
-        run: node tools/readme-media.mjs "$PIECE" --out media --clips media/clips
+        run: node tools/readme-media.mjs "$PIECE" --out filmed/docs/media --clips filmed/public/clips
       - uses: actions/upload-artifact@v7
         with:
-          name: readme-media-${{ matrix.piece }}
-          path: media/
+          name: filmed-${{ matrix.piece }}
+          path: filmed/
           retention-days: 14
 
   previews:
-    needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'release' || inputs.previews) }}
+    needs: [plan, build]
+    if: ${{ needs.plan.outputs.pictures != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        map: ${{ fromJSON(needs.build.outputs.maps) }}
+        map: ${{ fromJSON(needs.plan.outputs.pictures) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -283,40 +343,33 @@ jobs:
       - name: Picture ${{ matrix.map }}
         env:
           MAP: ${{ matrix.map }}
-        run: |
-          node tools/map-previews.mjs dist pictures "$MAP"
+        run: node tools/map-previews.mjs dist filmed/public "$MAP"
       # The map guide's top-down picture (none for a night map: the guide
-      # shows its daylight twin's).
+      # shows its daylight twin's, and none for a mission).
       - run: npm ci
       - name: Map guide picture of ${{ matrix.map }}
         env:
           MAP: ${{ matrix.map }}
         run: |
-          mkdir -p overheads
-          node tools/map-overheads.mjs dist overheads "$MAP"
+          mkdir -p filmed/public/map-guide/overheads
+          node tools/map-overheads.mjs dist filmed/public/map-guide/overheads "$MAP"
       - uses: actions/upload-artifact@v7
         with:
-          name: map-preview-${{ matrix.map }}
-          path: pictures/
+          name: filmed-picture-${{ matrix.map }}
+          path: filmed/
           retention-days: 14
-      - uses: actions/upload-artifact@v7
-        with:
-          name: map-overhead-${{ matrix.map }}
-          path: overheads/
-          retention-days: 14
-          if-no-files-found: ignore
 
   # Where bots die, for the map guide: one seeded all-bot match per mode.
   heat:
-    needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'release' || inputs.previews) }}
+    needs: [plan, build]
+    if: ${{ needs.plan.outputs.heat != '[]' }}
     runs-on: ubuntu-latest
     # The Spring Offensive attack takes about ten minutes; the rest are quicker.
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        map: ${{ fromJSON(needs.build.outputs.maps) }}
+        map: ${{ fromJSON(needs.plan.outputs.heat) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -327,85 +380,140 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Bot heat on ${{ matrix.map }}
-        if: ${{ matrix.map != 'training' }}
         env:
           MAP: ${{ matrix.map }}
-        run: node tools/map-guide-heat.mjs "$MAP" --out heat
+        run: |
+          mkdir -p filmed/public/map-guide/heat
+          node tools/map-guide-heat.mjs "$MAP" --out filmed/public/map-guide/heat
       - uses: actions/upload-artifact@v7
         with:
-          name: map-heat-${{ matrix.map }}
-          path: heat/
+          name: filmed-heat-${{ matrix.map }}
+          path: filmed/
           retention-days: 14
-          if-no-files-found: ignore
 
-  pull-request:
-    needs: [build, gpu-render, render, previews, heat]
-    # A piece that runs out of time reports as cancelled, not failed. Ship the
-    # pieces that did render unless the whole run was cancelled.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+  # Looks the new files over, then takes them through the same checks as any
+  # pull request, merges and deploys. GitHub starts no workflow for what this
+  # job's token does (a pull request, a merge to main), except when asked to by
+  # name, so it starts the checks and the deploy itself.
+  publish:
+    name: Check and publish
+    needs: [plan, build, gpu-render, render, previews, heat]
+    # A piece that runs out of time reports as cancelled, not failed. Publish
+    # what did film unless the whole run was cancelled. A run of another branch
+    # leaves its files as artifacts.
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # The checks take about 15 minutes, longer when machines are scarce.
+    timeout-minutes: 120
     permissions:
       contents: write
       pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: repos/${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Install ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
       - uses: actions/download-artifact@v8
         with:
-          pattern: readme-media-*
-          path: rendered
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: map-preview-*
-          path: pictures
+          pattern: filmed-*
+          path: filmed
           merge-multiple: true
-        # Nothing to download when the run skipped the map pictures.
-        continue-on-error: true
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: map-overhead-*
-          path: overheads
-          merge-multiple: true
-        continue-on-error: true
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: map-heat-*
-          path: heat
-          merge-multiple: true
-        continue-on-error: true
-      - name: Commit changed media to a branch and open a pull request
+      - name: Look the new files over and put the good ones in place
+        id: place
         env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RENDER_RESULT: ${{ needs.gpu-render.result == 'success' && 'success' || needs.render.result }}
-          PREVIEWS_RESULT: ${{ needs.previews.result }}
-          HEAT_RESULT: ${{ needs.heat.result }}
+          README: ${{ needs.plan.outputs.readme }}
         run: |
-          find rendered \( -path 'rendered/readme-media-build' -o -path '*/clips' \) -prune -o -type f \( -name '*.gif' -o -name '*.jpg' \) -print -exec cp {} docs/media/ \;
-          # The landing page's clips and posters (src/landing-clips.ts).
-          # Not the built site's: it carries the old clips, which would land on the new.
-          find rendered -path 'rendered/readme-media-build' -prune -o -path '*/clips/*' -type f \( -name '*.mp4' -o -name '*.jpg' \) -print -exec cp {} public/clips/ \;
-          # The map picker's cards and the loading screen's large pictures.
-          if test -d pictures; then mkdir -p public/covers && cp pictures/previews/*.jpg public/previews/ && cp pictures/covers/*.webp public/covers/; fi
-          # The map guide's pictures and heatmaps (src/map-guide-page.ts).
-          if test -d overheads; then mkdir -p public/map-guide/overheads && cp overheads/* public/map-guide/overheads/; fi
-          if test -d heat; then mkdir -p public/map-guide/heat && cp heat/* public/map-guide/heat/; fi
-          if git diff --quiet -- docs/media public/previews public/covers public/clips public/map-guide && test -z "$(git ls-files --others --exclude-standard docs/media public/previews public/covers public/clips public/map-guide)"; then
-            echo "The rendered media match docs/media and public/previews; nothing to commit." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          branch="readme-media/${GITHUB_RUN_ID}"
+          mkdir -p filmed
+          result=$(node tools/media-check.mjs filmed ${README:+--readme})
+          jq -r '.refused[]' <<<"$result" | while read -r fault; do echo "::error title=Not published::$fault"; done
+          jq -r '"Filmed: \(.passed | length). Looks the same as before, left alone: \(.kept | join(", ") | if . == "" then "none" else . end)."' <<<"$result" >> "$GITHUB_STEP_SUMMARY"
+          mapfile -t passed < <(jq -r '.passed[]' <<<"$result")
+          if [ "${#passed[@]}" -gt 0 ]; then node tools/media-stamps.mjs write ${README:+--readme} "${passed[@]}"; fi
+          echo "refused=$(jq '.refused | length' <<<"$result")" >> "$GITHUB_OUTPUT"
+      - name: Open a pull request with what changed
+        id: open
+        run: |
+          media=(docs/media public/previews public/covers public/clips public/map-guide tools/media-stamps.json)
+          git add -- "${media[@]}"
+          if git diff --cached --quiet; then echo "Nothing to publish." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          # One still open is older than this one, and what it held is in here again.
+          gh api "$REPO/pulls?state=open&per_page=100" --jq '.[] | select(.user.login == "github-actions[bot]" and (.head.ref | startswith("readme-media/"))) | "\(.number) \(.head.ref)"' |
+            while read -r number old; do
+              gh api -X PATCH "$REPO/pulls/$number" -f state=closed --silent
+              gh api -X DELETE "$REPO/git/refs/heads/$old" --silent || true
+            done
+          branch="readme-media/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add docs/media public/previews public/covers public/clips public/map-guide
-          git commit -m "Re-render the README GIFs and map pictures" -m "Rendered by $RUN_URL"
+          git commit -q -m "Retake the pictures and films of the game" -m "Filmed by $RUN_URL"
           git push origin "$branch"
-          note=""
-          if [ "$RENDER_RESULT" != "success" ] || [ "$PREVIEWS_RESULT" = "failure" ] || [ "$HEAT_RESULT" = "failure" ]; then note=$'\n\nSome set pieces or map pictures failed to render; see the run.'; fi
-          body="Re-rendered by [the README media workflow]($RUN_URL) from \`${GITHUB_SHA::7}\`.${note}"
-          if ! gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" --title "Re-render the README GIFs and map pictures" --body "$body"; then
-            # Creating pull requests needs Settings > Actions > General >
-            # "Allow GitHub Actions to create and approve pull requests".
-            printf 'Pushed [%s](%s/%s/compare/%s); open the pull request by hand.\n' "$branch" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$branch" >> "$GITHUB_STEP_SUMMARY"
+          # Creating pull requests needs Settings > Actions > General >
+          # "Allow GitHub Actions to create and approve pull requests".
+          number=$(gh api "$REPO/pulls" -f base=main -f head="$branch" -f title="Retake the pictures and films of the game" \
+            -f body="Filmed by [the README media workflow]($RUN_URL) from \`${GITHUB_SHA::7}\`. It merges by itself once the checks pass." --jq .number)
+          { echo "branch=$branch"; echo "number=$number"; echo "head=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+      - name: Run the checks, merge and deploy
+        if: steps.open.outputs.number != ''
+        env:
+          BRANCH: ${{ steps.open.outputs.branch }}
+          NUMBER: ${{ steps.open.outputs.number }}
+          HEAD: ${{ steps.open.outputs.head }}
+        run: |
+          gh api "$REPO/actions/workflows/ci.yml/dispatches" -f ref="$BRANCH"
+          run=""
+          for _ in $(seq 24); do
+            sleep 5
+            run=$(gh api "$REPO/actions/workflows/ci.yml/runs?head_sha=$HEAD&event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].id // empty')
+            [ -n "$run" ] && break
+          done
+          [ -n "$run" ] || { echo "::error::The checks of #$NUMBER never started."; exit 1; }
+          echo "Pull request #$NUMBER, [its checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run)." >> "$GITHUB_STEP_SUMMARY"
+          while true; do
+            # GitHub not answering once is no reason to give up on the checks.
+            answer=$(gh api "$REPO/actions/runs/$run" --jq '"\(.status) \(.conclusion)"' || echo "unknown")
+            [ "${answer% *}" = completed ] && break
+            sleep 30
+          done
+          if [ "$answer" != "completed success" ]; then
+            echo "::error title=Not published::The checks of #$NUMBER ended as ${answer#* }. It stays open; the next run replaces it."
+            exit 1
           fi
+          state=""
+          for _ in $(seq 12); do
+            state=$(gh api "$REPO/pulls/$NUMBER" --jq 'if .mergeable == null then "unknown" else .mergeable end')
+            [ "$state" != unknown ] && break
+            sleep 5
+          done
+          if [ "$state" = false ]; then
+            echo "::notice title=Overtaken::Someone else retook some of these meanwhile. #$NUMBER is closed; the next run films what is still out of date."
+            gh api -X PATCH "$REPO/pulls/$NUMBER" -f state=closed --silent
+            gh api -X DELETE "$REPO/git/refs/heads/$BRANCH" --silent || true
+            exit 0
+          fi
+          gh api -X PUT "$REPO/pulls/$NUMBER/merge" -f merge_method=squash -f sha="$HEAD" --silent
+          gh api -X DELETE "$REPO/git/refs/heads/$BRANCH" --silent || true
+          gh api "$REPO/actions/workflows/production.yml/dispatches" -f ref=main
+          echo "Merged #$NUMBER and started its deploy." >> "$GITHUB_STEP_SUMMARY"
+      # What filmed is published by now; this only makes the run show red.
+      - name: Say if anything failed to film
+        if: ${{ !cancelled() }}
+        env:
+          REFUSED: ${{ steps.place.outputs.refused }}
+          PIECES_RESULT: ${{ needs.gpu-render.result == 'success' && 'success' || needs.render.result }}
+          PICTURES_RESULT: ${{ needs.previews.result }}
+          HEAT_RESULT: ${{ needs.heat.result }}
+        run: |
+          for result in "$PIECES_RESULT" "$PICTURES_RESULT" "$HEAT_RESULT"; do
+            case "$result" in success|skipped) ;; *) echo "::error::Some films or pictures failed; the old ones stay."; exit 1 ;; esac
+          done
+          test "${REFUSED:-0}" = 0

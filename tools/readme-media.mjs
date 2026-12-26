@@ -369,3 +369,7 @@ try {
   await rm(profile, { recursive: true, force: true }).catch(() => {});
 }
 if (failed) process.exit(1);
+// These now show the game as it is, so the README media workflow leaves them be.
+const kept = chosen.filter((piece) => !piece.social).map((piece) => piece.name);
+if (kept.length && clips === resolve("public/clips"))
+  await (await import("./media-stamps.mjs")).writeStamps(kept, { readme: out === resolve("docs/media") });
