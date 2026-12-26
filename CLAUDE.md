@@ -45,6 +45,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 | A map's size, layout or flags | The above for that map, and `node tools/run-battlefield-audits.mjs maps` |
 | Rules, movement or bots | `npx vitest run src/bot-progress-1.test.ts src/coop` |
 | Co-op or the Worker | `npm run check:coop`, and `npm run sim:coop -- --maps fort-vaux` |
+| A map picture's or clip's camera or staging | Nothing to retake by hand: README media films it after the merge ([docs/RENDER_REVIEW.md](docs/RENDER_REVIEW.md#keeping-pictures-and-films-current)) |
 | `tools/` | `npm run check:tools` and `npm run test:pages` |
 | Speed | A before and after on the same machine: `npm run bench:room`, or `npm run profile` on a real GPU |
 

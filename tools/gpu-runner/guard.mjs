@@ -33,8 +33,6 @@ export function gpuRunAllowed({ eventName, event, repository, switchedOff, missi
     // A manual run can name any branch, but only people with write access can start one.
     return { allowed: true, reason: `${eventName} run` };
   }
-  // Publishing a release also takes write access (README media renders on one).
-  if (eventName === "release") return { allowed: true, reason: "release run" };
   if (eventName !== "pull_request") return { allowed: false, reason: `the ${eventName} event never starts a GPU VM` };
   const pr = event?.pull_request;
   const head = pr?.head?.repo?.full_name;

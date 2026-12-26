@@ -119,6 +119,7 @@ const until = async (expression, ms = 90000) => {
 const viewport = (width, height) => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 const frames = () => evaluate(`window.sectorRenderReview.state().frames`);
 
+let filmed = false;
 try {
   await send("Page.enable");
   await send("Runtime.enable");
@@ -181,9 +182,12 @@ try {
     await writeFile(join(out, "covers", map + ".webp"), cover);
     console.log(JSON.stringify({ map, card: card.length, cover: cover.length }));
   }
+  filmed = true;
 } finally {
   ws.close();
   chrome.kill();
   server.close();
   await rm(profile, { recursive: true, force: true }).catch(() => {});
 }
+// These now show the game as it is, so the README media workflow leaves them be.
+if (filmed && out === resolve("public")) await (await import("./media-stamps.mjs")).writeStamps(maps);

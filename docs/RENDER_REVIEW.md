@@ -26,14 +26,14 @@ For torn tree crowns, `window.sectorRenderReview.crowns(count?, damage?)` puts a
 
 ## Map picker previews
 
-The map picker's card images in `public/previews/` are frames from the game, not illustrations. Regenerate them after a visible change to a map:
+The map picker's card images in `public/previews/` are frames from the game, not illustrations. [They keep themselves current](#keeping-pictures-and-films-current). To retake them yourself, for a new map or a new camera:
 
 ```sh
 npx vite build --base /sector-control/
 node tools/map-previews.mjs dist public
 ```
 
-Each map opens at `quality=high` with the fixed opening seed, runs a short battle and is captured in third person with the HUD hidden. One frame, drawn at 2560×1440, is scaled down to the card (a 640×360 JPEG in `public/previews/`) and to the loading screen's picture (a 1920×1080 WebP in `public/covers/`), so the two always show the same moment. Name maps after the output folder to render only those, for example `node tools/map-previews.mjs dist public verdun village`. The per-map camera and timing live in `previewShots` in `tools/map-preview-shots.mjs`. The co-op missions' website pictures are `mission-<id>` entries there (960×540), each with a `stage` that sets the scene. `npm run previews` renders them all, and the **README media** workflow re-renders them alongside the README GIFs (untick **Also re-render the map picker's card pictures** to skip them). It runs under SwiftShader, which is slow (two to four minutes a map); `CHROME_PATH` can point at a Chrome with a GPU.
+Each map opens at `quality=high` with the fixed opening seed, runs a short battle and is captured in third person with the HUD hidden. One frame, drawn at 2560×1440, is scaled down to the card (a 640×360 JPEG in `public/previews/`) and to the loading screen's picture (a 1920×1080 WebP in `public/covers/`), so the two always show the same moment. Name maps after the output folder to render only those, for example `node tools/map-previews.mjs dist public verdun village`. The per-map camera and timing live in `previewShots` in `tools/map-preview-shots.mjs`. The co-op missions' website pictures are `mission-<id>` entries there (960×540), each with a `stage` that sets the scene. `npm run previews` renders them all. It runs under SwiftShader, which is slow (two to four minutes a map); `CHROME_PATH` can point at a Chrome with a GPU.
 
 ## Map guide pictures and heatmaps
 
@@ -45,7 +45,7 @@ node tools/map-overheads.mjs dist public/map-guide/overheads railhead   # one ma
 node tools/map-guide-heat.mjs railhead --seeds 1                         # about 10 minutes for the Spring Offensive attack
 ```
 
-The **README media** workflow re-renders both on every release, beside the map picker's cards, and puts them in its pull request. A new map needs a picture before `src/map-guide-data.test.ts` passes.
+The **README media** workflow retakes a map's picture with its card, and replays the matches when the layout they were played on is gone. A new map needs a picture before `src/map-guide-data.test.ts` passes.
 
 ## README media
 
@@ -61,7 +61,22 @@ npm run media -- --gpu                # use this machine's GPU instead of SwiftS
 
 Under SwiftShader a 640×360 frame takes about three seconds, so a piece takes three to five minutes. Keep cameras still where you can: a GIF stores only the pixels that change, so a moving camera costs two to three times the bytes. The script warns when a GIF passes its budget (3.5 MB by default).
 
-**README media** in Actions runs the same script, one job per set piece (plus one per map picker card), on demand (name pieces to render only those) and whenever a release is published. It commits changed files to a `readme-media/<run>` branch and opens a pull request. Creating that pull request needs **Settings › Actions › General › Allow GitHub Actions to create and approve pull requests**; without it the run pushes the branch and links it in its summary. Pull requests opened by the workflow's token don't start the CI workflow, so close and reopen one, or push to it, if checks are wanted.
+## Keeping pictures and films current
+
+**README media** (`.github/workflows/readme-media.yml`) films whatever no longer shows the game as it is and publishes it by itself:
+
+| When | What |
+| --- | --- |
+| Every four hours | The card, loading screen and map guide picture of each map that changed |
+| Every night, about 2:40 in Detroit | The website's clips and every picture as well, if the game's look changed |
+| Sunday nights | The README's GIFs too: a set is 35 MB, and git keeps every one |
+| By hand, from the Actions tab | Whatever is out of date, the ones you name, or everything |
+
+`tools/media-stamps.json` keeps two hashes for each picture and clip: `own`, its battlefield's layout, light and traits with its camera and staging, and `look`, the drawing code, models and engine every battlefield shares. `node tools/media-stamps.mjs stale --look` lists what is out of date. Code that changes only sound, bots, the HUD or the network counts as no change. `npm run previews` and `npm run media` stamp what they write; commit the stamps with the files.
+
+Before anything is published, `tools/media-check.mjs` turns away a file that is blank, cut short, still or too big, and leaves the old one where nobody could tell the difference. The rest go into a pull request that runs the usual checks, merges and deploys. The run waits for a deploy in progress before it films. If a film or a check fails, the site keeps the old files, the run shows red, and the nightly failure issue lists it. Creating the pull request needs **Settings › Actions › General › Allow GitHub Actions to create and approve pull requests**.
+
+The clips film on the GPU runner in about 25 minutes, or on free machines when it is taken. The link preview (`npm run brand`) is still made by hand, because GitHub's copy has to be uploaded by hand.
 
 ## Nightly and on-demand audits
 
