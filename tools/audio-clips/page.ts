@@ -44,20 +44,13 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
       if (local && i % 3 === 0) cue(t + i * every + 0.35, { kind: "brass", at: ear, volume: 0.07, local: true, seed: i });
     }
   };
-  // The score by itself (music:<army>), or with a fight going on under it
-  // (music-battle:<army>): the wait, the whistle, the charge, the fight, a flag
-  // won, a man down, the quiet, one more push and the end.
+  // The opening's score by itself (music:<army>), or with the fight breaking
+  // out under it (music-battle:<army>): the wait, the whistle, and gone.
   const [title, army = "british"] = name.split(":");
   if (title === "music" || title === "music-battle") {
-    const whistle = 10,
-      fight = (t: number) => (t > whistle && t < 50) || (t > 86 && t < 104);
-    for (let t = 0.05; t < 108; t += 0.1)
-      run(t, (a) => {
-        if (t > 32 && fight(t)) a.music.stir(t > 90 ? 0.03 : 0.0045);
-        a.music.update({ waiting: Math.max(0, whistle - t), down: t > 50 && t < 60, floor: t > 90 ? 0.8 : 0 });
-      });
-    run(42, (a) => a.music.accent("gain"));
-    run(108, (a) => a.music.finish("won"));
+    const whistle = 12,
+      seconds = 26;
+    for (let t = 0.05; t < seconds; t += 0.1) run(t, (a) => a.music.update(Math.max(0, whistle - t)));
     if (title === "music-battle") {
       const near = [
         [18, -22],
@@ -66,17 +59,16 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
         [-70, -90],
         [9, -14],
       ];
-      for (let i = 0; i < 230; i++) {
-        const t = i * 0.47;
-        if (!fight(t)) continue;
-        const [x, z] = near[i % near.length];
+      for (let i = 0; whistle + 2 + i * 0.47 < seconds; i++) {
+        const t = whistle + 2 + i * 0.47,
+          [x, z] = near[i % near.length];
         cue(t, { kind: "serviceRifle", at: at(x, z), volume: 0.3, weaponId: i % 2 ? "Gewehr 98" : "SMLE Mk III", seed: i });
         if (i % 9 === 0) burst(t, "MG 08/15", 9, 0.12, "machineGun", { x: 60, z: -90 });
         if (i % 13 === 0) cue(t, { kind: "artillery", at: at(-30 + (i % 50), -45, 0.2), volume: 0.85, blast: "field", seed: i });
         if (i % 7 === 0) own(t, "SMLE Mk III");
       }
     }
-    return { seconds: 126, space: "open", weapons: ["SMLE Mk III", "Gewehr 98", "MG 08/15"], steps, army: army as FactionId };
+    return { seconds, space: "open", weapons: ["SMLE Mk III", "Gewehr 98", "MG 08/15"], steps, army: army as FactionId };
   }
   switch (name) {
     case "rifles": {

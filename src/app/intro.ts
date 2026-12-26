@@ -5,6 +5,7 @@ import { soldierTitle, soldierUnit } from "../soldier-record";
 import { playWhistle, playChargeYell } from "../charge-audio";
 import { eyeHeightOf } from "../crouch";
 import { flareRules } from "../flares";
+import { mapTraits } from "../map-traits";
 import { el } from "./page-shell";
 import { params, renderReview, autoplay, demo, coopMode } from "./params";
 import { training, map } from "./page-map";
@@ -108,7 +109,8 @@ function endIntro(handOver: boolean) {
   setIdentityNoticeUntil(game.tick + 150);
   // Where no zero hour blows it, the whistle is your own officer's, and
   // your side goes with a yell (wordless, as every call in the game).
-  if (!plan.zeroHour && audio) {
+  // A raid (MapTraits.quietStart) slips out without either.
+  if (!plan.zeroHour && !mapTraits(game.map).quietStart && audio) {
     playWhistle(audio, null);
     window.setTimeout(() => audio && playChargeYell(audio, null, 6, 0.035), 800);
   }
@@ -215,7 +217,13 @@ export function introOverlay(drawTick: number) {
   const count = Math.max(intro.count(t), game.standingTo && intro.done(t) ? Math.ceil((game.standTo - drawTick) / 30) : 0);
   if (count !== introCountShown) {
     introCountShown = count;
-    const call = plan.zeroHour ? (plan.attacking ? "ZERO HOUR" : "STAND TO") : "TO THE WHISTLE";
+    const call = plan.zeroHour
+      ? plan.attacking
+        ? "ZERO HOUR"
+        : "STAND TO"
+      : mapTraits(game.map).quietStart
+        ? "TO THE RAID"
+        : "TO THE WHISTLE";
     root.querySelector(".intro-count")!.innerHTML = count ? `<b>${count}</b><small>${call}</small>` : "";
   }
 }

@@ -29,7 +29,7 @@ import { FramePacer, pacingEnabled } from "../engine/frame-pacing";
 import { pads } from "../pads";
 import { frameSeconds } from "../engine/frame-timing";
 import { keyLabel } from "../controls";
-import { situation } from "../music-situation";
+import { whistleIn } from "../music-situation";
 import { siegeReports } from "../siege-guns";
 import { voyageLine } from "../airship-voyage";
 import { rollingLine, rollingSounds } from "../rolling-stock-view";
@@ -498,7 +498,7 @@ function runFrame(now: number) {
       }
       if (shockFrame.grit) audio?.helmetGrit(0.25 + shockFrame.grit * 0.3);
       audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0, shockFrame.muffle));
-      if (audio && scored()) audio.music.update(situation(game));
+      if (audio && scored()) audio.music.update(whistleIn(game));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
       const mined = mineLine(game) ?? rollingLine(game) ?? voyageLine(game);

@@ -24,7 +24,6 @@ import { takedownHeard } from "../battlefield";
 import { playThrust, playBladeHit } from "../melee-audio";
 import { blunt } from "../melee";
 import { calloutText } from "../squads";
-import { stirs } from "../music-situation";
 import { battleEnding } from "../battle-endings";
 import { countEvent, eventName } from "../analytics";
 import { offensiveEndReason, offensiveSummary } from "../offensive-hud";
@@ -65,7 +64,7 @@ import {
   gasAudio,
   setPaused,
 } from "./battle-state";
-import { sound, battlefield, soundCues, scored } from "./sounds";
+import { sound, battlefield, soundCues } from "./sounds";
 import { padPlay } from "./controls";
 import {
   teamworkThisMatch,
@@ -375,15 +374,6 @@ export function handle(e: Event) {
   }
   // Nobody of yours was there to see it, so you are not told (src/flag-reports.ts).
   const unseen = e.type === "capture" && !witnessed(game, game.localPlayer.team, e.sector);
-  if (audio && scored()) {
-    if (!unseen) audio.music.stir(stirs(game, e));
-    const ours = game.localPlayer.team;
-    if (e.type === "capture" && !unseen) audio.music.accent(e.team === ours ? "gain" : "loss");
-    if (e.type === "flag" && e.action === "capture") audio.music.accent(e.team === ours ? "loss" : "stride");
-    if (e.type === "offensive" && e.phase === "taken") audio.music.accent(game.offensive?.attacker === ours ? "stride" : "loss");
-    if (e.type === "orders" && e.phase === "won") audio.music.accent(e.team === ours ? "stride" : "loss");
-    if (e.type === "hold" && e.phase === "beaten") audio.music.accent("gain");
-  }
   if (e.type === "capture" && !unseen) sound(740, 0.35);
   // Word comes back from a crater, and it is not as the map said.
   if (e.type === "report" && e.team === game.localPlayer.team && game.localPlayer.hp > 0) {
@@ -407,11 +397,7 @@ export function handle(e: Event) {
     fieldReports.endBattle();
     sound(440, 0.6);
     const ending = battleEnding(map, e.winner);
-    if (ending?.call) {
-      // Where the bugles close the day, they close it alone.
-      audio?.music.stop();
-      audio?.bugle(ending.call);
-    } else if (scored()) audio?.music.finish(e.winner === "draw" ? "drawn" : e.winner === game.localPlayer.team ? "won" : "lost");
+    if (ending?.call) audio?.bugle(ending.call);
     if (coopMode) {
       showCoopDebrief();
       return;
