@@ -26,7 +26,7 @@ import {
   wearsHat,
   type KitFaction,
 } from "../soldier-kit";
-import { modelUV, modelSurfaceFor } from "../model-surfaces";
+import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
 import { bayonetMount, weaponDesign, type WeaponDesign } from "../weapon-design";
 import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
@@ -111,13 +111,12 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     parent: pc.Entity,
     shape: CharacterShape = "soft",
     coarse = false,
+    surface: ModelSurface = modelSurfaceFor(name),
   ) => {
     const shaped: Record<string, CharacterShape> = {
       torso: "coat",
       "upper arm": "sleeve",
       forearm: "foresleeve",
-      "bare forearm": "foresleeve",
-      "bare shin": "trouser",
       thigh: "breech",
       shin: "trouser",
       boot: "ankleBoot",
@@ -149,7 +148,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       c,
       parent,
       refined ? (shaped[name] ?? shape) : shape,
-      refined ? modelSurfaceFor(name) : undefined,
+      refined ? surface : undefined,
       coarse,
     );
   };
@@ -308,7 +307,8 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     if (shorts) part("bare knee", 0, -0.35, 0, fit.knee[0] * 0.92, 0.16, fit.knee[2] * 0.95, skin, hip, "limb");
     const knee = self.joint("knee", hip, 0, -0.42);
     part("knee joint", 0, 0, 0, ...fit.knee, shorts ? skin : trousers, knee, "soft", refined);
-    part(shorts ? "bare shin" : "shin", 0, -0.185, 0, fit.shin[0], 0.4, fit.shin[1], shorts ? skin : trousers, knee, "limb");
+    // Other code finds a limb by its name, bare or not: only its surface differs.
+    part("shin", 0, -0.185, 0, fit.shin[0], 0.4, fit.shin[1], shorts ? skin : trousers, knee, "limb", false, shorts ? "skin" : undefined);
     // Puttees (refined armies) are wound from the trouser cloth's own dye.
     part(
       "puttee",
@@ -348,7 +348,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       part("rolled sleeve", 0, -armLengths.upper + 0.035, 0, fit.upperArm[0] * 1.1, 0.075, fit.upperArm[1] * 1.1, shirt, shoulder, "pouch");
     part("elbow joint", 0, 0, 0, ...fit.elbow, anzac ? skin : shirt, elbow, "soft", refined);
     part(
-      anzac ? "bare forearm" : "forearm",
+      "forearm",
       0,
       -armLengths.forearm / 2 + (refined ? 0.02 : 0),
       0,
@@ -358,6 +358,8 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       anzac ? skin : shirt,
       elbow,
       "limb",
+      false,
+      anzac ? "skin" : undefined,
     );
     if (p.unarmed) part("relaxed hand", 0, -armLengths.forearm - 0.035, 0, 0.095, 0.14, 0.065, skin, elbow, "limb");
     else if (!support && !refined) part("hand", 0, -armLengths.forearm, 0, 0.115, 0.15, 0.145, skin, elbow);
