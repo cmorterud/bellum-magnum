@@ -22,7 +22,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     intention:
       "You fly in on the wing of an aeroplane and jump down onto a German airship. Blow off an engine car, pull the two levers that drop her bombs, and do two more jobs that change every time. Then go down to the control car at the front, tie the wheel and steer into the next airship.",
     method:
-      "Do the jobs in any order, and split up if you like. Get back inside before the engine car falls. If you burn the fuel, the lower deck is on fire for a while, so go round by the deck above. The crew try to cut the wheel free, so guard it. She turns faster if a player holds it. When the airships hit, run from the fire to the back of the top deck, jump, and pull the cord.",
+      "Do the jobs in any order, and split up if you like. Get back inside before the engine car falls. If you burn the fuel, the lower deck is on fire for a while, so go round by the deck above. The crew try to cut the wheel free, so guard it. She turns faster if a player holds it, but someone may have to leave it to start an engine or free the rudder. If the other airship shoots at you, crouch. When the airships hit, run from the fire to the back of the top deck, jump, and pull the cord.",
     veteran: "On Hard, the fire runs almost as fast as you do. Shots inside the airship let gas out, and the fire starts nearer.",
     players: "1 to 4 players",
     won: "Every parachute was seen from the ground.",

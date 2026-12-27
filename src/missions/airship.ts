@@ -12,7 +12,9 @@ import { firstOrders, jobBySelf, jobDone, jobs, jobView, loosenCars, wayToJob, w
 import { hearten, open, recover } from "./flow";
 import { deal, doors, luck } from "./airship-deal";
 import { beginTasks, taskRules } from "./airship-tasks";
+import { dealTroubles } from "./airship-wheel";
 import { atMachines, beginRide, carryRider, halfwayOn, rideOn, rideView } from "./airship-ride";
+import { resting } from "./pacing";
 import { lot } from "./variety";
 import type { MissionPlan, MissionScript, MissionState, MissionView } from "./types";
 
@@ -51,7 +53,7 @@ const plan: MissionPlan = {
 
 function hunt(g: Game, m: MissionState) {
   const party = players(g).filter((p) => p.hp > 0 && p.chute === undefined);
-  if (!party.length || g.tick < (m.tally.next ?? 0) || wheelTurning(m)) return;
+  if (!party.length || g.tick < (m.tally.next ?? 0) || wheelTurning(m) || resting(m)) return;
   // Nobody hunts them until something has given them away.
   const quiet = !m.goals.some((q) => q.done) && !enemies(g).some((p) => p.hp <= 0 && !p.away);
   if (quiet && g.tick - m.began < 40 * 30) return;
@@ -73,9 +75,11 @@ export const airship: MissionScript = {
   plan,
   begin(g, m) {
     const guards = onDifficulty(g, airshipRules.guards) + onDifficulty(g, airshipRules.guardsEach) * (players(g).length - 1),
-      dealt = deal(Math.round(guards), airshipRules.tasks, luck(lot(m, "airship")));
+      next = luck(lot(m, "airship")),
+      dealt = deal(Math.round(guards), airshipRules.tasks, next);
     m.goals = jobs(dealt);
     m.tally.car = dealt.car;
+    dealTroubles(m, next);
     for (const at of dealt.posts) bringOn(g, m, at, { kind: "post", at });
     beginTasks(g, m, dealt);
     beginRide(g, m);
