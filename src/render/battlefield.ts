@@ -41,7 +41,7 @@ import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
-import { cavalryKit, flightKit, fortKit, rideKit, raidKit } from "./map-models";
+import { cavalryKit, flightKit, gunshipKit, fortKit, rideKit, raidKit } from "./map-models";
 import { yardKit } from "./yard-kits";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
@@ -237,6 +237,10 @@ export function* buildMapSteps(self: Renderer): Work {
       shade: color(self.look.sky.zenith).lerp(color(self.look.sky.zenith), color(self.look.sky.horizon), 0.55),
     });
     yield* self.flightView.build();
+  }
+  if (map.mission?.gunship && self.app.graphicsDevice) {
+    self.eyePlane = new (gunshipKit().EyePlaneView)(self.app, self.mapRoot);
+    yield "aeroplane";
   }
   if (mapTraits(map).cavalry && self.app.graphicsDevice) {
     self.chargeView = new (cavalryKit().ChargeView)(
@@ -483,6 +487,8 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.zeppelinRaid = undefined;
   self.chargeView?.destroy();
   self.chargeView = undefined;
+  self.eyePlane?.destroy();
+  self.eyePlane = undefined;
   self.flightView?.destroy();
   self.flightView = undefined;
   self.zeppelinProps = [];

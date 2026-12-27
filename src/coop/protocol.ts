@@ -131,6 +131,10 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // plays, and "landmark" changes that lay new cover (DestructionChange.shapes).
 // 110: a horse climbs out of a trench he is ridden along (wayOut, src/cavalry/horse.ts), and the riders who come through stay (src/cavalry/course.ts).
 // 111: a man wedged against a solid may step away from it (moveAcrossSupports, src/map.ts), and Lights Out's guards see less.
+// 112: Burn the Airship differs from run to run (src/missions/airship-deal.ts): which engine car goes, two of four
+// lesser jobs, and the pieces of her that a client and the room must both have.
+// 113: Eye in the Sky rebuilt (src/missions/eye/): MissionState.eye and .fog, Plane.nod and .lean for its aeroplane, the
+// enemy's tank and the patrol car on the Spring Offensive's mission field, and "eye" and "marked" events.
 // 115: one great moment on each big map (src/moments.ts): Snapshot.moment and "moment" events, the ground it opens
 // by a patch's name, Ypres's mine fired by hand, and new boxes at Mons, Verdun and Gallipoli.
 export const coopProtocol = 115;

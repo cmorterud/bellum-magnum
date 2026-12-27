@@ -20,6 +20,8 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 /** Gzipped kilobytes (1024 bytes). Set 2026-12-22, when the workers were first counted, about 3% over the build then.
+ * Raised together again that evening (from 2180, 1324 and 345), with the great moment of each big map (7 KB on both
+ * sides), when soldiers, missions, Mons and voices had filled the first room and changes to come had none left.
  * Raised together on 2026-12-27 (battle 2148, own code 1292, later 320) for two days of fourteen changes side by side:
  * each passes alone, and two that both fit the last 3 KB stop the deploy once merged. To be set 1% over the build after. */
 export const bundleBudgets = {
@@ -32,7 +34,7 @@ export const bundleBudgets = {
    * Up from 2122 for the 1.2 KB that src/seat-cover.ts and its like added to our own code. Up from 2124
    * for the mortar's map, below. Up from 2128 for Changing Orders, and from 2136 for the scenes between phases, below.
    * Up from 2143 for the missions' shared director, below. */
-  battleKb: 2180,
+  battleKb: 2200,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -51,7 +53,7 @@ export const bundleBudgets = {
    * between phases (src/phase-scenes.ts), their rules on both sides and the falling tower on the page, 7 KB in all.
    * Up from 1287 for the rhythm and variety of missions (src/missions/pacing.ts), on both sides, and starting again from
    * the last big step, which follows. */
-  ownCodeKb: 1324,
+  ownCodeKb: 1344,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
@@ -70,7 +72,7 @@ export const bundleBudgets = {
    * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB.
    * Up from 310 for what may happen in a mission from one go to the next (src/missions/charge-beats.ts), with room
    * for the other four missions to get theirs. */
-  laterKb: 345,
+  laterKb: 370,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

@@ -1,6 +1,6 @@
 // Close-combat sounds (bayonet plan PR 2), synthesized like the rest of the
-// battle audio: no recordings, and no voices, only wordless breath and grunts
-// (project rule: no computer-generated speech).
+// battle audio, except the men: their grunts and breath are people's own where
+// one is recorded (src/voice-bank.ts), and synthesized until then.
 import type { BattleAudio } from "./battle-audio";
 import type { V3 } from "./engine/vec";
 import { cleanup, output } from "./charge-audio";
@@ -61,7 +61,7 @@ function grunt(
 
 // The thrust or butt-stroke: a cloth-and-steel whoosh, the sling rattling,
 // and the man's own exhale as he drives it in. `at` null plays it as yours.
-export function playThrust(audio: BattleAudio, at: V3 | null, butt: boolean, volume = 0.09) {
+export function playThrust(audio: BattleAudio, at: V3 | null, butt: boolean, volume = 0.09, actor = 0) {
   if (!audio.live) return;
   const c = audio.context,
     now = c.currentTime + 0.005;
@@ -99,13 +99,14 @@ export function playThrust(audio: BattleAudio, at: V3 | null, butt: boolean, vol
     sources.push(click);
     nodes.push(ring, level);
   }
-  grunt(audio, node, now + 0.05, butt ? 120 : 135, 0.2, volume * 0.55, nodes, sources);
+  if (!audio.men.say({ sound: "heave", actor, at, distance: at ? audio.far(at) : 0, volume: volume * 3 }))
+    grunt(audio, node, now + 0.05, butt ? 120 : 135, 0.2, volume * 0.55, nodes, sources);
   cleanup(sources, nodes);
 }
 
 // The blow landing: a blade's dull, wet thud into a body, or the crack of a
 // rifle butt, and the struck man's choked wordless grunt.
-export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, killed: boolean, volume = 0.16, straw = false) {
+export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, killed: boolean, volume = 0.16, straw = false, struck = 1) {
   if (!audio.live) return;
   const c = audio.context,
     now = c.currentTime + 0.005;
@@ -158,14 +159,16 @@ export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, k
     nodes.push(dry, rustleEnv);
   } else {
     // The struck man: a choked grunt, longer and lower when it kills him.
-    grunt(audio, node, now + 0.04, killed ? 150 : 175, killed ? 0.42 : 0.24, volume * 0.45, nodes, sources);
+    if (!audio.men.say({ sound: "hit", actor: struck, at, distance: at ? audio.far(at) : 0, volume: volume * 3, delay: 0.04 }))
+      grunt(audio, node, now + 0.04, killed ? 150 : 175, killed ? 0.42 : 0.24, volume * 0.45, nodes, sources);
   }
   cleanup(sources, nodes);
 }
 
 // A charger's heavy breath, in and out: `effort` 0 fresh to 1 spent.
-export function playBreath(audio: BattleAudio, effort: number, volume = 0.05) {
+export function playBreath(audio: BattleAudio, effort: number, volume = 0.05, actor = 0) {
   if (!audio.live) return;
+  if (audio.men.say({ sound: "breath", actor, at: null, volume: volume * (4 + effort * 4) })) return;
   const c = audio.context,
     now = c.currentTime + 0.005;
   const { node, extra } = output(audio, null, 1);
