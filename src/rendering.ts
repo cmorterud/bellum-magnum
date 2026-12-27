@@ -122,8 +122,6 @@ import {
   revetmentMaterial,
   buildNoMansLand,
   buildWireBelts,
-  buildStreams,
-  streamMaterial,
   sumpWater,
   buildTrenchDressing,
   buildBoundaryWire,
@@ -1088,17 +1086,8 @@ export class Renderer {
     return buildWireBelts(this, near);
   }
   // Crater ponds and trench sumps use the same muted water as the old puddles.
-  // Shallow streams (src/streams.ts): the water surface as a ribbon in each channel.
-  buildStreams() {
-    return buildStreams(this);
-  }
-  // Running water: clear enough to see the stones on the bed, a broken
-  // surface of ripples that slide downstream (advanced in the frame loop) and
-  // a bright, glinting sky reflection.
+  // Running water (src/render/stream-view.ts): its ripples slide downstream in the frame loop.
   streamFlow?: { material: pc.StandardMaterial; time: number; pending: number };
-  streamMaterial() {
-    return streamMaterial(this);
-  }
   sumpWater() {
     return sumpWater(this);
   }
