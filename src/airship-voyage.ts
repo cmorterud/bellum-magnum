@@ -35,6 +35,8 @@ export const voyageRules = {
   lean: 4,
   // Seconds of smoke before the gallery catches.
   smoke: 6,
+  // Seconds the petrol of the mission burns.
+  fuel: 45,
   // Hit points a second in the fire.
   burn: 34,
   // Bots go this much farther round rather than through it.
@@ -85,10 +87,18 @@ type Aboard = Pick<Game, "map" | "tick" | "mission">;
 /** The gallery's fire: smoking before it, alight in it, or neither. A mission lights its own. */
 export function galleryFire(g: Aboard): { zone: Voyage["fire"]; alight: boolean; next: number; into: number } | undefined {
   const v = g.map.zeppelin?.voyage;
-  if (!v || g.mission) return undefined;
+  if (!v) return undefined;
+  if (g.mission) return spiltFuel(v.fire, g.mission.tally, g.tick);
   const { into, next } = spell(v.fire, g.tick / perSecond),
     alight = into >= 0 && into < v.fire.seconds;
   return alight || next <= voyageRules.smoke ? { zone: v.fire, alight, next, into } : undefined;
+}
+/** Her petrol alight in the keel, from side to side of it, where the party let it run (src/missions/airship-tasks.ts). */
+function spiltFuel(fire: Voyage["fire"], tally: Record<string, number>, tick: number) {
+  if (tally.blaze === undefined || tally.way) return undefined;
+  const into = (tick - tally.blaze) / perSecond,
+    zone = { ...fire, seconds: voyageRules.fuel, x0: tally.spill - 3.4, x1: tally.spill + 3.4, z0: -2.4, z1: 2.4, y0: -0.4, y1: 2.6 };
+  return into < zone.seconds ? { zone, alight: true, next: 0, into } : undefined;
 }
 const within = (z: Voyage["fire"], p: Vec, pad = 0) =>
   p.x > z.x0 - pad && p.x < z.x1 + pad && p.z > z.z0 && p.z < z.z1 && (p.y ?? 0) > z.y0 && (p.y ?? 0) < z.y1;
@@ -173,7 +183,7 @@ export function voyageLine(g: Pick<Game, "map" | "tick" | "mission" | "phase" | 
   const p: V3 | undefined = g.localPlayer,
     fire = galleryFire(g);
   if (fire && !fire.alight) return `FIRE ON THE MIDDLE DECK IN ${Math.ceil(fire.next)}`;
-  if (fire && (fire.into < 4 || (p && within(fire.zone, p, 4)))) return "FIRE ON THE MIDDLE DECK · GO ROUND";
+  if (fire && (fire.into < 4 || (p && within(fire.zone, p, 4)))) return `FIRE ON THE ${g.mission ? "LOWER" : "MIDDLE"} DECK · GO ROUND`;
   const list = spell(v.list, g.tick / perSecond);
   if (list.into >= 0 && list.into < 4) return "INTO THE CLOUDS · HOLD ON";
 }

@@ -39,7 +39,8 @@ export function advanceBoundary(g: Game) {
   const rule = g.map.boundary;
   if (!rule || g.phase !== "playing") return;
   for (const p of g.players) {
-    if (p.hp <= 0) {
+    // Whoever is up in an aeroplane goes where it takes him.
+    if (p.hp <= 0 || p.aloft) {
       p.boundaryWarning = null;
       continue;
     }

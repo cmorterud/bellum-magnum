@@ -16,6 +16,8 @@ type RaidKit = typeof import("./raid-kit");
 let raid: RaidKit | undefined;
 type FlightKit = typeof import("../flight/kit");
 let flight: FlightKit | undefined;
+type GunshipKit = typeof import("./eye-plane");
+let gunship: GunshipKit | undefined;
 
 export async function loadMapModels(map: MapDefinition) {
   const wanted = !!map.motorcycles || !!map.slides;
@@ -28,6 +30,7 @@ export async function loadMapModels(map: MapDefinition) {
     map.power && import("./raid-kit").then((kit) => (raid = kit)),
     mapTraits(map).cavalry && import("../cavalry/view").then((kit) => (cavalry = kit)),
     mapTraits(map).flight && import("../flight/kit").then((kit) => (flight = kit)),
+    map.mission?.gunship && import("./eye-plane").then((kit) => (gunship = kit)),
   ]);
 }
 
@@ -65,4 +68,10 @@ export function raidKit(): RaidKit {
 export function flightKit(): FlightKit {
   if (!flight) throw Error("loadMapModels comes before the battlefield");
   return flight;
+}
+
+/** The two-seater a gunner rides over the field. */
+export function gunshipKit(): GunshipKit {
+  if (!gunship) throw Error("loadMapModels comes before the battlefield");
+  return gunship;
 }

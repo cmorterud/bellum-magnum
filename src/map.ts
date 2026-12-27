@@ -1386,9 +1386,9 @@ function moveAcrossSupports(
       )
         return false;
       if (b.walkable && (b.baseY ?? 0) + b.h <= targetFeet + 0.23) return false;
-      // A survivor of a previously embedded state may move OUT of a tread;
-      // this never permits entry into another solid or through a brick wall.
-      return !(b.walkable && area(b, x, z) > 0 && overlap < area(b, x, z) - 0.000001);
+      // Up against a solid already (down beside a stump he hopped over), he may
+      // move OUT of it; never into another solid or through a brick wall.
+      return overlap >= area(b, x, z) - 0.000001;
     });
     if (collision) return;
     x = nx;

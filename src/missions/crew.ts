@@ -59,6 +59,9 @@ export const firedSince = (g: Pick<Game, "tick">, p: Pick<Soldier, "lastShotAt">
 export const hurt = { recruit: 0.3, regular: 0.4, veteran: 0.42 };
 /** The man who fills in is nobody's to steer, so he is given more rope still. */
 const partnerHurt = 0.55;
+/** What the first, second and third player on foot take of it while another flies over them (Eye in the Sky): one alone has nobody to help him up. */
+const footHurt = [0.62, 0.75, 0.8];
+const onFoot = (g: Game) => (g.mission?.eye ? (footHurt[players(g).filter((q) => !q.aloft).length - 1] ?? 1) : 1);
 /** How much of a wound to a man on horseback his horse takes. */
 const horseHurt = { recruit: 0.6, regular: 0.75, veteran: 1.1 };
 // A man who has just gone down is let be for as long as getting up by himself takes.
@@ -69,7 +72,7 @@ export function missionHurt(g: Game, victim: Soldier, source: number, amount = 0
   const by = g.players[source];
   if (!isPlayer(g, victim) || !by || by.team === victim.team) return 1;
   if (victim.downed && g.tick - victim.downed.since < mercy) return 0;
-  const share = onDifficulty(g, hurt) * (g.map.mission?.hurt ?? 1) * (g.mission?.partner === victim.id ? partnerHurt : 1);
+  const share = onDifficulty(g, hurt) * (g.map.mission?.hurt ?? 1) * (g.mission?.partner === victim.id ? partnerHurt : onFoot(g));
   return victim.horse ? share * horseTakes(victim, amount * share * onDifficulty(g, horseHurt), g.tick) : share;
 }
 

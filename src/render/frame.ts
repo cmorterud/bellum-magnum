@@ -652,6 +652,8 @@ export function draw(
     // Both guns are the machine's own: their kick never moves the sights (src/missions/dawn-patrol.ts).
     gaze = flight?.mouse ?? view,
     seated = !!flight?.look(self.camera, g.mission, p.id, gaze, self.drawTick(g, alpha), battleFxSettings.shake),
+    // At the gun of the two-seater over the field.
+    aloft = !!p.aloft && !overview && self.eyePlane,
     // On a horse: from the saddle, or from behind him.
     charge = self.chargeView,
     riding =
@@ -670,6 +672,7 @@ export function draw(
         visual,
         view,
       );
+  if (aloft) aloft.look(self.camera, g.mission, view, self.drawTick(g, alpha), battleFxSettings.shake);
   // Lying wounded, the view lists to one side; going down, it nods to the
   // ground as the knees give and tips back as he lands.
   const list = lying && firstPerson && !watched ? -7 * downed : 0;
@@ -818,6 +821,7 @@ export function draw(
     const gunnery = p.hp > 0 && flight.rearGun;
     if (gunnery && self.firstPersonRig) drawGunnerHands(self, self.firstPersonRig, gunnery, dt);
   } else self.drawProjectiles(g, alpha);
+  if (self.eyePlane) drawEyePlane(self, g, view, alpha, dt);
   if (charge) {
     for (const q of g.players) if (q.hp > 0 && (q.horse || q.thrown !== undefined)) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
     charge.draw({
@@ -956,4 +960,23 @@ export function drawGroundScatter(self: Renderer, overview: boolean) {
   if (!overview && !aloft) view.update(eye.x, eye.y, eye.z, self.scatterBudget);
   battlePerformance.end("groundScatter", start);
   battlePerformance.gauge("groundScatter", view.drawn());
+}
+
+// The two-seater over the field, her gunner's own hands on his gun when he is at this screen.
+function drawEyePlane(self: Renderer, g: RenderScene, view: { yaw: number; pitch: number }, alpha: number, dt: number) {
+  const man = g.players.find((q) => q.aloft && q.hp > 0),
+    tick = self.drawTick(g, alpha),
+    own = man?.id === self.localPlayerId && !self.reviewCamera && !self.filmCamera;
+  if (man) self.people[man.id].setLocalScale(pc.Vec3.ZERO);
+  self.eyePlane!.draw({
+    mission: g.mission,
+    core: self.battle().core,
+    tick,
+    dt,
+    look: own ? view : { yaw: man?.yaw ?? 0, pitch: man?.pitch ?? 0 },
+    drum: man?.reloadAt ? Math.max(0, Math.min(1, 1 - (man.reloadAt - tick) / weaponProfile(man).reloadTicks)) : undefined,
+    eye: own ? self.camera : undefined,
+  });
+  const hands = own && self.eyePlane!.rearGun;
+  if (hands && self.firstPersonRig) drawGunnerHands(self, self.firstPersonRig, hands, dt);
 }

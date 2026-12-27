@@ -20,12 +20,23 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 // How far the fog has thinned, 0 at the whistle to 1 once it has lifted.
 export const fogLifted = (seconds: number, over: number) => smooth(Math.min(1, Math.max(0, over > 0 ? seconds / over : 1)));
 
+/** Fog a mission keeps down until it is ready for it to lift (MissionState.fog): the tick it began to, and over how many seconds. */
+export interface HeldFog {
+  since?: number;
+  over: number;
+}
+/** How far such fog has thinned by this tick, as a share of the field's own time. */
+export const heldFor = (fog: HeldFog, tick: number, seconds: number) =>
+  fog.since === undefined ? 0 : (Math.max(0, tick - fog.since) / 30 / fog.over) * seconds;
+
 // How far off a man can be seen on this field now. No limit without fog, or once it has lifted.
-export function fogSight(map: Pick<MapDefinition, "id">, tick: number, lastShotAt?: number): number {
+export function fogSight(map: Pick<MapDefinition, "id">, tick: number, lastShotAt?: number, held?: HeldFog): number {
   const fog = mapTraits(map).fog;
-  if (!fog || tick >= fog.seconds * 30) return Infinity;
+  if (!fog) return Infinity;
+  const seconds = held ? heldFor(held, tick, fog.seconds) : tick / 30;
+  if (seconds >= fog.seconds) return Infinity;
   const { from, to } = fog,
-    k = fogLifted(tick / 30, fog.seconds);
+    k = fogLifted(seconds, fog.seconds);
   const start = from.start + (to.start - from.start) * k,
     end = from.end + (to.end - from.end) * k;
   const sight = start + (end - start) * fogRules.lost;
