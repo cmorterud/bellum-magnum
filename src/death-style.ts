@@ -105,19 +105,31 @@ const ease = (v: number) => {
   return v * v * (3 - 2 * v);
 };
 
+// A body falls as anything heavy does: hardly at first, then faster and faster
+// until something stops it. Easing out would set him down like a feather.
+export const drop = (v: number) => clamp(v) ** 1.8;
+// The last of the way to the ground, for a body beyond ragdoll range: it hits,
+// gives a little and lies still.
+const land = (v: number) => {
+  v = clamp(v);
+  return v < 0.75 ? (v / 0.75) ** 1.3 : 1 - 0.05 * Math.sin((Math.PI * (v - 0.75)) / 0.25);
+};
+/** The shock of the knees striking, 0 to 1 and back, over `length` from `at`. */
+export const jar = (t: number, at: number, length: number) => Math.sin(Math.PI * clamp((t - at) / length));
+
 // `hit` is the killing round's direction in the soldier's own space (+z is
 // backwards, away from a shooter in front). Without one the body slumps forward.
 export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: number }): DeathPose {
   const ticks = deathStyleTicks[style];
   const t = clamp(age / ticks.fall),
-    b = ease(t);
-  const lie = ease((age - ticks.fall) / ticks.lie);
+    b = drop(t);
+  const lie = land((age - ticks.fall) / ticks.lie);
   const length = Math.hypot(hit.x, hit.z);
   const back = length > 0.1 ? hit.z / length : -0.6,
     side = length > 0.1 ? hit.x / length : 0;
   const pitchSign = back >= 0 ? 1 : -1;
   const sideSign = side >= 0 ? 1 : -1;
-  const base = { fallen: t >= 1, lying: lie >= 1 };
+  const base = { fallen: age >= ticks.fall, lying: age >= ticks.fall + ticks.lie };
   switch (style) {
     case "crumple":
       // Straight down onto the knees and folded, then over on the face.
@@ -155,12 +167,13 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
     }
     case "thrown": {
       // Off the feet: a short rise and a fast backward throw away from the burst.
-      const rise = Math.sin(Math.PI * clamp(t / 0.8));
+      const rise = Math.sin(Math.PI * t);
       return {
         ...base,
         drop: -0.16 * rise + 0.62 * b + 0.1 * lie,
-        back: (0.75 * b + 0.2 * lie) * pitchSign,
-        pitch: pitchSign * (62 * b + 26 * lie),
+        // Nothing slows him in the air.
+        back: (0.75 * t + 0.2 * lie) * pitchSign,
+        pitch: pitchSign * (62 * t + 26 * lie),
         roll: -side * 10 * b,
         yaw: 0,
         twist: side * 14 * b,
@@ -173,8 +186,8 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
     }
     case "sag": {
       // To the knees first, upright and doubled over, then forward onto the face.
-      const kneel = ease(t / 0.55),
-        over = ease((t - 0.55) / 0.45);
+      const kneel = drop(t / 0.55),
+        over = drop((t - 0.6) / 0.4);
       return {
         ...base,
         drop: 0.44 * kneel + 0.22 * over + 0.14 * lie,
@@ -183,7 +196,7 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
         roll: 0,
         yaw: 0,
         twist: side * 6 * kneel,
-        slump: -26 * kneel * (1 - lie),
+        slump: (-26 * kneel - 14 * jar(t, 0.55, 0.22)) * (1 - lie),
         hip: (12 * kneel + 50 * over) * (1 - lie) + 8 * lie,
         knee: (-105 * kneel - 20 * over) * (1 - lie) - 10 * lie,
         ankle: 40 * kneel * (1 - lie),
@@ -193,8 +206,8 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
     case "doubled": {
       // Folded over the blade where he stands, then down to the knees and over.
       const fold = ease(t / 0.35),
-        kneel = ease((t - 0.35) / 0.45),
-        over = ease((t - 0.8) / 0.2);
+        kneel = drop((t - 0.35) / 0.4),
+        over = drop((t - 0.78) / 0.22);
       return {
         ...base,
         // Folding, he also sags back off the blade, so his helmet doesn't
@@ -205,7 +218,7 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
         roll: side * 8 * over,
         yaw: 0,
         twist: side * 10 * fold,
-        slump: -38 * fold * (1 - lie),
+        slump: (-38 * fold - 8 * jar(t, 0.75, 0.18)) * (1 - lie),
         hip: (35 * fold + 30 * kneel) * (1 - lie) + 10 * lie,
         knee: (-20 * fold - 95 * kneel) * (1 - lie) - 10 * lie,
         ankle: 40 * kneel * (1 - lie),
@@ -217,7 +230,7 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
       return {
         ...base,
         drop: 0.3 * b + 0.38 * lie,
-        back: 0.55 * b + 0.15 * lie,
+        back: 0.55 * t + 0.15 * lie,
         pitch: 24 * b + 52 * lie,
         roll: -side * 8 * b,
         yaw: 0,
@@ -246,6 +259,10 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
       };
   }
 }
+
+// One knee gives before the other: how many ticks ahead of the body the weak
+// leg is, and how many behind it the one that still holds.
+export const buckle = { weak: 2, strong: -1.5 };
 
 // How hard the ragdoll is shoved when it takes over: a thrown body keeps
 // flying, a spun one keeps turning (a sideways push), a crumpled or sagging

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { deathImpulse, deathPose, deathStyle, deathStyleTicks, type DeathStyle } from "./death-style";
+import { drop, deathImpulse, deathPose, deathStyle, deathStyleTicks, type DeathStyle } from "./death-style";
 
 test("the way a soldier falls follows what killed him", () => {
   expect(deathStyle(undefined)).toBe("fall");
@@ -72,4 +72,17 @@ test("dies to the bayonet doubled over the blade, to a charge driven back, and t
   const driven = deathPose("driven", deathStyleTicks.driven.fall, { x: 0, z: 1 });
   expect(driven.back).toBeGreaterThan(0.5);
   expect(driven.pitch).toBeGreaterThan(20);
+});
+
+test("a falling man gathers speed until he lands, and never eases to a stop in the air", () => {
+  const styles: DeathStyle[] = ["fall", "crumple", "spin", "thrown", "sag"];
+  for (const style of styles) {
+    const { fall } = deathStyleTicks[style],
+      at = (age: number) => deathPose(style, age, { x: 0, z: 7 }).drop;
+    // Metres a tick: still going down as fast as at any time before when the ragdoll takes him over.
+    const last = at(fall) - at(fall - 1);
+    expect(last * 30).toBeGreaterThan(0.6);
+    expect(last).toBeGreaterThan(at(Math.round(fall * 0.7)) - at(Math.round(fall * 0.7) - 1) - 1e-6);
+  }
+  expect(drop(0.5)).toBeLessThan(0.35);
 });

@@ -1,3 +1,4 @@
+import { drop, jar } from "./death-style";
 import { bandageProgress } from "./downed";
 import type { Soldier } from "./sim-types";
 import { weaponMount } from "./weapons";
@@ -82,7 +83,7 @@ function fallStages(t: number) {
   const { kneel, sit } = downedFallRules;
   const tip = Math.max(0, Math.min(1, (t - kneel) / (sit - kneel))),
     rest = Math.max(0, Math.min(1, (t - sit) / (1 - sit)));
-  return { kneel: ease(t / kneel), tip: tip * tip, rest: 1 - (1 - rest) * (1 - rest) };
+  return { kneel: drop(t / kneel), tip: tip * tip, rest: 1 - (1 - rest) * (1 - rest) };
 }
 /** 0 on the feet to 1 on the ground: the eye's drop, with the body's. */
 export function downedFallDrop(age: number) {
@@ -134,7 +135,18 @@ function fallingPose(down: RigPose, age: number, back: number, side: number): Ri
     ],
     weaponPitch: -30,
   };
-  const pose = mixPose(mixPose(mixPose(standing, kneeling, s.kneel), sitting, s.tip), down, s.rest);
+  const { kneel, sit } = downedFallRules,
+    t = age / downedFallRules.ticks,
+    knelt = mixPose(standing, kneeling, s.kneel);
+  // One knee gives before the other.
+  knelt.legs = [0, 1].map((i) => {
+    const w = drop((t + (i === (side > 0 ? 1 : 0) ? 0.07 : -0.05)) / kneel),
+      leg = kneeling.legs[i];
+    return { hip: leg.hip * w, knee: leg.knee * w, ankle: leg.ankle * w };
+  }) as [LegPose, LegPose];
+  const pose = mixPose(mixPose(knelt, sitting, s.tip), down, s.rest);
+  // His head and shoulders carry on when the knees strike, and rock back as he sits.
+  pose.upperPitch += -13 * jar(t, kneel - 0.04, 0.22) + 7 * jar(t, sit, 0.25);
   // The left hand clutches the wound, goes out behind to take his weight as
   // he sits, and comes back to the wound; the right keeps the pistol.
   const clutch = { x: -0.04, y: 0.08, z: -0.2 },
@@ -206,6 +218,17 @@ export function limpWeights(age: number) {
   };
 }
 
+// A man is dragged in heaves, not smoothly: a hard pull, then he slides to a
+// stop while the rescuer gets his feet back under him. 0 at the end of the slack to
+// 1 at the end of the pull; the two men share the clock, so they share the heave.
+export const haulTicks = 26;
+export function haul(tick: number) {
+  const t = (((tick % haulTicks) + haulTicks) % haulTicks) / haulTicks;
+  return t < 0.42 ? ease(t / 0.42) : 1 - ease((t - 0.42) / 0.58);
+}
+/** How far each heave draws him on past the even pace he is moved at, metres. */
+const heaveReach = 0.16;
+
 // Lying on the back, propped up on the near elbow, one knee drawn up, the
 // pistol pointed past the feet (where the soldier faces). Crawling, the legs
 // push in turn. Until downedFallRules.ticks he is still going down; `back` is
@@ -246,23 +269,28 @@ export function downedPose(
   const ready = !dragged && (p.command.aim || p.command.fire || tick - p.lastShotAt < 45);
   const side = p.id % 2 ? 1 : -1;
   const breathe = Math.sin((tick / 30) * Math.PI * 2 * 0.55) * 1.5;
+  const pull = dragged ? haul(tick) : 0,
+    // What hangs loose follows the heave late, and swings the other way each time.
+    trail = dragged ? haul(tick - 5) : 0,
+    swing = dragged ? Math.sin((tick / haulTicks) * Math.PI) : 0;
   const down: RigPose = {
-    bodyY: 0.16,
-    bodyPitch: recline,
-    bodyRoll: side * 8,
+    bodyY: 0.16 + 0.03 * pull,
+    ...(dragged ? { bodyZ: heaveReach * (pull - 0.5) } : {}),
+    bodyPitch: recline - 5 * pull,
+    bodyRoll: side * (dragged ? 3 : 8) + 7 * swing,
     hipsPitch: 0,
     upperPitch: -16 + breathe - (ready ? 10 : 0) - (dragged ? -12 : 0),
-    upperTwist: side * 6,
+    upperTwist: side * 6 - 9 * swing,
     legs: [
-      { hip: dragged ? 26 : 58 + 10 * push, knee: dragged ? -6 : -78 - 12 * push, ankle: 18 },
-      { hip: dragged ? 22 : 30 + 8 * pushB, knee: dragged ? -4 : -10 - 18 * Math.max(0, pushB), ankle: 10 },
+      { hip: dragged ? 26 + 7 * trail : 58 + 10 * push, knee: dragged ? -6 - 16 * trail : -78 - 12 * push, ankle: 18 },
+      { hip: dragged ? 22 + 3 * trail : 30 + 8 * pushB, knee: dragged ? -4 - 7 * trail : -10 - 18 * Math.max(0, pushB), ankle: 10 },
     ],
     // Dragged, the arms hang loose overhead; otherwise the left hand
     // presses the wound and the right holds the pistol.
     hands: dragged
       ? [
-          { x: -0.32, y: 0.7, z: 0.18 },
-          { x: 0.34, y: 0.68, z: 0.2 },
+          { x: -0.36 + 0.08 * swing, y: 0.66 - 0.14 * trail, z: 0.2 },
+          { x: 0.38 + 0.08 * swing, y: 0.6 - 0.18 * trail, z: 0.22 },
         ]
       : [{ x: -0.04, y: 0.08, z: -0.2 }, null],
     weapon: dragged ? "ground" : "aim",
@@ -305,21 +333,22 @@ export function rescuerPose(p: Pick<Soldier, "tending">, tick: number): RigPose 
   if (!t) return null;
   const into = ease((tick - t.since) / 9);
   if (t.dragging) {
-    const heave = Math.sin((tick / 30) * Math.PI * 2 * 1.4);
+    // He reaches down for the next hold, then throws his weight back against it.
+    const pull = haul(tick);
     return {
-      bodyY: 0.94 - 0.1 * into,
-      bodyPitch: -38 * into,
+      bodyY: 0.94 - (0.1 + 0.07 * pull) * into,
+      bodyPitch: (-44 + 20 * pull) * into,
       bodyRoll: 0,
-      hipsPitch: 38 * into,
-      upperPitch: (-22 + 4 * heave) * into,
+      hipsPitch: (44 - 20 * pull) * into,
+      upperPitch: (-26 + 9 * pull) * into,
       upperTwist: 0,
       legs: [
         { hip: 0, knee: 0, ankle: 0 },
         { hip: 0, knee: 0, ankle: 0 },
       ],
       hands: [
-        { x: -0.17, y: -0.12, z: -0.62 },
-        { x: 0.17, y: -0.12, z: -0.62 },
+        { x: -0.17, y: -0.12 - 0.1 * pull, z: -0.6 },
+        { x: 0.17, y: -0.12 - 0.1 * pull, z: -0.6 },
       ],
       weapon: "slung",
       weaponPitch: 0,
