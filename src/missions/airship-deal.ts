@@ -1,5 +1,5 @@
 // What is different from one run of Burn the Airship to the next, dealt from
-// the match's seed as it begins: where her crew stand, which engine car goes,
+// the run's seed as it begins: where her crew stand, which engine car goes,
 // and which two of the lesser jobs there are and where (airship-tasks.ts).
 import type { V3 } from "../engine/vec";
 import { undersideLevel } from "../zeppelin-underside";

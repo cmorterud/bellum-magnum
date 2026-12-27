@@ -13,6 +13,7 @@ import { hearten, open, recover } from "./flow";
 import { deal, doors, luck } from "./airship-deal";
 import { beginTasks, taskRules } from "./airship-tasks";
 import { atMachines, beginRide, carryRider, halfwayOn, rideOn, rideView } from "./airship-ride";
+import { lot } from "./variety";
 import type { MissionPlan, MissionScript, MissionState, MissionView } from "./types";
 
 const { gallery, top } = zeppelinLevels;
@@ -72,7 +73,7 @@ export const airship: MissionScript = {
   plan,
   begin(g, m) {
     const guards = onDifficulty(g, airshipRules.guards) + onDifficulty(g, airshipRules.guardsEach) * (players(g).length - 1),
-      dealt = deal(Math.round(guards), airshipRules.tasks, luck(g.random()));
+      dealt = deal(Math.round(guards), airshipRules.tasks, luck(lot(m, "airship")));
     m.goals = jobs(dealt);
     m.tally.car = dealt.car;
     for (const at of dealt.posts) bringOn(g, m, at, { kind: "post", at });

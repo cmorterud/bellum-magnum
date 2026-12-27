@@ -130,7 +130,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 109: scenes as a line falls (src/phase-scenes.ts): OffensiveState.scene, nobody hurt while one
 // plays, and "landmark" changes that lay new cover (DestructionChange.shapes).
 // 110: a horse climbs out of a trench he is ridden along (wayOut, src/cavalry/horse.ts), and the riders who come through stay (src/cavalry/course.ts).
-export const coopProtocol = 110;
+// 112: Burn the Airship differs from run to run (src/missions/airship-deal.ts): which engine car goes, two of four
+// lesser jobs, and the pieces of her that a client and the room must both have.
+export const coopProtocol = 112;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
