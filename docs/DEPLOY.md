@@ -1,6 +1,6 @@
 # Production deploy runbook
 
-Production is the **Production deploy** workflow (`.github/workflows/production.yml`), which runs the pipeline in `ci.yml` for every push to `main` and for Deploy now. See [CI_PIPELINE.md](CI_PIPELINE.md) for the jobs. This page lists the settings that live outside the repository: the one-time steps, and what to do when something drifts.
+Production is the **Production deploy** workflow (`.github/workflows/production.yml`), which runs the pipeline in `ci.yml` every three hours (nightly from 2026-12-29) and by hand. See [CI_PIPELINE.md](CI_PIPELINE.md) for the jobs. This page lists the settings that live outside the repository: the one-time steps, and what to do when something drifts.
 
 The game is hosted on Cloudflare: one Worker, `sector-control-coop`, serves the built site as static assets at `https://bellummagnum.com/` and runs the co-op rooms, the War Office tally and the Training leaderboard on the same origin. Each production run ships both with one `wrangler deploy --assets ... --domain bellummagnum.com`, so the site and co-op server are always the same version. The Worker is configured in code: `worker/wrangler.jsonc` (name, Durable Objects and migrations, logs). Change it there, never in the Cloudflare dashboard, because each deploy overwrites dashboard edits.
 
@@ -43,7 +43,7 @@ While the repository copy still exists, each production run warns "Deploy token 
 5. **Domain.** `bellummagnum.com` is a zone in the same Cloudflare account, with no DNS record on the apex: the first deploy attaches it to the Worker as a custom domain and creates the record and certificate. (Or add it once by hand under **Workers & Pages → sector-control-coop → Settings → Domains & Routes → Add → Custom domain**; then the token needs no zone permission.) Optional: a redirect rule from `www.bellummagnum.com` to the apex.
 6. **Old address.** `codymorterud.com/sector-control/` (any path, query and hash, so old co-op invites still work) forwards to the new address from the `cmorterud.github.io` repository: `public/sector-control/` and its `404.astro`. That page is what `node tools/old-address.mjs <dir>` writes; copy it there again if the forwarding logic changes. This repository's own GitHub Pages site is no longer used and can be turned off under **Settings → Pages**.
 7. **Releases.** Under **Settings → General → Releases**, release immutability is on. The pipeline creates and publishes each release in one call and never reuses a tag name, so it needs nothing else.
-8. Merge to `main` or run **Production deploy** on `main`. The run deploys the site and Worker together, plays both live tests and stamps a `vYYYY.MM.DD.N` release.
+8. Run **Production deploy** on `main`. The run deploys the site and Worker together, plays both live tests and stamps a `vYYYY.MM.DD.N` release.
 
 ## Recovering
 
@@ -52,4 +52,4 @@ While the repository copy still exists, each production run warns "Deploy token 
 - **The live co-op test fails but the solo test passes.** Read its log: a refusal message such as a game version mismatch or an unavailable room is printed in full, with the squad's name hidden. A wrong `COOP_ORIGIN` shows up as the room being unavailable. With `COOP_SQUADS` off the test is skipped with a notice, since nobody can raise a squad.
 - **The custom domain step fails** ("Authentication error" or a route permission message in **Deploy the site and co-op Worker**). Add the domain by hand once (step 5) or give the token Workers Routes edit on the zone, then re-run the failed jobs.
 - **Stamp release fails.** The site and Worker are already live, so players are unaffected. The next production run stamps a release whose notes include this commit.
-- **Rolling back.** Revert the bad commit on `main`. The production run for the revert deploys the matching site and Worker together. For an instant rollback, **Workers & Pages → sector-control-coop → Deployments** can roll back to the previous version (site files included).
+- **Rolling back.** Revert the bad commit on `main`, then run **Production deploy** by hand. It deploys the matching site and Worker together. For an instant rollback, **Workers & Pages → sector-control-coop → Deployments** can roll back to the previous version (site files included).
