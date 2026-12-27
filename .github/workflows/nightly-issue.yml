@@ -13,6 +13,7 @@ on:
       - Field reports
       - GPU profile
       - GPU runner sweep
+      - Production deploy
       - README media
       - Stall hunt (nightly)
       - Test coverage

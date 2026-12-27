@@ -31,6 +31,7 @@ import {
   type Snapshot,
   type WireSnapshot,
 } from "./protocol";
+import { newPace } from "../missions/pacing";
 import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
@@ -622,7 +623,7 @@ export function battleSnapshot(
     offensive: g.offensive,
     ...(g.hold ? { hold: g.hold } : {}),
     ...(g.orders ? { orders: g.orders } : {}),
-    ...(g.mission ? { mission: { ...g.mission, roles: {} } } : {}),
+    ...(g.mission ? { mission: { ...g.mission, roles: {}, pace: newPace() } } : {}),
     rainSince: g.rainSince,
     standTo: g.standTo,
     // Capture the flag's flags; the bots' orders stay on the server.

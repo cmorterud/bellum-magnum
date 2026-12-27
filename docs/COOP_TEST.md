@@ -45,7 +45,7 @@ One-time setup:
 2. Create an API token under **My Profile → API Tokens → Create Token** from the **Edit Cloudflare Workers** template, limited to your account.
 3. Copy the **Account ID** from the Workers & Pages overview.
 4. In the repository, under **Settings → Secrets and variables → Actions**, add the secret `CLOUDFLARE_ACCOUNT_ID`; put `CLOUDFLARE_API_TOKEN` (and optionally `COOP_TEST_ROOM`, a private room, below) in the **production** environment instead ([DEPLOY.md](DEPLOY.md#the-production-environment)).
-5. Merge to main, or use **Run workflow** (optionally with Deploy now) on main. The `publish` job's log prints the Worker's addresses: `https://bellummagnum.com` and `https://sector-control-coop.<subdomain>.workers.dev`.
+5. Use **Run workflow** on main. The `publish` job's log prints the Worker's addresses: `https://bellummagnum.com` and `https://sector-control-coop.<subdomain>.workers.dev`.
 6. The production build in `ci.yml` opens co-op rooms on its own origin, `https://bellummagnum.com`. If the Worker lives elsewhere, set the Actions **variable** `VITE_COOP_URL` to its URL and rerun **Production deploy** on main. PR builds never connect.
 
 ### Open squads
@@ -63,7 +63,7 @@ Optional. With the secret `COOP_TEST_ROOM` set, invite a tester with `https://be
 
 Run `npm run check:coop` to type-check the Worker, and `npm test -- src/coop src/coop-simulation.test.ts` for room and simulation tests.
 
-Run `npm run build` followed by `npm run test:coop-browser` to run the automated playtest against a local Worker and the production build. Set `CHROME_PATH` if Chrome is installed somewhere other than `/usr/bin/google-chrome`. The playtest starts its own servers on ports 4173 and 8787 and also runs on pull requests.
+Run `npm run build` followed by `npm run test:coop-browser` to run the automated playtest against a local Worker and the production build. Set `CHROME_PATH` if Chrome is installed somewhere other than `/usr/bin/google-chrome`. The playtest starts its own servers on ports 4173 and 8787 and also runs before every deploy, on Fort Vaux and Ypres.
 
 ## Profiling a live match over the internet
 
