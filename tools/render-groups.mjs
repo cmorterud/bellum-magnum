@@ -11,8 +11,7 @@
 // splits by those (ci.yml's "prior" job names the newest). So the split keeps
 // up with maps that grow by itself.
 //
-//   node tools/render-groups.mjs [measured.json]          prints the matrix JSON
-//   node tools/render-groups.mjs --fast [measured.json]   the same for a PR's fast checks
+//   node tools/render-groups.mjs [measured.json]   prints the matrix JSON
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -23,21 +22,6 @@ import { pathToFileURL } from "node:url";
 export const groupCount = 12;
 /** Minutes before a job is cancelled; a slow runner is about 1.5x a fast one. */
 export const timeoutMinutes = 20;
-
-/**
- * Every PR runs the same checks fast: a fraction of the pixels at low quality
- * (render-review.mjs REVIEW_FAST), which takes about half the time, and
- * without the detail viewpoints (`:views`), which only take pictures. Eight
- * jobs: with five the slowest took 6 to 13 min and every PR waited for it.
- */
-export const fastGroupCount = 8;
-export const fastShare = 0.5;
-export const fastEntries = (timings) =>
-  Object.fromEntries(
-    Object.entries(timings)
-      .filter(([entry]) => !entry.includes(":views"))
-      .map(([entry, seconds]) => [entry, seconds * fastShare]),
-  );
 
 /**
  * Longest-first greedy fill: each entry joins the least loaded job. Entries
@@ -91,8 +75,6 @@ function main([measuredPath, ...rest]) {
     console.log(JSON.stringify(blendRenderTimes(committedTimings(), used, measured), null, 2));
     return;
   }
-  const fast = measuredPath === "--fast";
-  if (fast) measuredPath = rest[0];
   let measured = {};
   if (measuredPath) {
     try {
@@ -101,10 +83,7 @@ function main([measuredPath, ...rest]) {
       console.error(`::warning title=No measured render timings::${error.message}; splitting by tools/render-timings.json.`);
     }
   }
-  const matrix = fast
-    ? renderGroups(fastEntries(committedTimings()), fastEntries(measured), fastGroupCount)
-    : renderGroups(committedTimings(), measured);
-  console.log(JSON.stringify(matrix));
+  console.log(JSON.stringify(renderGroups(committedTimings(), measured)));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main(process.argv.slice(2));
