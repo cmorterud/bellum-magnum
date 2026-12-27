@@ -709,6 +709,13 @@ export class CoopClient {
     return true;
   }
 
+  /** This player's vote on where to fight next (src/coop/ballot.ts). */
+  ballot(choice: number) {
+    if (!this.ended || !this.ready || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    this.socket.send(JSON.stringify({ type: "ballot", round: this.round, choice }));
+    return true;
+  }
+
   /**
    * Sends one tick's input. local: the shown copy of the player's soldier;
    * with it, returns true when the input fires a shot the page should show

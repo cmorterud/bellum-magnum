@@ -119,9 +119,10 @@ it("seats strangers on the side with fewer players, starts at once and fills eve
   }
 }, 60_000);
 
-it("moves on to the next battlefield after a round, and a page back late takes its soldier from the bot", async () => {
+it("lets its players vote on the next battlefield after a round, and a page back late takes its soldier from the bot", async () => {
   const { FortVauxRoom } = await import("./coop");
-  const { battleSetup, coopMapRevision, coopProtocol, nextBattle } = await import("../src/coop/protocol");
+  const { battleSetup, coopMapRevision, coopProtocol } = await import("../src/coop/protocol");
+  const { ballotRules, battleChoices } = await import("../src/coop/ballot");
   const { loadCoopBattle } = await import("../src/coop/maps");
   const name = "pb-bcdefghjkmnp";
   const sockets: FakeSocket[] = [];
@@ -146,6 +147,7 @@ it("moves on to the next battlefield after a round, and a page back late takes i
     room?: Room;
     round: number;
     rematchUntil: number;
+    nextKits: unknown[];
     timer?: ReturnType<typeof setInterval>;
     name?: string;
     roundEnded(room: unknown): void;
@@ -189,12 +191,26 @@ it("moves on to the next battlefield after a round, and a page back late takes i
       );
     const room = object.room!;
     expect(room.game.humanPlayerIds.sort()).toEqual([0, 1]);
-    // The round ends: the room names the next battlefield on the rotation.
+    // The round ends: the room offers the next battlefields on the rotation.
     room.game.phase = "ended";
     object.roundEnded(room);
-    const next = nextBattle(setup);
-    const rematch = messages(a).findLast((m) => m.type === "rematch");
-    expect(rematch.setup).toEqual(next);
+    const news = () => messages(a).findLast((m) => m.type === "rematch");
+    expect(news().setup).toEqual(setup);
+    expect(news().ballot).toMatchObject({ votes: [0, 0, 0], mine: null });
+    expect(news().ballot.left).toBeGreaterThan(ballotRules.leastMs);
+    // Both want the third. Being ready changes nothing while the vote is open.
+    const [, , next] = battleChoices(setup);
+    for (const socket of [a, b]) await object.webSocketMessage(socket, JSON.stringify({ type: "ballot", round: object.round, choice: 2 }));
+    await object.webSocketMessage(a, JSON.stringify({ type: "ballot", round: object.round, choice: 7 }));
+    for (const socket of [a, b])
+      await object.webSocketMessage(socket, JSON.stringify({ type: "rematch", round: object.round, kit: "rifleman" }));
+    expect(object.room).toBe(room);
+    expect(news().ballot).toMatchObject({ votes: [0, 0, 2], mine: 2 });
+    expect(news().ballot.left).toBeLessThanOrEqual(ballotRules.leastMs);
+    object.nextKits = object.nextKits.map(() => null);
+    object.tryRematch(Date.now() + ballotRules.leastMs);
+    expect(news().setup).toEqual(next);
+    expect(news().ballot).toBeUndefined();
     // Player A is back on the new battlefield and ready; B's page is still building it.
     await object.webSocketMessage(a, JSON.stringify({ type: "rematch", round: object.round, kit: "rifleman" }));
     expect(object.room).toBe(room);

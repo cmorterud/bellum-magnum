@@ -13,7 +13,6 @@ import {
   coopSquadSeats,
   squadSeats,
   coopTeamSize,
-  nextBattle,
   roomSeats,
   seatSide,
   trimSeats,
@@ -48,6 +47,7 @@ import type { Loadout } from "../src/loadouts";
 import { resumeOf } from "../src/missions/flow";
 import type { MissionResume } from "../src/missions/types";
 import type { PlayerLook } from "../src/player-look";
+import { Ballot, ballotRules, battleChoices, squadChoices } from "../src/coop/ballot";
 import { stepsPerSecond } from "../src/engine/tick";
 import {
   addressKey,
@@ -69,6 +69,8 @@ import type { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
 import { callerAddress, overLimit } from "./limits";
 import { askAgain } from "./ask-again";
+import { battleEnds } from "./battle-ends";
+import { fairPlayPoint, statsPoint } from "./room-points";
 import { cspReportRequest } from "./csp-reports";
 import { holdSeat, nextHeldChange, seatBesideHeld, shownSeats, stillHeld, type HeldSeat } from "./held-seats";
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
@@ -175,9 +177,9 @@ const movedReturnMs = 90_000;
 const maxPending = 2;
 // A public battle takes strangers arriving together.
 const maxBattlePending = 6;
-// A public battle's break between rounds: pages build the next battlefield,
-// and whoever is back and ready when it ends starts the round.
-const battleIntermissionMs = 45_000;
+// A public battle's break once the vote has named the next battlefield: pages
+// build it, and whoever is back and ready when it ends starts the round.
+const battleIntermissionMs = 36_000;
 /** Two rounds of the same mission at the same level. */
 const missionKey = (s: CoopSetup) => `${s.map} ${s.mode} ${s.difficulty}`;
 // State messages sent on each socket, numbered so a client can tell one never came.
@@ -256,23 +258,6 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-// When a public battle's clock runs out, for the landing's battle list: the
-// clock its players see (the attack's deadline on attack and defend), or the
-// next battle's start between rounds. Rounded to 15 s, so the listing only
-// changes, and goes to the lobby, when the clock really moves.
-function battleEnds(
-  game: { tick: number; duration: number; offensive?: { deadline: number } | null },
-  phase: BattleListing["phase"],
-  rematchUntil: number,
-  now: number,
-): { ends?: number } {
-  const round = (at: number) => Math.round(at / 15_000) * 15_000;
-  if (phase === "ended") return rematchUntil > now ? { ends: round(rematchUntil) } : {};
-  const end = game.offensive ? game.offensive.deadline : game.duration;
-  if (!Number.isFinite(end) || end >= Number.MAX_SAFE_INTEGER) return {};
-  return { ends: round(now + (Math.max(0, end - game.tick) * 1000) / coopTickRate) };
-}
-
 export class FortVauxRoom extends DurableObject<Env> {
   private room?: CoopRoom;
   private stats = new RoomStatsWindow(Date.now());
@@ -302,6 +287,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   private nextSetup?: CoopSetup;
   // The last big step of a mission the squad has just lost: it starts again from there while it plays the same one.
   private missionFrom?: { from: MissionResume; of: string };
+  private ballot?: Ballot;
   private round = 0;
   // A start is loading its battlefield; a second one waits for it.
   private starting = false;
@@ -415,6 +401,9 @@ export class FortVauxRoom extends DurableObject<Env> {
       } else if (input?.type === "next") {
         if (room.game.phase === "ended" && input.round === this.round && !room.setup.public)
           await this.moveSquad(current.seat, input.setup, now);
+      } else if (input?.type === "ballot") {
+        if (room.game.phase === "ended" && input.round === this.round && this.ballot?.cast(current.seat, input.choice))
+          this.tryRematch(now);
       } else if (input?.type === "listed") {
         if (room.setup.public) return;
         const here = this.connected(),
@@ -854,6 +843,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.nextKits[seat] = null;
     this.room?.leave(seat);
     this.votes.cancel(seat);
+    this.ballot?.forget(seat);
     const socket = session.socket;
     if (socket?.readyState === WebSocket.OPEN) {
       if (message) this.reject(socket, message);
@@ -874,7 +864,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     session.returnBy = Date.now() + (this.moved() ? Math.max(movedReturnMs, this.returnMs()) : this.returnMs());
     session.droppedAt = Date.now();
     this.room?.clearInput(session.claim.seat);
-    if (this.room?.game.phase === "ended" && this.rematchUntil) {
+    if (this.room?.game.phase === "ended" && this.rematchUntil && !this.settleBallot(Date.now())) {
       this.publishRematch();
       this.scheduleRematchExpiry();
     }
@@ -977,6 +967,8 @@ export class FortVauxRoom extends DurableObject<Env> {
     const seated: Presence = seats.map((seat) => !!this.sessions?.[seat]);
     const setup = this.nextSetup ?? this.room!.setup;
     const kits = seats.map((seat) => this.nextKits[seat] ?? this.sessions?.[seat]?.claim.kit ?? null);
+    const here = this.voters(),
+      now = Date.now();
     const lead = this.sessions?.[squadLeader(seated.map((on, seat) => on && connected[seat])) ?? 0]?.claim;
     for (const player of this.players())
       if (player.socket) {
@@ -991,8 +983,27 @@ export class FortVauxRoom extends DurableObject<Env> {
           kits,
           looks: seats.map((seat) => this.sessions?.[seat]?.claim.look ?? null),
           listed: !!lead?.listed,
+          ...(this.ballot?.open(here) ? { ballot: this.ballot.view(player.claim.seat, here, now) } : {}),
         });
       }
+  }
+
+  /** Counts the vote on where to fight next (src/coop/ballot.ts); true once it has moved the players on. */
+  private settleBallot(now: number) {
+    const ballot = this.ballot,
+      last = this.nextSetup ?? this.room!.setup,
+      next = ballot?.decided(this.voters(), now);
+    // A squad staying where it is only has to press Ready.
+    if (this.starting || !ballot || !next || next === (last.public ? undefined : ballot.choices[0])) return false;
+    this.ballot = undefined;
+    if (last.public) {
+      this.nextSetup = next;
+      this.rematchUntil = now + battleIntermissionMs;
+      this.publishRematch();
+      this.scheduleRematchExpiry();
+      // The leader may have changed how good the bots are since the vote opened.
+    } else void this.moveTo({ ...next, difficulty: last.difficulty });
+    return true;
   }
 
   /** The squad leader moved the next round to another battlefield or side. */
@@ -1019,9 +1030,10 @@ export class FortVauxRoom extends DurableObject<Env> {
   // page builds the new battlefield before it comes back.
   private async moveSquad(seat: Seat, setup: CoopSetup, now: number) {
     // The leader is the first seat whose player is here (src/coop/muster.ts musterLeader).
-    const connected = this.connected();
-    const seated: Presence = coopSeats.map((id) => !!this.sessions?.[id] && connected[id]);
-    if (squadLeader(seated) !== seat || !this.rematchUntil || now >= this.rematchUntil) return;
+    if (squadLeader(this.connected()) === seat && this.rematchUntil && now < this.rematchUntil) await this.moveTo(setup);
+  }
+
+  private async moveTo(setup: CoopSetup) {
     const current = this.nextSetup ?? this.room!.setup;
     if (JSON.stringify(current) === JSON.stringify(setup)) return;
     try {
@@ -1037,6 +1049,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       current.map !== setup.map || current.side !== setup.side || current.mode !== setup.mode || !!current.versus !== !!setup.versus;
     this.nextSetup = JSON.stringify(setup) === JSON.stringify(room.setup) ? undefined : setup;
     if (placeChanged) {
+      this.ballot = undefined;
       this.nextKits = coopSeats.map(() => null);
       this.rematchUntil = Date.now() + this.rematchTimeout() + movedReturnMs;
     }
@@ -1062,6 +1075,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.stop("The squad's room closed after waiting too long. Press Rejoin the squad to open it again.");
       return;
     }
+    if (this.settleBallot(now)) return;
     // Whoever dropped a while ago doesn't hold the others up: a bot has their
     // soldier until they are back (rejoin). After a move every page is away
     // building the battlefield, so there everyone is waited for.
@@ -1069,12 +1083,13 @@ export class FortVauxRoom extends DurableObject<Env> {
       connected = this.connected();
     // A public battle's break ends on time: whoever is ready fights, and the
     // rest come in as their pages arrive (rejoin), their soldiers bots till then.
-    const due = battle && now >= this.rematchUntil;
+    const due = battle && now >= this.rematchUntil,
+      voting = battle && !!this.ballot;
     if (due && !players.some((p) => this.nextKits[p.claim.seat])) {
       this.stop("Nobody came back for the next battle.");
       return;
     }
-    if (due || (players.length && players.every((p) => this.nextKits[p.claim.seat] && connected[p.claim.seat]))) {
+    if (due || (!voting && players.length && players.every((p) => this.nextKits[p.claim.seat] && connected[p.claim.seat]))) {
       if (this.starting) return;
       this.starting = true;
       const kits = coopSeats.map((seat) => (this.sessions?.[seat] ? this.nextKits[seat] : null)),
@@ -1098,6 +1113,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     const now = Date.now();
     const deadline = Math.min(
       this.rematchUntil,
+      this.ballot?.closesAt(this.voters()) ?? Infinity,
       ...this.players().map((p) => p.returnBy ?? Infinity),
       ...this.players().flatMap((p) => (p.droppedAt !== undefined && p.droppedAt + standInMs > now ? [p.droppedAt + standInMs] : [])),
     );
@@ -1201,7 +1217,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     const rate = stepsPerSecond(room.stepTicks);
     clearTimeout(this.rematchTimer);
     this.rematchUntil = 0;
-    this.nextSetup = undefined;
+    this.nextSetup = this.ballot = undefined;
     this.nextKits = coopSeats.map(() => null);
     this.round++;
     this.totals.rounds++;
@@ -1262,12 +1278,15 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.sendTally();
     this.logStats({ coopRoom: this.status(), roundEnded: summarizeWindows(this.recent), totals: this.totals });
     if (room.setup.public) {
-      // A public battle moves on by itself: every page builds the next
-      // battlefield, and the round starts with whoever is back in time.
-      this.nextSetup = nextBattle(room.setup);
+      // A public battle moves on by itself: its players vote on where, every page
+      // builds that battlefield, and the round starts with whoever is back in time.
+      this.ballot = new Ballot(battleChoices(room.setup), Date.now(), true);
       this.nextKits = coopSeats.map(() => null);
-      this.rematchUntil = Date.now() + battleIntermissionMs;
-    } else this.rematchUntil = Date.now() + this.rematchTimeout();
+      this.rematchUntil = Date.now() + ballotRules.publicMs + battleIntermissionMs;
+    } else {
+      this.ballot = new Ballot(squadChoices(room.setup), Date.now(), false);
+      this.rematchUntil = Date.now() + this.rematchTimeout();
+    }
     this.publishRematch();
     this.scheduleRematchExpiry();
   }
@@ -1508,11 +1527,9 @@ export class FortVauxRoom extends DurableObject<Env> {
     });
     console.log(json);
     try {
-      this.env.COOP_STATS?.writeDataPoint({
-        indexes: [this.ctx.id.toString().slice(0, 16)],
-        blobs: ["fairPlay", this.room?.setup.map ?? "", this.roomName() ?? "", json.slice(0, 15_000)],
-        doubles: [this.room?.game.tick ?? 0, this.room?.game.teamSize ?? 0, this.voters().length, 0, 0, 0, 0, 0],
-      });
+      this.env.COOP_STATS?.writeDataPoint(
+        fairPlayPoint(this.ctx.id.toString(), this.roomName(), json, this.room?.setup.map, this.room?.game, this.voters().length),
+      );
     } catch (error) {
       this.countError("fairPlay", error);
     }
@@ -1550,22 +1567,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     const json = JSON.stringify(line);
     console.log(json);
     try {
-      const { coopRoom } = line,
-        minute = line.lastMinute as ReturnType<typeof summarizeWindows> | undefined;
-      this.env.COOP_STATS?.writeDataPoint({
-        indexes: [this.ctx.id.toString().slice(0, 16)],
-        blobs: [line.roundEnded ? "roundEnded" : "minute", coopRoom.map ?? "", this.roomName() ?? "", json.slice(0, 15_000)],
-        doubles: [
-          coopRoom.tick,
-          coopRoom.teamSize,
-          coopRoom.playersConnected,
-          Math.max(0, ...coopRoom.pings.map(Number).filter(Number.isFinite)),
-          minute?.ticksPerSecond?.mean ?? 0,
-          minute?.ticksPerSecond?.min ?? 0,
-          minute?.kbOutPerSecondPerPlayer ?? 0,
-          Math.max(0, ...(minute?.bufferedMaxBytes ?? [0])),
-        ],
-      });
+      this.env.COOP_STATS?.writeDataPoint(statsPoint(this.ctx.id.toString(), this.roomName(), json, line));
     } catch (error) {
       this.countError("stats", error);
     }
@@ -1766,7 +1768,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.timer = undefined;
     clearTimeout(this.rematchTimer);
     this.rematchUntil = 0;
-    this.nextSetup = undefined;
+    this.nextSetup = this.ballot = undefined;
     this.round = 0;
     this.room = undefined;
     this.sessions = undefined;

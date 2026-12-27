@@ -276,6 +276,16 @@ export type Rematch = { type: "rematch"; round: number; kit: Loadout | null };
 // the squad fights next: another battlefield, side or bot difficulty.
 // round: 0 before the first round, while the squad musters.
 export type NextBattle = { type: "next"; round: number; setup: CoopSetup };
+// The player's vote on where to fight next (src/coop/ballot.ts), and the vote as each page is told of it.
+export type BallotChoice = { type: "ballot"; round: number; choice: number };
+export type BallotView = {
+  choices: Pick<CoopSetup, "map" | "mode">[];
+  /** Votes for each choice, and this player's own. */
+  votes: number[];
+  mine: number | null;
+  /** Milliseconds left, in a public battle. */
+  left?: number;
+};
 // Before the first round: ready (kit) or not (null). The round starts once
 // every player in the squad is ready.
 export type MusterReady = { type: "ready"; kit: Loadout | null; look?: PlayerLook };
@@ -760,6 +770,8 @@ export type RoomMessage =
       kits: (Loadout | null)[];
       looks: Looks;
       listed: boolean;
+      /** The vote on where to fight next, while it is open. */
+      ballot?: BallotView;
     }
   // To players mustering for the first round: who is in, their kits and readiness, the match and the listing.
   // away: a seat held for a player whose page is reloading.
@@ -901,6 +913,7 @@ export function readClientMessage(
   | SquadListed
   | ReportPlayer
   | CastVote
+  | BallotChoice
   | { type: "leave" }
   | { type: "start" }
   | undefined {
@@ -923,6 +936,8 @@ export function readClientMessage(
   }
   if (value.type === "ready" && (value.kit === null || (typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout))))
     return { type: "ready", kit: value.kit as Loadout | null, look: readLook(value.look) };
+  if (value.type === "ballot" && roundNumber(value.round) && Number.isInteger(value.choice) && (value.choice as number) >= 0)
+    return { type: "ballot", round: value.round, choice: value.choice as number };
   if (value.type === "listed" && typeof value.listed === "boolean") return { type: "listed", listed: value.listed };
   if (value.type === "report" && isSeat(value.seat) && isReportReason(value.reason))
     return { type: "report", seat: value.seat, reason: value.reason };

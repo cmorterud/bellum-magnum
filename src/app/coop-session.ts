@@ -20,6 +20,7 @@ import {
   type Presence,
   type RoomMessage,
 } from "../coop/protocol";
+import { showBallot, showBallotResult } from "../coop/ballot-view";
 import {
   musterCodeHTML,
   musterHTML,
@@ -398,12 +399,25 @@ export function joinCoop(host: CoopSessionHost) {
   coopState.client = client;
 }
 
-// A public battle's debrief: long enough to read the scores, short of the
-// room's 45 s break (worker/coop.ts battleIntermissionMs) with time to load.
-const battleDebriefMs = 12_000;
+// How long a public battle's players see which battlefield won the vote before
+// every page goes there; the room waits for them (worker/coop.ts battleIntermissionMs).
+const battleMoveMs = 3_000;
 let battleMoveTimer: ReturnType<typeof setTimeout> | undefined;
 export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
   if (coopState.movingSquad) return;
+  showBallot(packet.ballot, host.musterMaps(), host.map.id, (choice) => coopState.client?.ballot(choice));
+  if (packet.setup.public && packet.ballot) {
+    // Voting on the next battle: nobody goes anywhere, or gets ready, until it is decided.
+    liftCoverToScreen();
+    if (!document.getElementById("muster-ballot")) {
+      const status = document.getElementById("coop-status");
+      if (status) status.textContent = "This battle has just ended · Its players are voting on the next one";
+    } else {
+      host.el("coop-rematch-status").textContent = "The next battle starts by itself. You keep your side.";
+      host.el("primary").textContent = "Next battle soon";
+    }
+    return;
+  }
   // This page's battlefield and side: the last round's, or the briefing's.
   const side = host.started && host.coopRoomSetup ? host.coopRoomSetup.side : host.playerSide();
   if (
@@ -412,12 +426,13 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
     packet.setup.mode !== host.pageCoopMode ||
     !!packet.setup.versus !== (host.started && host.coopRoomSetup ? !!host.coopRoomSetup.versus : host.pageVersus)
   ) {
-    // A public battle's debrief stays up a while before every page moves on.
+    // The vote's result is up for a moment before every page moves on.
     if (packet.setup.public && host.started) {
       if (battleMoveTimer === undefined) {
         const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
-        if (status) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} in ${battleDebriefMs / 1000} seconds`;
-        battleMoveTimer = setTimeout(() => followSquad(host, packet.setup), battleDebriefMs);
+        const shown = showBallotResult(packet.setup.map, coopMapNames[packet.setup.map], battleMoveMs / 1000);
+        if (status && !shown) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} in ${battleMoveMs / 1000} seconds`;
+        battleMoveTimer = setTimeout(() => followSquad(host, packet.setup), battleMoveMs);
       }
       return;
     }

@@ -40,14 +40,15 @@ const difficultyNames: Record<string, string> = { recruit: "Easy", regular: "Nor
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** The frame; its parts fill in as the squad's news arrives. */
-export function musterHTML(statusId: string) {
-  return `<section class="muster" id="coop-muster" aria-label="Lobby">
-    <header class="muster-head"><div class="muster-title"><div class="eyebrow">CO-OP SQUAD</div><h2>Lobby</h2></div>
+export function musterHTML(statusId: string, battle = false) {
+  return `<section class="muster${battle ? " battle" : ""}" id="coop-muster" aria-label="Lobby">
+    <header class="muster-head"><div class="muster-title"><div class="eyebrow">${battle ? "PVP BATTLE" : "CO-OP SQUAD"}</div><h2>${battle ? "Next battle" : "Lobby"}</h2></div>
       <div class="muster-code" id="muster-code"></div>
       <div class="muster-share"><button type="button" class="secondary" id="muster-invite">Copy invite link</button>
         <input id="muster-invite-url" type="text" aria-label="Squad invite link" readonly hidden><span id="muster-invite-status" role="status"></span></div>
       <label class="muster-listed"><input type="checkbox" id="muster-listed"> <span>Let anyone join</span></label>
     </header>
+    <div class="muster-ballot" id="muster-ballot" hidden></div>
     <div class="muster-body"><div class="muster-seats" id="muster-seats"></div><aside class="muster-match" id="muster-match"></aside></div>
     <p class="muster-status" id="${statusId}" role="status"></p>
   </section>`;

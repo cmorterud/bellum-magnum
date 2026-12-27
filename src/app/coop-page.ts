@@ -139,7 +139,7 @@ export function showCoopDebrief() {
     told?.subtitle ?? (game.hold ? holdSummary(game) : game.orders ? ordersSummary(game) : score),
     "Ready to play again",
     () => {},
-    musterHTML("coop-rematch-status") +
+    musterHTML("coop-rematch-status", battleMode) +
       (told?.html ?? holdRunReport()) +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
       keepSection() +
@@ -171,7 +171,7 @@ export function bindMuster() {
   const leave = document.createElement("button");
   leave.className = "secondary";
   leave.id = "leave-room";
-  leave.textContent = "Leave squad";
+  leave.textContent = battleMode ? "Leave battle" : "Leave squad";
   el("coop-muster").append(leave);
   leave.onclick = () => {
     coopState.client?.leave();
