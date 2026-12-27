@@ -1,4 +1,4 @@
-import { tuft, flowers, bricks, stones, brass, fragments } from "../../scatter-kinds";
+import { tuft, flowers, bricks, stones, brass, fragments, weeds, wisps } from "../../scatter-kinds";
 import type { MapScene } from "../map-scene";
 
 export const villageScene: MapScene = {
@@ -30,6 +30,8 @@ export const villageScene: MapScene = {
     stones("#8e8b82", "#6d6a63"),
     brass(0.05),
     fragments(0.03),
+    weeds("#6d8a3c", "#a98a76", 2.6),
+    wisps("#b7a468", "#7d5a34"),
   ],
   skyline: "mons",
   briefing: () => ({

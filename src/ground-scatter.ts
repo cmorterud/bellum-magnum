@@ -102,6 +102,50 @@ class BoxIndex {
   }
 }
 
+// Fills `out` with the places along the feet of a chunk's walls and cover where
+// something may grow: x, z and a number of their own.
+function wallFeet(near: Box[], x0: number, z0: number, size: number, perMetre: number, out: number[]) {
+  for (const b of near) {
+    if (b.h < 0.7 || b.walkable || b.y !== undefined) continue;
+    const around = 2 * (b.w + b.d),
+      n = Math.round(around * perMetre),
+      own = Math.round(b.x * 20),
+      own2 = Math.round(b.z * 20);
+    for (let i = 0; i < n; i++) {
+      let t = scatterHash(own, own2, i, 91) * around;
+      const off = 0.04 + scatterHash(own, own2, i, 92) ** 2 * 0.4,
+        side = scatterHash(own, own2, i, 93) < 0.5 ? -1 : 1;
+      t /= 2;
+      const x = t < b.w ? b.x - b.w / 2 + t : b.x + side * (b.w / 2 + off),
+        z = t < b.w ? b.z + side * (b.d / 2 + off) : b.z - b.d / 2 + (t - b.w);
+      if (x < x0 || z < z0 || x >= x0 + size || z >= z0 + size) continue;
+      out.push(x, z, b.baseY ?? NaN);
+    }
+  }
+}
+
+// Where the ground breaks off within reach of (x, z): the edge, which way it
+// falls and how steeply. Nothing on open ground or a gentle slope.
+const lipReach = 0.45;
+function edgeNear(map: MapDefinition, x: number, z: number, y: number, turn: number) {
+  for (let i = 0; i < 4; i++) {
+    const a = ((i + turn) * Math.PI) / 2,
+      dx = Math.round(Math.cos(a)),
+      dz = Math.round(Math.sin(a));
+    if (y - groundHeight(x + dx * lipReach, z + dz * lipReach, map) < 0.3) continue;
+    let near = 0,
+      far = lipReach;
+    for (let k = 0; k < 5; k++) {
+      const mid = (near + far) / 2;
+      if (y - groundHeight(x + dx * mid, z + dz * mid, map) > 0.04) far = mid;
+      else near = mid;
+    }
+    const run = 0.3,
+      fall = y - groundHeight(x + dx * (near + run), z + dz * (near + run), map);
+    if (fall > 0.3) return { x: x + dx * near, z: z + dz * near, dx, dz, down: Math.atan2(fall, run) };
+  }
+}
+
 const builtKinds = new Set<Box["kind"]>(["building", "masonry", "concrete", "rubble"]);
 
 export interface ScatterChunk {
@@ -247,23 +291,50 @@ export class ScatterField {
       halfD = map.depth / 2;
     const chunk: ScatterChunk = { matrices: [], centres: [], counts: [] };
     for (const [k, kind] of this.kinds.entries()) {
-      const candidates = Math.round(kind.density * this.density * size * size);
+      const feet: number[] = [];
+      if (kind.foot) wallFeet(near, x0, z0, size, kind.foot * this.density, feet);
+      const candidates = kind.foot ? feet.length / 3 : Math.round(kind.density * this.density * size * size);
       const matrices = new Float32Array(candidates * 16),
         centres = new Float32Array(candidates * 3);
       let count = 0;
       for (let c = 0; c < candidates; c++) {
-        const x = x0 + scatterHash(ix, iz, k, c * 7) * size,
-          z = z0 + scatterHash(ix, iz, k, c * 7 + 1) * size;
+        let x = kind.foot ? feet[c * 3] : x0 + scatterHash(ix, iz, k, c * 7) * size,
+          z = kind.foot ? feet[c * 3 + 1] : z0 + scatterHash(ix, iz, k, c * 7 + 1) * size;
         if (Math.abs(x) > halfW - 0.5 || Math.abs(z) > halfD - 0.5) continue;
         let w = kind.weight(at(x, z));
         if (kind.clump) w *= 1 - kind.clump + kind.clump * 2 * flat((lookNoise(x * 0.33 + k * 17, z * 0.33 - k * 9) - 0.25) / 0.6);
         if (scatterHash(ix, iz, k, c * 7 + 2) >= w) continue;
         if (map.coast && coastDistance(x, z, map) < 1.5) continue;
-        if (near.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.15 && Math.abs(z - b.z) < b.d / 2 + 0.15)) continue;
+        const clear = kind.foot ? 0.02 : 0.15;
+        if (near.some((b) => Math.abs(x - b.x) < b.w / 2 + clear && Math.abs(z - b.z) < b.d / 2 + clear)) continue;
         // The field is sampled every two metres; a road's edge is sharper.
-        if (kind.rooted && villageRoad(map, x, z) > 0.25) continue;
+        if (kind.rooted && !kind.foot && villageRoad(map, x, z) > 0.25) continue;
         if (!kind.blastProof && terrainCut(x, z, map) > scatterRules.cutDepth) continue;
-        const y = groundHeight(x, z, map);
+        let y = groundHeight(x, z, map);
+        if (kind.lip) {
+          const edge = edgeNear(map, x, z, y, Math.floor(scatterHash(ix, iz, k, c * 7 + 3) * 4));
+          if (!edge) continue;
+          ({ x, z } = edge);
+          y = groundHeight(x, z, map);
+          const scale = kind.size[0] + (kind.size[1] - kind.size[0]) * scatterHash(ix, iz, k, c * 7 + 5),
+            cos = Math.cos(edge.down) * scale,
+            sin = Math.sin(edge.down) * scale;
+          // Its length runs down the face, its thickness off it.
+          matrices.set(
+            [
+              ...[edge.dx * cos, -sin, edge.dz * cos, 0],
+              ...[edge.dx * sin, cos, edge.dz * sin, 0],
+              ...[-edge.dz * scale, 0, edge.dx * scale, 0],
+              ...[x, y, z, 1],
+            ],
+            count * 16,
+          );
+          centres.set([x, y, z], count * 3);
+          count++;
+          continue;
+        }
+        // An upper storey or a wall sunk in a bank has no foot here.
+        if (kind.foot && Math.abs(feet[c * 3 + 2] - y) > 0.4) continue;
         const r = 0.3,
           slope = Math.max(
             Math.abs(groundHeight(x + r, z, map) - y),
@@ -612,6 +683,140 @@ export function scatterMesh(kind: Pick<ScatterKind, "shape" | "colors">, detail 
             q = m.vertex(x + 0.02 + Math.cos(t + 1.35) * size, h + size * 0.55, z + Math.sin(t + 1.35) * size, up, light);
           m.tri(centre, p, q);
         }
+      }
+      break;
+    }
+    case "weed": {
+      // Stalks with leaves in pairs, blades of grass between them, and crumbs of
+      // mortar and brick at the foot.
+      const stalks = Math.max(3, Math.round(6 * detail));
+      for (let i = 0; i < stalks; i++) {
+        const around = i * 2.39996 + 0.7,
+          out = 0.16 * Math.sqrt((i + 0.2) / stalks),
+          x = Math.cos(around) * out,
+          z = Math.sin(around) * out,
+          h = 0.16 + scatterHash(i, 31, 2, 3) * 0.22,
+          shade = 0.8 + scatterHash(i, 32, 2, 3) * 0.4,
+          leaf = linear(main, shade),
+          tip = linear(main, shade * 1.45),
+          tiers = 4;
+        for (let t = 0; t < tiers; t++)
+          for (const s of [0, Math.PI]) {
+            const turn = around + s + t * 1.5,
+              y = h * (0.25 + (0.75 * (t + 0.6)) / tiers),
+              long = 0.085 * (1.15 - t * 0.17),
+              cx = Math.cos(turn),
+              cz = Math.sin(turn);
+            const root = m.vertex(x, y, z, up, leaf),
+              left = m.vertex(x + cx * long * 0.5 - cz * long * 0.3, y + 0.012, z + cz * long * 0.5 + cx * long * 0.3, up, leaf),
+              right = m.vertex(x + cx * long * 0.5 + cz * long * 0.3, y + 0.012, z + cz * long * 0.5 - cx * long * 0.3, up, tip),
+              end = m.vertex(x + cx * long, y - 0.02, z + cz * long, up, tip);
+            m.tri(root, left, end);
+            m.tri(root, end, right);
+          }
+        const s0 = m.vertex(x - 0.004, -0.02, z, up, leaf),
+          s1 = m.vertex(x + 0.004, -0.02, z, up, leaf),
+          s2 = m.vertex(x, h, z, up, leaf);
+        m.tri(s0, s1, s2);
+      }
+      for (let i = 0; i < 8; i++) {
+        const around = i * 2.39996,
+          out = 0.09 + scatterHash(i, 33, 2, 3) * 0.14,
+          x = Math.cos(around) * out,
+          z = Math.sin(around) * out,
+          h = 0.1 + scatterHash(i, 34, 2, 3) * 0.16,
+          foot = linear(main, 0.8);
+        const a0 = m.vertex(x - 0.007, -0.02, z, up, foot),
+          a1 = m.vertex(x + 0.007, -0.02, z + 0.004, up, foot),
+          a2 = m.vertex(x + Math.cos(around) * 0.07, h, z + Math.sin(around) * 0.07, up, linear(main, 1.35));
+        m.tri(a0, a1, a2);
+      }
+      for (let i = 0; i < 3; i++) {
+        const t = 2 + i * 2.1;
+        m.rock(Math.cos(t) * 0.17, Math.sin(t) * 0.15, 0.022 + i * 0.008, 0.02 + i * 0.007, 40 + i, a, 0.2);
+      }
+      break;
+    }
+    case "wisps":
+      // Lying flat: straws crossed anyhow, and curled leaves.
+      for (let i = 0; i < 18; i++) {
+        const turn = scatterHash(i, 35, 2, 3) * Math.PI,
+          around = i * 2.39996,
+          out = 0.3 * Math.sqrt(i / 18),
+          x = Math.cos(around) * out,
+          z = Math.sin(around) * out,
+          long = 0.05 + scatterHash(i, 36, 2, 3) * 0.07,
+          dx = Math.cos(turn) * long,
+          dz = Math.sin(turn) * long,
+          y = 0.014 + (i % 4) * 0.004,
+          straw = i % 3 !== 0,
+          wide = straw ? 0.035 : 0.4,
+          shade = linear(straw ? main : accent, 0.75 + scatterHash(i, 37, 2, 3) * 0.5),
+          k = straw ? 1 : 0.42;
+        const p0 = m.vertex(x - dx * k, y, z - dz * k, up, shade),
+          p1 = m.vertex(x - dz * wide * k, y + (straw ? 0 : 0.012), z + dx * wide * k, up, shade),
+          p2 = m.vertex(x + dx * k, y + 0.006, z + dz * k, up, shade),
+          p3 = m.vertex(x + dz * wide * k, y + (straw ? 0 : 0.012), z - dx * wide * k, up, shade);
+        m.tri(p0, p1, p2);
+        m.tri(p0, p2, p3);
+      }
+      break;
+    case "scrap": {
+      // Two slats and the bearer they were nailed to, and a burst sandbag.
+      const pale = linear(main, 1.2),
+        sack = linear(accent, 1.15);
+      m.box(0, 0.03, 0, 0.3, 0.014, 0.045, 0.15, c, pale, 0.05);
+      m.box(0.05, 0.028, 0.14, 0.24, 0.013, 0.045, 0.32, linear(main, 0.8), c, -0.06);
+      m.box(0.1, 0.012, 0.06, 0.03, 0.018, 0.17, 0.2, linear(main, 0.7));
+      const ring = 9,
+        centre = m.vertex(-0.22, 0.07, -0.2, up, sack);
+      const edge = Array.from({ length: ring }, (_, i) => {
+        const t = (i / ring) * Math.PI * 2,
+          r = 0.12 + scatterHash(i, 38, 2, 3) * 0.09;
+        return m.vertex(
+          -0.22 + Math.cos(t) * r * 1.5,
+          0.004 + (i % 3) * 0.008,
+          -0.2 + Math.sin(t) * r,
+          up,
+          linear(accent, 0.7 + (i % 3) * 0.2),
+        );
+      });
+      edge.forEach((v, i) => m.tri(centre, v, edge[(i + 1) % ring]));
+      break;
+    }
+    case "lip": {
+      // Laid down the face: x runs down it, y stands off it, z along the edge.
+      const blades = Math.round(24 * detail);
+      for (let i = 0; i < blades; i++) {
+        const z = ((i + scatterHash(i, 41, 2, 3)) / blades - 0.5) * 0.7,
+          long = 0.1 + scatterHash(i, 42, 2, 3) ** 2 * 0.26,
+          off = 0.025 + scatterHash(i, 43, 2, 3) * 0.045,
+          sway = (scatterHash(i, 44, 2, 3) - 0.5) * 0.12,
+          wide = 0.007 / Math.sqrt(detail),
+          shade = 0.75 + scatterHash(i, 45, 2, 3) * 0.5,
+          root = linear(main, shade * 0.8),
+          tip = linear(main, shade * 1.35);
+        const v0 = m.vertex(-0.07, 0, z - wide, up, root),
+          v1 = m.vertex(-0.07, 0, z + wide, up, root),
+          v2 = m.vertex(long * 0.45, off, z + sway * 0.4 - wide, up, root),
+          v3 = m.vertex(long * 0.45, off, z + sway * 0.4 + wide, up, root),
+          v4 = m.vertex(long, off * 0.6, z + sway, up, tip);
+        m.tri(v0, v1, v3);
+        m.tri(v0, v3, v2);
+        m.tri(v2, v3, v4);
+      }
+      for (let i = 0; i < 6; i++) {
+        const z = (scatterHash(i, 46, 2, 3) - 0.5) * 0.6,
+          long = 0.2 + scatterHash(i, 47, 2, 3) * 0.4,
+          bend = (scatterHash(i, 48, 2, 3) - 0.5) * 0.16;
+        const v0 = m.vertex(0.04, 0.006, z - 0.005, up, a),
+          v1 = m.vertex(0.04, 0.006, z + 0.005, up, a),
+          v2 = m.vertex(long * 0.6, 0.022, z + bend - 0.003, up, a),
+          v3 = m.vertex(long * 0.6, 0.022, z + bend + 0.003, up, a),
+          v4 = m.vertex(long, 0.012, z + bend * 0.4, up, a);
+        m.tri(v0, v1, v3);
+        m.tri(v0, v3, v2);
+        m.tri(v2, v3, v4);
       }
       break;
     }
