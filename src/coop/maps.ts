@@ -39,6 +39,7 @@ async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinit
   const base = await loadCoopMap(id);
   // A field with nothing but a mission on it plays that, whatever was asked for.
   if (mapTraits(base).missionOnly) mode = "mission";
+  if (mapTraits(base).ctfOnly) mode = "ctf";
   if (mode === "ctf") {
     const { ctfMap, supportsCtf } = await import("../ctf");
     if (supportsCtf(base)) return { map: ctfMap(base), mode };
