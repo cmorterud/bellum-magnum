@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { currentStamps, lookFiles, staleHeat, staleMedia } from "./media-stamps.mjs";
+import { expectedFiles } from "./media-check.mjs";
+import { clipPieces, currentStamps, lookFiles, staleHeat, staleMedia } from "./media-stamps.mjs";
+import { previewShots } from "./map-preview-shots.mjs";
 
 const now = {
   pictures: { verdun: { own: "a", look: "l" }, village: { own: "b", look: "l" } },
@@ -62,4 +65,17 @@ test("every picture and clip gets a stamp from the real source, and Ypres by nig
   assert.notEqual(stamps.pictures.trenches.own, stamps.pictures["night-raid"].own);
   assert.deepEqual(stamps.layouts.beersheba, {});
   assert.ok(stamps.layouts.verdun.default);
+});
+
+test("every picture of the game in the README is one that keeps itself current", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8"),
+    shown = [...readme.matchAll(/src="((?:docs\/media|public)\/[^"]+)"/g)].map((match) => match[1]),
+    kept = [...Object.keys(previewShots), ...clipPieces.map((piece) => piece.name)].flatMap((name) =>
+      expectedFiles(name, { readme: true }).map(({ file }) => file),
+    );
+  assert.ok(shown.length > 6);
+  assert.deepEqual(
+    shown.filter((file) => !kept.includes(file)),
+    [],
+  );
 });

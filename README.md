@@ -55,12 +55,16 @@ Free, no install, no sign-in.</p>
 
 <table>
   <tr>
-    <td><img src="docs/media/screenshot-verdun.jpg" alt="A French soldier in the shell-stripped woods at Verdun"></td>
-    <td><img src="docs/media/screenshot-tank.jpg" alt="Commanding a British Mark IV tank at Ypres"></td>
+    <td><img src="public/covers/mission-charge.webp" alt="Australian light horse at the gallop with sabres drawn, in the Beersheba mission"></td>
+    <td><img src="public/covers/mission-airship.webp" alt="A man under his parachute as two burning airships go down behind him"></td>
   </tr>
   <tr>
-    <td><img src="docs/media/screenshot-village.jpg" alt="Shellfire in the streets of Mons"></td>
-    <td><img src="docs/media/screenshot-spring.jpg" alt="A British squad forming up in the morning fog on Spring Offensive"></td>
+    <td><img src="public/covers/mission-dawn-patrol.webp" alt="A two-seat bomber and its flight on the way to the lines on Dawn Patrol"></td>
+    <td><img src="public/clips/tanks.jpg" alt="A German A7V tank crossing open ground on Spring Offensive"></td>
+  </tr>
+  <tr>
+    <td><img src="public/covers/spring-offensive.webp" alt="Two British soldiers on the road through the ruined village on Spring Offensive, the cathedral ahead"></td>
+    <td><img src="public/covers/verdun.webp" alt="A French soldier in the woods at Verdun, smoke rising beyond them"></td>
   </tr>
 </table>
 
@@ -183,7 +187,7 @@ GitHub Actions runs one pipeline as two workflows: [PR checks](https://github.co
 
 The render jobs verify the loadouts offered by each briefing. Railhead also opens the built Armory and checks its displayed weapon stats against the gameplay profiles. Training exercises the emplacement controls through deployment and packing. Map and model PRs labelled `visual-comparison` get downloadable side-by-side images from the target branch and proposed merge. The separate **Battlefield audits** workflow runs nightly or on demand and saves seeded AI, map and CPU performance reports. See [RENDER_REVIEW.md](docs/RENDER_REVIEW.md) for artifacts and local commands.
 
-The website's pictures and clips and the README's GIFs are rendered, not recorded, and keep themselves current: the **README media** workflow retakes a map's pictures within hours of a change to that map, refilms the clips ([tools/readme-set-pieces.mjs](tools/readme-set-pieces.mjs)) on nights after the game's look changed and the README's GIFs on Sundays, and publishes them once they pass the checks. Locally, `npm run build -- --base /sector-control/` then `npm run media` (or `npm run media -- collapse`) writes them to `docs/media`. See [RENDER_REVIEW.md](docs/RENDER_REVIEW.md#readme-media).
+The website's pictures and clips and this README's GIFs and screenshots (the website's own loading screens) are rendered, not recorded, and keep themselves current: the **README media** workflow retakes a map's pictures within hours of a change to that map, refilms the clips ([tools/readme-set-pieces.mjs](tools/readme-set-pieces.mjs)) on nights after the game's look changed and the README's GIFs on Sundays, and publishes them once they pass the checks. Locally, `npm run build -- --base /sector-control/` then `npm run media` (or `npm run media -- collapse`) writes them to `docs/media`. See [RENDER_REVIEW.md](docs/RENDER_REVIEW.md#readme-media).
 
 A main push deploys to Cloudflare (site and co-op Worker in one deploy, at bellummagnum.com) only after tests, build and every map's browser check pass. Browser errors, missing assets, WebGL initialization failures and failure to progress through gameplay fail the rendered check. The same run then plays the live site solo and in co-op and stamps a `vYYYY.MM.DD.N` release. PRs run the build, the tests and a fast version of every map's browser check, and deploy nothing. See [RENDER_REVIEW.md](docs/RENDER_REVIEW.md) and [CI_PIPELINE.md](docs/CI_PIPELINE.md).
 
