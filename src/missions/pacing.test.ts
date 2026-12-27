@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import { everyField } from "../battlefields";
+import { WorldCollision } from "../collision-world";
+import { blocked } from "../map";
+import { pathfind } from "../navigation";
+import { Game } from "../simulation";
+import "./all";
+import { chargeBeatRules } from "./charge-beats";
+import { chargeSetting } from "./charge";
+import { forParty } from "./crew";
+import { paceRules, resting, stepPace } from "./pacing";
+import { missionMap, missionOf, missionScript, supportsMission } from "./scripts";
+import type { MissionBeat } from "./types";
+import { between, deal, lot, pick } from "./variety";
+
+const map = missionMap(everyField.find((m) => supportsMission(m) && missionOf(m) === "charge")!);
+const battle = (seed = 7, humans = [0]) =>
+  new Game(new WorldCollision(map), true, 14400, seed, {}, { map, humanPlayerIds: humans, humanTeam: "blue" });
+
+describe("what differs between two goes", () => {
+  it("draws the same for the same go in any order, and other things for another", () => {
+    const list = ["a", "b", "c", "d", "e"],
+      one = { seed: 11 };
+    expect(deal(one, "x", list, 3)).toEqual(deal(one, "x", list, 3));
+    expect(new Set(deal(one, "x", list)).size).toBe(5);
+    const orders = new Set(Array.from({ length: 40 }, (_, seed) => deal({ seed }, "x", list).join("")));
+    expect(orders.size).toBeGreaterThan(25);
+    for (const letter of list) {
+      const share = Array.from({ length: 1000 }, (_, seed) => pick({ seed }, "y", list)).filter((q) => q === letter).length;
+      expect(share).toBeGreaterThan(140);
+      expect(share).toBeLessThan(260);
+    }
+    // Names that are nearly the same have nothing to do with each other.
+    const alike = Array.from({ length: 300 }, (_, seed) => Math.abs(lot({ seed }, "gun 1") - lot({ seed }, "gun 2")) < 0.1).filter(Boolean);
+    expect(alike.length).toBeLessThan(90);
+    expect(between(one, "z", 4, 6)).toBeGreaterThanOrEqual(4);
+  });
+  it("mans other guns and blows the wells in another order", () => {
+    const guns = new Set<string>();
+    for (let seed = 1; seed < 9; seed++) {
+      const g = battle(seed),
+        at = g.players.filter((p) => p.mountedGun !== undefined).map((p) => Math.round(p.z));
+      expect(at).toHaveLength(3);
+      guns.add(at.sort((a, b) => a - b).join());
+    }
+    expect(guns.size).toBeGreaterThan(2);
+  });
+});
+
+describe("more enemies for more friends", () => {
+  it("counts the players and nobody else", () => {
+    const by = { recruit: 4, regular: 10, veteran: 12 };
+    expect(forParty(battle(), by)).toBe(10);
+    expect(forParty(battle(7, [0, 1, 2, 3]), by, 0.5)).toBe(25);
+  });
+});
+
+describe("the rhythm of a mission", () => {
+  /** Steps only the pace, with nobody of the enemy about. */
+  const alone = () => {
+    const g = battle(),
+      m = g.mission!;
+    for (const p of g.players) if (p.team === "red") p.hp = 0;
+    g.players[0].hp = 100;
+    m.stage = "wells";
+    const wait = (seconds: number, beats?: MissionBeat[], each?: () => void) => {
+      for (let i = 0; i < seconds * 30; i++) {
+        g.tick++;
+        each?.();
+        stepPace(g, m, beats && { list: beats });
+      }
+    };
+    return { g, m, wait };
+  };
+  it("sends nobody for a while once the party has had enough, and then goes on", () => {
+    const { g, m, wait } = alone();
+    wait(1);
+    expect(resting(m)).toBe(false);
+    for (let hit = 0; hit < 4; hit++) {
+      g.players[0].hp = 100;
+      wait(0.1);
+      g.players[0].hp = 40;
+      wait(0.1);
+    }
+    expect(m.pace.mood).toBe("peak");
+    wait(paceRules.crest + 1);
+    expect(resting(m)).toBe(true);
+    wait(paceRules.rest.regular * 2 + 1);
+    expect(resting(m)).toBe(false);
+  });
+  it("goes quiet before something happens, lets it run, and rests after it", () => {
+    const { g, m, wait } = alone();
+    const log: string[] = [];
+    const beat = (id: string, more: Partial<MissionBeat> = {}): MissionBeat => ({
+      id,
+      seconds: 3,
+      begin: () => void log.push(`${id} ${m.pace.mood}`),
+      ...more,
+    });
+    const beats = [beat("one"), beat("never", { during: ["ride"] }), beat("not now", { can: () => false }), beat("no", { chance: 0 })];
+    wait(paceRules.settles + 1, beats);
+    expect(m.pace.mood).toBe("hush");
+    expect(log).toEqual([]);
+    wait(paceRules.hush, beats);
+    expect(log).toEqual(["one peak"]);
+    expect(g.events.filter((e) => e.type === "mission" && e.phase === "beat")).toHaveLength(1);
+    wait(3, beats);
+    expect(resting(m)).toBe(true);
+    wait(120, beats);
+    // Each comes once, and only where and when it can.
+    expect(log).toEqual(["one peak"]);
+  });
+  it("brings the enemy's reserve on where they can walk to the wells", () => {
+    const s = chargeSetting(map);
+    for (let seed = 1; seed < 7; seed++) {
+      const g = battle(seed),
+        m = g.mission!;
+      for (const p of g.players) if (p.team === "red") Object.assign(p, { hp: 0, away: true });
+      missionReserve(g);
+      const men = g.players.filter((p) => p.team === "red" && p.hp > 0);
+      expect(men).toHaveLength(chargeBeatRules.reserve.regular);
+      for (const p of men) {
+        expect(blocked(p.x, p.z, 0.4, g.map)).toBe(false);
+        expect(pathfind(p, { x: s.wells[0].x + 3, z: s.wells[0].z }, g.map, true).length).toBeGreaterThan(0);
+        expect(m.roles[p.id].kind).toBe("hunt");
+      }
+    }
+  });
+});
+function missionReserve(g: Game) {
+  missionScript("charge")
+    .beats!.list.find((b) => b.id === "reserve")!
+    .begin(g, g.mission!);
+}
