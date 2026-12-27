@@ -37,6 +37,7 @@
     "test:browsers": "node tools/browser-units.mjs && node tools/playable-check.mjs",
     "media": "node tools/readme-media.mjs",
     "audio:clips": "node tools/weapon-audio-clips.mjs",
+    "audio:mix": "node tools/audio-mix.mjs",
     "audio:landing": "node tools/landing-audio-clip.mjs",
     "brand": "node tools/brand-images.mjs && node tools/brand-images.mjs --github",
     "previews": "node tools/map-previews.mjs dist public",

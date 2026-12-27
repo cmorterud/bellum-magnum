@@ -49,7 +49,8 @@ export function introShort() {
 let introFlare: { t: number; x: number; z: number } | null = null;
 export function beginIntro() {
   endIntro(false);
-  if (!introWanted()) return;
+  // A mission that starts again from its last big step has no way in.
+  if (!introWanted() || game.mission?.before) return;
   const plan = planIntro(game, game.localPlayer.team, { short: introShort() });
   // In co-op the server holds the start only where a zero hour does.
   if (plan.length <= 0 || (coopMode && !plan.zeroHour && game.standTo <= game.tick)) return;

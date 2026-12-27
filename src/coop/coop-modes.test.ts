@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { loadCoopBattle } from "./maps";
-import { coopSetup, readClientMessage } from "./protocol";
+import { battleRotation, battleSetup, coopMapIds, coopSetup, readClientMessage } from "./protocol";
+import { ctfOnly } from "../ctf";
 import { CoopRoom } from "./room";
 
 it("settles a co-op mode to what the battlefield plays", async () => {
@@ -12,6 +13,26 @@ it("settles a co-op mode to what the battlefield plays", async () => {
   expect((await loadCoopBattle("fort-vaux", "ctf")).mode).toBe("map");
   expect((await loadCoopBattle("fort-vaux", "domination")).mode).toBe("domination");
 });
+
+// A page compares its own mode with the room's and reloads to follow it: where
+// the two named the same battle differently (Sawmill Valley, 2026-12-27) it
+// reloaded for as long as the round ran.
+it("names a battlefield's own mode as its page does, in squads and public battles", () => {
+  for (const map of coopMapIds) {
+    const only = ctfOnly({ id: map }) ? "ctf" : undefined;
+    if (only) expect(coopSetup(map, false, false).mode).toBe(only);
+    if (battleRotation.includes(map)) expect(battleSetup(map).mode).toBe(only ?? "map");
+  }
+  expect(coopMapIds.filter((map) => ctfOnly({ id: map }))).toContain("sawmill");
+});
+it("lays every battlefield out as the mode its setup names", async () => {
+  for (const map of coopMapIds) {
+    const { mode } = coopSetup(map, false, false);
+    expect((await loadCoopBattle(map, mode)).mode).toBe(mode);
+    // A setup from before the mode was settled comes to the same.
+    expect((await loadCoopBattle(map, "map")).mode).toBe(mode);
+  }
+}, 60_000);
 
 it("reads the mode from a join, the battlefield's own when missing or unknown", () => {
   const join = (setup: object) =>

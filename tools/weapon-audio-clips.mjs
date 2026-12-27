@@ -10,6 +10,7 @@ import { createServer } from "vite";
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { wav } from "./audio-clips/wav.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -48,23 +49,7 @@ try {
   for (const name of scenes) {
     const started = Date.now();
     const clip = await page.evaluate(([n, o]) => window.renderScene(n, o), [name, old]);
-    const samples = Buffer.from(clip.pcm, "base64"),
-      n = samples.length / 4,
-      data = Buffer.alloc(44 + n * 4);
-    data.write("RIFF", 0);
-    data.writeUInt32LE(36 + n * 4, 4);
-    data.write("WAVEfmt ", 8);
-    data.writeUInt32LE(16, 16);
-    data.writeUInt16LE(1, 20);
-    data.writeUInt16LE(2, 22);
-    data.writeUInt32LE(clip.rate, 24);
-    data.writeUInt32LE(clip.rate * 4, 28);
-    data.writeUInt16LE(4, 32);
-    data.writeUInt16LE(16, 34);
-    data.write("data", 36);
-    data.writeUInt32LE(n * 4, 40);
-    samples.copy(data, 44);
-    writeFileSync(join(out, `${name.replace(":", "-")}.wav`), data);
+    writeFileSync(join(out, `${name.replace(":", "-")}.wav`), wav(clip));
     console.log(
       `${name}: ${((Date.now() - started) / 1000).toFixed(1)} s, played ${clip.stats.played}, dropped ${clip.stats.dropped}, peak voices ${clip.stats.peakVoices}${clip.music ? `, music ${JSON.stringify(clip.music)}, bank ${JSON.stringify(clip.bank)}` : ""}`,
     );

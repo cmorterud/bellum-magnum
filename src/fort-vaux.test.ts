@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { artilleryTargetReason } from "./artillery";
 import { botArtilleryTarget } from "./bot-guns";
-import { footSurface } from "./battlefield";
+import { footSurface } from "./foot-surface";
 import { grenadeExplosionProfile } from "./destruction";
 import { flagContains } from "./domination";
 import { fortLevel, fortLevels, inFortRect } from "./fort-plan";

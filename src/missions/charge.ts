@@ -39,9 +39,9 @@ import { pathfind } from "../navigation";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { chargeBeats } from "./charge-beats";
-import { bringOn, enemies, forParty, goalInReach, isPlayer, onDifficulty, placeAt, players, standing } from "./crew";
-import { finish, hearten, open, recover } from "./flow";
-import { deal } from "./variety";
+import { bringOn, enemies, forParty, goalInReach, isPlayer, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
+import { finish, hearten, open, reached, recover } from "./flow";
+import { deal, lot } from "./variety";
 import type { CrewRole, LooseHorse, MissionGoal, MissionPlan, MissionScript, MissionState, Post, RidersState } from "./types";
 
 export const chargeRules = {
@@ -100,7 +100,10 @@ export const chargeSetting = (map: { id: string }): ChargeSetting => chargeSetti
 
 /** Seconds since the whistle, less than 0 before it. */
 export const rideSeconds = (r: Pick<RidersState, "from">, tick: number) => (r.from === undefined ? -1 : (tick - r.from) / 30);
-export const fellAt = (r: RidersState, i: number) => (r.fell[i] > 0 ? (r.fell[i] - r.from!) / 30 : undefined);
+/** In place of a tick: he fell on the ride of an earlier go, before this one began (RidersState.early). */
+const fellBefore = 0.5;
+export const fellAt = (r: RidersState, i: number) =>
+  r.fell[i] === fellBefore ? r.early! * (0.7 + 0.28 * ((i * 0.618) % 1)) : r.fell[i] > 0 ? (r.fell[i] - r.from!) / 30 : undefined;
 
 function plan(s: ChargeSetting): MissionPlan {
   return {
@@ -554,10 +557,33 @@ function ride(g: Game, m: MissionState, s: ChargeSetting) {
   const first = Math.max(...s.trenches[0].pieces.map((p) => p.x));
   if (seconds > secondsTo(s, first - 12) + 5 || players(g).some((p) => standing(p) && p.x < first - 7)) split(g, m, s);
 }
+/** As it stands once the charge is over the trenches: the ride behind them, their losses taken, the first trench all but empty. */
+function over(g: Game, m: MissionState, s: ChargeSetting) {
+  const r = m.ride!,
+    seconds = secondsTo(s, trenchAt(s.trenches[0], 0)! - 14),
+    first = Math.min(...s.trenches[0].pieces.map((p) => p.x)) - 10;
+  r.from = g.tick - Math.round(seconds * 30);
+  r.early = seconds;
+  const falls = onDifficulty(g, R.falls);
+  r.fell = r.fell.map((_, i) => (lot(m, `fell ${i}`) < falls && !isPlayerPlace(s, i) ? fellBefore : 0));
+  for (const p of enemies(g)) if (p.x > first && lot(m, `held ${p.id}`) < 0.75) sendAway(p);
+  for (const p of players(g)) {
+    const place = playerPlace(s, p.teamIndex);
+    placeAt(g, p, onGround(g, first - 6, place.z, -Math.PI / 2));
+    p.horse = newHorse(-Math.PI / 2, (p.id * 3 + 1) % 4);
+    p.horse.speed = 8;
+    p.horse.ask = 3;
+    p.y = rideGround(p.x, p.z, g.map).y + horseRules.saddle;
+    p.protectedUntil = g.tick + 90;
+    m.tally[`rode${p.id}`] = 1;
+  }
+  Object.assign(m.tally, { leg: s.legs.length - 1, guns: 1, lift: 1 });
+}
 function split(g: Game, m: MissionState, s: ChargeSetting) {
   m.ride!.over = m.ride!.fell.filter((f, i) => f <= 0 && !isPlayerPlace(s, i)).length;
   say(g, "over");
   open(g, m, "split");
+  reached(g, m, "guns");
   m.orders = "You're through. Now take the machine guns";
   m.goals = manned(g, m, s).map(
     ({ post, i }): MissionGoal => ({
@@ -612,6 +638,7 @@ function guns(g: Game, m: MissionState, s: ChargeSetting) {
 function toWells(g: Game, m: MissionState, s: ChargeSetting) {
   hearten(g);
   open(g, m, "wells");
+  reached(g, m, "wells");
   m.orders = s.words.wells;
   m.clock = "WELL BLOWS IN";
   m.goals = [
@@ -722,6 +749,27 @@ function riderBySelf(g: Game, m: MissionState, s: ChargeSetting, p: Soldier): Co
 export function chargeScript(s: ChargeSetting): MissionScript {
   return {
     plan: plan(s),
+    steps: [
+      {
+        id: "guns",
+        label: "the first trench",
+        set(g, m) {
+          over(g, m, s);
+          split(g, m, s);
+        },
+      },
+      {
+        id: "wells",
+        label: "the wells",
+        set(g, m) {
+          over(g, m, s);
+          split(g, m, s);
+          for (const p of enemies(g)) sendAway(p);
+          for (const q of m.goals) q.done = true;
+          toWells(g, m, s);
+        },
+      },
+    ],
     beats: chargeBeats(s, (g, m, { x, z }) => shellFalls(g, m, s, { x, z, up: 7, ours: false })),
     begin(g, m) {
       m.stage = "muster";

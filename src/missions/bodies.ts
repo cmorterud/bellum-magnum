@@ -2,14 +2,15 @@
 // alarm, so a raider can take hold of a body and drag it out of sight. The
 // hauling itself is that of a wounded comrade (src/downed.ts).
 import { dist } from "../map";
+import { wireInReach } from "../sapper";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { goalInReach, isPlayer } from "./crew";
 import { raiderRules } from "./raider";
 
-/** The enemy's body this man could take hold of, if no job is nearer to hand. */
+/** The enemy's body this man could take hold of, if no job and no wire to cut is nearer to hand. */
 export function bodyInReach(g: Game, p: Soldier): Soldier | undefined {
-  if (!g.map.mission?.raid || !isPlayer(g, p) || p.hp <= 0 || p.downed || goalInReach(g, p)) return undefined;
+  if (!g.map.mission?.raid || !isPlayer(g, p) || p.hp <= 0 || p.downed || goalInReach(g, p) || wireInReach(g, p)) return undefined;
   let best: Soldier | undefined,
     near = raiderRules.reach;
   for (const q of g.players) {

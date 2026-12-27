@@ -53,6 +53,8 @@ export const saveKeys = {
   carried: "sector-control-carried",
   // Public battles whose players voted this player out, with when each ban ends.
   removedFrom: "bellum-magnum.removed-from",
+  // The seat of an online tab that was just closed, for a minute (src/coop/kept-seat.ts).
+  keptSeat: "bellum-magnum.kept-seat",
   saveVersion: saveVersionKey,
 } as const;
 export type SaveKeyName = keyof typeof saveKeys;

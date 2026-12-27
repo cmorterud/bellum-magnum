@@ -32,6 +32,7 @@ import {
   type WireSnapshot,
 } from "./protocol";
 import { newPace } from "../missions/pacing";
+import type { MissionResume } from "../missions/types";
 import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
@@ -172,6 +173,7 @@ export class CoopRoom {
     readonly stepTicks: StepTicks = 1,
     attempt = 0,
     seed = 12345,
+    missionFrom?: MissionResume,
   ) {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
@@ -199,6 +201,7 @@ export class CoopRoom {
         standTo,
         stepTicks,
         attempt,
+        missionFrom,
         capDuration: seconds !== undefined,
       },
     );
@@ -242,6 +245,17 @@ export class CoopRoom {
     // wound; then the kit comes with the next life.
     if (p.hp > 0 && !p.downed && p.tank === undefined && p.mountedGun === undefined && !p.mantle && p.pendingLoadout === kit)
       equipLoadout(p, kit, kitFor(this.game.map));
+    p.command = idle();
+  }
+
+  /** A player back from a dropped connection takes his soldier as the bot left him; the kit he had comes with the next life. */
+  takeBack(seat: Seat, kit: Loadout) {
+    const ids = this.game.humanPlayerIds,
+      p = this.game.players[seat];
+    if (!ids.includes(seat)) ids.push(seat);
+    p.name = undefined;
+    this.inputs[seat] = inputState(this.stepTicks);
+    if ((p.pendingLoadout ?? p.loadout) !== kit) this.game.selectLoadout(p, kit);
     p.command = idle();
   }
 

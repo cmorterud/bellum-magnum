@@ -130,6 +130,7 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 109: scenes as a line falls (src/phase-scenes.ts): OffensiveState.scene, nobody hurt while one
 // plays, and "landmark" changes that lay new cover (DestructionChange.shapes).
 // 110: a horse climbs out of a trench he is ridden along (wayOut, src/cavalry/horse.ts), and the riders who come through stay (src/cavalry/course.ts).
+// 111: a man wedged against a solid may step away from it (moveAcrossSupports, src/map.ts), and Lights Out's guards see less.
 // 112: Burn the Airship differs from run to run (src/missions/airship-deal.ts): which engine car goes, two of four
 // lesser jobs, and the pieces of her that a client and the room must both have.
 export const coopProtocol = 112;
@@ -138,7 +139,8 @@ export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
 // a second, with a snapshot after each.
 export const coopStepTicks: StepTicks = 0.5;
-export const reconnectMs = 30_000;
+// A dropped player's seat is theirs this long (Cody, 2026-12-27).
+export const reconnectMs = 60_000;
 export const saluteCooldownTicks = 4 * coopTickRate;
 export const saluteVisibleTicks = 3 * coopTickRate;
 export const rallyCooldownTicks = 5 * coopTickRate;
@@ -220,7 +222,11 @@ export function coopSetup(
 ): CoopSetup {
   // Always together and on one side, whatever was asked for: the side that
   // holds in Hold the Line, and the side the map calls blue in a mission.
-  mode = mapTraits({ id: map }).missionOnly ? "mission" : readCoopMode(mode);
+  // A battlefield that plays only one mode says so itself, as its page does
+  // (src/app/page-map.ts): asked for its own mode at Sawmill Valley, the room
+  // said "map" and the page "ctf", and the page reloaded to follow it for ever.
+  const { missionOnly, ctfOnly } = mapTraits({ id: map });
+  mode = missionOnly ? "mission" : ctfOnly ? "ctf" : readCoopMode(mode);
   const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : undefined;
   return {
     map,
