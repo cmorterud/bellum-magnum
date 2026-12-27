@@ -37,6 +37,7 @@ import { dist } from "../map";
 import { blackedOut } from "../night";
 import { generator } from "../missions/raid-ground";
 import { playGenerator, playSledge, playTrain } from "../train-audio";
+import { momentLine } from "../moment-view";
 import { mineLine, mineTremble, mineHeard } from "../mine-view";
 import { enclosure } from "../gun-voices";
 import { fortAcoustics } from "../fort-acoustics";
@@ -55,7 +56,7 @@ import { periscopeRaised } from "../periscope";
 import { mates } from "../coop/hud";
 import { playerSquad } from "../player-squads";
 import type { RallyPoint } from "../coop/protocol";
-import { spotShowing } from "../spotting";
+import { squadMarks } from "../coop/squad-marks";
 import { maxNetProfileMs } from "../coop/net-profile";
 import {
   deathVeil,
@@ -65,6 +66,7 @@ import {
   combatFeedback,
   gasScreen,
   killerPin,
+  momentPin,
   ironView,
   sectionView,
   aidPostView,
@@ -127,7 +129,7 @@ import {
   uiTime,
   setUiTime,
 } from "./battle-state";
-import { sound, battlefield, scored, skyPlanes, updateSoundCues, coopRallyVoices, coopSaluteVoices } from "./sounds";
+import { sound, battlefield, scored, skyPlanes, updateSoundCues, markEar, coopRallyVoices, coopSaluteVoices } from "./sounds";
 import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
 import { tallyReporter, fieldReports } from "./reports";
 import { hitFeel } from "./hit-feel";
@@ -347,6 +349,7 @@ export function stepSimulation() {
         salute: buttons.pendingSalute,
         rally: buttons.pendingRally,
         spot: buttons.pendingSpot,
+        point: buttons.pendingPoint,
         back: !!input.melee && !!takedownTarget(game, game.localPlayer),
         watch: spectator.current ?? undefined,
       },
@@ -359,6 +362,7 @@ export function stepSimulation() {
       else playThrust(audio, null, blunt(lunged.kind), undefined, game.localPlayerId);
     }
     buttons.pendingSalute = buttons.pendingRally = buttons.pendingSpot = false;
+    buttons.pendingPoint = undefined;
     // The shot is seen and heard at the trigger; the server's round follows.
     if (fired && coopState.client) {
       const drawn = { ...(coopState.client.drawn ?? game.localPlayer), yaw, pitch, ...coopState.client.fire.recoil };
@@ -548,7 +552,7 @@ function runFrame(now: number) {
       if (audio && scored()) audio.music.update(whistleIn(game));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
-      const mined = mineLine(game) ?? rollingLine(game) ?? voyageLine(game);
+      const mined = mineLine(game) ?? momentLine(game) ?? rollingLine(game) ?? voyageLine(game);
       if (mined) {
         setCallout(mined);
         setCalloutUntil(performance.now() + 400);
@@ -715,6 +719,7 @@ function runFrame(now: number) {
     }
     updateTrainingMarker();
     updateDeathScreen(now);
+    momentPin.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !sceneShown());
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     drawValour(now);
     drawHold();
@@ -791,15 +796,19 @@ function runFrame(now: number) {
         .map((m) => coopState.rallies[m.seat])
         .reduce<RallyPoint | null>((a, r) => (r && (!a || r.tick > a.tick) ? r : a), null);
       coopHud.drawRally(renderer, player, showMarkers && hearSignal ? rally : null, drawTick);
-      // Spots by you and your squad: an enemy where he is now, else the place.
-      const spots = [player.id, ...others.map((m) => m.seat)].flatMap((seat) => {
-        const mark = coopState.spots[seat];
-        if (!spotShowing(mark, drawTick)) return [];
-        const enemy = mark.enemy !== undefined ? game.players[mark.enemy] : undefined;
-        if (mark.enemy !== undefined && (!enemy || enemy.hp <= 0)) return [];
-        return [{ at: enemy ?? mark.at, enemy: !!enemy }];
-      });
-      coopHud.drawSpots(renderer, player, showMarkers ? spots : []);
+      // What you and your squad have pointed at; both maps show it too.
+      const squad = [player.id, ...others.map((m) => m.seat)];
+      coopState.marks = squadMarks(
+        game,
+        player.id,
+        squad,
+        coopState.spots,
+        drawTick,
+        (seat) => others.find((m) => m.seat === seat)?.name ?? "Teammate",
+      );
+      coopHud.drawSpots(renderer, player, showMarkers ? coopState.marks : []);
+      const news = markEar.listen(squad, coopState.spots, drawTick);
+      if (news && hearSignal) sound(news === "mark" ? 1500 : 1050, 0.06, 0.045);
       coopHud.salutes(game.tick, player.id, coopState.salutes, playing && coopState.connected[player.id], others);
       coopHud.connection(coopState.client && game.phase === "playing" ? coopState.client.connection(now) : undefined, others);
       if (netProfile?.recording) {

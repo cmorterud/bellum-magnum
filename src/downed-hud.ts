@@ -7,6 +7,7 @@ import { sapperRules, wireInReach } from "./sapper";
 import { shownName } from "./soldier-names";
 import { partyOf } from "./stretcher";
 import { dist } from "./map";
+import { momentPrompt } from "./moment-view";
 import { soldierHealth } from "./weapon-stats";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
@@ -66,6 +67,12 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   // A sapper at the wire (src/sapper.ts).
   if (p.wireCut) return `<small>CUTTING WIRE · KEEP HOLDING ${use}</small>${bar(p.wireCut.ticks / sapperRules.cutTicks)}`;
   if (wireInReach(g, p)) return `<small class="care-prompt">HOLD ${use} · CUT WIRE</small>`;
+  // The charge of the battlefield's great moment (src/moments.ts).
+  const charge = momentPrompt(g, p, use);
+  if (charge)
+    return charge.done === undefined
+      ? `<small class="care-prompt">${charge.text}</small>`
+      : `<small>${charge.text}</small>${bar(charge.done)}`;
   // A gallery of Fort Vaux to shut or clear (src/barricades.ts).
   const wall = barricadeAt(g, p);
   if (wall && p.bagging) {

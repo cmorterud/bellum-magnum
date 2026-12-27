@@ -100,7 +100,11 @@ const stages = {
     run: `callout(); kill(1); r.advance(1);
       const line = (id, text) => { const e = document.createElement("div"); e.id = id; e.className = "coop-notice"; e.textContent = text; return e; };
       document.querySelector(".hud-news").children[1].after(line("coop-connection", "Teammate disconnected · their soldier is held for 5 seconds"), line("coop-vote", "Remove Player 7? F1 yes · F2 no · 3 of 5 · 18 s"));
-      document.querySelector(".hud-prompts").append(line("coop-salute", "Together · Hold the line!"));`,
+      document.querySelector(".hud-prompts").append(line("coop-salute", "Together · Hold the line!"));
+      const ping = line("coop-ping", "");
+      ping.className = "";
+      ping.innerHTML = "<span>You 40 ms · J. Hartley 62 ms · C. Whitcombe 118 ms · A. Carpenter 95 ms</span>";
+      document.querySelector("#hud").append(ping);`,
   },
   "attack-deploy": {
     query: "map=spring-offensive&teamSize=8",

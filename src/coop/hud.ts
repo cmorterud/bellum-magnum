@@ -3,6 +3,7 @@ import type { Renderer } from "../rendering";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
 import type { ConnectionStats } from "./client";
+import type { SquadMark } from "./squad-marks";
 import { saluteVisibleTicks, type RallyPoint, type Snapshot } from "./protocol";
 
 export type LinkQuality = "good" | "fair" | "poor";
@@ -205,8 +206,8 @@ export class CoopHud {
     for (let i = others.length; i < this.markers.length; i++) this.markers[i].marker.hidden = true;
   }
 
-  /** Squadmates' spots: an enemy where he is now, or a place. */
-  drawSpots(renderer: Renderer, player: Soldier, spots: readonly { at: V3; enemy: boolean }[]) {
+  /** The squad's marks (src/coop/squad-marks.ts). */
+  drawSpots(renderer: Renderer, player: Soldier, spots: readonly SquadMark[]) {
     spots.forEach((spot, i) => {
       let m = this.spotMarkers[i];
       if (!m) {
@@ -217,19 +218,9 @@ export class CoopHud {
         this.spotMarkers[i] = m;
       }
       m.marker.hidden = false;
-      m.marker.toggleAttribute("data-enemy", spot.enemy);
-      const at = { ...spot.at, y: spot.at.y + (spot.enemy ? 2.1 : 0.72) };
-      this.positionMarker(
-        renderer,
-        player,
-        at,
-        renderer.project(at),
-        m.marker,
-        m.label,
-        m.arrow,
-        spot.enemy ? "◆ Enemy" : "◆ Here",
-        !spot.enemy,
-      );
+      m.marker.toggleAttribute("data-enemy", spot.hostile);
+      const at = { ...spot.at, y: spot.at.y + (spot.hostile ? 2.1 : 0.72) };
+      this.positionMarker(renderer, player, at, renderer.project(at), m.marker, m.label, m.arrow, spot.text, !spot.hostile);
     });
     for (let i = spots.length; i < this.spotMarkers.length; i++) this.spotMarkers[i].marker.hidden = true;
   }

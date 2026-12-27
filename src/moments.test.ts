@@ -1,0 +1,323 @@
+import { describe, expect, it } from "vitest";
+import { loadCoopBattle } from "./coop/maps";
+import { readChange, wireChange } from "./coop/protocol";
+import { canalDepthInto } from "./canal-water";
+import { WorldCollision } from "./collision-world";
+import { idle, type Command } from "./command";
+import { artilleryExplosionProfile, replayDestruction, scriptedHp } from "./destruction";
+import { bodyBlocked, dist, groundHeight, offLand, supportHeight, walkSegment, type MapDefinition } from "./map";
+import { chargeFor, fromDanger, lightMoment, momentAtHand, momentDown, momentLands, momentPieces, momentRules } from "./moments";
+import { pathfind } from "./navigation";
+import { Game } from "./simulation";
+
+const mons = (await loadCoopBattle("village", "map")).map,
+  spring = (await loadCoopBattle("spring-offensive", "map")).map;
+const make = (map: MapDefinition, options = {}) =>
+  new Game(new WorldCollision(map), true, 3600, 1918, undefined, { map, teamSize: 8, tanks: false, zeroHour: false, ...options });
+const run = (g: Game, ticks: number, command: Partial<Command> = {}, seen?: (g: Game) => void) => {
+  for (let i = 0; i < ticks; i++) {
+    g.step({ ...idle(), ...command });
+    seen?.(g);
+  }
+};
+// Stands a man on his own at a spot, everybody else kept out of it.
+function alone(g: Game, at: { x: number; z: number }) {
+  for (const q of g.players) if (q !== g.localPlayer) Object.assign(q, { hp: 0, respawnAt: Infinity, downed: null });
+  const p = g.localPlayer;
+  Object.assign(p, {
+    x: at.x,
+    z: at.z,
+    y: supportHeight(at.x, at.z, g.map, groundHeight(at.x, at.z, g.map) + 0.3, 0.4),
+    hp: 100,
+    downed: null,
+  });
+  return p;
+}
+const open = (g: Game) => (g.moment!.opens = g.tick);
+
+describe.each([
+  ["Mons", mons, "blue"],
+  ["Spring Offensive", spring, "red"],
+] as const)("the great moment of %s", (_, map, side) => {
+  const plan = map.moment!;
+
+  it("is laid where a man can stand and get to", () => {
+    const g = make(map, { humanTeam: side });
+    expect(bodyBlocked(plan.charge.x, plan.charge.z, groundHeight(plan.charge.x, plan.charge.z, g.map), 0.4, g.map)).toBe(false);
+    for (const team of ["blue", "red"] as const) {
+      const from = g.map.spawn[team],
+        path = pathfind(from, plan.charge, g.map, true);
+      expect(path.length).toBeGreaterThan(0);
+      expect(dist(path.at(-1)!, plan.charge)).toBeLessThan(momentRules.reach);
+    }
+  });
+
+  it("is lit by a man at the charge, burns, and comes down on whoever is under it", () => {
+    const g = make(map, { humanTeam: side }),
+      p = alone(g, plan.charge);
+    expect(momentAtHand(g, p)).toBeUndefined();
+    open(g);
+    expect(momentAtHand(g, p)).toBe("light");
+    const heard: string[] = [];
+    const listen = (q: Game) => {
+      for (const e of q.events) if (e.type === "moment" && e.tick === q.tick) heard.push(e.phase);
+    };
+    run(g, plan.light * 30 + 2, { interact: true }, listen);
+    expect(g.moment!.stage).toBe("lit");
+    // His own side has nothing to do at it now.
+    expect(momentAtHand(g, p)).toBeUndefined();
+    const under = g.players.find((q) => q.team !== p.team)!,
+      on = { x: (plan.danger.a.x + plan.danger.b.x) / 2, z: (plan.danger.a.z + plan.danger.b.z) / 2 };
+    Object.assign(p, { x: map.spawn[side].x, z: map.spawn[side].z });
+    p.y = supportHeight(p.x, p.z, g.map, 9, 0.4);
+    while (g.tick < momentLands(plan, g.moment!) + 40) {
+      Object.assign(under, {
+        ...on,
+        y: supportHeight(on.x, on.z, g.map, 4, 0.4),
+        hp: Math.max(under.hp, momentDown(g) ? 0 : 100),
+        downed: null,
+        protectedUntil: 0,
+      });
+      if (g.moment!.stage === "down") break;
+      run(g, 1, {}, listen);
+    }
+    run(g, 20, {}, listen);
+    expect(new Set(heard)).toEqual(new Set(["lit", "bang", "landed"]));
+    expect(momentDown(g)).toBe(true);
+    expect(p.hp).toBeGreaterThan(0);
+    expect(momentPieces(g.map, plan).every((o) => o.stage === 2)).toBe(true);
+    expect(g.map.destruction!.fell![plan.id]).toBe(true);
+    for (const b of plan.leaves) expect(g.map.destruction!.objects[b.id!].stage).toBe(0);
+    // It leaves its own heaps, not two blocks for every piece of it.
+    expect(Object.keys(g.map.destruction!.objects).filter((id) => id.startsWith("rubble-" + plan.pieces))).toHaveLength(0);
+  });
+
+  it("is put out by the enemy, and can be lit again later", () => {
+    const g = make(map, { humanTeam: side === "blue" ? "red" : "blue" }),
+      p = alone(g, plan.charge);
+    Object.assign(g.moment!, { stage: "lit", at: g.tick + plan.fuse * 30, by: g.players.find((q) => q.team === side)!.id, team: side });
+    expect(momentAtHand(g, p)).toBe("cut");
+    run(g, plan.cut * 30 + 2, { interact: true });
+    expect(g.moment!.stage).toBe("ready");
+    expect(g.moment!.opens).toBeGreaterThan(g.tick + momentRules.again - 60);
+  });
+
+  it("leaves another player's page the same ground", () => {
+    const g = make(map),
+      page = make(map);
+    alone(g, map.spawn.blue);
+    const changes: Parameters<typeof wireChange>[0][] = [];
+    Object.assign(g.moment!, { stage: "lit", at: g.tick + 2, by: -1, team: null });
+    run(g, Math.round(plan.drop * 30) + 40, {}, (q) => {
+      for (const e of q.events) if (e.type === "destruction" && e.tick === q.tick) changes.push(e.change);
+    });
+    expect(momentDown(g)).toBe(true);
+    for (const change of changes) replayDestruction(page.map, readChange(JSON.parse(JSON.stringify(wireChange(change)))));
+    const near = (b: { x: number; z: number }) => dist(b, plan.middle) < 26;
+    const boxes = (q: Game) =>
+      q.map.boxes
+        .filter(near)
+        .map((b) => [b.id, b.kind, b.x, b.z, b.w, b.d, b.h, b.baseY])
+        .sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1));
+    expect(boxes(page)).toEqual(boxes(g));
+    for (let x = -14; x <= 14; x += 0.7)
+      for (let z = -8; z <= 8; z += 0.7) {
+        const [px, pz] = [plan.middle.x + x, plan.middle.z + z];
+        expect(groundHeight(px, pz, page.map)).toBeCloseTo(groundHeight(px, pz, g.map), 5);
+      }
+  });
+
+  it("keeps bots out from under it", () => {
+    const g = make(map, { teamSize: 16 });
+    const { a, b } = plan.danger;
+    Object.assign(g.moment!, { stage: "lit", at: g.tick + 9 * 30, by: -1, team: null });
+    const men = g.players.slice(1, 7);
+    men.forEach((p, i) => {
+      const t = (i + 0.5) / 6;
+      Object.assign(p, { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, hp: 100, downed: null });
+      p.y = supportHeight(p.x, p.z, g.map, 4, 0.4);
+    });
+    // Nobody shoots at them.
+    for (const p of g.players) if (!men.includes(p)) Object.assign(p, { hp: 0, respawnAt: Infinity });
+    while (g.tick < g.moment!.at - 1) run(g, 1);
+    const caught = men.filter((p) => p.hp > 0 && fromDanger(plan, p) < plan.danger.r).length;
+    expect(caught).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("the railway bridge at Mons", () => {
+  const plan = mons.moment!;
+  const blown = () => {
+    const g = make(mons);
+    alone(g, mons.spawn.blue);
+    Object.assign(g.moment!, { stage: "lit", at: g.tick + 1, by: -1, team: null });
+    run(g, Math.round(plan.drop * 30) + 40);
+    return g;
+  };
+  it("still stands after any shelling, and only the defenders may blow it", () => {
+    const g = make(mons, { humanTeam: "red" });
+    for (let k = -8; k <= 8; k += 2) g.explode({ x: 92 + k, y: 3, z: -52 }, 0, "red", artilleryExplosionProfile);
+    expect(momentPieces(g.map, plan).every((o) => o.stage === 0 && o.hp >= scriptedHp / 2)).toBe(true);
+    const p = alone(g, plan.charge);
+    open(g);
+    expect(momentAtHand(g, p)).toBeUndefined();
+  });
+  it("leaves a low way over that men wade, with water either side of it", () => {
+    const g = blown();
+    for (let x = 84; x <= 100; x += 0.5) {
+      const y = groundHeight(x, -52, g.map);
+      expect(y).toBeGreaterThan(1.3);
+      expect(y).toBeLessThan(2.45);
+      expect(offLand(x, -52, 0.4, g.map)).toBe(false);
+      expect(bodyBlocked(x, -52, y, 0.4, g.map)).toBe(false);
+    }
+    expect(groundHeight(92, -52, g.map)).toBeLessThan(1.45);
+    expect(canalDepthInto(92, -47.9, g.map)).toBeGreaterThan(0);
+    // And bots still find it.
+    const path = pathfind({ x: 104, z: -52 }, { x: 80, z: -52 }, g.map, true);
+    expect(path.length).toBeGreaterThan(0);
+    expect(path.every((v) => v.z < -44)).toBe(true);
+  });
+});
+
+describe("the church tower on the Spring Offensive", () => {
+  const plan = spring.moment!;
+  it("gives way to men's heavy shells, but never to stray ones", () => {
+    const g = make(spring, { humanTeam: "red" }),
+      at = { x: 2.6, y: groundHeight(2.6, -19, g.map) + 1, z: -19 };
+    alone(g, spring.spawn.red);
+    for (let i = 0; i < 12; i++) g.explode(at, -1, null, artilleryExplosionProfile);
+    expect(g.moment!.stage).toBe("ready");
+    let shells = 0;
+    while (g.moment!.stage === "ready" && shells < 20) {
+      g.explode(at, g.localPlayer.id, "red", artilleryExplosionProfile);
+      shells++;
+    }
+    expect(shells).toBeGreaterThan(1);
+    expect(shells).toBeLessThan(8);
+    expect(g.moment!.sure).toBe(true);
+    run(g, momentRules.groan + Math.round(plan.drop * 30) + 5);
+    expect(momentDown(g)).toBe(true);
+  });
+  it("keeps the flag itself clear", () => {
+    for (const b of plan.leaves)
+      expect(Math.hypot(Math.max(0, Math.abs(b.x) - b.w / 2), Math.max(0, Math.abs(b.z) - b.d / 2))).toBeGreaterThan(2);
+  });
+});
+
+describe.each([
+  ["Ypres", (await loadCoopBattle("trenches", "map")).map, "blue"],
+  ["Verdun", (await loadCoopBattle("verdun", "map")).map, "red"],
+] as const)("the great moment of %s, a mine", (_, map, side) => {
+  const plan = map.moment!;
+  it("is fired from where a man can get to, warns, and digs its crater", () => {
+    const g = make(map, { humanTeam: side });
+    for (const team of ["blue", "red"] as const) {
+      const at = chargeFor(g, team);
+      expect(bodyBlocked(at.x, at.z, groundHeight(at.x, at.z, g.map), 0.4, g.map)).toBe(false);
+
+      expect(dist(pathfind(g.map.spawn[team], at, g.map, true).at(-1)!, at)).toBeLessThan(momentRules.reach);
+    }
+    const p = alone(g, chargeFor(g, side)),
+      heard: string[] = [];
+    open(g);
+    const listen = (q: Game) => {
+      for (const e of q.events) if (e.type === "mine" && e.tick === q.tick) heard.push(e.phase);
+    };
+    run(g, plan.light * 30 + 2, { interact: true }, listen);
+    expect(g.moment!.stage).toBe("lit");
+    Object.assign(p, { x: map.spawn[side].x, z: map.spawn[side].z, y: 3 });
+    const was = groundHeight(plan.middle.x, plan.middle.z, g.map);
+    run(g, plan.fuse * 30 + 120, {}, listen);
+    expect(heard).toEqual(["warning", "blow"]);
+    expect(momentDown(g)).toBe(true);
+    expect(groundHeight(plan.middle.x, plan.middle.z, g.map)).toBeLessThan(was - 1.5);
+  });
+  it("is put out where it was lit, and then waits again", () => {
+    const g = make(map, { humanTeam: side === "blue" ? "red" : "blue" });
+    lightMoment(g, g.players.find((q) => q.team === side)!.id, side);
+    alone(g, chargeFor(g, g.localPlayer.team));
+    run(g, plan.cut * 30 + 2, { interact: true });
+    expect(g.moment!.stage).toBe("ready");
+    run(g, plan.fuse * 30);
+    expect(g.mine!.opened).toBe(0);
+  });
+});
+
+describe("the powder magazine at Verdun", () => {
+  it("lays the wood down round it, the same on another player's page", async () => {
+    const { map } = await loadCoopBattle("verdun", "map"),
+      g = make(map),
+      page = make(map),
+      standing = (q: Game) =>
+        Object.values(q.map.destruction!.objects)
+          .filter((o) => o.original.kind === "tree" && o.stage < 2 && dist(o.original, map.moment!.middle) < 30)
+          .map((o) => o.id);
+    alone(g, map.spawn.blue);
+    const before = standing(g).length;
+    expect(before).toBeGreaterThan(20);
+    lightMoment(g, -1, null, 1);
+    let most = 0;
+    run(g, 150, {}, (q) => {
+      let felled = 0;
+      for (const e of q.events)
+        if (e.type === "destruction" && e.tick === q.tick) {
+          felled += e.change.objects.length;
+          replayDestruction(page.map, readChange(JSON.parse(JSON.stringify(wireChange(e.change)))));
+        }
+      if (!g.mine!.opened || g.tick > g.mine!.at + 4) most = Math.max(most, felled);
+    });
+    expect(standing(g)).toHaveLength(0);
+    expect(standing(page)).toHaveLength(0);
+    // A ring at a time.
+    expect(most).toBeLessThan(60);
+  });
+});
+
+describe("the cliff at the Nek", async () => {
+  const { map } = await loadCoopBattle("gallipoli", "map"),
+    plan = map.moment!,
+    foot = { x: 10, z: -71 },
+    lip = { x: 12, z: -54 };
+  it("shuts the way up until it comes down, and then men climb it", () => {
+    const g = make(map, { humanTeam: "blue" });
+    const climbs = () => {
+      for (let k = 0; k < 19; k++) {
+        const at = (n: number) => ({ x: 7.3 + (n / 19) * 3, z: foot.z + ((lip.z - foot.z) * n) / 19 });
+        if (!walkSegment(at(k), at(k + 1), g.map)) return false;
+      }
+      return true;
+    };
+    expect(climbs()).toBe(false);
+    alone(g, map.spawn.blue);
+    const long = (path: { x: number; z: number }[]) => path.reduce((d, v, i) => d + (i ? dist(v, path[i - 1]) : 0), 0),
+      before = pathfind(foot, lip, g.map, true);
+    lightMoment(g, g.localPlayer.id, "blue", 1);
+    run(g, 30 + plan.drop * 30 + 150);
+    expect(momentDown(g)).toBe(true);
+    const after = pathfind(foot, lip, g.map, true);
+    expect(after.length).toBeGreaterThan(0);
+    expect(long(after)).toBeLessThan(26);
+    if (before.length) expect(long(before)).toBeGreaterThan(long(after) + 15);
+    // From the gully where the attackers come up, too.
+    const up = pathfind({ x: -4, z: -66 }, lip, g.map, true);
+    expect(up.length).toBeGreaterThan(0);
+    expect(long(up)).toBeLessThan(45);
+    // Nothing is left hanging over the slope or under it.
+    for (const b of g.map.boxes)
+      if (dist(b, plan.middle) < 6) expect(Math.abs((b.baseY ?? 0) - groundHeight(b.x, b.z, g.map))).toBeLessThan(0.8);
+  });
+  it("digs the same slope on another player's page", () => {
+    const g = make(map),
+      page = make(map);
+    alone(g, map.spawn.blue);
+    lightMoment(g, -1, null, 0);
+    run(g, plan.drop * 30 + 30, {}, (q) => {
+      for (const e of q.events)
+        if (e.type === "destruction" && e.tick === q.tick)
+          replayDestruction(page.map, readChange(JSON.parse(JSON.stringify(wireChange(e.change)))));
+    });
+    for (let x = 0; x <= 24; x += 0.7)
+      for (let z = -74; z <= -52; z += 0.7) expect(groundHeight(x, z, page.map)).toBeCloseTo(groundHeight(x, z, g.map), 5);
+  });
+});
