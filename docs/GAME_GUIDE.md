@@ -328,7 +328,7 @@ A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one p
 - **More friends, more enemies.** `forParty` in `src/missions/crew.ts` raises a number for each player beside the first.
 - **Pressure and quiet** (`src/missions/pacing.ts`). Wounds, men down and kills close by fill a measure. When it is full, nobody new comes for 9 to 32 seconds by level. A mission can also list beats, things that may happen in a run: the director picks when, keeps the field quiet for six seconds before each, and lets the party rest after it.
 - **A late failure is not a new beginning.** A mission's script lists its big steps (`MissionScript.steps`) and calls `reached` as each is won, and the screen says PROGRESS SAVED. After a failed go, the next one at the same level starts from the last step, with the same guards and guns and the clock running on, so a best time counts every go. The page keeps it for a lone player and the room for a squad; closing either forgets it. Only The Last Charge has steps so far: past the first trench, and at the wells.
-- Beating a level earns its star. Stars and best times stay in this browser (`bellum-magnum.missions`).
+- Beating a level earns its star. Stars and best times stay in this browser (`bellum-magnum.missions`). A win counts towards the player's rank, more on a harder level and twice as much for a first star.
 
 ### Burn the Airship
 

@@ -12,7 +12,7 @@ A battle goes on the record when it ends (victory, defeat or draw), in single pl
 
 A battle you leave before the end (tab closed, another battlefield picked, page reloaded, redeployed) still counts once you fought for a minute or scored any points: the battle in progress is kept beside the record (`sector-control-career-open`, rewritten every 5 seconds and when the page closes) and written in as "left" on the next visit or deploy. It keeps its personal points, kills and captures, but earns no finishing or victory merit, no mention and no First action ribbon.
 
-Merit is the game's XP. Merit for a battle is the scoreboard's personal points (100 per kill, 75 per assist, 300 per capture), team work (150 for each downed comrade you bandage back into the fight, 50 for each hurt comrade a stretcher bearer dresses on his feet) plus 200 for finishing, 600 for a victory and 400 for a mention in despatches. A battle left early keeps its team work.
+Merit is the game's XP. Merit for a battle is the scoreboard's personal points (100 per kill, 75 per assist, 300 per capture), team work (150 for each downed comrade you bandage back into the fight, 50 for each hurt comrade a stretcher bearer dresses on his feet) plus 200 for finishing, 600 for a victory and 400 for a mention in despatches. A battle left early keeps its team work. A mission won pays 300 more on Easy, 1,000 on Normal and 2,500 on Hard, twice that for the level's first star (`missionMerit`), since a mission has too few enemies for points to add up.
 
 ## Ranks
 
