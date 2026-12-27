@@ -20,13 +20,15 @@ import type { MissionState, Post, Sentry } from "./types";
 export const watchRules = {
   // Half the angle he takes in, and how far he makes out a man standing, crouching, crawling or lying still, as a share of what the light allows.
   view: 1.05,
-  stance: { standing: 1, crouched: 0.62, prone: 0.38, flat: 0.24 },
+  stance: { standing: 1, crouched: 0.62, prone: 0.38 },
+  flat: { recruit: 0.12, regular: 0.16, veteran: 0.2 },
   // How fast doubt grows at the edge of sight and right in front of him, a second.
   edge: 0.45,
   near: 2.8,
-  sharp: { recruit: 0.65, regular: 1, veteran: 1.35 },
-  // This close and in front of him, nobody is overlooked.
+  sharp: { recruit: 0.4, regular: 0.6, veteran: 0.8 },
+  // This close and in front of him, nobody is overlooked, but for a man lying still in the dark on the easier levels.
   plain: 2.6,
+  treads: { recruit: 1.1, regular: 1.3, veteran: 1.7 },
   // Metres a runner and a walker are heard at; a man bent low makes no noise worth turning for.
   runs: 15,
   walks: 6.5,
@@ -39,7 +41,7 @@ export const watchRules = {
   turns: 0.3,
   goes: 0.5,
   // How long he stands staring and shouting before the alarm is up.
-  shouts: { recruit: 75, regular: 54, veteran: 40 },
+  shouts: { recruit: 100, regular: 75, veteran: 56 },
   // A shot or a bomb this near is no mistaking; further off, up to `shot`, it sends him to look.
   shotSure: 26,
   shot: 75,
@@ -47,8 +49,8 @@ export const watchRules = {
   comrades: 45,
   // A dead comrade is seen this near.
   body: 11,
-  // Under a flare whoever moves is made out this far off; whoever keeps slower than this is no plainer than in the dark.
-  flare: 80,
+  // Under a flare whoever moves is made out this far off; whoever keeps slower than `still` is no plainer than in the dark.
+  flare: { recruit: 40, regular: 55, veteran: 65 },
   still: 0.4,
   // In deep water a man shows this share of himself, unless he runs.
   water: { deep: 0.25, shows: 0.6 },
@@ -56,8 +58,9 @@ export const watchRules = {
   tins: 14,
   // An empty tin thrown this near sends him to look, and keeps his mind on it this many ticks.
   tin: { heard: 15, doubt: 0.65, holds: 4 * 30 },
-  // He goes to look no further than this from where he stands.
+  // He goes to look no further than this from where he stands, and stops this far short of it to peer into the dark.
   strays: 24,
+  comes: { recruit: 4.6, regular: 3.9, veteran: 3.2 },
   // A patrol keeps this far apart, and halts while a flare is brighter than this.
   spacing: 2.4,
   halts: 0.08,
@@ -95,13 +98,17 @@ export function sightOf(g: Game, p: Soldier, q: Soldier): number {
   const unlit = { map: g.map, tick: g.tick, bursts: g.bursts, mission: tally === undefined ? undefined : { tally: { dark: tally } } };
   const light = Math.max(sightLimit(lit && hides ? unlit : g, q), watching(g.mission!, p)?.lantern ? watchRules.lantern : 0);
   const wet = !lit && Math.hypot(q.vx, q.vz) < 5 && wading(g, q) ? watchRules.water.shows : 1;
-  const limit = Math.min(lit && !hides ? watchRules.flare : 60, light) * watchRules.stance[stance] * wet;
-  if (d > Math.max(limit, watchRules.plain)) return 0;
+  const limit =
+    Math.min(lit && !hides ? onDifficulty(g, watchRules.flare) : 60, light) *
+    (stance === "flat" ? onDifficulty(g, watchRules.flat) : watchRules.stance[stance]) *
+    wet;
+  const plain = stance === "flat" && !(lit && !hides) ? onDifficulty(g, watchRules.treads) : watchRules.plain;
+  if (d > Math.max(limit, plain)) return 0;
   if (Math.abs(angleDelta(p.yaw, facing(p, q))) > watchRules.view) return 0;
   const to = { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z },
     from = eyes(g, p);
   if (smokeBlocks(g, from, to) || g.collision.ray(from, to) < 0.99) return 0;
-  return d < watchRules.plain && Math.abs(q.y - p.y) < 1.6 ? 1 : Math.max(0.05, 1 - d / limit);
+  return d < plain && Math.abs(q.y - p.y) < 1.6 ? 1 : Math.max(0.05, 1 - d / limit);
 }
 /** How far this player's going can be heard. */
 export function noiseOf(g: Game, q: Soldier): number {
@@ -237,9 +244,15 @@ export function sentryCommand(g: Game, m: MissionState, p: Soldier): Command | u
     p.mode = "Listening";
     const far = dist(p, s.sign);
     s.wait = g.tick + 60;
-    if (s.doubt >= watchRules.goes && far > 2.2 && far < watchRules.strays && Math.abs(s.sign.y - p.y) < 1.4 && walk(g, p, s, c, s.sign))
+    if (
+      s.doubt >= watchRules.goes &&
+      far > onDifficulty(g, watchRules.comes) &&
+      far < watchRules.strays &&
+      Math.abs(s.sign.y - p.y) < 1.4 &&
+      walk(g, p, s, c, s.sign)
+    )
       return c;
-    c.yaw = turnToward(p.yaw, facing(p, s.sign) + (far < 2.5 ? Math.sin(g.tick / 18) * 0.9 : 0), 0.09);
+    c.yaw = turnToward(p.yaw, facing(p, s.sign) + (far < onDifficulty(g, watchRules.comes) + 0.3 ? Math.sin(g.tick / 18) * 0.9 : 0), 0.09);
     return c;
   }
   p.mode = "On watch";
