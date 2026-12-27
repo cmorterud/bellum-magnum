@@ -455,7 +455,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git commit -q -m "Retake the pictures and films of the game" -m "Filmed by $RUN_URL"
+          # [skip ci]: GitHub holds the runs a pull request from this token starts
+          # until someone approves them, and a held "PR checks" run hides the
+          # checks-passed of the one the next step starts from the merge rule.
+          git commit -q -m "Retake the pictures and films of the game" -m "Filmed by $RUN_URL" -m "[skip ci]"
           git push origin "$branch"
           # Creating pull requests needs Settings > Actions > General >
           # "Allow GitHub Actions to create and approve pull requests".
@@ -500,7 +503,8 @@ jobs:
             gh api -X DELETE "$REPO/git/refs/heads/$BRANCH" --silent || true
             exit 0
           fi
-          gh api -X PUT "$REPO/pulls/$NUMBER/merge" -f merge_method=squash -f sha="$HEAD" --silent
+          gh api -X PUT "$REPO/pulls/$NUMBER/merge" -f merge_method=squash -f sha="$HEAD" --silent \
+            -f commit_title="Retake the pictures and films of the game (#$NUMBER)" -f commit_message="Filmed by $RUN_URL"
           gh api -X DELETE "$REPO/git/refs/heads/$BRANCH" --silent || true
           gh api "$REPO/actions/workflows/production.yml/dispatches" -f ref=main
           echo "Merged #$NUMBER and started its deploy." >> "$GITHUB_STEP_SUMMARY"
