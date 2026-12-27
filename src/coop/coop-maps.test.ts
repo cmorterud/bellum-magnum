@@ -136,7 +136,7 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
     if (map.artillery !== false) expect(events.some((e) => e.type === "artilleryImpact" || e.type === "destruction")).toBe(true);
 
     const late = clientGame(room, 1);
-    expect(applyCoopDestruction(late, JSON.parse(JSON.stringify(room.history)))).toBe(true);
+    expect(applyCoopDestruction(late, room.history().map(readChange))).toBe(true);
     const server = world(g);
     expect(world(live)).toEqual(server);
     expect(world(late)).toEqual(server);
