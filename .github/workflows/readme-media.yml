@@ -403,12 +403,13 @@ jobs:
     # leaves its files as artifacts.
     if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    # The checks take about 15 minutes, longer when machines are scarce.
-    timeout-minutes: 120
+    # Every check a deploy needs takes about half an hour, over an hour when machines are scarce.
+    timeout-minutes: 180
     permissions:
       contents: write
       pull-requests: write
       actions: write
+      statuses: write
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: repos/${{ github.repository }}
@@ -455,9 +456,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          # [skip ci]: GitHub holds the runs a pull request from this token starts
-          # until someone approves them, and a held "PR checks" run hides the
-          # checks-passed of the one the next step starts from the merge rule.
+          # [skip ci]: GitHub would hold the runs this pull request starts until
+          # someone approves them. The next step starts the checks instead.
           git commit -q -m "Retake the pictures and films of the game" -m "Filmed by $RUN_URL" -m "[skip ci]"
           git push origin "$branch"
           # Creating pull requests needs Settings > Actions > General >
@@ -491,6 +491,16 @@ jobs:
             echo "::error title=Not published::The checks of #$NUMBER ended as ${answer#* }. It stays open; the next run replaces it."
             exit 1
           fi
+          # The merge rule asks for checks-passed, and GitHub doesn't count one from
+          # a run started by name. So say it here, for this commit only, once that
+          # run's own checks-passed is green (Cody's choice, 2026-12-27).
+          passed=$(gh api "$REPO/commits/$HEAD/check-runs?check_name=checks-passed&filter=latest" --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | join(" ")')
+          if [ "$passed" != success ]; then
+            echo "::error title=Not published::The checks of #$NUMBER say checks-passed: ${passed:-nothing}."
+            exit 1
+          fi
+          gh api "$REPO/statuses/$HEAD" --silent -f state=success -f context=checks-passed -f description="Every check passed in the linked run" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run"
           state=""
           for _ in $(seq 12); do
             state=$(gh api "$REPO/pulls/$NUMBER" --jq 'if .mergeable == null then "unknown" else .mergeable end')
