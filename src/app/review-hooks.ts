@@ -15,7 +15,7 @@ import { coopState } from "./coop-state";
 import { buttons } from "./buttons";
 import { layPlate } from "../loophole-plate";
 import type { Box, MapDefinition } from "../map";
-import type { Game } from "../simulation";
+import { gunRange, type Arms, type RangePage } from "./gun-range";
 import type { CombatFeedback } from "../combat-feedback";
 import type { Renderer } from "../rendering";
 import type { TrainingArrival, TrainingSession } from "../training";
@@ -51,6 +51,7 @@ import { glassesMark } from "../field-glasses";
 import { tankRules, toWorld } from "../tanks";
 import { flagStatus } from "../offensive";
 import { callScene } from "../phase-scenes";
+import { coopPilot } from "./coop-pilot";
 
 /** Just off a wall's broad face: a charge set inside a wall is shielded by it and does nothing. */
 export const againstWall = (b: Box) => {
@@ -59,12 +60,11 @@ export const againstWall = (b: Box) => {
 };
 
 // What installReviewHooks reads and writes of the page's state (src/main.ts).
-export interface ReviewHost {
+export interface ReviewHost extends RangePage {
   readonly renderReview: boolean;
   readonly map: MapDefinition;
   readonly reviewFrames: number;
   started: boolean;
-  readonly game: Game;
   readonly paused: boolean;
   preferredFirstPerson: boolean;
   readonly combatFeedback: CombatFeedback;
@@ -72,8 +72,6 @@ export interface ReviewHost {
   readonly training: TrainingSession | undefined;
   reviewManual: boolean;
   readonly keys: Set<string>;
-  yaw: number;
-  pitch: number;
   // Field glasses at the eyes (src/field-glasses.ts).
   glasses: boolean;
   advanceReview: (ticks: number) => { tick: number; frames: number };
@@ -717,6 +715,8 @@ export function installReviewHooks(host: ReviewHost) {
           },
         },
         advance: host.advanceReview,
+        // One shot at one man, by parts of a tick (tools/gun-film.mjs).
+        range: gunRange(host, () => (window as unknown as { sectorRenderReview: { arms: Arms } }).sectorRenderReview.arms),
         // Attack and defend: each flag's place and status, and the player's side.
         objectives: () => ({
           team: host.game.localPlayer.team,
@@ -1898,6 +1898,8 @@ export function installReviewHooks(host: ReviewHost) {
         finish: () => host.recording?.stop(),
       },
     });
+  // A scripted player at each page's controls, for whole rounds with nobody at the keys (tools/play-together.mjs).
+  if (host.coopReview && host.params.get("coopReview") === "play") coopState.pilot = coopPilot();
   if (host.coopReview)
     Object.assign(window, {
       sectorCoopReview: () =>
@@ -1921,6 +1923,9 @@ export function installReviewHooks(host: ReviewHost) {
                 reloadAt,
               })),
               scores: host.game.scores,
+              winner: host.game.winner,
+              mission: host.game.mission && { stage: host.game.mission.stage, result: host.game.mission.result },
+              humans: coopState.humans,
               cover: host.game.map.destruction!.revision,
               map: host.game.map.id,
               craters: host.game.map.destruction!.craters.length,

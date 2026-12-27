@@ -1,0 +1,148 @@
+name: Play everything (nightly)
+
+# Plays every battlefield, mode and mission to its end, in real browsers on
+# GitHub's Macs, whose graphics chip keeps a battle near real time:
+#   solo      tools/play-through.mjs: one player, Deploy to the final whistle,
+#             with script errors, frozen clocks, load time and memory growth
+#   together  tools/play-together.mjs: four players online against a local
+#             Worker, whose screens must agree, into a second round
+# The numbers and problems are on the run page; the pictures, one a minute, are
+# in the artifacts. It gates nothing: the playable check does that, in minutes.
+# By hand, name the battles: "zeppelin:mission,trenches" (tools/play-list.mjs).
+
+run-name: >-
+  ${{ github.event_name == 'schedule' && 'Nightly play-through' ||
+      github.event_name == 'pull_request' && 'Play-through smoke test' ||
+      format('Play {0} · {1}', inputs.battles, inputs.players) }}
+
+on:
+  schedule:
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+    inputs:
+      battles:
+        description: Battles, comma separated (sawmill, zeppelin:mission), or all
+        default: all
+      players:
+        description: Who plays
+        type: choice
+        default: both
+        options: [both, solo, together]
+      browser:
+        description: The solo player's browser
+        type: choice
+        default: chrome
+        options: [chrome, safari, firefox]
+      seconds:
+        description: Seconds a battle lasts (blank = as the nightly has it)
+        default: ""
+  pull_request:
+    paths:
+      - '.github/workflows/play-through.yml'
+      - 'tools/play-*.mjs'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.battles }}-${{ inputs.players }}-${{ inputs.browser }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      solo: ${{ steps.deal.outputs.solo }}
+      together: ${{ steps.deal.outputs.together }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Deal the battles into jobs
+        id: deal
+        env:
+          BATTLES: ${{ github.event_name == 'pull_request' && 'railhead:ctf,zeppelin:mission' || inputs.battles || 'all' }}
+          PLAYERS: ${{ inputs.players || 'both' }}
+        run: |
+          solo='[]'; together='[]'
+          if [ "$PLAYERS" != together ]; then solo=$(node tools/play-list.mjs "$BATTLES" 6); fi
+          if [ "$PLAYERS" != solo ]; then together=$(node tools/play-list.mjs "$BATTLES" 5); fi
+          echo "solo=$solo" >> "$GITHUB_OUTPUT"
+          echo "together=$together" >> "$GITHUB_OUTPUT"
+      - run: npx vite build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play-build
+          path: dist
+          retention-days: 1
+
+  solo:
+    name: Solo (${{ matrix.battles }})
+    needs: plan
+    if: needs.plan.outputs.solo != '[]'
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # Five Macs run at once for the whole account, and every PR's playable check needs one.
+      max-parallel: 2
+      matrix:
+        battles: ${{ fromJson(needs.plan.outputs.solo) }}
+    steps: &player
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: play-build
+          path: dist
+      - name: Get the browser ready
+        env:
+          BROWSER: ${{ inputs.browser }}
+        run: |
+          if [ "$BROWSER" = safari ]; then sudo safaridriver --enable; fi
+          if [ "$BROWSER" = firefox ]; then npx playwright-core install firefox; fi
+      - name: Play
+        env:
+          PLAY: ${{ github.job == 'solo' && 'play-through' || 'play-together' }}
+          PLAY_BATTLES: ${{ matrix.battles }}
+          PLAY_BROWSER: ${{ github.job == 'solo' && inputs.browser || 'chrome' }}
+          PLAY_SECONDS: ${{ github.event_name == 'pull_request' && '40' || inputs.seconds }}
+          BROWSER_GPU: "1"
+        run: |
+          if [ -z "$PLAY_SECONDS" ]; then unset PLAY_SECONDS; fi
+          node "tools/$PLAY.mjs" playtest-artifacts/play
+      - name: Summary
+        if: always()
+        run: cat playtest-artifacts/play/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: play-${{ github.job }}-${{ strategy.job-index }}
+          path: playtest-artifacts/play/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  together:
+    name: Four online (${{ matrix.battles }})
+    needs: plan
+    if: needs.plan.outputs.together != '[]'
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        battles: ${{ fromJson(needs.plan.outputs.together) }}
+    steps: *player

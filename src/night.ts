@@ -10,7 +10,7 @@ import type { BackdropBox } from "./backdrop";
 import { flareLight, type FlareState } from "./flares";
 import { cloudSight } from "./airship-voyage";
 import { fortSight } from "./fort-lamps";
-import { fogSight } from "./morning-fog";
+import { fogSight, type HeldFog } from "./morning-fog";
 
 // A shell or grenade that has just gone off, and how far its flash carries.
 export interface Burst extends Vec {
@@ -26,7 +26,7 @@ export type NightScene = {
   flares?: FlareState;
   bursts?: Burst[];
   // A mission's own numbers: the tick the electric light went out, and where the searchlight points.
-  mission?: { tally: Record<string, number> };
+  mission?: { tally: Record<string, number>; fog?: HeldFog };
 };
 
 export type LampKind = "brazier" | "lantern" | "flag" | "electric";
@@ -129,7 +129,8 @@ export function lightAt(scene: NightScene, p: Vec): number {
 export function sightLimit(scene: NightScene, target: Vec & { lastShotAt?: number }): number {
   const { map } = scene;
   if (map.fort) return fortSight(map, scene.lampsOut, target, scene.tick ?? 0);
-  if (!map.night) return Math.min(fogSight(map, scene.tick ?? 0, target.lastShotAt), cloudSight(map, scene.tick ?? 0, target));
+  if (!map.night)
+    return Math.min(fogSight(map, scene.tick ?? 0, target.lastShotAt, scene.mission?.fog), cloudSight(map, scene.tick ?? 0, target));
   const sight = map.night.sight * (blackedOut(scene) ? nightRules.blackout : 1);
   const lit = sight + (nightRules.litSight - sight) * lightAt(scene, target);
   const fired = target.lastShotAt !== undefined && (scene.tick ?? 0) - target.lastShotAt < nightRules.muzzleTicks;

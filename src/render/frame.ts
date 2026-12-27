@@ -16,7 +16,7 @@ import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
 import { blendLook } from "../soldier-look";
 import { weaponProfile } from "../weapons";
 import { drawGunnerHands, gunnersEye, gunnersGun } from "./mounted-gun";
-import { vehicleMaterial } from "./materials";
+import { foliageMaterial, vehicleMaterial } from "./materials";
 import { tankCamera } from "../tanks";
 import { mantleGlance } from "../view-weight";
 import { sceneNow } from "../phase-scenes";
@@ -72,6 +72,8 @@ import { debrisView, warmBreakage } from "./destruction";
 import { droppedShape, warmGuns } from "./emplacements";
 import { soldierCadence, beaconColors, relightRules, showRifle, standInKit } from "./shared";
 import { refitSoldier } from "./soldier-build";
+import { jolt } from "./soldier-pose";
+import { struckMen } from "../struck-men";
 
 // Where the comrade on screen looks, following his turns smoothly.
 function watchedLook(self: Renderer, q: Soldier, dt: number) {
@@ -286,6 +288,7 @@ export function draw(
   scene?.cast.forEach((id, i) => answers.set(id, scene.at + 22 + i * 5));
   const gestureFor = (p: Soldier, tick: number) => coopGesture(p, tick, answers.get(p.id) ?? salutes?.[p.id], rallies?.[p.id]);
   self.distantSoldiers?.begin();
+  struckMen.begin(self.drawTick(g, alpha));
   // Flag carriers (src/flag-carry.ts): always drawn in full, holding the staff.
   const carriers = self.flagCarriers;
   carriers.clear();
@@ -387,6 +390,8 @@ export function draw(
       !p.horse &&
       !p.prone &&
       !carriers.has(p.id) &&
+      // A man just hit is drawn in full, so he is seen to flinch from any range.
+      !struckMen.has(p.id) &&
       standInDue(Math.hypot(x - eye.x, y + 1 - eye.y, z - eye.z), !!rig.standIn, zoomed, self.standInDistance) &&
       // One kit's stand-in is baked a frame (each takes some 5 ms); soldiers
       // of the other kits stay fully modelled until their turn.
@@ -442,7 +447,7 @@ export function draw(
       zoomed,
     );
     rig.owedSeconds = (rig.owedSeconds ?? 0) + dt;
-    const pose = gesture || woke || every === 1 || (self.drawCount + p.id) % every === 0;
+    const pose = gesture || woke || struckMen.has(p.id) || every === 1 || (self.drawCount + p.id) % every === 0;
     // A soldier in view moves every frame, so a runner never judders. One
     // standing still keeps its transforms: moving the root would mark every
     // part for recalculation.
@@ -497,6 +502,7 @@ export function draw(
         visible.downed || visible.tending || visible.carrying || visible.dash || proneAmount(visible, tick) > 0
           ? self.poseCasualtyCare(g, visible, rig, tick, owed)
           : false;
+      if (visible.downed) jolt(rig, struckMen.jolt(p.id, tick));
       showRifle(rig, p.mountedGun === undefined && !grounded);
       if (carriers.has(p.id) && !visible.downed) self.poseFlagCarry(rig);
       else if (p.sidecar !== undefined) self.poseCarHands(g, p, rig);
@@ -524,7 +530,10 @@ export function draw(
       // A distant body lies where it fell for as long as a ragdoll would last.
       const down = !!rig.downAtRange && tick - rig.deathAt < casualtyRules.lifetime * 30;
       e.setLocalScale(pending || down ? pc.Vec3.ONE : pc.Vec3.ZERO);
-      if (pending || down) self.poseDeathFall(p, rig, tick - rig.deathAt, down);
+      if (pending || down) {
+        self.poseDeathFall(p, rig, tick - rig.deathAt, down);
+        jolt(rig, struckMen.jolt(p.id, tick));
+      }
     }
   }
   self.drawRearFigures(g, eye);
@@ -652,6 +661,8 @@ export function draw(
     // Both guns are the machine's own: their kick never moves the sights (src/missions/dawn-patrol.ts).
     gaze = flight?.mouse ?? view,
     seated = !!flight?.look(self.camera, g.mission, p.id, gaze, self.drawTick(g, alpha), battleFxSettings.shake),
+    // At the gun of the two-seater over the field.
+    aloft = !!p.aloft && !overview && self.eyePlane,
     // On a horse: from the saddle, or from behind him.
     charge = self.chargeView,
     riding =
@@ -670,6 +681,7 @@ export function draw(
         visual,
         view,
       );
+  if (aloft) aloft.look(self.camera, g.mission, view, self.drawTick(g, alpha), battleFxSettings.shake);
   // Lying wounded, the view lists to one side; going down, it nods to the
   // ground as the knees give and tips back as he lands.
   const list = lying && firstPerson && !watched ? -7 * downed : 0;
@@ -811,6 +823,7 @@ export function draw(
     const gunnery = p.hp > 0 && flight.rearGun;
     if (gunnery && self.firstPersonRig) drawGunnerHands(self, self.firstPersonRig, gunnery, dt);
   } else self.drawProjectiles(g, alpha);
+  if (self.eyePlane) drawEyePlane(self, g, view, alpha, dt);
   if (charge) {
     for (const q of g.players) if (q.hp > 0 && (q.horse || q.thrown !== undefined)) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
     charge.draw({
@@ -939,7 +952,14 @@ export function drawGroundScatter(self: Renderer, overview: boolean) {
   let view = self.groundScatter;
   if (!view || view.map !== self.map || view.quality !== self.quality) {
     view?.destroy();
-    view = self.groundScatter = new GroundScatterView(self.app, self.app.root, self.map, self.quality, self.scatterMaterial());
+    view = self.groundScatter = new GroundScatterView(
+      self.app,
+      self.app.root,
+      self.map,
+      self.quality,
+      self.scatterMaterial(),
+      foliageMaterial(self),
+    );
   }
   const eye = self.camera.getPosition();
   // A filmed camera high over the field (the match intro's flight) sees
@@ -949,4 +969,23 @@ export function drawGroundScatter(self: Renderer, overview: boolean) {
   if (!overview && !aloft) view.update(eye.x, eye.y, eye.z, self.scatterBudget);
   battlePerformance.end("groundScatter", start);
   battlePerformance.gauge("groundScatter", view.drawn());
+}
+
+// The two-seater over the field, her gunner's own hands on his gun when he is at this screen.
+function drawEyePlane(self: Renderer, g: RenderScene, view: { yaw: number; pitch: number }, alpha: number, dt: number) {
+  const man = g.players.find((q) => q.aloft && q.hp > 0),
+    tick = self.drawTick(g, alpha),
+    own = man?.id === self.localPlayerId && !self.reviewCamera && !self.filmCamera;
+  if (man) self.people[man.id].setLocalScale(pc.Vec3.ZERO);
+  self.eyePlane!.draw({
+    mission: g.mission,
+    core: self.battle().core,
+    tick,
+    dt,
+    look: own ? view : { yaw: man?.yaw ?? 0, pitch: man?.pitch ?? 0 },
+    drum: man?.reloadAt ? Math.max(0, Math.min(1, 1 - (man.reloadAt - tick) / weaponProfile(man).reloadTicks)) : undefined,
+    eye: own ? self.camera : undefined,
+  });
+  const hands = own && self.eyePlane!.rearGun;
+  if (hands && self.firstPersonRig) drawGunnerHands(self, self.firstPersonRig, hands, dt);
 }

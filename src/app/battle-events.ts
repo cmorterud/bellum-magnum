@@ -44,7 +44,6 @@ import {
   setResupplyNoticeUntil,
   setResupplyNoticeText,
   setPeriscopeNoticeUntil,
-  setHitUntil,
   setIdentityNoticeUntil,
   crouchInput,
   sprintInput,
@@ -59,14 +58,14 @@ import {
   setChuteView,
   setMineTrembled,
   setTankHit,
-  coopEarlyHits,
-  hitUntil,
   setDamageUntil,
   gasAudio,
   setPaused,
 } from "./battle-state";
 import { sound, battlefield, soundCues } from "./sounds";
 import { padPlay } from "./controls";
+import { hitFeel } from "./hit-feel";
+import { wakeId } from "../round-wakes";
 import {
   teamworkThisMatch,
   lives,
@@ -111,7 +110,6 @@ export function handle(e: Event) {
   if (e.type === "offensive" && e.phase === "taken" && e.next !== null)
     sound(game.localPlayer.team === game.offensive?.attacker ? 660 : 300, 0.7, 0.05);
   if (["death", "artilleryImpact", "grenadeExplosion", "destruction"].includes(e.type)) battlePerformance.count(e.type);
-  if (e.type === "melee" && e.phase === "strike" && e.actor === game.localPlayerId && e.damage) setHitUntil(performance.now() + 150);
   if (e.type === "death" && e.actor === game.localPlayerId && lives.length) {
     const p = game.localPlayer;
     lives.at(-1)!.fate = { kind: e.report?.kind === "redeploy" ? "redeployed" : "killed", place: placeOfDeath(game, p) };
@@ -124,7 +122,10 @@ export function handle(e: Event) {
     crouchInput.reset();
     sprintInput.reset();
   }
-  renderer.effect(e);
+  // His own hits, gathered into one beat for the next picture. One felt as it
+  // arrived from the room has had its puff: only the round's streak ends here.
+  if (hitFeel.event(e) && e.type === "impact") renderer.battle().core.wakes.end(wakeId.round(e.projectile), e.at);
+  else renderer.effect(e);
   battlefield.event(game, e);
   if (soundCues.enabled) {
     const p = game.localPlayer,
@@ -151,7 +152,6 @@ export function handle(e: Event) {
   // The banner follows the mission; the telephone rings back to confirm it.
   if (e.type === "artilleryCall" && e.actor === game.localPlayerId) audio?.fieldTelephone("confirm", 0.06);
   if (e.type === "artilleryImpact") {
-    if (e.actor === game.localPlayerId && e.hits.some((hit) => hit.target !== game.localPlayerId)) setHitUntil(performance.now() + 200);
     // The earth it threw up patters down round him as it lands.
     const rain = earthRainStrength(e.at, game.localPlayer, blastKind(e));
     if (rain > 0) audio?.earthPatter(earthRainRules.delay + earthFallSeconds(earthRainRules.lowest), rain);
@@ -203,6 +203,7 @@ export function handle(e: Event) {
       audio.play({ kind: "impact", surface: "metal", at: e.at, volume: 0.6 * (1 - d / 50), distance: d, seed: game.tick, arrived: true });
   }
   if (e.type === "mission" && audio) renderer?.chargeView?.heardEvent(audio, e, game.localPlayerId);
+  if (e.type === "mission" && e.phase === "eye" && e.news === "whistle" && audio) playWhistle(audio, null, 0.12);
   if (e.type === "mission" && e.phase === "alarm" && game.mission?.id === "lights-out") gasAudio.gong(0.9);
   const mission = missionNotice(game, e);
   if (mission) {
@@ -329,9 +330,6 @@ export function handle(e: Event) {
     }
   }
   if (e.type === "grenadeBounce" && dist(game.localPlayer, e.at) < 25) sound(180, 0.04, 0.025);
-  if (e.type === "grenadeExplosion") {
-    if (e.actor === game.localPlayerId && e.hits.some((hit) => hit.target !== game.localPlayerId)) setHitUntil(performance.now() + 200);
-  }
   // A round on an enemy tank: through the plate, or rung off it.
   const plate = tankHits.event(game, e, 0);
   if (plate) {
@@ -339,14 +337,10 @@ export function handle(e: Event) {
     setTankHit({ ...plate, until: game.tick + (plate.kind === "ricochet" ? 18 : 42) });
     if (plate.kind === "ricochet") sound(2300, 0.05, 0.012);
     else {
+      hitFeel.pierced();
       sound(190, 0.12, 0.06);
       sound(900, 0.06, 0.03);
     }
-  }
-  if (e.type === "impact" && e.hit && e.actor === game.localPlayerId && !coopEarlyHits.delete(e.id)) {
-    // A shotgun's pellets land together: one tick of the marker, not nine.
-    if (hitUntil < performance.now() + 145) sound(700, 0.035, 0.02);
-    setHitUntil(performance.now() + 150);
   }
   if (e.type === "damage" && e.actor === game.localPlayerId) {
     setDamageUntil(performance.now() + 250);

@@ -6,6 +6,8 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { buildFlood } from "../flood-render";
+import { nightField } from "../night";
+import { moonlitWater } from "./night-look";
 import { trenchClub } from "../close-quarters";
 import type { RenderScene } from "./scene";
 import { viewHandMesh, viewHandMeshes } from "./view-arms";
@@ -39,7 +41,7 @@ import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
-import { cavalryKit, flightKit, fortKit, rideKit, raidKit } from "./map-models";
+import { cavalryKit, flightKit, gunshipKit, fortKit, rideKit, raidKit } from "./map-models";
 import { yardKit } from "./yard-kits";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
@@ -235,6 +237,10 @@ export function* buildMapSteps(self: Renderer): Work {
       shade: color(self.look.sky.zenith).lerp(color(self.look.sky.zenith), color(self.look.sky.horizon), 0.55),
     });
     yield* self.flightView.build();
+  }
+  if (map.mission?.gunship && self.app.graphicsDevice) {
+    self.eyePlane = new (gunshipKit().EyePlaneView)(self.app, self.mapRoot);
+    yield "aeroplane";
   }
   if (mapTraits(map).cavalry && self.app.graphicsDevice) {
     self.chargeView = new (cavalryKit().ChargeView)(
@@ -481,6 +487,8 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.zeppelinRaid = undefined;
   self.chargeView?.destroy();
   self.chargeView = undefined;
+  self.eyePlane?.destroy();
+  self.eyePlane = undefined;
   self.flightView?.destroy();
   self.flightView = undefined;
   self.zeppelinProps = [];
@@ -793,6 +801,7 @@ export function buildNoMansLand(self: Renderer) {
   if (indices.length) {
     pond.setPositions(positions);
     pond.setNormals(normals);
+    pond.setUvs(0, flatUvs(positions));
     pond.setIndices(indices);
     pond.update(pc.PRIMITIVE_TRIANGLES);
     instances.push((self.dryPonds = new pc.MeshInstance(pond, self.sumpWater(), root)));
@@ -850,8 +859,10 @@ export function streamMaterial(self: Renderer) {
   return m;
 }
 
+/** Texture coordinates in metres, for flat water. */
+const flatUvs = (positions: number[]) => positions.filter((_, i) => i % 3 !== 1).map((v) => v / 2);
 export function sumpWater(self: Renderer) {
-  let material = self.materials.get("shallow muddy water");
+  let material = self.materials.get(nightField(self.map) ? "black water" : "shallow muddy water");
   if (!material) {
     material = new pc.StandardMaterial();
     material.diffuse = color("#41483c");
@@ -859,8 +870,13 @@ export function sumpWater(self: Renderer) {
     material.specular = color("#5f6c6f");
     material.gloss = 0.92;
     material.emissive = color("#121a1c");
+    // Wind and rain keep it moving a little; the ripples lie in the world, every puddle's alike.
+    material.normalMap = self.texture("coastal ripples", 256, 256, () => coastalWaterNormals());
+    material.normalMapTiling.set(0.45, 0.45);
+    material.bumpiness = 0.16;
+    if (nightField(self.map)) moonlitWater(material);
     material.update();
-    self.materials.set("shallow muddy water", material);
+    self.materials.set(nightField(self.map) ? "black water" : "shallow muddy water", material);
   }
   return material;
 }
@@ -979,6 +995,7 @@ export function buildTrenchDressing(self: Renderer) {
   if (wi.length) {
     water.setPositions(wp);
     water.setNormals(wn);
+    water.setUvs(0, flatUvs(wp));
     water.setIndices(wi);
     water.update(pc.PRIMITIVE_TRIANGLES);
   }
@@ -1368,6 +1385,7 @@ export function buildGroundDressing(self: Renderer) {
     const mesh = new pc.Mesh(self.app.graphicsDevice);
     mesh.setPositions(p.positions);
     mesh.setNormals(p.positions.map((_, i) => (i % 3 === 1 ? 1 : 0)));
+    mesh.setUvs(0, flatUvs(p.positions));
     mesh.setIndices(p.indices);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     const instance = new pc.MeshInstance(mesh, material, root);

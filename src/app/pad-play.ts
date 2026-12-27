@@ -247,6 +247,10 @@ export class PadPlay implements PadPlayer {
       if (near > 0) this.shake(near, near * 0.6, 160 + 260 * near);
     }
   }
+  /** A hit of his own, by its weight (src/app/hit-feel.ts). */
+  struck(weight: number, down: boolean) {
+    if (pads.active) this.shake(down ? 0.55 * weight : 0.15, down ? 0.4 : 0.5 * weight, down ? 90 : 45);
+  }
   private shake(strong: number, weak: number, ms: number) {
     if (this.host.settings.pad.vibration) pads.rumble(strong, weak, ms);
   }

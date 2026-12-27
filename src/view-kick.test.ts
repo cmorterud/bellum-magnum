@@ -28,6 +28,16 @@ it("shoves the weapon back, swings past its rest and comes home without a step",
   }
 });
 
+it("is off the man again by the time a rifle's round reaches him at 25 m, down the sights", () => {
+  const p = shooter("serviceRifle"),
+    aimed = Array.from({ length: 280 }, (_, i) => viewKick(p, 100 + i / 10, 1).rise),
+    top = Math.max(...aimed);
+  expect(top).toBeGreaterThan(0.6);
+  for (const rise of aimed.slice(26, 60)) expect(rise).toBeLessThan(0.05);
+  expect(Math.min(...aimed)).toBeGreaterThan(-top * 0.45);
+  expect(viewKick(p, 102.8).rise).toBeGreaterThan(0.2);
+});
+
 it("gives every round a kick of its own, the same each time it is drawn", () => {
   const at = (shots: number) => viewKick(shooter("serviceRifle", shots), 101.5);
   expect(new Set([1, 2, 3, 4].map((n) => at(n).side.toFixed(4))).size).toBe(4);

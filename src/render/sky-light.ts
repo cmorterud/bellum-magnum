@@ -12,6 +12,7 @@ import { setNearShadowFilter } from "../engine/render/shadow-filter";
 import { profileOf, type Quality } from "../graphics-quality";
 import { lookFor, hexColor } from "../map-look";
 import { fogLiftProgress, matchLight, skyRebakeDegrees } from "../match-light";
+import { heldFor } from "../morning-fog";
 import { skyCubemapFacesWork } from "../sky";
 import { duskAt } from "../hold-waves";
 import { brazierSites, clothGeometry, clothScraps, mistBanks } from "../atmosphere";
@@ -42,11 +43,13 @@ import { driftSpeed } from "../wind";
 import { hillHeight, playArea, groundHeight } from "../map";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
+import { lampHazeMaterial } from "./night-look";
 import { flareLightIntensity, burstLightIntensity, color, smokeLean } from "./shared";
 
 const duskVision = { color: "#a9bfe6", intensity: 1.2, range: 19 };
 export function buildNight(self: Renderer) {
   const root = self.joint("night lamps", self.mapRoot);
+  self.lampHaze = undefined;
   const vision = self.look.nightVision ?? (self.map.hold && duskVision);
   if (vision) {
     self.nightVision = self.joint("night vision", self.app.root);
@@ -116,6 +119,9 @@ export function buildNight(self: Renderer) {
       self.cube("flag lamp cap", lamp.x + 0.09, lamp.y + 0.1, lamp.z, 0.13, 0.04, 0.13, "#2a2621", false, root);
     }
   }
+  // The damp air round each open light takes some of it.
+  const lit = nightLamps(self.map).filter((lamp) => lamp.kind !== "electric");
+  if (lit.length) self.lampHaze = { ...self.billboards("lamp haze", root, lit.length, "#ffae62", 0.5, lampHazeMaterial(self)), lamps: lit };
   const tape = backdropBoxMesh(tapeBoxes(self.map)),
     mesh = new pc.Mesh(self.app.graphicsDevice);
   mesh.setPositions(tape.positions);
@@ -130,10 +136,18 @@ export function buildNight(self: Renderer) {
 }
 
 // A dynamic mesh of camera-facing quads sharing one smoke material.
-export function billboards(self: Renderer, name: string, parent: pc.Entity, capacity: number, hex: string, opacity: number) {
+export function billboards(
+  self: Renderer,
+  name: string,
+  parent: pc.Entity,
+  capacity: number,
+  hex: string,
+  opacity: number,
+  made?: pc.StandardMaterial,
+) {
   const buffer = new BillboardBuffer(capacity),
     mesh = new pc.Mesh(self.app.graphicsDevice),
-    material = self.dustMaterial(hex);
+    material = made ?? self.dustMaterial(hex);
   material.opacity = opacity;
   material.opacityVertexColor = true;
   material.opacityVertexColorChannel = "a";
@@ -307,6 +321,17 @@ export function drawNight(self: Renderer, g: RenderScene, alpha: number) {
       quad.render!.meshInstances[0].setParameter("material_opacity", opacity * strength);
     }
   });
+  if (self.lampHaze) {
+    const haze = self.beginBillboards(self.lampHaze);
+    for (const [i, lamp] of self.lampHaze.lamps.entries()) {
+      const fire = lamp.kind === "brazier",
+        // Coals flare and sink; a lantern's flame hardly moves.
+        waver = 1 + (Math.sin(tick * 0.31 + i * 2.1) + Math.sin(tick * 0.13 + i)) * (fire ? 0.09 : 0.02),
+        size = (fire ? 3.4 : 1.5) * waver;
+      haze.add(lamp.x, lamp.y + (fire ? 0.35 : 0), lamp.z, size, size, 0, fire ? 0.75 : 0.6);
+    }
+    self.endBillboards(self.lampHaze);
+  }
   // A burst's flash lasts as long as the rule says it shows the ground.
   for (const burst of self.burstLights) {
     const age = tick - burst.bornAt;
@@ -439,12 +464,16 @@ export function applyMatchLight(self: Renderer, g: RenderScene, alpha: number) {
     sun.color = self.sunColor.set(light.color[0], light.color[1], light.color[2]);
     sun.shadowIntensity = light.shadowStrength;
   }
-  const lift = look.fogLift;
+  const lift = look.fogLift,
+    held = g.mission?.fog;
   // From an aeroplane, as from the film camera, it is looked down through.
   const flying = g.players[g.localPlayerId]?.aloft && g.players[g.localPlayerId];
   const film = self.filmCamera ?? (flying || undefined),
     filmHeight = film && !self.map.sky ? film.y - groundHeight(film.x, film.z, self.map) : undefined;
-  const k = !lift || (self.reviewCamera && self.matchLightTime === undefined) ? 1 : fogLiftProgress(lift, seconds, filmHeight);
+  const k =
+    !lift || (self.reviewCamera && self.matchLightTime === undefined)
+      ? 1
+      : fogLiftProgress(lift, held ? heldFor(held, self.drawTick(g, alpha), lift.seconds) : seconds, filmHeight);
   self.app.scene.fog.start = lift ? lift.start + (light.fogStart - lift.start) * k : light.fogStart;
   self.app.scene.fog.end = lift ? lift.end + (light.fogEnd - lift.end) * k : light.fogEnd;
   if (!look.sunPath) return;
@@ -780,7 +809,7 @@ export function drawSkyLife(self: Renderer, g: RenderScene, alpha: number, dt: n
       self.skyLifeTime ?? tick / 30,
       { x: eye.x, y: eye.y, z: eye.z },
       soldiers,
-      missionAircraft(g.mission?.planes, tick - 1, strafeAircraft(g.strafes, tick, g.map, self.strafePlanes)),
+      missionAircraft(self.eyePlane ? undefined : g.mission?.planes, tick - 1, strafeAircraft(g.strafes, tick, g.map, self.strafePlanes)),
     );
   }
   battlePerformance.end("skyLife", start);
