@@ -136,7 +136,8 @@ export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
 // a second, with a snapshot after each.
 export const coopStepTicks: StepTicks = 0.5;
-export const reconnectMs = 30_000;
+// A dropped player's seat is theirs this long (Cody, 2026-12-27).
+export const reconnectMs = 60_000;
 export const saluteCooldownTicks = 4 * coopTickRate;
 export const saluteVisibleTicks = 3 * coopTickRate;
 export const rallyCooldownTicks = 5 * coopTickRate;
