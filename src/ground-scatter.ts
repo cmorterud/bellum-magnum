@@ -1,6 +1,7 @@
 // Ground scatter: a ring of small instanced detail around the camera, refilled
 // as it moves. Grass tufts, stones, spent brass, ration tins, broken picket
-// stakes and shell fragments, chosen per map (at most six kinds), each drawn
+// stakes, shell fragments and what grows under trees, chosen per map (at most
+// `scatterRules.kinds` kinds), each drawn
 // as one instanced mesh and culled past `scatterRules.radius` metres.
 //
 // Presentation only. Placement is a pure function of the map, the chunk and a
@@ -20,10 +21,15 @@ import {
 import { groundField, villageRoad } from "./ground-surface";
 import { lookNoise } from "./battlefield-look";
 import { mapScenes } from "./maps/scenes";
+import { fernMesh, leafLitterMesh, sprigMesh, type PlantMesh } from "./undergrowth";
 import { flat, type ScatterKind, type ScatterSample, type ScatterShape } from "./scatter-kinds";
 export type { ScatterKind, ScatterSample, ScatterShape };
 
 export const scatterRules = {
+  // Kinds a map may pick: each is one draw call.
+  kinds: 9,
+  // Metres from a trunk that count as under the trees, thinning outward.
+  shade: 6.5,
   // Metres from the eye: nothing is drawn past this.
   radius: 35,
   // Over the outer metres of the ring each piece shrinks to nothing, so the
@@ -108,6 +114,7 @@ export interface ScatterChunk {
 export class ScatterField {
   readonly kinds: ScatterKind[];
   private boxes: BoxIndex;
+  private trees?: BoxIndex;
   private chunks = new Map<string, ScatterChunk>();
   private fieldless: boolean;
   constructor(
@@ -115,11 +122,17 @@ export class ScatterField {
     readonly density = 1,
     kinds = scatterKindsFor(map),
   ) {
-    this.kinds = kinds.slice(0, 6);
+    this.kinds = kinds.slice(0, scatterRules.kinds);
     this.boxes = new BoxIndex(
       [...map.boxes, ...(map.buildings ?? []).map((b) => ({ ...b, h: 1, kind: "building" as const }))],
       scatterRules.chunk,
     );
+    // Only the kinds that grow in shade ask how near the trees are.
+    if (this.kinds.some((k) => k.shade))
+      this.trees = new BoxIndex(
+        (map.vegetation ?? []).filter((b) => b.kind === "tree"),
+        scatterRules.chunk,
+      );
     // groundField reads the terrain's routes; maps without terrain get a plain field.
     this.fieldless = !map.terrain;
   }
@@ -151,7 +164,7 @@ export class ScatterField {
     let s: ScatterSample;
     if (this.fieldless) {
       const n = lookNoise(x * 0.06 + 11, z * 0.06 - 7);
-      s = { grass: map.fort ? 0 : flat((n - 0.45) * 2.5), wet: 0, dry: 0.5, wear: 0.5, litter: 0, gravel: 0, trench: 0, built: 0 };
+      s = { grass: map.fort ? 0 : flat((n - 0.45) * 2.5), wet: 0, dry: 0.5, wear: 0.5, litter: 0, gravel: 0, trench: 0, built: 0, wood: 0 };
     } else {
       const f = groundField(map, x, z);
       s = {
@@ -163,6 +176,7 @@ export class ScatterField {
         gravel: f.gravel,
         trench: 0,
         built: 0,
+        wood: 0,
       };
       const bank = map.terrain!.bankHeight;
       if (bank > 0) {
@@ -183,7 +197,8 @@ export class ScatterField {
     const step = 2,
       n = size / step + 1,
       lattice: ScatterSample[] = [];
-    const near = this.boxes.near(ix, iz);
+    const near = this.boxes.near(ix, iz),
+      trees = this.trees?.near(ix, iz) ?? [];
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const x = x0 + i * step,
@@ -197,6 +212,10 @@ export class ScatterField {
             built = Math.max(built, 1 - Math.hypot(dx, dz) / 8);
           }
         s.built = flat(built);
+        // Two trunks near by shade more than one.
+        let open = 1;
+        for (const t of trees) open *= 1 - 0.8 * flat(1 - Math.hypot(x - t.x, z - t.z) / scatterRules.shade);
+        s.wood = 1 - open;
         lattice.push(s);
       }
     const at = (x: number, z: number): ScatterSample => {
@@ -220,6 +239,7 @@ export class ScatterField {
         gravel: mix("gravel"),
         trench: mix("trench"),
         built: mix("built"),
+        wood: mix("wood"),
       };
     };
     const halfW = map.width / 2,
@@ -354,8 +374,7 @@ export class ScatterRing {
     return true;
   }
   private rebuild(eyeX: number, eyeY: number, eyeZ: number) {
-    const { radius, chunk: size, fade } = scatterRules,
-      inner = radius - fade;
+    const { radius, chunk: size, fade } = scatterRules;
     this.counts.fill(0);
     for (let ix = Math.floor((eyeX - radius) / size); ix <= Math.floor((eyeX + radius) / size); ix++)
       for (let iz = Math.floor((eyeZ - radius) / size); iz <= Math.floor((eyeZ + radius) / size); iz++) {
@@ -365,14 +384,17 @@ export class ScatterRing {
         for (let k = 0; k < chunk.counts.length; k++) {
           const src = chunk.matrices[k],
             centres = chunk.centres[k],
-            out = this.data[k];
+            out = this.data[k],
+            // Small things are lost in the ground long before the ring's edge.
+            reach = Math.min(radius, this.field.kinds[k].reach ?? radius),
+            inner = reach - fade;
           let count = this.counts[k];
           for (let i = 0; i < chunk.counts[k] && count < this.capacity[k]; i++) {
             const dx = centres[i * 3] - eyeX,
               dy = centres[i * 3 + 1] - eyeY,
               dz = centres[i * 3 + 2] - eyeZ;
             const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (d >= radius) continue;
+            if (d >= reach) continue;
             const f = d <= inner ? 1 : 1 - (d - inner) / fade,
               o = count * 16,
               s = i * 16;
@@ -512,6 +534,15 @@ class MeshBuilder {
       face(foot(a), b, foot(b), 0.2);
     }
   }
+  // A plant of single sheets (src/undergrowth.ts) in the kind's two colours.
+  plant(data: PlantMesh, main: number[], accent: number[]) {
+    const first = this.positions.length / 3;
+    this.positions.push(...data.positions);
+    this.normals.push(...data.normals);
+    for (const [i, shade] of data.shades.entries())
+      this.colors.push(...(data.accents[i] ? accent : main).map((v) => Math.min(1, v * shade)), 1);
+    for (const i of data.indices) this.indices.push(first + i);
+  }
   mesh(): ScatterMesh {
     return { positions: this.positions, normals: this.normals, colors: this.colors, indices: this.indices };
   }
@@ -581,6 +612,15 @@ export function scatterMesh(kind: Pick<ScatterKind, "shape" | "colors">, detail 
       }
       break;
     }
+    case "fern":
+      m.plant(fernMesh(1, Math.round(4 + 3 * detail), Math.round(3 + 4 * detail)), c, a);
+      break;
+    case "sprig":
+      m.plant(sprigMesh(2, Math.round(2 + 2 * detail)), c, a);
+      break;
+    case "leaves":
+      m.plant(leafLitterMesh(3, Math.round(18 * detail)), c, a);
+      break;
     case "stone":
       m.rock(0, 0, 0.07, 0.06, 1, c, 0.18);
       m.rock(0.11, 0.05, 0.035, 0.03, 2, a, 0.18);

@@ -35,6 +35,7 @@ export function handle(e: MessageEvent<PageMessage>) {
   }
   if (message.type === "start") {
     battle = undefined;
+    scope.postMessage({ type: "building" });
     loading = (async () => {
       try {
         const { map } = await loadCoopBattle(message.battle.map, message.battle.mode);

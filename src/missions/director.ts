@@ -5,6 +5,7 @@ import type { Game } from "../simulation";
 import type { Soldier, Team } from "../sim-types";
 import { canStandAgain, enemies, goalInReach, isPlayer, never, off, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
 import { finish } from "./flow";
+import { newPace, stepPace } from "./pacing";
 import { missionScript } from "./scripts";
 import type { MissionState } from "./types";
 
@@ -15,7 +16,7 @@ export const missionRules = {
   riseHp: 45,
 };
 
-export function createMission(map: MapDefinition, attempt?: number): MissionState | undefined {
+export function createMission(map: MapDefinition, attempt?: number, seed = 12345): MissionState | undefined {
   const plan = map.mission;
   if (!plan) return undefined;
   return {
@@ -29,6 +30,8 @@ export function createMission(map: MapDefinition, attempt?: number): MissionStat
     rising: {},
     out: {},
     tally: {},
+    seed,
+    pace: newPace(),
     roles: {},
     ...(attempt ? { attempt } : {}),
   };
@@ -142,7 +145,9 @@ export function advanceMission(g: Game): Team | undefined {
   if (!m || !plan || g.phase !== "playing") return undefined;
   m.began ||= g.tick;
   if (!m.result) seats(g);
-  missionScript(m.id).tick(g, m);
+  const script = missionScript(m.id);
+  if (!m.result) stepPace(g, m, script.beats);
+  script.tick(g, m);
   if (!m.result) judge(g, m, plan.seconds);
   if (!m.result || g.tick < m.curtain!) return undefined;
   return m.result === "won" ? plan.team : plan.team === "blue" ? "red" : "blue";

@@ -19,6 +19,7 @@
     "analytics": "node tools/match-analytics-batch.mjs",
     "analytics:report": "node tools/match-report.mjs",
     "field-reports": "node tools/field-reports.mjs",
+    "missions": "npx esbuild tools/mission-trials.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/mission-trials.mjs --log-level=warning && node playtest-artifacts/mission-trials.mjs",
     "picture": "npx esbuild tools/bot-picture.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/bot-picture.mjs --log-level=warning && node playtest-artifacts/bot-picture.mjs",
     "kit-balance": "node tools/kit-balance-batch.mjs",
     "scorecard": "node tools/difficulty-ladder.mjs",
