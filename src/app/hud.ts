@@ -248,7 +248,7 @@ export function hud(host: HudHost, now: number) {
   const chargeBreath = Math.max(0, 1 - chargeAge);
   host.chargeVignette.style.opacity = charging ? (0.45 + 0.5 * Math.min(1, chargeAge)).toFixed(2) : "0";
   if (charging && host.audio && now >= host.nextChargeBreath) {
-    playBreath(host.audio, Math.min(1, chargeAge));
+    playBreath(host.audio, Math.min(1, chargeAge), undefined, p.id);
     host.nextChargeBreath = now + 720 - 300 * Math.min(1, chargeAge);
   } else if (!charging) host.nextChargeBreath = 0;
   const mirrorText = host.paused
