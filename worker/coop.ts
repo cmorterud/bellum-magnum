@@ -47,6 +47,8 @@ import {
   type Seat,
 } from "../src/coop/protocol";
 import type { Loadout } from "../src/loadouts";
+import { resumeOf } from "../src/missions/flow";
+import type { MissionResume } from "../src/missions/types";
 import { stepsPerSecond } from "../src/engine/tick";
 import {
   addressKey,
@@ -175,6 +177,8 @@ const maxBattlePending = 6;
 // A public battle's break between rounds: pages build the next battlefield,
 // and whoever is back and ready when it ends starts the round.
 const battleIntermissionMs = 45_000;
+/** Two rounds of the same mission at the same level. */
+const missionKey = (s: CoopSetup) => `${s.map} ${s.mode} ${s.difficulty}`;
 // State messages sent on each socket, numbered so a client can tell one never came.
 const stateCount = new WeakMap<WebSocket, number>();
 // The most ticks one timer call catches up after a stall.
@@ -295,6 +299,8 @@ export class FortVauxRoom extends DurableObject<Env> {
   private nextKits: (Loadout | null)[] = coopSeats.map(() => null);
   // Where the squad leader moved the next round, while a round's lobby runs.
   private nextSetup?: CoopSetup;
+  // The last big step of a mission the squad has just lost: it starts again from there while it plays the same one.
+  private missionFrom?: { from: MissionResume; of: string };
   private round = 0;
   // A start is loading its battlefield; a second one waits for it.
   private starting = false;
@@ -1189,17 +1195,19 @@ export class FortVauxRoom extends DurableObject<Env> {
     // the short rounds of local browser tests start at once.
     const map = this.maps[`${setup.map}:${setup.mode}`]?.map;
     if (!map) throw Error(`${setup.map} (${setup.mode}) is not loaded`);
+    const from = this.missionFrom?.of === missionKey(setup) ? this.missionFrom.from : undefined;
     // Built before anything changes, so a failed build leaves the lobby as it was.
     const room = new CoopRoom(
       kits,
       shortLocalRound ? seconds : undefined,
       setup,
       map,
-      shortLocalRound ? 0 : standToSeconds(map) * coopTickRate,
+      shortLocalRound || from ? 0 : standToSeconds(map) * coopTickRate,
       this.env.COOP_TICK_RATE === "30" ? 1 : coopStepTicks,
       this.round,
       // A mission sets its guards afresh each time.
       map.mission ? 1 + Math.floor(Math.random() * 1e6) : undefined,
+      from,
     );
     const rate = stepsPerSecond(room.stepTicks);
     clearTimeout(this.rematchTimer);
@@ -1259,6 +1267,8 @@ export class FortVauxRoom extends DurableObject<Env> {
   private roundEnded(room: CoopRoom) {
     clearInterval(this.timer);
     this.timer = undefined;
+    const from = resumeOf(room.game.mission);
+    this.missionFrom = from && { from, of: missionKey(room.setup) };
     this.sendTally();
     this.logStats({ coopRoom: this.status(), roundEnded: summarizeWindows(this.recent), totals: this.totals });
     if (room.setup.public) {

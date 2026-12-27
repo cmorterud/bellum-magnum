@@ -32,6 +32,7 @@ import {
   type WireSnapshot,
 } from "./protocol";
 import { newPace } from "../missions/pacing";
+import type { MissionResume } from "../missions/types";
 import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
@@ -172,6 +173,7 @@ export class CoopRoom {
     readonly stepTicks: StepTicks = 1,
     attempt = 0,
     seed = 12345,
+    missionFrom?: MissionResume,
   ) {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
@@ -199,6 +201,7 @@ export class CoopRoom {
         standTo,
         stepTicks,
         attempt,
+        missionFrom,
         capDuration: seconds !== undefined,
       },
     );

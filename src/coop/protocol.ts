@@ -130,8 +130,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 109: scenes as a line falls (src/phase-scenes.ts): OffensiveState.scene, nobody hurt while one
 // plays, and "landmark" changes that lay new cover (DestructionChange.shapes).
 // 110: a horse climbs out of a trench he is ridden along (wayOut, src/cavalry/horse.ts), and the riders who come through stay (src/cavalry/course.ts).
+// 111: a man wedged against a solid may step away from it (moveAcrossSupports, src/map.ts), and Lights Out's guards see less.
 // 115: one great moment on each big map (src/moments.ts): Snapshot.moment and "moment" events, the ground it opens
-// by a patch's name, Ypres's mine fired by hand, and new boxes at Mons, Verdun and Gallipoli. 111 to 114 are other work's.
+// by a patch's name, Ypres's mine fired by hand, and new boxes at Mons, Verdun and Gallipoli.
 export const coopProtocol = 115;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;

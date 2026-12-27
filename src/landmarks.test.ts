@@ -187,3 +187,11 @@ it("lets soldiers walk and fire beneath solid roofs, then drops the roof when su
   expect(r.ray({ x: 0, y: 5, z: 0 }, { x: 0, y: 1.3, z: 0 })).toBe(1);
   expect(g.events.some((e) => e.type === "destruction" && e.change.collapses?.includes("landmark-D-roof"))).toBe(true);
 });
+
+it("lets a man who comes down against a stump step away from it, and never into it", () => {
+  const stump = { id: "stump", kind: "stump" as const, x: 0, z: 0, w: 0.8, d: 0.8, h: 0.9 };
+  const map: MapDefinition = { ...testYard, boxes: [stump], buildings: [] };
+  const wedged = { x: -0.7, y: 0, z: 0 };
+  expect(moveOnMap(wedged, { x: -0.3, z: 0 }, map).x).toBeCloseTo(-1);
+  expect(moveOnMap(wedged, { x: 0.3, z: 0 }, map).x).toBeCloseTo(-0.7);
+});

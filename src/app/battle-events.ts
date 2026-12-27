@@ -12,6 +12,7 @@ import { tankNotice } from "../tank-hud";
 import { sectionNotice } from "./section-view";
 import { playWhistle, playChargeYell, playStandToRattle } from "../charge-audio";
 import { burstSounds } from "../burst-sound";
+import { fromTheBeginning, keepResume } from "./mission-resume";
 import { missionNotice, missionReturn } from "./mission-view";
 import { ironNotice } from "./iron-view";
 import { playPlate } from "../iron-audio";
@@ -423,13 +424,23 @@ export function handle(e: Event) {
     }
     if (game.mission) {
       const told = missionReturn(game);
+      keepResume(game);
       page.menu(
         told.title,
         told.subtitle,
-        "Play again",
+        told.from ? `Start again from ${told.from}` : "Play again",
         start,
-        told.html + serviceEntry(result) + battlefieldChoices() + `<p class="debrief-leave">${headquartersLink()}</p>` + table(),
+        (told.from ? `<p><button class="secondary" id="mission-over">Start from the beginning</button></p>` : "") +
+          told.html +
+          serviceEntry(result) +
+          battlefieldChoices() +
+          `<p class="debrief-leave">${headquartersLink()}</p>` +
+          table(),
       );
+      document.getElementById("mission-over")?.addEventListener("click", () => {
+        fromTheBeginning();
+        start();
+      });
       return;
     }
     const reason = offensiveEndReason(game) || reinforcementEndReason(game, teamName);

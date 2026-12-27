@@ -109,7 +109,7 @@ import {
 import { raiderCommand } from "./missions/raider";
 import { goalInReach } from "./missions/crew";
 import { advanceOrders, createOrders, gunWork, orderCaptures, ordersDuration, ordersToWin, type OrdersState, workGun } from "./orders";
-import type { MissionState } from "./missions/types";
+import type { MissionResume, MissionState } from "./missions/types";
 import { advanceCounterattack } from "./counterattack";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
@@ -332,6 +332,8 @@ export class Game {
       standTo?: number;
       // How often this squad has played before, so a mission's jobs change hands (src/missions/).
       attempt?: number;
+      // A mission that starts again from the last big step of the go before it.
+      missionFrom?: MissionResume;
       // End at the given duration even in attack and defend, whose own clock
       // normally sets the match length: the short rounds of local co-op tests.
       capDuration?: boolean;
@@ -412,7 +414,7 @@ export class Game {
     this.aidPosts = layAidPosts(this);
     this.hold = createHold(this.map);
     this.orders = createOrders(this);
-    this.mission = createMission(this.map, options.attempt, seed);
+    this.mission = createMission(this.map, options.attempt, seed, options.missionFrom);
     this.seed = seed;
     if (this.offensive && options.zeroHour !== false) {
       const zero = createZeroHour(this, this.offensive.attacker);
