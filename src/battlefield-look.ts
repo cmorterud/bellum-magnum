@@ -1,8 +1,8 @@
 // Deterministic presentation noise. Never consumes the simulation's random stream.
 const fract = (n: number) => n - Math.floor(n);
-export const lookNoise = (x: number, z: number, period = 0): number => {
-  const wrap = (v: number) => (period ? ((v % period) + period) % period : v);
-  const hash = (a: number, b: number) => fract(Math.sin(wrap(a) * 127.1 + wrap(b) * 311.7) * 43758.5453);
+export const lookNoise = (x: number, z: number, period = 0, periodZ = period): number => {
+  const wrap = (v: number, p: number) => (p ? ((v % p) + p) % p : v);
+  const hash = (a: number, b: number) => fract(Math.sin(wrap(a, period) * 127.1 + wrap(b, periodZ) * 311.7) * 43758.5453);
   const ix = Math.floor(x),
     iz = Math.floor(z),
     fx = fract(x),
@@ -31,11 +31,15 @@ export function surfacePixels(kind: SurfaceKind, size = 256) {
       const plankSeam = kind === "floorboards" && (u * 8) % 1 < 0.025 ? 1 : 0;
       const wood = -0.13 * plankSeam + 0.7 + large * 0.1 + ridge * 0.025 + grain * 0.045 - split * 0.12 - pore * 0.5;
       const mud = 0.63 + large * 0.3 + grain * 0.16 - Math.max(0, lookNoise(u * 32, v * 32, 32) - 0.64) * 0.5;
-      const fissure =
-        kind === "bark"
-          ? Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 2 * 17 + large * 2 + Math.sin(v * Math.PI * 6) * 0.3)) / 0.13)
-          : 0;
-      const bark = 0.49 + large * 0.22 + grain * 0.13 - fissure * 0.32;
+      // Old bark: long plates between deep furrows that part and join again,
+      // each plate its own tone and cracked across.
+      const isBark = kind === "bark",
+        wander = isBark ? lookNoise(u * 12, v * 6, 12, 6) * 1.6 : 0,
+        furrow = isBark ? 1 - Math.abs(2 * lookNoise(u * 44 + wander, v * 8, 44, 8) - 1) : 0,
+        crackAcross = isBark ? 1 - Math.abs(2 * lookNoise(u * 40, v * 44, 40, 44) - 1) : 0,
+        fissure = isBark ? Math.min(1, Math.max(0, (furrow - 0.6) / 0.32)) + 0.4 * Math.max(0, (crackAcross - 0.86) / 0.14) : 0,
+        plate = isBark ? lookNoise(u * 44 + 7, v * 14, 44, 14) : 0;
+      const bark = 0.46 + large * 0.14 + plate * 0.2 + grain * 0.12 - fissure * 0.34;
       // Rough lime render: swirled trowel work, hairline crazing, a fine
       // crack or two, pits and grime, all small enough not to show a repeat.
       const swirl = lookNoise(u * 18 + 4, v * 18, 18),
@@ -61,7 +65,7 @@ export function surfacePixels(kind: SurfaceKind, size = 256) {
         kind === "plaster"
           ? grain * 0.05 + large * 0.03 + swirl * 0.05 - crack * 0.08 - craze * 0.02 - pits * 0.08
           : kind === "bark"
-            ? grain * 0.1 + large * 0.12 - fissure * 0.5
+            ? grain * 0.12 + plate * 0.3 - fissure * 0.85
             : isWood
               ? ridge * 0.025 + grain * 0.02 - split * 0.06 - plankSeam * 0.1
               : large * 0.5 + grain * 0.25;
