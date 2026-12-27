@@ -1396,6 +1396,29 @@ function fireCannon(g: Game, t: Tank, p: Soldier, line?: ReturnType<typeof canno
   return true;
 }
 
+/** A shell from this tank to there, for one a script drives (src/missions/eye/host.ts). */
+export function lobShell(g: Game, t: Tank, actor: number, to: V3) {
+  const flat = Math.hypot(to.x - t.x, to.z - t.z),
+    from = cannonMuzzle(t, Math.atan2(to.x - t.x, t.z - to.z), Math.atan2(to.y - t.y - 1.25, flat)),
+    len = Math.max(0.001, Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)),
+    k = tankRules.shellSpeed / len;
+  t.cannon.firedAt = g.tick;
+  t.cannon.muzzle = from;
+  g.tanks.shells.push({
+    id: ++g.tanks.sequence,
+    tank: t.id,
+    actor,
+    team: t.team,
+    ...from,
+    previous: { ...from },
+    vx: (to.x - from.x) * k,
+    vy: (to.y - from.y) * k,
+    vz: (to.z - from.z) * k,
+    remaining: len + 4,
+  });
+  g.emit({ type: "tank", tank: t.id, team: t.team, phase: "cannon", actor, at: from, to: { ...to } });
+}
+
 // Shells move one tick's flight and burst on the first thing in their way.
 function advanceShells(g: Game) {
   const shells = g.tanks.shells;
@@ -1526,7 +1549,7 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
     bot.target = -1;
     const eye = { x: t.x, y: t.y + tankRules.height + 0.2, z: t.z };
     // No farther than morning fog lets a crew see.
-    const sight = Math.min(tankRules.sight, fogSight(g.map, g.tick));
+    const sight = Math.min(tankRules.sight, fogSight(g.map, g.tick, undefined, g.mission?.fog));
     let best = sight;
     for (const q of g.players) {
       if (q.hp <= 0 || q.team === t.team || q.tank !== undefined || g.tick < q.protectedUntil) continue;
@@ -1771,10 +1794,13 @@ function warmSpawnRoute(g: Game, team: Team) {
 // Once a tick, before soldiers act.
 export function advanceTanks(g: Game) {
   const state = g.tanks;
-  if (!state?.enabled) return;
+  if (!state) return;
+  // A mission brings on and drives its own (src/missions/eye/host.ts).
+  const scripted = !!g.map.mission && state.list.length > 0;
+  if (!state.enabled && !scripted) return;
   // In Hold the Line one comes with the waves that have one (src/hold-waves.ts).
   for (const team of ["blue", "red"] as const)
-    if (!mapTraits(g.map).practice && !g.hold && fieldsTanks(g.map, team) && !activeTank(g, team)) {
+    if (!scripted && !mapTraits(g.map).practice && !g.hold && fieldsTanks(g.map, team) && !activeTank(g, team)) {
       if (g.tick >= state.nextSpawn[team]) {
         state.nextSpawn[team] = g.tick + 150;
         spawnTank(g, team);
@@ -1799,7 +1825,7 @@ export function advanceTanks(g: Game) {
     }
     const driver = t.driver === undefined ? undefined : g.players[t.driver];
     if (driver && (driver.hp <= 0 || driver.tank !== t.id)) t.driver = undefined;
-    fill(g, t);
+    if (!scripted) fill(g, t);
   }
 }
 

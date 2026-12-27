@@ -1,4 +1,5 @@
 import {
+  adrianCrest,
   adrianShell,
   ankleBoot,
   brodieShell,
@@ -7,6 +8,8 @@ import {
   sculptedHead,
   stahlhelmShell,
   strapBand,
+  throatShape,
+  tunicBody,
   type FigureMesh,
 } from "./figure-geometry";
 export type CharacterShape =
@@ -23,6 +26,7 @@ export type CharacterShape =
   | "disc"
   | "stock"
   | "coat"
+  | "throat"
   | "coatHem"
   | "sleeve"
   | "trouser"
@@ -32,6 +36,7 @@ export type CharacterShape =
   | "palm"
   | "face"
   | "adrian"
+  | "adrianCrest"
   | "stahlhelm"
   | "brodie"
   | "pouch"
@@ -41,16 +46,10 @@ export type CharacterShape =
   | "serviceCap"
   | "pickelhaube";
 type Ring = [number, number, number];
-const profiles: Record<Exclude<CharacterShape, "sculptHead" | "nose" | "puttee" | "strap" | "ankleBoot">, Ring[]> = {
-  coat: [
-    [-0.5, 0.43, 0.43],
-    [-0.42, 0.46, 0.44],
-    [-0.18, 0.37, 0.37],
-    [0.08, 0.45, 0.44],
-    [0.3, 0.5, 0.44],
-    [0.43, 0.39, 0.34],
-    [0.5, 0.24, 0.25],
-  ],
+const profiles: Record<
+  Exclude<CharacterShape, "sculptHead" | "nose" | "adrianCrest" | "coat" | "throat" | "puttee" | "strap" | "ankleBoot">,
+  Ring[]
+> = {
   coatHem: [
     [-0.5, 0.5, 0.5],
     [-0.42, 0.5, 0.5],
@@ -61,10 +60,10 @@ const profiles: Record<Exclude<CharacterShape, "sculptHead" | "nose" | "puttee" 
   sleeve: [
     [-0.5, 0.32, 0.34],
     [-0.39, 0.36, 0.37],
-    [-0.16, 0.4, 0.41],
-    [0.1, 0.45, 0.46],
-    [0.34, 0.5, 0.5],
-    [0.5, 0.42, 0.42],
+    [-0.16, 0.41, 0.42],
+    [0.1, 0.46, 0.47],
+    [0.34, 0.54, 0.53],
+    [0.5, 0.55, 0.52],
   ],
   trouser: [
     [-0.5, 0.32, 0.34],
@@ -169,11 +168,11 @@ const profiles: Record<Exclude<CharacterShape, "sculptHead" | "nose" | "puttee" 
   // its band and nearly flat on top; the German leather Pickelhaube under its
   // cloth cover, a tall dome.
   serviceCap: [
-    [-0.5, 0.4, 0.42],
-    [-0.15, 0.41, 0.43],
-    [0.22, 0.47, 0.5],
-    [0.4, 0.5, 0.5],
-    [0.47, 0.45, 0.46],
+    [-0.5, 0.4, 0.4],
+    [-0.12, 0.41, 0.41],
+    [0.08, 0.48, 0.49],
+    [0.26, 0.5, 0.5],
+    [0.42, 0.48, 0.48],
     [0.5, 0, 0],
   ],
   pickelhaube: [
@@ -257,11 +256,14 @@ const figures: Partial<Record<CharacterShape, (detail: "near" | "far") => Figure
   puttee: putteeWrap,
   strap: strapBand,
   ankleBoot: ankleBoot,
+  coat: tunicBody,
+  throat: throatShape,
   stahlhelm: stahlhelmShell,
   adrian: adrianShell,
+  adrianCrest: adrianCrest,
   brodie: brodieShell,
 };
-const clothShapes = new Set<CharacterShape>(["coat", "sleeve", "foresleeve", "trouser", "breech"]);
+const clothShapes = new Set<CharacterShape>(["sleeve", "foresleeve", "trouser", "breech"]);
 export function characterGeometry(shape: CharacterShape, sides = 10): FigureMesh {
   const figure = figures[shape];
   if (figure) return figure(sides >= 12 ? "near" : "far");
@@ -270,6 +272,11 @@ export function characterGeometry(shape: CharacterShape, sides = 10): FigureMesh
     normals: number[] = [],
     indices: number[] = [],
     uvs: number[] = [];
+  // A disc's flat faces need cloth laid across them too: v runs along its
+  // section, for with one v for a whole face there is no way up to light it by.
+  const run = [0];
+  for (let ring = 1; ring < profile.length; ring++)
+    run.push(run[ring - 1] + Math.hypot(profile[ring][0] - profile[ring - 1][0], profile[ring][1] - profile[ring - 1][1]));
   for (let ring = 0; ring < profile.length; ring++) {
     const [y, rx, rz] = profile[ring],
       before = profile[Math.max(0, ring - 1)],
@@ -278,7 +285,8 @@ export function characterGeometry(shape: CharacterShape, sides = 10): FigureMesh
       dx = (after[1] - before[1]) / dy,
       dz = (after[2] - before[2]) / dy;
     for (let s = 0; s <= sides; s++) {
-      const a = (s / sides) * Math.PI * 2,
+      // A knee bends the other way from an elbow, and the cloth folds behind it.
+      const a = (s / sides) * Math.PI * 2 + (shape === "breech" || shape === "trouser" ? Math.PI : 0),
         c = Math.cos(a),
         sn = Math.sin(a);
       let x = rx * c,
@@ -286,31 +294,19 @@ export function characterGeometry(shape: CharacterShape, sides = 10): FigureMesh
       if (shape === "face") z -= Math.max(0, -sn) ** 16 * Math.exp(-(((y + 0.015) / 0.16) ** 2)) * 0.12;
       if (shape === "boot") z -= Math.max(0, -sn) * Math.max(0, 0.15 - y) * 0.12;
       if (clothShapes.has(shape)) {
-        // Loose cloth drags in folds round the limb; the tunic's are shallow.
-        const fold =
-          shape === "coat"
-            ? Math.sin(y * 24 + Math.sin(a * 3)) * Math.sin(a * 5) * 0.012
-            : Math.sin(y * 17 + a * 2) * Math.sin(a * 3 + y * 5) * (shape === "breech" ? 0.034 : 0.026);
+        // Loose cloth drags in folds round the limb.
+        const fold = Math.sin(y * 17 + a * 2) * Math.sin(a * 3 + y * 5) * (shape === "breech" ? 0.034 : 0.026);
         x += c * fold;
         z += sn * fold;
       }
-      let py = y;
       if (shape === "coatHem") {
         // The skirt of the tunic falls in pleats.
         const pleat = 1 + 0.035 * Math.sin(a * 6) * Math.max(0, 0.2 - y);
         x *= pleat;
         z *= pleat;
       }
-      if (shape === "coat") {
-        // A man under the tunic: squarer chest, fuller in front, flatter
-        // back, shoulders sloping down from the collar.
-        x = rx * Math.sign(c) * Math.abs(c) ** 0.82;
-        if (sn < 0) z *= 1 + 0.1 * Math.exp(-(((y - 0.18) / 0.2) ** 2));
-        else z *= 0.93;
-        py = y - 0.11 * Math.max(0, (y - 0.28) / 0.22) * c * c;
-      }
-      positions.push(x, py, z);
-      uvs.push(s / sides, y + 0.5);
+      positions.push(x, y, z);
+      uvs.push(s / sides, shape === "disc" ? run[ring] / run[run.length - 1] : y + 0.5);
       const nx = rz * c,
         ny = -(dx * rz * c * c + dz * rx * sn * sn),
         nz = rx * sn,

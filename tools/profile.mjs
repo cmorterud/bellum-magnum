@@ -23,7 +23,7 @@
 // Options (all optional):
 //   --map spring-offensive,verdun   scenarios (default: spring-offensive, verdun, st-eloi)
 //   --map verdun@50                 a map at a team size
-//   --map airship-fire              a moment deep in a mission ("moments" below)
+//   --map airship-fire,charge       moments deep in a mission ("moments" below)
 //   --seconds 60       measured seconds per scenario, from the Begin click
 //   --trace 15         seconds of Chrome trace from the Begin click (0: none)
 //   --quality high     low | medium | high
@@ -107,7 +107,16 @@ if (
 // Moments a battle left to itself would never come to: a name for --map, the
 // page to open, and what to run in it so many seconds after the click on Begin.
 // The battle runs on the page, where it can be reached, not in its worker.
+// `seconds` and `trace: [from, for]` stand in for --seconds and --trace, for what comes late by itself.
 const moments = {
+  // The Last Charge past the ride, traced round the one long frame near 128 s (garbage collections too).
+  charge: {
+    map: "beersheba",
+    query: { mode: "mission" },
+    seconds: 150,
+    trace: [120, 15],
+    traceAlso: ["v8", "disabled-by-default-v8.gc"],
+  },
   // Burn the Airship from just before the two airships meet: the ramming, the fire along her, the jump and both halves falling.
   "airship-fire": {
     map: "zeppelin",
@@ -351,7 +360,7 @@ if (headlessGpu && !hasHardwareGpu(system.gpu.devices)) {
 }
 
 // 4. Tracing on the browser connection, streamed back gzipped.
-async function startTrace() {
+async function startTrace(also = []) {
   await browser.send("Tracing.start", {
     transferMode: "ReturnAsStream",
     streamFormat: "json",
@@ -375,6 +384,7 @@ async function startTrace() {
         "benchmark",
         "cc",
         "__metadata",
+        ...also,
       ],
       excludedCategories: ["*"],
     },
@@ -735,6 +745,7 @@ async function run(s) {
       .replace(/-+$/, ""),
   );
   await mkdir(dir, { recursive: true });
+  const playSeconds = s.seconds ?? seconds;
   const q = new URLSearchParams({
     map: s.map,
     autoplay: "",
@@ -743,12 +754,13 @@ async function run(s) {
     view: "first",
     quality,
     record: "1",
-    duration: String(Math.max(600, seconds + 60)),
+    duration: String(Math.max(600, playSeconds + 60)),
     ...(s.teamSize ? { teamSize: String(s.teamSize) } : {}),
     ...(uncapped ? { pace: "0", dynres: "0" } : {}),
     ...extraQuery,
     ...(s.query ?? {}),
   });
+  const [traceFrom, traceFor] = traceSeconds > 0 && s.trace ? s.trace : [0, traceSeconds];
   const navStart = Date.now();
   await page.send("Page.navigate", { url: base + "?" + q });
   await until(`document.querySelector('#primary')?.disabled===false`, 300000);
@@ -766,7 +778,7 @@ async function run(s) {
   const loadLong = await evaluate("window.__profileLong");
   await writeFile(join(dir, "load.json"), JSON.stringify({ readyMs, ...loadLong }, null, 1));
   const info = await evaluate("window.sectorProfile.info()");
-  log(`${s.key}: ready in ${(readyMs / 1000).toFixed(1)} s on ${info.renderer}; playing ${s.warm ?? seconds} s`);
+  log(`${s.key}: ready in ${(readyMs / 1000).toFixed(1)} s on ${info.renderer}; playing ${s.warm ?? playSeconds} s`);
   if (s.warm) {
     await evaluate(`document.querySelector('#primary').click()`);
     await delay(s.warm * 1000);
@@ -774,7 +786,7 @@ async function run(s) {
     return;
   }
   await evaluate(`window.__profileLong={tasks:[],frames:[]};window.sectorProfile.start()`);
-  if (traceSeconds > 0) await startTrace();
+  if (traceFor > 0 && !traceFrom) await startTrace();
   const programsBefore = await look();
   const clickAt = Date.now();
   await evaluate(`window.sectorProfile.mark('begin');document.querySelector('#primary').click()`);
@@ -783,12 +795,17 @@ async function run(s) {
       .then(() => evaluate(s.stage))
       .catch((e) => log(`${s.key}: could not be set up: ${e.message}`));
   let traceGz;
-  if (traceSeconds > 0) {
-    await delay(traceSeconds * 1000);
+  if (traceFor > 0) {
+    if (traceFrom) {
+      await delay(traceFrom * 1000);
+      await startTrace(s.traceAlso);
+      await evaluate(`window.sectorProfile.mark('trace start')`);
+    }
+    await delay(traceFor * 1000);
     await evaluate(`window.sectorProfile.mark('trace end')`);
     traceGz = await endTrace(join(dir, "trace.json.gz"));
   }
-  const left = seconds * 1000 - (Date.now() - clickAt);
+  const left = playSeconds * 1000 - (Date.now() - clickAt);
   if (left > 0) await delay(left);
   const programsAfter = await look();
   const otherPrograms =
@@ -819,7 +836,7 @@ async function run(s) {
   // The first frames after Begin build the match; drop frames until the first tick.
   const playIndex = rows.map((r, i) => i).filter((i) => rows[i][c.tick] > 0),
     play = playIndex.map((i) => rows[i]),
-    cut = t0 + traceSeconds * 1000;
+    cut = t0 + (traceFrom ? 10 : traceFor) * 1000;
   const gpuPasses = passes ? passStats(playIndex.map((i) => passes[i])) : null;
   if (passes) await writeFile(join(dir, "gpu-passes.json"), JSON.stringify(playIndex.map((i) => passes[i])));
   const stalls = play
@@ -852,6 +869,7 @@ async function run(s) {
   );
   const result = {
     key: s.key,
+    seconds: playSeconds,
     base: s.base,
     otherPrograms,
     variant: s.variant,
@@ -868,14 +886,14 @@ async function run(s) {
     },
     all: frameStats(play, columns),
     opening:
-      traceSeconds > 0
+      traceFor > 0 && !traceFrom
         ? frameStats(
             play.filter((r) => r[c.t] < cut),
             columns,
           )
         : null,
     steady: frameStats(
-      play.filter((r) => r[c.t] >= (traceSeconds > 0 ? cut : t0 + 10000)),
+      play.filter((r) => r[c.t] >= (traceFor > 0 ? cut : t0 + 10000)),
       columns,
     ),
     stretches: stretches(play, columns, t0),
@@ -901,7 +919,7 @@ async function run(s) {
     breakdown: breakdown
       ? { total: breakdown.total, top: breakdown.groups.slice(0, 15), shadowPasses: breakdown.shadowPasses ?? null }
       : null,
-    trace: traceGz ? { seconds: traceSeconds, ...traceBusy(traceGz), pipeline: framePipeline(traceGz), hot: hotFunctions(traceGz) } : null,
+    trace: traceGz ? { seconds: traceFor, ...traceBusy(traceGz), pipeline: framePipeline(traceGz), hot: hotFunctions(traceGz) } : null,
     gpuPasses,
     errors: [...new Set(errors)].slice(0, 10),
   };
@@ -1016,7 +1034,7 @@ function markdown(results, before) {
       "|---|---|---|---|---|---|---|",
     );
     for (const [name, w] of [
-      [`whole ${seconds} s`, r.all],
+      [`whole ${r.seconds} s`, r.all],
       [`opening ${traceSeconds} s (traced)`, r.opening],
       ["after the opening", r.steady],
     ])
@@ -1075,7 +1093,7 @@ function markdown(results, before) {
     if (pipe?.rows) {
       L.push(
         "",
-        `Where frame time goes (traced ${traceSeconds} s, ${pipe.frames} frames, ${pipe.msPerFrame} ms per frame; threads run side by side, so rows add up per thread, not across):`,
+        `Where frame time goes (traced ${r.trace.seconds} s, ${pipe.frames} frames, ${pipe.msPerFrame} ms per frame; threads run side by side, so rows add up per thread, not across):`,
         "",
         "| Thread | Work | ms per frame |",
         "|---|---|---|",

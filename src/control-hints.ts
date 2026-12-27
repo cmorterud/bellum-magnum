@@ -19,10 +19,13 @@ export type HintSituation =
       mortar?: boolean;
       gas?: boolean;
       artillery?: boolean;
+      /** Alone in Eye in the Sky: the gun overhead is a key away. */
+      overhead?: boolean;
     }
   | { kind: "tank"; artillery?: boolean }
   | { kind: "gun" }
   | { kind: "horse" }
+  | { kind: "gunship"; waiting?: boolean; alone?: boolean }
   | { kind: "fieldGun" }
   | { kind: "mortar" };
 
@@ -51,6 +54,19 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
       special(`${key("crouch")} LIE LOW`),
       plain(`${pauseName()} ALL KEYS`),
     ];
+  // On the way in there is nothing to do yet but look.
+  if (s.kind === "gunship" && s.waiting) return [special(`${lookName()} LOOK AROUND`), plain(`${pauseName()} ALL KEYS`)];
+  if (s.kind === "gunship")
+    return [
+      special(`${lookName()} MARK ENEMIES`),
+      special(`${key("interact")} CIRCLE THERE`),
+      special(`${key("forward")} LOW PASS`),
+      special(`${key("backward")} CLIMB`),
+      special(`${key("grenade")} BOMB`),
+      ...(s.alone ? [special(`${key("sidearm")} GO ON FOOT`)] : []),
+      plain(`${fires} FIRE`),
+      plain(`${key("reload")} RELOAD`),
+    ];
   if (s.kind === "mortar")
     return [
       special(`${aims} MAP`),
@@ -70,6 +86,7 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
   const context: ControlHint[] = [];
   if (s.gas) context.push(special(`${key("mask")} GAS MASK`));
   // The battery has reloaded: the glasses key leads the bar until used.
+  if (s.overhead) context.push(special(`${key("primary")} GO TO THE PLANE'S GUN`));
   if (s.artillery) context.push(special(`${key("glasses")} CALL ARTILLERY`), special(`${key("tactical")} MAP`));
   const kit = s.mortar ? "MORTAR" : "GUN";
   if (s.emplacement === "preview") context.push(special(`${fires} SET UP ${kit}`), special(`${key("emplace")} CANCEL`));

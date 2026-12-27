@@ -142,6 +142,22 @@ async function play(battle, index) {
         if (views.some((v) => !v)) throw Error(`round ${round}: player ${views.findIndex((v) => !v) + 1} left the battle`);
         const slowest = Math.min(...views.map((v) => v.tick));
         if (slowest !== tick) [tick, moved] = [slowest, Date.now()];
+        // A page put out of the room says so on its menu, while the others fight on.
+        const out = await Promise.all(
+          pages.map((page) =>
+            page
+              .evaluate(() => {
+                const menu = document.querySelector("#menu:not(.hidden)");
+                return /Moved out for being idle|Co-op room closed/.test(menu?.textContent) ? menu.querySelector("p").textContent : "";
+              })
+              .catch(() => ""),
+          ),
+        );
+        const left = out.findIndex(Boolean);
+        if (left >= 0) {
+          problems.push(`round ${round}: player ${left + 1} was put out of the room at tick ${views[left].tick}: ${out[left]}`);
+          break;
+        }
         // Over at one page and not yet at another: the next look will tell.
         if (Date.now() - moved > stuckMs) {
           problems.push(`round ${round}: a clock stopped at tick ${tick} (${views.map((v) => `${v.tick} ${v.phase}`).join(", ")})`);

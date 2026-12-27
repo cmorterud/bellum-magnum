@@ -29,7 +29,7 @@ export const spotRules = {
 
 /** What p marks looking along (yaw, pitch), or null when the sights rest on nothing in reach. */
 export function spotFrom(
-  g: Pick<Game, "map" | "players" | "tick" | "smokeClouds"> & { collision: Pick<CollisionWorld, "ray"> },
+  g: Pick<Game, "map" | "players" | "tick" | "smokeClouds"> & Partial<Pick<Game, "mission">> & { collision: Pick<CollisionWorld, "ray"> },
   p: Soldier,
   yaw: number,
   pitch: number,
@@ -38,7 +38,7 @@ export function spotFrom(
   const dir = { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
   let best: { q: Soldier; angle: number } | undefined;
   // Never one the fog hides.
-  const range = Math.min(spotRules.enemyRange, fogSight(g.map, g.tick));
+  const range = Math.min(spotRules.enemyRange, fogSight(g.map, g.tick, undefined, g.mission?.fog));
   for (const q of g.players) {
     if (q.team === p.team || q.hp <= 0) continue;
     const to = { x: q.x - eye.x, y: q.y + 1.2 - eye.y, z: q.z - eye.z };

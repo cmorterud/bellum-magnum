@@ -1,7 +1,8 @@
 import { lookNoise } from "./battlefield-look";
 /** Texels on a side of the shared 1.6 m tile: about 320 a metre. */
 export const architectureSize = 512;
-export type ArchitecturalTexture = "stone" | "brick" | "slate" | "tiles" | "fabric" | "iron" | "limewash" | "fort-stone" | "fort-concrete";
+export type ArchitecturalTexture =
+  "stone" | "brick" | "slate" | "tiles" | "fabric" | "iron" | "limewash" | "glass" | "fort-stone" | "fort-concrete";
 export const architecturalTextures: ArchitecturalTexture[] = [
   "stone",
   "brick",
@@ -10,6 +11,7 @@ export const architecturalTextures: ArchitecturalTexture[] = [
   "fabric",
   "iron",
   "limewash",
+  "glass",
   "fort-stone",
   "fort-concrete",
 ];
@@ -81,10 +83,10 @@ function architectureTexel(kind: ArchitecturalTexture, x: number, y: number, u: 
         craze = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 22 + swirl * 9 + Math.sin(v * Math.PI * 14) * 1.3)) / 0.04),
         crack = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 6 + weather * 7 + Math.sin(v * Math.PI * 4) * 1.6)) / 0.02),
         pit = fine > 0.985 ? 1 : 0,
-        flake = smooth(0.88, 0.95, lookNoise(u * 18 + 3, v * 18 + 9, 18)) * mortar,
+        flake = smooth(0.9, 0.97, lookNoise(u * 18 + 3, v * 18 + 9, 18)) * mortar,
         dirt = lookNoise(u * 3, v * 3, 3);
       const wash: RGB = [0.86 - dirt * 0.08, 0.85 - dirt * 0.09, 0.8 - dirt * 0.1];
-      const lime = 1 - flake;
+      const lime = 1 - flake * 0.4;
       rgb = mix3(
         rgb.map((c) => c * 0.9) as RGB,
         wash.map(
@@ -159,6 +161,13 @@ function architectureTexel(kind: ArchitecturalTexture, x: number, y: number, u: 
     let rgb = mix3([galv, galv * 0.99, galv * 0.96], [0.46, 0.3, 0.2], rust);
     if (nail || lap > 0.5) rgb = rgb.map((c) => c * 0.5) as RGB;
     return { h: rib * 0.9 - lap * 0.2, rgb, shine: 70 - rust * 50 + rib * 20 };
+  }
+  if (kind === "glass") {
+    // Drawn glass: pale, with a slow ripple, a film of dust and a few seeds.
+    const ripple = lookNoise(u * 5, v * 3, 5),
+      film = lookNoise(u * 24, v * 24, 24),
+      tone = 0.84 + (ripple - 0.5) * 0.16 - smooth(0.6, 0.95, film) * 0.04;
+    return { h: ripple * 0.5, rgb: [tone * 0.97, tone, tone], shine: 230 - film * 12 };
   }
   if (kind === "fabric") {
     // Canvas: tight weave, water marks and mildew.

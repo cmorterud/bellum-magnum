@@ -19,7 +19,6 @@ import { dressingShare, fieldDressing, kits } from "../field-dressing";
 import { farCrowns, isFarCrown } from "../foliage";
 import { foliageMaterial, modelAtlas } from "./materials";
 import { nearCascades } from "../detail-budget";
-import { streamRibbons } from "../streams";
 import { craterPonds, isGroundWire, noMansLandDebris } from "../no-mans-land";
 import { WireBelts } from "./wire-belts";
 import { clearOfMebus, germanLineParts } from "../german-line";
@@ -41,7 +40,7 @@ import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
-import { cavalryKit, flightKit, fortKit, rideKit, raidKit } from "./map-models";
+import { cavalryKit, flightKit, gunshipKit, fortKit, rideKit, raidKit } from "./map-models";
 import { yardKit } from "./yard-kits";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
@@ -180,7 +179,7 @@ export function* buildMapSteps(self: Renderer): Work {
     yield "canal";
   }
   if (map.streams) {
-    self.buildStreams();
+    if (map.streams) rideKit().buildStreams(self);
     yield "streams";
   }
   if (map.flood) {
@@ -237,6 +236,10 @@ export function* buildMapSteps(self: Renderer): Work {
       shade: color(self.look.sky.zenith).lerp(color(self.look.sky.zenith), color(self.look.sky.horizon), 0.55),
     });
     yield* self.flightView.build();
+  }
+  if (map.mission?.gunship && self.app.graphicsDevice) {
+    self.eyePlane = new (gunshipKit().EyePlaneView)(self.app, self.mapRoot);
+    yield "aeroplane";
   }
   if (mapTraits(map).cavalry && self.app.graphicsDevice) {
     self.chargeView = new (cavalryKit().ChargeView)(
@@ -483,6 +486,8 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.zeppelinRaid = undefined;
   self.chargeView?.destroy();
   self.chargeView = undefined;
+  self.eyePlane?.destroy();
+  self.eyePlane = undefined;
   self.flightView?.destroy();
   self.flightView = undefined;
   self.zeppelinProps = [];
@@ -819,40 +824,6 @@ export function buildWireBelts(self: Renderer, near?: { x: number; z: number }) 
 }
 
 // Crater ponds and trench sumps use the same muted water as the old puddles.
-// Shallow streams (src/streams.ts): the water surface as a ribbon in each channel.
-export function buildStreams(self: Renderer) {
-  const { positions, indices, uvs } = streamRibbons(self.map);
-  if (!indices.length) return;
-  const root = self.joint("streams", self.mapRoot),
-    mesh = new pc.Mesh(self.app.graphicsDevice);
-  mesh.setPositions(positions);
-  mesh.setNormals(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)));
-  mesh.setUvs(0, uvs);
-  mesh.setIndices(indices);
-  mesh.update(pc.PRIMITIVE_TRIANGLES);
-  root.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, self.streamMaterial(), root)], castShadows: false });
-}
-
-export function streamMaterial(self: Renderer) {
-  if (self.streamFlow) return self.streamFlow.material;
-  const m = new pc.StandardMaterial();
-  // Peaty Vosges water over a stony bed: dark olive, a dull sky sheen, and
-  // ripples strong enough that the surface never reads as one flat sheet.
-  m.diffuse = color("#3b3c2a");
-  m.specular = color("#3f4541");
-  m.gloss = 0.62;
-  m.emissive = color("#0a100d");
-  m.normalMap = self.texture("coastal ripples", 256, 256, () => coastalWaterNormals());
-  m.normalMapTiling.set(2.3, 1.6);
-  m.bumpiness = 1.7;
-  m.opacity = 0.8;
-  m.blendType = pc.BLEND_NORMAL;
-  m.depthWrite = false;
-  m.update();
-  self.streamFlow = { material: m, time: 0, pending: 0 };
-  return m;
-}
-
 /** Texture coordinates in metres, for flat water. */
 const flatUvs = (positions: number[]) => positions.filter((_, i) => i % 3 !== 1).map((v) => v / 2);
 export function sumpWater(self: Renderer) {

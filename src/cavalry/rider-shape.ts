@@ -9,7 +9,19 @@ import { cloakLooks } from "../cloak-look";
 import { kitOccluders, kitShade } from "../figure-geometry";
 import { gripHandGeometry } from "../hand-geometry";
 import { modelSurfaceFor, modelUV, type ModelSurface } from "../model-surfaces";
-import { anzacHat, bodyFit, faceParts, factionKit, headPivot, headScale, looksFor, shadeHex, uniformParts } from "../soldier-kit";
+import {
+  anzacHat,
+  bodyFit,
+  faceParts,
+  factionKit,
+  headPivot,
+  headScale,
+  hatLift,
+  onTop,
+  looksFor,
+  shadeHex,
+  uniformParts,
+} from "../soldier-kit";
 import { riderJoints as R, type RiderBone } from "./gait";
 import { along, columns, kinds, man, partFrame, plain, SkinBuilder, type Bones, type Detail, type Part, type Tone } from "./skin-builder";
 import { chain, pitched, place, shift, type P3, type Rigid } from "./rigid";
@@ -95,7 +107,7 @@ function kitRider(b: SkinBuilder, detail: "near" | "mid", look: number, dress: R
     const k = headScale;
     add(
       p.name ?? "",
-      [p.at[0] * k, headPivot + (p.at[1] - headPivot) * k, p.at[2] * k],
+      [p.at[0] * k, headPivot + (p.at[1] + (onTop(p.at[1]) ? hatLift : 0) - headPivot) * k, p.at[2] * k],
       [p.size[0] * k, p.size[1] * k, p.size[2] * k],
       p.tint,
       p.shape,
@@ -108,7 +120,7 @@ function kitRider(b: SkinBuilder, detail: "near" | "mid", look: number, dress: R
   add("pelvis", [0, -0.095, 0], fit.pelvis, dress.breeches, "soft", torso, man("seat"));
   add("torso", [0, 0.25, 0], fit.torso, dress.cloth, "coat", torso, waist);
   add("coat hem", [0, -0.072, 0], [0.5, 0.18, 0.36], dress.cloth, "coatHem", torso, man("seat", "chest", 0.7));
-  add("neck", [0, 0.535, 0.005], fit.neck, shadeHex(face.skin, 0.86), "limb", torso, chest);
+  add("neck", [0, 0.535, 0.005], fit.neck, face.skin, "throat", torso, chest);
   add("collar", [0, 0.49, 0.005], [0.165, 0.075, 0.155], dress.cloth, "limb", torso, chest);
   onHead({ name: "head", at: [0, 0.66, -0.005], size: [0.255, 0.32, 0.27], tint: face.skin, shape: "sculptHead" }, { hair: face.hair });
   for (const side of [-1, 1]) {

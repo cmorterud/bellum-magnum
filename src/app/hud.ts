@@ -248,7 +248,7 @@ export function hud(host: HudHost, now: number) {
   const chargeBreath = Math.max(0, 1 - chargeAge);
   host.chargeVignette.style.opacity = charging ? (0.45 + 0.5 * Math.min(1, chargeAge)).toFixed(2) : "0";
   if (charging && host.audio && now >= host.nextChargeBreath) {
-    playBreath(host.audio, Math.min(1, chargeAge));
+    playBreath(host.audio, Math.min(1, chargeAge), undefined, p.id);
     host.nextChargeBreath = now + 720 - 300 * Math.min(1, chargeAge);
   } else if (!charging) host.nextChargeBreath = 0;
   const mirrorText = host.paused
@@ -608,9 +608,7 @@ export function hud(host: HudHost, now: number) {
   const care = careHud(host.game, p, useKey);
   if (care) staged.capture = care;
   const mission =
-    host.game.mission && (!care || p.downed)
-      ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.grenade), keyLabel(host.settings.bindings.mantle))
-      : "";
+    host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.mantle)) : "";
   if (mission) staged.capture = mission;
   const bomb = ordersPrompt(host.game, p, useKey);
   if (bomb) staged.capture = bomb;
@@ -648,26 +646,29 @@ export function hud(host: HudHost, now: number) {
   host.updateControlHints(
     p.horse
       ? { kind: "horse" }
-      : crewed
-        ? { kind: "tank", artillery: artilleryReady }
-        : gun
-          ? { kind: gun.mortar ? "mortar" : gun.field ? "fieldGun" : "gun" }
-          : {
-              kind: "foot",
-              scoped: scoped(p),
-              flame: p.weapon === "flamethrower",
-              gas: gasLine.danger,
-              antiTank: p.loadout === "antiTank" && p.equippedSlot !== "sidearm",
-              emplacement: placement
-                ? "preview"
-                : !setsUpKit(p) || p.emplacementLost
-                  ? undefined
-                  : host.game.emplacements.has(p.id)
-                    ? "placed"
-                    : "carry",
-              mortar: p.loadout === "mortar",
-              artillery: artilleryReady,
-            },
+      : p.aloft && host.game.mission?.eye
+        ? { kind: "gunship", waiting: host.game.mission.stage === "in", alone: host.game.mission.partner !== undefined }
+        : crewed
+          ? { kind: "tank", artillery: artilleryReady }
+          : gun
+            ? { kind: gun.mortar ? "mortar" : gun.field ? "fieldGun" : "gun" }
+            : {
+                kind: "foot",
+                overhead: !!host.game.mission?.eye && host.game.mission.partner !== undefined && !host.game.mission.result,
+                scoped: scoped(p),
+                flame: p.weapon === "flamethrower",
+                gas: gasLine.danger,
+                antiTank: p.loadout === "antiTank" && p.equippedSlot !== "sidearm",
+                emplacement: placement
+                  ? "preview"
+                  : !setsUpKit(p) || p.emplacementLost
+                    ? undefined
+                    : host.game.emplacements.has(p.id)
+                      ? "placed"
+                      : "carry",
+                mortar: p.loadout === "mortar",
+                artillery: artilleryReady,
+              },
   );
   if (!gun && !crewed && p.weapon === "flamethrower")
     staged.ammo = `<small>FLAMETHROWER · ${flameRules.range}m</small><strong>${(p.ammo / 30).toFixed(1)}<em>s FUEL</em></strong><small>${p.ammo > 0 ? "HOLD TO FIRE" : "OUT OF FUEL"} · ${keyLabel(host.settings.bindings.sidearm)} PISTOL</small>`;
