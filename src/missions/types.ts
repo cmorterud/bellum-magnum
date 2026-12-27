@@ -163,6 +163,8 @@ export interface RidersState {
   /** The tick of the whistle; none before it. */
   from?: number;
   seed: number;
+  /** Started again from beyond the ride: how many seconds of it were gone. */
+  early?: number;
   /** For each rider of the lines, the tick he fell; less than 0, the tick he jumped down to fight; 0 while he rides. */
   fell: number[];
   /** The players' horses that were shot, where they went down. */
@@ -214,8 +216,13 @@ export interface MissionState {
   clock?: string;
   result?: "won" | "failed";
   reason?: string;
-  /** Ticks it took, once it is over. */
+  /** Ticks it took, once it is over, with every go since the first (`before`). */
   took?: number;
+  /** The last big step they reached (MissionScript.steps), and when: a squad that fails after it starts again from there. */
+  step?: string;
+  stepAt?: number;
+  /** Started from a step: the ticks spent and the goes made before this one. */
+  before?: { spent: number; goes: number };
   /** When the curtain falls after the result. */
   curtain?: number;
   /** How often a man on his own may still get himself back up. */
@@ -390,8 +397,25 @@ export interface MissionView {
   /** Which way his eye is turned unless he looks elsewhere himself. */
   look?(g: Game, p: Soldier): { yaw: number; pitch: number } | undefined;
 }
+/** A place a failed squad may start again from. */
+export interface MissionStep {
+  id: string;
+  /** How the page names it, after "from": "the wells". */
+  label: string;
+  /** Lays the field out as it stands when a squad gets here, after `begin` has set the whole mission. */
+  set(g: Game, m: MissionState): void;
+}
+/** What a failed go leaves for the next (resumeOf, src/missions/flow.ts). */
+export interface MissionResume {
+  step: string;
+  seed: number;
+  spent: number;
+  goes: number;
+}
 export interface MissionScript {
   plan: MissionPlan;
+  /** Its big steps, first to last; the script calls `reached` (src/missions/flow.ts) at each. */
+  steps?: MissionStep[];
   /** The battlefield changed for it, where the mission needs something there that a battle doesn't have. */
   field?(map: MapDefinition): MapDefinition;
   /** Where a goal's mark stands for this man, where that is not at the goal: the next step of his way there. */

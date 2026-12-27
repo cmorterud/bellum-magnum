@@ -2,7 +2,7 @@
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
 import { off, placeAt, players, standing } from "./crew";
-import type { MissionState } from "./types";
+import type { MissionResume, MissionState } from "./types";
 
 /** Seconds the last scene plays before the debrief. */
 export const curtainSeconds = { won: 9, failed: 3.5 };
@@ -12,13 +12,22 @@ export function open(g: Game, m: MissionState, stage: string) {
   m.since = g.tick;
   g.emit({ type: "mission", phase: "stage", stage });
 }
+/** The party has come this far (MissionScript.steps): fail after this, and they start again from here. */
+export function reached(g: Game, m: MissionState, step: string) {
+  if (m.step === step) return;
+  m.step = step;
+  m.stepAt = g.tick;
+}
+/** What the next go starts from; nothing where it was won, or no step was reached. */
+export const resumeOf = (m: MissionState | undefined): MissionResume | undefined =>
+  m?.result === "failed" && m.step ? { step: m.step, seed: m.seed, spent: m.took ?? 0, goes: (m.before?.goes ?? 0) + 1 } : undefined;
 export function finish(g: Game, m: MissionState, result: "won" | "failed", reason: string, seconds?: number) {
   if (m.result) return;
   seconds ??= (result === "won" && g.map.mission?.curtain) || curtainSeconds[result];
   m.result = result;
   m.reason = reason;
   m.since = g.tick;
-  m.took = g.tick - m.began;
+  m.took = g.tick - m.began + (m.before?.spent ?? 0);
   m.curtain = g.tick + Math.round(seconds * 30);
   m.deadline = m.clock = undefined;
   for (const q of m.goals) q.open = false;

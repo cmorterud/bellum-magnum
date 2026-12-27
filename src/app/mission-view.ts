@@ -7,6 +7,7 @@ import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-marker
 import { canStandAgain, goalInReach, players } from "../missions/crew";
 import { missionRules } from "../missions/director";
 import { clockText, flownIn, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
+import { resumeOf } from "../missions/flow";
 import { missionScript } from "../missions/scripts";
 import { balloonsUp, mates, wagonsLeft } from "../missions/dawn/state";
 import { raidReport } from "../missions/raid-report";
@@ -67,6 +68,8 @@ export function missionStrip(g: Game) {
       : "";
   const own = m.result ? undefined : missionScript(m.id).view?.chip?.(g, g.localPlayer),
     chip = own ? `<b class="mission-clock${own.urgent ? " urgent" : ""}">${escape(own.text)}</b>` : "";
+  // Said once, quietly: from here on a lost fight is not a lost evening.
+  const saved = !m.result && m.stepAt !== undefined && g.tick - m.stepAt < 6 * 30 ? `<b class="mission-watch">PROGRESS SAVED</b>` : "";
   const leaks = m.tally.leaks ? `<b class="mission-leaks">${m.tally.leaks} ${m.tally.leaks === 1 ? "LEAK" : "LEAKS"}</b>` : "";
   const plane =
     m.eye?.way === "away" && !m.result
@@ -82,7 +85,7 @@ export function missionStrip(g: Game) {
   // On the ride out there is no job yet, only the ground still to cover.
   const far = m.ride && m.stage === "ride" && !m.result ? toTrench(g, g.localPlayer) : 0,
     trench = far ? `<b class="mission-watch">${far} M TO THE TRENCH</b>` : "";
-  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${trench}${jobs}${racing}${chip}${leaks}${watch}${plane}${bombs}</div></div>`;
+  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${trench}${jobs}${racing}${chip}${saved}${leaks}${watch}${plane}${bombs}</div></div>`;
 }
 
 const inset: Inset = { top: 200, right: 280, bottom: 200, left: 70 };
@@ -276,8 +279,12 @@ export function missionReturn(g: Game) {
     seconds = (m.took ?? 0) / 30;
   const won = m.result === "won";
   const said = won ? recordMission(m.id, level, seconds, undefined, m.tally.unseen === 1) : undefined;
+  const step = resumeOf(m)?.step,
+    from = missionScript(m.id).steps?.find((s) => s.id === step)?.label;
   const news = !won
-    ? "Try again. You start from the beginning."
+    ? from
+      ? `Try again. On ${levelNames[level]} you start from ${from}. The clock goes on from here.`
+      : "Try again. You start from the beginning."
     : said!.star
       ? `${levelNames[level]} star earned.`
       : said!.best
@@ -297,8 +304,10 @@ export function missionReturn(g: Game) {
     ? `<dl class="mission-numbers">${told.map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join("")}</dl>`
     : "";
   return {
+    /** What the next go starts from, where that is not the beginning. */
+    from,
     title: won ? "Mission complete" : "Mission failed",
-    subtitle: `${brief.name} · ${levelNames[level]} · ${clockText(seconds)}${m.reason ? ` · ${escape(m.reason)}` : ""}`,
+    subtitle: `${brief.name} · ${levelNames[level]} · ${clockText(seconds)}${m.before && won ? ` · go ${m.before.goes + 1}` : ""}${m.reason ? ` · ${escape(m.reason)}` : ""}`,
     html: `<section class="mission-return" aria-label="Mission record">${starsHTML(missionRecords()[m.id], won ? level : undefined)}<p>${news}${ghost}${won ? ` ${brief.won}` : ""}</p>${numbers}</section>`,
   };
 }
