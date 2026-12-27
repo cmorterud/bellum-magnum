@@ -30,6 +30,7 @@ import {
 } from "./protocol";
 import { cloneJson } from "../net/delta";
 import type { MapDefinition } from "../map";
+import type { Party } from "./party-id";
 import { keepSeat, takeKeptSeat } from "./kept-seat";
 import { FirePrediction } from "./fire-prediction";
 import { MeleePrediction } from "./melee-prediction";
@@ -226,6 +227,8 @@ type Callbacks = {
   rematch(packet: Extract<RoomMessage, { type: "rematch" }>): void;
   // Mustering for the first round: who is in, their kits and readiness, the match.
   squad?(packet: Extract<RoomMessage, { type: "squad" }>): void;
+  // The leader takes the squad into a public battle: this page goes there too.
+  online?(packet: Extract<RoomMessage, { type: "online" }>): void;
   // A snapshot's new events as it arrives, before the playout delay shows
   // it: for feedback that belongs to the moment the server decided (a hit
   // marker), not to the world the screen is drawing.
@@ -332,6 +335,8 @@ export class CoopClient {
     private listed = false,
     /** How this player looks to the others now (src/player-look.ts). */
     private look?: () => PlayerLook | undefined,
+    /** The squad this player comes into a public battle with. */
+    private party?: Party,
   ) {
     try {
       this.token = sessionStorage.getItem(this.sessionKey) ?? undefined;
@@ -375,6 +380,7 @@ export class CoopClient {
       resume,
       setup: this.setup,
       look: this.look?.(),
+      party: this.party,
       ...(this.listed ? { listed: true } : {}),
       ...(resume && this.round > 0 ? { playing: true } : {}),
     });
@@ -427,6 +433,8 @@ export class CoopClient {
         }
       } else if (packet.type === "notice") {
         this.callbacks.notice?.(packet.message);
+      } else if (packet.type === "online") {
+        this.callbacks.online?.(packet);
       } else if (packet.type === "state" && this.seat !== undefined) {
         this.receiveState(socket, packet, typeof data === "string" ? data.length : 0, parseMs);
       } else if (packet.type === "squad" && this.seat !== undefined && this.round === 0) {
@@ -706,6 +714,13 @@ export class CoopClient {
   rematch(kit: Loadout | null) {
     if (!this.ended || !this.ready || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
     this.socket.send(JSON.stringify({ type: "rematch", round: this.round, kit }));
+    return true;
+  }
+
+  /** The squad leader takes everyone into a public battle. */
+  goOnline() {
+    if ((!this.canMuster() && (!this.ended || !this.ready)) || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    this.socket.send(JSON.stringify({ type: "online" }));
     return true;
   }
 

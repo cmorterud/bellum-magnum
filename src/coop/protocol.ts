@@ -36,6 +36,7 @@ import type { SpotMark } from "../spotting";
 import type { RoundHonours } from "../round-honours";
 import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 import { readLook, type PlayerLook } from "../player-look";
+import { readParty, type Party } from "./party-id";
 
 // What each number changed. Those before 90 are in this file's history.
 // 90: the cavalry charge at Beersheba (src/missions/charge.ts): Soldier.horse, .thrown and
@@ -247,6 +248,8 @@ export type Join = {
   listed?: true;
   playing?: true;
   look?: PlayerLook;
+  /** The squad this player comes into a public battle with (src/coop/party.ts). */
+  party?: Party;
 };
 // ping: the sender's measured input round trip in ms, sent now and then so
 // each player can see the other's connection.
@@ -276,6 +279,8 @@ export type Rematch = { type: "rematch"; round: number; kit: Loadout | null };
 // the squad fights next: another battlefield, side or bot difficulty.
 // round: 0 before the first round, while the squad musters.
 export type NextBattle = { type: "next"; round: number; setup: CoopSetup };
+// The squad leader takes everyone here into a public battle together (src/coop/party.ts).
+export type GoOnline = { type: "online" };
 // The player's vote on where to fight next (src/coop/ballot.ts), and the vote as each page is told of it.
 export type BallotChoice = { type: "ballot"; round: number; choice: number };
 export type BallotView = {
@@ -773,6 +778,8 @@ export type RoomMessage =
       /** The vote on where to fight next, while it is open. */
       ballot?: BallotView;
     }
+  // The leader takes the squad into this public battle.
+  | { type: "online"; room: string; map: CoopMapId; party: Party }
   // To players mustering for the first round: who is in, their kits and readiness, the match and the listing.
   // away: a seat held for a player whose page is reloading.
   | {
@@ -914,6 +921,7 @@ export function readClientMessage(
   | ReportPlayer
   | CastVote
   | BallotChoice
+  | GoOnline
   | { type: "leave" }
   | { type: "start" }
   | undefined {
@@ -927,6 +935,7 @@ export function readClientMessage(
   if (!record(value)) return;
   if (value.type === "leave") return { type: "leave" };
   if (value.type === "start") return { type: "start" };
+  if (value.type === "online") return { type: "online" };
   if (
     value.type === "rematch" &&
     roundNumber(value.round) &&
@@ -965,6 +974,7 @@ export function readClientMessage(
       resume: value.resume,
       setup,
       look: readLook(value.look),
+      party: readParty(value.party),
       ...(value.listed === true ? { listed: true as const } : {}),
       ...(value.playing === true && value.resume !== undefined ? { playing: true as const } : {}),
     };

@@ -98,6 +98,7 @@ export interface CoopSessionHost {
   readonly pageCoopSetup: () => CoopSetup;
   readonly pageVersus: boolean;
   readonly params: URLSearchParams;
+  readonly party?: import("../coop/party-id").Party;
   paused: boolean;
   pitch: number;
   readonly ownLook: () => PlayerLook | undefined;
@@ -248,6 +249,7 @@ export function joinCoop(host: CoopSessionHost) {
         host.battlefield.step(host.game);
       },
       rematch: (packet) => updateCoopRematch(host, packet, client.seat!),
+      online: (packet) => followOnline(host, packet),
       notice: (message) => {
         const line = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
         if (line) line.textContent = message;
@@ -395,6 +397,7 @@ export function joinCoop(host: CoopSessionHost) {
     host.pageCoopSetup(),
     listed,
     host.ownLook,
+    host.party,
   );
   coopState.client = client;
 }
@@ -562,6 +565,13 @@ export function renderMuster(host: CoopSessionHost, v: MusterView) {
   const seats = document.getElementById("muster-seats");
   if (!seats) return;
   seats.innerHTML = musterSeatsHTML(v, (seat) => factions[factionFor(host.map, seatSide(v.setup, seat))].name);
+  const online = document.getElementById("coop-online") as HTMLButtonElement | null;
+  if (online)
+    online.onclick = () => {
+      online.disabled = !!coopState.client?.goOnline();
+      // Still here after a while: no battle was found, and the leader can ask again.
+      setTimeout(() => (online.disabled = false), 6_000);
+    };
   host.el("muster-code").innerHTML = musterCodeHTML(v.code);
   const leads = musterLeader(v) === v.localSeat;
   const listed = host.el("muster-listed") as HTMLInputElement;
@@ -573,6 +583,27 @@ export function renderMuster(host: CoopSessionHost, v: MusterView) {
   host.nextPicking = false;
   host.el("muster-match").innerHTML = musterMatchHTML(v, host.musterMaps(), leads);
   if (leads) bindMatch(host);
+}
+
+// The squad goes into a public battle together: this page gives up its seat
+// here and joins there beside the others (src/coop/party.ts).
+function followOnline(host: CoopSessionHost, { room, map, party }: Extract<RoomMessage, { type: "online" }>) {
+  if (coopState.movingSquad) return;
+  coopState.movingSquad = true;
+  coopState.client?.leave();
+  const next = new URLSearchParams(host.params);
+  for (const key of ["mode", "versus", "difficulty", "squadNext"]) next.delete(key);
+  for (const [key, value] of Object.entries({
+    coop: room,
+    map,
+    side: "blue",
+    join: "1",
+    party: party.id,
+    size: `${party.size}`,
+    squad: host.coopRoom!,
+  }))
+    next.set(key, value);
+  host.leaveFor(next, "Joining the battle at");
 }
 
 // The leader's match choices: the squad moves when they press the button.

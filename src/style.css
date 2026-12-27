@@ -1856,6 +1856,9 @@ b.behind, span.behind { color: #e0907e; }
 .muster .ballot-choice[aria-pressed=true] {border-color:#87bade;background:#20343a;}
 .muster .ballot-choice.won {border-color:#ecd6a2;background:#3a3321;opacity:1;}
 .muster .ballot-choice:disabled:not(.won) {opacity:.45;}
+.muster-online {display:flex;align-items:center;gap:12px;margin-top:14px;}
+.muster-online button {flex:none;margin:0;}
+.muster-online small {font-size:12px;color:#9fb0a9;}
 .ballot-status {margin:8px 0 0;font-size:13px;color:#cfdcd6;}
 /* A public battle has no squad to list or match to set: only the vote. */
 .muster.battle .muster-body, .muster.battle .muster-share, .muster.battle .muster-code, .muster.battle .muster-listed {display:none;}

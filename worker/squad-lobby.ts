@@ -164,26 +164,27 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
   }
 
   /**
-   * A public battle for one more player. Each answer counts that player in at
-   * once, so several pressing Play together fill one battle (a new room
+   * A public battle for one more player, or a squad going in together. Each
+   * answer counts them in at once, so several pressing Play together fill one battle (a new room
    * included) before the room itself reports them.
    */
-  async match(now = Date.now(), avoid: readonly string[] = []): Promise<BattleMatch> {
+  async match(now = Date.now(), avoid: readonly string[] = [], players = 1): Promise<BattleMatch> {
     this.ctx.storage.sql.exec(`DELETE FROM battles WHERE updated < ?`, now - squadListingMs);
     const rows = this.ctx.storage.sql
       .exec<BattleListing & { updated: number }>(`SELECT room, map, players, seats, phase, updated FROM battles`)
       .toArray();
-    const found = pickBattle(rows, now, avoid);
+    const found = pickBattle(rows, now, avoid, players);
     if (found) {
-      this.ctx.storage.sql.exec(`UPDATE battles SET players = players + 1 WHERE room = ?`, found.room);
+      this.ctx.storage.sql.exec(`UPDATE battles SET players = players + ? WHERE room = ?`, players, found.room);
       return { room: found.room, map: found.map };
     }
     const map = openingBattles[Math.floor(now / 86_400_000) % openingBattles.length];
     const room = newBattleRoom();
     this.ctx.storage.sql.exec(
-      `INSERT INTO battles (room, map, players, seats, phase, updated) VALUES (?, ?, 1, ?, 'waiting', ?)`,
+      `INSERT INTO battles (room, map, players, seats, phase, updated) VALUES (?, ?, ?, ?, 'waiting', ?)`,
       room,
       map,
+      players,
       await seatsOn(map),
       now,
     );

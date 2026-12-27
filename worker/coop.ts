@@ -1,6 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { requestOrigin } from "./origins";
-import { liveRoom, roomAllowed, squadsOpen, type AccessEnv } from "./access";
+import type { AccessEnv } from "./access";
 import { InputRate } from "../src/net/input-rate";
 import { CoopRoom } from "../src/coop/room";
 import type { RelayView } from "../src/coop/soldier-relay";
@@ -14,7 +13,6 @@ import {
   squadSeats,
   coopTeamSize,
   roomSeats,
-  seatSide,
   trimSeats,
   coopMapNames,
   coopMapRevision,
@@ -28,7 +26,6 @@ import {
   coopStepTicks,
   readClientMessage,
   reconnectMs,
-  roomPattern,
   wireEvents,
   wireSnapshot,
   allCopies,
@@ -48,6 +45,8 @@ import { resumeOf } from "../src/missions/flow";
 import type { MissionResume } from "../src/missions/types";
 import type { PlayerLook } from "../src/player-look";
 import { Ballot, ballotRules, battleChoices, squadChoices } from "../src/coop/ballot";
+import { PartySeats } from "../src/coop/party";
+import type { Party } from "../src/coop/party-id";
 import { stepsPerSecond } from "../src/engine/tick";
 import {
   addressKey,
@@ -61,14 +60,14 @@ import {
 import { leaderboardRequest, type BoardEnv } from "./leaderboard";
 import { warOfficeRequest, type WarOfficeEnv } from "./war-office";
 import { fieldReportRequest, type FieldReportsEnv } from "./field-reports";
-import { RateLimit, countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "../src/war-tally";
+import { countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "../src/war-tally";
 export { TrainingBoard } from "./leaderboard";
 export { WarOffice } from "./war-office";
 export { SquadLobby } from "./squad-lobby";
 import type { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
-import { callerAddress, overLimit } from "./limits";
-import { askAgain } from "./ask-again";
+import { roomRequest } from "./room-request";
+import { goOnline } from "./go-online";
 import { battleEnds } from "./battle-ends";
 import { fairPlayPoint, statsPoint } from "./room-points";
 import { cspReportRequest } from "./csp-reports";
@@ -76,7 +75,7 @@ import { holdSeat, nextHeldChange, seatBesideHeld, shownSeats, stillHeld, type H
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
-interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsEnv {
+export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsEnv {
   COOP_ROOMS: DurableObjectNamespace<FortVauxRoom>;
   COOP_TEST_SECONDS?: string;
   // "30" runs rounds at 30 steps a second instead of 60 (src/engine/tick.ts StepTicks).
@@ -195,11 +194,6 @@ const maxQueuedBytes = 512 * 1024;
 const skipQueuedBytes = 48 * 1024;
 const maxMissedEvents = 4_000;
 
-// One address may open this many squad connections (joins, rejoins and
-// setup lookups) in ten minutes: plenty for a few people behind one router
-// reconnecting through a bad evening, too few to churn through rooms.
-const squadJoins = new RateLimit(60, 10 * 60_000);
-
 // The listing fields a new seat carries: the room's name and the player's choice.
 function listingClaim(state: { name?: string }, message: Join): Pick<Claim, "name" | "listed"> {
   return { ...(state.name ? { name: state.name } : {}), ...(message.listed ? { listed: true as const } : {}) };
@@ -217,44 +211,7 @@ export default {
     if (csp) return csp;
     const squads = await lobbyRequest(request, env);
     if (squads) return squads;
-    const url = new URL(request.url);
-    // GET /coop/<room>/stats: how the room is keeping up. Knowing the room's
-    // name is the key, as it is for joining; it shows timings and counts only.
-    const statsRoom = url.pathname.match(/^\/coop\/([^/]+)\/stats$/)?.[1];
-    if (statsRoom && request.method === "GET") {
-      const allowed = env.COOP_ORIGIN
-        ? liveRoom(env, statsRoom) || (squadsOpen(env) && (isSquadRoom(statsRoom) || isBattleRoom(statsRoom)))
-        : url.hostname === "127.0.0.1" || url.hostname === "localhost";
-      if (!allowed || !roomPattern.test(statsRoom)) return new Response("Room not found", { status: 404 });
-      // Each look wakes the room, so lookups are counted per address (the
-      // pipeline's private rooms aside: its profile run polls them).
-      if (!liveRoom(env, statsRoom) && (await overLimit(env.COOP_STATS_LIMIT, `stats:${callerAddress(request)}`)))
-        return new Response("Too many lookups from this address. Wait a minute.", { status: 429 });
-      return env.COOP_ROOMS.getByName(statsRoom).fetch(request);
-    }
-    const [, room, setup] = url.pathname.match(/^\/coop\/([^/]+)(\/setup)?$/) ?? [];
-    if (!room || !roomPattern.test(room)) return new Response("Room not found", { status: 404 });
-    if (!setup && request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
-      return new Response("WebSocket required", { status: 426 });
-    }
-    if (setup && request.method !== "GET") return new Response("Method not allowed", { status: 405 });
-    const origin = requestOrigin(request);
-    if (!roomAllowed(env, room, origin, url.hostname)) return new Response("Room unavailable", { status: 403 });
-    if (env.COOP_ORIGIN && !liveRoom(env, room)) {
-      const address = callerAddress(request);
-      // Cloudflare's limiter holds across the Worker's copies in a location;
-      // the in-memory one also catches a slower churn within one copy.
-      if ((await overLimit(env.COOP_JOIN_LIMIT, `join:${address}`)) || !squadJoins.take(address, Date.now()))
-        return new Response("Too many squad connections from this address. Try again in a few minutes.", { status: 429 });
-    }
-    if (!setup) return env.COOP_ROOMS.getByName(room).fetch(request);
-    // What the room is fighting, so an invite page opened without it (or on
-    // another battlefield or side) can follow before anyone picks a kit.
-    const answer = await askAgain(async () => env.COOP_ROOMS.getByName(room).currentSetup(), "Room setup");
-    return Response.json(
-      { setup: answer },
-      { headers: { "Access-Control-Allow-Origin": origin!, "Cache-Control": "no-store", Vary: "Origin" } },
-    );
+    return roomRequest(request, env);
   },
 } satisfies ExportedHandler<Env>;
 
@@ -288,6 +245,8 @@ export class FortVauxRoom extends DurableObject<Env> {
   // The last big step of a mission the squad has just lost: it starts again from there while it plays the same one.
   private missionFrom?: { from: MissionResume; of: string };
   private ballot?: Ballot;
+  private parties = new PartySeats();
+  private wentOnlineAt = 0;
   private round = 0;
   // A start is loading its battlefield; a second one waits for it.
   private starting = false;
@@ -369,10 +328,15 @@ export class FortVauxRoom extends DurableObject<Env> {
         // "Start now": the round begins with whoever is waiting, one player included.
         else if (message?.type === "start") await this.startFromLobby(now);
         // A public battle has no muster and no leader.
-        else if (this.battleRoom() && (message?.type === "ready" || message?.type === "next" || message?.type === "listed")) return;
+        else if (
+          this.battleRoom() &&
+          (message?.type === "ready" || message?.type === "next" || message?.type === "listed" || message?.type === "online")
+        )
+          return;
         else if (message?.type === "ready") await this.musterReady(socket, current, message, now);
         else if (message?.type === "next") await this.musterMove(current, message.setup, now);
         else if (message?.type === "listed") this.musterListed(current, message.listed, now);
+        else if (message?.type === "online") await this.takeOnline(current.seat, now);
         else if (message?.type !== "input") this.reject(socket, "Wait for the squad to muster before sending input.");
         return;
       }
@@ -401,6 +365,8 @@ export class FortVauxRoom extends DurableObject<Env> {
       } else if (input?.type === "next") {
         if (room.game.phase === "ended" && input.round === this.round && !room.setup.public)
           await this.moveSquad(current.seat, input.setup, now);
+      } else if (input?.type === "online") {
+        if (room.game.phase === "ended") await this.takeOnline(current.seat, now);
       } else if (input?.type === "ballot") {
         if (room.game.phase === "ended" && input.round === this.round && this.ballot?.cast(current.seat, input.choice))
           this.tryRematch(now);
@@ -522,7 +488,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       seatBesideHeld(
         heldSeats,
         (id) => players.some((player) => player.claim.seat === id),
-        (taken) => this.freeSeat(message.setup, map, taken),
+        (taken) => this.freeSeat(message.setup, map, taken, message.party, now),
       );
     if (seat === undefined) {
       this.reject(socket, "This squad is full.");
@@ -779,7 +745,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       sessions = this.sessions!,
       setup = this.nextSetup ?? room.setup;
     const map = this.maps[`${setup.map}:${setup.mode}`]?.map;
-    const seat = map && this.freeSeat(setup, map, (id) => !!sessions[id]);
+    const seat = map && this.freeSeat(setup, map, (id) => !!sessions[id], message.party, now);
     if (seat === undefined || !map) {
       this.reject(
         socket,
@@ -901,12 +867,26 @@ export class FortVauxRoom extends DurableObject<Env> {
    * fills its four seats in order; a public battle puts each newcomer on the
    * side with fewer players (seats alternate sides, src/coop/protocol.ts seatSide).
    */
-  private freeSeat(setup: CoopSetup, map: MapDefinition, taken: (seat: number) => boolean) {
-    const open = coopSeats.slice(0, roomSeats(setup, coopTeamSize(map))).filter((seat) => !taken(seat));
-    if (!setup.public) return open[0];
-    const count = (team: string) => coopSeats.filter((seat) => taken(seat) && seatSide(setup, seat) === team).length;
-    const short = count("blue") <= count("red") ? "blue" : "red";
-    return open.find((seat) => seatSide(setup, seat) === short) ?? open[0];
+  private freeSeat(setup: CoopSetup, map: MapDefinition, taken: (seat: number) => boolean, party: Party | undefined, now: number) {
+    const seats = coopSeats.slice(0, roomSeats(setup, coopTeamSize(map)));
+    return setup.public ? this.parties.seat(setup, seats, taken, party, now) : seats.find((seat) => !taken(seat));
+  }
+
+  /** The leader takes the squad into a public battle (worker/go-online.ts). */
+  private async takeOnline(seat: Seat, now: number) {
+    const name = this.roomName();
+    if (!name || !isSquadRoom(name) || !this.env.SQUAD_LOBBY || now - this.wentOnlineAt < 5_000) return;
+    this.wentOnlineAt = now;
+    const here = () => (this.room ? this.players() : this.lobbyPlayers(Date.now())).filter((p) => p.socket?.readyState === WebSocket.OPEN);
+    const answer = await goOnline(
+      this.env,
+      here().map((p) => p.claim.seat),
+      seat,
+      now,
+    );
+    // Someone who doesn't lead asked: the leader needn't wait.
+    if (!answer) this.wentOnlineAt = 0;
+    else for (const { socket } of here()) this.send(socket!, answer);
   }
 
   private players() {
@@ -1649,12 +1629,14 @@ export class FortVauxRoom extends DurableObject<Env> {
       : this.lobbySockets(now).filter(({ socket, state }) => "seat" in state && socket !== closing).length;
     const setup = this.currentSetup();
     if (!players || !setup) return null;
+    // Friends on their way count, so that the matchmaker gives nobody else their places.
+    const coming = this.parties.waiting((seat) => !!this.sessions?.[seat], now).length;
     const map = this.maps[`${setup.map}:${setup.mode}`]?.map;
     const phase = !this.room ? "waiting" : this.room.game.phase === "ended" ? "ended" : "playing";
     return {
       room: name,
       map: setup.map,
-      players,
+      players: players + coming,
       seats: map ? roomSeats(setup, coopTeamSize(map)) : coopBattleSeats,
       phase,
       ...(this.room ? battleEnds(this.room.game, phase, this.rematchUntil, now) : {}),

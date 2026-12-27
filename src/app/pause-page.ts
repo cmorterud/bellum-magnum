@@ -314,6 +314,8 @@ export interface PauseHost {
   readonly restart: () => void;
   readonly restartCourse: () => void;
   readonly leave: () => void;
+  /** Leaving goes back to the lobby of the squad this player came with. */
+  readonly homeSquad?: boolean;
 }
 
 const refreshMs = 500;
@@ -356,7 +358,11 @@ export function pausePage(host: PauseHost) {
       action("restart-trial", training.trial ? "Restart timed course" : "Run the timed course") +
       action("headquarters", "Leave training")
     : online
-      ? action("leave-room", kind === "battle" ? "Leave battle" : "Leave squad", "Leave now? Press again")
+      ? action(
+          "leave-room",
+          host.homeSquad ? "Back to your squad" : kind === "battle" ? "Leave battle" : "Leave squad",
+          "Leave now? Press again",
+        )
       : action(
           "redeploy",
           "Start over from base",

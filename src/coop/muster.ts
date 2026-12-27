@@ -87,7 +87,12 @@ export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) =>
   return (
     `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Soldiers · <span class="squad-count">${count} of ${squadSeats.length}</span> in</h3>` +
     `<table class="muster-table"><thead><tr><th></th><th scope="col">Player</th><th scope="col">Army</th><th scope="col">Class</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table>` +
-    `<p class="muster-note">Bots fill the open places. Friends can join at any time.</p></section>`
+    `<p class="muster-note">Bots fill the open places. Friends can join at any time.</p>${
+      // A squad's own room can go looking for strangers; a private test room can't.
+      leader === v.localSeat && v.code
+        ? `<div class="muster-online"><button type="button" class="secondary" id="coop-online">Fight online together</button><small>Takes everyone here into a battle against other players, all on one side.</small></div>`
+        : ""
+    }</section>`
   );
 }
 
@@ -152,7 +157,7 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
     `<div class="muster-field"><dt>Tanks</dt><dd>${yesNo(v.setup.tanks, map.tanks)}</dd></div>` +
     `<div class="muster-field"><dt>Rain</dt><dd>${yesNo(v.setup.rain, map.rain)}</dd></div></dl>` +
     (leads ? `<button type="button" class="secondary" id="coop-next-go" hidden>Go there</button>` : "") +
-    `<small id="coop-next-note">${leads ? "You are the leader. Change anything, then take everyone there." : `${esc(nameIn(v, leader))} is the leader and picks the match.`}</small>`
+    `<small id="coop-next-note">${leads ? `You are the leader. Change anything, then take everyone there.` : `${esc(nameIn(v, leader))} is the leader and picks the match.`}</small>`
   );
 }
 

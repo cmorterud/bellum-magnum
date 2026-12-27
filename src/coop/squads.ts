@@ -222,15 +222,18 @@ export function battleTimeLabel(battle: BattleListing, now: number): string {
  * The battle a player pressing Play should join: one with a free seat that
  * reported lately, mid-round before one between rounds, the fullest first, so
  * strangers gather in few battles instead of many empty ones. avoid: battles
- * whose players voted this one out (src/coop/fair-play.ts).
+ * whose players voted this one out (src/coop/fair-play.ts). players: how many
+ * go in together; they want one side to have room for them all, which it is
+ * sure to have only with nearly twice as many places free.
  */
 export function pickBattle(
   rows: readonly (BattleListing & { updated: number })[],
   now: number,
   avoid: readonly string[] = [],
+  players = 1,
 ): BattleListing | undefined {
   return rows
-    .filter((b) => now - b.updated < squadListingMs && b.players < b.seats && !avoid.includes(b.room))
+    .filter((b) => now - b.updated < squadListingMs && b.seats - b.players >= 2 * players - 1 && !avoid.includes(b.room))
     .sort((a, b) => Number(a.phase === "ended") - Number(b.phase === "ended") || b.players - a.players || b.updated - a.updated)[0];
 }
 
