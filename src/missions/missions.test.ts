@@ -790,6 +790,43 @@ describe("Burn the Airship", () => {
     expect(p.y).toBeCloseTo(0, 1);
   });
 
+  it("starts a failed party again on her back, and later by the hole with only the wheel to take", () => {
+    const again = (step: string) =>
+      new Game(
+        new WorldCollision(airship),
+        true,
+        14400,
+        99,
+        { difficulty: "regular" },
+        { map: airship, humanPlayerIds: [0, 1], humanTeam: "blue", missionFrom: { step, seed: 7, spent: 3000, goes: 1 } },
+      );
+    for (const step1 of ["aboard", "wheel"]) {
+      const g = again(step1),
+        m = g.mission!;
+      const at = g.players.slice(0, 2).map(({ x, y }) => ({ x, y }));
+      step(g, 60, {}, () => clear(g));
+      expect(m.stage).toBe("jobs");
+      expect(m.step).toBe(step1);
+      for (const [i, p] of g.players.slice(0, 2).entries()) {
+        expect(p.hp).toBeGreaterThan(0);
+        expect(p.aloft).toBeFalsy();
+        expect(p.x).toBeCloseTo(at[i].x, 0);
+        expect(p.y).toBeCloseTo(at[i].y, 1);
+      }
+      expect(goal(g, "wheel").open).toBe(step1 === "wheel");
+    }
+    const g = again("wheel");
+    step(g, 2);
+    // The deck is gone already, and so is the engine car; the fight for the wheel can begin.
+    Object.assign(g.players[0], { x: 16, y: 0, z: 1, fall: null, hop: null });
+    step(g, 60, {}, () => clear(g));
+    expect(g.players[0].y).toBeCloseTo(undersideLevel, 1);
+    expect(g.map.boxes.some((b) => /^zep-torn-/.test(b.id ?? ""))).toBe(false);
+    work(g, "wheel");
+    expect(steer(g).events.length).toBeGreaterThan(0);
+    expect(g.mission!.stage).toBe("burning");
+  });
+
   it("brings the aeroplane in without a jump, nose first into her side", () => {
     let last = diver(0);
     expect(Math.hypot(last.x, last.z)).toBeGreaterThan(200);

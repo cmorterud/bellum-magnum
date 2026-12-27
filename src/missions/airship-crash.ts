@@ -16,6 +16,7 @@ import { undersideLevel } from "../zeppelin-underside";
 import { blast, change, dropAway, kill } from "./airship-fire";
 import type { Flown } from "./airship-ride";
 import { isPlayer, players } from "./crew";
+import { reached } from "./flow";
 import type { MissionState } from "./types";
 
 const { keel, gallery } = zeppelinLevels;
@@ -126,14 +127,23 @@ const landing = { from: 0.35, to: 1.35, step: 0.17 };
 function strike(g: Game, m: MissionState) {
   m.tally.torn = g.tick;
   g.emit({ type: "mission", phase: "stage", stage: "torn" });
-  if (!m.goals.some((q) => q.id === "wheel" && q.done))
-    m.orders = "The deck is gone. Drop to the catwalk, or cross the girder, and take the wheel";
   blast(g, (torn.x0 + torn.x1) / 2, 3, -3.5, 8);
   for (const p of g.players)
     if (p.hp > 0 && inside(p)) {
       if (isPlayer(g, p)) g.damage(p, crashRules.hurt, -1, null, { kind: "burn", weapon: "The aeroplane" });
       else kill(g, p, "fall", "The aeroplane");
     }
+  tearOpen(g, m);
+  reached(g, m, "wheel");
+}
+/** It struck in the go before this one. */
+export function tornBefore(g: Game, m: MissionState, then: number) {
+  Object.assign(m.tally, { dive: then - crashRules.flight * 30, torn: then });
+  tearOpen(g, m);
+}
+function tearOpen(g: Game, m: MissionState) {
+  if (!m.goals.some((q) => q.id === "wheel" && q.done))
+    m.orders = "The deck is gone. Drop to the catwalk, or cross the girder, and take the wheel";
   dropAway(g, (name) => pieces.test(name));
   const original: Box = {
     id: "zep-bow-girder",
