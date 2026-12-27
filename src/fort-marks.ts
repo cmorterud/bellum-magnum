@@ -32,10 +32,11 @@ export function dustPoints(fort: FortLayout, vaultHeight: (fraction: number) => 
 // Static marks of the siege, drawn as one vertex-coloured mesh: cracks and
 // water stains on the walls, soot round the breached entry, empty water tins
 // in the Cistern, and sandbag barricades hard against the gallery walls.
-const wallAt = (walls: Box[], x: number, z: number) => walls.some((b) => Math.abs(x - b.x) <= b.w / 2 && Math.abs(z - b.z) <= b.d / 2);
-type Face = { x: number; z: number; nx: number; nz: number };
+export const wallAt = (walls: Box[], x: number, z: number) =>
+  walls.some((b) => Math.abs(x - b.x) <= b.w / 2 && Math.abs(z - b.z) <= b.d / 2);
+export type Face = { x: number; z: number; nx: number; nz: number };
 // Points on the inner faces of the walls of a space, every `step` metres.
-function faces(space: FortRect, walls: Box[], step: number): Face[] {
+export function faces(space: FortRect, walls: Box[], step: number): Face[] {
   const out: Face[] = [];
   for (let x = space.x0 + step / 2; x < space.x1; x += step) {
     if (wallAt(walls, x, space.z0 - 0.15)) out.push({ x, z: space.z0, nx: 0, nz: 1 });
@@ -50,7 +51,7 @@ function faces(space: FortRect, walls: Box[], step: number): Face[] {
 // A thin plate laid flat on a wall face, `out` metres proud of it.
 // Walls are 0.4 m strips centred on each space's edge, so their faces stand
 // 0.2 m inside it.
-const wallFace = 0.2;
+export const wallFace = 0.2;
 const plate = (f: Face, along: number, y: number, w: number, h: number, color: string, out = 0.012): BackdropBox => ({
   x: f.x + f.nx * (wallFace + out) - f.nz * along,
   y,
@@ -173,9 +174,10 @@ export function siegeMarks(map: MapDefinition): BackdropBox[] {
           x: alongX ? cx + jitter : cx + offset,
           y: lift,
           z: alongX ? cz + offset : cz + jitter,
-          w: alongX ? 0.32 : 0.5,
-          h: 0.21,
-          d: alongX ? 0.5 : 0.32,
+          w: alongX ? 0.36 : 0.54,
+          h: 0.25,
+          d: alongX ? 0.54 : 0.36,
+          shape: "bag",
           color: (row + j) % 2 ? "#7a6d55" : "#6c604a",
         });
       }
