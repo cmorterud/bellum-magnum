@@ -8,7 +8,7 @@ import { canStandAgain, goalInReach, players } from "../missions/crew";
 import { missionRules } from "../missions/director";
 import { clockText, flownIn, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
 import { missionScript } from "../missions/scripts";
-import { balloonsUp, mates, wagonsLeft } from "../missions/dawn/state";
+import { balloonsUp, crewOf, mates, wagonsLeft } from "../missions/dawn/state";
 import { raidReport } from "../missions/raid-report";
 import type { MissionGoal } from "../missions/types";
 import { searchlightOn } from "../night";
@@ -213,7 +213,10 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
     return said ? { text: said, good: true } : undefined;
   }
   if (e.phase === "air") {
-    const n = e.count ?? 0;
+    const n = e.count ?? 0,
+      crew = crewOf(g.mission, g.localPlayerId);
+    // What befalls the other machine is told as news of friends, or not at all.
+    if (e.crew !== undefined && e.crew !== crew?.id) return friendsNews(e.news);
     const lines: Record<typeof e.news, { text: string; good: boolean }> = {
       scouts: { text: n > 1 ? `${n} ENEMY PLANES BEHIND YOU` : "ENEMY PLANE BEHIND YOU", good: false },
       ace: { text: "RED TRIPLANE BEHIND YOU · FLY HOME", good: false },
@@ -221,7 +224,7 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       leak: { text: "FUEL LEAK", good: false },
       plugged: { text: "LEAK FIXED", good: true },
       lost: { text: "YOUR PLANE IS GOING DOWN", good: false },
-      seats: { text: g.mission?.air?.pilot === g.localPlayerId ? "YOU FLY" : "YOU'RE ON THE REAR GUN", good: true },
+      seats: { text: crew?.pilot === g.localPlayerId ? "YOU FLY" : "YOU'RE ON THE REAR GUN", good: true },
       free: { text: "YOU HAVE THE CONTROLS · GO FOR THE BALLOONS", good: true },
       hunted: { text: "ENEMY BEHIND OUR PLANE · HELP HIM", good: false },
       saved: { text: "YOU SAVED A FRIEND", good: true },
@@ -235,6 +238,9 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       fire: { text: "ENGINE ON FIRE", good: false },
       fireOut: { text: "FIRE OUT · THE ENGINE IS FAILING", good: true },
       engineStops: { text: "THE ENGINE HAS STOPPED · GLIDE HOME", good: false },
+      joined: { text: "YOU FLY WITH THE SQUADRON NOW", good: true },
+      sitOut: { text: "NO PLANES LEFT · YOU WILL BE BACK", good: false },
+      down: { text: "YOU ARE DOWN SAFELY", good: true },
       back: { text: n ? `NEW PLANE · ${n} LEFT` : "NEW PLANE · YOUR LAST ONE", good: false },
     };
     return lines[e.news];
@@ -265,19 +271,43 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   return undefined;
 }
 
+type AirNews = Extract<Event, { type: "mission"; phase: "air" }>["news"];
+/** What the players in one machine hear of the other. */
+function friendsNews(news: AirNews): { text: string; good: boolean } | undefined {
+  const lines: Partial<Record<AirNews, { text: string; good: boolean }>> = {
+    joined: { text: "A SECOND PLANE JOINS YOU", good: true },
+    lost: { text: "YOUR FRIENDS ARE GOING DOWN", good: false },
+    back: { text: "YOUR FRIENDS HAVE A NEW PLANE", good: true },
+    sitOut: { text: "YOUR FRIENDS ARE OUT OF PLANES · FINISH THE JOB", good: false },
+    fire: { text: "YOUR FRIENDS ARE ON FIRE · COVER THEM", good: false },
+    fireOut: { text: "THEIR FIRE IS OUT · STAY WITH THEM", good: true },
+    engineStops: { text: "THEIR ENGINE HAS STOPPED", good: false },
+    down: { text: "YOUR FRIENDS ARE DOWN SAFELY", good: true },
+  };
+  return lines[news];
+}
+
 /** What each of the crew did, and who came home. */
 function flightNumbers(g: Game): (readonly [string, string])[] {
   const m = g.mission!,
     t = m.tally,
-    crew = [...new Set([m.air!.pilot, m.air!.gunner])].filter((id) => id >= 0);
-  const name = (id: number) => (id === m.partner ? "your crewmate" : id === g.localPlayerId ? "you" : escape(shownName(g, g.players[id])));
+    { crews } = m.air!,
+    crew = crews.flatMap((c) => [c.pilot, c.gunner]).filter((id) => id >= 0);
+  const name = (id: number) =>
+    m.crewmen?.includes(id)
+      ? crewOf(m, g.localPlayerId) === crewOf(m, id)
+        ? "your crewmate"
+        : "their crewmate"
+      : id === g.localPlayerId
+        ? "you"
+        : escape(shownName(g, g.players[id]));
   return [
     ...crew
       .sort((a, b) => Number(b === g.localPlayerId) - Number(a === g.localPlayerId))
       .map((id) => [`Shot down by ${name(id)}`, `${t[`by${id}`] ?? 0}`] as const),
     ["Friends saved", `${t.saved ?? 0}`],
     ["Train", t.train === 2 ? "First try" : t.train ? "Second try" : "Got away"],
-    ["Planes home", `${mates(m).length + (m.result === "won" ? 1 : 0)} of 6`],
+    ["Planes home", `${mates(m).length + crews.filter((c) => c.safe).length} of 6`],
   ];
 }
 /** The end of it: the time, the star, and what stands in the record. Writes a win down, so call it once. */

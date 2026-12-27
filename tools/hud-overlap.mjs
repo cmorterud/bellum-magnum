@@ -158,17 +158,26 @@ const stages = {
   // Dawn Patrol: the pilot with a hole in the tank, then the gunner with a job to do.
   "flight-pilot": {
     query: "map=flanders-sky",
-    run: `Object.assign(g.mission.air, { pilot: p.id, gunner: 1 - p.id, leak: g.tick }); r.tell({ type: "mission", phase: "spotted" }); r.advance(1);`,
+    run: `Object.assign(g.mission.air.crews[0], { pilot: p.id, gunner: 1 - p.id, leak: g.tick }); r.tell({ type: "mission", phase: "spotted" }); r.advance(1);`,
   },
   "flight-gunner": {
     query: "map=flanders-sky",
-    run: `Object.assign(g.mission.air, { pilot: 1 - p.id, gunner: p.id, leak: g.tick, mending: 40 }); r.advance(1);`,
+    run: `Object.assign(g.mission.air.crews[0], { pilot: 1 - p.id, gunner: p.id, leak: g.tick, mending: 40 }); r.advance(1);`,
+  },
+  // A second machine of players on fire beside them.
+  "flight-friends": {
+    query: "map=flanders-sky",
+    run: `const air = g.mission.air, own = g.mission.planes[0], mate = g.mission.planes.find((q) => q.id === 3) ?? g.mission.planes[1];
+      g.mission.stage = "balloons"; air.rails = false; Object.assign(own, { x: 300, y: 250, z: 0 }); Object.assign(mate, { side: "ours", x: 340, y: 250, z: -60 });
+      delete air.crews[0].leak; Object.assign(air.crews[0], { pilot: p.id, gunner: 1 - p.id, ground: false, speed: 45, throttle: 1 });
+      air.crews[1] = { ...structuredClone(air.crews[0]), id: mate.id, pilot: 2, gunner: 3, fire: { left: 8, out: 0 } }; r.advance(1);`,
   },
   // Low behind the train: the longest line of all.
   "flight-train": {
     query: "map=flanders-sky",
     run: `g.mission.stage = "train"; Object.assign(g.mission.planes[0], { x: 900, y: 200, z: 800 });
-      delete g.mission.air.leak; Object.assign(g.mission.air, { pilot: p.id, gunner: 1 - p.id, ground: false, rails: false, speed: 45, throttle: 1 }); r.advance(1);`,
+      const crew = g.mission.air.crews[0]; delete crew.leak; g.mission.air.rails = false;
+      Object.assign(crew, { pilot: p.id, gunner: 1 - p.id, ground: false, speed: 45, throttle: 1 }); r.advance(1);`,
   },
   // The last assault of Basic training, with the whole HUD handed over.
   basic: {

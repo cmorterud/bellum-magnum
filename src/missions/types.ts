@@ -48,7 +48,7 @@ export interface MissionPlan {
 /** An aeroplane at tick `at`, with how far it goes and turns in a tick, so a screen can draw it between them. */
 export interface Plane extends V3 {
   id: number;
-  /** The players' own, the enemy, one that will not fly again, or the rest of the players' squadron. */
+  /** One the players fly, the enemy, one that will not fly again, or the rest of the players' squadron. */
   side: "ours" | "theirs" | "wreck" | "friends";
   yaw: number;
   pitch: number;
@@ -65,7 +65,7 @@ export interface Plane extends V3 {
   /** What is left of her out of 100, and the tick she was shot down. */
   hp?: number;
   down?: number;
-  /** The one of ours an enemy is after, where it is not the players, and since when he has been on his tail. */
+  /** The one of the squadron an enemy is after, where it is not the players, and since when he has been on his tail. */
   prey?: number;
   onTail?: number;
 }
@@ -76,8 +76,10 @@ export interface Balloon extends V3 {
   /** The tick she caught fire. */
   burnt?: number;
 }
-/** What the Dawn Patrol (src/missions/dawn-patrol.ts) keeps of the machine the players fly. */
-export interface AirState {
+/** What the Dawn Patrol (src/missions/dawn-patrol.ts) keeps of one crew and the machine they fly. */
+export interface FlightCrew {
+  /** Their machine, by its number in the squadron (Plane.id). */
+  id: number;
   /** The soldiers in the two seats. */
   pilot: number;
   gunner: number;
@@ -85,16 +87,49 @@ export interface AirState {
   speed: number;
   throttle: number;
   ground: boolean;
-  /** Rounds for the pilot's gun, bombs in the racks, and machines left if this one is lost. */
+  /** Rounds for the pilot's gun, and bombs in the racks. */
   rounds: number;
   bombs: number;
-  spares: number;
   firedAt: number;
+  bombAt: number;
   /** The petrol tank is holed; and how far the gunner has got with plugging it. */
   leak?: number;
   mending: number;
   /** Where the pilot is asking her to go. */
   aim: { yaw: number; pitch: number };
+  /** While they keep their place in the squadron: how far aside and above it the pilot has gone. */
+  drift: { side: number; up: number };
+  /** The enemy the gunner has pointed out to the pilot. */
+  mark?: { id: number; at: number };
+  /** The engine is on fire: what is left to put out (nothing while he climbs back in), how far the gunner has climbed out to it, 0 to 1 each, and the tick he last had a hand to it. */
+  fire?: { left: number; out: number; beats?: number };
+  /** Afterwards it runs badly, from this tick, and then not at all. */
+  engine?: "failing" | "dead";
+  fireOut?: number;
+  /** The tick she came to the grass of home, and whether she is down safely and stopped. */
+  landed?: number;
+  safe?: true;
+  /** Who has asked to change seats, and when. */
+  swap?: { by: number; at: number };
+  /** The tick she was shot down or broken, and whether she has met the ground since. */
+  lostAt?: number;
+  wreck?: true;
+  /** No machine left for them till the next job begins: they watch the other crew. */
+  out?: true;
+  /** How long she has held one course, for the guns on the ground, 0 to 1, and when they fire next. */
+  steady: number;
+  archieAt: number;
+  /** What the scripted pilot is in the middle of. */
+  auto: { away?: number; run?: true; gliding?: true };
+}
+/** What the Dawn Patrol keeps of the flight: its crews and what they fly at. */
+export interface AirState {
+  /** One crew, or two when more than two play. */
+  crews: FlightCrew[];
+  /** Machines left for whoever loses one. */
+  spares: number;
+  /** The squadron still keeps together, and the players keep their places in it. */
+  rails: boolean;
   balloons: Balloon[];
   /** The train, its gun wagon first and its engine last: what each has left, 0 a wreck and -1 away into the tunnel. */
   train: number[];
@@ -102,25 +137,12 @@ export interface AirState {
   line: { at: number[]; speed: number[] };
   /** What is left of the winch at each place a balloon can stand, by its id. */
   winches: number[];
-  /** Keeping their place in the squadron, and how far aside and above it the pilot has gone. */
-  rails?: boolean;
-  drift: { side: number; up: number };
-  /** The enemy the gunner has pointed out to the pilot. */
-  mark?: { id: number; at: number };
-  /** The engine is on fire: what is left to put out (nothing while he climbs back in), and how far the gunner has climbed out to it, 0 to 1 each. */
-  fire?: { left: number; out: number };
-  /** Afterwards it runs badly, and then not at all. */
-  engine?: "failing" | "dead";
-  /** The tick she came to the grass of home. */
-  landed?: number;
   /** The weather of this flight: a clear morning, broken cloud, or low cloud and haze. */
   sky: 0 | 1 | 2;
   /** Machine guns on the ground, by src/flight/land.ts airGuns. */
   guns: number[];
   /** Bombs on their way down. */
   falling: (V3 & { id: number; vx: number; vy: number; vz: number })[];
-  /** Who has asked to change seats, and when. */
-  swap?: { by: number; at: number };
 }
 /** A horse nobody is on: waiting for his rider, coming up to one, or running off. */
 export interface LooseHorse extends V3 {
@@ -208,11 +230,13 @@ export interface MissionState {
   lanterns?: number[];
   /** The man of the players' side who fills in for a player who isn't there. */
   partner?: number;
+  /** The same in the seats of the players' aeroplanes, where there can be two of them (src/missions/dawn/seats.ts). */
+  crewmen?: number[];
   /** How often this squad has been at it before, so jobs change hands. */
   attempt?: number;
   /** Aeroplanes the mission flies, and one that will not fly again. */
   planes?: Plane[];
-  /** The machine the players fly themselves, and what they fly at. */
+  /** The machines the players fly themselves, and what they fly at. */
   air?: AirState;
   /** The lines of horse, and the players' own. */
   ride?: RidersState;
@@ -288,8 +312,13 @@ export type MissionEvent =
         | "trainAway"
         | "melee"
         | "fled"
-        | "aceHurt";
+        | "aceHurt"
+        | "joined"
+        | "sitOut"
+        | "down";
       count?: number;
+      /** The players' machine it is about, where it is not about them all. */
+      crew?: number;
     }
   | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }
   | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "trod" | "leap"; actor: number; at: V3 }

@@ -247,17 +247,8 @@ export function nextBattle(last: Pick<CoopSetup, "map" | "side">): CoopSetup {
   return battleSetup(battleRotation[(at + 1) % battleRotation.length], last.side);
 }
 /** How many players a room seats: a squad's four, or a public battle's, at most every soldier on the field. */
-export const roomSeats = (setup: Pick<CoopSetup, "public"> & { map?: CoopMapId }, teamSize: number) =>
-  setup.public
-    ? Math.min(coopBattleSeats, 2 * teamSize)
-    : // A two-seater takes two.
-      setup.map && mapTraits({ id: setup.map }).flight
-      ? 2
-      : coopSquadSeats;
-/** The places a squad has on a battlefield: four, or two in a two-seater. */
-export const squadPlaces = (map: CoopMapId): readonly number[] => squadSeats.slice(0, roomSeats({ map }, coopMaxTeamSize));
-/** Whether everyone in a squad has a place on that battlefield. */
-export const squadFits = (map: CoopMapId, seated: Presence) => !seated.some((here, seat) => here && !squadPlaces(map).includes(seat));
+export const roomSeats = (setup: Pick<CoopSetup, "public">, teamSize: number) =>
+  setup.public ? Math.min(coopBattleSeats, 2 * teamSize) : coopSquadSeats;
 /** The side a seat fights on: the leader's, or the other one for Players 2 and 4 in a split squad. */
 export const seatSide = (setup: Pick<CoopSetup, "side" | "versus">, seat: number): Team =>
   setup.versus && seat % 2 === 1 ? (setup.side === "blue" ? "red" : "blue") : setup.side;

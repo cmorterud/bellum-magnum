@@ -8,11 +8,11 @@ import { aerodrome, landHeight } from "../../flight/land";
 import { handling, toward, type Flying } from "../../flight/model";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
-import type { AirState, MissionState, Plane } from "../types";
+import type { FlightCrew, MissionState, Plane } from "../types";
 import { comeHome } from "./fire";
 import { hunt } from "./foes";
 import { advance, apart, burst, falls, flat, flying, mate, newPlane, news } from "./planes";
-import { foes, mates } from "./state";
+import { crewPlanes, flyingCrews, foes, mates } from "./state";
 import { patrolRules as R, rails, slots } from "./rules";
 
 type Place = { right: number; up: number; back: number };
@@ -20,9 +20,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const start = aerodrome.start;
 // Where the leader stands on the grass, so that the players' machine is where the map has always had it.
 const front = { x: start.x + slots[1].back, z: start.z - slots[1].right };
-const numbers = Object.keys(slots)
-  .map(Number)
-  .filter((id) => id > 1);
+const numbers = Object.keys(slots).map(Number);
 
 /** A place kept beside another machine, as the world has it. */
 function beside(p: Pick<Plane, "x" | "y" | "z" | "yaw">, s: Place) {
@@ -30,6 +28,7 @@ function beside(p: Pick<Plane, "x" | "y" | "z" | "yaw">, s: Place) {
     n = Math.sin(p.yaw);
   return { x: p.x + c * s.right - n * s.back, y: p.y + s.up, z: p.z + n * s.right + c * s.back };
 }
+/** All six of them; the players then take the ones they fly (seats.ts). */
 export function musterSquadron(g: Game, m: MissionState) {
   for (const id of numbers) {
     const at = beside({ ...front, y: aerodrome.y + 1.75, yaw: start.yaw }, { ...slots[id], up: 0 });
@@ -67,7 +66,7 @@ function rollOut(g: Game, m: MissionState, p: { id: number }, f: Flying) {
   return { yaw: start.yaw, pitch: f.speed > 24 ? 0.24 : 0 };
 }
 const low = (p: Pick<Plane, "x" | "y" | "z">) => p.y < landHeight(p.x, p.z) + 14;
-const leads = (m: MissionState) => mates(m)[0] as Plane | undefined;
+const leads = (m: MissionState) => (mates(m).find((p) => !crewPlanes.includes(p.id)) ?? mates(m)[0]) as Plane | undefined;
 
 /** The leader finds the way; the enemy and the lines wait along it. */
 function guide(g: Game, m: MissionState, p: Plane, f: Flying) {
@@ -87,28 +86,24 @@ function guide(g: Game, m: MissionState, p: Plane, f: Flying) {
 }
 /** Over the lines: he waves them off, and every machine is its own pilot's. */
 export function letGo(g: Game, m: MissionState) {
-  const a = m.air!,
-    own = m.planes![0];
+  const a = m.air!;
   if (!a.rails) return;
   a.rails = false;
-  a.drift = { side: 0, up: 0 };
-  a.aim = { yaw: own.yaw, pitch: 0 };
-  a.throttle = 0.85;
+  for (const { c, own } of flyingCrews(m)) Object.assign(c, { drift: { side: 0, up: 0 }, aim: { yaw: own.yaw, pitch: 0 }, throttle: 0.85 });
   m.tally.freed = g.tick;
   const by = leads(m);
   if (by) burst(g, "green", by);
   news(g, "free");
 }
-/** The players' machine in its place, on the grass and in the air. */
-export function rideRails(g: Game, m: MissionState, own: Plane) {
-  const a = m.air!,
-    by = leads(m),
+/** A machine of the players' in its place, on the grass and in the air. */
+export function rideRails(g: Game, m: MissionState, a: FlightCrew, own: Plane) {
+  const by = leads(m),
     f = flying(own, a.speed, a.throttle, a.ground);
   if (!by) {
     letGo(g, m);
     return;
   }
-  const s = slots[1],
+  const s = slots[own.id],
     aim =
       f.ground || low(own)
         ? rollOut(g, m, own, f)
@@ -119,7 +114,7 @@ export function rideRails(g: Game, m: MissionState, own: Plane) {
   a.throttle = patrolSeconds(m, g.tick) < rails.swing ? 0 : f.throttle;
 }
 /** What the pilot's keys do there: a little to either side, and up and down. */
-export function drift(a: AirState, own: Plane, c: Pick<Command, "x" | "z" | "yaw">) {
+export function drift(a: FlightCrew, own: Plane, c: Pick<Command, "x" | "z" | "yaw">) {
   if (low(own)) return;
   // The keys are a soldier's own forward and right, turned by where he looks.
   const n = Math.sin(c.yaw),
@@ -138,18 +133,22 @@ export function signals(g: Game, m: MissionState) {
 
 // Over the players and to either side of them, clear of both their guns.
 const overhead: Record<number, Place> = {
+  1: { right: 105, up: 62, back: 46 },
   2: { right: -70, up: 42, back: -10 },
   3: { right: -105, up: 62, back: 46 },
   4: { right: 105, up: 62, back: 46 },
   5: { right: 72, up: 42, back: -10 },
   6: { right: 0, up: 84, back: 96 },
 };
-export function flySquadron(g: Game, m: MissionState, own: Plane) {
+export function flySquadron(g: Game, m: MissionState) {
   const t = m.tally,
     a = m.air!,
+    // With two crews up they share themselves out between them.
+    up = flyingCrews(m),
+    home = up.find(({ c }) => c.landed !== undefined),
     wanted = foes(m),
     met = new Set<Plane>();
-  if (m.result === "won" && a.landed && comeHome(g, m, own)) return;
+  if (m.result === "won" && home && comeHome(g, m, home.own)) return;
   let helpers = onDifficulty(g, R.helps);
   for (const p of m.planes!.filter((q) => q.side === "friends")) {
     if (p.down !== undefined) {
@@ -158,7 +157,9 @@ export function flySquadron(g: Game, m: MissionState, own: Plane) {
     }
     const s = `speed${p.id}`,
       f = flying(p, t[s], 0.8, !t[`up${p.id}`]);
-    const lead = leads(m)!;
+    const lead = leads(m)!,
+      by = up.length ? up[p.id % up.length] : undefined,
+      own = by?.own ?? p;
     let aim: { yaw: number; pitch: number };
     if (a.rails)
       aim = p === lead ? guide(g, m, p, f) : f.ground || low(p) ? rollOut(g, m, p, f) : keep(p, f, lead, t[`speed${lead.id}`], slots[p.id]);
@@ -186,7 +187,7 @@ export function flySquadron(g: Game, m: MissionState, own: Plane) {
         aim = { yaw: p.yaw + jink * 0.9, pitch: clamp((own.y + 30 - p.y) / 160 + Math.sin(g.tick / 19 + p.id) * 0.2, -0.3, 0.3) };
         const back = angleDelta(p.yaw, toward(p, own).yaw);
         if (flat(p, own) > 350) aim.yaw = p.yaw + clamp(back, -0.9, 0.9);
-      } else aim = station(m, p, f, own, a);
+      } else aim = station(m, p, f, own, by?.c);
     }
     advance(p, f, aim, "brisfit", g.tick);
     t[s] = f.speed;
@@ -194,8 +195,8 @@ export function flySquadron(g: Game, m: MissionState, own: Plane) {
   }
 }
 /** With nobody to fight he keeps over the players, or over the field while they land. */
-function station(m: MissionState, p: Plane, f: Flying, own: Plane, a: AirState) {
-  const landing = a.ground || (m.stage === "home" && flat(own, aerodrome) < 700),
+function station(m: MissionState, p: Plane, f: Flying, own: Plane, c?: FlightCrew) {
+  const landing = c?.ground || (m.stage === "home" && flat(own, aerodrome) < 700),
     to = landing
       ? {
           x: aerodrome.x + Math.sin(p.at / 200 + p.id * 1.26) * 330,
@@ -203,11 +204,11 @@ function station(m: MissionState, p: Plane, f: Flying, own: Plane, a: AirState) 
           z: aerodrome.z - Math.cos(p.at / 200 + p.id * 1.26) * 330,
         }
       : beside(own, overhead[p.id]);
-  if (!landing && apart(to, p) < 160 && Math.abs(angleDelta(p.yaw, own.yaw)) < 1) return keep(p, f, own, a.speed, overhead[p.id]);
+  if (!landing && apart(to, p) < 160 && Math.abs(angleDelta(p.yaw, own.yaw)) < 1) return keep(p, f, own, c?.speed ?? 45, overhead[p.id]);
   const way = toward(p, to),
     floor = landHeight(p.x, p.z) + 45;
   // Left behind, he opens her up.
-  const speed = landing ? 44 : Math.min(handling.brisfit.top + 12, a.speed + 14);
+  const speed = landing ? 44 : Math.min(handling.brisfit.top + 12, (c?.speed ?? 45) + 14);
   f.speed += clamp(speed - f.speed, -0.2, 0.2);
   return { yaw: way.yaw, pitch: p.y < floor ? 0.35 : clamp(way.pitch, -0.3, 0.35) };
 }

@@ -72,9 +72,9 @@ it("lists the squad's seats, and the open ones", () => {
   expect(html.match(/data-open=/g)).toHaveLength(2);
   expect(html).toMatch(/Player 1<\/b><span class="tag">squad leader<\/span><small>[^<]*Reconnecting/);
   expect(html).toMatch(/Player 2<\/b><span class="tag">you/);
-  // A two-seater has two places.
+  // Two aeroplanes have four between them.
   const aloft = squadHTML(battle("flanders-sky"), 0, [0], { connected: [true, false], pings: [] });
-  expect(aloft.match(/data-(seat|open)=/g)).toHaveLength(2);
+  expect(aloft.match(/data-(seat|open)=/g)).toHaveLength(4);
 });
 
 it("offers to report everyone in a public battle but yourself, once each", () => {

@@ -738,7 +738,7 @@ export function muzzleEffect(self: Renderer, e: Extract<Event, { type: "fire" }>
   // A tank's machine guns fire from their mounts, seen from outside.
   const crewed = shooter?.tank !== undefined;
   // An aeroplane's gun goes on with her: its flash is on the gun, not left behind in the air (src/flight/view.ts).
-  if (self.flightView && shooter?.aloft) return self.flightView.shot();
+  if (self.flightView && shooter?.aloft) return self.flightView.shot(e.actor);
   const mounted = e.emplacement !== undefined || crewed;
   let at = e.from,
     dir = { x: e.to.x - e.from.x, y: e.to.y - e.from.y, z: e.to.z - e.from.z };

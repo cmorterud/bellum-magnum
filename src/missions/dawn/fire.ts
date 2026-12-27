@@ -5,9 +5,10 @@
 import { aerodrome, landHeight } from "../../flight/land";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
-import type { MissionState, Plane } from "../types";
+import type { FlightCrew, MissionState, Plane } from "../types";
 import { flat, news, setPlane } from "./planes";
-import { foes, mates } from "./state";
+import { callScouts } from "./foes";
+import { flyingCrews, foes, mates } from "./state";
 import { homecoming, patrolRules as R } from "./rules";
 
 const F = R.fire;
@@ -17,29 +18,33 @@ export const inGlide = (own: Pick<Plane, "x" | "y" | "z">) => flat(own, aerodrom
 /** How hard she is being thrown about, for a man out on her wing: over 1 he can only hold on. */
 export const rough = (own: Pick<Plane, "turn" | "nod">) => Math.hypot(own.turn * 30, (own.nod ?? 0) * 30) / F.holdsOn;
 
-function catches(g: Game, m: MissionState) {
-  const a = m.air!;
+function catches(g: Game, m: MissionState, c: FlightCrew, own: Plane) {
   m.tally.burnt = 1;
-  a.hp = Math.max(a.hp, F.least);
-  a.leak = undefined;
-  a.fire = { left: 1, out: 0 };
-  m.orders = "Put out the fire. Then land on the big green field";
-  news(g, "fire");
-  // They think she is done for.
+  c.hp = Math.max(c.hp, F.least);
+  c.leak = undefined;
+  c.fire = { left: 1, out: 0 };
+  const watched = flyingCrews(m).some((q) => q.c !== c && !q.c.safe);
+  m.orders = watched ? "One plane is on fire. The other keeps the enemy off it" : "Put out the fire. Then land on the big green field";
+  news(g, "fire", undefined, c);
+  // They think she is done for; or, with somebody there to stop them, they come to make sure of her.
   for (const p of foes(m)) {
+    if (watched && p.kind === "triplane") {
+      m.tally[`for${p.id}`] = c.id;
+      continue;
+    }
     p.prey = p.onTail = undefined;
     m.tally[`flees${p.id}`] = g.tick;
   }
+  if (watched) callScouts(g, m, own, onDifficulty(g, F.hounds));
 }
 /** The way home, a tick at a time: the fire, then the engine. */
-export function runFire(g: Game, m: MissionState, own: Plane) {
-  const a = m.air!,
-    t = m.tally;
-  if (t.lostAt !== undefined || a.ground) return;
-  if (!t.burnt && own.x < F.where && (g.tick - m.since > F.after || own.x < F.where - 200)) catches(g, m);
+export function runFire(g: Game, m: MissionState, a: FlightCrew, own: Plane) {
+  if (a.ground) return;
+  // Of two that are over the lines it is the one that has been hit the most.
+  const worst = flyingCrews(m).every((q) => q.own.x >= F.where || q.c.hp >= a.hp);
+  if (!m.tally.burnt && worst && own.x < F.where && (g.tick - m.since > F.after || own.x < F.where - 200)) catches(g, m, a, own);
   if (a.fire) {
-    // `beats` is the tick the gunner last had a hand to it.
-    const at = a.fire.left > 0 && g.tick - (t.beats ?? -100) < 3,
+    const at = a.fire.left > 0 && g.tick - (a.fire.beats ?? -100) < 3,
       wild = rough(own);
     a.fire.out = Math.max(0, Math.min(1, a.fire.out + (at ? 1 : -1) / (F.climbs * 30)));
     if (a.fire.left > 0) {
@@ -47,16 +52,17 @@ export function runFire(g: Game, m: MissionState, own: Plane) {
       if (a.fire.out >= 1 && wild < 1) a.fire.left = Math.max(0, a.fire.left - (1 - 0.6 * wild) / (F.beats * 30));
       if (a.fire.left > 0) return;
       a.engine = "failing";
-      news(g, "fireOut");
-      t.fireOut = g.tick;
+      m.orders = "Land on the big green field";
+      news(g, "fireOut", undefined, a);
+      a.fireOut = g.tick;
     }
     // Back in along the wing to his gun.
     if (a.fire.out <= 0) a.fire = undefined;
   }
-  if (a.engine === "failing" && g.tick - t.fireOut > F.coughs && inGlide(own)) {
+  if (a.engine === "failing" && g.tick - (a.fireOut ?? 0) > F.coughs && inGlide(own)) {
     a.engine = "dead";
-    m.orders = "No engine. Glide to the big green field";
-    news(g, "engineStops");
+    if (m.air!.crews.length === 1) m.orders = "No engine. Glide to the big green field";
+    news(g, "engineStops", undefined, a);
   }
 }
 
@@ -65,9 +71,12 @@ export function comeHome(g: Game, m: MissionState, own: Plane) {
   const H = homecoming,
     s = (g.tick - m.since) / 30;
   if (s < H.cut) return false;
-  const side = own.z > aerodrome.z ? -1 : 1;
+  // On the open side of her, and clear of the players' other machine.
+  const by = m.planes!.find((p) => p.side === "ours" && p !== own && flat(p, own) < 120),
+    side = (by ? by.z > own.z : own.z > aerodrome.z) ? -1 : 1;
   for (const p of mates(m)) {
-    const down = H.first + (p.id - 2) * H.apart,
+    // A crew's old machine with nobody left to play in it comes in where the other crew's would have.
+    const down = H.first + ((p.id === 1 ? 3 : p.id) - 2) * H.apart,
       to = down - s,
       rolls = Math.min(H.rolls, -to),
       x = own.x + H.touch + (to > 0 ? H.speed * to : -(H.speed * rolls - (H.speed * rolls * rolls) / (2 * H.rolls))),

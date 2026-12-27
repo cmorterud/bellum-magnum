@@ -789,12 +789,19 @@ export function draw(
   if (firstPerson && !(film && scene)) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
   if (flight) {
     for (const q of g.players) if (q.aloft) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
-    const man = g.players[g.mission?.air?.gunner ?? -1];
-    if (man) flight.gunnerLook = man.id === p.id ? gaze : { yaw: man.yaw, pitch: man.pitch };
     const drawn = self.drawTick(g, alpha);
     flight.draw({
       now: g.tick,
-      drum: man?.reloadAt ? Math.max(0, Math.min(1, 1 - (man.reloadAt - drawn) / weaponProfile(man).reloadTicks)) : undefined,
+      gunner(id) {
+        const man = g.players[id];
+        if (!man) return undefined;
+        const { yaw, pitch } = id === p.id ? gaze : man;
+        return {
+          yaw,
+          pitch,
+          drum: man.reloadAt ? Math.max(0, Math.min(1, 1 - (man.reloadAt - drawn) / weaponProfile(man).reloadTicks)) : undefined,
+        };
+      },
       mission: g.mission,
       projectiles: g.projectiles,
       camera: self.camera,

@@ -7,9 +7,11 @@ import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
 import { coopState } from "./coop-state";
 import { recordFlight } from "../missions/brief";
+import { crewOf, planeOf } from "../missions/dawn/state";
 import { missionScript } from "../missions/scripts";
 import { airshipKit } from "../render/map-models";
 import { playsItself } from "../missions/director";
+import { shownName } from "../soldier-names";
 import { botCommand } from "../bot-brain";
 import { idle } from "../command";
 import { introRules } from "../match-intro";
@@ -188,20 +190,22 @@ function turnToWatch(p: Soldier, dt: number) {
       setSeated(p.id);
       return;
     }
-    const own = game.mission?.planes?.find((q) => q.side === "ours");
+    const air = game.mission?.air,
+      crew = crewOf(game.mission, p.id),
+      own = air ? planeOf(game.mission!, crew) : game.mission?.planes?.find((q) => q.side === "ours");
+    // Without a machine he looks about as he likes, from behind the other crew's.
     if (!own) return;
-    const crew = game.mission?.air;
-    if (crew) {
+    if (air && crew) {
       // The pilot looks where he wants her to go, and leans on the rudder; the other man's seat comes round with her.
       const flies = p.id === crew.pilot,
         seat = p.id * 2 + Number(flies),
         // In the squadron he only looks about; when he is given the stick she goes on the way she was going.
-        handed = flies && !crew.rails && railed && Math.abs(angleDelta(own.yaw, yaw)) > 0.5;
-      railed = !!crew.rails;
+        handed = flies && !air.rails && railed && Math.abs(angleDelta(own.yaw, yaw)) > 0.5;
+      railed = air.rails;
       if (seated !== seat || handed) {
         setYaw(own.yaw + (flies ? 0 : Math.PI));
         setPitch(flies ? 0 : 0.05);
-      } else if (flies && !crew.rails) setYaw(yaw + steer().x * 0.9 * dt);
+      } else if (flies && !air.rails) setYaw(yaw + steer().x * 0.9 * dt);
       else setYaw(yaw + own.turn * 30 * dt);
       // Climbing out along the wing he faces the fire, and his gun again on the way back.
       if (!flies && crew.fire && crew.fire.out > 0 && crew.fire.out < 1) {
@@ -240,6 +244,12 @@ function turnToWatch(p: Soldier, dt: number) {
 // In an aeroplane: the crew's marks and dials (src/flight/hud.ts), and the guns that answer to no soldier's shot.
 let heardTick = -1;
 let flightHud: import("../flight/kit").FlightHud | undefined;
+/** Who is in the players' other machine, by name. */
+function otherAirmen(p: Soldier) {
+  const c = game.mission?.air?.crews.find((q) => q.pilot !== p.id && q.gunner !== p.id);
+  const names = [c?.pilot, c?.gunner].filter((id): id is number => id !== undefined && game.humanPlayerIds.includes(id));
+  return names.length ? names.map((id) => shownName(game, game.players[id]).toUpperCase()).join(" AND ") : undefined;
+}
 function drawFlight(tick: number, dt: number) {
   const m = game.mission,
     p = game.localPlayer,
@@ -262,6 +272,7 @@ function drawFlight(tick: number, dt: number) {
     eye: renderer.camera.getPosition(),
     forward: renderer.camera.forward,
     show: !paused && !intro,
+    others: otherAirmen(p),
     ammo: p.ammo,
     reserve: p.reserve,
     reloading: !!p.reloadAt,
@@ -576,7 +587,7 @@ function runFrame(now: number) {
           );
       }
       if (wholeTick % 3 === 0 && game.mission?.air) {
-        const note = flightKit().engineNote(game.mission, game.tick);
+        const note = flightKit().engineNote(game.mission, game.tick, game.localPlayerId);
         audio?.aircraft(note.level, note.pitch);
       } else if (wholeTick % 3 === 0 && renderer.skyLifeOn) {
         const drone = aircraftDrone(aircraftAt(game.map, game.tick / 30, skyPlanes), { x: p.x, y: p.y + eyeHeightOf(p), z: p.z });

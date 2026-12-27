@@ -6,6 +6,7 @@ import * as pc from "playcanvas";
 import type { BattleFxCore as BattleFx } from "../battle-fx";
 import type { V3 } from "../engine/vec";
 import { patrolSeconds } from "../missions/dawn/squadron";
+import { crewPlanes, planeOf } from "../missions/dawn/state";
 import { rails } from "../missions/dawn/rules";
 import type { AirState, MissionState, Plane } from "../missions/types";
 import { airman, brisfit, ringGun, ringMount } from "./aircraft";
@@ -91,7 +92,7 @@ export class SquadronView {
   private balls: { e: pc.Entity; at: V3; born: number }[] = [];
   private smoke = 0;
   private now = 0;
-  private man?: { root: pc.Entity; arm: pc.Entity };
+  private men = new Map<number, { root: pc.Entity; arm: pc.Entity }>();
   private leader?: { arm: pc.Entity; tails: pc.Entity[] };
   private signalled = -100;
   private chutes: pc.Entity[] = [];
@@ -156,7 +157,7 @@ export class SquadronView {
     const t = tick / 30;
     this.now = t;
     this.drawLights(core, t, dt);
-    this.drawMechanic(m, tick);
+    for (const id of crewPlanes) this.drawMechanic(m, id, tick);
     this.drawChutes(a, core, tick, dt);
     this.drawCrowd(m, a, tick);
     const lead = m.planes?.find((p) => p.id === 2);
@@ -191,21 +192,23 @@ export class SquadronView {
       return true;
     });
   }
-  // He swings the propeller, then gets out of the way and watches her go.
-  private drawMechanic(m: MissionState, tick: number) {
+  // One to each of the players' machines: he swings the propeller, then gets out of the way and watches her go.
+  private drawMechanic(m: MissionState, id: number, tick: number) {
     const s = patrolSeconds(m, tick),
-      own = m.planes!.find((p) => p.side === "ours"),
+      own = planeOf(m, { id }),
       here = m.stage === "takeoff" && !!own;
     if (!here) {
-      if (this.man) this.man.root.enabled = false;
+      const gone = this.men.get(id);
+      if (gone) gone.root.enabled = false;
       return;
     }
-    if (!this.man) {
+    let man = this.men.get(id);
+    if (!man) {
       const { shape, place } = this.stage,
         root = place("mechanic", shape("mechanic", mechanic)),
         a = place("mechanic's arm", shape("mechanic's arm", arm), root);
       a.setLocalPosition(0.23, 1.4, 0);
-      this.man = { root, arm: a };
+      this.men.set(id, (man = { root, arm: a }));
       root.setPosition(own.x, own.y, own.z);
     }
     if (s > rails.roll) return;
@@ -217,23 +220,25 @@ export class SquadronView {
       c = Math.cos(own.yaw),
       x = own.x + n * ahead - c * left,
       z = own.z - c * ahead - n * left;
-    this.man.root.enabled = true;
-    this.man.root.setPosition(x, landHeight(x, z), z);
+    man.root.enabled = true;
+    man.root.setPosition(x, landHeight(x, z), z);
     // Facing her, then the way he walks, then her again.
     const walking = away > 0 && away < 1;
-    this.man.root.setEulerAngles(0, (-own.yaw + (walking ? Math.PI * 0.45 : Math.PI + (away ? -0.9 : 0))) * deg, 0);
+    man.root.setEulerAngles(0, (-own.yaw + (walking ? Math.PI * 0.45 : Math.PI + (away ? -0.9 : 0))) * deg, 0);
     const pull = s - rails.swing + 0.6,
       reach = s < 0 ? 0.4 : pull < 0 ? 2.5 : pull < 0.6 ? 2.5 - pull * 3.6 : away >= 1 ? 2.8 + Math.sin(s * 5) * 0.25 : 0.4;
-    this.man.arm.setLocalEulerAngles(reach * deg, 0, 0);
+    man.arm.setLocalEulerAngles(reach * deg, 0, 0);
   }
   // Everybody on the field runs out to her, and waves when he gets there.
   private drawCrowd(m: MissionState, a: AirState, tick: number) {
-    const own = m.planes!.find((p) => p.side === "ours");
-    if (a.landed === undefined || !own) {
+    // To the first of the players' machines down.
+    const c = a.crews.filter((q) => q.landed !== undefined).sort((x, y) => x.landed! - y.landed!)[0],
+      own = planeOf(m, c);
+    if (c?.landed === undefined || !own) {
       for (const q of this.crowd) q.root.enabled = false;
       return;
     }
-    const s = (tick - a.landed) / 30;
+    const s = (tick - c.landed) / 30;
     for (let i = 0; i < 6; i++) {
       let q = this.crowd[i];
       if (!q) {
