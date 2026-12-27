@@ -11,7 +11,7 @@ import type { YardKit } from "./yard-kits";
 // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,
 // and the town and railway outside its walls (src/railhead-backdrop.ts):
 // one more that casts no shadow, with the burning town's smoke.
-function build(self: Renderer) {
+function* build(self: Renderer): Generator<string> {
   const upload = (data: CampMesh) => {
     const mesh = new pc.Mesh(self.app.graphicsDevice);
     mesh.setPositions(data.positions);
@@ -27,6 +27,7 @@ function build(self: Renderer) {
     castShadows: true,
     receiveShadows: true,
   });
+  yield "ballast";
   const stone = new pc.StandardMaterial();
   stone.diffuseMap = self.texture("railway ballast", 512, 512, () => ballastPixels());
   stone.diffuseMap.srgb = true;
@@ -39,6 +40,7 @@ function build(self: Renderer) {
     castShadows: false,
     receiveShadows: true,
   });
+  yield "town";
   const beyond = self.joint("railhead backdrop", self.mapRoot);
   beyond.addComponent("render", {
     meshInstances: [new pc.MeshInstance(upload(railheadBackdrop()), self.paintedMaterial(), beyond)],
