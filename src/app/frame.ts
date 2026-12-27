@@ -75,6 +75,7 @@ import {
   minimap,
   hudBeat,
   spreadRing,
+  hitMark,
   columns,
 } from "./page-shell";
 import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from "./params";
@@ -129,6 +130,7 @@ import {
 import { sound, battlefield, scored, skyPlanes, updateSoundCues, coopRallyVoices, coopSaluteVoices } from "./sounds";
 import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
 import { tallyReporter, fieldReports } from "./reports";
+import { hitFeel } from "./hit-feel";
 import { playBasicSounds, showBasicReport, showTrainingDebrief, updateTrainingMarker, sergeantCalls } from "./training-page";
 import { glasses, drawGlasses } from "./glasses";
 import { steadyScope, drawScope } from "./scope";
@@ -282,7 +284,7 @@ function drawFlight(tick: number, dt: number) {
 }
 // Seconds a step stands for: a battle at 60 Hz takes an input every half tick (src/engine/tick.ts).
 const stepSeconds = () => (coopState.client?.stepTicks ?? simWorker?.stepTicks ?? 1) / 30;
-function stepSimulation() {
+export function stepSimulation() {
   const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
   // A worker's bot decides there, where the battle is.
   const input = botDriven && !simWorker ? (playsItself(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
@@ -429,6 +431,17 @@ export function advanceReview(ticks: number, every = 1) {
   updateTrainingMarker();
   return { tick: game.tick, frames: reviewFrames };
 }
+/** Review only: the battle as a fast display would draw it, `alpha` of the way through the tick. */
+let reviewHeld = false;
+export function drawReview(alpha: number, dt: number) {
+  // From here on the page draws only when asked, so a picture stays put.
+  reviewHeld = true;
+  hitFeel.beat();
+  renderer.draw(game, alpha, dt, false);
+  renderer.drawFrame(performance.now());
+  hud(performance.now());
+  hitMark.draw(renderer.drawTick(game, alpha), calm);
+}
 // In co-op a tick only sends an input, and the server walks the soldier in
 // real time, so a long frame still sends every input it owed (up to 0.2 s);
 // dropping them would leave the server's soldier ahead of the page's.
@@ -443,6 +456,7 @@ const pacer = new FramePacer();
 const measuringQuality = () => qualityChoice === "auto" && !autoQualityStored;
 export function frame(now: number) {
   requestAnimationFrame(frame);
+  if (reviewHeld) return;
   pacer.free = !pacingEnabled() || renderReview || coopSmoke || measuringQuality();
   if (!pacer.due(now)) return;
   const begun = performance.now();
@@ -651,6 +665,7 @@ function runFrame(now: number) {
     introCamera(drawTick);
     sceneCamera(drawTick);
     if (renderer.flightView) renderer.flightView.mouse = autoplay && !reviewManual ? undefined : { yaw, pitch };
+    if (!paused) hitFeel.beat();
     renderer.draw(
       game,
       alpha,
@@ -701,6 +716,7 @@ function runFrame(now: number) {
     if (!battleSidebar.hidden && game.localPlayer.hp > 0) minimap.turn(autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
     hudBeat?.draw(now);
     spreadRing.draw(now);
+    hitMark.draw(drawTick, calm);
     // Enemies a sniper on your side has hit (src/soldier-classes.ts).
     markHud.draw(
       renderer,

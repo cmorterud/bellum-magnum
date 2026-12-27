@@ -47,6 +47,7 @@ import { mantleLook } from "../movement";
 import type { Event, Difficulty } from "../sim-types";
 import { BattleAudio } from "../battle-audio";
 import type { BattlefieldFeedback } from "../battlefield";
+import type { HitFeel } from "./hit-feel";
 import type { RoundHonours } from "../round-honours";
 
 // What these read and write of the page's state (src/main.ts).
@@ -58,7 +59,7 @@ export interface CoopSessionHost {
   readonly bindMuster: () => void;
   chosenLoadout: Loadout;
   readonly clear: () => void;
-  readonly coopEarlyHits: Set<number>;
+  readonly hitFeel: Pick<HitFeel, "arrived" | "reset">;
   readonly coopEndpoint: string | undefined;
   readonly coopHud: CoopHud | undefined;
   readonly coopMapFor: (id: unknown) => MapDefinition | undefined;
@@ -71,7 +72,6 @@ export interface CoopSessionHost {
   readonly el: (id: string) => HTMLElement;
   game: Game;
   readonly handle: (e: Event) => void;
-  hitUntil: number;
   readonly headquarters: () => string;
   readonly leaveFor: (query: URLSearchParams, eyebrow: string, replace?: boolean) => void;
   loadoutPicker: LoadoutPicker | undefined;
@@ -185,7 +185,7 @@ export function joinCoop(host: CoopSessionHost) {
                   : "",
         );
         if (newRound) {
-          host.coopEarlyHits.clear();
+          host.hitFeel.reset();
           if (host.autoJoin) {
             const url = new URL(location.href);
             url.searchParams.delete("squadNext");
@@ -300,16 +300,10 @@ export function joinCoop(host: CoopSessionHost) {
           if (client.readyUp(ready ? null : host.chosenLoadout)) button.disabled = true;
         };
       },
-      // Your round striking home is marked as soon as the server says so, a
-      // playout delay before the world it lands in is drawn.
-      arrived: (events) => {
-        for (const e of events)
-          if (e.type === "impact" && e.hit && e.actor === client.seat) {
-            host.coopEarlyHits.add(e.id);
-            host.hitUntil = performance.now() + 150;
-            host.sound(700, 0.035, 0.02);
-          }
-      },
+      // Your round striking home is felt as soon as the server says so, a
+      // playout delay before the world it lands in is drawn: the mark, its
+      // sound, the puff and the man's flinch together.
+      arrived: (events) => host.hitFeel.arrived(events, client.seat),
       reconnecting: () => {
         host.clear();
         host.accumulator = 0;

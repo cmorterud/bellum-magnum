@@ -55,7 +55,6 @@ export let renderer: Renderer,
   started = false,
   yaw = 0,
   pitch = 0,
-  hitUntil = 0,
   damageUntil = 0,
   last = 0,
   accumulator = 0,
@@ -66,7 +65,6 @@ export const setPaused = (value: typeof paused) => (paused = value);
 export const setStarted = (value: typeof started) => (started = value);
 export const setYaw = (value: typeof yaw) => (yaw = value);
 export const setPitch = (value: typeof pitch) => (pitch = value);
-export const setHitUntil = (value: typeof hitUntil) => (hitUntil = value);
 export const setDamageUntil = (value: typeof damageUntil) => (damageUntil = value);
 export const setLast = (value: typeof last) => (last = value);
 export const setAccumulator = (value: typeof accumulator) => (accumulator = value);
@@ -168,5 +166,3 @@ document.addEventListener("click", (e) => {
 });
 export let coopPredictedShots = 0;
 export const setCoopPredictedShots = (value: typeof coopPredictedShots) => (coopPredictedShots = value);
-// Co-op hit markers already shown as their snapshot arrived (CoopClient arrived).
-export const coopEarlyHits = new Set<number>();

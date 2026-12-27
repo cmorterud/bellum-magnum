@@ -94,7 +94,7 @@ import { handle } from "./app/battle-events";
 import { hud } from "./app/hud-host";
 import "./app/coop-host";
 import { menu } from "./app/briefing-host";
-import { advanceReview, frame } from "./app/frame";
+import { advanceReview, drawReview, frame, stepSimulation } from "./app/frame";
 import { combatReview } from "./app/combat-review";
 
 try {
@@ -154,6 +154,8 @@ try {
       setPitch(v);
     },
     advanceReview,
+    drawReview,
+    stepSimulation,
     handle,
     start,
     showTrainingDebrief,
