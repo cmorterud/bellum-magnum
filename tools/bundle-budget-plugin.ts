@@ -28,8 +28,9 @@ export const bundleBudgets = {
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from
    * 2140 when the Dawn Patrol's country, machines and dials moved out of every battle (src/flight/kit.ts).
    * Up from 2122 for the 1.2 KB that src/seat-cover.ts and its like added to our own code. Up from 2124
-   * for the mortar's map, below. Up from 2128 for Changing Orders, and from 2136 for the scenes between phases, below. */
-  battleKb: 2143,
+   * for the mortar's map, below. Up from 2128 for Changing Orders, and from 2136 for the scenes between phases, below.
+   * Up from 2143 for the missions' shared director, below. */
+  battleKb: 2148,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -46,9 +47,9 @@ export const bundleBudgets = {
    * room to stand (src/bot-elbow-room.ts), on both sides. Up from 1272 for Changing Orders (src/orders.ts, src/bot-orders.ts,
    * src/orders-hud.ts): its rules and bots on both sides, and what the HUD says, 7 KB in all. Up from 1280 for the scenes
    * between phases (src/phase-scenes.ts), their rules on both sides and the falling tower on the page, 7 KB in all.
-   * Up from 1287 for walls that break brick by brick (src/broken-masonry.ts) and for the street fronts, rooms and near
-   * ground of the big maps that follow it (places up close, December 2026), 4 KB so far. */
-  ownCodeKb: 1296,
+   * Up from 1287 for the rhythm and variety of missions (src/missions/pacing.ts), on both sides, and starting again from
+   * the last big step, which follows. */
+  ownCodeKb: 1292,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
@@ -64,8 +65,10 @@ export const bundleBudgets = {
    * Up from 293 for the airship's engine car, bombs and wheel, and the ship she rams.
    * Up from 298 for the ride in to her on the wing, and its engine.
    * Up from 303 for the charge's guns and gunners, its camp and roadside, and a finer town at Beersheba, 6 KB,
-   * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB. */
-  laterKb: 310,
+   * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB.
+   * Up from 310 for what may happen in a mission from one go to the next (src/missions/charge-beats.ts), with room
+   * for the other four missions to get theirs. */
+  laterKb: 320,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */
