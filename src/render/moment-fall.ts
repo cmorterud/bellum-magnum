@@ -281,7 +281,7 @@ function slideEffects(self: Renderer, fall: MomentFall, passes: (at: number) => 
     if (passes(0.4 + k * 0.4)) {
       const t = 0.1 + k * 0.17;
       for (const side of [-half * 0.6, half * 0.6]) core.stoneDust(at(t, side), 4 + k * 0.6, 40 + k * 2 + Number(side > 0));
-      self.debris.spawn(at(t, (k % 3) * 2 - 2), "stone", 7, 80 + k, { scale: 2, speed: 1.3, lift: 0.7 });
+      self.debris.spawn(at(t, (k % 3) * 2 - 2), "sand", 7, 80 + k, { scale: 2, speed: 1.3, lift: 0.7 });
       core.shake(at(t, 0), 0.6, 1.2);
     }
   if (passes(fall.plan.drop)) for (const side of [-half, 0, half]) core.stoneDust(at(1, side), 7, 60 + Math.round(side));

@@ -849,7 +849,12 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         key = `${b.kind}-${object.id}-${object.stage}-${b.w}-${h}-${b.d}`;
       const sheets =
         b.kind === "rubble"
-          ? [rockMesh(b, h, outcrop ? "#a9a597" : "#a2967f", !outcrop)]
+          ? [
+              // What a cliff leaves is the cliff's own sandstone, with no mason's joints in it.
+              self.map.moment?.fall.kind === "slide"
+                ? rockMesh(b, h, "#b39c76", false, "plaster")
+                : rockMesh(b, h, outcrop ? "#a9a597" : "#a2967f", !outcrop),
+            ]
           : wallMeshes(b, h, wallLook(self.map, b, object.stage));
       for (const sheet of sheets)
         solidMesh(self, key + "-" + sheet.surface, sheet, architectureMaterial(self, sheet.surface), b, base, root);

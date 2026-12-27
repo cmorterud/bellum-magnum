@@ -285,8 +285,14 @@ export function sandbagMesh(b: Pick<Box, "w" | "d" | "id">, h: number, worn = fa
 }
 
 /** A weathered boulder, or a heap of broken stone, filling most of its box. */
-export function rockMesh(b: Pick<Box, "w" | "d" | "id">, h: number, tint: string, heap = false): ArchitectureMesh {
-  const sheet = new Sheet("stone"),
+export function rockMesh(
+  b: Pick<Box, "w" | "d" | "id">,
+  h: number,
+  tint: string,
+  heap = false,
+  surface: ArchitectureSurface = "stone",
+): ArchitectureMesh {
+  const sheet = new Sheet(surface),
     seed = [...(b.id ?? "")].reduce((n, c) => (Math.imul(n, 37) + c.charCodeAt(0)) | 0, 5);
   const lump = (cx: number, cz: number, rx: number, rz: number, top: number, k: number, foot = -0.1) => {
     const rings = 5,
