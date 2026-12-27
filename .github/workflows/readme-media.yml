@@ -465,7 +465,7 @@ jobs:
           number=$(gh api "$REPO/pulls" -f base=main -f head="$branch" -f title="Retake the pictures and films of the game" \
             -f body="Filmed by [the README media workflow]($RUN_URL) from \`${GITHUB_SHA::7}\`. It merges by itself once the checks pass." --jq .number)
           { echo "branch=$branch"; echo "number=$number"; echo "head=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
-      - name: Run the checks, merge and deploy
+      - name: Run the checks and merge
         if: steps.open.outputs.number != ''
         env:
           BRANCH: ${{ steps.open.outputs.branch }}
@@ -506,9 +506,8 @@ jobs:
           gh api -X PUT "$REPO/pulls/$NUMBER/merge" -f merge_method=squash -f sha="$HEAD" --silent \
             -f commit_title="Retake the pictures and films of the game (#$NUMBER)" -f commit_message="Filmed by $RUN_URL"
           gh api -X DELETE "$REPO/git/refs/heads/$BRANCH" --silent || true
-          gh api "$REPO/actions/workflows/production.yml/dispatches" -f ref=main
-          echo "Merged #$NUMBER and started its deploy." >> "$GITHUB_STEP_SUMMARY"
-      # What filmed is published by now; this only makes the run show red.
+          echo "Merged #$NUMBER. The next deploy publishes it." >> "$GITHUB_STEP_SUMMARY"
+      # What filmed is merged by now; this only makes the run show red.
       - name: Say if anything failed to film
         if: ${{ !cancelled() }}
         env:
