@@ -203,6 +203,7 @@ export function handle(e: Event) {
       audio.play({ kind: "impact", surface: "metal", at: e.at, volume: 0.6 * (1 - d / 50), distance: d, seed: game.tick, arrived: true });
   }
   if (e.type === "mission" && audio) renderer?.chargeView?.heardEvent(audio, e, game.localPlayerId);
+  if (e.type === "mission" && e.phase === "eye" && e.news === "whistle" && audio) playWhistle(audio, null, 0.12);
   if (e.type === "mission" && e.phase === "alarm" && game.mission?.id === "lights-out") gasAudio.gong(0.9);
   const mission = missionNotice(game, e);
   if (mission) {

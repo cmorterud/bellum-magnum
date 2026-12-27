@@ -123,7 +123,7 @@ function choose(g: Game, gun: FieldGun, p: Soldier): Lay | undefined {
   const speed = fieldGunSpecs[gun.field.model].shellSpeed;
   let best: Lay | undefined,
     // No farther than morning fog lets him see.
-    bestD = Math.min(botFieldGunRules.tankRange, fogSight(g.map, g.tick));
+    bestD = Math.min(botFieldGunRules.tankRange, fogSight(g.map, g.tick, undefined, g.mission?.fog));
   for (const t of g.tanks.list) {
     if (t.team === gun.team || t.state === "wreck") continue;
     const d = Math.hypot(t.x - eye.x, t.z - eye.z);

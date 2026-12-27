@@ -9,9 +9,17 @@ import { Game } from "../simulation";
 import { cordPulled, fireLine, fireRules, gapAt } from "./airship-fire";
 import { airshipRules } from "./airship";
 import { jobRules } from "./airship-jobs";
+import { isTask } from "./airship-tasks";
 import { escort, machine, overDeck, rideRules } from "./airship-ride";
 import { levels, missionBriefs, missionRecords, recordMission, starsHTML } from "./brief";
-import { eyeRules } from "./eye-in-the-sky";
+import { bombFrom, seenFromAbove } from "./eye/plane";
+import { board } from "../sidecar";
+import { tankRules } from "../tanks";
+import { fogSight } from "../morning-fog";
+import { railhead, stop } from "./eye/car";
+import { church, on } from "./eye/ground";
+import { bombTanks, tanksComing } from "./eye/host";
+import { eyeRules } from "./eye/rules";
 import { dist, groundHeight, inWire } from "../map";
 import { enemies, players, sendAway } from "./crew";
 import { nightLamps, sightLimit } from "../night";
@@ -42,6 +50,7 @@ function run(map = airship, humans = [0], difficulty: Difficulty = "regular", st
   if (still) g.commandOverride = () => idle();
   // The ride in is long over, unless the test is about it.
   if (g.mission?.stage === "ride") g.mission.tally.ride = -1e5;
+  if (g.mission?.stage === "in") g.mission.tally.whistle = 1;
   return g;
 }
 const step = (g: Game, ticks: number, command: Partial<Command> = {}, each?: () => void) => {
@@ -541,7 +550,11 @@ describe("Burn the Airship", () => {
     step(g, 5);
     expect(players(g).map((p) => p.id)).toEqual([0, 1]);
     expect(g.players.filter((p) => p.team === "blue" && !p.away)).toHaveLength(2);
-    expect(enemies(g).filter((p) => p.hp > 0)).toHaveLength(airshipRules.guards.regular + rideRules.lookouts.regular);
+    expect(enemies(g).filter((p) => p.hp > 0)).toHaveLength(
+      Math.round(airshipRules.guards.regular + airshipRules.guardsEach.regular) +
+        rideRules.lookouts.regular +
+        (g.mission!.tally.officer === undefined ? 0 : 1),
+    );
     const guard = enemies(g).find((p) => p.hp > 0)!;
     g.damage(guard, 999, 0, null);
     step(g, 600);
@@ -563,6 +576,9 @@ describe("Burn the Airship", () => {
     work(g, "racks-2");
     work(g, "racks-1");
     expect(m.tally.leap).toBeDefined();
+    expect(goal(g, "wheel").open).toBe(false);
+    step(g, 2, {}, () => clear(g));
+    for (const q of m.goals.filter((q) => isTask(q.id))) work(g, q.id);
     expect(goal(g, "wheel").open).toBe(false);
     work(g, "car");
     // Back along the gangway before it goes.
@@ -884,7 +900,7 @@ describe("Eye in the Sky", () => {
     expect(pair.humanPlayerIds.map((id) => !!pair.players[id].aloft)).toEqual([true, false]);
   });
 
-  it("leaves the tanks behind, whose crews would be its men", () => {
+  it("has only the enemy's own tank, with no crew of its men and out of reach until it comes", () => {
     const g = new Game(
       new WorldCollision(spring),
       true,
@@ -893,8 +909,11 @@ describe("Eye in the Sky", () => {
       {},
       { map: spring, humanPlayerIds: [0], humanTeam: "blue", tanks: true },
     );
+    g.mission!.tally.whistle = 1;
+    g.tanks.list[0].hp = 10;
     step(g, 60);
-    expect(g.tanks.list).toHaveLength(0);
+    expect(g.tanks.list.map((t) => [t.team, t.driver, t.hp])).toEqual([["red", undefined, tankRules.hp]]);
+    expect(g.sidecars.list).toHaveLength(0);
     expect(dist(g.players[g.mission!.tally.casualty], goal(g, "pilot"))).toBeLessThan(0.5);
   });
 
@@ -914,7 +933,7 @@ describe("Eye in the Sky", () => {
     expect(g.players[1].loadout).toBe("support");
   });
 
-  it("carries the gunner round with the aeroplane, where nothing hits him but the aeroplane can be shot down", () => {
+  it("carries the gunner round with the aeroplane, where nothing hits him", () => {
     const g = run(spring);
     step(g, 30);
     const p = g.players[0],
@@ -924,9 +943,6 @@ describe("Eye in the Sky", () => {
     expect(p.hp).toBe(100);
     expect(dist(p, before)).toBeGreaterThan(10);
     expect(Math.hypot(p.x - own(g).x, p.z - own(g).z)).toBeLessThan(2.5);
-    g.mission!.tally.plane = 0;
-    step(g, 2);
-    expect(g.mission).toMatchObject({ result: "failed", reason: "Your plane was shot down" });
   });
 
   it("carries him along evenly at 60 Hz, and answers his trigger", () => {
@@ -941,7 +957,8 @@ describe("Eye in the Sky", () => {
     }
     // Pressed on the half step alone, it still fires on the whole one.
     if (!Number.isInteger(g.tick)) step(g, 1);
-    const shots = [...step(g, 1, { fire: true }), ...step(g, 1)].filter((e) => e.type === "fire" && e.actor === 0);
+    const yaw = own(g).yaw + Math.PI,
+      shots = [...step(g, 1, { fire: true, yaw }), ...step(g, 1, { yaw })].filter((e) => e.type === "fire" && e.actor === 0);
     expect(shots.length).toBeGreaterThan(0);
   });
 
@@ -954,24 +971,224 @@ describe("Eye in the Sky", () => {
     expect(g.mission!.tally.bombs).toBe(0);
   });
 
-  it("is won with both airmen carried in, each by a man who has only his pistol to hand", () => {
+  /** The pilot cut out of the wreck and laid down in the church, as if his bearer had walked there. */
+  const bringFirst = (g: Game, who = 1) => {
+    const man = g.players[who];
+    stand(g, "pilot", who);
+    step(g, eyeRules.cutTicks + 4, { interact: true }, () => clear(g));
+    expect(g.mission!.tally.pilot).toBe(who);
+    step(g, 40, {}, () => clear(g));
+    expect(man.equippedSlot).toBe("sidearm");
+    const pilot = g.players[g.mission!.tally.casualty];
+    expect(dist(pilot, man)).toBeLessThan(1);
+    expect(pilot.y - man.y).toBeGreaterThan(1);
+    stand(g, "church", who);
+    Object.assign(g.mission!.tally, { atX: man.x, atZ: man.z });
+    step(g, 2);
+    expect(g.mission!.stage).toBe("captive");
+  };
+
+  it("is won with the pilot carried to the church and the other brought back from his guards", () => {
     const g = run(spring, [0, 1]),
-      man = g.players[1];
-    for (const ticks of [eyeRules.cutTicks, eyeRules.bindTicks]) {
-      expect(g.mission!.result).toBeUndefined();
-      stand(g, "pilot", 1);
-      step(g, ticks + 4, { interact: true }, () => clear(g));
-      expect(g.mission!.tally.pilot).toBe(1);
-      step(g, 40, {}, () => clear(g));
-      expect(man.equippedSlot).toBe("sidearm");
-      expect(dist(g.players[g.mission!.tally.casualty], man)).toBeLessThan(1);
-      expect(g.players[g.mission!.tally.casualty].y - man.y).toBeGreaterThan(1);
-      // Set down at his own line, as if he had walked there.
-      stand(g, "home", 1);
-      Object.assign(g.mission!.tally, { atX: man.x, atZ: man.z });
-      step(g, 3);
+      m = g.mission!;
+    bringFirst(g);
+    const captive = g.players[m.tally.captive];
+    expect(captive.id).not.toBe(m.tally.first);
+    expect(goal(g, "captive")).toMatchObject({ open: true, place: true });
+    // With his guards about him nobody can cut his rope; with them gone, anyone can.
+    step(g, 2, {}, () => clear(g));
+    expect(goal(g, "captive").place).toBeUndefined();
+    stand(g, "captive", 1);
+    step(g, eyeRules.captive.ropeTicks + 4, { interact: true }, () => clear(g));
+    expect(m.tally.freed).toBe(1);
+    // He comes along by himself.
+    Object.assign(g.players[1], { x: captive.x - 9, z: captive.z });
+    const before = dist(captive, g.players[1]);
+    step(g, 60, {}, () => clear(g));
+    expect(dist(captive, g.players[1])).toBeLessThan(before - 4);
+    stand(g, "church", 1);
+    Object.assign(captive, { x: g.players[1].x + 2, y: g.players[1].y, z: g.players[1].z });
+    step(g, 2);
+    expect(m).toMatchObject({ stage: "host", clock: "CAR COMING" });
+    expect(m.result).toBeUndefined();
+  });
+
+  /** Both airmen in the church, however they came there. */
+  const bothIn = (g: Game) => {
+    bringFirst(g);
+    const m = g.mission!;
+    clear(g);
+    m.tally.freed = 1;
+    stand(g, "church", 1);
+    Object.assign(g.players[m.tally.captive], on(spring, church));
+    step(g, 2);
+    expect(m.stage).toBe("host");
+  };
+
+  it("keeps the fog down till both are in, and then sends a hundred men and a tank only the bombs can stop", () => {
+    const g = run(spring, [0, 1]),
+      m = g.mission!,
+      sight = () => fogSight(spring, g.tick, undefined, m.fog);
+    const thick = sight();
+    expect(thick).toBeLessThan(80);
+    bothIn(g);
+    expect(sight()).toBeLessThan(thick + 1);
+    const seen = new Set<string>();
+    let most = 0,
+      hunting = 0;
+    step(g, 45 * 30, {}, () => {
+      const out = enemies(g).filter((p) => p.hp > 0);
+      most = Math.max(most, out.length);
+      hunting = Math.max(hunting, out.filter((p) => m.roles[p.id]?.kind === "hunt").length);
+      for (const p of out) seen.add(`${p.id}`);
+      stand(g, "church", 1);
+      g.players[1].hp = m.tally.plane = 100;
+      m.tally.taking = 0;
+    });
+    expect(sight()).toBe(Infinity);
+    expect(most).toBeGreaterThan(40);
+    // Most of them only walk.
+    expect(hunting).toBeLessThan(16);
+    const walk = enemies(g).filter((p) => p.hp > 0 && m.roles[p.id]?.kind === "host");
+    expect(Math.min(...walk.map((p) => p.x))).toBeLessThan(50);
+    const [tank] = g.tanks.list,
+      at = tank.x;
+    expect(at).toBeLessThan(75);
+    step(g, 60);
+    expect(tank.x).toBeLessThan(at - 1);
+    for (let i = 0; i < 3; i++) bombTanks(g, m, tank);
+    expect(tank.state).toBe("wreck");
+    expect(tanksComing(g, m)).toHaveLength(0);
+  });
+
+  it("loses them when the enemy stands in the church and nobody of ours is near", () => {
+    const g = run(spring, [0, 1]);
+    bothIn(g);
+    step(g, eyeRules.host.takes + 90, {}, () => {
+      if (g.mission!.result) return;
+      Object.assign(g.players[1], { x: -40, z: -40, hp: 100 });
+      const foe = enemies(g).find((p) => p.hp > 0);
+      if (foe) Object.assign(foe, on(spring, church));
+    });
+    expect(g.mission).toMatchObject({ result: "failed", reason: "They took the church and both pilots" });
+  });
+
+  it("drives them home: the car waits for both airmen and whoever is on foot, and is won at the railhead", { timeout: 30_000 }, () => {
+    const g = run(spring, [0, 1]),
+      m = g.mission!;
+    bothIn(g);
+    m.deadline = g.tick + 5 * 30;
+    m.tally.squads = 99;
+    const quiet = () => {
+      clear(g);
+      if (!m.result) g.players[1].hp = m.tally.plane = 100;
+    };
+    step(g, 14 * 30, {}, quiet);
+    expect(m.stage).toBe("car");
+    const car = g.sidecars.list[0];
+    expect(dist(car, stop)).toBeLessThan(5);
+    expect(car.seats.driver).toBe(m.tally.mate);
+    step(g, 20 * 30, {}, quiet);
+    // The airmen are in, and it still stands there for the man on foot.
+    expect(m.tally.loaded).toBeGreaterThan(0);
+    expect([m.stage, dist(car, stop) < 5]).toEqual(["car", true]);
+    const men = [m.tally.first, m.tally.captive].map((id) => g.players[id]);
+    for (const p of men) expect(dist(p, car)).toBeLessThan(2.2);
+    board(g, car, g.players[1], "gunner");
+    for (let i = 0; i < 40 * 30 && !m.result; i++) step(g, 1, {}, quiet);
+    expect(m).toMatchObject({ result: "won", reason: "You brought both pilots home" });
+    expect(dist(car, railhead)).toBeLessThan(eyeRules.car.home + 1);
+    for (const p of men) expect(dist(p, car)).toBeLessThan(2.2);
+    // Once more over their heads.
+    let near = Infinity;
+    for (let i = 0; i < 9 * 30 && g.phase === "playing"; i++) {
+      step(g, 1);
+      near = Math.min(near, dist(own(g), car));
     }
-    expect(g.mission).toMatchObject({ result: "won", reason: "You saved both airmen" });
+    expect(m.eye!.way).toBe("past");
+    expect(near).toBeLessThan(16);
+  });
+
+  it("is lost when the guards reach their trench with him, or a bomb of ours finds him", () => {
+    const g = run(spring, [0, 1], "veteran");
+    bringFirst(g);
+    const from = g.tick;
+    // Nobody near them.
+    step(g, 100 * 30, {}, () => {
+      for (const p of enemies(g)) if (p.hp > 0 && g.mission!.roles[p.id]?.kind !== "guard") g.damage(p, 999, 0, null);
+      if (g.mission!.result) return;
+      Object.assign(g.players[1], { x: -40, z: -40, hp: 100 });
+      g.mission!.tally.plane = 100;
+    });
+    expect(g.mission).toMatchObject({ result: "failed", reason: "They took the pilot into their trench" });
+    expect((g.mission!.took! - from + g.mission!.began) / 30).toBeCloseTo(eyeRules.captive.seconds.veteran, -1);
+    const h = run(spring, [0, 1]);
+    bringFirst(h);
+    const man = h.players[h.mission!.tally.captive];
+    h.grenades.push({
+      id: 9999,
+      actor: 0,
+      team: "blue",
+      x: man.x + 1,
+      y: man.y + 0.3,
+      z: man.z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      bornAt: h.tick,
+      explodeAt: h.tick + 1,
+      kind: "rifle",
+    });
+    step(h, 3);
+    expect(h.mission).toMatchObject({ result: "failed", reason: "Our own bomb killed the pilot" });
+  });
+
+  it("comes in low over our own trench, and the whistle sends them over", () => {
+    const g = run(spring, [0, 1]);
+    g.mission!.tally.whistle = eyeRules.opening.seconds * 30;
+    const out = own(g).x;
+    const early = step(g, 60, { grenade: true, fire: true });
+    expect(early.some((e) => (e.type === "grenadeThrow" && e.actor === 0) || (e.type === "fire" && e.actor === 0))).toBe(false);
+    expect(g.players[0].boundaryWarning ?? null).toBeNull();
+    let near = Infinity;
+    const rest = step(g, eyeRules.opening.seconds * 30, {}, () => {
+      near = Math.min(near, Math.hypot(own(g).x + 40, own(g).z + 13));
+    });
+    expect(out).toBeLessThan(-150);
+    expect(near).toBeLessThan(12);
+    expect(rest.some((e) => e.type === "mission" && e.phase === "eye" && e.news === "whistle")).toBe(true);
+    expect(g.mission!.stage).toBe("wreck");
+  });
+
+  it("lets a player alone go down to the ground and back up to the gun", () => {
+    const g = run(spring),
+      m = g.mission!;
+    step(g, 40);
+    const man = g.players[m.partner!],
+      stood = { x: man.x, z: man.z };
+    man.hp = 70;
+    step(g, 1, { equip: "sidearm" });
+    step(g, 2);
+    const p = g.players[0];
+    expect([!!p.aloft, !!man.aloft, Math.round(p.hp / 10)]).toEqual([false, true, 7]);
+    expect(dist(p, stood)).toBeLessThan(2);
+    expect(p.loadout).not.toBe("support");
+    step(g, 60);
+    expect(dist(man, own(g))).toBeLessThan(3);
+    // On foot 1 is his rifle first.
+    step(g, 40, { equip: "sidearm" });
+    expect(p.equippedSlot).toBe("sidearm");
+    step(g, 1, { equip: "primary" });
+    step(g, 40);
+    expect(p.aloft).toBeFalsy();
+    step(g, 1, { equip: "primary" });
+    step(g, 2);
+    expect([!!p.aloft, !!man.aloft]).toEqual([true, false]);
+    // With a friend along there is nobody to change with.
+    const pair = run(spring, [0, 1]);
+    step(pair, 40);
+    step(pair, 3, { equip: "sidearm" });
+    expect(!!pair.players[0].aloft).toBe(true);
   });
 
   it("leaves the pilot where his bearer is lost, to be taken up again", () => {
@@ -989,19 +1206,97 @@ describe("Eye in the Sky", () => {
     expect(dist(lies, fell)).toBeLessThan(1);
   });
 
-  it("meets a German scout on Veteran, who can be shot down", () => {
-    const g = run(spring, [0], "veteran");
-    g.mission!.tally.scoutAt = 10;
-    expect(step(g, 200, {}, () => clear(g)).some((e) => e.type === "mission" && e.phase === "scout")).toBe(true);
-    g.mission!.tally.scoutHp = 0;
-    step(g, 200, {}, () => clear(g));
-    expect(g.mission!.planes!.some((q) => q.side === "theirs")).toBe(false);
+  it("shows the men on foot whoever the gunner looks at, for a while after", () => {
+    const g = run(spring, [0, 1]),
+      m = g.mission!;
+    step(g, 60);
+    const foe = enemies(g).find((p) => p.hp > 0)!,
+      look = () => {
+        const p = g.players[0];
+        const d = dist(p, foe);
+        return { yaw: Math.atan2(foe.x - p.x, p.z - foe.z), pitch: Math.atan2(foe.y + 1.2 - (p.y + 1.65), d) };
+      };
+    let told = 0;
+    for (let i = 0; i < 400 && !seenFromAbove(m, foe.id, g.tick); i++)
+      told += step(g, 1, look()).filter((e) => e.type === "mission" && e.phase === "marked").length;
+    expect(seenFromAbove(m, foe.id, g.tick)).toBe(true);
+    expect(told).toBeGreaterThan(0);
+    // Away over his shoulder: the mark fades by itself.
+    m.eye!.seen = m.eye!.seen.map(([id]) => [id, g.tick]);
+    step(g, 4, { yaw: look().yaw + Math.PI, pitch: 0.5 });
+    expect(seenFromAbove(m, foe.id, g.tick)).toBe(false);
+  });
+
+  it("goes where the gunner sends her, low along his line and up out of the fire, and always clear of the roofs", () => {
+    const g = run(spring),
+      e = g.mission!.eye!;
+    step(g, 30);
+    const press = (at: { x: number; z: number }, command: (yaw: number) => Partial<Command>) => {
+      const p = g.players[0],
+        yaw = Math.atan2(at.x - p.x, p.z - at.z),
+        pitch = Math.atan2(groundHeight(at.x, at.z, spring) - (p.y + 1.65), dist(p, at));
+      step(g, 1, { yaw, pitch, ...command(yaw) });
+    };
+    const church = { x: 0, z: -19 };
+    press(church, () => ({ interact: true }));
+    expect(dist(e.at, church)).toBeLessThan(4);
+    step(g, 40 * 30);
+    expect(Math.abs(dist(own(g), e.at) - eyeRules.round.radius)).toBeLessThan(6);
+    let low = Infinity,
+      clear = Infinity;
+    press(church, (yaw) => ({ x: Math.sin(yaw), z: -Math.cos(yaw) }));
+    expect(e.way).toBe("pass");
+    step(g, 12 * 30, {}, () => {
+      const p = own(g),
+        up = p.y - groundHeight(p.x, p.z, spring);
+      low = Math.min(low, up);
+      clear = Math.min(clear, 1 - g.collision.ray({ x: p.x - p.vx * 3, y: p.y, z: p.z - p.vz * 3 }, { x: p.x, y: p.y - 2, z: p.z }));
+    });
+    expect(low).toBeLessThan(24);
+    expect(clear).toBeCloseTo(0);
+    expect(e.way).toBe("round");
+    press(church, (yaw) => ({ x: -Math.sin(yaw), z: Math.cos(yaw) }));
+    step(g, 10 * 30);
+    expect(own(g).y - groundHeight(own(g).x, own(g).z, spring)).toBeGreaterThan(45);
+  });
+
+  it("is driven off alight, comes back once the fire is out, sooner by the gunner's hands, and is lost the next time", () => {
+    const seconds = (command: Partial<Command>) => {
+      const g = run(spring);
+      step(g, 30);
+      g.mission!.tally.plane = 0;
+      step(g, 2);
+      expect(g.mission!.eye!.way).toBe("away");
+      expect(g.mission!.result).toBeUndefined();
+      const from = g.tick;
+      while (g.mission!.eye!.way === "away") step(g, 1, command, () => clear(g));
+      g.mission!.tally.plane = 0;
+      const back = (g.tick - from) / 30;
+      g.mission!.eye!.lost = eyeRules.drivenOff.regular;
+      step(g, 2);
+      expect(g.mission).toMatchObject({ result: "failed", reason: "Your plane was shot down" });
+      return back;
+    };
+    expect(seconds({})).toBeCloseTo(eyeRules.away.burns, 0);
+    expect(seconds({ interact: true })).toBeLessThan(eyeRules.away.beats);
+  });
+
+  it("lands a bomb where the ring showed it", () => {
+    const g = run(spring);
+    step(g, 60);
+    const p = g.players[0],
+      look = { yaw: own(g).yaw + 1.2, pitch: -0.7 },
+      { at } = bombFrom(spring, own(g), look.yaw, look.pitch);
+    g.players.forEach((q) => q !== p && (q.away = true));
+    const burst = step(g, 200, { ...look, grenade: true }).find((e) => e.type === "grenadeExplosion");
+    if (burst?.type !== "grenadeExplosion") throw Error("No bomb");
+    expect(dist(burst.at, at)).toBeLessThan(5);
   });
 
   it("can be won by a scripted gunner and the man he covers", { timeout: 60_000 }, () => {
     const g = run(spring, [0], "recruit", false),
       gunner = missionObserver();
-    while (g.phase === "playing" && !g.mission!.result && g.tick < 12000) g.stepPlayers(new Map([[0, gunner(g, g.players[0])]]));
+    while (g.phase === "playing" && !g.mission!.result && g.tick < 14000) g.stepPlayers(new Map([[0, gunner(g, g.players[0])]]));
     expect(g.mission!.result).toBe("won");
     expect(g.players[0].kills).toBeGreaterThan(0);
   });

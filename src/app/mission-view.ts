@@ -72,47 +72,20 @@ export function missionStrip(g: Game) {
   const saved = !m.result && m.stepAt !== undefined && g.tick - m.stepAt < 6 * 30 ? `<b class="mission-watch">PROGRESS SAVED</b>` : "";
   const leaks = m.tally.leaks ? `<b class="mission-leaks">${m.tally.leaks} ${m.tally.leaks === 1 ? "LEAK" : "LEAKS"}</b>` : "";
   const plane =
-    m.tally.plane !== undefined && !m.result
-      ? `<b class="mission-watch${m.tally.plane < 30 ? " sure" : m.tally.plane < 60 ? " wary" : ""}">PLANE ${Math.max(1, Math.round(m.tally.plane))}%</b>`
-      : "";
+    m.eye?.way === "away" && !m.result
+      ? `<b class="mission-clock urgent">PLANE ON FIRE</b>`
+      : m.tally.plane !== undefined && !m.result
+        ? `<b class="mission-watch${m.tally.plane < 30 ? " sure" : m.tally.plane < 60 ? " wary" : ""}">PLANE ${Math.max(1, Math.round(m.tally.plane))}%</b>`
+        : "";
+  const n = m.tally.bombs,
+    bombs =
+      m.eye && g.localPlayer.aloft && !m.result
+        ? `<b class="mission-watch${n ? "" : " wary"}">${n || "NO"} ${n === 1 ? "BOMB" : "BOMBS"}</b>`
+        : "";
   // On the ride out there is no job yet, only the ground still to cover.
   const far = m.ride && m.stage === "ride" && !m.result ? toTrench(g, g.localPlayer) : 0,
     trench = far ? `<b class="mission-watch">${far} M TO THE TRENCH</b>` : "";
-  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${trench}${jobs}${racing}${chip}${saved}${leaks}${watch}${plane}</div></div>`;
-}
-
-// What the man in the aeroplane has to tell apart from up there: his own men, whoever is closing
-// on them, and the machine guns that are shooting at him.
-const airReach = 30;
-function airMarks(
-  g: Game,
-  p: Soldier,
-  project: (v: { x: number; y: number; z: number }) => { x: number; y: number; z: number },
-  width: number,
-  height: number,
-) {
-  const m = g.mission!,
-    men = players(g).filter((q) => q !== p && !q.aloft && q.hp > 0);
-  const near = (q: Soldier) => Math.min(...men.map((o) => dist(o, q)));
-  const edge: Inset = { top: 200, right: 40, bottom: 150, left: 40 };
-  const pin = (q: Soldier, kind: string, text: string) => {
-    const v = project({ x: q.x, y: q.y + 2.1, z: q.z });
-    if (offScreen(v, width, height, edge)) return "";
-    return `<div class="air-mark ${kind}" style="left:${v.x.toFixed(0)}px;top:${v.y.toFixed(0)}px">${text ? `<b>${text}</b>` : ""}<i></i></div>`;
-  };
-  return [
-    ...g.players
-      .filter((q) => q.team !== p.team && q.hp > 0)
-      .map((q) => (m.roles[q.id]?.kind === "flak" ? pin(q, "enemy", "GUN") : near(q) < airReach ? pin(q, "enemy", "") : "")),
-    ...men.map((q) => {
-      const v = project({ x: q.x, y: q.y + 2.1, z: q.z }),
-        text = `${escape(q.id === m.partner ? "YOUR MAN" : shownName(g, q))}${q.downed ? " · DOWN" : m.tally.pilot === q.id ? " · CARRYING" : ""}`;
-      if (!offScreen(v, width, height, edge)) return pin(q, "own", text);
-      // Out of view he is pointed to from the edge, so the gun can come back round to him.
-      const at = edgePoint(bearingTo(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, q), width, height, edge);
-      return `<div class="air-mark own away" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px"><b>${text}</b></div>`;
-    }),
-  ];
+  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${trench}${jobs}${racing}${chip}${saved}${leaks}${watch}${plane}${bombs}</div></div>`;
 }
 
 const inset: Inset = { top: 200, right: 280, bottom: 200, left: 70 };
@@ -130,7 +103,8 @@ export function missionLabels(
   if (m.result || p.chute !== undefined) return [];
   if (m.air) return [];
   if (m.stage === "ride") return [];
-  if (p.aloft) return airMarks(g, p, project, width, height);
+  // What a gunner overhead is shown is drawn every frame (src/app/eye-hud.ts).
+  if (p.aloft) return [];
   // A sentry growing doubtful has it over his head, fuller as he grows surer.
   const doubts = (m.wary ?? []).map(([id, doubt]) => {
     const man = g.players[id],
@@ -161,8 +135,8 @@ export function missionLabels(
     const level = up > 2 ? " ▲" : up < -2 ? " ▼" : "";
     return `<div class="objective active mission${ticking ? " contested" : ""}${edge ? " edge" : ""}" aria-label="${escape(q.label)}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${q.pull ? "THEY ARE AT IT" : verb}</b><span class="pin">${ticking ? left(g, q.until!) : n}</span><small>${escape(q.label)} · ${Math.round(dist(p, q))}m${level}</small></div>`;
   };
-  // One charge ticking takes all their attention; the rest wait.
-  const ticking = m.goals.some((q) => q.until !== undefined);
+  // One that has to be guarded takes all their attention; the rest wait.
+  const ticking = m.goals.some((q) => q.until !== undefined && !q.wait);
   const marks = m.goals
     .map((q, i) => ({ q, n: i + 1 }))
     .filter(({ q }) => (q.open && !q.done && !ticking) || q.until !== undefined)
@@ -180,17 +154,16 @@ function skipRide(g: Game, p: Soldier, key: string) {
 }
 
 /** What Interact would do here, or is doing. */
-export function missionPrompt(g: Game, p: Soldier, key: string, bombKey = "G", jumpKey = "SPACE"): string {
+export function missionPrompt(g: Game, p: Soldier, key: string, jumpKey = "SPACE"): string {
   const m = g.mission!;
   const own = missionScript(m.id).view?.prompt?.(g, p, { interact: key, jump: jumpKey });
   if (own !== undefined) return own + skipRide(g, p, key);
   if (m.result) return "";
   // In a two-seater the crew has its own marks (src/flight/hud.ts).
   if (m.air) return "";
-  if (p.aloft)
-    return m.tally.bombs > 0
-      ? `<small><b>${bombKey} · DROP A BOMB</b> · ${m.tally.bombs} LEFT</small>`
-      : "<small>NO BOMBS LEFT · USE THE GUN</small>";
+  if (p.aloft && m.eye?.way === "away") return `<small><b>HOLD ${key} · PUT OUT THE FIRE</b></small>${bar(1 - m.eye.fire)}`;
+  // The rest of what he can do stands at the foot of the screen, clear of his sights.
+  if (p.aloft) return "";
   if (p.hp <= 0)
     return `<h2>YOU'RE OUT</h2><p>${m.goals.some((q) => q.open && !q.done && q.id !== "jump") ? "You come back when the next job is done" : "Your friends can still win"}</p>`;
   if (p.downed && canStandAgain(g, p)) {
@@ -255,9 +228,23 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       text: g.mission?.goals.some((q) => q.id === "plans" && q.done) ? "THEY KNOW · RUN HOME" : "ALARM! THEY KNOW YOU'RE HERE",
       good: false,
     };
-  if (e.phase === "scout") return { text: "ENEMY PLANE COMING · SHOOT IT DOWN", good: false };
+  if (e.phase === "eye") {
+    const up = !!g.localPlayer.aloft;
+    if (e.news === "fire") return { text: up ? "WE ARE ON FIRE · PUT IT OUT" : "YOUR PLANE IS ON FIRE · YOU ARE ALONE", good: false };
+    if (e.news === "back") return { text: up ? "FIRE OUT · GOING BACK" : "YOUR PLANE IS COMING BACK", good: true };
+    if (e.news === "whistle") return { text: up ? "WHISTLE · COVER THEM" : "WHISTLE · GO", good: true };
+    if (e.news === "patrol") return { text: "PATROL COMING", good: false };
+    if (e.news === "tank") return { text: up ? "TANK · BOMB IT" : "TANK COMING · THE PLANE CAN BOMB IT", good: false };
+    if (e.news === "tankDown") return { text: "TANK DESTROYED", good: true };
+    if (e.news === "loaded") return { text: "BOTH PILOTS ARE IN THE CAR", good: true };
+    if (!up) return undefined;
+    return { text: { circle: "CIRCLING THERE", pass: "GOING IN LOW", high: "CLIMBING · THEY HIT YOU LESS" }[e.news], good: true };
+  }
   if (e.phase === "downedScout") return { text: "ENEMY PLANE SHOT DOWN", good: true };
-  if (e.phase === "stage" && e.stage === "again") return { text: "ONE SAVED · GO BACK FOR THE OTHER", good: true };
+  if (e.phase === "stage" && e.stage === "captive") return { text: "ONE SAVED · THEY HAVE THE OTHER", good: true };
+  if (e.phase === "stage" && e.stage === "host") return { text: "THE FOG LIFTS · HOLD THE CHURCH", good: false };
+  if (e.phase === "stage" && e.stage === "car") return { text: "CAR COMING · GET IN", good: true };
+  if (e.phase === "stage" && e.stage === "home") return { text: "GO · DRIVE TO THE RAILHEAD", good: true };
   if (e.phase === "caught") return { text: "ENGINE CAR GONE", good: true };
   if (e.phase === "ride" || e.phase === "horse") return rideNotice(g, e);
   if (e.phase === "lost" && g.mission?.ride) return { text: `WELL BLOWN UP · ${e.label.toUpperCase()}`, good: false };

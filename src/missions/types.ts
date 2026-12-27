@@ -39,6 +39,8 @@ export interface MissionPlan {
   start: Post[];
   /** The longest it can run, in seconds. */
   seconds: number;
+  /** One of the players rides over it at the gun of a two-seater (src/missions/eye/plane.ts). */
+  gunship?: true;
   /** The battlefield's own linen can be burnt off it (src/render/airship-burning.ts). */
   burns?: true;
   /** Seconds its last scene plays after a win, where it is not the usual few. */
@@ -121,6 +123,29 @@ export interface AirState {
   falling: (V3 & { id: number; vx: number; vy: number; vz: number })[];
   /** Who has asked to change seats, and when. */
   swap?: { by: number; at: number };
+}
+/** What Eye in the Sky (src/missions/eye/plane.ts) keeps of the two-seater and its gunner. */
+export interface EyeState {
+  /** The middle of her round, and until when it stays where the gunner sent it; without that it follows the men on foot. */
+  at: { x: number; z: number };
+  until?: number;
+  /** On her way in, going round, along the gunner's line low down, up out of the ground fire, or driven off alight; and since when. */
+  way: "in" | "round" | "pass" | "high" | "away" | "past";
+  since: number;
+  /** How far along her way in she is. */
+  leg?: number;
+  line?: { x: number; z: number; yaw: number };
+  /** The highest thing on her way. */
+  floor?: number;
+  /** Enemies the gunner has shown to the men on foot, and until when; and how many in all. */
+  seen: [id: number, until: number][];
+  marked: number;
+  /** The gunner's keys that are down, and when he may ask for something again. */
+  held: number;
+  orderAt: number;
+  /** How often she has been driven off, and what is left of the fire, 1 to 0. */
+  lost: number;
+  fire: number;
 }
 /** A horse nobody is on: waiting for his rider, coming up to one, or running off. */
 export interface LooseHorse extends V3 {
@@ -221,6 +246,10 @@ export interface MissionState {
   planes?: Plane[];
   /** The machine the players fly themselves, and what they fly at. */
   air?: AirState;
+  /** Morning fog that waits for the mission before it lifts (src/morning-fog.ts). */
+  fog?: { since?: number; over: number };
+  /** The two-seater overhead, and what its gunner sees. */
+  eye?: EyeState;
   /** The lines of horse, and the players' own. */
   ride?: RidersState;
   /** What this go at it draws its differences from (src/missions/variety.ts). */
@@ -295,6 +324,10 @@ export type CrewRole =
   // Making for the way off her, with no fight left in him.
   | { kind: "flee" }
   | { kind: "flak" }
+  // Beside a prisoner, in this place of his escort (src/missions/eye/captive.ts).
+  | { kind: "guard"; place: number }
+  // One of the big attack, in this place of a squad on this lane (src/missions/eye/host.ts).
+  | { kind: "host"; lane: number; place: number }
   // To the gong, to wake everyone; and the tick he began to beat it.
   | { kind: "gong"; goal: V3; rings?: number; since: number }
   | { kind: "pull"; goal: V3 }
@@ -305,7 +338,14 @@ export type MissionEvent =
   | { type: "mission"; phase: "caught" | "lost"; goal: string; label: string }
   | { type: "mission"; phase: "stage"; stage: string }
   | { type: "mission"; phase: "beat"; beat: string }
-  | { type: "mission"; phase: "scout" | "downedScout" }
+  | { type: "mission"; phase: "downedScout" }
+  // The gunner overhead has shown the others an enemy; and what his aeroplane is doing now.
+  | { type: "mission"; phase: "marked"; actor: number }
+  | {
+      type: "mission";
+      phase: "eye";
+      news: "circle" | "pass" | "high" | "fire" | "back" | "whistle" | "patrol" | "tank" | "tankDown" | "loaded";
+    }
   | {
       type: "mission";
       phase: "burst";
