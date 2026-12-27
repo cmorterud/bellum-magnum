@@ -2,6 +2,7 @@
 // OfflineAudioContext, for listening clips (tools/weapon-audio-clips.mjs).
 // The same scenes run against an older checkout for before/after: anything
 // the old mixer never voiced is left out there, as it was in the game.
+import { playHit } from "../../src/hit-sound";
 import type { VoiceCall } from "../../src/voice-bank";
 import { BattleAudio } from "../../src/battle-audio";
 import type { SoundCue } from "../../src/battlefield";
@@ -103,6 +104,17 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
       cue(8.6, { kind: "clip", at: ear, volume: 0.17, local: true, weaponId: "Tankgewehr M1918", action: "cartridge" });
       own(9.6, "Tankgewehr M1918", "serviceRifle", false);
       return { seconds: 13, space: "open", weapons: ["Webley Mk VI", "P08 Luger", "Mauser C96", "Ruby", "Tankgewehr M1918"], steps };
+    }
+    case "hits": {
+      // Your own rounds striking home: a body, a head, a man put down, a man killed, twice each.
+      (["hit", "head", "down", "kill"] as const).forEach((grade, i) => {
+        for (const k of [0, 1]) {
+          const t = 0.3 + i * 3 + k * 1.3;
+          own(t, "SMLE Mk III");
+          steps.push({ t: t + 0.18, run: (audio) => playHit(audio, grade) });
+        }
+      });
+      return { seconds: 12.5, space: "open", weapons: ["SMLE Mk III"], steps };
     }
     case "handling": {
       // Everything the hands do: the trench gun fired, pumped and loaded shell
