@@ -4,6 +4,7 @@
 import type { Box } from "./map";
 import type { ArchitectureMesh, ArchitectureSurface } from "./architecture-geometry";
 import { scatterHash } from "./ground-scatter";
+import { brickSpill, brokenCrown, brokenEnds, wallWeather, type BrokenWall } from "./broken-masonry";
 
 type V = [number, number, number];
 /** Metres one architectural tile covers. */
@@ -118,7 +119,7 @@ export interface WallStyle {
 }
 
 /** A free-standing wall or pier, centred on x and z with its foot at y 0. */
-export function wallMeshes(b: Pick<Box, "w" | "d" | "id">, h: number, style: WallStyle): ArchitectureMesh[] {
+export function wallMeshes(b: Pick<Box, "w" | "d" | "id"> & Partial<Box>, h: number, style: WallStyle): ArchitectureMesh[] {
   const wall = new Sheet(style.surface),
     seed = [...(b.id ?? "")].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 7),
     alongX = b.w >= b.d,
@@ -152,24 +153,40 @@ export function wallMeshes(b: Pick<Box, "w" | "d" | "id">, h: number, style: Wal
     lay(wall, -length / 2, length / 2, 0, h, thick / 2, style.tint, 1, !style.raised);
     if (style.raised) wall.under(-b.w / 2, b.w / 2, 0, -b.d / 2, b.d / 2, style.tint);
   } else {
-    // Courses knocked off unevenly, a brick's height at a time.
-    const steps = Math.max(2, Math.round(length / 0.38)),
-      course = 0.08;
-    let drop = Math.floor(scatterHash(seed, 1, 3, 0) * 3);
-    for (let i = 0; i < steps; i++) {
-      drop = Math.max(0, Math.min(5, drop + Math.round((scatterHash(seed, i, 4, 0) - 0.5) * 4)));
-      const top = Math.max(h * 0.6, h - drop * course);
+    // Whole up to where it broke, and above that brick by brick
+    // (src/broken-masonry.ts), with what fell lying along both sides.
+    const x = b.x ?? (seed % 97) * 1.7,
+      z = b.z ?? (seed % 89) * 2.3,
+      sound = Math.max(h * 0.66, h - 0.4),
+      bays = Math.max(1, Math.round(length / 1.2));
+    for (let i = 0; i < bays; i++)
       lay(
         wall,
-        -length / 2 + (i * length) / steps,
-        -length / 2 + ((i + 1) * length) / steps,
+        -length / 2 + (i * length) / bays,
+        -length / 2 + ((i + 1) * length) / bays,
         0,
-        top,
+        sound,
         thick / 2,
         style.tint,
-        0.95 + scatterHash(seed, i, 5, 0) * 0.1,
+        wallWeather((alongX ? x : z) + ((i + 0.5) / bays - 0.5) * length, 2, 0) + 0.04,
         true,
       );
+    const start = wall.mesh.positions.length / 3,
+      broken: BrokenWall = {
+        b: { ...b, x, z, h: sound, baseY: 0, kind: "masonry" },
+        mesh: () => wall.mesh,
+        tint: style.tint,
+        surface: style.surface,
+        ends: { low: 0, high: 0 },
+      };
+    brokenCrown(broken);
+    if (thick < 0.9) brokenEnds(broken, 0.75);
+    if (h > 0.8) for (const side of [-1, 1] as const) brickSpill(broken, side);
+    // These meshes stand on their foot, in linear colour.
+    const m = wall.mesh;
+    for (let k = start; k < m.positions.length / 3; k++) {
+      m.positions[k * 3 + 1] += sound / 2;
+      for (let c = 0; c < 3; c++) m.colors[k * 4 + c] **= 2.2;
     }
   }
   return out;

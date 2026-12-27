@@ -2,7 +2,9 @@ import type { Box } from "./map";
 import type { SurfaceKind } from "./battlefield-look";
 import type { ArchitecturalTexture } from "./architecture-surfaces";
 import { holeChord } from "./wall-hole-shape";
+import { dressWall, signHeight } from "./town-fronts";
 import { cityFeature, cityPalettes, cityPieces } from "./city-dressing";
+import { brickSpill, brokenCrown, brokenEnds, flakeOutline, shrapnelPocks, wallWeather, type WallEnds } from "./broken-masonry";
 
 export type ArchitectureSurface = Exclude<SurfaceKind, "mud" | "bark"> | ArchitecturalTexture;
 type Point = [number, number, number];
@@ -14,7 +16,8 @@ export type ArchitecturePiece = {
   surface: ArchitectureSurface;
   rotation?: number;
   chipped?: boolean;
-  shape?: "bell" | "cylinder" | "cone";
+  // "flake": plaster come away in a ragged piece, lying flat on its wall.
+  shape?: "bell" | "cylinder" | "cone" | "flake";
   topSlope?: number;
 };
 export type ArchitectureMesh = {
@@ -94,46 +97,6 @@ const wallpapers = [
   ["#c4b48c", "#a38f63"],
   ["#b59b8d", "#957b70"],
 ];
-const letters: Record<string, string[]> = {
-  "0": ["111", "101", "101", "101", "111"],
-  "1": ["010", "110", "010", "010", "111"],
-  "2": ["110", "001", "010", "100", "111"],
-  "3": ["110", "001", "110", "001", "110"],
-  "4": ["101", "101", "111", "001", "001"],
-  "5": ["111", "100", "110", "001", "110"],
-  "6": ["011", "100", "111", "101", "111"],
-  "7": ["111", "001", "010", "010", "010"],
-  "8": ["111", "101", "111", "101", "111"],
-  "9": ["111", "101", "111", "001", "110"],
-  ".": ["000", "000", "000", "000", "010"],
-  "&": ["010", "101", "010", "101", "011"],
-  H: ["101", "101", "111", "101", "101"],
-  J: ["001", "001", "001", "101", "010"],
-  K: ["101", "101", "110", "101", "101"],
-  P: ["110", "101", "110", "100", "100"],
-  Q: ["010", "101", "101", "111", "011"],
-  V: ["101", "101", "101", "101", "010"],
-  W: ["101", "101", "111", "111", "101"],
-  X: ["101", "101", "010", "101", "101"],
-  Y: ["101", "101", "010", "010", "010"],
-  Z: ["111", "001", "010", "100", "111"],
-  A: ["010", "101", "111", "101", "101"],
-  B: ["110", "101", "110", "101", "110"],
-  C: ["011", "100", "100", "100", "011"],
-  D: ["110", "101", "101", "101", "110"],
-  E: ["111", "100", "110", "100", "111"],
-  F: ["111", "100", "110", "100", "100"],
-  G: ["011", "100", "101", "101", "011"],
-  I: ["111", "010", "010", "010", "111"],
-  L: ["100", "100", "100", "100", "111"],
-  M: ["101", "111", "111", "101", "101"],
-  N: ["101", "111", "111", "111", "101"],
-  O: ["010", "101", "101", "101", "010"],
-  R: ["110", "101", "110", "101", "101"],
-  S: ["011", "100", "010", "001", "110"],
-  T: ["111", "010", "010", "010", "010"],
-  U: ["101", "101", "101", "101", "111"],
-};
 
 // These pieces merge by material into a handful of meshes per structural
 // object. They add no colliders, per-frame work or independently alive debris.
@@ -575,29 +538,22 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
         continue;
       }
       if (a.wallRow === 0) {
-        if (outside) face("weathered stone plinth", 0, 0.16, side, length, 0.32, 0.025, p.trim, "stone");
+        if (outside) face("weathered stone plinth", 0, 0.16, side, length, 0.32, 0.025, p.trim, a.level ? "plaster" : "stone");
         else face("interior skirting", 0, 0.065, side, length, 0.13, 0.025, p.wood);
       }
       if (a.opening === "window") {
         if (h <= 1.01) {
-          face("projecting stone sill", 0, h - 0.055, side, length + 0.08, 0.11, 0.09, p.trim, "stone");
+          face("projecting stone sill", 0, h - 0.055, side, length + 0.08, 0.11, 0.09, p.trim, "plaster");
           for (const edge of [-1, 1]) face("painted window jamb", edge * (length / 2 - 0.055), h + 0.625, side, 0.09, 1.25, 0.055, p.wood);
-          if (outside && ["farm", "cottage", "school", "inn"].includes(a.building))
-            for (const edge of [-1, 1]) {
-              const u = edge * (length / 2 + 0.2);
-              face("open timber shutter", u, h + 0.62, side, 0.34, 1.18, 0.07, p.wood);
-              for (const y of [0.15, 0.35, 0.55, 0.75, 0.95]) face("shutter louvre", u, h + y, side, 0.31, 0.035, 0.085, "#929278");
-              for (const y of [0.25, 0.95]) face("shutter iron hinge", u, h + y, side, 0.3, 0.035, 0.095, "#434a40", "iron");
-            }
         } else {
-          face("window head moulding", 0, 0.065, side, span + 0.06, 0.13, 0.055, p.trim, "stone");
+          face("window head moulding", 0, 0.065, side, span + 0.06, 0.13, 0.055, p.trim, "plaster");
           if (outside && ["manor", "hall"].includes(a.building))
-            face("window keystone", 0, 0.14, side, 0.2, 0.28, 0.075, "#c9bda2", "stone");
+            face("window keystone", 0, 0.14, side, 0.2, 0.28, 0.075, "#c9bda2", "plaster");
         }
       }
       if (a.opening === "door") {
-        face("entrance lintel", 0, 0.09, side, span + 0.08, 0.18, 0.085, p.trim, "stone");
-        for (const edge of [-1, 1]) face("entrance surround", edge * (span / 2 - 0.04), -1.03, side, 0.13, 2.2, 0.06, p.trim, "stone");
+        face("entrance lintel", 0, 0.09, side, span + 0.08, 0.18, 0.085, p.trim, "plaster");
+        for (const edge of [-1, 1]) face("entrance surround", edge * (span / 2 - 0.04), -1.03, side, 0.13, 2.2, 0.06, p.trim, "plaster");
       }
       if (a.corner && outside) {
         if (a.building === "inn" || a.building === "stable")
@@ -606,66 +562,7 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
           for (let y = 0.16; y < h; y += 0.34)
             face("dressed corner stone", a.corner * (length / 2 - 0.15), y, side, 0.3, 0.29, 0.04, p.trim, "stone");
       }
-      if (a.facade?.arched) {
-        // The tall windows of a church or a hall, seen from both sides.
-        const bay = length / a.facade.bays,
-          wide = Math.min(1.5, bay * 0.42),
-          tall = h * 0.5,
-          foot = h * 0.22;
-        for (let i = 0; i < a.facade.bays; i++) {
-          const u = -length / 2 + (i + 0.5) * bay,
-            glass = outside ? "#2b3335" : "#c9cdbd";
-          for (const [grow, y, high] of [
-            [1, 0, tall],
-            [0.76, tall, wide * 0.32],
-            [0.4, tall + wide * 0.32, wide * 0.22],
-          ]) {
-            face("stone window surround", u, foot + y + high / 2, side, wide * grow + 0.36, high + 0.26, 0.05, p.trim, "stone");
-            face("tall window glass", u, foot + y + high / 2, side, wide * grow, high + 0.02, 0.075, glass, "iron");
-          }
-          face("window mullion", u, foot + tall / 2, side, 0.09, tall, 0.1, p.trim, "stone");
-          for (const t of [0.33, 0.66]) face("window transom", u, foot + tall * t, side, wide, 0.07, 0.1, p.trim, "stone");
-        }
-      } else if (a.facade && outside) {
-        // Sash windows in brick reveals, stone sills, a brick arch over each,
-        // and the street door with its fanlight; the back has plainer ones.
-        const f = a.facade,
-          story = h / f.stories,
-          bay = length / f.bays;
-        for (let s = 0; s < f.stories; s++)
-          for (let i = 0; i < f.bays; i++) {
-            const u = -length / 2 + (i + 0.5) * bay,
-              door = s === 0 && f.door === i,
-              wide = f.back ? 0.9 : 1.1,
-              tall = door ? 2.35 : f.back ? 1.2 : 1.55;
-            const y = s * story + (door ? 0 : story * 0.36),
-              cy = y + tall / 2;
-            face(
-              door ? "panelled street door" : "dark window glass",
-              u,
-              cy,
-              side,
-              wide,
-              tall,
-              0.012,
-              door ? p.wood : "#262c2d",
-              door ? "wood" : "iron",
-            );
-            if (!door) face("window glazing bar", u, cy, side, 0.05, tall, 0.02, "#d8d4c4", "stone");
-            if (!door) face("window glazing bar", u, cy + tall * 0.12, side, wide, 0.05, 0.02, "#d8d4c4", "stone");
-            for (const edge of [-1, 1])
-              face("brick window reveal", u + edge * (wide / 2 + 0.06), cy, side, 0.12, tall, 0.05, p.wall, "brick");
-            face("segmental brick arch", u, y + tall + 0.12, side, wide + 0.32, 0.24, 0.06, p.wall, "brick");
-            if (door) face("door fanlight", u, y + tall + 0.02, side, wide * 0.9, 0.22, 0.02, "#2c3332", "iron");
-            else face("stone window sill", u, y - 0.05, side, wide + 0.18, 0.1, 0.09, p.trim, "stone");
-          }
-        if (!f.back) {
-          face("first-floor string course", 0, story, side, length, 0.09, 0.05, p.trim, "stone");
-          face("brick eaves cornice", 0, h - 0.1, side, length, 0.2, 0.08, p.wall, "brick");
-          face("blue stone plinth", 0, 0.3, side, length, 0.6, 0.035, "#5d6466", "stone");
-        }
-      }
-      if (a.wallRow === 2 && outside)
+      if (a.wallRow === 2 && outside && !a.brokenTop)
         face(
           "story cornice",
           0,
@@ -675,69 +572,25 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
           0.11,
           0.07,
           a.building === "inn" ? p.wood : p.trim,
-          a.building === "inn" ? "wood" : "stone",
+          a.building === "inn" ? "wood" : "plaster",
         );
       if (outside && a.wallRow === 0 && seed % 2 === 0)
         face("worn limewash edge", length * 0.22, 0.37, side, length * 0.26, 0.15, 0.006, "#a69e84", "limewash", true);
       if (a.ruin && !planks && a.exterior !== side) ruinWall(side, length);
-      if (stage)
+      if (stage && !planks)
         for (let i = 0; i < 2; i++) {
           const length = alongX ? w : d,
-            sy = Math.min(h * 0.65, 0.55),
-            u = (((seed + i) % 3) - 1) * length * 0.22;
-          face(
-            "chipped plaster exposes brick",
-            u,
-            h * (0.24 + i * 0.4 + ((seed * 5 + i * 3) % 4) * 0.05),
-            side,
-            Math.min(length * 0.34, 0.62) * (i ? 0.7 : 1),
-            sy * (i ? 0.55 : 0.8),
-            0.018,
-            "#a88a7a",
-            "brick",
-            true,
-          );
+            sy = Math.min(h * 0.8, 0.95) * (i ? 0.55 : 0.9),
+            su = Math.min(length * 0.6, 1.15) * (i ? 0.6 : 1),
+            u = (((seed + i * 2 + (side > 0 ? 1 : 0)) % 3) - 1) * (length - su) * 0.36,
+            y = Math.max(sy / 2, Math.min(h - sy / 2, h * (0.24 + i * 0.4 + ((seed * 5 + i * 3) % 4) * 0.05)));
+          // Pale lime round the edge of the piece that fell, and brick inside it.
+          const bare = p.wallSurface === "brick" ? "#b09a8c" : "#a88a7a",
+            before = pieces.length;
+          face("broken plaster edge", u, y, side, su, sy, 0.012, p.wallSurface === "brick" ? "#7d675c" : "#efe9da", "brick");
+          face("chipped plaster exposes brick", u, y - 0.012, side, su * 0.9, sy * 0.9, 0.018, bare, "brick");
+          for (const piece of pieces.slice(before)) piece.shape = "flake";
         }
-    }
-    if (a.brokenTop) {
-      // Courses knocked off unevenly: a ragged, stepped top in the wall's own
-      // material, not a sawn edge. Steps overlap so no teeth show.
-      const length = alongX ? w : d,
-        r = dressing(b.id ?? ""),
-        steps = Math.max(2, Math.round(length / 0.7));
-      let top = 0.06 + ((r >>> 3) & 3) * 0.05;
-      for (let i = 0; i < steps; i++) {
-        top = Math.max(0, Math.min(0.3, top + (((r >>> ((i * 3 + 1) % 27)) & 7) - 3.5) * 0.035));
-        if (top < 0.04) continue;
-        const su = (length / steps) * (1.05 + ((r >>> (i + 6)) & 3) * 0.1),
-          u = Math.max(-length / 2 + su / 2, Math.min(length / 2 - su / 2, -length / 2 + ((i + 0.5) * length) / steps));
-        add(
-          "broken top course",
-          alongX ? u : 0,
-          h + top / 2,
-          alongX ? 0 : u,
-          alongX ? su : w,
-          top,
-          alongX ? d : su,
-          p.wall,
-          p.wallSurface === "brick" ? "brick" : "limewash",
-        );
-        // A loose brick or two still lying on the break.
-        if (((r >>> (i + 11)) & 3) === 0)
-          add(
-            "loose brick on wall top",
-            (alongX ? u : 0) + 0.08,
-            h + top + 0.035,
-            alongX ? 0 : u - 0.06,
-            0.22,
-            0.07,
-            0.11,
-            "#9c6a52",
-            "brick",
-            0.08,
-            true,
-          );
-      }
     }
     if (a.feature === "clock")
       for (const side of [-1, 1]) {
@@ -750,28 +603,8 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
       }
     if (a.sign)
       for (const side of a.signBothSides ? [-1, 1] : [a.exterior ?? -1]) {
-        const length = alongX ? w : d,
-          pixel = Math.min(0.055, (length - 0.24) / (a.sign.length * 4));
-        const signY = b.landmark ? h * 0.2 : h * 0.57; // Below the capture buildings' porch canopies.
-        face("painted entrance sign", 0, signY, side, length - 0.1, 0.4, 0.055, p.wood);
-        [...a.sign].forEach((letter, index) =>
-          (letters[letter] ?? []).forEach((row, iy) =>
-            [...row].forEach((ink, ix) => {
-              if (ink === "1")
-                face(
-                  "painted sign lettering",
-                  (index * 4 + ix - a.sign!.length * 2 + 1) * pixel * (alongX ? side : -side),
-                  signY + (2 - iy) * pixel,
-                  side,
-                  pixel * 0.86,
-                  pixel * 0.86,
-                  0.065,
-                  "#e2d7bb",
-                  "limewash",
-                );
-            }),
-          ),
-        );
+        const length = alongX ? w : d;
+        face("painted entrance sign", 0, signHeight(b), side, length - 0.1, 0.4, 0.055, p.wood);
       }
     if (a.sign && a.exterior !== undefined) {
       const side = a.exterior,
@@ -848,10 +681,26 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
     }
   } else {
     if (!a.feature) {
+      const corner = b.id?.includes("-corner-pier-");
+      if (corner && b.kind === "masonry") {
+        // The house's own wall turning its corner, with dressed stones long
+        // and short up it; a ruin has lost some of them.
+        const brick = p.wallSurface === "brick",
+          hash = dressing(b.id ?? ""),
+          courses = Math.max(1, Math.round(h / 0.34)),
+          high = h / courses;
+        add("corner of the wall", 0, h / 2, 0, w - 0.03, h, d - 0.03, p.wall, brick ? "brick" : "limewash");
+        for (let i = 0; i < courses; i++) {
+          if (a.ruin && ((hash >>> (i % 25)) & 7) === 0) continue;
+          const y = (i + 0.5) * high;
+          add("dressed corner stone", 0, y, 0, i % 2 ? w : w * 0.66, high - 0.025, i % 2 ? d * 0.66 : d, p.trim, "stone");
+        }
+        return pieces;
+      }
       const chimney = b.id?.includes("chimney"),
         surface = chimney ? "brick" : b.kind === "wood" ? "wood" : "stone";
       add(chimney ? "brick chimney" : "porch pier", 0, h / 2, 0, w, h, d, p.trim, surface);
-      add(chimney ? "chimney crown" : "pier capital", 0, h - 0.05, 0, w + 0.1, 0.1, d + 0.1, p.trim, "stone");
+      if (!a.ruin) add(chimney ? "chimney crown" : "pier capital", 0, h - 0.05, 0, w + 0.1, 0.1, d + 0.1, p.trim, "stone");
       if (chimney) add("dark chimney flue", 0, h + 0.008, 0, w * 0.62, 0.018, d * 0.62, "#34332b", "iron");
       else add("pier plinth", 0, 0.075, 0, w + 0.1, 0.15, d + 0.1, p.trim, "stone");
       return pieces;
@@ -970,7 +819,8 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
   return pieces;
 }
 
-export function architectureGeometry(b: Box, stage: number): ArchitectureMesh[] {
+/** `ends`: what stands past each end of a ruined wall (wallEnds, src/broken-masonry.ts). */
+export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): ArchitectureMesh[] {
   const groups = new Map<ArchitectureSurface, ArchitectureMesh>();
   const boxFaces = [
     [1, 0, 3, 2],
@@ -980,12 +830,20 @@ export function architectureGeometry(b: Box, stage: number): ArchitectureMesh[] 
     [3, 7, 6, 2],
     [0, 1, 5, 4],
   ];
+  const sheet = (surface: ArchitectureSurface) => {
+    let mesh = groups.get(surface);
+    if (!mesh) groups.set(surface, (mesh = { surface, positions: [], normals: [], uvs: [], colors: [], indices: [] }));
+    return mesh;
+  };
+  const a = b.architecture,
+    walling = a?.part === "wall" || (a?.part === "detail" && !a.feature),
+    alongX = b.w > b.d,
+    middle = (b.baseY ?? 0) + b.h / 2,
+    foot = !a?.wallRow && !a?.level ? -b.h / 2 : -Infinity;
   for (const piece of architecturePieces(b, stage)) {
-    let mesh = groups.get(piece.surface);
-    if (!mesh) {
-      mesh = { surface: piece.surface, positions: [], normals: [], uvs: [], colors: [], indices: [] };
-      groups.set(piece.surface, mesh);
-    }
+    const mesh = sheet(piece.surface);
+    // Brick and limewash run on from piece to piece and weather by the metre.
+    const laid = walling && !piece.rotation && !piece.shape && (piece.surface === "brick" || piece.surface === "limewash");
     const [w, h, d] = piece.size.map((n) => n / 2),
       [x, y, z] = piece.at,
       angle = piece.rotation ?? 0;
@@ -1000,7 +858,15 @@ export function architectureGeometry(b: Box, stage: number): ArchitectureMesh[] 
         [-w, h, d],
       ],
       faces = boxFaces;
-    if (piece.shape) {
+    if (piece.shape === "flake") {
+      // Only the ragged outer face; it lies flat on the wall.
+      const outline = flakeOutline(Math.round((b.x + piece.at[0]) * 31 + (b.z + piece.at[2]) * 57 + (middle + piece.at[1]) * 17)),
+        thin = piece.size[0] < piece.size[2] ? 0 : 2,
+        out = Math.sign(piece.at[thin]) || 1;
+      corners = outline.map(([u, v]) => (thin ? [u * w, v * h, out * d] : [out * w, v * h, u * d]));
+      if (out > 0 !== !!thin) corners.reverse();
+      faces = corners.slice(2).map((_, i) => [0, i + 1, i + 2]);
+    } else if (piece.shape) {
       const sides = piece.shape === "cone" ? 8 : 12;
       corners = Array.from({ length: sides * 2 }, (_, i) => {
         const angle = ((i % sides) / sides) * Math.PI * 2,
@@ -1024,9 +890,13 @@ export function architectureGeometry(b: Box, stage: number): ArchitectureMesh[] 
       return [x + a * Math.cos(angle) - c * Math.sin(angle), y + a * Math.sin(angle) + c * Math.cos(angle), z + e] as Point;
     });
     const tint = [1, 3, 5].map((i) => parseInt(piece.tint.slice(i, i + 2), 16) / 255);
-    for (const face of faces) {
-      const q = face.map((i) => pts[i]),
-        u = q[1].map((n, i) => n - q[0][i]),
+    const flake = piece.shape === "flake";
+    const quads =
+      laid && piece.topSlope === undefined
+        ? faces.flatMap((face) => panes(face.map((i) => pts[i])))
+        : faces.map((f) => f.map((i) => pts[i]));
+    for (const q of quads) {
+      const u = q[1].map((n, i) => n - q[0][i]),
         v = q[q.length - 1].map((n, i) => n - q[0][i]);
       const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
         length = Math.hypot(...normal);
@@ -1036,9 +906,17 @@ export function architectureGeometry(b: Box, stage: number): ArchitectureMesh[] 
       for (const point of q) {
         mesh.positions.push(...point);
         mesh.normals.push(...normal.map((n) => n / length));
-        mesh.colors.push(...tint, 1);
+        const light =
+          walling && piece.surface !== "wood" ? wallWeather(alongX ? b.x + point[0] : b.z + point[2], middle + point[1], middle + foot) : 1;
+        mesh.colors.push(...tint.map((c) => Math.min(1, c * light)), 1);
       }
-      if (q.length === 4) {
+      if (laid || flake) {
+        const up = Math.abs(normal[1]) / length > 0.7,
+          across = Math.abs(normal[0]) > Math.abs(normal[2]);
+        for (const [px, py, pz] of q)
+          mesh.uvs.push(((across && !up ? b.z + pz : b.x + px) * 0.625) % 64, ((up ? b.z + pz : middle + py) * 0.625) % 64);
+        for (let i = 1; i + 1 < q.length; i++) mesh.indices.push(start, start + i, start + i + 1);
+      } else if (q.length === 4) {
         mesh.uvs.push(0, 0, us, 0, us, vs, 0, vs);
         mesh.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
       } else {
@@ -1047,7 +925,44 @@ export function architectureGeometry(b: Box, stage: number): ArchitectureMesh[] 
       }
     }
   }
-  return [...groups.values()];
+  if (a?.part === "wall") dressWall(b, architecturePalette(a.style ?? a.building), sheet, stage);
+  if (a?.ruin && walling && b.kind === "masonry") breakWall(b, sheet, ends);
+  return [...groups.values()].filter((m) => m.indices.length);
+}
+// A big face in panes of a metre or so, for its weathering to show on.
+function panes(q: Point[]): Point[][] {
+  const span = (i: number, j: number) => Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1], q[i][2] - q[j][2]),
+    across = Math.max(1, Math.round(span(0, 1) / 1.1)),
+    up = Math.max(1, Math.round(span(0, 3) / 1.1));
+  if (across * up === 1 || span(0, 1) < 0.6 || span(0, 3) < 0.6) return [q];
+  const at = (s: number, t: number) =>
+    [0, 1, 2].map((k) => (q[0][k] * (1 - s) + q[1][k] * s) * (1 - t) + (q[3][k] * (1 - s) + q[2][k] * s) * t) as Point;
+  const out: Point[][] = [];
+  for (let i = 0; i < across; i++)
+    for (let j = 0; j < up; j++)
+      out.push([at(i / across, j / up), at((i + 1) / across, j / up), at((i + 1) / across, (j + 1) / up), at(i / across, (j + 1) / up)]);
+  return out;
+}
+// What the shells left of a ruined house's wall (src/broken-masonry.ts).
+function breakWall(b: Box, mesh: (surface: ArchitectureSurface) => ArchitectureMesh, ends?: WallEnds) {
+  const a = b.architecture!,
+    p = architecturePalette(a.style ?? a.building),
+    brick = p.wallSurface === "brick",
+    wall = { b, mesh, tint: p.wall, surface: brick ? "brick" : "limewash", ends } as const,
+    // Under the lime these walls are brick too, and it shows where they broke.
+    core = { ...wall, tint: brick ? p.wall : "#b3998a", surface: "brick" } as const;
+  // Corners and chimney stacks end where they were shot off.
+  if (a.part !== "wall") return brokenCrown(b.id?.includes("chimney") ? { ...core, tint: p.trim } : core);
+  if (a.gableSlope !== undefined) return;
+  if (a.brokenTop) brokenCrown(core);
+  if (!a.holes?.length) brokenEnds(core);
+  if (a.exterior === undefined) return;
+  if (a.wallRow === 0 && a.level === 0) brickSpill(core, a.exterior, "plaster");
+  shrapnelPocks(
+    brick ? wall : { ...core, tint: "#c9b3a4" },
+    a.exterior,
+    (u, y, r) => !a.holes?.some((q) => Math.hypot(q.u - u, q.v - y) < q.r * 1.3 + r),
+  );
 }
 export const architectureKey = (b: Box, stage: number) =>
   JSON.stringify([
@@ -1060,4 +975,8 @@ export const architectureKey = (b: Box, stage: number) =>
     variant(b.id ?? ""),
     b.rubbleStyle ?? null,
     b.architecture?.ruin || b.rubbleStyle ? dressing(b.id ?? "") : 0,
+    // Walls weather by where they stand.
+    b.architecture && (b.architecture.part === "wall" || (b.architecture.part === "detail" && !b.architecture.feature))
+      ? [b.x, b.z, b.baseY]
+      : 0,
   ]);

@@ -1,3 +1,4 @@
+import { ownHit } from "./hit-beat";
 import { sceneNow, sceneRules } from "./phase-scenes";
 import { strafePlane, strafeTicks } from "./strafe-path";
 import { BatteryPlan, batteryGuns, type BatteryShot } from "./artillery-battery";
@@ -25,6 +26,7 @@ import type { Vec, V3 } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
 import { artilleryRules, shellDrop } from "./artillery";
 import { mortarRules } from "./mortar-stats";
+import type { MenVoices } from "./men-voices";
 import type { Game } from "./simulation";
 import type { Event } from "./sim-types";
 import { weaponDesign } from "./weapon-design";
@@ -202,8 +204,13 @@ export class BattlefieldFeedback {
     occluded: boolean;
     line?: CoopVoiceLine;
   }[] = [];
-  constructor(private play: (cue: SoundCue) => void) {}
+  constructor(
+    private play: (cue: SoundCue) => void,
+    /** What the men themselves are heard to do (src/men-voices.ts). */
+    private men?: MenVoices,
+  ) {}
   reset(g: Game) {
+    this.men?.reset();
     this.feet.clear();
     this.boards = duckboards(g.map);
     this.shock = { tick: -1000, strength: 0 };
@@ -288,6 +295,7 @@ export class BattlefieldFeedback {
   }
   event(g: Game, e: Event) {
     const p = this.ear(g);
+    this.men?.event(g, e, p);
     if (e.type === "respawn" && e.actor === g.localPlayerId) {
       this.shock = { tick: -1000, strength: 0 };
       this.nextCrack = 0;
@@ -474,11 +482,10 @@ export class BattlefieldFeedback {
       this.nextCrack = g.tick + 4;
       this.stats.cracks++;
     }
-    // Rounds striking near the listener: earth, timber, stone, steel, water.
-    // A few a step at most; some off stone or steel go howling away.
+    // Rounds striking near the listener, a few a step at most; some off stone or steel go howling away.
     if (e.type === "impact") {
       const d = Math.hypot(p.x - e.at.x, p.y - e.at.y, p.z - e.at.z);
-      if (d < impactRules.range && (e.target !== g.localPlayerId || e.actor === g.localPlayerId)) {
+      if (d < impactRules.range && e.target !== g.localPlayerId && !ownHit(e, g.localPlayerId, g.players)) {
         if (this.impactTick !== g.tick) {
           this.impactTick = g.tick;
           this.impacts = 0;
@@ -597,6 +604,7 @@ export class BattlefieldFeedback {
       this.lastLife = g.localPlayer.deaths;
     }
     const listener = this.ear(g);
+    this.men?.step(g, listener);
     if (this.planned(g)) {
       this.batteryReports(g);
       if (listener.hp > 0) this.overhead(g);

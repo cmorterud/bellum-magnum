@@ -1,5 +1,6 @@
-// The officer's trench whistle and the yell of men going over the top,
-// synthesized like the rest of the battle audio: no recordings or speech.
+// The officer's trench whistle and the yell of men going over the top. The
+// yell is real men's where one is recorded (src/voice-bank.ts), and synthesized
+// until then; the rest is synthesized like the battle audio. No speech.
 import type { BattleAudio } from "./battle-audio";
 import type { V3 } from "./engine/vec";
 
@@ -66,11 +67,25 @@ export function playWhistle(audio: BattleAudio, at: V3 | null, volume = 0.16, sh
   cleanup([tone, rattle], [depth, level, env, ...extra]);
 }
 
+// A crowd's voices belong to nobody in particular: past any soldier's own id.
+const crowd = 1000;
 // A ragged "hurrah" from `voices` men: buzzy throats through an "ah" formant,
 // each rising then breaking, started a little apart.
-export function playChargeYell(audio: BattleAudio, at: V3 | null, voices: number, volume = 0.05) {
+export function playChargeYell(audio: BattleAudio, at: V3 | null, voices: number, volume = 0.05, actor = crowd) {
   if (!audio.live || voices <= 0) return;
   const c = audio.context;
+  if (audio.men.has("charge")) {
+    for (let i = 0; i < Math.min(5, voices); i++)
+      audio.men.say({
+        sound: "charge",
+        actor: actor + i,
+        at: at && { x: at.x + (i - 2) * 2.5, y: at.y, z: at.z + ((i * 3) % 5) - 2 },
+        volume: volume * 6,
+        distance: at ? audio.far(at) : 0,
+        delay: voices > 1 ? 0.2 + i * 0.13 : 0,
+      });
+    return;
+  }
   const { node, extra } = output(audio, at, 12);
   const sources: AudioScheduledSourceNode[] = [],
     nodes: AudioNode[] = [...extra];

@@ -28,6 +28,7 @@ const quad = (b: Builder, points: P3[], hex: string, centre: P3) => b.face(point
 function lightRailway(b: Builder) {
   const { trolley } = railheadRules,
     end = trolley.d / 2 + 8.15;
+  ballast(b, 0, 0.75, end, 40, 260);
   for (let z = -end + 0.2; z < end; z += 0.55) b.box(0, y0 + 0.01, z, 1.15, 0.05, 0.14, hash(z * 5) > 0.4 ? "#3f3a34" : "#4a4138");
   for (const s of [-1, 1]) {
     b.box(s * 0.3, y0 + 0.05, 0, 0.045, 0.06, end * 2, "#5c5852");
@@ -35,20 +36,115 @@ function lightRailway(b: Builder) {
   }
 }
 
+// The stone the tracks are packed in, as beds with a texture of their own
+// (ballastPixels), ragged at the edges and level with a man's sole.
+const beds = [
+  ...railheadRules.sidings.map((x) => ({ x, wide: 1.5, end: half })),
+  { x: 0, wide: 0.72, end: railheadRules.trolley.d / 2 + 8.15 },
+];
+export function ballastBeds() {
+  const positions: number[] = [],
+    normals: number[] = [],
+    uvs: number[] = [],
+    indices: number[] = [],
+    step = 0.5;
+  for (const { x, wide, end } of beds) {
+    const n = Math.round((end * 2) / step);
+    for (let i = 0; i <= n; i++) {
+      const z = -end + (i / n) * end * 2;
+      for (const [k, [at, y]] of [
+        [-1, -0.012],
+        [-0.72, 0.024],
+        [0.72, 0.024],
+        [1, -0.012],
+      ].entries()) {
+        const px = x + at * wide + (k % 3 ? 0 : (hash(z * 7.1 + k + x) - 0.5) * 0.34);
+        positions.push(px, y0 + y, z);
+        normals.push(k % 3 ? 0 : at * 0.2, 1, 0);
+        uvs.push(px / 1.3, z / 1.3);
+      }
+      if (!i) continue;
+      const f = positions.length / 3 - 8;
+      for (let k = 0; k < 3; k++) indices.push(f + k, f + k + 4, f + k + 1, f + k + 1, f + k + 4, f + k + 5);
+    }
+  }
+  return { positions, normals, uvs, indices };
+}
+/** Broken stone from above: each lump lit from one side, dark in the gaps, sooty and oily in drifts. */
+export function ballastPixels(size = 512, across = 22) {
+  const out = new Uint8Array(size * size * 4),
+    cell = size / across,
+    lumps = Array.from({ length: across * across }, (_, i) => ({
+      x: (i % across) + 0.5 + (hash(i * 1.1) - 0.5) * 0.7,
+      y: Math.floor(i / across) + 0.5 + (hash(i * 2.3) - 0.5) * 0.7,
+      size: 0.8 + hash(i * 3.7) * 0.5,
+      tone: 0.62 + hash(i * 4.9) * 0.5,
+      warm: hash(i * 6.1),
+      tilt: (hash(i * 7.7) - 0.5) * 0.5,
+      roll: (hash(i * 8.3) - 0.5) * 0.5,
+    }));
+  for (let y = 0, o = 0; y < size; y++)
+    for (let x = 0; x < size; x++, o += 4) {
+      const u = x / cell,
+        v = y / cell;
+      let first = 9,
+        second = 9,
+        best = lumps[0],
+        bx = 0,
+        by = 0;
+      for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 1; j++)
+        for (let i = Math.floor(u) - 1; i <= Math.floor(u) + 1; i++) {
+          const lump = lumps[((j + across) % across) * across + ((i + across) % across)],
+            dx = u - (lump.x + i - ((i + across) % across)),
+            dy = v - (lump.y + j - ((j + across) % across)),
+            d = (Math.abs(dx) * 0.55 + Math.hypot(dx, dy) * 0.6) / lump.size;
+          if (d < first) {
+            second = first;
+            first = d;
+            best = lump;
+            bx = dx;
+            by = dy;
+          } else if (d < second) second = d;
+        }
+      const gap = Math.min(1, (second - first) * 5),
+        light = 1 + (bx * (0.5 + best.tilt) + by * (0.35 + best.roll)) * 0.8,
+        tone = best.tone * light * (0.38 + 0.62 * gap) * 105 + hash(o * 0.37) * 9;
+      out[o] = tone * (1.02 + best.warm * 0.1);
+      out[o + 1] = tone;
+      out[o + 2] = tone * (0.94 - best.warm * 0.1);
+      out[o + 3] = 255;
+    }
+  return out;
+}
+// Loose stones on the bed and kicked off it.
+function ballast(b: Builder, x: number, wide: number, end: number, seed: number, loose: number) {
+  for (let i = 0; i < loose; i++) {
+    const at = (hash(i * 1.7 + seed) + hash(i * 2.9 + seed) - 1) * wide * 1.4;
+    stone(b, x + at, -end + hash(i * 4.3 + seed) * 2 * end, 0.022 + hash(i * 5.9 + seed) ** 3 * 0.045, i + seed);
+  }
+}
+const stoneTints = ["#5c574f", "#67625a", "#4d4a45", "#433f3b", "#6f675b"].map(linear);
+/** One lump of ballast: a crooked point over four crooked corners. */
+function stone(b: Builder, x: number, z: number, size: number, seed: number) {
+  const centre: P3 = [x, y0 + 0.02, z],
+    tint = stoneTints[Math.floor(hash(seed * 1.3) * 5)],
+    turn = hash(seed * 2.1) * 6.28,
+    foot = Array.from({ length: 5 }, (_, k): P3 => {
+      const a = turn + k * 1.257,
+        r = size * (0.75 + hash(seed + k * 9.1) * 0.5);
+      return [x + Math.cos(a) * r, y0 + 0.01, z + Math.sin(a) * r];
+    }),
+    head = foot.map(
+      ([fx, , fz], k): P3 => [x + (fx - x) * 0.6, y0 + 0.02 + size * (0.75 + hash(seed + k * 3.3) * 0.5), z + (fz - z) * 0.6],
+    );
+  for (let k = 0; k < 5; k++) b.face([foot[k], foot[(k + 1) % 5], head[(k + 1) % 5], head[k]], tint, centre);
+  b.face(head, tint, centre);
+}
+
 // The sidings' ballast, sleepers and rails, under the yard walls' gates.
 function sidings(b: Builder) {
   for (const x of railheadRules.sidings) {
-    quad(
-      b,
-      [
-        [x - 1.4, y0 + 0.012, -half],
-        [x + 1.4, y0 + 0.012, -half],
-        [x + 1.4, y0 + 0.012, half],
-        [x - 1.4, y0 + 0.012, half],
-      ],
-      "#4b4741",
-      [x, y0 - 1, 0],
-    );
+    ballast(b, x, 1.55, half, x, 2200);
     for (let z = -half + 0.3; z < half; z += 0.68) b.box(x, y0 + 0.012, z, 2.3, 0.07, 0.2, hash(z * 3 + x) > 0.3 ? "#3a3027" : "#4a3d30");
     for (const s of [-1, 1]) {
       b.box(x + s * 0.72, y0 + 0.08, 0, 0.12, 0.03, half * 2, "#2e2c29");

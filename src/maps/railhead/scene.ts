@@ -1,4 +1,4 @@
-import { stones, splinters, brass, tins, fragments } from "../../scatter-kinds";
+import { stones, splinters, brass, tins, fragments, clods, cushions } from "../../scatter-kinds";
 import type { MapScene } from "../map-scene";
 
 export const railheadScene: MapScene = {
@@ -20,7 +20,10 @@ export const railheadScene: MapScene = {
   // A goods yard: cinders, coal, spent cases and broken box lids.
   scatter: [
     stones("#4a4744", "#2f2d2b", "stone", 0.5),
-    splinters("#7a6449", 0.08),
+    clods("#5d564b", "#3a3632", 0.9),
+    splinters("#7a6449", 0.16),
+    // Weeds that have come up since nobody sweeps.
+    { ...cushions("#8a8a55", "#a59a68", 0.2), size: [0.35, 0.8] },
     brass(0.08),
     tins("#5f5d58", "#6e4c32"),
     fragments(0.04),

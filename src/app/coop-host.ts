@@ -1,4 +1,5 @@
 // What the co-op session reads and changes on the page.
+import { hitFeel } from "./hit-feel";
 import {
   joinCoop as joinCoopView,
   showBriefingMuster as showBriefingMusterView,
@@ -20,11 +21,8 @@ import {
   setAccumulator,
   audio,
   setAudio,
-  coopEarlyHits,
   game,
   setGame,
-  hitUntil,
-  setHitUntil,
   paused,
   setPaused,
   pitch,
@@ -128,9 +126,7 @@ const coopSessionHost: CoopSessionHost = {
   get clear() {
     return clear;
   },
-  get coopEarlyHits() {
-    return coopEarlyHits;
-  },
+  hitFeel,
   get coopEndpoint() {
     return coopEndpoint;
   },
@@ -178,12 +174,6 @@ const coopSessionHost: CoopSessionHost = {
   },
   get handle() {
     return handle;
-  },
-  get hitUntil() {
-    return hitUntil;
-  },
-  set hitUntil(v) {
-    setHitUntil(v);
   },
   get loadoutPicker() {
     return loadoutPicker;

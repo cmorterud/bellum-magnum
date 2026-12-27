@@ -132,7 +132,7 @@ it("keeps capture-building signs and lanterns visible below their porch canopies
   }
 });
 
-it("reads asymmetric sign glyphs correctly from either exterior axis and both faces", () => {
+it("reads painted lettering left to right from either exterior axis and both faces", () => {
   for (const alongX of [true, false])
     for (const side of [-1, 1] as const)
       for (const doubleSided of [false, true]) {
@@ -145,13 +145,19 @@ it("reads asymmetric sign glyphs correctly from either exterior axis and both fa
           kind: "masonry" as const,
           architecture: { building: "school", part: "wall" as const, level: 0, sign: "F", signBothSides: doubleSided, exterior: side },
         };
-        const ink = architecturePieces(b, 0).filter((p) => p.name === "painted sign lettering" && p.at[alongX ? 2 : 0] * side > 0);
-        // Project into a camera looking straight at the outward face, Y up.
-        const points = ink.map((p) => ({ x: alongX ? p.at[0] * side : -p.at[2] * side, y: p.at[1] }));
-        const xs = [...new Set(points.map((p) => p.x))].sort((a, b) => a - b),
-          ys = [...new Set(points.map((p) => p.y))].sort((a, b) => b - a);
-        const rows = ys.map((y) => xs.map((x) => (points.some((p) => p.x === x && p.y === y) ? "1" : "0")).join(""));
-        expect(rows).toEqual(["111", "100", "110", "100", "100"]);
+        const m = architectureGeometry(b, 0).find((m) => m.surface === "plaster")!;
+        // The letters' own colour; seen by a camera looking straight at the face.
+        const ink = Array.from({ length: m.positions.length / 3 }, (_, i) => i)
+          .filter((i) => Math.abs(m.colors[i * 4] - 0xe2 / 255) < 1e-6 && m.positions[i * 3 + (alongX ? 2 : 0)] * side > 0)
+          .map((i) => ({ x: alongX ? m.positions[i * 3] * side : -m.positions[i * 3 + 2] * side, y: m.positions[i * 3 + 1] }));
+        const xs = ink.map((p) => p.x),
+          ys = ink.map((p) => p.y),
+          middle = (Math.min(...xs) + Math.max(...xs)) / 2,
+          low = Math.min(...ys) + (Math.max(...ys) - Math.min(...ys)) * 0.3;
+        expect(ink.length).toBeGreaterThan(12);
+        // An F has its arms on the right and nothing at its foot there.
+        expect(ink.some((p) => p.x > middle + 0.02 && p.y > low)).toBe(true);
+        expect(ink.some((p) => p.x > middle + 0.02 && p.y < low)).toBe(false);
       }
 });
 
@@ -237,7 +243,8 @@ it("uploads detailed meshes with shared materials, then removes every visible pi
   for (const t of r.textures.values()) t.destroy();
   root.destroy();
   device.destroy();
-});
+  // It bakes seven full-size wall textures, over 5 s on a busy machine.
+}, 20_000);
 
 it("destroys a ceiling when its local roof supports are breached without collapsing the whole school", () => {
   const g = new Game(new WorldCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });
@@ -269,7 +276,8 @@ it("authors shared masonry, roof and furnishing maps with real relief and restra
     expect(maps.diffuse).toEqual(architecturePixels(kind, 64).diffuse);
     expect(new Set(maps.diffuse).size).toBeGreaterThan(20);
     expect(new Set(maps.normal).size).toBeGreaterThan(8);
-    expect(maps.gloss[0]).toBeLessThan(100);
+    // Only window glass shines.
+    if (kind !== "glass") expect(maps.gloss[0]).toBeLessThan(100);
     expect(maps.diffuse).toHaveLength(64 * 64 * 4);
   }
 });

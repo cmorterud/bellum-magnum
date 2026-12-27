@@ -1,4 +1,4 @@
-import { nightField } from "./night";
+import { type Lamp, nightField } from "./night";
 import type { RenderScene } from "./render/scene";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { installSkipUnseenLight } from "./engine/render/skip-unseen-light";
@@ -122,8 +122,6 @@ import {
   revetmentMaterial,
   buildNoMansLand,
   buildWireBelts,
-  buildStreams,
-  streamMaterial,
   sumpWater,
   buildTrenchDressing,
   buildBoundaryWire,
@@ -384,7 +382,7 @@ export class Renderer {
   zeppelinRaid?: ZeppelinRaidView;
   // The country and the machines of a mission flown in aeroplanes (src/flight/).
   flightView?: FlightView;
-  /** The horses and riders of a cavalry charge. */
+  eyePlane?: import("./render/eye-plane").EyePlaneView;
   chargeView?: ChargeView;
   raidRoundsBuffer: RaidRound[] = [];
   raidFlakSeen = -1;
@@ -1088,24 +1086,15 @@ export class Renderer {
     return buildWireBelts(this, near);
   }
   // Crater ponds and trench sumps use the same muted water as the old puddles.
-  // Shallow streams (src/streams.ts): the water surface as a ribbon in each channel.
-  buildStreams() {
-    return buildStreams(this);
-  }
-  // Running water: clear enough to see the stones on the bed, a broken
-  // surface of ripples that slide downstream (advanced in the frame loop) and
-  // a bright, glinting sky reflection.
+  // Running water (src/render/stream-view.ts): its ripples slide downstream in the frame loop.
   streamFlow?: { material: pc.StandardMaterial; time: number; pending: number };
-  streamMaterial() {
-    return streamMaterial(this);
-  }
   sumpWater() {
     return sumpWater(this);
   }
   // Parados sandbags, props, dugouts, signs and sump water along the lines.
-  // What burns after dark: a light at every lamp the darkness rule knows about
-  // (src/night.ts), a shaded lamp on each flagpole, and tape through the wire lanes.
+  // What burns after dark: a light and its glow at every lamp (src/night.ts), one on each flagpole, and tape through the wire.
   nightVision?: pc.Entity;
+  lampHaze?: ReturnType<typeof billboards> & { lamps: Lamp[] };
   flareRigs: { light: pc.Entity; core: pc.Entity; halo: pc.Entity }[] = [];
   // The flash of the last few bursts, and the embers they leave in their craters.
   burstLights: { light: pc.Entity; bornAt: number; radius: number }[] = [];
@@ -1121,8 +1110,8 @@ export class Renderer {
     return buildTrenchDressing(this);
   }
   // A dynamic mesh of camera-facing quads sharing one smoke material.
-  billboards(name: string, parent: pc.Entity, capacity: number, hex: string, opacity: number) {
-    return billboards(this, name, parent, capacity, hex, opacity);
+  billboards(name: string, parent: pc.Entity, capacity: number, hex: string, opacity: number, made?: pc.StandardMaterial) {
+    return billboards(this, name, parent, capacity, hex, opacity, made);
   }
   beginBillboards(batch: { buffer: BillboardBuffer }) {
     return beginBillboards(this, batch);

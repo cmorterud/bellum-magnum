@@ -162,7 +162,6 @@ export interface HudHost {
       | "rally"
       | "prone",
   ) => boolean;
-  readonly hitUntil: number;
   readonly hudTargets: {
     combat: () => HTMLDivElement;
     notices: () => HTMLDivElement;
@@ -249,7 +248,7 @@ export function hud(host: HudHost, now: number) {
   const chargeBreath = Math.max(0, 1 - chargeAge);
   host.chargeVignette.style.opacity = charging ? (0.45 + 0.5 * Math.min(1, chargeAge)).toFixed(2) : "0";
   if (charging && host.audio && now >= host.nextChargeBreath) {
-    playBreath(host.audio, Math.min(1, chargeAge));
+    playBreath(host.audio, Math.min(1, chargeAge), undefined, p.id);
     host.nextChargeBreath = now + 720 - 300 * Math.min(1, chargeAge);
   } else if (!charging) host.nextChargeBreath = 0;
   const mirrorText = host.paused
@@ -609,9 +608,7 @@ export function hud(host: HudHost, now: number) {
   const care = careHud(host.game, p, useKey);
   if (care) staged.capture = care;
   const mission =
-    host.game.mission && (!care || p.downed)
-      ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.grenade), keyLabel(host.settings.bindings.mantle))
-      : "";
+    host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.mantle)) : "";
   if (mission) staged.capture = mission;
   const bomb = ordersPrompt(host.game, p, useKey);
   if (bomb) staged.capture = bomb;
@@ -649,33 +646,34 @@ export function hud(host: HudHost, now: number) {
   host.updateControlHints(
     p.horse
       ? { kind: "horse" }
-      : crewed
-        ? { kind: "tank", artillery: artilleryReady }
-        : gun
-          ? { kind: gun.mortar ? "mortar" : gun.field ? "fieldGun" : "gun" }
-          : {
-              kind: "foot",
-              scoped: scoped(p),
-              flame: p.weapon === "flamethrower",
-              gas: gasLine.danger,
-              antiTank: p.loadout === "antiTank" && p.equippedSlot !== "sidearm",
-              emplacement: placement
-                ? "preview"
-                : !setsUpKit(p) || p.emplacementLost
-                  ? undefined
-                  : host.game.emplacements.has(p.id)
-                    ? "placed"
-                    : "carry",
-              mortar: p.loadout === "mortar",
-              artillery: artilleryReady,
-            },
+      : p.aloft && host.game.mission?.eye
+        ? { kind: "gunship", waiting: host.game.mission.stage === "in", alone: host.game.mission.partner !== undefined }
+        : crewed
+          ? { kind: "tank", artillery: artilleryReady }
+          : gun
+            ? { kind: gun.mortar ? "mortar" : gun.field ? "fieldGun" : "gun" }
+            : {
+                kind: "foot",
+                overhead: !!host.game.mission?.eye && host.game.mission.partner !== undefined && !host.game.mission.result,
+                scoped: scoped(p),
+                flame: p.weapon === "flamethrower",
+                gas: gasLine.danger,
+                antiTank: p.loadout === "antiTank" && p.equippedSlot !== "sidearm",
+                emplacement: placement
+                  ? "preview"
+                  : !setsUpKit(p) || p.emplacementLost
+                    ? undefined
+                    : host.game.emplacements.has(p.id)
+                      ? "placed"
+                      : "carry",
+                mortar: p.loadout === "mortar",
+                artillery: artilleryReady,
+              },
   );
   if (!gun && !crewed && p.weapon === "flamethrower")
     staged.ammo = `<small>FLAMETHROWER · ${flameRules.range}m</small><strong>${(p.ammo / 30).toFixed(1)}<em>s FUEL</em></strong><small>${p.ammo > 0 ? "HOLD TO FIRE" : "OUT OF FUEL"} · ${keyLabel(host.settings.bindings.sidearm)} PISTOL</small>`;
   host.el("suppression").style.opacity = p.hp > 0 ? String(Math.max(p.suppression * 0.22, (crewed?.splash ?? 0) * 0.55)) : "0";
   const plate = host.tankHit && host.game.tick < host.tankHit.until ? host.tankHit : undefined;
-  host.el("hit").style.opacity = now < host.hitUntil || (plate && plate.kind !== "ricochet") ? "1" : "0";
-  host.el("hit").classList.toggle("armour", !!plate && plate.kind !== "ricochet" && now >= host.hitUntil);
   const plateLabel = host.el("tank-hit");
   setText(plateLabel, plate?.text ?? "");
   plateLabel.className = plate ? plate.kind : "";

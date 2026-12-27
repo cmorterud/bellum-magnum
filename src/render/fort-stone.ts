@@ -1,0 +1,184 @@
+// Stone in the round for Fort Vaux: the cut arches that carry its vaults, with
+// their piers down the walls, and the broken lumps lying about. Drawn only:
+// the piers stand no further off the wall than a man's shoulder keeps him.
+import * as pc from "playcanvas";
+import { fallenStones, vaultArches } from "../fort-life";
+import { fortVault, fortVaultHeight } from "../fort-vaux-map";
+import type { Renderer } from "../rendering";
+import { addStone, type Painted } from "../loose-stone";
+
+export function buildVaultArches(self: Renderer) {
+  const fort = self.map.fort!,
+    positions: number[] = [],
+    normals: number[] = [],
+    uvs: number[] = [],
+    indices: number[] = [];
+  type V = [number, number, number];
+  const quad = (p: V[], n: V, uv: [number, number][]) => {
+    const first = positions.length / 3,
+      e = [0, 1, 2].map((i) => p[1][i] - p[0][i]),
+      f = [0, 1, 2].map((i) => p[2][i] - p[0][i]),
+      facing = (e[1] * f[2] - e[2] * f[1]) * n[0] + (e[2] * f[0] - e[0] * f[2]) * n[1] + (e[0] * f[1] - e[1] * f[0]) * n[2];
+    p.forEach((v, i) => {
+      positions.push(...v);
+      normals.push(...n);
+      uvs.push(uv[i][0] / 1.6, uv[i][1] / 1.6);
+    });
+    if (facing > 0) indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    else indices.push(first, first + 2, first + 1, first, first + 3, first + 2);
+  };
+  for (const room of [...fort.rooms, ...fort.lowRooms].filter((r) => r.vault)) {
+    const deep = room.z1 - room.z0,
+      middle = (room.x0 + room.x1) / 2;
+    for (const offset of vaultArches.offsets) {
+      if (Math.abs(offset) > (room.x1 - room.x0) / 2 - 0.45) continue;
+      const x0 = middle + offset - vaultArches.width / 2,
+        x1 = x0 + vaultArches.width,
+        steps = 20,
+        at = (i: number) => {
+          const f = i / steps;
+          return { z: room.z0 + deep * f, y: room.y + fortVaultHeight(f) };
+        };
+      let run = 0;
+      for (let i = 0; i < steps; i++) {
+        const a = at(i),
+          b = at(i + 1),
+          length = Math.hypot(b.z - a.z, b.y - a.y),
+          ny = -(b.z - a.z) / length,
+          nz = (b.y - a.y) / length,
+          la = a.y - vaultArches.drop,
+          lb = b.y - vaultArches.drop;
+        quad(
+          [
+            [x0, la, a.z],
+            [x1, la, a.z],
+            [x1, lb, b.z],
+            [x0, lb, b.z],
+          ],
+          [0, ny, nz],
+          [
+            [0, run],
+            [vaultArches.width, run],
+            [vaultArches.width, run + length],
+            [0, run + length],
+          ],
+        );
+        for (const [x, n] of [
+          [x0, -1],
+          [x1, 1],
+        ])
+          quad(
+            [
+              [x, la, a.z],
+              [x, lb, b.z],
+              [x, b.y + 0.02, b.z],
+              [x, a.y + 0.02, a.z],
+            ],
+            [n, 0, 0],
+            [
+              [run, 0],
+              [run + length, 0],
+              [run + length, vaultArches.drop],
+              [run, vaultArches.drop],
+            ],
+          );
+        run += length;
+      }
+      // The piers it springs from, on a plinth.
+      for (const side of [1, -1])
+        for (const [grow, foot, head] of [
+          [0, 0, fortVault.spring + 0.1],
+          [0.05, 0, 0.32],
+          [0.05, fortVault.spring - 0.28, fortVault.spring - 0.1],
+        ]) {
+          const wall = side > 0 ? room.z0 : room.z1,
+            face = wall + side * (vaultArches.off + vaultArches.pier + grow),
+            y0 = room.y + foot,
+            y1 = room.y + head,
+            l = x0 - grow,
+            r = x1 + grow,
+            h = head - foot;
+          quad(
+            [
+              [l, y0, face],
+              [r, y0, face],
+              [r, y1, face],
+              [l, y1, face],
+            ],
+            [0, 0, side],
+            [
+              [0, foot],
+              [r - l, foot],
+              [r - l, foot + h],
+              [0, foot + h],
+            ],
+          );
+          for (const [x, n] of [
+            [l, -1],
+            [r, 1],
+          ])
+            quad(
+              [
+                [x, y0, wall],
+                [x, y0, face],
+                [x, y1, face],
+                [x, y1, wall],
+              ],
+              [n, 0, 0],
+              [
+                [0, foot],
+                [0.4, foot],
+                [0.4, foot + h],
+                [0, foot + h],
+              ],
+            );
+          if (grow)
+            for (const [y, n] of [
+              [y0, -1],
+              [y1, 1],
+            ])
+              quad(
+                [
+                  [l, y, wall],
+                  [r, y, wall],
+                  [r, y, face],
+                  [l, y, face],
+                ],
+                [0, n, 0],
+                [
+                  [0, 0],
+                  [r - l, 0],
+                  [r - l, 0.4],
+                  [0, 0.4],
+                ],
+              );
+        }
+    }
+  }
+  const e = self.joint("vault arches", self.mapRoot),
+    mesh = self.modelMesh("fort:arches", () => ({ positions, normals, uvs, indices }));
+  e.addComponent("render", {
+    meshInstances: [new pc.MeshInstance(mesh, self.surfaceMaterial("fort-stone", "#b3a891"), e)],
+    castShadows: false,
+    receiveShadows: true,
+  });
+}
+
+export function buildFallenStones(self: Renderer) {
+  const out: Painted = { positions: [], normals: [], colors: [], indices: [] },
+    tones = [
+      [0.15, 0.13, 0.1],
+      [0.11, 0.1, 0.08],
+      [0.19, 0.17, 0.13],
+    ];
+  for (const s of fallenStones(self.map))
+    addStone(out, { ...s, y: s.y + s.size * 0.08 }, [s.size * 1.3, s.size * 0.55, s.size], s.seed, tones[s.seed % 3], s.seed);
+  const mesh = new pc.Mesh(self.app.graphicsDevice);
+  mesh.setPositions(out.positions);
+  mesh.setNormals(out.normals);
+  mesh.setColors(out.colors);
+  mesh.setIndices(out.indices);
+  mesh.update(pc.PRIMITIVE_TRIANGLES);
+  const e = self.joint("fallen stone", self.mapRoot);
+  e.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, self.paintedMaterial(), e)], castShadows: false });
+}

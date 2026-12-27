@@ -14,6 +14,7 @@ test("sculpted uniforms, boots, faces, helmets and mirrored hands have finite UV
   // so they may cost more than the batched limb shapes.
   const budget: Partial<Record<CharacterShape, number>> = {
     sculptHead: 800,
+    coat: 750,
     adrian: 1000,
     stahlhelm: 1000,
     brodie: 1000,
@@ -35,6 +36,7 @@ test("sculpted uniforms, boots, faces, helmets and mirrored hands have finite UV
     "sculptHead",
     "puttee",
     "ankleBoot",
+    "adrianCrest",
     "nose",
   ] as CharacterShape[]) {
     const mesh = characterGeometry(shape, 16);

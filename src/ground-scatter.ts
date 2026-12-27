@@ -8,6 +8,7 @@
 // hash: it never reads or advances the simulation's random stream, never adds
 // a collider, and only reads ground queries the renderer already makes. The
 // seeded battle hash is unchanged by construction.
+import { streamDistance } from "./streams";
 import {
   baseGroundHeight,
   coastDistance,
@@ -21,7 +22,8 @@ import {
 import { groundField, villageRoad } from "./ground-surface";
 import { lookNoise } from "./battlefield-look";
 import { mapScenes } from "./maps/scenes";
-import { fernMesh, leafLitterMesh, sprigMesh, type PlantMesh } from "./undergrowth";
+import { boulderMesh, fernMesh, leafLitterMesh, sprigMesh, type PlantMesh } from "./undergrowth";
+import { foliageGeometry } from "./foliage";
 import { flat, type ScatterKind, type ScatterSample, type ScatterShape } from "./scatter-kinds";
 export type { ScatterKind, ScatterSample, ScatterShape };
 
@@ -258,6 +260,7 @@ export class ScatterField {
         if (kind.clump) w *= 1 - kind.clump + kind.clump * 2 * flat((lookNoise(x * 0.33 + k * 17, z * 0.33 - k * 9) - 0.25) / 0.6);
         if (scatterHash(ix, iz, k, c * 7 + 2) >= w) continue;
         if (map.coast && coastDistance(x, z, map) < 1.5) continue;
+        if (map.streams && kind.rooted && streamDistance(x, z, map) < 1.7) continue;
         if (near.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.15 && Math.abs(z - b.z) < b.d / 2 + 0.15)) continue;
         // The field is sampled every two metres; a road's edge is sharper.
         if (kind.rooted && villageRoad(map, x, z) > 0.25) continue;
@@ -421,6 +424,8 @@ export interface ScatterMesh {
   normals: number[];
   colors: number[];
   indices: number[];
+  /** Into the leaf texture (src/foliage.ts), for a kind built from its sprays. */
+  uvs?: number[];
 }
 
 const linear = (hex: string, shade = 1) => [1, 3, 5].map((i) => Math.min(1, (parseInt(hex.slice(i, i + 2), 16) / 255) * shade) ** 2.2);
@@ -620,6 +625,13 @@ export function scatterMesh(kind: Pick<ScatterKind, "shape" | "colors">, detail 
       break;
     case "leaves":
       m.plant(leafLitterMesh(3, Math.round(18 * detail)), c, a);
+      break;
+    case "cushion": {
+      const leaves = foliageGeometry("cushion", 0, main);
+      return { ...leaves, positions: leaves.positions.map((v) => v * 0.5) };
+    }
+    case "boulder":
+      m.plant(boulderMesh(), c, a);
       break;
     case "stone":
       m.rock(0, 0, 0.07, 0.06, 1, c, 0.18);

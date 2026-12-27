@@ -22,7 +22,8 @@ import { rearFigures, rearPose, rearVisible } from "../rear-figures";
 import { idleFidget, idleRules, wallBeside } from "../idle-life";
 import { gripShift, type GripShift } from "../grip-shift";
 import { mantleKind, mantlePose } from "../mantle-pose";
-import { hitFlinch, woundedPosture } from "../hit-reaction";
+import { type Flinch, woundedPosture } from "../hit-reaction";
+import { struckMen } from "../struck-men";
 import { easeShape, flatShape, gaitShape, groundGait, groundGaitRules } from "../ground-gait";
 import { switchPose } from "../weapon-handling";
 import { weaponDesign } from "../weapon-design";
@@ -958,13 +959,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   // stay planted (plantFeet below bends the knees to suit).
   const wounded = p.hp > 0 && !p.mantle && !p.hop && !p.fall ? woundedPosture(p) : null;
   if (wounded) {
-    const flinch = hitFlinch(p.lastHit, tick);
-    if (flinch.drop || flinch.twist || flinch.pitch) {
-      const at = rig.body.getLocalPosition();
-      rig.body.setLocalPosition(at.x, at.y - flinch.drop, at.z);
-      rig.body.rotateLocal(flinch.pitch, 0, -flinch.roll);
-      rig.upper.rotateLocal(flinch.upper, flinch.twist, 0);
-    }
+    jolt(rig, struckMen.flinch(p.id, p.lastHit, tick));
   }
   // Badly hurt: hunched over the wound, and a limp on a wounded leg, the
   // body dropping onto it each time it takes the weight.
@@ -1101,4 +1096,13 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
     self.poseArm(rig, 0, press, supportUpperLength, supportForearmLength, rig.woundHand);
   }
   if (gesture) self.poseGestureWrist(rig, gesture);
+}
+
+/** Lays a hit's flinch over whatever shape he is in. */
+export function jolt(rig: Pick<SoldierRig, "body" | "upper">, flinch: Flinch | undefined) {
+  if (!flinch || !(flinch.drop || flinch.twist || flinch.pitch)) return;
+  const at = rig.body.getLocalPosition();
+  rig.body.setLocalPosition(at.x, at.y - flinch.drop, at.z);
+  rig.body.rotateLocal(flinch.pitch, 0, -flinch.roll);
+  rig.upper.rotateLocal(flinch.upper, flinch.twist, 0);
 }

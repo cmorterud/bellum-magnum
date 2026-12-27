@@ -14,7 +14,7 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 | `tests` (4 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused or build only |
 | `coop-browser` (Fort Vaux and Ypres) | — | yes, unless reused or build only: two browsers play a local co-op round on the build, in parallel jobs after it |
 | `playable` (**Playable check**) | — | yes, unless reused or build only: a battle in Firefox (Linux), and in Safari and Chrome on a Mac, whose graphics chip draws it fast; the browser unit tests in seven browsers; the HUD overlap check |
-| `quick-play` (**Quick play check**) | yes: one battle in Chrome on a Mac | — (`playable` includes it) |
+| `quick-play` (**Quick play check**) | yes: one battle in Chrome on Linux | — (`playable` includes it) |
 | `render` (every map, `render-maps.yml`) | only with the `render-maps` label | yes, full size, unless **Deploy now** |
 | `speed` (**Simulation speed against main**) | yes: the same battles on the PR and on main, side by side on one machine | — |
 | `checks-passed` (the required check) | build, tests, quick play check and speed, and the maps with the label | everything above |
@@ -34,6 +34,8 @@ Runs are named for what they are: `PR #<n> · <title>`, `Manual run · <branch>`
 ## Scheduled checks
 
 The nightly and weekly workflows gate nothing, so **Nightly failure issue** keeps one open issue listing the ones that fail now, and closes it when they all pass (`tools/nightly-issue.mjs`). A new scheduled workflow must be added to its list; `tools/nightly-issue.test.mjs` checks. **Windows playable check (nightly)** plays a battle in Windows' Chrome, Edge and Firefox, which take 4-8 minutes a match without a GPU; deploys run only their browser unit tests.
+
+**Play everything (nightly)** (`play-through.yml`) plays every battlefield, mode and mission to its end on GitHub's Macs: alone (`tools/play-through.mjs`: script errors, frozen clocks, load time, memory kept from one battle to the next) and four online against a local Worker (`tools/play-together.mjs`: dropped connections, screens that disagree, rounds that never end). The battles come from the cards (`tools/play-list.mjs`), so a new one is played without being listed. Run it by hand on any branch with the battles to play, such as `zeppelin:mission,trenches`. Its run page has the numbers, its artifacts a picture a minute.
 
 ## Deploy now
 
