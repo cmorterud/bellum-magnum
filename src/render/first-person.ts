@@ -433,7 +433,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   // The weapon's own kick: driven back, muzzle up, rolled, and for automatic
   // weapons a buzz that jumps side to side with each round.
   const feel = feelFor(p) ?? recoilFeel.rifle,
-    kick = viewKick(p, tick);
+    kick = viewKick(p, tick, rig.ads);
   const buzz = feel.buzz ? recoilBuzz(p.recoilShots, p.id) : 1;
   // Working the bolt or the slide rocks the weapon, less with the cheek on the stock.
   const rock = !loading && !throwing && !p.melee ? actionRock(p, tick) : undefined,

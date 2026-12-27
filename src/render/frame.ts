@@ -72,6 +72,8 @@ import { debrisView, warmBreakage } from "./destruction";
 import { droppedShape, warmGuns } from "./emplacements";
 import { soldierCadence, beaconColors, relightRules, showRifle, standInKit } from "./shared";
 import { refitSoldier } from "./soldier-build";
+import { jolt } from "./soldier-pose";
+import { struckMen } from "../struck-men";
 
 // Where the comrade on screen looks, following his turns smoothly.
 function watchedLook(self: Renderer, q: Soldier, dt: number) {
@@ -286,6 +288,7 @@ export function draw(
   scene?.cast.forEach((id, i) => answers.set(id, scene.at + 22 + i * 5));
   const gestureFor = (p: Soldier, tick: number) => coopGesture(p, tick, answers.get(p.id) ?? salutes?.[p.id], rallies?.[p.id]);
   self.distantSoldiers?.begin();
+  struckMen.begin(self.drawTick(g, alpha));
   // Flag carriers (src/flag-carry.ts): always drawn in full, holding the staff.
   const carriers = self.flagCarriers;
   carriers.clear();
@@ -387,6 +390,8 @@ export function draw(
       !p.horse &&
       !p.prone &&
       !carriers.has(p.id) &&
+      // A man just hit is drawn in full, so he is seen to flinch from any range.
+      !struckMen.has(p.id) &&
       standInDue(Math.hypot(x - eye.x, y + 1 - eye.y, z - eye.z), !!rig.standIn, zoomed, self.standInDistance) &&
       // One kit's stand-in is baked a frame (each takes some 5 ms); soldiers
       // of the other kits stay fully modelled until their turn.
@@ -442,7 +447,7 @@ export function draw(
       zoomed,
     );
     rig.owedSeconds = (rig.owedSeconds ?? 0) + dt;
-    const pose = gesture || woke || every === 1 || (self.drawCount + p.id) % every === 0;
+    const pose = gesture || woke || struckMen.has(p.id) || every === 1 || (self.drawCount + p.id) % every === 0;
     // A soldier in view moves every frame, so a runner never judders. One
     // standing still keeps its transforms: moving the root would mark every
     // part for recalculation.
@@ -497,6 +502,7 @@ export function draw(
         visible.downed || visible.tending || visible.carrying || visible.dash || proneAmount(visible, tick) > 0
           ? self.poseCasualtyCare(g, visible, rig, tick, owed)
           : false;
+      if (visible.downed) jolt(rig, struckMen.jolt(p.id, tick));
       showRifle(rig, p.mountedGun === undefined && !grounded);
       if (carriers.has(p.id) && !visible.downed) self.poseFlagCarry(rig);
       else if (p.sidecar !== undefined) self.poseCarHands(g, p, rig);
@@ -524,7 +530,10 @@ export function draw(
       // A distant body lies where it fell for as long as a ragdoll would last.
       const down = !!rig.downAtRange && tick - rig.deathAt < casualtyRules.lifetime * 30;
       e.setLocalScale(pending || down ? pc.Vec3.ONE : pc.Vec3.ZERO);
-      if (pending || down) self.poseDeathFall(p, rig, tick - rig.deathAt, down);
+      if (pending || down) {
+        self.poseDeathFall(p, rig, tick - rig.deathAt, down);
+        jolt(rig, struckMen.jolt(p.id, tick));
+      }
     }
   }
   self.drawRearFigures(g, eye);

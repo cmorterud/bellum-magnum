@@ -29,20 +29,23 @@ const own = (shots: number, salt: number) => {
   const v = Math.sin(shots * 78.233 + salt * 12.9898) * 43758.5453;
   return (v - Math.floor(v)) * 2 - 1;
 };
-/** back, rise, roll: shares of the weapon's RecoilFeel. side: -1..1, the way this round throws the muzzle. */
-export function viewKick(p: Shooter, tick: number) {
+/** Down the sights the kick is as high but over twice as soon: the gun is off the man again as the round reaches him. */
+export const aimedKick = { swing: 2, decay: 1.5 };
+/** `aimed`: 0 at the hip, 1 down the sights. back, rise, roll: shares of the weapon's RecoilFeel. side: -1..1, the way this round throws the muzzle. */
+export function viewKick(p: Shooter, tick: number, aimed = 0) {
   const age = (tick - p.lastShotAt) / 30,
     s = kickSprings[p.weapon] ?? kickSprings.rifle!;
   if (p.hp <= 0 || age <= 0 || age > 0.9) return resting;
   const up = Math.sin((Math.min(1, age / s.attack) * Math.PI) / 2),
     after = Math.max(0, age - s.attack),
-    fall = Math.exp(-s.decay * after),
+    decay = s.decay * (1 + (aimedKick.decay - 1) * aimed),
+    fall = Math.exp(-decay * after),
     // Eased out to nothing, so it ends without a step.
     end = Math.min(1, (0.9 - age) / 0.3);
-  const phase = 2 * Math.PI * s.swing * after,
+  const phase = 2 * Math.PI * s.swing * (1 + (aimedKick.swing - 1) * aimed) * after,
     heft = 1 + 0.14 * own(p.recoilShots, p.id);
   return {
-    back: up * Math.exp(-s.decay * 1.7 * after) * end * heft,
+    back: up * Math.exp(-decay * 1.7 * after) * end * heft,
     rise: up * fall * Math.cos(phase) * end * heft,
     // The butt rolls into the shoulder a moment after the shove.
     roll: up * fall * (0.55 * Math.cos(phase) + 0.75 * Math.sin(phase)) * end * heft,
