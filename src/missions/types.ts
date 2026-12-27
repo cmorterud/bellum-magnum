@@ -176,6 +176,8 @@ export interface MissionGoal extends V3 {
   pull?: number;
   /** Not a job: where to go, and nothing to hold. */
   place?: true;
+  /** A job nobody has to do: its mark shows from this near. */
+  near?: number;
 }
 export interface MissionState {
   id: MissionId;
@@ -286,6 +288,8 @@ export interface Sentry {
   lantern?: true;
   /** On patrol: behind this man, so many places back. A patrol stands still while a flare burns. */
   file?: { leader: number; place: number };
+  /** Gone at a run to look at something, until this tick, and the beat he goes back to (src/missions/raid-store.ts). */
+  gapes?: { until: number; back: Post[]; next: Post[] };
 }
 export type CrewRole =
   | { kind: "post"; at: Post; gun?: number; low?: number; runs?: true }
@@ -344,7 +348,7 @@ export type MissionEvent =
   // An empty tin has come down.
   | { type: "mission"; phase: "tin"; actor: number; at: V3 }
   | { type: "mission"; phase: "won" | "failed"; reason: string }
-  | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "stir" | "calm" | "dark" | "alarm"; actor: number };
+  | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "stir" | "heard" | "calm" | "dark" | "fuse" | "alarm"; actor: number };
 
 /** The mission's own lines on the page (src/app/mission-view.ts), fetched with its script. */
 export interface MissionView {

@@ -183,6 +183,14 @@ const stages = {
     query: "map=zeppelin&mode=mission",
     run: `callout(); g.mission.tally.ride = g.tick - 32 * 30; r.advance(1);`,
   },
+  // In the bay of the shell store with one fuse alight: the longest row of jobs.
+  raid: {
+    query: "map=night-raid&mode=mission",
+    run: `const m = g.mission; r.advance(3); callout();
+      const at = m.goals.find((q) => q.id === "fuse2"); Object.assign(p, { x: at.x, y: at.y, z: at.z });
+      m.goals.find((q) => q.id === "fuse1").done = true; m.tally.fuse1 = g.tick; at.progress = 20;
+      r.tell({ type: "mission", phase: "stir" }); r.advance(1);`,
+  },
   "mission-down": {
     query: "map=zeppelin&mode=mission",
     run: `g.mission.tally.ride = -1e5; r.advance(3); kill(3); callout(); p.hp = 20; p.downed = { since: g.tick, bleedUntil: g.tick + 600, wound: { kind: "bullet", weapon: "Rifle", source: -1, tick: g.tick, damage: 85 }, team: null, giveUp: 0 }; r.advance(1);`,
