@@ -2,6 +2,8 @@
 // ahead, and the wind. It fades as the machine flies on without him.
 import type { BattleAudio } from "../battle-audio";
 import { machine, rideRules, rideTime } from "../missions/airship-ride";
+import { diver } from "../missions/airship-crash";
+import { diving } from "./airship-crash";
 import type { RenderScene } from "./scene";
 
 const rate = 22050;
@@ -40,7 +42,9 @@ export function hearRide(audio: BattleAudio, g: RenderScene) {
   const m = g.mission,
     since = m?.tally.ride === undefined ? Infinity : rideTime(m, g.tick);
   const bed = beds.get(audio);
-  if (!audio.live || !m || since > rideRules.gone || since < 0) {
+  // The one that comes down on her roars in the same way.
+  const dive = diving(g);
+  if (!audio.live || !m || since < 0 || (since > rideRules.gone && dive === undefined)) {
     if (bed) {
       bed.source.stop();
       beds.delete(audio);
@@ -63,10 +67,14 @@ export function hearRide(audio: BattleAudio, g: RenderScene) {
   }
   const p = g.localPlayer;
   let near = Infinity;
-  for (let place = 0; place < 4; place++) {
-    if (place >= Math.max(1, g.players.filter((q) => q.aloft).length) && place > 0) break;
-    const at = machine(place, since);
-    near = Math.min(near, Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z));
-  }
+  if (dive !== undefined) {
+    const at = diver(dive);
+    near = Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z) * 0.35;
+  } else
+    for (let place = 0; place < 4; place++) {
+      if (place >= Math.max(1, g.players.filter((q) => q.aloft).length) && place > 0) break;
+      const at = machine(place, since);
+      near = Math.min(near, Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z));
+    }
   on.gain.gain.setTargetAtTime(0.34 * engineAt(Math.max(0, near - 2)), c.currentTime, 0.12);
 }

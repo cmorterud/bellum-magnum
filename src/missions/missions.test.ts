@@ -11,6 +11,8 @@ import { airshipRules } from "./airship";
 import { jobRules } from "./airship-jobs";
 import { isTask } from "./airship-tasks";
 import { heldUp, troublePlaces, troubles, wheelRules } from "./airship-wheel";
+import { crashRules, diver, girder, torn } from "./airship-crash";
+import { undersideLevel } from "../zeppelin-underside";
 import { escort, machine, overDeck, rideRules } from "./airship-ride";
 import { levels, missionBriefs, missionRecords, recordMission, starsHTML } from "./brief";
 import { bombFrom, seenFromAbove } from "./eye/plane";
@@ -679,6 +681,65 @@ describe("Burn the Airship", () => {
       step(g, 20, {}, () => clear(g));
       expect(g.players[0]).toMatchObject({ x: expect.closeTo(x, 0), y: expect.closeTo(y, 1), z: expect.closeTo(z, 0) });
     }
+  });
+
+  it("is torn open by an aeroplane once the wheel is open: a drop to the catwalk, or one girder across", () => {
+    const g = run();
+    const m = g.mission!;
+    step(g, 2);
+    const p = g.players[0];
+    const put = (x: number, y: number, z: number) => Object.assign(p, { x, y, z, vx: 0, vz: 0, fall: null, hop: null, hp: 100 });
+    // Whole until then, in every piece.
+    put(16, 0, 0);
+    step(g, 10, {}, () => clear(g));
+    expect(p.y).toBeCloseTo(0, 1);
+    goal(g, "wheel").open = true;
+    // It waits for him to be clear of the place.
+    step(g, 90, {}, () => clear(g));
+    expect(m.tally.dive).toBeUndefined();
+    put(8, 0, 0);
+    const events = step(g, (crashRules.flight + 0.2) * 30, {}, () => clear(g));
+    expect(events.flatMap((e) => (e.type === "mission" && e.phase === "stage" ? [e.stage] : []))).toEqual(["dive", "torn"]);
+    expect(p.hp).toBe(100);
+    // Nothing left to stand on but the girder.
+    put(16, 0, 1);
+    step(g, 60, {}, () => clear(g));
+    expect(p.y).toBeCloseTo(undersideLevel, 1);
+    expect(p.hp).toBe(100);
+    // Wherever he steps off he lands on the catwalk, and can walk on from there.
+    for (const [x, y, z] of [
+      [16, 5.1, 0.4],
+      [18.3, 0, 0.7],
+      [16.5, 0, -1.7],
+      [14, 0, -1.9],
+      [15, 5.1, -1.4],
+      [18.4, 0, 1.4],
+    ]) {
+      put(x, y, z);
+      step(g, 60, {}, () => clear(g));
+      expect(p.y, `from ${x}, ${y}, ${z}`).toBeCloseTo(undersideLevel, 1);
+      const before = p.x;
+      step(g, 30, { x: 1 }, () => clear(g));
+      expect(p.x - before, `from ${x}, ${y}, ${z}`).toBeGreaterThan(2);
+    }
+    put(torn.x0 - 1, 0, girder.z);
+    step(g, 90, { x: 1 }, () => clear(g));
+    expect(p.x).toBeGreaterThan(torn.x1);
+    expect(p.y).toBeCloseTo(0, 1);
+  });
+
+  it("brings the aeroplane in without a jump, nose first into her side", () => {
+    let last = diver(0);
+    expect(Math.hypot(last.x, last.z)).toBeGreaterThan(200);
+    for (let t = 0; t <= crashRules.flight + 1; t += 1 / 30) {
+      const at = diver(t);
+      expect(Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z)).toBeLessThan(2.4);
+      last = at;
+    }
+    expect(last.x).toBeGreaterThan(torn.x0);
+    expect(last.x).toBeLessThan(torn.x1);
+    expect(Math.cos(last.yaw)).toBeLessThan(-0.9);
+    expect(last.pitch).toBeLessThan(0);
   });
 
   it("spares a man who keeps his head down from the next airship's gunners", () => {

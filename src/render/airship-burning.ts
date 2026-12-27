@@ -12,6 +12,7 @@ import type { MissionState } from "../missions/types";
 import type { Renderer } from "../rendering";
 import { hullBand, longitudinals, ringBands, tailSurfaces, type MeshData } from "../zeppelin-geometry";
 import { hullRadius, zeppelinHull, zeppelinLevels, type ZeppelinLayout } from "../zeppelin-map";
+import { tornChunk } from "./airship-crash";
 import type { RenderScene } from "./scene";
 
 const shared = `
@@ -25,6 +26,7 @@ const burnedAlbedo = `
 uniform vec4 airshipFire;
 void getAlbedo() {
   linenAlbedo();
+  tearOut();
   airshipGlow = vec3(0.0);
   if (airshipFire.y != 0.0) {
     vec3 at = vPositionW;
@@ -51,7 +53,7 @@ export function burnable(self: Renderer, m: pc.StandardMaterial) {
     albedo = chunks?.get("diffusePS"),
     emission = chunks?.get("emissivePS");
   if (!albedo?.includes("void getAlbedo()") || !emission?.includes("void getEmission()")) return;
-  setMaterialChunk(m, "diffusePS", shared + albedo.replace("void getAlbedo()", "void linenAlbedo()") + burnedAlbedo);
+  setMaterialChunk(m, "diffusePS", shared + tornChunk + albedo.replace("void getAlbedo()", "void linenAlbedo()") + burnedAlbedo);
   setMaterialChunk(m, "emissivePS", shared + emission.replace("void getEmission()", "void linenEmission()") + burnedEmission);
 }
 
@@ -153,6 +155,7 @@ export function readyBurning(self: Renderer) {
   const device = self.app.graphicsDevice;
   if (!device) return;
   device.scope.resolve("airshipFire").setValue([0, 0, 0, 0]);
+  device.scope.resolve("airshipTorn").setValue(0);
   const char = new pc.StandardMaterial();
   char.diffuseVertexColor = true;
   char.gloss = 0.2;

@@ -135,7 +135,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // lesser jobs, and the pieces of her that a client and the room must both have.
 // 113: Eye in the Sky rebuilt (src/missions/eye/): MissionState.eye and .fog, Plane.nod and .lean for its aeroplane, the
 // enemy's tank and the patrol car on the Spring Offensive's mission field, and "eye" and "marked" events.
-export const coopProtocol = 113;
+// 120: an aeroplane tears two decks out of the airship (src/missions/airship-crash.ts), so her boxes and what men fall through change.
+export const coopProtocol = 120;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

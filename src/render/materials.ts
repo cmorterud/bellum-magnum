@@ -170,13 +170,17 @@ export function* collectBakedSurfaces(self: Renderer): Work {
 
 export function surfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
   // Linen that a mission is to burn has a material of its own (src/render/airship-burning.ts).
-  const burns = kind === "fabric" && !!self.map.mission?.burns,
-    family = `surface-${kind}${burns ? "-burns" : ""}`,
+  const hers = !!self.map.mission?.burns,
+    burns = kind === "fabric" && hers,
+    // And her iron one that an aeroplane can tear a hole in (src/render/airship-crash.ts).
+    torn = kind === "iron" && hers,
+    family = `surface-${kind}${burns ? "-burns" : torn ? "-torn" : ""}`,
     key = `${family}-${tint}`;
   if (!self.materials.has(key)) {
     const make = (dye: string) => {
       const made = buildSurfaceMaterial(self, kind, dye);
       if (burns) airshipKit().burnable(self, made);
+      if (torn) airshipKit().tears(self, made);
       return made;
     };
     const m = make(tint);
