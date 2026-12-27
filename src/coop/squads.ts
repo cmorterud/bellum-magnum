@@ -63,7 +63,16 @@ export function squadLink(
 // themselves to one lobby object, which lists the ones with a free seat.
 export type SquadPhase = "waiting" | "playing" | "ended";
 // difficulty: the room's bot difficulty; missing from rooms that predate it.
-export type SquadListing = { room: string; map: string; side: "blue" | "red"; players: number; phase: SquadPhase; difficulty?: Difficulty };
+// mission: it plays its battlefield's mission, not a battle there; missing from rooms that predate it.
+export type SquadListing = {
+  room: string;
+  map: string;
+  side: "blue" | "red";
+  players: number;
+  phase: SquadPhase;
+  difficulty?: Difficulty;
+  mission?: true;
+};
 // battles: the public battles going on (since 2026-12-19), for the landing's battle list.
 export type SquadList = { squads: SquadListing[]; battles?: BattleListing[]; at: number };
 // A squad that hasn't reported for this long has closed or gone quiet.
@@ -79,15 +88,32 @@ export function openSquads(squads: readonly (SquadListing & { updated: number })
     .filter((s) => now - s.updated < squadListingMs && s.players > 0 && s.players < seats)
     .sort((a, b) => Number(b.phase === "waiting") - Number(a.phase === "waiting") || b.players - a.players || b.updated - a.updated)
     .slice(0, squadListSize)
-    .map(({ room, map, side, players, phase, difficulty }) => ({
+    .map(({ room, map, side, players, phase, difficulty, mission }) => ({
       room,
       map,
       side,
       players,
       phase,
       ...(difficulties.includes(difficulty as Difficulty) ? { difficulty } : {}),
+      ...(mission ? { mission: true } : {}),
     }));
 }
+
+/**
+ * The open squad a player who wants company on this mission should join, or
+ * undefined to raise one: at the level he picked before any other (few
+ * play at once), one waiting to start or between goes before one in the thick
+ * of it, the fullest first. (A full squad is not listed.)
+ */
+export const pickSquad = (squads: readonly SquadListing[], map: string, difficulty: Difficulty): SquadListing | undefined =>
+  squads
+    .filter((s) => s.mission && s.map === map)
+    .sort(
+      (a, b) =>
+        Number((b.difficulty ?? "regular") === difficulty) - Number((a.difficulty ?? "regular") === difficulty) ||
+        Number(a.phase === "playing") - Number(b.phase === "playing") ||
+        b.players - a.players,
+    )[0];
 
 /** A checked listing, or undefined: the room and the browser both read through this. */
 export function readListing(value: unknown): SquadListing | undefined {
@@ -112,6 +138,8 @@ export function readListing(value: unknown): SquadListing | undefined {
     players: v.players as number,
     phase: v.phase as SquadPhase,
     ...(difficulties.includes(v.difficulty as Difficulty) ? { difficulty: v.difficulty as Difficulty } : {}),
+    // A lobby table keeps it as a number.
+    ...(v.mission === true || v.mission === 1 ? { mission: true } : {}),
   };
 }
 

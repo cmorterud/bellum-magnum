@@ -4,7 +4,7 @@
 //
 // A mission shows up by itself once a battlefield lists it (src/site/catalogue.ts)
 // and its picture is in public/previews/ (tools/map-previews.mjs).
-import { newSquadRoom } from "../coop/squads";
+import { difficultyNames, newSquadRoom, pickSquad } from "../coop/squads";
 import { missionBriefs, missionOrders, missionRecords, starsHTML } from "../missions/brief";
 import type { MissionId } from "../missions/types";
 import { sitePath } from "../visit";
@@ -14,7 +14,7 @@ import { deployQuery } from "./choices";
 import { difficultyTiles, step } from "./controls";
 import { escapeHTML, html, type Page, Stops } from "./dom";
 import { squadQuery } from "./launch";
-import { coopEndpoint } from "./online";
+import { coopEndpoint, type Front } from "./online";
 import type { Site } from "./site";
 
 const base = import.meta.env.BASE_URL;
@@ -23,7 +23,7 @@ const anchor = (id: MissionId) => `mission-${id}`;
 const place = ({ field }: Mission) => `${field.name} · ${fieldInfo(field).setting}`;
 const picture = (id: MissionId) => `<img src="${missionPicture(id)}" alt="" width="960" height="540" decoding="async">`;
 
-function missionCard(site: Site, mission: Mission) {
+function missionCard(site: Site, stops: Stops, mission: Mission) {
   const { id, field, mode } = mission,
     brief = missionBriefs[id],
     online = !!coopEndpoint();
@@ -35,7 +35,7 @@ function missionCard(site: Site, mission: Mission) {
       <p>${escapeHTML(brief.line)}</p>
       ${starsHTML(missionRecords()[id])}
       <details><summary>How to play it</summary>${missionOrders(id)}</details>
-      <div class="mission-go">${online ? `<button type="button" class="s-button gold" data-raise="${id}">Play with friends</button>` : ""}<button type="button" class="${online ? "s-text" : "s-button gold"}" data-alone="${id}">Play alone</button></div>
+      <div class="mission-go">${online ? `<button type="button" class="s-button gold" data-raise="${id}">Play with friends</button><button type="button" class="s-button" data-anyone="${id}"><b>Play with anyone</b><small></small></button>` : ""}<button type="button" class="${online ? "s-text" : "s-button gold"}" data-alone="${id}">Play alone</button></div>
     </div>
   </article>`);
   card
@@ -49,6 +49,39 @@ function missionCard(site: Site, mission: Mission) {
         coverCard("Making your squad at", field, mode.id, mode.mission.side),
       ),
     );
+  const anyone = card.querySelector<HTMLButtonElement>("[data-anyone]");
+  if (anyone) {
+    const level = () => site.choices.now.difficulty;
+    let front: Front | undefined;
+    const say = () => {
+      const squad = pickSquad(front?.squads ?? [], field.id, level());
+      anyone.querySelector("small")!.textContent = squad
+        ? `${squad.players} waiting for you on ${difficultyNames[squad.difficulty ?? "regular"]}`
+        : "Others can join you";
+    };
+    stops.add(site.online.watch((now) => ((front = now), say())));
+    stops.add(site.choices.listen(say));
+    anyone.addEventListener("click", async () => {
+      anyone.disabled = true;
+      const squad = await site.online.squadOn(field.id, level());
+      if (!card.isConnected) return;
+      anyone.disabled = false;
+      site.play(
+        squadQuery(
+          {
+            room: squad?.room ?? newSquadRoom(),
+            field,
+            side: mode.mission.side,
+            mode: mode.id,
+            difficulty: squad?.difficulty ?? level(),
+            anyone: !squad,
+          },
+          site.params,
+        ),
+        coverCard(squad ? "Joining a squad at" : "Making your squad at", field, mode.id, mode.mission.side),
+      );
+    });
+  }
   card
     .querySelector<HTMLButtonElement>("[data-alone]")!
     .addEventListener("click", () =>
@@ -93,6 +126,6 @@ export function missionsPage(site: Site): Page {
   const setup = step("How hard", difficultyTiles(site.choices, stops, "mission-difficulty"));
   if (coopEndpoint()) setup.append(listed);
   element.querySelector(".missions-setup")!.append(setup);
-  element.querySelector(".mission-cards")!.append(...missions.map((m) => missionCard(site, m)));
+  element.querySelector(".mission-cards")!.append(...missions.map((m) => missionCard(site, stops, m)));
   return { element, stop: () => stops.run() };
 }

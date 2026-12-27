@@ -246,7 +246,7 @@ function coopFields(): Omit<MusterMap, "size" | "tanks" | "rain">[] {
 // "Open squad": the room goes on the co-op page's list. Remembered per browser.
 export function squadOpen() {
   try {
-    return saveStore.getItem(squadOpenKey) !== "0";
+    return params.has("anyone") || saveStore.getItem(squadOpenKey) !== "0";
   } catch {
     return true;
   }

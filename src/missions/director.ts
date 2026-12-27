@@ -60,7 +60,10 @@ const startOf = (g: Game, p: Soldier) => g.map.mission!.start[p.teamIndex % g.ma
 function seats(g: Game) {
   for (const p of own(g)) {
     if (isPlayer(g, p)) {
-      if (p.away) {
+      // A bot of ours the script had out there was in this seat: the newcomer comes in as himself.
+      const taken = !!g.mission!.roles[p.id] && g.humanPlayerIds.includes(p.id);
+      if (taken) delete g.mission!.roles[p.id];
+      if (p.away || taken) {
         const mate = players(g).find((q) => q !== p && standing(q) && !off(q));
         placeAt(g, p, mate ? { x: mate.x, y: mate.y, z: mate.z, yaw: mate.yaw } : startOf(g, p));
       }
