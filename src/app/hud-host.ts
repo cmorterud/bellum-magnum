@@ -49,7 +49,6 @@ import {
   displayedScoreboard,
   setDisplayedScoreboard,
   game,
-  hitUntil,
   identityNoticeUntil,
   paused,
   setPaused,
@@ -193,9 +192,6 @@ export const hudHost: HudHost = {
   },
   get held() {
     return held;
-  },
-  get hitUntil() {
-    return hitUntil;
   },
   get hudTargets() {
     return hudTargets;

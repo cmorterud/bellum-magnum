@@ -1,4 +1,5 @@
 // Starting, pausing and resuming a battle, and capturing the mouse for it.
+import { hitFeel } from "./hit-feel";
 import type { ArtilleryBanner } from "../artillery-prompt";
 import { buttons } from "./buttons";
 import { closePause, pausePage } from "./pause-page";
@@ -63,7 +64,6 @@ import {
   setYaw,
   setPitch,
   setStarted,
-  setHitUntil,
   setDamageUntil,
   setArtilleryNotice,
   setArtilleryNoticeUntil,
@@ -335,7 +335,8 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   battlePerformance.reset(operationStart);
   setStarted(true);
   fieldReports.beginBattle();
-  setHitUntil(setDamageUntil(0));
+  setDamageUntil(0);
+  hitFeel.reset();
   setArtilleryNotice("");
   setArtilleryNoticeUntil(0);
   artilleryWatch.reset();
