@@ -412,7 +412,7 @@ export class Game {
     this.aidPosts = layAidPosts(this);
     this.hold = createHold(this.map);
     this.orders = createOrders(this);
-    this.mission = createMission(this.map, options.attempt);
+    this.mission = createMission(this.map, options.attempt, seed);
     this.seed = seed;
     if (this.offensive && options.zeroHour !== false) {
       const zero = createZeroHour(this, this.offensive.attacker);
