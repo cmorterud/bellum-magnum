@@ -206,8 +206,8 @@ function buildSurfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalT
   m.glossMapChannel = "r";
   // Broad soil highlights must not bleach an entire bank as its normal
   // turns toward the sun. Separate puddles retain their glossy water finish.
-  m.gloss = ground ? 0.35 : kind === "bark" ? 0.18 : kind === "floorboards" ? 0.25 : 0.6;
-  m.specular = color(ground ? "#343b30" : "#252728");
+  m.gloss = kind === "glass" ? 0.92 : ground ? 0.35 : kind === "bark" ? 0.18 : kind === "floorboards" ? 0.25 : 0.6;
+  m.specular = color(ground ? "#343b30" : kind === "glass" ? "#4d565a" : "#252728");
   if (ground) {
     for (const channel of ["diffuse", "normal", "gloss"] as const) {
       m[`${channel}MapTiling`].set(3 / self.map.width, 3 / self.map.depth);

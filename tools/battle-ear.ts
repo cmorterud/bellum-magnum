@@ -15,6 +15,8 @@ import { supportsTanks } from "../src/tanks";
 import { BattlefieldFeedback, type SoundCue } from "../src/battlefield";
 import { enclosure, mapSpace } from "../src/gun-voices";
 import { eyeHeightOf } from "../src/crouch";
+import { MenVoices } from "../src/men-voices";
+import type { VoiceCall } from "../src/voice-bank";
 
 const [mapId = "spring-offensive", seed = "1", from = "60", seconds = "30", out = "/tmp/ear.json", size] = process.argv.slice(2);
 const field = battlefields.find((m) => m.id === mapId);
@@ -64,9 +66,15 @@ function danger(cue: SoundCue): string {
 }
 const shotKinds = new Set(["rifle", "serviceRifle", "machineGun", "pistol", "heavyGun"]);
 const ears: { t: number; x: number; y: number; z: number; yaw: number; pitch: number; muffle: number; enclosed: number; hp: number }[] = [];
-const ear = new BattlefieldFeedback((cue) => {
-  if (g.tick >= start) cues.push({ ...cue, danger: danger(cue), t: +((g.tick - start) / 30).toFixed(4) });
-});
+const voices: (VoiceCall & { t: number })[] = [];
+const ear = new BattlefieldFeedback(
+  (cue) => {
+    if (g.tick >= start) cues.push({ ...cue, danger: danger(cue), t: +((g.tick - start) / 30).toFixed(4) });
+  },
+  new MenVoices((call) => {
+    if (g.tick >= start) voices.push({ ...call, t: +((g.tick - start) / 30).toFixed(4) });
+  }),
+);
 ear.reset(g);
 while (g.phase === "playing" && g.tick < end) {
   g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
@@ -100,9 +108,13 @@ writeFileSync(
     space: mapSpace(map),
     weapons: [...new Set(g.players.map((p) => p.weaponId))],
     cues,
+    voices,
     ears,
   }),
 );
 const kinds: Record<string, number> = {};
 for (const c of cues) kinds[c.danger || "other"] = (kinds[c.danger || "other"] ?? 0) + 1;
 console.log(mapId, seed, `${cues.length} sounds, alive ${ears.filter((e) => e.hp > 0).length}/${ears.length} ticks`, JSON.stringify(kinds));
+const said: Record<string, number> = {};
+for (const v of voices) said[v.sound] = (said[v.sound] ?? 0) + 1;
+console.log("voices", voices.length, JSON.stringify(said));

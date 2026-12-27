@@ -296,8 +296,8 @@ export function handle(e: Event) {
     // A takedown is quiet: only a few steps away does anyone hear it.
     const carries = e.kind === "takedown" ? takedownHeard : 24;
     if (!heard && dist(listener, e.phase === "start" ? from : e.at) < carries) {
-      if (e.phase === "start" && e.kind === "charge") playChargeYell(audio, own ? null : from, 1, own ? 0.045 : 0.05);
-      else if (e.phase === "start") playThrust(audio, own ? null : from, blunt(e.kind));
+      if (e.phase === "start" && e.kind === "charge") playChargeYell(audio, own ? null : from, 1, own ? 0.045 : 0.05, e.actor);
+      else if (e.phase === "start") playThrust(audio, own ? null : from, blunt(e.kind), undefined, e.actor);
       else
         playBladeHit(
           audio,
@@ -306,13 +306,14 @@ export function handle(e: Event) {
           !!e.killed,
           undefined,
           !!game.players.find((q) => q.id === e.target)?.strawDummy,
+          e.target ?? undefined,
         );
     }
   }
   if (e.type === "kick" && audio && dist(listener, e.at) < 24) {
     const near = e.actor === game.localPlayerId || e.target === game.localPlayerId;
-    if (e.phase === "start") playThrust(audio, near ? null : e.at, true);
-    else playBladeHit(audio, near ? null : e.at, true, false);
+    if (e.phase === "start") playThrust(audio, near ? null : e.at, true, undefined, e.actor);
+    else playBladeHit(audio, near ? null : e.at, true, false, undefined, false, e.target ?? undefined);
   }
   if (e.type === "callout" && listener.hp > 0 && e.actor !== game.localPlayerId) {
     const speaker = game.players.find((q) => q.id === e.actor);
