@@ -2071,6 +2071,19 @@ b.behind, span.behind { color: #e0907e; }
 .doubt-mark { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; background: linear-gradient(0deg, #efd07b var(--doubt), #101a1acc var(--doubt)); border: 1px solid #ede5c8; color: #ede5c8; }
 .doubt-mark b { font-size: 14px; line-height: 1; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .doubt-mark.sure { background: #d8583f; }
+/* A gunner over the field and the men below him (src/app/eye-hud.ts). */
+.eye-pin { position: absolute; top: 0; left: 0; z-index: 3; pointer-events: none; display: grid; justify-items: center; gap: 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.eye-pin[hidden], .bomb-ring[hidden] { display: none; }
+.eye-pin i { width: 0; height: 0; border: 6px solid transparent; border-top: 8px solid currentColor; border-bottom: 0; filter: drop-shadow(0 0 1px #000); }
+.eye-pin.own, .eye-pin.place { color: #8fd0e2; }
+.eye-pin.enemy { color: #ef6a50; }
+.eye-pin.near i { border-width: 8px; border-top-width: 11px; }
+.eye-pin.away { padding: 2px 8px; background: #101a1ab3; }
+.eye-pin.away i { display: none; }
+.eye-pin.place { opacity: 0.75; }
+.bomb-ring { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; border: 2px dashed #f4e9cfcc; border-radius: 50%; box-shadow: 0 0 3px #000a; }
+.bomb-ring.on { border: 2px solid #ffb347; }
+.bomb-ring.ours { border: 2px solid #8fd0e2; }
 .air-mark { position: absolute; display: grid; justify-items: center; gap: 2px; transform: translate(-50%, -100%); font-size: 10px; font-weight: 700; letter-spacing: 0.6px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .air-mark i { width: 0; height: 0; border: 5px solid transparent; border-top: 7px solid currentColor; border-bottom: 0; }
 .air-mark.own { color: #8fd0e2; }

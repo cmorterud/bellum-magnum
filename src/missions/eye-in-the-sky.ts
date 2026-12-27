@@ -1,253 +1,46 @@
 // Eye in the Sky: two airmen are down between the lines on the Spring Offensive.
-// One player rides the observer's seat of a two-seater circling overhead, with
-// a Lewis gun and a rack of small bombs; everyone else goes out on foot, cuts
-// the pilot loose, carries him in, and goes back for his observer. A player alone has the gun, and a scripted
-// man makes the run (src/missions/stand-in.ts).
+// One player rides the observer's seat of a two-seater circling overhead, with a Lewis gun, a rack of small
+// bombs and the only clear view of the field (src/missions/eye/plane.ts); everyone else goes out on foot,
+// cuts the pilot loose at the chalk quarry and carries him to the ruined church, then takes the second airman
+// back from the guards who are walking him to their trench (src/missions/eye/captive.ts). A player alone has the
+// gun or the run, whichever he asks for, and a scripted man has the other (src/missions/stand-in.ts).
 import { angleDelta, turnToward } from "../awareness";
 import { idle, type Command } from "../command";
 import type { V3 } from "../engine/vec";
-import { artilleryExplosionProfile } from "../destruction";
+import { seatNames } from "../car-rules";
 import { dist, groundHeight } from "../map";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
-import {
-  apart,
-  bringOn,
-  canStandAgain,
-  enemies,
-  goalInReach,
-  gunAloft,
-  hunters,
-  onDifficulty,
-  placeAt,
-  players,
-  sendAway,
-  standing,
-} from "./crew";
+import { apart, bringOn, canStandAgain, enemies, goalInReach, hunters, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
+import { captiveCommand, guardCommand, left, march, takeHim, toTheirTrench } from "./eye/captive";
+import { airmanCommand, car, carOf, driveCommand, holdCar, railhead, riderCommand, sendCar, stop, waits } from "./eye/car";
+import { bombTanks, host, hostCommand, parkTanks, readyHost, tanksComing } from "./eye/host";
+import { church, cleared, doors, lines, marchOf, on, others, pews, pits, roadHome, roadIn, watchOf, wreckOf } from "./eye/ground";
+import { eyeRules } from "./eye/rules";
+import { afoot, exposed, fly, flyPast, forFoot, nearMen, newEye, newPlane, observer, ours, rideGun } from "./eye/plane";
 import { finish, hearten, open, recover } from "./flow";
-import { missionPlayers } from "./stand-in";
-import type { MissionGoal, MissionPlan, MissionScript, MissionState, Plane, Post } from "./types";
-
-export const eyeRules = {
-  // The two-seater's round: how wide, how high over the ground there, how fast (m/s), and how it leans into it.
-  radius: 52,
-  height: 30,
-  speed: 17,
-  bank: 0.3,
-  // How fast the middle of the round follows the men on foot, a share a second.
-  follows: 0.12,
-  // The observer's place, from the middle of the aeroplane: behind the wings, his boots in the floor.
-  seat: { back: 1.35, down: 0.6 },
-  rounds: 1200,
-  kick: 0.6,
-  bombs: 8,
-  bombEvery: 30,
-  // A bomb this near one of his own men hurts him: he has been warned.
-  ownReach: 6.5,
-  ownHurt: 45,
-  // What a machine gunner on the ground takes off the aeroplane a second, and how far he can reach.
-  flak: { recruit: 0.4, regular: 0.5, veteran: 0.6 },
-  flakReach: 125,
-  flakGuns: { recruit: 1, regular: 2, veteran: 2 },
-  flakEvery: 40 * 30,
-  // Cutting the pilot out of the wreck, and taking him up again where he was let fall.
-  cutTicks: 14 * 30,
-  // Tying up the second man's leg.
-  bindTicks: 8 * 30,
-  liftTicks: 45,
-  // How far behind his neck the other lies.
-  slung: 0.3,
-  guards: { recruit: 2, regular: 3, veteran: 3 },
-  // Men after the party on foot at once, for one of them and for each more, and how often more come and how many.
-  most: { recruit: 4, regular: 5, veteran: 6 },
-  mostEach: 1,
-  waveEvery: { recruit: 14 * 30, regular: 13 * 30, veteran: 11 * 30 },
-  wave: { recruit: 2, regular: 2, veteran: 3 },
-  fuelSeconds: { recruit: 420, regular: 360, veteran: 330 },
-  home: 4.5,
-  // How near an enemy has to be for the scripted man to leave his work for him.
-  minds: 14,
-  // How long the scripted man lies low when he is badly hit.
-  lies: 8 * 30,
-  // Veteran: a scout comes for the two-seater. How far off it swings, how hard it bites and how much it takes.
-  scoutFirst: 40 * 30,
-  scoutEvery: 45 * 30,
-  scoutHp: 110,
-  scoutBite: 2.6,
-  scoutReach: 75,
-  scoutSize: 2.4,
-};
-
-// The wreck, and beside it the way in to whoever is stuck in it.
-const wreck = { x: 29, z: -16.5 },
-  stuck = { x: 27, z: -12.5 },
-  // Where the pilot's observer crawled to.
-  hollow = { x: 24, z: 22 },
-  lines = { x: -43, z: -13 };
-const guards: { x: number; z: number; yaw: number }[] = [
-  { x: 31, z: -9, yaw: -Math.PI / 2 },
-  { x: 30, z: -20, yaw: -Math.PI / 2 },
-  { x: 20, z: -20, yaw: -Math.PI / 2 },
-  { x: 36, z: -14, yaw: -Math.PI / 2 },
-  { x: 14, z: -8, yaw: -Math.PI / 2 },
-  { x: 22, z: -4, yaw: -Math.PI / 2 },
-];
-// Where the machine guns that reach for the aeroplane are set up, and where the rest come from.
-const flakPits = [
-  { x: 44, z: 14 },
-  { x: 40, z: -42 },
-  { x: 12, z: 28 },
-  { x: 8, z: -46 },
-];
-const doors = [
-  { x: 58, z: -24 },
-  { x: 60, z: 2 },
-  { x: 56, z: -44 },
-  { x: 50, z: 26 },
-  { x: 16, z: -58 },
-  { x: 14, z: 42 },
-];
-const on = (g: Pick<Game, "map">, s: { x: number; z: number; yaw?: number }): Post => ({ ...s, y: groundHeight(s.x, s.z, g.map) });
+import { resting } from "./pacing";
+import { missionObserver, missionPlayers } from "./stand-in";
+import type { MissionGoal, MissionPlan, MissionScript, MissionState, Plane } from "./types";
 
 const plan: MissionPlan = {
   id: "eye-in-the-sky",
   team: "blue",
   seats: 4,
-  crew: 20,
+  // The big attack has a hundred: those who fall come on again as others.
+  crew: 64,
+  hurt: 0.5,
+  // The men who go over with the party, the two airmen, and the driver of the car.
+  friends: others.length + 3,
   cutters: true,
+  gunship: true,
   start: [0, 1, 2, 3].map((i) => ({ x: lines.x - (i % 2) * 1.6, y: 0, z: lines.z + (i - 1.5) * 1.8, yaw: Math.PI / 2 })),
-  seconds: 10 * 60,
+  seconds: 16 * 60,
 };
 
-/** The players on foot, or the man who makes the run for a player alone. */
-const afoot = (g: Game) => players(g).filter((p) => !p.aloft);
-const observer = (g: Game) => players(g).find((p) => p.aloft && p.hp > 0);
 const goal = (m: MissionState, id: string) => m.goals.find((q) => q.id === id)!;
 const carrier = (g: Game, m: MissionState) => (m.tally.pilot === undefined ? undefined : g.players[m.tally.pilot]);
 
-// The aeroplane at this tick of its round.
-function fly(g: Game, m: MissionState) {
-  const R = eyeRules,
-    t = m.tally,
-    men = afoot(g).filter((p) => p.hp > 0);
-  if (men.length) {
-    const x = men.reduce((s, p) => s + p.x, 0) / men.length,
-      z = men.reduce((s, p) => s + p.z, 0) / men.length;
-    // A little ahead of them, on the enemy's side.
-    t.cx += ((x + 12 - t.cx) * R.follows) / 30;
-    t.cz += ((z - t.cz) * R.follows) / 30;
-  }
-  t.round += R.speed / R.radius / 30;
-  const was = m.planes?.find((p) => p.id === 1),
-    x = t.cx + Math.cos(t.round) * R.radius,
-    z = t.cz + Math.sin(t.round) * R.radius,
-    y = 2 + R.height + Math.sin(g.tick / 70) * 0.8;
-  const own: Plane = {
-    id: 1,
-    side: "ours",
-    x,
-    y,
-    z,
-    yaw: t.round + Math.PI,
-    pitch: 0,
-    roll: R.bank,
-    vx: was ? x - was.x : 0,
-    vy: was ? y - was.y : 0,
-    vz: was ? z - was.z : 0,
-    turn: R.speed / R.radius / 30,
-    at: g.tick,
-  };
-  m.planes = [own, ...(m.planes ?? []).filter((p) => p.id !== 1)];
-  return own;
-}
-
-// The scout that comes for them on Veteran: long swings past the two-seater, guns
-// going whenever its nose is on them.
-function scout(g: Game, m: MissionState, own: Plane) {
-  const R = eyeRules,
-    t = m.tally;
-  let s = m.planes!.find((p) => p.side === "theirs");
-  if (!s) {
-    if (g.botSettings.difficulty !== "veteran" || g.tick < (t.scoutAt ??= g.tick + R.scoutFirst)) return;
-    s = {
-      id: 2,
-      side: "theirs",
-      x: own.x + 160,
-      y: own.y + 30,
-      z: own.z,
-      yaw: 0,
-      pitch: 0,
-      roll: 0,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      turn: 0,
-      at: g.tick,
-    };
-    m.planes!.push(s);
-    t.scoutHp = R.scoutHp;
-    t.scoutFrom = g.tick;
-    g.emit({ type: "mission", phase: "scout" });
-  }
-  const before = { x: s.x, y: s.y, z: s.z, yaw: s.yaw };
-  if (t.scoutHp <= 0) {
-    // Going down, turning on itself, till it meets the ground.
-    s.yaw += 0.09;
-    s.pitch = Math.max(-1.1, s.pitch - 0.02);
-    s.x += Math.sin(s.yaw) * 0.5;
-    s.z -= Math.cos(s.yaw) * 0.5;
-    s.y -= 0.5;
-    if (s.y <= groundHeight(s.x, s.z, g.map) + 1) {
-      g.explode({ x: s.x, y: groundHeight(s.x, s.z, g.map) + 0.5, z: s.z }, -1, null, artilleryExplosionProfile);
-      m.planes = m.planes!.filter((p) => p !== s);
-      t.scoutAt = g.tick + R.scoutEvery;
-      return;
-    }
-  } else {
-    const a = ((g.tick - t.scoutFrom) / 30) * 0.55,
-      far = Math.max(0, 1 - (g.tick - t.scoutFrom) / 120) * 90;
-    s.x = own.x + Math.cos(a) * (62 + far);
-    s.z = own.z + Math.sin(2 * a) * 26;
-    s.y = own.y + 7 + Math.sin(a * 1.7) * 6 + far * 0.3;
-    if (dist(s, before) > 0.01) {
-      s.yaw = Math.atan2(s.x - before.x, before.z - s.z);
-      s.pitch = Math.atan2(s.y - before.y, dist(s, before));
-    }
-    s.roll = Math.max(-1, Math.min(1, angleDelta(before.yaw, s.yaw) * 14));
-    const off = Math.abs(angleDelta(s.yaw, Math.atan2(own.x - s.x, s.z - own.z)));
-    if (dist(s, own) < R.scoutReach && off < 0.55) {
-      t.plane -= R.scoutBite / 30;
-      if (g.tick % 4 === 0) tracer(g, s, own);
-    }
-    // The observer's rounds that pass close enough go into it.
-    const gunner = observer(g);
-    for (const b of g.projectiles) {
-      if (b.actor !== gunner?.id || Math.hypot(b.x - s.x, b.y - s.y, b.z - s.z) > 12) continue;
-      if (passes(b, s) < R.scoutSize) {
-        t.scoutHp -= 11;
-        b.remaining = 0;
-      }
-    }
-    if (t.scoutHp <= 0) g.emit({ type: "mission", phase: "downedScout" });
-  }
-  s.vx = s.x - before.x;
-  s.vy = s.y - before.y;
-  s.vz = s.z - before.z;
-  s.turn = angleDelta(before.yaw, s.yaw);
-  s.at = g.tick;
-}
-/** How near a round in flight comes to a point within the last tick's flight. */
-export function passes(b: { x: number; y: number; z: number; vx: number; vy: number; vz: number }, at: V3) {
-  const x = b.vx / 30,
-    y = b.vy / 30,
-    z = b.vz / 30,
-    l = x * x + y * y + z * z || 1;
-  const dx = at.x - b.x,
-    dy = at.y - b.y,
-    dz = at.z - b.z,
-    u = Math.max(-1, Math.min(1, (dx * x + dy * y + dz * z) / l));
-  return Math.hypot(dx - x * u, dy - y * u, dz - z * u);
-}
 // A round to be seen going by, which does no harm of its own: what is coming at the aeroplane is counted, not aimed.
 function tracer(g: Game, from: V3, to: V3) {
   const aim = { x: to.x + (g.random() - 0.5) * 7, y: to.y + (g.random() - 0.5) * 5, z: to.z + (g.random() - 0.5) * 7 };
@@ -275,48 +68,57 @@ const guns = (g: Game, m: MissionState) => enemies(g).filter((p) => p.hp > 0 && 
 function flak(g: Game, m: MissionState, own: Plane) {
   const R = eyeRules;
   for (const p of guns(g, m)) {
-    if (dist(p, own) > R.flakReach) continue;
+    if (dist(p, own) > R.flakReach || m.eye!.way === "away") continue;
     // He has to have his gun round on them.
     if (Math.abs(angleDelta(p.yaw, Math.atan2(own.x - p.x, p.z - own.z))) > 0.25) continue;
-    m.tally.plane -= onDifficulty(g, R.flak) / 30;
+    m.tally.plane -= (onDifficulty(g, R.flak) * exposed(m.eye!)) / 30;
     if ((g.tick + p.id * 7) % 90 < 55 && g.tick % 4 === 0) tracer(g, { x: p.x, y: p.y + 1.3, z: p.z }, own);
   }
-  if (g.tick < m.tally.flakAt || guns(g, m).length >= onDifficulty(g, R.flakGuns)) return;
+  if (g.tick < m.tally.flakAt || guns(g, m).length >= onDifficulty(g, m.tally.host === undefined ? R.flakGuns : R.host.flakGuns)) return;
   m.tally.flakAt = g.tick + R.flakEvery;
-  const near = (s: { x: number; z: number }) => Math.min(...afoot(g).map((p) => dist(p, s)));
-  const pit = flakPits.filter((s) => near(s) > 18 && !guns(g, m).some((p) => dist(p, s) < 6))[Math.floor(g.random() * 3)] ?? flakPits[0];
-  if (near(pit) > 14) bringOn(g, m, on(g, pit), { kind: "flak" });
+  const near = (s: { x: number; z: number }) => nearMen(g, s);
+  const pit = pits.filter((s) => near(s) > 18 && !guns(g, m).some((p) => dist(p, s) < 6))[Math.floor(g.random() * 3)] ?? pits[0];
+  if (near(pit) > 14) bringOn(g, m, on(g.map, pit), { kind: "flak" });
 }
 
 // More of them come over for the men on foot, from whichever side is not too near.
 function wave(g: Game, m: MissionState) {
   const R = eyeRules,
     men = afoot(g).filter((p) => p.hp > 0);
-  if (!men.length || g.tick < m.tally.next) return;
-  // Once the pilot is out they want him back.
-  const pressed = m.stage !== "out" ? 0.8 : 1;
-  m.tally.next = g.tick + Math.round(onDifficulty(g, R.waveEvery) * pressed);
-  const most = onDifficulty(g, R.most) + R.mostEach * (men.length - 1);
+  // A rest is a rest (src/missions/pacing.ts).
+  if (!men.length || g.tick < m.tally.next || resting(m)) return;
+  m.tally.next = g.tick + onDifficulty(g, R.waveEvery);
+  send(g, m, onDifficulty(g, R.wave), forFoot(g, R.most));
+}
+// So many of them at once, as long as there are fewer than `most` about, from one of the doors nearest the party.
+function send(g: Game, m: MissionState, n: number, most: number) {
+  const men = afoot(g).filter((p) => p.hp > 0);
+  if (!men.length) return;
   const near = (s: { x: number; z: number }) => Math.min(...men.map((p) => dist(p, s)));
   const door = doors
-    .filter((s) => near(s) > 24)
+    .filter((s) => near(s) > 28)
     .sort((a, b) => near(a) - near(b))
     .slice(0, 3)[Math.floor(g.random() * 3)];
   if (!door) return;
-  for (let i = 0; i < onDifficulty(g, R.wave) && hunters(g, m).length < most; i++)
-    bringOn(g, m, on(g, { x: door.x + i * 1.5, z: door.z + ((i % 2) - 0.5) * 3 }), { kind: "hunt" });
+  for (let i = 0; i < n && hunters(g, m).length < most; i++)
+    bringOn(g, m, on(g.map, { x: door.x + i * 1.5, z: door.z + ((i % 2) - 0.5) * 3 }), { kind: "hunt" });
 }
 
-// The wounded pilot in the wreck: a man of ours who lies there to be fetched.
-function layPilot(g: Game, m: MissionState, at: V3) {
-  const spare = g.players.find((p) => p.team === plan.team && !players(g).includes(p) && (p.away || p.id === m.tally.casualty));
-  if (!spare) return;
+// One of ours who lies there to be fetched, or goes where the script takes him.
+function bringAirman(g: Game, m: MissionState, at: V3) {
+  const spare =
+    g.players[m.tally.casualty] ?? g.players.find((p) => p.team === plan.team && !players(g).includes(p) && p.away && !m.roles[p.id]);
+  if (!spare) return undefined;
   m.tally.casualty = spare.id;
-  placeAt(g, spare, { x: at.x, y: groundHeight(at.x, at.z, g.map), z: at.z, yaw: Math.PI / 2 });
+  placeAt(g, spare, { ...on(g.map, at), yaw: Math.PI / 2 });
   // Out of the fight: nobody shoots at him, and nothing more can happen to him.
   spare.aloft = true;
   spare.unarmed = true;
-  spare.prone = true;
+  return spare;
+}
+function layPilot(g: Game, m: MissionState, at: V3) {
+  const man = bringAirman(g, m, at);
+  if (man) man.prone = true;
 }
 // Across the shoulders of whoever has him.
 function sling(p: Soldier | undefined, bearer: Soldier) {
@@ -337,49 +139,103 @@ function dropPilot(g: Game, m: MissionState, at: V3) {
   delete m.tally.atZ;
   const q = goal(m, "pilot");
   Object.assign(q, { x: at.x, y: at.y, z: at.z, ticks: eyeRules.liftTicks, progress: 0, done: false, open: true, verb: "PICK HIM UP" });
-  goal(m, "home").open = false;
+  goal(m, "church").open = false;
   layPilot(g, m, at);
   m.orders = "You dropped him. Pick him up again";
 }
 
-// One of them is in: back out for the other, or home for good.
-function home(g: Game, m: MissionState) {
+// The first of them lies in the church; they have the other.
+function firstIn(g: Game, m: MissionState) {
   const bearer = carrier(g, m);
   if (bearer) bearer.burdened = undefined;
   delete m.tally.pilot;
   delete m.tally.atX;
   delete m.tally.atZ;
-  const casualty = g.players[m.tally.casualty];
-  if (casualty) sendAway(casualty);
-  if (m.tally.saved) return finish(g, m, "won", "You saved both airmen", 6);
+  layPilot(g, m, { ...pews[0], y: 0 });
+  // He stays there, and the next man is another.
+  m.roles[m.tally.casualty] = { kind: "post", at: on(g.map, pews[0]) };
+  m.tally.first = m.tally.casualty;
+  delete m.tally.casualty;
   m.tally.saved = 1;
   // One in gives them the heart to get up once more.
-  m.winds++;
-  const at = on(g, hollow);
-  Object.assign(goal(m, "pilot"), {
-    label: "Second airman",
-    verb: "BANDAGE HIS LEG",
-    x: at.x,
-    y: at.y,
-    z: at.z,
-    ticks: eyeRules.bindTicks,
-    progress: 0,
-    done: false,
-    open: true,
-  });
-  goal(m, "home").open = false;
-  layPilot(g, m, at);
-  m.orders = "One more to save. He crawled off to the right";
+  m.winds += afoot(g).length > 1 ? 1 : eyeRules.aloneAgain;
   m.tally.bombs = Math.min(eyeRules.bombs, m.tally.bombs + 4);
+  const q = goal(m, "pilot");
+  q.done = true;
+  q.open = false;
+  goal(m, "church").open = false;
+  const man = bringAirman(g, m, on(g.map, marchOf(m).from));
+  if (man) takeHim(g, m, man);
+  Object.assign(goal(m, "captive"), { open: true, place: true });
+  m.orders = "They caught the second pilot. Stop his guards";
+  m.tally.next = g.tick + 25 * 30;
   hearten(g);
-  open(g, m, "again");
+  open(g, m, "captive");
+}
+// While they have him, and on the way back with him.
+function captive(g: Game, m: MissionState) {
+  const man = g.players[m.tally.captive],
+    q = goal(m, "captive");
+  if (!m.tally.freed) {
+    q.x = man.x;
+    q.y = man.y;
+    q.z = man.z;
+    const loose = left(g, m);
+    if (loose !== !q.place) {
+      q.place = loose ? undefined : true;
+      q.mark = loose ? "FREE HIM" : "STOP THEM";
+      if (!loose) q.progress = 0;
+    }
+    if (march(g, m)) return finish(g, m, "failed", "They took the pilot into their trench");
+  } else if (dist(man, church) < eyeRules.home + 1.5) {
+    m.tally.saved = 2;
+    attack(g, m);
+  }
+}
+
+// Both are in; and as the fog goes up the whole field is walking at them.
+function attack(g: Game, m: MissionState) {
+  const R = eyeRules.host,
+    man = g.players[m.tally.captive];
+  Object.assign(man, on(g.map, pews[1]), { prone: true });
+  m.roles[man.id] = { kind: "post", at: on(g.map, pews[1]) };
+  goal(m, "captive").open = false;
+  Object.assign(goal(m, "church"), { open: true, mark: "HOLD" });
+  m.fog!.since = g.tick;
+  m.tally.host = g.tick;
+  m.winds += R.winds * afoot(g).length;
+  // Patched up while the fog kept their guns quiet.
+  m.tally.plane = Math.max(m.tally.plane, R.plane);
+  m.tally.bombs = Math.min(R.most, m.tally.bombs + R.bombs);
+  m.clock = "CAR COMING";
+  m.deadline = g.tick + R.seconds * 30;
+  m.orders = "Hold the church until your car comes";
+  hearten(g);
+  open(g, m, "host");
+}
+function hold(g: Game, m: MissionState) {
+  const R = eyeRules.host,
+    inIt = enemies(g).some((p) => p.hp > 0 && dist(p, church) < R.church),
+    ours = afoot(g).some((p) => standing(p) && dist(p, church) < R.party);
+  // Once they are in the car there is nobody there to take.
+  m.tally.taking = inIt && !ours && !m.tally.loaded ? (m.tally.taking ?? 0) + 1 : Math.max(0, (m.tally.taking ?? 0) - 3);
+  if (m.tally.taking > R.takes) return finish(g, m, "failed", "They took the church and both pilots");
+  if (m.stage !== "host") return;
+  // It is on its way before it is wanted.
+  if (m.tally.carAt === undefined && g.tick > m.deadline! - 7 * 30) sendCar(g, m);
+  if (g.tick < m.deadline!) return;
+  m.clock = "FUEL";
+  m.deadline = g.tick + eyeRules.car.seconds * 30;
+  m.orders = "Your car is coming up the road. Get in";
+  Object.assign(goal(m, "church"), { label: "Car", mark: "GET IN", ...on(g.map, stop) });
+  open(g, m, "car");
 }
 
 function seat(g: Game, m: MissionState) {
   const humans = g.humanPlayerIds.map((id) => g.players[id]).filter((p) => p && p.hp > 0);
-  let gunner = humans.find((p) => p.aloft);
+  let gunner = players(g).find((p) => p.aloft && p.hp > 0);
   if (!gunner && humans.length) {
-    // One man flies, turn about from go to go; the rest walk.
+    // One man has the gun, turn about from go to go; the rest walk.
     gunner = humans[(m.attempt ?? 0) % humans.length];
     if (g.tick > 1 && humans.length > 1) gunner = humans.find((p) => p.downed) ?? gunner;
   }
@@ -395,33 +251,118 @@ function seat(g: Game, m: MissionState) {
     const spare = g.players.find((p) => p.team === plan.team && p.away && !g.humanPlayerIds.includes(p.id));
     if (spare) {
       m.partner = spare.id;
-      placeAt(g, spare, on(g, plan.start[1]));
+      placeAt(g, spare, on(g.map, plan.start[1]));
     }
   } else if (humans.length > 1 && m.partner !== undefined) {
-    // A second player has come: the run is his.
+    // A second player has come: what the scripted man had is his.
     const p = g.players[m.partner];
     m.partner = undefined;
-    if (m.tally.pilot === p.id) dropPilot(g, m, on(g, p));
+    if (m.tally.pilot === p.id) dropPilot(g, m, on(g.map, p));
     sendAway(p);
+  }
+}
+
+// A player alone asks for the gun with 1 and for the ground with 2: the two men change places, each as he stands.
+const hands: (keyof Soldier)[] = [
+  ...(["x", "y", "z", "yaw", "pitch", "vx", "vz", "hp", "aloft", "downed", "downedThisLife", "dressed", "burdened"] as const),
+  ...(["crouched", "prone", "fall", "hop", "mantle", "melee", "suppression", "lastHit", "recentDamage", "protectedUntil"] as const),
+  ...(["loadout", "pendingLoadout", "weapon", "weaponId", "equippedSlot", "inventory", "ammo", "reserve", "reloadAt"] as const),
+  ...(["nextShot", "grenades", "smokes", "barrel", "path", "sidecar"] as const),
+];
+export function changePlaces(g: Game, m: MissionState) {
+  const own = g.players[g.humanPlayerIds.find((id) => g.players[id])!],
+    other = g.players[m.partner ?? -1];
+  if (!own || !other) return;
+  const a = own as unknown as Record<string, unknown>,
+    b = other as unknown as Record<string, unknown>;
+  for (const k of hands) [a[k], b[k]] = [b[k], a[k]];
+  if (m.tally.pilot !== undefined) m.tally.pilot = m.tally.pilot === own.id ? other.id : own.id;
+  for (const b of g.sidecars.list)
+    for (const s of seatNames) if (b.seats[s] === own.id || b.seats[s] === other.id) b.seats[s] = b.seats[s] === own.id ? other.id : own.id;
+  [m.pace.hp[own.id], m.pace.hp[other.id]] = [m.pace.hp[other.id], m.pace.hp[own.id]];
+  m.rising = {};
+  for (const q of enemies(g)) if (q.target === own.id || q.target === other.id) q.target = own.aloft ? other.id : own.id;
+}
+// Asked for by the key; the change waits for the end of the tick, when everyone has moved.
+function asks(g: Game, m: MissionState, p: Soldier, c: Command) {
+  if (m.partner === undefined || p.id === m.partner || m.result || !c.equip || g.tick < (m.tally.tradedAt ?? 0)) return;
+  // On foot 1 takes the rifle first, where he has it to take.
+  if (p.aloft ? c.equip === "sidearm" : c.equip === "primary" && (p.equippedSlot !== "sidearm" || !!p.burdened)) {
+    m.tally.trade = 1;
+    c.equip = undefined;
+  }
+}
+
+// Over they go; the others make for the far side of the village, to draw the enemy's eye.
+function whistle(g: Game, m: MissionState) {
+  m.eye!.way = "round";
+  m.eye!.since = g.tick;
+  m.orders = "Reach the crashed plane and cut the pilot free";
+  open(g, m, "wreck");
+  g.emit({ type: "mission", phase: "eye", news: "whistle" });
+  for (const o of others) {
+    const p = g.players.find((q) => m.roles[q.id]?.kind === "post" && q.team === plan.team && dist(q, o.at) < 2.5);
+    if (p) m.roles[p.id] = { kind: "post", at: { ...on(g.map, o.to), yaw: Math.PI / 2 } };
   }
 }
 
 // The scripted man's own head, one for each battle.
 const brains = new WeakMap<Game, ReturnType<typeof missionPlayers>>();
+const observes = missionObserver();
+// What a scripted man does on foot, as the partner of a player alone or as a player with nobody at the keys.
+function runs(g: Game, m: MissionState, p: Soldier): Command {
+  if (m.stage === "in") return { ...idle(), yaw: Math.PI / 2 };
+  const rides = riderCommand(g, m, p);
+  if (rides) return rides;
+  let brain = brains.get(g);
+  if (!brain) brains.set(g, (brain = missionPlayers()));
+  const c = brain(g, p);
+  // At the job he leaves anyone not on top of him to the gun overhead.
+  const close = enemies(g).some((q) => q.hp > 0 && dist(q, p) < eyeRules.minds);
+  if (!p.downed && !close && goalInReach(g, p)) {
+    c.x = c.z = 0;
+    c.fire = c.aim = c.sprint = false;
+    c.interact = c.crouch = true;
+  }
+  // Badly hit, he goes to ground till the gun overhead has seen to it, but not for ever.
+  const low = `low${p.id}`;
+  if (p.hp < 40 && !m.tally[low]) m.tally[low] = g.tick;
+  if (p.hp > 85) m.tally[low] = 0;
+  if (m.tally[low] && !p.downed && g.tick - m.tally[low] < eyeRules.lies && !c.interact) {
+    c.x = c.z = 0;
+    c.sprint = false;
+    c.prone = m.tally.pilot !== p.id;
+    c.crouch = true;
+  }
+  return c;
+}
 
 export const eyeInTheSky: MissionScript = {
   plan,
+  // The car that takes them home (src/missions/eye/car.ts).
+  field: (map) => ({
+    ...map,
+    boxes: map.boxes.filter((b) => !cleared.includes(b.id!)),
+    motorcycles: [{ team: "blue", ...roadIn[0], yaw: Math.PI / 2 }],
+  }),
+  mark(m, q, p) {
+    // By the road, not over the roofs.
+    if (q.id !== "home") return undefined;
+    const bend = roadHome[8];
+    return p.z < bend.z - 9 && p.x > -9 ? { ...bend, y: p.y } : undefined;
+  },
   begin(g, m) {
-    m.stage = "out";
-    const at = on(g, wreck);
+    m.stage = "in";
+    const w = wreckOf(m),
+      again = !!m.attempt;
     m.goals = [
       {
         id: "pilot",
         label: "Pilot",
         verb: "CUT HIM FREE",
         mark: "FETCH",
-        said: "HE IS OUT · BRING HIM IN",
-        ...on(g, stuck),
+        said: "HE IS OUT · CARRY HIM TO THE CHURCH",
+        ...on(g.map, w.stuck),
         reach: 2.6,
         ticks: eyeRules.cutTicks,
         progress: 0,
@@ -429,11 +370,38 @@ export const eyeInTheSky: MissionScript = {
         done: false,
       },
       {
-        id: "home",
-        label: "Your trench",
+        id: "church",
+        label: "Church",
         verb: "",
-        mark: "HOME",
-        ...on(g, lines),
+        mark: "BRING HIM HERE",
+        ...on(g.map, church),
+        reach: 3,
+        ticks: 1,
+        progress: 0,
+        open: false,
+        done: false,
+        place: true,
+      },
+      {
+        id: "captive",
+        label: "Second pilot",
+        verb: "CUT HIS ROPE",
+        mark: "STOP THEM",
+        said: "HE CAN WALK · TAKE HIM TO THE CHURCH",
+        ...on(g.map, marchOf(m).from),
+        reach: 2.6,
+        ticks: eyeRules.captive.ropeTicks,
+        progress: 0,
+        open: false,
+        done: false,
+        place: true,
+      },
+      {
+        id: "home",
+        label: "Railhead",
+        verb: "",
+        mark: "DRIVE HERE",
+        ...on(g.map, railhead),
         reach: 3,
         ticks: 1,
         progress: 0,
@@ -443,18 +411,27 @@ export const eyeInTheSky: MissionScript = {
       },
     ] satisfies MissionGoal[];
     for (const p of players(g)) p.y = groundHeight(p.x, p.z, g.map);
-    m.orders = "Rescue two pilots. One flies, the rest go on foot";
-    Object.assign(m.tally, { plane: 100, bombs: eyeRules.bombs, round: 2.4, cx: -14, cz: -13, next: 12 * 30, flakAt: 20 * 30, bombAt: 0 });
+    m.orders = "Two pilots are down. Wait for the whistle";
+    m.tally.whistle = 30 * (again ? eyeRules.opening.again : eyeRules.opening.seconds);
+    Object.assign(m.tally, { plane: 100, bombs: eyeRules.bombs, bombAt: 0 });
+    m.tally.next = m.tally.whistle + 22 * 30;
+    m.tally.flakAt = m.tally.whistle + 14 * 30;
+    m.fog = { over: eyeRules.host.lifts };
+    holdCar(g);
+    parkTanks(g);
+    m.eye = newEye({ x: -14, z: -13 });
     m.planes = [
+      newPlane(m.eye, g.map, again),
       {
         id: 3,
         side: "wreck",
-        x: at.x,
-        y: at.y + 0.75,
-        z: at.z,
-        yaw: 1.2,
-        pitch: -0.3,
-        roll: 0.32,
+        kind: "brisfit",
+        x: w.x,
+        y: groundHeight(w.x, w.z, g.map) + 0.75,
+        z: w.z,
+        yaw: w.yaw,
+        pitch: w.pitch,
+        roll: w.roll,
         vx: 0,
         vy: 0,
         vz: 0,
@@ -463,22 +440,61 @@ export const eyeInTheSky: MissionScript = {
       },
     ];
     seat(g, m);
+    m.winds += onDifficulty(g, afoot(g).length < 2 ? eyeRules.alone : eyeRules.together);
     layPilot(g, m, goal(m, "pilot"));
-    for (const s of guards.slice(0, onDifficulty(g, eyeRules.guards))) bringOn(g, m, on(g, s), { kind: "post", at: on(g, s) });
+    for (const at of watchOf(g.map, m, forFoot(g, eyeRules.watch))) bringOn(g, m, at, { kind: "post", at });
+    // The rest of our trench stands to with them.
+    for (const { at } of others) {
+      const p = g.players.find((q) => q.team === plan.team && q.away && !players(g).includes(q) && q.id !== m.tally.casualty);
+      if (!p) break;
+      const post = { ...on(g.map, at), yaw: Math.PI / 2 };
+      placeAt(g, p, post);
+      m.roles[p.id] = { kind: "post", at: post };
+    }
   },
   tick(g, m) {
     if (!m.result) seat(g, m);
+    if (m.tally.trade) {
+      delete m.tally.trade;
+      m.tally.tradedAt = g.tick + 20;
+      changePlaces(g, m);
+    }
     const own = fly(g, m);
-    if (m.result) return;
-    m.clock = "FUEL";
+    if (m.result) {
+      const b = carOf(g);
+      if (b) {
+        car(g, m);
+        if (m.result === "won") flyPast(g, m, b);
+      }
+      return;
+    }
+    m.clock ??= "FUEL";
     m.deadline ??= g.tick + onDifficulty(g, eyeRules.fuelSeconds) * 30;
     recover(g);
+    if (m.stage === "in") {
+      if (g.tick >= m.tally.whistle) whistle(g, m);
+      return;
+    }
     flak(g, m, own);
-    scout(g, m, own);
-    wave(g, m);
+    host(g, m);
+    if (m.tally.host === undefined) wave(g, m);
+    else hold(g, m);
+    if (m.stage === "captive") readyHost(g, m);
+    if (m.tally.carAt !== undefined && !m.result) car(g, m);
+    if (m.result) return;
+    const cut = goal(m, "pilot");
+    if (m.stage === "wreck" && !m.tally.patrol && cut.progress > cut.ticks * eyeRules.patrolAt) {
+      m.tally.patrol = 1;
+      g.emit({ type: "mission", phase: "eye", news: "patrol" });
+      send(g, m, forFoot(g, eyeRules.patrol), 99);
+    }
     const gunner = observer(g);
     for (const e of [...g.earlier, ...g.events])
-      if (e.type === "grenadeExplosion" && gunner && e.actor === gunner.id)
+      if (e.type === "grenadeExplosion" && gunner && e.actor === gunner.id) {
+        bombTanks(g, m, e.at);
+        const man = m.stage === "captive" ? g.players[m.tally.captive] : undefined;
+        if (man && Math.hypot(man.x - e.at.x, man.z - e.at.z) < eyeRules.captive.bomb)
+          return finish(g, m, "failed", "Our own bomb killed the pilot");
         for (const p of afoot(g)) {
           const d = Math.hypot(p.x - e.at.x, p.z - e.at.z);
           if (p.hp > 0 && d < eyeRules.ownReach)
@@ -488,36 +504,50 @@ export const eyeInTheSky: MissionScript = {
               from: e.at,
             });
         }
+      }
     const bearer = carrier(g, m);
     if (bearer) {
       const t = m.tally,
         last = { x: t.atX ?? bearer.x, z: t.atZ ?? bearer.z };
       // Lost, gone, or back beside a friend as another man: the airman stays where he last had him.
-      if (bearer.hp <= 0 || bearer.away || dist(bearer, last) > 3) dropPilot(g, m, on(g, last));
-      else if (standing(bearer) && dist(bearer, goal(m, "home")) < eyeRules.home) home(g, m);
+      if (bearer.hp <= 0 || bearer.away || dist(bearer, last) > 3) dropPilot(g, m, on(g.map, last));
+      else if (standing(bearer) && dist(bearer, goal(m, "church")) < eyeRules.home) return firstIn(g, m);
       else {
         t.atX = bearer.x;
         t.atZ = bearer.z;
         sling(g.players[t.casualty], bearer);
       }
     }
+    if (m.stage === "captive") captive(g, m);
     if (m.result) return;
-    if (m.tally.plane <= 0) finish(g, m, "failed", "Your plane was shot down");
-    else if (g.tick >= m.deadline) finish(g, m, "failed", "The plane ran out of fuel");
+    if (m.tally.plane <= 0 && m.eye!.lost >= onDifficulty(g, eyeRules.drivenOff)) finish(g, m, "failed", "Your plane was shot down");
+    else if (m.stage !== "host" && g.tick >= m.deadline) finish(g, m, "failed", "The plane ran out of fuel");
     else if (!afoot(g).some((p) => standing(p) || canStandAgain(g, p))) finish(g, m, "failed", "Nobody is left to carry them");
   },
   done(g, m, q, by) {
+    if (q.id === "captive") {
+      m.tally.freed = 1;
+      Object.assign(goal(m, "church"), { open: true, mark: "BRING HIM HERE" });
+      q.open = false;
+      m.orders = "Bring him to the church. He runs behind you";
+      // Whoever is left of his guards wants him back.
+      for (const p of enemies(g)) if (m.roles[p.id]?.kind === "guard") m.roles[p.id] = { kind: "hunt" };
+      return;
+    }
     if (q.id !== "pilot") return;
     m.tally.pilot = by.id;
     by.burdened = true;
-    goal(m, "home").open = true;
-    m.orders = "Carry him back to your trench";
+    goal(m, "church").open = true;
+    m.orders = "Carry him to the ruined church";
     // Taken up again after a fall: nothing new.
-    if (m.stage === "home" || m.stage === "home again") return;
+    if (m.stage === "carry") return;
     hearten(g);
-    open(g, m, m.stage === "again" ? "home again" : "home");
+    open(g, m, "carry");
   },
   carry(g, m, p, c) {
+    asks(g, m, p, c);
+    // Nobody drives off without them.
+    if (p.sidecar !== undefined && waits(m)) c.drive = undefined;
     if (!p.aloft) {
       // With a man on his back (Soldier.burdened) he has no hands for a rifle.
       if (m.tally.pilot === p.id && !p.downed) {
@@ -526,76 +556,22 @@ export const eyeInTheSky: MissionScript = {
       }
       return false;
     }
-    const own = m.planes!.find((q) => q.id === 1);
-    if (!own) return true;
-    p.x = own.x - Math.sin(own.yaw) * eyeRules.seat.back;
-    p.z = own.z + Math.cos(own.yaw) * eyeRules.seat.back;
-    p.y = own.y - eyeRules.seat.down;
-    p.vx = p.vz = 0;
-    p.hp = 100;
-    p.crouched = p.prone = false;
-    p.fall = p.hop = p.mantle = p.melee = null;
-    // The gun's ring takes most of its kick.
-    p.recoilPitch *= eyeRules.kick;
-    p.recoilYaw *= eyeRules.kick;
-    gunAloft(g, p, c);
-    if (c.grenade && !m.result && m.tally.bombs > 0 && g.tick >= m.tally.bombAt) {
-      m.tally.bombs--;
-      m.tally.bombAt = g.tick + eyeRules.bombEvery;
-      const bomb = {
-        id: ++g.grenadeSequence,
-        actor: p.id,
-        team: p.team,
-        x: own.x,
-        y: own.y - 1.6,
-        z: own.z,
-        // It leaves with some of the aeroplane's way on it, and is thrown toward where he looks.
-        vx: own.vx * 12 + Math.sin(c.yaw) * 14 * Math.cos(c.pitch),
-        vy: -6,
-        vz: own.vz * 12 - Math.cos(c.yaw) * 14 * Math.cos(c.pitch),
-        bornAt: g.tick,
-        explodeAt: g.tick + 8 * 30,
-        kind: "rifle" as const,
-      };
-      g.grenades.push(bomb);
-      g.emit({
-        type: "grenadeThrow",
-        actor: p.id,
-        grenade: bomb.id,
-        from: { x: bomb.x, y: bomb.y, z: bomb.z },
-        velocity: { x: bomb.vx, y: bomb.vy, z: bomb.vz },
-        explodeAt: bomb.explodeAt,
-        launched: true,
-      });
-    }
+    rideGun(g, m, p, c);
     return true;
   },
   play(g, m, p): Command | undefined {
-    if (p.id === m.partner) {
-      let brain = brains.get(g);
-      if (!brain) brains.set(g, (brain = missionPlayers()));
-      const c = brain(g, p);
-      // At the job he leaves anyone not on top of him to the gun overhead.
-      const close = enemies(g).some((q) => q.hp > 0 && dist(q, p) < eyeRules.minds);
-      if (!p.downed && !close && goalInReach(g, p)) {
-        c.x = c.z = 0;
-        c.fire = c.aim = c.sprint = false;
-        c.interact = c.crouch = true;
-      }
-      // Badly hit, he goes to ground till the gun overhead has seen to it, but not for ever.
-      if (p.hp < 40 && !m.tally.lowAt) m.tally.lowAt = g.tick;
-      if (p.hp > 85) m.tally.lowAt = 0;
-      if (m.tally.lowAt && !p.downed && g.tick - m.tally.lowAt < eyeRules.lies && !c.interact) {
-        c.x = c.z = 0;
-        c.sprint = false;
-        c.prone = m.tally.pilot !== p.id;
-        c.crouch = true;
-      }
-      return c;
+    if (p.id === m.partner) return p.aloft ? observes(g, p) : runs(g, m, p);
+    if (p.id === m.tally.mate) {
+      const b = carOf(g);
+      return b && p.sidecar === b.id && b.seats.driver === p.id ? driveCommand(g, m, b) : undefined;
     }
-    if (p.id === m.tally.casualty) return { ...idle(), yaw: p.yaw, prone: true };
+    if (m.tally.host !== undefined && (p.id === m.tally.captive || p.id === m.tally.first)) return airmanCommand(g, m, p);
+    if (p.id === m.tally.captive) return captiveCommand(g, m, p);
+    if (p.id === m.tally.casualty || p.id === m.tally.first) return { ...idle(), yaw: p.yaw, prone: true };
     const role = m.roles[p.id],
-      own = m.planes?.find((q) => q.id === 1);
+      own = ours(m);
+    if (role?.kind === "host") return hostCommand(g, p, role.lane, role.place);
+    if (role?.kind === "guard") return guardCommand(g, m, p, role.place);
     if (role?.kind !== "flak" || !own) return undefined;
     // Anyone who gets close on foot matters more than the aeroplane.
     if (afoot(g).some((q) => standing(q) && apart(q, p) < 16)) return undefined;
@@ -608,5 +584,17 @@ export const eyeInTheSky: MissionScript = {
       aim: true,
       crouch: true,
     };
+  },
+  bySelf: (g, m, p) => (p.aloft ? observes(g, p) : runs(g, m, p)),
+  view: {
+    chip: (g) => {
+      const m = g.mission!;
+      if (m.tally.taking > 30) return { text: "THEY ARE IN THE CHURCH", urgent: true };
+      if (m.tally.host !== undefined && m.stage !== "home" && tanksComing(g, m).length)
+        return { text: g.localPlayer.aloft ? "BOMB THE TANK" : "TANK COMING", urgent: true };
+      if (m.stage !== "captive" || m.tally.freed) return undefined;
+      const far = Math.round(toTheirTrench(g, m));
+      return { text: `${far} M TO THEIR TRENCH`, urgent: far < 25 };
+    },
   },
 };

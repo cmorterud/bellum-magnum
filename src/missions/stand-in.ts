@@ -69,21 +69,44 @@ export function missionObserver(aim = 0.02) {
     const c: Command = { ...idle(), yaw: p.yaw, pitch: p.pitch, firstPerson: true };
     const men = players(g).filter((q) => !q.aloft && q.hp > 0);
     const near = (q: Vec) => Math.min(...men.map((m) => dist(m, q)));
-    const flak = (q: Soldier) => g.mission!.roles[q.id]?.kind === "flak";
+    const flak = (q: Soldier) => g.mission!.roles[q.id]?.kind === "flak",
+      eye = g.mission!.eye;
+    // The fire first; then up out of it while she is badly hit and there are guns about.
+    if (eye?.way === "away") return { ...c, interact: true };
+    const push = eye && g.mission!.tally.plane < 40 && eye.way !== "high" ? -1 : 0;
+    c.x = push * Math.sin(p.yaw);
+    c.z = -push * Math.cos(p.yaw);
+    // The tank, once it comes, is his alone to stop: straight at it, bomb after bomb.
+    const tank =
+      g.mission!.tally.bombs > 0 &&
+      g.mission!.tally.tank0 &&
+      g.tanks.list.find((t) => t.team !== p.team && t.state !== "wreck" && t.x < 100);
+    if (tank && eye) {
+      const far = dist(p, tank);
+      c.yaw = turnToward(p.yaw, Math.atan2(tank.x - p.x, p.z - tank.z), 0.12);
+      c.pitch = Math.atan2(tank.y + 1 - p.y - 1.65, far);
+      // Going round something else, he has her go over it.
+      if (eye.way !== "pass" && g.tick % 60 === 0) {
+        c.x = Math.sin(c.yaw);
+        c.z = -Math.cos(c.yaw);
+      }
+      c.grenade = far < 27 && near(tank) > 9 && Math.abs(angleDelta(c.yaw, Math.atan2(tank.x - p.x, p.z - tank.z))) < 0.1;
+      if (far < 45) return c;
+    }
     // The guns that reach for the aeroplane come before anyone still far from the men on foot.
     const worth = (q: Soldier) => (flak(q) ? Math.min(near(q), 18) : near(q));
     const threat = enemies(g)
       .filter((q) => q.hp > 0)
       .sort((a, b) => worth(a) - worth(b))[0];
     if (!threat || !men.length) return c;
-    const eye = p.y + 1.6,
+    const from = p.y + 1.65,
       flat = dist(p, threat),
       // Ahead of a man on the move, by as long as the round takes to get there.
-      late = Math.hypot(flat, eye - threat.y) / 288,
+      late = Math.hypot(flat, from - threat.y) / 288,
       at = Math.atan2(threat.x + threat.vx * late - p.x, p.z - threat.z - threat.vz * late),
       sway = Math.sin(g.tick / 9) * aim;
     c.yaw = turnToward(p.yaw, at + sway, 0.12);
-    c.pitch = Math.atan2(threat.y + 0.8 - eye, flat) + sway * 0.6;
+    c.pitch = Math.atan2(threat.y + 0.8 - from, flat) + sway * 0.6;
     c.aim = true;
     c.fire = g.tick % 40 < 22 && Math.abs(angleDelta(c.yaw, at)) < aim * 2;
     c.grenade = near(threat) > 14 && enemies(g).filter((q) => q.hp > 0 && dist(q, threat) < 6).length > 1;

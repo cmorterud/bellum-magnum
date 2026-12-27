@@ -384,7 +384,7 @@ export class Renderer {
   zeppelinRaid?: ZeppelinRaidView;
   // The country and the machines of a mission flown in aeroplanes (src/flight/).
   flightView?: FlightView;
-  /** The horses and riders of a cavalry charge. */
+  eyePlane?: import("./render/eye-plane").EyePlaneView;
   chargeView?: ChargeView;
   raidRoundsBuffer: RaidRound[] = [];
   raidFlakSeen = -1;

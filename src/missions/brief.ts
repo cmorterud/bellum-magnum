@@ -40,12 +40,12 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
   },
   "eye-in-the-sky": {
     name: "Eye in the Sky",
-    line: "One flies. The rest rescue two pilots.",
+    line: "One guards from a plane. The rest rescue two pilots.",
     intention:
-      "Two airmen have crashed in no man's land. One of you guards from a plane, with a machine gun and 8 bombs. The others run out, cut the pilot free, carry him back, then fetch the second man.",
+      "Two pilots have crashed in no man's land. One of you guards from a plane, with a machine gun and 8 bombs. The others cut the first pilot out of his wreck and carry him to the ruined church. Then stop the guards who are taking the second pilot away. When the fog lifts, hold the church against a big attack until a car comes, and drive everyone home.",
     method:
-      "Whoever carries a man is slow and has only a pistol, so protect them from the plane. Your bombs can hurt friends too. You swap jobs each time you play. Alone, you fly and a bot does the running.",
-    veteran: "On Hard, a German fighter attacks your plane.",
+      "From the plane, look at an enemy and your friends see him through the fog. Press E to circle where you look, W for a low pass, S to climb away from ground fire. If the plane burns, hold E to put it out. Bombs hurt friends too, so watch the ring, and never bomb the guards. Only your bombs can stop the tank. You swap jobs each time you play. Alone, press 2 to go on foot and 1 for the plane's gun, and a bot does the other job.",
+    veteran: "On Hard, up to three machine guns fire at your plane, the guards need only a minute, and two tanks come.",
     players: "1 to 4 players",
     won: "Both were back in the air by the summer.",
   },

@@ -170,6 +170,26 @@ function updateDeathScreen(now: number) {
   } else if (frame.heart === 0) nextHeartbeat = Infinity;
 }
 const markHud = new MarkHud(el("hud"));
+// A gunner over the field and his friends below (src/missions/eye/plane.ts).
+// Fetched with the first battle that has a plane overhead.
+let eyeHud: import("./eye-hud").EyeHud | undefined, eyeKit: Promise<unknown> | undefined;
+function drawEye(tick: number) {
+  // Once more after such a battle, to take down what it put up.
+  if (!game.mission?.eye && !eyeHud) return;
+  const p = game.localPlayer,
+    own = game.mission?.planes?.find((q) => q.side === "ours"),
+    late = own ? Math.max(-6, Math.min(6, tick - own.at)) : 0;
+  eyeKit ??= import("./eye-hud").then((kit) => (eyeHud = new kit.EyeHud(el("hud"))));
+  if (!eyeHud) return;
+  eyeHud.draw(game, p, {
+    project: (v) => renderer.project(v),
+    eye: renderer.camera.getPosition(),
+    forward: renderer.camera.forward,
+    look: autoplay && !reviewManual ? p : { yaw, pitch },
+    plane: own && { x: own.x + own.vx * late, y: own.y + own.vy * late, z: own.z + own.vz * late, yaw: own.yaw },
+    show: started && !paused && !held("scoreboard") && !tacticalMap.open,
+  });
+}
 let railed = false;
 function turnToWatch(p: Soldier, dt: number) {
   // In an aeroplane his seat comes round with it, and he sees out of it with his own eyes.
@@ -229,6 +249,13 @@ function turnToWatch(p: Soldier, dt: number) {
       setPreferredFirstPerson(settings.firstPerson);
       setChuteView(false);
     }
+  }
+  // A player alone who has left the gun for the ground: he looks where the work is.
+  if (seated >= 0 && game.mission?.eye) {
+    const job = game.mission.goals.find((q) => q.open && !q.done);
+    if (job) setYaw(Math.atan2(job.x - p.x, p.z - job.z));
+    setPitch(0);
+    setPreferredFirstPerson(settings.firstPerson);
   }
   setSeated(-1);
   const look = game.mission && performance.now() - chuteLook >= 1500 ? missionScript(game.mission.id).view?.look?.(game, p) : undefined;
@@ -708,6 +735,7 @@ function runFrame(now: number) {
         !(scoped(game.localPlayer) && sighted(game.localPlayer, game.tick, true)) &&
         !periscopeRaised(game.localPlayer),
     );
+    drawEye(drawTick);
     if (coopHud) {
       const player = game.localPlayer;
       // In a split squad the friends on the other side are enemies: no markers.

@@ -12,6 +12,7 @@ import { setNearShadowFilter } from "../engine/render/shadow-filter";
 import { profileOf, type Quality } from "../graphics-quality";
 import { lookFor, hexColor } from "../map-look";
 import { fogLiftProgress, matchLight, skyRebakeDegrees } from "../match-light";
+import { heldFor } from "../morning-fog";
 import { skyCubemapFacesWork } from "../sky";
 import { duskAt } from "../hold-waves";
 import { brazierSites, clothGeometry, clothScraps, mistBanks } from "../atmosphere";
@@ -439,12 +440,16 @@ export function applyMatchLight(self: Renderer, g: RenderScene, alpha: number) {
     sun.color = self.sunColor.set(light.color[0], light.color[1], light.color[2]);
     sun.shadowIntensity = light.shadowStrength;
   }
-  const lift = look.fogLift;
+  const lift = look.fogLift,
+    held = g.mission?.fog;
   // From an aeroplane, as from the film camera, it is looked down through.
   const flying = g.players[g.localPlayerId]?.aloft && g.players[g.localPlayerId];
   const film = self.filmCamera ?? (flying || undefined),
     filmHeight = film && !self.map.sky ? film.y - groundHeight(film.x, film.z, self.map) : undefined;
-  const k = !lift || (self.reviewCamera && self.matchLightTime === undefined) ? 1 : fogLiftProgress(lift, seconds, filmHeight);
+  const k =
+    !lift || (self.reviewCamera && self.matchLightTime === undefined)
+      ? 1
+      : fogLiftProgress(lift, held ? heldFor(held, self.drawTick(g, alpha), lift.seconds) : seconds, filmHeight);
   self.app.scene.fog.start = lift ? lift.start + (light.fogStart - lift.start) * k : light.fogStart;
   self.app.scene.fog.end = lift ? lift.end + (light.fogEnd - lift.end) * k : light.fogEnd;
   if (!look.sunPath) return;
@@ -780,7 +785,7 @@ export function drawSkyLife(self: Renderer, g: RenderScene, alpha: number, dt: n
       self.skyLifeTime ?? tick / 30,
       { x: eye.x, y: eye.y, z: eye.z },
       soldiers,
-      missionAircraft(g.mission?.planes, tick - 1, strafeAircraft(g.strafes, tick, g.map, self.strafePlanes)),
+      missionAircraft(self.eyePlane ? undefined : g.mission?.planes, tick - 1, strafeAircraft(g.strafes, tick, g.map, self.strafePlanes)),
     );
   }
   battlePerformance.end("skyLife", start);
