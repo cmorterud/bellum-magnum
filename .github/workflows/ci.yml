@@ -1,10 +1,12 @@
 name: PR checks
 
-# The one pipeline definition. It runs on its own for PRs (build, tests and the
-# map checks, fast unless the PR has the `render-maps` label) and manual branch runs,
-# which never deploy. "Production deploy" (production.yml) calls this same
-# file for every push to main and for Deploy now, with production: true:
-# build, tests and map renders, then checks-passed, then one Cloudflare deploy of
+# The one pipeline definition. It runs on its own for PRs and manual branch
+# runs, which never deploy. PRs stay quick (Cody, 2026-12-27): build, tests,
+# the speed check and one battle in Chrome, plus the map renders with the
+# `render-maps` label. Every other browser, the co-op rounds and the renders
+# run before a deploy. "Production deploy" (production.yml) calls this same
+# file on its schedule and by hand, with production: true: every check,
+# then checks-passed, then one Cloudflare deploy of
 # the site and co-op Worker, both live tests, forwarding the old address and
 # a vYYYY.MM.DD.N release. So the Actions list shows
 # PR checks and production deploys as two workflows.
@@ -36,10 +38,8 @@ on:
         type: boolean
         default: false
 
-# A PR update replaces the previous run. Main and manual runs stay
-# independent; a main run that a newer push supersedes skips itself instead
-# (see "prior"). A shared group would drop waiting runs as "cancelled", which
-# the README badge shows as failing.
+# A PR update replaces the previous run. Manual runs stay independent, and
+# production.yml keeps its own runs in turn.
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
@@ -53,22 +53,13 @@ env:
   PAGES_BASE_PATH: /${{ github.event_name == 'pull_request' && format('pr-preview/pr-{0}/', github.event.pull_request.number) || '' }}
 
 jobs:
-  # A squash merge of a PR that was tested on top of the current main produces
-  # exactly the source tree that PR's CI already built and tested (including
-  # this workflow file). Then main skips the test shards; the map renders
-  # always run on main, since PRs only render with a label. Any other
-  # push to main (main moved since the PR's last run, a fork PR, a manual run)
-  # gets the full run. The live-check job still plays
-  # the published production build.
-  #
-  # It also skips every check of a main run that a newer push to main has
-  # superseded by the time it starts: Pages only publishes the newest main, so
-  # a burst of merges runs one full check instead of one per merge. The run
-  # still ends green, so the README badge shows the newest real result.
-  # Any earlier run of this workflow (PR, main or manual) that passed the
-  # tests or the map renders on this exact source tree lets this run skip
-  # those jobs. Keyed on the git tree, so a squash or merge commit with the
-  # same files counts. Build, deploy and live tests always run.
+  # Any earlier run of this pipeline (PR, production or manual) that passed the
+  # tests, the browser and co-op play checks or the map renders on this exact
+  # source tree lets this run skip those jobs. Keyed on the git tree, so a
+  # squash or merge commit with the same files counts, and a scheduled deploy
+  # of a main that has not changed checks nothing twice. A PR's one battle in
+  # Chrome never stands in for the full play checks. Build, deploy and live
+  # tests always run.
   prior:
     name: Find passed checks of this exact source
     runs-on: ubuntu-latest
@@ -78,13 +69,12 @@ jobs:
       actions: read
       pull-requests: read
     outputs:
-      # "true" to check the maps fast: a PR without the render-maps label.
-      fast: ${{ steps.labels.outputs.fast }}
+      # "false" for a PR without the render-maps label: it draws no maps.
+      render-maps: ${{ steps.labels.outputs.render-maps }}
       run: ${{ steps.find.outputs.run }}
       render-run: ${{ steps.find.outputs.render-run }}
       # The run that already played this source in every browser and in co-op.
       playable-run: ${{ steps.find.outputs.playable-run }}
-      superseded: ${{ steps.newest.outputs.superseded }}
       # The newest run that measured seconds per test file (test-timings).
       timings-run: ${{ steps.find.outputs.timings-run }}
       # The newest run that measured seconds per map render (render-timings).
@@ -98,27 +88,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          fast=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq 'any(.labels[]; .name == "render-maps") | not')
-          echo "fast=$fast" >> "$GITHUB_OUTPUT"
-      - name: Skip if a newer push to main supersedes this one
-        id: newest
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [ "$head" != "$GITHUB_SHA" ]; then
-            echo "superseded=true" >> "$GITHUB_OUTPUT"
-            echo "Main has moved on to \`$head\`; its own run checks and publishes it, so this run skips." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          wanted=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq 'any(.labels[]; .name == "render-maps")')
+          echo "render-maps=$wanted" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
-        if: steps.newest.outputs.superseded != 'true'
         with:
           persist-credentials: false
           sparse-checkout: tools/prior-checks.mjs
           sparse-checkout-cone-mode: false
       - name: Look for passed tests and renders of this source tree
-        if: steps.newest.outputs.superseded != 'true'
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
@@ -168,7 +145,7 @@ jobs:
     needs: prior
     # A failed lookup leaves no output, so the build runs. It always runs:
     # publish deploys this run's own build.
-    if: ${{ !cancelled() && needs.prior.outputs.superseded != 'true' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -211,13 +188,10 @@ jobs:
           path: playtest-artifacts/render-timings-in
       - name: Balance the map render groups
         id: groups
-        env:
-          # A PR without the label gets the fast map checks (see "render").
-          FAST: ${{ needs.prior.outputs.fast == 'true' && '--fast' || '' }}
         run: |
           used=playtest-artifacts/render-timings-in/render-timings.json
           if [ ! -f "$used" ]; then mkdir -p "$(dirname "$used")"; cp tools/render-timings.json "$used"; fi
-          matrix=$(node tools/render-groups.mjs $FAST "$used")
+          matrix=$(node tools/render-groups.mjs "$used")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "$matrix" | jq -r '"### Map render groups\n", (.include[] | "- \(.seconds) s: \(.maps)")' >> "$GITHUB_STEP_SUMMARY"
       - name: Save the render timings this run splits by
@@ -311,7 +285,7 @@ jobs:
     # A failed lookup leaves no run, so everything runs.
     # A confirmed Deploy now with "build only" ticked builds and deploys only.
     if: >-
-      ${{ !cancelled() && needs.prior.outputs.run == '' && needs.prior.outputs.superseded != 'true' &&
+      ${{ !cancelled() && needs.prior.outputs.run == '' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ubuntu-latest
     permissions:
@@ -419,12 +393,13 @@ jobs:
 
   # The co-op browser rounds play the build, so they wait for it, but in their
   # own jobs: inside the build job they held the renders back about 5.5 min.
+  # Not on PRs (Cody, 2026-12-27): they gate the deploy.
   coop-browser:
     name: Co-op browser round (${{ matrix.map }})
     needs: [prior, build]
     # A confirmed build-only deploy skips it (Cody, 2026-12-22: "just check build compiles then deploy").
     if: >-
-      ${{ !cancelled() && needs.build.result == 'success' && needs.prior.outputs.playable-run == '' &&
+      ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.playable-run == '' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -432,8 +407,7 @@ jobs:
       fail-fast: false
       matrix:
         # Fort Vaux, then Ypres: tanks, shellfire and craters both screens must agree on.
-        # Runs that can deploy play Fort Vaux's round too: co-op must be playable before it ships.
-        map: ${{ fromJSON(github.event_name == 'pull_request' && '["fort-vaux","trenches"]' || '["fort-vaux"]') }}
+        map: [fort-vaux, trenches]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -459,12 +433,13 @@ jobs:
   # Linux Chrome the HUD overlap check. The renders and live check use review modes that
   # keep the simulation on the page, so on 2026-12-19 a battle frozen at the
   # countdown in Safari reached production. tools/playable-check.mjs.
+  # PRs play one battle in Chrome instead ("quick-play").
   playable:
     name: Playable check (${{ matrix.browser }}, ${{ matrix.os }})
     needs: [prior, build]
     # A confirmed build-only deploy skips it (Cody, 2026-12-22: "just check build compiles then deploy").
     if: >-
-      ${{ !cancelled() && needs.build.result == 'success' && needs.prior.outputs.playable-run == '' &&
+      ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.playable-run == '' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ${{ matrix.os }}
     # Room for a slow Ubuntu mirror: on 2026-12-22 WebKit's packages took 11 to
@@ -560,6 +535,43 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # A PR's one look at the game being played: the build, deployed into and
+  # fought past the whistle in Chrome. On a Mac, whose graphics chip draws the
+  # battle in 45 s; the Linux runners' software renderer takes 2 to 3.5 min.
+  quick-play:
+    name: Quick play check (Chrome)
+    needs: [prior, build]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.run == '' }}
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Download the production build
+        uses: actions/download-artifact@v8
+        with:
+          name: production-build
+          path: dist
+      - name: Deploy, skip the intro and fight past the whistle
+        env:
+          PLAYABLE_BROWSERS: chrome
+          BROWSER_GPU: "1"
+        run: node tools/playable-check.mjs playtest-artifacts/playable
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: quick-play
+          path: playtest-artifacts/playable/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Times the simulation against the code the PR goes into, both on this one
   # machine at the same moment (tools/speed-compare.mjs), so a slowdown shows
   # before it merges. About three minutes; nothing to do when a PR leaves the
@@ -598,76 +610,74 @@ jobs:
           export PR_DESCRIPTION
           node tools/speed-compare.mjs "$RUNNER_TEMP/base"
 
-  # Full-size map renders are about 70% of a PR run's runner time, so they run
-  # on main (before anything publishes) and on PRs only with the `render-maps`
-  # label. Every other PR runs the same checks fast, on few pixels: from
-  # 2026-12-06 to 22, two in three failed deploys were a map check a PR had
-  # broken without seeing it.
+  # The map renders are most of a run's runner time, so they run before a
+  # deploy and on PRs only with the `render-maps` label. A PR that changes the
+  # HUD, menus or a map can break them unseen: CLAUDE.md says what to run first.
   render:
     needs: [prior, build]
     if: >-
-      ${{ !cancelled() && needs.build.result == 'success' && !inputs.deploy_now && needs.prior.outputs.render-run == '' }}
+      ${{ !cancelled() && needs.build.result == 'success' && !inputs.deploy_now && needs.prior.outputs.render-run == '' &&
+          needs.prior.outputs.render-maps != 'false' }}
     uses: ./.github/workflows/render-maps.yml
     with:
-      fast: ${{ needs.prior.outputs.fast == 'true' }}
       groups: ${{ needs.build.outputs.render-groups }}
       # Same as PAGES_BASE_PATH (a called workflow's inputs can't read env).
       base-path: /${{ github.event_name == 'pull_request' && format('pr-preview/pr-{0}/', github.event.pull_request.number) || '' }}
 
   checks-passed:
     if: always()
-    needs: [prior, build, tests, test-timings, coop-browser, playable, render, speed]
+    needs: [prior, build, tests, test-timings, coop-browser, playable, quick-play, render, speed]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require the build, the playable check, every test shard, the co-op rounds, every map check and the speed check
+      - name: Require every check this run owes
         env:
-          SUPERSEDED: ${{ needs.prior.outputs.superseded }}
           PRIOR_RUN: ${{ needs.prior.outputs.run }}
           PRIOR_RENDER_RUN: ${{ needs.prior.outputs.render-run }}
           PRIOR_PLAYABLE_RUN: ${{ needs.prior.outputs.playable-run }}
           BUILD_RESULT: ${{ needs.build.result }}
           COOP_RESULT: ${{ needs.coop-browser.result }}
           PLAYABLE_RESULT: ${{ needs.playable.result }}
+          QUICK_PLAY_RESULT: ${{ needs.quick-play.result }}
           TEST_RESULT: ${{ needs.tests.result }}
           TIMINGS_RESULT: ${{ needs.test-timings.result }}
+          RENDER_MAPS: ${{ needs.prior.outputs.render-maps }}
           RENDER_RESULT: ${{ needs.render.result }}
           SPEED_RESULT: ${{ needs.speed.result }}
           DEPLOY_NOW: ${{ inputs.deploy_now }}
           SKIP_TESTS: ${{ inputs.deploy_now && inputs.skip_tests && inputs.confirm }}
         run: |
-          # A superseded main run checks nothing; the newest main run does.
-          if [ "$SUPERSEDED" = true ]; then exit 0; fi
           test "$BUILD_RESULT" = success
           # Nothing deploys unless this source was played in Chrome, Firefox and
-          # Safari and in co-op browser rounds (PRs two battlefields, others Fort
-          # Vaux): here, or in the earlier run of the same source tree.
+          # Safari and in both co-op browser rounds: here, or in an earlier run
+          # of the same source tree. A PR deploys nothing and owes only the
+          # battle in Chrome.
           # Only a confirmed build-only deploy goes without: the live tests play it afterwards.
-          if [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_PLAYABLE_RUN" ]; then test "$PLAYABLE_RESULT" = skipped; test "$COOP_RESULT" = skipped
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_PLAYABLE_RUN" ]; then test "$PLAYABLE_RESULT" = skipped; test "$COOP_RESULT" = skipped
           else test "$PLAYABLE_RESULT" = success; test "$COOP_RESULT" = success; fi
           # Tests: passed here, or skipped because an earlier run passed this
           # exact source tree, or skipped on purpose by a confirmed Deploy now.
           if [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_RUN" ]; then test "$TEST_RESULT" = skipped
           else test "$TEST_RESULT" = success; test "$TIMINGS_RESULT" = success; fi
-          # Map checks: fast on a PR, full size on main or with the render-maps
-          # label. A confirmed Deploy now skips them on purpose.
-          if [ "$DEPLOY_NOW" = true ] || [ -n "$PRIOR_RENDER_RUN" ]; then
+          # Map renders: always before a scheduled deploy, on a PR only with the
+          # render-maps label. A confirmed Deploy now skips them on purpose.
+          if [ "$DEPLOY_NOW" = true ] || [ "$RENDER_MAPS" = false ] || [ -n "$PRIOR_RENDER_RUN" ]; then
             test "$RENDER_RESULT" = skipped
           else
             test "$RENDER_RESULT" = success
           fi
-          # Simulation speed: PRs only, and not for a source tree already checked.
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$PRIOR_RUN" ]; then test "$SPEED_RESULT" = success
-          else test "$SPEED_RESULT" = skipped; fi
+          # The battle in Chrome and the simulation's speed: PRs only, and not
+          # for a source tree already checked.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$PRIOR_RUN" ]; then test "$QUICK_PLAY_RESULT" = success; test "$SPEED_RESULT" = success
+          else test "$QUICK_PLAY_RESULT" = skipped; test "$SPEED_RESULT" = skipped; fi
 
       # Lets a later run of the same source tree (the merge to main, a re-run,
       # a label change) skip what passed here (see "prior").
       - name: Name the source tree that passed
         id: tree
-        if: env.SUPERSEDED != 'true' && (needs.tests.result == 'success' || needs.render.result == 'success' || needs.playable.result == 'success')
+        if: (needs.tests.result == 'success' || needs.render.result == 'success' || needs.playable.result == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
-          SUPERSEDED: ${{ needs.prior.outputs.superseded }}
         run: |
           echo "tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)" >> "$GITHUB_OUTPUT"
           mkdir -p tested-tree && echo "$GITHUB_RUN_ID" > tested-tree/run
@@ -687,11 +697,8 @@ jobs:
           path: tested-tree
           retention-days: 14
           overwrite: true
-      # Fast checks don't look at the pictures, so they never stand in for the renders.
       - name: Record that every map render passed on this source tree
-        if: >-
-          ${{ steps.tree.outcome == 'success' && needs.render.result == 'success' &&
-              needs.prior.outputs.fast != 'true' }}
+        if: steps.tree.outcome == 'success' && needs.render.result == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: rendered-tree-${{ steps.tree.outputs.tree }}
@@ -705,10 +712,10 @@ jobs:
   # site and co-op server are always the same version.
   publish:
     name: Deploy to Cloudflare
-    needs: [prior, settings, checks-passed]
+    needs: [settings, checks-passed]
     if: >-
       ${{ !cancelled() && inputs.production && needs.settings.result == 'success' && needs.checks-passed.result == 'success' && github.event_name != 'pull_request' &&
-          github.ref == 'refs/heads/main' && needs.prior.outputs.superseded != 'true' }}
+          github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # One publication at a time; waiting ones queue rather than cancel.
