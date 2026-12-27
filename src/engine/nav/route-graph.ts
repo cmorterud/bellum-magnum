@@ -542,6 +542,15 @@ export function leavesFrom(a: Vec, world: NavWorld): boolean {
   const start = available && rememberedClosest(available, world, a);
   return start !== undefined && world.walk(a, available!.nodes[start]);
 }
+// Whether any node can be walked to from `a` itself: rememberedClosest's first
+// stage alone. Where none can, the full lookup goes on to sixteen spots beside
+// `a`, over ten times the work, for an answer `leavesFrom` then turns down.
+// Ask this first about a spot that is no use unless it can be left on foot.
+export function reachesNode(a: Vec, world: NavWorld): boolean {
+  const available = finishedGraph(world);
+  if (!available) return false;
+  return nearestCandidates(available.nodes, a).some((c) => world.walk(a, available.nodes[c.i]));
+}
 export const routeTrimReach = 30;
 export function pathfind(
   a: Vec,

@@ -16,7 +16,7 @@ import { dominationRules } from "./domination";
 import { laneSpawn, lanesDeploying, lanesInUse, soldierLane, teamSpawn } from "./offensive";
 import { laneRules } from "./offensive-lanes";
 import type { Game } from "./simulation";
-import { leavesFrom, pathfind, routesJoin } from "./navigation";
+import { leavesFrom, pathfind, reachesNode, routesJoin } from "./navigation";
 import type { Soldier, Team } from "./sim-types";
 import { mapTraits } from "./map-traits";
 // Spawning along the front. On the open battlefields a side does not appear in
@@ -194,6 +194,9 @@ const routes = new WeakMap<MapDefinition, { revision: number; known: Map<string,
 // battle's cost, since every shell makes every spot ask again.
 export function joinsSpawn(map: MapDefinition, at: Vec, spawn: Vec): boolean {
   if (dist(at, spawn) < 1 || walkSegment(at, spawn, map)) return true;
+  // A spot shelling has cut off is the dearest to look up in full, and a man
+  // coming back tries up to forty of them: 0.26 s in one tick at Ypres.
+  if (!reachesNode(at, map)) return false;
   if (!routesJoin(at, [spawn], map)) return false;
   // The first leg must leave from the spot itself, not a step beside it.
   if (leavesFrom(at, map)) return true;
