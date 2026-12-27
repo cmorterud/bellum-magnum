@@ -29,8 +29,8 @@ export const bundleBudgets = {
    * 2140 when the Dawn Patrol's country, machines and dials moved out of every battle (src/flight/kit.ts).
    * Up from 2122 for the 1.2 KB that src/seat-cover.ts and its like added to our own code. Up from 2124
    * for the mortar's map, below. Up from 2128 for Changing Orders, and from 2136 for the scenes between phases, below.
-   * Up from 2143 for the missions' shared director, below. */
-  battleKb: 2148,
+   * Up from 2143 for the missions' shared director, and from 2148 for the great moments, both below. */
+  battleKb: 2157,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -48,8 +48,9 @@ export const bundleBudgets = {
    * src/orders-hud.ts): its rules and bots on both sides, and what the HUD says, 7 KB in all. Up from 1280 for the scenes
    * between phases (src/phase-scenes.ts), their rules on both sides and the falling tower on the page, 7 KB in all.
    * Up from 1287 for the rhythm and variety of missions (src/missions/pacing.ts), on both sides, and starting again from
-   * the last big step, which follows. */
-  ownCodeKb: 1292,
+   * the last big step, which follows. Up from 1292 for the great moment of each big map (src/moments.ts): its rules and the
+   * ground it leaves on both sides, its fall on the page, 7 KB in all. */
+  ownCodeKb: 1301,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
