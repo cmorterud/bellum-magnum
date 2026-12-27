@@ -111,6 +111,9 @@ for (const seed of seeds) {
       seed,
       won: g.winner === g.offensive!.attacker,
       seconds: Math.round(seconds),
+      // The attack's reinforcements and seconds still in hand.
+      men: g.reinforcements.remaining[g.offensive!.attacker],
+      time: Math.round((g.offensive!.deadline - g.tick) / 30),
       falls: falls.map(Math.round),
       shots: { all: whole(shots), quiet: rate(shots, windows.quiet), after: rate(shots, windows.after) },
       deaths: { all: whole(deaths), quiet: rate(deaths, windows.quiet), after: rate(deaths, windows.after) },
