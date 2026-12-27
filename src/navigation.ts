@@ -264,6 +264,8 @@ export const staleClosestAnswers = (map: MapDefinition) => routes.staleClosestAn
 export const routesJoin = (a: Vec, goals: readonly Vec[], map: MapDefinition) => routes.routesJoin(a, goals, navWorld(map));
 /** Whether a soldier at `a` can walk straight to the graph node its routes start from. */
 export const leavesFrom = (a: Vec, map: MapDefinition) => routes.leavesFrom(a, navWorld(map));
+/** Whether any graph node can be walked to from `a` itself: the cheap first test of a spot. */
+export const reachesNode = (a: Vec, map: MapDefinition) => routes.reachesNode(a, navWorld(map));
 export function pathfind(
   a: Vec,
   b: Vec,

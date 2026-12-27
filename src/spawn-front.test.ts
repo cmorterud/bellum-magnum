@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { pathfind } from "./navigation";
-import { beyondPlayArea, blocked, dist, groundElevation, groundHeight, walkSegment, type MapDefinition } from "./map";
+import { closestNode, graph, pathfind, reachesNode } from "./navigation";
+import { beyondPlayArea, blocked, dist, groundElevation, groundHeight, walkSegment, walkWork, type MapDefinition } from "./map";
 import { trenchMap, ypresMap } from "./trench-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { nightRaidMap } from "./night-map";
@@ -14,7 +14,7 @@ import { zeppelinMap } from "./zeppelin-map";
 import { deploymentRules } from "./deployment";
 import { ctfMap } from "./ctf";
 import { dominationMap, phaseSpawn, teamSpawn } from "./offensive";
-import { frontSlot, spawnFront, spawnFrontRules, spawnLineDistance, spreadsAlongFront, trenchStandX } from "./spawn-front";
+import { frontSlot, joinsSpawn, spawnFront, spawnFrontRules, spawnLineDistance, spreadsAlongFront, trenchStandX } from "./spawn-front";
 import { ambientArtilleryRules } from "./artillery";
 
 const game = (map: MapDefinition, humanPlayerIds: number[] = []) =>
@@ -174,4 +174,23 @@ it("keeps stray heavy shells and gas off the whole spawn line", () => {
   expect(spawnLineDistance(trenchMap, "blue", { x: at(front.z0) + 10, z: front.z0 })).toBeCloseTo(10);
   expect(spawnLineDistance(trenchMap, "blue", { x: at(front.z1), z: front.z1 + 5 })).toBeCloseTo(5);
   expect(ambientArtilleryRules.spawnLineClearance).toBeGreaterThan(18);
+});
+
+// A side whose trench was shelled to pieces tried some forty such spots for
+// each man coming back: 0.26 s in one tick (issue 870).
+it("turns down a spot nobody can walk out of without searching all round it", () => {
+  const { nodes } = graph(trenchMap);
+  const cost = (work: () => unknown) => {
+    const before = walkWork.samples;
+    work();
+    return walkWork.samples - before;
+  };
+  const at = { x: -61.5, z: -44 };
+  expect(reachesNode(at, trenchMap)).toBe(false);
+  const full = cost(() => closestNode(nodes, at, trenchMap));
+  expect(full).toBeGreaterThan(5000);
+  let joined = true;
+  const spent = cost(() => (joined = joinsSpawn(trenchMap, at, trenchMap.spawn.blue)));
+  expect(joined).toBe(false);
+  expect(spent).toBeLessThan(full / 5);
 });
