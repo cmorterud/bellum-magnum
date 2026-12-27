@@ -16,7 +16,7 @@ import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
 import { blendLook } from "../soldier-look";
 import { weaponProfile } from "../weapons";
 import { drawGunnerHands, gunnersEye, gunnersGun } from "./mounted-gun";
-import { vehicleMaterial } from "./materials";
+import { foliageMaterial, vehicleMaterial } from "./materials";
 import { tankCamera } from "../tanks";
 import { mantleGlance } from "../view-weight";
 import { sceneNow } from "../phase-scenes";
@@ -939,7 +939,14 @@ export function drawGroundScatter(self: Renderer, overview: boolean) {
   let view = self.groundScatter;
   if (!view || view.map !== self.map || view.quality !== self.quality) {
     view?.destroy();
-    view = self.groundScatter = new GroundScatterView(self.app, self.app.root, self.map, self.quality, self.scatterMaterial());
+    view = self.groundScatter = new GroundScatterView(
+      self.app,
+      self.app.root,
+      self.map,
+      self.quality,
+      self.scatterMaterial(),
+      foliageMaterial(self),
+    );
   }
   const eye = self.camera.getPosition();
   // A filmed camera high over the field (the match intro's flight) sees

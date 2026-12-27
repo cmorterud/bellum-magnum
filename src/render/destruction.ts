@@ -34,7 +34,7 @@ import { treeFallPose, maxFallingTrees, maxDebris, type DebrisKind } from "../en
 import { debrisRules } from "../debris-field";
 import { DebrisView } from "../debris-view";
 import { groundMaterial, impactDebris } from "../impact-surface";
-import { gallipoliDressed, hollyOakMesh, hollyOakParts } from "../gallipoli-dressing";
+import { gallipoliDressed, hollyOakTints } from "../gallipoli-dressing";
 import { duckboardTracks, pillboxScars, worldTrackBoxes, ypresDressed } from "../ypres-dressing";
 import { boardOffsets, intactBoard } from "../duckboards";
 import * as pc from "playcanvas";
@@ -45,12 +45,12 @@ import { crownLevel, treeHasCrown } from "../vegetation";
 import { forestVariant } from "../forest-geometry";
 import type { FoliageShape } from "../foliage";
 import { dressed } from "../map-traits";
-import { phaseOf, type SwayKind } from "../wind";
+import type { SwayKind } from "../wind";
 import { baseGroundHeight, invalidateCoverLookup, groundHeight, supportOver, terrainPatchSize, swingClosed } from "../map";
 import type { V3 } from "../engine/vec";
 import type { Box, MapDefinition } from "../map";
 import type { Renderer } from "../rendering";
-import { swingOpenAngle, relightRules, type FallingTree, windSemantic } from "./shared";
+import { swingOpenAngle, relightRules, type FallingTree } from "./shared";
 
 export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = false) {
   const geometryStart = battlePerformance.begin();
@@ -758,23 +758,20 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
       else primitive(b.kind, "cylinder", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage ? "#4c3c2c" : "#66503a");
     }
     if (b.kind === "brush" && gallipoliDressed(self.map)) {
-      // Holly-oak scrub (polish E5): a few shapes, lobes swaying.
-      // One mesh per bush, so it costs one draw before batching.
-      const bush = hollyOakMesh(hollyOakParts(b, base, h, seed, object.stage), { x: b.x, y: base, z: b.z }, h * 1.1, phaseOf);
-      const mesh = new pc.Mesh(self.app.graphicsDevice);
-      mesh.setPositions(bush.positions);
-      mesh.setNormals(bush.normals);
-      mesh.setColors(bush.colors);
-      mesh.setIndices(bush.indices);
-      mesh.setVertexStream(windSemantic, bush.sway, 4);
-      mesh.update(pc.PRIMITIVE_TRIANGLES);
-      const scrub = self.joint("holly oak scrub", root, b.x, base, b.z);
-      scrub.addComponent("render", {
-        meshInstances: [new pc.MeshInstance(mesh, self.windMaterial(self.paintedMaterial(), "scrub", "holly oak"), scrub)],
-        castShadows: true,
-        receiveShadows: true,
-        batchGroupId: self.batchGroup,
-      });
+      const look = forestVariant(object.id);
+      self.forestPart(
+        "holly oak scrub",
+        "scrub",
+        look,
+        b.x,
+        base,
+        b.z,
+        b.w * 1.2,
+        h * 1.25,
+        b.d * 1.2,
+        object.stage || look % 4 === 3 ? hollyOakTints.dry : look % 8 < 4 ? hollyOakTints.dark : hollyOakTints.mid,
+        root,
+      );
     } else if (b.kind === "brush") {
       if (b.h < 0.6) {
         // Bracken under the trees, rough grass in the open.

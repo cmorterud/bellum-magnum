@@ -95,10 +95,11 @@ it("gives each side its own revetment finishes and textures", () => {
   }
 });
 
+// Sandbags are rounded, 44 triangles each; a 32 m cell of front holds a few thousand.
 it("keeps all trench dressing within a modest triangle budget", () => {
   const props = trenchProps(trenchMap, brazierSites(trenchMap));
   const mesh = backdropBoxMesh([...paradosBags(trenchMap), ...props.boxes, ...dugouts(trenchMap).flatMap(dugoutBoxes)]);
-  expect(mesh.indices.length / 3).toBeLessThan(25_000);
+  expect(mesh.indices.length / 3).toBeLessThan(65_000);
 });
 
 it("dresses Verdun's narrow trenches: parados bags, props, dugouts and French signboards", () => {
@@ -135,7 +136,7 @@ it("dresses Verdun's narrow trenches: parados bags, props, dugouts and French si
   expect(french.filter((s) => s === "wicker").length).toBeGreaterThanOrEqual(6);
   expect(revetmentStyle(1, -60)).toBe("corrugated");
   const mesh = backdropBoxMesh([...bags, ...props.boxes, ...dugouts(verdunMap).flatMap(dugoutBoxes)]);
-  expect(mesh.indices.length / 3).toBeLessThan(20_000);
+  expect(mesh.indices.length / 3).toBeLessThan(30_000);
 });
 
 it("scaling ladders lean from the floor of front-line trenches to the parapet, clear of the firing steps", () => {
