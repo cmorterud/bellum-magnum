@@ -332,7 +332,21 @@ function before(c: Cue, distance: number): Cue | undefined {
 type Heard = SoundCue & { t: number; danger: string };
 type Ear = { t: number; x: number; y: number; z: number; yaw: number; pitch: number; muffle: number; enclosed: number; hp: number };
 type Battle = { seconds: number; space: string; weapons: string[]; cues: Heard[]; ears: Ear[] };
+// Chrome loads its model of the head and ears with the first panner that asks
+// for it, and an offline render paused at that moment can wait for ever (no
+// live game does). So it is loaded here first, once.
+let earsLoaded: Promise<unknown> | undefined;
+function loadEars() {
+  const c = new OfflineAudioContext(2, rate, rate),
+    source = c.createOscillator(),
+    pan = c.createPanner();
+  pan.panningModel = "HRTF";
+  source.connect(pan).connect(c.destination);
+  source.start();
+  return c.startRendering();
+}
 async function hearBattle(battle: Battle, stem: "all" | "raw" | "danger" | "rest") {
+  await (earsLoaded ??= loadEars());
   const context = new OfflineAudioContext(2, Math.round((battle.seconds + 1) * rate), rate);
   Object.assign(context, { createMediaStreamDestination: () => Object.assign(context.createGain(), { stream: null }) });
   if (stem !== "all") context.createDynamicsCompressor = () => Object.assign(context.createGain(), noLimiter()) as never;
@@ -380,7 +394,14 @@ async function hearBattle(battle: Battle, stem: "all" | "raw" | "danger" | "rest
     });
   for (const [t, group] of times)
     context.suspend(t).then(() => {
-      for (const f of group) f();
+      // Whatever goes wrong in one sound, the render goes on, or it would wait for ever.
+      try {
+        for (const f of group) f();
+      } catch (error) {
+        setTimeout(() => {
+          throw error;
+        });
+      }
       void context.resume();
     });
   return { buffer: await context.startRendering(), stats: audio.stats };
@@ -466,6 +487,7 @@ function samplesOf(buffer: AudioBuffer) {
 }
 
 async function render(name: string, old: boolean) {
+  await (earsLoaded ??= loadEars());
   const s = scene(name);
   const context = new OfflineAudioContext(2, Math.round(s.seconds * rate), rate);
   // Older mixers capture to a stream, which an offline render cannot have.

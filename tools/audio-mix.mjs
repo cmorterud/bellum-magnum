@@ -9,6 +9,7 @@
 import { createServer } from "vite";
 import { createRequire } from "node:module";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { wav } from "./audio-clips/wav.mjs";
 
@@ -28,7 +29,8 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const server = await createServer({
   root,
   configFile: join(root, "vite.config.ts"),
-  cacheDir: join(root, "node_modules/.vite-audio"),
+  // Its own, so several can run side by side.
+  cacheDir: join(tmpdir(), `audio-mix-${process.pid}`),
   server: { port: 0, host: "127.0.0.1" },
   logLevel: "error",
 });
