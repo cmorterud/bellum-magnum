@@ -317,9 +317,27 @@ function runs(g: Game, m: MissionState, p: Soldier): Command {
   let brain = brains.get(g);
   if (!brain) brains.set(g, (brain = missionPlayers()));
   const c = brain(g, p);
-  // At the job he leaves anyone not on top of him to the gun overhead.
-  const close = enemies(g).some((q) => q.hp > 0 && dist(q, p) < eyeRules.minds);
-  if (!p.downed && !close && goalInReach(g, p)) {
+  if (p.downed) return c;
+  const up = afoot(g).filter(standing),
+    first = (at: Soldier | MissionGoal) => [...up].sort((a, b) => apart(a, at) - apart(b, at))[0] === p;
+  // A friend down beside him comes before everything, for whoever is nearest.
+  const fallen = afoot(g).find((q) => q.downed && q.hp > 0 && apart(q, p) < eyeRules.helps && first(q));
+  if (fallen && m.tally.pilot !== p.id) {
+    const far = dist(fallen, p),
+      by = far < 1.4;
+    c.x = by ? 0 : (fallen.x - p.x) / far;
+    c.z = by ? 0 : (fallen.z - p.z) / far;
+    c.interact = by;
+    c.fire = c.aim = c.prone = false;
+    return c;
+  }
+  // One works and the rest stand off and keep the enemy from him; alone he leaves anyone not on top of him to
+  // the gun overhead.
+  const job = m.goals.find((q) => q.open && !q.done && !q.place);
+  const guards = up.length > 1 && !!job && !first(job);
+  if (guards && dist(job, p) < eyeRules.guards) c.x = c.z = 0;
+  const close = enemies(g).some((q) => q.hp > 0 && dist(q, p) < (up.length > 1 ? eyeRules.minds / 2 : eyeRules.minds));
+  if (!guards && !close && goalInReach(g, p)) {
     c.x = c.z = 0;
     c.fire = c.aim = c.sprint = false;
     c.interact = c.crouch = true;
@@ -328,7 +346,7 @@ function runs(g: Game, m: MissionState, p: Soldier): Command {
   const low = `low${p.id}`;
   if (p.hp < 40 && !m.tally[low]) m.tally[low] = g.tick;
   if (p.hp > 85) m.tally[low] = 0;
-  if (m.tally[low] && !p.downed && g.tick - m.tally[low] < eyeRules.lies && !c.interact) {
+  if (m.tally[low] && g.tick - m.tally[low] < eyeRules.lies && !c.interact) {
     c.x = c.z = 0;
     c.sprint = false;
     c.prone = m.tally.pilot !== p.id;

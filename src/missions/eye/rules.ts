@@ -137,6 +137,9 @@ export const eyeRules = {
   home: 5,
   // How near an enemy has to be for the scripted man to leave his work for him.
   minds: 14,
+  // How far off he goes to a friend who is down, and how near the job those stand who guard him who does it.
+  helps: 9,
+  guards: 4.5,
   // How long the scripted man lies low when he is badly hit.
   lies: 8 * 30,
 };
