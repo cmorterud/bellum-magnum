@@ -8,6 +8,7 @@ import type { V3 } from "./engine/vec";
 import { shellVoices } from "./shell-sound";
 import type { FortAcoustics } from "./fort-acoustics";
 import { AircraftAudio } from "./aircraft-audio";
+import { VoiceBank } from "./voice-bank";
 import { SoundFocus, dangerOf, emphasis, shotKinds, stepKinds } from "./sound-focus";
 import { TankAudio } from "./tank-audio";
 import { SoundBank } from "./sound-bank";
@@ -125,6 +126,7 @@ export class BattleAudio {
     this.battle.connect(this.world);
     // What drops back while the nearest danger is heard, the ambience with it (src/sound-focus.ts).
     this.focus = new SoundFocus(c, this.battle, c.createGain());
+    this.men = new VoiceBank(c, { own: this.battle, rest: this.focus.rest });
     this.ambient.connect(this.focus.ambience).connect(this.world);
     limiter.connect(c.destination);
     // An offline render (the listening-clip harness) has no stream to capture.
@@ -282,6 +284,10 @@ export class BattleAudio {
   get live() {
     return this.running;
   }
+  /** How far from the listener a place is (m). */
+  far(at: V3) {
+    return Math.hypot(at.x - this.heard.x, at.y - this.heard.y, at.z - this.heard.z);
+  }
   prepareCoopVoices() {
     this.coopSpeechLoading ??= Promise.all([this.loadVoice("hold-line"), this.loadVoice("on-me")]).then(() => {});
     return this.coopSpeechLoading;
@@ -303,6 +309,8 @@ export class BattleAudio {
   private readonly ambient: GainNode;
   private readonly battle: GainNode;
   private readonly focus: SoundFocus;
+  /** The recorded voices of the soldiers. */
+  readonly men: VoiceBank;
   private mixBus(cue: SoundCue) {
     return ambientKinds.has(cue.kind) ? this.ambient : this.focus.back(cue) ? this.focus.rest : this.battle;
   }
@@ -318,6 +326,7 @@ export class BattleAudio {
   }
   resume() {
     this.running = true;
+    void this.men.load();
     void this.context.resume();
   }
   /** Sound the browser held back until the player did something (a controller's first press, in some browsers). */
@@ -327,11 +336,13 @@ export class BattleAudio {
   pause() {
     this.running = false;
     for (const stop of [...this.voices.keys()]) stop();
+    this.men.silence();
     void this.context.suspend();
   }
   reset() {
     for (const stop of [...this.voices.keys()]) stop();
     this.planes.silence();
+    this.men.silence();
     this.focus.reset();
     this.tanks.silence();
     this.music.reset();
@@ -482,6 +493,11 @@ export class BattleAudio {
     if (danger) this.focus.hear(cue, this.context.currentTime + (cue.delay ?? 0) + (instant ? 0 : cue.distance / 343));
     cue = { ...cue, volume: cue.volume * emphasis(cue) };
     if (cue.kind === "incoming") return this.incoming(cue);
+    // A comrade's "Hold the line" is a man's own shout, once one is recorded.
+    if (cue.line === "hold-line") {
+      const { distance, occluded, volume } = cue;
+      if (this.men.say({ sound: "shout", actor: cue.seed, at: cue.local ? null : cue.at, distance, occluded, volume })) return;
+    }
     if (this.bank && this.sampled(cue)) return;
     // Until the bank has them, the new voices borrow the old synthesis.
     if (cue.kind === "impact" || cue.kind === "ricochet") return;

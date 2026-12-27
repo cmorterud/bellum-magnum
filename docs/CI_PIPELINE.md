@@ -14,7 +14,7 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 | `tests` (4 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused or build only |
 | `coop-browser` (Fort Vaux and Ypres) | — | yes, unless reused or build only: two browsers play a local co-op round on the build, in parallel jobs after it |
 | `playable` (**Playable check**) | — | yes, unless reused or build only: a battle in Firefox (Linux), and in Safari and Chrome on a Mac, whose graphics chip draws it fast; the browser unit tests in seven browsers; the HUD overlap check |
-| `quick-play` (**Quick play check**) | yes: one battle in Chrome on a Mac | — (`playable` includes it) |
+| `quick-play` (**Quick play check**) | yes: one battle in Chrome on Linux | — (`playable` includes it) |
 | `render` (every map, `render-maps.yml`) | only with the `render-maps` label | yes, full size, unless **Deploy now** |
 | `speed` (**Simulation speed against main**) | yes: the same battles on the PR and on main, side by side on one machine | — |
 | `checks-passed` (the required check) | build, tests, quick play check and speed, and the maps with the label | everything above |
