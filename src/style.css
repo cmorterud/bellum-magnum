@@ -276,14 +276,27 @@ nav {
   position: absolute;
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%);
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  /* Over the notice of a kill, which it springs open upon. */
+  z-index: 5;
   color: #fff;
-  font-size: 38px;
   opacity: 0;
+  pointer-events: none;
 }
-/* A round on an enemy tank: amber when it goes through the plate, a grey
-   line when it only rings off. */
-#hit.armour { color: #f0b04a; text-shadow: 0 0 6px #000a; }
+/* The mark of a hit (src/app/hit-mark.ts). Shape says it before colour does: a
+   man put down has longer, heavier bars, a kill closes them on the centre. */
+#hit svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#hit path { fill: none; stroke: currentColor; stroke-width: var(--w, 2.4); }
+#hit path:first-child { stroke: #0009; stroke-width: calc(var(--w, 2.4) + 2px); }
+#hit.head { color: #ffdf9a; --w: 3; }
+#hit.down { color: #f38e7b; --w: 3.2; }
+#hit.kill { color: #f2705a; --w: 4.4; }
+/* A round through an enemy tank's plate is amber. */
+#hit.armour { color: #f0b04a; --w: 3; }
+/* A round on an enemy tank: amber when it goes through, a grey line when it
+   only rings off. */
 #tank-hit {
   font-size: 12px;
   font-weight: 700;
@@ -1015,6 +1028,8 @@ a.headquarters-link:hover { background: #3f5856; }
 #ui.glasses .hud-news, #ui.basic-training .hud-news, #ui.glasses .combat-notices { visibility: visible; }
 /* While you are down the death card has the left of the screen: the health it
    covered steps aside, and messages keep to the space beside it. */
+/* Below the kill's mark at the crosshair. */
+.hud-feedback > .kill-notice { margin-top: 10px; }
 .dead #health { visibility: hidden; min-width: 380px; }
 .dead .hud-news { width: calc(var(--hud-width) - 860px); min-width: 220px; }
 .dead .hud-under { left: 430px; right: 270px; width: auto; max-width: none; transform: none; }

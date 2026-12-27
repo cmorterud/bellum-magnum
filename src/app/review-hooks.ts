@@ -15,7 +15,7 @@ import { coopState } from "./coop-state";
 import { buttons } from "./buttons";
 import { layPlate } from "../loophole-plate";
 import type { Box, MapDefinition } from "../map";
-import type { Game } from "../simulation";
+import { gunRange, type Arms, type RangePage } from "./gun-range";
 import type { CombatFeedback } from "../combat-feedback";
 import type { Renderer } from "../rendering";
 import type { TrainingArrival, TrainingSession } from "../training";
@@ -60,12 +60,11 @@ export const againstWall = (b: Box) => {
 };
 
 // What installReviewHooks reads and writes of the page's state (src/main.ts).
-export interface ReviewHost {
+export interface ReviewHost extends RangePage {
   readonly renderReview: boolean;
   readonly map: MapDefinition;
   readonly reviewFrames: number;
   started: boolean;
-  readonly game: Game;
   readonly paused: boolean;
   preferredFirstPerson: boolean;
   readonly combatFeedback: CombatFeedback;
@@ -73,8 +72,6 @@ export interface ReviewHost {
   readonly training: TrainingSession | undefined;
   reviewManual: boolean;
   readonly keys: Set<string>;
-  yaw: number;
-  pitch: number;
   // Field glasses at the eyes (src/field-glasses.ts).
   glasses: boolean;
   advanceReview: (ticks: number) => { tick: number; frames: number };
@@ -718,6 +715,8 @@ export function installReviewHooks(host: ReviewHost) {
           },
         },
         advance: host.advanceReview,
+        // One shot at one man, by parts of a tick (tools/gun-film.mjs).
+        range: gunRange(host, () => (window as unknown as { sectorRenderReview: { arms: Arms } }).sectorRenderReview.arms),
         // Attack and defend: each flag's place and status, and the player's side.
         objectives: () => ({
           team: host.game.localPlayer.team,
