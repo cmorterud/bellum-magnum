@@ -7,6 +7,8 @@ import { forestVoice } from "./forest-sound";
 import type { V3 } from "./engine/vec";
 import { shellVoices } from "./shell-sound";
 import type { FortAcoustics } from "./fort-acoustics";
+import { AircraftAudio } from "./aircraft-audio";
+import { SoundFocus, dangerOf, emphasis, shotKinds, stepKinds } from "./sound-focus";
 import { TankAudio } from "./tank-audio";
 import { SoundBank } from "./sound-bank";
 import { BattleMusic } from "./battle-music";
@@ -45,7 +47,6 @@ export function shotEcho(distance: number) {
     t = Math.max(0, Math.min(1, (distance - clearTo) / (clearBy - clearTo)));
   return clearShare + (1 - clearShare) * t;
 }
-const shotKinds = new Set<SoundCue["kind"]>(["rifle", "serviceRifle", "machineGun", "pistol", "heavyGun"]);
 
 // Local synthesized effects and two bundled wordless co-op calls; no microphone or speech service.
 // Sounds of the place rather than the fight: the Ambience slider's share.
@@ -67,7 +68,6 @@ export class BattleAudio {
   readonly capture: MediaStreamAudioDestinationNode;
   private world: BiquadFilterNode;
   private worldGain: GainNode;
-  private duck: GainNode;
   private bank?: SoundBank;
   // Enemy shots sounding now through HRTF.
   private placed = 0;
@@ -118,14 +118,14 @@ export class BattleAudio {
     limiter.ratio.value = 12;
     limiter.attack.value = 0.003;
     limiter.release.value = 0.15;
-    // A brief duck of the whole battle when a round snaps past close: the flinch.
-    this.duck = c.createGain();
-    this.world.connect(this.worldGain).connect(this.duck).connect(this.master).connect(limiter);
+    this.world.connect(this.worldGain).connect(this.master).connect(limiter);
     // Weather, wind, the distant front and bells: their own level (Controls, "Ambience").
     this.ambient = c.createGain();
-    this.ambient.connect(this.world);
     this.battle = c.createGain();
     this.battle.connect(this.world);
+    // What drops back while the nearest danger is heard, the ambience with it (src/sound-focus.ts).
+    this.focus = new SoundFocus(c, this.battle, c.createGain());
+    this.ambient.connect(this.focus.ambience).connect(this.world);
     limiter.connect(c.destination);
     // An offline render (the listening-clip harness) has no stream to capture.
     this.capture =
@@ -138,6 +138,7 @@ export class BattleAudio {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     this.tanks = new TankAudio(c, this.battle, this.noise);
     this.motorcycles = new TankAudio(c, this.battle, this.noise);
+    this.planes = new AircraftAudio(c, this.ambient, this.noise);
     // Beside the world, not in it: a blast that deafens the soldier doesn't muffle the band.
     this.music = new BattleMusic(c, this.master);
   }
@@ -148,6 +149,7 @@ export class BattleAudio {
   readonly motorcycles: TankAudio;
   // Tank engines and tracks (src/tank-audio.ts), outside the voice budget.
   readonly tanks: TankAudio;
+  private readonly planes: AircraftAudio;
   // Rain: a steady bed of noise outside the voice budget, a high hiss of
   // drops on mud and water over a low drumming on helmets and groundsheets.
   // `level` follows the shower (src/weather.ts rainIntensity).
@@ -195,50 +197,9 @@ export class BattleAudio {
     this.rainBed.gain.gain.setTargetAtTime(0.015 + 0.105 * level, t, 0.6);
     this.rainBed.hiss.gain.setTargetAtTime(0.7 + 0.5 * level, t, 0.6);
   }
-  // Aircraft overhead (src/sky-life.ts): the rough buzz of a rotary or
-  // inline engine, a sawtooth and its firing beat through a low-pass, with
-  // noise for the propeller wash. `level` 0..1 from distance, `pitch` the
-  // Doppler ratio. Outside the voice budget, like the rain.
-  private engineBed?: { oscillators: OscillatorNode[]; gain: GainNode; wash: GainNode };
+  /** Aircraft overhead: `level` 0..1 from distance, `pitch` the Doppler ratio. */
   aircraft(level: number, pitch = 1) {
-    const c = this.context,
-      t = c.currentTime;
-    if (level < 0.004 && !this.engineBed) return;
-    if (!this.engineBed) {
-      const gain = c.createGain(),
-        wash = c.createGain(),
-        filter = c.createBiquadFilter();
-      gain.gain.value = 0;
-      filter.type = "lowpass";
-      filter.frequency.value = 520;
-      filter.Q.value = 0.9;
-      const oscillators = [74, 37, 111.5].map((frequency, i) => {
-        const o = c.createOscillator(),
-          g = c.createGain();
-        o.type = i === 1 ? "square" : "sawtooth";
-        o.frequency.value = frequency;
-        g.gain.value = [0.5, 0.25, 0.18][i];
-        o.connect(g).connect(filter);
-        o.start();
-        return o;
-      });
-      const noise = c.createBufferSource(),
-        band = c.createBiquadFilter();
-      noise.buffer = this.noise;
-      noise.loop = true;
-      band.type = "bandpass";
-      band.frequency.value = 900;
-      band.Q.value = 0.7;
-      wash.gain.value = 0.25;
-      noise.connect(band).connect(wash).connect(gain);
-      noise.start(t, Math.random() * 7);
-      filter.connect(gain);
-      gain.connect(this.ambient);
-      this.engineBed = { oscillators: [...oscillators, noise as unknown as OscillatorNode], gain, wash };
-    }
-    const bed = this.engineBed;
-    bed.gain.gain.setTargetAtTime(Math.min(2.4, level) * 0.11, t, level > 1 ? 0.12 : 0.4);
-    [74, 37, 111.5].forEach((f, i) => bed.oscillators[i].frequency.setTargetAtTime(f * pitch, t, 0.3));
+    this.planes.hear(level, pitch);
   }
   // Start building the sound bank for a battle: the core sounds, the space
   // it is heard in, the voices of the weapons its soldiers carry, and last
@@ -285,6 +246,7 @@ export class BattleAudio {
         trenchOut = c.createGain();
       outdoor.normalize = trench.normalize = false;
       trenchOut.gain.value = 0;
+      this.focus.restEcho.connect(send);
       send.connect(outdoor).connect(outdoorOut).connect(this.world);
       send.connect(trench).connect(trenchOut).connect(this.world);
       this.spaces = { send, outdoor, outdoorOut, trench, trenchOut, kind, loaded: "", trenchLoaded: false };
@@ -340,8 +302,9 @@ export class BattleAudio {
   // The two mixes under the battlefield volume (Controls): the fighting, and the ambience.
   private readonly ambient: GainNode;
   private readonly battle: GainNode;
-  private mixBus(cue: Pick<SoundCue, "kind">) {
-    return ambientKinds.has(cue.kind) ? this.ambient : this.battle;
+  private readonly focus: SoundFocus;
+  private mixBus(cue: SoundCue) {
+    return ambientKinds.has(cue.kind) ? this.ambient : this.focus.back(cue) ? this.focus.rest : this.battle;
   }
   mix(levels: { battle: number; ambience: number; music?: number }) {
     const t = this.context.currentTime,
@@ -368,7 +331,8 @@ export class BattleAudio {
   }
   reset() {
     for (const stop of [...this.voices.keys()]) stop();
-    this.engineBed?.gain.gain.setValueAtTime(0, this.context.currentTime);
+    this.planes.silence();
+    this.focus.reset();
     this.tanks.silence();
     this.music.reset();
     this.stats = {
@@ -513,6 +477,10 @@ export class BattleAudio {
   }
   play(cue: SoundCue) {
     if (!this.running) return;
+    const danger = dangerOf(cue),
+      instant = cue.local || cue.arrived || cue.kind === "crack" || cue.kind === "incoming" || stepKinds.has(cue.kind);
+    if (danger) this.focus.hear(cue, this.context.currentTime + (cue.delay ?? 0) + (instant ? 0 : cue.distance / 343));
+    cue = { ...cue, volume: cue.volume * emphasis(cue) };
     if (cue.kind === "incoming") return this.incoming(cue);
     if (this.bank && this.sampled(cue)) return;
     // Until the bank has them, the new voices borrow the old synthesis.
@@ -536,10 +504,11 @@ export class BattleAudio {
     // Seats 3 and 4 reuse the two recorded voices, pitched down and up.
     const seat = Math.abs(cue.seed) % 4;
     const speechRate = 0.97 + (Math.abs(cue.seed) % 5) * 0.012 + (speech && seat >= 2 ? (seat === 2 ? -0.09 : 0.09) : 0);
-    const important = speech || (cue.local && !background) || ["crack", "artillery", "grenade", "whistle", "timber"].includes(cue.kind);
+    const important =
+      speech || danger || (cue.local && !background) || ["crack", "artillery", "grenade", "whistle", "timber"].includes(cue.kind);
     const priority = ["artillery", "grenade"].includes(cue.kind)
       ? 3
-      : speech || (cue.local && !background) || cue.kind === "crack"
+      : speech || danger || (cue.local && !background)
         ? 2
         : ["whistle", "timber"].includes(cue.kind)
           ? 1
@@ -548,7 +517,7 @@ export class BattleAudio {
     const ownShot = !!cue.local && ["rifle", "serviceRifle", "machineGun", "pistol", "heavyGun"].includes(cue.kind);
     if (this.voices.size >= (important ? 40 : 28)) {
       const victim = [...this.voices.entries()].sort((a, b) => a[1] - b[1]).find(([, rank]) => rank < priority);
-      if (victim && (priority === 3 || speech || ownShot)) {
+      if (victim && (priority === 3 || speech || danger || ownShot)) {
         victim[0]();
         this.stats.stolen++;
       } else {
@@ -964,7 +933,7 @@ export class BattleAudio {
         ref: r.shotRef,
         rolloff: r.shotRolloff,
         wet: 1,
-        priority: cue.local ? 2 : range === "near" ? 1 : 0,
+        priority: cue.local || dangerOf(cue) ? 2 : range === "near" ? 1 : 0,
       };
     }
     if (k === "fieldGun" || k === "tankGun") {
@@ -1086,7 +1055,8 @@ export class BattleAudio {
     // The echo falls away far slower than the direct sound, which is most of
     // what makes a far report sound far.
     if (this.spaces && sound.wet > 0) {
-      const send = c.createGain();
+      const send = c.createGain(),
+        echo = this.focus.back(cue) ? this.focus.restEcho : this.spaces.send;
       send.gain.value =
         sampledRules.wet *
         sound.wet *
@@ -1103,9 +1073,9 @@ export class BattleAudio {
         lean.positionX.value = cue.at.x;
         lean.positionY.value = cue.at.y;
         lean.positionZ.value = cue.at.z;
-        send.connect(lean).connect(this.spaces.send);
+        send.connect(lean).connect(echo);
         nodes.push(lean);
-      } else send.connect(this.spaces.send);
+      } else send.connect(echo);
     }
     if (this.fort && cue.kind !== "crack" && (this.fort.mix.passage || this.fort.mix.cistern)) gain.connect(this.fort.send);
     let cleaned = false;
@@ -1150,14 +1120,7 @@ export class BattleAudio {
     source.start(start);
     this.voices.set(stop, sound.priority);
     this.stats.peakVoices = Math.max(this.stats.peakVoices, this.voices.size);
-    if (cue.kind === "crack" && cue.volume > 0.26) this.flinch(start);
     return true;
-  }
-  private flinch(at: number) {
-    const g = this.duck.gain;
-    g.cancelScheduledValues(at);
-    g.setTargetAtTime(0.7, at + 0.012, 0.02);
-    g.setTargetAtTime(1, at + 0.09, 0.35);
   }
   // A flamethrower's roar, one looping voice per burning jet, kept going while
   // its flame events keep coming and let die away a moment after they stop.

@@ -5,13 +5,10 @@ import { distantFlashes } from "./backdrop";
 import { fortThumps } from "./fort-siege";
 import { flakBursts } from "./flak";
 import { fallRules, raidFlak, raidGunfire, sisterPoses } from "./zeppelin-raid";
-import { inCraterPond } from "./no-mans-land";
-import { onFloodTrack } from "./standing-water";
-import { duckboards, intactBoard } from "./duckboards";
-import { floodAt, waterDepth } from "./weather";
-import { groundField, villageRoad } from "./ground-surface";
+import { duckboards } from "./duckboards";
+import { floodAt } from "./weather";
+import { footSurface } from "./foot-surface";
 import { treeHasCrown } from "./vegetation";
-import { fortLevel, inFortRect } from "./fort-plan";
 import { fortAcoustics } from "./fort-acoustics";
 import {
   batteryPath,
@@ -23,7 +20,7 @@ import {
   type PathPoint,
   type ShellSound,
 } from "./shell-sound";
-import { dist, baseGroundHeight, groundHeight, inWire, playArea, type MapDefinition } from "./map";
+import { dist, inWire, playArea } from "./map";
 import type { Vec, V3 } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
 import { artilleryRules, shellDrop } from "./artillery";
@@ -49,6 +46,8 @@ export const farFireRules = { range: 420, perStep: 2 };
 // Rounds striking within `range` m, at most `perStep` a step, and the share
 // off stone or steel that ricochet.
 export const impactRules = { range: 32, perStep: 3, volume: 0.2, ricochet: 0.22 };
+// How long a man who has just shot close by the listener is picked out (ticks).
+const aimedTicks = 90;
 const softGround = (surface: string) => surface === "mud" || surface === "sludge" || surface === "splash" || surface === "leaves";
 export type SoundKind =
   | "pistol"
@@ -129,46 +128,15 @@ export type SoundCue = {
   soft?: boolean;
   heavy?: boolean;
   actor?: number;
-  // Fired by the other side: placed more exactly, so his direction can be heard.
+  // Made by the other side: a shot is placed more exactly, so his direction can be heard.
   hostile?: boolean;
+  // By a man whose rounds have just come close by the listener, or hit him.
+  aimed?: boolean;
 };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
 // A takedown (src/melee.ts) is quiet: heard no farther than this.
 export const takedownHeard = 7;
-export function footSurface(
-  p: Vec,
-  map: MapDefinition,
-  boards = duckboards(map),
-  // In the rain (src/weather.ts): the flood level, so water reaches farther
-  // and the mud is heavy.
-  flood?: number,
-): "wood" | "mud" | "concrete" | "leaves" | "splash" | "sludge" {
-  if (map.fort) {
-    const level = fortLevel(p.y ?? 0);
-    if (level === "roof") return "mud";
-    if (level === "cistern") return (p.y ?? 0) < map.fort.waterHeight && inFortRect(p, map.fort.water) ? "splash" : "concrete";
-    if (map.fort.rooms.some((room) => room.id === "barracks" && inFortRect(p, room))) return "wood";
-  }
-  // An airship's keel, catwalks and decks are all planked.
-  if (map.sky) return "wood";
-  if (!map.terrain) return "concrete";
-  if (map.buildings && p.y !== undefined) {
-    const floor = map.boxes.find(
-      (b) => b.walkable && Math.abs((b.baseY ?? 0) + b.h - p.y!) < 0.12 && Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.z - b.z) <= b.d / 2,
-    );
-    if (floor) return floor.kind === "wood" ? "wood" : "concrete";
-  }
-  if (villageRoad(map, p.x, p.z) > 0.7 && groundHeight(p.x, p.z, map) > baseGroundHeight(p.x, p.z, map) - 0.15) return "concrete";
-  const board = boards.find((b) => Math.abs(p.x - b.x) <= 0.65 && Math.abs(p.z - b.z) <= 0.9);
-  if (board && intactBoard(board, map)) return "wood";
-  const y = groundHeight(p.x, p.z, map);
-  if (onFloodTrack(p.x, p.z, map, y)) return "wood";
-  if (map.woodland && y > 1.5 && y >= baseGroundHeight(p.x, p.z, map) - 0.15 && groundField(map, p.x, p.z).litter > 0.35) return "leaves";
-  if (flood !== undefined) return waterDepth(p, map, flood) > 0.03 ? "splash" : "sludge";
-  return inCraterPond(p, map) ? "splash" : "mud";
-}
-
 // The trench gun works a slide where the others turn a bolt.
 const shellActions: Record<string, string> = { boltOpen: "pumpBack", boltClose: "pumpHome", cartridges: "shell" };
 
@@ -178,6 +146,8 @@ export class BattlefieldFeedback {
   private shock = { tick: -1000, strength: 0 };
   private boards: Vec[] = [];
   private nextCrack = 0;
+  // Who last sent a round close by the listener, or hit him, and when.
+  private firedOnBy = new Map<number, number>();
   private farTick = -1;
   private farFires = 0;
   private impactTick = -1;
@@ -238,6 +208,7 @@ export class BattlefieldFeedback {
     this.boards = duckboards(g.map);
     this.shock = { tick: -1000, strength: 0 };
     this.nextCrack = 0;
+    this.firedOnBy.clear();
     this.nextMechanism = 0;
     this.reloads.clear();
     this.lastLife = g.localPlayer.deaths;
@@ -346,6 +317,9 @@ export class BattlefieldFeedback {
     // heard as a far pop and roll. Beyond 125 m only a couple a step are
     // voiced, without the cover check, so a 64-a-side battle stays cheap.
     const hostile = e.type === "fire" && !!g.players[e.actor] && g.players[e.actor].team !== p.team;
+    if ((e.type === "nearMiss" || e.type === "damage") && e.actor === p.id && g.players[e.source]?.team !== p.team)
+      this.firedOnBy.set(e.source, g.tick);
+    const aimed = hostile && e.type === "fire" && g.tick - (this.firedOnBy.get(e.actor) ?? -aimedTicks) < aimedTicks;
     const fireRange = e.type === "fire" ? Math.hypot(p.x - e.from.x, p.z - e.from.z) : 0;
     if (
       e.type === "fire" &&
@@ -373,6 +347,7 @@ export class BattlefieldFeedback {
         this.cue(g, kind, e.from, e.emplacement !== undefined ? 0.38 : 0.3, false, false, e.id, undefined, {
           weaponId: e.weaponId,
           hostile,
+          aimed,
         });
         this.stats.distantRifles++;
       }
@@ -403,7 +378,7 @@ export class BattlefieldFeedback {
         true,
         e.id,
         undefined,
-        { weaponId: e.weaponId, hostile },
+        { weaponId: e.weaponId, hostile, aimed },
       );
       this.stats.rifles++;
       // The player's spent case lands a moment later; a machine gun's every third.
@@ -699,9 +674,11 @@ export class BattlefieldFeedback {
         this.cue(g, "drip", { x: offset * 5, y: g.map.fort.waterHeight, z: offset * 3 }, 0.043 * cistern);
       } else this.nextDrip = g.tick + 6;
     }
+    // The nearest eight, an enemy counted as nearer than he is: comrades never crowd his steps out.
+    const nearness = (p: Vec & { team: string }) => Math.hypot(p.x - listener.x, p.z - listener.z) - (p.team === listener.team ? 0 : 8);
     const nearby = g.players
       .filter((p) => p.hp > 0 && Math.hypot(p.x - listener.x, p.z - listener.z) < 18)
-      .sort((a, b) => Math.hypot(a.x - listener.x, a.z - listener.z) - Math.hypot(b.x - listener.x, b.z - listener.z))
+      .sort((a, b) => nearness(a) - nearness(b))
       .slice(0, 8);
     const audible = new Set(nearby.map((p) => p.id));
     this.clipReloads(g, nearby);
@@ -733,6 +710,8 @@ export class BattlefieldFeedback {
             p.id === g.localPlayerId,
             p.id !== g.localPlayerId,
             g.tick + p.id,
+            undefined,
+            { hostile: p.team !== listener.team },
           );
           this.stats.footsteps++;
           this.stats[
