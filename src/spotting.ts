@@ -33,7 +33,7 @@ export type SpotMark = {
   going?: number[];
 };
 type Sights = Pick<Game, "map" | "players" | "tick" | "smokeClouds"> &
-  Partial<Pick<Game, "tanks" | "sectors" | "ctf">> & { collision: Pick<CollisionWorld, "ray"> };
+  Partial<Pick<Game, "tanks" | "sectors" | "ctf" | "mission">> & { collision: Pick<CollisionWorld, "ray"> };
 
 export const spotRules = {
   // How far a place can be marked, and an enemy spotted.
@@ -73,7 +73,7 @@ export function spotFrom(g: Sights, p: Soldier, yaw: number, pitch: number): Spo
     sights = look(p, yaw, pitch),
     { eye, dir } = sights;
   // Never one the fog hides.
-  const range = Math.min(spotRules.enemyRange, fogSight(g.map, tick));
+  const range = Math.min(spotRules.enemyRange, fogSight(g.map, tick, undefined, g.mission?.fog));
   /** The soldier nearest the crosshair whom p can see. */
   const nearest = (wanted: (q: Soldier) => boolean, height: number) => {
     let best: { q: Soldier; angle: number } | undefined;
@@ -105,7 +105,12 @@ export function spotFrom(g: Sights, p: Soldier, yaw: number, pitch: number): Spo
     if (!at) return;
     const cloth = { x: at.x, y: at.y + 3, z: at.z },
       { far, angle } = offSights(sights, cloth);
-    if (angle > least || far > Math.min(spotRules.range, fogSight(g.map, tick)) || g.collision.ray(eye, cloth) < 0.98) return;
+    if (
+      angle > least ||
+      far > Math.min(spotRules.range, fogSight(g.map, tick, undefined, g.mission?.fog)) ||
+      g.collision.ray(eye, cloth) < 0.98
+    )
+      return;
     least = angle;
     flag = { tick, at, flag: i };
   });

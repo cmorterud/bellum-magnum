@@ -6,7 +6,7 @@
 import * as pc from "playcanvas";
 import { wreckHalf } from "../airship-wreck";
 import type { V3 } from "../engine/vec";
-import { looseCar, wheelOf } from "../missions/airship-jobs";
+import { carOf, looseCars, wheelOf } from "../missions/airship-jobs";
 import { breaksAt } from "../missions/airship-fire";
 import type { MissionState } from "../missions/types";
 import type { Renderer } from "../rendering";
@@ -21,8 +21,8 @@ const smooth = (t: number) => {
   return k * k * (3 - 2 * k);
 };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-/** The strut the car hangs by as it goes, at its forward inner corner. */
-const hinge: V3 = { x: looseCar.x1, y: 2.6, z: looseCar.z1 };
+/** The strut each car hangs by as it goes, at its forward inner corner. */
+const hinges: V3[] = looseCars.map((c) => ({ x: c.x1, y: 2.6, z: c.z1 }));
 
 export const jobLook = {
   // Seconds the car hangs before it falls, and until it is out of sight.
@@ -36,15 +36,17 @@ export const jobLook = {
   stays: 3,
   leap: 46,
   rears: 6,
+  // How far she sinks with a valve open, metres.
+  sinks: 30,
 };
 
-/** How she leans and how far she has risen, `t` seconds after the car went and `u` after the last bombs. */
-export function trim(t: number | undefined, u: number | undefined) {
+/** How she leans and how far she has risen, `t` seconds after the car went, `u` after the last bombs and `v` after a gas valve was opened. */
+export function trim(t: number | undefined, u: number | undefined, v?: number) {
   const lean = t === undefined || t < 0 ? 0 : jobLook.stays * smooth(t / 3) + jobLook.swing * Math.exp(-t / 2.2) * Math.sin(t * 1.7);
   return {
     roll: -lean * (u === undefined ? 1 : 1 - smooth(u / 8) * 0.6),
     pitch: u === undefined || u < 0 ? 0 : -jobLook.rears * Math.sin(Math.PI * smooth(u / 7)),
-    lift: u === undefined || u < 0 ? 0 : jobLook.leap * smooth(u / 7),
+    lift: (u === undefined || u < 0 ? 0 : jobLook.leap * smooth(u / 7)) - (v === undefined ? 0 : jobLook.sinks * smooth(v / 12)),
   };
 }
 
@@ -91,43 +93,48 @@ export function meeting(ram: number, hit = 0, broke = 0): Meeting {
   };
 }
 
-interface JobsView {
-  car: pc.Entity;
+interface LooseCarView {
+  pivot: pc.Entity;
   shell: pc.Entity;
+  /** Its engine's smoke, taken off the ship when the car goes. */
+  exhaust?: V3;
+}
+interface JobsView {
+  cars: LooseCarView[];
   bombs: { i: number; bow: boolean; entity: pc.Entity }[];
   ropes: pc.Entity;
   char: pc.StandardMaterial;
-  exhaust?: V3;
   ram: number;
   /** The last second of her burning in which something went up in her. */
   beat: number;
 }
 const views = new WeakMap<Renderer, JobsView>();
 
-/** The parent for the parts of the car that goes, set so that it turns about its last strut. */
-export function hangCar(self: Renderer): pc.Entity {
-  const pivot = self.joint("loose engine car", self.mapRoot, hinge.x, hinge.y, hinge.z);
-  return self.joint("engine car", pivot, -hinge.x, -hinge.y, -hinge.z);
-}
+/** The parents for the parts of the cars that can go, set so that each turns about its last strut. */
+export const hangCars = (self: Renderer): pc.Entity[] =>
+  hinges.map((h) => self.joint("engine car", self.joint("loose engine car", self.mapRoot, h.x, h.y, h.z), -h.x, -h.y, -h.z));
 
 /** What a job brings into sight later on, for the shader warm-up. */
 export const jobsHidden = (self: Renderer) => {
   const view = views.get(self);
-  return view ? [view.shell, view.ropes] : [];
+  return view ? [...view.cars.map((c) => c.shell), view.ropes] : [];
 };
 
-/** Called as she is built for the mission, with the parent hangCar gave. */
-export function readyJobs(self: Renderer, car: pc.Entity) {
+/** Called as she is built for the mission, with the parents hangCars gave. */
+export function readyJobs(self: Renderer, hung: pc.Entity[]) {
   const device = self.app.graphicsDevice;
   if (!device) return;
   const batched = self.batchGroup;
   self.batchGroup = -1;
   // Its floor, sides and roof are cover until it goes; these are the same again, to fall.
-  const shell = self.joint("falling car", car);
-  for (const b of self.map.boxes)
-    if (/^zep-(car-floor-1|car-1-|gangway-1|rail-gangway-1-)/.test(b.id ?? ""))
-      self.zeppelinSurface(self.cube("falling car", b.x, (b.baseY ?? 0) + b.h / 2, b.z, b.w, b.h, b.d, "#454a47", false, shell), b);
-  shell.enabled = false;
+  const cars = hung.map((car, i): LooseCarView => {
+    const shell = self.joint("falling car", car);
+    for (const b of self.map.boxes)
+      if (looseCars[i].parts.test(b.id ?? ""))
+        self.zeppelinSurface(self.cube("falling car", b.x, (b.baseY ?? 0) + b.h / 2, b.z, b.w, b.h, b.d, "#454a47", false, shell), b);
+    shell.enabled = false;
+    return { pivot: car.parent as pc.Entity, shell };
+  });
   const ropes = self.joint("wheel ropes", self.mapRoot, controlCar.x1 - 0.75, undersideLevel + 1.05, 0);
   // From the rim down to the rails each side, sagging, with a few turns about the spoke.
   const slack = (s: number, k: number): V3 => ({
@@ -184,13 +191,13 @@ export function readyJobs(self: Renderer, car: pc.Entity) {
   char.cull = pc.CULLFACE_NONE;
   char.emissive = new pc.Color(0, 0, 0);
   char.update();
-  views.set(self, { car: car.parent as pc.Entity, shell, bombs, ropes, char, ram: 0, beat: -1 });
+  views.set(self, { cars, bombs, ropes, char, ram: 0, beat: -1 });
 }
 
 const since = (at: number | undefined, tick: number) => (at === undefined ? undefined : (tick - at) / 30);
 /** How the world is turned about her for what has been done to her, degrees, and how far she is above it. */
 export function jobTrim(m: MissionState | undefined, tick: number) {
-  return m ? trim(since(m.tally.lurch, tick), since(m.tally.leap, tick)) : { roll: 0, pitch: 0, lift: 0 };
+  return m ? trim(since(m.tally.lurch, tick), since(m.tally.leap, tick), since(m.tally.gas, tick)) : { roll: 0, pitch: 0, lift: 0 };
 }
 /** How far she has come round to the next airship, 0 to 1, as the screen has it. */
 export const ramOf = (self: Renderer) => views.get(self)?.ram ?? 0;
@@ -200,7 +207,8 @@ export function drawJobs(self: Renderer, g: RenderScene, tick: number, dt: numbe
   if (!view) return;
   const m = g.mission,
     core = self.battle().core;
-  carFalls(self, view, since(m?.tally.lurch, tick), dt);
+  for (const [i, c] of view.cars.entries())
+    carFalls(self, c, i, m && carOf(m) === looseCars[i] ? since(m.tally.lurch, tick) : undefined, dt);
   for (const b of view.bombs) {
     const t = since(b.bow ? m?.tally.racks2 : m?.tally.racks1, tick),
       at = t === undefined ? bombPlaces[b.i] : bombAt(b.i, t);
@@ -256,8 +264,10 @@ export function drawJobs(self: Renderer, g: RenderScene, tick: number, dt: numbe
   view.beat = beat;
 }
 
-function carFalls(self: Renderer, view: JobsView, t: number | undefined, dt: number) {
-  const { car, shell } = view,
+function carFalls(self: Renderer, view: LooseCarView, which: number, t: number | undefined, dt: number) {
+  const { pivot: car, shell } = view,
+    looseCar = looseCars[which],
+    hinge = hinges[which],
     gone = t !== undefined && t >= 0;
   shell.enabled = gone;
   // No smoke from an engine that is not there.

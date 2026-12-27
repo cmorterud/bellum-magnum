@@ -32,6 +32,7 @@ import { cloudPosition, gasStrikeRules, gasStrikeSpan, gasRules } from "./gas";
 import { crewTank, nearbyTank } from "./tanks";
 import { artillerySector } from "./artillery-sectors";
 import { emplacementRules, placementFor } from "./emplacements";
+import { letteringStrokes } from "./sign-letters";
 import { architecturePieces } from "./architecture-geometry";
 import { dominationRules } from "./domination";
 import { BattlefieldFeedback, type SoundCue } from "./battlefield";
@@ -143,8 +144,7 @@ describe("training grounds", () => {
     const pieces = architecturePieces(board, 0);
     expect(pieces.filter((p) => p.name === "painted entrance sign")).toHaveLength(2);
     for (const letter of "0123456789HJKPQVWXYZ&") {
-      const geometry = architecturePieces({ ...board, architecture: { ...board.architecture!, sign: letter } }, 0);
-      expect(geometry.filter((p) => p.name === "painted sign lettering").length, letter).toBeGreaterThan(0);
+      expect(letteringStrokes(letter).length, letter).toBeGreaterThan(0);
     }
   });
   it.each(trainingStations.map((s, i) => [i, s.name] as const))("exercise %i does not end or pass itself while idle (%s)", (index) => {

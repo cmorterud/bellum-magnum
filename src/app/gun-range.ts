@@ -1,7 +1,9 @@
 // A firing range for checking how a shot feels, frame by frame: one man stood
 // in front of the player, a weapon in the player's hands, and the page's clock
 // stepped by parts of a tick. Render reviews only (tools/gun-film.mjs).
+import { foundWeapon } from "../close-quarters";
 import { idle } from "../command";
+import { armWith } from "../weapon-drops";
 import { groundHeight } from "../map";
 import { equipLoadout, type FactionId, type Loadout } from "../loadouts";
 import type { Game } from "../simulation";
@@ -56,7 +58,13 @@ export function gunRange(page: RangePage, arms: () => Arms) {
   };
   return {
     /** Arms the player and stands a man before him, everyone else out of the way. */
-    stand(faction: FactionId, loadout: Loadout | "flame", slot: "primary" | "sidearm", aimed: boolean, target: RangeTarget) {
+    stand(
+      faction: FactionId,
+      loadout: Loadout | "flame" | "shotgun" | "smg",
+      slot: "primary" | "sidearm",
+      aimed: boolean,
+      target: RangeTarget,
+    ) {
       const g = page.game,
         p = g.localPlayer,
         man = g.players.find((q) => q.team !== p.team)!;
@@ -64,7 +72,9 @@ export function gunRange(page: RangePage, arms: () => Arms) {
       for (const q of g.players)
         if (q !== p && q !== man)
           Object.assign(q, { x: p.x - Math.sin(p.yaw) * 60, z: p.z + Math.cos(p.yaw) * 60, protectedUntil: Infinity });
-      arms()(faction, loadout, slot, aimed);
+      const found = loadout === "shotgun" || loadout === "smg" ? foundWeapon(loadout) : undefined;
+      arms()(faction, found ? "rifleman" : (loadout as Loadout | "flame"), slot, aimed);
+      if (found) armWith(g, p, found);
       equipLoadout(man, "rifleman");
       const x = p.x + Math.sin(p.yaw) * target.distance,
         z = p.z - Math.cos(p.yaw) * target.distance;

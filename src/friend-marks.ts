@@ -33,7 +33,9 @@ export interface FriendsAhead {
   aimed: boolean;
 }
 
-type Field = Parameters<typeof smokeBlocks>[0] & Pick<Game, "players" | "map" | "tick"> & { collision: Pick<Game["collision"], "ray"> };
+type Field = Parameters<typeof smokeBlocks>[0] &
+  Pick<Game, "players" | "map" | "tick"> &
+  Partial<Pick<Game, "mission">> & { collision: Pick<Game["collision"], "ray"> };
 
 export class FriendMarks {
   private readonly seen = new Map<number, { tick: number; clear: boolean }>();
@@ -54,7 +56,7 @@ export class FriendMarks {
    */
   ahead(g: Field, p: Soldier, eye: V3, yaw: number, pitch: number, scale = 1, skip: (q: Soldier) => boolean = () => false): FriendsAhead {
     const r = friendMarkRules;
-    const range = Math.min(r.farthest, r.range / scale, fogSight(g.map, g.tick));
+    const range = Math.min(r.farthest, r.range / scale, fogSight(g.map, g.tick, undefined, g.mission?.fog));
     const near: { q: Soldier; angle: number }[] = [];
     let aimed = false;
     for (const q of g.players) {

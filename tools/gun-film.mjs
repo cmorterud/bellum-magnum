@@ -24,6 +24,9 @@ export const films = [
   ["luger", "german", "rifleman", "sidearm", true, 12, 100, 1.25],
   ["medic", "german", "medic", "primary", true, 12, 100, 1.25],
   ["sapper", "british", "sapper", "primary", true, 10, 100, 1.25],
+  ["chauchat", "french", "support", "primary", true, 25, 100, 1.25],
+  ["shotgun", "british", "shotgun", "primary", true, 10, 100, 1.25],
+  ["mp18", "german", "smg", "primary", true, 15, 100, 1.25],
   ["tankgewehr", "german", "antiTank", "primary", true, 25, 100, 1.25],
 ];
 const [dist = "dist", out = "playtest-artifacts/gun-film", only = ""] = process.argv.slice(2);

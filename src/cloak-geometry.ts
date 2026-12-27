@@ -260,21 +260,30 @@ export function cloakMesh(army: CloakArmy, detail: CloakDetail): CloakMesh {
     if (look.neck === "collar") {
       // Stands round the neck and turns down over the shoulders, its points in front.
       const profile: [number, number, number][] = [
-        [0.082, 0.545, 0],
-        [0.086, 0.59, 0.3],
-        [0.1, 0.6, 0.55],
-        [0.13, 0.568, 0.8],
-        [0.158, 0.528, 1],
+        [0.082, 0.54, 0],
+        [0.084, 0.578, 0.25],
+        [0.092, 0.594, 0.45],
+        [0.106, 0.59, 0.6],
+        [0.128, 0.562, 0.8],
+        [0.148, 0.53, 1],
+        // The cloth's own thickness, turned under at the edge.
+        [0.144, 0.522, 0.98],
       ];
-      const lines = detail === "near" ? profile : [profile[0], profile[2], profile[4]];
+      const lines = detail === "near" ? profile : [profile[0], profile[2], profile[5]];
       grid(
         Array.from({ length: round + 1 }, (_, i) => (i / round) * 2 - 1),
         lines.map((_, i) => i),
         (u, i) => {
           const [r, y, down] = lines[i],
             a = (u * 162 * Math.PI) / 180,
-            front = smooth(0.62, 1, Math.abs(u)) * down;
-          return [Math.sin(a) * (r + front * 0.012), y - front * 0.05 - Math.cos(a) * 0.004, Math.cos(a) * (r + 0.012) - front * 0.022];
+            front = smooth(0.62, 1, Math.abs(u)) * down,
+            // It has been slept in: the fall never lies in one plane.
+            lie = 1 + (0.055 * noise(u * 5 + 9) + 0.03 * Math.sin(u * 23)) * down;
+          return [
+            Math.sin(a) * (r * lie + front * 0.012),
+            y - front * 0.036 + 0.006 * noise(u * 7 + 2) * down - Math.cos(a) * 0.004,
+            Math.cos(a) * (r * lie + 0.012) - front * 0.022,
+          ];
         },
         (u, i) => [i === 0 ? 0.6 : 0.92, 0, clamp01(Math.min((lines.length - 1 - i) / 1.4, (1 - Math.abs(u)) / 0.1)), 1],
       );
@@ -316,12 +325,12 @@ export function cloakMesh(army: CloakArmy, detail: CloakDetail): CloakMesh {
         y: P3 = [k[1] * x[2] - k[2] * x[1], k[2] * x[0] - k[0] * x[2], k[0] * x[1] - k[1] * x[0]],
         points: P3[] = [[at[0] + k[0] * r * 0.5, at[1] + k[1] * r * 0.5, at[2] + k[2] * r * 0.5]],
         indices: number[] = [];
-      for (let i = 0; i < 6; i++) {
-        const t = (i / 6) * Math.PI * 2,
+      for (let i = 0; i < 10; i++) {
+        const t = (i / 10) * Math.PI * 2,
           c = Math.cos(t) * r,
           s = Math.sin(t) * r;
         points.push([at[0] + x[0] * c + y[0] * s, at[1] + x[1] * c + y[1] * s, at[2] + x[2] * c + y[2] * s]);
-        indices.push(0, i + 1, ((i + 1) % 6) + 1);
+        indices.push(0, i + 1, ((i + 1) % 10) + 1);
       }
       add(
         points,
@@ -332,8 +341,8 @@ export function cloakMesh(army: CloakArmy, detail: CloakDetail): CloakMesh {
       );
     };
     // The clasp: a disc each side of the throat and the bar between.
-    for (const s of [-1, 1]) disc([s * 0.045, 0.512, -0.142], [s * 0.2, 0.25, -1], 0.017);
-    disc([0, 0.508, -0.149], [0, 0.25, -1], 0.012);
+    for (const s of [-1, 1]) disc([s * 0.045, 0.512, -0.142], [s * 0.2, 0.25, -1], 0.0135);
+    disc([0, 0.508, -0.149], [0, 0.25, -1], 0.0085);
     if (look.edge !== "none")
       for (const s of [-1, 1])
         for (let i = 0; i < 6; i++) {

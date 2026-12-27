@@ -76,7 +76,7 @@ Under SwiftShader a 640×360 frame takes about three seconds, so a piece takes t
 
 The README's screenshots are the website's own loading screens and a clip's poster, so they change with them. Show no other kind of picture there: nothing would retake it, and `tools/media-stamps.test.mjs` fails.
 
-Before anything is published, `tools/media-check.mjs` turns away a file that is blank, cut short, still or too big, and leaves the old one where nobody could tell the difference. The rest go into a pull request that runs every check and merges; the next deploy publishes it. The run waits for a deploy in progress before it films. If a film or a check fails, the site keeps the old files, the run shows red, and the nightly failure issue lists it. Creating the pull request needs **Settings › Actions › General › Allow GitHub Actions to create and approve pull requests**.
+Before anything is published, `tools/media-check.mjs` turns away a file that is blank, cut short, still or too big, and leaves the old one where nobody could tell the difference. The rest go into a pull request. The workflow starts every check on it, reports `checks-passed` itself once they are green (GitHub ignores checks started by name), and merges; the next deploy publishes it. The run waits for a deploy in progress before it films. If a film or a check fails, the site keeps the old files, the run shows red, and the nightly failure issue lists it. Creating the pull request needs **Settings › Actions › General › Allow GitHub Actions to create and approve pull requests**.
 
 The clips film on the GPU runner in about 25 minutes, or on free machines when it is taken. The link preview (`npm run brand`) is still made by hand, because GitHub's copy has to be uploaded by hand.
 

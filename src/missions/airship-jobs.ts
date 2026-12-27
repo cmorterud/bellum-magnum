@@ -1,4 +1,4 @@
-// The three jobs of Burn the Airship: a charge that tears an engine car off
+// The main jobs of Burn the Airship: a charge that tears an engine car off
 // her side, the levers that let her own bombs go, and the wheel in the control
 // car, that turns her into the next airship. src/render/airship-jobs.ts draws
 // what comes of them.
@@ -11,6 +11,8 @@ import type { Soldier } from "../sim-types";
 import { undersideLevel } from "../zeppelin-underside";
 import { zeppelinLevels } from "../zeppelin-map";
 import { blast, dropAway, kill } from "./airship-fire";
+import type { Deal } from "./airship-deal";
+import { isTask, taskDone, taskOrder, tasks, workTasks } from "./airship-tasks";
 import { apart, bringOn, enemies, onDifficulty, players, standing } from "./crew";
 import { hearten } from "./flow";
 import type { MissionGoal, MissionState, MissionView, Post } from "./types";
@@ -47,12 +49,17 @@ const helm: Post[] = [
   { x: 49.6, y: undersideLevel, z: 1.2, yaw: toStern },
 ];
 
-/** The engine car that goes: behind the station, on the side with no stair to the catwalk. */
-export const looseCar = { x0: -36.5, x1: -32.5, z0: -10.6, z1: -7.6, gangway: { x0: -35.5, x1: -33.5, z1: -4.5 } };
-const goesWithIt = /^zep-(car-floor-1|car-1-.*|gangway-1|rail-gangway-1-.*)$/;
-/** Her field, with the engine car made of pieces that can fall away. */
-export const loosenCar = (boxes: Box[]): Box[] =>
-  boxes.map((b) => (goesWithIt.test(b.id ?? "") ? { ...b, kind: "wood" as const, maxHp: shipsOwn } : b));
+/** The two engine cars that can go, one in any run (airship-deal.ts): those with no stair to the catwalk, one at each station, both to port. */
+export const looseCars = [
+  { x0: -36.5, x1: -32.5, z0: -10.6, z1: -7.6, parts: /^zep-(car-floor-1|car-1-.*|gangway-1|rail-gangway-1-.*)$/ },
+  { x0: 23.5, x1: 27.5, z0: -10.6, z1: -7.6, parts: /^zep-bow-(car-floor-0|car-0-.*|gangway-0|rail-gangway-0-.*)$/ },
+] as const;
+export type LooseCar = (typeof looseCars)[number];
+/** The one this run is about. */
+export const carOf = (m: Pick<MissionState, "tally">): LooseCar => looseCars[m.tally.car === 1 ? 1 : 0];
+/** Her field, with those engine cars made of pieces that can fall away. */
+export const loosenCars = (boxes: Box[]): Box[] =>
+  boxes.map((b) => (looseCars.some((c) => c.parts.test(b.id ?? "")) ? { ...b, kind: "wood" as const, maxHp: shipsOwn } : b));
 
 const goal = (id: string, label: string, at: V3, more: Partial<MissionGoal>): MissionGoal => ({
   id,
@@ -66,16 +73,17 @@ const goal = (id: string, label: string, at: V3, more: Partial<MissionGoal>): Mi
   done: false,
   ...more,
 });
-export const jobs = (): MissionGoal[] => [
+export const jobs = (dealt: Deal): MissionGoal[] => [
   goal(
     "car",
     "Engine car",
-    { x: -34.5, y: keel, z: -9.1 },
+    { x: (looseCars[dealt.car].x0 + looseCars[dealt.car].x1) / 2, y: keel, z: -9.1 },
     { verb: "PLANT THE BOMB", mark: "BOMB", wait: "GET BACK INSIDE", said: "FUSE LIT · GET BACK INSIDE", ticks: jobRules.plantTicks },
   ),
   // One lever by each pair of doors, with the racks they empty behind them.
   goal("racks-1", "Bomb lever 1", { x: -2.6, y: keel, z: -3 }, { verb: "PULL THE LEVER", mark: "LEVER", said: "BOMBS AWAY" }),
   goal("racks-2", "Bomb lever 2", { x: 2.6, y: keel, z: 3 }, { verb: "PULL THE LEVER", mark: "LEVER", said: "BOMBS AWAY" }),
+  ...tasks(dealt),
   goal(
     "wheel",
     "Control car",
@@ -86,7 +94,7 @@ export const jobs = (): MissionGoal[] => [
 const find = (m: MissionState, id: string) => m.goals.find((q) => q.id === id)!;
 export const wheelOf = (m: Pick<MissionState, "goals">) => m.goals.find((q) => q.id === "wheel");
 /** Whether he is out where the engine car takes him with it. */
-const overSide = (p: V3) => p.z < -jobRules.out && p.y > keel - 1 && p.y < 3 && p.x > looseCar.x0 - 0.3 && p.x < looseCar.x1 + 0.3;
+const overSide = (c: LooseCar, p: V3) => p.z < -jobRules.out && p.y > keel - 1 && p.y < 3 && p.x > c.x0 - 0.3 && p.x < c.x1 + 0.3;
 /** Whether he has hold of the wheel. */
 export const atWheel = (m: Pick<MissionState, "goals">, p: V3) => {
   const q = wheelOf(m);
@@ -104,6 +112,11 @@ export function jobDone(g: Game, m: MissionState, q: MissionGoal) {
     hearten(g);
     q.until = g.tick + turnLeft(m, 1);
     m.orders = "She's turning into the next airship. Keep them off the wheel";
+  } else if (isTask(q.id)) {
+    taskDone(g, m, q);
+    hearten(g);
+    orders(m);
+    ready(g, m);
   } else {
     m.tally[q.id === "racks-1" ? "racks1" : "racks2"] = g.tick;
     orders(m);
@@ -117,17 +130,20 @@ export function jobDone(g: Game, m: MissionState, q: MissionGoal) {
 }
 const orders = (m: MissionState) => {
   const left = [
+    ...m.goals.flatMap((q) => (isTask(q.id) && !q.done ? [taskOrder(q.id)] : [])),
     ...(find(m, "car").done ? [] : ["blow off the engine car"]),
     ...(m.tally.racks1 && m.tally.racks2 ? [] : [m.tally.racks1 || m.tally.racks2 ? "pull the other bomb lever" : "drop her bombs"]),
   ];
-  if (left.length) m.orders = `${left.join(" and ").replace(/^./, (s) => s.toUpperCase())}`;
+  // The strip names every job; two are few enough to say.
+  if (left.length > 2) m.orders = firstOrders;
+  else if (left.length) m.orders = left.join(" and ").replace(/^./, (s) => s.toUpperCase());
 };
-export const firstOrders = "Blow off the engine car and drop her bombs, in any order";
+export const firstOrders = "Do these jobs in any order. Then take the wheel";
 
-/** Both done: the wheel is next. */
+/** All done: the wheel is next. */
 function ready(g: Game, m: MissionState) {
   const wheel = find(m, "wheel");
-  if (wheel.open || !m.tally.lurch || !m.tally.leap) return;
+  if (wheel.open || !m.tally.lurch || !m.tally.leap || m.goals.some((q) => isTask(q.id) && !q.done)) return;
   wheel.open = true;
   // The men at the helm, brought on only now: nobody has had to look at them till then.
   for (const at of helm.slice(0, onDifficulty(g, jobRules.helm)))
@@ -139,11 +155,12 @@ const turnLeft = (m: MissionState, rate: number) => Math.ceil(((1 - (m.tally.ram
 
 function carGoes(g: Game, m: MissionState, q: MissionGoal) {
   q.until = undefined;
+  const c = carOf(m);
   m.tally.lurch = g.tick;
   g.emit({ type: "mission", phase: "caught", goal: q.id, label: q.label });
-  blast(g, (looseCar.x0 + looseCar.x1) / 2, 1.2, looseCar.z1 + 0.6, 5);
-  for (const p of g.players) if (p.hp > 0 && overSide(p)) kill(g, p, "fall", "The engine car");
-  dropAway(g, (id) => goesWithIt.test(id));
+  blast(g, (c.x0 + c.x1) / 2, 1.2, c.z1 + 0.6, 5);
+  for (const p of g.players) if (p.hp > 0 && overSide(c, p)) kill(g, p, "fall", "The engine car");
+  dropAway(g, (id) => c.parts.test(id));
   hearten(g);
   orders(m);
   ready(g, m);
@@ -193,6 +210,7 @@ export function workJobs(g: Game, m: MissionState): boolean {
   const car = find(m, "car"),
     wheel = find(m, "wheel");
   if (car.until !== undefined && g.tick >= car.until) carGoes(g, m, car);
+  workTasks(g, m);
   if (wheel.done && !m.tally.hit) return turning(g, m, wheel);
   // Let go, she comes round again to her old course.
   if (m.tally.ram) m.tally.ram = Math.max(0, m.tally.ram - jobRules.slack / 30);
@@ -207,6 +225,8 @@ export function wayToJob(q: MissionGoal, p: V3): V3 | undefined {
     if (p.y < keel - 0.6) return undefined;
     if (p.y < 3) return { x: 41.4, y: keel, z: -1.1 };
   }
+  // Down the hatch at the stern.
+  if (q.id === "radio" && p.y > keel - 0.6 && p.y < 3) return { x: -41.4, y: keel, z: 1.1 };
   return undefined;
 }
 
@@ -215,7 +235,7 @@ export const jobView: Pick<MissionView, "prompt"> = {
     const m = g.mission!,
       wheel = wheelOf(m);
     if (p.hp <= 0 || p.downed) return undefined;
-    if (find(m, "car").until !== undefined && overSide(p)) return "<small><b>GET BACK INSIDE</b></small>";
+    if (find(m, "car").until !== undefined && overSide(carOf(m), p)) return "<small><b>GET BACK INSIDE</b></small>";
     if (wheel?.done && wheel.until !== undefined && atWheel(m, p)) return "<small>YOU HAVE THE WHEEL · SHE TURNS FASTER</small>";
     return undefined;
   },
@@ -224,7 +244,8 @@ export const jobView: Pick<MissionView, "prompt"> = {
 /** What a player with nobody at the keys does about a job that wants more than going there. */
 export function jobBySelf(g: Game, m: MissionState, p: Soldier): Command | undefined {
   if (find(m, "car").until === undefined || p.z > -3.6 || p.y > 3 || p.y < keel - 1) return undefined;
-  if (p.x < looseCar.x0 - 0.5 || p.x > looseCar.x1 + 0.5) return undefined;
-  const dx = Math.max(-1, Math.min(1, (-34.5 - p.x) * 2));
+  const { x0, x1 } = carOf(m);
+  if (p.x < x0 - 0.5 || p.x > x1 + 0.5) return undefined;
+  const dx = Math.max(-1, Math.min(1, ((x0 + x1) / 2 - p.x) * 2));
   return { ...idle(), x: Math.abs(dx) > 0.4 ? dx : 0, z: Math.abs(dx) > 0.9 ? 0 : 1, yaw: Math.PI, sprint: true, firstPerson: true };
 }
