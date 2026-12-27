@@ -35,13 +35,13 @@ export const wheelRules = {
     { at: 0.8, share: 1.25, both: true },
   ],
   // Men in a full rush, and more for each player after the first; how far behind each other they come.
-  rush: { recruit: 2, regular: 3, veteran: 4 },
+  rush: { recruit: 1.7, regular: 3, veteran: 4 },
   rushEach: { recruit: 0.4, regular: 0.6, veteran: 0.5 },
   apart: 1.1 * 30,
   // When something goes wrong.
   troubles: [0.33, 0.64],
   // While she is held up one man at a time comes for the wheel, this often.
-  comes: { recruit: 13 * 30, regular: 10 * 30, veteran: 8 * 30 },
+  comes: { recruit: 17 * 30, regular: 10 * 30, veteran: 8 * 30 },
   engineTicks: 3 * 30,
   ropesTicks: 3 * 30,
   // The gunners' fire: a warning, then bursts, seconds; and what a round takes from a man standing up in the car.
