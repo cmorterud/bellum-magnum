@@ -366,8 +366,8 @@ export function stepSimulation() {
     // V pressed: the thrust is heard now, not a round trip later.
     const lunged = coopState.client?.melee.take();
     if (lunged && audio) {
-      if (lunged.kind === "charge") playChargeYell(audio, null, 1, 0.045);
-      else playThrust(audio, null, blunt(lunged.kind));
+      if (lunged.kind === "charge") playChargeYell(audio, null, 1, 0.045, game.localPlayerId);
+      else playThrust(audio, null, blunt(lunged.kind), undefined, game.localPlayerId);
     }
     buttons.pendingSalute = buttons.pendingRally = buttons.pendingSpot = false;
     // The shot is seen and heard at the trigger; the server's round follows.

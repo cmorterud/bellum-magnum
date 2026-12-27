@@ -154,6 +154,126 @@ export function sculptedHead(detail: "near" | "far"): FigureMesh {
   return mesh;
 }
 
+/** A smooth curve through [at, value] keys. */
+function through(keys: readonly (readonly [number, number])[], x: number) {
+  if (x <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    if (x > keys[i][0]) continue;
+    const [x1, y1] = keys[i - 1],
+      [x2, y2] = keys[i],
+      before = keys[i - 2] ?? keys[i - 1],
+      after = keys[i + 1] ?? keys[i],
+      w = x2 - x1,
+      t = (x - x1) / w,
+      m1 = ((y2 - before[1]) / Math.max(1e-6, x2 - before[0])) * w,
+      m2 = ((after[1] - y1) / Math.max(1e-6, after[0] - x1)) * w;
+    return (2 * t ** 3 - 3 * t ** 2 + 1) * y1 + (t ** 3 - 2 * t ** 2 + t) * m1 + (3 * t ** 2 - 2 * t ** 3) * y2 + (t ** 3 - t ** 2) * m2;
+  }
+  return keys[keys.length - 1][1];
+}
+
+// The throat: broad where it leaves the collar, the two cords that run from
+// behind the ears to the notch of the collarbones, and the Adam's apple.
+export function throatShape(detail: "near" | "far"): FigureMesh {
+  const cols = detail === "near" ? 16 : 8,
+    rows = detail === "near" ? 6 : 3;
+  const cord = (a: number, y: number) => {
+    // Round from the front (0) to the nape (pi); the cord starts behind and ends in front.
+    const at = 0.32 + (y + 0.5) * 1.5;
+    return bump((a - at) ** 2, 0.24);
+  };
+  return gridMesh(
+    cols,
+    rows,
+    (u, v) => {
+      const y = v - 0.5,
+        a = u * Math.PI * 2,
+        c = Math.cos(a),
+        s = Math.sin(a),
+        from = Math.acos(Math.max(-1, Math.min(1, -s))),
+        flare = 0.12 * smooth(0, -0.5, y) + 0.05 * smooth(0.1, 0.5, y),
+        out = 0.42 + flare + 0.045 * cord(from, y) + 0.06 * bump(from * from, 0.3) * bump((y - 0.02) ** 2, 0.16);
+      // It leans: the nape is behind the collar, the chin well forward.
+      return [out * c, y, out * s * 1.04 - 0.1 * y];
+    },
+    (u, v) => {
+      const from = Math.acos(Math.max(-1, Math.min(1, -Math.sin(u * Math.PI * 2)))),
+        y = v - 0.5;
+      return (
+        1 -
+        0.3 * smooth(0.15, 0.5, y) -
+        0.2 * bump((from - 0.05 - (y + 0.5) * 0.7) ** 2, 0.2) -
+        0.22 * smooth(-0.15, -0.5, y) +
+        0.1 * cord(from, y)
+      );
+    },
+  );
+}
+
+// The tunic on a man: a squarer chest, fuller in front, a flatter back,
+// shoulders sloping from the collar, drawn in at the belt. The cloth pulls
+// from the armpits to the buttons, breaks over the small of the back and
+// gathers above the belt; the hollows of its folds are baked dark.
+const tunicWide = [
+  [-0.5, 0.43],
+  [-0.42, 0.455],
+  [-0.18, 0.39],
+  [0.08, 0.45],
+  [0.3, 0.5],
+  [0.43, 0.39],
+  [0.5, 0.24],
+] as const;
+const tunicDeep = [
+  [-0.5, 0.43],
+  [-0.42, 0.44],
+  [-0.18, 0.385],
+  [0.08, 0.44],
+  [0.3, 0.44],
+  [0.43, 0.34],
+  [0.5, 0.25],
+] as const;
+export function tunicBody(detail: "near" | "far"): FigureMesh {
+  const cols = detail === "near" ? 26 : 8,
+    rows = detail === "near" ? 13 : 6;
+  // 0 in a crease to 1 on the roll of cloth beside it, and how deep it goes.
+  const fold = (a: number, y: number) => {
+    const c = Math.cos(a),
+      front = Math.max(0, -Math.sin(a)),
+      back = Math.max(0, Math.sin(a)),
+      side = Math.abs(c),
+      hand = c < 0 ? 0.35 : 0;
+    const roll = (x: number) => Math.abs(Math.sin(x * Math.PI)) ** 0.8;
+    const gather = smooth(-0.1, -0.38, y) * smooth(-0.5, -0.44, y),
+      pull = front * bump((y - 0.1) ** 2, 0.2) * smooth(0.12, 0.4, side),
+      slack = back * bump((y + 0.16) ** 2, 0.14),
+      arm = smooth(0.72, 0.95, side) * bump((y - 0.16) ** 2, 0.17);
+    const deep = 0.8 * gather + 0.85 * pull + 0.9 * slack + 0.7 * arm,
+      high =
+        0.8 * gather * roll(a * 2.6 + 0.4 * Math.sin(y * 9 + a)) +
+        0.85 * pull * roll(y * 6.5 - side * 1.9 + hand) +
+        0.9 * slack * roll(y * 9 + 0.35 * Math.sin(a * 2 + 0.6)) +
+        0.7 * arm * roll(y * 8 + a * 0.6);
+    return { deep, low: deep - high };
+  };
+  const mesh = gridMesh(
+    cols,
+    rows,
+    (u, v) => {
+      const y = v - 0.5,
+        a = u * Math.PI * 2,
+        c = Math.cos(a),
+        s = Math.sin(a),
+        f = fold(a, y),
+        out = 0.011 * f.deep - 0.03 * f.low;
+      const x = through(tunicWide, y) * Math.sign(c) * Math.abs(c) ** 0.82,
+        z = through(tunicDeep, y) * s * (s < 0 ? 1 + 0.1 * bump((y - 0.18) ** 2, 0.2) : 0.93);
+      return [x + out * c, y - 0.11 * Math.max(0, (y - 0.28) / 0.22) * c * c, z + out * s];
+    },
+    (u, v) => 1 - 0.5 * Math.min(1, fold(u * Math.PI * 2, v - 0.5).low),
+  );
+  return closeEnds(mesh, cols, rows);
+}
+
 // A lathe whose profile depends on the heading: profile(θ) lists points
 // (radius, y) from the crown out to the rim and back inside, so the shell has
 // a thickness and an inside to see from below.
@@ -224,6 +344,17 @@ export function adrianShell(detail: "near" | "far"): FigureMesh {
   };
   return lathe(cols, profile, (i, n) => (i > n * 0.7 ? 0.64 : 1));
 }
+// The Adrian's crest: a pressed ridge over the crown from front to back,
+// running down into the shell at both ends.
+export function adrianCrest(detail: "near" | "far"): FigureMesh {
+  return gridMesh(5, detail === "near" ? 10 : 5, (u, v) => {
+    const along = (v - 0.5) * 2.1,
+      a = -u * Math.PI * 2,
+      rise = smooth(1.05, 0.7, Math.abs(along)),
+      proud = 0.42 + 0.03 * rise + 0.022 * Math.cos(a);
+    return [0.5 * Math.sin(a), proud * Math.cos(along), proud * Math.sin(along)];
+  });
+}
 // The Brodie (Mk I): a shallow bowl on a wide flat brim with a rolled edge.
 export function brodieShell(detail: "near" | "far"): FigureMesh {
   const cols = detail === "near" ? 20 : 12,
@@ -255,8 +386,9 @@ export function ankleBoot(detail: "near" | "far"): FigureMesh {
     [-0.31, 0.42, 0.46, 0.01],
     [-0.12, 0.43, 0.45, 0.03],
     [0.08, 0.36, 0.34, 0.13],
-    [0.3, 0.34, 0.26, 0.2],
-    [0.5, 0.37, 0.27, 0.2],
+    // The puttee is wound over its top.
+    [0.3, 0.33, 0.235, 0.2],
+    [0.5, 0.33, 0.185, 0.19],
   ];
   const at = (u: number, v: number): Point => {
     const [y, rx, rz, cz] = rings[Math.round(v * (rings.length - 1))],
@@ -376,7 +508,7 @@ export function strapBand(detail: "near" | "far"): FigureMesh {
 
 // Shapes whose meshes carry a baked shade; only these are merged into the
 // torso mesh, where vertex colour is used.
-export const shadedFigureShapes = new Set(["sculptHead", "nose", "stahlhelm", "adrian", "brodie"]);
+export const shadedFigureShapes = new Set(["sculptHead", "nose", "coat", "throat", "stahlhelm", "adrian", "brodie"]);
 
 // Baked ambient occlusion for a merged kit mesh. Each part is taken as its
 // unit box (shrunk to 80%, as the shapes are round), placed by its matrix

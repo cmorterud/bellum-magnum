@@ -38,12 +38,12 @@ on:
         type: boolean
         default: false
 
-# A PR update replaces the previous run. Manual runs stay independent, and
-# production.yml keeps its own runs in turn.
-concurrency:
-  group: >-
-    ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# A PR update replaces the previous run job by job: each job below cancels the
+# same job of the run before. As one group for the whole run, the new run waited
+# until the old one's checks-passed, which must run even then, had found a
+# machine: 12 minutes on a busy day (PR 899, 2026-12-27). checks-passed has no
+# group: it always runs, so a replaced run ends as failed and never as skipped,
+# which GitHub would count as passed. Manual and production runs replace nothing.
 
 permissions:
   contents: read
@@ -79,6 +79,9 @@ jobs:
       timings-run: ${{ steps.find.outputs.timings-run }}
       # The newest run that measured seconds per map render (render-timings).
       render-timings-run: ${{ steps.find.outputs.render-timings-run }}
+    concurrency:
+      group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-prior
+      cancel-in-progress: true
     steps:
       # As they are now: a restarted run still carries the labels of its first start.
       - name: Read the PR's labels
@@ -144,8 +147,8 @@ jobs:
   build:
     needs: prior
     # A failed lookup leaves no output, so the build runs. It always runs:
-    # publish deploys this run's own build.
-    if: ${{ !cancelled() }}
+    # publish deploys this run's own build. A cancelled one means a newer run.
+    if: ${{ !cancelled() && needs.prior.result != 'cancelled' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -154,6 +157,9 @@ jobs:
       actions: read
     outputs:
       render-groups: ${{ steps.groups.outputs.matrix }}
+    concurrency:
+      group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-build
+      cancel-in-progress: true
     steps:
       # The deploy token belongs to the production environment only (main's
       # deploys). If this job, outside it, can still see one, it is also a
@@ -285,7 +291,7 @@ jobs:
     # A failed lookup leaves no run, so everything runs.
     # A confirmed Deploy now with "build only" ticked builds and deploys only.
     if: >-
-      ${{ !cancelled() && needs.prior.outputs.run == '' &&
+      ${{ !cancelled() && needs.prior.result != 'cancelled' && needs.prior.outputs.run == '' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ubuntu-latest
     permissions:
@@ -299,6 +305,9 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
+    concurrency:
+      group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-tests-${{ matrix.shard }}
+      cancel-in-progress: true
     steps:
       - name: Require the production confirmation for Deploy now
         if: inputs.deploy_now && !inputs.confirm
@@ -354,6 +363,9 @@ jobs:
     permissions:
       contents: read
       actions: read
+    concurrency:
+      group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-test-timings
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
         with:
@@ -536,15 +548,19 @@ jobs:
           retention-days: 14
 
   # A PR's one look at the game being played: the build, deployed into and
-  # fought past the whistle in Chrome. On a Mac, whose graphics chip draws the
-  # battle in 45 s; the Linux runners' software renderer takes 2 to 3.5 min.
+  # fought past the whistle in Chrome. On Linux, whose software renderer takes
+  # 2 to 3.5 min: a Mac's graphics chip needs 45 s, but only five Macs run at
+  # once, and on 2026-12-27 PRs waited 20 minutes for one.
   quick-play:
     name: Quick play check (Chrome)
     needs: [prior, build]
     if: >-
       ${{ !cancelled() && github.event_name == 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.run == '' }}
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-quick-play
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
         with:
@@ -561,8 +577,9 @@ jobs:
           path: dist
       - name: Deploy, skip the intro and fight past the whistle
         env:
-          PLAYABLE_BROWSERS: chrome
-          BROWSER_GPU: "1"
+          PLAYABLE_BROWSERS: chromium
+          CHROME_PATH: /usr/bin/google-chrome
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: node tools/playable-check.mjs playtest-artifacts/playable
       - uses: actions/upload-artifact@v7
         if: always()
@@ -579,12 +596,15 @@ jobs:
   speed:
     name: Simulation speed against main
     needs: prior
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.prior.outputs.run == '' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.prior.result != 'cancelled' && needs.prior.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
       contents: read
       pull-requests: read
+    concurrency:
+      group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-speed
+      cancel-in-progress: true
     steps:
       # The merge commit GitHub tests, and its first parent: main as it is without this PR.
       - uses: actions/checkout@v7
@@ -618,6 +638,9 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.build.result == 'success' && !inputs.deploy_now && needs.prior.outputs.render-run == '' &&
           needs.prior.outputs.render-maps != 'false' }}
+    concurrency:
+      group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-render
+      cancel-in-progress: true
     uses: ./.github/workflows/render-maps.yml
     with:
       groups: ${{ needs.build.outputs.render-groups }}
