@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { rideKit } from "./map-models";
 import { shipsOwn } from "../airship-wreck";
 import { giveBack } from "../engine/render/give-back";
 import { followFlood } from "../flood-render";
@@ -38,7 +39,6 @@ import { gallipoliDressed, hollyOakTints } from "../gallipoli-dressing";
 import { duckboardTracks, pillboxScars, worldTrackBoxes, ypresDressed } from "../ypres-dressing";
 import { boardOffsets, intactBoard } from "../duckboards";
 import * as pc from "playcanvas";
-import { outcropMesh } from "../loose-stone";
 import type { Destructible, DestructionChange } from "../destruction";
 import { CraterMarkIndex, craterMarkRules, craterSoil, freshScorch } from "../crater-marks";
 import { TerrainGeometryCache, type TerrainGeometry } from "../terrain-geometry";
@@ -847,7 +847,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         key = `${b.kind}-${object.id}-${object.stage}-${b.w}-${h}-${b.d}`;
       const sheets =
         b.kind === "rubble"
-          ? [outcrop ? outcropMesh(b.w, h, b.d, b.id ?? "") : rockMesh(b, h, "#a2967f", true)]
+          ? [self.map.slides ? rideKit().outcropMesh(b.w, h, b.d, b.id ?? "") : rockMesh(b, h, outcrop ? "#a9a597" : "#a2967f", !outcrop)]
           : wallMeshes(b, h, wallLook(self.map, b, object.stage));
       for (const sheet of sheets)
         solidMesh(self, key + "-" + sheet.surface, sheet, architectureMaterial(self, sheet.surface), b, base, root);
