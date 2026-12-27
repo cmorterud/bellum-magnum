@@ -20,7 +20,7 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 /** Gzipped kilobytes (1024 bytes). Set 2026-12-22, when the workers were first counted, about 3% over the build then.
- * Raised together again that evening (from 2180, 1324 and 345), with the great moment of each big map (7 KB on both
+ * Raised together again that evening (battle from 2180, own code from 1324), with the great moment of each big map (7 KB on both
  * sides), when soldiers, missions, Mons and voices had filled the first room and changes to come had none left.
  * Raised together on 2026-12-27 (battle 2148, own code 1292, later 320) for two days of fourteen changes side by side:
  * each passes alone, and two that both fit the last 3 KB stop the deploy once merged. To be set 1% over the build after. */
@@ -71,7 +71,8 @@ export const bundleBudgets = {
    * Up from 303 for the charge's guns and gunners, its camp and roadside, and a finer town at Beersheba, 6 KB,
    * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB.
    * Up from 310 for what may happen in a mission from one go to the next (src/missions/charge-beats.ts), with room
-   * for the other four missions to get theirs. */
+   * for the other four missions to get theirs. Up from 345, which main passed with the places up close and Eye in the Sky
+   * together, for those, the Dawn Patrol's second crew (5 KB) and the mission and map work still to merge by 2026-12-29. */
   laterKb: 370,
 };
 

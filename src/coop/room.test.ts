@@ -112,6 +112,29 @@ it("tells an idle player from one who moves, looks, presses or calls", () => {
   expect(coopIdleKickMs).toBeGreaterThan(coopIdleWarnMs);
 });
 
+it("doesn't call a mission's player idle while he can only watch", () => {
+  const room = testRoom();
+  room.markActive(0, 0);
+  let sequence = 0;
+  const watch = (now: number) => room.input(0, { type: "input", sequence: ++sequence, command: idle() }, now);
+  const p = room.game.players[0];
+  p.hp = 0;
+  // In a battle he is back within seconds, so lying there doesn't start his clock afresh.
+  watch(30_000);
+  expect(room.idleMs(0, 30_000)).toBe(30_000);
+  room.game.mission = {} as NonNullable<typeof room.game.mission>;
+  watch(80_000);
+  expect(room.idleMs(0, 80_000)).toBe(0);
+  p.hp = 100;
+  p.aloft = true;
+  watch(160_000);
+  expect(room.idleMs(0, 160_000)).toBe(0);
+  // On his own two feet, or with a page that sends nothing, he is idle as ever.
+  p.aloft = undefined;
+  watch(170_000);
+  expect(room.idleMs(0, 260_000)).toBe(100_000);
+});
+
 it("replicates destructible cover and its collision from the round's history", () => {
   const room = testRoom();
   const client = new Game(new WorldCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds: squadSeats });

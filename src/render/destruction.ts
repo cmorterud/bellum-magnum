@@ -419,6 +419,7 @@ export function drawEnvironmentEffects(self: Renderer, dt: number) {
     flow.pending += dt;
     if (flow.pending >= 1 / 30) {
       flow.material.normalMapOffset.set(Math.sin(flow.time * 0.7) * 0.02, (-flow.time * 0.32) % 1);
+      flow.material.diffuseMapOffset.set(0, (-flow.time * 0.2) % 1);
       flow.material.update();
       flow.pending = 0;
     }
