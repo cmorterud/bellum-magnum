@@ -288,10 +288,20 @@ export class CoopRoom {
     return Math.max(0, now - this.inputs[seat].activeAt);
   }
 
+  /**
+   * Whether a mission leaves this player nothing to do but watch: fallen or
+   * down until someone helps, on his way in an aeroplane or under a parachute,
+   * or carried along by his horse. That is not being idle, however long it lasts.
+   */
+  private waitsHisTurn(seat: Seat) {
+    const p = this.game.players[seat];
+    return !!this.game.mission && (p.hp <= 0 || !!p.downed || !!p.aloft || p.chute !== undefined || !!p.horse);
+  }
+
   input(seat: Seat, input: Input, now: number) {
     const state = this.inputs[seat];
     if (input.sequence <= state.received) return;
-    if (activeInput(input, state.view)) state.activeAt = now;
+    if (activeInput(input, state.view) || this.waitsHisTurn(seat)) state.activeAt = now;
     state.view = { yaw: input.command.yaw, pitch: input.command.pitch };
     state.received = input.sequence;
     state.lastReceivedAt = now;
