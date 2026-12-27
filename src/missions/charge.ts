@@ -42,6 +42,7 @@ import { chargeBeats } from "./charge-beats";
 import { bringOn, enemies, forParty, goalInReach, isPlayer, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
 import { burning, doused, stand, toStand } from "./charge-stand";
 import { finish, hearten, open, reached, recover } from "./flow";
+import { behindHim, fallenInReach, pillions, seat, seatInReach, setDown, takeUp } from "./pillion";
 import { deal, lot } from "./variety";
 import type { CrewRole, LooseHorse, MissionGoal, MissionPlan, MissionScript, MissionState, Post, RidersState } from "./types";
 
@@ -720,6 +721,12 @@ function riderBySelf(g: Game, m: MissionState, s: ChargeSetting, p: Soldier): Co
   // Down, he gets himself up again.
   if (p.downed) return { ...c, interact: true };
   if (h?.tied || m.result) return c;
+  // Up behind a friend he sits tight until there is a fuse to see to.
+  if (p.behind !== undefined) {
+    const slow = (g.players[p.behind]?.horse?.speed ?? 0) < 3,
+      fuse = m.goals.some((q) => q.open && !q.done && q.reach > 0 && flat(q, p) < 10);
+    return { ...c, interact: slow && fuse && press };
+  }
   const todo = m.goals
       .filter((q) => q.open && !q.done)
       .sort((a, b) => Number(b.reach > 0) - Number(a.reach > 0) || flat(a, p) - flat(b, p))[0],
@@ -730,7 +737,9 @@ function riderBySelf(g: Game, m: MissionState, s: ChargeSetting, p: Soldier): Co
             .filter(standing)
             .sort((a, b) => flat(a, p) - flat(b, p))[0]
         : undefined,
-    goal = foe ? { ...foe, reach: 0 } : todo,
+    // Whoever is down comes first.
+    hurt = h && !h.rail && !behindHim(g, p) ? players(g).filter((q) => q !== p && q.downed && q.hp > 0 && flat(q, p) < 60)[0] : undefined,
+    goal = hurt ? { ...hurt, reach: 0 } : foe ? { ...foe, reach: 0 } : todo,
     d = goal && flat(goal, p);
   // To the side of a well, clear of its trough.
   if (goal) c.yaw = Math.atan2(goal.x + (goal.reach ? 2.4 : 0) - p.x, -(goal.z - p.z));
@@ -743,7 +752,8 @@ function riderBySelf(g: Game, m: MissionState, s: ChargeSetting, p: Soldier): Co
   }
   const line = lineAt(s, rideSeconds(m.ride!, g.tick));
   let want = p.x > line + 1 ? 4 : p.x < line - 1 ? 2 : h.ask;
-  if (m.stage !== "ride") want = d === undefined || (goal.reach && d < 9) ? 0 : d > 22 ? 4 : 3;
+  if (hurt) want = d! > 25 ? 4 : d! > 9 ? 3 : 2;
+  else if (m.stage !== "ride") want = d === undefined || (goal.reach && d < 9) ? 0 : d > 22 ? 4 : 3;
   // A press of the key for each pace.
   if (!h.rail && h.ask !== want && Math.floor(g.tick) % 4 < 2) {
     const way = h.ask < want ? 1 : -1;
@@ -755,6 +765,10 @@ function riderBySelf(g: Game, m: MissionState, s: ChargeSetting, p: Soldier): Co
     const x = trenchAt(t, p.z);
     return x !== undefined && p.x > x + 1.5 && p.x < x + 5.5;
   });
+  if (hurt) {
+    c.interact = !!fallenInReach(g, p) && press;
+    return c;
+  }
   // At a well, or brought up by a wall, he goes on without him.
   c.interact = m.stage !== "ride" && h.speed < (goal?.reach && d! < 9 ? 2 : 0.3) && press;
   return c;
@@ -865,6 +879,7 @@ export function chargeScript(s: ChargeSetting): MissionScript {
           if (long > r.leap) r.leap = Math.round(long * 10) / 10;
         }
       }
+      pillions(g, roomAt);
       looseHorses(g, m);
       run(g, m, s);
       if (m.result) return;
@@ -902,10 +917,24 @@ export function chargeScript(s: ChargeSetting): MissionScript {
         return true;
       }
       const r = m.ride;
+      if (p.behind !== undefined) {
+        // His hands are free for his rifle; his feet are not.
+        p.commandInteractHeld = !!c.interact;
+        c.interact = c.sprint = c.crouch = c.prone = c.mantle = c.melee = false;
+        c.x = c.z = 0;
+        if (pressed || m.result) setDown(g, p, roomAt);
+        return false;
+      }
       if (!p.horse) {
         // At a well his hands are for the fuse, however near his horse stands.
         if (!pressed || !r || p.downed || m.result || goalInReach(g, p)) return false;
-        const h = horseInReach(r, p);
+        const h = horseInReach(r, p),
+          friend = h ? undefined : seatInReach(g, p);
+        if (friend) {
+          takeUp(g, friend, p);
+          p.commandInteractHeld = true;
+          return true;
+        }
         if (!h) return false;
         mount(g, r, p, h);
         p.commandInteractHeld = true;
@@ -916,7 +945,9 @@ export function chargeScript(s: ChargeSetting): MissionScript {
       p.triggerPressed = p.triggerHeld = false;
       p.crouched = p.prone = false;
       if (m.result) c.x = c.z = 0;
-      if (
+      const fallen = pressed ? fallenInReach(g, p) : undefined;
+      if (fallen) takeUp(g, p, fallen);
+      else if (
         pressed &&
         !p.horse.tied &&
         !p.horse.rail &&
@@ -927,6 +958,7 @@ export function chargeScript(s: ChargeSetting): MissionScript {
         return true;
       }
       rideStep({ tick: g.tick, map: g.map, dt: g.halfStepped.has(p.id) ? 0.5 : 1 }, p, c);
+      seat(g, p);
       return true;
     },
     bySelf: (g, m, p) => riderBySelf(g, m, s, p),
@@ -939,6 +971,7 @@ export function chargeScript(s: ChargeSetting): MissionScript {
     halfway(g, _m, p, c) {
       if (!p.horse || p.hp <= 0 || p.downed) return false;
       rideStep({ tick: g.tick, map: g.map, dt: 0.5 }, p, c);
+      seat(g, p);
       return true;
     },
     play(g, m, p) {

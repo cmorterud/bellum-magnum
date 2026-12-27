@@ -140,7 +140,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 118: the quiet after a flag falls (src/lull.ts): OffensiveState.lull, wounds dressed below 90 while it lasts, and 3 s unhurt after coming back.
 // 119: the Dawn Patrol flies two crews (src/missions/dawn/crews.ts): AirState.crews, MissionState.crewmen, and four seats on that field. 117 and 118 shipped with it.
 // 120: an aeroplane tears two decks out of the airship (src/missions/airship-crash.ts), so her boxes and what men fall through change.
-export const coopProtocol = 120;
+// 122: two on one horse (src/missions/pillion.ts): Soldier.behind, who is not walked by his own page.
+export const coopProtocol = 122;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

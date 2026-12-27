@@ -7,6 +7,7 @@ import type { BattleFxCore } from "../battle-fx";
 import { angleDelta } from "../awareness";
 import type { V3 } from "../engine/vec";
 import { groundHeight, type MapDefinition } from "../map";
+import { behindHim, placeBehind } from "../missions/pillion";
 import { chargeSetting, fellAt, rideSeconds } from "../missions/charge";
 import type { Event, Soldier } from "../sim-types";
 import type { MissionState } from "../missions/types";
@@ -65,6 +66,8 @@ interface Frame {
   own: Soldier;
   local: number;
   first: boolean;
+  /** Whether the page looks through the player's own eyes, whatever he rides. */
+  eyes: boolean;
   camera: pc.Entity;
   core: BattleFxCore;
   /** The match clock with the part of a tick on top. */
@@ -446,6 +449,23 @@ export class ChargeView {
       },
       4,
     );
+    // Whoever is up behind him goes with the horse as it is drawn here, and holds on to the rider.
+    const friend = behindHim(f, p);
+    if (friend && !(friend.id === f.local && f.eyes))
+      add(
+        {
+          ...plain,
+          ...placeBehind({ x, y, z }, q.yaw),
+          yaw: q.yaw,
+          lean: q.lean,
+          own: 0.3,
+          row: clipRow("stand", 0),
+          riderRow: riderRow("easy", legs.t),
+          blow: Math.min(1, h.speed / 11),
+          horse: false,
+        },
+        4,
+      );
     if (h.speed > 3 && h.air === undefined && !(local && f.first))
       dustFrom.push({ x, z, yaw: q.yaw, speed: h.speed, d: Math.hypot(x - eye.x, z - eye.z) });
   }
