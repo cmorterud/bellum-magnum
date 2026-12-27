@@ -207,7 +207,7 @@ export function bindMuster() {
 // The modes a battlefield plays in co-op, its own first (src/ctf-hud.ts modeChoice offers the same).
 function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
   const battlefield = coopMapFor(mapId)!;
-  if (ctfOnly(battlefield)) return [{ id: "map" as const, label: "Capture the flag" }];
+  if (ctfOnly(battlefield)) return [{ id: "ctf" as const, label: "Capture the flag" }];
   const mission = supportsMission(battlefield)
     ? [{ id: "mission" as const, label: `Mission: ${missionBriefs[missionOf(battlefield)!].name}` }]
     : [];

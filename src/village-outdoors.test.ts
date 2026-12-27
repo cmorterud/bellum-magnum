@@ -7,7 +7,7 @@ import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { artilleryExplosionProfile } from "./destruction";
-import { footSurface } from "./battlefield";
+import { footSurface } from "./foot-surface";
 import { groundField, groundSurfacePixels, villageRoad } from "./ground-surface";
 
 const scene = () => new Game(new WorldCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });

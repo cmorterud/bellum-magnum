@@ -36,7 +36,9 @@ it("reads the uniforms and chunks the engine's TAA pass provides", () => {
 
 it("keeps the view model screen-steady and sharpens turning over holding still", () => {
   const source = temporalAaSource();
-  expect(source).toContain(`linearDepth < ${temporalAa.viewModelDepth.toFixed(4)}`);
+  expect(source).toContain(`nearest < ${temporalAa.viewModelDepth.toFixed(4)}`);
+  // The rim of a sight goes with the sight, not with the ground a turn sweeps past behind it.
+  expect(source).toContain("reproject(uv0, delinearizeDepth(nearest))");
   expect(temporalAa.viewModelDepth).toBeGreaterThan(1);
   expect(temporalAa.viewModelDepth).toBeLessThan(1.5);
   expect(temporalAa.movingBlend).toBeGreaterThan(temporalAa.stillBlend);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { everyField } from "../battlefields";
 import { WorldCollision } from "../collision-world";
+import { idle } from "../command";
 import { blocked } from "../map";
 import { pathfind } from "../navigation";
 import { Game } from "../simulation";
@@ -8,6 +9,9 @@ import "./all";
 import { chargeBeatRules } from "./charge-beats";
 import { chargeSetting } from "./charge";
 import { forParty } from "./crew";
+import { CoopRoom } from "../coop/room";
+import { coopSetup } from "../coop/protocol";
+import { finish, resumeOf } from "./flow";
 import { paceRules, resting, stepPace } from "./pacing";
 import { missionMap, missionOf, missionScript, supportsMission } from "./scripts";
 import type { MissionBeat } from "./types";
@@ -132,3 +136,66 @@ function missionReserve(g: Game) {
     .beats!.list.find((b) => b.id === "reserve")!
     .begin(g, g.mission!);
 }
+
+describe("starting again from the last big step", () => {
+  const again = (step: string, humans = [0]) =>
+    new Game(
+      new WorldCollision(map),
+      true,
+      14400,
+      99,
+      {},
+      {
+        map,
+        humanPlayerIds: humans,
+        humanTeam: "blue",
+        missionFrom: { step, seed: 7, spent: 3000, goes: 1 },
+      },
+    );
+  it("leaves the last step behind when they fail, and nothing when they win or fail before the first", () => {
+    const m = battle().mission!;
+    m.result = "failed";
+    expect(resumeOf(m)).toBeUndefined();
+    Object.assign(m, { step: "wells", took: 900 });
+    expect(resumeOf(m)).toEqual({ step: "wells", seed: 7, spent: 900, goes: 1 });
+    m.result = "won";
+    expect(resumeOf(m)).toBeUndefined();
+  });
+  it("sets the field at each step, with the same guns as before", () => {
+    const before = battle(7).mission!;
+    for (const step of missionScript("charge").steps!) {
+      const g = again(step.id, [0, 1]),
+        m = g.mission!;
+      expect(m.stage).toBe(step.id === "guns" ? "split" : step.id);
+      expect(m.seed).toBe(before.seed);
+      for (let i = 0; i < 60; i++) g.stepPlayers(new Map([0, 1].map((id) => [id, idle()])));
+      expect(m.result).toBeUndefined();
+      for (const p of g.players.slice(0, 2)) {
+        expect(p.hp).toBeGreaterThan(0);
+        expect(p.horse).toBeDefined();
+        expect(blocked(p.x, p.z, 0.4, g.map)).toBe(false);
+      }
+      expect(m.goals.some((q) => q.open && !q.done)).toBe(true);
+      // The time of the go before counts.
+      finish(g, m, "won", "");
+      expect(m.took).toBeGreaterThan(3000);
+    }
+  });
+  it("a room and a battle on a worker start from the same step", () => {
+    const from = { step: "wells", seed: 7, spent: 3000, goes: 2 };
+    const room = new CoopRoom(
+      ["rifleman", "rifleman"],
+      907,
+      { ...coopSetup("beersheba", false, false), mode: "mission" as const },
+      map,
+      0,
+      0.5,
+      1,
+      42,
+      from,
+    );
+    for (let i = 0; i < 20; i++) room.step(1000 + i * 17);
+    const seen = structuredClone(room.snapshot()).mission!;
+    expect(seen).toMatchObject({ step: "wells", stage: "wells", seed: 7, before: { spent: 3000, goes: 2 } });
+  });
+});
