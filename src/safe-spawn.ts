@@ -75,6 +75,8 @@ export function hiddenFrontSpawn(g: Game, p: Soldier): Vec | null {
   return best;
 }
 
-/** Whether he came back only just now, and no bot turns on him. */
+/** Whether he came back only just now, and no bot turns on him. The start of a battle is no coming back. */
 export const justBack = (g: Pick<Game, "tick">, q: Pick<Soldier, "protectedUntil">) =>
-  g.tick < q.protectedUntil && q.protectedUntil - g.tick <= safeSpawnRules.protectedTicks;
+  g.tick < q.protectedUntil &&
+  q.protectedUntil > safeSpawnRules.protectedTicks &&
+  q.protectedUntil - g.tick <= safeSpawnRules.protectedTicks;
