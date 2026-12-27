@@ -196,7 +196,11 @@ export interface AiWorld {
   };
   // An offensive: one side attacks, the other defends. With lanes, each flag
   // that falls opens the one behind it, apart from the rest.
-  readonly offensive?: { readonly attacker: Side; readonly lanes?: readonly unknown[] };
+  readonly offensive?: {
+    readonly attacker: Side;
+    readonly lanes?: readonly unknown[];
+    readonly lull?: { readonly at: number; readonly until: number };
+  };
   // The game's squads, by soldier id.
   readonly tactics?: { readonly squadOf: Record<number, number> };
   readonly artillery: {

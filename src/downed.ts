@@ -8,6 +8,7 @@ import type { Soldier, Team } from "./sim-types";
 import type { Command } from "./command";
 import type { Wound } from "./combat-history";
 import { partyOf, sendStretchers } from "./stretcher";
+import { dressLimit, rescueReach } from "./lull";
 import { mapTraits } from "./map-traits";
 import { isMedic, medicRules, updateMedicDressing } from "./medic";
 import { soldierHealth } from "./weapon-stats";
@@ -232,7 +233,7 @@ export function updateDressing(g: Game, p: Soldier, c: Command) {
     !c.interact ||
     p.downed ||
     (p.dressed && !medic) ||
-    p.hp >= (medic ? soldierHealth : downedRules.dressBelow) ||
+    p.hp >= (medic ? soldierHealth : dressLimit(g, downedRules.dressBelow)) ||
     p.hp <= 0 ||
     p.tank !== undefined ||
     p.mountedGun !== undefined ||
@@ -301,7 +302,7 @@ function assignRescuers(g: Game) {
   for (const p of g.players) {
     if (p.rescueOf === undefined) continue;
     const q = g.players[p.rescueOf];
-    if (!standing(p) || !q?.downed || q.hp <= 0 || dist(p, q) > rescueRangeOf(p) * 1.5) releaseRescue(p, q);
+    if (!standing(p) || !q?.downed || q.hp <= 0 || dist(p, q) > rescueReach(g, rescueRangeOf(p)) * 1.5) releaseRescue(p, q);
   }
   for (const q of g.players) {
     if (!q.downed || q.hp <= 0 || partyOf(g, q)) continue;
@@ -330,7 +331,7 @@ function assignRescuers(g: Game) {
       const d = dist(p, q);
       // A stretcher bearer comes from further off, and before anyone else.
       const score = isMedic(p) ? d * medicRules.rescuePreference : d;
-      if (d >= rescueRangeOf(p) || score >= bestScore || Math.abs(p.y - q.y) > 3 || gaveUpOn.get(p) === q.id) continue;
+      if (d >= rescueReach(g, rescueRangeOf(p)) || score >= bestScore || Math.abs(p.y - q.y) > 3 || gaveUpOn.get(p) === q.id) continue;
       // Someone in a fight stays in it unless the casualty is right there.
       if (p.target >= 0 && d > 6) continue;
       best = p;
@@ -457,7 +458,8 @@ export function downedBotCommand(c: Command): Command {
 
 // A bot with a light wound and nobody to shoot stops to dress it.
 export function dressBotCommand(g: Game, p: Soldier): Command | null {
-  if (p.dressed || p.hp >= downedRules.botDressBelow || p.downed || p.tank !== undefined || p.mountedGun !== undefined) return null;
+  if (p.dressed || p.hp >= dressLimit(g, downedRules.botDressBelow) || p.downed || p.tank !== undefined || p.mountedGun !== undefined)
+    return null;
   const last = p.recentDamage?.at(-1)?.tick ?? -Infinity;
   if (!p.dressing && (p.target >= 0 || g.tick - last < 90)) return null;
   p.mode = "Dressing";

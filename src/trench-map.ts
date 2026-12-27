@@ -726,6 +726,7 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
+      lull: true,
       // One strongpoint at a time (2026-12-24): with both flags of a trench to
       // hold at once, and everyone back in 5 s, Britain opened the first line in
       // 2 of 8 trials. The British come up behind the flag they are after; the

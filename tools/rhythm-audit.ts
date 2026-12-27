@@ -2,7 +2,8 @@
 // fallen flag is followed by quiet (src/lull.ts), and whether men come back out
 // of the enemy's sight (src/safe-spawn.ts). Bundle with esbuild for Node:
 //   npx esbuild tools/rhythm-audit.ts --bundle --platform=node --format=esm --outfile=<out>.mjs
-//   node <out>.mjs <map> <seeds, e.g. 1-16 or 3,5>
+//   node <out>.mjs <map> <seeds, e.g. 1-16 or 3,5> [lulls]
+// (the last to play without them)
 // Prints one line of JSON a match.
 import { everyField } from "../src/battlefields";
 import { battleModes } from "../src/battle-modes";
@@ -15,7 +16,7 @@ import { offensiveDuration } from "../src/offensive";
 import { Game } from "../src/simulation";
 import { supportsTanks } from "../src/tanks";
 
-const [id = "trenches", list = "1"] = process.argv.slice(2);
+const [id = "trenches", list = "1", without = ""] = process.argv.slice(2);
 const field = everyField.find((m) => m.id === id);
 if (!field) throw Error(`Unknown map ${id}`);
 const [from, to] = list.split("-").map(Number);
@@ -34,7 +35,7 @@ for (const seed of seeds) {
     offensiveDuration(map.offensive!),
     seed,
     { difficulty: "regular" },
-    { map, humanPlayerIds: [], tanks: supportsTanks(map) },
+    { map, humanPlayerIds: [], tanks: supportsTanks(map), lulls: without !== "lulls" },
   );
   prepareNavigation(g.map);
   const started = performance.now();
@@ -44,7 +45,11 @@ for (const seed of seeds) {
   const count = (list: number[]) => (list[Math.floor(g.tick / 30)] = (list[Math.floor(g.tick / 30)] ?? 0) + 1);
   const back = new Map<number, { at: number; seen: boolean; hit: boolean; aimed: boolean }>();
   const spawns = { n: 0, seen: 0, aimed: 0, hit: 0 };
-  let slowest = 0;
+  let slowest = 0,
+    quiets = 0,
+    quietEnd = -1;
+  // Men who go over in one line within ten seconds of a quiet ending.
+  const over: number[] = [];
   const settle = (p: number) => {
     const b = back.get(p);
     if (!b) return;
@@ -56,7 +61,13 @@ for (const seed of seeds) {
     const t = performance.now();
     g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
     slowest = Math.max(slowest, performance.now() - t);
+    const lull = g.offensive!.lull;
+    if (lull && lull.until !== quietEnd) {
+      if (lull.at === g.tick) quiets++;
+      quietEnd = lull.until;
+    }
     for (const e of g.events) {
+      if (e.type === "wave" && g.tick - quietEnd < 300 && quietEnd > 0) over.push(e.men.length);
       if (e.type === "fire") count(shots);
       if (e.type === "death") {
         count(deaths);
@@ -104,6 +115,8 @@ for (const seed of seeds) {
       shots: { all: whole(shots), quiet: rate(shots, windows.quiet), after: rate(shots, windows.after) },
       deaths: { all: whole(deaths), quiet: rate(deaths, windows.quiet), after: rate(deaths, windows.after) },
       spawns,
+      quiets,
+      over,
       slowest: Math.round(slowest),
       wall: Math.round((performance.now() - started) / 1000),
     }),

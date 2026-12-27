@@ -12,6 +12,7 @@ import { idle, type Command } from "./command";
 import { scriptedHp } from "./destruction";
 import type { V3 } from "./engine/vec";
 import { layPieces } from "./lay-pieces";
+import { holdLull } from "./lull";
 import { bodyBlocked, dist, groundHeight, supportHeight, type Box, type MapDefinition } from "./map";
 import { laneTaken } from "./offensive-lanes";
 import type { OffensiveState } from "./offensive";
@@ -151,6 +152,7 @@ export function callScene(g: Game, o: OffensiveState, plan: number, flag: number
 function holdClocks(g: Game, o: OffensiveState, ticks: number) {
   o.deadline += ticks;
   g.duration += ticks;
+  holdLull(g, ticks);
   for (const lane of o.lanes ?? []) if (lane.openUntil !== undefined) lane.openUntil += ticks;
   for (const p of g.players) {
     if (p.downed) p.downed.bleedUntil += ticks;

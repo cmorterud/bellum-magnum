@@ -151,3 +151,29 @@ test("a full line has the guns called on the defenders in front of the flag, and
   plan();
   expect(side.waves!.sent).toBe(1);
 });
+
+test("in the quiet after a flag falls every open flag gets a line, and all go when it is over", () => {
+  const { g, team, plan } = attack();
+  g.artillery.readyAt[team] = Infinity;
+  // Two flags of Verdun's second line stand open together.
+  const o = g.offensive!;
+  for (const i of o.phases[0]) g.sectors[i].owner = team;
+  o.phase = o.phases.findIndex((p) => p.length > 1 && p.every((i) => g.sectors[i].owner !== team));
+  if (o.phase < 0) throw Error("Verdun has no phase with two flags");
+  const until = g.tick + 540;
+  o.lull = { at: g.tick, until };
+  const waves = plan().waves!;
+  const lines = [waves.forming!, ...(waves.beside ?? [])];
+  expect(new Set(lines.map((w) => w.flag))).toEqual(new Set(o.phases[o.phase]));
+  // Each man stands in one of them.
+  const all = lines.flatMap((w) => [...w.held.keys()]);
+  expect(new Set(all).size).toBe(all.length);
+  for (const w of lines) for (const id of w.held.keys()) expect(waveFlag(g, g.players[id])).toBe(w.flag);
+  lineUp(g, all);
+  // Full lines, and still nobody goes.
+  g.tick = until - 30;
+  expect(plan().waves!.sent).toBe(0);
+  g.tick = until;
+  expect(plan().waves!.sent).toBe(lines.length);
+  expect(all.every((id) => goingOver(g, g.players[id]))).toBe(true);
+});

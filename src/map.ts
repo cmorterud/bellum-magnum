@@ -255,9 +255,9 @@ export interface OffensivePlan {
   // `counterattack`: the defender's one rush at the attack as it first reaches
   // the phase's flags (src/counterattack.ts), and how long its men keep coming.
   phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", PhaseSpawn>>; counterattack?: { seconds: number } }[];
-  // The attack's men gather on a line and go over together on the whistle
-  // rather than one by one as they come back (src/ai/wave.ts).
+  // The attack goes over together (src/ai/wave.ts), after a quiet when a flag has fallen (src/lull.ts).
   waves?: true;
+  lull?: true;
   // The defence takes a line at each flag it holds, and stands to at the
   // attack's whistle (src/ai/stand.ts).
   // A number is the most men in a line, where a full one is too strong.

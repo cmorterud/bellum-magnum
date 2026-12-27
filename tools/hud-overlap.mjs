@@ -88,6 +88,13 @@ const common = `
   const strike = () => { g.artillery.missions.push({ id: 1, team: p.team, actor: p.id, target: { x: 0, z: 0 }, firstImpactAt: g.tick + 90, shells: [] }); };
 `;
 const stages = {
+  // The quiet after a flag falls, counted down, with a wound to see to. First, while no other banner is up.
+  "attack-lull": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `kill(2); valour(); assist(); callout(); g.offensive.lull = { at: g.tick, until: g.tick + 540 }; p.hp = 80; r.advance(180);
+      kill(1); assist(); callout(); r.advance(1);
+      if (!document.querySelector("#ui").textContent.includes("HEAL AND DIG IN")) throw Error("No countdown in the quiet after a flag");`,
+  },
   attack: {
     query: "map=spring-offensive&teamSize=8",
     run: `drop(); kill(3); valour(); assist(); callout();
