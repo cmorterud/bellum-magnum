@@ -38,7 +38,7 @@ import { surfacePixels, dustPixels, type SurfaceKind } from "../battlefield-look
 import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
 import * as pc from "playcanvas";
 import { airshipKit } from "./map-models";
-import { forestGeometry, type ForestShape } from "../forest-geometry";
+import { barkShapes, forestGeometry, type ForestShape } from "../forest-geometry";
 import { setMaterialChunk } from "../engine/render/shader-chunks";
 import { pixelsPerMetre, wireOpacityPS, wireRules } from "../engine/render/wire-lines";
 import { centredSway, clothSway, flagDroop, rootedSway, swayKinds, windTransformVS, type SwayKind } from "../wind";
@@ -426,16 +426,21 @@ export function forestPart(
     mesh.setNormals(data.normals);
     mesh.setUvs(0, data.uvs);
     mesh.setIndices(data.indices);
-    if (leafy) mesh.setColors(leafy.colors);
-    else mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(data.positions, data.normals, data.uvs, data.indices), 4);
+    if (data.colors) mesh.setColors(data.colors);
+    if (!leafy) mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(data.positions, data.normals, data.uvs, data.indices), 4);
     if (sway) mesh.setVertexStream(windSemantic, rootedSway(data.positions, sway === "tree" ? 0 : 1), 4);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     mesh.incRefCount();
     self.kitMeshes.set(key, mesh);
   }
-  const bark = ["trunk", "snag", "limbs", "deadLimbs", "branch", "root"].includes(shape);
+  const bark = barkShapes.has(shape);
   const base = bark ? self.surfaceMaterial("bark", tint) : leaves ? foliageMaterial(self) : self.material(tint);
   const swayed = sway && self.windMaterial(base, sway, leaves ? "leaves" : (bark ? "bark:" : "") + tint);
+  // Dark roots and pale splinters are in the vertices.
+  if (swayed && bark && !swayed.diffuseVertexColor) {
+    swayed.diffuseVertexColor = true;
+    swayed.update();
+  }
   // Trunks and limbs are two browns of one bark, so a cell of forest folds
   // them into one batch (tint-folding.ts, cascade-merge.ts).
   if (swayed && bark && sway === "tree")

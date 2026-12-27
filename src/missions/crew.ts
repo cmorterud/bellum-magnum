@@ -38,6 +38,13 @@ export function goalInReach(g: Pick<Game, "mission">, p: Soldier): MissionGoal |
 }
 export const enemies = (g: Game) => g.players.filter((p) => p.team !== g.map.mission!.team);
 export const onDifficulty = <T>(g: Game, by: Record<Difficulty, T>) => by[g.botSettings.difficulty] ?? by.regular;
+/**
+ * How many of something for the party there is: what the level says for one
+ * player, and this share of it more for each friend beside them. Players only:
+ * a man who fills in for one doesn't count.
+ */
+export const forParty = (g: Game, by: Record<Difficulty, number>, each = 0.35) =>
+  Math.round(onDifficulty(g, by) * (1 + each * Math.max(0, g.humanPlayerIds.length - 1)));
 
 export const apart = (a: V3, b: V3) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.6, a.z - b.z);
 export const nearestPlayer = (g: Game, at: V3) =>

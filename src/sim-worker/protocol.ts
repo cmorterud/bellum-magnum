@@ -82,6 +82,8 @@ export type SimResult = {
 };
 
 export type WorkerMessage =
+  /** The start reached the worker's code, which now builds the battle: slow, but alive. */
+  | { type: "building" }
   | { type: "ready"; ok: true; snapshot: Snapshot; local: LocalSoldierSnapshot }
   | { type: "ready"; ok: false; reason: string }
   | ({ type: "result" } & SimResult)

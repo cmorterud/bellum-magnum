@@ -623,7 +623,7 @@ export function buildDeadZoneForest(self: Renderer) {
     const parts = [
       self.forestPart(
         "tapered bark trunk",
-        "trunk",
+        crowned ? "trunk" : "spar",
         variant,
         0,
         0,
