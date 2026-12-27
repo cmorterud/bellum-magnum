@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { BattlefieldFeedback, farFireRules, impactRules, footSurface, type SoundCue } from "./battlefield";
+import { BattlefieldFeedback, farFireRules, impactRules, type SoundCue } from "./battlefield";
+import { footSurface } from "./foot-surface";
 import { duckboards, intactBoard } from "./duckboards";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -13,8 +14,8 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { verdunMap } from "./verdun-map";
 import { distantFlashes } from "./backdrop";
 import { weaponProfile } from "./weapons";
-function scene(trench = true) {
-  const g = new Game(new WorldCollision(trench ? trenchMap : { ...testYard, boxes: [] }), false, 5000, 12345, undefined, {
+function scene(trench = true, bots = false) {
+  const g = new Game(new WorldCollision(trench ? trenchMap : { ...testYard, boxes: [] }), bots, 5000, 12345, undefined, {
     map: trench ? trenchMap : { ...testYard, boxes: [] },
   });
   const cues: SoundCue[] = [];
@@ -410,6 +411,39 @@ describe("battlefield presentation", () => {
     expect(cues.length).toBe(2);
     expect(cues[0].kind).toBe("crack");
     expect(cues[0].occluded).toBe(false);
+  });
+  it("picks out the man whose rounds have just come close, for a few seconds", () => {
+    const { g, p, feedback, cues } = scene(true, true);
+    const foe = g.players.find((q) => q.team !== p.team)!;
+    const shot = event({ type: "fire", actor: foe.id, from: { x: p.x + 90, y: 2, z: p.z } });
+    feedback.event(g, shot);
+    expect(cues.at(-1)).toMatchObject({ hostile: true, aimed: false });
+    feedback.event(g, event({ type: "nearMiss", actor: p.id, source: foe.id, at: p, distance: 0.5 }));
+    feedback.event(g, shot);
+    expect(cues.at(-1)).toMatchObject({ kind: "rifle", aimed: true });
+    g.tick += 120;
+    feedback.event(g, shot);
+    expect(cues.at(-1)!.aimed).toBe(false);
+  });
+  it("knows an enemy's footsteps from a comrade's, and hears him past a crowd of comrades", () => {
+    const { g, p, feedback, cues } = scene(false, true);
+    const foe = g.players.find((q) => q.team !== p.team)!,
+      men = g.players.filter((q) => q.team === p.team && q !== p);
+    g.players.forEach((q) => Object.assign(q, { x: 90, z: 90, y: 0 }));
+    Object.assign(p, { x: 0, z: 0 });
+    men.slice(0, 9).forEach((q, i) => Object.assign(q, { x: 1 + i * 0.3, z: 2 }));
+    Object.assign(foe, { x: 0, z: 9 });
+    feedback.step(g);
+    for (let i = 0; i < 12; i++) {
+      g.tick++;
+      foe.x += 0.2;
+      men[0].x += 0.2;
+      feedback.step(g);
+    }
+    const by = (id: number) => cues.filter((c) => c.seed > 1 && Math.abs(c.at.z - (id === foe.id ? 9 : 2)) < 0.1);
+    expect(by(foe.id).length).toBeGreaterThan(0);
+    expect(by(foe.id).every((c) => c.hostile)).toBe(true);
+    expect(by(men[0].id).every((c) => !c.hostile)).toBe(true);
   });
   it("scales blast reaction with distance and cover, decays hearing and camera motion, and permits disabling motion", () => {
     const { g, p, feedback } = scene(false);

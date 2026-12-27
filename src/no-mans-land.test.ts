@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { footSurface } from "./battlefield";
+import { footSurface } from "./foot-surface";
 import { grenadeExplosionProfile } from "./destruction";
 import { beyondPlayArea, groundHeight, inWire } from "./map";
 import { craterPonds, inCraterPond, noMansLandDebris, wireSegmentGeometry } from "./no-mans-land";

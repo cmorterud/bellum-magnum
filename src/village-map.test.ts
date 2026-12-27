@@ -10,7 +10,7 @@ import { artilleryExplosionProfile, runtimeMap } from "./destruction";
 import { advanceSwingBridges, swingRules } from "./swing-bridge";
 import { swimRules, swimming } from "./swimming";
 import { villageRoad } from "./ground-surface";
-import { footSurface } from "./battlefield";
+import { footSurface } from "./foot-surface";
 
 const scene = (bots = false) =>
   new Game(new WorldCollision(villageMap), bots, 3600, 12345, undefined, {
