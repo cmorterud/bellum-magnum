@@ -237,7 +237,8 @@ it("uploads detailed meshes with shared materials, then removes every visible pi
   for (const t of r.textures.values()) t.destroy();
   root.destroy();
   device.destroy();
-});
+  // It bakes seven full-size wall textures, over 5 s on a busy machine.
+}, 20_000);
 
 it("destroys a ceiling when its local roof supports are breached without collapsing the whole school", () => {
   const g = new Game(new WorldCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });
