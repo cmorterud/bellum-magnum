@@ -149,6 +149,8 @@ if (import.meta.env.DEV || navigator.webdriver)
       inFlight: simWorker?.inFlight ?? 0,
       paused,
       frames: reviewFrames,
+      // Graphics memory held, in bytes: what tools/play-through.mjs watches for growth from battle to battle.
+      vram: renderer ? Object.values(renderer.app.graphicsDevice._vram).reduce((sum, bytes) => sum + bytes, 0) : 0,
     }),
   });
 if (import.meta.env.DEV)

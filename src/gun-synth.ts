@@ -173,18 +173,36 @@ function nWave(into: Float32Array, rate: number, at: number, seconds: number, le
     o = Math.round(at * rate);
   for (let i = 0; i < n && o + i < into.length; i++) into[o + i] += level * (1 - (2 * i) / (n - 1));
 }
-// Strike a small piece of metal or wood: a short burst of noise through its
-// resonance, and the ring of a few inharmonic partials.
-function knock(
-  into: Float32Array,
-  rate: number,
-  at: number,
-  hz: number,
-  level: number,
-  r: () => number,
-  ring = 0.012,
-  partials: number[] = [1, 2.31, 3.9],
-) {
+// Strike a piece of metal or wood that is held, not hung: a clack of noise over
+// a duller body, a second touch as the parts settle, and a crowd of faint, uneven
+// modes. A few clean partials sound like a xylophone (Cody, 2026-12-27).
+function knock(into: Float32Array, rate: number, at: number, hz: number, level: number, r: () => number, ring = 0.012) {
+  const burst = (from: number, centre: number, q: number, decay: number, loud: number) => {
+    const x = noise(Math.round((0.002 + decay * 5) * rate), r);
+    biquad(x, "bp", Math.min(centre, rate * 0.42), q, rate);
+    shape(x, rate, (t) => Math.exp(-t / decay) * Math.min(1, t / 0.0003));
+    mix(into, x, level * loud, Math.round(from * rate));
+  };
+  const settle = at + 0.004 + r() * 0.005;
+  burst(at, hz * 2.1, 0.7, 0.0009, 0.55);
+  burst(at, hz, 1, ring * 0.55, 1.5);
+  burst(at, hz * 0.36, 0.9, ring * 0.9, 2.2);
+  burst(settle, hz * (0.7 + r() * 0.5), 1.2, ring * 0.4, 0.6);
+  for (let k = 0; k < 10; k++) {
+    const f = Math.min(hz * 0.6 * 6 ** ((k + r()) / 10), rate * 0.45),
+      decay = ring * (0.35 + r() * 0.6);
+    const mode = sweep(
+      Math.round(decay * 5 * rate),
+      rate,
+      () => f,
+      (t) => Math.exp(-t / decay) * Math.min(1, t / 0.0003),
+      r() * TAU,
+    );
+    mix(into, mode, level * 0.07, Math.round(at * rate));
+  }
+}
+// A shard of glass struck: a burst of noise and the ring of a few clean partials.
+function chime(into: Float32Array, rate: number, at: number, hz: number, level: number, r: () => number, ring: number, partials: number[]) {
   const o = Math.round(at * rate),
     n = Math.round((0.004 + ring * 4) * rate);
   const burst = noise(Math.round(0.003 * rate), r);
@@ -214,7 +232,7 @@ function scrape(into: Float32Array, rate: number, at: number, length: number, fr
   for (let b = 0; b < n; b += block) {
     const piece = s.slice(b, b + block),
       f = from * Math.pow(to / from, b / n);
-    biquad(piece, "bp", f, 3, rate);
+    biquad(piece, "bp", f, 1.5, rate);
     band.set(piece, b);
   }
   const grain = wobble(n, rate, 140, r);
@@ -665,19 +683,19 @@ export function impact(kind: ImpactKind, seed: number): Rendered {
       break;
     case "wood":
       nWave(out, rate, 0, 0.0003, 0.7);
-      knock(out, rate, 0, 520 + r() * 300, 1.4, r, 0.02, [1, 1.58, 2.4, 3.3]);
+      knock(out, rate, 0, 520 + r() * 300, 1.4, r, 0.012);
       thud(1500, 0.01, 0.8);
       grit(2600, 7, 0.09, 0.3);
       break;
     case "stone":
       nWave(out, rate, 0, 0.00025, 1);
       thud(5000, 0.006, 1.6);
-      knock(out, rate, 0, 2100 + r() * 900, 0.6, r, 0.006, [1, 1.9, 3.1]);
+      knock(out, rate, 0, 2100 + r() * 900, 0.6, r, 0.006);
       grit(4200, 16, 0.18, 0.45);
       break;
     case "metal":
       nWave(out, rate, 0, 0.0002, 1);
-      knock(out, rate, 0, 1100 + r() * 700, 1.2, r, 0.09, [1, 2.76, 4.07, 5.4, 6.8]);
+      knock(out, rate, 0, 1100 + r() * 700, 1.2, r, 0.04);
       thud(3000, 0.004, 0.8);
       break;
     case "glass":
@@ -685,7 +703,7 @@ export function impact(kind: ImpactKind, seed: number): Rendered {
       thud(6500, 0.005, 1.4);
       for (let k = 0; k < 13; k++) {
         const at = k < 4 ? r() * 0.012 : 0.05 + Math.pow(r(), 1.4) * 0.45;
-        knock(out, rate, at, 3400 + r() * 5200, (k < 4 ? 0.8 : 0.42) * (0.4 + r() * 0.6), r, 0.012 + r() * 0.03, [1, 1.47, 2.09]);
+        chime(out, rate, at, 3400 + r() * 5200, (k < 4 ? 0.8 : 0.42) * (0.4 + r() * 0.6), r, 0.012 + r() * 0.03, [1, 1.47, 2.09]);
       }
       break;
     case "sandbag":
@@ -888,9 +906,9 @@ const foleyRecipes: Record<string, Foley[]> = {
   ],
   shellCase: [
     ["scrape", 0, 0.1, 900, 1500, 0.4],
-    ["knock", 0.12, 1250, 0.9, 0.11],
-    ["knock", 0.24, 1330, 0.5, 0.09],
-    ["knock", 0.33, 1290, 0.25, 0.08],
+    ["knock", 0.12, 1250, 0.9, 0.045],
+    ["knock", 0.24, 1330, 0.5, 0.04],
+    ["knock", 0.33, 1290, 0.25, 0.035],
   ],
   shellIn: [
     ["scrape", 0, 0.2, 500, 950, 0.6],
@@ -909,6 +927,8 @@ const foleyRecipes: Record<string, Foley[]> = {
 };
 export const foleyActions = Object.keys(foleyRecipes);
 
+// Held in the hands and bedded in wood, small steel parts sound lower than they are.
+const held = (hz: number) => (hz < 700 ? hz : 700 * (hz / 700) ** 0.55);
 export function foley(action: string, pitch: number, seed: number): Rendered {
   const recipe = foleyRecipes[action] ?? foleyRecipes.boltClose;
   const r = rng(seed * 1597 + action.length * 37),
@@ -917,8 +937,9 @@ export function foley(action: string, pitch: number, seed: number): Rendered {
   const out = new Float32Array(Math.round(end * rate));
   const j = () => 0.94 + r() * 0.12;
   for (const step of recipe) {
-    if (step[0] === "knock") knock(out, rate, step[1] * j(), step[2] * pitch * j(), step[3], r, step[4] ?? 0.008);
-    else if (step[0] === "scrape") scrape(out, rate, step[1] * j(), step[2] * j(), step[3] * pitch, step[4] * pitch, step[5], r);
+    if (step[0] === "knock") knock(out, rate, step[1] * j(), held(step[2]) * pitch * j(), step[3], r, step[4] ?? 0.008);
+    else if (step[0] === "scrape")
+      scrape(out, rate, step[1] * j(), step[2] * j(), held(step[3]) * pitch, held(step[4]) * pitch, step[5], r);
     else {
       // Webbing and leather: soft, broadband, rough.
       const m = Math.round(step[2] * rate),
@@ -938,7 +959,7 @@ export function brass(soft: boolean, seed: number): Rendered {
   const r = rng(seed * 409 + (soft ? 1 : 2)),
     rate = 32000,
     out = new Float32Array(Math.round(0.4 * rate));
-  const f = 3000 + r() * 1400;
+  const f = 2300 + r() * 900;
   const hits: [number, number][] = soft
     ? [
         [0, 0.5],
@@ -951,7 +972,7 @@ export function brass(soft: boolean, seed: number): Rendered {
         [0.17 + r() * 0.03, 0.15],
         [0.2, 0.08],
       ];
-  for (const [at, level] of hits) knock(out, rate, at, soft ? f * 0.4 : f, level, r, soft ? 0.004 : 0.045, [1, 2.71, 5.2]);
+  for (const [at, level] of hits) knock(out, rate, at, soft ? f * 0.4 : f, level, r, soft ? 0.004 : 0.02);
   return { rate, data: normalize(out, 0.9) };
 }
 
@@ -975,7 +996,7 @@ export function flameLoop(seed: number): Rendered {
   highpass(hiss, 3000, rate);
   lowpass(hiss, 9000, rate);
   mix(x, normalize(hiss), 0.18);
-  for (let k = 0; k < 90; k++) knock(x, rate, r() * (length + fade - 0.02), 900 + r() * 2600, 0.12 + r() * 0.25, r, 0.003, [1]);
+  for (let k = 0; k < 90; k++) knock(x, rate, r() * (length + fade - 0.02), 900 + r() * 2600, 0.12 + r() * 0.25, r, 0.003);
   // Crossfade the tail over the head so the loop has no seam.
   const m = Math.round(length * rate),
     f = Math.round(fade * rate),

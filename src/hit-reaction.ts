@@ -41,15 +41,18 @@ type Body = {
 };
 type Point = { x: number; y?: number; z: number };
 
-export function recordHit(p: Body, tick: number, zone: HitRecord["zone"], from: Point, at: Point, strength = 1) {
+/** Which side of him was struck, and whether from in front. */
+export function struckSide(p: Pick<Body, "x" | "z" | "yaw">, zone: HitRecord["zone"], from: Point, at: Point) {
   const c = Math.cos(p.yaw),
     s = Math.sin(p.yaw);
   const dx = from.x - p.x,
     dz = from.z - p.z;
   // Struck side: where the round hit (or, for a blast, the side facing it).
   const lateral = zone === "blast" ? dx * c + dz * s : (at.x - p.x) * c + (at.z - p.z) * s;
-  const side = lateral >= 0 ? 1 : -1,
-    front = dx * s - dz * c >= 0;
+  return { side: lateral >= 0 ? 1 : -1, front: dx * s - dz * c >= 0 };
+}
+export function recordHit(p: Body, tick: number, zone: HitRecord["zone"], from: Point, at: Point, strength = 1) {
+  const { side, front } = struckSide(p, zone, from, at);
   p.lastHit = { tick, zone, side, front, strength: Math.max(0, Math.min(1, strength)) };
   // A blast's splinters leave their mark low on the side facing it.
   const mark: WoundMark = { zone: zone === "blast" ? ((tick + p.id) % 2 ? "legs" : "stomach") : zone, side, front };

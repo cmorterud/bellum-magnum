@@ -21,7 +21,8 @@ import {
 import { groundField, villageRoad } from "./ground-surface";
 import { lookNoise } from "./battlefield-look";
 import { mapScenes } from "./maps/scenes";
-import { fernMesh, leafLitterMesh, sprigMesh, type PlantMesh } from "./undergrowth";
+import { boulderMesh, fernMesh, leafLitterMesh, sprigMesh, type PlantMesh } from "./undergrowth";
+import { foliageGeometry } from "./foliage";
 import { flat, type ScatterKind, type ScatterSample, type ScatterShape } from "./scatter-kinds";
 export type { ScatterKind, ScatterSample, ScatterShape };
 
@@ -421,6 +422,8 @@ export interface ScatterMesh {
   normals: number[];
   colors: number[];
   indices: number[];
+  /** Into the leaf texture (src/foliage.ts), for a kind built from its sprays. */
+  uvs?: number[];
 }
 
 const linear = (hex: string, shade = 1) => [1, 3, 5].map((i) => Math.min(1, (parseInt(hex.slice(i, i + 2), 16) / 255) * shade) ** 2.2);
@@ -620,6 +623,13 @@ export function scatterMesh(kind: Pick<ScatterKind, "shape" | "colors">, detail 
       break;
     case "leaves":
       m.plant(leafLitterMesh(3, Math.round(18 * detail)), c, a);
+      break;
+    case "cushion": {
+      const leaves = foliageGeometry("cushion", 0, main);
+      return { ...leaves, positions: leaves.positions.map((v) => v * 0.5) };
+    }
+    case "boulder":
+      m.plant(boulderMesh(), c, a);
       break;
     case "stone":
       m.rock(0, 0, 0.07, 0.06, 1, c, 0.18);

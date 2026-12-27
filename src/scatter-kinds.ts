@@ -15,7 +15,9 @@ export type ScatterShape =
   | "splinter"
   | "fern"
   | "sprig"
-  | "leaves";
+  | "leaves"
+  | "cushion"
+  | "boulder";
 
 // What the ground is like at a point, from the same field that paints the
 // ground texture (src/ground-surface.ts) plus a few things it does not know.
@@ -223,4 +225,29 @@ export const leafLitter = (main: string, accent: string, density = 1.1): Scatter
   clump: 0.5,
   shade: true,
   weight: (s) => flat(s.wood * 1.5 - 0.1) * (1 - s.trench * 0.5),
+});
+// On dry hills: thyme and thorny burnet in tight cushions, and boulders weathered out of the slope.
+export const cushions = (main: string, dry: string, density = 0.5): ScatterKind => ({
+  id: "thorn cushions",
+  shape: "cushion",
+  colors: [main, dry],
+  density,
+  size: [0.7, 1.7],
+  slope: 0.36,
+  tilt: 0,
+  rooted: true,
+  clump: 0.85,
+  weight: (s) => flat(0.35 + s.dry * 0.5 + s.grass * 0.3 - s.wear * 0.8) * (1 - s.trench),
+});
+export const rocks = (main: string, accent: string, density = 0.03): ScatterKind => ({
+  id: "weathered rocks",
+  shape: "boulder",
+  colors: [main, accent],
+  density,
+  size: [1, 3.6],
+  slope: 0.4,
+  tilt: 0.35,
+  blastProof: true,
+  clump: 0.8,
+  weight: (s) => flat(0.7 - s.wear * 0.7) * (1 - s.trench) * (1 - s.built),
 });

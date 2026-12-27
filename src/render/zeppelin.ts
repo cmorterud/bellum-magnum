@@ -22,6 +22,7 @@ import { fallRules, raidFlak, raidRounds, sisterFireSites } from "../zeppelin-ra
 import { hullRadius } from "../zeppelin-map";
 import { coplanarInsets, everywhereMask, hullFills, hullLampLight, underSkinMask, underZeppelinSkin } from "../zeppelin-light";
 import { backdropBoxMesh } from "../backdrop";
+import { lookNoise } from "../battlefield-look";
 import { battlePerformance } from "../engine/battle-performance";
 import * as pc from "playcanvas";
 import type { Box } from "../map";
@@ -50,6 +51,8 @@ export function zeppelinSurface(self: Renderer, e: pc.Entity, b: Box) {
             : ["plaster", "#aaa595"];
   const insets = (self.zeppelinInsets ??= coplanarInsets(self.map.boxes));
   self.fortStone(e, b.w, b.h, b.d, tint, surface, insets.get(b.id!));
+  if (surface === "fabric" || surface === "plaster")
+    for (const instance of e.render!.meshInstances) instance.material = dopedLinen(self, tint);
   // Fuel tanks are aluminium drums standing in the keel.
   if (id.startsWith("tank-")) {
     const drum = self.modelMesh("zeppelin:tank", () => {
@@ -58,6 +61,37 @@ export function zeppelinSurface(self: Renderer, e: pc.Entity, b: Box) {
     });
     e.render!.meshInstances = [new pc.MeshInstance(drum, self.surfaceMaterial(surface, tint), e)];
   }
+}
+
+// Doped linen as it shows from inside her: a fine weave, laced seams where the
+// widths of cloth meet, and the dope run a little unevenly.
+function dopedLinen(self: Renderer, tint: string) {
+  const key = `doped linen ${tint}`;
+  let m = self.materials.get(key) as pc.StandardMaterial | undefined;
+  if (!m) {
+    m = new pc.StandardMaterial();
+    m.diffuseMap = self.texture("doped linen", 256, 256, () => {
+      const out = new Uint8Array(256 * 256 * 4);
+      for (let y = 0, i = 0; y < 256; y++)
+        for (let x = 0; x < 256; x++, i += 4) {
+          const seam = Math.min(x % 128, 128 - (x % 128)),
+            stitch = seam > 2 && seam < 5 && y % 8 < 4 ? 0.24 : 0,
+            run = lookNoise((x / 256) * 8, (y / 256) * 2, 2) * 0.1 + lookNoise((x / 256) * 3, (y / 256) * 3, 3) * 0.12,
+            tone = 0.78 + ((x + y) % 2) * 0.03 + run - (seam < 1.5 ? 0.3 : seam < 7 ? 0.08 : 0) - stitch;
+          out[i] = 255 * Math.min(1, tone);
+          out[i + 1] = 250 * Math.min(1, tone);
+          out[i + 2] = 238 * Math.min(1, tone);
+          out[i + 3] = 255;
+        }
+      return out;
+    });
+    m.diffuseMap.srgb = true;
+    m.diffuse = color(tint);
+    m.gloss = 0.3;
+    m.update();
+    self.materials.set(key, m);
+  }
+  return m;
 }
 
 // The airship outside its walkways: doped-linen skin over the main rings,
@@ -170,30 +204,8 @@ export function buildZeppelin(self: Renderer) {
       part("rail post", long ? b.x + s : b.x, floor + 0.5, long ? b.z : b.z + s, 0.06, 1.0, 0.06, "#454a47");
   }
   if (loose) onLoose(false);
-  // Duralumin frames: a post up each keel wall and a beam across every 2.5 m;
-  // in the gallery, a post up each gas-cell wall every 5 m, with stringers
-  // along them. Warm lamps hang between.
-  const duralumin = "#9aa098",
-    { gallery, keel } = layout.levels;
-  const open = (x: number) => Math.abs(x) < 10.5 || Math.abs(Math.abs(x) - 30) < 6.5 || Math.abs(x) > 48.8;
-  for (let x = -48.75; x <= 48.75; x += 2.5) {
-    if (open(x)) continue;
-    for (const z of [-1.95, 1.95]) part("keel post", x, keel + 1.4, z, 0.1, 2.8, 0.1, duralumin);
-    part("keel beam", x, keel + 2.74, 0, 0.1, 0.1, 4, duralumin);
-  }
-  for (let x = -50; x <= 50; x += 5) {
-    if (open(x) && Math.abs(x) <= 48.8) continue;
-    for (const z of [-1.45, 1.45]) part("gallery post", x, (gallery + 12.5) / 2, z, 0.1, 12.5 - gallery, 0.1, duralumin);
-    part("gallery beam", x, 9.3, 0, 0.1, 0.1, 3, duralumin);
-  }
-  for (const [x0, x1] of [
-    [-51, -36],
-    [-24, -10],
-    [10, 24],
-    [36, 51],
-  ])
-    for (const y of [7.2, 9.6, 11.6])
-      for (const z of [-1.47, 1.47]) part("gallery stringer", (x0 + x1) / 2, y, z, x1 - x0, 0.08, 0.06, duralumin);
+  // Warm lamps hang between the frames (src/zeppelin-interior.ts).
+  const { gallery, keel } = layout.levels;
   const lamp = (x: number, y: number, z: number) => {
     const glass = part("airship lamp", x, y, z, 0.2, 0.14, 0.2, "#ffd9a0");
     let glow = self.materials.get("zeppelin lamp");
@@ -253,7 +265,8 @@ export function buildZeppelin(self: Renderer) {
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     const e = self.joint(name, parent),
       instance = new pc.MeshInstance(mesh, burns && name === "airship gas cells and bombs" ? cells(self) : self.paintedMaterial(), e);
-    e.addComponent("render", { meshInstances: [instance], castShadows: true, receiveShadows: true });
+    // The sun is left out under the skin, so nothing in here throws a shadow.
+    e.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: true });
   }
   self.zeppelinExhausts = [];
   // Each walkable engine car carries its engine and propeller at its after end.

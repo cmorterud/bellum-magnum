@@ -5,6 +5,9 @@
 import type { CoopClient } from "../coop/client";
 import type { VoteView } from "../coop/fair-play";
 import { coopSeats, type Pings, type Presence, type Snapshot } from "../coop/protocol";
+import type { Command } from "../command";
+import type { Soldier } from "../sim-types";
+import type { Game } from "../simulation";
 import type { SpotMark } from "../spotting";
 import type { SquadMark } from "../coop/squad-marks";
 
@@ -31,4 +34,6 @@ export const coopState = {
   spots: [] as readonly (SpotMark | null)[],
   // Those of this player's squad as his screen shows them, for the battle and both maps.
   marks: [] as readonly SquadMark[],
+  // ?coopReview=play: a scripted player at the controls (src/app/review-hooks.ts).
+  pilot: undefined as ((g: Game, p: Soldier) => Command) | undefined,
 };
