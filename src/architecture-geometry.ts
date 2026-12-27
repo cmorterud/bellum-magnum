@@ -2,7 +2,7 @@ import type { Box } from "./map";
 import type { SurfaceKind } from "./battlefield-look";
 import type { ArchitecturalTexture } from "./architecture-surfaces";
 import { holeChord } from "./wall-hole-shape";
-import { letters } from "./sign-letters";
+import { dressWall, signHeight } from "./town-fronts";
 import { cityFeature, cityPalettes, cityPieces } from "./city-dressing";
 import { brickSpill, brokenCrown, brokenEnds, flakeOutline, shrapnelPocks, wallWeather, type WallEnds } from "./broken-masonry";
 
@@ -538,29 +538,22 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
         continue;
       }
       if (a.wallRow === 0) {
-        if (outside) face("weathered stone plinth", 0, 0.16, side, length, 0.32, 0.025, p.trim, "stone");
+        if (outside) face("weathered stone plinth", 0, 0.16, side, length, 0.32, 0.025, p.trim, a.level ? "plaster" : "stone");
         else face("interior skirting", 0, 0.065, side, length, 0.13, 0.025, p.wood);
       }
       if (a.opening === "window") {
         if (h <= 1.01) {
-          face("projecting stone sill", 0, h - 0.055, side, length + 0.08, 0.11, 0.09, p.trim, "stone");
+          face("projecting stone sill", 0, h - 0.055, side, length + 0.08, 0.11, 0.09, p.trim, "plaster");
           for (const edge of [-1, 1]) face("painted window jamb", edge * (length / 2 - 0.055), h + 0.625, side, 0.09, 1.25, 0.055, p.wood);
-          if (outside && ["farm", "cottage", "school", "inn"].includes(a.building))
-            for (const edge of [-1, 1]) {
-              const u = edge * (length / 2 + 0.2);
-              face("open timber shutter", u, h + 0.62, side, 0.34, 1.18, 0.07, p.wood);
-              for (const y of [0.15, 0.35, 0.55, 0.75, 0.95]) face("shutter louvre", u, h + y, side, 0.31, 0.035, 0.085, "#929278");
-              for (const y of [0.25, 0.95]) face("shutter iron hinge", u, h + y, side, 0.3, 0.035, 0.095, "#434a40", "iron");
-            }
         } else {
-          face("window head moulding", 0, 0.065, side, span + 0.06, 0.13, 0.055, p.trim, "stone");
+          face("window head moulding", 0, 0.065, side, span + 0.06, 0.13, 0.055, p.trim, "plaster");
           if (outside && ["manor", "hall"].includes(a.building))
-            face("window keystone", 0, 0.14, side, 0.2, 0.28, 0.075, "#c9bda2", "stone");
+            face("window keystone", 0, 0.14, side, 0.2, 0.28, 0.075, "#c9bda2", "plaster");
         }
       }
       if (a.opening === "door") {
-        face("entrance lintel", 0, 0.09, side, span + 0.08, 0.18, 0.085, p.trim, "stone");
-        for (const edge of [-1, 1]) face("entrance surround", edge * (span / 2 - 0.04), -1.03, side, 0.13, 2.2, 0.06, p.trim, "stone");
+        face("entrance lintel", 0, 0.09, side, span + 0.08, 0.18, 0.085, p.trim, "plaster");
+        for (const edge of [-1, 1]) face("entrance surround", edge * (span / 2 - 0.04), -1.03, side, 0.13, 2.2, 0.06, p.trim, "plaster");
       }
       if (a.corner && outside) {
         if (a.building === "inn" || a.building === "stable")
@@ -568,65 +561,6 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
         else
           for (let y = 0.16; y < h; y += 0.34)
             face("dressed corner stone", a.corner * (length / 2 - 0.15), y, side, 0.3, 0.29, 0.04, p.trim, "stone");
-      }
-      if (a.facade?.arched) {
-        // The tall windows of a church or a hall, seen from both sides.
-        const bay = length / a.facade.bays,
-          wide = Math.min(1.5, bay * 0.42),
-          tall = h * 0.5,
-          foot = h * 0.22;
-        for (let i = 0; i < a.facade.bays; i++) {
-          const u = -length / 2 + (i + 0.5) * bay,
-            glass = outside ? "#2b3335" : "#c9cdbd";
-          for (const [grow, y, high] of [
-            [1, 0, tall],
-            [0.76, tall, wide * 0.32],
-            [0.4, tall + wide * 0.32, wide * 0.22],
-          ]) {
-            face("stone window surround", u, foot + y + high / 2, side, wide * grow + 0.36, high + 0.26, 0.05, p.trim, "stone");
-            face("tall window glass", u, foot + y + high / 2, side, wide * grow, high + 0.02, 0.075, glass, "iron");
-          }
-          face("window mullion", u, foot + tall / 2, side, 0.09, tall, 0.1, p.trim, "stone");
-          for (const t of [0.33, 0.66]) face("window transom", u, foot + tall * t, side, wide, 0.07, 0.1, p.trim, "stone");
-        }
-      } else if (a.facade && outside) {
-        // Sash windows in brick reveals, stone sills, a brick arch over each,
-        // and the street door with its fanlight; the back has plainer ones.
-        const f = a.facade,
-          story = h / f.stories,
-          bay = length / f.bays;
-        for (let s = 0; s < f.stories; s++)
-          for (let i = 0; i < f.bays; i++) {
-            const u = -length / 2 + (i + 0.5) * bay,
-              door = s === 0 && f.door === i,
-              wide = f.back ? 0.9 : 1.1,
-              tall = door ? 2.35 : f.back ? 1.2 : 1.55;
-            const y = s * story + (door ? 0 : story * 0.36),
-              cy = y + tall / 2;
-            face(
-              door ? "panelled street door" : "dark window glass",
-              u,
-              cy,
-              side,
-              wide,
-              tall,
-              0.012,
-              door ? p.wood : "#262c2d",
-              door ? "wood" : "iron",
-            );
-            if (!door) face("window glazing bar", u, cy, side, 0.05, tall, 0.02, "#d8d4c4", "stone");
-            if (!door) face("window glazing bar", u, cy + tall * 0.12, side, wide, 0.05, 0.02, "#d8d4c4", "stone");
-            for (const edge of [-1, 1])
-              face("brick window reveal", u + edge * (wide / 2 + 0.06), cy, side, 0.12, tall, 0.05, p.wall, "brick");
-            face("segmental brick arch", u, y + tall + 0.12, side, wide + 0.32, 0.24, 0.06, p.wall, "brick");
-            if (door) face("door fanlight", u, y + tall + 0.02, side, wide * 0.9, 0.22, 0.02, "#2c3332", "iron");
-            else face("stone window sill", u, y - 0.05, side, wide + 0.18, 0.1, 0.09, p.trim, "stone");
-          }
-        if (!f.back) {
-          face("first-floor string course", 0, story, side, length, 0.09, 0.05, p.trim, "stone");
-          face("brick eaves cornice", 0, h - 0.1, side, length, 0.2, 0.08, p.wall, "brick");
-          face("blue stone plinth", 0, 0.3, side, length, 0.6, 0.035, "#5d6466", "stone");
-        }
       }
       if (a.wallRow === 2 && outside && !a.brokenTop)
         face(
@@ -638,7 +572,7 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
           0.11,
           0.07,
           a.building === "inn" ? p.wood : p.trim,
-          a.building === "inn" ? "wood" : "stone",
+          a.building === "inn" ? "wood" : "plaster",
         );
       if (outside && a.wallRow === 0 && seed % 2 === 0)
         face("worn limewash edge", length * 0.22, 0.37, side, length * 0.26, 0.15, 0.006, "#a69e84", "limewash", true);
@@ -669,28 +603,8 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
       }
     if (a.sign)
       for (const side of a.signBothSides ? [-1, 1] : [a.exterior ?? -1]) {
-        const length = alongX ? w : d,
-          pixel = Math.min(0.055, (length - 0.24) / (a.sign.length * 4));
-        const signY = b.landmark ? h * 0.2 : h * 0.57; // Below the capture buildings' porch canopies.
-        face("painted entrance sign", 0, signY, side, length - 0.1, 0.4, 0.055, p.wood);
-        [...a.sign].forEach((letter, index) =>
-          (letters[letter] ?? []).forEach((row, iy) =>
-            [...row].forEach((ink, ix) => {
-              if (ink === "1")
-                face(
-                  "painted sign lettering",
-                  (index * 4 + ix - a.sign!.length * 2 + 1) * pixel * (alongX ? side : -side),
-                  signY + (2 - iy) * pixel,
-                  side,
-                  pixel * 0.86,
-                  pixel * 0.86,
-                  0.065,
-                  "#e2d7bb",
-                  "limewash",
-                );
-            }),
-          ),
-        );
+        const length = alongX ? w : d;
+        face("painted entrance sign", 0, signHeight(b), side, length - 0.1, 0.4, 0.055, p.wood);
       }
     if (a.sign && a.exterior !== undefined) {
       const side = a.exterior,
@@ -1011,6 +925,7 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
       }
     }
   }
+  if (a?.part === "wall") dressWall(b, architecturePalette(a.style ?? a.building), sheet, stage);
   if (a?.ruin && walling && b.kind === "masonry") breakWall(b, sheet, ends);
   return [...groups.values()].filter((m) => m.indices.length);
 }
