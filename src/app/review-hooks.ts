@@ -43,7 +43,7 @@ import { burnable, igniteFromChange } from "../timber-fire";
 import { groundHeight, blocked, trenchGround, bodyBlocked, supportHeight } from "../map";
 import { dugouts, signboards } from "../trench-dressing";
 import { lightAt } from "../night";
-import { personalKit } from "../personal-kit";
+import { dress, issueKit } from "../personal-kit";
 import { kitUnlocks } from "../kit-unlocks";
 import { flareRules } from "../flares";
 import { masked } from "../gas";
@@ -1884,13 +1884,10 @@ export function installReviewHooks(host: ReviewHost) {
         // to film it on any model: every item up to `rank` unless `worn` names them.
         // The model is rebuilt on the next frame. ribbons: service ribbon stripes.
         earnedKit: (soldier: number, rank: number, worn?: string[], ribbons: string[][] = []) => {
-          Object.assign(personalKit, {
-            playerId: soldier,
-            rank,
-            worn: worn ?? kitUnlocks.filter((u) => u.rank <= rank).map((u) => u.id),
-            ribbons,
-          });
-          return { ...personalKit };
+          const kit = { rank, worn: worn ?? kitUnlocks.filter((u) => u.rank <= rank).map((u) => u.id), ribbons };
+          issueKit(soldier, kit);
+          dress(soldier);
+          return kit;
         },
         still: (type = "image/png", quality = 0.92) =>
           new Promise<string>((done) =>

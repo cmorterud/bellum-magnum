@@ -36,7 +36,7 @@ import {
   setYaw,
 } from "./battle-state";
 import { battlefield, coopRallyVoices, coopSaluteVoices, sound } from "./sounds";
-import { pageVersus, playerSide } from "./soldier";
+import { ownLook, pageVersus, playerSide } from "./soldier";
 import { chosenLoadout, setChosenLoadout, difficulty, loadoutPicker, setLoadoutPicker, rainOn, tanksOn } from "./kit-choice";
 import {
   leaveFor,
@@ -231,6 +231,9 @@ const coopSessionHost: CoopSessionHost = {
   },
   set pitch(v) {
     setPitch(v);
+  },
+  get ownLook() {
+    return ownLook;
   },
   get playerSide() {
     return playerSide;

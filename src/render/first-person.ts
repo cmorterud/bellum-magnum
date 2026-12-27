@@ -258,10 +258,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   // main sets only the crossed rifles, the course's own gold award.
   // Rank worn on the cuff (French galons, British officers' cuff rank).
   if (player)
-    for (const mark of [
-      ...insigniaParts(viewInsignia, cut),
-      ...(player.id === personalKit.playerId ? cuffRankParts(player.faction ?? "", personalKit.rank) : []),
-    ]) {
+    for (const mark of [...insigniaParts(viewInsignia, cut), ...cuffRankParts(player.faction ?? "", personalKit(player)?.rank ?? 0)]) {
       const e = self.organic(
         mark.name,
         mark.at[0],

@@ -16,6 +16,7 @@ import {
   roomPattern,
   type CoopMapId,
   type CoopSetup,
+  type Looks,
   type Presence,
   type RoomMessage,
 } from "../coop/protocol";
@@ -33,6 +34,9 @@ import {
 import type { NetProfileRecorder } from "../coop/net-profile";
 import { seatName, voteLine } from "../coop/fair-play";
 import { inputNames, padVoteKeys } from "../input-names";
+import { issueKit } from "../personal-kit";
+import { type PlayerLook, rankedNames, ribbonsOf, wornOf } from "../player-look";
+import { rankedName } from "../ranked-name";
 import { rememberRemovedFrom } from "../coop/squads";
 import type { CoopVoices } from "../coop/salute";
 import { countEvent } from "../analytics";
@@ -95,6 +99,7 @@ export interface CoopSessionHost {
   readonly params: URLSearchParams;
   paused: boolean;
   pitch: number;
+  readonly ownLook: () => PlayerLook | undefined;
   readonly playerSide: () => "blue" | "red";
   readonly presentMatch: (operationStart: number | undefined, walkingKeys: readonly string[]) => void;
   readonly rainOn: boolean;
@@ -147,13 +152,18 @@ export function joinCoop(host: CoopSessionHost) {
     host.chosenLoadout,
     {
       waiting: (seat) => {
-        status.textContent = `Player ${seat + 1} · Send your friends the link. Or press Ready to start now.`;
+        status.textContent = "Send your friends the link. Or press Ready to start now.";
         showBriefingMuster(host, "muster");
       },
       state: ({ state: snapshot, local, events, connected, pings, history, idle, vote, honours }, newRound) => {
         coopState.vote = snapshot.phase === "playing" ? vote : undefined;
         // From the snapshot: the first one comes before this page has a game.
-        const nameOf = (id: number) => snapshot.players.find((p) => p.id === id)?.name;
+        dressPlayers(snapshot.looks);
+        const nameOf = (id: number) =>
+          rankedName(
+            host.map,
+            snapshot.players.find((p) => p.id === id),
+          );
         host.coopHud?.vote(
           coopState.vote &&
             voteLine(coopState.vote, seatName(coopState.vote.target, nameOf(coopState.vote.target)), inputNames.pad && padVoteKeys),
@@ -281,9 +291,14 @@ export function joinCoop(host: CoopSessionHost) {
           setup: packet.setup,
           listed: packet.listed,
           code: squadCode(host.coopRoom!),
+          names: lobbyNames(host, packet.looks, packet.setup),
         };
+        const before = host.musterLast?.names;
         renderMuster(host, view);
-        const news = [...came.map((id) => `Player ${id + 1} joined the squad`), ...went.map((id) => `Player ${id + 1} left`)];
+        const news = [
+          ...came.map((id) => `${view.names?.[id] ?? `Player ${id + 1}`} joined the squad`),
+          ...went.map((id) => `${before?.[id] ?? `Player ${id + 1}`} left`),
+        ];
         status.textContent = news.length ? `${news.join(" · ")} · ${musterStatus(view)}` : musterStatus(view);
         if (news.length) {
           status.classList.remove("squad-arrival");
@@ -378,6 +393,7 @@ export function joinCoop(host: CoopSessionHost) {
     host.map,
     host.pageCoopSetup(),
     listed,
+    host.ownLook,
   );
   coopState.client = client;
 }
@@ -419,6 +435,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
     return;
   }
   if (!document.getElementById("coop-rematch-status") && (host.started || !showBriefingMuster(host, "rematch"))) return;
+  const names = lobbyNames(host, packet.looks, packet.setup);
   renderMuster(host, {
     phase: "rematch",
     localSeat: seat,
@@ -429,6 +446,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
     setup: packet.setup,
     listed: packet.listed,
     code: squadCode(host.coopRoom!),
+    names,
   });
   const status = host.el("coop-rematch-status");
   const button = host.el("primary") as HTMLButtonElement;
@@ -439,6 +457,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
     coopSeats.filter((id) => packet.seated?.[id] ?? id < 2),
     packet.connected,
     [],
+    (id) => names[id],
   );
   const away = others.find((m) => !m.connected),
     waiting = others.filter((m) => !packet.ready[m.seat]);
@@ -492,6 +511,22 @@ export function showBriefingMuster(host: CoopSessionHost, phase: "muster" | "rem
   host.el("coop-muster").after(host.el("kit-slot"));
   host.bindMuster();
   return true;
+}
+
+// Each seat's player by rank and name, as the army of his seat writes him.
+const lobbyNames = (host: CoopSessionHost, looks: Looks, setup: CoopSetup) =>
+  rankedNames(looks, (seat) => factionFor(host.map, seatSide(setup, seat)));
+
+// What the room says each player wears (src/personal-kit.ts), when it changes.
+let worn: Looks = [];
+function dressPlayers(looks: Looks = []) {
+  for (let seat = 0; seat < Math.max(looks.length, worn.length); seat++) {
+    const look = looks[seat],
+      was = worn[seat];
+    if (look?.rank === was?.rank && look?.worn === was?.worn && look?.ribbons === was?.ribbons) continue;
+    issueKit(seat, look ? { rank: look.rank, worn: wornOf(look), ribbons: ribbonsOf(look) } : undefined);
+  }
+  worn = looks;
 }
 
 // A kit's name in this army.

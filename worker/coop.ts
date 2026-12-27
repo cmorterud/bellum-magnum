@@ -35,6 +35,7 @@ import {
   allCopies,
   type CoopSetup,
   type Join,
+  type MusterReady,
   type Pings,
   squadLeader,
   type Presence,
@@ -46,6 +47,7 @@ import {
 import type { Loadout } from "../src/loadouts";
 import { resumeOf } from "../src/missions/flow";
 import type { MissionResume } from "../src/missions/types";
+import type { PlayerLook } from "../src/player-look";
 import { stepsPerSecond } from "../src/engine/tick";
 import {
   addressKey,
@@ -100,6 +102,8 @@ type Claim = {
   lobbyUntil: number;
   token: string;
   setup: CoopSetup;
+  // How the player looks to the others (src/player-look.ts).
+  look?: PlayerLook;
   name?: string;
   listed?: true;
   ready?: true;
@@ -380,7 +384,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         else if (message?.type === "start") await this.startFromLobby(now);
         // A public battle has no muster and no leader.
         else if (this.battleRoom() && (message?.type === "ready" || message?.type === "next" || message?.type === "listed")) return;
-        else if (message?.type === "ready") await this.musterReady(socket, current, message.kit, now);
+        else if (message?.type === "ready") await this.musterReady(socket, current, message, now);
         else if (message?.type === "next") await this.musterMove(current, message.setup, now);
         else if (message?.type === "listed") this.musterListed(current, message.listed, now);
         else if (message?.type !== "input") this.reject(socket, "Wait for the squad to muster before sending input.");
@@ -404,7 +408,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         // A public battle's round began while this page was still building it:
         // the player takes their soldier back from its bot.
         else if (room.setup.public && room.game.phase !== "ended" && input.kit && !room.game.humanPlayerIds.includes(current.seat)) {
-          room.join(current.seat, input.kit);
+          room.join(current.seat, input.kit, session.claim.look);
           room.markActive(current.seat, now);
           session.history = true;
         }
@@ -553,6 +557,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       lobbyUntil: current.lobbyUntil,
       token: mine?.token ?? crypto.randomUUID(),
       setup: players[0]?.claim.setup ?? message.setup,
+      look: message.look,
       ...listing,
       ...(current.address ? { address: current.address } : {}),
       ...(current.runner ? { runner: current.runner } : {}),
@@ -590,6 +595,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       seated: seats.map((seat) => !!bySeat[seat] || !!away[seat]),
       ready: bySeat.map((c) => !!c?.ready),
       kits: seats.map((seat) => bySeat[seat]?.kit ?? away[seat]?.kit ?? null),
+      looks: bySeat.map((c) => c?.look ?? null),
       setup: lead.setup,
       listed: !!lead.listed,
       away: away.map(Boolean),
@@ -609,8 +615,8 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (players.length && players.every((p) => p.claim.ready)) await this.startFromLobby(now);
   }
 
-  private async musterReady(socket: WebSocket, claim: Claim, kit: Loadout | null, now: number) {
-    const next: Claim = { ...claim, ...(kit ? { kit, ready: true as const } : {}) };
+  private async musterReady(socket: WebSocket, claim: Claim, { kit, look = claim.look }: MusterReady, now: number) {
+    const next: Claim = { ...claim, look, ...(kit ? { kit, ready: true as const } : {}) };
     delete next.moving;
     if (!kit) delete next.ready;
     socket.serializeAttachment(next);
@@ -735,12 +741,13 @@ export class FortVauxRoom extends DurableObject<Env> {
     session.socket = socket;
     session.returnBy = session.droppedAt = undefined;
     session.ping = undefined;
+    if (message.look) session.claim.look = message.look;
     const { seat, token } = session.claim;
     // A public battle's round may have started without this player (back too
     // late from building the battlefield): their soldier is a bot until now.
     if (room.game.phase !== "ended" && !room.game.humanPlayerIds.includes(seat)) {
-      if (session.standIn) room.takeBack(seat, session.standIn);
-      else room.join(seat, message.kit);
+      if (session.standIn) room.takeBack(seat, session.standIn, session.claim.look);
+      else room.join(seat, message.kit, session.claim.look);
     }
     session.standIn = undefined;
     room.clearInput(seat);
@@ -799,6 +806,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       lobbyUntil,
       token: crypto.randomUUID(),
       setup: this.nextSetup ?? room.setup,
+      look: message.look,
       ...listingClaim(attached(socket) ?? {}, message),
       ...((attached(socket) as Pending | null)?.address ? { address: (attached(socket) as Pending).address } : {}),
       ...((attached(socket) as Pending | null)?.runner ? { runner: (attached(socket) as Pending).runner } : {}),
@@ -807,7 +815,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     const session: PlayerSession = { claim, rate: new InputRate(now), socket, history: true };
     sessions[seat] = session;
     this.nextKits[seat] = null;
-    room.join(seat, message.kit);
+    room.join(seat, message.kit, claim.look);
     room.markActive(seat, now);
     this.totals.joins++;
     this.send(socket, { type: "waiting", seat, token: claim.token, ack: room.ack(seat) });
@@ -981,6 +989,7 @@ export class FortVauxRoom extends DurableObject<Env> {
           kit: this.nextKits[player.claim.seat],
           setup,
           kits,
+          looks: seats.map((seat) => this.sessions?.[seat]?.claim.look ?? null),
           listed: !!lead?.listed,
         });
       }
@@ -1200,6 +1209,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.startedAt = Date.now();
     for (const player of this.players()) {
       player.standIn = undefined;
+      room.looks[player.claim.seat] = player.claim.look ?? null;
       this.room.markActive(player.claim.seat, this.startedAt);
     }
     this.stats = new RoomStatsWindow(this.startedAt, room.seats.length, room.stepTicks);

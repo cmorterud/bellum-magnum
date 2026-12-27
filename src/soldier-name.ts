@@ -84,6 +84,9 @@ export function playerName(seed: number, faction: FactionId): PlayerName {
 /** As much of the seed as the name itself needs: what a page tells an online room, without the regimental number. */
 export const nameOnly = (seed: number) => seed % (rows * 8);
 
+/** Added to a seed, the same surname with the next initial. */
+export const sameNameStep = rows;
+
 /**
  * Writes an online player's name on his soldier, where every screen reads it.
  * The names are few, so if another person here has the same one he takes his

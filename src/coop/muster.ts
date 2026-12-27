@@ -30,7 +30,10 @@ export type MusterView = {
   setup: CoopSetup;
   listed: boolean;
   code?: string;
+  /** Each seat's player by rank and name (src/player-look.ts), where his page has said it. */
+  names?: readonly (string | undefined)[];
 };
+const nameIn = (v: Pick<MusterView, "names">, seat: number) => v.names?.[seat] ?? `Player ${seat + 1}`;
 /** The squad leader: the first seat whose player is here, not one held for a reloading page. */
 export const musterLeader = (v: Pick<MusterView, "seated" | "away">) => firstSeat(v.seated.map((on, seat) => on && !v.away[seat]));
 const difficultyNames: Record<string, string> = { recruit: "Easy", regular: "Normal", veteran: "Hard" };
@@ -75,7 +78,7 @@ export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) =>
           : ["choosing", v.phase === "muster" ? "not ready" : "choosing"];
       return (
         `<tr class="${seat === v.localSeat ? "you" : ""}" data-seat="${seat}"><td class="mark" aria-hidden="true">${seat === leader ? "★" : ""}</td>` +
-        `<th scope="row"><b>Player ${seat + 1}</b>${tags}</th><td>${esc(armyName(seat))}</td><td>${esc(v.kits[seat] ?? "")}</td>` +
+        `<th scope="row"><b>${esc(nameIn(v, seat))}</b>${tags}</th><td>${esc(armyName(seat))}</td><td>${esc(v.kits[seat] ?? "")}</td>` +
         `<td><span class="pill ${state[0]}">${state[1]}</span></td></tr>`
       );
     })
@@ -148,7 +151,7 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
     `<div class="muster-field"><dt>Tanks</dt><dd>${yesNo(v.setup.tanks, map.tanks)}</dd></div>` +
     `<div class="muster-field"><dt>Rain</dt><dd>${yesNo(v.setup.rain, map.rain)}</dd></div></dl>` +
     (leads ? `<button type="button" class="secondary" id="coop-next-go" hidden>Go there</button>` : "") +
-    `<small id="coop-next-note">${leads ? "You are the leader. Change anything, then take everyone there." : `Player ${leader + 1} is the leader and picks the match.`}</small>`
+    `<small id="coop-next-note">${leads ? "You are the leader. Change anything, then take everyone there." : `${esc(nameIn(v, leader))} is the leader and picks the match.`}</small>`
   );
 }
 
@@ -164,9 +167,9 @@ export function musterStatus(v: MusterView) {
         : "Press Ready for the next round.";
     return unready.length === 1 ? "Everyone else is ready. Press Ready to start." : "Pick your class, then press Ready.";
   }
-  if (unready.length) return `You’re ready · Waiting for ${unready.map((s) => `Player ${s + 1}`).join(", ")}`;
+  if (unready.length) return `You’re ready · Waiting for ${unready.map((s) => nameIn(v, s)).join(", ")}`;
   // A seat held for a reloading page doesn't hold the start: they drop in.
   return away.length
-    ? `Everyone here is ready. Starting. ${away.map((s) => `Player ${s + 1}`).join(", ")} can join later…`
+    ? `Everyone here is ready. Starting. ${away.map((s) => nameIn(v, s)).join(", ")} can join later…`
     : "Everyone is ready. Starting…";
 }

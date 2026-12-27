@@ -166,7 +166,7 @@ export const actorBatchGroups = 1,
   weaponBatchGroups = 4,
   takenBatchGroups = 8;
 // Faction and class lead (the class decides the worn kit, src/class-kit-look.ts); the weapon follows.
-// The player's own earned kit (src/personal-kit.ts) is part of his model too.
+// A player's earned kit (src/personal-kit.ts) is part of his model too.
 export const actorKit = (p: Soldier, worn = classOf(p)) =>
   `${p.faction}-${worn}-${p.weapon}-${p.weaponId}${personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
 /** The class whose kit he wears. Taking up a fallen man's weapon changes his
@@ -177,7 +177,7 @@ export const wornClass = (p: Soldier, builtKit: string | undefined) =>
 /** The part of an actorKit that a weapon swap leaves as it is. */
 export const actorBody = (kit: string) => `${kit.split("-", 2).join("-")}${kit.match(/~[^~]*?(?=-unarmed$|$)/)?.[0] ?? ""}`;
 export const standInKit = (p: Soldier) =>
-  `${p.team}|${p.faction}|${classOf(p)}|${p.weapon}|${p.weaponId}${p.faction === "anzac" ? `|${soldierLookFor(p.id)}` : ""}${p.unarmed ? "|unarmed" : ""}`;
+  `${p.team}|${p.faction}|${classOf(p)}|${p.weapon}|${p.weaponId}${p.faction === "anzac" ? `|${soldierLookFor(p.id)}` : ""}${p.unarmed ? "|unarmed" : ""}|${personalKitSig(p)}`;
 // A soldier's joints at one moment (jointPose, casualties.ts).
 export type JointPose = {
   at: pc.Vec3;

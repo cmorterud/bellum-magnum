@@ -9,6 +9,7 @@ import { mantleLook } from "../movement";
 import type { Soldier } from "../sim-types";
 import type { Command } from "../command";
 import type { Vec } from "../engine/vec";
+import type { PlayerLook } from "../player-look";
 import type { StepTicks } from "../engine/tick";
 import {
   applyPatch,
@@ -128,6 +129,7 @@ export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSo
     players,
     salutes,
     rallies,
+    looks: _l,
     setup,
     teamSize,
     tanks,
@@ -328,6 +330,8 @@ export class CoopClient {
     private map: MapDefinition,
     private setup: CoopSetup,
     private listed = false,
+    /** How this player looks to the others now (src/player-look.ts). */
+    private look?: () => PlayerLook | undefined,
   ) {
     try {
       this.token = sessionStorage.getItem(this.sessionKey) ?? undefined;
@@ -370,6 +374,7 @@ export class CoopClient {
       kit: this.kit,
       resume,
       setup: this.setup,
+      look: this.look?.(),
       ...(this.listed ? { listed: true } : {}),
       ...(resume && this.round > 0 ? { playing: true } : {}),
     });
@@ -673,7 +678,7 @@ export class CoopClient {
   /** Before the first round: ready with this kit, or not (null). */
   readyUp(kit: Loadout | null) {
     if (!this.canMuster() || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
-    this.socket.send(JSON.stringify({ type: "ready", kit }));
+    this.socket.send(JSON.stringify({ type: "ready", kit, look: this.look?.() }));
     return true;
   }
 
