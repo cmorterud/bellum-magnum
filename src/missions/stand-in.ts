@@ -3,15 +3,12 @@
 // to shoot what he sees, helps a man who is down and patches himself up. For
 // tests and for measuring how hard a mission is, not a model of a person.
 import { angleDelta, turnToward } from "../awareness";
-import { flareLight } from "../flares";
 import { dist } from "../map";
 import type { Vec } from "../engine/vec";
 import { idle, type Command } from "../command";
 import { engage, fresh, moveTo, type State } from "../stand-in-players";
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
-import { takedownTarget } from "../melee";
-import { wireInReach } from "../sapper";
 import { apart, canStandAgain, enemies, goalInReach, off, players, standing } from "./crew";
 
 /** `own`: what a mission's script would have him do itself, where it has a say (director.ts, playsItself). */
@@ -87,72 +84,6 @@ export function missionObserver(aim = 0.02) {
     c.aim = true;
     c.fire = g.tick % 40 < 22 && Math.abs(angleDelta(c.yaw, at)) < aim * 2;
     c.grenade = near(threat) > 14 && enemies(g).filter((q) => q.hp > 0 && dist(q, threat) < 6).length > 1;
-    return c;
-  };
-}
-
-/**
- * A scripted raider for a mission nobody is to notice: goes low along a way he
- * has been given, stops dead under a flare, lies still when a sentry grows doubtful, and takes with the
- * knife whoever stands with his back to him in it.
- */
-export function missionRaider(route: Vec[]) {
-  const st = fresh();
-  let next = 0,
-    still = 0;
-  return (g: Game, p: Soldier): Command => {
-    const c: Command = { ...idle(), yaw: p.yaw, pitch: 0, firstPerson: true, crouch: true };
-    if (!standing(p)) return { ...c, interact: canStandAgain(g, p) };
-    const wary = Math.max(0, ...(g.mission!.wary ?? []).map(([, doubt]) => doubt));
-    if (takedownTarget(g, p)) {
-      c.melee = !p.melee;
-      return c;
-    }
-    const job = goalInReach(g, p);
-    if (job) {
-      c.interact = true;
-      return c;
-    }
-    // The last few metres to a job are his own to find.
-    const by = g.mission!.goals.find((q) => q.open && !q.done && !q.place && dist(q, p) < 4 && Math.abs(q.y - p.y) < 1.2);
-    // Found out: no more creeping.
-    if (g.mission!.tally.alarm !== undefined) {
-      while (next < route.length && dist(p, route[next]) < 1.8) next++;
-      if (by) moveTo(g, p, st, c, by, by.id, 0.5);
-      else if (next < route.length) moveTo(g, p, st, c, route[next], `way${next}`, 0.5);
-      c.crouch = false;
-      return c;
-    }
-    if (flareLight(g, p) > 0.03 || g.flares.flares.some((f) => f.burstAt - g.tick < 20 && f.burstAt > g.tick && dist(f, p) < 60)) return c;
-    if (wary >= 0.3 && wary < 1) still = g.tick + 45;
-    if (g.tick < still) {
-      c.prone = true;
-      return c;
-    }
-    const ahead = enemies(g)
-      .filter((q) => q.hp > 0 && dist(p, q) < 9 && Math.abs(q.y - p.y) < 1.5)
-      .sort((a, b) => dist(p, a) - dist(p, b))[0];
-    if (ahead) {
-      const away = Math.abs(angleDelta(ahead.yaw, Math.atan2(p.x - ahead.x, ahead.z - p.z)));
-      if (away > 1.9 && dist(p, ahead) < 7) {
-        moveTo(g, p, st, c, ahead, `man${ahead.id}`, 0.6);
-        c.sprint = false;
-        return c;
-      }
-      // He may turn: wait out of his reach.
-      if (away < 1.4) {
-        c.prone = true;
-        return c;
-      }
-    }
-    if (wireInReach(g, p)) {
-      c.interact = true;
-      return c;
-    }
-    while (next < route.length && dist(p, route[next]) < 1.2) next++;
-    if (by) moveTo(g, p, st, c, by, by.id, 0.5);
-    else if (next < route.length) moveTo(g, p, st, c, route[next], `way${next}`, 0.5);
-    c.sprint = false;
     return c;
   };
 }
