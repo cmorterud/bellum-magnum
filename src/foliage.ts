@@ -135,8 +135,16 @@ export function foliagePixels(size = foliageSize): Uint8Array {
   return out;
 }
 
-export type FoliageShape = "crown" | "sparseCrown" | "tornCrown" | "poplar" | "pine" | "bush";
-export const foliageShapes: ReadonlySet<string> = new Set<FoliageShape>(["crown", "sparseCrown", "tornCrown", "poplar", "pine", "bush"]);
+export type FoliageShape = "crown" | "sparseCrown" | "tornCrown" | "poplar" | "pine" | "bush" | "scrub" | "cushion";
+export const foliageShapes: ReadonlySet<string> = new Set<FoliageShape>([
+  "crown",
+  "sparseCrown",
+  "tornCrown",
+  "poplar",
+  "pine",
+  "bush",
+  "scrub",
+]);
 type V = [number, number, number];
 
 export interface FoliageGeometry extends ForestGeometry {
@@ -177,7 +185,19 @@ export function foliageGeometry(shape: FoliageShape, variant: number, tint: stri
   };
   // Clusters through a rounded body: mostly near its skin, some within so it
   // never looks hollow, each two crossed sprays.
-  const body = (o: { cy: number; rx: number; ry: number; clusters: number; size: number; kind: number; lobes: number; floor?: number }) => {
+  const body = (o: {
+    cy: number;
+    rx: number;
+    ry: number;
+    clusters: number;
+    size: number;
+    kind: number;
+    lobes: number;
+    floor?: number;
+    at?: [number, number];
+    tall?: number;
+  }) => {
+    const tall = o.tall ?? 1;
     for (let i = 0; i < o.clusters; i++) {
       const h = 1 - (2 * (i + 0.5)) / o.clusters,
         ring = Math.sqrt(1 - h * h),
@@ -185,7 +205,11 @@ export function foliageGeometry(shape: FoliageShape, variant: number, tint: stri
         depth = i % 4 === 0 ? 0.35 + hash(i, seed) * 0.25 : 0.72 + hash(i, seed + 1) * 0.28,
         lobe = 1 + o.lobes * Math.sin(around * 2 + seed + h * 4),
         out3: V = [Math.cos(around) * ring, h, Math.sin(around) * ring];
-      const centre: V = [out3[0] * o.rx * depth * lobe, o.cy + h * o.ry * depth, out3[2] * o.rx * depth * lobe];
+      const centre: V = [
+        (o.at?.[0] ?? 0) + out3[0] * o.rx * depth * lobe,
+        o.cy + h * o.ry * depth,
+        (o.at?.[1] ?? 0) + out3[2] * o.rx * depth * lobe,
+      ];
       if (o.floor !== undefined && centre[1] < o.floor) centre[1] = o.floor + hash(i, seed + 2) * 0.05;
       const light = unit([out3[0], out3[1] * 0.8 + 0.45, out3[2]]),
         shade = (0.5 + depth * 0.5) * (0.74 + (h * 0.5 + 0.5) * 0.36) * (0.88 + hash(i, seed + 4) * 0.24),
@@ -197,14 +221,58 @@ export function foliageGeometry(shape: FoliageShape, variant: number, tint: stri
       const flat = unit(cross(up, [Math.cos(spin * 2), 0.25, Math.sin(spin * 2)])),
         other = unit(cross(up, flat));
       for (const across of [flat, other])
-        card(centre, across.map((v) => v * size) as V, up.map((v) => v * size) as V, o.kind, light, shade, warm);
+        card(
+          centre,
+          across.map((v, k) => v * size * (k === 1 ? tall : 1)) as V,
+          up.map((v, k) => v * size * (k === 1 ? tall : 1)) as V,
+          o.kind,
+          light,
+          shade,
+          warm,
+        );
     }
   };
   if (shape === "crown") body({ cy: 0.66, rx: 0.25, ry: 0.3, clusters: 46, size: 0.125, kind: spray.broadleaf, lobes: 0.16 });
   else if (shape === "sparseCrown") body({ cy: 0.7, rx: 0.2, ry: 0.24, clusters: 26, size: 0.115, kind: spray.broadleaf, lobes: 0.3 });
   else if (shape === "tornCrown") body({ cy: 0.7, rx: 0.17, ry: 0.22, clusters: 14, size: 0.11, kind: spray.torn, lobes: 0.4 });
   else if (shape === "bush") body({ cy: 0.5, rx: 0.4, ry: 0.42, clusters: 16, size: 0.27, kind: spray.fine, lobes: 0.18, floor: 0.2 });
-  else if (shape === "poplar") {
+  // Thyme or thorny burnet, a tight dome on the ground.
+  else if (shape === "cushion") body({ cy: 0.2, rx: 0.36, ry: 0.24, clusters: 15, size: 0.17, kind: spray.fine, lobes: 0.12, floor: 0.12 });
+  else if (shape === "scrub") {
+    // Holly oak: dense, prickly and dark, a different habit for each variant.
+    const kind = spray.fine,
+      // Wider than it is high, so its sprays are drawn out upward to come out round.
+      tall = 1.8;
+    if (variant % 4 === 0) {
+      // A low mound spreading over the ground.
+      body({ cy: 0.36, rx: 0.36, ry: 0.42, clusters: 18, size: 0.2, kind, tall, lobes: 0.2, floor: 0.14 });
+      body({ cy: 0.2, rx: 0.42, ry: 0.14, clusters: 14, size: 0.17, kind, tall, lobes: 0.15, floor: 0.12, at: [0.03, -0.02] });
+    } else if (variant % 4 === 1) {
+      // Upright clumps, one standing over the rest.
+      body({ cy: 0.62, rx: 0.2, ry: 0.36, clusters: 14, size: 0.18, kind, tall, lobes: 0.2, at: [0.08, -0.05] });
+      body({ cy: 0.36, rx: 0.19, ry: 0.3, clusters: 10, size: 0.17, kind, tall, lobes: 0.2, floor: 0.14, at: [-0.24, 0.16] });
+      body({ cy: 0.3, rx: 0.2, ry: 0.24, clusters: 10, size: 0.17, kind, tall, lobes: 0.2, floor: 0.13, at: [0.18, 0.24] });
+    } else if (variant % 4 === 2) {
+      // Cut by the wind off the sea: low to the west, lifting eastward.
+      for (let i = 0; i < 4; i++)
+        body({
+          cy: 0.2 + i * 0.13,
+          rx: 0.17,
+          ry: 0.14 + i * 0.07,
+          clusters: 9,
+          size: 0.17,
+          kind,
+          tall,
+          lobes: 0.2,
+          floor: 0.12,
+          at: [-0.33 + i * 0.21, (hash(i, seed) - 0.5) * 0.25],
+        });
+    } else {
+      // Half dead: bare twigs show through what leaf is left.
+      body({ cy: 0.45, rx: 0.32, ry: 0.4, clusters: 13, size: 0.2, kind: spray.torn, tall, lobes: 0.35, floor: 0.16 });
+      body({ cy: 0.3, rx: 0.24, ry: 0.2, clusters: 9, size: 0.16, kind, tall, lobes: 0.3, floor: 0.12, at: [-0.12, 0.1] });
+    }
+  } else if (shape === "poplar") {
     // A tall column of upswept sprays, fullest a third of the way up.
     const clusters = 40;
     for (let i = 0; i < clusters; i++) {

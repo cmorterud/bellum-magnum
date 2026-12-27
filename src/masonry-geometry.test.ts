@@ -12,8 +12,10 @@ it("keeps drawn walls, sandbags and rocks within reach of their collision boxes"
     expect(m.positions.length).toBeGreaterThan(0);
     expect(Math.max(...m.indices)).toBeLessThan(m.positions.length / 3);
     for (let i = 0; i < m.positions.length; i += 3) {
+      // Fallen brick lies further out, but only underfoot.
+      const out = m.positions[i + 1] < 0.45 ? 1.4 : 0.35;
       expect(Math.abs(m.positions[i])).toBeLessThan(box.w / 2 + 0.35);
-      expect(Math.abs(m.positions[i + 2])).toBeLessThan(box.d / 2 + 0.35);
+      expect(Math.abs(m.positions[i + 2])).toBeLessThan(box.d / 2 + out);
       expect(m.positions[i + 1]).toBeLessThan(box.h + 0.35);
     }
   }

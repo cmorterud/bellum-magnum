@@ -6,6 +6,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 
 - No battle royale: no shrinking zones or storms.
 - No computer-generated voices. Calls are wordless (a grunt, a whistle).
+- The nearest danger is the clearest sound (`src/sound-focus.ts`). Bolts, reloads and struck metal are clacks, never clean notes: they sounded like a xylophone.
 - No birds, seen or heard. Aircraft and rats stay.
 - Mustard gas is only an alternate artillery strike, with the same salvo as high explosive.
 - Blue is the player's own side and red the enemy, whichever army. Colours come from `src/team-colors.ts`.

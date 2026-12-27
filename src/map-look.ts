@@ -8,6 +8,9 @@ import { mapScenes } from "./maps/scenes";
 export interface MapLook {
   sun: { color: string; intensity: number; elevation: number; azimuth: number; shadowStrength: number };
   sky: { zenith: string; horizon: string; ground: string; clouds: number; cloud: string; glow: string };
+  // A clear night behind broken cloud (src/sky.ts): the light the moon lays along the edges of the
+  // cloud round it, and how many stars show in the gaps, 0 to 1. The moon stands where `sun` does.
+  moonlit?: { rim: string; stars: number };
   fog: { start: number; end: number };
   grade: { brightness: number; contrast: number; saturation: number; tint: string };
   vignette: number;

@@ -162,7 +162,6 @@ export interface HudHost {
       | "rally"
       | "prone",
   ) => boolean;
-  readonly hitUntil: number;
   readonly hudTargets: {
     combat: () => HTMLDivElement;
     notices: () => HTMLDivElement;
@@ -674,8 +673,6 @@ export function hud(host: HudHost, now: number) {
     staged.ammo = `<small>FLAMETHROWER · ${flameRules.range}m</small><strong>${(p.ammo / 30).toFixed(1)}<em>s FUEL</em></strong><small>${p.ammo > 0 ? "HOLD TO FIRE" : "OUT OF FUEL"} · ${keyLabel(host.settings.bindings.sidearm)} PISTOL</small>`;
   host.el("suppression").style.opacity = p.hp > 0 ? String(Math.max(p.suppression * 0.22, (crewed?.splash ?? 0) * 0.55)) : "0";
   const plate = host.tankHit && host.game.tick < host.tankHit.until ? host.tankHit : undefined;
-  host.el("hit").style.opacity = now < host.hitUntil || (plate && plate.kind !== "ricochet") ? "1" : "0";
-  host.el("hit").classList.toggle("armour", !!plate && plate.kind !== "ricochet" && now >= host.hitUntil);
   const plateLabel = host.el("tank-hit");
   setText(plateLabel, plate?.text ?? "");
   plateLabel.className = plate ? plate.kind : "";

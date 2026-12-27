@@ -62,11 +62,13 @@ function architectureTexel(kind: ArchitecturalTexture, x: number, y: number, u: 
     const chip = smooth(0.6, 0.85, lookNoise(u * 40, v * 40, 40)) * 0.05,
       mortar = smooth(0.075 + chip, 0.03 + chip, b.edge),
       fire = 0.9 + cellHash(b.unit, b.row + 7) * 0.2 + (grain - 0.5) * 0.16 + (fine - 0.5) * 0.06,
-      // White salts bloom out of damp brickwork; soot settles in patches.
+      // White salts bloom out of damp brickwork; soot settles in patches. Both
+      // are faint: a strong stain shows the 1.6 m tile, and the broad ones are in
+      // the walls' vertex colours (wallWeather, src/broken-masonry.ts).
       salts = smooth(0.64, 0.84, lookNoise(u * 5, v * 5, 5)) * (0.6 + grain * 0.4),
-      soot = smooth(0.62, 0.9, lookNoise(u * 3 + 7, v * 3, 3)) * 0.28;
+      soot = smooth(0.62, 0.9, lookNoise(u * 3 + 7, v * 3, 3)) * 0.07;
     let rgb = mix3(clay.map((c) => c * 0.72 * fire) as RGB, [0.62, 0.6, 0.55], mortar * 0.9);
-    rgb = mix3(rgb, [0.85, 0.84, 0.8], salts * 0.45);
+    rgb = mix3(rgb, [0.85, 0.84, 0.8], salts * 0.2);
     rgb = rgb.map((c) => c * (1 - soot)) as RGB;
     let h = 0.6 - mortar * 0.5 + (grain - 0.5) * 0.1 + fine * 0.04;
     let shine = 10 + salts * 6;

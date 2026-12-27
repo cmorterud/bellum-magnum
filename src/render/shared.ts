@@ -407,6 +407,7 @@ export const forestSway: Partial<Record<ForestShape | FoliageShape, SwayKind>> =
   poplar: "crown",
   pine: "crown",
   bush: "scrub",
+  scrub: "scrub",
   fern: "scrub",
   grass: "grass",
 };

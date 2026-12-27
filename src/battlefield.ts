@@ -1,4 +1,5 @@
 import { momentHeard } from "./moment-view";
+import { ownHit } from "./hit-beat";
 import { strafePlane, strafeTicks } from "./strafe-path";
 import { BatteryPlan, batteryGuns, type BatteryShot } from "./artillery-battery";
 import { distantFlashes } from "./backdrop";
@@ -474,11 +475,10 @@ export class BattlefieldFeedback {
       this.nextCrack = g.tick + 4;
       this.stats.cracks++;
     }
-    // Rounds striking near the listener: earth, timber, stone, steel, water.
-    // A few a step at most; some off stone or steel go howling away.
+    // Rounds striking near the listener, a few a step at most; some off stone or steel go howling away.
     if (e.type === "impact") {
       const d = Math.hypot(p.x - e.at.x, p.y - e.at.y, p.z - e.at.z);
-      if (d < impactRules.range && (e.target !== g.localPlayerId || e.actor === g.localPlayerId)) {
+      if (d < impactRules.range && e.target !== g.localPlayerId && !ownHit(e, g.localPlayerId, g.players)) {
         if (this.impactTick !== g.tick) {
           this.impactTick = g.tick;
           this.impacts = 0;
