@@ -1,4 +1,4 @@
-import { nightField } from "./night";
+import { type Lamp, nightField } from "./night";
 import type { RenderScene } from "./render/scene";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { installSkipUnseenLight } from "./engine/render/skip-unseen-light";
@@ -1103,9 +1103,9 @@ export class Renderer {
     return sumpWater(this);
   }
   // Parados sandbags, props, dugouts, signs and sump water along the lines.
-  // What burns after dark: a light at every lamp the darkness rule knows about
-  // (src/night.ts), a shaded lamp on each flagpole, and tape through the wire lanes.
+  // What burns after dark: a light and its glow at every lamp (src/night.ts), one on each flagpole, and tape through the wire.
   nightVision?: pc.Entity;
+  lampHaze?: ReturnType<typeof billboards> & { lamps: Lamp[] };
   flareRigs: { light: pc.Entity; core: pc.Entity; halo: pc.Entity }[] = [];
   // The flash of the last few bursts, and the embers they leave in their craters.
   burstLights: { light: pc.Entity; bornAt: number; radius: number }[] = [];
@@ -1121,8 +1121,8 @@ export class Renderer {
     return buildTrenchDressing(this);
   }
   // A dynamic mesh of camera-facing quads sharing one smoke material.
-  billboards(name: string, parent: pc.Entity, capacity: number, hex: string, opacity: number) {
-    return billboards(this, name, parent, capacity, hex, opacity);
+  billboards(name: string, parent: pc.Entity, capacity: number, hex: string, opacity: number, made?: pc.StandardMaterial) {
+    return billboards(this, name, parent, capacity, hex, opacity, made);
   }
   beginBillboards(batch: { buffer: BillboardBuffer }) {
     return beginBillboards(this, batch);

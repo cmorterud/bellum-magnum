@@ -30,7 +30,7 @@ export type BackdropBox = {
   // crown or a turret dome; "spire" a four-sided point for a pine; "ruin" a
   // wall whose top is broken into a jagged line along its width; "gable" a
   // pitched roof, its ridge along the width; "cone" a round heap of spoil.
-  shape?: "box" | "crown" | "spire" | "ruin" | "gable" | "cone";
+  shape?: "box" | "crown" | "spire" | "ruin" | "gable" | "cone" | "bag";
   // Consecutive boxes with the same number are parts of one loose prop, which
   // settles on shelled ground as one piece (src/prop-settle.ts).
   prop?: number;
@@ -746,6 +746,41 @@ export function ruinTriangles(seed: number) {
   });
 }
 
+// A filled sandbag, one unit each way: a pillow lying on its flat side, its
+// ends drawn in. [across, up, along, and the normal], long side along z.
+const bagShape = (() => {
+  const vertices: number[][] = [],
+    indices: number[] = [],
+    around = 6,
+    stations: [number, number][] = [
+      [-0.5, 0.55],
+      [-0.27, 1],
+      [0.27, 1],
+      [0.5, 0.55],
+    ];
+  stations.forEach(([along, girth], s) => {
+    for (let i = 0; i < around; i++) {
+      const a = ((i + 0.5) / around) * Math.PI * 2,
+        c = Math.cos(a),
+        n = Math.sin(a),
+        // Squarish in section, so courses lie on each other.
+        square = 1 / (Math.abs(c) ** 3 + Math.abs(n) ** 3) ** (1 / 3);
+      vertices.push([c * square * 0.5 * girth, 0.5 + n * square * 0.5 * girth, along, c, n, [-1.1, -0.35, 0.35, 1.1][s]]);
+    }
+    if (s) {
+      for (let i = 0; i < around; i++) {
+        const a = (s - 1) * around + i,
+          b = (s - 1) * around + ((i + 1) % around);
+        indices.push(a, b, a + around, b, b + around, a + around);
+      }
+    }
+  });
+  for (let i = 1; i < around - 1; i++) {
+    const last = (stations.length - 1) * around;
+    indices.push(0, i + 1, i, last, last + i, last + i + 1);
+  }
+  return { vertices, indices };
+})();
 export function backdropBoxMesh(boxes: BackdropBox[]): BackdropMesh {
   const positions: number[] = [],
     normals: number[] = [],
@@ -796,6 +831,22 @@ export function backdropBoxMesh(boxes: BackdropBox[]): BackdropMesh {
       return [lx * cy + lz * sy, ly, -lx * sy + lz * cy];
     };
     const tint = linear(b.color);
+    if (b.shape === "bag") {
+      const first = positions.length / 3,
+        long = b.d >= b.w;
+      for (const [across, up, along, nx, ny, nz] of bagShape.vertices) {
+        const p = transform(long ? [across * b.w, up * b.h, along * b.d] : [along * b.w, up * b.h, -across * b.d]),
+          n = transform(long ? [nx / b.w, ny / b.h, nz / b.d] : [nz / b.w, ny / b.h, -nx / b.d]),
+          length = Math.hypot(...n) || 1;
+        positions.push(b.x + p[0], b.y + p[1], b.z + p[2]);
+        normals.push(n[0] / length, n[1] / length, n[2] / length);
+        // Dark where it beds on the course below, and at the tied neck.
+        const shade = 0.62 + 0.42 * Math.min(1, up * 1.5) - (Math.abs(along) > 0.45 ? 0.12 : 0);
+        colors.push(...tint.map((c) => c * shade), 1);
+      }
+      for (const i of bagShape.indices) indices.push(first + i);
+      continue;
+    }
     if (b.shape && b.shape !== "box") {
       for (const triangle of b.shape === "ruin" ? ruinTriangles(Math.round(b.x * 7 + b.z * 13)) : solids[b.shape]) {
         const first = positions.length / 3;
