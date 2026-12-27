@@ -8,6 +8,7 @@
 // hash: it never reads or advances the simulation's random stream, never adds
 // a collider, and only reads ground queries the renderer already makes. The
 // seeded battle hash is unchanged by construction.
+import { streamDistance } from "./streams";
 import {
   baseGroundHeight,
   coastDistance,
@@ -259,6 +260,7 @@ export class ScatterField {
         if (kind.clump) w *= 1 - kind.clump + kind.clump * 2 * flat((lookNoise(x * 0.33 + k * 17, z * 0.33 - k * 9) - 0.25) / 0.6);
         if (scatterHash(ix, iz, k, c * 7 + 2) >= w) continue;
         if (map.coast && coastDistance(x, z, map) < 1.5) continue;
+        if (map.streams && kind.rooted && streamDistance(x, z, map) < 1.7) continue;
         if (near.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.15 && Math.abs(z - b.z) < b.d / 2 + 0.15)) continue;
         // The field is sampled every two metres; a road's edge is sharper.
         if (kind.rooted && villageRoad(map, x, z) > 0.25) continue;

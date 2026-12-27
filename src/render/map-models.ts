@@ -18,7 +18,7 @@ type FlightKit = typeof import("../flight/kit");
 let flight: FlightKit | undefined;
 
 export async function loadMapModels(map: MapDefinition) {
-  const wanted = !!map.motorcycles || !!map.slides;
+  const wanted = !!map.motorcycles || !!map.slides || !!map.streams;
   await Promise.all([
     loadYardKit(map),
     wanted && import("./ride-kit").then((kit) => (rides = kit)),
