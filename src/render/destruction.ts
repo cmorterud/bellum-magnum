@@ -38,6 +38,7 @@ import { gallipoliDressed, hollyOakTints } from "../gallipoli-dressing";
 import { duckboardTracks, pillboxScars, worldTrackBoxes, ypresDressed } from "../ypres-dressing";
 import { boardOffsets, intactBoard } from "../duckboards";
 import * as pc from "playcanvas";
+import { outcropMesh } from "../loose-stone";
 import type { Destructible, DestructionChange } from "../destruction";
 import { CraterMarkIndex, craterMarkRules, craterSoil, freshScorch } from "../crater-marks";
 import { TerrainGeometryCache, type TerrainGeometry } from "../terrain-geometry";
@@ -846,7 +847,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         key = `${b.kind}-${object.id}-${object.stage}-${b.w}-${h}-${b.d}`;
       const sheets =
         b.kind === "rubble"
-          ? [rockMesh(b, h, outcrop ? "#a9a597" : "#a2967f", !outcrop)]
+          ? [outcrop ? outcropMesh(b.w, h, b.d, b.id ?? "") : rockMesh(b, h, "#a2967f", true)]
           : wallMeshes(b, h, wallLook(self.map, b, object.stage));
       for (const sheet of sheets)
         solidMesh(self, key + "-" + sheet.surface, sheet, architectureMaterial(self, sheet.surface), b, base, root);

@@ -1,4 +1,4 @@
-import { tuft, flowers, stones, splinters, brass, fragments } from "../../scatter-kinds";
+import { tuft, flowers, stones, splinters, brass, fragments, ferns, cushions, rocks } from "../../scatter-kinds";
 import type { MapScene } from "../map-scene";
 
 export const sawmillScene: MapScene = {
@@ -21,8 +21,12 @@ export const sawmillScene: MapScene = {
   wind: { strength: 0.45, gust: 0.38, toward: 90 },
   // The Vosges valley: thick summer turf, granite stones, sawdust and chips by the mill.
   scatter: [
-    tuft("#5d7a3a", "#9f9c58", 3.4, [0.85, 1.5], 0.35),
-    flowers("#d9d3c0", "#8a62a8", 0.6),
+    tuft("#5d7a3a", "#9f9c58", 4.4, [0.85, 1.6], 0.35),
+    flowers("#e6dfca", "#8a62a8", 1.1),
+    // Bilberry on the slopes, bracken under the pines, and granite working up through both.
+    { ...cushions("#7f9450", "#a39a58", 0.22), size: [0.4, 0.95] },
+    ferns("#5c7a3a", "#94874a", 0.6),
+    rocks("#a29d92", "#7b776d", 0.035),
     stones("#a29d92", "#7b776d"),
     splinters("#a08155", 0.05),
     brass(0.03),

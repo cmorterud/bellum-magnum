@@ -1103,8 +1103,7 @@ export class Renderer {
     return sumpWater(this);
   }
   // Parados sandbags, props, dugouts, signs and sump water along the lines.
-  // What burns after dark: a light at every lamp the darkness rule knows about
-  // (src/night.ts), a shaded lamp on each flagpole, and tape through the wire lanes.
+  // What burns after dark: a light and its glow at every lamp (src/night.ts), one on each flagpole, and tape through the wire.
   nightVision?: pc.Entity;
   lampHaze?: ReturnType<typeof billboards> & { lamps: Lamp[] };
   flareRigs: { light: pc.Entity; core: pc.Entity; halo: pc.Entity }[] = [];

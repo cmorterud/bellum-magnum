@@ -3,7 +3,7 @@
 import * as pc from "playcanvas";
 import { railheadBackdrop, railheadSmokeColumns } from "../railhead-backdrop";
 import { railheadTrains } from "../railhead-trains";
-import { railheadDrawsBox, railheadYard } from "../railhead-yard";
+import { ballastBeds, ballastPixels, railheadDrawsBox, railheadYard } from "../railhead-yard";
 import type { Renderer } from "../rendering";
 import { campSmokeRules, type CampMesh } from "../training-camp";
 import type { YardKit } from "./yard-kits";
@@ -25,6 +25,18 @@ function build(self: Renderer) {
   root.addComponent("render", {
     meshInstances: [new pc.MeshInstance(upload(railheadYard(self.map)), self.paintedMaterial(), root)],
     castShadows: true,
+    receiveShadows: true,
+  });
+  const stone = new pc.StandardMaterial();
+  stone.diffuseMap = self.texture("railway ballast", 512, 512, () => ballastPixels());
+  stone.diffuseMap.srgb = true;
+  stone.gloss = 0.12;
+  stone.update();
+  self.materials.set("railway ballast", stone);
+  const bed = self.joint("railway ballast", self.mapRoot);
+  bed.addComponent("render", {
+    meshInstances: [new pc.MeshInstance(self.modelMesh("railhead:ballast", ballastBeds), stone, bed)],
+    castShadows: false,
     receiveShadows: true,
   });
   const beyond = self.joint("railhead backdrop", self.mapRoot);
