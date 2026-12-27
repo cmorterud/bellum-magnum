@@ -83,7 +83,8 @@ const landmarks: Landmark[] = [
   },
   {
     // The Poudrière: the concrete front of an earth-covered powder magazine,
-    // its door blown in, the mound of earth over the vault behind it.
+    // its door blown in, the mound of earth over the vault behind it. It can
+    // be blown up (src/moments.ts).
     site: "I",
     spots: [
       [0, 9],
@@ -91,9 +92,9 @@ const landmarks: Landmark[] = [
       [9, 0],
     ],
     pieces: [
-      ["magazine-front-w", -2.4, 0, 3, 0.9, 2.2, "concrete"],
-      ["magazine-front-e", 2.4, 0, 3, 0.9, 2.2, "concrete"],
-      ["magazine-earth", 0, 2.6, 8, 3.4, 1.6, "rubble"],
+      ["magazine-front-w", -2.7, 0, 3.6, 0.9, 3, "concrete"],
+      ["magazine-front-e", 2.7, 0, 3.6, 0.9, 3, "concrete"],
+      ["magazine-earth", 0, 3.4, 9.4, 5.2, 2.6, "rubble"],
     ],
   },
   {

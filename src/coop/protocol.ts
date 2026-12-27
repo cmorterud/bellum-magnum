@@ -135,6 +135,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // lesser jobs, and the pieces of her that a client and the room must both have.
 // 113: Eye in the Sky rebuilt (src/missions/eye/): MissionState.eye and .fog, Plane.nod and .lean for its aeroplane, the
 // enemy's tank and the patrol car on the Spring Offensive's mission field, and "eye" and "marked" events.
+// 115: one great moment on each big map (src/moments.ts): Snapshot.moment and "moment" events, the ground it opens
+// by a patch's name, Ypres's mine fired by hand, and new boxes at Mons, Verdun and Gallipoli.
 // 116: a mark names who pointed, and can be a tank, a flag or a fallen friend (SpotMark, src/spotting.ts).
 export const coopProtocol = 116;
 // The clock's ticks a second: every time on the wire counts these.
@@ -387,6 +389,7 @@ export type Snapshot = Pick<
   | "flares"
   | "strafes"
   | "mine"
+  | "moment"
   | "sections"
   | "fires"
   | "offensive"

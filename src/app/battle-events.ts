@@ -230,6 +230,17 @@ export function handle(e: Event) {
     const heard = mineHeard(e.at, listener);
     audio?.mineBlast(heard.delay, heard.level);
   }
+  // The battlefield's great moment (src/moments.ts); its noise from near is src/battlefield.ts.
+  if (e.type === "moment") {
+    const heard = mineHeard(e.at, listener);
+    if (e.phase === "lit") audio?.fieldTelephone("ready", 0.05);
+    if (e.phase === "cut") {
+      setCallout(e.team === game.localPlayer.team ? "THE FUSE IS OUT" : "THE ENEMY PUT OUT THE FUSE");
+      setCalloutUntil(performance.now() + 3000);
+    }
+    if (e.phase === "groan") audio?.mineTremble(2.5, 0.5 * heard.level);
+    if (e.phase === "bang") audio?.mineBlast(heard.delay, heard.level * (game.map.moment?.fall.kind === "bridge" ? 1 : 0.55));
+  }
   const whistled = musterNotice(e, listener) ?? whistleNotice(game, e, listener);
   if (whistled) {
     setCallout(whistled);

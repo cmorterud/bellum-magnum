@@ -1,3 +1,5 @@
+import { mineMoment } from "./mine-moment";
+import type { MomentPlan } from "./moment-plan";
 import { buildFarmFront, farmDrainage } from "./farm-front";
 import { feldbahnWagons } from "./german-line";
 import { buildLandmarks } from "./landmarks";
@@ -678,8 +680,9 @@ const ypres = onceWork(function* () {
   ];
   // Each side starts holding its own three.
   trenchMap.homesHeld = true;
-  // Dug under the Hanebeek culvert: the middle flag becomes the crater.
-  trenchMap.mine = { x: 8.5, z: -4, seconds: 180 };
+  // Dug under the Hanebeek culvert: the middle flag becomes the crater. Each side
+  // has an exploder in its own front trench, and may fire it (src/moments.ts).
+  Object.assign(trenchMap, ypresMine(trenchMap, { x: 8.5, z: -4 }, "either"));
   // The field's stumps and old wire were laid round the front-trench flags:
   // clear them from the new flags' rings.
   const ringClear = (b: { id?: string; x: number; z: number }) =>
@@ -688,6 +691,21 @@ const ypres = onceWork(function* () {
   trenchMap.wireBelts = trenchMap.wireBelts?.filter(ringClear);
   return { trenchMap, frontFlags, flagAt };
 });
+const ypresMine = (map: MapDefinition, at: { x: number; z: number }, by: MomentPlan["by"]) =>
+  mineMoment(map, at, {
+    id: "ypres-mine",
+    by,
+    charge: { x: -45, z: -3 },
+    redCharge: { x: 45, z: -3 },
+    opens: 60,
+    words: {
+      name: "THE MINE",
+      light: "FIRE THE MINE",
+      under: "ON THE MINE",
+      done: "THE MINE IS UP",
+      weapon: "Mine",
+    },
+  });
 // Built on first use (src/lazy-map.ts).
 export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, function* () {
   return (yield* ypres()).trenchMap;
@@ -717,7 +735,8 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
     homesHeld: false,
     // Short of the German wire, between the lanes to Potsdam and Vampir: its lip
     // is cover for the next wave as much as for whoever gets to it first.
-    mine: { x: 20, z: 1, seconds: 120 },
+    // The British dug it, and only they can fire it.
+    ...ypresMine(trenchMap, { x: 20, z: 1 }, "attacker"),
     // A machine gun behind the embrasure of every pillbox still in German hands.
     nests: trenchMap.pillboxes!.map((b) => pillboxNest(b, b.id, b.facing, "red")),
     sectors: [...frontFlags.filter((s) => s.home === "red"), flagAt("E", "E", "red"), flagAt("F", "F", "red"), flagAt("G", "G", "red")],

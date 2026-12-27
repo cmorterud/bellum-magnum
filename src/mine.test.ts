@@ -22,10 +22,13 @@ const run = (g: Game, ticks: number, each: (events: Event[]) => void = () => {})
 };
 
 describe("the Ypres mine", () => {
-  it("lies under Ypres by day and night, two or three minutes into the fight", () => {
-    for (const map of [trenchMap, nightRaidMap]) expect(battle(map, 2).mine?.at).toBe(180 * 30);
-    const attack = battle(ypresMap, 2);
-    expect(attack.mine?.at).toBe(attack.offensive!.zeroHour!.at + 120 * 30);
+  it("lies under Ypres by day and night until somebody fires it", () => {
+    for (const map of [trenchMap, nightRaidMap, ypresMap]) {
+      const g = battle(map, 2);
+      expect(g.mine!.at).toBeGreaterThan(g.duration * 100);
+      expect(mineLine(g)).toBeUndefined();
+      expect(mineMarked(g)).toBe(false);
+    }
   });
 
   it("warns, blows, and opens the same walkable crater on the server and on a page", () => {
@@ -139,7 +142,7 @@ describe("the Ypres mine", () => {
     expect(at(mineRules.warning)).toContain("20 SECONDS");
     expect(mineMarked(g)).toBe(true);
     expect(at(400)).toBeUndefined();
-    expect(at(150)).toBe("MINE · 5");
+    expect(at(150)).toBe("THE MINE · 5");
     expect(mineTremble(g)).toBeGreaterThan(0);
     Object.assign(p, { x: m.x, z: m.z });
     expect(at(400)).toContain("GET CLEAR");
