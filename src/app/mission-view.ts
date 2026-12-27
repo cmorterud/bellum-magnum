@@ -212,6 +212,7 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
     const said = g.mission?.goals.find((q) => q.id === e.goal)?.said;
     return said ? { text: said, good: true } : undefined;
   }
+  if (e.phase === "beat") return g.mission && missionScript(g.mission.id).beats?.list.find((b) => b.id === e.beat)?.says;
   if (e.phase === "air") {
     const n = e.count ?? 0,
       crew = crewOf(g.mission, g.localPlayerId);

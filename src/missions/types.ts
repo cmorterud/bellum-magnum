@@ -240,8 +240,48 @@ export interface MissionState {
   air?: AirState;
   /** The lines of horse, and the players' own. */
   ride?: RidersState;
+  /** What this go at it draws its differences from (src/missions/variety.ts). */
+  seed: number;
+  /** How hard it has been for them, and what comes next (src/missions/pacing.ts); stays with the simulation. */
+  pace: Pace;
   /** What the enemy's men are doing; stays with the simulation. */
   roles: Record<number, CrewRole>;
+}
+export interface Pace {
+  /** The pressure builds, is at its height, or eases off; or all goes quiet before a beat. */
+  mood: "build" | "peak" | "rest" | "hush";
+  since: number;
+  /** How hard they have been pressed lately, 0 to 1. */
+  heat: number;
+  /** When the next beat may come; those that have come; and the one under way. */
+  next: number;
+  told: string[];
+  beat?: { id: string; at: number };
+  /** What each player had left at the last tick. */
+  hp: Record<number, number>;
+}
+/** Something that may happen in a run, at a time the director picks. */
+export interface MissionBeat {
+  id: string;
+  /** The stages it may come in; any, where unset. It ends with them. */
+  during?: string[];
+  /** The share of runs that have it at all; every one, where unset. */
+  chance?: number;
+  seconds: number;
+  /** The line across the screen as it begins, and whether it is good news. */
+  says?: { text: string; good: boolean };
+  /** Whether it could happen now. */
+  can?(g: Game, m: MissionState): boolean;
+  begin(g: Game, m: MissionState): void;
+  /** Once a tick while it lasts, and how many seconds it has. */
+  tick?(g: Game, m: MissionState, seconds: number): void;
+}
+export interface MissionBeats {
+  list: MissionBeat[];
+  /** Seconds before the first may come, from the mission's beginning; between one and the next; and the most in one run. */
+  first?: number;
+  apart?: [least: number, most: number];
+  most?: number;
 }
 /** A sentry who doesn't know anyone is there (src/missions/watch.ts). */
 export interface Sentry {
@@ -267,7 +307,7 @@ export interface Sentry {
 export type CrewRole =
   | { kind: "post"; at: Post; gun?: number; low?: number; runs?: true }
   | { kind: "storm"; goal: V3 }
-  | { kind: "run"; goal: V3 }
+  | { kind: "run"; goal: V3; since?: number }
   | { kind: "hunt" }
   // Making for the way off her, with no fight left in him.
   | { kind: "flee" }
@@ -281,6 +321,7 @@ export type MissionEvent =
   | { type: "mission"; phase: "goal"; goal: string; label: string; actor: number }
   | { type: "mission"; phase: "caught" | "lost"; goal: string; label: string }
   | { type: "mission"; phase: "stage"; stage: string }
+  | { type: "mission"; phase: "beat"; beat: string }
   | { type: "mission"; phase: "scout" | "downedScout" }
   | {
       type: "mission";
@@ -344,6 +385,8 @@ export interface MissionScript {
   field?(map: MapDefinition): MapDefinition;
   /** Where a goal's mark stands for this man, where that is not at the goal: the next step of his way there. */
   mark?(m: MissionState, goal: MissionGoal, p: Soldier): V3 | undefined;
+  /** What may happen in a run beside the jobs (src/missions/pacing.ts). */
+  beats?: MissionBeats;
   begin(g: Game, m: MissionState): void;
   /** Once a tick, after everyone has moved. */
   tick(g: Game, m: MissionState): void;

@@ -319,11 +319,14 @@ Choose **Zeppelin** in the start menu or open `?map=zeppelin`. Eight a side figh
 
 ## Co-op missions
 
-A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one player alone or a squad of up to four. The rules are in `src/missions/`; each mission is one script beside `director.ts`, which runs what they share. The website shows them all at `/missions/` (`src/site/missions-page.ts`): a mission appears there, on the co-op page and on the home page once its battlefield lists it in `src/site/catalogue.ts`, and needs a 960 × 540 picture at `public/previews/mission-<id>.jpg`, which `src/site/catalogue.test.ts` checks for.
+A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one player alone or a squad of up to four. `npm run missions -- charge --seeds 16` plays one with scripted players and counts the wins by level and party. The rules are in `src/missions/`; each mission is one script beside `director.ts`, which runs what they share. The website shows them all at `/missions/` (`src/site/missions-page.ts`): a mission appears there, on the co-op page and on the home page once its battlefield lists it in `src/site/catalogue.ts`, and needs a 960 × 540 picture at `public/previews/mission-<id>.jpg`, which `src/site/catalogue.test.ts` checks for.
 
 - Only the players fight on their side, and nobody is replaced. A badly wounded player goes down and waits for a friend's bandage. With nobody left standing, the last man can hold Interact for three seconds to drag himself up: three times in a mission on Recruit, two on Regular, one on Veteran. After that the mission is lost and starts again.
 - A player who bleeds out is back beside a friend once the next job is done. Out of trouble for five seconds, everyone gets their breath back.
 - Enemies do 30, 40 or 42 percent of their usual damage to players by level, and never lie wounded.
+- **No two goes are the same.** What differs is drawn from the run's seed (`src/missions/variety.ts`), so a run is the same on every machine but the next one is not.
+- **More friends, more enemies.** `forParty` in `src/missions/crew.ts` raises a number for each player beside the first.
+- **Pressure and quiet** (`src/missions/pacing.ts`). Wounds, men down and kills close by fill a measure. When it is full, nobody new comes for 9 to 32 seconds by level. A mission can also list beats, things that may happen in a run: the director picks when, keeps the field quiet for six seconds before each, and lets the party rest after it.
 - Beating a level earns its star. Stars and best times stay in this browser (`bellum-magnum.missions`).
 
 ### Burn the Airship
@@ -401,6 +404,8 @@ A hundred riders of the Australian Light Horse against the trenches in front of 
 Up to the first trench the charge runs on rails: every horse keeps its line and pace, and a player can only drift a few metres aside, press on or hang back a little, look about, use the sabre and time the jump. Past the trench the horse is his to ride.
 
 The horse turns to where the rider looks. Forward and back change the pace, sprint spurs him on until he is out of breath, jump jumps, the mouse button cuts with the sabre, crouching lies low on his neck, and Interact gets on and off. A horse takes most of what is fired at his rider; when he falls the rider is thrown clear, and another horse comes up. Levels change how hard the guns hit and how long the fuses burn. The Light Horse in fact charged with bayonets in their hands; the sabres are a liberty.
+
+Which guns are manned and the order the wells blow in change with every ride. Behind the trench up to three things may happen (`src/missions/charge-beats.ts`): the enemy's reserve comes out of one of three places in the town, his field guns find the riders, or a troop of ours comes up on foot. The well that blows next is marked FIRST. Men still at the guns 75 seconds after the trench is crossed come out for the players.
 
 The place is data in `src/cavalry/setting.ts` (lines, trenches, wells, shelling, words), apart from the rules: `src/cavalry/horse.ts` moves a horse, `course.ts` works out from the clock where every other rider is, so the server only sends who fell and when, and `src/missions/charge.ts` is the script. `src/cavalry/view.ts` draws it all, fetched only with this mission. Another charge needs a setting and a field of its own.
 
