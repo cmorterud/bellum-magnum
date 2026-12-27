@@ -69,9 +69,9 @@ export const bundleBudgets = {
    * Up from 303 for the charge's guns and gunners, its camp and roadside, and a finer town at Beersheba, 6 KB,
    * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB.
    * Up from 310 for what may happen in a mission from one go to the next (src/missions/charge-beats.ts), with room
-   * for the other four missions to get theirs. Up from 345, which main itself had passed by 0.7 KB once Eye in the
-   * Sky's rebuild and the streets of Mons were both in, with room for the last stand and the rest of the missions' work. */
-  laterKb: 365,
+   * for the other four missions to get theirs. Up from 345, which main passed with the places up close and Eye in the Sky
+   * together, for those, the Dawn Patrol's second crew (5 KB) and the mission and map work still to merge by 2026-12-29. */
+  laterKb: 370,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */
