@@ -55,7 +55,7 @@ Run the failing tests again while you fix them, not the whole suite; CI runs it 
 ## Pull requests
 
 - One change to a PR, from a branch off the latest `main`. Merge `main` in only when there is a conflict.
-- PRs run every map's checks fast. Add the `render-maps` label when how a map looks matters.
-- A merge to `main` deploys to players. If the deploy fails, fix it before other work: nothing else ships until it passes.
+- PR checks stay short: build, tests, speed and one battle in Chrome. The other browsers, co-op rounds and map checks run only before a deploy, so run what the table above names yourself. Add the `render-maps` label when how a map looks matters.
+- Merging deploys nothing. **Production deploy** ships main every three hours (nightly from 2026-12-29) or by hand, and keeps every strict check. If it fails, fix it before other work: nothing ships until it passes.
 - Never skip a test or loosen a limit to get a PR through without saying why in the PR.
 - In a container, Chrome needs `CHROME_PATH` pointing at a wrapper that adds `--no-sandbox`. Headless software rendering tests behaviour, never frame rate.
