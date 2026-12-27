@@ -10,7 +10,7 @@ import { idle } from "./command";
 import { bodyBlocked, groundHeight, mantleLanding, supportHeight } from "./map";
 import type { Vec } from "./engine/vec";
 import { flagContains } from "./domination";
-import { footSurface } from "./battlefield";
+import { footSurface } from "./foot-surface";
 import { terrainPatchKeys } from "./terrain-geometry";
 import { kitFor } from "./loadouts";
 

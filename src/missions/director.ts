@@ -7,7 +7,7 @@ import { canStandAgain, enemies, goalInReach, isPlayer, never, off, onDifficulty
 import { finish } from "./flow";
 import { newPace, stepPace } from "./pacing";
 import { missionScript } from "./scripts";
-import type { MissionState } from "./types";
+import type { MissionResume, MissionState } from "./types";
 
 export const missionRules = {
   // How often a man with nobody left standing to help him gets himself up again, and how long it takes him.
@@ -16,7 +16,7 @@ export const missionRules = {
   riseHp: 45,
 };
 
-export function createMission(map: MapDefinition, attempt?: number, seed = 12345): MissionState | undefined {
+export function createMission(map: MapDefinition, attempt?: number, seed = 12345, from?: MissionResume): MissionState | undefined {
   const plan = map.mission;
   if (!plan) return undefined;
   return {
@@ -30,7 +30,9 @@ export function createMission(map: MapDefinition, attempt?: number, seed = 12345
     rising: {},
     out: {},
     tally: {},
-    seed,
+    // The same guards at the same posts as when they failed.
+    seed: from?.seed ?? seed,
+    ...(from ? { step: from.step, before: { spent: from.spent, goes: from.goes } } : {}),
     pace: newPace(),
     roles: {},
     ...(attempt ? { attempt } : {}),
@@ -47,7 +49,9 @@ export function beginMission(g: Game) {
     if (isPlayer(g, p)) placeAt(g, p, startOf(g, p));
     else sendAway(p);
   m.winds = onDifficulty(g, missionRules.winds);
-  missionScript(m.id).begin(g, m);
+  const script = missionScript(m.id);
+  script.begin(g, m);
+  if (m.before) script.steps?.find((s) => s.id === m.step)?.set(g, m);
 }
 const startOf = (g: Game, p: Soldier) => g.map.mission!.start[p.teamIndex % g.map.mission!.start.length];
 

@@ -130,8 +130,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 109: scenes as a line falls (src/phase-scenes.ts): OffensiveState.scene, nobody hurt while one
 // plays, and "landmark" changes that lay new cover (DestructionChange.shapes).
 // 110: a horse climbs out of a trench he is ridden along (wayOut, src/cavalry/horse.ts), and the riders who come through stay (src/cavalry/course.ts).
-// 114: the quiet after a flag falls (src/lull.ts): OffensiveState.lull, wounds dressed below 90 while it lasts, and 3 s unhurt after coming back.
-export const coopProtocol = 114;
+// 111: a man wedged against a solid may step away from it (moveAcrossSupports, src/map.ts), and Lights Out's guards see less.
+// 118: the quiet after a flag falls (src/lull.ts): OffensiveState.lull, wounds dressed below 90 while it lasts, and 3 s unhurt after coming back.
+export const coopProtocol = 118;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -220,7 +221,11 @@ export function coopSetup(
 ): CoopSetup {
   // Always together and on one side, whatever was asked for: the side that
   // holds in Hold the Line, and the side the map calls blue in a mission.
-  mode = mapTraits({ id: map }).missionOnly ? "mission" : readCoopMode(mode);
+  // A battlefield that plays only one mode says so itself, as its page does
+  // (src/app/page-map.ts): asked for its own mode at Sawmill Valley, the room
+  // said "map" and the page "ctf", and the page reloaded to follow it for ever.
+  const { missionOnly, ctfOnly } = mapTraits({ id: map });
+  mode = missionOnly ? "mission" : ctfOnly ? "ctf" : readCoopMode(mode);
   const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : undefined;
   return {
     map,

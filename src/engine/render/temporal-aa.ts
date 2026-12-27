@@ -135,8 +135,16 @@ void main() {
   vec3 mean = m1 / 9.0;
   vec3 sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
 
-  bool viewModel = linearDepth < ${f(t.viewModelDepth)};
-  vec2 historyUv = viewModel ? uv0 : reproject(uv0, delinearizeDepth(linearDepth));
+  // An edge belongs to what stands in front: it moves with the nearest thing
+  // about it, or a turn takes half of each edge pixel's history from behind.
+  float nearest = linearDepth;
+  vec2 around = 1.0 / textureSize;
+  nearest = min(nearest, getLinearScreenDepth(uv0 + around));
+  nearest = min(nearest, getLinearScreenDepth(uv0 - around));
+  nearest = min(nearest, getLinearScreenDepth(uv0 + vec2(around.x, -around.y)));
+  nearest = min(nearest, getLinearScreenDepth(uv0 + vec2(-around.x, around.y)));
+  bool viewModel = nearest < ${f(t.viewModelDepth)};
+  vec2 historyUv = viewModel ? uv0 : reproject(uv0, delinearizeDepth(nearest));
   bool outside = historyUv.x < 0.0 || historyUv.x > 1.0 || historyUv.y < 0.0 || historyUv.y > 1.0;
   bool broken = false;
   float edge = bmPrint.x > 0.5 ? bmPrintEdge(uv0, broken) : 0.0;

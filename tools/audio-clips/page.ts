@@ -325,6 +325,162 @@ function before(c: Cue, distance: number): Cue | undefined {
   return { ...c, kind, volume: c.kind === "gasShell" ? 0.32 : c.volume };
 }
 
+// One soldier's battle (tools/battle-ear.ts) through the mixer: every sound
+// (all), only those marked as danger to him, or only the rest. The two stems
+// are taken before the limiter, with every sound still asked for, so what is
+// dropped, cut short or pushed down is just what it is in the full mix.
+type Heard = SoundCue & { t: number; danger: string };
+type Ear = { t: number; x: number; y: number; z: number; yaw: number; pitch: number; muffle: number; enclosed: number; hp: number };
+type Battle = { seconds: number; space: string; weapons: string[]; cues: Heard[]; ears: Ear[] };
+async function hearBattle(battle: Battle, stem: "all" | "raw" | "danger" | "rest") {
+  const context = new OfflineAudioContext(2, Math.round((battle.seconds + 1) * rate), rate);
+  Object.assign(context, { createMediaStreamDestination: () => Object.assign(context.createGain(), { stream: null }) });
+  if (stem !== "all") context.createDynamicsCompressor = () => Object.assign(context.createGain(), noLimiter()) as never;
+  const Real = window.AudioContext;
+  (window as unknown as { AudioContext: unknown }).AudioContext = function () {
+    return context;
+  };
+  const audio = new BattleAudio();
+  window.AudioContext = Real;
+  (audio as unknown as { running: boolean }).running = true;
+  await audio.prepare(battle.space as never, battle.weapons, [1]);
+  // Plain panning only: Chrome fetches its model of the head and ears (HRTF)
+  // with the first panner that asks for it, and an offline render paused at
+  // that moment can lock up for good. A live game never waits for it.
+  const createPanner = context.createPanner.bind(context);
+  context.createPanner = () => {
+    const pan = createPanner();
+    Object.defineProperty(pan, "panningModel", { value: "equalpower", writable: true });
+    return pan;
+  };
+  // A silenced sound is still made and still takes its place; it just reaches nothing.
+  let silent = false;
+  const nowhere = context.createGain();
+  for (const make of ["createBufferSource", "createOscillator"] as const) {
+    const real = context[make].bind(context) as () => AudioScheduledSourceNode;
+    (context as unknown as Record<string, unknown>)[make] = () => {
+      const source = real();
+      if (silent) {
+        source.connect(nowhere);
+        source.connect = ((to: AudioNode) => to) as never;
+      }
+      return source;
+    };
+  }
+  const quantum = 128 / rate,
+    times = new Map<number, (() => void)[]>();
+  const when = (t: number, f: () => void) => {
+    const at = Math.max(quantum, Math.round(t / quantum) * quantum);
+    const list = times.get(at);
+    if (list) list.push(f);
+    else times.set(at, [f]);
+  };
+  for (const e of battle.ears)
+    when(e.t, () => {
+      audio.listener(e, e.yaw, e.pitch);
+      audio.muffle(e.muffle);
+      if (e.enclosed >= 0) audio.surroundings(e.enclosed);
+    });
+  for (const c of battle.cues)
+    when(c.t, () => {
+      silent = stem === "danger" ? !c.danger : stem === "rest" && !!c.danger;
+      audio.play(c);
+      silent = false;
+    });
+  for (const [t, group] of times)
+    context.suspend(t).then(() => {
+      // Whatever goes wrong in one sound, the render goes on, or it would wait for ever.
+      try {
+        for (const f of group) f();
+      } catch (error) {
+        setTimeout(() => {
+          throw error;
+        });
+      }
+      void context.resume();
+    });
+  return { buffer: await context.startRendering(), stats: audio.stats };
+}
+const noLimiter = () => {
+  const dead = () => ({ value: 0 });
+  return { threshold: dead(), knee: dead(), ratio: dead(), attack: dead(), release: dead() };
+};
+// The ear's own weighting, near enough: little below 200 Hz, most from 1.5 kHz up.
+async function weighted(buffer: AudioBuffer) {
+  const c = new OfflineAudioContext(2, buffer.length, rate),
+    source = c.createBufferSource(),
+    high = c.createBiquadFilter(),
+    shelf = c.createBiquadFilter();
+  source.buffer = buffer;
+  high.type = "highpass";
+  high.frequency.value = 200;
+  shelf.type = "highshelf";
+  shelf.frequency.value = 1500;
+  shelf.gain.value = 4;
+  source.connect(high).connect(shelf).connect(c.destination);
+  source.start();
+  return c.startRendering();
+}
+function power(buffer: AudioBuffer, from: number, to: number) {
+  let sum = 0;
+  const a = Math.max(0, Math.round(from * rate)),
+    b = Math.min(buffer.length, Math.round(to * rate));
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch);
+    for (let i = a; i < b; i++) sum += data[i] * data[i];
+  }
+  return sum / Math.max(1, (b - a) * 2);
+}
+const dB = (p: number) => 10 * Math.log10(p + 1e-12);
+// How long after it reaches him each kind of danger is judged over (s).
+const spans: Record<string, number> = { crack: 0.08, steps: 0.14, nearShot: 0.16, shotAtMe: 0.16, shell: 1 };
+async function measureMix(battle: Battle) {
+  const [all, raw, danger, rest] = await Promise.all((["all", "raw", "danger", "rest"] as const).map((s) => hearBattle(battle, s)));
+  const [d, r] = await Promise.all([weighted(danger.buffer), weighted(rest.buffer)]);
+  const own = battle.cues
+    .filter((c) => c.local && ["rifle", "serviceRifle", "machineGun", "pistol", "heavyGun"].includes(c.kind))
+    .map((c) => c.t);
+  const rows: { kind: string; over: number; level: number }[] = [];
+  for (const c of battle.cues) {
+    if (!c.danger) continue;
+    const arrives = c.kind === "incoming" ? Math.max(0, (c.path?.at(-1)?.t ?? 1) - 1) : 0;
+    const instant = c.arrived || c.kind === "crack" || c.danger === "steps" || c.kind === "incoming";
+    const at = c.t + (c.delay ?? 0) + arrives + (instant ? 0 : c.distance / 343),
+      span = spans[c.danger];
+    // His own shot drowns anything; that is as it should be.
+    if (at + span > battle.seconds || own.some((t) => t > at - 0.25 && t < at + span)) continue;
+    const level = dB(power(d, at, at + span));
+    rows.push({ kind: c.danger, over: level - dB(power(r, at, at + span)), level });
+  }
+  const squash: number[] = [];
+  for (let t = 0; t < battle.seconds; t += 0.1) {
+    const before = dB(power(raw.buffer, t, t + 0.1));
+    if (before > -50) squash.push(dB(power(all.buffer, t, t + 0.1)) - before);
+  }
+  return { rows, squash, stats: all.stats, loud: dB(power(all.buffer, 0, battle.seconds)) };
+}
+Object.assign(window, {
+  measureMix,
+  renderBattle: async (battle: Battle) => {
+    const { buffer, stats } = await hearBattle(battle, "all");
+    return { rate, pcm: samplesOf(buffer), stats };
+  },
+});
+
+function samplesOf(buffer: AudioBuffer) {
+  const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)];
+  // Interleaved 16-bit samples as base64: a two-minute score is too many numbers to hand over one by one.
+  const pcm = new Int16Array(left.length * 2);
+  for (let i = 0; i < left.length; i++) {
+    pcm[i * 2] = Math.round(Math.max(-1, Math.min(1, left[i])) * 32767);
+    pcm[i * 2 + 1] = Math.round(Math.max(-1, Math.min(1, right[i])) * 32767);
+  }
+  const bytes = new Uint8Array(pcm.buffer);
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(text);
+}
+
 async function render(name: string, old: boolean) {
   const s = scene(name);
   const context = new OfflineAudioContext(2, Math.round(s.seconds * rate), rate);
@@ -366,19 +522,9 @@ async function render(name: string, old: boolean) {
       void context.resume();
     });
   const buffer = await context.startRendering();
-  const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)];
-  // Interleaved 16-bit samples as base64: a two-minute score is too many numbers to hand over one by one.
-  const pcm = new Int16Array(left.length * 2);
-  for (let i = 0; i < left.length; i++) {
-    pcm[i * 2] = Math.round(Math.max(-1, Math.min(1, left[i])) * 32767);
-    pcm[i * 2 + 1] = Math.round(Math.max(-1, Math.min(1, right[i])) * 32767);
-  }
-  const bytes = new Uint8Array(pcm.buffer);
-  let text = "";
-  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
   return {
     rate,
-    pcm: btoa(text),
+    pcm: samplesOf(buffer),
     stats: audio.stats,
     music: s.army ? audio.music.stats : undefined,
     bank: audio.bankStats,

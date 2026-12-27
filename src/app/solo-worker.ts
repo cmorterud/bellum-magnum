@@ -1,4 +1,5 @@
 // A solo battle run in a worker, with this page's copy fed from it.
+import { resumeFor } from "./mission-resume";
 import { isCoopMap, coopMapRevision } from "../coop/protocol";
 import { battlePerformance } from "../engine/battle-performance";
 import { coopMode, params, renderReview, autoplay, bots, duration } from "./params";
@@ -79,6 +80,7 @@ export function startSimWorker() {
       scenes: params.get("scenes") !== "0",
       lulls: params.get("lulls") !== "0",
       standTo: game.standTo,
+      missionFrom: map.mission && resumeFor(difficulty),
       loadout: chosenLoadout,
       tank: params.get("tank") === "1" && !autoplay,
       navigationMs: navigationFrameMs,

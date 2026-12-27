@@ -39,6 +39,7 @@ export class WorkerBattle {
       scenes: b.scenes,
       lulls: b.lulls,
       standTo: b.standTo,
+      missionFrom: b.missionFrom,
       wounds: b.wounds,
       stepTicks: b.stepTicks,
     });
