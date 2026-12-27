@@ -173,3 +173,20 @@ test("sculpted shapes face outward and the helmet shells are hollow", async () =
   const helmet = stahlhelmShell("near");
   expect(helmet.normals.some((_, i) => i % 3 === 1 && helmet.normals[i] < -0.5)).toBe(true);
 });
+
+test.each(kitFactions)("%s limbs keep the names that the first-person view, shadows and stand-ins look for", (faction) => {
+  const scene = modelScene(faction);
+  try {
+    const rig = scene.r.soldiers[0];
+    for (const { shoulder, elbow } of rig.arms) {
+      expect(shoulder.findByName("upper arm")).toBeTruthy();
+      expect(elbow.findByName("forearm")).toBeTruthy();
+    }
+    for (const { hip, knee } of rig.legs) {
+      expect(hip.findByName("thigh")).toBeTruthy();
+      expect(knee.findByName("shin")).toBeTruthy();
+    }
+  } finally {
+    scene.destroy();
+  }
+});
