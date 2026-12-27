@@ -8,6 +8,7 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "../coop/soldier-snap
 import type { Loadout } from "../loadouts";
 import type { Flare } from "../flares";
 import type { StepTicks } from "../engine/tick";
+import type { MissionResume } from "../missions/types";
 import type { BotSettings, Event, Team } from "../sim-types";
 
 /** The Game constructor's arguments a solo page uses, as plain data. */
@@ -29,6 +30,7 @@ export type SimBattle = {
   zeroHour: boolean;
   scenes?: boolean;
   standTo: number;
+  missionFrom?: MissionResume;
   wounds?: boolean;
   loadout: Loadout;
   /** ?tank=1: the player begins in command of their side's tank. */

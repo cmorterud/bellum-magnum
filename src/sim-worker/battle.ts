@@ -38,6 +38,7 @@ export class WorkerBattle {
       zeroHour: b.zeroHour,
       scenes: b.scenes,
       standTo: b.standTo,
+      missionFrom: b.missionFrom,
       wounds: b.wounds,
       stepTicks: b.stepTicks,
     });
