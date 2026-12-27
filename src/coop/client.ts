@@ -28,6 +28,7 @@ import {
 } from "./protocol";
 import { cloneJson } from "../net/delta";
 import type { MapDefinition } from "../map";
+import { keepSeat, takeKeptSeat } from "./kept-seat";
 import { FirePrediction } from "./fire-prediction";
 import { MeleePrediction } from "./melee-prediction";
 import { Playout, bridgeTicks } from "./playout";
@@ -332,8 +333,16 @@ export class CoopClient {
     } catch {
       /* In-memory reconnect remains available. */
     }
+    // Read either way, so a reloaded tab never leaves its seat for another.
+    const kept = takeKeptSeat(this.sessionKey);
+    this.token ??= kept;
+    globalThis.addEventListener?.("pagehide", this.leaving);
     this.connect();
   }
+
+  private readonly leaving = () => {
+    if (this.token && !this.closed) keepSeat(this.sessionKey, this.token);
+  };
 
   private get sessionKey() {
     return `sector-control.coop:${this.endpoint.href}`;
@@ -613,7 +622,7 @@ export class CoopClient {
     }
     const remaining = this.retryUntil - Date.now();
     if (remaining <= 0) {
-      this.fail(newcomer ? "The connection to the squad closed." : "Could not reconnect within 30 seconds.");
+      this.fail(newcomer ? "The connection to the squad closed." : "Could not reconnect within a minute.");
       return;
     }
     this.retryTimer = setTimeout(() => this.connect(), Math.min(retryIntervalMs, remaining));
@@ -621,6 +630,7 @@ export class CoopClient {
 
   private disconnect() {
     this.closed = true;
+    globalThis.removeEventListener?.("pagehide", this.leaving);
     this.saveToken();
     clearTimeout(this.retryTimer);
     clearTimeout(this.socketTimer);

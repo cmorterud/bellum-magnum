@@ -244,6 +244,17 @@ export class CoopRoom {
     p.command = idle();
   }
 
+  /** A player back from a dropped connection takes his soldier as the bot left him; the kit he had comes with the next life. */
+  takeBack(seat: Seat, kit: Loadout) {
+    const ids = this.game.humanPlayerIds,
+      p = this.game.players[seat];
+    if (!ids.includes(seat)) ids.push(seat);
+    p.name = undefined;
+    this.inputs[seat] = inputState(this.stepTicks);
+    if ((p.pendingLoadout ?? p.loadout) !== kit) this.game.selectLoadout(p, kit);
+    p.command = idle();
+  }
+
   /** Hands an empty seat's soldier back to its bot. */
   leave(seat: Seat) {
     const ids = this.game.humanPlayerIds,
