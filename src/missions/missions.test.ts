@@ -1293,6 +1293,42 @@ describe("Eye in the Sky", () => {
     expect(dist(burst.at, at)).toBeLessThan(5);
   });
 
+  it.each(["church", "attack"])("starts a failed squad again from its last big step: the %s", { timeout: 30_000 }, (at) => {
+    for (const ids of [[0], [0, 1, 2]]) {
+      const from = { step: at, seed: 7, spent: 3000, goes: 1 };
+      const g = new Game(
+        new WorldCollision(spring),
+        true,
+        30000,
+        9,
+        {},
+        {
+          map: spring,
+          humanPlayerIds: ids,
+          humanTeam: "blue",
+          missionFrom: from,
+        },
+      );
+      g.standTo = 0;
+      step(g, 40);
+      const m = g.mission!,
+        men = players(g).filter((p) => !p.aloft);
+      expect(m).toMatchObject({ step: at, stage: at === "church" ? "captive" : "host" });
+      expect(m.result).toBeUndefined();
+      expect(players(g).filter((p) => p.aloft)).toHaveLength(1);
+      for (const p of men) {
+        expect(p.hp).toBeGreaterThan(0);
+        expect(dist(p, church)).toBeLessThan(15);
+      }
+      // One pilot lies in the church; the other is with his guards, or beside him.
+      expect(dist(g.players[m.tally.first], church)).toBeLessThan(6);
+      expect(dist(g.players[m.tally.captive], church) < 6).toBe(at === "attack");
+      const kinds = new Set(g.players.filter((p) => p.team === "red" && p.hp > 0).map((p) => m.roles[p.id]?.kind));
+      expect(kinds.has(at === "church" ? "guard" : "host")).toBe(true);
+      expect(kinds.has("post")).toBe(false);
+    }
+  });
+
   it("can be won by a scripted gunner and the man he covers", { timeout: 60_000 }, () => {
     const g = run(spring, [0], "recruit", false),
       gunner = missionObserver();

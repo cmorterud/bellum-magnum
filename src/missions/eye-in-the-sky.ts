@@ -9,16 +9,17 @@ import { idle, type Command } from "../command";
 import type { V3 } from "../engine/vec";
 import { seatNames } from "../car-rules";
 import { dist, groundHeight } from "../map";
+import { pathfind } from "../navigation";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { apart, bringOn, canStandAgain, enemies, goalInReach, hunters, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
 import { captiveCommand, guardCommand, left, march, takeHim, toTheirTrench } from "./eye/captive";
 import { airmanCommand, car, carOf, driveCommand, holdCar, railhead, riderCommand, sendCar, stop, waits } from "./eye/car";
-import { bombTanks, host, hostCommand, parkTanks, readyHost, tanksComing } from "./eye/host";
+import { bombTanks, host, hostCommand, layWays, parkTanks, readyHost, tanksComing } from "./eye/host";
 import { church, cleared, doors, lines, marchOf, on, others, pews, pits, roadHome, roadIn, watchOf, wreckOf } from "./eye/ground";
 import { eyeRules } from "./eye/rules";
 import { afoot, exposed, fly, flyPast, forFoot, nearMen, newEye, newPlane, observer, ours, rideGun } from "./eye/plane";
-import { finish, hearten, open, recover } from "./flow";
+import { finish, hearten, open, reached, recover } from "./flow";
 import { resting } from "./pacing";
 import { missionObserver, missionPlayers } from "./stand-in";
 import type { MissionGoal, MissionPlan, MissionScript, MissionState, Plane } from "./types";
@@ -171,6 +172,7 @@ function firstIn(g: Game, m: MissionState) {
   m.tally.next = g.tick + 25 * 30;
   hearten(g);
   open(g, m, "captive");
+  reached(g, m, "church");
 }
 // While they have him, and on the way back with him.
 function captive(g: Game, m: MissionState) {
@@ -212,6 +214,7 @@ function attack(g: Game, m: MissionState) {
   m.orders = "Hold the church until your car comes";
   hearten(g);
   open(g, m, "host");
+  reached(g, m, "attack");
 }
 function hold(g: Game, m: MissionState) {
   const R = eyeRules.host,
@@ -355,8 +358,36 @@ function runs(g: Game, m: MissionState, p: Soldier): Command {
   return c;
 }
 
+// Where a squad that failed late starts again: at the church with the first pilot in it.
+function atChurch(g: Game, m: MissionState) {
+  whistle(g, m);
+  for (const p of enemies(g)) sendAway(p);
+  afoot(g).forEach((p, i) => {
+    placeAt(g, p, { ...on(g.map, { x: church.x + 1.5 * (i - 1), z: church.z + 3 }), yaw: Math.PI / 2 });
+    p.protectedUntil = g.tick + 90;
+  });
+  // The ways over the field are found now, not at somebody's first step.
+  pathfind(church, marchOf(m).from, g.map);
+  firstIn(g, m);
+}
+
 export const eyeInTheSky: MissionScript = {
   plan,
+  steps: [
+    { id: "church", label: "the church", set: atChurch },
+    {
+      id: "attack",
+      label: "the big attack",
+      set(g, m) {
+        atChurch(g, m);
+        for (const p of enemies(g)) sendAway(p);
+        layWays(g);
+        m.tally.freed = 1;
+        m.tally.saved = 2;
+        attack(g, m);
+      },
+    },
+  ],
   // The car that takes them home (src/missions/eye/car.ts).
   field: (map) => ({
     ...map,
