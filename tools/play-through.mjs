@@ -136,6 +136,8 @@ async function play(battle) {
         now = await state();
         if (!now?.started) throw Error(`the page left the battle for ${page.url()}`);
         if (now.tick !== tick) [tick, moved] = [now.tick, Date.now()];
+        // The end screen pauses the battle.
+        if (now.phase !== "playing") break;
         if (now.paused) problems.push(`paused by itself at tick ${now.tick}`);
         if (now.paused || Date.now() - moved > stuckMs) {
           if (!now.paused) problems.push(`the clock stopped at tick ${now.tick}`);
