@@ -1,0 +1,87 @@
+// What a battlefield says of its one great moment (src/moments.ts): the thing
+// its players can bring down or send up, how, and the ground it leaves.
+import type { V3, Vec } from "./engine/vec";
+import type { Box } from "./map";
+import type { Team } from "./sim-types";
+
+/** New ground, worked out by both ends from the plan alone (src/moment-ground.ts). */
+export type MomentGround =
+  // A causeway along x broken in the middle: a path `path` metres either side of
+  // its line sinks to `low` halfway, and beside it the ground falls away to `bed`.
+  { kind: "sag"; x: number; z: number; half: number; path: number; side: number; low: number; bed: number };
+
+export interface MomentPlan {
+  /** Also the key it is remembered by once it has happened (DestructionState.fell). */
+  id: string;
+  /** Who may set the charge while a map is attacked and defended; in the other modes either side may. */
+  by: "attacker" | "defender" | "either";
+  /** Where a man sets it. */
+  charge: Vec;
+  /** Seconds of fighting before anybody can. */
+  opens: number;
+  /** Seconds a man holds Interact to light it, and an enemy to put it out. */
+  light: number;
+  cut: number;
+  /** Seconds from lit to the bang. */
+  fuse: number;
+  /** The damage men's own heavy shells must do to it to bring it about without a charge. */
+  strength?: number;
+  /** What comes down: every piece whose id starts with this. Nothing else brings it down first. */
+  pieces: string;
+  /** Seconds from the bang until it is on the ground, and how it falls (src/render/moment-fall.ts). */
+  drop: number;
+  fall: { kind: "topple"; foot: Vec; toward: Vec; figure?: string; lies?: string } | { kind: "bridge" };
+  /** What it leaves to fight round. A piece without a baseY lies on the ground. */
+  leaves: Box[];
+  ground?: MomentGround;
+  /** Whoever stands within `r` of this line dies, as it goes up or as it lands. */
+  danger: { a: Vec; b: Vec; r: number; when: "bang" | "landing" };
+  /** Where the noise and the shaking come from. */
+  middle: V3;
+  words: {
+    /** The thing itself: "THE RAILWAY BRIDGE". */
+    name: string;
+    /** On the prompts: "BLOW THE BRIDGE". */
+    light: string;
+    /** To a man in the way: "ON THE BRIDGE". */
+    under: string;
+    /** When it is over: "THE RAILWAY BRIDGE IS DOWN". */
+    done: string;
+    /** In the news of who was killed by it. */
+    weapon: string;
+  };
+}
+
+/** How it stands in this match (src/moments.ts). */
+export interface MomentState {
+  /** ready: nobody has lit it. lit: the fuse burns. falling: it has gone, and is on its way down. down: over. */
+  stage: "ready" | "lit" | "falling" | "down";
+  /** The first tick it can be lit. */
+  opens: number;
+  /** When it goes: while lit, falling and down. */
+  at: number;
+  /** Who did it, once somebody has, and his side. */
+  by: number;
+  team: Team | null;
+  /** Shelled through: there is no fuse to put out. */
+  sure: boolean;
+  /** What men's shells have done to it so far. */
+  strain: number;
+  /** Patches of its new ground opened. */
+  opened: number;
+}
+export type MomentEvent = {
+  type: "moment";
+  phase: "lit" | "cut" | "groan" | "bang" | "landed";
+  actor: number;
+  team?: Team;
+  at: V3;
+};
+
+/** Its clocks go with the match's (src/shift-clocks.ts), and wait while a scene plays. */
+export function delayMoment(g: { moment?: MomentState }, ticks: number) {
+  const m = g.moment;
+  if (!m) return;
+  m.opens += ticks;
+  if (m.stage === "lit") m.at += ticks;
+}

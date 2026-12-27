@@ -375,6 +375,7 @@ export type Snapshot = Pick<
   | "flares"
   | "strafes"
   | "mine"
+  | "moment"
   | "sections"
   | "fires"
   | "offensive"

@@ -5,6 +5,7 @@
 //
 // It reads and writes the page's state through a ReviewHost that src/main.ts
 // builds from its own variables, so this file holds no state of its own.
+import { lightMoment } from "../moments";
 import { printSettings } from "../print-inks";
 import { printStrength } from "../print-strength";
 import { build, workSite, type WorkKind } from "../hold-works";
@@ -1222,6 +1223,11 @@ export function installReviewHooks(host: ReviewHost) {
         mine: (seconds = 0) => {
           if (host.game.mine) host.game.mine.at = Math.floor(host.game.tick) + 1 + Math.round(seconds * 30);
           return host.game.mine ?? null;
+        },
+        // The battlefield's great moment (src/moments.ts), `seconds` from now.
+        moment: (seconds = 0) => {
+          if (host.game.moment) lightMoment(host.game, host.game.localPlayerId, host.game.localPlayer.team, seconds);
+          return host.game.moment ?? null;
         },
         // Call one of the scenes between phases (src/phase-scenes.ts), with a squad stood at its last flag.
         scene: (plan = 1) => {

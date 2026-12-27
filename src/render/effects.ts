@@ -480,6 +480,11 @@ export function effect(self: Renderer, e: Event) {
   if (self.burstLights?.length && (e.type === "grenadeExplosion" || e.type === "artilleryImpact")) {
     flash(self, e.at, burstRadius(e.type === "artilleryImpact" ? e.radius : grenadeExplosionProfile.radius), e.tick);
   }
+  if (e.type === "moment" && e.phase === (self.map.moment?.danger.when === "landing" ? "landed" : "bang")) {
+    const { at, id, tick } = e;
+    self.blastCasualties({ type: "artilleryImpact", id, tick, at, radius: 9, hits: [], actor: -1, mission: -1, shell: 0 });
+    return;
+  }
   if (e.type === "mine" && e.phase === "blow") {
     const eye = self.camera.getPosition();
     self.battle().core.mine(e.at, e.radius, 7.31);

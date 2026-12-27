@@ -634,6 +634,10 @@ a.headquarters-link:hover { background: #3f5856; }
 .killer-pin span { order:-1;padding:3px 8px;background:#142323d9;border-bottom:2px solid #e39a80;white-space:nowrap; }
 .killer-pin i { width:0;height:0;border:6px solid transparent;border-top:9px solid #e39a80;border-bottom:0; }
 .killer-pin.edge i { border-top:0;border-bottom:11px solid #e39a80; }
+/* The charge of the battlefield's great moment (src/app/moment-pin.ts). */
+.moment-pin span { border-bottom-color:#ffb347; }
+.moment-pin i { border-top-color:#ffb347; }
+.moment-pin.edge i { border-bottom-color:#ffb347; }
 .death-countdown { margin:0 0 10px;color:#f3d49a;font-size:22px;font-weight:700; }
 .combat-notices { position:absolute;right:0;bottom:calc(100% + 6px);width:max-content;max-width:280px;text-align:right; }
 .assist-notice { margin:5px 0;padding:8px 11px;background:#142323da;border-right:2px solid #dfcb8e;font-size:11px;letter-spacing:.035em;color:#eee2ba; }
@@ -763,6 +767,8 @@ a.headquarters-link:hover { background: #3f5856; }
 .minimap-barrage { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(0deg, rgba(240, 120, 60, 0.55) 0 4px, rgba(240, 160, 80, 0.25) 4px 8px); box-shadow: 0 0 6px rgba(255, 120, 40, 0.5); pointer-events: none; }
 .minimap-barrage.waiting { background: repeating-linear-gradient(0deg, rgba(240, 160, 80, 0.45) 0 3px, transparent 3px 9px); box-shadow: none; }
 /* The ground over the mine, from the warning until it goes up. */
+/* Its charge, while a man of your side can work it (src/moment-view.ts). */
+.minimap-mine.charge { width: 9px !important; height: 9px !important; border-radius: 0; background: #ffb347; transform: translate(-50%, -50%) rotate(45deg); }
 .minimap-mine { position: absolute; border: 2px solid #ffb347; border-radius: 50%; background: rgba(255, 90, 40, 0.38); transform: translate(-50%, -50%); pointer-events: none; }
 /* Fixed in the middle, always pointing up: the map turns, not the arrow. */
 .minimap-player {

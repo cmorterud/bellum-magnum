@@ -9,6 +9,7 @@ import { battlePerformance } from "../engine/battle-performance";
 import { igniteFromChange } from "../timber-fire";
 import { insideCrushZone, kitCrushZone, kitFall } from "../kit-fall";
 import { supportHeight, bodyBlocked, type Box } from "../map";
+import { strainMoment } from "../moments";
 import type { DestructionChange } from "../destruction";
 import type { Vec } from "../engine/vec";
 import {
@@ -63,6 +64,7 @@ export function structuralFailure(g: Game, change: DestructionChange) {
 }
 
 export function applyDestruction(g: Game, actor: number, change: DestructionChange) {
+  strainMoment(g, actor, change);
   igniteFromChange(g.fires, g.map, change, g.tick);
   if (change.geometry === false) {
     // Cosmetic tree damage advances the global destruction revision, but does

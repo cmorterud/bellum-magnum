@@ -8,6 +8,7 @@ import { TankHitFeedback } from "../tank-hit-feedback";
 import { CombatFeedback } from "../combat-feedback";
 import { CtfAnnouncer } from "../ctf-hud";
 import { KillerPin } from "./killer-pin";
+import { MomentPin } from "./moment-pin";
 import { ValourView } from "./valour-view";
 import { SectionView } from "./section-view";
 import { AidPostView } from "./aid-post-view";
@@ -79,6 +80,7 @@ spectateLabel.className = "spectate-label";
 spectateLabel.setAttribute("role", "status");
 // Where the round that killed you came from.
 export const killerPin = new KillerPin(el("hud"));
+export const momentPin = new MomentPin(el("hud"));
 export const valourView = new ValourView(el("hud"), columns);
 export const sectionView = new SectionView(el("hud"));
 export const aidPostView = new AidPostView(el("hud"));

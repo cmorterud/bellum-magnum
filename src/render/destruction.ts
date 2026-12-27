@@ -14,7 +14,7 @@ import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
 import { architectureGeometry, architectureKey, type ArchitectureMesh, type ArchitectureSurface } from "../architecture-geometry";
 import { rockMesh, sandbagMesh, wallMeshes } from "../masonry-geometry";
-import { dropLandmarkFall, landPieces } from "./landmark-fall";
+import { dropMomentFall, landPieces } from "./moment-fall";
 import { landmarkMeshes } from "../landmark-shapes";
 import { wallLook } from "../wall-look";
 import { breaches, breachKey, shadeArchitecture } from "../room-light";
@@ -266,7 +266,7 @@ function groundBlocks(self: Renderer) {
 }
 
 export function clearEnvironmentEffects(self: Renderer) {
-  dropLandmarkFall(self);
+  dropMomentFall(self);
   self.kitCollapseView?.clear();
   self.kitCollapseView = undefined;
   for (const fall of self.fallingTrees) fall.pivot.destroy();

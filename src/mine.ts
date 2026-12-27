@@ -8,17 +8,17 @@
 // man further out is thrown down and shaken. The crater (src/mine-shape.ts)
 // opens a patch every other tick from the middle outward, behind the column
 // of earth: dug in one tick it would stall the battle.
-import { pathfind } from "./navigation";
-import { openMineTile, type ExplosionProfile } from "./destruction";
-import { idle, type Command } from "./command";
+import type { ExplosionProfile } from "./destruction";
+import { openMineTile } from "./ground-tiles";
+import { evadeGround } from "./clear-ground";
+import type { Command } from "./command";
 import { damageEmplacements } from "./emplacements";
 import { explosionOnTanks } from "./tanks";
 import { concuss } from "./shell-shock";
 import { recordHit } from "./hit-reaction";
 import { burstRadius } from "./night";
 import { wakeWeaponDrops } from "./weapon-drops";
-import { evadePlanRules, evadeWork } from "./artillery";
-import { beyondPlayArea, blocked, dist, groundHeight, type MapDefinition } from "./map";
+import { dist, groundHeight, type MapDefinition } from "./map";
 import { mineRim, mineShape, mineTiles } from "./mine-shape";
 import type { V3, Vec } from "./engine/vec";
 import type { Game } from "./simulation";
@@ -118,47 +118,9 @@ const tankProfile = (lethal: number): ExplosionProfile => ({
   terrainReach: 0,
 });
 
-// Bots over the mine run for the nearest ground clear of it, their own side's
-// first; the rest won't walk onto it until it has gone up.
-const routes = new WeakMap<Soldier, { mine: number; path: Vec[]; next: number }>();
+/** Bots over the mine run for the nearest ground clear of it, and won't walk onto it until it has gone up. */
 export function evadeMine(g: Game, p: Soldier): Command | null {
   const m = g.mine;
-  if (!m || g.tick >= m.at + 30 || g.tick < m.at - mineRules.clearing || p.tank !== undefined || p.downed) return null;
-  const zone = mineLethal(g.map) + mineRules.clearance,
-    away = dist(p, m);
-  if (away >= zone) {
-    // On his way onto it: wait at the edge.
-    if (g.tick >= m.at || away > zone + 6 || !p.path.some((v, i) => i < 3 && dist(v, m) < zone)) return null;
-    return { ...idle(), yaw: Math.atan2(m.x - p.x, -(m.z - p.z)), pitch: p.pitch, crouch: true };
-  }
-  if (g.tick >= m.at) return null;
-  let route = routes.get(p);
-  if (!route || route.mine !== m.at) routes.set(p, (route = { mine: m.at, path: [], next: g.tick + (p.id % 10) }));
-  if (!route.path.length && g.tick >= route.next && g.scheduler.used(g.tick, "evade") < evadePlanRules.unitsPerTick) {
-    route.next = g.tick + 20;
-    const home = g.map.spawn[p.team],
-      out = Math.atan2(p.z - m.z, p.x - m.x),
-      back = Math.sign(home.x - m.x) || 1;
-    const spots = [0, 0.5, -0.5, 1, -1, 1.6, -1.6]
-      .map((turn) => ({ x: m.x + Math.cos(out + turn) * (zone + 2), z: m.z + Math.sin(out + turn) * (zone + 2) }))
-      .filter((v) => beyondPlayArea(v.x, v.z, g.map) < -1.5 && !blocked(v.x, v.z, 0.6, g.map))
-      // Six metres further to run is worth not coming out on the enemy's side.
-      .sort((a, b) => dist(p, a) - (a.x - m.x) * back * 0.15 - (dist(p, b) - (b.x - m.x) * back * 0.15));
-    const before = evadeWork();
-    for (const spot of spots.slice(0, 2)) {
-      route.path = pathfind(p, spot, g.map, true, undefined, dist(p, spot) * evadePlanRules.detour + 10);
-      if (route.path.length) break;
-    }
-    g.scheduler.charge(g.tick, "evade", evadeWork() - before);
-  }
-  while (route.path.length && dist(p, route.path[0]) < 0.5) route.path.shift();
-  // No way found yet: straight out.
-  const to = route.path[0] ?? { x: p.x + (p.x - m.x), z: p.z + (p.z - m.z) },
-    d = Math.max(0.7, dist(p, to)),
-    c = idle();
-  c.x = (to.x - p.x) / d;
-  c.z = (to.z - p.z) / d;
-  c.yaw = Math.atan2(c.x, -c.z);
-  c.sprint = true;
-  return c;
+  if (!m) return null;
+  return evadeGround(g, p, { at: m.at, clearing: mineRules.clearing, nearest: () => m, radius: mineLethal(g.map) + mineRules.clearance });
 }

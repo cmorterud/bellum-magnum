@@ -13,6 +13,7 @@ import type { CtfEvent } from "./ctf";
 import type { ValourEvent } from "./valour";
 import type { IronEvent } from "./iron-trooper";
 import type { MineEvent } from "./mine";
+import type { MomentEvent } from "./moment-plan";
 import type { StrafeEvent } from "./strafing-run";
 import type { SectionEvent } from "./section-roster";
 import type { DestructionChange } from "./destruction";
@@ -132,7 +133,8 @@ export interface SoldierWeapons {
   plateLaid?: boolean;
   // A sapper cutting wire (src/sapper.ts): which length, and ticks cut so far.
   wireCut?: { id: string; ticks: number };
-  // Ticks so far at a sandbag wall, putting it up or pulling it down (src/barricades.ts).
+  // Ticks so far at a sandbag wall, putting it up or pulling it down (src/barricades.ts),
+  // or at a great moment's charge (src/moments.ts).
   bagging?: number;
   reloadAt: number;
   nextShot: number;
@@ -673,6 +675,7 @@ export type Event = { id: number; tick: number } & (
   | { type: "kick"; phase: "start" | "strike"; actor: number; target: number | null; at: V3 }
   | StrafeEvent
   | MineEvent
+  | MomentEvent
   | SectionEvent
   | ChargeEvent
   | MusterEvent

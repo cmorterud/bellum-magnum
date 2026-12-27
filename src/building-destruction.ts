@@ -19,6 +19,8 @@ export function settleBuildings(
   map: MapDefinition,
   changes: DestructionChange["objects"],
   apply: (change: DestructionChange["objects"][number]) => void,
+  // Whether what comes down leaves a heap: a landmark lays its own (src/lay-pieces.ts).
+  heaps = true,
 ) {
   const state = map.destruction!;
   // Kit buildings follow their own staged support rules (kit-collapse.ts).
@@ -48,7 +50,7 @@ export function settleBuildings(
       for (const o of parts) if (o.stage !== 2 && o.original.architecture!.building === building.id) destroy(o.id);
   }
   // One rubble collider per occupied 4 m cell caps repeated-barrage debris.
-  for (const change of changes.slice()) {
+  for (const change of heaps ? changes.slice() : []) {
     if (change.stage !== 2) continue;
     const o = state.objects[change.id],
       a = o?.original.architecture;
