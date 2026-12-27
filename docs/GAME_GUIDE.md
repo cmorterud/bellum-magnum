@@ -321,12 +321,13 @@ Choose **Zeppelin** in the start menu or open `?map=zeppelin`. Eight a side figh
 
 A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one player alone or a squad of up to four (two in Dawn Patrol). `npm run missions -- charge --seeds 16` plays one with scripted players and counts the wins by level and party. The rules are in `src/missions/`; each mission is one script beside `director.ts`, which runs what they share. The website shows them all at `/missions/` (`src/site/missions-page.ts`): a mission appears there, on the co-op page and on the home page once its battlefield lists it in `src/site/catalogue.ts`, and needs a 960 × 540 picture at `public/previews/mission-<id>.jpg`, which `src/site/catalogue.test.ts` checks for.
 
-- Only the players fight on their side, and nobody is replaced. A badly wounded player goes down and waits for a friend's bandage. With nobody left standing, the last man can hold Interact for three seconds to drag himself up: three times in a mission on Recruit, two on Regular, one on Veteran. After that the mission is lost and starts again.
+- Only the players fight on their side, and nobody is replaced. A badly wounded player goes down and waits for a friend's bandage. With nobody left standing, the last man can hold Interact for three seconds to drag himself up: three times in a mission on Recruit, two on Regular, one on Veteran. After that the mission is lost.
 - A player who bleeds out is back beside a friend once the next job is done. Out of trouble for five seconds, everyone gets their breath back.
 - Enemies do 30, 40 or 42 percent of their usual damage to players by level, and never lie wounded.
 - **No two goes are the same.** What differs is drawn from the run's seed (`src/missions/variety.ts`), so a run is the same on every machine but the next one is not.
 - **More friends, more enemies.** `forParty` in `src/missions/crew.ts` raises a number for each player beside the first.
 - **Pressure and quiet** (`src/missions/pacing.ts`). Wounds, men down and kills close by fill a measure. When it is full, nobody new comes for 9 to 32 seconds by level. A mission can also list beats, things that may happen in a run: the director picks when, keeps the field quiet for six seconds before each, and lets the party rest after it.
+- **A late failure is not a new beginning.** A mission's script lists its big steps (`MissionScript.steps`) and calls `reached` as each is won, and the screen says PROGRESS SAVED. After a failed go, the next one at the same level starts from the last step, with the same guards and guns and the clock running on, so a best time counts every go. The page keeps it for a lone player and the room for a squad; closing either forgets it. Only The Last Charge has steps so far: past the first trench, and at the wells.
 - Beating a level earns its star. Stars and best times stay in this browser (`bellum-magnum.missions`).
 
 ### Burn the Airship

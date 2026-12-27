@@ -98,6 +98,7 @@ import {
 } from "./soldier";
 import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
 import { tallyReporter, setTallyReporter, tallyReports, warOffice, setTallyAdded, countStart, fieldReports } from "./reports";
+import { resumeFor } from "./mission-resume";
 import { introWanted, introShort, beginIntro } from "./intro";
 import { drawBattleSeed, startSimWorker } from "./solo-worker";
 import { page } from "./page";
@@ -238,6 +239,7 @@ export function start(arrival?: TrainingArrival) {
   setTrainingDebriefOpen(false);
   recording?.dispose();
   setRecording(undefined);
+  const missionFrom = map.mission && resumeFor(difficulty);
   setGame(
     new Game(
       new ListenedCollision(map, [renderer]),
@@ -255,7 +257,9 @@ export function start(arrival?: TrainingArrival) {
         rain: !training && rainOn,
         zeroHour: params.get("zerohour") !== "0",
         scenes: params.get("scenes") !== "0",
-        standTo: introWanted() ? standToSeconds(map, introShort()) * 30 : 0,
+        missionFrom,
+        // They have seen the ground: straight back into it.
+        standTo: introWanted() && !missionFrom ? standToSeconds(map, introShort()) * 30 : 0,
         // Scripted reviews assert deaths; the wounded/stretcher hooks set downs by hand.
         wounds: renderReview ? false : undefined,
       },
