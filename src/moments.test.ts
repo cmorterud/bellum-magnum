@@ -5,7 +5,7 @@ import { canalDepthInto } from "./canal-water";
 import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import { artilleryExplosionProfile, replayDestruction, scriptedHp } from "./destruction";
-import { bodyBlocked, dist, groundHeight, offLand, supportHeight, type MapDefinition } from "./map";
+import { bodyBlocked, dist, groundHeight, offLand, supportHeight, walkSegment, type MapDefinition } from "./map";
 import { chargeFor, fromDanger, lightMoment, momentAtHand, momentDown, momentLands, momentPieces, momentRules } from "./moments";
 import { pathfind } from "./navigation";
 import { Game } from "./simulation";
@@ -271,5 +271,53 @@ describe("the powder magazine at Verdun", () => {
     expect(standing(page)).toHaveLength(0);
     // A ring at a time.
     expect(most).toBeLessThan(60);
+  });
+});
+
+describe("the cliff at the Nek", async () => {
+  const { map } = await loadCoopBattle("gallipoli", "map"),
+    plan = map.moment!,
+    foot = { x: 10, z: -71 },
+    lip = { x: 12, z: -54 };
+  it("shuts the way up until it comes down, and then men climb it", () => {
+    const g = make(map, { humanTeam: "blue" });
+    const climbs = () => {
+      for (let k = 0; k < 19; k++) {
+        const at = (n: number) => ({ x: 7.3 + (n / 19) * 3, z: foot.z + ((lip.z - foot.z) * n) / 19 });
+        if (!walkSegment(at(k), at(k + 1), g.map)) return false;
+      }
+      return true;
+    };
+    expect(climbs()).toBe(false);
+    alone(g, map.spawn.blue);
+    const long = (path: { x: number; z: number }[]) => path.reduce((d, v, i) => d + (i ? dist(v, path[i - 1]) : 0), 0),
+      before = pathfind(foot, lip, g.map, true);
+    lightMoment(g, g.localPlayer.id, "blue", 1);
+    run(g, 30 + plan.drop * 30 + 150);
+    expect(momentDown(g)).toBe(true);
+    const after = pathfind(foot, lip, g.map, true);
+    expect(after.length).toBeGreaterThan(0);
+    expect(long(after)).toBeLessThan(26);
+    if (before.length) expect(long(before)).toBeGreaterThan(long(after) + 15);
+    // From the gully where the attackers come up, too.
+    const up = pathfind({ x: -4, z: -66 }, lip, g.map, true);
+    expect(up.length).toBeGreaterThan(0);
+    expect(long(up)).toBeLessThan(45);
+    // Nothing is left hanging over the slope or under it.
+    for (const b of g.map.boxes)
+      if (dist(b, plan.middle) < 6) expect(Math.abs((b.baseY ?? 0) - groundHeight(b.x, b.z, g.map))).toBeLessThan(0.8);
+  });
+  it("digs the same slope on another player's page", () => {
+    const g = make(map),
+      page = make(map);
+    alone(g, map.spawn.blue);
+    lightMoment(g, -1, null, 0);
+    run(g, plan.drop * 30 + 30, {}, (q) => {
+      for (const e of q.events)
+        if (e.type === "destruction" && e.tick === q.tick)
+          replayDestruction(page.map, readChange(JSON.parse(JSON.stringify(wireChange(e.change)))));
+    });
+    for (let x = 0; x <= 24; x += 0.7)
+      for (let z = -74; z <= -52; z += 0.7) expect(groundHeight(x, z, page.map)).toBeCloseTo(groundHeight(x, z, g.map), 5);
   });
 });

@@ -20,7 +20,7 @@ import { openTile } from "./ground-tiles";
 import { recordHit } from "./hit-reaction";
 import { layPieces } from "./lay-pieces";
 import { bodyBlocked, dist, groundHeight, supportHeight, type MapDefinition } from "./map";
-import { momentTiles } from "./moment-ground";
+import { momentGround, momentTiles } from "./moment-ground";
 import { setMine } from "./mine";
 import type { MomentEvent, MomentPlan, MomentState } from "./moment-plan";
 import { concuss } from "./shell-shock";
@@ -45,7 +45,9 @@ export const momentRules = {
   hands: { light: 2, cut: 3 },
   // They wait this long for a player of their side to do it, and only then
   // when this many enemies are about the place.
-  patience: { alone: 40 * 30, player: 120 * 30 },
+  patience: { alone: 30 * 30, player: 120 * 30 },
+  // With nobody pressing them they get round to it after this long.
+  leisure: { alone: 150 * 30, player: 270 * 30 },
   pressed: { men: 3, within: 38, ours: 3 },
 };
 
@@ -225,9 +227,12 @@ const tankProfile = (r: number): ExplosionProfile => ({
 });
 
 function land(g: Game, plan: MomentPlan) {
-  const ids = momentPieces(g.map, plan)
-      .filter((o) => o.stage < 2)
-      .map((o) => o.id),
+  // What a slide ran over is under it.
+  const slid = plan.ground?.kind === "slide" ? plan.ground : undefined,
+    buried = slid
+      ? Object.values(g.map.destruction!.objects).filter((o) => momentGround(slid, o.original.x, o.original.z, 0) !== undefined)
+      : [],
+    ids = [...momentPieces(g.map, plan), ...buried].filter((o) => o.stage < 2).map((o) => o.id),
     // Not on top of a tank.
     leaves = plan.leaves.filter((b) => !g.tanks.list.some((t) => dist(t, b) < 4.5 + Math.max(b.w, b.d) / 2));
   const change = layPieces(g.map, plan.id, ids, plan.middle, leaves);
@@ -276,9 +281,9 @@ export function momentGoal(g: Game, p: Soldier): Vec | undefined {
   const work = momentWork(g, p.team);
   if (!work) return undefined;
   if (work === "light") {
-    const { patience, pressed } = momentRules,
-      player = g.humanPlayerIds.some((id) => g.players[id]?.team === p.team);
-    if (g.tick < m.opens + (player ? patience.player : patience.alone)) return undefined;
+    const { patience, leisure, pressed } = momentRules,
+      whose = g.humanPlayerIds.some((id) => g.players[id]?.team === p.team) ? "player" : "alone";
+    if (g.tick < m.opens + patience[whose]) return undefined;
     let about = 0,
       ours = 0;
     for (const q of g.players) {
@@ -288,7 +293,7 @@ export function momentGoal(g: Game, p: Soldier): Vec | undefined {
       else if (away < plan.danger.r) ours++;
     }
     // Nor under more of his own than he can bear.
-    if ((about < pressed.men && !p.bagging) || ours > pressed.ours) return undefined;
+    if ((about < pressed.men && !p.bagging && g.tick < m.opens + leisure[whose]) || ours > pressed.ours) return undefined;
     // The fuse burns: only who can be there in time runs for it.
   } else if (mine > ((m.at - g.tick) / 30 - plan.cut) * 4) return undefined;
   let nearer = 0;

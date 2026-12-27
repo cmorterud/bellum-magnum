@@ -6,9 +6,11 @@ import type { Team } from "./sim-types";
 
 /** New ground, worked out by both ends from the plan alone (src/moment-ground.ts). */
 export type MomentGround =
+  // A cliff come down: a slope of its earth from `high` at `top` to `low` at `foot`, `half` either side of the line between.
+  | { kind: "slide"; top: Vec; foot: Vec; half: number; high: number; low: number }
   // A causeway along x broken in the middle: a path `path` metres either side of
   // its line sinks to `low` halfway, and beside it the ground falls away to `bed`.
-  { kind: "sag"; x: number; z: number; half: number; path: number; side: number; low: number; bed: number };
+  | { kind: "sag"; x: number; z: number; half: number; path: number; side: number; low: number; bed: number };
 
 export interface MomentPlan {
   /** Also the key it is remembered by once it has happened (DestructionState.fell). */
@@ -34,6 +36,8 @@ export interface MomentPlan {
   fall:
     | { kind: "topple"; foot: Vec; toward: Vec; figure?: string; lies?: string }
     | { kind: "bridge" }
+    // A cliff face: what it leaves comes down with it.
+    | { kind: "slide" }
     // The mine under the field (MapDefinition.mine, src/mine.ts), and how far round it the wood goes down.
     | { kind: "mine"; fells?: number };
   /** What it leaves to fight round. A piece without a baseY lies on the ground. */

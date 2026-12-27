@@ -1,3 +1,4 @@
+import { nekSlides, slideWay } from "./gallipoli-slide";
 import { groundHeight, hillHeight, type Box, type MapDefinition, type TrenchLine } from "./map";
 import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
@@ -484,6 +485,7 @@ const gallipoli = onceWork(function* () {
       // whistles blow again.
       zeroHour: { bombardSeconds: 20, phaseBombard: 8 },
     },
+    moment: nekSlides(),
     boxes,
     vegetation,
     terrain,
@@ -884,6 +886,7 @@ const gallipoli = onceWork(function* () {
   });
 
   // Fine waypoints through the flag works and every trench route, joined to the coarse field graph.
+  map.navigationPoints!.push(...slideWay());
   for (const f of sectors)
     for (let x = -10; x <= 10; x += 2) for (let z = -10; z <= 10; z += 2) map.navigationPoints!.push({ x: f.x + x, z: f.z + z });
   for (const r of [...terrain.communicationRoutes!, ...terrain.branchRoutes!])

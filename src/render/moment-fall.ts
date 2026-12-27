@@ -14,6 +14,7 @@ import type { Renderer } from "../rendering";
 import type { RenderScene } from "./scene";
 
 type Topple = Extract<MomentPlan["fall"], { kind: "topple" }>;
+type Ground<K> = Extract<NonNullable<MomentPlan["ground"]>, { kind: K }>;
 type Row = "deck" | "n" | "s";
 type Kind = "figure" | "top" | "foot" | `${"w" | "e"}-${Row}`;
 interface Part {
@@ -71,7 +72,7 @@ function partFor(self: Renderer, fall: MomentFall, id: string): Part {
     b = self.map.destruction!.objects[id].original;
   let kind: Kind, hinge: V3;
   if (plan.fall.kind === "bridge") {
-    const g = plan.ground!,
+    const g = plan.ground as Ground<"sag">,
       west = b.x < g.x,
       // What ties the girders across overhead stays with the north one.
       row: Row = b.z > g.z + 1 ? "s" : b.d > 2 && b.baseY! < plan.middle.y + 1 ? "deck" : "n";
@@ -173,7 +174,7 @@ function poseTower(self: Renderer, fall: MomentFall, topple: Topple, seconds: nu
 }
 
 function poseBridge(fall: MomentFall, seconds: number) {
-  const g = fall.plan.ground!,
+  const g = fall.plan.ground as Ground<"sag">,
     down = (Math.atan2(fall.plan.middle.y - g.low, g.half) * 180) / Math.PI;
   for (const { pivot, kind, hinge } of fall.parts.values()) {
     const west = kind.startsWith("w"),
@@ -191,8 +192,29 @@ function poseBridge(fall: MomentFall, seconds: number) {
     pivot.setRotation(turned.mul(rolled));
   }
 }
+// The rocks a cliff leaves start at its lip, one after another, and tumble down to where they lie.
+function poseSlide(self: Renderer, fall: MomentFall, seconds: number) {
+  const g = fall.plan.ground as Ground<"slide">,
+    dx = g.foot.x - g.top.x,
+    dz = g.foot.z - g.top.z,
+    long = Math.hypot(dx, dz);
+  for (const [i, leaf] of fall.plan.leaves.entries()) {
+    const visual = self.objectVisuals.get(leaf.id!);
+    if (!visual || !fall.ready.includes(leaf.id!)) continue;
+    const down = ((leaf.x - g.top.x) * dx + (leaf.z - g.top.z) * dz) / long,
+      t = clamp((seconds - 0.2 - i * 0.12) / (fall.plan.drop - 0.4 - i * 0.12)) ** 1.6,
+      back = down * (1 - t),
+      hop = Math.abs(Math.sin(t * 9 + i)) * (1 - t) * 1.2;
+    visual.enabled = seconds > 0.2;
+    visual.setPosition((-dx / long) * back, (g.high - g.low) * (back / long) + hop, (-dz / long) * back);
+  }
+}
 const pose = (self: Renderer, fall: MomentFall, seconds: number) =>
-  fall.plan.fall.kind === "bridge" ? poseBridge(fall, seconds) : poseTower(self, fall, fall.plan.fall as Topple, seconds);
+  fall.plan.fall.kind === "slide"
+    ? poseSlide(self, fall, seconds)
+    : fall.plan.fall.kind === "bridge"
+      ? poseBridge(fall, seconds)
+      : poseTower(self, fall, fall.plan.fall as Topple, seconds);
 
 // Each once, as its time passes.
 function towerEffects(self: Renderer, fall: MomentFall, topple: Topple, passes: (at: number) => boolean) {
@@ -224,7 +246,7 @@ function towerEffects(self: Renderer, fall: MomentFall, topple: Topple, passes: 
 function bridgeEffects(self: Renderer, fall: MomentFall, passes: (at: number) => boolean) {
   const core = self.battle().core,
     { middle, ground } = fall.plan,
-    g = ground!,
+    g = ground as Ground<"sag">,
     at = (dx: number, y: number, dz = 0): V3 => ({ x: middle.x + dx, y, z: middle.z + dz });
   if (passes(0)) {
     core.mine(at(0, g.low), 5, 7.31);
@@ -242,6 +264,27 @@ function bridgeEffects(self: Renderer, fall: MomentFall, passes: (at: number) =>
     core.shake(at(0, g.low), 0.7, 2.5);
   }
   if (passes(fall.plan.drop - 0.1)) core.shellDust(at(3, g.low + 0.2, 5), 1, 65);
+}
+
+function slideEffects(self: Renderer, fall: MomentFall, passes: (at: number) => boolean) {
+  const core = self.battle().core,
+    { top, foot, half, high, low } = fall.plan.ground as Ground<"slide">,
+    at = (t: number, side: number): V3 => {
+      const dx = foot.x - top.x,
+        dz = foot.z - top.z,
+        long = Math.hypot(dx, dz);
+      return { x: top.x + dx * t + (dz / long) * side, y: high + (low - high) * t, z: top.z + dz * t - (dx / long) * side };
+    };
+  // Charges along the face, then the whole of it runs down in its own dust.
+  for (const [i, side] of [0, -half * 0.8, half * 0.8].entries()) if (passes(i * 0.12)) core.blast(at(0.35, side), "heavy", 31 + i, 1);
+  for (let k = 0; k < 6; k++)
+    if (passes(0.4 + k * 0.4)) {
+      const t = 0.1 + k * 0.17;
+      for (const side of [-half * 0.6, half * 0.6]) core.stoneDust(at(t, side), 4 + k * 0.6, 40 + k * 2 + Number(side > 0));
+      self.debris.spawn(at(t, (k % 3) * 2 - 2), "stone", 7, 80 + k, { scale: 2, speed: 1.3, lift: 0.7 });
+      core.shake(at(t, 0), 0.6, 1.2);
+    }
+  if (passes(fall.plan.drop)) for (const side of [-half, 0, half]) core.stoneDust(at(1, side), 7, 60 + Math.round(side));
 }
 
 /** Its wreck goes into the still scenery with everything else. */
@@ -281,6 +324,7 @@ export function drawMomentFall(self: Renderer, g: RenderScene, tick: number) {
   const from = fall.drawn,
     passes = (at: number) => from < at && seconds >= at;
   if (plan.fall.kind === "bridge") bridgeEffects(self, fall, passes);
+  else if (plan.fall.kind === "slide") slideEffects(self, fall, passes);
   else towerEffects(self, fall, plan.fall, passes);
   fall.drawn = seconds;
   pose(self, fall, plan.fall.kind === "bridge" ? seconds : Math.min(seconds, plan.drop));
