@@ -187,6 +187,14 @@ export class RideAudio {
       } else if (e.news === "over") playChargeYell(audio, null, 7, 0.05);
       return;
     }
+    if (e.phase === "stand") {
+      if (e.news === "hold" || e.news === "lit") playWhistle(audio, null, 0.1, true);
+      else if (e.news === "broke") {
+        audio.bugle("charge", 0.07);
+        playChargeYell(audio, null, 8, 0.05);
+      }
+      return;
+    }
     if (e.phase !== "horse") return;
     const mine = e.actor === local,
       at = mine ? null : e.at;

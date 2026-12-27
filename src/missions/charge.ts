@@ -40,6 +40,7 @@ import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { chargeBeats } from "./charge-beats";
 import { bringOn, enemies, forParty, goalInReach, isPlayer, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
+import { burning, doused, stand, toStand } from "./charge-stand";
 import { finish, hearten, open, reached, recover } from "./flow";
 import { deal, lot } from "./variety";
 import type { CrewRole, LooseHorse, MissionGoal, MissionPlan, MissionScript, MissionState, Post, RidersState } from "./types";
@@ -349,7 +350,7 @@ function storm(g: Game, m: MissionState, s: ChargeSetting) {
   if (g.tick % 30) return;
   for (const p of g.players) {
     const role = m.roles[p.id];
-    if (role?.kind !== "storm" || p.hp <= 0) continue;
+    if (role?.kind !== "storm" || p.hp <= 0 || p.team !== g.map.mission!.team) continue;
     const trench = enemies(g).filter((q) => standing(q) && flat(q, p) < 34),
       wanted = m.goals.filter((q) => q.open && !q.done);
     const to: V3 | undefined = trench.length
@@ -359,7 +360,7 @@ function storm(g: Game, m: MissionState, s: ChargeSetting) {
         : undefined;
     if (to)
       role.goal =
-        m.stage === "wells" && !trench.length
+        (m.stage === "wells" || m.stage === "stand") && !trench.length
           ? { x: to.x + 4, y: groundHeight(to.x + 4, to.z, g.map), z: to.z }
           : { x: to.x, y: to.y, z: to.z };
   }
@@ -681,10 +682,7 @@ function wells(g: Game, m: MissionState, s: ChargeSetting) {
       "wells",
       s.wells.map((_, i) => i),
     ).filter((i) => !r.safe.includes(i) && !r.blown.includes(i));
-  if (!left.length) {
-    const all = !r.blown.length;
-    return finish(g, m, "won", all ? s.words.won : "Two wells are safe. The horses can drink", 11);
-  }
+  if (!left.length) return toStand(g, m, s);
   // They go up one after another, in another order each time.
   const next = left[0],
     at = m.tally.fuse + (r.safe.length + r.blown.length) * R.between * 30;
@@ -693,10 +691,14 @@ function wells(g: Game, m: MissionState, s: ChargeSetting) {
     m.goals.find((q) => q.id === w.id)!.mark = i === next ? "FIRST" : "SAVE";
   });
   if (g.tick < at) return;
-  const w = s.wells[next],
+  blow(g, m, s, next);
+}
+function blow(g: Game, m: MissionState, s: ChargeSetting, i: number) {
+  const r = m.ride!,
+    w = s.wells[i],
     goal = m.goals.find((q) => q.id === w.id)!;
   goal.open = false;
-  r.blown.push(next);
+  r.blown.push(i);
   g.emit({ type: "mission", phase: "burst", kind: "well", at: { x: w.x, y: groundHeight(w.x, w.z, g.map), z: w.z } });
   g.emit({ type: "mission", phase: "lost", goal: w.id, label: w.name });
   for (const p of g.players)
@@ -718,7 +720,17 @@ function riderBySelf(g: Game, m: MissionState, s: ChargeSetting, p: Soldier): Co
   // Down, he gets himself up again.
   if (p.downed) return { ...c, interact: true };
   if (h?.tied || m.result) return c;
-  const goal = m.goals.filter((q) => q.open && !q.done).sort((a, b) => flat(a, p) - flat(b, p))[0],
+  const todo = m.goals
+      .filter((q) => q.open && !q.done)
+      .sort((a, b) => Number(b.reach > 0) - Number(a.reach > 0) || flat(a, p) - flat(b, p))[0],
+    // Holding the wells from the saddle, he rides at whoever is coming.
+    foe =
+      h && m.stage === "stand" && !todo?.reach
+        ? enemies(g)
+            .filter(standing)
+            .sort((a, b) => flat(a, p) - flat(b, p))[0]
+        : undefined,
+    goal = foe ? { ...foe, reach: 0 } : todo,
     d = goal && flat(goal, p);
   // To the side of a well, clear of its trough.
   if (goal) c.yaw = Math.atan2(goal.x + (goal.reach ? 2.4 : 0) - p.x, -(goal.z - p.z));
@@ -771,6 +783,27 @@ export function chargeScript(s: ChargeSetting): MissionScript {
           toWells(g, m, s);
         },
       },
+      ...["stand", "stand-2"].map((id) => ({
+        id,
+        label: "the last stand",
+        set(g: Game, m: MissionState) {
+          over(g, m, s);
+          split(g, m, s);
+          for (const q of m.goals) q.done = true;
+          toWells(g, m, s);
+          for (const p of enemies(g)) sendAway(p);
+          // Which well was lost is drawn, not remembered.
+          const [lost, ...rest] = deal(
+            m,
+            "wells",
+            s.wells.map((_, i) => i),
+          );
+          m.ride!.safe = id === "stand" ? [lost, ...rest] : rest;
+          m.ride!.blown = id === "stand" ? [] : [lost];
+          m.goals.find((q) => q.id === s.wells[lost].id)!.open = id === "stand";
+          toStand(g, m, s);
+        },
+      })),
     ],
     beats: chargeBeats(s, (g, m, { x, z }) => shellFalls(g, m, s, { x, z, up: 7, ours: false })),
     begin(g, m) {
@@ -840,10 +873,12 @@ export function chargeScript(s: ChargeSetting): MissionScript {
       if (m.stage === "ride") ride(g, m, s);
       else if (m.stage === "split") guns(g, m, s);
       else if (m.stage === "wells") wells(g, m, s);
+      else if (m.stage === "stand") stand(g, m, s, (i) => blow(g, m, s, i));
     },
     done(g, m, goal) {
       const i = s.wells.findIndex((w) => w.id === goal.id);
       if (i < 0) return;
+      if (m.stage === "stand") return doused(m, s, i);
       goal.open = false;
       m.ride!.safe.push(i);
       hearten(g);
@@ -895,6 +930,12 @@ export function chargeScript(s: ChargeSetting): MissionScript {
       return true;
     },
     bySelf: (g, m, p) => riderBySelf(g, m, s, p),
+    view: {
+      chip(g) {
+        const at = burning(g.mission!);
+        return at === undefined ? undefined : { text: `WELL BLOWS IN ${Math.max(0, Math.ceil((at - g.tick) / 30))}`, urgent: true };
+      },
+    },
     halfway(g, _m, p, c) {
       if (!p.horse || p.hp <= 0 || p.downed) return false;
       rideStep({ tick: g.tick, map: g.map, dt: 0.5 }, p, c);

@@ -47,6 +47,10 @@ export function ridePrompt(g: Game, p: Soldier, k: RideKeys): string {
     return r.loose.some((q) => q.mate === p.id) && m.stage !== "wells" ? "<small>ANOTHER HORSE IS COMING TO YOU</small>" : "";
   }
   if (h.tied) return "<small>WAIT FOR THE WHISTLE</small>";
+  // Coming in to a fuse he is told to get off, not to jump the well.
+  const well = m.stage !== "ride" && m.goals.find((q) => q.open && !q.done && q.reach > 0 && Math.hypot(q.x - p.x, q.z - p.z) < 14);
+  if (well)
+    return `<small><b>${h.speed > 4.5 ? `${k.backward} · SLOW DOWN` : `${k.interact} · GET OFF`}</b> · ${well.label.toUpperCase()}</small>`;
   // In good time for whatever lies across his way, and then the moment to go.
   const far = jumpAhead(g.map, p, h, jumpCall.ready);
   if (far !== undefined) {
@@ -54,9 +58,6 @@ export function ridePrompt(g: Game, p: Soldier, k: RideKeys): string {
     return `<div class="jump-call${now ? " now" : ""}"><kbd>${k.jump}</kbd><strong>${now ? "JUMP!" : "GET READY TO JUMP"}</strong></div>`;
   }
   if (m.stage === "ride") return "";
-  const well = m.goals.find((q) => q.open && !q.done && q.reach > 0 && Math.hypot(q.x - p.x, q.z - p.z) < 14);
-  if (well)
-    return `<small><b>${h.speed > 4.5 ? `${k.backward} · SLOW DOWN` : `${k.interact} · GET OFF`}</b> · ${well.label.toUpperCase()}</small>`;
   return h.speed < 3 ? `<small>${k.interact} · GET OFF　 ${k.forward} · RIDE ON</small>` : "";
 }
 
@@ -73,6 +74,13 @@ export function rideNotice(g: Game, e: Extract<Event, { type: "mission" }>): { t
     };
     return lines[e.news];
   }
+  if (e.phase === "stand")
+    return {
+      hold: { text: "THEY ARE COMING BACK · HOLD THE WELLS", good: false },
+      wave: { text: "MORE OF THEM FROM THE TOWN", good: false },
+      lit: { text: `FUSE BURNING · ${e.label?.toUpperCase()}`, good: false },
+      broke: { text: "THE COLUMN IS HERE · THEY ARE RUNNING", good: true },
+    }[e.news];
   if (e.phase === "horse" && e.news === "thrown" && e.actor === g.localPlayerId) return { text: "YOUR HORSE IS HIT", good: false };
   return undefined;
 }
