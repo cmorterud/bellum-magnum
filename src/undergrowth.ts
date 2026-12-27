@@ -154,3 +154,48 @@ export function leafLitterMesh(seed = 3, leaves = 18): PlantMesh {
   }
   return m;
 }
+
+/** A boulder split along its own planes and half sunk in the slope, about 0.3 m across at scale 1, a smaller one beside it. */
+export function boulderMesh(seed = 5): PlantMesh {
+  const m = new Sheets();
+  for (const [cx, cz, size, key] of [
+    [0, 0, 0.15, 0],
+    [0.17, 0.09, 0.065, 40],
+  ]) {
+    // Each plane cuts the ball at its own depth; the flat faces between are the rock's.
+    const planes = Array.from({ length: 9 }, (_, i) => {
+      const h = i === 0 ? 0.96 : random(seed, key + i) * 1.1 - 0.25,
+        a = i * 2.39996 + random(seed, key + i + 20),
+        r = Math.sqrt(Math.max(0, 1 - h * h));
+      return { n: [Math.cos(a) * r, h, Math.sin(a) * r] as P, depth: i === 0 ? 0.6 : 0.72 + random(seed, key + i + 30) * 0.25 };
+    });
+    const at = (row: number, col: number): P => {
+      const down = (row / 5) * 2,
+        a = (col / 11) * Math.PI * 2,
+        d: P = [Math.sin(down) * Math.cos(a), Math.cos(down), Math.sin(down) * Math.sin(a)];
+      let r = 1;
+      for (const { n, depth } of planes) {
+        const facing = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+        if (facing > 0.1) r = Math.min(r, depth / facing);
+      }
+      return [cx + d[0] * r * size * 1.15, d[1] * r * size, cz + d[2] * r * size * 0.9];
+    };
+    const face = (a: P, b: P, c: P, id: number) => {
+      const u: P = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        v: P = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+        n: P = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      if (Math.hypot(...n) < 1e-9) return;
+      const shade = 0.66 + (random(seed, id) - 0.5) * 0.06,
+        // Paler where it sits in the weather, earthy at the foot.
+        tone = (p: P) => shade * (0.72 + 0.4 * Math.max(0, Math.min(1, p[1] / size + 0.3)));
+      m.indices.push(m.vertex(a, n, tone(a), key ? 1 : 0), m.vertex(b, n, tone(b), key ? 1 : 0), m.vertex(c, n, tone(c), key ? 1 : 0));
+    };
+    for (let row = 0; row < 5; row++)
+      for (let col = 0; col < 11; col++) {
+        const [a, b, c, d] = [at(row, col), at(row, col + 1), at(row + 1, col), at(row + 1, col + 1)];
+        if (row) face(a, b, c, row * 11 + col);
+        face(b, d, c, row * 11 + col);
+      }
+  }
+  return m;
+}

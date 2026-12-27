@@ -5,7 +5,7 @@ import type { Quality } from "./graphics-quality";
 import { ScatterField, ScatterRing, scatterMesh, scatterRules } from "./ground-scatter";
 
 // Draws the ground scatter ring (src/ground-scatter.ts): one instanced mesh
-// per kind, so at most six draw calls for every piece on screen. Pieces cast
+// per kind, so at most nine draw calls for every piece on screen. Pieces cast
 // no shadow and have no collider; the instance buffers are refilled only when
 // the eye has moved a step or a chunk changed.
 export class GroundScatterView {
@@ -18,6 +18,7 @@ export class GroundScatterView {
     readonly map: MapDefinition,
     readonly quality: Quality,
     material: pc.Material,
+    leaves: pc.Material,
   ) {
     const field = new ScatterField(map, { low: scatterRules.lowDensity, medium: scatterRules.mediumDensity, high: 1 }[quality]);
     this.ring = new ScatterRing(field);
@@ -29,11 +30,12 @@ export class GroundScatterView {
       mesh.setPositions(data.positions);
       mesh.setNormals(data.normals);
       mesh.setColors(data.colors);
+      if (data.uvs) mesh.setUvs(0, data.uvs);
       mesh.setIndices(data.indices);
       mesh.update(pc.PRIMITIVE_TRIANGLES);
       const entity = new pc.Entity(`scatter ${kind.id}`);
       this.root.addChild(entity);
-      const instance = new pc.MeshInstance(mesh, material, entity);
+      const instance = new pc.MeshInstance(mesh, data.uvs ? leaves : material, entity);
       instance.castShadow = false;
       instance.receiveShadow = true;
       // The ring surrounds the eye; the mesh's own bounds say nothing about it.

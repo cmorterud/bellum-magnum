@@ -1,6 +1,6 @@
 import { asOneProp } from "./prop-settle";
 import type { BackdropBox } from "./backdrop";
-import { groundHeight, type Box, type MapDefinition } from "./map";
+import { groundHeight, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { dressed } from "./map-traits";
 
@@ -20,88 +20,8 @@ export const gallipoliDressed = (map: MapDefinition) => dressed(map, "gallipoli-
 export const gallipoliCutTint: [number, number, number] = [1.32, 1.22, 1.0];
 
 // Kermes (holly) oak: dense, dark, prickly bushes knee to chest high, the
-// scrub that covered the Anzac gullies. Four shapes, picked per bush: a low
-// spreading mound, an upright clump, a wind-cut bush leaning off the sea and
-// a thin, half-dead one with bare stems. Lobes sway (the "scrub" kind);
-// stems don't. Parts are in world space around the bush's footprint.
-export type ScrubPart = {
-  type: "sphere" | "cylinder";
-  at: [number, number, number];
-  size: [number, number, number];
-  tint: string;
-  rotation?: [number, number, number];
-  sway: boolean;
-};
-export const hollyOakTints = { dark: "#37422a", mid: "#46512f", dry: "#666342", stem: "#4a3f31" } as const;
-export function hollyOakShape(seed: number) {
-  return Math.abs(seed) % 4;
-}
-export function hollyOakParts(b: Box, base: number, h: number, seed: number, stage = 0): ScrubPart[] {
-  const parts: ScrubPart[] = [],
-    shape = hollyOakShape(seed),
-    r = (k: number) => hash(seed * 1.37 + k * 7.1);
-  const lobe = (dx: number, dy: number, dz: number, w: number, hh: number, d: number, tint: string) =>
-    // Rounded, never a flat pancake: a lobe stands at least 0.7 of its width.
-    parts.push({ type: "sphere", at: [b.x + dx, base + dy, b.z + dz], size: [w, Math.max(hh, Math.min(w, d) * 0.7), d], tint, sway: true });
-  const stem = (dx: number, dz: number, height: number, lean: number, yaw: number) =>
-    parts.push({
-      type: "cylinder",
-      at: [b.x + dx, base + height * 0.45, b.z + dz],
-      size: [0.05, height, 0.05],
-      tint: hollyOakTints.stem,
-      rotation: [0, yaw, lean],
-      sway: false,
-    });
-  // A browned bush once it has been shot through or burnt.
-  const green = (k: number) => (stage ? hollyOakTints.dry : r(k) < 0.5 ? hollyOakTints.dark : hollyOakTints.mid);
-  const W = b.w,
-    D = b.d;
-  if (shape === 0) {
-    // Low mound: a ring of flattened lobes round a higher middle.
-    lobe(0, h * 0.55, 0, W * 0.7, h * 1.1, D * 0.7, green(0));
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + r(i) * 0.8;
-      lobe(Math.cos(a) * W * 0.3, h * 0.38, Math.sin(a) * D * 0.3, W * 0.42, h * 0.78, D * 0.42, green(i + 1));
-    }
-  } else if (shape === 1) {
-    // Upright clump: lobes stacked on short stems.
-    for (let i = 0; i < 3; i++)
-      stem((r(10 + i) - 0.5) * W * 0.3, (r(20 + i) - 0.5) * D * 0.3, h * 0.7, (r(30 + i) - 0.5) * 24, r(40 + i) * 180);
-    lobe(0, h * 0.45, 0, W * 0.55, h * 0.85, D * 0.55, green(0));
-    lobe(W * 0.08, h * 0.95, -D * 0.05, W * 0.42, h * 0.62, D * 0.42, green(1));
-    lobe(-W * 0.22, h * 0.6, D * 0.18, W * 0.36, h * 0.6, D * 0.38, green(2));
-    lobe(W * 0.2, h * 0.5, D * 0.15, W * 0.32, h * 0.55, D * 0.32, green(3));
-  } else if (shape === 2) {
-    // Wind-cut: long and low on the side away from the sea (west), lifting east.
-    for (let i = 0; i < 4; i++) {
-      const t = i / 3;
-      lobe(
-        (t - 0.5) * W * 0.8,
-        h * (0.35 + t * 0.3),
-        (r(50 + i) - 0.5) * D * 0.3,
-        W * 0.4,
-        h * (0.7 + t * 0.4),
-        D * (0.55 - t * 0.1),
-        green(i),
-      );
-    }
-  } else {
-    // Thin and half dead: a few small lobes on a tangle of bare stems.
-    for (let i = 0; i < 5; i++)
-      stem((r(60 + i) - 0.5) * W * 0.6, (r(70 + i) - 0.5) * D * 0.6, h * (0.6 + r(80 + i) * 0.5), (r(90 + i) - 0.5) * 50, r(100 + i) * 180);
-    for (let i = 0; i < 3; i++)
-      lobe(
-        (r(110 + i) - 0.5) * W * 0.5,
-        h * (0.5 + r(120 + i) * 0.4),
-        (r(130 + i) - 0.5) * D * 0.5,
-        W * 0.3,
-        h * 0.5,
-        D * 0.3,
-        i === 2 ? hollyOakTints.dry : green(i),
-      );
-  }
-  return parts;
-}
+// scrub that covered the Anzac gullies (its shapes: "scrub", src/foliage.ts).
+export const hollyOakTints = { dark: "#46532f", mid: "#566238", dry: "#7a7348" } as const;
 
 // ---------------------------------------------------------------------------
 // Monash Valley runs north to south behind Plugge's Plateau
@@ -180,31 +100,36 @@ export function dugoutParts(g: Dugout): BackdropBox[] {
   // Sandbag cheek walls running back into the slope either side of the door,
   // stepping down as the ground rises, so the dugout sits in the hillside.
   for (const s of [-1, 1])
-    for (let i = 0; i < 4; i++)
-      out.push({
-        x: g.x - f * (0.15 + i * 0.5),
-        y: g.floor - 0.05,
-        z: g.z + s * 0.82,
-        w: 0.5,
-        h: 1.5 - i * 0.28,
-        d: 0.36,
-        yaw: (hash(k + s * 9 + i) - 0.5) * 0.1,
-        color: bag[(i + (s > 0 ? 1 : 0)) % 3],
-      });
+    for (let i = 0; i < 4; i++) {
+      const courses = 6 - i;
+      for (let c = 0; c < courses; c++)
+        out.push({
+          x: g.x - f * (0.15 + i * 0.5 + (c % 2) * 0.12),
+          y: g.floor - 0.05 + c * 0.245,
+          z: g.z + s * (0.82 + (hash(k + c * 5 + i) - 0.5) * 0.05),
+          w: 0.56,
+          h: 0.29,
+          d: 0.38,
+          yaw: (hash(k + s * 9 + i + c * 3) - 0.5) * 0.2,
+          shape: "bag",
+          color: bag[(i + c + (s > 0 ? 1 : 0)) % 3],
+        });
+    }
   // Sandbag wall along the terrace edge, two courses, one gap.
   for (let i = 0; i < 5; i++) {
     if (i === 2) continue;
-    out.push({
-      x: g.x + f * 1.6,
-      y: g.floor,
-      z: g.z + (i - 2) * 0.56,
-      w: 0.32,
-      h: 0.2,
-      d: 0.52,
-      yaw: (hash(k + i) - 0.5) * 0.15,
-      color: bag[i % 3],
-    });
-    out.push({ x: g.x + f * 1.6, y: g.floor + 0.19, z: g.z + (i - 2) * 0.56 + 0.12, w: 0.3, h: 0.19, d: 0.5, color: bag[(i + 1) % 3] });
+    for (const c of [0, 1])
+      out.push({
+        x: g.x + f * 1.6,
+        y: g.floor + c * 0.19,
+        z: g.z + (i - 2) * 0.56 + c * 0.12,
+        w: 0.36,
+        h: 0.24,
+        d: 0.58,
+        yaw: (hash(k + i + c * 7) - 0.5) * 0.2,
+        shape: "bag",
+        color: bag[(i + c) % 3],
+      });
   }
   // The doorway: dark mouth, posts, lintel and the blanket.
   out.push({ x: g.x - f * 0.05, y: g.floor, z: g.z, w: 0.1, h: 1.45, d: 1.1, color: "#1d1a15" });
@@ -232,8 +157,8 @@ export function dugoutParts(g: Dugout): BackdropBox[] {
     color: hash(k * 3) < 0.5 ? "#6d6a5f" : "#4e5340",
   });
   out.push({ x: g.x - f * 1.0, y: g.floor + 1.52, z: g.z, w: 1.3, h: 0.12, d: 1.8, lean: -f * 0.1, color: "#8f7a57" });
-  out.push({ x: g.x - f * 0.2, y: g.floor + 1.55, z: g.z - 0.5, w: 0.3, h: 0.18, d: 0.48, color: bag[0] });
-  out.push({ x: g.x - f * 0.3, y: g.floor + 1.55, z: g.z + 0.55, w: 0.3, h: 0.18, d: 0.48, color: bag[2] });
+  out.push({ x: g.x - f * 0.2, y: g.floor + 1.55, z: g.z - 0.5, w: 0.34, h: 0.2, d: 0.52, shape: "bag", color: bag[0] });
+  out.push({ x: g.x - f * 0.3, y: g.floor + 1.55, z: g.z + 0.55, w: 0.34, h: 0.2, d: 0.52, shape: "bag", color: bag[2] });
   return out;
 }
 
@@ -521,9 +446,10 @@ export function landmarkDressing(map: MapDefinition): BackdropBox[] {
             x: t.x + nx * 1.03 + nz * along,
             y: foot + c * 0.26,
             z: t.z + nz * 1.03 + nx * along,
-            w: nx ? 0.14 : 0.5,
-            h: 0.27,
-            d: nx ? 0.5 : 0.14,
+            w: nx ? 0.24 : 0.54,
+            h: 0.3,
+            d: nx ? 0.54 : 0.24,
+            shape: "bag",
             yaw: (hash(c * 17 + j + nx * 3 + nz * 5) - 0.5) * 0.08,
             color: bag[(c + j) % 3],
           });
@@ -676,89 +602,4 @@ export function gallipoliDressingParts(map: MapDefinition): { fixed: BackdropBox
 export function gallipoliDressingBoxes(map: MapDefinition): BackdropBox[] {
   const { fixed, loose } = gallipoliDressingParts(map);
   return [...fixed, ...loose];
-}
-
-// One bush as one mesh (one draw, merged further by the cover batch): its
-// lobes and stems in the bush's frame, centred on its footprint at its foot,
-// with vertex colours and the wind stream (src/wind.ts). The weight rises
-// with height so the crown moves and the foot stays put; stems stay still.
-export type ScrubMesh = { positions: number[]; normals: number[]; colors: number[]; indices: number[]; sway: number[] };
-const unitSphere = (() => {
-  const positions: number[] = [],
-    indices: number[] = [],
-    lat = 6,
-    lon = 9;
-  for (let i = 0; i <= lat; i++) {
-    const t = (i / lat) * Math.PI;
-    for (let j = 0; j <= lon; j++) {
-      const p = (j / lon) * Math.PI * 2;
-      positions.push(Math.sin(t) * Math.cos(p) * 0.5, Math.cos(t) * 0.5, Math.sin(t) * Math.sin(p) * 0.5);
-    }
-  }
-  for (let i = 0; i < lat; i++)
-    for (let j = 0; j < lon; j++) {
-      const a = i * (lon + 1) + j,
-        b = a + lon + 1;
-      indices.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-  return { positions, normals: positions.map((v) => v * 2), indices };
-})();
-const unitStem = (() => {
-  const positions: number[] = [],
-    normals: number[] = [],
-    indices: number[] = [],
-    n = 5;
-  for (let j = 0; j <= n; j++) {
-    const p = (j / n) * Math.PI * 2,
-      x = Math.cos(p),
-      z = Math.sin(p);
-    positions.push(x * 0.5, -0.5, z * 0.5, x * 0.5, 0.5, z * 0.5);
-    normals.push(x, 0, z, x, 0, z);
-  }
-  for (let j = 0; j < n; j++) indices.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 2, j * 2 + 1, j * 2 + 3);
-  return { positions, normals, indices };
-})();
-const linearTint = (hex: string) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
-export function hollyOakMesh(
-  parts: ScrubPart[],
-  origin: { x: number; y: number; z: number },
-  height: number,
-  phase: (x: number, y: number, z: number) => number,
-): ScrubMesh {
-  const out: ScrubMesh = { positions: [], normals: [], colors: [], indices: [], sway: [] };
-  for (const part of parts) {
-    const unit = part.type === "sphere" ? unitSphere : unitStem,
-      first = out.positions.length / 3,
-      tint = linearTint(part.tint);
-    const [sx, sy, sz] = part.size,
-      [ox, oy, oz] = part.at;
-    const lean = ((part.rotation?.[2] ?? 0) * Math.PI) / 180,
-      yaw = ((part.rotation?.[1] ?? 0) * Math.PI) / 180;
-    const cl = Math.cos(lean),
-      sl = Math.sin(lean),
-      cy = Math.cos(yaw),
-      syw = Math.sin(yaw);
-    const turn = (x: number, y: number, z: number) => {
-      const lx = x * cl - y * sl,
-        ly = x * sl + y * cl;
-      return [lx * cy + z * syw, ly, -lx * syw + z * cy];
-    };
-    for (let i = 0; i < unit.positions.length; i += 3) {
-      const p = turn(unit.positions[i] * sx, unit.positions[i + 1] * sy, unit.positions[i + 2] * sz);
-      const x = ox - origin.x + p[0],
-        y = oy - origin.y + p[1],
-        z = oz - origin.z + p[2];
-      // Normals of a scaled sphere: divide by the scale, then turn.
-      const n = turn(unit.normals[i] / sx, unit.normals[i + 1] / sy, unit.normals[i + 2] / sz),
-        length = Math.hypot(...n) || 1;
-      out.positions.push(x, y, z);
-      out.normals.push(n[0] / length, n[1] / length, n[2] / length);
-      const shade = 0.82 + 0.18 * Math.max(0, Math.min(1, y / Math.max(0.1, height)));
-      out.colors.push(tint[0] * shade, tint[1] * shade, tint[2] * shade, 1);
-      const up = part.sway ? Math.max(0, Math.min(1, y / Math.max(0.1, height))) : 0;
-      out.sway.push(up * up, 0.1 * up, phase(origin.x + x, origin.y + y, origin.z + z), 0);
-    }
-    for (const i of unit.indices) out.indices.push(first + i);
-  }
-  return out;
 }

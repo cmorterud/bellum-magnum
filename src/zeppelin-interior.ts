@@ -16,6 +16,7 @@ export const interiorTints = {
   cell: "#d7c49c",
   cellShade: "#6e5c40",
   netting: "#3e3428",
+  cord: "#5a4a36",
   girder: "#a3a89f",
   pipe: "#8a7650",
   bomb: "#3f4640",
@@ -39,37 +40,67 @@ export function cushion(
   hex = interiorTints.cell,
   shade = interiorTints.cellShade,
 ) {
-  const n = 8,
-    m = 10,
+  // The cords of the net cross the skin in diamonds, along the diagonals of
+  // this grid: the skin swells between them and is drawn in where they meet.
+  const n = 2 * Math.max(3, Math.round((x1 - x0) / 0.58)),
+    m = 2 * Math.max(3, Math.round((y1 - y0) / 0.58)),
     base = out.positions.length / 3,
     light = linear(hex),
-    dark = linear(shade);
+    dark = linear(shade),
+    cord = linear(interiorTints.cord);
   const depth = (u: number, v: number) => bulge * Math.sin(Math.PI * u) ** 0.7 * Math.sin(Math.PI * v) ** 0.7;
+  const knot = (i: number, j: number) => (i + j) % 2 === 0;
   for (let i = 0; i <= n; i++)
     for (let j = 0; j <= m; j++) {
       const u = i / n,
         v = j / m,
         x = x0 + (x1 - x0) * u,
-        y = y0 + (y1 - y0) * v;
-      out.positions.push(x, y, z + facing * depth(u, v));
+        y = y0 + (y1 - y0) * v,
+        inside = i > 0 && j > 0 && i < n && j < m;
+      out.positions.push(x, y, z + facing * (depth(u, v) - (inside && knot(i, j) ? Math.min(0.03, bulge * 0.12) : 0)));
       // Normal from the bulge's slope.
       const e = 1e-3,
         du = (depth(Math.min(1, u + e), v) - depth(Math.max(0, u - e), v)) / (2 * e * (x1 - x0));
       const dv = (depth(u, Math.min(1, v + e)) - depth(u, Math.max(0, v - e))) / (2 * e * (y1 - y0));
-      const nx = -du * facing,
-        ny = -dv * facing,
+      const nx = -du,
+        ny = -dv,
         l = Math.hypot(nx, ny, 1);
-      out.normals.push((nx / l) * facing, (ny / l) * facing, facing / l);
-      // Folds of the skin darken toward the frames.
-      const t = Math.pow(Math.sin(Math.PI * u) * Math.sin(Math.PI * v), 0.6);
+      out.normals.push(nx / l, ny / l, facing / l);
+      // Folds of the skin darken toward the frames, and into every knot of the net.
+      const t = Math.pow(Math.sin(Math.PI * u) * Math.sin(Math.PI * v), 0.6) * (knot(i, j) ? 0.72 : 1);
       out.colors.push(dark[0] + (light[0] - dark[0]) * t, dark[1] + (light[1] - dark[1]) * t, dark[2] + (light[2] - dark[2]) * t, 1);
     }
   for (let i = 0; i < n; i++)
     for (let j = 0; j < m; j++) {
       const a = base + i * (m + 1) + j,
-        b = a + m + 1;
-      if (facing > 0) out.indices.push(a, b, a + 1, a + 1, b, b + 1);
-      else out.indices.push(a, a + 1, b, a + 1, b + 1, b);
+        b = a + m + 1,
+        level = knot(i, j),
+        // Split along the cord.
+        faces = level ? [a, b, b + 1, a, b + 1, a + 1] : [a, b, a + 1, a + 1, b, b + 1];
+      for (let k = 0; k < 6; k += 3) out.indices.push(faces[k], faces[k + (facing > 0 ? 1 : 2)], faces[k + (facing > 0 ? 2 : 1)]);
+      // The cord itself, just proud of the skin.
+      const from = level ? a : a + 1,
+        to = level ? b + 1 : b,
+        first = out.positions.length / 3,
+        dx = out.positions[to * 3] - out.positions[from * 3],
+        dy = out.positions[to * 3 + 1] - out.positions[from * 3 + 1],
+        l = Math.hypot(dx, dy) / 0.006;
+      for (const [at, side] of [
+        [from, -1],
+        [from, 1],
+        [to, 1],
+        [to, -1],
+      ]) {
+        out.positions.push(
+          out.positions[at * 3] - (dy / l) * side,
+          out.positions[at * 3 + 1] + (dx / l) * side,
+          out.positions[at * 3 + 2] + facing * 0.006,
+        );
+        out.normals.push(out.normals[at * 3], out.normals[at * 3 + 1], out.normals[at * 3 + 2]);
+        out.colors.push(...cord, 1);
+      }
+      const flip = dx * facing > 0;
+      out.indices.push(first, first + (flip ? 3 : 1), first + 2, first, first + 2, first + (flip ? 1 : 3));
     }
 }
 
@@ -158,10 +189,78 @@ export function cellWalls(): Wall[] {
 }
 export const cellBulge = (w: Wall) => (Math.abs(w[4]) === 2 ? 0.2 : Math.abs(w[4]) === 1.5 ? 0.34 : 0.55);
 
+// A duralumin girder as Zeppelin's works stamped them: a thin angle at each
+// corner and lacing in a zigzag between, so that it is mostly air. It runs
+// `long` from its middle foot (x, y, z) up, along the ship or across her.
+function girder(out: BackdropBox[], x: number, y: number, z: number, long: number, run: "up" | "along" | "across", size: number) {
+  const g = interiorTints.girder,
+    lace = "#8b9189",
+    angle = size * 0.2,
+    s = (size - angle) / 2,
+    n = Math.max(2, Math.round(long / (size * 2.3))),
+    step = long / n,
+    slant = Math.hypot(step, 2 * s),
+    lean = Math.atan2(2 * s, step),
+    t = 0.011;
+  for (const a of [-s, s])
+    for (const b of [-s, s])
+      out.push(
+        run === "up"
+          ? { x: x + a, y, z: z + b, w: angle, h: long, d: angle, color: g }
+          : run === "along"
+            ? { x, y: y + a - angle / 2, z: z + b, w: long, h: angle, d: angle, color: g }
+            : { x: x + b, y: y + a - angle / 2, z, w: angle, h: angle, d: long, color: g },
+      );
+  for (let k = 0; k < n; k++) {
+    const turn = k % 2 ? -1 : 1,
+      from = k * step;
+    // The side toward the wall is never seen, so it has no lacing.
+    if (run === "up")
+      out.push({ x: x - turn * s, y: y + from, z: z - Math.sign(z) * s, w: t, h: slant, d: t, lean: -turn * lean, color: lace });
+    for (const side of run === "along" ? [-Math.sign(z) * s] : [-s, s]) {
+      if (run === "up") {
+        out.push({ x: x + side, y: y + from, z: z + turn * s, w: t, h: slant, d: t, yaw: Math.PI / 2, lean: -turn * lean, color: lace });
+        continue;
+      }
+      // Leaned right over about the foot, a lace runs along the ship; turned a quarter, across her.
+      const over = -Math.PI / 2 + turn * lean,
+        start = from - long / 2;
+      out.push(
+        run === "along"
+          ? { x: x + start, y: y - turn * s, z: z + side, w: t, h: slant, d: t, lean: over, color: lace }
+          : { x: x + side, y: y - turn * s, z: z - start, w: t, h: slant, d: t, yaw: Math.PI / 2, lean: over, color: lace },
+      );
+    }
+  }
+}
+
+// The rings' frames (stern half): a girder up each keel wall and one across
+// every 2.5 m; in the gallery one up each gas-cell wall every 5 m, with
+// stringers along them.
+function frames(out: BackdropBox[]) {
+  const open = (x: number) => Math.abs(x) < 10.5 || Math.abs(Math.abs(x) - 30) < 6.5 || Math.abs(x) > 48.8;
+  for (let x = -48.75; x < 0; x += 2.5) {
+    if (open(x)) continue;
+    for (const z of [-1.93, 1.93]) girder(out, x, keel, z, 2.8, "up", 0.13);
+    girder(out, x, keel + 2.72, 0, 3.8, "across", 0.13);
+  }
+  for (let x = -50; x < 0; x += 5) {
+    if (open(x) && Math.abs(x) <= 48.8) continue;
+    for (const z of [-1.43, 1.43]) girder(out, x, gallery, z, 12.5 - gallery, "up", 0.13);
+    girder(out, x, 9.3, 0, 2.8, "across", 0.13);
+  }
+  for (const [x0, x1] of [
+    [-51, -36],
+    [-24, -10],
+  ])
+    for (const y of [7.2, 9.6, 11.6]) for (const z of [-1.43, 1.43]) girder(out, (x0 + x1) / 2, y, z, x1 - x0, "along", 0.09);
+}
+
 // Girders, netting, pipes, bomb racks and doors as boxes (stern half).
 export function interiorBoxes(): BackdropBox[] {
   const out: BackdropBox[] = [],
     g = interiorTints.girder;
+  frames(out);
   // The keel's triangulated girders: a diagonal across every 2.5 m panel of
   // each wall, alternating, so the walls read as Warren trusses.
   for (const [a, b] of keelBays)
@@ -172,11 +271,12 @@ export function interiorBoxes(): BackdropBox[] {
         lean = Math.atan2(run, rise);
       for (const z of [-1.93, 1.93]) {
         const up = (k + (z > 0 ? 1 : 0)) % 2 === 0;
-        out.push({ x: up ? x : x + run, y: keel + 0.12, z, w: 0.05, h: length, d: 0.05, lean: up ? -lean : lean, color: g });
+        // Two flat bars a hand apart.
+        for (const off of [-0.035, 0.035])
+          out.push({ x: (up ? x : x + run) + off, y: keel + 0.12, z, w: 0.018, h: length, d: 0.03, lean: up ? -lean : lean, color: g });
       }
       // A longitudinal at hand height and one under the ceiling.
-      for (const z of [-1.92, 1.92])
-        for (const y of [keel + 1.05, keel + 2.6]) out.push({ x: x + run / 2, y, z, w: run, h: 0.05, d: 0.05, color: g });
+      for (const z of [-1.92, 1.92]) for (const y of [keel + 1.05, keel + 2.6]) girder(out, x + run / 2, y, z, run, "along", 0.07);
     }
   // Fuel and water lines along the keel, under its ceiling.
   for (const [a, b] of [
@@ -200,21 +300,6 @@ export function interiorBoxes(): BackdropBox[] {
             ]
           : [[a, b]])
           out.push({ x: (x0 + x1) / 2, y, z, w: x1 - x0, h: 0.025, d: 0.025, color: interiorTints.netting });
-  // Netting over the station's and bay's cells: a coarse grid of cords.
-  for (const [a, b, z] of [
-    [-36, -24, 4.5],
-    [-10, 0, 5],
-  ] as const)
-    for (const zz of [z - 0.5, -z + 0.5]) {
-      for (let x = a + 0.75; x < b; x += 1.5)
-        if (!inBayTower(x, zz))
-          out.push({ x, y: gallery + 2.7, z: zz, w: 0.025, h: 9.4 - gallery - 2.7, d: 0.025, color: interiorTints.netting });
-      for (const y of [gallery + 3.3, gallery + 3.9]) {
-        const x0 = inBayTower(a + 1, zz) ? -2 : a,
-          x1 = b;
-        out.push({ x: (x0 + x1) / 2, y, z: zz, w: x1 - x0, h: 0.025, d: 0.025, color: interiorTints.netting });
-      }
-    }
   // Bomb racks: a beam along the bay's -z wall above head height, its bombs
   // slung from it (drawn by bombs()), and a second beam for the carriers.
   out.push({ x: -5.5, y: keel + 3.42, z: -4.62, w: 8.4, h: 0.12, d: 0.16, color: interiorTints.rack });

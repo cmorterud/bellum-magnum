@@ -1,4 +1,4 @@
-import { tuft, stones, brass, tins, fragments, splinters } from "../../scatter-kinds";
+import { tuft, cushions, rocks, stones, brass, tins, fragments, splinters } from "../../scatter-kinds";
 import type { MapScene } from "../map-scene";
 
 export const gallipoliScene: MapScene = {
@@ -19,7 +19,9 @@ export const gallipoliScene: MapScene = {
   wind: { strength: 0.58, gust: 0.42, toward: 95 },
   // Anzac, August 1915: dry sandstone ridges, bleached grass, jam tins.
   scatter: [
-    tuft("#8c7d4c", "#c2ad72", 0.9),
+    tuft("#8c7d4c", "#c2ad72", 1.7, [0.8, 1.6]),
+    cushions("#6c7148", "#94835c", 0.6),
+    rocks("#b8a27a", "#94805e", 0.05),
     stones("#b39a72", "#8c7556"),
     brass(),
     tins("#7c7466", "#9a6b3a", 0.035),

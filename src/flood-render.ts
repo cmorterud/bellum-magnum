@@ -4,6 +4,8 @@ import type { MapDefinition } from "./map";
 import type { Renderer } from "./rendering";
 import { floodBanks, floodRules, floodSurface, mineBlown } from "./standing-water";
 import { color } from "./render/shared";
+import { nightField } from "./night";
+import { moonlitWater } from "./render/night-look";
 
 // A flooded valley's water (src/standing-water.ts), drawn as one flat sheet
 // from bank to bank. The mud cuts it: wherever the ground stands higher the
@@ -57,7 +59,8 @@ export function buildFlood(self: Renderer) {
     root = self.joint("flood", self.mapRoot),
     mesh = new pc.Mesh(self.app.graphicsDevice);
   layFlood(mesh, map);
-  let water = self.materials.get("flood water");
+  const name = nightField(map) ? "black flood water" : "flood water";
+  let water = self.materials.get(name);
   if (!water) {
     water = new pc.StandardMaterial();
     // Flanders clay in suspension, a dull grey sheen over it.
@@ -68,8 +71,9 @@ export function buildFlood(self: Renderer) {
     water.normalMap = self.texture("coastal ripples", 256, 256, () => coastalWaterNormals());
     water.normalMapTiling.set(0.3, 0.3);
     water.bumpiness = 0.35;
+    if (nightField(map)) moonlitWater(water);
     water.update();
-    self.materials.set("flood water", water);
+    self.materials.set(name, water);
   }
   root.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, water, root)], castShadows: false });
   views.set(self, { map, mesh, blown: mineBlown(map) });

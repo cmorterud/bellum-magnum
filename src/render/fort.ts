@@ -8,6 +8,8 @@ import { backdropBoxMesh } from "../backdrop";
 import { FortDustView } from "../fort-dust-view";
 import { skyIntensity } from "./sky-light";
 import { siegeMarks } from "../fort-marks";
+import { fortLife } from "../fort-life";
+import { buildFallenStones, buildVaultArches } from "./fort-stone";
 import { thumpShake } from "../fort-siege";
 import * as pc from "playcanvas";
 import type { Renderer } from "../rendering";
@@ -101,7 +103,7 @@ export function buildFort(self: Renderer) {
   const fort = self.map.fort!;
   self.fortLamps = [];
   // Marks of the siege (polish E6): one vertex-coloured mesh.
-  const marks = backdropBoxMesh(siegeMarks(self.map));
+  const marks = backdropBoxMesh([...siegeMarks(self.map), ...fortLife(self.map)]);
   if (marks.indices.length) {
     const mesh = new pc.Mesh(self.app.graphicsDevice);
     mesh.setPositions(marks.positions);
@@ -114,6 +116,8 @@ export function buildFort(self: Renderer) {
     instance.castShadow = false;
     siege.addComponent("render", { meshInstances: [instance], castShadows: false });
   }
+  buildVaultArches(self);
+  buildFallenStones(self);
   const previous = self.batchGroup;
   const slab = (
     name: string,
@@ -261,16 +265,19 @@ export function buildFort(self: Renderer) {
   let waterMaterial = self.materials.get("cistern water");
   if (!waterMaterial) {
     waterMaterial = new pc.StandardMaterial();
-    waterMaterial.diffuse = color("#292d25");
-    waterMaterial.emissive = color("#0a1210");
-    waterMaterial.specular = color("#929b8e");
-    waterMaterial.gloss = 0.79;
+    // Black, and still enough to hold the lamps over it.
+    waterMaterial.diffuse = color("#161a16");
+    waterMaterial.emissive = color("#030605");
+    waterMaterial.specular = color("#c3c6ba");
+    waterMaterial.gloss = 0.82;
+    // No sky down here to mirror.
+    waterMaterial.useSkybox = false;
     waterMaterial.opacity = 0.87;
     waterMaterial.blendType = pc.BLEND_NORMAL;
     waterMaterial.depthWrite = false;
     waterMaterial.normalMap = self.texture("cistern ripples", 128, 128, () => cisternWaterNormals());
     waterMaterial.normalMapTiling.set(2, 2);
-    waterMaterial.bumpiness = 0.8;
+    waterMaterial.bumpiness = 0.45;
     waterMaterial.update();
     self.materials.set("cistern water", waterMaterial);
   }

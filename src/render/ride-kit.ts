@@ -2,3 +2,6 @@
 // timber slides. Fetched only for a battlefield that has them (map-models.ts).
 export { SidecarView } from "../sidecar-render";
 export { buildTimberSlides, drawTimberSlides } from "./timber-slides";
+
+/** The granite of the valley the slides run down. */
+export { outcropMesh } from "../outcrop";
