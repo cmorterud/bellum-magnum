@@ -130,7 +130,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 109: scenes as a line falls (src/phase-scenes.ts): OffensiveState.scene, nobody hurt while one
 // plays, and "landmark" changes that lay new cover (DestructionChange.shapes).
 // 110: a horse climbs out of a trench he is ridden along (wayOut, src/cavalry/horse.ts), and the riders who come through stay (src/cavalry/course.ts).
-export const coopProtocol = 110;
+// 111: the Dawn Patrol flies two crews (src/missions/dawn/crews.ts): AirState.crews, MissionState.crewmen, and four seats on that field.
+export const coopProtocol = 111;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

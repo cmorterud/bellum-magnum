@@ -65,6 +65,8 @@ export const patrolRules = {
     need: { recruit: 3, regular: 4, veteran: 5 },
     deadly: 1,
     spares: 1,
+    // Seconds a crew with no spare machine left is away, while the other holds on.
+    away: { recruit: 15, regular: 25, veteran: 35 },
   },
   // What comes at the squadron on the way over the lines, and after the second balloon.
   divers: { recruit: 2, regular: 2, veteran: 3 },

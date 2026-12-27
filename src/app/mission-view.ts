@@ -278,7 +278,7 @@ function friendsNews(news: AirNews): { text: string; good: boolean } | undefined
     joined: { text: "A SECOND PLANE JOINS YOU", good: true },
     lost: { text: "YOUR FRIENDS ARE GOING DOWN", good: false },
     back: { text: "YOUR FRIENDS HAVE A NEW PLANE", good: true },
-    sitOut: { text: "YOUR FRIENDS ARE OUT OF PLANES · FINISH THE JOB", good: false },
+    sitOut: { text: "YOUR FRIENDS ARE OUT OF PLANES · HOLD ON TILL THEY ARE BACK", good: false },
     fire: { text: "YOUR FRIENDS ARE ON FIRE · COVER THEM", good: false },
     fireOut: { text: "THEIR FIRE IS OUT · STAY WITH THEM", good: true },
     engineStops: { text: "THEIR ENGINE HAS STOPPED", good: false },

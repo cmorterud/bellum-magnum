@@ -60,7 +60,11 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
     alone = !!m.crewmen?.includes(flies ? a.gunner : a.pilot),
     other = otherCrew(m, a);
   if (a.out)
-    return { text: m.stage === "home" ? "NO PLANES LEFT · WATCH THEM HOME" : "NO PLANES LEFT · YOU ARE BACK WHEN THIS JOB IS DONE" };
+    return {
+      text: other?.c.safe
+        ? "NO PLANES LEFT · YOUR FRIENDS ARE DOWN SAFELY"
+        : `NO PLANES LEFT · BACK IN ${Math.max(1, Math.ceil((a.out - tick) / 30))} IF YOUR FRIENDS HOLD ON`,
+    };
   if (a.lostAt !== undefined)
     return {
       text:

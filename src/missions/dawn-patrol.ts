@@ -65,14 +65,14 @@ function toTrain(g: Game, m: MissionState) {
   for (const c of crews) Object.assign(c, { bombs: R.bombs, rounds: Math.max(c.rounds, 400) });
   m.orders = "Bomb the train before it reaches the tunnel";
   Object.assign(m.air!, makeUpTrain(g, R.train.cars + (crews.length > 1 ? R.pair.cars : 0)));
-  regroup(g, m);
+  regroup(g, m, true);
   open(g, m, "train");
 }
 function toMelee(g: Game, m: MissionState) {
   goal(m, "dogfight").open = true;
   m.orders = "Shoot them down. Help friends with an enemy behind them";
   for (const c of m.air!.crews) c.rounds = R.vickers.rounds;
-  regroup(g, m);
+  regroup(g, m, true);
   open(g, m, "melee");
   callCircus(g, m, ours(m));
 }
@@ -80,7 +80,7 @@ function toHome(g: Game, m: MissionState) {
   goal(m, "home").open = true;
   m.orders = "Fly home and land on the big green field";
   for (const c of m.air!.crews) c.rounds = Math.max(c.rounds, 300);
-  regroup(g, m);
+  regroup(g, m, true);
   open(g, m, "home");
   // The man who led them has the players to himself.
   if (foes(m).some((p) => p.kind === "triplane")) news(g, "ace", 1);
@@ -241,6 +241,7 @@ export const dawnPatrol: MissionScript = {
     for (const c of a.crews) flyCrew(g, m, c);
     // Nobody left to fly: the last of it plays without them.
     flySquadron(g, m);
+    if (!m.result) regroup(g, m);
     flyFoes(g, m);
     keepPicture(m, g.tick);
     bombs(g, m);

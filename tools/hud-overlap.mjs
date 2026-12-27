@@ -167,10 +167,12 @@ const stages = {
   // A second machine of players on fire beside them.
   "flight-friends": {
     query: "map=flanders-sky",
-    run: `const air = g.mission.air, own = g.mission.planes[0], mate = g.mission.planes.find((q) => q.id === 3) ?? g.mission.planes[1];
-      g.mission.stage = "balloons"; air.rails = false; Object.assign(own, { x: 300, y: 250, z: 0 }); Object.assign(mate, { side: "ours", x: 340, y: 250, z: -60 });
-      delete air.crews[0].leak; Object.assign(air.crews[0], { pilot: p.id, gunner: 1 - p.id, ground: false, speed: 45, throttle: 1 });
-      air.crews[1] = { ...structuredClone(air.crews[0]), id: mate.id, pilot: 2, gunner: 3, fire: { left: 8, out: 0 } }; r.advance(1);`,
+    run: `const air = g.mission.air, own = g.mission.planes[0];
+      g.mission.stage = "balloons"; air.rails = false; g.humanPlayerIds.splice(0, 9, p.id, 1 - p.id, 2); r.advance(1);
+      Object.assign(own, { x: 300, y: 250, z: 0 }); Object.assign(g.mission.planes.find((q) => q.id === 3), { x: 340, y: 250, z: -60 });
+      for (const crew of air.crews) Object.assign(crew, { ground: false, speed: 45, throttle: 1 });
+      delete air.crews[0].leak; air.crews[1].fire = { left: 8, out: 0 };
+      g.mission.planes.push({ ...own, id: 40, side: "theirs", kind: "albatros", x: 420, hp: 50 }); r.advance(1);`,
   },
   // Low behind the train: the longest line of all.
   "flight-train": {

@@ -644,25 +644,32 @@ describe("two crews", () => {
     expect([first.hp, second.hp]).toEqual([100, 80]);
     expect(g.players[2].x).toBeCloseTo(she.x, -1);
   });
-  it("leaves a crew with no machine watching the other, and brings them back for the next job", () => {
+  it("leaves a crew with no machine watching the other, and brings them back while it holds on", () => {
     const g = patrol([0, 1, 2, 3]);
     till(g, "balloons");
     air(g).spares = 0;
     const second = air(g).crews[1];
     second.hp = -1;
     for (let i = 0; i < 400 && !second.out; i++) fly(g);
-    expect(second.out).toBe(true);
+    expect(second.out).toBeGreaterThan(g.tick);
     expect(g.mission!.result).toBeUndefined();
     expect(machines(g)).toEqual([1]);
     const first = own(g);
     fly(g);
     expect(Math.hypot(g.players[2].x - first.x, g.players[2].z - first.z)).toBeLessThan(5);
+    second.out = g.tick + 1;
+    seatsOf(g).hp = 100;
+    fly(g);
+    fly(g);
+    expect(second.out).toBeUndefined();
+    expect(machines(g)).toEqual([1, 3]);
+    // Out again, the next job brings them back at once.
+    air(g).crews[1].out = g.tick + 900;
+    g.mission!.planes = g.mission!.planes!.filter((p) => p.id !== 3);
     for (const b of air(g).balloons) b.burnt = g.tick;
-    // The first crew can't be shot down before it.
     seatsOf(g).hp = 100;
     fly(g);
     expect(g.mission!.stage).toBe("train");
-    expect(second.out).toBeUndefined();
     expect(machines(g)).toEqual([1, 3]);
   });
   it("fails only when the last of them is down", () => {

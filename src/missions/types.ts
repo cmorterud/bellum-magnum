@@ -114,8 +114,8 @@ export interface FlightCrew {
   /** The tick she was shot down or broken, and whether she has met the ground since. */
   lostAt?: number;
   wreck?: true;
-  /** No machine left for them till the next job begins: they watch the other crew. */
-  out?: true;
+  /** No machine left for them: they watch the other crew, and are back at this tick or when the next job begins. */
+  out?: number;
   /** How long she has held one course, for the guns on the ground, 0 to 1, and when they fire next. */
   steady: number;
   archieAt: number;

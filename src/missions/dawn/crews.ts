@@ -4,6 +4,7 @@
 import { landHeight } from "../../flight/land";
 import { heading } from "../../flight/model";
 import type { Game } from "../../simulation";
+import { onDifficulty } from "../crew";
 import { finish } from "../flow";
 import type { FlightCrew, MissionState, Plane } from "../types";
 import { advance, burst, flying, newPlane, news, safeAim } from "./planes";
@@ -121,16 +122,16 @@ function fallsWith(g: Game, m: MissionState, c: FlightCrew, own: Plane) {
     news(g, "back", a.spares, c);
   } else if (!others.length) finish(g, m, "failed", "You have no planes left");
   else {
-    // The other crew goes on without them till the next job, when somebody brings another machine up.
-    c.out = true;
+    // The other crew holds on without them till somebody brings another machine up.
+    c.out = g.tick + onDifficulty(g, R.pair.away) * 30;
     m.planes = m.planes!.filter((q) => q !== own);
     news(g, "sitOut", undefined, c);
   }
 }
-/** With the next job begun, whoever was left without a machine is back. */
-export function regroup(g: Game, m: MissionState) {
+/** Whoever was left without a machine is back after a while, or with the next job begun, if the other crew is still up. */
+export function regroup(g: Game, m: MissionState, begun = false) {
   for (const c of m.air!.crews) {
-    if (!c.out) continue;
+    if (!c.out || (!begun && (g.tick < c.out || flyingCrews(m).every((q) => q.c.safe)))) continue;
     fresh(g, m, c);
     news(g, "back", m.air!.spares, c);
   }
