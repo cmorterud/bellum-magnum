@@ -12,7 +12,13 @@ import type { Game } from "../simulation";
 import { SimPlayout } from "./playout";
 
 /** How long the worker may stay silent before the page gives up on it. */
-export const workerQuietMs = { start: 30_000, ticks: 15_000 };
+export const workerQuietMs = {
+  start: 30_000,
+  // Once it says it is building the battle, which it can't interrupt to answer again. A slow Windows
+  // machine took over 30 s (2026-12-27), and starting over on the page only makes that player wait longer.
+  build: 120_000,
+  ticks: 15_000,
+};
 
 export class SimWorkerClient {
   private readonly worker: Worker;
@@ -26,6 +32,8 @@ export class SimWorkerClient {
   failed?: string;
   /** When the worker last answered, or ticks last went out to an idle worker (performance.now()). */
   private heardAt = 0;
+  /** The worker has the battle in hand and is building it. */
+  private building = false;
   /** The screen's place between the ticks that have come back (src/sim-worker/playout.ts). */
   playout = new SimPlayout();
   constructor() {
@@ -33,7 +41,8 @@ export class SimWorkerClient {
     this.worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
       const message = e.data;
       this.heardAt = performance.now();
-      if (message.type === "ready") this.answer(message.ok ? message : message.reason);
+      if (message.type === "building") this.building = true;
+      else if (message.type === "ready") this.answer(message.ok ? message : message.reason);
       else if (message.type === "result") {
         this.inFlight -= message.events.length;
         this.results.push(message);
@@ -54,6 +63,7 @@ export class SimWorkerClient {
     this.inputs = [];
     this.inFlight = 0;
     this.failed = undefined;
+    this.building = false;
     this.heardAt = performance.now();
     this.stepTicks = battle.stepTicks;
     this.playout = new SimPlayout(battle.stepTicks);
@@ -88,9 +98,9 @@ export class SimWorkerClient {
   trouble(now: number): string | undefined {
     if (this.failed) return this.failed;
     const quiet = now - this.heardAt;
-    // Building the battle (map, navigation) takes seconds on a slow machine, and a starved CI runner once
-    // went 6 s between batches (2026-12-19): only a worker silent far longer than that has given out.
-    if (this.ready && quiet > workerQuietMs.start) return `no battle after ${Math.round(quiet)} ms`;
+    // A starved CI runner once went 6 s between batches (2026-12-19): only a worker silent far longer than
+    // that has given out.
+    if (this.ready && quiet > (this.building ? workerQuietMs.build : workerQuietMs.start)) return `no battle after ${Math.round(quiet)} ms`;
     if (!this.ready && this.inFlight > 0 && quiet > workerQuietMs.ticks) return `no ticks back for ${Math.round(quiet)} ms`;
     return undefined;
   }
