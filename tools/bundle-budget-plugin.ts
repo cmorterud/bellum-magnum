@@ -45,8 +45,10 @@ export const bundleBudgets = {
    * laid on (src/app/mortar-map.ts), which any battle can call for. Up from 1270 for the bots'
    * room to stand (src/bot-elbow-room.ts), on both sides. Up from 1272 for Changing Orders (src/orders.ts, src/bot-orders.ts,
    * src/orders-hud.ts): its rules and bots on both sides, and what the HUD says, 7 KB in all. Up from 1280 for the scenes
-   * between phases (src/phase-scenes.ts), their rules on both sides and the falling tower on the page, 7 KB in all. */
-  ownCodeKb: 1287,
+   * between phases (src/phase-scenes.ts), their rules on both sides and the falling tower on the page, 7 KB in all.
+   * Up from 1287 for walls that break brick by brick (src/broken-masonry.ts) and for the street fronts, rooms and near
+   * ground of the big maps that follow it (places up close, December 2026), 4 KB so far. */
+  ownCodeKb: 1296,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

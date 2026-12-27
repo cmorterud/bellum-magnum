@@ -13,6 +13,7 @@ import { isPlate } from "../loophole-plate";
 import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
 import { architectureGeometry, architectureKey, type ArchitectureMesh, type ArchitectureSurface } from "../architecture-geometry";
+import { wallEnds } from "../broken-masonry";
 import { rockMesh, sandbagMesh, wallMeshes } from "../masonry-geometry";
 import { dropLandmarkFall, landPieces } from "./landmark-fall";
 import { landmarkMeshes } from "../landmark-shapes";
@@ -642,6 +643,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     // its key changes as they open, and the piece is baked again.
     const shape = { ...b, h },
       key = architectureKey(shape, object.stage) + (building ? "@" + b.id + (light ? "#" + light : "") : "");
+    const ends = b.architecture?.ruin && b.architecture.part === "wall" ? wallEnds(self.map, b) : undefined;
     const models = (self.architecturalModels ??= new Map());
     // A piece baked again drops its previous light's meshes.
     const pieceKeys = (self.pieceModelKeys ??= new Map()),
@@ -656,13 +658,13 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         key,
         (building
           ? shadeArchitecture(
-              architectureGeometry(shape, object.stage),
+              architectureGeometry(shape, object.stage, ends),
               b,
               h,
               building,
               light ? breaches(self.map.destruction, building) : [],
             )
-          : architectureGeometry(shape, object.stage)
+          : architectureGeometry(shape, object.stage, ends)
         ).map((data) => {
           const meshKey = "architecture-" + key + "-" + data.surface;
           self.modelMesh(meshKey, () => data);
