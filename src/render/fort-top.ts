@@ -6,6 +6,7 @@ import { holeDepth } from "../fort-roof";
 import { fortLevels } from "../fort-vaux-map";
 import { Builder } from "../training-camp";
 import type { Renderer } from "../rendering";
+import { addStone } from "../loose-stone";
 
 // The top of Fort Vaux as it is seen: torn earth over the concrete with the
 // ways down cut through it, the steel domes and turret, the rubble in the two
@@ -293,9 +294,16 @@ function pieces(self: Renderer) {
       // Broken concrete, its iron rods sticking out.
       const seed = box.x * 3.1 + box.z;
       const tone = ["#8d897d", "#7f7b70", "#96917f"];
-      b.box(box.x, top - 0.1, box.z, box.w * 0.94, box.h + 0.05, box.d * 0.94, tone[0], (noise(seed) - 0.5) * 0.12, 0.05);
-      b.box(box.x + box.w * 0.2, top - 0.1, box.z - box.d * 0.22, box.w * 0.62, box.h * 0.75, box.d * 0.7, tone[1], 0.5);
-      b.box(box.x - box.w * 0.25, top - 0.1, box.z + box.d * 0.24, box.w * 0.55, box.h * 0.6, box.d * 0.6, tone[2], -0.4, 0.1);
+      const lump = (dx: number, dz: number, w: number, h: number, d: number, yaw: number, hex: string, n: number) =>
+        addStone(b.mesh, { x: box.x + dx * box.w, y: top + h * 0.1, z: box.z + dz * box.d }, [w, h, d], yaw, rgb(hex), seed + n);
+      lump(0, 0, box.w * 1.12, box.h * 0.98, box.d * 1.12, (noise(seed) - 0.5) * 0.3, tone[0], 0);
+      lump(0.24, -0.26, box.w * 0.72, box.h * 0.78, box.d * 0.66, 0.5, tone[1], 1);
+      lump(-0.28, 0.27, box.w * 0.66, box.h * 0.7, box.d * 0.62, -0.4, tone[2], 2);
+      for (let k = 0; k < 9; k++) {
+        const a = noise(seed + k * 2.2) * 6.3,
+          size = 0.16 + noise(seed + k * 4.1) * 0.34;
+        lump(Math.cos(a) * 0.68, Math.sin(a) * 0.68, size * 1.3, size * 0.5, size, a, tone[k % 3], k);
+      }
       for (let k = 0; k < 4; k++)
         b.box(
           box.x + (noise(seed + k) - 0.5) * box.w * 0.7,
@@ -317,16 +325,13 @@ function pieces(self: Renderer) {
       z = (noise(i * 2.3 + 5) - 0.5) * 60,
       size = 0.07 + noise(i * 3.1) ** 3 * 0.3;
     if (openings.some((o) => x > o.x0 - 0.4 && x < o.x1 + 0.4 && z > o.z0 - 0.4 && z < o.z1 + 0.4)) continue;
-    b.box(
-      x,
-      top - holeDepth(x, z) - 0.05,
-      z,
-      size * 1.4,
-      size + 0.04,
-      size,
-      ["#8a8577", "#77715f", "#9a9483", "#615a4b"][i % 4],
+    addStone(
+      b.mesh,
+      { x, y: top - holeDepth(x, z) + size * 0.05, z },
+      [size * 1.5, size * 0.65, size * 1.1],
       noise(i) * 6,
-      noise(i * 5) * 0.4,
+      rgb(["#8a8577", "#77715f", "#9a9483", "#615a4b"][i % 4]),
+      i,
     );
   }
   for (const r of fort.stairs.filter((s) => s.rubble))
@@ -337,16 +342,13 @@ function pieces(self: Renderer) {
         x = r.foot + r.dir * t * r.steps * fortStep.run,
         z = side ? r.z1 - off : r.z0 + off,
         size = 0.06 + noise(i * 6.7) ** 2 * 0.24;
-      b.box(
-        x,
-        r.base + t * r.steps * fortStep.rise,
-        z,
-        size * 1.5,
-        size,
-        size,
-        ["#5f5b51", "#57503f", "#4b4538"][i % 3],
+      addStone(
+        b.mesh,
+        { x, y: r.base + t * r.steps * fortStep.rise + size * 0.3, z },
+        [size * 1.6, size * 0.7, size * 1.2],
         noise(i * 8) * 6,
-        noise(i * 9) * 0.5,
+        rgb(["#7d786b", "#6f6752", "#635b49"][i % 3]),
+        i,
       );
     }
   // Wire along the foot of the slope, where the roof ends for a man.

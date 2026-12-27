@@ -5,6 +5,9 @@
 import type { CoopClient } from "../coop/client";
 import type { VoteView } from "../coop/fair-play";
 import { coopSeats, type Pings, type Presence, type Snapshot } from "../coop/protocol";
+import type { Command } from "../command";
+import type { Soldier } from "../sim-types";
+import type { Game } from "../simulation";
 import type { SpotMark } from "../spotting";
 
 export const coopState = {
@@ -28,4 +31,6 @@ export const coopState = {
   rallyTicks: coopSeats.map(() => -1) as Snapshot["salutes"],
   // Each seat's spot as the last snapshot had it (src/spotting.ts).
   spots: [] as readonly (SpotMark | null)[],
+  // ?coopReview=play: a scripted player at the controls (src/app/review-hooks.ts).
+  pilot: undefined as ((g: Game, p: Soldier) => Command) | undefined,
 };

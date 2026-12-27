@@ -73,16 +73,17 @@ export function paradosBags(map: MapDefinition): BackdropBox[] {
         tint = (i: number) => tints[((i % 4) + 4) % 4];
       const jitter = (hash(k * 2.9) - 0.5) * 0.1,
         tall = 0.18 + hash(k * 3.7) * 0.06;
-      bags.push({ x: x + jitter, y: top - 0.03, z, w: 0.3, h: tall, d: 0.5, yaw, color: tint(k) });
+      bags.push({ x: x + jitter, y: top - 0.03, z, w: 0.34, h: tall + 0.03, d: 0.56, yaw, shape: "bag", color: tint(k) });
       if (hash(k * 1.7) < 0.6)
         bags.push({
           x: x + s.rear * 0.04 - jitter,
           y: top + tall - 0.05,
           z: z + 0.26,
-          w: 0.28,
-          h: 0.19,
-          d: 0.48,
+          w: 0.32,
+          h: 0.22,
+          d: 0.54,
           yaw: -yaw * 1.4,
+          shape: "bag",
           color: tint(k + 1),
         });
     }
