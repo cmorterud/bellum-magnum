@@ -2,7 +2,20 @@
 // picks its own in src/maps/<id>/scene.ts, and src/ground-scatter.ts places them.
 
 export type ScatterShape =
-  "tuft" | "flower" | "stone" | "chalkFlint" | "brass" | "tin" | "stake" | "fragment" | "clod" | "brick" | "splinter";
+  | "tuft"
+  | "flower"
+  | "stone"
+  | "chalkFlint"
+  | "brass"
+  | "tin"
+  | "stake"
+  | "fragment"
+  | "clod"
+  | "brick"
+  | "splinter"
+  | "fern"
+  | "sprig"
+  | "leaves";
 
 // What the ground is like at a point, from the same field that paints the
 // ground texture (src/ground-surface.ts) plus a few things it does not know.
@@ -17,6 +30,8 @@ export interface ScatterSample {
   trench: number;
   // 1 beside a building or a street front, fading to 0 by 8 m.
   built: number;
+  // 1 close under trees, 0 in the open. Only maps with a `shade` kind measure it.
+  wood: number;
 }
 
 export interface ScatterKind {
@@ -40,6 +55,10 @@ export interface ScatterKind {
   rooted?: boolean;
   // Patchiness: 0 spreads evenly, 1 gathers pieces in clumps.
   clump?: number;
+  // Grows or lies under trees: weighs `wood`, which is measured only for these.
+  shade?: boolean;
+  // Metres from the eye it is drawn to, where that is nearer than the ring's edge.
+  reach?: number;
 }
 
 export const flat = (n: number) => Math.max(0, Math.min(1, n));
@@ -85,6 +104,7 @@ export const brass = (density = 0.08): ScatterKind => ({
   // Five-round chargers and loose cases: thickest where men fired from.
   id: "spent brass",
   shape: "brass",
+  reach: 18,
   colors: ["#a8823f", "#6f5a35"],
   density,
   size: [1.2, 1.5],
@@ -96,6 +116,7 @@ export const brass = (density = 0.08): ScatterKind => ({
 export const tins = (main = "#6c665a", accent = "#7a5034", density = 0.025): ScatterKind => ({
   id: "ration tins",
   shape: "tin",
+  reach: 26,
   colors: [main, accent],
   density,
   size: [1, 1.3],
@@ -160,4 +181,46 @@ export const splinters = (main: string, density = 0.12): ScatterKind => ({
   blastProof: true,
   clump: 0.5,
   weight: (s) => 0.15 + s.litter * 0.8 + s.wear * 0.2,
+});
+// Under the trees (src/undergrowth.ts): bracken in stands, leafy sprigs, and the drifts of last year's leaf.
+export const ferns = (main: string, dry: string, density = 0.5): ScatterKind => ({
+  id: "ferns",
+  shape: "fern",
+  colors: [main, dry],
+  density,
+  size: [0.55, 1.05],
+  slope: 0.24,
+  tilt: 0,
+  rooted: true,
+  clump: 0.95,
+  shade: true,
+  weight: (s) => flat(s.wood * 1.3 - 0.15) * (1 - s.trench) * (0.45 + 0.55 * flat(s.grass * 1.6)),
+});
+export const sprigs = (main: string, dry: string, density = 0.7): ScatterKind => ({
+  id: "leafy sprigs",
+  shape: "sprig",
+  reach: 30,
+  colors: [main, dry],
+  density,
+  size: [0.7, 1.35],
+  slope: 0.24,
+  tilt: 0,
+  rooted: true,
+  clump: 0.8,
+  shade: true,
+  weight: (s) => flat(s.wood * 1.1) * (1 - s.trench) * (0.3 + 0.7 * flat(s.grass * 1.5)),
+});
+export const leafLitter = (main: string, accent: string, density = 1.1): ScatterKind => ({
+  id: "fallen leaves",
+  shape: "leaves",
+  reach: 20,
+  colors: [main, accent],
+  density,
+  size: [0.8, 1.4],
+  slope: 0.16,
+  tilt: 0,
+  rooted: true,
+  clump: 0.5,
+  shade: true,
+  weight: (s) => flat(s.wood * 1.5 - 0.1) * (1 - s.trench * 0.5),
 });

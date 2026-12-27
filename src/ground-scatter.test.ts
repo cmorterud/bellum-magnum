@@ -18,7 +18,7 @@ describe("ground scatter kinds", () => {
       if (map.sky) expect(kinds).toHaveLength(0);
       else {
         expect(kinds.length, map.id).toBeGreaterThanOrEqual(4);
-        expect(kinds.length, map.id).toBeLessThanOrEqual(6);
+        expect(kinds.length, map.id).toBeLessThanOrEqual(scatterRules.kinds);
         expect(new Set(kinds.map((k) => k.shape)).size, map.id).toBe(kinds.length);
       }
     }

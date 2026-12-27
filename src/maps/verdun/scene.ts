@@ -1,4 +1,4 @@
-import { tuft, stones, splinters, fragments, brass, tins } from "../../scatter-kinds";
+import { tuft, stones, splinters, fragments, brass, tins, ferns, sprigs, leafLitter } from "../../scatter-kinds";
 import type { MapScene } from "../map-scene";
 import { souvilleGate } from "./gate";
 
@@ -35,6 +35,9 @@ export const verdunScene: MapScene = {
     fragments(0.08),
     brass(),
     tins("#6c6a60", "#7a5a3c"),
+    ferns("#4f6231", "#857540"),
+    sprigs("#4c6032", "#7d7a42"),
+    leafLitter("#6b5236", "#8a6b42"),
   ],
   skyline: "douaumont",
   // Souville itself: what the attack has been going for since Thiaumont.
