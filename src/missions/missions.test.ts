@@ -31,6 +31,8 @@ import "./all";
 import { playsItself } from "./director";
 import { missionMap, missionOf, supportsMission } from "./scripts";
 import { missionObserver, missionPlayers } from "./stand-in";
+import { raidParty } from "./stand-in-raider";
+import { bodyInReach } from "./bodies";
 import type { MissionId, Sentry } from "./types";
 
 const field = (id: MissionId) => everyField.find((m) => supportsMission(m) && missionOf(m) === id)!;
@@ -160,6 +162,23 @@ describe("Lights Out", () => {
     expect(events.some((e) => e.type === "mission" && e.phase === "spotted")).toBe(true);
     expect(events.some((e) => e.type === "mission" && e.phase === "stir")).toBe(true);
     expect(tall.g.mission!.result).toBeUndefined();
+  });
+
+  it("comes to look but overlooks a man lying still in the dark close by, and finds him on Veteran", () => {
+    for (const level of ["recruit", "regular", "veteran"] as const) {
+      const { g, man } = alone(level);
+      // Out of the light of any bulb.
+      Object.assign(man, { x: 47, z: -34 });
+      near(g, -31.3);
+      g.players[0].x = 47;
+      Object.assign(g.players[0], { prone: true, vx: 0, vz: 0 });
+      const seen = sightOf(g, man, g.players[0]);
+      if (level === "veteran") expect(seen).toBeGreaterThan(0);
+      else expect(seen, level).toBe(0);
+      // On top of him there is no overlooking him.
+      g.players[0].z = -33.2;
+      expect(sightOf(g, man, g.players[0]), level).toBeGreaterThan(0);
+    }
   });
 
   it("hears a man running up behind him and turns, but not one who comes low", () => {
@@ -379,6 +398,35 @@ describe("Lights Out", () => {
       ["Home", "2 of 2"],
     ]);
   });
+
+  it("cuts the wire in front of him before he drags off a man who fell beside it", () => {
+    const { g, man } = alone();
+    const p = g.players[0],
+      belt = g.map.wireBelts!.find((b) => b.team === "red" && b.z === -13)!;
+    const at = { x: belt.x + belt.w / 2 + 0.5, z: belt.z };
+    Object.assign(p, at, { y: groundHeight(at.x, at.z, g.map) });
+    Object.assign(man, { x: at.x + 0.6, z: at.z, y: p.y });
+    g.damage(man, 999, 0, null);
+    step(g, 30);
+    expect(bodyInReach(g, p)).toBeUndefined();
+    step(g, 90, { interact: true });
+    expect(g.map.destruction?.wire?.[belt.id]).toBeTruthy();
+    expect(bodyInReach(g, p)).toBe(man);
+  });
+
+  it("can be won by a careful party on Easy", () => {
+    const g = new Game(
+      new WorldCollision(raid),
+      true,
+      30 * 900,
+      2,
+      { difficulty: "recruit" },
+      { map: raid, humanPlayerIds: [0, 1], humanTeam: "blue" },
+    );
+    const raider = raidParty({ lane: -3 });
+    while (g.phase === "playing" && !g.mission!.result) g.stepPlayers(new Map([0, 1].map((id) => [id, raider(g, g.players[id])])));
+    expect(g.mission!).toMatchObject({ result: "won" });
+  }, 60_000);
 
   it("finds the theft out after a while, later with the telephone dead and soon where a guard has shouted", () => {
     const { clean, cut, messy } = lightsOutRules.found;

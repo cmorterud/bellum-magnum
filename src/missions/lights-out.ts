@@ -40,8 +40,8 @@ import { keepWatch, runTo, sentry, sentryCommand, watching } from "./watch";
 export const lightsOutRules = {
   lineTicks: 3 * 30,
   plansTicks: 4 * 30,
-  sentries: { recruit: 8, regular: 11, veteran: 13 },
-  patrol: { recruit: 2, regular: 3, veteran: 3 },
+  sentries: { recruit: 7, regular: 9, veteran: 11 },
+  patrol: { recruit: 2, regular: 2, veteran: 3 },
   // Flares over the field before anyone is found: from the pop to the light, how long one burns, and
   // the least and most ticks of dark between two.
   flare: { warns: 2 * 30, burns: 9 * 30, dark: { recruit: [13 * 30, 20 * 30], regular: [10 * 30, 16 * 30], veteran: [7 * 30, 12 * 30] } },

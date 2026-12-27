@@ -130,9 +130,10 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 109: scenes as a line falls (src/phase-scenes.ts): OffensiveState.scene, nobody hurt while one
 // plays, and "landmark" changes that lay new cover (DestructionChange.shapes).
 // 110: a horse climbs out of a trench he is ridden along (wayOut, src/cavalry/horse.ts), and the riders who come through stay (src/cavalry/course.ts).
-// 11x: Eye in the Sky rebuilt (src/missions/eye/): MissionState.eye and .fog, Plane.nod and .lean for its aeroplane, the
+// 111: a man wedged against a solid may step away from it (moveAcrossSupports, src/map.ts), and Lights Out's guards see less.
+// 113: Eye in the Sky rebuilt (src/missions/eye/): MissionState.eye and .fog, Plane.nod and .lean for its aeroplane, the
 // enemy's tank and the patrol car on the Spring Offensive's mission field, and "eye" and "marked" events.
-export const coopProtocol = 110;
+export const coopProtocol = 113;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
