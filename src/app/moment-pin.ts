@@ -2,6 +2,7 @@
 import type { V3 } from "../engine/vec";
 import { groundHeight } from "../map";
 import { momentMark } from "../moment-view";
+import { chargeFor } from "../moments";
 import { bearingTo, edgePoint, offScreen } from "../objective-markers";
 import type { Renderer } from "../rendering";
 import type { Game } from "../simulation";
@@ -25,8 +26,8 @@ export class MomentPin {
     const text = show ? momentMark(g) : undefined;
     this.root.hidden = !text;
     if (!text) return;
-    const { x: cx, z: cz } = g.map.moment!.charge;
-    this.spot ??= { x: cx, y: groundHeight(cx, cz, g.map) + 1.6, z: cz };
+    const { x: cx, z: cz } = chargeFor(g, g.localPlayer.team);
+    if (this.spot?.x !== cx || this.spot.z !== cz) this.spot = { x: cx, y: groundHeight(cx, cz, g.map) + 1.6, z: cz };
     const at = renderer.project(this.spot),
       edge = offScreen(at, innerWidth, innerHeight, inset)
         ? edgePoint(bearingTo(renderer.camera.getPosition(), renderer.camera.forward, this.spot), innerWidth, innerHeight, inset)

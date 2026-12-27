@@ -27,3 +27,14 @@ export function layPieces(map: MapDefinition, fell: string, fallen: string[], at
   recordShapes(map, change);
   return change;
 }
+
+/** Throws pieces down where they stand, away from `at`: a wood round a great blast. */
+export function layLow(map: MapDefinition, ids: string[], at: Point): DestructionChange {
+  const state = map.destruction!,
+    objects: DestructionChange["objects"] = ids.map((id) => ({ id, hp: 0, stage: 2 }));
+  const collapses = applyCoverChanges(map, objects, at);
+  state.revision++;
+  const change = { revision: state.revision, kind: "mine", collapses, at: { ...at }, crater: null, terrain: [], objects, patches: [] };
+  recordShapes(map, change);
+  return change;
+}

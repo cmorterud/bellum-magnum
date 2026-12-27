@@ -61,7 +61,7 @@ const restOf = (plan: MomentPlan, fall: Topple) => plan.leaves.find((b) => b.id 
 
 function begin(self: Renderer, plan: MomentPlan): MomentFall {
   const waiting = Object.values(self.map.destruction!.objects)
-    .filter((o) => o.id.startsWith(plan.pieces))
+    .filter((o) => o.id.startsWith(plan.pieces!))
     .map((o) => o.id);
   return { plan, parts: new Map(), waiting, lifted: [], ready: [], drawn: -Infinity, loose: false, settled: false };
 }
@@ -82,7 +82,7 @@ function partFor(self: Renderer, fall: MomentFall, id: string): Part {
       z: row === "deck" ? g.z : g.z + (row === "n" ? -1 : 1) * (g.path + 0.45),
     };
   } else {
-    const { foot, figure } = plan.fall,
+    const { foot, figure } = plan.fall as Topple,
       ground = groundHeight(foot.x, foot.z, self.map),
       base = b.baseY ?? ground;
     kind = id === figure ? "figure" : base > ground + belfry ? "top" : "foot";
@@ -192,7 +192,7 @@ function poseBridge(fall: MomentFall, seconds: number) {
   }
 }
 const pose = (self: Renderer, fall: MomentFall, seconds: number) =>
-  fall.plan.fall.kind === "bridge" ? poseBridge(fall, seconds) : poseTower(self, fall, fall.plan.fall, seconds);
+  fall.plan.fall.kind === "bridge" ? poseBridge(fall, seconds) : poseTower(self, fall, fall.plan.fall as Topple, seconds);
 
 // Each once, as its time passes.
 function towerEffects(self: Renderer, fall: MomentFall, topple: Topple, passes: (at: number) => boolean) {
@@ -257,7 +257,8 @@ export function drawMomentFall(self: Renderer, g: RenderScene, tick: number) {
   const pieces = self.setPieces,
     m = g.moment,
     plan = self.map.moment;
-  if (!pieces || !m || !plan) return;
+  // A mine is drawn as any mine is (src/render/effects.ts).
+  if (!pieces || !m || !plan || plan.fall.kind === "mine") return;
   if (m.stage === "ready" && !pieces.fall) return;
   const joined = !pieces.fall && m.stage === "down";
   // A tower's heap is part of the map by then.

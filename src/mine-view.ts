@@ -13,12 +13,13 @@ export function mineLine(g: MineScene): string | undefined {
     p = g.localPlayer;
   if (!m || !p || p.hp <= 0 || g.phase !== "playing") return;
   const left = m.at - g.tick;
-  if (left <= 0) return left > -45 || left < -150 ? undefined : "THE MINE IS UP · TAKE THE CRATER";
+  if (left <= 0) return left > -45 || left < -150 ? undefined : `${g.map.moment?.words.done ?? "THE MINE IS UP"} · TAKE THE CRATER`;
   if (left > mineRules.warning) return;
   const seconds = Math.ceil(left / 30);
-  if (dist(p, m) < mineLethal(g.map) + mineRules.clearance) return `YOU ARE ON THE MINE · GET CLEAR · ${seconds}`;
-  if (left > mineRules.warning - 150) return `MINE UNDER NO MAN'S LAND · ${seconds} SECONDS`;
-  return left <= 300 ? `MINE · ${seconds}` : undefined;
+  if (dist(p, m) < mineLethal(g.map) + mineRules.clearance)
+    return `YOU ARE ${g.map.moment?.words.under ?? "ON THE MINE"} · GET CLEAR · ${seconds}`;
+  if (left > mineRules.warning - 150) return `${g.map.moment?.words.name ?? "MINE UNDER NO MAN'S LAND"} · ${seconds} SECONDS`;
+  return left <= 300 ? `${g.map.moment?.words.name ?? "MINE"} · ${seconds}` : undefined;
 }
 
 /** How hard the ground trembles before it goes up, 0 to 1. */

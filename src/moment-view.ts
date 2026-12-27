@@ -2,7 +2,7 @@
 // line on the screen, the prompt at the charge, and the mark over it.
 import type { V3 } from "./engine/vec";
 import type { MomentEvent, MomentPlan } from "./moment-plan";
-import { fromDanger, momentAtHand, momentLands, momentRules, momentSeconds, momentWork } from "./moments";
+import { chargeFor, fromDanger, momentAtHand, momentLands, momentRules, momentSeconds, momentWork } from "./moments";
 import { dist, type MapDefinition } from "./map";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
@@ -29,6 +29,8 @@ export function momentLine(g: Scene): string | undefined {
       ? `YOU CAN ${light} · FIND THE CHARGE`
       : undefined;
   }
+  // The mine has its own news and count (src/mine-view.ts).
+  if (plan.fall.kind === "mine" && !m.sure && g.tick - (m.at - plan.fuse * 30) >= momentViewRules.news) return;
   if (m.stage === "down" || (m.stage === "falling" && plan.danger.when === "bang"))
     return g.tick < momentLands(plan, m) + 90 ? done : undefined;
   const goes = plan.danger.when === "bang" ? m.at : momentLands(plan, m),
@@ -59,7 +61,7 @@ export function momentMark(g: Scene): string | undefined {
     plan = g.map.moment;
   if (!g.moment || !plan || !p || p.hp <= 0) return;
   const work = momentWork(g, p.team),
-    away = dist(p, plan.charge);
+    away = dist(p, chargeFor(g, p.team));
   if (!work || away < momentRules.reach || (work === "light" && away > momentViewRules.near)) return;
   return `${work === "light" ? plan.words.light : "PUT OUT THE FUSE"} · ${Math.round(away)} m`;
 }
@@ -69,7 +71,7 @@ export function momentOnMap(g: Omit<Scene, "localPlayer">, team: Soldier["team"]
     m = g.moment;
   if (!m || !plan) return;
   if (m.stage === "lit" || (m.stage === "falling" && plan.danger.when === "landing")) return dangerCircle(plan);
-  return momentWork(g, team) ? plan.charge : undefined;
+  return momentWork(g, team) ? chargeFor(g, team) : undefined;
 }
 function dangerCircle({ danger: { a, b, r } }: MomentPlan) {
   return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, r: dist(a, b) / 2 + r };

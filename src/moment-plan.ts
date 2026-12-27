@@ -15,8 +15,9 @@ export interface MomentPlan {
   id: string;
   /** Who may set the charge while a map is attacked and defended; in the other modes either side may. */
   by: "attacker" | "defender" | "either";
-  /** Where a man sets it. */
+  /** Where a man sets it; red's own firing post, where each side has one. */
   charge: Vec;
+  redCharge?: Vec;
   /** Seconds of fighting before anybody can. */
   opens: number;
   /** Seconds a man holds Interact to light it, and an enemy to put it out. */
@@ -27,10 +28,14 @@ export interface MomentPlan {
   /** The damage men's own heavy shells must do to it to bring it about without a charge. */
   strength?: number;
   /** What comes down: every piece whose id starts with this. Nothing else brings it down first. */
-  pieces: string;
+  pieces?: string;
   /** Seconds from the bang until it is on the ground, and how it falls (src/render/moment-fall.ts). */
   drop: number;
-  fall: { kind: "topple"; foot: Vec; toward: Vec; figure?: string; lies?: string } | { kind: "bridge" };
+  fall:
+    | { kind: "topple"; foot: Vec; toward: Vec; figure?: string; lies?: string }
+    | { kind: "bridge" }
+    // The mine under the field (MapDefinition.mine, src/mine.ts), and how far round it the wood goes down.
+    | { kind: "mine"; fells?: number };
   /** What it leaves to fight round. A piece without a baseY lies on the ground. */
   leaves: Box[];
   ground?: MomentGround;

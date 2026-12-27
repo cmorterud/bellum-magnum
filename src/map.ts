@@ -470,7 +470,8 @@ export interface MapDefinition {
   // Wagons that shunt along their rails during a match (src/rolling-stock.ts).
   rollingStock?: import("./rolling-stock").RollingTrack[];
   // A mine dug under the field, and how long after the whistle it goes up (src/mine.ts).
-  mine?: Vec & { seconds: number };
+  // Without `seconds` it waits for a man to fire it (src/moments.ts).
+  mine?: Vec & { seconds?: number };
   // Ticks one man needs to swing a flag from nobody's to his side's, when not dominationRules.captureTicks.
   captureTicks?: number;
   scoring?: "sectors" | "eliminations" | "domination" | "ctf";

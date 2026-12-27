@@ -6,7 +6,7 @@ import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import { artilleryExplosionProfile, replayDestruction, scriptedHp } from "./destruction";
 import { bodyBlocked, dist, groundHeight, offLand, supportHeight, type MapDefinition } from "./map";
-import { fromDanger, momentAtHand, momentDown, momentLands, momentPieces, momentRules } from "./moments";
+import { chargeFor, fromDanger, lightMoment, momentAtHand, momentDown, momentLands, momentPieces, momentRules } from "./moments";
 import { pathfind } from "./navigation";
 import { Game } from "./simulation";
 
@@ -202,5 +202,74 @@ describe("the church tower on the Spring Offensive", () => {
   it("keeps the flag itself clear", () => {
     for (const b of plan.leaves)
       expect(Math.hypot(Math.max(0, Math.abs(b.x) - b.w / 2), Math.max(0, Math.abs(b.z) - b.d / 2))).toBeGreaterThan(2);
+  });
+});
+
+describe.each([
+  ["Ypres", (await loadCoopBattle("trenches", "map")).map, "blue"],
+  ["Verdun", (await loadCoopBattle("verdun", "map")).map, "red"],
+] as const)("the great moment of %s, a mine", (_, map, side) => {
+  const plan = map.moment!;
+  it("is fired from where a man can get to, warns, and digs its crater", () => {
+    const g = make(map, { humanTeam: side });
+    for (const team of ["blue", "red"] as const) {
+      const at = chargeFor(g, team);
+      expect(bodyBlocked(at.x, at.z, groundHeight(at.x, at.z, g.map), 0.4, g.map)).toBe(false);
+
+      expect(dist(pathfind(g.map.spawn[team], at, g.map, true).at(-1)!, at)).toBeLessThan(momentRules.reach);
+    }
+    const p = alone(g, chargeFor(g, side)),
+      heard: string[] = [];
+    open(g);
+    const listen = (q: Game) => {
+      for (const e of q.events) if (e.type === "mine" && e.tick === q.tick) heard.push(e.phase);
+    };
+    run(g, plan.light * 30 + 2, { interact: true }, listen);
+    expect(g.moment!.stage).toBe("lit");
+    Object.assign(p, { x: map.spawn[side].x, z: map.spawn[side].z, y: 3 });
+    const was = groundHeight(plan.middle.x, plan.middle.z, g.map);
+    run(g, plan.fuse * 30 + 120, {}, listen);
+    expect(heard).toEqual(["warning", "blow"]);
+    expect(momentDown(g)).toBe(true);
+    expect(groundHeight(plan.middle.x, plan.middle.z, g.map)).toBeLessThan(was - 1.5);
+  });
+  it("is put out where it was lit, and then waits again", () => {
+    const g = make(map, { humanTeam: side === "blue" ? "red" : "blue" });
+    lightMoment(g, g.players.find((q) => q.team === side)!.id, side);
+    alone(g, chargeFor(g, g.localPlayer.team));
+    run(g, plan.cut * 30 + 2, { interact: true });
+    expect(g.moment!.stage).toBe("ready");
+    run(g, plan.fuse * 30);
+    expect(g.mine!.opened).toBe(0);
+  });
+});
+
+describe("the powder magazine at Verdun", () => {
+  it("lays the wood down round it, the same on another player's page", async () => {
+    const { map } = await loadCoopBattle("verdun", "map"),
+      g = make(map),
+      page = make(map),
+      standing = (q: Game) =>
+        Object.values(q.map.destruction!.objects)
+          .filter((o) => o.original.kind === "tree" && o.stage < 2 && dist(o.original, map.moment!.middle) < 30)
+          .map((o) => o.id);
+    alone(g, map.spawn.blue);
+    const before = standing(g).length;
+    expect(before).toBeGreaterThan(20);
+    lightMoment(g, -1, null, 1);
+    let most = 0;
+    run(g, 150, {}, (q) => {
+      let felled = 0;
+      for (const e of q.events)
+        if (e.type === "destruction" && e.tick === q.tick) {
+          felled += e.change.objects.length;
+          replayDestruction(page.map, readChange(JSON.parse(JSON.stringify(wireChange(e.change)))));
+        }
+      if (!g.mine!.opened || g.tick > g.mine!.at + 4) most = Math.max(most, felled);
+    });
+    expect(standing(g)).toHaveLength(0);
+    expect(standing(page)).toHaveLength(0);
+    // A ring at a time.
+    expect(most).toBeLessThan(60);
   });
 });

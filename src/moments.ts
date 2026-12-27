@@ -21,6 +21,7 @@ import { recordHit } from "./hit-reaction";
 import { layPieces } from "./lay-pieces";
 import { bodyBlocked, dist, groundHeight, supportHeight, type MapDefinition } from "./map";
 import { momentTiles } from "./moment-ground";
+import { setMine } from "./mine";
 import type { MomentEvent, MomentPlan, MomentState } from "./moment-plan";
 import { concuss } from "./shell-shock";
 import type { Soldier, Team } from "./sim-types";
@@ -45,12 +46,12 @@ export const momentRules = {
   // They wait this long for a player of their side to do it, and only then
   // when this many enemies are about the place.
   patience: { alone: 40 * 30, player: 120 * 30 },
-  pressed: { men: 3, within: 38 },
+  pressed: { men: 3, within: 38, ours: 3 },
 };
 
 type Staged = Pick<Game, "map" | "moment">;
 export const momentPieces = (map: MapDefinition, plan: MomentPlan) =>
-  Object.values(map.destruction!.objects).filter((o) => o.id.startsWith(plan.pieces));
+  plan.pieces ? Object.values(map.destruction!.objects).filter((o) => o.id.startsWith(plan.pieces!)) : [];
 /** The tick it is on the ground. */
 export const momentLands = (plan: MomentPlan, m: Pick<MomentState, "at">) => m.at + Math.round(plan.drop * 30);
 
@@ -79,9 +80,16 @@ export function momentWork(g: Pick<Game, "map" | "moment" | "offensive" | "tick"
 type Hands = Pick<Soldier, "x" | "z" | "y" | "team" | "hp" | "downed">;
 export function momentAtHand(g: Pick<Game, "map" | "moment" | "offensive" | "tick" | "phase">, p: Hands): MomentWork | undefined {
   const plan = g.map.moment;
-  if (!g.moment || !plan || p.hp <= 0 || p.downed || dist(p, plan.charge) > momentRules.reach) return undefined;
-  if (Math.abs(p.y - groundHeight(plan.charge.x, plan.charge.z, g.map)) > 1.5) return undefined;
+  if (!g.moment || !plan || p.hp <= 0 || p.downed) return undefined;
+  const at = chargeFor(g, p.team);
+  if (dist(p, at) > momentRules.reach || Math.abs(p.y - groundHeight(at.x, at.z, g.map)) > 1.5) return undefined;
   return momentWork(g, p.team);
+}
+/** The charge a man of this side has to do with now: his own side's, or the one the enemy has lit. */
+export function chargeFor(g: Pick<Game, "map" | "moment">, team: Team): Vec {
+  const plan = g.map.moment!,
+    whose = g.moment!.stage === "lit" ? g.moment!.team : team;
+  return (whose === "red" && plan.redCharge) || plan.charge;
 }
 export const momentSeconds = (plan: MomentPlan, work: MomentWork) => plan[work];
 
@@ -101,6 +109,7 @@ export function workMoment(g: Game, p: Soldier, c: Command): boolean {
   if (work === "light") lightMoment(g, p.id, p.team);
   else {
     Object.assign(g.moment, { stage: "ready", opens: g.tick + momentRules.again, by: -1, team: null });
+    if (g.map.moment!.fall.kind === "mine") setMine(g);
     tell(g, "cut", p.id, p.team);
   }
   return true;
@@ -110,6 +119,7 @@ const tell = (g: Game, phase: MomentEvent["phase"], actor: number, team: Team | 
 
 export function lightMoment(g: Game, actor: number, team: Team | null, seconds = g.map.moment!.fuse) {
   Object.assign(g.moment!, { stage: "lit", at: g.tick + Math.round(seconds * 30), by: actor, team });
+  if (g.map.moment!.fall.kind === "mine") setMine(g, Math.round(seconds * 30));
   tell(g, "lit", actor, team);
 }
 
@@ -120,7 +130,7 @@ export function strainMoment(g: Game, actor: number, change: DestructionChange) 
   if (!m || !plan || (m.stage !== "ready" && m.stage !== "lit")) return;
   let worst = 0;
   for (const o of change.objects) {
-    if (!o.id.startsWith(plan.pieces)) continue;
+    if (!plan.pieces || !o.id.startsWith(plan.pieces)) continue;
     const object = g.map.destruction!.objects[o.id];
     worst = Math.max(worst, scriptedHp - object.hp);
     object.hp = o.hp = scriptedHp;
@@ -130,6 +140,7 @@ export function strainMoment(g: Game, actor: number, change: DestructionChange) 
   if (m.strain < plan.strength) return;
   const team = g.players[actor]?.team ?? null;
   Object.assign(m, { stage: "lit", sure: true, at: Math.floor(g.tick) + momentRules.groan, by: actor, team });
+  if (plan.fall.kind === "mine") setMine(g, momentRules.groan);
   tell(g, "groan", actor, team);
 }
 
@@ -149,6 +160,11 @@ export function advanceMoment(g: Game) {
   const m = g.moment,
     plan = g.map.moment;
   if (!m || !plan || m.stage === "ready" || g.tick < m.at) return;
+  // The rest is the mine's own (src/mine.ts).
+  if (plan.fall.kind === "mine") {
+    m.stage = "down";
+    return;
+  }
   if (m.stage === "lit") {
     m.stage = "falling";
     tell(g, "bang", m.by, m.team);
@@ -244,7 +260,7 @@ function clearSpot(map: MapDefinition, p: V3, under: (at: Vec) => boolean): V3 |
 export function evadeMoment(g: Game, p: Soldier): Command | null {
   const m = g.moment,
     plan = g.map.moment;
-  if (!m || !plan || (m.stage !== "lit" && m.stage !== "falling")) return null;
+  if (!m || !plan || plan.fall.kind === "mine" || (m.stage !== "lit" && m.stage !== "falling")) return null;
   const goes = plan.danger.when === "bang" && m.stage === "lit" ? m.at : momentLands(plan, m);
   return evadeGround(g, p, { at: goes, clearing: momentRules.clearing, nearest: (q) => nearestTo(plan, q), radius: plan.danger.r + 1.5 });
 }
@@ -253,22 +269,31 @@ export function evadeMoment(g: Game, p: Soldier): Command | null {
 export function momentGoal(g: Game, p: Soldier): Vec | undefined {
   const m = g.moment,
     plan = g.map.moment;
-  if (!m || !plan || !free(p) || stranded(g, p) || dist(p, plan.charge) > momentRules.muster) return undefined;
+  if (!m || !plan || !free(p) || stranded(g, p)) return undefined;
+  const at = chargeFor(g, p.team),
+    mine = dist(p, at);
+  if (mine > momentRules.muster) return undefined;
   const work = momentWork(g, p.team);
   if (!work) return undefined;
   if (work === "light") {
     const { patience, pressed } = momentRules,
       player = g.humanPlayerIds.some((id) => g.players[id]?.team === p.team);
     if (g.tick < m.opens + (player ? patience.player : patience.alone)) return undefined;
-    let about = 0;
-    for (const q of g.players) if (q.team !== p.team && q.hp > 0 && fromDanger(plan, q) < pressed.within) about++;
-    if (about < pressed.men && !p.bagging) return undefined;
+    let about = 0,
+      ours = 0;
+    for (const q of g.players) {
+      if (q.hp <= 0) continue;
+      const away = fromDanger(plan, q);
+      if (q.team !== p.team) about += Number(away < pressed.within);
+      else if (away < plan.danger.r) ours++;
+    }
+    // Nor under more of his own than he can bear.
+    if ((about < pressed.men && !p.bagging) || ours > pressed.ours) return undefined;
     // The fuse burns: only who can be there in time runs for it.
-  } else if (dist(p, plan.charge) > ((m.at - g.tick) / 30 - plan.cut) * 4) return undefined;
-  const mine = dist(p, plan.charge);
+  } else if (mine > ((m.at - g.tick) / 30 - plan.cut) * 4) return undefined;
   let nearer = 0;
-  for (const q of g.players) if (q !== p && q.team === p.team && free(q) && !stranded(g, q) && dist(q, plan.charge) < mine) nearer++;
-  return nearer < momentRules.hands[work] ? { ...plan.charge } : undefined;
+  for (const q of g.players) if (q !== p && q.team === p.team && free(q) && !stranded(g, q) && dist(q, at) < mine) nearer++;
+  return nearer < momentRules.hands[work] ? { x: at.x, z: at.z } : undefined;
 }
 // Men who found no way to it, and when they may look again.
 const noWay = new WeakMap<Soldier, number>();
