@@ -330,10 +330,13 @@ A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one p
 
 **The way in** (`src/missions/airship-ride.ts`). Each player lies on the wing of a French two-seater for about 32 seconds, up out of the cloud and along the airship's side. Nothing can hurt him there, and he can shoot at the men on her back, who shoot at the aeroplanes. Jump drops him to the top deck as his machine skims over it; two and a half seconds later he is off anyway. The mission's clock starts when everyone is down. The first time it plays in full. After that Interact skips it, if everyone still flying holds it.
 
-The party has three jobs (`src/missions/airship-jobs.ts`). The first two can be done in any order, and a party may split up for them.
+No two runs are the same (`src/missions/airship-deal.ts`). The match's seed deals where the crew stand (twenty places, five in each part of the ship), which of two engine cars has to go, and two of four lesser jobs with where they are. Men sent after the party come out of any of five of the crew's spaces, at least 16 m off.
 
-- **The engine car.** A charge goes on the car at the end of a gangway behind the first station: three and a half seconds to set, nine to burn. The car tears off, and takes whoever is still out there with it. She swings over and stays leaning.
+The jobs (`src/missions/airship-jobs.ts`) can be done in any order, and a party may split up for them. The wheel comes last.
+
+- **The engine car.** A charge goes on the car at the end of a gangway, at the after station or the forward one: three and a half seconds to set, nine to burn. The car tears off, and takes whoever is still out there with it. She swings over and stays leaning.
 - **Her own bombs.** Two levers in the bomb bay, one by each pair of doors, two seconds each. With both racks empty she rears up.
+- **Two of these four** (`src/missions/airship-tasks.ts`). *The radio*, in the car under the stern: with it smashed, men are sent after the party much less often. *A gas valve*, one of four in the gallery: she sinks. *The officer's key*: he walks a round of four places with it, and has to be shot before it can be taken. *The fuel*, one of four drums in the keel: it catches six seconds after the tap is opened and burns there for 45 seconds, so everyone goes round by the gallery.
 - **The wheel.** Then the control car opens, down the stair near the bow or along the catwalk. Tying the wheel over takes two and a half seconds. She needs 60 seconds to come round into the next airship, or 40 with a player at the wheel. The crew come for it down the stair and along the catwalk; one of them alone at it for three seconds cuts it free, she falls back towards her old course and it has to be tied again.
 
 The two meet bow to bow, both catch, and the fire comes after the party from the bow (`src/missions/airship-fire.ts`), so the way off is always the stern. `src/render/airship-jobs.ts` draws the car, the bombs and the other ship.

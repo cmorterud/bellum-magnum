@@ -9,6 +9,7 @@ import { Game } from "../simulation";
 import { cordPulled, fireLine, fireRules, gapAt } from "./airship-fire";
 import { airshipRules } from "./airship";
 import { jobRules } from "./airship-jobs";
+import { isTask } from "./airship-tasks";
 import { escort, machine, overDeck, rideRules } from "./airship-ride";
 import { levels, missionBriefs, missionRecords, recordMission, starsHTML } from "./brief";
 import { eyeRules } from "./eye-in-the-sky";
@@ -493,7 +494,11 @@ describe("Burn the Airship", () => {
     step(g, 5);
     expect(players(g).map((p) => p.id)).toEqual([0, 1]);
     expect(g.players.filter((p) => p.team === "blue" && !p.away)).toHaveLength(2);
-    expect(enemies(g).filter((p) => p.hp > 0)).toHaveLength(airshipRules.guards.regular + rideRules.lookouts.regular);
+    expect(enemies(g).filter((p) => p.hp > 0)).toHaveLength(
+      Math.round(airshipRules.guards.regular + airshipRules.guardsEach.regular) +
+        rideRules.lookouts.regular +
+        (g.mission!.tally.officer === undefined ? 0 : 1),
+    );
     const guard = enemies(g).find((p) => p.hp > 0)!;
     g.damage(guard, 999, 0, null);
     step(g, 600);
@@ -515,6 +520,9 @@ describe("Burn the Airship", () => {
     work(g, "racks-2");
     work(g, "racks-1");
     expect(m.tally.leap).toBeDefined();
+    expect(goal(g, "wheel").open).toBe(false);
+    step(g, 2, {}, () => clear(g));
+    for (const q of m.goals.filter((q) => isTask(q.id))) work(g, q.id);
     expect(goal(g, "wheel").open).toBe(false);
     work(g, "car");
     // Back along the gangway before it goes.

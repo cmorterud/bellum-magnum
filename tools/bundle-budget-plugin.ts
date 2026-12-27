@@ -62,8 +62,9 @@ export const bundleBudgets = {
    * Up from 293 for the airship's engine car, bombs and wheel, and the ship she rams.
    * Up from 298 for the ride in to her on the wing, and its engine.
    * Up from 303 for the charge's guns and gunners, its camp and roadside, and a finer town at Beersheba, 6 KB,
-   * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB. */
-  laterKb: 310,
+   * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB.
+   * Up from 310 for what differs between runs of the airship mission: her crew's places, two engine cars and four lesser jobs. */
+  laterKb: 318,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

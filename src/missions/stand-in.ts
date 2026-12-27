@@ -16,7 +16,9 @@ import { apart, canStandAgain, enemies, goalInReach, off, players, standing } fr
 
 /** `own`: what a mission's script would have him do itself, where it has a say (director.ts, playsItself). */
 export function missionPlayers(own?: (g: Game, p: Soldier) => Command | undefined) {
-  const states = new Map<number, State>();
+  const states = new Map<number, State>(),
+    // The job each has set himself, so that two as near as each other don't send him to and fro.
+    set = new Map<number, string>();
   return (g: Game, p: Soldier): Command => {
     const c: Command = { ...idle(), yaw: p.yaw, pitch: p.pitch, firstPerson: true };
     const m = g.mission!;
@@ -33,14 +35,18 @@ export function missionPlayers(own?: (g: Game, p: Soldier) => Command | undefine
     // Two men take different jobs where they can.
     const open = m.goals.filter((q) => q.open && !q.done).sort((a, b) => apart(a, p) - apart(b, p));
     const order = players(g).filter(standing).indexOf(p);
-    const goal = open[Math.min(order, open.length - 1)] ?? open[0];
+    const goal = open.find((q) => q.id === set.get(p.id)) ?? open[Math.min(order, open.length - 1)] ?? open[0];
+    if (goal) set.set(p.id, goal.id);
     // A job that still has to be guarded keeps them both by it.
-    const guard = m.goals.find((q) => q.until !== undefined);
+    const guard = m.goals.find((q) => q.until !== undefined && !q.wait);
     // At the wheel one has hold of it and the rest stand between him and the door.
     const helm = guard?.id === "wheel" && order > 0 ? { ...guard, x: guard.x - 1.6 * order, z: order % 2 ? -1.3 : 1.3 } : guard;
     const to: (Vec & { y?: number }) | undefined = mate ?? helm ?? goal;
     if (to) {
-      const there = moveTo(g, p, st, c, to, mate ? `mate${mate.id}` : (guard ?? goal).id, mate ? 1.1 : (guard ?? goal).reach * 0.6);
+      const near = mate ? 1.1 : (guard ?? goal).reach * 0.6,
+        // On the deck over it he has not come to it yet.
+        level = Math.abs((to.y ?? p.y) - p.y) < 1.3;
+      const there = moveTo(g, p, st, c, to, mate ? `mate${mate.id}` : (guard ?? goal).id, level ? near : -1);
       // Watching first one way, then the other; with her bow behind him in the control car there is only the one.
       if (there && guard && !mate) {
         c.crouch = true;

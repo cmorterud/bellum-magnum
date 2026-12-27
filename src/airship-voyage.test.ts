@@ -89,7 +89,7 @@ describe("The airship's voyage", () => {
     expect(galleryFire(match(first + seconds + 1))).toBeUndefined();
     const g = match(first + 5);
     expect(galleryFire(g)).toMatchObject({ alight: true });
-    g.mission = {} as Game["mission"];
+    g.mission = { tally: {} } as unknown as Game["mission"];
     expect(galleryFire(g)).toBeUndefined();
     g.mission = null as unknown as Game["mission"];
     const [inIt, below, above] = g.players;

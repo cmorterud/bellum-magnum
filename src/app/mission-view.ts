@@ -158,8 +158,8 @@ export function missionLabels(
     const level = up > 2 ? " ▲" : up < -2 ? " ▼" : "";
     return `<div class="objective active mission${ticking ? " contested" : ""}${edge ? " edge" : ""}" aria-label="${escape(q.label)}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${q.pull ? "THEY ARE AT IT" : verb}</b><span class="pin">${ticking ? left(g, q.until!) : n}</span><small>${escape(q.label)} · ${Math.round(dist(p, q))}m${level}</small></div>`;
   };
-  // One charge ticking takes all their attention; the rest wait.
-  const ticking = m.goals.some((q) => q.until !== undefined);
+  // One that has to be guarded takes all their attention; the rest wait.
+  const ticking = m.goals.some((q) => q.until !== undefined && !q.wait);
   const marks = m.goals
     .map((q, i) => ({ q, n: i + 1 }))
     .filter(({ q }) => (q.open && !q.done && !ticking) || q.until !== undefined)
