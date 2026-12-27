@@ -3,15 +3,19 @@ name: Production deploy
 # Every run of this workflow is a production deployment of main: the same
 # pipeline as PR checks (ci.yml, called below), then one Cloudflare deploy of
 # the site and co-op Worker, the live solo and co-op tests, forwarding the old
-# GitHub Pages address and a vYYYY.MM.DD.N release. A main run that a newer push supersedes skips itself.
+# GitHub Pages address and a vYYYY.MM.DD.N release. Merging deploys nothing by
+# itself (Cody, 2026-12-27): everything merged since the last deploy goes out
+# together, on the schedule or by hand, after checks PRs no longer wait for.
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_now && format(inputs.skip_tests && '🚀 Deploy now, build only · {0}' || '🚀 Deploy now · {0}', github.sha) ||
       format('🚀 Production · {0}', github.sha) }}
 
 on:
-  push:
-    branches: [main]
-  # "Run workflow" on main runs every check and publishes as a push would.
+  # Every three hours while many threads merge at once (until 2026-12-29), then
+  # nightly. GitHub often starts these an hour or more late.
+  schedule:
+    - cron: "17 */3 * * *"
+  # "Run workflow" on main runs every check and publishes, at any time.
   # Tick "Deploy now" and the confirmation to skip the map renders. Tick "build
   # only" as well to ship as soon as the game compiles, as in a live playtest:
   # nothing plays it before players do, only the live tests right after.
@@ -29,6 +33,12 @@ on:
         description: I understand this deploys straight to production without the checks skipped above
         type: boolean
         default: false
+
+# One at a time: a second run waits, and a third replaces the one waiting, as
+# it carries everything that one did. Deploy now never waits.
+concurrency:
+  group: production-${{ inputs.deploy_now && github.run_id || 'checked' }}
+  cancel-in-progress: false
 
 # The most any job in the pipeline needs; each job in ci.yml narrows it. A
 # permission missing here stops the whole run from starting, even for a job it
