@@ -39,7 +39,7 @@ export const keyActions: Record<ControlAction, string> = {
   mask: "Gas mask",
   salute: "Co-op salute",
   rally: "Call friends to you",
-  spot: "Mark an enemy",
+  spot: "Point it out",
   prone: "Lie down",
   glasses: "Call artillery",
 };

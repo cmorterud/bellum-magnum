@@ -36,7 +36,7 @@ import { fortLevel, type FortLevel } from "./fort-plan";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import { aidPostsOpen } from "./aid-posts";
-import { allyMarks, drawAidMark, drawAllyDot, fitCanvas, teammateColour } from "./ally-marks";
+import { allyMarks, drawAidMark, drawAllyDot, drawSquadMark, fitCanvas, teammateColour } from "./ally-marks";
 import { mapTraits } from "./map-traits";
 import { aimName, clickName, inputNames } from "./input-names";
 
@@ -71,6 +71,8 @@ export class ArtilleryMap {
   private exerciseMarker?: SVGGElement;
   private exerciseIntro = false;
   private flagMarkers: { id: string; dot: Element; age?: Element }[] = [];
+  /** Online: the squad's marks (src/coop/squad-marks.ts), and pointing at the cursor for it with this key. */
+  squad?: { marks: () => readonly { at: Vec; hostile: boolean; text: string }[]; key: () => string };
   // Drawn over the map after each update, such as the gas front.
   decorate?: (grid: HTMLElement) => void;
   constructor(
@@ -115,12 +117,13 @@ export class ArtilleryMap {
       s.textContent = t;
       return s;
     };
-    this.keys.hidden = !this.targeting;
-    if (!this.targeting) return;
+    this.keys.hidden = !this.targeting && !this.squad;
+    if (this.keys.hidden) return;
     const verb = this.mode === "flare" ? "SEND A FLARE" : "FIRE";
     // Cancel has its own button below; this row says how to fire.
-    const parts: Node[] = [cap(clickName()), text(` A SQUARE TO ${verb}`)];
-    if (inputNames.pad) parts.push(text("   "), cap(callName()), text(" NEXT CHOICE"));
+    const parts: Node[] = this.targeting ? [cap(clickName()), text(` A SQUARE TO ${verb}`)] : [];
+    if (this.squad) parts.push(text(parts.length ? "   " : ""), cap(this.squad.key()), text(" POINT IT OUT"));
+    if (this.targeting && inputNames.pad) parts.push(text("   "), cap(callName()), text(" NEXT CHOICE"));
     this.keys.replaceChildren(...parts);
   }
   close() {
@@ -277,10 +280,14 @@ export class ArtilleryMap {
     this.allies.className = "map-allies";
     this.allies.setAttribute("aria-hidden", "true");
     this.grid.append(svg, this.allies, this.you);
-    if (artillery) this.grid.append(this.reach, this.impact, this.marker);
+    if (artillery) this.grid.append(this.reach, this.impact);
+    if (artillery || this.squad) this.grid.append(this.marker);
     this.grid.append(this.death);
     const exercise = this.exerciseTarget?.();
-    const focus = exercise?.mode && !exercise.gridExercise ? exercise.at : { x: p.x + Math.sin(p.yaw) * 45, z: p.z - Math.cos(p.yaw) * 45 };
+    // Ahead of him at a range to call; only to point at, nearer.
+    const ahead = artillery ? 45 : 15;
+    const focus =
+      exercise?.mode && !exercise.gridExercise ? exercise.at : { x: p.x + Math.sin(p.yaw) * ahead, z: p.z - Math.cos(p.yaw) * ahead };
     const area = playArea(g.map);
     const normalized = (v: number, span: number) => Math.max(0, Math.min(0.999, v / span + 0.5));
     this.cursor = { x: normalized(focus.x, area.width), z: normalized(focus.z, area.depth) };
@@ -290,8 +297,17 @@ export class ArtilleryMap {
     this.alliesSize = { width: this.grid.clientWidth, height: this.grid.clientHeight };
     this.update();
   }
+  /** The place under the cursor, to point out to the squad. */
+  pointed(): Vec {
+    const { width, depth } = playArea(this.game().map);
+    return { x: (this.cursor.x - 0.5) * width, z: (this.cursor.z - 0.5) * depth };
+  }
+  /** Whether the cursor has a use here: something to call, or a squad to point for. */
+  private get steered() {
+    return !!this.squad || callsMade(this.game().map);
+  }
   move(e: MouseEvent, locked: boolean) {
-    if (!callsMade(this.game().map)) return;
+    if (!this.steered) return;
     const bounds = this.grid.getBoundingClientRect();
     if (locked) {
       this.cursor.x += e.movementX / bounds.width;
@@ -306,7 +322,7 @@ export class ArtilleryMap {
   }
   /** A stick pushes the cursor by shares of the map. */
   steer(x: number, z: number) {
-    if (!callsMade(this.game().map)) return;
+    if (!this.steered) return;
     this.cursor.x = Math.max(0, Math.min(0.999, this.cursor.x + x));
     this.cursor.z = Math.max(0, Math.min(0.999, this.cursor.z + z));
     this.update();
@@ -419,9 +435,9 @@ export class ArtilleryMap {
       this.reach.style.top = `${(p.z / area.depth + 0.5) * 100}%`;
       this.reach.style.width = `${((artilleryRules.mapRange * 2) / area.width) * 100}%`;
       this.reach.style.height = `${((artilleryRules.mapRange * 2) / area.depth) * 100}%`;
-      this.marker.style.left = `${this.cursor.x * 100}%`;
-      this.marker.style.top = `${this.cursor.z * 100}%`;
     }
+    this.marker.style.left = `${this.cursor.x * 100}%`;
+    this.marker.style.top = `${this.cursor.z * 100}%`;
     // Positions in the dead zone stay pinned to the panel's edge.
     const edge = (v: number) => Math.max(0, Math.min(100, (v + 0.5) * 100));
     this.you.style.left = `${edge(p.x / playArea(g.map).width)}%`;
@@ -486,6 +502,20 @@ export class ArtilleryMap {
         ctx.fillStyle = teammateColour;
         ctx.fillText(`P${a.id + 1}`, x, y - 7);
       }
+    }
+    for (const { at: spot, hostile, text } of this.squad?.marks() ?? []) {
+      const x = at(spot.x, area.width, width),
+        y = at(spot.z, area.depth, height);
+      drawSquadMark(ctx, x, y, hostile, 1.2);
+      // Names stay inside the map near its edges.
+      const half = ctx.measureText(text).width / 2 + 3,
+        middle = Math.max(half, Math.min(width - half, x)),
+        line = y < 26 ? y + 18 : y - 12;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#0d1a1c";
+      ctx.strokeText(text, middle, line);
+      ctx.fillStyle = "#f4f1e6";
+      ctx.fillText(text, middle, line);
     }
   }
 }

@@ -6,6 +6,7 @@ import type { CoopClient } from "../coop/client";
 import type { VoteView } from "../coop/fair-play";
 import { coopSeats, type Pings, type Presence, type Snapshot } from "../coop/protocol";
 import type { SpotMark } from "../spotting";
+import type { SquadMark } from "../coop/squad-marks";
 
 export const coopState = {
   client: undefined as CoopClient | undefined,
@@ -28,4 +29,6 @@ export const coopState = {
   rallyTicks: coopSeats.map(() => -1) as Snapshot["salutes"],
   // Each seat's spot as the last snapshot had it (src/spotting.ts).
   spots: [] as readonly (SpotMark | null)[],
+  // Those of this player's squad as his screen shows them, for the battle and both maps.
+  marks: [] as readonly SquadMark[],
 };

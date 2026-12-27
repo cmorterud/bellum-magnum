@@ -31,7 +31,7 @@ Artillery destruction reuses unchanged terrain cells and existing mesh buffers. 
 | X | Reload | Interact |
 | Y | Change weapon | Set up kit |
 | LB | Grenade | Smoke |
-| RB | Spot (online) | Order section |
+| RB | Point out to your squad (online) | Order section |
 | Left stick click | Sprint; in the scope, hold for breath | |
 | Right stick click | Bayonet | |
 | View | Map | Scoreboard |
@@ -41,7 +41,7 @@ Artillery destruction reuses unchanged terrain cells and existing mesh buffers. 
 | D-pad left | Gas mask | Co-op salute |
 | D-pad right | Spend valour | Co-op regroup |
 
-On the tactical map a stick moves the cursor, A or RT calls the guns, Y changes the shell and B closes it. Y changes the shell in the field glasses too. While you wait to come back, D-pad left and right choose where. **Controls** moves any action to any button (press or hold it when asked) and sets the look speed, dead zone, inverted look, swapped sticks and vibration. With a controller the aim slows near an enemy in plain sight within 70 m; it never turns the aim itself, and never slows for a man behind cover or smoke. Controls can turn that off.
+On the tactical map a stick moves the cursor, A or RT calls the guns, RB points the place out to your squad, Y changes the shell and B closes it. Y changes the shell in the field glasses too. While you wait to come back, D-pad left and right choose where. **Controls** moves any action to any button (press or hold it when asked) and sets the look speed, dead zone, inverted look, swapped sticks and vibration. With a controller the aim slows near an enemy in plain sight within 70 m; it never turns the aim itself, and never slows for a man behind cover or smoke. Controls can turn that off.
 
 **Mark flags by shape as well as colour** (Controls) makes enemy flags square with a dark bar and contested flags dashed, on the map, in the world and along the top.
 
@@ -658,6 +658,8 @@ A blast that doesn't kill you still reaches you (`src/shell-shock.ts`). How hard
 ### Tactical map
 
 Press **N** (from anywhere: on foot, in a tank, on a mounted gun or while waiting to redeploy) to open the map, then click a **16 m square** to request fire. Press N again or right-click to cancel. The battle keeps moving; movement and crouch still work, while aiming, firing and throws are held. The map shows the trenches, flags and your own side, never the enemy. Where a map has no artillery, Q opens it too.
+
+Online, **Y** points out the place under the cursor to your squad, with or without guns to call; away from the map it points at whatever is under your sights, and so does the middle mouse button.
 
 You can call from the trench floor or behind cover. The strike lands inside the circle drawn on the map, measured from the middle of the square; squares out of reach are dimmed with a reason. Map-edge shells stay inside the battlefield.
 

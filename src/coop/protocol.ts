@@ -25,7 +25,7 @@ import type { Game } from "../simulation";
 import { resolveTeamSize } from "../combat-rules";
 import { difficulties, type Event, type Difficulty, type Team } from "../sim-types";
 import { idle, type Command } from "../command";
-import type { V3 } from "../engine/vec";
+import type { V3, Vec } from "../engine/vec";
 import { type StepTicks, ticksPerSecond } from "../engine/tick";
 import { mapTraits } from "../map-traits";
 import { supportsTanks } from "../tanks";
@@ -131,7 +131,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // plays, and "landmark" changes that lay new cover (DestructionChange.shapes).
 // 110: a horse climbs out of a trench he is ridden along (wayOut, src/cavalry/horse.ts), and the riders who come through stay (src/cavalry/course.ts).
 // 111: a man wedged against a solid may step away from it (moveAcrossSupports, src/map.ts), and Lights Out's guards see less.
-export const coopProtocol = 111;
+// 116: a mark names who pointed, and can be a tank, a flag or a fallen friend (SpotMark, src/spotting.ts).
+export const coopProtocol = 116;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -314,7 +315,7 @@ export type Join = {
 // this input was taken; the room judges their shots there (src/lag-compensation.ts).
 // profile: the sender is recording a profile (src/coop/net-profile.ts), so the
 // room adds its own numbers to that player's snapshots once a second.
-// spot: the Spot key, pressed this tick (src/spotting.ts).
+// spot: the Spot key, pressed this tick (src/spotting.ts); point: where on the open map, if it was.
 // watch: while dead, the soldier the sender is watching (src/spectate.ts).
 export type Input = {
   type: "input";
@@ -323,6 +324,7 @@ export type Input = {
   salute?: true;
   rally?: true;
   spot?: true;
+  point?: Vec;
   watch?: number;
   ping?: number;
   view?: number;
@@ -1080,6 +1082,8 @@ export function readClientMessage(
   if (value.salute === true) input.salute = true;
   if (value.rally === true) input.rally = true;
   if (value.spot === true) input.spot = true;
+  const { point } = value;
+  if (record(point) && numberWithin(point.x, -2000, 2000) && numberWithin(point.z, -2000, 2000)) input.point = { x: point.x, z: point.z };
   if (Number.isSafeInteger(value.watch) && numberWithin(value.watch, 0, 2 * coopMaxTeamSize)) input.watch = value.watch as number;
   // A malformed report is ignored rather than ejecting the player.
   if (Number.isSafeInteger(value.ping) && numberWithin(value.ping, 0, maxReportedPing)) input.ping = value.ping as number;
