@@ -1,0 +1,212 @@
+// Four players online, in four pages of a real browser against a local Worker,
+// from the muster to the end of the round and into the next one. A scripted
+// player works each page's controls (?coopReview=play). It fails on script or
+// server errors, a dropped connection, a clock that stops, screens that
+// disagree about where people are, and a round that never ends or whose end
+// the screens tell differently. tools/coop-browser.mjs checks the buttons and
+// the reconnecting; this plays every mission and map right through.
+//
+//   node tools/play-together.mjs [outDir]         on a build (npm run build)
+//   PLAY_BATTLES=zeppelin:mission,trenches        default: all of them (tools/play-list.mjs)
+//   PLAY_SECONDS=150 PLAY_ROUNDS=2 PLAY_PLAYERS=4 BROWSER_GPU=1 (a Mac)
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { glArgs } from "./browser-gl.mjs";
+import { launchBrowser } from "./browser-launch.mjs";
+import { everyBattle, nameOf, pick } from "./play-list.mjs";
+import { apart, togetherSummary } from "./play-through-report.mjs";
+
+const outDir = process.argv[2] ?? "playtest-artifacts/play-together";
+const seconds = Number(process.env.PLAY_SECONDS ?? 150);
+const rounds = Number(process.env.PLAY_ROUNDS ?? 2);
+const playerCount = Number(process.env.PLAY_PLAYERS ?? 4);
+const patience = Number(process.env.PLAY_PATIENCE ?? 2);
+const battles = pick(await everyBattle(), process.env.PLAY_BATTLES);
+const loadLimitMs = 240_000;
+const stuckMs = 30_000;
+const site = "http://127.0.0.1:4173";
+const store = await mkdtemp(join(tmpdir(), "play-together-"));
+
+const serverErrors = [];
+function launch(command, onText = () => {}) {
+  const child = spawn(process.execPath, command, {
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+  });
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => onText(String(chunk)));
+  return child;
+}
+const servers = [
+  launch(["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort", "--base", "/"]),
+  launch(
+    // biome-ignore format: a command line reads best as one
+    ["node_modules/wrangler/bin/wrangler.js", "dev", "--local", "--config", "worker/wrangler.jsonc", "--ip", "127.0.0.1", "--port", "8787",
+      "--persist-to", store, "--var", `COOP_TEST_SECONDS:${seconds}`, "--var", "COOP_TEST_IDLE_SECONDS:3600", "--var", "COOP_TEST_REMATCH_SECONDS:300"],
+    (text) => {
+      for (const line of text.split("\n")) if (/\[ERROR\]|Uncaught|Co-op room .* failed/.test(line)) serverErrors.push(line.slice(0, 600));
+    },
+  ),
+];
+const answers = async (url, want) => (await fetch(url, { signal: AbortSignal.timeout(1000) }).catch(() => undefined))?.status === want;
+for (let tries = 0; !((await answers(site, 200)) && (await answers("http://127.0.0.1:8787/coop/hello", 426))); tries++) {
+  if (tries > 180) throw Error("The preview or the local Worker never answered");
+  await delay(500);
+}
+
+async function play(battle, index) {
+  const label = nameOf(battle);
+  const problems = [];
+  const results = [];
+  const errorsBefore = serverErrors.length;
+  const browser = await launchBrowser(process.env.PLAY_BROWSER ?? "chromium", {
+    headless: true,
+    // Four pages of one browser: none may be slowed for being behind another.
+    args: [
+      ...glArgs(),
+      "--mute-audio",
+      "--disable-renderer-backgrounding",
+      "--disable-background-timer-throttling",
+      "--disable-backgrounding-occluded-windows",
+    ],
+  });
+  const pages = [];
+  const seen = async (page) => page.evaluate(() => window.sectorCoopReview?.() ?? null).catch(() => null);
+  const shoot = (name) =>
+    Promise.all(
+      pages.map((page, i) =>
+        page.screenshot({ type: "jpeg", quality: 60, path: join(outDir, `${label.replace(":", "-")}-${name}-player${i + 1}.jpg`) }),
+      ),
+    ).catch(() => {});
+  try {
+    const search = new URLSearchParams({
+      coop: `play-${index}-${Date.now()}`,
+      map: battle.map,
+      quality: "low",
+      coopReview: "play",
+      join: "1",
+    });
+    if (battle.mode !== "default") search.set("mode", battle.mode);
+    for (let i = 0; i < playerCount; i++) {
+      // Its own context: each player has his own saved name and seat.
+      const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
+      pages.push(page);
+      const who = `player ${i + 1}`;
+      page.on("pageerror", (e) => problems.push(`${who}: ${e.stack?.slice(0, 1000) ?? e.message}`));
+      page.on("crash", () => problems.push(`${who}: the page crashed`));
+      page.on("console", (m) => {
+        if (m.type() === "error" && !/GL Driver|WebGL|favicon|Failed to load resource/i.test(m.text()))
+          problems.push(`${who}: ${m.text().slice(0, 1000)}`);
+      });
+      page.sockets = 0;
+      page.on("websocket", (socket) => {
+        if (new URL(socket.url()).pathname.startsWith("/coop/")) page.sockets++;
+      });
+      await page.goto(`${site}/?${search}`, { timeout: loadLimitMs });
+      // The first one in raises the room and leads.
+      await page.waitForFunction((seat) => document.querySelector(`#coop-roster tr[data-seat="${seat}"]`)?.textContent.includes("you"), i, {
+        timeout: loadLimitMs,
+      });
+    }
+    const socketsAtMuster = pages.map((page) => page.sockets);
+    let last = 0;
+    for (let round = 1; round <= rounds; round++) {
+      // Everyone readies up, the leader last.
+      for (const page of [...pages.slice(1), pages[0]]) {
+        await page.waitForSelector("#primary:not([disabled])", { timeout: 60_000 });
+        await page.evaluate(() => document.querySelector("#primary").click());
+      }
+      const asked = Date.now();
+      let views;
+      while (!(views = await Promise.all(pages.map(seen))).every((v) => v?.phase === "playing" && v.round > last && v.tick > 0)) {
+        if (Date.now() - asked > loadLimitMs) throw Error(`round ${round} never began for everyone`);
+        await delay(250);
+      }
+      last = views[0].round;
+      const result = { round, startSeconds: (Date.now() - asked) / 1000, worst: 0 };
+      results.push(result);
+      const seats = views.map((v) => v.seat);
+      if (new Set(seats).size !== playerCount) problems.push(`round ${round}: seats ${seats} are not all different`);
+      const began = Date.now();
+      const limit = (battle.mode === "mission" ? 900 : seconds + 150) * 1000 * patience;
+      let moved = began;
+      let tick = 0;
+      let far = 0;
+      let shots = 0;
+      while (views.some((v) => v?.phase === "playing")) {
+        await delay(1000);
+        views = await Promise.all(pages.map(seen));
+        if (views.some((v) => !v)) throw Error(`round ${round}: player ${views.findIndex((v) => !v) + 1} left the battle`);
+        const slowest = Math.min(...views.map((v) => v.tick));
+        if (slowest !== tick) [tick, moved] = [slowest, Date.now()];
+        // Over at one page and not yet at another: the next look will tell.
+        if (Date.now() - moved > stuckMs) {
+          problems.push(`round ${round}: a clock stopped at tick ${tick} (${views.map((v) => `${v.tick} ${v.phase}`).join(", ")})`);
+          break;
+        }
+        if (Date.now() - began > limit) {
+          problems.push(`round ${round}: not over after ${Math.round((Date.now() - began) / 1000)} s (tick ${tick})`);
+          break;
+        }
+        // Screens lag each other by a moment, so only a gap that lasts counts.
+        const gap = apart(views, seats);
+        result.worst = Math.max(result.worst, gap);
+        far = gap > 12 ? far + 1 : 0;
+        if (far === 8) problems.push(`round ${round}: screens put a player ${gap.toFixed(0)} m apart for 8 s (tick ${tick})`);
+        if (Date.now() - began > shots * 45_000) await shoot(`${round}-${++shots}`);
+      }
+      await delay(1500);
+      views = (await Promise.all(pages.map(seen))).map((v, i) => v ?? views[i]);
+      Object.assign(result, {
+        seconds: Math.round((Date.now() - began) / 1000),
+        tick: views[0].tick,
+        winner: views[0].winner,
+        mission: views[0].mission,
+        fps: Math.round(views[0].frames / ((Date.now() - began) / 1000)),
+      });
+      const told = views.map((v) => `${v.winner} ${v.mission?.result ?? ""}`);
+      if (new Set(told).size > 1) problems.push(`round ${round}: the screens tell the end differently (${told.join(" | ")})`);
+      if (views.some((v) => v.phase === "playing")) break;
+      await shoot(`${round}-end`);
+    }
+    pages.forEach((page, i) => {
+      if (page.sockets > socketsAtMuster[i])
+        problems.push(`player ${i + 1} lost the connection ${page.sockets - socketsAtMuster[i]} times`);
+    });
+  } catch (error) {
+    problems.push(`check failed: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
+    await shoot("failed");
+  } finally {
+    await browser.close();
+  }
+  problems.push(...serverErrors.slice(errorsBefore).map((line) => `server: ${line}`));
+  return { label, problems: [...new Set(problems)], rounds: results };
+}
+
+await mkdir(outDir, { recursive: true });
+const results = [];
+try {
+  for (const [index, battle] of battles.entries()) {
+    const result = await play(battle, index);
+    results.push(result);
+    console.log(`${result.problems.length ? "FAIL" : "ok  "} ${result.label} ${JSON.stringify(result.rounds)}`);
+    for (const problem of result.problems) console.log(`     ${problem}`);
+    await writeFile(join(outDir, "play-together.json"), JSON.stringify(results, null, 2));
+  }
+} finally {
+  for (const { pid } of servers) {
+    try {
+      process.kill(-pid);
+    } catch {
+      /* already gone */
+    }
+  }
+  await rm(store, { recursive: true, force: true }).catch(() => {});
+}
+const table = togetherSummary(results, playerCount);
+await writeFile(join(outDir, "summary.md"), table);
+console.log(table);
+process.exit(results.some((r) => r.problems.length) ? 1 : 0);

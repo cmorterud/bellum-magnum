@@ -286,6 +286,12 @@ function stepSimulation() {
   const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
   // A worker's bot decides there, where the battle is.
   const input = botDriven && !simWorker ? (playsItself(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
+  if (coopState.pilot && game.localPlayer.hp > 0) {
+    // The camera, and the shot drawn ahead of the server's, go where the scripted player looks.
+    Object.assign(input, coopState.pilot(game, game.localPlayer));
+    setYaw(input.yaw);
+    setPitch(input.pitch);
+  }
   input.firstPerson = preferredFirstPerson;
   // Through the glasses he is an observer at work: his lenses glint to the enemy.
   if (glasses && renderer.glasses > 0.5) input.observing = true;

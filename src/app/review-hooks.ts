@@ -51,6 +51,7 @@ import { glassesMark } from "../field-glasses";
 import { tankRules, toWorld } from "../tanks";
 import { flagStatus } from "../offensive";
 import { callScene } from "../phase-scenes";
+import { coopPilot } from "./coop-pilot";
 
 /** Just off a wall's broad face: a charge set inside a wall is shielded by it and does nothing. */
 export const againstWall = (b: Box) => {
@@ -1898,6 +1899,8 @@ export function installReviewHooks(host: ReviewHost) {
         finish: () => host.recording?.stop(),
       },
     });
+  // A scripted player at each page's controls, for whole rounds with nobody at the keys (tools/play-together.mjs).
+  if (host.coopReview && host.params.get("coopReview") === "play") coopState.pilot = coopPilot();
   if (host.coopReview)
     Object.assign(window, {
       sectorCoopReview: () =>
@@ -1921,6 +1924,9 @@ export function installReviewHooks(host: ReviewHost) {
                 reloadAt,
               })),
               scores: host.game.scores,
+              winner: host.game.winner,
+              mission: host.game.mission && { stage: host.game.mission.stage, result: host.game.mission.result },
+              humans: coopState.humans,
               cover: host.game.map.destruction!.revision,
               map: host.game.map.id,
               craters: host.game.map.destruction!.craters.length,
