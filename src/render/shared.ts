@@ -398,6 +398,7 @@ export const smokeLean = (wind: Wind, seconds: number, x: number, z: number) => 
 export const forestSway: Partial<Record<ForestShape | FoliageShape, SwayKind>> = {
   trunk: "tree",
   snag: "tree",
+  spar: "tree",
   limbs: "tree",
   deadLimbs: "tree",
   crown: "crown",

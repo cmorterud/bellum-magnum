@@ -718,7 +718,8 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         const snag = !self.map.woodland && b.treeStyle === "snapped";
         self.forestPart(
           snag ? "snapped bark snag" : "tapered bark trunk",
-          snag ? "snag" : "trunk",
+          // Bare or broken, it ends in splinters; under a crown it tapers away.
+          snag ? "snag" : object.stage || !treeHasCrown(b) ? "spar" : "trunk",
           variant,
           b.x,
           base,
@@ -777,27 +778,26 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         batchGroupId: self.batchGroup,
       });
     } else if (b.kind === "brush") {
-      if (b.h < 0.6)
-        for (let i = 0; i < 4; i++) {
-          const blade = self.cube(
-            "grass",
-            b.x + (i - 1.5) * 0.2,
-            base + h * 0.5,
-            b.z + Math.sin(seed + i) * 0.3,
-            0.06,
-            h,
-            0.12,
-            i % 2 ? "#727448" : "#5d683e",
-            false,
+      if (b.h < 0.6) {
+        // Bracken under the trees, rough grass in the open.
+        const fern = !!self.map.woodland,
+          green = forestVariant(object.id) % 3,
+          low = self.forestPart(
+            fern ? "low bracken" : "low grass",
+            fern ? "fern" : "grass",
+            forestVariant(object.id),
+            b.x,
+            base,
+            b.z,
+            b.w * (fern ? 1.2 : 1),
+            h * (fern ? 1.7 : 1.1),
+            b.d * (fern ? 1.2 : 1),
+            fern ? ["#5d7038", "#66763d", "#7b7843"][green] : ["#727448", "#5d683e", "#7a7549"][green],
             root,
           );
-          blade.setLocalEulerAngles(i * 9, seed % 180, (i - 1.5) * 12);
-          self.swayPrimitive(blade, "box", "grass", 0, 0.6, i % 2 ? "#727448" : "#5d683e");
-          // Blades 6 cm wide cast nothing a shadow map can show, yet filled
-          // about 100 shadow draws per cascade on Verdun (visual plan S3).
-          if (blade.render) blade.render.castShadows = false;
-        }
-      else
+        // Leaves this thin cast nothing a shadow map can show (visual plan S3).
+        if (low.render) low.render.castShadows = false;
+      } else
         self.forestPart(
           "low foliage",
           "bush",
