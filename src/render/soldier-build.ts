@@ -13,11 +13,12 @@ import {
   bodyFit,
   collarTint,
   factionKit,
-  shadeHex,
   uniformParts,
   faceParts,
   headPivot,
   headScale,
+  hatLift,
+  onTop,
   putteeTint,
   isKitFaction,
   looksFor,
@@ -115,6 +116,8 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       torso: "coat",
       "upper arm": "sleeve",
       forearm: "foresleeve",
+      "bare forearm": "foresleeve",
+      "bare shin": "trouser",
       thigh: "breech",
       shin: "trouser",
       boot: "ankleBoot",
@@ -128,6 +131,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     // life size: the whole group shrinks about the middle of the head.
     if (headParents.has(parent) && y > 0.55) {
       x *= headScale;
+      if (refined && parent === upper && onTop(y)) y += hatLift;
       y = headPivot + (y - headPivot) * headScale;
       z *= headScale;
       w *= headScale;
@@ -160,7 +164,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
   // cloak (src/render/cloaks.ts) hangs where a pack would be, so its wearer has none.
   if (!refined && !self.cloaksOn) part("backpack", 0, 0.27, 0.22, 0.32, 0.36, 0.17, equipment, upper, "tunic");
   // The throat sits in the shadow of the chin.
-  part("neck", 0, refined ? 0.535 : 0.53, refined ? 0.005 : 0, ...fit.neck, refined ? shadeHex(skin, 0.86) : skin, upper, "limb");
+  part("neck", 0, refined ? 0.535 : 0.53, refined ? 0.005 : 0, ...fit.neck, skin, upper, refined ? "throat" : "limb");
   part("head", 0, 0.66, -0.005, 0.255, 0.32, 0.27, skin, upper, "head");
   if (!refined) part("nose", 0, 0.665, -0.145, 0.043, 0.067, 0.075, skin, upper);
   if (!refined) part("chin", 0, 0.55, -0.075, 0.14, 0.075, 0.12, skin, upper);
@@ -208,7 +212,10 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       "disc",
     );
   if (!refined) part("helmet band", 0, 0.77, 0, 0.378, 0.028, 0.398, leather, upper, "disc");
-  if (p.faction === "french") part("Adrian helmet crest", 0, refined ? 0.868 : 0.91, 0, 0.04, 0.08, 0.33, helmetTint, upper);
+  if (p.faction === "french") {
+    if (refined) part("Adrian helmet crest", 0, 0.781, 0, 0.036, 0.37, 0.386, helmetTint, upper, "adrianCrest");
+    else part("Adrian helmet crest", 0, 0.91, 0, 0.04, 0.08, 0.33, helmetTint, upper);
+  }
   if (refined) {
     for (const side of [-1, 1]) {
       // (No chin straps: most men wore them up over the brim, and hanging
@@ -237,7 +244,18 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       "coatHem",
     );
     for (let i = 0; i < 5; i++)
-      part("coat button", p.faction === "french" ? 0.045 : 0, 0.09 + i * 0.073, -0.185, 0.017, 0.017, 0.009, "#515345", upper, "disc");
+      part(
+        "coat button",
+        p.faction === "french" ? 0.045 : 0,
+        0.09 + i * 0.073,
+        -0.187,
+        0.018,
+        0.009,
+        0.018,
+        "#515345",
+        upper,
+        "disc",
+      ).setLocalEulerAngles(90, 0, 0);
     part("belt buckle", 0, 0.025, -0.201, 0.085, 0.057, 0.022, "#767867", upper, "pouch");
     const back = p.weapon === "flamethrower" || self.cloaksOn ? [] : backKit(p.faction as KitFaction, shirt);
     for (const kit of [
@@ -290,7 +308,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     if (shorts) part("bare knee", 0, -0.35, 0, fit.knee[0] * 0.92, 0.16, fit.knee[2] * 0.95, skin, hip, "limb");
     const knee = self.joint("knee", hip, 0, -0.42);
     part("knee joint", 0, 0, 0, ...fit.knee, shorts ? skin : trousers, knee, "soft", refined);
-    part("shin", 0, -0.185, 0, fit.shin[0], 0.4, fit.shin[1], shorts ? skin : trousers, knee, "limb");
+    part(shorts ? "bare shin" : "shin", 0, -0.185, 0, fit.shin[0], 0.4, fit.shin[1], shorts ? skin : trousers, knee, "limb");
     // Puttees (refined armies) are wound from the trouser cloth's own dye.
     part(
       "puttee",
@@ -330,7 +348,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       part("rolled sleeve", 0, -armLengths.upper + 0.035, 0, fit.upperArm[0] * 1.1, 0.075, fit.upperArm[1] * 1.1, shirt, shoulder, "pouch");
     part("elbow joint", 0, 0, 0, ...fit.elbow, anzac ? skin : shirt, elbow, "soft", refined);
     part(
-      "forearm",
+      anzac ? "bare forearm" : "forearm",
       0,
       -armLengths.forearm / 2 + (refined ? 0.02 : 0),
       0,

@@ -21,7 +21,11 @@ export type KitPart = {
 // the older, larger head's units and drawn shrunk by headScale about the
 // middle of the head (y = headPivot in upper-body space), so it is life size.
 export const headScale = 0.78,
-  headPivot = 0.66;
+  headPivot = 0.66,
+  // Hats and helmets ride this much higher than drawn, clear of the brows.
+  hatLift = 0.016;
+/** Whether something on a head is worn on top of it. */
+export const onTop = (y: number) => y > 0.72;
 type Size = [number, number, number];
 // Limb and body sizes (w, h, d in metres; thigh/shin/upperArm/forearm give w, d
 // only, their lengths follow the rig). The national armies are drawn life-size
@@ -46,16 +50,16 @@ export function bodyFit(life: boolean) {
   return {
     pelvis: [0.38, 0.24, 0.27] as Size,
     torso: [0.53, 0.55, 0.33] as Size,
-    neck: [0.105, 0.16, 0.115] as Size,
+    neck: [0.118, 0.165, 0.125] as Size,
     // Breeches cut full in the thigh and gathered at the knee, over a wrapped calf.
     thigh: [0.212, 0.222],
     knee: [0.15, 0.15, 0.165] as Size,
     shin: [0.135, 0.15],
     puttee: [0.152, 0.34, 0.165] as Size,
     boot: [0.142, 0.17, 0.315] as Size,
-    shoulder: [0.178, 0.15, 0.162] as Size,
+    shoulder: [0.168, 0.135, 0.158] as Size,
     upperArm: [0.14, 0.15],
-    armband: [0.15, 0.115, 0.16] as Size,
+    armband: [0.146, 0.095, 0.154] as Size,
     elbow: [0.118, 0.118, 0.128] as Size,
     forearm: [0.116, 0.126],
   };
@@ -173,7 +177,7 @@ export function faceParts(look: number, faction?: string): KitPart[] {
     });
     parts.push({
       name: "brow",
-      at: [side * 0.054, 0.722, -0.124],
+      at: [side * 0.052, 0.72, -0.117],
       size: [0.058, 0.012, 0.016],
       tint: hair,
       shape: "limb",
@@ -273,7 +277,7 @@ export function factionKit(faction: KitFaction, shirt: string, helmet: string, l
       for (const side of [-1, 1])
         parts.push({
           name: "helmet lug",
-          at: [side * 0.197, 0.835, -0.03],
+          at: [side * 0.171, 0.84, -0.03],
           size: [0.034, 0.016, 0.034],
           tint: helmet,
           shape: "disc",
@@ -348,7 +352,7 @@ export function factionKit(faction: KitFaction, shirt: string, helmet: string, l
       parts.push({
         name: "coat button",
         at: [-0.07, 0.09 + i * 0.073, front(-0.07, 0.002).z],
-        size: [0.017, 0.017, 0.009],
+        size: [0.017, 0.009, 0.017],
         tint: "#515345",
         shape: "disc",
         rotation: [90, 0, 0],
@@ -652,14 +656,14 @@ export function anzacHat(look: number, felt: string): KitPart[] {
 // crown wider than the band, a leather peak and the regimental badge.
 export function serviceCap(khaki: string): KitPart[] {
   return [
-    { name: "cap crown", at: [0, 0.82, -0.004], size: [0.31, 0.13, 0.34], tint: khaki, shape: "serviceCap" },
-    { name: "cap top", at: [0, 0.884, -0.004], size: [0.29, 0.012, 0.32], tint: shadeHex(khaki, 1.06), shape: "disc" },
+    { name: "cap crown", at: [0, 0.812, -0.004], size: [0.33, 0.115, 0.36], tint: khaki, shape: "serviceCap" },
+    { name: "cap top", at: [0, 0.866, -0.004], size: [0.31, 0.012, 0.34], tint: shadeHex(khaki, 1.06), shape: "disc" },
     { name: "cap band", at: [0, 0.775, -0.004], size: [0.28, 0.04, 0.3], tint: shadeHex(khaki, 0.86), shape: "disc" },
     { name: "cap peak", at: [0, 0.763, -0.17], size: [0.22, 0.014, 0.11], tint: "#2f281f", shape: "disc", rotation: [-14, 0, 0] },
     {
       name: "cap badge",
-      at: [0, 0.8, -0.162],
-      size: [0.034, 0.042, 0.01],
+      at: [0, 0.803, -0.158],
+      size: [0.036, 0.012, 0.044],
       tint: "#8f8a72",
       shape: "disc",
       rotation: [90, 0, 0],
