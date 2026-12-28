@@ -11,7 +11,7 @@
 //   PLAY_SECONDS=150 PLAY_ROUNDS=2 PLAY_PLAYERS=4 BROWSER_GPU=1 (a Mac)
 import { spawn, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { glArgs } from "./browser-gl.mjs";
@@ -26,6 +26,10 @@ const rounds = Number(process.env.PLAY_ROUNDS ?? 2);
 const mostPlayers = Number(process.env.PLAY_PLAYERS ?? 4);
 // More than this swapped out, and a page that stops is the machine's doing: the battle is played again with one player fewer.
 const swapLimitMB = 1500;
+// Four pages of these drew no frame a second in the 7 GB of GitHub's Mac, and Verdun lost a player's
+// connection for it (2026-12-28), so two play them there. Four at once on them is tools/coop-sim.mjs's to test.
+const largest = ["gallipoli", "spring-offensive", "trenches", "verdun", "village"];
+const playersFor = (battle) => (totalmem() < 12e9 && largest.includes(battle.map) ? Math.min(2, mostPlayers) : mostPlayers);
 const patience = Number(process.env.PLAY_PATIENCE ?? 2);
 const battles = pick(await everyBattle(), process.env.PLAY_BATTLES);
 const loadLimitMs = 240_000;
@@ -231,7 +235,7 @@ const results = [];
 try {
   for (const [index, battle] of battles.entries()) {
     let result;
-    for (let players = mostPlayers; ; players--) {
+    for (let players = playersFor(battle); ; players--) {
       result = await play(battle, `${index}-${players}`, players);
       if (!result.outOfMemory || players <= 2) break;
       console.log(`     ${result.label}: ${players} players don't fit in this machine, so again with ${players - 1}`);
