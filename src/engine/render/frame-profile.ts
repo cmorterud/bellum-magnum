@@ -59,6 +59,20 @@ type Stats = {
   vram: { tex: number; vb: number; ib: number; ub: number; sb: number };
 };
 
+/** What a shader was made for: the thing's place in the scene, from the outside in, and its material. */
+export function drawnWith(app: pc.AppBase, shader: object): string | undefined {
+  type Drawn = { node?: pc.GraphNode; material?: { name?: string }; _shaderCache?: Map<unknown, { shader?: object }> };
+  for (const layer of app.scene.layers.layerList)
+    for (const mesh of [...layer.meshInstances, ...layer.shadowCasters] as unknown as Drawn[])
+      for (const made of mesh._shaderCache?.values() ?? [])
+        if (made.shader === shader) {
+          const path: string[] = [];
+          for (let node = mesh.node; node?.parent; node = node.parent) path.unshift(node.name);
+          return `${path.slice(-4).join(" / ")} (${mesh.material?.name || "no name"})`;
+        }
+  return undefined;
+}
+
 export class FrameProfile {
   private rows: number[][] = [];
   // GPU ms per render pass (shadows, scene, SSAO, compose...), one entry per
@@ -67,7 +81,7 @@ export class FrameProfile {
   private recording = false;
   private marks: { t: number; label: string }[] = [];
   // Shaders first created while recording: what the briefing warm-up missed.
-  private newShaders: { t: number; name: string }[] = [];
+  private newShaders: { t: number; name: string; drawn?: string }[] = [];
   private shadersSeen = 0;
   private yardstick?: GpuYardstick;
   constructor(
@@ -90,8 +104,10 @@ export class FrameProfile {
       v = stats.vram;
     const device = this.app.graphicsDevice as Device;
     const shaders = device.shaders ?? [];
-    for (; this.shadersSeen < shaders.length; this.shadersSeen++)
-      this.newShaders.push({ t: performance.now(), name: shaders[this.shadersSeen].name ?? "?" });
+    for (; this.shadersSeen < shaders.length; this.shadersSeen++) {
+      const shader = shaders[this.shadersSeen];
+      this.newShaders.push({ t: performance.now(), name: shader.name ?? "?", drawn: drawnWith(this.app, shader) });
+    }
     const heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
     const timings = device.gpuProfiler?.passTimings,
       frameTime = device.gpuProfiler?.frameTime;

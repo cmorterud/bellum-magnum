@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { passTimes } from "./frame-profile";
+import { drawnWith, passTimes } from "./frame-profile";
 
 describe("timing each render pass", () => {
   const mac = "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
@@ -13,4 +13,18 @@ describe("timing each render pass", () => {
     expect(passTimes(mac, "?profile&passtimes=1")).toBe(true);
     expect(passTimes(windows, "?passtimes=0")).toBe(false);
   });
+});
+
+it("says what a new shader was made for", () => {
+  const shader = {},
+    scene = { name: "Untitled", parent: null },
+    mesh = (name: string, made: object) => ({
+      node: { name, parent: { name: "tank", parent: scene } },
+      material: { name: "steel" },
+      _shaderCache: new Map([[1, { shader: made }]]),
+    }),
+    layer = { meshInstances: [mesh("hull", {})], shadowCasters: [mesh("wreck", shader)] },
+    app = { scene: { layers: { layerList: [layer] } } } as unknown as Parameters<typeof drawnWith>[0];
+  expect(drawnWith(app, shader)).toBe("tank / wreck (steel)");
+  expect(drawnWith(app, {})).toBeUndefined();
 });
