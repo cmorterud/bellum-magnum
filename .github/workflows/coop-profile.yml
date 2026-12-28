@@ -12,6 +12,10 @@ name: Co-op profile (live)
 # with SwiftShader (no GPU), so their frame rate and main-thread costs say
 # nothing about players' machines: use `npm run profile` for those.
 #
+# "line" plays with no page at all: two CoopClients in a bare process
+# (tools/coop-line.ts) so that anything uneven is the
+# room or the road from it, never a slow page.
+#
 # It runs weekly and on "Run workflow", not on every deploy: the runners are
 # shared with the deploy pipeline. It only reads the live site and Worker.
 
@@ -33,18 +37,48 @@ on:
         description: Seconds to play (at most 270, so the Worker's five-minute stats cover it)
         type: number
         default: 180
+      way:
+        description: Two browsers, or two players with no page (the bare line)
+        type: choice
+        default: pages
+        options: [pages, line]
 
 permissions:
   contents: read
 
 # One profiling match at a time: two runs would share the room.
 concurrency:
-  group: coop-profile
+  group: coop-profile${{ inputs.way == 'line' && format('-line-{0}', inputs.map) || '' }}
   cancel-in-progress: false
 
 jobs:
+  line:
+    name: Time the line to live rooms
+    if: inputs.way == 'line'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Two players stand in an invite-only squad
+        env:
+          COOP_URL: ${{ vars.VITE_COOP_URL || 'https://bellummagnum.com' }}
+          LINE_MAPS: ${{ inputs.map || 'fort-vaux' }}
+          SECONDS_ASKED: ${{ inputs.seconds || 180 }}
+        run: |
+          set -o pipefail
+          npx esbuild tools/coop-line.ts --bundle --platform=node --format=esm --target=node22 --outfile=playtest-artifacts/coop-line.mjs
+          node playtest-artifacts/coop-line.mjs --maps "${LINE_MAPS}" --seconds "${SECONDS_ASKED%%.*}" | tee -a "$GITHUB_STEP_SUMMARY"
+
   profile:
     name: Profile a live co-op match
+    if: inputs.way != 'line'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

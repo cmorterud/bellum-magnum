@@ -221,6 +221,8 @@ export type ConnectionStats = {
   bufferMs: number;
   /** Time since the last snapshot arrived. */
   silentMs: number;
+  /** This page itself stood still a moment ago (a battle being built, a long frame): snapshots waited here, not on the way. */
+  pageHeld: boolean;
   /** Inputs sent that the shown snapshot had not taken: about two a tick of the way there and back. */
   waiting: number;
 };
@@ -254,6 +256,11 @@ const maxReplayTicks = 24;
 const maxCorrection = 1.5;
 // How fast a correction eases out, per second (about 0.1 s to fade to a third).
 const correctionRate = 10;
+// A page held up this long between two frames left snapshots waiting in it, and
+// they count as late for as long as the playout clock remembers them (two seconds,
+// and what it takes to read them all).
+const heldFrameMs = 100,
+  heldForMs = 2_500;
 // A hidden tab draws no frames, so snapshots queued for playout are applied
 // as they arrive past this many instead of piling up.
 const maxQueuedTicks = 20;
@@ -317,6 +324,9 @@ export class CoopClient {
   private shownAck = 0;
   private sentAt = new Map<number, number>();
   private latencyMs?: number;
+  // When the last frame asked what to draw, and until when lateness may be this page's own.
+  private frameAt?: number;
+  private heldUntil = -Infinity;
   private ended = false;
   // In the squad's muster before the first round, on this connection.
   private mustering = false;
@@ -565,6 +575,8 @@ export class CoopClient {
       this.playout.reset();
       this.playout.arrive(packet.state.tick, this.receivedAt);
       this.show(ready, newRound);
+      // Building the battle can take a second or two, and the next snapshots wait behind it.
+      if (newRound) this.heldUntil = performance.now() + heldForMs;
       return;
     }
     this.playout.arrive(packet.state.tick, this.receivedAt);
@@ -795,6 +807,8 @@ export class CoopClient {
    * the previous snapshot (0) and the current one (1).
    */
   alpha(now: number) {
+    if (this.frameAt !== undefined && now - this.frameAt > heldFrameMs) this.heldUntil = now + heldForMs;
+    this.frameAt = now;
     const tick = this.playout.tick(now);
     while (this.queue.length && tick > this.shownTick) this.show(this.queue.shift()!, false);
     if (this.shownTick <= this.shownFrom) {
@@ -828,6 +842,7 @@ export class CoopClient {
       jitterMs: this.playout.jitterMs,
       bufferMs: this.playout.delayMs,
       silentMs: this.ready ? now - this.receivedAt : Infinity,
+      pageHeld: now < this.heldUntil,
       waiting: this.sequence - this.shownAck,
     };
   }

@@ -186,3 +186,22 @@ it("rejoins a battle that fell silent, on a page whose timers are always late", 
   pass(6_000);
   expect(callbacks.reconnecting).toHaveBeenCalledOnce();
 });
+
+it("knows a stretch it was itself held up in from a connection that is uneven", () => {
+  join();
+  const held = () => client.connection(performance.now()).pageHeld;
+  for (let i = 0; i < 20; i++) {
+    vi.advanceTimersByTime(17);
+    client.alpha(performance.now());
+  }
+  expect(held()).toBe(false);
+  // One long frame, and the snapshots that waited behind it.
+  vi.advanceTimersByTime(400);
+  client.alpha(performance.now());
+  expect(held()).toBe(true);
+  for (let i = 0; i < 200; i++) {
+    vi.advanceTimersByTime(17);
+    client.alpha(performance.now());
+  }
+  expect(held()).toBe(false);
+});

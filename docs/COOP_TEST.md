@@ -95,7 +95,7 @@ The file contains:
 - Marks for lost connections, resyncs, a hidden tab or lost focus.
 - Once a second, the room's own numbers from the Worker: ticks run, ticks owed, catch-up bursts, timer gaps, snapshot size, each seat's inputs, folded inputs, input backlog and unsent socket bytes.
 
-A Worker's clock stands still while code runs, so a room short of CPU shows up as fewer than 30 ticks a second and as ticks owed, not as a tick time.
+Don't take the room's word for its own timing. A Worker's clock stands still while code runs, and while a timer waits it stops at the moment that timer is due, so a late timer reads as on time. On 2026-12-28 rooms up to a second behind reported a perfect 60 steps a second. `worker/steady-timer.ts` finds the true time from the players' inputs. What the snapshots' arrival says (jitter, snapshots a second) is the check. To time a live room with no browser in the way, run the "Co-op profile (live)" workflow with "way" set to `line` (`tools/coop-line.ts`).
 
 The recording never includes the room code, the seat token, an address or a name. It holds timings, sizes and the browser's own description of the machine: user agent, core count, screen size, GPU name and the browser's network estimate. Nothing is uploaded. The file stays in the player's downloads until they send it. Without `&netprofile` or F9, none of this runs. The Worker only adds its numbers to a player's snapshots while that player's client says it is recording, every half second.
 
