@@ -212,8 +212,8 @@ it("uploads detailed meshes with shared materials, then removes every visible pi
   expect(architectureKey(object.original, 0)).toBe(architectureKey(clone.original, 0));
   r.buildDestructible(object);
   r.buildDestructible(clone);
-  const first = r.objectVisuals.get(object.id).findByName("architectural floorboards") as pc.Entity;
-  const second = r.objectVisuals.get(clone.id).findByName("architectural floorboards") as pc.Entity;
+  const first = r.objectVisuals.get(object.id).findByName("architectural surfaces") as pc.Entity;
+  const second = r.objectVisuals.get(clone.id).findByName("architectural surfaces") as pc.Entity;
   // Kit-building pieces bake their own room light (src/room-light.ts), so
   // identical shapes in different places get their own meshes.
   expect(first.render!.meshInstances[0].mesh).not.toBe(second.render!.meshInstances[0].mesh);
@@ -229,12 +229,12 @@ it("uploads detailed meshes with shared materials, then removes every visible pi
   r.app.batcher = { generate: () => {} };
   r.queueWorldBatch(4);
   r.flushWorldBatches();
-  const drawn = r.objectVisuals.get(object.id).findByName("architectural floorboards") as pc.Entity;
+  const drawn = r.objectVisuals.get(object.id).findByName("architectural surfaces") as pc.Entity;
   expect(drawn.render!.meshInstances[0].mesh!.vertexBuffer).toBeTruthy();
   breach.stage = 0;
   r.buildDestructible(object);
   expect((first.render!.meshInstances[0].material as pc.StandardMaterial).normalMap).toBeDefined();
-  expect(r.objectVisuals.get(object.id).children.length).toBeLessThanOrEqual(5);
+  expect(r.objectVisuals.get(object.id).children.length).toBe(2); // what one walks into, and what one sees
   for (const select of [
     (a: any) => a.part === "wall" && a.opening === "window" && a.level === 1,
     (a: any) => a.part === "roof" && a.feature === "bell",

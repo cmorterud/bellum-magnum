@@ -115,7 +115,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     e.setLocalScale(w, h, d);
     e.setLocalEulerAngles(0, 0, rotation);
     const material = new pc.StandardMaterial();
-    material.diffuse = new pc.Color().fromString(tint);
+    material.diffuse = new pc.Color().fromString(tint!);
     Object.assign(e, {
       render: {
         entity: e,
