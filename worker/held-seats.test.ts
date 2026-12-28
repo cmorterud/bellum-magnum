@@ -112,3 +112,18 @@ it("keeps a closed tab's seat for the same room once, for a minute", () => {
   keepSeat("room", "token", 0, store);
   expect(takeKeptSeat("another", 1, store)).toBeUndefined();
 });
+
+it("keeps a player whose messages waited while the room stood still", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const room = await testRoom("sq-defghjkmnpqr");
+  try {
+    const a = await room.join(setup);
+    await room.send(a.socket, { type: "ready", kit: "rifleman" });
+    vi.setSystemTime(Date.now() + 30_000);
+    for (let i = 0; i < 1800; i++) await room.send(a.socket, { type: "vote", yes: true });
+    expect(a.socket.closed).toBeUndefined();
+    expect(room.inner.room!.game.humanPlayerIds).toContain(a.seat);
+  } finally {
+    room.stop();
+  }
+}, 60_000);

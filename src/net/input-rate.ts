@@ -4,9 +4,12 @@
 // seconds of them and deliver them at once. Two buckets keep such bursts
 // from ever costing a player their seat while still stopping a flood:
 // beyond the soft one, inputs are dropped (the room folds a backlog anyway);
-// only a sustained flood past the hard one closes the connection.
+// only a sustained flood past the hard one closes the connection. That one
+// holds a minute of a page's inputs, as long as a lost player's place is kept:
+// with 12 seconds of them, a room or a network that stood still for longer
+// cost everybody in it their seats once it went on (Mons, 2026-12-28).
 const soft = { perSecond: 90, burst: 360 };
-const hard = { perSecond: 180, burst: 720 };
+const hard = { perSecond: 180, burst: 3600 };
 
 class Bucket {
   private available: number;
