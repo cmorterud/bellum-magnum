@@ -1,3 +1,6 @@
+import { runtimeMap } from "./destruction";
+import { fieldScenery } from "./field-scenery";
+import { terrainCeilings } from "./terrain-ray-bounds";
 import { expect, it } from "vitest";
 import { artilleryRules } from "./artillery";
 import { BatteryPlan, ballisticFlight, batteryGuns, batteryRules, shotPosition, shotVelocity, type BatteryShot } from "./artillery-battery";
@@ -197,4 +200,11 @@ it("only reads the match: planning shells changes nothing in it", () => {
     return JSON.stringify(g.snapshot());
   };
   expect(run(true)).toBe(run(false));
+});
+
+it("hands a new match on the same map the guns, the scenery and the height table of the last", () => {
+  const [first, second] = [runtimeMap(verdunMap), runtimeMap(verdunMap)];
+  expect(batteryGuns(second)).toBe(batteryGuns(first));
+  expect(fieldScenery(second)).toBe(fieldScenery(first));
+  expect(terrainCeilings(second)).toBe(terrainCeilings(first));
 });

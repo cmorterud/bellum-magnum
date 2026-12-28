@@ -9,7 +9,7 @@
 // battery lays tighter on what he marks (opRules.radius). The price: the
 // observer at work is a mark. His glasses throw a glint the enemy sees, and
 // enemy spotters may call fire on a man watching from a post.
-import { groundHeight, offLand, playArea, type MapDefinition } from "./map";
+import { groundHeight, offLand, playArea, type Box, type MapDefinition } from "./map";
 import { dist, type Vec } from "./engine/vec";
 import type { Soldier, Team } from "./sim-types";
 
@@ -41,6 +41,30 @@ export const opRules = {
 
 const found = new WeakMap<MapDefinition, Map<string, ObservationPost[]>>();
 
+// Whether a spot is clear of everything tall. The boxes are sorted into squares
+// first: a town has thousands, and asking each for every spot took 40 ms on Mons.
+function clearOf(map: MapDefinition, clearance: number) {
+  const size = 8,
+    squares = new Map<string, Box[]>();
+  const square = (v: number) => Math.floor(v / size);
+  for (const b of map.boxes) {
+    if (!(b.h > 0.9)) continue;
+    const w = b.w / 2 + clearance,
+      d = b.d / 2 + clearance;
+    for (let i = square(b.x - w); i <= square(b.x + w); i++)
+      for (let j = square(b.z - d); j <= square(b.z + d); j++) {
+        const key = `${i},${j}`,
+          held = squares.get(key);
+        if (held) held.push(b);
+        else squares.set(key, [b]);
+      }
+  }
+  return (x: number, z: number) =>
+    !squares
+      .get(`${square(x)},${square(z)}`)
+      ?.some((b) => Math.abs(x - b.x) < b.w / 2 + clearance && Math.abs(z - b.z) < b.d / 2 + clearance);
+}
+
 // A side's posts while it deploys at `spawn` (attack and defend moves the
 // spawns as phases fall: the posts move up with them).
 export function observationPosts(map: MapDefinition, team: Team, spawn: Vec, enemy: Vec): ObservationPost[] {
@@ -58,8 +82,7 @@ export function observationPosts(map: MapDefinition, team: Team, spawn: Vec, ene
   const u = { x: (enemy.x - spawn.x) / length, z: (enemy.z - spawn.z) / length },
     v = { x: -u.z, z: u.x };
   const inside = (x: number, z: number) => Math.abs(x) <= area.width / 2 - R.edge && Math.abs(z) <= area.depth / 2 - R.edge;
-  const clear = (x: number, z: number) =>
-    !map.boxes.some((b) => b.h > 0.9 && Math.abs(x - b.x) < b.w / 2 + R.clearance && Math.abs(z - b.z) < b.d / 2 + R.clearance);
+  const clear = clearOf(map, R.clearance);
   // Along the line from the spawn, where the side's own front trench runs.
   const front = (map.terrain?.trenchLines ?? []).filter((l) => l.team === team && l.role === "front").flatMap((l) => l.sections);
   const frontAlong = front.length

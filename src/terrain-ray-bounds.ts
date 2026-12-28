@@ -84,15 +84,16 @@ export interface TerrainCeilings {
   rows: number;
   tops: Float64Array;
 }
-const ceilings = new WeakMap<MapDefinition, TerrainCeilings>();
+// By the terrain, which every match on a map shares: each match has a map of its own, and working the table out takes 20 to 40 ms.
+const ceilings = new WeakMap<NonNullable<MapDefinition["terrain"]>, TerrainCeilings>();
 let lastMap: MapDefinition | undefined, lastCeilings: TerrainCeilings | undefined;
 export function terrainCeilings(map: MapDefinition): TerrainCeilings | undefined {
   const t = map.terrain;
   if (!t || map.sky) return undefined;
-  let bound = map === lastMap ? lastCeilings : ceilings.get(map);
+  let bound = map === lastMap ? lastCeilings : ceilings.get(t);
   // A terrain edited in place (ramps added, as tests do) starts afresh.
   if (!bound || bound.ramps !== t.ramps.length || bound.heights !== t.heights || bound.hill !== t.hill)
-    ceilings.set(map, (bound = buildCeilings(map, t)));
+    ceilings.set(t, (bound = buildCeilings(map, t)));
   lastMap = map;
   lastCeilings = bound;
   return bound;
