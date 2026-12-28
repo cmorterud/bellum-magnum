@@ -1,4 +1,4 @@
-import { type StepTicks, stepsPerSecond } from "../src/engine/tick";
+import type { StepTicks } from "../src/engine/tick";
 
 // How late a room is, told by its players' clocks.
 //
@@ -11,7 +11,8 @@ import { type StepTicks, stepsPerSecond } from "../src/engine/tick";
 //
 // Each player's page numbers its inputs, 60 a second by its own clock. A room
 // that has lost time finds them all ahead of where they were; the correction
-// is what it has lost, and goes again as its own clock catches up.
+// is what it has lost, and goes again as its own clock catches up. The room then
+// keeps an even pace, which is what its players' pages need.
 
 // Less than this is the network's doing.
 const noticeMs = 25;
@@ -29,26 +30,20 @@ const stretchMs = 100;
 // No two clocks run quite alike: a player's may gain this much and never add up to a stall.
 const drift = 0.001;
 
-// The most ticks a beat catches up after a stall. Players get one snapshot for
-// them all: with four, a room short of time sent 24 a second, in gaps of a
-// fifth of a second (Mons live, 2026-12-28).
-const maxCatchUpTicks = 2;
-
-/** How many steps a beat takes, `ms` into a round that has come to `tick`, and how many it leaves for the next. */
-export function stepsDue(ms: number, tick: number, stepTicks: StepTicks) {
-  const due = Math.floor((ms * stepsPerSecond(stepTicks)) / 1000) - tick / stepTicks;
-  let steps = Math.max(0, Math.min(maxCatchUpTicks / stepTicks, due));
-  // Catching up ends on a whole tick: the half tick after one goes out as
-  // what moved since that tick's own snapshot (CoopRoom.publishHalf).
-  if (steps > 1 && !Number.isInteger(tick + steps * stepTicks)) steps--;
-  return { steps, left: Math.max(0, due - steps) };
-}
+// A room this many steps late carries on from where it is and lets the rest of
+// the time go. Racing after it took the room's whole processor: on Gallipoli
+// four steps a beat came 50 ms apart, stalls of up to a second followed, and
+// players got 41 snapshots a second instead of 60 (live, 2026-12-28). Time let
+// go costs them one hiccup: nothing in a battle goes by the clock on the wall.
+const lateSteps = 4;
 
 type Heard = { last: number; soonest: number; before: number; level?: number };
 
 export class PlayerClock {
   /** Milliseconds to add to the room's own clock. */
   correction = 0;
+  /** The time let go since the round began. */
+  private gone = 0;
   private readonly heard = new Map<number, Heard>();
   private at?: number;
   private beatAt?: number;
@@ -57,6 +52,20 @@ export class PlayerClock {
 
   /** The time it is, as near as the room can tell. */
   readonly time = () => Date.now() + this.correction;
+
+  /**
+   * How many steps a beat takes at `now` by the room's own clock, in a round begun at `started` that has come to
+   * `tick`, and how many it lets go: one, or two while it is a little late.
+   */
+  steps(now: number, started: number, tick: number, stepTicks: StepTicks) {
+    const due = Math.floor((now + this.correction - started - this.gone) / this.stepMs + 1e-6) - tick / stepTicks,
+      lost = due > lateSteps ? due - 1 : 0;
+    this.gone += lost * this.stepMs;
+    // Two end on a whole tick: the half tick after one goes out as what moved
+    // since that tick's own snapshot (CoopRoom.publishHalf).
+    const steps = due - lost > 1 && Number.isInteger(tick + 2 * stepTicks) ? 2 : Math.max(0, Math.min(1, due - lost));
+    return { steps, lost };
+  }
 
   /** An input came in: the seat's `sequence`th, at `now` by the room's own clock. */
   input(seat: number, sequence: number, now: number) {
