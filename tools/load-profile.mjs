@@ -202,7 +202,12 @@ for (const entry of maps) {
       ...graphics,
       "about:blank",
     ],
-    { stdio: "ignore" },
+    {
+      stdio: "ignore",
+      // NVIDIA's driver keeps the shaders it made for every program on the machine: a newcomer has none of them,
+      // so each visitor gets a store of his own, which his second visit finds again.
+      env: { ...process.env, __GL_SHADER_DISK_CACHE: "1", __GL_SHADER_DISK_CACHE_PATH: profileDir },
+    },
   );
   try {
     let port;
