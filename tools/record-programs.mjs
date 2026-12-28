@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Records which programs (shaders) each battlefield draws with, for
 // src/program-list.json: the browser then makes them while a visitor still
-// reads the website, or while the page builds the map (src/programs-ahead.ts).
+// reads the website (src/programs-ahead.ts).
 //
 //   npm run programs [-- <map> ...]
 //

@@ -192,7 +192,7 @@ for (const entry of maps) {
     });
     page.on("Runtime.exceptionThrown", (p) => say(`  [page] ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`));
     for (const domain of ["Runtime", "Page", "Profiler"]) await page.send(`${domain}.enable`);
-    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: watcher + programWatcher });
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `${watcher};${programWatcher}` });
     await page.send("Profiler.setSamplingInterval", { interval: 1000 });
     if (reads) {
       await page.send("Page.navigate", { url: `${base}?map=${map}` });
