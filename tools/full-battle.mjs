@@ -226,6 +226,22 @@ try {
         playing = here.filter((r) => r.round === round && r.phase === "playing");
       battle.players = Math.max(battle.players, playing.length);
       if (here.some((r) => r.round === round && r.phase === "ended")) break;
+      // The battle is won and plays out for a few seconds: some lose the connection right then.
+      if (!calm && !battle.closing && here.some((r) => r.round === round && r.phase === "ending")) {
+        battle.closing = true;
+        did("dropped out as it was won");
+        const last = playing.concat(here).slice(0, 6);
+        for (const [i, order] of [
+          { do: "cut", ms: 2000 },
+          { do: "cut", ms: 5000 },
+          { do: "cut", ms: 25_000 },
+          { do: "reload" },
+          { do: "leave" },
+          { do: "quit" },
+        ].entries())
+          if (last[i]) tell(last[i].id, order);
+        continue;
+      }
       if (now - start > (seconds ? seconds + 60 : 45 * 60) * 1000) throw Error(`battle ${round} is not over`);
       const tick = Math.max(0, ...playing.map((r) => r.tick));
       for (const r of playing) {
