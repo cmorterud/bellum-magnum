@@ -629,7 +629,12 @@ export function hud(host: HudHost, now: number) {
     staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${p.ammo}<em> / ${p.reserve}</em></strong><small>${p.reloadAt ? `RELOADING · ${((p.reloadAt - host.game.tick) / 30).toFixed(1)}s` : "HOLD TO FIRE"}</small>`;
   }
   host.root.classList.toggle("riding", !!p.horse);
-  host.root.classList.toggle("off-map", Math.abs(p.x) > host.game.map.width / 2 + 4);
+  // Riding in from beyond the map there is no minimap yet. The browser builds what it paints it with the first time
+  // it shows, 150 ms on a T4 (2026-12-28), so it shows too faintly to see in the first second, not first at the trench.
+  const offMap = Math.abs(p.x) > host.game.map.width / 2 + 4,
+    early = offMap && host.game.tick < 30;
+  host.root.classList.toggle("map-early", early);
+  host.root.classList.toggle("off-map", offMap && !early);
   host.root.classList.toggle("downed", !!p.downed);
   host.root.classList.toggle(
     "ammo-hidden",

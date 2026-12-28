@@ -2119,6 +2119,7 @@ b.behind, span.behind { color: #e0907e; }
 .on-mission #blue, .on-mission #red, .on-mission #minimap .minimap-flag { display: none; }
 /* On horseback there is no rifle to aim, and out on the plain nothing on the map. */
 .riding #reticle, .riding #spread-ring, .off-map #minimap { display: none; }
+.map-early #minimap { visibility: visible; opacity: .01; }
 .mission-numbers { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 12px 0 0; }
 .mission-numbers dt { font-size: 12px; opacity: 0.75; }
 .mission-numbers dd { margin: 0; font-size: 20px; font-weight: 700; }
