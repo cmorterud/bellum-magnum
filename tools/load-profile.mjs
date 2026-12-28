@@ -10,8 +10,8 @@
 // run of "GPU profile" with maps "load,<maps>".
 //
 //   --map a,b         maps to open (default spring-offensive); "read-spring-offensive"
-//                     has the visitor read the website for 12 s first, which
-//                     draws its picked map ahead (a newcomer's is Spring Offensive)
+//                     has the visitor pick that map, read the website for 12 s and
+//                     press its Play button, and times from that click
 //   --headless        software drawing: the page's own work only
 //   --headless-gpu    no window, on the graphics card (a cloud GPU)
 //   --no-build        keep dist-load/ as it is
@@ -88,11 +88,19 @@ const chromePath =
 
 // Runs in the page before its own code: when the button came, what froze.
 const watcher = `(() => {
-  const w = (window.__load = { long: [], ready: 0, clicked: 0, moving: 0 });
+  const w = (window.__load = { long: [], from: 0, ready: 0, clicked: 0, moving: 0 });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) w.long.push([e.startTime, e.duration]); }).observe({ type: "longtask", buffered: true });
+  // Where to press a button; notes when it is.
+  window.__middleOf = (button, noted) => {
+    const go = document.querySelector(button), r = go.getBoundingClientRect();
+    go.addEventListener("pointerdown", () => (w[noted] = performance.now()));
+    return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]);
+  };
   const look = () => {
     const now = performance.now(), go = document.querySelector(".cover-go");
     if (!w.ready && go && !go.hidden) w.ready = now;
+    // The battle takes the mouse from the website's click where it can, and then waits for no other.
+    if (w.from && !w.ready && window.__matchState?.()?.tick > 0) w.ready = w.clicked = performance.getEntriesByName("load:ready")[0]?.startTime ?? now;
     if (w.clicked && !w.moving) { if (window.__matchState?.()?.tick > 0) w.moving = now; }
     setTimeout(look, 4);
   };
@@ -182,43 +190,49 @@ for (const entry of maps) {
     await page.send("Page.addScriptToEvaluateOnNewDocument", { source: watcher });
     await page.send("Profiler.setSamplingInterval", { interval: 1000 });
     if (reads) {
-      await page.send("Page.navigate", { url: base });
+      await page.send("Page.navigate", { url: `${base}?map=${map}` });
       await delay(readingMs);
     }
     for (let visit = 1; visit <= (reads ? 1 : visits); visit++) {
       slow.clear();
       // The first visit times the browser too: nothing of the game's is kept yet.
-      await page.send("Page.navigate", { url: "about:blank" });
-      await delay(500);
+      if (!reads) {
+        await page.send("Page.navigate", { url: "about:blank" });
+        await delay(500);
+      }
       const until = async (expression, ms) => {
         for (const end = Date.now() + ms; Date.now() < end; await delay(50)) if (await page.evaluate(expression).catch(() => false)) return;
         throw Error(`${map}: never saw ${expression}`);
       };
       if (!flag("--no-cpu")) await page.send("Profiler.start");
-      const query = new URLSearchParams(`map=${map}&play=1&loadTrace&${option("--query", "")}`);
-      await page.send("Page.navigate", { url: `${base}?${query}` });
-      await until("window.__load?.ready", 400_000);
       // A real click, as a person's: the battle takes the mouse from it.
-      const at = JSON.parse(
-        await page.evaluate(
-          `(()=>{const go=document.querySelector(".cover-go"),r=go.getBoundingClientRect();go.addEventListener("pointerdown",()=>(window.__load.clicked=performance.now()));return JSON.stringify([r.x+r.width/2,r.y+r.height/2])})()`,
-        ),
-      );
-      for (const type of ["mousePressed", "mouseReleased"])
-        await page.send("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], button: "left", clickCount: 1 });
+      const press = async (find) => {
+        const at = JSON.parse(await page.evaluate(find));
+        for (const type of ["mousePressed", "mouseReleased"])
+          await page.send("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], button: "left", clickCount: 1 });
+      };
+      if (reads) await press("window.__middleOf('.nav-play', 'from')");
+      else {
+        const query = new URLSearchParams(`map=${map}&play=1&loadTrace&${option("--query", "")}`);
+        await page.send("Page.navigate", { url: `${base}?${query}` });
+      }
+      await until("window.__load?.ready", 400_000);
+      if (!(await page.evaluate("window.__load.clicked"))) await press("window.__middleOf('.cover-go', 'clicked')");
       await until("window.__load.moving", 120_000);
       await delay(flag("--headless") ? 500 : 5000);
       const { profile } = flag("--no-cpu") ? {} : await page.send("Profiler.stop", {}, 300_000);
       const load = await page.evaluate(
         "({...window.__load,origin:performance.timeOrigin,now:performance.now(),marks:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('load:')).map(m=>[m.name.slice(5),m.startTime])})",
       );
-      const freezes = load.long.filter(([, ms]) => ms > 100),
+      const { from: began } = load,
+        since = (at) => seconds(at - began);
+      const freezes = load.long.filter(([at, ms]) => ms > 100 && at + ms > began),
         before = freezes.filter(([at]) => at < load.clicked),
         after = freezes.filter(([at]) => at >= load.clicked - 5);
       const result = {
         map: entry,
         visit,
-        ready: load.ready,
+        ready: load.ready - began,
         moving: load.moving - load.clicked,
         freezes: before.length,
         worst: Math.max(0, ...before.map(([, ms]) => ms)),
@@ -227,14 +241,14 @@ for (const entry of maps) {
       };
       results.push(result);
       say(`\n## ${entry}, visit ${visit}: button after ${seconds(result.ready)} s, moving ${seconds(result.moving)} s after the click`);
-      let last = 0;
+      let last = began;
       say(
         `Stages: ${[...load.marks, ["moving", load.moving]]
           .sort((a, b) => a[1] - b[1])
-          .map(([name, at]) => `${name} ${seconds(at)} (+${seconds(at - last + 0 * (last = at))})`)
+          .map(([name, at]) => `${name} ${since(at)} (+${seconds(at - last + 0 * (last = at))})`)
           .join(", ")}`,
       );
-      say(`Freezes over 0.1 s: ${freezes.map(([at, ms]) => `${Math.round(ms)} ms at ${seconds(at)}`).join(", ") || "none"}`);
+      say(`Freezes over 0.1 s: ${freezes.map(([at, ms]) => `${Math.round(ms)} ms at ${since(at)}`).join(", ") || "none"}`);
       if (slow.size)
         say(
           `Slowest steps: ${[...slow]
@@ -249,7 +263,7 @@ for (const entry of maps) {
       const length = (profile.endTime - profile.startTime) / 1000,
         shift = length - load.now;
       const spans = [
-        ["Until the button", 0, load.ready],
+        ["Until the button", began, load.ready],
         ["Click to moving", load.clicked, load.moving],
       ];
       // What the longest freezes were busy with, and every one after the click.
@@ -257,9 +271,7 @@ for (const entry of maps) {
       for (const [at, ms] of [...worst].sort((a, b) => a[0] - b[0])) {
         const { self, total } = busiest(profile, at + shift, at + ms + shift),
           names = (list, least) => list.filter(([, spent]) => spent > ms * least).map(([name, spent]) => `${name} ${spent.toFixed(0)}`);
-        say(
-          `  ${ms.toFixed(0)} ms at ${seconds(at)}: ${names(total, 0.15).slice(0, 22).join(", ")} | self: ${names(self, 0.06).join(", ")}`,
-        );
+        say(`  ${ms.toFixed(0)} ms at ${since(at)}: ${names(total, 0.15).slice(0, 22).join(", ")} | self: ${names(self, 0.06).join(", ")}`);
       }
       if (visit > 1) continue;
       for (const [name, from, to] of spans) {
