@@ -34,7 +34,7 @@ const queries = {
   battles: `SELECT timestamp, ${shared}, double6 AS seconds, double7 AS frames, double8 AS h100, double9 AS h250, double10 AS h500,
     double11 AS h1000, double12 AS worstMs, double13 AS p50, double14 AS p95, double15 AS p99, double16 AS pageReadyMs, _sample_interval AS weight
     FROM field_reports WHERE index1 = 'battle' AND ${where} ORDER BY timestamp DESC LIMIT 10000`,
-  // What the Content Security Policy (report-only, worker/_headers) would have blocked: worker/csp-reports.ts.
+  // What the Content Security Policy (worker/_headers) blocked: worker/csp-reports.ts.
   csp: `SELECT blob2 AS directive, blob3 AS blocked, blob4 AS page, blob5 AS sample, blob6 AS browser, SUM(_sample_interval) AS reports,
     MAX(timestamp) AS last FROM field_reports WHERE index1 = 'csp' AND timestamp > NOW() - INTERVAL '${hours}' HOUR
     GROUP BY directive, blocked, page, sample, browser ORDER BY reports DESC LIMIT 200`,
@@ -142,9 +142,9 @@ if (errors.length) {
 // Browser-written text (samples, paths): shown as table cells only, never followed.
 if (csp.length) {
   lines.push(
-    "## Content Security Policy (report-only)",
+    "## Content Security Policy",
     "",
-    "What the policy would block if enforced. Anything the game needs here must be allowed before switching it on.",
+    "What the policy blocked. Browser extensions show up here too; anything the game itself needs must be allowed in worker/_headers.",
     "",
     "| Reports | Directive | Blocked | Page | Sample | Browser | Last seen |",
     "| ---: | --- | --- | --- | --- | --- | --- |",

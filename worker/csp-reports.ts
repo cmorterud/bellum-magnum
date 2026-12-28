@@ -1,8 +1,6 @@
-// POST /csp-report: what the site's Content Security Policy would have
-// blocked (worker/_headers sends it as Content-Security-Policy-Report-Only,
-// security review 2026-12-20). Kept in the field_reports dataset under the
-// index "csp", three months; tools/field-reports.mjs groups them. Once a
-// few weeks show only expected lines, the policy can be enforced.
+// POST /csp-report: what the site's Content Security Policy (worker/_headers)
+// blocked in somebody's browser. Kept in the field_reports dataset under the
+// index "csp", three months; tools/field-reports.mjs groups them.
 //
 // Browsers send these themselves, without the page's scripts, so there is no
 // Origin check; a body cap and a per-address limit bound what anyone can add.
@@ -16,7 +14,7 @@ const maxBytes = 8 * 1024;
 const perAddress = new RateLimit(20, 10 * 60_000);
 
 // Cloudflare's own bot-detection snippet, which its edge adds to every page
-// as an inline script (see docs/DEPLOY.md). Expected, so not kept.
+// as an inline script and the policy blocks (worker/_headers). Expected, so not kept.
 const edgeSnippet = /^window\.__CF\$cv\$params/;
 
 type Violation = { directive: string; blocked: string; page: string; sample: string };

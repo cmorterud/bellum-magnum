@@ -11,6 +11,7 @@ import { expectedCI, awaitPublishedManifest, newerPublication } from "./pages-pr
 import { CDP } from "./cdp.mjs";
 import { reviewViews } from "./review-views.mjs";
 import { offeredMapIds } from "./map-ids.mjs";
+import { localPolicy } from "./site-headers.mjs";
 
 // A string spliced into evaluated page code: JSON quoting plus the characters
 // that could end a script block or a line inside it.
@@ -84,7 +85,11 @@ const server = createServer(async (req, res) => {
       return;
     }
     const data = await readFile(file);
-    res.writeHead(200, { "Content-Type": mime[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-store" });
+    res.writeHead(200, {
+      "Content-Type": mime[extname(file)] ?? "application/octet-stream",
+      "Cache-Control": "no-store",
+      ...localPolicy(),
+    });
     res.end(data);
   } catch {
     res.writeHead(404);
