@@ -460,7 +460,8 @@ export function setMap(self: Renderer, map: MapDefinition) {
   const restore = !!self.map.destruction?.revision || self.map.id !== map.id;
   if (map !== self.map) self.terrainGeometryCache = undefined;
   self.map = map;
-  if (!restore) return;
+  // The scenery stands as built; the rain's water has this match's ground to follow.
+  if (!restore) return self.rainView?.follow(map);
   self.clearEnvironmentEffects();
   self.visualWork.clear();
   // buildMap below rebuilds every patch.
