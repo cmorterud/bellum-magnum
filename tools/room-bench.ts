@@ -1,7 +1,7 @@
 // What a full public battle costs its room: a CoopRoom with every seat taken by
 // a player (played by the bot brain, whose thinking is left off the clock),
 // publishing to each seat as the Worker does (worker/coop.ts publish).
-//   npm run bench:room -- --map spring-offensive --seconds 60 --players 32 [--30hz]
+//   npm run bench:room -- --map spring-offensive --seconds 60 --players 32 [--think 2] [--pace 0.3] [--30hz]
 // Prints the share of one core it takes, how ticks sit against their budget,
 // and what each player downloads. Run one at a time: parallel runs skew it.
 import { deflateRawSync } from "node:zlib";
@@ -45,6 +45,9 @@ const room = new CoopRoom(
   0,
   args.includes("--30hz") ? 1 : coopStepTicks,
 );
+// How many ticks apart each bot decides, to try another than the battle's own.
+if (args.includes("--think")) room.game.botThinkStride = Number(flag("think", "1"));
+if (args.includes("--pace")) room.game.scheduler.pace = Number(flag("pace", "1"));
 const seats = room.seats.filter((seat) => room.seated(seat));
 const views = new Map<number, RelayView>(seats.map((seat) => [seat, { sent: new Map() }]));
 const sequence = new Map<number, number>(seats.map((seat) => [seat, 0]));

@@ -786,7 +786,7 @@ export class Game {
     for (const p of this.players) {
       if (p.hp <= 0 || playerIds.includes(p.id) || crewTank(this, p)) continue;
       // The rest decide on the whole tick, against the same tick's budget.
-      if (this.scheduler.usedAll(this.tick) >= botWorkRules.aheadBudget) break;
+      if (this.scheduler.usedAll(this.tick) >= botWorkRules.aheadBudget * this.scheduler.pace) break;
       if (!this.scheduler.thinksOn(this.tick, p.id, this.botThinkStride) || this.scheduler.crowded(this.tick, p.id)) continue;
       this.decided.set(p.id, botCommand(this, p));
       this.scheduler.thoughtOn(this.tick, p.id);

@@ -104,6 +104,16 @@ test("once a tick has spent its share, bots that decided lately carry their orde
   expect(s.crowded(13, 1)).toBe(true);
 });
 
+test("a slow server's battle spends less of a tick on its bots before they carry their orders", () => {
+  const s = new BotScheduler();
+  s.pace = 0.25;
+  s.thoughtOn(10, 1);
+  s.charge(11, "think", botWorkRules.tickBudget / 4 - 1);
+  expect(s.crowded(11, 1)).toBe(false);
+  s.charge(11, "think", 1);
+  expect(s.crowded(11, 1)).toBe(true);
+});
+
 test("once a tick is past its ceiling, a bot carries its order longer before it may decide there", () => {
   const s = new BotScheduler();
   s.thoughtOn(10, 1);

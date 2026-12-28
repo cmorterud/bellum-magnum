@@ -80,6 +80,13 @@ export function dueOn(tick: number, id: number, period: number): boolean {
 }
 
 export class BotScheduler {
+  /**
+   * How much of the limits above this battle's ticks may use. An online room's
+   * server does the same work 4 to 8 times slower than the machines they were
+   * measured on (2026-12-28), so there a full tick of bot work stood still for a
+   * fifth of a second; its bots spread the same decisions over more ticks.
+   */
+  pace = 1;
   // The tick the ledger below belongs to.
   private at = -1;
   private spent: Record<BotWorkKind, number> = { think: 0, villageReplan: 0, tankRoute: 0, picture: 0, evade: 0 };
@@ -162,13 +169,13 @@ export class BotScheduler {
     // All of the tick's bot work counts, a tank's route plan and the picture
     // too: they share the tick with the soldiers' thinking.
     const used = this.usedAll(tick);
-    if (used < botWorkRules.tickBudget) return false;
+    if (used < botWorkRules.tickBudget * this.pace) return false;
     const last = this.thought.get(id);
     // Past the ceiling the tick is full: only a bot that has waited
     // `hardCarry` ticks still decides, so a crowd of small decisions cannot
     // pile onto a tick two big searches already filled.
     if (last === undefined) return false;
-    if (used < botWorkRules.ceiling) return tick - last <= botWorkRules.maxCarry;
+    if (used < botWorkRules.ceiling * this.pace) return tick - last <= botWorkRules.maxCarry;
     if (tick - last <= botWorkRules.hardCarry || this.overdue >= botWorkRules.overdueAtOnce) return true;
     this.overdue++;
     return false;

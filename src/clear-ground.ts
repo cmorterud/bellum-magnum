@@ -33,7 +33,7 @@ export function evadeGround(g: Game, p: Soldier, ground: DoomedGround): Command 
   if (g.tick >= ground.at) return null;
   let route = routes.get(p);
   if (!route || route.of !== ground.at) routes.set(p, (route = { of: ground.at, path: [], next: g.tick + (p.id % 10) }));
-  if (!route.path.length && g.tick >= route.next && g.scheduler.used(g.tick, "evade") < evadePlanRules.unitsPerTick) {
+  if (!route.path.length && g.tick >= route.next && g.scheduler.used(g.tick, "evade") < evadePlanRules.unitsPerTick * g.scheduler.pace) {
     route.next = g.tick + 20;
     const home = g.map.spawn[p.team],
       out = Math.atan2(p.z - m.z, p.x - m.x),

@@ -577,7 +577,7 @@ export function evadeArtillery(g: Game, p: Soldier): Command | null {
   const wanted =
     !!threat && (!p.artilleryEvade || (p.artilleryEvade.mission !== threat.id && dist(threat.at, p.artilleryEvade.destination) < 10));
   // The tick's planning is spent: wait.
-  const busy = wanted && g.scheduler.used(g.tick, "evade") >= evadePlanRules.unitsPerTick;
+  const busy = wanted && g.scheduler.used(g.tick, "evade") >= evadePlanRules.unitsPerTick * g.scheduler.pace;
   if (busy) {
     if (!plan) evadePlans.set(p, { mission: threat!.id, tried: 0, since: g.tick });
     battlePerformance.count("evadePlansDeferred");
@@ -619,7 +619,7 @@ export function evadeArtillery(g: Game, p: Soldier): Command | null {
       stopped = false;
     for (; tried < shelters.length; tried++) {
       // Out of this tick's planning with shelters still to try: go on next tick.
-      if (g.scheduler.used(g.tick, "evade") >= evadePlanRules.unitsPerTick) {
+      if (g.scheduler.used(g.tick, "evade") >= evadePlanRules.unitsPerTick * g.scheduler.pace) {
         stopped = true;
         break;
       }

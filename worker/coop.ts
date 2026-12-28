@@ -7,7 +7,7 @@ import type { RelayView } from "../src/coop/soldier-relay";
 import { standToSeconds } from "../src/stand-to";
 import { RoomStatsWindow, summarizeWindows } from "../src/coop/room-stats";
 import { dropOtherMaps, foughtOn } from "../src/coop/maps";
-import { loadRoomBattle } from "../src/coop/room-battle";
+import { loadRoomBattle, prepareRoomBattle } from "../src/coop/room-battle";
 import type { MapDefinition } from "../src/map";
 import {
   coopBattleSeats,
@@ -1195,7 +1195,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
     for (let attempt = 0; attempt < launchAttempts; attempt++) {
       try {
-        await this.battle(setup);
+        prepareRoomBattle(await this.battle(setup));
         if (this.room && this.room.game.phase !== "ended") return true;
         this.start(kits, setup);
         return true;

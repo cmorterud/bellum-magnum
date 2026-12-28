@@ -174,7 +174,7 @@ export function botCommand(g: Game, p: Soldier): Command {
   const nodes = searchWork.expanded,
     samples = walkWork.samples;
   const start = battlePerformance.begin();
-  searchWork.room = botWorkRules.ceiling - g.scheduler.usedAll(g.tick);
+  searchWork.room = botWorkRules.ceiling * g.scheduler.pace - g.scheduler.usedAll(g.tick);
   searchWork.floor = botWorkRules.decisionFloor;
   try {
     return lullCommand(g, p, jobBotCommand(g, p, pickBotCommand(g, p)));
