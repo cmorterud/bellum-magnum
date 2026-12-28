@@ -447,6 +447,7 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.visualWork.clear();
   // buildMap below rebuilds every patch.
   self.terrainWork.clear();
+  self.pieceWork.waiting.clear();
   self.pendingCasualties.clear();
   // Dynamic bodies belong to this terrain world; release them before it.
   for (const c of self.casualties) self.releaseCasualty(c);
