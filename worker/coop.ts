@@ -335,9 +335,10 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.release(seat, "This connection exceeded the squad's input limit.");
       return;
     }
-    if (verdict === "drop") return;
     const input = readClientMessage(data);
     if (input?.type === "input") {
+      // Only inputs are too many: a Ready or a vote behind a burst of them still counts.
+      if (verdict === "drop") return;
       if (input.ping !== undefined) session.ping = input.ping;
       if (input.profile) session.profileUntil = now + profileHoldMs;
       if (room.game.phase !== "ended" && input.round === this.round) room.input(seat, input, now);

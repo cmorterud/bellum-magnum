@@ -220,6 +220,8 @@ export type ConnectionStats = {
   bufferMs: number;
   /** Time since the last snapshot arrived. */
   silentMs: number;
+  /** Inputs sent that the shown snapshot had not taken: about two a tick of the way there and back. */
+  waiting: number;
 };
 type Callbacks = {
   waiting(seat: Seat): void;
@@ -825,6 +827,7 @@ export class CoopClient {
       jitterMs: this.playout.jitterMs,
       bufferMs: this.playout.delayMs,
       silentMs: this.ready ? now - this.receivedAt : Infinity,
+      waiting: this.sequence - this.shownAck,
     };
   }
 
