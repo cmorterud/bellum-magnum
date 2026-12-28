@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { expect, test, vi } from "vitest";
+import { installBatchMemory } from "./batch-memory";
 import { BufferPages, installBufferPages, isShared } from "./buffer-pages";
 import { installCascadeMerge } from "./cascade-merge";
 import { installKeptBatches } from "./kept-batches";
@@ -23,6 +24,7 @@ function world(keep: boolean, share = false) {
   scene.layers.pushOpaque(layer);
   const batcher = new pc.BatchManager(device, root, scene),
     app = { graphicsDevice: device, scene } as unknown as pc.AppBase;
+  installBatchMemory(batcher);
   const pages = share
     ? installBufferPages(device, batcher, new BufferPages(device, { most: 1000, later: 200, joins: 4, spare: 1 / 16 }))
     : undefined;

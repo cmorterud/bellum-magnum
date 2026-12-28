@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { destroyBuffer, giveBack } from "./give-back";
+import { destroyBuffer } from "./give-back";
 import { give, type Span, take } from "./spans";
 
 // A static batch is one material's pieces in one 32 m cell, with buffers of its
@@ -40,7 +40,6 @@ export type MovedBatch = pc.Batch & { moved?(): void };
 type Batcher = {
   _batchList: MovedBatch[];
   create(instances: pc.MeshInstance[], dynamic: boolean, groupId: number): pc.Batch | null;
-  collectBatchedMeshData(instances: pc.MeshInstance[], dynamic: boolean): { streams: Record<string, { buffer?: ArrayBufferView }> | null };
 };
 
 const slots = new WeakMap<pc.Mesh, Slot>(),
@@ -231,9 +230,7 @@ export function installBufferPages(device: pc.GraphicsDevice, batcher: pc.BatchM
   let gathered = false;
   internals.create = function (instances, dynamic, groupId) {
     if (dynamic) return create.call(this, instances, dynamic, groupId);
-    const batch = gathered
-        ? quietly(internals, () => create.call(this, instances, dynamic, groupId))
-        : create.call(this, instances, dynamic, groupId),
+    const batch = gathered ? quietly(() => create.call(this, instances, dynamic, groupId)) : create.call(this, instances, dynamic, groupId),
       mesh = batch?.meshInstance?.mesh;
     if (!batch || !mesh) return batch;
     if (gathered && !pages.adopt(mesh)) {
@@ -263,25 +260,15 @@ export function installBufferPages(device: pc.GraphicsDevice, batcher: pc.BatchM
   };
 }
 
-// Lets the batcher fill buffers without sending them: they are about to be
-// moved. The arrays it gathers the pieces in are of no more use after.
-function quietly<T>(batcher: Batcher, run: () => T): T {
+// Lets the batcher fill buffers without sending them: they are about to be moved.
+function quietly<T>(run: () => T): T {
   const vertices = pc.VertexBuffer.prototype,
     indices = pc.IndexBuffer.prototype,
-    own = [vertices.unlock, indices.unlock] as const,
-    { collectBatchedMeshData } = batcher,
-    gathered: { buffer?: ArrayBufferView }[] = [];
-  batcher.collectBatchedMeshData = function (instances, dynamic) {
-    const data = collectBatchedMeshData.call(this, instances, dynamic);
-    if (data.streams) gathered.push(...Object.values(data.streams));
-    return data;
-  };
+    own = [vertices.unlock, indices.unlock] as const;
   vertices.unlock = indices.unlock = () => {};
   try {
     return run();
   } finally {
     [vertices.unlock, indices.unlock] = own;
-    batcher.collectBatchedMeshData = collectBatchedMeshData;
-    for (const { buffer } of gathered) giveBack(buffer);
   }
 }
