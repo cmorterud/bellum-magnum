@@ -1,3 +1,4 @@
+import type { BoxGrid } from "./box-grid";
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -84,9 +85,10 @@ it("refreshes movement clearance after direct world edits, array replacement, in
 function fullScan(map: MapDefinition) {
   const collision = new WorldCollision(map);
   Object.defineProperty(collision, "rayBoxes", {
-    value: (index: { found: Uint32Array }) => {
-      const count = collision.map.boxes.length;
-      for (let k = 0; k < count; k++) index.found[k] = k;
+    value: (grid: BoxGrid) => {
+      const { found } = (collision as unknown as { met: { found: Uint32Array } }).met;
+      let count = 0;
+      for (let k = 0; k < grid.used; k++) if (grid.boxes[k]) found[count++] = k;
       return count;
     },
   });

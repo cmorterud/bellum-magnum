@@ -1,4 +1,5 @@
 import { pitchedBoxRay } from "./box-geometry";
+import { BoxGrid } from "./box-grid";
 import type { DestructionChange } from "./destruction";
 import type { Vec, V3 } from "./engine/vec";
 import { type MapDefinition, testYard, invalidateCoverLookup, moveOnMap, blocked, groundHeight, raisedGround } from "./map";
@@ -6,19 +7,22 @@ import type { CollisionWorld } from "./sim-types";
 import { ceilingAt, type TerrainCeilings, terrainCeilings, terrainRayCeiling } from "./terrain-ray-bounds";
 
 export class WorldCollision implements CollisionWorld {
-  private boxBuckets?: BoxIndex;
+  private grid?: BoxGrid;
+  // Boxes came, went or moved since the grid was read.
+  private stale = false;
+  private met: Met = { seen: new Uint32Array(0), found: new Uint32Array(0), pass: 0 };
   constructor(public map: MapDefinition = testYard) {}
   setMap(map: MapDefinition) {
     this.map = map;
-    this.boxBuckets = undefined;
+    this.grid = undefined;
     invalidateCoverLookup(map);
   }
   boxesMoved() {
-    this.boxBuckets = undefined;
+    this.stale = true;
   }
   updateWorld(change: DestructionChange) {
     if (change.geometry !== false) {
-      this.boxBuckets = undefined;
+      this.stale = true;
       invalidateCoverLookup(this.map);
     }
   }
@@ -27,7 +31,7 @@ export class WorldCollision implements CollisionWorld {
   // A long diagonal walks only the cells its line crosses, column by column
   // (a box is listed in every cell it overlaps, so none on the line is missed).
   // Gathers the numbers of the boxes to test into `found`, each once.
-  private rayBoxes(index: BoxIndex, a: V3, b: V3, minX: number, maxX: number, minZ: number, maxZ: number): number {
+  private rayBoxes(grid: BoxGrid, a: V3, b: V3, minX: number, maxX: number, minZ: number, maxZ: number): number {
     const x0 = Math.floor(minX / 8),
       x1 = Math.floor(maxX / 8),
       z0 = Math.floor(minZ / 8),
@@ -35,9 +39,11 @@ export class WorldCollision implements CollisionWorld {
     const long = (x1 - x0 + 1) * (z1 - z0 + 1) > 16,
       dx = b.x - a.x,
       dz = b.z - a.z;
-    index.pass++;
+    const { met } = this,
+      { seen, found } = met,
+      pass = ++met.pass;
     let count = 0;
-    for (let x = Math.max(x0, index.c0); x <= x1 && x < index.c0 + index.columns; x++) {
+    for (let x = Math.max(x0, grid.c0); x <= x1 && x < grid.c0 + grid.columns; x++) {
       let zFrom = z0,
         zTo = z1;
       if (long) {
@@ -55,23 +61,26 @@ export class WorldCollision implements CollisionWorld {
         zFrom = Math.floor(zLow / 8 - 1e-6);
         zTo = Math.floor(zHigh / 8 + 1e-6);
       }
-      for (let z = Math.max(zFrom, index.r0); z <= zTo && z < index.r0 + index.rows; z++) {
-        const cell = index.cells[(z - index.r0) * index.columns + (x - index.c0)];
+      for (let z = Math.max(zFrom, grid.r0); z <= zTo && z < grid.r0 + grid.rows; z++) {
+        const cell = grid.places[(z - grid.r0) * grid.columns + (x - grid.c0)];
         if (!cell) continue;
         for (let i = 0; i < cell.length; i++) {
           const k = cell[i];
-          if (index.seen[k] === index.pass) continue;
-          index.seen[k] = index.pass;
-          index.found[count++] = k;
+          if (seen[k] === pass) continue;
+          seen[k] = pass;
+          found[count++] = k;
         }
       }
     }
     return count;
   }
-  private boxIndex(): BoxIndex {
-    const index = this.boxBuckets;
-    if (index && index.boxes === this.map.boxes && index.length === this.map.boxes.length) return index;
-    return (this.boxBuckets = buildBoxIndex(this.map.boxes));
+  private boxGrid(): BoxGrid {
+    const { boxes } = this.map;
+    if (!this.grid || ((this.stale || !this.grid.holds(boxes)) && !this.grid.refresh(boxes))) this.grid = new BoxGrid(boxes, 8);
+    this.stale = false;
+    if (this.met.seen.length < this.grid.room)
+      this.met = { seen: new Uint32Array(this.grid.room), found: new Uint32Array(this.grid.room), pass: 0 };
+    return this.grid;
   }
   move(p: Vec, d: Vec): Vec {
     // Decks stacked in the air need the support-aware walk the renderer uses.
@@ -96,10 +105,11 @@ export class WorldCollision implements CollisionWorld {
       minZ = Math.min(a.z, b.z),
       maxZ = Math.max(a.z, b.z);
     // Exact slabs matter for short grenade sweeps and very thin timber panels.
-    const index = this.boxIndex(),
-      count = this.rayBoxes(index, a, b, minX, maxX, minZ, maxZ);
+    const grid = this.boxGrid(),
+      { found } = this.met,
+      count = this.rayBoxes(grid, a, b, minX, maxX, minZ, maxZ);
     for (let k = 0; k < count; k++) {
-      const box = index.boxes[index.found[k]];
+      const box = grid.boxes[found[k]]!;
       if (box.architecture?.roofPitch) {
         nearest = Math.min(nearest, pitchedBoxRay(a, b, box));
         continue;
@@ -182,59 +192,11 @@ export class WorldCollision implements CollisionWorld {
   }
 }
 
-// The map's boxes by 8 m cell, dense over the cells they cover.
-interface BoxIndex {
-  boxes: MapDefinition["boxes"];
-  length: number;
-  c0: number;
-  r0: number;
-  columns: number;
-  rows: number;
-  // Each cell's boxes, by their place in `boxes`.
-  cells: (number[] | undefined)[];
-  // Scratch of one query: which boxes this pass has met, and their list.
+// Scratch of one query, by box: which this pass has met, and their list.
+interface Met {
   seen: Uint32Array;
   found: Uint32Array;
   pass: number;
-}
-function buildBoxIndex(boxes: MapDefinition["boxes"]): BoxIndex {
-  const n = boxes.length,
-    span = new Int32Array(n * 4);
-  // No boxes: one empty cell.
-  let c0 = n ? Infinity : 0,
-    c1 = n ? -Infinity : 0,
-    r0 = c0,
-    r1 = c1;
-  for (let k = 0; k < n; k++) {
-    const b = boxes[k];
-    c0 = Math.min(c0, (span[k * 4] = Math.floor((b.x - b.w / 2) / 8)));
-    c1 = Math.max(c1, (span[k * 4 + 1] = Math.floor((b.x + b.w / 2) / 8)));
-    r0 = Math.min(r0, (span[k * 4 + 2] = Math.floor((b.z - b.d / 2) / 8)));
-    r1 = Math.max(r1, (span[k * 4 + 3] = Math.floor((b.z + b.d / 2) / 8)));
-  }
-  const columns = c1 - c0 + 1,
-    rows = r1 - r0 + 1,
-    cells: (number[] | undefined)[] = new Array(columns * rows);
-  for (let k = 0; k < n; k++)
-    for (let c = span[k * 4]; c <= span[k * 4 + 1]; c++)
-      for (let r = span[k * 4 + 2]; r <= span[k * 4 + 3]; r++) {
-        const at = (r - r0) * columns + (c - c0),
-          cell = cells[at];
-        if (cell) cell.push(k);
-        else cells[at] = [k];
-      }
-  return {
-    boxes,
-    length: boxes.length,
-    c0,
-    r0,
-    columns,
-    rows,
-    cells,
-    seen: new Uint32Array(boxes.length),
-    found: new Uint32Array(boxes.length),
-    pass: 0,
-  };
 }
 
 /**
