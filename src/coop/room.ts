@@ -219,6 +219,10 @@ export class CoopRoom {
         capDuration: seconds !== undefined,
       },
     );
+    // A mission taken up where the squad failed is laid out already changed (the airship's torn deck):
+    // pages start from the untouched map, so they are told like any other change.
+    this.events.push(...this.game.events.filter((e) => e.type === "destruction"));
+    this.keepChanges(this.game.events);
     // Behind the lines of an enemy who is all bots: not for a split squad, nor in a public battle.
     if (!setup.versus && !setup.public) this.game.job = createJob(this.game, setup.side);
     for (const seat of this.seats) {
@@ -502,7 +506,11 @@ export class CoopRoom {
     for (const e of this.game.events) this.name(e);
     const teamOf = (id: number) => this.game.players[id]?.team;
     for (const seat of this.game.humanPlayerIds) this.inputs[seat]?.fair.count(seat, this.game.events, teamOf);
-    for (const e of this.game.events)
+    this.keepChanges(this.game.events);
+  }
+
+  private keepChanges(events: readonly Event[]) {
+    for (const e of events)
       if (e.type === "destruction") {
         recordShapes(this.game.map, e.change);
         this.remember(e.change);
