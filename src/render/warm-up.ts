@@ -75,8 +75,12 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   // has, and cost 25 ms where later ones take 4.
   for (let i = 0; i < 4; i++) self.ragdollPhysics?.step(1 / 60);
   const device = self.app.graphicsDevice;
-  const color = new pc.Texture(device, { width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
-  const target = new pc.RenderTarget({ colorBuffer: color, depth: true });
+  // In the format the battle draws to, or the driver builds every pipeline the
+  // menu's view leaves out a second time on the battle's first frame (up to
+  // 190 ms on a Mac).
+  const { format, samples } = self.frame?.sceneTarget || { format: pc.PIXELFORMAT_RGBA8, samples: 1 };
+  const color = new pc.Texture(device, { width: 4, height: 4, format, mipmaps: false });
+  const target = new pc.RenderTarget({ colorBuffer: color, depth: true, samples });
   const warm = new pc.Entity("shader warm-up");
   warm.addComponent("camera", {
     clearColor: main.clearColor,
