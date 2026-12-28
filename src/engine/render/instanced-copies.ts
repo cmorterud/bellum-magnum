@@ -7,8 +7,7 @@ import { uploadInstances } from "./used-upload";
 // they are tested here, once the frame's camera stands.
 
 export type Part = { mesh: pc.Mesh; material: pc.Material };
-type Placed = { data: Float32Array; reach: number };
-type Kind = { draws: pc.MeshInstance[]; buffer: pc.VertexBuffer; data: Float32Array; room: number; copies: Placed[] };
+type Kind = { draws: pc.MeshInstance[]; buffer: pc.VertexBuffer; data: Float32Array; room: number; copies: Float32Array[]; reach: number };
 
 /** A ball around a thing, tested against what a camera sees. */
 export class ViewTest {
@@ -29,27 +28,35 @@ export class ViewTest {
 
 export class InstancedCopies {
   private kinds = new Map<readonly Part[], Kind>();
-  private node = new pc.GraphNode("instanced copies");
+  private node: pc.GraphNode;
   constructor(
     private app: pc.AppBase,
+    name: string,
     private layerId = pc.LAYERID_WORLD,
-  ) {}
+  ) {
+    this.node = new pc.GraphNode(name);
+  }
 
-  /** One more copy of `parts` this frame. `world` is kept, not copied; `reach` is how far the thing goes from its origin. */
+  /** Starts a new list. */
+  start() {
+    for (const kind of this.kinds.values()) kind.copies.length = 0;
+  }
+
+  /** One more copy of `parts`. `world` is kept, not copied; `reach` is how far the thing goes from its origin. */
   add(parts: readonly Part[], world: Float32Array, reach: number) {
     let kind = this.kinds.get(parts);
     if (!kind) this.kinds.set(parts, (kind = this.make(parts)));
-    kind.copies.push({ data: world, reach });
+    kind.copies.push(world);
+    kind.reach = reach;
   }
 
-  /** Sends the copies `view` sees, or all of them, and starts the next frame's list. */
+  /** Sends the copies that `view` sees, or all of them. */
   flush(view?: Pick<ViewTest, "sees">) {
     for (const kind of this.kinds.values()) {
-      const seen = view ? kind.copies.filter(({ data: d, reach }) => view.sees(d[12], d[13], d[14], reach)) : kind.copies,
-        shown = seen.length;
-      if (shown > kind.room) this.give(kind, shown * 2);
-      for (let i = 0; i < shown; i++) kind.data.set(seen[i].data, i * 16);
-      kind.copies.length = 0;
+      if (kind.copies.length > kind.room) this.give(kind, kind.copies.length * 2);
+      let shown = 0;
+      for (const world of kind.copies)
+        if (!view || view.sees(world[12], world[13], world[14], kind.reach)) kind.data.set(world, shown++ * 16);
       if (shown) uploadInstances(kind.buffer, kind.data, shown);
       for (const draw of kind.draws) {
         draw.visible = shown > 0;
@@ -74,7 +81,7 @@ export class InstancedCopies {
         draw.receiveShadow = true;
         return draw;
       }),
-      kind = { draws, room: 0, copies: [] } as unknown as Kind;
+      kind = { draws, room: 0, copies: [], reach: 0 } as unknown as Kind;
     this.give(kind, 16);
     // Not its shadows: those take a shape of their own (instanced-casters.ts).
     this.app.scene.layers.getLayerById(this.layerId)!.addMeshInstances(draws, true);

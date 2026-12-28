@@ -83,7 +83,7 @@ export class DroppedWeapons {
   private shadows: InstancedCasters;
   private view = new ViewTest();
   constructor(private self: Renderer) {
-    this.copies = new InstancedCopies(self.app);
+    this.copies = new InstancedCopies(self.app, "dropped weapons");
     this.shadows = new InstancedCasters(self.app);
     self.app.on("prerender", this.send, this);
   }
@@ -135,7 +135,8 @@ export class DroppedWeapons {
   private send() {
     const camera = this.self.camera,
       eye = camera.getPosition(),
-      warming = this.warming.length > 0;
+      warming = this.self.warming;
+    this.copies.start();
     for (const { parts, node, casters, reach } of warming ? [...this.shown, ...this.warming] : this.shown) {
       this.copies.add(parts, node.getWorldTransform().data, reach);
       if (node.getPosition().distance(eye) < range.casts) for (const caster of casters) this.shadows.add(caster);

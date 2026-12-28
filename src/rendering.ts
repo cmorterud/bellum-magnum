@@ -667,6 +667,8 @@ export class Renderer {
   heatView?: HeatSeaView;
   // Distant soldiers drawn as instanced stand-ins.
   distantSoldiers?: SoldierStandIns;
+  // While the shader warm-up draws, nothing is left out for being out of view.
+  warming = false;
   // Trench cloaks (src/render/cloaks.ts); ?cloaks=0 leaves them, and puts the packs they cover back.
   cloaks?: CloakView;
   cloaksOn = onUnlessOff("cloaks");
@@ -798,6 +800,7 @@ export class Renderer {
     if (heightFogEnabled()) installHeightFog(this.app.graphicsDevice as pc.GraphicsDevice);
     this.app.on("prerender", () => this.applyFog());
     // After draw() has placed the camera for this frame.
+    this.app.on("prerender", () => this.distantSoldiers?.send(this.camera, this.warming));
     this.app.on("prerender", () => this.scheduleShadowCascades());
     // Torsos of one kit cast in one draw a cascade; ?torsoshadows=0 for one each.
     if (onUnlessOff("torsoshadows")) {

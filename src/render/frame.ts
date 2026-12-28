@@ -382,7 +382,6 @@ export function draw(
   self.drawStretchers(g);
   self.drawCasualties(dt);
   self.drawSettled();
-  self.distantSoldiers?.end();
   const objectiveRevision = g.map.destruction?.terrainRevision ?? 0;
   const changedSince = self.objectiveTerrainRevision !== objectiveRevision;
   // Only rings a terrain change reaches are laid again (src/terrain-changes.ts).
