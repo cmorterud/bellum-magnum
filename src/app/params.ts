@@ -1,7 +1,8 @@
 // What the address asks for: co-op rooms, reviews, recordings and profiling switches.
 // Read once as the page loads; a new battlefield or mode is a new page.
 import { saveStore, saveKeys } from "../save-store";
-import { isBattleRoom } from "../coop/squads";
+import { readParty } from "../coop/party-id";
+import { isBattleRoom, isSquadRoom } from "../coop/squads";
 import { battlePerformance } from "../engine/battle-performance";
 import { factionOverride, parseFactionOverride } from "../loadouts";
 
@@ -12,6 +13,11 @@ export const coopRoom = params.get("coop");
 export const coopMode = coopRoom !== null;
 // A public battle (pb- room): strangers split between both sides, no leader.
 export const battleMode = coopRoom !== null && isBattleRoom(coopRoom);
+// A squad its leader took into this public battle (src/coop/party.ts): who sits
+// together, and the squad's lobby, where Leave takes its players back to.
+export const party = battleMode ? readParty({ id: params.get("party"), size: Number(params.get("size")) }) : undefined;
+const squad = params.get("squad") ?? "";
+export const homeSquad = battleMode && isSquadRoom(squad) ? squad : undefined;
 const loopback = location.hostname === "localhost" || location.hostname === "127.0.0.1";
 // A local co-op review round (tools/coop-browser.mjs) plays against the local
 // Worker even in a production build, which names the live one: on main the

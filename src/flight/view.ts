@@ -15,7 +15,8 @@ import { puffPixels } from "../zeppelin-raid-view";
 import type { MountedParts } from "../render/mounted-gun";
 import { balloonBody, brisfit, brisfitBody, propeller, scoutBody } from "./aircraft";
 import { CrewView, Trail, type Tracer } from "./crew-view";
-import { aerodrome, frontAt, landHeight, landSize, scatter, villages } from "./land";
+import { cloudDepth, cloudsOf } from "./clouds";
+import { aerodrome, frontAt, landHeight, landSize, parkedAt, petrol, scatter, villages } from "./land";
 import { grainPixels, paintLand } from "./land-picture";
 import { attitude, poseAt } from "./pose";
 import { gunnerEye, wingEye } from "./ring-gun";
@@ -56,6 +57,8 @@ export class FlightView {
   private quads = new FxQuads(900, 1, 1);
   private cloudMesh!: pc.Mesh;
   private clouds: { x: number; y: number; z: number; size: number; seed: number; d: number; smoke?: boolean }[] = [];
+  private parked: pc.Entity[] = [];
+  private pall = { x: petrol.x, y: 0, z: petrol.z, size: 62, seed: 9100, d: 0, smoke: true };
   private barrage = 0;
   private burst0 = 1;
   private sway = { x: 0, y: 0, roll: 0 };
@@ -147,10 +150,21 @@ export class FlightView {
       p.setLocalEulerAngles(0, 0, 70 + i * 40);
     }
     yield "aeroplanes";
-    for (const kind of ["albatros", "triplane"] as const) {
+    for (const kind of ["albatros", "triplane", "black", "brother"] as const) {
       this.shape(kind, () => scoutBody(kind));
       yield "aeroplanes";
     }
+    // The enemy's own on their airfield, as many as two crews find there.
+    this.parked = Array.from({ length: patrolRules.field.planes + patrolRules.pair.parked }, (_, i) => {
+      const e = this.place(
+          "parked scout",
+          this.shape("albatros", () => scoutBody("albatros")),
+        ),
+        q = parkedAt(i);
+      e.setPosition(q.x, q.y, q.z);
+      e.setEulerAngles(6, -q.yaw * deg, 0);
+      return e;
+    });
     const drop = this.shape("bomb", bomb);
     for (let i = 0; i < 12; i++) {
       const e = this.place("bomb", drop);
@@ -266,24 +280,14 @@ export class FlightView {
     this.sky = sky;
     const { fog } = this.app.scene;
     this.clear ??= { start: fog.start, end: fog.end };
-    fog.start = this.clear.start * [1.35, 1, 0.6][sky];
-    fog.end = this.clear.end * [1.1, 1, 0.68][sky];
-    const front = this.clouds.filter((c) => c.smoke),
-      r = scatter(88 + sky * 7);
-    this.clouds.length = 0;
-    // Heaps of morning cloud to dodge among, over the lines and the way there.
-    for (let i = 0; i < [18, 46, 54][sky]; i++)
-      this.clouds.push({
-        x: (r() - 0.5) * 5600,
-        y: [520, 390, 330][sky] + r() * [160, 270, 190][sky],
-        z: (r() - 0.5) * 4200,
-        size: (70 + r() * 110) * [0.8, 1, 1.15][sky],
-        seed: 1 + i * 31,
-        d: 0,
-      });
+    this.far = [this.clear.start * [1.35, 1, 0.6][sky], this.clear.end * [1.1, 1, 0.68][sky]];
+    [fog.start, fog.end] = this.far;
+    const front = this.clouds.filter((c) => c.smoke);
+    this.clouds = cloudsOf(sky).map((c) => ({ ...c, d: 0 }));
     this.clouds.push(...front);
   }
   private clear?: { start: number; end: number };
+  private far = [0, 0];
   private buildClouds() {
     const r = scatter(88);
     // The front smokes.
@@ -347,7 +351,7 @@ export class FlightView {
       kind,
       this.shape(kind, () => (kind === "brisfit" ? brisfitBody() : scoutBody(kind))),
     );
-    const at = kind === "brisfit" ? brisfit.prop : { x: 0, y: 0.02, z: kind === "triplane" ? -2.9 : -3.25 };
+    const at = kind === "brisfit" ? brisfit.prop : { x: 0, y: 0.02, z: kind === "triplane" || kind === "brother" ? -2.9 : -3.25 };
     const prop = this.place(
       "propeller",
       this.shape("propeller", () => propeller()),
@@ -401,7 +405,7 @@ export class FlightView {
   }
   /** The rear gun and what his hands work on it, while the player at this screen has it. */
   get rearGun(): MountedParts | undefined {
-    for (const { crew } of this.machines.values()) if (crew?.manned) return crew.lewis;
+    for (const { crew } of this.machines.values()) if (crew?.manned) return crew.manned;
     return undefined;
   }
   private blurred?: pc.StandardMaterial;
@@ -584,7 +588,7 @@ export class FlightView {
       c = q.crew && m.air!.crews.find((k) => k.id === p.id);
     q.root.enabled = !c?.wreck;
     if (c?.wreck) {
-      if (q.crew) q.crew.manned = false;
+      q.crew?.leave();
       return;
     }
     q.root.setPosition(pose.x, pose.y, pose.z);
@@ -684,6 +688,31 @@ export class FlightView {
       if (gone) core.skyFire(8200 + i, { x: q.x, y: q.y + 2, z: q.z }, 0.16 + 0.1 * Math.sin(tick / 40 + i), dt);
       else if (i === a.train.length - 1 && m.stage === "train") this.steam(core, q, a.line.speed[i], dt);
     });
+    this.parked.forEach((e, i) => {
+      // Before the raid, and on a flight that goes for the train, their field is as it always is.
+      const hp = a.raid === "field" ? a.parked[i] : i < patrolRules.field.planes ? 1 : undefined,
+        gone = hp === 0,
+        q = parkedAt(i);
+      e.enabled = hp !== undefined && hp >= 0;
+      if (!e.enabled) return;
+      e.setLocalScale(1, gone ? 0.5 : 1, gone ? 0.8 : 1);
+      e.setEulerAngles(gone ? 16 : 6, -q.yaw * deg + (gone ? 25 * Math.sin(i * 7) : 0), gone ? 22 * Math.sin(i * 5) : 0);
+      if (gone) core.skyFire(8500 + i, { x: q.x, y: q.y + 0.6, z: q.z }, 0.15 + 0.07 * Math.sin(tick / 40 + i), dt);
+    });
+    // The petrol burns for the rest of the flight, and its smoke can be seen from the lines.
+    const alight = a.raid === "field" && a.petrol <= 0;
+    if (alight !== this.clouds.includes(this.pall)) {
+      if (alight) this.clouds.push(this.pall);
+      else this.clouds = this.clouds.filter((c) => c !== this.pall);
+    }
+    if (alight)
+      for (let i = 0; i < 3; i++)
+        core.skyFire(
+          8520 + i,
+          { x: petrol.x - 5 + i * 5, y: petrol.y + 2 + i * 3, z: petrol.z },
+          0.8 + 0.15 * Math.sin(tick / 30 + i * 2),
+          dt,
+        );
     this.bombs.forEach((e, i) => {
       const b = a.falling[i];
       e.enabled = !!b;
@@ -707,7 +736,15 @@ export class FlightView {
       up = camera.up,
       ahead = camera.forward,
       q = this.quads,
-      { top, shade } = this.light;
+      { top, shade } = this.light,
+      // Inside one there is nothing to see but white, and the ground is gone.
+      deep = this.sky === undefined ? 0 : Math.min(1, cloudDepth(this.sky, eye) * 3.5),
+      { fog } = this.app.scene;
+    if (this.sky !== undefined && this.clear) {
+      const [start, end] = this.far;
+      fog.start = start + (10 - start) * deep;
+      fog.end = end + (190 - end) * deep;
+    }
     q.begin([eye.x, eye.y, eye.z], [right.x, right.y, right.z], [up.x, up.y, up.z]);
     for (const c of this.clouds) c.d = (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2;
     this.clouds.sort((x, y) => y.d - x.d);
@@ -742,7 +779,7 @@ export class FlightView {
           z = c.z + (r() - 0.5) * c.size * 1.7,
           size = c.size * (0.55 + r() * 0.6);
         const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z),
-          near = Math.max(0.05, Math.min(1, (d - size * 0.25) / (size * 0.9))),
+          near = Math.max(0.05 + 0.6 * deep, Math.min(1, (d - size * 0.25) / (size * 0.9))),
           lit = 0.18 + 0.82 * high;
         q.sprite(
           x,
@@ -778,7 +815,11 @@ export class FlightView {
     } else if (e.kind === "green" || e.kind === "red") this.squadron.fire(e.kind, at);
     else if (e.kind === "hit") core.exhaust(at, { x: 0, y: 1, z: 0 }, 0.6, seed);
     else if (e.kind === "bomb") core.blast(at, "heavy", seed, 1.3);
-    else if (e.kind === "wagon") {
+    else if (e.kind === "petrol") {
+      core.blast(at, "heavy", seed, 3.4);
+      for (let i = 0; i < 4; i++)
+        core.skyBurst({ x: at.x + (i % 2 ? 9 : -9), y: at.y + 7 + i * 9, z: at.z + (i < 2 ? 6 : -6) }, seed * 4 + i);
+    } else if (e.kind === "wagon") {
       core.blast(at, "heavy", seed, 2.6);
       core.skyBurst({ x: at.x, y: at.y + 6, z: at.z }, seed);
     } else if (e.kind === "balloon") core.skyBurst(at, seed);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { MapDefinition } from "../map";
 import { readClientMessage, squadLeader } from "./protocol";
 import { squadCode } from "./squads";
 
@@ -32,10 +33,16 @@ describe("next battle message", () => {
 describe("scoreboard players", () => {
   it("tags other people's soldiers so they stand out from bots", async () => {
     const { humanTag } = await import("../scoreboard");
-    const game = { localPlayerId: 1, humanPlayerIds: [0, 1, 3] };
-    expect(humanTag(game, { id: 0 })).toContain("Player 1");
-    expect(humanTag(game, { id: 1 })).toBe("");
-    expect(humanTag(game, { id: 2 })).toBe("");
-    expect(humanTag(game, { id: 3 })).toContain("Player 4");
+    const { issueKit } = await import("../personal-kit");
+    const game = { localPlayerId: 1, humanPlayerIds: [0, 1, 3], map: { id: "verdun" } as MapDefinition },
+      man = (id: number) => ({ id, team: "blue" as const, faction: "french" as const });
+    expect(humanTag(game, man(0))).toContain("Player 1");
+    expect(humanTag(game, man(1))).toBe("");
+    expect(humanTag(game, man(2))).toBe("");
+    expect(humanTag(game, man(3))).toContain("Player 4");
+    // Once the room has said who he is, by his rank as his army writes it.
+    issueKit(3, { rank: 2, worn: [], ribbons: [] });
+    expect(humanTag(game, man(3))).toContain(">Cpl.<");
+    issueKit(3, undefined);
   });
 });

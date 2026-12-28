@@ -15,6 +15,7 @@ import { squadLeader, squadSeats, type Presence } from "../coop/protocol";
 import { squadCode } from "../coop/squads";
 import { hudScales, keyLabel, lookSpeedRange, type ControlAction, type ControlSettings, type HudScale } from "../controls";
 import { keyActions } from "../controls-panel";
+import { rankedName } from "../ranked-name";
 import { kitName } from "../loadout-picker";
 import { factionFor, factions } from "../loadouts";
 import { flagStatus, flagsTaken } from "../offensive";
@@ -182,7 +183,10 @@ const pingHTML = (ping: number | null | undefined, connected: boolean) =>
 const tallyHTML = (p: Soldier) =>
   `<span class="pause-tally" title="Kills / assists / deaths">${p.kills} / ${p.assists ?? 0} / ${p.deaths}</span>`;
 
-const ownNameHTML = (p: Soldier) => (p.name ? `<span class="pause-name">${escape(p.name)}</span>` : "");
+const ownNameHTML = (g: Game, p: Soldier) => {
+  const name = rankedName(g.map, p);
+  return name ? `<span class="pause-name">${escape(name)}</span>` : "";
+};
 
 /** The squad's four places: who is in, how they are doing, and the ones still open. */
 export function squadHTML(g: Game, mine: number, humans: readonly number[], link: Link) {
@@ -194,7 +198,7 @@ export function squadHTML(g: Game, mine: number, humans: readonly number[], link
       return `<li class="empty" data-open="${seat}"><b>Open place</b><small>A bot fights here until someone joins</small></li>`;
     const connected = seat === mine || !!link.connected[seat];
     const tags = [seat === mine ? "you" : "", seat === leader ? "squad leader" : "", p.team === g.players[mine]?.team ? "" : "other side"];
-    return `<li class="${seat === mine ? "you" : ""}${p.hp <= 0 || p.downed || !connected ? " out" : ""}" data-seat="${seat}"><b>Player ${seat + 1}</b>${ownNameHTML(p)}${tags
+    return `<li class="${seat === mine ? "you" : ""}${p.hp <= 0 || p.downed || !connected ? " out" : ""}" data-seat="${seat}"><b>Player ${seat + 1}</b>${ownNameHTML(g, p)}${tags
       .filter(Boolean)
       .map((tag) => `<span class="tag">${tag}</span>`)
       .join("")}<small>${p.loadout ? `${kitName(p.loadout)} · ` : ""}${playerState(p, connected)}</small>${tallyHTML(p)}${
@@ -211,7 +215,7 @@ export function playersHTML(g: Game, mine: number, humans: readonly number[], li
     const p = g.players[seat],
       connected = seat === mine || !!link.connected[seat];
     const tag = seat === mine ? "you" : p.team === own && playerSquad(seat) === playerSquad(mine) ? "your squad" : "";
-    return `<li data-seat="${seat}"${seat === mine ? ' class="you"' : ""}><b>Player ${seat + 1}</b>${ownNameHTML(p)}${tag ? `<span class="tag">${tag}</span>` : ""}${tallyHTML(p)}${
+    return `<li data-seat="${seat}"${seat === mine ? ' class="you"' : ""}><b>Player ${seat + 1}</b>${ownNameHTML(g, p)}${tag ? `<span class="tag">${tag}</span>` : ""}${tallyHTML(p)}${
       seat === mine ? "" : pingHTML(link.pings[seat], connected) + reportControlsHTML(seat, seatName(seat, p.name), reported.has(seat))
     }</li>`;
   };
@@ -310,6 +314,8 @@ export interface PauseHost {
   readonly restart: () => void;
   readonly restartCourse: () => void;
   readonly leave: () => void;
+  /** Leaving goes back to the lobby of the squad this player came with. */
+  readonly homeSquad?: boolean;
 }
 
 const refreshMs = 500;
@@ -352,7 +358,11 @@ export function pausePage(host: PauseHost) {
       action("restart-trial", training.trial ? "Restart timed course" : "Run the timed course") +
       action("headquarters", "Leave training")
     : online
-      ? action("leave-room", kind === "battle" ? "Leave battle" : "Leave squad", "Leave now? Press again")
+      ? action(
+          "leave-room",
+          host.homeSquad ? "Back to your squad" : kind === "battle" ? "Leave battle" : "Leave squad",
+          "Leave now? Press again",
+        )
       : action(
           "redeploy",
           "Start over from base",

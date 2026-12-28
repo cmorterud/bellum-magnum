@@ -63,6 +63,7 @@ import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
+import { dress } from "../personal-kit";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig } from "./shared";
 
 export function* buildMapSteps(self: Renderer): Work {
@@ -1467,6 +1468,7 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
       ? self.standIns
       : undefined;
   self.standIns = undefined;
+  for (const p of g.players) dress(p.id);
   const kept = new Map<number, { root: pc.Entity; rig: SoldierRig }>();
   if (standIns) {
     for (const p of g.players)

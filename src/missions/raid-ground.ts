@@ -3,6 +3,7 @@
 import type { Vec } from "../engine/vec";
 import { groundHeight, type Box, type MapDefinition, type WireSegment } from "../map";
 import { buildTrenchBanks } from "../trench-banks";
+import type { Post } from "./types";
 
 const west = -Math.PI / 2,
   east = Math.PI / 2,
@@ -139,18 +140,29 @@ export const doors: Spot[] = [
 ];
 
 /**
+ * Two old drains run under the wire, near the ends of the line: a sandbag block stands across a gap in it, too
+ * high to climb, and a man flat on his belly gets under. `floor` is the bottom of the drain.
+ */
+export const drains = [
+  { x: 36.5, z: -37, w: 3, d: 4, floor: 1.5, from: 33, to: 43 },
+  { x: 40.5, z: 34, w: 3, d: 4, floor: 1.7, from: 37, to: 44 },
+];
+export const drainRules = { high: 0.74, wide: 1, block: 1.75 };
+/** Where a guard stands who watches one of them. */
+export const drainBeats: Spot[][] = [[{ x: 41.4, z: -35.6, yaw: west }], [{ x: 46.4, z: 33.6, yaw: west }]];
+
+/**
  * The German wire without its gaps, but for the patrol's gate at the south
  * end: a raid cuts its own way in. The last few join the belts where the line
  * steps back, and nothing stood across the step.
  */
 export const closedWire = (belts: readonly WireSegment[]): WireSegment[] => [
-  ...belts,
+  // One belt stands aside for the drain at the south end.
+  ...belts.map((b) => (b.id === "belt-red-35" ? { ...b, z: 37.5 } : b)),
   ...[
-    { x: 36.5, z: -37 },
     { x: 35.5, z: -1 },
     { x: 38, z: 18.5 },
     { x: 41, z: 18.5 },
-    { x: 40.5, z: 33.5 },
   ].map((p) => ({ id: `raid-red-${p.x}-${p.z}`, team: "red" as const, ...p, w: 3, d: 4 })),
 ];
 
@@ -175,6 +187,13 @@ export const officerBeat: Spot[] = [
   { x: 83, z: -25, yaw: west },
   { x: 87, z: -25, yaw: south },
 ];
+/** The way up out of it for a man in there: off the bunks and clear of the frame of the door. */
+export const wayOut = (map: MapDefinition, p: Vec): Post[] =>
+  [
+    { x: Math.min(p.x, 84.6), z: -28.4 },
+    { x: room.x0 + 0.8, z: (steps.z0 + steps.z1) / 2 },
+    { x: steps.x0 - 1, z: (steps.z0 + steps.z1) / 2 },
+  ].map((o) => ({ ...o, y: groundHeight(o.x, o.z, map), yaw: west }));
 export const inDugout = (p: Vec & { y?: number }) =>
   p.x > steps.x0 && p.x < room.x1 && p.z > room.z0 && p.z < room.z1 && (p.y ?? 0) < room.ceiling;
 
@@ -214,6 +233,7 @@ export function digRaid(map: MapDefinition): MapDefinition {
   dig(steps.x0, steps.x1, steps.z0, steps.z1, (x) => -steps.falls * (x - steps.x0 + 1));
   dig(pit.x0, pit.x1, pit.z0, pit.z1, () => 0);
   for (const { bay } of stacks) dig(bay.x0, bay.x1, bay.z0, bay.z1, () => 0);
+  for (const d of drains) dig(d.from, d.to, d.z - drainRules.wide, d.z + drainRules.wide, () => d.floor);
   // The ways in, so whoever finds his way by the trenches finds these too.
   const ways = [
     [
@@ -278,6 +298,16 @@ export function digRaid(map: MapDefinition): MapDefinition {
         farmProp: "crate" as const,
       })),
     ),
+    ...drains.map((d, i) => ({
+      id: `raid-drain-${i}`,
+      x: d.x,
+      z: d.z,
+      w: d.w,
+      d: d.d,
+      h: drainRules.block,
+      baseY: d.floor + drainRules.high,
+      kind: "sandbag" as const,
+    })),
     { id: "raid-table", x: dugout.x + 0.5, z: dugout.z, w: 0.9, d: 1.7, h: 0.8, baseY: room.floor, kind: "bunker" },
     { id: "raid-generator", x: generator.x, z: generator.z, w: 1.9, d: 0.9, h: 1.05, baseY: 0, kind: "bunker" },
   ];

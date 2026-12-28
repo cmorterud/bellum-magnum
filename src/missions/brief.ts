@@ -33,7 +33,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     intention:
       "Cross to the German trench and cut through the wire. Steal the plans from the dugout and run home. They always find out, then our guns cover you. Cut their phone line first and they find out later.",
     method:
-      "Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. Drag the body away, or the next guard finds it. Throw a tin to make a guard look the other way. Stop their generator and every light goes out, so they see half as far. If a guard shouts, one man runs for the gong. Stop him, or they all wake up. Better, take the gong down first. If two of you light both fuses at the shell store, half their trench blows up and the guards run to look.",
+      "Cut the wire, or crawl under it through a drain at either end. Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. Drag the body away, or the next guard finds it. Throw a tin to make a guard look the other way. Stop their generator and every light goes out, so they see half as far. If a guard shouts, one man runs for the gong. Stop him, or they all wake up. Better, take the gong down first. If two of you light both fuses at the shell store, half their trench blows up and the guards run to look.",
     veteran: "On Hard, they burn the plans one minute after the gong sounds.",
     players: "1 to 4 players",
     won: "The plans were on the general's desk before breakfast.",
@@ -51,9 +51,9 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
   },
   "dawn-patrol": {
     name: "Dawn Patrol",
-    line: "One flies, one shoots. Burn the balloons and bomb a train.",
+    line: "One flies, one shoots. Burn the balloons, then bomb a train or an airfield.",
     intention:
-      "Take off with the squadron and cross the front together. Then shoot down the enemy balloons, bomb the train, win the dogfight on the way back, put out the fire in your engine, and glide home.",
+      "Take off with the squadron and cross the front together. Then shoot down the enemy balloons, bomb a train or an airfield, win the dogfight on the way back, put out the fire in your engine, and glide home.",
     method:
       "The plane goes where the pilot looks. W is faster, S is slower. The gunner shoots enemy planes, drops the bombs and fixes fuel leaks. Aim ahead of a moving plane. If an enemy is behind one of our planes, help him. If the engine burns, the gunner holds E to climb out and put it out, and the pilot flies straight. The gunner can press 4 to mark a plane for the pilot. Alone, a bot takes the other seat. Press 1 to fly or 2 for the rear gun. With 3 or 4 players there are two planes: stay together, and keep the enemy off each other.",
     veteran: "On Hard there are more enemy fighters, and only one spare plane.",

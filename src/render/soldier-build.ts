@@ -31,7 +31,7 @@ import { bayonetMount, weaponDesign, type WeaponDesign } from "../weapon-design"
 import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
 import { classKitLook } from "../class-kit-look";
-import { earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
+import { dress, earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
 import type { CharacterShape } from "../character-geometry";
 import { kitOccluders, kitShade } from "../figure-geometry";
 import { detailedRifleParts, detailedBoltParts, type RifleShape } from "../rifle-geometry";
@@ -256,18 +256,16 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
         "disc",
       ).setLocalEulerAngles(90, 0, 0);
     part("belt buckle", 0, 0.025, -0.201, 0.085, 0.057, 0.022, "#767867", upper, "pouch");
+    const own = personalKit(p);
     const back = p.weapon === "flamethrower" || self.cloaksOn ? [] : backKit(p.faction as KitFaction, shirt);
     for (const kit of [
       ...factionKit(p.faction as KitFaction, shirt, helmetTint, look, self.map.era),
       ...uniformParts(p.faction as KitFaction, shirt, look),
       ...back,
       ...classKitLook(worn, p.faction as KitFaction, hat),
-      // The player's own rank and earned kit (src/personal-kit.ts).
-      ...(personalKitSig(p)
-        ? [
-            ...rankParts(p.faction as KitFaction, personalKit.rank),
-            ...earnedKitParts(p.faction as KitFaction, worn, hat, personalKit.worn, personalKit.ribbons),
-          ]
+      // A player's rank and earned kit (src/personal-kit.ts).
+      ...(own
+        ? [...rankParts(p.faction as KitFaction, own.rank), ...earnedKitParts(p.faction as KitFaction, worn, hat, own.worn, own.ribbons)]
         : []),
       ...faceParts(look, p.faction),
     ]) {
@@ -579,6 +577,8 @@ export function refitSoldier(self: Renderer, p: Soldier, visible: Soldier) {
     const old = self.people[p.id],
       { downedFrom, lowPose } = self.soldiers[p.id];
     self.batchGroup = self.actorBatchFor(p.id);
+    dress(p.id);
+    self.actorKits.set(p.id, actorKit(visible, worn));
     self.createSoldier(visible, worn);
     self.people[p.id] = self.people.pop()!;
     self.soldiers[p.id] = Object.assign(self.soldiers.pop()!, { downedFrom, lowPose });

@@ -58,6 +58,12 @@ describe("squad muster", () => {
     expect(other).toContain("Attack and defend");
     expect(other).toContain("Player 1 is the leader");
   });
+  it("names players by rank and name once their pages have said them", () => {
+    const named = view({ names: ["Sgt. J. Hartley", undefined], ready: [false, true, false, false] });
+    expect(musterSeatsHTML(named, "British")).toMatch(/Sgt\. J\. Hartley<\/b>/);
+    expect(musterSeatsHTML(named, "British")).toContain("Player 2</b>");
+    expect(musterStatus(named)).toBe("You’re ready · Waiting for Sgt. J. Hartley");
+  });
   it("says what the squad waits for", () => {
     expect(musterStatus(view())).toMatch(/Everyone else is ready/);
     expect(musterStatus(view({ ready: [false, true, false, false] }))).toBe("You’re ready · Waiting for Player 1");

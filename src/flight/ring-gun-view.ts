@@ -3,26 +3,18 @@
 import * as pc from "playcanvas";
 import { poseMounted, type MountedParts } from "../render/mounted-gun";
 import { brisfit, gunFlash, ringDrum, ringFeet, ringGun, ringGunParts, ringHandle, ringLeg, ringMount } from "./aircraft";
+import { attitude, type Pose } from "./pose";
 import { gunnerEye, ringGunRules as R } from "./ring-gun";
 import type { Shape } from "./shape";
 
 const deg = 180 / Math.PI;
-type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
 type Look = { yaw: number; pitch: number };
 export type Hang = (name: string, make: () => Shape, at: { x: number; y: number; z: number }, on?: pc.Entity, glow?: boolean) => pc.Entity;
 
 const at1 = new pc.Vec3(),
   at2 = new pc.Vec3(),
   q1 = new pc.Quat(),
-  q2 = new pc.Quat(),
   q3 = new pc.Quat();
-/** How a machine lies in the air. */
-export function attitude(p: Look & { roll: number }, out = new pc.Quat()) {
-  out.setFromAxisAngle(pc.Vec3.UP, -p.yaw * deg);
-  out.mul(q1.setFromAxisAngle(pc.Vec3.RIGHT, p.pitch * deg));
-  return out.mul(q2.setFromAxisAngle(pc.Vec3.BACK, -p.roll * deg));
-}
-
 export class RingGunView {
   private gun: pc.Entity;
   private mount: pc.Entity;
@@ -55,6 +47,10 @@ export class RingGunView {
   shot() {
     this.fired = true;
   }
+  /** Where its rounds leave it, as last drawn. */
+  muzzle(out: pc.Vec3) {
+    return this.gun.getWorldTransform().transformPoint(out.set(0, 0.012, -R.muzzle), out);
+  }
   /** `eye`: the camera, when it is at the gun. */
   draw(pose: Pose, looks: Look, tick: number, drum: number | undefined, eye?: pc.Entity) {
     if (this.fired) this.firedAt = tick;
@@ -69,7 +65,7 @@ export class RingGunView {
     } else {
       attitude({ ...looks, roll: pose.roll * 0.55 * Math.cos(rel) }, q3);
       const e = gunnerEye(pose, looks);
-      attitude(pose, q1.clone()).transformVector(at1.set(e.x, e.y, e.z), at1);
+      attitude(pose, q1).transformVector(at1.set(e.x, e.y, e.z), at1);
       q3.transformVector(at2.set(0, -R.below, out), at2);
       this.gun.setRotation(q3);
       this.gun.setPosition(pose.x + at1.x + at2.x, pose.y + at1.y + at2.y, pose.z + at1.z + at2.z);

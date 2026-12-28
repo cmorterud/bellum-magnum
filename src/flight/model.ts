@@ -31,7 +31,10 @@ export interface Handling {
 export const handling = {
   brisfit: { top: 54, stall: 19, pull: 6.2, bank: 1.22, rolls: 2.7, turns: 1.55, nods: 0.95 },
   albatros: { top: 51, stall: 19, pull: 5.6, bank: 1.08, rolls: 2.2, turns: 1.3, nods: 0.8 },
+  // The men who lead them: the red triplane, a black Albatros with a bigger engine, and the two blue triplanes.
   triplane: { top: 50, stall: 17, pull: 6.6, bank: 1.25, rolls: 3, turns: 1.7, nods: 1 },
+  black: { top: 56, stall: 20, pull: 6.6, bank: 1.1, rolls: 2.3, turns: 1.25, nods: 0.95 },
+  brother: { top: 50, stall: 17, pull: 6.4, bank: 1.25, rolls: 3, turns: 1.6, nods: 1 },
 } satisfies Record<string, Handling>;
 export type AeroplaneKind = keyof typeof handling;
 

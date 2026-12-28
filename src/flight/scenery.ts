@@ -1,10 +1,25 @@
 // What stands on the country under the Dawn Patrol: trees, houses, hangars, the
 // railhead, balloon winches and gun posts, as solid shapes in a grid of blocks.
-import { aerodrome, airGuns, balloonSites, frontAt, landHeight, railAt, railhead, scatter, tunnelAt, villages, woods } from "./land";
+import {
+  aerodrome,
+  airGuns,
+  balloonSites,
+  foeField,
+  frontAt,
+  landHeight,
+  petrol,
+  railAt,
+  railhead,
+  scatter,
+  tunnelAt,
+  villages,
+  woods,
+} from "./land";
 import { roads } from "./land-picture";
 import { Shape, tint, type P3 } from "./shape";
 
 const block = 700;
+const onFoeField = (x: number, z: number) => Math.hypot(x - foeField.x, z - foeField.z) < foeField.radius + 12;
 /** Everything that never moves, block by block, so that what is out of sight is not drawn. `thick` thins the trees out on slow machines. */
 export function* scenery(thick = 1): Generator<Shape, void> {
   const r = scatter(4711),
@@ -47,7 +62,7 @@ export function* scenery(thick = 1): Generator<Shape, void> {
         d = Math.sqrt(r()) * w.r,
         x = w.x + Math.cos(t) * d,
         z = w.z + Math.sin(t) * d * 0.8;
-      if (Math.hypot(x - aerodrome.x, z - aerodrome.z) < aerodrome.radius + 15) continue;
+      if (Math.hypot(x - aerodrome.x, z - aerodrome.z) < aerodrome.radius + 15 || onFoeField(x, z)) continue;
       if (r() < w.burnt) stump(x, z);
       else tree(x, z, near(12, 5), 1.25);
     }
@@ -62,7 +77,7 @@ export function* scenery(thick = 1): Generator<Shape, void> {
         const x = x0 + ((x1 - x0) * d) / l,
           z = z0 + ((z1 - z0) * d) / l,
           off = Math.abs(x - frontAt(z));
-        if (Math.hypot(x - aerodrome.x, z - aerodrome.z) < aerodrome.radius + 20) continue;
+        if (Math.hypot(x - aerodrome.x, z - aerodrome.z) < aerodrome.radius + 20 || onFoeField(x, z)) continue;
         for (const side of [-1, 1]) {
           if (r() < 0.35) continue;
           const px = x - ((z1 - z0) / l) * side * 7,
@@ -76,7 +91,8 @@ export function* scenery(thick = 1): Generator<Shape, void> {
   for (let i = 0; i < 900 * thick; i++) {
     const x = near(0, 4700),
       z = near(0, 3500);
-    if (Math.abs(x - frontAt(z)) > 420 && Math.hypot(x - aerodrome.x, z - aerodrome.z) > aerodrome.radius + 20) tree(x, z, near(8, 5));
+    if (Math.abs(x - frontAt(z)) > 420 && Math.hypot(x - aerodrome.x, z - aerodrome.z) > aerodrome.radius + 20 && !onFoeField(x, z))
+      tree(x, z, near(8, 5));
   }
   // Houses under tiles or thatch; near the front, what is left of them.
   const walls = ["#b8a68a", "#a3644c", "#c2b498", "#96593f"],
@@ -146,13 +162,13 @@ export function* scenery(thick = 1): Generator<Shape, void> {
   const A = aerodrome,
     canvas = tint("#8d8361"),
     shade = tint("#6b6448");
-  for (let i = 0; i < 5; i++) {
-    const s = at(A.x, A.z);
-    s.at(A.x - 145 + i * 50, A.y, A.z + 192, 0, () => {
-      const hoops = [-14, 14].map((z) =>
+  const hangar = (x: number, y: number, z: number, yaw: number) => {
+    const s = at(x, z);
+    s.at(x, y, z, yaw, () => {
+      const hoops = [-14, 14].map((along) =>
         Array.from({ length: 9 }, (_, k) => {
           const t = Math.PI * (k / 8);
-          return [Math.cos(t) * 13, Math.sin(t) ** 0.7 * 8.6, z] as P3;
+          return [Math.cos(t) * 13, Math.sin(t) ** 0.7 * 8.6, along] as P3;
         }),
       );
       s.loft(hoops, (_, k) => (k % 3 ? canvas : shade), false);
@@ -164,7 +180,8 @@ export function* scenery(thick = 1): Generator<Shape, void> {
         if (k > 0 && k < 7) s.tri([0, 0, -14.1], [a[0] * 0.8, a[1] * 0.85, -14.1], [b[0] * 0.8, b[1] * 0.85, -14.1], tint("#1f1c15"));
       }
     });
-  }
+  };
+  for (let i = 0; i < 5; i++) hangar(A.x - 145 + i * 50, A.y, A.z + 192, 0);
   for (let i = 0; i < 9; i++) {
     const s = at(A.x, A.z);
     s.at(A.x + 110 + (i % 5) * 17, A.y, A.z + 200 + Math.floor(i / 5) * 24, 0, () => {
@@ -188,6 +205,23 @@ export function* scenery(thick = 1): Generator<Shape, void> {
       z = A.z + 160;
     s.tube([x, A.y, z], [x, A.y + 9, z], 0.12, tint("#d8d2c0"), 5);
     s.tube([x, A.y + 8.8, z], [x + 3.6, A.y + 8.1, z + 0.6], 0.5, tint("#c9853a"), 8, 0.24);
+  }
+  // The enemy's airfield: hangars behind the rows, huts, a windsock, and the petrol in drums under a bank.
+  {
+    const F = foeField,
+      s = at(F.x, F.z);
+    for (let i = 0; i < 4; i++) hangar(F.x + 132, F.y, F.z - 66 + i * 44, Math.PI / 2);
+    for (let i = 0; i < 6; i++)
+      s.box(F.x + 40 + i * 15, F.y + 1.4, F.z + 128 + (i % 2) * 5, 11, 2.8, 5.5, tint(i % 2 ? "#6d5d3f" : "#5f5a48"));
+    s.tube([F.x - 60, F.y, F.z + 110], [F.x - 60, F.y + 9, F.z + 110], 0.12, tint("#d8d2c0"), 5);
+    s.tube([F.x - 60, F.y + 8.8, F.z + 110], [F.x - 56.4, F.y + 8.1, F.z + 110.6], 0.5, tint("#e6e0d0"), 8, 0.24);
+    for (let i = 0; i < 24; i++) {
+      const x = petrol.x - 5 + (i % 6) * 2,
+        z = petrol.z - 3 + Math.floor(i / 6) * 2;
+      s.tube([x, petrol.y, z], [x, petrol.y + 1.5, z], 0.7, tint(i % 5 ? "#7a3b2c" : "#8f8a78"), 7, 0.7, true);
+    }
+    s.ball([petrol.x, petrol.y - 0.6, petrol.z - 8], 12, 3, 3, tint("#6b6a40"), 8, 4);
+    for (let i = 0; i < 3; i++) lorry(petrol.x + 14 + i * 6, petrol.z + 2, 0.4, "#62645a");
   }
   // Sheds, dumps and lorries at the railhead.
   for (let i = 0; i < 4; i++) {

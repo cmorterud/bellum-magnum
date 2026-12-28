@@ -35,71 +35,10 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 import type { SpotMark } from "../spotting";
 import type { RoundHonours } from "../round-honours";
 import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
+import { readLook, type PlayerLook } from "../player-look";
+import { readParty, type Party } from "./party-id";
 
-// What each number changed. Those before 45 are in this file's history.
-// 45: valour (src/valour.ts): Command.valour, Soldier.valour in the local
-// snapshot, the snapshot's strafes, and the valour and strafe events.
-// 46: a player's section (src/section.ts): Command.order, the snapshot's
-// sections and the section event.
-// 47: the iron trooper (src/iron-trooper.ts): Soldier.plate, the "iron" valour
-// order and the iron event.
-// 48: kicks (src/kick.ts: Command.kick, Soldier.kick and shove, the kick event)
-// and the "takedown" melee.
-// 49: men who carry over between battles (src/section-veterans.ts):
-// Command.veterans, Soldier.name, SectionMan.battles and Section.reserve.
-// 50: Hold the Line (src/hold-line.ts): the "hold" mode, Snapshot.hold,
-// Soldier.away and sides of different sizes.
-// 51: what players build in it (src/hold-works.ts): Command.build and
-// callWave, HoldState's stores and works, DestructionChange.laid and "work" events.
-// 52: co-op missions (src/missions/): the "mission" mode, Snapshot.mission,
-// Soldier.chute and "mission" events.
-// 53: 60 Hz (src/engine/tick.ts StepTicks): a room says how far it steps
-// (Snapshot.stepTicks), a page sends an input per step, and the snapshots
-// between whole ticks carry only what moved (wireHalfTick). A page's own
-// soldier, fallen weapons, presence and pings go only when they change, and
-// craters in millimetres.
-// 54: Eye in the Sky (src/missions/eye-in-the-sky.ts): MissionState.planes and
-// partner, and Soldier.aloft.
-// 55: the Ypres mine (src/mine.ts): Snapshot.mine, the mine event, and "mine"
-// destruction changes, whose ground each page works out from DestructionChange.mine.
-// 56: Dawn Patrol (src/missions/dawn-patrol.ts): the flanders-sky field,
-// MissionState.air, the shapes of its planes, and "burst" and "air" events.
-// 57: Soldier.scavenged.
-// 58: the big maps' set pieces: solid siege guns at Verdun and the Spring
-// Offensive, Ypres' reared tank and church gable, and the shell hole behind the tank.
-// 59: OffensiveState.lanes, Soldier.deployAt "lane:<n>" and the "retaken" event.
-// 60: the Spring Offensive's covered ways and posts, ground both ends walk on.
-// 61: Verdun's attack in four phases, and Fort Souville's gate and ditch, solid, on the field.
-// 62: Verdun's French posts, its second ravine and the living wood.
-// 63: Nimy's lanes and its two moored barges. 64: its new terraces and the side street between them.
-// 65: Railhead's rolling wagons, trolley and footbridge (src/rolling-stock.ts):
-// a page walks its own rider along with them, and "shunt" changes.
-// 66: the flooded Hanebeek at Ypres: MapDefinition.flood, its bed, and the pace of wading it.
-// 68: Verdun's German capture-the-flag drop, in the support trench: a page works out the drops for itself.
-// 69: Ypres' closed pillboxes, solid, and a phase's counterattack (OffensiveState.counterattack).
-// 71: Ypres' pillboxes take four direct hits a part, on footings 1.6 m deep: both ends work out what a shell does.
-// 72: Gallipoli's attack in five phases.
-// 75: the artillery revamp: calls reach 150 m on the map, shells fall inside a
-// FireMission's `radius`, and shrapnel, ranging rounds and fire plans are gone.
-// 76: Sawmill Valley's timber slides (Soldier.slide, src/timber-slides.ts), its
-// motorcycles beside the cars, and the covered way out of each base.
-// 77: Gallipoli's terraces, narrower Nek and cliff path, ground both ends walk on.
-// 78: the Zeppelin's slung cars and catwalk, her loose chests, and the voyage a
-// page reads from the tick (src/airship-voyage.ts).
-// 79: Command.planning, so that a side's bots leave the guns to a player with the map open.
-// 80: Verdun's attack has more men and time, and France comes back slower.
-// 81: St Eloi's craters: each side's own reports of the flags (Snapshot.reports), so many flares each.
-// 82: Nimy's barge moved clear of the swing span, tougher crossings, and pieces
-// that stand on a single support no longer falling to the first blast anywhere.
-// 83: Fort Vaux on three levels: its lamps that go out (Snapshot.lampsOut), sandbag
-// walls (Snapshot.barricades, Soldier.bagging) and attack and defend.
-// 84: Mons is a city: every house, street, flag and spawn of the map has moved.
-// 85: a player's own name: Command.nameSeed, and Soldier.name on a person.
-// 86: an attack in waves whistles its men over: the event "wave" (src/ai/wave.ts).
-// 87: a player's whistle forms men up on him first (ChargeState.musters, the event "muster").
-// 88: everyone comes back after 5 s; bots aim at the chest; new spawns on every attack, and new
-// ground and flag order on Ypres and Gallipoli (OffensivePlan.phases).
-// 89: a big push is marked in the event "wave" (src/ai/wave.ts).
+// What each number changed. Those before 90 are in this file's history.
 // 90: the cavalry charge at Beersheba (src/missions/charge.ts): Soldier.horse, .thrown and
 // the ride in MissionState, and its field.
 // 91: Gallipoli's defenders take a line at their flag (OffensivePlan.stand).
@@ -141,7 +80,12 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 119: the Dawn Patrol flies two crews (src/missions/dawn/crews.ts): AirState.crews, MissionState.crewmen, and four seats on that field. 117 and 118 shipped with it.
 // 120: an aeroplane tears two decks out of the airship (src/missions/airship-crash.ts), so her boxes and what men fall through change.
 // 121: two on one horse (src/missions/pillion.ts): Soldier.behind, who is not walked by his own page.
-export const coopProtocol = 121;
+// 122: no two Dawn Patrols alike: AirState.raid, .parked, .petrol and .ace (src/missions/dawn/airfield.ts, ace.ts), clouds that hide
+// a plane (src/flight/clouds.ts), and that mission's steps to start again from.
+// 122: two drains under the wire in Lights Out (src/missions/raid-ground.ts): ground and boxes both ends walk on.
+// 122: each player's look (PlayerLook, src/player-look.ts) in the claim, "ready" and the lobby; the vote for the next
+// battlefield (src/coop/ballot.ts); and a squad that enters a public battle as one party (src/coop/party.ts).
+export const coopProtocol = 122;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -308,6 +252,9 @@ export type Join = {
   setup: CoopSetup;
   listed?: true;
   playing?: true;
+  look?: PlayerLook;
+  /** The squad this player comes into a public battle with (src/coop/party.ts). */
+  party?: Party;
 };
 // ping: the sender's measured input round trip in ms, sent now and then so
 // each player can see the other's connection.
@@ -337,9 +284,21 @@ export type Rematch = { type: "rematch"; round: number; kit: Loadout | null };
 // the squad fights next: another battlefield, side or bot difficulty.
 // round: 0 before the first round, while the squad musters.
 export type NextBattle = { type: "next"; round: number; setup: CoopSetup };
+// The squad leader takes everyone here into a public battle together (src/coop/party.ts).
+export type GoOnline = { type: "online" };
+// The player's vote on where to fight next (src/coop/ballot.ts), and the vote as each page is told of it.
+export type BallotChoice = { type: "ballot"; round: number; choice: number };
+export type BallotView = {
+  choices: Pick<CoopSetup, "map" | "mode">[];
+  /** Votes for each choice, and this player's own. */
+  votes: number[];
+  mine: number | null;
+  /** Milliseconds left, in a public battle. */
+  left?: number;
+};
 // Before the first round: ready (kit) or not (null). The round starts once
 // every player in the squad is ready.
-export type MusterReady = { type: "ready"; kit: Loadout | null };
+export type MusterReady = { type: "ready"; kit: Loadout | null; look?: PlayerLook };
 // The squad leader lists the squad on the open squads board, or takes it off.
 export type SquadListed = { type: "listed"; listed: boolean };
 // Public battles only (src/coop/fair-play.ts): report another player, which
@@ -358,6 +317,7 @@ export const trimSeats = <T>(list: readonly T[]) => {
 // One entry per seat (coopSeats).
 export type Presence = readonly boolean[];
 export type Pings = readonly (number | null)[];
+export type Looks = readonly (PlayerLook | null)[];
 export const maxReportedPing = 9999;
 export type Snapshot = Pick<
   Game,
@@ -417,6 +377,8 @@ export type Snapshot = Pick<
   held?: ReadonlySet<number>;
   // Each seat's spot while it shows (src/spotting.ts); every screen shows only its squad's.
   spots?: readonly (SpotMark | null)[];
+  // How each seat's player looks to the others (src/player-look.ts).
+  looks?: Looks;
 };
 export type WireDrop = Omit<DroppedWeapon, "previous" | "velocity" | "quiet" | "local"> & { previous?: DroppedWeapon["previous"] };
 export function wireDrop({ previous, velocity: _velocity, quiet: _quiet, local: _local, ...drop }: DroppedWeapon): WireDrop {
@@ -816,11 +778,25 @@ export type RoomMessage =
       kit: Loadout | null;
       setup: CoopSetup;
       kits: (Loadout | null)[];
+      looks: Looks;
       listed: boolean;
+      /** The vote on where to fight next, while it is open. */
+      ballot?: BallotView;
     }
+  // The leader takes the squad into this public battle.
+  | { type: "online"; room: string; map: CoopMapId; party: Party }
   // To players mustering for the first round: who is in, their kits and readiness, the match and the listing.
   // away: a seat held for a player whose page is reloading.
-  | { type: "squad"; seated: Presence; ready: Presence; kits: (Loadout | null)[]; setup: CoopSetup; listed: boolean; away?: Presence }
+  | {
+      type: "squad";
+      seated: Presence;
+      ready: Presence;
+      kits: (Loadout | null)[];
+      looks: Looks;
+      setup: CoopSetup;
+      listed: boolean;
+      away?: Presence;
+    }
   // setup: the room fights there, on that side; the client opens that briefing instead.
   // removed: a vote of the battle's players removed this player; the Play
   // button keeps them out of this room for a while.
@@ -949,6 +925,8 @@ export function readClientMessage(
   | SquadListed
   | ReportPlayer
   | CastVote
+  | BallotChoice
+  | GoOnline
   | { type: "leave" }
   | { type: "start" }
   | undefined {
@@ -962,6 +940,7 @@ export function readClientMessage(
   if (!record(value)) return;
   if (value.type === "leave") return { type: "leave" };
   if (value.type === "start") return { type: "start" };
+  if (value.type === "online") return { type: "online" };
   if (
     value.type === "rematch" &&
     roundNumber(value.round) &&
@@ -970,7 +949,9 @@ export function readClientMessage(
     return { type: "rematch", round: value.round, kit: value.kit as Loadout | null };
   }
   if (value.type === "ready" && (value.kit === null || (typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout))))
-    return { type: "ready", kit: value.kit as Loadout | null };
+    return { type: "ready", kit: value.kit as Loadout | null, look: readLook(value.look) };
+  if (value.type === "ballot" && roundNumber(value.round) && Number.isInteger(value.choice) && (value.choice as number) >= 0)
+    return { type: "ballot", round: value.round, choice: value.choice as number };
   if (value.type === "listed" && typeof value.listed === "boolean") return { type: "listed", listed: value.listed };
   if (value.type === "report" && isSeat(value.seat) && isReportReason(value.reason))
     return { type: "report", seat: value.seat, reason: value.reason };
@@ -997,6 +978,8 @@ export function readClientMessage(
       kit: value.kit as Loadout,
       resume: value.resume,
       setup,
+      look: readLook(value.look),
+      party: readParty(value.party),
       ...(value.listed === true ? { listed: true as const } : {}),
       ...(value.playing === true && value.resume !== undefined ? { playing: true as const } : {}),
     };

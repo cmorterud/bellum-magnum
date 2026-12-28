@@ -16,9 +16,11 @@ import {
   roomPattern,
   type CoopMapId,
   type CoopSetup,
+  type Looks,
   type Presence,
   type RoomMessage,
 } from "../coop/protocol";
+import { showBallot, showBallotResult } from "../coop/ballot-view";
 import {
   musterCodeHTML,
   musterHTML,
@@ -33,6 +35,9 @@ import {
 import type { NetProfileRecorder } from "../coop/net-profile";
 import { seatName, voteLine } from "../coop/fair-play";
 import { inputNames, padVoteKeys } from "../input-names";
+import { issueKit } from "../personal-kit";
+import { type PlayerLook, rankedNames, ribbonsOf, wornOf } from "../player-look";
+import { rankedName } from "../ranked-name";
 import { rememberRemovedFrom } from "../coop/squads";
 import type { CoopVoices } from "../coop/salute";
 import { countEvent } from "../analytics";
@@ -93,8 +98,10 @@ export interface CoopSessionHost {
   readonly pageCoopSetup: () => CoopSetup;
   readonly pageVersus: boolean;
   readonly params: URLSearchParams;
+  readonly party?: import("../coop/party-id").Party;
   paused: boolean;
   pitch: number;
+  readonly ownLook: () => PlayerLook | undefined;
   readonly playerSide: () => "blue" | "red";
   readonly presentMatch: (operationStart: number | undefined, walkingKeys: readonly string[]) => void;
   readonly rainOn: boolean;
@@ -147,13 +154,18 @@ export function joinCoop(host: CoopSessionHost) {
     host.chosenLoadout,
     {
       waiting: (seat) => {
-        status.textContent = `Player ${seat + 1} · Send your friends the link. Or press Ready to start now.`;
+        status.textContent = "Send your friends the link. Or press Ready to start now.";
         showBriefingMuster(host, "muster");
       },
       state: ({ state: snapshot, local, events, connected, pings, history, idle, vote, honours }, newRound) => {
         coopState.vote = snapshot.phase === "playing" ? vote : undefined;
         // From the snapshot: the first one comes before this page has a game.
-        const nameOf = (id: number) => snapshot.players.find((p) => p.id === id)?.name;
+        dressPlayers(snapshot.looks);
+        const nameOf = (id: number) =>
+          rankedName(
+            host.map,
+            snapshot.players.find((p) => p.id === id),
+          );
         host.coopHud?.vote(
           coopState.vote &&
             voteLine(coopState.vote, seatName(coopState.vote.target, nameOf(coopState.vote.target)), inputNames.pad && padVoteKeys),
@@ -237,6 +249,7 @@ export function joinCoop(host: CoopSessionHost) {
         host.battlefield.step(host.game);
       },
       rematch: (packet) => updateCoopRematch(host, packet, client.seat!),
+      online: (packet) => followOnline(host, packet),
       notice: (message) => {
         const line = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
         if (line) line.textContent = message;
@@ -281,9 +294,14 @@ export function joinCoop(host: CoopSessionHost) {
           setup: packet.setup,
           listed: packet.listed,
           code: squadCode(host.coopRoom!),
+          names: lobbyNames(host, packet.looks, packet.setup),
         };
+        const before = host.musterLast?.names;
         renderMuster(host, view);
-        const news = [...came.map((id) => `Player ${id + 1} joined the squad`), ...went.map((id) => `Player ${id + 1} left`)];
+        const news = [
+          ...came.map((id) => `${view.names?.[id] ?? `Player ${id + 1}`} joined the squad`),
+          ...went.map((id) => `${before?.[id] ?? `Player ${id + 1}`} left`),
+        ];
         status.textContent = news.length ? `${news.join(" · ")} · ${musterStatus(view)}` : musterStatus(view);
         if (news.length) {
           status.classList.remove("squad-arrival");
@@ -378,16 +396,31 @@ export function joinCoop(host: CoopSessionHost) {
     host.map,
     host.pageCoopSetup(),
     listed,
+    host.ownLook,
+    host.party,
   );
   coopState.client = client;
 }
 
-// A public battle's debrief: long enough to read the scores, short of the
-// room's 45 s break (worker/coop.ts battleIntermissionMs) with time to load.
-const battleDebriefMs = 12_000;
+// How long a public battle's players see which battlefield won the vote before
+// every page goes there; the room waits for them (worker/coop.ts battleIntermissionMs).
+const battleMoveMs = 3_000;
 let battleMoveTimer: ReturnType<typeof setTimeout> | undefined;
 export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
   if (coopState.movingSquad) return;
+  showBallot(packet.ballot, host.musterMaps(), host.map.id, (choice) => coopState.client?.ballot(choice));
+  if (packet.setup.public && packet.ballot) {
+    // Voting on the next battle: nobody goes anywhere, or gets ready, until it is decided.
+    liftCoverToScreen();
+    if (!document.getElementById("muster-ballot")) {
+      const status = document.getElementById("coop-status");
+      if (status) status.textContent = "This battle has just ended · Its players are voting on the next one";
+    } else {
+      host.el("coop-rematch-status").textContent = "The next battle starts by itself. You keep your side.";
+      host.el("primary").textContent = "Next battle soon";
+    }
+    return;
+  }
   // This page's battlefield and side: the last round's, or the briefing's.
   const side = host.started && host.coopRoomSetup ? host.coopRoomSetup.side : host.playerSide();
   if (
@@ -396,12 +429,13 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
     packet.setup.mode !== host.pageCoopMode ||
     !!packet.setup.versus !== (host.started && host.coopRoomSetup ? !!host.coopRoomSetup.versus : host.pageVersus)
   ) {
-    // A public battle's debrief stays up a while before every page moves on.
+    // The vote's result is up for a moment before every page moves on.
     if (packet.setup.public && host.started) {
       if (battleMoveTimer === undefined) {
         const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
-        if (status) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} in ${battleDebriefMs / 1000} seconds`;
-        battleMoveTimer = setTimeout(() => followSquad(host, packet.setup), battleDebriefMs);
+        const shown = showBallotResult(packet.setup.map, coopMapNames[packet.setup.map], battleMoveMs / 1000);
+        if (status && !shown) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} in ${battleMoveMs / 1000} seconds`;
+        battleMoveTimer = setTimeout(() => followSquad(host, packet.setup), battleMoveMs);
       }
       return;
     }
@@ -419,6 +453,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
     return;
   }
   if (!document.getElementById("coop-rematch-status") && (host.started || !showBriefingMuster(host, "rematch"))) return;
+  const names = lobbyNames(host, packet.looks, packet.setup);
   renderMuster(host, {
     phase: "rematch",
     localSeat: seat,
@@ -429,6 +464,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
     setup: packet.setup,
     listed: packet.listed,
     code: squadCode(host.coopRoom!),
+    names,
   });
   const status = host.el("coop-rematch-status");
   const button = host.el("primary") as HTMLButtonElement;
@@ -439,6 +475,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
     coopSeats.filter((id) => packet.seated?.[id] ?? id < 2),
     packet.connected,
     [],
+    (id) => names[id],
   );
   const away = others.find((m) => !m.connected),
     waiting = others.filter((m) => !packet.ready[m.seat]);
@@ -494,6 +531,22 @@ export function showBriefingMuster(host: CoopSessionHost, phase: "muster" | "rem
   return true;
 }
 
+// Each seat's player by rank and name, as the army of his seat writes him.
+const lobbyNames = (host: CoopSessionHost, looks: Looks, setup: CoopSetup) =>
+  rankedNames(looks, (seat) => factionFor(host.map, seatSide(setup, seat)));
+
+// What the room says each player wears (src/personal-kit.ts), when it changes.
+let worn: Looks = [];
+function dressPlayers(looks: Looks = []) {
+  for (let seat = 0; seat < Math.max(looks.length, worn.length); seat++) {
+    const look = looks[seat],
+      was = worn[seat];
+    if (look?.rank === was?.rank && look?.worn === was?.worn && look?.ribbons === was?.ribbons) continue;
+    issueKit(seat, look ? { rank: look.rank, worn: wornOf(look), ribbons: ribbonsOf(look) } : undefined);
+  }
+  worn = looks;
+}
+
 // A kit's name in this army.
 export function musterKitName(host: CoopSessionHost, kit: Loadout | null | undefined) {
   if (!kit) return null;
@@ -512,6 +565,13 @@ export function renderMuster(host: CoopSessionHost, v: MusterView) {
   const seats = document.getElementById("muster-seats");
   if (!seats) return;
   seats.innerHTML = musterSeatsHTML(v, (seat) => factions[factionFor(host.map, seatSide(v.setup, seat))].name);
+  const online = document.getElementById("coop-online") as HTMLButtonElement | null;
+  if (online)
+    online.onclick = () => {
+      online.disabled = !!coopState.client?.goOnline();
+      // Still here after a while: no battle was found, and the leader can ask again.
+      setTimeout(() => (online.disabled = false), 6_000);
+    };
   host.el("muster-code").innerHTML = musterCodeHTML(v.code);
   const leads = musterLeader(v) === v.localSeat;
   const listed = host.el("muster-listed") as HTMLInputElement;
@@ -523,6 +583,27 @@ export function renderMuster(host: CoopSessionHost, v: MusterView) {
   host.nextPicking = false;
   host.el("muster-match").innerHTML = musterMatchHTML(v, host.musterMaps(), leads);
   if (leads) bindMatch(host);
+}
+
+// The squad goes into a public battle together: this page gives up its seat
+// here and joins there beside the others (src/coop/party.ts).
+function followOnline(host: CoopSessionHost, { room, map, party }: Extract<RoomMessage, { type: "online" }>) {
+  if (coopState.movingSquad) return;
+  coopState.movingSquad = true;
+  coopState.client?.leave();
+  const next = new URLSearchParams(host.params);
+  for (const key of ["mode", "versus", "difficulty", "squadNext"]) next.delete(key);
+  for (const [key, value] of Object.entries({
+    coop: room,
+    map,
+    side: "blue",
+    join: "1",
+    party: party.id,
+    size: `${party.size}`,
+    squad: host.coopRoom!,
+  }))
+    next.set(key, value);
+  host.leaveFor(next, "Joining the battle at");
 }
 
 // The leader's match choices: the squad moves when they press the button.

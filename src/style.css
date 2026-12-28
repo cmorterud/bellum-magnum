@@ -1844,6 +1844,24 @@ b.behind, span.behind { color: #e0907e; }
 .muster-share [role=status] {font-size:12px;color:#aabbb5;}
 .muster-listed {display:flex;align-items:center;gap:6px;flex-basis:100%;font-size:13px;color:#cfdcd6;}
 .muster-listed:has(input:disabled) {color:#7e918a;}
+.muster-ballot:not([hidden]) {margin-top:12px;}
+.ballot-choices {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;}
+.muster .ballot-choice {display:flex;flex-direction:column;gap:3px;width:auto;margin:0;padding:0 0 8px;overflow:hidden;background:#1a2725;border:2px solid #3f524b;border-radius:4px;color:#cfdcd6;text-align:left;letter-spacing:0;text-transform:none;}
+.muster .ballot-choice > :not(.ballot-picture) {padding:0 9px;}
+.ballot-picture {aspect-ratio:16/8;background:#0d1413 var(--preview) center/cover no-repeat;}
+.ballot-choice b {margin-top:5px;font-size:14px;color:#ecd6a2;}
+.muster .ballot-choice small {font-size:11px;color:#9fb0a9;}
+.ballot-votes {font-size:12px;font-weight:700;}
+.muster .ballot-choice:not(:disabled):hover, .muster .ballot-choice:focus-visible {border-color:#c8ba8a;}
+.muster .ballot-choice[aria-pressed=true] {border-color:#87bade;background:#20343a;}
+.muster .ballot-choice.won {border-color:#ecd6a2;background:#3a3321;opacity:1;}
+.muster .ballot-choice:disabled:not(.won) {opacity:.45;}
+.muster-online {display:flex;align-items:center;gap:12px;margin-top:14px;}
+.muster-online button {flex:none;margin:0;}
+.muster-online small {font-size:12px;color:#9fb0a9;}
+.ballot-status {margin:8px 0 0;font-size:13px;color:#cfdcd6;}
+/* A public battle has no squad to list or match to set: only the vote. */
+.muster.battle .muster-body, .muster.battle .muster-share, .muster.battle .muster-code, .muster.battle .muster-listed {display:none;}
 .muster-body {display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,2fr);gap:16px;margin-top:12px;}
 @media(max-width:760px) {.muster-body {grid-template-columns:1fr;}}
 .muster .squad-roster {width:auto;margin:0;padding:0;background:none;border:0;}

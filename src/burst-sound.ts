@@ -20,6 +20,7 @@ export function burstSounds(e: Extract<Event, { type: "mission" }>, p: V3): Soun
     case "bomb":
       return cue("artillery", 900, 0.75);
     case "wagon":
+    case "petrol":
       return cue("artillery", 1400, 1);
     case "crash":
       return cue("artillery", 900, d < 12 ? 1 : 0.6);

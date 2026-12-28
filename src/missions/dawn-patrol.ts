@@ -8,27 +8,30 @@
 import { angleDelta } from "../awareness";
 import { idle, type Command } from "../command";
 import type { V3 } from "../engine/vec";
-import { aerodrome, airGuns, balloonSites, landHeight, onAerodrome, railhead } from "../flight/land";
+import { aerodrome, airGuns, balloonSites, landHeight, foeField, onAerodrome, railhead } from "../flight/land";
 import { heading, toward } from "../flight/model";
 import { ringMuzzle } from "../flight/ring-gun";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { weaponProfile } from "../weapons";
 import { onDifficulty } from "./crew";
+import { aceCount, isAce } from "./dawn/ace";
+import { lineUp, runField } from "./dawn/airfield";
 import { crewBySelf } from "./dawn/by-self";
 import { runFire } from "./dawn/fire";
 import { callScouts, flyFoes, groundFire } from "./dawn/foes";
 import { flyCrew, regroup, wear } from "./dawn/crews";
-import { apart, burst, crewShot, keepPicture, news } from "./dawn/planes";
+import { apart, burst, crewShot, keepPicture, news, setPlane } from "./dawn/planes";
 import { balloonsUp, crewOf, flyingCrews, foes, goal, ours, seenFrom } from "./dawn/state";
 import { callCircus, runMelee, scatterCircus } from "./dawn/melee";
-import { homecoming, patrolRules as R, plan, rails } from "./dawn/rules";
+import { homecoming, patrolRules as R, plan, rails, slots } from "./dawn/rules";
 import { blocked, changeSeats, seats } from "./dawn/seats";
 import { drift, flySquadron, musterSquadron, signals } from "./dawn/squadron";
 import { bombs, drop, rounds } from "./dawn/targets";
 import { makeUpTrain, runTrain } from "./dawn/train";
-import { finish, open } from "./flow";
-import type { AirState, FlightCrew, MissionGoal, MissionScript, MissionState } from "./types";
+import { finish, open, reached } from "./flow";
+import { lot, pick } from "./variety";
+import type { AirState, FlightCrew, MissionGoal, MissionScript, MissionState, MissionStep } from "./types";
 
 // ---- Chapter by chapter --------------------------------------------------------
 
@@ -59,14 +62,21 @@ function toBalloons(g: Game, m: MissionState) {
   m.orders = `Shoot down the ${m.air!.balloons.length} enemy balloons`;
   open(g, m, "balloons");
 }
-function toTrain(g: Game, m: MissionState) {
-  goal(m, "train").open = true;
-  const { crews } = m.air!;
-  for (const c of crews) Object.assign(c, { bombs: R.bombs, rounds: Math.max(c.rounds, 400) });
-  m.orders = "Bomb the train before it reaches the tunnel";
-  Object.assign(m.air!, makeUpTrain(g, R.train.cars + (crews.length > 1 ? R.pair.cars : 0)));
+function toRaid(g: Game, m: MissionState) {
+  const a = m.air!,
+    two = a.crews.length > 1;
+  goal(m, a.raid).open = true;
+  for (const c of a.crews) Object.assign(c, { bombs: R.bombs, rounds: Math.max(c.rounds, 400) });
+  if (a.raid === "train") {
+    m.orders = "Bomb the train before it reaches the tunnel";
+    Object.assign(a, makeUpTrain(g, R.train.cars + (two ? R.pair.cars : 0)));
+  } else {
+    m.orders = "Bomb the enemy airfield before their planes take off";
+    Object.assign(a, lineUp(g, R.field.planes + (two ? R.pair.parked : 0)));
+  }
   regroup(g, m, true);
-  open(g, m, "train");
+  open(g, m, a.raid);
+  reached(g, m, "raid");
 }
 function toMelee(g: Game, m: MissionState) {
   goal(m, "dogfight").open = true;
@@ -74,6 +84,7 @@ function toMelee(g: Game, m: MissionState) {
   for (const c of m.air!.crews) c.rounds = R.vickers.rounds;
   regroup(g, m, true);
   open(g, m, "melee");
+  reached(g, m, "melee");
   callCircus(g, m, ours(m));
 }
 function toHome(g: Game, m: MissionState) {
@@ -82,10 +93,82 @@ function toHome(g: Game, m: MissionState) {
   for (const c of m.air!.crews) c.rounds = Math.max(c.rounds, 300);
   regroup(g, m, true);
   open(g, m, "home");
+  reached(g, m, "home");
   // The man who led them has the players to himself.
-  if (foes(m).some((p) => p.kind === "triplane")) news(g, "ace", 1);
-  else callScouts(g, m, ours(m), 1, "triplane");
+  const { ace } = m.air!;
+  if (foes(m).some(isAce)) news(g, "ace", 1);
+  else if (!m.tally.brother && !m.tally.aceFled) callScouts(g, m, ours(m), aceCount(ace), ace);
+  // A pair of them takes a crew each, where there are two.
+  const up = flyingCrews(m);
+  foes(m)
+    .filter(isAce)
+    .forEach((p, i) => (m.tally[`for${p.id}`] = up[i % Math.max(1, up.length)]?.own.id ?? 1));
 }
+// ---- Starting again from a big step (MissionScript.steps) --------------------
+/** Everybody up and together at a place, with the take-off and the balloons behind them. */
+function aloft(g: Game, m: MissionState, at: V3 & { yaw: number }) {
+  const a = m.air!,
+    t = m.tally,
+    balloons = goal(m, "balloons");
+  a.rails = false;
+  Object.assign(t, { leg: rails.way.length, freed: g.tick, dived: 1, scouted: 1, raided: 1 });
+  balloons.open = balloons.done = true;
+  for (const b of a.balloons) b.burnt = g.tick - 900;
+  const n = heading({ yaw: at.yaw, pitch: 0 });
+  for (const p of m.planes!) {
+    const s = slots[p.id];
+    setPlane(
+      p,
+      { x: at.x - n.z * s.right - n.x * s.back, y: at.y + s.up, z: at.z + n.x * s.right - n.z * s.back, yaw: at.yaw, pitch: 0 },
+      g.tick,
+    );
+    Object.assign(p, { vx: (n.x * rails.cruise) / 30, vy: 0, vz: (n.z * rails.cruise) / 30 });
+    if (p.side === "friends") Object.assign(t, { [`up${p.id}`]: 1, [`speed${p.id}`]: rails.cruise });
+  }
+  for (const c of a.crews) Object.assign(c, { ground: false, speed: rails.cruise, throttle: 0.85, aim: { yaw: at.yaw, pitch: 0 } });
+}
+/** The second job done as well: half of them burned on the airfield, or the whole train. */
+function raided(m: MissionState) {
+  const a = m.air!,
+    job = goal(m, a.raid);
+  job.open = job.done = true;
+  m.tally[a.raid] = 1;
+  if (a.raid === "field") m.tally.burned = m.tally.away = a.parked.length / 2;
+  a.train = a.train.map(() => 0);
+  a.line.speed = a.line.speed.map(() => 0);
+  a.parked = a.parked.map((_, i) => (i % 2 ? 0 : -1));
+}
+const steps: MissionStep[] = [
+  {
+    id: "raid",
+    label: "the second job",
+    set(g, m) {
+      aloft(g, m, { x: 620, y: 320, z: 0, yaw: Math.PI / 2 });
+      toRaid(g, m);
+    },
+  },
+  {
+    id: "melee",
+    label: "the dogfight",
+    set(g, m) {
+      aloft(g, m, { x: 1050, y: 340, z: 0, yaw: -Math.PI / 2 });
+      raided(m);
+      toMelee(g, m);
+    },
+  },
+  {
+    id: "home",
+    label: "the way home",
+    set(g, m) {
+      aloft(g, m, { x: 380, y: 360, z: 0, yaw: -Math.PI / 2 });
+      raided(m);
+      const fight = goal(m, "dogfight");
+      fight.open = fight.done = true;
+      toHome(g, m);
+    },
+  },
+];
+
 /** What comes next, and who turns up on the way. */
 function chapters(g: Game, m: MissionState) {
   const a = m.air!,
@@ -121,15 +204,16 @@ function chapters(g: Game, m: MissionState) {
     if (!left) {
       goal(m, "balloons").done = true;
       g.emit({ type: "mission", phase: "goal", goal: "balloons", label: "Balloons", actor: a.crews[0].pilot });
-      toTrain(g, m);
+      toRaid(g, m);
     }
   }
-  if (m.stage === "train" && runTrain(g, m)) {
-    // Both of them away: the war goes on, and so does the flight, without it.
-    if (t.train) {
-      goal(m, "train").done = true;
-      g.emit({ type: "mission", phase: "goal", goal: "train", label: "Ammunition train", actor: a.crews[0].gunner });
-    } else goal(m, "train").open = false;
+  if (m.stage === a.raid && (a.raid === "train" ? runTrain(g, m) : runField(g, m))) {
+    const job = goal(m, a.raid);
+    // Both trains away, or most of the planes: the war goes on, and so does the flight, without it.
+    if (t[a.raid]) {
+      job.done = true;
+      g.emit({ type: "mission", phase: "goal", goal: job.id, label: job.label, actor: a.crews[0].gunner });
+    } else job.open = false;
     toMelee(g, m);
   }
   if (m.stage === "melee" && runMelee(g, m)) {
@@ -193,11 +277,13 @@ function pointOut(g: Game, m: MissionState, c: FlightCrew, p: Soldier, look: { y
 
 export const dawnPatrol: MissionScript = {
   plan,
+  steps,
   bySelf: (g, _m, p) => crewBySelf(g, p),
   begin(g, m) {
     m.stage = "takeoff";
     // One of each pair of places has its balloon up today.
-    const up = [0, 2, 4].map((k) => k + Math.floor(g.random() * 2));
+    const up = [0, 2, 4].map((k) => k + Math.floor(lot(m, `balloon${k}`) * 2)),
+      raid = pick(m, "raid", ["train", "field"] as const);
     const place = (id: string, label: string, at: V3, isOpen: boolean): MissionGoal => ({
       id,
       label,
@@ -210,8 +296,13 @@ export const dawnPatrol: MissionScript = {
       done: false,
     });
     m.goals = [
-      { ...place("balloons", "Balloons", { ...balloonSites[up[1]], y: R.balloonUp }, false), said: "ALL OF THEM BURNING · NOW THE TRAIN" },
-      { ...place("train", "Ammunition train", railhead, false), said: "THE TRAIN IS GOING UP · TURN FOR HOME" },
+      {
+        ...place("balloons", "Balloons", { ...balloonSites[up[1]], y: R.balloonUp }, false),
+        said: `ALL OF THEM BURNING · NOW THE ${raid === "train" ? "TRAIN" : "AIRFIELD"}`,
+      },
+      raid === "train"
+        ? { ...place("train", "Ammunition train", railhead, false), said: "THE TRAIN IS GOING UP · TURN FOR HOME" }
+        : { ...place("field", "Airfield", foeField, false), said: "THEIR AIRFIELD IS BURNING · TURN FOR HOME" },
       place("dogfight", "Dogfight", { x: 330, y: 380, z: 0 }, false),
       place("home", "Home", aerodrome, false),
     ];
@@ -222,10 +313,13 @@ export const dawnPatrol: MissionScript = {
       spares: onDifficulty(g, R.spares),
       rails: true,
       balloons: [],
-      sky: Math.floor(g.random() * 3) as 0 | 1 | 2,
-      ...makeUpTrain(g, R.train.cars),
+      sky: pick(m, "sky", [0, 1, 2] as const),
+      raid,
+      ace: pick(m, "ace", ["triplane", "black", "brother"] as const),
+      ...(raid === "train" ? makeUpTrain(g, R.train.cars) : { train: [], line: { at: [], speed: [] } }),
+      ...(raid === "field" ? lineUp(g, R.field.planes) : { parked: [], petrol: 0 }),
       winches: balloonSites.map(() => R.winchHp),
-      guns: airGuns.map((q) => (q.site === undefined ? 40 : 0)),
+      guns: airGuns.map((q) => (q.site === undefined && (!q.field || raid === "field") ? 40 : 0)),
       falling: [],
     };
     sendUp(m, up);

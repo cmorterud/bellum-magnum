@@ -2,7 +2,21 @@
 // and villages, the river, woods, the railway, and down the middle the brown
 // band of the front with its shell holes, wire and zigzag trenches. One picture
 // laid over the land mesh (src/flight/view.ts); heights are src/flight/land.ts.
-import { aerodrome, airGuns, frontAt, landSize, railhead, railway, riverAt, riverWidth, scatter, tunnelAt, villages, woods } from "./land";
+import {
+  aerodrome,
+  airGuns,
+  foeField,
+  frontAt,
+  landSize,
+  railhead,
+  railway,
+  riverAt,
+  riverWidth,
+  scatter,
+  tunnelAt,
+  villages,
+  woods,
+} from "./land";
 
 export const roads: readonly (readonly [number, number])[][] = [
   [
@@ -364,6 +378,31 @@ export function* paintLand(c: CanvasRenderingContext2D, wide: number, high: numb
     blob(q.x, q.z, 7, rgb(150, 132, 98, 0.9), 12, 0.1);
     blob(q.x, q.z, 3.6, "#43382a", 10, 0.1);
   }
+  // The enemy's: smaller, rougher, with bare earth where the rows stand.
+  const F = foeField;
+  c.fillStyle = "#7c8046";
+  c.beginPath();
+  c.ellipse(F.x, F.z, 178, 150, 0, 0, 7);
+  c.fill();
+  c.strokeStyle = rgb(60, 62, 36, 0.8);
+  c.lineWidth = 3;
+  c.stroke();
+  for (let i = 0; i < 34; i++) {
+    const z = F.z + (r() + r() - 1) * 50,
+      x = F.x - 30 + near(0, 110);
+    line(
+      [
+        [x - 70, z],
+        [x + 70, z + near(0, 9)],
+      ],
+      near(1.4, 0.8),
+      rgb(142, 124, 84, 0.34),
+    );
+  }
+  c.fillStyle = rgb(148, 132, 96, 0.75);
+  c.fillRect(F.x + 34, F.z - 56, 24, 112);
+  c.fillRect(F.x + 58, F.z - 56, 24, 112);
+  c.fillRect(F.x + 58, F.z - 88, 60, 30);
   // Our own aerodrome: one great mown field, worn where they take off and land.
   const A = aerodrome;
   c.fillStyle = "#828a4c";

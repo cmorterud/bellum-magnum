@@ -7,6 +7,7 @@ import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
 import type { FlightCrew, MissionState, Plane } from "../types";
 import { flat, news, setPlane } from "./planes";
+import { isAce } from "./ace";
 import { callScouts } from "./foes";
 import { flyingCrews, foes, mates } from "./state";
 import { homecoming, patrolRules as R } from "./rules";
@@ -28,7 +29,7 @@ function catches(g: Game, m: MissionState, c: FlightCrew, own: Plane) {
   news(g, "fire", undefined, c);
   // They think she is done for; or, with somebody there to stop them, they come to make sure of her.
   for (const p of foes(m)) {
-    if (watched && p.kind === "triplane") {
+    if (watched && isAce(p)) {
       m.tally[`for${p.id}`] = c.id;
       continue;
     }

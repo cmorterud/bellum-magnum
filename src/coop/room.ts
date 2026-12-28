@@ -38,6 +38,7 @@ import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
 import { SoldierRelay, type RelayView } from "./soldier-relay";
+import type { PlayerLook } from "../player-look";
 import { pointOut, spotShowing, type SpotMark } from "../spotting";
 import { warmTankRoutes, type Tank } from "../tanks";
 import { roundHonours, RoundLedger, type RoundHonours } from "../round-honours";
@@ -150,6 +151,8 @@ export class CoopRoom {
   private readonly salutes: number[];
   private readonly rallies: (RallyPoint | null)[];
   private readonly spots: (SpotMark | null)[];
+  /** How each seat's player looks to the others; null for a bot. */
+  readonly looks: (PlayerLook | null)[];
   private events: Event[] = [];
   // Every destruction change of the round, in order, for a player who joins
   // again (src/destruction.ts replayDestruction). Kept only as sent, each
@@ -188,6 +191,7 @@ export class CoopRoom {
     this.salutes = this.seats.map(() => -saluteCooldownTicks);
     this.rallies = this.seats.map(() => null);
     this.spots = this.seats.map(() => null);
+    this.looks = this.seats.map(() => null);
     this.game = new Game(
       new WorldCollision(map),
       true,
@@ -233,7 +237,7 @@ export class CoopRoom {
   }
 
   /** Seats a player in their soldier's place: a bot until now, wherever it stands. */
-  join(seat: Seat, kit: Loadout) {
+  join(seat: Seat, kit: Loadout, look?: PlayerLook) {
     const ids = this.game.humanPlayerIds,
       p = this.game.players[seat];
     if (!ids.includes(seat)) {
@@ -244,6 +248,7 @@ export class CoopRoom {
     // A newcomer's inputs count from one again.
     this.inputs[seat] = inputState(this.stepTicks);
     this.rallies[seat] = this.spots[seat] = null;
+    this.looks[seat] = look ?? null;
     this.game.selectLoadout(p, kit);
     // Change kit on the spot unless the soldier is busy with a gun, tank or
     // wound; then the kit comes with the next life.
@@ -253,11 +258,12 @@ export class CoopRoom {
   }
 
   /** A player back from a dropped connection takes his soldier as the bot left him; the kit he had comes with the next life. */
-  takeBack(seat: Seat, kit: Loadout) {
+  takeBack(seat: Seat, kit: Loadout, look?: PlayerLook) {
     const ids = this.game.humanPlayerIds,
       p = this.game.players[seat];
     if (!ids.includes(seat)) ids.push(seat);
     p.name = undefined;
+    this.looks[seat] = look ?? null;
     this.inputs[seat] = inputState(this.stepTicks);
     if ((p.pendingLoadout ?? p.loadout) !== kit) this.game.selectLoadout(p, kit);
     p.command = idle();
@@ -272,7 +278,7 @@ export class CoopRoom {
       this.game.players[seat].name = undefined;
     }
     this.clearInput(seat);
-    this.rallies[seat] = this.spots[seat] = null;
+    this.rallies[seat] = this.spots[seat] = this.looks[seat] = null;
   }
 
   seated(seat: Seat) {
@@ -610,6 +616,7 @@ export class CoopRoom {
         salutes: [...this.salutes],
         rallies: this.rallies.map(visible),
         spots: this.spots.map((mark) => (spotShowing(mark, g.tick) ? mark : null)),
+        looks: [...this.looks],
       },
       (id) => this.pose(id),
     );
@@ -623,7 +630,7 @@ export class CoopRoom {
  */
 export function battleSnapshot(
   g: Game,
-  squad: Pick<Snapshot, "setup" | "salutes" | "rallies" | "spots">,
+  squad: Pick<Snapshot, "setup" | "salutes" | "rallies" | "spots" | "looks">,
   pose = (id: number) => soldierSnapshot(g.players[id], g.tick),
 ): Snapshot {
   const { readyAt, missions, shells, reports, boundary } = g.artillery;
@@ -674,5 +681,6 @@ export function battleSnapshot(
     salutes: squad.salutes,
     rallies: squad.rallies,
     spots: squad.spots,
+    looks: squad.looks,
   };
 }

@@ -1,4 +1,5 @@
 import { factionFor, factions } from "./loadouts";
+import { rankOf } from "./ranked-name";
 import { soldierName } from "./soldier-names";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
@@ -13,12 +14,13 @@ export function personalPoints(game: Pick<Game, "scoring">, p: Pick<Soldier, "ki
 }
 /**
  * A tag before a person's soldier, so players stand out from the bots'
- * generated names: in co-op "Player 2" and so on (src/coop/hud.ts names).
+ * generated names: his own rank (src/player-look.ts), or "Player 2" and so on
+ * until the room has said it.
  */
-export function humanTag(game: Pick<Game, "localPlayerId" | "humanPlayerIds">, p: Pick<Soldier, "id">) {
+export function humanTag(game: Pick<Game, "localPlayerId" | "humanPlayerIds" | "map">, p: Pick<Soldier, "id" | "team" | "faction">) {
   // Your own row already reads YOU (src/soldier-names.ts).
   if (p.id === game.localPlayerId || !game.humanPlayerIds.includes(p.id)) return "";
-  return `<span class="player-tag">Player ${p.id + 1}</span>`;
+  return `<span class="player-tag">${rankOf(game.map, p) ?? `Player ${p.id + 1}`}</span>`;
 }
 export function scoreboardTable(game: Game) {
   const capture = game.scoring !== "eliminations";

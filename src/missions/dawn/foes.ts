@@ -1,13 +1,16 @@
-// The enemy in the air and on the ground in the Dawn Patrol: scouts and the red
-// triplane, each after the players or one of their squadron, Archie and the
+// The enemy in the air and on the ground in the Dawn Patrol: scouts and the man who
+// leads them, each after the players or one of their squadron, Archie and the
 // machine guns.
 import { angleDelta } from "../../awareness";
+import { inCloud } from "../../flight/clouds";
 import { airGuns, airspace, landHeight } from "../../flight/land";
 import { handling, heading, toward } from "../../flight/model";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
 import type { V3 } from "../../engine/vec";
 import type { FlightCrew, MissionState, Plane } from "../types";
+import { aceHp, aceHunts, aceHurt, isAce, type Ace } from "./ace";
+import { takeOff } from "./airfield";
 import { idles } from "./melee";
 import { advance, apart, burst, enemy, falls, flying, hurt, lead, newPlane, news, shoot } from "./planes";
 import { flyingCrews, foes, mates, ours } from "./state";
@@ -19,7 +22,7 @@ export function callScouts(
   m: MissionState,
   own: Plane,
   n: number,
-  kind: "albatros" | "triplane" = "albatros",
+  kind: "albatros" | Ace = "albatros",
   after: (number | undefined)[] = [],
   from: { back: number; up: number; side?: number } = { back: 520, up: 90 },
 ) {
@@ -33,14 +36,14 @@ export function callScouts(
       yaw: 0,
     };
     at.yaw = toward(at, own).yaw;
-    const p = newPlane(id, "theirs", kind, at, onDifficulty(g, kind === "triplane" ? R.aceHp : R.scoutHp), g.tick);
+    const p = newPlane(id, "theirs", kind, at, kind === "albatros" ? onDifficulty(g, R.scoutHp) : aceHp(g, kind), g.tick);
     if (after[i] !== undefined) p.prey = after[i];
     else m.tally[`for${id}`] = own.id;
     m.planes!.push(p);
     m.tally[`speed${id}`] = 45;
     m.tally[`rest${id}`] = g.tick;
   }
-  news(g, kind === "triplane" ? "ace" : "scouts", n);
+  news(g, kind === "albatros" ? "scouts" : "ace", n);
 }
 
 /** How one fighter goes for another: how hard he turns and catches up, how long he stays away between passes, and how he shoots. */
@@ -53,6 +56,8 @@ export interface Hunter {
   actor: number;
   /** He settles behind the other man instead of running past him. */
   sticks?: boolean;
+  /** How far above the other man he waits for his next go. */
+  high?: number;
 }
 // He comes in on the other's tail from above, shoots while his nose is on him,
 // breaks off underneath and climbs away for another go.
@@ -70,7 +75,7 @@ export function hunt(g: Game, m: MissionState, p: Plane, prey: Plane, preySpeed:
     // Far enough off he keeps him company, waiting for his next go, rather than flying out of the fight.
     aim = {
       yaw: d > 260 ? prey.yaw - side * 0.3 : away.yaw + side * Math.min(1, 200 / Math.max(80, d)),
-      pitch: p.y < prey.y + 60 ? 0.3 : 0,
+      pitch: p.y < prey.y + (k.high ?? 60) ? 0.3 : 0,
     };
   } else {
     const n = heading(prey),
@@ -122,6 +127,10 @@ export function flyFoes(g: Game, m: MissionState) {
       falls(g, m, p);
       continue;
     }
+    if (t[`rolls${p.id}`]) {
+      takeOff(m, p, g.tick);
+      continue;
+    }
     if (t[`flees${p.id}`]) {
       flee(g, m, p);
       continue;
@@ -138,9 +147,10 @@ export function flyFoes(g: Game, m: MissionState) {
         wheel(g, m, p);
         continue;
       }
-      const ace = p.kind === "triplane",
-        { own, speed } = quarry(m, p);
-      hunt(g, m, p, own, speed, ace ? { ...skill, damage: skill.damage * R.aceRound, rest: skill.rest * R.aceRest } : skill);
+      const { own, speed } = quarry(m, p);
+      // They have gone into a cloud: he has lost them, and casts about outside it.
+      if (inCloud(m.air!.sky, own)) t[`rest${p.id}`] = Math.max(t[`rest${p.id}`] ?? 0, g.tick + R.loses);
+      hunt(g, m, p, own, speed, isAce(p) ? aceHunts(m, p, skill) : skill);
       continue;
     }
     // His rounds at one of ours are for the eye: how long the man lasts goes by the clock, so that there is time to help him.
@@ -175,7 +185,7 @@ export function flyFoes(g: Game, m: MissionState) {
 function wheel(g: Game, m: MissionState, p: Plane) {
   const s = `speed${p.id}`,
     f = flying(p, m.tally[s] ?? 45, 0.75),
-    high = p.kind === "triplane" ? 470 : 360 + (p.id % 4) * 24;
+    high = isAce(p) ? 470 : 360 + (p.id % 4) * 24;
   advance(p, f, { yaw: p.yaw + 0.42, pitch: Math.max(-0.25, Math.min(0.25, (high - p.y) / 90)) }, p.kind!, g.tick);
   m.tally[s] = f.speed;
 }
@@ -190,12 +200,7 @@ function flee(g: Game, m: MissionState, p: Plane) {
 }
 /** One of the players' rounds has met him: hurt enough, he leaves the man he is after alone. */
 export function shaken(g: Game, m: MissionState, p: Plane) {
-  if (p.kind === "triplane" && !m.tally.aceFled && p.hp! > 0 && p.hp! < onDifficulty(g, R.aceHp) * R.aceBreaks) {
-    m.tally.aceFled = 1;
-    m.tally[`rest${p.id}`] = g.tick + R.aceBack;
-    news(g, "aceHurt");
-    return;
-  }
+  if (isAce(p)) return aceHurt(g, m, p);
   if (p.prey === undefined) return;
   const gone = p.hp! <= 0;
   if (!gone && p.hp! > onDifficulty(g, m.stage === "melee" ? R.meleeHp : R.scoutHp) * R.letsGo) return;
@@ -218,7 +223,7 @@ export function groundFire(g: Game, m: MissionState) {
     if (a.guns[i] <= 0 || (g.tick + i * 23) % 110 > 60 || g.tick % 5) return;
     const from = { x: q.x, y: landHeight(q.x, q.z) + 1.5, z: q.z },
       { c, own } = nearest(up, from);
-    if (apart(from, own) > 330 || c.ground) return;
+    if (apart(from, own) > 330 || c.ground || inCloud(a.sky, own)) return;
     shoot(g, from, toward(from, lead(from, { vx: 0, vy: 0, vz: 0 }, own)), 0.034, undefined, onDifficulty(g, R.gunRound), enemy);
   });
 }
@@ -241,7 +246,9 @@ function archie(g: Game, m: MissionState, c: FlightCrew, own: Plane) {
   // The longer she holds one course the better they have her range.
   c.steady =
     Math.abs(own.turn) < 0.006 && Math.abs(own.nod ?? 0) < 0.006 ? Math.min(1, c.steady + 1 / 300) : Math.max(0, c.steady - 1 / 60);
-  if (own.x <= 60 || c.ground || together || own.y <= 90 || g.tick < c.archieAt) return;
+  // Out of sight they have to find her range all over again.
+  if (inCloud(m.air!.sky, own)) c.steady = 0;
+  if (own.x <= 60 || inCloud(m.air!.sky, own) || c.ground || together || own.y <= 90 || g.tick < c.archieAt) return;
   c.archieAt = g.tick + Math.round(onDifficulty(g, R.archie) * (0.5 + g.random()));
   const wide = 58 - 40 * c.steady,
     at = {

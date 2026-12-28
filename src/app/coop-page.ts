@@ -38,7 +38,7 @@ import { supportsTanks } from "../tanks";
 import { supportsRain } from "../weather";
 import { publicAsset } from "../public-assets";
 import { el, columns } from "./page-shell";
-import { coopMode, drawingOff, perfAlwaysOn, battleMode, params, netProfileAuto, coopRoom, squadOpenKey } from "./params";
+import { coopMode, drawingOff, perfAlwaysOn, battleMode, params, netProfileAuto, coopRoom, squadOpenKey, homeSquad, party } from "./params";
 import { map, pageCoopMode, headquarters, coopMapFor } from "./page-map";
 import { activeQuality } from "./graphics-choice";
 import { renderer, started, game, setPaused, onlineHonours } from "./battle-state";
@@ -139,7 +139,7 @@ export function showCoopDebrief() {
     told?.subtitle ?? (game.hold ? holdSummary(game) : game.orders ? ordersSummary(game) : score),
     "Ready to play again",
     () => {},
-    musterHTML("coop-rematch-status") +
+    musterHTML("coop-rematch-status", battleMode) +
       (told?.html ?? holdRunReport()) +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
       keepSection() +
@@ -165,18 +165,26 @@ export function inviteLink(setup: CoopSetup | undefined) {
   // A squad's invite opens the co-op page, which says who is asking and lets
   // the friend pick a kit; other rooms are joined on the spot.
   if (!isSquadRoom(coopRoom!)) invite.searchParams.set("join", "1");
+  // A friend asked along sits with the squad this player came with.
+  if (party) {
+    invite.searchParams.set("party", party.id);
+    invite.searchParams.set("size", String(party.size));
+  }
   return invite.href;
+}
+/** Out of the room: a squad's player in a public battle goes back to the squad's lobby, anyone else to the home page. */
+export function leaveRoom() {
+  coopState.client?.leave();
+  if (!homeSquad) return location.assign(headquarters());
+  leaveFor(new URLSearchParams({ coop: homeSquad, map: map.id, side: "blue", join: "1" }), "Back to your squad at");
 }
 export function bindMuster() {
   const leave = document.createElement("button");
   leave.className = "secondary";
   leave.id = "leave-room";
-  leave.textContent = "Leave squad";
+  leave.textContent = homeSquad ? "Back to your squad" : battleMode ? "Leave battle" : "Leave squad";
   el("coop-muster").append(leave);
-  leave.onclick = () => {
-    coopState.client?.leave();
-    location.assign(headquarters());
-  };
+  leave.onclick = leaveRoom;
   const copy = el("muster-invite") as HTMLButtonElement,
     field = el("muster-invite-url") as HTMLInputElement,
     said = el("muster-invite-status");

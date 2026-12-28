@@ -6,6 +6,8 @@ import type { HudColumns } from "../hud-layout";
 import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-markers";
 import type { FlightCrew, MissionState, Plane } from "../missions/types";
 import { apart, lead } from "../missions/dawn/planes";
+import { isAce, type Ace } from "../missions/dawn/ace";
+import { fieldMark } from "../missions/dawn/airfield";
 import { balloonsUp, carAt, crewOf, flyingCrews, foes, mates, seenFrom, trainMark } from "../missions/dawn/state";
 import { patrolRules, rails } from "../missions/dawn/rules";
 import { patrolSeconds } from "../missions/dawn/squadron";
@@ -14,7 +16,8 @@ import { rough } from "../missions/dawn/fire";
 import { bombFall } from "../missions/dawn/targets";
 import type { V3 } from "../engine/vec";
 import { angleDelta } from "../awareness";
-import { aerodrome, airspace, balloonSites, landHeight, tunnelAt } from "./land";
+import { inCloud, nearestCloud } from "./clouds";
+import { aerodrome, airspace, balloonSites, foeField, parkedAt, petrol, landHeight, tunnelAt } from "./land";
 import { handling, heading, toward } from "./model";
 import { poseAt } from "./pose";
 import { fireName, lookName } from "../input-names";
@@ -109,12 +112,18 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
   }
   if (flies && air.rails && !foes(m).length) return { text: "" };
   if (flies && air.rails) return { text: `${k.left} ${k.right} · MOVE OVER, SO YOUR GUNNER CAN SHOOT` };
+  const hid = foes(m).length && inCloud(air.sky, own) ? { text: "IN THE CLOUD · THEY CAN'T SEE YOU" } : undefined;
   if (flies) {
     if (!a.ground && a.speed < handling.brisfit.stall * 1.15)
       return { text: a.engine === "dead" ? "TOO SLOW · LOOK DOWN" : `TOO SLOW · LOOK DOWN, HOLD ${k.forward}`, urgent: true };
+    if (hid) return hid;
     if (Math.abs(own.x) > airspace.x - 40 || Math.abs(own.z) > airspace.z - 40) return { text: "TOO FAR OUT · TURNING BACK" };
     if (other && !a.engine && inTrouble(other.c) && foes(m).some((q) => !m.tally[`flees${q.id}`] && apart(q, other.own) < 700))
       return { text: "YOUR FRIENDS ARE IN TROUBLE · KEEP THE ENEMY OFF THEM", urgent: true };
+    if (!a.engine && a.hp < 45 && foes(m).some((q) => m.tally[`for${q.id}`] === own.id && apart(q, own) < 400)) {
+      const c = nearestCloud(air.sky, own);
+      if (apart(c, own) < 750) return { text: `BADLY HIT · HIDE IN A CLOUD ${cloudWay(own, c)}`, urgent: true };
+    }
     if (m.stage === "home") {
       const d = Math.hypot(own.x - aerodrome.x, own.z - aerodrome.z);
       if (a.ground) return { text: `HOLD ${k.backward} · STOP` };
@@ -133,7 +142,16 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
       text: a.bombs > 0 ? `${k.grenade} · BOMB WHEN THE MARK IS ON THE TRAIN · ${a.bombs} LEFT` : "NO BOMBS LEFT · SHOOT IT",
     };
   }
+  const stands = m.stage === "field" ? fieldMark(air, own) : undefined;
+  if (stands && flat(own, stands) < 900)
+    return {
+      text:
+        a.bombs > 0
+          ? `${k.grenade} · BOMB WHEN THE MARK IS ON A PARKED PLANE · ${a.bombs} LEFT`
+          : "NO BOMBS LEFT · SHOOT THEM ON THE GRASS",
+    };
   if (!flies) {
+    if (hid) return hid;
     const chased = hunted(m);
     if (chased && apart(chased, own) < 420) return { text: "ENEMY BEHIND OUR PLANE · HELP HIM", urgent: true };
     if (foes(m).some((q) => Math.hypot(q.x - own.x, q.y - own.y, q.z - own.z) < 260)) return { text: "ENEMY PLANE · AIM AT THE RING" };
@@ -141,6 +159,10 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
   }
   return { text: "" };
 }
+const cloudWay = (own: Plane, c: V3) => {
+  const off = angleDelta(own.yaw, toward(own, c).yaw);
+  return Math.abs(off) < 0.5 ? "AHEAD" : off < 0 ? "ON YOUR LEFT" : "ON YOUR RIGHT";
+};
 /** The enemy who is on the tail of one of ours. */
 const hunted = (m: MissionState) => foes(m).find((q) => q.onTail !== undefined);
 /** The keys that matter in this seat; there are fewer while the pilot keeps his place in the squadron. */
@@ -183,6 +205,12 @@ interface Pin {
   /** Shorter words for the edge of the screen, where marks crowd. */
   edge?: string;
 }
+const aceName: Record<Ace, string> = { triplane: "RED TRIPLANE", black: "BLACK PLANE", brother: "BLUE TRIPLANE" };
+/** Nobody sees far into a cloud, or out of one. */
+const hiding = (m: MissionState, at: V3, id: number) => {
+  const own = seenFrom(m, id)?.own;
+  return !!own && apart(at, own) > 130 && (inCloud(m.air!.sky, at) || inCloud(m.air!.sky, own));
+};
 /** What is worth a mark in the sky or on the ground now. */
 export function flightPins(m: MissionState, tick: number, id: number, others = "YOUR FRIENDS"): Pin[] {
   const a = m.air!,
@@ -210,12 +238,25 @@ export function flightPins(m: MissionState, tick: number, id: number, others = "
       pins.push({ at: { x: car.x, y: car.y + 2, z: car.z }, kind: "wagon", label: "" });
     });
   }
+  if (m.stage === "field") {
+    const up = a.parked.flatMap((hp, i) => (hp > 0 ? [parkedAt(i)] : []));
+    if (up.length)
+      pins.push({
+        at: { x: foeField.x + 60, y: foeField.y + 16, z: foeField.z },
+        kind: "job",
+        label: `AIRFIELD · ${up.length} ON THE GROUND`,
+        edge: "AIRFIELD",
+      });
+    for (const q of up) pins.push({ at: { x: q.x, y: q.y + 1, z: q.z }, kind: "wagon", label: "" });
+    if (a.petrol > 0) pins.push({ at: { x: petrol.x, y: petrol.y + 4, z: petrol.z }, kind: "winch", label: "PETROL" });
+  }
   if (m.stage === "home") pins.push({ at: { x: aerodrome.x, y: aerodrome.y + 12, z: aerodrome.z }, kind: "own", label: "LAND HERE" });
   // In a crowd only those who matter have a name: on a friend's tail, marked, or after the players themselves.
   for (const p of foes(m)) {
     const q = poseAt(p, tick),
       marked = crew?.mark?.id === p.id;
-    if (m.tally[`flees${p.id}`]) continue;
+    // Who has had enough is nobody's mark any more, but for a leader who can still be caught; nor is one in a cloud.
+    if ((m.tally[`flees${p.id}`] && !isAce(p)) || hiding(m, q, id)) continue;
     if (m.stage === "melee" && !marked && p.onTail === undefined && m.tally[`for${p.id}`] !== mine) {
       pins.push({ at: { x: q.x, y: q.y + 3, z: q.z }, kind: "enemy far", label: "" });
       continue;
@@ -223,7 +264,7 @@ export function flightPins(m: MissionState, tick: number, id: number, others = "
     pins.push({
       at: { x: q.x, y: q.y + 3, z: q.z },
       kind: marked ? "enemy marked" : p.onTail !== undefined ? "enemy hunting" : "enemy",
-      label: marked ? "SHOOT THIS ONE" : p.kind === "triplane" ? "RED TRIPLANE" : p.onTail !== undefined ? "STOP HIM" : "ENEMY",
+      label: marked ? "SHOOT THIS ONE" : isAce(p) ? aceName[p.kind as Ace] : p.onTail !== undefined ? "STOP HIM" : "ENEMY",
     });
   }
   // The players' other machine, by its people's names.
@@ -247,7 +288,7 @@ export function flightPins(m: MissionState, tick: number, id: number, others = "
 }
 const inset: Inset = { top: 200, right: 60, bottom: 150, left: 60 };
 // The big dogfight with two crews in it: eighteen of them, four of the squadron, and what else is marked.
-const poolSize = 32;
+const poolSize = 36;
 
 export class FlightHud {
   readonly root = document.createElement("div");
@@ -348,11 +389,21 @@ export class FlightHud {
       this.put(e, at);
     });
     const down =
-      pose.y - landHeight(pose.x, pose.z) < 420 && a.bombs > 0 && !a.ground && !gone && (m.stage === "train" || !flies)
+      pose.y - landHeight(pose.x, pose.z) < 420 &&
+      a.bombs > 0 &&
+      !a.ground &&
+      !gone &&
+      (m.stage === "train" || m.stage === "field" || !flies)
         ? bombFall({ ...own, ...pose }, m.stage === "train" ? air : undefined)
         : undefined;
     this.put(this.mark, down && on(down));
-    this.mark.classList.toggle("on", !!down && m.stage === "train" && air.train.some((hp, i) => hp > 0 && flat(carAt(air, i), down) < 9));
+    const hits =
+      !!down &&
+      (m.stage === "train"
+        ? air.train.some((hp, i) => hp > 0 && flat(carAt(air, i), down) < 9)
+        : m.stage === "field" &&
+          (air.parked.some((hp, i) => hp > 0 && flat(parkedAt(i), down) < 9) || (air.petrol > 0 && flat(petrol, down) < 12)));
+    this.mark.classList.toggle("on", hits);
     const pins = flightPins(m, tick, id, o.others);
     this.pins.forEach((p, i) => {
       const q = pins[i];
