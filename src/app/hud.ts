@@ -368,7 +368,7 @@ export function hud(host: HudHost, now: number) {
   let score = [String(figures.ours), String(figures.theirs), host.training ? "TRAINING" : figures.clock];
   host.root.classList.toggle("on-mission", !!host.game.mission);
   staged.sectors = host.game.mission
-    ? missionStrip(host.game)
+    ? missionStrip(host.game, host.settings)
     : host.game.ctf
       ? ctfStrip(host.game)
       : host.game.offensive || host.game.orders

@@ -1,7 +1,7 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { controlHints } from "./control-hints";
-import { freshControls, keyLabel, loadControls, saveControls } from "./controls";
-import { deadZone, eased, holdMs, pad, readPad } from "./engine/gamepad";
+import { freshControls, keyLabel, loadControls, ownKeys, saveControls } from "./controls";
+import { deadZone, eased, holdMs, knownPad, pad, type PadSource, readPad } from "./engine/gamepad";
 import { nearestBox } from "./engine/ui/pad-focus";
 import { inputNames } from "./input-names";
 import {
@@ -13,6 +13,7 @@ import {
   padButtonNames,
   padFamily,
   padLabel,
+  shownPadNames,
   PadPresses,
 } from "./pad-controls";
 
@@ -38,6 +39,68 @@ it("reads a trigger by how far it is pulled, and a controller with fewer parts",
   expect(frame.buttons[pad.rt]).toBe(true);
   expect(frame.left.y).toBeCloseTo(-1);
   expect(frame.right).toEqual({ x: 0, y: 0 });
+});
+describe("a PlayStation controller", () => {
+  const chrome = "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
+  const made = (id: string, mapping: string, count: number, axes: number[], ...held: number[]): PadSource => ({
+    id,
+    mapping,
+    axes,
+    buttons: Array.from({ length: count }, (_, i) => ({ pressed: held.includes(i), value: held.includes(i) ? 1 : 0 })),
+  });
+  const pressed = (source: PadSource) => readPad(source, 0.14).buttons.flatMap((on, i) => (on ? [i] : []));
+  it("opens the map with the touchpad as well as Create", () => {
+    expect(pressed(made(chrome, "standard", 18, [0, 0, 0, 0], 17))).toEqual([pad.back]);
+    // Button 17 is something else on other makes.
+    expect(
+      pressed(made("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", "standard", 18, [0, 0, 0, 0], 17)),
+    ).toEqual([]);
+  });
+  // Firefox before 153: square first, triggers' travel at -1 between the right stick's two axes, the D-pad after its own buttons.
+  it("is put in order where the browser passes it on as it comes", () => {
+    const raw = (axes: number[], ...held: number[]) => made("054c-0ce6-DualSense Wireless Controller", "", 19, axes, ...held);
+    const rest = [0, 0, 0, -1, -1, 0];
+    expect(knownPad(raw(rest))).toBe(true);
+    expect(pressed(raw(rest))).toEqual([]);
+    expect([0, 1, 2, 3, 6, 7, 8, 9, 13].map((b) => pressed(raw(rest, b))[0])).toEqual([
+      pad.x,
+      pad.a,
+      pad.b,
+      pad.y,
+      pad.lt,
+      pad.rt,
+      pad.back,
+      pad.start,
+      pad.back,
+    ]);
+    expect([15, 16, 17, 18].map((b) => pressed(raw(rest, b))[0])).toEqual([pad.up, pad.down, pad.left, pad.right]);
+    const still = readPad(raw(rest), 0.14);
+    expect([still.left, still.right]).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+    ]);
+    expect(readPad(raw([0, 0, 0, -1, -1, 1]), 0.14).right).toEqual({ x: 0, y: 1 });
+    // The PS button and the microphone are nobody's.
+    expect(pressed(raw(rest, 12, 14))).toEqual([]);
+  });
+  it("reads a D-pad sent as one axis", () => {
+    const hat = (v: number) => pressed(made("Wireless Controller (Vendor: 054c Product: 0df2)", "", 15, [0, 0, 0, -1, -1, 0, 0, 0, 0, v]));
+    expect(hat(0)).toEqual([]);
+    expect(hat(9 / 7)).toEqual([]);
+    expect(hat(-1)).toEqual([pad.up]);
+    expect(hat(-1 + 2 / 7)).toEqual([pad.up, pad.right]);
+    expect(hat(-1 + 8 / 7)).toEqual([pad.down]);
+    expect(hat(1)).toEqual([pad.up, pad.left]);
+  });
+  it("can be given its names when Steam passes it off as an Xbox one", () => {
+    const settings = freshPad(),
+      steam = "Xbox 360 Controller (XInput STANDARD GAMEPAD)";
+    expect(shownPadNames(settings, steam)[pad.a]).toBe("A");
+    expect(shownPadNames(settings, chrome)[pad.a]).toBe("✕");
+    settings.names = "playstation";
+    expect(shownPadNames(loadPad(settings), steam)[pad.a]).toBe("✕");
+    expect(loadPad({ names: "sega" }).names).toBe("auto");
+  });
 });
 it("puts every action on one button, and swaps when one moves", () => {
   const settings = freshPad();
@@ -139,9 +202,13 @@ it("names the buttons as the controller does, only while it is in use", () => {
     pause: "MENU",
     call: "Y",
     ownGun: "X",
+    again: "HOLD Y",
   };
   try {
     expect(keyLabel(settings.bindings.interact)).toBe("HOLD X");
+    expect(ownKeys("Press E to circle, W for a low pass. 3 or 4 players. Take flag E", settings)).toBe(
+      "Press HOLD X to circle, LS ▲ for a low pass. 3 or 4 players. Take flag E",
+    );
     expect(text().slice(0, 4)).toEqual(["LS DRIVE", "RT MACHINE GUNS", "LT MAIN GUN", "HOLD X GET OUT"]);
   } finally {
     inputNames.pad = undefined;

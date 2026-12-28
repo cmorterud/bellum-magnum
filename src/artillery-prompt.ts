@@ -3,6 +3,7 @@ import { artilleryRules, type FireMission } from "./artillery";
 import { artillerySector } from "./artillery-sectors";
 import { gasAgent } from "./gas";
 import { dist } from "./engine/vec";
+import { clickName } from "./input-names";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 
@@ -121,7 +122,7 @@ export function readyBanner(glassesKey: string): ArtilleryBanner {
   return {
     tone: "ready",
     title: "ARTILLERY READY",
-    detail: `PRESS ${glassesKey}, AIM, CLICK`,
+    detail: `PRESS ${glassesKey}, AIM, ${clickName()}`,
   };
 }
 

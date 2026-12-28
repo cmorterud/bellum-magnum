@@ -26,6 +26,8 @@ export interface PadSettings {
   /** The view turns slower while an enemy in plain sight is near the crosshair. */
   steadyAim: boolean;
   vibration: boolean;
+  /** Whose names the prompts use. Steam and other helpers pass every controller off as an Xbox one. */
+  names: "auto" | PadFamily;
 }
 export const padLookRange = { min: 0.25, max: 3, step: 0.05 } as const;
 export const padDeadRange = { min: 0.02, max: 0.4, step: 0.02 } as const;
@@ -57,6 +59,7 @@ export const freshPad = (): PadSettings => ({
   swapSticks: false,
   steadyAim: true,
   vibration: true,
+  names: "auto",
 });
 const everyAction = freshPadButtons().flatMap((s) => [s.press, s.hold].filter((a) => a !== null));
 
@@ -99,6 +102,7 @@ export function loadPad(saved: unknown): PadSettings {
     const v = from[key];
     if (typeof v === "boolean") settings[key] = v;
   }
+  if (padFamilies.some((f) => f === from.names)) settings.names = from.names as PadFamily;
   if (Array.isArray(from.buttons) && from.buttons.length === padButtonCount) {
     const buttons = from.buttons.map((s: Partial<PadSlot> | null) => ({ press: s?.press ?? null, hold: s?.hold ?? null }));
     const used = buttons.flatMap((s) => [s.press, s.hold].filter((a) => a !== null));
@@ -137,7 +141,8 @@ export const padActionLabels: Record<PadAction, string> = {
   glasses: "Call artillery",
 };
 
-export type PadFamily = "xbox" | "playstation" | "nintendo";
+export const padFamilies = ["playstation", "xbox", "nintendo"] as const;
+export type PadFamily = (typeof padFamilies)[number];
 /** Whose names are on the buttons, from what the browser calls the controller. */
 export function padFamily(id: string): PadFamily {
   if (/054c|playstation|dualshock|dualsense|wireless controller/i.test(id) && !/xbox|045e/i.test(id)) return "playstation";
@@ -151,6 +156,9 @@ const buttonNames: Record<PadFamily, readonly string[]> = {
   // The browser numbers buttons by place, so the bottom one is B here.
   nintendo: ["B", "A", "Y", "X", "L", "R", "ZL", "ZR", "−", "+", "LS", "RS", ...dpad],
 };
+/** The names to show: the player's choice, or the controller's own. */
+export const shownPadNames = (settings: Pick<PadSettings, "names">, id: string) =>
+  buttonNames[settings.names === "auto" ? padFamily(id) : settings.names];
 export const padButtonNames = (family: PadFamily) => buttonNames[family];
 /** The button that does `action`, as a prompt says it: "RT", or "HOLD X". */
 export function padLabel(buttons: readonly PadSlot[], action: PadAction, names: readonly string[]): string {
@@ -161,11 +169,12 @@ export function padLabel(buttons: readonly PadSlot[], action: PadAction, names: 
   return "?";
 }
 
-/** What a moment of the battle does with a button instead of its own action: at once, or after holding it. */
+/** What a moment of the battle does with a button instead of its own action: at once, or after holding it (`tap`: when let go sooner). */
 export type PadClaim = (() => void) | HeldClaim;
 interface HeldClaim {
   after: number;
   run: () => void;
+  tap?: () => void;
 }
 interface Down {
   since: number;
@@ -220,6 +229,7 @@ export class PadPresses {
       } else if (!buttons[i] && was) {
         this.down[i] = undefined;
         if (was.sent) this.emit(was.sent, false);
+        else if (was.claim && !was.spent) was.claim.tap?.();
         else if (!was.spent && !was.claim && press) {
           this.emit(press, true);
           this.emit(press, false);

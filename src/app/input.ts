@@ -49,6 +49,8 @@ import {
   setMouseCaptureNeeded,
   setMouseCapturePending,
   audio,
+  setCallout,
+  setCalloutUntil,
 } from "./battle-state";
 import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
 import { ownName, veterans } from "./soldier";
@@ -153,6 +155,8 @@ function pointItOut() {
   buttons.pendingSpot = true;
   buttons.pendingPoint = tacticalMap.open ? tacticalMap.pointed() : undefined;
 }
+// Sound held back since a start by controller comes on with the first real key or click.
+for (const type of ["keydown", "mousedown"]) window.addEventListener(type, (e) => e.isTrusted && audio?.wake(), true);
 window.addEventListener("keydown", (e) => {
   if (controlsPanel.key(e)) return;
   if (
@@ -538,7 +542,20 @@ setPadPlay(
       const p = game.localPlayer,
         crew = crewOf(game.mission, p.id);
       if (crew) return crew.pilot === p.id ? "sidearm" : "primary";
-      return p.equippedSlot === "sidearm" ? "primary" : "sidearm";
+      return p.equippedSlot === "sidearm" || p.slung ? "primary" : "sidearm";
+    },
+    get again() {
+      const p = game.localPlayer,
+        m = game.mission;
+      if (!m || p.hp <= 0 || p.aloft || (p.equippedSlot === "sidearm" && !p.burdened)) return false;
+      return (!!m.eye && m.partner !== undefined) || (!!p.club && !p.slung);
+    },
+    get silent() {
+      return !!audio?.heldBack;
+    },
+    sayPressKey() {
+      setCallout("NO SOUND YET · PRESS ANY KEY OR CLICK ONCE");
+      setCalloutUntil(performance.now() + 400);
     },
     turn(across, up) {
       // The map works in pixels of mouse travel, 0.002 of a turn each.

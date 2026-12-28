@@ -32,7 +32,7 @@ Free, no install, no sign-in.</p>
 - **Bots that fight as squads.** They move in bounds under covering fire, clear houses room by room, throw grenades, mask up against gas and go over the top when the whistle blows.
 - **Everything breaks.** Shells crater the ground, cut the wire, fell trees and bring buildings down, and the bots reroute around the damage.
 - **The whole arsenal of 1916 and 1917.** Bolt-action rifles, scoped rifles, machine guns you emplace yourself, trench mortars, flamethrowers, artillery, smoke and gas shells you call in through field glasses, and tanks you can command.
-- **Plays well on a desktop browser.** Keyboard and mouse, first or third person, with Auto, Low, Medium or High graphics.
+- **Plays well on a desktop browser.** Keyboard and mouse or a game controller (Xbox, PS4, PS5), first or third person, with Auto, Low, Medium or High graphics.
 
 ## Set pieces
 
@@ -68,7 +68,7 @@ Free, no install, no sign-in.</p>
   </tr>
 </table>
 
-**[Play it in your browser](https://bellummagnum.com/)**. Use a desktop browser with a keyboard and mouse, and click **Deploy now** to start; the [co-op](https://bellummagnum.com/co-op/), [missions](https://bellummagnum.com/missions/) and [PvP](https://bellummagnum.com/pvp/) pages have their own ways in. Phones and tablets without a mouse see a short notice instead, with a link to share to a computer and a **Try anyway** option; add `?desktop` to the URL to skip it.
+**[Play it in your browser](https://bellummagnum.com/)**. Use a desktop browser with a keyboard and mouse or a controller, and click **Deploy now** to start; the [co-op](https://bellummagnum.com/co-op/), [missions](https://bellummagnum.com/missions/) and [PvP](https://bellummagnum.com/pvp/) pages have their own ways in. Phones and tablets without a mouse see a short notice instead, with a link to share to a computer and a **Try anyway** option; add `?desktop` to the URL to skip it.
 
 ## Features
 

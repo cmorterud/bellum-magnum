@@ -1,6 +1,6 @@
 // Keys, settings and the control hints.
 import { deathSequenceEnabled } from "../death-sequence";
-import { calmMotion, saveControls, keyLabel, type ControlAction, moveLabel } from "../controls";
+import { calmMotion, saveControls, keyLabel, type ControlAction, ownKeys } from "../controls";
 import { battleFxSettings } from "../battle-fx";
 import { compactHud, hudLayoutRules } from "../hud-layout";
 import { artStrength, printSettings } from "../print-inks";
@@ -129,26 +129,10 @@ updateControlHints();
 tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
 export function updateBriefControls() {
   showMusic(settings.musicVolume);
-  const menuKeys: Record<string, ControlAction> = {
-    WASD: "forward",
-    Shift: "sprint",
-    T: "view",
-    R: "reload",
-    V: "melee",
-    G: "grenade",
-    C: "crouch",
-    X: "prone",
-    F: "smoke",
-    Space: "mantle",
-    Q: "tactical",
-    Z: "whistle",
-  };
   for (const paragraph of Array.from(el("menu").querySelectorAll(".brief p")).slice(1)) {
     const original = (paragraph as HTMLElement).dataset.original ?? paragraph.textContent!;
     (paragraph as HTMLElement).dataset.original = original;
-    paragraph.textContent = original.replace(/\b(WASD|Shift|T|R|V|G|C|F|Space|Q|Z)\b/g, (token: string) =>
-      token === "WASD" ? moveLabel(settings) : keyLabel(settings.bindings[menuKeys[token]]),
-    );
+    paragraph.textContent = ownKeys(original, settings);
   }
 }
 export const keyOf = (action: keyof typeof settings.bindings) => keyLabel(settings.bindings[action]);

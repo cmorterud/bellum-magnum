@@ -1,5 +1,5 @@
 import { keyLabel, moveLabel, type ControlAction, type ControlSettings } from "./controls";
-import { aimName, fireName, lookName, pauseName } from "./input-names";
+import { aimName, fireName, inputNames, lookName, pauseName } from "./input-names";
 
 // The controls strip along the bottom of the HUD. Controls that only work in
 // the player's current situation (their kit, a mounted gun, a tank, a gas
@@ -86,7 +86,7 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
   const context: ControlHint[] = [];
   if (s.gas) context.push(special(`${key("mask")} GAS MASK`));
   // The battery has reloaded: the glasses key leads the bar until used.
-  if (s.overhead) context.push(special(`${key("primary")} GO TO THE PLANE'S GUN`));
+  if (s.overhead) context.push(special(`${inputNames.pad?.again ?? key("primary")} GO TO THE PLANE'S GUN`));
   if (s.artillery) context.push(special(`${key("glasses")} CALL ARTILLERY`), special(`${key("tactical")} MAP`));
   const kit = s.mortar ? "MORTAR" : "GUN";
   if (s.emplacement === "preview") context.push(special(`${fires} SET UP ${kit}`), special(`${key("emplace")} CANCEL`));

@@ -88,6 +88,35 @@ export const moveLabel = ({ bindings }: Pick<ControlSettings, "bindings">) =>
   inputNames.pad
     ? keyLabel(bindings.forward).replace(" ▲", "")
     : [bindings.forward, bindings.left, bindings.backward, bindings.right].map(keyName).join("");
+const wordKeys: Record<string, ControlAction> = {
+  W: "forward",
+  S: "backward",
+  Shift: "sprint",
+  T: "view",
+  R: "reload",
+  V: "melee",
+  G: "grenade",
+  C: "crouch",
+  X: "prone",
+  F: "smoke",
+  E: "interact",
+  M: "mask",
+  Space: "mantle",
+  N: "tactical",
+  Q: "glasses",
+  Z: "whistle",
+  1: "primary",
+  2: "sidearm",
+  4: "order",
+};
+/** A sentence that names the first keys ("Press W", "2 to go on foot"), with the player's own keys or buttons in it. */
+export const ownKeys = (text: string, settings: Pick<ControlSettings, "bindings">) =>
+  text
+    .replace(/\band click\b/, inputNames.pad ? `and press ${inputNames.pad.fire}` : "and click")
+    .replace(
+      /\b(WASD|Shift|Space|(?<=(?:[Pp]ress|[Hh]olds?) )[A-Z]|[WS](?= (?:is|goes|slows|for|to) )|(?<=(?:[Pp]ress|or|and) )[124](?= (?:to|for) ))\b/g,
+      (word) => (word === "WASD" ? moveLabel(settings) : wordKeys[word] ? keyLabel(settings.bindings[wordKeys[word]]) : word),
+    );
 export const controlLabels: Record<ControlAction, string> = {
   forward: "Move forward",
   backward: "Move backward",

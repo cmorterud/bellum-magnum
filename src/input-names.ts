@@ -11,6 +11,8 @@ export interface PadNames {
   call: string;
   /** His own gun, among the works between waves. */
   ownGun: string;
+  /** The first weapon's key pressed with that weapon already in hand, which some missions listen for. */
+  again: string;
 }
 export const inputNames = { pad: undefined as PadNames | undefined };
 
