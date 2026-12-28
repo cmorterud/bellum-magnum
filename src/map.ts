@@ -1097,9 +1097,13 @@ export function coastDistance(x: number, z: number, map: MapDefinition): number 
   return field.values[row * field.columns + col];
 }
 // The deck of a shut swing span, where the ground stands at bank height.
+// Asked at every look at the ground, so the swing spans are picked out once.
+const swingSpans = new WeakMap<object, NonNullable<MapDefinition["canal"]>["crossings"]>();
 function swingDeck(x: number, z: number, map: MapDefinition) {
-  for (const c of map.canal!.crossings)
-    if (c.swing && Math.abs(x - c.x) <= c.w / 2 && Math.abs(z - c.z) <= c.d / 2 && swingClosed(c, map)) return true;
+  const { crossings } = map.canal!;
+  let spans = swingSpans.get(crossings);
+  if (!spans) swingSpans.set(crossings, (spans = crossings.filter((c) => c.swing)));
+  for (const c of spans) if (Math.abs(x - c.x) <= c.w / 2 && Math.abs(z - c.z) <= c.d / 2 && swingClosed(c, map)) return true;
   return false;
 }
 // In the canal's water up to the chest: slow, no weapon up (src/swimming.ts).

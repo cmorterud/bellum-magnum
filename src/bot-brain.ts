@@ -60,6 +60,7 @@ import { musterPart, waitForWhistle } from "./muster";
 import { breachVault, dist, groundHeight, mantleLanding, walkSegment, walkWork } from "./map";
 import { botMeleeIntent } from "./melee";
 import { pathfind } from "./navigation";
+import { routeTo } from "./bot-route";
 import { searchWork } from "./engine/nav/search";
 import { sightLimit } from "./night";
 import { objectiveOpen } from "./offensive";
@@ -356,7 +357,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     if (part) sectionRouted(g, p);
     if (part?.over) p.path = [];
     else if (raid) {
-      p.path = pathfind(p, raid, g.map, true, wayCost(g, p));
+      p.path = routeTo(g, p, raid);
       if (!p.path.length && dist(p, raid) > 1) {
         if (ctfRaid) ctfGoalUnroutable(g, p);
         else if (hunt) blockAntiTankHunt(g, p);
@@ -379,7 +380,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       if (run || (forming && wavePlace(g, p))) p.villagePlan = null;
       const round = g.ctf || forming || run || ambush ? null : flankPoint(g, p, squad);
       const goal = forming && !forming.there ? forming.at : (run ?? round);
-      const way = goal ? pathfind(p, goal, g.map, true, wayCost(g, p)) : [];
+      const way = goal ? routeTo(g, p, goal) : [];
       if (round && !way.length) flankUnreachable(p, squad);
       if (ambush || planStandMove(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)))) {
         // He has his window, or his place in the flag's line, and the way to it.
