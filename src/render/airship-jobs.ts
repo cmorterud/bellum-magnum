@@ -15,6 +15,7 @@ import { controlCar, undersideLevel } from "../zeppelin-underside";
 import { bomb, bombPlaces, type ColouredMesh } from "../zeppelin-interior";
 import { hullRadius, zeppelinHull } from "../zeppelin-map";
 import type { ZeppelinRaidView } from "../zeppelin-raid-view";
+import { heave } from "./airship-crash";
 import type { RenderScene } from "./scene";
 
 const smooth = (t: number) => {
@@ -198,7 +199,9 @@ export function readyJobs(self: Renderer, hung: pc.Entity[]) {
 const since = (at: number | undefined, tick: number) => (at === undefined ? undefined : (tick - at) / 30);
 /** How the world is turned about her for what has been done to her, degrees, and how far she is above it. */
 export function jobTrim(m: MissionState | undefined, tick: number) {
-  return m ? trim(since(m.tally.lurch, tick), since(m.tally.leap, tick), since(m.tally.gas, tick)) : { roll: 0, pitch: 0, lift: 0 };
+  if (!m) return { roll: 0, pitch: 0, lift: 0 };
+  const lies = trim(since(m.tally.lurch, tick), since(m.tally.leap, tick), since(m.tally.gas, tick));
+  return { ...lies, roll: lies.roll + heave(since(m.tally.torn, tick)) };
 }
 /** How far she has come round to the next airship, 0 to 1, as the screen has it. */
 export const ramOf = (self: Renderer) => views.get(self)?.ram ?? 0;

@@ -8,6 +8,7 @@ import { burnable, burningHidden, drawBurning, readyBurning } from "./airship-bu
 import { drawJobs, hangCars, jobsHidden, readyJobs } from "./airship-jobs";
 import { looseCars } from "../missions/airship-jobs";
 import { hearFire } from "./airship-fire-sound";
+import { drawCrash, tears } from "./airship-crash";
 import { drawRake, hearRake } from "./airship-rake";
 import { drawRide, readyRide } from "./airship-ride";
 import { hearRide } from "./airship-ride-sound";
@@ -34,7 +35,7 @@ import { color } from "./shared";
 // The hull's fill shows only from inside, as girder sides along the keel
 // and gas-cell linen above it.
 export function zeppelinSurface(self: Renderer, e: pc.Entity, b: Box) {
-  const id = b.id!.replace(/^zep-(bow-)?/, "");
+  const id = b.id!.replace(/^zep-(bow-|torn-\d+-)?/, "");
   const [surface, tint]: [ArchitectureSurface, string] = id.startsWith("hull-")
     ? (b.baseY ?? 0) >= 2.7
       ? ["fabric", "#cdb88f"]
@@ -215,6 +216,7 @@ export function buildZeppelin(self: Renderer) {
       glow = new pc.StandardMaterial();
       glow.useLighting = false;
       glow.emissive = color("#ffd9a0");
+      if (burns) tears(self, glow);
       glow.update();
       self.materials.set("zeppelin lamp", glow);
     }
@@ -266,7 +268,11 @@ export function buildZeppelin(self: Renderer) {
     mesh.setIndices(m.indices);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     const e = self.joint(name, parent),
-      instance = new pc.MeshInstance(mesh, burns && name === "airship gas cells and bombs" ? cells(self) : self.paintedMaterial(), e);
+      instance = new pc.MeshInstance(
+        mesh,
+        burns && name === "airship gas cells and bombs" ? cells(self) : burns ? girders(self) : self.paintedMaterial(),
+        e,
+      );
     // The sun is left out under the skin, so nothing in here throws a shadow.
     e.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: true });
   }
@@ -297,6 +303,16 @@ export function buildZeppelin(self: Renderer) {
   }
   self.batchGroup = previous;
   if (burns) readyBurning(self);
+}
+function girders(self: Renderer) {
+  let m = self.materials.get("airship girders") as pc.StandardMaterial | undefined;
+  if (!m) {
+    m = self.paintedMaterial().clone() as pc.StandardMaterial;
+    tears(self, m);
+    m.update();
+    self.materials.set("airship girders", m);
+  }
+  return m;
 }
 function cells(self: Renderer) {
   let m = self.materials.get("burning gas cells") as pc.StandardMaterial | undefined;
@@ -366,13 +382,14 @@ export function drawZeppelinRaid(self: Renderer, g: RenderScene, alpha: number, 
     for (const f of sisterFireSites(l44, self.raidFireSites)) core.skyFire(4400 + f.id, aboutShip(view.root, f), f.heat, dt);
   }
   drawRide(self, g, tick, dt);
+  drawCrash(self, g, tick, dt);
   drawJobs(self, g, tick, dt, view);
   drawRake(self, g, tick, view.ship("L 50"));
   drawBurning(self, g, tick, dt, view.root);
   battlePerformance.end("zeppelinRaid", start);
 }
 
-export { burnable };
+export { burnable, tears };
 /** Shows the shader warm-up what the mission only brings out later, so that nothing compiles as the ships meet or a man pulls his cord. */
 export function warmMission(self: Renderer, at: pc.Vec3) {
   const hidden = [...jobsHidden(self), ...burningHidden(self)].filter((e) => !e.enabled);

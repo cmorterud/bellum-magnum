@@ -13,6 +13,8 @@ interface RideView {
   /** One for each place, and the escort last. */
   machines: { body: pc.Entity; prop: pc.Entity }[];
   burst: boolean;
+  /** One more, that comes down on her later (src/render/airship-crash.ts). */
+  spare: { body: pc.Entity; prop: pc.Entity };
 }
 const views = new WeakMap<Renderer, RideView>();
 
@@ -50,17 +52,21 @@ export function readyRide(self: Renderer) {
     e.setLocalPosition(at.x, at.y, at.z);
     return e;
   };
-  const machines = Array.from({ length: self.map.mission.seats + 1 }, () => {
-    const body = put("aeroplane", parts.body, root);
+  const build = (on: pc.Entity) => {
+    const body = put("aeroplane", parts.body, on);
     put("rudder", parts.rudder, body, brisfit.rudder);
     put("elevator", parts.elevator, body, brisfit.elevator);
     put("pilot", parts.pilot, body, brisfit.pilotEye);
     put("observer", parts.gunner, body, brisfit.gunnerEye);
     return { body, prop: put("propeller", parts.prop, body, brisfit.prop) };
-  });
+  };
+  const machines = Array.from({ length: self.map.mission.seats + 1 }, () => build(root)),
+    spare = build(self.mapRoot);
   // Drawn with the first pictures of the field, so nothing is built as they come into sight.
-  views.set(self, { root, machines, burst: false });
+  views.set(self, { root, machines, burst: false, spare });
 }
+
+export const spareMachine = (self: Renderer) => views.get(self)?.spare;
 
 const turned = new pc.Mat4(),
   turn = new pc.Quat(),
