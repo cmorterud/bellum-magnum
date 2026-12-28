@@ -1,8 +1,8 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { SignJWT, generateKeyPair } from "jose";
-import { beforeAll, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { expect, it, vi } from "vitest";
 import { keepPlayingMs, stillPlayingMs, type PlayingBeat } from "../src/playing-now";
-import { ownerAllowed, teamAddress } from "./owner-only";
+import { ownerAllowed } from "./owner-only";
 import { maxBattles, maxRowsWritten, PlayingNow, playingRequest, type PlayingEnv } from "./playing-now";
 
 vi.mock("cloudflare:workers", () => ({
@@ -164,10 +164,10 @@ function env(report = vi.fn(() => ({ secret: true })), beats = vi.fn()) {
   };
 }
 
-it("keeps the page and its numbers from everyone until sign-in is switched on", async () => {
+it("keeps the page and its numbers from everyone without the link", async () => {
   const { env: settings, report } = env();
-  for (const path of ["/playing", "/playing/", "/playing/data?since=1"]) {
-    const reply = await playingRequest(new Request(site + path, { headers: { "Cf-Access-Jwt-Assertion": "x.y.z" } }), settings);
+  for (const path of ["/playing", "/playing/", "/playing/data?since=1", "/playing?key=guess"]) {
+    const reply = await playingRequest(new Request(site + path), settings);
     expect(reply!.status, path).toBe(403);
     expect(await reply!.text()).toBe("This page is private.");
   }
@@ -194,36 +194,10 @@ it("takes beats from the site's own pages only", async () => {
   expect(beats).toHaveBeenCalledTimes(1);
 });
 
-let pair: Awaited<ReturnType<typeof generateKeyPair>>, other: typeof pair;
-beforeAll(async () => {
-  [pair, other] = [await generateKeyPair("RS256"), await generateKeyPair("RS256")];
-});
-
-it("lets in only a token Access signed for this page", async () => {
-  const team = "https://my-team.cloudflareaccess.com";
-  const settings = { ACCESS_TEAM: "my-team", ACCESS_AUD: "abc123" };
-  const token = (over: { iss?: string; aud?: string; exp?: string; key?: CryptoKey } = {}) =>
-    new SignJWT({})
-      .setProtectedHeader({ alg: "RS256" })
-      .setIssuer(over.iss ?? team)
-      .setAudience(over.aud ?? "abc123")
-      .setExpirationTime(over.exp ?? "1h")
-      .sign(over.key ?? pair.privateKey);
-  const allowed = (jwt: string | undefined, use: object = settings) =>
-    ownerAllowed(new Request(site, jwt ? { headers: { "Cf-Access-Jwt-Assertion": jwt } } : {}), use, () => async () => pair.publicKey);
-  expect(await allowed(await token())).toBe(true);
-  expect(await allowed(undefined)).toBe(false);
-  expect(await allowed("nonsense")).toBe(false);
-  expect(await allowed(await token({ iss: "https://their-team.cloudflareaccess.com" }))).toBe(false);
-  expect(await allowed(await token({ aud: "another-app" }))).toBe(false);
-  expect(await allowed(await token({ exp: "-1h" }))).toBe(false);
-  expect(await allowed(await token({ key: other.privateKey }))).toBe(false);
-  expect(await allowed(await token(), { ACCESS_TEAM: "my-team" })).toBe(false);
-  expect(await allowed(await token(), { ACCESS_AUD: "abc123" })).toBe(false);
-});
-
-it("reads the team's name however it was pasted", () => {
-  for (const team of ["my-team", " My-Team ", "my-team.cloudflareaccess.com", "https://my-team.cloudflareaccess.com/"])
-    expect(teamAddress(team)).toBe("https://my-team.cloudflareaccess.com");
-  for (const team of [undefined, "", "evil.com", "https://evil.com/x"]) expect(teamAddress(team)).toBeUndefined();
+it("knows the owner by the key in the link", async () => {
+  const hash = createHash("sha256").update("the-owners-key").digest("hex");
+  const allowed = (query: string) => ownerAllowed(new Request(`${site}/playing${query}`), hash);
+  expect(await allowed("?key=the-owners-key")).toBe(true);
+  for (const query of ["", "?key=", "?key=another-key", `?key=${hash}`, `?key=${"x".repeat(5000)}`])
+    expect(await allowed(query)).toBe(false);
 });
