@@ -8,6 +8,7 @@ import type { MovementWeight } from "../movement-weight";
 import type { updateFootContact, FootContact, StandTurn } from "../foot-placement";
 import type { Stance } from "../stance";
 import type { HeadState } from "../head-turn";
+import type { RecordedMotion } from "./recorded-motion";
 import type { Carry } from "../locomotion-pose";
 import type { ViewHand } from "./view-arms";
 import { soldierLookFor } from "../soldier-kit";
@@ -205,6 +206,8 @@ export type SoldierRig = {
   shoulderReady?: number;
   feetActive?: boolean;
   weight?: MovementWeight;
+  // The stride taken from a recording of a person, when that is switched on (src/render/recorded-motion.ts).
+  recorded?: RecordedMotion;
   feet?: (FootContact | undefined)[];
   // Game yaw the lower body and boots face, standing-turn state, hip sink for
   // the stride, and the eased lean into a sprinting turn (src/foot-placement.ts).
