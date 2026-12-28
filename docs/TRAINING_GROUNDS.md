@@ -4,18 +4,19 @@ Open `?map=training` from the map selector or the published game URL. This is a 
 
 ## Basic training
 
-One unbroken run of about seven minutes, led by Sergeant Hobbs. He walks the camp with the recruit, shows each move before he asks for it, waits at the far end and beckons. No clock runs and the game never restarts between parts.
+One unbroken run of about eight minutes, led by Sergeant Hobbs. He walks the camp with the recruit, shows each move before he asks for it, waits at the far end and beckons. No clock runs and the game never restarts between parts.
 
 ![Six parts of Basic training: the wall, the rifle range, the bayonet charge, the guns, a wounded man and the last assault](media/basic-training.jpg)
 
 | Part | What the recruit does |
 | --- | --- |
 | Obstacle course | Look, walk, sprint and slide under a beam, climb a wall, crawl under wire |
-| Rifle range | Aim, drop three pop-up figures at 15, 25 and 35 m, reload, then a thirty-second mad minute with a grade |
-| Grenade bay | Land one grenade among three figures |
+| Rifle range | Aim, drop three pop-up figures at 15, 25 and 35 m, reload, then a thirty-second mad minute with a grade; take the Lewis gun off the bench and drop three more in short bursts |
+| Grenade bay | Land one grenade among three figures, then throw smoke far enough out to hide behind |
 | Bayonet lane | Charge a row of sacks with the whole section on the whistle |
 | The guns | Raise the field glasses, put the circle on a house, click, and watch it come down |
-| Man down | Run to a wounded man on the road and bandage him |
+| Man down | Run to a wounded man on the road and bandage him, then dress your own wound |
+| The tank | Climb into the Mark IV, drive it to the firing bay, hit the sandbags with the side gun and climb out |
 | Over the top | Mask on for a gas alarm, wait out the bombardment to zero hour, climb out with the section and take the flag from live enemies |
 
 - **The prompt** stands where the controls strip was: one short line from the sergeant, the player's own keys as keycaps that light when pressed, and a bar where a step has progress.
@@ -24,7 +25,7 @@ One unbroken run of about seven minutes, led by Sergeant Hobbs. He walks the cam
 - **The HUD arrives as it is taught**: ammunition at the range, the minimap at the guns, health with the wounded man, the flag strip in the assault.
 - **The report card** gives the mad-minute grade, accuracy, grenades used, assault time and falls, picks a kit, and opens a first battle at Railhead against Recruit bots. Finishing marks this browser as trained.
 
-`src/basic-beats.ts` is the script (each step's line, keys, demonstration and test for done), `src/basic-training.ts` runs it, moves the sergeant, the section and the figures, and never touches the page, `src/basic-training-view.ts` draws the prompt and hands over the HUD, and `src/basic-report.ts` writes the report card. To add a step, add a beat. `sectorRenderReview.basicTraining("charge", 120)` opens any step in a render review, that many ticks in; `"report"` opens the report card. `src/basic-training.test.ts` plays the whole course with real commands and skips through it end to end.
+`src/basic-beats.ts` is the script (each step's line, keys, demonstration and test for done), with the range in `src/basic-range.ts` and the tank in `src/basic-tank.ts`, `src/basic-training.ts` runs it, moves the sergeant, the section and the figures, and never touches the page, `src/basic-training-view.ts` draws the prompt and hands over the HUD, and `src/basic-report.ts` writes the report card. To add a step, add a beat. `sectorRenderReview.basicTraining("charge", 120)` opens any step in a render review, that many ticks in; `"report"` opens the report card. `src/basic-training.test.ts` plays the whole course with real commands and skips through it end to end.
 
 ## The ten stations
 

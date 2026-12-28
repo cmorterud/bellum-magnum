@@ -263,7 +263,7 @@ export function start(arrival?: TrainingArrival) {
         humanPlayerIds: autoplay && !training && !map.mission ? [] : [0],
         humanTeam: playerSide(),
         ambientArtillery: training ? false : undefined,
-        tanks: training ? training.id === "tank" : tanksOn,
+        tanks: training ? !!training.basic || training.id === "tank" : tanksOn,
         rain: !training && rainOn,
         zeroHour: params.get("zerohour") !== "0",
         scenes: params.get("scenes") !== "0",

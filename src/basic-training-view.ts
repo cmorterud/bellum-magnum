@@ -3,7 +3,7 @@
 // at a time. src/basic-training.ts decides everything; this only draws it.
 import "./basic-training.css";
 import { basicActs, sergeantName } from "./basic-rules";
-import type { BasicKey } from "./basic-beats";
+import type { BasicKey } from "./basic-beat";
 import type { BasicTraining, BasicView } from "./basic-training";
 import { type ControlAction, type ControlSettings, keyLabel } from "./controls";
 import type { Game } from "./simulation";

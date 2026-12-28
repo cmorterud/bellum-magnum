@@ -5,7 +5,16 @@ export const sergeantId = 1;
 export const sectionIds = [2, 3, 4, 5, 6] as const;
 export const casualtyId = 7;
 export const sergeantName = "Sgt. Hobbs";
-export const basicActs = ["Obstacle course", "Rifle range", "Grenade bay", "Bayonet lane", "The guns", "Man down", "Over the top"] as const;
+export const basicActs = [
+  "Obstacle course",
+  "Rifle range",
+  "Grenade bay",
+  "Bayonet lane",
+  "The guns",
+  "Man down",
+  "The tank",
+  "Over the top",
+] as const;
 
 export const basicRules = {
   // Ticks on one step before the plainer hint, and before Enter moves on.
