@@ -42,3 +42,5 @@
 .loading-cover:is(.ready, .failed) .cover-bar i { transition: none; }
 @media (max-width: 700px) { .cover-foot { grid-template-columns: 1fr; } .cover-back { grid-column: 1; } .cover-go { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .loading-cover, .cover-picture, .cover-note.fresh { animation: none; } .loading-cover.lifting, .cover-picture::after { transition: none; } }
+/* What the battle's text and panels are drawn with, shown once before it (src/hud-sample.ts): over the cover, or it is not painted. */
+.hud-sample { position: fixed; inset: 0; z-index: 61; overflow: hidden; opacity: .01; pointer-events: none; color: #eee8d7; }
