@@ -1,0 +1,1 @@
+export{sn as dominationMap}from"./worker-main-Mr9pyeuv.js";
