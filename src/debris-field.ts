@@ -18,6 +18,9 @@ export const debrisRules = {
   chipLitter: 12,
   // Seconds to shrink away at the end.
   fade: 0.6,
+  // Fallen pieces asked a frame if the ground is still under them, after a blast. All 600
+  // at once held a frame up for 42 ms on Ypres (T4, 2026-12-28).
+  rechecks: 60,
 };
 
 // Two shades a kind, picked per piece, so a pile never reads as one colour.
@@ -51,6 +54,8 @@ export type DebrisChip = Debris & {
   shade: string;
   litter: number;
   restedAt: number;
+  // The state of the ground (terrainRevision) it was last seen to lie on.
+  groundAt: number;
   // Where it lies, as the view wrote it: a fallen piece is worked out once,
   // not again for every frame in which some other piece moves.
   lying?: Float32Array;
@@ -63,7 +68,6 @@ export class DebrisField {
   // Bumped whenever a piece is added, moved or removed, so the view can skip
   // rewriting its buffers while everything lies still.
   revision = 0;
-  private settledAt = -1;
   constructor(readonly capacity = debrisRules.pieces) {}
 
   spawn(at: V3, kind: DebrisKind, count: number, seed: number, options: DebrisSpawn = {}) {
@@ -92,6 +96,7 @@ export class DebrisField {
       piece.shade = debrisShade(piece);
       piece.litter = options.litter ?? debrisRules.litter;
       piece.restedAt = -1;
+      piece.groundAt = -1;
       this.pieces.push(piece);
     }
     if (count > 0) this.revision++;
@@ -112,15 +117,16 @@ export class DebrisField {
   }
 
   // Advance the pieces in the air; resting ones are only checked again when
-  // the ground under them may have changed (terrainRevision).
+  // the ground under them may have changed (terrainRevision), some a frame.
   advance(dt: number, ground: (x: number, z: number, y?: number) => number, terrainRevision = 0) {
     if (dt <= 0 || !this.pieces.length) return;
-    const recheck = terrainRevision !== this.settledAt;
-    this.settledAt = terrainRevision;
+    let rechecks = debrisRules.rechecks;
     let changed = false;
     const kept: DebrisChip[] = [];
     for (const p of this.pieces) {
-      if (p.resting && recheck) {
+      if (p.resting && p.groundAt !== terrainRevision && rechecks > 0) {
+        rechecks--;
+        p.groundAt = terrainRevision;
         const floor = ground(p.at.x, p.at.z, p.at.y) + debrisRadius(p);
         if (p.at.y > floor + 0.03) {
           p.resting = false;
@@ -132,7 +138,10 @@ export class DebrisField {
       if (!p.resting) {
         advanceDebris(p, dt, ground);
         changed = true;
-        if (p.resting) p.restedAt = p.age;
+        if (p.resting) {
+          p.restedAt = p.age;
+          p.groundAt = terrainRevision;
+        }
       } else p.age += dt;
       const left = p.resting ? p.restedAt + p.litter - p.age : debrisRules.airborne - p.age;
       if (left <= 0) {

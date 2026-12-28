@@ -62,6 +62,27 @@ it("only rechecks resting pieces when the ground changes, and drops them into a 
   expect(field.pieces[0].at.y).toBeLessThan(0);
 });
 
+it("asks only some fallen pieces a frame after a blast, and all of them in the end", () => {
+  const field = new DebrisField(200);
+  field.spawn({ x: 0, y: 1, z: 0 }, "stone", 200, 4);
+  settle(field, 5);
+  const asked: number[] = [];
+  let calls = 0;
+  const same = () => {
+    calls++;
+    return flat();
+  };
+  for (let frame = 0; frame < 5; frame++) {
+    calls = 0;
+    // A second blast while the first is still being worked through.
+    field.advance(1 / 60, same, frame ? 2 : 1);
+    asked.push(calls);
+  }
+  expect(asked).toEqual([60, 60, 60, 60, 20]);
+  field.advance(1 / 60, same, 2);
+  expect(calls).toBe(20);
+});
+
 it("throws chips back out of the struck face", () => {
   const field = new DebrisField(40);
   field.spawn({ x: 0, y: 1, z: 0 }, "brick", 20, 9, { toward: { x: -1, y: 0, z: 0 } });
