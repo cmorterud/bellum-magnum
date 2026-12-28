@@ -846,8 +846,7 @@ export class Renderer {
   gathersShaders = false;
   *setUpSteps(quality: Quality): Work {
     const sky = this.surfaceBaker?.live ? askWorkers(this, this.surfaceBaker, quality) : undefined;
-    if (sky) this.applyLookLight();
-    else yield* this.applyLookSteps();
+    if (!sky) yield* this.applyLookSteps();
     yield "sky";
     this.setQuality(quality);
     yield "quality";

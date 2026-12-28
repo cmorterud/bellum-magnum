@@ -30,5 +30,7 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   installModelAtlas(self);
   installVehiclePlate(self);
   askForHands(baker);
+  // It is lit from where the look puts the sun.
+  self.applyLookLight();
   return askForSky(self, baker);
 }

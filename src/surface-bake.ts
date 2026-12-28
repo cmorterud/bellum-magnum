@@ -21,6 +21,7 @@ import type { MapDefinition } from "./map";
 import type { Work } from "./engine/sliced-work";
 import { layChurn, type ChurnGrid } from "./ground-surface";
 import type { MapLook } from "./map-look";
+import { revetmentMaps, type Finish } from "./revetment-surfaces";
 import type { HandSide, ViewHandPose, ViewMesh } from "./view-hand";
 import { groundCuts, groundMap, type GroundCuts, type GroundMap, type GroundPatch } from "./ground-work";
 import type * as pc from "playcanvas";
@@ -43,6 +44,7 @@ export type BakeKind =
   | "prop-detail"
   | "cloak-wool"
   | "cloak-canvas"
+  | `revetment-${Finish}`
   | WeaponBake;
 export const weaponBake = (kind: WeaponSurface, size: number): WeaponBake => `weapon-${kind}-${size}`;
 export interface SurfaceSet {
@@ -64,11 +66,13 @@ export function paintedMap(map: MapDefinition): PaintedMap {
 const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (architecturalTextures as string[]).includes(kind);
 /** Pixels on a side: shared 1.6 m architectural tiles are small. */
 export const surfaceSize = (kind: BakedSurface) => (architectural(kind) ? architectureSize : 512);
+const isRevetment = (kind: BakeKind): kind is `revetment-${Finish}` => kind.startsWith("revetment-");
 const isWeaponBake = (kind: BakeKind): kind is WeaponBake => kind.startsWith("weapon-");
 export function bakeSurface(kind: BakeKind): SurfaceSet {
   if (kind === "model-atlas") return modelSurfaceAtlas();
   if (kind === "ground-atlas") throw Error("The ground needs its battlefield (groundSurfacePixels)");
   if (kind === "earth" || kind === "chalk") return earthPixels(512, kind === "chalk");
+  if (isRevetment(kind)) return revetmentMaps(kind.slice("revetment-".length) as Finish);
   if (isWeaponBake(kind)) {
     const [, surface, size] = kind.split("-");
     const { diffuse, normal } = drawWeaponSurface(surface as WeaponSurface, Number(size));
