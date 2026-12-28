@@ -413,6 +413,21 @@ async function startTrace({ traceOnly, traceAlso = [] } = {}) {
     },
   });
 }
+// What the page still holds once everything it let go is thrown away. A pause for a full
+// clean-up grows with the objects, not the buffers, and the heap's size alone says neither.
+async function keptInMemory() {
+  try {
+    await page.send("HeapProfiler.collectGarbage");
+    const from = Date.now();
+    await page.send("HeapProfiler.collectGarbage");
+    const ms = Date.now() - from,
+      { usedSize, backingStorageSize = 0 } = await page.send("Runtime.getHeapUsage");
+    return { ms, objectsMB: Math.round(usedSize / 1048576), buffersMB: Math.round(backingStorageSize / 1048576) };
+  } catch (e) {
+    log(`memory: ${e.message}`);
+    return undefined;
+  }
+}
 async function endTrace(file) {
   const done = new Promise((r) => browser.on("Tracing.tracingComplete", r));
   await browser.send("Tracing.end");
@@ -874,6 +889,7 @@ async function run(s) {
   const metrics = Object.fromEntries((await page.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
   const shot = await page.send("Page.captureScreenshot", { format: "jpeg", quality: 70 });
   await writeFile(join(dir, "end.jpg"), Buffer.from(shot.data, "base64"));
+  const alive = await keptInMemory();
   await writeFile(join(dir, "perf.json"), JSON.stringify(perf, null, 1));
   await writeFile(
     join(dir, "frames.csv"),
@@ -954,6 +970,7 @@ async function run(s) {
     memory: {
       vramMB: r1(play.at(-1)?.[c.vramMB]),
       jsHeapMB: { start: r1(play[0]?.[c.heapMB]), end: r1(play.at(-1)?.[c.heapMB]) },
+      alive,
       domNodes: metrics.Nodes,
     },
     playLongTasks: {
@@ -1136,7 +1153,11 @@ function markdown(results, before) {
               .map((x) => `${x.name} at ${x.atSecond} s${x.drawn ? ` for ${x.drawn}` : ""}`)
               .join(", ")}`
           : ""
-      }. GPU memory ${fmt(r.memory.vramMB)} MB; JS heap ${fmt(r.memory.jsHeapMB.start)} → ${fmt(r.memory.jsHeapMB.end)} MB.`,
+      }. GPU memory ${fmt(r.memory.vramMB)} MB; JS heap ${fmt(r.memory.jsHeapMB.start)} → ${fmt(r.memory.jsHeapMB.end)} MB${
+        r.memory.alive
+          ? `; alive after a clean-up of everything (${r.memory.alive.ms} ms): ${r.memory.alive.objectsMB} MB of objects, ${r.memory.alive.buffersMB} MB of buffers`
+          : ""
+      }.`,
       `Long tasks during play: ${r.playLongTasks.count} (${r.playLongTasks.totalMs} ms).${r.playLongTasks.worstLoAF[0] ? ` Worst long frame ${Math.round(r.playLongTasks.worstLoAF[0].ms)} ms: ${r.playLongTasks.worstLoAF[0].scripts.map((s) => `${s.ms} ms ${s.invoker} ${s.source}`).join("; ") || "no script attribution"}.` : ""}`,
     );
     if (r.trace?.busyPercent)
