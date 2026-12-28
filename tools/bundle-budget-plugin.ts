@@ -62,8 +62,9 @@ export const bundleBudgets = {
    * 22 KB, and take seconds off every wait for a battle. That leaves 1% for the rest of the second round, side by side as before.
    * Up from 1391 for the shapes of the buildings, which those workers now make as well: 22 KB,
    * and from 1415 for the end of a battle on the field (src/battle-close.ts), which has to start on the tick that decides it.
-   * Up from 1420 for the ground shaped ahead (src/field-survey.ts), 1 KB, with room for the freezes still to come out of loading. */
-  ownCodeKb: 1432,
+   * Up from 1420 for the ground shaped ahead (src/field-survey.ts), 1 KB, with room for the freezes still to come out of loading.
+   * Up from 1432 for textures drawn with 40% less work (tables, colours mixed in place): 1 KB on each side. */
+  ownCodeKb: 1436,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

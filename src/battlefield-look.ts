@@ -1,3 +1,5 @@
+import { reliefNormals } from "./engine/render/relief-normals";
+
 // Deterministic presentation noise. Never consumes the simulation's random stream.
 const fract = (n: number) => n - Math.floor(n);
 // Corners of the lattice worked out lately: neighbouring points share theirs, and the sine is most of the cost.
@@ -5,101 +7,128 @@ const kept = 8192,
   keptX = new Int32Array(kept),
   keptZ = new Int32Array(kept),
   corners = new Float64Array(kept).fill(-1);
+const cornerValue = (a: number, b: number) => fract(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
 const corner = (a: number, b: number) => {
   const i = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) & (kept - 1);
   if (keptX[i] === a && keptZ[i] === b && corners[i] >= 0) return corners[i];
   keptX[i] = a;
   keptZ[i] = b;
-  const value = fract(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
+  const value = cornerValue(a, b);
   // A corner too far out for the table's whole numbers is not kept.
   corners[i] = keptX[i] === a && keptZ[i] === b ? value : -1;
   return value;
 };
-const wrap = (v: number, p: number) => (p ? ((v % p) + p) % p : v);
+// A tile's corners come round again, so each size of tile has them all in a table.
+const tiles = new Map<number, Float64Array>();
+let lastTile = 0,
+  lastCorners: Float64Array = new Float64Array(0);
+function tileCorners(period: number, periodZ: number) {
+  const key = period * 4096 + periodZ;
+  if (key === lastTile) return lastCorners;
+  let table = tiles.get(key);
+  if (!table)
+    tiles.set(key, (table = Float64Array.from({ length: period * periodZ }, (_, i) => cornerValue(i % period, Math.floor(i / period)))));
+  lastTile = key;
+  return (lastCorners = table);
+}
 export const lookNoise = (x: number, z: number, period = 0, periodZ = period): number => {
-  const hash = (a: number, b: number) => corner(wrap(a, period), wrap(b, periodZ));
   const ix = Math.floor(x),
     iz = Math.floor(z),
-    fx = fract(x),
-    fz = fract(z);
+    fx = x - ix,
+    fz = z - iz;
   const u = fx * fx * (3 - 2 * fx),
     v = fz * fz * (3 - 2 * fz);
-  return (hash(ix, iz) * (1 - u) + hash(ix + 1, iz) * u) * (1 - v) + (hash(ix, iz + 1) * (1 - u) + hash(ix + 1, iz + 1) * u) * v;
+  if (!period)
+    return (corner(ix, iz) * (1 - u) + corner(ix + 1, iz) * u) * (1 - v) + (corner(ix, iz + 1) * (1 - u) + corner(ix + 1, iz + 1) * u) * v;
+  const table = tileCorners(period, periodZ),
+    x0 = ((ix % period) + period) % period,
+    x1 = x0 + 1 === period ? 0 : x0 + 1,
+    row = ((iz % periodZ) + periodZ) % periodZ,
+    z0 = row * period,
+    z1 = row + 1 === periodZ ? 0 : z0 + period;
+  return (table[z0 + x0] * (1 - u) + table[z0 + x1] * u) * (1 - v) + (table[z1 + x0] * (1 - u) + table[z1 + x1] * u) * v;
 };
 export type SurfaceKind = "mud" | "wood" | "bark" | "plaster" | "floorboards";
 export function surfacePixels(kind: SurfaceKind, size = 256) {
   const diffuse = new Uint8Array(size * size * 4),
-    normal = new Uint8Array(diffuse.length),
     gloss = new Uint8Array(diffuse.length);
   const heights = new Float32Array(size * size);
   const isWood = kind === "wood" || kind === "floorboards";
+  const paint = kind === "plaster" ? limeRender : kind === "bark" ? oldBark : isWood ? sawnWood : wetMud,
+    green = kind === "bark" ? 244 : isWood ? 246 : 252,
+    blue = kind === "bark" ? 220 : isWood ? 226 : 245,
+    texel: SurfaceTexel = { tone: 0, height: 0, shine: 0, planks: kind === "floorboards" };
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = x / size,
-        v = y / size;
-      const large = lookNoise(u * 8, v * 8, 8),
-        grain = lookNoise(u * 64, v * 64, 64);
-      const ridge = Math.sin(u * Math.PI * 2 * 23 + lookNoise(u * 8, v * 8, 8) * 4 + Math.sin(v * Math.PI * 4) * 0.6);
-      const knot = Math.sin(v * Math.PI * 2) * Math.sin(u * Math.PI * 2 * 3);
-      const split = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 2 * 13 + large * 2 + knot * 0.5)) / 0.045);
-      const pore = Math.max(0, grain - 0.65) * 0.4;
-      const plankSeam = kind === "floorboards" && (u * 8) % 1 < 0.025 ? 1 : 0;
-      const wood = -0.13 * plankSeam + 0.7 + large * 0.1 + ridge * 0.025 + grain * 0.045 - split * 0.12 - pore * 0.5;
-      const mud = 0.63 + large * 0.3 + grain * 0.16 - Math.max(0, lookNoise(u * 32, v * 32, 32) - 0.64) * 0.5;
-      // Old bark: long plates between deep furrows that part and join again,
-      // each plate its own tone and cracked across.
-      const isBark = kind === "bark",
-        wander = isBark ? lookNoise(u * 12, v * 6, 12, 6) * 1.6 : 0,
-        furrow = isBark ? 1 - Math.abs(2 * lookNoise(u * 44 + wander, v * 8, 44, 8) - 1) : 0,
-        crackAcross = isBark ? 1 - Math.abs(2 * lookNoise(u * 40, v * 44, 40, 44) - 1) : 0,
-        fissure = isBark ? Math.min(1, Math.max(0, (furrow - 0.6) / 0.32)) + 0.4 * Math.max(0, (crackAcross - 0.86) / 0.14) : 0,
-        plate = isBark ? lookNoise(u * 44 + 7, v * 14, 44, 14) : 0;
-      const bark = 0.46 + large * 0.14 + plate * 0.2 + grain * 0.12 - fissure * 0.34;
-      // Rough lime render: swirled trowel work, hairline crazing, a fine
-      // crack or two, pits and grime, all small enough not to show a repeat.
-      const swirl = lookNoise(u * 18 + 4, v * 18, 18),
-        craze = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 40 + swirl * 9 + Math.sin(v * Math.PI * 26) * 1.3)) / 0.05),
-        crack = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 10 + large * 7 + Math.sin(v * Math.PI * 6) * 1.6)) / 0.02),
-        pits = Math.max(0, lookNoise(u * 128, v * 128, 128) - 0.8) * 2;
-      const plaster =
-        0.8 +
-        grain * 0.12 -
-        large * 0.14 +
-        (swirl - 0.5) * 0.08 -
-        craze * 0.05 -
-        crack * 0.14 -
-        pits * 0.2 -
-        Math.max(0, Math.sin(u * 31 + large * 4) * Math.sin(v * 23 + large * 7) - 0.94) * 3;
-      const tone = Math.max(0, Math.min(0.98, kind === "plaster" ? plaster : kind === "bark" ? bark : isWood ? wood : mud)),
+        v = y / size,
         i = (y * size + x) * 4;
-      diffuse.set(
-        [tone * 255, tone * (kind === "bark" ? 244 : isWood ? 246 : 252), tone * (kind === "bark" ? 220 : isWood ? 226 : 245), 255],
-        i,
-      );
-      heights[y * size + x] =
-        kind === "plaster"
-          ? grain * 0.05 + large * 0.03 + swirl * 0.05 - crack * 0.08 - craze * 0.02 - pits * 0.08
-          : kind === "bark"
-            ? grain * 0.12 + plate * 0.3 - fissure * 0.85
-            : isWood
-              ? ridge * 0.025 + grain * 0.02 - split * 0.06 - plankSeam * 0.1
-              : large * 0.5 + grain * 0.25;
-      const shine = kind === "plaster" ? 12 : kind === "bark" ? 9 : isWood ? 20 : 22 + Math.max(0, 0.5 - large) * 210;
-      gloss.set([shine, shine, shine, 255], i);
+      paint(u, v, lookNoise(u * 8, v * 8, 8), lookNoise(u * 64, v * 64, 64), texel);
+      const tone = Math.max(0, Math.min(0.98, texel.tone));
+      diffuse[i] = tone * 255;
+      diffuse[i + 1] = tone * green;
+      diffuse[i + 2] = tone * blue;
+      diffuse[i + 3] = 255;
+      heights[y * size + x] = texel.height;
+      gloss[i] = gloss[i + 1] = gloss[i + 2] = texel.shine;
+      gloss[i + 3] = 255;
     }
-  const h = (x: number, y: number) => heights[((y + size) % size) * size + ((x + size) % size)];
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const dx = (h(x - 1, y) - h(x + 1, y)) * 2,
-        dy = (h(x, y - 1) - h(x, y + 1)) * 2;
-      const length = Math.hypot(dx, dy, 1);
-      normal.set(
-        [((dx / length) * 0.5 + 0.5) * 255, ((dy / length) * 0.5 + 0.5) * 255, ((1 / length) * 0.5 + 0.5) * 255, 255],
-        (y * size + x) * 4,
-      );
-    }
-  return { diffuse, normal, gloss };
+  return { diffuse, normal: reliefNormals(heights, size, 2), gloss };
 }
+interface SurfaceTexel {
+  tone: number;
+  height: number;
+  shine: number;
+  /** Seams between boards. */
+  planks: boolean;
+}
+type Paint = (u: number, v: number, large: number, grain: number, t: SurfaceTexel) => void;
+const sawnWood: Paint = (u, v, large, grain, t) => {
+  const ridge = Math.sin(u * Math.PI * 2 * 23 + large * 4 + Math.sin(v * Math.PI * 4) * 0.6),
+    knot = Math.sin(v * Math.PI * 2) * Math.sin(u * Math.PI * 2 * 3),
+    split = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 2 * 13 + large * 2 + knot * 0.5)) / 0.045),
+    pore = Math.max(0, grain - 0.65) * 0.4,
+    seam = t.planks && (u * 8) % 1 < 0.025 ? 1 : 0;
+  t.tone = -0.13 * seam + 0.7 + large * 0.1 + ridge * 0.025 + grain * 0.045 - split * 0.12 - pore * 0.5;
+  t.height = ridge * 0.025 + grain * 0.02 - split * 0.06 - seam * 0.1;
+  t.shine = 20;
+};
+const wetMud: Paint = (u, v, large, grain, t) => {
+  t.tone = 0.63 + large * 0.3 + grain * 0.16 - Math.max(0, lookNoise(u * 32, v * 32, 32) - 0.64) * 0.5;
+  t.height = large * 0.5 + grain * 0.25;
+  t.shine = 22 + Math.max(0, 0.5 - large) * 210;
+};
+// Old bark: long plates between deep furrows that part and join again,
+// each plate its own tone and cracked across.
+const oldBark: Paint = (u, v, large, grain, t) => {
+  const wander = lookNoise(u * 12, v * 6, 12, 6) * 1.6,
+    furrow = 1 - Math.abs(2 * lookNoise(u * 44 + wander, v * 8, 44, 8) - 1),
+    crackAcross = 1 - Math.abs(2 * lookNoise(u * 40, v * 44, 40, 44) - 1),
+    fissure = Math.min(1, Math.max(0, (furrow - 0.6) / 0.32)) + 0.4 * Math.max(0, (crackAcross - 0.86) / 0.14),
+    plate = lookNoise(u * 44 + 7, v * 14, 44, 14);
+  t.tone = 0.46 + large * 0.14 + plate * 0.2 + grain * 0.12 - fissure * 0.34;
+  t.height = grain * 0.12 + plate * 0.3 - fissure * 0.85;
+  t.shine = 9;
+};
+// Rough lime render: swirled trowel work, hairline crazing, a fine
+// crack or two, pits and grime, all small enough not to show a repeat.
+const limeRender: Paint = (u, v, large, grain, t) => {
+  const swirl = lookNoise(u * 18 + 4, v * 18, 18),
+    craze = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 40 + swirl * 9 + Math.sin(v * Math.PI * 26) * 1.3)) / 0.05),
+    crack = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 10 + large * 7 + Math.sin(v * Math.PI * 6) * 1.6)) / 0.02),
+    pits = Math.max(0, lookNoise(u * 128, v * 128, 128) - 0.8) * 2;
+  t.tone =
+    0.8 +
+    grain * 0.12 -
+    large * 0.14 +
+    (swirl - 0.5) * 0.08 -
+    craze * 0.05 -
+    crack * 0.14 -
+    pits * 0.2 -
+    Math.max(0, Math.sin(u * 31 + large * 4) * Math.sin(v * 23 + large * 7) - 0.94) * 3;
+  t.height = grain * 0.05 + large * 0.03 + swirl * 0.05 - crack * 0.08 - craze * 0.02 - pits * 0.08;
+  t.shine = 12;
+};
 export function dustPixels(size = 128) {
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++)

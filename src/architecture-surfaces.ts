@@ -1,4 +1,5 @@
 import { lookNoise } from "./battlefield-look";
+import { reliefNormals } from "./engine/render/relief-normals";
 /** Texels on a side of the shared 1.6 m tile: about 320 a metre. */
 export const architectureSize = 512;
 export type ArchitecturalTexture =
@@ -203,7 +204,6 @@ function architectureTexel(kind: ArchitecturalTexture, x: number, y: number, u: 
 // Shared 1.6 m material tiles, sampled in meters by architectural meshes.
 export function architecturePixels(kind: ArchitecturalTexture, size = architectureSize) {
   const diffuse = new Uint8Array(size * size * 4),
-    normal = new Uint8Array(diffuse.length),
     gloss = new Uint8Array(diffuse.length);
   const heights = new Float32Array(size * size),
     // Texel coordinates at the full size, so small bakes (tests) are the same picture.
@@ -222,19 +222,7 @@ export function architecturePixels(kind: ArchitecturalTexture, size = architectu
       gloss[i + 3] = 255;
     }
   // Relief strength in texels: the same slope at any bake size.
-  const strength = 0.8 * (size / 256);
-  const at = (x: number, y: number) => heights[((y + size) % size) * size + ((x + size) % size)];
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const dx = (at(x - 1, y) - at(x + 1, y)) * strength,
-        dy = (at(x, y - 1) - at(x, y + 1)) * strength,
-        length = Math.hypot(dx, dy, 1);
-      normal.set(
-        [((dx / length) * 0.5 + 0.5) * 255, ((dy / length) * 0.5 + 0.5) * 255, ((1 / length) * 0.5 + 0.5) * 255, 255],
-        (y * size + x) * 4,
-      );
-    }
-  return { diffuse, normal, gloss };
+  return { diffuse, normal: reliefNormals(heights, size, 0.8 * (size / 256)), gloss };
 }
 
 export function cisternWaterNormals(size = 128) {

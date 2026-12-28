@@ -299,16 +299,24 @@ export function* groundSurfacePixelsWork(
       if (channels === 8) values.push(chalkField(map, -map.width / 2 + col * spacing, -map.depth / 2 + row * spacing));
       fields.set(values, (row * columns + col) * channels);
     }
+  // The mud's one grey, as a table of its own: each texel reads it eight times.
+  const mud = Float64Array.from({ length: sourceSize * sourceSize }, (_, i) => source.diffuse[i * 4] / 255);
   const sample = (x: number, y: number) => {
-    x = (((x % 1) + 1) % 1) * sourceSize;
-    y = (((y % 1) + 1) % 1) * sourceSize;
+    x = (x - Math.floor(x)) * sourceSize;
+    y = (y - Math.floor(y)) * sourceSize;
     const ix = Math.floor(x),
       iy = Math.floor(y),
       fx = x - ix,
-      fy = y - iy;
-    const at = (dx: number, dy: number) => source.diffuse[(((iy + dy) % sourceSize) * sourceSize + ((ix + dx) % sourceSize)) * 4] / 255;
-    return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
+      fy = y - iy,
+      x0 = ix % sourceSize,
+      x1 = (ix + 1) % sourceSize,
+      y0 = (iy % sourceSize) * sourceSize,
+      y1 = ((iy + 1) % sourceSize) * sourceSize;
+    return (mud[y0 + x0] * (1 - fx) + mud[y0 + x1] * fx) * (1 - fy) + (mud[y1 + x0] * (1 - fx) + mud[y1 + x1] * fx) * fy;
   };
+  const between = new Float64Array(8);
+  // Ypres grass is winter-dead straw rather than green.
+  const tint = trenchGround(map) ? [0.05, 0.03, 0.17] : [0.15, -0.015, 0.105];
   for (let row = 0; row < size; row++)
     for (let col = 0; col < size; col++) {
       if (col === 0) yield;
@@ -321,19 +329,20 @@ export function* groundSurfacePixelsWork(
         iz = Math.floor(gz),
         fx = gx - ix,
         fz = gz - iz;
-      const channel = (k: number) => {
-        if (k >= channels) return 0;
-        const at = (dx: number, dz: number) => fields[((iz + dz) * columns + ix + dx) * channels + k];
-        return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fz) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fz;
-      };
-      const wet = channel(0),
-        dry = channel(1),
-        grass = channel(2),
-        wear = channel(3),
-        litter = channel(4),
-        gravel = channel(5),
-        garden = channel(6),
-        chalk = channel(7);
+      const here = (iz * columns + ix) * channels,
+        below = here + columns * channels;
+      for (let k = 0; k < channels; k++)
+        between[k] =
+          (fields[here + k] * (1 - fx) + fields[here + channels + k] * fx) * (1 - fz) +
+          (fields[below + k] * (1 - fx) + fields[below + channels + k] * fx) * fz;
+      const wet = between[0],
+        dry = between[1],
+        grass = between[2],
+        wear = between[3],
+        litter = between[4],
+        gravel = between[5],
+        garden = between[6],
+        chalk = between[7];
       const warp = (wet - dry) * 0.8;
       const a = sample((x * 0.857 - z * 0.515) / 4.7 + warp, (x * 0.515 + z * 0.857) / 4.7);
       const b = sample((x * 0.602 + z * 0.799) / 8.3, (-x * 0.799 + z * 0.602) / 8.3 - warp);
@@ -344,17 +353,10 @@ export function* groundSurfacePixelsWork(
       const painted = layered ? 0 : grass;
       const shade = 0.83 + dry * 0.18 - wet * 0.25 - wear * 0.12 + detail * 0.52;
       const i = (row * size + col) * 4;
-      // Ypres grass is winter-dead straw rather than green.
-      const tint = trenchGround(map) ? [0.05, 0.03, 0.17] : [0.15, -0.015, 0.105];
-      diffuse.set(
-        [
-          clamp(shade - painted * tint[0]) * 255,
-          clamp(shade * 0.94 - painted * tint[1]) * 255,
-          clamp(shade * 0.83 - painted * tint[2]) * 255,
-          layered ? packLayers(grass, cover.setts ? road : 0) : 255,
-        ],
-        i,
-      );
+      diffuse[i] = clamp(shade - painted * tint[0]) * 255;
+      diffuse[i + 1] = clamp(shade * 0.94 - painted * tint[1]) * 255;
+      diffuse[i + 2] = clamp(shade * 0.83 - painted * tint[2]) * 255;
+      diffuse[i + 3] = layered ? packLayers(grass, cover.setts ? road : 0) : 255;
       if (layered && map.woodland && map.noMansLand) {
         // Drumfire turned up the grey Woëvre clay under Verdun's leaf mould.
         diffuse[i] *= 0.9;
@@ -414,22 +416,27 @@ export function* groundSurfacePixelsWork(
       const shine =
         (18 + wet * 112 + wear * wet * 65) * (1 - litter * 0.45) * (1 - gravel * 0.65) * (1 - garden * 0.6) * (1 - chalk * 0.5) +
         (cover?.setts ? road * 34 : 0);
-      gloss.set([shine, shine, shine, 255], i);
+      gloss[i] = gloss[i + 1] = gloss[i + 2] = shine;
+      gloss[i + 3] = 255;
       heights[row * size + col] =
         (detail * (0.7 - wet * 0.35) + wear * (a - b) * 0.18 + garden * Math.sin(x * 6.8) * 0.045) * (1 - road) + pavingRelief * road;
     }
-  const h = (x: number, z: number) => heights[Math.max(0, Math.min(size - 1, z)) * size + Math.max(0, Math.min(size - 1, x))];
-  for (let z = 0; z < size; z++)
+  for (let z = 0; z < size; z++) {
+    if (z % 64 === 0) yield;
+    const row = z * size,
+      above = Math.max(0, z - 1) * size,
+      below = Math.min(size - 1, z + 1) * size;
     for (let x = 0; x < size; x++) {
-      if (x === 0 && z % 64 === 0) yield;
-      const dx = (h(x - 1, z) - h(x + 1, z)) * 1.4,
-        dz = (h(x, z - 1) - h(x, z + 1)) * 1.4,
-        length = Math.hypot(dx, dz, 1);
-      normal.set(
-        [((dx / length) * 0.5 + 0.5) * 255, ((dz / length) * 0.5 + 0.5) * 255, ((1 / length) * 0.5 + 0.5) * 255, 255],
-        (z * size + x) * 4,
-      );
+      const dx = (heights[row + Math.max(0, x - 1)] - heights[row + Math.min(size - 1, x + 1)]) * 1.4,
+        dz = (heights[above + x] - heights[below + x]) * 1.4,
+        length = Math.sqrt(dx * dx + dz * dz + 1),
+        i = (row + x) * 4;
+      normal[i] = ((dx / length) * 0.5 + 0.5) * 255;
+      normal[i + 1] = ((dz / length) * 0.5 + 0.5) * 255;
+      normal[i + 2] = ((1 / length) * 0.5 + 0.5) * 255;
+      normal[i + 3] = 255;
     }
+  }
   return { diffuse, normal, gloss };
 }
 
