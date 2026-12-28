@@ -305,11 +305,13 @@ export function startTreeFall(self: Renderer, object: Destructible) {
 // where they cast shadows into the near cascades. Returns what takes them away
 // again.
 export function warmBreakage(self: Renderer, at: pc.Vec3) {
-  const samples = new Map<string, Destructible>();
+  const samples = new Map<string, Destructible>(),
+    // What comes down in the map's great moment: on Mons the bridge brings its sandbags.
+    falling = self.map.moment?.pieces;
   for (const object of Object.values(self.map.destruction?.objects ?? {})) {
     const b = object.original;
-    if (object.stage || object.lining || (b.kind !== "tree" && !b.architecture)) continue;
-    const sample = b.architecture ? `part ${b.architecture.part}` : `tree ${b.treeStyle}`;
+    if (object.stage || object.lining || (b.kind !== "tree" && !b.architecture && !(falling && object.id.startsWith(falling)))) continue;
+    const sample = b.architecture ? `part ${b.architecture.part}` : `${b.kind} ${b.treeStyle}`;
     if (!samples.has(sample)) samples.set(sample, object);
   }
   const ids: string[] = [];
