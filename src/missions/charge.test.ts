@@ -122,9 +122,9 @@ describe("The Last Charge", () => {
     expect(p.hp).toBeGreaterThan(0);
     expect(p.horse).toBeDefined();
   });
-  it("is won with two wells saved, and lost with two blown", () => {
+  it("comes to the last stand with two wells saved, and is lost with two blown", () => {
     for (const [blown, result] of [
-      [1, "won"],
+      [1, undefined],
       [2, "failed"],
     ] as const) {
       const g = charge();
@@ -147,8 +147,9 @@ describe("The Last Charge", () => {
         }
       if (blown === 2) m.ride!.safe.length = 0;
       m.tally.fuse = -100_000;
-      for (let i = 0; i < 200 && !m.result; i++) g.step(idle());
+      for (let i = 0; i < 200 && !m.result && m.stage === "wells"; i++) g.step(idle());
       expect(m.result).toBe(result);
+      expect(m.stage).toBe(result ? "wells" : "stand");
     }
   }, 60_000);
   it("takes four players in one room, whose clients get every horse", { timeout: 90_000 }, () => {
