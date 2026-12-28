@@ -66,8 +66,9 @@ export const bundleBudgets = {
    * Up from 1420 for the ground shaped ahead (src/field-survey.ts), 1 KB, with room for the freezes still to come out of loading.
    * Up from 1432 for textures drawn with 40% less work (tables, colours mixed in place): 1 KB on each side.
    * Up from 1436 for pictures that wait for the graphics driver (src/surface-bake.ts) and programs shared between
-   * materials (src/engine/render/one-program.ts), 1 KB, and headroom for the fixes of the round's last day. */
-  ownCodeKb: 1440,
+   * materials (src/engine/render/one-program.ts), 1 KB, and headroom for the fixes of the round's last day.
+   * Up from 1440, which main had all but reached, for where Gallipoli's ships lie and the turrets that turn on them, 0.3 KB. */
+  ownCodeKb: 1442,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
@@ -86,8 +87,9 @@ export const bundleBudgets = {
    * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB.
    * Up from 310 for what may happen in a mission from one go to the next (src/missions/charge-beats.ts), with room
    * for the other four missions to get theirs. Up from 345, which main passed with the places up close and Eye in the Sky
-   * together, for those, the Dawn Patrol's second crew (5 KB) and the mission and map work still to merge by 2026-12-29. */
-  laterKb: 385,
+   * together, for those, the Dawn Patrol's second crew (5 KB) and the mission and map work still to merge by 2026-12-29.
+   * Up from 385 for the models of Gallipoli's ships (src/fleet-mesh.ts), 5 KB, fetched with that battlefield alone. */
+  laterKb: 392,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

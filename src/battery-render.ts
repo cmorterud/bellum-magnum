@@ -24,6 +24,7 @@ import { shellStreak } from "./shell-streak";
 import { wakeId } from "./round-wakes";
 import { factionFor } from "./loadouts";
 import { terrainCeilings } from "./terrain-ray-bounds";
+import { turretReach } from "./fleet";
 import type { MapDefinition } from "./map";
 import type { V3 } from "./engine/vec";
 import type { WeaponFx } from "./weapon-fx";
@@ -250,6 +251,8 @@ export class BatteryView {
     private app: pc.AppBase,
     private fx: () => WeaponFx,
     private battle?: () => BattleFx,
+    /** A warship's turret and its guns, where the map has a fleet. */
+    private turrets?: () => Pick<typeof import("./fleet-mesh"), "turretMesh" | "turretGuns">,
   ) {}
 
   private build(map: MapDefinition) {
@@ -265,20 +268,28 @@ export class BatteryView {
     material.update();
     const models = new Map<string, [pc.Mesh, pc.Mesh]>();
     for (const gun of batteryGuns(map)) {
-      const faction = factionFor(map, gun.team);
+      const naval = !!this.turrets && map.navalGunfire?.team === gun.team,
+        faction = naval ? "turret" : factionFor(map, gun.team);
       let pair = models.get(faction);
       if (!pair) {
-        const hex = paint[faction] ?? paint.british;
-        pair = [upload(this.app.graphicsDevice, carriageGeometry(hex)), upload(this.app.graphicsDevice, barrelGeometry(hex))];
+        const hex = paint[faction] ?? paint.british,
+          device = this.app.graphicsDevice;
+        pair = naval
+          ? [
+              upload(device, this.turrets!().turretMesh(batteryRules.trunnion)),
+              upload(device, this.turrets!().turretGuns(turretReach + batteryRules.navalBarrel)),
+            ]
+          : [upload(device, carriageGeometry(hex)), upload(device, barrelGeometry(hex))];
         this.meshes.push(...pair);
         models.set(faction, pair);
       }
       const root = new pc.Entity(`${gun.team} field gun ${gun.index + 1}`);
-      root.setPosition(gun.x, gun.y, gun.z);
+      // A turret turns about the middle of its ship.
+      root.setPosition(gun.x - (naval ? turretReach : 0), gun.y, gun.z);
       const instance = (mesh: pc.Mesh, entity: pc.Entity) => {
-        if (gun.hidden) return;
+        if (gun.hidden && !naval) return;
         const mi = new pc.MeshInstance(mesh, material, entity);
-        entity.addComponent("render", { meshInstances: [mi], castShadows: true, receiveShadows: true });
+        entity.addComponent("render", { meshInstances: [mi], castShadows: !naval, receiveShadows: !naval });
       };
       instance(pair[0], root);
       const pivot = new pc.Entity("gun cradle");
@@ -288,7 +299,7 @@ export class BatteryView {
       pivot.addChild(barrel);
       instance(pair[1], barrel);
       this.root.addChild(root);
-      this.guns.push({ root, pivot, barrel, yaw: gun.yaw, pitch: 0.3, firedAt: -Infinity });
+      this.guns.push({ root, pivot, barrel, yaw: -gun.yaw, pitch: naval ? 0.08 : 0.3, firedAt: -Infinity });
     }
     // The guns of a side stand together, so they are culled together too.
     if (!this.app.batcher || !this.app.graphicsDevice) return;
@@ -326,7 +337,6 @@ export class BatteryView {
     this.root!.enabled = true;
     const shots = g.drawRules.batteryShots(this.plan),
       tick = g.tick - 1 + alpha;
-    const layout = batteryGuns(g.map);
     // Each gun lays on its next shell, or holds on the last one it fired.
     const next: (BatteryShot | undefined)[] = [];
     for (const shot of shots) {
@@ -342,8 +352,7 @@ export class BatteryView {
     const ease = 1 - Math.exp(-dt * 6);
     this.guns.forEach((gun, i) => {
       const shot = next[i];
-      let yaw = layout[i].yaw,
-        pitch = 0.3;
+      let { yaw, pitch } = gun;
       if (shot) {
         yaw = Math.atan2(-shot.v0.x, -shot.v0.z);
         pitch = Math.atan2(shot.v0.y, Math.hypot(shot.v0.x, shot.v0.z));

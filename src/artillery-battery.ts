@@ -58,7 +58,8 @@ export const batteryRules = {
   navalSpeed: 280,
   navalDescentMargin: 3,
   navalDrag: 0.25,
-  // Trunnion height and barrel length (to the muzzle) of the field gun model.
+  // From where a turret's guns are reckoned to stand to their muzzles (src/fleet-mesh.ts draws them).
+  navalBarrel: 8.4,
   // Trunnion height and barrel length (to the muzzle) of the field gun model.
   trunnion: 1.15,
   barrel: 2.4,
@@ -321,9 +322,9 @@ function navalPlan(
   const aim = flatFlight(trunnion, burst, ticks / 30, descent, k)?.v0 ?? { x: burst.x - gun.x, y: 0, z: burst.z - gun.z };
   const speed = Math.hypot(aim.x, aim.y, aim.z) || 1;
   const muzzle = {
-    x: trunnion.x + (aim.x / speed) * batteryRules.barrel,
-    y: trunnion.y + (aim.y / speed) * batteryRules.barrel,
-    z: trunnion.z + (aim.z / speed) * batteryRules.barrel,
+    x: trunnion.x + (aim.x / speed) * batteryRules.navalBarrel,
+    y: trunnion.y + (aim.y / speed) * batteryRules.navalBarrel,
+    z: trunnion.z + (aim.z / speed) * batteryRules.navalBarrel,
   };
   const flight = flatFlight(muzzle, burst, ticks / 30, descent, k) ?? straight(muzzle, burst, { x: aim.x, y: 0, z: aim.z }, ticks / 30);
   return { key, team, gun: gunIndex, fireTick: endTick - ticks, handoffTick, endTick, toBurst: true, handoff: to, gas, muzzle, ...flight };

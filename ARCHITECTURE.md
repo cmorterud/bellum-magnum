@@ -156,6 +156,7 @@ a method on one renderer (tests do) still catches every call:
 | `destruction.ts` | terrain patches after shelling, destructible buildings, falling trees, craters |
 | `fort.ts`, `fort-top.ts` | Fort Vaux below ground, and its roof with the hills round it |
 | `zeppelin.ts` | the Zeppelin's skin, interior and raid, fetched only for her |
+| `fleet-view.ts` | the ships off Gallipoli, fetched only with it; shapes in `src/fleet-mesh.ts` |
 | `airship-voyage.ts` | the Zeppelin's course, listing, cloud and gallery fire, drawn |
 | `sky-light.ts` | match light, clouds, fog, flares, atmosphere, quality settings |
 | `materials.ts` | materials, textures, shared meshes |
