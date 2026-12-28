@@ -1,11 +1,12 @@
 // Shader warm-up: everything a battle draws, drawn once before it begins.
 import * as pc from "playcanvas";
 import type { Work } from "../engine/sliced-work";
+import { foundWeapon } from "../close-quarters";
 import { rehearseFall } from "../ragdoll";
 import type { Renderer } from "../rendering";
 import { prepareStandIns, type buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
-import { DroppedWeapons, droppedShape } from "./dropped-weapons";
+import { DroppedWeapons, droppedShape, type WeaponCarried } from "./dropped-weapons";
 import { warmGuns } from "./emplacements";
 import { airshipKit } from "./map-models";
 import type { RenderScene } from "./scene";
@@ -55,7 +56,9 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     groundToFallOn(self, falls);
     yield* rehearseFall(self.terrainPhysics.world, self.map, self.ragdollPose(falls).parts, falls);
   }
-  for (const drop of g.weaponDrops?.list ?? []) {
+  // What a man carried in his hands, and what some have slung or find on the ground besides.
+  const found = (["shotgun", "smg", "club"] as const).map((kind): WeaponCarried => ({ owner: -1, weapon: foundWeapon(kind) }));
+  for (const drop of [...(g.weaponDrops?.list ?? []), ...found]) {
     droppedShape(self, drop);
     yield "weapons on the ground";
   }
@@ -79,10 +82,10 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   debrisView(self)?.warm();
   const ahead = self.camera.getPosition().clone().add(self.camera.forward.clone().mulScalar(warmAhead));
   const clearBreakage = warmBreakage(self, ahead);
-  const clearGuns = warmGuns(self, self.camera.getPosition());
+  const clearGuns = warmGuns(self, g, self.camera.getPosition());
   const held = g.players.find((p) => p.weaponId && self.soldiers[p.id]);
   const clearWeapons = (self.droppedWeapons ??= new DroppedWeapons(self)).warm(
-    held ? [{ owner: held.id, weapon: { kind: held.weapon, id: held.weaponId! } }] : [],
+    [...(held ? [{ owner: held.id, weapon: { kind: held.weapon, id: held.weaponId! } }] : []), ...found],
     ahead,
   );
   // On a small map every stand-in soldier is near enough to be drawn in full.

@@ -253,7 +253,7 @@ export function buildEmplacement(self: Renderer, name: string): EmplacementMesh 
 
 // Both armies' machine guns and mortars for the shader warm-up (frame.ts), so
 // the first one set up in battle neither bakes its meshes nor compiles.
-export function warmGuns(self: Renderer, at: pc.Vec3) {
+export function warmGuns(self: Renderer, g: RenderScene, at: pc.Vec3) {
   const names = new Set<string>();
   for (const team of ["blue", "red"] as const) {
     const faction = factionFor(self.map, team);
@@ -262,10 +262,22 @@ export function warmGuns(self: Renderer, at: pc.Vec3) {
   const roots = [...names].map((name) => buildEmplacement(self, name).root);
   // And one hot barrel: the glow is its own shader, hidden until a gun has fired long.
   if (roots.length) self.heatGlow(roots[0], 0, 0.05, 0.5).enabled = true;
+  const seat = warmGunSeat(self, g);
+  if (seat) roots.push(seat.root);
   for (const root of roots) root.setPosition(at);
   return () => {
     for (const root of roots) root.destroy();
   };
+}
+
+// A field gun as its layer sees it, a part at a time in lighter paint: taking
+// the seat stopped the picture for 0.13 s (T4, 2026-12-28).
+export function warmGunSeat(self: Renderer, g: RenderScene) {
+  const field = [...g.emplacements.values()].find((gun) => gun.field);
+  if (!field) return undefined;
+  const mesh = buildEmplacement(self, field.weaponId);
+  setFieldGunView(self, mesh, true);
+  return mesh;
 }
 
 // A crewed machine gun or mortar as its separate parts.
