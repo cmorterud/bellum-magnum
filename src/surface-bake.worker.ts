@@ -115,8 +115,11 @@ function handOver(value: unknown, buffers: Set<ArrayBuffer>) {
 }
 
 let drawing: Promise<void> | undefined;
-self.onmessage = async (e: MessageEvent<BakeRequest>) => {
-  const message = e.data;
+self.onmessage = (e: MessageEvent<BakeRequest>) => {
+  // A failure in a promise never reaches the page, which would wait for its answer for ever: told, it draws this itself.
+  attend(e.data).catch((error) => self.reportError(error));
+};
+async function attend(message: BakeRequest) {
   if (message.type === "ground") {
     field = message;
     return;
@@ -144,4 +147,4 @@ self.onmessage = async (e: MessageEvent<BakeRequest>) => {
     buffers = new Set<ArrayBuffer>();
   handOver(made, buffers);
   (self as unknown as Worker).postMessage(made, [...buffers]);
-};
+}

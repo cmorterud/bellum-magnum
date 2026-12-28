@@ -99,7 +99,11 @@ export async function coveredFrame() {
   // A hidden tab gets no frames.
   if (document.hidden) return;
   renderer.app.renderNextFrame = true;
-  await new Promise<void>((done) => renderer.app.once("frameend", () => requestAnimationFrame(() => done())));
+  await new Promise<void>((done) => {
+    renderer.app.once("frameend", () => requestAnimationFrame(() => done()));
+    // None comes while the tab is hidden, or the browser has taken the graphics card away.
+    setTimeout(done, 5000);
+  });
   // One the driver never finishes compiles in the battle.
   const until = performance.now() + 5000;
   if (renderer.quiet)

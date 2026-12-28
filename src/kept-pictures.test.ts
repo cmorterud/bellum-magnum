@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fieldEntries, fingerprint, KeptPictures, ofField } from "./kept-pictures";
 
 /** The browser's Cache, as far as it is used. */
@@ -46,6 +46,22 @@ describe("kept pictures", () => {
     expect(back).toEqual([{ key: "0,-1", positions: ground[0].positions, indices: ground[0].indices }, ground[1]]);
     expect(back![0].positions.buffer).not.toBe(back![1].positions.buffer);
     expect(await kept.takePacked("another")).toBeUndefined();
+  });
+  it("goes on without a store that does not answer", async () => {
+    vi.useFakeTimers();
+    try {
+      const never = new Promise<never>(() => {}),
+        kept = new KeptPictures("bake-1.js", site, async () => ({ ...shelf(), match: () => never }));
+      const asked = Promise.all([
+        kept.take("wood"),
+        kept.takePacked("patches"),
+        new KeptPictures("bake-1.js", site, () => never).take("wood"),
+      ]);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await asked).toEqual([undefined, undefined, undefined]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("lets the oldest battlefields go, and nothing that all of them share", async () => {
     const kept = new KeptPictures(
