@@ -28,7 +28,6 @@ function open(s: PhaseScene) {
         cast: cast.map((p) => ({ x: p.x, y: p.y, z: p.z })),
         yaw: cast[0]?.yaw ?? 0,
         next,
-        fall: s.lands === undefined ? undefined : plan.fall,
       },
       { ground: (x, z) => groundHeight(x, z, game.map), ray: (a, b) => renderer.ray(a, b) },
       !matchMedia("(prefers-reduced-motion: reduce)").matches,

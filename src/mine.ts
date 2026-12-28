@@ -8,17 +8,18 @@
 // man further out is thrown down and shaken. The crater (src/mine-shape.ts)
 // opens a patch every other tick from the middle outward, behind the column
 // of earth: dug in one tick it would stall the battle.
-import { pathfind } from "./navigation";
-import { openMineTile, type ExplosionProfile } from "./destruction";
-import { idle, type Command } from "./command";
+import type { ExplosionProfile } from "./destruction";
+import { openMineTile } from "./ground-tiles";
+import { evadeGround } from "./clear-ground";
+import type { Command } from "./command";
 import { damageEmplacements } from "./emplacements";
 import { explosionOnTanks } from "./tanks";
 import { concuss } from "./shell-shock";
 import { recordHit } from "./hit-reaction";
 import { burstRadius } from "./night";
 import { wakeWeaponDrops } from "./weapon-drops";
-import { evadePlanRules, evadeWork } from "./artillery";
-import { beyondPlayArea, blocked, dist, groundHeight, type MapDefinition } from "./map";
+import { dist, groundHeight, type MapDefinition } from "./map";
+import { layLow } from "./lay-pieces";
 import { mineRim, mineShape, mineTiles } from "./mine-shape";
 import type { V3, Vec } from "./engine/vec";
 import type { Game } from "./simulation";
@@ -37,11 +38,15 @@ export const mineRules = {
   // And shaken out to here.
   shake: 60,
   // Patches of ground opened each tick.
+  // Metres a tick the blast goes out through a wood.
+  fells: 0.8,
   ticksPerTile: 2, // 8 m patches of the crater open one at a time; the routes round each are redone too
   // Bots start clearing the ground above it this long before, and won't walk onto it.
   clearing: 14 * 30,
   clearance: 5,
 };
+// A mine that waits to be fired.
+const unfired = 1e9;
 export const mineWeapon = "Mine";
 
 export interface MineState extends Vec {
@@ -60,7 +65,12 @@ export const mineLethal = (map: MapDefinition) => mineRim(map) + mineShape.crest
 export function createMine(g: Pick<Game, "map" | "offensive">): MineState | undefined {
   const plan = g.map.mine;
   if (!plan || g.map.hold || g.map.mission) return undefined;
-  return { x: plan.x, z: plan.z, at: (g.offensive?.zeroHour?.at ?? 0) + plan.seconds * 30, opened: 0 };
+  return {
+    x: plan.x,
+    z: plan.z,
+    at: plan.seconds === undefined ? unfired : (g.offensive?.zeroHour?.at ?? 0) + plan.seconds * 30,
+    opened: 0,
+  };
 }
 
 const middle = (g: Game, m: Vec): V3 => ({ x: m.x, y: groundHeight(m.x, m.z, g.map), z: m.z });
@@ -72,16 +82,24 @@ export function advanceMine(g: Game) {
   if (g.tick < m.at) return;
   if (g.tick === m.at) blow(g, m);
   const tiles = mineTiles(g.map, m);
+  fellWood(g, m);
   if (m.opened >= tiles.length || (g.tick - m.at) % mineRules.ticksPerTile) return;
   const first = m.opened === 0,
     change = openMineTile(g.map, tiles[m.opened++], { x: m.x, y: mineShape.floor, z: m.z }, first);
   if (change) g.applyDestruction(-1, change);
 }
 
+/** Fires it so many ticks from now, or leaves it waiting again. */
+export function setMine(g: Pick<Game, "mine" | "tick">, ticks?: number) {
+  if (g.mine) g.mine.at = ticks === undefined ? unfired : Math.floor(g.tick) + ticks;
+}
+
 function blow(g: Game, m: MineState) {
   const at = middle(g, m),
     lethal = mineLethal(g.map),
-    team = g.offensive?.attacker ?? null,
+    by = g.moment?.by ?? -1,
+    team = g.moment?.team ?? g.offensive?.attacker ?? null,
+    weapon = g.moment ? g.map.moment!.words.weapon : mineWeapon,
     hits: { target: number; damage: number }[] = [];
   // Seen from above the ground, where the column stands: a trench or a bank hides a man from it.
   const eye = { ...at, y: at.y + 6 };
@@ -98,7 +116,8 @@ function blow(g: Game, m: MineState) {
     if (amount <= 0) continue;
     hits.push({ target: p.id, damage: amount });
     const before = p.hp;
-    g.damage(p, amount, -1, team, { kind: "artillery", weapon: mineWeapon, from: { ...at } });
+    // His own side's dead are nobody's credit.
+    g.damage(p, amount, p.team === team ? -1 : by, team, { kind: "artillery", weapon, from: { ...at } });
     if (p.hp > 0 && p.hp < before) recordHit(p, g.tick, "blast", at, { x: p.x, y: p.y + 1, z: p.z }, near);
   }
   if (g.map.night) g.bursts.push({ x: at.x, z: at.z, tick: g.tick, radius: burstRadius(60) });
@@ -106,6 +125,28 @@ function blow(g: Game, m: MineState) {
   explosionOnTanks(g, at, -1, null, tankProfile(lethal));
   wakeWeaponDrops(g, at, lethal + 8, 9);
   g.emit({ type: "mine", phase: "blow", at, radius: lethal, hits });
+}
+// The blast goes out through the wood, and lays it down away from itself a ring of trees at a time.
+const woods = new WeakMap<MapDefinition, { id: string; d: number }[]>();
+function fellWood(g: Game, m: MineState) {
+  const fall = g.map.moment?.fall,
+    far = fall?.kind === "mine" ? fall.fells : undefined,
+    since = g.tick - m.at;
+  if (!far) return;
+  const from = mineLethal(g.map) + since * mineRules.fells;
+  if (from > far) return;
+  let trees = woods.get(g.map);
+  if (!trees)
+    woods.set(
+      g.map,
+      (trees = Object.values(g.map.destruction!.objects)
+        .filter((o) => o.original.kind === "tree")
+        .map((o) => ({ id: o.id, d: dist(o.original, m) }))),
+    );
+  const ids = trees
+    .filter((t) => t.d >= from && t.d < Math.min(far, from + mineRules.fells) && g.map.destruction!.objects[t.id].stage < 2)
+    .map((t) => t.id);
+  if (ids.length) g.applyDestruction(-1, layLow(g.map, ids, { x: m.x, y: mineShape.floor, z: m.z }));
 }
 const tankProfile = (lethal: number): ExplosionProfile => ({
   kind: "artillery-mine",
@@ -118,47 +159,9 @@ const tankProfile = (lethal: number): ExplosionProfile => ({
   terrainReach: 0,
 });
 
-// Bots over the mine run for the nearest ground clear of it, their own side's
-// first; the rest won't walk onto it until it has gone up.
-const routes = new WeakMap<Soldier, { mine: number; path: Vec[]; next: number }>();
+/** Bots over the mine run for the nearest ground clear of it, and won't walk onto it until it has gone up. */
 export function evadeMine(g: Game, p: Soldier): Command | null {
   const m = g.mine;
-  if (!m || g.tick >= m.at + 30 || g.tick < m.at - mineRules.clearing || p.tank !== undefined || p.downed) return null;
-  const zone = mineLethal(g.map) + mineRules.clearance,
-    away = dist(p, m);
-  if (away >= zone) {
-    // On his way onto it: wait at the edge.
-    if (g.tick >= m.at || away > zone + 6 || !p.path.some((v, i) => i < 3 && dist(v, m) < zone)) return null;
-    return { ...idle(), yaw: Math.atan2(m.x - p.x, -(m.z - p.z)), pitch: p.pitch, crouch: true };
-  }
-  if (g.tick >= m.at) return null;
-  let route = routes.get(p);
-  if (!route || route.mine !== m.at) routes.set(p, (route = { mine: m.at, path: [], next: g.tick + (p.id % 10) }));
-  if (!route.path.length && g.tick >= route.next && g.scheduler.used(g.tick, "evade") < evadePlanRules.unitsPerTick) {
-    route.next = g.tick + 20;
-    const home = g.map.spawn[p.team],
-      out = Math.atan2(p.z - m.z, p.x - m.x),
-      back = Math.sign(home.x - m.x) || 1;
-    const spots = [0, 0.5, -0.5, 1, -1, 1.6, -1.6]
-      .map((turn) => ({ x: m.x + Math.cos(out + turn) * (zone + 2), z: m.z + Math.sin(out + turn) * (zone + 2) }))
-      .filter((v) => beyondPlayArea(v.x, v.z, g.map) < -1.5 && !blocked(v.x, v.z, 0.6, g.map))
-      // Six metres further to run is worth not coming out on the enemy's side.
-      .sort((a, b) => dist(p, a) - (a.x - m.x) * back * 0.15 - (dist(p, b) - (b.x - m.x) * back * 0.15));
-    const before = evadeWork();
-    for (const spot of spots.slice(0, 2)) {
-      route.path = pathfind(p, spot, g.map, true, undefined, dist(p, spot) * evadePlanRules.detour + 10);
-      if (route.path.length) break;
-    }
-    g.scheduler.charge(g.tick, "evade", evadeWork() - before);
-  }
-  while (route.path.length && dist(p, route.path[0]) < 0.5) route.path.shift();
-  // No way found yet: straight out.
-  const to = route.path[0] ?? { x: p.x + (p.x - m.x), z: p.z + (p.z - m.z) },
-    d = Math.max(0.7, dist(p, to)),
-    c = idle();
-  c.x = (to.x - p.x) / d;
-  c.z = (to.z - p.z) / d;
-  c.yaw = Math.atan2(c.x, -c.z);
-  c.sprint = true;
-  return c;
+  if (!m) return null;
+  return evadeGround(g, p, { at: m.at, clearing: mineRules.clearing, nearest: () => m, radius: mineLethal(g.map) + mineRules.clearance });
 }

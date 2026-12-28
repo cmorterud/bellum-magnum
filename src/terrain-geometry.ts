@@ -116,8 +116,10 @@ function* shapeTerrain(map: MapDefinition, key: string, cells?: Map<string, Terr
       positions.push(x, y, z);
       if (map.terrain) {
         // Slumped earth (a negative cut, D3 PR 2) is bare earth too.
-        const cut = Math.abs(terrainCut(x, z, map));
-        const [r, g, b] = soilColor(x, y, z, dark, cut),
+        const dug = terrainCut(x, z, map),
+          cut = Math.abs(dug);
+        // A deep fall of earth is every layer mixed, not a cut's one band of clay.
+        const [r, g, b] = soilColor(x, y, z, dark, dug < -1 ? Math.max(0.2, 0.8 + (dug + 1) * 0.4) : cut),
           k = shade!(x, y, z);
         colors.push(r * k, g * k, b * k, exposedEarth(cut, dark));
       } else

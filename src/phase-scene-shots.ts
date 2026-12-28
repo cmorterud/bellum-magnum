@@ -1,10 +1,10 @@
 // The cameras of a scene between phases (src/phase-scenes.ts), as a pure
 // function of where the men stand and the seconds since it began: first the men
 // who took the flag, close and low, then over their shoulders to what they go
-// on to, or the landmark coming down.
+// on to.
 import type { V3, Vec } from "./engine/vec";
 import type { FilmShot } from "./match-intro";
-import { sceneRules, type FallPlan } from "./phase-scenes";
+import { sceneRules } from "./phase-scenes";
 
 export interface ShotWorld {
   ground(x: number, z: number): number;
@@ -18,7 +18,6 @@ export interface ShotStage {
   yaw: number;
   /** What the attack goes on to. */
   next?: Vec;
-  fall?: FallPlan;
 }
 
 const chest = 1.3;
@@ -86,39 +85,15 @@ function onwardShot(stage: ShotStage, world: ShotWorld): (t: number) => FilmShot
   };
 }
 
-function fallShot(fall: FallPlan, world: ShotWorld): (t: number) => FilmShot {
-  const { camera, look } = fall,
-    y = world.ground(camera.x, camera.z) + camera.y,
-    foot = world.ground(look.x, look.z),
-    struck = sceneRules.strike / 30,
-    landed = struck + sceneRules.drop / 30;
-  return (t) => {
-    // It follows the fall down, and the blow and the landing shake it.
-    const k = smooth((t - struck) / (landed - struck)) ** 1.6,
-      since = (at: number) => (t < at ? 0 : Math.exp(-(t - at) * 4)),
-      shake = since(struck) * 0.12 + since(landed) * 0.3;
-    return {
-      x: camera.x + Math.sin(t * 61) * shake * 0.3,
-      y: y + Math.sin(t * 83) * shake * 0.3,
-      z: camera.z,
-      tx: look.x + Math.sin(t * 71) * shake,
-      ty: foot + lerp(look.y, 3, k) + Math.sin(t * 97) * shake,
-      tz: look.z,
-      fov: 64,
-    };
-  };
-}
-
 /** The camera at `t` seconds into the scene; still for a player who asked for less motion. */
 export function sceneShots(stage: ShotStage, world: ShotWorld, motion = true): (t: number) => FilmShot | null {
   const men = sceneRules.men / 30,
     first = stage.cast.length ? menShot(stage, world) : undefined,
-    then = stage.fall ? fallShot(stage.fall, world) : stage.cast.length ? onwardShot(stage, world) : undefined;
+    then = stage.cast.length ? onwardShot(stage, world) : undefined;
   return (t) => {
     if (t < men && first) return first(motion ? t / men : 0.5);
     if (!then) return null;
     const on = Math.max(0, t - men);
-    if (stage.fall) return then(motion ? on : 0);
     return then(motion ? on / (sceneRules.onward / 30) : 0.5);
   };
 }

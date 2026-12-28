@@ -135,7 +135,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // lesser jobs, and the pieces of her that a client and the room must both have.
 // 113: Eye in the Sky rebuilt (src/missions/eye/): MissionState.eye and .fog, Plane.nod and .lean for its aeroplane, the
 // enemy's tank and the patrol car on the Spring Offensive's mission field, and "eye" and "marked" events.
-export const coopProtocol = 113;
+// 115: one great moment on each big map (src/moments.ts): Snapshot.moment and "moment" events, the ground it opens
+// by a patch's name, Ypres's mine fired by hand, and new boxes at Mons, Verdun and Gallipoli.
+export const coopProtocol = 115;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -385,6 +387,7 @@ export type Snapshot = Pick<
   | "flares"
   | "strafes"
   | "mine"
+  | "moment"
   | "sections"
   | "fires"
   | "offensive"
