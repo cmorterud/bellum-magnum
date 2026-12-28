@@ -5,7 +5,7 @@
 // machine a reader gets his start button 1 s sooner, and a visitor who comes
 // straight to a battle 0.3 s.
 
-/** Begins on a battlefield's programs, away from the page. `gently`: one by one, so that the page can stop it at any time and open graphics of its own without a wait. */
+/** Begins on a battlefield's programs, away from the page. `gently`: a few at a time and never waiting for the driver, so that the website runs smoothly beside it and the page can stop it at any time. */
 export function makeProgramsAhead(map: string, gently = false): Worker {
   const worker = new Worker(new URL("./programs-ahead.worker.ts", import.meta.url), { type: "module" });
   // The game makes them itself then.
