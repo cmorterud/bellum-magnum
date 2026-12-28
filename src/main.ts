@@ -32,6 +32,8 @@ import { battlePerformance } from "./engine/battle-performance";
 import { recordDrawBreakdown } from "./engine/render/draw-breakdown";
 import { gpuHideSwitch, installGpuHide } from "./gpu-hide";
 import { prepareNavigationWork } from "./navigation";
+import { spawnRoutes } from "./spawn-front";
+import { Afterwards } from "./render/afterwards";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { dropOnDeath } from "./weapon-drops";
@@ -238,6 +240,7 @@ try {
   performance.mark("load:files");
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });
   const builtQuality = activeQuality();
+  if (behindCover && deployed && !coopMode && !coopSmoke && !drawingOff && !renderReview) building.afterwards = new Afterwards();
   await building.buildGradually({
     // Behind the cover nothing on the page needs quick answers, so it is laid faster.
     ...(behindCover ? { budgetMs: coveredSliceMs } : {}),
@@ -331,7 +334,7 @@ try {
     }
   });
   renderer.drive();
-  if (behindCover && deployed && !coopMode && !coopSmoke && !drawingOff && !renderReview) drawNothingCovered();
+  if (building.afterwards) drawNothingCovered();
   requestAnimationFrame(frame);
   // Build the bot navigation graph, then compile the match's shaders on a
   // stand-in deployment, so the first frames of the battle don't stall on them.
@@ -341,7 +344,7 @@ try {
   let coverWaited = false;
   const briefingOver = () => started || leavingForMap || coverWaited;
   const warmUp = function* () {
-    if (!coopMode && (bots || training)) yield* prepareNavigationWork(map);
+    if (spawnRoutes.checked && (bots || training)) yield* prepareNavigationWork(map);
     performance.mark("load:routes");
     if (renderReview || coopSmoke) return;
     const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, {

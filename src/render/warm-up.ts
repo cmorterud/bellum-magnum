@@ -8,6 +8,7 @@ import { debrisView, warmBreakage } from "./destruction";
 import { droppedShape, warmGuns } from "./emplacements";
 import { airshipKit } from "./map-models";
 import type { RenderScene } from "./scene";
+import { groundToFallOn } from "./shaped-ground";
 import { standInKit } from "./shared";
 
 // Where the warm-up lays what casts into the near cascades only (a body, a
@@ -35,12 +36,19 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   yield "weapon effects";
   self.battle();
   yield "battle effects";
-  if (g.tanks?.list.length) yield* self.tanks().warmTracks(g.tanks.list.map((t) => t.model));
+  if (g.tanks?.list.length) {
+    const tracks = self.tanks().warmTracks(g.tanks.list.map((t) => t.model));
+    if (self.afterwards) self.afterwards.set("tank tracks", tracks);
+    else yield* tracks;
+  }
   // Broken kit buildings show surfaces (brick, plaster, floorboards…) the
   // intact village may not: bake them now, not on the first shell to land.
   yield* self.prepareBreakageSurfaces();
   const falls = g.players.find(({ id }) => id !== self.localPlayerId && self.soldiers[id]);
-  if (falls) yield* rehearseFall(self.terrainPhysics.world, self.map, self.ragdollPose(falls).parts, falls);
+  if (falls) {
+    groundToFallOn(self, falls);
+    yield* rehearseFall(self.terrainPhysics.world, self.map, self.ragdollPose(falls).parts, falls);
+  }
   for (const drop of g.weaponDrops?.list ?? []) {
     droppedShape(self, drop);
     yield "weapons on the ground";

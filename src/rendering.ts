@@ -1,5 +1,6 @@
 import { type Lamp, nightField } from "./night";
 import type { RenderScene } from "./render/scene";
+import type { Afterwards } from "./render/afterwards";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { installSkipUnseenLight } from "./engine/render/skip-unseen-light";
 import { TintFolding } from "./engine/render/tint-folding";
@@ -631,6 +632,8 @@ export class Renderer {
   pieceWork = new PieceWork();
   // Terrain patches reshaped by explosions, rebuilt a few per frame.
   terrainWork = new Set<string>();
+  /** Set behind the loading cover: what can wait for the start button goes here (src/render/afterwards.ts). */
+  afterwards?: Afterwards;
   // Each 8 m patch keeps its entity for the collider; the ground is drawn
   // in 32 m blocks (src/engine/render/terrain-blocks.ts).
   terrainPatches = new Map<string, { entity: pc.Entity; data?: TerrainGeometry }>();
