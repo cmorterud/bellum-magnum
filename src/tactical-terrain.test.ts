@@ -1,8 +1,10 @@
 import { test, expect } from "vitest";
-import { tacticalRelief } from "./tactical-terrain";
+import { cachedRelief, prepareRelief, tacticalRelief } from "./tactical-terrain";
 import { testYard } from "./map";
+import { finish } from "./engine/sliced-work";
+import { gallipoliMap } from "./gallipoli-map";
 import { trenchMap } from "./trench-map";
-import { runtimeMap, deformExplosion, grenadeExplosionProfile } from "./destruction";
+import { artilleryExplosionProfile, runtimeMap, deformExplosion, grenadeExplosionProfile } from "./destruction";
 test("terrain overlay samples the battlefield and reflects excavation", () => {
   const map = runtimeMap(trenchMap),
     before = tacticalRelief(map, 80);
@@ -12,3 +14,21 @@ test("terrain overlay samples the battlefield and reflects excavation", () => {
   deformExplosion(map, { x: 4, y: 3, z: 4 }, grenadeExplosionProfile, () => 1);
   expect(tacticalRelief(map, 80).pixels).not.toEqual(before.pixels);
 });
+
+test.each([trenchMap, gallipoliMap])(
+  "a battle on $id takes over the ground painted while loading, and keeps its craters to itself",
+  (source) => {
+    finish(prepareRelief(source));
+    const shelled = runtimeMap(source),
+      next = runtimeMap(source),
+      fresh = tacticalRelief(next, 256).pixels;
+    expect(cachedRelief(shelled, 256).pixels).toEqual(fresh);
+    deformExplosion(shelled, { x: 4, y: 3, z: 4 }, artilleryExplosionProfile, () => 1);
+    expect(cachedRelief(shelled, 256).pixels).toEqual(tacticalRelief(shelled, 256).pixels);
+    expect(cachedRelief(next, 256).pixels).toEqual(fresh);
+    // One whose first shell fell before its map was looked at.
+    const late = runtimeMap(source);
+    deformExplosion(late, { x: 4, y: 3, z: 4 }, artilleryExplosionProfile, () => 1);
+    expect(cachedRelief(late, 256).pixels).toEqual(tacticalRelief(late, 256).pixels);
+  },
+);

@@ -3,18 +3,23 @@ import { type TerrainArea, terrainChangesSince } from "./terrain-changes";
 import { roofArea, type FortLevel, type FortRect } from "./fort-plan";
 import { hullRadius } from "./zeppelin-map";
 import type { Team } from "./sim-types";
+import { runtimeSource } from "./destruction";
+import type { Work } from "./engine/sliced-work";
 import { shownTeam } from "./team-colors";
 
 // Sample real, excavated terrain only when its revision changes. No actor data.
 export function tacticalRelief(map: MapDefinition, size = 256) {
-  const area = playArea(map);
-  const width = size,
-    height = Math.round((size * area.depth) / area.width);
-  const raster = { width, height, pixels: new Uint8ClampedArray(width * height * 4) };
-  paintRelief(map, raster, 0, width - 1, 0, height - 1);
+  const raster = blankRelief(map, size);
+  paintRelief(map, raster, 0, raster.width - 1, 0, raster.height - 1);
   return raster;
 }
-type Relief = ReturnType<typeof tacticalRelief>;
+type Relief = ReturnType<typeof blankRelief>;
+function blankRelief(map: MapDefinition, size: number) {
+  const area = playArea(map),
+    width = size,
+    height = Math.round((size * area.depth) / area.width);
+  return { width, height, pixels: new Uint8ClampedArray(width * height * 4) };
+}
 
 // Paints the texels from column x0 to x1 and row z0 to z1, inclusive.
 function paintRelief(map: MapDefinition, raster: Relief, x0: number, x1: number, z0: number, z1: number) {
@@ -69,14 +74,32 @@ export function patchRelief(map: MapDefinition, raster: Relief, changes: readonl
 // Fallen trees and broken cover change the destruction revision but not the
 // ground, so keep the sampled relief until the terrain itself is cut again,
 // and then repaint only where it was cut (src/terrain-changes.ts).
+// The ground before its first crater, by the map a battle's own copy was made
+// from: painted while the map loads, as it cost a battle's first frame 20 ms.
+const untouchedRelief = new WeakMap<MapDefinition, Relief>(),
+  reliefSize = 256,
+  rowsAtOnce = 16;
+/** Paints the ground that every battle on this map starts from, some rows at a time. */
+export function* prepareRelief(map: MapDefinition): Work {
+  const source = runtimeSource(map) ?? map;
+  if (map.fort || map.zeppelin || untouchedRelief.has(source)) return;
+  const raster = blankRelief(source, reliefSize);
+  for (let z = 0; z < raster.height; z += rowsAtOnce) {
+    paintRelief(source, raster, 0, raster.width - 1, z, Math.min(raster.height, z + rowsAtOnce) - 1);
+    yield;
+  }
+  untouchedRelief.set(source, raster);
+}
 const reliefCache = new WeakMap<object, Map<number, { terrainRevision: number; raster: Relief }>>();
-function cachedRelief(map: MapDefinition, size: number) {
+export function cachedRelief(map: MapDefinition, size: number) {
   const state = map.destruction;
   if (!state) return tacticalRelief(map, size);
   const terrainRevision = state.terrainRevision ?? state.revision;
   let bySize = reliefCache.get(state);
   if (!bySize) reliefCache.set(state, (bySize = new Map()));
   let entry = bySize.get(size);
+  const untouched = !entry && size === reliefSize && untouchedRelief.get(runtimeSource(map) ?? map);
+  if (untouched) bySize.set(size, (entry = { terrainRevision: 0, raster: { ...untouched, pixels: untouched.pixels.slice() } }));
   if (entry && entry.terrainRevision !== terrainRevision) {
     const changes = terrainChangesSince(state, entry.terrainRevision);
     if (changes) {
@@ -91,7 +114,7 @@ function cachedRelief(map: MapDefinition, size: number) {
 export function drawTacticalTerrain(
   canvas: HTMLCanvasElement,
   map: MapDefinition,
-  size = map.fort || map.zeppelin ? 720 : 256,
+  size = map.fort || map.zeppelin ? 720 : reliefSize,
   level: FortLevel = "gallery",
 ) {
   // Zeppelin floor plan: the hull from above, the keel's rooms and corridor
