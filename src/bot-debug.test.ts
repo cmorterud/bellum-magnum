@@ -27,4 +27,5 @@ it("the decision log keeps each bot's last decisions from game events and mode c
   const card = botCard(g, p, log);
   expect(card.split("\n")[0]).toContain(`#${p.id} ${p.team}`);
   expect(decisionLine(g, { id: 1, tick: 1, type: "reload", actor: 2 })).toBeUndefined();
-});
+  // Twenty seconds of a whole battle on Mons: 2.6 to 5.5 s on a runner.
+}, 30_000);
