@@ -78,3 +78,20 @@ test("reports deployment latency and separates the opening and first barrage int
   expect(p.summary().barrage).toBeNull();
   expect(p.summary().startToFirstTickMs).toBeUndefined();
 });
+
+test("tells what late frames spend their time on from what the others do", () => {
+  const p = new BattlePerformance(() => 0);
+  p.enabled = true;
+  p.reset(0);
+  p.frame(0, 1, false);
+  for (const [at, page] of [
+    [17, 10],
+    [34, 12],
+    [67, 26],
+  ]) {
+    p.time("page", page);
+    p.frame(at, 2, false);
+  }
+  expect(p.summary().onTime).toEqual({ frames: 2, meanMs: { page: 11 } });
+  expect(p.summary().late).toEqual({ frames: 1, meanMs: { page: 26 } });
+});

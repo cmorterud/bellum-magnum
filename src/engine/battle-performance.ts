@@ -30,6 +30,20 @@ class Timing {
     };
   }
 }
+/** A picture this late missed a refresh of a 60 Hz screen. */
+export const lateFrameMs = 25;
+// What a kind of frame spends its time on, all of them together.
+class Share {
+  frames = 0;
+  private ms: Record<string, number> = {};
+  add(phases: Record<string, number>) {
+    this.frames++;
+    for (const [name, ms] of Object.entries(phases)) this.ms[name] = (this.ms[name] ?? 0) + ms;
+  }
+  summary() {
+    return { frames: this.frames, meanMs: Object.fromEntries(Object.entries(this.ms).map(([name, ms]) => [name, ms / this.frames])) };
+  }
+}
 export class BattlePerformance {
   enabled = false;
   private stages = new Map<string, Timing>();
@@ -45,6 +59,8 @@ export class BattlePerformance {
   private totals: Record<string, number> = {};
   private last?: number;
   private lastTick = 0;
+  private onTime = new Share();
+  private late = new Share();
   private slow: { tick: number; frameMs: number; phases: Record<string, number>; counts: Record<string, number> }[] = [];
   constructor(private clock: () => number = () => performance.now()) {}
   reset(operationStart?: number) {
@@ -60,6 +76,8 @@ export class BattlePerformance {
     this.counts = {};
     this.totals = {};
     this.slow = [];
+    this.onTime = new Share();
+    this.late = new Share();
     this.last = undefined;
   }
   begin() {
@@ -67,7 +85,11 @@ export class BattlePerformance {
   }
   end(name: string, start: number | undefined) {
     if (start === undefined || !this.enabled) return;
-    const ms = Math.max(0, this.clock() - start);
+    this.time(name, Math.max(0, this.clock() - start));
+  }
+  /** A stage timed elsewhere. */
+  time(name: string, ms: number) {
+    if (!this.enabled) return;
     let stats = this.stages.get(name);
     if (!stats) {
       stats = new Timing();
@@ -103,6 +125,7 @@ export class BattlePerformance {
       const ms = now - this.last;
       if (Number.isFinite(ms) && ms > 0) {
         this.frames.add(ms);
+        (ms > lateFrameMs ? this.late : this.onTime).add(this.pending);
         if (this.lastTick < 300) this.opening.add(ms);
         if (this.firstImpactTick !== undefined && tick < this.firstImpactTick + 150) this.barrage.add(ms);
         if (ms > 1000 / 30) {
@@ -133,6 +156,8 @@ export class BattlePerformance {
       ),
       counters: { ...this.totals },
       stages: Object.fromEntries([...this.stages].map(([name, stats]) => [name, stats.summary()])),
+      onTime: this.onTime.summary(),
+      late: this.late.summary(),
       slowFrames: structuredClone(this.slow),
     };
   }
