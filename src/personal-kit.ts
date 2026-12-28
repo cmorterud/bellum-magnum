@@ -1,25 +1,49 @@
-// What the player's own soldier wears for his rank and the kit he has earned
-// (src/kit-unlocks.ts), drawn on his model in third person and on his sleeve
-// in first person (src/career-insignia.ts). Bots and other players' soldiers
-// keep the plain kit. Parts are in the same upper-body/hip space as the army
+// What a player's soldier wears for his rank and the kit he has earned
+// (src/kit-unlocks.ts), drawn on his model in third person and on his own
+// sleeve in first person (src/career-insignia.ts). Other players' come from
+// the room (src/player-look.ts); bots keep the plain kit. Parts are in the same upper-body/hip space as the army
 // kit (src/soldier-kit.ts) and merge into the same meshes: triangles, never
 // draw calls.
 import { officerRank } from "./career";
 import type { SoldierClass } from "./soldier-classes";
 import { front, type KitFaction, type KitPart } from "./soldier-kit";
 
-/** Set by main before each deployment: who is the player, his rank and worn kit. */
-export const personalKit: { playerId: number; rank: number; worn: string[]; ribbons: (readonly string[])[] } = {
-  playerId: -1,
-  rank: 0,
-  worn: [],
-  ribbons: [],
-};
-/** A short tag for this soldier's personal look, so a model is rebuilt when it changes; "" for everyone else. */
-export function personalKitSig(p: { id: number }): string {
-  if (p.id !== personalKit.playerId || (personalKit.rank === 0 && personalKit.worn.length === 0)) return "";
-  return `r${personalKit.rank}.${personalKit.worn.join(".")}.${personalKit.ribbons.length}`;
+export interface PersonalKit {
+  rank: number;
+  worn: readonly string[];
+  /** The stripes of each ribbon on his bar. */
+  ribbons: readonly (readonly string[])[];
 }
+type Tagged = PersonalKit & { sig: string };
+// What each player should wear, and what his model has on. Making a model
+// again makes the whole side's batch again, a quarter of a second in one
+// frame, so somebody who joins mid-battle is dressed when his model is next
+// built anyway: a change of class, or the next battle.
+const issued = new Map<number, Tagged>(),
+  dressed = new Map<number, Tagged>();
+/** What this player should wear from now on; undefined for a bot. */
+export function issueKit(id: number, kit: PersonalKit | undefined) {
+  if (!kit) issued.delete(id);
+  else {
+    // A private with nothing to show is dressed like any other soldier.
+    const plain = !kit.rank && !kit.worn.length;
+    issued.set(id, { ...kit, sig: plain ? "" : `r${kit.rank}.${kit.worn.join(".")}.${kit.ribbons.map((r) => r.join("")).join(".")}` });
+  }
+}
+/** Every player's kit handed in, before a battle's own is issued. */
+export const clearKits = () => issued.clear();
+/** Called as a soldier's model is built: he puts on what he was issued. */
+export function dress(id: number) {
+  const kit = issued.get(id);
+  if (kit?.sig) dressed.set(id, kit);
+  else dressed.delete(id);
+}
+/** What this soldier's model has on; undefined for a plain soldier. */
+export const personalKit = (p: { id: number }): PersonalKit | undefined => dressed.get(p.id);
+/** The rank of the player who has this soldier, whatever his model has on yet; undefined when not known. */
+export const issuedRank = (id: number) => issued.get(id)?.rank;
+/** A short tag for a soldier's personal look, the same for the same look; "" for everyone else. */
+export const personalKitSig = (p: { id: number }): string => dressed.get(p.id)?.sig ?? "";
 
 type P3 = [number, number, number];
 // A strap or cord from one point to another (as src/class-kit-look.ts draws them).

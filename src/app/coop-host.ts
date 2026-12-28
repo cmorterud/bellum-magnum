@@ -14,7 +14,7 @@ import type { Loadout } from "../loadouts";
 import type { MusterView } from "../coop/muster";
 import type { CoopSetup, RoomMessage } from "../coop/protocol";
 import { el } from "./page-shell";
-import { autoJoin, coopEndpoint, coopRoom, netProfileAuto, params } from "./params";
+import { autoJoin, coopEndpoint, coopRoom, netProfileAuto, params, party } from "./params";
 import { headquarters, coopMapFor, map, pageCoopMode } from "./page-map";
 import {
   accumulator,
@@ -36,7 +36,7 @@ import {
   setYaw,
 } from "./battle-state";
 import { battlefield, coopRallyVoices, coopSaluteVoices, sound } from "./sounds";
-import { pageVersus, playerSide } from "./soldier";
+import { ownLook, pageVersus, playerSide } from "./soldier";
 import { chosenLoadout, setChosenLoadout, difficulty, loadoutPicker, setLoadoutPicker, rainOn, tanksOn } from "./kit-choice";
 import {
   leaveFor,
@@ -96,6 +96,7 @@ function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, se
 const coopSessionHost: CoopSessionHost = {
   headquarters,
   leaveFor,
+  party,
   get accumulator() {
     return accumulator;
   },
@@ -231,6 +232,9 @@ const coopSessionHost: CoopSessionHost = {
   },
   set pitch(v) {
     setPitch(v);
+  },
+  get ownLook() {
+    return ownLook;
   },
   get playerSide() {
     return playerSide;

@@ -19,9 +19,10 @@ import {
 import { type SoldierIdentity, soldierIdentity, operationOrderHead, soldierTitle } from "../soldier-record";
 import { isNameSeed, playerNameLine } from "../soldier-name";
 import { holdSide, wavesBeaten } from "../hold-line";
-import { personalKit } from "../personal-kit";
+import { clearKits, issueKit } from "../personal-kit";
+import { lookOf, ribbonsOf, wornOf } from "../player-look";
 import { wornKit, toggleKit } from "../kit-unlocks";
-import { ribbonViews, entryReport } from "../career-ui";
+import { entryReport } from "../career-ui";
 import { factionFor } from "../loadouts";
 import { namePickerHTML } from "../name-picker";
 import { viewInsignia } from "../career-insignia";
@@ -103,13 +104,17 @@ export let teamworkThisMatch = { revives: 0, dressings: 0 };
 export const setTeamworkThisMatch = (value: typeof teamworkThisMatch) => (teamworkThisMatch = value);
 // The player's own rank and earned kit on his model and cuff (src/personal-kit.ts).
 // Training and demos wear the plain kit.
+let dressedPlayer = -1;
 export function wearEarnedKit(playerId = coopMode ? -1 : 0) {
-  const on = serviceCounts && !training;
-  personalKit.playerId = on ? playerId : -1;
-  personalKit.rank = on ? rankFor(career.merit) : 0;
-  personalKit.worn = on ? wornKit(career) : [];
-  personalKit.ribbons = on ? ribbonViews(career).map((v) => v.stripes) : [];
+  // The room says what everyone online wears, this player too (src/app/coop-session.ts).
+  if (coopMode) return;
+  clearKits();
+  dressedPlayer = playerId;
+  const look = ownLook();
+  if (look) issueKit(playerId, { rank: look.rank, worn: wornOf(look), ribbons: ribbonsOf(look) });
 }
+/** How this player looks to the others online (src/player-look.ts); nothing where the service record doesn't count. */
+export const ownLook = () => (serviceCounts && !training ? lookOf({ ...career, name: ownName() ?? career.name }) : undefined);
 wearEarnedKit();
 // Earned kit taken off or put back on from the service record card.
 document.addEventListener("click", (e) => {
@@ -117,7 +122,7 @@ document.addEventListener("click", (e) => {
   if (!button) return;
   career = toggleKit(career, button.dataset.kit!);
   saveRecord(career, browserStorage);
-  wearEarnedKit(personalKit.playerId === -1 ? undefined : personalKit.playerId);
+  wearEarnedKit(dressedPlayer);
   const on = wornKit(career).includes(button.dataset.kit!);
   button.classList.toggle("worn", on);
   button.setAttribute("aria-pressed", String(on));

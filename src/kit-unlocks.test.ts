@@ -3,7 +3,7 @@ import { enterBattle, freshRecord, maxRank, rankMerit, type BattleReport } from 
 import { entryReport, kitLocker } from "./career-ui";
 import { cuffRankParts } from "./career-insignia";
 import { earnedKit, kitBetween, kitFor, kitName, kitUnlocks, toggleKit, wornKit } from "./kit-unlocks";
-import { earnedKitParts, personalKit, personalKitSig, rankParts } from "./personal-kit";
+import { dress, earnedKitParts, issuedRank, issueKit, personalKit, personalKitSig, rankParts } from "./personal-kit";
 import { kitFactions } from "./soldier-kit";
 
 const at = (merit: number) => ({ ...freshRecord(), merit });
@@ -67,13 +67,29 @@ describe("kit earned with rank", () => {
 });
 
 describe("personal kit on the model", () => {
-  it("only marks the player's own soldier", () => {
-    Object.assign(personalKit, { playerId: 3, rank: 2, worn: ["unit-patch"], ribbons: [] });
-    expect(personalKitSig({ id: 3 })).toMatch(/^r2\./);
-    expect(personalKitSig({ id: 0 })).toBe("");
-    Object.assign(personalKit, { playerId: 3, rank: 0, worn: [] });
+  it("marks each player's soldier once his model is built", () => {
+    issueKit(3, { rank: 2, worn: ["unit-patch"], ribbons: [] });
+    // Issued, and named by his rank at once; worn from the next time his model is built.
+    expect(issuedRank(3)).toBe(2);
     expect(personalKitSig({ id: 3 })).toBe("");
-    Object.assign(personalKit, { playerId: -1 });
+    dress(3);
+    expect(personalKitSig({ id: 3 })).toMatch(/^r2\./);
+    expect(personalKit({ id: 3 })?.worn).toEqual(["unit-patch"]);
+    expect(personalKitSig({ id: 0 })).toBe("");
+    // Two players of one look share a model; other ribbons make another.
+    issueKit(5, { rank: 2, worn: ["unit-patch"], ribbons: [] });
+    issueKit(6, { rank: 2, worn: ["unit-patch"], ribbons: [["#fff"]] });
+    [5, 6].forEach(dress);
+    expect(personalKitSig({ id: 5 })).toBe(personalKitSig({ id: 3 }));
+    expect(personalKitSig({ id: 6 })).not.toBe(personalKitSig({ id: 3 }));
+    issueKit(3, { rank: 0, worn: [], ribbons: [] });
+    dress(3);
+    expect(personalKitSig({ id: 3 })).toBe("");
+    expect(issuedRank(3)).toBe(0);
+    for (const id of [3, 5, 6]) {
+      issueKit(id, undefined);
+      dress(id);
+    }
   });
 
   it("draws every item for every army, and nothing when nothing is worn", () => {
