@@ -1,5 +1,4 @@
 import { benchDrills, isBenchGoal, mortarDrill, strafeDistance, type TrainingSession } from "./training";
-import { formatDelta, formatTrialTime, nextMedal } from "./training-trial";
 import {
   bayonetLane,
   demolitionMarks,
@@ -96,6 +95,7 @@ export interface TrainingCue {
 
 export function trainingCue(session: TrainingSession, g: Game): TrainingCue | undefined {
   if (session.basic) return session.basic.marker(g);
+  if (session.shoot) return session.shoot.marker();
   if (session.free) return;
   const route = session.routePoint;
   if (route && session.nextStation !== null) {
@@ -229,31 +229,7 @@ export function trainingHUD(session: TrainingSession, g: Game) {
     <h2>${escape(session.station.name)}</h2>
     ${session.free ? "" : `<div class="training-progress" aria-label="Exercise progress">${session.goals.map((id) => `<i class="${done.has(id) ? "passed" : ""}"></i>`).join("")}</div>`}
     ${cue ? `<small class="training-direction"><span class="training-bearing" style="transform:rotate(${bearing}rad)">↑</span> ${escape(cue.label)} · ${Math.round(dist(p, cue.at))} m</small>` : ""}
-    ${trialClock(session)}
     <small>${pauseName()} · TRAINING MENU</small>`;
-}
-
-export function trialClock(session: TrainingSession) {
-  const trial = session.trial;
-  if (!trial) return "";
-  if (!trial.started) return `<small class="training-trial waiting">⏱ 0:00.0 · Clock starts when you move</small>`;
-  const target = nextMedal(trial.ticks);
-  // Ahead or behind your best run at the last station passed.
-  const last = trial.splits.length - 1,
-    best = session.bestSplits?.[last];
-  const delta =
-    last >= 0 && best !== undefined
-      ? ` <span class="${trial.splits[last] <= best ? "ahead" : "behind"}">${formatDelta(trial.splits[last] - best)}</span>`
-      : "";
-  return `<small class="training-trial ${target?.id ?? "none"}">⏱ <b>${formatTrialTime(trial.ticks)}</b>${delta}${target ? ` · ${target.label} pace, under ${formatTrialTime(target.ticks)}` : " · Past bronze, finish it"}</small>`;
-}
-
-/** The split line under "Station complete" during a timed run. */
-export function splitLine(session: TrainingSession, index = session.lesson) {
-  const split = session.trial?.splits[index] ?? (session.trialResult && session.trialResult.splits[index]);
-  if (split === undefined) return "";
-  const best = session.bestSplits?.[index];
-  return `<span class="training-split">Split ${formatTrialTime(split)}${best !== undefined ? ` <b class="${split <= best ? "ahead" : "behind"}">${formatDelta(split - best)} vs best</b>` : ""}</span>`;
 }
 
 export function trainingPrompt(session: TrainingSession, g: Game, settings: ControlSettings) {
@@ -269,14 +245,14 @@ export function trainingPrompt(session: TrainingSession, g: Game, settings: Cont
           ? `Take the marked ramp out of the trench, then follow the road to ${trainingStations[next].name}.`
           : `Follow the marked route to ${trainingStations[next].name}. The exercise starts when you arrive.`;
     const title = session.completed === trainingStations.length ? "Training course complete" : "Station complete";
-    return `<strong class="training-passed">✓ ${title}</strong>${splitLine(session)}${sergeant(sergeantLines[session.id].done)}<span>${controlsIn(action, settings)}</span>`;
+    return `<strong class="training-passed">✓ ${title}</strong>${sergeant(sergeantLines[session.id].done)}<span>${controlsIn(action, settings)}</span>`;
   }
   const cue = trainingCue(session, g),
     distance = cue ? dist(p, cue.at) : Infinity;
   let instruction: string;
   switch (goal) {
     case "walk":
-      return `${sergeant("Welcome to the depot, recruit. Ten exercises stand between you and the front, and each one is something that will keep you alive out there. Do them in order and do them quick: the clock is running.")}
+      return `${sergeant("Welcome to the depot, recruit. Ten exercises stand between you and the front, and each one is something that will keep you alive out there. Do them in order.")}
       <span>${controlsIn("Hold {forward} to walk into the highlighted circle.", settings)}</span>`;
     case "sprint":
       instruction = `${settings.toggleSprint ? "Tap" : "Hold"} {sprint} while moving into the next circle.`;
@@ -553,6 +529,7 @@ export function bindTrainingMenu(
   for (const mode of modes)
     mode.onchange = () => {
       if (mode.value === "basic") session.startBasic();
+      else if (mode.value === "shoot") session.startShoot();
       else if (mode.value === "course") session.restartCourse();
       else session.practice = true;
       show();
@@ -606,22 +583,24 @@ export function bindTrainingMenu(
   });
 }
 
-type CampMode = "basic" | "course" | "free";
-const campMode = (session: TrainingSession): CampMode => (session.basic ? "basic" : session.free ? "free" : "course");
+type CampMode = "basic" | "shoot" | "course" | "free";
+const campMode = (session: TrainingSession): CampMode =>
+  session.basic ? "basic" : session.shoot ? "shoot" : session.free ? "free" : "course";
 const campModes: [CampMode, string, string][] = [
   ["basic", "Basic training", "About eight minutes. A sergeant shows you every move, then takes you over the top."],
-  ["course", "Timed course", "Ten stations against the clock, for a medal and a place on the board."],
+  ["shoot", "Shoot house", "A minute against the clock: down a rope, room to room, ring the bell. Then beat your time."],
+  ["course", "Ten exercises", "Every weapon and drill in the camp, one station at a time."],
   ["free", "Free practice", "The whole camp, every weapon, no orders."],
 ];
 export function trainingMenu(session: TrainingSession, started: boolean) {
-  return `<fieldset class="camp-choices" aria-label="What to do at the camp">${campModes
+  return `<fieldset class="camp-choices four" aria-label="What to do at the camp">${campModes
     .map(
       ([id, name, about]) =>
         `<label><input type="radio" name="camp-mode" value="${id}" ${id === campMode(session) ? "checked" : ""}><b>${name}</b><span>${about}</span></label>`,
     )
     .join(
       "",
-    )}</fieldset><p class="camp-friend" hidden><button type="button" class="secondary" id="training-friend">Train with a friend</button><span>Basic training for two to four players. You get a link to send.</span></p><details class="training-settings" ${started && !session.basic ? "open" : ""}><summary>One exercise at a time, and every weapon</summary><fieldset class="training-menu"><legend>Training setup</legend>
+    )}</fieldset><p class="camp-friend" hidden><button type="button" class="secondary" id="training-friend">Train with a friend</button><span>Basic training for two to four players. You get a link to send.</span></p><details class="training-settings" ${started && !session.basic && !session.shoot ? "open" : ""}><summary>One exercise at a time, and every weapon</summary><fieldset class="training-menu"><legend>Training setup</legend>
     <label><input id="training-free" type="checkbox" ${session.free ? "checked" : ""}> Free practice</label>
     <label>Exercise <select id="training-station">${trainingStations.map((s, i) => `<option value="${i}" ${i === session.lesson ? "selected" : ""}>${i + 1}. ${escape(s.name)}</option>`).join("")}</select></label>
     <label>Faction equipment <select id="training-faction">${[

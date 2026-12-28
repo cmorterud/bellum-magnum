@@ -1,6 +1,6 @@
 import { engineBoiler, railheadRules, railheadWagonPlacements, wagonWidth } from "./railhead-map";
 import type { V3 } from "./engine/vec";
-import { Builder, type CampMesh } from "./training-camp";
+import { Builder, type CampMesh } from "./painted-builder";
 
 // What rolls through the Railhead goods yard (src/railhead-map.ts), and the
 // footbridge over it: the two rakes with their engines, and the ammunition

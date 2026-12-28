@@ -137,7 +137,15 @@ import { sound, battlefield, scored, skyPlanes, updateSoundCues, markEar, coopRa
 import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
 import { tallyReporter, fieldReports, playingBeacon } from "./reports";
 import { hitFeel } from "./hit-feel";
-import { placeRecruit, playBasicSounds, showBasicReport, showTrainingDebrief, updateTrainingMarker, sergeantCalls } from "./training-page";
+import {
+  placeRecruit,
+  shootHousePage,
+  playBasicSounds,
+  showBasicReport,
+  showTrainingDebrief,
+  updateTrainingMarker,
+  sergeantCalls,
+} from "./training-page";
 import { glasses, drawGlasses } from "./glasses";
 import { steadyScope, drawScope } from "./scope";
 import { openBuilding, holdGhost, drawValour, drawHold } from "./valour-hold";
@@ -413,8 +421,7 @@ export function stepSimulation() {
   game.step(input);
   // ?tank=1: begin in command of your side's tank.
   if (game.tick === 1 && params.get("tank") === "1" && !autoplay) takeCommand(game, game.localPlayer);
-  const finaleWasPassed = training?.finalePassed,
-    clockWasRunning = training?.trial?.started;
+  const finaleWasPassed = training?.finalePassed;
   training?.observe(game, input);
   const basic = training?.basic;
   if (basic) {
@@ -426,9 +433,7 @@ export function stepSimulation() {
     }
     if (training && basic.done && !trainingDebriefOpen) showBasicReport(training, basic);
   }
-  // A start beep when the clock first runs, a click for each station split.
-  if (training?.trial?.started && !clockWasRunning) sound(880, 0.12, 0.05);
-  if (training?.splitAt !== undefined && training.nextStation !== null) sound(1175, 0.07, 0.04);
+  if (training?.shoot) shootHousePage!.follow(training, training.shoot, trainingDebriefOpen);
   battlePerformance.end("simulation", simStart);
   settleTick();
   const diagnosticsStart = battlePerformance.begin();
@@ -444,7 +449,7 @@ export function stepSimulation() {
   if (training?.finalePassed && !finaleWasPassed) showTrainingDebrief(training);
   const nextStation = training?.advanceRoute(game);
   if (training && nextStation != null) {
-    training.select(nextStation, false, true);
+    training.select(nextStation);
     start({ x: game.localPlayer.x, z: game.localPlayer.z, yaw, pitch });
   }
 }

@@ -389,11 +389,11 @@ export function hud(host: HudHost, now: number) {
     const left = (team: Soldier["team"]) => String(host.game.players.filter((q) => q.team === team && q.hp > 0).length);
     score = [left("blue"), left("red"), "MEN LEFT"];
     host.trainingOverlay.hidden = host.trainingAction.hidden = true;
+  } else if (host.training?.shoot) {
+    host.trainingOverlay.hidden = host.trainingAction.hidden = true;
   } else if (host.training) {
     score = [String(host.training.completed), String(trainingStations.length), "TRAINING"];
-    staged.sectors = host.training.trial
-      ? '<span class="mode-tag">TIMED COURSE<small>PAUSES DON\u2019T COUNT</small></span>'
-      : '<span class="mode-tag">FIELD EXERCISES<small>NO TIME LIMIT</small></span>';
+    staged.sectors = '<span class="mode-tag">FIELD EXERCISES<small>NO TIME LIMIT</small></span>';
     host.trainingOverlay.hidden = !clearHUD;
     host.trainingAction.hidden = !clearHUD || p.hp <= 0 || host.training.free || host.params.has("overview");
     if (!host.trainingOverlay.hidden) staged.training = host.trainingPack!.trainingHUD(host.training, host.game);

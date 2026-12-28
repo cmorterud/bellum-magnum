@@ -4,7 +4,7 @@
 import * as pc from "playcanvas";
 import { uploadInstances } from "../engine/render/used-upload";
 import { hillHeight, type MapDefinition } from "../map";
-import { Builder } from "../training-camp";
+import { Builder } from "../painted-builder";
 import { rock } from "./plain-dressing";
 
 const rules = { cell: 4.2, reach: 92, step: 7, share: 0.62 };

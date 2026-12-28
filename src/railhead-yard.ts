@@ -1,7 +1,7 @@
 import type { MapDefinition } from "./map";
 import { railheadRules } from "./railhead-map";
 import { footbridge } from "./railhead-trains";
-import { Builder, linear, type CampMesh } from "./training-camp";
+import { Builder, linear, type CampMesh } from "./painted-builder";
 
 // The look of the Railhead goods yard (src/railhead-map.ts). The footbridge, the
 // ration stores, the water cranes and the yard walls are plain solid boxes in

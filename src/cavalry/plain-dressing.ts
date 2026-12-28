@@ -3,7 +3,7 @@
 // going by on either hand, rocks, and what earlier fighting left. All of it
 // stands clear of the riders' ground, so nothing here has to stop anyone.
 import type { MapDefinition } from "../map";
-import { Builder, type CampMesh } from "../training-camp";
+import { Builder, type CampMesh } from "../painted-builder";
 import { gunPlaces } from "./battery";
 import { plainHeight } from "./horse";
 import type { ChargeSetting } from "./setting";

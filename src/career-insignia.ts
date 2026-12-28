@@ -3,7 +3,7 @@
 // the sleeve itself (src/view-sleeve.ts): y runs up the forearm from the wrist.
 // Only the left forearm (the hand on the handguard) is in view, so
 // everything earned is worn there: the crossed rifles of the skill-at-arms
-// badge (a gold time on the Training course) just above the cuff, overseas
+// badge (a gold time through the shoot house) just above the cuff, overseas
 // service chevrons above them and gold wound stripes nearer the elbow.
 // (The British Army wore chevrons on the right sleeve; the French wore their
 // front chevrons on the left. A deliberate liberty, so they can be seen.)

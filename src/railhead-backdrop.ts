@@ -1,5 +1,5 @@
 import { railheadRules } from "./railhead-map";
-import { Builder, type CampMesh } from "./training-camp";
+import { Builder, type CampMesh } from "./painted-builder";
 
 // What lies outside the Railhead goods yard (src/railhead-yard.ts): nothing
 // you can reach, only what a soldier sees over the walls and the camera sees

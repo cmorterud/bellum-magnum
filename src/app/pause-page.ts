@@ -355,15 +355,15 @@ export function pausePage(host: PauseHost) {
     : online
       ? "The battle goes on. You can still be hit."
       : training
-        ? training.basic
+        ? training.basic || training.shoot
           ? "Carry on, or pick something else to do."
           : "Carry on with your exercise, or pick another."
         : "The battle is stopped.";
   const action = (id: string, label: string, confirm = "", attributes = "") =>
     `<button type="button" class="secondary" id="${id}"${confirm ? ` data-confirm="${confirm}"` : ""}${attributes}>${label}</button>`;
   const actions = training
-    ? action("restart", training.basic ? "Start again" : "Restart exercise") +
-      action("restart-trial", training.trial ? "Restart timed course" : "Run the timed course") +
+    ? action("restart", training.basic ? "Start again" : training.shoot ? "Run it again" : "Restart exercise") +
+      (training.shoot ? "" : action("restart-trial", "Run the shoot house")) +
       action("headquarters", "Leave training")
     : online
       ? action(

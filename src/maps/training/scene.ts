@@ -12,7 +12,9 @@ export const trainingScene: MapScene = {
     vignette: 0.16,
     exposure: 1.1,
     ambient: 2.1,
+    // Pasture until the depot came: grass wherever boots haven't worn it away.
+    ground: { cover: 0.68, green: "#586839", straw: "#8c8757" },
   },
   wind: { strength: 0.36, gust: 0.24, toward: 70 },
-  scatter: [tuft("#5b6c42", "#95a066"), stones("#9a9384", "#77705f"), brass(0.05), stakes(0.012)],
+  scatter: [tuft("#586a36", "#8f8d59", 2.2), stones("#9a9384", "#77705f"), brass(0.05), stakes(0.012)],
 };

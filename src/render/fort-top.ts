@@ -4,7 +4,7 @@ import { lookNoise } from "../battlefield-look";
 import { fortStep, inFortRect, roofArea, type FortRect } from "../fort-plan";
 import { holeDepth } from "../fort-roof";
 import { fortLevels } from "../fort-vaux-map";
-import { Builder } from "../training-camp";
+import { Builder } from "../painted-builder";
 import type { Renderer } from "../rendering";
 import { addStone } from "../loose-stone";
 

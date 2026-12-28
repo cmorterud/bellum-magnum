@@ -22,7 +22,14 @@ export const newcomerBattles = 3;
 export const stillNew = (record: Pick<ServiceRecord, "battles" | "captures">) => record.captures === 0 && record.battles < newcomerBattles;
 
 // Any of these means the visitor has chosen for himself, or has been here a while.
-const chosen = [saveKeys.side, saveKeys.difficulty, saveKeys.loadout, saveKeys.lastMap, saveKeys.trainingTimes] as const;
+const chosen = [
+  saveKeys.side,
+  saveKeys.difficulty,
+  saveKeys.loadout,
+  saveKeys.lastMap,
+  saveKeys.trainingTimes,
+  saveKeys.shootHouseTimes,
+] as const;
 
 /** Run once a page load, before anything reads the choices. Scripted runs keep the game's own defaults. */
 export function welcomeNewcomer(store: Store, params = new URLSearchParams()) {

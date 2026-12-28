@@ -137,11 +137,12 @@ export function pauseHost(): PauseHost {
     },
     restart: () => {
       if (training?.basic) training.startBasic();
+      else if (training?.shoot) training.startShoot();
       else if (training) training.select(training.lesson, true);
       start();
     },
     restartCourse: () => {
-      training?.restartCourse();
+      training?.startShoot();
       start();
     },
     leave: leaveRoom,

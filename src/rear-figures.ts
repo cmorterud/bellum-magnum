@@ -1,7 +1,7 @@
 import { groundHeight, type MapDefinition } from "./map";
 import { standInRules } from "./soldier-standins";
 import { trenchStretches } from "./trench-dressing";
-import { trainingCampDressed, trainingCampFigures } from "./training-camp";
+import { trainingCampDressed, trainingCampFigures } from "./camp-life";
 
 // Life behind the line (polish A5 PR 2). Purely cosmetic figures drawn with
 // their army's stand-in pieces (src/soldier-standins.ts): no colliders, no

@@ -30,7 +30,7 @@ const madFigures: Vec[] = [
   { x: -2, z: 37 },
 ];
 const madLeadIn = 3 * 30;
-// The machine gun lies on the bench behind the firing line, as on the timed course.
+// The machine gun lies on the bench behind the firing line, as at the weapon range.
 const lewisBench = { x: 9, y: 0.55, z: 76 };
 /** Where each recruit's own Lewis lies: end to end along the bench, or in the middle for one alone. */
 const lewisAt = (b: BasicTraining, who = b.who) => {

@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { markTrainingDone, shownHints, trainingDone } from "./onboarding";
-import { recordTrialTime } from "./training-trial";
 import { controlHints } from "./control-hints";
 import { freshControls } from "./controls";
 
@@ -23,7 +22,7 @@ describe("first-time onboarding", () => {
   });
   it("counts a recorded course time as trained and survives blocked storage", () => {
     const store = memory();
-    recordTrialTime(9000, store);
+    store.setItem("sector-control-training-times", "[]");
     expect(trainingDone(store)).toBe(true);
     const blocked = {
       getItem: () => {

@@ -9,12 +9,6 @@ import { countEvent, eventName } from "../analytics";
 import { saveStore } from "../save-store";
 import { playWhistle } from "../charge-audio";
 import { trainingStations } from "../training-map";
-import { bestSplits, recordTrialTime, medalFor } from "../training-trial";
-import { boardName } from "../soldier-name";
-import { awardCourseGold, saveRecord } from "../career";
-import { viewInsignia } from "../career-insignia";
-import { courseGoldHTML } from "../career-ui";
-import type { BoardReply } from "../training-leaderboard";
 import type { RallyPoint } from "../coop/protocol";
 import type { BasicKey } from "../basic-beat";
 import { buttons } from "./buttons";
@@ -23,6 +17,11 @@ import { scoped } from "../loadouts";
 import { sighted } from "../player-view";
 import { periscopeRaised } from "../periscope";
 import { root, columns, el } from "./page-shell";
+import { boardName } from "../soldier-name";
+import { awardCourseGold, saveRecord } from "../career";
+import { viewInsignia } from "../career-insignia";
+import { courseGoldHTML } from "../career-ui";
+import { career, setCareer } from "./soldier";
 import { browserStorage, coopEndpoint, params } from "./params";
 import { drill, training, trainingPack } from "./page-map";
 import {
@@ -44,7 +43,6 @@ import {
 } from "./battle-state";
 import { sound, battlefield } from "./sounds";
 import { setTrained, held, steer, padPlay, tacticalMap } from "./controls";
-import { career, setCareer } from "./soldier";
 import { battlefieldChoices, loadoutStorageKey } from "./kit-choice";
 import { page } from "./page";
 
@@ -65,13 +63,48 @@ if (training) {
 }
 const trainingMarker = trainingPack && new trainingPack.TrainingMarker(root);
 const basicView = trainingPack && new trainingPack.BasicTrainingView(root);
-// Basic training is over: the report card, and a posting to a first battle.
-export function showBasicReport(session: TrainingSession, basic: BasicTraining) {
-  const { basicReportHTML, recommendKit } = trainingPack!;
+/** The shoot house's clock, sounds and result card (src/shoot-house-page.ts). */
+export const shootHousePage =
+  trainingPack &&
+  new trainingPack.ShootHousePage({
+    root,
+    el,
+    storage: browserStorage,
+    endpoint: coopEndpoint,
+    game: () => game,
+    showing: onScreen,
+    sound,
+    whistle: () => audio && playWhistle(audio, null),
+    face() {
+      crouchInput.reset();
+      setYaw(game.localPlayer.yaw);
+      setPitch(game.localPlayer.pitch);
+    },
+    stop: stopForCard,
+    start: () => page.start(),
+    count: () => countEvent(eventName("training", "shoot-house")),
+    gold() {
+      const award = awardCourseGold(career);
+      if (!award.unlocked) return "";
+      setCareer(award.record);
+      saveRecord(career, browserStorage);
+      viewInsignia.crossedRifles = 1;
+      return courseGoldHTML();
+    },
+    name: () => ({ text: boardName(career.name), seed: career.name }),
+    battlefields: battlefieldChoices,
+  });
+// Any card at the camp stops the game and gives the mouse back.
+function stopForCard() {
   setTrainingDebriefOpen(setPaused(true));
   setMouseCaptureNeeded(setMouseCapturePending(false));
   page.clear();
   if (document.pointerLockElement) document.exitPointerLock();
+}
+// Basic training is over: the report card, and a posting to a first battle.
+export function showBasicReport(session: TrainingSession, basic: BasicTraining) {
+  const { basicReportHTML, recommendKit } = trainingPack!;
+  stopForCard();
   passBasic();
   const overlay = el("menu");
   overlay.innerHTML = basicReportHTML(basic.report, battlefieldChoices());
@@ -93,7 +126,7 @@ export function showBasicReport(session: TrainingSession, basic: BasicTraining) 
     };
   };
   again("basic-report-again", () => session.startBasic());
-  again("basic-report-trial", () => session.restartCourse());
+  again("basic-report-trial", () => session.startShoot());
   again("basic-report-practice", () => {
     session.practice = true;
     session.lesson = 0;
@@ -131,48 +164,19 @@ export function playBasicSounds(sounds: { cue: BasicSound }[]) {
   }
 }
 export function showTrainingDebrief(session: TrainingSession) {
-  const { LeaderboardClient, leaderboardPlayer, onlineBoardHTML, trainingCourseRevision, trialResultHTML } = trainingPack!;
-  // The shared Training Grounds board lives on the co-op Worker.
-  const leaderboard = new LeaderboardClient(coopEndpoint);
-  setTrainingDebriefOpen(setPaused(true));
-  setMouseCaptureNeeded(setMouseCapturePending(false));
   audio?.pause();
-  page.clear();
-  if (document.pointerLockElement) document.exitPointerLock();
-
+  stopForCard();
   const title = session.completed === trainingStations.length ? "Training complete" : "Final exercise complete";
   if (session.completed === trainingStations.length) {
     markTrainingDone(browserStorage);
     setTrained(true);
   }
-  const result = session.trialResult;
-  session.trialResult = undefined;
-  let trial = "";
-  if (result !== undefined) {
-    const previousSplits = bestSplits(browserStorage);
-    const saved = recordTrialTime(result.ticks, browserStorage, new Date(), result.splits);
-    trial = trialResultHTML(result, saved, previousSplits, leaderboard.available, boardName(career.name));
-    // A short bugle-like rise for a medal, a low note without one.
-    const medal = medalFor(result.ticks);
-    if (medal?.id === "gold") {
-      const award = awardCourseGold(career);
-      if (award.unlocked) {
-        setCareer(award.record);
-        saveRecord(career, browserStorage);
-        viewInsignia.crossedRifles = 1;
-        trial += courseGoldHTML();
-      }
-    }
-    const notes = medal?.id === "gold" ? [523, 659, 784, 1047] : medal?.id === "silver" ? [523, 659, 784] : medal ? [523, 659] : [330];
-    notes.forEach((f, i) => setTimeout(() => sound(f, 0.16, 0.05), 350 + i * 140));
-  }
   const overlay = el("menu");
   overlay.innerHTML = `<section class="panel training-debrief" aria-labelledby="training-debrief-title">
     <h1 id="training-debrief-title" tabindex="-1">${title}</h1>
-    <p>Flag C secured. ${session.completed} of ${trainingStations.length} exercises completed.${result === undefined ? " Run the whole course from the start, without skipping exercises, to set a time." : ""}</p>
-    ${trial}
+    <p>Flag C secured. ${session.completed} of ${trainingStations.length} exercises completed. Now see how quick you are: the shoot house is one run against the clock.</p>
     <div class="training-actions">
-      <button id="training-debrief-trial" class="secondary">Run the timed course</button>
+      <button id="training-debrief-trial">Run the shoot house</button>
       <button id="training-debrief-replay" class="secondary">Replay final exercise</button>
       <button id="training-debrief-practice" class="secondary">Free Practice</button>
     </div>
@@ -181,40 +185,9 @@ export function showTrainingDebrief(session: TrainingSession) {
   overlay.classList.remove("hidden");
   el("training-debrief-title").focus();
   el("training-debrief-trial").onclick = () => {
-    session.restartCourse();
+    session.startShoot();
     page.start();
   };
-  if (result !== undefined && leaderboard.available) {
-    const board = el("leaderboard-board"),
-      form = el("leaderboard-form") as HTMLFormElement;
-    const post = el("leaderboard-post") as HTMLButtonElement;
-    const player = leaderboardPlayer(browserStorage);
-    const show = (reply: BoardReply) => {
-      board.innerHTML = onlineBoardHTML(reply, boardName(career.name));
-    };
-    const fail = (e: unknown) => {
-      board.innerHTML = `<small class="leaderboard-error">${String(e instanceof Error ? e.message : e).replace(/[<>&]/g, "")}</small>`;
-    };
-    leaderboard.top(player).then(show, () => fail("The leaderboard can't be reached right now."));
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      post.disabled = true;
-      post.textContent = "Posting…";
-      leaderboard
-        .submit({ revision: trainingCourseRevision, player, nameSeed: career.name, ticks: result.ticks, splits: result.splits })
-        .then(
-          (reply) => {
-            show(reply);
-            post.textContent = "Posted";
-          },
-          (e) => {
-            fail(e);
-            post.disabled = false;
-            post.textContent = "Post this time";
-          },
-        );
-    };
-  }
   el("training-debrief-replay").onclick = () => {
     session.select(session.lesson, true);
     page.start();
@@ -252,18 +225,14 @@ const basicKeyDown = (key: BasicKey["key"]) =>
               : key === "sprint"
                 ? held("sprint") || !!padPlay?.sprinting
                 : held(key);
+function onScreen() {
+  return started && !paused && !tacticalMap.open && !held("scoreboard") && !params.has("overview");
+}
 export function updateTrainingMarker() {
   if (!trainingPack) return;
+  if (training) shootHousePage?.draw(training.shoot);
   const course = shownCourse();
-  basicView?.update(
-    course,
-    game,
-    settings,
-    started && !paused && !tacticalMap.open && !held("scoreboard") && !params.has("overview"),
-    renderer.glasses > 0.5,
-    basicKeyDown,
-    (id) => shownName(game, game.players[id]),
-  );
+  basicView?.update(course, game, settings, onScreen(), renderer.glasses > 0.5, basicKeyDown, (id) => shownName(game, game.players[id]));
   const p = game.localPlayer;
   const cue =
     !paused &&

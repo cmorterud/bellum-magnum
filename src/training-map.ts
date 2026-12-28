@@ -1,6 +1,7 @@
 import type { Box, MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { buildVillageBuilding } from "./village-buildings";
+import { layShootHouse } from "./shoot-house-map";
 
 export const trainingStations = [
   { id: "movement", name: "Movement & cover", x: -48, z: 72, target: { x: -48, z: 55 } },
@@ -195,7 +196,7 @@ export const trainingMap: MapDefinition = {
 for (const [i, s] of trainingStations.entries()) {
   const downrange = trainingForwardZ(s);
   const boardZ = s.z + (s.id === "tank" ? 4 : downrange);
-  const sign = add("board-" + s.id, s.x - 7, boardZ, 5, 0.22, 1.7, "wood", 0.8);
+  const sign = add("board-" + s.id, s.x - 7, boardZ, 4.8, 0.16, 0.8, "wood", 1.3);
   sign.architecture = {
     building: "range-board",
     part: "wall",
@@ -226,7 +227,7 @@ for (const [id, x, z, label] of [
   ["capture-turn", 19, -37, "FINAL EXERCISE"],
   ["aid-post", -34.5, -32.5, "AID POST"],
 ] as const) {
-  const board = add(id + "-board", x, z, 4, 0.18, 1.4, "wood", 0.8);
+  const board = add(id + "-board", x, z, 3.4, 0.16, 0.66, "wood", 1.35);
   board.architecture = { building: "range-board", part: "wall", level: 0, tint: "#6d755c", signBothSides: true, sign: label };
 }
 add("muster-rations", -58, 82, 1.4, 1, 0.9);
@@ -283,6 +284,7 @@ const dig = (x: number, z: number, w: number, d: number, h: number) => {
 dig(-48, 48, 12, 6, -1.45);
 dig(-48, 46, 12, 2, -0.5);
 trainingMap.terrain!.ramps.push({ x: -39, z: 48, w: 6, d: 3, low: -1.45, high: 0, direction: 1 });
+layShootHouse(trainingMap, dig);
 {
   // The charge lane's trench: a duckboard floor with a sloped side each way,
   // so a charge runs down into it and up out of it without stopping.
@@ -295,7 +297,7 @@ trainingMap.terrain!.ramps.push({ x: -39, z: 48, w: 6, d: 3, low: -1.45, high: 0
     ["thrust", bayonetLane.thrust[0].x, "THRUST"],
     ["charge", bayonetLane.charge.x, "CHARGE"],
   ] as const) {
-    const board = add(`bayonet-${id}-board`, x + (id === "thrust" ? -2.2 : 2.2), 20.5, 1.6, 0.15, 1.2);
+    const board = add(`bayonet-${id}-board`, x + (id === "thrust" ? -2.2 : 2.2), 20.5, 1.6, 0.14, 0.45, "wood", 1.05);
     board.architecture = { building: "range-board", part: "wall", level: 0, tint: "#6d755c", signBothSides: true, sign: label };
   }
 }
@@ -320,13 +322,13 @@ trainingMap.terrain!.ramps.push({ x: -39, z: 48, w: 6, d: 3, low: -1.45, high: 0
   });
 }
 for (const z of [62, 58]) add("hop-rail-" + z, -56, z, 3, 0.25, 0.35);
-const hopSign = add("hop-sign", -52.5, 66, 2, 0.15, 1.2);
+const hopSign = add("hop-sign", -52.5, 66, 1.8, 0.14, 0.45, "wood", 1.05);
 add("crawl-wire", trainingWire.x, trainingWire.z, trainingWire.w, trainingWire.d, 0.3, "wire", trainingWire.baseY);
-const wireSign = add("crawl-sign", trainingWire.x - 1, wireMarks.entry.z + 1.7, 1.4, 0.15, 1.2);
+const wireSign = add("crawl-sign", trainingWire.x - 1, wireMarks.entry.z + 1.7, 1.7, 0.14, 0.45, "wood", 1.05);
 wireSign.architecture = { building: "range-board", part: "wall", level: 0, tint: "#6d755c", signBothSides: true, sign: "WIRE CRAWL" };
 hopSign.architecture = { building: "range-board", part: "wall", level: 0, tint: "#6d755c", signBothSides: true, sign: "HOP LANE" };
 for (const [i, z] of [57, 47, 32].entries()) {
-  const sign = add("range-distance-" + i, -7, z, 2, 0.18, 1.2);
+  const sign = add("range-distance-" + i, -7, z, 1.4, 0.14, 0.6, "wood", 0.75);
   sign.architecture = {
     building: "range-board",
     part: "wall",

@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { yardKit } from "./yard-kits";
 import { rideKit } from "./map-models";
 import { shipsOwn } from "../airship-wreck";
 import { KeptPieces } from "../engine/render/kept-pieces";
@@ -560,7 +561,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     self.batchGroup = previousBatch;
     return true;
   }
-  const landmark = landmarkMeshes(b, h, object.stage);
+  const landmark = yardKit(self.map)?.standIn?.(b) ?? landmarkMeshes(b, h, object.stage);
   if (landmark) {
     self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
     for (const sheet of landmark)

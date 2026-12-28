@@ -63,6 +63,7 @@ import { closingNow } from "../battle-close";
 import { skipCloseShown } from "./battle-close";
 import { sceneShown, skipSceneShown } from "./phase-scene";
 import { netProfile, saveNetProfile, startNetProfile } from "./coop-page";
+import { shootHousePage } from "./training-page";
 import { resume, pause, start, captureMouse, unpause, mouseCaptureFailed } from "./battle-flow";
 import { clubInHand } from "../missions/raider";
 import { hudHost } from "./hud-host";
@@ -238,7 +239,8 @@ window.addEventListener("keydown", (e) => {
   // Where there are no guns to call, and at the drill stations that teach the
   // map, the glasses key opens the map as well.
   const noGuns =
-    isKey("glasses", e.code) && ((!game.artillery.enabled && !game.map.night) || (!!training && !training.free && !training.basic));
+    isKey("glasses", e.code) &&
+    ((!game.artillery.enabled && !game.map.night) || (!!training && !training.free && !training.basic && !training.shoot));
   if ((isKey("tactical", e.code) || noGuns) && !e.repeat && game.localPlayer.mountedGun === undefined) {
     buttons.fire =
       buttons.aim =
@@ -258,6 +260,10 @@ window.addEventListener("keydown", (e) => {
     // In a squad the room hears it as the call for the next wave (src/coop/drill.ts).
     if (training?.basic) training.basic.skip(game);
     else buttons.pendingCallWave = true;
+    return;
+  }
+  if (e.code === "Enter" && !e.repeat && training?.shoot && training.shoot.state !== "ready") {
+    shootHousePage!.again(training.shoot);
     return;
   }
   if (e.code === "Enter" && !e.repeat && game.hold?.phase === "build" && !closingNow(game)) {
@@ -535,7 +541,7 @@ setPadPlay(
       return buildChoices(game).length;
     },
     get next() {
-      return !!shownCourse() || game.hold?.phase === "build" || (!coopMode && !!closingNow(game));
+      return !!shownCourse() || !!training?.shoot || game.hold?.phase === "build" || (!coopMode && !!closingNow(game));
     },
     get other() {
       const p = game.localPlayer,

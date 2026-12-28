@@ -42,7 +42,7 @@ export interface ServiceRecord {
   // comrades a stretcher bearer dressed on their feet.
   revives: number;
   dressings: number;
-  // A gold time on the Training course earns the skill-at-arms badge.
+  // A gold time through the shoot house earns the skill-at-arms badge.
   courseGold: boolean;
   ribbons: string[];
   // Each map's ribbon carries a bar once you have won there.
@@ -288,12 +288,12 @@ export const unlocks = [
   {
     id: "crossedRifles",
     name: "Crossed rifles",
-    how: "The skill-at-arms badge on the forearm, for a gold medal time on the Training course.",
+    how: "The skill-at-arms badge on the forearm, for a gold medal time through the shoot house.",
   },
 ] as const;
 export const noInsignia: Insignia = { woundStripes: 0, serviceChevrons: 0, crossedRifles: 0 };
 
-/** Writes a gold Training course time into the record. Pure: the caller saves it. */
+/** Writes a gold shoot house time into the record. Pure: the caller saves it. */
 export function awardCourseGold(before: ServiceRecord) {
   return { record: before.courseGold ? before : { ...before, courseGold: true }, unlocked: !before.courseGold };
 }

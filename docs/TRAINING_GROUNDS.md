@@ -1,6 +1,6 @@
 # Training grounds
 
-Open `?map=training` from the map selector or the published game URL. This is a separate field-training camp with no match time limit and no random artillery. It uses the real weapons, projectiles, AI, collision, damage, terrain deformation and building-collapse systems. The briefing offers three ways to use it: **Basic training** (picked for you, alone or with a friend), the **timed course** of ten stations, and **free practice**.
+Open `?map=training` from the map selector or the published game URL. This is a separate field-training camp with no match time limit and no random artillery. It uses the real weapons, projectiles, AI, collision, damage, terrain deformation and building-collapse systems. The briefing offers four ways to use it: **Basic training** (picked for you, alone or with a friend), the **shoot house** against the clock, the **ten exercises**, and **free practice**.
 
 ## Basic training
 
@@ -38,9 +38,38 @@ One unbroken run of about eight minutes, led by Sergeant Hobbs. He walks the cam
 
 The room runs the course (`RoomDrill`, `src/coop/drill.ts`), with the same `BasicTraining` and its `Recruit`s (`src/basic-recruit.ts`). Each page gets its part in `Snapshot.drill` and reads it through `SquadCourse` (`src/coop/drill-view.ts`). `src/coop/drill.test.ts` takes two scripted recruits (`src/coop/drill-pilot.ts`) through all of it in a room, on a quick and a slow connection.
 
+## The shoot house
+
+A mock-up of a German strongpoint that the depot's pioneers knocked together from planks and painted canvas: one short run, room to room, to be done again and again for a better time. A good run takes under a minute.
+
+![The shoot house: the tower and its rope, the sap, the farmyard, the farmhouse, the loft and the dash to the bell](media/shoot-house.jpg)
+
+You start on a tower with a trench broom and three bombs. Walking off the edge takes the rope and starts the clock. Then come eight positions, each of which raises its figures as you reach it, with a shout:
+
+| Position | What happens |
+| --- | --- |
+| 1 The sap | Along a trench with a traverse, figures over both lips |
+| 2 Farmyard | Up the ramp between painted walls |
+| 3 Gun pit | A machine-gun crew behind sacks: bomb it |
+| 4 Farmhouse | Two rooms and a stretcher bearer |
+| 5 The loft | Up the stairs, shooting down |
+| 6 Sunken lane | A drop, then a slide under the boards |
+| 7 Dugout | The dark last room |
+| 8 The dash | A sprint to the bell |
+
+- **The time** runs from the rope to the bell, plus 2 seconds for each grey figure left standing and 5 for each stretcher bearer hit. Gold is 45 seconds, silver 60, bronze 90.
+- **The card at the end** shows what the time is made of, the splits against your best run, the medal, a difficulty that suits you, your best five on this device and the shared leaderboard. Enter runs it again, and during a run Enter starts again from the tower.
+- **A gold run** earns the crossed rifles badge.
+
+`src/shoot-house-map.ts` is the plan (walls, figures, positions), `src/shoot-house.ts` the rules and the director, with no page or drawing in it, `src/shoot-house-look.ts` and `src/figure-art.ts` how it looks, `src/shoot-house-view.ts` the clock and `src/shoot-house-page.ts` the sounds and the card. `src/shoot-house.test.ts` runs it with a scripted player from rope to bell. After a change to the plan, raise `trainingCourseRevision` in `src/training-leaderboard.ts` so that old times leave the board. `sectorRenderReview.shootHouse(4, 30)` opens any position in a render review, that many ticks in.
+
+## The camp
+
+The buildings, stores and planting are models only: nothing there is solid but the map's own boxes. `src/camp-life.ts` lays out the buildings and the men, `src/camp-grounds.ts` the stores, stones and trees, `src/camp-buildings.ts`, `src/camp-stores.ts` and `src/camp-signs.ts` draw them with `src/joinery.ts` (boards, beams, cloth and lettering), and `src/render/training-kit.ts` puts it all in the battlefield. The whole kit is fetched only when somebody opens the camp. `src/training-camp.test.ts` keeps it clear of the lessons and the roads.
+
 ## The ten stations
 
-The timed course runs all ten in order; the Training menu opens any one of them.
+**Ten exercises** runs all ten in order, with no clock; the Training menu opens any one of them.
 
 | Station | Required actions |
 | --- | --- |

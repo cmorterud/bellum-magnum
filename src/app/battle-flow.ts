@@ -15,7 +15,6 @@ import type { Work } from "../engine/sliced-work";
 import { standToSeconds } from "../match-intro";
 import { firstVisit } from "../first-visit";
 import { stillNew } from "../newcomer";
-import { bestSplits } from "../training-trial";
 import { TallyReporter } from "../war-tally";
 import { soldierIdentity } from "../soldier-record";
 import { prepareNavigation } from "../navigation";
@@ -30,7 +29,7 @@ import { coopState } from "./coop-state";
 import { idle } from "../command";
 import { firstBattle, el, combatFeedback, tankHits, ctfAnnouncer, reinforcementNotices, offensiveNotices, valourView } from "./page-shell";
 import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview } from "./params";
-import { training, map, trainingPack, teamSize, headquarters } from "./page-map";
+import { training, map, teamSize, headquarters } from "./page-map";
 import {
   keys,
   sprintInput,
@@ -224,11 +223,11 @@ const battleLevel = () => (training?.basic ? { difficulty: "recruit" as const } 
 const battleChoices = () => {
   const missionFrom = map.mission && resumeFor(difficulty);
   return {
-    teamSize: training?.basic ? trainingPack!.basicTeamSize : training ? 4 : teamSize,
+    teamSize: training ? training.teamSize : teamSize,
     humanPlayerIds: autoplay && !training && !map.mission ? [] : [0],
     humanTeam: playerSide(),
     ambientArtillery: training ? false : undefined,
-    tanks: training ? !!training.basic || training.id === "tank" : tanksOn,
+    tanks: training ? training.tanks : tanksOn,
     rain: !training && rainOn,
     zeroHour: params.get("zerohour") !== "0",
     scenes: params.get("scenes") !== "0",
@@ -323,7 +322,6 @@ export function start(arrival?: TrainingArrival) {
     setGame(newBattle());
     startSimWorker();
   }
-  if (training) training.bestSplits = bestSplits(browserStorage);
   training?.begin(game, arrival);
   tallyReporter?.flush(performance.now());
   setTallyReporter(tallyReports ? new TallyReporter((batch) => warOffice.send(batch), performance.now()) : undefined);

@@ -1,4 +1,6 @@
 import { BasicTraining } from "./basic-training";
+import { basicTeamSize } from "./basic-rules";
+import { ShootHouse, houseTeamSize } from "./shoot-house";
 import { cloudExposure, masked } from "./gas";
 import { artillerySector } from "./artillery-sectors";
 import { crewTank, deployTank, tankRules } from "./tanks";
@@ -79,6 +81,8 @@ export const strafeDistance = 1.5;
 export class TrainingSession {
   /** Basic training while it runs (src/basic-training.ts); the ten stations and free practice wait. */
   basic?: BasicTraining;
+  /** The timed run through the shoot house (src/shoot-house.ts), while that is what he came for. */
+  shoot?: ShootHouse;
   lesson = 0;
   free = false;
   loadout: Loadout = "rifleman";
@@ -93,16 +97,6 @@ export class TrainingSession {
   private crouchedForDrill = false;
   private strafed = { left: 0, right: 0, back: 0 };
   private wireStarted = false;
-  /** The running time trial: only a guided course from the first station, advanced along the camp road, counts. */
-  // The clock waits for the trainee's first step, so reading the welcome is free.
-  // `splits` holds the course time at which each station was passed.
-  trial?: { ticks: number; started: boolean; splits: number[] };
-  /** The last finished time trial, if this course just ended one. */
-  trialResult?: { ticks: number; splits: number[] };
-  /** Course time at each station in this device's best run, to show splits against. */
-  bestSplits?: number[];
-  /** Set on the tick a station is passed during a timed run: that station's index. */
-  splitAt?: number;
   private reloadingRifle = false;
   private enteredCaptureZone = false;
   private assaultMission?: number;
@@ -121,15 +115,23 @@ export class TrainingSession {
   get goals(): readonly TrainingGoal[] {
     return trainingLessons[this.lesson];
   }
+  /** Soldiers a side, and whether the tanks are out, for what he is doing. */
+  get teamSize() {
+    return this.basic ? basicTeamSize : this.shoot ? houseTeamSize : 4;
+  }
+  get tanks() {
+    return !!this.basic || (!this.shoot && this.id === "tank");
+  }
   get combat() {
     if (this.basic) return this.basic.live;
+    if (this.shoot) return false;
     return this.id === "squad" || this.id === "finale";
   }
   get passed() {
     return this.goals.every((goal) => this.progress[this.lesson].has(goal));
   }
   get finalePassed() {
-    return !this.basic && this.id === "finale" && !this.free && this.passed;
+    return !this.basic && !this.shoot && this.id === "finale" && !this.free && this.passed;
   }
   get completed() {
     return trainingLessons.filter((goals, i) => goals.every((goal) => this.progress[i].has(goal))).length;
@@ -155,34 +157,36 @@ export class TrainingSession {
     }
     return this.goals.find((goal) => !completed.has(goal));
   }
-  select(index: number, replay = false, viaRoute = false) {
+  select(index: number, replay = false) {
     if (!Number.isInteger(index) || index < 0 || index >= trainingStations.length) throw Error("Unknown training station");
-    // Jumping to another exercise leaves the timed course; retrying the current one keeps the clock running.
-    if (!viaRoute && index !== this.lesson) this.trial = undefined;
-    this.basic = undefined;
+    this.basic = this.shoot = undefined;
     this.lesson = index;
     if (replay) this.progress[index].clear();
   }
-  /** Clears every exercise and starts the guided course, and its time trial, from the first station. */
+  /** Clears every exercise and starts the guided course from the first station. */
   restartCourse() {
-    this.basic = undefined;
+    this.basic = this.shoot = undefined;
     for (const done of this.progress) done.clear();
     this.free = false;
     this.lesson = 0;
-    this.trial = undefined;
-    this.trialResult = undefined;
   }
   /** Opens Basic training, from its first step, at the next deployment. */
   startBasic() {
     this.basic = new BasicTraining();
+    this.shoot = undefined;
     this.free = false;
     this.lesson = 0;
-    this.trial = undefined;
+  }
+  /** Puts him on the shoot house's tower at the next deployment. */
+  startShoot() {
+    this.basic = undefined;
+    this.shoot = new ShootHouse();
+    this.free = false;
+    this.lesson = 0;
   }
   set practice(free: boolean) {
-    this.basic = undefined;
+    this.basic = this.shoot = undefined;
     this.free = free;
-    if (free) this.trial = undefined;
   }
   private resetDrill() {
     this.walked = this.sprintTicks = 0;
@@ -237,7 +241,7 @@ export class TrainingSession {
     equipLoadout(p, loadout, faction === "trainingBlue" ? "trainer" : "service");
   }
   artilleryTarget() {
-    if (this.basic) return undefined;
+    if (this.basic || this.shoot) return undefined;
     if (this.free) return this.station.target;
     if (this.route) return undefined;
     if ((this.id === "gas" && this.nextGoal === "gasCall") || (this.id === "finale" && this.nextGoal === "prepareAssault"))
@@ -284,6 +288,10 @@ export class TrainingSession {
       this.basic.begin(g);
       return;
     }
+    if (this.shoot) {
+      this.shoot.begin(g);
+      return;
+    }
     this.active.clear();
     this.shots.clear();
     this.previous = undefined;
@@ -294,10 +302,6 @@ export class TrainingSession {
     this.resetDrill();
     const s = this.station,
       p = g.players[0];
-    if (!this.free && this.lesson === 0 && !this.trial && this.progress.every((done) => !done.size)) {
-      this.trial = { ticks: 0, started: false, splits: [] };
-      this.trialResult = undefined;
-    }
     if ((this.id === "gas" || this.id === "tank") && !this.passed) {
       this.progress[this.lesson].clear();
     }
@@ -314,6 +318,7 @@ export class TrainingSession {
       q.respawnAt = Infinity;
       delete q.unarmed;
       delete q.strawDummy;
+      delete q.figureTarget;
     }
     if (this.id === "movement") {
       const instructor = g.players[3];
@@ -422,7 +427,7 @@ export class TrainingSession {
     return null;
   }
   advanceRoute(g: Game): number | null {
-    if (this.basic) return null;
+    if (this.basic || this.shoot) return null;
     const next = this.nextStation,
       p = g.players[0];
     if (this.free || !this.passed || next === null || p.hp <= 0) return null;
@@ -442,6 +447,10 @@ export class TrainingSession {
       this.basic.observe(g, input, events);
       return;
     }
+    if (this.shoot) {
+      this.shoot.observe(g, input, events);
+      return;
+    }
     const p = g.players[0],
       done = this.progress[this.lesson],
       goal = this.nextGoal;
@@ -451,9 +460,6 @@ export class TrainingSession {
     const credit = (action: TrainingGoal) => {
       if ((!ordered || action === goal) && this.goals.includes(action)) done.add(action);
     };
-    this.splitAt = undefined;
-    if (this.trial && !this.trial.started && p.hp > 0 && this.previous && dist(p, this.previous) > 0.02) this.trial.started = true;
-    if (this.trial?.started && !this.free && !this.finalePassed) this.trial.ticks++;
     if (this.lesson === 0 && p.hp > 0) {
       const travelled = this.previous ? dist(p, this.previous) : 0;
       if (travelled < 1) {
@@ -664,14 +670,6 @@ export class TrainingSession {
       const flag = g.sectors[0];
       if (!this.enteredCaptureZone && flagOccupant(g, p, flag)) this.enteredCaptureZone = true;
       if (done.has("clear") && this.enteredCaptureZone && flag.owner === p.team) credit("capture");
-    }
-    if (this.trial && !this.free && this.passed && this.trial.splits.length === this.lesson) {
-      this.trial.splits.push(this.trial.ticks);
-      this.splitAt = this.lesson;
-    }
-    if (this.finalePassed && this.trial) {
-      this.trialResult = { ticks: this.trial.ticks, splits: [...this.trial.splits] };
-      this.trial = undefined;
     }
     if (this.lesson === 1 && !this.free && p.hp > 0) {
       // The flame kit fills both hands; put it down before the next bench weapon.

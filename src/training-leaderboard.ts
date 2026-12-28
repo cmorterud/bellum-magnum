@@ -1,13 +1,13 @@
-// The shared Training Grounds leaderboard. The co-op Worker stores it
+// The shared leaderboard of the Training Grounds' shoot house. The co-op Worker stores it
 // (worker/leaderboard.ts); this module holds the rules both sides agree on,
 // so the browser can refuse what the Worker would refuse before sending.
 import { ticksPerSecond } from "./weapon-heat";
-import { trainingStations } from "./training-map";
+import { housePositions } from "./shoot-house-map";
 import { isNameSeed } from "./name-seed";
 import { saveKeys } from "./save-store";
 
 /** Bump when the course changes enough that old times stop being comparable. */
-export const trainingCourseRevision = "2026-12-05";
+export const trainingCourseRevision = "2026-12-28";
 export const leaderboardSize = 20;
 
 export interface LeaderboardEntry {
@@ -28,32 +28,13 @@ export interface LeaderboardSubmission {
 }
 
 const seconds = (s: number) => Math.round(s * ticksPerSecond);
-// The quickest any trainee can physically clear each station's own drills,
-// plus the road leg into it, with generous slack below a perfect run. Times
-// under these come from an edited client, not a fast player.
-export const stationFloorTicks: readonly number[] = trainingStations.map((s) =>
-  seconds(
-    (
-      {
-        movement: 12,
-        weapons: 20,
-        grenades: 6,
-        bayonet: 6,
-        artillery: 10,
-        destruction: 12,
-        gas: 15,
-        tank: 15,
-        squad: 6,
-        finale: 15,
-      } as Record<string, number>
-    )[s.id] ?? 5,
-  ),
-);
-export const courseFloorTicks = Math.max(
-  seconds(180),
-  stationFloorTicks.reduce((a, b) => a + b, 0),
-);
-export const courseCeilingTicks = seconds(2 * 60 * 60);
+// The quickest any man can physically get through each position at a sprint,
+// with slack below a perfect run. Times under these come from an edited
+// client, not a fast player.
+const floors = [2.2, 1.6, 0.6, 1.2, 2.2, 1.6, 0.8, 1];
+export const positionFloorTicks: readonly number[] = housePositions.map((_, i) => seconds(floors[i]));
+export const courseFloorTicks = seconds(18);
+export const courseCeilingTicks = seconds(60 * 60);
 
 export const playerPattern = /^[A-Za-z0-9_-]{16,64}$/;
 
@@ -66,12 +47,12 @@ export function submissionProblem(s: unknown): string | null {
   if (!isNameSeed(nameSeed)) return "Missing name";
   if (!Number.isInteger(ticks) || ticks! < courseFloorTicks || ticks! > courseCeilingTicks)
     return "That time is outside the possible range";
-  if (!Array.isArray(splits) || splits.length !== trainingStations.length || !splits.every(Number.isInteger))
-    return "Every station needs a split";
+  if (!Array.isArray(splits) || splits.length !== housePositions.length || !splits.every(Number.isInteger))
+    return "Every position needs a split";
   if (splits.at(-1) !== ticks) return "The splits don't add up to the time";
   let previous = 0;
   for (const [i, split] of splits.entries()) {
-    if (split - previous < stationFloorTicks[i]) return `${trainingStations[i].name} was faster than possible`;
+    if (split - previous < positionFloorTicks[i]) return `${housePositions[i].name} was faster than possible`;
     previous = split;
   }
   return null;

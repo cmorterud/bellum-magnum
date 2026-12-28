@@ -3,17 +3,17 @@ import {
   LeaderboardClient,
   courseFloorTicks,
   leaderboardPlayer,
-  stationFloorTicks,
+  positionFloorTicks,
   submissionProblem,
   trainingCourseRevision,
   type LeaderboardSubmission,
 } from "./training-leaderboard";
-import { trainingStations } from "./training-map";
+import { housePositions } from "./shoot-house-map";
 import { onlineBoardHTML, trialResultHTML } from "./training-debrief";
 import { trialMedals } from "./training-trial";
 
-const run = (legSeconds = 60): LeaderboardSubmission => {
-  const splits = trainingStations.map((_, i) => (i + 1) * legSeconds * 30);
+const run = (legSeconds = 8): LeaderboardSubmission => {
+  const splits = housePositions.map((_, i) => (i + 1) * legSeconds * 30);
   return { revision: trainingCourseRevision, player: "abcdefghijklmnopqrstuv", nameSeed: 4127, ticks: splits.at(-1)!, splits };
 };
 
@@ -31,10 +31,10 @@ describe("training leaderboard rules", () => {
     expect(submissionProblem(fast)).toMatch(/outside|faster/);
     // One station cleared impossibly quickly in an otherwise slow run.
     const cut = run();
-    cut.splits[6] = cut.splits[5] + stationFloorTicks[6] - 1;
-    expect(submissionProblem(cut)).toMatch(/Gas drill was faster than possible/);
+    cut.splits[6] = cut.splits[5] + positionFloorTicks[6] - 1;
+    expect(submissionProblem(cut)).toMatch(/Dugout was faster than possible/);
     expect(submissionProblem({ ...run(), ticks: 3.5e5, splits: [...run().splits.slice(0, -1), 3.5e5] })).toMatch(/outside/);
-    expect(courseFloorTicks).toBeLessThan(trialMedals[0].ticks / 2);
+    expect(courseFloorTicks).toBeLessThan(trialMedals[0].ticks * 0.7);
   });
   it("keeps one anonymous player id per browser", () => {
     const data = new Map<string, string>(),
@@ -64,23 +64,26 @@ describe("training leaderboard rules", () => {
     expect(new LeaderboardClient(undefined).available).toBe(false);
   });
   it("renders the medal, splits against the previous best and both boards", () => {
-    const r = run(50),
-      previous = run(55).splits;
+    const r = run(5),
+      previous = run(5.5).splits;
+    const result = { ticks: r.ticks, run: r.ticks - 7 * 30, splits: r.splits, hits: 18, missed: 1, friends: 1, shots: 44 };
     const html = trialResultHTML(
-      { ticks: r.ticks, splits: r.splits },
-      { times: [{ ticks: r.ticks, at: "2026-12-05T10:00:00Z" }], rank: 0, best: true, previousBest: 55 * 300 },
+      result,
+      { times: [{ ticks: r.ticks, at: "2026-12-05T10:00:00Z" }], rank: 0, best: true, previousBest: 5.5 * 240 },
       previous,
       true,
       "Pte <b>",
     );
     expect(html).toContain("GOLD");
     expect(html).toContain("New best");
-    expect(html).toContain("−5.0");
+    expect(html).toContain("1 figure left standing");
+    expect(html).toContain("1 stretcher bearer shot");
+    // A gold run is told to try the hard bots.
+    expect(html).toContain("difficulty=veteran");
+    expect(html).toContain("−0.5");
     expect(html).toContain('id="leaderboard-form"');
     expect(html).toContain("Pte &lt;b&gt;");
-    expect(trialResultHTML({ ticks: r.ticks, splits: r.splits }, { times: [], best: false }, undefined, false)).not.toContain(
-      "leaderboard-form",
-    );
+    expect(trialResultHTML(result, { times: [], best: false }, undefined, false)).not.toContain("leaderboard-form");
     expect(onlineBoardHTML({ entries: [] })).toContain("No times posted");
     expect(onlineBoardHTML({ entries: [{ name: "A<i>", ticks: 9000, splits: [], at: "" }], rank: 4, best: 9500 })).toMatch(
       /A&lt;i&gt;[\s\S]*#4 overall/,

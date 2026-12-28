@@ -95,8 +95,10 @@ export const bundleBudgets = {
    * for the other four missions to get theirs. Up from 345, which main passed with the places up close and Eye in the Sky
    * together, for those, the Dawn Patrol's second crew (5 KB) and the mission and map work still to merge by 2026-12-29.
    * Up from 385 for the models of Gallipoli's ships (src/fleet-mesh.ts), 5 KB, fetched with that battlefield alone.
-   * Up from 392 for the course's steps with a friend at each one, 2 KB, fetched with the Training Grounds alone. */
-  laterKb: 395,
+   * Up from 392 for the course's steps with a friend at each one, 2 KB, fetched with the Training Grounds alone.
+   * Up from 395 for the shoot house and the camp's own models (src/render/training-kit.ts), 29 KB, fetched with the
+   * Training Grounds alone. The camp's old model came out of every battle to join them. */
+  laterKb: 426,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */
