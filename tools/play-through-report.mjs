@@ -64,19 +64,19 @@ export function apart(views, seats) {
   return worst;
 }
 
-export function togetherSummary(results, players) {
+export function togetherSummary(results) {
   const failed = results.filter((r) => r.problems.length);
   return [
-    `## ${players} players online in ${results.length} battles: ${failed.length ? `${failed.length} with problems` : "all sound"}`,
+    `## Played ${results.length} battles online: ${failed.length ? `${failed.length} with problems` : "all sound"}`,
     "",
     ...failed.flatMap((r) => [`- **${r.label}**`, ...r.problems.map((p) => `  - ${p.split("\n")[0]}`)]),
     ...(failed.length ? [""] : []),
-    "| Battle | Round | Start s | Played s | Ticks | Ended | FPS | Screens apart at worst, m |",
-    "|---|---|---|---|---|---|---|---|",
+    "| Battle | Players | Round | Start s | Played s | Ticks | Ended | FPS | Screens apart at worst, m |",
+    "|---|---|---|---|---|---|---|---|---|",
     ...results.flatMap((r) =>
       r.rounds.map(
         (round) =>
-          `| ${r.label} | ${round.round} | ${round.startSeconds.toFixed(1)} | ${round.seconds ?? ""} | ${round.tick ?? ""} | ${round.mission ? `${round.mission.result ?? "?"} (${round.mission.stage})` : (round.winner ?? "")} | ${round.fps ?? ""} | ${round.worst.toFixed(1)} |`,
+          `| ${r.label} | ${r.players} | ${round.round} | ${round.startSeconds.toFixed(1)} | ${round.seconds ?? ""} | ${round.tick ?? ""} | ${round.mission ? `${round.mission.result ?? "?"} (${round.mission.stage})` : (round.winner ?? "")} | ${round.fps ?? ""} | ${round.worst.toFixed(1)} |`,
       ),
     ),
     "",
