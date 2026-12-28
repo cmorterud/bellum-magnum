@@ -1,5 +1,6 @@
 import type * as pc from "playcanvas";
 import { installMovingCasters, type Plainer } from "../engine/render/moving-casters";
+import { installPlainCylinders } from "../engine/render/plain-cylinders";
 import { installSceneWalk } from "../engine/render/scene-walk";
 import { installSharedFormats } from "../engine/render/shared-formats";
 import { installShownParts } from "../engine/render/shown-parts";
@@ -12,6 +13,9 @@ import { onUnlessOff } from "../visual-switches";
 export function installLeanPasses(app: pc.AppBase, soldiers: number[], plainer: Plainer) {
   // Meshes laid out alike share the description of it (src/engine/render/shared-formats.ts).
   installSharedFormats();
+  // Logs, posts and cans have a third of the triangles and the same shape
+  // (src/engine/render/plain-cylinders.ts); ?plaincylinders=0 for the engine's.
+  if (onUnlessOff("plaincylinders")) installPlainCylinders(app);
   // Finding what moved leaves out the map's still pieces
   // (src/engine/render/scene-walk.ts); ?scenewalk=0 asks each of them.
   if (onUnlessOff("scenewalk")) installSceneWalk();
