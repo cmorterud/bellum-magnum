@@ -1244,7 +1244,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
     this.stats = new RoomStatsWindow(this.startedAt, room.seats.length, room.stepTicks);
     this.publish(this.room);
-    this.timer = steadyTimer(1000 / rate, () => {
+    const beat = () => {
       try {
         const room = this.room!;
         const now = Date.now();
@@ -1279,7 +1279,8 @@ export class FortVauxRoom extends DurableObject<Env> {
         this.countError("tick", error);
         this.stop("The battle was interrupted.");
       }
-    });
+    };
+    this.timer = steadyTimer(1000 / rate, beat, (hidden) => this.stats.look(hidden));
   }
 
   // The round is over: the timer stops and the squad's lobby opens, or a

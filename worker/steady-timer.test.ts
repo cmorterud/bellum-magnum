@@ -114,3 +114,24 @@ it("lets a wake on time, or after it stopped, pass", () => {
   timer.wake();
   expect(sent).toHaveLength(length);
 });
+
+it("looks once a beat, however many inputs come, and says how much time was hidden", () => {
+  const clock = cloudflare(),
+    hidden: number[] = [];
+  let beats = 0;
+  const timer = steadyTimer(
+    10,
+    () => void beats++,
+    (ms) => hidden.push(ms),
+  );
+  clock.run(5);
+  for (let i = 0; i < 30; i++) timer.wake();
+  expect(hidden).toEqual([0]);
+  // Taking the timer away in mid wait doesn't move the beat it was waiting for.
+  clock.run(6);
+  expect(beats).toBe(1);
+  clock.hold(200);
+  timer.wake();
+  expect(hidden.at(-1)).toBeGreaterThan(180);
+  expect(beats).toBe(2);
+});

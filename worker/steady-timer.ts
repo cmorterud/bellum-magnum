@@ -14,34 +14,37 @@
 // second while its players saw "Your connection is uneven" nine tenths of the
 // time (Cody's Gallipoli recording, 2026-12-28). Local workerd shows the real
 // time, so no local test saw it. With no timer waiting the clock is right, so
-// whatever else wakes the room (a player's input, 60 a second) calls wake(),
-// which takes an overdue timer away, reads the true time and beats at once.
+// whatever else wakes the room (a player's input, 60 a second) calls wake().
+// Once a beat it takes the timer away, whether or not that looks overdue, reads
+// the true time, and beats at once or sets the timer again from there. Asking
+// only when the timer looked overdue found Mons late once or twice a minute,
+// while its players saw it trail by a second (live, 2026-12-28).
 export type SteadyTimer = {
   stop(): void;
-  /** Something other than the timer woke the room: beats now if the timer is overdue. */
+  /** Something other than the timer woke the room: beats now if the true time says one is due. */
   wake(): void;
 };
 
-export function steadyTimer(ms: number, beat: () => void): SteadyTimer {
+/** looked: how much time the waiting timer had hidden, each time wake() took it away to see. */
+export function steadyTimer(ms: number, beat: () => void, looked?: (hiddenMs: number) => void): SteadyTimer {
   let due = Date.now() + ms,
-    // When the waiting timer goes off: the furthest its clock will show until then.
-    deadline = 0,
     handle: ReturnType<typeof setTimeout>,
     stopped = false,
+    // One look a beat: 32 players' inputs would otherwise set the timer 1,900 times a second.
+    seen = false,
     beating = false;
   const wait = (now: number) => {
     // workerd drops the fraction of a wait. A beat a fraction early finds its
     // step not due, does nothing, and the next one does two: a snapshot in six
     // was never sent.
-    const whole = Math.max(0, Math.ceil(due - now - 1e-6));
-    deadline = now + whole;
-    handle = setTimeout(next, whole);
+    handle = setTimeout(next, Math.max(0, Math.ceil(due - now - 1e-6)));
   };
   const next = () => {
     const now = Date.now();
     // Beats missed altogether are let go: the room steps several times to catch up.
     due += ms * Math.max(1, Math.floor((now - due) / ms) + 1);
     wait(now);
+    seen = false;
     beating = true;
     try {
       beat();
@@ -56,9 +59,14 @@ export function steadyTimer(ms: number, beat: () => void): SteadyTimer {
       clearTimeout(handle);
     },
     wake: () => {
-      if (stopped || beating || Date.now() < deadline) return;
+      if (stopped || beating || seen) return;
+      seen = true;
+      const shown = Date.now();
       clearTimeout(handle);
-      next();
+      const now = Date.now();
+      looked?.(now - shown);
+      if (now >= due) next();
+      else wait(now);
     },
   };
 }
