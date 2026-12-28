@@ -32,7 +32,7 @@ import { dropsHeldWeapon } from "../weapon-drops";
 import { castingSkin, castThrough } from "../engine/render/skinned-caster";
 import { droppedShape } from "./dropped-weapons";
 import { isSpareWeapon } from "./soldier-build";
-import { rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
+import { farModel, rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 import { finiteTangents } from "../engine/render/mesh-math";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
@@ -608,10 +608,10 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
       else if (node === rig.legs[1].hip) piece = "right";
     }
     if (skip) continue;
-    const farTag = entity.tags.list().find((t) => t.startsWith("model-far:"));
+    const far = farModel(self, entity);
     for (const instance of component.meshInstances) {
       const material = instance.material as pc.StandardMaterial;
-      const mesh = (farTag && self.kitMeshes.get(farTag.slice("model-far:".length))) || instance.mesh;
+      const mesh = far ?? instance.mesh;
       if (!mesh || !material) continue;
       const tile = material === walnut ? "walnut" : material === steel ? "steel" : "solid";
       const tint = self.weaponTints.get(material) ?? material.diffuse ?? new pc.Color(0.4, 0.4, 0.35);

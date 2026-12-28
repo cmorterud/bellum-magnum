@@ -1,6 +1,6 @@
 import * as pc from "playcanvas";
 import { plainCaster } from "./shadow-proxies";
-import { isShown, type PartsBatch, type ShownList } from "./shown-parts";
+import { isShown, type PartsBatch, type Placed, type ShownList } from "./shown-parts";
 
 // Soldiers are drawn as dynamic batches, one for each material, and each batch
 // cast its own shadow: 44 draws in every shadow cascade on Verdun. A batch
@@ -15,6 +15,9 @@ import { isShown, type PartsBatch, type ShownList } from "./shown-parts";
 //
 // The merged mesh follows the bones of all its batches, so they share one bone
 // palette, sent once a frame rather than once a batch.
+//
+// A part with a plainer model for afar casts through that one: half of a
+// soldier's 5,000 triangles were his rounded knees, elbows and shoulders.
 //
 // New batches (a man takes up another weapon or kit) need a new merged mesh:
 // some 20 MB for all bodies, a stall of its own if made at once. So it is made
@@ -45,7 +48,9 @@ type Stretch = { owner: pc.GraphNode; part: pc.MeshInstance; from: number; count
 type Commands = { add(i: number, count: number, instances: number, from: number): void; update(count: number): void };
 type Caster = { instances: pc.MeshInstance[]; sources: pc.MeshInstance[]; layers: number[]; resting: boolean };
 type Source = { mesh: pc.Mesh; list: ShownList; instance: pc.MeshInstance };
-type Owner = { owner: pc.GraphNode; part: pc.MeshInstance; count: number; spans: { source: Source; from: number; to: number }[] };
+type Owner = { owner: pc.GraphNode; part: pc.MeshInstance; count: number; spans: { source: Source; placed: Placed }[] };
+/** The mesh a part casts through instead of its own, if it has one. */
+export type Plainer = (part: pc.MeshInstance) => pc.Mesh | undefined;
 
 // Where a stream of a mesh lies in the buffer the batcher filled, in numbers.
 export function stream(mesh: pc.Mesh, semantic: string, components: number) {
@@ -62,7 +67,7 @@ function piecesOf(sources: Source[]) {
       let owner = owners.get(o.owner);
       if (!owner) owners.set(o.owner, (owner = { owner: o.owner, part: o.part, count: 0, spans: [] }));
       owner.count += o.count;
-      for (let i = 0; i < o.from.length; i++) owner.spans.push({ source, from: o.from[i], to: o.to[i] });
+      for (const placed of o.parts) owner.spans.push({ source, placed });
     }
   const pieces: Owner[][] = [];
   let room = 0;
@@ -77,29 +82,39 @@ function piecesOf(sources: Source[]) {
   return pieces;
 }
 
+type Shape = { points: number[]; indices: number[] };
+
 // One piece: these owners' triangles, each owner's in one stretch. Its buffers
 // are written directly, which is several times faster than through pc.Mesh.
-function mergeShapes(device: pc.GraphicsDevice, owners: Owner[]) {
-  // A stretch of triangles is made of whole parts, whose vertices lie together.
-  const spans = owners.flatMap((o) =>
-    o.spans.map(({ source, from, to }) => {
-      const { all } = source.list;
-      let first = Number.POSITIVE_INFINITY,
-        last = -1;
-      for (let i = from; i < to; i++) {
-        if (all[i] < first) first = all[i];
-        if (all[i] > last) last = all[i];
-      }
-      return { source, from, to, first, vertices: Math.max(0, last - first + 1) };
-    }),
-  );
-  const vertices = spans.reduce((n, s) => n + s.vertices, 0),
-    count = owners.reduce((n, o) => n + o.count, 0),
-    points = new Float32Array(vertices * 4),
+function mergeShapes(device: pc.GraphicsDevice, owners: Owner[], plainShape: (part: pc.MeshInstance) => Shape | undefined) {
+  const stretches: Stretch[] = [];
+  let vertices = 0,
+    count = 0;
+  const spans = owners.flatMap(({ owner, part, spans }) => {
+    const start = count,
+      own = spans.map(({ source, placed: { part, from, to } }) => {
+        // A part's vertices lie together.
+        const { all } = source.list;
+        let first = Number.POSITIVE_INFINITY,
+          last = -1;
+        for (let i = from; i < to; i++) {
+          if (all[i] < first) first = all[i];
+          if (all[i] > last) last = all[i];
+        }
+        const plain = to > from ? plainShape(part) : undefined,
+          n = plain ? plain.points.length / 3 : Math.max(0, last - first + 1);
+        vertices += n;
+        count += plain ? plain.indices.length : to - from;
+        return { source, from, to, first, plain, vertices: n };
+      });
+    stretches.push({ owner, part, from: start, count: count - start });
+    return own;
+  });
+  const points = new Float32Array(vertices * 4),
     indices = vertices > 65535 ? new Uint32Array(count) : new Uint16Array(count);
   let base = 0,
     k = 0;
-  for (const { source, from, to, first, vertices: n } of spans) {
+  for (const { source, from, to, first, plain, vertices: n } of spans) {
     const position = stream(source.mesh, pc.SEMANTIC_POSITION, 3)!,
       bone = stream(source.mesh, pc.SEMANTIC_BLENDINDICES, 1)!,
       read = new Float32Array(source.mesh.vertexBuffer.lock() as ArrayBuffer),
@@ -107,20 +122,25 @@ function mergeShapes(device: pc.GraphicsDevice, owners: Owner[]) {
     let p = position.at + first * position.stride,
       b = bone.at + first * bone.stride,
       o = base * 4;
-    for (let i = 0; i < n; i++, p += position.stride, b += bone.stride, o += 4) {
-      points[o] = read[p];
-      points[o + 1] = read[p + 1];
-      points[o + 2] = read[p + 2];
-      points[o + 3] = read[b];
+    if (plain) {
+      // In the part's own space, like the batch's: so it hangs on the same bone.
+      for (let i = 0; i < n; i++, o += 4) {
+        points[o] = plain.points[i * 3];
+        points[o + 1] = plain.points[i * 3 + 1];
+        points[o + 2] = plain.points[i * 3 + 2];
+        points[o + 3] = read[b];
+      }
+      for (const index of plain.indices) indices[k++] = index + base;
+    } else {
+      for (let i = 0; i < n; i++, p += position.stride, b += bone.stride, o += 4) {
+        points[o] = read[p];
+        points[o + 1] = read[p + 1];
+        points[o + 2] = read[p + 2];
+        points[o + 3] = read[b];
+      }
+      for (let i = from; i < to; i++) indices[k++] = all[i] - first + base;
     }
-    for (let i = from; i < to; i++) indices[k++] = all[i] - first + base;
     base += n;
-  }
-  const stretches: Stretch[] = [];
-  let at = 0;
-  for (const { owner, part, count: n } of owners) {
-    stretches.push({ owner, part, from: at, count: n });
-    at += n;
   }
   const mesh = new pc.Mesh(device),
     format = new pc.VertexFormat(device, [
@@ -141,7 +161,7 @@ function mergeShapes(device: pc.GraphicsDevice, owners: Owner[]) {
 
 // `lists` are those of installShownParts, for the same groups. All parts of an
 // owner share the box of the first, as the batches' own culling has it.
-export function installMovingCasters(app: pc.AppBase, groups: number[], lists: WeakMap<PartsBatch, ShownList>) {
+export function installMovingCasters(app: pc.AppBase, groups: number[], lists: WeakMap<PartsBatch, ShownList>, plainer?: Plainer) {
   const batcher = app.batcher as unknown as Batcher,
     { create, generate, updateAll } = batcher,
     device = app.graphicsDevice,
@@ -156,6 +176,20 @@ export function installMovingCasters(app: pc.AppBase, groups: number[], lists: W
     box = new pc.BoundingBox(),
     pad = new pc.Vec3(movingCasterRules.pad, movingCasterRules.pad, movingCasterRules.pad);
   material.update();
+
+  // Read once: a whole army shares a few dozen of them.
+  const shapes = new WeakMap<pc.Mesh, Shape>();
+  const plainShape = (part: pc.MeshInstance) => {
+    const mesh = plainer?.(part);
+    if (!mesh || mesh.primitive[0].count >= part.mesh!.primitive[0].count) return undefined;
+    let shape = shapes.get(mesh);
+    if (!shape) {
+      shapes.set(mesh, (shape = { points: [], indices: [] }));
+      mesh.getPositions(shape.points);
+      mesh.getIndices(shape.indices);
+    }
+    return shape;
+  };
 
   let work: { id: number; sources: Source[]; pieces: Owner[][]; made: pc.MeshInstance[] } | undefined;
 
@@ -194,7 +228,7 @@ export function installMovingCasters(app: pc.AppBase, groups: number[], lists: W
   };
 
   const make = (owners: Owner[], like: pc.MeshInstance) => {
-    const { mesh, stretches } = mergeShapes(device, owners),
+    const { mesh, stretches } = mergeShapes(device, owners, plainShape),
       instance = new pc.MeshInstance(mesh, material, node);
     instance.batching = true;
     instance.skinInstance = like.skinInstance;

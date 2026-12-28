@@ -2,6 +2,7 @@ import type { MountedParts } from "./mounted-gun";
 import type { ReloadView } from "./view-reload";
 import type { FoliageShape } from "../foliage";
 import type { CarStep, CarStepFrame } from "../car-boarding";
+import type { Renderer } from "../rendering";
 import type { SpareWeapon } from "./soldier-build";
 import type { ViewWeight } from "../view-weight";
 import type { MovementWeight } from "../movement-weight";
@@ -420,3 +421,9 @@ export const forestSway: Partial<Record<ForestShape | FoliageShape, SwayKind>> =
 
 // How far the Webley's barrel tips down on its hinge when broken open (degrees).
 export const webleyBreak = -55;
+
+/** A soldier part's model for afar (organic kit, hands, rifle parts), if it has one. */
+export function farModel(self: Renderer, part: pc.GraphNode) {
+  const tag = (part as pc.Entity).tags.list().find((t) => t.startsWith("model-far:"));
+  return tag ? self.kitMeshes.get(tag.slice("model-far:".length)) : undefined;
+}
