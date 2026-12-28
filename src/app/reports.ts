@@ -3,6 +3,7 @@ import { TallyClient, reportingAllowed, boardAllowed, type TallyReporter, type T
 import { FieldReporter, fieldReportsAllowed, beaconSender, platformOf } from "../field-reports";
 import { buildVersionLabel } from "../build-version";
 import { countEvent, eventName } from "../analytics";
+import { saveKeys, saveStore } from "../save-store";
 import { PlayingBeacon, playingPath } from "../playing-now";
 import { battleMode, coopEndpoint, coopMode } from "./params";
 import { training, editorPatches, map, gameMode, teamSize } from "./page-map";
@@ -74,11 +75,14 @@ export const fieldReports = new FieldReporter(reporting ? beaconSender(coopEndpo
 fieldReports.install(window);
 addEventListener("pagehide", () => fieldReports.endBattle());
 // Who is playing now (src/playing-now.ts), for the owner's private page.
-export const playingBeacon = new PlayingBeacon(reporting && !editorPatches ? beaconSender(coopEndpoint!, playingPath) : undefined, () => ({
-  kind: battleMode ? "public" : coopMode ? "coop" : training ? "practice" : "alone",
-  map: map.id,
-  mode: gameMode,
-}));
+export const playingBeacon = new PlayingBeacon(
+  reporting && !editorPatches && !saveStore.flag(saveKeys.uncounted, false) ? beaconSender(coopEndpoint!, playingPath) : undefined,
+  () => ({
+    kind: battleMode ? "public" : coopMode ? "coop" : training ? "practice" : "alone",
+    map: map.id,
+    mode: gameMode,
+  }),
+);
 addEventListener("pagehide", () => playingBeacon.leave());
 // Play counts (src/analytics.ts): each deployed battle, and each training
 // lesson once per visit, since lessons restart on every retry.

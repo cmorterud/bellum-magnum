@@ -14,15 +14,22 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-function counter() {
+function counter(settings: Partial<PlayingEnv> = {}) {
   const db = new DatabaseSync(":memory:");
   let alarm: number | null = null;
   const exec = (query: string, ...values: SQLInputValue[]) => {
     const rows = db.prepare(query).all(...values);
     return { toArray: () => rows, one: () => rows[0] };
   };
-  const storage = { sql: { exec }, getAlarm: async () => alarm, setAlarm: async (at: number) => void (alarm = at) };
-  return { now: new PlayingNow({ storage } as unknown as DurableObjectState, {} as PlayingEnv), alarm: () => alarm };
+  const kept = new Map<string, unknown>();
+  const storage = {
+    get: async (key: string) => kept.get(key),
+    put: async (key: string, value: unknown) => void kept.set(key, value),
+    sql: { exec },
+    getAlarm: async () => alarm,
+    setAlarm: async (at: number) => void (alarm = at),
+  };
+  return { now: new PlayingNow({ storage } as unknown as DurableObjectState, settings as PlayingEnv), alarm: () => alarm };
 }
 const id = (n: number) => n.toString(16).padStart(16, "0");
 const beat = (visit: number, battle: number, more: Partial<PlayingBeat> = {}): PlayingBeat => ({
@@ -82,6 +89,40 @@ it("forgets battles after two days, even when nobody comes back", async () => {
   expect(alarm()).toBe(noon + minute + keepPlayingMs);
   await now.tidy(alarm()!);
   expect(now.report(1, noon + minute + keepPlayingMs)).toMatchObject({ last: null, today: { people: 0, battles: 0, maps: [] } });
+});
+
+it("emails the owner when someone new joins online, and not again for a while", async () => {
+  const send = vi.fn(async (_mail: { to: string; subject: string; text: string }) => ({}));
+  const { now } = counter({ OWNER_EMAIL: "owner@example.com", OWNER_MAIL: { send } as unknown as SendEmail });
+  await now.beat(beat(1, 1), noon);
+  await now.beat(beat(2, 2, { kind: "practice", map: "training" }), noon);
+  expect(send).not.toHaveBeenCalled();
+  await now.beat(beat(3, 3, { kind: "public", map: "gallipoli" }), noon);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0][0]).toMatchObject({ to: "owner@example.com", subject: "Someone joined a public battle on Gallipoli" });
+  expect(send.mock.calls[0][0].text).toContain("3 people are playing now");
+  // Someone else soon after, then the same person's next battle.
+  await now.beat(beat(4, 4, { kind: "coop" }), noon + 10 * minute);
+  await now.beat(beat(3, 5, { kind: "public" }), noon + 20 * minute);
+  expect(send).toHaveBeenCalledTimes(1);
+  await now.beat(beat(5, 6, { kind: "coop" }), noon + 21 * minute);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("counts on when the email can't be sent, and sends none without an address", async () => {
+  const quiet = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const send = vi.fn(async () => {
+    throw Error("owner@example.com is not verified");
+  });
+  const { now } = counter({ OWNER_EMAIL: "owner@example.com", OWNER_MAIL: { send } as unknown as SendEmail });
+  await now.beat(beat(1, 1, { kind: "coop" }), noon);
+  expect(send).toHaveBeenCalled();
+  expect(now.report(noon, noon).now).toHaveLength(1);
+  expect(JSON.stringify(quiet.mock.calls)).not.toContain("owner@example.com");
+  quiet.mockRestore();
+  const unset = vi.fn();
+  await counter({ OWNER_MAIL: { send: unset } as unknown as SendEmail }).now.beat(beat(1, 1, { kind: "coop" }), noon);
+  expect(unset).not.toHaveBeenCalled();
 });
 
 const site = "https://bellummagnum.com";
