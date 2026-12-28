@@ -64,6 +64,44 @@ for (let tries = 0; !((await answers(site, 200)) && (await answers("http://127.0
   await delay(500);
 }
 
+// Asks the Worker for its hello once a second. A Worker that doesn't answer for seconds drops everybody's
+// connection at once: that is this machine's doing, or a job in the room that holds everything up.
+const silences = [];
+let answeredAt = Date.now();
+const heartbeat = setInterval(async () => {
+  const asked = Date.now();
+  if (asked - answeredAt > 60_000) return;
+  if (!(await answers("http://127.0.0.1:8787/coop/hello", 426))) return;
+  const silent = Date.now() - Math.max(answeredAt, asked - 1000);
+  answeredAt = Date.now();
+  if (silent > 3000) silences.push({ at: answeredAt - silent, seconds: Math.round(silent / 1000) });
+}, 1000);
+heartbeat.unref();
+
+/** In the page, before its own code: why each of the room's connections closed, and which side did it. */
+const tellCloses = () => {
+  const closed = (window.__closed = []),
+    { close } = WebSocket.prototype;
+  WebSocket.prototype.close = function (...why) {
+    this.byPage ??= new Error().stack
+      .split("\n")
+      .slice(2, 6)
+      .map((line) => line.trim().replace(/https?:.*\//, ""))
+      .join(" < ");
+    return close.apply(this, why);
+  };
+  const Native = WebSocket;
+  window.WebSocket = class extends Native {
+    constructor(...to) {
+      super(...to);
+      const opened = Date.now();
+      this.addEventListener("close", ({ code, reason }) =>
+        closed.push({ at: Date.now(), lasted: Date.now() - opened, code, reason, byPage: this.byPage }),
+      );
+    }
+  };
+};
+
 /** Megabytes the machine has moved out of its memory: a Mac with 7 GB can't hold four copies of the largest battles. */
 function swappedMB() {
   if (process.platform !== "darwin") return 0;
@@ -89,6 +127,7 @@ async function play(battle, index, playerCount) {
   const label = nameOf(battle);
   const problems = [];
   const results = [];
+  const opened = Date.now();
   let outOfMemory = false;
   const errorsBefore = serverErrors.length;
   const browser = await launchBrowser(process.env.PLAY_BROWSER ?? "chromium", {
@@ -129,6 +168,7 @@ async function play(battle, index, playerCount) {
       const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
       pages.push(page);
       await watchForFreeze(page);
+      await page.addInitScript(tellCloses);
       const who = `player ${i + 1}`;
       page.on("pageerror", (e) => problems.push(`${who}: ${e.stack?.slice(0, 1000) ?? e.message}`));
       page.on("crash", () => problems.push(`${who}: the page crashed`));
@@ -243,6 +283,14 @@ async function play(battle, index, playerCount) {
       if (page.sockets > socketsAtMuster[i])
         problems.push(`player ${i + 1} lost the connection ${page.sockets - socketsAtMuster[i]} times`);
     });
+    const closes = await Promise.all(pages.map((page) => page.evaluate(() => window.__closed).catch(orFrozen([]))));
+    for (const [i, all] of closes.entries())
+      for (const { at, lasted, code, reason, byPage } of all.slice(0, 6))
+        console.log(
+          `     player ${i + 1}'s connection closed ${Math.round((at - opened) / 1000)} s in, after ${Math.round(lasted / 1000)} s: ${code} ${reason} ${byPage ? `by the page, ${byPage}` : ""}`,
+        );
+    for (const { at, seconds: silent } of silences.filter((s) => s.at > opened))
+      console.log(`     the Worker did not answer for ${silent} s, ${Math.round((at - opened) / 1000)} s in`);
   } catch (error) {
     if (!(error instanceof FrozenPage))
       for (const [i, page] of pages.entries())
