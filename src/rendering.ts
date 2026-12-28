@@ -1926,8 +1926,8 @@ export class Renderer {
   machineGunPreview?: Placement;
   // Metres past which living soldiers become stand-ins; Infinity turns them off (?standIns=).
   standInDistance = standInRules.enter;
-  // The frame (drawCount) that last baked a stand-in.
-  standInBaked = -1;
+  // The stand-in being made in this battle, a step a frame (bakeStandInSoon).
+  standInWork?: Work;
   emplacementMeshes = new Map<number, EmplacementMesh>();
   gunGhost?: EmplacementMesh;
   tankView?: TankView;
