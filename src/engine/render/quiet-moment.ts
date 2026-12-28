@@ -34,7 +34,7 @@ export class QuietMoment {
    * queue is full of uploads and each question holds the page up. */
   holding = false;
   constructor(
-    private device: unknown,
+    private device: { isContextLost?(): boolean },
     private makeFence: () => Fence | undefined,
     private now: () => number = () => performance.now(),
     private rules = quietRules,
@@ -91,6 +91,8 @@ export class QuietMoment {
     }
   }
   private finish(shader: PendingShader) {
+    // The card is away (graphics-reset.ts): there is no program to ask about until it is back.
+    if (this.device.isContextLost?.()) return false;
     const linked = Object.getPrototypeOf(shader.impl).isLinked as Impl["isLinked"];
     if (!shader.ready && !shader.failed) {
       if (!linked.call(shader.impl, this.device)) return false;
