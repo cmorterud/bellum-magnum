@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { FxQuads } from "./engine/render/fx-quads";
+import { drawQuads, FxQuads } from "./engine/render/fx-quads";
 import { backdropBoxMesh } from "./backdrop";
 import { duckboards } from "./duckboards";
 import { groundHeight, type MapDefinition } from "./map";
@@ -41,6 +41,7 @@ export const trenchGridStep = 0.5;
 export const waterRecheck = { vertices: 2500, tests: 12, measures: 1 } as const;
 const inStrip = (x: number, z: number, s: FloodStrip) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1;
 
+const forward = new pc.Vec3();
 const splashCount = { low: 60, medium: 140, high: 200 } as const;
 // Rings spreading where drops land on standing water (shell holes, flooded
 // trench floors), round the viewer. Flat quads in the same mesh as the drops.
@@ -70,6 +71,7 @@ export class RainView {
         local: { positions: number[]; normals: number[] }[];
         positions: Float32Array;
         normals: Float32Array;
+        drawnAt: number;
       }
     | undefined;
   private seconds = 0;
@@ -347,11 +349,14 @@ export class RainView {
       local,
       positions: new Float32Array(all.positions.length),
       normals: new Float32Array(all.normals.length),
+      drawnAt: -1,
     };
   }
   private drawFloating(flood: number) {
     const f = this.floating;
-    if (!f) return;
+    // It bobs a centimetre and turns a degree a second: ten times a second is as smooth as every frame.
+    if (!f || Math.abs(this.seconds - f.drawnAt) < 0.1) return;
+    f.drawnAt = this.seconds;
     let o = 0;
     f.pieces.forEach((piece, i) => {
       const pond = this.old[piece.pond],
@@ -548,22 +553,19 @@ export class RainView {
     q.begin([eye.x, eye.y, eye.z], [right.x, right.y, right.z], [up.x, up.y, up.z]);
     // Between showers only a drizzle falls.
     const count = Math.round(rainDropCount[this.quality] * (0.1 + 0.9 * intensity));
-    const drops = rainDrops(eye, seconds, count, this.drops),
+    forward.cross(up, right);
+    const drops = rainDrops(eye, seconds, count, this.drops, forward),
       [dx, dy, dz] = rainDirection;
     for (let i = 0; i < drops; i++) {
-      const d = this.drops[i],
-        distance = Math.hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z);
+      const d = this.drops[i];
       // About a pixel wide wherever it falls.
-      q.axial(d.x, d.y, d.z, dx, dy, dz, d.length, 0.009 + distance * 0.0014, 0, 0.8, 0.84, 0.87, d.alpha * (0.2 + 0.14 * intensity));
+      q.axial(d.x, d.y, d.z, dx, dy, dz, d.length, 0.009 + d.distance * 0.0014, 0, 0.8, 0.84, 0.87, d.alpha * (0.2 + 0.14 * intensity));
     }
     this.stats.drops = drops;
     this.drawSplashes(eye, dt, intensity);
     this.drawRings(eye, dt, intensity);
     q.end();
-    this.mesh.setPositions(q.positions);
-    this.mesh.setUvs(0, q.uvs);
-    this.mesh.setColors32(q.colors);
-    this.mesh.update(pc.PRIMITIVE_TRIANGLES, false);
+    drawQuads(this.mesh, q);
   }
   // Drops landing round the viewer: a short-lived fleck on the mud or a
   // brighter one on water, each where the ground (or the water) is.
