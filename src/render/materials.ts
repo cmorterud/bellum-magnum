@@ -316,6 +316,7 @@ export function wireMaterial(self: Renderer, c: string) {
   return self.materials.get(key)!;
 }
 
+/** A box to see, to walk into (`solid`), or both: without a colour `c` it is not drawn. */
 export function cube(
   self: Renderer,
   name: string,
@@ -325,19 +326,20 @@ export function cube(
   w: number,
   h: number,
   d: number,
-  c: string,
+  c: string | undefined,
   solid = false,
   parent?: pc.Entity,
   rotationZ = 0,
 ) {
   const e = new pc.Entity(name);
-  e.addComponent("render", {
-    type: "box",
-    material: self.map.terrain && ["wood", "wood post", "duckboard"].includes(name) ? self.surfaceMaterial("wood", c) : self.material(c),
-    castShadows: true,
-    receiveShadows: true,
-    batchGroupId: self.batchGroup,
-  });
+  if (c !== undefined)
+    e.addComponent("render", {
+      type: "box",
+      material: self.map.terrain && ["wood", "wood post", "duckboard"].includes(name) ? self.surfaceMaterial("wood", c) : self.material(c),
+      castShadows: true,
+      receiveShadows: true,
+      batchGroupId: self.batchGroup,
+    });
   e.setLocalPosition(x, y, z);
   e.setLocalScale(w, h, d);
   e.setLocalEulerAngles(0, 0, rotationZ);

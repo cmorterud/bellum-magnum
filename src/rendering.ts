@@ -1406,7 +1406,7 @@ export class Renderer {
     w: number,
     h: number,
     d: number,
-    c: string,
+    c: string | undefined,
     solid = false,
     parent?: pc.Entity,
     rotationZ = 0,

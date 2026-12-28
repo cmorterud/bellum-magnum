@@ -558,8 +558,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
   }
   const landmark = landmarkMeshes(b, h, object.stage);
   if (landmark) {
-    const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#8b8c80", true, root);
-    solid.render!.enabled = false;
+    self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
     for (const sheet of landmark)
       solidMesh(
         self,
@@ -576,8 +575,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
   }
   if (isArchitecture(b)) {
     const pitch = ((b.architecture?.roofPitch ?? 0) * 180) / Math.PI;
-    const solid = self.cube("architectural collision", b.x, base + h / 2, b.z, b.w, h, b.d, "#aa9680", true, root, pitch);
-    solid.render!.enabled = false;
+    self.cube("architectural collision", b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root, pitch);
     const { key, bake } = pieceShape(self, object, h, light);
     const models = (self.architecturalModels ??= new Map());
     // A piece baked again drops its previous light's meshes.
@@ -599,10 +597,15 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
           return { surface: data.surface, meshKey };
         }),
       );
-    for (const model of models.get(key)!) {
-      const e = self.cube("architectural " + model.surface, b.x, base + h / 2, b.z, 1, 1, 1, "#ffffff", false, root, pitch);
-      e.render!.meshInstances = [new pc.MeshInstance(self.kitMeshes.get(model.meshKey)!, architectureMaterial(self, model.surface), e)];
-    }
+    // One entity for all its surfaces: a town has thousands of pieces, and an
+    // entity for each surface made the memory clean-ups on Mons long ones.
+    const skin = self.cube("architectural surfaces", b.x, base + h / 2, b.z, 1, 1, 1, "#ffffff", false, root, pitch);
+    skin.render!.meshInstances = models
+      .get(key)!
+      .map(
+        (m: { surface: ArchitectureSurface; meshKey: string }) =>
+          new pc.MeshInstance(self.kitMeshes.get(m.meshKey)!, architectureMaterial(self, m.surface), skin),
+      );
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;
@@ -636,8 +639,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     };
     const seed = [...object.id].reduce((n, c) => n + c.charCodeAt(0), 0);
     if (b.kind !== "brush") {
-      const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#5e4934", true, root);
-      solid.render!.enabled = false;
+      self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
       // Tapered, splintered bark with forked limbs, and a crown of leaf
       // sprays (src/foliage.ts) on whatever still lives.
       if (b.kind === "tree") {
@@ -744,8 +746,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
   }
   const detail = b.farmProp ? farmPropParts(b, h) : [];
   if (detail.length) {
-    const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#756044", !object.lining, root);
-    solid.render!.enabled = false;
+    if (!object.lining) self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
     for (const part of detail) {
       const piece = self.cube(part.name, b.x + part.at[0], base + part.at[1], b.z + part.at[2], ...part.size, part.tint, false, root);
       piece.render!.type = part.shape;
@@ -758,8 +759,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     return true;
   }
   if (["masonry", "concrete", "rubble", "gun"].includes(b.kind)) {
-    const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#8b8c80", true, root);
-    solid.render!.enabled = false;
+    self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
     if (b.kind === "gun") {
       // A gun knocked out in an earlier fight: the same field gun the
       // crews man (src/field-guns.ts), lying over in its pit, laid on the
@@ -871,8 +871,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     return true;
   }
   if (b.kind === "sandbag" && !object.lining) {
-    const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#9a8c6a", true, root);
-    solid.render!.enabled = false;
+    self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, undefined, true, root);
     const bags = sandbagMesh(b, h, object.stage === 1);
     solidMesh(self, `sandbag-${object.id}-${object.stage}-${b.w}-${h}-${b.d}`, bags, sandbagMaterial(self), b, base, root);
     self.objectVisuals.set(object.id, root);
