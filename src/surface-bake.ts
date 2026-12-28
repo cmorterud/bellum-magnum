@@ -163,11 +163,16 @@ export const bakeHands = (threads = globalThis.navigator?.hardwareConcurrency ??
 /** Pieces of buildings made in one job. */
 const piecesAJob = 40;
 
+const givePixels = (texture: Filled, pixels: Uint8Array) => {
+  (texture as unknown as { _levels: unknown[] })._levels[0] = pixels;
+};
 /** Lays a texture's pixels in it. They become the texture's own copy. */
 export function layPixels(texture: Filled, pixels: Uint8Array) {
-  (texture as unknown as { _levels: unknown[] })._levels[0] = pixels;
+  givePixels(texture, pixels);
   texture.upload();
 }
+/** Milliseconds pictures wait at most for the graphics driver, once the last has come. */
+const longestHold = 3000;
 
 /**
  * The page's side of the workers that bake a battlefield's surfaces and shape
@@ -190,6 +195,9 @@ export class SurfaceBaker {
   private pieces = new Map<string, BuiltPiece["sheets"]>();
   private building = new Set<string>();
   private waiters: (() => void)[] = [];
+  private held: Filled[] = [];
+  /** The graphics driver is at the shaders: a picture sent now holds the page up until it is done with them. */
+  driverBusy = () => false;
   private field?: FieldSurvey;
   constructor(
     start: (() => BakePort) | undefined = typeof Worker === "undefined"
@@ -249,7 +257,7 @@ export class SurfaceBaker {
         message: { type: "bake", kind },
         done: (set) => {
           this.baked.set(kind, set as SurfaceSet);
-          for (const { texture, channel } of this.owed.get(kind) ?? []) layPixels(texture, (set as SurfaceSet)[channel]);
+          for (const { texture, channel } of this.owed.get(kind) ?? []) this.lay(texture, (set as SurfaceSet)[channel]);
           this.owed.delete(kind);
           const { churn } = set as { churn?: ChurnGrid };
           if (churn && this.surveyed) layChurn(this.surveyed, churn);
@@ -336,7 +344,7 @@ export class SurfaceBaker {
   fill(texture: Filled, kind: BakeKind, channel: keyof SurfaceSet) {
     this.want([kind]);
     const set = this.baked.get(kind);
-    if (set) return layPixels(texture, set[channel]);
+    if (set) return this.lay(texture, set[channel]);
     this.owed.set(kind, [...(this.owed.get(kind) ?? []), { texture, channel }]);
   }
   /** The end of the build: waits for every pixel owed. The page bakes what lost workers never sent. */
@@ -348,6 +356,17 @@ export class SurfaceBaker {
       yield "surfaces";
     }
     this.owed.clear();
+    const until = performance.now() + longestHold;
+    while (this.held.length && this.driverBusy() && performance.now() < until) yield new Promise((done) => setTimeout(done, 10));
+    for (const texture of this.held.splice(0)) {
+      texture.upload();
+      yield "surfaces";
+    }
+  }
+  private lay(texture: Filled, pixels: Uint8Array) {
+    if (!this.driverBusy()) return layPixels(texture, pixels);
+    givePixels(texture, pixels);
+    this.held.push(texture);
   }
   private until(met: () => boolean): Promise<void> {
     return new Promise((done) => {

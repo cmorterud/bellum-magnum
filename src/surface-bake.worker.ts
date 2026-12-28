@@ -81,8 +81,12 @@ function answer(message: Exclude<BakeRequest, { type: "ground" | "keep" | "ahead
   return bake(message.kind);
 }
 
+/** Kept open while the visitor reads: the first one starts the graphics driver, 0.3 s that the battle would wait for. */
+let card: unknown;
+
 /** Draws its share of what no battlefield does without, for the store alone. */
 async function drawAhead({ fine, share, of }: Extract<BakeRequest, { type: "ahead" }>) {
+  if (!share && typeof OffscreenCanvas !== "undefined") card = new OffscreenCanvas(1, 1).getContext("webgl2");
   if (!(await kept.works())) return;
   for (const [i, kind] of everyPicture(fine).entries()) {
     if (i % of !== share || (await kept.has(kind))) continue;

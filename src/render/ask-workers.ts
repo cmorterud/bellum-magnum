@@ -19,6 +19,7 @@ type Asked = { sky: SkyFaces; hands: Promise<void> };
 export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): Asked {
   const { map } = self;
   baker.survey(map);
+  if (self.afterwards) baker.driverBusy = () => !!self.quiet?.waiting;
   // The page comes to the buildings first, and stood idle for them (2.4 s on Spring Offensive).
   if (map.destruction) askForPieces(self, baker);
   // Soon wanted, and quickly made.

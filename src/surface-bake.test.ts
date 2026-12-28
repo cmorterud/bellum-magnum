@@ -69,6 +69,22 @@ describe("surface bake", () => {
     // Nothing is baked twice.
     expect(ports.flatMap((p) => p.sent)).toHaveLength(3);
   });
+  it("sends no picture while the graphics driver is busy, and all of them once it is free", async () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 1),
+      texture = blank();
+    let busy = true;
+    baker.driverBusy = () => busy;
+    baker.fill(texture, "wood", "diffuse");
+    const settled = runSliced(baker.settle());
+    ports[0].answer(set(1));
+    expect(texture._levels[0]).toEqual(set(1).diffuse);
+    await new Promise((done) => setTimeout(done, 40));
+    expect(texture.uploads).toBe(0);
+    busy = false;
+    await settled;
+    expect(texture.uploads).toBe(1);
+  });
   it("bakes on the page what a worker that gave out never sent", async () => {
     const { ports, start } = workers();
     const baker = new SurfaceBaker(start, 1);
