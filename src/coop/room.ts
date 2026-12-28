@@ -5,7 +5,7 @@ import type { MapDefinition } from "../map";
 import { HitHistory, rewindTicks } from "../lag-compensation";
 import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";
-import type { Event } from "../sim-types";
+import type { Event, Soldier } from "../sim-types";
 import { foldCommands, idle, type Command } from "../command";
 import type { StepTicks } from "../engine/tick";
 import {
@@ -250,15 +250,21 @@ export class CoopRoom {
     this.inputs[seat] = inputState(this.stepTicks);
     this.rallies[seat] = this.spots[seat] = null;
     this.looks[seat] = look ?? null;
-    this.game.selectLoadout(p, kit);
-    // Change kit on the spot unless the soldier is busy with a gun, tank or
-    // wound; then the kit comes with the next life.
-    if (p.hp > 0 && !p.downed && p.tank === undefined && p.mountedGun === undefined && !p.mantle && p.pendingLoadout === kit)
-      equipLoadout(p, kit, kitFor(this.game.map));
+    this.handKit(p, kit);
     p.command = idle();
   }
 
-  /** A player back from a dropped connection takes his soldier as the bot left him; the kit he had comes with the next life. */
+  /** Changes kit on the spot unless the soldier is busy with a gun, tank or wound; then the kit comes with the next life. */
+  private handKit(p: Soldier, kit: Loadout) {
+    this.game.selectLoadout(p, kit);
+    if (p.hp > 0 && !p.downed && p.tank === undefined && p.mountedGun === undefined && !p.mantle && !p.unarmed && p.pendingLoadout === kit)
+      equipLoadout(p, kit, kitFor(this.game.map));
+  }
+
+  /**
+   * A player back from a dropped connection takes his soldier as the bot left him. If the bot fell
+   * meanwhile and came back with another kit, the player gets his own again.
+   */
   takeBack(seat: Seat, kit: Loadout, look?: PlayerLook) {
     const ids = this.game.humanPlayerIds,
       p = this.game.players[seat];
@@ -266,7 +272,7 @@ export class CoopRoom {
     p.name = undefined;
     this.looks[seat] = look ?? null;
     this.inputs[seat] = inputState(this.stepTicks);
-    if ((p.pendingLoadout ?? p.loadout) !== kit) this.game.selectLoadout(p, kit);
+    if ((p.pendingLoadout ?? p.loadout) !== kit) this.handKit(p, kit);
     p.command = idle();
   }
 

@@ -26,6 +26,7 @@ import {
   wireEvents,
 } from "./protocol";
 import { CoopRoom } from "./room";
+import { equipLoadout, kitFor } from "../loadouts";
 import { beckonDurationTicks, coopGesture, saluteDurationTicks } from "./salute";
 
 function testRoom() {
@@ -88,6 +89,29 @@ it("seats third and fourth players in bots' places mid-round and hands an empty 
   expect(room.ack(1)).toBe(1);
   expect(room.game.players[1].command.x).toBe(-1);
   expect(room.game.players.slice(0, 4).every((p) => p.team === "blue")).toBe(true);
+});
+
+// A bot that fell while its player reloaded the page came back as a rifleman,
+// and the player had that kit until he fell too (2026-12-28).
+it("gives a player back his kit when the bot in his place took another", () => {
+  const room = new CoopRoom(["rifleman", "marksman"]),
+    p = room.game.players[1];
+  room.step(33);
+  room.leave(1);
+  // Nothing changed: he carries on with the rounds the bot left.
+  p.ammo = 2;
+  room.takeBack(1, "marksman");
+  expect(p).toMatchObject({ loadout: "marksman", ammo: 2 });
+  room.leave(1);
+  equipLoadout(p, "rifleman", kitFor(room.game.map));
+  room.takeBack(1, "marksman");
+  expect(p.loadout).toBe("marksman");
+  // Down with a wound he can't change: the kit waits for his next life.
+  room.leave(1);
+  equipLoadout(p, "rifleman", kitFor(room.game.map));
+  p.downed = { since: room.game.tick, bleedUntil: room.game.tick + 750, wound: {} as never, team: null, giveUp: 0 };
+  room.takeBack(1, "marksman");
+  expect(p).toMatchObject({ loadout: "rifleman", pendingLoadout: "marksman" });
 });
 
 it("tells an idle player from one who moves, looks, presses or calls", () => {
