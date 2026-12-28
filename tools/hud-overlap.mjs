@@ -52,6 +52,7 @@ const parts = [
   ".boundary-warning",
   ".ctf-announcer",
   ".reinforcement-notice",
+  ".job-notice",
   ".spectate-label",
   ".gas-warning",
   ".flame-warning",
@@ -104,6 +105,15 @@ const stages = {
     run: `drop(); kill(3); valour(); assist(); callout();
       r.tell({ type: "offensive", phase: "taken", taken: 1, next: 0, flags: ["G"], lane: { name: "North", opens: "D" }, added: { seconds: 90, reinforcements: 40 } });
       r.advance(1);`,
+  },
+  // A co-op squad's job on offer, with the guns silent from the last one (src/squad-job.ts).
+  "squad-job": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `kill(2); valour(); assist(); callout();
+      g.job = { team: p.team, stage: "offered", until: g.tick + 600, raidUntil: 0, readyAt: 0, by: -1, out: [], home: [], sent: 0, fallen: 0, blown: [], silent: { least: g.tick + 900, fell: false } };
+      r.tell({ type: "offensive", phase: "taken", taken: 1, next: 0, flags: ["G"], lane: { name: "North", opens: "D" }, added: { seconds: 90, reinforcements: 40 } });
+      r.advance(1);
+      if (!document.querySelector("#ui").textContent.includes("BLOW UP THEIR BIG GUN")) throw Error("No squad job on offer");`,
   },
   // The most a co-op player hears at once; a solo page has the columns but not the co-op lines.
   "attack-coop": {

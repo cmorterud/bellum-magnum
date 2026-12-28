@@ -45,7 +45,8 @@ it("is a larger trench front than Verdun with British and German rosters and ten
   // The same ground as attack and defend, not a different map, and one object
   // however often it is asked for: what is built for a map is kept by it.
   expect(g.map.terrain).toBe(springOffensiveMap.terrain);
-  expect(map.boxes).toBe(springOffensiveMap.boxes);
+  // Only the attack has the howitzer a co-op squad may raid (src/squad-job.ts).
+  expect(map.boxes).toEqual(springOffensiveMap.boxes.filter((b) => !b.id?.startsWith("siege-gun-1-")));
   expect(dominationMap(springOffensiveMap)).toBe(map);
   for (const flag of g.sectors) {
     expect(blocked(flag.x, flag.z, 0.4, g.map), flag.id).toBe(false);

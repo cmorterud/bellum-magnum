@@ -63,6 +63,7 @@ export type RenderScene = Pick<
   | "flares"
   | "strafes"
   | "mine"
+  | "job"
   | "moment"
   | "mission"
   | "sections"

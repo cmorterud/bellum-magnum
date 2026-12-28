@@ -11,6 +11,7 @@ import { CtfAnnouncer } from "../ctf-hud";
 import { FirstBattle } from "../first-battle";
 import { FirstBattleView } from "./first-battle-view";
 import { KillerPin } from "./killer-pin";
+import { JobPin } from "./job-pin";
 import { MomentPin } from "./moment-pin";
 import { ValourView } from "./valour-view";
 import { SectionView } from "./section-view";
@@ -21,6 +22,7 @@ import { MusterView } from "./muster-view";
 import { HoldView } from "./hold-view";
 import { IronView } from "./iron-view";
 import { GasScreen, GasOverlay } from "../gas-ui";
+import { JobNotices } from "../job-view";
 import { OffensiveNotices } from "../offensive-hud";
 import { ReinforcementNotices } from "../reinforcement-hud";
 import { Minimap } from "../minimap";
@@ -77,7 +79,8 @@ spectateLabel.className = "spectate-label";
 spectateLabel.setAttribute("role", "status");
 // Where the round that killed you came from.
 export const killerPin = new KillerPin(el("hud"));
-export const momentPin = new MomentPin(el("hud"));
+export const momentPin = new MomentPin(el("hud")),
+  jobPin = new JobPin(el("hud"));
 export const valourView = new ValourView(el("hud"), columns);
 export const sectionView = new SectionView(el("hud"));
 export const aidPostView = new AidPostView(el("hud"));
@@ -100,6 +103,11 @@ periscopeNotice.setAttribute("role", "status");
 export const identityNotice = document.createElement("div");
 identityNotice.className = "identity-notice";
 identityNotice.setAttribute("role", "status");
+// A co-op squad's job: the offer, and how it goes (src/job-view.ts).
+export const jobNotice = document.createElement("div"),
+  jobNotices = new JobNotices();
+jobNotice.className = "job-notice";
+jobNotice.setAttribute("role", "status");
 // The banner for the guns, and the line for what is called out (src/app/hud.ts).
 const artilleryBanner = document.createElement("div");
 artilleryBanner.id = "artillery-banner";
@@ -114,7 +122,16 @@ columns.foot.append(spectateLabel);
 export const firstBattle = new FirstBattle(),
   firstBattleView = new FirstBattleView(columns.prompts);
 // Most urgent first: the column shows only the first two it has.
-columns.news.append(boundaryNotice, gasWarning, reinforcementNotice, flagNotice, artilleryBanner, emptyFlameNotice, identityNotice);
+columns.news.append(
+  boundaryNotice,
+  gasWarning,
+  reinforcementNotice,
+  jobNotice,
+  flagNotice,
+  artilleryBanner,
+  emptyFlameNotice,
+  identityNotice,
+);
 export const gasScreen = new GasScreen(el("hud")),
   tacticalGas = new GasOverlay();
 export const offensiveNotices = new OffensiveNotices();

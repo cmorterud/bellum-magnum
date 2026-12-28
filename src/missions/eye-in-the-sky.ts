@@ -432,7 +432,9 @@ export const eyeInTheSky: MissionScript = {
   // The car that takes them home (src/missions/eye/car.ts).
   field: (map) => ({
     ...map,
-    boxes: map.boxes.filter((b) => !cleared.includes(b.id!)),
+    // Without the howitzer of the big battle (src/squad-job.ts).
+    siegeGuns: map.siegeGuns?.slice(0, 1),
+    boxes: map.boxes.filter((b) => !cleared.includes(b.id!) && !b.id?.startsWith("siege-gun-1-")),
     motorcycles: [{ team: "blue", ...roadIn[0], yaw: Math.PI / 2 }],
   }),
   mark(m, q, p) {

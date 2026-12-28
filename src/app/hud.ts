@@ -5,6 +5,7 @@ import { coopState } from "./coop-state";
 import { holdLeft } from "../hold-line";
 import { buttons } from "./buttons";
 import type { MapDefinition } from "../map";
+import { type JobNotices, jobPrompt } from "../job-view";
 import { isSniper } from "../loophole-plate";
 import type { ControlSettings } from "../controls";
 import { fieldGunRules, fieldGunSpecs } from "../field-gun-stats";
@@ -135,6 +136,8 @@ export interface HudHost {
   readonly el: (id: string) => HTMLElement;
   readonly emptyFlameNotice: HTMLDivElement;
   readonly flagNotice: HTMLDivElement;
+  readonly jobNotice: HTMLDivElement;
+  readonly jobNotices: JobNotices;
   readonly game: Game;
   readonly gasScreen: GasScreen;
   readonly spreadRing: SpreadRing;
@@ -340,6 +343,10 @@ export function hud(host: HudHost, now: number) {
     "urgent",
     attackNotice ? host.offensiveNotices.urgent(now) : host.reinforcementNotices.urgent(now),
   );
+  const job = host.paused ? undefined : host.jobNotices.show(host.game, keyLabel(host.settings.bindings.rally), now),
+    jobHTML = job?.html ?? "";
+  if (host.jobNotice.innerHTML !== jobHTML) host.jobNotice.innerHTML = jobHTML;
+  host.jobNotice.classList.toggle("urgent", !!job?.urgent);
   host.renderer.spectating = host.spectator.update(host.game, host.paused ? 0 : host.spectateStep);
   host.spectateStep = 0;
   const watched = host.renderer.spectating === null ? undefined : host.game.players[host.renderer.spectating];
@@ -620,7 +627,7 @@ export function hud(host: HudHost, now: number) {
   const mission =
     host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.mantle)) : "";
   if (mission) staged.capture = mission;
-  const bomb = ordersPrompt(host.game, p, useKey);
+  const bomb = ordersPrompt(host.game, p, useKey) || jobPrompt(host.game, p, useKey);
   if (bomb) staged.capture = bomb;
   staged.health += dressingHint(host.game, p, useKey);
   if (host.game.mission?.ride) {

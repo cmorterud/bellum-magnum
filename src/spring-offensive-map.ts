@@ -1785,6 +1785,12 @@ function* build() {
   // half metre here decides who takes the first ones: that much further west,
   // Germany won four bot matches in four; that much further east, Britain did.
   even = { ...ground, sectors: domination, spawn: { blue: { x: -62.5, z: 0 }, red: { x: 89.5, z: 0 } } };
+  // The attack has Germany's howitzer too, for a co-op squad to raid
+  // (src/squad-job.ts); the other modes are laid out without it above.
+  const heavy = map.ordersLayout.siegeGuns;
+  map.siegeGuns = [...map.siegeGuns!, ...heavy];
+  map.boxes = [...boxes, ...siegeGunBoxes(heavy, map, 1)];
+  map.offensive!.guns = { blue: { gun: 0, x: -124, z: 50.2 }, red: { gun: 1, x: howitzer.x, z: howitzer.z - 2.3 } };
   return { map, village, ctf };
 }
 

@@ -29,6 +29,7 @@ import { battleEnding } from "../battle-endings";
 import {
   firstBattle,
   combatFeedback,
+  jobNotices,
   reinforcementNotices,
   offensiveNotices,
   valourView,
@@ -83,6 +84,7 @@ export function handle(e: Event) {
   if (e.type === "dressed" && e.by === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.dressings++;
   reinforcementNotices.event(game, e, performance.now());
   offensiveNotices.event(game, e, performance.now());
+  jobNotices.event(game, e, performance.now());
   if (e.type === "resupplied" && e.actor === game.localPlayerId) {
     setResupplyNoticeUntil(performance.now() + 2500);
     setResupplyNoticeText(
@@ -270,6 +272,12 @@ export function handle(e: Event) {
     if (audio && (e.phase === "next" || e.phase === "open"))
       window.setTimeout(() => audio && playWhistle(audio, null, 0.08, e.phase === "next"), e.phase === "next" ? 900 : 0);
     if (e.phase === "laid" || e.phase === "pulled") sound(e.team === game.localPlayer.team ? 660 : 300, 0.5, 0.05);
+  }
+  // A squad's job (src/squad-job.ts): the field telephone brings it, a short call at the bomb, and our whistle when it is done.
+  if (e.type === "job") {
+    if (e.phase === "offered") audio?.fieldTelephone("ready", 0.05);
+    if (e.phase === "set" || e.phase === "stopped") sound(e.phase === "set" ? 660 : 300, 0.5, 0.05);
+    if (e.phase === "won" && audio) playWhistle(audio, null, 0.08, true);
   }
   if (e.type === "whistle" && audio && dist(listener, e.at) < 120) {
     playWhistle(audio, e.actor === game.localPlayerId ? null : e.at);

@@ -15,6 +15,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Hold the Line is switched off for players but kept in the game: `holdOffered` in `src/hold-offered.ts`. Keep its tests passing, and don't list it in menus or docs for players.
 - Everyone comes back 5 seconds after falling: both sides, bots too, on every map and in every mode (`redeployTicks`). Balance an attack with where each side comes back, then the attacker's men and time, never with a longer wait.
 - Each big map has one great moment that a soldier brings about (`src/moments.ts`), after the falling skyscraper in Siege of Shanghai: large, seen by everybody, and it changes how the map plays.
+- Co-op squads get things nobody else can have, since only bots lose by them: optional jobs with something to win, something to lose, and a way home (`src/squad-job.ts`). Never in public battles or split squads.
 - The match intro keeps its length and shows every objective.
 - Each side can call artillery once a minute, with one strike in the air at a time.
 - Artillery opens the way for infantry: it pins and wounds more than it kills. Calling is one circle and one click, every shell lands inside the circle shown, and the first shell is the warning. No test shots and no other shell types than shells, smoke and gas.

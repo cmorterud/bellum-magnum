@@ -27,7 +27,17 @@ import { PlaytestRecorder } from "../playtest";
 import { liftCover } from "../loading-cover";
 import { coopState } from "./coop-state";
 import { idle } from "../command";
-import { firstBattle, el, combatFeedback, tankHits, ctfAnnouncer, reinforcementNotices, offensiveNotices, valourView } from "./page-shell";
+import {
+  firstBattle,
+  el,
+  combatFeedback,
+  tankHits,
+  ctfAnnouncer,
+  jobNotices,
+  reinforcementNotices,
+  offensiveNotices,
+  valourView,
+} from "./page-shell";
 import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview } from "./params";
 import { training, map, teamSize, headquarters } from "./page-map";
 import {
@@ -361,6 +371,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   setTankHit(undefined);
   ctfAnnouncer.reset();
   reinforcementNotices.reset();
+  jobNotices.reset();
   offensiveNotices.reset();
   setDisplayedScoreboard("");
   el("scoreboard").replaceChildren();

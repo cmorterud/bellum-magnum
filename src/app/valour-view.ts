@@ -20,6 +20,7 @@ const deeds: Record<ValourDeed, string> = {
   capture: "FLAG TAKEN",
   rescue: "FRIEND SAVED",
   iron: "ARMOURED SOLDIER BEATEN",
+  job: "SQUAD JOB DONE",
 };
 export const valourViewRules = { popMs: 1800, bannerMs: 4500 };
 

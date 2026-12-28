@@ -5,6 +5,7 @@ import { factionFor, factions } from "./loadouts";
 import { holdClock, holdCountdown, holdNotice, holdStrip, holdSummary } from "./hold-hud";
 import { ordersClock, ordersCountdown, ordersNotice, ordersStrip } from "./orders-hud";
 import { flagStatus, flagsTaken } from "./offensive";
+import { silenceNote } from "./job-view";
 import { lullLeft } from "./lull";
 import { objectiveOrder } from "./objective-markers";
 import { activeBarrage, attackSign, zeroHourRules } from "./zero-hour";
@@ -60,8 +61,10 @@ export function offensiveStrip(g: Game) {
   const phase = Math.min(o.phase + 1, o.phases.length);
   const left = r.remaining[o.attacker];
   const low = left <= Math.max(3, Math.ceil(r.pool[o.attacker] * 0.25));
-  const order = objectiveOrder(g);
-  const tag = `<span class="mode-tag offensive-tag">${order ? `<b class="objective-order ${attacking ? "attack" : "defend"}">${order}</b>` : ""}<small class="${hue(g, o.attacker)}${low ? " low" : ""}">${attacking ? "YOUR" : "ENEMY"} LIVES · ${left}</small><small>${o.lanes ? `${flagsTaken(o)} OF ${g.sectors.length} FLAGS TAKEN` : `PART ${phase} OF ${o.phases.length}`}</small></span>`;
+  const order = objectiveOrder(g),
+    // In place of the count of flags, which the row beside it shows as well.
+    silent = silenceNote(g);
+  const tag = `<span class="mode-tag offensive-tag">${order ? `<b class="objective-order ${attacking ? "attack" : "defend"}">${order}</b>` : ""}<small class="${hue(g, o.attacker)}${low ? " low" : ""}">${attacking ? "YOUR" : "ENEMY"} LIVES · ${left}</small>${silent ? `<small class="silent-guns">${silent}</small>` : `<small>${o.lanes ? `${flagsTaken(o)} OF ${g.sectors.length} FLAGS TAKEN` : `PART ${phase} OF ${o.phases.length}`}</small>`}</span>`;
   const chip = (s: Sector, i: number, first = false) => {
     const status = flagStatus(g, i);
     const state = hueState(g, status === "open" ? (s.contested ? "contested" : (s.owner ?? "")) : (s.owner ?? ""));
