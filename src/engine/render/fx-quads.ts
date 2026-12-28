@@ -1,6 +1,9 @@
 import * as pc from "playcanvas";
 import { refillMesh } from "./used-upload";
 
+/** Where each of a quad's numbers stands in `FxQuads.now`. */
+export const quadIn = { x: 0, y: 1, z: 2, dx: 3, dy: 4, dz: 5, length: 6, width: 7, roll: 8, r: 9, g: 10, b: 11, a: 12 } as const;
+
 // Weapon effects as quads written into one dynamic mesh per material, so a
 // battle's worth of muzzle flashes, smoke and brass costs two draws, not an
 // entity per shot. Each quad picks a cell of a texture atlas and carries its
@@ -11,6 +14,11 @@ export class FxQuads {
   readonly uvs: Float32Array;
   readonly indices: Uint16Array;
   count = 0;
+  /**
+   * What `inViewNow`, `spriteNow` and `axialNow` read: a quad's numbers, by `quadIn`. A battle's particles write them here,
+   * because each fraction handed to a function as an argument becomes a small object the browser has to clear up.
+   */
+  readonly now = new Float64Array(16);
   // The same memory as `colors`, a colour at a time.
   private readonly words: Int32Array;
   // Each atlas cell's four corners.
@@ -63,9 +71,23 @@ export class FxQuads {
   }
   /** Whether any of a ball this wide can show: most of a battle's smoke is beside or behind the player. */
   inView(x: number, y: number, z: number, radius: number) {
+    const n = this.now;
+    n[quadIn.x] = x;
+    n[quadIn.y] = y;
+    n[quadIn.z] = z;
+    n[quadIn.width] = radius;
+    return this.inViewNow();
+  }
+  /** `inView` of the point in `now`; the ball's radius stands under `width`. */
+  inViewNow() {
     const v = this.view;
     if (!v) return true;
-    const dx = x - this.eye[0],
+    const n = this.now,
+      x = n[quadIn.x],
+      y = n[quadIn.y],
+      z = n[quadIn.z],
+      radius = n[quadIn.width],
+      dx = x - this.eye[0],
       dy = y - this.eye[1],
       dz = z - this.eye[2],
       depth = dx * this.ahead[0] + dy * this.ahead[1] + dz * this.ahead[2];
@@ -84,6 +106,15 @@ export class FxQuads {
     p[o + 2] = z;
   }
   private quad(frame: number, r: number, g: number, b: number, a: number) {
+    const n = this.now;
+    n[quadIn.r] = r;
+    n[quadIn.g] = g;
+    n[quadIn.b] = b;
+    n[quadIn.a] = a;
+    this.quadNow(frame);
+  }
+  private quadNow(frame: number) {
+    const n = this.now;
     const q = this.count++;
     const c = this.cells,
       from = (frame % (this.columns * this.rows)) * 8,
@@ -100,7 +131,7 @@ export class FxQuads {
     // The four bytes of a colour as one number, red lowest.
     const w = this.words,
       k = q * 4,
-      word = byte(r) | (byte(g) << 8) | (byte(b) << 16) | (byte(a) << 24);
+      word = byte(n[quadIn.r]) | (byte(n[quadIn.g]) << 8) | (byte(n[quadIn.b]) << 16) | (byte(n[quadIn.a]) << 24);
     w[k] = word;
     w[k + 1] = word;
     w[k + 2] = word;
@@ -109,7 +140,29 @@ export class FxQuads {
   // A camera-facing quad of width w and height h, rolled about the view by
   // `roll` radians.
   sprite(x: number, y: number, z: number, w: number, h: number, roll: number, frame: number, r = 1, g = 1, b = 1, a = 1) {
-    if (this.count >= this.capacity || a <= 0.002 || w <= 0 || h <= 0) return false;
+    const n = this.now;
+    n[quadIn.x] = x;
+    n[quadIn.y] = y;
+    n[quadIn.z] = z;
+    n[quadIn.width] = w;
+    n[quadIn.length] = h;
+    n[quadIn.roll] = roll;
+    n[quadIn.r] = r;
+    n[quadIn.g] = g;
+    n[quadIn.b] = b;
+    n[quadIn.a] = a;
+    return this.spriteNow(frame);
+  }
+  /** `sprite` with the numbers in `now`; the height stands under `length`. */
+  spriteNow(frame: number) {
+    const n = this.now,
+      w = n[quadIn.width],
+      h = n[quadIn.length],
+      roll = n[quadIn.roll];
+    if (this.count >= this.capacity || n[quadIn.a] <= 0.002 || w <= 0 || h <= 0) return false;
+    const x = n[quadIn.x],
+      y = n[quadIn.y],
+      z = n[quadIn.z];
     const c = Math.cos(roll),
       s = Math.sin(roll),
       R = this.right,
@@ -120,11 +173,21 @@ export class FxQuads {
     const ay0 = ((U[0] * c - R[0] * s) * h) / 2,
       ay1 = ((U[1] * c - R[1] * s) * h) / 2,
       ay2 = ((U[2] * c - R[2] * s) * h) / 2;
-    this.corner(0, x - ax0 - ay0, y - ax1 - ay1, z - ax2 - ay2);
-    this.corner(1, x + ax0 - ay0, y + ax1 - ay1, z + ax2 - ay2);
-    this.corner(2, x + ax0 + ay0, y + ax1 + ay1, z + ax2 + ay2);
-    this.corner(3, x - ax0 + ay0, y - ax1 + ay1, z - ax2 + ay2);
-    this.quad(frame, r, g, b, a);
+    const p = this.positions,
+      o = this.count * 12;
+    p[o] = x - ax0 - ay0;
+    p[o + 1] = y - ax1 - ay1;
+    p[o + 2] = z - ax2 - ay2;
+    p[o + 3] = x + ax0 - ay0;
+    p[o + 4] = y + ax1 - ay1;
+    p[o + 5] = z + ax2 - ay2;
+    p[o + 6] = x + ax0 + ay0;
+    p[o + 7] = y + ax1 + ay1;
+    p[o + 8] = z + ax2 + ay2;
+    p[o + 9] = x - ax0 + ay0;
+    p[o + 10] = y - ax1 + ay1;
+    p[o + 11] = z - ax2 + ay2;
+    this.quadNow(frame);
     return true;
   }
   // A quad that runs `length` from a point along a direction, turned about
@@ -145,11 +208,37 @@ export class FxQuads {
     b = 1,
     a = 1,
   ) {
-    if (this.count >= this.capacity || a <= 0.002 || length <= 0 || width <= 0) return false;
-    const n = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
-    dx /= n;
-    dy /= n;
-    dz /= n;
+    const n = this.now;
+    n[quadIn.x] = x;
+    n[quadIn.y] = y;
+    n[quadIn.z] = z;
+    n[quadIn.dx] = dx;
+    n[quadIn.dy] = dy;
+    n[quadIn.dz] = dz;
+    n[quadIn.length] = length;
+    n[quadIn.width] = width;
+    n[quadIn.r] = r;
+    n[quadIn.g] = g;
+    n[quadIn.b] = b;
+    n[quadIn.a] = a;
+    return this.axialNow(frame);
+  }
+  /** `axial` with the numbers in `now`. */
+  axialNow(frame: number) {
+    const n = this.now,
+      length = n[quadIn.length],
+      width = n[quadIn.width];
+    if (this.count >= this.capacity || n[quadIn.a] <= 0.002 || length <= 0 || width <= 0) return false;
+    const x = n[quadIn.x],
+      y = n[quadIn.y],
+      z = n[quadIn.z];
+    let dx = n[quadIn.dx],
+      dy = n[quadIn.dy],
+      dz = n[quadIn.dz];
+    const far = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    dx /= far;
+    dy /= far;
+    dz /= far;
     const vx = x - this.eye[0],
       vy = y - this.eye[1],
       vz = z - this.eye[2];
@@ -171,11 +260,21 @@ export class FxQuads {
     const ex = x + dx * length,
       ey = y + dy * length,
       ez = z + dz * length;
-    this.corner(0, x - sx, y - sy, z - sz);
-    this.corner(1, ex - sx, ey - sy, ez - sz);
-    this.corner(2, ex + sx, ey + sy, ez + sz);
-    this.corner(3, x + sx, y + sy, z + sz);
-    this.quad(frame, r, g, b, a);
+    const p = this.positions,
+      o = this.count * 12;
+    p[o] = x - sx;
+    p[o + 1] = y - sy;
+    p[o + 2] = z - sz;
+    p[o + 3] = ex - sx;
+    p[o + 4] = ey - sy;
+    p[o + 5] = ez - sz;
+    p[o + 6] = ex + sx;
+    p[o + 7] = ey + sy;
+    p[o + 8] = ez + sz;
+    p[o + 9] = x + sx;
+    p[o + 10] = y + sy;
+    p[o + 11] = z + sz;
+    this.quadNow(frame);
     return true;
   }
   // A soft line from `tail` to `head`, turned to face the camera, whose width
