@@ -69,6 +69,7 @@ export interface ReviewHost extends RangePage {
   readonly paused: boolean;
   preferredFirstPerson: boolean;
   readonly combatFeedback: CombatFeedback;
+  readonly firstBattle: { begin: (on: boolean) => void };
   readonly renderer: Renderer;
   readonly training: TrainingSession | undefined;
   reviewManual: boolean;
@@ -144,6 +145,7 @@ export function installReviewHooks(host: ReviewHost) {
         manual: () => {
           host.reviewManual = true;
         },
+        newcomer: (on = true) => host.firstBattle.begin(on),
         // The match itself, and events told to the page as if they had just
         // happened in it, to bring up any part of the HUD (tools/hud-overlap.mjs).
         game: () => host.game,

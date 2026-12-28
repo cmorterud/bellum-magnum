@@ -201,7 +201,8 @@ export class CombatFeedback {
   // The same, in three parts the page applies separately: the arcs and death
   // card (rebuilt only when they change), the countdown text (updated in place,
   // ten times a second) and the notices (a live region that must persist).
-  parts(g: Game, yaw: number, extra = "", foot = "") {
+  // Without `tally` the card leaves out the score between him and his killer.
+  parts(g: Game, yaw: number, extra = "", foot = "", tally = true) {
     const p = g.localPlayer;
     const arcs =
       p.hp > 0
@@ -215,7 +216,9 @@ export class CombatFeedback {
         : "";
     const dead = p.hp <= 0 && !!p.lastDeath,
       seconds = (p.respawnAt - g.tick) / 30;
-    const card = dead ? deathCard(this.named(g, p.lastDeath!), seconds, null, extra, foot, this.recap.html(g, p.lastDeath!)) : "";
+    const card = dead
+      ? deathCard(this.named(g, p.lastDeath!), seconds, null, extra, foot, tally ? this.recap.html(g, p.lastDeath!) : "")
+      : "";
     const countdown = dead ? deathCountdownText(seconds, g.mission ? "Your friends fight on" : reinforcementCountdown(g, p, seconds)) : "";
     const notices = this.notices
       .filter((n) => g.tick - n.tick < 90)

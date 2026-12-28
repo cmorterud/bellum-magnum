@@ -12,6 +12,8 @@ import {
   boundaryNotice,
   chargeVignette,
   combatFeedback,
+  firstBattle,
+  firstBattleView,
   ctfAnnouncer,
   emptyFlameNotice,
   flagNotice,
@@ -110,6 +112,12 @@ export const hudHost: HudHost = {
   },
   get audio() {
     return audio;
+  },
+  get firstBattle() {
+    return firstBattle;
+  },
+  get firstBattleView() {
+    return firstBattleView;
   },
   get battleSidebar() {
     return battleSidebar;
