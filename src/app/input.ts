@@ -579,6 +579,10 @@ setPadPlay(
       setPitch(Math.max(-1.1, Math.min(1.1, pitch + up)));
     },
     pause,
+    holdMouse() {
+      // Refused, it only waits for a click (mouseCaptureFailed); asked without a press behind it, it always is.
+      if (navigator.userActivation?.isActive && mouseCaptureNeeded && document.pointerLockElement !== renderer.canvas) captureMouse();
+    },
     wake: () => audio?.wake(),
     handsChanged() {
       updateControlHints();
