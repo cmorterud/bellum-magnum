@@ -41,8 +41,7 @@ type Patch = {
   tangents?: Float32Array;
   colors: Float32Array;
   indices: Uint16Array | Uint32Array;
-  low: pc.Vec3;
-  high: pc.Vec3;
+  box: pc.BoundingBox;
   /** Nothing but the block reads these arrays. */
   own: boolean;
 };
@@ -75,6 +74,8 @@ function typed(arrays: TerrainPatchArrays, own: boolean): Patch {
     low.min(at);
     high.max(at);
   }
+  const box = new pc.BoundingBox();
+  box.setMinMax(low, high);
   return {
     positions,
     normals: floats(arrays.normals),
@@ -82,8 +83,7 @@ function typed(arrays: TerrainPatchArrays, own: boolean): Patch {
     tangents: arrays.tangents && floats(arrays.tangents),
     colors: floats(arrays.colors),
     indices: positions.length / 3 > 0xffff ? Uint32Array.from(arrays.indices) : Uint16Array.from(arrays.indices),
-    low,
-    high,
+    box,
     own,
   };
 }
@@ -171,6 +171,7 @@ class TerrainBlock {
       for (const { offset, stride } of buffer.format.elements) buffer.unlock(offset + from * stride, size * stride);
       if (!this.owesShadow) this.shape?.move(from, patch.positions, this.mesh.aabb);
     }
+    if (!this.owesShadow) this.divide();
     if (!this.rejoin) return;
     const indices = this.mesh.indexBuffer[0]!,
       list = this.join();
@@ -225,6 +226,17 @@ class TerrainBlock {
       this.mesh.aabb,
       Math.min(this.mesh.primitive[0].count, indices.numIndices),
     );
+    this.divide();
+  }
+
+  // Each patch casts by itself, in the order join() writes their triangles.
+  private divide() {
+    this.shape?.divide(
+      [...this.parts.keys()].sort().map((key) => {
+        const { indices, box } = this.parts.get(key)!;
+        return { count: indices.length, box };
+      }),
+    );
   }
 
   // Tangents only when every patch has them.
@@ -274,8 +286,8 @@ class TerrainBlock {
     const low = new pc.Vec3(Infinity, Infinity, Infinity),
       high = new pc.Vec3(-Infinity, -Infinity, -Infinity);
     for (const patch of this.parts.values()) {
-      low.min(patch.low);
-      high.max(patch.high);
+      low.min(patch.box.getMin());
+      high.max(patch.box.getMax());
     }
     const box = new pc.BoundingBox();
     box.setMinMax(low, high);
