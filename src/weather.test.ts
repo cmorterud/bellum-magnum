@@ -198,6 +198,20 @@ describe("rain on Ypres", () => {
     expect(lookFor({ id: "verdun" }, true)).toBe(lookFor({ id: "verdun" }));
   });
 
+  test("drops behind the eye are left out, and no other", () => {
+    const all: RainDrop[] = [],
+      ahead: RainDrop[] = [],
+      kept: RainDrop[] = [],
+      eye = { x: 10, y: 3, z: -4 };
+    const n = rainDrops(eye, 40, 1600, all);
+    for (const d of all.slice(0, n)) if (d.x - eye.x >= -0.8) kept.push(d);
+    const m = rainDrops(eye, 40, 1600, ahead, { x: 1, y: 0, z: 0 });
+    expect(ahead.slice(0, m)).toEqual(kept);
+    expect(m).toBeLessThan(n * 0.65);
+    // A streak that begins behind the eye and could end before it is kept.
+    expect(Math.max(...all.slice(0, n).map((d) => d.length))).toBeLessThanOrEqual(0.8);
+  });
+
   test("drops wrap round the viewer and never fill the view", () => {
     const out: RainDrop[] = [],
       eye = { x: 10, y: 3, z: -4 };
