@@ -296,30 +296,48 @@ const hash = (n: number) => {
 };
 export const rainDropCount = { low: 450, medium: 1100, high: 1600 } as const;
 const wrap = (v: number, size: number) => ((v % size) + size) % size;
-export type RainDrop = { x: number; y: number; z: number; length: number; alpha: number };
+export type RainDrop = { x: number; y: number; z: number; length: number; alpha: number; distance: number };
+type FixedDrop = { fall: number; speed: number; x: number; z: number; length: number };
+// What never changes about a drop, by its index: five sines each, for 1,600 drops a frame.
+const fixedDrops: FixedDrop[] = [];
+function fixedDrop(i: number): FixedDrop {
+  const { span, height } = rainBox;
+  return {
+    fall: hash(i * 3.7) * height,
+    speed: 0.9 + hash(i * 1.3) * 0.2,
+    x: hash(i * 1.9) * span,
+    z: hash(i * 5.3) * span,
+    length: 0.45 + hash(i * 7.1) * 0.35,
+  };
+}
 // Writes up to `count` drops into `out` (reused between frames) and returns how
-// many it wrote. Drops closer than 0.6 m are left out rather than smearing the view.
-export function rainDrops(eye: Vec & { y: number }, seconds: number, count: number, out: RainDrop[]) {
-  const { span, height, speed, wind } = rainBox,
-    n = Math.hypot(...wind);
-  const dx = wind[0] / n,
-    dy = wind[1] / n,
-    dz = wind[2] / n;
+// many it wrote. Drops closer than 0.6 m are left out rather than smearing the
+// view, and with `forward` (the way the eye looks) those wholly behind it.
+export function rainDrops(eye: Vec & { y: number }, seconds: number, count: number, out: RainDrop[], forward?: Vec & { y: number }) {
+  const { span, height, speed } = rainBox,
+    [dx, dy, dz] = rainDirection;
   let written = 0;
   for (let i = 0; i < count; i++) {
-    const fall = wrap(hash(i * 3.7) * height + seconds * speed * (0.9 + hash(i * 1.3) * 0.2), height);
+    const fixed = (fixedDrops[i] ??= fixedDrop(i));
+    const fall = wrap(fixed.fall + seconds * speed * fixed.speed, height);
     const y = eye.y + height * 0.55 - fall;
     // The drift of the slant over the fall keeps the column under the wind.
     const drift = fall / -dy;
-    const x = eye.x - span / 2 + wrap(hash(i * 1.9) * span + dx * drift - eye.x + span / 2, span);
-    const z = eye.z - span / 2 + wrap(hash(i * 5.3) * span + dz * drift - eye.z + span / 2, span);
-    const distance = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+    const x = eye.x - span / 2 + wrap(fixed.x + dx * drift - eye.x + span / 2, span);
+    const z = eye.z - span / 2 + wrap(fixed.z + dz * drift - eye.z + span / 2, span);
+    const ax = x - eye.x,
+      ay = y - eye.y,
+      az = z - eye.z;
+    // Its streak is 0.8 m long at most.
+    if (forward && ax * forward.x + ay * forward.y + az * forward.z < -0.8) continue;
+    const distance = Math.sqrt(ax * ax + ay * ay + az * az);
     if (distance < 0.6) continue;
-    const d = (out[written] ??= { x: 0, y: 0, z: 0, length: 0, alpha: 0 });
+    const d = (out[written] ??= { x: 0, y: 0, z: 0, length: 0, alpha: 0, distance: 0 });
     d.x = x;
     d.y = y;
     d.z = z;
-    d.length = 0.45 + hash(i * 7.1) * 0.35;
+    d.length = fixed.length;
+    d.distance = distance;
     // Fade the farthest drops into the haze and the box's edge.
     d.alpha = Math.min(1, distance / 1.5) * Math.max(0, 1 - distance / (span * 0.55));
     written++;
