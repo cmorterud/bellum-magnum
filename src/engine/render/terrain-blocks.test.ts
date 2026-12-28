@@ -2,7 +2,8 @@ import * as pc from "playcanvas";
 import { describe, expect, it, vi } from "vitest";
 import { StillCasters } from "./still-casters";
 import { cameraOver, drawnBy, multiDrawDevice, stillCasters } from "./still-casters.fixture";
-import { boxesGeometry, terrainBlockKey, TerrainBlocks, type TerrainPatchArrays } from "./terrain-blocks";
+import { patchStamp } from "./mesh-math";
+import { boxesGeometry, terrainBlockKey, terrainBlockRules, TerrainBlocks, type TerrainPatchArrays } from "./terrain-blocks";
 
 describe("terrain blocks", () => {
   it("groups 4 x 4 patches per block, negative keys included", () => {
@@ -40,7 +41,7 @@ function ground() {
       e.addComponent = ((_: string, options: object) => Object.assign(e, { render: { layers: [pc.LAYERID_WORLD], ...options } })) as never;
       return e;
     };
-  return { layer, blocks: new TerrainBlocks(device, entity, () => material, casters) };
+  return { layer, device, blocks: new TerrainBlocks(device, entity, () => material, casters) };
 }
 const blockOf = (blocks: TerrainBlocks) => blocks.blockOf("0,0")!;
 // Every corner drawn, triangle by triangle, with all that is known of it.
@@ -198,26 +199,100 @@ describe("a block of ground", () => {
       made = () => buffers().filter((b, i) => b !== before[i]).length,
       before = buffers();
     keys.forEach((key, i) => blocks.set(key, cut[i]));
-    for (const [count, corners] of [
-      [1, 72],
-      [1, 102],
-      [2, 102],
+    let shown = 0,
+      shadows = cast(layer).length,
+      frames = 0;
+    while (blocks.step()) {
+      // One block's new buffers or one block's shadow, never both.
+      const more = made() - shown,
+        darker = cast(layer).length !== shadows;
+      expect(more).toBeLessThanOrEqual(1);
+      expect(more === 1 && darker).toBe(false);
+      shown = made();
+      shadows = cast(layer).length;
       // A change to a block whose shadow is still to come goes into both.
-      [2, 132],
-      [3, 132],
-      [3, 162],
-    ]) {
-      if (count === 2 && corners === 132) blocks.set("4,0", (cut[1] = patch(9)));
-      expect(blocks.step()).toBe(true);
-      expect(made()).toBe(count);
-      expect(cast(layer)).toHaveLength(corners);
+      if (more && shown === 2) blocks.set("4,0", (cut[1] = patch(9)));
+      expect(++frames).toBeLessThan(20);
     }
-    while (blocks.step());
+    expect(shown).toBe(3);
     const fresh = ground();
     keys.forEach((key, i) => fresh.blocks.set(key, cut[i]));
     fresh.blocks.flush();
     const sorted = (l: pc.Layer) => cast(l).map(String).sort();
     expect(sorted(layer)).toEqual(sorted(fresh.layer));
+  });
+
+  it("lays a block out over several frames in battle, showing the old ground until then", () => {
+    const { blocks, layer, device } = ground(),
+      keys = Array.from({ length: 16 }, (_, i) => `${i % 4},${Math.floor(i / 4)}`),
+      now = new Map(keys.map((key) => [key, patch(4)])),
+      change = (key: string, n: number) => {
+        now.set(key, patch(n));
+        blocks.set(key, now.get(key)!);
+      };
+    for (const [key, p] of now) blocks.set(key, p);
+    blocks.flush();
+    const before = blockOf(blocks).mesh.vertexBuffer,
+      old = drawn(blocks),
+      count = device.buffers.size;
+    change("0,0", 9);
+    let frames = 0;
+    while (blockOf(blocks).mesh.vertexBuffer === before) {
+      expect(drawn(blocks)).toEqual(old);
+      expect(blocks.step()).toBe(true);
+      // More of it changes while it is on its way: it is begun again.
+      if (++frames === 2) change("3,3", 9);
+      expect(frames).toBeLessThan(12);
+    }
+    expect(frames).toBe(2 + 5);
+    while (blocks.step());
+    // What was given up is not kept.
+    expect(device.buffers.size).toBe(count);
+    const fresh = ground();
+    for (const [key, p] of now) fresh.blocks.set(key, p);
+    fresh.blocks.flush();
+    expect(drawn(blocks)).toEqual(drawn(fresh.blocks));
+    expect(cast(layer)).toEqual(cast(fresh.layer));
+  });
+
+  it("does not put a block off for ever that changes every frame", () => {
+    const { blocks } = ground();
+    blocks.set("0,0", patch(4));
+    blocks.flush();
+    const before = blockOf(blocks).mesh.vertexBuffer;
+    let frames = 0;
+    while (blockOf(blocks).mesh.vertexBuffer === before && frames < 20) {
+      blocks.set("0,0", patch(9 + frames));
+      blocks.step();
+      frames++;
+    }
+    expect(frames).toBe(terrainBlockRules.begins + 1);
+  });
+
+  it("goes by a patch's stamp where it has one", () => {
+    const { blocks } = ground(),
+      { positions, normals, uvs, colors, indices } = patch(4),
+      arrays = [positions, normals, uvs, colors].map((a) => Float32Array.from(a)),
+      stamped = (by: number) => {
+        const [p, n, u, c] = arrays.map((a) => a.slice()),
+          list = Uint16Array.from(indices);
+        p[1] += by;
+        return {
+          positions: p,
+          normals: n,
+          uvs: u,
+          colors: c,
+          indices: list,
+          stamp: [patchStamp(p, n, u, c, list), patchStamp(list)] as const,
+        };
+      };
+    blocks.set("0,0", stamped(0), true);
+    blocks.flush();
+    blocks.set("0,0", stamped(0), true);
+    expect(blocks.flush()).toBe(0);
+    blocks.set("0,0", stamped(1), true);
+    expect(blocks.flush()).toBe(1);
+    expect(patchStamp(new Uint16Array(3))).not.toBe(patchStamp(new Uint16Array(4)));
   });
 
   it("counts past 65,535 corners", () => {

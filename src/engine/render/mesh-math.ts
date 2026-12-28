@@ -140,3 +140,15 @@ export function finiteTangents(...mesh: Parameters<typeof vertexTangents>): Floa
   for (let i = 0; i < tangents.length; i++) if (!Number.isFinite(tangents[i])) tangents[i] = 0;
   return tangents;
 }
+
+/** A number for what some arrays hold. Worked out where they are made, off the page. */
+export function patchStamp(...arrays: (Float32Array | Uint16Array | Uint32Array | undefined)[]) {
+  let h = 0x811c9dc5;
+  for (const a of arrays) {
+    if (!a) continue;
+    const words = a.BYTES_PER_ELEMENT === 2 ? a : new Uint32Array(a.buffer, a.byteOffset, a.length);
+    for (let i = 0; i < words.length; i++) h = Math.imul(h ^ words[i], 0x01000193) ^ (h >>> 15);
+    h = Math.imul(h ^ a.length, 0x01000193);
+  }
+  return h >>> 0;
+}
