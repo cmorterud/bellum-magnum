@@ -185,6 +185,11 @@ export class RainView {
     this.tracks = trackSurface(duckboardTracks(map));
     this.buildTrenchWater(texture("trench puddles", 128, 128, puddleMaskPixels(128), true), ripples);
   }
+  /** The same battlefield, unshelled, as another match's own copy of it. */
+  follow(map: MapDefinition) {
+    this.map = map;
+    this.groundRevision = 0;
+  }
   // A new crater fills from dry. Ponds it cut into are measured again. One is
   // measured a frame, after the frame the shell lands in: it fills for minutes.
   addCrater(crater: Crater, now: number) {

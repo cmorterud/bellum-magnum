@@ -12,8 +12,11 @@ import { idle } from "./command";
 const flat: MapDefinition = { ...testYard, boxes: [], width: 40, depth: 40 };
 const at = (map: MapDefinition, x: number, z: number) => ({ x, z, y: groundHeight(x, z, map) });
 
+// The shell hole with the most water in it at full flood: many hold only a shallow pool.
+const deepPond = () => rainPonds(trenchMap).reduce((a, b) => (b.high - b.low > a.high - a.low ? b : a));
+
 test("Ypres in the rain: shell holes are a wade that deepens with the flood, trench floors drag, duckboards are firm", () => {
-  const pond = rainPonds(trenchMap)[0];
+  const pond = deepPond();
   const early = groundGait(trenchMap, at(trenchMap, pond.x, pond.z), 0.2),
     full = groundGait(trenchMap, at(trenchMap, pond.x, pond.z), 1);
   expect(full.depth).toBeGreaterThan(early.depth);
@@ -39,7 +42,7 @@ test("Ypres in the rain: shell holes are a wade that deepens with the flood, tre
 });
 
 test("a soldier up on a fire step or floor is not in the water or mud below", () => {
-  const pond = rainPonds(trenchMap)[0],
+  const pond = deepPond(),
     ground = groundHeight(pond.x, pond.z, trenchMap);
   const raised = groundGait(trenchMap, { x: pond.x, z: pond.z, y: ground + 1 }, 1);
   expect(raised.depth).toBe(0);
@@ -128,7 +131,7 @@ test("a planted boot in mud slips back a few centimetres, once, then holds", () 
 });
 
 test("walking through a flooded shell hole the rendered boots lift clear and the rifle rides higher, simulation untouched", () => {
-  const pond = rainPonds(trenchMap)[0];
+  const pond = deepPond();
   const walk = (flood: number | undefined) => {
     const { r, p, destroy } = modelScene("german");
     try {

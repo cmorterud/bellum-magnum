@@ -2,13 +2,14 @@ import * as pc from "playcanvas";
 import { coastalWaterNormals } from "./coastal-scenery";
 import type { MapDefinition } from "./map";
 import type { Renderer } from "./rendering";
-import { floodBanks, floodRules, floodSurface, mineBlown } from "./standing-water";
+import { floodBanks, floodSurface, mineBlown, type Flood } from "./standing-water";
 import { color } from "./render/shared";
 import { nightField } from "./night";
 import { moonlitWater } from "./render/night-look";
 
 // A flooded valley's water (src/standing-water.ts), drawn as one flat sheet
-// from bank to bank. The mud cuts it: wherever the ground stands higher the
+// from bank to bank, whose edges lie hidden in ground that no shell digs away
+// (heldGround). The mud cuts it: wherever the ground stands higher the
 // sheet runs under it, so digging and thrown earth need no new mesh. Only a
 // mine's bowl, which its lip keeps dry, takes a piece out of the sheet.
 
@@ -19,17 +20,17 @@ export function floodSheet(map: MapDefinition, step = 1.5) {
     indices: number[] = [],
     flood = map.flood;
   if (!flood) return { positions, uvs, indices };
-  const out = floodRules.seep + floodRules.fall - 0.01,
-    first = flood.banks[0].z,
+  const first = flood.banks[0].z,
     rows = Math.ceil((flood.banks[flood.banks.length - 1].z - first) / step),
     // Fixed distances from the west bank to the middle, and from there to the east one.
-    columns = Math.ceil(Math.max(...flood.banks.map((b) => b.east - b.west)) / step + (2 * out) / step),
+    columns = Math.ceil(Math.max(...flood.banks.map((b) => b.east - b.west)) / step),
     wet: boolean[] = [];
   for (let r = 0; r <= rows; r++) {
     const z = Math.min(first + r * step, flood.banks[flood.banks.length - 1].z),
       { west, east } = floodBanks(flood, z);
     for (let c = 0; c <= columns; c++) {
-      const x = west - out + ((east - west + 2 * out) * c) / columns,
+      // The bank itself, not a hair past it.
+      const x = Math.min(east, west + ((east - west) * c) / columns),
         y = floodSurface(x, z, map);
       wet.push(y !== undefined);
       positions.push(x, y ?? 0, z);
@@ -45,7 +46,7 @@ export function floodSheet(map: MapDefinition, step = 1.5) {
   return { positions, uvs, indices };
 }
 
-const views = new WeakMap<Renderer, { map: MapDefinition; mesh: pc.Mesh; blown: boolean }>();
+const views = new WeakMap<Renderer, { flood: Flood; mesh: pc.Mesh; blown: boolean }>();
 function layFlood(mesh: pc.Mesh, map: MapDefinition) {
   const { positions, uvs, indices } = floodSheet(map);
   mesh.setPositions(positions);
@@ -76,14 +77,16 @@ export function buildFlood(self: Renderer) {
     self.materials.set(name, water);
   }
   root.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, water, root)], castShadows: false });
-  views.set(self, { map, mesh, blown: mineBlown(map) });
+  views.set(self, { flood: map.flood!, mesh, blown: mineBlown(map) });
 }
 /** Takes the mine's bowl out of the sheet once it has blown, and puts it back for a new match. */
 export function followFlood(self: Renderer) {
   const view = views.get(self);
-  if (!view || view.map !== self.map) return;
-  const blown = mineBlown(view.map);
+  // By the flood, not the map: a match brings its own copy of the map to
+  // scenery already built, and the copy's ground is the ground that blows.
+  if (!view || view.flood !== self.map.flood) return;
+  const blown = mineBlown(self.map);
   if (blown === view.blown) return;
   view.blown = blown;
-  layFlood(view.mesh, view.map);
+  layFlood(view.mesh, self.map);
 }

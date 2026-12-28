@@ -88,7 +88,8 @@ import { readParty, type Party } from "./party-id";
 // 123: a decided battle plays out on the field before it is over (src/battle-close.ts): phase "ending" and
 // Snapshot.close, with players still walking until "ended".
 // 124: the church tower's belfry and what it leaves (src/spring-offensive-map.ts): boxes both ends walk on.
-export const coopProtocol = 124;
+// 125: Ypres's flood ends at its banks, which no shell digs through (src/standing-water.ts): who wades, and where.
+export const coopProtocol = 125;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
