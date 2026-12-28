@@ -17,6 +17,8 @@ export class RoomStatsWindow {
   private lastTimer?: number;
   private timerGapMaxMs = 0;
   private lateTimers = 0;
+  private looks = 0;
+  private hiddenMaxMs = 0;
   private bytes = 0;
   private bytesMax = 0;
   private historyBytes = 0;
@@ -51,6 +53,12 @@ export class RoomStatsWindow {
     this.behindMax = Math.max(this.behindMax, behind);
   }
 
+  /** A player's message had the room look past its own timer, which had hidden this much time. */
+  look(hiddenMs: number) {
+    this.looks++;
+    this.hiddenMaxMs = Math.max(this.hiddenMaxMs, hiddenMs);
+  }
+
   publish(bytes: number, events: number, history = 0) {
     this.publishes++;
     this.bytes += bytes;
@@ -79,6 +87,8 @@ export class RoomStatsWindow {
       burstMax: this.burstMax,
       timerGapMaxMs: this.timerGapMaxMs,
       lateTimers: this.lateTimers,
+      looks: this.looks,
+      hiddenMaxMs: this.hiddenMaxMs,
       snapshotBytes: { mean: this.publishes ? Math.round(this.bytes / this.publishes) : 0, max: this.bytesMax },
       historyBytes: this.historyBytes,
       inputs: counts.map((c, i) => since(c.arrived, before[i]?.arrived)),
@@ -92,6 +102,7 @@ export class RoomStatsWindow {
     this.counted = counts.map((c) => ({ ...c }));
     this.from = now;
     this.ticks = this.publishes = this.behindMax = this.burstMax = this.timerGapMaxMs = this.lateTimers = 0;
+    this.looks = this.hiddenMaxMs = 0;
     this.bytes = this.bytesMax = this.historyBytes = this.events = 0;
     this.bufferedMax = this.seats.map(() => 0);
     return stats;

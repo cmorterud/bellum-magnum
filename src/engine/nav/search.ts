@@ -104,6 +104,7 @@ export function searchGraph(
   edges: readonly (readonly number[])[],
   start: number,
   goal: number,
+  // What an edge costs on top of its length: never less than nothing.
   extra?: (a: Vec, b: Vec) => number,
   // Gives up once no route this short or shorter can exist: the search opens
   // nodes in order of the least a route through them could cost.
@@ -159,7 +160,11 @@ export function searchGraph(
     for (let k = 0; k < out.length; k++) {
       const v = out[k];
       touch(v);
-      const next = cost[u] + dist(from, nodes[v]) + (extra ? extra(from, nodes[v]) : 0);
+      // Most edges lose on their length alone (the way back always does), and
+      // what else they cost is the dear part of a search: a canal, gas, danger.
+      let next = cost[u] + dist(from, nodes[v]);
+      if (next >= cost[v]) continue;
+      if (extra) next += extra(from, nodes[v]);
       if (next < cost[v]) {
         came[v] = u;
         cost[v] = next;

@@ -16,6 +16,10 @@ const base = process.env.COOP_URL ?? "https://bellummagnum.com",
   seconds = Number(flag("seconds", "90")),
   players = Number(flag("players", "2"));
 
+// Node has a sessionStorage of its own by now, one for the whole process: with it
+// both players would hold the same seat and put each other out for ever.
+Object.defineProperty(globalThis, "sessionStorage", { value: undefined, configurable: true });
+
 const refusals: string[] = [];
 /** Every connection says where it comes from, as a browser would. */
 const Plain = globalThis.WebSocket;
@@ -149,9 +153,9 @@ async function play(map: string) {
   );
   if (stats?.windows)
     console.error(
-      `${map}, the room's own seconds (ms:steps/most at once/longest gap): ${stats.windows
+      `${map}, the room's own seconds (ms:steps/most at once/longest gap/looks past the timer/most it hid): ${stats.windows
         .slice(-40)
-        .map((w) => `${w.windowMs}:${w.ticks}/${w.burstMax}/${w.timerGapMaxMs}`)
+        .map((w) => `${w.windowMs}:${w.ticks}/${w.burstMax}/${w.timerGapMaxMs}/${w.looks}/${w.hiddenMaxMs}`)
         .join(" ")}`,
     );
 }
