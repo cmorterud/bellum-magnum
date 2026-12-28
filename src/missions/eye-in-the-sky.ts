@@ -7,7 +7,8 @@
 import { angleDelta, turnToward } from "../awareness";
 import { idle, type Command } from "../command";
 import type { V3 } from "../engine/vec";
-import { seatNames } from "../car-rules";
+import { seatNames, seatsOn } from "../car-rules";
+import { board } from "../sidecar";
 import { dist, groundHeight } from "../map";
 import { pathfind } from "../navigation";
 import type { Soldier } from "../sim-types";
@@ -22,7 +23,7 @@ import { afoot, exposed, fly, flyPast, forFoot, nearMen, newEye, newPlane, obser
 import { finish, hearten, open, reached, recover } from "./flow";
 import { resting } from "./pacing";
 import { missionObserver, missionPlayers } from "./stand-in";
-import type { MissionGoal, MissionPlan, MissionScript, MissionState, Plane } from "./types";
+import type { MissionGoal, MissionPlan, MissionScript, MissionState, Plane, Post } from "./types";
 
 const plan: MissionPlan = {
   id: "eye-in-the-sky",
@@ -39,6 +40,8 @@ const plan: MissionPlan = {
   seconds: 16 * 60,
 };
 
+/** Those of ours who are never a player's: the two airmen, the driver and the men who go over with them. */
+const extras = (g: Game) => g.players.filter((p) => p.team === plan.team && p.teamIndex >= plan.seats);
 const goal = (m: MissionState, id: string) => m.goals.find((q) => q.id === id)!;
 const carrier = (g: Game, m: MissionState) => (m.tally.pilot === undefined ? undefined : g.players[m.tally.pilot]);
 
@@ -107,8 +110,7 @@ function send(g: Game, m: MissionState, n: number, most: number) {
 
 // One of ours who lies there to be fetched, or goes where the script takes him.
 function bringAirman(g: Game, m: MissionState, at: V3) {
-  const spare =
-    g.players[m.tally.casualty] ?? g.players.find((p) => p.team === plan.team && !players(g).includes(p) && p.away && !m.roles[p.id]);
+  const spare = g.players[m.tally.casualty] ?? extras(g).find((p) => p.away && !m.roles[p.id]);
   if (!spare) return undefined;
   m.tally.casualty = spare.id;
   placeAt(g, spare, { ...on(g.map, at), yaw: Math.PI / 2 });
@@ -234,13 +236,64 @@ function hold(g: Game, m: MissionState) {
   open(g, m, "car");
 }
 
+// Where somebody who comes in half way joins them: with nobody of his own on foot to be put beside.
+function comesIn(g: Game, m: MissionState): Post {
+  const q = goal(m, "pilot");
+  if (m.stage === "in" || m.stage === "wreck") return on(g.map, plan.start[1]);
+  if (m.stage === "carry") return on(g.map, { x: m.tally.atX ?? q.x, z: m.tally.atZ ?? q.z });
+  return on(g.map, church);
+}
+/** A free place in the car on its way home. */
+function takeSeat(g: Game, m: MissionState, p: Soldier) {
+  const b = m.stage === "home" ? carOf(g) : undefined,
+    free = b && seatsOn(b).find((s) => b.seats[s] === undefined);
+  if (b && free && !p.aloft && standing(p)) board(g, b, p, free);
+}
+// A player who has just come has what the scripted man had, if there was one; else he is where the others are.
+function welcome(g: Game, m: MissionState, p: Soldier) {
+  const had = m.partner === undefined ? undefined : g.players[m.partner];
+  if (had === p) m.partner = undefined;
+  else if (standing(had)) {
+    swap(g, m, p, had);
+    p.hp = 100;
+    m.partner = undefined;
+    sendAway(had);
+  } else {
+    if (!afoot(g).some((q) => q !== p && standing(q))) placeAt(g, p, { ...comesIn(g, m), yaw: Math.PI / 2 });
+    takeSeat(g, m, p);
+  }
+}
 function seat(g: Game, m: MissionState) {
-  const humans = g.humanPlayerIds.map((id) => g.players[id]).filter((p) => p && p.hp > 0);
+  const here = g.humanPlayerIds.map((id) => g.players[id]).filter((p) => !!p);
+  for (const p of g.players.slice(0, plan.seats)) {
+    const known = `here${p.id}`;
+    if (!here.includes(p)) delete m.tally[known];
+    else if (!m.tally[known]) {
+      m.tally[known] = 1;
+      if (g.tick > 1) welcome(g, m, p);
+    }
+  }
+  const humans = here.filter((p) => p.hp > 0);
+  // With nobody on foot a man of ours makes the run; with nobody at the gun, once they are over, he has that.
   let gunner = players(g).find((p) => p.aloft && p.hp > 0);
+  if (here.length === 1 && m.partner === undefined) {
+    const spare = g.players.slice(0, plan.seats).find((p) => p.team === plan.team && p.away && !here.includes(p));
+    if (spare) {
+      m.partner = spare.id;
+      placeAt(g, spare, comesIn(g, m));
+      if (!gunner && g.tick > 1) gunner = spare;
+      else takeSeat(g, m, spare);
+    }
+  } else if (here.length > 1 && m.partner !== undefined) {
+    const p = g.players[m.partner];
+    m.partner = undefined;
+    sendAway(p);
+  }
   if (!gunner && humans.length) {
     // One man has the gun, turn about from go to go; the rest walk.
     gunner = humans[(m.attempt ?? 0) % humans.length];
-    if (g.tick > 1 && humans.length > 1) gunner = humans.find((p) => p.downed) ?? gunner;
+    if (g.tick > 1 && humans.length > 1)
+      gunner = humans.find((p) => p.downed) ?? humans.find((p) => p.id !== m.tally.pilot && p.sidecar === undefined) ?? gunner;
   }
   // Whatever kit he picked, he has the Lewis gun up there.
   if (gunner && (!gunner.aloft || gunner.loadout !== "support")) {
@@ -248,20 +301,6 @@ function seat(g: Game, m: MissionState) {
     placeAt(g, gunner, { x: gunner.x, y: gunner.y, z: gunner.z, yaw: gunner.aloft ? gunner.yaw : Math.PI / 2 });
     gunner.aloft = true;
     gunner.reserve = eyeRules.rounds;
-  }
-  // With nobody on foot, a man of ours makes the run.
-  if (humans.length === 1 && m.partner === undefined) {
-    const spare = g.players.find((p) => p.team === plan.team && p.away && !g.humanPlayerIds.includes(p.id));
-    if (spare) {
-      m.partner = spare.id;
-      placeAt(g, spare, on(g.map, plan.start[1]));
-    }
-  } else if (humans.length > 1 && m.partner !== undefined) {
-    // A second player has come: what the scripted man had is his.
-    const p = g.players[m.partner];
-    m.partner = undefined;
-    if (m.tally.pilot === p.id) dropPilot(g, m, on(g.map, p));
-    sendAway(p);
   }
 }
 
@@ -275,7 +314,9 @@ const hands: (keyof Soldier)[] = [
 export function changePlaces(g: Game, m: MissionState) {
   const own = g.players[g.humanPlayerIds.find((id) => g.players[id])!],
     other = g.players[m.partner ?? -1];
-  if (!own || !other) return;
+  if (own && other) swap(g, m, own, other);
+}
+function swap(g: Game, m: MissionState, own: Soldier, other: Soldier) {
   const a = own as unknown as Record<string, unknown>,
     b = other as unknown as Record<string, unknown>;
   for (const k of hands) [a[k], b[k]] = [b[k], a[k]];
@@ -494,7 +535,7 @@ export const eyeInTheSky: MissionScript = {
     for (const at of watchOf(g.map, m, forFoot(g, eyeRules.watch))) bringOn(g, m, at, { kind: "post", at });
     // The rest of our trench stands to with them.
     for (const { at } of others) {
-      const p = g.players.find((q) => q.team === plan.team && q.away && !players(g).includes(q) && q.id !== m.tally.casualty);
+      const p = extras(g).find((q) => q.away && q.id !== m.tally.casualty);
       if (!p) break;
       const post = { ...on(g.map, at), yaw: Math.PI / 2 };
       placeAt(g, p, post);

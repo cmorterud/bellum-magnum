@@ -44,7 +44,7 @@ export function car(g: Game, m: MissionState) {
   if (!m.tally.carUp) {
     m.tally.carUp = 1;
     m.tally.carHp = b.hp;
-    const mate = g.players.find((p) => p.team === b.team && p.away && !g.humanPlayerIds.includes(p.id) && p.id !== m.partner);
+    const mate = g.players.find((p) => p.team === b.team && p.away && p.teamIndex >= g.map.mission!.seats);
     if (mate) {
       placeAt(g, mate, on(g.map, b));
       m.roles[mate.id] = { kind: "post", at: on(g.map, stop) };
