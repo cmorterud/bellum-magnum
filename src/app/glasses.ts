@@ -6,13 +6,14 @@ import { artilleryReach, artilleryRules, artilleryTargetReason, callRadius, obse
 import { flareRules, flareTargetReason } from "../flares";
 import { gasStrikeReason, gasStrikeRules } from "../gas";
 import { groundHeight } from "../map";
+import { coopState } from "./coop-state";
 import { buttons } from "./buttons";
 import { keyLabel } from "../controls";
 import { inputNames } from "../input-names";
 import { root, glassesView } from "./page-shell";
 import type { RingPoint } from "./field-glasses-view";
 import { autoplay } from "./params";
-import { training } from "./page-map";
+import { training, trainingPack } from "./page-map";
 import { game, started, reviewManual, yaw, pitch, audio, renderer, paused, settings } from "./battle-state";
 
 export let glasses = false,
@@ -26,7 +27,7 @@ export function canRaiseGlasses() {
     (!autoplay || reviewManual) &&
     // The guided training stations teach the map; free play has the glasses too,
     // and Basic training hands them over at the guns.
-    (!training || training.free || !!training.basic?.glasses) &&
+    (!trainingPack || training?.free || !!(training?.basic ?? coopState.drill)?.glasses) &&
     p.hp > 0 &&
     !p.downed &&
     p.tank === undefined &&

@@ -139,6 +139,7 @@ export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSo
     world,
     weaponDrops,
     held: _h,
+    drill: _d,
     ...state
   } = snapshot;
   // Tanks, their shells and falling weapons carry where they were a tick ago

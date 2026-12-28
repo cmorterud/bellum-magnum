@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { originAllowed, requestOrigin } from "./origins";
 import { callerAddress, overLimit } from "./limits";
 import { battleRotation, battleSetup, coopSquadSeats, coopTeamSize, roomSeats } from "../src/coop/protocol";
-import { loadCoopBattle } from "../src/coop/maps";
+import { loadRoomBattle } from "../src/coop/room-battle";
 import { maxRooms, runExpiryMs, runVerdict, type RunRow, type RunVerdict } from "../src/net/room-cap";
 import {
   isBattleRoom,
@@ -99,7 +99,7 @@ async function seatsOn(map: string) {
   let seats = battleSeats.get(map);
   if (seats === undefined) {
     const setup = battleSetup(map as (typeof battleRotation)[number]);
-    seats = roomSeats(setup, coopTeamSize((await loadCoopBattle(setup.map, setup.mode)).map));
+    seats = roomSeats(setup, coopTeamSize((await loadRoomBattle(setup.map, setup.mode)).map));
     battleSeats.set(map, seats);
   }
   return seats;

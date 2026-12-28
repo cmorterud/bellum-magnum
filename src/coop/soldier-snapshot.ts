@@ -72,6 +72,9 @@ const weapons = {
   periscope: sendAsIs,
   club: orNothing("club"),
   slung: orNothing("slung"),
+  // The Training Grounds' pop-up figures and sacks.
+  figureTarget: orNothing("figureTarget"),
+  strawDummy: orNothing("strawDummy"),
   // He keeps the kit he wears when he takes up a fallen man's weapon (src/render/shared.ts wornClass).
   scavenged: orNothing("scavenged"),
 } satisfies SharedFields;

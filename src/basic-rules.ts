@@ -1,9 +1,11 @@
 // Who is who in Basic training, its acts, its patience and its grades.
-/** Soldiers a side: the recruit, the sergeant, his section and a casualty against eight figures or live enemies. */
-export const basicTeamSize = 8;
-export const sergeantId = 1;
-export const sectionIds = [2, 3, 4, 5, 6] as const;
-export const casualtyId = 7;
+/** The most recruits who train together. Each is the soldier of his seat in the room (src/coop/protocol.ts coopSquadSeats). */
+export const basicRecruits = 4;
+export const sergeantId = 4;
+export const sectionIds = [5, 6, 7, 8, 9] as const;
+export const casualtyId = 10;
+/** Soldiers a side: up to four recruits, the sergeant, his section and a casualty against eight figures or live enemies. */
+export const basicTeamSize = 11;
 export const sergeantName = "Sgt. Hobbs";
 export const basicActs = [
   "Obstacle course",
@@ -15,6 +17,11 @@ export const basicActs = [
   "The tank",
   "Over the top",
 ] as const;
+
+/** Noises the course asks a page for. */
+export type BasicSound = "step" | "act" | "raise" | "fell" | "whistle" | "alarm" | "call" | "tock";
+/** From a room to its recruits' pages: a noise, or that one of them was stood somewhere else. to: for him alone. */
+export type DrillEvent = { type: "drill"; to?: number } & ({ cue: BasicSound } | { cue: "placed"; yaw: number });
 
 export const basicRules = {
   // Ticks on one step before the plainer hint, and before Enter moves on.

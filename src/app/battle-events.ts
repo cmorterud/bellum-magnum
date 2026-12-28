@@ -69,6 +69,7 @@ import { teamworkThisMatch, lives, recordSeed, matchSerial, careerRank, ownName,
 import { fieldReports } from "./reports";
 import { showCoopDebrief } from "./coop-page";
 import { showResults } from "./results";
+import { hearDrill } from "./training-page";
 
 export function handle(e: Event) {
   combatFeedback.event(game, e);
@@ -113,6 +114,7 @@ export function handle(e: Event) {
   if (hitFeel.event(e) && e.type === "impact") renderer.battle().core.wakes.end(wakeId.round(e.projectile), e.at);
   else renderer.effect(e);
   battlefield.event(game, e);
+  if (e.type === "drill") hearDrill(e);
   if (soundCues.enabled) {
     const p = game.localPlayer,
       now = performance.now();

@@ -15,9 +15,9 @@ import { coopState } from "./coop-state";
 import { isReportReason } from "../coop/fair-play";
 import { buttons } from "./buttons";
 import { el } from "./page-shell";
-import { leaveRoom } from "./coop-page";
+import { leaveRoom, trainWithFriend } from "./coop-page";
 import { battleMode, homeSquad, coopMode, coopRoom, bots, coopEndpoint, demo, params, squadOpenKey } from "./params";
-import { training, coopMapFor, map, pageCoopMode, teamSize, trainingPack } from "./page-map";
+import { drill, training, coopMapFor, map, pageCoopMode, teamSize, trainingPack } from "./page-map";
 import {
   activeQuality,
   autoQuality,
@@ -146,6 +146,7 @@ export function pauseHost(): PauseHost {
     },
     leave: leaveRoom,
     homeSquad: !!homeSquad,
+    drill,
   };
 }
 const briefingHost: BriefingHost = {
@@ -345,6 +346,7 @@ const briefingHost: BriefingHost = {
     return training;
   },
   trainingPack,
+  trainWithFriend: coopEndpoint ? trainWithFriend : undefined,
   get trainingReset() {
     return trainingReset;
   },
