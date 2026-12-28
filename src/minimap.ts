@@ -1,5 +1,6 @@
 import { reportAge, shownFlags } from "./flag-reports";
 import { mineLethal } from "./mine";
+import { jobOnMap } from "./job-view";
 import { momentOnMap } from "./moment-view";
 import { mineMarked } from "./mine-view";
 import { closeQuartersRules, isFoundWeapon } from "./close-quarters";
@@ -72,6 +73,10 @@ export function minimapPoint(centre: Vec, point: Vec, radius = minimapRadius) {
 }
 
 type Mark = { x: number; y: number; rim: boolean };
+
+/** The great moment, or a squad's job: the mark in play. */
+const markedOnMap = (g: Game): { x: number; z: number; r?: number } | undefined =>
+  momentOnMap(g, g.localPlayer.team) ?? jobOnMap(g, g.localPlayer.team);
 
 export class Minimap {
   private face = document.createElement("canvas");
@@ -317,7 +322,7 @@ export class Minimap {
     this.pictures.shapes = !!this.frame.closest?.(".team-shapes");
     this.placeMarks(g, showFlags);
     this.gas = g.gas.clouds.flatMap((c) => cloudPatches(c, tick, playArea(map), map));
-    const moment = g.localPlayer && !mineMarked(g) ? momentOnMap(g, g.localPlayer.team) : undefined;
+    const moment = g.localPlayer && !mineMarked(g) ? markedOnMap(g) : undefined;
     this.danger =
       g.mine && mineMarked(g)
         ? { x: g.mine.x, z: g.mine.z, across: mineLethal(map) * 2 }

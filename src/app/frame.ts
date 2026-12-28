@@ -70,6 +70,7 @@ import {
   combatFeedback,
   gasScreen,
   killerPin,
+  jobPin,
   momentPin,
   ironView,
   sectionView,
@@ -605,7 +606,8 @@ function runFrame(now: number) {
         renderer.battle().core.shake(renderer.camera.getPosition(), tremble * 0.32);
       }
       if (audio && game.phase === "playing" && game.artillery.enabled)
-        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, game.orders?.blown)) audio.siegeGun(delay, level);
+        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, (game.orders ?? game.job)?.blown))
+          audio.siegeGun(delay, level);
       if (game.phase !== "ended")
         for (const s of rollingSounds(game.map, wholeTick)) if (audio) playTrain(audio, { ...s, engine: !!s.track.crushes });
       // Sledges on the timber slides, the nearest few, half a second at a time.
@@ -761,7 +763,9 @@ function runFrame(now: number) {
     }
     updateTrainingMarker();
     updateDeathScreen(now);
-    momentPin.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !sceneShown());
+    const pins = !paused && !held("scoreboard") && !tacticalMap.open && !sceneShown();
+    momentPin.draw(renderer, game, pins);
+    jobPin.draw(renderer, game, pins);
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     drawValour(now);
     drawHold();

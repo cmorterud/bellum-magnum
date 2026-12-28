@@ -272,14 +272,16 @@ export function nextAmbientShell(g: Game): { tick: number; target: Vec; team: Te
   const copy = { seed: state.seed };
   ambientRandom(copy);
   const pick = ambientPick(g, copy);
-  return pick && { tick: state.nextAt, ...pick };
+  return pick && !quietGuns(g, pick.team) ? { tick: state.nextAt, ...pick } : null;
 }
+const quietGuns = (g: Game, team: Team) => !!g.job?.silent && g.job.team !== team;
 function advanceAmbient(g: Game) {
   const state = g.artillery.ambient;
   if (g.phase !== "playing" || !g.artillery.enabled || !state.enabled || g.tick < state.nextAt) return;
   state.nextAt = g.tick + ambientGap(state);
   const pick = ambientPick(g, state);
-  if (pick) launchShell(g, pick.target, ++g.artillery.missionSequence, -1, pick.team, true);
+  // Nothing from a side whose guns a squad has silenced (src/squad-job.ts).
+  if (pick && !quietGuns(g, pick.team)) launchShell(g, pick.target, ++g.artillery.missionSequence, -1, pick.team, true);
 }
 export function teamHasHuman(g: Game, p: Pick<Soldier, "team">): boolean {
   return g.players.some((q) => q.team === p.team && g.humanPlayerIds.includes(q.id));

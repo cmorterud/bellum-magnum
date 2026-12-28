@@ -36,6 +36,7 @@ import { escapeGas } from "./gas";
 import { columnBotCommand } from "./grey-columns";
 import { armoured } from "./iron-rules";
 import { holdBotCommand, holdPart } from "./hold-men";
+import { jobBotCommand, jobPart } from "./bot-job";
 import { ordersBotCommand, ordersPart } from "./bot-orders";
 import { ironBotCommand, ironPart } from "./iron-trooper";
 import { crewBotCommand, crewPart } from "./missions/crew";
@@ -50,6 +51,7 @@ import { storming, stormPoint, stormSmoke } from "./ai/storm";
 import { goingOver, waitInLine, waveFlag, wavePlace, wavePoint, waveRules, waveSmoke } from "./ai/wave";
 import { calledFlag } from "./ai/call";
 import { lullCommand, spares } from "./lull";
+import { slipsBy } from "./squad-job";
 import { justBack } from "./safe-spawn";
 import { mapTraits } from "./map-traits";
 import { heldFire } from "./ai/stand";
@@ -175,7 +177,7 @@ export function botCommand(g: Game, p: Soldier): Command {
   searchWork.room = botWorkRules.ceiling - g.scheduler.usedAll(g.tick);
   searchWork.floor = botWorkRules.decisionFloor;
   try {
-    return lullCommand(g, p, pickBotCommand(g, p));
+    return lullCommand(g, p, jobBotCommand(g, p, pickBotCommand(g, p)));
   } finally {
     searchWork.room = Infinity;
     searchWork.floor = Infinity;
@@ -333,7 +335,9 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // A player's section goes where he sends it (src/section.ts), and men he has
   // whistled for come to him (src/muster.ts).
   const part =
-    (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p) ?? ordersPart(g, p))) ?? sectionPart(g, p) ?? musterPart(g, p);
+    (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p) ?? ordersPart(g, p) ?? jobPart(g, p))) ??
+    sectionPart(g, p) ??
+    musterPart(g, p);
   // Sent somewhere, he drops whatever position he had picked for himself.
   if (part) p.villagePlan = null;
   const ctfRaid = part ? undefined : ctfGoal(g, p),
@@ -442,7 +446,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       const d = dist(q, p);
       // At night an unlit soldier is only seen close up (src/night.ts).
       if (d >= Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q))) return false;
-      if (holdsFire(p, d) || heldFire(g, p, d) || spares(g, p, d)) return false;
+      if (holdsFire(p, d) || heldFire(g, p, d) || spares(g, p, d) || slipsBy(g, p, q, d)) return false;
       if (d > botEngagementCap && q.id !== p.target && ++farLooks > farLookRules.perLook) return false;
       return sightClear(g, p, q);
     };

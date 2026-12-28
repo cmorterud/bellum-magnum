@@ -273,6 +273,9 @@ export interface OffensivePlan {
   // With lanes: some of a fallen flag's defenders lie in wait in the houses on
   // the way to the next (src/ambush.ts).
   ambush?: true;
+  // Each side's big gun, which a co-op squad may be sent to blow up (src/squad-job.ts):
+  // which of siegeGuns it is, and where the bomb goes.
+  guns?: Record<"blue" | "red", Vec & { gun: number }>;
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };

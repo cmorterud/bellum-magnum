@@ -65,6 +65,7 @@ import { shiftClocks } from "./shift-clocks";
 import { advanceScenes, readyScenes, sceneCommand, sceneHolds } from "./phase-scenes";
 import { lullCommand } from "./lull";
 import type { MomentState } from "./moment-plan";
+import { advanceJob, jobWork, workJob, type SquadJob } from "./squad-job";
 import { advanceMoment, createMoment, workMoment } from "./moments";
 import { advanceMine, createMine, type MineState } from "./mine";
 import { advanceStrafes } from "./strafing-run";
@@ -242,8 +243,8 @@ export class Game {
   // Fighters called with valour (src/strafing-run.ts).
   strafes: Strafe[] = [];
   strafeSequence = 0;
-  // The mine under this field (src/mine.ts).
-  mine?: MineState;
+  mine?: MineState; // under this field (src/mine.ts)
+  job?: SquadJob; // a co-op squad's raid (src/squad-job.ts)
   moment?: MomentState; // the battlefield's great moment (src/moments.ts)
   // Each player's section of bots, by his id (src/section.ts).
   sections: Record<number, Section> = {};
@@ -282,15 +283,12 @@ export class Game {
   // Each side's shared picture of the battle (src/ai/picture.ts). Not part
   // of a snapshot: it is rebuilt from what the soldiers report.
   picture?: Picture;
-  // Capture the flag's flags, drop points and bot orders (src/ctf.ts).
-  ctf?: CtfState;
+  ctf?: CtfState; // capture the flag (src/ctf.ts)
   // The final phase's team respawn pools; see reinforcements.ts.
   reinforcements: ReinforcementState;
-  // Attack and defend's phases and clock (src/offensive.ts).
-  offensive?: OffensiveState;
+  offensive?: OffensiveState; // attack and defend's phases and clock (src/offensive.ts)
   lulls = true; // whether its flags bring quiet as they fall (src/lull.ts)
-  // Hold the Line's waves (src/hold-line.ts).
-  hold?: HoldState;
+  hold?: HoldState; // Hold the Line's waves (src/hold-line.ts)
   orders?: OrdersState; // Changing Orders (src/orders.ts).
   // A co-op mission's goals, clock and outcome (src/missions/).
   mission?: MissionState;
@@ -610,6 +608,7 @@ export class Game {
       flareState: this.flares,
       strafes: this.strafes,
       ...(this.mine ? { mine: this.mine } : {}),
+      ...(this.job ? { job: this.job } : {}),
       ...(this.moment ? { moment: this.moment } : {}),
       sections: this.sections,
       bursts: this.bursts,
@@ -729,7 +728,7 @@ export class Game {
       // Busy hands (a dressing, the wire, a mission's work) and a half-buried man are the whole tick's.
       if (
         !afoot(p) ||
-        (input.interact && (goalInReach(this, p) || gunWork(this, p))) ||
+        (input.interact && (goalInReach(this, p) || gunWork(this, p) || jobWork(this, p))) ||
         p.carrying ||
         p.dressing ||
         p.wireCut ||
@@ -1013,7 +1012,7 @@ export class Game {
         rescuing = true;
       } else if (updateTending(this, p, c)) rescuing = true;
       else if (this.mission && workGoal(this, p, c)) rescuing = true;
-      else if (workGun(this, p, c) || workBarricade(this, p, c) || workMoment(this, p, c)) rescuing = true;
+      else if (workGun(this, p, c) || workJob(this, p, c) || workBarricade(this, p, c) || workMoment(this, p, c)) rescuing = true;
       // Dropping the empty kit consumes this press, even beside another interactable.
       const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this, p);
       if (droppedFlame) dropFlame(this, p);
@@ -1239,6 +1238,7 @@ export class Game {
     const decided =
       advanceOffensive(this) ?? advanceHold(this) ?? advanceOrders(this) ?? advanceMission(this) ?? advanceReinforcements(this);
     advanceScenes(this);
+    if (!decided) advanceJob(this);
     if (
       decided ||
       this.tick >= this.duration ||

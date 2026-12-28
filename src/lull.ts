@@ -78,7 +78,8 @@ function quieten(g: Game, until: number) {
   for (const team of ["blue", "red"] as const) g.assaults.readyAt[team] = Math.max(g.assaults.readyAt[team], until);
 }
 
-const stung = (g: Game, p: Soldier) =>
+/** Hit a moment ago, or under hot fire: he fights whoever it is. */
+export const stung = (g: Game, p: Soldier) =>
   p.suppression > lullRules.stung || g.tick - (p.recentDamage?.at(-1)?.tick ?? -Infinity) < lullRules.stungTicks;
 /** Whether a bot leaves an enemy this far off alone. */
 export const spares = (g: Game, p: Soldier, distance: number) => !!lullNow(g) && distance > lullRules.near && !stung(g, p);

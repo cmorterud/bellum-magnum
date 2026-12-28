@@ -89,7 +89,8 @@ import { readParty, type Party } from "./party-id";
 // Snapshot.close, with players still walking until "ended".
 // 124: the church tower's belfry and what it leaves (src/spring-offensive-map.ts): boxes both ends walk on.
 // 125: Ypres's flood ends at its banks, which no shell digs through (src/standing-water.ts): who wades, and where.
-export const coopProtocol = 125;
+// 126: squad jobs (src/squad-job.ts): Snapshot.job and "job" events, and the German howitzer on Spring Offensive's attack.
+export const coopProtocol = 126;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -348,6 +349,7 @@ export type Snapshot = Pick<
   | "flares"
   | "strafes"
   | "mine"
+  | "job"
   | "moment"
   | "sections"
   | "fires"

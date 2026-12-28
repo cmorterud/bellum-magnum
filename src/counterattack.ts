@@ -1,9 +1,10 @@
 import { blowWhistle, whistleRecruits } from "./charge";
 import { dominationRules } from "./domination";
+import type { Vec } from "./engine/vec";
 import { dist } from "./map";
 import type { OffensiveState } from "./offensive";
 import type { Game } from "./simulation";
-import type { Soldier } from "./sim-types";
+import type { Soldier, Team } from "./sim-types";
 
 // A phase's one counterattack (OffensivePlan.phases[].counterattack), in the
 // German manner of 1917: the ground is given up, then won back by fresh men
@@ -51,16 +52,18 @@ export function advanceCounterattack(g: Game) {
 
 // The whistle, from the bot with the most men round him to follow it. A
 // player on that side may have blown his already; the wave then waits for the next.
-function sound(g: Game, o: OffensiveState, now: CounterattackState) {
-  if (g.tick < g.charges.readyAt[o.defender]) return;
-  const at = g.sectors[now.flag];
+const sound = (g: Game, o: OffensiveState, now: CounterattackState) => void chargeAt(g, o.defender, g.sectors[now.flag], 40);
+/** Sends a side's men in at a flag, from no further off than this. Returns whoever blew the whistle. */
+export function chargeAt(g: Game, team: Team, at: Vec, within: number): Soldier | undefined {
+  if (g.tick < g.charges.readyAt[team]) return undefined;
   let best: Soldier | undefined,
     most = 2;
   for (const p of g.players) {
-    if (p.team !== o.defender || p.hp <= 0 || p.weapon !== "serviceRifle" || p.mountedGun !== undefined || p.tank !== undefined) continue;
-    if (g.humanPlayerIds.includes(p.id) || dist(p, at) > 40) continue;
+    if (p.team !== team || p.hp <= 0 || p.weapon !== "serviceRifle" || p.mountedGun !== undefined || p.tank !== undefined) continue;
+    if (g.humanPlayerIds.includes(p.id) || dist(p, at) > within) continue;
     const men = whistleRecruits(g, p).length;
     if (men > most) [best, most] = [p, men];
   }
   if (best) blowWhistle(g, best, { yaw: best.yaw, pitch: 0 }, { x: at.x, z: at.z });
+  return best;
 }

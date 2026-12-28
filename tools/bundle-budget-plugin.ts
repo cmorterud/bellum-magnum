@@ -42,8 +42,9 @@ export const bundleBudgets = {
    * for the ground they shape while the visitor still reads the website (src/field-survey.ts).
    * Up from 2290 for the engine changes that load a battle sooner (src/engine/render/late-upload.ts).
    * Up from 2296, reached to within 0.2 KB, for the turrets of Gallipoli's ships, below.
-   * Up from 2298 for the church tower's statue and stones, below. */
-  battleKb: 2300,
+   * Up from 2298 for the church tower's statue and stones, below.
+   * Up from 2300 for squad jobs, below. */
+  battleKb: 2307,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -72,8 +73,9 @@ export const bundleBudgets = {
    * materials (src/engine/render/one-program.ts), 1 KB, and headroom for the fixes of the round's last day.
    * Up from 1440, which main had all but reached, for where Gallipoli's ships lie and the turrets that turn on them, 0.3 KB.
    * Up from 1442 for the statue on the church tower, sculpted (src/gilded-virgin.ts), and the piles of stone the tower leaves,
-   * 2 KB. */
-  ownCodeKb: 1444,
+   * 2 KB.
+   * Up from 1444 for a co-op squad's jobs (src/squad-job.ts): their rules, the bots that guard the gun, and what is shown, 5 KB. */
+  ownCodeKb: 1451,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

@@ -16,6 +16,7 @@ import { squadCode } from "../coop/squads";
 import { hudScales, keyLabel, lookSpeedRange, type ControlAction, type ControlSettings, type HudScale } from "../controls";
 import { keyActions } from "../controls-panel";
 import { rankedName } from "../ranked-name";
+import { jobLine } from "../job-view";
 import { kitName } from "../loadout-picker";
 import { factionFor, factions } from "../loadouts";
 import { flagStatus, flagsTaken } from "../offensive";
@@ -83,7 +84,7 @@ export function battleOrders(g: Game): string {
       open = g.sectors.filter((s) => flagStatus(g, s) === "open").map((s) => s.name ?? s.id);
     const job = `${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${list(open)}.`;
     return g.offensive.lanes
-      ? `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${job}`
+      ? `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${job} ${jobLine(g)}`.trim()
       : `Part ${phase} of ${phases}: ${job}`;
   }
   if (g.orders) return ordersLine(g);

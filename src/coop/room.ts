@@ -32,6 +32,7 @@ import {
   type Snapshot,
   type WireSnapshot,
 } from "./protocol";
+import { askJob, createJob } from "../squad-job";
 import { newPace } from "../missions/pacing";
 import type { MissionResume } from "../missions/types";
 import { walkStep, walkingFreely } from "./prediction";
@@ -214,6 +215,8 @@ export class CoopRoom {
         capDuration: seconds !== undefined,
       },
     );
+    // Behind the lines of an enemy who is all bots: not for a split squad, nor in a public battle.
+    if (!setup.versus && !setup.public) this.game.job = createJob(this.game, setup.side);
     for (const seat of this.seats) {
       const kit = kits[seat];
       if (kit) this.game.selectLoadout(this.game.players[seat], kit);
@@ -448,6 +451,8 @@ export class CoopRoom {
           if (beckonHandsFree(player, tick, command)) point.beckon = true;
           this.rallies[seat] = point;
         }
+        // "Follow me" is also his yes to a job that is offered.
+        if (entry.rally) askJob(this.game, player);
         if (entry.spot && player.hp > 0) pointOut(this.game, player, this.spots, command, entry.point);
         if (
           entry.salute &&
@@ -671,6 +676,7 @@ export function battleSnapshot(
     flares: g.flares,
     strafes: g.strafes,
     ...(g.mine ? { mine: g.mine } : {}),
+    ...(g.job ? { job: g.job } : {}),
     ...(g.moment ? { moment: g.moment } : {}),
     sections: g.sections,
     fires: g.fires,

@@ -636,8 +636,8 @@ export function effect(self: Renderer, e: Event) {
     else self.battle().core.smoulder(hull, seed);
     return;
   }
-  // A gun blown up in Changing Orders: it goes up and burns.
-  if (e.type === "orders") {
+  // A gun blown up in Changing Orders or by a co-op squad: it goes up and burns.
+  if (e.type === "orders" || e.type === "job") {
     if (e.phase === "blown") {
       self.battle().core.wreck(e.at, e.at.x * 3.1 + e.at.z);
       flash(self, e.at, burstRadius(10), self.activeGame?.tick ?? 0);

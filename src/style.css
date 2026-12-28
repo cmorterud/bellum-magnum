@@ -659,6 +659,10 @@ a.headquarters-link:hover { background: #3f5856; }
 .moment-pin span { border-bottom-color:#ffb347; }
 .moment-pin i { border-top-color:#ffb347; }
 .moment-pin.edge i { border-bottom-color:#ffb347; }
+/* A co-op squad's job (src/app/job-pin.ts): the way home is in its own side's blue. */
+.job-pin.home span { border-bottom-color:#8fc3ff; }
+.job-pin.home i { border-top-color:#8fc3ff; }
+.job-pin.home.edge i { border-bottom-color:#8fc3ff; }
 .death-countdown { margin:0 0 10px;color:#f3d49a;font-size:22px;font-weight:700; }
 .combat-notices { position:absolute;right:0;bottom:calc(100% + 6px);width:max-content;max-width:280px;text-align:right; }
 .assist-notice { margin:5px 0;padding:8px 11px;background:#142323da;border-right:2px solid #dfcb8e;font-size:11px;letter-spacing:.035em;color:#eee2ba; }
@@ -1461,6 +1465,21 @@ a.headquarters-link:hover { background: #3f5856; }
 }
 .reinforcement-notice.urgent { background: #3b1511e8; border-color: #e2725d; color: #ffe6dc; }
 .reinforcement-notice:empty { display: none; }
+/* A co-op squad's job (src/job-view.ts). */
+.job-notice {
+  padding: 8px 16px;
+  background: #142323e8;
+  border-bottom: 2px solid #ffb347;
+  color: #fff3e4;
+  font-size: 14px;
+  letter-spacing: .06em;
+  text-align: center;
+}
+.job-notice small { display: block; margin-top: 3px; font-size: 12px; letter-spacing: .02em; color: #f3ead0; }
+.job-notice.urgent { background: #3b1511e8; border-color: #e2725d; color: #ffe6dc; }
+.job-notice:empty { display: none; }
+.hud-compact .job-notice small { margin-top: 0; font-size: 11px; }
+.offensive-tag small.silent-guns { color: #9be3a5; }
 @media (prefers-reduced-motion: reduce) { .reinforcement-tally b.low { animation: none; } }
 .spectate-label {
   padding: 5px 12px;

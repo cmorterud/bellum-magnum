@@ -17,6 +17,8 @@ import {
   ctfAnnouncer,
   emptyFlameNotice,
   flagNotice,
+  jobNotice,
+  jobNotices,
   gasScreen,
   spreadRing,
   gasWarning,
@@ -178,6 +180,12 @@ export const hudHost: HudHost = {
   },
   get emptyFlameNotice() {
     return emptyFlameNotice;
+  },
+  get jobNotice() {
+    return jobNotice;
+  },
+  get jobNotices() {
+    return jobNotices;
   },
   get flagNotice() {
     return flagNotice;

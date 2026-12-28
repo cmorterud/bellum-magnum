@@ -25,13 +25,15 @@ export const valourRules = {
   rescue: 100,
   // For shooting the plate off an iron trooper, or killing him in it.
   iron: 150,
+  // For coming home from a squad job (src/squad-job.ts).
+  job: 200,
   // How near a held flag counts as defending it.
   defenceRange: 14,
   // A trench gun bought with valour comes with this many shells to spare.
   shells: 30,
 };
 export type ValourKind = "trenchGun" | "strafe" | "iron";
-export type ValourDeed = "kill" | "defence" | "assist" | "capture" | "rescue" | "iron";
+export type ValourDeed = "kill" | "defence" | "assist" | "capture" | "rescue" | "iron" | "job";
 export type ValourTier = { kind: ValourKind; cost: number; name: string };
 const tiers: readonly ValourTier[] = [
   { kind: "trenchGun", cost: 300, name: "Shotgun" },

@@ -20,6 +20,7 @@ it("keeps every passing message in a column, not at a place of its own on the sc
     ".boundary-warning",
     ".ctf-announcer",
     ".reinforcement-notice",
+    ".job-notice",
     ".periscope-notice",
     ".identity-notice",
     ".valour-pop",
