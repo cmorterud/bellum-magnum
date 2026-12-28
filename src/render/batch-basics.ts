@@ -1,0 +1,13 @@
+import type * as pc from "playcanvas";
+import { installLazyBatchBounds } from "../engine/render/batch-bounds";
+import { installBatchIds } from "../engine/render/batch-ids";
+import { installBatchMemory } from "../engine/render/batch-memory";
+import { shareLayerListeners } from "../engine/render/layer-listeners";
+
+/** What every map's batches get, before anything that can be switched off. */
+export function installBatchBasics(app: pc.AppBase) {
+  shareLayerListeners(app);
+  installBatchMemory(app.batcher!);
+  installBatchIds(app.batcher!);
+  installLazyBatchBounds(app.batcher!);
+}

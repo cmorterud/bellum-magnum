@@ -4,11 +4,11 @@ import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { installSkipUnseenLight } from "./engine/render/skip-unseen-light";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
-import { installBatchIds, skipFirstBatch } from "./engine/render/batch-ids";
+import { skipFirstBatch } from "./engine/render/batch-ids";
 import { installBufferPages } from "./engine/render/buffer-pages";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
-import { shareLayerListeners } from "./engine/render/layer-listeners";
+import { installBatchBasics } from "./render/batch-basics";
 import { PieceWork } from "./render/piece-work";
 import type { KeptPieces } from "./engine/render/kept-pieces";
 import { noteBreaches, relightRooms } from "./render/relight";
@@ -92,7 +92,6 @@ import type { BatteryView } from "./battery-render";
 import type { SetPieces } from "./render/set-pieces";
 import * as pc from "playcanvas";
 import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-moment";
-import { installLazyBatchBounds } from "./engine/render/batch-bounds";
 import { timeBatchRebuilds } from "./engine/render/batch-timing";
 import { installDrawRuns } from "./engine/render/draw-runs";
 import { installMovingCasters } from "./engine/render/moving-casters";
@@ -723,9 +722,7 @@ export class Renderer {
       { length: takenBatchGroups },
       (_, i) => this.app.batcher!.addGroup(`taken weapons ${i + 1}`, true, 200).id,
     );
-    shareLayerListeners(this.app);
-    installBatchIds(this.app.batcher!);
-    installLazyBatchBounds(this.app.batcher!);
+    installBatchBasics(this.app);
     // Static batches share large buffers, and those of one material are drawn
     // together (src/engine/render/buffer-pages.ts, draw-runs.ts); ?drawruns=0
     // for buffers and a draw each.
