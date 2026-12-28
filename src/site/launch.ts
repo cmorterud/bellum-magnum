@@ -8,11 +8,13 @@ import type { Difficulty } from "../sim-types";
 import { squadLink } from "../coop/squads";
 
 export const squadQuery = (
-  o: { room: string; field: Field; side: Side; mode: ModeId; difficulty?: Difficulty; versus?: boolean },
+  o: { room: string; field: Field; side: Side; mode: ModeId; difficulty?: Difficulty; versus?: boolean; anyone?: boolean },
   extra?: URLSearchParams,
 ) => {
   const query = new URL(squadLink("/", o.room, o.field.id, o.side, o.difficulty, coopMode(o.mode), true), "https://x.invalid").searchParams;
   if (o.versus) query.set("versus", "1");
+  // Raised for strangers: on the open squads list whatever this browser chose last.
+  if (o.anyone) query.set("anyone", "1");
   if (extra?.has("quality")) query.set("quality", extra.get("quality")!);
   for (const key of ["netprofile", "render"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
   return query;
