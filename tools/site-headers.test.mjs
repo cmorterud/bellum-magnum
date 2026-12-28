@@ -40,4 +40,5 @@ test("a build served here gets the same policy, with this machine's Worker allow
 test("inline scripts are told from data blocks and files", () => {
   assert.deepEqual(inlineScriptHashes(`<script type="application/ld+json">{}</script><script type="module" src="/a.js"></script>`), []);
   assert.equal(inlineScriptHashes("<script>1</script>").length, 1);
+  assert.deepEqual(inlineScriptHashes("<script>1</script >"), inlineScriptHashes("<script>1</script>"));
 });

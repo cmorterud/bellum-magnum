@@ -33,7 +33,7 @@ export function localPolicy(text) {
 
 /** The hash a policy needs for each inline script of a page (a data block, such as JSON, isn't run and needs none). */
 export function inlineScriptHashes(html) {
-  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)]
     .filter(([, attributes]) => !/\bsrc\s*=/i.test(attributes) && !/\btype\s*=\s*["']?application\/(ld\+)?json/i.test(attributes))
     .map(([, , code]) => `sha256-${createHash("sha256").update(code).digest("base64")}`);
 }
