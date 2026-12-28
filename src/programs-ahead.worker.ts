@@ -4,8 +4,10 @@ import listURL from "./program-list.json?url";
 
 /** How many the driver is given at a time while the page builds the map. */
 const atOnce = 4;
+/** And while someone reads the website. What is under way when he presses Play holds up the game, so few. */
+const atOnceGently = 2;
 /** Milliseconds the driver has for the website between two. */
-const pauseMs = 40;
+const pauseMs = 10;
 /** The engine switches these on, and the browser's name for a program may go by them. */
 const extensions =
   "EXT_color_buffer_float EXT_color_buffer_half_float OES_texture_float_linear EXT_float_blend WEBGL_blend_func_extended OES_draw_buffers_indexed EXT_texture_filter_anisotropic WEBGL_provoking_vertex WEBGL_multi_draw";
@@ -53,7 +55,7 @@ self.onmessage = async ({ data: { map, gently } }: MessageEvent<{ map: string; g
     };
     for (const text of programsOf(list, map)) {
       making.push(begin(gl, text));
-      await finish(gently || !parallel ? 0 : atOnce - 1);
+      await finish(parallel ? (gently ? atOnceGently : atOnce) - 1 : 0);
     }
     await finish(0);
   }
