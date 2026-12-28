@@ -29,9 +29,10 @@ import { groundHeight } from "../map";
 import type { Event, Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
 import { dropsHeldWeapon } from "../weapon-drops";
+import { castingSkin, castThrough } from "../engine/render/skinned-caster";
 import { droppedShape } from "./dropped-weapons";
 import { isSpareWeapon } from "./soldier-build";
-import { rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
+import { farModel, rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 import { finiteTangents } from "../engine/render/mesh-math";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
@@ -570,6 +571,19 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   };
   const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, id: p.id, settle, cloak: self.cloaks?.take(p.id) };
   self.casualties.push(corpse);
+  if (self.app.graphicsDevice) {
+    const cast = () => castThrough(self.app, entity, instance, bodyShape(self, p.team, kit, mesh)),
+      kit = self.actorKits?.get(p.id);
+    if (self.droppedShapes.has(bodyShapeKey(p.team, kit))) cast();
+    // A kit first worn in this battle: his shape is made in a later frame, and until then he casts whole.
+    else
+      self.visualWork.set(`body shape:${p.id}`, {
+        kind: "shadow",
+        run: () => {
+          if (self.casualties.includes(corpse)) cast();
+        },
+      });
+  }
   if (p.id === self.localPlayerId) self.localCorpse = corpse;
   self.soldierStats.remnants++;
   self.soldierStats.peakRemnants = Math.max(self.soldierStats.peakRemnants, self.casualties.length);
@@ -606,10 +620,10 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
       else if (node === rig.legs[1].hip) piece = "right";
     }
     if (skip) continue;
-    const farTag = entity.tags.list().find((t) => t.startsWith("model-far:"));
+    const far = farModel(self, entity);
     for (const instance of component.meshInstances) {
       const material = instance.material as pc.StandardMaterial;
-      const mesh = (farTag && self.kitMeshes.get(farTag.slice("model-far:".length))) || instance.mesh;
+      const mesh = far ?? instance.mesh;
       if (!mesh || !material) continue;
       const tile = material === walnut ? "walnut" : material === steel ? "steel" : "solid";
       const tint = self.weaponTints.get(material) ?? material.diffuse ?? new pc.Color(0.4, 0.4, 0.35);
@@ -661,10 +675,23 @@ export function prepareFall(self: Renderer, p: Soldier) {
     const far = self.casualtyMesh(p);
     if (far) for (const mesh of [near, far]) bodyDetail.set(mesh, { near, far });
   }
+  if (near && self.app.graphicsDevice) bodyShape(self, p.team, self.actorKits?.get(p.id), near);
   setModelDetail(self, rig, plain);
   showRifle(rig, shown);
 }
 const bodyDetail = new WeakMap<pc.Mesh, { near: pc.Mesh; far: pc.Mesh }>();
+
+// What a body casts: alike for every face of a kit.
+const bodyShapeKey = (team: Soldier["team"], kit: string | undefined) => `body|${team}|${kit}`;
+function bodyShape(self: Renderer, team: Soldier["team"], kit: string | undefined, mesh: pc.Mesh) {
+  const key = bodyShapeKey(team, kit);
+  let shape = self.droppedShapes.get(key);
+  if (!shape) {
+    shape = castingSkin(self.app.graphicsDevice, bodyDetail.get(mesh)?.far ?? mesh, 0.025);
+    self.droppedShapes.set(key, shape);
+  }
+  return shape;
+}
 
 export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose(p)) {
   self.casualtyTemplates ??= new Map();

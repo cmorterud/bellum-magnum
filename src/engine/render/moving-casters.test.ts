@@ -1,6 +1,6 @@
 import * as pc from "playcanvas";
 import { afterEach, expect, test } from "vitest";
-import { installMovingCasters, movingCasterRules } from "./moving-casters";
+import { installMovingCasters, movingCasterRules, type Plainer } from "./moving-casters";
 import { installShownParts } from "./shown-parts";
 
 type Commands = { count: number; impl: { glCounts: Int32Array; glOffsetsBytes: Int32Array } };
@@ -8,7 +8,12 @@ type Skin = pc.SkinInstance & { bones: pc.GraphNode[]; boneTexture: unknown };
 
 // A field of soldiers 10 m apart along x, each of a body and a helmet of
 // different materials, a see-through veil and a badge that casts nothing.
-function field(count = 6, merged = true) {
+function field(
+  count = 6,
+  merged = true,
+  plainer?: Plainer,
+  ball: pc.Geometry = new pc.SphereGeometry({ latitudeBands: 6, longitudeBands: 6 }),
+) {
   const device = new pc.NullGraphicsDevice(),
     root = new pc.Entity("world"),
     scene = new pc.Scene(device);
@@ -31,7 +36,7 @@ function field(count = 6, merged = true) {
     group = batcher.addGroup("soldiers", true, 500)!.id,
     app = { batcher, root, scene, graphicsDevice: device } as unknown as pc.AppBase,
     lists = installShownParts(app, [group]);
-  if (merged) installMovingCasters(app, [group], lists);
+  if (merged) installMovingCasters(app, [group], lists, plainer);
   const material = (alphaTest = 0) => {
     const m = new pc.StandardMaterial();
     m.alphaTest = alphaTest;
@@ -40,7 +45,7 @@ function field(count = 6, merged = true) {
   };
   const kinds = [
     { mesh: new pc.BoxGeometry(), material: material(), y: 1, casts: true },
-    { mesh: new pc.SphereGeometry({ latitudeBands: 6, longitudeBands: 6 }), material: material(), y: 2, casts: true },
+    { mesh: ball, material: material(), y: 2, casts: true },
     { mesh: new pc.PlaneGeometry(), material: material(0.5), y: 1.5, casts: true },
     { mesh: new pc.BoxGeometry(), material: material(), y: 1.2, casts: false },
   ].map((k) => ({ ...k, mesh: pc.Mesh.fromGeometry(device, k.mesh) }));
@@ -200,4 +205,23 @@ test("new batches in the middle of that start it afresh, and hidden ones cast no
   for (const m of f.drawn()) m.visible = false;
   f.batcher.updateAll();
   expect(f.cast(25, 200).draws).toBe(0);
+});
+
+test("a part with a plainer model casts through it, on the same bone", () => {
+  const plain = pc.Mesh.fromGeometry(new pc.NullGraphicsDevice(), new pc.BoxGeometry()),
+    // The ball has one; the body's is no plainer than he is.
+    f = field(3, true, () => plain),
+    // Where the ball was a box from the start.
+    boxes = field(3, true, undefined, new pc.BoxGeometry()),
+    full = field(3);
+  for (const g of [f, boxes, full]) {
+    g.soldiers[1].setEulerAngles(0, 30, 0);
+    g.settle();
+  }
+  for (const [at, reach] of [
+    [10, 200],
+    [20, 3],
+  ])
+    expect(f.cast(at, reach)).toEqual(boxes.cast(at, reach));
+  expect(f.cast(10, 200).triangles.length).toBeLessThan(full.cast(10, 200).triangles.length);
 });

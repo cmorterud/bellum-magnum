@@ -327,6 +327,7 @@ import {
 import { drawDroppedWeapons, type DroppedWeapons, weaponTemplate, type WeaponCarried } from "./render/dropped-weapons";
 import {
   color,
+  farModel,
   actorBatchGroups,
   weaponBatchGroups,
   takenBatchGroups,
@@ -741,7 +742,7 @@ export class Renderer {
       this.bufferPages = installBufferPages(this.app.graphicsDevice, this.app.batcher!);
       installDrawRuns(this.app);
     }
-    installLeanPasses(this.app, [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches]);
+    installLeanPasses(this.app, [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches], (part) => farModel(this, part.node));
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // No shadow reads on faces turned from the sun, no sharp sky on dull ones (src/engine/render/skip-unseen-light.ts).

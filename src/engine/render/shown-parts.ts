@@ -38,8 +38,9 @@ type Batcher = {
   updateAll(): void;
 };
 
-// One owner's stretches of a batch's own triangle list.
-type Owned = { owner: pc.GraphNode; part: pc.MeshInstance; from: number[]; to: number[]; count: number; listed: boolean };
+// One owner's stretches of a batch's own triangle list, and the parts they are made of.
+type Owned = { owner: pc.GraphNode; part: pc.MeshInstance; from: number[]; to: number[]; count: number; listed: boolean; parts: Placed[] };
+export type Placed = { part: pc.MeshInstance; from: number; to: number };
 
 export const isShown = (owner: pc.GraphNode) => {
   const s = owner.getLocalScale();
@@ -73,12 +74,13 @@ export class ShownList {
         owner = ownerOf(part);
       if (!primitive?.indexed || !owner) return undefined;
       const to = at + primitive.count,
-        o = owned.get(owner) ?? { owner, part, from: [], to: [], count: 0, listed: true };
+        o = owned.get(owner) ?? { owner, part, from: [], to: [], count: 0, listed: true, parts: [] };
       if (o.to.at(-1) === at) o.to[o.to.length - 1] = to;
       else {
         o.from.push(at);
         o.to.push(to);
       }
+      o.parts.push({ part, from: at, to });
       o.count += primitive.count;
       owned.set(owner, o);
       at = to;

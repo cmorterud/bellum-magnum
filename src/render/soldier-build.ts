@@ -49,6 +49,7 @@ import {
   actorKit,
   color,
   cornerSphere,
+  farModel,
   shadowCascadeCovers,
   shadowCascadeDue,
   shadowCascadeEvery,
@@ -1220,10 +1221,7 @@ export function mergeRigidParts(self: Renderer, root: pc.Entity, keep: Set<pc.Gr
         .join("|");
       // Each part's far model (organic kit, rifle parts), for the stand-in
       // bake (src/detail-budget.ts); parts without one bring their own mesh.
-      const farOf = (part: pc.Entity) => {
-        const tag = part.tags.list().find((t) => t.startsWith("model-far:"));
-        return (tag && self.kitMeshes.get(tag.slice("model-far:".length))) || part.render!.meshInstances[0].mesh!;
-      };
+      const farOf = (part: pc.Entity) => farModel(self, part) ?? part.render!.meshInstances[0].mesh!;
       const hasFar = !view && parts.some((part) => farOf(part) !== part.render!.meshInstances[0].mesh);
       const combine = (source: (part: pc.Entity) => pc.Mesh) => {
         const positions: number[] = [],
