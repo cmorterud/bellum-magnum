@@ -16,11 +16,18 @@ const base = process.env.COOP_URL ?? "https://bellummagnum.com",
   seconds = Number(flag("seconds", "90")),
   players = Number(flag("players", "2"));
 
+const refusals: string[] = [];
 /** Every connection says where it comes from, as a browser would. */
 const Plain = globalThis.WebSocket;
 globalThis.WebSocket = class extends Plain {
   constructor(url: string | URL) {
     super(url, { headers: { Origin: new URL(base).origin } } as never);
+    // Why a door stays shut, which a page is never told.
+    this.addEventListener("close", ({ code, reason }) => code !== 1000 && refusals.push(`closed ${code} ${reason}`));
+    this.addEventListener("error", (event) => {
+      const { message, error } = event as ErrorEvent;
+      refusals.push(`${message} ${(error as Error | undefined)?.cause ?? ""}`);
+    });
   }
 } as typeof WebSocket;
 
@@ -125,6 +132,20 @@ async function play(map: string) {
         `${map}, player ${i + 1}, gaps: ${stalls.map((a) => `${Math.round(a.gap)} ms at ${((a.at - start) / 1000).toFixed(1)} s`).join(", ")}`,
       );
   }
+  if (refusals.length) {
+    const status = await fetch(url.href.replace(/^ws/, "http"), { headers: { Origin: new URL(base).origin } }).then((r) => r.status);
+    console.error(`${map}, refused: ${refusals.splice(0).slice(0, 6).join(" | ")}; the room's door says ${status} (426 is healthy)`);
+  }
+  // How late each snapshot is against the soonest of them all, for ten seconds.
+  const first = crew[0].arrivals.filter((a) => a.at - crew[0].arrivals[0].at < 10_000),
+    lateness = first.map((a) => a.at - (a.tick * 1000) / 30),
+    soonest = Math.min(...lateness);
+  console.error(
+    `${map}, player 1, ms late, every tenth snapshot: ${lateness
+      .filter((_, i) => i % 10 === 0)
+      .map((l) => Math.round(l - soonest))
+      .join(" ")}`,
+  );
   if (stats?.windows)
     console.error(
       `${map}, the room's own seconds (ms:steps/most at once/longest gap): ${stats.windows
