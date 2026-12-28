@@ -61,7 +61,6 @@ export async function testRoom(name: string, env: Record<string, unknown> = {}) 
   const ctx = {
     id: { toString: () => name },
     getWebSockets: () => sockets,
-    acceptWebSocket: (socket: FakeSocket) => void sockets.push(socket),
     storage: {
       get: async (k: string) => store.get(k),
       put: async (k: string, v: unknown) => void store.set(k, v),
