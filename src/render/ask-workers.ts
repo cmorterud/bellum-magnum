@@ -12,8 +12,6 @@ import { runSliced, type Work } from "../engine/sliced-work";
 import { installCloakCloth } from "./cloaks";
 import { cloakArmyFor, cloakLooks } from "../cloak-look";
 import { factionFor } from "../loadouts";
-import { hasSwitch } from "../visual-switches";
-import { plainSurface } from "../plain-surfaces";
 
 type Asked = { sky: SkyFaces; hands: Promise<void> };
 
@@ -21,10 +19,7 @@ type Asked = { sky: SkyFaces; hands: Promise<void> };
 export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): Asked {
   const { map } = self;
   baker.survey(map);
-  if (self.afterwards) {
-    baker.driverBusy = () => !!self.quiet?.waiting;
-    if (hasSwitch("plaintextures")) baker.plain = plainSurface;
-  }
+  if (self.afterwards) baker.driverBusy = () => !!self.quiet?.waiting;
   // The page comes to the buildings first, and stood idle for them (2.4 s on Spring Offensive).
   if (map.destruction) askForPieces(self, baker);
   // Soon wanted, and quickly made.
@@ -75,8 +70,6 @@ function* hangSky(self: Renderer, asked?: Asked): Work {
 }
 function* settle(self: Renderer): Work {
   yield* settleBakedSurfaces(self);
-  const sharpen = self.surfaceBaker?.sharpen();
-  if (sharpen && self.afterwards) return self.afterwards.set("textures", sharpen);
   self.surfaceBaker?.finish();
   self.surfaceBaker = undefined;
 }
