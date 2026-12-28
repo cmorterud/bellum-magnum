@@ -9,6 +9,7 @@ import type { Command } from "../command";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import type { SpotMark } from "../spotting";
+import type { SquadMark } from "../coop/squad-marks";
 
 export const coopState = {
   client: undefined as CoopClient | undefined,
@@ -31,6 +32,8 @@ export const coopState = {
   rallyTicks: coopSeats.map(() => -1) as Snapshot["salutes"],
   // Each seat's spot as the last snapshot had it (src/spotting.ts).
   spots: [] as readonly (SpotMark | null)[],
+  // Those of this player's squad as his screen shows them, for the battle and both maps.
+  marks: [] as readonly SquadMark[],
   // ?coopReview=play: a scripted player at the controls (src/app/review-hooks.ts).
   pilot: undefined as ((g: Game, p: Soldier) => Command) | undefined,
 };

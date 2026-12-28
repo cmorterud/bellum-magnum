@@ -1046,6 +1046,8 @@ a.headquarters-link:hover { background: #3f5856; }
 .hud-compact .match > div:first-child { padding: 5px 20px; }
 .hud-compact .match b#blue, .hud-compact .match b#red { font-size: 24px; }
 .hud-compact .battle-sidebar { top: 14px; width: 160px; }
+/* Online the players' connections are written above it, two lines with a full squad. */
+.hud-compact:has(#coop-ping:not([hidden])) .battle-sidebar { top: 40px; }
 .hud-compact #minimap { width: 116px; }
 .hud-compact :is(.brand span, .hint, .reinforcement-hint, .section-roster div, .controls span, .controls:not(:has(b)), .identity-notice > :not(strong), .flag-sector.locked, .flag-sector.taken) { display: none; }
 .hud-compact #ammo > small:nth-of-type(n + 4):not(.artillery-ready) { display: none; }
@@ -1627,8 +1629,8 @@ body > :is(#about-game, .static-article) { position: absolute; width: 1px; heigh
 /* Both players' connection, top right; a warning line appears when it degrades. */
 #coop-ping {
   position:absolute;z-index:5;top:8px;right:10px;pointer-events:none;text-align:right;
-  /* Four players make a long line: let it wrap rather than run off screen. */
-  max-width:min(46vw,440px);white-space:normal;
+  /* Four players make a long line: let it wrap clear of the score. */
+  max-width:min(33vw / var(--hud-scale, 1),440px);white-space:normal;
   font-size:11px;font-weight:700;color:#c4efff;text-shadow:0 1px 3px #000;
 }
 #coop-ping span::before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:#7fd38f;vertical-align:1px;}
@@ -1795,6 +1797,8 @@ b.behind, span.behind { color: #e0907e; }
 .map-reach { border: 1px dashed #e9e4d1a0; }
 .map-reach[hidden] { display: none; }
 #tactical-map p.can-fire { color: #f3d16a; font-weight: 700; }
+/* Where there is nothing to call, the line about the target above it is hidden. */
+#tactical-map p[hidden] + p.map-keys { margin-top: 10px; }
 #tactical-map p.map-keys { margin: -6px 0 12px; color: #d8d3bd; letter-spacing: 0.06em; white-space: pre-wrap; }
 #tactical-map .map-keys kbd {
   display: inline-block;
