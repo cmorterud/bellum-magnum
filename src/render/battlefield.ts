@@ -1652,7 +1652,8 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     if (g.scoring === "domination") {
       // Short under a vault or a slung car's roof, and on a trolley that rolls under a bridge.
       const flagScale = self.map.fort || s.draw ? 0.6 : self.map.rollingStock?.some((t) => t.flag === s.id) ? 0.82 : 1;
-      self.cube("flagpole", 0, 1.9 * flagScale, 0, 0.07, 3.8 * flagScale, 0.07, "#a5a697", false, ring);
+      const pole = self.cube("flagpole", 0, 1.9 * flagScale, 0, 0.07, 3.8 * flagScale, 0.07, "#a5a697", false, ring);
+      if (pole.render) pole.render.batchGroupId = self.flagpoleBatch;
       // A hanging cloth instead of a board: limp under the fort's vaults,
       // lifted a little by the wind outdoors.
       // Outdoors it flies downwind and ripples in the map's wind (src/wind.ts).

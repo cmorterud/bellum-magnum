@@ -588,6 +588,7 @@ export class Renderer {
   weaponBatches: number[] = [];
   // Weapons built during the battle, taken from the ground or a new kit: apart,
   // so that adding one makes only the few of its own group again.
+  flagpoleBatch = -1;
   takenBatches: number[] = [];
   actorBatchFor(id: number) {
     return this.actorBatches?.length ? this.actorBatches[id % this.actorBatches.length] : -1;
@@ -718,6 +719,8 @@ export class Renderer {
         antialias: true,
       },
     });
+    // Each cost a draw in the picture and in every shadow map: 20 a frame on Spring Offensive.
+    this.flagpoleBatch = this.app.batcher!.addGroup("flagpoles", true, 1000).id;
     this.boardBatch = this.app.batcher!.addGroup("trench duckboards", false, 200).id;
     this.mapBatch = this.app.batcher!.addGroup("static map", false, 200).id;
     this.coverBatch = this.app.batcher!.addGroup("destructible cover", false, 200).id;
