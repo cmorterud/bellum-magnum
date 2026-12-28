@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { glArgs } from "./browser-gl.mjs";
 import { launchBrowser } from "./browser-launch.mjs";
+import { busyThreads } from "./busy-threads.mjs";
 import { closeBrowser, FrozenPage, watchForFreeze } from "./frozen-page.mjs";
 import { everyBattle, nameOf, pick } from "./play-list.mjs";
 import { apart, togetherSummary } from "./play-through-report.mjs";
@@ -28,11 +29,13 @@ const mostPlayers = Number(process.env.PLAY_PLAYERS ?? 4);
 const swapLimitMB = 1500;
 // Four pages of these drew no frame a second in the 7 GB of GitHub's Mac, and Verdun lost a player's
 // connection for it (2026-12-28), so two play them there. Four at once on them is tools/coop-sim.mjs's to test.
-const largest = ["gallipoli", "spring-offensive", "trenches", "verdun", "village"];
+// Night Raid holds as much as Ypres; with four, one page stood still for two minutes (2026-12-28, twice).
+const largest = ["gallipoli", "night-raid", "spring-offensive", "trenches", "verdun", "village"];
 const playersFor = (battle) => (totalmem() < 12e9 && largest.includes(battle.map) ? Math.min(2, mostPlayers) : mostPlayers);
 const patience = Number(process.env.PLAY_PATIENCE ?? 2);
 const battles = pick(await everyBattle(), process.env.PLAY_BATTLES);
 const loadLimitMs = 240_000;
+const slowLoadMs = 50_000;
 const stuckMs = 30_000;
 const site = "http://127.0.0.1:4173";
 const store = await mkdtemp(join(tmpdir(), "play-together-"));
@@ -174,6 +177,7 @@ async function play(battle, index, playerCount) {
     });
     if (battle.mode !== "default") search.set("mode", battle.mode);
     for (let i = 0; i < playerCount; i++) {
+      const asked = Date.now();
       // Its own context: each player has his own saved name and seat.
       const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
       pages.push(page);
@@ -190,11 +194,17 @@ async function play(battle, index, playerCount) {
       page.on("websocket", (socket) => {
         if (new URL(socket.url()).pathname.startsWith("/coop/")) page.sockets++;
       });
+      // Slow to get in: what its threads are at, once.
+      const slow = setTimeout(async () => {
+        for (const line of await busyThreads(browser, page).catch((error) => [error.message])) console.log(`     ${who} is slow: ${line}`);
+      }, slowLoadMs);
       await page.goto(`${site}/?${search}`, { timeout: loadLimitMs });
       // The first one in raises the room and leads.
       await page.waitForFunction((seat) => document.querySelector(`#coop-roster tr[data-seat="${seat}"]`)?.textContent.includes("you"), i, {
         timeout: loadLimitMs,
       });
+      clearTimeout(slow);
+      if (Date.now() - asked > slowLoadMs) console.log(`     ${label}: ${who} got in after ${Math.round((Date.now() - asked) / 1000)} s`);
     }
     const socketsAtMuster = pages.map((page) => page.sockets);
     let last = 0;
