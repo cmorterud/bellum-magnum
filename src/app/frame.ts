@@ -520,6 +520,7 @@ const coopCatchUpTicks = 6;
 // would stand still for good. The next frame is asked for first; the error is
 // still reported.
 let frameErrors = 0;
+const spent = { work: 0, draw: 0 };
 // Holds frames to an even pace on fast displays.
 const pacer = new FramePacer();
 // A page left for good has given its memory back (src/engine/render/leave-memory.ts), and may still be asked for a frame.
@@ -543,9 +544,12 @@ export function frame(now: number) {
     fieldReports.error(error, "frame");
     setLast(Math.max(last, now));
   }
+  const ran = performance.now();
   renderer?.drawFrame(now);
   const battle = started && !paused,
     work = performance.now() - begun;
+  spent.work = ran - begun;
+  spent.draw = work - spent.work;
   battlePerformance.time("page", work);
   // From the screen's refresh to this frame's turn: the page was at something else.
   battlePerformance.time("beforePage", Math.max(0, begun - now));
@@ -557,7 +561,8 @@ function runFrame(now: number) {
   pads.poll(now);
   if (renderer) fieldReports.pageReady(now);
   const inBattle = started && !paused && !document.hidden && game.phase !== "ended";
-  fieldReports.frame(rawFrameMs, inBattle);
+  // The time since the last frame began went on that one.
+  fieldReports.frame(rawFrameMs, inBattle, spent);
   playingBeacon.frame(inBattle, now);
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
   renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs, pacer.slowed);

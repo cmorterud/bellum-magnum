@@ -78,13 +78,19 @@ describe("field reports", () => {
     r.frame(120, true);
     r.frame(600, true);
     r.frame(2000, false); // paused: not counted
-    r.frame(1300, true);
+    r.frame(1300, true, { work: 900, draw: 250 });
     clock.t = 60_000;
     r.endBattle();
     expect(sent).toHaveLength(1);
     const report = sent[0] as Record<string, unknown>;
     expect(report).toMatchObject({ kind: "battle", hitches: [1, 0, 1, 1], worstMs: 1300, p50Ms: 17, pageReadyMs: 4200 });
+    // Half a minute of play before the worst frame, and whose doing it was.
+    expect(report).toMatchObject({ worstAt: 31, worstWorkMs: 900, worstDrawMs: 250 });
     expect(reportProblem(report)).toBeNull();
+    // A page opened before a deploy still sends the old report.
+    const { worstAt: _at, worstWorkMs: _work, worstDrawMs: _draw, ...older } = report;
+    expect(reportProblem(older)).toBeNull();
+    expect(reportProblem({ ...report, worstWorkMs: "900" })).toBe("Bad worstWorkMs");
     r.endBattle();
     expect(sent).toHaveLength(1);
   });

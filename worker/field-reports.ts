@@ -60,6 +60,9 @@ export function dataPoint(report: FieldReport, browser: string, os: string, coun
       report.p95Ms,
       report.p99Ms,
       report.pageReadyMs,
+      report.worstAt ?? 0,
+      report.worstWorkMs ?? 0,
+      report.worstDrawMs ?? 0,
     ],
   };
 }

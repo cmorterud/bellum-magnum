@@ -25,6 +25,9 @@ const battle: BattleReport = {
   p50Ms: 17,
   p95Ms: 21,
   p99Ms: 40,
+  worstAt: 42,
+  worstWorkMs: 200,
+  worstDrawMs: 60,
   pageReadyMs: 3100,
 };
 
@@ -56,7 +59,7 @@ describe("field report endpoint", () => {
     expect(response?.status).toBe(204);
     expect(points).toHaveLength(1);
     expect(points[0].blobs?.slice(0, 9)).toEqual(["battle", "abc1234", "site", "ypres", "offensive", "high", "Apple M3", "chrome", "mac"]);
-    expect(points[0].doubles).toEqual([1, 16, 2, 8, 0, 300, 18_000, 3, 1, 0, 0, 310, 17, 21, 40, 3100]);
+    expect(points[0].doubles).toEqual([1, 16, 2, 8, 0, 300, 18_000, 3, 1, 0, 0, 310, 17, 21, 40, 3100, 42, 200, 60]);
   });
 
   it("refuses other origins, bad bodies and floods", async () => {

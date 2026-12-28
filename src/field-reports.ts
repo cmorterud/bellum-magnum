@@ -54,6 +54,10 @@ export interface BattleReport {
   /** Hitches per band in hitchBands (each frame counts in its highest band only). */
   hitches: number[];
   worstMs: number;
+  /** The worst frame: seconds of play before it, and how much of it (ms) was the game's own work and how much its drawing. The rest was the browser's. */
+  worstAt?: number;
+  worstWorkMs?: number;
+  worstDrawMs?: number;
   p50Ms: number;
   p95Ms: number;
   p99Ms: number;
@@ -99,6 +103,9 @@ export function reportProblem(r: unknown): string | null {
     if (!Array.isArray(x.hitches) || x.hitches.length !== hitchBands.length || !x.hitches.every((h) => num(h, 0, 1e7)))
       return "Bad hitches";
     for (const key of ["worstMs", "p50Ms", "p95Ms", "p99Ms", "pageReadyMs"] as const) if (!num(x[key], 0, 3_600_000)) return `Bad ${key}`;
+    // A page opened before these were sent leaves them out.
+    for (const key of ["worstAt", "worstWorkMs", "worstDrawMs"] as const)
+      if (x[key] !== undefined && !num(x[key], 0, 3_600_000)) return `Bad ${key}`;
     return null;
   }
   return "Unknown kind";
@@ -131,20 +138,31 @@ export function scrubStack(stack: string | undefined): string {
     .slice(0, 1200);
 }
 
+/** What the page itself spent on a frame, ms. */
+export interface FrameSpent {
+  work: number;
+  draw: number;
+}
+
 /** Frame times while playing: hitch bands and percentiles from 1 ms bins. */
 export class HitchMeter {
   frames = 0;
   playedMs = 0;
   worstMs = 0;
+  /** Of the worst frame: ms played before it, and what the page spent on it. */
+  worst = { at: 0, work: 0, draw: 0 };
   readonly hitches = hitchBands.map(() => 0);
   private bins = new Uint32Array(1001);
-  add(ms: number) {
+  add(ms: number, spent?: FrameSpent) {
     if (!Number.isFinite(ms) || ms <= 0) return;
     // A tab left in the background for minutes is not a hitch the player saw.
     if (ms > 30_000) return;
     this.frames++;
+    if (ms > this.worstMs) {
+      this.worstMs = ms;
+      this.worst = { at: this.playedMs, work: spent?.work ?? 0, draw: spent?.draw ?? 0 };
+    }
     this.playedMs += ms;
-    this.worstMs = Math.max(this.worstMs, ms);
     this.bins[Math.min(1000, Math.floor(ms))]++;
     for (let i = hitchBands.length - 1; i >= 0; i--)
       if (ms > hitchBands[i]) {
@@ -288,9 +306,9 @@ export class FieldReporter {
     if (!this.pageReadyMs && Number.isFinite(ms) && ms > 0) this.pageReadyMs = Math.min(3_600_000, Math.round(ms));
   }
 
-  /** One drawn frame; only frames of play (not paused, tab visible) count. */
-  frame(ms: number, playing: boolean) {
-    if (playing) this.meter?.add(ms);
+  /** One drawn frame, and what the page spent on it; only frames of play (not paused, tab visible) count. */
+  frame(ms: number, playing: boolean, spent?: FrameSpent) {
+    if (playing) this.meter?.add(ms, spent);
   }
 
   /** The battle ends (final whistle, back to the landing, page closed): its summary goes out. */
@@ -309,6 +327,9 @@ export class FieldReporter {
       frames: meter.frames,
       hitches: [...meter.hitches],
       worstMs: Math.round(meter.worstMs),
+      worstAt: Math.round(meter.worst.at / 1000),
+      worstWorkMs: Math.round(meter.worst.work),
+      worstDrawMs: Math.round(meter.worst.draw),
       p50Ms: meter.percentile(0.5),
       p95Ms: meter.percentile(0.95),
       p99Ms: meter.percentile(0.99),
