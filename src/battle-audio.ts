@@ -331,9 +331,13 @@ export class BattleAudio {
     void this.men.load();
     void this.context.resume();
   }
+  /** The browser is keeping the battle silent until a click or a key. */
+  get heldBack() {
+    return this.running && this.context.state !== "running";
+  }
   /** Sound the browser held back until the player did something (a controller's first press, in some browsers). */
   wake() {
-    if (this.running && this.context.state === "suspended") void this.context.resume();
+    if (this.heldBack) void this.context.resume();
   }
   pause() {
     this.running = false;

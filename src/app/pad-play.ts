@@ -3,12 +3,12 @@
 // rule the page has for those holds for the controller too; the sticks walk
 // and look. The tactical map, the glasses, building and the wait to come back
 // give a few buttons other work while they last.
-import { eased, pad, type PadFrame } from "../engine/gamepad";
+import { eased, holdMs, pad, type PadFrame } from "../engine/gamepad";
 import { eyeHeightOf } from "../crouch";
 import { glassesRules } from "../field-glasses";
 import { inputNames } from "../input-names";
 import type { ControlAction, ControlSettings } from "../controls";
-import { padButtonNames, padFamily, padLabel, type PadAction, type PadClaim, PadPresses } from "../pad-controls";
+import { padLabel, shownPadNames, type PadAction, type PadClaim, PadPresses } from "../pad-controls";
 import { pads, type PadPlayer } from "../pads";
 import type { Game } from "../simulation";
 import type { Event as BattleEvent } from "../sim-types";
@@ -29,6 +29,8 @@ export const padPlayRules = {
   /** Metres an explosion is felt in the hands. */
   blast: 26,
   voteMs: 600,
+  /** Seconds of a silent battle before the player is told why, and until when. */
+  silence: { after: 2, until: 20 },
 } as const;
 
 export interface PadHost {
@@ -54,6 +56,11 @@ export interface PadHost {
   readonly next: boolean;
   /** The weapon, or in an aeroplane the seat, that he isn't in now. */
   readonly other: "primary" | "sidearm";
+  /** Asking for the rifle already in his hands does something: the plane's gun, or the club. */
+  readonly again: boolean;
+  /** The browser is still keeping the battle silent; and saying so. */
+  readonly silent: boolean;
+  sayPressKey(): void;
   turn(yaw: number, pitch: number): void;
   pause(): void;
   /** A button went down: the browser may let sound start now. */
@@ -69,6 +76,8 @@ export class PadPlay implements PadPlayer {
   private slow = { until: 0, on: false };
   private shotFelt = 0;
   private hp = 100;
+  /** Seconds this battle has been played on the controller without its sound. */
+  private silence = 0;
 
   constructor(private readonly host: PadHost) {
     pads.player = this;
@@ -80,7 +89,7 @@ export class PadPlay implements PadPlayer {
     if (!pads.active) inputNames.pad = undefined;
     else {
       const { bindings, pad: own } = this.host.settings;
-      const names = padButtonNames(padFamily(pads.id)),
+      const names = shownPadNames(own, pads.id),
         stick = own.swapSticks ? "RS" : "LS",
         label = (action: PadAction) => padLabel(own.buttons, action, names);
       const keys = new Map<string, string>([
@@ -92,7 +101,15 @@ export class PadPlay implements PadPlayer {
       for (const action of Object.keys(bindings) as ControlAction[])
         if (action === "primary" || action === "sidearm") keys.set(bindings[action], label("swap"));
         else if (!keys.has(bindings[action])) keys.set(bindings[action], label(action as PadAction));
-      inputNames.pad = { keys, fire: label("fire"), aim: label("aim"), pause: label("pause"), call: names[pad.y], ownGun: names[pad.x] };
+      inputNames.pad = {
+        keys,
+        fire: label("fire"),
+        aim: label("aim"),
+        pause: label("pause"),
+        call: names[pad.y],
+        ownGun: names[pad.x],
+        again: `HOLD ${label("swap").replace("HOLD ", "")}`,
+      };
     }
     this.host.handsChanged();
   }
@@ -108,6 +125,7 @@ export class PadPlay implements PadPlayer {
   }
   begin(frame: PadFrame) {
     this.presses.settle(frame.buttons);
+    this.silence = 0;
     this.hp = this.host.game.localPlayer.hp;
   }
   rest() {
@@ -122,6 +140,11 @@ export class PadPlay implements PadPlayer {
     this.presses.step(frame.buttons, now, own.buttons, (button) => this.claim(button));
     // A press may have paused the battle.
     if (!this.host.playing) return;
+    // Some browsers don't take a controller's button as leave to make a sound. Said for a while, not all battle.
+    if (this.host.silent) {
+      this.silence += dt;
+      if (this.silence > padPlayRules.silence.after && this.silence < padPlayRules.silence.until) this.host.sayPressKey();
+    }
     const walk = own.swapSticks ? frame.right : frame.left,
       look = own.swapSticks ? frame.left : frame.right;
     if (map.open) {
@@ -197,6 +220,8 @@ export class PadPlay implements PadPlayer {
       if (button === pad.b) return () => this.click(2);
       if (button === pad.x) return () => this.tap(`Digit${h.works + 1}`);
     }
+    if (h.again && h.settings.pad.buttons[button].press === "swap")
+      return { after: holdMs, run: () => this.tap(h.settings.bindings.primary), tap: () => this.tap(h.settings.bindings[h.other]) };
     if (h.next && button === pad.down) return () => this.tap("Enter");
     if ((button === pad.left || button === pad.right) && h.deployStep(button === pad.right ? 1 : -1)) return () => {};
     return undefined;

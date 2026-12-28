@@ -136,7 +136,8 @@ export class PadFocus {
   }
   private move(way: Direction) {
     const at = this.current();
-    const stops = padStops(this.root()).filter((el) => el !== at);
+    const all = padStops(this.root()),
+      stops = all.filter((el) => el !== at);
     if (!at) {
       const inView = stops.filter((el) => {
         const b = boxOf(el);
@@ -147,7 +148,10 @@ export class PadFocus {
       return;
     }
     if ((way === "left" || way === "right") && adjust(at, way === "right" ? 1 : -1)) return;
-    const to = stops[nearestBox(boxOf(at), stops.map(boxOf), way)];
+    // A slider keeps left and right for itself, so with nothing above or below it
+    // (the bar that holds Play) those go to the control before or after it.
+    const beside = way === "down" ? 1 : way === "up" ? -1 : 0,
+      to = stops[nearestBox(boxOf(at), stops.map(boxOf), way)] ?? (beside ? all[all.indexOf(at) + beside] : undefined);
     if (to) this.focus(to);
   }
   private press() {

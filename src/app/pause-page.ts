@@ -8,6 +8,7 @@ import { addMatchOptions, bindMusic, bindSettings, graphicsHTML, musicHTML, type
 import { matchFigures } from "./hud";
 import { waveName } from "../hold-hud";
 import { holdLeft } from "../hold-line";
+import { inputNames } from "../input-names";
 import { battlefieldInfo } from "../battlefield-info";
 import { connectionText, linkQuality } from "../coop/hud";
 import { reportControlsHTML, seatName } from "../coop/fair-play";
@@ -26,6 +27,7 @@ import { publicAsset } from "../public-assets";
 import { outOfReinforcements } from "../reinforcement-hud";
 import { reinforcementsLeft } from "../reinforcements";
 import { personalPoints } from "../scoreboard";
+import { pads } from "../pads";
 import type { Soldier, Team } from "../sim-types";
 import type { Game } from "../simulation";
 import { hue, ownThenEnemy, viewerOf } from "../team-colors";
@@ -400,7 +402,7 @@ export function pausePage(host: PauseHost) {
   menu.innerHTML = `<section class="panel pause-page ${kind}" role="dialog" aria-modal="true" aria-labelledby="pause-title" style="--hero:url('${publicAsset(`covers/${map.id}.webp`)}')">
     <div class="pause-rail">
       <div class="pause-title"><span class="eyebrow">${eyebrow}</span><h1 id="pause-title" tabindex="-1">${online ? "Menu" : "Paused"}</h1><p>${note}</p></div>
-      <button id="primary"><b>Resume</b> <kbd>Esc</kbd></button>
+      <button id="primary"><b>Resume</b> <kbd>${inputNames.pad?.pause ?? "Esc"}</kbd></button>
       ${training ? "" : musicHTML}
       <div class="pause-tabs" role="tablist" aria-label="Pause page" aria-orientation="vertical">${tabs
         .map(
@@ -469,7 +471,8 @@ export function pausePage(host: PauseHost) {
     current.timer = setInterval(refreshPause, refreshMs);
   }
   refreshPause();
-  page.querySelector<HTMLElement>("#pause-title")!.focus({ preventScroll: true });
+  // On a controller one press of its first button goes straight back.
+  page.querySelector<HTMLElement>(pads.active ? "#primary" : "#pause-title")!.focus({ preventScroll: true });
 }
 
 const written = new WeakMap<Element, string>();

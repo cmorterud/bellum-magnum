@@ -22,26 +22,34 @@ Artillery destruction reuses unchanged terrain cells and existing mesh buffers. 
 
 **Controllers** work on every page: press any button and the prompts change to that controller's own names (Xbox, PlayStation or Nintendo); touch the mouse or keyboard and they change back. In menus the D-pad or left stick moves, A chooses, B goes back, LB and RB turn tabs and the right stick scrolls. In battle:
 
-| Button (Xbox names) | Press | Hold |
-| --- | --- | --- |
-| Left stick / right stick | Walk / look | |
-| LT / RT | Aim / fire | |
-| A | Hop, mantle, kick | |
-| B | Crouch | Prone |
-| X | Reload | Interact |
-| Y | Change weapon | Set up kit |
-| LB | Grenade | Smoke |
-| RB | Point out to your squad (online) | Order section |
-| Left stick click | Sprint; in the scope, hold for breath | |
-| Right stick click | Bayonet | |
-| View | Map | Scoreboard |
-| Menu | Pause | |
-| D-pad up | Call artillery (glasses) | Change view |
-| D-pad down | Whistle | |
-| D-pad left | Gas mask | Co-op salute |
-| D-pad right | Spend valour | Co-op regroup |
+| Xbox | PlayStation | Press | Hold |
+| --- | --- | --- | --- |
+| Left stick / right stick | the same | Walk / look | |
+| LT / RT | L2 / R2 | Aim / fire | |
+| A | ✕ | Hop, mantle, kick | |
+| B | ○ | Crouch | Prone |
+| X | □ | Reload | Interact |
+| Y | △ | Change weapon | Set up kit |
+| LB | L1 | Grenade | Smoke |
+| RB | R1 | Point out to your squad (online) | Order section |
+| Left stick click | L3 | Sprint; in the scope, hold for breath | |
+| Right stick click | R3 | Bayonet | |
+| View | Create, or press the touchpad | Map | Scoreboard |
+| Menu | Options | Pause | |
+| D-pad up | the same | Call artillery (glasses) | Change view |
+| D-pad down | the same | Whistle | |
+| D-pad left | the same | Gas mask | Co-op salute |
+| D-pad right | the same | Spend valour | Co-op regroup |
 
 On the tactical map a stick moves the cursor, A or RT calls the guns, RB points the place out to your squad, Y changes the shell and B closes it. Y changes the shell in the field glasses too. While you wait to come back, D-pad left and right choose where. **Controls** moves any action to any button (press or hold it when asked) and sets the look speed, dead zone, inverted look, swapped sticks and vibration. With a controller the aim slows near an enemy in plain sight within 70 m; it never turns the aim itself, and never slows for a man behind cover or smoke. Controls can turn that off.
+
+**A PlayStation 5 (DualSense) controller** plays by cable or Bluetooth, on Windows and macOS, and so does a PS4 one. Press any button once the page is open. To pair it, hold Create and the PS button until the light flashes, then pick it in the computer's Bluetooth settings.
+
+- Firefox before 153 doesn't know the DualSense and mixes up its buttons; the game puts them in order itself (`padLayout`, `src/engine/gamepad.ts`).
+- On a Mac, holding Create can save a clip of the screen. Press the touchpad instead: it opens the map, and held it shows the scores, in the browsers that pass it on.
+- If Steam is open it may take the controller over: it can look like an Xbox one, or move the mouse. Close Steam, or choose the names under **Controls > Button names**.
+- Some browsers keep the sound off until a click or a key. The game says so; one is enough.
+- Alone in Eye in the Sky, hold Y (△) on foot to go back to the plane's gun. In Lights Out the same hold takes up the club again.
 
 **Mark flags by shape as well as colour** (Controls) makes enemy flags square with a dark bar and contested flags dashed, on the map, in the world and along the top.
 
