@@ -29,6 +29,16 @@ const stand = (g: Game, at: { x: number; z: number }) =>
   Object.assign(g.players[0], { x: at.x, z: at.z, y: groundHeight(at.x, at.z, g.map), protectedUntil: 0 });
 
 describe("observation posts", () => {
+  it("keeps a post clear of everything tall, wherever its edges fall", () => {
+    const [spawn, enemy] = [open.spawn.blue, open.spawn.red];
+    const free = observationPosts({ ...open }, "blue", spawn, enemy);
+    // A wall over each spot, longer than any one square it could be filed under.
+    const walls = free.map((o, i) => ({ id: `w${i}`, x: o.x + 9, z: o.z, w: 20, d: 1, h: 2, kind: "masonry" as const }));
+    const moved = observationPosts({ ...open, boxes: walls }, "blue", spawn, enemy);
+    expect(moved).toHaveLength(opRules.perSide);
+    for (const o of moved)
+      for (const b of walls) expect(Math.abs(o.x - b.x) < b.w / 2 + 1 && Math.abs(o.z - b.z) < b.d / 2 + 1).toBe(false);
+  });
   it("finds two posts a side on its own half, behind its front line, from the map alone", () => {
     for (const map of [trenchMap, verdunMap, gallipoliMap])
       for (const team of ["blue", "red"] as const) {

@@ -14,6 +14,7 @@ import { artilleryRules, nextAmbientShell, shellDrop, shellStart } from "./artil
 import { navalRules } from "./naval-gunfire";
 import { backdropHeight } from "./backdrop";
 import { fieldScenery } from "./field-scenery";
+import { runtimeSource } from "./destruction";
 import { verdunDeadZoneTrees } from "./verdun-backdrop";
 import { gasShellOffsets, gasShellTarget, gasStrikeRules } from "./gas";
 import { upcomingBarrageShells } from "./zero-hour";
@@ -88,8 +89,10 @@ function obstacles(map: MapDefinition): { x: number; z: number; r: number }[] {
 const guns = new WeakMap<MapDefinition, BatteryGun[]>();
 // The guns of both sides for a map: Blue's past the west edge, Red's past the
 // east, centred on the spawn's line along the front, each stepped along the
-// line clear of the far scenery.
-export function batteryGuns(map: MapDefinition): BatteryGun[] {
+// line clear of the far scenery. They stand off the field, so every match on a
+// map has the same ones.
+export function batteryGuns(match: MapDefinition): BatteryGun[] {
+  const map = runtimeSource(match) ?? match;
   let list = guns.get(map);
   if (list) return list;
   list = [];

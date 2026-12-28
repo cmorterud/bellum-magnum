@@ -10,7 +10,16 @@ import type { Work } from "./engine/sliced-work";
 import type { RenderScene } from "./render/scene";
 import * as pc from "playcanvas";
 import { drawTogether } from "./engine/render/drawn-together";
-import { BatteryPlan, batteryGuns, batteryRules, isShotShell, shotPosition, shotVelocity, type BatteryShot } from "./artillery-battery";
+import {
+  type BatteryGun,
+  BatteryPlan,
+  batteryGuns,
+  batteryRules,
+  isShotShell,
+  shotPosition,
+  shotVelocity,
+  type BatteryShot,
+} from "./artillery-battery";
 import { shellStreak } from "./shell-streak";
 import { wakeId } from "./round-wakes";
 import { factionFor } from "./loadouts";
@@ -229,7 +238,8 @@ export class BatteryView {
   private plan = new BatteryPlan();
   private guns: GunView[] = [];
   private fired = new Set<string>();
-  private map?: MapDefinition;
+  // The guns drawn: the same for every match on a map, so a new match keeps them.
+  private layout?: BatteryGun[];
   private root?: pc.Entity;
   private meshes: pc.Mesh[] = [];
   private material?: pc.StandardMaterial;
@@ -244,7 +254,7 @@ export class BatteryView {
 
   private build(map: MapDefinition) {
     this.destroy();
-    this.map = map;
+    this.layout = batteryGuns(map);
     this.root = new pc.Entity("field batteries");
     this.app.root.addChild(this.root);
     const material = (this.material = new pc.StandardMaterial());
@@ -292,8 +302,7 @@ export class BatteryView {
 
   /** What the first frame would make, a piece at a time. */
   *ready(g: RenderScene): Work {
-    if (!g.artillery.enabled || g.map.sky || this.map === g.map) return;
-    batteryGuns(g.map);
+    if (!g.artillery.enabled || g.map.sky || this.layout === batteryGuns(g.map)) return;
     yield "field guns";
     this.build(g.map);
     yield "field guns";
@@ -313,7 +322,7 @@ export class BatteryView {
       if (this.root) this.root.enabled = false;
       return;
     }
-    if (this.map !== g.map) this.build(g.map);
+    if (this.layout !== batteryGuns(g.map)) this.build(g.map);
     this.root!.enabled = true;
     const shots = g.drawRules.batteryShots(this.plan),
       tick = g.tick - 1 + alpha;
@@ -381,7 +390,7 @@ export class BatteryView {
   // Whether the battery draws this simulation shell itself (a warship's flat
   // shot flies on to the burst), so the shell's own steep drop is not drawn.
   owns(g: RenderScene, shell: Parameters<typeof isShotShell>[1]) {
-    if (!g.artillery.enabled || g.map.sky || this.map !== g.map) return false;
+    if (!g.artillery.enabled || g.map.sky || this.layout !== batteryGuns(g.map)) return false;
     return this.plan.shots.some((shot) => shot.toBurst && isShotShell(shot, shell, g.tick));
   }
 
@@ -415,6 +424,6 @@ export class BatteryView {
     this.material = undefined;
     this.guns = [];
     this.fired.clear();
-    this.map = undefined;
+    this.layout = undefined;
   }
 }
