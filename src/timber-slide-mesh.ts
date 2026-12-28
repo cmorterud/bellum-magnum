@@ -1,6 +1,6 @@
 import type { V3 } from "./engine/vec";
 import type { TimberSlide } from "./timber-slides";
-import { Builder, type CampMesh } from "./training-camp";
+import { Builder, type CampMesh } from "./painted-builder";
 
 // The timber slides (src/timber-slides.ts) and their sledges, as painted
 // meshes: two rails of barked logs over sleepers, trestles where the track

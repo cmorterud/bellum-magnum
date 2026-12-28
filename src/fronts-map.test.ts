@@ -110,7 +110,7 @@ describe("map of the fronts", () => {
 
 /** The modes worked out from the map itself, which lays it out. */
 function modeNamesOf(map: MapDefinition) {
-  if (mapTraits(map).practice) return ["Basic training", "Timed course", "Free practice"];
+  if (mapTraits(map).practice) return ["Basic training", "Shoot house", "Free practice"];
   return battleModes(map).map(({ id, map: m }) => {
     if (id === "mission") return missionBriefs[m.mission!.id].name;
     if (id === "ctf" || m.scoring === "ctf") return "Capture the flag";

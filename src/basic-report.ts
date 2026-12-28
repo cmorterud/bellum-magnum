@@ -65,7 +65,7 @@ export function basicReportHTML(r: BasicReport, battlefields: string): string {
     </div>
     <div class="training-actions">
       <button id="basic-report-again" class="secondary">Do it again</button>
-      <button id="basic-report-trial" class="secondary">Run the timed course</button>
+      <button id="basic-report-trial" class="secondary">Run the shoot house</button>
       <button id="basic-report-practice" class="secondary">Free practice</button>
     </div>
     <details class="training-settings"><summary>Pick another map</summary>${battlefields}</details>

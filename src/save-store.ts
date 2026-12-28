@@ -49,7 +49,10 @@ export const saveKeys = {
   // The ride in to the airship has been seen to its end, and may be skipped.
   flownIn: "bellum-magnum.flown-in",
   trainingDone: "sector-control-training-done",
+  // Times over the ten stations, from before the shoot house took over the
+  // clock. Listed so a "forget me" still clears old browsers.
   trainingTimes: "sector-control-training-times",
+  shootHouseTimes: "bellum-magnum.shoot-house-times",
   // Bookkeeping.
   leaderboardPlayer: "sector-control-player",
   carried: "sector-control-carried",

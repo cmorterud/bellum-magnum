@@ -1,6 +1,6 @@
-// The Training Grounds time trial: the guided course run from the first
-// station to flag C. Times are simulation ticks, so pauses, menus and loading
-// between stations never count against the trainee.
+// Times over the Training Grounds' shoot house (src/shoot-house.ts): medals,
+// this browser's best runs and how a time is written. Times are simulation
+// ticks, so a pause never counts against the man running.
 import { ticksPerSecond } from "./weapon-heat";
 import { saveKeys } from "./save-store";
 
@@ -11,14 +11,13 @@ export interface Medal {
   ticks: number;
 }
 
-const minutes = (m: number) => Math.round(m * 60 * ticksPerSecond);
-// Provisional cut-offs. A clean run that walks every road leg at a sprint and
-// wastes no shells or throws is about eight and a half minutes; gold asks for
-// close to that, bronze for any steady first finish.
+const seconds = (s: number) => Math.round(s * ticksPerSecond);
+// The tests' scripted runner, who never misses and never hesitates, takes 30
+// seconds. Gold asks for a run learned by heart, bronze for a steady first one.
 export const trialMedals: readonly Medal[] = [
-  { id: "gold", label: "Gold", ticks: minutes(10) },
-  { id: "silver", label: "Silver", ticks: minutes(14) },
-  { id: "bronze", label: "Bronze", ticks: minutes(20) },
+  { id: "gold", label: "Gold", ticks: seconds(45) },
+  { id: "silver", label: "Silver", ticks: seconds(60) },
+  { id: "bronze", label: "Bronze", ticks: seconds(90) },
 ];
 /** The developers' own best run, shown on the board. Unset until one is recorded. */
 export const trainingDevTime: number | undefined = undefined;
@@ -39,7 +38,7 @@ export interface TrialRecord {
   at: string;
   splits?: number[];
 }
-const storageKey = saveKeys.trainingTimes;
+const storageKey = saveKeys.shootHouseTimes;
 const kept = 5;
 type Store = Pick<Storage, "getItem" | "setItem">;
 

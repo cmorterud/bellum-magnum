@@ -2,7 +2,6 @@
 // of text. Everyone lands on the briefing; until this browser finishes the
 // guided course, the briefing calls out the Training Grounds link.
 import type { ControlHint } from "./control-hints";
-import { trialTimes } from "./training-trial";
 import { saveKeys } from "./save-store";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -10,7 +9,7 @@ const doneKey = saveKeys.trainingDone;
 
 export function trainingDone(storage?: Store) {
   try {
-    return storage?.getItem(doneKey) === "1" || trialTimes(storage).length > 0;
+    return storage?.getItem(doneKey) === "1" || storage?.getItem(saveKeys.trainingTimes) != null;
   } catch {
     return false;
   }

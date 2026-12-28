@@ -5,6 +5,7 @@
 //
 // It reads and writes the page's state through a ReviewHost that src/main.ts
 // builds from its own variables, so this file holds no state of its own.
+import { shootHouseReview } from "./shoot-house-review";
 import { lightMoment } from "../moments";
 import { printSettings } from "../print-inks";
 import { printStrength } from "../print-strength";
@@ -680,12 +681,11 @@ export function installReviewHooks(host: ReviewHost) {
           return { step: basic.beat.id, x: p.x, z: p.z, yaw: host.yaw };
         },
         trainingRoute: () => ({ point: host.training && trainingCue(host.training, host.game)?.at, yaw: host.yaw }),
-        // Open the course debrief as if a timed run had just finished in `ticks`.
-        trainingDebrief: (result?: { ticks: number; splits: number[] }) => {
+        trainingDebrief: () => {
           if (!host.training) throw Error("Not a training operation");
-          host.training.trialResult = result;
           host.showTrainingDebrief(host.training);
         },
+        shootHouse: shootHouseReview(host),
         // Hold the Line: the player stood before his flag, something built ahead of him, a wave called.
         hold: {
           stand(ahead = 4, side = 0) {

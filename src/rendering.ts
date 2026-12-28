@@ -88,7 +88,7 @@ import type { DebrisView } from "./debris-view";
 import { boxMaterial, groundMaterial, impactDebris } from "./impact-surface";
 import { KitCollapseView } from "./kit-collapse-view";
 import { RainView } from "./rain-view";
-import type { campChimneys } from "./training-camp";
+import type { campChimneys } from "./camp-life";
 import type { FortDustView } from "./fort-dust-view";
 import type { HeatSeaView } from "./heat-sea-view";
 import type { TrackSegment } from "./ypres-dressing";
@@ -1386,7 +1386,9 @@ export class Renderer {
     return faceCamera(this, entity, roll);
   }
   strawDummies = new Map<number, { root: pc.Entity; sack: pc.Entity }>();
-  figureTargets = new Map<number, { root: pc.Entity; board: pc.Entity }>();
+  figureTargets = new Map<number, { root: pc.Entity; board: pc.Entity; friend: boolean }>();
+  /** Makes a pop-up figure on its hinge; the camp's kit brings it (src/render/training-kit.ts). */
+  practiceFigure?: (friend: boolean, root: pc.Entity, board: pc.Entity) => void;
   drawStrawDummy(p: Soldier, tick: number) {
     return drawStrawDummy(this, p, tick);
   }

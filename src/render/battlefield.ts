@@ -46,6 +46,7 @@ import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
 import { cavalryKit, fleetKit, flightKit, gunshipKit, fortKit, rideKit, raidKit } from "./map-models";
 import { yardKit } from "./yard-kits";
+import { architectureMaterial } from "./destruction";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
 import { SoldierStandIns } from "../soldier-standins";
@@ -173,6 +174,7 @@ export function* buildMapSteps(self: Renderer): Work {
       for (let i = -b.d / 2 + 0.4; i < b.d / 2; i += 0.7) self.cube("rib", b.x, base + b.h / 2, b.z + i, b.w + 0.08, b.h, 0.07, "#465f61");
   }
   for (const object of Object.values(map.destruction!.objects)) {
+    if (yard?.drawsBox?.(object.original)) continue;
     if (baker) yield* awaitPiece(self, baker, object);
     self.buildDestructible(object);
     yield "destructibles";
@@ -223,7 +225,7 @@ export function* buildMapSteps(self: Renderer): Work {
   }
   self.campSmoke = undefined;
   if (yard) {
-    const work = yard.build(self);
+    const work = yard.build(self, (surface) => architectureMaterial(self, surface));
     if (work) yield* work;
     yield "yard";
   }

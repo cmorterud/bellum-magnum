@@ -5,7 +5,7 @@
 // its own box, so what a player sees is what stops a round.
 import { houses, mosque, plainRise, walls, wellShape } from "./beersheba-map";
 import { beersheba } from "./cavalry/setting";
-import { Builder, type CampMesh } from "./training-camp";
+import { Builder, type CampMesh } from "./painted-builder";
 
 type P3 = [number, number, number];
 const base = 1.25;

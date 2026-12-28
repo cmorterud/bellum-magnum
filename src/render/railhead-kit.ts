@@ -5,7 +5,8 @@ import { railheadBackdrop, railheadSmokeColumns } from "../railhead-backdrop";
 import { railheadTrains } from "../railhead-trains";
 import { ballastBeds, ballastPixels, railheadDrawsBox, railheadYard } from "../railhead-yard";
 import type { Renderer } from "../rendering";
-import { campSmokeRules, type CampMesh } from "../training-camp";
+import type { CampMesh } from "../painted-builder";
+import { campSmokeRules } from "../camp-life";
 import type { YardKit } from "./yard-kits";
 
 // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,

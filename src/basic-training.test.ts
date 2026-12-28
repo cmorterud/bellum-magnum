@@ -7,7 +7,8 @@ import { BasicTraining } from "./basic-training";
 import { idle, type Command } from "./command";
 import type { Vec } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
-import { figureLean, figureParts } from "./figure-target";
+import { figureArt } from "./figure-art";
+import { figureLean } from "./figure-target";
 import { groundHeight } from "./map";
 import { crewTank } from "./tanks";
 import { TrainingSession } from "./training";
@@ -361,7 +362,7 @@ describe("basic training", () => {
 });
 
 describe("the camp's three ways to train", () => {
-  it("runs Basic training until a station, the timed course or free practice is chosen", () => {
+  it("runs Basic training until a station, the shoot house or free practice is chosen", () => {
     const session = new TrainingSession();
     expect(session.basic).toBeUndefined();
     session.startBasic();
@@ -390,6 +391,15 @@ describe("pop-up figures", () => {
     expect(Math.abs(figureLean(true, 60))).toBeLessThan(0.01);
     expect(figureLean(false, 0)).toBe(0);
     expect(figureLean(false, 60)).toBeGreaterThan(1.4);
-    expect(Math.max(...figureParts().map((p) => p.at[1] + (p.disc ? p.size[2] : p.size[1]) / 2))).toBeLessThan(1.85);
+    // An enemy and a stretcher bearer both stand as tall as the man whose place they take.
+    for (const friend of [false, true]) {
+      const top = Math.max(
+        ...figureArt(friend)
+          .board.meshes()
+          .flatMap((m) => m.positions.filter((_, i) => i % 3 === 1)),
+      );
+      expect(top).toBeGreaterThan(1.7);
+      expect(top).toBeLessThan(1.85);
+    }
   });
 });

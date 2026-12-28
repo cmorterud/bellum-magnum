@@ -24,7 +24,7 @@ const described: Record<string, readonly string[]> = {
   "<b>Your section:</b>": ["section"],
   "<b>Hold the Line:</b>": ["holdBest"],
   "<b>Co-op missions:</b>": ["missions", "flownIn"],
-  "<b>Training:</b>": ["trainingDone", "trainingTimes", "leaderboardPlayer"],
+  "<b>Training:</b>": ["trainingDone", "trainingTimes", "shootHouseTimes", "leaderboardPlayer"],
   "<b>Public battle removals:</b>": ["removedFrom"],
   "<b>Map editor drafts</b>": ["editorDraft"],
   "a co-op reconnect token": ["keptSeat"],

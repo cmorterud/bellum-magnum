@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { campFlagPixels, campLayout, segmentDistance, trainingCamp, trainingCampDressed, trainingCampFigures } from "./training-camp";
+import { campLayout, trainingCampDressed, trainingCampFigures } from "./camp-life";
+import { campFlagPixels, trainingCamp } from "./training-camp";
+import { finish } from "./engine/sliced-work";
+import { campBuildings } from "./camp-buildings";
+import { campField, campPlanting, campShade, kerbStones, segmentDistance } from "./camp-grounds";
+import { campStandIn } from "./camp-signs";
+import { campStores } from "./camp-stores";
+import { Joinery } from "./joinery";
 import { trainingMap, trainingStations, trainingRoutes } from "./training-map";
 import { rearFigures } from "./rear-figures";
 import { trenchMap } from "./trench-map";
@@ -13,18 +20,69 @@ describe("Training Grounds depot dressing (issue 134)", () => {
     expect(trainingCampDressed(trenchMap)).toBe(false);
     expect(trainingCampFigures(trenchMap)).toEqual([]);
   });
-  it("stays within a small triangle budget: two meshes and a few flags", () => {
-    expect(triangles(camp.solid)).toBeGreaterThan(5000);
-    expect(triangles(camp.solid) + triangles(camp.foliage)).toBeLessThan(60000);
-    expect(camp.foliage.sway!.length / 4).toBe(camp.foliage.positions.length / 3);
+  const buildings = new Joinery(),
+    stores = new Joinery();
+  finish(campBuildings(buildings, trainingMap));
+  finish(campStores(stores, trainingMap));
+  const carpentry = [...buildings.meshes(), ...stores.meshes()];
+  it("stays within a small triangle budget: a mesh to a surface and a few flags", () => {
+    expect(triangles(camp.solid)).toBeGreaterThan(1000);
+    expect(carpentry.reduce((n, m) => n + triangles(m), triangles(camp.solid))).toBeLessThan(110000);
+    expect(carpentry.length).toBeLessThan(20);
     expect(camp.flags.length).toBeLessThanOrEqual(8);
     expect(camp.flags.filter((f) => f.kind === "union")).toHaveLength(1);
   });
-  it("writes finite, unit-normal, outward geometry", () => {
-    for (const m of [camp.solid, camp.foliage]) {
-      expect(m.positions.every(Number.isFinite)).toBe(true);
-      for (let i = 0; i < m.normals.length; i += 3) expect(Math.hypot(m.normals[i], m.normals[i + 1], m.normals[i + 2])).toBeCloseTo(1, 4);
-      expect(Math.max(...m.indices)).toBeLessThan(m.positions.length / 3);
+  it("writes finite, unit-normal geometry", () => {
+    for (const m of [camp.solid, ...carpentry]) {
+      let bad = 0,
+        last = 0;
+      for (const v of m.positions) if (!Number.isFinite(v)) bad++;
+      for (let i = 0; i < m.normals.length; i += 3)
+        if (Math.abs(Math.hypot(m.normals[i], m.normals[i + 1], m.normals[i + 2]) - 1) > 1e-4) bad++;
+      for (const v of m.indices) last = Math.max(last, v);
+      expect(bad).toBe(0);
+      expect(last).toBeLessThan(m.positions.length / 3);
+    }
+  });
+  it("keeps what stands about clear of the lessons, their paths and one another's firing lines", () => {
+    const { guns, wire, pitch, pioneers, fingers } = campField,
+      things = [
+        ...guns.map((g) => ({ ...g, r: 3 })),
+        ...wire.map((w) => ({ ...w, r: w.w / 2 })),
+        { ...pitch, r: 0 },
+        { ...pioneers, r: 9 },
+        ...campShade.map(([x, z]) => ({ x, z, r: 1 })),
+      ];
+    for (const t of things) {
+      for (const s of trainingStations) expect(Math.hypot(t.x - s.x, t.z - s.z) - t.r).toBeGreaterThan(6);
+      for (const leg of trainingRoutes)
+        for (let i = 1; i < leg.length; i++) expect(segmentDistance(t, leg[i - 1], leg[i]) - t.r).toBeGreaterThan(3);
+      for (const b of trainingMap.boxes)
+        expect(Math.hypot(Math.max(0, Math.abs(t.x - b.x) - b.w / 2), Math.max(0, Math.abs(t.z - b.z) - b.d / 2))).toBeGreaterThan(1);
+    }
+    for (const x of [pitch.x - pitch.w / 2, pitch.x + pitch.w / 2])
+      for (const z of [pitch.z - pitch.d / 2, pitch.z + pitch.d / 2])
+        for (const leg of trainingRoutes)
+          for (let i = 1; i < leg.length; i++) expect(segmentDistance({ x, z }, leg[i - 1], leg[i])).toBeGreaterThan(2);
+    // A finger post and a kerbstone stand beside a road, never on one.
+    for (const p of [...fingers, ...kerbStones(trainingMap)])
+      for (const s of trainingMap.streets!)
+        for (let i = 1; i < s.points.length; i++)
+          expect(segmentDistance(p, s.points[i - 1], s.points[i])).toBeGreaterThan(s.width / 2 - 0.3);
+  });
+  it("plants a hedge all round with a gap at the gate", () => {
+    const plants = campPlanting(trainingMap),
+      { insetZ, gate } = campLayout.hedge,
+      hedge = plants.filter((p) => p.shape === "bush");
+    expect(hedge.length).toBeGreaterThan(300);
+    expect(plants.length).toBeLessThan(900);
+    expect(hedge.filter((p) => p.z === insetZ && Math.abs(p.x - gate.x) < gate.half)).toEqual([]);
+  });
+  it("letters every board and leaves the rest of the course alone", () => {
+    for (const b of trainingMap.boxes) {
+      const model = campStandIn(b);
+      if (b.architecture?.sign) expect(model!.reduce((n, m) => n + triangles(m), 0)).toBeGreaterThan(60);
+      if (b.id === "training-mantle-wall") expect(model).toBeUndefined();
     }
   });
   it("keeps the camp off the course: clear of every station and route leg", () => {

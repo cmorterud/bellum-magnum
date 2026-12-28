@@ -4,7 +4,7 @@ import * as pc from "playcanvas";
 import { drawnByKit } from "../beersheba-map";
 import { beershebaTown } from "../beersheba-town";
 import type { Renderer } from "../rendering";
-import type { CampMesh } from "../training-camp";
+import type { CampMesh } from "../painted-builder";
 import type { YardKit } from "./yard-kits";
 
 /** Metres a tile of plaster covers. */

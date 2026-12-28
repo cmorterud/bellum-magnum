@@ -359,11 +359,11 @@ try {
     if (renderReview || coopSmoke) return;
     const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, {
       map,
-      teamSize: training?.basic ? trainingPack!.basicTeamSize : training ? 4 : teamSize,
+      teamSize: training ? training.teamSize : teamSize,
       humanPlayerIds: [0],
       humanTeam: playerSide(),
       ambientArtillery: false,
-      tanks: training ? !!training.basic || training.id === "tank" : tanksOn,
+      tanks: training ? training.tanks : tanksOn,
       rain: !training && rainOn,
     });
     // One tank a side, so their tracks and hulls have their shaders too.

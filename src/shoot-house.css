@@ -1,0 +1,74 @@
+/* The shoot house (src/shoot-house-view.ts): one clock, and nothing of a battle's own. */
+#shoot-house { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+#shoot-house[hidden], .house-brief[hidden] { display: none; }
+#ui.in-shoot-house .controls,
+#ui.in-shoot-house .hint,
+#ui.in-shoot-house #hud > header,
+#ui.in-shoot-house #health,
+#ui.in-shoot-house #capture,
+#ui.in-shoot-house .battle-sidebar { visibility: hidden; }
+#ui.in-shoot-house #ammo small:nth-of-type(n + 4) { display: none; }
+
+.house-top {
+  position: absolute; top: 16px; left: 50%; transform: translateX(-50%); min-width: 330px; padding: 9px 20px 11px;
+  background: linear-gradient(#142120f2, #142120c4); color: #f5eedb; text-align: center;
+  zoom: var(--hud-scale, 1);
+}
+.house-clock { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 0 12px; }
+.house-time { grid-column: 2; font: 700 44px / 1 Inter, Arial, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.house-time.gold { color: #f6dc84; }
+.house-time.silver { color: #e4e7ea; }
+.house-time.bronze { color: #e2ac7d; }
+.house-time.none { color: #e58f7c; }
+.house-clock em { grid-column: 3; justify-self: start; font: 700 17px Inter, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.house-clock .ahead { color: #b9dcab; }
+.house-clock .behind { color: #f0a08e; }
+.house-at, .house-hits { grid-row: 2; font-size: 15px; font-weight: 600; margin-top: 7px; white-space: nowrap; }
+.house-at { grid-column: 1 / 3; justify-self: start; }
+.house-hits { grid-column: 2 / 4; justify-self: end; font-variant-numeric: tabular-nums; }
+#shoot-house.ready .house-at, #shoot-house.ready .house-hits, #shoot-house.ready .house-pips { display: none; }
+.house-pips { display: flex; gap: 4px; margin-top: 8px; }
+.house-pips i { flex: 1; height: 5px; background: #56615c; }
+.house-pips i.now { background: #f2cf76; }
+.house-pips i.clear { background: #b9dcab; }
+.house-pips i.missed { background: #d9705a; }
+.house-keys { display: block; margin-top: 8px; font-size: 11px; letter-spacing: .06em; color: #b9c2b7; }
+
+.house-coach {
+  position: absolute; left: 50%; bottom: 23%; transform: translateX(-50%); margin: 0; max-width: 70vw; text-align: center;
+  font: 600 clamp(21px, 2.1vw, 30px) / 1.25 Georgia, "Times New Roman", serif; color: #fbf4df; text-shadow: 0 2px 3px #000, 0 0 16px #000a;
+  zoom: var(--hud-scale, 1);
+}
+.house-coach.bad { color: #ffb8a3; }
+
+.house-brief {
+  position: absolute; left: 34px; bottom: 20px; width: min(410px, calc(48vw / var(--hud-scale, 1) - 38px)); padding: 20px 24px 22px;
+  background: #142120e6; color: #f1ead6; zoom: var(--hud-scale, 1);
+}
+.house-brief h2 { margin: 0 0 8px; font: 600 27px / 1.15 Cinzel, Georgia, serif; }
+.house-brief p { margin: 0 0 10px; font-size: 16px; line-height: 1.45; }
+.house-brief ul { margin: 0 0 12px; padding: 0; list-style: none; font-size: 15px; line-height: 1.6; }
+.house-brief ul b { display: inline-block; min-width: 46px; color: #f0a08e; font-variant-numeric: tabular-nums; }
+.house-brief ol { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 13px; padding: 11px 0 0; border-top: 1px solid #b5b39a44; list-style: none; font-size: 15px; font-variant-numeric: tabular-nums; }
+.house-brief ol .gold b { color: #f6dc84; }
+.house-brief ol .silver b { color: #e4e7ea; }
+.house-brief ol .bronze b { color: #e2ac7d; }
+.house-brief ol .best b { color: #b9dcab; }
+.house-brief strong { display: block; font-size: 16px; line-height: 1.4; color: #f2cf76; }
+@media (max-height: 700px) {
+  .house-brief { padding: 14px 18px 15px; bottom: 16px; left: 16px; }
+  .house-time { font-size: 36px; }
+}
+
+/* What a time is made of, on the card at the end (src/training-debrief.ts). */
+.house-sum { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 4px 0 0; }
+.house-sum div { display: flex; gap: 9px; font-size: 15px; }
+.house-sum dt { color: #c3cdc2; }
+.house-sum dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.house-sum .behind { color: #f0a08e; }
+.training-trial-result .house-level { grid-column: 1 / -1; font: 500 18px / 1.45 Georgia, serif; color: #f0e7cd; }
+.house-level a { color: #f2cf76; }
+.house-again { background: #b23a28; color: #fff; }
+.camp-choices.four { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 900px) { .camp-choices.four { grid-template-columns: 1fr 1fr; } }
+.training-debrief .training-actions button { flex: 1 1 150px; width: auto; margin: 0; }

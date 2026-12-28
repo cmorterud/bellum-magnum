@@ -63,6 +63,9 @@ const parts = [
   ".hold-build",
   "#training-lesson",
   "#training-action",
+  "#shoot-house .house-top",
+  "#shoot-house .house-brief",
+  "#shoot-house .house-coach",
   ".basic-steps",
   ".basic-prompt",
   ".fl-dials",
@@ -229,6 +232,15 @@ const stages = {
   course: {
     query: "map=training",
     run: `r.training(4); callout(); r.advance(1);`,
+  },
+  // On the shoot house's tower with its rules to read, and half way through a run.
+  "shoot-tower": {
+    query: "map=training",
+    run: `r.shootHouse(0, 2); r.advance(1);`,
+  },
+  "shoot-house": {
+    query: "map=training",
+    run: `r.shootHouse(4, 30); r.advance(1);`,
   },
   "mission-ride": {
     query: "map=zeppelin&mode=mission",

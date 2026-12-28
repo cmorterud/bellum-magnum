@@ -23,7 +23,7 @@ import {
   nearestFace,
   struckBox,
 } from "../impact-surface";
-import { campSmokePuff, campSmokeRules } from "../training-camp";
+import { campSmokePuff, campSmokeRules } from "../camp-life";
 import { weaponAim } from "../recoil";
 import { scoped } from "../loadouts";
 import { aimBlend } from "../weapon-handling";

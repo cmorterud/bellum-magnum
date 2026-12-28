@@ -5,7 +5,7 @@ import { groundHeight } from "../map";
 import type { Renderer } from "../rendering";
 import { slidePose } from "../timber-slides";
 import { sledge, slideTrack } from "../timber-slide-mesh";
-import type { CampMesh } from "../training-camp";
+import type { CampMesh } from "../painted-builder";
 import type { RenderScene } from "./scene";
 
 interface SlideView {

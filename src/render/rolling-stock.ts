@@ -5,7 +5,7 @@ import * as pc from "playcanvas";
 import { groundHeight } from "../map";
 import { rollingAt } from "../rolling-stock";
 import type { Renderer } from "../rendering";
-import type { CampMesh } from "../training-camp";
+import type { CampMesh } from "../painted-builder";
 import type { RenderScene } from "./scene";
 
 /** A rake's mesh, and where its engine's smoke leaves it when the map stands it (nothing for a trolley). */

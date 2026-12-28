@@ -52,7 +52,7 @@ export interface SoldierIdentity {
   strawDummy?: boolean;
   // A pop-up plywood figure on Basic training's ranges: up to be shot at, or
   // lying back, since this tick (src/figure-target.ts).
-  figureTarget?: { up: boolean; at: number };
+  figureTarget?: { up: boolean; at: number; friend?: boolean };
   // The forward deployment point (a home flag id) this player chose, if any.
   deployAt?: string;
 }
