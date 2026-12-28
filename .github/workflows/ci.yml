@@ -836,6 +836,8 @@ jobs:
       - name: Type-check the Worker
         if: steps.context.outputs.publish == 'true' && !(inputs.deploy_now && inputs.skip_tests && inputs.confirm)
         run: npm run check:coop
+      # bellummagnum.com is already attached to the Worker and stays attached.
+      # Naming it here again needs a key that may change the whole domain.
       # --old-asset-ttl keeps the previous build's files for a day, so a tab
       # opened before this deploy can still load the code it lazily asks for.
       # The optional private test room (a room only its holder can open; the
@@ -855,7 +857,7 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/coop-secrets.json"' EXIT
           for attempt in 1 2 3; do
             if npx wrangler deploy --config worker/wrangler.jsonc --assets playtest-artifacts/pages-site \
-                 --domain bellummagnum.com --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
+                 --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
                  "${caps[@]}" "${secrets[@]}"; then exit 0; fi
             echo "::warning::wrangler deploy failed (attempt $attempt); retrying."
             sleep $((attempt * 20))

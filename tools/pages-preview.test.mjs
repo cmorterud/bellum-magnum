@@ -511,10 +511,13 @@ test("production deploys the site and co-op Worker in one Cloudflare deploy, the
     workflow.slice(workflow.indexOf(`\n  ${name}:\n`), workflow.indexOf("\n\n  ", workflow.indexOf(`\n  ${name}:\n`) + 3));
   const publish = job("publish");
   // The staged site is the Worker's static assets: one deploy ships both.
-  assert.match(
-    publish,
-    /wrangler deploy --config worker\/wrangler\.jsonc --assets playtest-artifacts\/pages-site \\\n *--domain bellummagnum\.com/,
-  );
+  assert.match(publish, /wrangler deploy --config worker\/wrangler\.jsonc --assets playtest-artifacts\/pages-site \\\n *--old-asset-ttl/);
+  // The deploy key may only change this Worker: naming the domain fails the
+  // deploy, and without a domain wrangler opens workers.dev unless told not to.
+  assert.doesNotMatch(publish, /--domain /);
+  const worker = await readFile(new URL("../worker/wrangler.jsonc", import.meta.url), "utf8");
+  assert.match(worker, /"workers_dev": false/);
+  assert.doesNotMatch(worker, /"routes?":/);
   assert.ok(publish.indexOf("stage-production") < publish.indexOf("wrangler deploy"));
   assert.doesNotMatch(publish, /deploy-pages@|upload-pages-artifact@/);
   assert.doesNotMatch(workflow, /\n  coop-worker:/);
