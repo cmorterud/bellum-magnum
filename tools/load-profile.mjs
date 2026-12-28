@@ -146,6 +146,7 @@ const seconds = (ms) => (ms / 1000).toFixed(2);
 const list = JSON.parse(await readFile(join(root, "src/program-list.json"), "utf8")),
   nameOf = (map, { vertex, fragment, attributes }) => JSON.stringify([map, vertex, fragment, attributes]),
   listed = new Set(Object.keys(list.maps).flatMap((map) => programsOf(list, map).map((program) => nameOf(map, program))));
+const knownLines = new Set(list.lines);
 const results = [],
   readingMs = 12_000;
 for (const entry of maps) {
@@ -265,6 +266,10 @@ for (const entry of maps) {
       const asked = JSON.parse(await page.evaluate("JSON.stringify(window.__programs)")),
         fresh = asked.filter((program) => !listed.has(nameOf(map, program))).length;
       say(`Programs: ${asked.length}, ${fresh} of them not in src/program-list.json (npm run programs)`);
+      const strange = new Set(
+        asked.flatMap(({ vertex, fragment }) => `${vertex}\n${fragment}`.split("\n")).filter((line) => !knownLines.has(line)),
+      );
+      if (strange.size) say(`  Lines it lacks: ${[...strange].slice(0, 8).join(" | ")}`);
       if (!profile) continue;
       if (option("--out")) await writeFile(`${option("--out")}-${entry}-${visit}.cpuprofile`, JSON.stringify(profile));
       // The profile's clock is not the page's: both ended together, near enough.

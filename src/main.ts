@@ -97,6 +97,7 @@ import { glasses, setGlasses } from "./app/glasses";
 import { start, makeBattleAhead } from "./app/battle-flow";
 import {
   phoneBriefing,
+  coveredBuild,
   coveredSliceMs,
   showPreparing,
   coveredWarmUpMs,
@@ -251,7 +252,7 @@ try {
   if (rainOn && supportsRain(map) && !coopMode && !training) building.expectRain(true);
   await building.buildGradually({
     // Behind the cover nothing on the page needs quick answers, so it is laid faster.
-    ...(behindCover ? { budgetMs: coveredSliceMs } : {}),
+    ...(behindCover ? coveredBuild(map.id) : {}),
     onSlice: (stage) => showPreparing(stage),
     ...(params.has("loadTrace") ? { onSlowStep: (stage, ms) => console.info(`Slow battlefield step: ${stage} ${ms.toFixed(0)} ms`) } : {}),
   });

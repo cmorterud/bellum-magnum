@@ -4,9 +4,10 @@ import { paintHudSample } from "../hud-sample";
 import { weaponPictures } from "../kit-render";
 import { phoneNoticeHTML, bindPhoneNotice } from "../device-gate";
 import { pads } from "../pads";
+import { makeProgramsAhead } from "../programs-ahead";
 import { coopState } from "./coop-state";
 import { battleSidebar, el, minimap } from "./page-shell";
-import { coopMode, autoJoin } from "./params";
+import { coopMode, autoJoin, drawingOff, renderReview } from "./params";
 import { game, renderer, started, setLeavingForMap } from "./battle-state";
 import { runSliced, WorkCancelled } from "../engine/sliced-work";
 import { training } from "./page-map";
@@ -80,6 +81,11 @@ export const escapeText = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&
 // waits for its shaders.
 export const coveredSliceMs = 34,
   coveredWarmUpMs = 12_000;
+/** How the battlefield is built behind the cover. The driver begins on its shaders beside it, now that the page has its own graphics: the page would wait behind them for that. */
+export function coveredBuild(map: string) {
+  if (!drawingOff && !renderReview) makeProgramsAhead(map);
+  return { budgetMs: coveredSliceMs };
+}
 let undrawn = false;
 /** Nothing shows through the cover: until the battle, only the frames `coveredFrame` asks for are drawn. */
 export function drawNothingCovered() {

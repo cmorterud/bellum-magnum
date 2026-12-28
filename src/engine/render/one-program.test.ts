@@ -1,6 +1,6 @@
 import * as pc from "playcanvas";
 import { expect, it } from "vitest";
-import { installOneProgram } from "./one-program";
+import { installOneProgram, writeAlikeOnEveryCard } from "./one-program";
 
 type Library = {
   register(name: string, generator: object): void;
@@ -51,4 +51,13 @@ it("makes a program anew once the shared one is gone", () => {
   expect(device.shaders).toHaveLength(0);
   expect(ask({ color: "red", note: 1 })).not.toBe(red);
   expect(device.shaders).toHaveLength(1);
+});
+
+it("keeps the graphics card's name for what no program reads out of all of them", () => {
+  const device = new pc.NullGraphicsDevice() as unknown as pc.GraphicsDevice & { capsDefines: Map<string, string> };
+  for (const name of ["CAPS_TEXTURE_FLOAT_RENDERABLE", "CAPS_MULTI_DRAW", "CAPS_DUAL_SOURCE_BLENDING"]) device.capsDefines.set(name, "");
+  writeAlikeOnEveryCard(device);
+  expect(device.capsDefines.has("CAPS_TEXTURE_FLOAT_RENDERABLE")).toBe(true);
+  expect(device.capsDefines.has("CAPS_MULTI_DRAW")).toBe(false);
+  expect(device.capsDefines.has("CAPS_DUAL_SOURCE_BLENDING")).toBe(false);
 });

@@ -50,3 +50,12 @@ export function installOneProgram(library = pc.ProgramLibrary.prototype as objec
     }
   };
 }
+
+/** What the engine writes at the head of every program and nothing reads. */
+const unreadCaps = ["CAPS_MULTI_DRAW", "CAPS_DUAL_SOURCE_BLENDING"];
+
+/** Leaves out what only names the graphics card, so a program made ahead (src/programs-ahead.ts) is the same on all of them. */
+export function writeAlikeOnEveryCard(device: pc.GraphicsDevice) {
+  const { capsDefines } = device as unknown as { capsDefines: Map<string, string> };
+  for (const name of unreadCaps) capsDefines.delete(name);
+}

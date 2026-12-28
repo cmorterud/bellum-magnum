@@ -79,7 +79,10 @@ try {
       console.log(`${map}: ${seen[map].length} programs, ${fresh} of them new`);
     }
   }
-  await writeFile(file, JSON.stringify(listPrograms(seen)) + "\n");
+  // A line of the list on each line of the file, so that a search or a change shows only its own.
+  const { lines, programs, maps } = listPrograms(seen),
+    rows = (list) => `[\n${list.map((row) => JSON.stringify(row)).join(",\n")}\n]`;
+  await writeFile(file, `{"maps":${JSON.stringify(maps)},\n"lines":${rows(lines)},\n"programs":${rows(programs)}}\n`);
 } finally {
   chrome.kill("SIGKILL");
   await server.close();
