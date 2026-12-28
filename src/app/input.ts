@@ -21,6 +21,7 @@ import { scoped } from "../loadouts";
 import { PadPlay } from "./pad-play";
 import { el, mortarMap } from "./page-shell";
 import { flownIn } from "../missions/brief";
+import { crewOf } from "../missions/dawn/state";
 import { coopMode, demo } from "./params";
 import { training } from "./page-map";
 import {
@@ -143,6 +144,12 @@ export function command(): Command {
   buttons.grenade = false;
   buttons.smoke = false;
   return c;
+}
+/** Points out to the squad what is under the sights, or under the cursor on the open map (src/spotting.ts). */
+function pointItOut() {
+  if (!coopMode || game.localPlayer.hp <= 0) return;
+  buttons.pendingSpot = true;
+  buttons.pendingPoint = tacticalMap.open ? tacticalMap.pointed() : undefined;
 }
 window.addEventListener("keydown", (e) => {
   if (controlsPanel.key(e)) return;
@@ -275,6 +282,8 @@ window.addEventListener("keydown", (e) => {
   }
   // The mask works with the map open too: gas does not wait.
   if (isKey("mask", e.code) && !e.repeat && game.localPlayer.hp > 0) buttons.pendingMask = true;
+  // So does pointing, at the cursor on the map or through the glasses.
+  if (isKey("spot", e.code) && !e.repeat) pointItOut();
   if (tacticalMap.open && !isKey("reload", e.code)) return;
   if (glasses) {
     // Through the glasses the number keys choose what to call; reloading or
@@ -354,7 +363,6 @@ window.addEventListener("keydown", (e) => {
   if (isKey("whistle", e.code) && !e.repeat) buttons.whistle = true;
   if (coopMode && isKey("salute", e.code) && !e.repeat) buttons.pendingSalute = true;
   if (coopMode && isKey("rally", e.code) && !e.repeat) buttons.pendingRally = true;
-  if (coopMode && isKey("spot", e.code) && !e.repeat) buttons.pendingSpot = true;
 });
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
@@ -387,6 +395,12 @@ window.addEventListener("mousedown", (e) => {
     return;
   }
   if (started && (intro || sceneShown()) && e.target === renderer.canvas && (skipIntro() || skipSceneShown())) return;
+  // The middle button points things out to the squad, online.
+  if (e.button === 1 && coopMode) {
+    e.preventDefault();
+    pointItOut();
+    return;
+  }
   if (glasses) {
     buttons.fire = buttons.aim = false;
     if (e.button === 0) glassesCall();
@@ -518,7 +532,7 @@ setPadPlay(
     },
     get other() {
       const p = game.localPlayer,
-        crew = game.mission?.air;
+        crew = crewOf(game.mission, p.id);
       if (crew) return crew.pilot === p.id ? "sidearm" : "primary";
       return p.equippedSlot === "sidearm" ? "primary" : "sidearm";
     },

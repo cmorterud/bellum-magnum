@@ -12,7 +12,7 @@ import { modelUV } from "../model-surfaces";
 import { battlePerformance } from "../engine/battle-performance";
 import { VisualWorkQueue } from "../engine/render/visual-work";
 import { droppedKitBoxes, droppedKitFor, settledPieces, settledRules, type DroppedKit } from "../settled-casualties";
-import { deathImpulse, deathStyleTicks } from "../death-style";
+import { buckle, deathImpulse, deathStyleTicks } from "../death-style";
 import { bearerPose, downedFallRules, downedPose, limpPose, limpWeights, rescuerPose, stretcherHeight, type RigPose } from "../downed-pose";
 import { partyOf, stretcherPlacement, stretcherRules } from "../stretcher";
 import { weaponDesign } from "../weapon-design";
@@ -312,16 +312,19 @@ export function poseDeathFall(self: Renderer, p: Soldier, rig: SoldierRig, age: 
   const hit = self.deathHits.get(p.id);
   const local = hit ? self.people[p.id].getRotation().clone().invert().transformVector(hit) : pc.Vec3.ZERO;
   const style = rig.deathStyle ?? "fall";
-  const fall = deathFall(lieDown ? age : Math.min(age, deathStyleTicks[style].fall), local, style);
+  const at = (tick: number) => deathFall(lieDown ? tick : Math.min(tick, deathStyleTicks[style].fall), local, style),
+    fall = at(age),
+    weak = p.id % 2;
   rig.body.setLocalPosition(0, 0.94 - fall.drop, fall.back);
   rig.body.setLocalEulerAngles(fall.pitch, fall.yaw, fall.roll);
   rig.hips.setLocalEulerAngles(0, 0, 0);
   rig.upper.setLocalEulerAngles(fall.slump, fall.twist, 0);
-  for (const leg of rig.legs) {
-    leg.hip.setLocalEulerAngles(fall.hip, 0, 0);
-    leg.knee.setLocalEulerAngles(fall.knee, 0, 0);
-    leg.ankle.setLocalEulerAngles(fall.ankle, 0, 0);
-  }
+  rig.legs.forEach((leg, i) => {
+    const bend = at(age + (i === weak ? buckle.weak : buckle.strong));
+    leg.hip.setLocalEulerAngles(bend.hip, 0, 0);
+    leg.knee.setLocalEulerAngles(bend.knee, 0, 0);
+    leg.ankle.setLocalEulerAngles(bend.ankle, 0, 0);
+  });
   // The rifle sags out of the aim, still in the left hand.
   rig.rifle.setLocalEulerAngles(-35 * fall.arm, 0, 20 * fall.arm);
   rig.arms[1].shoulder.setLocalEulerAngles(65 - 45 * fall.arm, 0, -8);
@@ -331,10 +334,29 @@ export function poseDeathFall(self: Renderer, p: Soldier, rig: SoldierRig, age: 
   // hit crouching or on his way down doesn't straighten up first.
   const eased = Math.min(1, age / 5);
   easeFrom(rig, from, { body: eased, legs: eased, arms: eased });
-  const at = rig.body.getLocalPosition();
-  if (style !== "thrown" && at.y > from.at.y) rig.body.setLocalPosition(at.x, from.at.y, at.z);
+  const hips = rig.body.getLocalPosition();
+  if (style !== "thrown" && hips.y > from.at.y) rig.body.setLocalPosition(hips.x, from.at.y, hips.z);
   if (fall.fallen) rig.fallReady = true;
   if (lieDown ? fall.lying : fall.fallen) rig.settled = true;
+}
+
+// How the body is moving, in the world, at the moment the ragdoll takes it
+// over: without this it would stop dead in the air and start its fall again.
+function fallMotion(self: Renderer, p: Soldier, rig: SoldierRig) {
+  const velocity = new pc.Vec3(p.vx, 0, p.vz),
+    spin = new pc.Vec3();
+  if (rig.lowPose) return { velocity, spin };
+  const facing = self.people[p.id].getRotation(),
+    hit = self.deathHits.get(p.id),
+    local = hit ? facing.clone().invert().transformVector(hit) : pc.Vec3.ZERO,
+    style = rig.deathStyle ?? "fall",
+    end = deathStyleTicks[style].fall,
+    [a, b] = [end - 1, end].map((age) => deathFall(age, local, style)),
+    turn = new pc.Quat().setFromEulerAngles(b.pitch, b.yaw, b.roll).mul(new pc.Quat().setFromEulerAngles(a.pitch, a.yaw, a.roll).invert());
+  velocity.add(facing.transformVector(new pc.Vec3(0, a.drop - b.drop, b.back - a.back)).mulScalar(30));
+  // A small turn: twice its vector part is the angle about each axis.
+  spin.copy(facing.transformVector(new pc.Vec3(turn.x, turn.y, turn.z).mulScalar(turn.w < 0 ? -60 : 60)));
+  return { velocity, spin };
 }
 
 // Hit on his belly, he rolls over his shoulder onto his back, staying low:
@@ -502,7 +524,8 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   const mesh = self.casualtyMesh(p, pose);
   if (!mesh) return;
   self.ragdollPhysics ??= new RagdollPhysics(self.terrainPhysics.world, self.map);
-  const ragdoll = self.ragdollPhysics.create(pose.parts, new pc.Vec3(p.vx, 0, p.vz));
+  const { velocity, spin } = fallMotion(self, p, self.soldiers[p.id]);
+  const ragdoll = self.ragdollPhysics.create(pose.parts, velocity, spin);
   ragdoll.hit(impulse, pose.parts[1].position.clone().add(new pc.Vec3(0.08, 0.08, 0)));
   const entity = self.joint("fallen soldier", self.app.root);
   let material = self.materials.get("casualty");

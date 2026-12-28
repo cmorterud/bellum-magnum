@@ -7,9 +7,9 @@ import { toward } from "../../flight/model";
 import type { Soldier } from "../../sim-types";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
-import type { MissionState } from "../types";
+import type { FlightCrew, MissionState, Plane } from "../types";
 import { apart, flat, lead } from "./planes";
-import { balloonsUp, carAt, foes, ours, trainMark } from "./state";
+import { balloonsUp, carAt, crewOf, flyingCrews, foes, planeOf, trainMark } from "./state";
 import { patrolRules as R } from "./rules";
 import { blocked } from "./seats";
 import { bombFall } from "./targets";
@@ -17,26 +17,28 @@ import { bombFall } from "./targets";
 /** What the scripted man would do in this one's seat: for tests, and for a page that plays itself. */
 export function crewBySelf(g: Game, p: Soldier): Command | undefined {
   const m = g.mission,
-    a = m?.air;
-  if (!m || !a || !p.aloft) return undefined;
-  return p.id === a.pilot ? flyBySelf(g, m, p) : p.id === a.gunner ? gunBySelf(g, m, p) : undefined;
+    c = crewOf(m, p.id),
+    own = m && planeOf(m, c);
+  if (!m || !c || !p.aloft) return undefined;
+  // Without a machine there is nothing to do but wait.
+  if (!own) return { ...idle(), yaw: p.yaw, firstPerson: true };
+  return p.id === c.pilot ? flyBySelf(g, m, c, own) : gunBySelf(g, m, c, own, p);
 }
 
-export function gunBySelf(g: Game, m: MissionState, p: Soldier): Command {
-  const a = m.air!,
-    own = ours(m),
+function gunBySelf(g: Game, m: MissionState, a: FlightCrew, own: Plane, p: Soldier): Command {
+  const air = m.air!,
     c: Command = { ...idle(), yaw: p.yaw + own.turn, pitch: p.pitch, firstPerson: true };
   const eye = { x: p.x, y: p.y + 1.6, z: p.z },
     near = foes(m)
       .map((q) => ({ q, d: apart(q, eye) }))
       .filter(({ d }) => d < 300)
       .sort((x, y) => x.d - y.d)[0];
-  const up = balloonsUp(a)
+  const up = balloonsUp(air)
     .map((q) => ({ q, d: apart(q, eye) }))
     .filter(({ d }) => d < 230)
     .sort((x, y) => x.d - y.d)[0];
-  const wagon = m.stage === "train" ? trainMark(a) : undefined,
-    car = wagon === undefined ? undefined : carAt(a, wagon),
+  const wagon = m.stage === "train" ? trainMark(air) : undefined,
+    car = wagon === undefined ? undefined : carAt(air, wagon),
     train = car && apart(car, eye) < 330 ? { x: car.x, y: car.y + 2, z: car.z } : undefined;
   // The fire before anything.
   if (a.fire?.left) return { ...c, interact: true };
@@ -60,14 +62,22 @@ export function gunBySelf(g: Game, m: MissionState, p: Soldier): Command {
     Math.abs(angleDelta(c.yaw, way.yaw)) < 0.05 && Math.abs(c.pitch - way.pitch) < 0.05 && !blocked(own, way) && (g.tick + p.id) % 45 < 26;
   return c;
 }
+/** The other crew's machine is on fire or hardly flying, and there is an enemy about to keep off it. */
+const escorts = (m: MissionState, a: FlightCrew, own: Plane) =>
+  m.stage === "home" &&
+  !a.fire &&
+  !a.engine &&
+  !a.ground &&
+  flyingCrews(m).some(({ c, own: she }) => c !== a && !!(c.fire || c.engine) && apart(she, own) < 1200) &&
+  foes(m).some((q) => m.tally[`flees${q.id}`] === undefined && apart(q, own) < 900);
 const along = (from: V3, to: V3, drop = 0) => {
   const w = toward(from, to);
   return { yaw: w.yaw, pitch: Math.max(-0.55, Math.min(0.45, w.pitch + drop)) };
 };
 /** Flies her well enough to get the job done, for a player who has taken the gun, and to try the mission out. */
-export function flyBySelf(g: Game, m: MissionState, p: Soldier): Command {
-  const a = m.air!,
-    own = ours(m),
+function flyBySelf(g: Game, m: MissionState, a: FlightCrew, own: Plane): Command {
+  const air = m.air!,
+    { auto } = a,
     c: Command = { ...idle(), yaw: a.aim.yaw, pitch: a.aim.pitch, firstPerson: true };
   const throttle = (to: number) => {
     const push = Math.abs(to - a.throttle) < 0.03 ? 0 : Math.sign(to - a.throttle);
@@ -79,7 +89,7 @@ export function flyBySelf(g: Game, m: MissionState, p: Soldier): Command {
     c.pitch = w.pitch;
   };
   // In his place in the squadron there is only the view to see to.
-  if (a.rails) {
+  if (air.rails) {
     look({ yaw: own.yaw, pitch: 0 });
     return c;
   }
@@ -88,13 +98,16 @@ export function flyBySelf(g: Game, m: MissionState, p: Soldier): Command {
     throttle(1);
     return c;
   }
-  const other = m.partner === undefined || !g.humanPlayerIds.length ? undefined : g.players[a.gunner],
-    human = !!other && g.humanPlayerIds.includes(other.id);
+  // A player on the gun behind a scripted pilot is flown round things rather than at them.
+  const human = !!m.crewmen?.includes(a.pilot) && g.humanPlayerIds.includes(a.gunner),
+    other = flyingCrews(m).find((q) => q.c !== a)?.own;
   if (m.stage === "takeoff" || m.stage === "cross") {
     look({ yaw: aerodrome.start.yaw, pitch: 0.28 });
     throttle(1);
   } else if (m.stage === "balloons") {
-    const q = balloonsUp(a).sort((x, y) => flat(x, own) - flat(y, own))[0];
+    // The nearest, unless the other crew is on it.
+    const up = balloonsUp(air).sort((x, y) => flat(x, own) - flat(y, own)),
+      q = up.find((b) => !other || flat(b, own) < flat(b, other)) ?? up.at(-1);
     if (!q) return c;
     const d = flat(q, own),
       way = toward(own, q);
@@ -103,15 +116,15 @@ export function flyBySelf(g: Game, m: MissionState, p: Soldier): Command {
       const out = Math.max(-0.7, Math.min(0.7, (120 - d) / 60));
       look({ yaw: way.yaw - Math.PI / 2 + -out, pitch: Math.max(-0.3, Math.min(0.3, (q.y + 18 - own.y) / 90)) });
       throttle(0.6);
-    } else if (m.tally.away) {
+    } else if (auto.away) {
       // Past it: out again before he comes round for another go.
       look({ yaw: own.yaw, pitch: Math.max(-0.2, Math.min(0.3, (q.y + 40 - own.y) / 100)) });
-      if (d > 330 || g.tick - m.tally.away > 240) delete m.tally.away;
+      if (d > 330 || g.tick - auto.away > 240) delete auto.away;
       throttle(1);
     } else {
       look(along(own, q));
       if (d < 55) {
-        m.tally.away = g.tick;
+        auto.away = g.tick;
         c.yaw = way.yaw + 0.6;
         c.pitch = 0.3;
       }
@@ -120,41 +133,41 @@ export function flyBySelf(g: Game, m: MissionState, p: Soldier): Command {
     }
   } else if (m.stage === "train") {
     // Up behind it, low and level along the line, and round again.
-    const at = trainMark(a);
+    const at = trainMark(air);
     if (at === undefined) return c;
-    const q = carAt(a, at),
+    const q = carAt(air, at),
       n = { x: Math.sin(q.yaw), z: -Math.cos(q.yaw) },
       // How far behind it he is, and how far to its right.
       back = (q.x - own.x) * n.x + (q.z - own.z) * n.z,
       aside = -(own.x - q.x) * n.z + (own.z - q.z) * n.x;
     const level = (ahead: number) => ({ x: q.x + n.x * ahead, y: q.y + 85, z: q.z + n.z * ahead });
-    if (!m.tally.run) {
+    if (!auto.run) {
       look(along(own, level(-520)));
-      if (back > 330 && Math.abs(aside) < 260) m.tally.run = 1;
+      if (back > 330 && Math.abs(aside) < 260) auto.run = true;
     } else {
       look(along(own, level(180 - Math.max(0, back))));
       // The guns at its tail first, if they can be shot away on the way in.
       const way = toward(own, { ...q, y: q.y + 2 });
-      if (a.train[0] > 0 && back > 150 && back < 380) {
+      if (air.train[0] > 0 && back > 150 && back < 380) {
         look(way);
         c.fire = Math.abs(angleDelta(own.yaw, way.yaw)) < 0.04 && Math.abs(own.pitch - way.pitch) < 0.04;
       }
-      const fall = bombFall(own, a);
-      c.grenade = a.train.some((hp, i) => hp > 0 && a.line.at[i] < tunnelAt && flat(carAt(a, i), fall) < 7);
-      if (back < -130) m.tally.run = 0;
+      const fall = bombFall(own, air);
+      c.grenade = air.train.some((hp, i) => hp > 0 && air.line.at[i] < tunnelAt && flat(carAt(air, i), fall) < 7);
+      if (back < -130) delete auto.run;
     }
     throttle(0.8);
-  } else if (m.stage === "melee") {
+  } else if (m.stage === "melee" || escorts(m, a, own)) {
     // Whoever is on a friend's tail first, then the nearest; round again when he gets too close.
     const by = foes(m)
-        .filter((q) => q.kind !== "triplane")
+        .filter((q) => (m.stage === "home" || q.kind !== "triplane") && m.tally[`flees${q.id}`] === undefined)
         .sort((x, y) => apart(x, own) - (x.onTail ? 400 : 0) - apart(y, own) + (y.onTail ? 400 : 0))[0],
       d = by ? apart(by, own) : 0;
     if (!by) return c;
-    if (m.tally.away || d < 45) {
-      m.tally.away ||= g.tick;
+    if (auto.away || d < 45) {
+      auto.away ||= g.tick;
       look({ yaw: own.yaw + 0.5, pitch: own.y < 420 ? 0.35 : 0 });
-      if (d > 170 || g.tick - m.tally.away > 90) delete m.tally.away;
+      if (d > 170 || g.tick - auto.away > 90) delete auto.away;
     } else {
       const mark = d < 300 ? lead(own, own, by) : by,
         way = toward(own, mark);
@@ -173,14 +186,14 @@ export function flyBySelf(g: Game, m: MissionState, p: Soldier): Command {
     } else if (a.ground) {
       look({ yaw: own.yaw, pitch: 0 });
       throttle(0);
-    } else if (d < 760 || m.tally.gliding) {
-      m.tally.gliding = 1;
+    } else if (d < 760 || auto.gliding) {
+      auto.gliding = true;
       const edge = { x: aerodrome.x + 150, y: aerodrome.y + 2, z: aerodrome.z },
         past = own.x < edge.x + 20;
       look(past ? { yaw: -Math.PI / 2, pitch: glide > 9 ? -0.16 : -0.05 } : along(own, edge));
       throttle(glide < 60 ? 0 : 0.3);
       // Come in too high: round again.
-      if (own.x < aerodrome.x - 200) delete m.tally.gliding;
+      if (own.x < aerodrome.x - 200) delete auto.gliding;
     } else {
       look(along(own, { x: aerodrome.x + 700, y: aerodrome.y + 150, z: aerodrome.z }));
       if (own.x < aerodrome.x + 400) look(along(own, { x: aerodrome.x + 900, y: aerodrome.y + 160, z: aerodrome.z + 500 }));

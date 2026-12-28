@@ -5,6 +5,7 @@ import { factionFor, factions } from "./loadouts";
 import { holdClock, holdCountdown, holdNotice, holdStrip, holdSummary } from "./hold-hud";
 import { ordersClock, ordersCountdown, ordersNotice, ordersStrip } from "./orders-hud";
 import { flagStatus, flagsTaken } from "./offensive";
+import { lullLeft } from "./lull";
 import { objectiveOrder } from "./objective-markers";
 import { activeBarrage, attackSign, zeroHourRules } from "./zero-hour";
 import type { MapDefinition } from "./map";
@@ -104,6 +105,7 @@ export class OffensiveNotices {
   reset() {
     this.notice = { text: "", until: 0, urgent: false };
     this.warned.clear();
+    this.quiet = false;
   }
   event(g: Game, e: Event, now: number) {
     const o = g.offensive;
@@ -170,6 +172,29 @@ export class OffensiveNotices {
       };
     }
   }
+  // The quiet after a flag falls: how long is left to mend and form up.
+  private quiet = false;
+  private lull(g: Game, now: number) {
+    const left = lullLeft(g),
+      attacking = g.players[0].team === g.offensive!.attacker,
+      ended = this.quiet && !left;
+    this.quiet = left > 0;
+    if (ended) {
+      this.notice = {
+        text: attacking ? "GO! ATTACK!" : "HERE THEY COME! · HOLD THE FLAG",
+        until: now + 3500,
+        urgent: !attacking,
+      };
+      return true;
+    }
+    if (!left || now < this.notice.until) return false;
+    this.notice = {
+      text: attacking ? `WE ATTACK IN ${left} · HEAL AND FORM UP` : `THEY ATTACK IN ${left} · HEAL AND DIG IN`,
+      until: now + 200,
+      urgent: false,
+    };
+    return true;
+  }
   // Zero hour: the countdown to the whistle, then the barrage to follow.
   private zeroHour(g: Game, now: number) {
     const o = g.offensive,
@@ -224,6 +249,7 @@ export class OffensiveNotices {
     }
     if (!o) return;
     // A phase falling or the whistle keeps its banner up for its time.
+    if (this.lull(g, now) || this.quiet) return;
     if (now >= this.notice.until && this.zeroHour(g, now)) return;
     const left = Math.ceil((o.deadline - g.tick) / 30);
     for (const mark of [60, 10]) {

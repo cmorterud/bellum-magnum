@@ -9,7 +9,9 @@ import type { ZeppelinLayout } from "./zeppelin-map";
 import type { MapNest, MapPickup } from "./map-armoury";
 import type { MapMotorcycle } from "./sidecar";
 import type { Flood } from "./standing-water";
+import { canalDepthInto, swingClosed, type Canal } from "./canal-water";
 import { dist, type V3, type Vec } from "./engine/vec";
+import type { MomentPlan } from "./moment-plan";
 import { dressed } from "./map-traits";
 export const terrainResolution = 0.25;
 export const terrainPatchSize = 8;
@@ -255,9 +257,9 @@ export interface OffensivePlan {
   // `counterattack`: the defender's one rush at the attack as it first reaches
   // the phase's flags (src/counterattack.ts), and how long its men keep coming.
   phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", PhaseSpawn>>; counterattack?: { seconds: number } }[];
-  // The attack's men gather on a line and go over together on the whistle
-  // rather than one by one as they come back (src/ai/wave.ts).
+  // The attack goes over together (src/ai/wave.ts), after a quiet when a flag has fallen (src/lull.ts).
   waves?: true;
+  lull?: true;
   // The defence takes a line at each flag it holds, and stands to at the
   // attack's whistle (src/ai/stand.ts).
   // A number is the most men in a line, where a full one is too strong.
@@ -426,6 +428,8 @@ export interface MapDefinition {
   // `water` metres above the map's zero. Soldiers swim it slowly; the
   // crossings (bridges and lock gates) keep the ground at bank height.
   canal?: Canal;
+  // The one great thing players can bring about here (src/moments.ts).
+  moment?: MomentPlan;
   // The ground goes on past the laid-out terrain, over the same `terrain.hill`:
   // rounds fly over it and men and horses may cross it (src/beersheba-map.ts).
   open?: true;
@@ -466,7 +470,8 @@ export interface MapDefinition {
   // Wagons that shunt along their rails during a match (src/rolling-stock.ts).
   rollingStock?: import("./rolling-stock").RollingTrack[];
   // A mine dug under the field, and how long after the whistle it goes up (src/mine.ts).
-  mine?: Vec & { seconds: number };
+  // Without `seconds` it waits for a man to fire it (src/moments.ts).
+  mine?: Vec & { seconds?: number };
   // Ticks one man needs to swing a flag from nobody's to his side's, when not dominationRules.captureTicks.
   captureTicks?: number;
   scoring?: "sectors" | "eliminations" | "domination" | "ctf";
@@ -1180,76 +1185,6 @@ export function coastDistance(x: number, z: number, map: MapDefinition): number 
   if (col < 0 || row < 0 || col >= field.columns || row >= field.rows) return -Infinity;
   return field.values[row * field.columns + col];
 }
-export interface CanalCrossing extends Vec {
-  id: string;
-  w: number;
-  d: number;
-  // A swing span: its ground is canal water while the span stands open along
-  // the bank and bank-height deck once it is swung shut (map.destruction
-  // .swings, set by src/swing-bridge.ts). `winch` is the gear that closes it.
-  swing?: { start: "open" | "closed"; winch: Vec; pivot: Vec };
-}
-export interface Canal {
-  points: Vec[];
-  width: number;
-  bed: number;
-  water: number;
-  crossings: CanalCrossing[];
-}
-const canalFields = new WeakMap<Canal, { columns: number; rows: number; values: Float32Array }>();
-const inside = (c: Vec & { w: number; d: number }, x: number, z: number) =>
-  Math.max(Math.abs(x - c.x) - c.w / 2, Math.abs(z - c.z) - c.d / 2);
-export function swingClosed(c: CanalCrossing, map: Pick<MapDefinition, "destruction">) {
-  return !!c.swing && (c.swing.start === "closed" || !!map.destruction?.swings?.[c.id]);
-}
-// How far a point lies inside the canal's water, in metres: positive over the
-// water (its distance from the nearer bank), negative on land. Fixed
-// crossings count as land, and so does a swing span once it is shut. Baked
-// once at half-metre resolution like the coast.
-export function canalDepthInto(x: number, z: number, map: Pick<MapDefinition, "canal" | "width" | "depth" | "destruction">): number {
-  const canal = map.canal;
-  if (!canal) return -Infinity;
-  let field = canalFields.get(canal);
-  if (!field) {
-    const columns = map.width * 2,
-      rows = map.depth * 2,
-      values = new Float32Array(columns * rows),
-      half = canal.width / 2;
-    for (let row = 0; row < rows; row++)
-      for (let col = 0; col < columns; col++) {
-        const px = -map.width / 2 + (col + 0.5) / 2,
-          pz = -map.depth / 2 + (row + 0.5) / 2;
-        let nearest = Infinity;
-        for (let i = 1; i < canal.points.length; i++) {
-          const a = canal.points[i - 1],
-            b = canal.points[i],
-            dx = b.x - a.x,
-            dz = b.z - a.z;
-          const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
-          nearest = Math.min(nearest, Math.hypot(px - a.x - dx * t, pz - a.z - dz * t));
-        }
-        let into = half - nearest;
-        for (const c of canal.crossings) {
-          if (c.swing) continue;
-          const gap = inside(c, px, pz);
-          if (gap < 0) into = Math.min(into, gap);
-        }
-        values[row * columns + col] = into;
-      }
-    canalFields.set(canal, (field = { columns, rows, values }));
-  }
-  const col = Math.floor((x + map.width / 2) * 2),
-    row = Math.floor((z + map.depth / 2) * 2);
-  if (col < 0 || row < 0 || col >= field.columns || row >= field.rows) return -Infinity;
-  let into = field.values[row * field.columns + col];
-  if (into > -4)
-    for (const c of canal.crossings) {
-      if (!c.swing || !swingClosed(c, map)) continue;
-      const gap = inside(c, x, z);
-      if (gap < 0) into = Math.min(into, gap);
-    }
-  return into;
-}
 // The deck of a shut swing span, where the ground stands at bank height.
 function swingDeck(x: number, z: number, map: MapDefinition) {
   for (const c of map.canal!.crossings)
@@ -1560,6 +1495,7 @@ function walksUpBank(a: Vec, b: Vec, map: MapDefinition) {
   return false;
 }
 export { dist };
+export { canalDepthInto, swingClosed, type Canal, type CanalCrossing } from "./canal-water";
 // A climb from a through a blast hole (src/wall-holes.ts) that lands at b:
 // a bot's way through a wall a shell or grenade opened. Only near a recorded
 // hole, so windows and intact walls route as before.

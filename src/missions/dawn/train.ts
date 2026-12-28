@@ -6,9 +6,10 @@ import { trainFrom, tunnelAt } from "../../flight/land";
 import { toward } from "../../flight/model";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
-import type { AirState, MissionState, Plane } from "../types";
+import type { AirState, MissionState } from "../types";
 import { apart, burst, enemy, lead, news, shoot } from "./planes";
-import { carAt, wagonsLeft } from "./state";
+import { nearest } from "./foes";
+import { carAt, flyingCrews, wagonsLeft } from "./state";
 import { patrolRules as R } from "./rules";
 
 const { length } = R.train;
@@ -41,7 +42,7 @@ export function hitWagon(g: Game, m: MissionState, i: number, amount: number) {
   if (i < a.train.length - 1) m.tally[`chain${i}`] = g.tick + 12 + Math.floor(g.random() * 14);
 }
 /** Its running and its guns, a tick at a time; true once there is no train left to go after. */
-export function runTrain(g: Game, m: MissionState, own: Plane) {
+export function runTrain(g: Game, m: MissionState) {
   const a = m.air!,
     t = m.tally,
     { at, speed } = a.line,
@@ -68,7 +69,7 @@ export function runTrain(g: Game, m: MissionState, own: Plane) {
       if (i > 0 && i < head) t.away = (t.away ?? 0) + 1;
     }
   }
-  tailGuns(g, a, own);
+  tailGuns(g, m);
   if (wagonsLeft(a) || Object.keys(t).some((key) => key.startsWith("chain"))) return false;
   // Most of it blown up will do.
   const got = (t.away ?? 0) * 2 < head - 1;
@@ -79,16 +80,19 @@ export function runTrain(g: Game, m: MissionState, own: Plane) {
   t.second = 1;
   delete t.away;
   delete t.hurry;
-  Object.assign(a, makeUpTrain(g, R.train.second));
-  a.bombs = Math.max(a.bombs, R.bombs);
+  Object.assign(a, makeUpTrain(g, R.train.second + (a.crews.length > 1 ? R.pair.second : 0)));
+  for (const c of a.crews) c.bombs = R.bombs;
   news(g, "trainAway");
   return false;
 }
 /** The two guns at its tail: long bursts at whatever comes near, by turns. */
-function tailGuns(g: Game, a: AirState, own: Plane) {
-  if (a.train[0] <= 0 || a.hp <= 0 || a.ground || g.tick % 3 || g.tick % 100 > 62) return;
+function tailGuns(g: Game, m: MissionState) {
+  const a = m.air!,
+    up = flyingCrews(m).filter(({ c }) => !c.ground);
+  if (a.train[0] <= 0 || !up.length || g.tick % 3 || g.tick % 100 > 62) return;
   const q = carAt(a, 0),
-    from = { x: q.x, y: q.y + 3.2, z: q.z };
+    from = { x: q.x, y: q.y + 3.2, z: q.z },
+    { own } = nearest(up, from);
   if (apart(from, own) > R.train.gunReach) return;
   shoot(g, from, toward(from, lead(from, { vx: 0, vy: 0, vz: 0 }, own)), 0.026, undefined, onDifficulty(g, R.train.gunRound), enemy);
 }

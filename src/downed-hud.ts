@@ -7,9 +7,11 @@ import { sapperRules, wireInReach } from "./sapper";
 import { shownName } from "./soldier-names";
 import { partyOf } from "./stretcher";
 import { dist } from "./map";
+import { momentPrompt } from "./moment-view";
 import { soldierHealth } from "./weapon-stats";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
+import { dressLimit } from "./lull";
 
 const bar = (share: number) =>
   `<div class="bar care-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, share)) * 100)}%"></i></div>`;
@@ -66,6 +68,12 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   // A sapper at the wire (src/sapper.ts).
   if (p.wireCut) return `<small>CUTTING WIRE · KEEP HOLDING ${use}</small>${bar(p.wireCut.ticks / sapperRules.cutTicks)}`;
   if (wireInReach(g, p)) return `<small class="care-prompt">HOLD ${use} · CUT WIRE</small>`;
+  // The charge of the battlefield's great moment (src/moments.ts).
+  const charge = momentPrompt(g, p, use);
+  if (charge)
+    return charge.done === undefined
+      ? `<small class="care-prompt">${charge.text}</small>`
+      : `<small>${charge.text}</small>${bar(charge.done)}`;
   // A gallery of Fort Vaux to shut or clear (src/barricades.ts).
   const wall = barricadeAt(g, p);
   if (wall && p.bagging) {
@@ -83,9 +91,11 @@ export function careHud(g: Game, p: Soldier, use: string): string {
 }
 
 // A quieter line under the vitals for a light wound you can still dress.
-export function dressingHint(g: Pick<Game, "aidPosts" | "offensive" | "sectors">, p: Soldier, use: string): string {
+export function dressingHint(g: Pick<Game, "aidPosts" | "offensive" | "sectors" | "tick" | "phase">, p: Soldier, use: string): string {
   const post = aidPostFor(aidPostsOpen(g), p),
     way = post && !aidPostAt([post], p) ? `<small>AID POST · ${Math.round(dist(post, p))} m</small>` : "";
   if (isMedic(p)) return p.hp > 0 && !p.downed && p.hp < 100 ? `<small>HOLD ${use} · HEAL</small>` : way;
-  return p.hp > 0 && !p.downed && !p.dressed && p.hp < downedRules.dressBelow ? `<small>HOLD ${use} · HEAL (ONCE)</small>` : way;
+  return p.hp > 0 && !p.downed && !p.dressed && p.hp < dressLimit(g, downedRules.dressBelow)
+    ? `<small>HOLD ${use} · HEAL (ONCE)</small>`
+    : way;
 }

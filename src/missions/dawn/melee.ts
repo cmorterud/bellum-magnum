@@ -8,14 +8,17 @@ import { onDifficulty } from "../crew";
 import type { MissionState, Plane } from "../types";
 import { apart, newPlane, news } from "./planes";
 import { patrolRules as R } from "./rules";
-import { foes, mates } from "./state";
+import { flyingCrews, foes, mates } from "./state";
 
 /** The circus waits in a wheel over the front, between the players and home. */
 export function callCircus(g: Game, m: MissionState, own: Plane) {
   const t = m.tally,
-    n = onDifficulty(g, R.circus),
+    two = m.air!.crews.length > 1,
+    n = onDifficulty(g, R.circus) + (two ? onDifficulty(g, R.pair.circus) : 0),
     z = Math.max(-900, Math.min(900, own.z * 0.5));
   for (const p of mates(m)) p.hp = R.mateHp;
+  // Whoever is about already is shared out afresh with the rest.
+  for (const p of foes(m)) delete t[`for${p.id}`];
   for (let i = 0; i <= n; i++) {
     const ace = i === n,
       id = ++t.planes,
@@ -31,32 +34,33 @@ export function callCircus(g: Game, m: MissionState, own: Plane) {
     t[`rest${id}`] = 0;
   }
   t.fight = 0;
-  t.fightNeed = onDifficulty(g, R.fightNeed);
+  t.fightNeed = onDifficulty(g, R.fightNeed) + (two ? onDifficulty(g, R.pair.need) : 0);
   t.fightKills = t.down ?? 0;
   t.fightSaves = t.saved ?? 0;
   delete t.met;
   news(g, "melee", n);
 }
 /** Shares the enemy out between the players and the squadron, now and again. Returns whether the fight is over. */
-export function runMelee(g: Game, m: MissionState, own: Plane) {
+export function runMelee(g: Game, m: MissionState) {
   const t = m.tally,
+    up = flyingCrews(m),
     all = foes(m).filter((p) => p.kind !== "triplane");
   t.fight = (t.down ?? 0) - t.fightKills + (t.saved ?? 0) - t.fightSaves;
   if (t.fight >= t.fightNeed || g.tick - m.since > R.fightSeconds * 30 || all.length < 3) return true;
   // Nobody comes on before the two sides meet.
   if (!t.met) {
-    if (g.tick - m.since < 600 && !all.some((p) => apart(p, own) < 520)) return false;
+    if (g.tick - m.since < 600 && !up.some(({ own }) => all.some((p) => apart(p, own) < 520))) return false;
     t.met = 1;
   }
   if ((g.tick - m.since) % 20) return false;
   const friends = mates(m);
-  let mine = all.filter((p) => t[`for${p.id}`] === 1).length;
+  const after = (q: Plane) => all.filter((p) => t[`for${p.id}`] === q.id).length;
   for (const p of all) {
     if (p.prey !== undefined || t[`for${p.id}`] || g.tick < t[`rest${p.id}`]) continue;
-    // The nearest few make for the players.
-    if (mine < onDifficulty(g, R.onPlayers)) {
-      mine++;
-      t[`for${p.id}`] = 1;
+    // A few make for each crew of players.
+    const free = up.find(({ own }) => after(own) < onDifficulty(g, R.onPlayers));
+    if (free) {
+      t[`for${p.id}`] = free.own.id;
       continue;
     }
     const chased = (q: Plane) => all.filter((o) => o.prey === q.id).length;

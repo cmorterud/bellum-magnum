@@ -1,3 +1,4 @@
+import { lullRules } from "./lull";
 import { describe, expect, it, vi } from "vitest";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
@@ -81,7 +82,8 @@ describe("lanes", () => {
     const [told] = hold(g, "red", "G");
     const bonus = laneBonus(plan, 9);
     expect(told).toMatchObject({ phase: "taken", flags: ["G"], taken: 1, lane: { name: "North", opens: "D" } });
-    expect(g.offensive!.deadline).toBe(before.deadline + bonus.seconds * 30);
+    // The quiet that follows is off the clock.
+    expect(g.offensive!.deadline).toBe(before.deadline + bonus.seconds * 30 + lullRules.ticks);
     expect(g.reinforcements.remaining.red).toBe(before.men + Math.round(6 * bonus.perSoldier));
     expect(status(g, "DEFABC")).toEqual(["open", ...Array(5).fill("locked")]);
     expect(status(g, "GHI")).toEqual(["open", "open", "open"]);

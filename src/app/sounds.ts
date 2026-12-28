@@ -4,6 +4,7 @@ import { SoundCues } from "../sound-cues";
 import { BattlefieldFeedback } from "../battlefield";
 import { MenVoices } from "../men-voices";
 import { CoopVoices } from "../coop/salute";
+import { MarkEar } from "../coop/squad-marks";
 import { soundCueLayer } from "./page-shell";
 import { renderReview } from "./params";
 import { training } from "./page-map";
@@ -28,6 +29,7 @@ export function updateSoundCues(now: number) {
 }
 export const coopSaluteVoices = new CoopVoices(),
   coopRallyVoices = new CoopVoices();
+export const markEar = new MarkEar();
 export function sound(freq: number, length = 0.08, volume = 0.04) {
   audio?.tone(freq, length, volume);
 }

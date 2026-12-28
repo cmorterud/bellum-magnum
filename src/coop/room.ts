@@ -21,6 +21,7 @@ import {
   SentObject,
   SentTree,
   wireChange,
+  type WireChange,
   wireDrop,
   wireHalfTick,
   wireSnapshot,
@@ -37,7 +38,7 @@ import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
 import { SoldierRelay, type RelayView } from "./soldier-relay";
-import { spotFrom, spotRules, spotShowing, type SpotMark } from "../spotting";
+import { pointOut, spotShowing, type SpotMark } from "../spotting";
 import { warmTankRoutes, type Tank } from "../tanks";
 import { roundHonours, RoundLedger, type RoundHonours } from "../round-honours";
 import { allowedRewind, FairPlayStats, fairPlayRules, StepBudget } from "./fair-play";
@@ -73,7 +74,10 @@ export function foldInputs(older: Input, newer: Input): Input {
   const input: Input = { ...newer, command };
   if (older.salute) input.salute = true;
   if (older.rally) input.rally = true;
-  if (older.spot) input.spot = true;
+  if (older.spot && !newer.spot) {
+    input.spot = true;
+    if (older.point) input.point = older.point;
+  }
   return input;
 }
 // Held stances and views (crouch, prone, first person, aim) don't count: a
@@ -148,9 +152,9 @@ export class CoopRoom {
   private readonly spots: (SpotMark | null)[];
   private events: Event[] = [];
   // Every destruction change of the round, in order, for a player who joins
-  // again (src/destruction.ts replayDestruction).
-  readonly history: DestructionChange[] = [];
-  // The same changes as sent, each serialized once (see historyJson).
+  // again (src/destruction.ts replayDestruction). Kept only as sent, each
+  // serialized once: the changes themselves name every cell a shell dug, 18 MB
+  // by the end of a round on Ypres, where a room has 128 MB for everything.
   private readonly historyWire: string[] = [];
   private readonly relay: SoldierRelay;
   private readonly sent: { cards: SentCopies; drops: SentCopies; rest: SentTree; relay: SoldierRelay };
@@ -239,7 +243,7 @@ export class CoopRoom {
     }
     // A newcomer's inputs count from one again.
     this.inputs[seat] = inputState(this.stepTicks);
-    this.rallies[seat] = null;
+    this.rallies[seat] = this.spots[seat] = null;
     this.game.selectLoadout(p, kit);
     // Change kit on the spot unless the soldier is busy with a gun, tank or
     // wound; then the kit comes with the next life.
@@ -268,7 +272,7 @@ export class CoopRoom {
       this.game.players[seat].name = undefined;
     }
     this.clearInput(seat);
-    this.rallies[seat] = null;
+    this.rallies[seat] = this.spots[seat] = null;
   }
 
   seated(seat: Seat) {
@@ -429,9 +433,7 @@ export class CoopRoom {
           if (beckonHandsFree(player, tick, command)) point.beckon = true;
           this.rallies[seat] = point;
         }
-        const lastSpot = this.spots[seat];
-        if (entry.spot && player.hp > 0 && (!lastSpot || tick - lastSpot.tick >= spotRules.cooldownTicks))
-          this.spots[seat] = spotFrom(this.game, player, command.yaw, command.pitch) ?? lastSpot;
+        if (entry.spot && player.hp > 0) pointOut(this.game, player, this.spots, command, entry.point);
         if (
           entry.salute &&
           tick - this.salutes[seat] >= saluteCooldownTicks &&
@@ -475,8 +477,7 @@ export class CoopRoom {
     for (const e of this.game.events)
       if (e.type === "destruction") {
         recordShapes(this.game.map, e.change);
-        this.history.push(e.change);
-        this.historyWire.push(JSON.stringify(wireChange(e.change)));
+        this.remember(e.change);
       }
   }
 
@@ -486,7 +487,18 @@ export class CoopRoom {
     return (this.ended ??= roundHonours(this.game, this.ledger, !!this.setup.public));
   }
 
-  /** The whole history in its wire form, for a player who joins again. */
+  remember(change: DestructionChange) {
+    this.historyWire.push(JSON.stringify(wireChange(change)));
+  }
+  /** How many changes the round has seen. */
+  get changes() {
+    return this.historyWire.length;
+  }
+  /** Those changes, as a page is sent them (readChange makes them whole). */
+  history(): WireChange[] {
+    return JSON.parse(this.historyJson());
+  }
+  /** The same as JSON, for a player who joins again. */
   historyJson() {
     return "[" + this.historyWire.join(",") + "]";
   }
@@ -642,6 +654,7 @@ export function battleSnapshot(
     flares: g.flares,
     strafes: g.strafes,
     ...(g.mine ? { mine: g.mine } : {}),
+    ...(g.moment ? { moment: g.moment } : {}),
     sections: g.sections,
     fires: g.fires,
     offensive: g.offensive,

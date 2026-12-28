@@ -12,6 +12,7 @@
 // tank throws a track and becomes a pillbox; a destroyed one leaves a wreck
 // that stops bullets, and its crew bail out. Tanks also ditch in gaps too
 // wide to bridge, such as shell-widened trenches, and now and then stall.
+import { tankWaits } from "./lull";
 import { sceneHolds } from "./phase-scenes";
 import { smokeHides } from "./smoke";
 import { objectiveOpen } from "./offensive";
@@ -369,7 +370,7 @@ export function rayHull(t: Tank, a: V3, b: V3): number {
   return t0;
 }
 
-export function rayTanks(g: Game, a: V3, b: V3, ignore?: Tank): { t: number; tank?: Tank } {
+export function rayTanks(g: Partial<Pick<Game, "tanks">>, a: V3, b: V3, ignore?: Tank): { t: number; tank?: Tank } {
   let best = 1,
     hit: Tank | undefined;
   for (const tank of g.tanks?.list ?? []) {
@@ -1591,6 +1592,12 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
   }
   const goal = bot.objective;
   if (!goal || !mobile(t)) return c;
+  if (tankWaits(g, t)) {
+    // Standing still on purpose is not being stuck.
+    bot.best = undefined;
+    bot.check = { x: t.x, z: t.z, tick: g.tick, yaw: t.yaw };
+    return c;
+  }
   const d = dist(goal, t);
   // Rocking back and forth without getting closer counts as stuck too.
   // Distance left along the planned route, so a detour is not mistaken for it.

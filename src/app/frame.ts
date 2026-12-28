@@ -7,9 +7,11 @@ import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
 import { coopState } from "./coop-state";
 import { recordFlight } from "../missions/brief";
+import { crewOf, planeOf } from "../missions/dawn/state";
 import { missionScript } from "../missions/scripts";
 import { airshipKit } from "../render/map-models";
 import { playsItself } from "../missions/director";
+import { shownName } from "../soldier-names";
 import { botCommand } from "../bot-brain";
 import { idle } from "../command";
 import { introRules } from "../match-intro";
@@ -37,6 +39,7 @@ import { dist } from "../map";
 import { blackedOut } from "../night";
 import { generator } from "../missions/raid-ground";
 import { playGenerator, playSledge, playTrain } from "../train-audio";
+import { momentLine } from "../moment-view";
 import { mineLine, mineTremble, mineHeard } from "../mine-view";
 import { enclosure } from "../gun-voices";
 import { fortAcoustics } from "../fort-acoustics";
@@ -55,7 +58,7 @@ import { periscopeRaised } from "../periscope";
 import { mates } from "../coop/hud";
 import { playerSquad } from "../player-squads";
 import type { RallyPoint } from "../coop/protocol";
-import { spotShowing } from "../spotting";
+import { squadMarks } from "../coop/squad-marks";
 import { maxNetProfileMs } from "../coop/net-profile";
 import {
   deathVeil,
@@ -65,6 +68,7 @@ import {
   combatFeedback,
   gasScreen,
   killerPin,
+  momentPin,
   ironView,
   sectionView,
   aidPostView,
@@ -127,7 +131,7 @@ import {
   uiTime,
   setUiTime,
 } from "./battle-state";
-import { sound, battlefield, scored, skyPlanes, updateSoundCues, coopRallyVoices, coopSaluteVoices } from "./sounds";
+import { sound, battlefield, scored, skyPlanes, updateSoundCues, markEar, coopRallyVoices, coopSaluteVoices } from "./sounds";
 import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
 import { tallyReporter, fieldReports } from "./reports";
 import { hitFeel } from "./hit-feel";
@@ -210,20 +214,22 @@ function turnToWatch(p: Soldier, dt: number) {
       setSeated(p.id);
       return;
     }
-    const own = game.mission?.planes?.find((q) => q.side === "ours");
+    const air = game.mission?.air,
+      crew = crewOf(game.mission, p.id),
+      own = air ? planeOf(game.mission!, crew) : game.mission?.planes?.find((q) => q.side === "ours");
+    // Without a machine he looks about as he likes, from behind the other crew's.
     if (!own) return;
-    const crew = game.mission?.air;
-    if (crew) {
+    if (air && crew) {
       // The pilot looks where he wants her to go, and leans on the rudder; the other man's seat comes round with her.
       const flies = p.id === crew.pilot,
         seat = p.id * 2 + Number(flies),
         // In the squadron he only looks about; when he is given the stick she goes on the way she was going.
-        handed = flies && !crew.rails && railed && Math.abs(angleDelta(own.yaw, yaw)) > 0.5;
-      railed = !!crew.rails;
+        handed = flies && !air.rails && railed && Math.abs(angleDelta(own.yaw, yaw)) > 0.5;
+      railed = air.rails;
       if (seated !== seat || handed) {
         setYaw(own.yaw + (flies ? 0 : Math.PI));
         setPitch(flies ? 0 : 0.05);
-      } else if (flies && !crew.rails) setYaw(yaw + steer().x * 0.9 * dt);
+      } else if (flies && !air.rails) setYaw(yaw + steer().x * 0.9 * dt);
       else setYaw(yaw + own.turn * 30 * dt);
       // Climbing out along the wing he faces the fire, and his gun again on the way back.
       if (!flies && crew.fire && crew.fire.out > 0 && crew.fire.out < 1) {
@@ -269,6 +275,12 @@ function turnToWatch(p: Soldier, dt: number) {
 // In an aeroplane: the crew's marks and dials (src/flight/hud.ts), and the guns that answer to no soldier's shot.
 let heardTick = -1;
 let flightHud: import("../flight/kit").FlightHud | undefined;
+/** Who is in the players' other machine, by name. */
+function otherAirmen(p: Soldier) {
+  const c = game.mission?.air?.crews.find((q) => q.pilot !== p.id && q.gunner !== p.id);
+  const names = [c?.pilot, c?.gunner].filter((id): id is number => id !== undefined && game.humanPlayerIds.includes(id));
+  return names.length ? names.map((id) => shownName(game, game.players[id]).toUpperCase()).join(" AND ") : undefined;
+}
 function drawFlight(tick: number, dt: number) {
   const m = game.mission,
     p = game.localPlayer,
@@ -291,6 +303,7 @@ function drawFlight(tick: number, dt: number) {
     eye: renderer.camera.getPosition(),
     forward: renderer.camera.forward,
     show: !paused && !intro,
+    others: otherAirmen(p),
     ammo: p.ammo,
     reserve: p.reserve,
     reloading: !!p.reloadAt,
@@ -347,6 +360,7 @@ export function stepSimulation() {
         salute: buttons.pendingSalute,
         rally: buttons.pendingRally,
         spot: buttons.pendingSpot,
+        point: buttons.pendingPoint,
         back: !!input.melee && !!takedownTarget(game, game.localPlayer),
         watch: spectator.current ?? undefined,
       },
@@ -359,6 +373,7 @@ export function stepSimulation() {
       else playThrust(audio, null, blunt(lunged.kind), undefined, game.localPlayerId);
     }
     buttons.pendingSalute = buttons.pendingRally = buttons.pendingSpot = false;
+    buttons.pendingPoint = undefined;
     // The shot is seen and heard at the trigger; the server's round follows.
     if (fired && coopState.client) {
       const drawn = { ...(coopState.client.drawn ?? game.localPlayer), yaw, pitch, ...coopState.client.fire.recoil };
@@ -548,7 +563,7 @@ function runFrame(now: number) {
       if (audio && scored()) audio.music.update(whistleIn(game));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
-      const mined = mineLine(game) ?? rollingLine(game) ?? voyageLine(game);
+      const mined = mineLine(game) ?? momentLine(game) ?? rollingLine(game) ?? voyageLine(game);
       if (mined) {
         setCallout(mined);
         setCalloutUntil(performance.now() + 400);
@@ -623,7 +638,7 @@ function runFrame(now: number) {
           );
       }
       if (wholeTick % 3 === 0 && game.mission?.air) {
-        const note = flightKit().engineNote(game.mission, game.tick);
+        const note = flightKit().engineNote(game.mission, game.tick, game.localPlayerId);
         audio?.aircraft(note.level, note.pitch);
       } else if (wholeTick % 3 === 0 && renderer.skyLifeOn) {
         const drone = aircraftDrone(aircraftAt(game.map, game.tick / 30, skyPlanes), { x: p.x, y: p.y + eyeHeightOf(p), z: p.z });
@@ -715,6 +730,7 @@ function runFrame(now: number) {
     }
     updateTrainingMarker();
     updateDeathScreen(now);
+    momentPin.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !sceneShown());
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     drawValour(now);
     drawHold();
@@ -791,15 +807,19 @@ function runFrame(now: number) {
         .map((m) => coopState.rallies[m.seat])
         .reduce<RallyPoint | null>((a, r) => (r && (!a || r.tick > a.tick) ? r : a), null);
       coopHud.drawRally(renderer, player, showMarkers && hearSignal ? rally : null, drawTick);
-      // Spots by you and your squad: an enemy where he is now, else the place.
-      const spots = [player.id, ...others.map((m) => m.seat)].flatMap((seat) => {
-        const mark = coopState.spots[seat];
-        if (!spotShowing(mark, drawTick)) return [];
-        const enemy = mark.enemy !== undefined ? game.players[mark.enemy] : undefined;
-        if (mark.enemy !== undefined && (!enemy || enemy.hp <= 0)) return [];
-        return [{ at: enemy ?? mark.at, enemy: !!enemy }];
-      });
-      coopHud.drawSpots(renderer, player, showMarkers ? spots : []);
+      // What you and your squad have pointed at; both maps show it too.
+      const squad = [player.id, ...others.map((m) => m.seat)];
+      coopState.marks = squadMarks(
+        game,
+        player.id,
+        squad,
+        coopState.spots,
+        drawTick,
+        (seat) => others.find((m) => m.seat === seat)?.name ?? "Teammate",
+      );
+      coopHud.drawSpots(renderer, player, showMarkers ? coopState.marks : []);
+      const news = markEar.listen(squad, coopState.spots, drawTick);
+      if (news && hearSignal) sound(news === "mark" ? 1500 : 1050, 0.06, 0.045);
       coopHud.salutes(game.tick, player.id, coopState.salutes, playing && coopState.connected[player.id], others);
       coopHud.connection(coopState.client && game.phase === "playing" ? coopState.client.connection(now) : undefined, others);
       if (netProfile?.recording) {

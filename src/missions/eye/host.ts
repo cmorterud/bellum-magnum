@@ -188,6 +188,8 @@ export function readyHost(g: Game, m: MissionState) {
   wayOf(g, n);
   m.tally.laid = n + 1;
 }
+/** All of them at once, for a go that starts with the attack. */
+export const layWays = (g: Game) => lanes.forEach((_, i) => wayOf(g, i));
 export function host(g: Game, m: MissionState) {
   if (m.tally.host === undefined) {
     // Not to be had before their time.

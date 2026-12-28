@@ -119,6 +119,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     return e;
   };
   r.createSoldier(p);
+  r.deathHits = new Map();
   r.people[0].findComponents = (() => {
     const found: pc.RenderComponent[] = [];
     const visit = (e: pc.Entity) => {

@@ -23,6 +23,14 @@ soldier beckons. Weapon actions take priority and the call still goes through.
 Each player can place a new marker every five seconds. Rebind **On me** in
 Controls.
 
+Press **Y** or the middle mouse button to point at whatever is under your
+sights: an enemy, his tank, a flag, a wounded comrade or just a place. Your
+squad (`src/player-squads.ts`) sees it with your name for eight seconds (six
+for an enemy or tank) over the battle, on the minimap and on the map, and hears
+one tick. With the map (**N**) open, Y points at the cursor. A squadmate who
+points at your mark answers it, and yours then says they are going
+(`pointOut` in `src/spotting.ts`).
+
 After a completed round, the scoreboard stays open. Each player can choose a new kit and click **Ready for rematch** or cancel their ready state. The room waits five minutes for everyone still in it to be ready, or for the leader to move the squad; if it closes, **Rejoin the squad** (or the leader's **Move the squad** button) opens it again at the same address; a player who drops for more than 5 seconds no longer holds up the rest, and their seat is emptied after a minute, and a player who joins during the lobby readies up with the others. The next round uses the same invite and player seats with a fresh battlefield and score. A reconnect during the rematch lobby restores the previous result and ready selection.
 
 For the Fort Vaux immersion check, start at the Barracks and follow the signs to the Cistern: east out of the Barracks and down the stair on the right. Listen for the longer reflections and water drips at the bottom, and for the short reflections of the Service Passage. From the Barracks, you can also follow the Sunken Yard signs south and cross to the East Casemate. The Yard has open-air wind and dry reports. Try the routes with audio muted to check that the signs and painted Cistern markers are enough to navigate.
@@ -55,6 +63,8 @@ Anyone on the live site can play co-op. **Raise squad** on the co-op page (`/co-
 On the free Workers plan a busy day can use up the Durable Object allowance (100,000 requests and 13,000 GB-s a day; each player's 30 inputs a second count as one request per 20 messages, so an eight-minute four-player round uses roughly 2,900 requests and 60 GB-s, and the plan holds about 30 such rounds a day; the $5 Workers Paid plan raises that to millions). Cloudflare then refuses co-op connections until the daily reset, without charging. To close open squads for a while, set the Actions variable `COOP_SQUADS` to `off` and run **Production deploy** with Deploy now; the private test rooms keep working. Delete the variable (or set `on`) to reopen.
 
 **Join a squad.** The co-op page lists open squads with a free place: battlefield, side, players, whether the round has started, and a ping timed once per page against that squad's room. **Join** loads that battlefield and joins the squad. A squad is listed when its first player leaves **Open squad** on when raising it (the default, remembered per browser); switch it off for an invite-only squad. Rooms report to one `SquadLobby` Durable Object (`worker/squad-lobby.ts`) on every change and once a minute, and drop off after 150 seconds without a report or once full. Visitors read `GET /coop-squads`, cached for 10 seconds in each Worker instance. The board stays out of automated browsers, like the War Office board.
+
+**Play with anyone.** Each card on the missions page has this button. It joins an open squad on that mission, one at the chosen level if there is one (`pickSquad` in `src/coop/squads.ts`), or else raises a squad that is listed whatever "Let anyone join" was last set to (`&anyone=1`). A stranger can come in at any stage: he starts beside a friend who is on his feet.
 
 ### Private test room
 

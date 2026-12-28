@@ -1,7 +1,7 @@
 import { groundHeight, type Box, type MapDefinition, type TrenchLine, type WireSegment } from "./map";
 import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
-import type { FallPlan } from "./phase-scenes";
+import type { MomentPlan } from "./moment-plan";
 import type { CtfLayout } from "./ctf";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, onceWork } from "./lazy-map";
@@ -750,9 +750,10 @@ function* build() {
   const villageFootprints = plots.map((p) => ({ x: p.x, z: p.z, ...plotSize(p) }));
 
   let even!: MapDefinition;
-  // As the village falls, a shell in the tower brings it down through the nave
-  // into the square, the Virgin before it. The heap is cover for whoever fights
-  // over the flag after; gaps in it leave the way north open.
+  // Its great moment (src/moments.ts): a charge at the foot of the church tower, or
+  // enough heavy shells, brings it down across the square, the Virgin before it.
+  // What is left shuts the street through the village to tanks and is cover from
+  // side to side of the square, with gaps a man gets through.
   const heap = (n: number, x: number, z: number, w: number, d: number, h: number): Box => ({
     id: `so-fallen-tower-${n}`,
     x,
@@ -763,26 +764,48 @@ function* build() {
     kind: "rubble",
     landmark: "E",
     rubbleStyle: "picardy-chalk",
-    maxHp: 400,
+    maxHp: 900,
   });
-  const churchFalls: FallPlan = {
+  const churchFalls: MomentPlan = {
+    id: "church-tower",
+    by: "either",
+    charge: { x: 3.2, z: -21 },
+    opens: 60,
+    light: 5,
+    cut: 3,
+    fuse: 14,
+    strength: 420,
     pieces: "so-church-tower-",
-    figure: "so-church-tower-virgin",
-    lies: "so-fallen-virgin",
-    foot: { x: 0, z: -19.2 },
-    toward: { x: 0, z: 1 },
-    camera: { x: 4, y: 1.5, z: 12 },
-    look: { x: -0.5, y: 8.5, z: -17 },
+    drop: 2.4,
+    fall: {
+      kind: "topple",
+      foot: { x: 0, z: -19.2 },
+      toward: { x: 0.28, z: 0.96 },
+      figure: "so-church-tower-virgin",
+      lies: "so-fallen-virgin",
+    },
     leaves: [
       { id: "so-fallen-virgin", x: -5.4, z: -4.6, w: 1.5, d: 6.4, h: 1.15, kind: "rubble", landmark: "E", maxHp: 600 },
-      heap(0, -1.9, -16, 2.6, 2.2, 1.3),
-      heap(1, 1.7, -11.4, 2.4, 2.2, 1.15),
-      heap(2, -1.4, -7.4, 2.8, 1.8, 1.25),
-      heap(3, 1.9, -5, 2.4, 1.5, 0.95),
+      heap(0, -1.4, -16, 2.6, 2.2, 1.3),
+      heap(1, 2.2, -11.4, 3, 2.6, 2.4),
+      heap(2, -0.6, -7.4, 2.8, 1.8, 1.25),
+      heap(3, 3, -5.8, 2.8, 2, 1.3),
+      // Across the street.
+      heap(6, 4.4, -2.2, 3.2, 2.6, 2.7),
+      heap(7, 5.7, 1.4, 3, 3.4, 3.1),
       // The stump of the tower.
       heap(4, -1.2, -21.6, 2.6, 3.6, 2.1),
       heap(5, 1.3, -21, 2.4, 3.2, 1.5),
     ],
+    danger: { a: { x: 0, z: -19 }, b: { x: 4.6, z: 0 }, r: 3.6, when: "landing" },
+    middle: { x: 1.8, y: 4, z: -11 },
+    words: {
+      name: "THE CHURCH TOWER",
+      light: "BRING DOWN THE TOWER",
+      under: "UNDER THE TOWER",
+      done: "THE CHURCH TOWER IS DOWN",
+      weapon: "Falling masonry",
+    },
   };
   const map: MapDefinition = {
     id: "spring-offensive",
@@ -794,6 +817,7 @@ function* build() {
     playArea: { width: playWidth, depth: playDepth },
     boundary: { warningTicks: 5 * 30, wireDepth: 3 },
     backdrop: true,
+    moment: churchFalls,
     // 64 a side is the target once frame time allows it; today's matches start at 50.
     defaultTeamSize: 64,
     maxTeamSize: 64,
@@ -812,6 +836,7 @@ function* build() {
       // 40 rather than 64 (Cody, 2026-12-23): in bot matches about seven enemies had
       // a line on a man near an open flag instead of twelve, and flanking was as common.
       teamSize: 40,
+      lull: true,
       // How far back the British come up sets the balance: in bot matches Germany
       // won 0 of 3 with them 10 m nearer and 4 of 4 with them 10 m further back,
       // and 2 of 4 here (2026-12-25).
@@ -833,7 +858,7 @@ function* build() {
       even: () => even,
       scenes: [
         { flags: ["G", "H", "I"], title: "The outpost line has fallen" },
-        { flags: ["E"], title: "The village has fallen", fall: churchFalls },
+        { flags: ["E"], title: "The village has fallen" },
         { flags: ["D", "E", "F"], title: "The battle zone has fallen" },
       ],
     },

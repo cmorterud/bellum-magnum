@@ -647,6 +647,10 @@ a.headquarters-link:hover { background: #3f5856; }
 .killer-pin span { order:-1;padding:3px 8px;background:#142323d9;border-bottom:2px solid #e39a80;white-space:nowrap; }
 .killer-pin i { width:0;height:0;border:6px solid transparent;border-top:9px solid #e39a80;border-bottom:0; }
 .killer-pin.edge i { border-top:0;border-bottom:11px solid #e39a80; }
+/* The charge of the battlefield's great moment (src/app/moment-pin.ts). */
+.moment-pin span { border-bottom-color:#ffb347; }
+.moment-pin i { border-top-color:#ffb347; }
+.moment-pin.edge i { border-bottom-color:#ffb347; }
 .death-countdown { margin:0 0 10px;color:#f3d49a;font-size:22px;font-weight:700; }
 .combat-notices { position:absolute;right:0;bottom:calc(100% + 6px);width:max-content;max-width:280px;text-align:right; }
 .assist-notice { margin:5px 0;padding:8px 11px;background:#142323da;border-right:2px solid #dfcb8e;font-size:11px;letter-spacing:.035em;color:#eee2ba; }
@@ -776,6 +780,8 @@ a.headquarters-link:hover { background: #3f5856; }
 .minimap-barrage { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(0deg, rgba(240, 120, 60, 0.55) 0 4px, rgba(240, 160, 80, 0.25) 4px 8px); box-shadow: 0 0 6px rgba(255, 120, 40, 0.5); pointer-events: none; }
 .minimap-barrage.waiting { background: repeating-linear-gradient(0deg, rgba(240, 160, 80, 0.45) 0 3px, transparent 3px 9px); box-shadow: none; }
 /* The ground over the mine, from the warning until it goes up. */
+/* Its charge, while a man of your side can work it (src/moment-view.ts). */
+.minimap-mine.charge { width: 9px !important; height: 9px !important; border-radius: 0; background: #ffb347; transform: translate(-50%, -50%) rotate(45deg); }
 .minimap-mine { position: absolute; border: 2px solid #ffb347; border-radius: 50%; background: rgba(255, 90, 40, 0.38); transform: translate(-50%, -50%); pointer-events: none; }
 /* Fixed in the middle, always pointing up: the map turns, not the arrow. */
 .minimap-player {
@@ -1040,6 +1046,8 @@ a.headquarters-link:hover { background: #3f5856; }
 .hud-compact .match > div:first-child { padding: 5px 20px; }
 .hud-compact .match b#blue, .hud-compact .match b#red { font-size: 24px; }
 .hud-compact .battle-sidebar { top: 14px; width: 160px; }
+/* Online the players' connections are written above it, two lines with a full squad. */
+.hud-compact:has(#coop-ping:not([hidden])) .battle-sidebar { top: 40px; }
 .hud-compact #minimap { width: 116px; }
 .hud-compact :is(.brand span, .hint, .reinforcement-hint, .section-roster div, .controls span, .controls:not(:has(b)), .identity-notice > :not(strong), .flag-sector.locked, .flag-sector.taken) { display: none; }
 .hud-compact #ammo > small:nth-of-type(n + 4):not(.artillery-ready) { display: none; }
@@ -1621,8 +1629,8 @@ body > :is(#about-game, .static-article) { position: absolute; width: 1px; heigh
 /* Both players' connection, top right; a warning line appears when it degrades. */
 #coop-ping {
   position:absolute;z-index:5;top:8px;right:10px;pointer-events:none;text-align:right;
-  /* Four players make a long line: let it wrap rather than run off screen. */
-  max-width:min(46vw,440px);white-space:normal;
+  /* Four players make a long line: let it wrap clear of the score. */
+  max-width:min(33vw / var(--hud-scale, 1),440px);white-space:normal;
   font-size:11px;font-weight:700;color:#c4efff;text-shadow:0 1px 3px #000;
 }
 #coop-ping span::before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:#7fd38f;vertical-align:1px;}
@@ -1789,6 +1797,8 @@ b.behind, span.behind { color: #e0907e; }
 .map-reach { border: 1px dashed #e9e4d1a0; }
 .map-reach[hidden] { display: none; }
 #tactical-map p.can-fire { color: #f3d16a; font-weight: 700; }
+/* Where there is nothing to call, the line about the target above it is hidden. */
+#tactical-map p[hidden] + p.map-keys { margin-top: 10px; }
 #tactical-map p.map-keys { margin: -6px 0 12px; color: #d8d3bd; letter-spacing: 0.06em; white-space: pre-wrap; }
 #tactical-map .map-keys kbd {
   display: inline-block;
@@ -2148,6 +2158,8 @@ b.behind, span.behind { color: #e0907e; }
 .fl-pin.mate { color: #8fd0e2; }
 .fl-pin.mate :is(b, small) { display: none; }
 .fl-pin.mate i { left: -4px; top: -6px; border-width: 4px; border-top-width: 6px; border-bottom: 0; opacity: 0.8; }
+.fl-pin.crew { color: #ffffff; }
+.fl-pin.trouble { color: #ffd84a; }
 .fl-pin.far :is(b, small) { display: none; }
 .fl-pin.far i { left: -4px; top: -6px; border-width: 4px; border-top-width: 6px; border-bottom: 0; }
 .fl-pin.wagon { color: #efd07b; }

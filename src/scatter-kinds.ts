@@ -13,6 +13,10 @@ export type ScatterShape =
   | "clod"
   | "brick"
   | "splinter"
+  | "weed"
+  | "wisps"
+  | "scrap"
+  | "lip"
   | "fern"
   | "sprig"
   | "leaves"
@@ -57,6 +61,10 @@ export interface ScatterKind {
   rooted?: boolean;
   // Patchiness: 0 spreads evenly, 1 gathers pieces in clumps.
   clump?: number;
+  // Grows along the foot of walls and cover instead: pieces per metre of wall.
+  foot?: number;
+  // Hangs over the edge of a trench or a bank, down its face.
+  lip?: boolean;
   // Grows or lies under trees: weighs `wood`, which is measured only for these.
   shade?: boolean;
   // Metres from the eye it is drawn to, where that is nearer than the ring's edge.
@@ -183,6 +191,59 @@ export const splinters = (main: string, density = 0.12): ScatterKind => ({
   blastProof: true,
   clump: 0.5,
   weight: (s) => 0.15 + s.litter * 0.8 + s.wear * 0.2,
+});
+// Nettles, dock and grass where no boot or scythe reaches, with the crumbs
+// that fall from the wall they stand against.
+export const weeds = (leaf: string, crumb: string, foot = 1.5, size: [number, number] = [0.6, 1.3]): ScatterKind => ({
+  id: "weeds at the wall",
+  shape: "weed",
+  colors: [leaf, crumb],
+  density: 0,
+  foot,
+  size,
+  slope: 0.3,
+  tilt: 0,
+  rooted: true,
+  clump: 0.6,
+  weight: (s) => 0.75 + s.grass * 0.4 - s.trench * 0.3,
+});
+// Straw off the carts, dead leaves and torn paper, thickest about houses.
+export const wisps = (straw: string, leaf: string, density = 0.5): ScatterKind => ({
+  id: "straw and leaves",
+  shape: "wisps",
+  colors: [straw, leaf],
+  density,
+  size: [0.8, 1.8],
+  slope: 0.16,
+  tilt: 0.05,
+  clump: 0.8,
+  weight: (s) => 0.12 + s.built * 0.6 + s.litter * 0.4 - s.trench * 0.1,
+});
+// Broken duckboard and torn sandbags trodden into the mud.
+export const scrap = (board: string, sacking: string, density = 0.09): ScatterKind => ({
+  id: "boards and sacking",
+  shape: "scrap",
+  colors: [board, sacking],
+  density,
+  size: [0.75, 1.35],
+  slope: 0.2,
+  tilt: 0.12,
+  clump: 0.5,
+  weight: (s) => 0.25 + s.trench * 0.5 + s.wear * 0.4 + s.built * 0.3,
+});
+// Turf broken over the edge of a trench, with its roots hanging down the face.
+export const lips = (blade: string, root: string, density = 5): ScatterKind => ({
+  id: "turf at the edge",
+  shape: "lip",
+  colors: [blade, root],
+  density,
+  size: [0.75, 1.45],
+  slope: Infinity,
+  tilt: 0,
+  rooted: true,
+  lip: true,
+  clump: 0.45,
+  weight: () => 0.9,
 });
 // Under the trees (src/undergrowth.ts): bracken in stands, leafy sprigs, and the drifts of last year's leaf.
 export const ferns = (main: string, dry: string, density = 0.5): ScatterKind => ({

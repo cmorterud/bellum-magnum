@@ -2,6 +2,7 @@ import { wayCost } from "./house-fighting";
 import { knownFlags } from "./flag-reports";
 import { antiTankHunt, blockAntiTankHunt, antiTankBotAim } from "./anti-tank";
 import { evadeMine } from "./mine";
+import { evadeMoment, momentDuty, momentGoal, momentUnroutable } from "./moments";
 import { evadeArtillery } from "./artillery";
 import { assaultCommand } from "./assault";
 import { elbowRoom } from "./bot-elbow-room";
@@ -48,6 +49,9 @@ import { hiveSoldier, rememberTarget, scoredTarget } from "./ai/targets";
 import { storming, stormPoint, stormSmoke } from "./ai/storm";
 import { goingOver, waitInLine, waveFlag, wavePlace, wavePoint, waveRules, waveSmoke } from "./ai/wave";
 import { calledFlag } from "./ai/call";
+import { lullCommand, spares } from "./lull";
+import { justBack } from "./safe-spawn";
+import { mapTraits } from "./map-traits";
 import { heldFire } from "./ai/stand";
 import { keepsPlace, lieLow, planStandMove, standReady } from "./bot-stand";
 import { musterPart, waitForWhistle } from "./muster";
@@ -171,7 +175,7 @@ export function botCommand(g: Game, p: Soldier): Command {
   searchWork.room = botWorkRules.ceiling - g.scheduler.usedAll(g.tick);
   searchWork.floor = botWorkRules.decisionFloor;
   try {
-    return pickBotCommand(g, p);
+    return lullCommand(g, p, pickBotCommand(g, p));
   } finally {
     searchWork.room = Infinity;
     searchWork.floor = Infinity;
@@ -297,7 +301,7 @@ export const farLookRules = { perLook: 1 };
 export function chooseBotCommand(g: Game, p: Soldier): Command {
   const swim = swimBotCommand(g, p);
   if (swim) return swim;
-  const clear = evadeMine(g, p);
+  const clear = evadeMine(g, p) ?? evadeMoment(g, p);
   if (clear) return clear;
   // A whistled charge runs on through falling shells: one near burst used to send the whole line back to its shelters.
   // Nor does a man with a place in a line leave it, attacking or defending: he lies low there, or runs on to it (src/bot-stand.ts).
@@ -323,6 +327,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   c.yaw = p.yaw;
   c.pitch = p.pitch;
   if (stormSmoke(g, p, squad, c) || waveSmoke(g, p, c)) return c;
+  if (momentDuty(g, p)) return { ...c, interact: true };
   // A capture-the-flag order, or for the anti-tank kit an enemy tank to hunt
   // down (src/anti-tank.ts), outranks the firing step or the flag.
   // A player's section goes where he sends it (src/section.ts), and men he has
@@ -338,7 +343,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // One rifleman a side goes up to an observation post (src/bot-observer.ts).
   const gunPost = (part ?? ctfRaid ?? hunt) ? undefined : (fieldGunPost(g, p) ?? garrisonPost(g, p)),
     observer = (part ?? ctfRaid ?? hunt ?? gunPost) ? undefined : observerGoal(g, p);
-  const raid = part?.goal ?? ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p);
+  const raid = part?.goal ?? ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p) ?? momentGoal(g, p);
   const station = raid ? undefined : firingPosition(g, p),
     over = !raid && goingOver(g, p);
   if (g.tick >= p.nextThink && p.assaultId === null) {
@@ -352,6 +357,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
         if (ctfRaid) ctfGoalUnroutable(g, p);
         else if (hunt) blockAntiTankHunt(g, p);
         else if (observer) observerUnroutable(g, p);
+        else if (!part) momentUnroutable(g, p);
         else if (part) sectionUnroutable(g, p);
       }
     } else if (station) p.path = pathfind(p, station, g.map, true);
@@ -423,12 +429,20 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     // sight rays there are long and mostly blocked, and were most of the
     // cost of the open-ground reach.
     let farLooks = 0;
+    // Nobody turns on a man who has only just come back. Training sets its own marks.
+    const spared = !mapTraits(g.map).practice;
     const visible = (q: Soldier) => {
-      if (q.team === p.team || !targetable(g, q) || !(canNotice(g, p, q) || (!!g.tactics && audible(g, p, q)))) return false;
+      if (
+        q.team === p.team ||
+        !targetable(g, q) ||
+        (spared && justBack(g, q)) ||
+        !(canNotice(g, p, q) || (!!g.tactics && audible(g, p, q)))
+      )
+        return false;
       const d = dist(q, p);
       // At night an unlit soldier is only seen close up (src/night.ts).
       if (d >= Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q))) return false;
-      if (holdsFire(p, d) || heldFire(g, p, d)) return false;
+      if (holdsFire(p, d) || heldFire(g, p, d) || spares(g, p, d)) return false;
       if (d > botEngagementCap && q.id !== p.target && ++farLooks > farLookRules.perLook) return false;
       return sightClear(g, p, q);
     };

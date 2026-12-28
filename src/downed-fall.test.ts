@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import * as pc from "playcanvas";
 import { modelScene } from "../tools/model-scene";
-import { downedFallDrop, downedFallRules, limpTicks } from "./downed-pose";
+import { downedFallDrop, downedFallRules, downedPose, haul, haulTicks, limpTicks, rescuerPose } from "./downed-pose";
 import { deathFrame, deathTimeline } from "./death-sequence";
 import { redeployTicks } from "./offensive";
 import { idle } from "./command";
@@ -156,4 +156,17 @@ test("a fallen man's skin, built once standing, fits him lying down: no limb twi
   } finally {
     scene.destroy();
   }
+});
+
+test("a man is dragged in heaves: he comes on as his rescuer leans back, then waits for the next", () => {
+  const p = { id: 1, pitch: 0, command: idle(), lastShotAt: -100, downed: down(0) } as unknown as Parameters<typeof downedPose>[0];
+  const rescuer = { tending: { target: 1, since: 0, progress: 0, dragging: true } } as Parameters<typeof rescuerPose>[0];
+  const ticks = Array.from({ length: haulTicks }, (_, i) => 100 * haulTicks + i),
+    pulled = ticks.reduce((a, b) => (haul(b) > haul(a) ? b : a)),
+    slack = ticks.reduce((a, b) => (haul(b) < haul(a) ? b : a));
+  const drawn = (tick: number) => downedPose(p, tick, 0, true).bodyZ!;
+  expect(drawn(pulled) - drawn(slack)).toBeGreaterThan(0.1);
+  // Over a whole heave he is where the game has him.
+  expect(Math.abs(ticks.reduce((sum, t) => sum + drawn(t), 0) / haulTicks)).toBeLessThan(0.03);
+  expect(rescuerPose(rescuer, pulled)!.bodyPitch).toBeGreaterThan(rescuerPose(rescuer, slack)!.bodyPitch + 15);
 });

@@ -480,6 +480,11 @@ export function effect(self: Renderer, e: Event) {
   if (self.burstLights?.length && (e.type === "grenadeExplosion" || e.type === "artilleryImpact")) {
     flash(self, e.at, burstRadius(e.type === "artilleryImpact" ? e.radius : grenadeExplosionProfile.radius), e.tick);
   }
+  if (e.type === "moment" && e.phase === (self.map.moment?.danger.when === "landing" ? "landed" : "bang")) {
+    const { at, id, tick } = e;
+    self.blastCasualties({ type: "artilleryImpact", id, tick, at, radius: 9, hits: [], actor: -1, mission: -1, shell: 0 });
+    return;
+  }
   if (e.type === "mine" && e.phase === "blow") {
     const eye = self.camera.getPosition();
     self.battle().core.mine(e.at, e.radius, 7.31);
@@ -739,7 +744,7 @@ export function muzzleEffect(self: Renderer, e: Extract<Event, { type: "fire" }>
   const crewed = shooter?.tank !== undefined;
   // An aeroplane's gun goes on with her: its flash is on the gun, not left behind in the air (src/flight/view.ts).
   if (shooter?.aloft && self.eyePlane) return self.eyePlane.shot();
-  if (self.flightView && shooter?.aloft) return self.flightView.shot();
+  if (self.flightView && shooter?.aloft) return self.flightView.shot(e.actor);
   const mounted = e.emplacement !== undefined || crewed;
   let at = e.from,
     dir = { x: e.to.x - e.from.x, y: e.to.y - e.from.y, z: e.to.z - e.from.z };

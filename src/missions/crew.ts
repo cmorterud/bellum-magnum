@@ -16,12 +16,12 @@ export const never = Number.MAX_SAFE_INTEGER;
 /** Where a man off the field is kept, out of sight and reach of everyone. */
 export const nowhere = -500;
 
-/** One of the party: a player, or the man who fills in for a player who isn't there (MissionState.partner). */
+/** One of the party: a player, or the man who fills in for a player who isn't there (MissionState.partner, or MissionState.crewmen). */
 export const isPlayer = (g: Pick<Game, "humanPlayerIds" | "mission">, p: Pick<Soldier, "id">) =>
-  g.humanPlayerIds.includes(p.id) || g.mission?.partner === p.id;
+  g.humanPlayerIds.includes(p.id) || g.mission?.partner === p.id || !!g.mission?.crewmen?.includes(p.id);
 export const players = (g: Pick<Game, "humanPlayerIds" | "mission" | "players">) => {
-  const partner = g.mission?.partner;
-  const ids = partner === undefined ? g.humanPlayerIds : [...g.humanPlayerIds, partner];
+  const { partner, crewmen = [] } = g.mission ?? {};
+  const ids = [...g.humanPlayerIds, ...(partner === undefined ? crewmen : [partner, ...crewmen])];
   return ids.map((id) => g.players[id]).filter((p): p is Soldier => !!p);
 };
 /** Off the ground and out of reach: under a parachute or in an aeroplane. */

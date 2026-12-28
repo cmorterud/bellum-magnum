@@ -37,6 +37,7 @@ export class WorkerBattle {
       rain: b.rain,
       zeroHour: b.zeroHour,
       scenes: b.scenes,
+      lulls: b.lulls,
       standTo: b.standTo,
       missionFrom: b.missionFrom,
       wounds: b.wounds,

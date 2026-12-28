@@ -80,6 +80,7 @@ export class Ragdoll {
     readonly owner: RagdollPhysics,
     readonly parts: RagdollPart[],
     velocity: Vec3,
+    spin?: Vec3,
   ) {
     this.bind = parts.map((p) => new Mat4().setTRS(p.position, p.rotation, Vec3.ONE));
     this.positions = parts.map((p) => p.position.clone());
@@ -98,7 +99,12 @@ export class Ragdoll {
         body.setRollingFriction(0.05);
         body.setRestitution(0.02);
         body.setDamping(0.18, 0.4);
-        body.setLinearVelocity(velocity);
+        // Turning as he falls, the far ends of him move fastest.
+        if (spin) {
+          const swept = new Vec3().cross(spin, new Vec3().sub2(p.position, parts[0].position));
+          body.setLinearVelocity(swept.add(velocity));
+          body.setAngularVelocity(spin);
+        } else body.setLinearVelocity(velocity);
         // Corpses collide with earth and cover, never living soldiers, shots,
         // other corpses or their own overlapping anatomical capsules.
         owner.world.addBody(body, BODYGROUP_USER_1, BODYGROUP_STATIC | BODYGROUP_USER_2);
@@ -286,8 +292,9 @@ export class RagdollPhysics {
     }
     return shape;
   }
-  create(parts: RagdollPart[], velocity: Vec3) {
-    const doll = new Ragdoll(this, parts, velocity);
+  /** `velocity` (m/s) and `spin` (radians a second about the first part) are the body's own as the solver takes it over. */
+  create(parts: RagdollPart[], velocity: Vec3, spin?: Vec3) {
+    const doll = new Ragdoll(this, parts, velocity, spin);
     this.ragdolls.add(doll);
     this.coverAge = Infinity;
     return doll;

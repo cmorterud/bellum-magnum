@@ -1,3 +1,4 @@
+import { nekSlides, slideWay } from "./gallipoli-slide";
 import { groundHeight, hillHeight, type Box, type MapDefinition, type TrenchLine } from "./map";
 import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
@@ -458,6 +459,7 @@ const gallipoli = onceWork(function* () {
       // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
+      lull: true,
       // August 1915 in order: the foothills, Lone Pine and Quinn's Post as the
       // diversion, the Nek and Baby 700, then the summit. The fight swings
       // south and centre, then north, then up.
@@ -474,8 +476,9 @@ const gallipoli = onceWork(function* () {
       ],
       waves: true,
       stand: true,
-      // ANZAC won 3 of 4 bot matches at 40 a side with these (2026-12-24).
-      pool: { perSoldier: 4.5, perPhase: 1.25 },
+      // With the quiet after each flag and the Nek's cliff to blow, ANZAC won 9 of 10
+      // bot matches at 40 a side with 4.5 and 1.25, 5 of 16 with 3.5 and 1, and 9 of 14 with these (2026-12-28).
+      pool: { perSoldier: 3.5, perPhase: 1.25 },
       clock: { start: 450, perPhase: 240 },
       // August 1915: the ships and the few guns ashore shelled the Ottoman
       // trenches, then lifted at zero hour and the line went over. There was no
@@ -484,6 +487,7 @@ const gallipoli = onceWork(function* () {
       // whistles blow again.
       zeroHour: { bombardSeconds: 20, phaseBombard: 8 },
     },
+    moment: nekSlides(),
     boxes,
     vegetation,
     terrain,
@@ -884,6 +888,7 @@ const gallipoli = onceWork(function* () {
   });
 
   // Fine waypoints through the flag works and every trench route, joined to the coarse field graph.
+  map.navigationPoints!.push(...slideWay());
   for (const f of sectors)
     for (let x = -10; x <= 10; x += 2) for (let z = -10; z <= 10; z += 2) map.navigationPoints!.push({ x: f.x + x, z: f.z + z });
   for (const r of [...terrain.communicationRoutes!, ...terrain.branchRoutes!])

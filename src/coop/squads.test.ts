@@ -46,7 +46,7 @@ describe("open co-op squads", () => {
   });
 });
 
-import { openSquads, readListing, readSquadList, squadListingMs } from "./squads";
+import { openSquads, pickSquad, readListing, readSquadList, squadListingMs } from "./squads";
 import { coopSetup, readClientMessage } from "./protocol";
 
 describe("the quick-join list", () => {
@@ -74,6 +74,29 @@ describe("the quick-join list", () => {
     );
     expect(list.map((s) => s.room)).toEqual(["sq-bbbbbbbbbbbb", "sq-dddddddddddd", "sq-aaaaaaaaaaaa"]);
     expect(list[0]).toEqual({ room: "sq-bbbbbbbbbbbb", map: "verdun", side: "blue", players: 2, phase: "waiting" });
+  });
+
+  it("finds company for a mission: his level first, then a squad not yet under way, then the fullest", () => {
+    const on = (room: string, players: number, phase: "waiting" | "playing" | "ended", difficulty: "recruit" | "regular" | "veteran") =>
+      readListing({ ...squad(room, players, phase), map: "beersheba", difficulty, mission: 1 })!;
+    const hard = on("sq-aaaaaaaaaaaa", 3, "waiting", "veteran"),
+      going = on("sq-bbbbbbbbbbbb", 3, "playing", "regular"),
+      waiting = on("sq-cccccccccccc", 1, "waiting", "regular"),
+      battle = readListing({ ...squad("sq-dddddddddddd", 3, "waiting"), map: "beersheba" })!;
+    const pick = (...s: (typeof hard)[]) =>
+      pickSquad(
+        openSquads(
+          s.map((q) => ({ ...q, updated: now })),
+          4,
+          now,
+        ),
+        "beersheba",
+        "regular",
+      )?.room;
+    expect(pick(battle, hard, going, waiting)).toBe(waiting.room);
+    expect(pick(battle, hard, going)).toBe(going.room);
+    expect(pick(battle, hard)).toBe(hard.room);
+    expect(pick(battle)).toBeUndefined();
   });
 
   it("reads only well-formed listings", () => {

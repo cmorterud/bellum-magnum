@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { openMineTile, runtimeMap } from "./destruction";
+import { runtimeMap } from "./destruction";
+import { openMineTile } from "./ground-tiles";
 import { floodSheet } from "./flood-render";
 import { groundHeight } from "./map";
 import { mineReach, mineRim, mineTiles } from "./mine-shape";

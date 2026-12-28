@@ -8,6 +8,7 @@ import type { Game } from "../simulation";
 import { mantleLook } from "../movement";
 import type { Soldier } from "../sim-types";
 import type { Command } from "../command";
+import type { Vec } from "../engine/vec";
 import type { StepTicks } from "../engine/tick";
 import {
   applyPatch,
@@ -708,7 +709,11 @@ export class CoopClient {
    * with it, returns true when the input fires a shot the page should show
    * now (src/coop/fire-prediction.ts).
    */
-  input(command: Command, signals?: { salute: boolean; rally: boolean; spot?: boolean; watch?: number; back?: boolean }, local?: Soldier) {
+  input(
+    command: Command,
+    signals?: { salute: boolean; rally: boolean; spot?: boolean; point?: Vec; watch?: number; back?: boolean },
+    local?: Soldier,
+  ) {
     if (!this.ready || this.socket?.readyState !== WebSocket.OPEN || this.closed || this.ended) return false;
     if (this.socket.bufferedAmount > 8192) {
       this.probe?.input(performance.now(), 0, this.socket.bufferedAmount);
@@ -721,6 +726,7 @@ export class CoopClient {
     if (signals?.salute) message.salute = true;
     if (signals?.rally) message.rally = true;
     if (signals?.spot) message.spot = true;
+    if (signals?.spot && signals.point) message.point = signals.point;
     if (signals?.watch !== undefined) message.watch = signals.watch;
     // A late snapshot: the screen carries soldiers on past the newest (lead),
     // so the sights were on where they'd be that much later.

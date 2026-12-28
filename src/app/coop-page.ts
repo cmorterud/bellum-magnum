@@ -22,6 +22,7 @@ import { coverCard } from "../site/card";
 import { missionReturn } from "./mission-view";
 import { ownThenEnemy } from "../team-colors";
 import { factions, factionFor } from "../loadouts";
+import { mapTraits } from "../map-traits";
 import { supportsOrders } from "../orders";
 import { ordersSummary } from "../orders-hud";
 import { holdHeadline, holdSummary } from "../hold-hud";
@@ -126,8 +127,8 @@ export function showCoopDebrief() {
   page.clear();
   document.exitPointerLock();
   const result = game.winner === "draw" ? "Draw" : game.winner === game.localPlayer.team ? "Victory" : "Defeat";
-  const entry = serviceEntry(result);
   const told = game.mission && missionReturn(game);
+  const entry = serviceEntry(result, undefined, told?.win);
   const score = `${ownThenEnemy(game)
     .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
     .join(", ")}`;
@@ -207,11 +208,15 @@ export function bindMuster() {
 function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
   const battlefield = coopMapFor(mapId)!;
   if (ctfOnly(battlefield)) return [{ id: "ctf" as const, label: "Capture the flag" }];
+  const mission = supportsMission(battlefield)
+    ? [{ id: "mission" as const, label: `Mission: ${missionBriefs[missionOf(battlefield)!].name}` }]
+    : [];
+  if (mapTraits(battlefield).missionOnly) return mission;
   return [
     { id: "map" as const, label: battlefield.offensive ? "Attack and defend" : "Domination" },
     ...(battlefield.offensive ? [{ id: "domination" as const, label: "Domination" }] : []),
     ...(supportsOrders(battlefield) ? [{ id: "orders" as const, label: "Changing Orders" }] : []),
-    ...(supportsMission(battlefield) ? [{ id: "mission" as const, label: `Mission: ${missionBriefs[missionOf(battlefield)!].name}` }] : []),
+    ...mission,
     ...(supportsCtf(battlefield) ? [{ id: "ctf" as const, label: "Capture the flag" }] : []),
   ];
 }
@@ -246,7 +251,7 @@ function coopFields(): Omit<MusterMap, "size" | "tanks" | "rain">[] {
 // "Open squad": the room goes on the co-op page's list. Remembered per browser.
 export function squadOpen() {
   try {
-    return saveStore.getItem(squadOpenKey) !== "0";
+    return params.has("anyone") || saveStore.getItem(squadOpenKey) !== "0";
   } catch {
     return true;
   }

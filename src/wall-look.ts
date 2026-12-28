@@ -19,6 +19,9 @@ export function wallLook(map: MapDefinition, b: Box, stage: number): WallStyle {
       surface: "fort-concrete",
       tint: ypresDressed(map) && b.landmark ? pillboxConcrete(stage, b.founded) : knocked ? "#9b9789" : "#aeaa9c",
       flat: true,
+      poured: true,
+      // The pillboxes were hidden under sods, and some of them still lie there.
+      turf: ypresDressed(map) && b.landmark && b.supports ? "#565236" : undefined,
       raised: b.founded && !!b.supports,
     };
   if (gallipoliDressed(map)) return { surface: "stone", tint: knocked ? "#a59a84" : "#c9bda2" };

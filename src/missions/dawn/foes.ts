@@ -6,10 +6,11 @@ import { airGuns, airspace, landHeight } from "../../flight/land";
 import { handling, heading, toward } from "../../flight/model";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
-import type { MissionState, Plane } from "../types";
+import type { V3 } from "../../engine/vec";
+import type { FlightCrew, MissionState, Plane } from "../types";
 import { idles } from "./melee";
 import { advance, apart, burst, enemy, falls, flying, hurt, lead, newPlane, news, shoot } from "./planes";
-import { foes, mates } from "./state";
+import { flyingCrews, foes, mates, ours } from "./state";
 import { patrolRules as R } from "./rules";
 
 /** Brings enemies on behind the players and above them, after them or after the ones of ours named in `after`. */
@@ -34,6 +35,7 @@ export function callScouts(
     at.yaw = toward(at, own).yaw;
     const p = newPlane(id, "theirs", kind, at, onDifficulty(g, kind === "triplane" ? R.aceHp : R.scoutHp), g.tick);
     if (after[i] !== undefined) p.prey = after[i];
+    else m.tally[`for${id}`] = own.id;
     m.planes!.push(p);
     m.tally[`speed${id}`] = 45;
     m.tally[`rest${id}`] = g.tick;
@@ -95,7 +97,16 @@ export function hunt(g: Game, m: MissionState, p: Plane, prey: Plane, preySpeed:
   return { d, resting };
 }
 
-export function flyFoes(g: Game, m: MissionState, own: Plane) {
+/** The players' machine he is after: the one he was sent at while it flies, or else the nearest. */
+function quarry(m: MissionState, p: Plane) {
+  const key = `for${p.id}`,
+    up = flyingCrews(m).filter(({ c }) => !c.safe),
+    at = up.find(({ own }) => own.id === m.tally[key]) ?? up.sort((x, y) => apart(x.own, p) - apart(y.own, p))[0];
+  if (!at) return { own: ours(m), speed: 45 };
+  m.tally[key] = at.own.id;
+  return { own: at.own, speed: at.c.speed };
+}
+export function flyFoes(g: Game, m: MissionState) {
   const t = m.tally,
     skill: Hunter = {
       turns: onDifficulty(g, R.foeTurns),
@@ -112,7 +123,7 @@ export function flyFoes(g: Game, m: MissionState, own: Plane) {
       continue;
     }
     if (t[`flees${p.id}`]) {
-      flee(g, m, p, own);
+      flee(g, m, p);
       continue;
     }
     if (idles(m, p)) {
@@ -122,8 +133,14 @@ export function flyFoes(g: Game, m: MissionState, own: Plane) {
     const friend = p.prey === undefined ? undefined : mates(m).find((q) => q.id === p.prey);
     if (!friend) {
       p.prey = p.onTail = undefined;
-      const ace = p.kind === "triplane";
-      hunt(g, m, p, own, m.air!.speed, ace ? { ...skill, damage: skill.damage * R.aceRound, rest: skill.rest * R.aceRest } : skill);
+      // The man he was after is gone: he waits to be given another.
+      if (idles(m, p)) {
+        wheel(g, m, p);
+        continue;
+      }
+      const ace = p.kind === "triplane",
+        { own, speed } = quarry(m, p);
+      hunt(g, m, p, own, speed, ace ? { ...skill, damage: skill.damage * R.aceRound, rest: skill.rest * R.aceRest } : skill);
       continue;
     }
     // His rounds at one of ours are for the eye: how long the man lasts goes by the clock, so that there is time to help him.
@@ -136,7 +153,8 @@ export function flyFoes(g: Game, m: MissionState, own: Plane) {
       // In the big fight only one or two are ever really dangerous, with a little time between them.
       if (
         m.stage === "melee" &&
-        (g.tick < (t.huntAt ?? 0) || foes(m).filter((q) => q.onTail !== undefined).length >= onDifficulty(g, R.deadly))
+        (g.tick < (t.huntAt ?? 0) ||
+          foes(m).filter((q) => q.onTail !== undefined).length >= onDifficulty(g, R.deadly) + (m.air!.crews.length - 1) * R.pair.deadly)
       )
         continue;
       p.onTail = g.tick;
@@ -162,12 +180,12 @@ function wheel(g: Game, m: MissionState, p: Plane) {
   m.tally[s] = f.speed;
 }
 // He has had enough, and makes for his own side of the lines.
-function flee(g: Game, m: MissionState, p: Plane, own: Plane) {
+function flee(g: Game, m: MissionState, p: Plane) {
   const s = `speed${p.id}`,
     f = flying(p, m.tally[s] ?? 45, 1);
   advance(p, f, { yaw: Math.PI / 2 + ((p.id % 5) - 2) * 0.16, pitch: p.y < 220 ? 0.2 : -0.04 }, p.kind!, g.tick, { top: 58 });
   m.tally[s] = f.speed;
-  if (apart(p, own) < 1300 && g.tick - m.tally[`flees${p.id}`] < 1200) return;
+  if (m.planes!.some((q) => q.side === "ours" && apart(p, q) < 1300) && g.tick - m.tally[`flees${p.id}`] < 1200) return;
   m.planes = m.planes!.filter((q) => q !== p);
 }
 /** One of the players' rounds has met him: hurt enough, he leaves the man he is after alone. */
@@ -191,12 +209,27 @@ export function shaken(g: Game, m: MissionState, p: Plane) {
 }
 
 // From the ground: Archie bursting round her when she is high, machine guns when she is low.
-export function groundFire(g: Game, m: MissionState, own: Plane) {
+export function groundFire(g: Game, m: MissionState) {
   const a = m.air!,
-    t = m.tally;
+    up = flyingCrews(m);
+  for (const q of up) archie(g, m, q.c, q.own);
+  if (!up.length) return;
+  airGuns.forEach((q, i) => {
+    if (a.guns[i] <= 0 || (g.tick + i * 23) % 110 > 60 || g.tick % 5) return;
+    const from = { x: q.x, y: landHeight(q.x, q.z) + 1.5, z: q.z },
+      { c, own } = nearest(up, from);
+    if (apart(from, own) > 330 || c.ground) return;
+    shoot(g, from, toward(from, lead(from, { vx: 0, vy: 0, vz: 0 }, own)), 0.034, undefined, onDifficulty(g, R.gunRound), enemy);
+  });
+}
+/** The players' machine a gun on the ground shoots at. */
+export const nearest = <T extends { own: Plane }>(up: readonly T[], from: V3) =>
+  up.reduce((x, y) => (apart(y.own, from) < apart(x.own, from) ? y : x));
+function archie(g: Game, m: MissionState, c: FlightCrew, own: Plane) {
+  const together = m.air!.rails;
   // Over the lines together: bursts all about the squadron, to be seen and heard more than felt.
-  if (a.rails && m.stage === "cross" && own.x < 260 && g.tick >= t.archieAt) {
-    t.archieAt = g.tick + 8 + Math.round(g.random() * 14);
+  if (together && m.stage === "cross" && own.x < 260 && g.tick >= c.archieAt) {
+    c.archieAt = g.tick + (8 + Math.round(g.random() * 14)) * m.air!.crews.length;
     const by = g.random() * 2 * Math.PI,
       wide = 24 + g.random() * 70;
     burst(g, "archie", {
@@ -205,27 +238,18 @@ export function groundFire(g: Game, m: MissionState, own: Plane) {
       z: own.z + own.vz * 20 - Math.cos(by) * wide,
     });
   }
-  const over = own.x > 60 && !a.ground && !a.rails;
   // The longer she holds one course the better they have her range.
-  t.steady =
-    Math.abs(own.turn) < 0.006 && Math.abs(own.nod ?? 0) < 0.006 ? Math.min(1, t.steady + 1 / 300) : Math.max(0, t.steady - 1 / 60);
-  if (over && own.y > 90 && g.tick >= t.archieAt) {
-    t.archieAt = g.tick + Math.round(onDifficulty(g, R.archie) * (0.5 + g.random()));
-    const wide = 58 - 40 * t.steady,
-      at = {
-        x: own.x + own.vx * 8 + (g.random() - 0.5) * wide * 1.6,
-        y: own.y + own.vy * 8 + (g.random() - 0.5) * wide,
-        z: own.z + own.vz * 8 + (g.random() - 0.5) * wide * 1.6,
-      };
-    burst(g, "archie", at);
-    const near = apart(at, own);
-    if (near < 17) hurt(g, m, 9 * (1 - near / 17) + 1);
-  }
-  airGuns.forEach((q, i) => {
-    if (a.guns[i] <= 0 || (g.tick + i * 23) % 110 > 60 || g.tick % 5) return;
-    const from = { x: q.x, y: landHeight(q.x, q.z) + 1.5, z: q.z },
-      d = apart(from, own);
-    if (d > 330 || a.ground) return;
-    shoot(g, from, toward(from, lead(from, { vx: 0, vy: 0, vz: 0 }, own)), 0.034, undefined, onDifficulty(g, R.gunRound), enemy);
-  });
+  c.steady =
+    Math.abs(own.turn) < 0.006 && Math.abs(own.nod ?? 0) < 0.006 ? Math.min(1, c.steady + 1 / 300) : Math.max(0, c.steady - 1 / 60);
+  if (own.x <= 60 || c.ground || together || own.y <= 90 || g.tick < c.archieAt) return;
+  c.archieAt = g.tick + Math.round(onDifficulty(g, R.archie) * (0.5 + g.random()));
+  const wide = 58 - 40 * c.steady,
+    at = {
+      x: own.x + own.vx * 8 + (g.random() - 0.5) * wide * 1.6,
+      y: own.y + own.vy * 8 + (g.random() - 0.5) * wide,
+      z: own.z + own.vz * 8 + (g.random() - 0.5) * wide * 1.6,
+    };
+  burst(g, "archie", at);
+  const near = apart(at, own);
+  if (near < 17) hurt(g, m, c, 9 * (1 - near / 17) + 1);
 }
