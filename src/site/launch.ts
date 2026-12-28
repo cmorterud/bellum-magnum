@@ -6,6 +6,7 @@ import { raiseCover, coverFailed, type CoverCard } from "../loading-cover";
 import { coopMode, type Field, type ModeId, type Side } from "./catalogue";
 import type { Difficulty } from "../sim-types";
 import { squadLink } from "../coop/squads";
+import { stopDrawing } from "./draw-ahead";
 
 export const squadQuery = (
   o: { room: string; field: Field; side: Side; mode: ModeId; difficulty?: Difficulty; versus?: boolean; anyone?: boolean },
@@ -28,6 +29,7 @@ export function launch(query: URLSearchParams, card: CoverCard, putAway: () => v
   if (leaving) return;
   leaving = true;
   raiseCover(card);
+  stopDrawing();
   // The click that deploys may also take the mouse, so the battle starts with
   // it in hand however long the battlefield takes to build. Esc gives it back.
   try {

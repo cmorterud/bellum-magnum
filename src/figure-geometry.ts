@@ -547,7 +547,7 @@ export function kitShade(list: Occluder[], self: number, x: number, y: number, z
     const ex = px - x,
       ey = py - y,
       ez = pz - z,
-      d = Math.hypot(ex, ey, ez);
+      d = Math.sqrt(ex * ex + ey * ey + ez * ez);
     if (d < 1e-5 || d > aoReach) continue;
     const facing = Math.max(0, (ex * nx + ey * ny + ez * nz) / d);
     occlusion += (1 - d / aoReach) ** 1.5 * (0.25 + 0.75 * facing);

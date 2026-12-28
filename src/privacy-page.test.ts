@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { saveKeys, savePrefixes } from "./save-store";
+import { savedPictures, saveKeys, savePrefixes } from "./save-store";
 
 // privacy/index.html says what the game keeps in the browser. A new stored key
 // fails here until it is sorted into a heading below and the page says so.
@@ -36,6 +36,11 @@ describe("privacy page", () => {
     const listed = Object.values(described).flat().sort();
     expect(listed).toEqual([...Object.keys(saveKeys), ...Object.keys(savePrefixes)].sort());
     for (const heading of Object.keys(described)) expect(html).toContain(heading);
+  });
+
+  it("says that drawn textures are kept", () => {
+    expect(savedPictures).toBeTruthy();
+    expect(html).toContain("<b>Drawn textures:</b>");
   });
 
   it("gives the contact alias and nothing personal", () => {

@@ -33,18 +33,21 @@ export function foliagePixels(size = foliageSize): Uint8Array {
     const blade = (x: number, y: number, angle: number, length: number, width: number, tone: number, warm = 0, fold = 0.09) => {
       const ux = Math.cos(angle),
         uy = Math.sin(angle),
-        reach = length + width;
-      const minX = Math.max(2, Math.floor((x - reach) * cell)),
-        maxX = Math.min(cell - 3, Math.ceil((x + reach) * cell)),
-        minY = Math.max(2, Math.floor((y - reach) * cell)),
-        maxY = Math.min(cell - 3, Math.ceil((y + reach) * cell));
+        // The most it is ever across, and the box it lies in.
+        reach = width / 2 + 0.6 / cell,
+        tipX = x + ux * length,
+        tipY = y + uy * length;
+      const minX = Math.max(2, Math.floor((Math.min(x, tipX) - reach) * cell)),
+        maxX = Math.min(cell - 3, Math.ceil((Math.max(x, tipX) + reach) * cell)),
+        minY = Math.max(2, Math.floor((Math.min(y, tipY) - reach) * cell)),
+        maxY = Math.min(cell - 3, Math.ceil((Math.max(y, tipY) + reach) * cell));
       for (let py = minY; py <= maxY; py++)
         for (let px = minX; px <= maxX; px++) {
           const dx = (px + 0.5) / cell - x,
             dy = (py + 0.5) / cell - y,
             t = (dx * ux + dy * uy) / length,
             v = dx * -uy + dy * ux;
-          if (t < 0 || t > 1) continue;
+          if (t < 0 || t > 1 || v > reach || v < -reach) continue;
           const half = (width / 2) * Math.sin(Math.PI * Math.min(1, t ** 0.75)) + 0.6 / cell;
           if (Math.abs(v) > half) continue;
           // One half of the leaf catches the light, the rib between them is dark.

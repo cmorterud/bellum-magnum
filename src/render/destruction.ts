@@ -52,7 +52,7 @@ import type { V3 } from "../engine/vec";
 import type { Box, MapDefinition } from "../map";
 import type { Renderer } from "../rendering";
 import { canWait } from "./piece-work";
-import { litBuilding, onlyLightChanged, pieceMeshKey, pieceShape, pieceSignature, relightSoon } from "./relight";
+import { isArchitecture, litBuilding, onlyLightChanged, pieceMeshKey, pieceShape, pieceSignature, relightSoon } from "./relight";
 import { swingOpenAngle, type FallingTree } from "./shared";
 
 export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = false) {
@@ -572,7 +572,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     self.batchGroup = previousBatch;
     return true;
   }
-  if (b.architecture || (b.kind === "rubble" && (b.id?.startsWith("village-rubble-") || b.rubbleStyle))) {
+  if (isArchitecture(b)) {
     const pitch = ((b.architecture?.roofPitch ?? 0) * 180) / Math.PI;
     const solid = self.cube("architectural collision", b.x, base + h / 2, b.z, b.w, h, b.d, "#aa9680", true, root, pitch);
     solid.render!.enabled = false;
@@ -589,7 +589,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     if (!models.has(key))
       models.set(
         key,
-        bake().map((data) => {
+        (self.surfaceBaker?.built(key) ?? bake()).map((data) => {
           const meshKey = pieceMeshKey(key, data.surface);
           // A light that is back before its mesh was destroyed: keep it, or drawing fails for good.
           self.retiredMeshes = self.retiredMeshes?.filter((k) => k !== meshKey);

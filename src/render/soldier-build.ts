@@ -1395,17 +1395,22 @@ export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, lo
         const base = positions.length / 3,
           tint = (instance.material as pc.StandardMaterial).diffuse,
           wet = /helmet|crest|cape|groundsheet/i.test(e.name) ? 1 : /head|face|hand|ear|nose|neck/i.test(e.name) ? 0.3 : 0.62;
+        const light = (c: pc.Color) => [c.r ** 2.2, c.g ** 2.2, c.b ** 2.2],
+          plain = light(tint),
+          [solidU, solidV] = modelUV(0.5, 0.5, "solid"),
+          v = new pc.Vec3(),
+          n = new pc.Vec3();
         for (let i = 0; i < points.length; i += 3) {
-          const v = matrix.transformPoint(new pc.Vec3(points[i], points[i + 1], points[i + 2]));
+          matrix.transformPoint(v.set(points[i], points[i + 1], points[i + 2]), v);
           positions.push(v.x, v.y, v.z);
-          const n = normalMatrix.transformVector(new pc.Vec3(ns[i], ns[i + 1], ns[i + 2])).normalize();
+          normalMatrix.transformVector(n.set(ns[i], ns[i + 1], ns[i + 2]), n).normalize();
           normals.push(n.x, n.y, n.z);
           // Baked light: the shape's own creases times where other kit
           // crowds it (under pouches, the collar, the helmet's brim).
           const shade = (baked[(i / 3) * 4] ?? 1) * (occluders ? kitShade(occluders, index, v.x, v.y, v.z, n.x, n.y, n.z) : 1);
-          const c = hair && baked[(i / 3) * 4 + 3] < 0.999 ? cloth.lerp(tint, hair, 1 - baked[(i / 3) * 4 + 3]) : tint;
-          colors.push(c.r ** 2.2 * shade, c.g ** 2.2 * shade, c.b ** 2.2 * shade, wet);
-          uvs.push(sourceUV[(i / 3) * 2] ?? modelUV(0.5, 0.5, "solid")[0], sourceUV[(i / 3) * 2 + 1] ?? modelUV(0.5, 0.5, "solid")[1]);
+          const [r, g, b] = hair && baked[(i / 3) * 4 + 3] < 0.999 ? light(cloth.lerp(tint, hair, 1 - baked[(i / 3) * 4 + 3])) : plain;
+          colors.push(r * shade, g * shade, b * shade, wet);
+          uvs.push(sourceUV[(i / 3) * 2] ?? solidU, sourceUV[(i / 3) * 2 + 1] ?? solidV);
         }
         indices.push(...is.map((i) => i + base));
       }

@@ -5,7 +5,7 @@ import { kitStory } from "./house-kit";
 
 type Building = NonNullable<MapDefinition["buildings"]>[number];
 type Vec3 = [number, number, number];
-type Opening = { at: Vec3; weight?: number };
+export type Opening = { at: Vec3; weight?: number };
 
 // Baked daylight for kit-building interiors: rooms darken away from their
 // windows and doors. The value multiplies vertex colour once, at build time,
@@ -110,17 +110,41 @@ export function shadeArchitecture(
   b: Building,
   extra: readonly Opening[] = [],
 ) {
-  const cy = (box.baseY ?? 0) + h / 2;
-  for (const m of meshes)
-    for (let i = 0; i < m.positions.length / 3; i++) {
-      const n: Vec3 = [m.normals[i * 3], m.normals[i * 3 + 1], m.normals[i * 3 + 2]];
-      const p: Vec3 = [
-        box.x + m.positions[i * 3] + n[0] * 0.05,
-        cy + m.positions[i * 3 + 1] + n[1] * 0.05,
-        box.z + m.positions[i * 3 + 2] + n[2] * 0.05,
-      ];
-      const light = roomLight(b, p, n, extra);
-      for (let k = 0; k < 3; k++) m.colors[i * 4 + k] *= light;
+  if (!b.kit) return meshes;
+  const cy = (box.baseY ?? 0) + h / 2,
+    { indoor, reach, strength } = roomLightRules,
+    // The bounds of insideBuilding.
+    halfW = b.w / 2 - 0.02,
+    halfD = b.d / 2 - 0.02,
+    low = b.baseY - 0.2,
+    high = b.baseY + b.stories * kitStory + 0.05,
+    lights = [...openings(b), ...extra];
+  // roomLight at every corner, 5 cm off its face, without making a vector of each.
+  for (const { positions, normals, colors } of meshes)
+    for (let i = 0; i < positions.length; i += 3) {
+      const nx = normals[i],
+        ny = normals[i + 1],
+        nz = normals[i + 2],
+        x = box.x + positions[i] + nx * 0.05,
+        y = cy + positions[i + 1] + ny * 0.05,
+        z = box.z + positions[i + 2] + nz * 0.05;
+      if (!(Math.abs(x - b.x) < halfW && Math.abs(z - b.z) < halfD && y > low && y < high)) continue;
+      let sum = 0;
+      for (const { at, weight } of lights) {
+        const dy = at[1] - y;
+        if (dy < -1.2 || dy > 2.4) continue;
+        const dx = at[0] - x,
+          dz = at[2] - z,
+          d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1,
+          facing = (dx * nx + dy * ny + dz * nz) / d,
+          far = d / reach;
+        sum += ((weight ?? 1) * Math.min(1, Math.max(0, facing * 0.6 + 0.4))) / (1 + far * far);
+      }
+      const light = Math.min(1, indoor + strength * Math.min(1, sum)),
+        c = (i / 3) * 4;
+      colors[c] *= light;
+      colors[c + 1] *= light;
+      colors[c + 2] *= light;
     }
   return meshes;
 }

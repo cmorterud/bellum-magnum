@@ -65,8 +65,10 @@ import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
+import { askForPieces, awaitPiece } from "./relight";
 import { dress } from "../personal-kit";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig } from "./shared";
+import { vertexTangents } from "../engine/render/mesh-math";
 
 export function* buildMapSteps(self: Renderer): Work {
   const map = self.map,
@@ -80,6 +82,7 @@ export function* buildMapSteps(self: Renderer): Work {
   for (const crater of map.destruction?.craters ?? []) self.craterMarks.add(crater);
   // Workers shape the ground meanwhile, when there are any; it is put in place below.
   const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined;
+  if (baker && map.destruction) askForPieces(self, baker);
   baker?.shape(terrainPatchKeys(map), (key) => self.craterMarks.near(key));
   if (map.terrain) yield* self.prepareSurface("mud");
   if (!baker) yield* layGround(self);
@@ -169,6 +172,7 @@ export function* buildMapSteps(self: Renderer): Work {
       for (let i = -b.d / 2 + 0.4; i < b.d / 2; i += 0.7) self.cube("rib", b.x, base + b.h / 2, b.z + i, b.w + 0.08, b.h, 0.07, "#465f61");
   }
   for (const object of Object.values(map.destruction!.objects)) {
+    if (baker) yield* awaitPiece(self, baker, object);
     self.buildDestructible(object);
     yield "destructibles";
   }
@@ -536,7 +540,7 @@ export function buildBackdrop(self: Renderer) {
   land.setPositions(ground.positions);
   land.setNormals(ground.normals);
   land.setUvs(0, ground.uvs!);
-  land.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(ground.positions, ground.normals, ground.tangentUvs!, ground.indices), 4);
+  land.setVertexStream(pc.SEMANTIC_TANGENT, vertexTangents(ground.positions, ground.normals, ground.tangentUvs!, ground.indices), 4);
   land.setColors(ground.colors);
   land.setIndices(ground.indices);
   land.update(pc.PRIMITIVE_TRIANGLES);

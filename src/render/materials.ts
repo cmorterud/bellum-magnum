@@ -38,6 +38,7 @@ import { centredSway, clothSway, flagDroop, rootedSway, swayKinds, windTransform
 import type { Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
 import { color, type SoldierRig, windSemantic, forestSway } from "./shared";
+import { finiteTangents, vertexTangents } from "../engine/render/mesh-math";
 
 export function texture(self: Renderer, name: string, width: number, height: number, pixels: () => Uint8Array | undefined, repeat = true) {
   if (!self.textures.has(name)) {
@@ -402,7 +403,7 @@ export function forestPart(
     mesh.setUvs(0, data.uvs);
     mesh.setIndices(data.indices);
     if (data.colors) mesh.setColors(data.colors);
-    if (!leafy) mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(data.positions, data.normals, data.uvs, data.indices), 4);
+    if (!leafy) mesh.setVertexStream(pc.SEMANTIC_TANGENT, vertexTangents(data.positions, data.normals, data.uvs, data.indices), 4);
     if (sway) mesh.setVertexStream(windSemantic, rootedSway(data.positions, sway === "tree" ? 0 : 1), 4);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     mesh.incRefCount();
@@ -527,12 +528,17 @@ export function flagMesh(self: Renderer, length: number, height: number, droop =
   return mesh;
 }
 
-export function modelMesh(
-  self: Renderer,
-  key: string,
-  build: () => { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; colors?: number[] },
-  vehicle = false,
-) {
+type Numbers = number[] | Float32Array;
+export interface MeshNumbers {
+  positions: Numbers;
+  normals: Numbers;
+  indices: number[] | Uint16Array | Uint32Array;
+  uvs: Numbers;
+  colors?: Numbers;
+  /** Where a worker has worked them out. */
+  tangents?: Float32Array;
+}
+export function modelMesh(self: Renderer, key: string, build: () => MeshNumbers, vehicle = false) {
   self.kitMeshes ??= new Map();
   if (!self.kitMeshes.has(key)) {
     const data = build(),
@@ -543,11 +549,7 @@ export function modelMesh(
     mesh.setIndices(data.indices);
     if (data.colors) mesh.setColors(data.colors);
     if (vehicle) mesh.setUvs(1, vehicleUv1(data.positions, data.normals));
-    mesh.setVertexStream(
-      pc.SEMANTIC_TANGENT,
-      pc.calculateTangents(data.positions, data.normals, data.uvs, data.indices).map((v) => (Number.isFinite(v) ? v : 0)),
-      4,
-    );
+    mesh.setVertexStream(pc.SEMANTIC_TANGENT, data.tangents ?? finiteTangents(data.positions, data.normals, data.uvs, data.indices), 4);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     mesh.incRefCount();
     self.kitMeshes.set(key, mesh);

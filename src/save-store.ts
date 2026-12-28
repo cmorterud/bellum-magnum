@@ -59,6 +59,8 @@ export const saveKeys = {
   keptSeat: "bellum-magnum.kept-seat",
   saveVersion: saveVersionKey,
 } as const;
+/** The browser's store of textures the game has drawn (src/kept-pictures.ts): files, not a localStorage key. */
+export const savedPictures = "bellum-magnum.pictures";
 export type SaveKeyName = keyof typeof saveKeys;
 export type SaveKey = (typeof saveKeys)[SaveKeyName];
 
