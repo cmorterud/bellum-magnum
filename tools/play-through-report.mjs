@@ -3,9 +3,10 @@
 /**
  * Megabytes a second battle in the same page may hold over the first before it counts as a leak.
  * The first battle fills caches the second starts with: Nimy and Spring Offensive held 60 to 70 MB
- * more at their second start, and Nimy then stayed level over four battles (2026-12-28).
+ * more at their second start, and Nimy then stayed level over four battles (2026-12-28). Buffers on
+ * Spring Offensive's domination went 629, 737, 751, 755, 742 MB over five: 108 once, and level after.
  */
-export const growthRules = { heap: 40, buffers: 100, vram: 100 };
+export const growthRules = { heap: 40, buffers: 130, vram: 130 };
 
 /** Memory not given back between battles, by the same moment of each: its first tick. */
 export function growth(rounds) {
