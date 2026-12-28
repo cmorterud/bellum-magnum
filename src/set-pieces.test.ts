@@ -5,11 +5,12 @@ import { groundHeight, walkSegment, type MapDefinition } from "./map";
 import { mapScenes } from "./maps/scenes";
 import { souvilleGate } from "./maps/verdun/gate";
 import { monumentClear, monumentMeshes } from "./monuments";
-import { gable, gableTop } from "./set-piece-shapes";
+import { gable, gableTop, virginStance } from "./set-piece-shapes";
 import { siegeGunMeshes } from "./siege-gun-shapes";
 import { siegeGunRules, siegeHeard, siegeMuzzle, siegeReports, siegeShotAt, type SiegeGun } from "./siege-guns";
 import { skylineAt, skylineMesh } from "./skylines";
 import { springOffensiveMap } from "./spring-offensive-map";
+import { statueFall, statueRules } from "./statue-fall";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 
@@ -127,6 +128,47 @@ describe("the churches", () => {
     const reach = p.filter((_, i) => i % 3 === 2);
     expect(Math.max(...reach)).toBeLessThan(virgin.d / 2 + 0.3);
     expect(Math.min(...reach)).toBeGreaterThan(-virgin.d / 2 - 0.7);
+  });
+  it("lets her fall from the tower as a thing falls, and lie where she comes down", () => {
+    const stood = piece(springOffensiveMap, "so-church-tower-virgin"),
+      rest = springOffensiveMap.moment!.leaves.find((b) => b.id === "so-fallen-virgin")!,
+      stance = (b: typeof rest, base: number, lying: boolean) => {
+        const { y, z, lean } = virginStance(b.h, b.d, lying);
+        return { foot: { x: b.x, y: base + y, z: b.z + z }, lean };
+      },
+      to = stance(rest, groundHeight(rest.x, rest.z, springOffensiveMap), true),
+      fall = statueFall(stance(stood, stood.baseY!, false), to),
+      middle = (t: number) => {
+        const { foot, lean } = fall.at(t);
+        return { x: foot.x, y: foot.y + Math.cos(lean) * statueRules.middle, z: foot.z + Math.sin(lean) * statueRules.middle };
+      };
+    expect(fall.lands).toBeLessThan(springOffensiveMap.moment!.drop);
+    const { delay, tips, gravity } = statueRules,
+      dt = 0.05;
+    for (let t = dt; t < fall.lands - dt; t += dt) {
+      const [a, b, c] = [middle(t - dt), middle(t), middle(t + dt)];
+      // Never thrown sideways, and never faster than her own weight takes her.
+      expect(Math.hypot(c.x - a.x, c.z - a.z) / (2 * dt)).toBeLessThan(5);
+      expect(c.y).toBeLessThanOrEqual(b.y + 1e-6);
+      if (t > delay + tips + dt) expect((a.y - 2 * b.y + c.y) / dt ** 2).toBeCloseTo(-gravity, 3);
+    }
+    // No jump into the rubble at the end.
+    const last = fall.at(fall.lands - 1e-4);
+    expect(Math.hypot(last.foot.x - to.foot.x, last.foot.y - to.foot.y, last.foot.z - to.foot.z)).toBeLessThan(0.01);
+    expect(last.lean).toBeCloseTo(to.lean, 2);
+  });
+  it("leaves heaps of its own stones that fill the boxes men hide behind", () => {
+    for (const b of springOffensiveMap.moment!.leaves) {
+      const meshes = landmarkMeshes(b, b.h, 0)!;
+      sound(meshes);
+      expect(triangles(meshes)).toBeLessThan(5000);
+      if (!b.id!.includes("tower")) continue;
+      const p = meshes.flatMap((m) => m.positions),
+        top = Math.max(...p.filter((_, i) => i % 3 === 1));
+      expect(top).toBeGreaterThan(b.h * 0.75);
+      expect(top).toBeLessThan(b.h + 0.3);
+      expect(Math.max(...p.filter((_, i) => i % 3 === 0))).toBeLessThan(b.w / 2 + 0.2);
+    }
   });
   it("carries the head of Frezenberg's window on its two shoulders", () => {
     const head = piece(trenchMap, "landmark-G-gable-head");

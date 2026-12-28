@@ -776,7 +776,8 @@ function* build() {
     fuse: 14,
     strength: 420,
     pieces: "so-church-tower-",
-    drop: 2.4,
+    // Long enough for the Virgin to be down before the belfry comes over on her.
+    drop: 3.2,
     fall: {
       kind: "topple",
       foot: { x: 0, z: -19.2 },
@@ -785,8 +786,9 @@ function* build() {
       lies: "so-fallen-virgin",
     },
     leaves: [
-      { id: "so-fallen-virgin", x: -5.4, z: -4.6, w: 1.5, d: 6.4, h: 1.15, kind: "rubble", landmark: "E", maxHp: 600 },
-      heap(0, -1.4, -16, 2.6, 2.2, 1.3),
+      // Close in under the tower, where a thing that falls off it lands.
+      { id: "so-fallen-virgin", x: -2.5, z: -14.3, w: 1.5, d: 6.4, h: 1.15, kind: "rubble", landmark: "E", maxHp: 600 },
+      heap(0, 0, -16, 2.4, 2.2, 1.3),
       heap(1, 2.2, -11.4, 3, 2.6, 2.4),
       heap(2, -0.6, -7.4, 2.8, 1.8, 1.25),
       heap(3, 3, -5.8, 2.8, 2, 1.3),
@@ -1221,6 +1223,7 @@ function* build() {
         baseY: 2.6,
         supports: ["so-church-tower-south-w", "so-church-tower-south-e"],
       });
+      // The piers run up into the cornice, so their broken tops never leave it hanging.
       const piers: string[] = [];
       for (const [i, [px, pz]] of (
         [
@@ -1231,7 +1234,7 @@ function* build() {
         ] as const
       ).entries()) {
         piers.push(`so-church-tower-pier-${i}`);
-        add(`church-tower-pier-${i}`, tx + px * (half - 0.45), tz + pz * (half - 0.45), 0.9, 0.9, cornice - belfry, "masonry", {
+        add(`church-tower-pier-${i}`, tx + px * (half - 0.45), tz + pz * (half - 0.45), 0.9, 0.9, cornice + 0.4 - belfry, "masonry", {
           ...lm,
           baseY: belfry,
           supports: [
