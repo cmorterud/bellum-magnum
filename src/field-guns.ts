@@ -161,11 +161,14 @@ export function fieldGunSites(map: Game["map"], ray: Game["collision"]["ray"]): 
           z = point.z + dz;
         if (Math.abs(x) > halfX || Math.abs(z) > halfZ) continue;
         if (sites.some((s) => Math.hypot(s.x - x, s.z - z) < 24)) continue;
+        // As good as the best at most, however far he sees from here.
+        const away = Math.hypot(dx, dz) * 1.5;
+        if (best && 90 - away <= best.score) continue;
         const y = siteGround(map, x, z, yaw);
         if (y === undefined) continue;
         const lane = fieldOfFire(ray, x, y, z, yaw);
         if (lane < 45) continue;
-        const score = Math.min(lane, 90) - Math.hypot(dx, dz) * 1.5;
+        const score = Math.min(lane, 90) - away;
         if (!best || score > best.score) best = { x, y, z, yaw, team: point.team, score };
       }
     if (best) sites.push({ x: best.x, y: best.y, z: best.z, yaw: best.yaw, team: best.team });
