@@ -44,47 +44,68 @@ const lattice = (() => {
   }
   return t;
 })();
-function noise(u: number, v: number, cells: number, seed: number) {
-  const ox = (seed * 37) & 255,
-    oy = (seed * 59) & 255,
-    x = u * cells,
-    y = v * cells,
-    ix = Math.floor(x),
+// Adds one row of it, `v` up the tile, to `out`: `weight` times its value at each texel.
+function addNoise(out: Float64Array, v: number, cells: number, seed: number, weight: number) {
+  const y = v * cells,
     iy = Math.floor(y),
-    fx = x - ix,
-    fy = y - iy;
-  let col = ix % cells,
-    row = iy % cells;
-  if (col < 0) col += cells;
-  if (row < 0) row += cells;
-  const x0 = (col + ox) & 255,
-    x1 = ((col + 1 === cells ? 0 : col + 1) + ox) & 255,
-    y0 = ((row + oy) & 255) << 8,
-    y1 = (((row + 1 === cells ? 0 : row + 1) + oy) & 255) << 8;
-  const a = lattice[y0 + x0],
-    b = lattice[y0 + x1],
-    c = lattice[y1 + x0],
-    d = lattice[y1 + x1],
-    sx = fx * fx * (3 - 2 * fx),
-    sy = fy * fy * (3 - 2 * fy);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    fy = y - iy,
+    sy = fy * fy * (3 - 2 * fy),
+    ox = seed * 37,
+    oy = seed * 59,
+    y0 = (((iy % cells) + oy) & 255) << 8,
+    y1 = ((((iy + 1) % cells) + oy) & 255) << 8;
+  let ix = -1,
+    a = 0,
+    b = 0,
+    c = 0,
+    d = 0;
+  for (let i = 0; i < texels; i++) {
+    const x = (i / texels) * cells,
+      cell = Math.floor(x);
+    if (cell !== ix) {
+      ix = cell;
+      const x0 = (ix + ox) & 255,
+        x1 = (((ix + 1) % cells) + ox) & 255;
+      a = lattice[y0 + x0];
+      b = lattice[y0 + x1];
+      c = lattice[y1 + x0];
+      d = lattice[y1 + x1];
+    }
+    const fx = x - ix,
+      sx = fx * fx * (3 - 2 * fx);
+    out[i] += (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy) * weight;
+  }
 }
-const fbm = (u: number, v: number, cells: number, seed: number) =>
-  (noise(u, v, cells, seed) * 4 + noise(u, v, cells * 2, seed + 1) * 2 + noise(u, v, cells * 4, seed + 2)) / 7;
+const texels = 512;
+/**
+ * So many octaves of noise at (u, v), 0 to 1, `u` a whole texel round. Worked out
+ * a row at a time and the last row kept: a tile is drawn along its rows, and
+ * texel by texel this was most of a second.
+ */
+const octaves = (weights: number[]) => {
+  const total = weights.reduce((sum, w) => sum + w, 0),
+    // Up to 64 cells and 128 seeds, at full length: a sparse array is slow to read.
+    rows = new Array<{ v: number; row: Float64Array } | undefined>(65 * 128).fill(undefined);
+  return (u: number, v: number, cells: number, seed: number) => {
+    const key = cells * 128 + seed,
+      kept = (rows[key] ??= { v: NaN, row: new Float64Array(texels) });
+    if (kept.v !== v) {
+      kept.v = v;
+      kept.row.fill(0);
+      for (const [i, weight] of weights.entries()) addNoise(kept.row, v, cells << i, seed + i, weight);
+    }
+    return kept.row[u * texels] / total;
+  };
+};
+const noise = octaves([1]);
+const fbm = octaves([4, 2, 1]);
+// Five octaves: the broad shape plus the fine break-up a 512 px tile needs.
+const fbm5 = octaves([16, 8, 4, 2, 1]);
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp01((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-// Five octaves: the broad shape plus the fine break-up a 512 px tile needs.
-const fbm5 = (u: number, v: number, cells: number, seed: number) =>
-  (noise(u, v, cells, seed) * 16 +
-    noise(u, v, cells * 2, seed + 1) * 8 +
-    noise(u, v, cells * 4, seed + 2) * 4 +
-    noise(u, v, cells * 8, seed + 3) * 2 +
-    noise(u, v, cells * 16, seed + 4)) /
-  31;
-
 /**
  * One texel of a tile: `h` height (for the normal map), `shade` (0..1 grey,
  * multiplied by the part's tint), `shine` (0..255 gloss) and `grime` (0..1,
@@ -103,9 +124,11 @@ type TileFn = (x: number, y: number, u: number, v: number, t: Texel) => void;
 // Soil that gathers at a part's lower edge (hems, cuffs, the bottom of a
 // shin over the boot, a puttee's lower turns), broken into splashes.
 function hemGrime(u: number, v: number, seed: number) {
-  const edge = 1 - smooth(0.0, 0.18 + noise(u, v, 6, seed) * 0.22, v);
-  const splash = smooth(0.64, 0.8, fbm(u, v, 20, seed + 3)) * (1 - smooth(0.1, 0.55, v));
-  const smear = smooth(0.35, 0.75, fbm5(u, v, 8, seed + 5));
+  // Well above the hem there is none, and nothing to work out.
+  if (v >= 0.55) return 0;
+  const edge = v < 0.4 ? 1 - smooth(0.0, 0.18 + noise(u, v, 6, seed) * 0.22, v) : 0,
+    splash = smooth(0.64, 0.8, fbm(u, v, 20, seed + 3)) * (1 - smooth(0.1, 0.55, v)),
+    smear = edge && smooth(0.35, 0.75, fbm5(u, v, 8, seed + 5));
   return clamp01(edge * smear * 0.75 + splash * 0.55);
 }
 
