@@ -1472,8 +1472,6 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   self.setRain(g.rain);
   self.visualWork.clear();
   self.machineGunPreview = undefined;
-  for (const mesh of self.emplacementMeshes.values()) mesh.root.destroy();
-  self.emplacementMeshes.clear();
   self.tankView?.reset();
   self.sidecarView?.reset();
   self.batteryView?.reset();
@@ -1520,6 +1518,9 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
       mesh.destroy();
     }
     self.casualtyTemplates.clear();
+    // After the warm-up the field guns stay: they stand where this battle has them (drawEmplacements).
+    for (const mesh of self.emplacementMeshes.values()) mesh.root.destroy();
+    self.emplacementMeshes.clear();
   }
   const keptRoots = new Set([...kept.values()].map((v) => v.root));
   self.activeGame = g;
