@@ -39,6 +39,8 @@ const joins = (mi: Instance) =>
   mi.material!.blendType === pc.BLEND_NONE;
 const together = (a: Instance, b: Instance) =>
   a.mesh!.vertexBuffer === b.mesh!.vertexBuffer &&
+  // Coarse shadows have triangles of their own (coarse-casters.ts).
+  a.mesh!.indexBuffer[0] === b.mesh!.indexBuffer[0] &&
   a.node === b.node &&
   hidden(a)._shaderDefs === hidden(b)._shaderDefs &&
   a.flipFacesFactor === b.flipFacesFactor;

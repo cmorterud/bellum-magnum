@@ -110,3 +110,32 @@ it("spreads bounded knee-low floor dressing over the woods without changing cove
   expect(map.boxes).toHaveLength(boxes);
   expect(forestFloorProps(testYard)).toEqual([]);
 });
+
+it("casts trees with a third of their triangles, within the shape they are drawn in", () => {
+  for (const shape of ["trunk", "spar", "snag", "limbs", "deadLimbs", "branch", "root"] as ForestShape[])
+    for (let variant = 0; variant < 4; variant++) {
+      const { positions, normals, indices, shadow } = forestGeometry(shape, variant),
+        spread = (list: number[], axis: number) => {
+          const at = list.map((i) => positions[i * 3 + axis]);
+          return Math.max(...at) - Math.min(...at);
+        };
+      expect(shadow!.length % 3).toBe(0);
+      expect(shadow!.length).toBeLessThan(indices.length * 0.5);
+      for (const axis of [0, 1, 2]) {
+        expect(spread(shadow!, axis)).toBeLessThanOrEqual(spread(indices, axis));
+        // A root at the foot of a trunk may lie between the corners the shadow keeps.
+        expect(spread(shadow!, axis)).toBeGreaterThan(spread(indices, axis) * 0.5);
+      }
+      // Each faces out, as the side it stands for does: the shadow is drawn with the faces turned to the sun.
+      let out = 0;
+      for (let i = 0; i < shadow!.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => positions.slice(shadow![i + k] * 3, shadow![i + k] * 3 + 3)),
+          u = b.map((v, k) => v - a[k]),
+          w = c.map((v, k) => v - a[k]),
+          n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]],
+          facing = [0, 1, 2].reduce((sum, k) => sum + n[k] * [0, 1, 2].reduce((s, j) => s + normals[shadow![i + j] * 3 + k], 0), 0);
+        if (facing > 0) out++;
+      }
+      expect(out / (shadow!.length / 3)).toBeGreaterThan(0.85);
+    }
+});

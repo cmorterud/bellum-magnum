@@ -10,6 +10,8 @@ export interface ForestGeometry {
   indices: number[];
   /** Bark only: what each vertex's colour is times the bark's own (dark crevices and roots, pale torn heartwood). */
   colors?: number[];
+  /** Fewer triangles of the same corners, for the shadow (src/engine/render/coarse-casters.ts). */
+  shadow?: number[];
 }
 type Point = [number, number, number];
 const sample = (seed: number, i: number) => {
@@ -43,7 +45,8 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
     normals: number[] = [],
     uvs: number[] = [],
     indices: number[] = [],
-    colors: number[] = [];
+    colors: number[] = [],
+    shadow: number[] = [];
   const tri = (a: Point, b: Point, c: Point, double = false) => {
     const x = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
     const y = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
@@ -70,6 +73,7 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
     forward.forEach((v, i) => (forward[i] = v / fl));
     const ring = (p: Point, r: number, i: number): Point =>
       p.map((v, k) => v + r * (right[k] * Math.cos((i / sides) * Math.PI * 2) + forward[k] * Math.sin((i / sides) * Math.PI * 2))) as Point;
+    const start = positions.length / 3;
     for (let i = 0; i < sides; i++) {
       const p = ring(a, r0, i),
         q = ring(a, r0, i + 1),
@@ -78,9 +82,29 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
       tri(p, r, q);
       tri(q, r, s);
     }
+    // Four sides or three cast as good a shadow. A side's first two corners lie on its two rings.
+    (sides > 5 ? [0, 2, 4, 5] : [0, 2, 3]).forEach((i, k, kept) => {
+      const p = start + i * 6,
+        q = start + kept[(k + 1) % kept.length] * 6;
+      shadow.push(p, p + 1, q, q, p + 1, q + 1);
+    });
     for (let i = 1; i < sides - 1; i++) {
       tri(ring(b, r1, 0), ring(b, r1, i + 1), ring(b, r1, i));
     }
+  };
+  // Every other side of a trunk, between a few of its rows, closed at the top.
+  const castTrunk = (rows: number[], sides = 12) => {
+    const at = (row: number, i: number) => row * (sides + 1) + i,
+      top = rows[rows.length - 1];
+    for (let j = 0; j < rows.length - 1; j++)
+      for (let i = 0; i < sides; i += 2) {
+        const p = at(rows[j], i),
+          q = at(rows[j], i + 2),
+          above = at(rows[j + 1], i),
+          next = at(rows[j + 1], i + 2);
+        shadow.push(p, above, q, q, above, next);
+      }
+    for (let i = 2; i < sides - 2; i += 2) shadow.push(at(top, 0), at(top, i + 2), at(top, i));
   };
   if (shape === "trunk") {
     const sides = 12,
@@ -107,6 +131,7 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
     const top = (i: number) =>
       positions.slice((start + (rows - 1) * (sides + 1) + i) * 3, (start + (rows - 1) * (sides + 1) + i) * 3 + 3) as Point;
     for (let i = 1; i < sides - 1; i++) tri(top(0), top(i + 1), top(i));
+    castTrunk([0, 2, 4, 6, 9]);
   } else if (shape === "spar") {
     // What a barrage leaves of a tall tree: a bare trunk broken off high up,
     // the break torn into long pale splinters, and strips of bark flayed
@@ -147,6 +172,7 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
     const rim = (i: number) => positions.slice(((rows - 1) * (sides + 1) + i) * 3, ((rows - 1) * (sides + 1) + i) * 3 + 3) as Point,
       core: Point = [0, 0.85, 0];
     for (let i = 0; i < sides; i++) tri(rim(i), core, rim(i + 1), true);
+    castTrunk([0, 2, 4, 6, 9, 10]);
     while (colors.length < (positions.length / 3) * 4) colors.push(...heartwood, 1);
   } else if (shape === "snag") {
     // A shell-snapped trunk (visual upgrades idea 5): a gentle taper to a
@@ -192,6 +218,7 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
       tri(q, ip, iq, true);
       tri(ip, core, iq, true);
     }
+    castTrunk([0, 1, 3, 5]);
     while (colors.length < (positions.length / 3) * 4) colors.push(...heartwood.map((v) => v * 0.8), 1);
   } else if (shape === "limbs" || shape === "deadLimbs") {
     const count = shape === "deadLimbs" ? 9 : 12;
@@ -256,5 +283,5 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
     }
   }
   if (barkShapes.has(shape)) while (colors.length < (positions.length / 3) * 4) colors.push(1, 1, 1, 1);
-  return { positions, normals, uvs, indices, ...(colors.length ? { colors } : {}) };
+  return { positions, normals, uvs, indices, ...(colors.length ? { colors } : {}), ...(shadow.length ? { shadow } : {}) };
 }

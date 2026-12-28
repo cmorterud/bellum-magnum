@@ -6,6 +6,7 @@
 // a renderer still sees every call go through it.
 import { nightField } from "../night";
 import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
+import { castCoarsely } from "../engine/render/coarse-casters";
 import { architecturalTextures, type ArchitecturalTexture } from "../architecture-surfaces";
 import type { BillboardBuffer } from "../engine/render/billboards";
 import { GasView } from "../gas-view";
@@ -31,7 +32,7 @@ import { dustPixels, type SurfaceKind } from "../battlefield-look";
 import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
 import * as pc from "playcanvas";
 import { airshipKit } from "./map-models";
-import { barkShapes, forestGeometry, type ForestShape } from "../forest-geometry";
+import { barkShapes, type ForestGeometry, forestGeometry, type ForestShape } from "../forest-geometry";
 import { setMaterialChunk } from "../engine/render/shader-chunks";
 import { pixelsPerMetre, wireOpacityPS, wireRules } from "../engine/render/wire-lines";
 import { centredSway, clothSway, flagDroop, rootedSway, swayKinds, windTransformVS, type SwayKind } from "../wind";
@@ -396,7 +397,7 @@ export function forestPart(
   const sway = forestSway[shape];
   if (!self.kitMeshes.has(key)) {
     const leafy = leaves ? foliageGeometry(shape as FoliageShape, variant, tint) : undefined,
-      data = leafy ?? forestGeometry(shape as ForestShape, variant),
+      data: ForestGeometry = leafy ?? forestGeometry(shape as ForestShape, variant),
       mesh = new pc.Mesh(self.app.graphicsDevice);
     mesh.setPositions(data.positions);
     mesh.setNormals(data.normals);
@@ -407,6 +408,7 @@ export function forestPart(
     if (sway) mesh.setVertexStream(windSemantic, rootedSway(data.positions, sway === "tree" ? 0 : 1), 4);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     mesh.incRefCount();
+    if (data.shadow) castCoarsely(mesh, data.shadow);
     self.kitMeshes.set(key, mesh);
   }
   const bark = barkShapes.has(shape);
