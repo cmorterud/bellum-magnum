@@ -5,7 +5,15 @@ import * as pc from "playcanvas";
 import type { ModelSurface } from "../model-surfaces";
 import { modelUV } from "../model-surfaces";
 import { armLengths } from "../weapons";
-import { viewGripFrame, viewHandGeometry, type HandSide, type ViewGripFrame, type ViewHandPose, type ViewMesh } from "../view-hand";
+import {
+  viewGripFrame,
+  viewHandGeometry,
+  type HandSide,
+  type PackedMesh,
+  type ViewGripFrame,
+  type ViewHandPose,
+  type ViewMesh,
+} from "../view-hand";
 import { sleeveGeometry, wristGeometry, type SleeveCut } from "../view-sleeve";
 import type { Renderer } from "../rendering";
 import type { SurfaceBaker } from "../surface-bake";
@@ -28,12 +36,13 @@ export const viewHandMeshes: readonly (readonly [HandSide, ViewHandPose])[] = [
   ...(["trigger", "grip", "pinch", "press", "grenade", "beckon", "fist", "plant"] as const).map((pose) => ["right", pose] as const),
 ];
 // Skin reads as one material in shade and sun; the atlas only adds pores.
-const onSurface = (mesh: ViewMesh, surface: ModelSurface) => ({
-  ...mesh,
-  uvs: mesh.uvs.flatMap((_, i, a) => (i % 2 ? [] : modelUV(a[i], a[i + 1], surface))),
-});
+function onSurface(mesh: ViewMesh | PackedMesh, surface: ModelSurface) {
+  const uvs = new Float32Array(mesh.uvs.length);
+  for (let i = 0; i < uvs.length; i += 2) uvs.set(modelUV(mesh.uvs[i], mesh.uvs[i + 1], surface), i);
+  return { ...mesh, uvs };
+}
 // Hands a worker worked out while the battlefield was built, until they are made up.
-const handsMade = new Map<string, ViewMesh>();
+const handsMade = new Map<string, PackedMesh>();
 export const viewHandMesh = (self: Renderer, side: HandSide, pose: ViewHandPose) =>
   self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(handsMade.get(side + pose) ?? viewHandGeometry(side, pose), "skin"));
 /** Starts them there: each is some 80 ms of the page's time. */
@@ -41,7 +50,7 @@ export function askForHands(baker: SurfaceBaker) {
   for (let i = 0; i < viewHandMeshes.length; i += 4) {
     const poses = viewHandMeshes.slice(i, i + 4);
     void baker
-      .make<ViewMesh[]>({ type: "hands", poses })
+      .make<PackedMesh[]>({ type: "hands", poses })
       .then((made) => made?.forEach((mesh, j) => handsMade.set(poses[j].join(""), mesh)));
   }
 }

@@ -1,14 +1,17 @@
 import type * as pc from "playcanvas";
 import { installMovingCasters, type Plainer } from "../engine/render/moving-casters";
 import { installSceneWalk } from "../engine/render/scene-walk";
+import { installSharedFormats } from "../engine/render/shared-formats";
 import { installShownParts } from "../engine/render/shown-parts";
 import { installChangedSkinPalette } from "../engine/render/skin-palette";
 import { installTooSmall } from "../engine/render/too-small";
 import { onUnlessOff } from "../visual-switches";
 
-/** What the engine does every frame, done for less. `soldiers` are the batch groups of soldiers and their
+/** What the engine does every frame or keeps for every mesh, done for less. `soldiers` are the batch groups of soldiers and their
  * weapons, `plainer` finds the model a part has for afar. */
 export function installLeanPasses(app: pc.AppBase, soldiers: number[], plainer: Plainer) {
+  // Meshes laid out alike share the description of it (src/engine/render/shared-formats.ts).
+  installSharedFormats();
   // Finding what moved leaves out the map's still pieces
   // (src/engine/render/scene-walk.ts); ?scenewalk=0 asks each of them.
   if (onUnlessOff("scenewalk")) installSceneWalk();

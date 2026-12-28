@@ -367,6 +367,21 @@ export interface ViewMesh {
   /** Linear RGBA the material's own tint is multiplied by. */
   colors: number[];
 }
+/** The same in few bytes. As lists of numbers the twelve hands were a fifteenth of all the objects a battle keeps. */
+export interface PackedMesh {
+  positions: Float32Array;
+  normals: Float32Array;
+  indices: Uint16Array | Uint32Array;
+  uvs: Float32Array;
+  colors: Float32Array;
+}
+export const packMesh = ({ positions, normals, indices, uvs, colors }: ViewMesh): PackedMesh => ({
+  positions: Float32Array.from(positions),
+  normals: Float32Array.from(normals),
+  indices: positions.length / 3 > 65535 ? Uint32Array.from(indices) : Uint16Array.from(indices),
+  uvs: Float32Array.from(uvs),
+  colors: Float32Array.from(colors),
+});
 const cell = 0.0032,
   block = 5;
 

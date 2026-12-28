@@ -22,7 +22,7 @@ import type { Work } from "./engine/sliced-work";
 import { layChurn, type ChurnGrid } from "./ground-surface";
 import type { MapLook } from "./map-look";
 import { revetmentMaps, type Finish } from "./revetment-surfaces";
-import type { HandSide, ViewHandPose, ViewMesh } from "./view-hand";
+import type { HandSide, PackedMesh, ViewHandPose } from "./view-hand";
 import { type FieldSurvey, type PatchJob, patchJobs, surveyField } from "./field-survey";
 import type { GroundPatch } from "./ground-work";
 import type { BuiltPiece, PiecePlan } from "./built-pieces";
@@ -142,7 +142,7 @@ export type BakeAnswer =
   | GroundPatch[]
   /** The six faces of each sky asked for. */
   | Uint8Array[][]
-  | ViewMesh[]
+  | PackedMesh[]
   | FarCrowns
   | BuiltPiece[];
 /** A texture waiting for its pixels. */
