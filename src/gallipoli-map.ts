@@ -477,8 +477,8 @@ const gallipoli = onceWork(function* () {
       waves: true,
       stand: true,
       // With the quiet after each flag and the Nek's cliff to blow, ANZAC won 9 of 10
-      // bot matches at 40 a side with 4.5 and 1.25, and 4 of 13 with 3 and 1 (2026-12-28).
-      pool: { perSoldier: 3.5, perPhase: 1 },
+      // bot matches at 40 a side with 4.5 and 1.25, 5 of 16 with 3.5 and 1, and 9 of 14 with these (2026-12-28).
+      pool: { perSoldier: 3.5, perPhase: 1.25 },
       clock: { start: 450, perPhase: 240 },
       // August 1915: the ships and the few guns ashore shelled the Ottoman
       // trenches, then lifted at zero hour and the line went over. There was no
