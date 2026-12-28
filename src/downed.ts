@@ -158,6 +158,12 @@ function revive(g: Game, q: Soldier, by: Soldier) {
   g.emit({ type: "revived", actor: q.id, rescuer: by.id });
 }
 
+/** Put on his feet by a friend in some other way than a bandage: swept up on to a horse. */
+export function revivedBy(g: Game, q: Soldier, by: Soldier) {
+  if (q.downed?.rescuer !== undefined) stopTending(g, g.players[q.downed.rescuer]);
+  revive(g, q, by);
+}
+
 // The downed comrade within reach, nearest first.
 export function casualtyInReach(g: Game, p: Soldier, reach = downedRules.reach): Soldier | undefined {
   let best: Soldier | undefined,

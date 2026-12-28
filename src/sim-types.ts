@@ -114,6 +114,8 @@ export interface SoldierWeapons {
   // The horse he rides (src/cavalry/horse.ts), and the tick he was thrown from one, while he lies where he fell.
   horse?: Horse;
   thrown?: number;
+  // Up behind the rider with this id (src/missions/pillion.ts).
+  behind?: number;
   // Has a wounded man across his shoulders.
   burdened?: true;
   // Steel plate left on an iron trooper (src/iron-rules.ts).

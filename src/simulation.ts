@@ -1094,7 +1094,8 @@ export class Game {
         } else this.throwGrenade(p, !!c.smoke, c.throwSpeed);
       }
       // The pillion's feet stay on the machine (src/sidecar.ts seats him each tick).
-      if (!ride && !rideSlide(this, p, c)) this.bodyStep(p, c, meleeSpeed);
+      // Nor do those of a man up behind a friend on his horse (src/missions/pillion.ts).
+      if (!ride && p.behind === undefined && !rideSlide(this, p, c)) this.bodyStep(p, c, meleeSpeed);
       this.magazineStep(p, c);
     }
     this.dt = 1;
