@@ -35,6 +35,22 @@ function setUp() {
 }
 
 describe("quiet moment", () => {
+  it("asks nothing about a program while the graphics card is away", () => {
+    const device = { away: true, isContextLost: () => device.away },
+      quiet = new QuietMoment(device, () => undefined),
+      shader = program(),
+      asked = vi.spyOn(shader.impl, "finalize");
+    quiet.watch(shader);
+    const frames = () => {
+      for (let i = 0; i <= quietRules.patience; i++) quiet.frameStart();
+    };
+    frames();
+    expect(asked).not.toHaveBeenCalled();
+    device.away = false;
+    frames();
+    expect(shader.ready).toBe(true);
+  });
+
   it("resizes only once the queue has emptied, with the newest request", () => {
     const { queue, quiet, frame } = setUp();
     const first = vi.fn(),

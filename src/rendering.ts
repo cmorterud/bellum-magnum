@@ -97,6 +97,7 @@ import { BattleFx, earthTint, type BlastKind } from "./battle-fx";
 import type { BatteryView } from "./battery-render";
 import type { SetPieces } from "./render/set-pieces";
 import * as pc from "playcanvas";
+import { installGraphicsReset } from "./engine/render/graphics-reset";
 import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-moment";
 import { timeBatchRebuilds } from "./engine/render/batch-timing";
 import { installDrawRuns } from "./engine/render/draw-runs";
@@ -738,6 +739,7 @@ export class Renderer {
     );
     installBatchBasics(this.app);
     giveBackOnLeaving(this.app.graphicsDevice);
+    installGraphicsReset(this.app.graphicsDevice);
     // Static batches share large buffers, and those of one material are drawn
     // together (src/engine/render/buffer-pages.ts, draw-runs.ts); ?drawruns=0
     // for buffers and a draw each.
