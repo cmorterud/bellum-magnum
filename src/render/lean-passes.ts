@@ -1,4 +1,4 @@
-import type * as pc from "playcanvas";
+import type { Renderer } from "../rendering";
 import { installMovingCasters, type Plainer } from "../engine/render/moving-casters";
 import { installSceneWalk } from "../engine/render/scene-walk";
 import { installSharedFormats } from "../engine/render/shared-formats";
@@ -6,10 +6,15 @@ import { installShownParts } from "../engine/render/shown-parts";
 import { installChangedSkinPalette } from "../engine/render/skin-palette";
 import { installTooSmall } from "../engine/render/too-small";
 import { onUnlessOff } from "../visual-switches";
+import { soldiersInSight } from "./in-sight";
+import { farModel } from "./shared";
 
-/** What the engine does every frame or keeps for every mesh, done for less. `soldiers` are the batch groups of soldiers and their
- * weapons, `plainer` finds the model a part has for afar. */
-export function installLeanPasses(app: pc.AppBase, soldiers: number[], plainer: Plainer) {
+/** What the engine does every frame or keeps for every mesh, done for less. */
+export function installLeanPasses(self: Renderer) {
+  const { app } = self,
+    // Soldiers and their weapons.
+    soldiers = [...self.actorBatches, ...self.weaponBatches, ...self.takenBatches],
+    plainer: Plainer = (part) => farModel(self, part.node);
   // Meshes laid out alike share the description of it (src/engine/render/shared-formats.ts).
   installSharedFormats();
   // Finding what moved leaves out the map's still pieces
@@ -22,9 +27,10 @@ export function installLeanPasses(app: pc.AppBase, soldiers: number[], plainer: 
   // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
   if (onUnlessOff("skinpalette")) installChangedSkinPalette();
   // Those batches leave out the triangles of hidden soldiers
-  // (src/engine/render/shown-parts.ts); ?shownparts=0 draws them all.
+  // (src/engine/render/shown-parts.ts); ?shownparts=0 draws them all,
   if (!onUnlessOff("shownparts")) return;
-  const lists = installShownParts(app, soldiers);
+  // and of those out of sight (src/render/in-sight.ts); ?insight=0 keeps these.
+  const lists = installShownParts(app, soldiers, onUnlessOff("insight") ? soldiersInSight(self) : undefined);
   // Their shadows are drawn together, each cascade's own soldiers only
   // and from their models for afar (src/engine/render/moving-casters.ts);
   // ?movingcasters=0 for one draw a batch, ?plaincasters=0 for the full models.

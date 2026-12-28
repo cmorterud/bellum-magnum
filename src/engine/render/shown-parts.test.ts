@@ -1,9 +1,9 @@
 import * as pc from "playcanvas";
 import { expect, test, vi } from "vitest";
-import { installShownParts, shownPartsRules } from "./shown-parts";
+import { installShownParts, shownPartsRules, type Sight } from "./shown-parts";
 
 // Soldiers are entities under the scene's root, each with parts on a joint.
-function field(owners: number, parts = 2, segments = 1) {
+function field(owners: number, parts = 2, segments = 1, sight?: Sight) {
   const device = new pc.NullGraphicsDevice(),
     root = new pc.Entity("world"),
     scene = new pc.Scene(device);
@@ -12,7 +12,7 @@ function field(owners: number, parts = 2, segments = 1) {
   const batcher = new pc.BatchManager(device, root, scene),
     group = batcher.addGroup("soldiers", true, 500)!.id,
     other = batcher.addGroup("scenery", false, 500)!.id;
-  installShownParts({ batcher, root } as unknown as pc.AppBase, [group]);
+  installShownParts({ batcher, root } as unknown as pc.AppBase, [group], sight);
   const mesh = pc.Mesh.fromGeometry(
     device,
     new pc.BoxGeometry({ widthSegments: segments, lengthSegments: segments, heightSegments: segments }),
@@ -119,4 +119,22 @@ test("long lists with 32-bit numbers work the same, and other groups are left al
   expect((soldiers.meshInstance.mesh!.indexBuffer[0] as pc.IndexBuffer).getFormat()).toBe(pc.INDEXFORMAT_UINT32);
   expect(Object.keys(f.drawn(soldiers))).toHaveLength(4);
   expect(scenery.meshInstance.mesh!.primitive[0].count).toBe(f.each * f.parts);
+});
+
+test("owners out of sight are left out, unless the batch casts their shadows itself", () => {
+  let ahead = (owner: pc.GraphNode) => owner.name < "soldier-3";
+  const f = field(8, 2, 1, () => (owner) => ahead(owner)),
+    [batch] = (f.batcher.updateAll(), f.batches());
+  batch.meshInstance.castShadow = true;
+  f.batcher.updateAll();
+  expect(Object.keys(f.drawn())).toHaveLength(8);
+  batch.meshInstance.castShadow = false;
+  f.batcher.updateAll();
+  expect(f.drawn()).toEqual({ "soldier-0": 1, "soldier-1": 1, "soldier-2": 1 });
+  // The player turns round: those now ahead are drawn in that frame.
+  ahead = (owner) => owner.name >= "soldier-3";
+  hide(f.soldiers[5]);
+  f.batcher.updateAll();
+  for (const i of [3, 4, 6, 7]) expect(f.drawn()[`soldier-${i}`]).toBe(1);
+  expect(f.drawn()["soldier-5"]).toBeUndefined();
 });

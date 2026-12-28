@@ -15,12 +15,16 @@ import * as pc from "playcanvas";
 // is added at the end at once. One that disappears may stay, drawing nothing as
 // before, until enough of the list is stale to write it again. A new batch
 // starts with everyone in its list.
+//
+// Owners out of the camera's sight can be left out the same way (`Sight`), but
+// only of a batch that casts no shadow itself: the shadow of a man behind the
+// player may well fall in front of him.
 
 export const shownPartsRules = {
   // Share of a list that may belong to hidden owners before it is rewritten.
   stale: 0.25,
-  // Lists rewritten a frame for that reason.
-  rewrites: 2,
+  // Lists rewritten a frame for that reason, those with the most to drop first.
+  rewrites: 4,
   // Room to grow in a new list, as a share of what is shown.
   spare: 0.5,
 };
@@ -47,7 +51,14 @@ export const isShown = (owner: pc.GraphNode) => {
   return s.x !== 0 || s.y !== 0 || s.z !== 0;
 };
 
+/** Tells which owners the camera may see. Asked for afresh each frame; undefined for all of them. */
+export type Sight = () => ((owner: pc.GraphNode) => boolean) | undefined;
+
 export class ShownList {
+  /** Who is in sight this frame; everyone if undefined. */
+  sees?: (owner: pc.GraphNode) => boolean;
+  /** Corners in the list that belong to nobody wanted, as `add` last found it. */
+  stale = 0;
   // The shorter list. Until it is first needed the batch draws from its own,
   // which has everyone: new batches would else all write theirs in one frame.
   private buffer?: pc.IndexBuffer;
@@ -59,6 +70,9 @@ export class ShownList {
     readonly owned: Owned[],
   ) {
     this.used = all.length;
+  }
+  private wanted(o: Owned) {
+    return isShown(o.owner) && (!this.sees || this.sees(o.owner));
   }
   // Undefined where the batch's parts can't be told apart in its triangle list.
   static of(batch: PartsBatch, ownerOf: (part: pc.MeshInstance) => pc.GraphNode | undefined) {
@@ -91,32 +105,33 @@ export class ShownList {
       all = ArrayBuffer.isView(storage) ? storage : wide ? new Uint32Array(storage) : new Uint16Array(storage);
     return new ShownList(mesh, all, [...owned.values()]);
   }
-  // Adds the owners that have appeared. Returns how much of the list is stale.
+  // Adds the owners that have appeared. Returns what share of the list is stale.
   add() {
     let stale = 0,
       fresh = 0;
     for (const o of this.owned) {
-      const shown = isShown(o.owner);
+      const shown = this.wanted(o);
       if (o.listed && !shown) stale += o.count;
       else if (!o.listed && shown) fresh += o.count;
     }
+    this.stale = stale;
     if (fresh && this.used + fresh > this.buffer!.getNumIndices()) {
       this.rewrite();
       return 0;
     }
     if (fresh) {
       const from = this.used;
-      for (const o of this.owned) if (!o.listed && isShown(o.owner)) this.copy(o);
+      for (const o of this.owned) if (!o.listed && this.wanted(o)) this.copy(o);
       this.upload(from);
     }
     return this.used ? stale / this.used : 0;
   }
-  // Writes the list again with only the owners shown now.
+  // Writes the list again with only the owners wanted now.
   rewrite() {
     let shown = 0;
     for (const o of this.owned) {
       o.listed = false;
-      if (isShown(o.owner)) shown += o.count;
+      if (this.wanted(o)) shown += o.count;
     }
     const renewed = !this.buffer || shown > this.buffer.getNumIndices();
     if (renewed) {
@@ -129,7 +144,7 @@ export class ShownList {
       old.destroy();
     }
     this.used = 0;
-    for (const o of this.owned) if (isShown(o.owner)) this.copy(o);
+    for (const o of this.owned) if (this.wanted(o)) this.copy(o);
     this.upload(0, renewed);
   }
   private get list(): Indices {
@@ -158,9 +173,10 @@ export class ShownList {
 
 // Lets the dynamic batches of these groups draw only what is shown. Returns the
 // list of each batch that could have one.
-export function installShownParts(app: pc.AppBase, groups: number[]) {
+export function installShownParts(app: pc.AppBase, groups: number[], sight?: Sight) {
   const batcher = app.batcher as unknown as Batcher,
     lists = new WeakMap<PartsBatch, ShownList>(),
+    behind: ShownList[] = [],
     { create, updateAll } = batcher;
   // The entity right under the scene's root.
   const ownerOf = (part: pc.MeshInstance) => {
@@ -186,11 +202,16 @@ export function installShownParts(app: pc.AppBase, groups: number[]) {
   // Right before the frame is drawn, once everything is in its place.
   batcher.updateAll = function () {
     updateAll.call(this);
-    let rewrites = 0;
+    const sees = sight?.();
+    behind.length = 0;
     for (const batch of this._batchList) {
       const list = lists.get(batch);
-      if (list && list.add() > shownPartsRules.stale && rewrites++ < shownPartsRules.rewrites) list.rewrite();
+      if (!list) continue;
+      list.sees = batch.meshInstance?.castShadow ? undefined : sees;
+      if (list.add() > shownPartsRules.stale) behind.push(list);
     }
+    if (behind.length > shownPartsRules.rewrites) behind.sort((a, b) => b.stale - a.stale);
+    for (let i = 0; i < behind.length && i < shownPartsRules.rewrites; i++) behind[i].rewrite();
   };
   return lists;
 }
