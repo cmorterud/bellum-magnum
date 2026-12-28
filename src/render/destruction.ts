@@ -676,6 +676,8 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
           : architectureGeometry(shape, object.stage, ends)
         ).map((data) => {
           const meshKey = "architecture-" + key + "-" + data.surface;
+          // A light that is back before its mesh was destroyed: keep it, or drawing fails for good.
+          self.retiredMeshes = self.retiredMeshes?.filter((k) => k !== meshKey);
           self.modelMesh(meshKey, () => data);
           return { surface: data.surface, meshKey };
         }),

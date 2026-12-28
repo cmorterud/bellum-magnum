@@ -4,6 +4,7 @@ import { architectureGeometry, architectureKey, architecturePieces, floorboardLi
 import { architecturalTextures, architecturePixels, architectureSize } from "./architecture-surfaces";
 import { kitVillage as villageMap } from "./kit-village.fixture";
 import { Renderer } from "./rendering";
+import { daylightPieces } from "./room-light";
 import { runtimeMap, artilleryExplosionProfile } from "./destruction";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -217,6 +218,21 @@ it("uploads detailed meshes with shared materials, then removes every visible pi
   // identical shapes in different places get their own meshes.
   expect(first.render!.meshInstances[0].mesh).not.toBe(second.render!.meshInstances[0].mesh);
   expect(first.render!.meshInstances[0].material).toBe(second.render!.meshInstances[0].material);
+  // A breach and its repair by the next battle, then the same breach, all before
+  // the batches are made again: the mesh of that light is drawn, not destroyed.
+  const building = r.map.buildings.find((b: any) => b.id === object.original.architecture.building),
+    breach = r.map.destruction.objects[daylightPieces(r.map.destruction, building)[0]];
+  for (const stage of [2, 0, 2]) {
+    breach.stage = stage;
+    expect(r.buildDestructible(object)).toBe(true);
+  }
+  r.app.batcher = { generate: () => {} };
+  r.queueWorldBatch(4);
+  r.flushWorldBatches();
+  const drawn = r.objectVisuals.get(object.id).findByName("architectural floorboards") as pc.Entity;
+  expect(drawn.render!.meshInstances[0].mesh!.vertexBuffer).toBeTruthy();
+  breach.stage = 0;
+  r.buildDestructible(object);
   expect((first.render!.meshInstances[0].material as pc.StandardMaterial).normalMap).toBeDefined();
   expect(r.objectVisuals.get(object.id).children.length).toBeLessThanOrEqual(5);
   for (const select of [
