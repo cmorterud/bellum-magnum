@@ -1,24 +1,52 @@
-// While a visitor reads, workers draw the textures every battlefield needs and
-// put them in the browser's store (src/kept-pictures.ts), so the battle that
-// follows only reads them. The page itself does none of it.
+// While a visitor reads, workers draw the textures every battlefield needs, then
+// shape the ground of the one picked, and put it all in the browser's store
+// (src/kept-pictures.ts), so the battle that follows only reads it. The page
+// itself does none of it.
 import { saveKeys, saveStore } from "../save-store";
+import { coopMode } from "./catalogue";
+import type { Changed, ChoiceStore } from "./choices";
 
-let artists: Worker[] = [];
+/** Milliseconds a new pick stands before its ground is begun. */
+const settleMs = 1500;
+let workers: Worker[] = [];
+const hire = (worker: Worker) => {
+  worker.onerror = () => worker.terminate();
+  workers.push(worker);
+  return worker;
+};
 
 /** Begins, on up to half of the machine and never on a connection or a machine that is short of room. */
-export function drawAhead() {
-  const threads = navigator.hardwareConcurrency ?? 2,
-    count = Math.min(3, threads >> 1),
-    { deviceMemory, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-  if (artists.length || count < 1 || (deviceMemory ?? 8) < 4 || connection?.saveData || typeof caches === "undefined") return;
-  const fine = !["low", "medium"].includes(saveStore.get(saveKeys.quality) ?? "");
+export function drawAhead(choices: ChoiceStore) {
+  const { deviceMemory, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  if ((navigator.hardwareConcurrency ?? 2) < 2 || (deviceMemory ?? 8) < 4 || connection?.saveData || typeof caches === "undefined") return;
+  draw(choices);
+  let settling = 0;
+  choices.listen((changed) => {
+    if (!(["field", "mode"] satisfies Changed[]).some((key) => changed.has(key))) return;
+    clearTimeout(settling);
+    // Not once a battle is opening: its own workers are at it.
+    settling = window.setTimeout(() => workers.length && draw(choices), settleMs);
+  });
+}
+
+function draw({ now: { field, mode } }: ChoiceStore) {
+  stopDrawing();
+  const of = Math.min(3, navigator.hardwareConcurrency >> 1),
+    fine = !["low", "medium"].includes(saveStore.get(saveKeys.quality) ?? "");
   try {
-    for (let share = 0; share < count; share++) {
-      const artist = new Worker(new URL("../surface-bake.worker.ts", import.meta.url), { type: "module" });
-      artist.onerror = () => artist.terminate();
-      artist.postMessage({ type: "ahead", fine, share, of: count });
-      artists.push(artist);
-    }
+    const artists = Array.from({ length: of }, (_, share) => {
+      const artist = hire(new Worker(new URL("../surface-bake.worker.ts", import.meta.url), { type: "module" }));
+      artist.postMessage({ type: "ahead", fine, share, of });
+      return artist;
+    });
+    // The worker that will run the battle lays the battlefield out, and says what its ground is made from.
+    const surveyor = hire(new Worker(new URL("../sim-worker/sim.worker.ts", import.meta.url), { type: "module" }));
+    surveyor.onmessage = ({ data: { type, field, patches } }) => {
+      surveyor.terminate();
+      if (type === "surveyed")
+        for (const [share, artist] of artists.entries()) artist.postMessage({ type: "field-ahead", field, patches, share, of });
+    };
+    surveyor.postMessage({ type: "survey", map: field.id, mode: coopMode(mode) });
   } catch {
     /* the battle draws them itself */
   }
@@ -26,6 +54,6 @@ export function drawAhead() {
 
 /** A battle is opening: its own workers take over. */
 export function stopDrawing() {
-  for (const artist of artists) artist.terminate();
-  artists = [];
+  for (const worker of workers) worker.terminate();
+  workers = [];
 }

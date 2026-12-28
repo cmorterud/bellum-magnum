@@ -16,14 +16,14 @@ import { propDetailPixels } from "./engine/render/prop-detail";
 import { drawWeaponSurface, weaponSurfaces, weaponSurfaceSizes, type WeaponSurface } from "./weapon-surfaces";
 import { earthPixels } from "./environment-surface";
 import type { Crater } from "./destruction";
-import type { CraterSoil } from "./crater-marks";
 import type { MapDefinition } from "./map";
 import type { Work } from "./engine/sliced-work";
 import { layChurn, type ChurnGrid } from "./ground-surface";
 import type { MapLook } from "./map-look";
 import { revetmentMaps, type Finish } from "./revetment-surfaces";
 import type { HandSide, ViewHandPose, ViewMesh } from "./view-hand";
-import { groundCuts, groundMap, type GroundCuts, type GroundMap, type GroundPatch } from "./ground-work";
+import { type FieldSurvey, type PatchJob, patchJobs, surveyField } from "./field-survey";
+import type { GroundPatch } from "./ground-work";
 import type { BuiltPiece, PiecePlan } from "./built-pieces";
 import type * as pc from "playcanvas";
 
@@ -52,16 +52,6 @@ export interface SurfaceSet {
   diffuse: Uint8Array;
   normal: Uint8Array;
   gloss: Uint8Array;
-}
-
-/** All that a battlefield's soil is painted from: the map without what stands on it. */
-export type PaintedMap = Omit<MapDefinition, "destruction" | "offensive">;
-export function paintedMap(map: MapDefinition): PaintedMap {
-  // How it is attacked links to other maps by function, which can't cross to a worker.
-  const { destruction: _, offensive: _phases, ...rest } = map;
-  // Authored craters are read from their numeric grid, not the table it was made from.
-  const relief = map.terrain?.relief?.grid ? { ...map.terrain.relief, cuts: {} } : map.terrain?.relief;
-  return { ...rest, boxes: [], terrain: map.terrain && { ...map.terrain, relief } };
 }
 
 const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (architecturalTextures as string[]).includes(kind);
@@ -126,19 +116,20 @@ export const everyPicture = (fine: boolean): BakeKind[] => {
 /** What one of the workers is asked (src/surface-bake.worker.ts); it answers in the same order. */
 export type BakeRequest =
   /** The battlefield, before the first job about its ground. */
-  | { type: "ground"; map: PaintedMap; ground: GroundMap; cuts: GroundCuts }
+  | FieldSurvey
   | { type: "bake"; kind: BakeKind }
   | { type: "sky"; look: MapLook; sun: [number, number, number]; scales: readonly { size: number; scale: number }[] }
   /** The player's own hands (src/view-hand.ts). */
   | { type: "hands"; poses: readonly (readonly [HandSide, ViewHandPose])[] }
   /** Pieces of buildings, with the light of their rooms (src/built-pieces.ts). */
   | { type: "pieces"; pieces: readonly PiecePlan[]; keep: boolean }
-  /** `keep`: the ground is as the map has it, so the next battle on it can use them too. */
-  | { type: "patches"; keys: readonly string[]; craters: readonly (readonly Crater[] | undefined)[]; keep: boolean }
+  | PatchJob
   /** The last: write what was drawn into the browser's store (src/kept-pictures.ts), then stop. */
   | { type: "keep" }
-  /** On the site, before any battle: draw this share of `everyPicture` for the store, then stop. */
-  | { type: "ahead"; fine: boolean; share: number; of: number };
+  /** On the site, before any battle: draw this share of `everyPicture` for the store. */
+  | { type: "ahead"; fine: boolean; share: number; of: number }
+  /** After that: this share of a battlefield's ground, then stop. */
+  | { type: "field-ahead"; field: FieldSurvey; patches: readonly PatchJob[]; share: number; of: number };
 export type GroundSet = SurfaceSet & {
   /** With the ground's own soil: what it was painted from. */
   churn?: ChurnGrid;
@@ -165,9 +156,8 @@ interface Hand {
 }
 /** One thread stays with the page; more than four would only wait on memory. */
 export const bakeHands = (threads = globalThis.navigator?.hardwareConcurrency ?? 4) => Math.max(1, Math.min(4, threads - 1));
-/** Patches of ground shaped in one job, and pieces of buildings. */
-const patchesAJob = 24,
-  piecesAJob = 40;
+/** Pieces of buildings made in one job. */
+const piecesAJob = 40;
 
 /** Lays a texture's pixels in it. They become the texture's own copy. */
 export function layPixels(texture: Filled, pixels: Uint8Array) {
@@ -196,7 +186,7 @@ export class SurfaceBaker {
   private pieces = new Map<string, BuiltPiece["sheets"]>();
   private building = new Set<string>();
   private waiters: (() => void)[] = [];
-  private field?: Extract<BakeRequest, { type: "ground" }>;
+  private field?: FieldSurvey;
   constructor(
     start: (() => BakePort) | undefined = typeof Worker === "undefined"
       ? undefined
@@ -264,11 +254,11 @@ export class SurfaceBaker {
     }
   }
   /** The battlefield whose ground is to be shaped and painted; false when it can't be handed over. */
-  survey(map: MapDefinition, soil: CraterSoil) {
+  survey(map: MapDefinition) {
     if (!this.live) return false;
     this.surveyed = map;
     this.untouched = !map.destruction?.revision;
-    this.field = { type: "ground", map: paintedMap(map), ground: groundMap(map, soil), cuts: groundCuts(map) };
+    this.field = surveyField(map);
     return true;
   }
   /** Has a worker make something else; undefined if none can. */
@@ -315,16 +305,14 @@ export class SurfaceBaker {
   /** Starts shaping these patches of ground, to be taken in this order (`shaped`). */
   shape(keys: readonly string[], craters: (key: string) => readonly Crater[] | undefined) {
     this.keys = keys;
-    const jobs: Job[] = [];
-    for (let i = 0; i < keys.length; i += patchesAJob) {
-      const some = keys.slice(i, i + patchesAJob);
-      jobs.push({
-        message: { type: "patches", keys: some, craters: some.map(craters), keep: this.untouched },
+    const jobs = patchJobs(keys, craters, this.untouched).map(
+      (message): Job => ({
+        message,
         done: (patches) => {
           for (const patch of patches as GroundPatch[]) this.patches.set(patch.key, patch);
         },
-      });
-    }
+      }),
+    );
     // Ahead of the textures: much of the build stands on the ground.
     this.queue.unshift(...jobs);
     this.start();

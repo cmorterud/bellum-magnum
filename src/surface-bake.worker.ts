@@ -2,6 +2,7 @@
 // the main thread (src/surface-bake.ts). Several run at once.
 // A texture drawn before, on this browser and by this code, is read back instead.
 import { buildPiece } from "./built-pieces";
+import type { FieldSurvey, PatchJob } from "./field-survey";
 import { churnOf, groundSurfacePixels } from "./ground-surface";
 import { GroundShaper } from "./ground-work";
 import { skyCubemapFaces } from "./sky";
@@ -9,7 +10,7 @@ import { viewHandGeometry } from "./view-hand";
 import { fingerprint, KeptPictures, ofField } from "./kept-pictures";
 import { bakeSurface, everyPicture, type BakeAnswer, type BakeKind, type BakeRequest, type GroundSet } from "./surface-bake";
 
-let field: Extract<BakeRequest, { type: "ground" }> | undefined, shaper: GroundShaper | undefined;
+let field: FieldSurvey | undefined, shaper: GroundShaper | undefined;
 const packLaterMs = 8000;
 // A built worker's address carries a fingerprint of its code; a dev server's doesn't.
 const kept = new KeptPictures(import.meta.env.PROD ? self.location.pathname.split("/").pop() : undefined, self.location.origin);
@@ -48,31 +49,33 @@ async function hang(message: Extract<BakeRequest, { type: "sky" }>): Promise<Uin
 
 /** The name of the ground given, worked out once: it has every height of the map in it. */
 let groundName: string | undefined;
-async function keeping<T>(kind: string, by: unknown, make: () => T): Promise<T> {
-  const name = kind === "hands" ? `hands-${fingerprint(by)}` : ofField(`${kind}-${fingerprint(by)}`),
-    found = await kept.takePacked<T>(name);
+function patchesName(job: PatchJob) {
+  groundName ??= fingerprint([field!.ground, field!.cuts]);
+  return ofField(`patches-${fingerprint([groundName, job])}`);
+}
+async function keeping<T>(name: string, make: () => T): Promise<T> {
+  const found = await kept.takePacked<T>(name);
   if (found) return found;
   const made = make();
   kept.keepPacked(name, made);
   return made;
 }
 
-function answer(message: Exclude<BakeRequest, { type: "ground" | "keep" | "ahead" }>): BakeAnswer | Promise<BakeAnswer> {
+function answer(message: Exclude<BakeRequest, { type: "ground" | "keep" | "ahead" | "field-ahead" }>): BakeAnswer | Promise<BakeAnswer> {
   if (message.type === "patches") {
     const shape = () => {
       shaper ??= new GroundShaper(field!.ground, field!.cuts);
       return message.keys.map((key, i) => shaper!.shape(key, message.craters[i]));
     };
-    if (!message.keep) return shape();
-    groundName ??= fingerprint([field!.ground, field!.cuts]);
-    return keeping("patches", [groundName, message], shape);
+    return message.keep ? keeping(patchesName(message), shape) : shape();
   }
   if (message.type === "pieces") {
     const build = () => message.pieces.map(buildPiece);
-    return message.keep ? keeping("pieces", message, build) : build();
+    return message.keep ? keeping(ofField(`pieces-${fingerprint(message)}`), build) : build();
   }
   if (message.type === "sky") return hang(message);
-  if (message.type === "hands") return keeping("hands", message, () => message.poses.map(([side, pose]) => viewHandGeometry(side, pose)));
+  if (message.type === "hands")
+    return keeping(`hands-${fingerprint(message)}`, () => message.poses.map(([side, pose]) => viewHandGeometry(side, pose)));
   return bake(message.kind);
 }
 
@@ -86,27 +89,48 @@ async function drawAhead({ fine, share, of }: Extract<BakeRequest, { type: "ahea
   }
 }
 
+/** Its share of the ground of the battlefield the visitor has picked, for the store alone too. */
+async function shapeAhead({ field: given, patches, share, of }: Extract<BakeRequest, { type: "field-ahead" }>) {
+  if (!(await kept.works())) return;
+  field = given;
+  const jobs = [...(field.map.terrain ? [{ type: "bake", kind: "ground-atlas" } as const] : []), ...patches];
+  for (const [i, job] of jobs.entries()) {
+    if (i % of !== share || (await kept.has(job.type === "bake" ? nameOf(job.kind) : patchesName(job)))) continue;
+    await answer(job);
+    await kept.write();
+    await kept.writePacked();
+  }
+}
+
 /** Every array in an answer goes to the page itself, not a copy of it. */
 function handOver(value: unknown, buffers: Set<ArrayBuffer>) {
   if (ArrayBuffer.isView(value)) buffers.add(value.buffer as ArrayBuffer);
   else if (value && typeof value === "object") for (const part of Object.values(value)) handOver(part, buffers);
 }
 
+let drawing: Promise<void> | undefined;
 self.onmessage = async (e: MessageEvent<BakeRequest>) => {
   const message = e.data;
   if (message.type === "ground") {
     field = message;
     return;
   }
-  if (message.type === "keep" || message.type === "ahead") {
-    if (message.type === "ahead") await drawAhead(message);
-    else {
-      field = shaper = undefined;
-      await kept.write();
-      // The page is adding the soldiers now, and needs the machine more than this does.
-      await new Promise((done) => setTimeout(done, packLaterMs));
-      await kept.writePacked();
-    }
+  if (message.type === "ahead") {
+    drawing = drawAhead(message);
+    return;
+  }
+  if (message.type === "field-ahead") {
+    await drawing;
+    await shapeAhead(message);
+    self.close();
+    return;
+  }
+  if (message.type === "keep") {
+    field = shaper = undefined;
+    await kept.write();
+    // The page is adding the soldiers now, and needs the machine more than this does.
+    await new Promise((done) => setTimeout(done, packLaterMs));
+    await kept.writePacked();
     self.close();
     return;
   }

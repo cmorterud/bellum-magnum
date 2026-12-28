@@ -134,7 +134,7 @@ export class WorkerBattle {
   }
 
   /** The page's changes to the battle between ticks. */
-  apply(message: Exclude<PageMessage, { type: "prepare" | "start" | "step" }>) {
+  apply(message: Exclude<PageMessage, { type: "prepare" | "survey" | "start" | "step" }>) {
     const g = this.game;
     if (message.type === "loadout") g.selectLoadout(g.localPlayer, message.kit);
     else if (message.type === "shortenStandTo") {

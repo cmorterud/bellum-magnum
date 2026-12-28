@@ -21,7 +21,7 @@ let prepared: { map: CoopMapId; mode: CoopMode; laidOut: ReturnType<typeof loadC
 const isKit = (kit: unknown): kit is Loadout => loadoutIds.includes(kit as Loadout);
 function checked(message: PageMessage): PageMessage | undefined {
   if (message.type === "start") return isCoopMap(message.battle.map) && isKit(message.battle.loadout) ? message : undefined;
-  if (message.type === "prepare") return isCoopMap(message.map) ? message : undefined;
+  if (message.type === "prepare" || message.type === "survey") return isCoopMap(message.map) ? message : undefined;
   if (message.type === "loadout") return isKit(message.kit) ? message : undefined;
   if (message.type === "step")
     for (const { command } of message.inputs) {
@@ -29,6 +29,16 @@ function checked(message: PageMessage): PageMessage | undefined {
       if (command.loadout !== undefined && !isKit(command.loadout)) delete command.loadout;
     }
   return message;
+}
+
+/** Lays a battlefield out as a battle on it would, to tell what its ground is made from. */
+async function survey(id: CoopMapId, mode: CoopMode) {
+  const [{ map }, { surveyField, patchJobs }, { terrainPatchKeys }] = await Promise.all([
+    loadCoopBattle(id, mode),
+    import("../field-survey"),
+    import("../terrain-geometry"),
+  ]);
+  scope.postMessage({ type: "surveyed", field: surveyField(map), patches: patchJobs(terrainPatchKeys(map), () => undefined, true) });
 }
 
 export function handle(e: MessageEvent<PageMessage>) {
@@ -46,6 +56,10 @@ export function handle(e: MessageEvent<PageMessage>) {
       // The start asks again, and says what is wrong.
       () => (prepared = undefined),
     );
+    return;
+  }
+  if (message.type === "survey") {
+    void survey(message.map, message.mode);
     return;
   }
   if (message.type === "start") {
