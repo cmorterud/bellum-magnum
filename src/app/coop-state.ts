@@ -8,6 +8,7 @@ import { coopSeats, type Pings, type Presence, type Snapshot } from "../coop/pro
 import type { Command } from "../command";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
+import type { SquadCourse } from "../coop/drill-view";
 import type { SpotMark } from "../spotting";
 import type { SquadMark } from "../coop/squad-marks";
 
@@ -34,6 +35,8 @@ export const coopState = {
   spots: [] as readonly (SpotMark | null)[],
   // Those of this player's squad as his screen shows them, for the battle and both maps.
   marks: [] as readonly SquadMark[],
+  // Basic training as the room last sent it, for a squad at the camp.
+  drill: undefined as SquadCourse | undefined,
   // ?coopReview=play: a scripted player at the controls (src/app/review-hooks.ts).
   pilot: undefined as ((g: Game, p: Soldier) => Command) | undefined,
 };

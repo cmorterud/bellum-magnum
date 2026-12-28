@@ -56,7 +56,7 @@ import {
   bots,
 } from "./app/params";
 import { loadMapModels } from "./render/map-models";
-import { map, training, ctfMode, teamSize, chosenMap, gameMode, trainingPack } from "./app/page-map";
+import { map, training, ctfMode, teamSize, chosenMap, gameMode, trainingPack, drill } from "./app/page-map";
 import { activeQuality } from "./app/graphics-choice";
 import {
   reviewFrames,
@@ -209,7 +209,7 @@ try {
       : coopMode
         ? "Play with up to 3 friends. They can join at any time. "
         : "") +
-      (training
+      (trainingPack
         ? "Learn to move, shoot and take a flag. It takes about 7 minutes."
         : map.mission
           ? `${missionBriefs[map.mission.id].line} ${missionBriefs[map.mission.id].players}, three stars.`
@@ -221,7 +221,7 @@ try {
     battleMode
       ? `<p id="coop-status" role="status">Pick your class. You join the battle as soon as the map has loaded.</p>`
       : coopMode
-        ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b></p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Pick your class, then press Join squad." : "Pick your class first."}</p><details class="training-settings coop-battlefields"><summary>Change the map</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}${map.mission ? `<div class="brief"><b>YOUR ORDERS</b>${starsHTML(missionRecords()[map.mission.id])}${missionOrders(map.mission.id)}</div>` : ""}`
+        ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b></p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? (drill ? "Press Join squad." : "Pick your class, then press Join squad.") : "Pick your class first."}</p><details class="training-settings coop-battlefields"><summary>Change the map</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}${map.mission ? `<div class="brief"><b>YOUR ORDERS</b>${starsHTML(missionRecords()[map.mission.id])}${missionOrders(map.mission.id)}</div>` : ""}`
         : training
           ? `<details class="training-settings"><summary>Change the map</summary>${battlefieldChoices()}</details>`
           : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson, ownName() ?? recordSeed) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Pick a map</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}${nameControlHTML(soldierTitle(firstSoldier()))}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> How this battle works</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.win} / ${map.mission ? missionBriefs[map.mission.id].name.toUpperCase() : ctfMode ? "CAPTURE THE FLAG" : map.hold ? "HOLD THE LINE" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "MOST KILLS" : "CAPTURE"}</b>${map.mission ? starsHTML(missionRecords()[map.mission.id]) + missionOrders(map.mission.id) : ""}${map.mission ? "" : orderLines(map, ctfMode)}<b>${orderHeadings.fight}</b><p>${trained ? "" : "New? Training teaches you to play in 7 minutes. "}Controls lists every key.</p><b>${orderHeadings.survive}</b><p>${survivalLine(map, (action) => keyName(defaultBindings[action]))}</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,

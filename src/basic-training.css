@@ -141,3 +141,9 @@
 @media (max-width: 720px) { .camp-choices { grid-template-columns: 1fr; } }
 .basic-report .training-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .basic-report .training-actions button { flex: 1 1 150px; width: auto; margin: 0; }
+.camp-friend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 18px; font-size: 13px; color: #c3cdc2; }
+.camp-friend[hidden] { display: none; }
+/* A squad at the camp: the sergeant hands out the kit, and there is no match to set up. */
+#ui.squad-camp :is(#kit-slot, .match-setup, .side-choice, .squad-open, .muster-listed, .deploy-summary, .mode-choice) { display: none; }
+.squad-report { margin: 14px 0; }
+.squad-report h3 { margin: 0 0 6px; }

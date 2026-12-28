@@ -3,7 +3,7 @@
 // does to show it, and how the simulation knows the recruit has done it.
 // src/basic-training.ts runs it; src/basic-training-view.ts draws it.
 import { artilleryRules, launchShell } from "./artillery";
-import { type BasicBeat, clamp01, jog, key, me, standUp, turnTo, up, walkKeys } from "./basic-beat";
+import { type BasicBeat, clamp01, jog, key, standUp, turnTo, up, walkKeys } from "./basic-beat";
 import { rangeBeats, returnLewis } from "./basic-range";
 import { tankBeats } from "./basic-tank";
 import type { BasicTraining } from "./basic-training";
@@ -44,6 +44,11 @@ const smokeMark = { x: 48, z: 77 };
 /** Smoke nearer than this hides the thrower and nobody else. */
 const smokeReach = 10;
 
+// --- The bayonet lane --------------------------------------------------------
+/** The sack each recruit runs at; the sergeant has the fourth, and the section whatever is left. */
+const recruitSacks = [2, 4, 1, 0];
+const ownSack = (b: BasicTraining) => basicMarks.sacks[recruitSacks[b.recruits.indexOf(b.who)] ?? 2];
+
 // --- The guns ----------------------------------------------------------------
 const house = { x: 0, z: -8 };
 const onHouse = (at: Vec, margin = 16) => dist(at, house) < margin;
@@ -77,10 +82,11 @@ function finishHouse(b: BasicTraining, g: Game) {
   hits.forEach((at, i) =>
     b.later(g, 4 + i * 8, () => {
       const burst = { ...at, y: groundHeight(at.x, at.z, g.map) + 1.2 };
-      const struck = g.explode(burst, 0, "blue", heavyShell);
+      const caller = b.recruits[0]?.id ?? 0;
+      const struck = g.explode(burst, caller, "blue", heavyShell);
       g.emit({
         type: "artilleryImpact",
-        actor: 0,
+        actor: caller,
         mission: heavyMission,
         shell: heavyMission,
         at: burst,
@@ -90,6 +96,9 @@ function finishHouse(b: BasicTraining, g: Game) {
     }),
   );
 }
+
+/** Another recruit has his hands on the wounded man already. */
+const helped = (b: BasicTraining, g: Game) => b.recruits.some((r) => r !== b.who && g.players[r.id].tending);
 
 // --- The last assault --------------------------------------------------------
 const flagAt = { x: 40, z: -65 };
@@ -102,8 +111,8 @@ const enemyLine: Vec[] = [
 ];
 const zeroTicks = 12 * 30;
 const trenchMan = (i: number) => ({ x: [36, 38, 42.5, 45.9, 47.2][i], z: basicMarks.trench.z - 0.5 });
-const inTrench = (g: Game) => {
-  const p = me(g),
+const inTrench = (b: BasicTraining, g: Game) => {
+  const p = b.me(g),
     t = basicMarks.trench;
   return Math.abs(p.x - t.x) < t.w / 2 && p.z < t.z + t.d / 2 && p.z > t.step - 0.6 && p.y < -0.3;
 };
@@ -121,10 +130,10 @@ export const basicBeats: readonly BasicBeat[] = [
     keys: [key("look")],
     hint: "Move the mouse to turn your head.",
     marker: (_, g) => ({ at: g.players[sergeantId], label: "Sgt. Hobbs", height: 2.15 }),
-    enter: (b, g) => b.setCheckpoint(me(g), me(g).yaw),
+    enter: (b, g) => b.setCheckpoint(b.me(g), b.me(g).yaw),
     tick(b, g) {
       if (b.age(g) > 20) b.beckon(g);
-      if (turnTo(me(g), g.players[sergeantId]) < 0.2) b.count++;
+      if (turnTo(b.me(g), g.players[sergeantId]) < 0.2) b.count++;
       return b.count > 12;
     },
     skip: () => {},
@@ -139,9 +148,9 @@ export const basicBeats: readonly BasicBeat[] = [
     marker: (_, g) => ({ at: g.players[sergeantId], label: "Sgt. Hobbs", height: 2.15 }),
     tick(b, g) {
       b.beckon(g);
-      return dist(me(g), g.players[sergeantId]) < 2.8;
+      return dist(b.me(g), g.players[sergeantId]) < 2.8;
     },
-    skip: (b, g) => b.put(g, me(g), { x: muster.x - 1.6, z: muster.z + 1.5 }, 0.2),
+    skip: (b, g) => b.stand(g, { x: muster.x - 1.6, z: muster.z + 1.5 }, 0.2),
   },
   {
     id: "slide",
@@ -159,8 +168,8 @@ export const basicBeats: readonly BasicBeat[] = [
       ]),
     tick(b, g, _, events) {
       if (b.arrived()) b.beckon(g);
-      const p = me(g);
-      if (events.some((e) => e.type === "dash" && e.actor === 0)) b.flag = 1;
+      const p = b.me(g);
+      if (events.some((e) => e.type === "dash" && e.actor === b.who.id)) b.flag = 1;
       const under = Math.abs(p.x - beam.x) < beam.w / 2 + 0.1;
       if (under && Math.abs(p.z - beam.z) < 0.5) b.count = 1;
       if (p.z > beam.z - 0.6) return false;
@@ -173,14 +182,14 @@ export const basicBeats: readonly BasicBeat[] = [
       b.coach(g, b.flag ? "That's how you cross a gap." : "You're through. At a sprint you'd have slid.", !!b.flag);
       return true;
     },
-    skip: (b, g) => b.put(g, me(g), { x: beam.x - 1, z: 60 }, 0),
+    skip: (b, g) => b.stand(g, { x: beam.x - 1, z: 60 }, 0),
   },
   {
     id: "climb",
     act: 0,
     line: "Over the wall. Don't go looking for a gate.",
-    label: (_, g) => (up(g) ? "Stand up first" : "Climb the wall"),
-    keys: (_, g) => (up(g) ? standUp(g) : [key("mantle")]),
+    label: (b, g) => (up(b, g) ? "Stand up first" : "Climb the wall"),
+    keys: (b, g) => (up(b, g) ? standUp(b, g) : [key("mantle")]),
     hint: "Walk right up to the wall, face it and press {mantle}.",
     marker: () => ({ at: wall, label: "Climb here", height: 1.6 }),
     enter: (b, g) =>
@@ -191,16 +200,18 @@ export const basicBeats: readonly BasicBeat[] = [
       ]),
     tick(b, g, _, events) {
       if (b.arrived()) b.beckon(g);
-      return events.some((e) => e.type === "mantle" && e.actor === 0 && e.phase === "end" && e.to.z < 56 && Math.abs(e.to.x + 48) < 5);
+      return events.some(
+        (e) => e.type === "mantle" && e.actor === b.who.id && e.phase === "end" && e.to.z < 56 && Math.abs(e.to.x + 48) < 5,
+      );
     },
-    skip: (b, g) => b.put(g, me(g), { x: wall.x, z: 54 }, 0),
+    skip: (b, g) => b.stand(g, { x: wall.x, z: 54 }, 0),
   },
   {
     id: "crawl",
     act: 0,
     line: "Wire. On your belly, or it'll hang you up.",
-    label: (_, g) => (me(g).prone ? "Crawl through" : "Lie down"),
-    keys: (_, g) => (me(g).prone ? [key("forward", true)] : [key("prone")]),
+    label: (b, g) => (b.me(g).prone ? "Crawl through" : "Lie down"),
+    keys: (b, g) => (b.me(g).prone ? [key("forward", true)] : [key("prone")]),
     hint: "Go to the marker, turn to face the wire, press {prone} and hold {forward}.",
     marker: (b) =>
       b.flag
@@ -214,15 +225,15 @@ export const basicBeats: readonly BasicBeat[] = [
       ]),
     tick(b, g) {
       if (b.arrived()) b.beckon(g);
-      const p = me(g),
+      const p = b.me(g),
         under = Math.abs(p.x - wire.x) < wire.w / 2 && Math.abs(p.z - wire.z) < wire.d / 2;
       if (under) b.flag = 1;
       if (!b.flag) return false;
       if (p.z < wire.z - wire.d / 2) b.flag = 0;
       return p.z > wire.z + wire.d / 2 + 0.3;
     },
-    progress: (b, g) => (b.flag ? clamp01((me(g).z - wire.z + wire.d / 2) / (wire.d + 0.3)) : 0),
-    skip: (b, g) => b.put(g, me(g), { x: wire.x, z: wire.z + wire.d / 2 + 1.4 }, 0.6),
+    progress: (b, g) => (b.flag ? clamp01((b.me(g).z - wire.z + wire.d / 2) / (wire.d + 0.3)) : 0),
+    skip: (b, g) => b.stand(g, { x: wire.x, z: wire.z + wire.d / 2 + 1.4 }, 0.6),
   },
 
   ...rangeBeats,
@@ -242,37 +253,39 @@ export const basicBeats: readonly BasicBeat[] = [
       { x: 50.2, z: 63 },
     ],
     { line: "Leave it for the gunners. Bombs next. Keep up!", place: "Grenade bay" },
-    { enter: (_, g) => returnLewis(g) },
+    { enter: (b, g) => returnLewis(b, g) },
   ),
   {
     id: "grenade",
     act: 2,
-    line: (_, g) => (g.grenades.some((q) => q.actor === 0) ? "Wait for it…" : "Three of them behind a bank. One bomb, lobbed high."),
+    line: (b, g) => (g.grenades.some((q) => q.actor === b.who.id) ? "Wait for it…" : "Three of them behind a bank. One bomb, lobbed high."),
     label: "Throw a grenade onto them",
     keys: [key("grenade")],
     hint: "Face the figures, look a little above their heads and press {grenade}.",
     marker: () => ({ at: { ...bombMark, y: 0 }, label: "21 m", height: 2.3 }),
-    enter(b, g) {
-      me(g).grenades = 2;
-      bombTargets.forEach((at, i) => {
-        if (!b.figureUp(g, i)) b.raise(g, i, at);
-      });
+    enter: (b, g) => {
+      b.me(g).grenades = 2;
+    },
+    // Up again for a friend who has yet to clear them.
+    stage(b, g) {
+      if (!b.figuresUp(g) && g.tick >= b.field.flag) bombTargets.forEach((at, i) => b.raise(g, i, at));
     },
     tick(b, g, _, events) {
-      const p = me(g);
+      const p = b.me(g);
       for (const e of events) {
-        if (e.type === "grenadeThrow" && e.actor === 0) b.report.bombs++;
-        if (e.type !== "grenadeExplosion" || e.actor !== 0) continue;
+        if (e.type === "grenadeThrow" && e.actor === b.who.id) b.report.bombs++;
+        if (e.type !== "grenadeExplosion" || e.actor !== b.who.id) continue;
         const near = Math.min(...bombTargets.map((at) => dist(at, e.at)));
         b.report.bombMiss = Math.min(b.report.bombMiss ?? Infinity, near);
         if (near < 4.5) {
           bombTargets.forEach((_, i) => b.drop(g, i));
+          b.field.flag = g.tick + 30;
           b.coach(g, b.report.bombs === 1 ? "First throw! Fritz will hate you." : "That's cleared them.", true);
           return true;
         }
         b.coach(g, bombVerdict(p, bombMark, e.at));
       }
-      if (!p.grenades && !p.throwAction && !g.grenades.some((q) => q.actor === 0)) p.grenades = 2;
+      if (!p.grenades && !p.throwAction && !g.grenades.some((q) => q.actor === b.who.id)) p.grenades = 2;
       return false;
     },
     skip: (b, g) => bombTargets.forEach((_, i) => b.drop(g, i)),
@@ -281,26 +294,27 @@ export const basicBeats: readonly BasicBeat[] = [
     id: "smoke",
     act: 2,
     rest: 60,
-    line: (_, g) => (g.grenades.some((q) => q.actor === 0) ? "Give it a moment…" : "Now smoke. They can't aim at what they can't see."),
+    line: (b, g) =>
+      g.grenades.some((q) => q.actor === b.who.id) ? "Give it a moment…" : "Now smoke. They can't aim at what they can't see.",
     label: "Throw smoke in front of you",
     keys: [key("smoke")],
     hint: "Face the marker and press {smoke}. It hides you for twenty seconds, but bullets still come through.",
     marker: () => ({ at: { ...smokeMark, y: 0 }, label: "Smoke here", radius: 2.5 }),
-    enter: (_, g) => {
-      me(g).grenades = 0;
-      me(g).smokes = 1;
+    enter: (b, g) => {
+      b.me(g).grenades = 0;
+      b.me(g).smokes = 1;
     },
     tick(b, g, _, events) {
-      const p = me(g);
+      const p = b.me(g);
       for (const e of events) {
-        if (e.type !== "smokeBloom" || e.actor !== 0) continue;
+        if (e.type !== "smokeBloom" || e.actor !== b.who.id) continue;
         if (dist(e.at, p) >= smokeReach) {
           b.coach(g, "That's a wall they can't see through. Cross behind it.", true);
           return true;
         }
         b.coach(g, "Too close. That only blinds you. Throw it further.");
       }
-      if (!p.smokes && !p.throwAction && !g.grenades.some((q) => q.actor === 0)) p.smokes = 1;
+      if (!p.smokes && !p.throwAction && !g.grenades.some((q) => q.actor === b.who.id)) p.smokes = 1;
       return false;
     },
     skip: () => {},
@@ -323,7 +337,7 @@ export const basicBeats: readonly BasicBeat[] = [
     { line: "Your section's waiting at the bayonet lane.", place: "Bayonet lane" },
     {
       enter(b, g) {
-        me(g).grenades = me(g).smokes = 0;
+        b.me(g).grenades = b.me(g).smokes = 0;
         b.clearReds(g);
         sacks.forEach((at, i) => b.hangSack(g, i, at));
         sectionIds.forEach((id, i) =>
@@ -336,28 +350,35 @@ export const basicBeats: readonly BasicBeat[] = [
     id: "charge",
     act: 3,
     rest: 50,
-    line: (b) => (b.flag ? "Charge! Yell, damn you!" : "Fix bayonets! On my whistle, all together…"),
+    line: (b) => (b.field.flag ? "Charge! Yell, damn you!" : "Fix bayonets! On my whistle, all together…"),
     label: "Sprint and drive it home",
     keys: [key("sprint", true), key("forward", true), key("melee")],
     hint: "Run straight at a sack. At full sprint press {melee}: the blade strikes when you reach it.",
-    marker: () => ({ at: sacks[2], label: "Your sack", height: 2.6 }),
+    marker: (b) => ({ at: ownSack(b), label: "Your sack", height: 2.6 }),
     enter(b, g) {
       if (!b.report.chargeTicks) b.march(g, sergeantId, [{ x: 50, z: 23 }], { face: 0 });
     },
-    tick(b, g, _, events) {
-      if (!b.flag && b.age(g) > 80) {
-        b.flag = g.tick;
-        b.sounds.push("whistle");
-        const to = [sacks[0], sacks[1], sacks[4]];
+    stage(b, g) {
+      if (!b.field.flag && b.age(g) > 80) {
+        b.field.flag = g.tick;
+        b.sound("whistle");
+        // A friend's sack is his own: the man who had it runs past.
+        const own = b.recruits.map((_, n) => recruitSacks[n]),
+          to = [0, 1, 4].filter((n) => !own.includes(n)).map((n) => sacks[n]);
         b.march(g, sergeantId, [{ x: sacks[3].x, z: sacks[3].z + 1.5, run: true }], { face: 0, thrust: true });
         sectionIds.forEach((id, i) =>
-          b.march(g, id, [{ x: to[i]?.x ?? 45.6 + (i - 3) * 3.6, z: i < 3 ? to[i].z + 1.5 : 8.6, run: true }], { face: 0, thrust: i < 3 }),
+          b.march(g, id, [{ x: to[i]?.x ?? 45.6 + (i - 3) * 3.6, z: to[i] ? to[i].z + 1.5 : 8.6, run: true }], {
+            face: 0,
+            thrust: !!to[i],
+          }),
         );
       }
+    },
+    tick(b, g, _, events) {
       for (const e of events) {
-        if (e.type !== "melee" || e.actor !== 0 || e.phase !== "strike") continue;
+        if (e.type !== "melee" || e.actor !== b.who.id || e.phase !== "strike") continue;
         if (e.damage && e.target !== null && g.players[e.target]?.strawDummy) {
-          if (b.flag) b.report.chargeTicks = g.tick - b.flag;
+          if (b.field.flag) b.report.chargeTicks = g.tick - b.field.flag;
           b.coach(g, e.kind === "charge" ? "Straight through him!" : "In, twist, out. At a run it kills outright.", true);
           return true;
         }
@@ -402,27 +423,28 @@ export const basicBeats: readonly BasicBeat[] = [
   {
     id: "salvo",
     act: 4,
+    together: true,
     glasses: true,
     rest: 70,
     line: (b) =>
       b.count ? "There! Now watch the rest." : b.flag ? "On its way. One shell, then the lot." : "Put the circle on it and give the word.",
     label: (b) => (b.flag ? "Watch the house" : "Call the guns on the house"),
-    keys: (_, g) => (me(g).command.observing ? [key("fire")] : [key("glasses"), key("fire")]),
+    keys: (b, g) => (b.me(g).command.observing ? [key("fire")] : [key("glasses"), key("fire")]),
     hint: "Press {glasses}, put the gold circle on the house and left-click. The shells land inside it.",
-    marker: (_, g) => (me(g).command.observing ? undefined : { at: { ...house, y: 0 }, label: "The house", height: 5 }),
+    marker: (b, g) => (b.me(g).command.observing ? undefined : { at: { ...house, y: 0 }, label: "The house", height: 5 }),
     enter: (_, g) => giveGuns(g),
     tick(b, g, _, events) {
       for (const e of events) {
-        if (e.type === "artilleryCall" && e.actor === 0) {
+        if (e.type === "artilleryCall" && e.actor === b.who.id) {
           if (onHouse(e.target)) b.flag = 1;
           else b.coach(g, "Not there! The house, man.");
         }
-        if (e.type === "artilleryImpact" && e.actor === 0 && e.mission !== heavyMission && b.flag) {
+        if (e.type === "artilleryImpact" && e.actor === b.who.id && e.mission !== heavyMission && b.flag) {
           b.count++;
           if (b.count === 3) finishHouse(b, g);
         }
       }
-      if (!b.flag && !g.artillery.missions.some((m) => m.actor === 0)) giveGuns(g);
+      if (!b.flag && !g.artillery.missions.some((m) => b.recruits.some((r) => r.id === m.actor))) giveGuns(g);
       return b.count >= artilleryRules.shellCount;
     },
     progress: (b) => (b.flag ? b.count / artilleryRules.shellCount : 0),
@@ -433,15 +455,18 @@ export const basicBeats: readonly BasicBeat[] = [
   {
     id: "bandage",
     act: 5,
+    together: true,
     hud: ["health"],
     line: (b, g) =>
-      me(g).tending
+      b.me(g).tending
         ? "Hold it tight. Keep the pressure on."
         : b.age(g) < 60
           ? "Counter-fire! Get down!"
           : "Man down on the road! Get to him!",
-    label: (_, g) => (dist(me(g), casualty) < 2.2 ? "Hold to help him" : "Run to the wounded man"),
-    keys: (_, g) => (dist(me(g), casualty) < 2.2 ? [key("interact", true)] : [key("sprint", true), key("forward", true)]),
+    label: (b, g) =>
+      helped(b, g) ? "Your friend has him. Stay close." : dist(b.me(g), casualty) < 2.2 ? "Hold to help him" : "Run to the wounded man",
+    keys: (b, g) =>
+      helped(b, g) ? [] : dist(b.me(g), casualty) < 2.2 ? [key("interact", true)] : [key("sprint", true), key("forward", true)],
     hint: "Stand over him, stay still and hold {interact} until the bandage is on.",
     marker: (_, g) => ({ at: g.players[casualtyId], label: "Wounded", height: 1.3 }),
     enter(b, g) {
@@ -459,7 +484,7 @@ export const basicBeats: readonly BasicBeat[] = [
     },
     tick(b, g, _, events) {
       const q = g.players[casualtyId],
-        p = me(g);
+        p = b.me(g);
       if (events.some((e) => e.type === "revived" && e.actor === casualtyId)) {
         b.coach(g, "He'll fight again, thanks to you.", true);
         return true;
@@ -469,7 +494,7 @@ export const basicBeats: readonly BasicBeat[] = [
       if (p.tending?.dragging) b.coach(g, "Don't drag him about. Stand still and bandage.");
       return false;
     },
-    progress: (_, g) => (me(g).tending ? bandageProgress(me(g)) : 0),
+    progress: (b, g) => (b.me(g).tending ? bandageProgress(b.me(g)) : 0),
     skip(b, g) {
       const q = g.players[casualtyId];
       q.downed = null;
@@ -483,21 +508,21 @@ export const basicBeats: readonly BasicBeat[] = [
     label: "Hold to dress your wound",
     keys: [key("interact", true)],
     hint: "Hold {interact} until the bandage is on. You can do it once a life; after that, find an aid post.",
-    enter(_, g) {
-      const p = me(g);
+    enter(b, g) {
+      const p = b.me(g);
       p.hp = Math.min(p.hp, 50);
       p.dressed = false;
     },
     tick(b, g, _, events) {
-      if (!events.some((e) => e.type === "dressed" && e.actor === 0)) return false;
+      if (!events.some((e) => e.type === "dressed" && e.actor === b.who.id)) return false;
       // He goes into the assault with his own dressing unused.
-      me(g).dressed = false;
+      b.me(g).dressed = false;
       b.coach(g, "Patched. Do that before you're desperate.", true);
       return true;
     },
-    progress: (_, g) => (me(g).dressing ?? 0) / downedRules.dressTicks,
-    skip: (_, g) => {
-      me(g).hp = downedRules.dressHp;
+    progress: (b, g) => (b.me(g).dressing ?? 0) / downedRules.dressTicks,
+    skip: (b, g) => {
+      b.me(g).hp = downedRules.dressHp;
     },
   },
 
@@ -537,8 +562,8 @@ export const basicBeats: readonly BasicBeat[] = [
     hint: "Press {mask}. It takes a second to seal. It slows the gas; it doesn't stop it, so don't linger.",
     enter(b, g) {
       b.setCheckpoint({ x: trench.x - 1, z: trench.z }, 0);
-      b.sounds.push("alarm");
       if (g.gas.clouds.length) return;
+      b.sound("alarm");
       const landAt = g.tick + artilleryRules.flightTicks + 24;
       g.gas.clouds.push({
         id: ++g.gas.sequence,
@@ -554,16 +579,16 @@ export const basicBeats: readonly BasicBeat[] = [
       });
     },
     tick(b, g) {
-      const p = me(g);
-      if (b.age(g) % 45 === 44 && !p.gasMask?.worn) b.sounds.push("alarm");
+      const p = b.me(g);
+      if (b.age(g) % 45 === 44 && !p.gasMask?.worn) b.sound("alarm", true);
       if (b.age(g) > 150 && !p.gasMask?.worn && !b.flag) {
         b.flag = 1;
         b.coach(g, "Mask, man! You're breathing it!");
       }
       return masked(p, g.tick);
     },
-    skip(_, g) {
-      me(g).gasMask = { worn: true, since: g.tick - 60, from: 1 };
+    skip(b, g) {
+      b.me(g).gasMask = { worn: true, since: g.tick - 60, from: 1 };
     },
   },
   {
@@ -576,14 +601,14 @@ export const basicBeats: readonly BasicBeat[] = [
         ? "Heads down. Our guns are on their line."
         : g.gas.clouds.length
           ? "Nearly. Keep that mask on."
-          : masked(me(g), g.tick)
+          : masked(b.me(g), g.tick)
             ? "Gas is clear. Masks off, you can't aim in them."
             : "Wait for the whistle…";
     },
-    label: (_, g) => (g.gas.clouds.length ? "Keep your head down" : me(g).gasMask?.worn ? "Take your mask off" : "Stand by"),
-    keys: (_, g) => (!g.gas.clouds.length && me(g).gasMask?.worn ? [key("mask")] : []),
+    label: (b, g) => (g.gas.clouds.length ? "Keep your head down" : b.me(g).gasMask?.worn ? "Take your mask off" : "Stand by"),
+    keys: (b, g) => (!g.gas.clouds.length && b.me(g).gasMask?.worn ? [key("mask")] : []),
     hint: "Press {mask} to take the mask off.",
-    tick(b, g) {
+    stage(b, g) {
       const t = b.age(g);
       if (t < zeroTicks - 60 && t % 16 === 0) {
         const n = t / 16,
@@ -591,7 +616,7 @@ export const basicBeats: readonly BasicBeat[] = [
           u = spread - Math.floor(spread);
         launchShell(g, { x: 28 + u * 24, z: -64 - ((n * 7) % 24) }, 9600, -1, "blue", false, false, undefined, "bombard");
       }
-      if (t % 30 === 0 && t < zeroTicks) b.sounds.push("tock");
+      if (t % 30 === 0 && t < zeroTicks) b.sound("tock");
       // The cloud blows through at speed: the wait is for the guns, not the gas.
       for (const cloud of g.gas.clouds) {
         const early = Math.min(3, Math.max(0, cloud.endsAt - g.tick));
@@ -600,13 +625,13 @@ export const basicBeats: readonly BasicBeat[] = [
           cloud.endsAt -= early;
         }
       }
-      return t >= zeroTicks && !g.gas.clouds.length && !me(g).gasMask?.worn;
     },
+    tick: (b, g) => b.age(g) >= zeroTicks && !g.gas.clouds.length && !b.me(g).gasMask?.worn,
     count: (b, g) => `Zero hour · ${Math.max(0, Math.ceil((zeroTicks - b.age(g)) / 30))}`,
     progress: (b, g) => clamp01(b.age(g) / zeroTicks),
-    skip(_, g) {
+    skip(b, g) {
       g.gas.clouds = [];
-      me(g).gasMask = null;
+      b.me(g).gasMask = null;
     },
   },
   {
@@ -620,11 +645,12 @@ export const basicBeats: readonly BasicBeat[] = [
     hint: "Step up to the front of the trench, face the enemy and press {mantle}.",
     marker: () => ({ at: { x: trench.x - 1, z: trench.step }, label: "Up and over", height: 1.4 }),
     enter(b, g) {
-      if (!b.live) {
-        b.sounds.push("whistle");
+      if (b.report.assaultTicks === undefined) {
         b.report.assaultTicks = g.tick;
-        const p = me(g);
-        p.grenades = 2;
+        b.me(g).grenades = 2;
+      }
+      if (!b.live) {
+        b.sound("whistle");
         // Shaken by the barrage, and poor shots: a first assault should be won.
         enemyLine.forEach((at, i) => {
           b.enlist(g, i, at);
@@ -633,29 +659,32 @@ export const basicBeats: readonly BasicBeat[] = [
         const easy = g.settingsOf("red");
         g.sideSettings = { ...g.sideSettings, red: { ...easy, aimError: easy.aimError * 2.2 }, blue: g.settingsOf("blue") };
         b.live = true;
-        for (const q of g.players) if (q.team === "blue" && q.hp > 0 && q.id) q.protectedUntil = g.tick + 90;
+        for (const q of g.players)
+          if (q.team === "blue" && q.hp > 0 && !b.recruits.some((r) => r.id === q.id)) q.protectedUntil = g.tick + 90;
         for (const id of [sergeantId, ...sectionIds, casualtyId]) {
           const q = g.players[id];
           if (q.hp > 0) b.march(g, id, [{ x: q.x, z: trench.step - 2.2, climb: true, run: true }]);
         }
       }
     },
-    tick: (_, g) => me(g).z < trench.step - 0.7 && !me(g).mantle,
-    skip: (b, g) => b.put(g, me(g), { x: trench.x - 1, z: trench.step - 2 }, 0),
+    tick: (b, g) => b.me(g).z < trench.step - 0.7 && !b.me(g).mantle,
+    skip: (b, g) => b.stand(g, { x: trench.x - 1, z: trench.step - 2 }, 0),
   },
   {
     id: "assault",
     act: 7,
+    together: true,
     rest: 60,
     line(b, g) {
       const flag = g.sectors[0];
       if (flag.owner === "blue") return "That's our flag! We've done it!";
-      if (!inTrench(g) && flagOccupant(g, me(g), flag)) return redsLeft(g) ? "Hold it! They want it back." : "Hold it. It's nearly ours.";
+      if (!inTrench(b, g) && flagOccupant(g, b.me(g), flag))
+        return redsLeft(g) ? "Hold it! They want it back." : "Hold it. It's nearly ours.";
       return b.age(g) < 120 ? "Don't bunch up! Make for the flag!" : "Take that flag!";
     },
-    label: (_, g) => (flagOccupant(g, me(g), g.sectors[0]) ? "Stay by the flag" : "Take the flag"),
-    keys: (_, g) =>
-      flagOccupant(g, me(g), g.sectors[0]) ? [key("aim", true), key("fire")] : [key("sprint", true), key("forward", true), key("fire")],
+    label: (b, g) => (flagOccupant(g, b.me(g), g.sectors[0]) ? "Stay by the flag" : "Take the flag"),
+    keys: (b, g) =>
+      flagOccupant(g, b.me(g), g.sectors[0]) ? [key("aim", true), key("fire")] : [key("sprint", true), key("forward", true), key("fire")],
     hint: "Get to the flag and stand near it. More of your side on it takes it faster.",
     marker: () => ({ at: flagAt, label: "Flag C", height: 4 }),
     enter: () => {},
@@ -663,8 +692,8 @@ export const basicBeats: readonly BasicBeat[] = [
       const flag = g.sectors[0];
       // They had one go at it: no second wave, and stragglers don't hold up the end.
       for (const q of g.players) if (q.team === "red" && q.hp <= 0) q.respawnAt = Infinity;
-      if (flag.owner !== "blue" || !flagOccupant(g, me(g), flag)) return false;
-      b.report.assaultTicks = g.tick - (b.report.assaultTicks ?? g.tick);
+      if (flag.owner !== "blue" || !flagOccupant(g, b.me(g), flag)) return false;
+      for (const { report } of b.recruits) report.assaultTicks = g.tick - (report.assaultTicks ?? g.tick);
       b.coach(g, "You're no recruit any more.", true);
       return true;
     },

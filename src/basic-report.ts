@@ -1,7 +1,7 @@
 // The report card at the end of Basic training: how the recruit did, the kit
 // the sergeant would give him, and a first battle to use it in.
 import { sergeantName, shootingGrade } from "./basic-rules";
-import type { BasicReport } from "./basic-training";
+import type { BasicReport } from "./basic-recruit";
 import { kitName } from "./loadout-picker";
 import type { Loadout } from "./loadouts";
 
@@ -25,13 +25,33 @@ export function reportWords(r: BasicReport): string {
 }
 const clock = (ticks: number) => `${Math.floor(ticks / 1800)}:${String(Math.floor(ticks / 30) % 60).padStart(2, "0")}`;
 
+const row = (r: BasicReport) => ({
+  mad: `${r.madHits} hits · ${shootingGrade(r.madHits).name}`,
+  accuracy: r.shots ? `${Math.round(accuracy(r) * 100)}% of ${r.shots} rounds` : "No rounds fired",
+  bombs: r.bombMiss !== undefined && r.bombMiss < 5 ? String(r.bombs) : "Not cleared",
+  assault: r.assaultTicks ? clock(r.assaultTicks) : "—",
+});
+
+/** A squad's report: each recruit's figures side by side. */
+export function squadReportHTML(recruits: { name: string; report: BasicReport; own: boolean }[]): string {
+  const cells = (r: BasicReport) => {
+    const { mad, accuracy, bombs, assault } = row(r);
+    return [mad, accuracy, bombs, assault, String(r.deaths)].map((v) => `<td>${v}</td>`).join("");
+  };
+  return `<section class="squad-report" aria-label="Report"><h3>How you did</h3>
+    <table class="muster-table"><thead><tr><th scope="col">Recruit</th><th scope="col">Mad minute</th><th scope="col">Accuracy</th><th scope="col">Grenades to clear</th><th scope="col">Assault</th><th scope="col">Times you fell</th></tr></thead>
+    <tbody>${recruits.map((r) => `<tr${r.own ? ' class="you"' : ""}><th scope="row">${escapeName(r.name)}</th>${cells(r.report)}</tr>`).join("")}</tbody></table></section>`;
+}
+const escapeName = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
 export function basicReportHTML(r: BasicReport, battlefields: string): string {
-  const { kit, why } = recommendKit(r);
+  const { kit, why } = recommendKit(r),
+    did = row(r);
   const rows: [string, string][] = [
-    ["Mad minute", `${r.madHits} hits · ${shootingGrade(r.madHits).name}`],
-    ["Accuracy", r.shots ? `${Math.round(accuracy(r) * 100)}% of ${r.shots} rounds` : "No rounds fired"],
-    ["Grenades to clear the position", r.bombMiss !== undefined && r.bombMiss < 5 ? String(r.bombs) : "Not cleared"],
-    ["Assault, whistle to flag", r.assaultTicks ? clock(r.assaultTicks) : "—"],
+    ["Mad minute", did.mad],
+    ["Accuracy", did.accuracy],
+    ["Grenades to clear the position", did.bombs],
+    ["Assault, whistle to flag", did.assault],
     ["Times you fell", String(r.deaths)],
   ];
   return `<section class="panel basic-report" aria-labelledby="basic-report-title">

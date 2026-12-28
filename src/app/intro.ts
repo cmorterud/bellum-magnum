@@ -8,7 +8,7 @@ import { flareRules } from "../flares";
 import { mapTraits } from "../map-traits";
 import { el } from "./page-shell";
 import { params, renderReview, autoplay, demo, coopMode } from "./params";
-import { training, map } from "./page-map";
+import { trainingPack, map } from "./page-map";
 import {
   game,
   renderer,
@@ -35,7 +35,7 @@ import { career, lives } from "./soldier";
 export let intro: MatchIntro | undefined;
 let introCountShown = -1;
 export function introWanted() {
-  if (training) return false;
+  if (trainingPack) return false;
   if (params.get("intro") === "0") return false;
   if (params.get("intro") === "1") return true;
   return !(renderReview || autoplay || demo || params.has("playtest") || params.has("profile"));

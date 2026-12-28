@@ -208,6 +208,8 @@ export interface HudHost {
   readonly table: () => string;
   readonly tacticalMap: ArtilleryMap;
   readonly tankHit: { kind: string; text: string; until: number } | undefined;
+  /** Basic training with a squad: there is no session of this page's own. */
+  readonly drill: boolean;
   readonly training: TrainingSession | undefined;
   readonly trainingPack: TrainingPack | undefined;
   readonly trainingAction: HTMLElement;
@@ -264,12 +266,13 @@ export function hud(host: HudHost, now: number) {
         : "";
   if (host.periscopeNotice.textContent !== mirrorText) host.periscopeNotice.textContent = mirrorText;
   const clearHUD = playing && !host.tacticalMap.open;
+  const practice = !!host.training || host.drill;
   // Training teaches the standard HUD, so the Front line preset waits for a battle.
-  const frontLine = host.settings.hud === "frontLine" && !host.training;
+  const frontLine = host.settings.hud === "frontLine" && !practice;
   host.root.classList.toggle("hud-frontline", frontLine);
   const quiet = quietHud({
     preset: host.settings.hud,
-    practice: !!host.training,
+    practice,
     tick: host.game.tick,
     now,
     peekUntil: buttons.ammoPeekUntil,
@@ -303,10 +306,7 @@ export function hud(host: HudHost, now: number) {
   host.battleSidebar.hidden = !clearHUD || frontLine;
   if (!host.battleSidebar.hidden) {
     if (!aimingScope && !periscopeView) {
-      host.minimap.update(
-        host.game,
-        !host.game.mission && host.game.scoring !== "eliminations" && (!host.training || host.training.combat),
-      );
+      host.minimap.update(host.game, !host.game.mission && host.game.scoring !== "eliminations" && (!practice || !!host.training?.combat));
     }
     const feed = (host.game.ctf ? host.ctfAnnouncer.killFeed(host.game) : "") + host.combatFeedback.killFeed(host.game);
     if (feed !== host.displayedFeed) {
@@ -332,7 +332,7 @@ export function hud(host: HudHost, now: number) {
   host.root.classList.toggle("out-of-bounds", outside);
   host.offensiveNotices.tick(host.game, now);
   const attackNotice = host.paused ? "" : host.offensiveNotices.text(now);
-  const tally = host.training ? "" : reinforcementTally(host.game),
+  const tally = practice ? "" : reinforcementTally(host.game),
     notice = host.paused ? "" : attackNotice || host.reinforcementNotices.text(now);
   if (host.reinforcementTallyBox.innerHTML !== tally) host.reinforcementTallyBox.innerHTML = tally;
   if (host.reinforcementNotice.textContent !== notice) host.reinforcementNotice.textContent = notice;
@@ -365,7 +365,7 @@ export function hud(host: HudHost, now: number) {
   // Your side's score sits on the left in blue, the enemy's on the right in red.
   const [ownSide] = ownThenEnemy(host.game),
     figures = matchFigures(host.game);
-  let score = [String(figures.ours), String(figures.theirs), host.training ? "TRAINING" : figures.clock];
+  let score = [String(figures.ours), String(figures.theirs), practice ? "TRAINING" : figures.clock];
   host.root.classList.toggle("on-mission", !!host.game.mission);
   staged.sectors = host.game.mission
     ? missionStrip(host.game, host.settings)
@@ -384,7 +384,7 @@ export function hud(host: HudHost, now: number) {
                   `<span class="sector flag-sector${oldReport(host.game, s) ? " old-report" : ""} ${s.contested ? "contested" : s.owner ? hue(host.game, s.owner) : ""}" title="${s.id}${s.name ? " · " + s.name : ""} · ${s.contested ? "Contested · scoring paused" : s.owner ? (s.owner === ownSide ? "Held by your side" : "Held by the enemy") : "Neutral"}${oldReport(host.game, s)}">${s.id}<div class="bar"><i class="${enemyAhead(s.control, ownSide) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`,
               )
               .join("");
-  if (host.training?.basic) {
+  if (host.drill || host.training?.basic) {
     // The last assault counts men still on their feet; the flag strip is a battle's own.
     const left = (team: Soldier["team"]) => String(host.game.players.filter((q) => q.team === team && q.hp > 0).length);
     score = [left("blue"), left("red"), "MEN LEFT"];
@@ -426,7 +426,7 @@ export function hud(host: HudHost, now: number) {
         ? `MAP${host.game.map.night && !raid ? ` · ${flaresLeft === undefined ? "FLARE" : `FLARES ${flaresLeft}`}${flaresLeft === 0 ? "" : ` · ${flareIn ? flareIn + "s" : "READY"}`}` : ""}`
         : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${gunsHeld ? "NOT READY" : readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
     }</small>`;
-  if (!host.paused && host.artilleryWatch.update(host.game, p, now, !!host.training || plain)) host.audio?.fieldTelephone("ready");
+  if (!host.paused && host.artilleryWatch.update(host.game, p, now, practice || plain)) host.audio?.fieldTelephone("ready");
   // Opening the map answers the prompt; it does not come back on closing.
   if (host.tacticalMap.open) host.artilleryWatch.until = 0;
   host.showArtilleryBanner(
@@ -465,7 +465,7 @@ export function hud(host: HudHost, now: number) {
     !p.hop &&
     !p.fall &&
     mantleLanding(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, host.game.map);
-  const chargeReady = chargePromptReady(host.game, p) && (!!host.training || someoneToCharge(host.game, p));
+  const chargeReady = chargePromptReady(host.game, p) && (practice || someoneToCharge(host.game, p));
   staged.capture =
     p.hp <= 0
       ? outOfReinforcements(host.game, p)
@@ -720,6 +720,7 @@ export function hud(host: HudHost, now: number) {
     : host.game.ctf
       ? ctfLabels(host.game, (v) => host.renderer.project(v), p)
       : host.game.scoring === "eliminations" ||
+          host.drill ||
           (host.training && (!host.training.combat || (!host.training.free && host.training.nextGoal === "capture")))
         ? []
         : objectiveLabels(host, p, frontLine);
@@ -810,7 +811,7 @@ function nextTime(host: HudHost, p: Soldier) {
 // The deploy choice shown while down: the main spawn and every open forward point.
 // The death card names the kit the next life brings and where to change it.
 export function nextKitLine(host: HudHost, p: Soldier) {
-  if (host.training || outOfReinforcements(host.game, p)) return "";
+  if (host.training || host.drill || outOfReinforcements(host.game, p)) return "";
   const next = host.coopMode ? host.chosenLoadout : (p.pendingLoadout ?? host.chosenLoadout);
   // Once a battle, on the second death: the help there is for hearing where fire comes from.
   const sounds =

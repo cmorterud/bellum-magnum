@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bombVerdict } from "./basic-beats";
 import { shotVerdict } from "./basic-range";
-import { basicReportHTML, firstPosting, postingLink, recommendKit } from "./basic-report";
+import { basicReportHTML, firstPosting, postingLink, recommendKit, squadReportHTML } from "./basic-report";
 import { basicActs, basicRules, basicTeamSize, sergeantId, shootingGrade } from "./basic-rules";
 import { BasicTraining } from "./basic-training";
 import { idle, type Command } from "./command";
@@ -323,7 +323,7 @@ describe("basic training", () => {
     const { g, b, step } = course();
     b.jump(g, "gas");
     for (let i = 0; i < 12; i++) step({}, 30);
-    for (const q of g.players) if (q.team === "blue") expect(q.hp, String(q.id)).toBeGreaterThan(30);
+    for (const q of g.players) if (q.team === "blue" && (!q.id || q.id >= sergeantId)) expect(q.hp, String(q.id)).toBeGreaterThan(30);
   });
   it("gives every step a short line, a label, a hint and a part to belong to", () => {
     const { g, b } = course();
@@ -346,6 +346,13 @@ describe("basic training", () => {
     expect(recommendKit(report).kit).toBe("rifleman");
     expect(recommendKit({ ...report, madHits: 13 }).kit).toBe("marksman");
     expect(recommendKit({ ...report, bombs: 1, bombMiss: 1 }).kit).toBe("sapper");
+    // A squad reads its figures side by side; a name is a player's own words.
+    const both = squadReportHTML([
+      { name: "Pte. Ash", report: { ...report, madHits: 13 }, own: true },
+      { name: "<b>Pte. Elm</b>", report, own: false },
+    ]);
+    expect(both).toMatch(/class="you"><th scope="row">Pte. Ash<\/th><td>13 hits/);
+    expect(both).toContain("&lt;b&gt;Pte. Elm");
     const html = basicReportHTML(report, "");
     expect(html).toContain("40% of 30 rounds");
     expect(html).toContain(postingLink());

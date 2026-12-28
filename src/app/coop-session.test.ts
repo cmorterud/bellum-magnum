@@ -22,6 +22,7 @@ function picker(last: CoopSetup, pick: string) {
     "coop-next-side": part(last.side),
     "coop-next-difficulty": part(last.difficulty),
     "coop-next-split": part("together"),
+    "coop-next-fields": Object.assign(part(), { classList: { toggle: () => false } }),
   };
   const left: URLSearchParams[] = [];
   const host = {

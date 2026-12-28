@@ -223,7 +223,7 @@ concern, listed here from the bottom up. A file imports only files above it:
 | `sounds.ts`, `controls.ts` | sound; keys, settings and control hints |
 | `soldier.ts`, `kit-choice.ts` | the player's name, side and record; kit, difficulty and battlefield |
 | `reports.ts` | play counts, the War Office tally, field reports |
-| `training-page.ts` | the Training Grounds' own panels |
+| `training-page.ts` | the Training Grounds' own panels, for a page alone and for a squad (`src/coop/drill.ts` runs the course in its room) |
 | `glasses.ts`, `scope.ts`, `valour-hold.ts` | what the player holds or places |
 | `intro.ts`, `solo-worker.ts`, `coop-page.ts` | the match intro; a solo battle in a worker; a co-op room's page |
 | `battle-flow.ts`, `loading.ts` | start, pause, resume; the way in while the battlefield is built |

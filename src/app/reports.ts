@@ -6,7 +6,7 @@ import { countEvent, eventName } from "../analytics";
 import { saveKeys, saveStore } from "../save-store";
 import { PlayingBeacon, playingPath } from "../playing-now";
 import { battleMode, coopEndpoint, coopMode } from "./params";
-import { training, editorPatches, map, gameMode, teamSize } from "./page-map";
+import { drill, training, editorPatches, map, gameMode, teamSize } from "./page-map";
 import { activeQuality } from "./graphics-choice";
 import { renderer } from "./battle-state";
 
@@ -63,7 +63,7 @@ export const fieldReports = new FieldReporter(reporting ? beaconSender(coopEndpo
   build: (buildVersionLabel() || "dev").slice(0, 64),
   platform: platformOf(location.hostname, document.referrer),
   map: map.id.slice(0, 64),
-  mode: (training ? `training-${training.id}` : gameMode).slice(0, 64),
+  mode: (drill ? "training-squad" : training ? `training-${training.id}` : gameMode).slice(0, 64),
   quality: String(activeQuality()).slice(0, 64),
   gpu: deviceGpu(),
   coop: coopMode,
@@ -92,5 +92,6 @@ export function countStart() {
     const lesson = training.basic ? "basic" : training.id;
     if (!countedLessons.has(lesson)) countEvent(eventName("training", lesson));
     countedLessons.add(lesson);
-  } else countEvent(eventName("match", map.id, gameMode));
+  } else if (drill) countEvent(eventName("training", "basic-squad"));
+  else countEvent(eventName("match", map.id, gameMode));
 }

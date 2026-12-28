@@ -537,6 +537,8 @@ export function bindTrainingMenu(
     changed(): void;
     refill(): void;
     restart(): void;
+    /** Asks a friend along to Basic training; missing where there is no co-op server. */
+    friend?: (() => void) | undefined;
   },
 ) {
   const station = root.querySelector<HTMLSelectElement>("#training-station")!;
@@ -592,6 +594,11 @@ export function bindTrainingMenu(
     show();
     actions.changed();
   };
+  const friend = root.querySelector<HTMLElement>("#training-friend");
+  if (friend && actions.friend) {
+    friend.closest<HTMLElement>(".camp-friend")!.hidden = false;
+    friend.onclick = actions.friend;
+  }
   root.querySelector("#training-refill")?.addEventListener("click", actions.refill);
   root.querySelector("#training-replay")?.addEventListener("click", () => {
     session.select(session.lesson, true);
@@ -614,7 +621,7 @@ export function trainingMenu(session: TrainingSession, started: boolean) {
     )
     .join(
       "",
-    )}</fieldset><details class="training-settings" ${started && !session.basic ? "open" : ""}><summary>One exercise at a time, and every weapon</summary><fieldset class="training-menu"><legend>Training setup</legend>
+    )}</fieldset><p class="camp-friend" hidden><button type="button" class="secondary" id="training-friend">Train with a friend</button><span>Basic training for two to four players. You get a link to send.</span></p><details class="training-settings" ${started && !session.basic ? "open" : ""}><summary>One exercise at a time, and every weapon</summary><fieldset class="training-menu"><legend>Training setup</legend>
     <label><input id="training-free" type="checkbox" ${session.free ? "checked" : ""}> Free practice</label>
     <label>Exercise <select id="training-station">${trainingStations.map((s, i) => `<option value="${i}" ${i === session.lesson ? "selected" : ""}>${i + 1}. ${escape(s.name)}</option>`).join("")}</select></label>
     <label>Faction equipment <select id="training-faction">${[

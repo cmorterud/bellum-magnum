@@ -88,7 +88,7 @@ export function trainingMarkerPosition(
   ) {
     return { x: screen.x, y: screen.y, arrow: "▼" };
   }
-  const p = g.players[0];
+  const p = g.localPlayer;
   if (dist(p, cue.at) < 0.75) return;
   if (screen.z > 0 && screen.x >= insetX && screen.x <= width - insetX) {
     return { x: screen.x, y: screen.y < insetY ? insetY : height - insetY, arrow: screen.y < insetY ? "▲" : "▼" };
