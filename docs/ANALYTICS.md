@@ -82,3 +82,7 @@ hours and an optional build) or locally:
 The report groups battles by battlefield, quality, GPU, browser, build and
 platform (hitches a minute, share of battles with a 1 s freeze, p95/p99), and
 lists errors by how many pages hit them, with stacks for the top five.
+
+## Who is playing now
+
+The owner's private page at `/playing` counts people in a battle at this moment, alone or online: [PLAYING_NOW.md](PLAYING_NOW.md).
