@@ -142,6 +142,7 @@ if (import.meta.env.DEV || navigator.webdriver)
     __matchState: () => ({
       started,
       tick: started ? game.tick : -1,
+      duration: started ? game.duration : 0,
       standTo: started ? game.standTo : 0,
       phase: started ? game.phase : "",
       worker: !!simWorker && simWorkerReady,

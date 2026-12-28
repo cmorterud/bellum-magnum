@@ -128,8 +128,9 @@ async function play(battle) {
       rounds.push(result);
       await page.evaluate(watchFrames);
       const began = Date.now();
-      // A mission's clock is its own; both leave time for capture the flag's extra two minutes.
-      const limit = Math.max(battle.seconds, battle.mode === "mission" ? 900 : 0) * 1000 * patience + 240_000;
+      // The battle's own clock: an attack adds up its phases, so Ypres can last over 20 minutes, and capture
+      // the flag may add two at the end.
+      const limit = () => (now.duration / 30) * 1000 * patience + 60_000;
       let moved = Date.now();
       let tick = now.tick;
       let shots = 0;
@@ -145,7 +146,7 @@ async function play(battle) {
           if (!now.paused) problems.push(`the clock stopped at tick ${now.tick}`);
           break;
         }
-        if (Date.now() - began > limit) {
+        if (Date.now() - began > limit()) {
           problems.push(`round ${round} had not ended after ${Math.round((Date.now() - began) / 1000)} s (tick ${now.tick})`);
           break;
         }

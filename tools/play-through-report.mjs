@@ -1,7 +1,11 @@
 // What tools/play-through.mjs makes of the battles it played.
 
-/** Megabytes a second battle in the same page may hold over the first before it counts as a leak. */
-export const growthRules = { heap: 40, buffers: 60, vram: 60 };
+/**
+ * Megabytes a second battle in the same page may hold over the first before it counts as a leak.
+ * The first battle fills caches the second starts with: Nimy and Spring Offensive held 60 to 70 MB
+ * more at their second start, and Nimy then stayed level over four battles (2026-12-28).
+ */
+export const growthRules = { heap: 40, buffers: 100, vram: 100 };
 
 /** Memory not given back between battles, by the same moment of each: its first tick. */
 export function growth(rounds) {
