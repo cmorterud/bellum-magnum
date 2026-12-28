@@ -100,12 +100,12 @@ import {
   coveredBuild,
   coveredSliceMs,
   showPreparing,
+  beginOnBriefing,
   coveredWarmUpMs,
   goOver,
   drawNothingCovered,
   coveredFrame,
   coveredHud,
-  armPrimary,
   escapeText,
 } from "./app/loading";
 import { handle } from "./app/battle-events";
@@ -399,7 +399,7 @@ try {
     if (briefingOver()) return;
     await runSliced(warmUp(), {
       cancelled: briefingOver,
-      ...(behindCover ? { budgetMs: coveredSliceMs } : {}),
+      ...(behindCover || training ? { budgetMs: coveredSliceMs } : {}),
     }).catch((error) => {
       if (!(error instanceof WorkCancelled)) console.warn("Shader warm-up skipped", error);
     });
@@ -432,12 +432,7 @@ try {
     }
     performance.mark("load:ready");
     await goOver();
-  } else {
-    armPrimary();
-    "requestIdleCallback" in window
-      ? requestIdleCallback(() => void runWarmUp(), { timeout: 2000 })
-      : setTimeout(() => void runWarmUp(), 500);
-  }
+  } else beginOnBriefing(runWarmUp);
 } catch (error) {
   liftCoverToScreen();
   menu(
