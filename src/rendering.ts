@@ -323,10 +323,8 @@ import {
   ringMaterial,
   drawMortarRing,
   bakeWeapon,
-  weaponTemplate,
-  type WeaponCarried,
-  drawDroppedWeapons,
 } from "./render/emplacements";
+import { drawDroppedWeapons, type DroppedWeapons, weaponTemplate, type WeaponCarried } from "./render/dropped-weapons";
 import {
   color,
   actorBatchGroups,
@@ -1978,12 +1976,11 @@ export class Renderer {
   charred = new Set<string>();
   flamePickups = new Map<number, pc.Entity>();
   actorKits = new Map<number, string>();
-  // Weapons lying on the battlefield (src/weapon-drops.ts): one entity per
-  // live drop, drawn from a per-weapon template of merged parts.
-  droppedWeapons = new Map<number, pc.Entity>();
-  // The one-mesh shadow of each kind of dropped weapon, and each one's switch.
+  // Weapons lying on the battlefield (src/weapon-drops.ts), drawn from a
+  // per-weapon template of merged parts.
+  droppedWeapons?: DroppedWeapons;
+  // The one-mesh shadow of each kind of dropped weapon.
   droppedShapes = new Map<string, pc.Mesh | undefined>();
-  droppedCasters = new WeakMap<pc.Entity, (shown: boolean) => void>();
   weaponTemplates = new Map<string, { mesh: pc.Mesh; material: pc.Material }[]>();
   // Merge a weapon's parts under `source` into one mesh per material, in the
   // weapon's own frame. Transforms are chained from `source` down, so a hidden

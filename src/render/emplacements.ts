@@ -1,31 +1,26 @@
-// Crewed weapons and dropped weapons: mortars, field guns, emplacements and
-// their range rings, and weapons lying on the ground.
+// Crewed weapons: mortars, field guns, emplacements and their range rings.
 //
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import type { RenderScene } from "./scene";
-import { nearCascades } from "../detail-budget";
 import { emplacementRules, emplacementView, gunReloadProgress, type Emplacement } from "../emplacements";
 import { fieldGunReloadTicks } from "../field-gun-stats";
 import { fieldGunLoading } from "../view-reload";
 import { poseMounted, type MountedParts } from "./mounted-gun";
 import { mortarSpread, tubeElevation } from "../mortar";
-import { castAs, castingShape } from "../engine/render/shape-caster";
 import { drawTogether } from "../engine/render/drawn-together";
 import { isMortarWeapon, mortarFor } from "../mortar-stats";
 import { emplacedGunName, factionFor } from "../loadouts";
 import { fieldGunMeshes, fieldGunPaint, gunShapes } from "../field-gun-geometry";
 import { fieldGunModelOf, fieldGunRules, type FieldGunModel } from "../field-gun-stats";
-import { weaponDesign } from "../weapon-design";
 import { recoilFeel, recoilBuzz } from "../recoil";
 import { viewDirection } from "../player-view";
 import * as pc from "playcanvas";
-import { dropFrame, type DroppedWeapon, type DropPoints } from "../weapon-drops";
 import { groundHeight } from "../map";
 import { firedTrail, wakeId } from "../round-wakes";
 import type { Renderer } from "../rendering";
-import { color, rifleShown, showRifle, type EmplacementMesh } from "./shared";
+import { color, type EmplacementMesh } from "./shared";
 import { paintVehiclePlate } from "./materials";
 import { finiteTangents } from "../engine/render/mesh-math";
 
@@ -794,133 +789,4 @@ export function mergeGunParts(self: Renderer, gun: EmplacementMesh) {
     joint.addChild(merged);
   }
   return gun;
-}
-
-// The template for a dropped weapon: from the carrier's own model while it
-// still holds that weapon, else built from the weapon's design.
-export type WeaponCarried = { owner: number; weapon: Pick<DroppedWeapon["weapon"], "kind" | "id"> };
-const weaponKey = (drop: WeaponCarried) => `${drop.weapon.kind}|${drop.weapon.id}`;
-export function weaponTemplate(self: Renderer, drop: WeaponCarried) {
-  const key = weaponKey(drop);
-  const cached = self.weaponTemplates.get(key);
-  if (cached) return cached;
-  let template: { mesh: pc.Mesh; material: pc.Material }[] = [];
-  const rig = self.soldiers[drop.owner];
-  if (rig && self.actorKits.get(drop.owner)?.endsWith(`-${drop.weapon.kind}-${drop.weapon.id}`)) {
-    const skip = new Set<pc.GraphNode>([rig.supportHand, rig.reloadMagazine, rig.heldGrenade].filter(Boolean) as pc.GraphNode[]);
-    // Bake it whole: shown, and with its magazine in even if mid-reload.
-    const shown = rifleShown(rig),
-      magazine = rig.magazine.getLocalScale().clone();
-    showRifle(rig, true);
-    rig.magazine.setLocalScale(rig.magazineScale);
-    template = self.bakeWeapon(rig.rifle, skip);
-    showRifle(rig, shown);
-    rig.magazine.setLocalScale(magazine);
-  }
-  if (!template.length) {
-    const design = weaponDesign({ weapon: drop.weapon.kind, weaponId: drop.weapon.id });
-    const temp = self.joint("weapon bake", self.app.root),
-      group = self.batchGroup;
-    self.batchGroup = -1;
-    try {
-      if (design)
-        for (const spec of [...design.parts, design.magazine]) {
-          const piece = self.riflePart(spec.name, ...spec.at, ...spec.size, spec.tint, temp, spec.shape);
-          if (spec.rotation) piece.setLocalEulerAngles(...spec.rotation);
-        }
-      else {
-        self.cube("rifle", 0, 0, 0, 0.07, 0.1, 0.9, "#4b3a2a", false, temp);
-        self.cube("barrel", 0, 0.03, -0.55, 0.04, 0.04, 0.4, "#2c3331", false, temp);
-      }
-      template = self.bakeWeapon(temp, new Set());
-    } finally {
-      temp.destroy();
-      self.batchGroup = group;
-    }
-  }
-  // Only cache what can be drawn again: a template from the carrier counts.
-  if (template.length) self.weaponTemplates.set(key, template);
-  return template;
-}
-
-// One shape for the shadow of every dropped weapon of a kind: a rifle is five or
-// so materials, and some 60 shadow draws a frame on Verdun were these (M3
-// profiles, 2026-12-22).
-export function droppedShape(self: Renderer, drop: WeaponCarried, template = self.weaponTemplate(drop)) {
-  const key = weaponKey(drop);
-  if (!self.droppedShapes.has(key)) self.droppedShapes.set(key, castingShape(self.app.graphicsDevice, template));
-  return self.droppedShapes.get(key);
-}
-
-export function drawDroppedWeapons(self: Renderer, g: RenderScene, alpha: number) {
-  const list = g.weaponDrops?.list ?? [];
-  if (!list.length && !self.droppedWeapons.size) return;
-  const live = new Set<number>();
-  const eye = self.camera.getPosition();
-  const m = new pc.Mat4(),
-    q = new pc.Quat();
-  const points = [
-    { x: 0, y: 0, z: 0 },
-    { x: 0, y: 0, z: 0 },
-    { x: 0, y: 0, z: 0 },
-  ] as DropPoints;
-  for (const drop of list) {
-    live.add(drop.id);
-    let entity = self.droppedWeapons.get(drop.id);
-    if (!entity) {
-      const template = self.weaponTemplate(drop);
-      if (!template.length) continue;
-      entity = new pc.Entity(`dropped ${drop.weapon.id}`);
-      entity.addComponent("render", {
-        meshInstances: template.map((t) => new pc.MeshInstance(t.mesh, t.material, entity)),
-        castShadows: true,
-        receiveShadows: true,
-      });
-      // A rifle on the ground throws a shadow a few centimetres wide: the far
-      // cascade (texels ~15 cm) drew each one again for nothing (src/detail-budget.ts).
-      for (const mi of entity.render!.meshInstances) mi.shadowCascadeMask = nearCascades;
-      self.app.root.addChild(entity);
-      const shape = droppedShape(self, drop, template);
-      if (shape) self.droppedCasters.set(entity, castAs(self.app, entity, shape, self.material("#ffffff"), nearCascades));
-      self.droppedWeapons.set(drop.id, entity);
-    }
-    const c = drop.points[0];
-    const near = Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z) < 90;
-    entity.enabled = near;
-    self.droppedCasters.get(entity)?.(near);
-    if (!near) continue;
-    const t = drop.resting ? 1 : alpha;
-    for (let i = 0; i < 3; i++) {
-      const a = drop.previous[i],
-        b = drop.points[i];
-      points[i].x = a.x + (b.x - a.x) * t;
-      points[i].y = a.y + (b.y - a.y) * t;
-      points[i].z = a.z + (b.z - a.z) * t;
-    }
-    const f = dropFrame(points, drop.local),
-      d = m.data;
-    d[0] = f.x.x;
-    d[1] = f.x.y;
-    d[2] = f.x.z;
-    d[3] = 0;
-    d[4] = f.y.x;
-    d[5] = f.y.y;
-    d[6] = f.y.z;
-    d[7] = 0;
-    d[8] = f.z.x;
-    d[9] = f.z.y;
-    d[10] = f.z.z;
-    d[11] = 0;
-    d[12] = f.origin.x;
-    d[13] = f.origin.y;
-    d[14] = f.origin.z;
-    d[15] = 1;
-    entity.setPosition(f.origin.x, f.origin.y, f.origin.z);
-    entity.setRotation(q.setFromMat4(m));
-  }
-  for (const [id, entity] of self.droppedWeapons)
-    if (!live.has(id)) {
-      entity.destroy();
-      self.droppedWeapons.delete(id);
-    }
 }
