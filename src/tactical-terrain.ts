@@ -263,3 +263,20 @@ export function createTacticalRoutes(map: MapDefinition, viewer: Team = "blue") 
   }
   return svg;
 }
+
+/** The same lines onto a canvas whose units are metres from the play area's corner. */
+export function paintTacticalRoutes(ctx: CanvasRenderingContext2D, routes: SVGSVGElement) {
+  for (const shape of Array.from(routes.children)) {
+    const of = (name: string) => shape.getAttribute(name) ?? "",
+      stroke = of("stroke"),
+      fill = of("fill");
+    if (shape.tagName === "rect") {
+      ctx.fillStyle = fill;
+      ctx.fillRect(+of("x"), +of("y"), +of("width"), +of("height"));
+      continue;
+    }
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = +of("stroke-width");
+    ctx.stroke(new Path2D(of("d")));
+  }
+}
