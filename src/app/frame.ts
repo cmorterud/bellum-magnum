@@ -39,6 +39,7 @@ import { dist } from "../map";
 import { blackedOut } from "../night";
 import { generator } from "../missions/raid-ground";
 import { playGenerator, playSledge, playTrain } from "../train-audio";
+import { momentLine } from "../moment-view";
 import { mineLine, mineTremble, mineHeard } from "../mine-view";
 import { enclosure } from "../gun-voices";
 import { fortAcoustics } from "../fort-acoustics";
@@ -67,6 +68,7 @@ import {
   combatFeedback,
   gasScreen,
   killerPin,
+  momentPin,
   ironView,
   sectionView,
   aidPostView,
@@ -559,7 +561,7 @@ function runFrame(now: number) {
       if (audio && scored()) audio.music.update(whistleIn(game));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
-      const mined = mineLine(game) ?? rollingLine(game) ?? voyageLine(game);
+      const mined = mineLine(game) ?? momentLine(game) ?? rollingLine(game) ?? voyageLine(game);
       if (mined) {
         setCallout(mined);
         setCalloutUntil(performance.now() + 400);
@@ -726,6 +728,7 @@ function runFrame(now: number) {
     }
     updateTrainingMarker();
     updateDeathScreen(now);
+    momentPin.draw(renderer, game, !paused && !held("scoreboard") && !tacticalMap.open && !sceneShown());
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     drawValour(now);
     drawHold();

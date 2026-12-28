@@ -1,5 +1,6 @@
 import { reportAge, shownFlags } from "./flag-reports";
 import { mineLethal } from "./mine";
+import { momentOnMap } from "./moment-view";
 import { mineMarked } from "./mine-view";
 import { closeQuartersRules, isFoundWeapon } from "./close-quarters";
 import { playArea, type MapDefinition } from "./map";
@@ -236,6 +237,15 @@ export class Minimap {
       this.mine.style.width = `${(across / width) * 100}%`;
       this.mine.style.height = `${(across / depth) * 100}%`;
     }
+    const moment = this.mine.hidden && g.localPlayer ? momentOnMap(g, g.localPlayer.team) : undefined;
+    if (moment) {
+      this.mine.hidden = false;
+      this.mine.style.left = `${(moment.x / width + 0.5) * 100}%`;
+      this.mine.style.top = `${(moment.z / depth + 0.5) * 100}%`;
+      this.mine.style.width = `${(((moment.r ?? 0) * 2) / width) * 100}%`;
+      this.mine.style.height = `${(((moment.r ?? 0) * 2) / depth) * 100}%`;
+    }
+    this.mine.classList.toggle("charge", !!moment && !moment.r);
     const band = activeBarrage(g);
     this.barrage.hidden = !band;
     if (band && g.offensive) {

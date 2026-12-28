@@ -1,4 +1,4 @@
-import { tuft, stones, brass, tins, stakes, fragments } from "../../scatter-kinds";
+import { tuft, stones, brass, tins, stakes, fragments, weeds, wisps, lips } from "../../scatter-kinds";
 import type { MapScene } from "../map-scene";
 
 export const springOffensiveScene: MapScene = {
@@ -30,6 +30,9 @@ export const springOffensiveScene: MapScene = {
     tins(),
     stakes(),
     fragments(0.04),
+    weeds("#7d8248", "#c4b8a6", 2.2),
+    wisps("#a89a68", "#6b5236", 0.4),
+    lips("#8a8a52", "#6a5a44"),
   ],
   skyline: "basilica",
   briefing: () => ({

@@ -14,9 +14,10 @@ import { isPlate } from "../loophole-plate";
 import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
 import { architectureGeometry, architectureKey, type ArchitectureMesh, type ArchitectureSurface } from "../architecture-geometry";
+import { openEdges } from "../broken-boards";
 import { wallEnds } from "../broken-masonry";
 import { rockMesh, sandbagMesh, wallMeshes } from "../masonry-geometry";
-import { dropLandmarkFall, landPieces } from "./landmark-fall";
+import { dropMomentFall, landPieces } from "./moment-fall";
 import { landmarkMeshes } from "../landmark-shapes";
 import { wallLook } from "../wall-look";
 import { breaches, breachKey, shadeArchitecture } from "../room-light";
@@ -268,7 +269,7 @@ function groundBlocks(self: Renderer) {
 }
 
 export function clearEnvironmentEffects(self: Renderer) {
-  dropLandmarkFall(self);
+  dropMomentFall(self);
   self.kitCollapseView?.clear();
   self.kitCollapseView = undefined;
   for (const fall of self.fallingTrees) fall.pivot.destroy();
@@ -645,7 +646,13 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     // its key changes as they open, and the piece is baked again.
     const shape = { ...b, h },
       key = architectureKey(shape, object.stage) + (building ? "@" + b.id + (light ? "#" + light : "") : "");
-    const ends = b.architecture?.ruin && b.architecture.part === "wall" ? wallEnds(self.map, b) : undefined;
+    const part = b.architecture?.ruin ? b.architecture.part : undefined,
+      ends =
+        part === "wall"
+          ? wallEnds(self.map, b)
+          : b.kind === "wood" && (part === "floor" || part === "ceiling")
+            ? { open: openEdges(self.map, b) }
+            : undefined;
     const models = (self.architecturalModels ??= new Map());
     // A piece baked again drops its previous light's meshes.
     const pieceKeys = (self.pieceModelKeys ??= new Map()),
@@ -850,7 +857,14 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         key = `${b.kind}-${object.id}-${object.stage}-${b.w}-${h}-${b.d}`;
       const sheets =
         b.kind === "rubble"
-          ? [self.map.slides ? rideKit().outcropMesh(b.w, h, b.d, b.id ?? "") : rockMesh(b, h, outcrop ? "#a9a597" : "#a2967f", !outcrop)]
+          ? [
+              self.map.slides
+                ? rideKit().outcropMesh(b.w, h, b.d, b.id ?? "")
+                : // What a cliff leaves is the cliff's own sandstone, with no mason's joints in it.
+                  self.map.moment?.fall.kind === "slide"
+                  ? rockMesh(b, h, "#b39c76", false, "plaster")
+                  : rockMesh(b, h, outcrop ? "#a9a597" : "#a2967f", !outcrop),
+            ]
           : wallMeshes(b, h, wallLook(self.map, b, object.stage));
       for (const sheet of sheets)
         solidMesh(self, key + "-" + sheet.surface, sheet, architectureMaterial(self, sheet.surface), b, base, root);

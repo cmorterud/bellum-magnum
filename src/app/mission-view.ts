@@ -34,7 +34,7 @@ export function missionStrip(g: Game) {
   const jobs = m.goals
     .filter((q) => !q.place && q.id !== "jump")
     .map((q) => {
-      const state = q.until !== undefined ? "ticking" : q.done ? "done" : q.open ? "" : "shut";
+      const state = q.until !== undefined || (q.urgent && !q.done) ? "ticking" : q.done ? "done" : q.open ? "" : "shut";
       const air =
         m.air && !q.done && q.open
           ? q.id === "balloons"
@@ -139,7 +139,7 @@ export function missionLabels(
   const ticking = m.goals.some((q) => q.until !== undefined && !q.wait);
   const marks = m.goals
     .map((q, i) => ({ q, n: i + 1 }))
-    .filter(({ q }) => (q.open && !q.done && !ticking) || q.until !== undefined)
+    .filter(({ q }) => (q.open && !q.done && (!ticking || q.urgent)) || q.until !== undefined)
     .sort((a, b) => dist(p, a.q) - dist(p, b.q))
     .map(({ q, n }) => mark(q, n));
   return [...marks, ...doubts];
@@ -179,6 +179,13 @@ export function missionPrompt(g: Game, p: Soldier, key: string, jumpKey = "SPACE
 /** Still hidden, with guards about: a flare is one of theirs, and not a call of the player's. */
 const underWatch = (g: Game) => !!g.mission?.wary && !g.mission.result && g.mission.tally.alarm === undefined;
 
+/** What goes wrong in the fight for the airship's wheel. */
+const wheelTrouble: Record<string, string> = {
+  engine: "AN ENGINE HAS STOPPED · START IT",
+  ropes: "THE RUDDER IS JAMMED · FREE THE ROPES",
+  rake: "THEY'RE SHOOTING AT THE CONTROL CAR · STAY LOW",
+  rush: "LAST RUSH · HOLD THE WHEEL",
+};
 /** A line across the screen when something changes, and whether it is good news. */
 export function missionNotice(g: Game, e: Event): { text: string; good: boolean } | undefined {
   if (e.type === "flare" && e.phase === "call" && underWatch(g)) return { text: "FLARE · STAND STILL", good: false };
@@ -256,6 +263,7 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   if (e.phase === "lost" && g.mission?.ride) return { text: `WELL BLOWN UP · ${e.label.toUpperCase()}`, good: false };
   if (e.phase === "lost") return { text: "THEY CUT THE WHEEL FREE · TIE IT AGAIN", good: false };
   if (e.phase === "stage" && e.stage === "wheel") return { text: "GO DOWN TO THE CONTROL CAR · TAKE THE WHEEL", good: true };
+  if (e.phase === "stage" && e.stage in wheelTrouble) return { text: wheelTrouble[e.stage], good: false };
   if (e.phase === "stage" && e.stage === "burning") return { text: "IT'S ON FIRE · GET OUT", good: false };
   if (e.phase === "away") return { text: `${name(e.actor)} ${e.actor === g.localPlayerId ? "HAVE" : "HAS"} JUMPED`, good: true };
   if (e.phase === "back") return { text: `${name(e.actor)} ${e.actor === g.localPlayerId ? "ARE" : "IS"} BACK`, good: true };
@@ -334,6 +342,8 @@ export function missionReturn(g: Game) {
     ? `<dl class="mission-numbers">${told.map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join("")}</dl>`
     : "";
   return {
+    /** What it does for the service record. */
+    win: said && { level, star: said.star },
     /** What the next go starts from, where that is not the beginning. */
     from,
     title: won ? "Mission complete" : "Mission failed",

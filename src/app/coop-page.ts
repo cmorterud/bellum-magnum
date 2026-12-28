@@ -127,8 +127,8 @@ export function showCoopDebrief() {
   page.clear();
   document.exitPointerLock();
   const result = game.winner === "draw" ? "Draw" : game.winner === game.localPlayer.team ? "Victory" : "Defeat";
-  const entry = serviceEntry(result);
   const told = game.mission && missionReturn(game);
+  const entry = serviceEntry(result, undefined, told?.win);
   const score = `${ownThenEnemy(game)
     .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
     .join(", ")}`;
