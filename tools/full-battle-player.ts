@@ -247,6 +247,11 @@ export class Player {
       waiting: () => {},
       state: ({ state, local, events, history, honours }, newRound) => {
         const client = this.client!;
+        // The page of another battlefield: the room should have sent it on before this.
+        if (state.setup.map !== map.id) {
+          this.problem(`sent a round on ${state.setup.map} while on ${map.id}, moving: ${this.moving}`);
+          return;
+        }
         if (newRound || !this.game) {
           this.game = new side.Game(new side.WorldCollision(map), true, state.duration, 12345, undefined, {
             map,
@@ -439,7 +444,9 @@ export class Player {
     }
     const open = g.sectors.map((s, i) => ({ s, i })).filter(({ s, i }) => side.objectiveOpen(g, i) && s.owner !== p.team);
     const far = ({ s }: (typeof open)[number]) => Math.hypot(s.x - p.x, s.z - p.z);
-    const flag = open.sort((a, b) => far(a) - far(b))[0];
+    // A defender whose side holds every flag walks to and fro before the nearest of them.
+    const held = g.sectors.map((s, i) => ({ s: { ...s, z: s.z + ((g.tick / 300 + this.id) % 2 < 1 ? 12 : -12) }, i }));
+    const flag = (open.length ? open : held).sort((a, b) => far(a) - far(b))[0];
     if (flag) {
       // A route of one leg, always fresh: 32 copies of the bots' route map would not fit in the machine.
       Object.assign(this.pilot, { path: [flag.s], plannedAt: g.tick, plannedFor: `flag${flag.i}` });
