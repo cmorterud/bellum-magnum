@@ -141,6 +141,7 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 119: the Dawn Patrol flies two crews (src/missions/dawn/crews.ts): AirState.crews, MissionState.crewmen, and four seats on that field. 117 and 118 shipped with it.
 // 121: no two Dawn Patrols alike: AirState.raid, .parked, .petrol and .ace (src/missions/dawn/airfield.ts, ace.ts), clouds that hide
 // a plane (src/flight/clouds.ts), and that mission's steps to start again from.
+// 121: two drains under the wire in Lights Out (src/missions/raid-ground.ts): ground and boxes both ends walk on.
 export const coopProtocol = 121;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;

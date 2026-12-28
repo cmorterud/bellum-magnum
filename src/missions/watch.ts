@@ -68,6 +68,8 @@ export const watchRules = {
   wakes: { near: 7, seconds: 1.1 },
   // What a man with a lantern sees by it.
   lantern: 9,
+  // How much of his mind is on the party while shells come over.
+  ducking: 0.35,
   pace: 0.42,
   strides: 0.62,
 };
@@ -147,7 +149,9 @@ export function keepWatch(g: Game, m: MissionState, lost: Set<number>): Soldier 
     else if (e.type === "mission" && e.phase === "tin") tins.push(e.at);
   const ours = enemies(g).filter((q) => q.hp > 0 && !q.away && firedSince(g, q));
   const bodies = enemies(g).filter((p) => p.hp <= 0 && !p.away && p.lastDeath && !lost.has(p.id));
-  const sharp = onDifficulty(g, watchRules.sharp);
+  // Under our own shells they crouch, hear nothing and see little.
+  const ducks = g.tick < (m.tally.ducks ?? 0),
+    sharp = onDifficulty(g, watchRules.sharp) * (ducks ? watchRules.ducking : 1);
   let alarm: Soldier | undefined;
   m.wary = [];
   for (const p of enemies(g)) {
@@ -184,7 +188,7 @@ export function keepWatch(g: Game, m: MissionState, lost: Set<number>): Soldier 
       }
       const heard = noiseOf(g, q),
         d = dist(p, q);
-      if (heard && d < heard && Math.abs(q.y - p.y) < 3) {
+      if (heard && !ducks && d < heard && Math.abs(q.y - p.y) < 3) {
         s.doubt = Math.max(s.doubt, Math.min(watchRules.heard, s.doubt + ((1 - d / heard) * 1.6 * sharp) / 30));
         if (!most) s.sign = { x: q.x, y: q.y, z: q.z };
         s.signAt = g.tick;
@@ -256,6 +260,7 @@ export function sentryCommand(g: Game, m: MissionState, p: Soldier): Command | u
     return c;
   }
   p.mode = "On watch";
+  c.crouch = g.tick < (m.tally.ducks ?? 0);
   if (s.file) {
     if (flareLight(g, p) > watchRules.halts) {
       c.crouch = true;
@@ -319,7 +324,7 @@ function walk(g: Game, p: Soldier, s: Sentry, c: Command, to: V3): boolean {
   c.yaw = turnToward(p.yaw, facing(p, next), 0.12);
   // He turns before he steps off.
   if (Math.abs(angleDelta(c.yaw, facing(p, next))) > 0.8) return true;
-  const pace = s.gapes ? 1 : s.doubt >= watchRules.goes ? watchRules.strides : watchRules.pace;
+  const pace = s.errand?.runs ? 1 : s.doubt >= watchRules.goes ? watchRules.strides : watchRules.pace;
   c.x = ((next.x - p.x) / d) * pace;
   c.z = ((next.z - p.z) / d) * pace;
   return true;
