@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import type { Work } from "../sliced-work";
 
 // The light the sky throws into shade is drawn once into a texture and read
 // all battle. While `patient` is on, a draw whose shader is still compiling is
@@ -31,6 +32,63 @@ function bake(sky: pc.Texture) {
     atlas = pc.EnvLighting.generateAtlas(source);
   source.destroy();
   return atlas;
+}
+
+/**
+ * The same a draw at a time, for a sky baked in mid-battle: all of it at once
+ * was 43 to 84 ms of the graphics chip's time in one picture (Tesla T4,
+ * 2026-12-28). The steps are those of the engine's EnvLighting.generateAtlas.
+ */
+export function* bakeSkyLightSteps(host: Patience, sky: pc.Texture): Work<pc.Texture> {
+  const source = drawnForGood(host, () => pc.EnvLighting.generateLightingSource(sky));
+  let atlas: pc.Texture | undefined,
+    whole = false;
+  try {
+    yield;
+    const target = (atlas = new pc.Texture(sky.device, {
+      name: "envAtlas",
+      width: 512,
+      height: 512,
+      format: pc.PIXELFORMAT_RGBA8,
+      type: pc.TEXTURETYPE_RGBP,
+      projection: pc.TEXTUREPROJECTION_EQUIRECT,
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+      addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+      mipmaps: false,
+    }));
+    for (const step of atlasSteps()) {
+      drawnForGood(host, () => pc.reprojectTexture(source, target, step));
+      yield;
+    }
+    whole = true;
+    return target;
+  } finally {
+    source.destroy();
+    // Given up half way, for another sky.
+    if (!whole) atlas?.destroy();
+  }
+}
+
+/** What goes where in a 512 pixel atlas: the sky's own levels, its reflections from sharp to dull, the light in shade. */
+export function atlasSteps() {
+  const rect = (x: number, y: number, w: number, h: number) => ({ rect: new pc.Vec4(x, y, w, h), seamPixels: 1 });
+  const steps: NonNullable<Parameters<typeof pc.reprojectTexture>[2]>[] = [];
+  for (let i = 0, x = 0; i < 6; i++) {
+    steps.push({ numSamples: 1, ...rect(x, x, 512 >> i, 256 >> i) });
+    x += 256 >> i;
+  }
+  for (let i = 1, y = 256; i < 7; i++) {
+    const height = 256 >> i;
+    steps.push({
+      numSamples: 1024,
+      distribution: "ggx",
+      specularPower: Math.max(1, 2048 >> (i * 2)),
+      ...rect(0, y, 512 >> i, height),
+    });
+    y += height;
+  }
+  steps.push({ numSamples: 2048, distribution: "lambert", ...rect(128, 384, 64, 32) });
+  return steps;
 }
 
 const asked = new WeakSet<pc.GraphicsDevice>();

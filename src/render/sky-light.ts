@@ -29,7 +29,7 @@ import { temporalAa, temporalAaEnabled } from "../engine/render/temporal-aa";
 import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
 import { battlePerformance } from "../engine/battle-performance";
 import { applyPrint } from "../engine/render/print-look";
-import { askForBakeShaders, bakeSkyLight } from "../engine/render/light-bake";
+import { askForBakeShaders, bakeSkyLightSteps } from "../engine/render/light-bake";
 import { applyToneState, installContrast } from "../engine/render/tone-curve";
 import { printInksFor, printSettings } from "../print-inks";
 import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture } from "../cloud-layer";
@@ -534,7 +534,8 @@ export function* rebakeSkyWork(self: Renderer, sun: [number, number, number]): W
   const start = battlePerformance.begin();
   const skybox = self.app.scene.skybox,
     atlas = self.app.scene.envAtlas;
-  yield* self.buildSkySteps(sun, 8);
+  // Four rows are some 0.8 ms of work; eight, with nothing else in the way, were 1.6.
+  yield* self.buildSkySteps(sun, 4);
   if (skybox && skybox !== self.app.scene.skybox) skybox.destroy();
   if (atlas && atlas !== self.app.scene.envAtlas) atlas.destroy();
   battlePerformance.end("skyRebake", start);
@@ -585,12 +586,17 @@ export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number],
   for (const { size, scale } of skyScales(self.look).slice(faces.length))
     faces.push(yield* skyCubemapFacesWork(self.look, sun, size, scale, rows));
   const [skyFaces, lightingFaces] = faces;
+  const lighting = cubemap("generated sky lighting", 64, lightingFaces);
+  let atlas: pc.Texture;
+  try {
+    atlas = yield* bakeSkyLightSteps(self, lighting);
+  } finally {
+    lighting.destroy();
+  }
   self.app.scene.skybox = cubemap("generated sky", 256, skyFaces);
   // A sky baked in the middle of a night wave stays dark.
   if (!self.dusk) self.app.scene.skyboxIntensity = skyIntensity;
-  const lighting = cubemap("generated sky lighting", 64, lightingFaces);
-  self.app.scene.envAtlas = bakeSkyLight(self, lighting);
-  lighting.destroy();
+  self.app.scene.envAtlas = atlas;
 }
 
 // Low grades and vignettes in each material's tone map; Medium and High
