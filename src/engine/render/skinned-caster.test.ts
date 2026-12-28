@@ -51,3 +51,14 @@ it("casts through a plainer mesh on the same bones, only while the body is there
   // The next body of his kind casts through the same shape.
   expect(shape.vertexBuffer).toBeTruthy();
 });
+
+it("casts a thing smaller than a cell as it is, rather than fail on an empty mesh", () => {
+  const device = new pc.NullGraphicsDevice(),
+    mesh = new pc.Mesh(device);
+  mesh.setPositions([0, 0, 0, 0.001, 0, 0, 0, 0.001, 0]);
+  mesh.setIndices([0, 1, 2]);
+  mesh.setVertexStream(pc.SEMANTIC_BLENDINDICES, Array(12).fill(0), 4, undefined, pc.TYPE_UINT8);
+  mesh.setVertexStream(pc.SEMANTIC_BLENDWEIGHT, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4);
+  mesh.update();
+  expect(castingSkin(device, mesh, 0.025).primitive[0].count).toBe(3);
+});
