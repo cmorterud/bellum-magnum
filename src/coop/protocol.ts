@@ -79,12 +79,13 @@ import { readParty, type Party } from "./party-id";
 // 118: the quiet after a flag falls (src/lull.ts): OffensiveState.lull, wounds dressed below 90 while it lasts, and 3 s unhurt after coming back.
 // 119: the Dawn Patrol flies two crews (src/missions/dawn/crews.ts): AirState.crews, MissionState.crewmen, and four seats on that field. 117 and 118 shipped with it.
 // 120: an aeroplane tears two decks out of the airship (src/missions/airship-crash.ts), so her boxes and what men fall through change.
-// 121: no two Dawn Patrols alike: AirState.raid, .parked, .petrol and .ace (src/missions/dawn/airfield.ts, ace.ts), clouds that hide
+// 121: two on one horse (src/missions/pillion.ts): Soldier.behind, who is not walked by his own page.
+// 122: no two Dawn Patrols alike: AirState.raid, .parked, .petrol and .ace (src/missions/dawn/airfield.ts, ace.ts), clouds that hide
 // a plane (src/flight/clouds.ts), and that mission's steps to start again from.
-// 121: two drains under the wire in Lights Out (src/missions/raid-ground.ts): ground and boxes both ends walk on.
-// 121: each player's look (PlayerLook, src/player-look.ts) in the claim, "ready" and the lobby; the vote for the next
+// 122: two drains under the wire in Lights Out (src/missions/raid-ground.ts): ground and boxes both ends walk on.
+// 122: each player's look (PlayerLook, src/player-look.ts) in the claim, "ready" and the lobby; the vote for the next
 // battlefield (src/coop/ballot.ts); and a squad that enters a public battle as one party (src/coop/party.ts).
-export const coopProtocol = 121;
+export const coopProtocol = 122;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

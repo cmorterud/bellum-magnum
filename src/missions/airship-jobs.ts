@@ -125,7 +125,7 @@ const orders = (m: MissionState) => {
 export const firstOrders = "Do these jobs in any order. Then take the wheel";
 
 /** All done: the wheel is next. */
-function ready(g: Game, m: MissionState) {
+export function ready(g: Game, m: MissionState) {
   const wheel = find(m, "wheel");
   if (wheel.open || !m.tally.lurch || !m.tally.leap || m.goals.some((q) => isTask(q.id) && !q.done)) return;
   wheel.open = true;
@@ -146,6 +146,12 @@ function carGoes(g: Game, m: MissionState, q: MissionGoal) {
   hearten(g);
   orders(m);
   ready(g, m);
+}
+
+/** It went in the go before this one. */
+export function carWent(g: Game, m: MissionState, then: number) {
+  m.tally.lurch = then;
+  dropAway(g, (id) => carOf(m).parts.test(id));
 }
 
 /** Once a tick until she burns. True on the tick the two airships meet. */

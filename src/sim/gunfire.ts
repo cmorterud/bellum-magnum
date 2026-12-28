@@ -65,6 +65,9 @@ export function playerCamera(g: Game, p: Soldier, yaw: number, pitch: number): V
   return { x: eye.x + (desired.x - eye.x) * f, y: eye.y + (desired.y - eye.y) * f, z: eye.z + (desired.z - eye.z) * f };
 }
 
+/** Two up on one horse (src/missions/pillion.ts). */
+const sharesHorse = (p: Soldier, q: Soldier) => p.behind === q.id || q.behind === p.id;
+
 // How far back a co-op player's screen is, in ticks, when the room still
 // remembers where everyone was then; otherwise 0.
 function seenRewind(g: Game, p: Soldier) {
@@ -84,7 +87,15 @@ export function sightsRestOn(g: Game, p: Soldier, from: V3, dir: V3, reach: numb
     past = rewind ? g.hitHistory?.seenBy(p.id, g.tick - rewind) : undefined;
   for (const q of g.players) {
     // Nobody hits a man in an aeroplane, only the aeroplane (src/missions/).
-    if (q === p || q.hp <= 0 || q.aloft || q.tank !== undefined || (p.sidecar !== undefined && q.sidecar === p.sidecar)) continue;
+    if (
+      q === p ||
+      q.hp <= 0 ||
+      q.aloft ||
+      q.tank !== undefined ||
+      (p.sidecar !== undefined && q.sidecar === p.sidecar) ||
+      sharesHorse(p, q)
+    )
+      continue;
     const s: HitPose | Soldier | undefined = past ? past[q.id] : q;
     if (!s || (past && !past[q.id]?.alive)) continue;
     for (const centre of hitCentres(s)) first = Math.min(first, raySphere(from, far, centre, hitRadius(s)));
@@ -211,7 +222,7 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
   let muzzleVictim: Soldier | undefined;
   // A passenger fires across the driver beside him, never into him.
   for (const q of g.players)
-    if (q !== p && q.hp > 0 && q.tank === undefined && (p.sidecar === undefined || q.sidecar !== p.sidecar))
+    if (q !== p && q.hp > 0 && q.tank === undefined && (p.sidecar === undefined || q.sidecar !== p.sidecar) && !sharesHorse(p, q))
       for (const centre of hitCentres(q)) {
         const t = raySphere(pivot, from, centre, hitRadius(q));
         if (t < obstruction) {
@@ -294,6 +305,8 @@ export function advanceProjectiles(g: Game) {
     const frame = g.sidecars.list.length ? raySidecars(g, from, to, shot.actor) : { t: 1 };
     // Rounds fired from a patrol car pass its own crew (the gun stands above their heads).
     const crew = g.sidecars.list.length ? g.players[shot.actor]?.sidecar : undefined;
+    // Nor does a man behind the saddle shoot the one before him (src/missions/pillion.ts).
+    const rider = g.players[shot.actor]?.behind ?? -1;
     if (frame.t < nearest) nearest = frame.t;
     // A co-op player's round meets soldiers where that player's screen
     // showed them; the wound lands on the soldier where he is now.
@@ -302,7 +315,15 @@ export function advanceProjectiles(g: Game) {
     if (past) {
       for (const q of g.players) {
         const s = past[q.id];
-        if (q.id === shot.actor || q.hp <= 0 || q.aloft || q.tank !== undefined || !s?.alive || (crew !== undefined && q.sidecar === crew))
+        if (
+          q.id === shot.actor ||
+          q.hp <= 0 ||
+          q.aloft ||
+          q.tank !== undefined ||
+          !s?.alive ||
+          (crew !== undefined && q.sidecar === crew) ||
+          q.id === rider
+        )
           continue;
         for (const centre of hitCentres(s)) {
           const t = raySphere(from, to, centre, hitRadius(s));
@@ -317,7 +338,7 @@ export function advanceProjectiles(g: Game) {
       for (let cx = Math.floor((Math.min(from.x, to.x) - hitReach) / 4); cx <= Math.floor((Math.max(from.x, to.x) + hitReach) / 4); cx++)
         for (let cz = Math.floor((Math.min(from.z, to.z) - hitReach) / 4); cz <= Math.floor((Math.max(from.z, to.z) + hitReach) / 4); cz++)
           for (const q of cells.get(`${cx},${cz}`) ?? [])
-            if (q.id !== shot.actor && q.hp > 0 && (crew === undefined || q.sidecar !== crew))
+            if (q.id !== shot.actor && q.id !== rider && q.hp > 0 && (crew === undefined || q.sidecar !== crew))
               for (const centre of hitCentres(q)) {
                 const t = raySphere(from, to, centre, hitRadius(q));
                 if (t < nearest) {

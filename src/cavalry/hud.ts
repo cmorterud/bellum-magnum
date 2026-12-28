@@ -3,6 +3,8 @@
 import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { chargeSetting, horseInReach } from "../missions/charge";
+import { players } from "../missions/crew";
+import { behindHim, fallenInReach, pillionRules, seatInReach } from "../missions/pillion";
 import { jumpAhead, paceNames, paces } from "./horse";
 import { trenchAt } from "./setting";
 
@@ -40,13 +42,22 @@ export function ridePrompt(g: Game, p: Soldier, k: RideKeys): string {
     h = p.horse,
     s = chargeSetting(g.map);
   if (p.hp <= 0) return "";
+  if (p.behind !== undefined) return `<small>YOU CAN SHOOT FROM HERE　 ${k.interact} · GET OFF</small>`;
   if (p.thrown !== undefined) return warn("YOUR HORSE IS DOWN");
   if (!h) {
     const near = horseInReach(r, p);
     if (near) return `<small><b>${k.interact} · GET ON THE HORSE</b></small>`;
+    if (!p.downed && seatInReach(g, p)) return `<small><b>${k.interact} · GET UP BEHIND YOUR FRIEND</b></small>`;
     return r.loose.some((q) => q.mate === p.id) && m.stage !== "wells" ? "<small>ANOTHER HORSE IS COMING TO YOU</small>" : "";
   }
   if (h.tied) return "<small>WAIT FOR THE WHISTLE</small>";
+  // A friend on the ground comes before everything: slow enough, and by him, one key does it.
+  const down =
+    h.rail || behindHim(g, p)
+      ? undefined
+      : players(g).find((q) => q !== p && q.downed && q.hp > 0 && Math.hypot(q.x - p.x, q.z - p.z) < 16);
+  if (down)
+    return `<small><b>${fallenInReach(g, p) ? `${k.interact} · PULL YOUR FRIEND UP` : h.speed > pillionRules.speed ? `${k.backward} · SLOW DOWN` : "RIDE CLOSE TO YOUR FRIEND"}</b></small>`;
   // Coming in to a fuse he is told to get off, not to jump the well.
   const well = m.stage !== "ride" && m.goals.find((q) => q.open && !q.done && q.reach > 0 && Math.hypot(q.x - p.x, q.z - p.z) < 14);
   if (well)
@@ -81,6 +92,8 @@ export function rideNotice(g: Game, e: Extract<Event, { type: "mission" }>): { t
       lit: { text: `FUSE BURNING · ${e.label?.toUpperCase()}`, good: false },
       broke: { text: "THE COLUMN IS HERE · THEY ARE RUNNING", good: true },
     }[e.news];
+  if (e.phase === "horse" && e.news === "up" && (e.mate === g.localPlayerId || e.actor === g.localPlayerId))
+    return { text: e.mate === g.localPlayerId ? "UP BEHIND YOUR FRIEND" : "YOUR FRIEND IS UP BEHIND YOU", good: true };
   if (e.phase === "horse" && e.news === "thrown" && e.actor === g.localPlayerId) return { text: "YOUR HORSE IS HIT", good: false };
   return undefined;
 }

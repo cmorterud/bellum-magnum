@@ -172,6 +172,7 @@ export const afoot = (p: Soldier) =>
   p.chute === undefined &&
   !p.aloft &&
   !p.horse &&
+  p.behind === undefined &&
   p.thrown === undefined;
 // Metres a second on foot, standing (the map guide quotes these).
 export const strideRules = { walk: 4.5, sprint: 7 };

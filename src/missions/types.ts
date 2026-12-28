@@ -460,6 +460,7 @@ export type MissionEvent =
       crew?: number;
     }
   | { type: "mission"; phase: "ride"; news: "whistle" | "trot" | "canter" | "gallop" | "guns" | "lift" | "over"; at?: V3 }
+  | { type: "mission"; phase: "horse"; news: "up"; actor: number; mate: number; at: V3 }
   | { type: "mission"; phase: "horse"; news: "thrown" | "mount" | "cut" | "trod" | "leap"; actor: number; at: V3 }
   // The last stand at the wells: it begins, a wave comes, a fuse burns again, and they run.
   | { type: "mission"; phase: "stand"; news: "hold" | "wave" | "lit" | "broke"; label?: string }

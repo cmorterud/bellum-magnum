@@ -10,9 +10,10 @@ import { bringOn, enemies, firedSince, hunters, onDifficulty, players, sendAway 
 import { airshipField, blast, breaksAt, burnOn, comeDown, fireRules, fireView, flames, lightHer, runForIt, wayOut } from "./airship-fire";
 import { crash, pastTheHole, tearable } from "./airship-crash";
 import { firstOrders, jobBySelf, jobDone, jobs, jobView, loosenCars, wayToJob, wheelTurning, workJobs } from "./airship-jobs";
-import { hearten, open, recover } from "./flow";
+import { hearten, open, reached, recover } from "./flow";
 import { deal, doors, luck } from "./airship-deal";
 import { beginTasks, taskRules } from "./airship-tasks";
+import { airshipSteps } from "./airship-steps";
 import { dealTroubles } from "./airship-wheel";
 import { atMachines, beginRide, carryRider, halfwayOn, rideOn, rideView } from "./airship-ride";
 import { resting } from "./pacing";
@@ -74,6 +75,7 @@ const views: Record<string, Pick<MissionView, "prompt">> = { ride: rideView, job
 
 export const airship: MissionScript = {
   plan,
+  steps: airshipSteps,
   begin(g, m) {
     const guards = onDifficulty(g, airshipRules.guards) + onDifficulty(g, airshipRules.guardsEach) * (players(g).length - 1),
       next = luck(lot(m, "airship")),
@@ -111,6 +113,7 @@ export const airship: MissionScript = {
       m.orders = firstOrders;
       hearten(g);
       open(g, m, "jobs");
+      reached(g, m, "aboard");
       return;
     }
     recover(g);

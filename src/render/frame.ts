@@ -832,13 +832,15 @@ export function draw(
   } else self.drawProjectiles(g, alpha);
   if (self.eyePlane) drawEyePlane(self, g, view, alpha, dt);
   if (charge) {
-    for (const q of g.players) if (q.hp > 0 && (q.horse || q.thrown !== undefined)) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
+    for (const q of g.players)
+      if (q.hp > 0 && (q.horse || q.behind !== undefined || q.thrown !== undefined)) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
     charge.draw({
       mission: g.mission,
       players: g.players,
       at: (id) => self.people[id].getPosition(),
       own: p,
       local: p.id,
+      eyes: firstPerson && !self.reviewCamera && !self.filmCamera,
       first: riding && firstPerson && !!p.horse && !self.reviewCamera && !self.filmCamera,
       camera: self.camera,
       core: self.battle().core,

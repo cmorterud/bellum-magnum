@@ -126,6 +126,7 @@ const wounds = {
   aloft: orNothing("aloft"),
   horse: orNothing("horse"),
   thrown: orNothing("thrown"),
+  behind: orNothing("behind"),
   burdened: orNothing("burdened"),
   marked: { send: (p, tick) => (p.marked && tick - p.marked.tick < markRules.ticks ? p.marked : undefined), missing: () => null },
 } satisfies SharedFields;
