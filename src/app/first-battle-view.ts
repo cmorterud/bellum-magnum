@@ -1,0 +1,28 @@
+// The line that leads a newcomer through his first battles (src/first-battle.ts).
+import { keyLabel, moveLabel, type ControlSettings } from "../controls";
+import type { FirstStep } from "../first-battle";
+import { aimName, fireName } from "../input-names";
+
+const key = (name: string) => `<kbd>${name}</kbd>`;
+
+export function firstStepHTML(step: FirstStep | undefined, settings: Pick<ControlSettings, "bindings">): string {
+  if (!step) return "";
+  const run = key(keyLabel(settings.bindings.sprint));
+  if (step.do === "move") return `${key(moveLabel(settings))} MOVE ${run} RUN`;
+  if (step.do === "shoot") return `ENEMY! ${key(aimName())} AIM ${key(fireName())} SHOOT`;
+  if (step.do === "wait") return `WHEN THE WHISTLE BLOWS, RUN TO FLAG <b>${step.flag.id}</b>`;
+  return `${step.defend ? "DEFEND" : "TAKE"} FLAG <b>${step.flag.id}</b> · ${step.metres} m ${run} RUN`;
+}
+
+export class FirstBattleView {
+  readonly root = document.createElement("div");
+  private shown = "";
+  constructor(column: HTMLElement) {
+    this.root.className = "first-step";
+    column.prepend(this.root);
+  }
+  show(html: string) {
+    if (html === this.shown) return;
+    this.root.innerHTML = this.shown = html;
+  }
+}

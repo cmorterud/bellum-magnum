@@ -13,6 +13,7 @@ import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
 import { wakeId } from "./round-wakes";
 import type { BattleFxCore } from "./battle-fx";
+import { drawTogether, type Together } from "./engine/render/drawn-together";
 import type { Work } from "./engine/sliced-work";
 import type { MapDefinition } from "./map";
 import { hullGeometry, runningGear, tankPalette, trackGeometry, trackPhases, trackPitch, type TankMeshData } from "./tank-geometry";
@@ -79,6 +80,8 @@ interface TankMesh {
   guns: { pivot: pc.Entity; tube: pc.Entity; length: number; side: number }[];
   // One per entry in machineGunMounts, in the same order.
   mgs: pc.Entity[];
+  // Its guns and their mounts, drawn as one.
+  arms?: Together;
   wrecked: boolean;
   model: TankModel;
   motion: Motion;
@@ -108,6 +111,8 @@ export interface TankViewOptions {
   ground?: (x: number, z: number) => number;
   // Mud: clods and wet ruts instead of dust.
   wet?: () => boolean;
+  // Gives parts of one plain colour each a colour a vertex, so they can share a mesh (src/engine/render/tint-folding.ts).
+  fold?: (parts: pc.MeshInstance[]) => void;
 }
 
 export class TankView {
@@ -340,7 +345,10 @@ export class TankView {
       }
     for (const t of list) {
       let mesh = this.meshes.get(t.id);
-      if (!mesh) this.meshes.set(t.id, (mesh = this.build(t)));
+      if (!mesh) {
+        this.meshes.set(t.id, (mesh = this.build(t)));
+        this.drawArmsTogether(mesh);
+      }
       const p = t.previous,
         lerp = (a: number, b: number) => a + (b - a) * alpha;
       const yaw = p.yaw + angleDelta(p.yaw, t.yaw) * alpha;
@@ -397,13 +405,25 @@ export class TankView {
       });
       if (t.state === "wreck" && !mesh.wrecked) {
         mesh.wrecked = true;
+        mesh.arms?.apart();
         this.charred ??= this.charredMaterial();
         const merged = this.options?.meshMaterial();
         for (const render of mesh.root.findComponents("render") as pc.RenderComponent[])
           for (const mi of render.meshInstances) mi.material = merged && mi.material === merged ? this.charred : this.material("#2b2723");
+        this.drawArmsTogether(mesh);
       }
       if (t.state !== "wreck") this.exhaustAndEarth(t, mesh, dt, yaw);
     }
+  }
+
+  // A tank carries up to six machine guns of three parts each, all plain colours.
+  private drawArmsTogether(mesh: TankMesh) {
+    const { batcher, graphicsDevice } = this.app,
+      plates = new Set<pc.Entity>([...mesh.tracks.map((t) => t.e), mesh.hull.findByName("hull plates") as pc.Entity]);
+    if (!batcher || !graphicsDevice) return;
+    const arms = (mesh.hull.findComponents("render") as pc.RenderComponent[]).filter((r) => !plates.has(r.entity));
+    this.options?.fold?.(arms.flatMap((r) => r.meshInstances));
+    mesh.arms = drawTogether(this.app, mesh.root, arms);
   }
 
   // A tank knocked out long before the match (MapDefinition.derelicts):

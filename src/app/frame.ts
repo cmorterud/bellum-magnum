@@ -134,7 +134,7 @@ import {
 } from "./battle-state";
 import { sound, battlefield, scored, skyPlanes, updateSoundCues, markEar, coopRallyVoices, coopSaluteVoices } from "./sounds";
 import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
-import { tallyReporter, fieldReports } from "./reports";
+import { tallyReporter, fieldReports, playingBeacon } from "./reports";
 import { hitFeel } from "./hit-feel";
 import { playBasicSounds, showBasicReport, showTrainingDebrief, updateTrainingMarker, sergeantCalls } from "./training-page";
 import { glasses, drawGlasses } from "./glasses";
@@ -537,7 +537,9 @@ function runFrame(now: number) {
   setRawFrameMs(now - last);
   pads.poll(now);
   if (renderer) fieldReports.pageReady(now);
-  fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase === "playing");
+  const inBattle = started && !paused && !document.hidden && game.phase === "playing";
+  fieldReports.frame(rawFrameMs, inBattle);
+  playingBeacon.frame(inBattle, now);
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
   renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs, pacer.slowed);
   if (started && !paused && !renderReview && measuringQuality()) {
@@ -774,7 +776,9 @@ function runFrame(now: number) {
     sceneOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
     // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.
-    if (!battleSidebar.hidden && game.localPlayer.hp > 0) minimap.turn(autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
+    // Where he fell, it stays as it was turned.
+    if (!battleSidebar.hidden)
+      minimap.draw(now, game.localPlayer.hp <= 0 ? undefined : autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
     hudBeat?.draw(now);
     spreadRing.draw(now);
     hitMark.draw(drawTick, calm);

@@ -223,8 +223,7 @@ nav {
 }
 .flag-sector.lane-start { margin-left: 14px; }
 /* A flag your side last saw a while ago: it may have changed hands (src/flag-reports.ts). */
-:is(.flag-sector, .minimap-flag).old-report { opacity: 0.45; }
-.minimap-flag.old-report { border-style: dashed; }
+.flag-sector.old-report { opacity: 0.45; }
 .objective.old-report { opacity: 0.4; }
 .flag-sector .bar {
   height: 3px;
@@ -320,6 +319,11 @@ nav {
 }
 /* A context action in the prompt (taking up a weapon), bold gold like the controls strip. */
 #capture b { color: #f3d49a; font-weight: 700; }
+/* The next thing to do, for someone in his first battles (src/app/first-battle-view.ts). */
+.first-step { padding: 9px 16px; background: #152424d9; border-bottom: 2px solid #f3d49a; color: #fff8e6; font-size: 15px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
+.first-step:empty, .dead .first-step { display: none; }
+.first-step b { color: #f3d49a; }
+.first-step kbd { display: inline-block; min-width: 1.5em; margin: 0 3px 0 8px; padding: 1px 6px; border-radius: 3px; background: #eee8d7; color: #142323; font: inherit; font-size: 13px; letter-spacing: 0; text-align: center; }
 .field-notice {
   padding: 7px 15px;
   font-size: 14px;
@@ -565,6 +569,14 @@ button span {
   background: #344947;
   color: #ddd;
 }
+.next-battle { display:grid;grid-template-columns:minmax(200px,320px) 1fr;gap:24px;align-items:center;margin:24px 0;padding:16px;background:#142323;border-left:3px solid #f3d49a; }
+.next-battle img { display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover; }
+.next-battle small { letter-spacing:.16em;font-size:11px;font-weight:700;color:#f3d49a; }
+.next-battle h2 { margin:6px 0;font-size:26px; }
+.next-battle p { margin:0 0 14px;max-width:60ch;font-size:15px;line-height:1.5; }
+.next-battle button { width:auto;margin:0; }
+.other-maps { margin:18px 0; }
+@media(max-width:650px) { .next-battle { grid-template-columns:1fr; } }
 /* The Armory link opens a page, so it is a link styled as a button. */
 a.armory-link,
 a.headquarters-link {
@@ -586,12 +598,7 @@ a.headquarters-link:hover { background: #3f5856; }
 #labels {
   position: absolute;
   inset: 0;
-  mask-image: radial-gradient(
-    ellipse 160px 120px at 50% 50%,
-    #0002 0%,
-    #0005 40%,
-    #000 100%
-  );
+  /* Marks by the crosshair fade one by one (src/app/hud-text.ts), not under a mask. */
   transition: opacity 0.15s;
 }
 #labels.aiming {
@@ -630,6 +637,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .death-card { position:absolute;left:32px;bottom:30px;width:min(380px,calc(100vw - 40px));box-sizing:border-box;background:#142323ed;border-left:3px solid #e39a80;padding:17px 22px;color:#eee8d7;box-shadow:0 5px 24px #0004; }
 .death-card h2 { margin:7px 0;font-size:23px;letter-spacing:.015em; }
 .death-card p { margin:5px 0;font-size:13px; }
+.death-card .next-time { margin:10px 0 0;padding:8px 10px;background:#f3d49a1f;color:#fff3e4;font-size:15px;line-height:1.35; }
 .death-card .deploy-choice { display:flex;flex-wrap:wrap;gap:6px;margin-top:8px; }
 .death-card small.deploy-heading { margin-top:12px;font-size:10px;font-weight:700;color:#f3d49a; }
 .death-card kbd { display:inline-block;min-width:1.5em;margin-right:7px;padding:1px 4px;box-sizing:border-box;border-radius:3px;background:#eee8d7;color:#142323;font-family:inherit;font-size:12px;font-weight:700;line-height:1.3;text-align:center;box-shadow:0 2px 0 #8e9486; }
@@ -664,77 +672,22 @@ a.headquarters-link:hover { background: #3f5856; }
   justify-items: end;
   gap: 7px;
 }
-.battle-sidebar[hidden], #minimap [hidden], .kill-notice:empty, #kill-feed:empty { display: none; }
+.battle-sidebar[hidden], .kill-notice:empty, #kill-feed:empty { display: none; }
 #minimap {
   position: relative;
   width: min(100%, 168px);
   aspect-ratio: 1;
-  /* Square (Cody, 2026-12-12); the turning map is clipped to it. */
+  /* Square (Cody, 2026-12-12). */
   overflow: hidden;
-  /* A mask makes Chrome draw the minimap into its own upright surface, as the
-     old round clip-path did. A plain square clip (overflow, inset clip-path)
-     does not: the rotated map stays loose over the 3D view, Chrome on macOS
-     stops handing the game canvas to the display as its own layer, and every
-     frame waits ~14 ms for the GPU (A/B on an M3, 2026-12-13: 14.6 ms square,
-     2.3 ms round). ?minimap=nomask drops it for profiling. */
-  -webkit-mask-image: linear-gradient(#000, #000);
-  mask-image: linear-gradient(#000, #000);
   background: #182625;
   border: 1px solid #c6bc9188;
   box-shadow: 0 2px 8px #0d141760, inset 0 0 14px #0d1417b0;
 }
-/* Heading-up (src/minimap.ts): the rotor turns against the view around the
-   middle, the plane is the whole battlefield inside it, and labels turn back
-   so they stay upright. The turn is written on each of them (rotate): a
-   custom property on the frame restyled every road and trench line in it, 0.9
-   ms a frame on an M3 (2026-12-22). */
-/* No will-change: a composited, rotated layer over the 3D view (square frame)
-   stops Chrome on macOS handing the game canvas to the display as its own
-   layer, and every frame waited ~13 ms for the GPU. Repainting this 168 px
-   map each frame is far cheaper (A/B on an M3, 2026-12-13: wait 13 -> ~1 ms
-   with the minimap hidden or round). ?minimap=layer puts it back for profiling. */
-.minimap-rotor { position: absolute; inset: 0; }
-.profile-layer-minimap .minimap-rotor { will-change: transform; }
-.minimap-plane { position: absolute; }
-.minimap-plane canvas, .minimap-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
-.minimap-routes { opacity: .55; }
-/* Friendly soldiers (src/ally-marks.ts), 142% of the frame around its middle. */
-.minimap-allies { position: absolute; left: -21%; top: -21%; width: 142%; height: 142%; pointer-events: none; }
-#minimap .minimap-north {
-  position: absolute;
-  translate: -50% -50%;
-  padding: 0 3px;
-  border-radius: 2px;
-  background: #142323e6;
-  color: #f1d58c;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 13px;
-  letter-spacing: 0;
-}
-.minimap-flag {
-  position: absolute;
-  translate: -50% -50%;
-  display: grid;
-  place-items: center;
-  width: 13px;
-  height: 13px;
-  border: 1px solid #1c2929;
-  border-radius: 50%;
-  color: #132222;
-  background: #d0c7a3;
-  font-size: 9px;
-  line-height: 1;
-}
-.minimap-flag[data-state="blue"] { background: #64bdd6; }
-.minimap-flag[data-state="red"] { background: #e38e77; }
-.minimap-flag[data-state="contested"] { background: #efd07b; }
-/* Attack and defend: flags outside the open phase are greyed and padlocked. */
-.minimap-flag:is([data-status="locked"], [data-status="taken"]) { filter: grayscale(0.75) brightness(0.8); opacity: 0.6; scale: 0.85; }
-.minimap-flag[data-level="up"]::after { content: "▲"; }
-.minimap-flag[data-level="down"]::after { content: "▼"; }
-.minimap-flag:is([data-level="up"], [data-level="down"])::after { position: absolute; left: 50%; top: 100%; translate: -50% -2px; font-size: 7px; line-height: 1; color: #ede5c8; text-shadow: 0 0 2px #000; }
-.minimap-flag .padlock { position: absolute; right: -5px; top: -5px; width: 7px; height: 8px; color: #ede5c8; filter: drop-shadow(0 0 1px #000); }
+/* Heading-up (src/minimap.ts): the map, its flags and its letters are one upright
+   canvas. Never turn a page element over the 3D view: as a layer of its own it
+   stops Chrome on macOS handing the game canvas straight to the display, and
+   every frame waited ~13 ms for the GPU (A/B on an M3, 2026-12-13). */
+.minimap-face { position: absolute; inset: 0; width: 100%; height: 100%; }
 .padlock { width: 0.7em; height: 0.85em; margin-left: 3px; vertical-align: -1px; }
 .flag-sector:is(.locked, .taken) { opacity: 0.4; filter: grayscale(0.8); transform: scale(0.88); }
 .objective:is(.locked, .taken) { opacity: 0.3; font-size: 10px; }
@@ -752,9 +705,8 @@ a.headquarters-link:hover { background: #3f5856; }
 .objective.active.contested .pin { background: #efd07b; }
 /* Controls, "Mark flags by shape as well as colour": to some colour-blind eyes an enemy flag's
    red is close to a neutral flag's buff, so the enemy's are square with a bar and contested ones dashed. */
-.team-shapes :is(.minimap-flag[data-state="red"], .objective.active.red .pin) { border-radius: 0; background-image: linear-gradient(#132222, #132222); background-size: 100% 18%; background-position: 0 100%; background-repeat: no-repeat; }
+.team-shapes .objective.active.red .pin { border-radius: 0; background-image: linear-gradient(#132222, #132222); background-size: 100% 18%; background-position: 0 100%; background-repeat: no-repeat; }
 .team-shapes .objective.active.red .pin::after { border-radius: 0; }
-.team-shapes .minimap-flag[data-state="contested"] { outline: 2px dashed #efd07b; outline-offset: 1px; }
 .team-shapes .objective.active.contested .pin { border-style: dashed; border-color: #132222; }
 .team-shapes .sector.red { border-width: 1px 1px 4px; }
 .team-shapes .sector.contested { border-style: dashed; }
@@ -765,46 +717,14 @@ a.headquarters-link:hover { background: #3f5856; }
 /* Endless animations in the HUD start held: src/app/hud-beat.ts steps them with the pictures. */
 #hud.on-the-beat { --endless: paused; }
 @keyframes objective-pulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.9); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .objective.active .pin::after, #minimap .minimap-flag.active::after { animation: none; opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .objective.active .pin::after { animation: none; opacity: 0.5; } }
 /* Off screen: the same marker pinned to the edge, with an arrow toward it. */
 .objective.active.edge { opacity: 0.9; }
 .objective.active.edge .pointer { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--bearing)) translateY(-34px); pointer-events: none; }
 .objective.active.edge .pointer::before { content: ""; position: absolute; left: -8px; top: -10px; border: 8px solid transparent; border-top: 0; border-bottom: 11px solid #ede5c8; filter: drop-shadow(0 1px 2px #000); }
-#minimap .minimap-flag.active { width: 17px; height: 17px; font-size: 11px; font-weight: 800; border: 2px solid #ede5c8; z-index: 2; }
-#minimap .minimap-flag.active::after { content: ""; position: absolute; inset: -3px; border: 2px solid #ede5c8; border-radius: 50%; animation: objective-pulse 1.6s ease-out infinite var(--endless, running); will-change: transform, opacity; }
-#minimap .minimap-flag.active.rim { opacity: 1; }
 .offensive-tag small.blue { color: #8fd0e2; }
 .offensive-tag small.red { color: #eaa18e; }
 .offensive-tag small.low { color: #efd07b; }
-/* Zero hour: the band the barrage is falling on (dashed while the guns lift). */
-.minimap-barrage { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(0deg, rgba(240, 120, 60, 0.55) 0 4px, rgba(240, 160, 80, 0.25) 4px 8px); box-shadow: 0 0 6px rgba(255, 120, 40, 0.5); pointer-events: none; }
-.minimap-barrage.waiting { background: repeating-linear-gradient(0deg, rgba(240, 160, 80, 0.45) 0 3px, transparent 3px 9px); box-shadow: none; }
-/* The ground over the mine, from the warning until it goes up. */
-/* Its charge, while a man of your side can work it (src/moment-view.ts). */
-.minimap-mine.charge { width: 9px !important; height: 9px !important; border-radius: 0; background: #ffb347; transform: translate(-50%, -50%) rotate(45deg); }
-.minimap-mine { position: absolute; border: 2px solid #ffb347; border-radius: 50%; background: rgba(255, 90, 40, 0.38); transform: translate(-50%, -50%); pointer-events: none; }
-/* Fixed in the middle, always pointing up: the map turns, not the arrow. */
-.minimap-player {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 12px;
-  height: 15px;
-  transform: translate(-50%, -55%);
-  filter: drop-shadow(0 1px 1px #091516) drop-shadow(0 0 2px #091516);
-}
-.minimap-player::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #fffbee;
-  clip-path: polygon(50% 0, 96% 100%, 50% 75%, 4% 100%);
-}
-/* Beyond the minimap's reach: waiting on the rim in its real direction. */
-#minimap :is(.minimap-flag, .minimap-drop, .minimap-loose).rim { opacity: .8; }
-#minimap .minimap-flag.rim { box-shadow: 0 0 0 1px #ede5c899; }
-/* On the rim only the flags in play stay, so a far-off row doesn't pile up there. */
-#minimap .minimap-flag.rim:is([data-status="locked"], [data-status="taken"]) { display: none; }
 #kill-feed { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; width: 100%; }
 .kill-feed-entry {
   display: flex;
@@ -1064,7 +984,8 @@ a.headquarters-link:hover { background: #3f5856; }
 /* The stores take the whole foot of the screen while he builds. */
 .hud-compact #hud.building :is(#health, #ammo, #artillery-status, .hud-feedback, .combat-notices) { display: none; }
 .hud-compact #hud.building > footer { justify-content: center; }
-.hud-compact .death-card { left: 16px; bottom: 14px; width: 300px; padding: 10px 16px; }
+.hud-compact .death-card { left: 16px; bottom: 10px; width: 300px; padding: 7px 16px; }
+.hud-compact .death-card h2 { margin: 3px 0; }
 .hud-compact .death-card .casualty-note { display: none; }
 .hud-compact.dead #health { min-width: 290px; }
 .hud-compact.dead .hud-news { left: calc(50% + 70px); width: calc(var(--hud-width) - 540px); }
@@ -1507,16 +1428,6 @@ a.headquarters-link:hover { background: #3f5856; }
   pointer-events: none;
   box-shadow: inset 0 0 0 3px #e9c46a8c, inset 0 0 9vmin 1vmin #e9c46a2e;
 }
-.minimap-flag[data-state="empty"] { background: #142323cc; color: #d0c7a3; border-color: #d0c7a3aa; }
-.minimap-drop, .minimap-loose {
-  position: absolute;
-  translate: -50% -50%;
-  font-size: 11px;
-  line-height: 1;
-  text-shadow: 0 0 2px #091516, 0 1px 1px #091516;
-}
-.minimap-loose { font-size: 13px; }
-.minimap-loose[data-state="dropped"] { animation: blink 0.7s infinite alternate var(--endless, running); }
 .kill-feed-entry.ctf-feed .feed-action { color: inherit; }
 /* The bayonet-charge prompt (src/charge.ts) stands out from flag and ledge prompts. */
 #capture .charge-prompt { color: #f4ce86; font-size: 12px; font-weight: 700; }
@@ -1828,8 +1739,6 @@ b.behind, span.behind { color: #e0907e; }
 
 /* Profiling switches (src/app/page-shell.ts): what the page's layers over the 3D view cost. */
 .profile-no-minimap #minimap { display: none !important; }
-.profile-round-minimap #minimap { border-radius: 50%; clip-path: circle(50%); }
-.profile-nomask-minimap #minimap { -webkit-mask-image: none; mask-image: none; }
 .profile-no-hud :is(#hud, .battle-sidebar, .kill-notice, #intro) { display: none !important; }
 /* The squad's muster (src/coop/muster.ts): seats on the left, the match on
    the right, the code, invite and listing above, one status line below. */
@@ -2134,7 +2043,7 @@ b.behind, span.behind { color: #e0907e; }
 .air-mark.away { transform: translate(-50%, -50%); padding: 2px 8px; background: #101a1ab3; }
 .mission-clock.urgent { background: #e38e77; }
 .mission-leaks { color: #eaa18e; }
-.on-mission #blue, .on-mission #red, .on-mission #minimap .minimap-flag { display: none; }
+.on-mission #blue, .on-mission #red { display: none; }
 /* On horseback there is no rifle to aim, and out on the plain nothing on the map. */
 .riding #reticle, .riding #spread-ring, .off-map #minimap { display: none; }
 .map-early #minimap { visibility: visible; opacity: .01; }

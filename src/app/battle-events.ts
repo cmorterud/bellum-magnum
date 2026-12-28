@@ -25,7 +25,16 @@ import { playThrust, playBladeHit } from "../melee-audio";
 import { blunt } from "../melee";
 import { calloutText } from "../squads";
 import { battleEnding } from "../battle-endings";
-import { combatFeedback, reinforcementNotices, offensiveNotices, valourView, tankHits, gasScreen, ctfAnnouncer } from "./page-shell";
+import {
+  firstBattle,
+  combatFeedback,
+  reinforcementNotices,
+  offensiveNotices,
+  valourView,
+  tankHits,
+  gasScreen,
+  ctfAnnouncer,
+} from "./page-shell";
 import { coopMode } from "./params";
 import { training, map } from "./page-map";
 import {
@@ -62,6 +71,7 @@ import { showResults } from "./results";
 
 export function handle(e: Event) {
   combatFeedback.event(game, e);
+  firstBattle.event(game, e);
   padPlay?.event(e);
   if (!coopMode && !training) roundLedger.event(game, e);
   // Team work for the service record: a downed comrade bandaged back into

@@ -3,173 +3,21 @@
 // does to show it, and how the simulation knows the recruit has done it.
 // src/basic-training.ts runs it; src/basic-training-view.ts draws it.
 import { artilleryRules, launchShell } from "./artillery";
-import type { BasicTraining, Leg } from "./basic-training";
-import { basicRules, casualtyId, sectionIds, sergeantId, shootingGrade } from "./basic-rules";
-import type { Command } from "./command";
-import type { ControlAction } from "./controls";
+import { type BasicBeat, clamp01, jog, key, me, standUp, turnTo, up, walkKeys } from "./basic-beat";
+import { rangeBeats, returnLewis } from "./basic-range";
+import { tankBeats } from "./basic-tank";
+import type { BasicTraining } from "./basic-training";
+import { casualtyId, sectionIds, sergeantId } from "./basic-rules";
 import { flagOccupant } from "./domination";
 import { artilleryExplosionProfile, type ExplosionProfile } from "./destruction";
-import { bandageProgress, putDown } from "./downed";
-import type { Vec, V3 } from "./engine/vec";
+import { bandageProgress, downedRules, putDown } from "./downed";
+import type { Vec } from "./engine/vec";
 import { gasStrikeSpan, masked } from "./gas";
 import { dist, groundHeight } from "./map";
-import type { Event } from "./sim-types";
 import type { Game } from "./simulation";
 import { basicMarks } from "./training-map";
-import { weaponProfile } from "./weapons";
 
-/** A keycap on the prompt: a bound action, or the mouse itself. */
-export interface BasicKey {
-  key: ControlAction | "look" | "aim" | "fire";
-  /** Held rather than tapped. */
-  hold?: boolean;
-}
-/** Parts of the battle HUD that stay hidden until the course reaches them. */
-export type BasicHudPart = "ammo" | "health" | "map" | "flags";
-type Says<T> = T | ((b: BasicTraining, g: Game) => T);
-
-export interface BasicBeat {
-  id: string;
-  act: number;
-  line: Says<string>;
-  label: Says<string>;
-  keys: Says<readonly BasicKey[]>;
-  hint: string;
-  hud?: readonly BasicHudPart[];
-  glasses?: boolean;
-  /** Ticks the finished step stands before the next opens. */
-  rest?: number;
-  /** Also runs again if the recruit falls and comes back during this step. */
-  enter?(b: BasicTraining, g: Game): void;
-  /** True once the recruit has done it. */
-  tick(b: BasicTraining, g: Game, input: Command, events: readonly Event[]): boolean;
-  progress?(b: BasicTraining, g: Game): number | undefined;
-  count?(b: BasicTraining, g: Game): string | undefined;
-  marker?(b: BasicTraining, g: Game): { at: Vec & { y?: number }; label: string; radius?: number; height?: number } | undefined;
-  /** Leaves the field as if the step had been done. */
-  skip?(b: BasicTraining, g: Game): void;
-}
-
-const key = (k: BasicKey["key"], hold = false): BasicKey => ({ key: k, hold });
-const walkKeys = [key("forward"), key("left"), key("backward"), key("right")];
-const me = (g: Game) => g.players[0];
-const bearing = (from: Vec, to: Vec) => Math.atan2(to.x - from.x, from.z - to.z);
-const turnTo = (from: Vec & { yaw: number }, to: Vec) => {
-  const d = bearing(from, to) - from.yaw;
-  return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
-};
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const metres = (v: number) => `${Math.max(1, Math.round(v))} m`;
-const up = (g: Game) => me(g).crouched || me(g).prone;
-const standUp = (g: Game) => [key(me(g).prone ? "prone" : "crouch")];
-
-/** A walk between two parts of the camp, the sergeant running ahead. */
-function jog(
-  act: number,
-  id: string,
-  to: Vec,
-  yaw: number,
-  legs: Leg[],
-  words: { line: string; place: string },
-  more: Partial<BasicBeat> = {},
-): BasicBeat {
-  const reach = 3;
-  return {
-    id,
-    act,
-    line: words.line,
-    label: (_, g) => (up(g) ? "Get up" : "Run with him"),
-    keys: (_, g) => (up(g) ? standUp(g) : [key("sprint", true), key("forward", true)]),
-    hint: "Follow the gold marker. Hold {sprint} and {forward} to run.",
-    marker: () => ({ at: to, label: words.place, radius: 1.6 }),
-    progress: (b, g) => clamp01(1 - (dist(me(g), to) - reach) / Math.max(1, b.count)),
-    ...more,
-    enter(b, g) {
-      // How far he had to go when they set off.
-      b.count = dist(me(g), to) - reach;
-      b.march(
-        g,
-        sergeantId,
-        legs.map((leg) => ({ run: true, ...leg })),
-      );
-      more.enter?.(b, g);
-    },
-    tick(b, g) {
-      if (b.arrived()) b.beckon(g);
-      if (dist(me(g), to) > reach) return false;
-      b.setCheckpoint(to, yaw);
-      return true;
-    },
-    skip(b, g) {
-      b.put(g, me(g), to, yaw);
-      b.setCheckpoint(to, yaw);
-    },
-  };
-}
-
-// --- The rifle range ---------------------------------------------------------
-const figures: Vec[] = [
-  { x: 0, z: 57 },
-  { x: -3.4, z: 47 },
-  { x: 3, z: 38 },
-];
-const madFigures: Vec[] = [
-  { x: 4.5, z: 57 },
-  { x: -3, z: 50 },
-  { x: 8.5, z: 47 },
-  { x: 1, z: 42 },
-  { x: -4.5, z: 58 },
-  { x: 5, z: 38 },
-  { x: 8, z: 55 },
-  { x: -2, z: 37 },
-];
-const madLeadIn = 3 * 30;
-
-// What a miss looked like from behind the shooter: judged as the round leaves,
-// against the figure nearest the line of the barrel.
-const verdicts = new WeakMap<BasicTraining, Map<number, string>>();
-function judgeShots(b: BasicTraining, g: Game, input: Command, events: readonly Event[], hit: (figure: number) => void) {
-  const shots = verdicts.get(b) ?? new Map<number, string>();
-  verdicts.set(b, shots);
-  const p = me(g);
-  for (const e of events) {
-    if (e.type === "fire" && e.actor === 0) shots.set(e.projectile, shotVerdict(g, e, !!input.aim, Math.hypot(p.vx, p.vz)));
-    if (e.type !== "impact" || e.actor !== 0) continue;
-    const said = shots.get(e.projectile);
-    shots.delete(e.projectile);
-    const target = e.hit && e.target !== null ? g.players[e.target] : undefined;
-    if (target?.figureTarget?.up) {
-      b.report.hits++;
-      const n = target.id - g.teamSize;
-      b.drop(g, n);
-      hit(n);
-    } else if (said) b.coach(g, said);
-  }
-}
-export function shotVerdict(g: Game, e: { from: V3; to: V3 }, aimed: boolean, speed: number) {
-  if (!aimed) return "Not from the hip. Hold {aim}, then fire.";
-  const dir = { x: e.to.x - e.from.x, y: e.to.y - e.from.y, z: e.to.z - e.from.z },
-    l = Math.hypot(dir.x, dir.y, dir.z) || 1;
-  let best: { off: number; right: number; above: number; far: number } | undefined;
-  for (const q of g.players) {
-    if (!q.figureTarget?.up) continue;
-    const to = { x: q.x - e.from.x, y: q.y + 1.15 - e.from.y, z: q.z - e.from.z },
-      far = Math.hypot(to.x, to.z);
-    const flat = Math.hypot(dir.x, dir.z) || 1,
-      along = (to.x * dir.x + to.z * dir.z) / flat;
-    if (along <= 0) continue;
-    // Where the round passed the figure: metres to its right, metres above its chest.
-    const right = -(to.x * -dir.z + to.z * dir.x) / flat,
-      above = e.from.y + (dir.y / flat) * along - (q.y + 1.15),
-      off = Math.hypot(right, above) / far;
-    if (!best || off < best.off) best = { off, right, above, far };
-  }
-  if (!best || best.off > 0.35 || l < 0.1) return "Nowhere near. Put the front sight on the figure first.";
-  if (speed > 1) return "Stand still when you fire.";
-  if (Math.abs(best.right) > Math.max(0.3, Math.abs(best.above) * 0.7))
-    return best.right > 0 ? "Wide right. Come left." : "Wide left. Come right.";
-  return best.above > 0 ? "Over his head. Aim at the chest." : "Low. Raise your sights to the chest.";
-}
 
 // --- The grenade bay ---------------------------------------------------------
 const bombTargets: Vec[] = [
@@ -191,6 +39,10 @@ export function bombVerdict(from: Vec, target: Vec, burst: Vec) {
     return along < 0 ? `${metres(-along)} short. Aim higher above them.` : `${metres(along)} long. Bring it down.`;
   return `${metres(Math.abs(across))} too far ${across > 0 ? "right" : "left"}. Square up to them.`;
 }
+
+const smokeMark = { x: 48, z: 77 };
+/** Smoke nearer than this hides the thrower and nobody else. */
+const smokeReach = 10;
 
 // --- The guns ----------------------------------------------------------------
 const house = { x: 0, z: -8 };
@@ -257,7 +109,7 @@ const inTrench = (g: Game) => {
 };
 const redsLeft = (g: Game) => g.players.filter((q) => q.team === "red" && q.hp > 0 && !q.figureTarget && !q.strawDummy).length;
 
-const { muster, beam, wall, wire, range, grenades, chargeLine, sacks, observer, casualty, trench } = basicMarks;
+const { muster, beam, wall, wire, range, grenades, chargeLine, sacks, observer, casualty, tank, trench } = basicMarks;
 
 export const basicBeats: readonly BasicBeat[] = [
   // Act 1: the obstacle course.
@@ -280,7 +132,7 @@ export const basicBeats: readonly BasicBeat[] = [
   {
     id: "walk",
     act: 0,
-    line: "Good. Now get over here.",
+    line: "The front wants you tonight. I've got you till then. Come here.",
     label: "Walk to him",
     keys: walkKeys,
     hint: "Face him with the mouse and hold {forward}.",
@@ -373,163 +225,7 @@ export const basicBeats: readonly BasicBeat[] = [
     skip: (b, g) => b.put(g, me(g), { x: wire.x, z: wire.z + wire.d / 2 + 1.4 }, 0.6),
   },
 
-  // Act 2: the rifle range.
-  jog(
-    1,
-    "toRange",
-    range,
-    0,
-    [
-      { x: -37.6, z: 66 },
-      { x: -35, z: 74 },
-      { x: -20, z: 77.8 },
-      { x: 3.6, z: 77.8 },
-      { x: 2.4, z: 73.4 },
-    ],
-    { line: "You'll do. Up! Rifle range, at the double.", place: "Rifle range" },
-  ),
-  {
-    id: "aim",
-    act: 1,
-    hud: ["ammo"],
-    line: "That's your enemy: half-inch plywood. Take aim.",
-    label: "Aim at the figure",
-    keys: [key("aim", true)],
-    hint: "Hold {aim} and put the front sight on the figure's chest.",
-    marker: (_, g) => ({ at: { ...figures[0], y: g.players[g.teamSize].y }, label: "15 m", height: 2.2 }),
-    enter(b, g) {
-      b.march(g, sergeantId, [{ x: 2.4, z: 73.4 }]);
-      if (!b.figureUp(g, 0)) b.raise(g, 0, figures[0]);
-    },
-    tick(b, g, input) {
-      const p = me(g);
-      const steady = !!input.aim && turnTo(p, figures[0]) < 0.045;
-      b.count = steady ? b.count + 1 : 0;
-      return b.count > 10;
-    },
-    skip: () => {},
-  },
-  {
-    id: "shoot",
-    act: 1,
-    line: (b) =>
-      ["Breathe out. Squeeze, don't snatch.", "Next one's further. Same again.", "Thirty-five yards. Take your time."][
-        Math.min(2, b.count)
-      ],
-    label: "Drop three figures",
-    keys: [key("aim", true), key("fire")],
-    hint: "Hold {aim} until the sights settle, then click. Work the bolt between shots; he does it for you.",
-    marker(b, g) {
-      const n = figures.findIndex((_, i) => b.figureUp(g, i));
-      return n < 0 ? undefined : { at: { ...figures[n], y: g.players[g.teamSize + n].y }, label: `${[15, 25, 35][n]} m`, height: 2.2 };
-    },
-    enter(b, g) {
-      if (!b.figuresUp(g)) b.raise(g, b.count, figures[b.count]);
-    },
-    tick(b, g, input, events) {
-      judgeShots(b, g, input, events, () => {
-        b.count++;
-        b.flag = g.tick + 24;
-        b.coach(g, ["Hit!", "Down he goes.", "That's shooting."][b.count - 1] ?? "Hit!", true);
-      });
-      if (b.count >= 3) return true;
-      if (b.flag && g.tick >= b.flag && !b.figuresUp(g)) b.raise(g, b.count, figures[b.count]);
-      return false;
-    },
-    progress: (b) => b.count / 3,
-    skip: (b, g) => figures.forEach((_, i) => b.drop(g, i)),
-  },
-  {
-    id: "reload",
-    act: 1,
-    line: "Never walk about with a half-empty rifle.",
-    label: "Reload",
-    keys: [key("reload")],
-    hint: "Press {reload}. Two five-round clips go in; you can't fire until they have.",
-    enter: (_, g) => {
-      const p = me(g);
-      p.ammo = Math.min(p.ammo, 3);
-      if (p.inventory) p.inventory.primary.ammo = p.ammo;
-    },
-    tick(_, g) {
-      const p = me(g);
-      return !p.reloadAt && p.ammo >= weaponProfile(p).magazine;
-    },
-    progress(_, g) {
-      const p = me(g);
-      return p.reloadAt ? clamp01(1 - (p.reloadAt - g.tick) / weaponProfile(p).reloadTicks) : 0;
-    },
-    skip(_, g) {
-      me(g).ammo = weaponProfile(me(g)).magazine;
-    },
-  },
-  {
-    id: "madMinute",
-    act: 1,
-    rest: 75,
-    line: (b) =>
-      b.flag === 1
-        ? "Rapid fire!"
-        : b.flag === 2
-          ? `Cease fire! ${b.count} down.`
-          : "The mad minute. Every figure you see, fast as you can.",
-    label: (b) => (b.flag === 2 ? shootingGrade(b.count).name : "Hit all you can"),
-    keys: [key("aim", true), key("fire"), key("reload")],
-    hint: "Keep the sights up between shots and swing to the next figure.",
-    enter(b, g) {
-      const p = me(g);
-      p.ammo = weaponProfile(p).magazine;
-      b.count = b.flag = 0;
-      madFigures.forEach((_, i) => b.drop(g, i, false));
-    },
-    tick(b, g, input, events) {
-      const t = b.age(g) - madLeadIn;
-      if (t < 0) {
-        if (t % 30 === 0) b.sounds.push("tock");
-        judgeShots(b, g, input, events, () => {});
-        return false;
-      }
-      if (t === 0) b.sounds.push("whistle");
-      if (t >= basicRules.madMinuteTicks) {
-        if (b.flag !== 2) {
-          b.flag = 2;
-          b.sounds.push("whistle");
-          b.report.madHits = b.count;
-          madFigures.forEach((_, i) => b.drop(g, i, false));
-          const grade = shootingGrade(b.count);
-          b.coach(
-            g,
-            grade.id === "marksman"
-              ? "Marksman. They'll think it's a machine gun."
-              : grade.id === "third"
-                ? "Third class. It'll come."
-                : `${grade.name}. Good enough for the line.`,
-            grade.id !== "third",
-          );
-        }
-        return true;
-      }
-      b.flag = 1;
-      judgeShots(b, g, input, events, () => {
-        b.count++;
-      });
-      // Two figures stand at a time, never the same place twice running.
-      if (b.figuresUp(g) < 2 && t % 9 === 0) {
-        const n = (b.marked.length * 3) % madFigures.length;
-        b.marked.push(n);
-        if (!b.figureUp(g, n)) b.raise(g, n, madFigures[n]);
-      }
-      return false;
-    },
-    progress: (b, g) => clamp01((b.age(g) - madLeadIn) / basicRules.madMinuteTicks),
-    count(b, g) {
-      const t = b.age(g) - madLeadIn;
-      if (b.flag === 2) return `${b.count} hits`;
-      return t < 0
-        ? `Ready · ${Math.ceil(-t / 30)}`
-        : `${Math.ceil((basicRules.madMinuteTicks - t) / 30)} s · ${b.count} hit${b.count === 1 ? "" : "s"}`;
-    },
-  },
+  ...rangeBeats,
 
   // Act 3: the grenade bay.
   jog(
@@ -545,7 +241,8 @@ export const basicBeats: readonly BasicBeat[] = [
       { x: 42, z: 57.6 },
       { x: 50.2, z: 63 },
     ],
-    { line: "Bombs next. Keep up, keep up!", place: "Grenade bay" },
+    { line: "Leave it for the gunners. Bombs next. Keep up!", place: "Grenade bay" },
+    { enter: (_, g) => returnLewis(g) },
   ),
   {
     id: "grenade",
@@ -580,6 +277,34 @@ export const basicBeats: readonly BasicBeat[] = [
     },
     skip: (b, g) => bombTargets.forEach((_, i) => b.drop(g, i)),
   },
+  {
+    id: "smoke",
+    act: 2,
+    rest: 60,
+    line: (_, g) => (g.grenades.some((q) => q.actor === 0) ? "Give it a moment…" : "Now smoke. They can't aim at what they can't see."),
+    label: "Throw smoke in front of you",
+    keys: [key("smoke")],
+    hint: "Face the marker and press {smoke}. It hides you for twenty seconds, but bullets still come through.",
+    marker: () => ({ at: { ...smokeMark, y: 0 }, label: "Smoke here", radius: 2.5 }),
+    enter: (_, g) => {
+      me(g).grenades = 0;
+      me(g).smokes = 1;
+    },
+    tick(b, g, _, events) {
+      const p = me(g);
+      for (const e of events) {
+        if (e.type !== "smokeBloom" || e.actor !== 0) continue;
+        if (dist(e.at, p) >= smokeReach) {
+          b.coach(g, "That's a wall they can't see through. Cross behind it.", true);
+          return true;
+        }
+        b.coach(g, "Too close. That only blinds you. Throw it further.");
+      }
+      if (!p.smokes && !p.throwAction && !g.grenades.some((q) => q.actor === 0)) p.smokes = 1;
+      return false;
+    },
+    skip: () => {},
+  },
 
   // Act 4: the bayonet lane.
   jog(
@@ -598,7 +323,7 @@ export const basicBeats: readonly BasicBeat[] = [
     { line: "Your section's waiting at the bayonet lane.", place: "Bayonet lane" },
     {
       enter(b, g) {
-        me(g).grenades = 0;
+        me(g).grenades = me(g).smokes = 0;
         b.clearReds(g);
         sacks.forEach((at, i) => b.hangSack(g, i, at));
         sectionIds.forEach((id, i) =>
@@ -751,12 +476,39 @@ export const basicBeats: readonly BasicBeat[] = [
       b.station(g, casualtyId, q);
     },
   },
+  {
+    id: "dress",
+    act: 5,
+    line: "You've caught a splinter yourself. It won't mend on its own.",
+    label: "Hold to dress your wound",
+    keys: [key("interact", true)],
+    hint: "Hold {interact} until the bandage is on. You can do it once a life; after that, find an aid post.",
+    enter(_, g) {
+      const p = me(g);
+      p.hp = Math.min(p.hp, 50);
+      p.dressed = false;
+    },
+    tick(b, g, _, events) {
+      if (!events.some((e) => e.type === "dressed" && e.actor === 0)) return false;
+      // He goes into the assault with his own dressing unused.
+      me(g).dressed = false;
+      b.coach(g, "Patched. Do that before you're desperate.", true);
+      return true;
+    },
+    progress: (_, g) => (me(g).dressing ?? 0) / downedRules.dressTicks,
+    skip: (_, g) => {
+      me(g).hp = downedRules.dressHp;
+    },
+  },
+
+  ...tankBeats,
   jog(
-    5,
+    6,
     "toTrench",
     { x: trench.x - 1, z: trench.z },
     0,
     [
+      { x: tank.spawn.x - 6, z: tank.spawn.z + 5 },
       { x: 28, z: -20 },
       { x: 26.5, z: -31.6 },
       { x: 33, z: trench.z },
@@ -775,14 +527,14 @@ export const basicBeats: readonly BasicBeat[] = [
     },
   ),
 
-  // Act 7: over the top.
+  // Act 8: over the top.
   {
     id: "gas",
-    act: 6,
+    act: 7,
     line: "GAS! GAS! GAS!",
     label: "Put your mask on",
     keys: [key("mask")],
-    hint: "Press {mask}. It takes a second to seal; hold your breath.",
+    hint: "Press {mask}. It takes a second to seal. It slows the gas; it doesn't stop it, so don't linger.",
     enter(b, g) {
       b.setCheckpoint({ x: trench.x - 1, z: trench.z }, 0);
       b.sounds.push("alarm");
@@ -816,7 +568,7 @@ export const basicBeats: readonly BasicBeat[] = [
   },
   {
     id: "zero",
-    act: 6,
+    act: 7,
     rest: 6,
     line(b, g) {
       const left = zeroTicks - b.age(g);
@@ -859,7 +611,7 @@ export const basicBeats: readonly BasicBeat[] = [
   },
   {
     id: "over",
-    act: 6,
+    act: 7,
     hud: ["flags"],
     rest: 1,
     line: "Over the top! Come on!",
@@ -893,7 +645,7 @@ export const basicBeats: readonly BasicBeat[] = [
   },
   {
     id: "assault",
-    act: 6,
+    act: 7,
     rest: 60,
     line(b, g) {
       const flag = g.sectors[0];

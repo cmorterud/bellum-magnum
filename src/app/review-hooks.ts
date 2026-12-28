@@ -53,6 +53,7 @@ import { tankRules, toWorld } from "../tanks";
 import { flagStatus } from "../offensive";
 import { callScene } from "../phase-scenes";
 import { coopPilot } from "./coop-pilot";
+import type { Minimap } from "../minimap";
 
 /** Just off a wall's broad face: a charge set inside a wall is shielded by it and does nothing. */
 export const againstWall = (b: Box) => {
@@ -69,7 +70,9 @@ export interface ReviewHost extends RangePage {
   readonly paused: boolean;
   preferredFirstPerson: boolean;
   readonly combatFeedback: CombatFeedback;
+  readonly firstBattle: { begin: (on: boolean) => void };
   readonly renderer: Renderer;
+  readonly minimap: Minimap;
   readonly training: TrainingSession | undefined;
   reviewManual: boolean;
   readonly keys: Set<string>;
@@ -97,6 +100,7 @@ export function installReviewHooks(host: ReviewHost) {
   if (host.renderReview)
     Object.assign(window, {
       sectorRenderReview: {
+        minimap: () => host.minimap.shown(performance.now()),
         playArea: () => host.map.playArea ?? { width: host.map.width, depth: host.map.depth },
         state: () => ({
           frames: host.reviewFrames,
@@ -144,6 +148,7 @@ export function installReviewHooks(host: ReviewHost) {
         manual: () => {
           host.reviewManual = true;
         },
+        newcomer: (on = true) => host.firstBattle.begin(on),
         // The match itself, and events told to the page as if they had just
         // happened in it, to bring up any part of the HUD (tools/hud-overlap.mjs).
         game: () => host.game,

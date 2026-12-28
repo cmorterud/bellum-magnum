@@ -12,6 +12,8 @@ import {
   boundaryNotice,
   chargeVignette,
   combatFeedback,
+  firstBattle,
+  firstBattleView,
   ctfAnnouncer,
   emptyFlameNotice,
   flagNotice,
@@ -22,7 +24,6 @@ import {
   killFeed,
   killNotice,
   minimap,
-  minimapGas,
   offensiveNotices,
   periscopeNotice,
   reinforcementNotice,
@@ -110,6 +111,12 @@ export const hudHost: HudHost = {
   },
   get audio() {
     return audio;
+  },
+  get firstBattle() {
+    return firstBattle;
+  },
+  get firstBattleView() {
+    return firstBattleView;
   },
   get battleSidebar() {
     return battleSidebar;
@@ -216,9 +223,6 @@ export const hudHost: HudHost = {
   },
   get minimap() {
     return minimap;
-  },
-  get minimapGas() {
-    return minimapGas;
   },
   get nextChargeBreath() {
     return nextChargeBreath;

@@ -37,6 +37,9 @@ export async function loadCoopBattle(id: CoopMapId, mode: CoopMode): Promise<{ m
 }
 async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinition; mode: CoopMode }> {
   const base = await loadCoopMap(id);
+  // Built before a mode is laid out on it. A copy of an unbuilt map keeps its fields in another
+  // order, and the room then refused every page as a different version (coopMapRevision).
+  void base.width;
   // A field with nothing but a mission on it plays that, whatever was asked for.
   if (mapTraits(base).missionOnly) mode = "mission";
   if (mapTraits(base).ctfOnly) mode = "ctf";

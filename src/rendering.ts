@@ -8,6 +8,8 @@ import { installBatchIds, skipFirstBatch } from "./engine/render/batch-ids";
 import { installBufferPages } from "./engine/render/buffer-pages";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
+import { shareLayerListeners } from "./engine/render/layer-listeners";
+import { PieceWork } from "./render/piece-work";
 import type { KeptPieces } from "./engine/render/kept-pieces";
 import { noteBreaches, relightRooms } from "./render/relight";
 import type { GroundWorker } from "./ground-worker/client";
@@ -93,10 +95,7 @@ import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-
 import { installLazyBatchBounds } from "./engine/render/batch-bounds";
 import { timeBatchRebuilds } from "./engine/render/batch-timing";
 import { installDrawRuns } from "./engine/render/draw-runs";
-import { installMovingCasters } from "./engine/render/moving-casters";
-import { installShownParts } from "./engine/render/shown-parts";
-import { installSceneWalk } from "./engine/render/scene-walk";
-import { installChangedSkinPalette } from "./engine/render/skin-palette";
+import { installLeanPasses } from "./render/lean-passes";
 import { installShadowProxies, shadowProxyRules } from "./engine/render/shadow-proxies";
 import { StillCasters, stillCasterRules } from "./engine/render/still-casters";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
@@ -625,6 +624,7 @@ export class Renderer {
   // Reshapes the ground off the page's thread once it is started (main.ts).
   groundWorker?: GroundWorker;
   visualWork = new VisualWorkQueue();
+  pieceWork = new PieceWork();
   // Terrain patches reshaped by explosions, rebuilt a few per frame.
   terrainWork = new Set<string>();
   // Each 8 m patch keeps its entity for the collider; the ground is drawn
@@ -724,6 +724,7 @@ export class Renderer {
       { length: takenBatchGroups },
       (_, i) => this.app.batcher!.addGroup(`taken weapons ${i + 1}`, true, 200).id,
     );
+    shareLayerListeners(this.app);
     installBatchIds(this.app.batcher!);
     installLazyBatchBounds(this.app.batcher!);
     // Static batches share large buffers, and those of one material are drawn
@@ -733,21 +734,7 @@ export class Renderer {
       this.bufferPages = installBufferPages(this.app.graphicsDevice, this.app.batcher!);
       installDrawRuns(this.app);
     }
-    // Finding what moved leaves out the map's still pieces
-    // (src/engine/render/scene-walk.ts); ?scenewalk=0 asks each of them.
-    if (onUnlessOff("scenewalk")) installSceneWalk();
-    // Soldier batch palettes copy and upload only parts that moved
-    // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
-    if (onUnlessOff("skinpalette")) installChangedSkinPalette();
-    // Those batches leave out the triangles of hidden soldiers
-    // (src/engine/render/shown-parts.ts); ?shownparts=0 draws them all.
-    if (onUnlessOff("shownparts")) {
-      const soldiers = [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches],
-        lists = installShownParts(this.app, soldiers);
-      // Their shadows are drawn together, each cascade's own soldiers only
-      // (src/engine/render/moving-casters.ts); ?movingcasters=0 for one draw a batch.
-      if (onUnlessOff("movingcasters")) installMovingCasters(this.app, soldiers, lists);
-    }
+    installLeanPasses(this.app, [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches]);
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // No shadow reads on faces turned from the sun, no sharp sky on dull ones (src/engine/render/skip-unseen-light.ts).
@@ -901,6 +888,7 @@ export class Renderer {
         fx: () => this.battle().core,
         ground: (x, z) => groundHeight(x, z, this.map),
         wet: () => groundMaterial(this.map) === "mud",
+        fold: (parts) => this.tintFolding?.fold(parts, true),
       },
     ));
   }

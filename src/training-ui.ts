@@ -602,7 +602,7 @@ export function bindTrainingMenu(
 type CampMode = "basic" | "course" | "free";
 const campMode = (session: TrainingSession): CampMode => (session.basic ? "basic" : session.free ? "free" : "course");
 const campModes: [CampMode, string, string][] = [
-  ["basic", "Basic training", "About seven minutes. A sergeant shows you every move, then takes you over the top."],
+  ["basic", "Basic training", "About eight minutes. A sergeant shows you every move, then takes you over the top."],
   ["course", "Timed course", "Ten stations against the clock, for a medal and a place on the board."],
   ["free", "Free practice", "The whole camp, every weapon, no orders."],
 ];

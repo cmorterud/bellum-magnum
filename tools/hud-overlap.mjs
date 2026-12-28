@@ -58,6 +58,7 @@ const parts = [
   ".periscope-notice",
   ".identity-notice",
   ".valour-pop",
+  ".first-step",
   ".strafe-tip",
   ".hold-build",
   "#training-lesson",
@@ -72,7 +73,7 @@ const parts = [
 
 // Each: the page to open, and what to bring up on it (run in the page).
 const common = `
-  const r = sectorRenderReview; r.manual(); r.human();
+  const r = sectorRenderReview; r.manual(); r.human(); r.newcomer(false);
   for (const e of document.querySelectorAll(".coop-notice")) e.remove();
   r.advance(3);
   const g = r.game(), p = g.localPlayer;
@@ -113,6 +114,12 @@ const stages = {
       ping.innerHTML = "<span>You 40 ms · J. Hartley 62 ms · C. Whitcombe 118 ms · A. Carpenter 95 ms</span>";
       document.querySelector("#hud").append(ping);`,
   },
+  // Someone new: what to do next, with the news of the moment above it.
+  "first-battle": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `r.newcomer(); r.advance(2); p.x += 9; r.advance(2); kill(2); assist(); callout(); r.advance(1);
+      if (!document.querySelector(".first-step").textContent) throw Error("No next step for a newcomer");`,
+  },
   "attack-deploy": {
     query: "map=spring-offensive&teamSize=8",
     run: `callout(); r.tell({ type: "respawn", actor: p.id });
@@ -127,6 +134,12 @@ const stages = {
     query: "map=spring-offensive&teamSize=8",
     run: `kill(3); callout(); p.protectedUntil = 0; r.kill(p.id, { x: p.x + 40, y: p.y + 2, z: p.z }, "bullet", foe.id, 1000); r.advance(120);
       r.tell({ type: "offensive", phase: "taken", taken: 1, next: 0, flags: ["G"], lane: { name: "North", opens: "D" }, added: { seconds: 90, reinforcements: 40 } }); assist(); r.advance(1);`,
+  },
+  // The tallest death card: a newcomer's, with its line of advice.
+  "first-death": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `r.newcomer(); p.protectedUntil = 0; r.kill(p.id, { x: p.x + 60, y: p.y + 2, z: p.z }, "bullet", foe.id, 1000); r.advance(120);
+      if (!document.querySelector(".next-time")?.textContent) throw Error("No advice for a newcomer who died");`,
   },
   // Changing Orders at the gun: the longest strip, the bomb's banner and its prompt.
   orders: {
@@ -203,6 +216,15 @@ const stages = {
   basic: {
     query: "map=training",
     run: `r.basicTraining("assault", 20); callout(); valour(); r.advance(1);`,
+  },
+  // In the tank, with its own panel beside the sergeant's prompt.
+  "basic-tank": {
+    query: "map=training",
+    run: `r.basicTraining("cannon", 320); r.advance(1);`,
+  },
+  "basic-drive": {
+    query: "map=training",
+    run: `r.basicTraining("drive", 320); r.advance(1);`,
   },
   course: {
     query: "map=training",

@@ -8,6 +8,8 @@ import { hudColumns } from "../hud-layout";
 import { TankHitFeedback } from "../tank-hit-feedback";
 import { CombatFeedback } from "../combat-feedback";
 import { CtfAnnouncer } from "../ctf-hud";
+import { FirstBattle } from "../first-battle";
+import { FirstBattleView } from "./first-battle-view";
 import { KillerPin } from "./killer-pin";
 import { MomentPin } from "./moment-pin";
 import { ValourView } from "./valour-view";
@@ -47,17 +49,11 @@ battleSidebar.hidden = true;
 battleSidebar.innerHTML =
   '<div id="minimap" role="img" aria-label="Battlefield minimap, turned to the way you face"></div><ol id="kill-feed" aria-label="Kill feed"></ol>';
 // Profiling switches (npm run profile -- --ab ...): ?minimap=0 hides the
-// turning minimap, ?minimap=round puts back the round clip-path frame,
-// ?minimap=layer the rotor's own composited layer, ?minimap=nomask drops the
-// frame's mask, ?hud=0
-// hides every page layer over the 3D view. They isolate what the page's own
-// layers cost the frame; normal play never sets them.
+// turning minimap, ?hud=0 hides every page layer over the 3D view. They isolate
+// what the page's own layers cost the frame; normal play never sets them.
 {
   const look = new URLSearchParams(location.search);
   if (look.get("minimap") === "0") document.documentElement.classList.add("profile-no-minimap");
-  if (look.get("minimap") === "round") document.documentElement.classList.add("profile-round-minimap");
-  if (look.get("minimap") === "layer") document.documentElement.classList.add("profile-layer-minimap");
-  if (look.get("minimap") === "nomask") document.documentElement.classList.add("profile-nomask-minimap");
   if (look.get("hud") === "0") document.documentElement.classList.add("profile-no-hud");
 }
 export const killNotice = document.createElement("div");
@@ -114,10 +110,12 @@ el("hud").append(battleSidebar);
 columns.feedback.prepend(killNotice);
 columns.prompts.append(periscopeNotice, artilleryStatus);
 columns.foot.append(spectateLabel);
+// What to do next, for someone in his first battles.
+export const firstBattle = new FirstBattle(),
+  firstBattleView = new FirstBattleView(columns.prompts);
 // Most urgent first: the column shows only the first two it has.
 columns.news.append(boundaryNotice, gasWarning, reinforcementNotice, flagNotice, artilleryBanner, emptyFlameNotice, identityNotice);
 export const gasScreen = new GasScreen(el("hud")),
-  minimapGas = new GasOverlay(),
   tacticalGas = new GasOverlay();
 export const offensiveNotices = new OffensiveNotices();
 export const reinforcementNotices = new ReinforcementNotices();
