@@ -66,7 +66,7 @@ import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 import { CDP } from "./cdp.mjs";
 import { hasHardwareGpu } from "./gpu-runner/guard.mjs";
-import { longFrames, longWaits } from "./long-frames.mjs";
+import { lateFrames, longFrames, longWaits } from "./long-frames.mjs";
 
 const argv = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -468,7 +468,7 @@ function longFramesOf(gz) {
   try {
     const json = JSON.parse(gunzipSync(gz).toString("utf8"));
     const events = Array.isArray(json) ? json : json.traceEvents;
-    return { long: longFrames(events), waits: longWaits(events) };
+    return { long: longFrames(events), waits: longWaits(events), late: lateFrames(events) };
   } catch (e) {
     log(`long frames: ${e.message}`);
     return { long: [], waits: [] };
@@ -1228,6 +1228,15 @@ function markdown(results, before) {
         L.push(
           `- ${f.ms} at ${f.atSecond} s${f.collectionMs ? `, garbage collection ${f.collectionMs}` : ""}: ${f.path.slice(-14).join(" > ")}. GPU process: ${f.gpu.join(", ") || "idle"}`,
         );
+    }
+    if (r.trace?.late) {
+      const { frames, late, idle, busyMs, otherBusyMs, more } = r.trace.late;
+      L.push(
+        "",
+        `Late frames after the first ten seconds: ${late} of ${frames}, ${idle} of them with time left in the page. The page worked ${busyMs} ms in a late one, ${otherBusyMs} ms in the others. What took more time in them, ms (and in the others):`,
+        "",
+        more.join(", "),
+      );
     }
     if (r.trace?.waits?.length) {
       L.push("", "Longest waits between two frames of the page, ms, and what Chrome was at:", "");
