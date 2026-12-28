@@ -12,7 +12,7 @@
 //   --map a,b         maps to open (default spring-offensive); "read-spring-offensive"
 //                     has the visitor pick that map, read the website for 12 s and
 //                     press its Play button, and times from that click; "quick-spring-offensive"
-//                     presses it after 2.5 s. "slow-" before any of these, or before a map, puts
+//                     presses it after 2.5 s, "read6-spring-offensive" after 6. "slow-" before any of these, or before a map, puts
 //                     the visitor on a 10 Mbit/s connection
 //   --headless        software drawing: the page's own work only
 //   --headless-gpu    no window, on the graphics card (a cloud GPU)
@@ -180,9 +180,9 @@ const list = JSON.parse(await readFile(join(root, "src/program-list.json"), "utf
 const knownLines = new Set(list.lines);
 const results = [];
 for (const entry of maps) {
-  const [, slowly, way, map] = /^(slow-)?(read-|quick-)?(.+)$/.exec(entry),
+  const [, slowly, way, map] = /^(slow-)?(read-|quick-|read\d+-)?(.+)$/.exec(entry),
     reads = !!way,
-    readingMs = way === "quick-" ? 2500 : 12_000;
+    readingMs = way === "quick-" ? 2500 : 1000 * (parseInt(way?.slice(4) ?? "") || 12);
   connected = slowly ? slowBytes : Infinity;
   if (slowly) for (const name of await readdir(join(dist, "assets"))) if (packable.test(name)) await pack(join(dist, "assets", name));
   const profileDir = await mkdtemp(join(tmpdir(), "load-profile-"));

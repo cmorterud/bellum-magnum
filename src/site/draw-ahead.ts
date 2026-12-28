@@ -36,7 +36,7 @@ function draw({ now: { field, mode } }: ChoiceStore) {
   const of = Math.min(3, navigator.hardwareConcurrency >> 1),
     fine = !["low", "medium"].includes(saveStore.get(saveKeys.quality) ?? "");
   try {
-    hire(makeProgramsAhead(field.id));
+    hire(makeProgramsAhead(field.id, true));
     const artists = Array.from({ length: of }, (_, share) => {
       const artist = hire(new Worker(new URL("../surface-bake.worker.ts", import.meta.url), { type: "module" }));
       artist.postMessage({ type: "ahead", fine, share, of });
