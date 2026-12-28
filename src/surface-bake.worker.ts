@@ -1,7 +1,9 @@
 // Bakes surface textures, and shapes and paints a battlefield's ground, off
 // the main thread (src/surface-bake.ts). Several run at once.
-import { groundSurfacePixels } from "./ground-surface";
+import { churnOf, groundSurfacePixels } from "./ground-surface";
 import { GroundShaper } from "./ground-work";
+import { skyCubemapFaces } from "./sky";
+import { viewHandGeometry } from "./view-hand";
 import { bakeSurface, type BakeAnswer, type BakeRequest } from "./surface-bake";
 
 let field: Extract<BakeRequest, { type: "ground" }> | undefined, shaper: GroundShaper | undefined;
@@ -11,7 +13,10 @@ function answer(message: Exclude<BakeRequest, { type: "ground" }>): BakeAnswer {
     shaper ??= new GroundShaper(field!.ground, field!.cuts);
     return message.keys.map((key, i) => shaper!.shape(key, message.craters[i]));
   }
-  return message.kind === "ground-atlas" ? groundSurfacePixels(field!.map) : bakeSurface(message.kind);
+  if (message.type === "sky") return message.scales.map(({ size, scale }) => skyCubemapFaces(message.look, message.sun, size, scale));
+  if (message.type === "hands") return message.poses.map(([side, pose]) => viewHandGeometry(side, pose));
+  if (message.kind !== "ground-atlas") return bakeSurface(message.kind);
+  return { ...groundSurfacePixels(field!.map), churn: churnOf(field!.map) };
 }
 
 self.onmessage = (e: MessageEvent<BakeRequest>) => {

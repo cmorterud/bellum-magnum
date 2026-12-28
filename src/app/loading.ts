@@ -81,6 +81,7 @@ let undrawn = false;
 /** Nothing shows through the cover: until the battle, only the frames `coveredFrame` asks for are drawn. */
 export function drawNothingCovered() {
   renderer.app.autoRender = false;
+  renderer.gathersShaders = !!renderer.quiet;
   undrawn = true;
 }
 /** One frame drawn behind the cover, and every shader it asked for made ready. */
@@ -104,6 +105,7 @@ export async function goOver() {
   const begin = () => {
     coverProgress(1, "Ready");
     if (undrawn) renderer.app.autoRender = true;
+    renderer.gathersShaders = false;
     undrawn = false;
     start();
   };

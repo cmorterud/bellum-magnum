@@ -394,8 +394,8 @@ try {
     if (warmedUp && !renderReview) {
       await runSliced(makeBattleAhead(), { budgetMs: coveredSliceMs });
       performance.mark("load:battle");
-      // What his eyes meet first asks for a few shaders more, and those for one more frame.
-      for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting); i++) await coveredFrame();
+      // What his eyes meet first asks for a few shaders more, and those for one more frame. A slow card draws it in the battle.
+      for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting) && performance.now() - warmFrom < coveredWarmUpMs; i++) await coveredFrame();
     }
     performance.mark("load:ready");
     await goOver();

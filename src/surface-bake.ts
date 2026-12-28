@@ -19,6 +19,9 @@ import type { Crater } from "./destruction";
 import type { CraterSoil } from "./crater-marks";
 import type { MapDefinition } from "./map";
 import type { Work } from "./engine/sliced-work";
+import { layChurn, type ChurnGrid } from "./ground-surface";
+import type { MapLook } from "./map-look";
+import type { HandSide, ViewHandPose, ViewMesh } from "./view-hand";
 import { groundCuts, groundMap, type GroundCuts, type GroundMap, type GroundPatch } from "./ground-work";
 import type * as pc from "playcanvas";
 
@@ -103,8 +106,19 @@ export type BakeRequest =
   /** The battlefield, before the first job about its ground. */
   | { type: "ground"; map: PaintedMap; ground: GroundMap; cuts: GroundCuts }
   | { type: "bake"; kind: BakeKind }
+  | { type: "sky"; look: MapLook; sun: [number, number, number]; scales: readonly { size: number; scale: number }[] }
+  /** The player's own hands (src/view-hand.ts). */
+  | { type: "hands"; poses: readonly (readonly [HandSide, ViewHandPose])[] }
   | { type: "patches"; keys: readonly string[]; craters: readonly (readonly Crater[] | undefined)[] };
-export type BakeAnswer = SurfaceSet | GroundPatch[];
+export type BakeAnswer =
+  | (SurfaceSet & {
+      /** With the ground's own soil: what it was painted from. */
+      churn?: ChurnGrid;
+    })
+  | GroundPatch[]
+  /** The six faces of each sky asked for. */
+  | Uint8Array[][]
+  | ViewMesh[];
 /** A texture waiting for its pixels. */
 type Filled = Pick<pc.Texture, "upload">;
 type BakePort = Pick<Worker, "onmessage" | "onerror" | "terminate"> & { postMessage(message: BakeRequest): void };
@@ -138,6 +152,8 @@ export function layPixels(texture: Filled, pixels: Uint8Array) {
 export class SurfaceBaker {
   private hands: Hand[] = [];
   private queue: Job[] = [];
+  private surveyed?: MapDefinition;
+  private unanswered = new Set<() => void>();
   private baked = new Map<BakeKind, SurfaceSet>();
   private asked = new Set<BakeKind>();
   private owed = new Map<BakeKind, { texture: Filled; channel: keyof SurfaceSet }[]>();
@@ -186,10 +202,12 @@ export class SurfaceBaker {
     }
     hand.port.postMessage(message);
   }
-  private ask(job: Job) {
-    this.queue.push(job);
-    const idle = this.hands.find((hand) => !hand.job);
-    if (idle) this.next(idle);
+  private ask(...jobs: Job[]) {
+    this.queue.push(...jobs);
+    this.start();
+  }
+  private start() {
+    for (const hand of this.hands) if (!hand.job) this.next(hand);
   }
   /** Starts baking these, in order; without a worker this does nothing and the page bakes on demand. */
   want(kinds: readonly BakeKind[]) {
@@ -203,6 +221,8 @@ export class SurfaceBaker {
           this.baked.set(kind, set as SurfaceSet);
           for (const { texture, channel } of this.owed.get(kind) ?? []) layPixels(texture, (set as SurfaceSet)[channel]);
           this.owed.delete(kind);
+          const { churn } = set as { churn?: ChurnGrid };
+          if (churn && this.surveyed) layChurn(this.surveyed, churn);
         },
       });
     }
@@ -210,21 +230,41 @@ export class SurfaceBaker {
   /** The battlefield whose ground is to be shaped and painted; false when it can't be handed over. */
   survey(map: MapDefinition, soil: CraterSoil) {
     if (!this.live) return false;
+    this.surveyed = map;
     this.field = { type: "ground", map: paintedMap(map), ground: groundMap(map, soil), cuts: groundCuts(map) };
     return true;
+  }
+  /** Has a worker make something else; undefined if none can. */
+  make<T extends BakeAnswer>(message: Extract<BakeRequest, { type: "sky" | "hands" }>): Promise<T | undefined> {
+    return new Promise((done) => {
+      if (!this.live) return done(undefined);
+      const lost = () => done(undefined);
+      this.unanswered.add(lost);
+      this.ask({
+        message,
+        done: (answer) => {
+          this.unanswered.delete(lost);
+          done(answer as T);
+        },
+      });
+    });
   }
   /** Starts shaping these patches of ground, to be taken in this order (`shaped`). */
   shape(keys: readonly string[], craters: (key: string) => readonly Crater[] | undefined) {
     this.keys = keys;
+    const jobs: Job[] = [];
     for (let i = 0; i < keys.length; i += patchesAJob) {
       const some = keys.slice(i, i + patchesAJob);
-      this.ask({
+      jobs.push({
         message: { type: "patches", keys: some, craters: some.map(craters) },
         done: (patches) => {
           for (const patch of patches as GroundPatch[]) this.patches.set(patch.key, patch);
         },
       });
     }
+    // Ahead of the textures: much of the build stands on the ground.
+    this.queue.unshift(...jobs);
+    this.start();
   }
   /** The patches in the order asked for. One that a lost worker never sent comes as its key alone. */
   *shaped(take: (patch: GroundPatch | string) => void): Work {
@@ -245,7 +285,7 @@ export class SurfaceBaker {
   }
   /** The end of the build: waits for every pixel owed. The page bakes what lost workers never sent. */
   *settle(bake: (kind: BakeKind) => SurfaceSet = bakeSurface): Work {
-    if (this.live && this.owed.size) yield this.until(() => !this.owed.size);
+    if (this.live) yield this.until(() => !this.owed.size && !this.unanswered.size);
     for (const [kind, textures] of this.owed) {
       const set = bake(kind);
       for (const { texture, channel } of textures) layPixels(texture, set[channel]);
@@ -269,6 +309,8 @@ export class SurfaceBaker {
     for (const { port } of this.hands) port.terminate();
     this.hands = [];
     this.queue = [];
+    for (const lost of this.unanswered) lost();
+    this.unanswered.clear();
     this.wake();
   }
 }

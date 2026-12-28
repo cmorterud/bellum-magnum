@@ -96,7 +96,11 @@ export function trenchChurn(map: MapDefinition, x: number, z: number) {
 // scar, and bare ground across the open field between the front lines. Under
 // the trees the leaf litter survives. The ground texture samples this for
 // every texel, so it is baked once per map onto a half-metre grid.
-const churnGrids = new WeakMap<object, { columns: number; rows: number; values: Float32Array }>();
+export type ChurnGrid = { columns: number; rows: number; values: Float32Array };
+const churnGrids = new WeakMap<object, ChurnGrid>();
+/** The grid a worker painted this map's ground from, and the page taking it up instead of baking its own. */
+export const churnOf = (map: MapDefinition) => churnGrids.get(map.terrain ?? map);
+export const layChurn = (map: MapDefinition, grid: ChurnGrid) => void churnGrids.set(map.terrain ?? map, grid);
 // Bakes the map's churn grid ahead of its first lookup, yielding once a row.
 export function* fieldChurnWork(map: MapDefinition): Work {
   const key = map.terrain ?? map;

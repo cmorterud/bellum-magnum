@@ -59,11 +59,11 @@ import { installHeightFog, type heightFogFor, heightFogEnabled } from "./height-
 import { hasSwitch, onUnlessOff, visualSwitch } from "./visual-switches";
 import { installEarlySubmit } from "./engine/render/early-submit";
 import { finish, runSliced, type SliceOptions, type Work } from "./engine/sliced-work";
-import { SurfaceBaker, battlefieldSurfaces, weaponBake } from "./surface-bake";
+import { SurfaceBaker } from "./surface-bake";
 import type { CharacterShape } from "./character-geometry";
 import type { RagdollPhysics, Ragdoll } from "./ragdoll";
 import type { RifleShape } from "./rifle-geometry";
-import { weaponSurfaceSizes, weaponSurfaces, type WeaponSurface } from "./weapon-surfaces";
+import type { WeaponSurface } from "./weapon-surfaces";
 import { armLengths } from "./weapons";
 import type { reloadMotion } from "./soldier-presentation";
 import type { SurfaceKind } from "./battlefield-look";
@@ -162,6 +162,7 @@ import {
   noteBreaches,
   relightRooms,
 } from "./render/destruction";
+import { askWorkers } from "./render/ask-workers";
 import { airshipKit, fortKit } from "./render/map-models";
 import {
   buildNight,
@@ -177,6 +178,9 @@ import {
   applyMatchLight,
   rebakeSkyWork,
   buildSkySteps,
+  applyLookLight,
+  hangSkySteps,
+  type SkyFaces,
   applyTone,
   cloudCover,
   cloudTexture,
@@ -301,7 +305,8 @@ import {
   blastCasualties,
   drawCasualties,
 } from "./render/casualties";
-import { warmShadersWork, draw, drawGroundScatter } from "./render/frame";
+import { draw, drawGroundScatter } from "./render/frame";
+import { warmShadersWork } from "./render/warm-up";
 import {
   buildMortar,
   buildFieldGun,
@@ -782,7 +787,7 @@ export class Renderer {
     if (setShader)
       device.setShader = (shader, asyncCompile = false) => {
         const patient = asyncCompile || this.patientShaders;
-        if (patient && background) this.quiet?.watch(shader as PendingShader);
+        if (patient && (background || this.gathersShaders)) this.quiet?.watch(shader as PendingShader);
         setShader(shader, patient);
       };
     // One grade and tone curve on every level (src/engine/render/tone-curve.ts), installed
@@ -836,27 +841,18 @@ export class Renderer {
   // KHR_parallel_shader_compile it makes no difference.
   patientShaders = true;
   patientInBattle = true;
+  // Behind the loading cover, with nothing to see: no draw waits for its shader,
+  // even where the driver can't say when one is ready (src/render/warm-up.ts).
+  gathersShaders = false;
   *setUpSteps(quality: Quality): Work {
-    this.surfaceBaker?.want([
-      ...(this.map.terrain ? (["cut-earth"] as const) : []),
-      ...(this.map.terrain && this.look.ground ? (["ground-layers"] as const) : []),
-      ...(this.map.sky || this.map.fort ? [] : (["foliage"] as const)),
-      "vehicle-plate",
-      "prop-detail",
-      ...(this.cloaksOn ? (["cloak-wool", "cloak-canvas"] as const) : []),
-      ...battlefieldSurfaces(!!this.map.fort),
-      "model-atlas",
-    ]);
-    // Weapons last: the build only waits for them at its very end.
-    if (this.surfaceBaker) {
-      const sizes = (this.weaponBakeSizes = weaponSurfaceSizes(quality));
-      this.surfaceBaker.want(weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])));
-    }
-    yield* this.applyLookSteps();
+    const sky = this.surfaceBaker?.live ? askWorkers(this, this.surfaceBaker, quality) : undefined;
+    if (sky) this.applyLookLight();
+    else yield* this.applyLookSteps();
     yield "sky";
     this.setQuality(quality);
     yield "quality";
     yield* this.buildMapSteps();
+    if (sky) yield* this.hangSkySteps(sky);
     yield* settleBakedSurfaces(this);
     this.surfaceBaker?.dispose();
     this.surfaceBaker = undefined;
@@ -1241,8 +1237,14 @@ export class Renderer {
   rebakeSkyWork(sun: [number, number, number]) {
     return rebakeSkyWork(this, sun);
   }
-  buildSkySteps(sunAt?: [number, number, number], rows = 32) {
-    return buildSkySteps(this, sunAt, rows);
+  buildSkySteps(sunAt?: [number, number, number], rows?: number, made?: SkyFaces) {
+    return buildSkySteps(this, sunAt, rows, made);
+  }
+  applyLookLight() {
+    applyLookLight(this);
+  }
+  hangSkySteps(made?: SkyFaces) {
+    return hangSkySteps(this, made);
   }
   readonly toneCurve = toneCurveFor();
   // Low grades and vignettes in each material's tone map; Medium and High

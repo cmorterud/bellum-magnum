@@ -38,8 +38,6 @@ import { flagColor } from "../flag";
 import { viewerOf } from "../team-colors";
 import type { Work } from "../engine/sliced-work";
 import type { SurfaceBaker } from "../surface-bake";
-import { craterSoil } from "../crater-marks";
-import { groundMaterial } from "../impact-surface";
 import { placeShapedGround } from "./shaped-ground";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
@@ -81,7 +79,7 @@ export function* buildMapSteps(self: Renderer): Work {
   self.freshCraters = [];
   for (const crater of map.destruction?.craters ?? []) self.craterMarks.add(crater);
   // Workers shape the ground meanwhile, when there are any; it is put in place below.
-  const baker = self.surfaceBaker?.survey(map, craterSoil(groundMaterial(map))) ? self.surfaceBaker : undefined;
+  const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined;
   baker?.shape(terrainPatchKeys(map), (key) => self.craterMarks.near(key));
   if (map.terrain) yield* self.prepareSurface("mud");
   if (!baker) yield* layGround(self);
