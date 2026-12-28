@@ -248,3 +248,44 @@ it("takes one step in a busy frame and the other in the next, without falling fu
   step.mockRestore();
   physics.destroy();
 });
+
+it("never takes two steps a frame while each one is dear, and does again once they are cheap", () => {
+  const world = createPhysicsWorld();
+  const physics = new RagdollPhysics(world, testYard);
+  physics.create(parts(), new Vec3());
+  let clock = 0,
+    cost = 0.5;
+  physics.now = () => clock;
+  const step = vi.spyOn(world, "step").mockImplementation((dt) => {
+    clock += cost * Math.max(1, Math.min(2, Math.round(dt * 60)));
+  });
+  const taken = () => {
+    physics.step(1 / 30);
+    return Math.round(Math.min(2, step.mock.lastCall![0] * 60));
+  };
+  const last = (frames: number) => Array.from({ length: frames }, taken).at(-1);
+  expect(last(10)).toBe(2);
+  cost = 4;
+  expect(last(10)).toBe(1);
+  cost = 0.5;
+  expect(last(20)).toBe(2);
+  step.mockRestore();
+  physics.destroy();
+});
+
+it("settles bodies sooner where many fall at once", () => {
+  const awakeAfter = (count: number, seconds: number) => {
+    const physics = new RagdollPhysics(createPhysicsWorld(), testYard);
+    const dolls = Array.from({ length: count }, () => physics.create(parts(), new Vec3()));
+    for (const doll of dolls) vi.spyOn(doll as unknown as { creeping(): boolean }, "creeping").mockReturnValue(true);
+    vi.spyOn(physics.world, "step").mockImplementation(() => {});
+    for (const doll of dolls) for (const body of doll.bodies) body.setLinearVelocity(new Vec3(0.5, 0, 0));
+    for (let t = 0; t < seconds; t += 1 / 60) physics.step(1 / 60);
+    const awake = dolls.filter((d) => !d.frozen).length;
+    vi.restoreAllMocks();
+    physics.destroy();
+    return awake;
+  };
+  expect(awakeAfter(2, 2.2)).toBe(2);
+  expect(awakeAfter(12, 2.2)).toBeLessThanOrEqual(8);
+});
