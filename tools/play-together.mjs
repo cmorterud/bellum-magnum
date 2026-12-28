@@ -116,6 +116,8 @@ const lobbyText = () =>
     .filter(Boolean)
     .join(" · ");
 
+/** How long ago a page last heard from the room; a rejoining one has nothing to count from. */
+const heard = ({ net }) => (net?.silentMs > 0 ? `heard the room ${(net.silentMs / 1000).toFixed(1)} s ago` : "is rejoining");
 /** In the page: what its connection line and its menu say, when a clock stops. */
 const clockText = () =>
   ["#coop-connection", "#coop-ping", "#menu:not(.hidden) p"]
@@ -246,7 +248,7 @@ async function play(battle, index, playerCount) {
         if (Date.now() - moved > stuckMs) {
           const said = await Promise.all(pages.map((page) => page.evaluate(clockText).catch(orFrozen("no answer"))));
           problems.push(
-            `round ${round}: a clock stopped at tick ${tick} (${views.map((v, i) => `${v.tick} ${v.phase} ${said[i]}`.trim()).join(", ")})`,
+            `round ${round}: a clock stopped at tick ${tick} (${views.map((v, i) => `${v.tick} ${v.phase} ${v.frames} frames, ${heard(v)} ${said[i]}`.trim()).join(", ")})`,
           );
           break;
         }

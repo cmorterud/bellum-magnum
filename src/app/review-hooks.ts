@@ -1936,6 +1936,7 @@ export function installReviewHooks(host: ReviewHost) {
               tanks: host.game.tanks.list.length,
               offensive: host.game.offensive?.phase,
               frames: host.reviewFrames,
+              net: coopState.client?.connection(performance.now()),
               paused: host.paused,
               scoring: host.game.scoring,
               ctfFlags: host.game.ctf?.flags.length ?? 0,
