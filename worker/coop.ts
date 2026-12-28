@@ -76,7 +76,7 @@ import { steadyTimer, type SteadyTimer } from "./steady-timer";
 import { battleEnds } from "./battle-ends";
 import { fairPlayPoint, statsPoint } from "./room-points";
 import { cspReportRequest } from "./csp-reports";
-import { holdSeat, nextHeldChange, seatBesideHeld, shownSeats, stillHeld, type HeldSeat } from "./held-seats";
+import { holdSeat, nextHeldChange, reseat, seatBesideHeld, shownSeats, stillHeld, type HeldSeat } from "./held-seats";
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
@@ -998,7 +998,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.ballot = undefined;
     if (last.public) {
       this.nextSetup = next;
-      this.reseat(next);
+      reseat(this.sessions!, this.nextKits, newSeats(next, battleSeatCount(next.map), this.seated()));
       this.rematchUntil = now + battleIntermissionMs;
       this.publishRematch();
       this.scheduleRematchExpiry();
@@ -1009,21 +1009,6 @@ export class FortVauxRoom extends DurableObject<Env> {
 
   private seated(): Seat[] {
     return this.players().map((p) => p.claim.seat);
-  }
-
-  // A smaller battlefield has fewer seats: whoever sat past the last of them
-  // gets another on his side, and his page hears which as it comes back.
-  private reseat(setup: CoopSetup) {
-    const sessions = this.sessions!;
-    for (const [from, to] of newSeats(setup, battleSeatCount(setup.map), this.seated())) {
-      const session = sessions[from]!;
-      sessions[from] = undefined;
-      sessions[to] = session;
-      session.claim.seat = to;
-      this.nextKits[to] = this.nextKits[from];
-      this.nextKits[from] = null;
-      session.socket?.serializeAttachment(session.claim);
-    }
   }
 
   /** The squad leader moved the next round to another battlefield or side. */
