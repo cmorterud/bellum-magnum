@@ -51,7 +51,7 @@ import type { DroppedKit } from "./settled-casualties";
 import type { Cloak, CloakView } from "./render/cloaks";
 import type { RearFigure } from "./rear-figures";
 import type { DeathCause } from "./death-style";
-import { fetchMoves, recordedMotionAsked, type RecordedMoves } from "./render/recorded-motion";
+import { fetchWantedMoves, type RecordedMoves } from "./render/recorded-motion";
 import { deathSequenceEnabled, type DeathFrame } from "./death-sequence";
 import type { GripShift } from "./grip-shift";
 import { shownTeam, viewerOf } from "./team-colors";
@@ -699,7 +699,7 @@ export class Renderer {
     options: { deferBuild?: boolean } = {},
   ) {
     map = this.map = runtimeMap(map);
-    if (recordedMotionAsked()) void fetchMoves().then((moves) => (this.recordedMoves = moves));
+    fetchWantedMoves((moves) => (this.recordedMoves = moves));
     this.app = new pc.Application(canvas, {
       physicsWorld: createPhysicsWorld(),
       graphicsDeviceOptions: {
