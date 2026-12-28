@@ -65,6 +65,7 @@ import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 import { CDP } from "./cdp.mjs";
 import { hasHardwareGpu } from "./gpu-runner/guard.mjs";
+import { longFrames } from "./long-frames.mjs";
 
 const argv = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -108,6 +109,7 @@ if (
 // page to open, and what to run in it so many seconds after the click on Begin.
 // The battle runs on the page, where it can be reached, not in its worker.
 // `seconds` and `trace: [from, for]` stand in for --seconds and --trace, for what comes late by itself.
+const longFrameTrace = ["devtools.timeline", "disabled-by-default-v8.cpu_profiler", "v8", "disabled-by-default-v8.gc", "toplevel", "gpu"];
 const moments = {
   // The Last Charge past the ride, traced round the one long frame near 128 s (garbage collections too).
   charge: {
@@ -117,6 +119,11 @@ const moments = {
     trace: [120, 15],
     traceAlso: ["v8", "disabled-by-default-v8.gc"],
   },
+  // The whole minute traced, for what holds up single frames in the middle of a battle (tools/long-frames.mjs).
+  // Less is written down than in an ordinary trace, but its FPS still reads low.
+  ...Object.fromEntries(
+    ["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-long`, { map, trace: [0, 60], traceOnly: longFrameTrace }]),
+  ),
   // Burn the Airship from just before the two airships meet: the ramming, the fire along her, the jump and both halves falling.
   "airship-fire": {
     map: "zeppelin",
@@ -360,7 +367,7 @@ if (headlessGpu && !hasHardwareGpu(system.gpu.devices)) {
 }
 
 // 4. Tracing on the browser connection, streamed back gzipped.
-async function startTrace(also = []) {
+async function startTrace({ traceOnly, traceAlso = [] } = {}) {
   await browser.send("Tracing.start", {
     transferMode: "ReturnAsStream",
     streamFormat: "json",
@@ -368,23 +375,25 @@ async function startTrace(also = []) {
     traceConfig: {
       recordMode: "recordContinuously",
       includedCategories: [
-        "devtools.timeline",
-        "disabled-by-default-devtools.timeline",
-        "disabled-by-default-devtools.timeline.frame",
-        "disabled-by-default-devtools.timeline.stack",
-        "v8.execute",
-        "disabled-by-default-v8.cpu_profiler",
-        "blink.user_timing",
-        "loading",
-        "latencyInfo",
-        "toplevel",
-        "gpu",
-        "disabled-by-default-gpu.service",
-        "viz",
-        "benchmark",
-        "cc",
+        ...(traceOnly ?? [
+          "devtools.timeline",
+          "disabled-by-default-devtools.timeline",
+          "disabled-by-default-devtools.timeline.frame",
+          "disabled-by-default-devtools.timeline.stack",
+          "v8.execute",
+          "disabled-by-default-v8.cpu_profiler",
+          "blink.user_timing",
+          "loading",
+          "latencyInfo",
+          "toplevel",
+          "gpu",
+          "disabled-by-default-gpu.service",
+          "viz",
+          "benchmark",
+          "cc",
+        ]),
         "__metadata",
-        ...also,
+        ...traceAlso,
       ],
       excludedCategories: ["*"],
     },
@@ -404,6 +413,15 @@ async function endTrace(file) {
   const gz = Buffer.concat(chunks);
   await writeFile(file, gz);
   return gz;
+}
+function longFramesOf(gz) {
+  try {
+    const json = JSON.parse(gunzipSync(gz).toString("utf8"));
+    return longFrames(Array.isArray(json) ? json : json.traceEvents);
+  } catch (e) {
+    log(`long frames: ${e.message}`);
+    return [];
+  }
 }
 // Busy share of the threads that decide frame rate, from the trace.
 function traceBusy(gz) {
@@ -786,7 +804,7 @@ async function run(s) {
     return;
   }
   await evaluate(`window.__profileLong={tasks:[],frames:[]};window.sectorProfile.start()`);
-  if (traceFor > 0 && !traceFrom) await startTrace();
+  if (traceFor > 0 && !traceFrom) await startTrace(s);
   const programsBefore = await look();
   const clickAt = Date.now();
   await evaluate(`window.sectorProfile.mark('begin');document.querySelector('#primary').click()`);
@@ -798,7 +816,7 @@ async function run(s) {
   if (traceFor > 0) {
     if (traceFrom) {
       await delay(traceFrom * 1000);
-      await startTrace(s.traceAlso);
+      await startTrace(s);
       await evaluate(`window.sectorProfile.mark('trace start')`);
     }
     await delay(traceFor * 1000);
@@ -919,7 +937,15 @@ async function run(s) {
     breakdown: breakdown
       ? { total: breakdown.total, top: breakdown.groups.slice(0, 15), shadowPasses: breakdown.shadowPasses ?? null }
       : null,
-    trace: traceGz ? { seconds: traceFor, ...traceBusy(traceGz), pipeline: framePipeline(traceGz), hot: hotFunctions(traceGz) } : null,
+    trace: traceGz
+      ? {
+          seconds: traceFor,
+          ...traceBusy(traceGz),
+          pipeline: framePipeline(traceGz),
+          hot: hotFunctions(traceGz),
+          long: longFramesOf(traceGz),
+        }
+      : null,
     gpuPasses,
     errors: [...new Set(errors)].slice(0, 10),
   };
@@ -1112,6 +1138,13 @@ function markdown(results, before) {
       for (let i = 0; i < Math.max(hot.self.length, hot.total.length); i++)
         L.push(
           `| ${hot.self[i]?.msPerFrame ?? ""} | ${hot.self[i]?.fn ?? ""} | | ${hot.total[i]?.msPerFrame ?? ""} | ${hot.total[i]?.fn ?? ""} |`,
+        );
+    }
+    if (r.trace?.long?.length) {
+      L.push("", "Longest traced frames, ms: the code each spent its time in, and Chrome's GPU process meanwhile:", "");
+      for (const f of r.trace.long)
+        L.push(
+          `- ${f.ms} at ${f.atSecond} s${f.collectionMs ? `, garbage collection ${f.collectionMs}` : ""}: ${f.path.slice(-14).join(" > ")}. GPU process: ${f.gpu.join(", ") || "idle"}`,
         );
     }
     if (hot?.driverWaits?.length) {
