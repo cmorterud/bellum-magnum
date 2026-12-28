@@ -199,3 +199,39 @@ describe("starting again from the last big step", () => {
     expect(seen).toMatchObject({ step: "wells", stage: "wells", seed: 7, before: { spent: 3000, goes: 2 } });
   });
 });
+
+describe("a stranger who comes in part of the way through", () => {
+  const room = (from?: string) =>
+    new CoopRoom(
+      ["rifleman"],
+      907,
+      { ...coopSetup("beersheba", false, false), mode: "mission" as const },
+      map,
+      0,
+      0.5,
+      0,
+      42,
+      from ? { step: from, seed: 7, spent: 0, goes: 1 } : undefined,
+    );
+  const run = (r: CoopRoom, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) r.step(1000 + i * 17);
+  };
+  it.each([
+    ["during the ride", undefined, 40],
+    ["at the guns", "guns", 2],
+    ["at the wells", "wells", 2],
+  ])("is on his feet or his horse beside the others %s", (_when, from, seconds) => {
+    const r = room(from);
+    run(r, seconds);
+    const stage = r.game.mission!.stage;
+    r.join(2, "rifleman");
+    run(r, 1);
+    const [first, second] = [0, 2].map((id) => r.game.players[id]);
+    expect(r.game.mission!.stage).toBe(stage);
+    expect(second.away).toBeFalsy();
+    expect(second.hp).toBeGreaterThan(0);
+    expect(Math.hypot(first.x - second.x, first.z - second.z)).toBeLessThan(25);
+    expect(second.horse).toBeDefined();
+    expect(second.hp).toBe(100);
+  });
+});

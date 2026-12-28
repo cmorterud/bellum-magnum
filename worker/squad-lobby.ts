@@ -116,6 +116,12 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     } catch {
       /* already there */
     }
+    // And whether they play a mission, since 2026-12-27.
+    try {
+      ctx.storage.sql.exec(`ALTER TABLE squads ADD COLUMN mission INTEGER`);
+    } catch {
+      /* already there */
+    }
     // Public battles (since 2026-12-18): a row per pb- room, as it last reported.
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS battles (room TEXT PRIMARY KEY, map TEXT NOT NULL, players INTEGER NOT NULL,
       seats INTEGER NOT NULL, phase TEXT NOT NULL, updated INTEGER NOT NULL)`);
@@ -208,8 +214,11 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     const now = Date.now();
     this.ctx.storage.sql.exec(`DELETE FROM squads WHERE updated < ?`, now - squadListingMs);
     const rows = this.ctx.storage.sql
-      .exec<SquadListing & { updated: number }>(`SELECT room, map, side, players, phase, difficulty, updated FROM squads`)
-      .toArray();
+      .exec<Omit<SquadListing, "mission"> & { mission: number | null; updated: number }>(
+        `SELECT room, map, side, players, phase, difficulty, mission, updated FROM squads`,
+      )
+      .toArray()
+      .map(({ mission, ...row }) => (mission ? { ...row, mission: true as const } : row));
     this.ctx.storage.sql.exec(`DELETE FROM battles WHERE updated < ?`, now - squadListingMs);
     const battles = this.ctx.storage.sql
       .exec<BattleListing & { ends: number | null; updated: number }>(`SELECT room, map, players, seats, phase, ends, updated FROM battles`)
@@ -227,13 +236,14 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     const entry = readListing(listing);
     if (!entry || entry.room !== room) return;
     this.ctx.storage.sql.exec(
-      `INSERT OR REPLACE INTO squads (room, map, side, players, phase, difficulty, updated) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO squads (room, map, side, players, phase, difficulty, mission, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       entry.room,
       entry.map,
       entry.side,
       entry.players,
       entry.phase,
       entry.difficulty ?? null,
+      entry.mission ? 1 : null,
       Date.now(),
     );
   }

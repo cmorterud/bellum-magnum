@@ -371,7 +371,9 @@ function storm(g: Game, m: MissionState, s: ChargeSetting) {
 function giveHorses(g: Game, m: MissionState, s: ChargeSetting) {
   for (const p of players(g)) {
     if (!standing(p) || p.horse || p.thrown !== undefined || m.result) continue;
-    if (m.stage !== "muster" && !(m.stage === "ride" && !m.tally[`rode${p.id}`])) continue;
+    // Later he gets one only to keep up with a friend who still rides.
+    const late = m.stage === "ride" || players(g).some((q) => q !== p && standing(q) && q.horse);
+    if (m.stage !== "muster" && (!late || m.tally[`rode${p.id}`])) continue;
     m.tally[`rode${p.id}`] = 1;
     const place = m.stage === "muster" ? playerPlace(s, p.teamIndex) : { x: p.x, z: p.z };
     p.x = place.x;

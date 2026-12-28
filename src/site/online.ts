@@ -6,12 +6,15 @@ import {
   battleTimeLabel,
   difficultyNames,
   isBattleRoom,
+  pickSquad,
   readSquadList,
   removedFromRooms,
   squadPhaseLabel,
   type BattleListing,
   type SquadListing,
 } from "../coop/squads";
+import type { Difficulty } from "../sim-types";
+import { missionBriefs } from "../missions/brief";
 import { boardAllowed } from "../war-tally";
 import { armyName, fieldById, modeOf, squadPlaces, type Field, type ModeId, type Side } from "./catalogue";
 import { escapeHTML } from "./dom";
@@ -119,6 +122,16 @@ export class OnlineFront {
     }
   }
 
+  /** The open squad to join for company on a mission, asked for afresh so that two who press together meet. */
+  async squadOn(map: string, difficulty: Difficulty): Promise<SquadListing | undefined> {
+    try {
+      const response = await this.get(new URL("/coop-squads", this.endpoint), { cache: "no-store", signal: AbortSignal.timeout(2500) });
+      return response.ok ? pickSquad(readSquadList(await response.json()).squads, map, difficulty) : undefined;
+    } catch {
+      return; // he raises a squad of his own
+    }
+  }
+
   /** The matchmaker's pick: a public battle with a free place, or a new one. */
   async quickMatch(): Promise<{ room: string; field: Field }> {
     const url = new URL("/coop-battle", this.endpoint),
@@ -138,7 +151,8 @@ export function squadRowHTML(squad: SquadListing, ping?: number | null) {
   const field = fieldById(squad.map);
   if (!field) return "";
   const seats = Array.from({ length: squadPlaces }, (_, i) => `<i class="${i < squad.players ? "taken" : ""}"></i>`).join("");
-  return `<li class="live-row"><span class="live-where"><b>${escapeHTML(field.name)}</b><small>${escapeHTML(armyName(field, squad.side))} · ${difficultyNames[squad.difficulty ?? "regular"]} bots</small></span>
+  const mission = squad.mission && field.modes.find((m) => m.mission)?.mission;
+  return `<li class="live-row"><span class="live-where"><b>${escapeHTML(mission ? missionBriefs[mission.id].name : field.name)}</b><small>${escapeHTML(armyName(field, squad.side))} · ${difficultyNames[squad.difficulty ?? "regular"]} bots</small></span>
     <span class="live-seats" role="img" aria-label="${squad.players} of ${squadPlaces} soldiers">${seats}</span>
     <span class="live-when">${squadPhaseLabel(squad.phase)}</span><span class="live-ping">${pingText(ping)}</span>
     <button type="button" class="s-button small" data-join-squad="${escapeHTML(squad.room)}">Join</button></li>`;

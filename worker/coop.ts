@@ -1634,7 +1634,16 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (!lead.listed || claims.length >= this.places() || isBattleRoom(name)) return null;
     const setup = this.nextSetup ?? this.room?.setup ?? lead.setup;
     const phase = !this.room ? "waiting" : this.room.game.phase === "ended" ? "ended" : "playing";
-    return { room: name, map: setup.map, side: setup.side, players: claims.length, phase, difficulty: setup.difficulty ?? "regular" };
+    const mission = setup.mode === "mission" ? { mission: true as const } : {};
+    return {
+      room: name,
+      map: setup.map,
+      side: setup.side,
+      players: claims.length,
+      phase,
+      difficulty: setup.difficulty ?? "regular",
+      ...mission,
+    };
   }
 
   // Tells the lobby about a change at once, and repeats it once a minute.
