@@ -1,10 +1,11 @@
 // While a visitor reads, workers draw the textures every battlefield needs, then
 // shape the ground of the one picked, and put it all in the browser's store
 // (src/kept-pictures.ts), so the battle that follows only reads it. The page
-// itself does none of it.
+// itself only lays out that battlefield, in short slices.
 import { saveKeys, saveStore } from "../save-store";
 import { coopMode } from "./catalogue";
 import type { Changed, ChoiceStore } from "./choices";
+import { whenIdle } from "./dom";
 
 /** Milliseconds a new pick stands before its ground is begun. */
 const settleMs = 1500;
@@ -50,6 +51,18 @@ function draw({ now: { field, mode } }: ChoiceStore) {
   } catch {
     /* the battle draws them itself */
   }
+  const mine = workers;
+  import("./lay-out").then(
+    ({ layOut }) =>
+      layOut(
+        field.id,
+        () => workers !== mine,
+        () => new Promise((done) => whenIdle(done, 200)),
+      ),
+    () => {
+      /* the battle fetches and lays it out itself */
+    },
+  );
 }
 
 /** A battle is opening: its own workers take over. */

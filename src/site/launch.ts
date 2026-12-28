@@ -54,7 +54,7 @@ export function launch(query: URLSearchParams, card: CoverCard, putAway: () => v
   );
 }
 
-/** Fetches the game's files while the visitor reads, without running any of them. */
+/** Fetches the game's files while the visitor reads, and has its scripts read through, without running any of them. */
 export function prefetchGame() {
   let files: string[] = [];
   try {
@@ -65,8 +65,10 @@ export function prefetchGame() {
   }
   for (const file of files) {
     const link = document.createElement("link");
-    link.rel = "prefetch";
-    link.as = file.endsWith(".css") ? "style" : file.endsWith(".wasm") ? "fetch" : "script";
+    const script = file.endsWith(".js");
+    // A script is also compiled this way, which takes a third of a second at the click otherwise.
+    link.rel = script ? "modulepreload" : "prefetch";
+    if (!script) link.as = file.endsWith(".css") ? "style" : "fetch";
     link.crossOrigin = "";
     // Only ever a file of our own assets folder, whatever the page's list says.
     link.href = `${import.meta.env.BASE_URL}assets/${encodeURIComponent(file.replace(/^assets\//, ""))}`;
