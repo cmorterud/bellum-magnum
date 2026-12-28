@@ -25,13 +25,13 @@ globalThis.WebSocket = class extends Plain {
 } as typeof WebSocket;
 
 const spread = (values: number[]) => {
-  const s = values.toSorted((a, b) => a - b),
+  const s = [...values].sort((a, b) => a - b),
     at = (q: number) => Math.round(s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? NaN);
   return `${at(0.5)} / ${at(0.95)} / ${at(0.99)} / ${at(1)}`;
 };
 const delay = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-type Arrival = { at: number; gap: number; jitter: number; latency?: number };
+type Arrival = { at: number; tick: number; gap: number; jitter: number; latency?: number };
 async function play(map: string) {
   const setup = side.coopSetup(
       map as Parameters<typeof side.coopSetup>[0],
@@ -49,8 +49,14 @@ async function play(map: string) {
     ownLate = Math.max(ownLate, now - last - 5);
     last = now;
   }, 5);
-  const crew = Array.from({ length: players }, () => ({ arrivals: [] as Arrival[], errors: [] as string[], last: 0 }));
-  const clients = [];
+  const began = performance.now();
+  const crew = Array.from({ length: players }, () => ({
+    arrivals: [] as Arrival[],
+    errors: [] as string[],
+    marks: [] as string[],
+    last: 0,
+  }));
+  const clients: InstanceType<typeof side.CoopClient>[] = [];
   for (const one of crew) {
     const client = new side.CoopClient(
       url,
@@ -66,13 +72,13 @@ async function play(map: string) {
       setup,
     );
     client.probe = {
-      arrival: (at, _tick, _bytes, _parse, _queued, _delay, jitter, latency) => {
-        if (one.last) one.arrivals.push({ at, gap: at - one.last, jitter, latency });
+      arrival: (at, tick, _bytes, _parse, _queued, _delay, jitter, latency) => {
+        if (one.last) one.arrivals.push({ at, tick, gap: at - one.last, jitter, latency });
         one.last = at;
       },
       shown: () => {},
       input: () => {},
-      mark: () => {},
+      mark: (label) => void one.marks.push(`${label} at ${((performance.now() - began) / 1000).toFixed(1)} s`),
     };
     clients.push(client);
     await delay(1500);
@@ -81,28 +87,51 @@ async function play(map: string) {
   const input = setInterval(() => {
     for (const client of clients) {
       client.alpha(performance.now());
-      if (client.round > 0) client.input(side.idle());
+      if (client.round > 0) client.input({ ...side.idle(), x: Math.sin(performance.now() / 1500) });
     }
   }, 1000 / 60);
   await delay(3000);
   ownLate = 0;
   for (const one of crew) one.arrivals.length = 0;
+  // The room's own account of the same seconds: its clock is not this one's.
   await delay(seconds * 1000);
+  const stats = await fetch(new URL(`${url.pathname}/stats`, base))
+    .then((r) => r.json() as Promise<{ windows?: import("../src/coop/protocol").RoomStats[]; now: string }>)
+    .catch(() => undefined);
   clearInterval(input);
   clearInterval(own);
   for (const client of clients) client.leave();
-  for (const [i, { arrivals, errors }] of crew.entries()) {
+  for (const [i, { arrivals, errors, marks }] of crew.entries()) {
     const uneven = arrivals.filter((a) => a.jitter > 80).length;
     console.log(
       `| ${map} | ${i + 1} | ${(arrivals.length / seconds).toFixed(1)} | ${spread(arrivals.map((a) => a.gap))} | ${arrivals.filter((a) => a.gap > 100).length} | ${spread(arrivals.map((a) => a.jitter))} | ${((100 * uneven) / Math.max(1, arrivals.length)).toFixed(1)}% | ${spread(arrivals.flatMap((a) => (a.latency === undefined ? [] : [a.latency])))} | ${Math.round(ownLate)} | ${errors.join("; ")} |`,
     );
+    if (errors.length || marks.length) console.error(`${map}, player ${i + 1}: ${marks.slice(0, 12).join(", ")}`);
     const start = arrivals[0]?.at ?? 0;
+    // Second by second: the ticks the room got through by this clock, and the snapshots they came in.
+    const by: string[] = [];
+    for (let s = 0; s < seconds; s += 5) {
+      const some = arrivals.filter((a) => a.at - start >= s * 1000 && a.at - start < (s + 5) * 1000);
+      if (some.length < 2) continue;
+      const span = (some.at(-1)!.at - some[0].at) / 1000;
+      by.push(
+        `${((some.at(-1)!.tick - some[0].tick) / span).toFixed(1)}t ${(some.length / span).toFixed(0)}s ${Math.round(Math.max(...some.map((a) => a.jitter)))}ms`,
+      );
+    }
+    console.error(`${map}, player ${i + 1}, each 5 s, clock ticks (30 due), snapshots and worst jitter: ${by.join(" | ")}`);
     const stalls = arrivals.filter((a) => a.gap > 100).slice(0, 20);
     if (stalls.length)
       console.error(
         `${map}, player ${i + 1}, gaps: ${stalls.map((a) => `${Math.round(a.gap)} ms at ${((a.at - start) / 1000).toFixed(1)} s`).join(", ")}`,
       );
   }
+  if (stats?.windows)
+    console.error(
+      `${map}, the room's own seconds (ms:steps/most at once/longest gap): ${stats.windows
+        .slice(-40)
+        .map((w) => `${w.windowMs}:${w.ticks}/${w.burstMax}/${w.timerGapMaxMs}`)
+        .join(" ")}`,
+    );
 }
 
 console.log(`# The line to ${new URL(base).host}, with no page\n`);
