@@ -414,6 +414,7 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       // 40 rather than 50 (Cody, 2026-12-23): in bot matches about six enemies had
       // a line on a man near an open flag instead of nine, and flanking was as common.
       teamSize: 40,
+      lull: true,
       phases: [
         { flags: ["A", "B", "C"], spawn: { red: { x: 123, z: 0 }, blue: { x: -4, z: 0 } } },
         { flags: ["D", "E", "F"], spawn: { red: { x: 74, z: 0 }, blue: { x: -80, z: 0 } } },
@@ -429,8 +430,9 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       // The lanes stay apart; men only gather before each rush on the main effort's
       // flag.
       waves: true,
-      // Germany won 10 of 16 bot matches at 40 a side with these (2026-12-25).
-      pool: { perSoldier: 8.25, perPhase: 2.25 },
+      // Germany won 10 of 16 bot matches at 40 a side with these, and 13 of 16
+      // with 8.25 and 2.25 (2026-12-27).
+      pool: { perSoldier: 7, perPhase: 2 },
       clock: { start: 510, perPhase: 375 },
       // At the whistle the grey columns march on the canal behind the guns.
       // Sunday morning: the bells ring for mass for the first seconds, until

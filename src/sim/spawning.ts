@@ -5,7 +5,7 @@
 // method of the same name that calls each.
 import { forwardDeployment } from "../deployment";
 import { squadDeployment } from "../player-squads";
-import { frontSpawn } from "../spawn-front";
+import { hiddenFrontSpawn, safeSpawnRules } from "../safe-spawn";
 import { respawnPlace } from "../respawn-spots";
 import { dismount, kitOwns, setsUpKit } from "../emplacements";
 import { soldierHealth } from "../weapon-stats";
@@ -88,7 +88,7 @@ export function respawn(g: Game, p: Soldier) {
     p.z = s.z + (Math.floor(p.teamIndex / columns) - (rows - 1) / 2) * 1.8;
   }
   p.slide = p.away = p.chute = p.aloft = p.burdened = p.horse = p.thrown = undefined;
-  const line = holdSpawn(g, p) ?? frontSpawn(g, p);
+  const line = holdSpawn(g, p) ?? hiddenFrontSpawn(g, p);
   if (line) {
     p.x = line.x;
     p.z = line.z;
@@ -193,7 +193,7 @@ export function respawn(g: Game, p: Soldier) {
   p.recoilPitch = p.recoilYaw = p.recoilShots = 0;
   p.lastShotAt = -1000;
   p.barrel = { heat: 0, overheated: false };
-  p.protectedUntil = g.tick + 60;
+  p.protectedUntil = g.tick + safeSpawnRules.protectedTicks;
   p.path = [];
   p.artilleryEvade = null;
   p.target = -1;

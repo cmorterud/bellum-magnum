@@ -60,6 +60,8 @@ export const zeroHourRules = {
   holdTicks: 6 * 30,
   // After a phase falls, the guns need this long to lift onto the next line.
   liftDelay: 3 * 30,
+  // A bombardment that ends a lull lasts this many seconds, where the map gives none.
+  lullBombard: 6,
   // How far behind the barrage attacking bots keep.
   followGap: 15,
   // No shell falls this close to a side's current spawn line.
@@ -275,24 +277,30 @@ function phaseBombardment(
 
 // After a phase falls (called from advanceOffensive with the new phase open):
 // on a creeping map the guns lift onto the next line, starting just ahead of
-// the leading attackers, and walk in again.
-export function liftBarrage(g: Game) {
+// the leading attackers, and walk in again. With a lull first (`quiet`, its
+// ticks; src/lull.ts) the attack forms its line close to the next flags, so the
+// guns fall on those for the last of the quiet and the whistles blow as they lift.
+export function liftBarrage(g: Game, quiet = 0) {
   const o = g.offensive,
     z = o?.zeroHour,
     plan = g.map.offensive?.zeroHour;
   if (!o || !z || !plan || o.phase >= o.phases.length) return;
-  if (!plan.creep) {
-    if (plan.phaseBombard) {
-      const b = phaseBombardment(g, o.phase, o.attacker, g.tick + zeroHourRules.liftDelay, plan.phaseBombard);
-      z.barrages.push(b);
-      g.emit({ type: "zeroHour", phase: "barrage", barrage: b.id, kind: "bombard", team: o.attacker, start: b.start });
-    }
+  const seed = (g.seed ^ (0x51ed27 + o.phase * 7919)) >>> 0;
+  if (!plan.creep || quiet) {
+    // A barrage still walking onto the line just taken stops where it is.
+    if (quiet) for (const b of z.barrages) b.end = Math.min(b.end, g.tick);
+    const seconds = plan.phaseBombard ?? (quiet ? zeroHourRules.lullBombard : 0);
+    if (!seconds) return;
+    const b = phaseBombardment(g, o.phase, o.attacker, g.tick + Math.max(zeroHourRules.liftDelay, quiet - seconds * 30), seconds);
+    z.barrages.push(b);
+    g.emit({ type: "zeroHour", phase: "barrage", barrage: b.id, kind: "bombard", team: o.attacker, start: b.start });
+    const box = quiet ? boxBarrage(g.map, ++g.artillery.missionSequence, o.phase, o.attacker, b.end, seed ^ 0x3b0c5) : undefined;
+    if (box) z.barrages.push(box);
     return;
   }
   const d = attackSign(o.attacker);
   // A barrage still walking onto the line just taken stops where it is.
   for (const b of z.barrages) if (b.kind !== "bombard") b.end = Math.min(b.end, g.tick);
-  const seed = (g.seed ^ (0x51ed27 + o.phase * 7919)) >>> 0;
   // The next flag along the same trench (a front line taken flag by flag):
   // nothing beyond the line just taken to walk onto, so the guns box the
   // next flag straight away.
@@ -443,6 +451,8 @@ export function attackLimit(g: Pick<Game, "map" | "offensive" | "tick">): number
   for (const b of z.barrages) {
     // A later phase's bombardment: form up short of it until it lifts.
     if (b.kind === "bombard" && b.phase > 0 && g.tick < b.end) {
+      // In a lull the line they form keeps them off (src/lull.ts).
+      if (o.lull && g.tick < o.lull.until) continue;
       const line = b.from - zeroHourRules.followGap;
       limit = limit === null ? line : Math.min(limit, line);
       continue;

@@ -88,6 +88,31 @@ export function drawIronMark(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.strokeRect(x - r, y - r, r * 2, r * 2);
 }
 
+/** What a squadmate pointed at (src/coop/squad-marks.ts): a ring for a place, a downward wedge for an enemy. */
+export function drawSquadMark(ctx: CanvasRenderingContext2D, x: number, y: number, hostile: boolean, size = 1) {
+  const r = 5 * size;
+  ctx.beginPath();
+  if (hostile) {
+    ctx.moveTo(x - r, y - r * 1.5);
+    ctx.lineTo(x + r, y - r * 1.5);
+    ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fillStyle = enemyColour;
+    ctx.fill();
+  } else ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.lineWidth = hostile ? 1.4 : 4;
+  ctx.strokeStyle = hostile ? "#f4f1e6" : "#0d1a1c";
+  ctx.stroke();
+  if (hostile) return;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#f4f1e6";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, 1.8 * size, 0, Math.PI * 2);
+  ctx.fillStyle = allyColour;
+  ctx.fill();
+}
+
 /** An aid post on the minimap or the artillery map: a red cross on a white square. */
 export function drawAidMark(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
   ctx.fillStyle = "#0d1a1c";

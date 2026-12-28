@@ -23,6 +23,14 @@ soldier beckons. Weapon actions take priority and the call still goes through.
 Each player can place a new marker every five seconds. Rebind **On me** in
 Controls.
 
+Press **Y** or the middle mouse button to point at whatever is under your
+sights: an enemy, his tank, a flag, a wounded comrade or just a place. Your
+squad (`src/player-squads.ts`) sees it with your name for eight seconds (six
+for an enemy or tank) over the battle, on the minimap and on the map, and hears
+one tick. With the map (**N**) open, Y points at the cursor. A squadmate who
+points at your mark answers it, and yours then says they are going
+(`pointOut` in `src/spotting.ts`).
+
 After a completed round, the scoreboard stays open. Each player can choose a new kit and click **Ready for rematch** or cancel their ready state. The room waits five minutes for everyone still in it to be ready, or for the leader to move the squad; if it closes, **Rejoin the squad** (or the leader's **Move the squad** button) opens it again at the same address; a player who drops for more than 5 seconds no longer holds up the rest, and their seat is emptied after a minute, and a player who joins during the lobby readies up with the others. The next round uses the same invite and player seats with a fresh battlefield and score. A reconnect during the rematch lobby restores the previous result and ready selection.
 
 For the Fort Vaux immersion check, start at the Barracks and follow the signs to the Cistern: east out of the Barracks and down the stair on the right. Listen for the longer reflections and water drips at the bottom, and for the short reflections of the Service Passage. From the Barracks, you can also follow the Sunken Yard signs south and cross to the East Casemate. The Yard has open-air wind and dry reports. Try the routes with audio muted to check that the signs and painted Cistern markers are enough to navigate.

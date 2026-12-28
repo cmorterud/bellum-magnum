@@ -25,7 +25,7 @@ import type { Game } from "../simulation";
 import { resolveTeamSize } from "../combat-rules";
 import { difficulties, type Event, type Difficulty, type Team } from "../sim-types";
 import { idle, type Command } from "../command";
-import type { V3 } from "../engine/vec";
+import type { V3, Vec } from "../engine/vec";
 import { type StepTicks, ticksPerSecond } from "../engine/tick";
 import { mapTraits } from "../map-traits";
 import { supportsTanks } from "../tanks";
@@ -36,10 +36,7 @@ import type { SpotMark } from "../spotting";
 import type { RoundHonours } from "../round-honours";
 import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 
-// What each number changed. Those before 43 are in this file's history.
-// 43: slides and dives (src/dash.ts): Soldier.dash and nextDash, and the dash event.
-// 44: close-quarters weapons (src/close-quarters.ts): the shotgun, smg and club
-// weapon kinds, Soldier.club and the "club" melee.
+// What each number changed. Those before 45 are in this file's history.
 // 45: valour (src/valour.ts): Command.valour, Soldier.valour in the local
 // snapshot, the snapshot's strafes, and the valour and strafe events.
 // 46: a player's section (src/section.ts): Command.order, the snapshot's
@@ -137,7 +134,11 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // enemy's tank and the patrol car on the Spring Offensive's mission field, and "eye" and "marked" events.
 // 115: one great moment on each big map (src/moments.ts): Snapshot.moment and "moment" events, the ground it opens
 // by a patch's name, Ypres's mine fired by hand, and new boxes at Mons, Verdun and Gallipoli.
-// 119: the Dawn Patrol flies two crews (src/missions/dawn/crews.ts): AirState.crews, MissionState.crewmen, and four seats on that field.
+// 116: a mark names who pointed, and can be a tank, a flag or a fallen friend (SpotMark, src/spotting.ts).
+// 117: Lights Out's shell store and gong (src/missions/raid-store.ts): bays dug in the map, "fuse" and "heard"
+// mission events, MissionGoal.near and a mine that players light.
+// 118: the quiet after a flag falls (src/lull.ts): OffensiveState.lull, wounds dressed below 90 while it lasts, and 3 s unhurt after coming back.
+// 119: the Dawn Patrol flies two crews (src/missions/dawn/crews.ts): AirState.crews, MissionState.crewmen, and four seats on that field. 117 and 118 shipped with it.
 export const coopProtocol = 119;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
@@ -312,7 +313,7 @@ export type Join = {
 // this input was taken; the room judges their shots there (src/lag-compensation.ts).
 // profile: the sender is recording a profile (src/coop/net-profile.ts), so the
 // room adds its own numbers to that player's snapshots once a second.
-// spot: the Spot key, pressed this tick (src/spotting.ts).
+// spot: the Spot key, pressed this tick (src/spotting.ts); point: where on the open map, if it was.
 // watch: while dead, the soldier the sender is watching (src/spectate.ts).
 export type Input = {
   type: "input";
@@ -321,6 +322,7 @@ export type Input = {
   salute?: true;
   rally?: true;
   spot?: true;
+  point?: Vec;
   watch?: number;
   ping?: number;
   view?: number;
@@ -1079,6 +1081,8 @@ export function readClientMessage(
   if (value.salute === true) input.salute = true;
   if (value.rally === true) input.rally = true;
   if (value.spot === true) input.spot = true;
+  const { point } = value;
+  if (record(point) && numberWithin(point.x, -2000, 2000) && numberWithin(point.z, -2000, 2000)) input.point = { x: point.x, z: point.z };
   if (Number.isSafeInteger(value.watch) && numberWithin(value.watch, 0, 2 * coopMaxTeamSize)) input.watch = value.watch as number;
   // A malformed report is ignored rather than ejecting the player.
   if (Number.isSafeInteger(value.ping) && numberWithin(value.ping, 0, maxReportedPing)) input.ping = value.ping as number;

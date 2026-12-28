@@ -78,6 +78,7 @@ export function startSimWorker() {
       rain: rainOn,
       zeroHour: params.get("zerohour") !== "0",
       scenes: params.get("scenes") !== "0",
+      lulls: params.get("lulls") !== "0",
       standTo: game.standTo,
       missionFrom: map.mission && resumeFor(difficulty),
       loadout: chosenLoadout,

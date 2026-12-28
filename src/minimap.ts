@@ -15,7 +15,7 @@ import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import type { Team } from "./sim-types";
 import { aidPostsOpen } from "./aid-posts";
-import { allyMarks, drawAidMark, drawAllyDot, drawIronMark, fitCanvas } from "./ally-marks";
+import { allyMarks, drawAidMark, drawAllyDot, drawIronMark, drawSquadMark, fitCanvas } from "./ally-marks";
 import { armoured } from "./iron-rules";
 import { sidePosts } from "./artillery";
 
@@ -76,6 +76,8 @@ export class Minimap {
     c.getContext("2d", { willReadFrequently: true });
     return c;
   })();
+  /** What the player's squad has pointed at (src/coop/squad-marks.ts), online. */
+  marks: () => readonly { at: Vec; hostile: boolean }[] = () => [];
   private frameSize = 0;
   private player = document.createElement("i");
   private barrage = document.createElement("i");
@@ -341,5 +343,12 @@ export class Minimap {
       drawAllyDot(ctx, mid + dx * scale, mid + dz * scale, a.human, this.frameSize < 150 ? 0.85 : 1, a.section);
     }
     ctx.globalAlpha = 1;
+    // What the squad has pointed at, on the rim when it is farther off.
+    for (const { at, hostile } of this.marks()) {
+      const dx = at.x - this.centre.x,
+        dz = at.z - this.centre.z,
+        k = Math.min(1, rim / Math.max(1, Math.hypot(dx, dz)));
+      drawSquadMark(ctx, mid + dx * k * scale, mid + dz * k * scale, hostile, this.frameSize < 150 ? 0.85 : 1);
+    }
   }
 }

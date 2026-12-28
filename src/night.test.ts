@@ -21,9 +21,9 @@ it("is Ypres's ground after dark, with a raiding party each side", () => {
   // The same trenches, wire, flags and spawns: knowing the day map is knowing this one.
   for (const key of ["sectors", "spawn", "playArea", "boundary", "width", "depth"] as const)
     expect(nightRaidMap[key], key).toBe(trenchMap[key]);
-  // A dugout and a side trench are dug into it, and nothing else is moved.
+  // A dugout, a side trench and the two bays of the shell store are dug into it, and nothing else is moved.
   expect(nightRaidMap.boxes.slice(0, trenchMap.boxes.length)).toEqual(trenchMap.boxes);
-  expect(nightRaidMap.terrain!.heights.filter((h, i) => h !== trenchMap.terrain!.heights[i]).length).toBe(36 + 6 + 12);
+  expect(nightRaidMap.terrain!.heights.filter((h, i) => h !== trenchMap.terrain!.heights[i]).length).toBe(36 + 6 + 12 + 14);
   // Its German wire has no gaps left in it but the patrol's gate.
   expect(nightRaidMap.wireBelts!.slice(0, trenchMap.wireBelts!.length)).toEqual(trenchMap.wireBelts);
   expect(trenchGround(nightRaidMap)).toBe(true);

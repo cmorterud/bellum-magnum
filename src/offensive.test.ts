@@ -1,3 +1,4 @@
+import { lullRules } from "./lull";
 import { describe, expect, it, vi } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
 import { trenchMap, ypresMap } from "./trench-map";
@@ -121,7 +122,8 @@ describe("attack and defend", () => {
       flags: ["A", "B"],
       added: { seconds: plan.clock.perPhase, reinforcements: added },
     });
-    expect(g.offensive!.deadline).toBe(before.deadline + plan.clock.perPhase * 30);
+    // The quiet that follows is off the clock.
+    expect(g.offensive!.deadline).toBe(before.deadline + plan.clock.perPhase * 30 + lullRules.ticks);
     expect(g.reinforcements.remaining.blue).toBe(before.pool + added);
     expect(g.sectors.map((s) => flagStatus(g, s))).toEqual(["taken", "taken", "open", "open", "locked", "locked", "locked", "locked"]);
     // ANZAC deploys 40 m behind Quinn's Post rather than at its planned spot.

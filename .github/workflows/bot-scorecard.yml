@@ -26,7 +26,7 @@ on:
         description: Soldiers a side (blank = the map's own)
         default: ""
       brackets:
-        description: Which matches to play, comma separated (ladder, standins)
+        description: Which matches to play, comma separated (ladder, standins; or rhythm alone, tools/rhythm-audit.ts)
         default: ladder,standins
       shards:
         description: Machines a map's matches are split across, by seed (1-8)
@@ -86,7 +86,21 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
+      # The lulls after a fallen flag and where men come back, one line a match in the log.
+      - name: Play rhythm matches
+        if: inputs.brackets == 'rhythm'
+        env:
+          MAP: ${{ matrix.map }}
+          SEEDS: ${{ inputs.seeds }}
+          SHARD: ${{ matrix.shard }}
+          SHARD_LIST: ${{ needs.plan.outputs.shards }}
+        run: |
+          machines=$(jq -n --argjson s "$SHARD_LIST" '$s | length')
+          npx esbuild tools/rhythm-audit.ts --bundle --platform=node --format=esm --outfile=/tmp/rhythm.mjs
+          seq "${SEEDS%-*}" "${SEEDS#*-}" | awk -v n="$machines" -v k="$SHARD" 'NR % n == k' \
+            | xargs -P 4 -I{} node /tmp/rhythm.mjs "$MAP" {}
       - name: Play seeded bot matches
+        if: inputs.brackets != 'rhythm'
         env:
           MAP: ${{ matrix.map }}
           MODES: ${{ github.event_name == 'workflow_dispatch' && inputs.modes || 'default' }}
@@ -131,7 +145,7 @@ jobs:
           retention-days: 14
   report:
     needs: matches
-    if: always()
+    if: always() && inputs.brackets != 'rhythm'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

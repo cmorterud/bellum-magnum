@@ -31,8 +31,10 @@ import {
   setBeats,
   spareBeats,
   starts,
+  store,
   type Spot,
 } from "./raid-ground";
+import { blownFor, isFuse, litFuse, loneFuse, storeGoals, storeRules, tendStore } from "./raid-store";
 import { kitRaider } from "./raider";
 import type { CrewRole, MissionGoal, MissionPlan, MissionScript, MissionState, Post, Sentry } from "./types";
 import { keepWatch, runTo, sentry, sentryCommand, watching } from "./watch";
@@ -40,7 +42,7 @@ import { keepWatch, runTo, sentry, sentryCommand, watching } from "./watch";
 export const lightsOutRules = {
   lineTicks: 3 * 30,
   plansTicks: 4 * 30,
-  sentries: { recruit: 7, regular: 9, veteran: 11 },
+  sentries: { recruit: 7, regular: 9, veteran: 9 },
   patrol: { recruit: 2, regular: 2, veteran: 3 },
   // Flares over the field before anyone is found: from the pop to the light, how long one burns, and
   // the least and most ticks of dark between two.
@@ -55,26 +57,34 @@ export const lightsOutRules = {
   powerTicks: 45,
   lanterns: 2,
   sleepers: { recruit: 1, regular: 2, veteran: 2 },
+  // How long the gong takes to unhook. Without it only the noise can wake the whole line, and later.
+  gongTicks: 60,
+  deaf: 1.6,
   // A shout wakes everyone this near. One of them runs for the gong and beats it so long; if he
   // falls, another goes after a while. With nobody to run, the noise itself wakes the rest in the end.
   shout: 17,
-  runs: 40,
-  rings: 70,
+  runs: 60,
+  rings: 4 * 30,
   next: 4 * 30,
   noise: 25 * 30,
   // After the alarm: men after them at once, for one player and for each more, and how often another comes.
-  hunters: { recruit: 3, regular: 4, veteran: 5 },
+  hunters: { recruit: 3, regular: 3, veteran: 4 },
   huntersEach: 1,
-  huntEvery: { recruit: 13 * 30, regular: 9 * 30, veteran: 7 * 30 },
+  huntEvery: { recruit: 13 * 30, regular: 9 * 30, veteran: 9 * 30 },
   // With the telephone dead the help comes slower and there is less of it.
   cutSlows: 2,
   cutSpares: 2,
   flareEvery: 24 * 30,
   // The theft is found out this long after it, longer with the telephone dead, and at once where a guard has shouted.
   found: { clean: 40 * 30, cut: 20 * 30, messy: 3 * 30 },
+  // On the hardest level the staff burn the plans once the gong has gone: the party has this long, and longer
+  // with the telephone dead.
+  burn: { clean: 60 * 30, cut: 20 * 30 },
   // Then our guns put a wall of shells round the trench: behind it and to both sides, one every so many ticks. None
   // comes nearer than this to anybody of the party or to his way home. Through it their help comes slower still.
   box: { every: 13, clear: 20, west: 38, side: 26, behind: 12, slows: 1.4 },
+  // The last man down may drag himself up at least so often.
+  winds: 2,
   // How near the sap the whole party must be to be home.
   home: 5,
 };
@@ -113,7 +123,9 @@ export const alarmed = (m: MissionState) => m.tally.alarm !== undefined;
 function orders(m: MissionState) {
   const cut = goal(m, "line")!.done;
   if (goal(m, "plans")!.done) return alarmed(m) ? "They know! Run home, our guns cover you" : "Go home before they find out";
+  if (alarmed(m) && m.tally.burns) return "They know! Take the plans before they burn them";
   if (alarmed(m)) return "They know you're here! Steal the plans, then run home";
+  if (m.stage === "blown") return "They are all looking at the crater. Steal the plans";
   return cut ? "Steal the plans. Don't be seen" : "Cut the phone line for more time. Steal the plans";
 }
 
@@ -246,7 +258,7 @@ function stir(g: Game, m: MissionState, by: Soldier) {
   if (m.tally.found) sooner(g, m, lightsOutRules.found.messy);
   m.tally.shout = g.tick;
   m.tally.runs = g.tick + lightsOutRules.runs;
-  g.emit({ type: "mission", phase: "stir", actor: by.id });
+  g.emit({ type: "mission", phase: goal(m, "gong")!.done ? "heard" : "stir", actor: by.id });
 }
 function spread(g: Game, m: MissionState) {
   const men = awake(g, m);
@@ -266,7 +278,7 @@ function spread(g: Game, m: MissionState) {
     m.tally.runs = g.tick + lightsOutRules.next;
     if (dist(runner, to) < 1.3) role.rings ??= g.tick;
     if (role.rings !== undefined && g.tick - role.rings >= lightsOutRules.rings) return raise(g, m, runner);
-  } else if (g.tick >= m.tally.runs) {
+  } else if (g.tick >= m.tally.runs && !goal(m, "gong")!.done) {
     // Whoever is nearest the gong, of those who aren't out in the field.
     const next = men.filter((p) => p.x > 38).sort((a, b) => apart(a, to) - apart(b, to))[0];
     if (next) {
@@ -274,7 +286,7 @@ function spread(g: Game, m: MissionState) {
       next.path = [];
     }
   }
-  if (g.tick - m.tally.shout >= lightsOutRules.noise) raise(g, m, runner ?? men[0]);
+  if (g.tick - m.tally.shout >= lightsOutRules.noise * (goal(m, "gong")!.done ? lightsOutRules.deaf : 1)) raise(g, m, runner ?? men[0]);
 }
 
 // Comrades found dead this match; the simulation's own.
@@ -286,8 +298,8 @@ function raise(g: Game, m: MissionState, by: Soldier) {
   m.deadline = m.clock = undefined;
   g.emit({ type: "mission", phase: "alarm", actor: by.id });
   if (g.botSettings.difficulty === "veteran" && !goal(m, "plans")!.done) {
-    finish(g, m, "failed", "They raised the alarm");
-    return;
+    m.tally.burns = m.deadline = g.tick + lightsOutRules.burn.clean + (goal(m, "line")!.done ? lightsOutRules.burn.cut : 0);
+    m.clock = "PLANS BURN IN";
   }
   m.orders = orders(m);
   // The nearest come for them at once; the rest stand to at their posts, awake now.
@@ -328,10 +340,21 @@ function help(g: Game, m: MissionState) {
     onDifficulty(g, lightsOutRules.hunters) + lightsOutRules.huntersEach * (party.length - 1) - (cut ? lightsOutRules.cutSpares : 0);
   if (hunters(g, m).length >= most) return;
   const door = doors
+    // None out of the crater, nor from behind it.
+    .filter((d) => blownFor(g) === undefined || Math.hypot(d.x - store.x, d.z - store.z) > 26)
     .map((d) => at(g, d))
     .filter((d) => party.every((p) => dist(p, d) > 20))
     .sort((a, b) => apart(a, party[0]) - apart(b, party[0]))[0];
   if (door) bringOn(g, m, door, { kind: "hunt" });
+}
+
+/** The store has gone up. */
+function blown(g: Game, m: MissionState) {
+  // Nobody comes to help for a while, and whoever was found out is no better known for it.
+  if (alarmed(m)) m.tally.next = Math.max(m.tally.next, g.tick + storeRules.gapes / 2);
+  else if (m.tally.found) sooner(g, m, storeRules.gapes / 2);
+  if (!goal(m, "plans")!.done) m.stage = "blown";
+  m.orders = orders(m);
 }
 
 // ---- The run home ------------------------------------------------------------
@@ -407,16 +430,26 @@ function homeward(g: Game, m: MissionState) {
 
 export const lightsOut: MissionScript = {
   plan,
+  // The one crater of the night is the shell store's.
+  field: (map) => ({ ...map, mine: { ...store, seconds: 0 } }),
   begin(g, m) {
     m.stage = "out";
+    // One man's fall is not the end of it on any level: it is a long way back to here.
+    m.winds = Math.max(m.winds, lightsOutRules.winds);
     m.goals = [
       job(g, "line", "Phone line", "CUT THE LINE", phoneLine, lightsOutRules.lineTicks, "PHONE LINE CUT · YOU HAVE MORE TIME"),
       job(g, "plans", "Plans", "STEAL THE PLANS", dugout, lightsOutRules.plansTicks, "YOU HAVE THE PLANS"),
       job(g, "power", "Lights", "PUT OUT THE LIGHTS", lever, lightsOutRules.powerTicks, "THE LIGHTS ARE OUT"),
+      {
+        ...job(g, "gong", "Gong", "TAKE DOWN THE GONG", gong, lightsOutRules.gongTicks, "NO GONG · THEY CAN'T WAKE THE WHOLE LINE"),
+        near: storeRules.near,
+      },
+      ...storeGoals(g),
       { ...job(g, "home", "Your trench", "", jumpOff, 1, ""), mark: "HOME", place: true, open: false },
     ];
     m.goals[0].mark = "CUT";
-    m.goals[2].mark = "LIGHTS";
+    Object.assign(m.goals[2], { mark: "LIGHTS", near: storeRules.near });
+    m.goals[3].mark = "GONG";
     m.orders = `Cross to the German trench. ${orders(m)}`;
     found.set(m, new Set());
     setWatch(g, m);
@@ -428,6 +461,7 @@ export const lightsOut: MissionScript = {
     if (g.tick === m.began) for (const p of players(g)) kitRaider(g, p);
     recover(g);
     searchlight(g, m);
+    if (tendStore(g, m)) blown(g, m);
     m.asleep = enemies(g)
       .filter((p) => p.hp > 0 && watching(m, p)?.asleep)
       .map((p) => p.id);
@@ -435,6 +469,10 @@ export const lightsOut: MissionScript = {
     if (!alarmed(m)) {
       let lost = found.get(m);
       if (!lost) found.set(m, (lost = new Set()));
+      // Nobody wonders at the dead the shell store left.
+      const gone = blownFor(g);
+      if (gone !== undefined && gone < 60)
+        for (const p of enemies(g)) if (p.hp <= 0 && Math.hypot(p.x - store.x, p.z - store.z) < 26) lost.add(p.id);
       const by = keepWatch(g, m, lost);
       if (by) stir(g, m, by);
       if (isStirred(m)) spread(g, m);
@@ -443,13 +481,17 @@ export const lightsOut: MissionScript = {
     } else {
       light(g, m);
       help(g, m);
+      if (m.tally.burns && !goal(m, "plans")!.done && g.tick >= m.tally.burns) finish(g, m, "failed", "They burned the plans");
     }
     keepCount(g, m);
     if (!m.result) homeward(g, m);
   },
   done(g, m, q, by) {
-    if (q.id === "power") {
-      blackout(g, m, by);
+    if (q.id === "power") return blackout(g, m, by);
+    if (isFuse(q)) return litFuse(g, m, q);
+    if (q.id === "gong") {
+      // Whoever was on his way to it turns on the party.
+      for (const p of enemies(g)) if (m.roles[p.id]?.kind === "gong") m.roles[p.id] = { kind: "hunt" };
       return;
     }
     hearten(g);
@@ -457,8 +499,16 @@ export const lightsOut: MissionScript = {
       goal(m, "home")!.open = true;
       open(g, m, "home");
       missed(g, m);
-    } else if (m.tally.found && !alarmed(m) && !m.tally.messy) m.tally.found = m.deadline = m.tally.found + lightsOutRules.found.cut;
+      if (alarmed(m)) m.deadline = m.clock = undefined;
+    } else if (m.tally.burns) m.tally.burns = m.deadline = m.tally.burns + lightsOutRules.burn.cut;
+    else if (m.tally.found && !alarmed(m) && !m.tally.messy) m.tally.found = m.deadline = m.tally.found + lightsOutRules.found.cut;
     m.orders = orders(m);
+  },
+  view: {
+    chip(g) {
+      const lone = loneFuse(g);
+      return lone && { text: `OTHER FUSE ${Math.ceil(lone.left / 30)}s`, urgent: true };
+    },
   },
   play(g, m, p) {
     if (m.result) return undefined;

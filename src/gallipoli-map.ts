@@ -459,6 +459,7 @@ const gallipoli = onceWork(function* () {
       // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
+      lull: true,
       // August 1915 in order: the foothills, Lone Pine and Quinn's Post as the
       // diversion, the Nek and Baby 700, then the summit. The fight swings
       // south and centre, then north, then up.
@@ -475,8 +476,9 @@ const gallipoli = onceWork(function* () {
       ],
       waves: true,
       stand: true,
-      // ANZAC won 3 of 4 bot matches at 40 a side with these (2026-12-24).
-      pool: { perSoldier: 4.5, perPhase: 1.25 },
+      // With the quiet after each flag and the Nek's cliff to blow, ANZAC won 9 of 10
+      // bot matches at 40 a side with 4.5 and 1.25, and 4 of 13 with 3 and 1 (2026-12-28).
+      pool: { perSoldier: 3.5, perPhase: 1 },
       clock: { start: 450, perPhase: 240 },
       // August 1915: the ships and the few guns ashore shelled the Ottoman
       // trenches, then lifted at zero hour and the line went over. There was no

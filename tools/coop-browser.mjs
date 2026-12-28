@@ -821,6 +821,18 @@ try {
     async () => !(await text(first, "#coop-rally")) && !(await text(second, "#coop-rally")),
     12_000,
   );
+  // The guest points at a place on the map; the host sees who pointed, and answers on his own.
+  for (const player of [second, first]) await press(player, "KeyN");
+  await press(second, "KeyY");
+  await waitFor("the guest's mark on the host's screen", async () =>
+    (await state(first)).marks.some((mark) => /^◆ (Here|Flag \w+) · /.test(mark.text)),
+  );
+  await press(first, "KeyY");
+  await waitFor("both to see the host's mark or answer", async () => {
+    const seen = await Promise.all([state(first), state(second)]);
+    return seen.every(({ marks }) => marks.length === 2 || marks[0]?.text.includes("going"));
+  });
+  for (const player of [second, first]) await press(player, "KeyN");
 
   if (dropIn) {
     // A third and fourth player open the invite while the round runs: each

@@ -1940,6 +1940,7 @@ export function installReviewHooks(host: ReviewHost) {
               gestureHands: host.renderer.reviewGestureHands(),
               coopVoicesPlayed: host.audio?.stats.byKind.voice ?? 0,
               rallies: coopState.rallies,
+              marks: coopState.marks,
               salutes: coopState.salutes,
             },
     });

@@ -836,6 +836,7 @@ function* build() {
       // 40 rather than 64 (Cody, 2026-12-23): in bot matches about seven enemies had
       // a line on a man near an open flag instead of twelve, and flanking was as common.
       teamSize: 40,
+      lull: true,
       // How far back the British come up sets the balance: in bot matches Germany
       // won 0 of 3 with them 10 m nearer and 4 of 4 with them 10 m further back,
       // and 2 of 4 here (2026-12-25).

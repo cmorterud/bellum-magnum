@@ -32,7 +32,8 @@ export function missionClock(g: Game) {
 export function missionStrip(g: Game) {
   const m = g.mission!;
   const jobs = m.goals
-    .filter((q) => !q.place && q.id !== "jump")
+    // A job nobody has to do shows only near it, and until it is done.
+    .filter((q) => !q.place && q.id !== "jump" && !(q.near && (q.done || dist(g.localPlayer, q) > q.near)))
     .map((q) => {
       const state = q.until !== undefined || (q.urgent && !q.done) ? "ticking" : q.done ? "done" : q.open ? "" : "shut";
       const air =
@@ -139,7 +140,7 @@ export function missionLabels(
   const ticking = m.goals.some((q) => q.until !== undefined && !q.wait);
   const marks = m.goals
     .map((q, i) => ({ q, n: i + 1 }))
-    .filter(({ q }) => (q.open && !q.done && (!ticking || q.urgent)) || q.until !== undefined)
+    .filter(({ q }) => (q.open && !q.done && (!ticking || q.urgent) && !(q.near && dist(p, q) > q.near)) || q.until !== undefined)
     .sort((a, b) => dist(p, a.q) - dist(p, b.q))
     .map(({ q, n }) => mark(q, n));
   return [...marks, ...doubts];
@@ -235,10 +236,17 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       : undefined;
   if (e.phase === "spotted") return { text: "A GUARD SEES YOU · STOP HIM", good: false };
   if (e.phase === "stir") return { text: "ONE RUNS FOR THE GONG · STOP HIM", good: false };
+  if (e.phase === "heard") return { text: "HE SHOUTED · STOP WHOEVER HEARD HIM", good: false };
+  if (e.phase === "fuse") return { text: "THE FUSE WENT OUT · LIGHT BOTH TOGETHER", good: false };
   if (e.phase === "calm") return { text: "NOBODY ELSE HEARD", good: true };
   if (e.phase === "alarm")
     return {
-      text: g.mission?.goals.some((q) => q.id === "plans" && q.done) ? "THEY KNOW · RUN HOME" : "ALARM! THEY KNOW YOU'RE HERE",
+      text:
+        g.mission?.tally.burns && !g.mission.goals.some((q) => q.id === "plans" && q.done)
+          ? "ALARM! THEY WILL BURN THE PLANS"
+          : g.mission?.goals.some((q) => q.id === "plans" && q.done)
+            ? "THEY KNOW · RUN HOME"
+            : "ALARM! THEY KNOW YOU'RE HERE",
       good: false,
     };
   if (e.phase === "eye") {
