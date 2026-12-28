@@ -257,11 +257,12 @@ try {
           problem(`player ${r.id} has stood still since tick ${r.tick} (${r.map})`);
           s.at = Infinity;
         }
-        // Once behind the battle (30 ticks a second), a player has half a minute to catch up.
+        // Once behind the battle (30 ticks a second), a player has a minute to catch up:
+        // the others in his process stand still while one of them builds a battlefield.
         const behind = r.cutOff ? 0 : (tick - r.tick) / 30;
         battle.behind = Math.max(battle.behind ?? 0, behind);
         if (behind < 5) slow.set(r.id, now);
-        else if (now - (slow.get(r.id) ?? now) > 30_000) {
+        else if (now - (slow.get(r.id) ?? now) > 60_000) {
           problem(`player ${r.id} is ${behind.toFixed(0)} s behind the battle (${r.map})`);
           slow.set(r.id, Infinity);
         } else if (!slow.has(r.id)) slow.set(r.id, now);
@@ -302,7 +303,9 @@ try {
         enter(pick(gone).id, first.map);
         continue;
       }
-      const { id } = pick(playing.length ? playing : [{ id: 0 }]);
+      // Not one who is still cut off: twice in a row keeps him away longer than the minute his place is held.
+      const connected = playing.filter((r) => !r.cutOff);
+      const { id } = pick(connected.length ? connected : [{ id: 0 }]);
       const [what, order] = pick([
         ["left", { do: "leave" }],
         ["closed the page", { do: "quit" }],
