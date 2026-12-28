@@ -10,11 +10,44 @@ let Ammo: any;
 let loading: Promise<void> | undefined;
 /** `file` is the address of ammo.wasm.wasm; without one it is read from the package (tests, tools). */
 export const loadPhysics = (file?: string) =>
-  (loading ??= createAmmo.call(globalThis, file ? { locateFile: () => file } : {}).then((ready) => {
+  (loading ??= new Promise<any>((ready, failed) => {
+    createAmmo.call(globalThis, file ? { instantiateWasm: roomy(file, failed) } : {}).then(ready, failed);
+  }).then((ready) => {
     Ammo = ready;
     // PlayCanvas looks for it there.
     (globalThis as unknown as { Ammo: unknown }).Ammo = ready;
   }));
+
+// The library starts with 16 MB and takes a fifth more each time it runs out.
+// Every step hands the page all of its memory again as one new array, which can
+// set off a clean-up of everything the page holds. Craters made it take a step
+// in the middle of a battle, and on the graphics test machine one shelled patch
+// in about one battle of three took 33 to 41 ms instead of 2 (2026-12-28). So it
+// gets a long battle's memory at once, while loading. Untouched, it is only
+// addresses. Spring Offensive has 48 MB in use at the start.
+export const physicsMemory = 128 * 1024 * 1024;
+const page = 65536;
+
+type Loader = (imports: WebAssembly.Imports, done: (instance: WebAssembly.Instance) => void) => object;
+const roomy =
+  (file: string, failed: (error: unknown) => void): Loader =>
+  (imports, done) => {
+    const whole = async () => WebAssembly.instantiate(await (await fetch(file)).arrayBuffer(), imports);
+    // A server that names the file's type wrongly still gets it read, in one piece.
+    void WebAssembly.instantiateStreaming(fetch(file), imports)
+      .catch(whole)
+      .then(({ instance }) => {
+        const memory = Object.values(instance.exports).find((e) => e instanceof WebAssembly.Memory)!;
+        try {
+          memory.grow(Math.ceil((physicsMemory - memory.buffer.byteLength) / page));
+        } catch {
+          // Then it grows in steps, as it would have.
+        }
+        done(instance);
+      })
+      .catch(failed);
+    return {};
+  };
 
 export function createPhysicsWorld() {
   if (!Ammo) throw Error("The physics library is not loaded: await loadPhysics() first");
