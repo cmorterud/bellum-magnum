@@ -5,7 +5,7 @@ import { CoopRoom } from "../src/coop/room";
 import type { RelayView } from "../src/coop/soldier-relay";
 import { standToSeconds } from "../src/stand-to";
 import { RoomStatsWindow, summarizeWindows } from "../src/coop/room-stats";
-import { loadCoopBattle } from "../src/coop/maps";
+import { dropOtherMaps, foughtOn, loadCoopBattle } from "../src/coop/maps";
 import type { MapDefinition } from "../src/map";
 import {
   coopBattleSeats,
@@ -1227,6 +1227,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.round++;
     this.totals.rounds++;
     this.room = room;
+    dropOtherMaps(this.maps, map);
     this.startedAt = Date.now();
     for (const player of this.players()) {
       player.standIn = undefined;
@@ -1285,7 +1286,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (room.setup.public) {
       // A public battle moves on by itself: its players vote on where, every page
       // builds that battlefield, and the round starts with whoever is back in time.
-      this.ballot = new Ballot(battleChoices(room.setup, this.seated()), Date.now(), true);
+      this.ballot = new Ballot(battleChoices(room.setup, this.seated(), foughtOn), Date.now(), true);
       this.nextKits = coopSeats.map(() => null);
       this.rematchUntil = Date.now() + ballotRules.publicMs + battleIntermissionMs;
     } else {

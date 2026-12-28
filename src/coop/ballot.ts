@@ -14,15 +14,25 @@ export const ballotRules = {
   /** A public battle's vote: no longer than this, and no shorter, so that the scores can be read. */
   publicMs: 15_000,
   leastMs: 8_000,
+  /**
+   * A battle that has been on this many battlefields (well over an hour) goes
+   * round them again. Each one leaves 5 to 15 MB behind, and all eight with a
+   * long fight on top would pass the 128 MB a Worker may use.
+   */
+  mostMaps: 5,
 };
 
 const after = <T>(list: readonly T[], at: number, count: number) =>
   Array.from({ length: Math.min(count, list.length) }, (_, i) => list[(at + 1 + i) % list.length]);
 
 /** The next battlefields on the rotation with room for the players here, the first of them where the battle goes without a vote. */
-export function battleChoices(last: Pick<CoopSetup, "map" | "side">, seated: readonly Seat[] = []): CoopSetup[] {
+export function battleChoices(
+  last: Pick<CoopSetup, "map" | "side">,
+  seated: readonly Seat[] = [],
+  fought: ReadonlySet<string> = new Set(),
+): CoopSetup[] {
   return after(battleRotation, battleRotation.indexOf(last.map), battleRotation.length - 1)
-    .filter((map) => seatsEverybody(map, seated))
+    .filter((map) => seatsEverybody(map, seated) && (fought.size < ballotRules.mostMaps || fought.has(map)))
     .slice(0, ballotRules.choices)
     .map((map) => battleSetup(map, last.side));
 }

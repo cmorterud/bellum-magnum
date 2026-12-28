@@ -1,5 +1,6 @@
 import type { MapDefinition } from "../map";
 import { mapTraits } from "../map-traits";
+import { forgetRoutes } from "../navigation";
 import type { CoopMapId, CoopMode } from "./protocol";
 
 // The co-op Worker loads a battlefield when a room first fights on it: built
@@ -67,4 +68,21 @@ async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinit
     return { map: dominationMap(base), mode };
   }
   return { map: base, mode: "map" };
+}
+
+/** The battlefields fought on since this server started: what each was built from stays in memory for good. */
+export const foughtOn = new Set<string>();
+/**
+ * Keeps only the battlefield being fought on. A public battle votes itself from
+ * map to map for hours, and all eight of them prepared came to 141 MB, more
+ * than the 128 a Worker may use (2026-12-28).
+ */
+export function dropOtherMaps(maps: Record<string, { map: MapDefinition }>, playing: MapDefinition) {
+  foughtOn.add(playing.id);
+  for (const key of Object.keys(maps)) {
+    const { map } = maps[key];
+    if (map === playing) continue;
+    forgetRoutes(map);
+    delete maps[key];
+  }
 }
