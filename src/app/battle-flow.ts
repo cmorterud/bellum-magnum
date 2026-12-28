@@ -11,7 +11,7 @@ import { battlePerformance } from "../engine/battle-performance";
 import { Game } from "../simulation";
 import { ListenedCollision } from "../collision-world";
 import { standToSeconds } from "../match-intro";
-import { stillNew } from "../first-battle";
+import { stillNew } from "../newcomer";
 import { bestSplits } from "../training-trial";
 import { TallyReporter } from "../war-tally";
 import { soldierIdentity } from "../soldier-record";

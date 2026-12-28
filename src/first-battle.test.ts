@@ -3,7 +3,7 @@ import { firstStepHTML } from "./app/first-battle-view";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { freshControls } from "./controls";
-import { FirstBattle, firstBattleRules, stillNew } from "./first-battle";
+import { FirstBattle, firstBattleRules } from "./first-battle";
 import { battlefields } from "./battlefields";
 import { Game } from "./simulation";
 
@@ -59,11 +59,5 @@ describe("what a newcomer is told to do next", () => {
     help.event(g, taken);
     p.x += 40;
     expect(help.step(g)).toBeUndefined();
-  });
-
-  it("is for someone who has yet to take a flag, in his first few battles", () => {
-    expect(stillNew({ battles: 0, captures: 0 })).toBe(true);
-    expect(stillNew({ battles: 1, captures: 2 })).toBe(false);
-    expect(stillNew({ battles: firstBattleRules.battles, captures: 0 })).toBe(false);
   });
 });

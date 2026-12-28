@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isNewcomer, welcomeNewcomer } from "./newcomer";
+import { freshControls, keyLabel, moveLabel } from "./controls";
+import { isNewcomer, newcomerBattles, stillNew, welcomeNewcomer } from "./newcomer";
 import { SaveStore, saveKeys } from "./save-store";
 import { fields, roleOf } from "./site/catalogue";
 import { ChoiceStore } from "./site/choices";
+import { firstCover, firstKeys } from "./site/first-cover";
 
 const browser = (entries: Record<string, string> = {}) => {
   const kept = new Map(Object.entries(entries));
@@ -50,5 +52,25 @@ describe("a first battle", () => {
   it("leaves scripted runs on the game's own defaults, and greets a shared battle link", () => {
     expect(welcomeNewcomer(browser(), new URLSearchParams("map=verdun&autoplay&playtest"))).toBe(false);
     expect(welcomeNewcomer(browser(), new URLSearchParams("map=verdun&play=1"))).toBe(true);
+  });
+
+  it("gets help until a flag is taken, in the first few battles", () => {
+    expect(stillNew({ battles: 0, captures: 0 })).toBe(true);
+    expect(stillNew({ battles: 1, captures: 2 })).toBe(false);
+    expect(stillNew({ battles: newcomerBattles, captures: 0 })).toBe(false);
+  });
+
+  it("tells him on the loading screen what he is there to do, and the keys", () => {
+    const field = fields.find((f) => f.attacker === "red")!;
+    const first = firstCover(browser(), field, "default", "red")!;
+    expect(first.goal).toContain("attacks");
+    expect(firstCover(browser(), field, "default", "blue")!.goal).toContain("defends");
+    const { bindings } = freshControls();
+    expect(first.keys).toBe(firstKeys);
+    expect(first.keys.filter(([key]) => !key.includes("click")).map(([key]) => key.toUpperCase())).toEqual(
+      [moveLabel({ bindings }), ...[bindings.sprint, bindings.reload, bindings.crouch].map(keyLabel)].map((k) => k.toUpperCase()),
+    );
+    const veteran = browser({ [saveKeys.career]: JSON.stringify({ battles: 9, captures: 4 }) });
+    expect(firstCover(veteran, field, "default", "red")).toBeUndefined();
   });
 });
