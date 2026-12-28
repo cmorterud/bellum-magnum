@@ -10,10 +10,11 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 
 // Runs create_gpu_vm against a stand-in `az`. `usage` is what each look at the
 // quota reports (the last one repeats); `creates` is each VM create's error, "" for success.
-function launch({ usage, creates = [""], wait = 1 }) {
+function launch({ usage, creates = [""], wait = 1, skipOk = "" }) {
   const dir = mkdtempSync(join(tmpdir(), "gpu-quota-"));
   try {
     writeFileSync(join(dir, "usage"), `${usage.join("\n")}\n`);
+    writeFileSync(join(dir, "output"), "");
     writeFileSync(join(dir, "creates"), `${creates.join("\n")}\n`);
     writeFileSync(
       join(dir, "az"),
@@ -44,11 +45,13 @@ esac
         AZURE_LOCATION: "japanwest",
         QUOTA_WAIT_MINUTES: String(wait),
         QUOTA_POLL_SECONDS: "0.01",
+        QUOTA_SKIP_OK: skipOk,
+        GITHUB_OUTPUT: join(dir, "output"),
       },
     });
     const calls = readFileSync(join(dir, "calls"), "utf8").trim().split("\n");
     const count = (call) => calls.filter((line) => line.startsWith(call)).length;
-    return { ...run, started: run.stdout.includes("STARTED"), count };
+    return { ...run, started: run.stdout.includes("STARTED"), output: readFileSync(join(dir, "output"), "utf8"), count };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -89,6 +92,21 @@ test("the wait ends in a failure once its time is up", () => {
   assert.equal(busy.count("vm create"), 0);
   assert.match(busy.stdout, /::error::The T4 quota was still in use after 0 minutes/);
   assert.notEqual(launch({ usage: [0], creates: ["(QuotaExceeded) no"], wait: 0 }).status, 0);
+});
+
+test("a run that may be skipped ends green without a VM once its time is up", () => {
+  const busy = launch({ usage: [4], wait: 0, skipOk: "true" });
+  assert.equal(busy.status, 0, busy.stderr);
+  assert.equal(busy.started, false);
+  assert.equal(busy.count("vm create"), 0);
+  assert.equal(busy.output, "ready=false\n");
+  assert.match(busy.stdout, /::warning::Skipped/);
+  const refused = launch({ usage: [0], creates: ["(QuotaExceeded) no"], wait: 0, skipOk: "true" });
+  assert.equal(refused.status, 0, refused.stderr);
+  assert.equal(refused.started, false);
+  assert.equal(refused.count("vm delete"), 1);
+  // Only a busy quota is excused.
+  assert.notEqual(launch({ usage: [0], creates: ["(SkuNotAvailable) no"], wait: 0, skipOk: "true" }).status, 0);
 });
 
 test("any other refusal fails at once", () => {
