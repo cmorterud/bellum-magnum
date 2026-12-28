@@ -165,7 +165,14 @@ const piecesAJob = 40;
 
 const givePixels = (texture: Filled, pixels: Uint8Array) => {
   (texture as unknown as { _levels: unknown[] })._levels[0] = pixels;
+  return texture;
 };
+/** The texture in one colour. */
+function allOver(texture: Filled, [r, g, b, a]: Uint8Array) {
+  const { width, height } = texture as unknown as pc.Texture;
+  const pixels = new Uint32Array(width * height).fill(((a << 24) | (b << 16) | (g << 8) | r) >>> 0);
+  return new Uint8Array(pixels.buffer);
+}
 /** Lays a texture's pixels in it. They become the texture's own copy. */
 export function layPixels(texture: Filled, pixels: Uint8Array) {
   givePixels(texture, pixels);
@@ -196,6 +203,11 @@ export class SurfaceBaker {
   private building = new Set<string>();
   private waiters: (() => void)[] = [];
   private held: Filled[] = [];
+  /** Left for `sharpen`: what a battle can begin without, in its plain colour until then. */
+  private later: BakeKind[] = [];
+  private postponed = new Set<BakeKind>();
+  /** The colour each stands in as, one for each channel. Undefined: it is worth the wait. */
+  plain?: (kind: BakeKind) => SurfaceSet | undefined;
   /** The graphics driver is at the shaders: a picture sent now holds the page up until it is done with them. */
   driverBusy = () => false;
   private field?: FieldSurvey;
@@ -253,17 +265,41 @@ export class SurfaceBaker {
     for (const kind of kinds) {
       if (this.asked.has(kind)) continue;
       this.asked.add(kind);
-      this.ask({
-        message: { type: "bake", kind },
-        done: (set) => {
-          this.baked.set(kind, set as SurfaceSet);
-          for (const { texture, channel } of this.owed.get(kind) ?? []) this.lay(texture, (set as SurfaceSet)[channel]);
-          this.owed.delete(kind);
-          const { churn } = set as { churn?: ChurnGrid };
-          if (churn && this.surveyed) layChurn(this.surveyed, churn);
-        },
-      });
+      if (this.plain?.(kind)) {
+        this.later.push(kind);
+        this.postponed.add(kind);
+      } else this.bake(kind);
     }
+  }
+  private bake(kind: BakeKind) {
+    this.ask({
+      message: { type: "bake", kind },
+      done: (set) => {
+        this.baked.set(kind, set as SurfaceSet);
+        for (const { texture, channel } of this.owed.get(kind) ?? []) {
+          const pixels = (set as SurfaceSet)[channel];
+          // The battle is on: one a step.
+          if (this.postponed.has(kind)) this.held.push(givePixels(texture, pixels));
+          else this.lay(texture, pixels);
+        }
+        this.owed.delete(kind);
+        const { churn } = set as { churn?: ChurnGrid };
+        if (churn && this.surveyed) layChurn(this.surveyed, churn);
+      },
+    });
+  }
+  /** Draws what stands in plain, once the battle is up. Undefined when nothing does. */
+  sharpen(): Work | undefined {
+    if (!this.live || !this.later.length) return undefined;
+    return this.drawLater();
+  }
+  private *drawLater(): Work {
+    for (const kind of this.later.splice(0)) this.bake(kind);
+    while (this.live && (this.held.length || [...this.owed.keys()].some((kind) => this.postponed.has(kind)))) {
+      this.held.shift()?.upload();
+      yield "textures";
+    }
+    this.finish();
   }
   /** The battlefield whose ground is to be shaped and painted; false when it can't be handed over. */
   survey(map: MapDefinition) {
@@ -345,17 +381,19 @@ export class SurfaceBaker {
     this.want([kind]);
     const set = this.baked.get(kind);
     if (set) return this.lay(texture, set[channel]);
+    if (this.postponed.has(kind)) this.lay(texture, allOver(texture, this.plain!(kind)![channel]));
     this.owed.set(kind, [...(this.owed.get(kind) ?? []), { texture, channel }]);
   }
   /** The end of the build: waits for every pixel owed. The page bakes what lost workers never sent. */
   *settle(bake: (kind: BakeKind) => SurfaceSet = bakeSurface): Work {
-    if (this.live) yield this.until(() => !this.owed.size && !this.unanswered.size);
+    if (this.live) yield this.until(() => [...this.owed.keys()].every((kind) => this.postponed.has(kind)) && !this.unanswered.size);
     for (const [kind, textures] of this.owed) {
+      if (this.live && this.postponed.has(kind)) continue;
       const set = bake(kind);
       for (const { texture, channel } of textures) layPixels(texture, set[channel]);
+      this.owed.delete(kind);
       yield "surfaces";
     }
-    this.owed.clear();
     const until = performance.now() + longestHold;
     while (this.held.length && this.driverBusy() && performance.now() < until) yield new Promise((done) => setTimeout(done, 10));
     for (const texture of this.held.splice(0)) {

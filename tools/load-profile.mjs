@@ -229,6 +229,12 @@ for (const entry of maps) {
     await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `${watcher};${programWatcher}` });
     await page.send("Profiler.setSamplingInterval", { interval: 1000 });
     if (reads) {
+      // The website writes the battle's address itself: the options go in there.
+      if (option("--query"))
+        await page.send("Page.addScriptToEvaluateOnNewDocument", {
+          source: `{ const push = history.pushState; history.pushState = function (state, title, url) {
+            return push.call(this, state, title, String(url).includes("play=") ? url + ${JSON.stringify("&" + option("--query"))} : url); }; }`,
+        });
       await page.send("Page.navigate", { url: `${base}?map=${map}` });
       await delay(readingMs);
     }
