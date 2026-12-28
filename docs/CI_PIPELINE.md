@@ -57,7 +57,7 @@ When `checks-passed` passes in any run (PR, production or manual), it uploads `t
 
 Secrets, variables and the one-time Cloudflare and GitHub setup are in [DEPLOY.md](DEPLOY.md), with recovery steps.
 
-- The site is at `PAGES_SITE_URL` in `ci.yml` (`https://bellummagnum.com/`), served by the Worker in `worker/wrangler.jsonc`; the build base is `/`. `worker/_headers` lets browsers keep the hashed files in `assets/` for a year. GitHub Pages (source: **GitHub Actions**) only serves the old address's forwarding page.
+- The site is at `PAGES_SITE_URL` in `ci.yml` (`https://bellummagnum.com/`), served by the Worker in `worker/wrangler.jsonc`; the build base is `/`. `worker/_headers` lets browsers keep the hashed files in `assets/` for a year. It also holds the security policy, which blocks any script, connection or image it doesn't list; previews and browser checks on this machine send the same one (`tools/site-headers.mjs`). GitHub Pages (source: **GitHub Actions**) only serves the old address's forwarding page.
 - Protect `main` with a ruleset that requires a PR and the `checks-passed` check.
 - Deployment jobs run only for `main` in this repository and never for `pull_request`. Don't add `pull_request_target` triggers.
 - Deploys take turns, but the live tests after them don't. A live test that fails because a newer run deployed meanwhile ends green with the notice "A newer deploy took over", and its run stamps no release. A run overtaken by a merge that changed `.github/workflows` stamps none either, because GitHub refuses that tag. The newer run's release covers both.

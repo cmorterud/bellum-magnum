@@ -12,7 +12,8 @@ test("the security policy blocks, and lets no unknown inline script through", ()
   assert.ok(policy, "worker/_headers sends Content-Security-Policy");
   assert.equal(headers["Content-Security-Policy-Report-Only"], undefined);
   const scripts = policy.split(";").find((rule) => rule.trim().startsWith("script-src "));
-  assert.doesNotMatch(scripts, /'unsafe-inline'|'unsafe-eval'|\*|https?:|data:|blob:/);
+  assert.doesNotMatch(scripts, /'unsafe-inline'|'unsafe-eval'|\*|http:|data:|blob:/);
+  assert.deepEqual(scripts.match(/https:\S+/g), ["https://static.cloudflareinsights.com"]);
 });
 
 test("every page's own inline script is on the policy's list, and none runs script from an attribute", async () => {
