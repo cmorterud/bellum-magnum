@@ -9,7 +9,9 @@
 // which functions took it. On the GPU runner: a manual
 // run of "GPU profile" with maps "load,<maps>".
 //
-//   --map a,b         maps to open (default spring-offensive)
+//   --map a,b         maps to open (default spring-offensive); "read-spring-offensive"
+//                     has the visitor read the website for 12 s first, which
+//                     draws its picked map ahead (a newcomer's is Spring Offensive)
 //   --headless        software drawing: the page's own work only
 //   --headless-gpu    no window, on the graphics card (a cloud GPU)
 //   --no-build        keep dist-load/ as it is
@@ -131,8 +133,11 @@ function busiest(profile, from, to) {
 }
 
 const seconds = (ms) => (ms / 1000).toFixed(2);
-const results = [];
-for (const map of maps) {
+const results = [],
+  readingMs = 12_000;
+for (const entry of maps) {
+  const reads = entry.startsWith("read-"),
+    map = entry.replace(/^read-/, "");
   const profileDir = await mkdtemp(join(tmpdir(), "load-profile-"));
   const chrome = spawn(
     chromePath,
@@ -176,7 +181,11 @@ for (const map of maps) {
     for (const domain of ["Runtime", "Page", "Profiler"]) await page.send(`${domain}.enable`);
     await page.send("Page.addScriptToEvaluateOnNewDocument", { source: watcher });
     await page.send("Profiler.setSamplingInterval", { interval: 1000 });
-    for (let visit = 1; visit <= visits; visit++) {
+    if (reads) {
+      await page.send("Page.navigate", { url: base });
+      await delay(readingMs);
+    }
+    for (let visit = 1; visit <= (reads ? 1 : visits); visit++) {
       slow.clear();
       // The first visit times the browser too: nothing of the game's is kept yet.
       await page.send("Page.navigate", { url: "about:blank" });
@@ -207,7 +216,7 @@ for (const map of maps) {
         before = freezes.filter(([at]) => at < load.clicked),
         after = freezes.filter(([at]) => at >= load.clicked - 5);
       const result = {
-        map,
+        map: entry,
         visit,
         ready: load.ready,
         moving: load.moving - load.clicked,
@@ -217,7 +226,7 @@ for (const map of maps) {
         worstAfter: Math.max(0, ...after.map(([, ms]) => ms)),
       };
       results.push(result);
-      say(`\n## ${map}, visit ${visit}: button after ${seconds(result.ready)} s, moving ${seconds(result.moving)} s after the click`);
+      say(`\n## ${entry}, visit ${visit}: button after ${seconds(result.ready)} s, moving ${seconds(result.moving)} s after the click`);
       let last = 0;
       say(
         `Stages: ${[...load.marks, ["moving", load.moving]]
@@ -235,7 +244,7 @@ for (const map of maps) {
             .join(", ")}`,
         );
       if (!profile) continue;
-      if (option("--out")) await writeFile(`${option("--out")}-${map}-${visit}.cpuprofile`, JSON.stringify(profile));
+      if (option("--out")) await writeFile(`${option("--out")}-${entry}-${visit}.cpuprofile`, JSON.stringify(profile));
       // The profile's clock is not the page's: both ended together, near enough.
       const length = (profile.endTime - profile.startTime) / 1000,
         shift = length - load.now;

@@ -165,7 +165,7 @@ import {
   queueWorldBatch,
   flushWorldBatches,
 } from "./render/destruction";
-import { askWorkers } from "./render/ask-workers";
+import { askWorkers, hangPictures } from "./render/ask-workers";
 import { airshipKit, fortKit } from "./render/map-models";
 import {
   buildNight,
@@ -181,7 +181,6 @@ import {
   applyMatchLight,
   rebakeSkyWork,
   buildSkySteps,
-  hangSkySteps,
   type SkyFaces,
   applyTone,
   cloudCover,
@@ -218,7 +217,6 @@ import {
   prepareSurface,
   prepareBreakageSurfaces,
   collectBakedSurfaces,
-  settleBakedSurfaces,
   vehicleMaterial,
   surfaceMaterial,
   dustMaterial,
@@ -637,6 +635,8 @@ export class Renderer {
   terrainWork = new Set<string>();
   /** Set behind the loading cover: what can wait for the start button goes here (src/render/afterwards.ts). */
   afterwards?: Afterwards;
+  /** Behind the cover: the sky and the last textures, still on their way from the workers when the battlefield stands. */
+  pictures?: Promise<void>;
   // Each 8 m patch keeps its entity for the collider; the ground is drawn
   // in 32 m blocks (src/engine/render/terrain-blocks.ts).
   terrainPatches = new Map<string, { entity: pc.Entity; data?: TerrainGeometry }>();
@@ -850,10 +850,13 @@ export class Renderer {
     this.setQuality(quality);
     yield "quality";
     yield* this.buildMapSteps();
-    if (sky) yield* hangSkySteps(this, sky);
-    yield* settleBakedSurfaces(this);
-    this.surfaceBaker?.finish();
-    this.surfaceBaker = undefined;
+    const pictures = hangPictures(this, sky);
+    // Behind the cover the soldiers are made meanwhile (src/render/warm-up.ts).
+    if (this.afterwards) {
+      this.pictures = runSliced(pictures, { budgetMs: 16 });
+      // Whoever waits for them hears of a failure.
+      this.pictures.catch(() => {});
+    } else yield* pictures;
     // The map's batches are all made by now (src/render/battlefield.ts).
     skipFirstBatch(this.app);
     this.app.start();
@@ -1807,12 +1810,18 @@ export class Renderer {
     return drawCasualties(this, dt);
   }
   // Rain changes the light and sky, wets the ground and floods the holes.
-  setRain(on: boolean) {
-    if (on === this.raining && (!on || this.rainView)) return;
+  /** Before the battlefield is built: it will rain, so its sky and light are made for that at once. */
+  expectRain(on: boolean) {
     this.raining = on;
     this.look = lookFor(this.map, on);
-    this.applyLook();
-    setQuality(this, this.quality);
+  }
+  setRain(on: boolean) {
+    if (on === this.raining && (!on || this.rainView)) return;
+    if (on !== this.raining) {
+      this.expectRain(on);
+      this.applyLook();
+      setQuality(this, this.quality);
+    }
     const ground = this.materials.get("surface-mud-#ffffff");
     if (ground) {
       // Darker, and the sheen of water over the whole field.
