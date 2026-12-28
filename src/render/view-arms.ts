@@ -30,10 +30,11 @@ export interface ViewHand {
   turn: pc.Quat;
 }
 
-/** Every pose either hand takes, so none is first built in a battle. */
+/** Every pose either hand takes, so none is first built in a battle. One that both take comes in a pair: it is worked out once. */
 export const viewHandMeshes: readonly (readonly [HandSide, ViewHandPose])[] = [
-  ...(["cradle", "grip", "fist", "plant"] as const).map((pose) => ["left", pose] as const),
-  ...(["trigger", "grip", "pinch", "press", "grenade", "beckon", "fist", "plant"] as const).map((pose) => ["right", pose] as const),
+  ...(["grip", "fist", "plant"] as const).flatMap((pose) => [["left", pose] as const, ["right", pose] as const]),
+  ["left", "cradle"],
+  ...(["trigger", "pinch", "press", "grenade", "beckon"] as const).map((pose) => ["right", pose] as const),
 ];
 // Skin reads as one material in shade and sun; the atlas only adds pores.
 function onSurface(mesh: ViewMesh | PackedMesh, surface: ModelSurface) {

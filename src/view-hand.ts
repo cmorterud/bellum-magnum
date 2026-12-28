@@ -385,8 +385,24 @@ export const packMesh = ({ positions, normals, indices, uvs, colors }: ViewMesh)
 const cell = 0.0032,
   block = 5;
 
-/** A closed skin over the pose's flesh (naive surface nets), about the wrist. */
+/** The last pose made: a pose that both hands take is made once, and turned over for the left. */
+let made: { pose: ViewHandPose; right: ViewMesh } | undefined;
 export function viewHandGeometry(side: HandSide, pose: ViewHandPose): ViewMesh {
+  if (made?.pose !== pose) made = { pose, right: rightHand(pose) };
+  const { positions, normals, indices, uvs, colors } = made.right;
+  if (side === "right") return made.right;
+  const over = (v: number, i: number) => (i % 3 ? v : -v);
+  return {
+    positions: positions.map(over),
+    normals: normals.map(over),
+    // Each triangle the other way round.
+    indices: indices.map((_, i) => indices[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i]),
+    uvs,
+    colors,
+  };
+}
+/** A closed skin over the pose's flesh (naive surface nets), about the wrist. */
+function rightHand(pose: ViewHandPose): ViewMesh {
   const bones = skeleton(pose),
     field = flesh(bones);
   const low = [Infinity, Infinity, Infinity],
@@ -454,7 +470,6 @@ export function viewHandGeometry(side: HandSide, pose: ViewHandPose): ViewMesh {
           vertexAt[base] = points.length;
           points.push([low[0] + (x + sx / crossings) * cell, low[1] + (y + sy / crossings) * cell, low[2] + (z + sz / crossings) * cell]);
         }
-  const mirrored = side === "left";
   const step = [1, nx, nx * ny];
   for (const [bx, by, bz] of live)
     for (let z = bz; z < bz + block; z++)
@@ -468,13 +483,12 @@ export function viewHandGeometry(side: HandSide, pose: ViewHandPose): ViewMesh {
               v = step[(axis + 2) % 3];
             const [a, b, c, d] = [vertexAt[at], vertexAt[at - u], vertexAt[at - u - v], vertexAt[at - v]];
             if (a < 0 || b < 0 || c < 0 || d < 0) continue;
-            if (inside !== mirrored) indices.push(a, b, c, a, c, d);
+            if (inside) indices.push(a, b, c, a, c, d);
             else indices.push(a, c, b, a, d, c);
           }
         }
   const mesh: ViewMesh = { positions: [], normals: [], indices, uvs: [], colors: [] },
-    e = 0.0014,
-    sign = mirrored ? -1 : 1;
+    e = 0.0014;
   for (const p of points) {
     // The gradient from four corners of a small tetrahedron.
     const a = field(p[0] + e, p[1] - e, p[2] - e),
@@ -482,8 +496,8 @@ export function viewHandGeometry(side: HandSide, pose: ViewHandPose): ViewMesh {
       c = field(p[0] - e, p[1] + e, p[2] - e),
       d = field(p[0] + e, p[1] + e, p[2] + e);
     const n = unit([a - b - c + d, c + d - a - b, b + d - a - c]);
-    mesh.positions.push(p[0] * sign, p[1], p[2]);
-    mesh.normals.push(n[0] * sign, n[1], n[2]);
+    mesh.positions.push(...p);
+    mesh.normals.push(...n);
     // One slanted projection: skin has no weave to stretch.
     mesh.uvs.push(clamp((p[0] + p[1] * 0.6 + 0.12) / 0.24), clamp((p[2] + p[1] * 0.4 + 0.24) / 0.32));
     // How open the skin is to the light here: folds and the gaps between fingers are dark.
