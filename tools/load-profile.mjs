@@ -90,6 +90,12 @@ const chromePath =
 const watcher = `(() => {
   const w = (window.__load = { long: [], from: 0, ready: 0, clicked: 0, moving: 0 });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) w.long.push([e.startTime, e.duration]); }).observe({ type: "longtask", buffered: true });
+  // Where to press a button; notes when it is.
+  window.__middleOf = (button, noted) => {
+    const go = document.querySelector(button), r = go.getBoundingClientRect();
+    go.addEventListener("pointerdown", () => (w[noted] = performance.now()));
+    return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]);
+  };
   const look = () => {
     const now = performance.now(), go = document.querySelector(".cover-go");
     if (!w.ready && go && !go.hidden) w.ready = now;
@@ -200,22 +206,18 @@ for (const entry of maps) {
       };
       if (!flag("--no-cpu")) await page.send("Profiler.start");
       // A real click, as a person's: the battle takes the mouse from it.
-      const press = async (selector, noted) => {
-        const at = JSON.parse(
-          await page.evaluate(
-            `(()=>{const go=document.querySelector(${JSON.stringify(selector)}),r=go.getBoundingClientRect();go.addEventListener("pointerdown",()=>(window.__load.${noted}=performance.now()));return JSON.stringify([r.x+r.width/2,r.y+r.height/2])})()`,
-          ),
-        );
+      const press = async (find) => {
+        const at = JSON.parse(await page.evaluate(find));
         for (const type of ["mousePressed", "mouseReleased"])
           await page.send("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], button: "left", clickCount: 1 });
       };
-      if (reads) await press(".nav-play", "from");
+      if (reads) await press("window.__middleOf('.nav-play', 'from')");
       else {
         const query = new URLSearchParams(`map=${map}&play=1&loadTrace&${option("--query", "")}`);
         await page.send("Page.navigate", { url: `${base}?${query}` });
       }
       await until("window.__load?.ready", 400_000);
-      if (!(await page.evaluate("window.__load.clicked"))) await press(".cover-go", "clicked");
+      if (!(await page.evaluate("window.__load.clicked"))) await press("window.__middleOf('.cover-go', 'clicked')");
       await until("window.__load.moving", 120_000);
       await delay(flag("--headless") ? 500 : 5000);
       const { profile } = flag("--no-cpu") ? {} : await page.send("Profiler.stop", {}, 300_000);
