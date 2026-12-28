@@ -14,6 +14,7 @@ import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
 import { installBatchBasics } from "./render/batch-basics";
 import { PieceWork } from "./render/piece-work";
+import { SpareTime } from "./render/spare-time";
 import { giveBackOnLeaving } from "./engine/render/leave-memory";
 import type { KeptPieces } from "./engine/render/kept-pieces";
 import { noteBreaches, relightRooms } from "./render/relight";
@@ -683,6 +684,7 @@ export class Renderer {
   // Milliseconds a frame may spend placing scatter; the shader warm-up fills
   // the whole ring at once.
   scatterBudget = 1.5;
+  spare = new SpareTime();
   groundScatterOn = true;
   raining = false;
   dryPonds?: pc.MeshInstance;
@@ -1354,6 +1356,7 @@ export class Renderer {
   }
   // The start of a frame, before anything is queued for the graphics card.
   frameBegin() {
+    this.spare.begin();
     this.quiet?.frameStart();
   }
   // Draws the frame, and ends it: everything it draws and uploads is queued.
