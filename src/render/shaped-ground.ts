@@ -2,35 +2,67 @@
 import { battlePerformance } from "../engine/battle-performance";
 import type { GroundPatch } from "../ground-work";
 import type { Renderer } from "../rendering";
+import { terrainPatchSize } from "../map";
 import { giveBack } from "../engine/render/give-back";
 import { TerrainBlocks } from "../engine/render/terrain-blocks";
 
-export function collideTerrainPatch(self: Renderer, key: string, data: { positions: ArrayLike<number>; indices: ArrayLike<number> }) {
-  // Reuse the entity and mesh. Native collision still changes synchronously.
+function patchAt(self: Renderer, key: string) {
   let patch = self.terrainPatches.get(key);
   if (!patch) {
     patch = { entity: self.joint(`terrain ${key}`, self.mapRoot) };
     self.terrainPatches.set(key, patch);
   }
+  return patch;
+}
+
+export function collideTerrainPatch(self: Renderer, key: string, data: { positions: ArrayLike<number>; indices: ArrayLike<number> }) {
+  self.afterwards?.drop(`ground ${key}`);
+  // Reuse the entity and mesh. Native collision still changes synchronously.
+  const patch = patchAt(self, key);
   const physicsStart = battlePerformance.begin();
   if (!self.terrainPhysics.setPatch(key, data, patch.entity)) battlePerformance.count("terrainCollisionFull");
   battlePerformance.end("terrainCollision", physicsStart);
   battlePerformance.count("terrainPatches");
 }
 
-export function drawShapedGround(self: Renderer, patch: GroundPatch) {
+export function drawShapedGround(self: Renderer, patch: GroundPatch, collided = true) {
   self.terrainPatches.get(patch.key)!.data = undefined;
   groundBlocks(self).set(patch.key, { ...patch, positions: patch.drawn }, true);
-  // The collider took copies.
+  // The collider took copies, or takes them later.
+  if (collided) giveBackShape(patch);
+}
+function giveBackShape(patch: GroundPatch) {
   giveBack(patch.positions);
   giveBack(patch.indices);
 }
 /** A patch of the untouched battlefield that a worker shaped while it was built (src/surface-bake.ts). */
 export function placeShapedGround(self: Renderer, patch: GroundPatch) {
   if (!patch.indices.length) return;
-  collideTerrainPatch(self, patch.key, patch);
-  drawShapedGround(self, patch);
+  if (!self.afterwards) {
+    collideTerrainPatch(self, patch.key, patch);
+    drawShapedGround(self, patch);
+    return;
+  }
+  // Only the fallen, debris and the camera meet the collider: it can wait for the start button.
+  patchAt(self, patch.key);
+  drawShapedGround(self, patch, false);
+  self.afterwards.set(
+    `ground ${patch.key}`,
+    (function* () {
+      collideTerrainPatch(self, patch.key, patch);
+      giveBackShape(patch);
+    })(),
+  );
 }
+/** The ground at a place, made fit to fall on now if it still waits. */
+export function groundToFallOn(self: Renderer, { x, z }: { x: number; z: number }) {
+  if (!self.afterwards?.size) return;
+  const at = (v: number) => Math.floor(v / terrainPatchSize);
+  for (const dx of [-fallReach, fallReach])
+    for (const dz of [-fallReach, fallReach]) self.afterwards.finish(`ground ${at(x + dx)},${at(z + dz)}`);
+}
+// Metres a falling man may cover.
+const fallReach = 2;
 
 export function groundBlocks(self: Renderer) {
   return (self.terrainBlocks ??= new TerrainBlocks(

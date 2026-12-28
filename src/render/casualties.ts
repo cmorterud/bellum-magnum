@@ -7,6 +7,7 @@
 import type { RenderScene } from "./scene";
 import { modelDetailRules, nearCascades, standInKeeps, viewDistanceScale } from "../detail-budget";
 import { setModelDetail } from "./materials";
+import { groundToFallOn } from "./shaped-ground";
 import { backdropBoxMesh } from "../backdrop";
 import { modelUV } from "../model-surfaces";
 import { battlePerformance } from "../engine/battle-performance";
@@ -524,6 +525,7 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   const pose = self.ragdollPose(p);
   const mesh = self.casualtyMesh(p, pose);
   if (!mesh) return;
+  groundToFallOn(self, p);
   self.ragdollPhysics ??= new RagdollPhysics(self.terrainPhysics.world, self.map);
   const { velocity, spin } = fallMotion(self, p, self.soldiers[p.id]);
   const ragdoll = self.ragdollPhysics.create(pose.parts, velocity, spin);

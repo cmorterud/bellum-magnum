@@ -464,6 +464,7 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.visualWork.clear();
   // buildMap below rebuilds every patch.
   self.terrainWork.clear();
+  self.afterwards?.clear();
   self.pieceWork.waiting.clear();
   self.pendingCasualties.clear();
   // Dynamic bodies belong to this terrain world; release them before it.
@@ -1450,6 +1451,14 @@ export function drawStrawDummy(self: Renderer, p: Soldier, tick: number) {
 }
 
 // reset as a job that yields after each soldier it builds, for the warm-up.
+function* prepareFalls(self: Renderer, g: RenderScene): Work {
+  for (const p of g.players) {
+    // A man already down was made as he fell.
+    if (p.hp > 0) prepareFall(self, p);
+    yield "soldiers";
+  }
+}
+
 export function* resetSteps(self: Renderer, g: RenderScene): Work {
   self.patientShaders = self.patientInBattle;
   self.setRain(g.rain);
@@ -1563,10 +1572,9 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     self.actorKits.set(p.id, actorKit(p));
   }
   // Merge each distinct rendered kit once during deployment, not mid-blast.
-  for (const p of g.players) {
-    prepareFall(self, p);
-    yield "soldiers";
-  }
+  const falls = prepareFalls(self, g);
+  if (self.afterwards) self.afterwards.set("falls", falls);
+  else yield* falls;
   self.batchGroup = -1;
   // Stand-ins left over or rebuilt change the batch; otherwise it is current.
   if (built || kept.size < standInCount || !standIns) self.app.batcher!.generate([...self.actorBatches, ...self.weaponBatches]);

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { closestNode, graph, pathfind, reachesNode } from "./navigation";
+import { closestNode, finishedNavigation, graph, pathfind, reachesNode } from "./navigation";
 import { beyondPlayArea, blocked, dist, groundElevation, groundHeight, walkSegment, walkWork, type MapDefinition } from "./map";
 import { trenchMap, ypresMap } from "./trench-map";
 import { gallipoliMap } from "./gallipoli-map";
@@ -14,7 +14,16 @@ import { zeppelinMap } from "./zeppelin-map";
 import { deploymentRules } from "./deployment";
 import { ctfMap } from "./ctf";
 import { dominationMap, phaseSpawn, teamSpawn } from "./offensive";
-import { frontSlot, joinsSpawn, spawnFront, spawnFrontRules, spawnLineDistance, spreadsAlongFront, trenchStandX } from "./spawn-front";
+import {
+  frontSlot,
+  joinsSpawn,
+  spawnFront,
+  spawnFrontRules,
+  spawnLineDistance,
+  spawnRoutes,
+  spreadsAlongFront,
+  trenchStandX,
+} from "./spawn-front";
 import { ambientArtilleryRules } from "./artillery";
 
 const game = (map: MapDefinition, humanPlayerIds: number[] = []) =>
@@ -193,4 +202,19 @@ it("turns down a spot nobody can walk out of without searching all round it", ()
   const spent = cost(() => (joined = joinsSpawn(trenchMap, at, trenchMap.spawn.blue)));
   expect(joined).toBe(false);
   expect(spent).toBeLessThan(full / 5);
+});
+
+it("puts the men of a battle run elsewhere in the same places without finding the routes", () => {
+  for (const map of [springOffensiveMap, verdunMap]) {
+    const own = game(map);
+    spawnRoutes.checked = false;
+    try {
+      // Another copy of the map, which nobody has found routes on.
+      const shown = game({ ...map });
+      expect(shown.players.map(({ x, z }) => [x, z])).toEqual(own.players.map(({ x, z }) => [x, z]));
+      expect(finishedNavigation(shown.map), map.id).toBeUndefined();
+    } finally {
+      spawnRoutes.checked = true;
+    }
+  }
 });

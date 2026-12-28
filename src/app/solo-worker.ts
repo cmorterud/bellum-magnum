@@ -20,6 +20,7 @@ import { playerSide } from "./soldier";
 import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
 import { fieldReports } from "./reports";
 import { page } from "./page";
+import { spawnRoutes } from "../spawn-front";
 
 // A solo battle's simulation runs in a worker and this page draws a copy fed
 // from it, as a co-op page draws the server's (src/sim-worker/): on the T4
@@ -38,6 +39,7 @@ const simWorkers =
   params.get("botdebug") !== "1"
     ? await import("../sim-worker/client")
     : undefined;
+spawnRoutes.checked = !simWorkers && !coopMode;
 // Solo battles step by half ticks too, for 60 a second as online (?solohz=30: whole ticks). An
 // autoplaying soldier is a bot, and bots act on whole ticks.
 const soloStepTicks = params.get("solohz") === "30" || autoplay ? 1 : 0.5;
@@ -68,6 +70,7 @@ export function startSimWorker() {
     early = undefined;
   } catch (error) {
     console.warn("No simulation worker; the battle runs on the page", error);
+    spawnRoutes.checked = true;
     return;
   }
   const battle = game;
@@ -101,6 +104,7 @@ export function startSimWorker() {
         console.warn(`The simulation worker can't run this battle (${ready}); it runs on the page`);
         client.dispose();
         setSimWorker(undefined);
+        spawnRoutes.checked = true;
         return;
       }
       simWorkers.applySimResult(game, ready);
@@ -116,6 +120,7 @@ function checkSimWorker(now: number) {
   console.error(`Simulation worker gave out (${trouble}); the battle starts again on the page`);
   fieldReports.error(Error(`Simulation worker: ${trouble}`.slice(0, 300)), "sim-worker");
   setSimWorkerBroken(true);
+  spawnRoutes.checked = true;
   simWorker.dispose();
   setSimWorker(undefined);
   setSimWorkerReady(false);

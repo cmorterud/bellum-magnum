@@ -110,7 +110,11 @@ export async function goOver() {
     start();
   };
   if (document.pointerLockElement === renderer.canvas || pads.active) begin();
-  else coverReady("Start battle", begin);
+  else {
+    coverReady("Start battle", begin);
+    // While they reach for the button. What is left then is done a little a frame (src/app/frame.ts).
+    void renderer.afterwards?.runWhile(() => !started);
+  }
 }
 // Enable the briefing's Begin button once the renderer is built.
 export function armPrimary() {

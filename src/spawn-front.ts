@@ -203,7 +203,13 @@ export function joinsSpawn(map: MapDefinition, at: Vec, spawn: Vec): boolean {
   const path = pathfind(at, spawn, map, true);
   return path.length > 0 && walkSegment(at, path[0], map);
 }
+/**
+ * Whether spawn spots are checked against the routes. A page whose battle runs elsewhere (its worker, a
+ * co-op room) takes every place from there, so it need not find the routes too: a second of loading.
+ */
+export const spawnRoutes = { checked: true };
 function routed(map: MapDefinition, team: Team, x: number, z: number, front?: readonly Vec[]) {
+  if (!spawnRoutes.checked) return true;
   const revision = map.destruction?.revision ?? 0;
   let memo = routes.get(map);
   if (!memo || memo.revision !== revision) routes.set(map, (memo = { revision, known: new Map() }));

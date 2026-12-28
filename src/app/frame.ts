@@ -689,6 +689,7 @@ function runFrame(now: number) {
       }
       simWorker?.flush();
       if (!coopMode) game.navigationDeadline = Infinity;
+      renderer.afterwards?.run(dt * 1000);
       // After a long frame, catch up over the next frames instead of
       // running a burst of ticks that makes the next frame long too. A
       // machine that can't keep up runs slower rather than spiralling.
