@@ -26,6 +26,7 @@ export function hitSamples(grade: HitGrade): Float32Array<ArrayBuffer> {
   };
   // A one-pole low-pass at about 900 Hz keeps the slap of cloth without its hiss.
   const k = 1 - Math.exp((-2 * Math.PI * 900) / rate);
+  const knock = { low: 0, band: 0, f: 2 * Math.sin((Math.PI * 1300) / rate), damp: 0.9 };
   let phase = 0,
     second = 0;
   for (let i = 0; i < n; i++) {
@@ -38,10 +39,10 @@ export function hitSamples(grade: HitGrade): Float32Array<ArrayBuffer> {
     let v = (low - slow) * 3.4 * Math.exp(-t / (heavy ? 0.022 : 0.014)) + white * 0.5 * Math.exp(-t / 0.0022);
     phase += (2 * Math.PI * ((heavy ? 72 : 105) + (heavy ? 110 : 120) * Math.exp(-t / 0.014))) / rate;
     v += Math.sin(phase) * (heavy ? 1.25 : 0.85) * Math.exp(-t / (heavy ? 0.045 : 0.026));
-    if (grade === "head" || grade === "kill")
-      v +=
-        (grade === "head" ? 0.8 : 0.45) *
-        (Math.sin(2 * Math.PI * 1180 * t) * Math.exp(-t / 0.013) + 0.6 * Math.sin(2 * Math.PI * 1930 * t) * Math.exp(-t / 0.008));
+    // A knock of noise through a woody band. Clean notes here rang like a xylophone.
+    knock.low += knock.f * knock.band;
+    knock.band += knock.f * (white - knock.low - knock.damp * knock.band);
+    if (grade === "head" || grade === "kill") v += (grade === "head" ? 0.8 : 0.45) * knock.band * Math.exp(-t / 0.009);
     if (heavy && t > 0.05) {
       // His weight going, a moment after.
       const u = t - 0.05;
