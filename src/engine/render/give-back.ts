@@ -21,15 +21,25 @@ export function giveBack(memory: ArrayBuffer | ArrayBufferView | null | undefine
   (buffer as { transfer?(bytes: number): ArrayBuffer }).transfer?.(0);
 }
 
+const takenOff = new WeakSet<object>();
+/**
+ * The engine counts a buffer from when it is made but takes off only one that
+ * reached the graphics card. A batch that moves into a shared buffer never does,
+ * and a long battle's graphics memory read twice what it was.
+ */
+export function takeOffCount(buffer: pc.VertexBuffer | pc.IndexBuffer) {
+  const copy = buffer.lock() as ArrayBuffer | ArrayBufferView | null,
+    counted = buffer as unknown as Counted;
+  if (!copy || !counted.impl || counted.impl.initialized || takenOff.has(buffer)) return;
+  takenOff.add(buffer);
+  counted.adjustVramSizeTracking?.(counted.device._vram, -copy.byteLength);
+}
+
 /** Destroys a vertex or index buffer, with the page's copy of it. */
 export function destroyBuffer(buffer: pc.VertexBuffer | pc.IndexBuffer | null | undefined) {
   if (!buffer) return;
-  const copy = buffer.lock() as ArrayBuffer | ArrayBufferView | null,
-    counted = buffer as unknown as Counted;
-  // The engine counts a buffer from when it is made but takes off only one that
-  // reached the graphics card. A batch that moves into a shared buffer never does,
-  // and a long battle's graphics memory read twice what it was.
-  if (copy && counted.impl && !counted.impl.initialized) counted.adjustVramSizeTracking?.(counted.device._vram, -copy.byteLength);
+  const copy = buffer.lock() as ArrayBuffer | ArrayBufferView | null;
+  takeOffCount(buffer);
   // The engine reads its size once more.
   buffer.destroy();
   giveBack(copy);
