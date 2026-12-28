@@ -1,5 +1,7 @@
 import * as pc from "playcanvas";
-import { uploadInstances } from "./engine/render/used-upload";
+import { coarseShape } from "./engine/render/coarse-shape";
+import { InstancedCopies, type Part, ViewTest } from "./engine/render/instanced-copies";
+import { viewDistanceScale } from "./detail-budget";
 import { finiteTangents } from "./engine/render/mesh-math";
 
 // Distant soldiers are drawn as stand-ins: the soldier's own far-detail model
@@ -17,6 +19,11 @@ export const standInRules = {
   swing: 0.5,
   stride: 1.7,
   runSpeed: 5,
+  // Metres from the eye past which corners closer together than `coarse`
+  // metres are drawn as one: under half a pixel of a 1,600-line picture.
+  // Nearer ones are the fallen, who lie as stand-ins at any distance.
+  far: 38,
+  coarse: 0.025,
 };
 
 // Whether a soldier at this distance is drawn as a stand-in. Through a scope
@@ -50,10 +57,10 @@ const pieces: StandInPiece[] = ["torso", "left", "right"];
 type BakedPiece = {
   name: StandInPiece;
   rest: pc.Mat4; // the piece's joint relative to the soldier's root
-  instance: pc.MeshInstance;
-  buffer: pc.VertexBuffer;
-  data: Float32Array;
-  count: number;
+  near: Part[];
+  // With fewer triangles, if that saves enough of them.
+  far: Part[];
+  reach: number;
 };
 type Kit = { pieces: BakedPiece[]; hipHeight: number };
 // A render part of the soldier to bake: its mesh, world transform and colour.
@@ -67,23 +74,22 @@ export type BakePart = {
 };
 
 export class SoldierStandIns {
-  readonly root = new pc.Entity("soldier stand-ins");
   private kits = new Map<string, Kit>();
-  private capacity: number;
+  private copies: InstancedCopies;
+  private view = new ViewTest();
+  private listed: { piece: BakedPiece; world: pc.Mat4 }[] = [];
+  private count = 0;
+  private men = 0;
   private scratch = new pc.Mat4();
-  private local = new pc.Mat4();
   private quat = new pc.Quat();
   private position = new pc.Vec3();
   private scale = new pc.Vec3();
   private turn = new pc.Mat4();
   constructor(
     private app: pc.AppBase,
-    parent: pc.Entity,
     private material: pc.Material,
-    capacity: number,
   ) {
-    this.capacity = Math.max(1, capacity);
-    parent.addChild(this.root);
+    this.copies = new InstancedCopies(app, "soldier stand-ins");
   }
   has(key: string) {
     return this.kits.has(key);
@@ -141,38 +147,41 @@ export class SoldierStandIns {
         for (const index of is) indices.push(index + base);
       }
       if (!indices.length) continue;
-      const mesh = new pc.Mesh(device);
-      mesh.setPositions(positions);
-      mesh.setNormals(normals);
-      mesh.setUvs(0, uvs);
-      mesh.setColors(colors);
-      mesh.setVertexStream(pc.SEMANTIC_TANGENT, finiteTangents(positions, normals, uvs, indices), 4);
-      mesh.setIndices(indices);
-      mesh.update(pc.PRIMITIVE_TRIANGLES);
-      const entity = new pc.Entity(`stand-in ${key} ${piece}`);
-      this.root.addChild(entity);
-      const instance = new pc.MeshInstance(mesh, this.material, entity);
-      instance.castShadow = false;
-      instance.receiveShadow = true;
-      const buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), this.capacity, {
-        usage: pc.BUFFER_DYNAMIC,
-      });
-      instance.setInstancing(buffer);
-      instance.instancingCount = 0;
-      entity.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: true });
+      const tangents = finiteTangents(positions, normals, uvs, indices);
+      const made = (shape: { corners?: number[]; positions: number[]; indices: number[] }): Part[] => {
+        const of = (values: ArrayLike<number>, each: number) =>
+          shape.corners ? shape.corners.flatMap((c) => Array.from({ length: each }, (_, k) => values[c * each + k])) : Array.from(values);
+        const mesh = new pc.Mesh(device);
+        mesh.setPositions(shape.positions);
+        mesh.setNormals(of(normals, 3));
+        mesh.setUvs(0, of(uvs, 2));
+        mesh.setColors(of(colors, 4));
+        mesh.setVertexStream(pc.SEMANTIC_TANGENT, of(tangents, 4), 4);
+        mesh.setIndices(shape.indices);
+        mesh.update(pc.PRIMITIVE_TRIANGLES);
+        mesh.incRefCount();
+        return [{ mesh, material: this.material }];
+      };
+      const near = made({ positions, indices }),
+        coarse = coarseShape(positions, indices, standInRules.coarse),
+        { center, halfExtents } = near[0].mesh.aabb;
       kit.pieces.push({
         name: piece,
         rest: new pc.Mat4().mul2(toRoot, joint),
-        instance,
-        buffer,
-        data: new Float32Array(this.capacity * 16),
-        count: 0,
+        near,
+        far: coarse.indices.length && coarse.indices.length < indices.length * 0.8 ? made(coarse) : near,
+        reach: center.length() + halfExtents.length(),
       });
     }
     this.kits.set(key, kit);
   }
   begin() {
-    for (const kit of this.kits.values()) for (const piece of kit.pieces) piece.count = 0;
+    this.count = this.men = 0;
+  }
+  private list(piece: BakedPiece) {
+    const listed = (this.listed[this.count++] ??= { piece, world: new pc.Mat4() });
+    listed.piece = piece;
+    return listed.world;
   }
   // Queue one stand-in this frame: root position and yaw (degrees), hip swing
   // (radians) and crouch (0 standing to 1 crouched, the hips dropping `drop`).
@@ -184,15 +193,13 @@ export class SoldierStandIns {
     this.quat.setFromEulerAngles(0, yaw, 0);
     const root = this.scratch.setTRS(this.position.set(x, y - lowered, z), this.quat, pc.Vec3.ONE);
     for (const piece of kit.pieces) {
-      if (piece.count >= this.capacity) continue;
-      const m = this.local.mul2(root, piece.rest);
+      const m = this.list(piece).mul2(root, piece.rest);
       if (piece.name !== "torso") {
         this.quat.setFromEulerAngles(((piece.name === "left" ? 1 : -1) * swing * 180) / Math.PI, 0, 0);
         m.mul(this.turn.setTRS(pc.Vec3.ZERO, this.quat, this.scale.set(1, shorter, 1)));
       }
-      piece.data.set(m.data, piece.count * 16);
-      piece.count++;
     }
+    this.men++;
     return true;
   }
   // Queue one stand-in posed piece by piece: world matrices for the torso
@@ -201,36 +208,32 @@ export class SoldierStandIns {
   addPosed(key: string, torso: pc.Mat4, left: pc.Mat4, right: pc.Mat4) {
     const kit = this.kits.get(key);
     if (!kit) return false;
-    for (const piece of kit.pieces) {
-      if (piece.count >= this.capacity) continue;
-      piece.data.set((piece.name === "torso" ? torso : piece.name === "left" ? left : right).data, piece.count * 16);
-      piece.count++;
-    }
+    for (const piece of kit.pieces) this.list(piece).copy(piece.name === "torso" ? torso : piece.name === "left" ? left : right);
+    this.men++;
     return true;
   }
-  end() {
-    for (const kit of this.kits.values())
-      for (const piece of kit.pieces) {
-        uploadInstances(piece.buffer, piece.data, piece.count);
-        piece.instance.instancingCount = piece.count;
-        const enabled = piece.count > 0;
-        if (piece.instance.node && (piece.instance.node as pc.Entity).enabled !== enabled)
-          (piece.instance.node as pc.Entity).enabled = enabled;
-      }
+  // Once the frame's camera stands: the pieces in its view, the far ones with
+  // fewer triangles. `all` leaves none out, for the shader warm-up.
+  send(camera: pc.Entity, all = false) {
+    const eye = camera.getPosition(),
+      far = standInRules.far / viewDistanceScale(camera.camera!.fov);
+    this.copies.start();
+    for (let i = 0; i < this.count; i++) {
+      const { piece, world } = this.listed[i],
+        { data } = world,
+        away = Math.hypot(data[12] - eye.x, data[13] - eye.y, data[14] - eye.z);
+      this.copies.add(away > far ? piece.far : piece.near, data, piece.reach);
+    }
+    this.copies.flush(all ? undefined : this.view.look(camera.camera!));
   }
   // Soldiers counted as stand-ins in the last frame.
   drawn() {
-    let n = 0;
-    for (const kit of this.kits.values()) n += kit.pieces[0]?.count ?? 0;
-    return n;
+    return this.men;
   }
   destroy() {
+    this.copies.destroy();
     for (const kit of this.kits.values())
-      for (const piece of kit.pieces) {
-        piece.buffer.destroy();
-        piece.instance.mesh?.destroy();
-      }
+      for (const { near, far } of kit.pieces) for (const { mesh } of new Set([...near, ...far])) mesh.destroy();
     this.kits.clear();
-    this.root.destroy();
   }
 }

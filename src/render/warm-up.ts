@@ -81,6 +81,14 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     held ? [{ owner: held.id, weapon: { kind: held.weapon, id: held.weaponId! } }] : [],
     ahead,
   );
+  // On a small map every stand-in soldier is near enough to be drawn in full.
+  if (falls && self.distantSoldiers && !self.distantSoldiers.drawn()) {
+    const kit = `${falls.team}|${self.actorKits.get(falls.id)}`,
+      at = new pc.Mat4().setTranslate(ahead.x, ahead.y, ahead.z);
+    if (!self.distantSoldiers.has(kit)) self.bakeStandIn(falls, kit);
+    self.distantSoldiers.addPosed(kit, at, at, at);
+  }
+  self.warming = true;
   const clearScatter = self.groundScatter?.warm(ahead);
   const clearMission = self.map.zeppelin && airshipKit().warmMission(self, ahead);
   // One of the stand-ins as a body on the ground, taken to be near the camera:
@@ -130,6 +138,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   const people = [...self.people],
     others = [...self.rings, ...(self.firstPersonRig ? [self.firstPersonRig.root] : [])];
   const clear = () => {
+    self.warming = false;
     warm.destroy();
     target.destroy();
     color.destroy();

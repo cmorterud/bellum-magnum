@@ -18,7 +18,7 @@ function world() {
     const m = new Float32Array(mi.instancingData!.vertexBuffer!.lock() as ArrayBuffer);
     return Array.from({ length: mi.instancingCount }, (_, i) => m[i * 16 + 12]);
   };
-  return { copies: new InstancedCopies({ graphicsDevice: device, scene } as unknown as pc.AppBase), layer, part, place, at };
+  return { copies: new InstancedCopies({ graphicsDevice: device, scene } as unknown as pc.AppBase, "rifles"), layer, part, place, at };
 }
 
 test("every copy of a thing in view is one draw a mesh, and one out of view is left out", () => {
@@ -33,7 +33,10 @@ test("every copy of a thing in view is one draw a mesh, and one out of view is l
   expect(w.at(stock)).toEqual([2, 3]);
   expect(w.at(barrel)).toEqual([2, 3]);
   expect(w.at(stick)).toEqual([2]);
-  // The next frame starts afresh.
+  // The same again if nothing is added, and afresh once told to start.
+  w.copies.flush();
+  expect(w.at(stock)).toEqual([1, 2, 3]);
+  w.copies.start();
   w.copies.add(rifle, w.place(7), 1);
   w.copies.flush();
   expect(w.at(stock)).toEqual([7]);
