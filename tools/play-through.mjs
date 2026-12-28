@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { glArgs } from "./browser-gl.mjs";
 import { engineOf, launchBrowser } from "./browser-launch.mjs";
+import { closeBrowser, watchForFreeze } from "./frozen-page.mjs";
 import { everyBattle, nameOf, pick } from "./play-list.mjs";
 import { growth, summary } from "./play-through-report.mjs";
 
@@ -84,6 +85,7 @@ async function play(battle) {
   try {
     page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     const cdp = chromiumLike ? await page.context().newCDPSession(page) : undefined;
+    if (chromiumLike) await watchForFreeze(page);
     page.on("pageerror", (e) => problems.push(`page error: ${e.stack?.slice(0, 1200) ?? e.message}`));
     page.on("crash", () => problems.push("the page crashed"));
     page.on("console", (m) => {
@@ -175,7 +177,7 @@ async function play(battle) {
     problems.push(`check failed: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
     await page?.screenshot({ path: join(outDir, `${label.replace(":", "-")}-failed.png`) }).catch(() => {});
   } finally {
-    await browser.close();
+    await closeBrowser(browser);
   }
   problems.push(...growth(rounds));
   return { label, browser: browserName, problems: [...new Set(problems)], rounds, log: log.slice(-40) };
