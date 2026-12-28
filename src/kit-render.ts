@@ -116,6 +116,8 @@ export function weaponTriangles(kind: WeaponKind, id: string, facing = -1): Tria
 }
 
 const pictures = new Map<string, string>();
+/** Off while a page is made that nobody will see: the kits there keep their plain icons. */
+export const weaponPictures = { wanted: true };
 /**
  * A transparent PNG data URL of the weapon, fitted to `width`×`height` with
  * the same scale for every weapon at that size (so a pistol looks small next
@@ -124,6 +126,7 @@ const pictures = new Map<string, string>();
 export function weaponPicture(kind: WeaponKind, id: string, width = 520, height = 170, metresAcross = 1.9): string | undefined {
   const key = `${kind}:${id}:${width}x${height}:${metresAcross}`;
   if (pictures.has(key)) return pictures.get(key);
+  if (!weaponPictures.wanted) return undefined;
   const triangles = weaponTriangles(kind, id);
   if (!triangles.length || typeof document === "undefined") return undefined;
   let minX = Infinity,

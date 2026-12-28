@@ -1,5 +1,6 @@
 // While the battlefield is built: the stages shown, the phone notice and the way in.
 import { coverProgress, coverReady } from "../loading-cover";
+import { weaponPictures } from "../kit-render";
 import { phoneNoticeHTML, bindPhoneNotice } from "../device-gate";
 import { pads } from "../pads";
 import { coopState } from "./coop-state";
@@ -102,6 +103,7 @@ export async function coveredFrame() {
 // refreshed or shared link has had no click yet, so it asks for one.
 export async function goOver() {
   armPrimary();
+  weaponPictures.wanted = true;
   if (coopMode) return;
   const begin = () => {
     coverProgress(1, "Ready");

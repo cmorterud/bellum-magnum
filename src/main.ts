@@ -40,6 +40,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { dropOnDeath } from "./weapon-drops";
 import { runSliced, WorkCancelled } from "./engine/sliced-work";
+import { weaponPictures } from "./kit-render";
 import { combatFeedback, firstBattle, gasScreen, minimap } from "./app/page-shell";
 import {
   renderReview,
@@ -194,6 +195,11 @@ try {
       return audio;
     },
   });
+  // A visit that starts by itself keeps the loading cover up; any other reads
+  // its briefing while the battlefield is built, with Begin disabled meanwhile.
+  const behindCover = (deployed || autoJoin) && !touchVisit.notice && coverUp();
+  // Nobody sees the briefing of one that goes straight to its battle.
+  weaponPictures.wanted = !(behindCover && deployed);
   menu(
     map.mission ? missionBriefs[map.mission.id].name : coopMode ? `${map.name} · co-op` : map.name,
     (battleMode
@@ -219,9 +225,6 @@ try {
           : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson, ownName() ?? recordSeed) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Pick a map</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}${nameControlHTML(soldierTitle(firstSoldier()))}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> How this battle works</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.win} / ${map.mission ? missionBriefs[map.mission.id].name.toUpperCase() : ctfMode ? "CAPTURE THE FLAG" : map.hold ? "HOLD THE LINE" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "MOST KILLS" : "CAPTURE"}</b>${map.mission ? starsHTML(missionRecords()[map.mission.id]) + missionOrders(map.mission.id) : ""}${map.mission ? "" : orderLines(map, ctfMode)}<b>${orderHeadings.fight}</b><p>${trained ? "" : "New? Training teaches you to play in 7 minutes. "}Controls lists every key.</p><b>${orderHeadings.survive}</b><p>${survivalLine(map, (action) => keyLabel(settings.bindings[action]))}</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
   );
 
-  // A visit that starts by itself keeps the loading cover up; any other reads
-  // its briefing while the battlefield is built, with Begin disabled meanwhile.
-  const behindCover = (deployed || autoJoin) && !touchVisit.notice && coverUp();
   if (!behindCover) liftCoverToScreen();
   // Fetched while the page is painted; the renderer below cannot be made without it.
   const physics = loadPhysics(physicsFile);
@@ -374,7 +377,16 @@ try {
     const { x, y, z } = standIn.players[0];
     for (const p of new Map(standIn.players.map((q) => [q.inventory?.primary?.id, q])).values()) dropOnDeath(standIn, { ...p, x, y, z });
     yield "soldiers";
-    gasScreen.prepare(standIn, standIn.players[0]);
+    const paintMask = () => gasScreen.prepare(standIn, standIn.players[0]);
+    // A third of a second of painting, for a mask nobody wears yet.
+    if (renderer.afterwards)
+      renderer.afterwards.set(
+        "gas mask",
+        (function* () {
+          paintMask();
+        })(),
+      );
+    else paintMask();
     performance.mark("load:stand-ins");
     yield "soldiers";
     yield* renderer.warmShadersWork(standIn);
