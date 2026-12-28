@@ -59,6 +59,7 @@ import {
   wornClass,
   type SoldierRig,
 } from "./shared";
+import { bareLeg, trouserLeg } from "./soldier-legs";
 
 export function easeLocalHandover(self: Renderer, source: string, at: V3, reset: boolean, dt: number): V3 {
   const h = self.localHandover,
@@ -118,8 +119,8 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       torso: "coat",
       "upper arm": "sleeve",
       forearm: "foresleeve",
-      thigh: "breech",
-      shin: "trouser",
+      thigh: shape === "shortLeg" ? shape : "breech",
+      shin: shape === "calf" ? shape : "trouser",
       boot: "ankleBoot",
       puttee: "puttee",
       head: "sculptHead",
@@ -302,23 +303,9 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     mudPatches: NonNullable<SoldierRig["mudPatches"]> = [];
   const legs = [-1, 1].map((side) => {
     const hip = self.joint("hip", hips, side * 0.145);
-    part("thigh", 0, shorts ? -0.15 : -0.21, 0, fit.thigh[0], shorts ? 0.32 : 0.46, fit.thigh[1], trousers, hip, "limb");
-    if (shorts) part("bare knee", 0, -0.35, 0, fit.knee[0] * 0.92, 0.16, fit.knee[2] * 0.95, skin, hip, "limb");
     const knee = self.joint("knee", hip, 0, -0.42);
-    part("knee joint", 0, 0, 0, ...fit.knee, shorts ? skin : trousers, knee, "soft", refined);
-    // Other code finds a limb by its name, bare or not: only its surface differs.
-    part("shin", 0, -0.185, 0, fit.shin[0], 0.4, fit.shin[1], shorts ? skin : trousers, knee, "limb", false, shorts ? "skin" : undefined);
-    // Puttees (refined armies) are wound from the trouser cloth's own dye.
-    part(
-      "puttee",
-      0,
-      refined ? -0.235 : -0.23,
-      0,
-      ...fit.puttee,
-      refined ? putteeTint(p.faction as KitFaction, trousers) : "#77715a",
-      knee,
-      "limb",
-    );
+    if (shorts) bareLeg(part, fit, hip, knee, trousers, skin);
+    else trouserLeg(part, fit, hip, knee, trousers, refined ? putteeTint(p.faction as KitFaction, trousers) : undefined);
     const ankle = self.joint("ankle", knee, 0, -0.4);
     part("boot", 0, refined ? -0.025 : -0.04, refined ? -0.06 : -0.065, ...fit.boot, leather, ankle);
     if (mud) {
