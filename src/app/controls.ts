@@ -16,7 +16,7 @@ import { pauseName } from "../input-names";
 import { ArtilleryMap } from "../artillery-map";
 import { buttons } from "./buttons";
 import { showMusic } from "./briefing";
-import { root, el, combatFeedback, minimap, tacticalGas } from "./page-shell";
+import { firstBattle, root, el, combatFeedback, minimap, tacticalGas } from "./page-shell";
 import { browserStorage, coopMode } from "./params";
 import { coopState } from "./coop-state";
 import { map, training } from "./page-map";
@@ -77,7 +77,8 @@ let hintSituation: HintSituation = { kind: "foot" },
 export function updateControlHints(situation = hintSituation) {
   hintSituation = situation;
   // The first keys are for finding your feet: after that only the keys of the moment.
-  const settled = trained || (started && game.tick > hudLayoutRules.keyListTicks);
+  // Someone new keeps them until he has taken a flag.
+  const settled = !(started && firstBattle.plain(game)) && (trained || (started && game.tick > hudLayoutRules.keyListTicks));
   const hints = shownHints(controlHints(settings, situation), settled, !!mapTraits(map).practice),
     shown = JSON.stringify(hints);
   if (shown === shownHintsKey) return;

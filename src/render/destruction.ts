@@ -8,19 +8,18 @@
 import { rideKit } from "./map-models";
 import { shipsOwn } from "../airship-wreck";
 import { giveBack } from "../engine/render/give-back";
+import { KeptPieces } from "../engine/render/kept-pieces";
 import { followFlood } from "../flood-render";
 import { isAidPost } from "../hold-works";
 import { isPlate } from "../loophole-plate";
 import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
-import { architectureGeometry, architectureKey, type ArchitectureMesh, type ArchitectureSurface } from "../architecture-geometry";
-import { openEdges } from "../broken-boards";
-import { wallEnds } from "../broken-masonry";
+import type { ArchitectureMesh, ArchitectureSurface } from "../architecture-geometry";
 import { rockMesh, sandbagMesh, wallMeshes } from "../masonry-geometry";
 import { dropMomentFall, landPieces } from "./moment-fall";
 import { landmarkMeshes } from "../landmark-shapes";
 import { wallLook } from "../wall-look";
-import { breaches, breachKey, shadeArchitecture } from "../room-light";
+import { breachKey } from "../room-light";
 import { germanConcrete } from "../german-line";
 import { footingPatches, settleProp } from "../prop-settle";
 import { revetmentStyle } from "../trench-dressing";
@@ -53,7 +52,8 @@ import { baseGroundHeight, invalidateCoverLookup, groundHeight, supportOver, ter
 import type { V3 } from "../engine/vec";
 import type { Box, MapDefinition } from "../map";
 import type { Renderer } from "../rendering";
-import { swingOpenAngle, relightRules, type FallingTree } from "./shared";
+import { litBuilding, onlyLightChanged, pieceMeshKey, pieceShape, pieceSignature, relightSoon } from "./relight";
+import { swingOpenAngle, type FallingTree } from "./shared";
 
 export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = false) {
   const geometryStart = battlePerformance.begin();
@@ -561,40 +561,6 @@ function crownLook(map: MapDefinition, b: Box, torn: boolean): [FoliageShape, st
   return ["crown", ["#5f7a3a", "#6a8040", "#557038"][green]];
 }
 
-// Kit pieces bake the room light, which their building's breaches change.
-function litBuilding(self: Renderer, object: Destructible) {
-  const a = object.original.architecture;
-  return a && !a.roofPitch && object.stage < 2 ? self.map.buildings?.find((x) => x.kit && x.id === a.building) : undefined;
-}
-
-// What a piece is drawn from: drawn again when any of it changes.
-function pieceSignature(object: Destructible, light: number) {
-  const b = object.original;
-  return JSON.stringify([
-    object.stage,
-    // Crowns thin before trunks break (crownLevel), so a torn crown rebuilds too.
-    crownLevel(b, object),
-    b.baseY,
-    b.w,
-    b.h,
-    b.d,
-    b.treeStyle,
-    light,
-    // A wall bitten by a blast's hole (src/wall-holes.ts) is drawn again.
-    b.architecture?.holes?.length ?? 0,
-  ]);
-}
-const lightSlot = 7;
-
-// The piece stands as it is drawn, only its room's light has changed.
-function onlyLightChanged(self: Renderer, object: Destructible) {
-  const building = litBuilding(self, object),
-    drawn = building && self.objectStates.get(object.id);
-  if (!building || !drawn) return false;
-  const light = (JSON.parse(drawn) as number[])[lightSlot];
-  return light !== breachKey(self.map.destruction, building) && drawn === pieceSignature(object, light);
-}
-
 export function buildDestructible(self: Renderer, object: Destructible, batch?: number) {
   const b = object.original;
   const building = litBuilding(self, object),
@@ -641,18 +607,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     const pitch = ((b.architecture?.roofPitch ?? 0) * 180) / Math.PI;
     const solid = self.cube("architectural collision", b.x, base + h / 2, b.z, b.w, h, b.d, "#aa9680", true, root, pitch);
     solid.render!.enabled = false;
-    // Kit-building pieces carry their own baked room light, so they don't share meshes.
-    // The room light includes the building's breaches (src/room-light.ts):
-    // its key changes as they open, and the piece is baked again.
-    const shape = { ...b, h },
-      key = architectureKey(shape, object.stage) + (building ? "@" + b.id + (light ? "#" + light : "") : "");
-    const part = b.architecture?.ruin ? b.architecture.part : undefined,
-      ends =
-        part === "wall"
-          ? wallEnds(self.map, b)
-          : b.kind === "wood" && (part === "floor" || part === "ceiling")
-            ? { open: openEdges(self.map, b) }
-            : undefined;
+    const { key, bake } = pieceShape(self, object, h, light);
     const models = (self.architecturalModels ??= new Map());
     // A piece baked again drops its previous light's meshes.
     const pieceKeys = (self.pieceModelKeys ??= new Map()),
@@ -665,17 +620,8 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     if (!models.has(key))
       models.set(
         key,
-        (building
-          ? shadeArchitecture(
-              architectureGeometry(shape, object.stage, ends),
-              b,
-              h,
-              building,
-              light ? breaches(self.map.destruction, building) : [],
-            )
-          : architectureGeometry(shape, object.stage, ends)
-        ).map((data) => {
-          const meshKey = "architecture-" + key + "-" + data.surface;
+        bake().map((data) => {
+          const meshKey = pieceMeshKey(key, data.surface);
           // A light that is back before its mesh was destroyed: keep it, or drawing fails for good.
           self.retiredMeshes = self.retiredMeshes?.filter((k) => k !== meshKey);
           self.modelMesh(meshKey, () => data);
@@ -1145,11 +1091,8 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
     }
   }
   if (change.crater && self.tracks) {
-    const before = self.tracks.segments.length;
-    self.tracks.segments = self.tracks.segments.filter(
-      (t) => Math.hypot(t.x - change.at.x, t.z - change.at.z) >= 1.3 + change.crater!.radius,
-    );
-    if (self.tracks.segments.length !== before) self.drawDuckboardTracks();
+    const { radius } = change.crater;
+    self.tracks.keep((t) => Math.hypot(t.x - change.at.x, t.z - change.at.z) >= 1.3 + radius);
   }
   if (change.crater)
     for (const decor of self.groundDecor)
@@ -1211,22 +1154,11 @@ export function buildDuckboardTracks(self: Renderer) {
   const segments = duckboardTracks(self.map);
   if (!segments.length) return;
   const entity = self.joint("duckboard tracks", self.mapRoot),
-    mesh = new pc.Mesh(self.app.graphicsDevice);
-  self.tracks = { entity, mesh, segments };
-  self.drawDuckboardTracks();
-  const instance = new pc.MeshInstance(mesh, self.paintedMaterial(), entity);
+    boards = new KeptPieces(self.app.graphicsDevice, segments, (t) => backdropBoxMesh(worldTrackBoxes(t)));
+  self.tracks = boards;
+  const instance = new pc.MeshInstance(boards.mesh, self.paintedMaterial(), entity);
   instance.castShadow = false;
   entity.addComponent("render", { meshInstances: [instance], castShadows: false });
-}
-
-export function drawDuckboardTracks(self: Renderer) {
-  const t = self.tracks!,
-    m = backdropBoxMesh(t.segments.flatMap(worldTrackBoxes));
-  t.mesh.setPositions(m.positions);
-  t.mesh.setNormals(m.normals);
-  t.mesh.setColors(m.colors);
-  t.mesh.setIndices(m.indices);
-  t.mesh.update(pc.PRIMITIVE_TRIANGLES);
 }
 
 export function queueWorldBatch(self: Renderer, id: number) {
@@ -1245,53 +1177,6 @@ export function flushWorldBatches(self: Renderer) {
     self.kitMeshes?.get(key)?.destroy();
     self.kitMeshes?.delete(key);
   }
-}
-
-// A breach opened in a kit building: bake its rooms' light again once the
-// shelling there pauses for a second, a few pieces a frame.
-export function noteBreaches(self: Renderer, change: DestructionChange) {
-  const objects = self.map.destruction?.objects;
-  if (!objects || !self.map.buildings?.some((b) => b.kit)) return;
-  for (const o of change.objects) {
-    const a = objects[o.id]?.original.architecture;
-    if (a && (a.part === "wall" || a.part === "roof" || a.part === "ceiling")) relightSoon(self, a.building);
-  }
-}
-
-function relightSoon(self: Renderer, building: string) {
-  self.relightDue.set(building, (self.activeGame?.tick ?? 0) + relightRules.settleTicks);
-}
-
-export function relightRooms(self: Renderer, tick: number) {
-  if (self.relightDue.size)
-    for (const [id, due] of self.relightDue) {
-      if (tick < due) continue;
-      self.relightDue.delete(id);
-      for (const o of Object.values(self.map.destruction?.objects ?? {}))
-        if (
-          o.stage < 2 &&
-          o.original.architecture?.building === id &&
-          !o.original.architecture.roofPitch &&
-          !self.relightQueue.includes(o.id)
-        )
-          self.relightQueue.push(o.id);
-    }
-  if (!self.relightQueue.length) return;
-  const start = battlePerformance.begin(),
-    began = performance.now(),
-    failing = self.map.destruction?.failing;
-  for (let n = 0; n < relightRules.perFrame && self.relightQueue.length; n++) {
-    if (n && performance.now() - began > relightRules.budgetMs) break;
-    const id = self.relightQueue.shift()!,
-      object = self.map.destruction?.objects[id];
-    // Pieces falling or about to fall are the collapse view's.
-    if (!object || failing?.[id] !== undefined || self.kitCollapseView?.holds(id) || !self.objectVisuals.has(id)) continue;
-    if (self.buildDestructible(object)) {
-      self.roomRelights++;
-      self.queueWorldBatch(self.worldBatch(self.coverBatch, object.original.x, object.original.z));
-    }
-  }
-  battlePerformance.end("roomRelight", start);
 }
 
 export function debrisView(self: Renderer) {

@@ -27,6 +27,7 @@
           browser storage: src/save-store.ts (saveKeys), src/coop/client.ts (reconnect token), src/war-tally.ts (backoff)
           play counts: src/analytics.ts, docs/ANALYTICS.md
           field reports: src/field-reports.ts, worker/field-reports.ts
+          who is playing now: src/playing-now.ts, worker/playing-now.ts
           Training board: src/training-leaderboard.ts, worker/leaderboard.ts
           War Office tally: src/war-tally.ts, worker/war-office.ts
           co-op and public battles: worker/coop.ts, src/coop/fair-play.ts (addressKey, removedMs)
@@ -34,7 +35,7 @@
       -->
       <article id="privacy">
         <h1>Privacy and contact</h1>
-        <p class="byline">Last updated 27 December 2026</p>
+        <p class="byline">Last updated 28 December 2026</p>
 
         <p class="lede">{{site.name}} is a free game you play in your browser. There are no accounts, no sign-in, no advertising and no tracking cookies. This page says what the game keeps, what it counts, and how to get in touch.</p>
 
@@ -54,12 +55,13 @@
           <li><b>Public battle removals:</b> battles whose players voted you out, and when that ends.</li>
           <li><b>Map editor drafts</b>, if you use the editor.</li>
         </ul>
-        <p>For the length of a visit the game also keeps a co-op reconnect token (so a dropped connection can take your seat back) and a note to stop calling an unreachable server for a while. These go when you close the tab, except that the token is kept for one more minute, so that opening the invite again gives you your seat back.</p>
+        <p>For the length of a visit the game also keeps a co-op reconnect token (so a dropped connection can take your seat back) a note to stop calling an unreachable server for a while, and a random number that counts your visit once (see "Who is playing now" below). These go when you close the tab, except that the token is kept for one more minute, so that opening the invite again gives you your seat back.</p>
         <p>To delete all of it, clear this site's data in your browser's settings. That also resets your service record, because there is no copy anywhere else.</p>
 
         <h2 id="counts">What is counted</h2>
         <p>The public site counts visits with <a href="https://www.goatcounter.com" rel="noopener">GoatCounter</a>, a privacy-friendly counter that sets no cookies and stores no identifier in your browser. It records page views, the site that sent you, and events such as a battle started, a battle finished and its result, a Training lesson, or a co-op room joined. GoatCounter's own handling is described in <a href="https://www.goatcounter.com/help/privacy" rel="noopener">its privacy policy</a>.</p>
         <p>The game also sends <b>field reports</b> to its own server: script errors (cut to a short message and file names), and after a battle of at least 20 seconds a summary of how smoothly it ran. A report carries the battlefield and mode, graphics settings, the graphics card name, core count, screen scale, and a browser and system family such as "firefox" and "windows". Cloudflare adds the country. No address, identifier or cookie is stored with it. Reports are kept for three months.</p>
+        <p><b>Who is playing now:</b> while you are in a battle or in training, the game tells its own server about once a minute, and once more when you close the page. It sends the map, the mode, whether you are alone, training, in co-op or in a public battle, and two random numbers: one for this visit, so that several battles count as one person, and one for the battle. Nothing in it says who you are, and no address is stored with it. Only whoever runs the game can see the count, and it is deleted after two days.</p>
         <p>The <b>War Office</b> board on the front page adds every battle's totals (casualties, flags taken and so on) to one shared tally for the whole war. Only the numbers are sent, nothing that says who sent them.</p>
 
         <h2 id="online">Co-op, public battles and the Training board</h2>

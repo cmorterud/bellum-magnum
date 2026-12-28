@@ -188,30 +188,47 @@ export function fillCrater(
         fz = z;
       }
     }
+  // Every level walks out over the same points, so each is measured once: a
+  // crater's level took up to 16 ms to find with the ground asked every time.
+  const reach = Math.ceil((c.radius * 1.5 + 0.6) / step) + 3,
+    measured = new Float64Array(pondDirections * reach).fill(NaN);
+  // The ground `k` steps out in direction `i`, which is `r` metres.
+  const bank = (i: number, k: number, r: number) => {
+    const at = i * reach + k;
+    if (measured[at] === measured[at]) return measured[at];
+    const a = (i / pondDirections) * Math.PI * 2;
+    return (measured[at] = groundHeight(fx + Math.cos(a) * r, fz + Math.sin(a) * r, map));
+  };
   // Walk out from the floor in each direction to where the ground rises
   // above the water. A side that never closes within the scar would spill,
   // so lower the water and try again.
   for (let depth = deepest; depth >= shallowest; depth -= 0.01) {
     const y = floor + depth,
-      shore: number[] = [];
+      shore: number[] = [],
+      steps: number[] = [];
     for (let i = 0; i < pondDirections; i++) {
-      const a = (i / pondDirections) * Math.PI * 2,
-        dx = Math.cos(a),
-        dz = Math.sin(a);
-      let r = 0;
-      while (r < c.radius * 1.5 && groundHeight(fx + dx * (r + step), fz + dz * (r + step), map) < y) r += step;
+      let r = 0,
+        k = 0;
+      while (r < c.radius * 1.5 && bank(i, k + 1, r + step) < y) {
+        r += step;
+        k++;
+      }
       if (r >= c.radius * 1.5) break;
       shore.push(r);
+      steps.push(k);
     }
     if (shore.length < pondDirections || Math.min(...shore) < 0.6) continue;
     // Carry each edge vertex on until it is safely under the bank.
     let open = false;
     const edge = shore.map((r, i) => {
-      const a = (i / pondDirections) * Math.PI * 2;
-      let e = r + step;
-      while (e < r + 0.6 && groundHeight(fx + Math.cos(a) * e, fz + Math.sin(a) * e, map) < y + 0.05) e += step;
+      let e = r + step,
+        k = steps[i] + 1;
+      while (e < r + 0.6 && bank(i, k, e) < y + 0.05) {
+        e += step;
+        k++;
+      }
       if (!strict) return e + 0.1;
-      if (groundHeight(fx + Math.cos(a) * e, fz + Math.sin(a) * e, map) < y + 0.03) open = true;
+      if (bank(i, k, e) < y + 0.03) open = true;
       return e;
     });
     if (open) continue;
