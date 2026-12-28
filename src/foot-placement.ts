@@ -174,14 +174,62 @@ export type FootInput = {
   mud?: number;
   // Where this boot belongs when he stands still (src/stance.ts); square under the hip if not given.
   home?: FootHome;
+  // A stride taken from a recording (src/recorded-gait.ts), in place of footCycle's.
+  stride?: RecordedStride;
 };
+/** How a recorded stride goes, laid over footCycle's by `weight`: how long it is (metres), the part of it a boot is down, how far ahead of the hip it lands and how wide it tracks, and how far a swinging boot has come. */
+export type RecordedStride = { weight: number; length: number; duty: number; land: number; width: number; progress: number };
+/** footCycle with a recorded stride laid over it. */
+export function strideCycle(
+  phase: number,
+  motion: number,
+  sprint: number,
+  crouch: number,
+  cadence: number,
+  wade: number,
+  mud: number,
+  over?: RecordedStride,
+) {
+  const own = footCycle(phase, motion, sprint, crouch, cadence, wade, mud);
+  if (!over || over.weight <= 0) return { ...own, land: own.stride * 0.5, width: 1, travel: smooth(own.swing) };
+  const w = over.weight,
+    mix = (a: number, b: number) => a + (b - a) * w,
+    duty = mix(own.duty, over.duty),
+    length = mix(own.length, over.length),
+    stride = length * duty,
+    land = mix(own.stride * 0.5, over.land * over.length),
+    stance = motion < 0.06 || own.cycle < duty,
+    swing = clamp((own.cycle - duty) / (1 - duty), 0, 1);
+  return {
+    stance,
+    duty,
+    cycle: own.cycle,
+    swing,
+    stride,
+    length,
+    land,
+    along: land - own.cycle * length,
+    lift: own.lift * (1 - w),
+    width: mix(1, over.width),
+    travel: mix(smooth(swing), over.progress),
+  };
+}
 /** A standing boot's place in the frame the hips face: metres to the right and ahead, toe turned out (degrees to the right), heel up (degrees) and the ankle's rise that goes with it. */
 export type FootHome = { side: number; ahead: number; toe: number; heel: number; raise: number };
 // map null: flat ground at rootY, for soldiers past terrain-IK range.
 export function updateFootContact(previous: FootContact | undefined, input: FootInput, map: MapDefinition | null) {
   const dt = Math.max(0, input.dt ?? 1 / 60),
     facing = input.facing ?? input.yaw;
-  const gait = footCycle(input.phase, input.motion, input.sprint, input.crouch, input.cadence, input.wade, input.mud);
+  const gait = strideCycle(
+    input.phase,
+    input.motion,
+    input.sprint,
+    input.crouch,
+    input.cadence ?? 1,
+    input.wade ?? 0,
+    input.mud ?? 0,
+    input.stride,
+  );
   const c = Math.cos(input.yaw),
     s = Math.sin(input.yaw),
     length = Math.max(0.001, Math.hypot(input.forward, input.sideways));
@@ -189,8 +237,9 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
     dz = (-c * input.forward + s * input.sideways) / length;
   const fc = Math.cos(facing),
     fs = Math.sin(facing);
-  const baseX = input.x + fc * input.side * footRules.hip,
-    baseZ = input.z + fs * input.side * footRules.hip;
+  const track = input.side * footRules.hip * gait.width,
+    baseX = input.x + fc * track,
+    baseZ = input.z + fs * track;
   const home = input.home,
     toe = home ? (home.toe * Math.PI) / 180 : 0,
     out = home ? home.side : input.side * footRules.hip,
@@ -234,11 +283,11 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
       // half a stride ahead of where the hip will be at touchdown. Both ends are
       // still in world space, so the boot neither jumps nor skids at either.
       if (!old || old.stance) {
-        liftX = old ? old.x : baseX - dx * gait.stride * 0.5;
-        liftZ = old ? old.z : baseZ - dz * gait.stride * 0.5;
+        liftX = old ? old.x : baseX - dx * (gait.stride - gait.land);
+        liftZ = old ? old.z : baseZ - dz * (gait.stride - gait.land);
       }
-      const ahead = gait.stride * 0.5 + (1 - gait.swing) * (1 - gait.duty) * gait.length;
-      const t = smooth(gait.swing),
+      const ahead = gait.land + (1 - gait.swing) * (1 - gait.duty) * gait.length;
+      const t = gait.travel,
         landX = baseX + dx * ahead,
         landZ = baseZ + dz * ahead;
       x = liftX! + (landX - liftX!) * t;
