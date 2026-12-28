@@ -39,6 +39,7 @@ import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } f
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
 import { SoldierRelay, type RelayView } from "./soldier-relay";
 import type { PlayerLook } from "../player-look";
+import { reinforcementsLeft } from "../reinforcements";
 import { pointOut, spotShowing, type SpotMark } from "../spotting";
 import { warmTankRoutes, type Tank } from "../tanks";
 import { roundHonours, RoundLedger, type RoundHonours } from "../round-honours";
@@ -296,12 +297,14 @@ export class CoopRoom {
   }
 
   /**
-   * Whether a mission leaves this player nothing to do but watch: fallen or
-   * down until someone helps, on his way in an aeroplane or under a parachute,
-   * or carried along by his horse. That is not being idle, however long it lasts.
+   * Whether the battle leaves this player nothing to do but watch: fallen, with
+   * no men left on his side to come back as. In a mission also down until
+   * someone helps, on his way in an aeroplane or under a parachute, or carried
+   * along by his horse. That is not being idle, however long it lasts.
    */
   private waitsHisTurn(seat: Seat) {
     const p = this.game.players[seat];
+    if (p.hp <= 0 && !reinforcementsLeft(this.game, p.team)) return true;
     return !!this.game.mission && (p.hp <= 0 || !!p.downed || !!p.aloft || p.chute !== undefined || !!p.horse);
   }
 
