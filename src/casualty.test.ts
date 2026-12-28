@@ -12,6 +12,7 @@ import { TerrainPhysics } from "./physics";
 import { VisualWorkQueue } from "./engine/render/visual-work";
 import { terrainGeometry } from "./terrain-geometry";
 import type { Ragdoll, RagdollPhysics } from "./ragdoll";
+import { finish } from "./engine/sliced-work";
 import { prepareFall } from "./render/casualties";
 import { rifleShown, showRifle } from "./render/shared";
 import { dropsHeldWeapon } from "./weapon-drops";
@@ -300,7 +301,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   rig.upper.tags.clear();
   rig.upper.tags.add("model-near:fine", "model-far:plain");
   rig.upper.render!.batchGroupId = -1;
-  prepareFall(r as unknown as Renderer, p);
+  finish(prepareFall(r as unknown as Renderer, p));
   expect(rifleShown(rig)).toBe(true);
   expect(rig.farDetail).toBe(false);
   expect(r.casualtyTemplates.size).toBe(3);

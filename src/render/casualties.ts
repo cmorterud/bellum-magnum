@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { Work } from "../engine/sliced-work";
 import type { RenderScene } from "./scene";
 import { modelDetailRules, nearCascades, standInKeeps, viewDistanceScale } from "../detail-budget";
 import { setModelDetail } from "./materials";
@@ -655,7 +656,7 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
 /** Build what this soldier's death will draw, as it will look then: his body,
  * and the weapon that falls from his hands. Left to the battle, the first man
  * of each kit to die held a frame up for 9 to 19 ms on a laptop. */
-export function prepareFall(self: Renderer, p: Soldier) {
+export function* prepareFall(self: Renderer, p: Soldier): Work {
   const rig = self.soldiers[p.id];
   if (!rig || !p.weaponId || !dropsHeldWeapon(p)) {
     self.casualtyMesh(p);
@@ -663,21 +664,32 @@ export function prepareFall(self: Renderer, p: Soldier) {
   }
   if (self.app.graphicsDevice) droppedShape(self, { owner: p.id, weapon: { kind: p.weapon, id: p.weaponId } });
   const shown = rifleShown(rig),
-    plain = !!rig.farDetail;
+    plain = !!rig.farDetail,
+    kit = self.actorKits?.get(p.id);
   showRifle(rig, false);
   // Fine and plain, as for the living: from one stance, so that a body can
   // change from one to the other as the player comes near.
+  const pose = self.ragdollPose(p);
   setModelDetail(self, rig, false);
-  const near = self.casualtyMesh(p),
+  const fine = bodyParts(self, p, pose),
     trunk = rig.upper.render?.meshInstances[0].mesh;
   setModelDetail(self, rig, true);
-  if (near && rig.upper.render?.meshInstances[0].mesh !== trunk) {
-    const far = self.casualtyMesh(p);
-    if (far) for (const mesh of [near, far]) bodyDetail.set(mesh, { near, far });
-  }
-  if (near && self.app.graphicsDevice) bodyShape(self, p.team, self.actorKits?.get(p.id), near);
+  const coarse = rig.upper.render?.meshInstances[0].mesh !== trunk ? bodyParts(self, p, pose) : undefined;
   setModelDetail(self, rig, plain);
   showRifle(rig, shown);
+  // The stance is taken: the rest can wait, each a step of 10 to 25 ms on a slow machine.
+  yield;
+  // He was made anew in the meantime, and will be prepared with the rest.
+  const gone = (body?: BodyParts) => !!body?.parts.some(({ mesh }) => !mesh.vertexBuffer);
+  if (gone(fine)) return;
+  const near = bodyMesh(self, fine);
+  yield;
+  if (near && coarse && !gone(coarse)) {
+    const far = bodyMesh(self, coarse);
+    if (far) for (const mesh of [near, far]) bodyDetail.set(mesh, { near, far });
+    yield;
+  }
+  if (near && self.app.graphicsDevice) bodyShape(self, p.team, kit, near);
 }
 const bodyDetail = new WeakMap<pc.Mesh, { near: pc.Mesh; far: pc.Mesh }>();
 
@@ -694,19 +706,28 @@ function bodyShape(self: Renderer, team: Soldier["team"], kit: string | undefine
 }
 
 export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose(p)) {
+  return bodyMesh(self, bodyParts(self, p, pose));
+}
+type BodyParts = {
+  key: string;
+  pose: ReturnType<Renderer["ragdollPose"]>;
+  parts: {
+    mesh: pc.Mesh;
+    world: pc.Mat4;
+    tint: pc.Color;
+    tile: "walnut" | "steel" | "solid";
+    atlased: boolean;
+    torso: boolean;
+    bone: number;
+  }[];
+};
+/** What a soldier's body is put together from, where each piece is now. No pieces for a body made before. */
+function bodyParts(self: Renderer, p: Soldier, pose: ReturnType<Renderer["ragdollPose"]>): BodyParts {
   self.casualtyTemplates ??= new Map();
   const look = self.soldiers[p.id]?.look;
   const key = `${p.team}-${self.actorKits?.get(p.id) ?? `${p.faction}-${p.weapon}-${p.weaponId}`}${look === undefined ? "" : `-look${look}`}${self.soldiers[p.id] && !rifleShown(self.soldiers[p.id]) ? "-bare" : ""}${self.soldiers[p.id]?.farDetail ? "-far" : ""}`;
-  const existing = self.casualtyTemplates.get(key);
-  if (existing) return existing;
-  const positions: number[] = [],
-    normals: number[] = [],
-    indices: number[] = [],
-    colors: number[] = [],
-    uvs: number[] = [],
-    weights: number[] = [],
-    blendIndices: number[] = [];
-  const scratch = new pc.Vec3();
+  const parts: BodyParts["parts"] = [];
+  if (self.casualtyTemplates.has(key)) return { key, pose, parts };
   for (const component of self.people[p.id].findComponents("render") as pc.RenderComponent[]) {
     if (!component.entity.enabled || component.entity === self.soldiers[p.id].reloadMagazine || component.entity.tags.has("wound-patch"))
       continue;
@@ -719,8 +740,7 @@ export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose
     )
       carried = carried.parent;
     if (carried) continue;
-    const world = component.entity.getWorldTransform(),
-      normalMatrix = world.clone().invert().transpose();
+    const world = component.entity.getWorldTransform().clone();
     let ancestor: pc.GraphNode | null = component.entity,
       bone = "torso";
     while (ancestor) {
@@ -733,56 +753,75 @@ export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose
     }
     for (const instance of component.meshInstances) {
       if (!instance.mesh) continue;
-      const points: number[] = [],
-        ns: number[] = [],
-        is: number[] = [],
-        sourceColors: number[] = [],
-        sourceUV: number[] = [];
-      instance.mesh.getColors(sourceColors);
-      instance.mesh.getUvs(0, sourceUV);
-      instance.mesh.getPositions(points);
-      instance.mesh.getNormals(ns);
-      instance.mesh.getIndices(is);
-      const base = positions.length / 3;
-      let tint = (instance.material as pc.StandardMaterial).diffuse ?? new pc.Color(0.4, 0.4, 0.35);
-      tint = self.weaponTints.get(instance.material as pc.StandardMaterial) ?? tint;
-      // Per-vertex work only: one army's kit is merged several times at
-      // deployment (once per face), so nothing here allocates or searches.
       const material = instance.material as pc.StandardMaterial,
         atlas = self.textures?.get("model-atlas-diffuse");
-      const tile =
-        material === self.materials.get("rifle-material-walnut")
-          ? "walnut"
-          : material === self.materials.get("rifle-material-steel")
-            ? "steel"
-            : "solid";
-      const atlased = !!atlas && material.diffuseMap === atlas,
-        torso = component.entity === self.soldiers[p.id].upper;
-      const boneIndex = pose.parts.findIndex((part) => part.name === bone),
-        headIndex = pose.parts.findIndex((part) => part.name === "head");
-      const r = tint.r ** 2.2,
-        g = tint.g ** 2.2,
-        b = tint.b ** 2.2;
-      for (let i = 0; i < points.length; i += 3) {
-        const v = world.transformPoint(scratch.set(points[i], points[i + 1], points[i + 2]), scratch);
-        positions.push(v.x, v.y, v.z);
-        const head = torso && (v.x - pose.head.x) * pose.up.x + (v.y - pose.head.y) * pose.up.y + (v.z - pose.head.z) * pose.up.z > -0.17;
-        blendIndices.push(head ? headIndex : boneIndex, 0, 0, 0);
-        weights.push(1, 0, 0, 0);
-        const n = normalMatrix.transformVector(scratch.set(ns[i], ns[i + 1], ns[i + 2]), scratch).normalize();
-        normals.push(n.x, n.y, n.z);
-        const sourceU = sourceUV[(i / 3) * 2] ?? 0.5,
-          sourceV = sourceUV[(i / 3) * 2 + 1] ?? 0.5;
-        if (atlased) uvs.push(sourceU, sourceV);
-        else {
-          const [u, w] = modelUV(sourceU, sourceV, tile);
-          uvs.push(u, w);
-        }
-        const ci = (i / 3) * 4;
-        colors.push(r * (sourceColors[ci] ?? 1), g * (sourceColors[ci + 1] ?? 1), b * (sourceColors[ci + 2] ?? 1), 1);
-      }
-      for (const index of is) indices.push(index + base);
+      parts.push({
+        mesh: instance.mesh,
+        world,
+        tint: self.weaponTints.get(material) ?? material.diffuse ?? new pc.Color(0.4, 0.4, 0.35),
+        tile:
+          material === self.materials.get("rifle-material-walnut")
+            ? "walnut"
+            : material === self.materials.get("rifle-material-steel")
+              ? "steel"
+              : "solid",
+        atlased: !!atlas && material.diffuseMap === atlas,
+        torso: component.entity === self.soldiers[p.id].upper,
+        bone: pose.parts.findIndex((part) => part.name === bone),
+      });
     }
+  }
+  return { key, pose, parts };
+}
+function bodyMesh(self: Renderer, { key, pose, parts }: BodyParts) {
+  const existing = self.casualtyTemplates.get(key);
+  if (existing) return existing;
+  const positions: number[] = [],
+    normals: number[] = [],
+    indices: number[] = [],
+    colors: number[] = [],
+    uvs: number[] = [],
+    weights: number[] = [],
+    blendIndices: number[] = [];
+  const scratch = new pc.Vec3(),
+    headIndex = pose.parts.findIndex((part) => part.name === "head");
+  for (const { mesh, world, tint, tile, atlased, torso, bone } of parts) {
+    const points: number[] = [],
+      ns: number[] = [],
+      is: number[] = [],
+      sourceColors: number[] = [],
+      sourceUV: number[] = [];
+    mesh.getColors(sourceColors);
+    mesh.getUvs(0, sourceUV);
+    mesh.getPositions(points);
+    mesh.getNormals(ns);
+    mesh.getIndices(is);
+    const base = positions.length / 3,
+      normalMatrix = world.clone().invert().transpose();
+    // Per-vertex work only: one army's kit is merged several times at
+    // deployment (once per face), so nothing here allocates or searches.
+    const r = tint.r ** 2.2,
+      g = tint.g ** 2.2,
+      b = tint.b ** 2.2;
+    for (let i = 0; i < points.length; i += 3) {
+      const v = world.transformPoint(scratch.set(points[i], points[i + 1], points[i + 2]), scratch);
+      positions.push(v.x, v.y, v.z);
+      const head = torso && (v.x - pose.head.x) * pose.up.x + (v.y - pose.head.y) * pose.up.y + (v.z - pose.head.z) * pose.up.z > -0.17;
+      blendIndices.push(head ? headIndex : bone, 0, 0, 0);
+      weights.push(1, 0, 0, 0);
+      const n = normalMatrix.transformVector(scratch.set(ns[i], ns[i + 1], ns[i + 2]), scratch).normalize();
+      normals.push(n.x, n.y, n.z);
+      const sourceU = sourceUV[(i / 3) * 2] ?? 0.5,
+        sourceV = sourceUV[(i / 3) * 2 + 1] ?? 0.5;
+      if (atlased) uvs.push(sourceU, sourceV);
+      else {
+        const [u, w] = modelUV(sourceU, sourceV, tile);
+        uvs.push(u, w);
+      }
+      const ci = (i / 3) * 4;
+      colors.push(r * (sourceColors[ci] ?? 1), g * (sourceColors[ci + 1] ?? 1), b * (sourceColors[ci + 2] ?? 1), 1);
+    }
+    for (const index of is) indices.push(index + base);
   }
   if (!indices.length) return;
   const mesh = new pc.Mesh(self.app.graphicsDevice);

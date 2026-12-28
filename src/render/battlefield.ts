@@ -1462,7 +1462,7 @@ export function drawStrawDummy(self: Renderer, p: Soldier, tick: number) {
 function* prepareFalls(self: Renderer, g: RenderScene): Work {
   for (const p of g.players) {
     // A man already down was made as he fell.
-    if (p.hp > 0) prepareFall(self, p);
+    if (p.hp > 0) yield* prepareFall(self, p);
     yield "soldiers";
   }
 }
