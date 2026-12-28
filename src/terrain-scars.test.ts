@@ -28,7 +28,10 @@ it("bakes repeatable rotated, irregular bowls without reading prior relief or mu
   });
   expect(Math.max(...cuts) - Math.min(...cuts)).toBeGreaterThan(0.08);
   expect(Math.max(...cuts.slice(0, 8).map((v, i) => Math.abs(v - cuts[i + 8])))).toBeGreaterThan(0.025);
-  expect(Object.values(map.terrain!.relief!.cuts).every((v) => Number.isFinite(v) && v > 0 && v <= 0.85)).toBe(true);
+  const values = [...map.terrain!.relief!.grid!.values];
+  expect(values.some((v) => v > 0)).toBe(true);
+  // As single precision numbers.
+  expect(values.every((v) => v >= 0 && v <= Math.fround(0.85))).toBe(true);
 });
 
 it("adds nine shallow shoulder hollows while retaining the six major bot cover anchors", () => {

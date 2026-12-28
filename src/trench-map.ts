@@ -393,17 +393,23 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     return { ...d, x: widen(d.x), radiusX: Math.abs(d.x) < ypresFront ? d.radiusX * stretchOf(gap) : d.radiusX };
   }
   const inside = (x: number, z: number, r: Vec & { w: number; d: number }) => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
-  const heights = new Float32Array(columns * rows);
-  for (let row = 0; row < rows; row++)
-    for (let col = 0; col < columns; col++) {
-      const x = -width / 2 + (col + 0.5) * cellSize,
-        z = -depth / 2 + (row + 0.5) * cellSize;
-      let h = floors.some((f) => inside(x, z, f)) ? 0 : bankHeight;
-      for (const platform of platforms) if (inside(x, z, platform)) h = platform.h;
-      if (ramps.some((r) => inside(x, z, r))) h = 0;
-      if (cover.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.5 && Math.abs(z - b.z) < b.d / 2 + 0.5)) h = bankHeight;
-      heights[row * columns + col] = h;
-    }
+  const heights = new Float32Array(columns * rows).fill(bankHeight);
+  // Each piece sets the cells whose middle it covers, one kind after another.
+  const lay = (r: Vec & { w: number; d: number }, h: number, margin = 0) => {
+    const first = (at: number, size: number, whole: number) => Math.max(0, Math.floor((at - size / 2 - margin + whole / 2) / cellSize) - 1),
+      last = (at: number, size: number, whole: number, count: number) =>
+        Math.min(count - 1, Math.ceil((at + size / 2 + margin + whole / 2) / cellSize));
+    for (let row = first(r.z, r.d, depth); row <= last(r.z, r.d, depth, rows); row++)
+      for (let col = first(r.x, r.w, width); col <= last(r.x, r.w, width, columns); col++) {
+        const x = -width / 2 + (col + 0.5) * cellSize,
+          z = -depth / 2 + (row + 0.5) * cellSize;
+        if (Math.abs(x - r.x) < r.w / 2 + margin && Math.abs(z - r.z) < r.d / 2 + margin) heights[row * columns + col] = h;
+      }
+  };
+  for (const floor of floors) lay(floor, 0);
+  for (const platform of platforms) lay(platform, platform.h);
+  for (const ramp of ramps) lay(ramp, 0);
+  for (const box of cover) lay(box, bankHeight, 0.5);
   // Merge equal-height terrain cells into a small number of static earth blocks.
   const used = new Uint8Array(heights.length);
   const rectangles: TerrainRect[] = [];

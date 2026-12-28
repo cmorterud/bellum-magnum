@@ -50,8 +50,11 @@ export function trackDistance(flood: Flood, x: number, z: number) {
       const a = points[i - 1],
         dx = points[i].x - a.x,
         dz = points[i].z - a.z,
-        t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
-      best = Math.min(best, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
+        t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz))),
+        ox = x - a.x - dx * t,
+        oz = z - a.z - dz * t;
+      // The exact distance is slow to take, and only the nearest few need it.
+      if (ox * ox + oz * oz <= best * best * 1.000001) best = Math.min(best, Math.hypot(ox, oz));
     }
   return best;
 }

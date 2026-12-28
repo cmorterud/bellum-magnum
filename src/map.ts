@@ -196,6 +196,7 @@ export interface TerrainRelief {
      */
     raised?: Uint8Array;
   };
+  /** By "x,z"; left empty where a grid holds them. */
   cuts: Record<string, number>;
   patches: Record<string, true>;
 }

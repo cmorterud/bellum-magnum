@@ -100,44 +100,39 @@ export function buildTrenchElevation(
       5.01,
     ),
     plotsAt = rectsNear(level, 5.01);
+  // How many trench cells a row has before each column: a row with none beside a point is passed over at once.
+  const reach = Math.ceil(8 / terrain.cellSize),
+    across = terrain.columns + 1,
+    lowBefore = new Uint32Array(across * terrain.rows),
+    isLow = (ix: number, iz: number) => !(terrain.heights[iz * terrain.columns + ix] >= terrain.bankHeight - 0.01);
+  for (let iz = 0; iz < terrain.rows; iz++)
+    for (let ix = 0; ix < terrain.columns; ix++) lowBefore[iz * across + ix + 1] = lowBefore[iz * across + ix] + (isLow(ix, iz) ? 1 : 0);
+  const spawns = Object.values(map.spawn),
+    field = playArea(map);
   for (let row = 0; row < rows; row++)
     for (let col = 0; col < columns; col++) {
       const x = originX + col * spacing,
         z = originZ + row * spacing;
       let clearance = 8;
       const cx = Math.floor((x + map.width / 2) / terrain.cellSize),
-        cz = Math.floor((z + map.depth / 2) / terrain.cellSize);
-      for (
-        let iz = Math.max(0, cz - Math.ceil(8 / terrain.cellSize));
-        iz <= Math.min(terrain.rows - 1, cz + Math.ceil(8 / terrain.cellSize));
-        iz++
-      )
-        for (
-          let ix = Math.max(0, cx - Math.ceil(8 / terrain.cellSize));
-          ix <= Math.min(terrain.columns - 1, cx + Math.ceil(8 / terrain.cellSize));
-          ix++
-        ) {
-          if (terrain.heights[iz * terrain.columns + ix] >= terrain.bankHeight - 0.01) continue;
-          clearance = Math.min(
-            clearance,
-            distanceToRect(x, z, {
-              x: originX + (ix + 0.5) * terrain.cellSize,
-              z: originZ + (iz + 0.5) * terrain.cellSize,
-              w: terrain.cellSize,
-              d: terrain.cellSize,
-            }),
-          );
+        cz = Math.floor((z + map.depth / 2) / terrain.cellSize),
+        from = Math.max(0, cx - reach),
+        to = Math.min(terrain.columns - 1, cx + reach);
+      for (let iz = Math.max(0, cz - reach); iz <= Math.min(terrain.rows - 1, cz + reach); iz++) {
+        if (to < from || lowBefore[iz * across + to + 1] === lowBefore[iz * across + from]) continue;
+        const dz = Math.max(0, Math.abs(z - (originZ + (iz + 0.5) * terrain.cellSize)) - terrain.cellSize / 2);
+        if (dz >= clearance) continue;
+        for (let ix = from; ix <= to; ix++) {
+          const dx = Math.max(0, Math.abs(x - (originX + (ix + 0.5) * terrain.cellSize)) - terrain.cellSize / 2);
+          if (dx < clearance && isLow(ix, iz)) clearance = Math.min(clearance, Math.hypot(dx, dz));
         }
+      }
       let protection = smooth((clearance - 3) / 4);
       for (const ramp of rampsAt(x, z)) protection = Math.min(protection, smooth((distanceToRect(x, z, ramp) - 2) / 4));
       for (const box of boxesAt(x, z)) protection = Math.min(protection, smooth((distanceToRect(x, z, box) - 2) / 3));
       for (const plot of plotsAt(x, z)) protection = Math.min(protection, smooth((distanceToRect(x, z, plot) - 1) / 4));
-      for (const spawn of Object.values(map.spawn))
-        protection = Math.min(protection, smooth((Math.hypot(x - spawn.x, z - spawn.z) - 9) / 5));
-      protection = Math.min(
-        protection,
-        smooth((Math.min(playArea(map).width / 2 - Math.abs(x), playArea(map).depth / 2 - Math.abs(z)) - 1) / 5),
-      );
+      for (const spawn of spawns) protection = Math.min(protection, smooth((Math.hypot(x - spawn.x, z - spawn.z) - 9) / 5));
+      protection = Math.min(protection, smooth((Math.min(field.width / 2 - Math.abs(x), field.depth / 2 - Math.abs(z)) - 1) / 5));
       const rolling =
         0.42 * Math.sin(x * 0.15 + z * 0.067 + 0.5) +
         0.3 * Math.sin(z * 0.155 - x * 0.08 + 2.1) +
@@ -167,8 +162,16 @@ export function buildTrenchRelief(
   // than the shallow hollows elsewhere, deep enough to hide a crouching man.
   maxCut = 0.85,
 ): TerrainRelief {
-  const cuts: Record<string, number> = {},
-    patches: Record<string, true> = {};
+  const patches: Record<string, true> = {};
+  const originX = -half / terrainResolution,
+    originZ = -map.depth / 2 / terrainResolution,
+    columns = (half * 2) / terrainResolution + 1,
+    rows = map.depth / terrainResolution + 1;
+  const depths = new Float64Array(columns * rows),
+    // 1 in a trench, 2 on the bank, 0 not looked up yet.
+    onBank = new Uint8Array(columns * rows),
+    touched = new Set<number>(),
+    fieldDepth = playArea(map).depth;
   const authored: MapDefinition = {
     ...map,
     terrain: { ...map.terrain!, relief: undefined, elevation: undefined },
@@ -178,12 +181,15 @@ export function buildTrenchRelief(
     map.boxes.filter((b) => !b.landmark),
     2.26,
   );
+  let lastX = NaN,
+    lastZ = NaN;
   for (const depression of depressions) {
     const rotation = depression.rotation ?? 0,
       c = Math.cos(rotation),
       s = Math.sin(rotation),
       extentX = Math.hypot(depression.radiusX * c, depression.radiusZ * s) * (1 + (depression.irregularity ?? 0)),
-      extentZ = Math.hypot(depression.radiusX * s, depression.radiusZ * c) * (1 + (depression.irregularity ?? 0));
+      extentZ = Math.hypot(depression.radiusX * s, depression.radiusZ * c) * (1 + (depression.irregularity ?? 0)),
+      furthest = (1 + Math.abs(depression.irregularity ?? 0)) ** 2 + 1e-6;
     for (
       let ix = Math.ceil((depression.x - extentX) / terrainResolution);
       ix <= Math.floor((depression.x + extentX) / terrainResolution);
@@ -199,11 +205,16 @@ export function buildTrenchRelief(
         const dx = x - depression.x,
           dz = z - depression.z,
           nx = (dx * c + dz * s) / depression.radiusX,
-          nz = (-dx * s + dz * c) / depression.radiusZ,
-          edge = depression.irregularity ? scarEdge(depression, Math.atan2(nz, nx)) : 1,
+          nz = (-dx * s + dz * c) / depression.radiusZ;
+        // Outside its furthest lobe, or past the field: most of the square around a hole.
+        if (nx * nx + nz * nz >= furthest || Math.abs(x) >= half - 1 || Math.abs(z) >= fieldDepth / 2 - 2) continue;
+        const edge = depression.irregularity ? scarEdge(depression, Math.atan2(nz, nx)) : 1,
           r2 = (nx * nx + nz * nz) / (edge * edge);
-        if (r2 >= 1 || Math.abs(x) >= half - 1 || Math.abs(z) >= playArea(map).depth / 2 - 2) continue;
-        if (baseGroundHeight(x, z, authored) - hillHeight(x, z, authored) < map.terrain!.bankHeight - 0.01) continue;
+        if (r2 >= 1) continue;
+        const at = (iz - originZ) * columns + ix - originX;
+        // Holes overlap, and a spot is looked up once.
+        onBank[at] ||= baseGroundHeight(x, z, authored) - hillHeight(x, z, authored) < map.terrain!.bankHeight - 0.01 ? 1 : 2;
+        if (onBank[at] === 1) continue;
         let protection = smooth((half - 1 - Math.abs(x)) / 3);
         for (const box of boxesAt(x, z)) {
           const distance = Math.hypot(Math.max(0, Math.abs(x - box.x) - box.w / 2), Math.max(0, Math.abs(z - box.z) - box.d / 2));
@@ -211,21 +222,19 @@ export function buildTrenchRelief(
         }
         const amount = depression.depth * (1 - r2) ** 2 * protection;
         if (amount < 0.0001) continue;
-        const key = `${ix},${iz}`;
-        cuts[key] = Math.min(maxCut, (cuts[key] ?? 0) + amount);
-        for (const dx of [-terrainResolution, terrainResolution])
-          for (const dz of [-terrainResolution, terrainResolution])
-            patches[`${Math.floor((x + dx) / terrainPatchSize)},${Math.floor((z + dz) / terrainPatchSize)}`] = true;
+        depths[at] = Math.min(maxCut, depths[at] + amount);
+        const x0 = Math.floor((x - terrainResolution) / terrainPatchSize),
+          z0 = Math.floor((z - terrainResolution) / terrainPatchSize),
+          x1 = Math.floor((x + terrainResolution) / terrainPatchSize),
+          z1 = Math.floor((z + terrainResolution) / terrainPatchSize);
+        // In the middle of the patch that was marked last.
+        if (x0 === x1 && z0 === z1 && x0 === lastX && z0 === lastZ) continue;
+        for (const px of [x0, x1]) for (const pz of [z0, z1]) touched.add((px + 32768) * 65536 + pz + 32768);
+        lastX = x1;
+        lastZ = z1;
       }
   }
-  const originX = -half / terrainResolution,
-    originZ = -map.depth / 2 / terrainResolution;
-  const columns = (half * 2) / terrainResolution + 1,
-    rows = map.depth / terrainResolution + 1;
-  const values = new Float32Array(columns * rows);
-  for (const [key, depth] of Object.entries(cuts)) {
-    const [x, z] = key.split(",").map(Number);
-    values[(z - originZ) * columns + x - originX] = depth;
-  }
-  return { cuts, patches, grid: { originX, originZ, columns, rows, values } };
+  for (const patch of touched) patches[`${Math.floor(patch / 65536) - 32768},${(patch % 65536) - 32768}`] = true;
+  // The grid alone is read: a name for every sample took longer than the digging.
+  return { cuts: {}, patches, grid: { originX, originZ, columns, rows, values: new Float32Array(depths) } };
 }

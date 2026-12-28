@@ -92,6 +92,8 @@ export function cutHanebeek(map: MapDefinition, flood: Flood, dry: { x: number; 
         dry.some((p) => Math.hypot(x - p.x, z - p.z) < R.culvert + 4);
       if (near) roll.values[row * roll.columns + col] += Math.max(0, dryAt - baseGroundHeight(x, z, bare));
     }
+  let lastX = NaN,
+    lastZ = NaN;
   for (let iz = -rows; iz <= rows; iz++)
     for (let ix = Math.round(-39 / terrainResolution); ix <= Math.round(34 / terrainResolution); ix++) {
       const x = ix * terrainResolution,
@@ -116,9 +118,14 @@ export function cutHanebeek(map: MapDefinition, flood: Flood, dry: { x: number; 
       const cut = Math.max(0, base - ground);
       if (Math.abs(cut - was) < 0.001) continue;
       grid.values[at] = cut;
-      relief.cuts[`${ix},${iz}`] = cut;
-      for (const dx of [-terrainResolution, terrainResolution])
-        for (const dz of [-terrainResolution, terrainResolution])
-          relief.patches[`${Math.floor((x + dx) / terrainPatchSize)},${Math.floor((z + dz) / terrainPatchSize)}`] = true;
+      const x0 = Math.floor((x - terrainResolution) / terrainPatchSize),
+        z0 = Math.floor((z - terrainResolution) / terrainPatchSize),
+        x1 = Math.floor((x + terrainResolution) / terrainPatchSize),
+        z1 = Math.floor((z + terrainResolution) / terrainPatchSize);
+      // In the middle of the patch that was marked last.
+      if (x0 === x1 && z0 === z1 && x0 === lastX && z0 === lastZ) continue;
+      for (const px of [x0, x1]) for (const pz of [z0, z1]) relief.patches[`${px},${pz}`] = true;
+      lastX = x1;
+      lastZ = z1;
     }
 }
