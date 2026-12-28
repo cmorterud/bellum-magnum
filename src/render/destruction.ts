@@ -176,14 +176,7 @@ export function settleProps(self: Renderer, patches: string[]) {
   follow.invalidate(patches);
   if (!follow.pending) return;
   const ground = (x: number, z: number) => groundHeight(x, z, self.map);
-  for (const i of follow.settle(ground)) {
-    const chunk = follow.chunks[i],
-      mesh = self.propMeshes[i]?.mesh;
-    if (!mesh) continue;
-    mesh.setPositions(chunk.positions);
-    mesh.setNormals(chunk.normals);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
-  }
+  for (const i of follow.settle(ground)) self.propMeshes?.move(i, follow.chunks[i]);
   const near = new Set(patches);
   for (const piece of self.propPieces) {
     if (piece.gone || !footingPatches(piece.footing, terrainPatchSize).some((k) => near.has(k))) continue;
