@@ -141,8 +141,12 @@ export const pullingUp = (state: RecordedMotion, speed: number, dt: number) =>
   speed < state.pace * 0.93 ? Math.PI * 2 * 1.5 * dt * state.weight : 0;
 
 /** Every page moves soldiers from the recordings; `?motion=drawn` keeps the older movement, for comparisons. */
-export const recordedMotionWanted = () => typeof location !== "undefined" && new URLSearchParams(location.search).get("motion") !== "drawn";
-export const fetchMoves = async (): Promise<RecordedMoves> => {
+const recordedMotionWanted = () => typeof location !== "undefined" && new URLSearchParams(location.search).get("motion") !== "drawn";
+const fetchMoves = async (): Promise<RecordedMoves> => {
   const [{ recordedStrides }, { recordedSteps }] = await Promise.all([import("../recorded-strides"), import("../recorded-steps")]);
   return { strides: recordedStrides, steps: standingSteps(recordedSteps) };
+};
+/** Until they arrive, or if they never do, soldiers keep the drawn movement. */
+export const fetchWantedMoves = (use: (moves: RecordedMoves) => void) => {
+  if (recordedMotionWanted()) void fetchMoves().then(use, () => undefined);
 };
