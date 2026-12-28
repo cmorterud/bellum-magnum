@@ -8,6 +8,8 @@ import { hudColumns } from "../hud-layout";
 import { TankHitFeedback } from "../tank-hit-feedback";
 import { CombatFeedback } from "../combat-feedback";
 import { CtfAnnouncer } from "../ctf-hud";
+import { FirstBattle } from "../first-battle";
+import { FirstBattleView } from "./first-battle-view";
 import { KillerPin } from "./killer-pin";
 import { MomentPin } from "./moment-pin";
 import { ValourView } from "./valour-view";
@@ -114,6 +116,9 @@ el("hud").append(battleSidebar);
 columns.feedback.prepend(killNotice);
 columns.prompts.append(periscopeNotice, artilleryStatus);
 columns.foot.append(spectateLabel);
+// What to do next, for someone in his first battles.
+export const firstBattle = new FirstBattle(),
+  firstBattleView = new FirstBattleView(columns.prompts);
 // Most urgent first: the column shows only the first two it has.
 columns.news.append(boundaryNotice, gasWarning, reinforcementNotice, flagNotice, artilleryBanner, emptyFlameNotice, identityNotice);
 export const gasScreen = new GasScreen(el("hud")),

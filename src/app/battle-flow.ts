@@ -11,6 +11,7 @@ import { battlePerformance } from "../engine/battle-performance";
 import { Game } from "../simulation";
 import { ListenedCollision } from "../collision-world";
 import { standToSeconds } from "../match-intro";
+import { stillNew } from "../first-battle";
 import { bestSplits } from "../training-trial";
 import { TallyReporter } from "../war-tally";
 import { soldierIdentity } from "../soldier-record";
@@ -24,7 +25,7 @@ import { PlaytestRecorder } from "../playtest";
 import { liftCover } from "../loading-cover";
 import { coopState } from "./coop-state";
 import { idle } from "../command";
-import { el, combatFeedback, tankHits, ctfAnnouncer, reinforcementNotices, offensiveNotices, valourView } from "./page-shell";
+import { firstBattle, el, combatFeedback, tankHits, ctfAnnouncer, reinforcementNotices, offensiveNotices, valourView } from "./page-shell";
 import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview } from "./params";
 import { training, map, trainingPack, teamSize, headquarters } from "./page-map";
 import {
@@ -299,6 +300,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   renderer.reset(game);
   battlefield.reset(game);
   combatFeedback.reset();
+  firstBattle.begin(serviceCounts && !map.mission && stillNew(career));
   roundLedger.reset();
   setOnlineHonours(undefined);
   tankHits.reset();
