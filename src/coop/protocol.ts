@@ -85,7 +85,9 @@ import { readParty, type Party } from "./party-id";
 // 122: two drains under the wire in Lights Out (src/missions/raid-ground.ts): ground and boxes both ends walk on.
 // 122: each player's look (PlayerLook, src/player-look.ts) in the claim, "ready" and the lobby; the vote for the next
 // battlefield (src/coop/ballot.ts); and a squad that enters a public battle as one party (src/coop/party.ts).
-export const coopProtocol = 122;
+// 123: a decided battle plays out on the field before it is over (src/battle-close.ts): phase "ending" and
+// Snapshot.close, with players still walking until "ended".
+export const coopProtocol = 123;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
