@@ -27,6 +27,9 @@ export const eyeRules = {
   orders: 12,
   // What he looks at his friends see: this near his line of sight, this far off, and for how long after.
   marks: { cone: 0.13, reach: 170, ticks: 12 * 30 },
+  // How fast his gun may come round by itself to stay on what he looks at (radians a second), how near the car
+  // on its way home he looks for it to keep up with that, and what is too near to be held on the low flight in.
+  holds: { most: 1.3, car: 24, near: 35 },
   rounds: 1200,
   kick: 0.45,
   bombs: 8,
