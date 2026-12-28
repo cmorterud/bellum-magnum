@@ -129,6 +129,23 @@ it("draws and collides the worker's ground, asking for the nearest patches first
   close();
 });
 
+it("keeps no copy of the ground the page shaped itself once the worker can shape it", () => {
+  const { map, r, worker, port, shell, drawn, settle, close } = scene();
+  // As when a battle is played again: the page shapes all the ground, and the worker is ready after.
+  const kept = () => [...r.terrainPatches.values()].filter((patch) => patch.data).length;
+  expect(kept()).toBeGreaterThan(0);
+  r.startGroundWorker();
+  port.answer();
+  r.flushTerrainWork();
+  expect(kept()).toBe(0);
+  // The worker paints and shapes it as before.
+  const change = shell(8, 8);
+  settle();
+  expect(r.terrainWork.size + worker.repaint.size).toBe(0);
+  for (const key of change.patches) expect(drawn(key)).toEqual(now(map, key));
+  close();
+});
+
 it("throws away ground that another shell has changed since it was asked for", () => {
   const { map, r, port, shell, drawn, floor, settle, close } = scene();
   r.startGroundWorker();
