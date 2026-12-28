@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { longFrames, longWaits } from "./long-frames.mjs";
+import { lateFrames, longFrames, longWaits } from "./long-frames.mjs";
 
 const meta = (name, pid, tid, value) => ({ ph: "M", name, pid, tid, args: { name: value } }),
   span = (name, pid, tid, ts, dur) => ({ ph: "X", name, pid, tid, ts, dur });
@@ -57,4 +57,43 @@ test("says what Chrome did between two frames of the page", () => {
     { atSecond: 0, ms: 200, threads: ["GPU Process CrGpuMain busy 185: RunTask 175, Link 100"], path: [] },
   ]);
   assert.deepEqual(longWaits([]), []);
+});
+
+test("says what the late frames did more of than the others", () => {
+  const call = (id, functionName, parent) => ({ id, parent, callFrame: { functionName, url: "main.js", lineNumber: id } }),
+    frame = (ts) => span("FireAnimationFrame", 1, 10, ts, 5_000),
+    events = [
+      meta("process_name", 1, 0, "Renderer"),
+      meta("thread_name", 1, 10, "CrRendererMain"),
+      // The first is left out with the opening; the second is late, the third in time, the fourth late but idle.
+      ...[0, 10_000_000, 10_040_000, 10_056_000, 10_096_000].map(frame),
+      { name: "Profile", ph: "P", id: "7", pid: 1, tid: 10, args: { data: { startTime: 0 } } },
+      {
+        name: "ProfileChunk",
+        ph: "P",
+        id: "7",
+        pid: 1,
+        tid: 11,
+        args: {
+          data: {
+            cpuProfile: {
+              nodes: [
+                call(1, "(root)"),
+                call(2, "frame", 1),
+                call(3, "debris", 2),
+                { id: 4, parent: 1, callFrame: { functionName: "(idle)" } },
+              ],
+              samples: [2, 2, 3, 2, 4, 2, 2, 4],
+            },
+            timeDeltas: [0, 10_000_000, 10_000, 20_000, 10_000, 6_000, 10_000, 4_000],
+          },
+        },
+      },
+    ];
+  const said = lateFrames(events);
+  assert.equal(said.frames, 3);
+  assert.equal(said.late, 2);
+  assert.equal(said.idle, 1);
+  assert.deepEqual(said.more, ["frame:3 22 (10)", "debris:4 10 (0)"]);
+  assert.equal(lateFrames([]), undefined);
 });
