@@ -16,7 +16,6 @@ const battle = () => {
   for (const q of g.players) if (q.id !== 0) Object.assign(q, { hp: 0, respawnAt: 1e9 });
   return { g, help, p: g.localPlayer };
 };
-const words = (html: string) => html.replace(/<[^>]+>/g, "");
 
 describe("what a newcomer is told to do next", () => {
   it("teaches walking, then the wait for the whistle, then the way to the nearest flag", () => {
@@ -27,7 +26,7 @@ describe("what a newcomer is told to do next", () => {
     g.tick = g.offensive!.zeroHour!.at;
     const step = help.step(g);
     expect(step).toMatchObject({ do: "go", defend: false });
-    expect(words(firstStepHTML(step, freshControls()))).toMatch(/^TAKE FLAG [GHI] · \d+ m Shift RUN$/);
+    expect(firstStepHTML(step, freshControls())).toMatch(/^TAKE FLAG <b>[GHI]<\/b> · \d+ m <kbd>Shift<\/kbd> RUN$/);
   });
 
   it("says how to shoot while an enemy is in view, until he has hit one", () => {
