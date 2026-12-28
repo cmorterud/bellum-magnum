@@ -6,6 +6,7 @@
 import { paintCraterMarks, type CraterSoil } from "./crater-marks";
 import type { Crater, DestructionChange, DestructionState } from "./destruction";
 import { vertexNormals, vertexTangents } from "./engine/render/mesh-math";
+import { groundSheet } from "./ground-sheet";
 import { cutCells, updateTerrainCutGrid, type MapDefinition } from "./map";
 import { TerrainGeometryCache, type TerrainGeometry } from "./terrain-geometry";
 import { invalidateTerrainNormals, terrainNormals } from "./terrain-shading";
@@ -32,6 +33,8 @@ export interface GroundPatch {
   tangents?: Float32Array;
   colors: Float32Array;
   indices: Uint16Array | Uint32Array;
+  /** What it collides as, where it has no sheer drop. */
+  heights?: Float32Array;
 }
 
 export const groundRevision = (map: Pick<MapDefinition, "destruction">) =>
@@ -99,6 +102,7 @@ export class GroundShaper {
       tangents,
       colors: Float32Array.from(colors),
       indices: data.positions.length / 3 > 0xffff ? Uint32Array.from(data.indices) : Uint16Array.from(data.indices),
+      heights: groundSheet(this.map, key, data.positions),
     };
   }
 }

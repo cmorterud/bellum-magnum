@@ -1,4 +1,6 @@
 import { AmmoPhysicsWorld, type Entity, Quat, Vec3, BODYGROUP_STATIC, BODYMASK_ALL } from "playcanvas";
+import { groundSheetSide } from "./ground-sheet";
+import { terrainPatchSize, terrainResolution } from "./map";
 import type { TerrainGeometry } from "./terrain-geometry";
 import createAmmo from "ammojs-typed/wasm";
 
@@ -63,19 +65,25 @@ export function createPhysicsWorld() {
 // rays there meet the older surface.
 export const terrainPhysicsRules = { bytesPerTriangle: 90, most: 192 * 1024 * 1024 };
 export const terrainTriangleBudget = () => Math.floor(terrainPhysicsRules.most / terrainPhysicsRules.bytesPerTriangle);
+type Ground = {
+  body: ReturnType<AmmoPhysicsWorld["createBody"]>;
+  shape: object;
+  /** A surface of triangles, */
+  triangles?: object;
+  count: number;
+  /** or a sheet of heights: where they lie, and the lowest and highest it may hold. */
+  sheet?: { at: number; low: number; high: number };
+};
+// Metres the ground may sink or be thrown up before its shape is made anew.
+const sheetRoom = { below: 3, above: 1 };
 // Terrain changes replace geometry permanently. Own its native mesh data rather
 // than putting each revision in the engine's lifetime geometry-source cache.
 export class TerrainPhysics {
   world = createPhysicsWorld();
-  private patches = new Map<
-    string,
-    {
-      body: ReturnType<AmmoPhysicsWorld["createBody"]>;
-      shape: object;
-      triangles: object;
-      count: number;
-    }
-  >();
+  private patches = new Map<string, Ground>();
+  // Room in the engine's memory for a patch's heights. The library has no way to
+  // hand such room back, so what a patch leaves is the next one's.
+  private spare: number[] = [];
   /** Collision triangles held now, and patch changes refused for want of room. */
   triangles = 0;
   refused = 0;
@@ -90,12 +98,7 @@ export class TerrainPhysics {
       return false;
     }
     this.triangles += count - (old?.count ?? 0);
-    if (old) {
-      this.world.removeBody(old.body);
-      this.world.destroyBody(old.body);
-      Ammo.destroy(old.shape);
-      Ammo.destroy(old.triangles);
-    }
+    if (old) this.drop(old);
     const triangles = new Ammo.btTriangleMesh();
     const point = new Ammo.btVector3();
     const positions = data.positions,
@@ -147,18 +150,65 @@ export class TerrainPhysics {
     this.patches.set(key, { body, shape, triangles, count });
     return true;
   }
+  /**
+   * The same for a patch without a sheer drop, whose heights on the terrain's
+   * grid are its whole surface (src/ground-sheet.ts). A shell then only writes new
+   * heights. Triangles took 2 to 10 ms a patch on the graphics test machine,
+   * most of it sorting them into a tree, eight times a second (2026-12-28).
+   */
+  setHeights(key: string, heights: Float32Array, entity: Entity) {
+    const old = this.patches.get(key);
+    let low = Infinity,
+      high = -Infinity;
+    for (const y of heights) {
+      if (y < low) low = y;
+      if (y > high) high = y;
+    }
+    if (old?.sheet && low >= old.sheet.low && high <= old.sheet.high) {
+      Ammo.HEAPF32.set(heights, old.sheet.at / 4);
+      return;
+    }
+    if (old) {
+      this.triangles -= old.count;
+      this.drop(old);
+    }
+    const side = groundSheetSide,
+      at = this.spare.pop() ?? (Ammo._malloc(side * side * 4) as number);
+    low -= sheetRoom.below;
+    high += sheetRoom.above;
+    Ammo.HEAPF32.set(heights, at / 4);
+    // Up along y, each square split as the drawn ground splits it.
+    const shape = new Ammo.btHeightfieldTerrainShape(side, side, at, 1, low, high, 1, "PHY_FLOAT", true),
+      scale = new Ammo.btVector3(terrainResolution, 1, terrainResolution);
+    shape.setLocalScaling(scale);
+    Ammo.destroy(scale);
+    // Its middle is the middle of the room it was given.
+    const [x, z] = key.split(",").map((n) => (Number(n) + 0.5) * terrainPatchSize),
+      body = this.world.createBody({
+        type: "static",
+        mass: 0,
+        shape,
+        position: new Vec3(x, (low + high) / 2, z),
+        rotation: new Quat(),
+        entity,
+      });
+    this.world.addBody(body, BODYGROUP_STATIC, BODYMASK_ALL);
+    this.patches.set(key, { body, shape, count: 0, sheet: { at, low, high } });
+  }
+  private drop({ body, shape, triangles, sheet }: Ground) {
+    this.world.removeBody(body);
+    this.world.destroyBody(body);
+    Ammo.destroy(shape);
+    if (triangles) Ammo.destroy(triangles);
+    if (sheet) this.spare.push(sheet.at);
+  }
   ray(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) {
     return (
       this.world.raycastFirst(new Vec3(a.x, a.y, a.z), new Vec3(b.x, b.y, b.z), { filterCollisionMask: BODYGROUP_STATIC })?.hitFraction ?? 1
     );
   }
   destroy() {
-    for (const { body, shape, triangles } of this.patches.values()) {
-      this.world.removeBody(body);
-      this.world.destroyBody(body);
-      Ammo.destroy(shape);
-      Ammo.destroy(triangles);
-    }
+    for (const patch of this.patches.values()) this.drop(patch);
     this.patches.clear();
     this.triangles = 0;
     this.world.destroy();

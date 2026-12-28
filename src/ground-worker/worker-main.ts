@@ -20,6 +20,7 @@ export function handle(e: MessageEvent<GroundRequest>) {
     const patch = ground.shape(message.key, message.craters),
       arrays = [patch.positions, patch.normals, patch.uvs, patch.colors, patch.indices];
     if (patch.tangents) arrays.push(patch.tangents);
+    if (patch.heights) arrays.push(patch.heights);
     scope.postMessage(
       { type: "patch", ticket: message.ticket, patch },
       arrays.map((a) => a.buffer as ArrayBuffer),
