@@ -534,8 +534,12 @@ export function frame(now: number) {
     setLast(Math.max(last, now));
   }
   renderer?.drawFrame(now);
-  const battle = started && !paused;
-  pacer.ran(now, performance.now() - begun, battle, renderer?.dynamicResolution?.room ?? { less: false, more: false });
+  const battle = started && !paused,
+    work = performance.now() - begun;
+  battlePerformance.time("page", work);
+  // From the screen's refresh to this frame's turn: the page was at something else.
+  battlePerformance.time("beforePage", Math.max(0, begun - now));
+  pacer.ran(now, work, battle, renderer?.dynamicResolution?.room ?? { less: false, more: false });
 }
 function runFrame(now: number) {
   battlePerformance.frame(now, game?.tick ?? 0, !started || paused);
