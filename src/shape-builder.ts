@@ -94,6 +94,33 @@ export class Shape {
       if (s) m.indices.push(centre, centre + s + 1, centre + s);
     }
   }
+  // A modelled surface: rings of as many points each, one above the other and
+  // running from +x toward +z, lit smoothly, with how light each point is.
+  skin(surface: ArchitectureSurface, tint: string, rows: V[][], shades: number[][]) {
+    const m = this.sheet(surface),
+      sides = rows[0].length,
+      first = m.positions.length / 3,
+      sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    rows.forEach((row, i) => {
+      const under = rows[Math.max(0, i - 1)],
+        over = rows[Math.min(rows.length - 1, i + 1)];
+      for (let j = 0; j <= sides; j++) {
+        const p = row[j % sides],
+          u = sub(over[j % sides], under[j % sides]),
+          // A ring drawn to a point has no way round; its neighbour's serves.
+          ring = Math.hypot(...sub(row[0], row[sides >> 1])) > 0.03 ? row : i ? under : over,
+          v = sub(ring[(j + 1) % sides], ring[(j + sides - 1) % sides]),
+          n: V = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+          l = Math.hypot(...n) || 1;
+        this.vertex(m, p, [n[0] / l, n[1] / l, n[2] / l], (j / sides) * 2, p[1] / tile, linear(tint, shades[i][j % sides]));
+      }
+    });
+    for (let i = 0; i + 1 < rows.length; i++)
+      for (let j = 0; j < sides; j++) {
+        const k = first + i * (sides + 1) + j;
+        m.indices.push(k, k + sides + 1, k + 1, k + 1, k + sides + 1, k + sides + 2);
+      }
+  }
   // A beam between two points, square in section.
   beam(surface: ArchitectureSurface, tint: string, a: V, b: V, w: number, t = w, side: V = [1, 0, 0]) {
     const m = this.sheet(surface),

@@ -1,12 +1,14 @@
 // The pieces that make a landmark unmistakable: Albert's leaning Virgin on
 // the village church tower, and the great window left standing at Frezenberg.
 // Like the rest of src/landmark-shapes.ts, each is picked by its piece's name.
+import { gildedVirgin } from "./gilded-virgin";
+import { scatterHash } from "./ground-scatter";
 import type { Box } from "./map";
 import { pointedArch, type Shape, type V } from "./shape-builder";
 
-const gilt = "#d9a136",
-  giltShade = "#8f6420",
-  lead = "#54595e";
+const lead = "#54595e",
+  // The church's own stone, cleaner where it broke.
+  stoneTints = ["#ddd6c4", "#cfc6b0", "#e2dccb"];
 
 // The dome the statue stood on: an eight-sided lantern under a leaded cap,
 // torn open to its ribs on the side the shell came in.
@@ -38,72 +40,91 @@ function dome(s: Shape, half: number, h: number) {
   );
 }
 
-// Notre-Dame de Brebières, as the shell of January 1915 left her: knocked
-// over from the foot, face down over the street, the Child still held out at
-// arm's length. She lies along +z from her pedestal at the box's near end.
-// `lying`: come down at last, on her side in the rubble.
-function leaningVirgin(s: Shape, h: number, d: number, lying = false) {
-  const lean = ((lying ? 93 : 100) * Math.PI) / 180,
-    foot: V = [0, h * (lying ? 0.62 : 0.7), -d / 2 + 0.3],
-    // Half as big again as life, for a figure looked at from across the field.
-    size = 1.32;
-  const turned = (tint: string, profile: number[][], y = 0, sides = 14) =>
-    s.lathe(
-      "limewash",
-      tint,
-      profile.map(([up, r, shade]) => [y + up * size, r * size, 3, shade ?? 1] as [number, number, number, number]),
-      sides,
-    );
-  const limb = (tint: string, a: V, b: V, w: number) =>
-    s.beam("limewash", tint, a.map((v) => v * size) as V, b.map((v) => v * size) as V, w * size, w * size);
-  s.posed(
-    foot,
-    lean,
-    () => {
-      turned(gilt, [
-        [0, 0.5, 0.7],
-        [0.24, 0.5],
-        [0.24, 0.66],
-        [0.9, 0.52],
-        [1.8, 0.37],
-        [2.35, 0.3],
-        [2.8, 0.43],
-        [3.05, 0.34],
-        [3.16, 0.13],
-        [3.3, 0.13, 0.8],
-        [3.36, 0.23],
-        [3.58, 0.25],
-        [3.78, 0.1],
-      ]);
-      // Folds of the robe standing off it, so it has a light and a dark side.
-      for (const a of [-0.8, 0.1, 1.1, 2.4, 3.6])
-        limb(giltShade, [Math.cos(a) * 0.6, 0.3, Math.sin(a) * 0.6], [Math.cos(a) * 0.36, 2.1, Math.sin(a) * 0.36], 0.13);
-      // Arms raised past her head to the Child, whose own are flung wide.
-      for (const side of [-1, 1]) {
-        limb(gilt, [0, 2.8, side * 0.4], [0, 3.55, side * 0.55], 0.2);
-        limb(gilt, [0, 3.5, side * 0.55], [0, 4.2, side * 0.2], 0.17);
-      }
-      turned(
-        gilt,
-        [
-          [0, 0.12],
-          [0.1, 0.22],
-          [0.55, 0.17],
-          [0.62, 0.08],
-          [0.68, 0.15],
-          [0.84, 0.15],
-          [0.95, 0.04],
-        ],
-        4.12 * size,
-        12,
-      );
-      limb(gilt, [0, 4.56, -0.72], [0, 4.56, 0.72], 0.14);
-    },
-    "x",
-  );
+/**
+ * Where the Virgin's feet are in her box, and how far over she leans from them
+ * in radians, about x from upright toward +z: hanging from her pedestal out
+ * over the street, or down at last, tumbled once over and on her back with her
+ * feet to the square. The fall takes her from one to the other (src/statue-fall.ts).
+ */
+export const virginStance = (h: number, d: number, lying: boolean) =>
+  lying ? { y: h * 0.6, z: d / 2 - 0.3, lean: (265.5 * Math.PI) / 180 } : { y: h * 0.7, z: 0.3 - d / 2, lean: (100 * Math.PI) / 180 };
+function virgin(s: Shape, h: number, d: number, lying: boolean) {
+  const { y, z, lean } = virginStance(h, d, lying);
+  s.posed([0, y, z], lean, () => gildedVirgin(s), "x");
   if (lying) return;
   // The iron the engineers wired her up with, to keep her from falling.
   s.beam("iron", "#3a3936", [0, 0.1, -d / 2 + 0.1], [0, h * 0.6, -d / 2 + 1.9], 0.11);
+}
+
+// A heap of the fallen tower: its dressed stones thrown down in a pile round
+// their own broken core, a beam or two of the bell frame through them. It is
+// steep-sided, so it fills the box men take cover behind.
+function towerHeap(s: Shape, id: string, w: number, d: number, h: number) {
+  const seed = Number(id.at(-1)) + 3,
+    r = (i: number, salt: number) => scatterHash(seed, i, salt, 12),
+    // How far out the pile reaches at a share of its height, and that far out at an angle.
+    reach = (t: number) => 1 - 0.72 * t ** 1.5,
+    at = (a: number, k: number, inset: number): [number, number] => {
+      const c = Math.cos(a),
+        n = Math.sin(a),
+        q = k / (c ** 4 + n ** 4) ** 0.25;
+      return [c * q * (w / 2 - inset), n * q * (d / 2 - inset)];
+    },
+    levels = [-0.05, 0.2, 0.42, 0.62, 0.8, 0.86],
+    sides = 18;
+  // What shows between the stones: mortar and dust.
+  s.skin(
+    "plaster",
+    "#b9b09c",
+    levels.map((t, i) =>
+      Array.from({ length: sides }, (_, j) => {
+        const [x, z] = at((j / sides) * Math.PI * 2, i === levels.length - 1 ? 0.004 : reach(Math.max(0, t)), 0.2);
+        return [x, t * h, z] as V;
+      }),
+    ),
+    levels.map((_, i) => Array.from({ length: sides }, (_, j) => (i ? 0.6 : 0.42) + 0.2 * scatterHash(seed, i * 40 + j, 3, 13))),
+  );
+  let n = 0;
+  const layers = Math.max(3, Math.round(h / 0.27));
+  for (let layer = 0; layer <= layers; layer++) {
+    const t = layer / layers,
+      k = reach(t),
+      count = Math.max(3, Math.round(((w + d) * 1.75 * k) / 0.5));
+    for (let i = 0; i < count; i++, n++) {
+      const a = ((i + r(n, 1) * 0.7 + layer * 0.4) / count) * Math.PI * 2,
+        long = 0.34 + r(n, 2) * 0.32,
+        high = 0.2 + r(n, 3) * 0.12,
+        deep = 0.26 + r(n, 4) * 0.14,
+        // Each a little in or out of the pile's face, and lying anyhow; the lowest have rolled flat.
+        [x, z] = at(a, k * (0.9 + r(n, 5) * 0.1), long * 0.42),
+        yaw = r(n, 6) * Math.PI,
+        tilt = (r(n, 7) - 0.5) * (layer ? 0.8 : 0.2),
+        y = Math.min(h - high * 0.4, Math.max(high * 0.4, t * h - high * 0.3)),
+        half: V = [(Math.cos(yaw) * Math.cos(tilt) * long) / 2, (Math.sin(tilt) * long) / 2, (Math.sin(yaw) * Math.cos(tilt) * long) / 2],
+        side: V = [-Math.sin(yaw), (r(n, 8) - 0.5) * (layer ? 0.6 : 0.1), Math.cos(yaw)];
+      s.beam(
+        "plaster",
+        stoneTints[n % 3],
+        [x - half[0], y - half[1], z - half[2]],
+        [x + half[0], y + half[1], z + half[2]],
+        deep,
+        high,
+        side,
+      );
+    }
+  }
+  for (let i = 0; i < 2; i++) {
+    const yaw = r(i, 9) * Math.PI,
+      out = Math.min(w, d) * 0.46;
+    s.beam(
+      "wood",
+      "#5f4d39",
+      [-Math.cos(yaw) * out, h * 0.25, -Math.sin(yaw) * out],
+      [Math.cos(yaw) * out, h * (0.82 + i * 0.12), Math.sin(yaw) * out],
+      0.2,
+      0.17,
+    );
+  }
 }
 
 // The east wall of Frezenberg church: two shoulders, a sill between them and
@@ -184,8 +205,9 @@ export function setPieceShape(s: Shape, b: Pick<Box, "id" | "w" | "d">, h: numbe
   const id = b.id ?? "",
     part = /-gable-(north|south|sill|head)$/.exec(id)?.[1];
   if (/church-tower-dome$/.test(id)) dome(s, Math.min(b.w, b.d) / 2, h);
-  else if (/church-tower-virgin$/.test(id)) leaningVirgin(s, h, b.d);
-  else if (/fallen-virgin$/.test(id)) leaningVirgin(s, h, b.d, true);
+  else if (/church-tower-virgin$/.test(id)) virgin(s, h, b.d, false);
+  else if (/fallen-virgin$/.test(id)) virgin(s, h, b.d, true);
+  else if (/fallen-tower-\d$/.test(id)) towerHeap(s, id, b.w, b.d, h);
   else if (part) gablePiece(s, part, b.w, h, stage);
   else return false;
   return true;

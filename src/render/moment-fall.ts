@@ -8,9 +8,11 @@
 import * as pc from "playcanvas";
 import { laidPiece, type DestructionChange } from "../destruction";
 import type { V3 } from "../engine/vec";
-import { groundHeight } from "../map";
+import { groundHeight, type Box } from "../map";
 import type { MomentPlan } from "../moment-plan";
 import type { Renderer } from "../rendering";
+import { virginStance } from "../set-piece-shapes";
+import { statueFall } from "../statue-fall";
 import type { RenderScene } from "./scene";
 
 type Topple = Extract<MomentPlan["fall"], { kind: "topple" }>;
@@ -35,13 +37,13 @@ export interface MomentFall {
   drawn: number;
   /** Its pieces no longer stop anything. */
   loose: boolean;
+  /** How what stood on a tower falls from it. */
+  figure?: ReturnType<typeof statueFall>;
   settled: boolean;
 }
 
-const figureDelay = 0.12,
-  figureFlight = 1.45,
-  // Pieces standing this far off the ground break away as the top.
-  belfry = 4,
+// Pieces standing this far off the ground break away as the top.
+const belfry = 4,
   // Pieces lifted, and pieces built, in one frame.
   liftsAFrame = 2;
 
@@ -59,6 +61,18 @@ const breaks = 0.45,
   hits = 1.3;
 
 const restOf = (plan: MomentPlan, fall: Topple) => plan.leaves.find((b) => b.id === fall.lies);
+/** Where the figure's feet are in the world and how she leans, standing in or lying at this box. */
+function stanceOf(b: Box, base: number, lying: boolean) {
+  const { y, z, lean } = virginStance(b.h, b.d, lying);
+  return { foot: { x: b.x, y: base + y, z: b.z + z }, lean };
+}
+function figureFall(self: Renderer, fall: MomentFall, topple: Topple) {
+  if (fall.figure) return fall.figure;
+  const stood = self.map.destruction!.objects[topple.figure ?? ""]?.original,
+    rest = restOf(fall.plan, topple);
+  if (!stood || !rest) return undefined;
+  return (fall.figure = statueFall(stanceOf(stood, stood.baseY ?? 0, false), stanceOf(rest, groundHeight(rest.x, rest.z, self.map), true)));
+}
 
 function begin(self: Renderer, plan: MomentPlan): MomentFall {
   const waiting = Object.values(self.map.destruction!.objects)
@@ -87,7 +101,7 @@ function partFor(self: Renderer, fall: MomentFall, id: string): Part {
       ground = groundHeight(foot.x, foot.z, self.map),
       base = b.baseY ?? ground;
     kind = id === figure ? "figure" : base > ground + belfry ? "top" : "foot";
-    hinge = kind === "figure" ? { x: b.x, y: base, z: b.z } : { ...foot, y: kind === "top" ? ground + belfry * 1.5 : ground };
+    hinge = kind === "figure" ? stanceOf(b, base, false).foot : { ...foot, y: kind === "top" ? ground + belfry * 1.5 : ground };
   }
   let part = fall.parts.get(kind);
   if (!part) {
@@ -142,31 +156,27 @@ function poseTower(self: Renderer, fall: MomentFall, topple: Topple, seconds: nu
     whole = fall.plan.drop;
   axis.set(toward.z, 0, -toward.x);
   for (const { pivot, kind, hinge } of fall.parts.values()) {
+    if (kind === "figure") {
+      const flight = figureFall(self, fall, topple);
+      if (!flight) continue;
+      const { foot, lean } = flight.at(seconds);
+      pivot.setPosition(foot.x, foot.y, foot.z);
+      pivot.setEulerAngles(((lean - flight.at(0).lean) * 180) / Math.PI, 0, 0);
+      continue;
+    }
     let { x, y, z } = hinge,
       angle = 0;
-    if (kind === "figure") {
-      const t = clamp((seconds - figureDelay) / figureFlight),
-        rest = restOf(fall.plan, topple);
-      if (rest) {
-        const floor = groundHeight(rest.x, rest.z, self.map);
-        x += (rest.x - x) * t;
-        z += (rest.z - z) * t;
-        // Let go from rest, she falls as anything does.
-        y += (floor + 0.05 - y) * t * t;
-      }
-      angle = 48 * Math.sin(Math.PI * t) * (1 - t * 0.4);
+    const t = clamp((seconds - 0.25) / (whole - 0.25)),
+      ground = groundHeight(hinge.x, hinge.z, self.map);
+    if (kind === "top") {
+      // Slow to start and gathering all the way, as anything so tall goes over.
+      angle = 104 * t ** 2.7;
+      y += (ground + 1.2 - y) * t ** 3;
+      x += toward.x * 5 * t ** 2.4;
+      z += toward.z * 5 * t ** 2.4;
     } else {
-      const t = clamp((seconds - 0.25) / (whole - 0.25)),
-        ground = groundHeight(hinge.x, hinge.z, self.map);
-      if (kind === "top") {
-        angle = 104 * t ** 2.1;
-        y += (ground + 1.2 - y) * t ** 2.4;
-        x += toward.x * 5 * t ** 1.5;
-        z += toward.z * 5 * t ** 1.5;
-      } else {
-        angle = 30 * t ** 3;
-        y -= 7 * Math.max(0, (t - 0.45) / 0.55) ** 2;
-      }
+      angle = 30 * t ** 3;
+      y -= 7 * Math.max(0, (t - 0.45) / 0.55) ** 2;
     }
     pivot.setPosition(x, y, z);
     pivot.setRotation(turned.setFromAxisAngle(axis, angle));
@@ -228,9 +238,11 @@ function towerEffects(self: Renderer, fall: MomentFall, topple: Topple, passes: 
     self.debris.spawn(along(1, 9), "chalk", 10, 77, { scale: 1.6, speed: 1.6, lift: 1 });
   }
   if (passes(0.55)) self.debris.spawn(along(1.5, 10), "chalk", 6, 78, { scale: 1.3, speed: 0.8 });
-  if (passes(figureDelay + figureFlight)) {
-    const rest = restOf(fall.plan, topple);
-    if (rest) core.shellDust({ x: rest.x, y: groundHeight(rest.x, rest.z, self.map), z: rest.z }, 0.7, 41);
+  if (passes(figureFall(self, fall, topple)?.lands ?? Infinity)) {
+    const { x, z } = restOf(fall.plan, topple)!,
+      at = { x, y: groundHeight(x, z, self.map), z };
+    core.shake(at, 0.4, 1);
+    core.shellDust(at, 0.7, 41);
   }
   // The lower walls go into their own dust.
   if (passes(1)) core.stoneDust(along(0, 0), 5, 42);

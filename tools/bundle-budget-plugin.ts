@@ -39,8 +39,9 @@ export const bundleBudgets = {
    * for the mortar's map, below. Up from 2128 for Changing Orders, and from 2136 for the scenes between phases, below.
    * Up from 2143 for the missions' shared director, below, from 2225 for the build's workers, below, and from 2272
    * for the ground they shape while the visitor still reads the website (src/field-survey.ts).
-   * Up from 2290 for the engine changes that load a battle sooner (src/engine/render/late-upload.ts). */
-  battleKb: 2296,
+   * Up from 2290 for the engine changes that load a battle sooner (src/engine/render/late-upload.ts).
+   * Up from 2296 for the church tower's statue and stones, below. */
+  battleKb: 2299,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -66,8 +67,10 @@ export const bundleBudgets = {
    * Up from 1420 for the ground shaped ahead (src/field-survey.ts), 1 KB, with room for the freezes still to come out of loading.
    * Up from 1432 for textures drawn with 40% less work (tables, colours mixed in place): 1 KB on each side.
    * Up from 1436 for pictures that wait for the graphics driver (src/surface-bake.ts) and programs shared between
-   * materials (src/engine/render/one-program.ts), 1 KB, and headroom for the fixes of the round's last day. */
-  ownCodeKb: 1440,
+   * materials (src/engine/render/one-program.ts), 1 KB, and headroom for the fixes of the round's last day.
+   * Up from 1440 for the statue on the church tower, sculpted (src/gilded-virgin.ts), and the piles of stone the tower leaves,
+   * 2 KB. */
+  ownCodeKb: 1443,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

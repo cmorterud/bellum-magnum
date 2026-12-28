@@ -129,7 +129,9 @@ export function wallMeshes(b: Pick<Box, "w" | "d" | "id"> & Partial<Box>, h: num
     seed = [...(b.id ?? "")].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 7),
     alongX = b.w >= b.d,
     length = Math.max(b.w, b.d),
-    thick = Math.min(b.w, b.d);
+    thick = Math.min(b.w, b.d),
+    // A cornice or a belfry's pier is seen from below, and from every side as it falls.
+    raised = style.raised || !!b.supports?.length;
   const lay = (sheet: Sheet, u0: number, u1: number, y0: number, y1: number, half: number, tint: string, shade: number, foot: boolean) =>
     alongX ? sheet.block(u0, u1, y0, y1, -half, half, tint, shade, foot) : sheet.block(-half, half, y0, y1, u0, u1, tint, shade, foot);
   const out = [wall.mesh];
@@ -156,8 +158,8 @@ export function wallMeshes(b: Pick<Box, "w" | "d" | "id"> & Partial<Box>, h: num
     }
     out.push(stones.mesh);
   } else if (style.flat || h < 0.5) {
-    lay(wall, -length / 2, length / 2, 0, h, thick / 2, style.tint, 1, !style.raised);
-    if (style.raised) wall.under(-b.w / 2, b.w / 2, 0, -b.d / 2, b.d / 2, style.tint);
+    lay(wall, -length / 2, length / 2, 0, h, thick / 2, style.tint, 1, !raised);
+    if (raised) wall.under(-b.w / 2, b.w / 2, 0, -b.d / 2, b.d / 2, style.tint);
   } else {
     // Whole up to where it broke, and above that brick by brick
     // (src/broken-masonry.ts), with what fell lying along both sides.
@@ -177,6 +179,7 @@ export function wallMeshes(b: Pick<Box, "w" | "d" | "id"> & Partial<Box>, h: num
         wallWeather((alongX ? x : z) + ((i + 0.5) / bays - 0.5) * length, 2, 0) + 0.04,
         true,
       );
+    if (raised) wall.under(-b.w / 2, b.w / 2, 0, -b.d / 2, b.d / 2, style.tint);
     const start = wall.mesh.positions.length / 3,
       broken: BrokenWall = {
         b: { ...b, x, z, h: sound, baseY: 0, kind: "masonry" },

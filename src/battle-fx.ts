@@ -614,7 +614,7 @@ export class BattleFxCore {
   // out along the ground, climbs and hangs in the street.
   stoneDust(at: V3, size: number, seed: number) {
     const r = (salt: number) => hash(seed, salt);
-    for (let i = 0, n = this.count(14); i < n; i++) {
+    for (let i = 0, n = this.count(22); i < n; i++) {
       const a = i * 2.4 + r(i) * 0.6,
         out = 1 + r(20 + i) * 2.6,
         shade = 0.88 + r(40 + i) * 0.18;
@@ -625,19 +625,20 @@ export class BattleFxCore {
         vx: Math.cos(a) * out * size,
         vy: 0.6 + r(80 + i) * 1.5,
         vz: Math.sin(a) * out * size,
-        size: size * (0.55 + r(100 + i) * 0.3),
-        grow: size * 0.35,
+        size: size * (0.75 + r(100 + i) * 0.45),
+        grow: size * 0.5,
         life: 3.6 + r(120 + i) * 2.4,
         drag: 2.6,
         wind: 0.5,
-        frame: i % 2 ? smokeFrames.dense : smokeFrames.puff[i % smokeFrames.puff.length],
+        // Soft puffs only: the dense sprite is for dark earth, and in pale dust its lumps show as bubbles.
+        frame: smokeFrames.puff[i % smokeFrames.puff.length],
         roll: r(140 + i) * 6.28,
         spin: (r(160 + i) - 0.5) * 0.3,
         r: 0.84 * shade,
         g: 0.8 * shade,
         b: 0.72 * shade,
-        alpha: 0.85,
-        fadeIn: 0.1,
+        alpha: 0.42,
+        fadeIn: 0.12,
         hold: 0.35,
       });
     }
