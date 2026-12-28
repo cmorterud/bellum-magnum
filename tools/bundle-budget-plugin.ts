@@ -38,8 +38,9 @@ export const bundleBudgets = {
    * Up from 2122 for the 1.2 KB that src/seat-cover.ts and its like added to our own code. Up from 2124
    * for the mortar's map, below. Up from 2128 for Changing Orders, and from 2136 for the scenes between phases, below.
    * Up from 2143 for the missions' shared director, below, from 2225 for the build's workers, below, and from 2272
-   * for the ground they shape while the visitor still reads the website (src/field-survey.ts). */
-  battleKb: 2290,
+   * for the ground they shape while the visitor still reads the website (src/field-survey.ts).
+   * Up from 2290 for the engine changes that load a battle sooner (src/engine/render/late-upload.ts). */
+  battleKb: 2296,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan

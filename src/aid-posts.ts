@@ -49,8 +49,7 @@ function settle(map: MapDefinition, want: Vec): Vec | undefined {
       const off = Math.hypot(dx, dz);
       if (off > r) continue;
       const at = { x: want.x + dx, z: want.z + dz };
-      if (beyondPlayArea(at.x, at.z, map) > -2 || offLand(at.x, at.z, 2, map) || inWire(at.x, at.z, map) || blocked(at.x, at.z, 0.9, map))
-        continue;
+      if (beyondPlayArea(at.x, at.z, map) > -2 || offLand(at.x, at.z, 2, map) || inWire(at.x, at.z, map)) continue;
       const y = groundHeight(at.x, at.z, map);
       let rough = 0,
         shelter = 0;
@@ -61,7 +60,8 @@ function settle(map: MapDefinition, want: Vec): Vec | undefined {
       }
       if (rough > 0.3 || waterDepth(at, map, 1) > 0.05) continue;
       const score = shelter * 8 - off * 0.5 - rough * 4;
-      if (!best || score > best.score) best = { ...at, score };
+      // Room to stand is asked last: that goes over every box of the map.
+      if ((!best || score > best.score) && !blocked(at.x, at.z, 0.9, map)) best = { ...at, score };
     }
   return best && { x: best.x, z: best.z };
 }

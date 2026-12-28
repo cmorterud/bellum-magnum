@@ -33,7 +33,7 @@ import { classOf } from "../soldier-classes";
 import { classKitLook } from "../class-kit-look";
 import { dress, earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
 import type { CharacterShape } from "../character-geometry";
-import { kitOccluders, kitShade } from "../figure-geometry";
+import { crowdingKit, kitOccluders, kitShade } from "../figure-geometry";
 import { detailedRifleParts, detailedBoltParts, type RifleShape } from "../rifle-geometry";
 import { armLengths, weaponMount } from "../weapons";
 import { soldierStyle } from "../soldier-presentation";
@@ -1393,6 +1393,7 @@ export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, lo
         const base = positions.length / 3,
           tint = (instance.material as pc.StandardMaterial).diffuse,
           wet = /helmet|crest|cape|groundsheet/i.test(e.name) ? 1 : /head|face|hand|ear|nose|neck/i.test(e.name) ? 0.3 : 0.62;
+        const crowding = occluders && crowdingKit(occluders, index, mesh.aabb);
         const light = (c: pc.Color) => [c.r ** 2.2, c.g ** 2.2, c.b ** 2.2],
           plain = light(tint),
           [solidU, solidV] = modelUV(0.5, 0.5, "solid"),
@@ -1405,7 +1406,7 @@ export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, lo
           normals.push(n.x, n.y, n.z);
           // Baked light: the shape's own creases times where other kit
           // crowds it (under pouches, the collar, the helmet's brim).
-          const shade = (baked[(i / 3) * 4] ?? 1) * (occluders ? kitShade(occluders, index, v.x, v.y, v.z, n.x, n.y, n.z) : 1);
+          const shade = (baked[(i / 3) * 4] ?? 1) * (crowding ? kitShade(crowding, -1, v.x, v.y, v.z, n.x, n.y, n.z) : 1);
           const [r, g, b] = hair && baked[(i / 3) * 4 + 3] < 0.999 ? light(cloth.lerp(tint, hair, 1 - baked[(i / 3) * 4 + 3])) : plain;
           colors.push(r * shade, g * shade, b * shade, wet);
           uvs.push(sourceUV[(i / 3) * 2] ?? solidU, sourceUV[(i / 3) * 2 + 1] ?? solidV);

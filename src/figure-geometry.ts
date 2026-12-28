@@ -526,6 +526,21 @@ export function kitOccluders(matrices: { data: Float32Array | number[] }[]): Occ
   });
 }
 const aoReach = 0.07;
+/** Those near enough to shade any of the part `self`, whose own shape lies in `box`. */
+export function crowdingKit(
+  list: Occluder[],
+  self: number,
+  box: { center: { x: number; y: number; z: number }; halfExtents: { length(): number } },
+) {
+  const { m, reach } = list[self],
+    { x, y, z } = box.center,
+    // A unit box's half diagonal is at least half its longest side.
+    size = box.halfExtents.length() * 2 * (reach - aoReach) + 1e-4,
+    cx = m[0] * x + m[4] * y + m[8] * z + m[12],
+    cy = m[1] * x + m[5] * y + m[9] * z + m[13],
+    cz = m[2] * x + m[6] * y + m[10] * z + m[14];
+  return list.filter((o, i) => i !== self && Math.hypot(cx - o.cx, cy - o.cy, cz - o.cz) <= o.reach + size);
+}
 export function kitShade(list: Occluder[], self: number, x: number, y: number, z: number, nx: number, ny: number, nz: number) {
   let occlusion = 0;
   for (let j = 0; j < list.length; j++) {
