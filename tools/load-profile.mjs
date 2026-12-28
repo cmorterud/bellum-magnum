@@ -1,0 +1,264 @@
+#!/usr/bin/env node
+// How long a player waits: from opening a battle's link to the start button,
+// and from the click to the first tick, with every freeze on the way.
+//
+//   npm run profile:load -- --map spring-offensive,verdun
+//
+// Each map opens in a browser that has never seen the game, then once more as
+// a second visit. The report says where the time went, stage by stage, and
+// which functions took it. On the GPU runner: a manual
+// run of "GPU profile" with maps "load,<maps>".
+//
+//   --map a,b         maps to open (default spring-offensive)
+//   --headless        software drawing: the page's own work only
+//   --headless-gpu    no window, on the graphics card (a cloud GPU)
+//   --no-build        keep dist-load/ as it is
+//   --visits 2        1 leaves out the second visit
+//   --query "a=1&b"   extra page options
+//   --top 45          functions listed
+//   --no-cpu          no sampling: the times alone
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { platform, tmpdir } from "node:os";
+import { extname, join, resolve, sep } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { CDP } from "./cdp.mjs";
+
+const args = process.argv.slice(2),
+  flag = (name) => args.includes(name),
+  option = (name, otherwise) => (args.includes(name) ? args[args.indexOf(name) + 1] : otherwise);
+const root = resolve(import.meta.dirname, ".."),
+  dist = join(root, "dist-load"),
+  sitePath = "/sector-control/";
+const maps = option("--map", "spring-offensive").split(","),
+  visits = Number(option("--visits", "2")),
+  top = Number(option("--top", "45"));
+const say = (...a) => console.log(...a);
+
+if (!flag("--no-build"))
+  execFileSync(
+    process.execPath,
+    [join(root, "node_modules/vite/bin/vite.js"), "build", "--base", sitePath, "--outDir", dist, "--minify", "false", "--logLevel", "warn"],
+    { cwd: root, stdio: "inherit", env: { ...process.env, BUNDLE_BUDGET: "off" } },
+  );
+if (!existsSync(join(dist, "index.html"))) throw Error("No dist-load/: run without --no-build");
+
+const mime = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".glb": "model/gltf-binary",
+  ".json": "application/json",
+};
+const server = createServer(async (request, response) => {
+  try {
+    const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname).slice(sitePath.length),
+      file = resolve(dist, !path || path.endsWith("/") ? path + "index.html" : path);
+    if (!file.startsWith(dist + sep)) throw Error();
+    const body = await readFile(file);
+    // Kept by the browser as the live site's named-by-content files are.
+    response.writeHead(200, {
+      "Content-Type": mime[extname(file)] ?? "application/octet-stream",
+      "Cache-Control": path.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+    });
+    response.end(body);
+  } catch {
+    response.writeHead(404).end();
+  }
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const base = `http://127.0.0.1:${server.address().port}${sitePath}`;
+
+const graphics = flag("--headless")
+  ? ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+  : flag("--headless-gpu")
+    ? ["--headless=new", "--use-angle=vulkan", "--enable-features=Vulkan", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
+    : ["--ignore-gpu-blocklist"];
+const chromePath =
+  process.env.CHROME_PATH ??
+  (platform() === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "/usr/bin/google-chrome");
+
+// Runs in the page before its own code: when the button came, what froze.
+const watcher = `(() => {
+  const w = (window.__load = { long: [], ready: 0, clicked: 0, moving: 0 });
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) w.long.push([e.startTime, e.duration]); }).observe({ type: "longtask", buffered: true });
+  const look = () => {
+    const now = performance.now(), go = document.querySelector(".cover-go");
+    if (!w.ready && go && !go.hidden) w.ready = now;
+    if (w.clicked && !w.moving && window.sectorProfile?.tick() > 0) w.moving = now;
+    setTimeout(look, 4);
+  };
+  look();
+})()`;
+
+/** Self and total milliseconds by function between two times of the page's clock. */
+function busiest(profile, from, to) {
+  const nodes = new Map(profile.nodes.map((n) => [n.id, n])),
+    parent = new Map();
+  for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+  const label = ({ functionName, url, lineNumber }) =>
+    `${functionName || "(anonymous)"} ${url
+      .split("/")
+      .pop()
+      .replace(/-[\w-]{8}\.js$/, "")}:${lineNumber + 1}`;
+  const self = new Map(),
+    total = new Map();
+  let t = 0,
+    idle = 0;
+  profile.samples.forEach((id, i) => {
+    const ms = profile.timeDeltas[i + 1] / 1000 || 0;
+    t += profile.timeDeltas[i] / 1000;
+    if (t < from || t > to || ms <= 0) return;
+    const frame = nodes.get(id).callFrame;
+    if (frame.functionName === "(idle)") return void (idle += ms);
+    self.set(label(frame), (self.get(label(frame)) ?? 0) + ms);
+    const seen = new Set();
+    for (let at = id; at !== undefined; at = parent.get(at)) {
+      const name = label(nodes.get(at).callFrame);
+      if (!nodes.get(at).callFrame.url || seen.has(name)) continue;
+      seen.add(name);
+      total.set(name, (total.get(name) ?? 0) + ms);
+    }
+  });
+  const list = (m) => [...m].sort((a, b) => b[1] - a[1]).slice(0, top);
+  return { idle, self: list(self), total: list(total) };
+}
+
+const seconds = (ms) => (ms / 1000).toFixed(2);
+const results = [];
+for (const map of maps) {
+  const profileDir = await mkdtemp(join(tmpdir(), "load-profile-"));
+  const chrome = spawn(
+    chromePath,
+    [
+      `--user-data-dir=${profileDir}`,
+      "--remote-debugging-port=0",
+      "--no-first-run",
+      "--disable-extensions",
+      "--disable-component-update",
+      "--mute-audio",
+      "--window-size=1600,900",
+      ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
+      ...graphics,
+      "about:blank",
+    ],
+    { stdio: "ignore" },
+  );
+  try {
+    let port;
+    for (let i = 0; i < 300 && !port; i++) {
+      port = await readFile(join(profileDir, "DevToolsActivePort"), "utf8").then(
+        (t) => t.split("\n")[0],
+        () => undefined,
+      );
+      if (!port) await delay(100);
+    }
+    const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page"),
+      socket = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((done) => socket.addEventListener("open", done, { once: true }));
+    const page = new CDP(socket);
+    const slow = new Map();
+    page.on("Runtime.consoleAPICalled", ({ type, args: said }) => {
+      const text = said.map((a) => a.value ?? a.description).join(" "),
+        step = /^Slow battlefield step: (.*) (\d+) ms$/.exec(text);
+      if (step) slow.set(step[1], Math.max(slow.get(step[1]) ?? 0, Number(step[2])));
+      else if (type === "error" || type === "warning") say(`  [page] ${text.slice(0, 300)}`);
+    });
+    page.on("Runtime.exceptionThrown", (p) => say(`  [page] ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`));
+    for (const domain of ["Runtime", "Page", "Profiler"]) await page.send(`${domain}.enable`);
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: watcher });
+    await page.send("Profiler.setSamplingInterval", { interval: 1000 });
+    for (let visit = 1; visit <= visits; visit++) {
+      slow.clear();
+      // The first visit times the browser too: nothing of the game's is kept yet.
+      await page.send("Page.navigate", { url: "about:blank" });
+      await delay(500);
+      const until = async (expression, ms) => {
+        for (const end = Date.now() + ms; Date.now() < end; await delay(50)) if (await page.evaluate(expression).catch(() => false)) return;
+        throw Error(`${map}: never saw ${expression}`);
+      };
+      if (!flag("--no-cpu")) await page.send("Profiler.start");
+      const query = new URLSearchParams(`map=${map}&play=1&autoplay&perf&profile&record=1&loadTrace&duration=600&${option("--query", "")}`);
+      await page.send("Page.navigate", { url: `${base}?${query}` });
+      await until("window.__load?.ready", 400_000);
+      await page.evaluate("window.__load.clicked=performance.now();document.querySelector('.cover-go').click()");
+      await until("window.__load.moving", 120_000);
+      await delay(flag("--headless") ? 500 : 5000);
+      const { profile } = flag("--no-cpu") ? {} : await page.send("Profiler.stop", {}, 300_000);
+      const load = await page.evaluate(
+        "({...window.__load,origin:performance.timeOrigin,now:performance.now(),marks:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('load:')).map(m=>[m.name.slice(5),m.startTime])})",
+      );
+      const freezes = load.long.filter(([, ms]) => ms > 100),
+        before = freezes.filter(([at]) => at < load.clicked),
+        after = freezes.filter(([at]) => at >= load.clicked - 5);
+      const result = {
+        map,
+        visit,
+        ready: load.ready,
+        moving: load.moving - load.clicked,
+        freezes: before.length,
+        worst: Math.max(0, ...before.map(([, ms]) => ms)),
+        freezesAfter: after.length,
+        worstAfter: Math.max(0, ...after.map(([, ms]) => ms)),
+      };
+      results.push(result);
+      say(`\n## ${map}, visit ${visit}: button after ${seconds(result.ready)} s, moving ${seconds(result.moving)} s after the click`);
+      let last = 0;
+      say(
+        `Stages: ${[...load.marks, ["moving", load.moving]]
+          .sort((a, b) => a[1] - b[1])
+          .map(([name, at]) => `${name} ${seconds(at)} (+${seconds(at - last + 0 * (last = at))})`)
+          .join(", ")}`,
+      );
+      say(`Freezes over 0.1 s: ${freezes.map(([at, ms]) => `${Math.round(ms)} ms at ${seconds(at)}`).join(", ") || "none"}`);
+      if (slow.size)
+        say(
+          `Slowest steps: ${[...slow]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 12)
+            .map(([stage, ms]) => `${stage} ${ms}`)
+            .join(", ")}`,
+        );
+      if (!profile) continue;
+      if (option("--out")) await writeFile(`${option("--out")}-${map}-${visit}.cpuprofile`, JSON.stringify(profile));
+      // The profile's clock is not the page's: both ended together, near enough.
+      const length = (profile.endTime - profile.startTime) / 1000,
+        shift = length - load.now;
+      const spans = [
+        ["Until the button", 0, load.ready],
+        ["Click to moving", load.clicked, load.moving],
+      ];
+      if (visit > 1) continue;
+      for (const [name, from, to] of spans) {
+        const { idle, self, total } = busiest(profile, from + shift, to + shift);
+        say(`\n${name}: ${seconds(to - from)} s, ${seconds(idle)} s of it idle\n  total ms | self ms`);
+        for (let i = 0; i < top; i++) {
+          const cell = (row) => (row ? `${row[1].toFixed(0).padStart(6)} ${row[0]}` : "");
+          say(`${cell(total[i]).slice(0, 78).padEnd(80)}${cell(self[i])}`);
+        }
+      }
+    }
+    page.close();
+  } catch (error) {
+    say(`${map}: ${error.message}`);
+    process.exitCode = 1;
+  } finally {
+    chrome.kill();
+    await delay(500);
+    await rm(profileDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+server.close();
+say(
+  "\n| Map | Visit | Button, s | Click to moving, s | Freezes over 0.1 s before / after | Longest before / after, ms |\n| --- | --- | --- | --- | --- | --- |",
+);
+for (const r of results)
+  say(
+    `| ${r.map} | ${r.visit} | ${seconds(r.ready)} | ${seconds(r.moving)} | ${r.freezes} / ${r.freezesAfter} | ${Math.round(r.worst)} / ${Math.round(r.worstAfter)} |`,
+  );

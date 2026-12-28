@@ -223,6 +223,7 @@ try {
   // `renderer` is only set once it is whole: input handlers check for it.
   const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
   await Promise.all([physics, loadMapModels(map)]);
+  performance.mark("load:files");
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });
   const builtQuality = activeQuality();
   await building.buildGradually({
@@ -231,6 +232,7 @@ try {
     onSlice: (stage) => showPreparing(stage),
     ...(params.has("loadTrace") ? { onSlowStep: (stage, ms) => console.info(`Slow battlefield step: ${stage} ${ms.toFixed(0)} ms`) } : {}),
   });
+  performance.mark("load:built");
   setRenderer(building);
   // Render review frames must be whole: draws wait for their shaders in battle.
   if (renderReview || coopSmoke) renderer.patientInBattle = false;
@@ -325,6 +327,7 @@ try {
   const briefingOver = () => started || leavingForMap || coverWaited;
   const warmUp = function* () {
     if (!coopMode && (bots || training)) yield* prepareNavigationWork(map);
+    performance.mark("load:routes");
     if (renderReview || coopSmoke) return;
     const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, {
       map,
@@ -348,8 +351,10 @@ try {
     const { x, y, z } = standIn.players[0];
     for (const p of new Map(standIn.players.map((q) => [q.inventory?.primary?.id, q])).values()) dropOnDeath(standIn, { ...p, x, y, z });
     gasScreen.prepare(standIn, standIn.players[0]);
+    performance.mark("load:stand-ins");
     yield "soldiers";
     yield* renderer.warmShadersWork(standIn);
+    performance.mark("load:warm");
     setWarmedUp(true);
   };
   const runWarmUp = async () => {
@@ -375,6 +380,7 @@ try {
     if (warmedUp && !document.hidden)
       await new Promise<void>((done) => renderer.app.once("frameend", () => requestAnimationFrame(() => done())));
     coverWaited = !warmedUp;
+    performance.mark("load:ready");
     await goOver();
   } else {
     armPrimary();

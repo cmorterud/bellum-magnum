@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       maps:
-        description: Scenarios, e.g. spring-offensive@64,verdun (empty for the usual three)
+        description: Scenarios, e.g. spring-offensive@64,verdun (empty for the usual three); load,verdun times the loading
         default: ""
       ab:
         description: Page switches to compare with the game as shipped, e.g. burstlight=0;shadows=0
@@ -201,6 +201,14 @@ jobs:
           if [[ "$seconds" =~ ^[0-9]{2,3}$ ]]; then args+=(--seconds "$seconds"); fi
           summary=$(find baseline -name summary.json -print -quit 2>/dev/null || true)
           if [ -n "$summary" ]; then args+=(--compare "$summary"); fi
+          # "load,spring-offensive,verdun": how long a player waits, and why (tools/load-profile.mjs).
+          if [[ "$MAPS" =~ ^load,[a-z0-9,-]+$ ]]; then
+            load=(--headless-gpu --map "${MAPS#load,}")
+            if [ -n "$ab" ]; then load+=(--query "$ab"); fi
+            mkdir -p "$RUNNER_TEMP/gpu-profile"
+            node tools/load-profile.mjs "${load[@]}" | tee "$RUNNER_TEMP/gpu-profile/load.txt"
+            exit 0
+          fi
           node tools/profile.mjs "${args[@]}"
           # The whole report in the job log too: the log stays readable through
           # the API where an artifact download may not be.

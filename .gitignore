@@ -5,3 +5,4 @@ playtest-artifacts/
 .wrangler/
 dist-profile/
 profiles/
+dist-load/
