@@ -20,45 +20,53 @@ const hash2 = (x: number, y: number, seed: number) => {
 };
 const smooth = (t: number) => t * t * (3 - 2 * t);
 // Value noise on lattices that wrap at the tile edge, `px` by `py` cells and
-// twice as fine each octave. A surface is drawn a row at a time, so all that
-// a row's texels share is worked out once, when `v` changes.
+// twice as fine each octave. A surface is drawn a row at a time, so a whole
+// row is worked out when `v` changes, and kept.
 type Field = (u: number, v: number) => number;
+// Texels on a side of the surface being drawn.
+let side = 0;
 function fbm(px: number, py: number, seed: number, octaves = 4): Field {
-  const starts = Int32Array.from({ length: octaves }, (_, o) => px * (2 ** o - 1)),
-    // At each lattice line across the row: the value there, and the step to the next.
-    value = new Float64Array(px * (2 ** octaves - 1)),
-    step = new Float64Array(value.length);
-  let row = Number.NaN;
+  const texels = side,
+    row = new Float64Array(texels),
+    value = new Float64Array(px << (octaves - 1)),
+    // For each octave and texel: the cell it is in, and how far across, eased.
+    cell = new Uint16Array(texels * octaves),
+    across = new Float64Array(texels * octaves);
+  let at = Number.NaN,
+    total = 0;
+  for (let o = 0; o < octaves; o++) {
+    total += 0.5 ** (o + 1);
+    for (let i = 0; i < texels; i++) {
+      const x = (i / texels) * (px << o);
+      cell[o * texels + i] = Math.floor(x);
+      across[o * texels + i] = smooth(x - Math.floor(x));
+    }
+  }
   const turn = (v: number) => {
-    row = v;
+    at = v;
+    row.fill(0);
     for (let o = 0; o < octaves; o++) {
       const columns = px << o,
         rows = py << o,
+        amp = 0.5 ** (o + 1),
+        first = o * texels,
         y = v * rows,
         iy = Math.floor(y),
         fy = smooth(y - iy);
-      const at = (ix: number) => {
+      for (let ix = 0; ix < columns; ix++) {
         const a = hash2(ix, iy % rows, seed + o * 13);
-        return a + (hash2(ix, (iy + 1) % rows, seed + o * 13) - a) * fy;
-      };
-      for (let ix = 0; ix < columns; ix++) value[starts[o] + ix] = at(ix);
-      for (let ix = 0; ix < columns; ix++) step[starts[o] + ix] = value[starts[o] + ((ix + 1) % columns)] - value[starts[o] + ix];
+        value[ix] = a + (hash2(ix, (iy + 1) % rows, seed + o * 13) - a) * fy;
+      }
+      for (let i = 0; i < texels; i++) {
+        const ix = cell[first + i],
+          a = value[ix];
+        row[i] += (a + (value[ix + 1 === columns ? 0 : ix + 1] - a) * across[first + i]) * amp;
+      }
     }
   };
   return (u, v) => {
-    if (v !== row) turn(v);
-    let sum = 0,
-      amp = 0.5,
-      total = 0;
-    for (let o = 0; o < octaves; o++) {
-      const x = u * (px << o),
-        ix = Math.floor(x),
-        i = starts[o] + (ix % (px << o));
-      sum += (value[i] + step[i] * smooth(x - ix)) * amp;
-      total += amp;
-      amp *= 0.5;
-    }
-    return sum / total;
+    if (v !== at) turn(v);
+    return row[u * texels] / total;
   };
 }
 const noise = (px: number, py: number, seed: number) => fbm(px, py, seed, 1);
@@ -237,6 +245,7 @@ export function drawWeaponSurface(kind: WeaponSurface, size: number): WeaponSurf
   const heights = new Float32Array(size * size),
     glosses = new Uint8Array(size * size);
   const diffuse = new Uint8Array(size * size * 4);
+  side = size;
   const texel = kind === "walnut" ? walnut() : kind === "brass" ? brass() : steel(kind === "edge");
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
