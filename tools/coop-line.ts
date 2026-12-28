@@ -95,12 +95,17 @@ async function play(map: string) {
     await delay(1500);
   }
   clients[0].startNow();
+  let stepped = Math.floor(((performance.now() - began) * 60) / 1000);
   const input = setInterval(() => {
+    // As a page does it: 60 a second by the clock, whatever the interval keeps to.
+    // The room reads the time from them (worker/player-clock.ts).
+    const steps = Math.floor(((performance.now() - began) * 60) / 1000) - stepped;
+    stepped += steps;
     for (const client of clients) {
       client.alpha(performance.now());
-      if (client.round > 0) client.input({ ...side.idle(), x: Math.sin(performance.now() / 1500) });
+      for (let i = 0; i < steps; i++) if (client.round > 0) client.input({ ...side.idle(), x: Math.sin(performance.now() / 1500) });
     }
-  }, 1000 / 60);
+  }, 8);
   await delay(3000);
   ownLate = 0;
   for (const one of crew) one.arrivals.length = 0;
@@ -165,9 +170,9 @@ async function play(map: string) {
   );
   if (stats?.windows)
     console.error(
-      `${map}, the room's own seconds (ms:steps/most at once/longest gap/looks past the timer/most it hid): ${stats.windows
+      `${map}, the room's own seconds (ms:steps/most at once/longest gap/looks past the timer/most it hid/most put forward): ${stats.windows
         .slice(-40)
-        .map((w) => `${w.windowMs}:${w.ticks}/${w.burstMax}/${w.timerGapMaxMs}/${w.looks}/${w.hiddenMaxMs}`)
+        .map((w) => `${w.windowMs}:${w.ticks}/${w.burstMax}/${w.timerGapMaxMs}/${w.looks}/${w.hiddenMaxMs}/${w.correctedMaxMs}`)
         .join(" ")}`,
     );
 }
