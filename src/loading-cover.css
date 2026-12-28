@@ -29,6 +29,11 @@
 .cover-go:not([hidden]) { grid-column: 1; justify-self: start; }
 .cover-note { grid-column: 1; max-width: 620px; min-height: 3.2em; margin: 0; font-size: 15px; line-height: 1.6; }
 .cover-note.fresh { animation: cover-in .6s ease both; }
+.cover-note[hidden], .cover-first[hidden] { display: none; }
+.cover-first { grid-column: 1; }
+.cover-first p { margin: 0 0 12px; font-size: clamp(17px, 1.7vw, 22px); font-weight: 700; line-height: 1.35; }
+.cover-first ul { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.cover-first kbd { display: inline-block; margin-right: 4px; padding: 3px 8px; border: 1px solid var(--ink); border-radius: 3px; background: #fbf5e4; font: 700 13px/1.3 Inter, Arial, sans-serif; }
 .cover-back { grid-column: 2; padding: 8px 0; color: #4a5260; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; text-decoration: none; }
 .cover-back:hover, .cover-back:focus-visible { color: var(--ink); text-decoration: underline; }
 .cover-mouse { grid-column: 1 / -1; margin: 0; font-size: 12px; color: #4a5260; visibility: hidden; }

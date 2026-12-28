@@ -16,6 +16,8 @@ export interface CoverCard {
   picture: string;
   /** The same moment large enough to fill the screen (public/covers/). */
   large: string;
+  /** For someone's first battles, in place of the field notes: what he is there to do, and the keys. */
+  first?: { goal: string; keys: readonly (readonly [key: string, does: string])[] };
 }
 
 /** Field notes to read while the battlefield is laid out, one at a time. */
@@ -55,6 +57,7 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
           <div class="cover-progress"><div class="cover-bar" aria-hidden="true"><i data-cover="bar"></i></div><div class="cover-stage" data-cover="stage">Loading</div></div>
           <button type="button" class="cover-go" data-cover="go" hidden></button>
           <p class="cover-note" data-cover="note" aria-live="off"></p>
+          <div class="cover-first" data-cover="first" hidden></div>
           <a class="cover-back" data-cover="back">Back to home page</a>
           <p class="cover-mouse">Esc frees your mouse</p>
         </div>
@@ -80,7 +83,22 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
   part("facts")!.replaceChildren(
     ...card.facts.filter(Boolean).map((text) => Object.assign(doc.createElement("li"), { textContent: text })),
   );
+  const first = part("first")!;
+  first.hidden = !card.first;
+  part("note")!.hidden = !!card.first;
+  if (card.first) first.replaceChildren(...firstLines(card.first, doc));
   showPicture(part("picture")!, card);
+}
+
+function firstLines({ goal, keys }: NonNullable<CoverCard["first"]>, doc: Document) {
+  const line = Object.assign(doc.createElement("p"), { textContent: goal }),
+    list = doc.createElement("ul");
+  for (const [key, does] of keys) {
+    const item = doc.createElement("li");
+    item.append(Object.assign(doc.createElement("kbd"), { textContent: key }), ` ${does}`);
+    list.append(item);
+  }
+  return [line, list];
 }
 
 /**

@@ -3,7 +3,6 @@
 // back to what he needs for it. Everything here reads the battle and changes
 // none of it. The view is src/app/first-battle-view.ts.
 import { angleDelta } from "./awareness";
-import type { ServiceRecord } from "./career";
 import { flagContains } from "./domination";
 import { targetable } from "./downed";
 import { dist } from "./engine/vec";
@@ -12,8 +11,6 @@ import type { Event, Sector, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 
 export const firstBattleRules = {
-  /** He gets the help in this many battles at most, taken a flag or not. */
-  battles: 3,
   /** The rest of the HUD comes in after this long, flag or no flag. */
   plainTicks: 5 * 60 * 30,
   /** Walked this far, he has found the keys (metres). */
@@ -29,10 +26,6 @@ export const firstBattleRules = {
   /** The help ends with this many flags taken. */
   flags: 2,
 };
-
-/** Still new: no flag taken yet, and only a battle or two fought. */
-export const stillNew = (record: Pick<ServiceRecord, "battles" | "captures">) =>
-  record.captures === 0 && record.battles < firstBattleRules.battles;
 
 /** What to do next. `keys` names the actions whose keys the line shows. */
 export type FirstStep =
