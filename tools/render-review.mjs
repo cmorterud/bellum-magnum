@@ -899,9 +899,22 @@ try {
     }),
   );
 } catch (error) {
+  // The job log is all there is to go by: what went wrong before this, and what the page shows.
+  for (const earlier of report.errors) console.error(`Browser error: ${String(earlier).slice(0, 1000)}`);
   report.errors.push(String(error));
   console.error(error);
   process.exitCode = 1;
+  if (client)
+    try {
+      console.error(
+        "The page shows:",
+        await client.evaluate(
+          `(()=>{const said=q=>document.querySelector(q)?.textContent.trim();return [location.pathname+location.search,document.readyState,said('#primary'),said('.loading-cover')??document.body?.innerText].filter(Boolean).join(' | ').replace(/\\s+/g,' ').slice(0,600)})()`,
+        ),
+      );
+    } catch (unanswered) {
+      console.error("The page doesn't answer:", String(unanswered).slice(0, 300));
+    }
   if (client)
     try {
       if (uiHidden) await showUi();
