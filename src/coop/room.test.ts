@@ -146,9 +146,9 @@ it("replicates destructible cover and its collision from the round's history", (
   expect(client.collision.ray(from, to)).toBeLessThan(1);
   // Blasts set off outside a tick: the room keeps the changes a tick emits.
   for (let i = 0; i < 3; i++) room.game.explode({ ...from, y: 1 }, 0, "blue", grenadeExplosionProfile);
-  room.history.push(...room.game.events.flatMap((e) => (e.type === "destruction" ? [e.change] : [])));
+  for (const e of room.game.events) if (e.type === "destruction") room.remember(e.change);
   const { state, local, history } = JSON.parse(
-    JSON.stringify({ state: room.snapshot(), local: room.localSnapshot(1), history: room.history }),
+    JSON.stringify({ state: room.snapshot(), local: room.localSnapshot(1), history: room.history().map(readChange) }),
   );
   applyCoopSnapshot(client, state, local);
   expect(applyCoopDestruction(client, history.slice(1))).toBe(false);

@@ -30,7 +30,6 @@ import {
   readClientMessage,
   reconnectMs,
   roomPattern,
-  wireChange,
   wireEvents,
   wireSnapshot,
   allCopies,
@@ -769,7 +768,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         connected: this.connected(),
         pings: this.pings(),
         events: [],
-        history: room.history.map(wireChange),
+        history: room.history(),
         honours: room.honours(),
         n: this.count(socket),
       });
@@ -827,7 +826,7 @@ export class FortVauxRoom extends DurableObject<Env> {
           connected: this.connected(),
           pings: this.pings(),
           events: [],
-          history: room.history.map(wireChange),
+          history: room.history(),
           honours: room.honours(),
           n: this.count(socket),
         });

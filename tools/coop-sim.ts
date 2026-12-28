@@ -770,7 +770,7 @@ const result = {
     deflatedBytes: deflatedBytes.summary(0),
     eventsPerSnapshot: events.summary(1),
     historyBytes,
-    destructionChanges: room.history.length,
+    destructionChanges: room.changes,
     stages,
     // A slow tick's share spent in garbage collection (all of this process's heap).
     gc: {

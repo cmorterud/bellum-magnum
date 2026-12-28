@@ -209,3 +209,23 @@ it.each([false, true])("rehearses a fall where it is told and leaves nothing in 
     s.dispose();
   }
 });
+
+it("takes a falling body over at the speed and spin it already has, limbs together", () => {
+  const s = scene();
+  try {
+    // Going down at 1.5 m/s and tipping over backwards.
+    const doll = s.physics.create(parts(), new Vec3(0, -1.5, 0), new Vec3(2, 0, 0)),
+      head = doll.parts.findIndex((p) => p.name === "head"),
+      speed = new Vec3(),
+      hips = new Vec3();
+    doll.bodies[head].getLinearVelocity(speed);
+    doll.bodies[0].getLinearVelocity(hips);
+    expect(hips.y).toBeCloseTo(-1.5);
+    expect(speed.z).toBeGreaterThan(hips.z + 0.8);
+    for (let i = 0; i < 300; i++) s.physics.step(1 / 60);
+    checkJoints(doll);
+    expect(doll.positions.every((p) => Number.isFinite(p.x + p.y + p.z) && p.y > -0.03)).toBe(true);
+  } finally {
+    s.dispose();
+  }
+});

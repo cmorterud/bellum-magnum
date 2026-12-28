@@ -21,6 +21,7 @@ import {
   SentObject,
   SentTree,
   wireChange,
+  type WireChange,
   wireDrop,
   wireHalfTick,
   wireSnapshot,
@@ -151,9 +152,9 @@ export class CoopRoom {
   private readonly spots: (SpotMark | null)[];
   private events: Event[] = [];
   // Every destruction change of the round, in order, for a player who joins
-  // again (src/destruction.ts replayDestruction).
-  readonly history: DestructionChange[] = [];
-  // The same changes as sent, each serialized once (see historyJson).
+  // again (src/destruction.ts replayDestruction). Kept only as sent, each
+  // serialized once: the changes themselves name every cell a shell dug, 18 MB
+  // by the end of a round on Ypres, where a room has 128 MB for everything.
   private readonly historyWire: string[] = [];
   private readonly relay: SoldierRelay;
   private readonly sent: { cards: SentCopies; drops: SentCopies; rest: SentTree; relay: SoldierRelay };
@@ -476,8 +477,7 @@ export class CoopRoom {
     for (const e of this.game.events)
       if (e.type === "destruction") {
         recordShapes(this.game.map, e.change);
-        this.history.push(e.change);
-        this.historyWire.push(JSON.stringify(wireChange(e.change)));
+        this.remember(e.change);
       }
   }
 
@@ -487,7 +487,18 @@ export class CoopRoom {
     return (this.ended ??= roundHonours(this.game, this.ledger, !!this.setup.public));
   }
 
-  /** The whole history in its wire form, for a player who joins again. */
+  remember(change: DestructionChange) {
+    this.historyWire.push(JSON.stringify(wireChange(change)));
+  }
+  /** How many changes the round has seen. */
+  get changes() {
+    return this.historyWire.length;
+  }
+  /** Those changes, as a page is sent them (readChange makes them whole). */
+  history(): WireChange[] {
+    return JSON.parse(this.historyJson());
+  }
+  /** The same as JSON, for a player who joins again. */
   historyJson() {
     return "[" + this.historyWire.join(",") + "]";
   }
