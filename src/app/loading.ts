@@ -1,13 +1,15 @@
 // While the battlefield is built: the stages shown, the phone notice and the way in.
 import { coverProgress, coverReady } from "../loading-cover";
+import { paintHudSample } from "../hud-sample";
 import { weaponPictures } from "../kit-render";
 import { phoneNoticeHTML, bindPhoneNotice } from "../device-gate";
 import { pads } from "../pads";
 import { coopState } from "./coop-state";
-import { el } from "./page-shell";
+import { battleSidebar, el, minimap } from "./page-shell";
 import { coopMode, autoJoin } from "./params";
-import { renderer, started, setLeavingForMap } from "./battle-state";
+import { game, renderer, started, setLeavingForMap } from "./battle-state";
 import { runSliced, WorkCancelled } from "../engine/sliced-work";
+import { training } from "./page-map";
 import { start } from "./battle-flow";
 
 // What the disabled Begin button and the loading cover say while the battlefield is built.
@@ -99,6 +101,20 @@ export async function coveredFrame() {
       if (!(error instanceof WorkCancelled)) throw error;
     });
 }
+/** The HUD's paint made ready behind the cover, with the minimap of the battle made ahead. */
+export const coveredHud = () =>
+  paintHudSample(
+    document.body,
+    coopMode || training || !game
+      ? undefined
+      : {
+          place: battleSidebar,
+          draw(now) {
+            minimap.update(game, !game.mission && game.scoring !== "eliminations");
+            minimap.draw(now, game.localPlayer.yaw);
+          },
+        },
+  ).catch((error) => console.warn("HUD paint skipped", error));
 // Off the cover and into the battle. Deploy took the mouse at the click; a
 // refreshed or shared link has had no click yet, so it asks for one.
 export async function goOver() {
