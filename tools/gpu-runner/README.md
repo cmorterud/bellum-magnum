@@ -69,7 +69,8 @@ The quota fits one VM. When something else holds it, a GPU job looks again every
 (`QUOTA_WAIT_MINUTES` on the launch step; keep it under an hour, when the GitHub
 App token runs out), and
 goes back to waiting if the cores are taken just as it starts its VM. After that
-a profile or image build fails, and README media films on a hosted runner. The
+a profile or image build fails, and README media stays green and films on hosted
+runners. The
 nightly profile is skipped instead, green with a warning, while main has a
 profile under 36 hours old: one busy night is no failure, two in a row are.
 
