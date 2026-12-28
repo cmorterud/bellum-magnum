@@ -1,0 +1,58 @@
+{
+  "fort-vaux": {
+    "triangles": 1580000,
+    "draws": 720
+  },
+  "zeppelin": {
+    "triangles": 940000,
+    "draws": 260
+  },
+  "training": {
+    "triangles": 1600000,
+    "draws": 300
+  },
+  "trenches": {
+    "triangles": 5610000,
+    "draws": 650
+  },
+  "st-eloi": {
+    "triangles": 660000,
+    "draws": 195
+  },
+  "village": {
+    "triangles": 4680000,
+    "draws": 450
+  },
+  "verdun": {
+    "triangles": 4630000,
+    "draws": 490
+  },
+  "spring-offensive": {
+    "triangles": 4740000,
+    "draws": 465
+  },
+  "gallipoli": {
+    "triangles": 2880000,
+    "draws": 335
+  },
+  "sawmill": {
+    "triangles": 1810000,
+    "draws": 425
+  },
+  "railhead": {
+    "triangles": 1230000,
+    "draws": 200
+  },
+  "flanders-sky": {
+    "triangles": 560000,
+    "draws": 220
+  },
+  "beersheba": {
+    "triangles": 2270000,
+    "draws": 210
+  },
+  "night-raid": {
+    "triangles": 1620000,
+    "draws": 270
+  }
+}

@@ -499,7 +499,7 @@ jobs:
   # 2 to 3.5 min: a Mac's graphics chip needs 45 s, but only five Macs run at
   # once, and on 2026-12-27 PRs waited 20 minutes for one.
   quick-play:
-    name: Quick play check (Chrome)
+    name: Quick play check and drawing budget (Chrome)
     needs: [prior, build]
     if: >-
       ${{ !cancelled() && github.event_name == 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.run == '' }}
@@ -528,6 +528,14 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: node tools/playable-check.mjs playtest-artifacts/playable
+      # What a frame draws on every battlefield, against its limit
+      # (tools/draw-budget.json). Two to three minutes, in this job because the
+      # game tests beside it take that much longer than the battle above.
+      - name: Drawing budget
+        if: ${{ !cancelled() }}
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npm run check:drawing
       - uses: actions/upload-artifact@v7
         if: always()
         with:

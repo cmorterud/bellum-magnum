@@ -14,7 +14,7 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 | `tests` (4 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused or build only |
 | `coop-browser` (Fort Vaux and Ypres) | — | yes, unless reused or build only: two browsers play a local co-op round on the build, in parallel jobs after it |
 | `playable` (**Playable check**) | — | yes, unless reused or build only: a battle in Firefox (Linux), and in Safari and Chrome on a Mac, whose graphics chip draws it fast; the browser unit tests in seven browsers; the HUD overlap check |
-| `quick-play` (**Quick play check**) | yes: one battle in Chrome on Linux | — (`playable` includes it) |
+| `quick-play` (**Quick play check and drawing budget**) | yes: one battle in Chrome on Linux, then what a frame draws on every map | — (`playable` includes it) |
 | `render` (every map, `render-maps.yml`) | only with the `render-maps` label | yes, full size, unless **Deploy now** |
 | `speed` (**Simulation speed against main**) | yes: the same battles on the PR and on main, side by side on one machine | — |
 | `checks-passed` (the required check) | build, tests, quick play check and speed, and the maps with the label | everything above |
@@ -29,7 +29,19 @@ Runs are named for what they are: `PR #<n> · <title>`, `Manual run · <branch>`
 
 ## Speed against main
 
-`tools/speed-compare.mjs` plays three battles (`npm run bench:room`'s) on the PR and on the main it goes into, both at once on the same runner, and compares the simulation's processor time and what each player downloads. It fails past +30% on one battle, +20% over all of them or +15% download, after measuring twice. The run page shows the numbers and which work grew. When a slowdown is worth it, put `slower on purpose: <reason>` on a line of its own in the PR's description and re-run the job. It covers the simulation, not drawing: for that, add the `gpu-profile` label. The `mac-gpu` label measures what each part of one held picture costs an Apple graphics chip, on a free GitHub Mac (`npm run gpu:frame-cost`; options on a `mac-gpu:` line in the description). Locally: `git worktree add ../base origin/main`, link its `node_modules`, `node tools/speed-compare.mjs ../base`.
+`tools/speed-compare.mjs` plays three battles (`npm run bench:room`'s) on the PR and on the main it goes into, both at once on the same runner, and compares the simulation's processor time and what each player downloads. It fails past +30% on one battle, +20% over all of them or +15% download, after measuring twice. The run page shows the numbers and which work grew. When a slowdown is worth it, put `slower on purpose: <reason>` on a line of its own in the PR's description and re-run the job. It covers the simulation, not drawing: that has a budget (below), and for frame times add the `gpu-profile` label. The `mac-gpu` label measures what each part of one held picture costs an Apple graphics chip, on a free GitHub Mac (`npm run gpu:frame-cost`; options on a `mac-gpu:` line in the description). Locally: `git worktree add ../base origin/main`, link its `node_modules`, `node tools/speed-compare.mjs ../base`.
+
+## Drawing budget
+
+Cody's Mac, the machine the game is tuned on, is held back by how many triangles a frame draws, and every new thing adds a few. So every battlefield has a limit in `tools/draw-budget.json`, and `tools/draw-budget.mjs` counts against it on every PR, after the quick play check. The player stands at each flag with everyone on the battlefield round him and looks four ways, at High, with every shadow drawn afresh. The most triangles and the most draw calls in one of those views count. Nobody fights, so a change to the bots leaves the count alone, and nothing is really drawn, so the machine's speed changes nothing: two runs agree within 1%.
+
+- **Over the limit?** The run page lists what the triangles go to. The usual ways to save: a plainer model from a distance, no shadow for small things (`src/detail-budget.ts`), fewer sides on round shapes (`src/engine/render/plain-cylinders.ts`). Then build and run `npm run check:drawing -- <map>` (`--groups` lists them any time).
+- **Worth it all the same?** Raise the limit with `npm run check:drawing -- <map> --write` in the same PR and say why there. It sets 3% above what is drawn now.
+- **Saved a lot?** Run the same `--write`, or later additions eat the saving. The run page names maps that are 15% under.
+- **A new map** needs a limit: the same command.
+- **Two PRs that each fit can go over together.** Then the next PR fails without being at fault: fix main first.
+
+It doesn't see shell bursts, wrecks, the fallen, tanks on the move or what a pixel costs. For those, `npm run profile` on a real graphics chip.
 
 ## Scheduled checks
 

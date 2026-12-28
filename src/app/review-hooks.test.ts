@@ -3,7 +3,7 @@ import { WorldCollision } from "../collision-world";
 import { artilleryExplosionProfile } from "../destruction";
 import { Game } from "../simulation";
 import { kitVillage as villageMap } from "../kit-village.fixture";
-import { againstWall } from "./review-hooks";
+import { againstWall } from "./against-wall";
 
 // The website's collapse clip (tools/readme-set-pieces.mjs) showed a house that never fell.
 it("knocks out a wing's bearing walls, so the house comes down", () => {

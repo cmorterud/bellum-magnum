@@ -39,6 +39,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Players step 60 times a second and bots 30. Never test `x === g.tick` for something a player does; his shot can fall on the half tick. New `Soldier`, `Command` or `Box` fields go in `src/sim/soldier-shape.ts`, `idle()` and `src/box-shape.ts`.
 - Anything stored in the browser goes through `src/save-store.ts`, and [the privacy page](privacy/index.html) must stay true.
 - Every blast digs the ground, so nothing may assume the ground stays where the map put it.
+- Every map has a limit on what a frame may draw (`tools/draw-budget.json`), checked on every PR. Something new that goes over is made cheaper before it merges; raise a limit only with a reason, in the same PR ([docs/CI_PIPELINE.md](docs/CI_PIPELINE.md#drawing-budget)).
 - Raise a download budget in `tools/bundle-budget-plugin.ts` only with a reason, in the same PR.
 
 ## Before you push
@@ -52,6 +53,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 | Co-op or the Worker | `npm run check:coop`, and `npm run sim:coop -- --maps fort-vaux` |
 | A map picture's or clip's camera or staging | Nothing to retake by hand: README media films it after the merge ([docs/RENDER_REVIEW.md](docs/RENDER_REVIEW.md#keeping-pictures-and-films-current)) |
 | A shader, or what a material is made with | `npm run programs`, which records the shaders made ahead for a first visit (`src/program-list.json`) |
+| Models, scenery, soldiers or shadows | `npm run check:drawing -- <map>` on a build (`--groups` says what the triangles go to) |
 | `tools/` | `npm run check:tools` and `npm run test:pages` |
 | Speed | A before and after on the same machine: `npm run bench:room`, or `npm run profile` on a real GPU |
 
@@ -60,7 +62,7 @@ Run the failing tests again while you fix them, not the whole suite; CI runs it 
 ## Pull requests
 
 - One change to a PR, from a branch off the latest `main`. Merge `main` in only when there is a conflict.
-- PR checks stay short: build, tests, speed and one battle in Chrome. The other browsers, co-op rounds and map checks run only before a deploy, so run what the table above names yourself. Add the `render-maps` label when how a map looks matters.
+- PR checks stay short: build, tests, speed, one battle in Chrome and the drawing budget. The other browsers, co-op rounds and map checks run only before a deploy, so run what the table above names yourself. Add the `render-maps` label when how a map looks matters.
 - Merging deploys nothing. **Production deploy** ships main every three hours (nightly from 2026-12-29) or by hand, and keeps every strict check. If it fails, fix it before other work: nothing ships until it passes.
 - Never skip a test or loosen a limit to get a PR through without saying why in the PR.
 - In a container, Chrome needs `CHROME_PATH` pointing at a wrapper that adds `--no-sandbox`. Headless software rendering tests behaviour, never frame rate.

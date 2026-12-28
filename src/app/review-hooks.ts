@@ -5,7 +5,9 @@
 //
 // It reads and writes the page's state through a ReviewHost that src/main.ts
 // builds from its own variables, so this file holds no state of its own.
+import { againstWall } from "./against-wall";
 import { shootHouseReview } from "./shoot-house-review";
+import { drawBudgetReview } from "./draw-budget-review";
 import { lightMoment } from "../moments";
 import { printSettings } from "../print-inks";
 import { printStrength } from "../print-strength";
@@ -16,7 +18,7 @@ import { putOnPlate } from "../iron-trooper";
 import { coopState } from "./coop-state";
 import { buttons } from "./buttons";
 import { layPlate } from "../loophole-plate";
-import type { Box, MapDefinition } from "../map";
+import type { MapDefinition } from "../map";
 import { gunRange, type Arms, type RangePage } from "./gun-range";
 import type { CombatFeedback } from "../combat-feedback";
 import type { Renderer } from "../rendering";
@@ -55,12 +57,6 @@ import { flagStatus } from "../offensive";
 import { callScene } from "../phase-scenes";
 import { coopPilot } from "./coop-pilot";
 import type { Minimap } from "../minimap";
-
-/** Just off a wall's broad face: a charge set inside a wall is shielded by it and does nothing. */
-export const againstWall = (b: Box) => {
-  const y = (b.baseY ?? 0) + b.h / 2;
-  return b.w < b.d ? { x: b.x - b.w / 2 - 0.005, y, z: b.z } : { x: b.x, y, z: b.z - b.d / 2 - 0.005 };
-};
 
 // What installReviewHooks reads and writes of the page's state (src/main.ts).
 export interface ReviewHost extends RangePage {
@@ -686,6 +682,7 @@ export function installReviewHooks(host: ReviewHost) {
           host.showTrainingDebrief(host.training);
         },
         shootHouse: shootHouseReview(host),
+        drawBudget: drawBudgetReview(host),
         // Hold the Line: the player stood before his flag, something built ahead of him, a wave called.
         hold: {
           stand(ahead = 4, side = 0) {
