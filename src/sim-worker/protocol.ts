@@ -29,6 +29,7 @@ export type SimBattle = {
   rain: boolean;
   zeroHour: boolean;
   scenes?: boolean;
+  lulls?: boolean;
   standTo: number;
   missionFrom?: MissionResume;
   wounds?: boolean;

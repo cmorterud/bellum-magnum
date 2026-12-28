@@ -21,6 +21,7 @@ import { scoped } from "../loadouts";
 import { PadPlay } from "./pad-play";
 import { el, mortarMap } from "./page-shell";
 import { flownIn } from "../missions/brief";
+import { crewOf } from "../missions/dawn/state";
 import { coopMode, demo } from "./params";
 import { training } from "./page-map";
 import {
@@ -531,7 +532,7 @@ setPadPlay(
     },
     get other() {
       const p = game.localPlayer,
-        crew = game.mission?.air;
+        crew = crewOf(game.mission, p.id);
       if (crew) return crew.pilot === p.id ? "sidearm" : "primary";
       return p.equippedSlot === "sidearm" ? "primary" : "sidearm";
     },

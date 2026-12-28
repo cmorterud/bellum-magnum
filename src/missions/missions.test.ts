@@ -26,7 +26,8 @@ import { enemies, players, sendAway } from "./crew";
 import { nightLamps, sightLimit } from "../night";
 import { pathfind } from "../navigation";
 import { boxShell, lightsOutRules } from "./lights-out";
-import { jumpOff, room } from "./raid-ground";
+import { jumpOff, room, stacks, store } from "./raid-ground";
+import { loneFuse, storeRules } from "./raid-store";
 import { raidReport } from "./raid-report";
 import { sentry, sightOf } from "./watch";
 import "./all";
@@ -229,7 +230,7 @@ describe("Lights Out", () => {
     step(shot.g, 80);
     expect(shot.g.mission!.tally.shout).toBeDefined();
     expect(alarm(shot.g)).toBe(false);
-    step(shot.g, 400, { prone: true }, () => (shot.g.players[0].hp = 100));
+    step(shot.g, 500, { prone: true }, () => (shot.g.players[0].hp = 100));
     expect(alarm(shot.g)).toBe(true);
     // Flares go up over them and men come.
     step(shot.g, 400);
@@ -251,17 +252,78 @@ describe("Lights Out", () => {
     }
   });
 
-  it("is over at the alarm on Veteran, unless the plans are already taken", () => {
+  it("gives the party a minute after the alarm on Veteran, before the plans are burned", () => {
     const { g } = alone("veteran");
     near(g, -4);
-    step(g, 700);
-    expect(g.mission!).toMatchObject({ result: "failed", reason: "They raised the alarm" });
+    const well = () => (g.players[0].hp = 100);
+    for (let i = 0; i < 700 && !alarm(g); i++) step(g, 1, {}, well);
+    const m = g.mission!,
+      burns = m.tally.burns;
+    expect(burns).toBe(g.tick + lightsOutRules.burn.clean);
+    expect(m).toMatchObject({ deadline: burns, clock: "PLANS BURN IN" });
+    expect(m.result).toBeUndefined();
+    step(g, burns - g.tick, {}, well);
+    expect(m).toMatchObject({ result: "failed", reason: "They burned the plans" });
     const late = alone("veteran").g;
     goal(late, "plans").done = true;
     near(late, -4);
     step(late, 700, {}, () => (late.players[0].hp = 100));
     expect(alarm(late)).toBe(true);
+    expect(late.mission!.tally.burns).toBeUndefined();
     expect(late.mission!.result).toBeUndefined();
+  });
+
+  /** Two men in the bays of the shell store, and nobody near them. */
+  const atStore = () => {
+    const g = run(raid, [0, 1], "regular", false);
+    step(g, 1);
+    for (const p of enemies(g)) if (Math.hypot(p.x - store.x, p.z - store.z) < 30) sendAway(p);
+    for (const [i, s] of stacks.entries()) Object.assign(g.players[i], { x: s.fuse.x, z: s.fuse.z, y: 0, fall: null, hop: null });
+    return g;
+  };
+  const light = (g: Game, who: number[], ticks: number) => {
+    const events: Event[] = [];
+    for (let i = 0; i < ticks; i++) {
+      g.stepPlayers(new Map(g.humanPlayerIds.map((id) => [id, { ...idle(), yaw: g.players[id].yaw, interact: who.includes(id) }])));
+      events.push(...g.events);
+    }
+    return events;
+  };
+
+  it("lets one fuse of the shell store go out, and blows it up when both burn", () => {
+    const g = atStore();
+    light(g, [0], storeRules.lightTicks + 2);
+    expect(goal(g, "fuse1").done).toBe(true);
+    expect(loneFuse(g)?.id).toBe("fuse1");
+    const out = light(g, [], storeRules.alone + 2);
+    expect(out.some((e) => e.type === "mission" && e.phase === "fuse")).toBe(true);
+    expect(goal(g, "fuse1").done).toBe(false);
+    const events = light(g, [0, 1], storeRules.lightTicks + 3);
+    expect(g.mission!.tally.boom).toBeGreaterThan(g.tick);
+    const wire = () => inWire(36.5, -37, g.map);
+    expect(wire()).toBe(true);
+    for (const p of players(g)) Object.assign(p, { x: 4, z: 0, y: groundHeight(4, 0, g.map) });
+    events.push(...light(g, [], g.mission!.tally.boom - g.tick + 300));
+    expect(events.filter((e) => e.type === "mine").map((e) => e.type === "mine" && e.phase)).toEqual(["warning", "blow"]);
+    expect(groundHeight(store.x, store.z, g.map)).toBeLessThan(0);
+    expect(wire()).toBe(false);
+    // Those who had heard nothing come to look, and only for a while.
+    const gaping = () => enemies(g).filter((p) => p.hp > 0 && (g.mission!.roles[p.id] as Sentry)?.gapes).length;
+    expect(gaping()).toBeGreaterThan(3);
+    light(g, [], storeRules.gapes + 300);
+    expect(gaping()).toBe(0);
+  });
+
+  it("has nobody to run for the gong once it is down, and more time before the noise wakes them all", () => {
+    const { g } = alone();
+    const m = g.mission!;
+    Object.assign(g.players[0], { x: 61.2, z: -4.5, y: 0, fall: null, hop: null });
+    light(g, [0], lightsOutRules.gongTicks + 2);
+    expect(goal(g, "gong").done).toBe(true);
+    near(g, -4);
+    const heard = step(g, 500, {}, () => (g.players[0].hp = 100));
+    expect(heard.some((e) => e.type === "mission" && e.phase === "heard")).toBe(true);
+    expect(Object.values(m.roles).some((r) => r?.kind === "gong")).toBe(false);
   });
 
   it("draws other guards for another raid, and the same for the same one", () => {

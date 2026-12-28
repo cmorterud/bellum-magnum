@@ -55,6 +55,19 @@ export const patrolRules = {
     gunReach: 430,
     gunRound: { recruit: 0.9, regular: 1.5, veteran: 1.1 },
   },
+  // With a second crew of players: so many more balloons, wagons (and in the second train), scouts in the big
+  // dogfight, planes and friends to win it, enemies deadly to a friend at once, and machines to spare.
+  pair: {
+    balloons: 2,
+    cars: 3,
+    second: 2,
+    circus: { recruit: 4, regular: 5, veteran: 6 },
+    need: { recruit: 3, regular: 4, veteran: 5 },
+    deadly: 1,
+    spares: 1,
+    // Seconds a crew with no spare machine left is away, while the other holds on.
+    away: { recruit: 15, regular: 25, veteran: 35 },
+  },
   // What comes at the squadron on the way over the lines, and after the second balloon.
   divers: { recruit: 2, regular: 2, veteran: 3 },
   raiders: { recruit: 1, regular: 2, veteran: 2 },
@@ -110,20 +123,25 @@ export const patrolRules = {
     // The engine runs on for a bit, and gives out once she can glide home: metres forward to one down.
     coughs: 75,
     glides: 3.8,
+    // With two crews the enemy comes after the burning one: how many beside the triplane, and how much of a hit counts.
+    hounds: { recruit: 1, regular: 2, veteran: 2 },
+    spared: 0.35,
   },
+  // How long a crew that is down waits for the other.
+  waits: 90 * 30,
   // How long an enemy the gunner has pointed out stays marked.
   marked: 14 * 30,
 };
 export const plan: MissionPlan = {
   id: "dawn-patrol",
   team: "blue",
-  seats: 2,
+  seats: 4,
   crew: 1,
-  start: [0, 1].map((i) => ({ x: aerodrome.start.x - i, y: aerodrome.y, z: aerodrome.start.z, yaw: aerodrome.start.yaw })),
+  start: [0, 1, 2, 3].map((i) => ({ x: aerodrome.start.x - i, y: aerodrome.y, z: aerodrome.start.z, yaw: aerodrome.start.yaw })),
   seconds: 17 * 60,
 };
 
-/** Where each of the squadron keeps, beside the leader: metres to his right, above him and behind him. The players' own is 1, the leader 2. */
+/** Where each of the squadron keeps, beside the leader: metres to his right, above him and behind him. The players' own is 1, a second crew's 3, the leader 2. */
 export const slots: Record<number, { right: number; up: number; back: number }> = {
   1: { right: 26, up: 4, back: 30 },
   2: { right: 0, up: 0, back: 0 },

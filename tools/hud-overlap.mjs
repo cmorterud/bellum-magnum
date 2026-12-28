@@ -88,6 +88,13 @@ const common = `
   const strike = () => { g.artillery.missions.push({ id: 1, team: p.team, actor: p.id, target: { x: 0, z: 0 }, firstImpactAt: g.tick + 90, shells: [] }); };
 `;
 const stages = {
+  // The quiet after a flag falls, counted down, with a wound to see to. First, while no other banner is up.
+  "attack-lull": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `kill(2); valour(); assist(); callout(); g.offensive.lull = { at: g.tick, until: g.tick + 540 }; p.hp = 80; r.advance(180);
+      kill(1); assist(); callout(); r.advance(1);
+      if (!document.querySelector("#ui").textContent.includes("HEAL AND DIG IN")) throw Error("No countdown in the quiet after a flag");`,
+  },
   attack: {
     query: "map=spring-offensive&teamSize=8",
     run: `drop(); kill(3); valour(); assist(); callout();
@@ -162,17 +169,28 @@ const stages = {
   // Dawn Patrol: the pilot with a hole in the tank, then the gunner with a job to do.
   "flight-pilot": {
     query: "map=flanders-sky",
-    run: `Object.assign(g.mission.air, { pilot: p.id, gunner: 1 - p.id, leak: g.tick }); r.tell({ type: "mission", phase: "spotted" }); r.advance(1);`,
+    run: `Object.assign(g.mission.air.crews[0], { pilot: p.id, gunner: 1 - p.id, leak: g.tick }); r.tell({ type: "mission", phase: "spotted" }); r.advance(1);`,
   },
   "flight-gunner": {
     query: "map=flanders-sky",
-    run: `Object.assign(g.mission.air, { pilot: 1 - p.id, gunner: p.id, leak: g.tick, mending: 40 }); r.advance(1);`,
+    run: `Object.assign(g.mission.air.crews[0], { pilot: 1 - p.id, gunner: p.id, leak: g.tick, mending: 40 }); r.advance(1);`,
+  },
+  // A second machine of players on fire beside them.
+  "flight-friends": {
+    query: "map=flanders-sky",
+    run: `const air = g.mission.air, own = g.mission.planes[0];
+      g.mission.stage = "balloons"; air.rails = false; g.humanPlayerIds.splice(0, 9, p.id, 1 - p.id, 2); r.advance(1);
+      Object.assign(own, { x: 300, y: 250, z: 0 }); Object.assign(g.mission.planes.find((q) => q.id === 3), { x: 340, y: 250, z: -60 });
+      for (const crew of air.crews) Object.assign(crew, { ground: false, speed: 45, throttle: 1 });
+      delete air.crews[0].leak; air.crews[1].fire = { left: 8, out: 0 };
+      g.mission.planes.push({ ...own, id: 40, side: "theirs", kind: "albatros", x: 420, hp: 50 }); r.advance(1);`,
   },
   // Low behind the train: the longest line of all.
   "flight-train": {
     query: "map=flanders-sky",
     run: `g.mission.stage = "train"; Object.assign(g.mission.planes[0], { x: 900, y: 200, z: 800 });
-      delete g.mission.air.leak; Object.assign(g.mission.air, { pilot: p.id, gunner: 1 - p.id, ground: false, rails: false, speed: 45, throttle: 1 }); r.advance(1);`,
+      const crew = g.mission.air.crews[0]; delete crew.leak; g.mission.air.rails = false;
+      Object.assign(crew, { pilot: p.id, gunner: 1 - p.id, ground: false, speed: 45, throttle: 1 }); r.advance(1);`,
   },
   // The last assault of Basic training, with the whole HUD handed over.
   basic: {
@@ -186,6 +204,14 @@ const stages = {
   "mission-ride": {
     query: "map=zeppelin&mode=mission",
     run: `callout(); g.mission.tally.ride = g.tick - 32 * 30; r.advance(1);`,
+  },
+  // In the bay of the shell store with one fuse alight: the longest row of jobs.
+  raid: {
+    query: "map=night-raid&mode=mission",
+    run: `const m = g.mission; r.advance(3); callout();
+      const at = m.goals.find((q) => q.id === "fuse2"); Object.assign(p, { x: at.x, y: at.y, z: at.z });
+      m.goals.find((q) => q.id === "fuse1").done = true; m.tally.fuse1 = g.tick; at.progress = 20;
+      r.tell({ type: "mission", phase: "stir" }); r.advance(1);`,
   },
   "mission-down": {
     query: "map=zeppelin&mode=mission",

@@ -5,16 +5,19 @@ import type { SoundCue } from "../battlefield";
 import type { V3 } from "../engine/vec";
 import { rails } from "../missions/dawn/rules";
 import { patrolSeconds } from "../missions/dawn/squadron";
+import { crewOf, seenFrom } from "../missions/dawn/state";
 import type { MissionState } from "../missions/types";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 
 const apart = (a: V3, b: V3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-export function engineNote(m: MissionState, tick: number) {
-  const a = m.air!,
-    dead = a.hp <= 0;
-  if (m.tally.wreck) return { level: 0, pitch: 0.6 };
+/** The engine a man hears: his own, or the other crew's while he has none. */
+export function engineNote(m: MissionState, tick: number, soldier: number) {
+  const a = seenFrom(m, soldier)?.c;
+  if (!a) return { level: 0, pitch: 0.6 };
+  const dead = a.hp <= 0;
+  if (a.wreck) return { level: 0, pitch: 0.6 };
   // Till the propeller is swung there is only the rest of the squadron, warming up on either side.
   if (m.stage === "takeoff" && patrolSeconds(m, tick) < rails.swing) return { level: 0.35, pitch: 0.7 };
   // Nothing but the wind in the wires; or coughing.
@@ -32,8 +35,24 @@ export function flightSounds(g: Game, from: number, p: Soldier): SoundCue[] {
     cues: SoundCue[] = [];
   if (!a) return cues;
   const ear = { x: p.x, y: p.y + 1.6, z: p.z };
-  if (a.firedAt > from)
-    cues.push({ kind: "machineGun", weaponId: "Vickers", at: ear, volume: 0.5, local: true, distance: 1, seed: a.firedAt, arrived: true });
+  const crew = crewOf(g.mission, p.id);
+  for (const c of a.crews) {
+    if (c.firedAt <= from) continue;
+    const own = c === crew,
+      at = g.players[c.pilot] ?? p,
+      d = own ? 1 : apart(at, ear);
+    if (d > 400) continue;
+    cues.push({
+      kind: "machineGun",
+      weaponId: "Vickers",
+      at: own ? ear : { x: at.x, y: at.y, z: at.z },
+      volume: own ? 0.5 : 0.4 * (1 - d / 500),
+      local: own,
+      distance: d,
+      seed: c.firedAt + c.id,
+      arrived: true,
+    });
+  }
   let near: { d: number; at: V3; id: number } | undefined;
   for (const b of g.projectiles) {
     if (b.actor >= 0 || b.bornAt <= from) continue;

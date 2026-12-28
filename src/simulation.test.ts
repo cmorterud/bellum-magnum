@@ -1,3 +1,4 @@
+import { safeSpawnRules } from "./safe-spawn";
 import { describe, it, expect } from "vitest";
 import { raiseSights } from "./test-sights";
 import { Game } from "./simulation";
@@ -101,7 +102,7 @@ describe("combat and lifecycle", () => {
     advance(g, 1);
     expect(enemy.hp).toBe(100);
     expect(enemy.ammo).toBe(30);
-    expect(enemy.protectedUntil).toBe(g.tick + 60);
+    expect(enemy.protectedUntil).toBe(g.tick + safeSpawnRules.protectedTicks);
   });
   it("counts a single death when several traveling rounds arrive on the same tick", () => {
     const { g, p, enemy } = scene(false, false);

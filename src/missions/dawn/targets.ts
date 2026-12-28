@@ -3,20 +3,22 @@
 import type { V3 } from "../../engine/vec";
 import { airGuns, balloonSites, landHeight } from "../../flight/land";
 import type { Game } from "../../simulation";
-import type { AirState, MissionState, Plane } from "../types";
+import type { AirState, FlightCrew, MissionState, Plane } from "../types";
 import { shaken } from "./foes";
 import { burst, enemy, flat, hurt, mate, news, shownAt, sights, struck } from "./planes";
-import { carAt, foes } from "./state";
+import { carAt, flyingCrews, foes } from "./state";
 import { patrolRules as R } from "./rules";
 import { hitWagon } from "./train";
 
-export function rounds(g: Game, m: MissionState, own: Plane) {
-  const a = m.air!;
+export function rounds(g: Game, m: MissionState) {
+  const a = m.air!,
+    up = flyingCrews(m);
   for (const b of g.projectiles) {
     if (b.remaining <= 0) continue;
     if (b.actor === enemy) {
-      if (a.hp > 0 && struck(b, own, R.planeSize)) {
-        hurt(g, m, b.damage ?? 1);
+      const hit = up.find(({ c, own }) => c.hp > 0 && struck(b, own, R.planeSize));
+      if (hit) {
+        hurt(g, m, hit.c, b.damage ?? 1);
         b.remaining = 0;
         burst(g, "hit", b);
       }
@@ -135,12 +137,11 @@ export function bombs(g: Game, m: MissionState) {
     });
   }
 }
-export function drop(g: Game, m: MissionState, own: Plane) {
-  const a = m.air!;
-  if (a.bombs <= 0 || a.ground || g.tick < (m.tally.bombAt ?? 0)) return;
-  a.bombs--;
-  m.tally.bombAt = g.tick + R.bombEvery;
-  a.falling.push({
+export function drop(g: Game, m: MissionState, c: FlightCrew, own: Plane) {
+  if (c.bombs <= 0 || c.ground || g.tick < c.bombAt) return;
+  c.bombs--;
+  c.bombAt = g.tick + R.bombEvery;
+  m.air!.falling.push({
     id: ++m.tally.dropped || (m.tally.dropped = 1),
     x: own.x,
     y: own.y - 1.4,

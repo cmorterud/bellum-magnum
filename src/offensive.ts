@@ -18,7 +18,9 @@ import {
 } from "./offensive-lanes";
 import type { CounterattackState } from "./counterattack";
 import { orderSpawn, type OrdersState } from "./orders";
+import { objectiveOpen, sectorIndex, type Fought } from "./objective-open";
 import type { PhaseScene } from "./phase-scenes";
+import { startLull, type Lull } from "./lull";
 import { liftBarrage, type ZeroHourState } from "./zero-hour";
 
 // Attack and defend: an optional mode for a map that sets MapDefinition.offensive.
@@ -56,6 +58,8 @@ export interface OffensiveState {
   counterattack?: CounterattackState;
   // The last scene shown as a line fell, and which have had their turn, a bit each (src/phase-scenes.ts).
   scene?: PhaseScene;
+  // The quiet after the last flag to bring one (src/lull.ts).
+  lull?: Lull;
   scenesDue?: number;
 }
 
@@ -114,18 +118,7 @@ export function createOffensive(map: MapDefinition, sectors: Sector[]): Offensiv
   };
 }
 
-const indexOf = (g: Pick<Game, "sectors">, s: Sector | number) => (typeof s === "number" ? s : g.sectors.indexOf(s));
-
-// Whether a flag can change hands now: always, outside this mode.
-type Fought = Pick<Game, "offensive" | "sectors"> & { orders?: OrdersState };
-export function objectiveOpen(g: Fought, s: Sector | number): boolean {
-  // Changing Orders is fought at one flag at a time (src/orders.ts).
-  if (g.orders) return g.orders.flag === indexOf(g, s);
-  const o = g.offensive;
-  if (!o) return true;
-  const i = indexOf(g, s);
-  return o.lanes ? laneOpen(o.lanes, i) : !!o.phases[o.phase]?.includes(i);
-}
+export { objectiveOpen };
 
 // The flags in play now, by index.
 export const openFlags = (g: Fought) => g.sectors.map((_, i) => i).filter((i) => objectiveOpen(g, i));
@@ -149,7 +142,7 @@ export function flagStatus(g: Fought, s: Sector | number): "open" | "taken" | "l
   if (g.orders) return objectiveOpen(g, s) ? "open" : "locked";
   const o = g.offensive;
   if (!o) return "open";
-  const i = indexOf(g, s);
+  const i = sectorIndex(g, s);
   if (o.lanes) return laneOpen(o.lanes, i) ? "open" : laneTaken(o.lanes, i) ? "taken" : "locked";
   const phase = flagPhase(o, i);
   if (phase < 0 && o.held.includes(i)) return "taken";
@@ -288,8 +281,8 @@ export function advanceOffensive(g: Game): Team | undefined {
           reinforcements: Math.round(men * plan.pool.perPhase),
         };
     if (!last) {
-      // The guns lift onto the next line and walk a barrage in ahead of the attack.
-      liftBarrage(g);
+      // After a while of quiet the guns lift onto the next line and walk a barrage in ahead of the attack.
+      liftBarrage(g, startLull(g, o));
       o.deadline = Math.max(o.deadline, g.tick) + added.seconds * 30;
       // The "low" warning is a share of what the side has to start the phase with.
       g.reinforcements.remaining[o.attacker] += added.reinforcements;
@@ -348,6 +341,7 @@ function advanceLaneAttack(g: Game, o: OffensiveState, plan: OffensivePlan): Tea
       g.reinforcements.pool[o.attacker] = g.reinforcements.remaining[o.attacker];
       g.reinforcements.low[o.attacker] = false;
     }
+    if (!through && c.first) startLull(g, o);
     const opens = g.sectors[lane.flags[lane.at]]?.id ?? null;
     g.emit({
       type: "offensive",

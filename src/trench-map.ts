@@ -745,6 +745,7 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
+      lull: true,
       // One strongpoint at a time (2026-12-24): with both flags of a trench to
       // hold at once, and everyone back in 5 s, Britain opened the first line in
       // 2 of 8 trials. The British come up behind the flag they are after; the
@@ -752,15 +753,16 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       // toward the other end, with further to run. How far is what the defender
       // line (stand) is balanced on: with them back along the middle of the line
       // Britain won 0 of 24 bot matches at 40 a side, with them right out at one
-      // end 20 of 24, and as here 12 of 24 (2026-12-25).
+      // end 20 of 24, and 4 m farther out than here 12 of 24
+      // (2026-12-25). With the quiet after each flag that became 7 of 10, and as here 6 of 13 (2026-12-28).
       phases: [
         { flags: ["D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 114, z: -20, half: 45 } } },
         { flags: ["C"], spawn: { blue: { x: 11, z: -34, half: 26 }, red: { x: 114, z: 20, half: 45 } } },
-        { flags: ["E"], spawn: { blue: { x: 57, z: -34, half: 26 }, red: { x: 118, z: 35, half: 30 } } },
-        { flags: ["F"], spawn: { blue: { x: 57, z: 34, half: 26 }, red: { x: 118, z: -35, half: 30 } } },
+        { flags: ["E"], spawn: { blue: { x: 57, z: -34, half: 26 }, red: { x: 118, z: 31, half: 30 } } },
+        { flags: ["F"], spawn: { blue: { x: 57, z: 34, half: 26 }, red: { x: 118, z: -31, half: 30 } } },
         // The last stand: Frezenberg's garrison counterattacks the moment the
         // British reach the ruined church.
-        { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 122, z: -42, half: 25 } }, counterattack: { seconds: 40 } },
+        { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 122, z: -39, half: 25 } }, counterattack: { seconds: 40 } },
       ],
       waves: true,
       stand: true,

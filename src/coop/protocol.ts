@@ -36,10 +36,7 @@ import type { SpotMark } from "../spotting";
 import type { RoundHonours } from "../round-honours";
 import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 
-// What each number changed. Those before 43 are in this file's history.
-// 43: slides and dives (src/dash.ts): Soldier.dash and nextDash, and the dash event.
-// 44: close-quarters weapons (src/close-quarters.ts): the shotgun, smg and club
-// weapon kinds, Soldier.club and the "club" melee.
+// What each number changed. Those before 45 are in this file's history.
 // 45: valour (src/valour.ts): Command.valour, Soldier.valour in the local
 // snapshot, the snapshot's strafes, and the valour and strafe events.
 // 46: a player's section (src/section.ts): Command.order, the snapshot's
@@ -138,7 +135,11 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 115: one great moment on each big map (src/moments.ts): Snapshot.moment and "moment" events, the ground it opens
 // by a patch's name, Ypres's mine fired by hand, and new boxes at Mons, Verdun and Gallipoli.
 // 116: a mark names who pointed, and can be a tank, a flag or a fallen friend (SpotMark, src/spotting.ts).
-export const coopProtocol = 116;
+// 117: Lights Out's shell store and gong (src/missions/raid-store.ts): bays dug in the map, "fuse" and "heard"
+// mission events, MissionGoal.near and a mine that players light.
+// 118: the quiet after a flag falls (src/lull.ts): OffensiveState.lull, wounds dressed below 90 while it lasts, and 3 s unhurt after coming back.
+// 119: the Dawn Patrol flies two crews (src/missions/dawn/crews.ts): AirState.crews, MissionState.crewmen, and four seats on that field. 117 and 118 shipped with it.
+export const coopProtocol = 119;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -260,17 +261,8 @@ export function nextBattle(last: Pick<CoopSetup, "map" | "side">): CoopSetup {
   return battleSetup(battleRotation[(at + 1) % battleRotation.length], last.side);
 }
 /** How many players a room seats: a squad's four, or a public battle's, at most every soldier on the field. */
-export const roomSeats = (setup: Pick<CoopSetup, "public"> & { map?: CoopMapId }, teamSize: number) =>
-  setup.public
-    ? Math.min(coopBattleSeats, 2 * teamSize)
-    : // A two-seater takes two.
-      setup.map && mapTraits({ id: setup.map }).flight
-      ? 2
-      : coopSquadSeats;
-/** The places a squad has on a battlefield: four, or two in a two-seater. */
-export const squadPlaces = (map: CoopMapId): readonly number[] => squadSeats.slice(0, roomSeats({ map }, coopMaxTeamSize));
-/** Whether everyone in a squad has a place on that battlefield. */
-export const squadFits = (map: CoopMapId, seated: Presence) => !seated.some((here, seat) => here && !squadPlaces(map).includes(seat));
+export const roomSeats = (setup: Pick<CoopSetup, "public">, teamSize: number) =>
+  setup.public ? Math.min(coopBattleSeats, 2 * teamSize) : coopSquadSeats;
 /** The side a seat fights on: the leader's, or the other one for Players 2 and 4 in a split squad. */
 export const seatSide = (setup: Pick<CoopSetup, "side" | "versus">, seat: number): Team =>
   setup.versus && seat % 2 === 1 ? (setup.side === "blue" ? "red" : "blue") : setup.side;

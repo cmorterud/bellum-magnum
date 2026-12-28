@@ -18,7 +18,7 @@ export interface BombModel {
 
 type Ring = [y: number, radius: number];
 // A turned shape: `rings` from bottom to top, closed at both ends.
-function turned(rings: Ring[], sides = 12, x = 0, z = 0): FigureMesh {
+export function turned(rings: Ring[], sides = 12, x = 0, z = 0): FigureMesh {
   const all: Ring[] = [[rings[0][0], 0], ...rings, [rings[rings.length - 1][0], 0]];
   return gridMesh(sides, all.length - 1, (u, v) => {
     const [y, r] = all[Math.round(v * (all.length - 1))],

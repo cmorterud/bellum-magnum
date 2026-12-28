@@ -78,6 +78,14 @@ export const waveRules = {
   onFlag: 26,
   // and is never kept longer than this.
   prepTicks: 16 * 30,
+  // In the quiet after a flag falls (AiWorld.offensive.lull) every flag to be
+  // taken gets a line of its own, from men this much nearer the flag as well,
+  lullBehind: -16,
+  // once this many are after it. The guns are called this long before its end,
+  lullMen: 5,
+  lullGuns: 7 * 30,
+  // and a line that hasn't gone this long after it is given up.
+  lullLate: 8 * 30,
 };
 
 export interface Wave {
@@ -107,6 +115,8 @@ export interface Gone {
 }
 export interface Waves {
   forming?: Wave;
+  // Lines for the other open flags, in a lull only.
+  beside?: Wave[];
   gone: Map<number, Gone>;
   sent: number;
 }
@@ -155,7 +165,11 @@ function formLine(g: AiWorld, flag: number, men: AiSoldier[], sent: number): Wav
 
 /** Called at the end of each plan of an attack that goes in waves; `main` is the main effort's flag, or -1. */
 export function planWave(g: AiWorld, team: Side, board: IntentBoard, main: number, squads: AiSquad[]) {
-  if (!g.map.offensive?.waves) return;
+  const lull = g.offensive?.lull,
+    quiet = !!lull && g.tick < lull.until,
+    // Lines formed in the quiet go at its end, whether or not the plan has waves besides.
+    after = !!lull && g.tick < lull.until + waveRules.lullLate;
+  if (!g.map.offensive?.waves && !after && !board.waves) return;
   const waves: Waves = (board.waves ??= { gone: new Map(), sent: 0 });
   for (const [id, gone] of waves.gone) {
     // A fallen man's next life is a new one; a flag taken or shut ends the run on it.
@@ -163,12 +177,42 @@ export function planWave(g: AiWorld, team: Side, board: IntentBoard, main: numbe
   }
   const storm = board.storm;
   if (main < 0 || (storm && storm.stage !== "go")) {
+    waves.forming = waves.beside = undefined;
+    return;
+  }
+  const until = after ? lull.until : -1;
+  const others = after ? g.sectors.map((_, i) => i).filter((i) => i !== main && g.ai.objectiveOpen(i) && g.sectors[i].owner !== team) : [];
+  // Each squad's men join the line for its own flag; with one flag to take, everyone joins that one.
+  const beside: Wave[] = [];
+  for (const i of others) {
+    const own = squads.filter((s) => s.objective === i);
+    const old = waves.beside?.find((w) => w.flag === i);
+    const wave = formUp(g, team, waves, old, i, own, until, quiet);
+    if (wave) beside.push(wave);
+  }
+  waves.beside = beside.length ? beside : undefined;
+  if (!g.map.offensive?.waves && !after) {
     waves.forming = undefined;
     return;
   }
-  const flag = g.sectors[main];
-  if (waves.forming && waves.forming.flag !== main) waves.forming = undefined;
-  const line = waves.forming ? dist(waves.forming.line, flag) : waveRules.lineAt[0];
+  const mine = others.length ? squads.filter((s) => !others.includes(s.objective)) : squads;
+  waves.forming = formUp(g, team, waves, waves.forming, main, mine, until, quiet);
+}
+
+// One line: who stands where in it, and whether it goes. Returns it while it is still forming.
+function formUp(
+  g: AiWorld,
+  team: Side,
+  waves: Waves,
+  old: Wave | undefined,
+  target: number,
+  squads: AiSquad[],
+  until: number,
+  quiet: boolean,
+): Wave | undefined {
+  const flag = g.sectors[target];
+  if (old && old.flag !== target) old = undefined;
+  const line = old ? dist(old.line, flag) : waveRules.lineAt[0];
   const men = squads
     .filter((s) => squadDrill(s)?.kind !== "coveredWay")
     .flatMap((s) => s.members.map((id) => g.players[id]))
@@ -178,14 +222,14 @@ export function planWave(g: AiWorld, team: Side, board: IntentBoard, main: numbe
         !waves.gone.has(p.id) &&
         !g.ai.heavyWeapon(p) &&
         !g.ai.spokenFor(p) &&
-        dist(p, flag) > line + waveRules.behind &&
+        dist(p, flag) > line + (quiet ? waveRules.lullBehind : waveRules.behind) &&
         // A man with no route to the flag has none to the line: on Ypres one still
         // in the British trench had every line measured from him given up (2026-12-25).
         g.ai.reaches(p, [flag]) !== false,
     );
-  if (!men.length) return;
-  const wave = (waves.forming ??= formLine(g, main, men, waves.sent));
-  if (!wave) return;
+  if (!men.length || (!old && until >= 0 && !g.map.offensive?.waves && (!quiet || men.length < waveRules.lullMen))) return old;
+  const wave = old ?? formLine(g, target, men, waves.sent);
+  if (!wave) return undefined;
   const wanted = new Set(men.map((p) => p.id));
   for (const id of wave.held.keys()) if (!wanted.has(id)) wave.held.delete(id);
   // Each man without a place takes the free one nearest him, front rank first.
@@ -210,10 +254,17 @@ export function planWave(g: AiWorld, team: Side, board: IntentBoard, main: numbe
   const living = squads.reduce((n, s) => n + s.members.filter((id) => fit(g.players[id])).length, 0);
   const big = flag.contested ? undefined : wave.big,
     rule = big ? waveRules.big : waveRules;
+  if (quiet) {
+    // Nobody goes before the quiet is over, but the guns open in its last seconds.
+    if (g.tick >= until - waveRules.lullGuns && ready.length) prepared(g, team, wave);
+    return wave;
+  }
   const long = wave.waiting >= 0 && g.tick - wave.waiting >= rule.waitTicks;
-  if (ready.length < living * rule.share && !(long && ready.length >= rule.few)) return;
-  if (!flag.contested && !prepared(g, team, wave)) return;
+  // The first after a lull goes with whoever is up.
+  const enough = until >= 0 ? ready.length > 0 : ready.length >= living * rule.share || (long && ready.length >= rule.few);
+  if (!enough || (!flag.contested && !prepared(g, team, wave))) return wave;
   sendWave(g, team, waves, wave, ready);
+  return undefined;
 }
 
 // A wave goes in under the last of its shells, so that the men on the flag are still down when it comes. Without the
@@ -232,8 +283,8 @@ function prepared(g: AiWorld, team: Side, wave: Wave) {
 
 /** The fire mission a full line waits for, for one man of it with the guns ready; once in a wave. */
 export function waveFireMission(g: AiWorld, p: AiSoldier): (Vec & { area?: boolean }) | null {
-  const wave = wavesOf(g, p)?.forming;
-  if (!wave || wave.full < 0 || wave.called || !wave.held.has(p.id)) return null;
+  const wave = formingOf(g, p);
+  if (!wave || wave.full < 0 || wave.called) return null;
   // Guns not ready, or not this man's turn to look (each look casts a ray).
   if (g.tick < g.artillery.readyAt[p.team] || g.tick % 10 !== p.id % 10) return null;
   const call = setPieceCall(g, p, lineTarget(g, p.team, g.sectors[wave.flag], wave.line), g.tick - wave.full);
@@ -243,7 +294,7 @@ export function waveFireMission(g: AiWorld, p: AiSoldier): (Vec & { area?: boole
 
 /** One man in a few of a big push throws smoke ahead of the line once it is full. True when this command is the throw. */
 export function waveSmoke(g: AiWorld, p: AiSoldier, c: AiCommand): boolean {
-  const wave = wavesOf(g, p)?.forming,
+  const wave = formingOf(g, p),
     k = wave?.held.get(p.id);
   if (!wave?.big || wave.full < 0 || k === undefined || k % waveRules.big.smoke !== 1 || wave.big.smoked.has(k)) return false;
   if (!onPlace(wave, p) || !g.ai.smokeReady(p) || g.tick < p.nextGrenade || p.reloadAt || p.hop || p.fall || p.mantle) return false;
@@ -271,7 +322,6 @@ function sendWave(g: AiWorld, team: Side, waves: Waves, wave: Wave, ready: AiSol
     g.ai.rethinkSoon(p);
   }
   waves.sent++;
-  waves.forming = undefined;
   const line = [...ready].sort((a, b) => a.x * -wave.facing.z + a.z * wave.facing.x - (b.x * -wave.facing.z + b.z * wave.facing.x));
   const blowers = [...new Set([0, line.length >> 1, line.length - 1])].map((i) => line[i]);
   g.emit({
@@ -288,19 +338,24 @@ const onPlace = (wave: Wave, p: AiSoldier) => {
   const k = wave.held.get(p.id);
   return k !== undefined && dist(p, wave.places[k]) <= waveRules.arrive;
 };
+/** The line a man has a place in. */
+function formingOf(g: AiWorld, p: AiSoldier): Wave | undefined {
+  const waves = wavesOf(g, p);
+  return waves?.forming?.held.has(p.id) ? waves.forming : waves?.beside?.find((w) => w.held.has(p.id));
+}
 const wavesOf = (g: AiWorld, p: AiSoldier) => g.picture?.sides[p.team]?.board?.waves;
 
 /** The flag a man of a wave, forming or gone, is bound for, whatever his squad's; undefined for everyone else. */
 export function waveFlag(g: AiWorld, p: AiSoldier): number | undefined {
   const waves = wavesOf(g, p);
   if (!waves) return undefined;
-  const flag = waves.gone.get(p.id)?.flag ?? (waves.forming?.held.has(p.id) ? waves.forming.flag : undefined);
+  const flag = waves.gone.get(p.id)?.flag ?? formingOf(g, p)?.flag;
   return flag !== undefined && g.ai.objectiveOpen(flag) ? flag : undefined;
 }
 
 /** Where a man of a wave still forming is to stand, and whether he is there; null for everyone else. */
 export function wavePlace(g: AiWorld, p: AiSoldier): { at: Vec; there: boolean } | null {
-  const wave = wavesOf(g, p)?.forming,
+  const wave = formingOf(g, p),
     k = wave?.held.get(p.id);
   return wave && k !== undefined ? { at: wave.places[k], there: onPlace(wave, p) } : null;
 }

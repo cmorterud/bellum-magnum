@@ -11,7 +11,7 @@ import { holdLeft } from "../hold-line";
 import { battlefieldInfo } from "../battlefield-info";
 import { connectionText, linkQuality } from "../coop/hud";
 import { reportControlsHTML, seatName } from "../coop/fair-play";
-import { squadLeader, squadPlaces, squadSeats, type CoopMapId, type Presence } from "../coop/protocol";
+import { squadLeader, squadSeats, type Presence } from "../coop/protocol";
 import { squadCode } from "../coop/squads";
 import { hudScales, keyLabel, lookSpeedRange, type ControlAction, type ControlSettings, type HudScale } from "../controls";
 import { keyActions } from "../controls-panel";
@@ -184,11 +184,11 @@ const tallyHTML = (p: Soldier) =>
 
 const ownNameHTML = (p: Soldier) => (p.name ? `<span class="pause-name">${escape(p.name)}</span>` : "");
 
-/** The squad's places (four, or two in a two-seater): who is in, how they are doing, and the ones still open. */
+/** The squad's four places: who is in, how they are doing, and the ones still open. */
 export function squadHTML(g: Game, mine: number, humans: readonly number[], link: Link) {
   const seated = squadSeats.map((seat) => humans.includes(seat)),
     leader = squadLeader(seated);
-  const cards = squadPlaces(g.map.id as CoopMapId).map((seat) => {
+  const cards = squadSeats.map((seat) => {
     const p = g.players[seat];
     if (!seated[seat] || !p)
       return `<li class="empty" data-open="${seat}"><b>Open place</b><small>A bot fights here until someone joins</small></li>`;

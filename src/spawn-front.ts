@@ -289,19 +289,20 @@ export function trenchSlot(front: SpawnFront, index: number, size: number): (Vec
   return null;
 }
 
-// The line position for a soldier on a map that spreads along its front, or null.
-export function frontSpawn(g: Game, p: Soldier): Vec | null {
+// The line position for a soldier on a map that spreads along its front, or null:
+// his own place in it, or another man's (src/safe-spawn.ts).
+export function frontSpawn(g: Game, p: Soldier, place = p.teamIndex): Vec | null {
   if (!spreadsAlongFront(g.map)) return null;
   const lanes = lanesDeploying(g);
   if (lanes) {
     const s = laneSpawn(g, p.team, soldierLane(lanes, p, g.humanPlayerIds.includes(p.id), p.team !== g.offensive!.attacker));
-    const slot = frontSlot({ x: s.x, z0: s.z - laneRules.spawnHalf, z1: s.z + laneRules.spawnHalf }, p.teamIndex, g.teamSize);
+    const slot = frontSlot({ x: s.x, z0: s.z - laneRules.spawnHalf, z1: s.z + laneRules.spawnHalf }, place, g.teamSize);
     const rear = p.team === "blue" ? -1 : 1;
     return clearSpawnSpot(g, p, { x: s.x + rear * slot.row * spawnFrontRules.rowGap, z: slot.z }, rear);
   }
   const front = spawnFront(g.map, p.team, teamSpawn(g, p.team));
   const back = -Math.sign(g.map.spawn[p.team === "blue" ? "red" : "blue"].x - front.x) || (p.team === "blue" ? -1 : 1);
-  const dug = trenchSlot(front, p.teamIndex, g.teamSize);
+  const dug = trenchSlot(front, place, g.teamSize);
   // The middle of each dug stretch of the side's front trench.
   const ahead = front.trenches?.at(-1),
     reaches = ahead?.spans.map(([a, b]) => ({ x: trenchStandX(ahead.line, (a + b) / 2), z: (a + b) / 2 }));
@@ -326,6 +327,6 @@ export function frontSpawn(g: Game, p: Soldier): Vec | null {
       }
     }
   }
-  const slot = frontSlot(front, p.teamIndex, g.teamSize);
+  const slot = frontSlot(front, place, g.teamSize);
   return clearSpawnSpot(g, p, { x: front.x + back * slot.row * spawnFrontRules.rowGap, z: slot.z }, back, 6, reaches);
 }

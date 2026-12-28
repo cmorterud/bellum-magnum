@@ -52,7 +52,12 @@ for (const seed of seeds.split(",").map(Number)) {
       const where = (id: number) => `${g.players[id].x.toFixed(0)},${g.players[id].z.toFixed(0)}`;
       if (e.type === "downed" && ids.includes(e.actor)) downs++;
       if (e.type === "mission" && e.phase === "goal") say(e.goal);
-      if (e.type === "mission" && (e.phase === "spotted" || e.phase === "stir" || e.phase === "alarm" || e.phase === "calm"))
+      if (e.type === "mission" && e.phase === "fuse") say("fuse went out");
+      if (e.type === "mine") say(`store ${e.phase}, ${enemies(g).filter((p) => p.hp > 0).length} guards left`);
+      if (
+        e.type === "mission" &&
+        (e.phase === "spotted" || e.phase === "stir" || e.phase === "alarm" || e.phase === "calm" || e.phase === "heard")
+      )
         say(`${e.phase} by ${where(e.actor)}, ${e.phase === "spotted" ? how(e.actor) : `raider at ${where(0)}`}`);
     }
     if (g.tick % 1800 === 0) say(`at ${g.players[0].x.toFixed(0)},${g.players[0].z.toFixed(0)}`);

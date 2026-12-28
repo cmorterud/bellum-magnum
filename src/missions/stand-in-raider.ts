@@ -15,7 +15,7 @@ import type { Game } from "../simulation";
 import { engage, fresh, moveTo, type State } from "../stand-in-players";
 import { wireInReach } from "../sapper";
 import { apart, canStandAgain, enemies, goalInReach, players, standing } from "./crew";
-import { inDugout, steps } from "./raid-ground";
+import { inDugout, steps, store } from "./raid-ground";
 import { sightOf, watching } from "./watch";
 
 export const raiderHabits = {
@@ -37,7 +37,7 @@ export const raiderHabits = {
 export interface RaidRoute {
   /** The lane: z where it crosses the wire. */
   lane: number;
-  /** Jobs besides the plans, in order. */
+  /** Jobs besides the plans, in order; "store" is both fuses, a man to each where there are two. */
   jobs?: string[];
 }
 type Stance = "crouch" | "prone" | "still";
@@ -76,6 +76,11 @@ export function raidParty(route: RaidRoute) {
   const { jobs = ["line"] } = route;
   let { lane } = route;
   const next = (g: Game, p: Soldier, st: Raider): Vec & { id: string } => {
+    const lit = g.mission!.tally.boom;
+    // Well clear of the store until it has gone up.
+    if (lit !== undefined && g.tick < lit + 30 && Math.hypot(p.x - store.x, p.z - store.z) < 30) return { id: "clear", x: 46.5, z: -4 };
+    const place = players(g).filter(standing).indexOf(p);
+    const fuse = (i: number) => g.mission!.goals.find((q) => q.id === `fuse${i + 1}` && !q.done);
     const goals = g.mission!.goals,
       job = (id: string) => goals.find((q) => q.id === id && !q.done);
     // Through the wire at the lane, in and out.
@@ -84,7 +89,9 @@ export function raidParty(route: RaidRoute) {
       { id: "in", x: 41.5, z: lane },
     ];
     if (st.leg < 2) return ways[st.leg];
-    const to = [...jobs, "plans"].map(job).find((q) => !!q);
+    const to = [...jobs, "plans"]
+      .map((id) => (id === "store" ? (fuse(place % 2) ?? (lit === undefined && place < 2 ? fuse(1 - (place % 2)) : undefined)) : job(id)))
+      .find((q) => !!q);
     // Into the dugout by its steps, and out by them.
     const below = inDugout(p);
     if (to?.id === "plans" && !below && dist(p, door) > 1.2 && (p.y > 0.6 || dist(p, door) > 3)) return { id: "door", ...door };
@@ -116,7 +123,10 @@ export function raidParty(route: RaidRoute) {
       return c;
     }
     const job = goalInReach(g, p),
-      mine = job && (job.id === to.id || jobs.includes(job.id) || job.id === "plans") && dist(p, job) < job.reach * 0.8;
+      mine =
+        job &&
+        (job.id === to.id || jobs.includes(job.id) || job.id === "plans" || (jobs.includes("store") && /^fuse/.test(job.id))) &&
+        dist(p, job) < job.reach * 0.8;
     if (loud && !up) {
       // One has shouted: those who are awake have to be stopped before the gong goes.
       if (p.slung) c.equip = "primary";

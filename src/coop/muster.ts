@@ -1,4 +1,4 @@
-import { squadFits, squadPlaces, squadSeats, squadLeader as firstSeat, type CoopMapId, type CoopSetup, type Presence } from "./protocol";
+import { squadSeats, squadLeader as firstSeat, type CoopSetup, type Presence } from "./protocol";
 
 // The squad's muster: one screen, before the first round and between rounds,
 // that says at a glance who is in (each seat, its army, kit and whether they
@@ -60,8 +60,7 @@ export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) =>
   const armyName = (seat: number) => (typeof army === "string" ? army : army(seat));
   const leader = musterLeader(v);
   const count = v.seated.filter(Boolean).length;
-  const places = squadPlaces(v.setup.map);
-  const rows = places
+  const rows = squadSeats
     .map((seat) => {
       if (!v.seated[seat])
         return `<tr class="open" data-open="${seat}"><td class="mark"></td><th scope="row">Open place</th><td>${esc(armyName(seat))}</td><td>Bot</td><td><span class="pill open">a bot plays for now</span></td></tr>`;
@@ -82,13 +81,9 @@ export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) =>
     })
     .join("");
   return (
-    `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Soldiers · <span class="squad-count">${count} of ${places.length}</span> in</h3>` +
+    `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Soldiers · <span class="squad-count">${count} of ${squadSeats.length}</span> in</h3>` +
     `<table class="muster-table"><thead><tr><th></th><th scope="col">Player</th><th scope="col">Army</th><th scope="col">Class</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table>` +
-    `<p class="muster-note">${
-      places.length < squadSeats.length
-        ? "One plane, two seats. A bot takes the other until a friend joins."
-        : "Bots fill the open places. Friends can join at any time."
-    }</p></section>`
+    `<p class="muster-note">Bots fill the open places. Friends can join at any time.</p></section>`
   );
 }
 
@@ -119,8 +114,7 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
       "Map",
       map.name,
       `<select id="coop-next-map">${options(
-        // A squad of three or four has no place in a two-seater.
-        maps.filter((m) => m.id === map.id || squadFits(m.id as CoopMapId, v.seated)).map((m) => ({ id: m.id, label: m.name })),
+        maps.map((m) => ({ id: m.id, label: m.name })),
         map.id,
       )}</select>`,
     ) +

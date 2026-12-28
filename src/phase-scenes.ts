@@ -8,6 +8,7 @@
 // anything. Everything a page needs to show it is in the scene itself and the
 // tick: the cameras are src/phase-scene-shots.ts.
 import { idle, type Command } from "./command";
+import { holdLull } from "./lull";
 import { dist, type MapDefinition } from "./map";
 import { delayMoment } from "./moment-plan";
 import { laneTaken } from "./offensive-lanes";
@@ -116,6 +117,7 @@ export function callScene(g: Game, o: OffensiveState, plan: number, flag: number
 function holdClocks(g: Game, o: OffensiveState, ticks: number) {
   o.deadline += ticks;
   g.duration += ticks;
+  holdLull(g, ticks);
   delayMoment(g, ticks);
   for (const lane of o.lanes ?? []) if (lane.openUntil !== undefined) lane.openUntil += ticks;
   for (const p of g.players) {

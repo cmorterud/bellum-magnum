@@ -6,7 +6,7 @@ import { airspace, landHeight } from "../../flight/land";
 import { fly, handling, heading, type AeroplaneKind, type Flying } from "../../flight/model";
 import type { Projectile, Soldier } from "../../sim-types";
 import type { Game } from "../../simulation";
-import type { AirState, MissionEvent, MissionState, Plane } from "../types";
+import type { FlightCrew, MissionEvent, MissionState, Plane } from "../types";
 import { patrolRules as R, rails } from "./rules";
 
 export const apart = (a: V3, b: V3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -156,8 +156,9 @@ export function newPlane(id: number, side: Plane["side"], kind: AeroplaneKind, a
     hp,
   };
 }
-export const news = (g: Game, what: Extract<MissionEvent, { phase: "air" }>["news"], count?: number) =>
-  g.emit({ type: "mission", phase: "air", news: what, ...(count === undefined ? {} : { count }) });
+/** Told to everybody, or for one crew to hear in their own way. */
+export const news = (g: Game, what: Extract<MissionEvent, { phase: "air" }>["news"], count?: number, crew?: Pick<FlightCrew, "id">) =>
+  g.emit({ type: "mission", phase: "air", news: what, ...(count === undefined ? {} : { count }), ...(crew ? { crew: crew.id } : {}) });
 /** Flies one of the mission's machines a tick on, and notes how it moved so that a screen can draw it in between. */
 export function advance(
   p: Plane,
@@ -192,7 +193,7 @@ export const flying = (p: Plane, speed: number, throttle: number, ground = false
 });
 
 // What the pilot asks of her, kept inside the air there is: out of the ground, under the cloud, and over the front.
-export function safeAim(p: Plane, a: Pick<AirState, "speed" | "throttle" | "ground">, aim: { yaw: number; pitch: number }) {
+export function safeAim(p: Plane, a: Pick<FlightCrew, "speed" | "throttle" | "ground">, aim: { yaw: number; pitch: number }) {
   const out = { ...aim };
   if (a.ground) return out;
   // With the engine well back he means to land; otherwise she won't be flown into the ground.
@@ -224,16 +225,18 @@ export function falls(g: Game, m: MissionState, p: Plane) {
   m.planes = m.planes!.filter((q) => q !== p);
   for (const k of ["speed", "rest", "for", "flees", "up"]) delete m.tally[`${k}${p.id}`];
 }
-/** The players' own machine is hit. */
-export function hurt(g: Game, m: MissionState, amount: number) {
-  const a = m.air!;
-  if (m.result || a.hp <= 0) return;
-  const was = a.hp;
+/** One of the players' machines is hit. */
+export function hurt(g: Game, m: MissionState, c: FlightCrew, amount: number) {
+  const { rails: together, crews } = m.air!;
+  if (m.result || c.hp <= 0 || c.safe) return;
+  const was = c.hp;
+  // With their gunner out on the wing they can do nothing about it: it is for the other crew to.
+  if (crews.length > 1 && (c.fire || c.engine)) amount *= R.fire.spared;
   // Nobody is shot down before he has had the stick.
-  a.hp = Math.max(a.rails ? Math.min(was, rails.floor) : 0, a.hp - amount);
+  c.hp = Math.max(together ? Math.min(was, rails.floor) : 0, c.hp - amount);
   // Every so often something goes into the petrol tank.
-  if (a.leak === undefined && !a.rails && Math.floor(was / 28) > Math.floor(a.hp / 28) && a.hp > 0) {
-    a.leak = 0;
-    news(g, "leak");
+  if (c.leak === undefined && !together && Math.floor(was / 28) > Math.floor(c.hp / 28) && c.hp > 0) {
+    c.leak = 0;
+    news(g, "leak", undefined, c);
   }
 }

@@ -19,6 +19,28 @@ export const dugout = { x: 86.2, z: -27.2 };
 /** The gas gong in the support trench, by its fire: whoever reaches it wakes them all. */
 export const gong = { x: 61.2, z: -4.5 };
 
+/**
+ * The shell store: a bay off the front trench for each of its two stacks, where a man stands to light the
+ * fuse of it, and the middle of the crater it leaves (MapDefinition.mine).
+ */
+export const store = { x: 48.5, z: -35 };
+export const stacks = [
+  { bay: { x0: 47, x1: 51, z0: -41, z1: -39 }, fuse: { x: 48.4, z: -40 } },
+  { bay: { x0: 48, x1: 51, z0: -31, z1: -29 }, fuse: { x: 48.4, z: -30 } },
+];
+/** Where men stand who come to look at the crater. */
+export const gapers: Spot[] = [
+  { x: 45, z: -11 },
+  { x: 53, z: -9 },
+  { x: 58, z: -14 },
+  { x: 61, z: -18 },
+  { x: 45.5, z: -5 },
+  { x: 53, z: -5 },
+  { x: 65, z: -19 },
+  { x: 61, z: -10 },
+  { x: 49, z: -6.5 },
+];
+
 /** Guards who are always there: over the wire, at the dugout and by the telephone. */
 export const setBeats: Spot[][] = [
   [
@@ -191,6 +213,7 @@ export function digRaid(map: MapDefinition): MapDefinition {
   dig(room.x0, room.x1, room.z0, room.z1, () => room.floor);
   dig(steps.x0, steps.x1, steps.z0, steps.z1, (x) => -steps.falls * (x - steps.x0 + 1));
   dig(pit.x0, pit.x1, pit.z0, pit.z1, () => 0);
+  for (const { bay } of stacks) dig(bay.x0, bay.x1, bay.z0, bay.z1, () => 0);
   // The ways in, so whoever finds his way by the trenches finds these too.
   const ways = [
     [
@@ -205,6 +228,7 @@ export function digRaid(map: MapDefinition): MapDefinition {
       { x: 69, z: 33 },
       { x: 71.2, z: 33 },
     ],
+    ...stacks.map(({ fuse }) => [{ x: 46.8, z: fuse.z }, fuse]),
   ].map((points) => ({ team: "red" as const, entrance: points[0], points }));
   const dug: MapDefinition = { ...map, terrain: { ...old, heights, branchRoutes: [...(old.branchRoutes ?? []), ...ways] } };
   dug.terrain!.banks = buildTrenchBanks(dug);
@@ -240,6 +264,20 @@ export function digRaid(map: MapDefinition): MapDefinition {
       kind: "bunker" as const,
       walkable: true,
     })),
+    // Bombs in their crates, at the back of each bay.
+    ...stacks.flatMap(({ bay, fuse }, i) =>
+      [-0.5, 0.5].map((side) => ({
+        id: `raid-shells-${i}${side < 0 ? "a" : "b"}`,
+        x: bay.x1 - 0.75,
+        z: fuse.z + side,
+        w: 0.9,
+        d: 0.8,
+        h: 0.85,
+        baseY: 0,
+        kind: "wood" as const,
+        farmProp: "crate" as const,
+      })),
+    ),
     { id: "raid-table", x: dugout.x + 0.5, z: dugout.z, w: 0.9, d: 1.7, h: 0.8, baseY: room.floor, kind: "bunker" },
     { id: "raid-generator", x: generator.x, z: generator.z, w: 1.9, d: 0.9, h: 1.05, baseY: 0, kind: "bunker" },
   ];

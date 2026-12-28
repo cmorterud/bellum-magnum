@@ -257,6 +257,7 @@ export function start(arrival?: TrainingArrival) {
         rain: !training && rainOn,
         zeroHour: params.get("zerohour") !== "0",
         scenes: params.get("scenes") !== "0",
+        lulls: params.get("lulls") !== "0",
         missionFrom,
         // They have seen the ground: straight back into it.
         standTo: introWanted() && !missionFrom ? standToSeconds(map, introShort()) * 30 : 0,

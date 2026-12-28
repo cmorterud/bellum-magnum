@@ -49,6 +49,9 @@ import { hiveSoldier, rememberTarget, scoredTarget } from "./ai/targets";
 import { storming, stormPoint, stormSmoke } from "./ai/storm";
 import { goingOver, waitInLine, waveFlag, wavePlace, wavePoint, waveRules, waveSmoke } from "./ai/wave";
 import { calledFlag } from "./ai/call";
+import { lullCommand, spares } from "./lull";
+import { justBack } from "./safe-spawn";
+import { mapTraits } from "./map-traits";
 import { heldFire } from "./ai/stand";
 import { keepsPlace, lieLow, planStandMove, standReady } from "./bot-stand";
 import { musterPart, waitForWhistle } from "./muster";
@@ -172,7 +175,7 @@ export function botCommand(g: Game, p: Soldier): Command {
   searchWork.room = botWorkRules.ceiling - g.scheduler.usedAll(g.tick);
   searchWork.floor = botWorkRules.decisionFloor;
   try {
-    return pickBotCommand(g, p);
+    return lullCommand(g, p, pickBotCommand(g, p));
   } finally {
     searchWork.room = Infinity;
     searchWork.floor = Infinity;
@@ -426,12 +429,20 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     // sight rays there are long and mostly blocked, and were most of the
     // cost of the open-ground reach.
     let farLooks = 0;
+    // Nobody turns on a man who has only just come back. Training sets its own marks.
+    const spared = !mapTraits(g.map).practice;
     const visible = (q: Soldier) => {
-      if (q.team === p.team || !targetable(g, q) || !(canNotice(g, p, q) || (!!g.tactics && audible(g, p, q)))) return false;
+      if (
+        q.team === p.team ||
+        !targetable(g, q) ||
+        (spared && justBack(g, q)) ||
+        !(canNotice(g, p, q) || (!!g.tactics && audible(g, p, q)))
+      )
+        return false;
       const d = dist(q, p);
       // At night an unlit soldier is only seen close up (src/night.ts).
       if (d >= Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q))) return false;
-      if (holdsFire(p, d) || heldFire(g, p, d)) return false;
+      if (holdsFire(p, d) || heldFire(g, p, d) || spares(g, p, d)) return false;
       if (d > botEngagementCap && q.id !== p.target && ++farLooks > farLookRules.perLook) return false;
       return sightClear(g, p, q);
     };

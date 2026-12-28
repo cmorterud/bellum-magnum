@@ -211,6 +211,8 @@ describe("zero hour", () => {
   it("lifts onto the next line when a phase falls, starting ahead of the leading attackers", () => {
     // Phases that fall whole: with lanes there is no one line to lift onto.
     const g = match({ ...springOffensiveMap, offensive: { ...springOffensiveMap.offensive!, lanes: undefined } });
+    // With a lull the guns wait for it to end instead (src/lull.test.ts).
+    g.lulls = false;
     const o = g.offensive!,
       z = o.zeroHour!,
       d = attackSign(o.attacker);
@@ -327,7 +329,7 @@ describe("the box barrage at Ypres", () => {
     expect(shells.some((t) => t.z < flag.z) && shells.some((t) => t.z > flag.z)).toBe(true);
   });
 
-  it("boxes the second bay as soon as the first falls, then walks a creep onto the strongpoints behind", () => {
+  it("shells the next line at the end of the quiet, then boxes it", () => {
     const g = match(ypresMap);
     const o = g.offensive!,
       z = o.zeroHour!;
@@ -342,7 +344,12 @@ describe("the box barrage at Ypres", () => {
       return z.barrages.filter((b) => b.phase === phase + 1).map((b) => b.kind);
     };
     // Vampir, then Potsdam in the same trench, then Beck House on the line behind.
-    expect(next()).toEqual(["box"]);
+    expect(next()).toEqual(["bombard", "box"]);
+    const [guns, box] = z.barrages.slice(-2);
+    expect(guns.end).toBe(o.lull!.until);
+    expect(box.start).toBeGreaterThanOrEqual(guns.end);
+    // Without the quiet the second bay is boxed at once, and a creep walks onto the strongpoints.
+    g.lulls = false;
     expect(next()).toEqual(["creep", "box"]);
   });
 });
@@ -362,8 +369,9 @@ describe("Gallipoli's bombardment at every phase", () => {
     const b = z.barrages.find((q) => q.phase === 1)!;
     expect(b.kind).toBe("bombard");
     expect(b.end - b.start).toBe(gallipoliMap.offensive!.zeroHour!.phaseBombard! * 30);
-    // Attackers hold short of it until it lifts, and are free after.
-    expect(attackLimit(g)).toBe(b.from - zeroHourRules.followGap);
+    // It ends with the quiet, through which the attack forms its own line (src/ai/wave.ts).
+    expect(b.end).toBe(o.lull!.until);
+    expect(attackLimit(g)).toBeNull();
     // Every shell falls on the lane of one of the phase's flags.
     const flags = o.phases[1].map((i) => g.sectors[i]);
     for (let k = 0; k < barrageShells(b); k++) {
