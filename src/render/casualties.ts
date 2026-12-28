@@ -559,7 +559,6 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   // into the far cascade, whose texels are wider than a fallen arm.
   entity.addComponent("render", { meshInstances: [instance], castShadows: true });
   instance.shadowCascadeMask = nearCascades;
-  if (self.app.graphicsDevice) castThrough(self.app, entity, instance, bodyShape(self, p, mesh));
   const part = (name: string) => pose.parts.findIndex((q) => q.name === name);
   const settle = {
     key: `${p.team}|${self.actorKits?.get(p.id) ?? ""}`,
@@ -572,6 +571,19 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   };
   const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, id: p.id, settle, cloak: self.cloaks?.take(p.id) };
   self.casualties.push(corpse);
+  if (self.app.graphicsDevice) {
+    const cast = () => castThrough(self.app, entity, instance, bodyShape(self, p.team, kit, mesh)),
+      kit = self.actorKits?.get(p.id);
+    if (self.droppedShapes.has(bodyShapeKey(p.team, kit))) cast();
+    // A kit first worn in this battle: his shape is made in a later frame, and until then he casts whole.
+    else
+      self.visualWork.set(`body shape:${p.id}`, {
+        kind: "shadow",
+        run: () => {
+          if (self.casualties.includes(corpse)) cast();
+        },
+      });
+  }
   if (p.id === self.localPlayerId) self.localCorpse = corpse;
   self.soldierStats.remnants++;
   self.soldierStats.peakRemnants = Math.max(self.soldierStats.peakRemnants, self.casualties.length);
@@ -663,15 +675,16 @@ export function prepareFall(self: Renderer, p: Soldier) {
     const far = self.casualtyMesh(p);
     if (far) for (const mesh of [near, far]) bodyDetail.set(mesh, { near, far });
   }
-  if (near && self.app.graphicsDevice) bodyShape(self, p, near);
+  if (near && self.app.graphicsDevice) bodyShape(self, p.team, self.actorKits?.get(p.id), near);
   setModelDetail(self, rig, plain);
   showRifle(rig, shown);
 }
 const bodyDetail = new WeakMap<pc.Mesh, { near: pc.Mesh; far: pc.Mesh }>();
 
 // What a body casts: alike for every face of a kit.
-function bodyShape(self: Renderer, p: Soldier, mesh: pc.Mesh) {
-  const key = `body|${p.team}|${self.actorKits?.get(p.id)}`;
+const bodyShapeKey = (team: Soldier["team"], kit: string | undefined) => `body|${team}|${kit}`;
+function bodyShape(self: Renderer, team: Soldier["team"], kit: string | undefined, mesh: pc.Mesh) {
+  const key = bodyShapeKey(team, kit);
   let shape = self.droppedShapes.get(key);
   if (!shape) {
     shape = castingSkin(self.app.graphicsDevice, bodyDetail.get(mesh)?.far ?? mesh, 0.025);

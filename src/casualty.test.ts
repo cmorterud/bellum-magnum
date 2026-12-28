@@ -9,7 +9,7 @@ import type { Event, Soldier } from "./sim-types";
 import { testYard } from "./map";
 import { grenadeExplosionProfile } from "./destruction";
 import { TerrainPhysics } from "./physics";
-import type { VisualWorkQueue } from "./engine/render/visual-work";
+import { VisualWorkQueue } from "./engine/render/visual-work";
 import { terrainGeometry } from "./terrain-geometry";
 import type { Ragdoll, RagdollPhysics } from "./ragdoll";
 import { prepareFall } from "./render/casualties";
@@ -76,6 +76,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     materials: new Map(),
     casualties: [],
     droppedShapes: new Map(),
+    visualWork: new VisualWorkQueue(),
     soldierStats: {
       collapses: 0,
       remnants: 0,
@@ -168,7 +169,10 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     ),
   ).toBe(true);
   expect(first.entity.render!.meshInstances).toHaveLength(1);
-  // He casts through a plainer shape on the same bones.
+  // He casts through a plainer shape on the same bones, made in a later frame.
+  expect(world.shadowCasters).toHaveLength(0);
+  expect(r.visualWork.flush()).toBe(1);
+  expect(first.entity.render!.meshInstances[0].castShadow).toBe(false);
   expect(world.shadowCasters).toHaveLength(1);
   expect(world.shadowCasters[0].skinInstance).toBe(first.skin);
   expect(world.shadowCasters[0].mesh!.primitive[0].count).toBeLessThanOrEqual(first.mesh.primitive[0].count);

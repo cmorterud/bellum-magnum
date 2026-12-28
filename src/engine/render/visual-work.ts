@@ -1,6 +1,6 @@
 // `ready`, when given, holds a job back until it returns true (a death fall
 // still playing before its ragdoll is built).
-type VisualJob = { kind: "terrain" | "casualty"; run: () => void; ready?: () => boolean };
+type VisualJob = { kind: "terrain" | "casualty" | "shadow"; run: () => void; ready?: () => boolean };
 
 // Only presentation belongs here. Simulation damage must finish before
 // enqueueing; terrain colliders are queued separately (Renderer.terrainWork). A job cannot be interrupted, so the time budget

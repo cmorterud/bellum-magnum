@@ -8,7 +8,9 @@ export function coarseShape(positions: readonly number[], indices: readonly numb
   const places = new Map<number, { x: number; y: number; z: number; n: number }>(),
     at: { x: number; y: number; z: number; n: number }[] = [];
   for (let i = 0; i < positions.length; i += 3) {
-    const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]],
+    const x = positions[i],
+      y = positions[i + 1],
+      z = positions[i + 2],
       // One number for the cell: a shape is no more than some thousand cells across.
       key = Math.round(x / cell) + Math.round(y / cell) * 4096 + Math.round(z / cell) * 16777216;
     let place = places.get(key);
@@ -21,16 +23,26 @@ export function coarseShape(positions: readonly number[], indices: readonly numb
   }
   const kept: number[] = [];
   for (let i = 0; i < indices.length; i += 3) {
-    const [a, b, c] = [indices[i], indices[i + 1], indices[i + 2]];
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2];
     if (at[a] !== at[b] && at[b] !== at[c] && at[a] !== at[c]) kept.push(a, b, c);
   }
   // Only the corners still in use, in the order they had.
-  const used = [...new Set(kept)].sort((a, b) => a - b),
-    now = new Map(used.map((corner, i) => [corner, i]));
+  const now = new Int32Array(at.length).fill(-1),
+    used: number[] = [],
+    moved: number[] = [];
+  for (const corner of kept) now[corner] = 0;
+  for (let corner = 0; corner < at.length; corner++) {
+    if (now[corner] < 0) continue;
+    const { x, y, z, n } = at[corner];
+    now[corner] = used.push(corner) - 1;
+    moved.push(x / n, y / n, z / n);
+  }
   return {
     /** Which corners of the old shape these are. */
     corners: used,
-    positions: used.flatMap((corner) => [at[corner].x / at[corner].n, at[corner].y / at[corner].n, at[corner].z / at[corner].n]),
-    indices: kept.map((corner) => now.get(corner)!),
+    positions: moved,
+    indices: kept.map((corner) => now[corner]),
   };
 }
