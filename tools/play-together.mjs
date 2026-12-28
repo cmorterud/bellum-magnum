@@ -52,7 +52,7 @@ const servers = [
   launch(
     // biome-ignore format: a command line reads best as one
     ["node_modules/wrangler/bin/wrangler.js", "dev", "--local", "--config", "worker/wrangler.jsonc", "--ip", "127.0.0.1", "--port", "8787",
-      "--persist-to", store, "--var", `COOP_TEST_SECONDS:${seconds}`, "--var", "COOP_TEST_IDLE_SECONDS:3600", "--var", "COOP_TEST_REMATCH_SECONDS:300"],
+      "--persist-to", store, "--var", `COOP_TEST_SECONDS:${seconds}`, "--var", "COOP_TEST_IDLE_SECONDS:900", "--var", "COOP_TEST_REMATCH_SECONDS:300"],
     (text) => {
       for (const line of text.split("\n")) if (/\[ERROR\]|Uncaught|Co-op room .* failed/.test(line)) serverErrors.push(line.slice(0, 600));
     },
@@ -74,6 +74,13 @@ function swappedMB() {
 /** In the page: its main button, and what the lobby's status line says. */
 const lobbyText = () =>
   ["#primary", "#coop-rematch-status", "#coop-status"]
+    .map((id) => document.querySelector(id)?.textContent.trim())
+    .filter(Boolean)
+    .join(" · ");
+
+/** In the page: what its connection line and its menu say, when a clock stops. */
+const clockText = () =>
+  ["#coop-connection", "#coop-ping", "#menu:not(.hidden) p"]
     .map((id) => document.querySelector(id)?.textContent.trim())
     .filter(Boolean)
     .join(" · ");
@@ -183,7 +190,9 @@ async function play(battle, index, playerCount) {
             page
               .evaluate(() => {
                 const menu = document.querySelector("#menu:not(.hidden)");
-                return /Moved out for being idle|Co-op room closed/.test(menu?.textContent) ? menu.querySelector("p").textContent : "";
+                return /Moved out for being idle|Co-op room closed|Rejoin the squad/.test(menu?.textContent)
+                  ? menu.querySelector("p").textContent
+                  : "";
               })
               .catch(orFrozen("")),
           ),
@@ -195,7 +204,10 @@ async function play(battle, index, playerCount) {
         }
         // Over at one page and not yet at another: the next look will tell.
         if (Date.now() - moved > stuckMs) {
-          problems.push(`round ${round}: a clock stopped at tick ${tick} (${views.map((v) => `${v.tick} ${v.phase}`).join(", ")})`);
+          const said = await Promise.all(pages.map((page) => page.evaluate(clockText).catch(orFrozen("no answer"))));
+          problems.push(
+            `round ${round}: a clock stopped at tick ${tick} (${views.map((v, i) => `${v.tick} ${v.phase} ${said[i]}`.trim()).join(", ")})`,
+          );
           break;
         }
         if (Date.now() - began > limit) {

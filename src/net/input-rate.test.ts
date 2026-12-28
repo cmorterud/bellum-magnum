@@ -27,15 +27,24 @@ it("drops traffic past the soft limit and only closes a sustained flood", () => 
   const verdicts = Array.from({ length: 120 * 30 }, (_, i) => rate.take((i * 1000) / 120));
   expect(verdicts).not.toContain("flood");
   expect(verdicts.filter((v) => v === "drop").length).toBeGreaterThan(0);
-  // A flood of thousands a second is closed within a fraction of a second.
+  // A flood of thousands a second is closed within a second.
   const flood = new InputRate(0);
   let closedAt = -1;
-  for (let i = 0; i < 2000 && closedAt < 0; i++) if (flood.take(i * 0.2) === "flood") closedAt = i * 0.2;
+  for (let i = 0; i < 10_000 && closedAt < 0; i++) if (flood.take(i * 0.2) === "flood") closedAt = i * 0.2;
   expect(closedAt).toBeGreaterThan(0);
-  expect(closedAt).toBeLessThan(200);
+  expect(closedAt).toBeLessThan(1000);
   // The burst never grows past its cap, however long the connection idles.
   const idle = new InputRate(0);
-  const late = Array.from({ length: 800 }, () => idle.take(600_000));
+  const late = Array.from({ length: 4000 }, () => idle.take(600_000));
   expect(late.filter((v) => v === "accept").length).toBe(360);
   expect(late).toContain("flood");
+});
+
+it("keeps a player whose inputs waited most of a minute and came at once", () => {
+  const rate = new InputRate(0),
+    now = 50_000,
+    waited = Array.from({ length: 50 * rate60 }, () => rate.take(now));
+  expect(waited).not.toContain("flood");
+  // The room takes only the first few seconds of them.
+  expect(waited.filter((v) => v === "accept").length).toBe(360);
 });
