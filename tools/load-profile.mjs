@@ -240,8 +240,17 @@ for (const entry of maps) {
           source: `{ const push = history.pushState; history.pushState = function (state, title, url) {
             return push.call(this, state, title, String(url).includes("play=") ? url + ${JSON.stringify("&" + option("--query"))} : url); }; }`,
         });
+      // Work done ahead must not make the website itself stutter.
+      await page.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `{ const late = (window.__late = []); let last = 0; const frame = (now) => {
+          if (last && now - last > 50) late.push([Math.round(now - last), Math.round(last)]); last = now; requestAnimationFrame(frame); }; requestAnimationFrame(frame); }`,
+      });
       await page.send("Page.navigate", { url: `${base}?map=${map}` });
       await delay(readingMs);
+      const late = await page.evaluate("window.__late");
+      say(
+        `\n${entry}: website frames over 50 ms before Play: ${late.map(([ms, at]) => `${ms} ms at ${(at / 1000).toFixed(1)}`).join(", ") || "none"}`,
+      );
     }
     for (let visit = 1; visit <= (reads ? 1 : visits); visit++) {
       slow.clear();

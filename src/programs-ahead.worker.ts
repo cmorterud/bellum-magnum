@@ -4,8 +4,9 @@ import listURL from "./program-list.json?url";
 
 /** How many the driver is given at a time while the page builds the map. */
 const atOnce = 4;
-/** Milliseconds the driver has for the website between two. */
-const pauseMs = 40;
+/** While someone reads the website: milliseconds between two, and how long the driver has before one is let go of. */
+const pauseMs = 60;
+const ripeMs = 500;
 /** The engine switches these on, and the browser's name for a program may go by them. */
 const extensions =
   "EXT_color_buffer_float EXT_color_buffer_half_float OES_texture_float_linear EXT_float_blend WEBGL_blend_func_extended OES_draw_buffers_indexed EXT_texture_filter_anisotropic WEBGL_provoking_vertex WEBGL_multi_draw";
@@ -40,21 +41,20 @@ self.onmessage = async ({ data: { map, gently } }: MessageEvent<{ map: string; g
     const finish = async (left: number) => {
       while (making.length > left) {
         if (!settled(making[0])) await rest(4);
-        else {
-          gl.deleteProgram(making.shift()!);
-          if (!gently) continue;
-          // The driver goes on with a program that is done and let go of. All of them at once
-          // held up the game of a visitor who pressed Play then, for 5 s: so wait for each.
-          gl.finish();
-          gl.getError();
-          await rest(pauseMs);
-        }
+        else gl.deleteProgram(making.shift()!);
       }
     };
     for (const text of programsOf(list, map)) {
       making.push(begin(gl, text));
-      await finish(gently || !parallel ? 0 : atOnce - 1);
+      if (!gently) await finish(parallel ? atOnce - 1 : 0);
+      else {
+        // The driver goes on with a program that says it is done, and letting go of it, or asking the context
+        // to finish, holds up every page until it is: the website stuttered. So each gets time to ripen.
+        await rest(pauseMs);
+        while (making.length > ripeMs / pauseMs) gl.deleteProgram(making.shift()!);
+      }
     }
+    if (gently) await rest(ripeMs);
     await finish(0);
   }
   self.close();
