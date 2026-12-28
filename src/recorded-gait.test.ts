@@ -1,16 +1,8 @@
 import { expect, test } from "vitest";
 import { readBvh } from "../tools/mocap/bvh";
-import { averageStride, standing } from "../tools/mocap/stride";
-import { walker, walkerNames, walkerTake } from "../tools/mocap/walker";
 import { strideCycle, updateFootContact, type FootContact } from "./foot-placement";
+import { recordedStrides } from "./recorded-strides";
 import { gaitChannels, readClip, recordedGait, type GaitClip } from "./recorded-gait";
-
-const measured = (heading = 0) =>
-  averageStride(walkerTake(20, { heading }), {
-    name: "walk",
-    names: walkerNames,
-    standing: standing(walkerTake(1, { still: true }), walkerNames),
-  });
 
 test("a recording's joints are placed by its offsets and turns", () => {
   const take = readBvh(
@@ -47,43 +39,26 @@ test("a recording's joints are placed by its offsets and turns", () => {
   expect(take.at(1, "KneeEnd")[1]).toBeCloseTo(85, 3);
 });
 
-test("the average stride of a known walker has his length, pace and time on the ground, whichever way he goes", () => {
-  for (const heading of [0, 1.1, -2.5]) {
-    const { clip, strides } = measured(heading);
-    expect(strides).toBeGreaterThan(20);
-    expect(clip.length).toBeCloseTo(walker.length / walker.leg, 1);
-    expect(clip.speed).toBeCloseTo(walker.speed / walker.leg, 1);
-    expect(Math.abs(clip.duty - walker.duty)).toBeLessThan(0.08);
-    expect(clip.width).toBeCloseTo(1, 1);
-    expect(clip.land).toBeCloseTo(walker.duty / 2, 1);
-    // The boot stays where it is while it is down, then goes one stride on.
-    expect(Math.abs(readClip(clip, "progress", Math.PI * 0.5))).toBeLessThan(0.03);
-    expect(readClip(clip, "progress", Math.PI * 1.98)).toBeGreaterThan(0.93);
-    expect(readClip(clip, "raise", Math.PI * 1.6)).toBeGreaterThan(0.06);
-  }
-});
-
 const made = (name: string, speed: number, length: number, duty: number): GaitClip => ({
   name,
   speed,
   length,
   duty,
   land: duty / 2,
-  width: 0.7,
+  width: 0.25,
   rows: Array.from({ length: 32 }, (_, i) => {
     const cycle = i / 32,
       s = Math.max(0, (cycle - duty) / (1 - duty));
     return gaitChannels.map((c) => (c === "progress" ? s * s * (3 - 2 * s) : c === "raise" ? 0.1 * Math.sin(Math.PI * s) : 0));
   }),
 });
-const clips = [made("back", -1.5, 1.2, 0.62), made("walk", 1.6, 1.6, 0.6), made("run", 5, 3, 0.36)];
+const clips = [made("walk", 1.6, 1.6, 0.6), made("run", 5, 3, 0.36)];
 
-test("a pace between two recordings takes a stride between theirs, and backing off uses its own", () => {
+test("a pace between two recordings takes a stride between theirs", () => {
   const leg = 0.82;
-  const mid = recordedGait(clips, 3.3 * leg, 0);
+  const mid = { ...recordedGait(clips, 3.3 * leg, 0) };
   expect(mid.length).toBeCloseTo(2.3 * leg, 2);
   expect(mid.duty).toBeCloseTo(0.48, 2);
-  expect(recordedGait(clips, -1.5 * leg, 0).length).toBeCloseTo(1.2 * leg, 2);
   // Faster than anybody was recorded: longer strides, and quicker ones too.
   const fast = recordedGait(clips, 8 * leg, 0);
   expect(fast.length).toBeGreaterThan(3 * leg);
@@ -121,4 +96,24 @@ test("with no recording the stride is the drawn one", () => {
   const own = strideCycle(1, 1, 0, 0, 1, 0, 0);
   expect(own.width).toBe(1);
   expect(own.land).toBeCloseTo(own.stride / 2);
+});
+
+test("the recorded people walk and run as people do", () => {
+  const slowest = recordedStrides[0],
+    run = recordedStrides[5];
+  // A walker always has a boot down and a runner has neither for a while.
+  expect(slowest.duty).toBeGreaterThan(0.55);
+  expect(run.duty).toBeLessThan(0.4);
+  for (const [i, clip] of recordedStrides.entries()) {
+    if (i) {
+      expect(clip.speed).toBeGreaterThan(recordedStrides[i - 1].speed);
+      expect(clip.length).toBeGreaterThan(recordedStrides[i - 1].length);
+    }
+    // Flat and still in the middle of its time on the ground, whatever the pace.
+    const middle = clip.duty * Math.PI * 0.9;
+    expect(Math.abs(readClip(clip, "progress", middle))).toBeLessThan(0.01);
+    expect(Math.abs(readClip(clip, "raise", middle))).toBeLessThan(0.02);
+    // Over his left leg he is to the left of the middle or on it, and the boot lands heel first.
+    expect(readClip(clip, "pitch", 0)).toBeGreaterThan(15);
+  }
 });

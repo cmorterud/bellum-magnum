@@ -16,7 +16,7 @@ import { clipBolt } from "../rifle-reload";
 import type { CoopGesture } from "../coop/salute";
 import { movementWeight, advanceMovementWeight } from "../movement-weight";
 import { footRules, footCycle, gaitFrequency, updateFootContact, strideDip, advanceStandTurn } from "../foot-placement";
-import { advanceRecorded, layBoot, layBody } from "./recorded-motion";
+import { advanceRecorded, flatRoll, layBoot, layBody, overStandingLeg, pullingUp, settleBoot } from "./recorded-motion";
 import { gaitBody, gaitLean, footRoll, strideDrop, advanceCarry, carryOffset, holdFor } from "../locomotion-pose";
 import { combatReactionPose } from "../combat-reaction";
 import { rearFigures, rearPose, rearVisible } from "../rear-figures";
@@ -454,6 +454,7 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
         home: homes[i],
         mayStep: !other || (other.stance && other.step === undefined),
         stride: rig.recorded?.boots[i],
+        steps: self.recordedMoves?.steps,
       },
       near ? self.map : null,
     );
@@ -489,7 +490,7 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
   let low = 0;
   for (const r of footResults) if (r) low = Math.min(low, r.contact.y - footRules.sole - rootY);
   rig.body.setLocalPosition(
-    position.x,
+    position.x + overStandingLeg(self.recordedMoves, rig),
     position.y -
       rig.strideDip * strideDrop(rig.phase, rig.motion, rig.sprint, rig.crouch, rig.style.cadence * shape.cadence) -
       0.02 * rig.sprint * rig.motion +
@@ -507,10 +508,18 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
     if (!result) continue;
     const leg = rig.legs[i],
       hip = leg.hip.getLocalPosition();
-    const roll = rolling
-      ? footRoll(rig.phase + i * Math.PI, rig.motion, rig.sprint, rig.crouch, rig.style.cadence * shape.cadence, shape.wade, shape.mud)
-      : noRoll;
-    if (rolling && rig.recorded) layBoot(roll, rig.recorded, i, result.contact.stance);
+    // A stride wholly from a recording has no use for the drawn boot.
+    const taken = (rig.recorded?.weight ?? 0) > 0.999;
+    let roll =
+      rolling && !taken
+        ? footRoll(rig.phase + i * Math.PI, rig.motion, rig.sprint, rig.crouch, rig.style.cadence * shape.cadence, shape.wade, shape.mud)
+        : taken
+          ? flatRoll()
+          : noRoll;
+    if (rig.recorded) {
+      if (rolling) layBoot(roll, rig.recorded, i, result.contact.stance);
+      else roll = settleBoot(rig.recorded, i, result.contact, dt);
+    }
     // Down on one knee, the boot under him stands on its toes.
     const heel = rolling ? 0 : homes[i].heel * (rig.stance?.kneel ?? 0),
       heelUp = rolling ? 0 : homes[i].raise * (rig.stance?.kneel ?? 0);
@@ -585,10 +594,12 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   if (wasStill && speed > 0.2 && distance < 2)
     rig.phase =
       Math.PI * footCycle(0, rig.motion, rig.sprint, rig.crouch, cadence, shape.wade, shape.mud).duty + (rig.style.side < 0 ? Math.PI : 0);
-  const recorded = advanceRecorded(self.recordedClips, rig, speed, shape, dt);
+  const recorded = advanceRecorded(self.recordedMoves?.strides, rig, speed, shape, dt);
   rig.phase =
     (rig.phase +
-      (recorded ? (moved * Math.PI * 2) / recorded.length : moved * gaitFrequency(rig.motion, rig.sprint, rig.crouch) * cadence)) %
+      (recorded
+        ? Math.max((moved * Math.PI * 2) / recorded.length, pullingUp(recorded, speed, dt))
+        : moved * gaitFrequency(rig.motion, rig.sprint, rig.crouch) * cadence)) %
     (Math.PI * 2);
   const crouchTarget = p.crouched && !p.mantle && !p.hop && p.hp > 0 ? 1 : 0;
   rig.weight ??= movementWeight(p.yaw, rig.crouch);
@@ -612,7 +623,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   // hip's drop and the pelvis swinging with the legs (src/locomotion-pose.ts).
   const gb = gaitBody(rig.phase, rig.motion, rig.sprint, rig.crouch, cadence),
     stand = takeStance(p, rig, tick, dt);
-  if (recorded) layBody(self.recordedClips!, gb, rig);
+  if (recorded) layBody(self.recordedMoves!.strides, gb, rig);
   rig.body.setLocalPosition(
     -weight.side.value * 0.003 + gb.sway + stand.shift,
     0.94 - crouchDrop - (p.duckUntil > tick && !p.crouched ? 0.09 : 0) + gb.bob,

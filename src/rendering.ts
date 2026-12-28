@@ -47,7 +47,7 @@ import type { DroppedKit } from "./settled-casualties";
 import type { Cloak, CloakView } from "./render/cloaks";
 import type { RearFigure } from "./rear-figures";
 import type { DeathCause } from "./death-style";
-import type { GaitClips } from "./recorded-gait";
+import { fetchMoves, recordedMotionAsked, type RecordedMoves } from "./render/recorded-motion";
 import { deathSequenceEnabled, type DeathFrame } from "./death-sequence";
 import type { GripShift } from "./grip-shift";
 import { shownTeam, viewerOf } from "./team-colors";
@@ -420,8 +420,8 @@ export class Renderer {
   deathFrame: DeathFrame | null = null;
   // Off with `?deathcam=0` or Reduce motion and flashes (src/app/frame.ts sets it).
   deathSequenceOn = deathSequenceEnabled();
-  // Strides recorded from people, once fetched; off unless asked for (src/render/recorded-motion.ts).
-  recordedClips?: GaitClips;
+  // Strides and steps recorded from people, once fetched; off unless asked for (src/render/recorded-motion.ts).
+  recordedMoves?: RecordedMoves;
   // Where the living eye last was, for the fall to start from.
   livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; roll?: number; ground: number };
   // Where the eye was when he was put down (Soldier.downed.since), as a drop from standing.
@@ -695,6 +695,7 @@ export class Renderer {
     options: { deferBuild?: boolean } = {},
   ) {
     map = this.map = runtimeMap(map);
+    if (recordedMotionAsked()) void fetchMoves().then((moves) => (this.recordedMoves = moves));
     this.app = new pc.Application(canvas, {
       physicsWorld: createPhysicsWorld(),
       graphicsDeviceOptions: {
