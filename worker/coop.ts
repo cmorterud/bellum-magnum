@@ -74,7 +74,7 @@ import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
 import { roomRequest } from "./room-request";
 import { goOnline } from "./go-online";
 import { maxPending, RoomSockets } from "./room-sockets";
-import { PlayerClock, stepsDue } from "./player-clock";
+import { PlayerClock } from "./player-clock";
 import { steadyTimer, type SteadyTimer } from "./steady-timer";
 import { battleEnds } from "./battle-ends";
 import { fairPlayPoint, statsPoint } from "./room-points";
@@ -1257,9 +1257,9 @@ export class FortVauxRoom extends DurableObject<Env> {
         if (this.room === room) this.releaseIdle(room, now);
         if (this.room === room) this.standIn(room, now);
         if (this.room !== room) return;
-        const { steps, left } = stepsDue(now + clock.correction - this.startedAt, room.game.tick, room.stepTicks);
-        this.stats.timer(now, steps, left, clock.correction);
-        // Catching up several steps, the snapshot goes out once, after the last.
+        const { steps, lost } = clock.steps(now, this.startedAt, room.game.tick, room.stepTicks);
+        this.stats.timer(now, steps, lost, clock.correction);
+        // After two steps the snapshot goes out once, after the last.
         let publishDue = false;
         for (let i = 0; i < steps; i++) {
           room.step(now);
