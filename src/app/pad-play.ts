@@ -63,6 +63,8 @@ export interface PadHost {
   sayPressKey(): void;
   turn(yaw: number, pitch: number): void;
   pause(): void;
+  /** Takes the mouse out of the way, where the browser lets a controller's button ask for that. */
+  holdMouse(): void;
   /** A button went down: the browser may let sound start now. */
   wake(): void;
   handsChanged(): void;
@@ -126,6 +128,7 @@ export class PadPlay implements PadPlayer {
   begin(frame: PadFrame) {
     this.presses.settle(frame.buttons);
     this.silence = 0;
+    if (pads.active) this.host.holdMouse();
     this.hp = this.host.game.localPlayer.hp;
   }
   rest() {

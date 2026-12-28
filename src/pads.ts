@@ -126,6 +126,7 @@ class Pads {
     const battle = !!this.player?.playing();
     if (battle !== this.inBattle) {
       this.inBattle = battle;
+      document.documentElement.classList.toggle("pad-playing", battle);
       if (battle) this.player!.begin(mine.frame);
       else {
         this.player?.rest();
