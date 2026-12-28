@@ -896,6 +896,7 @@ export class Renderer {
         fx: () => this.battle().core,
         ground: (x, z) => groundHeight(x, z, this.map),
         wet: () => groundMaterial(this.map) === "mud",
+        fold: (parts) => this.tintFolding?.fold(parts, true),
       },
     ));
   }

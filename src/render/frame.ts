@@ -27,6 +27,7 @@ import { fireLook } from "../timber-fire";
 import { inFortRect } from "../fort-plan";
 import { maskProgress } from "../gas";
 import { battlePerformance } from "../engine/battle-performance";
+import { drawTogether } from "../engine/render/drawn-together";
 import { deathStyle } from "../death-style";
 import { visualWeapon, aimBlend } from "../weapon-handling";
 import { flagColor, flagRingColor, lockedRingColor, type FlagState } from "../flag";
@@ -272,6 +273,8 @@ export function draw(
       marker = self.joint("flame supply kit", self.app.root);
       self.cube("supply crate", 0, 0.25, 0, 0.7, 0.5, 0.6, "#535d42", false, marker);
       self.cube("fuel label", 0, 0.52, 0, 0.4, 0.02, 0.3, "#c4a86a", false, marker);
+      const parts = marker.findComponents("render") as pc.RenderComponent[];
+      if (self.tintFolding?.fold(parts.flatMap((r) => r.meshInstances))) drawTogether(self.app, marker, parts);
       self.flamePickups.set(kit.id, marker);
     }
     marker.enabled = !!kit.at;

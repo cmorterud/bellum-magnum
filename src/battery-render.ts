@@ -8,6 +8,7 @@
 // battle effects, drawn as the simulation's own falling shells are.
 import type { RenderScene } from "./render/scene";
 import * as pc from "playcanvas";
+import { drawTogether } from "./engine/render/drawn-together";
 import { BatteryPlan, batteryGuns, batteryRules, isShotShell, shotPosition, shotVelocity, type BatteryShot } from "./artillery-battery";
 import { shellStreak } from "./shell-streak";
 import { wakeId } from "./round-wakes";
@@ -276,6 +277,14 @@ export class BatteryView {
       instance(pair[1], barrel);
       this.root.addChild(root);
       this.guns.push({ root, pivot, barrel, yaw: gun.yaw, pitch: 0.3, firedAt: -Infinity });
+    }
+    // The guns of a side stand together, so they are culled together too.
+    if (!this.app.batcher || !this.app.graphicsDevice) return;
+    for (const team of ["blue", "red"]) {
+      const guns = this.guns
+        .filter((g) => g.root.name.startsWith(team))
+        .flatMap((g) => g.root.findComponents("render") as pc.RenderComponent[]);
+      if (guns.length) drawTogether(this.app, this.root, guns);
     }
   }
 
