@@ -173,7 +173,8 @@ test.each(["french", "german"] as const)(
       corpse.getVertexStream(pc.SEMANTIC_BLENDWEIGHT, weights);
       expect(corpseUV.every(Number.isFinite)).toBe(true);
       expect(corpseUV.length).toBe(corpse.vertexBuffer.numVertices * 2);
-      expect(corpse.skin.boneNames).toHaveLength(14);
+      // Without the weapon, which is a mesh of its own.
+      expect(corpse.skin.boneNames).toHaveLength(13);
       expect(weights.filter((_: number, i: number) => i % 4 === 0).every((v: number) => v === 1)).toBe(true);
       expect(g.players[0].hp).toBe(100);
     } finally {

@@ -141,13 +141,14 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   const patchKeys = ["-1,-1", "-1,0", "0,-1", "0,0"];
   for (const key of patchKeys) r.terrainPhysics.setPatch(key, terrainGeometry(g.map, key), root);
   const before = g.snapshot();
+  const heldKit = `${p.faction}-rifleman-${p.weapon}-${p.weaponId}`;
+  r.actorKits = new Map([[p.id, heldKit]]);
   const prepared = r.casualtyMesh(p);
   expect(r.ragdollPhysics).toBeUndefined();
-  r.actorKits = new Map([[p.id, `${p.faction}-${p.weapon}-${p.weaponId}`]]);
-  const heldWeapon = p.weapon;
-  p.weapon = "pistol";
-  expect(r.casualtyMesh(p)).toBe(prepared); // Actual rig still holds its primary.
-  p.weapon = heldWeapon;
+  // With his pistol drawn he leaves the same body.
+  r.actorKits.set(p.id, `${p.faction}-rifleman-pistol-Webley`);
+  expect(r.casualtyMesh(p)).toBe(prepared);
+  r.actorKits.set(p.id, heldKit);
   r.retainCasualty(p);
   expect(r.casualties).toHaveLength(1);
   const first = r.casualties[0],
@@ -169,7 +170,15 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
         Math.abs(palette[i + 2] - pouch.b ** 2.2) < 0.0001,
     ),
   ).toBe(true);
-  expect(first.entity.render!.meshInstances).toHaveLength(1);
+  // What he holds is a mesh of its own, on the same bones.
+  expect(first.entity.render!.meshInstances).toHaveLength(2);
+  const held = first.entity.render!.meshInstances[1];
+  expect(held.mesh!.skin!.boneNames).toHaveLength(14);
+  expect(held.skinInstance!.bones.at(-1)).toBe(first.bones[13]);
+  const heldBones: number[] = [];
+  held.mesh!.getVertexStream(pc.SEMANTIC_BLENDINDICES, heldBones);
+  const names = held.mesh!.skin!.boneNames;
+  expect([...new Set(heldBones.filter((_, i) => i % 4 === 0))].map((i) => names[i]).sort()).toEqual(["left forearm", "weapon"]);
   // He casts through a plainer shape on the same bones, made in a later frame.
   expect(world.shadowCasters).toHaveLength(0);
   expect(r.visualWork.flush()).toBe(1);
@@ -181,7 +190,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   expect(first.entity.rigidbody).toBeUndefined();
   expect(first.ragdoll.bodies).toHaveLength(14);
   expect(first.ragdoll.joints).toHaveLength(13);
-  expect(first.mesh.skin!.boneNames).toHaveLength(14);
+  expect(first.mesh.skin!.boneNames).toHaveLength(13);
   expect(r.terrainPhysics.ray({ x: -2, y: 1.25, z: 0 }, { x: 2, y: 1.25, z: 0 })).toBe(1);
   first.skin.updateMatrixPalette(first.entity, 1);
   for (const matrix of first.skin.matrices as pc.Mat4[])
@@ -337,7 +346,8 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   // The plain model of him while he lies far off, the fine one close to.
   const near = r.casualties[0].mesh,
     drawn = () => r.casualties[0].entity.render!.meshInstances[0].mesh;
-  expect(near).not.toBe(first.mesh);
+  // The body is the one he left with his rifle in his hands.
+  expect(near).toBe(first.mesh);
   expect(drawn()).toBe(near);
   r.camera.setPosition(60, 1.7, 0);
   r.drawCasualties(0);

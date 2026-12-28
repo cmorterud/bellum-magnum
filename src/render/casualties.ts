@@ -33,7 +33,7 @@ import { dropsHeldWeapon } from "../weapon-drops";
 import { castingSkin, castThrough } from "../engine/render/skinned-caster";
 import { droppedShape } from "./dropped-weapons";
 import { isSpareWeapon } from "./soldier-build";
-import { farModel, rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
+import { actorBody, farModel, rifleShown, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 import { finiteTangents } from "../engine/render/mesh-math";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
@@ -543,9 +543,9 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
     self.releaseCasualty(old);
     self.soldierStats.evicted++;
   }
-  const { pose, mesh } = atFullSize(self, p, () => {
+  const { pose, mesh, held } = atFullSize(self, p, () => {
     const pose = self.ragdollPose(p);
-    return { pose, mesh: self.casualtyMesh(p, pose) };
+    return { pose, mesh: self.casualtyMesh(p, pose), held: heldMesh(self, p, pose) };
   });
   if (!mesh) return;
   groundToFallOn(self, p);
@@ -563,24 +563,30 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
     material.update();
     self.materials.set("casualty", material);
   }
-  const instance = new pc.MeshInstance(mesh, material, entity);
   const bones = pose.parts.map((part) => {
     const bone = self.joint(part.name, entity);
     bone.setPosition(part.position);
     bone.setRotation(part.rotation);
     return bone;
   });
-  const skin = new pc.SkinInstance(mesh.skin!);
-  skin.bones = bones;
-  skin.rootBone = entity;
-  instance.skinInstance = skin;
+  const [instance, ...holding] = [mesh, held].flatMap((made) => {
+    if (!made) return [];
+    const drawn = new pc.MeshInstance(made, material, entity),
+      skin = new pc.SkinInstance(made.skin!);
+    // The weapon's bone is the last one, and a body is made without it.
+    skin.bones = bones.slice(0, made.skin!.boneNames.length);
+    skin.rootBone = entity;
+    drawn.skinInstance = skin;
+    return [drawn];
+  });
+  const skin = instance.skinInstance!;
   // The render component's own castShadows (default on) decides, so the
   // instance's flag alone never kept the body out of the shadow passes. Like
   // the living rigs, a body casts into the near two cascades only
   // (src/detail-budget.ts): ~600 k shadow triangles a frame on Spring went
   // into the far cascade, whose texels are wider than a fallen arm.
-  entity.addComponent("render", { meshInstances: [instance], castShadows: true });
-  instance.shadowCascadeMask = nearCascades;
+  entity.addComponent("render", { meshInstances: [instance, ...holding], castShadows: true });
+  for (const drawn of [instance, ...holding]) drawn.shadowCascadeMask = nearCascades;
   const part = (name: string) => pose.parts.findIndex((q) => q.name === name);
   const settle = {
     key: `${p.team}|${self.actorKits?.get(p.id) ?? ""}`,
@@ -594,9 +600,9 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, id: p.id, settle, cloak: self.cloaks?.take(p.id) };
   self.casualties.push(corpse);
   if (self.app.graphicsDevice) {
-    const cast = () => castThrough(self.app, entity, instance, bodyShape(self, p.team, kit, mesh)),
-      kit = self.actorKits?.get(p.id);
-    if (self.droppedShapes.has(bodyShapeKey(p.team, kit))) cast();
+    const worn = bodyWorn(self, p),
+      cast = () => castThrough(self.app, entity, instance, bodyShape(self, worn, mesh));
+    if (self.droppedShapes.has(bodyShapeKey(worn))) cast();
     // A kit first worn in this battle: his shape is made in a later frame, and until then he casts whole.
     else
       self.visualWork.set(`body shape:${p.id}`, {
@@ -707,19 +713,16 @@ const willDrop = (p: Soldier) =>
  * of each kit to die held a frame up for 9 to 19 ms on a laptop. */
 export function* prepareFall(self: Renderer, p: Soldier): Work {
   const rig = self.soldiers[p.id];
-  if (!rig || !p.weaponId || !willDrop(p)) {
-    atFullSize(self, p, () => self.casualtyMesh(p));
-    return;
-  }
-  if (self.app.graphicsDevice) droppedShape(self, { owner: p.id, weapon: { kind: p.weapon, id: p.weaponId } });
-  const shown = rifleShown(rig),
-    plain = !!rig.farDetail,
-    kit = self.actorKits?.get(p.id);
-  showRifle(rig, false);
+  if (!rig) return;
+  const drops = !!p.weaponId && willDrop(p);
+  if (drops && self.app.graphicsDevice) droppedShape(self, { owner: p.id, weapon: { kind: p.weapon, id: p.weaponId! } });
+  const plain = !!rig.farDetail,
+    worn = bodyWorn(self, p);
   // Fine and plain, as for the living: from one stance, so that a body can
   // change from one to the other as the player comes near.
   const { fine, coarse } = atFullSize(self, p, () => {
     const pose = self.ragdollPose(p);
+    if (!drops) heldMesh(self, p, pose);
     setModelDetail(self, rig, false);
     const fine = bodyParts(self, p, pose),
       trunk = rig.upper.render?.meshInstances[0].mesh;
@@ -727,7 +730,6 @@ export function* prepareFall(self: Renderer, p: Soldier): Work {
     return { fine, coarse: rig.upper.render?.meshInstances[0].mesh !== trunk ? bodyParts(self, p, pose) : undefined };
   });
   setModelDetail(self, rig, plain);
-  showRifle(rig, shown);
   // The stance is taken: the rest can wait, each a step of 10 to 25 ms on a slow machine.
   yield;
   // He was made anew in the meantime, and will be prepared with the rest.
@@ -740,14 +742,14 @@ export function* prepareFall(self: Renderer, p: Soldier): Work {
     if (far) for (const mesh of [near, far]) bodyDetail.set(mesh, { near, far });
     yield;
   }
-  if (near && self.app.graphicsDevice) bodyShape(self, p.team, kit, near);
+  if (near && self.app.graphicsDevice) bodyShape(self, worn, near);
 }
 const bodyDetail = new WeakMap<pc.Mesh, { near: pc.Mesh; far: pc.Mesh }>();
 
 // What a body casts: alike for every face of a kit.
-const bodyShapeKey = (team: Soldier["team"], kit: string | undefined) => `body|${team}|${kit}`;
-function bodyShape(self: Renderer, team: Soldier["team"], kit: string | undefined, mesh: pc.Mesh) {
-  const key = bodyShapeKey(team, kit);
+const bodyShapeKey = (worn: string) => `body|${worn}`;
+function bodyShape(self: Renderer, worn: string, mesh: pc.Mesh) {
+  const key = bodyShapeKey(worn);
   let shape = self.droppedShapes.get(key);
   if (!shape) {
     shape = castingSkin(self.app.graphicsDevice, bodyDetail.get(mesh)?.far ?? mesh, 0.025);
@@ -756,12 +758,23 @@ function bodyShape(self: Renderer, team: Soldier["team"], kit: string | undefine
   return shape;
 }
 
+/** What he has on, whatever he holds: a man who has drawn his pistol leaves the same body as before. */
+function bodyWorn(self: Renderer, p: Soldier) {
+  const kit = self.actorKits?.get(p.id);
+  return `${p.team}-${kit ? `${actorBody(kit)}${p.unarmed ? "-unarmed" : ""}` : p.faction}`;
+}
 export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose(p)) {
   return bodyMesh(self, bodyParts(self, p, pose));
+}
+/** What stays in his hands as he falls, on the same bones as his body. Apart from it, because making a
+ * whole body again for every weapon a man may hold took 8 to 24 ms of one frame (2026-12-28). */
+function heldMesh(self: Renderer, p: Soldier, pose: ReturnType<Renderer["ragdollPose"]>) {
+  return rifleShown(self.soldiers[p.id]) ? bodyMesh(self, bodyParts(self, p, pose, true)) : undefined;
 }
 type BodyParts = {
   key: string;
   pose: ReturnType<Renderer["ragdollPose"]>;
+  held: boolean;
   parts: {
     mesh: pc.Mesh;
     world: pc.Mat4;
@@ -772,25 +785,22 @@ type BodyParts = {
     bone: number;
   }[];
 };
-/** What a soldier's body is put together from, where each piece is now. No pieces for a body made before. */
-function bodyParts(self: Renderer, p: Soldier, pose: ReturnType<Renderer["ragdollPose"]>): BodyParts {
+/** What a soldier's body is put together from, or what he holds, where each piece is now. No pieces for one made before. */
+function bodyParts(self: Renderer, p: Soldier, pose: ReturnType<Renderer["ragdollPose"]>, held = false): BodyParts {
   self.casualtyTemplates ??= new Map();
-  const look = self.soldiers[p.id]?.look;
-  const key = `${p.team}-${self.actorKits?.get(p.id) ?? `${p.faction}-${p.weapon}-${p.weaponId}`}${look === undefined ? "" : `-look${look}`}${self.soldiers[p.id] && !rifleShown(self.soldiers[p.id]) ? "-bare" : ""}${self.soldiers[p.id]?.farDetail ? "-far" : ""}`;
+  const rig = self.soldiers[p.id],
+    look = rig.look,
+    // The weapon he is drawn with, which the kit names after his class.
+    weapon = self.actorKits?.get(p.id)?.split("-").slice(2).join("-") ?? `${p.weapon}-${p.weaponId}`,
+    of = held ? `${p.team}-${p.faction}-held-${weapon}` : bodyWorn(self, p);
+  const key = `${of}${!held && rig.farDetail ? "-far" : ""}${look === undefined ? "" : `-look${look}`}`;
   const parts: BodyParts["parts"] = [];
-  if (self.casualtyTemplates.has(key)) return { key, pose, parts };
+  if (self.casualtyTemplates.has(key)) return { key, pose, held, parts };
   for (const component of self.people[p.id].findComponents("render") as pc.RenderComponent[]) {
-    if (!component.entity.enabled || component.entity === self.soldiers[p.id].reloadMagazine || component.entity.tags.has("wound-patch"))
-      continue;
+    if (!component.entity.enabled || component.entity.tags.has("wound-patch")) continue;
     let carried: pc.GraphNode | null = component.entity;
-    while (
-      carried &&
-      carried !== self.soldiers[p.id].reloadMagazine &&
-      !(carried === self.soldiers[p.id].rifle && !rifleShown(self.soldiers[p.id])) &&
-      !isSpareWeapon(carried)
-    )
-      carried = carried.parent;
-    if (carried) continue;
+    while (carried && carried !== rig.reloadMagazine && carried !== rig.rifle && !isSpareWeapon(carried)) carried = carried.parent;
+    if (held ? carried !== rig.rifle : carried) continue;
     const world = component.entity.getWorldTransform().clone();
     let ancestor: pc.GraphNode | null = component.entity,
       bone = "torso";
@@ -817,14 +827,14 @@ function bodyParts(self: Renderer, p: Soldier, pose: ReturnType<Renderer["ragdol
               ? "steel"
               : "solid",
         atlased: !!atlas && material.diffuseMap === atlas,
-        torso: component.entity === self.soldiers[p.id].upper,
+        torso: component.entity === rig.upper,
         bone: pose.parts.findIndex((part) => part.name === bone),
       });
     }
   }
-  return { key, pose, parts };
+  return { key, pose, held, parts };
 }
-function bodyMesh(self: Renderer, { key, pose, parts }: BodyParts) {
+function bodyMesh(self: Renderer, { key, pose, held, parts }: BodyParts) {
   const existing = self.casualtyTemplates.get(key);
   if (existing) return existing;
   const positions: number[] = [],
@@ -884,10 +894,11 @@ function bodyMesh(self: Renderer, { key, pose, parts }: BodyParts) {
   mesh.setIndices(indices);
   mesh.setVertexStream(pc.SEMANTIC_BLENDINDICES, blendIndices, 4, undefined, pc.TYPE_UINT8);
   mesh.setVertexStream(pc.SEMANTIC_BLENDWEIGHT, weights, 4);
+  const bones = held ? pose.parts : pose.parts.filter((part) => part.name !== "weapon");
   mesh.skin = new pc.Skin(
     self.app.graphicsDevice,
-    pose.parts.map((part) => new pc.Mat4().setTRS(part.position, part.rotation, pc.Vec3.ONE).invert()),
-    pose.parts.map((p) => p.name),
+    bones.map((part) => new pc.Mat4().setTRS(part.position, part.rotation, pc.Vec3.ONE).invert()),
+    bones.map((part) => part.name),
   );
   mesh.update(pc.PRIMITIVE_TRIANGLES);
   // Retain a template reference so evicting its last corpse keeps buffers warm.
@@ -950,14 +961,15 @@ export function drawCasualties(self: Renderer, dt: number) {
       }
       c.poseVersion = c.ragdoll.poseVersion;
     }
-    const body = c.entity.render!.meshInstances[0],
+    const drawn = c.entity.render!.meshInstances,
+      body = drawn[0],
       detail = bodyDetail.get(body.mesh!);
     if (detail) {
       const distance = c.ragdoll.positions[0].distance(eye) * zoom;
       if (body.mesh === detail.near && distance > modelDetailRules.enter) body.mesh = detail.far;
       else if (body.mesh === detail.far && distance < modelDetailRules.leave) body.mesh = detail.near;
     }
-    body.setParameter("material_opacity", Math.min(1, (casualtyRules.lifetime - c.age) / 2));
+    for (const instance of drawn) instance.setParameter("material_opacity", Math.min(1, (casualtyRules.lifetime - c.age) / 2));
     return true;
   });
 }
