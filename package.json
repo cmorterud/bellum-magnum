@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "profile:load": "node tools/load-profile.mjs",
+    "programs": "node tools/record-programs.mjs",
     "profile": "node tools/profile.mjs",
     "gpu:frame-cost": "node tools/gpu-frame-cost.mjs",
     "profile:bisect": "node tools/profile-bisect.mjs",
