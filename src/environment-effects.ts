@@ -108,6 +108,14 @@ export function debrisRadius(piece: Debris) {
       : Math.max(piece.size.x, piece.size.y, piece.size.z) / 2;
 }
 
+// A piece moves in steps this long, but in no more than so many a frame: with
+// twelve of them after a slow frame, 600 pieces froze Verdun for 175 ms, which
+// made the next frame slow in its turn (T4, 2026-12-28).
+const debrisStep = 1 / 120,
+  debrisSteps = 4;
+// A piece this many metres above what is under it meets nothing before the next frame.
+const debrisClear = 1;
+
 export function advanceDebris(
   piece: Debris,
   dt: number,
@@ -115,14 +123,15 @@ export function advanceDebris(
   // above it are ignored and those below it catch it.
   ground: (x: number, z: number, y?: number) => number,
 ) {
-  const steps = Math.max(1, Math.ceil(Math.min(0.1, dt) / (1 / 120)));
+  const steps = Math.max(1, Math.min(debrisSteps, Math.round(Math.min(0.1, dt) / debrisStep)));
   const h = Math.min(0.1, Math.max(0, dt)) / steps;
   if (dt <= 0) return Math.max(0, Math.min(1, (piece.life - piece.age) / 0.45));
+  // Asking for the ground is the costly part, so a piece in the air asks once a
+  // step, and once a frame while it is well above it.
+  let below: number | undefined;
   for (let i = 0; i < steps; i++) {
     const radius = debrisRadius(piece);
     piece.age += h;
-    // Only a resting piece needs the floor under it (the call is the costly
-    // part of a step, three a step for every piece in the air).
     if (piece.resting) {
       const floor = ground(piece.at.x, piece.at.z, piece.at.y) + radius;
       if (piece.at.y > floor + 0.03) piece.resting = false;
@@ -137,16 +146,17 @@ export function advanceDebris(
     piece.velocity.y -= (piece.kind === "leaf" ? 3.2 : 10) * h;
     const x = piece.at.x + piece.velocity.x * h,
       z = piece.at.z + piece.velocity.z * h;
-    const nextFloor = ground(x, z, piece.at.y) + radius;
-    if (nextFloor > piece.at.y + 0.06) {
+    if (below === undefined || piece.at.y - below < debrisClear) below = ground(x, z, piece.at.y) + radius;
+    let surface = below;
+    if (surface > piece.at.y + 0.06) {
       piece.velocity.x *= -0.25;
       piece.velocity.z *= -0.25;
+      surface = ground(piece.at.x, piece.at.z, piece.at.y) + radius;
     } else {
       piece.at.x = x;
       piece.at.z = z;
     }
     piece.at.y += piece.velocity.y * h;
-    const surface = ground(piece.at.x, piece.at.z, piece.at.y) + radius;
     if (piece.at.y <= surface) {
       piece.at.y = surface;
       piece.velocity.y = Math.abs(piece.velocity.y) * (piece.kind === "wood" ? 0.28 : 0.16);
