@@ -4,7 +4,6 @@ import { surfacePixels } from "./battlefield-look";
 import {
   bakeSurface,
   battlefieldSurfaces,
-  paintedMap,
   SurfaceBaker,
   surfaceSize,
   weaponBake,
@@ -16,6 +15,7 @@ import { loadCoopBattle } from "./coop/maps";
 import { coopMapIds, type CoopMapId } from "./coop/protocol";
 import { finish, runSliced } from "./engine/sliced-work";
 import { groundSurfacePixels } from "./ground-surface";
+import { paintedMap } from "./field-survey";
 import type { GroundPatch } from "./ground-work";
 import type { MapDefinition } from "./map";
 import { weaponSurfaceMaps, weaponSurfaceSizes } from "./weapon-surfaces";
@@ -83,7 +83,7 @@ describe("surface bake", () => {
     const { ports, start } = workers();
     const baker = new SurfaceBaker(start, 1),
       map = await battlefield("railhead");
-    expect(baker.survey(map, "mud")).toBe(true);
+    expect(baker.survey(map)).toBe(true);
     const keys = Array.from({ length: 25 }, (_, i) => `${i},0`);
     baker.shape(keys, () => undefined);
     // The battlefield goes ahead of the first job about its ground.

@@ -5,6 +5,7 @@
 import type { Command } from "../command";
 import type { CoopMapId, CoopMode, Snapshot } from "../coop/protocol";
 import type { LocalSoldierSnapshot, SoldierSnapshot } from "../coop/soldier-snapshot";
+import type { FieldSurvey, PatchJob } from "../field-survey";
 import type { Loadout } from "../loadouts";
 import type { Flare } from "../flares";
 import type { StepTicks } from "../engine/tick";
@@ -51,6 +52,8 @@ export type SimInput = { command: Command; bot?: boolean };
 export type PageMessage =
   /** The battlefield a start will name: laid out, with its routes, while the page is still building it. */
   | { type: "prepare"; map: CoopMapId; mode: CoopMode }
+  /** No battle: only what its ground is made from, for the website's workers (src/site/draw-ahead.ts). */
+  | { type: "survey"; map: CoopMapId; mode: CoopMode }
   | { type: "start"; battle: SimBattle }
   | { type: "step"; inputs: SimInput[] }
   | { type: "loadout"; kit: Loadout }
@@ -89,6 +92,7 @@ export type SimResult = {
 export type WorkerMessage =
   /** The start reached the worker's code, which now builds the battle: slow, but alive. */
   | { type: "building" }
+  | { type: "surveyed"; field: FieldSurvey; patches: PatchJob[] }
   | { type: "ready"; ok: true; snapshot: Snapshot; local: LocalSoldierSnapshot }
   | { type: "ready"; ok: false; reason: string }
   | ({ type: "result" } & SimResult)

@@ -47,7 +47,7 @@ export class SimWorkerClient {
         this.inFlight -= message.events.length;
         this.results.push(message);
         this.playout.arrive(message.tick);
-      } else {
+      } else if (message.type === "error") {
         this.failed = message.message;
         console.error("Simulation worker:", message.message);
       }
@@ -90,7 +90,7 @@ export class SimWorkerClient {
     this.post({ type: "step", inputs: this.inputs });
     this.inputs = [];
   }
-  send(message: Exclude<PageMessage, { type: "prepare" | "start" | "step" }>) {
+  send(message: Exclude<PageMessage, { type: "prepare" | "survey" | "start" | "step" }>) {
     // After the inputs already given, so it lands between the same ticks it would on the page.
     this.flush();
     this.post(message);

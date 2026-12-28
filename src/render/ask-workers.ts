@@ -1,6 +1,4 @@
 // What a battlefield's build asks of the background workers (src/surface-bake.ts) before it begins.
-import { craterSoil } from "../crater-marks";
-import { groundMaterial } from "../impact-surface";
 import type { Quality } from "../graphics-quality";
 import type { Renderer } from "../rendering";
 import { battlefieldSurfaces, weaponBake, type SurfaceBaker } from "../surface-bake";
@@ -12,7 +10,7 @@ import { askForHands } from "./view-arms";
 /** Starts them on everything they can make, the longest and first needed ahead. Returns the sky, to be hung at the end. */
 export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): SkyFaces {
   const { map } = self;
-  baker.survey(map, craterSoil(groundMaterial(map)));
+  baker.survey(map);
   baker.want([
     ...(map.terrain ? (["ground-atlas", "cut-earth"] as const) : []),
     ...(map.terrain && self.look.ground ? (["ground-layers"] as const) : []),
