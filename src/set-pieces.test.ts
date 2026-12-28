@@ -30,15 +30,16 @@ function sound(sheets: ArchitectureMesh[]) {
   }
   expect(wrong).toBe(0);
 }
-const guns: [string, MapDefinition][] = [
-  ["Verdun", verdunMap],
-  ["Spring Offensive", springOffensiveMap],
+const guns: [string, MapDefinition, number][] = [
+  ["Verdun", verdunMap, 1],
+  // One for each side, for a co-op squad to raid (src/squad-job.ts).
+  ["Spring Offensive", springOffensiveMap, 2],
 ];
 
 describe("siege guns", () => {
-  it.each(guns)("%s's stands solid on open ground, out of the way of flags and spawns", (_, map) => {
+  it.each(guns)("%s's stand solid on open ground, out of the way of flags and spawns", (_, map, count) => {
     const own = map.boxes.filter((b) => b.id?.startsWith("siege-gun-"));
-    expect(map.siegeGuns).toHaveLength(1);
+    expect(map.siegeGuns).toHaveLength(count);
     expect(own.length).toBeGreaterThan(0);
     for (const b of own) {
       for (const other of map.boxes)
