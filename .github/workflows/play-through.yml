@@ -36,6 +36,9 @@ on:
       seconds:
         description: Seconds a battle lasts (blank = as the nightly has it)
         default: ""
+      rounds:
+        description: Battles in a row (blank = as the nightly has it), to see whether memory keeps growing
+        default: ""
   pull_request:
     paths:
       - '.github/workflows/play-through.yml'
@@ -87,7 +90,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.solo != '[]'
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       # Five Macs run at once for the whole account, and every PR's playable check needs one.
@@ -119,9 +122,11 @@ jobs:
           PLAY_BATTLES: ${{ matrix.battles }}
           PLAY_BROWSER: ${{ github.job == 'solo' && inputs.browser || 'chrome' }}
           PLAY_SECONDS: ${{ github.event_name == 'pull_request' && '40' || inputs.seconds }}
+          PLAY_ROUNDS: ${{ inputs.rounds }}
           BROWSER_GPU: "1"
         run: |
           if [ -z "$PLAY_SECONDS" ]; then unset PLAY_SECONDS; fi
+          if [ -z "$PLAY_ROUNDS" ]; then unset PLAY_ROUNDS; fi
           node "tools/$PLAY.mjs" playtest-artifacts/play
       - name: Summary
         if: always()
