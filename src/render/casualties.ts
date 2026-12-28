@@ -591,12 +591,16 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   return corpse;
 }
 
-// Bake a kit's stand-in from this soldier as it is posed now: its far-detail
+// Bake a kit's stand-in from this soldier, standing: its far-detail
 // parts split into the body above the hips and each leg.
 export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
   const rig = self.soldiers[p.id],
     root = self.people[p.id];
   if (!rig || !root || !self.distantSoldiers) return;
+  // One not yet seen up close still stands as he was built, arms hanging beside
+  // a weapon in the air; one on the run is mid-stride. A second of standing
+  // still has him hold it, legs straight.
+  for (let i = 0; i < 4; i++) self.animateSoldier(p, p.x, p.z, 0.25, self.activeGame?.tick ?? 0);
   const atlas = self.textures?.get("model-atlas-diffuse");
   const walnut = self.materials.get("rifle-material-walnut"),
     steel = self.materials.get("rifle-material-steel");
