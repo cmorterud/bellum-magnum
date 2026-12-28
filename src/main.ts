@@ -36,7 +36,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { dropOnDeath } from "./weapon-drops";
 import { runSliced, WorkCancelled } from "./engine/sliced-work";
-import { combatFeedback, gasScreen } from "./app/page-shell";
+import { combatFeedback, firstBattle, gasScreen } from "./app/page-shell";
 import {
   renderReview,
   coopReview,
@@ -134,6 +134,7 @@ try {
       setPreferredFirstPerson(v);
     },
     combatFeedback,
+    firstBattle,
     get renderer() {
       return renderer;
     },

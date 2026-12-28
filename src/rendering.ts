@@ -8,6 +8,8 @@ import { installBatchIds, skipFirstBatch } from "./engine/render/batch-ids";
 import { installBufferPages } from "./engine/render/buffer-pages";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
+import type { KeptPieces } from "./engine/render/kept-pieces";
+import { noteBreaches, relightRooms } from "./render/relight";
 import type { GroundWorker } from "./ground-worker/client";
 import type { SoldierClass } from "./soldier-classes";
 import type { RememberedPose } from "./soldier-look";
@@ -47,6 +49,7 @@ import type { DroppedKit } from "./settled-casualties";
 import type { Cloak, CloakView } from "./render/cloaks";
 import type { RearFigure } from "./rear-figures";
 import type { DeathCause } from "./death-style";
+import { fetchMoves, recordedMotionAsked, type RecordedMoves } from "./render/recorded-motion";
 import { deathSequenceEnabled, type DeathFrame } from "./death-sequence";
 import type { GripShift } from "./grip-shift";
 import { shownTeam, viewerOf } from "./team-colors";
@@ -93,6 +96,7 @@ import { installDrawRuns } from "./engine/render/draw-runs";
 import { installMovingCasters } from "./engine/render/moving-casters";
 import { installShownParts } from "./engine/render/shown-parts";
 import { installSceneWalk } from "./engine/render/scene-walk";
+import { installTooSmall } from "./engine/render/too-small";
 import { installChangedSkinPalette } from "./engine/render/skin-palette";
 import { installShadowProxies, shadowProxyRules } from "./engine/render/shadow-proxies";
 import { StillCasters, stillCasterRules } from "./engine/render/still-casters";
@@ -157,11 +161,8 @@ import {
   markCrater,
   drawFreshCraters,
   buildDuckboardTracks,
-  drawDuckboardTracks,
   queueWorldBatch,
   flushWorldBatches,
-  noteBreaches,
-  relightRooms,
 } from "./render/destruction";
 import { askWorkers } from "./render/ask-workers";
 import { airshipKit, fortKit } from "./render/map-models";
@@ -407,6 +408,7 @@ export class Renderer {
   // queued to be rebuilt a few per frame.
   pieceModelKeys?: Map<string, string>;
   retiredMeshes?: string[];
+  keptBatches?: ReturnType<typeof installKeptBatches>;
   relightDue = new Map<string, number>();
   relightQueue: string[] = [];
   relightWaited = 0;
@@ -425,6 +427,8 @@ export class Renderer {
   deathFrame: DeathFrame | null = null;
   // Off with `?deathcam=0` or Reduce motion and flashes (src/app/frame.ts sets it).
   deathSequenceOn = deathSequenceEnabled();
+  // Strides and steps recorded from people, once fetched; off unless asked for (src/render/recorded-motion.ts).
+  recordedMoves?: RecordedMoves;
   // Where the living eye last was, for the fall to start from.
   livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; roll?: number; ground: number };
   // Where the eye was when he was put down (Soldier.downed.since), as a drop from standing.
@@ -698,6 +702,7 @@ export class Renderer {
     options: { deferBuild?: boolean } = {},
   ) {
     map = this.map = runtimeMap(map);
+    if (recordedMotionAsked()) void fetchMoves().then((moves) => (this.recordedMoves = moves));
     this.app = new pc.Application(canvas, {
       physicsWorld: createPhysicsWorld(),
       graphicsDeviceOptions: {
@@ -732,6 +737,9 @@ export class Renderer {
     // Finding what moved leaves out the map's still pieces
     // (src/engine/render/scene-walk.ts); ?scenewalk=0 asks each of them.
     if (onUnlessOff("scenewalk")) installSceneWalk();
+    // Parts under a pixel and a half across are not drawn
+    // (src/engine/render/too-small.ts); ?toosmall=0 draws them.
+    if (onUnlessOff("toosmall")) installTooSmall(() => this.app.graphicsDevice.height);
     // Soldier batch palettes copy and upload only parts that moved
     // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
     if (onUnlessOff("skinpalette")) installChangedSkinPalette();
@@ -764,7 +772,7 @@ export class Renderer {
     if (onUnlessOff("cascademerge")) installCascadeMerge(this.app.graphicsDevice, this.app.batcher!);
     // A static batch none of whose parts changed is not made again
     // (src/engine/render/kept-batches.ts); ?keptbatches=0 makes them all.
-    if (onUnlessOff("keptbatches")) installKeptBatches(this.app.batcher!);
+    if (onUnlessOff("keptbatches")) this.keptBatches = installKeptBatches(this.app.batcher!);
     timeBatchRebuilds(this.app.batcher!);
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
@@ -887,6 +895,7 @@ export class Renderer {
         fx: () => this.battle().core,
         ground: (x, z) => groundHeight(x, z, this.map),
         wet: () => groundMaterial(this.map) === "mud",
+        fold: (parts) => this.tintFolding?.fold(parts, true),
       },
     ));
   }
@@ -983,12 +992,9 @@ export class Renderer {
   }
   // Ypres duckboard tracks (polish E4) as one vertex-coloured mesh: one draw
   // for the lot, rewritten without a stretch when a shell lands on it.
-  tracks?: { entity: pc.Entity; mesh: pc.Mesh; segments: TrackSegment[] };
+  tracks?: KeptPieces<TrackSegment>;
   buildDuckboardTracks() {
     return buildDuckboardTracks(this);
-  }
-  drawDuckboardTracks() {
-    return drawDuckboardTracks(this);
   }
   worldBatch(base: number, x: number, z: number, cell?: number) {
     return worldBatch(this, base, x, z, cell);

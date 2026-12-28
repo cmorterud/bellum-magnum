@@ -61,6 +61,7 @@ jobs:
     outputs:
       allowed: ${{ steps.guard.outputs.allowed }}
       baseline-run: ${{ steps.baseline.outputs.run }}
+      baseline-recent: ${{ steps.baseline.outputs.recent }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -84,9 +85,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=gpu-profile-main&per_page=1" \
-            --jq '.artifacts[] | select(.expired | not) | .workflow_run.id' || true)
+          # "<run id> <true if under 36 hours old>": last night's counts, the night before's doesn't.
+          read -r run recent < <(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=gpu-profile-main&per_page=1" \
+            --jq '.artifacts[] | select(.expired | not) | "\(.workflow_run.id) \(now - (.created_at | fromdate) < 36 * 3600)"') || true
           echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "recent=$recent" >> "$GITHUB_OUTPUT"
 
   launch:
     needs: guard
@@ -137,6 +140,9 @@ jobs:
           # Nobody waits on the nightly, so it gives the other project longer to
           # finish. Under an hour: the GitHub App token made above lasts that long.
           QUOTA_WAIT_MINUTES: ${{ github.event_name == 'schedule' && '45' || '15' }}
+          # One night lost to the other project is no fault to report. Two in a
+          # row are: main then has no profile from the last 36 hours.
+          QUOTA_SKIP_OK: ${{ github.event_name == 'schedule' && needs.guard.outputs.baseline-recent == 'true' }}
         run: bash tools/gpu-runner/launch.sh
 
   profile:

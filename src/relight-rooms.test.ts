@@ -2,7 +2,8 @@ import * as pc from "playcanvas";
 import { expect, test } from "vitest";
 import { modelScene } from "../tools/model-scene";
 import { runtimeMap, type Destructible } from "./destruction";
-import { applyWorldChange, relightRooms } from "./render/destruction";
+import { applyWorldChange } from "./render/destruction";
+import { relightRooms } from "./render/relight";
 import { relightRules } from "./render/shared";
 import { kitVillage as villageMap } from "./kit-village.fixture";
 
@@ -52,10 +53,29 @@ test("a shell rebuilds the pieces it damaged; the rest of the house is lit again
   let frames = 0;
   do relightRooms(r, 100 + relightRules.settleTicks);
   while (r.relightQueue.length && ++frames < 1000);
-  // Every piece still standing has the new light, and nothing is left to do.
-  expect(changed(before)).toHaveLength(pieces.length);
+  // Every piece still standing has the new light, painted onto the meshes it
+  // had, and nothing is left to do.
+  expect(changed(before)).toHaveLength(1);
+  expect(r.roomRelights).toBeGreaterThan(20);
   const lit = drawn();
   for (const o of pieces) if (o !== wall) expect(r.buildDestructible(o)).toBe(false);
   expect(changed(lit)).toHaveLength(0);
+  // It is what building them anew in that light would have made.
+  const look = () =>
+    pieces.map((o) =>
+      ((r.objectVisuals.get(o.id)?.findComponents("render") ?? []) as pc.RenderComponent[])
+        .filter((render) => render.enabled)
+        .flatMap(({ meshInstances: [{ mesh }] }) => {
+          const colors: number[] = [];
+          mesh!.getColors(colors);
+          return colors;
+        }),
+    );
+  const painted = look();
+  expect(painted.flat().length).toBeGreaterThan(1000);
+  for (const o of pieces) if (o !== wall) r.objectStates.set(o.id, "");
+  for (const map of [r.architecturalModels, r.pieceModelKeys, r.kitMeshes]) map.clear();
+  for (const o of pieces) if (o !== wall) expect(r.buildDestructible(o)).toBe(true);
+  expect(look()).toEqual(painted);
   destroy();
 });

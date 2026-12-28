@@ -107,12 +107,18 @@ export function strideDrop(phase: number, motion: number, sprint: number, crouch
 
 // Forward lean (negative = forward) from the gait plus a start or stop: the
 // body pitches into acceleration and is thrown back by braking.
-export function gaitLean(forward: number, motion: number, sprint: number, crouch: number, acceleration: number) {
+export function gaitLean(
+  forward: number,
+  motion: number,
+  sprint: number,
+  crouch: number,
+  acceleration: number,
+  recorded?: { weight: number; lean: number },
+) {
   const r = locomotionRules;
   // Backing off he leans back only a little.
-  const travel =
-    -forward * (forward < 0 ? 0.4 : 1) * motion * (r.leanRun + (r.leanSprint - r.leanRun) * sprint) -
-    r.leanCrouch * crouch * Math.min(1, motion * 2.5);
+  const own = -forward * (forward < 0 ? 0.4 : 1) * motion * (r.leanRun + (r.leanSprint - r.leanRun) * sprint);
+  const travel = (recorded ? own + (recorded.lean - own) * recorded.weight : own) - r.leanCrouch * crouch * Math.min(1, motion * 2.5);
   const surge = -clamp(acceleration * r.accelLean, -r.accelCap, r.accelCap);
   return travel + surge;
 }

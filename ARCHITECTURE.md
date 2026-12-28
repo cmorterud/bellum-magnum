@@ -307,5 +307,7 @@ localStorage directly or stores a key by string literal.
 
 Players' errors and per-battle hitches reach Analytics Engine through the
 Worker (`src/field-reports.ts`, `worker/field-reports.ts`; see
-docs/ANALYTICS.md). Every build checks the game's gzipped download against
+docs/ANALYTICS.md). Who is in a battle now, for the owner's private page, goes
+through `src/playing-now.ts` and `worker/playing-now.ts` (docs/PLAYING_NOW.md).
+Every build checks the game's gzipped download against
 budgets (`tools/bundle-budget-plugin.ts`; see docs/CI_PIPELINE.md).

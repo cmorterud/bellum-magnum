@@ -42,6 +42,9 @@ export type FootContact = {
   fromX?: number;
   fromZ?: number;
   fromYaw?: number;
+  // The boot's own pitch through a recorded standing step (degrees), and whether it turns him.
+  tilt?: number;
+  turns?: boolean;
 };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const smooth = (v: number) => {
@@ -174,14 +177,64 @@ export type FootInput = {
   mud?: number;
   // Where this boot belongs when he stands still (src/stance.ts); square under the hip if not given.
   home?: FootHome;
+  // A stride taken from a recording (src/recorded-gait.ts), in place of footCycle's.
+  stride?: RecordedStride;
+  // Standing steps taken from a recording, in place of the drawn one.
+  steps?: StandingSteps;
 };
+/** How a standing boot goes from place to place, `t` (0 to 1) of the way: how far it has come and turned, its height (metres) and pitch (degrees). `turning`: a step that turns him. */
+export type StandingSteps = {
+  seconds(turning: boolean): number;
+  at(turning: boolean, t: number): { progress: number; turn: number; raise: number; pitch: number };
+};
+/** How a recorded stride goes, laid over footCycle's by `weight`: how long it is (metres), the part of it a boot is down, how far ahead of the hip it lands and how wide it tracks, and how far a swinging boot has come. */
+export type RecordedStride = { weight: number; length: number; duty: number; land: number; width: number; progress: number };
+type StrideCycle = ReturnType<typeof footCycle> & { land: number; width: number; travel: number };
+/** footCycle with a recorded stride laid over it: also how far ahead of the hip a boot lands, how wide it tracks and how far a swinging one has come. */
+export function strideCycle(
+  phase: number,
+  motion: number,
+  sprint: number,
+  crouch: number,
+  cadence: number,
+  wade: number,
+  mud: number,
+  over?: RecordedStride,
+) {
+  const cycle: StrideCycle = Object.assign(footCycle(phase, motion, sprint, crouch, cadence, wade, mud), { land: 0, width: 1, travel: 0 });
+  cycle.land = cycle.stride * 0.5;
+  cycle.travel = smooth(cycle.swing);
+  if (!over || over.weight <= 0) return cycle;
+  const w = over.weight,
+    mix = (a: number, b: number) => a + (b - a) * w;
+  cycle.land = mix(cycle.land, over.land * over.length);
+  cycle.duty = mix(cycle.duty, over.duty);
+  cycle.length = mix(cycle.length, over.length);
+  cycle.stride = cycle.length * cycle.duty;
+  cycle.stance = motion < 0.06 || cycle.cycle < cycle.duty;
+  cycle.swing = clamp((cycle.cycle - cycle.duty) / (1 - cycle.duty), 0, 1);
+  cycle.along = cycle.land - cycle.cycle * cycle.length;
+  cycle.lift *= 1 - w;
+  cycle.width = mix(1, over.width);
+  cycle.travel = mix(smooth(cycle.swing), over.progress);
+  return cycle;
+}
 /** A standing boot's place in the frame the hips face: metres to the right and ahead, toe turned out (degrees to the right), heel up (degrees) and the ankle's rise that goes with it. */
 export type FootHome = { side: number; ahead: number; toe: number; heel: number; raise: number };
 // map null: flat ground at rootY, for soldiers past terrain-IK range.
 export function updateFootContact(previous: FootContact | undefined, input: FootInput, map: MapDefinition | null) {
   const dt = Math.max(0, input.dt ?? 1 / 60),
     facing = input.facing ?? input.yaw;
-  const gait = footCycle(input.phase, input.motion, input.sprint, input.crouch, input.cadence, input.wade, input.mud);
+  const gait = strideCycle(
+    input.phase,
+    input.motion,
+    input.sprint,
+    input.crouch,
+    input.cadence ?? 1,
+    input.wade ?? 0,
+    input.mud ?? 0,
+    input.stride,
+  );
   const c = Math.cos(input.yaw),
     s = Math.sin(input.yaw),
     length = Math.max(0.001, Math.hypot(input.forward, input.sideways));
@@ -189,8 +242,9 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
     dz = (-c * input.forward + s * input.sideways) / length;
   const fc = Math.cos(facing),
     fs = Math.sin(facing);
-  const baseX = input.x + fc * input.side * footRules.hip,
-    baseZ = input.z + fs * input.side * footRules.hip;
+  const track = input.side * footRules.hip * gait.width,
+    baseX = input.x + fc * track,
+    baseZ = input.z + fs * track;
   const home = input.home,
     toe = home ? (home.toe * Math.PI) / 180 : 0,
     out = home ? home.side : input.side * footRules.hip,
@@ -212,7 +266,9 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
     liftZ = old?.liftZ;
   let fromX = old?.fromX,
     fromZ = old?.fromZ,
-    fromYaw = old?.fromYaw;
+    fromYaw = old?.fromYaw,
+    turns = old?.turns,
+    tilt: number | undefined;
   const toward = (a: number, b: number, t: number) => a + wrap(b - a) * t;
   if (moving) {
     yaw = old ? toward(old.yaw, facing, blend) : facing;
@@ -234,11 +290,11 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
       // half a stride ahead of where the hip will be at touchdown. Both ends are
       // still in world space, so the boot neither jumps nor skids at either.
       if (!old || old.stance) {
-        liftX = old ? old.x : baseX - dx * gait.stride * 0.5;
-        liftZ = old ? old.z : baseZ - dz * gait.stride * 0.5;
+        liftX = old ? old.x : baseX - dx * (gait.stride - gait.land);
+        liftZ = old ? old.z : baseZ - dz * (gait.stride - gait.land);
       }
-      const ahead = gait.stride * 0.5 + (1 - gait.swing) * (1 - gait.duty) * gait.length;
-      const t = smooth(gait.swing),
+      const ahead = gait.land + (1 - gait.swing) * (1 - gait.duty) * gait.length;
+      const t = gait.travel,
         landX = baseX + dx * ahead,
         landZ = baseZ + dz * ahead;
       x = liftX! + (landX - liftX!) * t;
@@ -260,19 +316,22 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
       fromZ = old.z;
       fromYaw = old.yaw;
     } else step = old.step;
-    step = Math.min(1, step + dt / footRules.stepSeconds);
+    if (step === 0) turns = Math.abs(wrap(goal + toe - fromYaw!)) > footRules.settleYaw;
+    step = Math.min(1, step + dt / (input.steps?.seconds(!!turns) ?? footRules.stepSeconds));
     // One step turns the boot at most stepYaw; a bigger turn takes more steps.
     let want = wrap(goal + toe - fromYaw!);
     if (input.turnSign && Math.abs(want) > 2 && Math.sign(want) !== input.turnSign) want += input.turnSign * Math.PI * 2;
-    const t = smooth(step),
+    const taken = input.steps?.at(!!turns, step),
+      t = taken?.progress ?? smooth(step),
       turn = clamp(want, -footRules.stepYaw, footRules.stepYaw),
       toYaw = fromYaw! + turn;
     const toX = homeX(toYaw - toe),
       toZ = homeZ(toYaw - toe);
     x = fromX! + (toX - fromX!) * t;
     z = fromZ! + (toZ - fromZ!) * t;
-    yaw = fromYaw! + turn * t;
-    lift = Math.sin(step * Math.PI) * footRules.stepLift * (1 - 0.3 * input.crouch);
+    yaw = fromYaw! + turn * (taken?.turn ?? t);
+    tilt = taken?.pitch;
+    lift = taken?.raise ?? Math.sin(step * Math.PI) * footRules.stepLift * (1 - 0.3 * input.crouch);
     stance = step >= 1;
     if (stance) step = undefined;
   } else if (old) {
@@ -301,6 +360,23 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
   let y = support.height + lift + clearance;
   if (old && old.stance && stance && y < old.y) y = Math.max(y, old.y + (y - old.y) * blend);
   const contact: FootContact = previous ?? { x, y: support.height, z, stance, yaw, revision: input.revision };
-  Object.assign(contact, { x, y, z, stance, yaw, revision: input.revision, pitch, roll, liftX, liftZ, step, fromX, fromZ, fromYaw });
+  Object.assign(contact, {
+    x,
+    y,
+    z,
+    stance,
+    yaw,
+    revision: input.revision,
+    pitch,
+    roll,
+    liftX,
+    liftZ,
+    step,
+    fromX,
+    fromZ,
+    fromYaw,
+    tilt,
+    turns,
+  });
   return { contact, pitch, roll };
 }
