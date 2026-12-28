@@ -60,7 +60,7 @@ it("a public battle refused by the room cap doesn't start, tells its player, and
   const object = new FortVauxRoom(ctx as never, { SQUAD_LOBBY: { getByName: () => lobby } } as never) as unknown as {
     webSocketMessage(socket: unknown, data: string): Promise<void>;
     room?: unknown;
-    timer?: ReturnType<typeof setInterval>;
+    timer?: { stop(): void };
     name?: string;
     stop(message?: string): void;
   };
@@ -109,6 +109,6 @@ it("a public battle refused by the room cap doesn't start, tells its player, and
     object.stop("Test over.");
     expect(calls).toContain(`end ${name}`);
   } finally {
-    clearInterval(object.timer);
+    object.timer?.stop();
   }
 }, 60_000);

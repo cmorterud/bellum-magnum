@@ -12,10 +12,14 @@ export { botCommand } from "../src/bot-brain";
 export { idle } from "../src/command";
 export { standToSeconds } from "../src/stand-to";
 export { CoopClient, applyCoopDestruction, applyCoopSnapshot } from "../src/coop/client";
-export { loadCoopMap } from "../src/coop/maps";
+export { loadCoopBattle, loadCoopMap } from "../src/coop/maps";
+export { engage, fresh, moveTo, standInRules } from "../src/stand-in-players";
+export { objectiveOpen } from "../src/offensive";
 export {
   allCopies,
+  battleSetup,
   coopMapIds,
+  coopMapRevision,
   coopProtocol,
   coopSeats,
   coopSetup,
@@ -23,6 +27,7 @@ export {
   coopTickRate,
   encodeState,
   readClientMessage,
+  seatSides,
   wireEvents,
   withSoldiers,
 } from "../src/coop/protocol";

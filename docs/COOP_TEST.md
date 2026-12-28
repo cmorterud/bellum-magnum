@@ -117,3 +117,9 @@ The run summary has one row per map: the room's tick mean, p95, p99 and max; ste
 `npm run bench:room -- [--map spring-offensive] [--players 32] [--seconds 60] [--30hz]` measures a full public battle's room by itself: its share of a core, each kind of step against its budget, the slowest steps with what filled them, and what each player downloads.
 
 Use "Run workflow" for chosen maps, a short round (`seconds`), or a V8 CPU profile per map, which opens in Chrome DevTools under Performance. Locally, run `npm run sim:coop -- --maps spring-offensive [--seconds 120] [--rtt 40,90] [--cpu-prof]`. Results go to `playtest-artifacts/coop-sim/`. What it doesn't measure: drawing and GPU (use `npm run profile`), and the real network and Cloudflare (the weekly "Co-op profile (live)").
+
+## A full public battle
+
+`npm run test:full-battle` starts the Worker on this machine and has 32 automatic players fight three public battles in a row on it, over real connections with a delay added. They arrive over 45 seconds and vote the room from map to map. Meanwhile some leave, close or reload the page, lose the connection for 1, 12 or 40 seconds, or stall, and once a battle everybody is cut off for two seconds. It fails when the room's clock runs slow, memory passes Cloudflare's 128 MB, a player gets stuck, two players disagree about the battle, or the server reports an error. Never aim it at the live server.
+
+A quick look takes about three minutes: `npm run test:full-battle -- --maps spring-offensive --seconds 80 --calm`. `--calm` keeps everybody connected, `--seconds` shortens each battle, and full-length battles take about 45 minutes. Results go to `playtest-artifacts/full-battle/`. It needs four processor cores, and editing `src/` or `worker/` restarts the server and ends the battle, so run it from another worktree while you work.
