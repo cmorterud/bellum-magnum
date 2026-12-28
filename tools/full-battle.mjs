@@ -186,7 +186,9 @@ const inBattle = () => list().filter((r) => r.state !== "away");
 const away = () => list().filter((r) => r.state === "away" && !coming.has(r.id));
 // Players told to come who haven't shown up as loading yet.
 const coming = new Set();
+const entered = new Map();
 const enter = (id, map) => {
+  entered.set(id, Date.now());
   coming.add(id);
   setTimeout(() => coming.delete(id), 3000);
   tell(id, { do: "enter", map });
@@ -218,6 +220,7 @@ try {
       nextHeap = start,
       hiccup = calm ? Infinity : start + (seconds ? seconds * 600 : 150_000),
       still = new Map(),
+      slow = new Map(),
       before = new Map();
     for (;;) {
       await look();
@@ -254,12 +257,21 @@ try {
           problem(`player ${r.id} has stood still since tick ${r.tick} (${r.map})`);
           s.at = Infinity;
         }
+        // Once behind the battle (30 ticks a second), a player has half a minute to catch up.
+        const behind = r.cutOff ? 0 : (tick - r.tick) / 30;
+        battle.behind = Math.max(battle.behind ?? 0, behind);
+        if (behind < 5) slow.set(r.id, now);
+        else if (now - (slow.get(r.id) ?? now) > 30_000) {
+          problem(`player ${r.id} is ${behind.toFixed(0)} s behind the battle (${r.map})`);
+          slow.set(r.id, Infinity);
+        } else if (!slow.has(r.id)) slow.set(r.id, now);
       }
       // Everyone the battle has kept a place for is back in it within a minute and a half.
       if (now - start > 90_000 && !battle.checked) {
         battle.checked = true;
+        // One who only came lately may still be building the battlefield, or be sent on to another first.
         for (const r of here)
-          if (r.round !== round && !coming.has(r.id) && now - start < 95_000)
+          if (r.round !== round && now - (entered.get(r.id) ?? 0) > 60_000 && now - start < 95_000)
             problem(`player ${r.id} is not in battle ${round}: ${r.state}, round ${r.round}`);
       }
       if (now > nextHeap) {
@@ -268,7 +280,7 @@ try {
         const mb = await heap();
         if (mb) battle.heapMB.push(mb);
         say(
-          `tick ${tick}, ${playing.length} playing of ${here.length}, ${battle.windows.at(-1) ?? "no"} ticks a second, server memory ${mb} MB, players' frames ${late.toFixed(0)} ms late`,
+          `tick ${tick}, ${playing.length} playing of ${here.length}, ${battle.windows.at(-1) ?? "no"} ticks a second, server memory ${mb} MB, players' frames ${late.toFixed(0)} ms late, the furthest behind so far ${(battle.behind ?? 0).toFixed(1)} s`,
         );
         late = 0;
       }
@@ -304,7 +316,8 @@ try {
       tell(id, order);
     }
     battle.seconds = Math.round((Date.now() - start) / 1000);
-    await look();
+    // The last pages see it a few seconds after the first.
+    for (let tries = 0; tries < 6; tries++) await look();
     const s = await stats();
     await clock(battle, s);
     battle.server = s && { totals: s.totals, lastFiveMinutes: s.lastFiveMinutes };
@@ -316,8 +329,8 @@ try {
     if (round < maps.length && !calm) {
       // Between battles: one leaves, one closes his page, and two more come in.
       const [a, b] = ended;
-      tell(a.id, { do: "leave" });
-      tell(b.id, { do: "quit" });
+      if (a) tell(a.id, { do: "leave" });
+      if (b) tell(b.id, { do: "quit" });
       for (const r of away().slice(0, 2)) enter(r.id, map);
     }
   }

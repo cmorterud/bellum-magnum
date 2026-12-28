@@ -135,6 +135,27 @@ it("doesn't call a mission's player idle while he can only watch", () => {
   expect(room.idleMs(0, 260_000)).toBe(100_000);
 });
 
+it("doesn't call a player idle who can't come back, as his side has no men left", () => {
+  const room = testRoom(),
+    { game } = room,
+    p = game.players[0];
+  room.markActive(0, 0);
+  let sequence = 0;
+  const watch = (now: number) => room.input(0, { type: "input", sequence: ++sequence, command: idle() }, now);
+  Object.assign(game.reinforcements, { enabled: true, finalAt: 0, unlimited: undefined });
+  game.reinforcements.remaining[p.team] = 1;
+  p.hp = 0;
+  watch(30_000);
+  expect(room.idleMs(0, 30_000)).toBe(30_000);
+  game.reinforcements.remaining[p.team] = 0;
+  watch(80_000);
+  expect(room.idleMs(0, 80_000)).toBe(0);
+  // Still standing, he plays on like anyone else.
+  p.hp = 100;
+  watch(170_000);
+  expect(room.idleMs(0, 170_000)).toBe(90_000);
+});
+
 it("replicates destructible cover and its collision from the round's history", () => {
   const room = testRoom();
   const client = new Game(new WorldCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds: squadSeats });
