@@ -391,6 +391,8 @@ export class CoopClient {
       if (socket !== this.socket || this.closed) return;
       socket.send(join);
     });
+    // Whether this connection has been told how the round stands.
+    let heard = false;
     socket.addEventListener("message", ({ data }) => {
       if (socket !== this.socket || this.closed) return;
       let packet: RoomMessage;
@@ -436,6 +438,7 @@ export class CoopClient {
       } else if (packet.type === "online") {
         this.callbacks.online?.(packet);
       } else if (packet.type === "state" && this.seat !== undefined) {
+        heard = true;
         this.receiveState(socket, packet, typeof data === "string" ? data.length : 0, parseMs);
       } else if (packet.type === "squad" && this.seat !== undefined && this.round === 0) {
         // Back in a held seat after a reload: the squad is still mustering.
@@ -449,10 +452,14 @@ export class CoopClient {
       } else if (
         packet.type === "rematch" &&
         this.seat !== undefined &&
-        ((packet.round === this.round && this.ended) || (this.round === 0 && resume))
+        ((packet.round === this.round && (this.ended || !heard)) || this.round === 0)
       ) {
         // A page that rebuilt for the squad's next battlefield rejoins the
-        // lobby without the last round's state (it was fought elsewhere).
+        // lobby without the last round's state (it was fought elsewhere). So
+        // does one that was cut off as the round ended and came back once the
+        // squad had moved on: ignoring this, it sat on the old battlefield
+        // until the next battle began without it. A newcomer who arrives then
+        // must hear it too, to say that he is ready.
         this.round = packet.round;
         this.ended = true;
         if (!this.ready) {

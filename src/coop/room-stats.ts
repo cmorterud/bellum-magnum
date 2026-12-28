@@ -81,8 +81,8 @@ export class RoomStatsWindow {
       lateTimers: this.lateTimers,
       snapshotBytes: { mean: this.publishes ? Math.round(this.bytes / this.publishes) : 0, max: this.bytesMax },
       historyBytes: this.historyBytes,
-      inputs: counts.map((c, i) => c.arrived - (before[i]?.arrived ?? 0)),
-      folded: counts.map((c, i) => c.folded - (before[i]?.folded ?? 0)),
+      inputs: counts.map((c, i) => since(c.arrived, before[i]?.arrived)),
+      folded: counts.map((c, i) => since(c.folded, before[i]?.folded)),
       backlogMax: counts.map((c) => c.backlogMax),
       bufferedMax: [...this.bufferedMax],
       soldiers,
@@ -97,6 +97,9 @@ export class RoomStatsWindow {
     return stats;
   }
 }
+
+// A seat's totals start again when somebody else takes it.
+const since = (now: number, before = 0) => (now < before ? now : now - before);
 
 /** A stretch of windows in a few numbers, for the stats endpoint and the Worker's log line. */
 export function summarizeWindows(windows: readonly RoomStats[]) {

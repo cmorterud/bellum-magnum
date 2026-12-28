@@ -5,7 +5,8 @@
 // also breaks a tie, can still pick anything himself. The room counts
 // (worker/coop.ts); pages only see the numbers.
 import { mapTraits } from "../map-traits";
-import { battleRotation, battleSetup, coopMapIds, coopSetup, type BallotView, type CoopSetup } from "./protocol";
+import { seatsEverybody } from "./battle-seats";
+import { battleRotation, battleSetup, coopMapIds, coopSetup, type BallotView, type CoopSetup, type Seat } from "./protocol";
 
 export const ballotRules = {
   /** Battlefields a public battle offers, and new ones a squad is offered. */
@@ -13,14 +14,27 @@ export const ballotRules = {
   /** A public battle's vote: no longer than this, and no shorter, so that the scores can be read. */
   publicMs: 15_000,
   leastMs: 8_000,
+  /**
+   * A battle that has been on this many battlefields (well over an hour) goes
+   * round them again. Each one leaves 5 to 15 MB behind, and all eight with a
+   * long fight on top would pass the 128 MB a Worker may use.
+   */
+  mostMaps: 5,
 };
 
 const after = <T>(list: readonly T[], at: number, count: number) =>
   Array.from({ length: Math.min(count, list.length) }, (_, i) => list[(at + 1 + i) % list.length]);
 
-/** The next battlefields on the rotation, the first of them where the battle goes without a vote. */
-export function battleChoices(last: Pick<CoopSetup, "map" | "side">): CoopSetup[] {
-  return after(battleRotation, battleRotation.indexOf(last.map), ballotRules.choices).map((map) => battleSetup(map, last.side));
+/** The next battlefields on the rotation with room for the players here, the first of them where the battle goes without a vote. */
+export function battleChoices(
+  last: Pick<CoopSetup, "map" | "side">,
+  seated: readonly Seat[] = [],
+  fought: ReadonlySet<string> = new Set(),
+): CoopSetup[] {
+  return after(battleRotation, battleRotation.indexOf(last.map), battleRotation.length - 1)
+    .filter((map) => seatsEverybody(map, seated) && (fought.size < ballotRules.mostMaps || fought.has(map)))
+    .slice(0, ballotRules.choices)
+    .map((map) => battleSetup(map, last.side));
 }
 
 const missionMaps = coopMapIds.filter((id) => mapTraits({ id }).mission);
@@ -66,11 +80,15 @@ export class Ballot {
   open(here: readonly number[]) {
     return this.timed || here.length > 1;
   }
-  /** The choice made, or undefined while the vote goes on. here: the seats whose players are here, the leader's first. */
-  decided(here: readonly number[], now: number): CoopSetup | undefined {
+  /**
+   * The choice made, or undefined while the vote goes on. here: the seats
+   * whose players are here, the leader's first. fits: whether a public battle
+   * can still go there, since players come in while it votes.
+   */
+  decided(here: readonly number[], now: number, fits: (choice: CoopSetup) => boolean = () => true): CoopSetup | undefined {
     const closes = this.closesAt(here);
     if (!this.open(here) || (closes === undefined ? !this.everyone(here) : now < closes)) return undefined;
-    const counts = this.counts(here),
+    const counts = this.counts(here).map((votes, i) => (fits(this.choices[i]) ? votes : -1)),
       most = Math.max(...counts),
       lead = this.votes.get(here[0]);
     // A tie: a squad's leader breaks it; in public it goes to the next on the rotation.

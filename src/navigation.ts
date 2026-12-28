@@ -97,6 +97,13 @@ export function navWorld(map: MapDefinition): NavWorld {
   return world;
 }
 
+/**
+ * Lets go of the routes prepared for an authored map, some 10 MB on a big one,
+ * which otherwise stay as long as the map does: for good. A battle under way on
+ * it keeps its own; the next one to start there prepares them again.
+ */
+export const forgetRoutes = (map: MapDefinition) => void worlds.delete(map);
+
 // The authored candidates (lattice, posts, ramps, trench bends, routes) and
 // their memo keys never change during a match; only craters and breaches add
 // more. Building their key strings again on every restart (each shell) was

@@ -11,6 +11,16 @@ describe("a public battle's vote", () => {
     expect(choices.map((c) => c.map)).toEqual(battleRotation.slice(0, 3));
     expect(choices[0]).toEqual(nextBattle(last));
   });
+  it("goes round the battlefields it has been on once those are enough to fill the server's memory", () => {
+    const five = new Set(battleRotation.slice(0, ballotRules.mostMaps));
+    for (const map of five) {
+      const offered = battleChoices(battleSetup(map as (typeof battleRotation)[number]), [], five).map((c) => c.map);
+      expect(offered).toHaveLength(ballotRules.choices);
+      for (const next of offered) expect(five.has(next) && next !== map).toBe(true);
+    }
+    const four = new Set([...five].slice(0, 4));
+    expect(battleChoices(battleSetup(battleRotation[3]), [], four)[0].map).toBe(battleRotation[4]);
+  });
   it("closes after a quarter of a minute, on the next in turn if nobody votes", () => {
     const ballot = new Ballot(choices, 1000, true);
     expect(ballot.decided([0, 1], 1000 + ballotRules.publicMs - 1)).toBeUndefined();

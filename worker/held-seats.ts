@@ -40,3 +40,24 @@ export function seatBesideHeld(
 ) {
   return free((seat) => taken(seat) || held.some((h) => h.seat === seat)) ?? free(taken);
 }
+
+/**
+ * A smaller battlefield has fewer seats: whoever sat past the last of them gets
+ * another on his side (src/coop/battle-seats.ts), and his page hears which as
+ * it comes back.
+ */
+export function reseat<S extends { claim: { seat: Seat }; socket?: Pick<WebSocket, "serializeAttachment"> }>(
+  sessions: (S | undefined)[],
+  kits: (Loadout | null)[],
+  moves: Iterable<readonly [Seat, Seat]>,
+) {
+  for (const [from, to] of moves) {
+    const session = sessions[from]!;
+    sessions[from] = undefined;
+    sessions[to] = session;
+    session.claim.seat = to;
+    kits[to] = kits[from];
+    kits[from] = null;
+    session.socket?.serializeAttachment(session.claim);
+  }
+}
