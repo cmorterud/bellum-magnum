@@ -12,6 +12,7 @@ import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
 import { installBatchBasics } from "./render/batch-basics";
 import { PieceWork } from "./render/piece-work";
+import { giveBackOnLeaving } from "./engine/render/leave-memory";
 import type { KeptPieces } from "./engine/render/kept-pieces";
 import { noteBreaches, relightRooms } from "./render/relight";
 import type { GroundWorker } from "./ground-worker/client";
@@ -729,6 +730,7 @@ export class Renderer {
       (_, i) => this.app.batcher!.addGroup(`taken weapons ${i + 1}`, true, 200).id,
     );
     installBatchBasics(this.app);
+    giveBackOnLeaving(this.app.graphicsDevice);
     // Static batches share large buffers, and those of one material are drawn
     // together (src/engine/render/buffer-pages.ts, draw-runs.ts); ?drawruns=0
     // for buffers and a draw each.
