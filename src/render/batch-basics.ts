@@ -3,13 +3,14 @@ import { installLazyBatchBounds } from "../engine/render/batch-bounds";
 import { installBatchIds } from "../engine/render/batch-ids";
 import { installBatchMemory } from "../engine/render/batch-memory";
 import { shareLayerListeners } from "../engine/render/layer-listeners";
-import { installOneProgram } from "../engine/render/one-program";
+import { installOneProgram, writeAlikeOnEveryCard } from "../engine/render/one-program";
 import { installShaderVersions } from "../engine/render/shader-versions";
 
 /** What every map's batches get, before anything that can be switched off. */
 export function installBatchBasics(app: pc.AppBase) {
   shareLayerListeners(app);
   installOneProgram();
+  writeAlikeOnEveryCard(app.graphicsDevice);
   installShaderVersions((app as unknown as { renderer: object }).renderer, app.scene);
   installBatchMemory(app.batcher!);
   installBatchIds(app.batcher!);

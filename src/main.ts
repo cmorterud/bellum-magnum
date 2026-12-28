@@ -58,6 +58,7 @@ import {
 import { loadMapModels } from "./render/map-models";
 import { map, training, ctfMode, teamSize, chosenMap, gameMode, trainingPack } from "./app/page-map";
 import { activeQuality } from "./app/graphics-choice";
+import { makeProgramsAhead } from "./programs-ahead";
 import {
   reviewFrames,
   started,
@@ -246,6 +247,7 @@ try {
   await Promise.all([physics, loadMapModels(map)]);
   performance.mark("load:files");
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });
+  if (behindCover && !drawingOff && !renderReview) makeProgramsAhead(map.id);
   const builtQuality = activeQuality();
   if (behindCover && deployed && !coopMode && !coopSmoke && !drawingOff && !renderReview) building.afterwards = new Afterwards();
   if (rainOn && supportsRain(map) && !coopMode && !training) building.expectRain(true);
