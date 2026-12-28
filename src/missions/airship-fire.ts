@@ -128,7 +128,7 @@ export function airshipField(map: MapDefinition): MapDefinition {
   return { ...map, boxes };
 }
 
-function change(g: Game, at: V3, objects: DestructionChange["objects"], shapes?: CoverShape[]) {
+export function change(g: Game, at: V3, objects: DestructionChange["objects"], shapes?: CoverShape[]) {
   const state = g.map.destruction!;
   state.revision++;
   g.applyDestruction(-1, {

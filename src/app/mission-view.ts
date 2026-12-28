@@ -180,11 +180,13 @@ export function missionPrompt(g: Game, p: Soldier, key: string, jumpKey = "SPACE
 /** Still hidden, with guards about: a flare is one of theirs, and not a call of the player's. */
 const underWatch = (g: Game) => !!g.mission?.wary && !g.mission.result && g.mission.tally.alarm === undefined;
 
-/** What goes wrong in the fight for the airship's wheel. */
+/** What goes wrong aboard the airship. */
 const wheelTrouble: Record<string, string> = {
   engine: "AN ENGINE HAS STOPPED · START IT",
   ropes: "THE RUDDER IS JAMMED · FREE THE ROPES",
   rake: "THEY'RE SHOOTING AT THE CONTROL CAR · STAY LOW",
+  dive: "ONE OF OURS IS COMING DOWN · HOLD ON",
+  torn: "SHE'S TORN OPEN · DROP TO THE CATWALK OR CROSS THE GIRDER",
   rush: "LAST RUSH · HOLD THE WHEEL",
 };
 /** A line across the screen when something changes, and whether it is good news. */

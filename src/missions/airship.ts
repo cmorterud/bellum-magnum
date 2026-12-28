@@ -8,6 +8,7 @@ import { hullRadius, zeppelinHull, zeppelinLevels } from "../zeppelin-map";
 import type { Game } from "../simulation";
 import { bringOn, enemies, firedSince, hunters, onDifficulty, players, sendAway } from "./crew";
 import { airshipField, blast, breaksAt, burnOn, comeDown, fireRules, fireView, flames, lightHer, runForIt, wayOut } from "./airship-fire";
+import { crash, pastTheHole, tearable } from "./airship-crash";
 import { firstOrders, jobBySelf, jobDone, jobs, jobView, loosenCars, wayToJob, wheelTurning, workJobs } from "./airship-jobs";
 import { hearten, open, recover } from "./flow";
 import { deal, doors, luck } from "./airship-deal";
@@ -118,6 +119,7 @@ export const airship: MissionScript = {
       return;
     }
     hunt(g, m);
+    crash(g, m);
     // The two of them meet, bow to bow, and the fire comes aboard there.
     if (workJobs(g, m)) {
       blast(g, 73, zeppelinHull.axis, 0, 12);
@@ -143,7 +145,7 @@ export const airship: MissionScript = {
     return m.stage === "burning" && m.roles[p.id]?.kind === "flee" ? runForIt(g, m, p) : undefined;
   },
   bySelf: (g, m, p) => (m.stage === "burning" ? runForIt(g, m, p) : jobBySelf(g, m, p)),
-  mark: (m, goal, p) => (goal.id === "jump" ? wayOut(m, p) : wayToJob(goal, p)),
-  field: (map) => airshipField({ ...map, boxes: loosenCars(map.boxes) }),
+  mark: (m, goal, p) => (goal.id === "jump" ? wayOut(m, p) : ((goal.id === "wheel" ? pastTheHole(m, p) : undefined) ?? wayToJob(goal, p))),
+  field: (map) => tearable(airshipField({ ...map, boxes: loosenCars(map.boxes) })),
   view: { ...fireView, prompt: (g, p, key) => (views[g.mission!.stage] ?? fireView).prompt!(g, p, key) },
 };
