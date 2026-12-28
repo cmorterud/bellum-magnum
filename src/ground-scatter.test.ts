@@ -9,7 +9,7 @@ import { idle } from "./command";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { villageMap } from "./village-map";
-import { ScatterField, ScatterRing, scatterKindsFor, scatterMesh, scatterRules } from "./ground-scatter";
+import { chunkDistance, ScatterField, ScatterRing, scatterKindsFor, scatterMesh, scatterRules } from "./ground-scatter";
 
 describe("ground scatter kinds", () => {
   it("gives every map with ground between four and nine kinds, and the airship none", () => {
@@ -166,20 +166,67 @@ describe("ground scatter ring", () => {
     });
     expect(edge).toBeGreaterThan(0);
   });
-  it("skips work until the eye moves a step, and fills nearest chunks first within the budget", () => {
+  it("skips work until the eye moves a step, and fills nearest chunks first, a little a frame", () => {
     const map = runtimeMap(villageMap),
       ring = new ScatterRing(new ScatterField(map));
     let clock = 0;
-    // Every chunk "costs" 1 ms; a 2.5 ms budget builds three.
     const now = () => (clock += 0.5);
-    expect(ring.update(0, 1.7, 0, 2.5, now)).toBe(true);
-    const first = ring.field.cached();
-    expect(first).toBeGreaterThanOrEqual(1);
-    expect(first).toBeLessThan(10);
+    ring.update(0, 1.7, 0, 2.5, now);
+    // Not one whole chunk in the first few steps, however small the budget.
+    expect(ring.field.cached()).toBe(0);
+    while (!ring.field.cached()) ring.update(0, 1.7, 0, 2.5, now);
     expect(ring.field.has("0,0") || ring.field.has("-1,-1") || ring.field.has("-1,0") || ring.field.has("0,-1")).toBe(true);
     ring.update(0, 1.7, 0, Infinity);
     expect(ring.update(0.2, 1.7, 0.2, Infinity)).toBe(false);
     expect(ring.update(2, 1.7, 0, Infinity)).toBe(true);
+  });
+  it("has laid out what a walker comes up to before it is in reach", () => {
+    const ring = new ScatterRing(new ScatterField(runtimeMap(villageMap)));
+    ring.update(0, 1.7, 0, Infinity);
+    const { radius, chunk: size, ahead, step } = scatterRules,
+      x = ahead - step;
+    for (let ix = Math.floor((x - radius) / size); ix <= Math.floor((x + radius) / size); ix++)
+      for (let iz = Math.floor(-radius / size); iz <= Math.floor(radius / size); iz++)
+        if (chunkDistance(ix, iz, x, 0) <= radius) expect(ring.field.has(`${ix},${iz}`), `${ix},${iz}`).toBe(true);
+  });
+  it("keeps a shelled chunk in the ring until it is laid out again", () => {
+    const ring = new ScatterRing(new ScatterField(runtimeMap(springOffensiveMap)));
+    ring.update(-40, 1.7, 12, Infinity);
+    const all = ring.total(),
+      clock = () => 0;
+    ring.invalidate(["-5,1"]);
+    expect(ring.field.has("-5,1")).toBe(false);
+    ring.update(-41, 1.7, 12, 0, clock);
+    ring.update(-40, 1.7, 12, 0, clock);
+    expect(ring.field.has("-5,1")).toBe(false);
+    expect(ring.total()).toBe(all);
+    ring.update(-40, 1.7, 12, Infinity);
+    expect(ring.field.has("-5,1")).toBe(true);
+    expect(ring.total()).toBe(all);
+  });
+  it("fades every piece by its own distance, also where whole chunks are copied", () => {
+    const ring = new ScatterRing(new ScatterField(runtimeMap(springOffensiveMap))),
+      eye = { x: -38, y: 1.7, z: 9 };
+    ring.update(eye.x, eye.y, eye.z, Infinity);
+    ring.field.kinds.forEach((kind, k) => {
+      const reach = Math.min(scatterRules.radius, kind.reach ?? scatterRules.radius),
+        size = new Map<string, number>();
+      for (let ix = -11; ix < 2; ix++)
+        for (let iz = -5; iz < 7; iz++) {
+          const chunk = ring.field.get(`${ix},${iz}`);
+          for (let i = 0; chunk && i < chunk.counts[k]; i++)
+            size.set(
+              chunk.matrices[k].subarray(i * 16 + 12, i * 16 + 15).join(),
+              Math.hypot(...chunk.matrices[k].subarray(i * 16, i * 16 + 3)),
+            );
+        }
+      for (let i = 0; i < ring.counts[k]; i++) {
+        const m = ring.data[k].subarray(i * 16, i * 16 + 16),
+          d = Math.hypot(m[12] - eye.x, m[13] - eye.y, m[14] - eye.z);
+        const full = size.get(m.subarray(12, 15).join())!;
+        expect(Math.hypot(m[0], m[1], m[2])).toBeCloseTo(full * Math.min(1, (reach - d) / scatterRules.fade), 3);
+      }
+    });
   });
   it("places half as many pieces at low density", () => {
     const map = runtimeMap(villageMap);

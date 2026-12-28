@@ -46,6 +46,11 @@ export const scatterRules = {
   grassCapacity: 8192,
   // The ring is rebuilt after the eye moves this far, or when a chunk changes.
   step: 0.75,
+  // Chunks this far past the ring are laid out before anyone walks up to them.
+  ahead: 5,
+  // New chunks come in together, or after this many frames, so the ring isn't
+  // rebuilt and sent to the graphics chip for each.
+  gather: 5,
   // Low quality keeps the ring but places half as many pieces.
   lowDensity: 0.5,
   mediumDensity: 0.8,
@@ -154,6 +159,9 @@ export interface ScatterChunk {
   matrices: Float32Array[];
   centres: Float32Array[];
   counts: number[];
+  // Per kind: how low and how high its pieces stand.
+  lows: number[];
+  highs: number[];
 }
 
 // Places scatter for whole chunks and keeps them until told the ground moved.
@@ -162,6 +170,8 @@ export class ScatterField {
   private boxes: BoxIndex;
   private trees?: BoxIndex;
   private chunks = new Map<string, ScatterChunk>();
+  // Laid out on ground that has changed since; shown until laid out again.
+  private stale = new Set<string>();
   private fieldless: boolean;
   constructor(
     readonly map: MapDefinition,
@@ -183,15 +193,19 @@ export class ScatterField {
     this.fieldless = !map.terrain;
   }
   has(key: string) {
-    return this.chunks.has(key);
+    return this.chunks.has(key) && !this.stale.has(key);
   }
   get(key: string) {
     return this.chunks.get(key);
   }
-  // Drops chunks (terrain patch keys) whose ground changed; they refill later.
+  // Marks chunks (terrain patch keys) whose ground changed; they refill later.
   invalidate(keys: Iterable<string>) {
     let n = 0;
-    for (const key of keys) if (this.chunks.delete(key)) n++;
+    for (const key of keys)
+      if (this.has(key)) {
+        this.stale.add(key);
+        n++;
+      }
     return n;
   }
   // Drops cached chunks further than `keep` metres from (x, z).
@@ -199,7 +213,9 @@ export class ScatterField {
     const size = scatterRules.chunk;
     for (const key of this.chunks.keys()) {
       const [ix, iz] = key.split(",").map(Number);
-      if (chunkDistance(ix, iz, x, z, size) > keep) this.chunks.delete(key);
+      if (chunkDistance(ix, iz, x, z, size) <= keep) continue;
+      this.chunks.delete(key);
+      this.stale.delete(key);
     }
   }
   cached() {
@@ -235,6 +251,14 @@ export class ScatterField {
   // Fills one chunk. Deterministic: the same chunk on the same ground always
   // gets the same pieces.
   build(ix: number, iz: number): ScatterChunk {
+    const work = this.building(ix, iz);
+    for (;;) {
+      const { done, value } = work.next();
+      if (done) return value;
+    }
+  }
+  // The same a piece at a time: a whole chunk takes several milliseconds.
+  *building(ix: number, iz: number): Generator<void, ScatterChunk, void> {
     const map = this.map,
       size = scatterRules.chunk,
       x0 = ix * size,
@@ -245,7 +269,8 @@ export class ScatterField {
       lattice: ScatterSample[] = [];
     const near = this.boxes.near(ix, iz),
       trees = this.trees?.near(ix, iz) ?? [];
-    for (let j = 0; j < n; j++)
+    for (let j = 0; j < n; j++) {
+      yield;
       for (let i = 0; i < n; i++) {
         const x = x0 + i * step,
           z = z0 + j * step,
@@ -264,6 +289,7 @@ export class ScatterField {
         s.wood = 1 - open;
         lattice.push(s);
       }
+    }
     const at = (x: number, z: number): ScatterSample => {
       const gx = Math.min(n - 1.0001, Math.max(0, (x - x0) / step)),
         gz = Math.min(n - 1.0001, Math.max(0, (z - z0) / step));
@@ -290,7 +316,7 @@ export class ScatterField {
     };
     const halfW = map.width / 2,
       halfD = map.depth / 2;
-    const chunk: ScatterChunk = { matrices: [], centres: [], counts: [] };
+    const chunk: ScatterChunk = { matrices: [], centres: [], counts: [], lows: [], highs: [] };
     for (const [k, kind] of this.kinds.entries()) {
       const feet: number[] = [];
       if (kind.foot) wallFeet(near, x0, z0, size, kind.foot * this.density, feet);
@@ -299,6 +325,7 @@ export class ScatterField {
         centres = new Float32Array(candidates * 3);
       let count = 0;
       for (let c = 0; c < candidates; c++) {
+        if (c % 24 === 0) yield;
         let x = kind.foot ? feet[c * 3] : x0 + scatterHash(ix, iz, k, c * 7) * size,
           z = kind.foot ? feet[c * 3 + 1] : z0 + scatterHash(ix, iz, k, c * 7 + 1) * size;
         if (Math.abs(x) > halfW - 0.5 || Math.abs(z) > halfD - 0.5) continue;
@@ -366,8 +393,18 @@ export class ScatterField {
       chunk.matrices.push(matrices.subarray(0, count * 16));
       chunk.centres.push(centres.subarray(0, count * 3));
       chunk.counts.push(count);
+      let low = Infinity,
+        high = -Infinity;
+      for (let i = 0; i < count; i++) {
+        low = Math.min(low, centres[i * 3 + 1]);
+        high = Math.max(high, centres[i * 3 + 1]);
+      }
+      chunk.lows.push(low);
+      chunk.highs.push(high);
     }
-    this.chunks.set(`${ix},${iz}`, chunk);
+    const key = `${ix},${iz}`;
+    this.chunks.set(key, chunk);
+    this.stale.delete(key);
     return chunk;
   }
 }
@@ -403,13 +440,30 @@ export function chunkDistance(ix: number, iz: number, x: number, z: number, size
   return Math.hypot(dx, dz);
 }
 
+// No piece of this kind in the chunk is farther from the eye than this. Turf hangs up to a
+// step outside its chunk (`lipReach`).
+function farthest(ix: number, iz: number, chunk: ScatterChunk, k: number, x: number, y: number, z: number) {
+  const half = scatterRules.chunk / 2,
+    dx = Math.abs((ix + 0.5) * scatterRules.chunk - x) + half + lipReach,
+    dz = Math.abs((iz + 0.5) * scatterRules.chunk - z) + half + lipReach,
+    dy = Math.max(Math.abs(chunk.lows[k] - y), Math.abs(chunk.highs[k] - y));
+  return Math.hypot(dx, dy, dz);
+}
+
 // The ring the renderer draws: per kind, the instance matrices of every piece
 // within the radius of the eye, faded toward the edge.
 export class ScatterRing {
   readonly data: Float32Array[];
   readonly counts: number[];
+  // Where the eye was when the ring was last rebuilt, and when the chunks round it were last looked over.
   private last = { x: Infinity, y: Infinity, z: Infinity };
-  private dirty = true;
+  private looked = { x: Infinity, z: Infinity };
+  // Chunks still to lay out, the nearest last, and the one in hand.
+  private missing: { ix: number; iz: number; d: number }[] = [];
+  private work?: { ix: number; iz: number; steps: Generator<void, ScatterChunk, void> };
+  // A chunk in reach was laid out and is not in the ring yet, for so many frames.
+  private fresh = false;
+  private waited = 0;
   readonly capacity: number[];
   constructor(readonly field: ScatterField) {
     this.capacity = field.kinds.map((k) => (k.shape === "tuft" ? scatterRules.grassCapacity : scatterRules.capacity));
@@ -417,35 +471,60 @@ export class ScatterRing {
     this.counts = field.kinds.map(() => 0);
   }
   invalidate(keys: Iterable<string>) {
-    if (this.field.invalidate(keys)) this.dirty = true;
+    const changed = [...keys];
+    // The one in hand was begun on the old ground.
+    const inHand = !!this.work && changed.includes(`${this.work.ix},${this.work.iz}`);
+    if (inHand) this.work = undefined;
+    if (this.field.invalidate(changed) || inHand) this.looked.x = Infinity;
   }
-  // Fills missing chunks nearest first, at least one a call and more while
-  // the budget lasts, then rebuilds the instance data if anything changed.
-  // Returns true when `data`/`counts` changed.
+  // Lays out missing chunks nearest first while the budget lasts, at least a
+  // step of one a call, then rebuilds the instance data if the eye moved or
+  // chunks in reach came in. Returns true when `data`/`counts` changed.
   update(eyeX: number, eyeY: number, eyeZ: number, budgetMs = 1.5, now: () => number = () => performance.now()) {
     if (!this.field.kinds.length) return false;
-    const { radius, chunk: size, step } = scatterRules,
-      start = now();
-    const missing: { ix: number; iz: number; d: number }[] = [];
-    for (let ix = Math.floor((eyeX - radius) / size); ix <= Math.floor((eyeX + radius) / size); ix++)
-      for (let iz = Math.floor((eyeZ - radius) / size); iz <= Math.floor((eyeZ + radius) / size); iz++) {
-        const d = chunkDistance(ix, iz, eyeX, eyeZ, size);
-        if (d <= radius && !this.field.has(`${ix},${iz}`)) missing.push({ ix, iz, d });
-      }
-    missing.sort((a, b) => a.d - b.d);
-    let built = 0;
-    for (const m of missing) {
-      if (built && now() - start >= budgetMs) break;
-      this.field.build(m.ix, m.iz);
-      built++;
-    }
+    const { radius, step, gather } = scatterRules;
+    if (Math.hypot(eyeX - this.looked.x, eyeZ - this.looked.z) >= step) this.look(eyeX, eyeZ);
+    if (this.work || this.missing.length) this.layOut(eyeX, eyeZ, budgetMs, now);
     const moved = Math.hypot(eyeX - this.last.x, eyeY - this.last.y, eyeZ - this.last.z);
-    if (!built && !this.dirty && moved < step) return false;
-    this.field.evict(eyeX, eyeZ, radius + size * 2);
+    if (moved < step) {
+      if (!this.fresh) return false;
+      const more = this.missing.length > 0 && this.missing[this.missing.length - 1].d <= radius;
+      if (more && ++this.waited < gather) return false;
+    }
+    this.field.evict(eyeX, eyeZ, radius + scatterRules.chunk * 2);
     this.last = { x: eyeX, y: eyeY, z: eyeZ };
-    this.dirty = false;
+    this.fresh = false;
+    this.waited = 0;
     this.rebuild(eyeX, eyeY, eyeZ);
     return true;
+  }
+  // Which chunks in reach, and a little past it, are not laid out.
+  private look(eyeX: number, eyeZ: number) {
+    const { radius, chunk: size, ahead } = scatterRules,
+      reach = radius + ahead;
+    this.looked = { x: eyeX, z: eyeZ };
+    this.missing = [];
+    for (let ix = Math.floor((eyeX - reach) / size); ix <= Math.floor((eyeX + reach) / size); ix++)
+      for (let iz = Math.floor((eyeZ - reach) / size); iz <= Math.floor((eyeZ + reach) / size); iz++) {
+        const d = chunkDistance(ix, iz, eyeX, eyeZ, size);
+        if (d > reach || (this.work?.ix === ix && this.work.iz === iz) || this.field.has(`${ix},${iz}`)) continue;
+        this.missing.push({ ix, iz, d });
+      }
+    this.missing.sort((a, b) => b.d - a.d);
+  }
+  private layOut(eyeX: number, eyeZ: number, budgetMs: number, now: () => number) {
+    const start = now();
+    do {
+      if (!this.work) {
+        const next = this.missing.pop();
+        if (!next) return;
+        this.work = { ix: next.ix, iz: next.iz, steps: this.field.building(next.ix, next.iz) };
+      }
+      const { ix, iz, steps } = this.work;
+      if (!steps.next().done) continue;
+      this.work = undefined;
+      if (chunkDistance(ix, iz, eyeX, eyeZ) <= scatterRules.radius) this.fresh = true;
+    } while (now() - start < budgetMs);
   }
   private rebuild(eyeX: number, eyeY: number, eyeZ: number) {
     const { radius, chunk: size, fade } = scatterRules;
@@ -463,6 +542,13 @@ export class ScatterRing {
             reach = Math.min(radius, this.field.kinds[k].reach ?? radius),
             inner = reach - fade;
           let count = this.counts[k];
+          const pieces = chunk.counts[k];
+          // Most chunks lie wholly inside the edge, where every piece is full size.
+          if (pieces && count + pieces <= this.capacity[k] && farthest(ix, iz, chunk, k, eyeX, eyeY, eyeZ) <= inner) {
+            out.set(chunk.matrices[k], count * 16);
+            this.counts[k] = count + pieces;
+            continue;
+          }
           for (let i = 0; i < chunk.counts[k] && count < this.capacity[k]; i++) {
             const dx = centres[i * 3] - eyeX,
               dy = centres[i * 3 + 1] - eyeY,
