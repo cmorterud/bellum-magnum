@@ -11,22 +11,28 @@
 # Permissions: no page here may ask for the camera, microphone, location,
 # payments or USB; fullscreen, pointer lock and gamepads stay allowed.
 #
-# The Content Security Policy only reports for now (Report-Only): browsers
-# post what it would have blocked to /csp-report (worker/csp-reports.ts),
-# and tools/field-reports.mjs lists it. Enforce it, by renaming the header to
-# Content-Security-Policy, once a few weeks of reports show nothing the game
-# needs. What it allows and why:
+# The Content Security Policy blocks what it doesn't list (since 2026-12-28; it
+# only reported for a week before). Browsers post what they blocked to
+# /csp-report (worker/csp-reports.ts), and tools/field-reports.mjs lists it.
+# The local previews and the browser checks send the same policy
+# (tools/site-headers.mjs), so a change it would break fails there first.
+# What it allows and why:
 # - scripts and workers from this origin only (Cloudflare's /cdn-cgi/ scripts
-#   included), with WebAssembly compilation for the physics engine, and one
-#   inline script by its hash (tools/boot-retry-plugin.mjs);
-#   Cloudflare's inline bot-detection snippet will show as inline, and the
-#   report endpoint drops exactly that sample;
+#   included), with WebAssembly compilation for the physics engine, and two
+#   inline scripts by their hashes: tools/boot-retry-plugin.mjs, on every page,
+#   and the old Armory address's redirect (public/armoury/index.html).
+#   Cloudflare's own inline bot-detection snippet is blocked: it changes with
+#   every request, so only a nonce could let it in, which these static files
+#   can't have. The console says so once a page, and the report endpoint drops it;
+# - Cloudflare's visitor counts (Web Analytics), whose script its edge adds:
+#   from static.cloudflareinsights.com, reporting back to this origin;
 # - inline styles (the HUD sets style attributes);
 # - images, sound and fonts from this origin plus data:/blob: (generated
 #   textures, sound bank, map editor downloads), and GoatCounter's counting
 #   pixel;
 # - connections to this origin (co-op WebSocket, War Office, leaderboard,
-#   field reports) and GoatCounter;
+#   field reports) and GoatCounter, and data the page made itself (data: and
+#   blob:, such as the playtest log the live check reads back), which go nowhere;
 # - framing by this site and CrazyGames only (the launch plan's portal);
 # - no plugins, no <base> changes, forms post only here.
 /*
@@ -34,4 +40,4 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-k8NZQyG01atzmCNtTcE3eR+R0TQFMA5wluv8JQ1lGEQ=' 'wasm-unsafe-eval' 'report-sample'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.goatcounter.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://bellummagnum.com https://*.goatcounter.com; frame-ancestors 'self' https://*.crazygames.com https://crazygames.com; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /csp-report
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-k8NZQyG01atzmCNtTcE3eR+R0TQFMA5wluv8JQ1lGEQ=' 'sha256-PH/UEoHf4GLBCanFNj0GKVuLEp7vA/niqgvrdclqB1c=' 'wasm-unsafe-eval' https://static.cloudflareinsights.com 'report-sample'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.goatcounter.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: wss://bellummagnum.com https://*.goatcounter.com; frame-ancestors 'self' https://*.crazygames.com https://crazygames.com; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /csp-report

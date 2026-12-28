@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { build, defaultClientConditions, defineConfig, type Plugin, type ResolvedConfig } from "vite";
 import { buildVersion } from "./tools/build-version";
 import { bootRetryPlugin } from "./tools/boot-retry-plugin.mjs";
+import { localPolicy } from "./tools/site-headers.mjs";
 import { seoPlugin } from "./tools/seo-plugin.mjs";
 import { readDespatches } from "./tools/despatches.mjs";
 import { gameFilesPlugin } from "./tools/game-files-plugin";
@@ -103,6 +104,8 @@ export default defineConfig(async () => {
       }),
     ],
     define,
+    // `vite preview` shows a build under the live site's security policy.
+    preview: { headers: localPolicy() },
     // The solo simulation's worker (src/sim-worker/) loads battlefields on demand, in chunks.
     worker: { format: "es" as const },
     build: {
