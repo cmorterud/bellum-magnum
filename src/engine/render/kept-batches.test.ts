@@ -1,10 +1,11 @@
 import * as pc from "playcanvas";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { BufferPages, installBufferPages, isShared } from "./buffer-pages";
 import { installCascadeMerge } from "./cascade-merge";
 import { installKeptBatches } from "./kept-batches";
 import { installShadowProxies } from "./shadow-proxies";
 import { StillCasters } from "./still-casters";
+import { colouredCopy } from "./tint-folding";
 import { cameraOver, multiDrawDevice, stretchesOf } from "./still-casters.fixture";
 
 const everywhere = 0b1111,
@@ -190,4 +191,56 @@ test("a part gained by a big batch gets a small one, which takes in the small on
   w.batcher.generate([w.group]);
   expect(sizes()).toEqual([82]);
   expect(w.drawn()).toHaveLength(82 * 12);
+});
+
+test.each([false, true])("a part's new colours are written over its old ones in the batch it is in (shared buffers: %s)", (share) => {
+  const w = world(true, share),
+    device = w.batcher.device,
+    box = pc.Mesh.fromGeometry(device, new pc.BoxGeometry()),
+    corners = box.vertexBuffer.numVertices,
+    meshes: pc.Mesh[] = [];
+  for (let i = 0; i < 6; i++) {
+    const mesh = colouredCopy(device, box, [i / 8, 0, 0], false)!;
+    meshes.push(mesh);
+    w.add(i, 0, everywhere);
+    w.pieces.get(i)!.render.meshInstances[0].mesh = mesh;
+  }
+  w.batcher.generate([w.group]);
+  for (const _ of w.pages?.gather() ?? []);
+  // The parts that go leave their corners behind in the buffer.
+  w.remove(1);
+  w.batcher.generate([w.group]);
+  const [batch] = w.batches(),
+    made = w.stats!.made,
+    mesh = batch.meshInstance!.mesh!;
+  // The shade of every corner drawn, by the part it belongs to (they stand 2 m apart).
+  const shades = () => {
+    const at: number[] = [],
+      colors: number[] = [],
+      { base, count } = mesh.primitive[0],
+      found = new Map<number, Set<number>>();
+    mesh.getPositions(at);
+    mesh.getColors(colors);
+    for (const i of card.get(mesh.indexBuffer[0])!.slice(base, base + count)) {
+      const part = Math.round(at[i * 3] / 2);
+      found.set(part, (found.get(part) ?? new Set()).add(colors[i * 4]));
+    }
+    return [...found].sort(([a], [b]) => a - b).map(([part, shade]) => [part, ...shade]);
+  };
+  expect(shades()).toEqual([0, 2, 3, 4, 5].map((i) => [i, i / 8]));
+  const part = w.pieces.get(3)!.render.meshInstances[0],
+    sent = vi.spyOn(mesh.vertexBuffer, "unlock");
+  const own = meshes[3].vertexBuffer,
+    { offset } = [...own.format.elements].find((e) => e.name === pc.SEMANTIC_COLOR)!;
+  new Float32Array(own.lock() as ArrayBuffer, offset, corners * 4).fill(0.9375);
+  expect(w.stats!.repaint(part)).toBe(true);
+  expect(shades()).toEqual([0, 2, 3, 4, 5].map((i) => [i, i === 3 ? 0.9375 : i / 8]));
+  expect(sent.mock.calls.map(([, bytes]) => bytes)).toEqual([corners * 16]);
+  // It is still the same part to the next rebuild.
+  w.batcher.generate([w.group]);
+  expect(w.stats!.made).toBe(made);
+  // A part that left, or that is in no batch yet, has none to repaint.
+  w.remove(3);
+  w.batcher.generate([w.group]);
+  expect(w.stats!.repaint(part)).toBe(false);
 });

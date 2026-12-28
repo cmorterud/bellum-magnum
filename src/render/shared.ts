@@ -8,6 +8,7 @@ import type { MovementWeight } from "../movement-weight";
 import type { updateFootContact, FootContact, StandTurn } from "../foot-placement";
 import type { Stance } from "../stance";
 import type { HeadState } from "../head-turn";
+import type { RecordedMotion } from "./recorded-motion";
 import type { Carry } from "../locomotion-pose";
 import type { ViewHand } from "./view-arms";
 import { soldierLookFor } from "../soldier-kit";
@@ -21,6 +22,7 @@ import { armLengths } from "../weapons";
 import type { soldierStyle } from "../soldier-presentation";
 import type { StandInGait } from "../soldier-standins";
 import * as pc from "playcanvas";
+import type { Together } from "../engine/render/drawn-together";
 import type { ForestShape } from "../forest-geometry";
 import { windStrength, type SwayKind, type Wind } from "../wind";
 import type { Box } from "../map";
@@ -205,6 +207,8 @@ export type SoldierRig = {
   shoulderReady?: number;
   feetActive?: boolean;
   weight?: MovementWeight;
+  // The stride taken from a recording of a person, when that is switched on (src/render/recorded-motion.ts).
+  recorded?: RecordedMotion;
   feet?: (FootContact | undefined)[];
   // Game yaw the lower body and boots face, standing-turn state, hip sink for
   // the stride, and the eased lean into a sprinting turn (src/foot-placement.ts).
@@ -386,6 +390,8 @@ export type EmplacementMesh = {
   trail?: number;
   track?: number;
   near?: boolean;
+  // A field gun's parts, drawn as one mesh a material.
+  together?: Together;
   // A machine gun's belt or strip, cover, crank and grips.
   mounted?: MountedParts;
   // A field gun's breech door and the round going in; `mouth` is the chamber's z.

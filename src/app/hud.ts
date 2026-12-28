@@ -15,6 +15,9 @@ import { flightTicks, mortarAim, mortarSpread, mortarTargetBlocked } from "../mo
 import { mortarRules } from "../mortar-stats";
 import { ventSeconds, type BarrelHeat } from "../weapon-heat";
 import type { CombatFeedback } from "../combat-feedback";
+import { deathAdvice } from "../death-advice";
+import type { FirstBattle } from "../first-battle";
+import { type FirstBattleView, firstStepHTML } from "./first-battle-view";
 import { enemyAhead, hue, ownThenEnemy } from "../team-colors";
 import type { TrainingSession } from "../training";
 import type { TrainingPack } from "../training-pack";
@@ -118,6 +121,8 @@ export interface HudHost {
   readonly chargeVignette: HTMLElement;
   readonly chosenLoadout: Loadout;
   readonly combatFeedback: CombatFeedback;
+  readonly firstBattle: FirstBattle;
+  readonly firstBattleView: FirstBattleView;
   readonly coopMode: boolean;
   readonly ctfAnnouncer: CtfAnnouncer;
   readonly damageUntil: number;
@@ -271,6 +276,8 @@ export function hud(host: HudHost, now: number) {
     peekUntil: buttons.ammoPeekUntil,
   });
   host.root.classList.toggle("hud-quiet", quiet);
+  // A newcomer sees what he needs to reach and take his first flag; the rest comes in after it.
+  const plain = host.firstBattle.plain(host.game);
   host.root.classList.toggle("dead", p.hp <= 0);
   // The card is rebuilt only when it changes; its countdown ticks in place and
   // the notices keep one live region, so screen readers aren't re-read the card.
@@ -278,8 +285,10 @@ export function hud(host: HudHost, now: number) {
     ? host.combatFeedback.parts(
         host.game,
         host.renderer.deathView?.yaw ?? weaponAim(p).yaw,
-        p.hp <= 0 && !host.game.mission ? deploymentChoice(host, p) + nextKitLine(host, p) : "",
+        p.hp <= 0 && !host.game.mission ? nextTime(host, p) + deploymentChoice(host, p) + nextKitLine(host, p) : "",
         p.hp <= 0 && host.lives.length ? casualtyNote(host.lives.at(-1)!) : "",
+        // His advice takes the place of the score with his killer.
+        !host.firstBattle.learning,
       )
     : { view: "", countdown: "", notices: "" };
   staged.combat = combat.view;
@@ -390,12 +399,12 @@ export function hud(host: HudHost, now: number) {
     if (!host.trainingAction.hidden) staged.trainingAction = host.trainingPack!.trainingPrompt(host.training, host.game, host.settings);
   }
   ["blue", "red", "clock"].forEach((id, i) => setText(host.el(id), score[i]));
-  staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}${quiet && p.hp >= 100 ? "" : `<small>HEALTH</small><strong>${Math.ceil(p.hp)}</strong><div class="bar"><i style="width:${p.hp}%"></i></div>`}${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>YOU CAN'T BE HURT YET</small>" : ""}${quiet && !valourReady(host.game, p) && !host.valourView.earning(now) ? "" : valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
+  staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}${quiet && p.hp >= 100 ? "" : `<small>HEALTH</small><strong>${Math.ceil(p.hp)}</strong><div class="bar"><i style="width:${p.hp}%"></i></div>`}${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>YOU CAN'T BE HURT YET</small>" : ""}${(quiet || plain) && !valourReady(host.game, p) && !host.valourView.earning(now) ? "" : valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
   const busy = weaponState(host.game, p);
   const raid = host.map.mission?.raid;
-  staged.ammo = `<small>${p.slung ? trenchClub : weaponName(p.weaponId ?? weaponProfiles[p.weapon].label)}</small>${p.slung ? "" : `<strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong>`}${busy ? `<small>${busy}</small>` : ""}${p.weapon === "machineGun" && !p.slung && p.hp > 0 && !p.reloadAt ? host.heatGauge(p.barrel) : ""}<small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · ${raid ? "TINS" : "SMOKE"} ${p.smokes}</small>${raid && p.club && p.equippedSlot !== "sidearm" ? `<small>${keyLabel(host.settings.bindings.primary)} · ${p.slung ? "RIFLE" : "CLUB"}</small>` : ""}${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "SHIELD IS DOWN" : "PUT DOWN SHIELD"}</small>` : ""}`;
+  staged.ammo = `<small>${p.slung ? trenchClub : weaponName(p.weaponId ?? weaponProfiles[p.weapon].label)}</small>${p.slung ? "" : `<strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong>`}${busy ? `<small>${busy}</small>` : ""}${p.weapon === "machineGun" && !p.slung && p.hp > 0 && !p.reloadAt ? host.heatGauge(p.barrel) : ""}<small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · ${raid ? "TINS" : "SMOKE"} ${p.smokes}</small>${raid && p.club && p.equippedSlot !== "sidearm" ? `<small>${keyLabel(host.settings.bindings.primary)} · ${p.slung ? "RIFLE" : "CLUB"}</small>` : ""}${firesRifleGrenades(p) && !plain ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "SHIELD IS DOWN" : "PUT DOWN SHIELD"}</small>` : ""}`;
   // Training holds the guns back with a date that never comes: no countdown to show.
   const gunsHeld = host.game.artillery.readyAt[p.team] === Number.MAX_SAFE_INTEGER;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
@@ -406,17 +415,17 @@ export function hud(host: HudHost, now: number) {
     line = forming && musterCount(host.game, forming);
   // On his own, or with only other players by him, there is nobody to answer it.
   const heard = !host.game.mission || host.game.players.some((q) => q.team === p.team && q.hp > 0 && !isPlayer(host.game, q));
-  if (!line && !quiet && !raid && heard)
+  if (!line && !quiet && !plain && !raid && heard)
     staged.ammo += `<small>${keyLabel(host.settings.bindings.whistle)} · CALL A CHARGE${whistleIn ? ` · ${whistleIn}s` : ""}</small>`;
   const battery = artilleryReadiness(host.game, p);
   // Ready guns have their banner and their key in the strip; at night this line counts the flares.
-  if (!quiet || host.game.map.night)
+  if ((!quiet && !plain) || host.game.map.night)
     staged.ammo += `<small${battery.ready ? ' class="artillery-ready"' : ""}>${keyLabel(host.settings.bindings[host.game.map.artillery === false ? "tactical" : "glasses"])} · ${
       host.game.map.artillery === false
         ? `MAP${host.game.map.night && !raid ? ` · ${flaresLeft === undefined ? "FLARE" : `FLARES ${flaresLeft}`}${flaresLeft === 0 ? "" : ` · ${flareIn ? flareIn + "s" : "READY"}`}` : ""}`
         : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${gunsHeld ? "NOT READY" : readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
     }</small>`;
-  if (!host.paused && host.artilleryWatch.update(host.game, p, now, !!host.training)) host.audio?.fieldTelephone("ready");
+  if (!host.paused && host.artilleryWatch.update(host.game, p, now, !!host.training || plain)) host.audio?.fieldTelephone("ready");
   // Opening the map answers the prompt; it does not come back on closing.
   if (host.tacticalMap.open) host.artilleryWatch.until = 0;
   host.showArtilleryBanner(
@@ -647,7 +656,8 @@ export function hud(host: HudHost, now: number) {
         peekUntil: buttons.ammoPeekUntil,
       }),
   );
-  const artilleryReady = p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
+  host.firstBattleView.show(clearHUD && !staged.capture ? firstStepHTML(host.firstBattle.step(host.game), host.settings) : "");
+  const artilleryReady = !plain && p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
   host.updateControlHints(
     p.horse
       ? { kind: "horse" }
@@ -787,6 +797,15 @@ export function watchLine(g: Game, q: Soldier) {
   return `<b>WATCHING ${shownName(g, q).toUpperCase()}</b><span>${q.loadout ? `${kitName(q.loadout).toUpperCase()} · ` : ""}${Math.ceil(q.hp)} HEALTH · ${tally}</span><small>${fireName()} NEXT · ${aimName()} BACK</small>`;
 }
 
+// What to do about it next time, for someone in his first battles.
+function nextTime(host: HudHost, p: Soldier) {
+  if (!host.firstBattle.learning || !p.lastDeath) return "";
+  const key = (action: ControlAction) => keyLabel(host.settings.bindings[action]);
+  const keys = { crouch: key("crouch"), prone: key("prone"), mask: key("mask"), melee: key("melee"), smoke: key("smoke") };
+  const line = deathAdvice(p.lastDeath, keys);
+  return line ? `<p class="next-time">${line}</p>` : "";
+}
+
 // The deploy choice shown while down: the main spawn and every open forward point.
 // The death card names the kit the next life brings and where to change it.
 export function nextKitLine(host: HudHost, p: Soldier) {
@@ -794,7 +813,7 @@ export function nextKitLine(host: HudHost, p: Soldier) {
   const next = host.coopMode ? host.chosenLoadout : (p.pendingLoadout ?? host.chosenLoadout);
   // Once a battle, on the second death: the help there is for hearing where fire comes from.
   const sounds =
-    p.deaths === 2 && !host.settings.soundCues
+    p.deaths === 2 && !host.settings.soundCues && !host.firstBattle.learning
       ? `<small class="deploy-heading next-kit">CAN'T TELL WHERE SHOTS COME FROM? <kbd>${pauseName()}</kbd> CONTROLS · SHOW SOUNDS ON SCREEN</small>`
       : "";
   return `<small class="deploy-heading next-kit"><kbd>${pauseName()}</kbd> CHANGE CLASS (${kitName(next).toUpperCase()})</small>${sounds}`;

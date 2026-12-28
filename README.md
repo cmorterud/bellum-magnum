@@ -223,7 +223,7 @@ This is a prototype. Tests cover the simulation extensively, but rendered perfor
 
 ## License
 
-[GPL-3.0](LICENSE). The synthesized co-op call clips in `public/audio/voices/` and the contributed landmark models in `public/models/` are covered by the same license.
+[GPL-3.0](LICENSE). The synthesized co-op call clips in `public/audio/voices/` and the contributed landmark models in `public/models/` are covered by the same license. Recorded human movement (`src/recorded-strides.ts`, `src/recorded-steps.ts`) is adapted from two data sets under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [walking and running](https://doi.org/10.5281/zenodo.11522050) by Dorschky, Nitschke, Seifer, van den Bogert, Koelewijn and Eskofier, and [100STYLE](https://doi.org/10.5281/zenodo.8127870) by Mason, Starke and Komura.
 
 ---
 
