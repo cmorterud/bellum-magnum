@@ -65,7 +65,7 @@ async function keeping<T>(name: string, make: () => T): Promise<T> {
 function answer(message: Exclude<BakeRequest, { type: "ground" | "keep" | "ahead" | "field-ahead" }>): BakeAnswer | Promise<BakeAnswer> {
   if (message.type === "patches") {
     const shape = () => {
-      shaper ??= new GroundShaper(field!.ground, field!.cuts);
+      shaper ??= new GroundShaper(field!.ground, field!.cuts, true);
       return message.keys.map((key, i) => shaper!.shape(key, message.craters[i]));
     };
     return message.keep ? keeping(patchesName(message), shape) : shape();

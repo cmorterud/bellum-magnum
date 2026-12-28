@@ -59,20 +59,49 @@ export function skyShade(height: (x: number, z: number) => number, x0: number, x
     offsetZ = Float64Array.from(offsets, (o) => o.dz),
     offsetRadius = Float64Array.from(offsets, (o) => o.radius),
     offsetDir = Int32Array.from(offsets, (o) => o.dir);
-  const steepest = new Float32Array(directions);
+  const steepest = new Float32Array(directions),
+    // A sine that should be nought is not quite: a half stays a half.
+    settled = 1e-9;
+  // Nearly every vertex lies on a sample or half way between two, and all of a
+  // kind look at the same samples from where they are: how far on each is in the grid.
+  const steps = [0, 1, 2, 3].map((kind) =>
+    Int32Array.from(
+      offsets,
+      ({ dx, dz }) => Math.round(dx / spacing + (kind & 1) / 2 + settled) + Math.round(dz / spacing + (kind >> 1) / 2 + settled) * columns,
+    ),
+  );
+  const width = x1 - x0,
+    depth = z1 - z0;
   return (x: number, y: number, z: number) => {
     steepest.fill(0);
-    for (let k = 0; k < count; k++) {
-      const c = Math.round((x + offsetX[k] - ox) / spacing),
-        r = Math.round((z + offsetZ[k] - oz) / spacing);
-      if (c < 0 || r < 0 || c >= columns || r >= rows) continue;
-      const i = r * columns + c;
-      let h = grid[i];
-      if (h !== h) h = grid[i] = height(ox + c * spacing, oz + r * spacing);
-      const rise = (h - y) / offsetRadius[k],
-        dir = offsetDir[k];
-      if (rise > steepest[dir]) steepest[dir] = rise;
-    }
+    const halfX = ((x - ox) / spacing) * 2,
+      halfZ = ((z - oz) / spacing) * 2;
+    if (x - x0 >= 0 && x - x0 <= width && z - z0 >= 0 && z - z0 <= depth && Number.isInteger(halfX) && Number.isInteger(halfZ)) {
+      const from = (halfZ >> 1) * columns + (halfX >> 1),
+        step = steps[(halfX & 1) | ((halfZ & 1) << 1)];
+      for (let k = 0; k < count; k++) {
+        const i = from + step[k];
+        let h = grid[i];
+        if (h !== h) {
+          const c = i % columns;
+          h = grid[i] = height(ox + c * spacing, oz + ((i - c) / columns) * spacing);
+        }
+        const rise = (h - y) / offsetRadius[k],
+          dir = offsetDir[k];
+        if (rise > steepest[dir]) steepest[dir] = rise;
+      }
+    } else
+      for (let k = 0; k < count; k++) {
+        const c = Math.round((x + offsetX[k] - ox) / spacing),
+          r = Math.round((z + offsetZ[k] - oz) / spacing);
+        if (c < 0 || r < 0 || c >= columns || r >= rows) continue;
+        const i = r * columns + c;
+        let h = grid[i];
+        if (h !== h) h = grid[i] = height(ox + c * spacing, oz + r * spacing);
+        const rise = (h - y) / offsetRadius[k],
+          dir = offsetDir[k];
+        if (rise > steepest[dir]) steepest[dir] = rise;
+      }
     let hidden = 0;
     for (let i = 0; i < directions; i++) hidden += steepest[i] / Math.sqrt(1 + steepest[i] * steepest[i]);
     return Math.max(floor, 1 - (strength * hidden) / directions);
@@ -94,11 +123,14 @@ function* shapeTerrain(map: MapDefinition, key: string, cells?: Map<string, Terr
   // exact coordinates only for this build; the next blast gets fresh samples.
   // Keep opposite epsilon probes distinct so authored cliffs stay vertical.
   const heights = new Map<number, Map<number, number>>();
+  let rowAt = NaN,
+    row!: Map<number, number>;
   const height = (x: number, z: number) => {
-    let row = heights.get(x);
-    if (!row) {
-      row = new Map();
-      heights.set(x, row);
+    if (x !== rowAt) {
+      const known = heights.get(x);
+      row = known ?? new Map();
+      if (!known) heights.set(x, row);
+      rowAt = x;
     }
     let y = row.get(z);
     if (y === undefined) {
