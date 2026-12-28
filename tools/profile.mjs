@@ -127,12 +127,17 @@ const moments = {
   // The first seconds only, with all that Chrome says of its own work: what is done there for the first time in a fresh browser.
   "battle-start": {
     map: "spring-offensive",
+    byCover: true,
     seconds: 10,
     trace: [0, 6],
     traceAlso: ["skia", "skia.gpu", "blink", "v8", "disabled-by-default-v8.gc"],
   },
   // The battle with no trace at all: the trace of the opening costs FPS itself, and this tells how much.
   ...Object.fromEntries(["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-untraced`, { map, trace: [0, 0] }])),
+  // Three minutes of it: a full garbage collection can come later than the first.
+  ...Object.fromEntries(
+    ["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-minutes`, { map, seconds: 180, trace: [0, 0] }]),
+  ),
   // Burn the Airship from just before the two airships meet: the ramming, the fire along her, the jump and both halves falling.
   "airship-fire": {
     map: "zeppelin",
@@ -776,7 +781,8 @@ async function run(s) {
   const playSeconds = s.seconds ?? seconds;
   const q = new URLSearchParams({
     map: s.map,
-    autoplay: "",
+    // As a player comes to it, by the loading cover and its button, or straight in.
+    [s.byCover ? "play" : "autoplay"]: "",
     perf: "",
     profile: "",
     view: "first",
@@ -803,6 +809,8 @@ async function run(s) {
       log(`${s.key}: warm-up did not finish; clicking Begin anyway`);
     }
   }
+  // What is left for later is done while he reaches for the button (src/render/afterwards.ts).
+  if (s.byCover) await delay(2000);
   const loadLong = await evaluate("window.__profileLong");
   await writeFile(join(dir, "load.json"), JSON.stringify({ readyMs, ...loadLong }, null, 1));
   const info = await evaluate("window.sectorProfile.info()");
@@ -817,7 +825,11 @@ async function run(s) {
   if (traceFor > 0 && !traceFrom) await startTrace(s);
   const programsBefore = await look();
   const clickAt = Date.now();
-  await evaluate(`window.sectorProfile.mark('begin');document.querySelector('#primary').click()`);
+  // A real click behind the cover: the battle asks for the mouse, and pauses without it.
+  await page.send("Runtime.evaluate", {
+    expression: `window.sectorProfile.mark('begin');document.querySelector('${s.byCover ? ".cover-go" : "#primary"}').click()`,
+    userGesture: !!s.byCover,
+  });
   if (s.stage)
     void delay(s.after * 1000)
       .then(() => evaluate(s.stage))
@@ -844,6 +856,9 @@ async function run(s) {
         ])
       : null;
   if (otherPrograms && otherPrograms.percent >= spoilsAt) log(`${s.key}: ${busyLine(otherPrograms).replaceAll("**", "")}`);
+  // The page opens another map for a name it does not know, and the report would carry the wrong one.
+  const opened = await evaluate("window.sectorProfile.game()?.map.id");
+  if (opened && opened !== s.map) throw new Error(`${s.key}: there is no such map or scenario (the page opened ${opened})`);
   const scene = await evaluate("window.sectorProfile.started()?window.sectorProfile.scene():null");
   // One frame's draws and triangles by what draws them (src/engine/render/draw-breakdown.ts).
   const breakdown = await evaluate("window.sectorProfile.breakdown?.()").catch(() => null);
@@ -923,10 +938,6 @@ async function run(s) {
     steady: frameStats(
       play.filter((r) => r[c.t] >= (traceFor > 0 ? cut : t0 + 10000)),
       columns,
-    ),
-    // Three minutes of it: a full garbage collection can come later than the first.
-    ...Object.fromEntries(
-      ["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-minutes`, { map, seconds: 180, trace: [0, 0] }]),
     ),
     stretches: stretches(play, columns, t0),
     worstFrames: stalls,
@@ -1163,7 +1174,10 @@ function markdown(results, before) {
     }
     if (r.trace?.waits?.length) {
       L.push("", "Longest waits between two frames of the page, ms, and what Chrome was at:", "");
-      for (const f of r.trace.waits) L.push(`- ${f.ms} at ${f.atSecond} s: ${f.threads.join("; ") || "nothing that shows"}`);
+      for (const f of r.trace.waits)
+        L.push(
+          `- ${f.ms} at ${f.atSecond} s: ${f.threads.join("; ") || "nothing that shows"}. The page's code: ${f.path.slice(-14).join(" > ") || "none"}`,
+        );
     }
     if (hot?.driverWaits?.length) {
       L.push(
