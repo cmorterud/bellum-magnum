@@ -4,6 +4,7 @@ import type { Afterwards } from "./render/afterwards";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { installSkipUnseenLight } from "./engine/render/skip-unseen-light";
 import { TintFolding } from "./engine/render/tint-folding";
+import type { PuffSheet } from "./engine/render/puff-sheet";
 import { InstancedCasters } from "./engine/render/instanced-casters";
 import type { JoinedMeshes } from "./engine/render/joined-meshes";
 import { skipFirstBatch } from "./engine/render/batch-ids";
@@ -488,6 +489,7 @@ export class Renderer {
   kitCollapseView?: KitCollapseView;
   get kitCollapse() {
     return (this.kitCollapseView ??= new KitCollapseView({
+      device: this.app.graphicsDevice,
       root: this.app.root,
       map: this.map,
       wind: this.wind,
@@ -496,7 +498,7 @@ export class Renderer {
       debris: (at, kind, count, seed, options) => this.debris.spawn(at, kind, count, seed, options),
       debrisKind: (b) => impactDebris(boxMaterial(b, this.map)) ?? "stone",
       dustMaterial: (hex) => this.dustMaterial(hex),
-      faceCamera: (e, roll) => this.faceCamera(e, roll),
+      view: () => this.camera,
     }));
   }
   materials = new Map<string, pc.StandardMaterial>();
@@ -617,7 +619,7 @@ export class Renderer {
   knock = 0;
   artilleryMarkers = new Map<number, pc.Entity>();
   shells = new Map<number, pc.Entity>();
-  smokeVolumes = new Map<number, { root: pc.Entity; material: pc.StandardMaterial }>();
+  smokeVolumes = new Map<number, { sheet: PuffSheet; material: pc.StandardMaterial }>();
   previousShells = new Map<number, V3>();
   mapRoot!: pc.Entity;
   // Built the first time a gas shell cloud is drawn.

@@ -200,6 +200,7 @@ it("leans failing pieces near the camera, drops them when let go and raises one 
       }
     const thrown: number[] = [];
     const host: KitCollapseHost = {
+      device: new pc.NullGraphicsDevice(),
       root,
       map: g.map,
       wind: { dir: { x: 1, z: 0 }, strength: 0.3, gust: 0 },
@@ -213,8 +214,9 @@ it("leans failing pieces near the camera, drops them when let go and raises one 
         thrown.push(count);
       },
       debrisKind: () => "stone",
-      dustMaterial: () => new pc.StandardMaterial(),
-      faceCamera: () => {},
+      // No render components here to let go of it first.
+      dustMaterial: () => Object.assign(new pc.StandardMaterial(), { destroy() {} }),
+      view: () => new pc.Entity(),
     };
     const view = new KitCollapseView(host);
     dropFrontWing(g);

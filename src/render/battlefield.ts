@@ -1550,7 +1550,7 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   self.deathView = null;
   self.previousGrenades.clear();
   for (const smoke of self.smokeVolumes.values()) {
-    smoke.root.destroy();
+    smoke.sheet.destroy();
     smoke.material.destroy();
   }
   self.smokeVolumes.clear();
