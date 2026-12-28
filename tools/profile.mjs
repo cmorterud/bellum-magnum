@@ -44,7 +44,8 @@
 //   --uncapped         every limit off, to see what a frame really costs: vsync, Chrome's frame-rate
 //                      limit, the game's even pace (pace=0) and its automatic resolution (dynres=0:
 //                      a fixed 1x canvas). Give it with --ab, or a variant's saving is spent on
-//                      waiting for the pace or on a sharper picture and does not show
+//                      waiting for the pace or on a sharper picture and does not show.
+//                      --map verdun-uncapped asks for the same, untraced, where only --map can be given
 //   --compare <dir|summary.json>   add a before/after table against an earlier run
 //   --no-build         reuse dist-profile/ from the last run
 //   --rush             click Begin the moment it is enabled, before the briefing's
@@ -88,7 +89,11 @@ if (flag("--help") || flag("-h")) {
 }
 const headless = flag("--headless"),
   headlessGpu = flag("--headless-gpu"),
-  uncapped = flag("--uncapped"),
+  // The GPU workflow can only pass --map, so "<map>-uncapped" asks for it as well. Chrome's switches hold for a whole run.
+  uncappedNames = option("--map", "")
+    .split(",")
+    .filter((name) => name.trim().endsWith("-uncapped")).length,
+  uncapped = flag("--uncapped") || uncappedNames > 0,
   rush = flag("--rush");
 const extraQuery = Object.fromEntries(new URLSearchParams(option("--query", "")));
 const seconds = Number(option("--seconds", 60)),
@@ -134,6 +139,8 @@ const moments = {
   },
   // The battle with no trace at all: the trace of the opening costs FPS itself, and this tells how much.
   ...Object.fromEntries(["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-untraced`, { map, trace: [0, 0] }])),
+  // The same with every limit off (--uncapped): on a 60 Hz screen a battle never reads over 60 FPS, whatever a frame costs.
+  ...Object.fromEntries(["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-uncapped`, { map, trace: [0, 0] }])),
   // Three minutes of it: a full garbage collection can come later than the first.
   ...Object.fromEntries(
     ["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-minutes`, { map, seconds: 180, trace: [0, 0] }]),
@@ -150,6 +157,8 @@ const moments = {
       Object.assign(g.localPlayer,{x:53,y:-5.1,z:0,hp:400,fall:null,hop:null,mantle:null})})()`,
   },
 };
+if (!flag("--uncapped") && uncappedNames && uncappedNames !== option("--map", "").split(",").length)
+  throw Error("Every map of a run is uncapped or none is: give the others a run of their own");
 const baseScenarios = option("--map", "spring-offensive,verdun,st-eloi")
   .split(",")
   .map((s) => {
