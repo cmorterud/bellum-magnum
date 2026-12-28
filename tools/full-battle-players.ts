@@ -20,20 +20,32 @@ const { ids, sideUrl, port, room, route, loadMs } = JSON.parse(process.argv[2]) 
 };
 const pings = [20, 35, 50, 80, 110, 150, 200, 40];
 const players = new Map<number, Player>();
-// Whose socket it is, by the port of his own line.
 const byPort = new Map<string, Player>();
-/** The socket a page opens: its origin sent as a browser would, its messages counted. */
+/** The socket a page opens: its origin sent as a browser would, its messages as late as his line makes them, and counted. */
 const NodeSocket = globalThis.WebSocket;
 globalThis.WebSocket = class extends NodeSocket {
+  private readonly line: Line;
   constructor(url: string | URL) {
     super(url, { headers: { Origin: "http://127.0.0.1:4173" } } as never);
-    const player = byPort.get(new URL(url).port);
-    this.addEventListener("message", ({ data }) => player?.heard(data as string));
+    const at = new URL(url).port;
+    this.line = Line.at(at)!;
+    super.addEventListener("message", ({ data }) => this.line.down.add(() => byPort.get(at)?.heard(data as string)));
+  }
+  addEventListener(type: string, heard: never) {
+    super.addEventListener(type, (event) => this.line.down.add(() => (heard as (event: Event) => void)(event)));
+  }
+  /** After what was sent before it, a goodbye perhaps. */
+  close() {
+    this.line.up.add(() => super.close());
+  }
+  send(data: string) {
+    this.line.up.add(() => {
+      if (this.readyState === NodeSocket.OPEN) super.send(data);
+    });
   }
 };
 for (const id of ids) {
-  const line = new Line(port, pings[id % pings.length] / 2);
-  await line.open();
+  const line = new Line(port, port + 20_000 + id, pings[id % pings.length] / 2);
   const side = await import(`${sideUrl}?player${id}`);
   const agree = (key: string, value: string) => process.send!({ agree: key, value, id });
   const player = new Player(id, side, line, room, (round) => route[round], agree, loadMs);

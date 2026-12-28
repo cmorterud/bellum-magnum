@@ -2,9 +2,10 @@
 // page's own copy of the battle (src/app/coop-session.ts), over a real
 // connection, with nothing drawn. He plays like a page: he walks to the flags
 // and shoots, votes for the next battlefield, builds it for a while and comes
-// back to his place. His line to the server runs through a small relay of his
-// own (Line), which adds his distance and can cut him off, as Wi-Fi does.
-import { connect, createServer, type Server, type Socket } from "node:net";
+// back to his place. His line to the server (Line) adds his distance and can
+// cut him off, as Wi-Fi does.
+import { createRequire } from "node:module";
+import type { NetConnectOpts, Socket } from "node:net";
 import type { Loadout } from "../src/loadouts";
 
 type Side = typeof import("./coop-sim-side");
@@ -15,87 +16,103 @@ type MapId = Parameters<Side["battleSetup"]>[0];
 const kits: readonly Loadout[] = ["rifleman", "marksman", "support", "medic"];
 const random = (from: number, to: number) => from + Math.random() * (to - from);
 
-/** A player's road to the server: every byte arrives his one-way time later, in order. */
+// Node's own WebSocket opens its connections through here, so a line can break one as Wi-Fi does.
+const net = createRequire(import.meta.url)("node:net") as typeof import("node:net");
+const lines = new Map<string, Line>();
+const open = net.connect as (options: NetConnectOpts & { port: number | string }) => Socket;
+net.connect = ((options: Parameters<typeof open>[0]) => {
+  const line = lines.get(String(options.port));
+  return line ? line.connect(options) : open(options);
+}) as typeof net.connect;
+
+/**
+ * A player's road to the server: everything arrives his one-way time later, in
+ * order. Each has a port of his own, which says whose connection it is
+ * and is only made up: the connection goes to the server. (A relay between the two did the same for a third of all
+ * the time the players took, and four cores were too few for 32 of them.)
+ */
 export class Line {
-  private server?: Server;
-  private readonly pairs = new Set<{ near: Socket; far: Socket }>();
-  /** Until when nothing gets through and no new connection is answered. */
-  private darkUntil = 0;
-  port = 0;
+  private readonly sockets = new Set<Socket>();
+  /** Until when no new connection is answered, and until when nothing gets through an old one. */
+  private cutUntil = 0;
+  private stalledUntil = 0;
+  readonly down = new Delay(this);
+  readonly up = new Delay(this);
   constructor(
-    private readonly target: number,
+    private readonly server: number,
+    /** The port his page thinks the server is at. */
+    readonly port: number,
     readonly oneWayMs: number,
-  ) {}
-  open() {
-    return new Promise<void>((resolve) => {
-      this.server = createServer((near) => {
-        if (Date.now() < this.darkUntil) {
-          near.destroy();
-          return;
-        }
-        const far = connect(this.target, "127.0.0.1"),
-          pair = { near, far };
-        this.pairs.add(pair);
-        this.carry(near, far);
-        this.carry(far, near);
-        const end = () => {
-          this.pairs.delete(pair);
-          near.destroy();
-          far.destroy();
-        };
-        for (const socket of [near, far]) {
-          socket.setNoDelay(true);
-          socket.on("error", end);
-          socket.on("close", () => setTimeout(end, this.oneWayMs + 50));
-        }
-      });
-      this.server.listen(0, "127.0.0.1", () => {
-        this.port = (this.server!.address() as { port: number }).port;
-        resolve();
-      });
-    });
+  ) {
+    lines.set(String(port), this);
   }
-  private carry(from: Socket, to: Socket) {
-    const queue: { due: number; chunk: string | Buffer }[] = [];
-    let last = 0,
-      waiting = false;
-    // One timer a direction: separate ones for each chunk may fire out of order.
-    const pass = () => {
-      waiting = false;
-      while (queue.length && Math.max(queue[0].due, this.darkUntil) <= Date.now()) {
-        const { chunk } = queue.shift()!;
-        if (!to.destroyed) to.write(chunk);
-      }
-      if (queue.length) wait();
-    };
-    const wait = () => {
-      if (waiting) return;
-      waiting = true;
-      setTimeout(pass, Math.max(1, Math.max(queue[0].due, this.darkUntil) - Date.now()));
-    };
-    from.on("data", (chunk) => {
-      // A few ms of jitter, and now and then a spike, as on a home connection.
-      const jitter = -Math.log(1 - Math.random()) * this.oneWayMs * 0.08 + (Math.random() < 0.003 ? Math.random() * 120 : 0);
-      last = Math.max(last, Date.now() + this.oneWayMs + jitter);
-      queue.push({ due: last, chunk });
-      wait();
-    });
+  get stalled() {
+    return this.stalledUntil;
+  }
+  connect(options: Parameters<typeof open>[0]) {
+    if (Date.now() < Math.max(this.cutUntil, this.stalledUntil)) {
+      const none = new net.Socket();
+      process.nextTick(() => none.destroy(Error("no connection")));
+      return none;
+    }
+    const socket = open({ ...options, port: this.server });
+    this.sockets.add(socket);
+    socket.on("close", () => this.sockets.delete(socket));
+    return socket;
+  }
+  /** A page that can't keep up takes no more in, so the room sees it is behind, as it would a browser. */
+  hold(on: boolean) {
+    for (const socket of this.sockets)
+      if (on) socket.pause();
+      else socket.resume();
   }
   /** The connection breaks, and stays broken for this long. */
   cut(ms: number) {
-    this.darkUntil = Date.now() + ms;
-    for (const { near, far } of this.pairs) {
-      near.resetAndDestroy();
-      far.resetAndDestroy();
-    }
+    this.cutUntil = Date.now() + ms;
+    this.up.clear();
+    this.down.clear();
+    for (const socket of this.sockets) socket.resetAndDestroy();
   }
   /** Nothing gets through for this long, but nobody is told: what was sent arrives in one lump afterwards. */
   stall(ms: number) {
-    this.darkUntil = Date.now() + ms;
+    this.stalledUntil = Date.now() + ms;
   }
-  close() {
-    this.cut(0);
-    this.server?.close();
+  static at(port: string) {
+    return lines.get(port);
+  }
+}
+class Delay {
+  private queue: { due: number; run: () => void }[] = [];
+  private last = 0;
+  private waiting = false;
+  private held = false;
+  constructor(private readonly line: Line) {}
+  add(run: () => void) {
+    // A few ms of jitter, and now and then a spike, as on a home connection.
+    const { oneWayMs } = this.line,
+      jitter = -Math.log(1 - Math.random()) * oneWayMs * 0.08 + (Math.random() < 0.003 ? Math.random() * 120 : 0);
+    this.last = Math.max(this.last, Date.now() + oneWayMs + jitter);
+    this.queue.push({ due: this.last, run });
+    if (this.queue.length > 240 && !this.held) this.line.hold((this.held = true));
+    this.wait();
+  }
+  clear() {
+    this.queue = [];
+    this.held = false;
+  }
+  // One timer a direction: separate ones for each message may fire out of order.
+  private wait() {
+    if (this.waiting || !this.queue.length) return;
+    this.waiting = true;
+    setTimeout(
+      () => {
+        this.waiting = false;
+        while (this.queue.length && Math.max(this.queue[0].due, this.line.stalled) <= Date.now()) this.queue.shift()!.run();
+        if (this.held && this.queue.length < 60) this.line.hold((this.held = false));
+        this.wait();
+      },
+      Math.max(1, Math.max(this.queue[0].due, this.line.stalled) - Date.now()),
+    );
   }
 }
 
@@ -113,6 +130,8 @@ export type PlayerReport = {
   latencyMs?: number;
   gaps: { over250: number; over1000: number; worstMs: number };
   resyncs: number;
+  /** His connection is gone, and his page knows it. */
+  cutOff?: boolean;
   reconnects: number;
   problems: string[];
 };
@@ -209,7 +228,6 @@ export class Player {
       this.lastFrame = this.accumulator = 0;
       this.lastMessage = 0;
       // The client keeps its seat's token in the tab's own storage; this one belongs to the player.
-      const { port } = this.line;
       Object.assign(globalThis, {
         sessionStorage: {
           getItem: () => this.token ?? null,
@@ -217,7 +235,13 @@ export class Player {
           removeItem: () => {},
         },
       });
-      this.client = new side.CoopClient(new URL(`ws://127.0.0.1:${port}/coop/${this.room}`), this.kit, this.callbacks(built), built, setup);
+      this.client = new side.CoopClient(
+        new URL(`ws://127.0.0.1:${this.line.port}/coop/${this.room}`),
+        this.kit,
+        this.callbacks(built),
+        built,
+        setup,
+      );
     });
   }
 
@@ -270,7 +294,14 @@ export class Player {
         const { game } = this;
         game.humanPlayerIds.splice(0, Infinity, ...(state.humans ?? []));
         game.localPlayerId = client.seat!;
-        side.applyCoopSnapshot(game, state, local);
+        // He looks at everybody else ten times a second, as 32 of them share one
+        // machine; he unpacks every snapshot, and sees himself and the ground in each.
+        if (newRound || state.phase !== game.phase || (state.tick % 3 === 0 && Number.isInteger(state.tick)))
+          side.applyCoopSnapshot(game, state, local);
+        else {
+          game.tick = state.tick;
+          game.players[client.seat!] = side.decodeSoldier(state.players[client.seat!], local);
+        }
         const changes = events.flatMap((e) => (e.type === "destruction" ? [e.change] : []));
         if (
           !side.applyCoopDestruction(game, history ? [...history, ...changes] : changes) ||
@@ -358,7 +389,8 @@ export class Player {
           void this.enter(setup.map);
           return;
         }
-        this.problem(`put out: ${message}`);
+        // Every place is taken or being kept for somebody: he tries again later, as a friend with a link would.
+        if (!message.startsWith("This battle is full")) this.problem(`put out: ${message}`);
         this.state = "away";
         this.client = undefined;
       },
@@ -411,6 +443,7 @@ export class Player {
   frame(now: number) {
     const { client, game, report, side } = this;
     report.state = this.state;
+    report.cutOff = this.lostAt > 0;
     if (!client || !game || this.moving) return;
     if (this.lostAt && Date.now() - this.lostAt > 60_000) {
       this.problem("never got back in");
@@ -453,6 +486,8 @@ export class Player {
       side.moveTo(g, p, this.pilot, c, flag.s, `flag${flag.i}`, 2);
     }
     side.engage(g, p, this.pilot, c, side.standInRules.sightMetres);
+    // Nobody holds a mouse still for a minute and a half, which is how long the room waits before it puts him out.
+    c.yaw += Math.sin(g.tick / 40 + this.id) * 0.02;
     const length = Math.hypot(c.x, c.z);
     if (length > 1) {
       c.x /= length;

@@ -12,6 +12,7 @@ export { botCommand } from "../src/bot-brain";
 export { idle } from "../src/command";
 export { standToSeconds } from "../src/stand-to";
 export { CoopClient, applyCoopDestruction, applyCoopSnapshot } from "../src/coop/client";
+export { decodeSoldier } from "../src/coop/soldier-snapshot";
 export { loadCoopBattle, loadCoopMap } from "../src/coop/maps";
 export { engage, fresh, moveTo, standInRules } from "../src/stand-in-players";
 export { objectiveOpen } from "../src/offensive";

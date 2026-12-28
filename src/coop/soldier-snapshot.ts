@@ -273,7 +273,6 @@ const blank = shaped(["command", ...Object.keys(steady), ...local, ...Object.key
 const ownDefaults: [string, () => unknown][] = [];
 Object.assign(blank, clientOnly());
 for (const [key, field] of passingList) if (field.missing) blank[key] = field.missing();
-const passingKeys = passingList.map(([key]) => key);
 for (const key in blank) {
   const value = blank[key];
   if (value && typeof value === "object") ownDefaults.push([key, () => cloneJson(value)]);
@@ -281,9 +280,14 @@ for (const key in blank) {
 
 export function decodeSoldier(pose: SoldierSnapshot, local?: LocalSoldierSnapshot): Soldier {
   const soldier: Record<string, unknown> = { ...blank };
-  Object.assign(soldier, pose, local);
-  // A field left off, or null, is not happening.
-  for (const key of passingKeys) soldier[key] ??= blank[key];
+  // Only what was sent is looked at: going through every field a soldier can
+  // have took nearly twice as long, 128 times a tick in a full battle.
+  for (const sent of [pose, local] as (Record<string, unknown> | undefined)[])
+    for (const key in sent) {
+      const value = sent[key];
+      // Null is not happening, as when the field is left off.
+      soldier[key] = (value ?? null) === null && key in passing ? blank[key] : value;
+    }
   for (const [key, make] of ownDefaults) if (soldier[key] === blank[key]) soldier[key] = make();
   soldier.command = local?.command ?? { ...idle(), ...pose.command };
   return soldier as unknown as Soldier;
