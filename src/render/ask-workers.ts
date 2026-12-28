@@ -5,19 +5,28 @@ import { battlefieldSurfaces, weaponBake, type SurfaceBaker } from "../surface-b
 import { weaponSurfaces, weaponSurfaceSizes } from "../weapon-surfaces";
 import { foliageMaterial, installModelAtlas, installVehiclePlate, settleBakedSurfaces } from "./materials";
 import { applyLookLight, askForSky, hangSkySteps, type SkyFaces } from "./sky-light";
+import { askForPieces } from "./relight";
 import { askForHands } from "./view-arms";
 import { askForWoods } from "./far-woods";
-import type { Work } from "../engine/sliced-work";
+import { runSliced, type Work } from "../engine/sliced-work";
 import { installCloakCloth } from "./cloaks";
 import { cloakArmyFor, cloakLooks } from "../cloak-look";
 import { factionFor } from "../loadouts";
 
-/** Starts them on everything they can make, the longest and first needed ahead. Returns the sky, to be hung at the end. */
-export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): SkyFaces {
+type Asked = { sky: SkyFaces; hands: Promise<void> };
+
+/** Starts them on everything they can make, the longest and first needed ahead. Returns what is hung at the end. */
+export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): Asked {
   const { map } = self;
   baker.survey(map);
+  // The page comes to the buildings first, and stood idle for them (2.4 s on Spring Offensive).
+  if (map.destruction) askForPieces(self, baker);
   // Soon wanted, and quickly made.
   askForWoods(self, baker, quality);
+  // The soldiers and the shaders wait for the sky and his hands, and only the cover for the textures.
+  // The sky is lit from where the look puts the sun.
+  applyLookLight(self);
+  const asked = { sky: askForSky(self, baker), hands: askForHands(baker) };
   baker.want([
     ...(map.terrain ? (["ground-atlas", "cut-earth"] as const) : []),
     ...(map.terrain && self.look.ground ? (["ground-layers"] as const) : []),
@@ -37,15 +46,28 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   // The cloaks' cloth too, for the armies on this field.
   if (self.cloaksOn)
     for (const team of ["blue", "red"] as const) installCloakCloth(self, cloakLooks[cloakArmyFor(factionFor(map, team))].cloth);
-  askForHands(baker);
-  // It is lit from where the look puts the sun.
-  applyLookLight(self);
-  return askForSky(self, baker);
+  return asked;
 }
 
-/** Hangs the sky and waits for the last of the pictures; then the workers go. */
-export function* hangPictures(self: Renderer, sky?: SkyFaces): Work {
-  if (sky) yield* hangSkySteps(self, sky);
+/** Hangs the sky and waits for the last of the textures; then the workers go. */
+export function* hangPictures(self: Renderer, asked?: Asked): Work {
+  // Behind the cover the soldiers are made meanwhile (src/render/warm-up.ts).
+  if (self.afterwards) {
+    self.lit = runSliced(hangSky(self, asked), { budgetMs: 16 });
+    self.pictures = self.lit.then(() => runSliced(settle(self), { budgetMs: 16 }));
+    // Whoever waits for them hears of a failure.
+    for (const wait of [self.lit, self.pictures]) wait.catch(() => {});
+    return;
+  }
+  yield* hangSky(self, asked);
+  yield* settle(self);
+}
+function* hangSky(self: Renderer, asked?: Asked): Work {
+  if (!asked) return;
+  yield* hangSkySteps(self, asked.sky);
+  yield asked.hands;
+}
+function* settle(self: Renderer): Work {
   yield* settleBakedSurfaces(self);
   self.surfaceBaker?.finish();
   self.surfaceBaker = undefined;

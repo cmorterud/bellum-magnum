@@ -67,7 +67,7 @@ import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
-import { askForPieces, awaitPiece } from "./relight";
+import { awaitPiece } from "./relight";
 import { dress } from "../personal-kit";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig } from "./shared";
 import { vertexTangents } from "../engine/render/mesh-math";
@@ -84,7 +84,6 @@ export function* buildMapSteps(self: Renderer): Work {
   for (const crater of map.destruction?.craters ?? []) self.craterMarks.add(crater);
   // Workers shape the ground meanwhile, when there are any; it is put in place below.
   const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined;
-  if (baker && map.destruction) askForPieces(self, baker);
   baker?.shape(terrainPatchKeys(map), (key) => self.craterMarks.near(key));
   if (map.terrain) yield* self.prepareSurface("mud");
   if (!baker) yield* layGround(self);
@@ -1592,8 +1591,8 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
       yield "soldiers";
     }
   self.boundSoldiers();
-  // The workers' last pieces, his own hands among them.
-  if (self.pictures) yield self.pictures;
+  // The sky, and his own hands. The textures may come later: only the cover waits for them (src/main.ts).
+  if (self.lit) yield self.lit;
   // The player's own hands, a pose at a time so the page stays live.
   for (const [side, pose] of viewHandMeshes) {
     const key = self.kitMeshes?.size;
