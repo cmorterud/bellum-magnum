@@ -1,4 +1,5 @@
 import type * as pc from "playcanvas";
+import { cornersOf } from "./buffer-pages";
 
 // When one piece of scenery changes, the batcher makes every batch of its 32 m
 // cell again, vertex by vertex. In shelled battles 60% of that time went into
@@ -23,7 +24,7 @@ type Internals = {
   destroyBatch(batch: pc.Batch): void;
   create(instances: pc.MeshInstance[], dynamic: boolean, groupId: number): pc.Batch | null;
 };
-type Part = { index: number; mesh: pc.Mesh; material: pc.Material; look: number[]; from: number; to: number };
+type Part = { index: number; mesh: pc.Mesh; material: pc.Material; look: number[]; from: number; to: number; corner: number };
 type Record = { batch: pc.Batch; parts: Map<pc.MeshInstance, Part>; places: Float32Array };
 /** A batch may have something of its own to do when it loses parts (cascade-merge.ts). */
 export type TrimmedBatch = pc.Batch & { trimmed?(kept: ReadonlySet<pc.MeshInstance>): void };
@@ -61,13 +62,15 @@ function recordOf(batch: pc.Batch, shown: pc.MeshInstance[]): Record | undefined
   if (!mesh || !plain(shown[0])) return undefined;
   const parts = new Map<pc.MeshInstance, Part>(),
     places = new Float32Array(shown.length * 16);
-  let at = 0;
+  let at = 0,
+    corner = 0;
   for (const [index, mi] of shown.entries()) {
     const primitive = mi.mesh?.primitive[0];
     if (!primitive?.indexed || !mi.material) return undefined;
-    parts.set(mi, { index, mesh: mi.mesh!, material: mi.material, look: lookOf(mi), from: at, to: at + primitive.count });
+    parts.set(mi, { index, mesh: mi.mesh!, material: mi.material, look: lookOf(mi), from: at, to: at + primitive.count, corner });
     places.set(mi.node.getWorldTransform().data, index * 16);
     at += primitive.count;
+    corner += mi.mesh!.vertexBuffer.numVertices;
   }
   // As the batcher laid it out: each part's triangles after the last's.
   return at === mesh.primitive[0].count && parts.size === shown.length ? { batch, parts, places } : undefined;
@@ -103,12 +106,39 @@ function trim({ batch, parts }: Record, shown: pc.MeshInstance[]) {
   (batch as TrimmedBatch).trimmed?.(kept);
 }
 
+type Stream = { name: string; offset: number; stride: number; size: number };
+const colours = (buffer: pc.VertexBuffer) => (buffer.format.elements as unknown as Stream[]).find((e) => e.name === "COLOR");
+// Copies a part's vertex colours to where its corners lie in the batch's buffer.
+function recolour({ batch, parts }: Record, mi: pc.MeshInstance) {
+  const own = mi.mesh!.vertexBuffer,
+    mesh = batch.meshInstance!.mesh!,
+    from = colours(own),
+    to = colours(mesh.vertexBuffer);
+  if (!from || !to || from.size !== to.size || from.stride !== from.size || to.stride !== to.size) return false;
+  const bytes = own.numVertices * from.size,
+    at = to.offset + (cornersOf(mesh).from + parts.get(mi)!.corner) * to.size;
+  new Uint8Array(mesh.vertexBuffer.lock() as ArrayBuffer).set(new Uint8Array(own.lock() as ArrayBuffer, from.offset, bytes), at);
+  mesh.vertexBuffer.unlock(at, bytes);
+  return true;
+}
+
 /** Install last: a batch is kept with whatever the other installers added to it. */
 export function installKeptBatches(batcher: pc.BatchManager) {
   const internals = batcher as unknown as Internals,
     { generate, destroyBatch, create } = internals,
     records = new WeakMap<pc.Batch, Record>(),
-    stats = { kept: 0, trimmed: 0, made: 0 };
+    owners = new WeakMap<pc.MeshInstance, pc.Batch>(),
+    stats = {
+      kept: 0,
+      trimmed: 0,
+      made: 0,
+      /** A part whose mesh has new vertex colours and nothing else new: true once its batch shows them. */
+      repaint(mi: pc.MeshInstance) {
+        const batch = owners.get(mi),
+          record = batch?.meshInstance ? records.get(batch) : undefined;
+        return !!record?.parts.has(mi) && same(record, mi) && recolour(record, mi);
+      },
+    };
   // Batches the generate under way would have thrown away.
   let held: Set<pc.Batch> | undefined;
   let holder: Map<pc.MeshInstance, pc.Batch>;
@@ -177,7 +207,10 @@ export function installKeptBatches(batcher: pc.BatchManager) {
   function make(this: Internals, instances: pc.MeshInstance[], shown: pc.MeshInstance[], groupId: number) {
     const batch = create.call(this, instances, false, groupId),
       made = batch && shown.length ? recordOf(batch, shown) : undefined;
-    if (made) records.set(batch!, made);
+    if (made) {
+      records.set(batch!, made);
+      for (const mi of made.parts.keys()) owners.set(mi, batch!);
+    }
     stats.made++;
     return batch;
   }
