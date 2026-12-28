@@ -1,20 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { setScreenSamples } from "./screen-samples";
 
-const device = (samples: number, maxSamples = 4) => ({ samples, maxSamples, _defaultFramebufferChanged: false });
+const device = (samples: number, maxSamples = 4) => ({ samples, maxSamples, backBufferSize: { set: vi.fn() } });
 
 describe("the canvas's samples", () => {
   it("has the engine make the canvas target again only when they change", () => {
     const d = device(4);
     setScreenSamples(d, 4);
-    expect(d).toEqual({ samples: 4, maxSamples: 4, _defaultFramebufferChanged: false });
+    expect(d.samples).toBe(4);
+    expect(d.backBufferSize.set).not.toHaveBeenCalled();
     setScreenSamples(d, 1);
-    expect(d).toEqual({ samples: 1, maxSamples: 4, _defaultFramebufferChanged: true });
+    expect(d.samples).toBe(1);
+    expect(d.backBufferSize.set).toHaveBeenCalledWith(0, 0);
   });
 
   it("never asks for more than the device has", () => {
     const d = device(1, 1);
     setScreenSamples(d, 4);
-    expect(d).toEqual({ samples: 1, maxSamples: 1, _defaultFramebufferChanged: false });
+    expect(d.samples).toBe(1);
+    expect(d.backBufferSize.set).not.toHaveBeenCalled();
   });
 });
