@@ -11,7 +11,9 @@
 //
 //   --map a,b         maps to open (default spring-offensive); "read-spring-offensive"
 //                     has the visitor pick that map, read the website for 12 s and
-//                     press its Play button, and times from that click
+//                     press its Play button, and times from that click; "quick-spring-offensive"
+//                     presses it after 2.5 s. "slow-" before any of these, or before a map, puts
+//                     the visitor on a 10 Mbit/s connection
 //   --headless        software drawing: the page's own work only
 //   --headless-gpu    no window, on the graphics card (a cloud GPU)
 //   --no-build        keep dist-load/ as it is
@@ -21,9 +23,10 @@
 //   --no-cpu          no sampling: the times alone
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { platform, tmpdir } from "node:os";
+import { gzipSync } from "node:zlib";
 import { extname, join, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { programsOf } from "../src/program-list.ts";
@@ -60,18 +63,46 @@ const mime = {
   ".glb": "model/gltf-binary",
   ".json": "application/json",
 };
+// A slow visitor's connection: everything he fetches shares it, packed as the live site sends it.
+const slowBytes = 10e6 / 8,
+  slowLagMs = 40,
+  packed = new Map();
+let connected = Infinity,
+  lineFree = 0;
+async function sendSlowly(response, body) {
+  await delay(slowLagMs);
+  for (let at = 0; at < body.length; at += 16384) {
+    const part = body.subarray(at, at + 16384),
+      now = performance.now();
+    lineFree = Math.max(lineFree, now) + (part.length / connected) * 1000;
+    if (lineFree > now + 1) await delay(lineFree - now);
+    if (response.destroyed) return;
+    response.write(part);
+  }
+  response.end();
+}
+/** Packed before the visitor comes: he needs the processor. */
+async function pack(file) {
+  if (!packed.has(file)) packed.set(file, gzipSync(await readFile(file)));
+  return packed.get(file);
+}
+const packable = /\.(js|css|html|json|svg|wasm)$/;
 const server = createServer(async (request, response) => {
   try {
     const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname).slice(sitePath.length),
       file = resolve(dist, !path || path.endsWith("/") ? path + "index.html" : path);
     if (!file.startsWith(dist + sep)) throw Error();
-    const body = await readFile(file);
+    const slow = connected < Infinity,
+      zipped = slow && packable.test(file),
+      body = await (zipped ? pack(file) : readFile(file));
     // Kept by the browser as the live site's named-by-content files are.
     response.writeHead(200, {
       "Content-Type": mime[extname(file)] ?? "application/octet-stream",
       "Cache-Control": path.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+      ...(zipped ? { "Content-Encoding": "gzip" } : {}),
     });
-    response.end(body);
+    if (slow) await sendSlowly(response, body);
+    else response.end(body);
   } catch {
     response.writeHead(404).end();
   }
@@ -147,11 +178,13 @@ const list = JSON.parse(await readFile(join(root, "src/program-list.json"), "utf
   nameOf = (map, { vertex, fragment, attributes }) => JSON.stringify([map, vertex, fragment, attributes]),
   listed = new Set(Object.keys(list.maps).flatMap((map) => programsOf(list, map).map((program) => nameOf(map, program))));
 const knownLines = new Set(list.lines);
-const results = [],
-  readingMs = 12_000;
+const results = [];
 for (const entry of maps) {
-  const reads = entry.startsWith("read-"),
-    map = entry.replace(/^read-/, "");
+  const [, slowly, way, map] = /^(slow-)?(read-|quick-)?(.+)$/.exec(entry),
+    reads = !!way,
+    readingMs = way === "quick-" ? 2500 : 12_000;
+  connected = slowly ? slowBytes : Infinity;
+  if (slowly) for (const name of await readdir(join(dist, "assets"))) if (packable.test(name)) await pack(join(dist, "assets", name));
   const profileDir = await mkdtemp(join(tmpdir(), "load-profile-"));
   const chrome = spawn(
     chromePath,
