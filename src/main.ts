@@ -34,6 +34,7 @@ import { recordDrawBreakdown } from "./engine/render/draw-breakdown";
 import { gpuHideSwitch, installGpuHide } from "./gpu-hide";
 import { prepareNavigationWork } from "./navigation";
 import { spawnRoutes } from "./spawn-front";
+import { prepareRelief } from "./tactical-terrain";
 import { Afterwards } from "./render/afterwards";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -348,6 +349,7 @@ try {
   const briefingOver = () => started || leavingForMap || coverWaited;
   const warmUp = function* () {
     if (spawnRoutes.checked && (bots || training)) yield* prepareNavigationWork(map);
+    yield* prepareRelief(map);
     performance.mark("load:routes");
     if (renderReview || coopSmoke) return;
     const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, {
