@@ -147,9 +147,9 @@ const inputState = (stepTicks: StepTicks) => ({
   fair: new FairPlayStats(),
 });
 
-// Each tick's share for the bots here (BotScheduler.pace). At a quarter, steps over their
-// time fell from 12% to 7% on Mons and 7% to 4% on Gallipoli (Node with no optimizing
-// compiler, 2026-12-28), and bots still reached their goals in every progress battle.
+// Each tick's share for the bots here (BotScheduler.pace). At 0.3, steps over their time
+// fell from 12% to 7% on Mons and 7% to 4% on Gallipoli, and 0.15 did no better (Node with no
+// optimizing compiler, 2026-12-28). At a quarter bots still passed every progress battle.
 const roomPace = 0.25;
 
 export class CoopRoom {
