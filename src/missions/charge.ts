@@ -60,7 +60,7 @@ export const chargeRules = {
   flees: 25,
   // The enemy opens fire at this range, and one man in so many has a player in his sights.
   range: 420,
-  atPlayers: { recruit: 0.07, regular: 0.1, veteran: 0.14 },
+  atPlayers: { recruit: 0.07, regular: 0.1, veteran: 0.125 },
   // How wide he shoots at a galloping horse, radians.
   wide: { recruit: 0.024, regular: 0.018, veteran: 0.014 },
   // The share of the other riders who go down before the first trench.

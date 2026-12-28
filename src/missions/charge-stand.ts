@@ -17,13 +17,13 @@ export const standRules = {
   // Men in a wave for one player; the last comes from two sides at once.
   men: { recruit: 3, regular: 4, veteran: 3 },
   // And the share of that more for each friend.
-  each: { recruit: 0.35, regular: 0.35, veteran: 0.5 },
+  each: { recruit: 0.2, regular: 0.2, veteran: 0.35 },
   // A man this near a well with nobody of ours this near him has it burning in so many seconds.
   at: 4.5,
   kept: 4,
   lights: { recruit: 6, regular: 5, veteran: 4 },
   // And it goes up so many seconds later.
-  fuse: { recruit: 30, regular: 26, veteran: 23 },
+  fuse: { recruit: 30, regular: 28, veteran: 23 },
 };
 const S = standRules;
 const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
