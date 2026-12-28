@@ -370,7 +370,7 @@ export function rayHull(t: Tank, a: V3, b: V3): number {
   return t0;
 }
 
-export function rayTanks(g: Game, a: V3, b: V3, ignore?: Tank): { t: number; tank?: Tank } {
+export function rayTanks(g: Partial<Pick<Game, "tanks">>, a: V3, b: V3, ignore?: Tank): { t: number; tank?: Tank } {
   let best = 1,
     hit: Tank | undefined;
   for (const tank of g.tanks?.list ?? []) {

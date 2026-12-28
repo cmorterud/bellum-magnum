@@ -3,8 +3,11 @@
 // and its searchlight, and the lanterns of the men who come to see to it.
 import * as pc from "playcanvas";
 import { backdropBoxMesh, type BackdropBox } from "../backdrop";
+import { joined, turned } from "../bomb-geometry";
+import type { FigureMesh } from "../figure-geometry";
 import { groundHeight, type MapDefinition } from "../map";
-import { bunkHeight, bunks, dugout, generator, gong, pit, room, searchlight, steps } from "../missions/raid-ground";
+import { bunkHeight, bunks, dugout, generator, gong, pit, room, searchlight, stacks, steps } from "../missions/raid-ground";
+import { blownFor, storeRules } from "../missions/raid-store";
 import { blackedOut, nightLamps, nightRules } from "../night";
 import type { Renderer } from "../rendering";
 import type { RenderScene } from "./scene";
@@ -31,6 +34,76 @@ function gongBoxes(map: MapDefinition): BackdropBox[] {
     { x, y: y + 0.93, z, w: 0.21, h: 0.04, d: 0.21, color: brass },
     { x: x - 0.02, y: y + 1.05, z: z + 0.3, w: 0.05, h: 0.62, d: 0.05, color: wood },
   ];
+}
+
+/** The bombs of one stack, stood on their tails before the crates and in two rows on top of them. */
+function bombMeshes(map: MapDefinition, { bay, fuse }: (typeof stacks)[number]) {
+  const y = groundHeight(fuse.x, fuse.z, map),
+    at: [x: number, y: number, z: number][] = [];
+  for (let i = 0; i < 6; i++) at.push([bay.x1 - 1.4, y, fuse.z - 0.68 + i * 0.27]);
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 6; i++) at.push([bay.x1 - 0.95 + row * 0.36, y + 0.86, fuse.z - 0.72 + i * 0.29]);
+  const parts: { color: string; rings: [y: number, radius: number][] }[] = [
+    {
+      color: "#66614c",
+      rings: [
+        [0, 0.075],
+        [0.03, 0.1],
+        [0.34, 0.112],
+        [0.46, 0.09],
+        [0.55, 0.045],
+      ],
+    },
+    {
+      color: "#8c3a2c",
+      rings: [
+        [0.1, 0.108],
+        [0.15, 0.111],
+      ],
+    },
+    {
+      color: brass,
+      rings: [
+        [0.54, 0.042],
+        [0.6, 0.034],
+        [0.63, 0.012],
+      ],
+    },
+  ];
+  return parts.map(({ color: tint, rings }) => ({
+    tint,
+    mesh: joined(
+      ...at.map(([x, up, z]) =>
+        turned(
+          rings.map(([h, r]) => [up + h, r]),
+          10,
+          x,
+          z,
+        ),
+      ),
+    ),
+  }));
+}
+
+/** What stands about them: the board that warns of them, and the fuse. */
+function stackBoxes(map: MapDefinition, { bay, fuse }: (typeof stacks)[number]): BackdropBox[] {
+  const y = groundHeight(fuse.x, fuse.z, map),
+    out: BackdropBox[] = [];
+  // The board on its post.
+  out.push({ x: bay.x1 - 0.2, y, z: bay.z0 + 0.12, w: 0.07, h: 1.95, d: 0.07, color: wood });
+  out.push({ x: bay.x1 - 0.26, y: y + 1.55, z: bay.z0 + 0.42, w: 0.04, h: 0.34, d: 0.62, color: "#a89a72" });
+  out.push({ x: bay.x1 - 0.285, y: y + 1.6, z: bay.z0 + 0.42, w: 0.02, h: 0.05, d: 0.5, color: "#7c2f25" });
+  // The slow match, run from the bombs along the floor to where a man can reach it.
+  for (let i = 0; i < 5; i++)
+    out.push({
+      x: fuse.x + 0.25 + i * 0.26,
+      y: y + 0.02,
+      z: fuse.z + 0.12 + Math.sin(i * 1.9) * 0.06,
+      w: 0.28,
+      h: 0.025,
+      d: 0.03,
+      color: "#b7a67c",
+    });
+  return out;
 }
 
 /** The dugout: plank walls, props and beams, bunks, the map table, a stove and coats on pegs. */
@@ -231,6 +304,7 @@ function shaftMesh(device: pc.GraphicsDevice) {
   }
   const mesh = new pc.Mesh(device);
   mesh.setPositions(positions);
+  mesh.setNormals(positions.map((_, i) => (i % 3 === 2 ? 1 : 0)));
   mesh.setColors(colors);
   mesh.setIndices(indices);
   mesh.update(pc.PRIMITIVE_TRIANGLES);
@@ -238,6 +312,9 @@ function shaftMesh(device: pc.GraphicsDevice) {
 }
 
 interface RaidView {
+  gong: pc.Entity;
+  /** The stacks of the store, with the spark that runs along the fuse of each. */
+  stacks: { body: pc.Entity; spark: pc.Entity; y: number }[];
   sleepers: { at: { x: number; z: number }; body: pc.Entity }[];
   bulbs: { light: pc.Entity; at: pc.Vec3; glass: pc.Entity }[];
   head: pc.Entity;
@@ -270,7 +347,22 @@ export function buildRaid(self: Renderer) {
     e.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, self.paintedMaterial(), e)], castShadows: false });
     return e;
   };
-  model("raid things", [...gongBoxes(map), ...dugoutBoxes(map), ...powerBoxes(map, power.searchlight), ...bulbBoxes(map, lamps)]);
+  model("raid things", [...dugoutBoxes(map), ...powerBoxes(map, power.searchlight), ...bulbBoxes(map, lamps)]);
+  /** Round things of one paint each, as part of a model. */
+  const paint = (to: pc.Entity, parts: { tint: string; mesh: FigureMesh }[]) => {
+    for (const { tint, mesh } of parts) {
+      const e = self.joint("round", to),
+        shape = new pc.Mesh(self.app.graphicsDevice),
+        c = color(tint);
+      shape.setPositions(mesh.positions);
+      shape.setNormals(mesh.normals);
+      shape.setColors(Array.from({ length: mesh.positions.length / 3 }, () => [c.r ** 2.2, c.g ** 2.2, c.b ** 2.2, 1]).flat());
+      shape.setIndices(mesh.indices);
+      shape.update(pc.PRIMITIVE_TRIANGLES);
+      e.addComponent("render", { meshInstances: [new pc.MeshInstance(shape, self.paintedMaterial(), e)], castShadows: false });
+    }
+    return to;
+  };
   const sleepers = bunks.map((at) => ({ at, body: model("sleeper", sleeperBoxes(at)) }));
   const glass = (name: string, tint: string, size: number, parent: pc.Entity) => {
     const e = self.joint(name, parent);
@@ -312,13 +404,30 @@ export function buildRaid(self: Renderer) {
     veil = new pc.MeshInstance(shaftMesh(self.app.graphicsDevice), air, shaft);
   veil.castShadow = false;
   shaft.addComponent("render", { meshInstances: [veil], castShadows: false, receiveShadows: false });
+  const stores = stacks.map((s) => {
+    const spark = omni("fuse", "#ffb15a", 2.4, 6);
+    glass("fuse spark", "#ffe2a0", 0.07, spark);
+    spark.enabled = false;
+    return { body: paint(model("shell stack", stackBoxes(map, s)), bombMeshes(map, s)), spark, y: groundHeight(s.fuse.x, s.fuse.z, map) };
+  });
   const lanterns = [0, 1].map(() => {
     const e = omni("lantern", "#ffb765", 1.7, 8);
     glass("lantern glass", "#ffc37a", 0.13, e);
     e.enabled = false;
     return e;
   });
-  views.set(self, { sleepers, bulbs, head, pool, shaft, lens, lanterns, aim: new pc.Vec3(searchlight.x - 40, 0, 0) });
+  views.set(self, {
+    gong: model("gong", gongBoxes(map)),
+    stacks: stores,
+    sleepers,
+    bulbs,
+    head,
+    pool,
+    shaft,
+    lens,
+    lanterns,
+    aim: new pc.Vec3(searchlight.x - 40, 0, 0),
+  });
 }
 
 export function drawRaid(self: Renderer, g: RenderScene) {
@@ -334,6 +443,19 @@ export function drawRaid(self: Renderer, g: RenderScene) {
     let nearer = 0;
     for (const other of view.bulbs) if (other.at.distance(eye) < far) nearer++;
     b.light.light!.enabled = far < lit.reach && nearer < lit.most;
+  }
+  view.gong.enabled = !m.goals.some((q) => q.id === "gong" && q.done);
+  const gone = blownFor(g) !== undefined;
+  for (const [i, s] of view.stacks.entries()) {
+    const since = m.tally[`fuse${i + 1}`];
+    s.body.enabled = !gone;
+    s.spark.enabled = !gone && since !== undefined;
+    if (!s.spark.enabled) continue;
+    // It creeps along the match and spits as it goes.
+    const { fuse } = stacks[i],
+      along = Math.min(1, (g.tick - since) / storeRules.burn);
+    s.spark.setPosition(fuse.x + 0.25 + along * 1.05, s.y + 0.09, fuse.z + 0.12);
+    s.spark.light!.intensity = 1.8 + Math.sin(g.tick * 2.3) * 0.5 + Math.sin(g.tick * 5.1) * 0.5;
   }
   const shining = m.tally.beamX !== undefined;
   view.pool.enabled = view.shaft.enabled = view.lens.enabled = shining;

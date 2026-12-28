@@ -3,6 +3,7 @@
 // tick's Command is built from them). One object instead of module variables
 // in main.ts, so the page's parts can share it without a host passing each.
 import type { Command } from "../command";
+import type { Vec } from "../engine/vec";
 import type { WorkKind } from "../hold-works";
 import type { WeaponSlot } from "../loadouts";
 
@@ -40,6 +41,8 @@ export const buttons = {
   pendingSalute: false,
   pendingRally: false,
   pendingSpot: false,
+  // With the map open: the place on it he pointed at (src/spotting.ts).
+  pendingPoint: undefined as Vec | undefined,
   pendingArtillery: undefined as Command["artillery"],
   pendingFlare: undefined as Command["flare"],
   pendingGas: undefined as Command["gasStrike"],

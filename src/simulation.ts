@@ -63,6 +63,8 @@ import type { Strafe } from "./strafe-path";
 import { shiftClocks } from "./shift-clocks";
 import { advanceScenes, readyScenes, sceneCommand, sceneHolds } from "./phase-scenes";
 import { lullCommand } from "./lull";
+import type { MomentState } from "./moment-plan";
+import { advanceMoment, createMoment, workMoment } from "./moments";
 import { advanceMine, createMine, type MineState } from "./mine";
 import { advanceStrafes } from "./strafing-run";
 import { earnValour, observeValour, spendValour } from "./valour";
@@ -239,6 +241,7 @@ export class Game {
   strafeSequence = 0;
   // The mine under this field (src/mine.ts).
   mine?: MineState;
+  moment?: MomentState; // the battlefield's great moment (src/moments.ts)
   // Each player's section of bots, by his id (src/section.ts).
   sections: Record<number, Section> = {};
   bursts: Burst[] = [];
@@ -548,6 +551,7 @@ export class Game {
     this.picture = createPicture(this);
     this.reinforcements = createReinforcements(this);
     this.mine = createMine(this);
+    this.moment = createMoment(this);
     readyScenes(this, options.scenes !== false);
     this.lulls = options.lulls !== false;
     if (options.standTo && options.standTo > 0 && !this.offensive?.zeroHour) {
@@ -603,6 +607,7 @@ export class Game {
       flareState: this.flares,
       strafes: this.strafes,
       ...(this.mine ? { mine: this.mine } : {}),
+      ...(this.moment ? { moment: this.moment } : {}),
       sections: this.sections,
       bursts: this.bursts,
       flames: this.flames,
@@ -999,7 +1004,7 @@ export class Game {
         rescuing = true;
       } else if (updateTending(this, p, c)) rescuing = true;
       else if (this.mission && workGoal(this, p, c)) rescuing = true;
-      else if (workGun(this, p, c) || workBarricade(this, p, c)) rescuing = true;
+      else if (workGun(this, p, c) || workBarricade(this, p, c) || workMoment(this, p, c)) rescuing = true;
       // Dropping the empty kit consumes this press, even beside another interactable.
       const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this, p);
       if (droppedFlame) dropFlame(this, p);
@@ -1162,6 +1167,7 @@ export class Game {
     advanceFlares(this);
     advanceStrafes(this);
     advanceMine(this);
+    advanceMoment(this);
     advanceCtf(this);
     for (const s of this.scoring !== "eliminations" && this.scoring !== "ctf" && !sceneHolds(this) ? this.sectors : []) {
       // Attack and defend: a flag outside the open phase is locked.

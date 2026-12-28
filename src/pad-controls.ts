@@ -133,7 +133,7 @@ export const padActionLabels: Record<PadAction, string> = {
   mask: "Gas mask",
   salute: "Co-op salute",
   rally: "Co-op regroup",
-  spot: "Spot (online)",
+  spot: "Point out to squad (online)",
   glasses: "Call artillery",
 };
 

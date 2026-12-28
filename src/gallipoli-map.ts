@@ -1,3 +1,4 @@
+import { nekSlides, slideWay } from "./gallipoli-slide";
 import { groundHeight, hillHeight, type Box, type MapDefinition, type TrenchLine } from "./map";
 import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
@@ -475,8 +476,9 @@ const gallipoli = onceWork(function* () {
       ],
       waves: true,
       stand: true,
-      // ANZAC won 3 of 4 bot matches at 40 a side with these (2026-12-24).
-      pool: { perSoldier: 4.5, perPhase: 1.25 },
+      // With the quiet after each flag and the Nek's cliff to blow, ANZAC won 9 of 10
+      // bot matches at 40 a side with 4.5 and 1.25, and 4 of 13 with 3 and 1 (2026-12-28).
+      pool: { perSoldier: 3.5, perPhase: 1 },
       clock: { start: 450, perPhase: 240 },
       // August 1915: the ships and the few guns ashore shelled the Ottoman
       // trenches, then lifted at zero hour and the line went over. There was no
@@ -485,6 +487,7 @@ const gallipoli = onceWork(function* () {
       // whistles blow again.
       zeroHour: { bombardSeconds: 20, phaseBombard: 8 },
     },
+    moment: nekSlides(),
     boxes,
     vegetation,
     terrain,
@@ -885,6 +888,7 @@ const gallipoli = onceWork(function* () {
   });
 
   // Fine waypoints through the flag works and every trench route, joined to the coarse field graph.
+  map.navigationPoints!.push(...slideWay());
   for (const f of sectors)
     for (let x = -10; x <= 10; x += 2) for (let z = -10; z <= 10; z += 2) map.navigationPoints!.push({ x: f.x + x, z: f.z + z });
   for (const r of [...terrain.communicationRoutes!, ...terrain.branchRoutes!])

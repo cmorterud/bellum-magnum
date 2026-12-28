@@ -712,7 +712,7 @@ export class BattleFxCore {
     }
   }
 
-  // Masonry coming down (src/render/landmark-fall.ts): pale dust that billows
+  // Masonry coming down (src/render/moment-fall.ts): pale dust that billows
   // out along the ground, climbs and hangs in the street.
   stoneDust(at: V3, size: number, seed: number) {
     const r = (salt: number) => hash(seed, salt);

@@ -240,6 +240,7 @@ export function hastenZeroHour(g: Game, left: number) {
   g.duration -= cut;
   g.offensive!.deadline -= cut;
   if (g.mine) g.mine.at -= cut;
+  if (g.moment) g.moment.opens -= cut;
   for (const team of ["blue", "red"] as const) g.artillery.readyAt[team] -= cut;
 }
 

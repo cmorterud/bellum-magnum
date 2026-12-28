@@ -28,6 +28,8 @@ export interface MineTile {
   z: number;
   px: number;
   pz: number;
+  /** A patch of the battlefield's great moment instead (src/moment-ground.ts). */
+  moment?: true;
 }
 
 const topOf = (map: MapDefinition) => (map.terrain?.bankHeight ?? 0) + mineShape.lip;

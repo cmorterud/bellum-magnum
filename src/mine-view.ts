@@ -12,13 +12,18 @@ export function mineLine(g: MineScene): string | undefined {
   const m = g.mine,
     p = g.localPlayer;
   if (!m || !p || p.hp <= 0 || g.phase !== "playing") return;
-  const left = m.at - g.tick;
-  if (left <= 0) return left > -45 || left < -150 ? undefined : "THE MINE IS UP · TAKE THE CRATER";
+  const left = m.at - g.tick,
+    seconds = Math.ceil(left / 30),
+    near = dist(p, m) < mineLethal(g.map) + mineRules.clearance,
+    words = g.map.moment?.words;
+  // The store that players blow up on a raid (src/missions/raid-store.ts).
+  if (g.map.mission)
+    return left <= 0 || left > mineRules.warning ? undefined : near ? `GET CLEAR · ${seconds}` : `BOTH FUSES BURN · ${seconds}`;
+  if (left <= 0) return left > -45 || left < -150 ? undefined : `${words?.done ?? "THE MINE IS UP"} · TAKE THE CRATER`;
   if (left > mineRules.warning) return;
-  const seconds = Math.ceil(left / 30);
-  if (dist(p, m) < mineLethal(g.map) + mineRules.clearance) return `YOU ARE ON THE MINE · GET CLEAR · ${seconds}`;
-  if (left > mineRules.warning - 150) return `MINE UNDER NO MAN'S LAND · ${seconds} SECONDS`;
-  return left <= 300 ? `MINE · ${seconds}` : undefined;
+  if (near) return `YOU ARE ${words?.under ?? "ON THE MINE"} · GET CLEAR · ${seconds}`;
+  if (left > mineRules.warning - 150) return `${words?.name ?? "MINE UNDER NO MAN'S LAND"} · ${seconds} SECONDS`;
+  return left <= 300 ? `${words?.name ?? "MINE"} · ${seconds}` : undefined;
 }
 
 /** How hard the ground trembles before it goes up, 0 to 1. */

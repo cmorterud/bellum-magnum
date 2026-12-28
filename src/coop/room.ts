@@ -37,7 +37,7 @@ import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
 import { SoldierRelay, type RelayView } from "./soldier-relay";
-import { spotFrom, spotRules, spotShowing, type SpotMark } from "../spotting";
+import { pointOut, spotShowing, type SpotMark } from "../spotting";
 import { warmTankRoutes, type Tank } from "../tanks";
 import { roundHonours, RoundLedger, type RoundHonours } from "../round-honours";
 import { allowedRewind, FairPlayStats, fairPlayRules, StepBudget } from "./fair-play";
@@ -73,7 +73,10 @@ export function foldInputs(older: Input, newer: Input): Input {
   const input: Input = { ...newer, command };
   if (older.salute) input.salute = true;
   if (older.rally) input.rally = true;
-  if (older.spot) input.spot = true;
+  if (older.spot && !newer.spot) {
+    input.spot = true;
+    if (older.point) input.point = older.point;
+  }
   return input;
 }
 // Held stances and views (crouch, prone, first person, aim) don't count: a
@@ -239,7 +242,7 @@ export class CoopRoom {
     }
     // A newcomer's inputs count from one again.
     this.inputs[seat] = inputState(this.stepTicks);
-    this.rallies[seat] = null;
+    this.rallies[seat] = this.spots[seat] = null;
     this.game.selectLoadout(p, kit);
     // Change kit on the spot unless the soldier is busy with a gun, tank or
     // wound; then the kit comes with the next life.
@@ -268,7 +271,7 @@ export class CoopRoom {
       this.game.players[seat].name = undefined;
     }
     this.clearInput(seat);
-    this.rallies[seat] = null;
+    this.rallies[seat] = this.spots[seat] = null;
   }
 
   seated(seat: Seat) {
@@ -285,10 +288,20 @@ export class CoopRoom {
     return Math.max(0, now - this.inputs[seat].activeAt);
   }
 
+  /**
+   * Whether a mission leaves this player nothing to do but watch: fallen or
+   * down until someone helps, on his way in an aeroplane or under a parachute,
+   * or carried along by his horse. That is not being idle, however long it lasts.
+   */
+  private waitsHisTurn(seat: Seat) {
+    const p = this.game.players[seat];
+    return !!this.game.mission && (p.hp <= 0 || !!p.downed || !!p.aloft || p.chute !== undefined || !!p.horse);
+  }
+
   input(seat: Seat, input: Input, now: number) {
     const state = this.inputs[seat];
     if (input.sequence <= state.received) return;
-    if (activeInput(input, state.view)) state.activeAt = now;
+    if (activeInput(input, state.view) || this.waitsHisTurn(seat)) state.activeAt = now;
     state.view = { yaw: input.command.yaw, pitch: input.command.pitch };
     state.received = input.sequence;
     state.lastReceivedAt = now;
@@ -419,9 +432,7 @@ export class CoopRoom {
           if (beckonHandsFree(player, tick, command)) point.beckon = true;
           this.rallies[seat] = point;
         }
-        const lastSpot = this.spots[seat];
-        if (entry.spot && player.hp > 0 && (!lastSpot || tick - lastSpot.tick >= spotRules.cooldownTicks))
-          this.spots[seat] = spotFrom(this.game, player, command.yaw, command.pitch) ?? lastSpot;
+        if (entry.spot && player.hp > 0) pointOut(this.game, player, this.spots, command, entry.point);
         if (
           entry.salute &&
           tick - this.salutes[seat] >= saluteCooldownTicks &&
@@ -632,6 +643,7 @@ export function battleSnapshot(
     flares: g.flares,
     strafes: g.strafes,
     ...(g.mine ? { mine: g.mine } : {}),
+    ...(g.moment ? { moment: g.moment } : {}),
     sections: g.sections,
     fires: g.fires,
     offensive: g.offensive,

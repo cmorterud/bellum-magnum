@@ -1,3 +1,4 @@
+import { mineMoment } from "./mine-moment";
 import { groundHeight, hillHeight, type MapDefinition, type Box, type WireSegment } from "./map";
 import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
@@ -467,6 +468,30 @@ const verdun = onceWork(function* () {
     boxes.push(...placed);
     return placed;
   })();
+  // The magazine's great moment (src/moments.ts): a charge at its door, or shells
+  // through its roof, and it goes up with the wood round it.
+  {
+    const vault = verdunLandmarkBoxes.find((b) => b.id === "verdun-landmark-magazine-earth")!;
+    Object.assign(
+      verdunMap,
+      mineMoment(verdunMap, vault, {
+        id: "powder-magazine",
+        by: "either",
+        charge: { x: vault.x, z: vault.z - vault.d / 2 - 2 },
+        opens: 60,
+        strength: 420,
+        pieces: "verdun-landmark-magazine-",
+        fells: 36,
+        words: {
+          name: "THE POWDER MAGAZINE",
+          light: "BLOW THE MAGAZINE",
+          under: "ON THE MAGAZINE",
+          done: "THE POWDER MAGAZINE HAS GONE UP",
+          weapon: "Powder magazine",
+        },
+      }),
+    );
+  }
   // Fleury itself (laid out after the woods, clear of every trunk): by June 1916 the village was a field of brick and stone with
   // only knee-high wall stumps tracing where its houses stood along the street.
   // Each plot keeps a few broken stretches of its outline (low enough to vault,

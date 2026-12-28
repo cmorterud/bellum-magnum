@@ -21,14 +21,14 @@ export const watchRules = {
   // Half the angle he takes in, and how far he makes out a man standing, crouching, crawling or lying still, as a share of what the light allows.
   view: 1.05,
   stance: { standing: 1, crouched: 0.62, prone: 0.38 },
-  flat: { recruit: 0.12, regular: 0.16, veteran: 0.2 },
+  flat: { recruit: 0.12, regular: 0.16, veteran: 0.18 },
   // How fast doubt grows at the edge of sight and right in front of him, a second.
   edge: 0.45,
   near: 2.8,
-  sharp: { recruit: 0.4, regular: 0.6, veteran: 0.8 },
+  sharp: { recruit: 0.4, regular: 0.6, veteran: 0.65 },
   // This close and in front of him, nobody is overlooked, but for a man lying still in the dark on the easier levels.
   plain: 2.6,
-  treads: { recruit: 1.1, regular: 1.3, veteran: 1.7 },
+  treads: { recruit: 1.1, regular: 1.3, veteran: 1.5 },
   // Metres a runner and a walker are heard at; a man bent low makes no noise worth turning for.
   runs: 15,
   walks: 6.5,
@@ -41,7 +41,7 @@ export const watchRules = {
   turns: 0.3,
   goes: 0.5,
   // How long he stands staring and shouting before the alarm is up.
-  shouts: { recruit: 100, regular: 75, veteran: 56 },
+  shouts: { recruit: 100, regular: 75, veteran: 70 },
   // A shot or a bomb this near is no mistaking; further off, up to `shot`, it sends him to look.
   shotSure: 26,
   shot: 75,
@@ -50,7 +50,7 @@ export const watchRules = {
   // A dead comrade is seen this near.
   body: 11,
   // Under a flare whoever moves is made out this far off; whoever keeps slower than `still` is no plainer than in the dark.
-  flare: { recruit: 40, regular: 55, veteran: 65 },
+  flare: { recruit: 40, regular: 55, veteran: 60 },
   still: 0.4,
   // In deep water a man shows this share of himself, unless he runs.
   water: { deep: 0.25, shows: 0.6 },
@@ -319,7 +319,7 @@ function walk(g: Game, p: Soldier, s: Sentry, c: Command, to: V3): boolean {
   c.yaw = turnToward(p.yaw, facing(p, next), 0.12);
   // He turns before he steps off.
   if (Math.abs(angleDelta(c.yaw, facing(p, next))) > 0.8) return true;
-  const pace = s.doubt >= watchRules.goes ? watchRules.strides : watchRules.pace;
+  const pace = s.gapes ? 1 : s.doubt >= watchRules.goes ? watchRules.strides : watchRules.pace;
   c.x = ((next.x - p.x) / d) * pace;
   c.z = ((next.z - p.z) / d) * pace;
   return true;

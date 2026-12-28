@@ -3,7 +3,7 @@ import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, mapWork, onceWork } from "./lazy-map";
 import { buildCity, citySites, cityStreets } from "./mons-city";
-import { addNimyLandmarks } from "./nimy-landmarks";
+import { addNimyLandmarks, bridgeFalls } from "./nimy-landmarks";
 
 // Mons, on the canal, Sunday 23 August 1914. The 4th Royal Fusiliers held the
 // bridges over the Mons-Conde canal and fell back through the town. Cody asked
@@ -38,7 +38,7 @@ export const villageCanal: Canal = {
   crossings: [
     // The railway bridge (Dease's machine guns held its town end), the road
     // swing bridge, and the lock gates further along.
-    { id: "railway-bridge", x: canalX, z: -52, w: 24, d: 8 },
+    { id: "railway-bridge", x: canalX, z: -52, w: 24, d: 8, wreck: 3.3 },
     {
       id: "swing-bridge",
       x: canalX,
@@ -143,6 +143,7 @@ const village = onceWork(function* () {
     boundary: { warningTicks: 5 * 30, wireDepth: 3 },
     backdrop: true,
     canal: villageCanal,
+    moment: bridgeFalls(villageCanal, bankHeight),
     // 1914: no gas yet, and no flame-throwers on the canal.
     gas: false,
     flamethrower: false,
@@ -279,29 +280,14 @@ const village = onceWork(function* () {
         add(`${c.id}-tub-${i}`, cut + dx, c.z + side * 1.1, 1.3, 0.7, 0.8, "wood", { ...lm, farmProp: "crate", baseY: bankHeight + 0.1 });
       continue;
     }
-    add(`${c.id}-deck`, cut, c.z, span, c.d, 0.12, c.id === "lock" ? "wood" : "concrete", {
-      walkable: true,
-      maxHp: crossingHp,
-      baseY: bankHeight - 0.02,
-    });
+    // The railway bridge is built in its two halves (src/nimy-landmarks.ts).
+    if (c.id === "railway-bridge") continue;
+    add(`${c.id}-deck`, cut, c.z, span, c.d, 0.12, "wood", { walkable: true, maxHp: crossingHp, baseY: bankHeight - 0.02 });
     for (const side of [-1, 1])
-      add(
-        `${c.id}-parapet-${side}`,
-        cut,
-        c.z + side * (c.d / 2 - 0.25),
-        span,
-        0.5,
-        bankHeight - villageCanal.water + (c.id === "lock" ? 1.05 : 1.1),
-        c.id === "lock" ? "wood" : "masonry",
-        // The railway's are riveted plate girders, and carry its uprights.
-        {
-          baseY: villageCanal.water,
-          maxHp: crossingHp,
-          ...(c.id === "railway-bridge"
-            ? { landmark: c.id, architecture: { building: `rail-plate-${side}`, part: "wall" as const, level: 0, style: "iron-girder" } }
-            : {}),
-        },
-      );
+      add(`${c.id}-parapet-${side}`, cut, c.z + side * (c.d / 2 - 0.25), span, 0.5, bankHeight - villageCanal.water + 1.05, "wood", {
+        baseY: villageCanal.water,
+        maxHp: crossingHp,
+      });
   }
 
   // The swing span's gear on the town's bank: a cast-iron winch drum.
@@ -369,6 +355,7 @@ const village = onceWork(function* () {
   addNimyLandmarks(villageMap, add, {
     canalWidth: villageCanal.width,
     bed: villageCanal.bed,
+    water: villageCanal.water,
     railCrossing: villageCanal.crossings.find((c) => c.id === "railway-bridge")!,
     lockCrossing: villageCanal.crossings.find((c) => c.id === "lock")!,
   });

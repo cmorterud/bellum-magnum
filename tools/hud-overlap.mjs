@@ -107,7 +107,11 @@ const stages = {
     run: `callout(); kill(1); r.advance(1);
       const line = (id, text) => { const e = document.createElement("div"); e.id = id; e.className = "coop-notice"; e.textContent = text; return e; };
       document.querySelector(".hud-news").children[1].after(line("coop-connection", "Teammate disconnected · their soldier is held for 5 seconds"), line("coop-vote", "Remove Player 7? F1 yes · F2 no · 3 of 5 · 18 s"));
-      document.querySelector(".hud-prompts").append(line("coop-salute", "Together · Hold the line!"));`,
+      document.querySelector(".hud-prompts").append(line("coop-salute", "Together · Hold the line!"));
+      const ping = line("coop-ping", "");
+      ping.className = "";
+      ping.innerHTML = "<span>You 40 ms · J. Hartley 62 ms · C. Whitcombe 118 ms · A. Carpenter 95 ms</span>";
+      document.querySelector("#hud").append(ping);`,
   },
   "attack-deploy": {
     query: "map=spring-offensive&teamSize=8",
@@ -189,6 +193,14 @@ const stages = {
   "mission-ride": {
     query: "map=zeppelin&mode=mission",
     run: `callout(); g.mission.tally.ride = g.tick - 32 * 30; r.advance(1);`,
+  },
+  // In the bay of the shell store with one fuse alight: the longest row of jobs.
+  raid: {
+    query: "map=night-raid&mode=mission",
+    run: `const m = g.mission; r.advance(3); callout();
+      const at = m.goals.find((q) => q.id === "fuse2"); Object.assign(p, { x: at.x, y: at.y, z: at.z });
+      m.goals.find((q) => q.id === "fuse1").done = true; m.tally.fuse1 = g.tick; at.progress = 20;
+      r.tell({ type: "mission", phase: "stir" }); r.advance(1);`,
   },
   "mission-down": {
     query: "map=zeppelin&mode=mission",

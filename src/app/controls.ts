@@ -16,8 +16,9 @@ import { pauseName } from "../input-names";
 import { ArtilleryMap } from "../artillery-map";
 import { buttons } from "./buttons";
 import { showMusic } from "./briefing";
-import { root, el, combatFeedback, tacticalGas } from "./page-shell";
-import { browserStorage } from "./params";
+import { root, el, combatFeedback, minimap, tacticalGas } from "./page-shell";
+import { browserStorage, coopMode } from "./params";
+import { coopState } from "./coop-state";
 import { map, training } from "./page-map";
 import { settings, audio, setPreferredFirstPerson, sprintInput, keys, started, game } from "./battle-state";
 import { soundCues } from "./sounds";
@@ -116,6 +117,10 @@ export const tacticalMap = new ArtilleryMap(
 applyAccessibility();
 matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", applyAccessibility);
 addEventListener("resize", applyAccessibility);
+if (coopMode) {
+  tacticalMap.squad = { marks: () => coopState.marks, key: () => keyLabel(settings.bindings.spot) };
+  minimap.marks = () => coopState.marks;
+}
 tacticalMap.decorate = (grid) => tacticalGas.update(game, grid);
 export let trained = trainingDone(browserStorage);
 export const setTrained = (value: typeof trained) => (trained = value);

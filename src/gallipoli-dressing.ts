@@ -96,7 +96,26 @@ export function dugoutParts(g: Dugout): BackdropBox[] {
     k = Math.round(g.x * 13 + g.z * 7);
   const bag = ["#9a8a66", "#8c7c5a", "#a39370"];
   // Spoil terrace thrown out in front, mostly buried in the slope.
-  out.push({ x: g.x + f * 0.9, y: g.floor - 1.58, z: g.z, w: 1.7, h: 1.6, d: 2.9, color: "#86704f" });
+  out.push({ x: g.x + f * 0.82, y: g.floor - 1.58, z: g.z, w: 1.66, h: 1.6, d: 2.76, color: "#86704f" });
+  // Held up by whatever came off the lighters: planks and flattened tins behind stakes.
+  for (let i = 0; i < 7; i++) {
+    const y = g.floor - 1.56 + i * 0.226,
+      tint = (n: number) => ["#7b6444", "#6a563b", "#8a7352", "#75706a", "#5f4e37"][Math.floor(hash(k + i * 3.7 + n) * 5)];
+    out.push({
+      x: g.x + f * 1.67,
+      y,
+      z: g.z + (hash(k + i) - 0.5) * 0.12,
+      w: 0.045,
+      h: 0.2 + hash(k + i * 5) * 0.02,
+      d: 2.86,
+      lean: (hash(k + i * 2) - 0.5) * 0.08,
+      color: tint(0),
+    });
+    for (const s of [-1, 1])
+      out.push({ x: g.x + f * (0.82 + hash(k + i + s) * 0.06), y, z: g.z + s * 1.4, w: 1.66, h: 0.2, d: 0.045, color: tint(s) });
+  }
+  for (const z of [-1.2, -0.35, 0.45, 1.25])
+    out.push({ x: g.x + f * 1.73, y: g.floor - 1.62, z: g.z + z, w: 0.09, h: 1.72 + hash(k + z) * 0.14, d: 0.09, color: "#54432f" });
   // Sandbag cheek walls running back into the slope either side of the door,
   // stepping down as the ground rises, so the dugout sits in the hillside.
   for (const s of [-1, 1])

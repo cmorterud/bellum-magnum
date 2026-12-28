@@ -1,5 +1,5 @@
+import { momentHeard } from "./moment-view";
 import { ownHit } from "./hit-beat";
-import { sceneNow, sceneRules } from "./phase-scenes";
 import { strafePlane, strafeTicks } from "./strafe-path";
 import { BatteryPlan, batteryGuns, type BatteryShot } from "./artillery-battery";
 import { distantFlashes } from "./backdrop";
@@ -26,6 +26,7 @@ import type { Vec, V3 } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
 import { artilleryRules, shellDrop } from "./artillery";
 import { mortarRules } from "./mortar-stats";
+import type { MenVoices } from "./men-voices";
 import type { Game } from "./simulation";
 import type { Event } from "./sim-types";
 import { weaponDesign } from "./weapon-design";
@@ -203,8 +204,13 @@ export class BattlefieldFeedback {
     occluded: boolean;
     line?: CoopVoiceLine;
   }[] = [];
-  constructor(private play: (cue: SoundCue) => void) {}
+  constructor(
+    private play: (cue: SoundCue) => void,
+    /** What the men themselves are heard to do (src/men-voices.ts). */
+    private men?: MenVoices,
+  ) {}
   reset(g: Game) {
+    this.men?.reset();
     this.feet.clear();
     this.boards = duckboards(g.map);
     this.shock = { tick: -1000, strength: 0 };
@@ -289,6 +295,7 @@ export class BattlefieldFeedback {
   }
   event(g: Game, e: Event) {
     const p = this.ear(g);
+    this.men?.event(g, e, p);
     if (e.type === "respawn" && e.actor === g.localPlayerId) {
       this.shock = { tick: -1000, strength: 0 };
       this.nextCrack = 0;
@@ -547,6 +554,12 @@ export class BattlefieldFeedback {
     // A tank gun's report at the muzzle; its shell's burst is a grenadeExplosion.
     if (e.type === "tank" && e.phase === "cannon" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 320)
       this.cue(g, "tankGun", e.at, 0.5, false, true, e.id);
+    // The battlefield's great moment (src/moments.ts).
+    if (e.type === "moment") {
+      const { cues, strength } = momentHeard(g.map, e, p);
+      for (const [kind, at, volume, variation] of cues) this.cue(g, kind, at, volume, true, false, variation);
+      if (strength > 0 && p.hp > 0) this.shock = { tick: g.tick, strength: Math.min(1, this.state(g.tick).muffle + strength) };
+    }
     if (e.type === "mine" && e.phase === "blow" && p.hp > 0) {
       const strength = clamp(1 - Math.hypot(p.x - e.at.x, p.z - e.at.z) / 110);
       if (strength > 0) this.shock = { tick: g.tick, strength: Math.min(1, this.state(g.tick).muffle + strength) };
@@ -597,21 +610,12 @@ export class BattlefieldFeedback {
       this.lastLife = g.localPlayer.deaths;
     }
     const listener = this.ear(g);
+    this.men?.step(g, listener);
     if (this.planned(g)) {
       this.batteryReports(g);
       if (listener.hp > 0) this.overhead(g);
     }
     if (g.map.woodland && g.phase === "playing" && listener.hp > 0) this.forestAmbience(g);
-    // A landmark struck in its scene (src/phase-scenes.ts), heard as near as it is seen: the shell, and its bell.
-    const scene = sceneNow(g),
-      strikes = scene?.lands === undefined ? -1 : scene.lands - sceneRules.drop,
-      near = { x: listener.x, y: listener.y + 8, z: listener.z - 12 };
-    if (strikes >= wholeFrom && strikes <= g.tick) {
-      this.cue(g, "artillery", near, 0.7, true, false, strikes);
-      this.cue(g, "churchBell", near, 0.8, true, false, 5);
-    }
-    if (scene?.lands !== undefined && scene.lands >= wholeFrom && scene.lands <= g.tick)
-      this.cue(g, "debris", near, 0.7, true, false, scene.lands);
     if (g.map.bells && g.phase === "playing" && !this.bellsSilenced) this.churchBells(g, g.map.bells);
     if (g.map.backdrop && g.phase === "playing" && listener.hp > 0) {
       this.backdropRumble(g);
