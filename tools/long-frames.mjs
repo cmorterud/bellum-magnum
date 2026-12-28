@@ -103,6 +103,53 @@ export function longFrames(events, least = 60, most = 8) {
   });
 }
 
+/** What the page did more of in the frames that came late than in the others, from `after` seconds on. A frame is
+ * late when the next one starts one and a half refreshes after it. Many a late frame has no single cause: this says
+ * which code is worth making quicker, and how many were late with little of the page's own work in them. */
+export function lateFrames(events, { after = 10, refresh = 1000 / 60, most = 70 } = {}) {
+  const { thread, page, frames } = pageFrames(events);
+  if (page === undefined) return undefined;
+  const { nodes, times } = samplesOf(events, page, thread),
+    spans = [];
+  for (let i = 0; i + 1 < frames.length; i++)
+    if (frames[i].ts - frames[0].ts >= after * 1e6)
+      spans.push({ from: frames[i].ts, to: frames[i + 1].ts, late: frames[i + 1].ts - frames[i].ts >= refresh * 1500, busy: 0 });
+  const sums = { late: new Map(), other: new Map() };
+  let i = 0;
+  for (const span of spans) {
+    while (i > 0 && times[i]?.[0] > span.from) i--;
+    while (i + 1 < times.length && times[i + 1][0] <= span.from) i++;
+    for (; i < times.length && times[i][0] < span.to; i++) {
+      const ms = (Math.min(span.to, times[i + 1]?.[0] ?? times[i][0]) - Math.max(span.from, times[i][0])) / 1000;
+      if (ms <= 0) continue;
+      const calls = new Set();
+      for (let n = nodes.get(times[i][1]); n; n = nodes.get(n.parent))
+        calls.add(`${n.callFrame.functionName || "(anonymous)"}${n.callFrame.url ? `:${n.callFrame.lineNumber + 1}` : ""}`);
+      if (calls.has("(idle)")) continue;
+      span.busy += ms;
+      const sum = span.late ? sums.late : sums.other;
+      for (const name of calls) if (!name.startsWith("(root)")) sum.set(name, (sum.get(name) ?? 0) + ms);
+    }
+  }
+  const late = spans.filter((s) => s.late),
+    other = spans.filter((s) => !s.late),
+    mean = (list) => r1(list.reduce((sum, s) => sum + s.busy, 0) / Math.max(1, list.length));
+  if (!late.length || !other.length) return undefined;
+  return {
+    frames: spans.length,
+    late: late.length,
+    // Late, though the page itself had time left: Chrome's other threads or the graphics chip were.
+    idle: late.filter((s) => s.busy < refresh * 0.8).length,
+    busyMs: mean(late),
+    otherBusyMs: mean(other),
+    more: [...sums.late]
+      .map(([name, ms]) => [name, ms / late.length, (sums.other.get(name) ?? 0) / other.length])
+      .sort((a, b) => b[1] - b[2] - (a[1] - a[2]))
+      .slice(0, most)
+      .map(([name, ms, ordinary]) => `${name} ${r1(ms)} (${r1(ordinary)})`),
+  };
+}
+
 function samplesOf(events, page, thread) {
   const profile = events.find((e) => e.name === "Profile" && e.pid === page && thread(e) === "CrRendererMain"),
     nodes = new Map(),
