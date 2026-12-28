@@ -10,6 +10,7 @@ import { warmGuns } from "./emplacements";
 import { airshipKit } from "./map-models";
 import type { RenderScene } from "./scene";
 import { batteries } from "./frame";
+import { standInSky } from "../engine/render/light-bake";
 import type { PendingShader } from "../engine/render/quiet-moment";
 import { ShaderShare } from "../engine/render/shader-share";
 import { groundToFallOn } from "./shaped-ground";
@@ -32,6 +33,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     fov = main.fov;
   // The stand-in deployment is not a match: its shaders may still compile patiently.
   const patient = self.patientShaders;
+  if (self.gathersShaders) yield* askForMapShaders(self);
   yield* self.resetSteps(g);
   self.patientShaders = patient;
   // Weapon and battle effects: build their sprite sheets now rather than on
@@ -99,6 +101,70 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   // Let it fall a moment: a body's first steps run physics code nothing else
   // has, and cost 25 ms where later ones take 4.
   for (let i = 0; i < 4; i++) self.ragdollPhysics?.step(1 / 60);
+  const { warm, drop } = warmCamera(self);
+  warm.setPosition(self.camera.getPosition());
+  warm.setRotation(self.camera.getRotation());
+  self.app.root.addChild(warm);
+  self.camera.setPosition(position);
+  self.camera.setRotation(rotation);
+  Object.assign(main, { projection, orthoHeight, nearClip, fov });
+  if (corpse) corpse.entity.translate(ahead.clone().sub(corpse.bones[0].getPosition()));
+  // The first distant flare or burst asked for its shader in the battle.
+  const lights = [...(self.backdrop?.flashes ?? []).flatMap((f) => [f.glow, f.plume]), ...(self.backdrop?.flares ?? []).map((f) => f.glow)];
+  for (const light of lights) light.enabled = true;
+  // Only the stand-ins: Begin may already have deployed the real match.
+  const people = [...self.people],
+    others = [...self.rings, ...(self.firstPersonRig ? [self.firstPersonRig.root] : [])];
+  const clear = () => {
+    self.warming = false;
+    drop();
+    clearBreakage();
+    clearGuns();
+    clearWeapons();
+    clearScatter?.();
+    if (clearMission) clearMission();
+    if (corpse && self.casualties.includes(corpse)) {
+      self.casualties.splice(self.casualties.indexOf(corpse), 1);
+      self.releaseCasualty(corpse);
+    }
+    for (const light of lights) light.enabled = false;
+    if (self.activeGame !== g) return;
+    self.tankView?.reset();
+    self.debrisView?.draw(self.debris);
+    for (const entity of others) entity.enabled = false;
+    // Soldiers are hidden rather than disabled: disabling would mark the
+    // actor batch dirty, and Begin would pay to rebuild it.
+    const hidden: pc.MeshInstance[] = [];
+    for (const root of people)
+      for (const render of root.findComponents("render") as pc.RenderComponent[]) hidden.push(...render.meshInstances);
+    for (const batch of (self.app.batcher as unknown as { _batchList: { batchGroupId: number; meshInstance: pc.MeshInstance | null }[] })
+      ._batchList)
+      if (self.isActorBatch(batch.batchGroupId) && batch.meshInstance) hidden.push(batch.meshInstance);
+    for (const instance of hidden) instance.visible = false;
+    self.cloaks?.hide();
+    self.standIns = { game: g, map: self.map.id, kits: g.players.map(standInKit), hidden };
+  };
+  // Behind the loading cover the first frame only sets the driver to work: its
+  // draws are skipped, and the programs are taken up one a step as they come,
+  // where drawing would have waited for each in turn (3 s in one frame on the T4).
+  let asked = !self.gathersShaders;
+  try {
+    if (!asked) {
+      yield* gatherShaders(self);
+      yield* self.quiet!.settle();
+      asked = true;
+      self.app.renderNextFrame = true;
+    }
+  } finally {
+    // Stopped half way.
+    if (!asked) clear();
+  }
+  self.app.once("frameend", clear);
+}
+
+// A second camera that draws everything on the map, wherever it stands, as the battle will, onto a scrap of a picture.
+function warmCamera(self: Renderer) {
+  const main = self.camera.camera!;
   const device = self.app.graphicsDevice;
   // In the format the battle draws to, or the driver builds every pipeline the
   // menu's view leaves out a second time on the battle's first frame (up to
@@ -127,68 +193,42 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     warm.camera!.gammaCorrection = pc.GAMMA_NONE;
     warm.camera!.toneMapping = pc.TONEMAP_NONE;
   }
-  warm.setPosition(self.camera.getPosition());
-  warm.setRotation(self.camera.getRotation());
-  self.app.root.addChild(warm);
-  self.camera.setPosition(position);
-  self.camera.setRotation(rotation);
-  Object.assign(main, { projection, orthoHeight, nearClip, fov });
-  if (corpse) corpse.entity.translate(ahead.clone().sub(corpse.bones[0].getPosition()));
-  // Only the stand-ins: Begin may already have deployed the real match.
-  const people = [...self.people],
-    others = [...self.rings, ...(self.firstPersonRig ? [self.firstPersonRig.root] : [])];
-  const clear = () => {
-    self.warming = false;
-    warm.destroy();
-    target.destroy();
-    color.destroy();
-    clearBreakage();
-    clearGuns();
-    clearWeapons();
-    clearScatter?.();
-    if (clearMission) clearMission();
-    if (corpse && self.casualties.includes(corpse)) {
-      self.casualties.splice(self.casualties.indexOf(corpse), 1);
-      self.releaseCasualty(corpse);
-    }
-    if (self.activeGame !== g) return;
-    self.tankView?.reset();
-    self.debrisView?.draw(self.debris);
-    for (const entity of others) entity.enabled = false;
-    // Soldiers are hidden rather than disabled: disabling would mark the
-    // actor batch dirty, and Begin would pay to rebuild it.
-    const hidden: pc.MeshInstance[] = [];
-    for (const root of people)
-      for (const render of root.findComponents("render") as pc.RenderComponent[]) hidden.push(...render.meshInstances);
-    for (const batch of (self.app.batcher as unknown as { _batchList: { batchGroupId: number; meshInstance: pc.MeshInstance | null }[] })
-      ._batchList)
-      if (self.isActorBatch(batch.batchGroupId) && batch.meshInstance) hidden.push(batch.meshInstance);
-    for (const instance of hidden) instance.visible = false;
-    self.cloaks?.hide();
-    self.standIns = { game: g, map: self.map.id, kits: g.players.map(standInKit), hidden };
+  return {
+    warm,
+    drop() {
+      warm.destroy();
+      target.destroy();
+      color.destroy();
+    },
   };
-  // Behind the loading cover the first frame only sets the driver to work: its
-  // draws are skipped, and the programs are taken up one a step as they come,
-  // where drawing would have waited for each in turn (3 s in one frame on the T4).
-  let asked = !self.gathersShaders;
-  const shaders = new ShaderShare((shader) => self.quiet!.watch(shader as unknown as PendingShader));
+}
+
+// The driver takes a second over the battlefield's shaders, and the page as long
+// over the soldiers. So the shaders are asked for first, and taken up at the end.
+function* askForMapShaders(self: Renderer): Work {
+  const { warm, drop } = warmCamera(self),
+    clearSky = standInSky(self.app);
+  warm.setPosition(self.camera.getPosition());
+  self.app.root.addChild(warm);
   try {
-    if (!asked) {
-      shaders.start();
-      // Its shaders are written over a few frames, or that frame alone freezes the page.
-      do {
-        shaders.nextFrame();
-        self.app.renderNextFrame = true;
-        yield new Promise<void>((done) => self.app.once("frameend", () => done()));
-      } while (shaders.more);
-      yield* self.quiet!.settle();
-      asked = true;
+    yield* gatherShaders(self);
+  } finally {
+    clearSky();
+    drop();
+  }
+}
+
+// Frames that draw nothing: each writes some of the shaders its draws ask for, and hands them to the driver.
+function* gatherShaders(self: Renderer): Work {
+  const shaders = new ShaderShare((shader) => self.quiet!.watch(shader as unknown as PendingShader));
+  shaders.start();
+  try {
+    do {
+      shaders.nextFrame();
       self.app.renderNextFrame = true;
-    }
+      yield new Promise<void>((done) => self.app.once("frameend", () => done()));
+    } while (shaders.more);
   } finally {
     shaders.stop();
-    // Stopped half way.
-    if (!asked) clear();
   }
-  self.app.once("frameend", clear);
 }

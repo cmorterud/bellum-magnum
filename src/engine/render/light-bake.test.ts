@@ -1,6 +1,6 @@
 import * as pc from "playcanvas";
 import { afterEach, expect, it, vi } from "vitest";
-import { askForBakeShaders, bakeSkyLight, drawnForGood } from "./light-bake";
+import { askForBakeShaders, bakeSkyLight, drawnForGood, standInSky } from "./light-bake";
 
 const texture = () => ({ destroy: vi.fn() }) as unknown as pc.Texture;
 afterEach(() => vi.restoreAllMocks());
@@ -39,4 +39,25 @@ it("asks for the shaders early, once, and only where the driver compiles behind 
   askForBakeShaders(host, chrome, texture);
   askForBakeShaders(host, chrome, texture);
   expect(source).toHaveBeenCalledTimes(1);
+});
+
+it("lends the scene a blank sky, and leaves one that has come alone", () => {
+  const scene = { skybox: null, envAtlas: null } as { skybox: pc.Texture | null; envAtlas: pc.Texture | null },
+    device = new pc.NullGraphicsDevice({ width: 1, height: 1 } as HTMLCanvasElement),
+    app = { scene, graphicsDevice: device } as unknown as pc.AppBase;
+  const clear = standInSky(app);
+  expect(scene.skybox!.cubemap).toBe(true);
+  expect(scene.envAtlas!.encoding).toBe("rgbp");
+  clear();
+  expect(scene).toEqual({ skybox: null, envAtlas: null });
+
+  const late = standInSky(app),
+    sky = (scene.skybox = texture()),
+    atlas = (scene.envAtlas = texture());
+  late();
+  expect(scene.skybox).toBe(sky);
+  expect(scene.envAtlas).toBe(atlas);
+  // Nothing is lent where there is a sky already.
+  standInSky(app)();
+  expect(scene.skybox).toBe(sky);
 });
