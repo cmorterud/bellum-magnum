@@ -94,8 +94,12 @@ export function coplanarInsets(
       for (let j = i + 1; j < extents.length; j++) {
         const a = extents[i],
           b = extents[j];
+        // Two that lie apart share no face, and most do.
+        if (a.lo[0] > b.hi[0] || b.lo[0] > a.hi[0] || a.lo[1] > b.hi[1] || b.lo[1] > a.hi[1] || a.lo[2] > b.hi[2] || b.lo[2] > a.hi[2])
+          continue;
         for (let axis = 0; axis < 3; axis++) {
-          const [u, v] = [0, 1, 2].filter((k) => k !== axis);
+          const u = axis === 0 ? 1 : 0,
+            v = axis === 2 ? 1 : 2;
           if (overlap(a, b, u) <= 1e-3 || overlap(a, b, v) <= 1e-3) continue;
           const area = (e: Extent) => (e.hi[u] - e.lo[u]) * (e.hi[v] - e.lo[v]);
           for (const high of [true, false]) {

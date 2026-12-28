@@ -51,12 +51,18 @@ export function onlyLightChanged(self: Renderer, object: Destructible) {
   return light !== breachKey(self.map.destruction, building) && drawn === pieceSignature(object, light);
 }
 
-/** What a worker needs to make a standing piece of this building (src/built-pieces.ts); undefined for anything else. */
+/** How high it still stands: what a blast has halved without a break of its own is drawn lower. */
+export const standingHeight = ({ original, stage }: Destructible) => original.h * (stage === 1 && !original.architecture ? 0.6 : 1);
+
+/** Drawn as a piece of a building: neither gone nor a trench lining that broke. */
+const drawnAsPiece = ({ original, stage, lining }: Destructible) => isArchitecture(original) && (lining ? !stage : stage < 2);
+
+/** What a worker needs to make this piece of a building (src/built-pieces.ts); undefined for anything else. */
 function piecePlan(self: Renderer, object: Destructible): PiecePlan | undefined {
-  if (object.stage || object.lining || !isArchitecture(object.original) || landmarkMeshes(object.original, object.original.h, 0))
-    return undefined;
+  const h = standingHeight(object);
+  if (!drawnAsPiece(object) || landmarkMeshes(object.original, h, object.stage)) return undefined;
   const light = breachKeyOf(self, object);
-  return { key: pieceShape(self, object, object.original.h, light).key, ...pieceMakings(self, object, object.original.h, light) };
+  return { key: pieceShape(self, object, h, light).key, ...pieceMakings(self, object, h, light) };
 }
 /** Has the workers make the buildings while the page lays out the rest. */
 export function askForPieces(self: Renderer, baker: SurfaceBaker) {
@@ -72,8 +78,8 @@ export function askForPieces(self: Renderer, baker: SurfaceBaker) {
 }
 /** The piece the build comes to next, when a worker is making it. */
 export function* awaitPiece(self: Renderer, baker: SurfaceBaker, object: Destructible): Work {
-  if (object.stage || !isArchitecture(object.original)) return;
-  yield* baker.awaitPiece(pieceShape(self, object, object.original.h, breachKeyOf(self, object)).key);
+  if (!drawnAsPiece(object)) return;
+  yield* baker.awaitPiece(pieceShape(self, object, standingHeight(object), breachKeyOf(self, object)).key);
 }
 const breachKeyOf = (self: Renderer, object: Destructible) => {
   const building = litBuilding(self, object);

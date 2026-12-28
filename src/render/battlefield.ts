@@ -98,7 +98,7 @@ export function* buildMapSteps(self: Renderer): Work {
     yield* fortKit().buildFortTop(self);
   }
   if (map.zeppelin) {
-    self.buildZeppelin();
+    yield* self.buildZeppelin();
     yield "zeppelin";
   }
   for (const b of map.boxes) {
