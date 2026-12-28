@@ -1,7 +1,9 @@
 import * as pc from "playcanvas";
 import { expect, test } from "vitest";
 import { modelScene } from "../tools/model-scene";
-import { buildFieldGun, setFieldGunView } from "./render/emplacements";
+import { buildFieldGun, setFieldGunView, warmGunSeat } from "./render/emplacements";
+
+import type { RenderScene } from "./render/scene";
 
 type Skin = pc.SkinInstance & { bones: pc.GraphNode[] };
 type World = pc.Layer & { shadowCasters: pc.MeshInstance[] };
@@ -89,5 +91,20 @@ test("nothing of it is left behind", () => {
   r.app.batcher.updateAll();
   expect(drawn()).toEqual([]);
   expect(casting()).toEqual([]);
+  destroy();
+});
+
+test("the warm-up shows a field gun as its layer sees it, where the map has one", () => {
+  const { r, gun, drawn, destroy } = scene(),
+    guns = (weaponId: string, field?: object) => ({ emplacements: new Map([[1, { weaponId, field }]]) }) as unknown as RenderScene;
+  gun.root.destroy();
+  expect(warmGunSeat(r, guns("Vickers"))).toBeUndefined();
+  const seat = warmGunSeat(r, guns("7.7 cm FK 96 n.A.", {}))!,
+    parts = (seat.root.findComponents("render") as pc.RenderComponent[]).flatMap((c) => c.meshInstances);
+  expect(seat.near).toBe(true);
+  expect(new Set(drawn())).toEqual(new Set(parts));
+  seat.root.destroy();
+  r.app.batcher.updateAll();
+  expect(drawn()).toEqual([]);
   destroy();
 });
