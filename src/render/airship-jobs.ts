@@ -6,7 +6,8 @@
 import * as pc from "playcanvas";
 import { wreckHalf } from "../airship-wreck";
 import type { V3 } from "../engine/vec";
-import { carOf, looseCars, wheelOf } from "../missions/airship-jobs";
+import { carOf, looseCars } from "../missions/airship-jobs";
+import { wheelOf } from "../missions/airship-wheel";
 import { breaksAt } from "../missions/airship-fire";
 import type { MissionState } from "../missions/types";
 import type { Renderer } from "../rendering";

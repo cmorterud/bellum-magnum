@@ -8,6 +8,7 @@ import { burnable, burningHidden, drawBurning, readyBurning } from "./airship-bu
 import { drawJobs, hangCars, jobsHidden, readyJobs } from "./airship-jobs";
 import { looseCars } from "../missions/airship-jobs";
 import { hearFire } from "./airship-fire-sound";
+import { drawRake, hearRake } from "./airship-rake";
 import { drawRide, readyRide } from "./airship-ride";
 import { hearRide } from "./airship-ride-sound";
 import { chuteOpens, drawParachute } from "./parachute";
@@ -333,7 +334,11 @@ export function drawZeppelinRaid(self: Renderer, g: RenderScene, alpha: number, 
   const start = battlePerformance.begin(),
     tick = self.drawTick(g, alpha) + 1,
     seconds = tick / 30;
-  for (const [i, prop] of self.zeppelinProps.entries()) prop.setLocalEulerAngles((seconds * 1400 + i * 37) % 360, 0, 0);
+  // An engine that has stopped in the fight for the wheel (src/missions/airship-wheel.ts) turns nothing and smokes no more.
+  const down = g.mission?.goals.find((q) => q.id === "engine" && !q.done),
+    stopped = (at: { x: number; z: number }) => !!down && Math.abs(at.x - down.x) < 8 && Math.abs(at.z - down.z) < 2;
+  for (const [i, prop] of self.zeppelinProps.entries())
+    if (!stopped(prop.getLocalPosition())) prop.setLocalEulerAngles((seconds * 1400 + i * 37) % 360, 0, 0);
   const view = (self.zeppelinRaid ??= new ZeppelinRaidView(self.app, self.mapRoot, self.map.zeppelin!, self.look));
   const eye = self.camera.getPosition();
   applyVoyage(self, g, tick, dt, view.root);
@@ -343,7 +348,7 @@ export function drawZeppelinRaid(self: Renderer, g: RenderScene, alpha: number, 
   self.exhaustAt += dt;
   if (self.exhaustAt > 0.15) {
     self.exhaustAt = 0;
-    for (const [i, at] of self.zeppelinExhausts.entries()) core.exhaust(at, { x: -14, y: 0, z: 0 }, 0.45, tick * 13 + i);
+    for (const [i, at] of self.zeppelinExhausts.entries()) if (!stopped(at)) core.exhaust(at, { x: -14, y: 0, z: 0 }, 0.45, tick * 13 + i);
   }
   for (const r of raidRounds(seconds, self.raidRoundsBuffer))
     core.streaks.push({ x: r.x, y: r.y, z: r.z, dx: r.dx, dy: r.dy, dz: r.dz, length: 14, kind: "tracer", width: 0.08 });
@@ -362,6 +367,7 @@ export function drawZeppelinRaid(self: Renderer, g: RenderScene, alpha: number, 
   }
   drawRide(self, g, tick, dt);
   drawJobs(self, g, tick, dt, view);
+  drawRake(self, g, tick, view.ship("L 50"));
   drawBurning(self, g, tick, dt, view.root);
   battlePerformance.end("zeppelinRaid", start);
 }
@@ -382,6 +388,7 @@ export function warmMission(self: Renderer, at: pc.Vec3) {
 /** What a mission adds to her sound: the aeroplanes of the way in, and the fire. */
 export function hearAirship(audio: BattleAudio, g: RenderScene) {
   hearRide(audio, g);
+  hearRake(audio, g);
   hearFire(audio, g);
 }
 

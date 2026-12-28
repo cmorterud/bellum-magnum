@@ -199,6 +199,8 @@ export interface MissionGoal extends V3 {
   /** Done, but not safe until this tick; and how far the enemy has got at undoing it. */
   until?: number;
   pull?: number;
+  /** It can't wait for the one that is guarded: its mark shows beside that one's. */
+  urgent?: true;
   /** Not a job: where to go, and nothing to hold. */
   place?: true;
   /** A job nobody has to do: its mark shows from this near. */
