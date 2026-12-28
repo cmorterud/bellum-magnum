@@ -7,7 +7,7 @@
 // reads back into the simulation, and it never draws from the game's RNG.
 import { BurstLights } from "./burst-light";
 import * as pc from "playcanvas";
-import { drawQuads, FxQuads } from "./engine/render/fx-quads";
+import { drawQuads, FxQuads, quadIn } from "./engine/render/fx-quads";
 import { drawFlashAtlas, drawSmokeAtlas, flashFrames, hash, smokeFrames } from "./muzzle-blast";
 import type { ImpactMaterial } from "./impact-surface";
 import type { V3 } from "./engine/vec";
@@ -2681,7 +2681,8 @@ export class BattleFxCore {
   }
 
   private put(q: FxQuads, pool: ParticlePool, eye: V3, additive: boolean) {
-    const d = pool.data;
+    const d = pool.data,
+      n = q.now;
     for (let i = 0; i < pool.count; i++) {
       const o = i * stride,
         age = d[o + P.age],
@@ -2698,7 +2699,11 @@ export class BattleFxCore {
         stretch = d[o + P.stretch],
         size = d[o + P.size] + d[o + P.grow] * Math.sqrt(t),
         speed = stretch > 0 && !d[o + P.resting] ? length3(vx, vy, vz) || 1 : 0;
-      if (!q.inView(x, y, z, speed ? Math.max(size, speed * stretch) + width : size)) continue;
+      n[quadIn.x] = x;
+      n[quadIn.y] = y;
+      n[quadIn.z] = z;
+      n[quadIn.width] = speed ? Math.max(size, speed * stretch) + width : size;
+      if (!q.inViewNow()) continue;
       const hold = d[o + P.hold],
         thin = hold ? Math.min(1, (1 - t) / (1 - hold)) : (1 - t) * (1 - t * 0.3);
       const fade = Math.min(1, t / Math.max(1e-3, d[o + P.fadeIn])) * thin;
@@ -2716,32 +2721,31 @@ export class BattleFxCore {
         g = lin(d[o + P.g] + (d[o + P.g2] - d[o + P.g]) * c);
         b = lin(d[o + P.b] + (d[o + P.b2] - d[o + P.b]) * c);
       }
-      r *= k;
-      g *= k;
-      b *= k;
+      n[quadIn.r] = r * k;
+      n[quadIn.g] = g * k;
+      n[quadIn.b] = b * k;
       const frame = d[o + P.frame];
       if (speed) {
         const length = Math.max(size, speed * stretch);
-        q.axial(
-          x - (vx / speed) * length,
-          y - (vy / speed) * length,
-          z - (vz / speed) * length,
-          vx,
-          vy,
-          vz,
-          length,
-          width,
-          frame,
-          r,
-          g,
-          b,
-          a,
-        );
+        n[quadIn.x] = x - (vx / speed) * length;
+        n[quadIn.y] = y - (vy / speed) * length;
+        n[quadIn.z] = z - (vz / speed) * length;
+        n[quadIn.dx] = vx;
+        n[quadIn.dy] = vy;
+        n[quadIn.dz] = vz;
+        n[quadIn.length] = length;
+        n[quadIn.width] = width;
+        n[quadIn.a] = a;
+        q.axialNow(frame);
       } else {
         // Smoke right at the eye would fill the screen; thin it there.
         const far = length3(x - eye.x, y - eye.y, z - eye.z),
           near = additive ? 1 : Math.min(1, Math.max(0, (far - size * 0.4) / (size * 0.8 + 0.5)), 1 - Math.max(0, far - 140) / 260);
-        q.sprite(x, y, z, size, size, d[o + P.roll], frame, r, g, b, a * near);
+        n[quadIn.width] = size;
+        n[quadIn.length] = size;
+        n[quadIn.roll] = d[o + P.roll];
+        n[quadIn.a] = a * near;
+        q.spriteNow(frame);
       }
     }
   }
