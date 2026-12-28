@@ -187,3 +187,17 @@ it("caps falling trees and debris pieces and clears them on restart", () => {
   expect(r.fallingTrees).toHaveLength(0);
   expect(r.app.root.children).toHaveLength(0);
 });
+
+it("asks for little ground after a slow frame, and still lands on a floor it could have fallen past", () => {
+  let asked = 0;
+  const floor = (_x: number, _z: number, y = Infinity) => (asked++, y + 0.3 >= 3 ? 3 : 0);
+  const piece = debrisPiece({ x: 0, y: 20, z: 0 }, "earth", 5);
+  piece.velocity = { x: 1, y: 0, z: 0 };
+  advanceDebris(piece, 0.1, floor);
+  expect(asked).toBe(1);
+  for (let i = 0, before = asked; i < 40; i++, before = asked) {
+    advanceDebris(piece, 0.1, floor);
+    expect(asked - before).toBeLessThanOrEqual(5);
+  }
+  expect(piece.at.y).toBeGreaterThan(3);
+});
