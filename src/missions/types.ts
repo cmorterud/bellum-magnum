@@ -479,6 +479,8 @@ export interface MissionView {
   numbers?(g: Game, name: (p: Soldier) => string): [string, string][];
   /** Which way his eye is turned unless he looks elsewhere himself. */
   look?(g: Game, p: Soldier): { yaw: number; pitch: number } | undefined;
+  /** At a gun in the air: how fast it comes round by itself for where he looks, in radians a second. */
+  gun?(g: Game, p: Soldier, look: { yaw: number; pitch: number }): { yaw: number; pitch: number } | undefined;
 }
 /** A place a failed squad may start again from. */
 export interface MissionStep {

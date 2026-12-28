@@ -19,7 +19,7 @@ import { airmanCommand, car, carOf, driveCommand, holdCar, railhead, riderComman
 import { bombTanks, host, hostCommand, layWays, parkTanks, readyHost, tanksComing } from "./eye/host";
 import { church, cleared, doors, lines, marchOf, on, others, pews, pits, roadHome, roadIn, watchOf, wreckOf } from "./eye/ground";
 import { eyeRules } from "./eye/rules";
-import { afoot, exposed, fly, flyPast, forFoot, nearMen, newEye, newPlane, observer, ours, rideGun } from "./eye/plane";
+import { afoot, exposed, fly, flyPast, forFoot, gunHolds, nearMen, newEye, newPlane, observer, ours, rideGun } from "./eye/plane";
 import { finish, hearten, open, reached, recover } from "./flow";
 import { resting } from "./pacing";
 import { missionObserver, missionPlayers } from "./stand-in";
@@ -677,6 +677,14 @@ export const eyeInTheSky: MissionScript = {
   },
   bySelf: (g, m, p) => (p.aloft ? observes(g, p) : runs(g, m, p)),
   view: {
+    gun: (g, p, look) => {
+      const m = g.mission!,
+        own = m.planes?.find((q) => q.side === "ours"),
+        car = m.stage === "home" ? carOf(g) : undefined;
+      if (!own || !m.eye) return undefined;
+      const riding = car && { x: car.x, z: car.z, vx: Math.sin(car.yaw) * car.speed, vz: -Math.cos(car.yaw) * car.speed };
+      return gunHolds(g.map, m.eye, own, p, look, riding);
+    },
     chip: (g) => {
       const m = g.mission!;
       if (m.tally.taking > 30) return { text: "THEY ARE IN THE CHURCH", urgent: true };

@@ -198,6 +198,8 @@ function drawEye(tick: number) {
   });
 }
 let railed = false;
+let gunTurn = { yaw: 0, pitch: 0 };
+let gunClock = 0;
 function turnToWatch(p: Soldier, dt: number) {
   // In an aeroplane his seat comes round with it, and he sees out of it with his own eyes.
   if (p.aloft) {
@@ -246,8 +248,23 @@ function turnToWatch(p: Soldier, dt: number) {
       // He takes his seat looking down over the side at his own men.
       const man = game.players.find((q) => !q.aloft && q.team === p.team && q.hp > 0);
       setYaw(man ? Math.atan2(man.x - p.x, p.z - man.z) : own.yaw + Math.PI / 2);
-      setPitch(-0.4);
-    } else setYaw(yaw + own.turn * 30 * dt);
+      setPitch(man ? Math.max(-0.7, Math.min(-0.08, Math.atan2(man.y - p.y, Math.hypot(man.x - p.x, man.z - p.z)))) : -0.4);
+      gunTurn = { yaw: 0, pitch: 0 };
+      gunClock = game.tick / 30;
+    } else {
+      // By the battle's clock, not the screen's: where the battle falls behind, his view must not run on without her.
+      const now = game.tick / 30,
+        next = Math.max(now - 0.2, Math.min(now + 0.2, gunClock + dt)),
+        gone = next - gunClock;
+      gunClock = next;
+      // His gun stays on the ground he looks at while she carries him past it. Eased, so a crest or a roof
+      // between him and it never jerks his view.
+      const to = missionScript(game.mission!.id).view?.gun?.(game, p, { yaw, pitch }) ?? { yaw: own.turn * 30, pitch: 0 },
+        ease = 1 - Math.exp(-gone * 9);
+      gunTurn = { yaw: gunTurn.yaw + (to.yaw - gunTurn.yaw) * ease, pitch: gunTurn.pitch + (to.pitch - gunTurn.pitch) * ease };
+      setYaw(yaw + gunTurn.yaw * gone);
+      setPitch(Math.max(-1.1, Math.min(1.1, pitch + gunTurn.pitch * gone)));
+    }
     setSeated(p.id);
     return;
   }
