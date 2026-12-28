@@ -29,6 +29,7 @@ import { groundHeight } from "../map";
 import type { Event, Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
 import { dropsHeldWeapon } from "../weapon-drops";
+import { castingSkin, castThrough } from "../engine/render/skinned-caster";
 import { droppedShape } from "./dropped-weapons";
 import { isSpareWeapon } from "./soldier-build";
 import { rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
@@ -558,6 +559,7 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   // into the far cascade, whose texels are wider than a fallen arm.
   entity.addComponent("render", { meshInstances: [instance], castShadows: true });
   instance.shadowCascadeMask = nearCascades;
+  if (self.app.graphicsDevice) castThrough(self.app, entity, instance, bodyShape(self, p, mesh));
   const part = (name: string) => pose.parts.findIndex((q) => q.name === name);
   const settle = {
     key: `${p.team}|${self.actorKits?.get(p.id) ?? ""}`,
@@ -661,10 +663,22 @@ export function prepareFall(self: Renderer, p: Soldier) {
     const far = self.casualtyMesh(p);
     if (far) for (const mesh of [near, far]) bodyDetail.set(mesh, { near, far });
   }
+  if (near && self.app.graphicsDevice) bodyShape(self, p, near);
   setModelDetail(self, rig, plain);
   showRifle(rig, shown);
 }
 const bodyDetail = new WeakMap<pc.Mesh, { near: pc.Mesh; far: pc.Mesh }>();
+
+// What a body casts: alike for every face of a kit.
+function bodyShape(self: Renderer, p: Soldier, mesh: pc.Mesh) {
+  const key = `body|${p.team}|${self.actorKits?.get(p.id)}`;
+  let shape = self.droppedShapes.get(key);
+  if (!shape) {
+    shape = castingSkin(self.app.graphicsDevice, bodyDetail.get(mesh)?.far ?? mesh, 0.025);
+    self.droppedShapes.set(key, shape);
+  }
+  return shape;
+}
 
 export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose(p)) {
   self.casualtyTemplates ??= new Map();

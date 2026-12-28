@@ -5,11 +5,12 @@
  * colour, normal and place in the texture.
  */
 export function coarseShape(positions: readonly number[], indices: readonly number[], cell: number) {
-  const places = new Map<string, { x: number; y: number; z: number; n: number }>(),
+  const places = new Map<number, { x: number; y: number; z: number; n: number }>(),
     at: { x: number; y: number; z: number; n: number }[] = [];
   for (let i = 0; i < positions.length; i += 3) {
     const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]],
-      key = `${Math.round(x / cell)},${Math.round(y / cell)},${Math.round(z / cell)}`;
+      // One number for the cell: a shape is no more than some thousand cells across.
+      key = Math.round(x / cell) + Math.round(y / cell) * 4096 + Math.round(z / cell) * 16777216;
     let place = places.get(key);
     if (!place) places.set(key, (place = { x: 0, y: 0, z: 0, n: 0 }));
     place.x += x;

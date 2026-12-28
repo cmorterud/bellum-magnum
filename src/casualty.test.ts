@@ -61,9 +61,13 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     actorKits: Map<number, string>;
     pendingCasualties: Map<number, unknown>;
   };
+  const scene = new pc.Scene(device),
+    world = new pc.Layer({ id: pc.LAYERID_WORLD });
+  scene.layers = new pc.LayerComposition();
+  scene.layers.pushOpaque(world);
   const r = Object.create(Renderer.prototype) as Harness;
   Object.assign(r, {
-    app: { root, graphicsDevice: device },
+    app: { root, graphicsDevice: device, scene },
     map: g.map,
     terrainPhysics: new TerrainPhysics(),
     camera: new pc.Entity("camera"),
@@ -71,6 +75,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     soldiers: [],
     materials: new Map(),
     casualties: [],
+    droppedShapes: new Map(),
     soldierStats: {
       collapses: 0,
       remnants: 0,
@@ -163,6 +168,10 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     ),
   ).toBe(true);
   expect(first.entity.render!.meshInstances).toHaveLength(1);
+  // He casts through a plainer shape on the same bones.
+  expect(world.shadowCasters).toHaveLength(1);
+  expect(world.shadowCasters[0].skinInstance).toBe(first.skin);
+  expect(world.shadowCasters[0].mesh!.primitive[0].count).toBeLessThanOrEqual(first.mesh.primitive[0].count);
   expect(first.entity.collision).toBeUndefined();
   expect(first.entity.rigidbody).toBeUndefined();
   expect(first.ragdoll.bodies).toHaveLength(14);
@@ -307,6 +316,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   r.drawCasualties(0);
   expect(drawn()).toBe(near);
   r.drawCasualties(30);
+  expect(world.shadowCasters).toHaveLength(0);
   for (const template of r.casualtyTemplates.values()) {
     template.decRefCount();
     template.destroy();
