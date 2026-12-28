@@ -35,7 +35,6 @@ import { droppedShape } from "./dropped-weapons";
 import { isSpareWeapon } from "./soldier-build";
 import { farModel, rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 import { finiteTangents } from "../engine/render/mesh-math";
-import type { Work } from "../engine/sliced-work";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
   const rig = self.soldiers[p.id],
