@@ -11,6 +11,11 @@ export class FxQuads {
   readonly uvs: Float32Array;
   readonly indices: Uint16Array;
   count = 0;
+  // The same memory as `colors`, a colour at a time.
+  private readonly words: Int32Array;
+  // Each atlas cell's four corners.
+  private readonly cells: Float32Array;
+  private written = 0;
   private right = [1, 0, 0];
   private up = [0, 1, 0];
   private eye = [0, 0, 0];
@@ -27,6 +32,19 @@ export class FxQuads {
     this.colors = new Uint8Array(capacity * 16);
     this.uvs = new Float32Array(capacity * 8);
     this.indices = new Uint16Array(capacity * 6);
+    this.words = new Int32Array(this.colors.buffer);
+    this.cells = new Float32Array(columns * rows * 8);
+    for (let frame = 0; frame < columns * rows; frame++) {
+      const column = frame % columns,
+        row = Math.floor(frame / columns);
+      const u0 = column / columns,
+        u1 = (column + 1) / columns;
+      // Atlas rows count down from the top of the canvas, which uploads at
+      // v = 0; a quad's lower edge (v0) takes the lower edge of its cell.
+      const v0 = (row + 1) / rows,
+        v1 = row / rows;
+      this.cells.set([u0, v0, u1, v0, u1, v1, u0, v1], frame * 8);
+    }
     for (let q = 0; q < capacity; q++) this.indices.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
   }
   // Start a frame with the camera's world position and right and up vectors.
@@ -67,36 +85,26 @@ export class FxQuads {
   }
   private quad(frame: number, r: number, g: number, b: number, a: number) {
     const q = this.count++;
-    const column = frame % this.columns,
-      row = Math.floor(frame / this.columns) % this.rows;
-    const u0 = column / this.columns,
-      u1 = (column + 1) / this.columns;
-    // Atlas rows count down from the top of the canvas, which uploads at
-    // v = 0; a quad's lower edge (v0) takes the lower edge of its cell.
-    const v0 = (row + 1) / this.rows,
-      v1 = row / this.rows;
-    const t = this.uvs,
+    const c = this.cells,
+      from = (frame % (this.columns * this.rows)) * 8,
+      t = this.uvs,
       o = q * 8;
-    t[o] = u0;
-    t[o + 1] = v0;
-    t[o + 2] = u1;
-    t[o + 3] = v0;
-    t[o + 4] = u1;
-    t[o + 5] = v1;
-    t[o + 6] = u0;
-    t[o + 7] = v1;
-    const c = this.colors,
-      k = q * 16;
-    const R = byte(r),
-      G = byte(g),
-      B = byte(b),
-      A = byte(a);
-    for (let i = 0; i < 4; i++) {
-      c[k + i * 4] = R;
-      c[k + i * 4 + 1] = G;
-      c[k + i * 4 + 2] = B;
-      c[k + i * 4 + 3] = A;
-    }
+    t[o] = c[from];
+    t[o + 1] = c[from + 1];
+    t[o + 2] = c[from + 2];
+    t[o + 3] = c[from + 3];
+    t[o + 4] = c[from + 4];
+    t[o + 5] = c[from + 5];
+    t[o + 6] = c[from + 6];
+    t[o + 7] = c[from + 7];
+    // The four bytes of a colour as one number, red lowest.
+    const w = this.words,
+      k = q * 4,
+      word = byte(r) | (byte(g) << 8) | (byte(b) << 16) | (byte(a) << 24);
+    w[k] = word;
+    w[k + 1] = word;
+    w[k + 2] = word;
+    w[k + 3] = word;
   }
   // A camera-facing quad of width w and height h, rolled about the view by
   // `roll` radians.
@@ -235,9 +243,10 @@ export class FxQuads {
     this.quad(frame, r, g, b, a);
     return true;
   }
-  // Collapse the unused quads so they draw nothing; returns how many are live.
+  // Folds up the quads the last frame drew and this one doesn't; returns how many are live.
   end() {
-    this.positions.fill(0, this.count * 12);
+    if (this.count < this.written) this.positions.fill(0, this.count * 12, this.written * 12);
+    this.written = this.count;
     return this.count;
   }
 }
