@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import * as pc from "playcanvas";
-import { ResolvedDepthFramePass } from "./camera-frame-depth";
+import { ResolvedDepthCameraFrame, ResolvedDepthFramePass } from "./camera-frame-depth";
 
 // src/camera-frame-depth.ts overrides these engine hooks; an engine update
 // that renames one would quietly bring the depth prepass back.
@@ -48,4 +48,14 @@ it("draws the light shafts into the scene's colour alone, at the scene's size", 
   } finally {
     Object.assign(proto, { setupVolumetricFogPass, frameUpdate });
   }
+});
+
+// The warm-up draws into a small target of its own. In another format than the
+// battle's, every pipeline was built again on the battle's first frame.
+it("says what format and samples the scene is drawn with, for the warm-up's target", () => {
+  const device = new pc.NullGraphicsDevice(undefined as unknown as HTMLCanvasElement);
+  const frame = Object.create(ResolvedDepthCameraFrame.prototype);
+  expect(frame.sceneTarget).toBeFalsy();
+  frame.renderPassCamera = { sceneTexture: new pc.Texture(device, { format: pc.PIXELFORMAT_111110F }), options: { samples: 4 } };
+  expect(frame.sceneTarget).toEqual({ format: pc.PIXELFORMAT_111110F, samples: 4 });
 });

@@ -202,6 +202,12 @@ export class ResolvedDepthCameraFrame extends pc.CameraFrame {
     const pass = (this as unknown as { renderPassCamera: unknown }).renderPassCamera;
     return pass instanceof ResolvedDepthFramePass ? (pass.eyePass ?? undefined) : undefined;
   }
+  // What the scene is drawn into. A driver builds a pipeline for a program and
+  // the target it draws to, so the warm-up's target has to match.
+  get sceneTarget() {
+    const pass = (this as unknown as { renderPassCamera: Partial<Hooks> | null }).renderPassCamera;
+    return pass?.sceneTexture && { format: pass.sceneTexture.format, samples: pass.options?.samples ?? 1 };
+  }
   // True while the scene's depth comes from the resolve rather than a prepass.
   get resolvedDepth() {
     const pass = (this as unknown as { renderPassCamera: unknown }).renderPassCamera;

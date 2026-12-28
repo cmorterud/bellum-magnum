@@ -1158,6 +1158,8 @@ export function buildCanal(self: Renderer) {
     water.gloss = 0.86;
     water.normalMap = self.texture("coastal ripples", 256, 256, () => coastalWaterNormals());
     water.normalMapTiling.set(1, 1);
+    // Already moved: at rest these ripples compile another shader than when they drift.
+    water.normalMapOffset.set(0.001, 0);
     water.bumpiness = 0.32;
     water.update();
     self.materials.set("canal water", water);
