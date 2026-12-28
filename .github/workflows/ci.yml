@@ -499,7 +499,7 @@ jobs:
   # 2 to 3.5 min: a Mac's graphics chip needs 45 s, but only five Macs run at
   # once, and on 2026-12-27 PRs waited 20 minutes for one.
   quick-play:
-    name: Quick play check and drawing budget (Chrome)
+    name: Quick play check (Chrome)
     needs: [prior, build]
     if: >-
       ${{ !cancelled() && github.event_name == 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.run == '' }}
@@ -528,14 +528,6 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: node tools/playable-check.mjs playtest-artifacts/playable
-      # What a frame draws on every battlefield, against its limit
-      # (tools/draw-budget.json). Two to three minutes, in this job because the
-      # game tests beside it take that much longer than the battle above.
-      - name: Drawing budget
-        if: ${{ !cancelled() }}
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
-        run: npm run check:drawing
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -543,6 +535,38 @@ jobs:
           path: playtest-artifacts/playable/
           if-no-files-found: ignore
           retention-days: 7
+
+  # What a frame draws on every battlefield, against its limit
+  # (tools/draw-budget.json). About five minutes here. Beside the battle, not
+  # after it: there it held its first PR 4.5 minutes past the game tests.
+  drawing:
+    name: Drawing budget
+    needs: [prior, build]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.run == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-drawing
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Download the production build
+        uses: actions/download-artifact@v8
+        with:
+          name: production-build
+          path: dist
+      - name: Count what a frame draws
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npm run check:drawing
 
   # Times the simulation against the code the PR goes into, both on this one
   # machine at the same moment (tools/speed-compare.mjs), so a slowdown shows
@@ -604,7 +628,7 @@ jobs:
 
   checks-passed:
     if: always()
-    needs: [prior, build, tests, coop-browser, playable, quick-play, render, speed]
+    needs: [prior, build, tests, coop-browser, playable, quick-play, drawing, render, speed]
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -625,6 +649,7 @@ jobs:
           RENDER_MAPS: ${{ needs.prior.outputs.render-maps }}
           RENDER_RESULT: ${{ needs.render.result }}
           SPEED_RESULT: ${{ needs.speed.result }}
+          DRAWING_RESULT: ${{ needs.drawing.result }}
           DEPLOY_NOW: ${{ inputs.deploy_now }}
           SKIP_TESTS: ${{ inputs.deploy_now && inputs.skip_tests && inputs.confirm }}
         run: |
@@ -647,10 +672,10 @@ jobs:
           else
             test "$RENDER_RESULT" = success
           fi
-          # The battle in Chrome and the simulation's speed: PRs only, and not
+          # The battle in Chrome, the drawing budget and the simulation's speed: PRs only, and not
           # for a source tree already checked.
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$PRIOR_RUN" ]; then test "$QUICK_PLAY_RESULT" = success; test "$SPEED_RESULT" = success
-          else test "$QUICK_PLAY_RESULT" = skipped; test "$SPEED_RESULT" = skipped; fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$PRIOR_RUN" ]; then test "$QUICK_PLAY_RESULT" = success; test "$SPEED_RESULT" = success; test "$DRAWING_RESULT" = success
+          else test "$QUICK_PLAY_RESULT" = skipped; test "$SPEED_RESULT" = skipped; test "$DRAWING_RESULT" = skipped; fi
 
       # The shards between them must have run every test file exactly once (a
       # split that differed between shards would skip files silently). Their
