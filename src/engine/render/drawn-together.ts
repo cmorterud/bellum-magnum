@@ -46,7 +46,12 @@ export function drawTogether(app: pc.AppBase, root: pc.Entity, renders: readonly
       caster.skinInstance = null as unknown as pc.SkinInstance;
       caster.destroy();
     }
+    // The engine looks for the group's parts through every node of the scene, 10 ms a time on a big battlefield. They are all below `root`.
+    const search = batcher as unknown as { rootNode: pc.GraphNode },
+      { rootNode } = search;
+    search.rootNode = root;
     batcher.removeGroup(group.id);
+    search.rootNode = rootNode;
   };
   root.once("destroy", end);
   return {
