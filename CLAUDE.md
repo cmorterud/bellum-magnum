@@ -49,6 +49,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 | Rules, movement or bots | `npx vitest run src/bot-progress-1.test.ts src/coop` |
 | Co-op or the Worker | `npm run check:coop`, and `npm run sim:coop -- --maps fort-vaux` |
 | A map picture's or clip's camera or staging | Nothing to retake by hand: README media films it after the merge ([docs/RENDER_REVIEW.md](docs/RENDER_REVIEW.md#keeping-pictures-and-films-current)) |
+| A shader, or what a material is made with | `npm run programs`, which records the shaders made ahead for a first visit (`src/program-list.json`) |
 | `tools/` | `npm run check:tools` and `npm run test:pages` |
 | Speed | A before and after on the same machine: `npm run bench:room`, or `npm run profile` on a real GPU |
 

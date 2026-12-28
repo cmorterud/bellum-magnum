@@ -26,7 +26,9 @@ import { createServer } from "node:http";
 import { platform, tmpdir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { programsOf } from "../src/program-list.ts";
 import { CDP } from "./cdp.mjs";
+import { programWatcher } from "./program-watcher.mjs";
 
 const args = process.argv.slice(2),
   flag = (name) => args.includes(name),
@@ -141,6 +143,9 @@ function busiest(profile, from, to) {
 }
 
 const seconds = (ms) => (ms / 1000).toFixed(2);
+const list = JSON.parse(await readFile(join(root, "src/program-list.json"), "utf8")),
+  nameOf = (map, { vertex, fragment, attributes }) => JSON.stringify([map, vertex, fragment, attributes]),
+  listed = new Set(Object.keys(list.maps).flatMap((map) => programsOf(list, map).map((program) => nameOf(map, program))));
 const results = [],
   readingMs = 12_000;
 for (const entry of maps) {
@@ -187,7 +192,7 @@ for (const entry of maps) {
     });
     page.on("Runtime.exceptionThrown", (p) => say(`  [page] ${p.exceptionDetails.exception?.description ?? p.exceptionDetails.text}`));
     for (const domain of ["Runtime", "Page", "Profiler"]) await page.send(`${domain}.enable`);
-    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: watcher });
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `${watcher};${programWatcher}` });
     await page.send("Profiler.setSamplingInterval", { interval: 1000 });
     if (reads) {
       await page.send("Page.navigate", { url: `${base}?map=${map}` });
@@ -257,6 +262,9 @@ for (const entry of maps) {
             .map(([stage, ms]) => `${stage} ${ms}`)
             .join(", ")}`,
         );
+      const asked = JSON.parse(await page.evaluate("JSON.stringify(window.__programs)")),
+        fresh = asked.filter((program) => !listed.has(nameOf(map, program))).length;
+      say(`Programs: ${asked.length}, ${fresh} of them not in src/program-list.json (npm run programs)`);
       if (!profile) continue;
       if (option("--out")) await writeFile(`${option("--out")}-${entry}-${visit}.cpuprofile`, JSON.stringify(profile));
       // The profile's clock is not the page's: both ended together, near enough.
