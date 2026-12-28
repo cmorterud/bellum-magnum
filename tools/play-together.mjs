@@ -9,7 +9,7 @@
 //   node tools/play-together.mjs [outDir]         on a build (npm run build)
 //   PLAY_BATTLES=zeppelin:mission,trenches        default: all of them (tools/play-list.mjs)
 //   PLAY_SECONDS=150 PLAY_ROUNDS=2 PLAY_PLAYERS=4 BROWSER_GPU=1 (a Mac)
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,7 +23,9 @@ import { apart, togetherSummary } from "./play-through-report.mjs";
 const outDir = process.argv[2] ?? "playtest-artifacts/play-together";
 const seconds = Number(process.env.PLAY_SECONDS ?? 150);
 const rounds = Number(process.env.PLAY_ROUNDS ?? 2);
-const playerCount = Number(process.env.PLAY_PLAYERS ?? 4);
+const mostPlayers = Number(process.env.PLAY_PLAYERS ?? 4);
+// More than this swapped out, and a page that stops is the machine's doing: the battle is played again with one player fewer.
+const swapLimitMB = 1500;
 const patience = Number(process.env.PLAY_PATIENCE ?? 2);
 const battles = pick(await everyBattle(), process.env.PLAY_BATTLES);
 const loadLimitMs = 240_000;
@@ -58,10 +60,18 @@ for (let tries = 0; !((await answers(site, 200)) && (await answers("http://127.0
   await delay(500);
 }
 
-async function play(battle, index) {
+/** Megabytes the machine has moved out of its memory: a Mac with 7 GB can't hold four copies of the largest battles. */
+function swappedMB() {
+  if (process.platform !== "darwin") return 0;
+  const said = spawnSync("sysctl", ["-n", "vm.swapusage"], { encoding: "utf8" }).stdout ?? "";
+  return Math.round(Number(/used = ([\d.]+)M/.exec(said)?.[1] ?? 0));
+}
+
+async function play(battle, index, playerCount) {
   const label = nameOf(battle);
   const problems = [];
   const results = [];
+  let outOfMemory = false;
   const errorsBefore = serverErrors.length;
   const browser = await launchBrowser(process.env.PLAY_BROWSER ?? "chromium", {
     headless: true,
@@ -204,22 +214,30 @@ async function play(battle, index) {
         problems.push(`player ${i + 1} lost the connection ${page.sockets - socketsAtMuster[i]} times`);
     });
   } catch (error) {
+    const swapped = swappedMB();
+    outOfMemory = error instanceof FrozenPage && swapped > swapLimitMB;
+    console.log(`     ${label}: stopped with ${pages.length} pages open and ${swapped} MB swapped out`);
     problems.push(`check failed: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
     if (!(error instanceof FrozenPage)) await shoot("failed");
   } finally {
     await closeBrowser(browser);
   }
   problems.push(...serverErrors.slice(errorsBefore).map((line) => `server: ${line}`));
-  return { label, problems: [...new Set(problems)], rounds: results };
+  return { label, players: playerCount, outOfMemory, problems: [...new Set(problems)], rounds: results };
 }
 
 await mkdir(outDir, { recursive: true });
 const results = [];
 try {
   for (const [index, battle] of battles.entries()) {
-    const result = await play(battle, index);
+    let result;
+    for (let players = mostPlayers; ; players--) {
+      result = await play(battle, `${index}-${players}`, players);
+      if (!result.outOfMemory || players <= 2) break;
+      console.log(`     ${result.label}: ${players} players don't fit in this machine, so again with ${players - 1}`);
+    }
     results.push(result);
-    console.log(`${result.problems.length ? "FAIL" : "ok  "} ${result.label} ${JSON.stringify(result.rounds)}`);
+    console.log(`${result.problems.length ? "FAIL" : "ok  "} ${result.label} with ${result.players} ${JSON.stringify(result.rounds)}`);
     for (const problem of result.problems) console.log(`     ${problem}`);
     await writeFile(join(outDir, "play-together.json"), JSON.stringify(results, null, 2));
   }
@@ -233,7 +251,7 @@ try {
   }
   await rm(store, { recursive: true, force: true }).catch(() => {});
 }
-const table = togetherSummary(results, playerCount);
+const table = togetherSummary(results);
 await writeFile(join(outDir, "summary.md"), table);
 console.log(table);
 process.exit(results.some((r) => r.problems.length) ? 1 : 0);
