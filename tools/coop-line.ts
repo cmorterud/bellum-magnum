@@ -136,6 +136,18 @@ async function play(map: string) {
         `${map}, player ${i + 1}, gaps: ${stalls.map((a) => `${Math.round(a.gap)} ms at ${((a.at - start) / 1000).toFixed(1)} s`).join(", ")}`,
       );
   }
+  // How a late room catches up: the snapshots just after its worst stall. Even
+  // gaps are a clock's doing; gaps that follow whole and half ticks are work.
+  const seen = crew[0].arrivals,
+    worst = seen.reduce((w, a, i) => (i > 0 && a.gap > seen[w].gap ? i : w), 0);
+  console.error(
+    `${map}, after the worst stall (ms since the last snapshot, h for a half tick): ${seen
+      .slice(worst, worst + 90)
+      .map((a) => `${a.gap.toFixed(1)}${Number.isInteger(a.tick) ? "" : "h"}`)
+      .join(" ")}`,
+  );
+  const by = (half: boolean) => spread(seen.filter((a) => Number.isInteger(a.tick) !== half).map((a) => a.gap));
+  console.error(`${map}, gap before a whole tick's snapshot ${by(false)}, before a half tick's ${by(true)}`);
   if (refusals.length) {
     const status = await fetch(url.href.replace(/^ws/, "http"), { headers: { Origin: new URL(base).origin } }).then((r) => r.status);
     console.error(`${map}, refused: ${refusals.splice(0).slice(0, 6).join(" | ")}; the room's door says ${status} (426 is healthy)`);
