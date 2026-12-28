@@ -4,7 +4,7 @@ import { stillPlayingMs } from "../src/playing-now";
 
 // The owner's page at /playing: who is in a battle now and today's count.
 // Served by the Worker, not built with the site, so nobody gets even the
-// page without signing in (worker/playing-now.ts).
+// page without the private link (worker/playing-now.ts).
 const names = Object.fromEntries(mapCards.map((card) => [card.id, card.name]));
 
 const style = `
@@ -30,7 +30,6 @@ th, td { text-align: left; padding: 10px 0; font-weight: 400; }
 th { color: var(--muted); font-size: 15px; }
 td + td, th + th { text-align: right; width: 5.5em; }
 #problem { margin-top: 18px; padding: 12px 14px; background: var(--panel); color: var(--text); }
-#problem a { color: var(--gold); }
 [hidden] { display: none !important; }`;
 
 // Runs in the browser. Everything from the server goes in as text, never as HTML.
@@ -72,14 +71,12 @@ async function look() {
   try {
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
-    // An expired sign-in answers with a redirect to Cloudflare's page: not followed, so it reads as a failure.
-    const reply = await fetch("/playing/data?since=" + midnight.getTime(), { cache: "no-store", redirect: "manual" });
-    if (!reply.ok) throw Error(reply.type === "opaqueredirect" || reply.status === 403 ? "signed out" : "down");
+    const reply = await fetch("/playing/data" + location.search + "&since=" + midnight.getTime(), { cache: "no-store" });
+    if (!reply.ok) throw Error("down");
     show(await reply.json());
     el("problem").hidden = true;
-  } catch (error) {
+  } catch {
     el("problem").hidden = false;
-    el("why").textContent = error.message === "signed out" ? "Your sign-in has run out." : "The count can't be reached. These numbers may be old.";
   } finally {
     asking = false;
   }
@@ -112,7 +109,7 @@ export function playingPage(): Response {
 <h1>Playing Bellum Magnum now</h1>
 <div id="count" aria-live="polite">…</div>
 <p id="last"></p>
-<p id="problem" hidden><span id="why"></span> <a href="/playing">Load the page again</a></p>
+<p id="problem" hidden>The count can't be reached. These numbers may be old.</p>
 <ul id="people"></ul>
 <h2>Today</h2>
 <p id="today"></p>

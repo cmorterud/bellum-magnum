@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { joinMail, type JoinMailEnv } from "./join-mail";
 import { callerAddress, overLimit } from "./limits";
 import { originAllowed, requestOrigin } from "./origins";
-import { ownerAllowed, type OwnerEnv } from "./owner-only";
+import { ownerAllowed } from "./owner-only";
 import { playingPage } from "./playing-page";
 import {
   beatProblem,
@@ -17,9 +17,8 @@ import {
 import { RateLimit } from "../src/war-tally";
 
 // Who is playing now (src/playing-now.ts). Anyone's page may POST a beat;
-// only the owner, signed in through Cloudflare Access (worker/owner-only.ts),
-// may read the count, at /playing and /playing/data.
-export interface PlayingEnv extends OwnerEnv, JoinMailEnv {
+// only the owner, with their private link (worker/owner-only.ts), may read the count, at /playing and /playing/data.
+export interface PlayingEnv extends JoinMailEnv {
   PLAYING_NOW: DurableObjectNamespace<PlayingNow>;
   COOP_ORIGIN?: string;
   // Cloudflare's rate limiter (wrangler.jsonc "ratelimits"); missing in unit tests.
@@ -40,9 +39,7 @@ export async function playingRequest(request: Request, env: PlayingEnv, allowed 
   if (url.pathname === playingPath) return beatRequest(request, env);
   const data = url.pathname === "/playing/data";
   if (!data && url.pathname !== "/playing" && url.pathname !== "/playing/") return null;
-  // The same words whether it isn't switched on or the visitor isn't the owner.
-  if (!(await allowed(request, env)))
-    return new Response("This page is private.", { status: 403, headers: { "Cache-Control": "no-store" } });
+  if (!(await allowed(request))) return new Response("This page is private.", { status: 403, headers: { "Cache-Control": "no-store" } });
   if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
   if (!data) return playingPage();
   const headers = { "Cache-Control": "no-store" };

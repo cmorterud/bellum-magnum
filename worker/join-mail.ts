@@ -29,7 +29,7 @@ export async function joinMail(
       from: { email: "alerts@bellummagnum.com", name: "Bellum Magnum" },
       to,
       subject: `Someone joined ${beat.kind === "public" ? "a public battle" : "a co-op battle"} on ${map}`,
-      text: `${playing === 1 ? "1 person is" : `${playing} people are`} playing now: https://bellummagnum.com/playing\n\nYou get at most one of these every 15 minutes.`,
+      text: `${playing === 1 ? "1 person is" : `${playing} people are`} playing now. Open your private link to see where.\n\nYou get at most one of these every 15 minutes.`,
     });
   } catch (error) {
     // The code only: the message may name the address.
