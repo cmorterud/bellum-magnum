@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { PuffSheet } from "../engine/render/puff-sheet";
 import { nightField } from "../night";
 import type { RenderScene } from "./scene";
 import { profileOf } from "../graphics-quality";
@@ -141,50 +142,42 @@ export function drawSmoke(self: Renderer, g: RenderScene, alpha: number) {
   const active = new Set(g.smokeClouds.map((s) => s.id));
   for (const [id, volume] of self.smokeVolumes)
     if (!active.has(id)) {
-      volume.root.destroy();
+      volume.sheet.destroy();
       volume.material.destroy();
       self.smokeVolumes.delete(id);
     }
   for (const cloud of g.smokeClouds) {
     let volume = self.smokeVolumes.get(cloud.id);
     if (!volume) {
-      const root = self.joint("concealing smoke cloud", self.app.root),
-        material = self.dustMaterial("#c4c8c6");
-      for (let i = 0; i < 15; i++) {
-        const puff = self.joint("smoke volume", root);
-        puff.addComponent("render", {
-          type: "plane",
-          material,
-          castShadows: false,
-          receiveShadows: false,
-        });
-      }
-      volume = { root, material };
+      const material = self.dustMaterial("#c4c8c6");
+      volume = {
+        sheet: new PuffSheet(self.app.graphicsDevice, self.app.root as pc.Entity, "concealing smoke cloud", material, 15),
+        material,
+      };
       self.smokeVolumes.set(cloud.id, volume);
     }
     const age = (g.tick - cloud.bornAt + alpha) / 30,
       { density, radius, height } = smokeShape(cloud, now);
-    volume.root.setPosition(cloud.x, cloud.y, cloud.z);
+    volume.sheet.entity.setPosition(cloud.x, cloud.y, cloud.z);
     volume.material.opacity = density * 2.2;
     volume.material.update();
-    for (let i = 0; i < volume.root.children.length; i++) {
-      const puff = volume.root.children[i],
-        angle = i * 2.4 + Math.sin(age * 0.25 + i) * 0.06;
+    for (const [i, puff] of volume.sheet.puffs.entries()) {
+      const angle = i * 2.4 + Math.sin(age * 0.25 + i) * 0.06;
       const ring = i < 3 ? 0 : 0.49;
       // Higher puffs lean a little downwind, kept inside the cloud the
       // rules use for sight, so the drift never shows false cover.
       const rise = Math.sin(i * 1.7),
         lean = radius * 0.06 * Math.min(1, windStrength(wind, age, cloud.x, cloud.z)) * (rise + 1) * 0.5;
-      puff.setLocalPosition(
-        Math.cos(angle) * radius * ring * (1 - 0.12 * ring) + wind.dir.x * lean,
-        rise * height * 0.25,
-        Math.sin(angle) * radius * ring * (1 - 0.12 * ring) + wind.dir.z * lean,
-      );
+      puff.x = Math.cos(angle) * radius * ring * (1 - 0.12 * ring) + wind.dir.x * lean;
+      puff.y = rise * height * 0.25;
+      puff.z = Math.sin(angle) * radius * ring * (1 - 0.12 * ring) + wind.dir.z * lean;
       const swell = 1 + Math.sin(age * 0.8 + i) * 0.06;
-      self.faceCamera(puff as pc.Entity, Math.sin(i * 2.4 + age * 0.15) * 9);
+      puff.roll = Math.sin(i * 2.4 + age * 0.15) * 9;
       // Keep the visible billows within the existing optical envelope.
-      puff.setLocalScale(radius * 1.15 * swell, 1, height * 1.75 * swell);
+      puff.wide = radius * 1.15 * swell;
+      puff.high = height * 1.75 * swell;
     }
+    volume.sheet.face(self.camera);
   }
 }
 

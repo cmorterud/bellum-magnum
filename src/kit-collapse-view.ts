@@ -12,6 +12,7 @@ import type { Box, MapDefinition } from "./map";
 import type { DebrisKind } from "./environment-effects";
 import type { DebrisSpawn } from "./debris-field";
 import { kitFall, kitFallPose, kitWarningPose, type KitFall, type KitFallPose } from "./kit-fall";
+import { PuffSheet } from "./engine/render/puff-sheet";
 import { driftSpeed, type Wind } from "./wind";
 
 export const kitCollapseRules = {
@@ -31,6 +32,7 @@ export const kitCollapseRules = {
 };
 
 export interface KitCollapseHost {
+  device: pc.GraphicsDevice;
   root: pc.Entity;
   map: MapDefinition;
   wind: Wind;
@@ -40,7 +42,8 @@ export interface KitCollapseHost {
   debris(at: { x: number; y: number; z: number }, kind: DebrisKind, count: number, seed: number, options?: DebrisSpawn): void;
   debrisKind(b: Box): DebrisKind;
   dustMaterial(hex: string): pc.StandardMaterial;
-  faceCamera(e: pc.Entity, roll: number): void;
+  // The camera's node, for the dust to face.
+  view(): pc.GraphNode;
 }
 
 interface Moving {
@@ -61,8 +64,7 @@ interface Moving {
 }
 
 interface Cloud {
-  root: pc.Entity;
-  puffs: pc.Entity[];
+  sheet: PuffSheet;
   material: pc.StandardMaterial;
   at: { x: number; y: number; z: number };
   size: number;
@@ -252,21 +254,13 @@ export class KitCollapseView {
       return;
     }
     if (this.clouds.length >= kitCollapseRules.clouds) this.dropCloud(this.clouds[0]);
-    const root = new pc.Entity("collapse dust");
-    this.host.root.addChild(root);
-    root.setPosition(at.x, at.y, at.z);
-    const material = this.host.dustMaterial(dustTint[kind] ?? "#a1978a");
-    const puffs = Array.from({ length: kitCollapseRules.puffs }, (_, i) => {
-      const e = new pc.Entity("collapse dust puff " + i);
-      e.addComponent("render", { type: "plane", material, castShadows: false, receiveShadows: false });
-      root.addChild(e);
-      return e;
-    });
-    this.clouds.push({ root, puffs, material, at: { ...at }, size, age: 0, seed });
+    const material = this.host.dustMaterial(dustTint[kind] ?? "#a1978a"),
+      sheet = new PuffSheet(this.host.device, this.host.root, "collapse dust", material, kitCollapseRules.puffs);
+    this.clouds.push({ sheet, material, at: { ...at }, size, age: 0, seed });
   }
 
   private dropCloud(cloud: Cloud) {
-    cloud.root.destroy();
+    cloud.sheet.destroy();
     cloud.material.destroy();
     this.clouds = this.clouds.filter((c) => c !== cloud);
   }
@@ -284,19 +278,21 @@ export class KitCollapseView {
       }
       // Billows out low and fast, then rises slowly and thins downwind.
       const swell = 1 - Math.exp(-t * 2.2);
-      cloud.root.setPosition(cloud.at.x + wind.dir.x * pace * t, cloud.at.y, cloud.at.z + wind.dir.z * pace * t);
+      cloud.sheet.entity.setPosition(cloud.at.x + wind.dir.x * pace * t, cloud.at.y, cloud.at.z + wind.dir.z * pace * t);
       cloud.material.opacity = Math.min(0.85, t * 6) * (1 - t / life) ** 1.4;
       cloud.material.update();
-      for (let i = 0; i < cloud.puffs.length; i++) {
+      for (const [i, puff] of cloud.sheet.puffs.entries()) {
         const angle = i * 2.39996 + cloud.seed * 0.01,
           ring = i === 0 ? 0 : 0.35 + (i % 3) * 0.25;
         const spread = cloud.size * ring * swell;
-        const puff = cloud.puffs[i];
-        puff.setLocalPosition(Math.sin(angle) * spread, 0.4 + swell * (0.6 + (i % 2) * 0.5) + t * 0.18, Math.cos(angle) * spread);
-        this.host.faceCamera(puff, angle * 57 + t * 8);
-        const r = cloud.size * (0.55 + swell * 0.7) * (i === 0 ? 1.2 : 0.9);
-        puff.setLocalScale(r, 1, r * 0.8);
+        puff.x = Math.sin(angle) * spread;
+        puff.y = 0.4 + swell * (0.6 + (i % 2) * 0.5) + t * 0.18;
+        puff.z = Math.cos(angle) * spread;
+        puff.roll = angle * 57 + t * 8;
+        puff.wide = cloud.size * (0.55 + swell * 0.7) * (i === 0 ? 1.2 : 0.9);
+        puff.high = puff.wide * 0.8;
       }
+      cloud.sheet.face(this.host.view());
     }
   }
 
