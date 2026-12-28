@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { finish } from "../sliced-work";
 import { QuietMoment, quietRules, type PendingShader } from "./quiet-moment";
 
 class Impl {
@@ -108,6 +109,25 @@ describe("quiet moment", () => {
     for (let i = 0; i <= quietRules.patience; i++) frame();
     expect(resize).toHaveBeenCalledTimes(1);
     expect(shader.ready).toBe(true);
+  });
+
+  it("leaves every program for the end while it is held, but not a resize", () => {
+    const { queue, quiet, frame } = setUp();
+    const shader = program(),
+      resize = vi.fn();
+    quiet.holding = true;
+    quiet.watch(shader);
+    queue.empty = true;
+    for (let i = 0; i <= quietRules.patience + 1; i++) frame();
+    expect(shader.impl.finalize).not.toHaveBeenCalled();
+    quiet.later(resize);
+    frame();
+    frame();
+    expect(resize).toHaveBeenCalledTimes(1);
+    expect(shader.ready).toBe(false);
+    finish(quiet.settle());
+    expect(shader.ready).toBe(true);
+    expect(quiet.waiting).toBe(false);
   });
 
   it("makes no fence when nothing waits", () => {

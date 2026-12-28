@@ -30,6 +30,9 @@ export class QuietMoment {
   private waited = 0;
   private resize?: () => void;
   private shaders = new Set<PendingShader>();
+  /** Programs wait for `settle`, however long: behind a loading cover, where the
+   * queue is full of uploads and each question holds the page up. */
+  holding = false;
   constructor(
     private device: unknown,
     private makeFence: () => Fence | undefined,
@@ -61,6 +64,7 @@ export class QuietMoment {
       this.dropFence();
       return;
     }
+    if (this.holding && !this.resize) return;
     const forced = ++this.waited > this.rules.patience;
     // Without a fence (none could be made yet) only patience decides.
     if (!forced && !this.fence?.passed()) return;
@@ -69,6 +73,7 @@ export class QuietMoment {
     const resize = this.resize;
     this.resize = undefined;
     resize?.();
+    if (this.holding) return;
     const start = this.now();
     for (const shader of this.shaders) if (this.finish(shader) && this.now() - start > this.rules.shaderBudgetMs) break;
   }

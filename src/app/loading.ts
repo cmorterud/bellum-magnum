@@ -82,6 +82,7 @@ let undrawn = false;
 export function drawNothingCovered() {
   renderer.app.autoRender = false;
   renderer.gathersShaders = !!renderer.quiet;
+  if (renderer.quiet) renderer.quiet.holding = true;
   undrawn = true;
 }
 /** One frame drawn behind the cover, and every shader it asked for made ready. */
@@ -106,6 +107,7 @@ export async function goOver() {
     coverProgress(1, "Ready");
     if (undrawn) renderer.app.autoRender = true;
     renderer.gathersShaders = false;
+    if (renderer.quiet) renderer.quiet.holding = false;
     undrawn = false;
     start();
   };
