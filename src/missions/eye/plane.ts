@@ -216,6 +216,41 @@ export function lookedAt(map: MapDefinition, eye: V3, yaw: number, pitch: number
 }
 
 /**
+ * How fast his gun comes round by itself, in radians a second: it stays on the
+ * ground he looks at while she carries him past it, so that his hand has only
+ * the enemy's own steps to follow. (Turned with her instead, it is right for
+ * the middle of her round alone; anyone beyond it slides off to the left.)
+ * Coming in low, what is close goes by too fast for that: there he looks out as he sits.
+ */
+export function gunHolds(
+  map: MapDefinition,
+  e: Pick<EyeState, "way">,
+  own: Plane,
+  eye: V3,
+  look: { yaw: number; pitch: number },
+  riding?: Flat & { vx: number; vz: number },
+): { yaw: number; pitch: number } {
+  const at = lookedAt(map, eye, look.yaw, look.pitch);
+  if (!at) return { yaw: 0, pitch: 0 };
+  // The step of the search is coarse; the height of what it found is not.
+  const up = eye.y - at.y,
+    d = clamp(up / Math.tan(Math.max(0.02, -look.pitch)), 4, R.reach),
+    x = Math.sin(look.yaw) * d,
+    z = -Math.cos(look.yaw) * d,
+    // On the way home he keeps up with the car, the more the nearer to it he looks.
+    k = riding ? clamp(1.5 - Math.hypot(eye.x + x - riding.x, eye.z + z - riding.z) / R.holds.car, 0, 1) : 0,
+    vx = (riding ? riding.vx * k : 0) - own.vx * 30,
+    vz = (riding ? riding.vz * k : 0) - own.vz * 30,
+    out = (x * vx + z * vz) / d,
+    far = d * d + up * up,
+    held = e.way === "in" ? clamp((d - R.holds.near) / R.holds.near, 0, 1) : 1;
+  return {
+    yaw: clamp((x * vz - z * vx) / (d * d), -R.holds.most, R.holds.most) * held + own.turn * 30 * (1 - held),
+    pitch: clamp((up * out - d * own.vy * 30) / far, -R.holds.most, R.holds.most) * held,
+  };
+}
+
+/**
  * A bomb let go now: he throws it out toward where he looks, as far as his arm
  * and her way take it. `at` is where it comes down, if no roof is in the way.
  */

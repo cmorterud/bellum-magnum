@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { angleDelta } from "../awareness";
 import { everyField } from "../battlefields";
 import { WorldCollision } from "../collision-world";
 import { idle, type Command } from "../command";
@@ -35,7 +36,7 @@ import { raidReport } from "./raid-report";
 import { sentry, sightOf } from "./watch";
 import "./all";
 import { playsItself } from "./director";
-import { missionMap, missionOf, supportsMission } from "./scripts";
+import { missionMap, missionOf, missionScript, supportsMission } from "./scripts";
 import { missionObserver, missionPlayers } from "./stand-in";
 import { raidParty } from "./stand-in-raider";
 import { bodyInReach } from "./bodies";
@@ -1596,6 +1597,40 @@ describe("Eye in the Sky", () => {
     }
   });
 
+  it("keeps the gun on the ground the gunner looks at, all the way round", () => {
+    const g = run(spring),
+      m = g.mission!;
+    while (m.eye!.way !== "round" && g.tick < 3000) step(g, 1);
+    step(g, 60);
+    const own = m.planes!.find((q) => q.side === "ours")!,
+      p = g.players[0],
+      gun = missionScript("eye-in-the-sky").view!.gun!;
+    // Well off the middle of her round, on every side of it: where the enemy is.
+    for (const [dx, dz] of [
+      [22, 0],
+      [-22, 0],
+      [0, 22],
+    ]) {
+      const at = { x: m.eye!.at.x + dx, z: m.eye!.at.z + dz, y: 0 };
+      at.y = groundHeight(at.x, at.z, spring);
+      const yaw = () => Math.atan2(at.x - p.x, p.z - at.z),
+        pitch = () => Math.atan2(at.y - p.y, dist(at, p)),
+        look = { yaw: yaw(), pitch: pitch() };
+      let worst = 0,
+        withHer = 0,
+        turned = look.yaw;
+      step(g, 520, {}, () => {
+        worst = Math.max(worst, Math.abs(angleDelta(look.yaw, yaw())), Math.abs(look.pitch - pitch()));
+        withHer = Math.max(withHer, Math.abs(angleDelta(turned, yaw())));
+        const by = gun(g, p, look)!;
+        look.yaw += by.yaw / 30;
+        look.pitch += by.pitch / 30;
+        turned += own.turn;
+      });
+      expect(worst).toBeLessThan(0.25);
+      expect(withHer).toBeGreaterThan(0.8);
+    }
+  });
   it("gives a player who joins half way what the scripted man had, never a pilot's place", { timeout: 60_000 }, () => {
     const from = (step: string, ids: number[]) => {
       const g = new Game(
