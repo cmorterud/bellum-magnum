@@ -37,6 +37,10 @@ import { rearRules } from "../rear-figures";
 import { flagColor } from "../flag";
 import { viewerOf } from "../team-colors";
 import type { Work } from "../engine/sliced-work";
+import type { SurfaceBaker } from "../surface-bake";
+import { craterSoil } from "../crater-marks";
+import { groundMaterial } from "../impact-surface";
+import { placeShapedGround } from "./shaped-ground";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
@@ -73,15 +77,14 @@ export function* buildMapSteps(self: Renderer): Work {
   self.mapRoot = self.joint("battlefield", self.app.root);
   self.worldParent = self.mapRoot;
   self.batchGroup = self.mapBatch;
-  if (map.terrain) yield* self.prepareSurface("mud");
   self.craterMarks.clear();
   self.freshCraters = [];
   for (const crater of map.destruction?.craters ?? []) self.craterMarks.add(crater);
-  for (const key of terrainPatchKeys(map)) {
-    self.rebuildTerrainPatch(key);
-    yield "terrain";
-  }
-  while (self.terrainBlocks?.flush(4)) yield "terrain";
+  // Workers shape the ground meanwhile, when there are any; it is put in place below.
+  const baker = self.surfaceBaker?.survey(map, craterSoil(groundMaterial(map))) ? self.surfaceBaker : undefined;
+  baker?.shape(terrainPatchKeys(map), (key) => self.craterMarks.near(key));
+  if (map.terrain) yield* self.prepareSurface("mud");
+  if (!baker) yield* layGround(self);
   if (map.terrain) yield* self.buildTrenchTerrain();
   // Buildings, cover and trees follow: take in the surfaces the worker baked
   // meanwhile (the build waits here, page idle, for any still baking).
@@ -280,6 +283,7 @@ export function* buildMapSteps(self: Renderer): Work {
   self.batchGroup = -1;
   if (map.zeppelin) self.shadeUnderSkin();
   yield "map pieces";
+  if (baker) yield* layGround(self, baker);
   // One batch group at a time, so no slice merges them all.
   // Ascending, the order a single generate() call would build them in.
   const groups = [self.mapBatch, self.coverBatch, self.boardBatch, ...(self.sceneryBatches?.ids() ?? [])].sort((x, y) => x - y);
@@ -290,6 +294,17 @@ export function* buildMapSteps(self: Renderer): Work {
   }
   for (const _ of self.bufferPages?.gather() ?? []) yield "batches";
   self.worldParent = undefined;
+}
+
+// The whole ground, to stand on and to see: shaped here, or by the workers.
+function* layGround(self: Renderer, baker?: SurfaceBaker): Work {
+  if (baker) yield* baker.shaped((patch) => (typeof patch === "string" ? self.rebuildTerrainPatch(patch) : placeShapedGround(self, patch)));
+  else
+    for (const key of terrainPatchKeys(self.map)) {
+      self.rebuildTerrainPatch(key);
+      yield "terrain";
+    }
+  while (self.terrainBlocks?.flush(4)) yield "terrain";
 }
 
 export function* buildTrenchTerrain(self: Renderer): Work {

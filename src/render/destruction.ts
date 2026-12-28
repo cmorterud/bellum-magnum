@@ -7,7 +7,6 @@
 // a renderer still sees every call go through it.
 import { rideKit } from "./map-models";
 import { shipsOwn } from "../airship-wreck";
-import { giveBack } from "../engine/render/give-back";
 import { followFlood } from "../flood-render";
 import { isAidPost } from "../hold-works";
 import { isPlate } from "../loophole-plate";
@@ -26,12 +25,12 @@ import { footingPatches, settleProp } from "../prop-settle";
 import { revetmentStyle } from "../trench-dressing";
 import { brokenDuckboard, damagedRevetment, panelSeed, wreckedRevetment } from "../revetment-damage";
 import { backdropBoxMesh } from "../backdrop";
-import { TerrainBlocks } from "../engine/render/terrain-blocks";
 import { farmPropParts } from "../farm-props";
 import { battlePerformance } from "../engine/battle-performance";
 import { factionFor } from "../loadouts";
 import { forgetTerrainNormals, invalidateTerrainNormals } from "../terrain-shading";
 import { lightGround } from "../ground-work";
+import { collideTerrainPatch, drawShapedGround, groundBlocks } from "./shaped-ground";
 import { GroundWorker } from "../ground-worker/client";
 import { treeFallPose, maxFallingTrees, maxDebris, type DebrisKind } from "../environment-effects";
 import { debrisRules } from "../debris-field";
@@ -65,19 +64,6 @@ export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = f
   if (deferVisual) {
     self.visualWork.set(`terrain:${key}`, { kind: "terrain", run: () => self.uploadTerrainPatch(key, data) });
   } else self.uploadTerrainPatch(key, data);
-}
-
-function collideTerrainPatch(self: Renderer, key: string, data: { positions: ArrayLike<number>; indices: ArrayLike<number> }) {
-  // Reuse the entity and mesh. Native collision still changes synchronously.
-  let patch = self.terrainPatches.get(key);
-  if (!patch) {
-    patch = { entity: self.joint(`terrain ${key}`, self.mapRoot) };
-    self.terrainPatches.set(key, patch);
-  }
-  const physicsStart = battlePerformance.begin();
-  if (!self.terrainPhysics.setPatch(key, data, patch.entity)) battlePerformance.count("terrainCollisionFull");
-  battlePerformance.end("terrainCollision", physicsStart);
-  battlePerformance.count("terrainPatches");
 }
 
 // Rebuilds queued terrain patches, nearest the camera first, while the frame's
@@ -160,11 +146,7 @@ function takeWorkedGround(self: Renderer, worker: GroundWorker, budgetMs: number
     if (!patch.indices.length) continue;
     // A mesh the page still had waiting shows older ground.
     self.visualWork.delete(`terrain:${key}`);
-    self.terrainPatches.get(key)!.data = undefined;
-    groundBlocks(self).set(key, { ...patch, positions: patch.drawn }, true);
-    // The collider took copies.
-    giveBack(patch.positions);
-    giveBack(patch.indices);
+    drawShapedGround(self, patch);
   }
   for (const queue of [self.terrainWork, worker.repaint]) {
     if (worker.free <= 0) break;
@@ -252,20 +234,6 @@ export function uploadTerrainPatch(self: Renderer, key: string, data: TerrainGeo
   if (patch) patch.data = data;
   groundBlocks(self).set(key, { positions: data.positions, normals, uvs: data.uvs, tangents, colors, indices: data.indices });
   battlePerformance.end("terrainMesh", start);
-}
-
-function groundBlocks(self: Renderer) {
-  return (self.terrainBlocks ??= new TerrainBlocks(
-    self.app.graphicsDevice,
-    (name) => self.joint(name, self.mapRoot),
-    () => {
-      const material = self.map.terrain ? self.surfaceMaterial("mud", "#ffffff") : self.material("#ffffff");
-      material.diffuseVertexColor = true;
-      material.update();
-      return material;
-    },
-    self.stillCasters,
-  ));
 }
 
 export function clearEnvironmentEffects(self: Renderer) {
@@ -1178,8 +1146,8 @@ export function markCrater(self: Renderer, change: DestructionChange) {
       continue;
     }
     if (!patch.data) {
-      // Its mesh is still to come, or a worker since lost made it.
-      if (worker && !self.visualWork.has(`terrain:${key}`)) self.terrainWork.add(key);
+      // Its mesh is still to come, or a worker made it.
+      if (!self.visualWork.has(`terrain:${key}`)) self.terrainWork.add(key);
       continue;
     }
     self.visualWork.set(`terrain:${key}`, {

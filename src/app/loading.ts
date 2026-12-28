@@ -6,6 +6,7 @@ import { coopState } from "./coop-state";
 import { el } from "./page-shell";
 import { coopMode, autoJoin } from "./params";
 import { renderer, started, setLeavingForMap } from "./battle-state";
+import { runSliced, WorkCancelled } from "../engine/sliced-work";
 import { start } from "./battle-flow";
 
 // What the disabled Begin button and the loading cover say while the battlefield is built.
@@ -76,6 +77,25 @@ export const escapeText = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&
 // waits for its shaders.
 export const coveredSliceMs = 34,
   coveredWarmUpMs = 12_000;
+let undrawn = false;
+/** Nothing shows through the cover: until the battle, only the frames `coveredFrame` asks for are drawn. */
+export function drawNothingCovered() {
+  renderer.app.autoRender = false;
+  undrawn = true;
+}
+/** One frame drawn behind the cover, and every shader it asked for made ready. */
+export async function coveredFrame() {
+  // A hidden tab gets no frames.
+  if (document.hidden) return;
+  renderer.app.renderNextFrame = true;
+  await new Promise<void>((done) => renderer.app.once("frameend", () => requestAnimationFrame(() => done())));
+  // One the driver never finishes compiles in the battle.
+  const until = performance.now() + 5000;
+  if (renderer.quiet)
+    await runSliced(renderer.quiet.settle(), { budgetMs: coveredSliceMs, cancelled: () => performance.now() > until }).catch((error) => {
+      if (!(error instanceof WorkCancelled)) throw error;
+    });
+}
 // Off the cover and into the battle. Deploy took the mouse at the click; a
 // refreshed or shared link has had no click yet, so it asks for one.
 export async function goOver() {
@@ -83,6 +103,8 @@ export async function goOver() {
   if (coopMode) return;
   const begin = () => {
     coverProgress(1, "Ready");
+    if (undrawn) renderer.app.autoRender = true;
+    undrawn = false;
     start();
   };
   if (document.pointerLockElement === renderer.canvas || pads.active) begin();

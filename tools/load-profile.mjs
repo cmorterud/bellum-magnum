@@ -91,7 +91,7 @@ const watcher = `(() => {
   const look = () => {
     const now = performance.now(), go = document.querySelector(".cover-go");
     if (!w.ready && go && !go.hidden) w.ready = now;
-    if (w.clicked && !w.moving && window.sectorProfile?.tick() > 0) w.moving = now;
+    if (w.clicked && !w.moving) { if (window.__matchState?.()?.tick > 0) w.moving = now; }
     setTimeout(look, 4);
   };
   look();
@@ -139,6 +139,8 @@ for (const map of maps) {
     [
       `--user-data-dir=${profileDir}`,
       "--remote-debugging-port=0",
+      // The page tells an automated browser which tick it is at (__matchState).
+      "--enable-automation",
       "--no-first-run",
       "--disable-extensions",
       "--disable-component-update",
@@ -184,10 +186,17 @@ for (const map of maps) {
         throw Error(`${map}: never saw ${expression}`);
       };
       if (!flag("--no-cpu")) await page.send("Profiler.start");
-      const query = new URLSearchParams(`map=${map}&play=1&autoplay&perf&profile&record=1&loadTrace&duration=600&${option("--query", "")}`);
+      const query = new URLSearchParams(`map=${map}&play=1&loadTrace&${option("--query", "")}`);
       await page.send("Page.navigate", { url: `${base}?${query}` });
       await until("window.__load?.ready", 400_000);
-      await page.evaluate("window.__load.clicked=performance.now();document.querySelector('.cover-go').click()");
+      // A real click, as a person's: the battle takes the mouse from it.
+      const at = JSON.parse(
+        await page.evaluate(
+          `(()=>{const go=document.querySelector(".cover-go"),r=go.getBoundingClientRect();go.addEventListener("pointerdown",()=>(window.__load.clicked=performance.now()));return JSON.stringify([r.x+r.width/2,r.y+r.height/2])})()`,
+        ),
+      );
+      for (const type of ["mousePressed", "mouseReleased"])
+        await page.send("Input.dispatchMouseEvent", { type, x: at[0], y: at[1], button: "left", clickCount: 1 });
       await until("window.__load.moving", 120_000);
       await delay(flag("--headless") ? 500 : 5000);
       const { profile } = flag("--no-cpu") ? {} : await page.send("Profiler.stop", {}, 300_000);

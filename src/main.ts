@@ -88,8 +88,18 @@ import { careerCounts, career, ownName, recordSeed, firstSoldier, playerSide } f
 import { battlefieldChoices, tanksOn, rainOn, chosenLoadout } from "./app/kit-choice";
 import { showTrainingDebrief } from "./app/training-page";
 import { glasses, setGlasses } from "./app/glasses";
-import { start } from "./app/battle-flow";
-import { phoneBriefing, coveredSliceMs, showPreparing, coveredWarmUpMs, goOver, armPrimary, escapeText } from "./app/loading";
+import { start, makeBattleAhead } from "./app/battle-flow";
+import {
+  phoneBriefing,
+  coveredSliceMs,
+  showPreparing,
+  coveredWarmUpMs,
+  goOver,
+  drawNothingCovered,
+  coveredFrame,
+  armPrimary,
+  escapeText,
+} from "./app/loading";
 import { handle } from "./app/battle-events";
 import { hud } from "./app/hud-host";
 import "./app/coop-host";
@@ -317,6 +327,7 @@ try {
     }
   });
   renderer.drive();
+  if (behindCover && deployed && !coopMode && !coopSmoke && !drawingOff && !renderReview) drawNothingCovered();
   requestAnimationFrame(frame);
   // Build the bot navigation graph, then compile the match's shaders on a
   // stand-in deployment, so the first frames of the battle don't stall on them.
@@ -377,9 +388,15 @@ try {
     await Promise.race([runWarmUp(), new Promise((done) => setTimeout(done, coveredWarmUpMs))]);
     clearInterval(waiting);
     // The stand-ins leave at the end of the frame that drew them last.
-    if (warmedUp && !document.hidden)
-      await new Promise<void>((done) => renderer.app.once("frameend", () => requestAnimationFrame(() => done())));
+    if (warmedUp) await coveredFrame();
     coverWaited = !warmedUp;
+    performance.mark("load:shaders");
+    if (warmedUp && !renderReview) {
+      await runSliced(makeBattleAhead(), { budgetMs: coveredSliceMs });
+      performance.mark("load:battle");
+      // What his eyes meet first asks for a few shaders more, and those for one more frame.
+      for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting); i++) await coveredFrame();
+    }
     performance.mark("load:ready");
     await goOver();
   } else {

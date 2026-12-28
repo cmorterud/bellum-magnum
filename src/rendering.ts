@@ -212,7 +212,7 @@ import {
   prepareSurface,
   prepareBreakageSurfaces,
   collectBakedSurfaces,
-  collectBakedWeapons,
+  settleBakedSurfaces,
   vehicleMaterial,
   surfaceMaterial,
   dustMaterial,
@@ -857,7 +857,7 @@ export class Renderer {
     this.setQuality(quality);
     yield "quality";
     yield* this.buildMapSteps();
-    yield* collectBakedWeapons(this);
+    yield* settleBakedSurfaces(this);
     this.surfaceBaker?.dispose();
     this.surfaceBaker = undefined;
     // The map's batches are all made by now (src/render/battlefield.ts).
@@ -1159,7 +1159,7 @@ export class Renderer {
   relightRooms(tick: number) {
     return relightRooms(this, tick);
   }
-  texture(name: string, width: number, height: number, pixels: () => Uint8Array, repeat = true) {
+  texture(name: string, width: number, height: number, pixels: () => Uint8Array | undefined, repeat = true) {
     return texture(this, name, width, height, pixels, repeat);
   }
   // A surface's textures (and, for the ground, the shared earth tile), baked

@@ -57,6 +57,10 @@ export class SimWorkerClient {
       this.answer(this.failed);
     };
   }
+  /** Lets the worker lay out the battlefield ahead of start(). */
+  prepare(map: SimBattle["map"], mode: SimBattle["mode"]) {
+    this.post({ type: "prepare", map, mode });
+  }
   /** The battle's starting state, or why the worker can't run it. */
   start(battle: SimBattle): Promise<{ snapshot: Snapshot; local: LocalSoldierSnapshot } | string> {
     this.results.length = 0;
@@ -86,7 +90,7 @@ export class SimWorkerClient {
     this.post({ type: "step", inputs: this.inputs });
     this.inputs = [];
   }
-  send(message: Exclude<PageMessage, { type: "start" | "step" }>) {
+  send(message: Exclude<PageMessage, { type: "prepare" | "start" | "step" }>) {
     // After the inputs already given, so it lands between the same ticks it would on the page.
     this.flush();
     this.post(message);
