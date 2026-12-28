@@ -32,6 +32,10 @@ export class SpareTime {
     const before = this.began === undefined ? 0 : this.now() - this.began;
     this.left = this.whole ? Infinity : spareRules.frameMs - Math.max(0, before - spareRules.usualMs);
   }
+  /** Nothing is left: what the frame had to do first, or these jobs, took it. */
+  get busy() {
+    return this.left <= 0;
+  }
   /**
    * Gives a job at most `ms` of what is left. Ask only with work waiting:
    * undefined when the job has to wait.
