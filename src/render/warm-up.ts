@@ -8,6 +8,9 @@ import { debrisView, warmBreakage } from "./destruction";
 import { droppedShape, warmGuns } from "./emplacements";
 import { airshipKit } from "./map-models";
 import type { RenderScene } from "./scene";
+import { batteries } from "./frame";
+import type { PendingShader } from "../engine/render/quiet-moment";
+import { ShaderShare } from "../engine/render/shader-share";
 import { groundToFallOn } from "./shaped-ground";
 import { standInKit } from "./shared";
 
@@ -54,9 +57,17 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     yield "weapons on the ground";
   }
   self.skyLife();
-  self.scatterBudget = 60;
+  yield* batteries(self).ready(g);
+  yield "first drawing";
+  self.draw(g, 1, 0, false);
+  yield "first drawing";
+  // The plants around the camera, a few at a time.
+  self.scatterBudget = 15;
   try {
-    self.draw(g, 1, 0, false);
+    for (let i = 0; i < 4; i++) {
+      self.drawGroundScatter(false);
+      yield "ground scatter";
+    }
   } finally {
     self.scatterBudget = 1.5;
   }
@@ -140,15 +151,22 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   // draws are skipped, and the programs are taken up one a step as they come,
   // where drawing would have waited for each in turn (3 s in one frame on the T4).
   let asked = !self.gathersShaders;
+  const shaders = new ShaderShare((shader) => self.quiet!.watch(shader as unknown as PendingShader));
   try {
     if (!asked) {
-      self.app.renderNextFrame = true;
-      yield new Promise<void>((done) => self.app.once("frameend", () => done()));
+      shaders.start();
+      // Its shaders are written over a few frames, or that frame alone freezes the page.
+      do {
+        shaders.nextFrame();
+        self.app.renderNextFrame = true;
+        yield new Promise<void>((done) => self.app.once("frameend", () => done()));
+      } while (shaders.more);
       yield* self.quiet!.settle();
       asked = true;
       self.app.renderNextFrame = true;
     }
   } finally {
+    shaders.stop();
     // Stopped half way.
     if (!asked) clear();
   }

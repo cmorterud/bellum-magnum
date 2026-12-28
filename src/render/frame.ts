@@ -102,11 +102,7 @@ export function draw(
   self.frameDt = dt;
   self.drawEmplacements(g, alpha);
   const batteryStart = battlePerformance.begin();
-  (self.batteryView ??= new BatteryView(
-    self.app,
-    () => self.fx(),
-    () => self.battle(),
-  )).draw(g, self.timeAlpha(alpha), dt, self.camera?.getPosition());
+  batteries(self).draw(g, self.timeAlpha(alpha), dt, self.camera?.getPosition());
   drawSetPieces(self, g, alpha);
   drawRollingStock(self, g, alpha, dt);
   if (self.map.slides) rideKit().drawTimberSlides(self, g, alpha);
@@ -801,6 +797,13 @@ export function draw(
   battlePerformance.end("cloaks", cloakStart);
 }
 
+export function batteries(self: Renderer) {
+  return (self.batteryView ??= new BatteryView(
+    self.app,
+    () => self.fx(),
+    () => self.battle(),
+  ));
+}
 export function drawGroundScatter(self: Renderer, overview: boolean) {
   if (!self.app.graphicsDevice || !self.groundScatterOn) return;
   const start = battlePerformance.begin();

@@ -6,11 +6,17 @@ import { weaponSurfaces, weaponSurfaceSizes } from "../weapon-surfaces";
 import { foliageMaterial, installModelAtlas, installVehiclePlate } from "./materials";
 import { applyLookLight, askForSky, type SkyFaces } from "./sky-light";
 import { askForHands } from "./view-arms";
+import { askForWoods } from "./far-woods";
+import { installCloakCloth } from "./cloaks";
+import { cloakArmyFor, cloakLooks } from "../cloak-look";
+import { factionFor } from "../loadouts";
 
 /** Starts them on everything they can make, the longest and first needed ahead. Returns the sky, to be hung at the end. */
 export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): SkyFaces {
   const { map } = self;
   baker.survey(map);
+  // Soon wanted, and quickly made.
+  askForWoods(self, baker, quality);
   baker.want([
     ...(map.terrain ? (["ground-atlas", "cut-earth"] as const) : []),
     ...(map.terrain && self.look.ground ? (["ground-layers"] as const) : []),
@@ -27,6 +33,9 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   if (!map.sky && !map.fort) foliageMaterial(self);
   installModelAtlas(self);
   installVehiclePlate(self);
+  // The cloaks' cloth too, for the armies on this field.
+  if (self.cloaksOn)
+    for (const team of ["blue", "red"] as const) installCloakCloth(self, cloakLooks[cloakArmyFor(factionFor(map, team))].cloth);
   askForHands(baker);
   // It is lit from where the look puts the sun.
   applyLookLight(self);

@@ -9,7 +9,8 @@ import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 import { cloakClothPixels } from "./cloak-cloth";
 import { modelSurfaceAtlas } from "./model-surfaces";
 import { cutEarthPixels } from "./cut-earth";
-import { foliagePixels } from "./foliage";
+import type { BackdropBox } from "./backdrop";
+import { type FarCrowns, foliagePixels } from "./foliage";
 import { groundLayerPixels } from "./ground-layers";
 import { vehiclePlatePixels } from "./vehicle-surfaces";
 import { propDetailPixels } from "./engine/render/prop-detail";
@@ -121,6 +122,8 @@ export type BakeRequest =
   | { type: "sky"; look: MapLook; sun: [number, number, number]; scales: readonly { size: number; scale: number }[] }
   /** The player's own hands (src/view-hand.ts). */
   | { type: "hands"; poses: readonly (readonly [HandSide, ViewHandPose])[] }
+  /** The woods beyond the battlefield, in leaf (src/foliage.ts). */
+  | { type: "crowns"; boxes: readonly BackdropBox[] }
   /** Pieces of buildings, with the light of their rooms (src/built-pieces.ts). */
   | { type: "pieces"; pieces: readonly PiecePlan[]; keep: boolean }
   | PatchJob
@@ -140,6 +143,7 @@ export type BakeAnswer =
   /** The six faces of each sky asked for. */
   | Uint8Array[][]
   | ViewMesh[]
+  | FarCrowns
   | BuiltPiece[];
 /** A texture waiting for its pixels. */
 type Filled = Pick<pc.Texture, "upload">;
@@ -262,7 +266,7 @@ export class SurfaceBaker {
     return true;
   }
   /** Has a worker make something else; undefined if none can. */
-  make<T extends BakeAnswer>(message: Extract<BakeRequest, { type: "sky" | "hands" }>): Promise<T | undefined> {
+  make<T extends BakeAnswer>(message: Extract<BakeRequest, { type: "sky" | "hands" | "crowns" }>): Promise<T | undefined> {
     return new Promise((done) => {
       if (!this.live) return done(undefined);
       const lost = () => done(undefined);
