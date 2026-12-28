@@ -12,7 +12,7 @@ import { villageMap } from "./village-map";
 import { ScatterField, ScatterRing, scatterKindsFor, scatterMesh, scatterRules } from "./ground-scatter";
 
 describe("ground scatter kinds", () => {
-  it("gives every map with ground between four and six kinds, and the airship none", () => {
+  it("gives every map with ground between four and nine kinds, and the airship none", () => {
     for (const map of battlefields) {
       const kinds = scatterKindsFor(map);
       if (map.sky) expect(kinds).toHaveLength(0);
@@ -69,6 +69,32 @@ describe("ground scatter placement", () => {
         }
       expect(pieces, source.id).toBeGreaterThan(500);
     }
+  });
+  it("grows weeds against walls and hangs turf only where the ground breaks off", () => {
+    const map = runtimeMap(springOffensiveMap),
+      field = new ScatterField(map),
+      weeds = field.kinds.findIndex((k) => k.foot),
+      lips = field.kinds.findIndex((k) => k.lip);
+    let grown = 0,
+      hung = 0;
+    for (let ix = -5; ix < 5; ix++)
+      for (let iz = -4; iz < 4; iz++) {
+        const chunk = field.build(ix, iz);
+        for (let i = 0; i < chunk.counts[weeds]; i++) {
+          const [x, , z] = chunk.centres[weeds].slice(i * 3);
+          grown++;
+          expect(map.boxes.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.5 && Math.abs(z - b.z) < b.d / 2 + 0.5)).toBe(true);
+        }
+        for (let i = 0; i < chunk.counts[lips]; i++) {
+          const m = chunk.matrices[lips].slice(i * 16, i * 16 + 16),
+            along = Math.hypot(m[0], m[2]) || 1;
+          hung++;
+          const y = groundHeight(m[12], m[14], map);
+          expect(y - groundHeight(m[12] + (m[0] / along) * 0.35, m[14] + (m[2] / along) * 0.35, map)).toBeGreaterThan(0.25);
+        }
+      }
+    expect(grown).toBeGreaterThan(100);
+    expect(hung).toBeGreaterThan(50);
   });
   it("refills a shelled chunk on the new ground, leaving only what survives a blast in the cut", () => {
     const source = springOffensiveMap;

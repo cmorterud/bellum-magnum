@@ -132,6 +132,7 @@ export function entryReport(entry: Entry, faction: FactionId, firstPerson: boole
   if (entry.teamwork > 0) {
     lines.push(`<li>Team work: <b>+${number(entry.teamwork)} merit</b> for helping friends</li>`);
   }
+  if (entry.mission > 0) lines.push(`<li>Mission won: <b>+${number(entry.mission)} merit</b></li>`);
   const next = nextRank(r.merit);
   return `<section class="service-entry" aria-label="Service record entry"><small>SERVICE RECORD · +${number(entry.merit)} MERIT</small>${honour ? `<p class="service-honour"><b>${escape(honour)}</b></p>` : ""}${lines.length ? `<ul>${lines.join("")}</ul>` : ""}<p>${escape(rankNames[rankFor(r.merit)])} · ${number(r.merit)} merit${next ? ` · ${number(next.need)} to ${escape(next.name)}` : ""}</p>${next ? `<div class="merit-bar" aria-hidden="true"><i style="width:${Math.round(next.progress * 100)}%"></i></div>` : ""}</section>`;
 }

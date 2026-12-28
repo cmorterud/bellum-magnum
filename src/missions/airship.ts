@@ -12,7 +12,9 @@ import { firstOrders, jobBySelf, jobDone, jobs, jobView, loosenCars, wayToJob, w
 import { hearten, open, recover } from "./flow";
 import { deal, doors, luck } from "./airship-deal";
 import { beginTasks, taskRules } from "./airship-tasks";
+import { dealTroubles } from "./airship-wheel";
 import { atMachines, beginRide, carryRider, halfwayOn, rideOn, rideView } from "./airship-ride";
+import { resting } from "./pacing";
 import { lot } from "./variety";
 import type { MissionPlan, MissionScript, MissionState, MissionView } from "./types";
 
@@ -20,13 +22,13 @@ const { gallery, top } = zeppelinLevels;
 const toBow = Math.PI / 2;
 
 export const airshipRules = {
-  guards: { recruit: 7, regular: 9, veteran: 11 },
+  guards: { recruit: 6, regular: 9, veteran: 7 },
   // More of them for each player after the first.
-  guardsEach: { recruit: 0.4, regular: 0.8, veteran: 0.4 },
+  guardsEach: { recruit: 0.4, regular: 0.8, veteran: 1.7 },
   // Lesser jobs in a run, of the four there are.
   tasks: 2,
   // Men hunting the party at once, for one player and for each more; how often another comes.
-  hunters: { recruit: 2, regular: 2, veteran: 3 },
+  hunters: { recruit: 1.4, regular: 2, veteran: 2 },
   huntersEach: 0.3,
   huntEvery: { recruit: 15 * 30, regular: 12 * 30, veteran: 10 * 30 },
   // On Veteran a shot loosed among the gas cells lets gas out, and the fire starts nearer and runs faster for it.
@@ -51,7 +53,7 @@ const plan: MissionPlan = {
 
 function hunt(g: Game, m: MissionState) {
   const party = players(g).filter((p) => p.hp > 0 && p.chute === undefined);
-  if (!party.length || g.tick < (m.tally.next ?? 0) || wheelTurning(m)) return;
+  if (!party.length || g.tick < (m.tally.next ?? 0) || wheelTurning(m) || resting(m)) return;
   // Nobody hunts them until something has given them away.
   const quiet = !m.goals.some((q) => q.done) && !enemies(g).some((p) => p.hp <= 0 && !p.away);
   if (quiet && g.tick - m.began < 40 * 30) return;
@@ -73,9 +75,11 @@ export const airship: MissionScript = {
   plan,
   begin(g, m) {
     const guards = onDifficulty(g, airshipRules.guards) + onDifficulty(g, airshipRules.guardsEach) * (players(g).length - 1),
-      dealt = deal(Math.round(guards), airshipRules.tasks, luck(lot(m, "airship")));
+      next = luck(lot(m, "airship")),
+      dealt = deal(Math.round(guards), airshipRules.tasks, next);
     m.goals = jobs(dealt);
     m.tally.car = dealt.car;
+    dealTroubles(m, next);
     for (const at of dealt.posts) bringOn(g, m, at, { kind: "post", at });
     beginTasks(g, m, dealt);
     beginRide(g, m);

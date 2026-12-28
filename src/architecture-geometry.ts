@@ -2,6 +2,7 @@ import type { Box } from "./map";
 import type { SurfaceKind } from "./battlefield-look";
 import type { ArchitecturalTexture } from "./architecture-surfaces";
 import { holeChord } from "./wall-hole-shape";
+import { tornEdges } from "./broken-boards";
 import { dressWall, signHeight } from "./town-fronts";
 import { cityFeature, cityPalettes, cityPieces } from "./city-dressing";
 import { brickSpill, brokenCrown, brokenEnds, flakeOutline, shrapnelPocks, wallWeather, type WallEnds } from "./broken-masonry";
@@ -926,6 +927,7 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
     }
   }
   if (a?.part === "wall") dressWall(b, architecturePalette(a.style ?? a.building), sheet, stage);
+  if (ends?.open) tornEdges(b, ends.open, sheet, a?.tint ?? "#8f7a5c");
   if (a?.ruin && walling && b.kind === "masonry") breakWall(b, sheet, ends);
   return [...groups.values()].filter((m) => m.indices.length);
 }

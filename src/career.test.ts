@@ -12,6 +12,7 @@ import {
   loadRecord,
   maxRank,
   meritRules,
+  missionMerit,
   mergeRecords,
   nextRank,
   rankFor,
@@ -19,7 +20,7 @@ import {
   saveRecord,
   type BattleReport,
 } from "./career";
-import { recordCard } from "./career-ui";
+import { entryReport, recordCard } from "./career-ui";
 import { insigniaParts } from "./career-insignia";
 import { everyField } from "./battlefields";
 import { soldierIdentity } from "./soldier-record";
@@ -178,6 +179,15 @@ describe("service record", () => {
       store,
     );
     expect(settleOpenBattle(freshRecord(), store)).toMatchObject({ revives: 1, merit: meritRules.revive });
+  });
+  it("pays a mission won by its level, twice for the first star, and a lost one nothing", () => {
+    const go = (result: "victory" | "defeat", level: "recruit" | "regular" | "veteran", star: boolean) =>
+      enterBattle(freshRecord(), battle({ result, points: 100, mission: { level, star } }));
+    expect(go("victory", "regular", true).mission).toBe(2 * missionMerit.regular);
+    expect(go("victory", "regular", false).merit).toBe(100 + 200 + 600 + missionMerit.regular);
+    expect(go("victory", "veteran", false).mission).toBeGreaterThan(go("victory", "regular", true).mission);
+    expect(go("defeat", "veteran", false).mission).toBe(0);
+    expect(entryReport(go("victory", "veteran", true), "british", true)).toContain("+5,000 merit");
   });
 
   it("keeps one anonymous soldier id per browser, and the older one when records merge", () => {
