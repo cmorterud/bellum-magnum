@@ -169,6 +169,8 @@ async function play(battle) {
         worker: now.worker,
       });
       if (now.workerGaveOut) problems.push("the simulation worker gave out");
+      // Every battle here has a worker to run in; on the page it costs the frames.
+      else if (!now.worker) problems.push("the battle ran on the page, not in its worker");
       if (now.phase === "playing") break;
       await page.waitForSelector("#primary:not([disabled])", { timeout: 60_000 });
       await page.screenshot({ type: "jpeg", quality: 70, path: join(outDir, `${label.replace(":", "-")}-${round}-end.jpg`) });

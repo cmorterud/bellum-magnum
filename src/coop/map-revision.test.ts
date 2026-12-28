@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadCoopBattle } from "./maps";
 import { coopMapRevision } from "./protocol";
 import type { MapDefinition } from "../map";
@@ -31,5 +31,23 @@ describe("coop map revision", () => {
     const copy = JSON.parse(JSON.stringify(map)) as MapDefinition;
     copy.sectors[0].x += 0.5;
     expect(coopMapRevision(copy)).not.toBe(coopMapRevision(map));
+  });
+
+  // The first room for Lights Out or Eye in the Sky on a fresh Worker laid its
+  // mission on a map not built yet, and refused every player (2026-12-28).
+  it.each([
+    ["night-raid", "mission"],
+    ["spring-offensive", "mission"],
+    ["spring-offensive", "domination"],
+    ["spring-offensive", "ctf"],
+    ["spring-offensive", "orders"],
+    ["spring-offensive", "hold"],
+  ] as const)("is the same for the first battle on %s (%s) as for the next", { timeout: 60_000 }, async (id, mode) => {
+    vi.resetModules();
+    const fresh = await import("./maps");
+    const first = await fresh.loadCoopBattle(id, mode),
+      next = await fresh.loadCoopBattle(id, mode);
+    expect(Object.keys(first.map)).toEqual(Object.keys(next.map));
+    if (id === "night-raid") expect(coopMapRevision(first.map)).toBe(coopMapRevision(next.map));
   });
 });
