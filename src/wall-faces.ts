@@ -14,12 +14,25 @@ export const flat01 = (n: number) => Math.max(0, Math.min(1, n));
 export const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as RGB;
 export const shaded = (c: RGB, k: number) => c.map((v) => flat01(v * k)) as RGB;
 
-function areaOf(w: P3[]) {
+// A town is hundreds of thousands of these faces, built while the map loads, so
+// a face makes no arrays of its own.
+const world: P3[] = [];
+function areaOf(count: number) {
+  const [x, y, z] = world[0];
   let area = 0;
-  for (let i = 1; i + 1 < w.length; i++) {
-    const [ax, ay, az] = w[i].map((v, k) => v - w[0][k]),
-      [bx, by, bz] = w[i + 1].map((v, k) => v - w[0][k]);
-    area += Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
+  for (let i = 1; i + 1 < count; i++) {
+    const a = world[i],
+      b = world[i + 1],
+      ax = a[0] - x,
+      ay = a[1] - y,
+      az = a[2] - z,
+      bx = b[0] - x,
+      by = b[1] - y,
+      bz = b[2] - z,
+      nx = ay * bz - az * by,
+      ny = az * bx - ax * bz,
+      nz = ax * by - ay * bx;
+    area += Math.sqrt(nx * nx + ny * ny + nz * nz) / 2;
   }
   return area;
 }
@@ -30,28 +43,44 @@ export class WallFaces {
     private readonly mesh: ArchitectureMesh,
     private readonly alongX: boolean,
   ) {}
-  private world(p: P3): P3 {
-    return this.alongX ? p : [p[2], p[1], p[0]];
-  }
   /** A flat face with its corners in order either way round; `n` says which side is out. */
   face(points: P3[], n: P3, color: RGB | RGB[], uv: (p: P3) => [number, number]) {
-    const m = this.mesh,
-      k = m.positions.length / 3,
-      w = points.map((p) => this.world(p)),
-      out = this.world(n),
-      a = w[1].map((v, i) => v - w[0][i]),
-      b = w[2].map((v, i) => v - w[0][i]),
-      cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-      alpha = areaOf(w) < fineArea ? fineFace : 1,
-      front = cross[0] * out[0] + cross[1] * out[1] + cross[2] * out[2] > 0;
-    w.forEach((p, i) => {
-      const c = Array.isArray(color[0]) ? (color as RGB[])[i] : (color as RGB);
-      m.positions.push(...p);
-      m.normals.push(...out);
-      m.uvs.push(...uv(points[i]));
-      m.colors.push(c[0], c[1], c[2], alpha);
-    });
-    for (let i = 1; i + 1 < points.length; i++) m.indices.push(k, front ? k + i : k + i + 1, front ? k + i + 1 : k + i);
+    const { positions, normals, uvs, colors, indices } = this.mesh,
+      k = positions.length / 3,
+      count = points.length,
+      // Along the wall is x or z; the other axis runs through it.
+      along = this.alongX ? 0 : 2,
+      through = 2 - along,
+      ox = n[along],
+      oy = n[1],
+      oz = n[through];
+    for (let i = 0; i < count; i++) {
+      const p = points[i],
+        w = (world[i] ??= [0, 0, 0]);
+      w[0] = p[along];
+      w[1] = p[1];
+      w[2] = p[through];
+    }
+    const [w0, w1, w2] = world,
+      ax = w1[0] - w0[0],
+      ay = w1[1] - w0[1],
+      az = w1[2] - w0[2],
+      bx = w2[0] - w0[0],
+      by = w2[1] - w0[1],
+      bz = w2[2] - w0[2],
+      front = (ay * bz - az * by) * ox + (az * bx - ax * bz) * oy + (ax * by - ay * bx) * oz > 0,
+      alpha = areaOf(count) < fineArea ? fineFace : 1,
+      each = typeof color[0] !== "number";
+    for (let i = 0; i < count; i++) {
+      const w = world[i],
+        c = each ? (color as RGB[])[i] : (color as RGB),
+        t = uv(points[i]);
+      positions.push(w[0], w[1], w[2]);
+      normals.push(ox, oy, oz);
+      uvs.push(t[0], t[1]);
+      colors.push(c[0], c[1], c[2], alpha);
+    }
+    for (let i = 1; i + 1 < count; i++) indices.push(k, front ? k + i : k + i + 1, front ? k + i + 1 : k + i);
   }
   /** Upright brickwork without its underside, bonded with the wall it stands on. */
   block(u0: number, u1: number, y0: number, y1: number, v0: number, v1: number, side: RGB, top: RGB, lift: P3) {
