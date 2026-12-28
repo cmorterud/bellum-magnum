@@ -3,7 +3,7 @@ import { SignJWT, generateKeyPair } from "jose";
 import { beforeAll, expect, it, vi } from "vitest";
 import { keepPlayingMs, stillPlayingMs, type PlayingBeat } from "../src/playing-now";
 import { ownerAllowed, teamAddress } from "./owner-only";
-import { PlayingNow, playingRequest, type PlayingEnv } from "./playing-now";
+import { maxBattles, maxRowsWritten, PlayingNow, playingRequest, type PlayingEnv } from "./playing-now";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -29,7 +29,8 @@ function counter(settings: Partial<PlayingEnv> = {}) {
     getAlarm: async () => alarm,
     setAlarm: async (at: number) => void (alarm = at),
   };
-  return { now: new PlayingNow({ storage } as unknown as DurableObjectState, settings as PlayingEnv), alarm: () => alarm };
+  const start = () => new PlayingNow({ storage } as unknown as DurableObjectState, settings as PlayingEnv);
+  return { now: start(), start, alarm: () => alarm, db };
 }
 const id = (n: number) => n.toString(16).padStart(16, "0");
 const beat = (visit: number, battle: number, more: Partial<PlayingBeat> = {}): PlayingBeat => ({
@@ -89,6 +90,35 @@ it("forgets battles after two days, even when nobody comes back", async () => {
   expect(alarm()).toBe(noon + minute + keepPlayingMs);
   await now.tidy(alarm()!);
   expect(now.report(1, noon + minute + keepPlayingMs)).toMatchObject({ last: null, today: { people: 0, battles: 0, maps: [] } });
+});
+
+it("remembers the battles when the counter restarts", async () => {
+  const { now, start } = counter();
+  await now.beat(beat(1, 1), noon);
+  await now.beat(beat(1, 1), noon + minute);
+  await now.beat(beat(2, 2, { gone: true }), noon + minute);
+  expect(start().report(noon, noon + minute)).toEqual(now.report(noon, noon + minute));
+});
+
+it("reads storage only as it starts, and stops writing at the day's share", async () => {
+  const { now, db } = counter();
+  const queries = vi.spyOn(db, "prepare");
+  for (let i = 0; i < maxRowsWritten; i++) await now.beat(beat(1, 1), noon + i);
+  now.report(noon, noon);
+  expect(queries.mock.calls.filter(([query]) => query.startsWith("SELECT"))).toEqual([]);
+  expect(queries.mock.calls.length).toBeLessThan(maxRowsWritten);
+  // Still counted, and written again the next day.
+  await now.beat(beat(2, 2), noon + minute);
+  expect(now.report(noon, noon + minute).now).toHaveLength(2);
+  const before = queries.mock.calls.length;
+  await now.beat(beat(1, 1), noon + 24 * 60 * minute);
+  expect(queries.mock.calls.length).toBe(before + 1);
+});
+
+it("counts no more than it can hold", async () => {
+  const { now } = counter();
+  for (let i = 0; i <= maxBattles; i++) await now.beat(beat(i, i), noon);
+  expect(now.report(noon, noon).today.people).toBe(maxBattles);
 });
 
 it("emails the owner when someone new joins online, and not again for a while", async () => {

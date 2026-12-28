@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { joinMail, type JoinMailEnv } from "./join-mail";
-import { callerAddress } from "./limits";
+import { callerAddress, overLimit } from "./limits";
 import { originAllowed, requestOrigin } from "./origins";
 import { ownerAllowed, type OwnerEnv } from "./owner-only";
 import { playingPage } from "./playing-page";
@@ -22,13 +22,17 @@ import { RateLimit } from "../src/war-tally";
 export interface PlayingEnv extends OwnerEnv, JoinMailEnv {
   PLAYING_NOW: DurableObjectNamespace<PlayingNow>;
   COOP_ORIGIN?: string;
+  // Cloudflare's rate limiter (wrangler.jsonc "ratelimits"); missing in unit tests.
+  PLAYING_LIMIT?: globalThis.RateLimit;
 }
 const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"]);
 // A page beats once a minute, plus once per battle begun and page closed;
 // a household behind one address still fits.
 const perAddress = new RateLimit(30, 60_000);
-/** The most battles kept: a flood stops being counted before it costs anything. */
-export const maxBattles = 20_000;
+/** The most battles kept, all of them in memory. */
+export const maxBattles = 5_000;
+/** Rows written in a day, of the 100,000 the free plan gives everything here: the rest is the co-op rooms'. */
+export const maxRowsWritten = 30_000;
 
 /** Handles /playing-now, /playing and /playing/data; returns null for any other path. */
 export async function playingRequest(request: Request, env: PlayingEnv, allowed = ownerAllowed): Promise<Response | null> {
@@ -57,7 +61,9 @@ async function beatRequest(request: Request, env: PlayingEnv): Promise<Response>
   const headers = { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405, headers });
   if (Number(request.headers.get("Content-Length") ?? 0) > maxBeatBytes) return new Response("Too large", { status: 413, headers });
-  if (!perAddress.take(callerAddress(request), Date.now())) return new Response("Too many beats", { status: 429, headers });
+  const address = callerAddress(request);
+  if (!perAddress.take(address, Date.now()) || (await overLimit(env.PLAYING_LIMIT, `playing:${address}`)))
+    return new Response("Too many beats", { status: 429, headers });
   const body = await request.text();
   if (body.length > maxBeatBytes) return new Response("Too large", { status: 413, headers });
   let beat: unknown;
@@ -76,39 +82,55 @@ async function beatRequest(request: Request, env: PlayingEnv): Promise<Response>
   return new Response(null, { status: 204, headers });
 }
 
-type Battle = { visit: string; kind: PlayingKind; map: string; mode: string; first: number };
+type Battle = { battle: string; visit: string; kind: PlayingKind; map: string; mode: string; first: number; seen: number; gone: number };
+const online = ({ kind }: { kind: PlayingKind }) => kind === "coop" || kind === "public";
+const dayMs = 24 * 60 * 60_000;
 
+/**
+ * Every battle is held in memory and only written to storage: Cloudflare counts
+ * each row a query looks at against the day's allowance, which the co-op rooms
+ * share, and reading them back for every beat would use it up on a busy day.
+ */
 export class PlayingNow extends DurableObject<PlayingEnv> {
+  private readonly battles: Map<string, Battle>;
+  private written = { day: 0, rows: 0 };
+
   constructor(ctx: DurableObjectState, env: PlayingEnv) {
     super(ctx, env);
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS battles (battle TEXT PRIMARY KEY, visit TEXT NOT NULL, kind TEXT NOT NULL,
       map TEXT NOT NULL, mode TEXT NOT NULL, first INTEGER NOT NULL, seen INTEGER NOT NULL, gone INTEGER NOT NULL)`);
+    const kept = ctx.storage.sql.exec<Battle>(`SELECT battle, visit, kind, map, mode, first, seen, gone FROM battles`).toArray();
+    this.battles = new Map(kept.map((b) => [b.battle, b]));
   }
 
   async beat(beat: PlayingBeat, now = Date.now()): Promise<void> {
-    const sql = this.ctx.storage.sql,
-      gone = beat.gone ? 1 : 0;
-    const known = sql.exec(`SELECT 1 FROM battles WHERE battle = ?`, beat.battle).toArray().length > 0;
+    const gone = beat.gone ? 1 : 0,
+      known = this.battles.get(beat.battle);
     if (known) {
-      sql.exec(`UPDATE battles SET seen = ?, gone = ? WHERE battle = ? AND visit = ?`, now, gone, beat.battle, beat.visit);
+      if (known.visit !== beat.visit) return;
+      Object.assign(known, { seen: now, gone });
+      if (this.mayWrite(1, now))
+        this.ctx.storage.sql.exec(`UPDATE battles SET seen = ?, gone = ? WHERE battle = ?`, now, gone, beat.battle);
       return;
     }
-    const online = beat.kind === "coop" || beat.kind === "public";
-    const newcomer =
-      online && !gone && !sql.exec(`SELECT 1 FROM battles WHERE visit = ? AND kind IN ('coop', 'public')`, beat.visit).toArray().length;
     this.forget(now);
-    if (sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM battles`).one().n >= maxBattles) return;
-    sql.exec(
-      `INSERT INTO battles (battle, visit, kind, map, mode, first, seen, gone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      beat.battle,
-      beat.visit,
-      beat.kind,
-      beat.map,
-      beat.mode,
-      now,
-      now,
-      gone,
-    );
+    if (this.battles.size >= maxBattles) return;
+    const newcomer = online(beat) && !gone && ![...this.battles.values()].some((b) => b.visit === beat.visit && online(b));
+    const { battle, visit, kind, map, mode } = beat;
+    this.battles.set(battle, { battle, visit, kind, map, mode, first: now, seen: now, gone });
+    // The row and its key.
+    if (this.mayWrite(2, now))
+      this.ctx.storage.sql.exec(
+        `INSERT INTO battles (battle, visit, kind, map, mode, first, seen, gone) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        battle,
+        visit,
+        kind,
+        map,
+        mode,
+        now,
+        now,
+        gone,
+      );
     // The last visitor for a while is forgotten on time too.
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + keepPlayingMs);
     if (newcomer) await joinMail(this.env, this.ctx.storage, beat, this.report(now, now).now.length, now);
@@ -121,42 +143,52 @@ export class PlayingNow extends DurableObject<PlayingEnv> {
   /** Forgets what is two days old and comes back when the next battle will be. */
   async tidy(now: number): Promise<void> {
     this.forget(now);
-    const oldest = this.ctx.storage.sql.exec<{ seen: number | null }>(`SELECT MIN(seen) AS seen FROM battles`).one().seen;
-    if (oldest !== null) await this.ctx.storage.setAlarm(oldest + keepPlayingMs);
+    if (this.battles.size) await this.ctx.storage.setAlarm(Math.min(...[...this.battles.values()].map((b) => b.seen)) + keepPlayingMs);
+  }
+
+  /** Past the day's share of writes the count goes on in memory only. */
+  private mayWrite(rows: number, now: number) {
+    const day = Math.floor(now / dayMs);
+    if (day !== this.written.day) this.written = { day, rows: 0 };
+    if (this.written.rows + rows > maxRowsWritten) return false;
+    this.written.rows += rows;
+    return true;
   }
 
   private forget(now: number) {
-    this.ctx.storage.sql.exec(`DELETE FROM battles WHERE seen <= ?`, now - keepPlayingMs);
+    for (const [battle, { seen }] of this.battles)
+      if (seen <= now - keepPlayingMs) {
+        this.battles.delete(battle);
+        this.ctx.storage.sql.exec(`DELETE FROM battles WHERE battle = ?`, battle);
+      }
   }
 
   /** `since`: when the reader's day began. */
   report(since: number, now = Date.now()): PlayingReply {
     this.forget(now);
-    const sql = this.ctx.storage.sql;
-    const from = Number.isFinite(since) && since > 0 ? since : now - 24 * 60 * 60_000;
+    const from = Number.isFinite(since) && since > 0 ? since : now - dayMs,
+      all = [...this.battles.values()];
     // Newest battle first: a visit still listed in the battle it just left counts in the new one.
     const seen = new Set<string>();
-    const here = sql
-      .exec<Battle>(
-        `SELECT visit, kind, map, mode, first FROM battles WHERE seen > ? AND gone = 0 ORDER BY first DESC`,
-        now - stillPlayingMs,
-      )
-      .toArray()
+    const here = all
+      .filter((b) => b.seen > now - stillPlayingMs && !b.gone)
+      .sort((a, b) => b.first - a.first)
       .filter(({ visit }) => !seen.has(visit) && seen.add(visit));
-    const count = `COUNT(DISTINCT visit) AS people, COALESCE(SUM(kind != 'practice'), 0) AS battles FROM battles WHERE seen >= ?`;
+    const today = all.filter((b) => b.seen >= from);
+    const count = (of: Battle[]) => ({
+      people: new Set(of.map((b) => b.visit)).size,
+      battles: of.filter((b) => b.kind !== "practice").length,
+    });
     return {
       at: now,
       now: here.map(({ kind, map, mode, first }) => ({ kind, map, mode, since: first })),
       today: {
-        ...sql.exec<{ people: number; battles: number }>(`SELECT ${count}`, from).one(),
-        maps: sql
-          .exec<{ map: string; people: number; battles: number }>(
-            `SELECT map, ${count} GROUP BY map ORDER BY people DESC, battles DESC, map`,
-            from,
-          )
-          .toArray(),
+        ...count(today),
+        maps: [...new Set(today.map((b) => b.map))]
+          .map((map) => ({ map, ...count(today.filter((b) => b.map === map)) }))
+          .sort((a, b) => b.people - a.people || b.battles - a.battles || (a.map < b.map ? -1 : 1)),
       },
-      last: sql.exec<{ last: number | null }>(`SELECT MAX(seen) AS last FROM battles`).one().last,
+      last: all.reduce<number | null>((last, b) => Math.max(last ?? 0, b.seen), null),
     };
   }
 }
