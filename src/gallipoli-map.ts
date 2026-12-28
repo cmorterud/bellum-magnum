@@ -5,7 +5,7 @@ import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, onceWork } from "./lazy-map";
 import { coastalRules } from "./coastal-scenery";
-import { gallipoliTurrets } from "./backdrop";
+import { gallipoliTurrets } from "./fleet";
 import { gallipoliGround, gallipoliHeight, shoreX } from "./gallipoli-terrain";
 import { gallipoliLandmarkClearings, landmarkSpots as spot } from "./gallipoli-dressing";
 

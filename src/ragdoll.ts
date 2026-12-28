@@ -60,7 +60,8 @@ function jointSettings(spec: RagdollPart): Settings {
 // corpses did, which cost a co-op player's page about a third of its time.
 // After this long awake, a corpse that is only creeping (no faster than
 // creepSpeed) settles where it lies; one still tumbling or falling keeps going.
-export const ragdollRestRules = { awakeLimit: 3, creepSpeed: 0.6 };
+// Where more than `crowd` are awake at once, they settle after `crowdLimit`.
+export const ragdollRestRules = { awakeLimit: 3, creepSpeed: 0.6, crowd: 8, crowdLimit: 1.6 };
 
 export class Ragdoll {
   readonly bodies: Body[] = [];
@@ -146,7 +147,7 @@ export class Ragdoll {
     this.frozen = true;
     battlePerformance.count("ragdollsFrozen");
   }
-  readyToFreeze(dt: number) {
+  readyToFreeze(dt: number, awakeLimit = ragdollRestRules.awakeLimit) {
     if (this.frozen) return false;
     this.age += dt;
     this.restClock += dt;
@@ -154,7 +155,7 @@ export class Ragdoll {
     if (this.age < 1.25 || this.restClock < 0.15) return false;
     const elapsed = this.restClock;
     this.restClock = 0;
-    if (this.awake >= ragdollRestRules.awakeLimit && this.creeping()) return true;
+    if (this.awake >= awakeLimit && this.creeping()) return true;
     // Tiny constrained feet can keep spinning in contact after the rest of him
     // lies still: at a metre a second and more, for good, in one fall of eight
     // on Verdun. They don't count, so that this solver jitter doesn't keep the
@@ -262,6 +263,11 @@ export class Ragdoll {
 // are excluded from authoritative gameplay rays.
 export const ragdollMaxSubsteps = 2;
 const ragdollStep = 1 / 60;
+/**
+ * With many bodies falling at once a step takes longer than this, in ms. Two of them made a late frame later still, so the
+ * next one was late too: on Ypres they took 8 ms and more (2026-12-28). A frame then takes one, and the bodies fall slower.
+ */
+export const dearRagdollStep = 2;
 export class RagdollPhysics {
   readonly ragdolls = new Set<Ragdoll>();
   private shapes = new Map<string, object>();
@@ -359,6 +365,9 @@ export class RagdollPhysics {
   }
   // The step a busy frame left for the next one, in seconds.
   private owed = 0;
+  // What a step has taken lately, in ms.
+  private stepMs = 0;
+  now = () => performance.now();
   /** `busy`: this frame is late already, so of two steps it takes one and owes the other. It never owes more than one. */
   step(dt: number, busy = false) {
     if (dt <= 0) return;
@@ -374,19 +383,29 @@ export class RagdollPhysics {
     // At most two physics steps a frame. After a slow frame the bodies fall a
     // little behind real time instead of running six steps at once, which
     // would make the next frame slow too.
-    if ([...this.ragdolls].some((d) => !d.frozen)) {
+    let awake = 0;
+    for (const doll of this.ragdolls) if (!doll.frozen) awake++;
+    if (awake) {
       const most = ragdollStep * ragdollMaxSubsteps;
       let time = Math.min(dt, 0.1) + this.owed;
-      if (this.owed) {
+      if (this.stepMs > dearRagdollStep) {
+        time = Math.min(dt, ragdollStep);
+        this.owed = 0;
+      } else if (this.owed) {
         if (time >= most + ragdollStep) time = most;
         else this.owed = 0;
       } else if (busy && time >= most) time = this.owed = ragdollStep;
+      const began = this.now();
       this.world.step(time, ragdollMaxSubsteps, ragdollStep);
-    } else this.owed = 0;
+      // Eased, so that one slow frame of the machine's own doesn't count.
+      this.stepMs += ((this.now() - began) / Math.max(1, Math.min(time, most) / ragdollStep) - this.stepMs) * 0.2;
+    } else this.owed = this.stepMs = 0;
     battlePerformance.end("ragdollPhysics", start);
+    const { crowd, crowdLimit, awakeLimit } = ragdollRestRules,
+      limit = awake > crowd ? crowdLimit : awakeLimit;
     let frozen = 0;
     for (const doll of this.ragdolls)
-      if (doll.readyToFreeze(Math.min(dt, 0.1)) && frozen < 2) {
+      if (doll.readyToFreeze(Math.min(dt, 0.1), limit) && frozen < 2) {
         doll.freeze();
         frozen++;
         this.supports.set(

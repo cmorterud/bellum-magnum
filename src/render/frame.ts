@@ -52,7 +52,7 @@ import { drawRollingStock } from "./rolling-stock";
 import { catchUpWithShells } from "./shell-work";
 import { spareRules } from "./spare-time";
 import { poseSlung } from "./club";
-import { fortKit, rideKit, raidKit } from "./map-models";
+import { fleetKit, fortKit, rideKit, raidKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
 import { angleDelta } from "../awareness";
@@ -800,6 +800,7 @@ export function batteries(self: Renderer) {
     self.app,
     () => self.fx(),
     () => self.battle(),
+    fleetKit,
   ));
 }
 export function drawGroundScatter(self: Renderer, overview: boolean) {

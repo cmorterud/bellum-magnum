@@ -32,6 +32,8 @@ export type CharacterShape =
   | "trouser"
   | "foresleeve"
   | "breech"
+  | "shortLeg"
+  | "calf"
   | "boot"
   | "palm"
   | "face"
@@ -88,6 +90,26 @@ const profiles: Record<
     [-0.02, 0.48, 0.49],
     [0.27, 0.5, 0.5],
     [0.5, 0.42, 0.42],
+  ],
+  // A leg of trousers cut off for shorts: hanging straight and wide, open at the hem.
+  shortLeg: [
+    [-0.42, 0.36, 0.36],
+    [-0.5, 0.5, 0.5],
+    [-0.43, 0.53, 0.53],
+    [-0.4, 0.5, 0.5],
+    [0.1, 0.49, 0.49],
+    [0.3, 0.48, 0.48],
+    [0.5, 0.42, 0.42],
+  ],
+  // A bare lower leg: narrow at the ankle, the calf standing out high up, and its top drawn in under the knee.
+  calf: [
+    [-0.5, 0.29, 0.31],
+    [-0.3, 0.32, 0.35],
+    [0, 0.43, 0.47],
+    [0.2, 0.47, 0.5],
+    [0.38, 0.43, 0.45],
+    [0.44, 0.42, 0.44],
+    [0.5, 0.28, 0.29],
   ],
   boot: [
     [-0.5, 0.41, 0.44],

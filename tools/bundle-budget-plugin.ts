@@ -29,8 +29,9 @@ import { dirname } from "node:path";
  * with room for the last day's changes. */
 export const bundleBudgets = {
   /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike.
-   * Up from 83 for what the loading screen tells a newcomer: his goal and the six keys. */
-  bootKb: 84,
+   * Up from 83 for what the loading screen tells a newcomer: his goal and the six keys.
+   * Up from 84, which main had reached to the last tenth: the name of one more file to fetch took it over. */
+  bootKb: 85,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from
@@ -39,8 +40,9 @@ export const bundleBudgets = {
    * for the mortar's map, below. Up from 2128 for Changing Orders, and from 2136 for the scenes between phases, below.
    * Up from 2143 for the missions' shared director, below, from 2225 for the build's workers, below, and from 2272
    * for the ground they shape while the visitor still reads the website (src/field-survey.ts).
-   * Up from 2290 for the engine changes that load a battle sooner (src/engine/render/late-upload.ts). */
-  battleKb: 2296,
+   * Up from 2290 for the engine changes that load a battle sooner (src/engine/render/late-upload.ts).
+   * Up from 2296, reached to within 0.2 KB, for the turrets of Gallipoli's ships, below. */
+  battleKb: 2298,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -66,8 +68,9 @@ export const bundleBudgets = {
    * Up from 1420 for the ground shaped ahead (src/field-survey.ts), 1 KB, with room for the freezes still to come out of loading.
    * Up from 1432 for textures drawn with 40% less work (tables, colours mixed in place): 1 KB on each side.
    * Up from 1436 for pictures that wait for the graphics driver (src/surface-bake.ts) and programs shared between
-   * materials (src/engine/render/one-program.ts), 1 KB, and headroom for the fixes of the round's last day. */
-  ownCodeKb: 1440,
+   * materials (src/engine/render/one-program.ts), 1 KB, and headroom for the fixes of the round's last day.
+   * Up from 1440, which main had all but reached, for where Gallipoli's ships lie and the turrets that turn on them, 0.3 KB. */
+  ownCodeKb: 1442,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
@@ -86,8 +89,9 @@ export const bundleBudgets = {
    * all fetched with that mission. Up from 309 for the review hook that calls a scene between phases, 0.2 KB.
    * Up from 310 for what may happen in a mission from one go to the next (src/missions/charge-beats.ts), with room
    * for the other four missions to get theirs. Up from 345, which main passed with the places up close and Eye in the Sky
-   * together, for those, the Dawn Patrol's second crew (5 KB) and the mission and map work still to merge by 2026-12-29. */
-  laterKb: 385,
+   * together, for those, the Dawn Patrol's second crew (5 KB) and the mission and map work still to merge by 2026-12-29.
+   * Up from 385 for the models of Gallipoli's ships (src/fleet-mesh.ts), 5 KB, fetched with that battlefield alone. */
+  laterKb: 392,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

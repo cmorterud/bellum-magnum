@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { artilleryRules, artilleryTargetReason } from "./artillery";
 import { BatteryPlan, batteryGuns, batteryRules, shotPosition, shotVelocity, type BatteryShot } from "./artillery-battery";
 import { artillerySectors } from "./artillery-sectors";
-import { gallipoliShips, gallipoliTurrets } from "./backdrop";
+import { gallipoliShips, gallipoliTurrets } from "./fleet";
 import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight } from "./map";
 import { deadGround, navalExplosionProfile, navalRules, shellProfileFor } from "./naval-gunfire";
@@ -23,7 +23,9 @@ it("fires ANZAC's artillery from the warships offshore", () => {
   for (const gun of guns.filter((g) => g.team === "blue")) {
     expect(gun.hidden).toBe(true);
     expect(turrets.some((t) => t.x === gun.x && t.y === gun.y && t.z === gun.z)).toBe(true);
-    const ship = gallipoliShips.find((s) => s.turrets && Math.abs(s.x - gun.x) < s.beam / 2 + 0.5 && Math.abs(s.z - gun.z) < s.length / 2)!;
+    const ship = gallipoliShips.find(
+      (s) => s.turrets.length && Math.abs(s.x - gun.x) < s.beam / 2 + 0.5 && Math.abs(s.z - gun.z) < s.length / 2,
+    )!;
     expect(ship).toBeDefined();
   }
   // The Ottoman guns stand visibly on the land behind the ridge.
