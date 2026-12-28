@@ -6,13 +6,14 @@ import { coopSetup } from "../coop/protocol";
 import type { StepTicks } from "../engine/tick";
 import type { Difficulty, Event } from "../sim-types";
 import { Game } from "../simulation";
-import { cordPulled, fireLine, fireRules, gapAt } from "./airship-fire";
+import { cordPulled, fireBehind, fireLine, fireRules, gapAt } from "./airship-fire";
 import { airshipRules } from "./airship";
 import { jobRules } from "./airship-jobs";
 import { isTask } from "./airship-tasks";
 import { heldUp, troublePlaces, troubles, wheelRules } from "./airship-wheel";
 import { crashRules, diver, girder, torn } from "./airship-crash";
 import { undersideLevel } from "../zeppelin-underside";
+import { zeppelinLevels } from "../zeppelin-map";
 import { escort, machine, overDeck, rideRules } from "./airship-ride";
 import { levels, missionBriefs, missionRecords, recordMission, starsHTML } from "./brief";
 import { bombFrom, seenFromAbove } from "./eye/plane";
@@ -827,6 +828,47 @@ describe("Burn the Airship", () => {
     expect(g.mission!.stage).toBe("burning");
   });
 
+  it("puts someone who joins half way where he can go on: on a wing, by a friend, or on her back with everyone gone", () => {
+    const seat = (g: Game, to: number[]) => g.humanPlayerIds.splice(0, 9, ...to);
+    // Gone from the ride once he had jumped, and somebody else in his seat before it is over.
+    const g = run(airship, [0, 1]);
+    g.mission!.tally.ride = g.tick - 32 * 30;
+    step(g, 3);
+    expect(g.players[1].aloft).toBe(true);
+    seat(g, [0]);
+    step(g, 3);
+    expect(g.players[1].away).toBe(true);
+    seat(g, [0, 1]);
+    step(g, 5);
+    expect(g.players[1].aloft).toBe(true);
+    step(g, 6 * 30, {}, () => clear(g));
+    expect(g.mission!.stage).toBe("jobs");
+    for (const p of g.players.slice(0, 2)) expect(p).toMatchObject({ hp: 100, y: zeppelinLevels.top });
+    // Beside a friend at the wheel, and beside one in the hole's catwalk.
+    for (const at of [
+      { x: goal(g, "wheel").x - 1, y: goal(g, "wheel").y, z: 0 },
+      { x: 16, y: goal(g, "wheel").y, z: 0.8 },
+    ]) {
+      seat(g, [0]);
+      step(g, 3, {}, () => clear(g));
+      Object.assign(g.players[0], at, { fall: null, hop: null });
+      step(g, 10, {}, () => clear(g));
+      seat(g, [0, 1]);
+      step(g, 30, {}, () => clear(g));
+      const [a, b] = g.players;
+      expect(b.hp).toBe(100);
+      expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeLessThan(2);
+    }
+    // She burns, and his friend has jumped already or is down: he starts by the way off.
+    seat(g, [0]);
+    meet(g);
+    expect(g.mission!.stage).toBe("burning");
+    g.damage(g.players[0], 999, -1, null);
+    seat(g, [0, 1]);
+    step(g, 10);
+    expect(g.players[1]).toMatchObject({ hp: 100, y: zeppelinLevels.top });
+    expect(fireBehind(g.mission!, g.players[1])).toBeGreaterThan(20);
+  });
   it("brings the aeroplane in without a jump, nose first into her side", () => {
     let last = diver(0);
     expect(Math.hypot(last.x, last.z)).toBeGreaterThan(200);
