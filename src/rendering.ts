@@ -8,6 +8,7 @@ import { InstancedCasters } from "./engine/render/instanced-casters";
 import type { JoinedMeshes } from "./engine/render/joined-meshes";
 import { skipFirstBatch } from "./engine/render/batch-ids";
 import { installBufferPages } from "./engine/render/buffer-pages";
+import { installCoarseCasters } from "./engine/render/coarse-casters";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
 import { installBatchBasics } from "./render/batch-basics";
@@ -752,6 +753,9 @@ export class Renderer {
       this.tintFolding = new TintFolding(this.app.graphicsDevice);
       this.tintFolding.install(this.app.batcher! as unknown as Parameters<TintFolding["install"]>[0]);
     }
+    // Trees cast with fewer triangles than they are drawn with
+    // (src/engine/render/coarse-casters.ts); ?coarseshadows=0 with all.
+    if (onUnlessOff("coarseshadows")) installCoarseCasters(this.app.graphicsDevice, this.app.batcher!);
     // Trunks and limbs share a batch though limbs cast only near the eye
     // (src/engine/render/cascade-merge.ts); ?cascademerge=0 keeps them apart.
     if (onUnlessOff("cascademerge")) installCascadeMerge(this.app.graphicsDevice, this.app.batcher!);

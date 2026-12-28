@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { castAlike } from "./coarse-casters";
 
 // Static scenery is batched one draw per material per 32 m cell
 // (src/engine/render/scenery-batches.ts), and most scenery materials differ only in their
@@ -101,6 +102,7 @@ export class TintFolding {
     const mesh = colouredCopy(this.device, source, t.linear, keepColours);
     if (!mesh) return undefined;
     mesh.incRefCount();
+    castAlike(source, mesh);
     byTint.set(key, mesh);
     this.owned.push(mesh);
     tintFoldStats.meshes++;
