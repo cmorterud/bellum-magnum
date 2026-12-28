@@ -20,3 +20,11 @@ it("keeps drawn walls, sandbags and rocks within reach of their collision boxes"
     }
   }
 });
+it("leaves no fallen brick at the foot of a piece carried on others, where it would hang in the air", () => {
+  const spread = (b: Parameters<typeof masonry.wallMeshes>[0]) => {
+    const [m] = masonry.wallMeshes(b, 1.2, { surface: "stone", tint: "#ddd6c4" });
+    return Math.max(...m.positions.filter((_, i) => i % 3 === 2).map(Math.abs));
+  };
+  expect(spread(box)).toBeGreaterThan(box.d / 2 + 0.4);
+  expect(spread({ ...box, baseY: 8.6, supports: ["below"] })).toBeLessThan(box.d / 2 + 0.35);
+});

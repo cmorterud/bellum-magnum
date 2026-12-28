@@ -187,7 +187,8 @@ export function wallMeshes(b: Pick<Box, "w" | "d" | "id"> & Partial<Box>, h: num
       };
     brokenCrown(broken);
     if (thick < 0.9) brokenEnds(broken, 0.75);
-    if (h > 0.8) for (const side of [-1, 1] as const) brickSpill(broken, side);
+    // Nothing lies at the foot of a piece carried on others: a belfry's piers begin in the air.
+    if (h > 0.8 && !b.supports?.length) for (const side of [-1, 1] as const) brickSpill(broken, side);
     // These meshes stand on their foot, in linear colour.
     const m = wall.mesh;
     for (let k = start; k < m.positions.length / 3; k++) {
