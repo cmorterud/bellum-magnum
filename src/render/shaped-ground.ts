@@ -26,14 +26,12 @@ export function collideTerrainPatch(self: Renderer, key: string, data: { positio
 }
 
 export function drawShapedGround(self: Renderer, patch: GroundPatch, collided = true) {
+  // The corners drawn until now go: a collider still to be made of them is made first.
+  self.afterwards?.finish(`ground ${patch.key}`);
   self.terrainPatches.get(patch.key)!.data = undefined;
-  groundBlocks(self).set(patch.key, { ...patch, positions: patch.drawn }, true);
-  // The collider took copies, or takes them later.
-  if (collided) giveBackShape(patch);
-}
-function giveBackShape(patch: GroundPatch) {
-  giveBack(patch.positions);
-  giveBack(patch.indices);
+  groundBlocks(self).set(patch.key, patch, true);
+  // The collider took a copy, or takes it later.
+  if (collided) giveBack(patch.indices);
 }
 /** A patch of the untouched battlefield that a worker shaped while it was built (src/surface-bake.ts). */
 export function placeShapedGround(self: Renderer, patch: GroundPatch) {
@@ -50,7 +48,7 @@ export function placeShapedGround(self: Renderer, patch: GroundPatch) {
     `ground ${patch.key}`,
     (function* () {
       collideTerrainPatch(self, patch.key, patch);
-      giveBackShape(patch);
+      giveBack(patch.indices);
     })(),
   );
 }

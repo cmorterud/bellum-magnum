@@ -84,7 +84,7 @@ describe("surface bake", () => {
     const baker = new SurfaceBaker(start, 1),
       map = await battlefield("railhead");
     expect(baker.survey(map, "mud")).toBe(true);
-    const keys = Array.from({ length: 13 }, (_, i) => `${i},0`);
+    const keys = Array.from({ length: 25 }, (_, i) => `${i},0`);
     baker.shape(keys, () => undefined);
     // The battlefield goes ahead of the first job about its ground.
     expect(ports[0].sent.map((m) => m.type)).toEqual(["ground", "patches"]);
@@ -92,7 +92,7 @@ describe("surface bake", () => {
     const work = runSliced(baker.shaped((patch) => taken.push(typeof patch === "string" ? patch : patch.key)));
     ports[0].answer(
       keys
-        .slice(0, 12)
+        .slice(0, 24)
         .reverse()
         .map((key) => ({ key }) as GroundPatch),
     );

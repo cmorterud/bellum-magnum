@@ -132,8 +132,9 @@ export type BakeRequest =
   /** The player's own hands (src/view-hand.ts). */
   | { type: "hands"; poses: readonly (readonly [HandSide, ViewHandPose])[] }
   /** Pieces of buildings, with the light of their rooms (src/built-pieces.ts). */
-  | { type: "pieces"; pieces: readonly PiecePlan[] }
-  | { type: "patches"; keys: readonly string[]; craters: readonly (readonly Crater[] | undefined)[] }
+  | { type: "pieces"; pieces: readonly PiecePlan[]; keep: boolean }
+  /** `keep`: the ground is as the map has it, so the next battle on it can use them too. */
+  | { type: "patches"; keys: readonly string[]; craters: readonly (readonly Crater[] | undefined)[]; keep: boolean }
   /** The last: write what was drawn into the browser's store (src/kept-pictures.ts), then stop. */
   | { type: "keep" }
   /** On the site, before any battle: draw this share of `everyPicture` for the store, then stop. */
@@ -165,7 +166,7 @@ interface Hand {
 /** One thread stays with the page; more than four would only wait on memory. */
 export const bakeHands = (threads = globalThis.navigator?.hardwareConcurrency ?? 4) => Math.max(1, Math.min(4, threads - 1));
 /** Patches of ground shaped in one job, and pieces of buildings. */
-const patchesAJob = 12,
+const patchesAJob = 24,
   piecesAJob = 40;
 
 /** Lays a texture's pixels in it. They become the texture's own copy. */
@@ -184,6 +185,8 @@ export class SurfaceBaker {
   private hands: Hand[] = [];
   private queue: Job[] = [];
   private surveyed?: MapDefinition;
+  /** Nothing has been shelled yet. */
+  private untouched = false;
   private unanswered = new Set<() => void>();
   private baked = new Map<BakeKind, SurfaceSet>();
   private asked = new Set<BakeKind>();
@@ -264,6 +267,7 @@ export class SurfaceBaker {
   survey(map: MapDefinition, soil: CraterSoil) {
     if (!this.live) return false;
     this.surveyed = map;
+    this.untouched = !map.destruction?.revision;
     this.field = { type: "ground", map: paintedMap(map), ground: groundMap(map, soil), cuts: groundCuts(map) };
     return true;
   }
@@ -289,7 +293,7 @@ export class SurfaceBaker {
     for (const { key } of plans) this.building.add(key);
     for (let i = 0; i < plans.length; i += piecesAJob)
       jobs.push({
-        message: { type: "pieces", pieces: plans.slice(i, i + piecesAJob) },
+        message: { type: "pieces", pieces: plans.slice(i, i + piecesAJob), keep: this.untouched },
         done: (pieces) => {
           for (const { key, sheets } of pieces as BuiltPiece[]) this.pieces.set(key, sheets);
         },
@@ -315,7 +319,7 @@ export class SurfaceBaker {
     for (let i = 0; i < keys.length; i += patchesAJob) {
       const some = keys.slice(i, i + patchesAJob);
       jobs.push({
-        message: { type: "patches", keys: some, craters: some.map(craters) },
+        message: { type: "patches", keys: some, craters: some.map(craters), keep: this.untouched },
         done: (patches) => {
           for (const patch of patches as GroundPatch[]) this.patches.set(patch.key, patch);
         },

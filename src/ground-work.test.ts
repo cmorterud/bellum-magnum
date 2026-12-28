@@ -22,8 +22,7 @@ function fromScratch(map: MapDefinition, key: string, marks: CraterMarkIndex): G
   const colors = paintCraterMarks(data.positions, data.colors, marks.near(key), craterSoil(groundMaterial(map)), !!map.terrain);
   return {
     key,
-    positions: Float64Array.from(data.positions),
-    drawn: Float32Array.from(data.positions),
+    positions: Float32Array.from(data.positions),
     normals: Float32Array.from(normals),
     uvs: Float32Array.from(data.uvs),
     tangents: map.terrain && Float32Array.from(pc.calculateTangents(data.positions, normals, data.uvs, data.indices)),
@@ -35,7 +34,7 @@ const sameBytes = (a: ArrayBufferView, b: ArrayBufferView) =>
   a.byteLength === b.byteLength &&
   Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0;
 function expectSame(got: GroundPatch, want: GroundPatch) {
-  for (const part of ["positions", "drawn", "normals", "uvs", "tangents", "colors", "indices"] as const) {
+  for (const part of ["positions", "normals", "uvs", "tangents", "colors", "indices"] as const) {
     const a = got[part],
       b = want[part];
     expect(!!a, `${got.key} ${part}`).toBe(!!b);

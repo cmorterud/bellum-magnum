@@ -11,11 +11,42 @@ export type Parts = readonly Uint8Array[];
 type Shelf = Pick<Cache, "match" | "put" | "delete" | "keys">;
 
 const sizesHeader = "x-sizes";
+const packing = "deflate-raw";
+const fieldMark = "field-";
+/** The name of something that belongs to one battlefield, which goes when there are newer ones enough. */
+export const ofField = (name: string) => `${fieldMark}${name}`;
+/** Entries of `ofField` kept, some 70 a large map: about the last four, and 45 MB each. */
+export const fieldEntries = 280;
+
+type Numbers = Float32Array | Float64Array | Uint8Array | Uint16Array | Uint32Array;
+const arrays = { Float32Array, Float64Array, Uint8Array, Uint16Array, Uint32Array };
+/** Where an array stood in a value: its kind, and which of the parts it is. */
+type Place = { $array: keyof typeof arrays; part: number };
+const isPlace = (v: unknown): v is Place => !!v && typeof v === "object" && "$array" in v;
+
+/** A value taken apart into its arrays and the outline they stood in. */
+function takeApart(value: unknown) {
+  const parts: Uint8Array[] = [];
+  const outline = JSON.stringify(value, (_, v: unknown) => {
+    if (!ArrayBuffer.isView(v)) return v;
+    parts.push(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    return { $array: v.constructor.name, part: parts.length - 1 };
+  });
+  return { outline, parts };
+}
+/** Each array comes back in memory of its own, to be handed on by itself. */
+const putTogether = (outline: string, parts: readonly Uint8Array[]): unknown =>
+  JSON.parse(outline, (_, v: unknown): unknown => {
+    if (!isPlace(v)) return v;
+    const make = arrays[v.$array] as unknown as new (memory: ArrayBuffer) => Numbers;
+    return new make(parts[v.part].slice().buffer);
+  });
 
 export class KeptPictures {
   private readonly base: string;
   private opened?: Promise<Shelf | undefined>;
   private waiting: (() => Promise<void>)[] = [];
+  private bulky: (() => Promise<void>)[] = [];
   /** `version` changes whenever the code that draws does; without one nothing is kept. */
   constructor(
     private readonly version: string | undefined,
@@ -62,14 +93,41 @@ export class KeptPictures {
     const found = await this.find(name);
     if (!found) return undefined;
     try {
-      const sizes = JSON.parse(found.headers.get(sizesHeader) ?? "") as number[],
-        bytes = await found.arrayBuffer();
-      if (sizes.reduce((sum, n) => sum + n, 0) !== bytes.byteLength) return undefined;
-      let at = 0;
-      return sizes.map((n) => new Uint8Array(bytes, (at += n) - n, n));
+      return cut(await found.arrayBuffer(), found.headers.get(sizesHeader));
     } catch {
       return undefined;
     }
+  }
+  /** What `keepPacked` kept under this name, or undefined. */
+  async takePacked<T>(name: string): Promise<T | undefined> {
+    const found = await this.find(name);
+    if (!found?.body) return undefined;
+    try {
+      const [outline, ...parts] = cut(
+        await new Response(found.body.pipeThrough(new DecompressionStream(packing))).arrayBuffer(),
+        found.headers.get(sizesHeader),
+      );
+      return putTogether(new TextDecoder().decode(outline), parts) as T;
+    } catch {
+      return undefined;
+    }
+  }
+  /**
+   * Copies a value made of plain parts and number arrays, to be written by `writePacked`: a battlefield's
+   * ground and buildings are 80 MB as they are drawn, and a third of that packed.
+   */
+  keepPacked(name: string, value: unknown) {
+    if (!this.version || typeof CompressionStream === "undefined") return;
+    const { outline, parts } = takeApart(value),
+      all = [new TextEncoder().encode(outline), ...parts],
+      copy = new Blob(all as BlobPart[]),
+      headers = { [sizesHeader]: JSON.stringify(all.map((p) => p.byteLength)) };
+    this.bulky.push(async () => {
+      const shelf = await this.shelf();
+      if (!shelf) return;
+      const packed = await new Response(copy.stream().pipeThrough(new CompressionStream(packing))).blob();
+      await shelf.put(this.address(name), new Response(packed, { headers }));
+    });
   }
   /** Copies the parts at once, to be written when there is time for it (`write`). */
   keep(name: string, parts: Parts) {
@@ -81,13 +139,36 @@ export class KeptPictures {
     });
   }
   /** Writes what is waiting. A full or closed store keeps nothing, and the game goes on without it. */
-  async write() {
-    for (const one of this.waiting.splice(0)) {
-      try {
-        await one();
-      } catch {
-        return;
-      }
+  write() {
+    return writeOut(this.waiting);
+  }
+  /** Packs and writes the bulky ones, which takes a second or two of work in all, and lets the oldest battlefields go. */
+  async writePacked() {
+    await writeOut(this.bulky);
+    try {
+      const shelf = await this.shelf(),
+        // In the order they were put there.
+        ofFields = (await shelf?.keys())?.filter(({ url }) => url.startsWith(this.address(fieldMark))) ?? [];
+      for (const entry of ofFields.slice(0, Math.max(0, ofFields.length - fieldEntries))) await shelf!.delete(entry);
+    } catch {
+      /* the store is closed: nothing to clear */
+    }
+  }
+}
+
+/** The parts of these sizes, one after another in the bytes. */
+function cut(bytes: ArrayBuffer, sizesText: string | null) {
+  const sizes = JSON.parse(sizesText ?? "") as number[];
+  if (sizes.reduce((sum, n) => sum + n, 0) !== bytes.byteLength) throw Error("Cut short");
+  let at = 0;
+  return sizes.map((n) => new Uint8Array(bytes, (at += n) - n, n));
+}
+async function writeOut(waiting: (() => Promise<void>)[]) {
+  for (const one of waiting.splice(0)) {
+    try {
+      await one();
+    } catch {
+      return;
     }
   }
 }

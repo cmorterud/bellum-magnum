@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fingerprint, KeptPictures } from "./kept-pictures";
+import { fieldEntries, fingerprint, KeptPictures, ofField } from "./kept-pictures";
 
 /** The browser's Cache, as far as it is used. */
 function shelf() {
@@ -27,6 +27,42 @@ describe("kept pictures", () => {
     await kept.write();
     expect((await kept.take("wood"))?.map((p) => [...p])).toEqual([[1, 2, 3], [], [4]]);
     expect(await kept.has("wood")).toBe(true);
+  });
+  it("packs a value of arrays, and gives each back exactly, in memory of its own", async () => {
+    const store = shelf(),
+      kept = new KeptPictures("bake-1.js", site, async () => store),
+      ground = [
+        { key: "0,-1", positions: new Float32Array([0.1, -0, 3e-9]), indices: new Uint16Array([0, 1, 2]), tangents: undefined },
+        { key: "0,0", positions: new Float32Array(3000).fill(1.5), indices: new Uint32Array([70_000]), plain: [0.1, 1 / 3] },
+      ];
+    kept.keepPacked("patches", ground);
+    await kept.write();
+    // Packing waits for its own turn.
+    expect(store.entries.size).toBe(0);
+    await kept.writePacked();
+    const [stored] = store.entries.values();
+    expect((await stored.clone().arrayBuffer()).byteLength).toBeLessThan(2000);
+    const back = await kept.takePacked<typeof ground>("patches");
+    expect(back).toEqual([{ key: "0,-1", positions: ground[0].positions, indices: ground[0].indices }, ground[1]]);
+    expect(back![0].positions.buffer).not.toBe(back![1].positions.buffer);
+    expect(await kept.takePacked("another")).toBeUndefined();
+  });
+  it("lets the oldest battlefields go, and nothing that all of them share", async () => {
+    const kept = new KeptPictures(
+      "bake-1.js",
+      site,
+      (
+        (store) => async () =>
+          store
+      )(shelf()),
+    );
+    kept.keep("wood", [new Uint8Array(1)]);
+    for (let i = 0; i < fieldEntries + 2; i++) kept.keep(ofField(`ground-${i}`), [new Uint8Array(1)]);
+    await kept.write();
+    await kept.writePacked();
+    expect(await kept.has("wood")).toBe(true);
+    expect(await kept.has(ofField("ground-1"))).toBe(false);
+    expect(await kept.has(ofField("ground-2"))).toBe(true);
   });
   it("throws out what another version of the game drew", async () => {
     const store = shelf(),
