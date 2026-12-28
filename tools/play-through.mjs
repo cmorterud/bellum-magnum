@@ -108,8 +108,9 @@ async function play(battle) {
     const state = () => page.evaluate(() => window.__matchState?.());
     for (let round = 1; round <= battle.rounds; round++) {
       const from = round === 1 ? opened : Date.now();
-      // The next round starts where a player starts it: the button on the closing page.
-      if (round > 1) await page.click("#primary");
+      // The next round starts where a player starts it: the button on the closing page. After a
+      // battle the main one leads to another map, and a smaller one plays here again.
+      if (round > 1) await page.click((await page.$("#same-battle")) ? "#same-battle" : "#primary");
       let now;
       while (!(now = await state().catch(() => undefined))?.started || now.phase !== "playing" || now.tick < 1) {
         if (Date.now() - from > loadLimitMs) throw Error(`round ${round} never started: ${JSON.stringify(now)}`);
