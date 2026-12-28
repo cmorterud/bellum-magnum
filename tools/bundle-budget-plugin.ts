@@ -73,8 +73,9 @@ export const bundleBudgets = {
    * materials (src/engine/render/one-program.ts), 1 KB, and headroom for the fixes of the round's last day.
    * Up from 1440, which main had all but reached, for where Gallipoli's ships lie and the turrets that turn on them, 0.3 KB.
    * Up from 1442 for the statue on the church tower, sculpted (src/gilded-virgin.ts), and the piles of stone the tower leaves,
-   * 2 KB. Up from 1444 for what a page needs to follow the course a squad's room runs (src/coop/drill.ts), 1 KB. */
-  ownCodeKb: 1446,
+   * 2 KB. Up from 1444 for what a page needs to follow the course a squad's room runs (src/coop/drill.ts), 1 KB,
+   * and from 1446 for controllers the browser doesn't know (src/engine/gamepad.ts) and their button names, 1.5 KB. */
+  ownCodeKb: 1448,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
