@@ -312,6 +312,8 @@ export function missionReturn(g: Game) {
     ? `<dl class="mission-numbers">${told.map(([name, n]) => `<div><dt>${name}</dt><dd>${n}</dd></div>`).join("")}</dl>`
     : "";
   return {
+    /** What it does for the service record. */
+    win: said && { level, star: said.star },
     /** What the next go starts from, where that is not the beginning. */
     from,
     title: won ? "Mission complete" : "Mission failed",

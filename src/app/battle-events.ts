@@ -416,7 +416,7 @@ export function handle(e: Event) {
         start,
         (told.from ? `<p><button class="secondary" id="mission-over">Start from the beginning</button></p>` : "") +
           told.html +
-          serviceEntry(result) +
+          serviceEntry(result, undefined, told.win) +
           battlefieldChoices() +
           `<p class="debrief-leave">${headquartersLink()}</p>` +
           table(),
