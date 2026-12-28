@@ -16,6 +16,7 @@ import { sitePage, sitePath, type SitePage } from "../visit";
 import { ChoiceStore, deployQuery } from "./choices";
 import { calmMotion, html, type Page, whenIdle } from "./dom";
 import { coverCard } from "./card";
+import { drawAhead } from "./draw-ahead";
 import { firstCover } from "./first-cover";
 import { launch, prefetchGame } from "./launch";
 import { loadKitScreen } from "./controls";
@@ -212,7 +213,7 @@ export function startSite(params: URLSearchParams) {
       () =>
         void loadKitScreen()
           .catch(() => {})
-          .then(() => !touchVisit.notice && whenIdle(prefetchGame, 4000)),
+          .then(() => !touchVisit.notice && whenIdle(() => (prefetchGame(), drawAhead()), 4000)),
       2500,
     );
   if (document.readyState === "complete") later();

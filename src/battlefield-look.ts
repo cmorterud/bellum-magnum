@@ -1,8 +1,23 @@
 // Deterministic presentation noise. Never consumes the simulation's random stream.
 const fract = (n: number) => n - Math.floor(n);
+// Corners of the lattice worked out lately: neighbouring points share theirs, and the sine is most of the cost.
+const kept = 8192,
+  keptX = new Int32Array(kept),
+  keptZ = new Int32Array(kept),
+  corners = new Float64Array(kept).fill(-1);
+const corner = (a: number, b: number) => {
+  const i = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) & (kept - 1);
+  if (keptX[i] === a && keptZ[i] === b && corners[i] >= 0) return corners[i];
+  keptX[i] = a;
+  keptZ[i] = b;
+  const value = fract(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
+  // A corner too far out for the table's whole numbers is not kept.
+  corners[i] = keptX[i] === a && keptZ[i] === b ? value : -1;
+  return value;
+};
+const wrap = (v: number, p: number) => (p ? ((v % p) + p) % p : v);
 export const lookNoise = (x: number, z: number, period = 0, periodZ = period): number => {
-  const wrap = (v: number, p: number) => (p ? ((v % p) + p) % p : v);
-  const hash = (a: number, b: number) => fract(Math.sin(wrap(a, period) * 127.1 + wrap(b, periodZ) * 311.7) * 43758.5453);
+  const hash = (a: number, b: number) => corner(wrap(a, period), wrap(b, periodZ));
   const ix = Math.floor(x),
     iz = Math.floor(z),
     fx = fract(x),

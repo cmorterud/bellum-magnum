@@ -27,6 +27,7 @@ import { firedTrail, wakeId } from "../round-wakes";
 import type { Renderer } from "../rendering";
 import { color, rifleShown, showRifle, type EmplacementMesh } from "./shared";
 import { paintVehiclePlate } from "./materials";
+import { finiteTangents } from "../engine/render/mesh-math";
 
 // Each nation's mounted gun: the Vickers with its fluted water jacket and
 // steam condenser, the MG 08 on its sled with a smooth jacket and muzzle
@@ -753,11 +754,7 @@ export function bakeWeapon(self: Renderer, source: pc.Entity, skip: Set<pc.Graph
     mesh.setUvs(0, d.uvs);
     if (d.colors.length) mesh.setColors(d.colors);
     mesh.setIndices(d.indices);
-    mesh.setVertexStream(
-      pc.SEMANTIC_TANGENT,
-      pc.calculateTangents(d.positions, d.normals, d.uvs, d.indices).map((x) => (Number.isFinite(x) ? x : 0)),
-      4,
-    );
+    mesh.setVertexStream(pc.SEMANTIC_TANGENT, finiteTangents(d.positions, d.normals, d.uvs, d.indices), 4);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     mesh.incRefCount();
     out.push({ mesh, material });

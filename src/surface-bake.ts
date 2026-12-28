@@ -13,7 +13,7 @@ import { foliagePixels } from "./foliage";
 import { groundLayerPixels } from "./ground-layers";
 import { vehiclePlatePixels } from "./vehicle-surfaces";
 import { propDetailPixels } from "./engine/render/prop-detail";
-import { drawWeaponSurface, type WeaponSurface } from "./weapon-surfaces";
+import { drawWeaponSurface, weaponSurfaces, weaponSurfaceSizes, type WeaponSurface } from "./weapon-surfaces";
 import { earthPixels } from "./environment-surface";
 import type { Crater } from "./destruction";
 import type { CraterSoil } from "./crater-marks";
@@ -24,6 +24,7 @@ import type { MapLook } from "./map-look";
 import { revetmentMaps, type Finish } from "./revetment-surfaces";
 import type { HandSide, ViewHandPose, ViewMesh } from "./view-hand";
 import { groundCuts, groundMap, type GroundCuts, type GroundMap, type GroundPatch } from "./ground-work";
+import type { BuiltPiece, PiecePlan } from "./built-pieces";
 import type * as pc from "playcanvas";
 
 export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
@@ -105,6 +106,23 @@ export const battlefieldSurfaces = (fort: boolean): BakedSurface[] => [
   ...architecturalTextures.filter((kind) => fort || kind !== "fort-stone"),
 ];
 
+/** What the site has drawn while the visitor reads: all that most battlefields share, the longest first. */
+export const everyPicture = (fine: boolean): BakeKind[] => {
+  const sizes = weaponSurfaceSizes(fine ? "high" : "low");
+  return [
+    "cut-earth",
+    "model-atlas",
+    ...weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])),
+    "vehicle-plate",
+    "foliage",
+    "ground-layers",
+    ...battlefieldSurfaces(false),
+    "prop-detail",
+    "cloak-wool",
+    "cloak-canvas",
+  ];
+};
+
 /** What one of the workers is asked (src/surface-bake.worker.ts); it answers in the same order. */
 export type BakeRequest =
   /** The battlefield, before the first job about its ground. */
@@ -113,16 +131,24 @@ export type BakeRequest =
   | { type: "sky"; look: MapLook; sun: [number, number, number]; scales: readonly { size: number; scale: number }[] }
   /** The player's own hands (src/view-hand.ts). */
   | { type: "hands"; poses: readonly (readonly [HandSide, ViewHandPose])[] }
-  | { type: "patches"; keys: readonly string[]; craters: readonly (readonly Crater[] | undefined)[] };
+  /** Pieces of buildings, with the light of their rooms (src/built-pieces.ts). */
+  | { type: "pieces"; pieces: readonly PiecePlan[] }
+  | { type: "patches"; keys: readonly string[]; craters: readonly (readonly Crater[] | undefined)[] }
+  /** The last: write what was drawn into the browser's store (src/kept-pictures.ts), then stop. */
+  | { type: "keep" }
+  /** On the site, before any battle: draw this share of `everyPicture` for the store, then stop. */
+  | { type: "ahead"; fine: boolean; share: number; of: number };
+export type GroundSet = SurfaceSet & {
+  /** With the ground's own soil: what it was painted from. */
+  churn?: ChurnGrid;
+};
 export type BakeAnswer =
-  | (SurfaceSet & {
-      /** With the ground's own soil: what it was painted from. */
-      churn?: ChurnGrid;
-    })
+  | GroundSet
   | GroundPatch[]
   /** The six faces of each sky asked for. */
   | Uint8Array[][]
-  | ViewMesh[];
+  | ViewMesh[]
+  | BuiltPiece[];
 /** A texture waiting for its pixels. */
 type Filled = Pick<pc.Texture, "upload">;
 type BakePort = Pick<Worker, "onmessage" | "onerror" | "terminate"> & { postMessage(message: BakeRequest): void };
@@ -138,8 +164,9 @@ interface Hand {
 }
 /** One thread stays with the page; more than four would only wait on memory. */
 export const bakeHands = (threads = globalThis.navigator?.hardwareConcurrency ?? 4) => Math.max(1, Math.min(4, threads - 1));
-/** Patches of ground shaped in one job. */
-const patchesAJob = 12;
+/** Patches of ground shaped in one job, and pieces of buildings. */
+const patchesAJob = 12,
+  piecesAJob = 40;
 
 /** Lays a texture's pixels in it. They become the texture's own copy. */
 export function layPixels(texture: Filled, pixels: Uint8Array) {
@@ -163,6 +190,8 @@ export class SurfaceBaker {
   private owed = new Map<BakeKind, { texture: Filled; channel: keyof SurfaceSet }[]>();
   private patches = new Map<string, GroundPatch>();
   private keys: readonly string[] = [];
+  private pieces = new Map<string, BuiltPiece["sheets"]>();
+  private building = new Set<string>();
   private waiters: (() => void)[] = [];
   private field?: Extract<BakeRequest, { type: "ground" }>;
   constructor(
@@ -253,6 +282,32 @@ export class SurfaceBaker {
       });
     });
   }
+  /** Starts on these pieces of buildings, ahead of the textures: each is taken when the page comes to it (`built`). */
+  build(plans: readonly PiecePlan[]) {
+    if (!this.live) return;
+    const jobs: Job[] = [];
+    for (const { key } of plans) this.building.add(key);
+    for (let i = 0; i < plans.length; i += piecesAJob)
+      jobs.push({
+        message: { type: "pieces", pieces: plans.slice(i, i + piecesAJob) },
+        done: (pieces) => {
+          for (const { key, sheets } of pieces as BuiltPiece[]) this.pieces.set(key, sheets);
+        },
+      });
+    this.queue.unshift(...jobs);
+    this.start();
+  }
+  /** Waits until the piece of this name has come, if one is on its way. */
+  *awaitPiece(key: string): Work {
+    if (this.live && this.building.has(key) && !this.pieces.has(key)) yield this.until(() => this.pieces.has(key));
+  }
+  /** The piece's meshes, handed over once; undefined if no worker made it. */
+  built(key: string) {
+    const sheets = this.pieces.get(key);
+    this.pieces.delete(key);
+    this.building.delete(key);
+    return sheets;
+  }
   /** Starts shaping these patches of ground, to be taken in this order (`shaped`). */
   shape(keys: readonly string[], craters: (key: string) => readonly Crater[] | undefined) {
     this.keys = keys;
@@ -307,6 +362,11 @@ export class SurfaceBaker {
     for (const check of this.waiters.splice(0)) check();
   }
   private lose() {
+    this.dispose();
+  }
+  /** The battlefield is built: they put what they drew away for the next one, and stop by themselves. */
+  finish() {
+    for (const hand of this.hands.splice(0)) hand.port.postMessage({ type: "keep" });
     this.dispose();
   }
   dispose() {

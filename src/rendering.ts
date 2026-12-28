@@ -230,6 +230,7 @@ import {
   flagMaterial,
   flagMesh,
   modelMesh,
+  type MeshNumbers,
   modelMaterial,
   gripHand,
   poseGasMask,
@@ -844,7 +845,7 @@ export class Renderer {
     yield* this.buildMapSteps();
     if (sky) yield* hangSkySteps(this, sky);
     yield* settleBakedSurfaces(this);
-    this.surfaceBaker?.dispose();
+    this.surfaceBaker?.finish();
     this.surfaceBaker = undefined;
     // The map's batches are all made by now (src/render/battlefield.ts).
     skipFirstBatch(this.app);
@@ -1466,11 +1467,7 @@ export class Renderer {
     const { dir } = this.wind;
     return (Math.atan2(-dir.z, dir.x) * 180) / Math.PI;
   }
-  modelMesh(
-    key: string,
-    build: () => { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; colors?: number[] },
-    vehicle = false,
-  ) {
+  modelMesh(key: string, build: () => MeshNumbers, vehicle = false) {
     return modelMesh(this, key, build, vehicle);
   }
   modelMaterial(tint: string, merged = false, shaded = false) {
