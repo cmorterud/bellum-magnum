@@ -3,10 +3,11 @@
 import type * as pc from "playcanvas";
 import { factions } from "../loadouts";
 import { modelSurfaceFor } from "../model-surfaces";
-import { bodyFit, isKitFaction, putteeTint, type KitFaction } from "../soldier-kit";
+import { anzacDress, bodyFit, isKitFaction, looksFor, putteeTint, soldierLookFor, type KitFaction } from "../soldier-kit";
 import { kickAmount } from "../kick-pose";
 import type { Renderer } from "../rendering";
 import type { Soldier } from "../sim-types";
+import { sockTint } from "./soldier-legs";
 import type { FirstPersonRig, SoldierRig } from "./shared";
 
 const leather = "#2e241c",
@@ -25,21 +26,30 @@ export function poseViewBoot(self: Renderer, rig: FirstPersonRig, p: Soldier, ti
     // The leg of the soldier models from the knee down, in his own army's cloth.
     const kit = isKitFaction(p.faction),
       cloth = factions[p.faction ?? "trainingBlue"].trousers,
-      fit = bodyFit(true);
+      fit = bodyFit(true),
+      look = soldierLookFor(p.id),
+      bare = p.faction === "anzac" && anzacDress(look).shorts;
     const parts: pc.Entity[] = [
       self.organic("boot", 0, -0.02, -0.05, ...fit.boot, leather, boot, "ankleBoot", modelSurfaceFor("boot")),
-      self.organic(
-        "puttee",
-        0,
-        0.155,
-        0,
-        ...fit.puttee,
-        kit ? putteeTint(p.faction as KitFaction, cloth) : puttee,
-        boot,
-        "puttee",
-        modelSurfaceFor("puttee"),
-      ),
-      self.organic("shin", 0, 0.32, 0, fit.shin[0] * 1.1, 0.34, fit.shin[1] * 1.1, cloth, boot, "trouser", modelSurfaceFor("shin")),
+      ...(bare
+        ? [
+            self.organic("rolled sock", 0, 0.085, 0, 0.128, 0.1, 0.138, sockTint, boot, "limb", "cloth"),
+            self.organic("shin", 0, 0.21, 0, fit.shin[0], 0.42, fit.shin[1] * 1.05, looksFor(p.faction)[look].skin, boot, "calf", "skin"),
+          ]
+        : [
+            self.organic(
+              "puttee",
+              0,
+              0.155,
+              0,
+              ...fit.puttee,
+              kit ? putteeTint(p.faction as KitFaction, cloth) : puttee,
+              boot,
+              "puttee",
+              modelSurfaceFor("puttee"),
+            ),
+            self.organic("shin", 0, 0.32, 0, fit.shin[0] * 1.1, 0.34, fit.shin[1] * 1.1, cloth, boot, "trouser", modelSurfaceFor("shin")),
+          ]),
     ];
     for (const e of parts) if (e.render) e.render.castShadows = false;
     self.batchGroup = group;
