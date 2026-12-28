@@ -303,7 +303,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       server.accept();
       server.close(1013, "Try again shortly");
     } else {
-      this.sockets.accept(server, !this.battleRoom());
+      this.sockets.accept(server);
       const lobbyUntil = lobby[0]?.state.lobbyUntil ?? now + lobbyTimeoutMs;
       server.serializeAttachment({
         joinBy: now + joinTimeoutMs,
