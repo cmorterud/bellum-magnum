@@ -26,8 +26,14 @@ export type SteadyTimer = {
 };
 
 /** looked: how much time the waiting timer had hidden, each time wake() took it away to see. */
-export function steadyTimer(ms: number, beat: () => void, looked?: (hiddenMs: number) => void): SteadyTimer {
-  let due = Date.now() + ms,
+export function steadyTimer(
+  ms: number,
+  beat: () => void,
+  looked?: (hiddenMs: number) => void,
+  // The time the beats keep to, where that isn't the room's own (worker/player-clock.ts).
+  clock = () => Date.now(),
+): SteadyTimer {
+  let due = clock() + ms,
     handle: ReturnType<typeof setTimeout>,
     stopped = false,
     // One look a beat: 32 players' inputs would otherwise set the timer 1,900 times a second.
@@ -40,7 +46,7 @@ export function steadyTimer(ms: number, beat: () => void, looked?: (hiddenMs: nu
     handle = setTimeout(next, Math.max(0, Math.ceil(due - now - 1e-6)));
   };
   const next = () => {
-    const now = Date.now();
+    const now = clock();
     // Beats missed altogether are let go: the room steps several times to catch up.
     due += ms * Math.max(1, Math.floor((now - due) / ms) + 1);
     wait(now);
@@ -52,7 +58,7 @@ export function steadyTimer(ms: number, beat: () => void, looked?: (hiddenMs: nu
       beating = false;
     }
   };
-  wait(Date.now());
+  wait(clock());
   return {
     stop: () => {
       stopped = true;
@@ -61,9 +67,9 @@ export function steadyTimer(ms: number, beat: () => void, looked?: (hiddenMs: nu
     wake: () => {
       if (stopped || beating || seen) return;
       seen = true;
-      const shown = Date.now();
+      const shown = clock();
       clearTimeout(handle);
-      const now = Date.now();
+      const now = clock();
       looked?.(now - shown);
       if (now >= due) next();
       else wait(now);

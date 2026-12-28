@@ -19,6 +19,7 @@ export class RoomStatsWindow {
   private lateTimers = 0;
   private looks = 0;
   private hiddenMaxMs = 0;
+  private correctedMaxMs = 0;
   private bytes = 0;
   private bytesMax = 0;
   private historyBytes = 0;
@@ -41,7 +42,8 @@ export class RoomStatsWindow {
   }
 
   /** A timer callback ran `steps` ticks and left `behind` still owed. */
-  timer(now: number, steps: number, behind: number) {
+  timer(now: number, steps: number, behind: number, correction = 0) {
+    this.correctedMaxMs = Math.max(this.correctedMaxMs, correction);
     if (this.lastTimer !== undefined) {
       const gap = now - this.lastTimer;
       this.timerGapMaxMs = Math.max(this.timerGapMaxMs, gap);
@@ -89,6 +91,7 @@ export class RoomStatsWindow {
       lateTimers: this.lateTimers,
       looks: this.looks,
       hiddenMaxMs: this.hiddenMaxMs,
+      correctedMaxMs: Math.round(this.correctedMaxMs),
       snapshotBytes: { mean: this.publishes ? Math.round(this.bytes / this.publishes) : 0, max: this.bytesMax },
       historyBytes: this.historyBytes,
       inputs: counts.map((c, i) => since(c.arrived, before[i]?.arrived)),
@@ -102,7 +105,7 @@ export class RoomStatsWindow {
     this.counted = counts.map((c) => ({ ...c }));
     this.from = now;
     this.ticks = this.publishes = this.behindMax = this.burstMax = this.timerGapMaxMs = this.lateTimers = 0;
-    this.looks = this.hiddenMaxMs = 0;
+    this.looks = this.hiddenMaxMs = this.correctedMaxMs = 0;
     this.bytes = this.bytesMax = this.historyBytes = this.events = 0;
     this.bufferedMax = this.seats.map(() => 0);
     return stats;

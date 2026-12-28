@@ -428,10 +428,11 @@ export type RoomStats = {
   // Longest wait between timer callbacks; they're due every step (17 ms at 60 Hz).
   timerGapMaxMs: number;
   lateTimers: number;
-  // How often a player's message had the room look past its own timer for the true
-  // time, and the most that timer had hidden (worker/steady-timer.ts).
+  // Looks past the room's own timer, and the most it had hidden (worker/steady-timer.ts).
   looks?: number;
   hiddenMaxMs?: number;
+  // The most the players' clocks put the room forward (worker/player-clock.ts).
+  correctedMaxMs?: number;
   snapshotBytes: { mean: number; max: number };
   historyBytes: number;
   // Per seat: inputs received, inputs folded together (a backlog), the

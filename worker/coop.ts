@@ -74,6 +74,7 @@ import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
 import { roomRequest } from "./room-request";
 import { goOnline } from "./go-online";
 import { maxPending, RoomSockets } from "./room-sockets";
+import { PlayerClock, stepsDue } from "./player-clock";
 import { steadyTimer, type SteadyTimer } from "./steady-timer";
 import { battleEnds } from "./battle-ends";
 import { fairPlayPoint, statsPoint } from "./room-points";
@@ -187,8 +188,6 @@ const battleIntermissionMs = 36_000;
 const missionKey = (s: CoopSetup) => `${s.map} ${s.mode} ${s.difficulty}`;
 // State messages sent on each socket, numbered so a client can tell one never came.
 const stateCount = new WeakMap<WebSocket, number>();
-// The most ticks one timer call catches up after a stall.
-const maxCatchUpTicks = 4;
 const maxQueuedBytes = 512 * 1024;
 // Snapshots go out every tick (30 a second), and each one makes the last
 // stale. A player whose socket still holds this much (a couple of snapshots)
@@ -251,6 +250,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   // soldier is a bot.
   private sessions?: (PlayerSession | undefined)[];
   private timer?: SteadyTimer;
+  private clock?: PlayerClock;
   private rematchTimer?: ReturnType<typeof setTimeout>;
   private rematchUntil = 0;
   private nextKits: (Loadout | null)[] = coopSeats.map(() => null);
@@ -346,7 +346,10 @@ export class FortVauxRoom extends DurableObject<Env> {
       if (verdict === "drop") return;
       if (input.ping !== undefined) session.ping = input.ping;
       if (input.profile) session.profileUntil = now + profileHoldMs;
-      if (room.game.phase !== "ended" && input.round === this.round) room.input(seat, input, now);
+      if (room.game.phase !== "ended" && input.round === this.round) {
+        this.clock?.input(seat, input.sequence, now);
+        room.input(seat, input, now);
+      }
       // Nearly all there is, 60 a second from each player, and nothing the lobby lists.
       return;
     } else if (input?.type === "rematch") {
@@ -1244,20 +1247,18 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
     this.stats = new RoomStatsWindow(this.startedAt, room.seats.length, room.stepTicks);
     this.publish(this.room);
+    const clock = (this.clock = new PlayerClock(1000 / rate));
     const beat = () => {
       try {
         const room = this.room!;
         const now = Date.now();
+        clock.update(now);
         this.releaseExpired(now);
         if (this.room === room) this.releaseIdle(room, now);
         if (this.room === room) this.standIn(room, now);
         if (this.room !== room) return;
-        const due = Math.floor(((now - this.startedAt) * rate) / 1000) - room.game.tick / room.stepTicks;
-        let steps = Math.max(0, Math.min(maxCatchUpTicks / room.stepTicks, due));
-        // Catching up ends on a whole tick: the half tick after one goes out as
-        // what moved since that tick's own snapshot (CoopRoom.publishHalf).
-        if (steps > 1 && !Number.isInteger(room.game.tick + steps * room.stepTicks)) steps--;
-        this.stats.timer(now, steps, Math.max(0, due - steps));
+        const { steps, left } = stepsDue(now + clock.correction - this.startedAt, room.game.tick, room.stepTicks);
+        this.stats.timer(now, steps, left, clock.correction);
         // Catching up several steps, the snapshot goes out once, after the last.
         let publishDue = false;
         for (let i = 0; i < steps; i++) {
@@ -1280,7 +1281,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         this.stop("The battle was interrupted.");
       }
     };
-    this.timer = steadyTimer(1000 / rate, beat, (hidden) => this.stats.look(hidden));
+    this.timer = steadyTimer(1000 / rate, beat, (hidden) => this.stats.look(hidden), clock.time);
   }
 
   // The round is over: the timer stops and the squad's lobby opens, or a
