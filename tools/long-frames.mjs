@@ -27,7 +27,8 @@ function pageFrames(events) {
 /** The `most` longest waits of at least `least` ms from the end of one animation frame to the next, and
  * what every busy thread of Chrome did in them: no code of the game's own frame ran there. */
 export function longWaits(events, least = 60, most = 6) {
-  const { thread, procs, frames } = pageFrames(events),
+  const { thread, procs, page, frames } = pageFrames(events),
+    samples = samplesOf(events, page, thread),
     waits = frames
       .slice(1)
       .map((next, i) => ({ from: frames[i].ts + frames[i].dur, to: next.ts }))
@@ -35,24 +36,35 @@ export function longWaits(events, least = 60, most = 6) {
       .sort((a, b) => b.to - b.from - (a.to - a.from))
       .slice(0, most);
   return waits.map(({ from, to }) => {
-    const threads = new Map();
+    const threads = new Map(),
+      busy = new Map();
     for (const e of events) {
       if (e.ph !== "X" || !e.dur || e.ts >= to || e.ts + e.dur <= from) continue;
       const who = `${procs.get(e.pid) ?? e.pid} ${thread(e) ?? e.tid}`,
         did = threads.get(who) ?? new Map();
       threads.set(who, did);
-      did.set(e.name, Math.max(did.get(e.name) ?? 0, Math.min(to, e.ts + e.dur) - Math.max(from, e.ts)));
+      const us = Math.min(to, e.ts + e.dur) - Math.max(from, e.ts);
+      did.set(e.name, Math.max(did.get(e.name) ?? 0, us));
+      // Many short tasks in a row hold a thread as well as one long one does.
+      if (e.name === "RunTask") busy.set(who, (busy.get(who) ?? 0) + us);
     }
     return {
       atSecond: r1((from - frames[0].ts) / 1e6),
       ms: r1((to - from) / 1000),
       // Each with its longest single pieces of work, the busiest thread first.
       threads: [...threads]
-        .map(([who, did]) => [who, [...did].sort((a, b) => b[1] - a[1]).slice(0, 6)])
-        .filter(([, did]) => did[0][1] >= (to - from) / 5)
-        .sort(([, a], [, b]) => b[0][1] - a[0][1])
-        .slice(0, 5)
-        .map(([who, did]) => `${who}: ${did.map(([name, us]) => `${name} ${r1(us / 1000)}`).join(", ")}`),
+        .map(([who, did]) => {
+          const longest = [...did].sort((a, b) => b[1] - a[1]).slice(0, 6);
+          return { who, longest, busy: Math.max(busy.get(who) ?? 0, longest[0][1]) };
+        })
+        .filter(({ busy }) => busy >= (to - from) / 5)
+        .sort((a, b) => b.busy - a.busy)
+        .slice(0, 6)
+        .map(
+          ({ who, longest, busy }) =>
+            `${who} busy ${r1(busy / 1000)}: ${longest.map(([name, us]) => `${name} ${r1(us / 1000)}`).join(", ")}`,
+        ),
+      path: heaviestPath(samples, from, to),
     };
   });
 }

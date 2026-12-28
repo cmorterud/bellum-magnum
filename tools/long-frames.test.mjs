@@ -50,8 +50,11 @@ test("says what Chrome did between two frames of the page", () => {
     // Too little of the wait to matter.
     span("Layout", 1, 10, 1_030_000, 3_000),
     span("RunTask", 2, 20, 1_000_000, 200_000),
+    span("RunTask", 2, 20, 1_210_000, 10_000),
     span("Link", 2, 20, 1_050_000, 100_000),
   ];
-  assert.deepEqual(longWaits(events), [{ atSecond: 0, ms: 200, threads: ["GPU Process CrGpuMain: RunTask 175, Link 100"] }]);
+  assert.deepEqual(longWaits(events), [
+    { atSecond: 0, ms: 200, threads: ["GPU Process CrGpuMain busy 185: RunTask 175, Link 100"], path: [] },
+  ]);
   assert.deepEqual(longWaits([]), []);
 });
