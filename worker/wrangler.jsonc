@@ -31,10 +31,12 @@
   // location (worker/limits.ts). Joins: opening a co-op room's socket or
   // asking the matchmaker; a page reconnecting through a bad link stays well
   // under it. Stats: /coop/<room>/stats lookups, which wake the room.
+  // Playing: a page saying once a minute that it is in a battle.
   // namespace_id is any number unique in the Cloudflare account.
   "ratelimits": [
     { "name": "COOP_JOIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
-    { "name": "COOP_STATS_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }
+    { "name": "COOP_STATS_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
+    { "name": "PLAYING_LIMIT", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
   ],
   // Tells the owner when someone joins an online battle (worker/join-mail.ts).
   // Their address is the Worker's secret OWNER_EMAIL, never written here;
