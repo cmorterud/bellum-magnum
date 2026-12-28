@@ -11,5 +11,9 @@ import { standInKinds, standInPlayers } from "../stand-in-players";
 export function coopPilot() {
   const mission = missionPlayers(playsItself),
     battle = standInPlayers(new Map(coopSeats.map((seat) => [seat, standInKinds[seat % standInKinds.length]])));
-  return (g: Game, p: Soldier): Command => (g.mission ? mission(g, p) : battle(g, p)) ?? { ...idle(), yaw: p.yaw, pitch: p.pitch };
+  return (g: Game, p: Soldier): Command => {
+    const c = (g.mission ? mission(g, p) : battle(g, p)) ?? { ...idle(), yaw: p.yaw, pitch: p.pitch };
+    // The page holds a person's look within this, and the room puts out whoever sends more.
+    return { ...c, pitch: Math.max(-1.1, Math.min(1.1, c.pitch)) };
+  };
 }

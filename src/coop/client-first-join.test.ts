@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { testYard } from "../map";
 import { CoopClient } from "./client";
-import { coopSetup } from "./protocol";
+import { loadCoopMap } from "./maps";
+import { allCopies, coopSetup, encodeState } from "./protocol";
+import { CoopRoom } from "./room";
 
 // The page's socket, played by the test.
 class FakeSocket {
@@ -42,6 +44,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 let client: CoopClient;
@@ -124,4 +127,62 @@ it("tells a player who missed the end of the battle where it went while he was c
   // News of another round than his is still not for him.
   back.emit("message", moved(1));
   expect(callbacks.rematch).toHaveBeenCalledOnce();
+});
+
+// A page so busy that each of its timers fires late: its clock runs four times as fast as they do.
+function busyPage() {
+  const from = performance.now();
+  let timers = 0;
+  vi.spyOn(performance, "now").mockImplementation(() => from + timers * 4);
+  return (ms: number) => {
+    for (const end = timers + ms; timers < end; ) {
+      timers += 50;
+      vi.advanceTimersByTime(50);
+    }
+  };
+}
+
+it("tries again on a page whose timers are always late", () => {
+  const pass = busyPage();
+  const callbacks = join();
+  pass(6_000);
+  // It may only have been too busy to read the answer.
+  expect(FakeSocket.all).toHaveLength(1);
+  pass(6_000);
+  expect(FakeSocket.all).toHaveLength(2);
+  expect(callbacks.error).not.toHaveBeenCalled();
+});
+
+it("rejoins a battle that fell silent, on a page whose timers are always late", async () => {
+  const setup = coopSetup("fort-vaux", false, false),
+    room = new CoopRoom(["rifleman", "rifleman"], 480, setup, await loadCoopMap(setup.map));
+  const pass = busyPage();
+  const callbacks = Object.assign(join(), { state: vi.fn() });
+  const [socket] = FakeSocket.all;
+  socket.emit("message", waiting);
+  room.step(0);
+  const { snapshot, wire } = room.publishSnapshot(),
+    view = { sent: new Map<number, number>() };
+  room.holdsAll(view);
+  socket.emit(
+    "message",
+    JSON.stringify({
+      type: "state",
+      round: 1,
+      state: JSON.parse(encodeState(room.wireFor(wire, 0, view))),
+      copies: JSON.parse(encodeState(allCopies(snapshot))),
+      history: [],
+      events: [],
+      connected: [true, true, false, false],
+      pings: [null, null, null, null],
+      local: room.localSnapshot(0),
+      ack: 0,
+      n: 1,
+    }),
+  );
+  expect(callbacks.state).toHaveBeenCalledOnce();
+  pass(6_000);
+  expect(callbacks.reconnecting).not.toHaveBeenCalled();
+  pass(6_000);
+  expect(callbacks.reconnecting).toHaveBeenCalledOnce();
 });

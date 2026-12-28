@@ -265,7 +265,10 @@ const snapshotTimeoutMs = 5_000;
 // A timer this late was held by a busy page (a long frame, a big rejoin), and
 // messages may be waiting behind it, so it looks again shortly instead.
 const busyMs = 500,
-  recheckMs = 250;
+  recheckMs = 250,
+  // A page whose every timer is late must not look again for ever: by then it
+  // has had this many chances to read what was waiting.
+  mostRechecks = 20;
 
 export class CoopClient {
   seat?: Seat;
@@ -596,16 +599,16 @@ export class CoopClient {
     while (this.queue.length) this.show(this.queue.shift()!, false);
   }
 
-  private watchHandshake(socket: WebSocket, wait: number) {
+  private watchHandshake(socket: WebSocket, wait: number, looks = 0) {
     const due = performance.now() + wait;
     this.socketTimer = setTimeout(() => {
       if (socket !== this.socket || this.closed) return;
-      if (performance.now() - due > busyMs) this.watchHandshake(socket, recheckMs);
+      if (performance.now() - due > busyMs && looks < mostRechecks) this.watchHandshake(socket, recheckMs, looks + 1);
       else this.lost(socket);
     }, wait);
   }
 
-  private watchSnapshots(socket: WebSocket, wait = snapshotTimeoutMs - (performance.now() - this.receivedAt)) {
+  private watchSnapshots(socket: WebSocket, wait = snapshotTimeoutMs - (performance.now() - this.receivedAt), looks = 0) {
     wait = Math.max(0, wait);
     const due = performance.now() + wait;
     this.socketTimer = setTimeout(() => {
@@ -613,7 +616,7 @@ export class CoopClient {
       if (performance.now() - this.receivedAt < snapshotTimeoutMs) this.watchSnapshots(socket);
       // A slow page could otherwise drop a healthy connection, rejoin, spend
       // seconds replaying the round's destruction, and drop it again.
-      else if (performance.now() - due > busyMs) this.watchSnapshots(socket, recheckMs);
+      else if (performance.now() - due > busyMs && looks < mostRechecks) this.watchSnapshots(socket, recheckMs, looks + 1);
       else this.lost(socket);
     }, wait);
   }
