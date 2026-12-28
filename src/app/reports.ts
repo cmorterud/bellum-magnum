@@ -3,7 +3,8 @@ import { TallyClient, reportingAllowed, boardAllowed, type TallyReporter, type T
 import { FieldReporter, fieldReportsAllowed, beaconSender, platformOf } from "../field-reports";
 import { buildVersionLabel } from "../build-version";
 import { countEvent, eventName } from "../analytics";
-import { coopEndpoint, coopMode } from "./params";
+import { PlayingBeacon, playingPath } from "../playing-now";
+import { battleMode, coopEndpoint, coopMode } from "./params";
 import { training, editorPatches, map, gameMode, teamSize } from "./page-map";
 import { activeQuality } from "./graphics-choice";
 import { renderer } from "./battle-state";
@@ -50,32 +51,35 @@ function deviceGpu(): string {
   }
   return gpuName;
 }
-export const fieldReports = new FieldReporter(
-  fieldReportsAllowed({
-    endpoint: coopEndpoint,
-    hostname: location.hostname,
-    pathname: location.pathname,
-    search: location.search,
-    webdriver: navigator.webdriver === true,
-  })
-    ? beaconSender(coopEndpoint!)
-    : undefined,
-  () => ({
-    build: (buildVersionLabel() || "dev").slice(0, 64),
-    platform: platformOf(location.hostname, document.referrer),
-    map: map.id.slice(0, 64),
-    mode: (training ? `training-${training.id}` : gameMode).slice(0, 64),
-    quality: String(activeQuality()).slice(0, 64),
-    gpu: deviceGpu(),
-    coop: coopMode,
-    teamSize,
-    dpr: Math.min(16, window.devicePixelRatio || 1),
-    cores: Math.min(1024, navigator.hardwareConcurrency || 0),
-    memory: Math.min(1024, (navigator as { deviceMemory?: number }).deviceMemory || 0),
-  }),
-);
+const reporting = fieldReportsAllowed({
+  endpoint: coopEndpoint,
+  hostname: location.hostname,
+  pathname: location.pathname,
+  search: location.search,
+  webdriver: navigator.webdriver === true,
+});
+export const fieldReports = new FieldReporter(reporting ? beaconSender(coopEndpoint!) : undefined, () => ({
+  build: (buildVersionLabel() || "dev").slice(0, 64),
+  platform: platformOf(location.hostname, document.referrer),
+  map: map.id.slice(0, 64),
+  mode: (training ? `training-${training.id}` : gameMode).slice(0, 64),
+  quality: String(activeQuality()).slice(0, 64),
+  gpu: deviceGpu(),
+  coop: coopMode,
+  teamSize,
+  dpr: Math.min(16, window.devicePixelRatio || 1),
+  cores: Math.min(1024, navigator.hardwareConcurrency || 0),
+  memory: Math.min(1024, (navigator as { deviceMemory?: number }).deviceMemory || 0),
+}));
 fieldReports.install(window);
 addEventListener("pagehide", () => fieldReports.endBattle());
+// Who is playing now (src/playing-now.ts), for the owner's private page.
+export const playingBeacon = new PlayingBeacon(reporting && !editorPatches ? beaconSender(coopEndpoint!, playingPath) : undefined, () => ({
+  kind: battleMode ? "public" : coopMode ? "coop" : training ? "practice" : "alone",
+  map: map.id,
+  mode: gameMode,
+}));
+addEventListener("pagehide", () => playingBeacon.leave());
 // Play counts (src/analytics.ts): each deployed battle, and each training
 // lesson once per visit, since lessons restart on every retry.
 const countedLessons = new Set<string>();

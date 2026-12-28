@@ -97,7 +97,16 @@ import {
   setOpenBattleNoted,
 } from "./soldier";
 import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
-import { tallyReporter, setTallyReporter, tallyReports, warOffice, setTallyAdded, countStart, fieldReports } from "./reports";
+import {
+  tallyReporter,
+  setTallyReporter,
+  tallyReports,
+  warOffice,
+  setTallyAdded,
+  countStart,
+  fieldReports,
+  playingBeacon,
+} from "./reports";
 import { resumeFor } from "./mission-resume";
 import { introWanted, introShort, beginIntro } from "./intro";
 import { drawBattleSeed, startSimWorker } from "./solo-worker";
@@ -340,6 +349,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   battlePerformance.reset(operationStart);
   setStarted(true);
   fieldReports.beginBattle();
+  playingBeacon.begin();
   setDamageUntil(0);
   hitFeel.reset();
   setArtilleryNotice("");
