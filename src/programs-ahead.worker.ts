@@ -4,8 +4,9 @@ import listURL from "./program-list.json?url";
 
 /** How many the driver is given at a time while the page builds the map. */
 const atOnce = 4;
-/** While someone reads the website: milliseconds between two, and how long the driver has before one is let go of. */
+/** Milliseconds between two while someone reads the website. */
 const pauseMs = 60;
+/** How long the driver has before one is let go of. */
 const ripeMs = 500;
 /** The engine switches these on, and the browser's name for a program may go by them. */
 const extensions =
@@ -38,24 +39,27 @@ self.onmessage = async ({ data: { map, gently } }: MessageEvent<{ map: string; g
       list = (await (await fetch(listURL)).json()) as ProgramList,
       making: WebGLProgram[] = [];
     const settled = (program: WebGLProgram) => gl.getProgramParameter(program, parallel ? parallel.COMPLETION_STATUS_KHR : gl.LINK_STATUS);
-    const finish = async (left: number) => {
-      while (making.length > left) {
-        if (!settled(making[0])) await rest(4);
-        else gl.deleteProgram(making.shift()!);
-      }
+    // The driver goes on with a program that says it is done, and letting go of it, or asking the context
+    // to finish, holds up every page until it is: the website stuttered. So each gets time to ripen.
+    const ripe: [WebGLProgram, number][] = [];
+    const letGo = () => {
+      while (ripe.length && performance.now() - ripe[0][1] > ripeMs) gl.deleteProgram(ripe.shift()![0]);
     };
     for (const text of programsOf(list, map)) {
-      making.push(begin(gl, text));
-      if (!gently) await finish(parallel ? atOnce - 1 : 0);
+      const program = begin(gl, text);
+      if (gently) await rest(pauseMs);
       else {
-        // The driver goes on with a program that says it is done, and letting go of it, or asking the context
-        // to finish, holds up every page until it is: the website stuttered. So each gets time to ripen.
-        await rest(pauseMs);
-        while (making.length > ripeMs / pauseMs) gl.deleteProgram(making.shift()!);
+        making.push(program);
+        while (making.length >= (parallel ? atOnce : 1)) {
+          if (settled(making[0])) making.shift();
+          else await rest(4);
+        }
       }
+      ripe.push([program, performance.now()]);
+      letGo();
     }
-    if (gently) await rest(ripeMs);
-    await finish(0);
+    await rest(ripeMs);
+    letGo();
   }
   self.close();
 };
