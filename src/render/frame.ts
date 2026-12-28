@@ -27,7 +27,7 @@ import { fireLook } from "../timber-fire";
 import { inFortRect } from "../fort-plan";
 import { maskProgress } from "../gas";
 import { battlePerformance } from "../engine/battle-performance";
-import { drawTogether } from "../engine/render/drawn-together";
+import { drawFlameKits } from "./flame-kits";
 import { deathStyle } from "../death-style";
 import { visualWeapon, aimBlend } from "../weapon-handling";
 import { flagColor, flagRingColor, lockedRingColor, type FlagState } from "../flag";
@@ -267,19 +267,7 @@ export function draw(
       },
     )).draw(g, alpha, overview || !g.localPlayer ? undefined : { id: g.localPlayerId, ...weaponAim(predicted ?? g.localPlayer) });
   self.drawDroppedWeapons(g, alpha);
-  for (const kit of g.flames?.kits ?? []) {
-    let marker = self.flamePickups.get(kit.id);
-    if (!marker) {
-      marker = self.joint("flame supply kit", self.app.root);
-      self.cube("supply crate", 0, 0.25, 0, 0.7, 0.5, 0.6, "#535d42", false, marker);
-      self.cube("fuel label", 0, 0.52, 0, 0.4, 0.02, 0.3, "#c4a86a", false, marker);
-      const parts = marker.findComponents("render") as pc.RenderComponent[];
-      if (self.tintFolding?.fold(parts.flatMap((r) => r.meshInstances))) drawTogether(self.app, marker, parts);
-      self.flamePickups.set(kit.id, marker);
-    }
-    marker.enabled = !!kit.at;
-    if (kit.at) marker.setPosition(kit.at.x, groundHeight(kit.at.x, kit.at.z, g.map), kit.at.z);
-  }
+  drawFlameKits(self, g);
   self.drawCount++;
   const eye = self.camera.getPosition(),
     look = self.camera.forward,
