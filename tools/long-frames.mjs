@@ -7,8 +7,8 @@
 const r1 = (n) => Math.round(n * 10) / 10;
 const isCollection = /^(MinorGC|MajorGC|V8\.GC_(MARK_COMPACTOR|SCAVENGER)|V8\.GC(Finalize|Scavenger|Compactor|IncrementalMarking).*)$/;
 
-/** The `most` longest animation frames of at least `least` ms in a trace's events. */
-export function longFrames(events, least = 60, most = 8) {
+/** Who is who in a trace, and the animation frames of the page that had the most. */
+function pageFrames(events) {
   const names = new Map(),
     procs = new Map();
   for (const e of events)
@@ -21,10 +21,49 @@ export function longFrames(events, least = 60, most = 8) {
     count = new Map();
   for (const e of fires) count.set(e.pid, (count.get(e.pid) ?? 0) + 1);
   const page = [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return { thread, procs, page, frames: fires.filter((e) => e.pid === page).sort((a, b) => a.ts - b.ts) };
+}
+
+/** The `most` longest waits of at least `least` ms from the end of one animation frame to the next, and
+ * what every busy thread of Chrome did in them: no code of the game's own frame ran there. */
+export function longWaits(events, least = 60, most = 6) {
+  const { thread, procs, frames } = pageFrames(events),
+    waits = frames
+      .slice(1)
+      .map((next, i) => ({ from: frames[i].ts + frames[i].dur, to: next.ts }))
+      .filter(({ from, to }) => to - from >= least * 1000)
+      .sort((a, b) => b.to - b.from - (a.to - a.from))
+      .slice(0, most);
+  return waits.map(({ from, to }) => {
+    const threads = new Map();
+    for (const e of events) {
+      if (e.ph !== "X" || !e.dur || e.ts >= to || e.ts + e.dur <= from) continue;
+      const who = `${procs.get(e.pid) ?? e.pid} ${thread(e) ?? e.tid}`,
+        did = threads.get(who) ?? new Map();
+      threads.set(who, did);
+      did.set(e.name, Math.max(did.get(e.name) ?? 0, Math.min(to, e.ts + e.dur) - Math.max(from, e.ts)));
+    }
+    return {
+      atSecond: r1((from - frames[0].ts) / 1e6),
+      ms: r1((to - from) / 1000),
+      // Each with its longest single pieces of work, the busiest thread first.
+      threads: [...threads]
+        .map(([who, did]) => [who, [...did].sort((a, b) => b[1] - a[1]).slice(0, 6)])
+        .filter(([, did]) => did[0][1] >= (to - from) / 5)
+        .sort(([, a], [, b]) => b[0][1] - a[0][1])
+        .slice(0, 5)
+        .map(([who, did]) => `${who}: ${did.map(([name, us]) => `${name} ${r1(us / 1000)}`).join(", ")}`),
+    };
+  });
+}
+
+/** The `most` longest animation frames of at least `least` ms in a trace's events. */
+export function longFrames(events, least = 60, most = 8) {
+  const { thread, procs, page, frames } = pageFrames(events);
   if (page === undefined) return [];
-  const start = Math.min(...fires.filter((e) => e.pid === page).map((e) => e.ts)),
-    long = fires
-      .filter((e) => e.pid === page && e.dur >= least * 1000)
+  const start = frames[0].ts,
+    long = frames
+      .filter((e) => e.dur >= least * 1000)
       .sort((a, b) => b.dur - a.dur)
       .slice(0, most),
     samples = samplesOf(events, page, thread);
