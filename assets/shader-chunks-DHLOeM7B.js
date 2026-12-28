@@ -1,0 +1,1 @@
+import{M as e,st as t}from"./playcanvas-DbBZcf7C.js";function n(n){return e?.get(n,t)}function r(e,n,r){e.getShaderChunks(t).set(n,r)}export{r as n,n as t};
