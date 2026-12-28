@@ -15,7 +15,7 @@ import type { MusterView } from "../coop/muster";
 import type { CoopSetup, RoomMessage } from "../coop/protocol";
 import { el } from "./page-shell";
 import { autoJoin, coopEndpoint, coopRoom, netProfileAuto, params, party } from "./params";
-import { headquarters, coopMapFor, map, pageCoopMode } from "./page-map";
+import { headquarters, coopMapFor, map, pageCoopMode, trainingPack } from "./page-map";
 import {
   accumulator,
   setAccumulator,
@@ -97,6 +97,7 @@ const coopSessionHost: CoopSessionHost = {
   headquarters,
   leaveFor,
   party,
+  trainingPack,
   get accumulator() {
     return accumulator;
   },

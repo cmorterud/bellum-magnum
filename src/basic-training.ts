@@ -10,10 +10,15 @@
 // This is the director: it moves the sergeant, the section, the pop-up figures
 // and the live enemy, and judges the recruit by what the simulation reports.
 // The script it runs is src/basic-beats.ts. Nothing here touches the page.
+//
+// Up to four recruits train together online (src/coop/drill.ts runs this in
+// the room). Each has his own notes, coaching and report (src/basic-recruit.ts)
+// and does the step himself, and the course goes on when all of them have.
 import { idle, type Command } from "./command";
 import type { BasicBeat, BasicHudPart, BasicKey } from "./basic-beat";
+import { type BasicReport, newNotes, type Notes, Recruit } from "./basic-recruit";
 import { basicBeats } from "./basic-beats";
-import { basicRules, sergeantId } from "./basic-rules";
+import { basicRules, type BasicSound, sergeantId } from "./basic-rules";
 import { botCommand } from "./bot-brain";
 import { updateDash } from "./dash";
 import type { Vec } from "./engine/vec";
@@ -22,7 +27,7 @@ import { blocked, dist, groundHeight } from "./map";
 import type { Event, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { strawDummyHp } from "./straw-dummy";
-import { tankRules } from "./tanks";
+import { leave, tankRules } from "./tanks";
 import { basicMarks } from "./training-map";
 import { soldierHealth } from "./weapon-stats";
 
@@ -43,20 +48,6 @@ interface March {
   crouch?: boolean;
 }
 
-export interface BasicReport {
-  ticks: number;
-  shots: number;
-  hits: number;
-  madHits: number;
-  /** Bombs thrown until one landed among the figures, and how close it fell in metres. */
-  bombs: number;
-  bombMiss?: number;
-  chargeTicks?: number;
-  assaultTicks?: number;
-  deaths: number;
-  skipped: number;
-}
-export type BasicSound = "step" | "act" | "raise" | "fell" | "whistle" | "alarm" | "call" | "tock";
 export interface BasicView {
   act: number;
   step: number;
@@ -70,6 +61,8 @@ export interface BasicView {
   count?: string;
   skippable: boolean;
   passed: boolean;
+  /** This recruit is through; these others are still at it. */
+  waitingFor?: number[];
   /** Ticks since this act opened, for its title. */
   actAge: number;
 }
@@ -78,29 +71,73 @@ export class BasicTraining {
   readonly beats: readonly BasicBeat[] = basicBeats;
   index = 0;
   done = false;
-  report: BasicReport = { ticks: 0, shots: 0, hits: 0, madHits: 0, bombs: 0, deaths: 0, skipped: 0 };
+  recruits: Recruit[] = [new Recruit(0)];
+  /** The recruit now being taught or judged: count, flag, marked, report and coach() are his. */
+  who = this.recruits[0];
   /** Parts of the battle HUD the recruit has been shown so far. */
   readonly hud = new Set<BasicHudPart>();
   /** The sergeant's last beckon, for the renderer (src/coop/salute.ts). */
   beckonAt = -1000;
-  /** Noises for the page to make, drained each tick. */
-  sounds: BasicSound[] = [];
-  /** Set for the page to let go of a held stance after a step was skipped. */
-  released = false;
-  // A step's own notes, cleared as it opens.
-  count = 0;
-  flag = 0;
-  marked: number[] = [];
+  /** Noises for the pages to make, drained each tick; to: for that recruit's alone. */
+  sounds: { cue: BasicSound; to?: number }[] = [];
+  /** The step's notes on the field and on all of them together, cleared as it opens. */
+  field: Notes = newNotes();
   live = false;
   private queued: { at: number; run: () => void }[] = [];
   private since = 0;
   private actSince = 0;
   private passedAt?: number;
-  private said?: { text: string; good: boolean; until: number };
   private marches = new Map<number, March>();
   private standing = new Map<number, { at: Vec; yaw: number }>();
   private checkpoint: Vec & { yaw: number } = { ...basicMarks.start, yaw: 0 };
-  private wantSkip = false;
+
+  private get notes() {
+    return this.beat.together ? this.field : this.who.notes;
+  }
+  get count() {
+    return this.notes.count;
+  }
+  set count(v) {
+    this.notes.count = v;
+  }
+  get flag() {
+    return this.notes.flag;
+  }
+  set flag(v) {
+    this.notes.flag = v;
+  }
+  get marked() {
+    return this.notes.marked;
+  }
+  set marked(v) {
+    this.notes.marked = v;
+  }
+  get report(): BasicReport {
+    return this.who.report;
+  }
+  /** Set for the page to let go of a held stance and look where he now looks. */
+  get released() {
+    return this.who.released;
+  }
+  set released(v) {
+    this.who.released = v;
+  }
+  me(g: Game) {
+    return g.players[this.who.id];
+  }
+  /** Runs a part of the course as it concerns one recruit. */
+  private as<T>(r: Recruit, run: () => T): T {
+    const was = this.who;
+    this.who = r;
+    try {
+      return run();
+    } finally {
+      this.who = was;
+    }
+  }
+  private each(run: (r: Recruit) => void) {
+    for (const r of this.recruits) this.as(r, () => run(r));
+  }
 
   get beat() {
     return this.beats[this.index];
@@ -110,11 +147,10 @@ export class BasicTraining {
   }
 
   begin(g: Game) {
-    const p = g.players[0];
-    p.faction = "british";
-    equipLoadout(p, "rifleman", "service");
-    p.grenades = p.smokes = p.rifleGrenades = 0;
-    for (const q of g.players.slice(1)) {
+    this.recruits = [...g.humanPlayerIds].sort((a, b) => a - b).map((id) => new Recruit(id));
+    this.who = this.recruits[0] ?? new Recruit(0);
+    for (const q of g.players) {
+      if (g.humanPlayerIds.includes(q.id)) continue;
       q.hp = 0;
       q.respawnAt = Infinity;
       q.command = idle();
@@ -129,12 +165,48 @@ export class BasicTraining {
       kit.at = null;
       kit.readyAt = Infinity;
     }
-    this.put(g, p, basicMarks.start, 0.42);
+    this.checkpoint = { ...basicMarks.start, yaw: 0.42 };
+    this.each(() => this.issue(g));
     this.station(g, sergeantId, { x: basicMarks.muster.x + 0.4, z: basicMarks.muster.z });
     this.since = this.actSince = g.tick;
     g.tanks.fillAt.blue = Infinity;
     g.commandOverride = (game, soldier) => this.command(game, soldier);
-    this.beat.enter?.(this, g);
+    this.each(() => this.beat.enter?.(this, g));
+  }
+  /** Him with a rifle, no bombs, and at the last place the course has reached. */
+  private issue(g: Game) {
+    const p = this.me(g);
+    p.faction = "british";
+    equipLoadout(p, "rifleman", "service");
+    p.grenades = p.smokes = p.rifleGrenades = 0;
+    this.stand(g, this.checkpoint, this.checkpoint.yaw);
+  }
+  /** Online, players come and go: a newcomer joins the step the others are on, and nobody waits for one who has left. */
+  private muster(g: Game) {
+    const ids = g.humanPlayerIds;
+    if (ids.length === this.recruits.length && this.recruits.every((r) => ids.includes(r.id))) return;
+    for (const r of this.recruits)
+      if (!ids.includes(r.id)) {
+        const q = g.players[r.id];
+        leave(g, q);
+        this.dismiss(g, r.id);
+        // Off the field, not lying on it.
+        Object.assign(q, { away: true, y: -500, vx: 0, vz: 0 });
+      }
+    this.recruits = this.recruits.filter((r) => ids.includes(r.id));
+    for (const id of [...ids].sort((a, b) => a - b)) {
+      if (this.recruits.some((r) => r.id === id)) continue;
+      const r = new Recruit(id),
+        p = g.players[id];
+      this.recruits = [...this.recruits, r].sort((a, b) => a.id - b.id);
+      Object.assign(p, { away: undefined, hp: soldierHealth, downed: null, tending: null, protectedUntil: g.tick + 60 });
+      this.as(r, () => {
+        this.issue(g);
+        this.beat.enter?.(this, g);
+      });
+      r.released = true;
+    }
+    if (!this.recruits.includes(this.who)) this.who = this.recruits[0] ?? this.who;
   }
 
   lockGuns(g: Game) {
@@ -172,6 +244,19 @@ export class BasicTraining {
     });
     p.dash = undefined;
   }
+  /** The recruit's own place in a row of friends facing this way, the first of them on the spot itself. */
+  beside(at: Vec, yaw: number): Vec {
+    const aside = [0, 1.3, -1.3, 2.6][this.recruits.indexOf(this.who)] ?? 0;
+    return { x: at.x + Math.cos(yaw) * aside, z: at.z + Math.sin(yaw) * aside };
+  }
+  stand(g: Game, at: Vec, yaw: number) {
+    this.put(g, this.me(g), this.beside(at, yaw), yaw);
+  }
+  /** Whom the sergeant and his men look at: the recruit nearest to them. */
+  private nearest(g: Game, at: Vec) {
+    const all = this.recruits.map((r) => g.players[r.id]);
+    return all.reduce((a, b) => (b.hp > 0 && dist(b, at) < dist(a, at) ? b : a), all[0] ?? g.players[0]);
+  }
   /** Stands one of the recruit's own side somewhere, alive and out of harm's way. */
   station(g: Game, id: number, at: Vec, face?: number) {
     const q = g.players[id];
@@ -179,7 +264,8 @@ export class BasicTraining {
     q.faction = "british";
     q.downed = null;
     equipLoadout(q, "rifleman", "service");
-    this.put(g, q, at, face ?? Math.atan2(g.players[0].x - at.x, at.z - g.players[0].z));
+    const near = this.nearest(g, at);
+    this.put(g, q, at, face ?? Math.atan2(near.x - at.x, at.z - near.z));
     q.protectedUntil = Infinity;
     this.marches.set(id, { legs: [], since: g.tick, face });
   }
@@ -204,12 +290,12 @@ export class BasicTraining {
     delete q.strawDummy;
     q.hp = strawDummyHp;
     q.protectedUntil = 0;
-    const p = g.players[0],
+    const p = this.nearest(g, at),
       yaw = Math.atan2(p.x - at.x, at.z - p.z);
     this.put(g, q, at, yaw);
     q.figureTarget = { up: true, at: g.tick };
     this.standing.set(q.id, { at: { x: q.x, z: q.z }, yaw });
-    this.sounds.push("raise");
+    this.sound("raise");
   }
   drop(g: Game, n: number, hit = true) {
     const q = this.red(g, n);
@@ -218,7 +304,7 @@ export class BasicTraining {
     q.respawnAt = Infinity;
     q.figureTarget = { up: false, at: g.tick };
     this.standing.delete(q.id);
-    if (hit) this.sounds.push("fell");
+    if (hit) this.sound("fell");
   }
   figureUp(g: Game, n: number) {
     return !!this.red(g, n).figureTarget?.up;
@@ -260,13 +346,18 @@ export class BasicTraining {
   }
 
   // --- Talking ---------------------------------------------------------------
+  /** A word to the recruit, or to all of them about a step they do between them. */
   coach(g: Game, text: string, good = false) {
-    this.said = { text, good, until: g.tick + basicRules.coachTicks };
+    for (const r of this.beat.together ? this.recruits : [this.who]) r.said = { text, good, until: g.tick + basicRules.coachTicks };
+  }
+  /** own: only this recruit hears it. */
+  sound(cue: BasicSound, own = false) {
+    this.sounds.push(own ? { cue, to: this.who.id } : { cue });
   }
   beckon(g: Game) {
     if (g.tick - this.beckonAt < basicRules.beckonEvery) return;
     this.beckonAt = g.tick;
-    if (this.age(g) < basicRules.beckonEvery * 2 || this.age(g) > basicRules.hintAfter) this.sounds.push("call");
+    if (this.age(g) < basicRules.beckonEvery * 2 || this.age(g) > basicRules.hintAfter) this.sound("call");
   }
   /** Something the script has coming, this many ticks from now, whatever step it is by then. */
   later(g: Game, ticks: number, run: () => void) {
@@ -300,7 +391,7 @@ export class BasicTraining {
       return this.marching(g, q, march);
     }
     if (!leg) {
-      const p = g.players[0];
+      const p = this.nearest(g, q);
       const c = { ...idle(), yaw: turn(march.face ?? Math.atan2(p.x - q.x, q.z - p.z)), crouch: march.crouch };
       if (march.thrust && !q.melee && g.tick % 40 === q.id * 3) c.melee = true;
       return c;
@@ -328,58 +419,79 @@ export class BasicTraining {
 
   // --- The run ---------------------------------------------------------------
   /** Enter: past a step the recruit has been stuck on. */
-  skip(g: Game) {
-    if (this.skippable(g)) this.wantSkip = true;
+  skip(g: Game, id = this.who.id) {
+    const r = this.recruits.find((q) => q.id === id);
+    if (r && this.skippable(g, r)) r.wantSkip = true;
   }
-  skippable(g: Game) {
-    return !this.done && !!this.beat.skip && this.passedAt === undefined && this.age(g) > basicRules.skipAfter;
+  skippable(g: Game, r = this.who) {
+    return !this.done && !!this.beat.skip && r.passedAt === undefined && this.age(g) > basicRules.skipAfter;
+  }
+  /** Through with this step while a friend is still at it. */
+  waits(id: number) {
+    return this.passedAt === undefined && this.recruits.some((r) => r.id === id && r.passedAt !== undefined);
   }
 
   /** Straight to a step, everything before it as good as done: reviews and tests. */
   jump(g: Game, id: string) {
     if (!this.beats.some((b) => b.id === id)) throw Error("Unknown step");
     while (this.beat.id !== id && !this.done) {
-      this.beat.skip?.(this, g);
+      if (this.beat.together) this.beat.skip?.(this, g);
+      else this.each(() => this.beat.skip?.(this, g));
       this.next(g);
     }
   }
 
-  observe(g: Game, input: Command, events: readonly Event[] = g.events) {
+  /** After each whole tick. input: the recruit's own command, or each one's by his id. */
+  observe(g: Game, input: Command | ((id: number) => Command), events: readonly Event[] = g.events) {
     if (this.done) return;
-    const p = g.players[0],
-      beat = this.beat;
-    this.report.ticks++;
+    this.muster(g);
     const due = this.queued.filter((q) => q.at <= g.tick);
     if (due.length) {
       this.queued = this.queued.filter((q) => q.at > g.tick);
       for (const q of due) q.run();
     }
-    for (const e of events) {
-      if (e.type === "respawn" && e.actor === 0) {
-        this.report.deaths++;
-        equipLoadout(p, "rifleman", "service");
-        p.grenades = p.smokes = p.rifleGrenades = 0;
-        this.put(g, p, this.checkpoint, this.checkpoint.yaw);
-        p.protectedUntil = g.tick + 60;
-        this.beat.enter?.(this, g);
+    this.each((r) => {
+      r.report.ticks++;
+      for (const e of events) {
+        if (e.type === "respawn" && e.actor === r.id) {
+          r.report.deaths++;
+          this.issue(g);
+          this.me(g).protectedUntil = g.tick + 60;
+          this.beat.enter?.(this, g);
+        }
+        if (e.type === "fire" && e.actor === r.id && !this.beat.unscored) r.report.shots++;
       }
-      if (e.type === "fire" && e.actor === 0 && !this.beat.unscored) this.report.shots++;
-    }
+    });
     if (this.passedAt === undefined) {
-      let passed = p.hp > 0 && beat.tick(this, g, input, events);
-      if (!passed && this.wantSkip && p.hp > 0) {
-        beat.skip!(this, g);
-        this.report.skipped++;
-        this.released = passed = true;
-      }
-      this.wantSkip = false;
-      if (passed) {
-        this.passedAt = g.tick;
-        this.sounds.push("step");
-      }
-    } else if (g.tick - this.passedAt >= (beat.rest ?? basicRules.passTicks) && p.hp > 0) this.next(g);
+      this.beat.stage?.(this, g, events);
+      this.each((r) => this.judge(g, r, typeof input === "function" ? input(r.id) : input, events));
+      if (this.recruits.length && this.recruits.every((r) => r.passedAt !== undefined)) this.passedAt = g.tick;
+    } else if (
+      g.tick - this.passedAt >= (this.beat.rest ?? basicRules.passTicks) &&
+      this.recruits.length &&
+      this.recruits.every((r) => g.players[r.id].hp > 0)
+    )
+      this.next(g);
     this.keep(g);
-    if (p.hp <= 0) p.respawnAt = Math.min(p.respawnAt, g.tick + 45);
+  }
+  /** Whether this recruit has now done the step, or asked to be let past it. */
+  private judge(g: Game, r: Recruit, input: Command, events: readonly Event[]) {
+    const { beat } = this,
+      alive = this.me(g).hp > 0;
+    if (r.passedAt !== undefined) return;
+    let passed = alive && beat.tick(this, g, input, events);
+    if (!passed && r.wantSkip && alive) {
+      beat.skip!(this, g);
+      r.report.skipped++;
+      r.released = passed = true;
+    }
+    r.wantSkip = false;
+    if (!passed) return;
+    for (const q of beat.together ? this.recruits : [r]) {
+      if (q.passedAt !== undefined) continue;
+      q.passedAt = g.tick;
+      this.sounds.push({ cue: "step", to: q.id });
+    }
   }
   private next(g: Game) {
     const act = this.beat.act;
@@ -390,19 +502,21 @@ export class BasicTraining {
     }
     this.index++;
     this.since = g.tick;
-    this.count = this.flag = 0;
-    this.marked = [];
+    this.field = newNotes();
+    for (const r of this.recruits) {
+      r.notes = newNotes();
+      r.passedAt = undefined;
+    }
     if (this.beat.act !== act) {
       this.actSince = g.tick;
-      this.said = undefined;
-      this.sounds.push("act");
+      for (const r of this.recruits) r.said = undefined;
+      this.sound("act");
     }
     for (const part of this.beat.hud ?? []) this.hud.add(part);
-    this.beat.enter?.(this, g);
+    this.each(() => this.beat.enter?.(this, g));
   }
   // Figures and sacks stay where they stand, and the recruit's own side comes to no harm.
   private keep(g: Game) {
-    const p = g.players[0];
     for (const [id, { at }] of this.standing) {
       const q = g.players[id];
       Object.assign(q, { x: at.x, z: at.z, vx: 0, vz: 0, hp: strawDummyHp, staggerUntil: 0, lastHit: null });
@@ -412,19 +526,27 @@ export class BasicTraining {
       const q = g.players[id];
       if (id === sergeantId || !this.live) if (q.hp > 0 && !q.downed) q.hp = soldierHealth;
     }
-    if (!this.live && p.hp > 0) p.hp = Math.max(p.hp, 35);
+    for (const { id } of this.recruits) {
+      const p = g.players[id];
+      if (!this.live && p.hp > 0) p.hp = Math.max(p.hp, 35);
+      if (p.hp <= 0) p.respawnAt = Math.min(p.respawnAt, g.tick + 45);
+      // The rifle never runs dry on the ranges.
+      if (p.reserve < 20) p.reserve = 60;
+    }
     // The tank is his alone: no bot takes the empty seat, and nothing wrecks it.
     g.tanks.fillAt.blue = Infinity;
     for (const t of g.tanks.list) Object.assign(t, { hp: tankRules.hp }).cannon.ammo = tankRules.cannonAmmo;
-    // The rifle never runs dry on the ranges.
-    if (p.reserve < 20) p.reserve = 60;
   }
 
-  view(g: Game): BasicView {
+  /** The step as one recruit's page shows it. */
+  view(g: Game, r = this.who): BasicView {
+    return this.as(r, () => this.viewed(g, r));
+  }
+  private viewed(g: Game, r: Recruit): BasicView {
     const beat = this.beat,
       mates = this.beats.filter((b) => b.act === beat.act),
       age = this.age(g),
-      passed = this.passedAt !== undefined;
+      passed = r.passedAt !== undefined;
     const keys = typeof beat.keys === "function" ? beat.keys(this, g) : beat.keys;
     return {
       act: beat.act,
@@ -434,16 +556,17 @@ export class BasicTraining {
       label: typeof beat.label === "function" ? beat.label(this, g) : beat.label,
       keys,
       hint: !passed && age > basicRules.hintAfter ? beat.hint : undefined,
-      coach: this.said && g.tick < this.said.until ? { text: this.said.text, good: this.said.good } : undefined,
+      coach: r.said && g.tick < r.said.until ? { text: r.said.text, good: r.said.good } : undefined,
       progress: passed ? 1 : beat.progress?.(this, g),
       count: beat.count?.(this, g),
-      skippable: this.skippable(g),
+      skippable: this.skippable(g, r),
       passed,
+      waitingFor: this.waits(r.id) ? this.recruits.filter((q) => q.passedAt === undefined).map((q) => q.id) : undefined,
       actAge: g.tick - this.actSince,
     };
   }
-  marker(g: Game) {
-    return this.passedAt === undefined ? this.beat.marker?.(this, g) : undefined;
+  marker(g: Game, r = this.who) {
+    return r.passedAt === undefined ? this.as(r, () => this.beat.marker?.(this, g)) : undefined;
   }
   /** The recruit may raise his field glasses only once the course hands them to him. */
   get glasses() {

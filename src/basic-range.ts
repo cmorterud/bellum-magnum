@@ -1,6 +1,6 @@
 // The rifle range of Basic training: three figures, a reload, the mad minute,
 // and the Lewis gun off the bench.
-import { type BasicBeat, clamp01, jog, key, me, turnTo, walkKeys } from "./basic-beat";
+import { type BasicBeat, clamp01, jog, key, turnTo, walkKeys } from "./basic-beat";
 import { basicRules, sergeantId, shootingGrade } from "./basic-rules";
 import type { BasicTraining } from "./basic-training";
 import type { Command } from "./command";
@@ -32,18 +32,38 @@ const madFigures: Vec[] = [
 const madLeadIn = 3 * 30;
 // The machine gun lies on the bench behind the firing line, as on the timed course.
 const lewisBench = { x: 9, y: 0.55, z: 76 };
+/** Where each recruit's own Lewis lies: end to end along the bench, or in the middle for one alone. */
+const lewisAt = (b: BasicTraining) => {
+  const n = Math.max(0, b.recruits.indexOf(b.who));
+  if (b.recruits.length === 1) return lewisBench;
+  return { ...lewisBench, x: lewisBench.x + (n % 2 ? 0.7 : -0.7), z: lewisBench.z + (n > 1 ? 0.2 : 0) };
+};
+const middle = (points: readonly Vec[]) => ({
+  x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
+  z: points.reduce((sum, p) => sum + p.z, 0) / points.length,
+});
 const lewisFigures = [0, 3, 5];
-const holdsLewis = (g: Game) => me(g).loadout === "support";
-const issue = (g: Game, kit: "rifleman" | "support") => {
-  const p = me(g);
+const holdsLewis = (b: BasicTraining, g: Game) => b.me(g).loadout === "support";
+const issue = (b: BasicTraining, g: Game, kit: "rifleman" | "support") => {
+  const p = b.me(g);
   equipLoadout(p, kit, "service");
   p.grenades = p.smokes = p.rifleGrenades = 0;
 };
+/** Counts a figure for the recruit who dropped it, and for them all. */
+const score = (b: BasicTraining) => {
+  b.count++;
+  b.field.count++;
+};
 /** The Lewis gun goes back on the bench's books and the rifle back in his hands. */
-export function returnLewis(g: Game) {
+export function returnLewis(b: BasicTraining, g: Game) {
   g.weaponDrops.list = [];
-  if (holdsLewis(g)) issue(g, "rifleman");
+  if (holdsLewis(b, g)) issue(b, g, "rifleman");
 }
+
+const raiseNext = (b: BasicTraining, g: Game) => {
+  const n = Math.min(b.field.count, figures.length - 1);
+  if (!b.figuresUp(g)) b.raise(g, n, figures[n]);
+};
 
 // What a miss looked like from behind the shooter: judged as the round leaves,
 // against the figure nearest the line of the barrel.
@@ -51,10 +71,10 @@ const verdicts = new WeakMap<BasicTraining, Map<number, string>>();
 function judgeShots(b: BasicTraining, g: Game, input: Command, events: readonly Event[], hit: (figure: number) => void) {
   const shots = verdicts.get(b) ?? new Map<number, string>();
   verdicts.set(b, shots);
-  const p = me(g);
+  const p = b.me(g);
   for (const e of events) {
-    if (e.type === "fire" && e.actor === 0) shots.set(e.projectile, shotVerdict(g, e, !!input.aim, Math.hypot(p.vx, p.vz)));
-    if (e.type !== "impact" || e.actor !== 0) continue;
+    if (e.type === "fire" && e.actor === b.who.id) shots.set(e.projectile, shotVerdict(g, e, !!input.aim, Math.hypot(p.vx, p.vz)));
+    if (e.type !== "impact" || e.actor !== b.who.id) continue;
     const said = shots.get(e.projectile);
     shots.delete(e.projectile);
     const target = e.hit && e.target !== null ? g.players[e.target] : undefined;
@@ -122,7 +142,7 @@ export const rangeBeats: readonly BasicBeat[] = [
       if (!b.figureUp(g, 0)) b.raise(g, 0, figures[0]);
     },
     tick(b, g, input) {
-      const p = me(g);
+      const p = b.me(g);
       const steady = !!input.aim && turnTo(p, figures[0]) < 0.045;
       b.count = steady ? b.count + 1 : 0;
       return b.count > 10;
@@ -134,8 +154,9 @@ export const rangeBeats: readonly BasicBeat[] = [
     act: 1,
     line: (b) =>
       ["Breathe out. Squeeze, don't snatch.", "Next one's further. Same again.", "Thirty-five yards. Take your time."][
-        Math.min(2, b.count)
+        Math.min(2, b.field.count)
       ],
+    // Between friends each must have dropped one himself.
     label: "Drop three figures",
     keys: [key("aim", true), key("fire")],
     hint: "Hold {aim} until the sights settle, then click. Work the bolt between shots; he does it for you.",
@@ -144,19 +165,20 @@ export const rangeBeats: readonly BasicBeat[] = [
       return n < 0 ? undefined : { at: { ...figures[n], y: g.players[g.teamSize + n].y }, label: `${[15, 25, 35][n]} m`, height: 2.2 };
     },
     enter(b, g) {
-      if (!b.figuresUp(g)) b.raise(g, b.count, figures[b.count]);
+      raiseNext(b, g);
+    },
+    stage(b, g) {
+      if (g.tick >= b.field.flag) raiseNext(b, g);
     },
     tick(b, g, input, events) {
       judgeShots(b, g, input, events, () => {
-        b.count++;
-        b.flag = g.tick + 24;
-        b.coach(g, ["Hit!", "Down he goes.", "That's shooting."][b.count - 1] ?? "Hit!", true);
+        score(b);
+        b.field.flag = g.tick + 24;
+        b.coach(g, ["Hit!", "Down he goes.", "That's shooting."][b.field.count - 1] ?? "Hit!", true);
       });
-      if (b.count >= 3) return true;
-      if (b.flag && g.tick >= b.flag && !b.figuresUp(g)) b.raise(g, b.count, figures[b.count]);
-      return false;
+      return b.field.count >= 3 && b.count > 0;
     },
-    progress: (b) => b.count / 3,
+    progress: (b) => clamp01(b.field.count / 3),
     skip: (b, g) => figures.forEach((_, i) => b.drop(g, i)),
   },
   {
@@ -166,21 +188,21 @@ export const rangeBeats: readonly BasicBeat[] = [
     label: "Reload",
     keys: [key("reload")],
     hint: "Press {reload}. Two five-round clips go in; you can't fire until they have.",
-    enter: (_, g) => {
-      const p = me(g);
+    enter: (b, g) => {
+      const p = b.me(g);
       p.ammo = Math.min(p.ammo, 3);
       if (p.inventory) p.inventory.primary.ammo = p.ammo;
     },
-    tick(_, g) {
-      const p = me(g);
+    tick(b, g) {
+      const p = b.me(g);
       return !p.reloadAt && p.ammo >= weaponProfile(p).magazine;
     },
-    progress(_, g) {
-      const p = me(g);
+    progress(b, g) {
+      const p = b.me(g);
       return p.reloadAt ? clamp01(1 - (p.reloadAt - g.tick) / weaponProfile(p).reloadTicks) : 0;
     },
-    skip(_, g) {
-      me(g).ammo = weaponProfile(me(g)).magazine;
+    skip(b, g) {
+      b.me(g).ammo = weaponProfile(b.me(g)).magazine;
     },
   },
   {
@@ -197,25 +219,36 @@ export const rangeBeats: readonly BasicBeat[] = [
     keys: [key("aim", true), key("fire"), key("reload")],
     hint: "Keep the sights up between shots and swing to the next figure.",
     enter(b, g) {
-      const p = me(g);
+      const p = b.me(g);
       p.ammo = weaponProfile(p).magazine;
       b.count = b.flag = 0;
       madFigures.forEach((_, i) => b.drop(g, i, false));
     },
+    stage(b, g) {
+      const t = b.age(g) - madLeadIn;
+      if (t < 0) {
+        if (t % 30 === 0) b.sound("tock");
+        return;
+      }
+      if (t === 0 || t === basicRules.madMinuteTicks) b.sound("whistle");
+      if (t >= basicRules.madMinuteTicks) return madFigures.forEach((_, i) => b.drop(g, i, false));
+      // Two figures stand at a time for each recruit, never the same place twice running.
+      if (b.figuresUp(g) < Math.min(2 * b.recruits.length, 5) && t % 9 === 0) {
+        const n = (b.field.marked.length * 3) % madFigures.length;
+        b.field.marked.push(n);
+        if (!b.figureUp(g, n)) b.raise(g, n, madFigures[n]);
+      }
+    },
     tick(b, g, input, events) {
       const t = b.age(g) - madLeadIn;
       if (t < 0) {
-        if (t % 30 === 0) b.sounds.push("tock");
         judgeShots(b, g, input, events, () => {});
         return false;
       }
-      if (t === 0) b.sounds.push("whistle");
       if (t >= basicRules.madMinuteTicks) {
         if (b.flag !== 2) {
           b.flag = 2;
-          b.sounds.push("whistle");
           b.report.madHits = b.count;
-          madFigures.forEach((_, i) => b.drop(g, i, false));
           const grade = shootingGrade(b.count);
           b.coach(
             g,
@@ -230,15 +263,7 @@ export const rangeBeats: readonly BasicBeat[] = [
         return true;
       }
       b.flag = 1;
-      judgeShots(b, g, input, events, () => {
-        b.count++;
-      });
-      // Two figures stand at a time, never the same place twice running.
-      if (b.figuresUp(g) < 2 && t % 9 === 0) {
-        const n = (b.marked.length * 3) % madFigures.length;
-        b.marked.push(n);
-        if (!b.figureUp(g, n)) b.raise(g, n, madFigures[n]);
-      }
+      judgeShots(b, g, input, events, () => score(b));
       return false;
     },
     progress: (b, g) => clamp01((b.age(g) - madLeadIn) / basicRules.madMinuteTicks),
@@ -255,21 +280,28 @@ export const rangeBeats: readonly BasicBeat[] = [
     id: "lewis",
     act: 1,
     line: "Now the Lewis gun. It's on the bench behind you.",
-    label: (_, g) => (dist(me(g), lewisBench) < 2 ? "Pick it up" : "Go to the bench"),
-    keys: (_, g) => (dist(me(g), lewisBench) < 2 ? [key("interact")] : walkKeys),
+    label: (b, g) => (dist(b.me(g), lewisAt(b)) < 2 ? "Pick it up" : "Go to the bench"),
+    keys: (b, g) => (dist(b.me(g), lewisAt(b)) < 2 ? [key("interact")] : walkKeys),
     hint: "Walk up to the marked bench and press {interact}. Any weapon on the ground is taken the same way.",
-    marker: () => ({ at: lewisBench, label: "Lewis gun", height: 1.5 }),
+    marker: (b) => ({ at: lewisAt(b), label: "Lewis gun", height: 1.5 }),
     enter(b, g) {
-      const p = me(g);
+      const p = b.me(g);
       b.march(g, sergeantId, [{ x: 5.6, z: 73.6 }]);
-      if (holdsLewis(g) || g.weaponDrops.list.length) return;
+      // One for each of them.
+      const at = lewisAt(b);
+      if (holdsLewis(b, g) || g.weaponDrops.list.some((d) => dist(middle(d.points), at) < 0.5)) return;
       // Built as a gunner's own kit would carry it.
       const gunner = { faction: p.faction } as typeof p;
       equipLoadout(gunner, "support", "service");
-      layWeapon(g, { ...gunner.inventory!.primary }, lewisBench, Math.PI / 2, { team: p.team, faction: p.faction });
+      layWeapon(g, { ...gunner.inventory!.primary }, at, Math.PI / 2, { team: p.team, faction: p.faction });
     },
-    tick: (_, g) => holdsLewis(g),
-    skip: (_, g) => issue(g, "support"),
+    tick(b, g) {
+      if (!holdsLewis(b, g)) return false;
+      // His rifle is cleared away, or a friend would pick that up instead.
+      g.weaponDrops.list = g.weaponDrops.list.filter((d) => d.weapon.kind === "machineGun");
+      return true;
+    },
+    skip: (b, g) => issue(b, g, "support"),
   },
   {
     id: "burst",
@@ -285,22 +317,22 @@ export const rangeBeats: readonly BasicBeat[] = [
       return i < 0 ? undefined : { at: { ...madFigures[n!], y: g.players[g.teamSize + i].y }, label: "Next one", height: 2.2 };
     },
     enter(b, g) {
-      if (!holdsLewis(g)) issue(g, "support");
-      b.count = 0;
-      lewisFigures.forEach((n, i) => {
-        b.drop(g, i, false);
-        b.raise(g, i, madFigures[n]);
-      });
+      if (!holdsLewis(b, g)) issue(b, g, "support");
+    },
+    // Up again while a recruit has yet to drop one himself.
+    stage(b, g) {
+      if (!b.figuresUp(g) && g.tick >= b.field.flag) lewisFigures.forEach((n, i) => b.raise(g, i, madFigures[n]));
     },
     tick(b, g, input, events) {
       judgeShots(b, g, input, events, () => {
-        b.count++;
+        score(b);
+        b.field.flag = g.tick + 24;
       });
-      if (b.count < lewisFigures.length) return false;
+      if (b.field.count < lewisFigures.length || !b.count) return false;
       b.coach(g, "One gun, and nobody crosses that field.", true);
       return true;
     },
-    progress: (b) => b.count / lewisFigures.length,
+    progress: (b) => clamp01(b.field.count / lewisFigures.length),
     skip: (b, g) => lewisFigures.forEach((_, i) => b.drop(g, i)),
   },
 ];

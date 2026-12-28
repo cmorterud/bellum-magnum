@@ -1,6 +1,8 @@
+import { basicTeamSize } from "../basic-rules";
+import type { DrillState } from "./drill-view";
 import { holdOffered } from "../hold-offered";
 import { holdSides } from "../hold-sides";
-import { mapCards, type OfferedCard, type OfferedMapId } from "../maps/cards";
+import { mapCards, type OfferedMapId } from "../maps/cards";
 import { workKinds, type WorkKind } from "../hold-works";
 import { isNameSeed } from "../name-seed";
 import { readVeterans } from "../section-veterans";
@@ -88,7 +90,8 @@ import { readParty, type Party } from "./party-id";
 // 123: a decided battle plays out on the field before it is over (src/battle-close.ts): phase "ending" and
 // Snapshot.close, with players still walking until "ended".
 // 124: the church tower's belfry and what it leaves (src/spring-offensive-map.ts): boxes both ends walk on.
-export const coopProtocol = 124;
+// 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
+export const coopProtocol = 126;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -120,15 +123,18 @@ export const isSeat = (value: unknown): value is Seat =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) < coopBattleSeats;
 export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 
-// Every battlefield but the Training Grounds can be fought in co-op, in the
-// map's own mode (attack and defend where it plans one, else domination).
-// Names only: src/coop/maps.ts loads the maps themselves.
-export type CoopMapId = Exclude<OfferedMapId, "training">;
-const coopCards = mapCards.filter((card): card is OfferedCard & { id: CoopMapId } => !card.traits.practice);
-export const coopMapNames = Object.fromEntries(coopCards.map((card) => [card.id, card.name])) as Record<CoopMapId, string>;
+// Every battlefield can be fought in co-op, in the map's own mode (attack and
+// defend where it plans one, else domination; Basic training on the Training
+// Grounds). Names only: src/coop/maps.ts loads the maps themselves.
+export type CoopMapId = OfferedMapId;
+const coopCards = mapCards.filter((card) => !card.traits.practice);
+export const coopMapNames = Object.fromEntries(mapCards.map((card) => [card.id, card.name])) as Record<CoopMapId, string>;
+/** The battlefields: where a battle, a vote or a tour of the maps can go. */
 export const coopMapIds: readonly CoopMapId[] = coopCards.map((card) => card.id);
+/** The camp, where a squad trains together. */
+export const coopCampIds: readonly CoopMapId[] = mapCards.filter((card) => card.traits.practice).map((card) => card.id);
 export const defaultCoopMapId: CoopMapId = "fort-vaux";
-export const isCoopMap = (id: unknown): id is CoopMapId => coopMapIds.includes(id as CoopMapId);
+export const isCoopMap = (id: unknown): id is CoopMapId => mapCards.some((card) => card.id === id);
 // The Worker runs the whole battle for every player, and every soldier goes
 // to every screen. Full snapshots 30 times a second at 32 a side sent ~550
 // KB/s to each player and one link backed up to 500 KB (2026-12-13); with
@@ -137,7 +143,8 @@ export const isCoopMap = (id: unknown): id is CoopMapId => coopMapIds.includes(i
 // snapshots, so co-op fronts fight 32 a side again.
 export const coopMaxTeamSize = 32;
 /** A mission sets its own two sides, which come to no more men in all than two full teams. */
-export const coopTeamSize = (map: MapDefinition) => (map.mission ? map.mission.crew : Math.min(coopMaxTeamSize, resolveTeamSize(map)));
+export const coopTeamSize = (map: MapDefinition) =>
+  map.mission ? map.mission.crew : mapTraits(map).practice ? basicTeamSize : Math.min(coopMaxTeamSize, resolveTeamSize(map));
 // What the first player in a room chose on the briefing; the room plays it.
 // side: the army both players fight for (the map's first army is blue).
 // difficulty: how well every bot in the room fights, both armies alike. A
@@ -180,7 +187,9 @@ export function coopSetup(
   // A battlefield that plays only one mode says so itself, as its page does
   // (src/app/page-map.ts): asked for its own mode at Sawmill Valley, the room
   // said "map" and the page "ctf", and the page reloaded to follow it for ever.
-  const { missionOnly, ctfOnly } = mapTraits({ id: map });
+  const { missionOnly, ctfOnly, practice } = mapTraits({ id: map });
+  // One course for every squad: together, against recruits, with the tank they learn to drive.
+  if (practice) return { map, tanks: true, rain: false, side: "blue", difficulty: "recruit", mode: "map" };
   mode = missionOnly ? "mission" : ctfOnly ? "ctf" : readCoopMode(mode);
   const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : undefined;
   return {
@@ -383,6 +392,8 @@ export type Snapshot = Pick<
   spots?: readonly (SpotMark | null)[];
   // How each seat's player looks to the others (src/player-look.ts).
   looks?: Looks;
+  // Basic training, on the Training Grounds.
+  drill?: DrillState;
 };
 export type WireDrop = Omit<DroppedWeapon, "previous" | "velocity" | "quiet" | "local"> & { previous?: DroppedWeapon["previous"] };
 export function wireDrop({ previous, velocity: _velocity, quiet: _quiet, local: _local, ...drop }: DroppedWeapon): WireDrop {

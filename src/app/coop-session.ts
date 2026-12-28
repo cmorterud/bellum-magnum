@@ -22,6 +22,7 @@ import {
 } from "../coop/protocol";
 import { showBallot, showBallotResult } from "../coop/ballot-view";
 import {
+  atCamp,
   musterCodeHTML,
   musterHTML,
   musterLeader,
@@ -53,6 +54,7 @@ import type { Event, Difficulty } from "../sim-types";
 import { BattleAudio } from "../battle-audio";
 import type { BattlefieldFeedback } from "../battlefield";
 import type { HitFeel } from "./hit-feel";
+import type { TrainingPack } from "../training-pack";
 import type { RoundHonours } from "../round-honours";
 
 // What these read and write of the page's state (src/main.ts).
@@ -114,6 +116,7 @@ export interface CoopSessionHost {
   readonly startNetProfile: () => void;
   started: boolean;
   readonly tanksOn: boolean;
+  readonly trainingPack: TrainingPack | undefined;
   yaw: number;
 }
 
@@ -158,6 +161,7 @@ export function joinCoop(host: CoopSessionHost) {
         showBriefingMuster(host, "muster");
       },
       state: ({ state: snapshot, local, events, connected, pings, history, idle, vote, honours }, newRound) => {
+        coopState.drill = snapshot.drill && new host.trainingPack!.SquadCourse(snapshot.drill, client.seat!);
         coopState.vote = snapshot.phase === "playing" ? vote : undefined;
         // From the snapshot: the first one comes before this page has a game.
         dressPlayers(snapshot.looks);
@@ -641,6 +645,8 @@ export function bindMatch(host: CoopSessionHost) {
       splitPick.value = "together";
     }
     sidePick.disabled = splitPick.disabled = only;
+    // The camp has no sides, levels or sizes to choose.
+    host.el("coop-next-fields").classList.toggle("camp", !!next && atCamp(next));
     host.el("coop-next-size").textContent = musterSize(modePick.value, host.musterMaps().find((m) => m.id === mapPick.value)!.size);
     go.hidden = !next || JSON.stringify(next) === JSON.stringify(host.musterLast!.setup);
     go.disabled = false;

@@ -86,6 +86,8 @@ export interface BriefingHost {
   readonly training: TrainingSession | undefined;
   readonly trainingPack: TrainingPack | undefined;
   trainingReset: boolean;
+  /** Basic training for two or more; nothing where there is no co-op server. */
+  readonly trainWithFriend: (() => void) | undefined;
   readonly updateBriefControls: () => void;
   readonly updateDeploySummary: () => void;
   readonly warOffice: TallyClient;
@@ -156,6 +158,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
         }
       },
       restart: () => host.start(),
+      friend: host.trainWithFriend,
     });
   } else if (!host.coopMode || !host.started) {
     const select = host.addLoadoutChoice(host.chosenLoadout, host.started ? "You change class when you next come back" : "Pick your class");

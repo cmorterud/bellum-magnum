@@ -1,6 +1,6 @@
 # Training grounds
 
-Open `?map=training` from the map selector or the published game URL. This is a separate field-training camp with no match time limit and no random artillery. It uses the real weapons, projectiles, AI, collision, damage, terrain deformation and building-collapse systems. The briefing offers three ways to use it: **Basic training** (picked for you), the **timed course** of ten stations, and **free practice**.
+Open `?map=training` from the map selector or the published game URL. This is a separate field-training camp with no match time limit and no random artillery. It uses the real weapons, projectiles, AI, collision, damage, terrain deformation and building-collapse systems. The briefing offers three ways to use it: **Basic training** (picked for you, alone or with a friend), the **timed course** of ten stations, and **free practice**.
 
 ## Basic training
 
@@ -26,6 +26,17 @@ One unbroken run of about eight minutes, led by Sergeant Hobbs. He walks the cam
 - **The report card** gives the mad-minute grade, accuracy, grenades used, assault time and falls, picks a kit, and opens a first battle at Railhead against Recruit bots. Finishing marks this browser as trained.
 
 `src/basic-beats.ts` is the script (each step's line, keys, demonstration and test for done), with the range in `src/basic-range.ts` and the tank in `src/basic-tank.ts`, `src/basic-training.ts` runs it, moves the sergeant, the section and the figures, and never touches the page, `src/basic-training-view.ts` draws the prompt and hands over the HUD, and `src/basic-report.ts` writes the report card. To add a step, add a beat. `sectorRenderReview.basicTraining("charge", 120)` opens any step in a render review, that many ticks in; `"report"` opens the report card. `src/basic-training.test.ts` plays the whole course with real commands and skips through it end to end.
+
+### With a friend
+
+**Train with a friend** on the Training Grounds' menu opens a squad's lobby at the camp, with a link to send. Two to four recruits then go through the same course together. The squad stays off the public list.
+
+- **Everybody does every step.** Each has his own keys, hints, figures and marks; whoever is through first reads "Wait for" and his friend's name. The next step opens when all are through. Enter moves on only the one who pressed it.
+- **Some jobs are shared**: calling the guns, bandaging the wounded man, the tank (one drives, the others go along on foot) and the last assault.
+- **Friends come and go.** One who joins late is stood beside the others at the step they are on; the course goes on without one who leaves.
+- **At the end** both see how each recruit did, and the leader takes the squad to any battle from the lobby.
+
+The room runs the course (`RoomDrill`, `src/coop/drill.ts`), with the same `BasicTraining` and its `Recruit`s (`src/basic-recruit.ts`). Each page gets its part in `Snapshot.drill` and reads it through `SquadCourse` (`src/coop/drill-view.ts`). `src/coop/drill.test.ts` takes two scripted recruits (`src/coop/drill-pilot.ts`) through all of it in a room, on a quick and a slow connection.
 
 ## The ten stations
 

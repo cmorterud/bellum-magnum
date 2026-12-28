@@ -14,6 +14,7 @@ import type { ValourEvent } from "./valour";
 import type { IronEvent } from "./iron-trooper";
 import type { MineEvent } from "./mine";
 import type { MomentEvent } from "./moment-plan";
+import type { DrillEvent } from "./basic-rules";
 import type { StrafeEvent } from "./strafing-run";
 import type { SectionEvent } from "./section-roster";
 import type { DestructionChange } from "./destruction";
@@ -680,6 +681,7 @@ export type Event = { id: number; tick: number } & (
   | StrafeEvent
   | MineEvent
   | MomentEvent
+  | DrillEvent
   | SectionEvent
   | ChargeEvent
   | MusterEvent

@@ -85,7 +85,7 @@ import {
   columns,
 } from "./page-shell";
 import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from "./params";
-import { training } from "./page-map";
+import { drill, training } from "./page-map";
 import { qualityChoice, autoQualityStored, autoQuality, saveQuality, setAutoQualityStored } from "./graphics-choice";
 import {
   paused,
@@ -137,7 +137,7 @@ import { sound, battlefield, scored, skyPlanes, updateSoundCues, markEar, coopRa
 import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
 import { tallyReporter, fieldReports, playingBeacon } from "./reports";
 import { hitFeel } from "./hit-feel";
-import { playBasicSounds, showBasicReport, showTrainingDebrief, updateTrainingMarker, sergeantCalls } from "./training-page";
+import { placeRecruit, playBasicSounds, showBasicReport, showTrainingDebrief, updateTrainingMarker, sergeantCalls } from "./training-page";
 import { glasses, drawGlasses } from "./glasses";
 import { steadyScope, drawScope } from "./scope";
 import { openBuilding, holdGhost, drawValour, drawHold } from "./valour-hold";
@@ -418,13 +418,11 @@ export function stepSimulation() {
   training?.observe(game, input);
   const basic = training?.basic;
   if (basic) {
-    playBasicSounds(basic);
+    playBasicSounds(basic.sounds.splice(0));
     // A skipped step may have stood him up somewhere else.
     if (basic.released) {
       basic.released = false;
-      crouchInput.reset();
-      setYaw(game.localPlayer.yaw);
-      setPitch(game.localPlayer.pitch);
+      placeRecruit(game.localPlayer);
     }
     if (training && basic.done && !trainingDebriefOpen) showBasicReport(training, basic);
   }
@@ -748,7 +746,7 @@ function runFrame(now: number) {
       !coopMode && params.has("overview"),
       !paused ? coopState.client?.predict(game, yaw, pitch, preferredFirstPerson, accumulator / stepSeconds(), now) : undefined,
       coopMode ? coopState.salutes : undefined,
-      coopMode ? coopState.rallies : sergeantCalls(),
+      coopMode && !drill ? coopState.rallies : sergeantCalls(),
     );
     layBack?.();
     drawScope(drawTick, now);

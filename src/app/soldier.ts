@@ -34,14 +34,14 @@ import { enterHoldRun } from "../hold-best";
 import { scoreboardTable, personalPoints } from "../scoreboard";
 import { battleEnding, type BattleEnding } from "../battle-endings";
 import { browserStorage, renderReview, params, coopMode, demo, battleMode } from "./params";
-import { training, map, editorPatches, chosenMap } from "./page-map";
+import { training, trainingPack, map, editorPatches, chosenMap } from "./page-map";
 import { game, preferredFirstPerson, started } from "./battle-state";
 
 // The men of his section who lived through his last battle (src/section-veterans.ts).
 export let veterans = readVeterans(saveStore.json(saveKeys.section)) ?? [];
 /** At the end of a battle: who goes on to the next, kept and shown. */
 export function keepSection() {
-  const men = training ? undefined : survivors(game, game.localPlayerId);
+  const men = trainingPack ? undefined : survivors(game, game.localPlayerId);
   if (!men) return "";
   veterans = men;
   saveStore.setJson(saveKeys.section, men);
@@ -77,14 +77,14 @@ export const firstSoldier = () => soldierIdentity(map, playerSide(), recordSeed 
 // training, co-op, demos or captures.
 export const careerCounts = !training && !coopMode && !demo && !params.has("playtest") && !editorPatches;
 // Co-op battles go on the service record too, but never advance The War.
-export const serviceCounts = careerCounts || (coopMode && !training && !demo && !params.has("playtest"));
+export const serviceCounts = careerCounts || (coopMode && !trainingPack && !demo && !params.has("playtest"));
 export const careerRank = () => (careerCounts ? rankFor(career.merit) : undefined);
 // The side the player fights for, picked on the briefing and remembered per
 // battlefield. Blue (the map's first army) is the default; training and
 // demos keep it. In co-op the room's first player picks it for
 // both seats, and the invite link (?side=) brings the teammate to it.
 export const sideStorageKey = saveKeys.side;
-export const sideChoosable = () => !training && !map.mission && (coopMode || !demo);
+export const sideChoosable = () => !trainingPack && !map.mission && (coopMode || !demo);
 export let chosenSide: "blue" | "red" = (() => {
   if (coopMode && params.has("side")) return params.get("side") === "red" ? "red" : "blue";
   try {

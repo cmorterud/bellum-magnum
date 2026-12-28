@@ -4,7 +4,8 @@
 import "./basic-training.css";
 import { basicActs, sergeantName } from "./basic-rules";
 import type { BasicKey } from "./basic-beat";
-import type { BasicTraining, BasicView } from "./basic-training";
+import type { BasicView } from "./basic-training";
+import type { ShownCourse } from "./coop/drill-view";
 import { type ControlAction, type ControlSettings, keyLabel } from "./controls";
 import type { Game } from "./simulation";
 import { aimName, fireName, inputNames, lookName, nextName, pauseName } from "./input-names";
@@ -42,12 +43,12 @@ export function withKeys(text: string, settings: Pick<ControlSettings, "bindings
   );
 }
 
-export function basicCard(v: BasicView, settings: ControlSettings): string {
+export function basicCard(v: BasicView, settings: ControlSettings, nameOf: (id: number) => string = () => ""): string {
   const keys = v.passed
     ? '<span class="keycap done" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></svg></span>'
     : v.keys.map((k) => keycap(k, settings)).join("");
   return `<p class="basic-line"><b>${sergeantName}</b>${escape(v.line)}</p>
-    <div class="basic-do">${keys ? `<span class="basic-keys">${keys}</span>` : ""}<strong>${escape(v.label)}</strong><em aria-hidden="true"></em></div>
+    <div class="basic-do">${keys ? `<span class="basic-keys">${keys}</span>` : ""}<strong>${escape(v.waitingFor?.length ? `Wait for ${v.waitingFor.map(nameOf).join(" and ")}` : v.label)}</strong><em aria-hidden="true"></em></div>
     ${v.hint ? `<p class="basic-hint">${withKeys(padWords(v.hint), settings)}${v.skippable ? ` <span>Or press <b>${inputNames.pad ? nextName() : "Enter"}</b> to move on.</span>` : ""}</p>` : ""}`;
 }
 export function basicSteps(v: BasicView): string {
@@ -94,12 +95,13 @@ export class BasicTrainingView {
 
   /** Draws the step as it stands; `down` says whether a key on the card is held now. */
   update(
-    basic: BasicTraining | undefined,
+    basic: ShownCourse | undefined,
     g: Game,
     settings: ControlSettings,
     showing: boolean,
     glasses: boolean,
     down: (key: BasicKey["key"]) => boolean,
+    nameOf: (id: number) => string = () => "",
   ) {
     const on = !!basic && !basic.done;
     this.ui.classList.toggle("basic-training", on);
@@ -112,7 +114,7 @@ export class BasicTrainingView {
     // The battle's own prompts would talk over the first lessons.
     this.ui.classList.toggle("basic-early", v.act < 3);
     this.root.classList.toggle("passed", v.passed);
-    const card = basicCard(v, settings);
+    const card = basicCard(v, settings, nameOf);
     if (card !== this.drawn) this.card.innerHTML = this.drawn = card;
     const count = this.card.querySelector("em")!;
     if (count.textContent !== (v.count ?? "")) count.textContent = v.count ?? "";

@@ -3,7 +3,7 @@
 // "cloudflare:workers" (vi.mock is hoisted in the file that calls it).
 import type { Loadout } from "../src/loadouts";
 import { coopMapRevision, coopProtocol, type CoopSetup, type RoomMessage } from "../src/coop/protocol";
-import { loadCoopBattle } from "../src/coop/maps";
+import { loadRoomBattle } from "../src/coop/room-battle";
 import type { CoopRoom } from "../src/coop/room";
 import type { HeldSeat } from "./held-seats";
 
@@ -80,7 +80,7 @@ export async function testRoom(name: string, env: Record<string, unknown> = {}) 
     async join(setup: CoopSetup, extra: Record<string, unknown> = {}, kit: Loadout = "rifleman") {
       const socket = new FakeSocket({ joinBy: Date.now() + 20_000, lobbyUntil: Date.now() + 900_000, name });
       sockets.push(socket);
-      const { map } = await loadCoopBattle(setup.map, setup.mode);
+      const { map } = await loadRoomBattle(setup.map, setup.mode);
       await inner.webSocketMessage(
         socket,
         JSON.stringify({ type: "join", version: coopProtocol, mapRevision: coopMapRevision(map), kit, setup, ...extra }),

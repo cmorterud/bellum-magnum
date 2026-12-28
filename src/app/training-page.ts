@@ -1,6 +1,9 @@
 // The Training Grounds' own page parts: lesson panels, sounds, report card and debrief.
 import type { TrainingSession } from "../training";
 import type { BasicTraining } from "../basic-training";
+import type { BasicSound, DrillEvent } from "../basic-rules";
+import type { ShownCourse } from "../coop/drill-view";
+import { shownName } from "../soldier-names";
 import { markTrainingDone } from "../onboarding";
 import { countEvent, eventName } from "../analytics";
 import { saveStore } from "../save-store";
@@ -15,12 +18,13 @@ import type { BoardReply } from "../training-leaderboard";
 import type { RallyPoint } from "../coop/protocol";
 import type { BasicKey } from "../basic-beat";
 import { buttons } from "./buttons";
+import { coopState } from "./coop-state";
 import { scoped } from "../loadouts";
 import { sighted } from "../player-view";
 import { periscopeRaised } from "../periscope";
 import { root, columns, el } from "./page-shell";
 import { browserStorage, coopEndpoint, params } from "./params";
-import { training, trainingPack } from "./page-map";
+import { drill, training, trainingPack } from "./page-map";
 import {
   setTrainingDebriefOpen,
   setPaused,
@@ -31,6 +35,8 @@ import {
   game,
   lookedAt,
   crouchInput,
+  setPitch,
+  setYaw,
   settings,
   started,
   paused,
@@ -42,7 +48,10 @@ import { career, setCareer } from "./soldier";
 import { battlefieldChoices, loadoutStorageKey } from "./kit-choice";
 import { page } from "./page";
 
-root.classList.toggle("training-active", !!training);
+/** Basic training as this page shows it: its own, or the one its squad's room runs. */
+export const shownCourse = (): ShownCourse | undefined => training?.basic ?? coopState.drill;
+root.classList.toggle("training-active", !!trainingPack);
+root.classList.toggle("squad-camp", drill);
 export const trainingOverlay = document.createElement("aside");
 trainingOverlay.id = "training-lesson";
 trainingOverlay.hidden = true;
@@ -63,9 +72,7 @@ export function showBasicReport(session: TrainingSession, basic: BasicTraining) 
   setMouseCaptureNeeded(setMouseCapturePending(false));
   page.clear();
   if (document.pointerLockElement) document.exitPointerLock();
-  markTrainingDone(browserStorage);
-  setTrained(true);
-  countEvent(eventName("training", "basic-passed"));
+  passBasic();
   const overlay = el("menu");
   overlay.innerHTML = basicReportHTML(basic.report, battlefieldChoices());
   overlay.classList.remove("hidden");
@@ -92,9 +99,27 @@ export function showBasicReport(session: TrainingSession, basic: BasicTraining) 
     session.lesson = 0;
   });
 }
+/** Basic training is passed, here or with a squad: no more "learn to play" on the menus. */
+export function passBasic() {
+  markTrainingDone(browserStorage);
+  setTrained(true);
+  countEvent(eventName("training", drill ? "basic-squad-passed" : "basic-passed"));
+}
+/** The course put him somewhere else: he looks the way it stood him. */
+export function placeRecruit(at: { yaw: number; pitch?: number }) {
+  crouchInput.reset();
+  setYaw(at.yaw);
+  setPitch(at.pitch ?? 0);
+}
+/** What the squad's room says of the course: a noise, or a recruit stood somewhere else. */
+export function hearDrill(e: DrillEvent) {
+  if (e.to !== undefined && e.to !== game.localPlayerId) return;
+  if (e.cue === "placed") placeRecruit({ yaw: e.yaw ?? game.localPlayer.yaw });
+  else playBasicSounds([{ cue: e.cue }]);
+}
 // The noises Basic training asked for this tick.
-export function playBasicSounds(basic: BasicTraining) {
-  for (const cue of basic.sounds.splice(0)) {
+export function playBasicSounds(sounds: { cue: BasicSound }[]) {
+  for (const { cue } of sounds) {
     if (cue === "step") sound(988, 0.1, 0.045);
     else if (cue === "act") [659, 880].forEach((f, i) => setTimeout(() => sound(f, 0.14, 0.045), i * 130));
     else if (cue === "raise") sound(210, 0.05, 0.05);
@@ -203,11 +228,12 @@ export function showTrainingDebrief(session: TrainingSession) {
 
 // The sergeant's beckon, drawn as a co-op player's regroup call is.
 export function sergeantCalls() {
-  if (!training?.basic) return undefined;
-  const calls: RallyPoint[] = [],
+  const course = shownCourse();
+  if (!course) return drill ? coopState.rallies : undefined;
+  const calls: (RallyPoint | null)[] = drill ? [...coopState.rallies] : [],
     { sergeantId } = trainingPack!,
     at = game.players[sergeantId];
-  calls[sergeantId] = { at: { x: at.x, y: at.y, z: at.z }, tick: training.basic.beckonAt, beckon: true };
+  calls[sergeantId] = { at: { x: at.x, y: at.y, z: at.z }, tick: course.beckonAt, beckon: true };
   return calls;
 }
 const basicKeyDown = (key: BasicKey["key"]) =>
@@ -227,14 +253,16 @@ const basicKeyDown = (key: BasicKey["key"]) =>
                 ? held("sprint") || !!padPlay?.sprinting
                 : held(key);
 export function updateTrainingMarker() {
-  if (!training) return;
+  if (!trainingPack) return;
+  const course = shownCourse();
   basicView?.update(
-    training.basic,
+    course,
     game,
     settings,
     started && !paused && !tacticalMap.open && !held("scoreboard") && !params.has("overview"),
     renderer.glasses > 0.5,
     basicKeyDown,
+    (id) => shownName(game, game.players[id]),
   );
   const p = game.localPlayer;
   const cue =
@@ -245,7 +273,11 @@ export function updateTrainingMarker() {
     !params.has("overview") &&
     !(scoped(p) && sighted(p, game.tick, true)) &&
     !periscopeRaised(p)
-      ? trainingPack!.trainingCue(training, game)
+      ? training
+        ? trainingPack.trainingCue(training, game)
+        : course && !course.done
+          ? course.marker(game)
+          : undefined
       : undefined;
   trainingMarker?.update(renderer, game, cue);
 }
