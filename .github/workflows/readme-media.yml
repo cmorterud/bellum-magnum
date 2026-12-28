@@ -212,6 +212,8 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'japanwest' }}
           GPU_MONTHLY_CAP: ${{ vars.GPU_MONTHLY_CAP || '120' }}
+          # A busy card is no failure here: `render` films the same pieces on hosted runners.
+          QUOTA_SKIP_OK: "true"
         run: bash tools/gpu-runner/launch.sh
 
   gpu-render:
