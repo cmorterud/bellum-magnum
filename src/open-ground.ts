@@ -30,10 +30,20 @@ type Grid = {
 };
 const grids = new WeakMap<MapDefinition, Grid>();
 
-const hides = (b: Box, map: MapDefinition) =>
-  b.kind === "tree" ||
-  b.kind === "brush" ||
-  (b.kind !== "wire" && (b.baseY ?? 0) + b.h - Math.max(0, groundHeight(b.x, b.z, map)) >= openGroundRules.tall);
+// Boxes found tall enough, with the top they had. Shells dig the ground away and so leave a tall
+// box tall: only what has changed or stood too low is measured again when a blast makes a new
+// grid (that measuring was 5% of an online room's work on Mons, 2026-12-28).
+const tall = new WeakMap<Box, number>();
+function hides(b: Box, map: MapDefinition) {
+  if (b.kind === "tree" || b.kind === "brush") return true;
+  if (b.kind === "wire") return false;
+  const top = (b.baseY ?? 0) + b.h;
+  if (top < openGroundRules.tall) return false;
+  if (tall.get(b) === top) return true;
+  if (top - Math.max(0, groundHeight(b.x, b.z, map)) < openGroundRules.tall) return false;
+  tall.set(b, top);
+  return true;
+}
 
 function grid(map: MapDefinition): Grid {
   const revision = map.destruction?.revision ?? 0,
