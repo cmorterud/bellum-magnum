@@ -38,6 +38,7 @@ const preparingStages: Record<string, string> = {
   night: "lighting flares",
   "map pieces": "raising cover",
   batches: "finishing",
+  soldiers: "adding the soldiers",
 };
 const stagesSeen = new Set<string>();
 export function showPreparing(stage: string | undefined) {
@@ -81,6 +82,8 @@ export const escapeText = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&
 // waits for its shaders.
 export const coveredSliceMs = 34,
   coveredWarmUpMs = 12_000;
+/** Longest the training briefing's button waits for the same. */
+const trainingWarmUpMs = 6000;
 /** How the battlefield is built behind the cover. The driver begins on its shaders beside it, now that the page has its own graphics: the page would wait behind them for that. */
 export function coveredBuild(map: string) {
   if (!drawingOff && !renderReview) makeProgramsAhead(map);
@@ -145,6 +148,19 @@ export async function goOver() {
     // While they reach for the button. What is left then is done a little a frame (src/app/frame.ts).
     void renderer.afterwards?.runWhile(() => !started);
   }
+}
+/** A briefing that is read, not passed by behind the cover: its button, and the warm-up beside it. */
+export async function beginOnBriefing(warmUp: () => Promise<void>) {
+  if (training && !coopMode) {
+    // The one briefing people press straight through. Pressed before the soldiers were ready,
+    // it made them all at once, and the first lesson began with 2 s of nothing (Safari, 2026-12-28).
+    showPreparing("soldiers");
+    await Promise.race([warmUp(), new Promise((done) => setTimeout(done, trainingWarmUpMs))]);
+    return armPrimary();
+  }
+  armPrimary();
+  if ("requestIdleCallback" in window) requestIdleCallback(() => void warmUp(), { timeout: 2000 });
+  else setTimeout(() => void warmUp(), 500);
 }
 // Enable the briefing's Begin button once the renderer is built.
 export function armPrimary() {
