@@ -530,7 +530,8 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
     else if (p.wallSurface === "brick") panel("brick wall panel", p.wall, "brick");
     else if (p.wallSurface === "iron") panel("riveted iron girder", p.wall, "iron");
     else panel("limewashed masonry panel", p.wall, "limewash");
-    pieces[pieces.length - 1].topSlope = a.gableSlope;
+    // A small piece can lie wholly inside its holes: nothing of it is left to draw.
+    if (pieces.length) pieces[pieces.length - 1].topSlope = a.gableSlope;
     for (const side of [-1, 1]) {
       const outside = a.exterior === side,
         length = alongX ? w : d,
