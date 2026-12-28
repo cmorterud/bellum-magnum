@@ -139,6 +139,8 @@ function takeWorkedGround(self: Renderer, worker: GroundWorker, budgetMs: number
   if (self.terrainGeometryCache) {
     self.terrainGeometryCache = undefined;
     forgetTerrainNormals(self.map);
+    // And each patch it shaped, to paint again: 50 to 110 MB in every battle after the first on a page.
+    for (const patch of self.terrainPatches.values()) patch.data = undefined;
   }
   const start = now(),
     reshaped: string[] = [];
@@ -234,7 +236,7 @@ export function uploadTerrainPatch(self: Renderer, key: string, data: TerrainGeo
   const start = battlePerformance.begin();
   const { normals, tangents, colors } = lightGround(self.map, data, self.craterMarks?.near(key), craterSoil(groundMaterial(self.map)));
   const patch = self.terrainPatches.get(key);
-  if (patch) patch.data = data;
+  if (patch) patch.data = self.groundWorker?.live ? undefined : data;
   groundBlocks(self).set(key, { positions: data.positions, normals, uvs: data.uvs, tangents, colors, indices: data.indices });
   battlePerformance.end("terrainMesh", start);
 }
