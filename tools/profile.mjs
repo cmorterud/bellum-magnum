@@ -65,7 +65,7 @@ import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 import { CDP } from "./cdp.mjs";
 import { hasHardwareGpu } from "./gpu-runner/guard.mjs";
-import { longFrames } from "./long-frames.mjs";
+import { longFrames, longWaits } from "./long-frames.mjs";
 
 const argv = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -124,6 +124,13 @@ const moments = {
   ...Object.fromEntries(
     ["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-long`, { map, trace: [0, 60], traceOnly: longFrameTrace }]),
   ),
+  // The first seconds only, with all that Chrome says of its own work: what is done there for the first time in a fresh browser.
+  "battle-start": {
+    map: "spring-offensive",
+    seconds: 10,
+    trace: [0, 6],
+    traceAlso: ["skia", "skia.gpu", "blink", "v8", "disabled-by-default-v8.gc"],
+  },
   // The battle with no trace at all: the trace of the opening costs FPS itself, and this tells how much.
   ...Object.fromEntries(["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-untraced`, { map, trace: [0, 0] }])),
   // Burn the Airship from just before the two airships meet: the ramming, the fire along her, the jump and both halves falling.
@@ -419,10 +426,11 @@ async function endTrace(file) {
 function longFramesOf(gz) {
   try {
     const json = JSON.parse(gunzipSync(gz).toString("utf8"));
-    return longFrames(Array.isArray(json) ? json : json.traceEvents);
+    const events = Array.isArray(json) ? json : json.traceEvents;
+    return { long: longFrames(events), waits: longWaits(events) };
   } catch (e) {
     log(`long frames: ${e.message}`);
-    return [];
+    return { long: [], waits: [] };
   }
 }
 // Busy share of the threads that decide frame rate, from the trace.
@@ -916,6 +924,10 @@ async function run(s) {
       play.filter((r) => r[c.t] >= (traceFor > 0 ? cut : t0 + 10000)),
       columns,
     ),
+    // Three minutes of it: a full garbage collection can come later than the first.
+    ...Object.fromEntries(
+      ["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-minutes`, { map, seconds: 180, trace: [0, 0] }]),
+    ),
     stretches: stretches(play, columns, t0),
     worstFrames: stalls,
     shaderPrograms: {
@@ -945,7 +957,7 @@ async function run(s) {
           ...traceBusy(traceGz),
           pipeline: framePipeline(traceGz),
           hot: hotFunctions(traceGz),
-          long: longFramesOf(traceGz),
+          ...longFramesOf(traceGz),
         }
       : null,
     gpuPasses,
@@ -1148,6 +1160,10 @@ function markdown(results, before) {
         L.push(
           `- ${f.ms} at ${f.atSecond} s${f.collectionMs ? `, garbage collection ${f.collectionMs}` : ""}: ${f.path.slice(-14).join(" > ")}. GPU process: ${f.gpu.join(", ") || "idle"}`,
         );
+    }
+    if (r.trace?.waits?.length) {
+      L.push("", "Longest waits between two frames of the page, ms, and what Chrome was at:", "");
+      for (const f of r.trace.waits) L.push(`- ${f.ms} at ${f.atSecond} s: ${f.threads.join("; ") || "nothing that shows"}`);
     }
     if (hot?.driverWaits?.length) {
       L.push(
