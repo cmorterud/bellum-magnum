@@ -2,7 +2,8 @@ import * as pc from "playcanvas";
 import { uploadInstances } from "./engine/render/used-upload";
 import type { MapDefinition } from "./map";
 import type { Quality } from "./graphics-quality";
-import { ScatterField, ScatterRing, scatterMesh, scatterRules } from "./ground-scatter";
+import { ScatterField, scatterMesh, scatterRules } from "./ground-scatter";
+import { ScatterRing } from "./scatter-ring";
 
 // Draws the ground scatter ring (src/ground-scatter.ts): one instanced mesh
 // per kind, so at most nine draw calls for every piece on screen. Pieces cast

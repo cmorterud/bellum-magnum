@@ -9,7 +9,8 @@ import { idle } from "./command";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { villageMap } from "./village-map";
-import { chunkDistance, ScatterField, ScatterRing, scatterKindsFor, scatterMesh, scatterRules } from "./ground-scatter";
+import { chunkDistance, ScatterField, scatterKindsFor, scatterMesh, scatterRules } from "./ground-scatter";
+import { ScatterRing } from "./scatter-ring";
 
 describe("ground scatter kinds", () => {
   it("gives every map with ground between four and nine kinds, and the airship none", () => {

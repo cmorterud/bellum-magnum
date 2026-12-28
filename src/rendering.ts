@@ -95,11 +95,7 @@ import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-
 import { installLazyBatchBounds } from "./engine/render/batch-bounds";
 import { timeBatchRebuilds } from "./engine/render/batch-timing";
 import { installDrawRuns } from "./engine/render/draw-runs";
-import { installMovingCasters } from "./engine/render/moving-casters";
-import { installShownParts } from "./engine/render/shown-parts";
-import { installSceneWalk } from "./engine/render/scene-walk";
-import { installTooSmall } from "./engine/render/too-small";
-import { installChangedSkinPalette } from "./engine/render/skin-palette";
+import { installLeanPasses } from "./render/lean-passes";
 import { installShadowProxies, shadowProxyRules } from "./engine/render/shadow-proxies";
 import { StillCasters, stillCasterRules } from "./engine/render/still-casters";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
@@ -733,24 +729,7 @@ export class Renderer {
       this.bufferPages = installBufferPages(this.app.graphicsDevice, this.app.batcher!);
       installDrawRuns(this.app);
     }
-    // Finding what moved leaves out the map's still pieces
-    // (src/engine/render/scene-walk.ts); ?scenewalk=0 asks each of them.
-    if (onUnlessOff("scenewalk")) installSceneWalk();
-    // Parts under a pixel and a half across are not drawn
-    // (src/engine/render/too-small.ts); ?toosmall=0 draws them.
-    if (onUnlessOff("toosmall")) installTooSmall(() => this.app.graphicsDevice.height);
-    // Soldier batch palettes copy and upload only parts that moved
-    // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
-    if (onUnlessOff("skinpalette")) installChangedSkinPalette();
-    // Those batches leave out the triangles of hidden soldiers
-    // (src/engine/render/shown-parts.ts); ?shownparts=0 draws them all.
-    if (onUnlessOff("shownparts")) {
-      const soldiers = [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches],
-        lists = installShownParts(this.app, soldiers);
-      // Their shadows are drawn together, each cascade's own soldiers only
-      // (src/engine/render/moving-casters.ts); ?movingcasters=0 for one draw a batch.
-      if (onUnlessOff("movingcasters")) installMovingCasters(this.app, soldiers, lists);
-    }
+    installLeanPasses(this.app, [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches]);
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // No shadow reads on faces turned from the sun, no sharp sky on dull ones (src/engine/render/skip-unseen-light.ts).
