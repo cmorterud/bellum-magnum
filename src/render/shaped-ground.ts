@@ -15,12 +15,17 @@ function patchAt(self: Renderer, key: string) {
   return patch;
 }
 
-export function collideTerrainPatch(self: Renderer, key: string, data: { positions: ArrayLike<number>; indices: ArrayLike<number> }) {
+export function collideTerrainPatch(
+  self: Renderer,
+  key: string,
+  data: { positions: ArrayLike<number>; indices: ArrayLike<number>; heights?: Float32Array },
+) {
   self.afterwards?.drop(`ground ${key}`);
   // Reuse the entity and mesh. Native collision still changes synchronously.
   const patch = patchAt(self, key);
   const physicsStart = battlePerformance.begin();
-  if (!self.terrainPhysics.setPatch(key, data, patch.entity)) battlePerformance.count("terrainCollisionFull");
+  if (data.heights) self.terrainPhysics.setHeights(key, data.heights, patch.entity);
+  else if (!self.terrainPhysics.setPatch(key, data, patch.entity)) battlePerformance.count("terrainCollisionFull");
   battlePerformance.end("terrainCollision", physicsStart);
   battlePerformance.count("terrainPatches");
 }
