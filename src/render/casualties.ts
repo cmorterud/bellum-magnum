@@ -516,6 +516,22 @@ export function retainCasualty(self: Renderer, p: Soldier, impulse = new pc.Vec3
   }
 }
 
+/** Runs `take` on a man's model as he stands. One drawn as a stand-in has his put out of
+ * sight, without size (frame.ts), and a body made from that would be a single point. */
+function atFullSize<T>(self: Renderer, p: Soldier, take: () => T): T {
+  const root = self.people[p.id];
+  if (!root || !self.soldiers[p.id]?.standIn) return take();
+  const away = root.getPosition().clone();
+  root.setLocalScale(1, 1, 1);
+  root.setPosition(p.x, p.y, p.z);
+  try {
+    return take();
+  } finally {
+    root.setLocalScale(0, 0, 0);
+    root.setPosition(away);
+  }
+}
+
 export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   if (Math.hypot(p.x - self.camera.getPosition().x, p.z - self.camera.getPosition().z) > casualtyRules.range) return;
   if (self.casualties.length >= casualtyRules.max) {
@@ -524,8 +540,10 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
     self.releaseCasualty(old);
     self.soldierStats.evicted++;
   }
-  const pose = self.ragdollPose(p);
-  const mesh = self.casualtyMesh(p, pose);
+  const { pose, mesh } = atFullSize(self, p, () => {
+    const pose = self.ragdollPose(p);
+    return { pose, mesh: self.casualtyMesh(p, pose) };
+  });
   if (!mesh) return;
   groundToFallOn(self, p);
   self.ragdollPhysics ??= new RagdollPhysics(self.terrainPhysics.world, self.map);
@@ -668,13 +686,26 @@ export function* prepareStandIns(self: Renderer, g: RenderScene): Work {
   }
 }
 
+/** Whether his weapon will fall from his hands. The battle's worker, like an online room, tells
+ * the page what others hold but not what they carry, so of them it goes by what is in their hands. */
+const willDrop = (p: Soldier) =>
+  p.inventory
+    ? dropsHeldWeapon(p)
+    : !p.unarmed &&
+      p.tank === undefined &&
+      p.equippedSlot !== "sidearm" &&
+      p.loadout !== "emplacement" &&
+      p.loadout !== "mortar" &&
+      p.weapon !== "pistol" &&
+      p.weapon !== "flamethrower";
+
 /** Build what this soldier's death will draw, as it will look then: his body,
  * and the weapon that falls from his hands. Left to the battle, the first man
  * of each kit to die held a frame up for 9 to 19 ms on a laptop. */
 export function* prepareFall(self: Renderer, p: Soldier): Work {
   const rig = self.soldiers[p.id];
-  if (!rig || !p.weaponId || !dropsHeldWeapon(p)) {
-    self.casualtyMesh(p);
+  if (!rig || !p.weaponId || !willDrop(p)) {
+    atFullSize(self, p, () => self.casualtyMesh(p));
     return;
   }
   if (self.app.graphicsDevice) droppedShape(self, { owner: p.id, weapon: { kind: p.weapon, id: p.weaponId } });
@@ -684,12 +715,14 @@ export function* prepareFall(self: Renderer, p: Soldier): Work {
   showRifle(rig, false);
   // Fine and plain, as for the living: from one stance, so that a body can
   // change from one to the other as the player comes near.
-  const pose = self.ragdollPose(p);
-  setModelDetail(self, rig, false);
-  const fine = bodyParts(self, p, pose),
-    trunk = rig.upper.render?.meshInstances[0].mesh;
-  setModelDetail(self, rig, true);
-  const coarse = rig.upper.render?.meshInstances[0].mesh !== trunk ? bodyParts(self, p, pose) : undefined;
+  const { fine, coarse } = atFullSize(self, p, () => {
+    const pose = self.ragdollPose(p);
+    setModelDetail(self, rig, false);
+    const fine = bodyParts(self, p, pose),
+      trunk = rig.upper.render?.meshInstances[0].mesh;
+    setModelDetail(self, rig, true);
+    return { fine, coarse: rig.upper.render?.meshInstances[0].mesh !== trunk ? bodyParts(self, p, pose) : undefined };
+  });
   setModelDetail(self, rig, plain);
   showRifle(rig, shown);
   // The stance is taken: the rest can wait, each a step of 10 to 25 ms on a slow machine.

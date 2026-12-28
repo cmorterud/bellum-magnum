@@ -301,7 +301,25 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   rig.upper.tags.clear();
   rig.upper.tags.add("model-near:fine", "model-far:plain");
   rig.upper.render!.batchGroupId = -1;
+  // He is far off as he is prepared, so his model is out of sight and has no size: his body is made whole all the same.
+  // What he carries is not known to the page either, only what he holds.
+  const { inventory } = p;
+  Object.assign(rig, { standIn: true });
+  p.inventory = undefined;
+  r.people[0].setLocalScale(0, 0, 0);
+  r.people[0].setPosition(0, -10000, 0);
+  const made = new Set(r.casualtyTemplates.values());
   finish(prepareFall(r as unknown as Renderer, p));
+  expect([r.people[0].getLocalScale().x, r.people[0].getPosition().y]).toEqual([0, -10000]);
+  for (const body of r.casualtyTemplates.values())
+    if (!made.has(body)) {
+      expect(body.aabb.halfExtents.y).toBeGreaterThan(0.5);
+      expect(Math.abs(body.aabb.center.y)).toBeLessThan(3);
+    }
+  Object.assign(rig, { standIn: false });
+  p.inventory = inventory;
+  r.people[0].setLocalScale(1, 1, 1);
+  r.people[0].setPosition(p.x, p.y, p.z);
   expect(rifleShown(rig)).toBe(true);
   expect(rig.farDetail).toBe(false);
   expect(r.casualtyTemplates.size).toBe(3);

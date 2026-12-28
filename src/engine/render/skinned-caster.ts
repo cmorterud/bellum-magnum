@@ -16,7 +16,9 @@ export function castingSkin(device: pc.GraphicsDevice, from: pc.Mesh, cell: numb
   from.getIndices(indices);
   from.getVertexStream(pc.SEMANTIC_BLENDINDICES, bones);
   from.getVertexStream(pc.SEMANTIC_BLENDWEIGHT, weights);
-  const coarse = coarseShape(positions, indices, cell),
+  const plainer = coarseShape(positions, indices, cell),
+    // One smaller than a cell from end to end has nothing left, and a mesh cannot be empty: it casts as it is.
+    coarse = plainer.indices.length ? plainer : { corners: Array.from({ length: positions.length / 3 }, (_, i) => i), positions, indices },
     of = (values: number[]) => coarse.corners.flatMap((c) => values.slice(c * 4, c * 4 + 4)),
     mesh = new pc.Mesh(device);
   mesh.setPositions(coarse.positions);
