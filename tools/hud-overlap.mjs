@@ -188,8 +188,15 @@ const stages = {
   // Low behind the train: the longest line of all.
   "flight-train": {
     query: "map=flanders-sky",
-    run: `g.mission.stage = "train"; Object.assign(g.mission.planes[0], { x: 900, y: 200, z: 800 });
+    run: `g.mission.stage = g.mission.air.raid = "train"; g.mission.air.train = Array(8).fill(40); g.mission.air.line = { at: Array.from({ length: 8 }, (_, i) => 200 + i * 14), speed: Array(8).fill(9) }; Object.assign(g.mission.planes[0], { x: 900, y: 200, z: 800 });
       const crew = g.mission.air.crews[0]; delete crew.leak; g.mission.air.rails = false;
+      Object.assign(crew, { pilot: p.id, gunner: 1 - p.id, ground: false, speed: 45, throttle: 1 }); r.advance(1);`,
+  },
+  // Low over their airfield, with every plane still on the grass.
+  "flight-field": {
+    query: "map=flanders-sky",
+    run: `const air = g.mission.air, crew = air.crews[0]; g.mission.stage = air.raid = "field"; air.train = []; air.parked = Array(8).fill(38); air.petrol = 60;
+      Object.assign(g.mission.planes[0], { x: 1250, y: 170, z: 560, yaw: Math.PI / 2 }); delete crew.leak; air.rails = false;
       Object.assign(crew, { pilot: p.id, gunner: 1 - p.id, ground: false, speed: 45, throttle: 1 }); r.advance(1);`,
   },
   // The last assault of Basic training, with the whole HUD handed over.

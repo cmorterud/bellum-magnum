@@ -3,14 +3,17 @@ import { WorldCollision } from "../collision-world";
 import { idle, type Command } from "../command";
 import { coopSetup } from "../coop/protocol";
 import { CoopRoom } from "../coop/room";
-import { aerodrome, landHeight, tunnelAt } from "../flight/land";
+import { cloudDepth, cloudsOf, inCloud, nearestCloud } from "../flight/clouds";
+import { aerodrome, foeField, landHeight, parkedAt, petrol, tunnelAt } from "../flight/land";
 import { fly, handling, toward, type Flying } from "../flight/model";
 import { aboard, gunnerEye, ringMuzzle } from "../flight/ring-gun";
 import { flandersSkyMap } from "../flight-map";
 import type { Difficulty } from "../sim-types";
 import { Game } from "../simulation";
+import { bombField, parkedLeft, shotField } from "./dawn/airfield";
+import { aceHp, isAce, type Ace } from "./dawn/ace";
 import { crewBySelf } from "./dawn/by-self";
-import { shaken } from "./dawn/foes";
+import { callScouts, flyFoes, groundFire, shaken } from "./dawn/foes";
 import { hurt, lead } from "./dawn/planes";
 import { patrolRules } from "./dawn/rules";
 import { carAt, wagonsLeft } from "./dawn/state";
@@ -19,7 +22,10 @@ import "./all";
 import { missionMap } from "./scripts";
 
 const field = missionMap(flandersSkyMap);
-function patrol(humans: number[] = [0], difficulty: Difficulty = "regular", seed = 7, stepTicks: 0.5 | 1 = 1, attempt = 0) {
+/** Seeds whose flight has the train for its second job, with the red triplane leading the enemy, and the airfield. */
+const trainFlight = 3,
+  fieldFlight = 7;
+function patrol(humans: number[] = [0], difficulty: Difficulty = "regular", seed = trainFlight, stepTicks: 0.5 | 1 = 1, attempt = 0) {
   const g = new Game(
     new WorldCollision(field),
     true,
@@ -419,6 +425,99 @@ describe("the running train", () => {
   });
 });
 
+describe("the enemy airfield", () => {
+  const start = (humans = [0], difficulty: Difficulty = "regular") => {
+    const g = patrol(humans, difficulty, fieldFlight),
+      m = g.mission!;
+    while (g.tick < 700) step(g);
+    // The balloons go at once.
+    for (const b of air(g).balloons) b.burnt = g.tick;
+    m.tally.scouted = m.tally.raided = 1;
+    air(g).rails = false;
+    for (let i = 0; i < 900 && m.stage !== "field"; i++) step(g);
+    expect(m.stage).toBe("field");
+    return g;
+  };
+  const step = (g: Game) => {
+    g.stepPlayers(new Map(g.humanPlayerIds.map((id) => [id, byItself(g, id)])));
+  };
+  /** Nobody touches it: they keep away, out of harm. */
+  const wait = (g: Game, ticks: number, at = { x: -900, z: 0 }) => {
+    for (let i = 0; i < ticks && g.mission!.stage === "field"; i++) {
+      Object.assign(own(g), { ...at, y: 400 });
+      seatsOf(g).hp = 100;
+      g.step({ ...idle(), yaw: own(g).yaw });
+    }
+  };
+  it("is the other job, with no train that morning", () => {
+    const g = start();
+    expect(air(g).train).toHaveLength(0);
+    expect(parkedLeft(air(g))).toBe(patrolRules.field.planes);
+    expect(g.mission!.goals.map((q) => q.id)).toEqual(["balloons", "field", "dogfight", "home"]);
+    expect(g.mission!.goals[1].open).toBe(true);
+  });
+  it("sleeps till somebody comes near, then sends them up one after another", () => {
+    const g = start(),
+      a = air(g);
+    wait(g, 900);
+    expect(g.mission!.tally.alarm).toBeUndefined();
+    expect(parkedLeft(a)).toBe(8);
+    wait(g, patrolRules.field.wakes + patrolRules.field.scramble.regular + 20, { x: foeField.x - 500, z: foeField.z });
+    expect(parkedLeft(a)).toBe(6);
+    expect(g.mission!.tally.away).toBe(2);
+    // The first of them is off the grass, and nobody has run into the ground.
+    const up = g.mission!.planes!.filter((p) => p.side === "theirs" && p.down === undefined);
+    expect(up.some((p) => p.y > foeField.y + 20)).toBe(true);
+  });
+  it("burns what stands under a bomb, and most of a row with the petrol", () => {
+    const g = start(),
+      a = air(g);
+    bombField(g, g.mission!, parkedAt(0));
+    expect(a.parked[0]).toBe(0);
+    expect(parkedLeft(a)).toBeLessThanOrEqual(7);
+    const left = parkedLeft(a);
+    bombField(g, g.mission!, petrol);
+    expect(a.petrol).toBe(0);
+    expect(parkedLeft(a)).toBeLessThan(left);
+    expect(g.mission!.tally.burned).toBe(8 - parkedLeft(a));
+  });
+  it("can be shot up with the guns", () => {
+    const g = start(),
+      a = air(g);
+    for (let i = 0; i < 40 && a.parked[3] > 0; i++) expect(shotField(g, g.mission!, parkedAt(3))).toBe(true);
+    expect(a.parked[3]).toBe(0);
+    expect(shotField(g, g.mission!, { x: foeField.x - 150, y: 0, z: foeField.z })).toBe(false);
+  });
+  it("leaves those that burned out of the dogfight, and is no loss of the flight when they all get away", () => {
+    const met = (burn: number) => {
+      const g = start(),
+        m = g.mission!,
+        a = air(g);
+      for (let i = 0; i < burn; i++) bombField(g, m, parkedAt(i));
+      const burned = m.tally.burned ?? 0;
+      a.parked = a.parked.map(() => 0);
+      m.tally.alarm ??= g.tick;
+      if (!burn) m.tally.away = 8;
+      step(g);
+      expect(m.stage).toBe("melee");
+      expect(m.result).toBeUndefined();
+      expect(m.goals.find((q) => q.id === "field")!.done).toBe(burned >= 4);
+      return m.tally.fightNeed;
+    };
+    expect(met(8)).toBeLessThan(met(0));
+  });
+  it("has more on the grass for two crews", () => {
+    const g = start([0, 1, 2]);
+    expect(parkedLeft(air(g))).toBe(patrolRules.field.planes + patrolRules.pair.parked);
+  });
+  it("can be flown to the end by a scripted crew", () => {
+    const g = patrol([0], "recruit", fieldFlight);
+    for (let i = 0; i < 17 * 60 * 30 && !g.mission!.result; i++) g.step(byItself(g, 0));
+    expect(g.mission!.result).toBe("won");
+    expect(g.mission!.tally.burned).toBeGreaterThan(0);
+  }, 30_000);
+});
+
 describe("the big dogfight", () => {
   const start = (difficulty: Difficulty = "regular") => {
     const g = patrol([0], difficulty);
@@ -442,7 +541,7 @@ describe("the big dogfight", () => {
       while (m.stage === "melee" && g.tick < 12000) {
         seatsOf(g).hp = 100;
         g.step(byItself(g, 0));
-        at = Math.max(at, up("theirs").filter((p) => m.tally[`for${p.id}`]).length);
+        at = Math.max(at, up("theirs").filter((p) => !isAce(p) && m.tally[`for${p.id}`]).length);
         deadly = Math.max(deadly, up("theirs").filter((p) => p.onTail !== undefined).length);
       }
       expect(at).toBeGreaterThan(0);
@@ -478,6 +577,93 @@ describe("the big dogfight", () => {
     shaken(g, m, ace);
     expect(m.tally[`rest${ace.id}`]).toBe(g.tick + patrolRules.aceBack);
     expect(m.tally.aceFled).toBe(1);
+  });
+});
+
+describe("the man who leads them", () => {
+  /** Over the front on the way home with one of them about, or two brothers. */
+  const start = (ace: Ace) => {
+    const g = patrol();
+    while (g.tick < 700) g.step(byItself(g, 0));
+    const m = g.mission!;
+    Object.assign(air(g), { ace, rails: false });
+    m.stage = "home";
+    m.planes = m.planes!.filter((p) => p.side !== "theirs");
+    callScouts(g, m, own(g), ace === "brother" ? 2 : 1, ace);
+    return { g, m, them: m.planes!.filter(isAce) };
+  };
+  it("comes as one man, or as two brothers", () => {
+    expect(start("triplane").them).toHaveLength(1);
+    expect(start("black").them).toHaveLength(1);
+    expect(start("brother").them).toHaveLength(2);
+  });
+  it("runs for home once the black Albatros is hurt, and can still be caught", () => {
+    const { g, m, them } = start("black");
+    them[0].hp = aceHp(g, "black") * 0.4;
+    shaken(g, m, them[0]);
+    expect(m.tally[`flees${them[0].id}`]).toBe(g.tick);
+    const x = them[0].x;
+    for (let i = 0; i < 120; i++) {
+      g.tick++;
+      flyFoes(g, m);
+    }
+    expect(them[0].x).toBeGreaterThan(x + 100);
+    hurt(g, m, seatsOf(g), 0);
+    expect(m.planes).toContain(them[0]);
+  });
+  it("leaves the last brother angry", () => {
+    const { g, m, them } = start("brother");
+    g.events.length = 0;
+    Object.assign(own(g), { x: 0, y: 300, z: 0 });
+    them[0].hp = 1;
+    const at = them[0];
+    g.projectiles.push({
+      ...{ id: 1, weapon: "machineGun", weaponId: "Vickers", damage: 9, actor: 0, team: "blue", remaining: 500, bornAt: g.tick },
+      ...{ x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: -600, origin: { x: at.x, y: at.y, z: at.z + 20 } },
+    } as Game["projectiles"][number]);
+    g.step(idle());
+    expect(m.tally.brother).toBe(1);
+    expect(g.events).toContainEqual(expect.objectContaining({ news: "aceDown", count: 1 }));
+  });
+});
+
+describe("the clouds", () => {
+  it("stand in the same places for everybody, within reach of a plane", () => {
+    for (const sky of [0, 1, 2] as const) {
+      const c = cloudsOf(sky)[3];
+      expect(cloudsOf(sky)[3]).toBe(c);
+      expect(cloudDepth(sky, { x: c.x, y: c.y + c.size * 0.12, z: c.z })).toBeCloseTo(1, 5);
+      expect(inCloud(sky, { x: c.x, y: c.y + c.size * 2, z: c.z }) && nearestCloud(sky, c) === c).toBe(false);
+    }
+  });
+  it("hide a plane from the enemy in the air and on the ground", () => {
+    const shots = (hidden: boolean) => {
+      const g = patrol();
+      while (g.tick < 700) g.step(byItself(g, 0));
+      const m = g.mission!,
+        c = cloudsOf(air(g).sky)[0],
+        her = own(g),
+        at = hidden ? { x: c.x, y: c.y + c.size * 0.12, z: c.z } : { x: 500, y: 300, z: 0 };
+      Object.assign(air(g), { rails: false });
+      m.stage = "home";
+      m.planes = m.planes!.filter((p) => p === her);
+      Object.assign(her, at);
+      callScouts(g, m, her, 2);
+      g.projectiles.length = 0;
+      let fired = 0;
+      for (let i = 0; i < 400; i++) {
+        g.tick++;
+        Object.assign(her, at, { vx: 0, vy: 0, vz: 0, turn: 0, nod: 0 });
+        seatsOf(g).hp = 100;
+        flyFoes(g, m);
+        groundFire(g, m);
+        fired += g.projectiles.length;
+        g.projectiles.length = 0;
+      }
+      return fired;
+    };
+    expect(shots(false)).toBeGreaterThan(0);
+    expect(shots(true)).toBe(0);
   });
 });
 
@@ -710,8 +896,51 @@ describe("two crews", () => {
   });
 });
 
+describe("starting again from the last big step", () => {
+  const again = (step: string, humans: number[], seed: number) =>
+    new Game(
+      new WorldCollision(field),
+      true,
+      60 * 60 * 30,
+      99,
+      { difficulty: "recruit" },
+      {
+        ...{ map: field, humanPlayerIds: humans, teamSize: 2 },
+        missionFrom: { step, seed, spent: 3000, goes: 1 },
+      },
+    );
+  it.each([
+    ["raid", trainFlight, [0]],
+    ["raid", fieldFlight, [0, 1, 2]],
+    ["melee", trainFlight, [0, 1, 2, 3]],
+    ["melee", fieldFlight, [0]],
+    ["home", fieldFlight, [0, 1, 2]],
+  ] as const)(
+    "puts everybody in the air at the %s of flight %i, and it can be won from there",
+    (step, seed, humans) => {
+      const g = again(step, [...humans], seed),
+        m = g.mission!,
+        a = air(g);
+      expect(m.stage).toBe(step === "raid" ? a.raid : step);
+      expect(a.raid).toBe(seed === trainFlight ? "train" : "field");
+      expect(m.goals.filter((q) => q.open && !q.done)).toHaveLength(1);
+      expect(a.crews).toHaveLength(humans.length > 2 ? 2 : 1);
+      const fly = () => g.stepPlayers(new Map(humans.map((id) => [id, byItself(g, id)])));
+      for (let i = 0; i < 90; i++) fly();
+      expect(m.result).toBeUndefined();
+      expect(m.planes!.filter((p) => p.side !== "theirs" && p.y > landHeight(p.x, p.z) + 60)).toHaveLength(6);
+      while (!m.result && g.tick < 17 * 60 * 30) fly();
+      expect(m.result).toBe("won");
+      expect(m.took).toBeGreaterThan(3000);
+    },
+    30_000,
+  );
+});
+
 it("is not the same flight every time", () => {
   const flights = Array.from({ length: 24 }, (_, i) => air(patrol([0], "regular", 1 + i * 7919)));
   expect(new Set(flights.map((a) => a.balloons.map((b) => b.id).join())).size).toBeGreaterThan(3);
   expect(new Set(flights.map((a) => a.sky)).size).toBe(3);
+  expect(new Set(flights.map((a) => a.raid)).size).toBe(2);
+  expect(new Set(flights.map((a) => a.ace)).size).toBe(3);
 });

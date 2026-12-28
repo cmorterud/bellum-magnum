@@ -11,6 +11,17 @@ export const airspace = { x: 2050, z: 1500, ceiling: 620 };
 export const aerodrome = { x: -1330, z: 60, y: 9, radius: 300, start: { x: -1450, z: 60, yaw: Math.PI / 2 } };
 /** The railhead: sheds and sidings beside the line the ammunition trains run on. */
 export const railhead = { x: 1290, z: -190, y: 12, radius: 260 };
+/** Their airfield, behind the balloons: the other place a flight may be sent to. */
+export const foeField = { x: 1500, z: 560, y: 14, radius: 185 };
+/** Where the nth of their scouts stands on it: rows of six, wing tip to wing tip, noses to the west. */
+export const parkedAt = (i: number) => ({
+  x: foeField.x + 46 + Math.floor(i / 6) * 24,
+  y: foeField.y + 1.35,
+  z: foeField.z + ((i % 6) - 2.5) * 15,
+  yaw: -Math.PI / 2,
+});
+/** Their petrol, in drums under a bank at the end of the rows. */
+export const petrol = { x: foeField.x + 58, y: foeField.y, z: foeField.z - 74 };
 /** Where the balloons can stand; a flight has one of each pair up. */
 export const balloonSites = [
   { x: 560, z: 520 },
@@ -69,7 +80,7 @@ function rolling(x: number, z: number) {
   const d = x - riverAt(z);
   return hills - (hills - 1) * bump(d / 95);
 }
-const flats = [aerodrome, railhead];
+const flats = [aerodrome, railhead, foeField];
 /** The hill the railway goes through. */
 const hill = { x: 1342, z: -1090, radius: 150, height: 44 };
 /** Metres above the sea at a place. */
@@ -147,8 +158,8 @@ const comesTo = (z: number) => railway.find((q) => q.z <= z)!.s;
 /** Where a train is when it is first seen, and the mouth of the tunnel. */
 export const trainFrom = comesTo(1010),
   tunnelAt = comesTo(-948);
-/** Machine guns that shoot at anything low: two by each balloon, manned while it is up there, and two at the railhead. */
-export const airGuns: readonly { x: number; z: number; site?: number }[] = [
+/** Machine guns that shoot at anything low: two by each balloon, manned while it is up there, two at the railhead, and two on their airfield when that is raided. */
+export const airGuns: readonly { x: number; z: number; site?: number; field?: true }[] = [
   { x: 520, z: 460, site: 0 },
   { x: 620, z: 580, site: 0 },
   { x: 610, z: 180, site: 1 },
@@ -163,6 +174,8 @@ export const airGuns: readonly { x: number; z: number; site?: number }[] = [
   { x: 720, z: -470, site: 5 },
   { x: 1240, z: -270 },
   { x: 1345, z: -110 },
+  { x: 1440, z: 470, field: true },
+  { x: 1600, z: 650, field: true },
 ];
 /** Repeatable noise for laying things out: a number in [0, 1) for a place in a list. */
 export function scatter(seed: number) {

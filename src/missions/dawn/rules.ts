@@ -30,8 +30,17 @@ export const patrolRules = {
   scoutHp: { recruit: 45, regular: 60, veteran: 75 },
   aceHp: { recruit: 120, regular: 160, veteran: 170 },
   // The best man they have beside the rest: his rounds, and how long he is away between his passes.
-  aceRound: 1,
-  aceRest: 1,
+  // Each of those who may lead them, beside that and beside the other scouts: what he can take, what his rounds take,
+  // how long he stays away between passes, how much faster he comes on, and how high above he waits.
+  aces: {
+    triplane: { hp: 1, round: 1, rest: 1, gain: 0, high: 60 },
+    black: { hp: 0.85, round: 1.5, rest: 1.15, gain: 8, high: 170 },
+    brother: { hp: 0.55, round: 0.7, rest: 1.25, gain: 0, high: 60 },
+  },
+  // The last of the brothers stays away less long.
+  revenge: 0.55,
+  // One who has lost them in a cloud looks for them so long before he comes on again.
+  loses: 3 * 30,
   // Scouts that come after the first balloon, and how many are left to fight before the train.
   scouts: { recruit: 1, regular: 2, veteran: 3 },
   // The ammunition train: wagons, guns and engine in all, and in the one that follows if it gets away; metres
@@ -55,12 +64,28 @@ export const patrolRules = {
     gunReach: 430,
     gunRound: { recruit: 0.9, regular: 1.5, veteran: 1.1 },
   },
+  // Their airfield: how many scouts stand on it; what
+  // each takes, and what a round does to it; the petrol, and how far its fire reaches; from how far off they hear
+  // the players, ticks till the first of them rolls, and from one to the next.
+  field: {
+    planes: 8,
+    hp: { recruit: 30, regular: 38, veteran: 42 },
+    round: 6,
+    petrol: 60,
+    blaze: 62,
+    heard: 600,
+    wakes: 12 * 30,
+    scramble: { recruit: 14 * 30, regular: 11 * 30, veteran: 9.5 * 30 },
+    // Off the ground he climbs away first, so long, before he turns on anybody.
+    climbs: 8 * 30,
+  },
   // With a second crew of players: so many more balloons, wagons (and in the second train), scouts in the big
   // dogfight, planes and friends to win it, enemies deadly to a friend at once, and machines to spare.
   pair: {
     balloons: 2,
     cars: 3,
     second: 2,
+    parked: 4,
     circus: { recruit: 4, regular: 5, veteran: 6 },
     need: { recruit: 3, regular: 4, veteran: 5 },
     deadly: 1,

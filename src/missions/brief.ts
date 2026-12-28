@@ -51,9 +51,9 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
   },
   "dawn-patrol": {
     name: "Dawn Patrol",
-    line: "One flies, one shoots. Burn the balloons and bomb a train.",
+    line: "One flies, one shoots. Burn the balloons, then bomb a train or an airfield.",
     intention:
-      "Take off with the squadron and cross the front together. Then shoot down the enemy balloons, bomb the train, win the dogfight on the way back, put out the fire in your engine, and glide home.",
+      "Take off with the squadron and cross the front together. Then shoot down the enemy balloons, bomb a train or an airfield, win the dogfight on the way back, put out the fire in your engine, and glide home.",
     method:
       "The plane goes where the pilot looks. W is faster, S is slower. The gunner shoots enemy planes, drops the bombs and fixes fuel leaks. Aim ahead of a moving plane. If an enemy is behind one of our planes, help him. If the engine burns, the gunner holds E to climb out and put it out, and the pilot flies straight. The gunner can press 4 to mark a plane for the pilot. Alone, a bot takes the other seat. Press 1 to fly or 2 for the rear gun. With 3 or 4 players there are two planes: stay together, and keep the enemy off each other.",
     veteran: "On Hard there are more enemy fighters, and only one spare plane.",

@@ -3,6 +3,7 @@
 // plan (data, on the map as MapDefinition.mission), a state that goes to every
 // player's screen (Game.mission) and a script (src/missions/scripts.ts).
 import type { V3 } from "../engine/vec";
+import type { Sky } from "../flight/clouds";
 import type { MapDefinition } from "../map";
 import type { Command } from "../command";
 import type { AeroplaneKind } from "../flight/model";
@@ -137,10 +138,16 @@ export interface AirState {
   train: number[];
   /** How far along the railway each is (src/flight/land.ts railAt), and how fast it goes, metres a second. */
   line: { at: number[]; speed: number[] };
+  /** What they are sent to after the balloons: the train, or an airfield. */
+  raid: "train" | "field";
+  /** The scouts on that airfield (src/missions/dawn/airfield.ts): what each has left, 0 burned and -1 off the ground; and their petrol. */
+  parked: number[];
+  petrol: number;
   /** What is left of the winch at each place a balloon can stand, by its id. */
   winches: number[];
-  /** The weather of this flight: a clear morning, broken cloud, or low cloud and haze. */
-  sky: 0 | 1 | 2;
+  /** The weather of this flight (src/flight/clouds.ts), and who leads the enemy (src/missions/dawn/ace.ts). */
+  sky: Sky;
+  ace: "triplane" | "black" | "brother";
   /** Machine guns on the ground, by src/flight/land.ts airGuns. */
   guns: number[];
   /** Bombs on their way down. */
@@ -402,7 +409,20 @@ export type MissionEvent =
   | {
       type: "mission";
       phase: "burst";
-      kind: "archie" | "hit" | "bomb" | "wagon" | "crash" | "balloon" | "plane" | "shell" | "shrapnel" | "well" | "green" | "red";
+      kind:
+        | "archie"
+        | "hit"
+        | "bomb"
+        | "petrol"
+        | "wagon"
+        | "crash"
+        | "balloon"
+        | "plane"
+        | "shell"
+        | "shrapnel"
+        | "well"
+        | "green"
+        | "red";
       at: V3;
     }
   | {
@@ -427,6 +447,8 @@ export type MissionEvent =
         | "engineStops"
         | "gunWagon"
         | "trainAway"
+        | "scramble"
+        | "petrol"
         | "melee"
         | "fled"
         | "aceHurt"

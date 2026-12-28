@@ -7,31 +7,17 @@ import type { BattleFxCore as BattleFx } from "../battle-fx";
 import type { V3 } from "../engine/vec";
 import { patrolRules } from "../missions/dawn/rules";
 import type { FlightCrew, MissionState, Plane } from "../missions/types";
-import { poseMounted, type MountedParts } from "../render/mounted-gun";
-import {
-  airman,
-  brisfit,
-  brisfitElevator,
-  brisfitRudder,
-  gunFlash,
-  ringDrum,
-  ringFeet,
-  ringGun,
-  ringGunParts,
-  ringHandle,
-  ringLeg,
-  ringMount,
-} from "./aircraft";
+import { airman, brisfit, brisfitElevator, brisfitRudder, gunFlash } from "./aircraft";
 import { aerodrome } from "./land";
 import { attitude, type Pose } from "./pose";
-import { gunnerEye, ringGunRules, wingEye } from "./ring-gun";
+import { ringGunRules, wingEye } from "./ring-gun";
+import { RingGunView } from "./ring-gun-view";
 import { bomb } from "./scenery";
 import { Shape, tint } from "./shape";
 import { mechanic, type Stage } from "./squadron-view";
 
 const deg = 180 / Math.PI;
-const q3 = new pc.Quat(),
-  at1 = new pc.Vec3(),
+const at1 = new pc.Vec3(),
   at2 = new pc.Vec3();
 /** What a player's screen makes of one machine: which seat of hers he is in, and what the man on her gun is doing. */
 export interface CrewSeen {
@@ -70,19 +56,19 @@ export class CrewView {
   private racks: pc.Entity[] = [];
   private pilot: pc.Entity;
   private gunner: pc.Entity;
-  private gun!: pc.Entity;
-  private mount!: pc.Entity;
-  private legs: pc.Entity[] = [];
-  private flash!: pc.Entity;
-  private noseFlash!: pc.Entity;
+  private gun: RingGunView;
+  private noseFlash: pc.Entity;
   private hands: pc.Entity[] = [];
-  /** The rear gun and what hands work on it. */
-  lewis!: MountedParts;
-  /** The player at this screen has it. */
-  manned = false;
+  /** The rear gun and what hands work on it, while the player at this screen has it. */
+  get manned() {
+    return this.gun.manned;
+  }
+  /** She is a wreck: nobody has the gun any more. */
+  leave() {
+    this.gun.manned = undefined;
+  }
   /** Rounds it has fired since it was last drawn. */
   fired = 0;
-  private firedAt = -100;
   private climber?: pc.Entity;
   private spray = 0;
   private seed = 1;
@@ -102,7 +88,14 @@ export class CrewView {
     this.elevator = hinge("elevator", () => brisfitElevator(), brisfit.elevator);
     this.pilot = hinge("pilot", () => airman(), brisfit.pilotEye);
     this.gunner = hinge("observer", () => airman(true), brisfit.gunnerEye);
-    this.buildGun(hinge, glow);
+    this.gun = new RingGunView((name, make, o, on = root, lit) => {
+      const e = stage.place(name, stage.shape(name, make), on, !lit, lit ? glow : undefined);
+      e.setLocalPosition(o.x, o.y, o.z);
+      return e;
+    });
+    this.noseFlash = stage.place("gun flash", stage.shape("gun flash", gunFlash), root, false, glow);
+    this.noseFlash.enabled = false;
+    this.noseFlash.setLocalPosition(0, 0.45, -2.75);
     this.hands = brisfit.dials.map((d) =>
       hinge(
         "dial hand",
@@ -117,36 +110,6 @@ export class CrewView {
     this.racks = Array.from({ length: 10 }, (_, i) =>
       hinge("bomb", bomb, { x: (i % 2 ? 1 : -1) * (0.75 + Math.floor(i / 2) * 0.33), y: -1.12 + Math.floor(i / 2) * 0.01, z: -0.95 }),
     );
-  }
-  private buildGun(hinge: (name: string, make: () => Shape, o: V3) => pc.Entity, glow: pc.StandardMaterial) {
-    this.gun = hinge("ring gun", ringGun, brisfit.ring);
-    this.mount = hinge("gun ring", ringMount, brisfit.ring);
-    this.legs = ringFeet.map(() => hinge("gun bow", ringLeg, brisfit.ring));
-    const part = (name: string, make: () => Shape, at: readonly [number, number, number]) => {
-      const e = this.stage.place(name, this.stage.shape(name, make), this.gun);
-      e.setLocalPosition(...at);
-      return e;
-    };
-    const drum = part("drum", ringDrum, ringGunParts.drum),
-      handle = part("cocking handle", ringHandle, ringGunParts.handle);
-    this.lewis = {
-      style: "pan",
-      frame: this.gun,
-      feed: drum,
-      feedAt: new pc.Vec3(...ringGunParts.drum),
-      crank: { joint: handle, at: new pc.Vec3(...ringGunParts.handle), knob: [0.045, 0, 0], turn: 0, draw: 0.1 },
-      grips: ringGunParts.grips,
-      upright: true,
-    };
-    const flash = (parent: pc.Entity) => {
-      const e = this.stage.place("gun flash", this.stage.shape("gun flash", gunFlash), parent, false, glow);
-      e.enabled = false;
-      return e;
-    };
-    this.flash = flash(this.gun);
-    this.flash.setLocalPosition(0, 0.012, -ringGunRules.muzzle);
-    this.noseFlash = flash(this.root);
-    this.noseFlash.setLocalPosition(0, 0.45, -2.75);
   }
   /** Everything about her for this frame; `engine` is how hard it runs, 0 to 1. Returns the rounds that have just left the gun at this screen. */
   draw(o: CrewSeen, p: Plane, c: FlightCrew, m: MissionState, pose: Pose, engine: number, tick: number, dt: number, tail: V3): Tracer[] {
@@ -203,42 +166,10 @@ export class CrewView {
   }
   // The gun lies along the observer's look, on the side of the ring he has pulled it to.
   private drawGun(o: CrewSeen, pose: Pose, mans: boolean, tick: number, own: V3): Tracer[] {
-    const G = ringGunRules,
-      looks = mans ? o.look : (o.gunner ?? { yaw: pose.yaw + Math.PI, pitch: 0.1 }),
-      rel = looks.yaw - pose.yaw;
-    if (this.fired) this.firedAt = tick;
-    if (this.firedAt > tick) this.firedAt = -100;
-    const since = tick - this.firedAt,
-      kick = Math.max(0, 1 - since / 2.5) * 0.028;
-    if (mans) {
-      // Under his own eye, wherever the machine and her shaking have put it.
-      this.gun.setRotation(o.camera.getRotation());
-      this.gun.setPosition(o.camera.getWorldTransform().transformPoint(at1.set(0, -G.below, -(G.reach - kick))));
-    } else {
-      const roll = pose.roll * 0.55 * Math.cos(rel);
-      this.gun.setRotation(attitude({ yaw: looks.yaw, pitch: looks.pitch, roll }, q3));
-      const e = gunnerEye(pose, looks);
-      this.turn.transformVector(at1.set(e.x, e.y, e.z), at1);
-      q3.transformVector(at2.set(0, -G.below, -(G.reach - kick)), at2);
-      this.gun.setPosition(pose.x + at1.x + at2.x, pose.y + at1.y + at2.y, pose.z + at1.z + at2.z);
-    }
-    this.manned = mans;
-    poseMounted(this.lewis, o.gunner?.drum);
-    this.gunner.setLocalEulerAngles(0, -rel * deg, 0);
-    this.mount.setLocalEulerAngles(0, -rel * deg, 0);
-    // The bow reaches from the ring to the gun, however he holds it.
-    const c = ringGunParts.cradle,
-      cradle = this.gun.getWorldTransform().transformPoint(at1.set(c.x, c.y, c.z)),
-      ring = this.mount.getWorldTransform();
-    this.legs.forEach((leg, i) => {
-      const f = ringFeet[i],
-        foot = ring.transformPoint(at2.set(f.x, f.y, f.z));
-      leg.setPosition(foot);
-      leg.lookAt(cradle);
-      leg.setLocalScale(1, 1, foot.distance(cradle));
-    });
-    this.flash.enabled = since < 0.8;
-    if (this.flash.enabled) this.flash.setLocalEulerAngles(0, 0, (Math.floor(this.firedAt * 2) * 47) % 360);
+    const looks = mans ? o.look : (o.gunner ?? { yaw: pose.yaw + Math.PI, pitch: 0.1 });
+    if (this.fired) this.gun.shot();
+    this.gun.draw(pose, looks, tick, o.gunner?.drum, mans ? o.camera : undefined);
+    this.gunner.setLocalEulerAngles(0, (pose.yaw - looks.yaw) * deg, 0);
     const fired = this.fired,
       tracers: Tracer[] = [];
     this.fired = 0;
@@ -247,8 +178,10 @@ export class CrewView {
     const eye = o.camera.getPosition(),
       n = o.camera.forward;
     for (let i = 0; i < fired; i++) {
-      const from = this.gun.getWorldTransform().transformPoint(at1.set(0, 0.012, -G.muzzle)),
-        d = at2.set(eye.x + n.x * G.zero - from.x, eye.y + n.y * G.zero - from.y, eye.z + n.z * G.zero - from.z).normalize();
+      const from = this.gun.muzzle(at1),
+        d = at2
+          .set(eye.x + n.x * ringGunRules.zero - from.x, eye.y + n.y * ringGunRules.zero - from.y, eye.z + n.z * ringGunRules.zero - from.z)
+          .normalize();
       tracers.push({
         x: from.x,
         y: from.y,

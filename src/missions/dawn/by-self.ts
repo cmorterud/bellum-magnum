@@ -2,12 +2,14 @@
 import { angleDelta, turnToward } from "../../awareness";
 import { idle, type Command } from "../../command";
 import type { V3 } from "../../engine/vec";
-import { aerodrome, tunnelAt } from "../../flight/land";
+import { aerodrome, foeField, parkedAt, tunnelAt } from "../../flight/land";
 import { toward } from "../../flight/model";
 import type { Soldier } from "../../sim-types";
 import type { Game } from "../../simulation";
 import { onDifficulty } from "../crew";
 import type { FlightCrew, MissionState, Plane } from "../types";
+import { isAce } from "./ace";
+import { fieldMark } from "./airfield";
 import { apart, flat, lead } from "./planes";
 import { balloonsUp, carAt, crewOf, flyingCrews, foes, planeOf, trainMark } from "./state";
 import { patrolRules as R } from "./rules";
@@ -131,19 +133,22 @@ function flyBySelf(g: Game, m: MissionState, a: FlightCrew, own: Plane): Command
       c.fire = d < 330 && Math.abs(angleDelta(own.yaw, way.yaw)) < 0.045 && Math.abs(own.pitch - way.pitch) < 0.05;
       throttle(0.9);
     }
-  } else if (m.stage === "train") {
-    // Up behind it, low and level along the line, and round again.
-    const at = trainMark(air);
-    if (at === undefined) return c;
-    const q = carAt(air, at),
+  } else if (m.stage === "train" || m.stage === "field") {
+    // Up behind it, low and level along the line of them, and round again.
+    const at = trainMark(air),
+      stands = fieldMark(air, own),
+      // Down the rows from whichever end he is at, and straight on once he is on his way.
+      south = auto.run ? Math.cos(own.yaw) < 0 : own.z < foeField.z;
+    if (at === undefined && !stands) return c;
+    const q = at === undefined ? { ...stands!, yaw: south ? Math.PI : 0 } : carAt(air, at),
       n = { x: Math.sin(q.yaw), z: -Math.cos(q.yaw) },
       // How far behind it he is, and how far to its right.
       back = (q.x - own.x) * n.x + (q.z - own.z) * n.z,
       aside = -(own.x - q.x) * n.z + (own.z - q.z) * n.x;
     const level = (ahead: number) => ({ x: q.x + n.x * ahead, y: q.y + 85, z: q.z + n.z * ahead });
     if (!auto.run) {
-      look(along(own, level(-520)));
-      if (back > 330 && Math.abs(aside) < 260) auto.run = true;
+      look(along(own, level(stands ? -400 : -520)));
+      if (back > (stands ? 250 : 330) && Math.abs(aside) < 260) auto.run = true;
     } else {
       look(along(own, level(180 - Math.max(0, back))));
       // The guns at its tail first, if they can be shot away on the way in.
@@ -153,14 +158,16 @@ function flyBySelf(g: Game, m: MissionState, a: FlightCrew, own: Plane): Command
         c.fire = Math.abs(angleDelta(own.yaw, way.yaw)) < 0.04 && Math.abs(own.pitch - way.pitch) < 0.04;
       }
       const fall = bombFall(own, air);
-      c.grenade = air.train.some((hp, i) => hp > 0 && air.line.at[i] < tunnelAt && flat(carAt(air, i), fall) < 7);
+      c.grenade =
+        air.train.some((hp, i) => hp > 0 && air.line.at[i] < tunnelAt && flat(carAt(air, i), fall) < 7) ||
+        air.parked.some((hp, i) => hp > 0 && flat(parkedAt(i), fall) < 11);
       if (back < -130) delete auto.run;
     }
     throttle(0.8);
   } else if (m.stage === "melee" || escorts(m, a, own)) {
     // Whoever is on a friend's tail first, then the nearest; round again when he gets too close.
     const by = foes(m)
-        .filter((q) => (m.stage === "home" || q.kind !== "triplane") && m.tally[`flees${q.id}`] === undefined)
+        .filter((q) => (m.stage === "home" || !isAce(q)) && m.tally[`flees${q.id}`] === undefined)
         .sort((x, y) => apart(x, own) - (x.onTail ? 400 : 0) - apart(y, own) + (y.onTail ? 400 : 0))[0],
       d = by ? apart(by, own) : 0;
     if (!by) return c;

@@ -520,13 +520,22 @@ export function gunFlash() {
   return s;
 }
 
-/** Albatros D.V and Fokker Dr.I. */
-export function scoutBody(kind: "albatros" | "triplane") {
-  const s = new Shape();
-  if (kind === "albatros") {
-    const ply = tint("#b98d4d"),
-      top = tint("#5f5a52"),
-      under = tint("#8d9aa0");
+/** How each is painted: body, nose, wings above and below, and the rudder. */
+const paint = {
+  albatros: { body: "#b98d4d", nose: "#7d2b22", top: "#5f5a52", under: "#8d9aa0", tail: "#b98d4d" },
+  black: { body: "#1b1a1c", nose: "#bdb6a6", top: "#201f22", under: "#3a393d", tail: "#e4ded0" },
+  triplane: { body: "#a3201a", nose: "#2a2a29", top: "#a3201a", under: "#c0463c", tail: "#e6e1d3" },
+  brother: { body: "#23588f", nose: "#d9a92c", top: "#23588f", under: "#6f9cc0", tail: "#d9a92c" },
+};
+/** Albatros D.V and Fokker Dr.I, in the paint of whoever flies it. */
+export function scoutBody(kind: keyof typeof paint) {
+  const s = new Shape(),
+    look = paint[kind],
+    three = kind === "triplane" || kind === "brother";
+  if (!three) {
+    const ply = tint(look.body),
+      top = tint(look.top),
+      under = tint(look.under);
     // A shark of a body in varnished ply, round everywhere.
     const rings = [
       [-3.2, 0, 0.1, 0.1],
@@ -539,7 +548,7 @@ export function scoutBody(kind: "albatros" | "triplane") {
       [3.4, 0.12, 0.1, 0.2],
       [3.9, 0.14, 0.03, 0.12],
     ].map(([z, y, w, h]) => hoop(z, y, w, h, 0.12, 16));
-    s.loft(rings, (j) => (j < 2 ? tint("#7d2b22") : ply));
+    s.loft(rings, (j) => (j < 2 ? tint(look.nose) : ply));
     s.tube([-0.12, 0.52, -2.3], [-0.12, 0.52, -0.7], 0.05, tint("#2b2c2c"), 8);
     s.tube([0.12, 0.52, -2.3], [0.12, 0.52, -0.7], 0.05, tint("#2b2c2c"), 8);
     s.box(0, 0.6, -1.9, 0.2, 0.24, 0.9, tint("#3a3b3a"));
@@ -558,8 +567,8 @@ export function scoutBody(kind: "albatros" | "triplane") {
     }
     wing(s, { x0: -1.6, x1: 1.6, y: 0.16, z: 2.9, chord: 1.15, top, under, tip: 1.2 });
   } else {
-    const red = tint("#a3201a"),
-      pale = tint("#c0463c");
+    const red = tint(look.body),
+      pale = tint(look.under);
     const rings = [
       [-2.75, 0, 0.44, 0.44, 0],
       [-2.2, 0, 0.47, 0.47, 0],
@@ -569,7 +578,7 @@ export function scoutBody(kind: "albatros" | "triplane") {
       [2.9, 0.12, 0.05, 0.16, 0.8],
     ].map(([z, y, w, h, q]) => hoop(z, y, w, h, q, 16));
     s.loft(rings, red);
-    s.disc([0, 0, -2.7], [0, 0, -1], 0.42, tint("#2a2a29"), 16);
+    s.disc([0, 0, -2.7], [0, 0, -1], 0.42, tint(look.nose), 16);
     for (let i = 0; i < 9; i++) {
       const t = (i / 9) * Math.PI * 2;
       s.tube([Math.cos(t) * 0.1, Math.sin(t) * 0.1, -2.72], [Math.cos(t) * 0.38, Math.sin(t) * 0.38, -2.72], 0.05, tint("#5b5e5e"), 6);
@@ -581,7 +590,7 @@ export function scoutBody(kind: "albatros" | "triplane") {
     ] as const)
       wing(s, { x0: -half, x1: half, y, z, chord: 1.0, top: red, under: pale, rib: 0.3, tip: 0.5 });
     for (const side of [-1, 1]) {
-      s.box(side * 2.5, 0.35, -1.55, 0.04, 1.6, 0.2, tint("#5c1512"));
+      s.box(side * 2.5, 0.35, -1.55, 0.04, 1.6, 0.2, tint(kind === "brother" ? "#173a5e" : "#5c1512"));
       cross(s, [side * 2.85, 1.12 + 0.105, -1.85], "y", 1, 0.42);
       cross(s, [side * 2.3, -0.48 - 0.02, -1.35], "y", -1, 0.38);
       cross(s, [side * 0.27, 0.05, 1.2], "x", side, 0.27);
@@ -592,8 +601,8 @@ export function scoutBody(kind: "albatros" | "triplane") {
     wing(s, { x0: -1.35, x1: 1.35, y: 0.18, z: 2.3, chord: 0.95, top: red, under: pale, tip: 1 });
   }
   // Fin and rudder, undercarriage, and the man in it.
-  const white = kind === "triplane" ? tint("#e6e1d3") : tint("#b98d4d"),
-    tail = kind === "triplane" ? 2.75 : 3.4;
+  const white = tint(look.tail),
+    tail = three ? 2.75 : 3.4;
   for (const side of [-1, 1]) {
     const x = side * 0.02,
       v: P3[] = [
@@ -610,7 +619,7 @@ export function scoutBody(kind: "albatros" | "triplane") {
     s.tube([side * 0.72, -1.25, -1.7], [side * 0.84, -1.25, -1.7], 0.33, tint("#2b2927"), 16, 0.33, true);
   }
   s.tube([-0.7, -1.25, -1.7], [0.7, -1.25, -1.7], 0.03, tint(metal), 6);
-  s.at(0, 0.82, kind === "triplane" ? -0.35 : 0.0, 0, () => {
+  s.at(0, 0.82, three ? -0.35 : 0.0, 0, () => {
     const man = airman();
     for (let i = 0; i < man.positions.length / 3; i++) {
       s.vertex(

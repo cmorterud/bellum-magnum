@@ -4,6 +4,8 @@ import type { V3 } from "../../engine/vec";
 import { airGuns, balloonSites, landHeight } from "../../flight/land";
 import type { Game } from "../../simulation";
 import type { AirState, FlightCrew, MissionState, Plane } from "../types";
+import { aceDown, isAce } from "./ace";
+import { bombField, shotField } from "./airfield";
 import { shaken } from "./foes";
 import { burst, enemy, flat, hurt, mate, news, shownAt, sights, struck } from "./planes";
 import { carAt, flyingCrews, foes } from "./state";
@@ -58,6 +60,10 @@ export function rounds(g: Game, m: MissionState) {
         hitWagon(g, m, i, R.train.round);
       }
     }
+    if (b.remaining > 0 && s.y < floor + 2.6 && shotField(g, m, s)) {
+      b.remaining = 0;
+      burst(g, "hit", b);
+    }
     if (b.remaining > 0 && s.y < floor + 0.3) {
       b.remaining = 0;
       airGuns.forEach((q, i) => {
@@ -111,7 +117,8 @@ function downed(g: Game, m: MissionState, q: Plane, by: number) {
     m.tally[`by${by}`] = (m.tally[`by${by}`] ?? 0) + 1;
   }
   burst(g, "plane", q);
-  g.emit(q.kind === "triplane" ? { type: "mission", phase: "air", news: "aceDown" } : { type: "mission", phase: "downedScout" });
+  if (isAce(q)) aceDown(g, m);
+  else g.emit({ type: "mission", phase: "downedScout" });
 }
 export function bombs(g: Game, m: MissionState) {
   const a = m.air!;
@@ -130,6 +137,7 @@ export function bombs(g: Game, m: MissionState) {
     balloonSites.forEach((q, i) => {
       if (flat(q, b) < R.bombReach) hitWinch(g, a, i, R.winchHp);
     });
+    bombField(g, m, b);
     a.train.forEach((_, i) => {
       const off = beside(b, carAt(a, i)),
         d = Math.hypot(Math.max(0, off.side - 1.5), Math.max(0, off.along - 5));

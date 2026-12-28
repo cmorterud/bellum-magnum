@@ -9,6 +9,7 @@ import { missionRules } from "../missions/director";
 import { clockText, flownIn, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
 import { resumeOf } from "../missions/flow";
 import { missionScript } from "../missions/scripts";
+import { parkedLeft } from "../missions/dawn/airfield";
 import { balloonsUp, crewOf, mates, wagonsLeft } from "../missions/dawn/state";
 import { raidReport } from "../missions/raid-report";
 import type { MissionGoal } from "../missions/types";
@@ -42,9 +43,11 @@ export function missionStrip(g: Game) {
             ? `${balloonsUp(m.air).length} UP`
             : q.id === "train"
               ? `${wagonsLeft(m.air)} LEFT`
-              : q.id === "dogfight"
-                ? `${m.tally.fight ?? 0} OF ${m.tally.fightNeed ?? 0}`
-                : ""
+              : q.id === "field"
+                ? `${parkedLeft(m.air)} ON THE GROUND`
+                : q.id === "dogfight"
+                  ? `${m.tally.fight ?? 0} OF ${m.tally.fightNeed ?? 0}`
+                  : ""
           : "";
       const note = air || (q.until !== undefined ? `${left(g, q.until)}s` : q.done ? "✓" : "");
       return `<span class="mission-job ${state}">${escape(q.label)}${note ? ` <b>${note}</b>` : ""}</span>`;
@@ -199,13 +202,28 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   if (e.phase === "beat") return g.mission && missionScript(g.mission.id).beats?.list.find((b) => b.id === e.beat)?.says;
   if (e.phase === "air") {
     const n = e.count ?? 0,
+      ace = g.mission?.air?.ace ?? "triplane",
       crew = crewOf(g.mission, g.localPlayerId);
     // What befalls the other machine is told as news of friends, or not at all.
     if (e.crew !== undefined && e.crew !== crew?.id) return friendsNews(e.news);
     const lines: Record<typeof e.news, { text: string; good: boolean }> = {
       scouts: { text: n > 1 ? `${n} ENEMY PLANES BEHIND YOU` : "ENEMY PLANE BEHIND YOU", good: false },
-      ace: { text: "RED TRIPLANE BEHIND YOU · FLY HOME", good: false },
-      aceDown: { text: "RED TRIPLANE SHOT DOWN", good: true },
+      ace: {
+        text: {
+          triplane: "RED TRIPLANE BEHIND YOU · FLY HOME",
+          black: "BLACK PLANE HIGH ABOVE YOU · WATCH FOR HIS DIVE",
+          brother: "TWO BLUE TRIPLANES BEHIND YOU · FLY HOME",
+        }[ace],
+        good: false,
+      },
+      aceDown: {
+        text: {
+          triplane: "RED TRIPLANE SHOT DOWN",
+          black: "BLACK PLANE SHOT DOWN",
+          brother: n ? "ONE BLUE TRIPLANE DOWN · THE OTHER IS ANGRY" : "BOTH BLUE TRIPLANES DOWN",
+        }[ace],
+        good: true,
+      },
       leak: { text: "FUEL LEAK", good: false },
       plugged: { text: "LEAK FIXED", good: true },
       lost: { text: "YOUR PLANE IS GOING DOWN", good: false },
@@ -216,10 +234,12 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
       mateDown: { text: `WE LOST A PLANE · ${n} OF OURS LEFT`, good: false },
       melee: { text: `${n} ENEMY PLANES AHEAD · STAY TOGETHER`, good: false },
       fled: { text: "THEY ARE RUNNING", good: true },
-      aceHurt: { text: "THE TRIPLANE IS HIT · HE WILL BE BACK", good: true },
+      aceHurt: { text: ace === "black" ? "THE BLACK PLANE IS RUNNING · FINISH HIM" : "THE TRIPLANE IS HIT · HE WILL BE BACK", good: true },
       winch: { text: "WINCH SMASHED · THAT BALLOON STAYS UP", good: true },
       gunWagon: { text: "THE TRAIN'S GUNS ARE GONE · BOMB THE WAGONS", good: true },
       trainAway: { text: "THE TRAIN GOT AWAY · ONE MORE IS COMING", good: false },
+      scramble: { text: "THEY HEARD YOU · THEIR PLANES ARE STARTING UP", good: false },
+      petrol: { text: "THEIR PETROL IS BURNING", good: true },
       fire: { text: "ENGINE ON FIRE", good: false },
       fireOut: { text: "FIRE OUT · THE ENGINE IS FAILING", good: true },
       engineStops: { text: "THE ENGINE HAS STOPPED · GLIDE HOME", good: false },
@@ -313,7 +333,9 @@ function flightNumbers(g: Game): (readonly [string, string])[] {
       .sort((a, b) => Number(b === g.localPlayerId) - Number(a === g.localPlayerId))
       .map((id) => [`Shot down by ${name(id)}`, `${t[`by${id}`] ?? 0}`] as const),
     ["Friends saved", `${t.saved ?? 0}`],
-    ["Train", t.train === 2 ? "First try" : t.train ? "Second try" : "Got away"],
+    m.air!.raid === "field"
+      ? ["Burned on their airfield", `${t.burned ?? 0} of ${m.air!.parked.length}`]
+      : ["Train", t.train === 2 ? "First try" : t.train ? "Second try" : "Got away"],
     ["Planes home", `${mates(m).length + crews.filter((c) => c.safe).length} of 6`],
   ];
 }
