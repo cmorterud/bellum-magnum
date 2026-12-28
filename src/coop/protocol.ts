@@ -90,6 +90,7 @@ import { readParty, type Party } from "./party-id";
 // 123: a decided battle plays out on the field before it is over (src/battle-close.ts): phase "ending" and
 // Snapshot.close, with players still walking until "ended".
 // 124: the church tower's belfry and what it leaves (src/spring-offensive-map.ts): boxes both ends walk on.
+// 125: Ypres's flood ends at its banks, which no shell digs through (src/standing-water.ts): who wades, and where.
 // 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
 export const coopProtocol = 126;
 // The clock's ticks a second: every time on the wire counts these.

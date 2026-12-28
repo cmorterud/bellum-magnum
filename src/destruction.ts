@@ -26,6 +26,7 @@ import {
   type WireSegment,
 } from "./map";
 import type { Vec } from "./engine/vec";
+import { heldGround, mineBlown } from "./standing-water";
 
 export type Point = Vec & { y: number };
 export interface ExplosionProfile {
@@ -793,6 +794,22 @@ export function deformExplosion(
       for (const { x, z, h } of mound.values()) if (h > localAt(x, z) - read(x, z) + 0.01) edits.set(cellKey(x, z), localAt(x, z) - h);
     }
   };
+  // The banks that hold a flood in stay standing (src/standing-water.ts).
+  const keepBanks = () => {
+    const blown = mineBlown(map);
+    for (const [cell, carved] of edits) {
+      const x = Math.floor(cell / cellStride) - cellOffset,
+        z = (cell % cellStride) - cellOffset,
+        wx = x * terrainResolution,
+        wz = z * terrainResolution,
+        base = baseAt(x, z),
+        was = state.cuts[`${x},${z}`] ?? 0,
+        held = Math.min(base - was, heldGround(map, wx, wz, blown));
+      if (base - carved >= held) continue;
+      if (base - held <= was + 1e-6) edits.delete(cell);
+      else edits.set(cell, base - held);
+    }
+  };
   const commit = (objects: DestructionChange["objects"], wire: string[], first: boolean): DestructionChange | null => {
     // A shell into the canal throws up water, not a crater: its bed and quay
     // edges stay as they are, so a swimmer can always reach the steps.
@@ -806,6 +823,7 @@ export function deformExplosion(
           ) > -1.5
         )
           edits.delete(cell);
+    if (map.flood) keepBanks();
     if (!edits.size && !objects.length && !wire.length) return null;
     const patches = new Set<string>(),
       patched = new Set<number>();
