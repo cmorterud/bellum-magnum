@@ -10,6 +10,7 @@ import { settleOpenBattle, saveRecord } from "../career";
 import { battlePerformance } from "../engine/battle-performance";
 import { Game } from "../simulation";
 import { ListenedCollision } from "../collision-world";
+import type { Work } from "../engine/sliced-work";
 import { standToSeconds } from "../match-intro";
 import { stillNew } from "../newcomer";
 import { bestSplits } from "../training-trial";
@@ -215,6 +216,67 @@ export function resume(fromEscape = false) {
   if (document.pointerLockElement === renderer.canvas) unpause();
   else captureMouse();
 }
+const battleLevel = () => (training?.basic ? { difficulty: "recruit" as const } : training ? undefined : { difficulty });
+/** All that a battle is made with, as it stands now. */
+const battleChoices = () => {
+  const missionFrom = map.mission && resumeFor(difficulty);
+  return {
+    teamSize: training?.basic ? trainingPack!.basicTeamSize : training ? 4 : teamSize,
+    humanPlayerIds: autoplay && !training && !map.mission ? [] : [0],
+    humanTeam: playerSide(),
+    ambientArtillery: training ? false : undefined,
+    tanks: training ? !!training.basic || training.id === "tank" : tanksOn,
+    rain: !training && rainOn,
+    zeroHour: params.get("zerohour") !== "0",
+    scenes: params.get("scenes") !== "0",
+    lulls: params.get("lulls") !== "0",
+    missionFrom,
+    // They have seen the ground: straight back into it.
+    standTo: introWanted() && !missionFrom ? standToSeconds(map, introShort()) * 30 : 0,
+    // Scripted reviews assert deaths; the wounded/stretcher hooks set downs by hand.
+    wounds: renderReview ? false : undefined,
+  };
+};
+function newBattle() {
+  const battle = new Game(
+    new ListenedCollision(map, [renderer]),
+    training ? true : bots,
+    Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
+    drawBattleSeed(),
+    battleLevel(),
+    { map, ...battleChoices() },
+  );
+  battle.selectLoadout(battle.localPlayer, chosenLoadout);
+  return battle;
+}
+// The battle made while the loading cover is still up, and what it was made with.
+let ahead: { game: Game; made: string } | undefined;
+const madeWith = () => JSON.stringify([battleChoices(), battleLevel(), chosenLoadout]);
+/**
+ * Behind the loading cover: makes the battle the start button will open, on
+ * the page and in its worker, so the click has little left to do but lift the
+ * cover. start() makes another if anything was chosen differently meanwhile.
+ */
+export function* makeBattleAhead(): Work {
+  if (coopMode || training || started) return;
+  const made = madeWith(),
+    battle = newBattle();
+  setGame(battle);
+  startSimWorker();
+  yield "soldiers";
+  wearEarnedKit(battle.localPlayerId);
+  openAudio();
+  yield "soldiers";
+  yield* renderer.resetSteps(battle);
+  // Drawn once from his eyes: what a first frame has to make is made now.
+  renderer.draw(battle, 1, 0);
+  ahead = { game: battle, made };
+}
+function takeAhead() {
+  const waiting = ahead;
+  ahead = undefined;
+  return !!waiting && waiting.game === game && waiting.made === madeWith();
+}
 export function start(arrival?: TrainingArrival) {
   if (coopMode) {
     page.joinCoop();
@@ -249,44 +311,20 @@ export function start(arrival?: TrainingArrival) {
   setTrainingDebriefOpen(false);
   recording?.dispose();
   setRecording(undefined);
-  const missionFrom = map.mission && resumeFor(difficulty);
-  setGame(
-    new Game(
-      new ListenedCollision(map, [renderer]),
-      training ? true : bots,
-      Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
-      drawBattleSeed(),
-      training?.basic ? { difficulty: "recruit" } : training ? undefined : { difficulty },
-      {
-        map,
-        teamSize: training?.basic ? trainingPack!.basicTeamSize : training ? 4 : teamSize,
-        humanPlayerIds: autoplay && !training && !map.mission ? [] : [0],
-        humanTeam: playerSide(),
-        ambientArtillery: training ? false : undefined,
-        tanks: training ? !!training.basic || training.id === "tank" : tanksOn,
-        rain: !training && rainOn,
-        zeroHour: params.get("zerohour") !== "0",
-        scenes: params.get("scenes") !== "0",
-        lulls: params.get("lulls") !== "0",
-        missionFrom,
-        // They have seen the ground: straight back into it.
-        standTo: introWanted() && !missionFrom ? standToSeconds(map, introShort()) * 30 : 0,
-        // Scripted reviews assert deaths; the wounded/stretcher hooks set downs by hand.
-        wounds: renderReview ? false : undefined,
-      },
-    ),
-  );
-  game.selectLoadout(game.localPlayer, chosenLoadout);
-  startSimWorker();
+  const waiting = takeAhead();
+  if (!waiting) {
+    setGame(newBattle());
+    startSimWorker();
+  }
   if (training) training.bestSplits = bestSplits(browserStorage);
   training?.begin(game, arrival);
   tallyReporter?.flush(performance.now());
   setTallyReporter(tallyReports ? new TallyReporter((batch) => warOffice.send(batch), performance.now()) : undefined);
   setTallyAdded(undefined);
   countStart();
-  presentMatch(operationStart, walkingKeys);
+  presentMatch(operationStart, walkingKeys, waiting);
 }
-export function presentMatch(operationStart: number | undefined, walkingKeys: readonly string[]) {
+export function presentMatch(operationStart: number | undefined, walkingKeys: readonly string[], drawn = false) {
   setLives(
     training
       ? []
@@ -306,7 +344,8 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
     prepareNavigation(game.map);
     warmTankRoutes(game);
   }
-  renderer.reset(game);
+  // Made behind the loading cover: its soldiers stand there already.
+  if (!drawn) renderer.reset(game);
   battlefield.reset(game);
   combatFeedback.reset();
   firstBattle.begin(serviceCounts && !map.mission && stillNew(career));

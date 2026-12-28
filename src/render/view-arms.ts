@@ -8,6 +8,7 @@ import { armLengths } from "../weapons";
 import { viewGripFrame, viewHandGeometry, type HandSide, type ViewGripFrame, type ViewHandPose, type ViewMesh } from "../view-hand";
 import { sleeveGeometry, wristGeometry, type SleeveCut } from "../view-sleeve";
 import type { Renderer } from "../rendering";
+import type { SurfaceBaker } from "../surface-bake";
 import type { FirstPersonRig } from "./shared";
 
 export interface ViewHand {
@@ -31,8 +32,19 @@ const onSurface = (mesh: ViewMesh, surface: ModelSurface) => ({
   ...mesh,
   uvs: mesh.uvs.flatMap((_, i, a) => (i % 2 ? [] : modelUV(a[i], a[i + 1], surface))),
 });
+// Hands a worker worked out while the battlefield was built, until they are made up.
+const handsMade = new Map<string, ViewMesh>();
 export const viewHandMesh = (self: Renderer, side: HandSide, pose: ViewHandPose) =>
-  self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(viewHandGeometry(side, pose), "skin"));
+  self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(handsMade.get(side + pose) ?? viewHandGeometry(side, pose), "skin"));
+/** Starts them there: each is some 80 ms of the page's time. */
+export function askForHands(baker: SurfaceBaker) {
+  for (let i = 0; i < viewHandMeshes.length; i += 4) {
+    const poses = viewHandMeshes.slice(i, i + 4);
+    void baker
+      .make<ViewMesh[]>({ type: "hands", poses })
+      .then((made) => made?.forEach((mesh, j) => handsMade.set(poses[j].join(""), mesh)));
+  }
+}
 
 const grips = new Map<string, { wrist: pc.Vec3; turn: pc.Quat }>();
 function gripOf(side: HandSide, pose: ViewHandPose) {

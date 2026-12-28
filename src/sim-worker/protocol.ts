@@ -15,8 +15,6 @@ import type { BotSettings, Event, Team } from "../sim-types";
 export type SimBattle = {
   map: CoopMapId;
   mode: CoopMode;
-  /** coopMapRevision of the page's map: the worker refuses a different one. */
-  revision: string;
   bots: boolean;
   durationTicks: number;
   seed: number;
@@ -49,6 +47,8 @@ export type SimBattle = {
 export type SimInput = { command: Command; bot?: boolean };
 
 export type PageMessage =
+  /** The battlefield a start will name: laid out, with its routes, while the page is still building it. */
+  | { type: "prepare"; map: CoopMapId; mode: CoopMode }
   | { type: "start"; battle: SimBattle }
   | { type: "step"; inputs: SimInput[] }
   | { type: "loadout"; kit: Loadout }

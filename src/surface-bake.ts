@@ -14,6 +14,17 @@ import { groundLayerPixels } from "./ground-layers";
 import { vehiclePlatePixels } from "./vehicle-surfaces";
 import { propDetailPixels } from "./engine/render/prop-detail";
 import { drawWeaponSurface, type WeaponSurface } from "./weapon-surfaces";
+import { earthPixels } from "./environment-surface";
+import type { Crater } from "./destruction";
+import type { CraterSoil } from "./crater-marks";
+import type { MapDefinition } from "./map";
+import type { Work } from "./engine/sliced-work";
+import { layChurn, type ChurnGrid } from "./ground-surface";
+import type { MapLook } from "./map-look";
+import { revetmentMaps, type Finish } from "./revetment-surfaces";
+import type { HandSide, ViewHandPose, ViewMesh } from "./view-hand";
+import { groundCuts, groundMap, type GroundCuts, type GroundMap, type GroundPatch } from "./ground-work";
+import type * as pc from "playcanvas";
 
 export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
 /** A surface, or the soldiers' 2048x1024 material atlas (src/model-surfaces.ts, most of a second to bake). */
@@ -22,6 +33,10 @@ export type WeaponBake = `weapon-${WeaponSurface}-${number}`;
 export type BakeKind =
   | BakedSurface
   | "model-atlas"
+  /** The map-sized soil of the battlefield the baker was given (src/ground-surface.ts), 1024 on a side. */
+  | "ground-atlas"
+  | "earth"
+  | "chalk"
   | "cut-earth"
   | "ground-layers"
   | "foliage"
@@ -29,6 +44,7 @@ export type BakeKind =
   | "prop-detail"
   | "cloak-wool"
   | "cloak-canvas"
+  | `revetment-${Finish}`
   | WeaponBake;
 export const weaponBake = (kind: WeaponSurface, size: number): WeaponBake => `weapon-${kind}-${size}`;
 export interface SurfaceSet {
@@ -37,12 +53,26 @@ export interface SurfaceSet {
   gloss: Uint8Array;
 }
 
+/** All that a battlefield's soil is painted from: the map without what stands on it. */
+export type PaintedMap = Omit<MapDefinition, "destruction" | "offensive">;
+export function paintedMap(map: MapDefinition): PaintedMap {
+  // How it is attacked links to other maps by function, which can't cross to a worker.
+  const { destruction: _, offensive: _phases, ...rest } = map;
+  // Authored craters are read from their numeric grid, not the table it was made from.
+  const relief = map.terrain?.relief?.grid ? { ...map.terrain.relief, cuts: {} } : map.terrain?.relief;
+  return { ...rest, boxes: [], terrain: map.terrain && { ...map.terrain, relief } };
+}
+
 const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (architecturalTextures as string[]).includes(kind);
 /** Pixels on a side: shared 1.6 m architectural tiles are small. */
 export const surfaceSize = (kind: BakedSurface) => (architectural(kind) ? architectureSize : 512);
+const isRevetment = (kind: BakeKind): kind is `revetment-${Finish}` => kind.startsWith("revetment-");
 const isWeaponBake = (kind: BakeKind): kind is WeaponBake => kind.startsWith("weapon-");
 export function bakeSurface(kind: BakeKind): SurfaceSet {
   if (kind === "model-atlas") return modelSurfaceAtlas();
+  if (kind === "ground-atlas") throw Error("The ground needs its battlefield (groundSurfacePixels)");
+  if (kind === "earth" || kind === "chalk") return earthPixels(512, kind === "chalk");
+  if (isRevetment(kind)) return revetmentMaps(kind.slice("revetment-".length) as Finish);
   if (isWeaponBake(kind)) {
     const [, surface, size] = kind.split("-");
     const { diffuse, normal } = drawWeaponSurface(surface as WeaponSurface, Number(size));
@@ -75,63 +105,216 @@ export const battlefieldSurfaces = (fort: boolean): BakedSurface[] => [
   ...architecturalTextures.filter((kind) => fort || kind !== "fort-stone"),
 ];
 
+/** What one of the workers is asked (src/surface-bake.worker.ts); it answers in the same order. */
+export type BakeRequest =
+  /** The battlefield, before the first job about its ground. */
+  | { type: "ground"; map: PaintedMap; ground: GroundMap; cuts: GroundCuts }
+  | { type: "bake"; kind: BakeKind }
+  | { type: "sky"; look: MapLook; sun: [number, number, number]; scales: readonly { size: number; scale: number }[] }
+  /** The player's own hands (src/view-hand.ts). */
+  | { type: "hands"; poses: readonly (readonly [HandSide, ViewHandPose])[] }
+  | { type: "patches"; keys: readonly string[]; craters: readonly (readonly Crater[] | undefined)[] };
+export type BakeAnswer =
+  | (SurfaceSet & {
+      /** With the ground's own soil: what it was painted from. */
+      churn?: ChurnGrid;
+    })
+  | GroundPatch[]
+  /** The six faces of each sky asked for. */
+  | Uint8Array[][]
+  | ViewMesh[];
+/** A texture waiting for its pixels. */
+type Filled = Pick<pc.Texture, "upload">;
+type BakePort = Pick<Worker, "onmessage" | "onerror" | "terminate"> & { postMessage(message: BakeRequest): void };
+interface Job {
+  message: BakeRequest;
+  done: (answer: BakeAnswer) => void;
+}
+interface Hand {
+  port: BakePort;
+  /** Has its copy of the ground. */
+  ground: boolean;
+  job?: Job;
+}
+/** One thread stays with the page; more than four would only wait on memory. */
+export const bakeHands = (threads = globalThis.navigator?.hardwareConcurrency ?? 4) => Math.max(1, Math.min(4, threads - 1));
+/** Patches of ground shaped in one job. */
+const patchesAJob = 12;
+
+/** Lays a texture's pixels in it. They become the texture's own copy. */
+export function layPixels(texture: Filled, pixels: Uint8Array) {
+  (texture as unknown as { _levels: unknown[] })._levels[0] = pixels;
+  texture.upload();
+}
+
+/**
+ * The page's side of the workers that bake a battlefield's surfaces and shape
+ * its ground while the page builds the rest. A texture is made at once and
+ * filled when its pixels come (`fill`); the build waits for the last of them
+ * at its very end (`settle`), before anything is drawn.
+ */
 export class SurfaceBaker {
-  private worker?: Worker;
+  private hands: Hand[] = [];
+  private queue: Job[] = [];
+  private surveyed?: MapDefinition;
+  private unanswered = new Set<() => void>();
   private baked = new Map<BakeKind, SurfaceSet>();
   private asked = new Set<BakeKind>();
-  private done = new Set<BakeKind>();
+  private owed = new Map<BakeKind, { texture: Filled; channel: keyof SurfaceSet }[]>();
+  private patches = new Map<string, GroundPatch>();
+  private keys: readonly string[] = [];
   private waiters: (() => void)[] = [];
-  constructor(useWorker = typeof Worker !== "undefined") {
-    if (!useWorker) return;
+  private field?: Extract<BakeRequest, { type: "ground" }>;
+  constructor(
+    start: (() => BakePort) | undefined = typeof Worker === "undefined"
+      ? undefined
+      : () => new Worker(new URL("./surface-bake.worker.ts", import.meta.url), { type: "module" }),
+    count = bakeHands(),
+  ) {
+    if (!start) return;
     try {
-      this.worker = new Worker(new URL("./surface-bake.worker.ts", import.meta.url), { type: "module" });
-      this.worker.onmessage = (e: MessageEvent<{ kind: BakeKind; set: SurfaceSet }>) => {
-        this.baked.set(e.data.kind, e.data.set);
-        this.done.add(e.data.kind);
-        this.wake();
-      };
-      this.worker.onerror = () => this.drop();
+      for (let i = 0; i < count; i++) this.hands.push(this.hire(start()));
     } catch {
-      this.worker = undefined;
+      this.lose();
     }
+  }
+  /** Workers are at it: what is asked for comes by itself. */
+  get live() {
+    return this.hands.length > 0;
+  }
+  private hire(port: BakePort) {
+    const hand: Hand = { port, ground: false };
+    port.onmessage = (e: MessageEvent<BakeAnswer>) => {
+      const job = hand.job;
+      hand.job = undefined;
+      job?.done(e.data);
+      this.next(hand);
+      this.wake();
+    };
+    // One that fails takes the rest with it: the page bakes what is missing (settle).
+    port.onerror = () => this.lose();
+    return hand;
+  }
+  private next(hand: Hand) {
+    const job = this.queue.shift();
+    if (!job) return;
+    hand.job = job;
+    const { message } = job;
+    if (!hand.ground && this.field && (message.type === "patches" || (message.type === "bake" && message.kind === "ground-atlas"))) {
+      hand.ground = true;
+      hand.port.postMessage(this.field);
+    }
+    hand.port.postMessage(message);
+  }
+  private ask(...jobs: Job[]) {
+    this.queue.push(...jobs);
+    this.start();
+  }
+  private start() {
+    for (const hand of this.hands) if (!hand.job) this.next(hand);
   }
   /** Starts baking these, in order; without a worker this does nothing and the page bakes on demand. */
   want(kinds: readonly BakeKind[]) {
-    if (!this.worker) return;
+    if (!this.live) return;
     for (const kind of kinds) {
       if (this.asked.has(kind)) continue;
       this.asked.add(kind);
-      this.worker.postMessage(kind);
+      this.ask({
+        message: { type: "bake", kind },
+        done: (set) => {
+          this.baked.set(kind, set as SurfaceSet);
+          for (const { texture, channel } of this.owed.get(kind) ?? []) layPixels(texture, (set as SurfaceSet)[channel]);
+          this.owed.delete(kind);
+          const { churn } = set as { churn?: ChurnGrid };
+          if (churn && this.surveyed) layChurn(this.surveyed, churn);
+        },
+      });
     }
   }
-  /** The baked pixels, handed over once (the renderer keeps the texture). */
-  take(kind: BakeKind): SurfaceSet | undefined {
-    const set = this.baked.get(kind);
-    this.baked.delete(kind);
-    return set;
+  /** The battlefield whose ground is to be shaped and painted; false when it can't be handed over. */
+  survey(map: MapDefinition, soil: CraterSoil) {
+    if (!this.live) return false;
+    this.surveyed = map;
+    this.field = { type: "ground", map: paintedMap(map), ground: groundMap(map, soil), cuts: groundCuts(map) };
+    return true;
   }
-  /** Resolves once every asked one of these is baked, or the worker has gone; undefined when nothing is outstanding. */
-  ready(kinds: readonly BakeKind[]): Promise<void> | undefined {
-    const outstanding = () => !!this.worker && kinds.some((kind) => this.asked.has(kind) && !this.done.has(kind));
-    if (!outstanding()) return undefined;
+  /** Has a worker make something else; undefined if none can. */
+  make<T extends BakeAnswer>(message: Extract<BakeRequest, { type: "sky" | "hands" }>): Promise<T | undefined> {
     return new Promise((done) => {
-      const check = () => (outstanding() ? this.waiters.push(check) : done());
+      if (!this.live) return done(undefined);
+      const lost = () => done(undefined);
+      this.unanswered.add(lost);
+      this.ask({
+        message,
+        done: (answer) => {
+          this.unanswered.delete(lost);
+          done(answer as T);
+        },
+      });
+    });
+  }
+  /** Starts shaping these patches of ground, to be taken in this order (`shaped`). */
+  shape(keys: readonly string[], craters: (key: string) => readonly Crater[] | undefined) {
+    this.keys = keys;
+    const jobs: Job[] = [];
+    for (let i = 0; i < keys.length; i += patchesAJob) {
+      const some = keys.slice(i, i + patchesAJob);
+      jobs.push({
+        message: { type: "patches", keys: some, craters: some.map(craters) },
+        done: (patches) => {
+          for (const patch of patches as GroundPatch[]) this.patches.set(patch.key, patch);
+        },
+      });
+    }
+    // Ahead of the textures: much of the build stands on the ground.
+    this.queue.unshift(...jobs);
+    this.start();
+  }
+  /** The patches in the order asked for. One that a lost worker never sent comes as its key alone. */
+  *shaped(take: (patch: GroundPatch | string) => void): Work {
+    for (const key of this.keys) {
+      if (this.live && !this.patches.has(key)) yield this.until(() => this.patches.has(key));
+      take(this.patches.get(key) ?? key);
+      this.patches.delete(key);
+      yield "terrain";
+    }
+    this.keys = [];
+  }
+  /** Fills the texture with a channel of what is being baked, now or when it comes. */
+  fill(texture: Filled, kind: BakeKind, channel: keyof SurfaceSet) {
+    this.want([kind]);
+    const set = this.baked.get(kind);
+    if (set) return layPixels(texture, set[channel]);
+    this.owed.set(kind, [...(this.owed.get(kind) ?? []), { texture, channel }]);
+  }
+  /** The end of the build: waits for every pixel owed. The page bakes what lost workers never sent. */
+  *settle(bake: (kind: BakeKind) => SurfaceSet = bakeSurface): Work {
+    if (this.live) yield this.until(() => !this.owed.size && !this.unanswered.size);
+    for (const [kind, textures] of this.owed) {
+      const set = bake(kind);
+      for (const { texture, channel } of textures) layPixels(texture, set[channel]);
+      yield "surfaces";
+    }
+    this.owed.clear();
+  }
+  private until(met: () => boolean): Promise<void> {
+    return new Promise((done) => {
+      const check = () => (met() || !this.live ? done() : void this.waiters.push(check));
       check();
     });
   }
   private wake() {
-    const waiting = this.waiters;
-    this.waiters = [];
-    for (const check of waiting) check();
+    for (const check of this.waiters.splice(0)) check();
   }
-  private drop() {
-    this.worker?.terminate();
-    this.worker = undefined;
-    this.wake();
+  private lose() {
+    this.dispose();
   }
   dispose() {
-    this.worker?.terminate();
-    this.worker = undefined;
+    for (const { port } of this.hands) port.terminate();
+    this.hands = [];
+    this.queue = [];
+    for (const lost of this.unanswered) lost();
+    this.unanswered.clear();
     this.wake();
   }
 }

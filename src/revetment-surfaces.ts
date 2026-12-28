@@ -12,7 +12,7 @@
 import type { RevetmentStyle } from "./trench-dressing";
 
 export const revetmentSize = { width: 512, height: 256 } as const;
-type Finish = Exclude<RevetmentStyle, "timber">;
+export type Finish = Exclude<RevetmentStyle, "timber">;
 
 const fract = (n: number) => n - Math.floor(n);
 const hash2 = (x: number, y: number) => fract(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);

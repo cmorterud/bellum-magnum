@@ -94,7 +94,7 @@ export function roomLight(b: Building, p: Vec3, n: Vec3, extra: readonly Opening
         dz = o.at[2] - p[2];
       // Light from another storey doesn't reach this one.
       if (dy < -1.2 || dy > 2.4) continue;
-      const d = Math.hypot(dx, dy, dz) || 1,
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1,
         facing = (dx * n[0] + dy * n[1] + dz * n[2]) / d;
       sum += ((o.weight ?? 1) * Math.min(1, Math.max(0, facing * 0.6 + 0.4))) / (1 + (d / roomLightRules.reach) ** 2);
     }

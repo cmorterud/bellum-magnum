@@ -1,6 +1,6 @@
 // A solo battle run in a worker, with this page's copy fed from it.
 import { resumeFor } from "./mission-resume";
-import { isCoopMap, coopMapRevision } from "../coop/protocol";
+import { isCoopMap } from "../coop/protocol";
 import { battlePerformance } from "../engine/battle-performance";
 import { coopMode, params, renderReview, autoplay, bots, duration } from "./params";
 import { map, training, editorPatches, pageCoopMode, teamSize } from "./page-map";
@@ -45,6 +45,15 @@ const soloStepTicks = params.get("solohz") === "30" || autoplay ? 1 : 0.5;
 export let battleSeed = 12345;
 export const drawBattleSeed = () =>
   (battleSeed = map.mission && !renderReview && !params.has("playtest") ? 1 + Math.floor(Math.random() * 1e6) : 12345);
+// The first battle's worker starts with the page, and lays out the battlefield while the page builds its own.
+let early: import("../sim-worker/client").SimWorkerClient | undefined;
+if (simWorkers && isCoopMap(map.id))
+  try {
+    early = new simWorkers.SimWorkerClient();
+    early.prepare(map.id, pageCoopMode);
+  } catch {
+    // startSimWorker tries again, and says so.
+  }
 // Ticks sent ahead of the last the page has drawn: past this the battle waits for the worker.
 export const simWorkerAhead = 4;
 // The battle just built on the page, built again in the worker that will run it.
@@ -55,7 +64,8 @@ export function startSimWorker() {
   if (!simWorkers || simWorkerBroken || !isCoopMap(map.id)) return;
   let client: import("../sim-worker/client").SimWorkerClient;
   try {
-    client = new simWorkers.SimWorkerClient();
+    client = early ?? new simWorkers.SimWorkerClient();
+    early = undefined;
   } catch (error) {
     console.warn("No simulation worker; the battle runs on the page", error);
     return;
@@ -66,7 +76,6 @@ export function startSimWorker() {
     .start({
       map: map.id,
       mode: pageCoopMode,
-      revision: coopMapRevision(map),
       bots,
       durationTicks: Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
       seed: battleSeed,

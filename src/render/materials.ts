@@ -6,7 +6,7 @@
 // a renderer still sees every call go through it.
 import { nightField } from "../night";
 import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
-import { architecturePixels, architecturalTextures, architectureSize, type ArchitecturalTexture } from "../architecture-surfaces";
+import { architecturalTextures, type ArchitecturalTexture } from "../architecture-surfaces";
 import type { BillboardBuffer } from "../engine/render/billboards";
 import { GasView } from "../gas-view";
 import { gripHandGeometry } from "../hand-geometry";
@@ -19,22 +19,15 @@ import { flagCloth } from "../flag";
 import { cutEarthPixelsWork, cutEarthSize } from "../cut-earth";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "../environment-surface";
 import { finish, type Work } from "../engine/sliced-work";
-import { battlefieldSurfaces, surfaceSize, weaponBake, type BakedSurface, type SurfaceSet } from "../surface-bake";
+import { bakeSurface, battlefieldSurfaces, surfaceSize, weaponBake, type BakeKind, type SurfaceSet } from "../surface-bake";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
 import { shadedFigureShapes } from "../figure-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
-import {
-  weaponSurfaceMaps,
-  weaponSurfaceSize,
-  weaponSurfaces,
-  weaponLooks,
-  type WeaponSurface,
-  type WeaponSurfaceSet,
-} from "../weapon-surfaces";
-import { groundSurfacePixelsWork, chalkCountry } from "../ground-surface";
-import { foliageCut, foliageGeometry, foliagePixels, foliageShapes, foliageSize, type FoliageShape } from "../foliage";
+import { weaponSurfaceMaps, weaponSurfaceSize, weaponSurfaces, weaponLooks, type WeaponSurface } from "../weapon-surfaces";
+import { groundSurfacePixels, groundSurfacePixelsWork, chalkCountry } from "../ground-surface";
+import { foliageCut, foliageGeometry, foliageShapes, foliageSize, type FoliageShape } from "../foliage";
 import { groundLayerPixelsWork, groundLayerSize } from "../ground-layers";
-import { surfacePixels, dustPixels, type SurfaceKind } from "../battlefield-look";
+import { dustPixels, type SurfaceKind } from "../battlefield-look";
 import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
 import * as pc from "playcanvas";
 import { airshipKit } from "./map-models";
@@ -44,10 +37,9 @@ import { pixelsPerMetre, wireOpacityPS, wireRules } from "../engine/render/wire-
 import { centredSway, clothSway, flagDroop, rootedSway, swayKinds, windTransformVS, type SwayKind } from "../wind";
 import type { Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
-import { installCloakCloth } from "./cloaks";
 import { color, type SoldierRig, windSemantic, forestSway } from "./shared";
 
-export function texture(self: Renderer, name: string, width: number, height: number, pixels: () => Uint8Array, repeat = true) {
+export function texture(self: Renderer, name: string, width: number, height: number, pixels: () => Uint8Array | undefined, repeat = true) {
   if (!self.textures.has(name)) {
     const t = new pc.Texture(self.app.graphicsDevice, {
       name,
@@ -61,63 +53,69 @@ export function texture(self: Renderer, name: string, width: number, height: num
       addressU: repeat ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE,
       addressV: repeat ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE,
     });
-    (t.lock() as Uint8Array).set(pixels());
-    t.unlock();
+    const made = pixels();
+    // Undefined: a worker's, laid in it when they come (bakedTextures).
+    if (made) {
+      (t.lock() as Uint8Array).set(made);
+      t.unlock();
+    }
     self.textures.set(name, t);
   }
   return self.textures.get(name)!;
 }
 
+type BakedPixels = Partial<SurfaceSet>;
+function* groundLayerWork(): Work<BakedPixels> {
+  return { diffuse: yield* groundLayerPixelsWork() };
+}
+
+// The textures of one bake (src/surface-bake.ts). While a map is built behind
+// the loading cover they are made empty at once, and a worker's pixels fill
+// them before anything is drawn; otherwise the page bakes them here.
+export function* bakedTextures(
+  self: Renderer,
+  kind: BakeKind,
+  size: number | { width: number; height: number },
+  names: Partial<Record<keyof SurfaceSet, string>>,
+  bake: () => BakedPixels | Work<BakedPixels> = () => bakeSurface(kind),
+  repeat = true,
+): Work {
+  const channels = (Object.keys(names) as (keyof SurfaceSet)[]).filter((channel) => !self.textures.has(names[channel]!));
+  if (!channels.length) return;
+  const { width, height } = typeof size === "number" ? { width: size, height: size } : size;
+  if (self.surfaceBaker?.live) {
+    for (const channel of channels)
+      self.surfaceBaker.fill(
+        self.texture(names[channel]!, width, height, () => undefined, repeat),
+        kind,
+        channel,
+      );
+    return;
+  }
+  const made = bake(),
+    set = "next" in made ? yield* made : made;
+  for (const channel of channels) {
+    self.texture(names[channel]!, width, height, () => set[channel], repeat);
+    yield "surfaces";
+  }
+}
+
 // A surface's textures (and, for the ground, the shared earth tile), baked
 // as a job: the ground's atlas alone is a million texels.
 export function* prepareSurface(self: Renderer, kind: SurfaceKind | ArchitecturalTexture): Work {
-  const ground = kind === "mud";
-  const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
-  const size = ground ? 1024 : architectural ? architectureSize : 512;
-  if (!self.textures.has(`${kind}-diffuse`)) {
-    const data = ground
-      ? yield* groundSurfacePixelsWork(self.map, size)
-      : (self.surfaceBaker?.take(kind as BakedSurface) ??
-        (architectural ? architecturePixels(kind as ArchitecturalTexture, size) : surfacePixels(kind as SurfaceKind, size)));
-    for (const channel of ["diffuse", "normal", "gloss"] as const) {
-      self.texture(`${kind}-${channel}`, size, size, () => data[channel], !ground);
-      yield "ground texture";
-    }
+  const named = { diffuse: `${kind}-diffuse`, normal: `${kind}-normal`, gloss: `${kind}-gloss` };
+  if (kind !== "mud") {
+    yield* bakedTextures(self, kind, surfaceSize(kind), named);
+    return;
   }
-  if (ground && !self.textures.has("earth-diffuse")) {
-    const earth = yield* earthPixelsWork();
-    self.texture("earth-diffuse", 512, 512, () => earth.diffuse);
-    yield "ground texture";
-    self.texture("earth-normal", 512, 512, () => earth.normal);
-    yield "ground texture";
-  }
-  if (ground && !self.textures.has("cut-earth-diffuse")) {
-    // The worker bakes it from the start of the build (src/surface-bake.ts);
-    // without one it is baked here in slices.
-    const baker = self.surfaceBaker;
-    baker?.want(["cut-earth"]);
-    const waiting = baker?.ready(["cut-earth"]);
-    if (waiting) yield waiting;
-    const cut = baker?.take("cut-earth") ?? (yield* cutEarthPixelsWork());
-    self.texture("cut-earth-diffuse", cutEarthSize, cutEarthSize, () => cut.diffuse);
-    yield "ground texture";
-    self.texture("cut-earth-normal", cutEarthSize, cutEarthSize, () => cut.normal);
-    yield "ground texture";
-  }
-  if (ground && self.look?.ground && !self.textures.has("ground-layers")) {
-    const baker = self.surfaceBaker;
-    baker?.want(["ground-layers"]);
-    const waiting = baker?.ready(["ground-layers"]);
-    if (waiting) yield waiting;
-    const layers = baker?.take("ground-layers")?.diffuse ?? (yield* groundLayerPixelsWork());
-    self.texture("ground-layers", groundLayerSize, groundLayerSize, () => layers);
-    yield "ground texture";
-  }
-  if (ground && chalkCountry(self.map) && !self.textures.has("chalk-diffuse")) {
-    const chalk = yield* earthPixelsWork(512, true);
-    self.texture("chalk-diffuse", 512, 512, () => chalk.diffuse);
-    yield "ground texture";
-  }
+  yield* bakedTextures(self, "ground-atlas", 1024, named, () => groundSurfacePixelsWork(self.map, 1024), false);
+  yield* bakedTextures(self, "earth", 512, { diffuse: "earth-diffuse", normal: "earth-normal" }, () => earthPixelsWork());
+  yield* bakedTextures(self, "cut-earth", cutEarthSize, { diffuse: "cut-earth-diffuse", normal: "cut-earth-normal" }, () =>
+    cutEarthPixelsWork(),
+  );
+  if (self.look?.ground)
+    yield* bakedTextures(self, "ground-layers", groundLayerSize, { diffuse: "ground-layers" }, () => groundLayerWork());
+  if (chalkCountry(self.map)) yield* bakedTextures(self, "chalk", 512, { diffuse: "chalk-diffuse" }, () => earthPixelsWork(512, true));
 }
 
 // Textures a battle can first need when buildings break (each costs a
@@ -138,34 +136,11 @@ export function* prepareBreakageSurfaces(self: Renderer): Work {
     }
 }
 
-// Uploads the surfaces the worker baked during the terrain steps, one per
-// step. Yielding the promise makes runSliced wait for the rest without
-// holding the page; finish() runs straight on and bakes what is missing.
+// Behind the loading cover: every surface a battle here can use, made at once
+// and filled by the workers. Without them each is baked when first needed.
 export function* collectBakedSurfaces(self: Renderer): Work {
-  const baker = self.surfaceBaker;
-  if (!baker) return;
-  const kinds = battlefieldSurfaces(!!self.map.fort);
-  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate", "prop-detail", "foliage", "cloak-wool", "cloak-canvas"]);
-  if (waiting) yield waiting;
-  for (const kind of kinds) {
-    const set = baker.take(kind);
-    if (!set || self.textures.has(`${kind}-diffuse`)) continue;
-    const size = surfaceSize(kind);
-    for (const channel of ["diffuse", "normal", "gloss"] as const) {
-      self.texture(`${kind}-${channel}`, size, size, () => set[channel]);
-      yield "surfaces";
-    }
-  }
-  const atlas = baker.take("model-atlas");
-  if (atlas) installModelAtlas(self, atlas);
-  const plate = baker.take("vehicle-plate");
-  if (plate) installVehiclePlate(self, plate);
-  for (const cloth of ["wool", "canvas"] as const) {
-    const cloak = baker.take(`cloak-${cloth}`);
-    if (cloak) installCloakCloth(self, cloth, cloak);
-  }
-  const detail = baker.take("prop-detail");
-  if (detail) propDetailTexture(self, detail.diffuse);
+  if (!self.surfaceBaker?.live) return;
+  for (const kind of battlefieldSurfaces(!!self.map.fort)) yield* self.prepareSurface(kind);
 }
 
 export function surfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
@@ -195,8 +170,6 @@ export function surfaceMaterial(self: Renderer, kind: SurfaceKind | Architectura
 function buildSurfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
   const ground = kind === "mud";
   const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
-  // Shared 1.6 m architectural tiles (512 px) need no per-house large textures.
-  const size = ground ? 1024 : architectural ? architectureSize : 512;
   if (!self.textures.has(`${kind}-diffuse`)) finish(self.prepareSurface(kind));
   const m = new pc.StandardMaterial();
   m.diffuse = color(tint);
@@ -274,7 +247,7 @@ export function faceCamera(self: Renderer, entity: pc.Entity, roll = 0) {
 
 // The shared close-up weathering tile for flat-colour materials
 // (src/engine/render/prop-detail.ts): from the worker when it baked it, else drawn here.
-export function propDetailTexture(self: Renderer, pixels?: Uint8Array) {
+export function propDetailTexture(self: Renderer) {
   self.textures ??= new Map();
   let texture = self.textures.get("prop-detail");
   if (!texture) {
@@ -290,8 +263,11 @@ export function propDetailTexture(self: Renderer, pixels?: Uint8Array) {
       addressU: pc.ADDRESS_REPEAT,
       addressV: pc.ADDRESS_REPEAT,
     });
-    (texture.lock() as Uint8Array).set(pixels ?? propDetailPixels());
-    texture.unlock();
+    if (self.surfaceBaker?.live) self.surfaceBaker.fill(texture, "prop-detail", "diffuse");
+    else {
+      (texture.lock() as Uint8Array).set(propDetailPixels());
+      texture.unlock();
+    }
     self.textures.set("prop-detail", texture);
   }
   return texture;
@@ -379,13 +355,8 @@ export function cube(
 export function foliageMaterial(self: Renderer) {
   let m = self.materials.get("foliage") as pc.StandardMaterial | undefined;
   if (!m) {
-    const map = self.texture(
-      "foliage",
-      foliageSize,
-      foliageSize,
-      () => self.surfaceBaker?.take("foliage")?.diffuse ?? foliagePixels(),
-      false,
-    );
+    finish(bakedTextures(self, "foliage", foliageSize, { diffuse: "foliage" }, undefined, false));
+    const map = self.textures.get("foliage")!;
     map.srgb = true;
     m = new pc.StandardMaterial();
     m.diffuseMap = map;
@@ -586,10 +557,11 @@ export function modelMesh(
 
 // The soldiers' material atlas (src/model-surfaces.ts) as three textures:
 // from the worker when it baked one, else the page's shared copy.
-export function installModelAtlas(self: Renderer, maps?: SurfaceSet) {
+export function installModelAtlas(self: Renderer) {
   self.textures ??= new Map();
   if (self.textures.has("model-atlas-diffuse")) return;
-  const data = maps ?? sharedModelAtlas();
+  const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined,
+    data = baker ? undefined : sharedModelAtlas();
   for (const channel of ["diffuse", "normal", "gloss"] as const) {
     const texture = new pc.Texture(self.app.graphicsDevice, {
       name: `soldier ${channel}`,
@@ -603,8 +575,10 @@ export function installModelAtlas(self: Renderer, maps?: SurfaceSet) {
       addressU: pc.ADDRESS_CLAMP_TO_EDGE,
       addressV: pc.ADDRESS_CLAMP_TO_EDGE,
     });
-    (texture.lock() as Uint8Array).set(data[channel]);
-    texture.unlock();
+    if (data) {
+      (texture.lock() as Uint8Array).set(data[channel]);
+      texture.unlock();
+    } else baker!.fill(texture, "model-atlas", channel);
     self.textures.set(`model-atlas-${channel}`, texture);
   }
 }
@@ -656,10 +630,11 @@ export function modelMaterial(self: Renderer, tint: string, merged = false, shad
 
 // The vehicle plate's two textures (src/vehicle-surfaces.ts): from the
 // worker when it baked them, else drawn here.
-export function installVehiclePlate(self: Renderer, maps?: SurfaceSet) {
+export function installVehiclePlate(self: Renderer) {
   self.textures ??= new Map();
   if (self.textures.has("vehicle-plate-detail")) return;
-  const data = maps ? { detail: maps.diffuse, normal: maps.normal } : vehiclePlatePixels();
+  const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined,
+    data = baker ? undefined : vehiclePlatePixels();
   for (const channel of ["detail", "normal"] as const) {
     const texture = new pc.Texture(self.app.graphicsDevice, {
       name: `vehicle plate ${channel}`,
@@ -673,8 +648,10 @@ export function installVehiclePlate(self: Renderer, maps?: SurfaceSet) {
       addressU: pc.ADDRESS_REPEAT,
       addressV: pc.ADDRESS_REPEAT,
     });
-    (texture.lock() as Uint8Array).set(data[channel]);
-    texture.unlock();
+    if (data) {
+      (texture.lock() as Uint8Array).set(data[channel]);
+      texture.unlock();
+    } else baker!.fill(texture, "vehicle-plate", channel === "detail" ? "diffuse" : channel);
     self.textures.set(`vehicle-plate-${channel}`, texture);
   }
 }
@@ -836,65 +813,44 @@ export function weaponMaterial(self: Renderer, tint: string, base: string) {
   return material;
 }
 
-// A weapon surface's two textures. The worker's bake when it has one;
-// while it is still baking a tiny stand-in drawn here, which the end of the
-// build swaps for the full size in place (collectBakedWeapons); with no
-// worker at all (tests, tools) the page draws it at weaponSurfaceSize.
-export function installWeaponMaps(self: Renderer, kind: WeaponSurface, baked?: WeaponSurfaceSet, bakedSize = 0) {
-  const sizes = self.weaponBakeSizes;
-  const baker = self.surfaceBaker;
-  if (!baked && sizes && baker) {
-    baked = baker.take(weaponBake(kind, sizes[kind]));
-    bakedSize = sizes[kind];
-  }
-  const size = baked ? bakedSize : sizes && baker ? 16 : weaponSurfaceSize;
-  const data = baked ?? weaponSurfaceMaps(kind, size);
-  let maps = self.weaponMaps.get(kind);
-  if (!maps) {
+// A weapon surface's two textures: filled by a worker while the battlefield
+// is built, else drawn here at weaponSurfaceSize (tests, tools).
+function installWeaponMaps(self: Renderer, kind: WeaponSurface) {
+  const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined,
+    size = (baker && self.weaponBakeSizes?.[kind]) ?? weaponSurfaceSize,
+    data = baker ? undefined : weaponSurfaceMaps(kind, size),
     maps = {} as Record<"diffuse" | "normal", pc.Texture>;
-    for (const channel of ["diffuse", "normal"] as const) {
-      const texture = new pc.Texture(self.app.graphicsDevice, {
-        name: `weapon ${kind} ${channel}`,
-        width: size,
-        height: size,
-        format: channel === "diffuse" ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8,
-        mipmaps: true,
-        minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
-        magFilter: pc.FILTER_LINEAR,
-        addressU: pc.ADDRESS_REPEAT,
-        addressV: pc.ADDRESS_REPEAT,
-        anisotropy: 8,
-      });
-      self.textures.set(`weapon-${kind}-${channel}`, texture);
-      maps[channel] = texture;
-    }
-    self.weaponMaps.set(kind, maps);
-  }
   for (const channel of ["diffuse", "normal"] as const) {
-    const texture = maps[channel];
-    if (texture.width !== size) texture.resize(size, size);
-    (texture.lock() as Uint8Array).set(data[channel]);
-    texture.unlock();
+    const texture = new pc.Texture(self.app.graphicsDevice, {
+      name: `weapon ${kind} ${channel}`,
+      width: size,
+      height: size,
+      format: channel === "diffuse" ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      addressU: pc.ADDRESS_REPEAT,
+      addressV: pc.ADDRESS_REPEAT,
+      anisotropy: 8,
+    });
+    if (data) {
+      (texture.lock() as Uint8Array).set(data[channel]);
+      texture.unlock();
+    } else baker!.fill(texture, weaponBake(kind, size), channel);
+    self.textures.set(`weapon-${kind}-${channel}`, texture);
+    maps[channel] = texture;
   }
+  self.weaponMaps.set(kind, maps);
   return maps;
 }
 
-// The end of the build: waits for the worker's full-size weapon surfaces and
-// puts them into the textures every weapon material already uses.
-export function* collectBakedWeapons(self: Renderer): Work {
-  const baker = self.surfaceBaker,
-    sizes = self.weaponBakeSizes;
-  if (!baker || !sizes) return;
-  const waiting = baker.ready(weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])));
-  if (waiting) yield waiting;
-  for (const kind of weaponSurfaces) {
-    const set = baker.take(weaponBake(kind, sizes[kind]));
-    // A worker that failed leaves the stand-ins: the page draws them after all.
-    if (set) installWeaponMaps(self, kind, set, sizes[kind]);
-    else if (self.weaponMaps.get(kind)?.diffuse.width === 16) installWeaponMaps(self, kind, weaponSurfaceMaps(kind), weaponSurfaceSize);
-    else continue;
-    yield "surfaces";
-  }
+// The end of the build: every weapon surface is in hand before the first
+// soldier needs one, and every texture a worker was to fill has its pixels.
+export function* settleBakedSurfaces(self: Renderer): Work {
+  const baker = self.surfaceBaker;
+  if (!baker) return;
+  if (baker.live) for (const kind of weaponSurfaces) if (!self.weaponMaps.has(kind)) installWeaponMaps(self, kind);
+  yield* baker.settle((kind) => (kind === "ground-atlas" ? groundSurfacePixels(self.map) : bakeSurface(kind)));
 }
 
 export function riflePart(

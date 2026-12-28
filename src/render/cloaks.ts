@@ -385,11 +385,14 @@ export class CloakView {
 }
 
 /** A cloth's two tiles: from the worker when it baked them, else drawn here. */
-export function installCloakCloth(self: Renderer, cloth: CloakCloth, maps?: { diffuse: Uint8Array; normal: Uint8Array }) {
+function installCloakCloth(self: Renderer, cloth: CloakCloth) {
   if (self.textures.has(`cloak-${cloth}-diffuse`)) return;
-  const data = maps ?? cloakClothPixels(cloth);
-  for (const channel of ["diffuse", "normal"] as const)
-    self.texture(`cloak-${cloth}-${channel}`, cloakClothSize, cloakClothSize, () => data[channel]);
+  const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined,
+    data = baker ? undefined : cloakClothPixels(cloth);
+  for (const channel of ["diffuse", "normal"] as const) {
+    const texture = self.texture(`cloak-${cloth}-${channel}`, cloakClothSize, cloakClothSize, () => data?.[channel]);
+    baker?.fill(texture, `cloak-${cloth}`, channel);
+  }
 }
 
 function clothMaterial(self: Renderer, army: CloakArmy) {
