@@ -124,6 +124,8 @@ const moments = {
   ...Object.fromEntries(
     ["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-long`, { map, trace: [0, 60], traceOnly: longFrameTrace }]),
   ),
+  // The battle with no trace at all: the trace of the opening costs FPS itself, and this tells how much.
+  ...Object.fromEntries(["spring-offensive", "village", "verdun", "trenches"].map((map) => [`${map}-untraced`, { map, trace: [0, 0] }])),
   // Burn the Airship from just before the two airships meet: the ramming, the fire along her, the jump and both halves falling.
   "airship-fire": {
     map: "zeppelin",
