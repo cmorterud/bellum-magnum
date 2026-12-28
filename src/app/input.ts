@@ -58,6 +58,8 @@ import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, pickGlassesCall, gl
 import { inScope } from "./scope";
 import { openBuilding, holdOwnGun, pressValour, spendValourOn, strafeOrder, placeWork } from "./valour-hold";
 import { intro, skipIntro } from "./intro";
+import { closingNow } from "../battle-close";
+import { skipCloseShown } from "./battle-close";
 import { sceneShown, skipSceneShown } from "./phase-scene";
 import { netProfile, saveNetProfile, startNetProfile } from "./coop-page";
 import { resume, pause, start, captureMouse, unpause, mouseCaptureFailed } from "./battle-flow";
@@ -181,7 +183,7 @@ window.addEventListener("keydown", (e) => {
     if (trainingDebriefOpen) return;
     const action = escapePause.press(e, {
       started,
-      playing: started && game.phase === "playing",
+      playing: started && game.phase !== "ended",
       paused,
     });
     if (action === "resume") {
@@ -255,7 +257,7 @@ window.addEventListener("keydown", (e) => {
     training.basic.skip(game);
     return;
   }
-  if (e.code === "Enter" && !e.repeat && game.hold?.phase === "build") {
+  if (e.code === "Enter" && !e.repeat && game.hold?.phase === "build" && !closingNow(game)) {
     buttons.pendingCallWave = true;
     return;
   }
@@ -367,6 +369,8 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
   if (e.code === "Escape") escapePause.release();
+  // On the way up, so that a key still held presses nothing on the results.
+  if (e.code === "Enter" && started) skipCloseShown();
 });
 window.addEventListener("mousemove", (e) => {
   if (paused) return;
@@ -461,14 +465,14 @@ document.addEventListener("pointerlockchange", () => {
   if (document.pointerLockElement === renderer?.canvas) {
     // The mouse can arrive late, after the battle it was asked for has ended:
     // a debrief or a squad's lobby needs the pointer, so it goes straight back.
-    if (trainingDebriefOpen || (started ? game.phase !== "playing" : !coverUp())) {
+    if (trainingDebriefOpen || (started ? game.phase === "ended" : !coverUp())) {
       setMouseCapturePending(false);
       document.exitPointerLock();
       return;
     }
     setMouseCaptureNeeded(setMouseCapturePending(false));
     unpause();
-  } else if (started && game.phase === "playing") pause();
+  } else if (started && game.phase !== "ended") pause();
 });
 document.addEventListener("pointerlockerror", mouseCaptureFailed);
 document.addEventListener("visibilitychange", () => {
@@ -476,13 +480,13 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && started) {
     escapePause.release();
     document.exitPointerLock();
-    if (game.phase === "playing") pause();
+    if (game.phase !== "ended") pause();
   }
 });
 window.addEventListener("blur", () => {
   netProfile?.mark("window lost focus");
   escapePause.release();
-  if (!demo && started && game.phase === "playing") {
+  if (!demo && started && game.phase !== "ended") {
     document.exitPointerLock();
     pause();
   }
@@ -497,7 +501,7 @@ setPadPlay(
       return renderer.canvas;
     },
     get playing() {
-      return started && !paused && !trainingDebriefOpen && game.phase === "playing";
+      return started && !paused && !trainingDebriefOpen && game.phase !== "ended";
     },
     get look() {
       return { yaw, pitch };
@@ -528,7 +532,7 @@ setPadPlay(
       return buildChoices(game).length;
     },
     get next() {
-      return !!training?.basic || game.hold?.phase === "build";
+      return !!training?.basic || game.hold?.phase === "build" || (!coopMode && !!closingNow(game));
     },
     get other() {
       const p = game.localPlayer,

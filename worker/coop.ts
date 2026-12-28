@@ -1,3 +1,4 @@
+import { closeRules } from "../src/battle-close";
 import { DurableObject } from "cloudflare:workers";
 import type { AccessEnv } from "./access";
 import { InputRate } from "../src/net/input-rate";
@@ -339,7 +340,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (input?.type === "input") {
       if (input.ping !== undefined) session.ping = input.ping;
       if (input.profile) session.profileUntil = now + profileHoldMs;
-      if (room.game.phase === "playing" && input.round === this.round) room.input(seat, input, now);
+      if (room.game.phase !== "ended" && input.round === this.round) room.input(seat, input, now);
       // Nearly all there is, 60 a second from each player, and nothing the lobby lists.
       return;
     } else if (input?.type === "rematch") {
@@ -1219,6 +1220,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       map.mission ? 1 + Math.floor(Math.random() * 1e6) : undefined,
       from,
     );
+    room.game.closingTicks = shortLocalRound ? closeRules.ticks / 4 : closeRules.ticks;
     const rate = stepsPerSecond(room.stepTicks);
     clearTimeout(this.rematchTimer);
     this.rematchUntil = 0;

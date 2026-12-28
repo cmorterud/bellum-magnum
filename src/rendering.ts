@@ -22,6 +22,7 @@ import type { FieldGunModel } from "./field-gun-stats";
 import { TankView } from "./tank-render";
 import type { SidecarView } from "./sidecar-render";
 import type { CarStepFrame } from "./car-boarding";
+import type { CloseGesture } from "./battle-close";
 import type { CoopGesture } from "./coop/salute";
 import type { Snapshot } from "./coop/protocol";
 import type { ArchitectureSurface } from "./architecture-geometry";
@@ -1627,7 +1628,7 @@ export class Renderer {
   alignGripHand(rig: Pick<SoldierRig, "arms" | "rifle" | "bolt">, p: Soldier, tick: number) {
     return alignGripHand(this, rig, p, tick);
   }
-  poseGestureWrist(rig: Pick<SoldierRig, "arms">, gesture: CoopGesture) {
+  poseGestureWrist(rig: Pick<SoldierRig, "arms">, gesture: CoopGesture | CloseGesture) {
     return poseGestureWrist(this, rig, gesture);
   }
   // Cosmetic sentries and a ration party behind each line (src/rear-figures.ts),
@@ -1741,7 +1742,7 @@ export class Renderer {
   plantFeet(p: Soldier, rig: SoldierRig, dt: number, tick: number, teleported: boolean) {
     return plantFeet(this, p, rig, dt, tick, teleported);
   }
-  animateSoldier(p: Soldier, x: number, z: number, dt: number, tick: number, gesture?: CoopGesture) {
+  animateSoldier(p: Soldier, x: number, z: number, dt: number, tick: number, gesture?: CoopGesture | CloseGesture) {
     return animateSoldier(this, p, x, z, dt, tick, gesture);
   }
   ragdollPose(p: Soldier) {

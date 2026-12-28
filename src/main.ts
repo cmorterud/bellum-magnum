@@ -6,6 +6,7 @@ import "./briefing.css";
 import "./pause-page.css";
 import "./match-intro.css";
 import "./phase-scene.css";
+import "./battle-close.css";
 import { missionBriefs, starsHTML, missionRecords, missionOrders } from "./missions/brief";
 import { ctfOnly, ctfRules } from "./ctf";
 import { mapBriefing, orderLines, survivalLine } from "./briefings";

@@ -59,8 +59,9 @@ export const bundleBudgets = {
    * the last big step, which follows. Up from 1368 for the workers that shape and paint the ground, the sky and the
    * player's hands while the page builds the rest (src/surface-bake.worker.ts): they hold their own copy of that code,
    * 22 KB, and take seconds off every wait for a battle. That leaves 1% for the rest of the second round, side by side as before.
-   * Up from 1391 for the shapes of the buildings, which those workers now make as well: 22 KB. */
-  ownCodeKb: 1415,
+   * Up from 1391 for the shapes of the buildings, which those workers now make as well: 22 KB,
+   * and from 1415 for the end of a battle on the field (src/battle-close.ts), which has to start on the tick that decides it. */
+  ownCodeKb: 1420,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

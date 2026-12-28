@@ -40,6 +40,7 @@ export type RenderScene = Pick<
   | "players"
   | "tick"
   | "phase"
+  | "close"
   | "localPlayerId"
   | "localPlayer"
   | "humanPlayerIds"

@@ -79,12 +79,12 @@ export function aboutShip(root: pc.Entity, at: V3): V3 {
 export function applyVoyage(self: Renderer, g: RenderScene, tick: number, dt: number, raid: pc.Entity) {
   const view = views.get(self);
   if (!view) return;
-  const ended = g.phase === "ended",
+  const ended = g.phase !== "playing",
     bound = courseOf(g, g.scoreLimit ?? dominationScoreLimit(g.sectors.length)),
     { roll, cloud } = listAt(self.map, tick);
   // The page stops its clock under the end screen, and she goes on behind it.
   const now = performance.now();
-  if (ended) dt = Math.min(0.1, (now - view.drawn) / 1000);
+  if (g.phase === "ended") dt = Math.min(0.1, (now - view.drawn) / 1000);
   view.drawn = now;
   view.over = ended ? view.over + dt : 0;
   // A quarter of a minute to come right round.
@@ -124,7 +124,7 @@ export function applyVoyage(self: Renderer, g: RenderScene, tick: number, dt: nu
 // The gallery alight from end to end, or smoking before it catches.
 function burnGallery(self: Renderer, g: RenderScene, tick: number, dt: number) {
   const fire = galleryFire({ map: self.map, tick, mission: g.mission });
-  if (!fire || g.phase === "ended") return;
+  if (!fire || g.phase !== "playing") return;
   const { zone, alight, into } = fire,
     heat = alight ? Math.min(1, 0.35 + into / 4, 0.2 + (zone.seconds - into) / 5) : 0.02,
     points = 6;

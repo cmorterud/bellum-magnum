@@ -747,7 +747,7 @@ function fill(g: Game, t: Tank) {
 }
 
 export function damageTank(g: Game, t: Tank, amount: number, actor: number, team: Team | null) {
-  if (!alive(t) || amount <= 0 || sceneHolds(g)) return;
+  if (!alive(t) || amount <= 0 || sceneHolds(g) || g.phase === "ending") return;
   t.hp = Math.max(0, t.hp - amount);
   if (t.hp <= 0) {
     t.state = "wreck";

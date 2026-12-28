@@ -423,7 +423,7 @@ export class Player {
     const stepMs = (1000 * client.stepTicks) / side.coopTickRate;
     while (this.accumulator >= stepMs) {
       this.accumulator -= stepMs;
-      if (game.phase !== "playing" || !game.localPlayer) continue;
+      if (game.phase === "ended" || !game.localPlayer) continue;
       client.input({ ...this.command(game), firstPerson: true }, undefined, game.localPlayer);
     }
     client.alpha(now);

@@ -92,6 +92,7 @@ export function startSimWorker() {
       scenes: params.get("scenes") !== "0",
       lulls: params.get("lulls") !== "0",
       standTo: game.standTo,
+      closingTicks: game.closingTicks,
       missionFrom: map.mission && resumeFor(difficulty),
       loadout: chosenLoadout,
       tank: params.get("tank") === "1" && !autoplay,
@@ -126,7 +127,12 @@ function checkSimWorker(now: number) {
   setSimWorkerReady(false);
   // After this frame, which still holds the old battle's soldiers.
   queueMicrotask(() => {
-    if (started && game.phase === "playing") page.start();
+    if (!started || game.phase === "ended") return;
+    if (game.phase === "playing") return page.start();
+    // Already won or lost: only the results are still to come.
+    game.phase = "ended";
+    game.events = [{ type: "end", winner: game.winner, id: game.sequence + 1, tick: game.tick }];
+    page.settleTick();
   });
 }
 // The worker's batches the screen has come to, applied to this page's copy as a tick of its own is.

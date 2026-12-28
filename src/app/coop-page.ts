@@ -1,4 +1,6 @@
 // The page's side of a co-op room: setup, muster, invites, reports and net profiles.
+import { battleReason, resultWord } from "../battle-reason";
+import { offensiveSummary } from "../offensive-hud";
 import { CoopHud } from "../coop/hud";
 import { NetProfileRecorder, downloadNetProfile } from "../coop/net-profile";
 import {
@@ -126,7 +128,7 @@ export function showCoopDebrief() {
   setPaused(true);
   page.clear();
   document.exitPointerLock();
-  const result = game.winner === "draw" ? "Draw" : game.winner === game.localPlayer.team ? "Victory" : "Defeat";
+  const result = resultWord(game);
   const told = game.mission && missionReturn(game);
   const entry = serviceEntry(result, undefined, told?.win);
   const score = `${ownThenEnemy(game)
@@ -136,7 +138,8 @@ export function showCoopDebrief() {
   // round's returns and scoreboard follow.
   page.menu(
     told?.title ?? (game.hold ? holdHeadline(game) : result),
-    told?.subtitle ?? (game.hold ? holdSummary(game) : game.orders ? ordersSummary(game) : score),
+    told?.subtitle ??
+      `${battleReason(game)}. ${game.hold ? holdSummary(game) : game.orders ? ordersSummary(game) : game.offensive ? offensiveSummary(game) : score}`,
     "Ready to play again",
     () => {},
     musterHTML("coop-rematch-status", battleMode) +

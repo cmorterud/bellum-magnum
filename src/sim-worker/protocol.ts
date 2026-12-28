@@ -29,6 +29,8 @@ export type SimBattle = {
   scenes?: boolean;
   lulls?: boolean;
   standTo: number;
+  /** How long the battle plays out once it is decided (src/battle-close.ts). */
+  closingTicks?: number;
   missionFrom?: MissionResume;
   wounds?: boolean;
   loadout: Loadout;
@@ -54,6 +56,7 @@ export type PageMessage =
   | { type: "loadout"; kit: Loadout }
   | { type: "shortenStandTo"; ticks: number }
   | { type: "skipScene" }
+  | { type: "skipClose" }
   | { type: "flare"; flare: Omit<Flare, "id"> };
 
 /**

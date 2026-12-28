@@ -6,7 +6,8 @@ import { dominationRules } from "./domination";
 import { groundHeight } from "./map";
 import { flagStatus, flagsTaken, laneBonus, laneDeploy, laneSpawn, objectiveOpen } from "./offensive";
 import { laneRules } from "./offensive-lanes";
-import { OffensiveNotices, offensiveBrief, offensiveEndReason, offensiveStrip, offensiveSummary } from "./offensive-hud";
+import { battleReason } from "./battle-reason";
+import { OffensiveNotices, offensiveBrief, offensiveStrip, offensiveSummary } from "./offensive-hud";
 import { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 import { spawnDistance } from "./spawn-front";
@@ -161,7 +162,7 @@ describe("lanes", () => {
     expect(offensiveSummary(g)).toContain("took 8 of 9 flags");
     hold(g, "red", "C");
     expect(g.winner).toBe("red");
-    expect(offensiveEndReason(g)).toContain("took every flag");
+    expect(battleReason(g)).toContain("took every flag");
     expect(g.sectors.every((_, i) => !objectiveOpen(g, i))).toBe(true);
   });
 

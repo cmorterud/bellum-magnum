@@ -533,7 +533,7 @@ export function sidecarInteraction(g: Game, p: Soldier, pressed: boolean): boole
 // ---- Damage ------------------------------------------------------------------
 
 export function damageSidecar(g: Game, b: Sidecar, amount: number, actor: number, team: Team | null) {
-  if (!alive(b) || amount <= 0) return;
+  if (!alive(b) || amount <= 0 || g.phase === "ending") return;
   b.hp = Math.max(0, b.hp - amount);
   b.hitAt = g.tick;
   if (b.hp > 0) return;

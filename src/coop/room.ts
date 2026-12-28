@@ -398,7 +398,7 @@ export class CoopRoom {
   }
 
   step(now: number) {
-    if (this.game.phase !== "playing") return;
+    if (this.game.phase === "ended") return;
     this.game.walkHeld.clear();
     const commands = new Map<Seat, Command>();
     for (const seat of this.seats) {
@@ -641,6 +641,7 @@ export function battleSnapshot(
     stepTicks: g.stepTicks,
     duration: g.duration,
     phase: g.phase,
+    ...(g.close ? { close: g.close } : {}),
     winner: g.winner,
     scores: g.scores,
     players: g.players.map((p) => pose(p.id)),

@@ -2,6 +2,7 @@
 // (src/sim-worker/sim.worker.ts), or straight in a test. It builds the same
 // Game the page would, steps it on the page's inputs and hands back what the
 // page draws from (src/coop/client.ts applyCoopSnapshot).
+import { skipClose } from "../battle-close";
 import { skipScene } from "../phase-scenes";
 import { botCommand } from "../bot-brain";
 import { WorldCollision } from "../collision-world";
@@ -43,6 +44,7 @@ export class WorkerBattle {
       wounds: b.wounds,
       stepTicks: b.stepTicks,
     });
+    this.game.closingTicks = b.closingTicks ?? 0;
     this.game.selectLoadout(this.game.localPlayer, b.loadout);
     if (b.bots) {
       prepareNavigation(this.game.map);
@@ -68,7 +70,7 @@ export class WorkerBattle {
     g.navigationDeadline = start + this.battle.navigationMs;
     for (const [i, input] of inputs.entries()) {
       // Every input gets its step's events, empty after the end, so the page's count of steps in flight comes back to 0.
-      if (g.phase !== "playing") {
+      if (g.phase === "ended") {
         events.push([]);
         continue;
       }
@@ -140,6 +142,7 @@ export class WorkerBattle {
       // The intro's star shell goes out with the stand to.
       if (g.standTo) for (const f of g.flares.flares) f.endsAt = Math.min(f.endsAt, g.standTo);
     } else if (message.type === "skipScene") skipScene(g);
+    else if (message.type === "skipClose") skipClose(g);
     else g.flares.flares.push({ ...message.flare, id: ++g.flares.sequence });
   }
 }

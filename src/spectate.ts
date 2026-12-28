@@ -46,9 +46,10 @@ export class Spectator {
   /** Whether a click now moves between comrades. */
   ready(g: Watched) {
     const p = g.localPlayer;
-    if (g.phase !== "playing" || p.hp > 0 || !p.lastDeath || p.lastDeath.life !== p.deaths) return false;
+    if (g.phase === "ended" || p.hp > 0 || !p.lastDeath || p.lastDeath.life !== p.deaths) return false;
     if (this.current !== null) return true;
-    const out = outOfReinforcements(g as Game, p);
+    // Nor does anyone come back once the battle is decided.
+    const out = g.phase === "ending" || outOfReinforcements(g as Game, p);
     return g.tick - p.lastDeath.tick >= spectateRules.early && (out || p.respawnAt - g.tick >= spectateRules.least);
   }
 

@@ -21,7 +21,8 @@ import {
   redeployTicks,
   teamSpawn,
 } from "./offensive";
-import { OffensiveNotices, offensiveBrief, offensiveClock, offensiveEndReason, offensiveStrip } from "./offensive-hud";
+import { battleReason } from "./battle-reason";
+import { OffensiveNotices, offensiveBrief, offensiveClock, offensiveStrip } from "./offensive-hud";
 import { modeChoice } from "./ctf-hud";
 import { ctfMap } from "./ctf";
 import { dominationRules } from "./domination";
@@ -164,7 +165,7 @@ describe("attack and defend", () => {
     expect(g.winner).toBe("blue");
     expect(g.offensive!.result).toBe("taken");
     expect(g.scores).toEqual({ blue: 8, red: 0 });
-    expect(offensiveEndReason(g)).toBe("You took every flag");
+    expect(battleReason(g)).toBe("Your side took every flag");
   });
 
   it("is won by the defender when the clock runs out", () => {
@@ -172,7 +173,7 @@ describe("attack and defend", () => {
     run(g, plan.clock.start * 30 + 5);
     expect(g.winner).toBe("red");
     expect(g.offensive!.result).toBe("time");
-    expect(offensiveEndReason(g)).toBe("Time ran out");
+    expect(battleReason(g)).toBe("Time ran out before the last flag");
   });
 
   it("is won by the defender when the attacker's pool is spent and its last man falls", () => {

@@ -171,7 +171,7 @@ async function play(battle, index, playerCount) {
       let tick = 0;
       let far = 0;
       let shots = 0;
-      while (views.some((v) => v?.phase === "playing")) {
+      while (views.some((v) => v && v.phase !== "ended")) {
         await delay(1000);
         views = await Promise.all(pages.map(seen));
         if (views.some((v) => !v)) throw Error(`round ${round}: player ${views.findIndex((v) => !v) + 1} left the battle`);
@@ -224,7 +224,7 @@ async function play(battle, index, playerCount) {
       });
       const told = views.map((v) => `${v.winner} ${v.mission?.result ?? ""}`);
       if (new Set(told).size > 1) problems.push(`round ${round}: the screens tell the end differently (${told.join(" | ")})`);
-      if (views.some((v) => v.phase === "playing")) break;
+      if (views.some((v) => v.phase !== "ended")) break;
       await shoot(`${round}-end`);
     }
     pages.forEach((page, i) => {
