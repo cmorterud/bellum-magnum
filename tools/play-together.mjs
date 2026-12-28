@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { glArgs } from "./browser-gl.mjs";
 import { launchBrowser } from "./browser-launch.mjs";
+import { closeBrowser, FrozenPage, watchForFreeze } from "./frozen-page.mjs";
 import { everyBattle, nameOf, pick } from "./play-list.mjs";
 import { apart, togetherSummary } from "./play-through-report.mjs";
 
@@ -74,7 +75,12 @@ async function play(battle, index) {
     ],
   });
   const pages = [];
-  const seen = async (page) => page.evaluate(() => window.sectorCoopReview?.() ?? null).catch(() => null);
+  // A page between two states fails to answer once; a frozen one ends the battle.
+  const orFrozen = (otherwise) => (error) => {
+    if (error instanceof FrozenPage) throw error;
+    return otherwise;
+  };
+  const seen = async (page) => page.evaluate(() => window.sectorCoopReview?.() ?? null).catch(orFrozen(null));
   const shoot = (name) =>
     Promise.all(
       pages.map((page, i) =>
@@ -94,6 +100,7 @@ async function play(battle, index) {
       // Its own context: each player has his own saved name and seat.
       const page = await (await browser.newContext({ viewport: { width: 640, height: 400 } })).newPage();
       pages.push(page);
+      await watchForFreeze(page);
       const who = `player ${i + 1}`;
       page.on("pageerror", (e) => problems.push(`${who}: ${e.stack?.slice(0, 1000) ?? e.message}`));
       page.on("crash", () => problems.push(`${who}: the page crashed`));
@@ -150,7 +157,7 @@ async function play(battle, index) {
                 const menu = document.querySelector("#menu:not(.hidden)");
                 return /Moved out for being idle|Co-op room closed/.test(menu?.textContent) ? menu.querySelector("p").textContent : "";
               })
-              .catch(() => ""),
+              .catch(orFrozen("")),
           ),
         );
         const left = out.findIndex(Boolean);
@@ -172,7 +179,11 @@ async function play(battle, index) {
         result.worst = Math.max(result.worst, gap);
         far = gap > 12 ? far + 1 : 0;
         if (far === 8) problems.push(`round ${round}: screens put a player ${gap.toFixed(0)} m apart for 8 s (tick ${tick})`);
-        if (Date.now() - began > shots * 45_000) await shoot(`${round}-${++shots}`);
+        if (Date.now() - began > shots * 45_000) {
+          const at = Math.round((Date.now() - began) / 1000);
+          console.log(`     ${label} round ${round}, ${at} s: ticks ${views.map((v) => v.tick)}, frames ${views.map((v) => v.frames)}`);
+          await shoot(`${round}-${++shots}`);
+        }
       }
       await delay(1500);
       views = (await Promise.all(pages.map(seen))).map((v, i) => v ?? views[i]);
@@ -194,9 +205,9 @@ async function play(battle, index) {
     });
   } catch (error) {
     problems.push(`check failed: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
-    await shoot("failed");
+    if (!(error instanceof FrozenPage)) await shoot("failed");
   } finally {
-    await browser.close();
+    await closeBrowser(browser);
   }
   problems.push(...serverErrors.slice(errorsBefore).map((line) => `server: ${line}`));
   return { label, problems: [...new Set(problems)], rounds: results };
