@@ -10,6 +10,7 @@ import { cordPulled, fireLine, fireRules, gapAt } from "./airship-fire";
 import { airshipRules } from "./airship";
 import { jobRules } from "./airship-jobs";
 import { isTask } from "./airship-tasks";
+import { heldUp, troublePlaces, troubles, wheelRules } from "./airship-wheel";
 import { escort, machine, overDeck, rideRules } from "./airship-ride";
 import { levels, missionBriefs, missionRecords, recordMission, starsHTML } from "./brief";
 import { bombFrom, seenFromAbove } from "./eye/plane";
@@ -76,6 +77,26 @@ const work = (g: Game, id: string) => {
   const q = goal(g, id);
   Object.assign(g.players[0], { x: q.x, y: q.y, z: q.z, fall: null, hop: null });
   return step(g, q.ticks + 2, { interact: true }, () => clear(g));
+};
+/** Holds the wheel until the two airships meet, and puts right whatever goes wrong. Gives what happened, and what held her up. */
+const steer = (g: Game) => {
+  const m = g.mission!,
+    events: Event[] = [],
+    held: string[] = [];
+  for (let i = 0; i < 300 && m.stage === "jobs"; i++) {
+    const up = heldUp(m);
+    if (up) {
+      const before = m.tally.ram;
+      work(g, up.id);
+      // She waited for it, but for the two ticks since.
+      expect(m.tally.ram - before).toBeLessThan(0.002);
+      held.push(up.id);
+    }
+    const { x, y } = goal(g, "wheel");
+    Object.assign(g.players[0], { x: x - 0.8, y, z: 0, hp: 100, fall: null, hop: null });
+    events.push(...step(g, 15, {}, () => clear(g)));
+  }
+  return { events, held };
 };
 /** The last seconds of the turn, and the two airships meeting. */
 const meet = (g: Game) => {
@@ -587,7 +608,7 @@ describe("Burn the Airship", () => {
     expect(goal(g, "wheel").open).toBe(true);
     work(g, "wheel");
     // Standing at it he has hold of it, and she comes round the quicker.
-    step(g, (jobRules.turn / jobRules.held) * 30 + 10, {}, () => clear(g));
+    steer(g);
     expect(m.stage).toBe("burning");
     // They met bow to bow, so the way off is the tail.
     expect(goal(g, "jump").x).toBeLessThan(0);
@@ -629,6 +650,50 @@ describe("Burn the Airship", () => {
     expect(g.players[0].z).toBeCloseTo(g.players[1].z, 0);
   });
 
+  it("goes wrong twice on the way round, and waits for an engine or the ropes", () => {
+    const seen = new Set<string>();
+    for (let first = 0; first < 3; first++) {
+      const g = run(),
+        m = g.mission!;
+      step(g, 2);
+      Object.assign(m.tally, { trouble1: first, trouble2: (first + 1) % 3 });
+      Object.assign(goal(g, "wheel"), { open: true });
+      work(g, "wheel");
+      const { events, held } = steer(g);
+      const went = events.flatMap((e) => (e.type === "mission" && e.phase === "stage" && e.stage ? [e.stage] : []));
+      const wrong = went.filter((s) => (troubles as readonly string[]).includes(s));
+      expect(wrong).toEqual([troubles[first], troubles[(first + 1) % 3]]);
+      expect(held).toEqual(wrong.filter((s) => s !== "rake"));
+      expect(went.filter((s) => s === "rush")).toHaveLength(1);
+      expect(m.stage).toBe("burning");
+      for (const s of wrong) seen.add(s);
+    }
+    expect(seen.size).toBe(3);
+  });
+
+  it("has a floor and room to stand wherever something has to be put right", () => {
+    const g = run();
+    step(g, 2);
+    for (const { x, y, z } of troublePlaces) {
+      Object.assign(g.players[0], { x, y, z, vx: 0, vz: 0, fall: null, hop: null });
+      step(g, 20, {}, () => clear(g));
+      expect(g.players[0]).toMatchObject({ x: expect.closeTo(x, 0), y: expect.closeTo(y, 1), z: expect.closeTo(z, 0) });
+    }
+  });
+
+  it("spares a man who keeps his head down from the next airship's gunners", () => {
+    for (const crouched of [false, true]) {
+      const g = run();
+      const m = g.mission!;
+      step(g, 2);
+      Object.assign(goal(g, "wheel"), { open: true });
+      work(g, "wheel");
+      m.tally.rake = g.tick;
+      step(g, (wheelRules.rake.warn + wheelRules.rake.burst) * 30, { crouch: crouched }, () => clear(g));
+      expect(g.players[0].hp === 100, `crouched ${crouched}`).toBe(crouched);
+    }
+  });
+
   it("turns slower with nobody at the wheel, and is cut free by a man left alone with it", () => {
     const g = run();
     step(g, 2);
@@ -642,9 +707,9 @@ describe("Burn the Airship", () => {
       });
       return g.mission!.tally.ram - before;
     };
-    expect(turned(54.6) / turned(50)).toBeCloseTo(jobRules.held, 1);
+    expect(turned(54.6) / turned(50)).toBeCloseTo(wheelRules.held, 1);
     const crew = enemies(g)[0];
-    const events = step(g, jobRules.cutTicks + 5, {}, () => {
+    const events = step(g, wheelRules.cutTicks + 5, {}, () => {
       Object.assign(g.players[0], { x: -50, y: 0, z: 0 });
       Object.assign(crew, { hp: 100, away: undefined, downed: null, x: 54.6, y: goal(g, "wheel").y, z: 0 });
     });

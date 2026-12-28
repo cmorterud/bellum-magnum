@@ -5,6 +5,7 @@
 // enough to be taken for cover.
 import type { Box, MapDefinition } from "./map";
 import type { ArchitectureMesh, ArchitectureSurface } from "./architecture-geometry";
+import type { OpenEdges } from "./broken-boards";
 import { scatterHash } from "./ground-scatter";
 import { flat01, rgb, shaded, tile, WallFaces, type P3, type RGB } from "./wall-faces";
 
@@ -35,6 +36,8 @@ export function wallWeather(along: number, y: number, foot: number) {
 export interface WallEnds {
   low?: number;
   high?: number;
+  /** For a floor or a ceiling: its edges with nothing beyond them (src/broken-boards.ts). */
+  open?: OpenEdges;
 }
 const wallsOf = new WeakMap<MapDefinition["boxes"], Map<string, Box[]>>();
 /**

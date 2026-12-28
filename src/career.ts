@@ -312,10 +312,16 @@ export interface BattleReport {
   // Team work this battle (optional: older open battles have none).
   revives?: number;
   dressings?: number;
+  // A mission won: at what level, and whether it is that level's first star.
+  mission?: MissionWin;
 }
+export type MissionWin = { level: "recruit" | "regular" | "veteran"; star: boolean };
 // Team work pays well: saving a downed comrade is worth more than a kill,
 // because it keeps a man in the fight and costs the side no reinforcement.
 export const meritRules = { finished: 200, victory: 600, mention: 400, revive: 150, dressing: 50 };
+// A mission's few enemies score little beside a battle's hundred, so the level
+// beaten pays instead, on top of the victory; its first star pays the same again.
+export const missionMerit: Record<MissionWin["level"], number> = { recruit: 300, regular: 1000, veteran: 2500 };
 const logKept = 12;
 
 export interface Entry {
@@ -323,6 +329,8 @@ export interface Entry {
   merit: number;
   // The part of merit earned by team work.
   teamwork: number;
+  // The part earned by a mission's level, its first star counted in.
+  mission: number;
   promotedTo?: number;
   newRibbons: string[];
   newUnlocks: string[];
@@ -339,9 +347,11 @@ export function enterBattle(before: ServiceRecord, b: BattleReport, now = new Da
   const revives = count(b.revives),
     dressings = count(b.dressings);
   const teamwork = revives * meritRules.revive + dressings * meritRules.dressing;
+  const mission = won && b.mission ? missionMerit[b.mission.level] * (b.mission.star ? 2 : 1) : 0;
   const merit =
     Math.max(0, b.points) +
     teamwork +
+    mission +
     (finishedBattle ? meritRules.finished : 0) +
     (won ? meritRules.victory : 0) +
     (mentioned ? meritRules.mention : 0);
@@ -383,7 +393,17 @@ export function enterBattle(before: ServiceRecord, b: BattleReport, now = new Da
       return insigniaAfter[u.id] > insigniaBefore[u.id];
     })
     .map((u) => u.id);
-  return { record: r, merit, teamwork, promotedTo: rankAfter > rankBefore ? rankAfter : undefined, newRibbons, newUnlocks, mentioned, bar };
+  return {
+    record: r,
+    merit,
+    teamwork,
+    mission,
+    promotedTo: rankAfter > rankBefore ? rankAfter : undefined,
+    newRibbons,
+    newUnlocks,
+    mentioned,
+    bar,
+  };
 }
 
 // ── A battle in progress ─────────────────────────────────────────────────

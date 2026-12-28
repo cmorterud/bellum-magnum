@@ -14,6 +14,7 @@ import {
   type BattleResult,
   enterBattle,
   saveOpenBattle,
+  type MissionWin,
 } from "../career";
 import { type SoldierIdentity, soldierIdentity, operationOrderHead, soldierTitle } from "../soldier-record";
 import { isNameSeed, playerNameLine } from "../soldier-name";
@@ -193,7 +194,7 @@ export function endingPassage(ending: BattleEnding) {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   return `<section class="battle-ending" aria-label="How the day ended"><small>${esc(ending.honour.toUpperCase())}</small><strong>${esc(ending.title)}</strong><p>${esc(ending.text)}</p></section>`;
 }
-export function serviceEntry(result: "Victory" | "Defeat" | "Draw", honour?: string) {
+export function serviceEntry(result: "Victory" | "Defeat" | "Draw", honour?: string, mission?: MissionWin) {
   if (!serviceCounts) return "";
   clearOpenBattle(browserStorage);
   const p = game.localPlayer,
@@ -211,6 +212,7 @@ export function serviceEntry(result: "Victory" | "Defeat" | "Draw", honour?: str
     topOfSide: side.every((q) => personalPoints(game, q) < points),
     wounded: woundedThisMatch,
     ...teamworkThisMatch,
+    mission,
   });
   career = entry.record;
   saveRecord(career, browserStorage);

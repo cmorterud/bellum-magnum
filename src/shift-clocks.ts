@@ -1,3 +1,4 @@
+import { delayMoment } from "./moment-plan";
 import { shiftOrders } from "./orders";
 import type { Game } from "./simulation";
 
@@ -8,6 +9,7 @@ export function shiftClocks(g: Game, ticks: number) {
   if (g.hold) g.hold.until += ticks;
   if (g.orders) shiftOrders(g.orders, ticks);
   if (g.mine) g.mine.at += ticks;
+  delayMoment(g, ticks);
   for (const team of ["blue", "red"] as const) {
     g.artillery.readyAt[team] += ticks;
     g.assaults.readyAt[team] += ticks;

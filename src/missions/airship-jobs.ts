@@ -1,6 +1,6 @@
 // The main jobs of Burn the Airship: a charge that tears an engine car off
 // her side, the levers that let her own bombs go, and the wheel in the control
-// car, that turns her into the next airship. src/render/airship-jobs.ts draws
+// car, that turns her into the next airship (the fight for it is in airship-wheel.ts). src/render/airship-jobs.ts draws
 // what comes of them.
 import { idle, type Command } from "../command";
 import { shipsOwn } from "../airship-wreck";
@@ -12,14 +12,14 @@ import { undersideLevel } from "../zeppelin-underside";
 import { zeppelinLevels } from "../zeppelin-map";
 import { blast, dropAway, kill } from "./airship-fire";
 import type { Deal } from "./airship-deal";
+import { atWheel, heldUp, inCar, rake, raking, troubleOver, turning, wheelOf, wheelRules, wheelTied } from "./airship-wheel";
 import { isTask, taskDone, taskOrder, tasks, workTasks } from "./airship-tasks";
-import { apart, bringOn, enemies, onDifficulty, players, standing } from "./crew";
+import { apart, bringOn, onDifficulty, players } from "./crew";
 import { hearten } from "./flow";
 import type { MissionGoal, MissionState, MissionView, Post } from "./types";
 
 const { keel } = zeppelinLevels;
-const toStern = -Math.PI / 2,
-  toBow = Math.PI / 2;
+const toStern = -Math.PI / 2;
 
 export const jobRules = {
   plantTicks: 3.5 * 30,
@@ -27,20 +27,10 @@ export const jobRules = {
   fuseTicks: 9 * 30,
   out: 5,
   leverTicks: 2 * 30,
-  // Tying the wheel over; how long the turn takes then, in seconds, and how much quicker with a man at it.
+  // Tying the wheel over.
   lashTicks: 2.5 * 30,
-  turn: 60,
-  held: 1.5,
-  holdReach: 1.7,
-  // The crew need this long alone at the wheel to cut it free. She falls back this fast, in turns a second, while it is.
-  cutTicks: 3 * 30,
-  slack: 0.008,
   // Men in the control car when the party first comes for it.
   helm: { recruit: 1, regular: 1, veteran: 1 },
-  // How often one of them comes for the wheel, and how many at once: for one player, and for each more.
-  comes: { recruit: 10 * 30, regular: 8 * 30, veteran: 6.5 * 30 },
-  most: { recruit: 2, regular: 2, veteran: 3 },
-  mostEach: 0.25,
 };
 
 const helm: Post[] = [
@@ -92,26 +82,20 @@ export const jobs = (dealt: Deal): MissionGoal[] => [
   ),
 ];
 const find = (m: MissionState, id: string) => m.goals.find((q) => q.id === id)!;
-export const wheelOf = (m: Pick<MissionState, "goals">) => m.goals.find((q) => q.id === "wheel");
 /** Whether he is out where the engine car takes him with it. */
 const overSide = (c: LooseCar, p: V3) => p.z < -jobRules.out && p.y > keel - 1 && p.y < 3 && p.x > c.x0 - 0.3 && p.x < c.x1 + 0.3;
-/** Whether he has hold of the wheel. */
-export const atWheel = (m: Pick<MissionState, "goals">, p: V3) => {
-  const q = wheelOf(m);
-  return !!q && Math.abs(p.y - q.y) < 1.2 && Math.hypot(p.x - q.x, p.z - q.z) < jobRules.holdReach;
-};
-
 /** A job has been done with the hands: what follows from it. */
 export function jobDone(g: Game, m: MissionState, q: MissionGoal) {
   if (q.id === "car") {
     q.until = g.tick + jobRules.fuseTicks;
     m.orders = "Get back inside before the engine car goes";
   } else if (q.id === "wheel") {
-    m.tally.ram ??= 0;
-    m.tally.comes = g.tick + 4 * 30;
+    // Once: they could let it be cut and tie it again for the sake of their breath.
+    if (m.tally.act === undefined) hearten(g);
+    wheelTied(g, m, q);
+  } else if (q.urgent) {
     hearten(g);
-    q.until = g.tick + turnLeft(m, 1);
-    m.orders = "She's turning into the next airship. Keep them off the wheel";
+    troubleOver(g, m);
   } else if (isTask(q.id)) {
     taskDone(g, m, q);
     hearten(g);
@@ -151,8 +135,6 @@ function ready(g: Game, m: MissionState) {
   m.orders = "Go down to the control car and take the wheel";
   g.emit({ type: "mission", phase: "stage", stage: "wheel" });
 }
-const turnLeft = (m: MissionState, rate: number) => Math.ceil(((1 - (m.tally.ram ?? 0)) * jobRules.turn * 30) / rate);
-
 function carGoes(g: Game, m: MissionState, q: MissionGoal) {
   q.until = undefined;
   const c = carOf(m);
@@ -166,54 +148,16 @@ function carGoes(g: Game, m: MissionState, q: MissionGoal) {
   ready(g, m);
 }
 
-// Where the men who come for the wheel come from: down the keel's stair, and along the catwalk.
-const comeFrom: Post[] = [
-  { x: 51, y: keel, z: 1.6, yaw: toStern },
-  { x: 14, y: undersideLevel, z: 0.85, yaw: toBow },
-];
-function turning(g: Game, m: MissionState, q: MissionGoal): boolean {
-  const party = players(g).filter(standing),
-    hand = party.some((p) => atWheel(m, p)),
-    rate = hand ? jobRules.held : 1;
-  m.tally.ram = Math.round(((m.tally.ram ?? 0) + rate / (jobRules.turn * 30)) * 1e5) / 1e5;
-  q.until = g.tick + turnLeft(m, rate);
-  if (m.tally.ram >= 1) {
-    q.until = q.pull = undefined;
-    m.tally.hit = g.tick;
-    return true;
-  }
-  const theirs = enemies(g).some((p) => standing(p) && atWheel(m, p));
-  q.pull = theirs && !hand ? (q.pull ?? 0) + 1 : Math.max(0, (q.pull ?? 0) - 2);
-  if (q.pull >= jobRules.cutTicks) {
-    q.done = false;
-    q.progress = 0;
-    q.until = q.pull = undefined;
-    g.emit({ type: "mission", phase: "lost", goal: q.id, label: q.label });
-    m.orders = "They cut the wheel free. Tie it again";
-    return false;
-  }
-  if (g.tick < (m.tally.comes ?? 0)) return false;
-  m.tally.comes = g.tick + onDifficulty(g, jobRules.comes);
-  const coming = enemies(g).filter((p) => p.hp > 0 && m.roles[p.id]?.kind === "pull").length,
-    most = Math.round(onDifficulty(g, jobRules.most) + jobRules.mostEach * (players(g).length - 1));
-  // Nearly there, they have seen what is coming and nobody else sets out.
-  if (coming >= most || m.tally.ram > 0.9) return false;
-  m.tally.side = 1 - (m.tally.side ?? 0);
-  const clear = (at: Post) => party.every((p) => apart(p, at) > 9);
-  const from = [comeFrom[m.tally.side], comeFrom[1 - m.tally.side]].find(clear);
-  if (from) bringOn(g, m, from, { kind: "pull", goal: { x: q.x, y: q.y, z: q.z } });
-  return false;
-}
-
 /** Once a tick until she burns. True on the tick the two airships meet. */
 export function workJobs(g: Game, m: MissionState): boolean {
   const car = find(m, "car"),
     wheel = find(m, "wheel");
   if (car.until !== undefined && g.tick >= car.until) carGoes(g, m, car);
   workTasks(g, m);
+  rake(g, m);
   if (wheel.done && !m.tally.hit) return turning(g, m, wheel);
   // Let go, she comes round again to her old course.
-  if (m.tally.ram) m.tally.ram = Math.max(0, m.tally.ram - jobRules.slack / 30);
+  if (m.tally.ram) m.tally.ram = Math.max(0, m.tally.ram - wheelRules.slack / 30);
   return false;
 }
 /** Nobody goes hunting for the players while the wheel is what matters. */
@@ -225,6 +169,8 @@ export function wayToJob(q: MissionGoal, p: V3): V3 | undefined {
     if (p.y < keel - 0.6) return undefined;
     if (p.y < 3) return { x: 41.4, y: keel, z: -1.1 };
   }
+  // Up out of the control car: along the catwalk to the engine car's stair, or by the keel's.
+  if (q.urgent && p.y < keel - 0.6) return q.z > 5 ? { x: 44.6, y: undersideLevel, z: 9.1 } : { x: 48, y: undersideLevel, z: -1.1 };
   // Down the hatch at the stern.
   if (q.id === "radio" && p.y > keel - 0.6 && p.y < 3) return { x: -41.4, y: keel, z: 1.1 };
   return undefined;
@@ -236,7 +182,9 @@ export const jobView: Pick<MissionView, "prompt"> = {
       wheel = wheelOf(m);
     if (p.hp <= 0 || p.downed) return undefined;
     if (find(m, "car").until !== undefined && overSide(carOf(m), p)) return "<small><b>GET BACK INSIDE</b></small>";
-    if (wheel?.done && wheel.until !== undefined && atWheel(m, p)) return "<small>YOU HAVE THE WHEEL · SHE TURNS FASTER</small>";
+    if (raking(m, g.tick) && inCar(p) && !p.crouched && !p.prone) return "<small><b>GET DOWN</b></small>";
+    if (wheel?.done && wheel.until !== undefined && atWheel(m, p) && !heldUp(m))
+      return "<small>YOU HAVE THE WHEEL · SHE TURNS FASTER</small>";
     return undefined;
   },
 };

@@ -4,7 +4,8 @@ import { shapedBox } from "./box-shape";
 import { settleBuildings } from "./building-destruction";
 import { collapsedStructureParts, isStructure } from "./landmarks";
 import { fallenTreeParts, timberSupport } from "./vegetation";
-import { mineCells, mineRim, mineShape, type MineTile } from "./mine-shape";
+import type { MineTile } from "./mine-shape";
+import { tileCells } from "./moment-ground";
 import { craterShape, craterSampler, type CraterShape } from "./crater-shape";
 import { breakWalls, orphanFragments, wallBreakAt, type WallBreak } from "./wall-holes";
 import {
@@ -152,6 +153,8 @@ export interface DestructionState {
   wire?: Record<string, true>;
   // Canal swing spans swung shut (src/swing-bridge.ts).
   swings?: Record<string, true>;
+  // The battlefield's great moment once it has happened, by its id (src/moments.ts).
+  fell?: Record<string, true>;
   // Remnants of broken walls (src/wall-holes.ts), which fall when what holds them goes.
   fragments?: string[];
   // Ground-floor blast holes (src/wall-holes.ts): the hole's middle on the
@@ -250,6 +253,8 @@ export interface DestructionChange {
   laid?: WireSegment[];
   // Canal swing spans this change swung shut.
   swings?: string[];
+  // The great moment this change is the landing of (src/moments.ts).
+  fell?: string;
   // The rake of wagons that came to rest (src/rolling-stock.ts).
   rolled?: string;
   // The round hole this blast broke through walls (src/wall-holes.ts).
@@ -1028,7 +1033,7 @@ export function applyCoverChanges(
     }
   };
   collapseUnsupportedRoofs();
-  if (map.buildings) settleBuildings(map, changes, apply);
+  if (map.buildings) settleBuildings(map, changes, apply, rubble);
   const dropFragments = () => {
     for (const id of orphanFragments(map)) {
       const change = { id, hp: 0, stage: 2 };
@@ -1171,83 +1176,6 @@ export function applyCoverChanges(
   return collapses;
 }
 
-// One patch of a mine's crater (src/mine.ts), which opens over several ticks:
-// twenty shells' craters' worth of ground in one would stall the battle. The
-// first tile takes everything that stood in the crater and the wire around it.
-export function openMineTile(map: MapDefinition, tile: MineTile, at: Point, first: boolean): DestructionChange | null {
-  const state = map.destruction;
-  if (!state) return null;
-  const objects: DestructionChange["objects"] = [],
-    wire: string[] = [],
-    out = mineRim(map) + mineShape.crest;
-  if (first) {
-    for (const o of destructiblesNear(state, at, out))
-      if (o.stage !== 2 && Math.hypot(o.original.x - at.x, o.original.z - at.z) < out) objects.push({ id: o.id, hp: 0, stage: 2 });
-    for (const b of map.wireBelts ?? [])
-      if (!state.wire?.[b.id] && Math.hypot(b.x - at.x, b.z - at.z) < out + mineShape.skirt * 0.7) wire.push(b.id);
-    for (const id of wire) (state.wire ??= {})[id] = true;
-  }
-  const terrain = mineCells(map, tile),
-    patches = new Set<string>(),
-    bounds: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
-  const cells = cutCells(terrain);
-  for (const [i, { key, depth }] of terrain.entries()) {
-    const x = cells[i * 3],
-      z = cells[i * 3 + 1],
-      wx = x * terrainResolution,
-      wz = z * terrainResolution;
-    state.cuts[key] = depth;
-    bounds[0] = Math.min(bounds[0], wx);
-    bounds[1] = Math.max(bounds[1], wx);
-    bounds[2] = Math.min(bounds[2], wz);
-    bounds[3] = Math.max(bounds[3], wz);
-    // A cell on a patch's edge shapes its neighbour too.
-    for (let dx = -1; dx <= 1; dx += 2)
-      for (let dz = -1; dz <= 1; dz += 2)
-        patches.add(
-          `${Math.floor(((x + dx) * terrainResolution) / terrainPatchSize)},${Math.floor(((z + dz) * terrainResolution) / terrainPatchSize)}`,
-        );
-  }
-  if (!terrain.length && !objects.length && !wire.length) return null;
-  if (terrain.length) {
-    const previous = state.terrainRevision ?? state.revision;
-    state.terrainRevision = previous + 1;
-    recordTerrainChange(state, previous, bounds);
-    updateTerrainCutGrid(map, previous, cells);
-  }
-  const failingBefore = new Set(Object.keys(state.failing ?? {}));
-  const raised: string[] = [],
-    collapses = applyCoverChanges(map, objects, at, terrain.length ? bounds : undefined, raised);
-  // Nothing is left lying where the charge was: no heap of what fell, no log.
-  for (const id of raised) {
-    const o = state.objects[id],
-      change = objects.find((q) => q.id === id);
-    if (!change || Math.hypot(o.original.x - at.x, o.original.z - at.z) >= out) continue;
-    change.hp = 0;
-    change.stage = 2;
-    setCoverDamage(map, o, change);
-  }
-  const failing = Object.keys(state.failing ?? {}).filter((id) => !failingBefore.has(id));
-  const crater = first
-    ? { id: state.craters.length + 1, ...at, radius: mineRim(map), depth: (map.terrain?.bankHeight ?? 0) - mineShape.floor }
-    : null;
-  if (crater) state.craters.push(crater);
-  for (const key of patches) state.patches[key] = true;
-  state.revision++;
-  return {
-    revision: state.revision,
-    kind: "mine",
-    mine: { ...tile },
-    ...(collapses.length ? { collapses } : {}),
-    ...(failing.length ? { failing } : {}),
-    ...(wire.length ? { wire } : {}),
-    at: { ...at },
-    crater,
-    terrain,
-    objects,
-    patches: [...patches],
-  };
-}
 // A swing span swung shut across the canal: its deck becomes ground.
 export function closeSwing(map: MapDefinition, id: string, at: Point): DestructionChange | null {
   const state = map.destruction;
@@ -1274,6 +1202,16 @@ export function crushWire(map: MapDefinition, ids: string[], at: Point, kind: "t
     patches: [],
     wire: [...ids],
   };
+}
+
+/** A piece as it lies on the ground there now, or at the height it was given. */
+export const laidPiece = (map: MapDefinition, box: Box): Box =>
+  shapedBox({ ...box, baseY: box.baseY ?? groundHeight(box.x, box.z, map) - 0.05 });
+/** Lays a piece of new cover down. */
+export function layPiece(map: MapDefinition, box: Box, hp: number) {
+  const original = laidPiece(map, box);
+  addDestructible(map.destruction!, { id: box.id!, original, hp, maxHp: hp, stage: 0, lining: false });
+  map.boxes.push(shapedBox(original));
 }
 
 /** New wire on the ground. Slows whoever crosses it and changes no collision. */
@@ -1368,7 +1306,7 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
   if (!state || change.revision <= state.revision) return false;
   if (tick !== undefined) state.tick = tick;
   // The ground here stands as it stood on the server, so this is the same earth.
-  if (change.mine && !change.terrain.length) change.terrain = mineCells(map, change.mine);
+  if (change.mine && !change.terrain.length) change.terrain = tileCells(map, change.mine);
   if (change.terrain.length) {
     const cells = cutCells(change.terrain);
     const bounds: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -1390,6 +1328,7 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
   if (change.laid) layWire(map, change.laid);
   for (const id of change.wire ?? []) (state.wire ??= {})[id] = true;
   for (const id of change.swings ?? []) (state.swings ??= {})[id] = true;
+  if (change.fell) (state.fell ??= {})[change.fell] = true;
   if (change.crater && !state.craters.some((c) => c.id === change.crater!.id)) state.craters.push({ ...change.crater });
   for (const key of change.patches) state.patches[key] = true;
   state.revision = change.revision;
@@ -1419,6 +1358,12 @@ function replayCover(map: MapDefinition, change: DestructionChange, bounds?: [nu
     invalidateCoverLookup(map);
   }
   if (change.breaks) breakWalls(map, change.breaks, []);
+  // What a landmark leaves is in the map's own plan (src/lay-pieces.ts).
+  if (change.fell)
+    for (const { id, hp, stage } of change.objects) {
+      const box = !objects[id] && stage < 2 ? map.moment?.leaves.find((b) => b.id === id) : undefined;
+      if (box) layPiece(map, box, hp);
+    }
   for (const o of change.objects) {
     const object = objects[o.id];
     if (!object || (object.hp === o.hp && object.stage === o.stage)) continue;
