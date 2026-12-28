@@ -3,6 +3,7 @@ import type { SurfaceKind } from "./battlefield-look";
 import type { ArchitecturalTexture } from "./architecture-surfaces";
 import { holeChord } from "./wall-hole-shape";
 import { tornEdges } from "./broken-boards";
+import { laySlates } from "./roof-slates";
 import { dressWall, signHeight } from "./town-fronts";
 import { cityFeature, cityPalettes, cityPieces } from "./city-dressing";
 import { brickSpill, brokenCrown, brokenEnds, flakeOutline, shrapnelPocks, wallWeather, type WallEnds } from "./broken-masonry";
@@ -651,28 +652,11 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
     }
   } else if (a.part === "roof") {
     add("roof battens and decking", 0, h / 2, 0, w, h, d, "#72583e");
-    add("weathered roof courses", 0, h + 0.018, 0, w, 0.035, d, p.roof, p.roofSurface);
     for (const z of [-d * 0.3, d * 0.3]) add("exposed roof rafter", 0, -0.055, z, w, 0.11, 0.11, "#645039");
     if (a.eave) {
       add("timber fascia", a.eave * (w / 2 - 0.02), -0.035, 0, 0.09, 0.2, d, p.wood);
       add("iron rain gutter", a.eave * (w / 2 + 0.045), -0.005, 0, 0.09, 0.075, d, "#525e55", "iron");
     }
-    if (a.ridge !== undefined) add("roof ridge flashing", a.ridge, h + 0.035, 0, 0.2, 0.095, d, p.roof, p.roofSurface);
-    if (stage)
-      for (let i = 0; i < 3; i++)
-        add(
-          "broken roof tile",
-          (i - 1) * w * 0.22,
-          h + 0.055,
-          (seed % 2 ? 1 : -1) * d * 0.22,
-          w * 0.17,
-          0.04,
-          d * 0.2,
-          "#807062",
-          p.roofSurface,
-          0.08 * (i - 1),
-          true,
-        );
     if (a.feature === "bell") {
       for (const x of [-0.4, 0.4]) add("school bell post", x, h + 0.42, 0, 0.12, 0.85, 0.15, p.wood);
       add("bell shelter", 0, h + 0.9, 0, 1.1, 0.16, 0.95, p.roof, p.roofSurface);
@@ -703,7 +687,12 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
       add(chimney ? "brick chimney" : "porch pier", 0, h / 2, 0, w, h, d, p.trim, surface);
       if (!a.ruin) add(chimney ? "chimney crown" : "pier capital", 0, h - 0.05, 0, w + 0.1, 0.1, d + 0.1, p.trim, "stone");
       if (chimney) add("dark chimney flue", 0, h + 0.008, 0, w * 0.62, 0.018, d * 0.62, "#34332b", "iron");
-      else add("pier plinth", 0, 0.075, 0, w + 0.1, 0.15, d + 0.1, p.trim, "stone");
+      if (chimney && !a.ruin)
+        for (const k of [-0.24, 0.24]) {
+          add("chimney pot", w > d ? w * k : 0, h + 0.2, w > d ? 0 : d * k, 0.24, 0.42, 0.24, "#a8674c", "plaster");
+          pieces[pieces.length - 1].shape = "cylinder";
+        }
+      if (!chimney) add("pier plinth", 0, 0.075, 0, w + 0.1, 0.15, d + 0.1, p.trim, "stone");
       return pieces;
     }
     const f = a.feature ?? "cupboard";
@@ -926,6 +915,7 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
       }
     }
   }
+  if (a?.part === "roof") laySlates(b, architecturePalette(a.style ?? a.building), sheet, stage);
   if (a?.part === "wall") dressWall(b, architecturePalette(a.style ?? a.building), sheet, stage);
   if (ends?.open) tornEdges(b, ends.open, sheet, a?.tint ?? "#8f7a5c");
   if (a?.ruin && walling && b.kind === "masonry") breakWall(b, sheet, ends);
