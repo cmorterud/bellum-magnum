@@ -13,7 +13,9 @@ import type { StillCasters, StillShape } from "./still-casters";
 // block is up to 3 MB. So each patch has a stretch of its own in the block's
 // buffers, and a change writes and sends only that stretch. A patch that needs
 // more corners (a crater is cut finer) takes a free stretch; when none is
-// large enough, the block is laid out again with room to spare.
+// large enough, the block is laid out again with room to spare. That is up to
+// 15 ms of copying (T4, 2026-12-28), so in battle it goes into new buffers a few
+// patches a frame, and the old ones are drawn until then.
 
 export const terrainBlockPatches = 4;
 
@@ -23,6 +25,10 @@ export const terrainBlockRules = {
   // are never shelled.
   spare: 0.25,
   spareVertices: 4096,
+  // Patches copied a frame when a block is laid out again in battle.
+  layPatches: 4,
+  // Times a block is begun again because more of it changed, before it is laid out in one go.
+  begins: 3,
 };
 
 export interface TerrainPatchArrays {
@@ -32,6 +38,8 @@ export interface TerrainPatchArrays {
   tangents?: ArrayLike<number>;
   colors: ArrayLike<number>;
   indices: ArrayLike<number>;
+  /** Of all its arrays, and of its triangles alone (patchStamp, mesh-math.ts): alike, they are taken for the same without a look. */
+  stamp?: readonly [all: number, triangles: number];
 }
 
 type Patch = {
@@ -44,6 +52,7 @@ type Patch = {
   box: pc.BoundingBox;
   /** Nothing but the block reads these arrays. */
   own: boolean;
+  stamp?: TerrainPatchArrays["stamp"];
 };
 
 const streams = [
@@ -85,6 +94,7 @@ function typed(arrays: TerrainPatchArrays, own: boolean): Patch {
     indices: positions.length / 3 > 0xffff ? Uint32Array.from(arrays.indices) : Uint16Array.from(arrays.indices),
     box,
     own,
+    stamp: arrays.stamp,
   };
 }
 
@@ -121,8 +131,10 @@ class TerrainBlock {
   set(key: string, arrays: TerrainPatchArrays, own: boolean) {
     const patch = typed(arrays, own),
       old = this.parts.get(key),
-      joined = !!old && same(old.indices, patch.indices);
-    if (old && joined && streams.every(([name]) => same(old[name], patch[name]))) {
+      stamped = !!old?.stamp && !!patch.stamp,
+      joined = !!old && (stamped ? old.stamp![1] === patch.stamp![1] : same(old.indices, patch.indices)),
+      alike = joined && (stamped ? old.stamp![0] === patch.stamp![0] : streams.every(([name]) => same(old[name], patch[name])));
+    if (old && alike) {
       drop(patch);
       return false;
     }
@@ -130,18 +142,47 @@ class TerrainBlock {
     this.parts.set(key, patch);
     this.changed.add(key);
     this.rejoin ||= !joined;
+    this.giveUp();
     return true;
   }
 
-  /** Brings the buffers up to date. True when they are new ones. */
-  flush() {
+  // New buffers in the making, and how often they were begun.
+  private laying?: Generator<void, void>;
+  private begun = 0;
+
+  /**
+   * Brings the buffers up to date. "new" when they are new ones, "making" when
+   * those take more frames (`sliced`): the block then shows its old ground.
+   */
+  flush(sliced = false): "same" | "new" | "making" {
+    if (!this.laying) {
+      if (this.settle()) {
+        this.surround();
+        this.rewrite();
+        this.settled();
+        return "same";
+      }
+      this.laying = this.layOut();
+      this.begun++;
+    }
+    const whole = !sliced || this.begun > terrainBlockRules.begins || !this.mesh.vertexBuffer;
+    let done = this.laying.next().done;
+    while (whole && !done) done = this.laying.next().done;
+    if (!done) return "making";
     this.surround();
-    const fits = this.settle();
-    if (fits) this.rewrite();
-    else this.layOut();
+    this.settled();
+    return "new";
+  }
+  /** Lets go of new buffers not yet in use. */
+  giveUp() {
+    this.laying?.return();
+    this.laying = undefined;
+  }
+  private settled() {
+    this.laying = undefined;
+    this.begun = 0;
     this.changed.clear();
     this.rejoin = false;
-    return !fits;
   }
 
   // Finds each changed patch a stretch of its size; false when the buffers must be new.
@@ -167,7 +208,7 @@ class TerrainBlock {
     for (const key of this.changed) {
       const patch = this.parts.get(key)!,
         { from, size } = this.stretches.get(key)!;
-      this.fill(key);
+      this.fill(buffer, key, from);
       for (const { offset, stride } of buffer.format.elements) buffer.unlock(offset + from * stride, size * stride);
       if (!this.owesShadow) this.shape?.move(from, patch.positions, this.mesh.aabb);
     }
@@ -180,35 +221,48 @@ class TerrainBlock {
     if (!this.owesShadow) this.shape?.trim(list, list.length);
   }
 
-  private layOut() {
+  // Into buffers of its own; the block changes over to them at the end.
+  private *layOut(): Generator<void, void> {
     const again = !!this.mesh.vertexBuffer,
       used = [...this.parts.values()].reduce((sum, patch) => sum + corners(patch), 0),
-      { spare, spareVertices } = terrainBlockRules,
+      { spare, spareVertices, layPatches } = terrainBlockRules,
       room = again ? Math.ceil(used * (1 + spare)) + spareVertices : used,
       // Two triangles to four corners, as the ground is cut, unless the patches have more.
       indexRoom = again ? Math.max(this.joins(), Math.ceil(room * 1.5)) : this.joins();
+    const format = new pc.VertexFormat(
+        this.device,
+        this.streams().map(([, semantic, components]) => ({ semantic, components, type: pc.TYPE_FLOAT32 })),
+        room,
+      ),
+      buffer = new pc.VertexBuffer(this.device, format, room),
+      stretches = new Map<string, Span>();
+    let from = 0,
+      laid = 0,
+      whole = false;
+    try {
+      for (const key of [...this.parts.keys()].sort()) {
+        if (laid && laid % layPatches === 0) yield;
+        laid++;
+        const size = corners(this.parts.get(key)!);
+        stretches.set(key, { from, size });
+        this.fill(buffer, key, from);
+        from += size;
+      }
+      yield;
+      whole = true;
+    } finally {
+      if (!whole) destroyBuffer(buffer);
+    }
     destroyBuffer(this.mesh.vertexBuffer);
     destroyBuffer(this.mesh.indexBuffer[0]);
-    const format = new pc.VertexFormat(
-      this.device,
-      this.streams().map(([, semantic, components]) => ({ semantic, components, type: pc.TYPE_FLOAT32 })),
-      room,
-    );
-    this.mesh.vertexBuffer = new pc.VertexBuffer(this.device, format, room);
+    this.mesh.vertexBuffer = buffer;
     this.mesh.indexBuffer[0] = new pc.IndexBuffer(
       this.device,
       room > 0xffff ? pc.INDEXFORMAT_UINT32 : pc.INDEXFORMAT_UINT16,
       indexRoom,
       pc.BUFFER_STATIC,
     );
-    this.stretches.clear();
-    let from = 0;
-    for (const key of [...this.parts.keys()].sort()) {
-      const size = corners(this.parts.get(key)!);
-      this.stretches.set(key, { from, size });
-      this.fill(key);
-      from += size;
-    }
+    this.stretches = stretches;
     this.free = room > from ? [{ from, size: room - from }] : [];
     this.join();
     this.mesh.vertexBuffer.unlock();
@@ -245,10 +299,8 @@ class TerrainBlock {
     return streams.filter(([name]) => tangents || name !== "tangents");
   }
 
-  private fill(key: string) {
+  private fill(buffer: pc.VertexBuffer, key: string, from: number) {
     const patch = this.parts.get(key)!,
-      { from } = this.stretches.get(key)!,
-      buffer = this.mesh.vertexBuffer,
       memory = buffer.lock() as ArrayBuffer;
     for (const { name, offset, stride } of buffer.format.elements) {
       const [stream] = streams.find(([, semantic]) => semantic === name)!;
@@ -343,8 +395,7 @@ export class TerrainBlocks {
     if (this.castOwed()) return true;
     if (!this.dirty.size) return false;
     for (const key of this.dirty) {
-      this.update(key);
-      if (this.owing) break;
+      if (this.update(key, true) !== "same") break;
     }
     return true;
   }
@@ -355,10 +406,12 @@ export class TerrainBlocks {
     this.owing = undefined;
     return true;
   }
-  private update(key: string) {
-    this.dirty.delete(key);
+  private update(key: string, sliced = false) {
     const block = this.blocks.get(key)!,
-      fresh = block.flush();
+      state = block.flush(sliced);
+    // It stays first in line.
+    if (state === "making") return state;
+    this.dirty.delete(key);
     if (!block.entity.render) {
       const instance = new pc.MeshInstance(block.mesh, this.material(), block.entity);
       instance.castShadow = !this.casters;
@@ -369,12 +422,14 @@ export class TerrainBlocks {
         layers: block.entity.render!.layers,
       });
     }
-    if (!fresh) return;
+    if (state === "same") return state;
     block.owesShadow = true;
     this.owing = block;
+    return state;
   }
   destroy() {
     for (const block of this.blocks.values()) {
+      block.giveUp();
       block.shape?.remove();
       block.entity.destroy();
       block.mesh.destroy();

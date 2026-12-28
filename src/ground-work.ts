@@ -5,7 +5,7 @@
 // ground (src/ground-worker), and both get the same numbers.
 import { paintCraterMarks, type CraterSoil } from "./crater-marks";
 import type { Crater, DestructionChange, DestructionState } from "./destruction";
-import { vertexNormals, vertexTangents } from "./engine/render/mesh-math";
+import { patchStamp, vertexNormals, vertexTangents } from "./engine/render/mesh-math";
 import { groundSheet } from "./ground-sheet";
 import { cutCells, updateTerrainCutGrid, type MapDefinition } from "./map";
 import { TerrainGeometryCache, type TerrainGeometry } from "./terrain-geometry";
@@ -35,6 +35,7 @@ export interface GroundPatch {
   indices: Uint16Array | Uint32Array;
   /** What it collides as, where it has no sheer drop. */
   heights?: Float32Array;
+  stamp?: readonly [all: number, triangles: number];
 }
 
 export const groundRevision = (map: Pick<MapDefinition, "destruction">) =>
@@ -94,15 +95,22 @@ export class GroundShaper {
   shape(key: string, craters?: readonly Crater[]): GroundPatch {
     const data = this.cache.build(key),
       { normals, tangents, colors } = lightGround(this.map, data, craters, this.soil);
+    const positions = Float32Array.from(data.positions),
+      shaped = {
+        positions,
+        normals: Float32Array.from(normals),
+        uvs: Float32Array.from(data.uvs),
+        tangents,
+        colors: Float32Array.from(colors),
+        indices: positions.length / 3 > 0xffff ? Uint32Array.from(data.indices) : Uint16Array.from(data.indices),
+      },
+      triangles = patchStamp(shaped.indices);
     return {
       key,
-      positions: Float32Array.from(data.positions),
-      normals: Float32Array.from(normals),
-      uvs: Float32Array.from(data.uvs),
-      tangents,
-      colors: Float32Array.from(colors),
-      indices: data.positions.length / 3 > 0xffff ? Uint32Array.from(data.indices) : Uint16Array.from(data.indices),
+      ...shaped,
       heights: groundSheet(this.map, key, data.positions),
+      // The page asks it instead of going through every number: most of what taking up a patch cost it.
+      stamp: [patchStamp(positions, shaped.normals, shaped.uvs, tangents, shaped.colors) ^ triangles, triangles],
     };
   }
 }
