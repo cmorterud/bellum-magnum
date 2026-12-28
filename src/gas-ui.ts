@@ -88,6 +88,7 @@ const reducedMotion = () => {
   }
 };
 const windowView = () => ({ width: innerWidth, height: innerHeight, ratio: devicePixelRatio || 1 });
+const unpaintedMs = 1500;
 export class GasScreen {
   private lens = document.createElement("div");
   private haze = document.createElement("div");
@@ -97,6 +98,7 @@ export class GasScreen {
   private painting = Promise.resolve();
   private view = windowView();
   private last = 0;
+  private since = 0;
   readonly breath = new BreathClock();
   kind: MaskKind = "sbr";
   constructor(parent: HTMLElement) {
@@ -158,7 +160,9 @@ export class GasScreen {
     const progress = live ? maskProgress(p!, g!.tick) : 0;
     const lens = firstPerson ? progress : 0;
     if (p) this.kind = maskKindFor(p.faction, p.team);
-    if (g && p) this.prepare(g, p);
+    // A battle entered before his mask was painted has its first steps to itself.
+    this.since ||= now;
+    if (g && p && (this.drawn || progress > 0 || now - this.since > unpaintedMs)) this.prepare(g, p);
     const sealed = live && masked(p!, g!.tick);
     // Effort: running, then wounds. Breathing follows it over a few seconds.
     const effort = live
