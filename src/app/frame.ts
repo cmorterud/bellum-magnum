@@ -522,8 +522,14 @@ const coopCatchUpTicks = 6;
 let frameErrors = 0;
 // Holds frames to an even pace on fast displays.
 const pacer = new FramePacer();
+// A page left for good has given its memory back (src/engine/render/leave-memory.ts), and may still be asked for a frame.
+let gone = false;
+addEventListener("pagehide", (event) => {
+  gone = !event.persisted;
+});
 const measuringQuality = () => qualityChoice === "auto" && !autoQualityStored;
 export function frame(now: number) {
+  if (gone) return;
   requestAnimationFrame(frame);
   if (reviewHeld) return;
   pacer.free = !pacingEnabled() || renderReview || coopSmoke || measuringQuality();

@@ -297,3 +297,12 @@ it("authors shared masonry, roof and furnishing maps with real relief and restra
     expect(maps.diffuse).toHaveLength(64 * 64 * 4);
   }
 });
+
+// A blast in the training camp on 2026-12-28 threw in the frame that drew the wall again.
+it("draws nothing of a wall piece that lies wholly inside its hole", () => {
+  const wall = villageMap.boxes.find((b) => b.architecture?.part === "wall" && b.architecture.gableSlope === undefined)!;
+  const hole = { u: 0, v: 0.3, r: 4, s: 7 };
+  const piece = { ...wall, w: 0.6, d: 0.3, h: 0.6, architecture: { ...wall.architecture!, holes: [hole] } };
+  expect(() => architectureGeometry(piece, 0)).not.toThrow();
+  expect(() => architectureGeometry(piece, 1)).not.toThrow();
+});
