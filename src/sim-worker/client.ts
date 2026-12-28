@@ -9,6 +9,7 @@ import type { StepTicks } from "../engine/tick";
 import { applyCoopDestruction, applyCoopSnapshot, applyHalfTick, type HeldSoldier } from "../coop/client";
 import type { Event } from "../sim-types";
 import type { Game } from "../simulation";
+import { SoldierUnpacker } from "./packed-soldiers";
 import { SimPlayout } from "./playout";
 
 /** How long the worker may stay silent before the page gives up on it. */
@@ -34,6 +35,7 @@ export class SimWorkerClient {
   private heardAt = 0;
   /** The worker has the battle in hand and is building it. */
   private building = false;
+  private soldiers = new SoldierUnpacker();
   /** The screen's place between the ticks that have come back (src/sim-worker/playout.ts). */
   playout = new SimPlayout();
   constructor() {
@@ -44,8 +46,11 @@ export class SimWorkerClient {
       if (message.type === "building") this.building = true;
       else if (message.type === "ready") this.answer(message.ok ? message : message.reason);
       else if (message.type === "result") {
+        // The last of a battle already left behind.
+        if (this.ready) return;
         this.inFlight -= message.events.length;
-        this.results.push(message);
+        const { snapshot } = message;
+        this.results.push({ ...message, snapshot: snapshot && { ...snapshot, players: this.soldiers.unpack(snapshot.players) } });
         this.playout.arrive(message.tick);
       } else if (message.type === "error") {
         this.failed = message.message;
@@ -68,6 +73,7 @@ export class SimWorkerClient {
     this.inFlight = 0;
     this.failed = undefined;
     this.building = false;
+    this.soldiers = new SoldierUnpacker();
     this.heardAt = performance.now();
     this.stepTicks = battle.stepTicks;
     this.playout = new SimPlayout(battle.stepTicks);

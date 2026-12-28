@@ -48,7 +48,7 @@ export function shaped(keys: Iterable<string>): Record<string, unknown> {
 /** Compact JSON: numbers to 3 decimals. */
 export const compactJson = (value: unknown) => JSON.stringify(compactCopy(value));
 // Whether a compactCopy made earlier still says what the value does now.
-function unchanged(copy: unknown, value: unknown, round: boolean): boolean {
+export function unchanged(copy: unknown, value: unknown, round: boolean): boolean {
   if (typeof value === "number") return copy === (round ? rounded(value) : Number.isFinite(value) ? value : null);
   if (value === null || typeof value !== "object") return copy === value;
   if (copy === null || typeof copy !== "object") return false;

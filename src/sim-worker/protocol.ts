@@ -11,6 +11,7 @@ import type { Flare } from "../flares";
 import type { StepTicks } from "../engine/tick";
 import type { MissionResume } from "../missions/types";
 import type { BotSettings, Event, Team } from "../sim-types";
+import type { PackedSoldiers } from "./packed-soldiers";
 
 /** The Game constructor's arguments a solo page uses, as plain data. */
 export type SimBattle = {
@@ -89,11 +90,14 @@ export type SimResult = {
   ms: number;
 };
 
+/** The batch as it travels: of its soldiers, only what is new since the last one. */
+export type PackedResult = Omit<SimResult, "snapshot"> & { snapshot?: Omit<Snapshot, "players"> & { players: PackedSoldiers } };
+
 export type WorkerMessage =
   /** The start reached the worker's code, which now builds the battle: slow, but alive. */
   | { type: "building" }
   | { type: "surveyed"; field: FieldSurvey; patches: PatchJob[] }
   | { type: "ready"; ok: true; snapshot: Snapshot; local: LocalSoldierSnapshot }
   | { type: "ready"; ok: false; reason: string }
-  | ({ type: "result" } & SimResult)
+  | ({ type: "result" } & PackedResult)
   | { type: "error"; message: string };
