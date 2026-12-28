@@ -653,6 +653,17 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
   );
 }
 
+/** Every kit's stand-in, a kit a step. Left to the battle, its first half
+ * second baked one a frame, each some 15 ms. */
+export function* prepareStandIns(self: Renderer, g: RenderScene): Work {
+  for (const p of g.players) {
+    const key = `${p.team}|${self.actorKits.get(p.id)}`;
+    if (p.id === self.localPlayerId || p.hp <= 0 || p.unarmed || !self.distantSoldiers || self.distantSoldiers.has(key)) continue;
+    self.bakeStandIn(p, key);
+    yield "distant soldiers";
+  }
+}
+
 /** Build what this soldier's death will draw, as it will look then: his body,
  * and the weapon that falls from his hands. Left to the battle, the first man
  * of each kit to die held a frame up for 9 to 19 ms on a laptop. */

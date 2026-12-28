@@ -1611,8 +1611,9 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     rig.placed = undefined;
     self.people[i].setLocalScale(1, 1, 1);
   });
-  self.distantSoldiers?.destroy();
-  self.distantSoldiers = self.app.graphicsDevice ? new SoldierStandIns(self.app, self.modelMaterial("#ffffff", true)) : undefined;
+  if (!standIns) self.distantSoldiers?.destroy();
+  if (!standIns || !self.distantSoldiers)
+    self.distantSoldiers = self.app.graphicsDevice ? new SoldierStandIns(self.app, self.modelMaterial("#ffffff", true)) : undefined;
   self.cloaks?.destroy();
   self.cloaks = undefined;
   if (self.cloaksOn && self.app.graphicsDevice) {

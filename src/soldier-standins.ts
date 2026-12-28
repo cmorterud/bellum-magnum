@@ -73,6 +73,13 @@ export type BakePart = {
   piece: StandInPiece;
 };
 
+/** The values of the corners a plainer shape kept, `each` to a corner. */
+function cornersOf(values: ArrayLike<number>, corners: readonly number[], each: number) {
+  const kept = new Float32Array(corners.length * each);
+  for (let i = 0, at = 0; i < corners.length; i++) for (let k = 0, from = corners[i] * each; k < each; k++) kept[at++] = values[from + k];
+  return kept;
+}
+
 export class SoldierStandIns {
   private kits = new Map<string, Kit>();
   private copies: InstancedCopies;
@@ -150,7 +157,7 @@ export class SoldierStandIns {
       const tangents = finiteTangents(positions, normals, uvs, indices);
       const made = (shape: { corners?: number[]; positions: number[]; indices: number[] }): Part[] => {
         const of = (values: ArrayLike<number>, each: number) =>
-          shape.corners ? shape.corners.flatMap((c) => Array.from({ length: each }, (_, k) => values[c * each + k])) : Array.from(values);
+          shape.corners ? cornersOf(values, shape.corners, each) : Float32Array.from(values);
         const mesh = new pc.Mesh(device);
         mesh.setPositions(shape.positions);
         mesh.setNormals(of(normals, 3));
