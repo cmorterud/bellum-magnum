@@ -796,6 +796,15 @@ async function run(s) {
   });
   const [traceFrom, traceFor] = traceSeconds > 0 && s.trace ? s.trace : [0, traceSeconds];
   const navStart = Date.now();
+  // Chrome gives the mouse only to a person's click, and without it the battle waits at its pause menu.
+  if (s.byCover)
+    await page.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `{ let held = null;
+        const hold = (canvas) => { held = canvas; queueMicrotask(() => document.dispatchEvent(new Event("pointerlockchange"))); };
+        Object.defineProperty(document, "pointerLockElement", { get: () => held });
+        Element.prototype.requestPointerLock = async function () { hold(this); };
+        document.exitPointerLock = () => hold(null); }`,
+    });
   await page.send("Page.navigate", { url: base + "?" + q });
   await until(`document.querySelector('#primary')?.disabled===false`, 300000);
   const readyMs = Date.now() - navStart;
@@ -825,11 +834,7 @@ async function run(s) {
   if (traceFor > 0 && !traceFrom) await startTrace(s);
   const programsBefore = await look();
   const clickAt = Date.now();
-  // A real click behind the cover: the battle asks for the mouse, and pauses without it.
-  await page.send("Runtime.evaluate", {
-    expression: `window.sectorProfile.mark('begin');document.querySelector('${s.byCover ? ".cover-go" : "#primary"}').click()`,
-    userGesture: !!s.byCover,
-  });
+  await evaluate(`window.sectorProfile.mark('begin');document.querySelector('${s.byCover ? ".cover-go" : "#primary"}').click()`);
   if (s.stage)
     void delay(s.after * 1000)
       .then(() => evaluate(s.stage))
@@ -942,7 +947,7 @@ async function run(s) {
     stretches: stretches(play, columns, t0),
     worstFrames: stalls,
     shaderPrograms: {
-      createdDuringPlay: (shaders ?? []).map((x) => ({ atSecond: r1((x.t - t0) / 1000), name: x.name })),
+      createdDuringPlay: (shaders ?? []).map((x) => ({ atSecond: r1((x.t - t0) / 1000), name: x.name, drawn: x.drawn })),
       linkedDuringPlay: linked,
       compileMs: r1(play.length ? play.at(-1)[c.shaderCompileMs] - play[0][c.shaderCompileMs] : 0),
     },
@@ -1128,7 +1133,7 @@ function markdown(results, before) {
         r.shaderPrograms.createdDuringPlay.length
           ? `; first needed in battle: ${r.shaderPrograms.createdDuringPlay
               .slice(0, 12)
-              .map((x) => `${x.name} at ${x.atSecond} s`)
+              .map((x) => `${x.name} at ${x.atSecond} s${x.drawn ? ` for ${x.drawn}` : ""}`)
               .join(", ")}`
           : ""
       }. GPU memory ${fmt(r.memory.vramMB)} MB; JS heap ${fmt(r.memory.jsHeapMB.start)} → ${fmt(r.memory.jsHeapMB.end)} MB.`,
