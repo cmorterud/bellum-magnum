@@ -92,6 +92,7 @@ import { timeBatchRebuilds } from "./engine/render/batch-timing";
 import { installDrawRuns } from "./engine/render/draw-runs";
 import { installMovingCasters } from "./engine/render/moving-casters";
 import { installShownParts } from "./engine/render/shown-parts";
+import { installSceneWalk } from "./engine/render/scene-walk";
 import { installChangedSkinPalette } from "./engine/render/skin-palette";
 import { installShadowProxies, shadowProxyRules } from "./engine/render/shadow-proxies";
 import { StillCasters, stillCasterRules } from "./engine/render/still-casters";
@@ -723,6 +724,9 @@ export class Renderer {
       this.bufferPages = installBufferPages(this.app.graphicsDevice, this.app.batcher!);
       installDrawRuns(this.app);
     }
+    // Finding what moved leaves out the map's still pieces
+    // (src/engine/render/scene-walk.ts); ?scenewalk=0 asks each of them.
+    if (onUnlessOff("scenewalk")) installSceneWalk();
     // Soldier batch palettes copy and upload only parts that moved
     // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
     if (onUnlessOff("skinpalette")) installChangedSkinPalette();
