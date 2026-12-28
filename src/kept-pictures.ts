@@ -13,6 +13,8 @@ type Shelf = Pick<Cache, "match" | "put" | "delete" | "keys">;
 const sizesHeader = "x-sizes";
 const packing = "deflate-raw";
 const fieldMark = "field-";
+/** Longest a reading waits for the store, in ms: drawing it again takes a second or two, and a battle waits for it. */
+const patience = 5000;
 /** The name of something that belongs to one battlefield, which goes when there are newer ones enough. */
 export const ofField = (name: string) => `${fieldMark}${name}`;
 /** Entries of `ofField` kept, some 70 a large map: about the last four, and 45 MB each. */
@@ -83,7 +85,7 @@ export class KeptPictures {
   }
   private async find(name: string) {
     try {
-      return await (await this.shelf())?.match(this.address(name));
+      return await soon((async () => (await this.shelf())?.match(this.address(name)))());
     } catch {
       return undefined;
     }
@@ -93,7 +95,7 @@ export class KeptPictures {
     const found = await this.find(name);
     if (!found) return undefined;
     try {
-      return cut(await found.arrayBuffer(), found.headers.get(sizesHeader));
+      return cut(await soon(found.arrayBuffer()), found.headers.get(sizesHeader));
     } catch {
       return undefined;
     }
@@ -104,7 +106,7 @@ export class KeptPictures {
     if (!found?.body) return undefined;
     try {
       const [outline, ...parts] = cut(
-        await new Response(found.body.pipeThrough(new DecompressionStream(packing))).arrayBuffer(),
+        await soon(new Response(found.body.pipeThrough(new DecompressionStream(packing))).arrayBuffer()),
         found.headers.get(sizesHeader),
       );
       return putTogether(new TextDecoder().decode(outline), parts) as T;
@@ -156,6 +158,14 @@ export class KeptPictures {
   }
 }
 
+/** What the store gives, or a failure once that has taken too long. */
+function soon<T>(asked: Promise<T>): Promise<T> {
+  let clock: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, fail) => {
+    clock = setTimeout(() => fail(Error("The store did not answer")), patience);
+  });
+  return Promise.race([asked, late]).finally(() => clearTimeout(clock));
+}
 /** The parts of these sizes, one after another in the bytes. */
 function cut(bytes: ArrayBuffer, sizesText: string | null) {
   const sizes = JSON.parse(sizesText ?? "") as number[];

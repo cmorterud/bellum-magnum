@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { architecturePixels } from "./architecture-surfaces";
 import { surfacePixels } from "./battlefield-look";
 import {
   bakeSurface,
   battlefieldSurfaces,
+  longestSilence,
   SurfaceBaker,
   surfaceSize,
   weaponBake,
@@ -94,6 +95,27 @@ describe("surface bake", () => {
     ports[0].fail();
     await settled;
     expect(texture._levels[0]).toEqual(set(3).diffuse);
+  });
+  it("bakes on the page what a worker that fell silent never sent", async () => {
+    vi.useFakeTimers();
+    try {
+      const { ports, start } = workers();
+      const baker = new SurfaceBaker(start, 1),
+        [first, second] = [blank(), blank()];
+      baker.fill(first, "bark", "diffuse");
+      baker.fill(second, "wood", "diffuse");
+      const settled = runSliced(baker.settle(() => set(3)));
+      // Slow, but it answers: the wait begins anew.
+      vi.advanceTimersByTime(longestSilence - 1000);
+      ports[0].answer(set(1));
+      vi.advanceTimersByTime(longestSilence - 1000);
+      expect(baker.live).toBe(true);
+      vi.advanceTimersByTime(1000);
+      await settled;
+      expect([first, second].map((t) => t._levels[0])).toEqual([set(1).diffuse, set(3).diffuse]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("hands out ground in the order asked for, and names what never came", async () => {
     const { ports, start } = workers();

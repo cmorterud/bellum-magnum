@@ -174,6 +174,9 @@ export function layPixels(texture: Filled, pixels: Uint8Array) {
 /** Milliseconds pictures wait at most for the graphics driver, once the last has come. */
 const longestHold = 3000;
 
+/** Milliseconds without a word from any worker, while one has a job, after which the page takes over: a job takes a second or two. */
+export const longestSilence = 45_000;
+
 /**
  * The page's side of the workers that bake a battlefield's surfaces and shape
  * its ground while the page builds the rest. A texture is made at once and
@@ -199,6 +202,7 @@ export class SurfaceBaker {
   /** The graphics driver is at the shaders: a picture sent now holds the page up until it is done with them. */
   driverBusy = () => false;
   private field?: FieldSurvey;
+  private silence?: ReturnType<typeof setTimeout>;
   constructor(
     start: (() => BakePort) | undefined = typeof Worker === "undefined"
       ? undefined
@@ -223,6 +227,7 @@ export class SurfaceBaker {
       hand.job = undefined;
       job?.done(e.data);
       this.next(hand);
+      this.listen();
       this.wake();
     };
     // One that fails takes the rest with it: the page bakes what is missing (settle).
@@ -246,6 +251,12 @@ export class SurfaceBaker {
   }
   private start() {
     for (const hand of this.hands) if (!hand.job) this.next(hand);
+    if (this.silence === undefined) this.listen();
+  }
+  /** Starts the wait for the next word anew. A browser short of memory can leave a worker standing without an error. */
+  private listen() {
+    clearTimeout(this.silence);
+    this.silence = this.hands.some(({ job }) => job) ? setTimeout(() => this.lose(), longestSilence) : undefined;
   }
   /** Starts baking these, in order; without a worker this does nothing and the page bakes on demand. */
   want(kinds: readonly BakeKind[]) {
@@ -386,6 +397,7 @@ export class SurfaceBaker {
     this.dispose();
   }
   dispose() {
+    clearTimeout(this.silence);
     for (const { port } of this.hands) port.terminate();
     this.hands = [];
     this.queue = [];

@@ -116,6 +116,14 @@ const lobbyText = () =>
     .filter(Boolean)
     .join(" · ");
 
+/** In the page: the last step of its loading, for one that never comes to an end. */
+const loadStep = () =>
+  performance
+    .getEntriesByType("mark")
+    .filter(({ name }) => name.startsWith("load:"))
+    .map(({ name, startTime }) => `${name.slice(5)} ${(startTime / 1000).toFixed(0)} s`)
+    .at(-1) ?? "none";
+
 /** How long ago a page last heard from the room; a rejoining one has nothing to count from. */
 const heard = ({ net }) => (net?.silentMs > 0 ? `heard the room ${(net.silentMs / 1000).toFixed(1)} s ago` : "is rejoining");
 /** In the page: what its connection line and its menu say, when a clock stops. */
@@ -298,7 +306,9 @@ async function play(battle, index, playerCount) {
   } catch (error) {
     if (!(error instanceof FrozenPage))
       for (const [i, page] of pages.entries())
-        console.log(`     player ${i + 1}'s page says: ${await page.evaluate(lobbyText).catch(() => "no answer")}`);
+        console.log(
+          `     player ${i + 1}'s page says: ${await page.evaluate(lobbyText).catch(() => "no answer")} (last load step: ${await page.evaluate(loadStep).catch(() => "no answer")})`,
+        );
     const swapped = swappedMB();
     outOfMemory = error instanceof FrozenPage && swapped > swapLimitMB;
     console.log(`     ${label}: stopped with ${pages.length} pages open and ${swapped} MB swapped out`);
