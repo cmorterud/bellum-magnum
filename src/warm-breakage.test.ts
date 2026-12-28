@@ -4,6 +4,7 @@ import { modelScene } from "../tools/model-scene";
 import { runtimeMap } from "./destruction";
 import { TintFolding } from "./engine/render/tint-folding";
 import { testYard } from "./map";
+import { villageMap } from "./village-map";
 import { warmBreakage } from "./render/destruction";
 
 // The first tree to fall on Verdun and Nimy built a shader mid-battle: it had
@@ -27,5 +28,30 @@ test("the warm-up shows a falling tree's own and folded materials near the camer
   clear();
   expect(r.objectVisuals.size).toBe(0);
   r.tintFolding.destroy();
+  destroy();
+});
+
+// The railway bridge at Nimy came down with its sandbags, whose shader was then built mid-battle.
+test("the warm-up shows a sandbag that falls with the map's great moment, and no other", () => {
+  const { r, destroy } = modelScene();
+  Object.assign(r, { objectVisuals: new Map(), objectStates: new Map(), mapRoot: r.app.root });
+  const bag = { kind: "sandbag" as const, x: 40, z: 9, w: 2, d: 0.6, h: 0.9 };
+  r.map = runtimeMap({
+    ...testYard,
+    boxes: [
+      { ...bag, id: "bridge-bags" },
+      { ...bag, id: "other-bags", z: 30 },
+    ],
+  });
+  const shown = () => {
+    const clear = warmBreakage(r, new pc.Vec3()),
+      ids = [...r.objectVisuals.keys()];
+    clear();
+    return ids;
+  };
+  expect(shown()).toEqual([]);
+  r.map.moment = { ...villageMap.moment!, pieces: "bridge-" };
+  expect(shown()).toEqual(expect.arrayContaining(["warm-up-sandbag-bridge-bags"]));
+  expect(shown().some((id) => id.includes("other"))).toBe(false);
   destroy();
 });
