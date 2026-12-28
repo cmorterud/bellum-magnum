@@ -80,14 +80,6 @@ export function offensiveFlagNote(g: Game, s: Sector) {
 }
 
 const attackers = (g: Game) => (viewerOf(g) === g.offensive!.attacker ? "You" : "They");
-export function offensiveEndReason(g: Game) {
-  const o = g.offensive;
-  if (!o || g.hold) return "";
-  if (o.result === "taken") return `${attackers(g)} took every flag`;
-  if (o.result === "time") return "Time ran out";
-  return "";
-}
-
 // The end of match line: how far the attack came, not points.
 export const offensiveSummary = (g: Game) => {
   const o = g.offensive!;

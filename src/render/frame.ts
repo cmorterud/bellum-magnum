@@ -20,7 +20,7 @@ import { foliageMaterial, vehicleMaterial } from "./materials";
 import { tankCamera } from "../tanks";
 import { mantleGlance } from "../view-weight";
 import { sceneNow } from "../phase-scenes";
-import { coopGesture } from "../coop/salute";
+import { handsOf } from "./hands";
 import { drawFigureTarget, hidePracticeTargets } from "./practice-figures";
 import type { Snapshot } from "../coop/protocol";
 import { fireLook } from "../timber-fire";
@@ -281,12 +281,7 @@ export function draw(
   const eye = self.camera.getPosition(),
     look = self.camera.forward,
     zoomed = self.camera.camera!.fov < 45;
-  // A section man's hand goes up to his leader's order as a player's salute does.
-  const answers = new Map(Object.values(g.sections).flatMap((s) => (s.answer ? [[s.answer.id, s.answer.tick] as const] : [])));
-  // So do the hands of the men a scene shows, one after another.
-  const scene = sceneNow(g);
-  scene?.cast.forEach((id, i) => answers.set(id, scene.at + 22 + i * 5));
-  const gestureFor = (p: Soldier, tick: number) => coopGesture(p, tick, answers.get(p.id) ?? salutes?.[p.id], rallies?.[p.id]);
+  const hands = handsOf(g, salutes, rallies);
   self.distantSoldiers?.begin();
   struckMen.begin(self.drawTick(g, alpha));
   // Flag carriers (src/flag-carry.ts): always drawn in full, holding the staff.
@@ -369,13 +364,14 @@ export function draw(
     const carFrame = self.carStep(g, p, rig, { x, y, z, yaw: gameYaw }, tick);
     if (carFrame) ({ x, y, z, yaw: gameYaw } = carFrame);
     const yaw = (-gameYaw * 180) / Math.PI;
-    const gesture = gestureFor(p, tick);
+    const gesture = hands.seen(p, tick);
     rig.bounds?.center.set(x, y + 1, z);
     // Far enough away, a living soldier is drawn as a stand-in and its
     // jointed model is hidden and left alone (src/soldier-standins.ts).
     const standKey = `${p.team}|${self.actorKits.get(p.id)}`;
     if (
-      !gesture &&
+      // The end of a battle moves everyone's arms, and at that range nobody sees it.
+      (!gesture || g.phase !== "playing") &&
       self.distantSoldiers &&
       p.id !== self.localPlayerId &&
       p.hp > 0 &&
@@ -503,7 +499,7 @@ export function draw(
           ? self.poseCasualtyCare(g, visible, rig, tick, owed)
           : false;
       if (visible.downed) jolt(rig, struckMen.jolt(p.id, tick));
-      showRifle(rig, p.mountedGun === undefined && !grounded);
+      showRifle(rig, p.mountedGun === undefined && !grounded && !(gesture?.kind === "surrender" && gesture.lift > 0.15));
       if (carriers.has(p.id) && !visible.downed) self.poseFlagCarry(rig);
       else if (p.sidecar !== undefined) self.poseCarHands(g, p, rig);
       else if (visible.slung && !grounded && !visible.tending && !visible.mantle && proneAmount(visible, tick) === 0)
@@ -779,7 +775,7 @@ export function draw(
     self.app.scene.fog.type = "none";
     self.overviewLook();
   }
-  self.drawFirstPerson(visualWeapon(p, self.drawTick(g, alpha)), self.drawTick(g, alpha), dt, gestureFor(p, self.drawTick(g, alpha)));
+  self.drawFirstPerson(visualWeapon(p, self.drawTick(g, alpha)), self.drawTick(g, alpha), dt, hands.own(p, self.drawTick(g, alpha)));
   if (self.firstPersonRig && ((scoped(p) && sighted(p, g.tick, true)) || periscopeRaised(p))) self.firstPersonRig.root.enabled = false;
   if (self.firstPersonRig && (overview || gun || crewed)) self.firstPersonRig.root.enabled = false;
   // At a mounted machine gun the gunner sees his own hands on it.
@@ -798,7 +794,7 @@ export function draw(
     if (self.firstPersonRig) self.firstPersonRig.root.enabled = false;
   }
   // His own body is there to see when the picture is of him.
-  if (firstPerson && !(film && scene)) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
+  if (firstPerson && !(film && sceneNow(g))) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
   if (flight) {
     for (const q of g.players) if (q.aloft) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
     const drawn = self.drawTick(g, alpha);

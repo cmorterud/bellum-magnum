@@ -141,6 +141,8 @@ import { glasses, drawGlasses } from "./glasses";
 import { steadyScope, drawScope } from "./scope";
 import { openBuilding, holdGhost, drawValour, drawHold } from "./valour-hold";
 import { intro, introHolds, introCamera, introOverlay } from "./intro";
+import { drawClose } from "./battle-close";
+import { closingNow, handsDown } from "../battle-close";
 import { sceneCamera, sceneOverlay, sceneShown } from "./phase-scene";
 import { applySimWorker, navigationFrameMs, maxCatchUpTicks, simWorkerAhead } from "./solo-worker";
 import { coopHud, netProfile, saveNetProfile } from "./coop-page";
@@ -345,7 +347,7 @@ const stepSeconds = () => (coopState.client?.stepTicks ?? simWorker?.stepTicks ?
 export function stepSimulation() {
   const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
   // A worker's bot decides there, where the battle is.
-  const input = botDriven && !simWorker ? (playsItself(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
+  let input = botDriven && !simWorker ? (playsItself(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
   if (coopState.pilot && game.localPlayer.hp > 0) {
     // The camera, and the shot drawn ahead of the server's, go where the scripted player looks.
     Object.assign(input, coopState.pilot(game, game.localPlayer));
@@ -371,6 +373,8 @@ export function stepSimulation() {
   input.redeploy = buttons.pendingRedeploy;
   buttons.pendingRedeploy = false;
   if (game.localPlayer.hp <= 0) input.deploy = deployPick.choice;
+  // The fight is over: he walks and looks about, and his weapon stays down.
+  if (closingNow(game)) input = handsDown(input);
   if (coopMode) {
     const fired = coopState.client?.input(
       input,
@@ -481,7 +485,7 @@ export function settleTick() {
 // `every`: how many ticks between frames, so a review can skip along where nobody looks.
 export function advanceReview(ticks: number, every = 1) {
   if (!renderReview || !started || paused || !Number.isInteger(ticks) || ticks < 0 || ticks > 900) throw Error("Invalid review advance");
-  for (let i = 0; i < ticks && !paused && game.phase === "playing"; i++) {
+  for (let i = 0; i < ticks && !paused && game.phase !== "ended"; i++) {
     stepSimulation();
     renderer.deathView = combatFeedback.camera(game, game.tick, weaponAim(game.localPlayer));
     if ((ticks - 1 - i) % every === 0) renderer.draw(game, 1, every / 30, params.has("overview"));
@@ -537,7 +541,7 @@ function runFrame(now: number) {
   setRawFrameMs(now - last);
   pads.poll(now);
   if (renderer) fieldReports.pageReady(now);
-  fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase === "playing");
+  fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase !== "ended");
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
   renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs, pacer.slowed);
   if (started && !paused && !renderReview && measuringQuality()) {
@@ -595,7 +599,7 @@ function runFrame(now: number) {
       }
       if (audio && game.phase === "playing" && game.artillery.enabled)
         for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, game.orders?.blown)) audio.siegeGun(delay, level);
-      if (game.phase === "playing")
+      if (game.phase !== "ended")
         for (const s of rollingSounds(game.map, wholeTick)) if (audio) playTrain(audio, { ...s, engine: !!s.track.crushes });
       // Sledges on the timber slides, the nearest few, half a second at a time.
       if (audio && game.map.slides && game.phase === "playing" && wholeTick % 15 === 0)
@@ -630,7 +634,7 @@ function runFrame(now: number) {
                 : [];
             })
             .sort((a, b) => a.d - b.d),
-          started && game.phase === "playing" && !paused,
+          started && game.phase !== "ended" && !paused,
         );
         const riding = p.hp > 0 ? p.sidecar : undefined;
         if (game.sidecars.list.length)
@@ -652,7 +656,7 @@ function runFrame(now: number) {
                   : [];
               })
               .sort((a, b) => a.d - b.d),
-            started && game.phase === "playing" && !paused,
+            started && game.phase !== "ended" && !paused,
           );
       }
       if (wholeTick % 3 === 0 && game.mission?.air) {
@@ -771,6 +775,7 @@ function runFrame(now: number) {
     if (audio && !paused && game.map.zeppelin) airshipKit().hearAirship(audio, game);
     updateSoundCues(now);
     introOverlay(drawTick);
+    drawClose();
     sceneOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
     // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.
@@ -839,7 +844,7 @@ function runFrame(now: number) {
       const news = markEar.listen(squad, coopState.spots, drawTick);
       if (news && hearSignal) sound(news === "mark" ? 1500 : 1050, 0.06, 0.045);
       coopHud.salutes(game.tick, player.id, coopState.salutes, playing && coopState.connected[player.id], others);
-      coopHud.connection(coopState.client && game.phase === "playing" ? coopState.client.connection(now) : undefined, others);
+      coopHud.connection(coopState.client && game.phase !== "ended" ? coopState.client.connection(now) : undefined, others);
       if (netProfile?.recording) {
         if (netProfile.elapsedMs > maxNetProfileMs) saveNetProfile("15 minute limit");
         else coopHud.recording(netProfile.elapsedMs);

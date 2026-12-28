@@ -1,13 +1,13 @@
 // The results of a battle played alone: who won and why, the honours, the
 // soldier's record, and the way into the next battle. A battle online opens
 // its own (showCoopDebrief in coop-page.ts).
+import { battleReason, resultWord } from "../battle-reason";
 import { countEvent, eventName } from "../analytics";
 import { battleEnding } from "../battle-endings";
 import { holdHeadline } from "../hold-hud";
 import { factionFor, factions } from "../loadouts";
-import { offensiveEndReason, offensiveSummary } from "../offensive-hud";
+import { offensiveSummary } from "../offensive-hud";
 import { ordersSummary } from "../orders-hud";
-import { reinforcementEndReason } from "../reinforcement-hud";
 import { roundHonours } from "../round-honours";
 import { honoursHTML } from "../round-honours-ui";
 import type { Game } from "../simulation";
@@ -19,7 +19,7 @@ import { battlefieldChoices } from "./kit-choice";
 import { fromTheBeginning, keepResume } from "./mission-resume";
 import { missionReturn } from "./mission-view";
 import { page } from "./page";
-import { gameMode, map, teamName, training } from "./page-map";
+import { gameMode, map, training } from "./page-map";
 import { setTallyAdded, tallyReporter } from "./reports";
 import { endingPassage, holdRunReport, keepSection, lives, serviceEntry, table } from "./soldier";
 
@@ -27,7 +27,7 @@ export function showResults(winner: Game["winner"]) {
   setPaused(true);
   document.exitPointerLock();
   const ending = battleEnding(map, winner);
-  const result = winner === "draw" ? "Draw" : winner === game.localPlayer.team ? "Victory" : "Defeat";
+  const result = resultWord(game);
   if (!training) countEvent(eventName("finish", map.id, gameMode, result));
   if (tallyReporter) {
     tallyReporter.flush(performance.now());
@@ -54,14 +54,14 @@ export function showResults(winner: Game["winner"]) {
     });
     return;
   }
-  const reason = offensiveEndReason(game) || reinforcementEndReason(game, teamName);
+  const reason = battleReason(game);
   page.menu(
     game.hold ? holdHeadline(game) : result,
     game.orders
-      ? ordersSummary(game)
+      ? `${reason}. ${ordersSummary(game)}`
       : game.offensive
-        ? `${reason ? reason + ". " : ""}${offensiveSummary(game)}`
-        : `${reason ? reason + ". " : ""}${ownThenEnemy(game)
+        ? `${reason}. ${offensiveSummary(game)}`
+        : `${reason}. ${ownThenEnemy(game)
             .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
             .join(", ")}`,
     "Play again",

@@ -1,0 +1,56 @@
+/* The end of a battle on the field (src/app/battle-close.ts): who won and why,
+   printed on a paper card like the scenes between phases, over a clear view. */
+body.battle-over #ui > :not(#battle-close, #menu, #scoreboard) { visibility: hidden; }
+#ui:has(> #menu:not(.hidden)) > #battle-close { visibility: hidden; }
+
+.battle-close {
+  --ink: #1b222e;
+  --paper: #f4e9cf;
+  --result: #1b222e;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  color: var(--ink);
+}
+.battle-close:empty { display: none; }
+.battle-close.victory { --result: #1d5c86; }
+.battle-close.defeat { --result: #a5301d; }
+
+.battle-close-card {
+  position: absolute;
+  left: 50%;
+  top: 9vh;
+  translate: -50% 0;
+  display: grid;
+  gap: 4px;
+  max-width: 88vw;
+  padding: 14px 40px 15px;
+  text-align: center;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  animation: battle-close-card .6s .9s cubic-bezier(.2, .7, .2, 1) both;
+}
+.battle-close-card strong {
+  font: 700 clamp(30px, 4.2vw, 62px) / 1.05 "Cinzel", Georgia, serif;
+  letter-spacing: .06em;
+  color: var(--result);
+}
+.battle-close-card span { font: clamp(16px, 1.5vw, 23px) / 1.3 Georgia, serif; }
+
+.battle-close-skip {
+  position: absolute;
+  left: 50%;
+  bottom: 5vh;
+  translate: -50% 0;
+  padding: 7px 14px;
+  font: 600 14px/1.2 Inter, system-ui, sans-serif;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  animation: battle-close-card .5s 2.4s ease-out both;
+}
+.battle-close-skip b { margin-right: 6px; letter-spacing: .08em; }
+@keyframes battle-close-card { from { opacity: 0; transform: translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .battle-close-card, .battle-close-skip { animation: none; }
+}

@@ -134,13 +134,13 @@ async function play(battle) {
       let moved = Date.now();
       let tick = now.tick;
       let shots = 0;
-      while (now.phase === "playing") {
+      while (now.phase !== "ended") {
         await delay(1000);
         now = await state();
         if (!now?.started) throw Error(`the page left the battle for ${page.url()}`);
         if (now.tick !== tick) [tick, moved] = [now.tick, Date.now()];
         // The end screen pauses the battle.
-        if (now.phase !== "playing") break;
+        if (now.phase === "ended") break;
         if (now.paused) problems.push(`paused by itself at tick ${now.tick}`);
         if (now.paused || Date.now() - moved > stuckMs) {
           if (!now.paused) problems.push(`the clock stopped at tick ${now.tick}`);
@@ -169,7 +169,7 @@ async function play(battle) {
         worker: now.worker,
       });
       if (now.workerGaveOut) problems.push("the simulation worker gave out");
-      if (now.phase === "playing") break;
+      if (now.phase !== "ended") break;
       await page.waitForSelector("#primary:not([disabled])", { timeout: 60_000 });
       await page.screenshot({ type: "jpeg", quality: 70, path: join(outDir, `${label.replace(":", "-")}-${round}-end.jpg`) });
       result.end = await memory();

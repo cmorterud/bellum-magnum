@@ -11,12 +11,12 @@ import type { VoiceSound } from "./voice-takes";
 export const menVoiceRules = {
   // How far each sound is heard (m), and how loud beside the man: low enough
   // that a comrade's cries do not hide an enemy's footsteps.
-  reach: { hit: 35, flinch: 16, groan: 24, cry: 70, breath: 9, shout: 40, heave: 14, last: 12, charge: 60 },
-  level: { hit: 0.33, flinch: 0.22, groan: 0.27, cry: 0.5, breath: 0.2, shout: 0.4, heave: 0.26, last: 0.26, charge: 0.4 },
+  reach: { hit: 35, flinch: 16, groan: 24, cry: 70, breath: 9, shout: 40, heave: 14, last: 12, charge: 60, cheer: 70 },
+  level: { hit: 0.33, flinch: 0.22, groan: 0.27, cry: 0.5, breath: 0.2, shout: 0.4, heave: 0.26, last: 0.26, charge: 0.4, cheer: 0.4 },
   // The player's own voice is in his head: quieter than a man beside him.
   own: 0.65,
   // Ticks (30 a second) before the same man makes a sound again.
-  rest: { hit: 45, flinch: 200, groan: 0, cry: 90, breath: 0, shout: 300, heave: 0, last: 0, charge: 0 },
+  rest: { hit: 45, flinch: 200, groan: 0, cry: 90, breath: 0, shout: 300, heave: 0, last: 0, charge: 0, cheer: 0 },
   // Between one wounded man's groans, and one pull and the next.
   groans: [110, 260],
   heaves: [50, 85],

@@ -40,12 +40,6 @@ export function reinforcementCountdown(g: Game, p: Soldier, seconds: number): st
   return `Back in ${Math.max(0, Math.ceil(seconds))}s · ${left} ${left === 1 ? "life" : "lives"} left`;
 }
 
-export function reinforcementEndReason(g: Game, names: Names): string {
-  const out = g.reinforcements.eliminated;
-  if (!out.length) return "";
-  return out.length === 2 ? "Both sides ran out of lives" : `${names(out[0])} ran out of lives`;
-}
-
 // Banners for the phase change and for either side running low or dry,
 // worded from the player's side.
 export class ReinforcementNotices {

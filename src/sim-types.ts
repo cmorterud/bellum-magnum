@@ -631,6 +631,8 @@ export type Event = { id: number; tick: number } & (
       points?: Record<Team, number>;
       held?: Record<Team, number>;
     }
+  // The battle is won or lost, and plays out for this long before it is over (src/battle-close.ts).
+  | { type: "decided"; winner: Team | "draw"; ticks: number }
   | { type: "end"; winner: Team | "draw" }
   | import("./reinforcements").ReinforcementEvent
   | import("./offensive").OffensiveEvent

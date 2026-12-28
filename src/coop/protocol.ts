@@ -325,6 +325,7 @@ export type Snapshot = Pick<
   | "stepTicks"
   | "duration"
   | "phase"
+  | "close"
   | "winner"
   | "sectors"
   | "reports"

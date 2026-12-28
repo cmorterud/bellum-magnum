@@ -286,6 +286,15 @@ export function dropOnDeath(g: Game, p: Soldier, toss: Toss = {}) {
   g.emit({ type: "weaponDrop", actor: p.id, weaponId: weapon.id });
 }
 
+/** A man who gives up throws down what he holds. Whether anything fell. */
+export function layDown(g: Game, p: Soldier): boolean {
+  const primary = primaryToDrop(p);
+  if (!primary || !dropsHeldWeapon(p)) return false;
+  spawn(g, p, { ...primary, ammo: p.ammo, reserve: p.reserve }, {}, true);
+  g.emit({ type: "weaponDrop", actor: p.id, weaponId: primary.id });
+  return true;
+}
+
 const surface = (map: MapDefinition, q: V3) => supportHeight(q.x, q.z, map, q.y + 0.25) + weaponDropRules.radius;
 const blockedAt = (map: MapDefinition, q: V3) => bodyBlocked(q.x, q.z, q.y - 0.02, 0.02, map, 0.04);
 

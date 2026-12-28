@@ -1,4 +1,5 @@
 // Starting, pausing and resuming a battle, and capturing the mouse for it.
+import { closeRules } from "../battle-close";
 import { hitFeel } from "./hit-feel";
 import type { ArtilleryBanner } from "../artillery-prompt";
 import { buttons } from "./buttons";
@@ -84,6 +85,7 @@ import {
   career,
   setCareer,
   playerSide,
+  finishEntry,
   setLives,
   recordSeed,
   setMatchSerial,
@@ -217,6 +219,7 @@ export function start(arrival?: TrainingArrival) {
       /* the next visit opens the default */
     }
   // Redeploying mid-battle leaves that battle: it goes on the record first.
+  finishEntry();
   if (serviceCounts) {
     const settled = settleOpenBattle(career, browserStorage);
     if (settled !== career) {
@@ -267,6 +270,8 @@ export function start(arrival?: TrainingArrival) {
     ),
   );
   game.selectLoadout(game.localPlayer, chosenLoadout);
+  // Reviews and exercises end as soon as they are decided.
+  if (!training && !renderReview) game.closingTicks = closeRules.ticks;
   startSimWorker();
   if (training) training.bestSplits = bestSplits(browserStorage);
   training?.begin(game, arrival);
@@ -364,7 +369,7 @@ export function pause() {
   audio?.pause();
   clear();
   setAccumulator(0);
-  if (!started || game.phase !== "playing") return;
+  if (!started || game.phase === "ended") return;
   if (coopMode) {
     coopState.client?.input({
       ...idle(),

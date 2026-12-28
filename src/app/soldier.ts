@@ -1,4 +1,6 @@
 // The player's soldier across battles: name, side, rank and the service record.
+import { closingNow } from "../battle-close";
+import { resultWord } from "../battle-reason";
 import { readVeterans, survivors } from "../section-veterans";
 import { saveStore, saveKeys } from "../save-store";
 import { sectionReturn } from "./section-view";
@@ -30,7 +32,7 @@ import type { Game } from "../simulation";
 import { holdReport } from "../hold-hud";
 import { enterHoldRun } from "../hold-best";
 import { scoreboardTable, personalPoints } from "../scoreboard";
-import type { BattleEnding } from "../battle-endings";
+import { battleEnding, type BattleEnding } from "../battle-endings";
 import { browserStorage, renderReview, params, coopMode, demo, battleMode } from "./params";
 import { training, map, editorPatches, chosenMap } from "./page-map";
 import { game, preferredFirstPerson, started } from "./battle-state";
@@ -199,8 +201,14 @@ export function endingPassage(ending: BattleEnding) {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   return `<section class="battle-ending" aria-label="How the day ended"><small>${esc(ending.honour.toUpperCase())}</small><strong>${esc(ending.title)}</strong><p>${esc(ending.text)}</p></section>`;
 }
+let entered: Game | undefined;
+/** A battle left while it plays out is won or lost already, and goes on the record as that. */
+export function finishEntry() {
+  if (started && closingNow(game) && entered !== game) serviceEntry(resultWord(game), battleEnding(map, game.winner)?.honour);
+}
 export function serviceEntry(result: "Victory" | "Defeat" | "Draw", honour?: string, mission?: MissionWin) {
   if (!serviceCounts) return "";
+  entered = game;
   clearOpenBattle(browserStorage);
   const p = game.localPlayer,
     points = personalPoints(game, p);
@@ -254,6 +262,7 @@ export function noteOpenBattle(now: number, force = false) {
 addEventListener("pagehide", () => {
   try {
     noteOpenBattle(performance.now(), true);
+    finishEntry();
   } catch {
     /* best effort */
   }

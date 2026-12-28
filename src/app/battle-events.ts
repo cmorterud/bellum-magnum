@@ -376,9 +376,12 @@ export function handle(e: Event) {
   }
   if (e.type === "end") {
     fieldReports.endBattle();
-    sound(440, 0.6);
-    const ending = battleEnding(map, e.winner);
-    if (ending?.call) audio?.bugle(ending.call);
+    // Heard already where the battle played out on the field (src/app/battle-close.ts).
+    if (!game.close) {
+      sound(440, 0.6);
+      const ending = battleEnding(map, e.winner);
+      if (ending?.call) audio?.bugle(ending.call);
+    }
     if (coopMode) {
       showCoopDebrief();
       return;

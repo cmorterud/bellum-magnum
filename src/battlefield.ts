@@ -615,15 +615,15 @@ export class BattlefieldFeedback {
       this.batteryReports(g);
       if (listener.hp > 0) this.overhead(g);
     }
-    if (g.map.woodland && g.phase === "playing" && listener.hp > 0) this.forestAmbience(g);
-    if (g.map.bells && g.phase === "playing" && !this.bellsSilenced) this.churchBells(g, g.map.bells);
-    if (g.map.backdrop && g.phase === "playing" && listener.hp > 0) {
+    if (g.map.woodland && g.phase !== "ended" && listener.hp > 0) this.forestAmbience(g);
+    if (g.map.bells && g.phase !== "ended" && !this.bellsSilenced) this.churchBells(g, g.map.bells);
+    if (g.map.backdrop && g.phase !== "ended" && listener.hp > 0) {
       this.backdropRumble(g);
       this.trenchAmbience(g);
     }
-    if (mapTraits(g.map).practice && g.phase === "playing" && listener.hp > 0) this.campAmbience(g);
+    if (mapTraits(g.map).practice && g.phase !== "ended" && listener.hp > 0) this.campAmbience(g);
     // Fort Vaux: heavy shells on the slopes, heard as muffled thumps (polish E6).
-    if (g.map.fort && g.phase === "playing" && listener.hp > 0)
+    if (g.map.fort && g.phase !== "ended" && listener.hp > 0)
       for (const t of fortThumps(wholeFrom, g.tick, g.standTo))
         this.cue(
           g,
@@ -640,7 +640,7 @@ export class BattlefieldFeedback {
         this.cue(g, "distantGun", { x: b.x, y: b.y, z: b.z }, 0.75, false, false, b.seed);
     // The rest of the raid (src/zeppelin-raid.ts): Archie farther off, the
     // French scouts' guns as they pass, and L 44's hydrogen going up.
-    if (g.map.zeppelin && g.phase === "playing") {
+    if (g.map.zeppelin && g.phase !== "ended") {
       for (const b of raidFlak(wholeFrom, g.tick, g.standTo))
         this.cue(g, "distantGun", { x: b.x, y: b.y, z: b.z }, 0.45, false, false, b.seed);
       const t1 = g.tick / 30,
@@ -664,7 +664,7 @@ export class BattlefieldFeedback {
     }
     // Pushing through wire snags and rattles it.
     if (
-      g.phase === "playing" &&
+      g.phase !== "ended" &&
       listener.hp > 0 &&
       g.tick >= this.nextSnag &&
       Math.hypot(listener.vx, listener.vz) > 0.4 &&
@@ -674,7 +674,7 @@ export class BattlefieldFeedback {
       this.cue(g, "wireSnag", { x: listener.x, y: listener.y + 0.6, z: listener.z }, 0.1, true, false, g.tick);
       this.stats.trenchSounds++;
     }
-    if (g.map.fort && g.phase === "playing" && listener.hp > 0 && g.tick >= this.nextDrip) {
+    if (g.map.fort && g.phase !== "ended" && listener.hp > 0 && g.tick >= this.nextDrip) {
       const { cistern } = fortAcoustics(g.map.fort, listener);
       if (cistern > 0) {
         const offset = Math.sin(g.tick * 7.27);

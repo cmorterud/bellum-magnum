@@ -13,6 +13,7 @@ import { bladeChest, standingFeet, standingSink, takeStance } from "./stance-pos
 import type { RenderScene } from "./scene";
 import { handlingPath, handlingWrist } from "../handling-pose";
 import { clipBolt } from "../rifle-reload";
+import type { CloseGesture } from "../battle-close";
 import type { CoopGesture } from "../coop/salute";
 import { movementWeight, advanceMovementWeight } from "../movement-weight";
 import { footRules, footCycle, gaitFrequency, updateFootContact, strideDip, advanceStandTurn } from "../foot-placement";
@@ -116,7 +117,7 @@ export function alignGripHand(self: Renderer, rig: Pick<SoldierRig, "arms" | "ri
   hand.setLocalRotation(rig.arms[1].elbow.getRotation().clone().invert().mul(rotation));
 }
 
-export function poseGestureWrist(self: Renderer, rig: Pick<SoldierRig, "arms">, gesture: CoopGesture) {
+export function poseGestureWrist(self: Renderer, rig: Pick<SoldierRig, "arms">, gesture: CoopGesture | CloseGesture) {
   const hand = rig.arms[1].elbow.findByName("hand");
   if (!hand?.tags.has("hand-side:right")) return;
   const wrist = new pc.Quat();
@@ -535,7 +536,15 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
   }
 }
 
-export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number, dt: number, tick: number, gesture?: CoopGesture) {
+export function animateSoldier(
+  self: Renderer,
+  p: Soldier,
+  x: number,
+  z: number,
+  dt: number,
+  tick: number,
+  gesture?: CoopGesture | CloseGesture,
+) {
   const rig = self.soldiers[p.id],
     design = weaponDesign(p);
   rig.arms[0].shoulder.setLocalPosition(-0.27, 0.41, -0.12);
@@ -1041,7 +1050,15 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
     rig.rifle.setLocalPosition(position.x, position.y + raisedBy, position.z);
     self.poseArm(rig, 1, rig.rifle.getLocalTransform().transformPoint(new pc.Vec3(0, -1.0, 0.14)), armLengths.upper, armLengths.forearm);
   }
-  if (gesture) {
+  if (gesture?.kind === "aloft") {
+    // The rifle over his head in both hands, pumped up and down.
+    const { lift, punch } = gesture,
+      at = rig.rifle.getLocalPosition().clone();
+    rig.rifle.setLocalPosition(at.lerp(at, new pc.Vec3(0.02, 0.88 + 0.1 * punch, -0.16), lift));
+    rig.rifle.setLocalRotation(new pc.Quat().slerp(rig.rifle.getLocalRotation(), new pc.Quat().setFromEulerAngles(4, 68, 0), lift));
+    const grip = rig.rifle.getLocalTransform().transformPoint(new pc.Vec3(...(design?.trigger ?? [0, -0.03, 0.14])));
+    self.poseArm(rig, 1, grip, armLengths.upper, armLengths.forearm);
+  } else if (gesture && gesture.kind !== "surrender") {
     const { lift } = gesture;
     const position = rig.rifle.getLocalPosition();
     rig.rifle.setLocalPosition(position.x - 0.1 * lift, position.y - 0.13 * lift, position.z + 0.04 * lift);
@@ -1095,7 +1112,19 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
             : woundPress.set(side * 0.09, 0.1, -0.22);
     self.poseArm(rig, 0, press, supportUpperLength, supportForearmLength, rig.woundHand);
   }
-  if (gesture) self.poseGestureWrist(rig, gesture);
+  if (gesture?.kind === "surrender") {
+    // Both hands up, open, a little behind the face.
+    for (const side of [0, 1] as const)
+      self.poseArm(
+        rig,
+        side,
+        new pc.Vec3(side ? 0.44 : -0.44, 0.86 + 0.05 * Math.sin(p.id * 2.3), -0.1),
+        side ? armLengths.upper : supportUpperLength,
+        side ? armLengths.forearm : supportForearmLength,
+        gesture.lift,
+      );
+    rig.upper.rotateLocal(5 * gesture.lift, 0, 0);
+  } else if (gesture && gesture.kind !== "aloft") self.poseGestureWrist(rig, gesture);
 }
 
 /** Lays a hit's flinch over whatever shape he is in. */

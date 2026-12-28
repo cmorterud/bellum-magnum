@@ -27,6 +27,7 @@ export const sounds = {
   heave: { level: 0.18, most: 2 },
   last: { level: 0.14, most: 3.5 },
   charge: { level: 0.22, most: 5 },
+  cheer: { level: 0.22, most: 5 },
 };
 const gap = 0.12;
 

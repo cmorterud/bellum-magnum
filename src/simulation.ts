@@ -12,6 +12,7 @@ import type { DamageDetails } from "./combat-history";
 import { advanceStretchers, carried, createStretchers, type StretcherState } from "./stretcher";
 import { advanceAidPosts, layAidPosts, type AidPost } from "./aid-posts";
 import { advanceDowned, restrainDowned, updateDressing, updateTending, type DownedFate } from "./downed";
+import { advanceClose, closeCommand, decideBattle, type BattleClose } from "./battle-close";
 import { battlePerformance } from "./engine/battle-performance";
 import { advanceBoundary } from "./boundary";
 import { advanceFires, createFires, timberFireBite, type FireState } from "./timber-fire";
@@ -50,7 +51,7 @@ import { BotScheduler, botWorkRules } from "./ai/scheduler";
 import { observeStands } from "./ai/stand";
 import { advancePicture, createPicture, observePicture, type Picture } from "./ai/picture";
 import { observeMorale } from "./ai/morale";
-import { startMelee, cancelMelee, meleeMovement, advanceMelee } from "./melee";
+import { startMelee, meleeMovement, advanceMelee } from "./melee";
 import { freshAwareness } from "./awareness";
 import { changingStance, updateCrouch } from "./crouch";
 import { updateDash } from "./dash";
@@ -209,7 +210,9 @@ export class Game {
   // at every crater never finishes (the co-op room, src/coop/room.ts).
   navigationRestart = true;
   duration: number;
-  phase: "playing" | "ended" = "playing";
+  phase: "playing" | "ending" | "ended" = "playing";
+  closingTicks = 0; // how long a decided battle plays out on the field (src/battle-close.ts)
+  close?: BattleClose;
   winner: Team | "draw" = "draw";
   scores: Record<Team, number> = { blue: 0, red: 0 };
   players: Soldier[] = [];
@@ -702,7 +705,7 @@ export class Game {
   private halfStep(playerIds: readonly number[], commandFor: (id: number) => Command | undefined) {
     this.halfEvents = this.events;
     this.events = [];
-    if (this.phase !== "playing") return;
+    if (this.phase === "ended") return;
     this.tick += 0.5;
     this.settleCraters();
     if (this.tick > this.standTo) for (const change of advanceRollingStock(this, this.tick - 0.5)) this.applyDestruction(-1, change);
@@ -713,7 +716,7 @@ export class Game {
     for (const id of playerIds) {
       const p = this.players[id],
         given = commandFor(id),
-        input = p && given && (sceneCommand(this, p, given) ?? given);
+        input = p && given && (closeCommand(this, p, given) ?? sceneCommand(this, p, given) ?? given);
       if (!input) continue;
       if (this.tick <= this.standTo) {
         if (p.hp <= 0) continue;
@@ -777,7 +780,7 @@ export class Game {
   private thinkAhead(playerIds: readonly number[]) {
     this.rebuildRoutes();
     // A field with no flags on it is a mission's alone (src/missions/): its script says what everyone does.
-    if (this.commandOverride || !this.map.sectors.length || sceneHolds(this)) return;
+    if (this.commandOverride || !this.map.sectors.length || sceneHolds(this) || this.phase !== "playing") return;
     const half = this.tick;
     this.tick = half + 0.5;
     this.scheduler.begin(this.tick);
@@ -824,7 +827,7 @@ export class Game {
     observeMorale(this, heard);
     observeCharges(this, heard);
     this.events = [];
-    if (this.phase !== "playing") return;
+    if (this.phase === "ended") return;
     this.tick += this.stepTicks;
     observeValour(this, heard);
     this.scheduler.begin(this.tick);
@@ -888,14 +891,20 @@ export class Game {
       this.emit({ type: "smokeEnd", cloud: s.id });
       return false;
     });
-    advanceAssaults(this);
-    advanceTactics(this);
-    advancePicture(this);
-    advanceMusters(this);
-    advanceCharges(this);
-    advanceSections(this);
-    advanceIron(this);
-    crewGuns(this);
+    // Decided: what follows plays out, and nobody plans or gives orders any more (src/battle-close.ts).
+    const closing = this.phase === "ending";
+    if (!closing)
+      for (const plan of [
+        advanceAssaults,
+        advanceTactics,
+        advancePicture,
+        advanceMusters,
+        advanceCharges,
+        advanceSections,
+        advanceIron,
+        crewGuns,
+      ])
+        plan(this);
     // The side stepped second sees where the first has just gone and lost fewer
     // men for it (1707 to 1861 over 36 Railhead matches; 1837 to 1829 since,
     // 2026-12-24): they take it in turns.
@@ -909,7 +918,7 @@ export class Game {
       if (input?.callWave) callWave(this, p);
       if (p.hp <= 0 || p.downed) fallOffSlide(this, p);
       if (p.hp <= 0) {
-        if (this.tick >= p.respawnAt && takeReinforcement(this, p)) {
+        if (!closing && this.tick >= p.respawnAt && takeReinforcement(this, p)) {
           const held = p.triggerHeld;
           const meleeHeld = p.meleeHeld;
           this.respawn(p);
@@ -928,7 +937,7 @@ export class Game {
       }
       p.suppression = Math.max(0, p.suppression - suppressionRules.recoveryPerTick);
       const crewed = crewTank(this, p);
-      let override = sceneCommand(this, p, input);
+      let override = closeCommand(this, p, input) ?? sceneCommand(this, p, input);
       if (override) p.command = override;
       else if (crewed && !this.humanPlayerIds.includes(p.id)) p.command = lullCommand(this, p, tankBotCommand(this, p, crewed));
       else if (playerControlled) {
@@ -971,7 +980,7 @@ export class Game {
         c.fire = c.aim = c.sprint = c.crouch = c.prone = c.grenade = c.mantle = false;
         c.reload = false;
       }
-      if (!playerControlled) {
+      if (!playerControlled && !closing) {
         evadeFlame(this, p);
         mindTheWagons(this, p, c);
         mindTheFire(this, p, c);
@@ -1100,10 +1109,12 @@ export class Game {
     }
     this.dt = 1;
     this.decided.clear();
-    advanceStretchers(this, (p) => this.evacuate(p));
-    advanceDowned(this, (p, fate) => this.finishDowned(p, fate));
-    advanceAidPosts(this);
-    updateAmmoBoxes(this);
+    if (!closing) {
+      advanceStretchers(this, (p) => this.evacuate(p));
+      advanceDowned(this, (p, fate) => this.finishDowned(p, fate));
+      advanceAidPosts(this);
+      updateAmmoBoxes(this);
+    }
     for (const p of this.players) {
       const action = reloadCue(p, this.tick);
       if (action) this.emit({ type: "weaponAction", actor: p.id, action, weaponId: p.weaponId });
@@ -1160,6 +1171,7 @@ export class Game {
     advanceWeaponDrops(this);
     this.advanceProjectiles();
     this.advanceGrenades();
+    if (closing) return advanceClose(this);
     advanceBoundary(this);
     advanceGas(this, (p, n, source, team, weapon) => this.damage(p, n, source, team, { kind: "gas", weapon }));
     advanceZeroHour(this);
@@ -1232,21 +1244,7 @@ export class Game {
       this.tick >= this.duration ||
       (this.scoreLimit !== null && Math.max(this.scores.blue, this.scores.red) >= this.scoreLimit)
     ) {
-      this.phase = "ended";
-      for (const p of this.players) {
-        cancelMelee(this, p);
-        p.meleeThreat = null;
-        p.throwAction = null;
-        p.throwUntil = 0;
-      }
-      this.projectiles = [];
-      this.grenades = [];
-      this.artillery.missions = [];
-      this.artillery.shells = [];
-      this.smokeClouds = [];
-      this.assaults.missions = [];
-      this.winner = decided ?? (this.scores.blue === this.scores.red ? "draw" : this.scores.blue > this.scores.red ? "blue" : "red");
-      this.emit({ type: "end", winner: this.winner });
+      decideBattle(this, decided);
     }
   }
   // Sights, trigger, recoil and stance: the first part of a soldier's step.

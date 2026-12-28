@@ -1,3 +1,4 @@
+import { battleReason } from "./battle-reason";
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
@@ -5,13 +6,7 @@ import { WorldCollision } from "./collision-world";
 import type { Event, Soldier, Team } from "./sim-types";
 import { idle } from "./command";
 import { finalPhase, finalPhaseTicks, lowThreshold, reinforcementRules } from "./reinforcements";
-import {
-  ReinforcementNotices,
-  outOfReinforcements,
-  reinforcementCountdown,
-  reinforcementEndReason,
-  reinforcementTally,
-} from "./reinforcement-hud";
+import { ReinforcementNotices, outOfReinforcements, reinforcementCountdown, reinforcementTally } from "./reinforcement-hud";
 import { Spectator } from "./spectate";
 import { trenchMap } from "./trench-map";
 import { trainingMap } from "./training-map";
@@ -165,7 +160,7 @@ describe("final-phase reinforcements", () => {
     expect(g.reinforcements.eliminated).toEqual(["red"]);
     expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(["reinforcements", "end"]));
     expect(events.find((e) => e.type === "end")).toMatchObject({ winner: "blue" });
-    expect(reinforcementEndReason(g, names)).toBe("Imperial Germany ran out of lives");
+    expect(battleReason(g)).toBe("The enemy ran out of men");
   });
 
   it("doesn't eliminate a side whose dead are still waiting on reinforcements", () => {
@@ -189,7 +184,7 @@ describe("final-phase reinforcements", () => {
     expect(g.phase).toBe("ended");
     expect(g.reinforcements.eliminated).toEqual(["blue", "red"]);
     expect(g.winner).toBe("blue");
-    expect(reinforcementEndReason(g, names)).toBe("Both sides ran out of lives");
+    expect(battleReason(g)).toBe("Both sides ran out of men");
   });
 
   it("holds a low side's trench assaults", () => {
@@ -225,7 +220,7 @@ describe("final-phase reinforcements", () => {
     run(g, 900);
     expect(g.phase).toBe("ended");
     expect(g.reinforcements.eliminated).toEqual([]);
-    expect(reinforcementEndReason(g, names)).toBe("");
+    expect(battleReason(g)).not.toContain("ran out of men");
   });
 
   it("describes the pools on the HUD and in the banners from the player's side", () => {
