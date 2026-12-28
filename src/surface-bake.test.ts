@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { architecturePixels } from "./architecture-surfaces";
 import { surfacePixels } from "./battlefield-look";
-import { bakeSurface, battlefieldSurfaces, SurfaceBaker, surfaceSize, weaponBake } from "./surface-bake";
+import {
+  bakeSurface,
+  battlefieldSurfaces,
+  paintedMap,
+  SurfaceBaker,
+  surfaceSize,
+  weaponBake,
+  type BakeAnswer,
+  type BakeRequest,
+  type SurfaceSet,
+} from "./surface-bake";
+import { loadCoopBattle } from "./coop/maps";
+import { coopMapIds, type CoopMapId } from "./coop/protocol";
+import { finish, runSliced } from "./engine/sliced-work";
+import { groundSurfacePixels } from "./ground-surface";
+import type { GroundPatch } from "./ground-work";
+import type { MapDefinition } from "./map";
 import { weaponSurfaceMaps, weaponSurfaceSizes } from "./weapon-surfaces";
 
 describe("surface bake", () => {
@@ -26,10 +42,107 @@ describe("surface bake", () => {
     expect(battlefieldSurfaces(true)).toContain("fort-concrete");
     expect(battlefieldSurfaces(true)).not.toContain("mud");
   });
-  it("without a worker, asks the page to bake and never waits", () => {
-    const baker = new SurfaceBaker(false);
-    baker.want(["wood"]);
-    expect(baker.ready(["wood"])).toBeUndefined();
-    expect(baker.take("wood")).toBeUndefined();
+  it("without a worker, bakes on the page when the build ends", () => {
+    const baker = new SurfaceBaker(undefined, 0);
+    const texture = blank();
+    expect(baker.live).toBe(false);
+    baker.fill(texture, "wood", "gloss");
+    expect(texture.uploads).toBe(0);
+    finish(baker.settle(() => set(7)));
+    expect(texture._levels[0]).toEqual(set(7).gloss);
+    expect(texture.uploads).toBe(1);
   });
+  it("fills textures as the workers' pixels come, before or after they are asked for", () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 2);
+    const early = blank(),
+      late = blank();
+    baker.want(["wood", "plaster", "brick"]);
+    baker.fill(early, "wood", "diffuse");
+    // Two workers, three jobs: the third waits for the first to come free.
+    expect(ports.map((p) => p.sent.length)).toEqual([1, 1]);
+    ports[0].answer(set(1));
+    expect(ports[0].sent.at(-1)).toEqual({ type: "bake", kind: "brick" });
+    expect(early._levels[0]).toEqual(set(1).diffuse);
+    baker.fill(late, "wood", "normal");
+    expect(late._levels[0]).toEqual(set(1).normal);
+    // Nothing is baked twice.
+    expect(ports.flatMap((p) => p.sent)).toHaveLength(3);
+  });
+  it("bakes on the page what a worker that gave out never sent", async () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 1);
+    const texture = blank();
+    baker.fill(texture, "bark", "diffuse");
+    const settled = runSliced(baker.settle(() => set(3)));
+    ports[0].fail();
+    await settled;
+    expect(texture._levels[0]).toEqual(set(3).diffuse);
+  });
+  it("hands out ground in the order asked for, and names what never came", async () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 1),
+      map = await battlefield("railhead");
+    expect(baker.survey(map, "mud")).toBe(true);
+    const keys = Array.from({ length: 13 }, (_, i) => `${i},0`);
+    baker.shape(keys, () => undefined);
+    // The battlefield goes ahead of the first job about its ground.
+    expect(ports[0].sent.map((m) => m.type)).toEqual(["ground", "patches"]);
+    const taken: unknown[] = [];
+    const work = runSliced(baker.shaped((patch) => taken.push(typeof patch === "string" ? patch : patch.key)));
+    ports[0].answer(
+      keys
+        .slice(0, 12)
+        .reverse()
+        .map((key) => ({ key }) as GroundPatch),
+    );
+    ports[0].fail();
+    await work;
+    expect(taken).toEqual(keys);
+  });
+  it("paints the ground from the map it hands over as from the whole one", async () => {
+    for (const id of coopMapIds) {
+      const map = await battlefield(id);
+      if (!map.terrain) continue;
+      const sent = structuredClone(paintedMap(map)) as MapDefinition;
+      const page = groundSurfacePixels(map, 64),
+        worker = groundSurfacePixels(sent, 64);
+      expect(Buffer.from(worker.diffuse).equals(Buffer.from(page.diffuse)), id).toBe(true);
+      expect(Buffer.from(worker.normal).equals(Buffer.from(page.normal)), id).toBe(true);
+    }
+  }, 60_000);
 });
+
+const set = (value: number): SurfaceSet => ({
+  diffuse: new Uint8Array([value]),
+  normal: new Uint8Array([value + 1]),
+  gloss: new Uint8Array([value + 2]),
+});
+const blank = () => ({
+  _levels: [] as unknown[],
+  uploads: 0,
+  upload() {
+    this.uploads++;
+  },
+});
+/** Workers that answer when told to. */
+function workers() {
+  const ports: { sent: BakeRequest[]; answer(a: BakeAnswer): void; fail(): void }[] = [];
+  const start = () => {
+    const sent: BakeRequest[] = [];
+    const port = {
+      onmessage: null as Worker["onmessage"],
+      onerror: null as Worker["onerror"],
+      terminate() {},
+      postMessage: (message: BakeRequest) => void sent.push(message),
+    };
+    ports.push({
+      sent,
+      answer: (data) => port.onmessage?.call(undefined as never, { data } as MessageEvent),
+      fail: () => port.onerror?.call(undefined as never, {} as ErrorEvent),
+    });
+    return port;
+  };
+  return { ports, start };
+}
+const battlefield = async (id: CoopMapId) => (await loadCoopBattle(id, "map")).map;

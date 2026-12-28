@@ -1,4 +1,5 @@
 import { mapCards } from "../src/maps/cards";
+import { saveKeys } from "../src/save-store";
 import { stillPlayingMs } from "../src/playing-now";
 
 // The owner's page at /playing: who is in a battle now and today's count.
@@ -16,6 +17,9 @@ h1 { font-size: 17px; font-weight: 600; color: var(--muted); margin: 0; }
 #count.some { color: var(--gold); }
 h2 { font-size: 20px; margin: 36px 0 8px; }
 p { margin: 0; color: var(--muted); }
+p + p { margin-top: 10px; }
+label { display: inline-block; padding: 6px 0; color: var(--text); }
+input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; accent-color: var(--gold); }
 ul { list-style: none; margin: 18px 0 0; padding: 0; }
 li, tr { border-top: 1px solid var(--line); }
 li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; }
@@ -80,6 +84,13 @@ async function look() {
     asking = false;
   }
 }
+const mine = el("mine"), key = ${JSON.stringify(saveKeys.uncounted)};
+try {
+  mine.checked = localStorage.getItem(key) === "1";
+  mine.addEventListener("change", () => (mine.checked ? localStorage.setItem(key, "1") : localStorage.removeItem(key)));
+} catch {
+  mine.disabled = true;
+}
 look();
 setInterval(look, 15000);
 document.addEventListener("visibilitychange", look);`;
@@ -107,7 +118,8 @@ export function playingPage(): Response {
 <p id="today"></p>
 <table id="maps" hidden><thead><tr><th>Map</th><th>People</th><th>Battles</th></tr></thead><tbody id="rows"></tbody></table>
 <h2>How this counts</h2>
-<p>Your own play counts too. Someone who pauses or closes the game drops off within ${Math.ceil(stillPlayingMs / 60_000)} minutes. A second tab or a later visit counts as another person. Training counts as people, not battles.</p>
+<p><label><input type="checkbox" id="mine"> Leave this browser out, so my own play isn't counted or emailed to me</label></p>
+<p>Someone who pauses or closes the game drops off within ${Math.ceil(stillPlayingMs / 60_000)} minutes. A second tab or a later visit counts as another person. Training counts as people, not battles.</p>
 </main>
 <script nonce="${nonce}">${script}</script>
 </body>

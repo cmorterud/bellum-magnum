@@ -37,7 +37,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { dropOnDeath } from "./weapon-drops";
 import { runSliced, WorkCancelled } from "./engine/sliced-work";
-import { combatFeedback, firstBattle, gasScreen } from "./app/page-shell";
+import { combatFeedback, firstBattle, gasScreen, minimap } from "./app/page-shell";
 import {
   renderReview,
   coopReview,
@@ -89,8 +89,18 @@ import { careerCounts, career, ownName, recordSeed, firstSoldier, playerSide } f
 import { battlefieldChoices, tanksOn, rainOn, chosenLoadout } from "./app/kit-choice";
 import { showTrainingDebrief } from "./app/training-page";
 import { glasses, setGlasses } from "./app/glasses";
-import { start } from "./app/battle-flow";
-import { phoneBriefing, coveredSliceMs, showPreparing, coveredWarmUpMs, goOver, armPrimary, escapeText } from "./app/loading";
+import { start, makeBattleAhead } from "./app/battle-flow";
+import {
+  phoneBriefing,
+  coveredSliceMs,
+  showPreparing,
+  coveredWarmUpMs,
+  goOver,
+  drawNothingCovered,
+  coveredFrame,
+  armPrimary,
+  escapeText,
+} from "./app/loading";
 import { handle } from "./app/battle-events";
 import { hud } from "./app/hud-host";
 import "./app/coop-host";
@@ -126,6 +136,7 @@ try {
     },
     combatFeedback,
     firstBattle,
+    minimap,
     get renderer() {
       return renderer;
     },
@@ -225,6 +236,7 @@ try {
   // `renderer` is only set once it is whole: input handlers check for it.
   const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
   await Promise.all([physics, loadMapModels(map)]);
+  performance.mark("load:files");
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });
   const builtQuality = activeQuality();
   await building.buildGradually({
@@ -233,6 +245,7 @@ try {
     onSlice: (stage) => showPreparing(stage),
     ...(params.has("loadTrace") ? { onSlowStep: (stage, ms) => console.info(`Slow battlefield step: ${stage} ${ms.toFixed(0)} ms`) } : {}),
   });
+  performance.mark("load:built");
   setRenderer(building);
   // Render review frames must be whole: draws wait for their shaders in battle.
   if (renderReview || coopSmoke) renderer.patientInBattle = false;
@@ -319,6 +332,7 @@ try {
     }
   });
   renderer.drive();
+  if (behindCover && deployed && !coopMode && !coopSmoke && !drawingOff && !renderReview) drawNothingCovered();
   requestAnimationFrame(frame);
   // Build the bot navigation graph, then compile the match's shaders on a
   // stand-in deployment, so the first frames of the battle don't stall on them.
@@ -329,6 +343,7 @@ try {
   const briefingOver = () => started || leavingForMap || coverWaited;
   const warmUp = function* () {
     if (!coopMode && (bots || training)) yield* prepareNavigationWork(map);
+    performance.mark("load:routes");
     if (renderReview || coopSmoke) return;
     const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, {
       map,
@@ -336,7 +351,7 @@ try {
       humanPlayerIds: [0],
       humanTeam: playerSide(),
       ambientArtillery: false,
-      tanks: training ? training.id === "tank" : tanksOn,
+      tanks: training ? !!training.basic || training.id === "tank" : tanksOn,
       rain: !training && rainOn,
     });
     // One tank a side, so their tracks and hulls have their shaders too.
@@ -352,8 +367,10 @@ try {
     const { x, y, z } = standIn.players[0];
     for (const p of new Map(standIn.players.map((q) => [q.inventory?.primary?.id, q])).values()) dropOnDeath(standIn, { ...p, x, y, z });
     gasScreen.prepare(standIn, standIn.players[0]);
+    performance.mark("load:stand-ins");
     yield "soldiers";
     yield* renderer.warmShadersWork(standIn);
+    performance.mark("load:warm");
     setWarmedUp(true);
   };
   const runWarmUp = async () => {
@@ -376,9 +393,16 @@ try {
     await Promise.race([runWarmUp(), new Promise((done) => setTimeout(done, coveredWarmUpMs))]);
     clearInterval(waiting);
     // The stand-ins leave at the end of the frame that drew them last.
-    if (warmedUp && !document.hidden)
-      await new Promise<void>((done) => renderer.app.once("frameend", () => requestAnimationFrame(() => done())));
+    if (warmedUp) await coveredFrame();
     coverWaited = !warmedUp;
+    performance.mark("load:shaders");
+    if (warmedUp && !renderReview) {
+      await runSliced(makeBattleAhead(), { budgetMs: coveredSliceMs });
+      performance.mark("load:battle");
+      // What his eyes meet first asks for a few shaders more, and those for one more frame. A slow card draws it in the battle.
+      for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting) && performance.now() - warmFrom < coveredWarmUpMs; i++) await coveredFrame();
+    }
+    performance.mark("load:ready");
     await goOver();
   } else {
     armPrimary();

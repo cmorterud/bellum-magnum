@@ -4,10 +4,12 @@ import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { installSkipUnseenLight } from "./engine/render/skip-unseen-light";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
-import { installBatchIds, skipFirstBatch } from "./engine/render/batch-ids";
+import { skipFirstBatch } from "./engine/render/batch-ids";
 import { installBufferPages } from "./engine/render/buffer-pages";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
+import { installBatchBasics } from "./render/batch-basics";
+import { PieceWork } from "./render/piece-work";
 import type { KeptPieces } from "./engine/render/kept-pieces";
 import { noteBreaches, relightRooms } from "./render/relight";
 import type { GroundWorker } from "./ground-worker/client";
@@ -50,7 +52,7 @@ import type { DroppedKit } from "./settled-casualties";
 import type { Cloak, CloakView } from "./render/cloaks";
 import type { RearFigure } from "./rear-figures";
 import type { DeathCause } from "./death-style";
-import { fetchMoves, recordedMotionAsked, type RecordedMoves } from "./render/recorded-motion";
+import { fetchWantedMoves, type RecordedMoves } from "./render/recorded-motion";
 import { deathSequenceEnabled, type DeathFrame } from "./death-sequence";
 import type { GripShift } from "./grip-shift";
 import { shownTeam, viewerOf } from "./team-colors";
@@ -63,11 +65,11 @@ import { installHeightFog, type heightFogFor, heightFogEnabled } from "./height-
 import { hasSwitch, onUnlessOff, visualSwitch } from "./visual-switches";
 import { installEarlySubmit } from "./engine/render/early-submit";
 import { finish, runSliced, type SliceOptions, type Work } from "./engine/sliced-work";
-import { SurfaceBaker, battlefieldSurfaces, weaponBake } from "./surface-bake";
+import { SurfaceBaker } from "./surface-bake";
 import type { CharacterShape } from "./character-geometry";
 import type { RagdollPhysics, Ragdoll } from "./ragdoll";
 import type { RifleShape } from "./rifle-geometry";
-import { weaponSurfaceSizes, weaponSurfaces, type WeaponSurface } from "./weapon-surfaces";
+import type { WeaponSurface } from "./weapon-surfaces";
 import { armLengths } from "./weapons";
 import type { reloadMotion } from "./soldier-presentation";
 import type { SurfaceKind } from "./battlefield-look";
@@ -91,14 +93,9 @@ import type { BatteryView } from "./battery-render";
 import type { SetPieces } from "./render/set-pieces";
 import * as pc from "playcanvas";
 import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-moment";
-import { installLazyBatchBounds } from "./engine/render/batch-bounds";
 import { timeBatchRebuilds } from "./engine/render/batch-timing";
 import { installDrawRuns } from "./engine/render/draw-runs";
-import { installMovingCasters } from "./engine/render/moving-casters";
-import { installShownParts } from "./engine/render/shown-parts";
-import { installSceneWalk } from "./engine/render/scene-walk";
-import { installTooSmall } from "./engine/render/too-small";
-import { installChangedSkinPalette } from "./engine/render/skin-palette";
+import { installLeanPasses } from "./render/lean-passes";
 import { installShadowProxies, shadowProxyRules } from "./engine/render/shadow-proxies";
 import { StillCasters, stillCasterRules } from "./engine/render/still-casters";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
@@ -165,6 +162,7 @@ import {
   queueWorldBatch,
   flushWorldBatches,
 } from "./render/destruction";
+import { askWorkers } from "./render/ask-workers";
 import { airshipKit, fortKit } from "./render/map-models";
 import {
   buildNight,
@@ -180,6 +178,8 @@ import {
   applyMatchLight,
   rebakeSkyWork,
   buildSkySteps,
+  hangSkySteps,
+  type SkyFaces,
   applyTone,
   cloudCover,
   cloudTexture,
@@ -215,7 +215,7 @@ import {
   prepareSurface,
   prepareBreakageSurfaces,
   collectBakedSurfaces,
-  collectBakedWeapons,
+  settleBakedSurfaces,
   vehicleMaterial,
   surfaceMaterial,
   dustMaterial,
@@ -231,6 +231,7 @@ import {
   flagMaterial,
   flagMesh,
   modelMesh,
+  type MeshNumbers,
   modelMaterial,
   gripHand,
   poseGasMask,
@@ -304,7 +305,8 @@ import {
   blastCasualties,
   drawCasualties,
 } from "./render/casualties";
-import { warmShadersWork, draw, drawGroundScatter } from "./render/frame";
+import { draw, drawGroundScatter } from "./render/frame";
+import { warmShadersWork } from "./render/warm-up";
 import {
   buildMortar,
   buildFieldGun,
@@ -627,6 +629,7 @@ export class Renderer {
   // Reshapes the ground off the page's thread once it is started (main.ts).
   groundWorker?: GroundWorker;
   visualWork = new VisualWorkQueue();
+  pieceWork = new PieceWork();
   // Terrain patches reshaped by explosions, rebuilt a few per frame.
   terrainWork = new Set<string>();
   // Each 8 m patch keeps its entity for the collider; the ground is drawn
@@ -698,7 +701,7 @@ export class Renderer {
     options: { deferBuild?: boolean } = {},
   ) {
     map = this.map = runtimeMap(map);
-    if (recordedMotionAsked()) void fetchMoves().then((moves) => (this.recordedMoves = moves));
+    fetchWantedMoves((moves) => (this.recordedMoves = moves));
     this.app = new pc.Application(canvas, {
       physicsWorld: createPhysicsWorld(),
       graphicsDeviceOptions: {
@@ -721,8 +724,7 @@ export class Renderer {
       { length: takenBatchGroups },
       (_, i) => this.app.batcher!.addGroup(`taken weapons ${i + 1}`, true, 200).id,
     );
-    installBatchIds(this.app.batcher!);
-    installLazyBatchBounds(this.app.batcher!);
+    installBatchBasics(this.app);
     // Static batches share large buffers, and those of one material are drawn
     // together (src/engine/render/buffer-pages.ts, draw-runs.ts); ?drawruns=0
     // for buffers and a draw each.
@@ -730,24 +732,7 @@ export class Renderer {
       this.bufferPages = installBufferPages(this.app.graphicsDevice, this.app.batcher!);
       installDrawRuns(this.app);
     }
-    // Finding what moved leaves out the map's still pieces
-    // (src/engine/render/scene-walk.ts); ?scenewalk=0 asks each of them.
-    if (onUnlessOff("scenewalk")) installSceneWalk();
-    // Parts under a pixel and a half across are not drawn
-    // (src/engine/render/too-small.ts); ?toosmall=0 draws them.
-    if (onUnlessOff("toosmall")) installTooSmall(() => this.app.graphicsDevice.height);
-    // Soldier batch palettes copy and upload only parts that moved
-    // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
-    if (onUnlessOff("skinpalette")) installChangedSkinPalette();
-    // Those batches leave out the triangles of hidden soldiers
-    // (src/engine/render/shown-parts.ts); ?shownparts=0 draws them all.
-    if (onUnlessOff("shownparts")) {
-      const soldiers = [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches],
-        lists = installShownParts(this.app, soldiers);
-      // Their shadows are drawn together, each cascade's own soldiers only
-      // (src/engine/render/moving-casters.ts); ?movingcasters=0 for one draw a batch.
-      if (onUnlessOff("movingcasters")) installMovingCasters(this.app, soldiers, lists);
-    }
+    installLeanPasses(this.app, [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches]);
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // No shadow reads on faces turned from the sun, no sharp sky on dull ones (src/engine/render/skip-unseen-light.ts).
@@ -795,7 +780,7 @@ export class Renderer {
     if (setShader)
       device.setShader = (shader, asyncCompile = false) => {
         const patient = asyncCompile || this.patientShaders;
-        if (patient && background) this.quiet?.watch(shader as PendingShader);
+        if (patient && (background || this.gathersShaders)) this.quiet?.watch(shader as PendingShader);
         setShader(shader, patient);
       };
     // One grade and tone curve on every level (src/engine/render/tone-curve.ts), installed
@@ -849,29 +834,19 @@ export class Renderer {
   // KHR_parallel_shader_compile it makes no difference.
   patientShaders = true;
   patientInBattle = true;
+  // Behind the loading cover, with nothing to see: no draw waits for its shader,
+  // even where the driver can't say when one is ready (src/render/warm-up.ts).
+  gathersShaders = false;
   *setUpSteps(quality: Quality): Work {
-    this.surfaceBaker?.want([
-      ...(this.map.terrain ? (["cut-earth"] as const) : []),
-      ...(this.map.terrain && this.look.ground ? (["ground-layers"] as const) : []),
-      ...(this.map.sky || this.map.fort ? [] : (["foliage"] as const)),
-      "vehicle-plate",
-      "prop-detail",
-      ...(this.cloaksOn ? (["cloak-wool", "cloak-canvas"] as const) : []),
-      ...battlefieldSurfaces(!!this.map.fort),
-      "model-atlas",
-    ]);
-    // Weapons last: the build only waits for them at its very end.
-    if (this.surfaceBaker) {
-      const sizes = (this.weaponBakeSizes = weaponSurfaceSizes(quality));
-      this.surfaceBaker.want(weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])));
-    }
-    yield* this.applyLookSteps();
+    const sky = this.surfaceBaker?.live ? askWorkers(this, this.surfaceBaker, quality) : undefined;
+    if (!sky) yield* this.applyLookSteps();
     yield "sky";
     this.setQuality(quality);
     yield "quality";
     yield* this.buildMapSteps();
-    yield* collectBakedWeapons(this);
-    this.surfaceBaker?.dispose();
+    if (sky) yield* hangSkySteps(this, sky);
+    yield* settleBakedSurfaces(this);
+    this.surfaceBaker?.finish();
     this.surfaceBaker = undefined;
     // The map's batches are all made by now (src/render/battlefield.ts).
     skipFirstBatch(this.app);
@@ -1170,7 +1145,7 @@ export class Renderer {
   relightRooms(tick: number) {
     return relightRooms(this, tick);
   }
-  texture(name: string, width: number, height: number, pixels: () => Uint8Array, repeat = true) {
+  texture(name: string, width: number, height: number, pixels: () => Uint8Array | undefined, repeat = true) {
     return texture(this, name, width, height, pixels, repeat);
   }
   // A surface's textures (and, for the ground, the shared earth tile), baked
@@ -1252,8 +1227,8 @@ export class Renderer {
   rebakeSkyWork(sun: [number, number, number]) {
     return rebakeSkyWork(this, sun);
   }
-  buildSkySteps(sunAt?: [number, number, number], rows = 32) {
-    return buildSkySteps(this, sunAt, rows);
+  buildSkySteps(sunAt?: [number, number, number], rows?: number, made?: SkyFaces) {
+    return buildSkySteps(this, sunAt, rows, made);
   }
   readonly toneCurve = toneCurveFor();
   // Low grades and vignettes in each material's tone map; Medium and High
@@ -1493,11 +1468,7 @@ export class Renderer {
     const { dir } = this.wind;
     return (Math.atan2(-dir.z, dir.x) * 180) / Math.PI;
   }
-  modelMesh(
-    key: string,
-    build: () => { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; colors?: number[] },
-    vehicle = false,
-  ) {
+  modelMesh(key: string, build: () => MeshNumbers, vehicle = false) {
     return modelMesh(this, key, build, vehicle);
   }
   modelMaterial(tint: string, merged = false, shaded = false) {

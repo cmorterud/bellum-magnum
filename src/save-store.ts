@@ -32,6 +32,8 @@ export const saveKeys = {
   lastMap: "bellum-last-map",
   landingSound: "bellum-landing-sound",
   squadOpen: "bellum-magnum.squad-open",
+  // The owner's own browser, left out of who is playing now (worker/playing-page.ts sets it).
+  uncounted: "bellum-magnum.uncounted",
   // The Training board name players once typed; boards now use the record's
   // generated name. Listed so a "forget me" still clears old browsers.
   callsign: "sector-control-callsign",
@@ -57,6 +59,8 @@ export const saveKeys = {
   keptSeat: "bellum-magnum.kept-seat",
   saveVersion: saveVersionKey,
 } as const;
+/** The browser's store of textures the game has drawn (src/kept-pictures.ts): files, not a localStorage key. */
+export const savedPictures = "bellum-magnum.pictures";
 export type SaveKeyName = keyof typeof saveKeys;
 export type SaveKey = (typeof saveKeys)[SaveKeyName];
 

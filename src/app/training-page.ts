@@ -13,7 +13,7 @@ import { viewInsignia } from "../career-insignia";
 import { courseGoldHTML } from "../career-ui";
 import type { BoardReply } from "../training-leaderboard";
 import type { RallyPoint } from "../coop/protocol";
-import type { BasicKey } from "../basic-beats";
+import type { BasicKey } from "../basic-beat";
 import { buttons } from "./buttons";
 import { scoped } from "../loadouts";
 import { sighted } from "../player-view";

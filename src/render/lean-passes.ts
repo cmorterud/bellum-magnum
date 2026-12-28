@@ -1,0 +1,27 @@
+import type * as pc from "playcanvas";
+import { installMovingCasters } from "../engine/render/moving-casters";
+import { installSceneWalk } from "../engine/render/scene-walk";
+import { installShownParts } from "../engine/render/shown-parts";
+import { installChangedSkinPalette } from "../engine/render/skin-palette";
+import { installTooSmall } from "../engine/render/too-small";
+import { onUnlessOff } from "../visual-switches";
+
+/** What the engine does every frame, done for less. `soldiers` are the batch groups of soldiers and their weapons. */
+export function installLeanPasses(app: pc.AppBase, soldiers: number[]) {
+  // Finding what moved leaves out the map's still pieces
+  // (src/engine/render/scene-walk.ts); ?scenewalk=0 asks each of them.
+  if (onUnlessOff("scenewalk")) installSceneWalk();
+  // Parts under a pixel and a half across are not drawn
+  // (src/engine/render/too-small.ts); ?toosmall=0 draws them.
+  if (onUnlessOff("toosmall")) installTooSmall(() => app.graphicsDevice.height);
+  // Soldier batch palettes copy and upload only parts that moved
+  // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
+  if (onUnlessOff("skinpalette")) installChangedSkinPalette();
+  // Those batches leave out the triangles of hidden soldiers
+  // (src/engine/render/shown-parts.ts); ?shownparts=0 draws them all.
+  if (!onUnlessOff("shownparts")) return;
+  const lists = installShownParts(app, soldiers);
+  // Their shadows are drawn together, each cascade's own soldiers only
+  // (src/engine/render/moving-casters.ts); ?movingcasters=0 for one draw a batch.
+  if (onUnlessOff("movingcasters")) installMovingCasters(app, soldiers, lists);
+}

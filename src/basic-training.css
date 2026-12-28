@@ -13,6 +13,13 @@
 #ui.basic-training:not(.basic-map) #ammo small:nth-of-type(n + 4) { display: none; }
 /* The sergeant's prompt stands in the foot of the screen. */
 #ui.basic-training .hud-under { bottom: 250px; }
+/* In the tank its panel is as narrow as a rifle's, so the prompt keeps the middle; the keys are on the prompt. */
+#ui.basic-training #ammo:has(.tank-guns) > small { display: none; }
+#ui.basic-training .tank-guns { grid-template-columns: 130px 130px; gap: 0 16px; }
+#ui.basic-training .tank-guns small { white-space: normal; }
+#ui.basic-training.hud-compact .tank-plan { display: none; }
+#ui.basic-training.hud-compact .tank-plate > div { min-width: 0; }
+#ui.basic-training.hud-compact .tank-guns { grid-template-columns: 104px 104px; gap: 0 12px; }
 #ui.basic-early #capture { display: none; }
 #ui.basic-training.basic-ammo #ammo,
 #ui.basic-training.basic-health #health,

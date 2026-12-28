@@ -17,7 +17,7 @@ import { boundaryWireGeometry } from "../boundary-wire";
 import { brazierSites } from "../atmosphere";
 import { dressingShare, fieldDressing, kits } from "../field-dressing";
 import { farCrowns, isFarCrown } from "../foliage";
-import { foliageMaterial, modelAtlas } from "./materials";
+import { bakedTextures, foliageMaterial, modelAtlas } from "./materials";
 import { nearCascades } from "../detail-budget";
 import { craterPonds, isGroundWire, noMansLandDebris } from "../no-mans-land";
 import { WireBelts } from "./wire-belts";
@@ -36,7 +36,9 @@ import { CloakView } from "./cloaks";
 import { rearRules } from "../rear-figures";
 import { flagColor } from "../flag";
 import { viewerOf } from "../team-colors";
-import type { Work } from "../engine/sliced-work";
+import { finish, type Work } from "../engine/sliced-work";
+import type { SurfaceBaker } from "../surface-bake";
+import { placeShapedGround } from "./shaped-ground";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
@@ -49,7 +51,7 @@ import { duckboards, intactBoard } from "../duckboards";
 import { dominationRules } from "../domination";
 import * as pc from "playcanvas";
 import { layPropDetail } from "./materials";
-import { revetmentMaps, revetmentSize } from "../revetment-surfaces";
+import { revetmentSize } from "../revetment-surfaces";
 import { TerrainPhysics } from "../physics";
 import { terrainPatchKeys } from "../terrain-geometry";
 import { scarRubble } from "../terrain-relief";
@@ -63,8 +65,10 @@ import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
+import { askForPieces, awaitPiece } from "./relight";
 import { dress } from "../personal-kit";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig } from "./shared";
+import { vertexTangents } from "../engine/render/mesh-math";
 
 export function* buildMapSteps(self: Renderer): Work {
   const map = self.map,
@@ -73,15 +77,15 @@ export function* buildMapSteps(self: Renderer): Work {
   self.mapRoot = self.joint("battlefield", self.app.root);
   self.worldParent = self.mapRoot;
   self.batchGroup = self.mapBatch;
-  if (map.terrain) yield* self.prepareSurface("mud");
   self.craterMarks.clear();
   self.freshCraters = [];
   for (const crater of map.destruction?.craters ?? []) self.craterMarks.add(crater);
-  for (const key of terrainPatchKeys(map)) {
-    self.rebuildTerrainPatch(key);
-    yield "terrain";
-  }
-  while (self.terrainBlocks?.flush(4)) yield "terrain";
+  // Workers shape the ground meanwhile, when there are any; it is put in place below.
+  const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined;
+  if (baker && map.destruction) askForPieces(self, baker);
+  baker?.shape(terrainPatchKeys(map), (key) => self.craterMarks.near(key));
+  if (map.terrain) yield* self.prepareSurface("mud");
+  if (!baker) yield* layGround(self);
   if (map.terrain) yield* self.buildTrenchTerrain();
   // Buildings, cover and trees follow: take in the surfaces the worker baked
   // meanwhile (the build waits here, page idle, for any still baking).
@@ -168,6 +172,7 @@ export function* buildMapSteps(self: Renderer): Work {
       for (let i = -b.d / 2 + 0.4; i < b.d / 2; i += 0.7) self.cube("rib", b.x, base + b.h / 2, b.z + i, b.w + 0.08, b.h, 0.07, "#465f61");
   }
   for (const object of Object.values(map.destruction!.objects)) {
+    if (baker) yield* awaitPiece(self, baker, object);
     self.buildDestructible(object);
     yield "destructibles";
   }
@@ -280,6 +285,7 @@ export function* buildMapSteps(self: Renderer): Work {
   self.batchGroup = -1;
   if (map.zeppelin) self.shadeUnderSkin();
   yield "map pieces";
+  if (baker) yield* layGround(self, baker);
   // One batch group at a time, so no slice merges them all.
   // Ascending, the order a single generate() call would build them in.
   const groups = [self.mapBatch, self.coverBatch, self.boardBatch, ...(self.sceneryBatches?.ids() ?? [])].sort((x, y) => x - y);
@@ -290,6 +296,17 @@ export function* buildMapSteps(self: Renderer): Work {
   }
   for (const _ of self.bufferPages?.gather() ?? []) yield "batches";
   self.worldParent = undefined;
+}
+
+// The whole ground, to stand on and to see: shaped here, or by the workers.
+function* layGround(self: Renderer, baker?: SurfaceBaker): Work {
+  if (baker) yield* baker.shaped((patch) => (typeof patch === "string" ? self.rebuildTerrainPatch(patch) : placeShapedGround(self, patch)));
+  else
+    for (const key of terrainPatchKeys(self.map)) {
+      self.rebuildTerrainPatch(key);
+      yield "terrain";
+    }
+  while (self.terrainBlocks?.flush(4)) yield "terrain";
 }
 
 export function* buildTrenchTerrain(self: Renderer): Work {
@@ -447,6 +464,7 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.visualWork.clear();
   // buildMap below rebuilds every patch.
   self.terrainWork.clear();
+  self.pieceWork.waiting.clear();
   self.pendingCasualties.clear();
   // Dynamic bodies belong to this terrain world; release them before it.
   for (const c of self.casualties) self.releaseCasualty(c);
@@ -522,7 +540,7 @@ export function buildBackdrop(self: Renderer) {
   land.setPositions(ground.positions);
   land.setNormals(ground.normals);
   land.setUvs(0, ground.uvs!);
-  land.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(ground.positions, ground.normals, ground.tangentUvs!, ground.indices), 4);
+  land.setVertexStream(pc.SEMANTIC_TANGENT, vertexTangents(ground.positions, ground.normals, ground.tangentUvs!, ground.indices), 4);
   land.setColors(ground.colors);
   land.setIndices(ground.indices);
   land.update(pc.PRIMITIVE_TRIANGLES);
@@ -759,14 +777,13 @@ export function revetmentMaterial(self: Renderer, style: Exclude<RevetmentStyle,
   if (!m) {
     m = new pc.StandardMaterial();
     // Colour, relief and shine (src/revetment-surfaces.ts), baked together once.
-    let maps: ReturnType<typeof revetmentMaps> | undefined;
-    const bake = () => (maps ??= revetmentMaps(style));
-    const { width, height } = revetmentSize;
-    m.diffuseMap = self.texture(`${key} diffuse`, width, height, () => bake().diffuse);
+    const [diffuse, normal, gloss] = ["diffuse", "normal", "gloss"].map((channel) => `${key} ${channel}`);
+    finish(bakedTextures(self, `revetment-${style}`, revetmentSize, { diffuse, normal, gloss }));
+    m.diffuseMap = self.textures.get(diffuse)!;
     m.diffuseMap.srgb = true;
-    m.normalMap = self.texture(`${key} normal`, width, height, () => bake().normal);
+    m.normalMap = self.textures.get(normal)!;
     m.bumpiness = 0.8;
-    m.glossMap = self.texture(`${key} gloss`, width, height, () => bake().gloss);
+    m.glossMap = self.textures.get(gloss)!;
     m.glossMapChannel = "r";
     m.gloss = style === "corrugated" ? 0.55 : 0.35;
     m.update();

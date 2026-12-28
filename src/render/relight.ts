@@ -2,13 +2,18 @@
 // colours. A breach lets daylight in, so the whole building is lit again once
 // the shelling there pauses.
 import * as pc from "playcanvas";
-import { architectureGeometry, architectureKey, type ArchitectureMesh } from "../architecture-geometry";
+import { architectureKey } from "../architecture-geometry";
+import { pieceSheets, type PieceMakings, type PiecePlan } from "../built-pieces";
 import { openEdges } from "../broken-boards";
 import { wallEnds } from "../broken-masonry";
 import type { Destructible, DestructionChange } from "../destruction";
 import { battlePerformance } from "../engine/battle-performance";
 import type { Renderer } from "../rendering";
-import { breaches, breachKey, shadeArchitecture } from "../room-light";
+import type { Work } from "../engine/sliced-work";
+import { landmarkMeshes } from "../landmark-shapes";
+import type { Box } from "../map";
+import { breaches, breachKey } from "../room-light";
+import type { SurfaceBaker } from "../surface-bake";
 import { crownLevel } from "../vegetation";
 import { relightRules } from "./shared";
 
@@ -46,27 +51,65 @@ export function onlyLightChanged(self: Renderer, object: Destructible) {
   return light !== breachKey(self.map.destruction, building) && drawn === pieceSignature(object, light);
 }
 
-/** The shape of a piece of architecture, `h` high: its key, and what bakes its meshes with their light. */
-export function pieceShape(self: Renderer, object: Destructible, h: number, light: number) {
+/** What a worker needs to make a standing piece of this building (src/built-pieces.ts); undefined for anything else. */
+function piecePlan(self: Renderer, object: Destructible): PiecePlan | undefined {
+  if (object.stage || object.lining || !isArchitecture(object.original) || landmarkMeshes(object.original, object.original.h, 0))
+    return undefined;
+  const light = breachKeyOf(self, object);
+  return { key: pieceShape(self, object, object.original.h, light).key, ...pieceMakings(self, object, object.original.h, light) };
+}
+/** Has the workers make the buildings while the page lays out the rest. */
+export function askForPieces(self: Renderer, baker: SurfaceBaker) {
+  // The airship's are plates of her own.
+  if (self.map.zeppelin) return;
+  const plans = new Map<string, PiecePlan>();
+  for (const object of Object.values(self.map.destruction!.objects)) {
+    const plan = piecePlan(self, object);
+    // Pieces of one shape share the first one's meshes.
+    if (plan && !plans.has(plan.key)) plans.set(plan.key, plan);
+  }
+  baker.build([...plans.values()]);
+}
+/** The piece the build comes to next, when a worker is making it. */
+export function* awaitPiece(self: Renderer, baker: SurfaceBaker, object: Destructible): Work {
+  if (object.stage || !isArchitecture(object.original)) return;
+  yield* baker.awaitPiece(pieceShape(self, object, object.original.h, breachKeyOf(self, object)).key);
+}
+const breachKeyOf = (self: Renderer, object: Destructible) => {
+  const building = litBuilding(self, object);
+  return building ? breachKey(self.map.destruction, building) : 0;
+};
+export const isArchitecture = (b: Box) =>
+  !!b.architecture || (b.kind === "rubble" && !!(b.id?.startsWith("village-rubble-") || b.rubbleStyle));
+
+/** What a piece is made from. */
+function pieceMakings(self: Renderer, object: Destructible, h: number, light: number): PieceMakings {
   const b = object.original,
     building = litBuilding(self, object),
-    shape = { ...b, h },
-    part = b.architecture?.ruin ? b.architecture.part : undefined;
-  // Kit-building pieces carry their own baked room light, so they don't share meshes.
-  // The room light includes the building's breaches (src/room-light.ts):
-  // its key changes as they open, and the piece is baked again.
-  const key = architectureKey(shape, object.stage) + (building ? "@" + b.id + (light ? "#" + light : "") : "");
-  const bake = (): ArchitectureMesh[] => {
-    const ends =
+    part = b.architecture?.ruin ? b.architecture.part : undefined,
+    ends =
       part === "wall"
         ? wallEnds(self.map, b)
         : b.kind === "wood" && (part === "floor" || part === "ceiling")
           ? { open: openEdges(self.map, b) }
           : undefined;
-    const sheets = architectureGeometry(shape, object.stage, ends);
-    return building ? shadeArchitecture(sheets, b, h, building, light ? breaches(self.map.destruction, building) : []) : sheets;
+  return {
+    shape: { ...b, h },
+    stage: object.stage,
+    ends,
+    room: building && { building, breaches: light ? breaches(self.map.destruction, building) : [] },
   };
-  return { key, bake };
+}
+
+/** The shape of a piece of architecture, `h` high: its key, and what bakes its meshes with their light. */
+export function pieceShape(self: Renderer, object: Destructible, h: number, light: number) {
+  const b = object.original,
+    building = litBuilding(self, object);
+  // Kit-building pieces carry their own baked room light, so they don't share meshes.
+  // The room light includes the building's breaches (src/room-light.ts):
+  // its key changes as they open, and the piece is baked again.
+  const key = architectureKey({ ...b, h }, object.stage) + (building ? "@" + b.id + (light ? "#" + light : "") : "");
+  return { key, bake: () => pieceSheets(pieceMakings(self, object, h, light)) };
 }
 export const pieceMeshKey = (key: string, surface: string) => `architecture-${key}-${surface}`;
 

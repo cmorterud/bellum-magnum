@@ -888,25 +888,33 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
         ? faces.flatMap((face) => panes(face.map((i) => pts[i])))
         : faces.map((f) => f.map((i) => pts[i]));
     for (const q of quads) {
-      const u = q[1].map((n, i) => n - q[0][i]),
-        v = q[q.length - 1].map((n, i) => n - q[0][i]);
-      const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
-        length = Math.hypot(...normal);
+      const [q0, q1] = q,
+        q3 = q[q.length - 1],
+        ux = q1[0] - q0[0],
+        uy = q1[1] - q0[1],
+        uz = q1[2] - q0[2],
+        vx = q3[0] - q0[0],
+        vy = q3[1] - q0[1],
+        vz = q3[2] - q0[2],
+        nx = uy * vz - uz * vy,
+        ny = uz * vx - ux * vz,
+        nz = ux * vy - uy * vx,
+        length = Math.hypot(nx, ny, nz);
       const start = mesh.positions.length / 3,
         // A flake or a pock on a wall: the wall casts for it.
         fine = walling && (q.length === 4 ? length : length / 2) < fineArea,
-        us = Math.hypot(...u) * 0.625,
-        vs = Math.hypot(...v) * 0.625;
+        us = Math.hypot(ux, uy, uz) * 0.625,
+        vs = Math.hypot(vx, vy, vz) * 0.625;
       for (const point of q) {
-        mesh.positions.push(...point);
-        mesh.normals.push(...normal.map((n) => n / length));
+        mesh.positions.push(point[0], point[1], point[2]);
+        mesh.normals.push(nx / length, ny / length, nz / length);
         const light =
           walling && piece.surface !== "wood" ? wallWeather(alongX ? b.x + point[0] : b.z + point[2], middle + point[1], middle + foot) : 1;
-        mesh.colors.push(...tint.map((c) => Math.min(1, c * light)), fine ? fineFace : 1);
+        mesh.colors.push(Math.min(1, tint[0] * light), Math.min(1, tint[1] * light), Math.min(1, tint[2] * light), fine ? fineFace : 1);
       }
       if (laid || flake) {
-        const up = Math.abs(normal[1]) / length > 0.7,
-          across = Math.abs(normal[0]) > Math.abs(normal[2]);
+        const up = Math.abs(ny) / length > 0.7,
+          across = Math.abs(nx) > Math.abs(nz);
         for (const [px, py, pz] of q)
           mesh.uvs.push(((across && !up ? b.z + pz : b.x + px) * 0.625) % 64, ((up ? b.z + pz : middle + py) * 0.625) % 64);
         for (let i = 1; i + 1 < q.length; i++) mesh.indices.push(start, start + i, start + i + 1);

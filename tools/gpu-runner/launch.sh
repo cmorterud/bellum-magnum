@@ -4,7 +4,8 @@
 #
 # env: NAME (VM name, also the runner's only label), GH_TOKEN (GitHub App
 # token with Administration: write), AZURE_LOCATION, GPU_MONTHLY_CAP (dollars),
-# QUOTA_WAIT_MINUTES (default 15: how long to wait for the shared T4 quota)
+# QUOTA_WAIT_MINUTES (default 15: how long to wait for the shared T4 quota),
+# QUOTA_SKIP_OK (true: a quota still in use after that is a skipped run, not a failure)
 set -euo pipefail
 here=$(dirname "$0")
 # shellcheck source=common.sh

@@ -133,3 +133,10 @@ export function vertexTangents(
   }
   return tangents;
 }
+
+/** The same, with nothing in place of what a face without an area or a direction gives: such numbers break a draw. */
+export function finiteTangents(...mesh: Parameters<typeof vertexTangents>): Float32Array {
+  const tangents = vertexTangents(...mesh);
+  for (let i = 0; i < tangents.length; i++) if (!Number.isFinite(tangents[i])) tangents[i] = 0;
+  return tangents;
+}

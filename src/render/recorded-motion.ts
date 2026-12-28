@@ -2,8 +2,8 @@
 // one, for a man on his feet who goes ahead. Crouching, wading, deep
 // mud, backing off and going sideways keep the gait they have.
 //
-// Off unless the page asks for it (`?motion=recorded`), and the recordings are
-// fetched only then.
+// The recordings are fetched apart from the game; until they arrive, and with
+// `?motion=drawn`, soldiers keep the drawn stride throughout.
 import type { FootRoll, GaitBody } from "../locomotion-pose";
 import type { RecordedStride, StandingSteps } from "../foot-placement";
 import { footRules, gaitFrequency } from "../foot-placement";
@@ -140,10 +140,13 @@ export function overStandingLeg(moves: RecordedMoves | undefined, rig: SoldierRi
 export const pullingUp = (state: RecordedMotion, speed: number, dt: number) =>
   speed < state.pace * 0.93 ? Math.PI * 2 * 1.5 * dt * state.weight : 0;
 
-/** Whether this page asks for recorded movement. */
-export const recordedMotionAsked = () =>
-  typeof location !== "undefined" && new URLSearchParams(location.search).get("motion") === "recorded";
-export const fetchMoves = async (): Promise<RecordedMoves> => {
+/** Every page moves soldiers from the recordings; `?motion=drawn` keeps the older movement, for comparisons. */
+const recordedMotionWanted = () => typeof location !== "undefined" && new URLSearchParams(location.search).get("motion") !== "drawn";
+const fetchMoves = async (): Promise<RecordedMoves> => {
   const [{ recordedStrides }, { recordedSteps }] = await Promise.all([import("../recorded-strides"), import("../recorded-steps")]);
   return { strides: recordedStrides, steps: standingSteps(recordedSteps) };
+};
+/** Until they arrive, or if they never do, soldiers keep the drawn movement. */
+export const fetchWantedMoves = (use: (moves: RecordedMoves) => void) => {
+  if (recordedMotionWanted()) void fetchMoves().then(use, () => undefined);
 };

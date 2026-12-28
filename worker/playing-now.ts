@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { joinMail, type JoinMailEnv } from "./join-mail";
 import { callerAddress } from "./limits";
 import { originAllowed, requestOrigin } from "./origins";
 import { ownerAllowed, type OwnerEnv } from "./owner-only";
@@ -18,7 +19,7 @@ import { RateLimit } from "../src/war-tally";
 // Who is playing now (src/playing-now.ts). Anyone's page may POST a beat;
 // only the owner, signed in through Cloudflare Access (worker/owner-only.ts),
 // may read the count, at /playing and /playing/data.
-export interface PlayingEnv extends OwnerEnv {
+export interface PlayingEnv extends OwnerEnv, JoinMailEnv {
   PLAYING_NOW: DurableObjectNamespace<PlayingNow>;
   COOP_ORIGIN?: string;
 }
@@ -92,6 +93,9 @@ export class PlayingNow extends DurableObject<PlayingEnv> {
       sql.exec(`UPDATE battles SET seen = ?, gone = ? WHERE battle = ? AND visit = ?`, now, gone, beat.battle, beat.visit);
       return;
     }
+    const online = beat.kind === "coop" || beat.kind === "public";
+    const newcomer =
+      online && !gone && !sql.exec(`SELECT 1 FROM battles WHERE visit = ? AND kind IN ('coop', 'public')`, beat.visit).toArray().length;
     this.forget(now);
     if (sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM battles`).one().n >= maxBattles) return;
     sql.exec(
@@ -107,6 +111,7 @@ export class PlayingNow extends DurableObject<PlayingEnv> {
     );
     // The last visitor for a while is forgotten on time too.
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + keepPlayingMs);
+    if (newcomer) await joinMail(this.env, this.ctx.storage, beat, this.report(now, now).now.length, now);
   }
 
   async alarm(): Promise<void> {

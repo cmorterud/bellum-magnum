@@ -1,7 +1,14 @@
 import { finish, type Work } from "./engine/sliced-work";
-import { hexColor, type MapLook } from "./map-look";
+import { hexColor as readHex, type MapLook } from "./map-look";
 
 type Vec3 = [number, number, number];
+// A sky is half a million texels of the same few colours: each is read once.
+const colors = new Map<string, Vec3>();
+function hexColor(hex: string): Vec3 {
+  let color = colors.get(hex);
+  if (!color) colors.set(hex, (color = readHex(hex)));
+  return color;
+}
 // Cubemap faces in PlayCanvas order (+x, -x, +y, -y, +z, -z). u and v run
 // from -1 to 1 across the face, v from the top row down.
 export function cubeDirection(face: number, u: number, v: number): Vec3 {
@@ -17,7 +24,7 @@ export function cubeDirection(face: number, u: number, v: number): Vec3 {
             : face === 4
               ? [u, -v, 1]
               : [-u, -v, -1];
-  const l = Math.hypot(...d);
+  const l = Math.hypot(d[0], d[1], d[2]);
   return [d[0] / l, d[1] / l, d[2] / l];
 }
 
@@ -101,7 +108,8 @@ export function skyColor(look: MapLook, dir: Vec3, sun: Vec3): Vec3 {
   const glow = hexColor(look.sky.glow),
     clear = 1 - cloud * 0.85;
   const halo = Math.pow(facing, 6) * 0.35 * (0.4 + 0.6 * clear) + Math.pow(facing, 400) * 0.9 * clear;
-  return [0, 1, 2].map((i) => Math.min(1, c[i] + (glow[i] - c[i] * 0.4) * halo)) as Vec3;
+  const lit = (i: number) => Math.min(1, c[i] + (glow[i] - c[i] * 0.4) * halo);
+  return [lit(0), lit(1), lit(2)];
 }
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);

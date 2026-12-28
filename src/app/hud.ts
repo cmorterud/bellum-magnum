@@ -77,7 +77,7 @@ import { boundaryCountdown } from "../boundary";
 import { carriedFlag } from "../ctf";
 import { type CtfAnnouncer, ctfDeployLine, ctfLabels, ctfPrompt, ctfStrip } from "../ctf-hud";
 import { gasMap } from "../gas";
-import { type GasOverlay, type GasScreen, gasNotice, gasStatus } from "../gas-ui";
+import { type GasScreen, gasNotice, gasStatus } from "../gas-ui";
 import { flagStatus, laneDeploy } from "../offensive";
 import { bearingTo, clearOfOthers, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
@@ -185,7 +185,6 @@ export interface HudHost {
   readonly map: MapDefinition;
   readonly markLayer: MarkLayer;
   readonly minimap: Minimap;
-  readonly minimapGas: GasOverlay;
   nextChargeBreath: number;
   readonly noteOpenBattle: (now: number, force?: boolean) => void;
   readonly offensiveNotices: OffensiveNotices;
@@ -304,8 +303,10 @@ export function hud(host: HudHost, now: number) {
   host.battleSidebar.hidden = !clearHUD || frontLine;
   if (!host.battleSidebar.hidden) {
     if (!aimingScope && !periscopeView) {
-      host.minimap.update(host.game, host.game.scoring !== "eliminations" && (!host.training || host.training.combat));
-      host.minimapGas.update(host.game, host.minimap.plane);
+      host.minimap.update(
+        host.game,
+        !host.game.mission && host.game.scoring !== "eliminations" && (!host.training || host.training.combat),
+      );
     }
     const feed = (host.game.ctf ? host.ctfAnnouncer.killFeed(host.game) : "") + host.combatFeedback.killFeed(host.game);
     if (feed !== host.displayedFeed) {
@@ -722,7 +723,7 @@ export function hud(host: HudHost, now: number) {
           (host.training && (!host.training.combat || (!host.training.free && host.training.nextGoal === "capture")))
         ? []
         : objectiveLabels(host, p, frontLine);
-  host.markLayer.write(host.el("labels"), marks);
+  host.markLayer.write(host.el("labels"), marks, { width: innerWidth, height: innerHeight });
   for (const key of Object.keys(staged) as (keyof typeof host.hudTargets)[]) {
     const markup = staged[key]!;
     if (host.displayedHud[key] !== markup) host.hudTargets[key]().innerHTML = host.displayedHud[key] = markup;

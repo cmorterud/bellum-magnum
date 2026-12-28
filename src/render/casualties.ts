@@ -31,6 +31,7 @@ import { dropsHeldWeapon } from "../weapon-drops";
 import { droppedShape } from "./emplacements";
 import { isSpareWeapon } from "./soldier-build";
 import { rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
+import { finiteTangents } from "../engine/render/mesh-math";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
   const rig = self.soldiers[p.id],
@@ -760,11 +761,7 @@ export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose
   mesh.setNormals(normals);
   mesh.setColors(colors);
   mesh.setUvs(0, uvs);
-  mesh.setVertexStream(
-    pc.SEMANTIC_TANGENT,
-    pc.calculateTangents(positions, normals, uvs, indices).map((v) => (Number.isFinite(v) ? v : 0)),
-    4,
-  );
+  mesh.setVertexStream(pc.SEMANTIC_TANGENT, finiteTangents(positions, normals, uvs, indices), 4);
   mesh.setIndices(indices);
   mesh.setVertexStream(pc.SEMANTIC_BLENDINDICES, blendIndices, 4, undefined, pc.TYPE_UINT8);
   mesh.setVertexStream(pc.SEMANTIC_BLENDWEIGHT, weights, 4);

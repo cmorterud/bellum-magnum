@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bombVerdict, shotVerdict } from "./basic-beats";
+import { bombVerdict } from "./basic-beats";
+import { shotVerdict } from "./basic-range";
 import { basicReportHTML, firstPosting, postingLink, recommendKit } from "./basic-report";
 import { basicActs, basicRules, basicTeamSize, sergeantId, shootingGrade } from "./basic-rules";
 import { BasicTraining } from "./basic-training";
@@ -8,6 +9,7 @@ import type { Vec } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
 import { figureLean, figureParts } from "./figure-target";
 import { groundHeight } from "./map";
+import { crewTank } from "./tanks";
 import { TrainingSession } from "./training";
 import { basicMarks, trainingMap } from "./training-map";
 import { trainingCue, trainingMenu } from "./training-ui";
@@ -21,7 +23,7 @@ function course(seed = 12345) {
     9000,
     seed,
     { difficulty: "recruit" },
-    { map: trainingMap, teamSize: basicTeamSize, ambientArtillery: false, tanks: false },
+    { map: trainingMap, teamSize: basicTeamSize, ambientArtillery: false, tanks: true },
   );
   const b = new BasicTraining();
   b.begin(g);
@@ -67,6 +69,8 @@ const roads: Record<string, Vec[]> = {
   toLane: [{ x: 54, z: 57.4 }, { x: 61.5, z: 49 }, { x: 63.4, z: 37 }, { x: 58.6, z: 29.4 }, basicMarks.chargeLine],
   toGuns: [{ x: 48.2, z: 21 }, { x: 47, z: 27.6 }, { x: 31, z: 30 }, basicMarks.observer],
   toTrench: [
+    { x: 44, z: -12 },
+    { x: 32, z: -12 },
     { x: 28, z: -20 },
     { x: 27, z: -32 },
     { x: 40, z: basicMarks.trench.z },
@@ -117,23 +121,45 @@ describe("basic training", () => {
     until("shoot", () => step({ ...look({ x: 0, z: 57 }), aim: true }), 200);
     until("reload", () => shoot(c), 200);
     until("madMinute", () => step({ reload: !p.reloadAt }), 400);
-    until("toBombs", () => shoot(c), 400);
+    until("lewis", () => shoot(c), 400);
     expect(b.report.madHits).toBeGreaterThan(4);
+    // The Lewis comes off the bench by hand; its burst stays out of his rifle accuracy.
+    const scored = { shots: b.report.shots, hits: b.report.hits };
+    walk({ x: 9, z: 74.6 }, {}, 0.5);
+    until("burst", () => step({ interact: g.tick % 10 === 0 }), 120);
+    expect(p.weaponId).toMatch(/lewis/i);
+    step({ prone: true }, 40);
+    until(
+      "toBombs",
+      () => {
+        const q = g.players.find((q) => q.figureTarget?.up);
+        step({ ...(q ? look({ x: q.x, y: q.y + 1.1, z: q.z }) : {}), aim: true, prone: true, fire: g.tick % 40 > 28, reload: !p.ammo });
+      },
+      900,
+    );
+    expect({ shots: b.report.shots, hits: b.report.hits }).toEqual(scored);
+    expect(p.loadout).toBe("rifleman");
+    expect(g.weaponDrops.list).toHaveLength(0);
     run(c, "toBombs");
     // A flat throw falls short, and he says so; the lob clears them.
     let tries = 0;
     until(
-      "toLane",
+      "smoke",
       () => {
-        step({ ...look({ x: 48, z: 85, y: p.y + 1.6 }), pitch: [0.0, 0.25, 0.35, 0.45, 0.55][tries % 5], grenade: true });
+        step({ ...look({ x: 48, z: 85, y: p.y + 1.6 }), pitch: [-0.45, 0, 0.25, 0.35, 0.45][tries % 5], grenade: true });
         tries++;
         step({}, 170);
         // The first is thrown flat: he says how far short it fell.
-        if (tries === 1) expect(b.view(g).coach?.text ?? "").toMatch(/short|too far|^$/);
+        if (tries === 1) expect(b.view(g).coach?.text ?? "").toMatch(/short/);
       },
       8,
     );
     expect(b.report.bombs).toBe(tries);
+    // Dropped at his feet it hides nobody, and he throws again.
+    step({ ...look({ x: 48, z: 77 }), pitch: -1.2, smoke: true });
+    step({}, 170);
+    expect(b.beat.id).toBe("smoke");
+    until("toLane", () => step({ ...look({ x: 48, z: 77 }), pitch: 0.1, smoke: g.tick % 60 === 0 }), 500);
     run(c, "toLane");
     until(
       "toGuns",
@@ -151,7 +177,29 @@ describe("basic training", () => {
       { x: 29, z: -7 },
     ])
       walk(at, { sprint: true }, 0.8);
-    until("toTrench", () => step({ interact: true }), 300);
+    until("dress", () => step({ interact: true }), 300);
+    expect(p.hp).toBeLessThanOrEqual(50);
+    step({}, 5);
+    until("board", () => step({ interact: true }), 200);
+    expect(p.hp).toBeGreaterThan(80);
+    const { tank } = basicMarks;
+    walk({ x: tank.spawn.x - 6, z: tank.spawn.z + 3.2 }, { sprint: true }, 0.8);
+    walk({ x: tank.spawn.x, z: tank.spawn.z + 2.6 }, {}, 0.6, 200);
+    until("drive", () => step({ interact: g.tick % 10 === 0 }), 100);
+    expect(crewTank(g, p)).toBeTruthy();
+    until("cannon", () => step({ yaw: Math.PI / 2, drive: { throttle: 1, turn: 0 } }), 900);
+    until(
+      "climbOut",
+      () => {
+        const t = crewTank(g, p)!;
+        const yaw = Math.atan2(tank.target.x - t.x, t.z - tank.target.z);
+        const pitch = Math.atan2(1.2 - t.y - 4.4, Math.hypot(tank.target.x - t.x, tank.target.z - t.z));
+        step({ aim: true, yaw, pitch });
+      },
+      300,
+    );
+    until("toTrench", () => step({ interact: g.tick % 10 === 0 }), 60);
+    expect(crewTank(g, p)).toBeUndefined();
     // The house he shelled is down: most of its walls, and all of its roof.
     const shelled = Object.values(g.map.destruction?.objects ?? {}).filter(
       ({ original: o }) => o.architecture && Math.abs(o.x) < 7.5 && Math.abs(o.z + 8) < 6.5,
@@ -175,7 +223,9 @@ describe("basic training", () => {
     expect(b.done).toBe(true);
     expect(g.sectors[0].owner).toBe("blue");
     expect(b.report.skipped).toBe(0);
-    expect(g.tick / 30).toBeLessThan(8 * 60);
+    // Nobody else has taken his tank into the fight.
+    expect(g.tanks.list[0].driver).toBeUndefined();
+    expect(g.tick / 30).toBeLessThan(9 * 60);
   }, 60_000);
   it("says what was wrong with a shot, and with a bomb", () => {
     const { g, b } = course();
@@ -225,7 +275,7 @@ describe("basic training", () => {
   it("can be skipped from end to end", () => {
     const { g, b, step } = course();
     let steps = 0;
-    while (!b.done && steps++ < 40) {
+    while (!b.done && steps++ < 50) {
       const id = b.beat.id;
       if (!b.beat.skip) {
         // The mad minute runs out by itself, and the last assault is fought.
@@ -256,6 +306,18 @@ describe("basic training", () => {
     expect(p.y).toBeLessThan(-0.3);
     expect(g.players.filter((q) => q.team === "red" && q.hp > 0).length).toBeLessThanOrEqual(reds);
     expect(b.report.deaths).toBe(1);
+  });
+  it("puts a recruit who falls at the tank back beside it, with the same tank waiting", () => {
+    const { g, b, p, step } = course();
+    b.jump(g, "drive");
+    expect(crewTank(g, p)).toBe(g.tanks.list[0]);
+    step({ drive: { throttle: 1, turn: 0 }, yaw: Math.PI / 2 }, 60);
+    g.damage(p, 500, 0, null, { kind: "fall", weapon: "Fall" });
+    step({}, 60);
+    expect(p.hp).toBeGreaterThan(0);
+    expect(g.tanks.list).toHaveLength(1);
+    expect(crewTank(g, p)).toBeUndefined();
+    expect(b.view(g).label).toBe("Climb back in");
   });
   it("keeps the section and the sergeant alive until the assault", () => {
     const { g, b, step } = course();

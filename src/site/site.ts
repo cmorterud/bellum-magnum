@@ -15,7 +15,10 @@ import type { CoverCard } from "../loading-cover";
 import { sitePage, sitePath, type SitePage } from "../visit";
 import { ChoiceStore, deployQuery } from "./choices";
 import { calmMotion, html, type Page, whenIdle } from "./dom";
+import { firstVisit } from "../first-visit";
 import { coverCard } from "./card";
+import { drawAhead } from "./draw-ahead";
+import { firstCover } from "./first-cover";
 import { launch, prefetchGame } from "./launch";
 import { loadKitScreen } from "./controls";
 import { OnlineFront } from "./online";
@@ -115,7 +118,11 @@ export function startSite(params: URLSearchParams) {
     returning: record.battles > 0 || saveStore.get(saveKeys.loadout) !== null,
     deploy() {
       const c = choices.now;
-      site.play(deployQuery(c, params), coverCard("Now loading", c.field, c.mode, c.side, c.size));
+      firstVisit.play(record);
+      site.play(deployQuery(c, params), {
+        ...coverCard("Now loading", c.field, c.mode, c.side, c.size),
+        first: firstCover(saveStore, c.field, c.mode, c.side),
+      });
     },
     play(query, card) {
       if (touchVisit.notice) {
@@ -208,7 +215,7 @@ export function startSite(params: URLSearchParams) {
       () =>
         void loadKitScreen()
           .catch(() => {})
-          .then(() => !touchVisit.notice && whenIdle(prefetchGame, 4000)),
+          .then(() => !touchVisit.notice && whenIdle(() => (prefetchGame(), drawAhead()), 4000)),
       2500,
     );
   if (document.readyState === "complete") later();

@@ -3,8 +3,9 @@
 // steps the battle and posts back the events and the state to draw
 // (src/sim-worker/battle.ts).
 import { loadCoopBattle } from "../coop/maps";
-import { coopMapRevision, isCoopMap } from "../coop/protocol";
+import { isCoopMap, type CoopMapId, type CoopMode } from "../coop/protocol";
 import { loadoutIds, type Loadout } from "../loadouts";
+import { prepareNavigation } from "../navigation";
 import { WorkerBattle } from "./battle";
 import type { PageMessage, WorkerMessage } from "./protocol";
 
@@ -12,12 +13,15 @@ const scope = self as unknown as { postMessage(message: WorkerMessage): void };
 let battle: WorkerBattle | undefined;
 // Messages that arrive while the battlefield loads wait for it.
 let loading: Promise<void> | undefined;
+// The battlefield laid out ahead of the start that will name it.
+let prepared: { map: CoopMapId; mode: CoopMode; laidOut: ReturnType<typeof loadCoopBattle> } | undefined;
 
 // Only this game's page talks to the worker, but what names a map, a kit or
 // a weapon slot is still checked before it picks code or a property to use.
 const isKit = (kit: unknown): kit is Loadout => loadoutIds.includes(kit as Loadout);
 function checked(message: PageMessage): PageMessage | undefined {
   if (message.type === "start") return isCoopMap(message.battle.map) && isKit(message.battle.loadout) ? message : undefined;
+  if (message.type === "prepare") return isCoopMap(message.map) ? message : undefined;
   if (message.type === "loadout") return isKit(message.kit) ? message : undefined;
   if (message.type === "step")
     for (const { command } of message.inputs) {
@@ -33,21 +37,26 @@ export function handle(e: MessageEvent<PageMessage>) {
     if (e.data.type === "start") scope.postMessage({ type: "ready", ok: false, reason: "not a battle this worker runs" });
     return;
   }
+  if (message.type === "prepare") {
+    const { map, mode } = message,
+      laidOut = loadCoopBattle(map, mode);
+    prepared = { map, mode, laidOut };
+    laidOut.then(
+      ({ map }) => prepareNavigation(map),
+      // The start asks again, and says what is wrong.
+      () => (prepared = undefined),
+    );
+    return;
+  }
   if (message.type === "start") {
     battle = undefined;
     scope.postMessage({ type: "building" });
     loading = (async () => {
       try {
-        const { map } = await loadCoopBattle(message.battle.map, message.battle.mode);
-        const revision = coopMapRevision(map);
-        if (revision !== message.battle.revision) {
-          scope.postMessage({
-            type: "ready",
-            ok: false,
-            reason: `map ${message.battle.map} is ${revision}, the page's is ${message.battle.revision}`,
-          });
-          return;
-        }
+        const ready = prepared?.map === message.battle.map && prepared.mode === message.battle.mode ? prepared.laidOut : undefined;
+        // Once only: a second battle starts from fresh ground.
+        prepared = undefined;
+        const { map } = await (ready ?? loadCoopBattle(message.battle.map, message.battle.mode));
         battle = new WorkerBattle(message.battle, map);
         scope.postMessage({ type: "ready", ok: true, ...battle.snapshot() });
       } catch (error) {

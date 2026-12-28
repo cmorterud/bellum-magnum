@@ -22,6 +22,12 @@ function distance(p: Vec, { a, b }: Segment) {
   const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / Math.max(0.001, dx * dx + dz * dz));
   return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
 }
+// Too far from the segment to be within `reach` of it: most are, and a look at its ends tells.
+const beyond = (x: number, z: number, { a, b }: Segment, reach: number) =>
+  (x < a.x - reach && x < b.x - reach) ||
+  (x > a.x + reach && x > b.x + reach) ||
+  (z < a.z - reach && z < b.z - reach) ||
+  (z > a.z + reach && z > b.z + reach);
 const contexts = new WeakMap<NonNullable<MapDefinition["terrain"]>, { paths: Segment[]; farmPaths: Segment[]; base: MapDefinition }>();
 function context(map: MapDefinition) {
   let c = contexts.get(map.terrain!);
@@ -67,7 +73,8 @@ export function villageRoad(map: MapDefinition, x: number, z: number) {
     let value = 0;
     const p = { x, z };
     for (const segment of segments)
-      value = Math.max(value, 1 - smooth(segment.width! / 2 - 0.6, segment.width! / 2 + 0.6, distance(p, segment)));
+      if (!beyond(x, z, segment, segment.width! / 2 + 0.6))
+        value = Math.max(value, 1 - smooth(segment.width! / 2 - 0.6, segment.width! / 2 + 0.6, distance(p, segment)));
     return Math.max(value, villagePaving(map, x, z));
   }
   const edge = (lookNoise(x * 0.28 + 53, z * 0.28) - 0.5) * 1.1;
@@ -96,7 +103,11 @@ export function trenchChurn(map: MapDefinition, x: number, z: number) {
 // scar, and bare ground across the open field between the front lines. Under
 // the trees the leaf litter survives. The ground texture samples this for
 // every texel, so it is baked once per map onto a half-metre grid.
-const churnGrids = new WeakMap<object, { columns: number; rows: number; values: Float32Array }>();
+export type ChurnGrid = { columns: number; rows: number; values: Float32Array };
+const churnGrids = new WeakMap<object, ChurnGrid>();
+/** The grid a worker painted this map's ground from, and the page taking it up instead of baking its own. */
+export const churnOf = (map: MapDefinition) => churnGrids.get(map.terrain ?? map);
+export const layChurn = (map: MapDefinition, grid: ChurnGrid) => void churnGrids.set(map.terrain ?? map, grid);
 // Bakes the map's churn grid ahead of its first lookup, yielding once a row.
 export function* fieldChurnWork(map: MapDefinition): Work {
   const key = map.terrain ?? map;
@@ -138,13 +149,19 @@ export function exactFieldChurn(map: MapDefinition, x: number, z: number) {
     const half = line.floor?.half ?? (line.role === "front" ? 2 : 1);
     for (const s of line.sections) {
       if (line.role === "front") front = Math.min(front, Math.abs(s.x));
-      trench = Math.min(trench, Math.hypot(Math.max(0, Math.abs(x - s.x) - half), Math.max(0, Math.abs(z - s.z) - s.length / 2)));
+      const dx = Math.abs(x - s.x) - half,
+        dz = Math.abs(z - s.z) - s.length / 2;
+      if (dx < 6 && dz < 6) trench = Math.min(trench, Math.hypot(Math.max(0, dx), Math.max(0, dz)));
     }
   }
   for (const r of map.terrain?.communicationRoutes ?? [])
-    for (let i = 1; i < r.points.length; i++) trench = Math.min(trench, distance({ x, z }, { a: r.points[i - 1], b: r.points[i] }) - 1);
+    for (let i = 1; i < r.points.length; i++) {
+      const part = { a: r.points[i - 1], b: r.points[i] };
+      if (!beyond(x, z, part, 7)) trench = Math.min(trench, distance({ x, z }, part) - 1);
+    }
   if (front === Infinity) return 0;
   for (const s of map.terrain?.shellScars ?? []) {
+    if (Math.abs(x - s.x) > s.radiusX + 2.5 || Math.abs(z - s.z) > s.radiusZ + 2.5) continue;
     const r = Math.hypot((x - s.x) / (s.radiusX + 2.5), (z - s.z) / (s.radiusZ + 2.5));
     scar = Math.max(scar, 1 - smooth(0.55, 1, r));
   }
@@ -171,6 +188,7 @@ export function groundField(map: MapDefinition, x: number, z: number) {
   let road = 0,
     ruts = 0;
   for (const path of c.farmPaths) {
+    if (beyond(x, z, path, path.width! / 2 + 1)) continue;
     const d = distance({ x, z }, path);
     road = Math.max(road, 1 - smooth(path.width! / 2, path.width! / 2 + 1, d));
     ruts = Math.max(ruts, Math.exp(-(((d - 0.72) / 0.16) ** 2)) * (1 - smooth(path.width! / 2, path.width! / 2 + 0.5, d)));
@@ -179,7 +197,7 @@ export function groundField(map: MapDefinition, x: number, z: number) {
   for (const pool of map.farmland?.pools ?? []) wet = Math.max(wet, (1 - smooth(0.8, 2.8, Math.hypot(x - pool.x, z - pool.z))) * 0.95);
   const dry = smooth(0.32, 0.76, lookNoise(wx * 0.041 - 13, wz * 0.041 + 9)) * (1 - wet * 0.75);
   let near = 1e9;
-  for (const path of c.paths) near = Math.min(near, distance({ x, z }, path));
+  for (const path of c.paths) if (!beyond(x, z, path, 2.3)) near = Math.min(near, distance({ x, z }, path));
   const wear = Math.max(
     (1 - smooth(0.3, 2.3, near)) * (0.35 + lookNoise(x * 0.29, z * 0.29) * 0.65),
     road * (0.7 + lookNoise(x * 0.7, z * 0.7) * 0.3),

@@ -17,6 +17,7 @@ import { modelWear } from "../model-wear";
 import type { Renderer } from "../rendering";
 import { windStrength } from "../wind";
 import { color, soldierCadence, type SoldierRig } from "./shared";
+import { finiteTangents } from "../engine/render/mesh-math";
 
 /** Metres from the eye at which a cloak's full folds give way to the plainer sheet. */
 export const cloakDetailRules = { near: 9 };
@@ -90,11 +91,7 @@ export class CloakView {
       mesh.setNormals(data.normals);
       mesh.setUvs(0, data.uvs);
       mesh.setColors(data.colors);
-      mesh.setVertexStream(
-        pc.SEMANTIC_TANGENT,
-        pc.calculateTangents(data.positions, data.normals, data.uvs, data.indices).map((v) => (Number.isFinite(v) ? v : 0)),
-        4,
-      );
+      mesh.setVertexStream(pc.SEMANTIC_TANGENT, finiteTangents(data.positions, data.normals, data.uvs, data.indices), 4);
       mesh.setVertexStream(skinSemantic, data.skin, 4);
       mesh.setIndices(data.indices);
       mesh.update(pc.PRIMITIVE_TRIANGLES);
@@ -385,11 +382,14 @@ export class CloakView {
 }
 
 /** A cloth's two tiles: from the worker when it baked them, else drawn here. */
-export function installCloakCloth(self: Renderer, cloth: CloakCloth, maps?: { diffuse: Uint8Array; normal: Uint8Array }) {
+function installCloakCloth(self: Renderer, cloth: CloakCloth) {
   if (self.textures.has(`cloak-${cloth}-diffuse`)) return;
-  const data = maps ?? cloakClothPixels(cloth);
-  for (const channel of ["diffuse", "normal"] as const)
-    self.texture(`cloak-${cloth}-${channel}`, cloakClothSize, cloakClothSize, () => data[channel]);
+  const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined,
+    data = baker ? undefined : cloakClothPixels(cloth);
+  for (const channel of ["diffuse", "normal"] as const) {
+    const texture = self.texture(`cloak-${cloth}-${channel}`, cloakClothSize, cloakClothSize, () => data?.[channel]);
+    baker?.fill(texture, `cloak-${cloth}`, channel);
+  }
 }
 
 function clothMaterial(self: Renderer, army: CloakArmy) {

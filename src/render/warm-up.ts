@@ -1,0 +1,148 @@
+// Shader warm-up: everything a battle draws, drawn once before it begins.
+import * as pc from "playcanvas";
+import type { Work } from "../engine/sliced-work";
+import { rehearseFall } from "../ragdoll";
+import type { Renderer } from "../rendering";
+import type { buildCasualty } from "./casualties";
+import { debrisView, warmBreakage } from "./destruction";
+import { droppedShape, warmGuns } from "./emplacements";
+import { airshipKit } from "./map-models";
+import type { RenderScene } from "./scene";
+import { standInKit } from "./shared";
+
+// Where the warm-up lays what casts into the near cascades only (a body, a
+// falling tree), in metres ahead of the camera. Where they are on the map, few
+// maps have them near enough, and the first of the battle built its shadow shader.
+const warmAhead = 4;
+
+// warmShaders as a job: the stand-in soldiers are built a few at a time.
+// Stop it (generator return) before deploying a real match.
+export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
+  const main = self.camera.camera!;
+  const position = self.camera.getPosition().clone(),
+    rotation = self.camera.getRotation().clone();
+  const projection = main.projection,
+    orthoHeight = main.orthoHeight,
+    nearClip = main.nearClip,
+    fov = main.fov;
+  // The stand-in deployment is not a match: its shaders may still compile patiently.
+  const patient = self.patientShaders;
+  yield* self.resetSteps(g);
+  self.patientShaders = patient;
+  // Weapon and battle effects: build their sprite sheets now rather than on
+  // the first shot, and let their materials compile in the draw below.
+  self.fx();
+  yield "weapon effects";
+  self.battle();
+  yield "battle effects";
+  if (g.tanks?.list.length) yield* self.tanks().warmTracks(g.tanks.list.map((t) => t.model));
+  // Broken kit buildings show surfaces (brick, plaster, floorboards…) the
+  // intact village may not: bake them now, not on the first shell to land.
+  yield* self.prepareBreakageSurfaces();
+  const falls = g.players.find(({ id }) => id !== self.localPlayerId && self.soldiers[id]);
+  if (falls) yield* rehearseFall(self.terrainPhysics.world, self.map, self.ragdollPose(falls).parts, falls);
+  for (const drop of g.weaponDrops?.list ?? []) {
+    droppedShape(self, drop);
+    yield "weapons on the ground";
+  }
+  self.skyLife();
+  self.scatterBudget = 60;
+  try {
+    self.draw(g, 1, 0, false);
+  } finally {
+    self.scatterBudget = 1.5;
+  }
+  debrisView(self)?.warm();
+  const ahead = self.camera.getPosition().clone().add(self.camera.forward.clone().mulScalar(warmAhead));
+  const clearBreakage = warmBreakage(self, ahead);
+  const clearGuns = warmGuns(self, self.camera.getPosition());
+  const clearScatter = self.groundScatter?.warm(ahead);
+  const clearMission = self.map.zeppelin && airshipKit().warmMission(self, ahead);
+  // One of the stand-ins as a body on the ground, taken to be near the camera:
+  // on Beersheba they deploy 800 m from the ridge, too far off to be given one.
+  const eye = self.camera.getPosition();
+  let corpse: ReturnType<typeof buildCasualty>;
+  for (const p of g.players) if (p.id !== self.localPlayerId && (corpse = self.retainCasualty({ ...p, x: eye.x, z: eye.z }))) break;
+  // Let it fall a moment: a body's first steps run physics code nothing else
+  // has, and cost 25 ms where later ones take 4.
+  for (let i = 0; i < 4; i++) self.ragdollPhysics?.step(1 / 60);
+  const device = self.app.graphicsDevice;
+  const color = new pc.Texture(device, { width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
+  const target = new pc.RenderTarget({ colorBuffer: color, depth: true });
+  const warm = new pc.Entity("shader warm-up");
+  warm.addComponent("camera", {
+    clearColor: main.clearColor,
+    fov: main.fov,
+    nearClip: main.nearClip,
+    farClip: main.farClip,
+    layers: main.layers,
+    toneMapping: main.toneMapping,
+    gammaCorrection: main.gammaCorrection,
+    frustumCulling: false,
+    renderTarget: target,
+    priority: main.priority - 1,
+  });
+  // Under post-processing the battle is drawn linear and untoned (the compose
+  // pass does both), which is part of a shader's key. Without the same here,
+  // everything the backdrop view leaves out of sight (guns behind the lines,
+  // balloons) compiled programs no battle uses.
+  if (self.frame) {
+    warm.camera!.gammaCorrection = pc.GAMMA_NONE;
+    warm.camera!.toneMapping = pc.TONEMAP_NONE;
+  }
+  warm.setPosition(self.camera.getPosition());
+  warm.setRotation(self.camera.getRotation());
+  self.app.root.addChild(warm);
+  self.camera.setPosition(position);
+  self.camera.setRotation(rotation);
+  Object.assign(main, { projection, orthoHeight, nearClip, fov });
+  if (corpse) corpse.entity.translate(ahead.clone().sub(corpse.bones[0].getPosition()));
+  // Only the stand-ins: Begin may already have deployed the real match.
+  const people = [...self.people],
+    others = [...self.rings, ...(self.firstPersonRig ? [self.firstPersonRig.root] : [])];
+  const clear = () => {
+    warm.destroy();
+    target.destroy();
+    color.destroy();
+    clearBreakage();
+    clearGuns();
+    clearScatter?.();
+    if (clearMission) clearMission();
+    if (corpse && self.casualties.includes(corpse)) {
+      self.casualties.splice(self.casualties.indexOf(corpse), 1);
+      self.releaseCasualty(corpse);
+    }
+    if (self.activeGame !== g) return;
+    self.tankView?.reset();
+    self.debrisView?.draw(self.debris);
+    for (const entity of others) entity.enabled = false;
+    // Soldiers are hidden rather than disabled: disabling would mark the
+    // actor batch dirty, and Begin would pay to rebuild it.
+    const hidden: pc.MeshInstance[] = [];
+    for (const root of people)
+      for (const render of root.findComponents("render") as pc.RenderComponent[]) hidden.push(...render.meshInstances);
+    for (const batch of (self.app.batcher as unknown as { _batchList: { batchGroupId: number; meshInstance: pc.MeshInstance | null }[] })
+      ._batchList)
+      if (self.isActorBatch(batch.batchGroupId) && batch.meshInstance) hidden.push(batch.meshInstance);
+    for (const instance of hidden) instance.visible = false;
+    self.cloaks?.hide();
+    self.standIns = { game: g, map: self.map.id, kits: g.players.map(standInKit), hidden };
+  };
+  // Behind the loading cover the first frame only sets the driver to work: its
+  // draws are skipped, and the programs are taken up one a step as they come,
+  // where drawing would have waited for each in turn (3 s in one frame on the T4).
+  let asked = !self.gathersShaders;
+  try {
+    if (!asked) {
+      self.app.renderNextFrame = true;
+      yield new Promise<void>((done) => self.app.once("frameend", () => done()));
+      yield* self.quiet!.settle();
+      asked = true;
+      self.app.renderNextFrame = true;
+    }
+  } finally {
+    // Stopped half way.
+    if (!asked) clear();
+  }
+  self.app.once("frameend", clear);
+}

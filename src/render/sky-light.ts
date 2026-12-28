@@ -14,6 +14,7 @@ import { lookFor, hexColor } from "../map-look";
 import { fogLiftProgress, matchLight, skyRebakeDegrees } from "../match-light";
 import { heldFor } from "../morning-fog";
 import { skyCubemapFacesWork } from "../sky";
+import type { SurfaceBaker } from "../surface-bake";
 import { duskAt } from "../hold-waves";
 import { brazierSites, clothGeometry, clothScraps, mistBanks } from "../atmosphere";
 import { nightField, nightLamps, nightRules, tapeBoxes } from "../night";
@@ -423,6 +424,12 @@ export function applyLook(self: Renderer) {
 }
 
 export function* applyLookSteps(self: Renderer): Work {
+  applyLookLight(self);
+  yield* hangSkySteps(self);
+}
+
+/** The scene's own light and fog, at once. */
+export function applyLookLight(self: Renderer) {
   const look = self.look,
     trenches = !mapTraits(self.map).testRange;
   self.app.scene.ambientLight = color(look.sky.horizon);
@@ -441,11 +448,16 @@ export function* applyLookSteps(self: Renderer): Work {
   // A night sky casts no shadows, which also spares the shadow pass.
   light.castShadows = look.sun.shadowStrength > 0 && onUnlessOff("shadows");
   self.sun.setEulerAngles(90 - look.sun.elevation, look.sun.azimuth, 0);
-  const skybox = self.app.scene.skybox,
+}
+
+/** The sky, and the light it throws into shade. */
+export function* hangSkySteps(self: Renderer, made?: SkyFaces): Work {
+  const look = self.look,
+    skybox = self.app.scene.skybox,
     atlas = self.app.scene.envAtlas;
   self.skyBake?.return(undefined);
   self.skyBake = undefined;
-  yield* self.buildSkySteps();
+  yield* self.buildSkySteps(undefined, 32, made);
   self.skyBakedSun = { elevation: look.sun.elevation, azimuth: look.sun.azimuth };
   if (skybox && skybox !== self.app.scene.skybox) skybox.destroy();
   if (atlas && atlas !== self.app.scene.envAtlas) atlas.destroy();
@@ -529,7 +541,18 @@ export function* rebakeSkyWork(self: Renderer, sun: [number, number, number]): W
 }
 
 export const skyIntensity = 1.6;
-export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number], rows = 32): Work {
+/** What a worker sends of a sky: the faces seen, and those that light the shade (skyScales). */
+export type SkyFaces = Promise<Uint8Array[][] | undefined>;
+const skyScales = (look: Renderer["look"]) => [
+  { size: 256, scale: 1 / skyIntensity },
+  { size: 64, scale: look.ambient / skyIntensity },
+];
+/** Has a worker work out the sky while the battlefield is built under it. */
+export function askForSky(self: Renderer, baker: SurfaceBaker): SkyFaces {
+  const { x, y, z } = self.sun.up;
+  return baker.make({ type: "sky", look: self.look, sun: [x, y, z], scales: skyScales(self.look) });
+}
+export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number], rows = 32, made?: SkyFaces): Work {
   const up = self.sun.up,
     sun: [number, number, number] = sunAt ?? [up.x, up.y, up.z],
     device = self.app.graphicsDevice;
@@ -556,8 +579,12 @@ export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number],
     ),
   );
   yield;
-  const skyFaces = yield* skyCubemapFacesWork(self.look, sun, 256, 1 / skyIntensity, rows);
-  const lightingFaces = yield* skyCubemapFacesWork(self.look, sun, 64, self.look.ambient / skyIntensity, rows);
+  let faces: Uint8Array[][] | undefined;
+  if (made) yield made.then((done) => (faces = done));
+  faces ??= [];
+  for (const { size, scale } of skyScales(self.look).slice(faces.length))
+    faces.push(yield* skyCubemapFacesWork(self.look, sun, size, scale, rows));
+  const [skyFaces, lightingFaces] = faces;
   self.app.scene.skybox = cubemap("generated sky", 256, skyFaces);
   // A sky baked in the middle of a night wave stays dark.
   if (!self.dusk) self.app.scene.skyboxIntensity = skyIntensity;

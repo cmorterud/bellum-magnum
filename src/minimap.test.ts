@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { minimapPoint, minimapRadius } from "./minimap";
+import { dulled, flagKey, flagStrength, type FlagLook } from "./minimap-marks";
 
 describe("heading-up minimap", () => {
   it("puts the player in the middle and nearby points at their true offset", () => {
@@ -20,17 +21,40 @@ describe("heading-up minimap", () => {
     expect(Math.hypot(dx, dz)).toBeLessThan(45);
     expect(Math.hypot(dx, dz)).toBeGreaterThan(40);
   });
-  it("keeps the turning map off its own composited layer, so the 3D view keeps its display layer", () => {
-    // With will-change on the rotor, Chrome on an M3 waited ~13 ms a frame for the GPU (A/B 2026-12-13).
+  it("is one upright picture: nothing on the page turns over the 3D view", () => {
+    // A turned layer over the game canvas made Chrome on an M3 wait ~13 ms a frame for the GPU (A/B 2026-12-13).
     const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
-    const rule = css.match(/\n\.minimap-rotor \{[^}]*\}/)?.[0] ?? "";
-    expect(rule).toContain("inset: 0");
-    expect(rule).not.toMatch(/will-change|translateZ|translate3d/);
+    const rules = [...css.matchAll(/[^{}]*minimap[^{}]*\{[^}]*\}/g)].map((m) => m[0]);
+    expect(rules.length).toBeGreaterThan(1);
+    for (const rule of rules) expect(rule).not.toMatch(/rotate|will-change|translateZ|translate3d/);
   });
-  it("masks the square frame, so Chrome draws the minimap as its own upright surface", () => {
-    // Round clip-path: 2.3 ms GPU wait a frame; square without a mask: 14.6 ms (M3 A/B 2026-12-13).
-    const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
-    const frame = css.match(/\n#minimap \{[^}]*\}/)?.[0] ?? "";
-    expect(frame).toMatch(/(^|\s)mask-image: linear-gradient/);
+});
+
+describe("the minimap's flags", () => {
+  const open: FlagLook = { id: "A", state: "red", status: "open", active: true, rim: false, old: false, level: "" };
+  it("draws a flag again only when it looks different", () => {
+    expect(flagKey({ ...open }, false)).toBe(flagKey(open, false));
+    const others: FlagLook[] = [
+      { ...open, id: "B" },
+      { ...open, state: "blue" },
+      { ...open, status: "locked" },
+      { ...open, active: false },
+      { ...open, rim: true },
+      { ...open, old: true },
+      { ...open, level: "up" },
+    ];
+    expect(new Set([open, ...others].map((f) => flagKey(f, false))).size).toBe(8);
+    expect(flagKey(open, true)).not.toBe(flagKey(open, false));
+  });
+  it("shows flags out of play smaller, fainter and grey", () => {
+    expect(flagStrength(open)).toEqual({ alpha: 1, size: 1 });
+    const shut = flagStrength({ ...open, active: false, status: "locked" });
+    expect(shut.alpha).toBeLessThan(1);
+    expect(shut.size).toBeLessThan(1);
+    const [r, g, b] = dulled("#e38e77").match(/\d+/g)!.map(Number);
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(30);
+  });
+  it("fades a flag whose last report is old", () => {
+    expect(flagStrength({ ...open, active: false, old: true }).alpha).toBeLessThan(0.5);
   });
 });

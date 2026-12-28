@@ -503,8 +503,9 @@ try {
    const key=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyN',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyN',bubbles:true}));};
    const review=window.sectorRenderReview;
    review.survey(true);
-   const minimap=document.querySelector('#minimap'), mapCanvas=minimap.querySelector('canvas');
-   if(!minimap.offsetWidth||minimap.querySelectorAll('.minimap-flag').length!==5||!minimap.querySelector('.minimap-player'))
+   const minimap=document.querySelector('#minimap'), shown=review.minimap(), mapCanvas=shown.relief;
+   // Of the five flags, those out of play and out of reach stay off it.
+   if(!minimap.offsetWidth||shown.flags.length<2||!shown.player)
     throw Error('Fort Vaux minimap is missing the player marker or objective flags');
    const corridor=mapCanvas.getContext('2d').getImageData(mapCanvas.width/2,mapCanvas.height/2,1,1).data;
    if(corridor[0]===34&&corridor[1]===45)throw Error('Fort minimap is missing its interior floor plan');
@@ -607,16 +608,14 @@ try {
    const confirmation=document.querySelector('.kill-notice'), row=document.querySelector('.kill-feed-entry.red');
    if(!confirmation.textContent.startsWith('You killed ')||row?.querySelector('b.blue')?.textContent!=='YOU'||
       !confirmation.textContent.includes(row.querySelector('b.red').textContent))throw Error('A real kill did not display the victim in the toast and red kill feed');
-   const {player}=window.sectorRenderReview.state(), marker=document.querySelector('.minimap-player');
+   const {player}=window.sectorRenderReview.state(), shown=window.sectorRenderReview.minimap();
    const map=document.querySelector('#minimap'),canvas=map.querySelector('canvas');
-   const plane=map.querySelector('.minimap-plane'), area=window.sectorRenderReview.playArea();
    // Heading-up: the arrow stays in the middle and the battlefield slides under it.
-   const radius=area.width/(2*parseFloat(plane.style.width)/100);
-   const expectedLeft=50+(-area.width/2-player.x)/(2*radius)*100;
-   // The rotor turns the map and the labels turn back by the same angle.
-   const turned=parseFloat(map.querySelector('.minimap-rotor').style.rotate), label=parseFloat(map.querySelector('.minimap-north').style.rotate);
-   if(!map.offsetWidth||!canvas.width||marker.hidden||!(Math.abs(turned+label)<0.001)||
-      Math.abs(parseFloat(plane.style.left)-expectedLeft)>0.01||!Number.isFinite(parseFloat(plane.style.top)))throw Error('The minimap did not track the player');
+   if(!map.offsetWidth||!canvas.width||!shown.player||!Number.isFinite(shown.heading)||
+      Math.hypot(shown.centre.x-player.x,shown.centre.z-player.z)>0.01)throw Error('The minimap did not track the player');
+   // In the middle there is the arrow, and round it the ground.
+   const at=(x,y)=>canvas.getContext('2d').getImageData(canvas.width*x,canvas.height*y,1,1).data;
+   if(at(0.5,0.49)[0]<200)throw Error('The minimap does not show the player');
   })()`);
     await screenshot("combat-kill-hud");
     await key("Tab");

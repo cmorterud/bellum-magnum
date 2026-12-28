@@ -38,7 +38,7 @@ describe("the Basic training prompt", () => {
     const card = basicCard({ ...view, passed: true }, settings);
     expect(card).toContain("keycap done");
     expect(card).not.toContain("data-key");
-    expect(basicSteps(view)).toContain("Part 2 of 7");
+    expect(basicSteps(view)).toContain("Part 2 of 8");
     expect(basicSteps(view)).toContain("width:40%");
     expect(withKeys("<{fire}>", settings)).toBe("&lt;<b>left mouse</b>&gt;");
   });

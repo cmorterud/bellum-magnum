@@ -1,4 +1,5 @@
 import type * as pc from "playcanvas";
+import type { Work } from "../sliced-work";
 
 // Work that asks the graphics driver a question (did this program link? is the
 // canvas resized?) blocks the page until the browser has run every command
@@ -69,15 +70,29 @@ export class QuietMoment {
     this.resize = undefined;
     resize?.();
     const start = this.now();
-    for (const shader of this.shaders) {
-      const linked = Object.getPrototypeOf(shader.impl).isLinked as Impl["isLinked"];
-      if (!shader.ready && !shader.failed) {
-        if (!linked.call(shader.impl, this.device)) continue;
-        if (!shader.impl.finalize(this.device, shader)) shader.failed = true;
-      }
-      this.release(shader);
-      if (this.now() - start > this.rules.shaderBudgetMs) break;
+    for (const shader of this.shaders) if (this.finish(shader) && this.now() - start > this.rules.shaderBudgetMs) break;
+  }
+  // Every program still waiting, one a step, while nothing is being drawn (behind the loading cover).
+  *settle(): Work {
+    while (this.shaders.size) {
+      let some = false;
+      for (const shader of this.shaders)
+        if (this.finish(shader)) {
+          some = true;
+          yield;
+        }
+      // The driver is still at the rest.
+      if (!some) yield new Promise((done) => setTimeout(done, 4));
     }
+  }
+  private finish(shader: PendingShader) {
+    const linked = Object.getPrototypeOf(shader.impl).isLinked as Impl["isLinked"];
+    if (!shader.ready && !shader.failed) {
+      if (!linked.call(shader.impl, this.device)) return false;
+      if (!shader.impl.finalize(this.device, shader)) shader.failed = true;
+    }
+    this.release(shader);
+    return true;
   }
   private release(shader: PendingShader) {
     this.shaders.delete(shader);

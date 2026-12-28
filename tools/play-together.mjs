@@ -71,6 +71,13 @@ function swappedMB() {
   return Math.round(Number(/used = ([\d.]+)M/.exec(said)?.[1] ?? 0));
 }
 
+/** In the page: its main button, and what the lobby's status line says. */
+const lobbyText = () =>
+  ["#primary", "#coop-rematch-status", "#coop-status"]
+    .map((id) => document.querySelector(id)?.textContent.trim())
+    .filter(Boolean)
+    .join(" · ");
+
 async function play(battle, index, playerCount) {
   const label = nameOf(battle);
   const problems = [];
@@ -142,8 +149,15 @@ async function play(battle, index, playerCount) {
       }
       const asked = Date.now();
       let views;
+      let saidAt = asked;
       while (!(views = await Promise.all(pages.map(seen))).every((v) => v?.phase === "playing" && v.round > last && v.tick > 0)) {
         if (Date.now() - asked > loadLimitMs) throw Error(`round ${round} never began for everyone`);
+        // Slow to begin: what each page says it waits for.
+        if (Date.now() - saidAt > 30_000) {
+          saidAt = Date.now();
+          const said = await Promise.all(pages.map((page) => page.evaluate(lobbyText).catch(orFrozen("no answer"))));
+          console.log(`     ${label} round ${round} not begun after ${Math.round((saidAt - asked) / 1000)} s: ${said.join(" / ")}`);
+        }
         await delay(250);
       }
       last = views[0].round;
@@ -218,6 +232,9 @@ async function play(battle, index, playerCount) {
         problems.push(`player ${i + 1} lost the connection ${page.sockets - socketsAtMuster[i]} times`);
     });
   } catch (error) {
+    if (!(error instanceof FrozenPage))
+      for (const [i, page] of pages.entries())
+        console.log(`     player ${i + 1}'s page says: ${await page.evaluate(lobbyText).catch(() => "no answer")}`);
     const swapped = swappedMB();
     outOfMemory = error instanceof FrozenPage && swapped > swapLimitMB;
     console.log(`     ${label}: stopped with ${pages.length} pages open and ${swapped} MB swapped out`);

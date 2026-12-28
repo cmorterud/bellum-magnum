@@ -14,7 +14,6 @@ import type { SimBattle } from "./protocol";
 const battle: SimBattle = {
   map: "railhead",
   mode: "map",
-  revision: "",
   bots: true,
   durationTicks: 480 * 30,
   seed: 12345,

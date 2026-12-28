@@ -7,7 +7,6 @@
 // a renderer still sees every call go through it.
 import { rideKit } from "./map-models";
 import { shipsOwn } from "../airship-wreck";
-import { giveBack } from "../engine/render/give-back";
 import { KeptPieces } from "../engine/render/kept-pieces";
 import { followFlood } from "../flood-render";
 import { isAidPost } from "../hold-works";
@@ -25,12 +24,12 @@ import { footingPatches, settleProp } from "../prop-settle";
 import { revetmentStyle } from "../trench-dressing";
 import { brokenDuckboard, damagedRevetment, panelSeed, wreckedRevetment } from "../revetment-damage";
 import { backdropBoxMesh } from "../backdrop";
-import { TerrainBlocks } from "../engine/render/terrain-blocks";
 import { farmPropParts } from "../farm-props";
 import { battlePerformance } from "../engine/battle-performance";
 import { factionFor } from "../loadouts";
 import { forgetTerrainNormals, invalidateTerrainNormals } from "../terrain-shading";
 import { lightGround } from "../ground-work";
+import { collideTerrainPatch, drawShapedGround, groundBlocks } from "./shaped-ground";
 import { GroundWorker } from "../ground-worker/client";
 import { treeFallPose, maxFallingTrees, maxDebris, type DebrisKind } from "../environment-effects";
 import { debrisRules } from "../debris-field";
@@ -52,7 +51,8 @@ import { baseGroundHeight, invalidateCoverLookup, groundHeight, supportOver, ter
 import type { V3 } from "../engine/vec";
 import type { Box, MapDefinition } from "../map";
 import type { Renderer } from "../rendering";
-import { litBuilding, onlyLightChanged, pieceMeshKey, pieceShape, pieceSignature, relightSoon } from "./relight";
+import { canWait } from "./piece-work";
+import { isArchitecture, litBuilding, onlyLightChanged, pieceMeshKey, pieceShape, pieceSignature, relightSoon } from "./relight";
 import { swingOpenAngle, type FallingTree } from "./shared";
 
 export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = false) {
@@ -65,19 +65,6 @@ export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = f
   if (deferVisual) {
     self.visualWork.set(`terrain:${key}`, { kind: "terrain", run: () => self.uploadTerrainPatch(key, data) });
   } else self.uploadTerrainPatch(key, data);
-}
-
-function collideTerrainPatch(self: Renderer, key: string, data: { positions: ArrayLike<number>; indices: ArrayLike<number> }) {
-  // Reuse the entity and mesh. Native collision still changes synchronously.
-  let patch = self.terrainPatches.get(key);
-  if (!patch) {
-    patch = { entity: self.joint(`terrain ${key}`, self.mapRoot) };
-    self.terrainPatches.set(key, patch);
-  }
-  const physicsStart = battlePerformance.begin();
-  if (!self.terrainPhysics.setPatch(key, data, patch.entity)) battlePerformance.count("terrainCollisionFull");
-  battlePerformance.end("terrainCollision", physicsStart);
-  battlePerformance.count("terrainPatches");
 }
 
 // Rebuilds queued terrain patches, nearest the camera first, while the frame's
@@ -160,11 +147,7 @@ function takeWorkedGround(self: Renderer, worker: GroundWorker, budgetMs: number
     if (!patch.indices.length) continue;
     // A mesh the page still had waiting shows older ground.
     self.visualWork.delete(`terrain:${key}`);
-    self.terrainPatches.get(key)!.data = undefined;
-    groundBlocks(self).set(key, { ...patch, positions: patch.drawn }, true);
-    // The collider took copies.
-    giveBack(patch.positions);
-    giveBack(patch.indices);
+    drawShapedGround(self, patch);
   }
   for (const queue of [self.terrainWork, worker.repaint]) {
     if (worker.free <= 0) break;
@@ -252,20 +235,6 @@ export function uploadTerrainPatch(self: Renderer, key: string, data: TerrainGeo
   if (patch) patch.data = data;
   groundBlocks(self).set(key, { positions: data.positions, normals, uvs: data.uvs, tangents, colors, indices: data.indices });
   battlePerformance.end("terrainMesh", start);
-}
-
-function groundBlocks(self: Renderer) {
-  return (self.terrainBlocks ??= new TerrainBlocks(
-    self.app.graphicsDevice,
-    (name) => self.joint(name, self.mapRoot),
-    () => {
-      const material = self.map.terrain ? self.surfaceMaterial("mud", "#ffffff") : self.material("#ffffff");
-      material.diffuseVertexColor = true;
-      material.update();
-      return material;
-    },
-    self.stillCasters,
-  ));
 }
 
 export function clearEnvironmentEffects(self: Renderer) {
@@ -603,7 +572,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     self.batchGroup = previousBatch;
     return true;
   }
-  if (b.architecture || (b.kind === "rubble" && (b.id?.startsWith("village-rubble-") || b.rubbleStyle))) {
+  if (isArchitecture(b)) {
     const pitch = ((b.architecture?.roofPitch ?? 0) * 180) / Math.PI;
     const solid = self.cube("architectural collision", b.x, base + h / 2, b.z, b.w, h, b.d, "#aa9680", true, root, pitch);
     solid.render!.enabled = false;
@@ -620,7 +589,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     if (!models.has(key))
       models.set(
         key,
-        bake().map((data) => {
+        (self.surfaceBaker?.built(key) ?? bake()).map((data) => {
           const meshKey = pieceMeshKey(key, data.surface);
           // A light that is back before its mesh was destroyed: keep it, or drawing fails for good.
           self.retiredMeshes = self.retiredMeshes?.filter((k) => k !== meshKey);
@@ -1028,7 +997,8 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
   self.groundScatter?.invalidate(change.patches);
   // Pieces a structural collapse let go fall in view; anything else that
   // changes a moving piece (a shell, more damage) stops it moving.
-  const view = self.kitCollapseView;
+  const view = self.kitCollapseView,
+    now = new Set<string>();
   if (change.kind === "collapse" && self.map.buildings?.some((b) => b.kit))
     self.kitCollapse.letGo(
       change.objects.filter((o) => o.stage === 2).map((o) => o.id),
@@ -1040,6 +1010,7 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
         // Rebuilt in place below; still failing, it is lifted again next frame.
         view.release(o.id);
         self.objectStates.delete(o.id);
+        now.add(o.id);
       }
   if (change.kind === "landmark") landPieces(self, change);
   for (const changed of change.objects) {
@@ -1048,6 +1019,7 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
     // The whole building is lit again once the shelling pauses. Doing these
     // pieces now as well made one shell bake twenty or thirty in its own frame.
     if (onlyLightChanged(self, object)) relightSoon(self, object.original.architecture!.building);
+    else if (self.pieceWork && canWait(object) && !now.has(object.id)) self.pieceWork.waiting.add(object.id);
     else if (self.buildDestructible(object)) self.queueWorldBatch(self.worldBatch(self.coverBatch, object.original.x, object.original.z));
   }
   self.noteBreaches(change);
@@ -1121,8 +1093,8 @@ export function markCrater(self: Renderer, change: DestructionChange) {
       continue;
     }
     if (!patch.data) {
-      // Its mesh is still to come, or a worker since lost made it.
-      if (worker && !self.visualWork.has(`terrain:${key}`)) self.terrainWork.add(key);
+      // Its mesh is still to come, or a worker made it.
+      if (!self.visualWork.has(`terrain:${key}`)) self.terrainWork.add(key);
       continue;
     }
     self.visualWork.set(`terrain:${key}`, {

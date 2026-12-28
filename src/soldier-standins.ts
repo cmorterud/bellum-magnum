@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { uploadInstances } from "./engine/render/used-upload";
+import { finiteTangents } from "./engine/render/mesh-math";
 
 // Distant soldiers are drawn as stand-ins: the soldier's own far-detail model
 // baked into three rigid pieces (everything above the hips with the rifle,
@@ -145,11 +146,7 @@ export class SoldierStandIns {
       mesh.setNormals(normals);
       mesh.setUvs(0, uvs);
       mesh.setColors(colors);
-      mesh.setVertexStream(
-        pc.SEMANTIC_TANGENT,
-        pc.calculateTangents(positions, normals, uvs, indices).map((t) => (Number.isFinite(t) ? t : 0)),
-        4,
-      );
+      mesh.setVertexStream(pc.SEMANTIC_TANGENT, finiteTangents(positions, normals, uvs, indices), 4);
       mesh.setIndices(indices);
       mesh.update(pc.PRIMITIVE_TRIANGLES);
       const entity = new pc.Entity(`stand-in ${key} ${piece}`);
