@@ -1,0 +1,1 @@
+const e=self,t=[];e.onmessage=e=>void t.push(e),import(`./worker-main-C9fk9clu.js`).then(({handle:n})=>{e.onmessage=n;for(let e of t.splice(0))n(e)},e=>{setTimeout(()=>{throw e})});
