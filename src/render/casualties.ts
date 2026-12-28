@@ -22,7 +22,7 @@ import { factions } from "../loadouts";
 import { RagdollPhysics, type RagdollPart } from "../ragdoll";
 import { armLengths, weaponMount } from "../weapons";
 import { deathFall, casualtyRules } from "../soldier-presentation";
-import type { BakePart } from "../soldier-standins";
+import type { BakeJoints, BakePart } from "../soldier-standins";
 import { pronePose } from "../prone-pose";
 import { dashPose } from "../dash-pose";
 import * as pc from "playcanvas";
@@ -621,6 +621,20 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
 // Bake a kit's stand-in from this soldier, standing: its far-detail
 // parts split into the body above the hips and each leg.
 export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
+  const from = standInFrom(self, p);
+  if (from) self.distantSoldiers?.bake(key, ...from);
+}
+/** The same for a kit first seen from afar in a battle, a short step a frame: whole, it took 5 to 15 ms of
+ * one. Until it is done he is drawn in full, so it never says that there is one. One kit at a time. */
+export function bakeStandInSoon(self: Renderer, p: Soldier, key: string): false {
+  const from = self.standInWork ? undefined : standInFrom(self, p);
+  if (from) self.standInWork = self.distantSoldiers?.bakeSteps(key, ...from);
+  return false;
+}
+export function stepStandIn(self: Renderer) {
+  if (self.standInWork?.next().done) self.standInWork = undefined;
+}
+function standInFrom(self: Renderer, p: Soldier): [BakeJoints, BakePart[], number] | undefined {
   const rig = self.soldiers[p.id],
     root = self.people[p.id];
   if (!rig || !root || !self.distantSoldiers) return;
@@ -661,7 +675,7 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
       const tint = self.weaponTints.get(material) ?? material.diffuse ?? new pc.Color(0.4, 0.4, 0.35);
       parts.push({
         mesh,
-        world: entity.getWorldTransform(),
+        world: entity.getWorldTransform().clone(),
         tint,
         atlased: !!atlas && material.diffuseMap === atlas,
         tile: (u, v) => modelUV(u, v, tile),
@@ -671,17 +685,8 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
   }
   const inverseRoot = root.getWorldTransform().clone().invert();
   const hip = inverseRoot.transformPoint(rig.legs[0].hip.getPosition(), new pc.Vec3());
-  self.distantSoldiers.bake(
-    key,
-    {
-      root: root.getWorldTransform(),
-      body: rig.body.getWorldTransform(),
-      left: rig.legs[0].hip.getWorldTransform(),
-      right: rig.legs[1].hip.getWorldTransform(),
-    },
-    parts,
-    hip.y,
-  );
+  const at = (node: pc.GraphNode) => node.getWorldTransform().clone();
+  return [{ root: at(root), body: at(rig.body), left: at(rig.legs[0].hip), right: at(rig.legs[1].hip) }, parts, hip.y];
 }
 
 /** Every kit's stand-in, a kit a step. Left to the battle, its first half

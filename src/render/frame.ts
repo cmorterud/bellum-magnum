@@ -68,7 +68,7 @@ import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { poseHead } from "./head";
-import { jointPose } from "./casualties";
+import { bakeStandInSoon, jointPose, stepStandIn } from "./casualties";
 import { soldierCadence, beaconColors, relightRules, showRifle } from "./shared";
 import { refitSoldier } from "./soldier-build";
 import { jolt } from "./soldier-pose";
@@ -236,16 +236,11 @@ export function draw(
       // A man just hit is drawn in full, so he is seen to flinch from any range.
       !struckMen.has(p.id) &&
       standInDue(Math.hypot(x - eye.x, y + 1 - eye.y, z - eye.z), !!rig.standIn, zoomed, self.standInDistance) &&
-      // One kit's stand-in is baked a frame (each takes some 5 ms); soldiers
-      // of the other kits stay fully modelled until their turn.
-      (self.distantSoldiers.has(standKey) || self.standInBaked !== self.drawCount)
+      // A kit without a stand-in stays fully modelled until its own is made. With the weapon still in his
+      // hands: halfway through a change `p` already has the next one, and posing a rifle as a Luger stopped
+      // the frame (Nimy, 2026-12-28).
+      (self.distantSoldiers.has(standKey) || bakeStandInSoon(self, visible, standKey))
     ) {
-      if (!self.distantSoldiers.has(standKey)) {
-        self.standInBaked = self.drawCount;
-        // With the weapon still in his hands: halfway through a change `p` already has the next one,
-        // and posing a rifle as a Luger stopped the frame (Nimy, 2026-12-28).
-        self.bakeStandIn(visible, standKey);
-      }
       if (!rig.standIn) {
         rig.standIn = true;
         rig.gait = { phase: rig.phase, x, z, crouch: rig.crouch, amplitude: Math.min(1, rig.motion) };
@@ -381,6 +376,7 @@ export function draw(
       }
     }
   }
+  stepStandIn(self);
   self.drawRearFigures(g, eye);
   self.drawStretchers(g);
   self.drawCasualties(dt);

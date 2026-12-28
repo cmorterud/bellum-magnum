@@ -3,6 +3,7 @@ import { coarseShape } from "./engine/render/coarse-shape";
 import { InstancedCopies, type Part, ViewTest } from "./engine/render/instanced-copies";
 import { viewDistanceScale } from "./detail-budget";
 import { finiteTangents } from "./engine/render/mesh-math";
+import { finish, type Work } from "./engine/sliced-work";
 
 // Distant soldiers are drawn as stand-ins: the soldier's own far-detail model
 // baked into three rigid pieces (everything above the hips with the rifle,
@@ -73,11 +74,18 @@ export type BakePart = {
   piece: StandInPiece;
 };
 
+/** The world transforms of the soldier's root, his body and each hip joint. */
+export type BakeJoints = { root: pc.Mat4; body: pc.Mat4; left: pc.Mat4; right: pc.Mat4 };
+
 /** The values of the corners a plainer shape kept, `each` to a corner. */
 function cornersOf(values: ArrayLike<number>, corners: readonly number[], each: number) {
   const kept = new Float32Array(corners.length * each);
   for (let i = 0, at = 0; i < corners.length; i++) for (let k = 0, from = corners[i] * each; k < each; k++) kept[at++] = values[from + k];
   return kept;
+}
+
+function discard(kit: Kit) {
+  for (const { near, far } of kit.pieces) for (const { mesh } of new Set([...near, ...far])) mesh.destroy();
 }
 
 export class SoldierStandIns {
@@ -108,7 +116,12 @@ export class SoldierStandIns {
   }
   // Bake one kit from a posed soldier. `joints` are the world transforms of the
   // root, the body and each hip joint at that moment.
-  bake(key: string, joints: { root: pc.Mat4; body: pc.Mat4; left: pc.Mat4; right: pc.Mat4 }, parts: BakePart[], hipHeight: number) {
+  bake(key: string, joints: BakeJoints, parts: BakePart[], hipHeight: number) {
+    finish(this.bakeSteps(key, joints, parts, hipHeight));
+  }
+  /** The same in short steps, for a kit first seen from afar in the middle of a battle. It can be added once
+   * the last step is done. A part whose mesh is gone by its turn ends it with nothing made: he has changed. */
+  *bakeSteps(key: string, joints: BakeJoints, parts: BakePart[], hipHeight: number): Work {
     const device = this.app.graphicsDevice;
     const toRoot = joints.root.clone().invert();
     const kit: Kit = { pieces: [], hipHeight };
@@ -123,6 +136,7 @@ export class SoldierStandIns {
       const v = new pc.Vec3();
       for (const part of parts) {
         if (part.piece !== piece) continue;
+        if (!part.mesh.vertexBuffer) return discard(kit);
         const matrix = new pc.Mat4().mul2(inverse, part.world),
           normalMatrix = matrix.clone().invert().transpose();
         const points: number[] = [],
@@ -154,7 +168,9 @@ export class SoldierStandIns {
         for (const index of is) indices.push(index + base);
       }
       if (!indices.length) continue;
+      yield;
       const tangents = finiteTangents(positions, normals, uvs, indices);
+      yield;
       const made = (shape: { corners?: number[]; positions: number[]; indices: number[] }): Part[] => {
         const of = (values: ArrayLike<number>, each: number) =>
           shape.corners ? cornersOf(values, shape.corners, each) : Float32Array.from(values);
@@ -170,8 +186,10 @@ export class SoldierStandIns {
         return [{ mesh, material: this.material }];
       };
       const near = made({ positions, indices }),
-        coarse = coarseShape(positions, indices, standInRules.coarse),
         { center, halfExtents } = near[0].mesh.aabb;
+      yield;
+      const coarse = coarseShape(positions, indices, standInRules.coarse);
+      yield;
       kit.pieces.push({
         name: piece,
         rest: new pc.Mat4().mul2(toRoot, joint),
@@ -179,6 +197,7 @@ export class SoldierStandIns {
         far: coarse.indices.length && coarse.indices.length < indices.length * 0.8 ? made(coarse) : near,
         reach: center.length() + halfExtents.length(),
       });
+      yield;
     }
     this.kits.set(key, kit);
   }
@@ -239,8 +258,7 @@ export class SoldierStandIns {
   }
   destroy() {
     this.copies.destroy();
-    for (const kit of this.kits.values())
-      for (const { near, far } of kit.pieces) for (const { mesh } of new Set([...near, ...far])) mesh.destroy();
+    for (const kit of this.kits.values()) discard(kit);
     this.kits.clear();
   }
 }
