@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
 import * as pc from "playcanvas";
+import { anzacDress, soldierLookFor } from "./soldier-kit";
 import { modelScene } from "../tools/model-scene";
 import { gripHandGeometry } from "./hand-geometry";
 import { characterGeometry, type CharacterShape } from "./character-geometry";
@@ -27,6 +28,8 @@ test("sculpted uniforms, boots, faces, helmets and mirrored hands have finite UV
     "coatHem",
     "sleeve",
     "trouser",
+    "shortLeg",
+    "calf",
     "boot",
     "face",
     "adrian",
@@ -182,3 +185,16 @@ test.each(["french", "german"] as const)(
     }
   },
 );
+
+test("an ANZAC in shorts is bare from the hem to his sock, with no puttee to leave only the knee showing", () => {
+  const dressed = [0, 1, 2, 3].map((id) => {
+    const { r, destroy } = modelScene("anzac", id),
+      count = (name: string) => r.people[0].find((e: pc.GraphNode) => e.name.startsWith(name)).length,
+      { shorts } = anzacDress(soldierLookFor(id));
+    expect([count("rolled sock"), count("bare knee")]).toEqual(shorts ? [2, 2] : [0, 0]);
+    if (shorts) expect(count("puttee")).toBe(0);
+    destroy();
+    return shorts;
+  });
+  expect(new Set(dressed).size).toBe(2);
+});

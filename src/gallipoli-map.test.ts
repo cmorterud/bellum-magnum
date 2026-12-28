@@ -14,7 +14,8 @@ import { supportsTanks } from "./tanks";
 import { gasMap } from "./gas";
 import { mortarMap } from "./mortar";
 import { createFlames } from "./flamethrower";
-import { backdropHeight, backdropScenery } from "./backdrop";
+import { backdropHeight } from "./backdrop";
+import { gallipoliShips } from "./fleet";
 import { grenadeExplosionProfile } from "./destruction";
 
 // Building the navigation graph for a field this size takes a few seconds on a busy machine.
@@ -222,9 +223,9 @@ it("cuts terraces into the slope behind Quinn's Post", () => {
 
 it("dresses the beach and puts warships offshore", () => {
   expect(map.boxes.some((b) => b.id === "gp-pier-deck")).toBe(true);
-  const ships = backdropScenery(map).boxes;
-  expect(ships.length).toBeGreaterThan(10);
-  for (const s of ships) expect(coastDistance(s.x, s.z, map)).toBeLessThan(-100);
+  expect(gallipoliShips.length).toBeGreaterThan(2);
+  for (const s of gallipoliShips)
+    for (const end of [-1, 0, 1]) expect(coastDistance(s.x, s.z + (end * s.length) / 2, map)).toBeLessThan(-90);
 });
 
 it("brings a Lone Pine roof down when a shell takes out its posts", () => {
