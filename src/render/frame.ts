@@ -241,7 +241,9 @@ export function draw(
     ) {
       if (!self.distantSoldiers.has(standKey)) {
         self.standInBaked = self.drawCount;
-        self.bakeStandIn(p, standKey);
+        // With the weapon still in his hands: halfway through a change `p` already has the next one,
+        // and posing a rifle as a Luger stopped the frame (Nimy, 2026-12-28).
+        self.bakeStandIn(visible, standKey);
       }
       if (!rig.standIn) {
         rig.standIn = true;
