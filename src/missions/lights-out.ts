@@ -12,12 +12,14 @@ import type { Soldier } from "../sim-types";
 import { turnToward } from "../awareness";
 import { idle } from "../command";
 import { pathfind } from "../navigation";
-import { apart, bringOn, enemies, firedSince, hunters, nearestPlayer, onDifficulty, players, standing } from "./crew";
-import { finish, hearten, open, recover } from "./flow";
+import { apart, bringOn, enemies, firedSince, hunters, nearestPlayer, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
+import { finish, hearten, open, reached, recover } from "./flow";
 import {
   bunkHeight,
   bunks,
   doors,
+  drainBeats,
+  drains,
   dugout,
   generator,
   gong,
@@ -35,15 +37,19 @@ import {
   type Spot,
 } from "./raid-ground";
 import { blownFor, isFuse, litFuse, loneFuse, storeGoals, storeRules, tendStore } from "./raid-store";
+import { raidBeats } from "./raid-beats";
+import { tendErrands } from "./raid-errands";
+import { resting } from "./pacing";
+import { deal, lot, pick } from "./variety";
 import { kitRaider } from "./raider";
-import type { CrewRole, MissionGoal, MissionPlan, MissionScript, MissionState, Post, Sentry } from "./types";
+import type { CrewRole, MissionGoal, MissionPlan, MissionScript, MissionState, MissionStep, Post, Sentry } from "./types";
 import { keepWatch, runTo, sentry, sentryCommand, watching } from "./watch";
 
 export const lightsOutRules = {
   lineTicks: 3 * 30,
   plansTicks: 4 * 30,
   sentries: { recruit: 7, regular: 9, veteran: 9 },
-  patrol: { recruit: 2, regular: 2, veteran: 3 },
+  patrol: { recruit: 2, regular: 2, veteran: 2 },
   // Flares over the field before anyone is found: from the pop to the light, how long one burns, and
   // the least and most ticks of dark between two.
   flare: { warns: 2 * 30, burns: 9 * 30, dark: { recruit: [13 * 30, 20 * 30], regular: [10 * 30, 16 * 30], veteran: [7 * 30, 12 * 30] } },
@@ -68,7 +74,7 @@ export const lightsOutRules = {
   next: 4 * 30,
   noise: 25 * 30,
   // After the alarm: men after them at once, for one player and for each more, and how often another comes.
-  hunters: { recruit: 3, regular: 3, veteran: 4 },
+  hunters: { recruit: 3, regular: 4, veteran: 4 },
   huntersEach: 1,
   huntEvery: { recruit: 13 * 30, regular: 9 * 30, veteran: 9 * 30 },
   // With the telephone dead the help comes slower and there is less of it.
@@ -131,14 +137,14 @@ function orders(m: MissionState) {
 
 // ---- The night before anyone is found ---------------------------------------
 
-function pick<T>(g: Game, from: readonly T[], n: number): T[] {
-  const left = [...from],
-    out: T[] = [];
-  while (left.length && out.length < n) out.push(...left.splice(Math.floor(g.random() * left.length), 1));
-  return out;
-}
+const watchedDrain = (m: MissionState) => pick(m, "drain", drainBeats);
 function setWatch(g: Game, m: MissionState) {
-  for (const beat of [...setBeats, ...pick(g, spareBeats, onDifficulty(g, lightsOutRules.sentries) - setBeats.length)]) {
+  for (const beat of [
+    ...setBeats,
+    // One of the two drains is watched, and nobody knows which.
+    watchedDrain(m),
+    ...deal(m, "beats", spareBeats, onDifficulty(g, lightsOutRules.sentries) - setBeats.length - 1),
+  ]) {
     const route = beat.map((s) => at(g, s));
     bringOn(g, m, route[0], sentry(route));
   }
@@ -149,7 +155,7 @@ function setWatch(g: Game, m: MissionState) {
     bringOn(g, m, bed, { ...sentry([bed]), asleep: true });
   }
   // The patrol sets out from anywhere on its round.
-  const from = Math.floor(g.random() * patrolRound.length),
+  const from = Math.floor(lot(m, "patrol") * patrolRound.length),
     round = [...patrolRound.slice(from), ...patrolRound.slice(0, from)].map((s) => at(g, s));
   let leader = -1;
   for (let place = 0; place < onDifficulty(g, lightsOutRules.patrol); place++) {
@@ -330,7 +336,8 @@ function light(g: Game, m: MissionState) {
 }
 
 function help(g: Game, m: MissionState) {
-  if (g.tick < m.tally.next) return;
+  // A lull now and then, so that they can bandage and reload.
+  if (g.tick < m.tally.next || resting(m)) return;
   const cut = goal(m, "line")!.done,
     party = players(g).filter(standing);
   if (!party.length) return;
@@ -428,10 +435,50 @@ function homeward(g: Game, m: MissionState) {
   finish(g, m, "won", alarmed(m) ? "You got home with the plans" : "You were home before they knew", 6);
 }
 
+// ---- Starting again from the last big step ------------------------------------
+
+/** Puts the party two abreast, with their backs to the west. */
+function formUp(g: Game, x: number, z: number) {
+  for (const [i, p] of players(g).entries())
+    placeAt(g, p, at(g, { x: x - Math.floor(i / 2) * 0.9, z: z + (i % 2 ? 0.45 : -0.45), yaw: Math.PI / 2 }));
+}
+/**
+ * What was done on the way is not carried over, but for what the step itself needs: the lights are on and the
+ * shell store stands, there to be done again. Nobody has seen them yet.
+ */
+const steps: MissionStep[] = [
+  {
+    id: "trench",
+    label: "the German trench",
+    set(g, m) {
+      // Out of the drain that nobody watches.
+      const drain = drains[1 - drainBeats.indexOf(watchedDrain(m))];
+      formUp(g, drain.to - 0.5, drain.z);
+      m.orders = orders(m);
+    },
+  },
+  {
+    id: "plans",
+    label: "the plans",
+    set(g, m) {
+      for (const id of ["line", "plans"]) goal(m, id)!.done = true;
+      // The officer who was awake in the room is out of the way.
+      for (const p of enemies(g)) if (p.hp > 0 && inDugout(p) && !watching(m, p)?.asleep) sendAway(p);
+      formUp(g, dugout.x - 1.2, dugout.z + 0.9);
+      goal(m, "home")!.open = true;
+      m.stage = "home";
+      missed(g, m);
+      m.orders = orders(m);
+    },
+  },
+];
+
 export const lightsOut: MissionScript = {
   plan,
+  steps,
   // The one crater of the night is the shell store's.
   field: (map) => ({ ...map, mine: { ...store, seconds: 0 } }),
+  beats: raidBeats,
   begin(g, m) {
     m.stage = "out";
     // One man's fall is not the end of it on any level: it is a long way back to here.
@@ -461,6 +508,7 @@ export const lightsOut: MissionScript = {
     if (g.tick === m.began) for (const p of players(g)) kitRaider(g, p);
     recover(g);
     searchlight(g, m);
+    tendErrands(g, m);
     if (tendStore(g, m)) blown(g, m);
     m.asleep = enemies(g)
       .filter((p) => p.hp > 0 && watching(m, p)?.asleep)
@@ -483,6 +531,8 @@ export const lightsOut: MissionScript = {
       help(g, m);
       if (m.tally.burns && !goal(m, "plans")!.done && g.tick >= m.tally.burns) finish(g, m, "failed", "They burned the plans");
     }
+    // Over the wire and nobody the wiser.
+    if (!m.step && !alarmed(m) && players(g).some((p) => standing(p) && p.x > 44)) reached(g, m, "trench");
     keepCount(g, m);
     if (!m.result) homeward(g, m);
   },
@@ -499,6 +549,7 @@ export const lightsOut: MissionScript = {
       goal(m, "home")!.open = true;
       open(g, m, "home");
       missed(g, m);
+      reached(g, m, "plans");
       if (alarmed(m)) m.deadline = m.clock = undefined;
     } else if (m.tally.burns) m.tally.burns = m.deadline = m.tally.burns + lightsOutRules.burn.cut;
     else if (m.tally.found && !alarmed(m) && !m.tally.messy) m.tally.found = m.deadline = m.tally.found + lightsOutRules.found.cut;

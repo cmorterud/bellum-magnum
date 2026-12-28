@@ -6,7 +6,20 @@ import { backdropBoxMesh, type BackdropBox } from "../backdrop";
 import { joined, turned } from "../bomb-geometry";
 import type { FigureMesh } from "../figure-geometry";
 import { groundHeight, type MapDefinition } from "../map";
-import { bunkHeight, bunks, dugout, generator, gong, pit, room, searchlight, stacks, steps } from "../missions/raid-ground";
+import {
+  bunkHeight,
+  bunks,
+  drainRules,
+  drains,
+  dugout,
+  generator,
+  gong,
+  pit,
+  room,
+  searchlight,
+  stacks,
+  steps,
+} from "../missions/raid-ground";
 import { blownFor, storeRules } from "../missions/raid-store";
 import { blackedOut, nightLamps, nightRules } from "../night";
 import type { Renderer } from "../rendering";
@@ -257,6 +270,32 @@ function powerBoxes(map: MapDefinition, light: { x: number; y: number; z: number
   return out;
 }
 
+/** The mouths of the two drains under the wire: props, a lintel and planks to hold the sandbags up. */
+function drainBoxes(): BackdropBox[] {
+  const out: BackdropBox[] = [],
+    { high, wide } = drainRules;
+  for (const d of drains) {
+    const y = d.floor + high;
+    for (const side of [-1, 1]) {
+      const x = d.x + side * (d.w / 2 - 0.04);
+      out.push({ x, y: y - 0.1, z: d.z, w: 0.14, h: 0.14, d: wide * 2 + 0.5, color: wood });
+      for (const at of [-1, 1]) out.push({ x, y: d.floor - 0.05, z: d.z + at * (wide - 0.08), w: 0.13, h: high, d: 0.13, color: dark });
+    }
+    // The planks overhead, seen from below.
+    for (let i = 0; i < 7; i++)
+      out.push({
+        x: d.x,
+        y: y - 0.02,
+        z: d.z - wide + 0.15 + i * 0.28,
+        w: d.w - 0.1,
+        h: 0.03,
+        d: 0.26,
+        color: i % 2 ? "#5a4732" : "#4f3e2b",
+      });
+  }
+  return out;
+}
+
 /** Each bulb's holder, and the wire that runs from one to the next down a trench. */
 function bulbBoxes(map: MapDefinition, lamps: { x: number; y: number; z: number }[]): BackdropBox[] {
   const out: BackdropBox[] = [];
@@ -347,7 +386,7 @@ export function buildRaid(self: Renderer) {
     e.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, self.paintedMaterial(), e)], castShadows: false });
     return e;
   };
-  model("raid things", [...dugoutBoxes(map), ...powerBoxes(map, power.searchlight), ...bulbBoxes(map, lamps)]);
+  model("raid things", [...dugoutBoxes(map), ...drainBoxes(), ...powerBoxes(map, power.searchlight), ...bulbBoxes(map, lamps)]);
   /** Round things of one paint each, as part of a model. */
   const paint = (to: pc.Entity, parts: { tint: string; mesh: FigureMesh }[]) => {
     for (const { tint, mesh } of parts) {

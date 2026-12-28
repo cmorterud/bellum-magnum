@@ -33,7 +33,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     intention:
       "Cross to the German trench and cut through the wire. Steal the plans from the dugout and run home. They always find out, then our guns cover you. Cut their phone line first and they find out later.",
     method:
-      "Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. Drag the body away, or the next guard finds it. Throw a tin to make a guard look the other way. Stop their generator and every light goes out, so they see half as far. If a guard shouts, one man runs for the gong. Stop him, or they all wake up. Better, take the gong down first. If two of you light both fuses at the shell store, half their trench blows up and the guards run to look.",
+      "Cut the wire, or crawl under it through a drain at either end. Guards see badly in the dark but hear well. When a flare goes up, stand still. Stay low, and let the patrol pass. A knife from behind is silent. Drag the body away, or the next guard finds it. Throw a tin to make a guard look the other way. Stop their generator and every light goes out, so they see half as far. If a guard shouts, one man runs for the gong. Stop him, or they all wake up. Better, take the gong down first. If two of you light both fuses at the shell store, half their trench blows up and the guards run to look.",
     veteran: "On Hard, they burn the plans one minute after the gong sounds.",
     players: "1 to 4 players",
     won: "The plans were on the general's desk before breakfast.",

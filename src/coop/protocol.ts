@@ -139,7 +139,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // mission events, MissionGoal.near and a mine that players light.
 // 118: the quiet after a flag falls (src/lull.ts): OffensiveState.lull, wounds dressed below 90 while it lasts, and 3 s unhurt after coming back.
 // 119: the Dawn Patrol flies two crews (src/missions/dawn/crews.ts): AirState.crews, MissionState.crewmen, and four seats on that field. 117 and 118 shipped with it.
-export const coopProtocol = 119;
+// 121: two drains under the wire in Lights Out (src/missions/raid-ground.ts): ground and boxes both ends walk on.
+export const coopProtocol = 121;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

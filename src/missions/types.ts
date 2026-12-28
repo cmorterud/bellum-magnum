@@ -366,8 +366,8 @@ export interface Sentry {
   lantern?: true;
   /** On patrol: behind this man, so many places back. A patrol stands still while a flare burns. */
   file?: { leader: number; place: number };
-  /** Gone at a run to look at something, until this tick, and the beat he goes back to (src/missions/raid-store.ts). */
-  gapes?: { until: number; back: Post[]; next: Post[] };
+  /** Called away until this tick, at a run or not: the legs of his way still to come, and the beat he goes back to (src/missions/raid-errands.ts). */
+  errand?: { until: number; runs: boolean; back: Post[]; next: Post[] };
 }
 export type CrewRole =
   | { kind: "post"; at: Post; gun?: number; low?: number; runs?: true }

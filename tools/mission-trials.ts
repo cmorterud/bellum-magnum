@@ -15,6 +15,10 @@ import { players } from "../src/missions/crew";
 import { playsItself } from "../src/missions/director";
 import { missionMap, missionOf, supportsMission } from "../src/missions/scripts";
 import { missionObserver, missionPlayers } from "../src/missions/stand-in";
+import { raidParty } from "../src/missions/stand-in-raider";
+
+/** Where the raiders of Lights Out go through the wire: another place each run (tools/raid-audit.ts says more of one raid). */
+const lanes = [-31, -15, -3, 5, 13, 25, 41];
 
 const args: string[] = isMainThread ? process.argv.slice(2) : workerData,
   id = args[0],
@@ -41,7 +45,7 @@ function trial(level: Difficulty, party: number, seed: number) {
       { difficulty: level },
       { map, humanPlayerIds: ids, humanTeam: map.mission!.team },
     ),
-    walks = missionPlayers(playsItself),
+    walks = id === "lights-out" ? raidParty({ lane: lanes[seed % lanes.length] }) : missionPlayers(playsItself),
     flies = missionObserver();
   const course: string[] = [];
   let last = "",

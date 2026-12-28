@@ -7,6 +7,7 @@ import type { StepTicks } from "../engine/tick";
 import type { Difficulty, Event } from "../sim-types";
 import { Game } from "../simulation";
 import { cordPulled, fireLine, fireRules, gapAt } from "./airship-fire";
+import { CoopRoom } from "../coop/room";
 import { airshipRules } from "./airship";
 import { jobRules } from "./airship-jobs";
 import { isTask } from "./airship-tasks";
@@ -21,18 +22,19 @@ import { railhead, stop } from "./eye/car";
 import { church, on } from "./eye/ground";
 import { bombTanks, tanksComing } from "./eye/host";
 import { eyeRules } from "./eye/rules";
-import { dist, groundHeight, inWire } from "../map";
+import { blocked, dist, groundHeight, inWire } from "../map";
 import { enemies, players, sendAway } from "./crew";
 import { nightLamps, sightLimit } from "../night";
 import { pathfind } from "../navigation";
 import { boxShell, lightsOutRules } from "./lights-out";
-import { jumpOff, room, stacks, store } from "./raid-ground";
+import { raidBeatRules, raidBeats } from "./raid-beats";
+import { drainBeats, drains, jumpOff, room, stacks, store } from "./raid-ground";
 import { loneFuse, storeRules } from "./raid-store";
 import { raidReport } from "./raid-report";
 import { sentry, sightOf } from "./watch";
 import "./all";
 import { playsItself } from "./director";
-import { missionMap, missionOf, supportsMission } from "./scripts";
+import { missionScript, missionMap, missionOf, supportsMission } from "./scripts";
 import { missionObserver, missionPlayers } from "./stand-in";
 import { raidParty } from "./stand-in-raider";
 import { bodyInReach } from "./bodies";
@@ -159,7 +161,7 @@ describe("Lights Out", () => {
   const near = (g: Game, z: number) => Object.assign(g.players[0], { x: 45, y: 0, z, yaw: 0, fall: null, hop: null });
   const alarm = (g: Game) => g.mission!.tally.alarm !== undefined;
 
-  it("sets sentries on their beats, more of them on harder levels, all on the ground they walk", () => {
+  it("sets sentries on their beats, fewer of them on Easy, all on the ground they walk", () => {
     const count = (["recruit", "regular", "veteran"] as const).map((level) => {
       const g = run(raid, [0], level, false);
       step(g, 300);
@@ -169,7 +171,8 @@ describe("Lights Out", () => {
       return men.length;
     });
     expect(count[0]).toBeLessThan(count[1]);
-    expect(count[1]).toBeLessThan(count[2]);
+    // On Hard there are no more of them; they see further and are quicker.
+    expect(count[1]).toBe(count[2]);
   });
 
   it("overlooks a man lying in the dark, and is soon sure of one walking up to him", () => {
@@ -300,7 +303,7 @@ describe("Lights Out", () => {
     expect(goal(g, "fuse1").done).toBe(false);
     const events = light(g, [0, 1], storeRules.lightTicks + 3);
     expect(g.mission!.tally.boom).toBeGreaterThan(g.tick);
-    const wire = () => inWire(36.5, -37, g.map);
+    const wire = () => inWire(36.5, -33, g.map);
     expect(wire()).toBe(true);
     for (const p of players(g)) Object.assign(p, { x: 4, z: 0, y: groundHeight(4, 0, g.map) });
     events.push(...light(g, [], g.mission!.tally.boom - g.tick + 300));
@@ -308,7 +311,7 @@ describe("Lights Out", () => {
     expect(groundHeight(store.x, store.z, g.map)).toBeLessThan(0);
     expect(wire()).toBe(false);
     // Those who had heard nothing come to look, and only for a while.
-    const gaping = () => enemies(g).filter((p) => p.hp > 0 && (g.mission!.roles[p.id] as Sentry)?.gapes).length;
+    const gaping = () => enemies(g).filter((p) => p.hp > 0 && (g.mission!.roles[p.id] as Sentry)?.errand?.runs).length;
     expect(gaping()).toBeGreaterThan(3);
     light(g, [], storeRules.gapes + 300);
     expect(gaping()).toBe(0);
@@ -324,6 +327,78 @@ describe("Lights Out", () => {
     const heard = step(g, 500, {}, () => (g.players[0].hp = 100));
     expect(heard.some((e) => e.type === "mission" && e.phase === "heard")).toBe(true);
     expect(Object.values(m.roles).some((r) => r?.kind === "gong")).toBe(false);
+  });
+
+  it("lets a man on his belly under the wire by either drain, and nobody else", () => {
+    for (const d of drains)
+      for (const prone of [true, false]) {
+        const g = run(raid, [0], "regular", false);
+        step(g, 1);
+        for (const p of enemies(g)) sendAway(p);
+        const x = d.from - 1;
+        Object.assign(g.players[0], { x, z: d.z, y: groundHeight(x, d.z, g.map) });
+        let caught = false;
+        step(g, 500, { yaw: Math.PI / 2, x: 1, prone }, () => (caught ||= inWire(g.players[0].x, g.players[0].z, g.map, "blue")));
+        expect(caught).toBe(false);
+        if (prone) expect(g.players[0].x).toBeGreaterThan(d.to);
+        else expect(g.players[0].x).toBeLessThan(d.x);
+      }
+  });
+
+  it("watches one of the two drains, not always the same one", () => {
+    const watched = (seed: number) => {
+      const g = new Game(new WorldCollision(raid), true, 14400, seed, {}, { map: raid, humanPlayerIds: [0], humanTeam: "blue" });
+      g.stepPlayers(new Map([[0, idle()]]));
+      return drainBeats.map(([at]) => enemies(g).some((p) => p.hp > 0 && dist(p, at) < 0.5));
+    };
+    const nights = [1, 2, 3, 4, 5, 6].map(watched);
+    for (const night of nights) expect(night.filter(Boolean)).toHaveLength(1);
+    expect(new Set(nights.map(String)).size).toBe(2);
+  });
+
+  /** One beat of the night, begun at once. */
+  const beat = (id: string) => {
+    const g = run(raid, [0], "regular", false);
+    step(g, 60);
+    const b = raidBeats.list.find((o) => o.id === id)!;
+    expect(b.can?.(g, g.mission!) ?? true).toBe(true);
+    b.begin(g, g.mission!);
+    return { g, m: g.mission!, b };
+  };
+  it("changes the guard, and has every man back on his beat afterwards", () => {
+    const { g, m } = beat("relief");
+    const away = () => enemies(g).filter((p) => p.hp > 0 && (m.roles[p.id] as Sentry)?.errand);
+    const men = away();
+    expect(men.length).toBeGreaterThan(3);
+    const beats = men.map((p) => (m.roles[p.id] as Sentry).errand!.back);
+    step(g, 20 * 30);
+    // They have gone to the rear or turned their backs on the field.
+    for (const p of away()) expect(p.x > 55 || Math.sin(p.yaw) > 0.3, `${p.id} at ${p.x},${p.z}`).toBe(true);
+    step(g, 12 * 30);
+    expect(away()).toHaveLength(0);
+    expect(men.map((p) => (m.roles[p.id] as Sentry).route)).toEqual(beats);
+  });
+  it("sends the officer down the line with a lantern", () => {
+    const { g, m } = beat("round");
+    const man = g.players[m.lanterns![0]];
+    let west = man.x;
+    step(g, raidBeatRules.round * 30, {}, () => (west = Math.min(west, man.x)));
+    expect(west).toBeLessThan(46);
+    expect(alarm(g)).toBe(false);
+  });
+  it("makes them deaf and half blind while our shells come over", () => {
+    const { g, man } = alone();
+    near(g, -14);
+    // Running up behind him.
+    const listen = () => {
+      (g.mission!.roles[man.id] as Sentry).doubt = 0;
+      step(g, 20, { x: 0, z: 0, sprint: true, yaw: 0 }, () => Object.assign(g.players[0], { z: -3, x: 45, vz: -5 }));
+      return (g.mission!.roles[man.id] as Sentry).doubt;
+    };
+    man.yaw = Math.PI;
+    const plain = listen();
+    g.mission!.tally.ducks = g.tick + 300;
+    expect(listen()).toBeLessThan(plain * 0.6);
   });
 
   it("draws other guards for another raid, and the same for the same one", () => {
@@ -438,7 +513,7 @@ describe("Lights Out", () => {
     }
   });
 
-  it("leaves no way through the German wire but the patrol's gate", () => {
+  it("leaves no way through the German wire but the patrol's gate and the two drains", () => {
     const gaps: number[] = [];
     for (let z = -44.25; z <= 46; z += 0.5) {
       let shut = false;
@@ -446,7 +521,7 @@ describe("Lights Out", () => {
       if (!shut) gaps.push(z);
     }
     expect(gaps.length).toBeGreaterThan(0);
-    for (const z of gaps) expect(Math.abs(z - 41)).toBeLessThan(4);
+    for (const z of gaps) if (!drains.some((d) => Math.abs(z - d.z) < d.d / 2)) expect(Math.abs(z - 41)).toBeLessThan(4);
   });
 
   it("gives any kit wire cutters, and is won with the line cut, the plans taken and everyone home", () => {
@@ -511,6 +586,58 @@ describe("Lights Out", () => {
     while (g.phase === "playing" && !g.mission!.result) g.stepPlayers(new Map([0, 1].map((id) => [id, raider(g, g.players[id])])));
     expect(g.mission!).toMatchObject({ result: "won" });
   }, 60_000);
+
+  it("starts a failed raid again in the trench, or with the plans in hand", () => {
+    const again = (step: string, seed: number, seats: number[]) =>
+      new Game(
+        new WorldCollision(raid),
+        true,
+        30 * 900,
+        seed,
+        { difficulty: "regular" },
+        { map: raid, humanPlayerIds: seats, humanTeam: "blue", missionFrom: { step, seed, spent: 3000, goes: 1 } },
+      );
+    const seats = [0, 1, 2, 3];
+    for (const from of missionScript("lights-out").steps!)
+      for (let seed = 1; seed <= 8; seed++) {
+        const g = again(from.id, seed, seats),
+          m = g.mission!;
+        for (let i = 0; i < 90; i++) g.stepPlayers(new Map(seats.map((id) => [id, { ...idle(), crouch: true }])));
+        expect(m).toMatchObject({ step: from.id, stage: from.id === "plans" ? "home" : "out" });
+        expect(m.result).toBeUndefined();
+        // A breath to look round in before anybody is sure of them.
+        expect(m.tally.shout, `${from.id}, seed ${seed}`).toBeUndefined();
+        for (const p of g.players.slice(0, 4)) {
+          expect(p.hp).toBe(100);
+          expect(blocked(p.x, p.z, 0.3, g.map), `${from.id}, seat ${p.id}`).toBe(false);
+        }
+        expect(goal(g, "home").open).toBe(from.id === "plans");
+      }
+    // And it can be finished from there.
+    const g = again("plans", 2, [0, 1]),
+      raider = raidParty({ lane: -3 });
+    while (g.phase === "playing" && !g.mission!.result) g.stepPlayers(new Map([0, 1].map((id) => [id, raider(g, g.players[id])])));
+    expect(g.mission!).toMatchObject({ result: "won" });
+    expect(g.mission!.took).toBeGreaterThan(3000);
+  }, 60_000);
+
+  it("gives a latecomer the raider's kit beside a mate, who may be lying in a drain", () => {
+    const setup = { ...coopSetup("night-raid", false, false), mode: "mission" as const };
+    const room = new CoopRoom(["rifleman"], 907, setup, raid, 0, 0.5, 1, 42);
+    let now = 1000;
+    for (let i = 0; i < 20; i++) room.step((now += 17));
+    const [first, second] = room.game.players,
+      d = drains[0];
+    Object.assign(first, { x: d.x, z: d.z, y: groundHeight(d.x, d.z, raid), prone: true });
+    room.join(1, "marksman");
+    for (let i = 0; i < 20; i++) room.step((now += 17));
+    expect(second).toMatchObject({ x: first.x, z: first.z, club: true, slung: true, smokes: 5 });
+    for (let i = 0; i < 60; i++) {
+      room.input(1, { sequence: i + 1, command: { ...idle(), x: 1 } } as Parameters<CoopRoom["input"]>[1], now);
+      room.step((now += 17));
+    }
+    expect(second.x).toBeGreaterThan(d.x + 2);
+  });
 
   it("finds the theft out after a while, later with the telephone dead and soon where a guard has shouted", () => {
     const { clean, cut, messy } = lightsOutRules.found;
