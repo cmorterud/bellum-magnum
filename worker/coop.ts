@@ -61,9 +61,11 @@ import {
 import { leaderboardRequest, type BoardEnv } from "./leaderboard";
 import { warOfficeRequest, type WarOfficeEnv } from "./war-office";
 import { fieldReportRequest, type FieldReportsEnv } from "./field-reports";
+import { playingRequest, type PlayingEnv } from "./playing-now";
 import { countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "../src/war-tally";
 export { TrainingBoard } from "./leaderboard";
 export { WarOffice } from "./war-office";
+export { PlayingNow } from "./playing-now";
 export { SquadLobby } from "./squad-lobby";
 import type { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
@@ -78,7 +80,7 @@ import { holdSeat, nextHeldChange, seatBesideHeld, shownSeats, stillHeld, type H
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
-export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsEnv {
+export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsEnv, PlayingEnv {
   COOP_ROOMS: DurableObjectNamespace<FortVauxRoom>;
   COOP_TEST_SECONDS?: string;
   // "30" runs rounds at 30 steps a second instead of 60 (src/engine/tick.ts StepTicks).
@@ -207,6 +209,8 @@ export default {
     if (tally) return tally;
     const report = await fieldReportRequest(request, env);
     if (report) return report;
+    const playing = await playingRequest(request, env);
+    if (playing) return playing;
     const csp = await cspReportRequest(request, env);
     if (csp) return csp;
     const squads = await lobbyRequest(request, env);

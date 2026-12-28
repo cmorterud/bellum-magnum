@@ -29,7 +29,9 @@ export const eyeRules = {
   marks: { cone: 0.13, reach: 170, ticks: 12 * 30 },
   // How fast his gun may come round by itself to stay on what he looks at (radians a second), how near the car
   // on its way home he looks for it to keep up with that, and what is too near to be held on the low flight in.
-  holds: { most: 1.3, car: 24, near: 35 },
+  // He is not nailed to it, though: this much of the drift that turning with her would give is left in, and the
+  // air sways the gun by so much (radians), over so many seconds.
+  holds: { most: 1.3, car: 24, near: 35, slips: 0.1, sway: 0.007, over: 5.3 },
   rounds: 1200,
   kick: 0.45,
   bombs: 8,

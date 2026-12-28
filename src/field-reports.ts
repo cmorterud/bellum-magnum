@@ -336,8 +336,8 @@ function safeString(v: unknown): string {
  * Posts a report: sendBeacon when the page is going away (it survives the
  * unload), else a keepalive fetch. Failures are dropped.
  */
-export function beaconSender(endpoint: string): Send {
-  const url = new URL("/field-report", endpoint).toString();
+export function beaconSender(endpoint: string, path = "/field-report"): Send {
+  const url = new URL(path, endpoint).toString();
   return (body) => {
     try {
       const nav = globalThis.navigator as Navigator | undefined;

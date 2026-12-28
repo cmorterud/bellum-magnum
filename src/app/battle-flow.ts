@@ -11,6 +11,7 @@ import { battlePerformance } from "../engine/battle-performance";
 import { Game } from "../simulation";
 import { ListenedCollision } from "../collision-world";
 import { standToSeconds } from "../match-intro";
+import { stillNew } from "../newcomer";
 import { bestSplits } from "../training-trial";
 import { TallyReporter } from "../war-tally";
 import { soldierIdentity } from "../soldier-record";
@@ -24,7 +25,7 @@ import { PlaytestRecorder } from "../playtest";
 import { liftCover } from "../loading-cover";
 import { coopState } from "./coop-state";
 import { idle } from "../command";
-import { el, combatFeedback, tankHits, ctfAnnouncer, reinforcementNotices, offensiveNotices, valourView } from "./page-shell";
+import { firstBattle, el, combatFeedback, tankHits, ctfAnnouncer, reinforcementNotices, offensiveNotices, valourView } from "./page-shell";
 import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview } from "./params";
 import { training, map, trainingPack, teamSize, headquarters } from "./page-map";
 import {
@@ -97,7 +98,16 @@ import {
   setOpenBattleNoted,
 } from "./soldier";
 import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
-import { tallyReporter, setTallyReporter, tallyReports, warOffice, setTallyAdded, countStart, fieldReports } from "./reports";
+import {
+  tallyReporter,
+  setTallyReporter,
+  tallyReports,
+  warOffice,
+  setTallyAdded,
+  countStart,
+  fieldReports,
+  playingBeacon,
+} from "./reports";
 import { resumeFor } from "./mission-resume";
 import { introWanted, introShort, beginIntro } from "./intro";
 import { drawBattleSeed, startSimWorker } from "./solo-worker";
@@ -299,6 +309,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   renderer.reset(game);
   battlefield.reset(game);
   combatFeedback.reset();
+  firstBattle.begin(serviceCounts && !map.mission && stillNew(career));
   roundLedger.reset();
   setOnlineHonours(undefined);
   tankHits.reset();
@@ -340,6 +351,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   battlePerformance.reset(operationStart);
   setStarted(true);
   fieldReports.beginBattle();
+  playingBeacon.begin();
   setDamageUntil(0);
   hitFeel.reset();
   setArtilleryNotice("");

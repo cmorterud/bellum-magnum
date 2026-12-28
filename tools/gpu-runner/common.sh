@@ -19,7 +19,8 @@ delete_vm() {
 }
 
 # The T4 quota holds one VM, and another project shares it. GPU jobs wait up to
-# QUOTA_WAIT_MINUTES (default 15) for it to come free, then fail.
+# QUOTA_WAIT_MINUTES (default 15) for it to come free, then fail. With
+# QUOTA_SKIP_OK=true they end there instead: green, with a warning and no VM.
 CORES=4 # what $SIZE needs
 quota_deadline=$(( SECONDS + ${QUOTA_WAIT_MINUTES:-15} * 60 ))
 
@@ -31,6 +32,11 @@ quota_usage() { # "used limit" for the NCasT4_v3 family in $AZURE_LOCATION
 # Sleeps until the next look at the quota, or fails once the wait is used up.
 quota_pause() {
   if [ "$SECONDS" -ge "$quota_deadline" ]; then
+    if [ "${QUOTA_SKIP_OK:-}" = true ]; then
+      echo "::warning::Skipped: the T4 quota was still in use after ${QUOTA_WAIT_MINUTES:-15} minutes ($1)."
+      echo "ready=false" >>"$GITHUB_OUTPUT"
+      exit 0
+    fi
     echo "::error::The T4 quota was still in use after ${QUOTA_WAIT_MINUTES:-15} minutes ($1). Run this again later."
     return 1
   fi

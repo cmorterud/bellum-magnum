@@ -3,7 +3,7 @@ import { witnessed } from "../flag-reports";
 import type { Event } from "../sim-types";
 import { shownName } from "../soldier-names";
 import { battlePerformance } from "../engine/battle-performance";
-import { placeOfDeath, soldierIdentity, casualtyReturn } from "../soldier-record";
+import { placeOfDeath, soldierIdentity } from "../soldier-record";
 import { dist } from "../map";
 import { earthRainStrength, earthRainRules, earthFallSeconds } from "../earth-rain";
 import { blastKind } from "../battle-fx";
@@ -12,8 +12,7 @@ import { tankNotice } from "../tank-hud";
 import { sectionNotice } from "./section-view";
 import { playWhistle, playChargeYell, playStandToRattle } from "../charge-audio";
 import { burstSounds } from "../burst-sound";
-import { fromTheBeginning, keepResume } from "./mission-resume";
-import { missionNotice, missionReturn } from "./mission-view";
+import { missionNotice } from "./mission-view";
 import { ironNotice } from "./iron-view";
 import { playPlate } from "../iron-audio";
 import { strafeNotice } from "./valour-view";
@@ -26,18 +25,18 @@ import { playThrust, playBladeHit } from "../melee-audio";
 import { blunt } from "../melee";
 import { calloutText } from "../squads";
 import { battleEnding } from "../battle-endings";
-import { countEvent, eventName } from "../analytics";
-import { offensiveEndReason, offensiveSummary } from "../offensive-hud";
-import { reinforcementEndReason } from "../reinforcement-hud";
-import { ordersSummary } from "../orders-hud";
-import { holdHeadline } from "../hold-hud";
-import { ownThenEnemy } from "../team-colors";
-import { factions, factionFor } from "../loadouts";
-import { honoursHTML } from "../round-honours-ui";
-import { roundHonours } from "../round-honours";
-import { combatFeedback, reinforcementNotices, offensiveNotices, valourView, tankHits, gasScreen, ctfAnnouncer } from "./page-shell";
+import {
+  firstBattle,
+  combatFeedback,
+  reinforcementNotices,
+  offensiveNotices,
+  valourView,
+  tankHits,
+  gasScreen,
+  ctfAnnouncer,
+} from "./page-shell";
 import { coopMode } from "./params";
-import { training, teamName, map, gameMode } from "./page-map";
+import { training, map } from "./page-map";
 import {
   game,
   roundLedger,
@@ -60,34 +59,19 @@ import {
   setTankHit,
   setDamageUntil,
   gasAudio,
-  setPaused,
 } from "./battle-state";
 import { sound, battlefield, soundCues } from "./sounds";
 import { padPlay } from "./controls";
 import { hitFeel } from "./hit-feel";
 import { wakeId } from "../round-wakes";
-import {
-  teamworkThisMatch,
-  lives,
-  recordSeed,
-  matchSerial,
-  careerRank,
-  ownName,
-  setWoundedThisMatch,
-  serviceEntry,
-  table,
-  holdRunReport,
-  endingPassage,
-  keepSection,
-} from "./soldier";
-import { battlefieldChoices } from "./kit-choice";
-import { fieldReports, tallyReporter, setTallyAdded } from "./reports";
+import { teamworkThisMatch, lives, recordSeed, matchSerial, careerRank, ownName, setWoundedThisMatch } from "./soldier";
+import { fieldReports } from "./reports";
 import { showCoopDebrief } from "./coop-page";
-import { start, headquartersLink } from "./battle-flow";
-import { page } from "./page";
+import { showResults } from "./results";
 
 export function handle(e: Event) {
   combatFeedback.event(game, e);
+  firstBattle.event(game, e);
   padPlay?.event(e);
   if (!coopMode && !training) roundLedger.event(game, e);
   // Team work for the service record: a downed comrade bandaged back into
@@ -409,56 +393,6 @@ export function handle(e: Event) {
       showCoopDebrief();
       return;
     }
-    setPaused(true);
-    document.exitPointerLock();
-    const result = e.winner === "draw" ? "Draw" : e.winner === game.localPlayer.team ? "Victory" : "Defeat";
-    if (!training) countEvent(eventName("finish", map.id, gameMode, result));
-    if (tallyReporter) {
-      tallyReporter.flush(performance.now());
-      setTallyAdded({ ...tallyReporter.battle });
-    }
-    if (game.mission) {
-      const told = missionReturn(game);
-      keepResume(game);
-      page.menu(
-        told.title,
-        told.subtitle,
-        told.from ? `Start again from ${told.from}` : "Play again",
-        start,
-        (told.from ? `<p><button class="secondary" id="mission-over">Start from the beginning</button></p>` : "") +
-          told.html +
-          serviceEntry(result, undefined, told.win) +
-          battlefieldChoices() +
-          `<p class="debrief-leave">${headquartersLink()}</p>` +
-          table(),
-      );
-      document.getElementById("mission-over")?.addEventListener("click", () => {
-        fromTheBeginning();
-        start();
-      });
-      return;
-    }
-    const reason = offensiveEndReason(game) || reinforcementEndReason(game, teamName);
-    page.menu(
-      game.hold ? holdHeadline(game) : result,
-      game.orders
-        ? ordersSummary(game)
-        : game.offensive
-          ? `${reason ? reason + ". " : ""}${offensiveSummary(game)}`
-          : `${reason ? reason + ". " : ""}${ownThenEnemy(game)
-              .map((team) => `${factions[factionFor(map, team)].name} ${game.scores[team]}`)
-              .join(", ")}`,
-      "Play again",
-      start,
-      holdRunReport() +
-        (ending ? endingPassage(ending) : "") +
-        (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
-        keepSection() +
-        serviceEntry(result, ending?.honour) +
-        battlefieldChoices() +
-        `<p class="debrief-leave">${headquartersLink()}</p>` +
-        (lives.length ? casualtyReturn(game, lives) : "") +
-        table(),
-    );
+    showResults(e.winner);
   }
 }

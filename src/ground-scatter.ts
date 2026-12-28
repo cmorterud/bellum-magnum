@@ -691,7 +691,7 @@ export function scatterMesh(kind: Pick<ScatterKind, "shape" | "colors">, detail 
     case "weed": {
       // Stalks with leaves in pairs, blades of grass between them, and crumbs of
       // mortar and brick at the foot.
-      const stalks = Math.max(3, Math.round(6 * detail));
+      const stalks = Math.max(3, Math.round(5 * detail));
       for (let i = 0; i < stalks; i++) {
         const around = i * 2.39996 + 0.7,
           out = 0.16 * Math.sqrt((i + 0.2) / stalks),
@@ -701,12 +701,12 @@ export function scatterMesh(kind: Pick<ScatterKind, "shape" | "colors">, detail 
           shade = 0.8 + scatterHash(i, 32, 2, 3) * 0.4,
           leaf = linear(main, shade),
           tip = linear(main, shade * 1.45),
-          tiers = 4;
+          tiers = 3;
         for (let t = 0; t < tiers; t++)
           for (const s of [0, Math.PI]) {
             const turn = around + s + t * 1.5,
               y = h * (0.25 + (0.75 * (t + 0.6)) / tiers),
-              long = 0.085 * (1.15 - t * 0.17),
+              long = 0.095 * (1.15 - t * 0.17),
               cx = Math.cos(turn),
               cz = Math.sin(turn);
             const root = m.vertex(x, y, z, up, leaf),

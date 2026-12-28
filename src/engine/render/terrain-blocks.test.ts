@@ -168,6 +168,39 @@ describe("a block of ground", () => {
     expect(kept).toBeGreaterThan(40);
   });
 
+  it("makes one block new buffers a frame in battle, and its shadow's the frame after", () => {
+    const { blocks, layer } = ground();
+    const keys = ["0,0", "4,0", "8,0"];
+    for (const key of keys) blocks.set(key, patch(4));
+    blocks.flush();
+    expect(blocks.step()).toBe(false);
+    const buffers = () => keys.map((key) => blocks.blockOf(key)!.mesh.vertexBuffer),
+      cut = keys.map(() => patch(9)),
+      made = () => buffers().filter((b, i) => b !== before[i]).length,
+      before = buffers();
+    keys.forEach((key, i) => blocks.set(key, cut[i]));
+    for (const [count, corners] of [
+      [1, 72],
+      [1, 102],
+      [2, 102],
+      // A change to a block whose shadow is still to come goes into both.
+      [2, 132],
+      [3, 132],
+      [3, 162],
+    ]) {
+      if (count === 2 && corners === 132) blocks.set("4,0", (cut[1] = patch(9)));
+      expect(blocks.step()).toBe(true);
+      expect(made()).toBe(count);
+      expect(cast(layer)).toHaveLength(corners);
+    }
+    while (blocks.step());
+    const fresh = ground();
+    keys.forEach((key, i) => fresh.blocks.set(key, cut[i]));
+    fresh.blocks.flush();
+    const sorted = (l: pc.Layer) => cast(l).map(String).sort();
+    expect(sorted(layer)).toEqual(sorted(fresh.layer));
+  });
+
   it("counts past 65,535 corners", () => {
     const { blocks } = ground();
     blocks.set("0,0", patch(17000));

@@ -48,7 +48,7 @@ type Source = { mesh: pc.Mesh; list: ShownList; instance: pc.MeshInstance };
 type Owner = { owner: pc.GraphNode; part: pc.MeshInstance; count: number; spans: { source: Source; from: number; to: number }[] };
 
 // Where a stream of a mesh lies in the buffer the batcher filled, in numbers.
-function stream(mesh: pc.Mesh, semantic: string, components: number) {
+export function stream(mesh: pc.Mesh, semantic: string, components: number) {
   const element = mesh.vertexBuffer.format.elements.find((e) => e.name === semantic);
   if (!element || element.dataType !== pc.TYPE_FLOAT32 || element.numComponents !== components) return undefined;
   return { at: element.offset / 4, stride: element.stride / 4 };
