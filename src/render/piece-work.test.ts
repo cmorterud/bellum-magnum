@@ -27,11 +27,11 @@ it("spreads the pieces a shell cracked over frames, as far as the time goes", ()
   const { self, made } = setup(["a", "b", "c", "d", "e"]);
   let clock = 0;
   const now = () => (clock += pieceRules.budgetMs / 2);
-  drawWaitingPieces(self, false, now);
+  drawWaitingPieces(self, false, undefined, now);
   const first = made.length;
   expect(first).toBeGreaterThan(0);
   expect(first).toBeLessThan(5);
-  while (self.pieceWork.waiting.size) drawWaitingPieces(self, false, now);
+  while (self.pieceWork.waiting.size) drawWaitingPieces(self, false, undefined, now);
   expect(made).toEqual(["a", "b", "c", "d", "e"]);
   expect(self.queueWorldBatch).toHaveBeenCalledWith(4);
 });

@@ -399,6 +399,10 @@ export class TerrainBlocks {
     }
     return true;
   }
+  /** Whether step() has anything to do. */
+  get waiting() {
+    return !!this.owing || this.dirty.size > 0;
+  }
   private owing?: TerrainBlock;
   private castOwed() {
     if (!this.owing) return false;

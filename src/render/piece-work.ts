@@ -28,7 +28,7 @@ export function canWait(object: Destructible) {
 }
 
 /** Draws waiting pieces while the frame's time for them lasts. `impact`: a shell landed in this frame, which has enough to do. */
-export function drawWaitingPieces(self: Renderer, impact: boolean, now = () => performance.now()) {
+export function drawWaitingPieces(self: Renderer, impact: boolean, budgetMs = pieceRules.budgetMs, now = () => performance.now()) {
   const work = self.pieceWork;
   if (!work.waiting.size) return 0;
   if (impact && ++work.putOff <= pieceRules.mostWait) return 0;
@@ -38,7 +38,7 @@ export function drawWaitingPieces(self: Renderer, impact: boolean, now = () => p
     { objects, failing } = self.map.destruction ?? {};
   let made = 0;
   for (const id of work.waiting) {
-    if (made && now() - start >= pieceRules.budgetMs) break;
+    if (made && now() - start >= budgetMs) break;
     // Falling, or about to: the collapse view has what is drawn of it now.
     if (failing?.[id] !== undefined || self.kitCollapseView?.holds(id)) continue;
     work.waiting.delete(id);

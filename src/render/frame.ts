@@ -50,6 +50,7 @@ import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { drawRollingStock } from "./rolling-stock";
 import { catchUpWithShells } from "./shell-work";
+import { spareRules } from "./spare-time";
 import { poseSlung } from "./club";
 import { fortKit, rideKit, raidKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
@@ -825,7 +826,12 @@ export function drawGroundScatter(self: Renderer, overview: boolean) {
   // none of it: building chunks under a fast camera only costs frames.
   const aloft = !!self.filmCamera && !self.map.sky && eye.y - groundHeight(eye.x, eye.z, self.map) > 7;
   view.root.enabled = !overview && !aloft;
-  if (!overview && !aloft) view.update(eye.x, eye.y, eye.z, self.scatterBudget);
+  if (!overview && !aloft) {
+    const lay = (ms: number) => view.update(eye.x, eye.y, eye.z, ms);
+    // The warm-up lays it all out while loading, on a budget of its own.
+    if (self.scatterBudget > spareRules.frameMs) lay(self.scatterBudget);
+    else self.spare.give("plants", self.scatterBudget, lay);
+  }
   battlePerformance.end("groundScatter", start);
   battlePerformance.gauge("groundScatter", view.drawn());
 }
