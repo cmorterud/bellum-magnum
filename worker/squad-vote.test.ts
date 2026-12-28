@@ -37,3 +37,25 @@ it("moves a squad where it votes to go, and leaves it where it is when it votes 
     room.stop();
   }
 }, 60_000);
+
+it("hears a player who is ready behind a burst of inputs too long to use", async () => {
+  const room = await testRoom("sq-defghjkmnpqs");
+  try {
+    const a = await room.join(setup);
+    await room.join(setup);
+    await room.send(a.socket, { type: "start" });
+    const first = await vi.waitFor(() => {
+      expect(room.inner.room).toBeDefined();
+      return room.inner.room!;
+    });
+    first.game.phase = "ended";
+    room.inner.roundEnded(first);
+    // What a room or a network that stood still for ten seconds hands over at once.
+    const command = { x: 0, z: 0, yaw: 0, pitch: 0 };
+    for (let sequence = 1; sequence <= 600; sequence++) await room.send(a.socket, { type: "input", round: 1, sequence, command });
+    await room.send(a.socket, { type: "rematch", round: 1, kit: "rifleman" });
+    expect(a.socket.last("rematch")!.ready[0]).toBe(true);
+  } finally {
+    room.stop();
+  }
+}, 60_000);

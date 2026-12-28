@@ -263,7 +263,9 @@ async function play(battle, index, playerCount) {
         if (far === 8) problems.push(`round ${round}: screens put a player ${gap.toFixed(0)} m apart for 8 s (tick ${tick})`);
         if (Date.now() - began > shots * 45_000) {
           const at = Math.round((Date.now() - began) / 1000);
-          console.log(`     ${label} round ${round}, ${at} s: ticks ${views.map((v) => v.tick)}, frames ${views.map((v) => v.frames)}`);
+          console.log(
+            `     ${label} round ${round}, ${at} s: ticks ${views.map((v) => v.tick)}, frames ${views.map((v) => v.frames)}, inputs on their way ${views.map((v) => v.net?.waiting)}`,
+          );
           await shoot(`${round}-${++shots}`);
         }
       }
