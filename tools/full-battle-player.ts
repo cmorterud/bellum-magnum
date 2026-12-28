@@ -391,8 +391,8 @@ export class Player {
         }
         // Every place is taken or being kept for somebody: he tries again later, as a friend with a link would.
         if (!message.startsWith("This battle is full")) this.problem(`put out: ${message}`);
-        this.state = "away";
         this.client = undefined;
+        this.forget();
       },
     };
   }
@@ -486,8 +486,9 @@ export class Player {
       side.moveTo(g, p, this.pilot, c, flag.s, `flag${flag.i}`, 2);
     }
     side.engage(g, p, this.pilot, c, side.standInRules.sightMetres);
-    // Nobody holds a mouse still for a minute and a half, which is how long the room waits before it puts him out.
-    c.yaw += Math.sin(g.tick / 40 + this.id) * 0.02;
+    // Nobody holds a mouse still for a minute and a half, which is how long the room waits before it puts
+    // him out. A slower sway than this doesn't count as moving it (activeInput in src/coop/room.ts).
+    c.yaw += Math.sin(g.tick / 3 + this.id) * 0.012;
     const length = Math.hypot(c.x, c.z);
     if (length > 1) {
       c.x /= length;
