@@ -3,7 +3,7 @@ import * as pc from "playcanvas";
 import type { Work } from "../engine/sliced-work";
 import { rehearseFall } from "../ragdoll";
 import type { Renderer } from "../rendering";
-import type { buildCasualty } from "./casualties";
+import { prepareStandIns, type buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
 import { DroppedWeapons, droppedShape } from "./dropped-weapons";
 import { warmGuns } from "./emplacements";
@@ -64,6 +64,8 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   yield "first drawing";
   self.draw(g, 1, 0, false);
   yield "first drawing";
+  if (self.afterwards) self.afterwards.set("stand-ins", prepareStandIns(self, g));
+  else yield* prepareStandIns(self, g);
   // The plants around the camera, a few at a time.
   self.scatterBudget = 15;
   try {

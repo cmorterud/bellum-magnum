@@ -35,6 +35,7 @@ import { droppedShape } from "./dropped-weapons";
 import { isSpareWeapon } from "./soldier-build";
 import { farModel, rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 import { finiteTangents } from "../engine/render/mesh-math";
+import type { Work } from "../engine/sliced-work";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
   const rig = self.soldiers[p.id],
@@ -651,6 +652,17 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
     parts,
     hip.y,
   );
+}
+
+/** Every kit's stand-in, a kit a step. Left to the battle, its first half
+ * second baked one a frame, each some 15 ms. */
+export function* prepareStandIns(self: Renderer, g: RenderScene): Work {
+  for (const p of g.players) {
+    const key = `${p.team}|${self.actorKits.get(p.id)}`;
+    if (p.id === self.localPlayerId || p.hp <= 0 || p.unarmed || !self.distantSoldiers || self.distantSoldiers.has(key)) continue;
+    self.bakeStandIn(p, key);
+    yield "distant soldiers";
+  }
 }
 
 /** Build what this soldier's death will draw, as it will look then: his body,
