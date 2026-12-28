@@ -78,12 +78,13 @@ export function invalidateTerrainNormals(map: MapDefinition, change: Pick<Destru
 // Lighting follows the same world-space height field on both sides of UV,
 // quad and patch seams. Rendering keeps the exact existing collision vertices.
 // Allocates little per vertex: this runs for every vertex of every rebuilt patch.
-export function terrainNormals(map: MapDefinition, data: TerrainGeometry, faceNormals: number[]): number[] {
+// `keep`: the patch may be shaped again after a blast.
+export function terrainNormals(map: MapDefinition, data: TerrainGeometry, faceNormals: number[], keep = true): number[] {
   if (!map.terrain) return faceNormals;
   const normals = faceNormals.slice();
   // This build's normals by point and height to the millimetre.
   const local = new Map<number, { x: number; level: number; z: number; normal: number[] }[]>();
-  const shared = normalCache(map);
+  const shared = keep ? normalCache(map) : undefined;
   const probe = 0.001;
   const step = terrainResolution;
   const positions = data.positions,
@@ -157,7 +158,7 @@ export function terrainNormals(map: MapDefinition, data: TerrainGeometry, faceNo
         }
     }
     if (!normal) {
-      const kept = shared.entries.get(hash);
+      const kept = shared?.entries.get(hash);
       if (kept)
         for (const entry of kept)
           if (entry.x === x && entry.y === y && entry.z === z) {
@@ -195,16 +196,18 @@ export function terrainNormals(map: MapDefinition, data: TerrainGeometry, faceNo
           dz = slope(px, pz, height, 0, 1);
         const length = Math.hypot(dx, 1, dz);
         normal = [-dx / length, 1 / length, -dz / length];
-        const entry = { x, y, z, normal };
-        if (kept) kept.push(entry);
-        else shared.entries.set(hash, [entry]);
-        const bucketKey = bucketOf(x, z);
-        let bucket = shared.buckets.get(bucketKey);
-        if (!bucket) {
-          bucket = new Set();
-          shared.buckets.set(bucketKey, bucket);
+        if (shared) {
+          const entry = { x, y, z, normal };
+          if (kept) kept.push(entry);
+          else shared.entries.set(hash, [entry]);
+          const bucketKey = bucketOf(x, z);
+          let bucket = shared.buckets.get(bucketKey);
+          if (!bucket) {
+            bucket = new Set();
+            shared.buckets.set(bucketKey, bucket);
+          }
+          bucket.add(hash);
         }
-        bucket.add(hash);
       }
       const record = { x, level, z, normal };
       if (near) near.push(record);

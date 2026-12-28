@@ -8,7 +8,7 @@ import type { Crater, DestructionChange, DestructionState } from "./destruction"
 import { patchStamp, vertexNormals, vertexTangents } from "./engine/render/mesh-math";
 import { groundSheet } from "./ground-sheet";
 import { cutCells, updateTerrainCutGrid, type MapDefinition } from "./map";
-import { TerrainGeometryCache, type TerrainGeometry } from "./terrain-geometry";
+import { TerrainGeometryCache, terrainGeometry, type TerrainGeometry } from "./terrain-geometry";
 import { invalidateTerrainNormals, terrainNormals } from "./terrain-shading";
 
 /** The ground's state apart from the authored map: what `terrainRevision` counts. */
@@ -53,9 +53,15 @@ export function groundCuts(map: MapDefinition): GroundCuts {
   return { revision: groundRevision(map), cuts: state?.cuts ?? {}, patches: state?.patches ?? {}, swings: state?.swings };
 }
 
-/** A shaped patch's normals, tangents and painted colours. */
-export function lightGround(map: MapDefinition, data: TerrainGeometry, craters: readonly Crater[] | undefined, soil: CraterSoil) {
-  const normals = terrainNormals(map, data, vertexNormals(data.positions, data.indices));
+/** A shaped patch's normals, tangents and painted colours. `keep`: it may be shaped again after a blast. */
+export function lightGround(
+  map: MapDefinition,
+  data: TerrainGeometry,
+  craters: readonly Crater[] | undefined,
+  soil: CraterSoil,
+  keep = true,
+) {
+  const normals = terrainNormals(map, data, vertexNormals(data.positions, data.indices), keep);
   return {
     normals,
     tangents: map.terrain ? vertexTangents(data.positions, normals, data.uvs, data.indices) : undefined,
@@ -68,7 +74,12 @@ export class GroundShaper {
   private readonly map: MapDefinition;
   private readonly soil: CraterSoil;
   private cache!: TerrainGeometryCache;
-  constructor(ground: GroundMap, cuts: GroundCuts) {
+  /** `once`: each patch is shaped one time, so nothing is kept for the next. */
+  constructor(
+    ground: GroundMap,
+    cuts: GroundCuts,
+    private readonly once = false,
+  ) {
     const { soil, ...authored } = ground;
     this.soil = soil;
     this.map = { ...authored, name: "", navSpacing: 1, spawn: { blue: { x: 0, z: 0 }, red: { x: 0, z: 0 } }, sectors: [], boxes: [] };
@@ -93,8 +104,8 @@ export class GroundShaper {
     this.cache.invalidate({ terrain });
   }
   shape(key: string, craters?: readonly Crater[]): GroundPatch {
-    const data = this.cache.build(key),
-      { normals, tangents, colors } = lightGround(this.map, data, craters, this.soil);
+    const data = this.once ? terrainGeometry(this.map, key) : this.cache.build(key),
+      { normals, tangents, colors } = lightGround(this.map, data, craters, this.soil, !this.once);
     const positions = Float32Array.from(data.positions),
       shaped = {
         positions,
