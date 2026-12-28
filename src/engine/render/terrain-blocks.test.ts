@@ -135,6 +135,25 @@ describe("a block of ground", () => {
     expect(mesh.vertexBuffer).toBe(buffer);
   });
 
+  it("casts only the patches within a shadow camera's reach", () => {
+    const { blocks, layer } = ground(),
+      at = (x: number, quads = 1) => ({ ...patch(quads), positions: new Float32Array(quads * 12).fill(x) }),
+      near = (reach: number) => [...new Set(stillCasters(layer).flatMap((c) => drawnBy(c, cameraOver(reach)).corners.map(([x]) => x)))];
+    [0, 10, 20, 30].forEach((x, i) => blocks.set(`${i},0`, at(x)));
+    blocks.flush();
+    blocks.flush();
+    expect(near(15)).toEqual([0, 10]);
+    expect(near(100)).toEqual([0, 10, 20, 30]);
+    // One moves out of reach where it is, and one grows out of its room and comes near.
+    blocks.set("1,0", at(40));
+    blocks.flush();
+    expect(near(21)).toEqual([0, 20]);
+    blocks.set("3,0", at(5, 3));
+    blocks.flush();
+    blocks.flush();
+    expect(near(21)).toEqual([0, 20, 5]);
+  });
+
   it("draws and casts the same through many changes as a block made fresh", () => {
     const { blocks, layer } = ground(),
       now = new Map<string, TerrainPatchArrays>();

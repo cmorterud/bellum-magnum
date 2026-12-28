@@ -41,6 +41,29 @@ test("shapes cast as one draw, of those the camera sees, with neighbours in one 
   expect(drawnBy(caster, cameraOver(-1)).stretches).toBe(0);
 });
 
+test("a shape made of parts sends only those within reach, as deep as all of it", () => {
+  const { layer, casters } = world({ vertices: 30, indices: 30 }),
+    shape = casters.add(look),
+    strips = [0, 40, 41, 6].map((x) => strip(x)),
+    positions = Float32Array.from(strips.flatMap(([p]) => [...p])),
+    whole = new pc.BoundingBox(new pc.Vec3(20, 0, 0), new pc.Vec3(22, 1, 1)),
+    divide = (count = 3) => shape.divide(strips.map(([, , box]) => ({ count, box }))),
+    list = Uint16Array.from({ length: 12 }, (_, i) => i);
+  shape.set(positions, list, whole);
+  divide();
+  casters.add(look).set(...strip(7));
+  const [caster] = stillCasters(layer),
+    near = drawnBy(caster, cameraOver(20));
+  expect(first(near.corners)).toEqual([0, 6, 7]);
+  // The last part and the next shape lie side by side.
+  expect(near.stretches).toBe(2);
+  expect(caster.aabb.getMax().x).toBe(42);
+  expect(first(drawnBy(caster, cameraOver(100)).corners)).toEqual([0, 40, 41, 6, 7]);
+  // Set again, it is one piece until it says otherwise.
+  shape.set(positions, list, whole);
+  expect(first(drawnBy(caster, cameraOver(20)).corners)).toEqual([0, 40, 41, 6, 7]);
+});
+
 test("a shape changes in place, moves when it grows, and gives its room back", () => {
   const { layer, casters } = world(),
     a = casters.add(look),

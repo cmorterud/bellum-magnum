@@ -10,6 +10,11 @@ import { give, type Span, take } from "./spans";
 //
 // A shape that changes (a shell digs the ground, a wall comes down) rewrites
 // only its own stretch.
+//
+// A shape may say which parts it is made of, each with a box of its own: the
+// ground does. The near cascade is 50 m across and its shadows come in at a
+// slant, so it took in 17 blocks of ground of 32 m, most of each out of its
+// reach: three triangles in five of these shadows were ground (2026-12-28).
 
 export const stillCasterRules = {
   // Corners (3 MB) and triangle corners (2 MB) in one buffer; a larger shape gets its own.
@@ -24,12 +29,15 @@ export type StillShape = {
   move(first: number, positions: Float32Array, box: pc.BoundingBox): void;
   /** Other triangles of the same corners: at most as many as before. */
   trim(indices: ArrayLike<number>, count: number): void;
+  /** What its triangles are made of, in their order. Parts out of a cascade's reach stay out of it. */
+  divide(parts: readonly StillPart[]): void;
   remove(): void;
 };
+export type StillPart = { count: number; box: pc.BoundingBox };
 export type StillLook = { cull: number; cascades: number; layers: readonly number[] };
 
 type Commands = { add(i: number, count: number, instances: number, from: number): void; update(count: number): void };
-type Slot = { page: Page; vertices: Span; indices: Span; count: number; box: pc.BoundingBox };
+type Slot = { page: Page; vertices: Span; indices: Span; count: number; box: pc.BoundingBox; parts: readonly StillPart[] };
 type Page = {
   look: StillLook;
   instance: pc.MeshInstance;
@@ -66,6 +74,7 @@ export class StillCasters {
         if (slot && (slot.vertices.size !== vertices || slot.indices.size !== indices.length)) drop();
         if (!vertices || !indices.length) return drop();
         slot ??= this.room(look, vertices, indices.length);
+        slot.parts = [];
         place(slot, 0, positions, box);
         write(slot, indices, count);
       },
@@ -74,6 +83,9 @@ export class StillCasters {
       },
       trim: (indices, count) => {
         if (slot) write(slot, indices, Math.min(count, slot.indices.size));
+      },
+      divide: (parts) => {
+        if (slot) slot.parts = parts;
       },
       remove: drop,
     };
@@ -98,7 +110,7 @@ export class StillCasters {
       give(page.freeVertices, v);
       return undefined;
     }
-    const slot = { page, vertices: v, indices: i, count: 0, box: new pc.BoundingBox() },
+    const slot = { page, vertices: v, indices: i, count: 0, box: new pc.BoundingBox(), parts: [] },
       at = page.slots.findIndex((s) => s.indices.from > i.from);
     page.slots.splice(at < 0 ? page.slots.length : at, 0, slot);
     return slot;
@@ -173,10 +185,12 @@ function write(slot: Slot, indices: ArrayLike<number>, count: number) {
 // Asked as a shadow camera, already aimed for this frame, picks its casters.
 // The camera is then as deep as the picked shapes' boxes, as when each cast alone.
 function reaches({ instance, slots }: Page, camera: pc.Camera) {
+  let most = 0;
+  for (const { parts } of slots) most += parts.length || 1;
   const commands = (instance as unknown as { setMultiDraw(c: { camera: pc.Camera }, most: number): Commands }).setMultiDraw(
       { camera },
       // In steps, so a new shape rarely means new lists.
-      Math.ceil(slots.length / 64) * 64,
+      Math.ceil(most / 64) * 64,
     ),
     frustum = camera.frustum as unknown as { containsAabb(b: pc.BoundingBox): boolean },
     reach = instance.aabb;
@@ -184,16 +198,27 @@ function reaches({ instance, slots }: Page, camera: pc.Camera) {
     from = 0,
     to = 0,
     any = false;
-  for (const { box, count, indices } of slots) {
+  const take = (first: number, count: number) => {
+    if (first !== to) {
+      if (to > from) commands.add(n++, to - from, 1, from);
+      from = first;
+    }
+    to = first + count;
+  };
+  for (const { box, count, indices, parts } of slots) {
     if (!count || !frustum.containsAabb(box)) continue;
     if (any) reach.add(box);
     else reach.copy(box);
     any = true;
-    if (indices.from !== to) {
-      if (to > from) commands.add(n++, to - from, 1, from);
-      from = indices.from;
+    if (!parts.length) {
+      take(indices.from, count);
+      continue;
     }
-    to = indices.from + count;
+    let first = indices.from;
+    for (const part of parts) {
+      if (part.count && frustum.containsAabb(part.box)) take(first, part.count);
+      first += part.count;
+    }
   }
   if (to > from) commands.add(n++, to - from, 1, from);
   commands.update(n);
