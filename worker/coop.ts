@@ -6,7 +6,7 @@ import { CoopRoom } from "../src/coop/room";
 import type { RelayView } from "../src/coop/soldier-relay";
 import { standToSeconds } from "../src/stand-to";
 import { RoomStatsWindow, summarizeWindows } from "../src/coop/room-stats";
-import { loadCoopBattle } from "../src/coop/maps";
+import { dropOtherMaps, foughtOn, loadCoopBattle } from "../src/coop/maps";
 import type { MapDefinition } from "../src/map";
 import {
   coopBattleSeats,
@@ -46,6 +46,7 @@ import { resumeOf } from "../src/missions/flow";
 import type { MissionResume } from "../src/missions/types";
 import type { PlayerLook } from "../src/player-look";
 import { Ballot, ballotRules, battleChoices, squadChoices } from "../src/coop/ballot";
+import { battleSeatCount, newSeats, seatsEverybody } from "../src/coop/battle-seats";
 import { PartySeats } from "../src/coop/party";
 import type { Party } from "../src/coop/party-id";
 import { stepsPerSecond } from "../src/engine/tick";
@@ -71,10 +72,12 @@ import type { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
 import { roomRequest } from "./room-request";
 import { goOnline } from "./go-online";
+import { maxPending, RoomSockets } from "./room-sockets";
+import { steadyTimer, type SteadyTimer } from "./steady-timer";
 import { battleEnds } from "./battle-ends";
 import { fairPlayPoint, statsPoint } from "./room-points";
 import { cspReportRequest } from "./csp-reports";
-import { holdSeat, nextHeldChange, seatBesideHeld, shownSeats, stillHeld, type HeldSeat } from "./held-seats";
+import { holdSeat, nextHeldChange, reseat, seatBesideHeld, shownSeats, stillHeld, type HeldSeat } from "./held-seats";
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
@@ -176,9 +179,6 @@ const lobbyTimeoutMs = 15 * 60 * 1000;
 const rematchTimeoutMs = 5 * 60_000;
 // How long a player's page has to build the battlefield the squad moved to.
 const movedReturnMs = 90_000;
-const maxPending = 2;
-// A public battle takes strangers arriving together.
-const maxBattlePending = 6;
 // A public battle's break once the vote has named the next battlefield: pages
 // build it, and whoever is back and ready when it ends starts the round.
 const battleIntermissionMs = 36_000;
@@ -221,6 +221,10 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 export class FortVauxRoom extends DurableObject<Env> {
+  private readonly sockets = new RoomSockets(this.ctx, {
+    message: (socket, data) => this.webSocketMessage(socket, data).catch((error) => this.countError("message", error)),
+    closed: (socket, code) => this.webSocketClose(socket, code).catch((error) => this.countError("close", error)),
+  });
   private room?: CoopRoom;
   private stats = new RoomStatsWindow(Date.now());
   // Since this room object last started (Cloudflare may restart it when idle).
@@ -241,7 +245,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   // One per seat while a round or its rematch lobby runs; an empty seat's
   // soldier is a bot.
   private sessions?: (PlayerSession | undefined)[];
-  private timer?: ReturnType<typeof setInterval>;
+  private timer?: SteadyTimer;
   private rematchTimer?: ReturnType<typeof setTimeout>;
   private rematchUntil = 0;
   private nextKits: (Loadout | null)[] = coopSeats.map(() => null);
@@ -291,11 +295,15 @@ export class FortVauxRoom extends DurableObject<Env> {
     const lobby = this.lobbySockets(now);
     const pending = lobby.filter(({ state }) => "joinBy" in state).length;
     const full = !this.room && lobby.length - pending >= (this.battleRoom() ? coopBattleSeats : coopSquadSeats);
-    if (full || pending >= (this.battleRoom() ? maxBattlePending : maxPending)) {
+    if (full) {
       server.accept();
-      this.reject(server, full ? "This squad is full." : "The room is handling other joins. Try again shortly.");
+      this.reject(server, "This squad is full.");
+    } else if (pending >= maxPending(this.battleRoom())) {
+      this.totals.rejects.busy = (this.totals.rejects.busy ?? 0) + 1;
+      server.accept();
+      server.close(1013, "Try again shortly");
     } else {
-      this.ctx.acceptWebSocket(server);
+      this.sockets.accept(server, !this.battleRoom());
       const lobbyUntil = lobby[0]?.state.lobbyUntil ?? now + lobbyTimeoutMs;
       server.serializeAttachment({
         joinBy: now + joinTimeoutMs,
@@ -310,8 +318,66 @@ export class FortVauxRoom extends DurableObject<Env> {
   }
 
   async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
+    const session = this.room && this.sessions?.find((player) => player?.socket === socket);
+    if (this.room && session) return this.fromPlayer(this.room, session, data);
     await this.handleMessage(socket, data);
     this.reportListing(Date.now());
+  }
+
+  /** What a player who is in the round, or reading its result, sends. */
+  private async fromPlayer(room: CoopRoom, session: PlayerSession, data: string | ArrayBuffer) {
+    const { socket } = session,
+      { seat } = session.claim,
+      now = Date.now();
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    const verdict = session.rate.take(now);
+    if (verdict === "flood") {
+      this.release(seat, "This connection exceeded the squad's input limit.");
+      return;
+    }
+    if (verdict === "drop") return;
+    const input = readClientMessage(data);
+    if (input?.type === "input") {
+      if (input.ping !== undefined) session.ping = input.ping;
+      if (input.profile) session.profileUntil = now + profileHoldMs;
+      if (room.game.phase !== "ended" && input.round === this.round) room.input(seat, input, now);
+      // Nearly all there is, 60 a second from each player, and nothing the lobby lists.
+      return;
+    } else if (input?.type === "rematch") {
+      if (room.game.phase === "ended" && input.round === this.round) this.readyForRematch(seat, input, now);
+      // A public battle's round began while this page was still building it:
+      // the player takes their soldier back from its bot.
+      else if (room.setup.public && room.game.phase !== "ended" && input.kit && !room.game.humanPlayerIds.includes(seat)) {
+        room.join(seat, input.kit, session.claim.look);
+        room.markActive(seat, now);
+        session.history = true;
+      }
+    } else if (input?.type === "next") {
+      if (room.game.phase === "ended" && input.round === this.round && !room.setup.public) await this.moveSquad(seat, input.setup, now);
+    } else if (input?.type === "online") {
+      if (room.game.phase === "ended") await this.takeOnline(seat, now);
+    } else if (input?.type === "ballot") {
+      if (room.game.phase === "ended" && input.round === this.round && this.ballot?.cast(seat, input.choice)) this.tryRematch(now);
+    } else if (input?.type === "listed") {
+      if (room.setup.public) return;
+      const here = this.connected(),
+        lead = squadLeader(coopSeats.map((id) => !!this.sessions?.[id] && here[id]));
+      if (lead === seat) {
+        if (input.listed) session.claim.listed = true;
+        else delete session.claim.listed;
+        socket.serializeAttachment(session.claim);
+        if (room.game.phase === "ended" && this.rematchUntil) this.publishRematch();
+      }
+    } else if (input?.type === "report") {
+      if (room.setup.public) this.reportPlayer(session.claim, input.seat, input.reason, now);
+    } else if (input?.type === "vote") {
+      if (room.setup.public) {
+        this.votes.cast(seat, input.yes);
+        this.settleVote(now);
+      }
+    } else if (input?.type === "leave") this.release(seat);
+    else if (input?.type !== "ready") this.reject(socket, "Invalid input for the squad.");
+    this.reportListing(now);
   }
 
   private async handleMessage(socket: WebSocket, data: string | ArrayBuffer) {
@@ -345,56 +411,6 @@ export class FortVauxRoom extends DurableObject<Env> {
         else if (message?.type !== "input") this.reject(socket, "Wait for the squad to muster before sending input.");
         return;
       }
-      const session = this.sessions?.[current.seat];
-      if (session?.socket !== socket) return;
-      const verdict = session.rate.take(now);
-      if (verdict === "flood") {
-        this.release(current.seat, "This connection exceeded the squad's input limit.");
-        return;
-      }
-      if (verdict === "drop") return;
-      const input = readClientMessage(data);
-      if (input?.type === "input") {
-        if (input.ping !== undefined) session.ping = input.ping;
-        if (input.profile) session.profileUntil = now + profileHoldMs;
-        if (room.game.phase !== "ended" && input.round === this.round) room.input(current.seat, input, now);
-      } else if (input?.type === "rematch") {
-        if (room.game.phase === "ended" && input.round === this.round) this.readyForRematch(current.seat, input, now);
-        // A public battle's round began while this page was still building it:
-        // the player takes their soldier back from its bot.
-        else if (room.setup.public && room.game.phase !== "ended" && input.kit && !room.game.humanPlayerIds.includes(current.seat)) {
-          room.join(current.seat, input.kit, session.claim.look);
-          room.markActive(current.seat, now);
-          session.history = true;
-        }
-      } else if (input?.type === "next") {
-        if (room.game.phase === "ended" && input.round === this.round && !room.setup.public)
-          await this.moveSquad(current.seat, input.setup, now);
-      } else if (input?.type === "online") {
-        if (room.game.phase === "ended") await this.takeOnline(current.seat, now);
-      } else if (input?.type === "ballot") {
-        if (room.game.phase === "ended" && input.round === this.round && this.ballot?.cast(current.seat, input.choice))
-          this.tryRematch(now);
-      } else if (input?.type === "listed") {
-        if (room.setup.public) return;
-        const here = this.connected(),
-          lead = squadLeader(coopSeats.map((id) => !!this.sessions?.[id] && here[id]));
-        if (lead === current.seat) {
-          if (input.listed) session.claim.listed = true;
-          else delete session.claim.listed;
-          socket.serializeAttachment(session.claim);
-          if (room.game.phase === "ended" && this.rematchUntil) this.publishRematch();
-          this.reportListing(now);
-        }
-      } else if (input?.type === "report") {
-        if (room.setup.public) this.reportPlayer(current, input.seat, input.reason, now);
-      } else if (input?.type === "vote") {
-        if (room.setup.public) {
-          this.votes.cast(current.seat, input.yes);
-          this.settleVote(now);
-        }
-      } else if (input?.type === "leave") this.release(current.seat);
-      else if (input?.type !== "ready") this.reject(socket, "Invalid input for the squad.");
       return;
     }
     if (now >= current.lobbyUntil || now >= current.joinBy) {
@@ -977,18 +993,23 @@ export class FortVauxRoom extends DurableObject<Env> {
   private settleBallot(now: number) {
     const ballot = this.ballot,
       last = this.nextSetup ?? this.room!.setup,
-      next = ballot?.decided(this.voters(), now);
+      next = ballot?.decided(this.voters(), now, (choice) => !choice.public || seatsEverybody(choice.map, this.seated()));
     // A squad staying where it is only has to press Ready.
     if (this.starting || !ballot || !next || next === (last.public ? undefined : ballot.choices[0])) return false;
     this.ballot = undefined;
     if (last.public) {
       this.nextSetup = next;
+      reseat(this.sessions!, this.nextKits, newSeats(next, battleSeatCount(next.map), this.seated()));
       this.rematchUntil = now + battleIntermissionMs;
       this.publishRematch();
       this.scheduleRematchExpiry();
       // The leader may have changed how good the bots are since the vote opened.
     } else void this.moveTo({ ...next, difficulty: last.difficulty });
     return true;
+  }
+
+  private seated(): Seat[] {
+    return this.players().map((p) => p.claim.seat);
   }
 
   /** The squad leader moved the next round to another battlefield or side. */
@@ -1120,7 +1141,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   }
 
   private lobbySockets(now: number) {
-    return this.ctx.getWebSockets().flatMap((socket) => {
+    return this.sockets.all().flatMap((socket) => {
       if (socket.readyState !== WebSocket.OPEN) return [];
       const state = attached(socket);
       if (!state || !Number.isFinite(state.lobbyUntil) || ("seat" in state && !state.token)) {
@@ -1208,6 +1229,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.round++;
     this.totals.rounds++;
     this.room = room;
+    dropOtherMaps(this.maps, map);
     this.startedAt = Date.now();
     for (const player of this.players()) {
       player.standIn = undefined;
@@ -1216,7 +1238,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
     this.stats = new RoomStatsWindow(this.startedAt, room.seats.length, room.stepTicks);
     this.publish(this.room);
-    this.timer = setInterval(() => {
+    this.timer = steadyTimer(1000 / rate, () => {
       try {
         const room = this.room!;
         const now = Date.now();
@@ -1251,13 +1273,13 @@ export class FortVauxRoom extends DurableObject<Env> {
         this.countError("tick", error);
         this.stop("The battle was interrupted.");
       }
-    }, 1000 / rate);
+    });
   }
 
   // The round is over: the timer stops and the squad's lobby opens, or a
   // public battle names its next battlefield.
   private roundEnded(room: CoopRoom) {
-    clearInterval(this.timer);
+    this.timer?.stop();
     this.timer = undefined;
     const from = resumeOf(room.game.mission);
     this.missionFrom = from && { from, of: missionKey(room.setup) };
@@ -1266,7 +1288,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (room.setup.public) {
       // A public battle moves on by itself: its players vote on where, every page
       // builds that battlefield, and the round starts with whoever is back in time.
-      this.ballot = new Ballot(battleChoices(room.setup), Date.now(), true);
+      this.ballot = new Ballot(battleChoices(room.setup, this.seated(), foughtOn), Date.now(), true);
       this.nextKits = coopSeats.map(() => null);
       this.rematchUntil = Date.now() + ballotRules.publicMs + battleIntermissionMs;
     } else {
@@ -1594,8 +1616,8 @@ export class FortVauxRoom extends DurableObject<Env> {
   // An open squad's name: known since its first request, or read back from
   // any of its sockets (closing ones too) after a wake from hibernation.
   private roomName() {
-    this.name ??= this.ctx
-      .getWebSockets()
+    this.name ??= this.sockets
+      .all()
       .map((socket) => attached(socket)?.name)
       .find(Boolean);
     return this.name;
@@ -1752,7 +1774,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   private stop(message?: string) {
     this.endRun();
     this.sendTally();
-    if (this.timer !== undefined) clearInterval(this.timer);
+    this.timer?.stop();
     this.timer = undefined;
     clearTimeout(this.rematchTimer);
     this.rematchUntil = 0;
@@ -1760,7 +1782,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.round = 0;
     this.room = undefined;
     this.sessions = undefined;
-    for (const socket of this.ctx.getWebSockets()) {
+    for (const socket of this.sockets.all()) {
       if (socket.readyState !== WebSocket.OPEN) continue;
       if (message) this.send(socket, { type: "error", message });
       socket.close(1000, "Room closed");

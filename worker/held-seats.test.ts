@@ -41,7 +41,7 @@ it("keeps a lobby seat for a minute, shows it only at first, and gives it away w
 }, 60_000);
 
 it("has a bot fight for a dropped player and gives the soldier back within the minute", async () => {
-  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   const room = await testRoom("sq-bcdefghjkmnp", { COOP_TEST_IDLE_SECONDS: "900" });
   try {
     const [a, b] = [await room.join(setup), await room.join(setup, {}, "medic")];
@@ -73,7 +73,7 @@ it("has a bot fight for a dropped player and gives the soldier back within the m
 }, 60_000);
 
 it("starts the next round without a player who dropped", async () => {
-  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   const room = await testRoom("sq-cdefghjkmnpq");
   try {
     const [a, b] = [await room.join(setup), await room.join(setup)];

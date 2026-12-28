@@ -12,7 +12,12 @@ export class FakeSocket {
   bufferedAmount = 0;
   sent: string[] = [];
   closed?: string;
-  constructor(public attachment: unknown) {}
+  readonly listeners: Record<string, (event: { data?: string; code?: number }) => void> = {};
+  constructor(public attachment?: unknown) {}
+  accept() {}
+  addEventListener(type: string, heard: (event: { data?: string; code?: number }) => void) {
+    this.listeners[type] = heard;
+  }
   send(text: string) {
     this.sent.push(text);
   }
@@ -38,9 +43,10 @@ type Inner = {
   name?: string;
   room?: CoopRoom;
   round: number;
-  timer?: ReturnType<typeof setInterval>;
+  timer?: { stop(): void };
   rematchTimer?: ReturnType<typeof setTimeout>;
   rematchUntil: number;
+  fetch(request: Request): Promise<Response>;
   webSocketMessage(socket: unknown, data: string): Promise<void>;
   webSocketClose(socket: unknown, code?: number): Promise<void>;
   alarm(): Promise<void>;
@@ -55,6 +61,7 @@ export async function testRoom(name: string, env: Record<string, unknown> = {}) 
   const ctx = {
     id: { toString: () => name },
     getWebSockets: () => sockets,
+    acceptWebSocket: (socket: FakeSocket) => void sockets.push(socket),
     storage: {
       get: async (k: string) => store.get(k),
       put: async (k: string, v: unknown) => void store.set(k, v),
@@ -89,7 +96,7 @@ export async function testRoom(name: string, env: Record<string, unknown> = {}) 
       await inner.webSocketClose(socket, 1006);
     },
     stop() {
-      clearInterval(inner.timer);
+      inner.timer?.stop();
       clearTimeout(inner.rematchTimer);
     },
   };

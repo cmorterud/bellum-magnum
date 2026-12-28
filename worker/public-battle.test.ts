@@ -48,7 +48,7 @@ it("seats strangers on the side with fewer players, starts at once and fills eve
   const object = new FortVauxRoom(ctx as never, {} as never) as unknown as {
     webSocketMessage(socket: unknown, data: string): Promise<void>;
     room?: { game: { humanPlayerIds: number[]; players: { team: string }[] } };
-    timer?: ReturnType<typeof setInterval>;
+    timer?: { stop(): void };
     name?: string;
   };
   object.name = name;
@@ -115,7 +115,7 @@ it("seats strangers on the side with fewer players, starts at once and fills eve
     }
     expect((await join()).error).toMatch(/full/);
   } finally {
-    clearInterval(object.timer);
+    object.timer?.stop();
   }
 }, 60_000);
 
@@ -148,7 +148,7 @@ it("lets its players vote on the next battlefield after a round, and a page back
     round: number;
     rematchUntil: number;
     nextKits: unknown[];
-    timer?: ReturnType<typeof setInterval>;
+    timer?: { stop(): void };
     name?: string;
     roundEnded(room: unknown): void;
     tryRematch(now: number): void;
@@ -224,7 +224,7 @@ it("lets its players vote on the next battlefield after a round, and a page back
     await object.webSocketMessage(b, JSON.stringify({ type: "rematch", round: object.round - 1, kit: "marksman" }));
     expect(fresh.game.humanPlayerIds.sort()).toEqual([0, 1]);
   } finally {
-    clearInterval(object.timer);
+    object.timer?.stop();
     clearTimeout(object.rematchTimer);
   }
 }, 60_000);
@@ -268,7 +268,7 @@ it("removes a player its battle votes out and keeps their address out of the roo
   const object = new FortVauxRoom(ctx as never, {} as never) as unknown as {
     webSocketMessage(socket: unknown, data: string): Promise<void>;
     room?: { game: { humanPlayerIds: number[] } };
-    timer?: ReturnType<typeof setInterval>;
+    timer?: { stop(): void };
     name?: string;
   };
   object.name = name;
@@ -324,6 +324,6 @@ it("removes a player its battle votes out and keeps their address out of the roo
     expect(messages(again.socket).find((m) => m.type === "error")).toMatchObject({ removed: true });
     expect((await join("dddd")).seat).toBeTypeOf("number");
   } finally {
-    clearInterval(object.timer);
+    object.timer?.stop();
   }
 }, 60_000);
