@@ -7,7 +7,7 @@ import type { FieldSurvey, PatchJob } from "./field-survey";
 import { churnOf, groundSurfacePixels } from "./ground-surface";
 import { GroundShaper } from "./ground-work";
 import { skyCubemapFaces } from "./sky";
-import { viewHandGeometry } from "./view-hand";
+import { packMesh, viewHandGeometry } from "./view-hand";
 import { fingerprint, KeptPictures, ofField } from "./kept-pictures";
 import { bakeSurface, everyPicture, type BakeAnswer, type BakeKind, type BakeRequest, type GroundSet } from "./surface-bake";
 
@@ -77,7 +77,7 @@ function answer(message: Exclude<BakeRequest, { type: "ground" | "keep" | "ahead
   if (message.type === "sky") return hang(message);
   if (message.type === "crowns") return keeping(ofField(`crowns-${fingerprint(message)}`), () => farCrownArrays(message.boxes));
   if (message.type === "hands")
-    return keeping(`hands-${fingerprint(message)}`, () => message.poses.map(([side, pose]) => viewHandGeometry(side, pose)));
+    return keeping(`hands-${fingerprint(message)}`, () => message.poses.map(([side, pose]) => packMesh(viewHandGeometry(side, pose))));
   return bake(message.kind);
 }
 
