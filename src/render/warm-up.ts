@@ -5,7 +5,8 @@ import { rehearseFall } from "../ragdoll";
 import type { Renderer } from "../rendering";
 import type { buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
-import { droppedShape, warmGuns } from "./emplacements";
+import { DroppedWeapons, droppedShape } from "./dropped-weapons";
+import { warmGuns } from "./emplacements";
 import { airshipKit } from "./map-models";
 import type { RenderScene } from "./scene";
 import { batteries } from "./frame";
@@ -75,6 +76,11 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   const ahead = self.camera.getPosition().clone().add(self.camera.forward.clone().mulScalar(warmAhead));
   const clearBreakage = warmBreakage(self, ahead);
   const clearGuns = warmGuns(self, self.camera.getPosition());
+  const held = g.players.find((p) => p.weaponId && self.soldiers[p.id]);
+  const clearWeapons = (self.droppedWeapons ??= new DroppedWeapons(self)).warm(
+    held ? [{ owner: held.id, weapon: { kind: held.weapon, id: held.weaponId! } }] : [],
+    ahead,
+  );
   const clearScatter = self.groundScatter?.warm(ahead);
   const clearMission = self.map.zeppelin && airshipKit().warmMission(self, ahead);
   // One of the stand-ins as a body on the ground, taken to be near the camera:
@@ -129,6 +135,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     color.destroy();
     clearBreakage();
     clearGuns();
+    clearWeapons();
     clearScatter?.();
     if (clearMission) clearMission();
     if (corpse && self.casualties.includes(corpse)) {

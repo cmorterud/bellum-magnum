@@ -29,7 +29,7 @@ import { groundHeight } from "../map";
 import type { Event, Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
 import { dropsHeldWeapon } from "../weapon-drops";
-import { droppedShape } from "./emplacements";
+import { droppedShape } from "./dropped-weapons";
 import { isSpareWeapon } from "./soldier-build";
 import { rifleShown, showRifle, supportUpperLength, supportForearmLength, type JointPose, type SoldierRig } from "./shared";
 import { finiteTangents } from "../engine/render/mesh-math";

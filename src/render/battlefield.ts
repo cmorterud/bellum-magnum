@@ -1557,8 +1557,8 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   self.charred.clear();
   for (const marker of self.flamePickups.values()) marker.destroy();
   self.flamePickups.clear();
-  for (const entity of self.droppedWeapons.values()) entity.destroy();
-  self.droppedWeapons.clear();
+  self.droppedWeapons?.destroy();
+  self.droppedWeapons = undefined;
   self.people = [];
   self.actorKits.clear();
   self.rings = [];
