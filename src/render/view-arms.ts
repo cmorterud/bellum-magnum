@@ -45,14 +45,16 @@ function onSurface(mesh: ViewMesh | PackedMesh, surface: ModelSurface) {
 const handsMade = new Map<string, PackedMesh>();
 export const viewHandMesh = (self: Renderer, side: HandSide, pose: ViewHandPose) =>
   self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(handsMade.get(side + pose) ?? viewHandGeometry(side, pose), "skin"));
-/** Starts them there: each is some 80 ms of the page's time. */
-export function askForHands(baker: SurfaceBaker) {
+/** Starts them there: each is some 80 ms of the page's time. Done when they have come. */
+export async function askForHands(baker: SurfaceBaker) {
+  const asked: Promise<void>[] = [];
   for (let i = 0; i < viewHandMeshes.length; i += 4) {
     const poses = viewHandMeshes.slice(i, i + 4);
-    void baker
-      .make<PackedMesh[]>({ type: "hands", poses })
-      .then((made) => made?.forEach((mesh, j) => handsMade.set(poses[j].join(""), mesh)));
+    asked.push(
+      baker.make<PackedMesh[]>({ type: "hands", poses }).then((made) => made?.forEach((mesh, j) => handsMade.set(poses[j].join(""), mesh))),
+    );
   }
+  await Promise.all(asked);
 }
 
 const grips = new Map<string, { wrist: pc.Vec3; turn: pc.Quat }>();

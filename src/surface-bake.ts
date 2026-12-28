@@ -317,8 +317,9 @@ export class SurfaceBaker {
         },
       }),
     );
-    // Ahead of the textures: much of the build stands on the ground.
-    this.queue.unshift(...jobs);
+    // Ahead of the textures, but not of the buildings: the build lays the ground last.
+    const buildings = this.queue.filter(({ message }) => message.type === "pieces").length;
+    this.queue.splice(buildings, 0, ...jobs);
     this.start();
   }
   /** The patches in the order asked for. One that a lost worker never sent comes as its key alone. */

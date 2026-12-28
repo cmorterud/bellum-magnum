@@ -640,7 +640,8 @@ export class Renderer {
   terrainWork = new Set<string>();
   /** Set behind the loading cover: what can wait for the start button goes here (src/render/afterwards.ts). */
   afterwards?: Afterwards;
-  /** Behind the cover: the sky and the last textures, still on their way from the workers when the battlefield stands. */
+  /** Behind the cover: the sky and the player's hands, and then the last textures, still on their way from the workers when the battlefield stands. */
+  lit?: Promise<void>;
   pictures?: Promise<void>;
   // Each 8 m patch keeps its entity for the collider; the ground is drawn
   // in 32 m blocks (src/engine/render/terrain-blocks.ts).
@@ -859,19 +860,13 @@ export class Renderer {
   // even where the driver can't say when one is ready (src/render/warm-up.ts).
   gathersShaders = false;
   *setUpSteps(quality: Quality): Work {
-    const sky = this.surfaceBaker?.live ? askWorkers(this, this.surfaceBaker, quality) : undefined;
-    if (!sky) yield* this.applyLookSteps();
+    const asked = this.surfaceBaker?.live ? askWorkers(this, this.surfaceBaker, quality) : undefined;
+    if (!asked) yield* this.applyLookSteps();
     yield "sky";
     this.setQuality(quality);
     yield "quality";
     yield* this.buildMapSteps();
-    const pictures = hangPictures(this, sky);
-    // Behind the cover the soldiers are made meanwhile (src/render/warm-up.ts).
-    if (this.afterwards) {
-      this.pictures = runSliced(pictures, { budgetMs: 16 });
-      // Whoever waits for them hears of a failure.
-      this.pictures.catch(() => {});
-    } else yield* pictures;
+    yield* hangPictures(this, asked);
     // The map's batches are all made by now (src/render/battlefield.ts).
     skipFirstBatch(this.app);
     this.app.start();
