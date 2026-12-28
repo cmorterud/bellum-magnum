@@ -516,19 +516,22 @@ export function retainCasualty(self: Renderer, p: Soldier, impulse = new pc.Vec3
   }
 }
 
-/** Runs `take` on a man's model as he stands. One drawn as a stand-in has his put out of
- * sight, without size (frame.ts), and a body made from that would be a single point. */
+/** Runs `take` on a man's model as he stands. A man who isn't drawn, or is drawn as a stand-in,
+ * has his at no size (frame.ts), and a body made from that would be a single point. */
 function atFullSize<T>(self: Renderer, p: Soldier, take: () => T): T {
-  const root = self.people[p.id];
-  if (!root || !self.soldiers[p.id]?.standIn) return take();
-  const away = root.getPosition().clone();
+  const root = self.people[p.id],
+    away = self.soldiers[p.id]?.standIn;
+  if (!root || (!away && root.getLocalScale().x !== 0)) return take();
+  const at = root.getPosition().clone(),
+    size = root.getLocalScale().x;
   root.setLocalScale(1, 1, 1);
-  root.setPosition(p.x, p.y, p.z);
+  // A stand-in's is put away under the field too.
+  if (away) root.setPosition(p.x, p.y, p.z);
   try {
     return take();
   } finally {
-    root.setLocalScale(0, 0, 0);
-    root.setPosition(away);
+    root.setLocalScale(size, size, size);
+    root.setPosition(at);
   }
 }
 

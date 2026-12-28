@@ -308,14 +308,22 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   p.inventory = undefined;
   r.people[0].setLocalScale(0, 0, 0);
   r.people[0].setPosition(0, -10000, 0);
-  const made = new Set(r.casualtyTemplates.values());
-  finish(prepareFall(r as unknown as Renderer, p));
-  expect([r.people[0].getLocalScale().x, r.people[0].getPosition().y]).toEqual([0, -10000]);
-  for (const body of r.casualtyTemplates.values())
-    if (!made.has(body)) {
+  const made = new Map(r.casualtyTemplates);
+  // Nor has one who isn't drawn at all, such as an instructor waiting to be called.
+  for (const standIn of [false, true]) {
+    Object.assign(rig, { standIn });
+    if (!standIn) r.people[0].setPosition(p.x, p.y, p.z);
+    else r.people[0].setPosition(0, -10000, 0);
+    for (const key of r.casualtyTemplates.keys()) if (!made.has(key)) r.casualtyTemplates.delete(key);
+    finish(prepareFall(r as unknown as Renderer, p));
+    expect([r.people[0].getLocalScale().x, r.people[0].getPosition().y]).toEqual([0, standIn ? -10000 : p.y]);
+    const bodies = [...r.casualtyTemplates].filter(([key]) => !made.has(key));
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const [, body] of bodies) {
       expect(body.aabb.halfExtents.y).toBeGreaterThan(0.5);
       expect(Math.abs(body.aabb.center.y)).toBeLessThan(3);
     }
+  }
   Object.assign(rig, { standIn: false });
   p.inventory = inventory;
   r.people[0].setLocalScale(1, 1, 1);
