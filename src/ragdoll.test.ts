@@ -229,3 +229,22 @@ it("takes a falling body over at the speed and spin it already has, limbs togeth
     s.dispose();
   }
 });
+
+it("takes one step in a busy frame and the other in the next, without falling further behind", () => {
+  const world = createPhysicsWorld();
+  const physics = new RagdollPhysics(world, testYard);
+  physics.create(parts(), new Vec3());
+  const step = vi.spyOn(world, "step").mockImplementation(() => {});
+  const taken = (dt: number, busy: boolean) => {
+    physics.step(dt, busy);
+    return Math.round(Math.min(2, step.mock.lastCall![0] * 60));
+  };
+  expect(taken(1 / 30, false)).toBe(2);
+  expect(taken(1 / 30, true)).toBe(1);
+  expect(taken(1 / 60, false)).toBe(2);
+  expect(taken(1 / 60, true)).toBe(1);
+  // Where every frame is late, only the first puts a step off.
+  expect([1, 2, 3, 4].map(() => taken(1 / 30, true))).toEqual([1, 2, 2, 2]);
+  step.mockRestore();
+  physics.destroy();
+});

@@ -947,7 +947,7 @@ function haulBodies(self: Renderer) {
 
 export function drawCasualties(self: Renderer, dt: number) {
   haulBodies(self);
-  self.ragdollPhysics?.step(dt);
+  self.ragdollPhysics?.step(dt, self.spare?.busy);
   const eye = self.camera.getPosition(),
     zoom = viewDistanceScale(self.camera.camera?.fov ?? 70);
   self.casualties = self.casualties.filter((c) => {

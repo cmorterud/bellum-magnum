@@ -261,6 +261,7 @@ export class Ragdoll {
 // follow excavation. Local cover proxies use a separate collision group and
 // are excluded from authoritative gameplay rays.
 export const ragdollMaxSubsteps = 2;
+const ragdollStep = 1 / 60;
 export class RagdollPhysics {
   readonly ragdolls = new Set<Ragdoll>();
   private shapes = new Map<string, object>();
@@ -356,7 +357,10 @@ export class RagdollPhysics {
         this.cover.set(id, { body, shape, box: { ...box }, signature: `${box.x}:${box.z}:${box.w}:${box.h}:${box.d}:${box.baseY ?? 0}` });
       }
   }
-  step(dt: number) {
+  // The step a busy frame left for the next one, in seconds.
+  private owed = 0;
+  /** `busy`: this frame is late already, so of two steps it takes one and owes the other. It never owes more than one. */
+  step(dt: number, busy = false) {
     if (dt <= 0) return;
     const updateStart = battlePerformance.begin();
     const revision = this.map.destruction?.revision ?? 0;
@@ -370,7 +374,15 @@ export class RagdollPhysics {
     // At most two physics steps a frame. After a slow frame the bodies fall a
     // little behind real time instead of running six steps at once, which
     // would make the next frame slow too.
-    if ([...this.ragdolls].some((d) => !d.frozen)) this.world.step(Math.min(dt, 0.1), ragdollMaxSubsteps, 1 / 60);
+    if ([...this.ragdolls].some((d) => !d.frozen)) {
+      const most = ragdollStep * ragdollMaxSubsteps;
+      let time = Math.min(dt, 0.1) + this.owed;
+      if (this.owed) {
+        if (time >= most + ragdollStep) time = most;
+        else this.owed = 0;
+      } else if (busy && time >= most) time = this.owed = ragdollStep;
+      this.world.step(time, ragdollMaxSubsteps, ragdollStep);
+    } else this.owed = 0;
     battlePerformance.end("ragdollPhysics", start);
     let frozen = 0;
     for (const doll of this.ragdolls)
