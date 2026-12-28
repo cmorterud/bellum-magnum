@@ -160,7 +160,7 @@ const moments = {
 if (!flag("--uncapped") && uncappedNames && uncappedNames !== option("--map", "").split(",").length)
   throw Error("Every map of a run is uncapped or none is: give the others a run of their own");
 // What the late frames of a run did more of than the others, the most first.
-function lateFrames({ late, onTime } = {}) {
+function lateStages({ late, onTime } = {}) {
   if (!late?.frames || !onTime?.frames) return null;
   return {
     frames: late.frames,
@@ -983,7 +983,7 @@ async function run(s) {
     ),
     stretches: stretches(play, columns, t0),
     worstFrames: stalls,
-    lateFrames: lateFrames(perf),
+    lateStages: lateStages(perf),
     shaderPrograms: {
       createdDuringPlay: (shaders ?? []).map((x) => ({ atSecond: r1((x.t - t0) / 1000), name: x.name, drawn: x.drawn })),
       linkedDuringPlay: linked,
@@ -1155,14 +1155,14 @@ function markdown(results, before) {
     for (const [k, v] of Object.entries(r.cpuStages)) L.push(`- game ${k}: ${v.mean} / ${v.p95} / ${v.max}`);
     if (r.profilerCounters && r.all)
       for (const [k, v] of Object.entries(r.all.engine)) if (v) L.push(`- engine ${k}: ${v.mean} / ${v.p95} / ${v.max}`);
-    if (r.lateFrames)
+    if (r.lateStages)
       L.push(
         "",
-        `${r.lateFrames.frames} of ${r.lateFrames.of} frames took over 25 ms. What they spent their time on, mean ms, next to the others (page: all of the game's work in the frame; beforePage: other work that kept it waiting for its turn; stages under 0.3 ms more are left out):`,
+        `${r.lateStages.frames} of ${r.lateStages.of} frames took over 25 ms. What they spent their time on, mean ms, next to the others (page: all of the game's work in the frame; beforePage: other work that kept it waiting for its turn; stages under 0.3 ms more are left out):`,
         "",
         "| Stage | Late frames | Others | More |",
         "|---|---|---|---|",
-        ...r.lateFrames.stages.map((x) => `| ${x.name} | ${x.late} | ${x.onTime} | ${x.more} |`),
+        ...r.lateStages.stages.map((x) => `| ${x.name} | ${x.late} | ${x.onTime} | ${x.more} |`),
       );
     L.push(
       "",
