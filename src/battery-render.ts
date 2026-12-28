@@ -14,6 +14,7 @@ import { BatteryPlan, batteryGuns, batteryRules, isShotShell, shotPosition, shot
 import { shellStreak } from "./shell-streak";
 import { wakeId } from "./round-wakes";
 import { factionFor } from "./loadouts";
+import { terrainCeilings } from "./terrain-ray-bounds";
 import type { MapDefinition } from "./map";
 import type { V3 } from "./engine/vec";
 import type { WeaponFx } from "./weapon-fx";
@@ -295,6 +296,9 @@ export class BatteryView {
     batteryGuns(g.map);
     yield "field guns";
     this.build(g.map);
+    yield "field guns";
+    // The first shell's path is checked against a table of the ground's heights: 28 ms to make on the T4.
+    terrainCeilings(g.map);
     yield "field guns";
     g.drawRules.batteryShots(this.plan);
   }

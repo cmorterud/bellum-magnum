@@ -256,7 +256,8 @@ export class BattleAudio {
     this.spaces.kind = kind;
     this.loadSpaces();
   }
-  // Hand the convolvers their impulse responses once the bank has them.
+  // Hand the convolvers their impulse responses once the bank has them, one a
+  // call: the browser works each out at once, 22 ms for the pair in the first second.
   private loadSpaces() {
     const s = this.spaces,
       bank = this.bank;
@@ -266,6 +267,7 @@ export class BattleAudio {
       if (ir) {
         s.outdoor.buffer = ir;
         s.loaded = s.kind;
+        return;
       }
     }
     if (!s.trenchLoaded) {
