@@ -8,6 +8,8 @@ import { installBatchIds, skipFirstBatch } from "./engine/render/batch-ids";
 import { installBufferPages } from "./engine/render/buffer-pages";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
+import type { KeptPieces } from "./engine/render/kept-pieces";
+import { noteBreaches, relightRooms } from "./render/relight";
 import type { GroundWorker } from "./ground-worker/client";
 import type { SoldierClass } from "./soldier-classes";
 import type { RememberedPose } from "./soldier-look";
@@ -157,11 +159,8 @@ import {
   markCrater,
   drawFreshCraters,
   buildDuckboardTracks,
-  drawDuckboardTracks,
   queueWorldBatch,
   flushWorldBatches,
-  noteBreaches,
-  relightRooms,
 } from "./render/destruction";
 import { airshipKit, fortKit } from "./render/map-models";
 import {
@@ -402,6 +401,7 @@ export class Renderer {
   // queued to be rebuilt a few per frame.
   pieceModelKeys?: Map<string, string>;
   retiredMeshes?: string[];
+  keptBatches?: ReturnType<typeof installKeptBatches>;
   relightDue = new Map<string, number>();
   relightQueue: string[] = [];
   relightWaited = 0;
@@ -759,7 +759,7 @@ export class Renderer {
     if (onUnlessOff("cascademerge")) installCascadeMerge(this.app.graphicsDevice, this.app.batcher!);
     // A static batch none of whose parts changed is not made again
     // (src/engine/render/kept-batches.ts); ?keptbatches=0 makes them all.
-    if (onUnlessOff("keptbatches")) installKeptBatches(this.app.batcher!);
+    if (onUnlessOff("keptbatches")) this.keptBatches = installKeptBatches(this.app.batcher!);
     timeBatchRebuilds(this.app.batcher!);
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
@@ -988,12 +988,9 @@ export class Renderer {
   }
   // Ypres duckboard tracks (polish E4) as one vertex-coloured mesh: one draw
   // for the lot, rewritten without a stretch when a shell lands on it.
-  tracks?: { entity: pc.Entity; mesh: pc.Mesh; segments: TrackSegment[] };
+  tracks?: KeptPieces<TrackSegment>;
   buildDuckboardTracks() {
     return buildDuckboardTracks(this);
-  }
-  drawDuckboardTracks() {
-    return drawDuckboardTracks(this);
   }
   worldBatch(base: number, x: number, z: number, cell?: number) {
     return worldBatch(this, base, x, z, cell);

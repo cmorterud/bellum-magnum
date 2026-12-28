@@ -108,6 +108,8 @@ class TerrainBlock {
   private changed = new Set<string>();
   // Which corners the triangles join is to be written again too.
   private rejoin = false;
+  /** Its shadow still has the shape of the buffers before these. */
+  owesShadow = false;
   constructor(
     private device: pc.GraphicsDevice,
     readonly entity: pc.Entity,
@@ -167,14 +169,14 @@ class TerrainBlock {
         { from, size } = this.stretches.get(key)!;
       this.fill(key);
       for (const { offset, stride } of buffer.format.elements) buffer.unlock(offset + from * stride, size * stride);
-      this.shape?.move(from, patch.positions, this.mesh.aabb);
+      if (!this.owesShadow) this.shape?.move(from, patch.positions, this.mesh.aabb);
     }
     if (!this.rejoin) return;
     const indices = this.mesh.indexBuffer[0]!,
       list = this.join();
     // Parts of a buffer go out in whole words.
     indices.unlock(0, Math.min(indices.numBytes, (list.byteLength + 3) & ~3));
-    this.shape?.trim(list, list.length);
+    if (!this.owesShadow) this.shape?.trim(list, list.length);
   }
 
   private layOut() {
@@ -214,6 +216,7 @@ class TerrainBlock {
 
   /** Gives the shape that casts the block's shadow all of its corners, spare ones too. */
   cast() {
+    this.owesShadow = false;
     const buffer = this.mesh.vertexBuffer,
       indices = this.mesh.indexBuffer[0]!;
     this.shape?.set(
@@ -309,27 +312,54 @@ export class TerrainBlocks {
   }
   // Updates blocks with a changed patch, up to `limit`. Returns how many.
   flush(limit = Infinity) {
-    if (!this.dirty.size) return 0;
+    this.castOwed();
     let updated = 0;
     for (const key of this.dirty) {
       if (updated >= limit) break;
-      this.dirty.delete(key);
-      const block = this.blocks.get(key)!,
-        fresh = block.flush();
-      if (!block.entity.render) {
-        const instance = new pc.MeshInstance(block.mesh, this.material(), block.entity);
-        instance.castShadow = !this.casters;
-        block.entity.addComponent("render", { meshInstances: [instance], castShadows: instance.castShadow });
-        block.shape = this.casters?.add({
-          cull: instance.material!.cull,
-          cascades: pc.SHADOW_CASCADE_ALL,
-          layers: block.entity.render!.layers,
-        });
-      }
-      if (fresh) block.cast();
+      this.update(key);
+      this.castOwed();
       updated++;
     }
     return updated;
+  }
+  /**
+   * A frame's share of the same work in battle. New buffers for a block took
+   * 25 ms with the shape that casts its shadow: that follows a frame later,
+   * and no other block is brought up to date in either frame.
+   */
+  step() {
+    if (this.castOwed()) return true;
+    if (!this.dirty.size) return false;
+    for (const key of this.dirty) {
+      this.update(key);
+      if (this.owing) break;
+    }
+    return true;
+  }
+  private owing?: TerrainBlock;
+  private castOwed() {
+    if (!this.owing) return false;
+    this.owing.cast();
+    this.owing = undefined;
+    return true;
+  }
+  private update(key: string) {
+    this.dirty.delete(key);
+    const block = this.blocks.get(key)!,
+      fresh = block.flush();
+    if (!block.entity.render) {
+      const instance = new pc.MeshInstance(block.mesh, this.material(), block.entity);
+      instance.castShadow = !this.casters;
+      block.entity.addComponent("render", { meshInstances: [instance], castShadows: instance.castShadow });
+      block.shape = this.casters?.add({
+        cull: instance.material!.cull,
+        cascades: pc.SHADOW_CASCADE_ALL,
+        layers: block.entity.render!.layers,
+      });
+    }
+    if (!fresh) return;
+    block.owesShadow = true;
+    this.owing = block;
   }
   destroy() {
     for (const block of this.blocks.values()) {
@@ -339,6 +369,7 @@ export class TerrainBlocks {
     }
     this.blocks.clear();
     this.dirty.clear();
+    this.owing = undefined;
   }
 }
 

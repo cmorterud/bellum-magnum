@@ -235,7 +235,7 @@ export function draw(
   battlePerformance.count("visualJobs", jobs);
   battlePerformance.end("visualWork", visualStart);
   const blockStart = battlePerformance.begin();
-  if (self.terrainBlocks?.flush()) battlePerformance.end("terrainBlocks", blockStart);
+  if (self.terrainBlocks?.step()) battlePerformance.end("terrainBlocks", blockStart);
   self.visualTurn = rebuilt > 0;
   self.relightWaited = impact || rebuilt || jobs || self.dirtyWorldBatches?.size ? self.relightWaited + 1 : 0;
   self.flushWorldBatches();

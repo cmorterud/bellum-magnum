@@ -80,6 +80,9 @@ export class RainView {
   private groundRevision = 0;
   private oldQueue: number[] = [];
   private freshQueue: number[] = [];
+  // Craters whose water is still to be measured, and whether one came since the last frame.
+  private unmeasured: { crater: Crater; bornAt: number }[] = [];
+  private struck = false;
   private trenchCursor = -1;
   // Craters blown during the match, filling (polish D4).
   private fresh: { x: number; z: number; low: number; high: number; edge: number[]; bornAt: number; crater: Crater }[] = [];
@@ -180,17 +183,26 @@ export class RainView {
     this.tracks = trackSurface(duckboardTracks(map));
     this.buildTrenchWater(texture("trench puddles", 128, 128, puddleMaskPixels(128), true), ripples);
   }
-  // A new crater fills from dry. Ponds it cut into are measured again.
+  // A new crater fills from dry. Ponds it cut into are measured again. One is
+  // measured a frame, after the frame the shell lands in: it fills for minutes.
   addCrater(crater: Crater, now: number) {
     if (crater.radius < freshPondRules.minRadius) return;
     const hit = this.fresh.filter((p) => Math.hypot(p.x - crater.x, p.z - crater.z) < crater.radius + Math.max(...p.edge));
     this.fresh = this.fresh.filter((p) => !hit.includes(p));
-    for (const old of [...hit.map((p) => ({ crater: p.crater, bornAt: p.bornAt })), { crater, bornAt: now }]) {
-      const pond = measureFreshPond(old.crater, this.map);
-      if (!pond || this.fresh.some((p) => Math.hypot(p.x - pond.x, p.z - pond.z) < 1)) continue;
-      this.fresh.push({ ...pond, bornAt: old.bornAt, crater: old.crater });
+    this.unmeasured.push(...hit.map((p) => ({ crater: p.crater, bornAt: p.bornAt })), { crater, bornAt: now });
+    this.struck = true;
+    if (hit.length) this.buildFreshPonds();
+  }
+  private measureNewPond() {
+    const next = this.unmeasured.shift();
+    if (!next) return;
+    const pond = measureFreshPond(next.crater, this.map);
+    if (!pond || this.fresh.some((p) => Math.hypot(p.x - pond.x, p.z - pond.z) < 1)) return;
+    this.fresh.push({ ...pond, ...next });
+    while (this.fresh.length > freshPondRules.cap) {
+      this.fresh.shift();
+      this.freshQueue = this.freshQueue.filter((i) => i).map((i) => i - 1);
     }
-    while (this.fresh.length > freshPondRules.cap) this.fresh.shift();
     this.buildFreshPonds();
   }
   get freshPonds() {
@@ -428,6 +440,8 @@ export class RainView {
   // Shells reshape the ground: re-weigh the trench water and test every pond
   // again, a slice each frame so a barrage never stalls a frame.
   private followGround() {
+    if (!this.struck) this.measureNewPond();
+    this.struck = false;
     const state = this.map.destruction,
       revision = state ? (state.terrainRevision ?? state.revision) : 0;
     if (revision !== this.groundRevision) {
