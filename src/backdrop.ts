@@ -1,6 +1,7 @@
 import { exposedEarth, soilColor } from "./battlefield-look";
 import { hillHeight, type MapDefinition } from "./map";
 import { coastalRules } from "./coastal-scenery";
+import { fleetSmoke } from "./fleet";
 import { dressed } from "./map-traits";
 
 // Presentation only: the land beyond a map's terrain edge, out to the horizon.
@@ -245,12 +246,9 @@ export function backdropScenery(map: MapDefinition): { boxes: BackdropBox[]; lin
   // Open country: what stands in it belongs to the battlefield's own kit.
   if (backdropRelief(map).country) return { boxes, lines };
   // Gallipoli's trenches stop short of its edges, and the Western Front's
-  // woods, villages and towns have no place on the peninsula. Offshore lie
-  // the warships and transports supporting the landing.
-  if (map.id === "gallipoli") {
-    warships(boxes, lines);
-    return { boxes, lines };
-  }
+  // woods, villages and towns have no place on the peninsula. The ships
+  // offshore are models of their own (src/fleet.ts).
+  if (map.id === "gallipoli") return { boxes, lines };
   // Nimy, August 1914: no trenches yet and nothing shelled. Mons on the
   // western skyline, its colliery country round it, woods behind the canal.
   if (map.id === "village") {
@@ -372,45 +370,6 @@ function monsScenery(map: MapDefinition, boxes: BackdropBox[]) {
       { x, y, z, w: 0.6, h: h * 0.5, d: 0.6, color: "#3a3127" },
       { x, y: y + h * 0.4, z, w: 6, h: h * 0.6, d: 6, color: i % 2 ? "#3f4c32" : "#465638", shape: "crown" },
     );
-  }
-}
-
-// Grey silhouettes riding at anchor west of Anzac, bows to the north: two
-// warships with turrets and tall funnels, and a transport. Hulls sit low in
-// the water, which stands at the coast's sea level.
-export const gallipoliShips = [
-  { x: -250, z: -110, length: 72, beam: 11, funnels: 3, turrets: true },
-  { x: -300, z: 30, length: 64, beam: 10, funnels: 2, turrets: true },
-  { x: -225, z: 135, length: 52, beam: 9, funnels: 1, turrets: false },
-];
-// The warships' turret guns, laid toward the shore: ANZAC's artillery
-// (MapDefinition.navalGunfire) fires from these points.
-export const gallipoliTurrets = () =>
-  gallipoliShips
-    .filter((s) => s.turrets)
-    .flatMap((s) => [-0.36, 0.34].map((t) => ({ x: s.x + 2.4, y: coastalRules.seaLevel + 4.4, z: s.z + t * s.length })));
-function warships(boxes: BackdropBox[], lines: number[]) {
-  const sea = coastalRules.seaLevel,
-    grey = "#5d666b",
-    dark = "#454c50";
-  for (const ship of gallipoliShips) {
-    const { x, z, length: l, beam: b } = ship;
-    boxes.push({ x, y: sea - 1.2, z, w: b, h: 4.6, d: l, color: grey });
-    boxes.push({ x, y: sea - 1.2, z: z - l / 2 - 2.5, w: b * 0.55, h: 4.9, d: 5, color: grey });
-    boxes.push({ x, y: sea + 3.4, z: z - l * 0.12, w: b * 0.6, h: 3.2, d: l * 0.28, color: grey });
-    boxes.push({ x, y: sea + 6.6, z: z - l * 0.2, w: b * 0.4, h: 2.4, d: 5, color: dark });
-    for (let i = 0; i < ship.funnels; i++) boxes.push({ x, y: sea + 3.4, z: z - l * 0.02 + i * 6.5, w: 2.4, h: 9, d: 3, color: dark });
-    if (ship.turrets)
-      for (const t of [-0.36, 0.34]) {
-        boxes.push({ x, y: sea + 3.4, z: z + t * l, w: 4.4, h: 2, d: 5, color: dark });
-        // Twin barrels trained on the shore.
-        for (const dz of [-0.7, 0.7]) lines.push(x + 2.2, sea + 4.4, z + t * l + dz, x + 9, sea + 5.2, z + t * l + dz);
-      }
-    // Masts and the stay between them.
-    const fore = z - l * 0.3,
-      aft = z + l * 0.3;
-    for (const mz of [fore, aft]) lines.push(x, sea + 3.4, mz, x, sea + 24, mz);
-    lines.push(x, sea + 24, fore, x, sea + 24, aft);
   }
 }
 
@@ -934,15 +893,16 @@ const verdunLife = {
     { x: -40, z: 220, scale: 0.9 },
   ],
 };
-// No kite balloons over Anzac's ridge; smoke from fires inland and up the coast.
+// No kite balloons over Anzac's ridge; smoke from fires inland and up the coast, and from the ships' funnels.
 const gallipoliLife = {
   balloons: [],
-  smoke: [
-    { x: 190, z: -150, scale: 1 },
-    { x: 230, z: 120, scale: 0.9 },
-  ],
+  smoke: [{ x: 190, z: -150, scale: 1 }, { x: 230, z: 120, scale: 0.9 }, ...fleetSmoke()],
 };
-export const backdropLife = (map: Pick<MapDefinition, "id">) =>
+/** A column of smoke. `y` is where it starts, if not on the land: a funnel's top. */
+export type SmokeColumn = { x: number; z: number; scale: number; y?: number };
+export const backdropLife = (
+  map: Pick<MapDefinition, "id">,
+): { balloons: { x: number; z: number; y: number; yaw: number }[]; smoke: SmokeColumn[] } =>
   dressed(map, "verdun-backdrop")
     ? verdunLife
     : dressed(map, "gallipoli-scrub")

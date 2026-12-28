@@ -367,19 +367,22 @@ export function drawBackdrop(self: Renderer, g: RenderScene, alpha: number) {
     columnLean = 0.45 + 1.3 * self.wind.strength;
   for (const column of columns) {
     // Rise from the land the fire is on, which climbs toward the horizon.
-    const base = backdropHeight(self.map, column.x, column.z);
+    const funnel = column.y !== undefined,
+      base = column.y ?? backdropHeight(self.map, column.x, column.z);
     for (let i = 0; i < 12; i++) {
       const rise = (t * 0.035 + i / 12) % 1,
         size = (4 + rise * 16) * column.scale;
-      // Columns past the edge bend downwind like the smoke on the field.
-      const bend = rise ** 1.4 * 16 * column.scale * columnLean;
+      // Columns past the edge bend downwind like the smoke on the field; a ship's trails off low.
+      const bend = rise ** 1.4 * (funnel ? 46 : 16) * column.scale * columnLean;
       smoke.add(
         column.x + bend * self.wind.dir.x,
-        base + rise * 40 * column.scale,
-        column.z + bend * self.wind.dir.z + Math.sin(i * 2.1) * 2,
+        base + rise * (funnel ? 22 : 40) * column.scale,
+        column.z + bend * self.wind.dir.z + Math.sin(i * 2.1) * 2 * (funnel ? rise : 1),
         size,
         size * 1.1,
         i * 37,
+        // Funnel smoke stands against the open sky, where a puff may not just go out: it thins away.
+        funnel ? Math.min(1, (1 - rise) * 1.6) : 1,
       );
     }
   }

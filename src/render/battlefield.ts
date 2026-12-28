@@ -44,7 +44,7 @@ import { placeShapedGround } from "./shaped-ground";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
-import { cavalryKit, flightKit, gunshipKit, fortKit, rideKit, raidKit } from "./map-models";
+import { cavalryKit, fleetKit, flightKit, gunshipKit, fortKit, rideKit, raidKit } from "./map-models";
 import { yardKit } from "./yard-kits";
 import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
@@ -581,6 +581,7 @@ export function* buildBackdrop(self: Renderer): Work {
     ...(solids.indices.length ? cells(shapes, solids, painted) : []),
     ...(wireLines.length ? [new pc.MeshInstance(wires, self.wireMaterial("#2b2824"), root)] : []),
   ];
+  if (self.map.navalGunfire) instances.push(...(yield* fleetKit().fleetInstances(self, root)));
   // castShadows: false on the component: its default (on) would overwrite each instance's own flag.
   if (crowns) {
     yield "backdrop";
