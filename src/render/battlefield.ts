@@ -1589,6 +1589,8 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
       yield "soldiers";
     }
   self.boundSoldiers();
+  // The workers' last pieces, his own hands among them.
+  if (self.pictures) yield self.pictures;
   // The player's own hands, a pose at a time so the page stays live.
   for (const [side, pose] of viewHandMeshes) {
     const key = self.kitMeshes?.size;

@@ -88,6 +88,7 @@ import {
 import { battlefield } from "./app/sounds";
 import { trained } from "./app/controls";
 import { careerCounts, career, ownName, recordSeed, firstSoldier, playerSide } from "./app/soldier";
+import { supportsRain } from "./weather";
 import { battlefieldChoices, tanksOn, rainOn, chosenLoadout } from "./app/kit-choice";
 import { showTrainingDebrief } from "./app/training-page";
 import { glasses, setGlasses } from "./app/glasses";
@@ -242,6 +243,7 @@ try {
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });
   const builtQuality = activeQuality();
   if (behindCover && deployed && !coopMode && !coopSmoke && !drawingOff && !renderReview) building.afterwards = new Afterwards();
+  if (rainOn && supportsRain(map) && !coopMode && !training) building.expectRain(true);
   await building.buildGradually({
     // Behind the cover nothing on the page needs quick answers, so it is laid faster.
     ...(behindCover ? { budgetMs: coveredSliceMs } : {}),
@@ -394,7 +396,12 @@ try {
       ),
       warmFrom = performance.now();
     // A slow graphics card is not kept waiting for ever: the rest compiles in the battle.
-    await Promise.race([runWarmUp(), new Promise((done) => setTimeout(done, coveredWarmUpMs))]);
+    const patience = async () => {
+      await renderer.pictures;
+      await new Promise((done) => setTimeout(done, coveredWarmUpMs));
+    };
+    await Promise.race([runWarmUp(), patience()]);
+    await renderer.pictures;
     clearInterval(waiting);
     // The stand-ins leave at the end of the frame that drew them last.
     if (warmedUp) await coveredFrame();

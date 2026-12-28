@@ -3,10 +3,11 @@ import type { Quality } from "../graphics-quality";
 import type { Renderer } from "../rendering";
 import { battlefieldSurfaces, weaponBake, type SurfaceBaker } from "../surface-bake";
 import { weaponSurfaces, weaponSurfaceSizes } from "../weapon-surfaces";
-import { foliageMaterial, installModelAtlas, installVehiclePlate } from "./materials";
-import { applyLookLight, askForSky, type SkyFaces } from "./sky-light";
+import { foliageMaterial, installModelAtlas, installVehiclePlate, settleBakedSurfaces } from "./materials";
+import { applyLookLight, askForSky, hangSkySteps, type SkyFaces } from "./sky-light";
 import { askForHands } from "./view-arms";
 import { askForWoods } from "./far-woods";
+import type { Work } from "../engine/sliced-work";
 import { installCloakCloth } from "./cloaks";
 import { cloakArmyFor, cloakLooks } from "../cloak-look";
 import { factionFor } from "../loadouts";
@@ -40,4 +41,12 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   // It is lit from where the look puts the sun.
   applyLookLight(self);
   return askForSky(self, baker);
+}
+
+/** Hangs the sky and waits for the last of the pictures; then the workers go. */
+export function* hangPictures(self: Renderer, sky?: SkyFaces): Work {
+  if (sky) yield* hangSkySteps(self, sky);
+  yield* settleBakedSurfaces(self);
+  self.surfaceBaker?.finish();
+  self.surfaceBaker = undefined;
 }
