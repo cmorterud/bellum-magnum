@@ -421,6 +421,6 @@ export function heroLinksHTML(host: BriefingHost) {
   const training =
     mapTraits(host.map).practice || host.coopMode
       ? ""
-      : `<a class="secondary training-link${host.trained ? "" : " recommended"}" href="?map=training">${host.trained ? "Training Grounds" : "New? Learn to play in 7 minutes"}</a>`;
+      : `<a class="secondary training-link${host.trained || host.started ? "" : " recommended"}" href="?map=training">${host.trained ? "Training Grounds" : "New? Learn to play in 7 minutes"}</a>`;
   return `${training}<a class="secondary armory-link" href="${publicAsset("armory/")}" target="_blank" rel="noopener">Weapons</a>${host.started ? "" : `<a class="secondary headquarters-link" href="${publicAsset(host.battleMode ? "pvp/" : host.coopMode ? "co-op/" : "")}">Back to home page</a>`}`;
 }
