@@ -1,4 +1,5 @@
 import type { MapId } from "./maps/cards";
+import { coverCellSize, CoverLookup, coverRests, coverStands, coverWalkable, solidTopKinds } from "./cover-lookup";
 import type { ScenePlan } from "./phase-scenes";
 import type { FarmFront } from "./farm-front";
 import type { Woodland } from "./verdun-forest";
@@ -985,128 +986,34 @@ function interpolateCell(tx: number, tz: number, a: number, b: number, c: number
 function cliffSide(x: number, z: number, base: number, cut: number, map: MapDefinition) {
   return Math.max(-0.9, Math.min(localBaseHeight(x, z, map), base - cut));
 }
-interface CoverLookup {
-  boxes: Box[];
-  length: number;
-  revision: number;
-  c0: number;
-  r0: number;
-  columns: number;
-  rows: number;
-  // Boxes by cell, dense over the cells they cover, in the map's order: the
-  // boxes themselves, and their places in the arrays below.
-  cells: (Box[] | undefined)[];
-  places: (number[] | undefined)[];
-  // Each box's own numbers side by side. The map's boxes have some twenty
-  // shapes (each builder adds its own fields), so reading them field by field
-  // was the dearest part of a walk check. Whatever moves or resizes a box in
-  // place calls invalidateCoverLookup.
-  x: Float64Array;
-  z: Float64Array;
-  halfW: Float64Array;
-  halfD: Float64Array;
-  base: Float64Array;
-  top: Float64Array;
-  flags: Uint8Array;
-}
-const coverCellSize = 4;
-const coverStands = 1, // supportHeight counts its top
-  coverWalkable = 2,
-  coverRests = 4; // it rests on others (`supports`)
 const coverLookup = new WeakMap<MapDefinition, CoverLookup>();
 let lastCoverMap: MapDefinition | undefined, lastCover: CoverLookup | undefined;
 const noCover: Box[] = [];
 const noPlaces: number[] = [];
 export function invalidateCoverLookup(map: MapDefinition): void {
-  coverLookup.delete(map);
-  if (map === lastCoverMap) lastCoverMap = lastCover = undefined;
-}
-function buildCoverLookup(map: MapDefinition, revision: number): CoverLookup {
-  const reach = 0.75,
-    n = map.boxes.length,
-    // Each box's cells: first and last column, first and last row. (Built
-    // again after every shell, so no array per box.)
-    span = new Int32Array(n * 4);
-  // No boxes: one empty cell.
-  let c0 = n ? Infinity : 0,
-    c1 = n ? -Infinity : 0,
-    r0 = c0,
-    r1 = c1;
-  for (let k = 0; k < n; k++) {
-    const b = map.boxes[k];
-    c0 = Math.min(c0, (span[k * 4] = Math.floor((b.x - b.w / 2 - reach) / coverCellSize)));
-    c1 = Math.max(c1, (span[k * 4 + 1] = Math.floor((b.x + b.w / 2 + reach) / coverCellSize)));
-    r0 = Math.min(r0, (span[k * 4 + 2] = Math.floor((b.z - b.d / 2 - reach) / coverCellSize)));
-    r1 = Math.max(r1, (span[k * 4 + 3] = Math.floor((b.z + b.d / 2 + reach) / coverCellSize)));
-  }
-  const columns = c1 - c0 + 1,
-    rows = r1 - r0 + 1,
-    cells: (Box[] | undefined)[] = new Array(columns * rows),
-    places: (number[] | undefined)[] = new Array(columns * rows);
-  const x = new Float64Array(n),
-    z = new Float64Array(n),
-    halfW = new Float64Array(n),
-    halfD = new Float64Array(n),
-    base = new Float64Array(n),
-    top = new Float64Array(n),
-    flags = new Uint8Array(n);
-  map.boxes.forEach((b, k) => {
-    x[k] = b.x;
-    z[k] = b.z;
-    halfW[k] = b.w / 2;
-    halfD[k] = b.d / 2;
-    base[k] = b.baseY ?? 0;
-    top[k] = (b.baseY ?? 0) + b.h;
-    flags[k] =
-      (b.walkable || (solidTopKinds.has(b.kind) && b.architecture?.part !== "roof") ? coverStands : 0) |
-      (b.walkable ? coverWalkable : 0) |
-      (b.supports ? coverRests : 0);
-    for (let c = span[k * 4]; c <= span[k * 4 + 1]; c++)
-      for (let r = span[k * 4 + 2]; r <= span[k * 4 + 3]; r++) {
-        const at = (r - r0) * columns + (c - c0),
-          bucket = cells[at];
-        if (bucket) {
-          bucket.push(b);
-          places[at]!.push(k);
-        } else {
-          cells[at] = [b];
-          places[at] = [k];
-        }
-      }
-  });
-  return { boxes: map.boxes, length: n, revision, c0, r0, columns, rows, cells, places, x, z, halfW, halfD, base, top, flags };
+  coverLookup.get(map)?.invalidate();
 }
 // Broad phase only. Expand cell membership by the largest ordinary movement
 // radius so a point query needs no temporary set or neighboring-cell scans.
 // Every candidate still goes through the original exact collision predicates.
 function nearbyCover(x: number, z: number, radius: number, map: MapDefinition): Box[] {
   if (radius > 0.75 || map.boxes.length < 32) return map.boxes;
-  const lookup = currentCover(map),
-    at = coverCell(lookup, Math.floor(x / coverCellSize), Math.floor(z / coverCellSize));
-  return (at < 0 ? undefined : lookup.cells[at]) ?? noCover;
+  return currentCover(map).boxesAt(Math.floor(x / coverCellSize), Math.floor(z / coverCellSize)) ?? noCover;
 }
 function currentCover(map: MapDefinition): CoverLookup {
   const revision = map.destruction?.revision ?? 0;
   // A bare yard (tests move its few boxes about in place) is read afresh.
-  if (map.boxes.length < 32) return buildCoverLookup(map, revision);
+  if (map.boxes.length < 32) return new CoverLookup(map, revision);
   let lookup = map === lastCoverMap ? lastCover : coverLookup.get(map);
-  if (!lookup || lookup.boxes !== map.boxes || lookup.length !== map.boxes.length || lookup.revision !== revision)
-    coverLookup.set(map, (lookup = buildCoverLookup(map, revision)));
+  if (lookup) lookup.update(map, revision);
+  else coverLookup.set(map, (lookup = new CoverLookup(map, revision)));
   lastCoverMap = map;
   lastCover = lookup;
   return lookup;
 }
-// Where a cell lies in the lookup's `cells`, or -1 past every box.
-function coverCell(lookup: CoverLookup, cellX: number, cellZ: number): number {
-  const col = cellX - lookup.c0,
-    row = cellZ - lookup.r0;
-  return col >= 0 && row >= 0 && col < lookup.columns && row < lookup.rows ? row * lookup.columns + col : -1;
-}
 // Floors and stair treads are explicit solids, separate from the height field.
 // Select only support reachable from the actor's current height: the same x/z
 // can be a downstairs room or an upstairs landing, without snapping between.
-// Box kinds whose tops a soldier can stand on (unless a roof).
-const solidTopKinds = new Set<string>(["masonry", "wood", "sandbag", "barrier", "rubble", "concrete", "container", "log"]);
 /** Whether a soldier can stand on the box's top (src/roof-climb.ts). */
 export const standable = (b: Box) =>
   !!b.walkable || ((solidTopKinds.has(b.kind) || b.kind === "bunker") && b.architecture?.part !== "roof");
@@ -1430,8 +1337,7 @@ export function walkSegment(a: Vec, b: Vec, map: MapDefinition = testYard): bool
     const cx = Math.floor(x / coverCellSize),
       cz = Math.floor(z / coverCellSize);
     if (cx !== cellX || cz !== cellZ) {
-      const at = coverCell(lookup, (cellX = cx), (cellZ = cz));
-      cover = (at < 0 ? undefined : lookup.places[at]) ?? noPlaces;
+      cover = lookup.places((cellX = cx), (cellZ = cz)) ?? noPlaces;
     }
     const ground = groundHeight(x, z, map);
     let next = ground;
@@ -1523,13 +1429,13 @@ function coverVaultRoute(p: Vec, direction: Vec, map: MapDefinition): { landing:
     dz = direction.z / length,
     from = p.y ?? groundHeight(p.x, p.z, map);
   const hits: { b: Box; near: number; far: number }[] = [];
-  const { x: boxX, z: boxZ, halfW, halfD } = currentCover(map);
-  for (let k = 0; k < boxX.length; k++) {
+  const { x: boxX, z: boxZ, halfW, halfD, boxes, used } = currentCover(map);
+  for (let k = 0; k < used; k++) {
     // A hit needs an entry point within 1.5 m of p (near <= 1.5 below), so a
     // box farther than that on either axis can never count: skip it before
     // the slab test. This looks at every box on the map.
     if (Math.abs(p.x - boxX[k]) > halfW[k] + 1.6 || Math.abs(p.z - boxZ[k]) > halfD[k] + 1.6) continue;
-    const b = map.boxes[k];
+    const b = boxes[k]!;
     if (vaultIgnoredKinds.has(b.kind) || (b.baseY ?? 0) > from + 1.8 || (b.baseY ?? 0) + b.h < from + 0.26) continue;
     let near = -Infinity,
       far = Infinity;
