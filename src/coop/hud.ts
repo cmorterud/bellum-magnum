@@ -38,7 +38,9 @@ export function mates(
 
 /** Every player's connection: one line in the corner, a warning when it degrades. */
 export function connectionText(stats: ConnectionStats, others: readonly Mate[]) {
-  const mine = linkQuality(stats.latencyMs, stats.jitterMs, stats.silentMs);
+  // What came late because this page was busy says nothing about the connection.
+  const jitterMs = stats.pageHeld ? 0 : stats.jitterMs,
+    mine = linkQuality(stats.latencyMs, jitterMs, stats.silentMs);
   const theirs = others.map((m) => (m.connected ? linkQuality(m.ping) : "poor"));
   const all = [mine, ...theirs];
   const quality: LinkQuality = all.includes("poor") ? "poor" : all.includes("fair") ? "fair" : "good";
@@ -46,7 +48,7 @@ export function connectionText(stats: ConnectionStats, others: readonly Mate[]) 
   let warning = "";
   const slow = others.find((m, i) => m.connected && theirs[i] === "poor");
   if (stats.silentMs > 500 && Number.isFinite(stats.silentMs)) warning = `No updates for ${(stats.silentMs / 1000).toFixed(1)} s`;
-  else if (mine === "poor") warning = stats.jitterMs > 80 ? "Your connection is uneven" : "Your connection is slow";
+  else if (mine === "poor") warning = jitterMs > 80 ? "Your connection is uneven" : "Your connection is slow";
   else if (slow) warning = `${slow.name}'s connection is slow`;
   return { line, warning, quality };
 }

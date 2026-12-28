@@ -23,7 +23,7 @@ globalThis.WebSocket = class extends Plain {
   constructor(url: string | URL) {
     super(url, { headers: { Origin: new URL(base).origin } } as never);
     // Why a door stays shut, which a page is never told.
-    this.addEventListener("close", ({ code, reason }) => code !== 1000 && refusals.push(`closed ${code} ${reason}`));
+    this.addEventListener("close", ({ code, reason }) => refusals.push(`closed ${code} ${reason}`));
     this.addEventListener("error", (event) => {
       const { message, error } = event as ErrorEvent;
       refusals.push(`${message} ${(error as Error | undefined)?.cause ?? ""}`);
@@ -137,11 +137,12 @@ async function play(map: string) {
     console.error(`${map}, refused: ${refusals.splice(0).slice(0, 6).join(" | ")}; the room's door says ${status} (426 is healthy)`);
   }
   // How late each snapshot is against the soonest of them all, for ten seconds.
-  const first = crew[0].arrivals.filter((a) => a.at - crew[0].arrivals[0].at < 10_000),
+  const { arrivals: fullest } = crew.reduce((a, b) => (b.arrivals.length > a.arrivals.length ? b : a)),
+    first = fullest.filter((a) => a.at - fullest[0].at < 10_000),
     lateness = first.map((a) => a.at - (a.tick * 1000) / 30),
     soonest = Math.min(...lateness);
   console.error(
-    `${map}, player 1, ms late, every tenth snapshot: ${lateness
+    `${map}, ms late, every tenth snapshot: ${lateness
       .filter((_, i) => i % 10 === 0)
       .map((l) => Math.round(l - soonest))
       .join(" ")}`,

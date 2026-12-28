@@ -222,7 +222,11 @@ export default {
 
 export class FortVauxRoom extends DurableObject<Env> {
   private readonly sockets = new RoomSockets(this.ctx, {
-    message: (socket, data) => this.webSocketMessage(socket, data).catch((error) => this.countError("message", error)),
+    message: (socket, data) => {
+      // His input is also how a late room finds out (worker/steady-timer.ts).
+      this.timer?.wake();
+      return this.webSocketMessage(socket, data).catch((error) => this.countError("message", error));
+    },
     closed: (socket, code) => this.webSocketClose(socket, code).catch((error) => this.countError("close", error)),
   });
   private room?: CoopRoom;
@@ -1605,7 +1609,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       lastMinute: summarizeWindows(this.recent.slice(-logEveryWindows)),
       lastFiveMinutes: summarizeWindows(this.recent),
       totals: this.totals,
-      note: "One-second windows from this room's Worker. Its clock stands still while code runs, so a room short of CPU shows fewer than 30 ticks a second and ticks owed. CPU time per request is on the Cloudflare dashboard (Workers > sector-control-coop > Metrics).",
+      note: "One-second windows from this room's Worker. Its clock stands still while code runs, and stops at the next beat while its timer waits, so only what a player's input found late shows here (worker/steady-timer.ts). Time a room from outside with tools/coop-line.ts. CPU time per request is on the Cloudflare dashboard (Workers > sector-control-coop > Metrics).",
       windows: this.recent,
     };
   }
