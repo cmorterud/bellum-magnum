@@ -1,11 +1,11 @@
 {
  "map": "spring-offensive",
- "commit": "e78c8ec",
+ "commit": "9f61a98",
  "rendered": "2026-12-28",
  "images": [
   {
    "file": "spring-offensive.jpg",
-   "ground": "b5eiic",
+   "ground": "1mv6078",
    "modes": [
     "default",
     "domination",
@@ -16,7 +16,7 @@
   },
   {
    "file": "spring-offensive.orders.jpg",
-   "ground": "1t9fz00",
+   "ground": "1ipr8vs",
    "modes": [
     "orders"
    ],
@@ -25,7 +25,7 @@
   },
   {
    "file": "spring-offensive.mission.jpg",
-   "ground": "hxttgp",
+   "ground": "bklccp",
    "modes": [
     "mission"
    ],
