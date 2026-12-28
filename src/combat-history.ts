@@ -52,7 +52,9 @@ export function reportDeath(g: Game, p: Soldier, wound: Wound, team: Team | null
                 ? "your own explosive"
                 : killer
                   ? soldierName(killer, g.map)
-                  : "Artillery",
+                  : wound.kind === "bullet"
+                    ? wound.weapon
+                    : "Artillery",
     distance: wound.from ? Math.hypot(wound.from.x - p.x, wound.from.y - (p.y + 1), wound.from.z - p.z) : undefined,
     damage: incoming.reduce((n, h) => n + h.damage, 0),
     hits: incoming.length,

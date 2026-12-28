@@ -32,10 +32,12 @@ export function missionPlayers(own?: (g: Game, p: Soldier) => Command | undefine
     // Two men take different jobs where they can.
     const open = m.goals.filter((q) => q.open && !q.done).sort((a, b) => apart(a, p) - apart(b, p));
     const order = players(g).filter(standing).indexOf(p);
-    const goal = open.find((q) => q.id === set.get(p.id)) ?? open[Math.min(order, open.length - 1)] ?? open[0];
-    if (goal) set.set(p.id, goal.id);
     // A job that still has to be guarded keeps them both by it.
-    const guard = m.goals.find((q) => q.until !== undefined && !q.wait);
+    // The last of them goes to what can't wait.
+    const urgent = order === players(g).filter(standing).length - 1 ? open.find((q) => q.urgent) : undefined,
+      guard = urgent ? undefined : m.goals.find((q) => q.until !== undefined && !q.wait);
+    const goal = urgent ?? open.find((q) => q.id === set.get(p.id)) ?? open[Math.min(order, open.length - 1)] ?? open[0];
+    if (goal) set.set(p.id, goal.id);
     // At the wheel one has hold of it and the rest stand between him and the door.
     const helm = guard?.id === "wheel" && order > 0 ? { ...guard, x: guard.x - 1.6 * order, z: order % 2 ? -1.3 : 1.3 } : guard;
     const to: (Vec & { y?: number }) | undefined = mate ?? helm ?? goal;
