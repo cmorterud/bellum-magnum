@@ -3,6 +3,7 @@
 // inside it, so what looks solid is, and nothing solid is hidden.
 import type { Box } from "./map";
 import type { ArchitectureMesh, ArchitectureSurface } from "./architecture-geometry";
+import { concreteMesh } from "./poured-concrete";
 import { scatterHash } from "./ground-scatter";
 import { brickSpill, brokenCrown, brokenEnds, wallWeather, type BrokenWall } from "./broken-masonry";
 
@@ -116,6 +117,10 @@ export interface WallStyle {
   flat?: boolean;
   /** Carried on something else and open below: a pillbox's roof and lintels. */
   raised?: boolean;
+  /** Poured against boards (src/poured-concrete.ts). */
+  poured?: boolean;
+  /** Earth and grass on a hidden roof, by colour. */
+  turf?: string;
 }
 
 /** A free-standing wall or pier, centred on x and z with its foot at y 0. */
@@ -128,6 +133,7 @@ export function wallMeshes(b: Pick<Box, "w" | "d" | "id"> & Partial<Box>, h: num
   const lay = (sheet: Sheet, u0: number, u1: number, y0: number, y1: number, half: number, tint: string, shade: number, foot: boolean) =>
     alongX ? sheet.block(u0, u1, y0, y1, -half, half, tint, shade, foot) : sheet.block(-half, half, y0, y1, u0, u1, tint, shade, foot);
   const out = [wall.mesh];
+  if (style.poured && h >= 0.25 && thick >= 0.25) return [concreteMesh(b.w, h, b.d, seed, style)];
   if (style.coping) {
     const cap = Math.min(0.12, h * 0.2),
       stones = new Sheet("stone"),

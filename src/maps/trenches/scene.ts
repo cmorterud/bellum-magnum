@@ -1,4 +1,4 @@
-import { tuft, clods, fragments, brass, tins, stakes } from "../../scatter-kinds";
+import { tuft, clods, fragments, brass, tins, stakes, weeds, scrap, lips } from "../../scatter-kinds";
 import type { MapScene } from "../map-scene";
 
 export const trenchesScene: MapScene = {
@@ -35,7 +35,17 @@ export const trenchesScene: MapScene = {
   // Frezenberg, August 1917: overcast and windless for days, water stood.
   wind: { strength: 0.16, gust: 0.14, toward: 64 },
   // Frezenberg, 1917: trodden Flanders clay; grass only on the rear ground.
-  scatter: [tuft("#4d5536", "#7a7c4f", 1.1), clods("#3b3228", "#463b2e"), fragments(), brass(), tins(), stakes(0.022)],
+  scatter: [
+    tuft("#4d5536", "#7a7c4f", 1.1),
+    clods("#3b3228", "#463b2e"),
+    fragments(),
+    brass(),
+    tins(),
+    stakes(0.022),
+    weeds("#5c683c", "#6b6154", 1.8, [0.6, 1.1]),
+    scrap("#564a39", "#5f5844"),
+    lips("#5f673c", "#4b3e30"),
+  ],
   skyline: "cloth-hall",
   briefing: () => ({
     story:
