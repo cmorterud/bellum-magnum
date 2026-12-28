@@ -157,11 +157,11 @@ export class BotScheduler {
   }
 
   // In big battles each bot decides every `stride` ticks, the ids spread over
-  // them, and carries its last order in between. A bot that did not decide
-  // on the tick before (it was dead, crewing a tank, or driven by something
-  // else) decides now whatever its turn.
+  // them, and carries its last order in between. A bot that has not decided
+  // for that long (it was dead, crewing a tank, or driven by something else)
+  // decides now whatever its turn.
   thinksOn(tick: number, id: number, stride: number): boolean {
-    return stride <= 1 || (tick + id) % stride === 0 || this.thought.get(id) !== tick - 1;
+    return stride <= 1 || (tick + id) % stride === 0 || tick - (this.thought.get(id) ?? -Infinity) >= stride;
   }
   // The tick has spent its share on bots' decisions, and this bot decided
   // recently enough to carry its order once more.

@@ -2,6 +2,7 @@
 // a trench, in a corner a route doesn't fit) steps off in the first
 // direction the ground lets it, then plans again from there. Only a stuck
 // bot pays for the probes.
+import { dropRoute } from "./bot-route";
 import { dist, moveOnMap, walkSegment } from "./map";
 import type { Vec } from "./engine/vec";
 import { usesVillageTactics } from "./village-tactics";
@@ -120,6 +121,7 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
   c.sprint = false;
   if (!answer.carry) {
     p.path = [];
+    dropRoute(p);
     p.nextThink = Math.min(p.nextThink, g.tick + unstickRules.stepTicks);
   }
   return c;

@@ -24,6 +24,10 @@ export const unstickRules = {
   refusedWithin: 10,
   // ...refused this many times running without his moving.
   refusedTimes: 3,
+  // A bot whose turn to decide has not come for this long still counts as watched all the while: one in
+  // a crowded battle carries its order up to botWorkRules.hardCarry ticks and its stride. At three, a
+  // man on Mons's quay with no route stood there for good (2026-12-28).
+  gap: 20,
 };
 
 interface Watch {
@@ -36,6 +40,8 @@ interface Watch {
   anchor?: { x: number; z: number; tick: number };
   // The anchor before that: back within `wander` of it is to and fro, not progress.
   before?: { x: number; z: number; tick: number };
+  // Where it last stepped off, and how many times running it has been stuck there.
+  stuck?: { x: number; z: number; times: number };
 }
 const watches = new WeakMap<object, Watch>();
 
@@ -80,9 +86,8 @@ export function unstickStep(body: Vec & object, q: StuckQuery): StuckAnswer {
   const tick = q.tick;
   let w = watches.get(body);
   if (!w) watches.set(body, (w = { x: body.x, z: body.z, tick, seen: tick }));
-  // A gap in this bot's orders (dead, down, or not its turn to think for a
-  // while) starts the watch again.
-  if (tick - w.seen > 3) {
+  // A long gap in this bot's orders (dead or down) starts the watch again.
+  if (tick - w.seen > unstickRules.gap) {
     w.x = body.x;
     w.z = body.z;
     w.tick = tick;
@@ -103,10 +108,15 @@ export function unstickStep(body: Vec & object, q: StuckQuery): StuckAnswer {
   const toward = q.toward();
   const heading = Math.atan2(toward.x - body.x, toward.z - body.z);
   let answer: StuckAnswer;
-  for (const turn of q.routeless
-    ? [0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142]
-    : [0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142]) {
-    const x = Math.sin(heading + turn),
+  // Stuck again where it stepped off before: that way led nowhere, so begin with the next one. Always
+  // taking the first that moved him, a man shuffled about a pocket of the quay at Mons for good (2026-12-28).
+  const again = w.stuck && Math.hypot(body.x - w.stuck.x, body.z - w.stuck.z) < unstickRules.wander ? w.stuck : undefined,
+    times = again ? again.times + 1 : 0,
+    turns = q.routeless ? [0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142] : [0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142];
+  w.stuck = { x: again?.x ?? body.x, z: again?.z ?? body.z, times };
+  for (let i = 0; i < turns.length; i++) {
+    const turn = turns[(i + times) % turns.length],
+      x = Math.sin(heading + turn),
       z = Math.cos(heading + turn);
     if (!q.steps(x, z)) continue;
     w.step = { x, z, until: tick + unstickRules.stepTicks };
