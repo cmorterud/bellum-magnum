@@ -23,11 +23,10 @@ export interface GroundMap extends Pick<MapDefinition, "id" | "width" | "depth" 
 }
 export type GroundEdit = Pick<DestructionChange, "terrain" | "patches" | "swings">;
 
-/** A patch ready to collide with (`positions`, exact) and to draw (`drawn`). */
+/** A patch ready to collide with and to draw. */
 export interface GroundPatch {
   key: string;
-  positions: Float64Array;
-  drawn: Float32Array;
+  positions: Float32Array;
   normals: Float32Array;
   uvs: Float32Array;
   tangents?: Float32Array;
@@ -94,8 +93,7 @@ export class GroundShaper {
       { normals, tangents, colors } = lightGround(this.map, data, craters, this.soil);
     return {
       key,
-      positions: Float64Array.from(data.positions),
-      drawn: Float32Array.from(data.positions),
+      positions: Float32Array.from(data.positions),
       normals: Float32Array.from(normals),
       uvs: Float32Array.from(data.uvs),
       tangents,

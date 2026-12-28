@@ -108,29 +108,42 @@ function* shapeTerrain(map: MapDefinition, key: string, cells?: Map<string, Terr
     return y;
   };
   const shade = map.terrain ? skyShade(height, x0, x1, z0, z1) : undefined;
+  const paint = (x: number, y: number, z: number, dark: boolean) => {
+    if (map.terrain) {
+      // Slumped earth (a negative cut, D3 PR 2) is bare earth too.
+      const dug = terrainCut(x, z, map),
+        cut = Math.abs(dug);
+      // A deep fall of earth is every layer mixed, not a cut's one band of clay.
+      const [r, g, b] = soilColor(x, y, z, dark, dug < -1 ? Math.max(0.2, 0.8 + (dug + 1) * 0.4) : cut),
+        k = shade!(x, y, z);
+      return [r * k, g * k, b * k, exposedEarth(cut, dark)];
+    }
+    const color = [0.46, 0.49, 0.43].map(
+      (v) =>
+        (v * Math.max(0.45, 1 - Math.abs(terrainCut(x, z, map)) * 1.5 - authoredTerrainCut(x, z, map) * 0.65) * (dark ? 0.7 : 1)) ** 2.2,
+    );
+    color.push(1);
+    return color;
+  };
+  // Four quads of open ground meet in a corner, and have one colour there.
+  const corners = new Map<number, Map<number, { y: number; color: number[] }>>();
+  const cornerColor = (x: number, y: number, z: number) => {
+    let row = corners.get(x);
+    if (!row) corners.set(x, (row = new Map()));
+    const known = row.get(z);
+    if (known?.y === y) return known.color;
+    const color = paint(x, y, z, false);
+    row.set(z, { y, color });
+    return color;
+  };
   const quad = (points: number[][], dark = false) => {
     const start = positions.length / 3;
     const acrossX = Math.abs(points[1][0] - points[0][0]) > Math.abs(points[1][2] - points[0][2]);
     for (const [x, y, z] of points) {
       uvs.push((dark ? (acrossX ? x : z) : x) / 3, (dark ? y : z) / 3);
       positions.push(x, y, z);
-      if (map.terrain) {
-        // Slumped earth (a negative cut, D3 PR 2) is bare earth too.
-        const dug = terrainCut(x, z, map),
-          cut = Math.abs(dug);
-        // A deep fall of earth is every layer mixed, not a cut's one band of clay.
-        const [r, g, b] = soilColor(x, y, z, dark, dug < -1 ? Math.max(0.2, 0.8 + (dug + 1) * 0.4) : cut),
-          k = shade!(x, y, z);
-        colors.push(r * k, g * k, b * k, exposedEarth(cut, dark));
-      } else
-        colors.push(
-          ...[0.46, 0.49, 0.43].map(
-            (v) =>
-              (v * Math.max(0.45, 1 - Math.abs(terrainCut(x, z, map)) * 1.5 - authoredTerrainCut(x, z, map) * 0.65) * (dark ? 0.7 : 1)) **
-              2.2,
-          ),
-          1,
-        );
+      const color = dark ? paint(x, y, z, true) : cornerColor(x, y, z);
+      colors.push(color[0], color[1], color[2], color[3]);
     }
     indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
   };

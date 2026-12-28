@@ -18,7 +18,7 @@ export function handle(e: MessageEvent<GroundRequest>) {
   else if (message.type === "change") ground?.change(message.change);
   else if (ground) {
     const patch = ground.shape(message.key, message.craters),
-      arrays = [patch.positions, patch.drawn, patch.normals, patch.uvs, patch.colors, patch.indices];
+      arrays = [patch.positions, patch.normals, patch.uvs, patch.colors, patch.indices];
     if (patch.tangents) arrays.push(patch.tangents);
     scope.postMessage(
       { type: "patch", ticket: message.ticket, patch },
