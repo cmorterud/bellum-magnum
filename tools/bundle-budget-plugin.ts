@@ -43,8 +43,8 @@ export const bundleBudgets = {
    * Up from 2290 for the engine changes that load a battle sooner (src/engine/render/late-upload.ts).
    * Up from 2296, reached to within 0.2 KB, for the turrets of Gallipoli's ships, below.
    * Up from 2298 for the church tower's statue and stones, below.
-   * Up from 2300 for squad jobs, below. */
-  battleKb: 2307,
+   * Up from 2300 for Basic training with a friend, below, and from 2302 for squad jobs. */
+  battleKb: 2309,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -73,9 +73,10 @@ export const bundleBudgets = {
    * materials (src/engine/render/one-program.ts), 1 KB, and headroom for the fixes of the round's last day.
    * Up from 1440, which main had all but reached, for where Gallipoli's ships lie and the turrets that turn on them, 0.3 KB.
    * Up from 1442 for the statue on the church tower, sculpted (src/gilded-virgin.ts), and the piles of stone the tower leaves,
-   * 2 KB.
-   * Up from 1444 for a co-op squad's jobs (src/squad-job.ts): their rules, the bots that guard the gun, and what is shown, 5 KB. */
-  ownCodeKb: 1451,
+   * 2 KB. Up from 1444 for what a page needs to follow the course a squad's room runs (src/coop/drill.ts), 1 KB,
+   * and from 1446 for controllers the browser doesn't know (src/engine/gamepad.ts) and their button names, 1.5 KB.
+   * Up from 1448 for a co-op squad's jobs (src/squad-job.ts): their rules, the bots that guard the gun, and what is shown, 5 KB. */
+  ownCodeKb: 1454,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
@@ -95,8 +96,9 @@ export const bundleBudgets = {
    * Up from 310 for what may happen in a mission from one go to the next (src/missions/charge-beats.ts), with room
    * for the other four missions to get theirs. Up from 345, which main passed with the places up close and Eye in the Sky
    * together, for those, the Dawn Patrol's second crew (5 KB) and the mission and map work still to merge by 2026-12-29.
-   * Up from 385 for the models of Gallipoli's ships (src/fleet-mesh.ts), 5 KB, fetched with that battlefield alone. */
-  laterKb: 392,
+   * Up from 385 for the models of Gallipoli's ships (src/fleet-mesh.ts), 5 KB, fetched with that battlefield alone.
+   * Up from 392 for the course's steps with a friend at each one, 2 KB, fetched with the Training Grounds alone. */
+  laterKb: 395,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

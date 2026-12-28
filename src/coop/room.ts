@@ -33,6 +33,8 @@ import {
   type WireSnapshot,
 } from "./protocol";
 import { askJob, createJob } from "../squad-job";
+import { mapTraits } from "../map-traits";
+import { RoomDrill } from "./drill";
 import { newPace } from "../missions/pacing";
 import type { MissionResume } from "../missions/types";
 import { walkStep, walkingFreely } from "./prediction";
@@ -166,6 +168,8 @@ export class CoopRoom {
   readonly setup: CoopSetup;
   private readonly ledger = new RoundLedger();
   private ended?: RoundHonours;
+  /** Basic training, on the Training Grounds. */
+  readonly drill?: RoomDrill;
 
   // map: the battlefield setup.map names (src/coop/maps.ts loads it).
   // kits: one per seat that starts with a player in it; an empty seat
@@ -238,6 +242,7 @@ export class CoopRoom {
     this.game.navigationRestart = false;
     this.game.hitHistory = new HitHistory();
     warmTankRoutes(this.game);
+    if (mapTraits(map).practice) this.drill = new RoomDrill(this.game);
   }
 
   /** Seats a player in their soldier's place: a bot until now, wherever it stands. */
@@ -314,6 +319,8 @@ export class CoopRoom {
   private waitsHisTurn(seat: Seat) {
     const p = this.game.players[seat];
     if (p.hp <= 0 && !reinforcementsLeft(this.game, p.team)) return true;
+    // Through with a step of Basic training that a friend is still at.
+    if (this.drill?.basic.waits(seat)) return true;
     return !!this.game.mission && (p.hp <= 0 || !!p.downed || !!p.aloft || p.chute !== undefined || !!p.horse);
   }
 
@@ -489,6 +496,7 @@ export class CoopRoom {
     // Seats whose player is away from the keys (or dead) still earn their ticks.
     for (const seat of this.seats) if (this.seated(seat) && !commands.has(seat)) this.inputs[seat].steps.earn();
     this.game.stepPlayers(commands);
+    this.drill?.step(commands);
     this.events.push(...this.game.events);
     for (const e of this.game.events) this.ledger.event(this.game, e);
     for (const e of this.game.events) this.name(e);
@@ -623,7 +631,7 @@ export class CoopRoom {
   snapshot(): Snapshot {
     const g = this.game;
     const visible = (point: RallyPoint | null) => (point && g.tick - point.tick < rallyVisibleTicks ? point : null);
-    return battleSnapshot(
+    const battle = battleSnapshot(
       g,
       {
         setup: this.setup,
@@ -634,6 +642,7 @@ export class CoopRoom {
       },
       (id) => this.pose(id),
     );
+    return this.drill ? { ...battle, drill: this.drill.state() } : battle;
   }
 }
 

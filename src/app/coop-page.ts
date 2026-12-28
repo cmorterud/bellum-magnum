@@ -11,6 +11,7 @@ import {
   coopSetup,
   type CoopMode,
   coopTeamSize,
+  coopCampIds,
   coopMapIds,
 } from "../coop/protocol";
 import { coopState } from "./coop-state";
@@ -28,10 +29,10 @@ import { mapTraits } from "../map-traits";
 import { supportsOrders } from "../orders";
 import { ordersSummary } from "../orders-hud";
 import { holdHeadline, holdSummary } from "../hold-hud";
-import { musterHTML, type MusterMap, type MusterView } from "../coop/muster";
+import { atCamp, musterHTML, type MusterMap, type MusterView } from "../coop/muster";
 import { honoursHTML } from "../round-honours-ui";
 import { casualtyReturn } from "../soldier-record";
-import { isSquadRoom } from "../coop/squads";
+import { isSquadRoom, newSquadRoom, squadLink } from "../coop/squads";
 import { saveStore } from "../save-store";
 import { ctfOnly, supportsCtf } from "../ctf";
 import { supportsMission, missionOf } from "../missions/scripts";
@@ -41,12 +42,14 @@ import { supportsRain } from "../weather";
 import { publicAsset } from "../public-assets";
 import { el, columns } from "./page-shell";
 import { coopMode, drawingOff, perfAlwaysOn, battleMode, params, netProfileAuto, coopRoom, squadOpenKey, homeSquad, party } from "./params";
-import { map, pageCoopMode, headquarters, coopMapFor } from "./page-map";
+import { drill, map, pageCoopMode, trainingPack, headquarters, coopMapFor } from "./page-map";
 import { activeQuality } from "./graphics-choice";
 import { renderer, started, game, setPaused, onlineHonours } from "./battle-state";
 import { playerSide, pageVersus, serviceEntry, holdRunReport, keepSection, lives, table } from "./soldier";
 import { tanksOn, rainOn, difficulty, addLoadoutChoice, chosenLoadout } from "./kit-choice";
 import { page } from "./page";
+import { passBasic } from "./training-page";
+import { shownName } from "../soldier-names";
 
 export const coopHud = coopMode ? new CoopHud(el("hud"), columns) : undefined;
 // The players this page reported in a public battle this visit.
@@ -128,6 +131,7 @@ export function showCoopDebrief() {
   setPaused(true);
   page.clear();
   document.exitPointerLock();
+  if (drill) return showDrillDebrief();
   const result = resultWord(game);
   const told = game.mission && missionReturn(game);
   const entry = serviceEntry(result, undefined, told?.win);
@@ -150,6 +154,33 @@ export function showCoopDebrief() {
       (lives.length ? casualtyReturn(game, lives) : "") +
       table(),
   );
+  openMuster();
+}
+// Basic training is over for the squad: how each did, then the lobby, where
+// the leader takes them all to a battle.
+function showDrillDebrief() {
+  const { reportWords, sergeantName, squadReportHTML } = trainingPack!;
+  passBasic();
+  const recruits = coopState.drill?.state.recruits.flatMap(({ id, report }) => (report ? [{ id, report }] : [])) ?? [],
+    own = recruits.find((r) => r.id === game.localPlayerId);
+  page.menu(
+    "Passed for the front",
+    own ? `“${reportWords(own.report)}” ${sergeantName}` : "",
+    "Ready to do it again",
+    () => {},
+    squadReportHTML(recruits.map((r) => ({ name: shownName(game, game.players[r.id]), report: r.report, own: r === own }))) +
+      musterHTML("coop-rematch-status"),
+  );
+  openMuster();
+}
+/** Asks a friend along to Basic training: a new squad at the camp, with its link to send. */
+export function trainWithFriend() {
+  leaveFor(
+    new URL(squadLink("/", newSquadRoom(), map.id, "blue", "recruit", undefined, true), location.origin).searchParams,
+    "Training with a friend at",
+  );
+}
+function openMuster() {
   addLoadoutChoice(chosenLoadout, "Pick your class for the next battle");
   el("coop-muster").after(el("kit-slot"));
   el("coop-rematch-status").textContent = "Waiting for the lobby…";
@@ -166,8 +197,9 @@ export function inviteLink(setup: CoopSetup | undefined) {
   if (setup && setup.mode !== "map") invite.searchParams.set("mode", setup.mode);
   if (setup?.versus) invite.searchParams.set("versus", "1");
   // A squad's invite opens the co-op page, which says who is asking and lets
-  // the friend pick a kit; other rooms are joined on the spot.
-  if (!isSquadRoom(coopRoom!)) invite.searchParams.set("join", "1");
+  // the friend pick a kit; other rooms are joined on the spot, and so is the
+  // camp, where the sergeant hands out the kit.
+  if (!isSquadRoom(coopRoom!) || (setup ? atCamp(setup) : drill)) invite.searchParams.set("join", "1");
   // A friend asked along sits with the squad this player came with.
   if (party) {
     invite.searchParams.set("party", party.id);
@@ -222,6 +254,7 @@ function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
   const mission = supportsMission(battlefield)
     ? [{ id: "mission" as const, label: `Mission: ${missionBriefs[missionOf(battlefield)!].name}` }]
     : [];
+  if (mapTraits(battlefield).practice) return [{ id: "map" as const, label: "Basic training" }];
   if (mapTraits(battlefield).missionOnly) return mission;
   return [
     { id: "map" as const, label: battlefield.offensive ? "Attack and defend" : "Domination" },
@@ -244,7 +277,7 @@ export const setNextPicking = (value: typeof nextPicking) => (nextPicking = valu
 // Every battlefield co-op fights on, with each side's army, for the leader's
 // choice of the next match.
 function coopFields(): Omit<MusterMap, "size" | "tanks" | "rain">[] {
-  return coopMapIds.flatMap((id) => {
+  return [...coopMapIds, ...coopCampIds].flatMap((id) => {
     const battlefield = coopMapFor(id);
     return battlefield
       ? [
@@ -261,6 +294,8 @@ function coopFields(): Omit<MusterMap, "size" | "tanks" | "rain">[] {
 }
 // "Open squad": the room goes on the co-op page's list. Remembered per browser.
 export function squadOpen() {
+  // Training with a friend is between friends.
+  if (drill) return false;
   try {
     return params.has("anyone") || saveStore.getItem(squadOpenKey) !== "0";
   } catch {

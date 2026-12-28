@@ -24,6 +24,7 @@ import { flownIn } from "../missions/brief";
 import { crewOf } from "../missions/dawn/state";
 import { coopMode, demo } from "./params";
 import { training } from "./page-map";
+import { shownCourse } from "./training-page";
 import {
   yaw,
   pitch,
@@ -49,6 +50,8 @@ import {
   setMouseCaptureNeeded,
   setMouseCapturePending,
   audio,
+  setCallout,
+  setCalloutUntil,
 } from "./battle-state";
 import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
 import { ownName, veterans } from "./soldier";
@@ -153,6 +156,8 @@ function pointItOut() {
   buttons.pendingSpot = true;
   buttons.pendingPoint = tacticalMap.open ? tacticalMap.pointed() : undefined;
 }
+// Sound held back since a start by controller comes on with the first real key or click.
+for (const type of ["keydown", "mousedown"]) window.addEventListener(type, (e) => e.isTrusted && audio?.wake(), true);
 window.addEventListener("keydown", (e) => {
   if (controlsPanel.key(e)) return;
   if (
@@ -253,8 +258,10 @@ window.addEventListener("keydown", (e) => {
     tacticalMap.toggle();
     return;
   }
-  if (e.code === "Enter" && !e.repeat && training?.basic) {
-    training.basic.skip(game);
+  if (e.code === "Enter" && !e.repeat && shownCourse()) {
+    // In a squad the room hears it as the call for the next wave (src/coop/drill.ts).
+    if (training?.basic) training.basic.skip(game);
+    else buttons.pendingCallWave = true;
     return;
   }
   if (e.code === "Enter" && !e.repeat && game.hold?.phase === "build" && !closingNow(game)) {
@@ -389,7 +396,7 @@ window.addEventListener("mousemove", (e) => {
     (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002) * settings.lookSpeed;
   setChuteLook(performance.now());
   setYaw(yaw + e.movementX * sensitivity);
-  if (training?.basic && e.movementX) setLookedAt(performance.now());
+  if (shownCourse() && e.movementX) setLookedAt(performance.now());
   setPitch(Math.max(-1.1, Math.min(1.1, pitch - e.movementY * sensitivity * (settings.invertY ? -1 : 1))));
 });
 window.addEventListener("mousedown", (e) => {
@@ -532,13 +539,26 @@ setPadPlay(
       return buildChoices(game).length;
     },
     get next() {
-      return !!training?.basic || game.hold?.phase === "build" || (!coopMode && !!closingNow(game));
+      return !!shownCourse() || game.hold?.phase === "build" || (!coopMode && !!closingNow(game));
     },
     get other() {
       const p = game.localPlayer,
         crew = crewOf(game.mission, p.id);
       if (crew) return crew.pilot === p.id ? "sidearm" : "primary";
-      return p.equippedSlot === "sidearm" ? "primary" : "sidearm";
+      return p.equippedSlot === "sidearm" || p.slung ? "primary" : "sidearm";
+    },
+    get again() {
+      const p = game.localPlayer,
+        m = game.mission;
+      if (!m || p.hp <= 0 || p.aloft || (p.equippedSlot === "sidearm" && !p.burdened)) return false;
+      return (!!m.eye && m.partner !== undefined) || (!!p.club && !p.slung);
+    },
+    get silent() {
+      return !!audio?.heldBack;
+    },
+    sayPressKey() {
+      setCallout("NO SOUND YET · PRESS ANY KEY OR CLICK ONCE");
+      setCalloutUntil(performance.now() + 400);
     },
     turn(across, up) {
       // The map works in pixels of mouse travel, 0.002 of a turn each.
@@ -548,7 +568,7 @@ setPadPlay(
         return;
       }
       setChuteLook(performance.now());
-      if (training?.basic && across) setLookedAt(performance.now());
+      if (shownCourse() && across) setLookedAt(performance.now());
       setYaw(yaw + across);
       setPitch(Math.max(-1.1, Math.min(1.1, pitch + up)));
     },

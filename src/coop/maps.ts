@@ -5,7 +5,8 @@ import type { CoopMapId, CoopMode } from "./protocol";
 
 // The co-op Worker loads a battlefield when a room first fights on it: built
 // all at once, the maps took seconds of start-up, past what a Worker allows.
-const loaders: Record<CoopMapId, () => Promise<MapDefinition>> = {
+// The camp is src/coop/room-battle.ts.
+const loaders: Partial<Record<CoopMapId, () => Promise<MapDefinition>>> = {
   "fort-vaux": async () => (await import("../fort-vaux-map")).fortVauxMap,
   zeppelin: async () => (await import("../zeppelin-map")).zeppelinMap,
   trenches: async () => (await import("../trench-map")).ypresMap,
@@ -22,8 +23,9 @@ const loaders: Record<CoopMapId, () => Promise<MapDefinition>> = {
 };
 export const loadCoopMap = (id: CoopMapId) => {
   // Ids arrive from pages and workers: only the battlefields above load.
-  if (!Object.hasOwn(loaders, id)) throw Error(`No co-op battlefield ${String(id)}`);
-  return loaders[id]();
+  const load = Object.hasOwn(loaders, id) && loaders[id];
+  if (!load) throw Error(`No co-op battlefield ${String(id)}`);
+  return load();
 };
 
 /**

@@ -35,7 +35,7 @@ import {
   spectateLabel,
 } from "./page-shell";
 import { coopMode, params } from "./params";
-import { map, training, trainingPack } from "./page-map";
+import { drill, map, training, trainingPack } from "./page-map";
 import {
   artilleryNotice,
   artilleryNoticeUntil,
@@ -310,6 +310,7 @@ export const hudHost: HudHost = {
   get tankHit() {
     return tankHit;
   },
+  drill,
   get training() {
     return training;
   },

@@ -1886,8 +1886,7 @@ export function installReviewHooks(host: ReviewHost) {
         },
         // The canvas as the next frame leaves it (no HUD), as a data URL.
         // Dress a soldier in the player's rank and earned kit (src/personal-kit.ts),
-        // to film it on any model: every item up to `rank` unless `worn` names them.
-        // The model is rebuilt on the next frame. ribbons: service ribbon stripes.
+        // to film it on any model: every item up to `rank` unless `worn` names them. ribbons: service ribbon stripes.
         earnedKit: (soldier: number, rank: number, worn?: string[], ribbons: string[][] = []) => {
           const kit = { rank, worn: worn ?? kitUnlocks.filter((u) => u.rank <= rank).map((u) => u.id), ribbons };
           issueKit(soldier, kit);
@@ -1941,6 +1940,7 @@ export function installReviewHooks(host: ReviewHost) {
               scoring: host.game.scoring,
               ctfFlags: host.game.ctf?.flags.length ?? 0,
               gestureHands: host.renderer.reviewGestureHands(),
+              drill: coopState.drill?.state,
               coopVoicesPlayed: host.audio?.stats.byKind.voice ?? 0,
               rallies: coopState.rallies,
               marks: coopState.marks,

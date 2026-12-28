@@ -1,7 +1,7 @@
 // The game controller, on every page: finds the one in use, reads it once a
 // frame, and hands it to the battle while one is being played or to the menus
 // otherwise. Light, because the website loads it (src/boot.ts).
-import { holdMs, padInUse, readPad, type PadFrame } from "./engine/gamepad";
+import { holdMs, knownPad, padInUse, readPad, type PadFrame } from "./engine/gamepad";
 import { PadFocus } from "./engine/ui/pad-focus";
 
 /** The battle's side of it (src/app/pad-play.ts). */
@@ -32,7 +32,7 @@ function frontLayer(): HTMLElement {
 class Pads {
   /** The last thing touched was the controller, not the mouse or keyboard. */
   active = false;
-  /** What the browser calls the controller in use, and whether it knows its layout. */
+  /** What the browser calls the controller in use, and whether its layout is known. */
   id = "";
   standard = true;
   player: PadPlayer | undefined;
@@ -111,7 +111,7 @@ class Pads {
         this.index = busy.p.index;
         const other = this.id !== busy.p.id;
         this.id = busy.p.id;
-        this.standard = busy.p.mapping === "standard";
+        this.standard = knownPad(busy.p);
         if (other && this.active) this.changed?.();
       }
       this.use(true);

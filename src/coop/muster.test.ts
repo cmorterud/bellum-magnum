@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { musterLeader, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./muster";
-import { readClientMessage } from "./protocol";
+import { coopSetup, readClientMessage } from "./protocol";
 
 const setup = { map: "verdun", tanks: false, rain: true, side: "blue", difficulty: "veteran", mode: "map" } as const;
 const view = (over: Partial<MusterView> = {}): MusterView => ({
@@ -76,6 +76,20 @@ describe("squad muster", () => {
     );
     expect(musterLeader(view({ away: [true, false, false, false] }))).toBe(1);
     expect(musterMatchHTML(view({ away: [true, false, false, false] }), maps, true)).toContain("You are the leader");
+  });
+  it("has nothing of a battle to choose at the camp, until the leader picks one", () => {
+    const camp = view({ localSeat: 0, setup: coopSetup("training", false, false) }),
+      both = [...maps, { ...maps[0], id: "training", name: "Training grounds", modes: [{ id: "map", label: "Basic training" }] }];
+    const seats = musterSeatsHTML(camp, "Britain");
+    expect(seats).toContain("for a friend");
+    expect(seats).not.toMatch(/bot|Rifleman/i);
+    expect(musterStatus({ ...camp, ready: [false, false, false, false] })).not.toContain("class");
+    const match = musterMatchHTML(camp, both, true);
+    expect(match).toContain('class="muster-fields camp"');
+    expect(match).toContain("Basic training");
+    // Hidden there by the class, back with the next map.
+    expect(match.match(/battle-only/g)).toHaveLength(6);
+    expect(musterMatchHTML(view({ localSeat: 0 }), both, true)).toContain('class="muster-fields"');
   });
   it("reads ready-up and listing messages", () => {
     expect(readClientMessage(JSON.stringify({ type: "ready", kit: "marksman" }))).toEqual({ type: "ready", kit: "marksman" });

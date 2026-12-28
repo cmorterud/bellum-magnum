@@ -8,6 +8,7 @@ import { addMatchOptions, bindMusic, bindSettings, graphicsHTML, musicHTML, type
 import { matchFigures } from "./hud";
 import { waveName } from "../hold-hud";
 import { holdLeft } from "../hold-line";
+import { inputNames } from "../input-names";
 import { battlefieldInfo } from "../battlefield-info";
 import { connectionText, linkQuality } from "../coop/hud";
 import { reportControlsHTML, seatName } from "../coop/fair-play";
@@ -27,6 +28,7 @@ import { publicAsset } from "../public-assets";
 import { outOfReinforcements } from "../reinforcement-hud";
 import { reinforcementsLeft } from "../reinforcements";
 import { personalPoints } from "../scoreboard";
+import { pads } from "../pads";
 import type { Soldier, Team } from "../sim-types";
 import type { Game } from "../simulation";
 import { hue, ownThenEnemy, viewerOf } from "../team-colors";
@@ -53,6 +55,8 @@ export const pauseTabs: Record<PauseKind, readonly PauseTab[]> = {
   squad: ["battle", "squad", "kit", "settings"],
   battle: ["battle", "players", "kit", "settings"],
 };
+/** A squad at the camp: the sergeant hands out the kit and there is no battle to read. */
+export const campTabs: readonly PauseTab[] = ["squad", "settings"];
 
 /** Someone hit this recently is still being shot at. */
 const underFireTicks = 6 * 30;
@@ -317,6 +321,8 @@ export interface PauseHost {
   readonly leave: () => void;
   /** Leaving goes back to the lobby of the squad this player came with. */
   readonly homeSquad?: boolean;
+  /** A squad at Basic training (src/coop/drill.ts). */
+  readonly drill?: boolean;
 }
 
 const refreshMs = 500;
@@ -338,20 +344,24 @@ export function pausePage(host: PauseHost) {
   const online = kind === "squad" || kind === "battle",
     training = host.training,
     map = g.map,
-    tabs = pauseTabs[kind];
+    tabs = host.drill ? campTabs : pauseTabs[kind];
   // Losing focus pauses again over an open page: keep the player's place.
   const tab = openTab && tabs.includes(openTab) ? openTab : tabs[0];
   if (current?.timer) clearInterval(current.timer);
   const redeployable = g.localPlayer.hp > 0 && reinforcementsLeft(g, g.localPlayer.team);
   const info = (battlefieldInfo as Record<string, { setting: string } | undefined>)[map.id];
-  const eyebrow = { solo: "Solo battle", training: "Training", squad: "Co-op squad", battle: "Public battle" }[kind];
-  const note = online
-    ? "The battle goes on. You can still be hit."
-    : training
-      ? training.basic
-        ? "Carry on, or pick something else to do."
-        : "Carry on with your exercise, or pick another."
-      : "The battle is stopped.";
+  const eyebrow = { solo: "Solo battle", training: "Training", squad: host.drill ? "Training" : "Co-op squad", battle: "Public battle" }[
+    kind
+  ];
+  const note = host.drill
+    ? "The others wait for you at the next step."
+    : online
+      ? "The battle goes on. You can still be hit."
+      : training
+        ? training.basic
+          ? "Carry on, or pick something else to do."
+          : "Carry on with your exercise, or pick another."
+        : "The battle is stopped.";
   const action = (id: string, label: string, confirm = "", attributes = "") =>
     `<button type="button" class="secondary" id="${id}"${confirm ? ` data-confirm="${confirm}"` : ""}${attributes}>${label}</button>`;
   const actions = training
@@ -377,8 +387,7 @@ export function pausePage(host: PauseHost) {
   const panels: Partial<Record<PauseTab, () => string>> = {
     battle: () => `<div data-live="battle">${battleHTML(g, host.table())}</div>`,
     camp: () => briefing.trainingPack!.trainingMenu(training!, true),
-    squad: () =>
-      `${inviteHTML(host, "Your squad", "Send the link to a friend. They join this battle right away.")}<div data-live="squad"></div>`,
+    squad: () => `${inviteHTML(host, "Your squad", "Send the link to a friend. They join you right away.")}<div data-live="squad"></div>`,
     players: () =>
       `${inviteHTML(host, "Players in this battle", "Send the link to a friend to bring them into this battle, if there is room.")}<div data-live="players"></div>
       <p class="pause-fine">A report asks everyone in the battle to vote. If enough say yes, that player is removed from this battle.</p>`,
@@ -394,7 +403,7 @@ export function pausePage(host: PauseHost) {
   menu.innerHTML = `<section class="panel pause-page ${kind}" role="dialog" aria-modal="true" aria-labelledby="pause-title" style="--hero:url('${publicAsset(`covers/${map.id}.webp`)}')">
     <div class="pause-rail">
       <div class="pause-title"><span class="eyebrow">${eyebrow}</span><h1 id="pause-title" tabindex="-1">${online ? "Menu" : "Paused"}</h1><p>${note}</p></div>
-      <button id="primary"><b>Resume</b> <kbd>Esc</kbd></button>
+      <button id="primary"><b>Resume</b> <kbd>${inputNames.pad?.pause ?? "Esc"}</kbd></button>
       ${training ? "" : musicHTML}
       <div class="pause-tabs" role="tablist" aria-label="Pause page" aria-orientation="vertical">${tabs
         .map(
@@ -438,9 +447,12 @@ export function pausePage(host: PauseHost) {
         }
       },
       restart: () => briefing.start(),
+      friend: briefing.trainWithFriend,
     });
   } else {
     bindMusic(briefing);
+  }
+  if (!training && !host.drill) {
     const picker = briefing.addLoadoutChoice(briefing.chosenLoadout, host.kitCaption);
     picker.onchange = () => briefing.chooseKit(picker.value);
     if (online) picker.setTanks(g.tanks.enabled);
@@ -460,7 +472,8 @@ export function pausePage(host: PauseHost) {
     current.timer = setInterval(refreshPause, refreshMs);
   }
   refreshPause();
-  page.querySelector<HTMLElement>("#pause-title")!.focus({ preventScroll: true });
+  // On a controller one press of its first button goes straight back.
+  page.querySelector<HTMLElement>(pads.active ? "#primary" : "#pause-title")!.focus({ preventScroll: true });
 }
 
 const written = new WeakMap<Element, string>();
@@ -498,7 +511,7 @@ export function refreshPause() {
     closePause();
     return;
   }
-  write(page, "score", scoreLineHTML(g, host.training));
+  write(page, "score", host.drill ? "" : scoreLineHTML(g, host.training));
   if (kind === "solo" || host.training) return;
   const state = soldierState(g),
     live = page.querySelector<HTMLElement>('[data-live="soldier"]')!;

@@ -390,7 +390,7 @@ export class ArtilleryMap {
           ? `Pick ${mapCallName(g.map, exercise.mode)} below first.`
           : exercise.gridExercise
             ? `Find square ${exerciseSector}. The letter is the column and the number is the row.`
-            : `Click highlighted square ${exerciseSector} to fire.`;
+            : `${inputNames.pad ? `Press ${clickName()} on` : "Click"} highlighted square ${exerciseSector} to fire.`;
         if (this.intro.textContent !== intro) this.intro.textContent = intro;
         this.exerciseIntro = true;
       } else if (this.exerciseIntro) this.describe();
@@ -416,10 +416,10 @@ export class ArtilleryMap {
         reason = this.reason({ ...selected, area: true });
       const ready = Math.max(0, Math.ceil(((flare ? g.flares.readyAt[p.team] : g.artillery.readyAt[p.team]) - g.tick) / 30));
       this.status.textContent = flare
-        ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : "CLICK TO SEND A FLARE"} · light in ${flareRules.flightTicks / 30}s`
+        ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `${clickName()} TO SEND A FLARE`} · light in ${flareRules.flightTicks / 30}s`
         : gas
-          ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `CLICK TO FIRE ${gasAgent(g.map).shells}`} · cloud in ${gasStrikeRules.flightTicks / 30}s`
-          : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `CLICK TO FIRE${this.mode === "smoke" ? " SMOKE" : ""}`} · first shell in ${artilleryRules.warning / 30}s`;
+          ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `${clickName()} TO FIRE ${gasAgent(g.map).shells}`} · cloud in ${gasStrikeRules.flightTicks / 30}s`
+          : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `${clickName()} TO FIRE${this.mode === "smoke" ? " SMOKE" : ""}`} · first shell in ${artilleryRules.warning / 30}s`;
       this.status.classList.toggle("can-fire", !reason);
       // The circle the shells (or the gas, or the flare's light) will cover.
       const area = playArea(g.map);

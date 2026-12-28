@@ -32,7 +32,7 @@ Free, no install, no sign-in.</p>
 - **Bots that fight as squads.** They move in bounds under covering fire, clear houses room by room, throw grenades, mask up against gas and go over the top when the whistle blows.
 - **Everything breaks.** Shells crater the ground, cut the wire, fell trees and bring buildings down, and the bots reroute around the damage.
 - **The whole arsenal of 1916 and 1917.** Bolt-action rifles, scoped rifles, machine guns you emplace yourself, trench mortars, flamethrowers, artillery, smoke and gas shells you call in through field glasses, and tanks you can command.
-- **Plays well on a desktop browser.** Keyboard and mouse, first or third person, with Auto, Low, Medium or High graphics.
+- **Plays well on a desktop browser.** Keyboard and mouse or a game controller (Xbox, PS4, PS5), first or third person, with Auto, Low, Medium or High graphics.
 
 ## Set pieces
 
@@ -68,7 +68,7 @@ Free, no install, no sign-in.</p>
   </tr>
 </table>
 
-**[Play it in your browser](https://bellummagnum.com/)**. Use a desktop browser with a keyboard and mouse, and click **Deploy now** to start; the [co-op](https://bellummagnum.com/co-op/), [missions](https://bellummagnum.com/missions/) and [PvP](https://bellummagnum.com/pvp/) pages have their own ways in. Phones and tablets without a mouse see a short notice instead, with a link to share to a computer and a **Try anyway** option; add `?desktop` to the URL to skip it.
+**[Play it in your browser](https://bellummagnum.com/)**. Use a desktop browser with a keyboard and mouse or a controller, and click **Deploy now** to start; the [co-op](https://bellummagnum.com/co-op/), [missions](https://bellummagnum.com/missions/) and [PvP](https://bellummagnum.com/pvp/) pages have their own ways in. Phones and tablets without a mouse see a short notice instead, with a link to share to a computer and a **Try anyway** option; add `?desktop` to the URL to skip it.
 
 ## Features
 
@@ -113,7 +113,7 @@ Free, no install, no sign-in.</p>
 
 | Map | Size | Objective |
 | --- | --- | --- |
-| Training grounds | Basic training, timed course, free practice | An eight-minute first run with a sergeant, then ten stations covering movement, weapons, gas, artillery, destruction, tanks and squad combat |
+| Training grounds | Basic training (alone or with friends), timed course, free practice | An eight-minute first run with a sergeant, then ten stations covering movement, weapons, gas, artillery, destruction, tanks and squad combat |
 | Ypres | 40v40, 50v50 in other modes | Frezenberg, August 1917. Britain attacks across the flooded Hanebeek, by the duckboard tracks or wading among the shell holes: one closed pillbox after another, then Frezenberg ridge, where one counterattack decides it. Also plays as seven-flag domination and capture the flag with three flags a side |
 | St Eloi Craters | 16v16 | Seven flooded mine craters in the dark, April 1916. You see about 15 m. The map shows only what your side last saw of each crater, so it can be wrong. Four flares a side, no artillery. Also plays as capture the flag |
 | Verdun sector | 40v40, 50v50 in other modes | Fleury and Thiaumont, June 1916. Germany attacks through shell-stripped woods, craters and communication trenches in four phases, to the gate of Fort Souville. Also plays as seven-flag domination and capture the flag with three flags a side |
@@ -131,7 +131,7 @@ Ypres, St Eloi Craters, Verdun sector, Spring Offensive and Mons also offer **ca
 
 ## Training grounds
 
-Open `?map=training`, or **New here? Basic training** on the home page. **Basic training** takes about eight minutes in one unbroken run: Sergeant Hobbs walks the camp with you, shows each move and beckons you after him. You slide, climb and crawl, shoot pop-up figures and a thirty-second mad minute, fire a Lewis gun, throw a grenade and smoke, charge with your section, call the guns down on a house, bandage a wounded man and then yourself, drive a tank and fire its gun, and go over the top to take a flag. The keys to press stand at the bottom of the screen and light up as you press them, a mistake gets a word about that mistake, and the battle HUD appears a piece at a time. A report card at the end picks your kit and posts you to a first battle. The **timed course** of ten stations and **free practice** are the other two choices at the camp. [Training grounds](docs/TRAINING_GROUNDS.md) has the details.
+Open `?map=training`, or **New here? Basic training** on the home page. **Basic training** takes about eight minutes in one unbroken run: Sergeant Hobbs walks the camp with you, shows each move and beckons you after him. You slide, climb and crawl, shoot pop-up figures and a thirty-second mad minute, fire a Lewis gun, throw a grenade and smoke, charge with your section, call the guns down on a house, bandage a wounded man and then yourself, drive a tank and fire its gun, and go over the top to take a flag. The keys to press stand at the bottom of the screen and light up as you press them, a mistake gets a word about that mistake, and the battle HUD appears a piece at a time. A report card at the end picks your kit and posts you to a first battle. The **timed course** of ten stations and **free practice** are the other two choices at the camp. [Training grounds](docs/TRAINING_GROUNDS.md) has the details. **Train with a friend** takes two to four players through it together online.
 
 ## Controls
 

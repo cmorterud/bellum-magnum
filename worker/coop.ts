@@ -6,7 +6,8 @@ import { CoopRoom } from "../src/coop/room";
 import type { RelayView } from "../src/coop/soldier-relay";
 import { standToSeconds } from "../src/stand-to";
 import { RoomStatsWindow, summarizeWindows } from "../src/coop/room-stats";
-import { dropOtherMaps, foughtOn, loadCoopBattle } from "../src/coop/maps";
+import { dropOtherMaps, foughtOn } from "../src/coop/maps";
+import { loadRoomBattle } from "../src/coop/room-battle";
 import type { MapDefinition } from "../src/map";
 import {
   coopBattleSeats,
@@ -1024,7 +1025,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   // setup's mode is settled to what the map can play.
   private async battle(setup: CoopSetup) {
     const key = `${setup.map}:${setup.mode}`;
-    const battle = (this.maps[key] ??= await loadCoopBattle(setup.map, setup.mode));
+    const battle = (this.maps[key] ??= await loadRoomBattle(setup.map, setup.mode));
     // Fingerprinted while untouched by any battle (src/coop/protocol.ts coopMapRevision).
     coopMapRevision(battle.map);
     setup.mode = battle.mode;
@@ -1314,7 +1315,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     const { snapshot: state, wire } = room.publish();
     const events = room.takeEvents();
     try {
-      for (const e of events) tallyEvent(this.tally, e);
+      if (!room.drill) for (const e of events) tallyEvent(this.tally, e);
     } catch {
       /* The tally never stops a match. */
     }

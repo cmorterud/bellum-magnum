@@ -1,6 +1,7 @@
 // A mission on the screen (src/missions/): what to do and how far along it is
 // in the strip under the clock, a mark on each job, the prompt while it is
 // done, and the page at the end. Strings only.
+import { type ControlSettings, ownKeys } from "../controls";
 import { dist } from "../map";
 import { flareLight } from "../flares";
 import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-markers";
@@ -30,7 +31,7 @@ export function missionClock(g: Game) {
   return clockText(m.deadline !== undefined ? left(g, m.deadline) : Math.max(0, g.tick - (m.began || g.tick)) / 30);
 }
 
-export function missionStrip(g: Game) {
+export function missionStrip(g: Game, keys: Pick<ControlSettings, "bindings">) {
   const m = g.mission!;
   const jobs = m.goals
     // A job nobody has to do shows only near it, and until it is done.
@@ -89,7 +90,7 @@ export function missionStrip(g: Game) {
   // On the ride out there is no job yet, only the ground still to cover.
   const far = m.ride && m.stage === "ride" && !m.result ? toTrench(g, g.localPlayer) : 0,
     trench = far ? `<b class="mission-watch">${far} M TO THE TRENCH</b>` : "";
-  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${trench}${jobs}${racing}${chip}${saved}${leaks}${watch}${plane}${bombs}</div></div>`;
+  return `<div class="mission-strip"><p>${escape(ownKeys(orders, keys))}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${trench}${jobs}${racing}${chip}${saved}${leaks}${watch}${plane}${bombs}</div></div>`;
 }
 
 const inset: Inset = { top: 200, right: 280, bottom: 200, left: 70 };

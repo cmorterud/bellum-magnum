@@ -1794,6 +1794,7 @@ b.behind, span.behind { color: #e0907e; }
 @media(max-width:760px) {.muster-body {grid-template-columns:1fr;}}
 .muster .squad-roster {width:auto;margin:0;padding:0;background:none;border:0;}
 .muster h3 {margin:0 0 8px;font:700 12px/1.2 Cinzel,Georgia,serif;letter-spacing:.16em;text-transform:uppercase;color:#aabbb5;}
+.muster-fields.camp .battle-only {display:none;}
 .muster-table {width:100%;border-collapse:separate;border-spacing:0 4px;font-size:13px;}
 .muster-table thead th {padding:0 8px;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#7e918a;text-align:left;}
 .muster-table td, .muster-table tbody th {padding:7px 8px;background:#1a2725;text-align:left;font-weight:400;color:#cfdcd6;}

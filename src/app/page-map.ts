@@ -21,7 +21,7 @@ import { resolveTeamSize } from "../combat-rules";
 import { coopMode, requestedMap, params, battleMode } from "./params";
 
 export const teamName = (team: "blue" | "red") => factions[factionFor(map, team)].name;
-// Co-op fights on any battlefield but training; the room's first player picks it.
+// Co-op plays on every map; the room's first player picks it.
 export const coopMapFor = (id: unknown) => (isCoopMap(id) ? everyField.find((battlefield) => battlefield.id === id) : undefined);
 const defaultCoopMap = fortVauxMap;
 // A first visit lands on the Spring Offensive (Cody, 2026-12-07): the biggest
@@ -106,7 +106,9 @@ export const gameMode: GameMode = ctfMode
           ? "offensive"
           : "domination";
 export const trainingPack = mapTraits(map).practice ? await import("../training-pack") : undefined;
-export const training = trainingPack && new trainingPack.TrainingSession();
+/** A squad at the camp: its room runs Basic training (src/coop/drill.ts), and this page shows it. */
+export const drill = coopMode && !!trainingPack;
+export const training = drill ? undefined : trainingPack && new trainingPack.TrainingSession();
 training?.startBasic();
 const requestedTeamSize = !coopMode && params.has("teamSize") ? Number(params.get("teamSize")) : undefined;
 export const teamSize = coopMode ? coopTeamSize(map) : resolveTeamSize(map, requestedTeamSize);

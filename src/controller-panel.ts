@@ -5,13 +5,13 @@ import {
   bindPad,
   freshPadButtons,
   padActionLabels,
-  padButtonNames,
   padDeadRange,
-  padFamily,
+  padFamilies,
   padLabel,
   padLookRange,
   type PadAction,
   type PadSettings,
+  shownPadNames,
 } from "./pad-controls";
 import { pads } from "./pads";
 
@@ -22,10 +22,17 @@ const switches = [
   ["vibration", "Vibration", ""],
 ] as const;
 
+const familyNames = [
+  ["auto", "Automatic"],
+  ["playstation", "PlayStation (✕ ○ □ △)"],
+  ["xbox", "Xbox (A B X Y)"],
+  ["nintendo", "Nintendo (B A Y X)"],
+] as const;
+
 export function controllerSection(settings: PadSettings, changed: () => void): HTMLElement {
   const section = document.createElement("section");
   section.className = "controls-pad";
-  const names = padButtonNames(padFamily(pads.id));
+  let names = shownPadNames(settings, pads.id);
   section.innerHTML = `<h3>Controller</h3>
     <p class="pad-found"></p>
     <div class="pad-actions" role="group" aria-label="Controller buttons"></div>
@@ -98,6 +105,24 @@ export function controllerSection(settings: PadSettings, changed: () => void): H
     row.append(`${label} `, input, " ", value);
     options.append(row);
   };
+  const named = document.createElement("label"),
+    family = document.createElement("select");
+  named.className = "look-speed";
+  for (const [value, text] of familyNames) family.add(new Option(text, value, false, value === settings.names));
+  family.onchange = () => {
+    settings.names = padFamilies.find((f) => f === family.value) ?? "auto";
+    names = shownPadNames(settings, pads.id);
+    changed();
+    draw();
+  };
+  named.append(
+    "Button names ",
+    family,
+    Object.assign(document.createElement("small"), {
+      textContent: "Steam makes every controller look like an Xbox one. Choose yours here if the names are wrong.",
+    }),
+  );
+  options.append(named);
   slider("lookSpeed", "Stick look speed", padLookRange);
   slider("deadZone", "Dead zone (raise it if the view drifts)", padDeadRange);
   for (const [key, label, about] of switches) {

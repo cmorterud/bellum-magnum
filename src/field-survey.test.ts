@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { everyField } from "./battlefields";
-import { loadCoopBattle } from "./coop/maps";
+import { loadRoomBattle } from "./coop/room-battle";
 import { isCoopMap } from "./coop/protocol";
 import { patchJobs, surveyField } from "./field-survey";
 import { fingerprint } from "./kept-pictures";
@@ -13,7 +13,7 @@ it("surveys a battlefield alike on the website and in the battle", async () => {
     if (!isCoopMap(field.id)) continue;
     void field.width;
     const page = withLayoutPatch(field),
-      { map: site, mode } = await loadCoopBattle(field.id, "map");
+      { map: site, mode } = await loadRoomBattle(field.id, "map");
     if (mode !== "map") continue;
     expect(fingerprint(surveyField(site)), field.id).toBe(fingerprint(surveyField(page)));
     expect(terrainPatchKeys(site), field.id).toEqual(terrainPatchKeys(page));
