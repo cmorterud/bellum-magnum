@@ -1,5 +1,6 @@
 import { finish, type Work } from "./engine/sliced-work";
 import { lookNoise } from "./battlefield-look";
+import { reliefNormals } from "./engine/render/relief-normals";
 import { craterMarkRules } from "./crater-marks";
 import { cloudShadowGLSL } from "./engine/render/cloud-shadow";
 import { cutEarthTile } from "./cut-earth";
@@ -17,23 +18,30 @@ export function earthPixels(size = 512, chalk = false) {
 }
 export function* earthPixelsWork(size = 512, chalk = false): Work<{ diffuse: Uint8Array; normal: Uint8Array; gloss: Uint8Array }> {
   const diffuse = new Uint8Array(size * size * 4);
-  const normal = new Uint8Array(diffuse.length),
-    gloss = new Uint8Array(diffuse.length);
+  const gloss = new Uint8Array(diffuse.length),
+    shines = new Uint8Array(size * size);
+  // Where the clod of each cell lies, so a texel asks a table and not eighteen sines.
+  const cells = 18,
+    clodX = Float64Array.from({ length: cells * cells }, (_, i) => hash(i % cells, Math.floor(i / cells), cells)),
+    clodY = Float64Array.from({ length: cells * cells }, (_, i) => hash((i % cells) + 39, Math.floor(i / cells) + 17, cells));
   const height = new Float32Array(size * size);
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       if (x === 0 && y % 16 === 0) yield;
       const u = x / size,
         v = y / size;
-      const gx = u * 18 + (lookNoise(u * 8, v * 8, 8) - 0.5) * 1.2;
-      const gy = v * 18 + (lookNoise(u * 8 + 3, v * 8 + 7, 8) - 0.5) * 1.2;
+      const gx = u * cells + (lookNoise(u * 8, v * 8, 8) - 0.5) * 1.2;
+      const gy = v * cells + (lookNoise(u * 8 + 3, v * 8 + 7, 8) - 0.5) * 1.2;
       let first = 9,
         second = 9;
       for (let dy = -1; dy <= 1; dy++)
         for (let dx = -1; dx <= 1; dx++) {
           const cx = Math.floor(gx) + dx,
-            cy = Math.floor(gy) + dy;
-          const d = Math.hypot(gx - cx - hash(cx, cy, 18), gy - cy - hash(cx + 39, cy + 17, 18));
+            cy = Math.floor(gy) + dy,
+            cell = ((cy + cells) % cells) * cells + ((cx + cells) % cells),
+            ox = gx - cx - clodX[cell],
+            oy = gy - cy - clodY[cell],
+            d = Math.sqrt(ox * ox + oy * oy);
           if (d < first) {
             second = first;
             first = d;
@@ -51,25 +59,21 @@ export function* earthPixelsWork(size = 512, chalk = false): Work<{ diffuse: Uin
         const bed = Math.abs(Math.sin(v * Math.PI * 8 + coarse * 0.8));
         const flint = (bed < 0.1 && pebble > 0.1) || pebble > 0.8;
         const white = Math.min(1, 0.86 + coarse * 0.06 + grain * 0.06 - fissure * 0.06 - (bed < 0.05 && coarse > 0.45 ? 0.06 : 0));
-        if (flint) diffuse.set([0.3 * 255, 0.3 * 255, 0.32 * 255, 255], i);
-        else diffuse.set([white * 255, white * 250, white * 236, 255], i);
-      } else diffuse.set([tone * 255, tone * 235, tone * 202, 255], i);
+        diffuse[i] = (flint ? 0.3 : white) * 255;
+        diffuse[i + 1] = flint ? 0.3 * 255 : white * 250;
+        diffuse[i + 2] = flint ? 0.32 * 255 : white * 236;
+      } else {
+        diffuse[i] = tone * 255;
+        diffuse[i + 1] = tone * 235;
+        diffuse[i + 2] = tone * 202;
+      }
+      diffuse[i + 3] = 255;
       height[y * size + x] = clod * clod * 0.55 - fissure * 0.08 + grain * 0.14 + pebble * 0.4;
       const shine = 15 + (1 - coarse) * 24 + fissure * 28;
-      gloss.set([shine, shine, shine, 255], i);
+      gloss[i] = gloss[i + 1] = gloss[i + 2] = shines[y * size + x] = shine;
+      gloss[i + 3] = 255;
     }
-  const at = (x: number, y: number) => height[((y + size) % size) * size + ((x + size) % size)];
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const dx = (at(x - 1, y) - at(x + 1, y)) * 3,
-        dy = (at(x, y - 1) - at(x, y + 1)) * 3;
-      const length = Math.hypot(dx, dy, 1);
-      normal.set(
-        [((dx / length) * 0.5 + 0.5) * 255, ((dy / length) * 0.5 + 0.5) * 255, ((1 / length) * 0.5 + 0.5) * 255, gloss[(y * size + x) * 4]],
-        (y * size + x) * 4,
-      );
-    }
-  return { diffuse, normal, gloss };
+  return { diffuse, normal: reliefNormals(height, size, 3, shines), gloss };
 }
 
 // Past `earthDiffuseFar.x` metres the triplanar earth (three reads, three

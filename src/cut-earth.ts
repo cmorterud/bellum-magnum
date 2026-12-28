@@ -4,6 +4,7 @@
 // tone, stones bedded in them, roots hanging through, and the scoops a spade
 // leaves, all neutral brown so the map's own vertex colour and cut tint
 // still decide what earth it is.
+import { reliefNormals } from "./engine/render/relief-normals";
 import { finish, type Work } from "./engine/sliced-work";
 
 const fract = (n: number) => n - Math.floor(n);
@@ -46,14 +47,20 @@ const clodTable = (cells: number) => {
       ix = Math.floor(gx),
       iy = Math.floor(gy);
     let near = 1;
-    for (let cy = iy - 1; cy <= iy + 1; cy++)
+    const left = (((ix - 1) % cells) + cells) % cells;
+    let row = (((iy - 1) % cells) + cells) % cells;
+    for (let cy = iy - 1; cy <= iy + 1; cy++) {
+      let column = left;
       for (let cx = ix - 1; cx <= ix + 1; cx++) {
-        const i = (((cy % cells) + cells) % cells) * cells + (((cx % cells) + cells) % cells),
+        const i = row * cells + column,
           dx = gx - cx - ox[i],
           dy = gy - cy - oy[i],
           d = (dx * dx + dy * dy) * size[i] * size[i];
         if (d < near) near = d;
+        if (++column === cells) column = 0;
       }
+      if (++row === cells) row = 0;
+    }
     return near < 1 ? (1 - Math.sqrt(near)) ** 1.3 : 0;
   };
 };
@@ -68,9 +75,8 @@ export function cutEarthPixels(size = cutEarthSize) {
 }
 export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8Array; normal: Uint8Array }> {
   const diffuse = new Uint8Array(size * size * 4),
-    normal = new Uint8Array(diffuse.length),
     height = new Float32Array(size * size),
-    shine = new Float32Array(size * size);
+    shine = new Uint8Array(size * size);
   // Roots: thin strands wandering down, each over part of the height, some forked.
   const roots = Array.from({ length: 9 }, (_, i) => ({
     x: hash(i, 3, 97),
@@ -89,13 +95,13 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
     speck = Float32Array.from({ length: 8191 }, (_, i) => hash(i * 1.31, i * 0.73, 4096)),
     lumps = clodTable(26),
     crumbs = clodTable(61);
-  // The few cells that hold a stone, so a texel asks a table and not five hashes.
+  // The few cells that hold a stone, so a texel asks a table and not five hashes,
+  // and for each cell whether it or one beside it does.
   const beds = [
     { cells: 12, share: 0.1, shift: 0 },
     { cells: 30, share: 0.08, shift: 50 },
-  ].map(({ cells, share, shift }) => ({
-    cells,
-    stones: Array.from({ length: cells * cells }, (_, i) => {
+  ].map(({ cells, share, shift }) => {
+    const stones = Array.from({ length: cells * cells }, (_, i) => {
       const cx = i % cells,
         cy = Math.floor(i / cells),
         lean = (hash(cx + 1, cy + 5, cells) - 0.5) * 1.2;
@@ -108,8 +114,16 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
         y: 0.25 + hash(cx + 39, cy + 17, cells) * 0.5,
         tone: hash(cx + 5, cy + 9, cells),
       };
-    }),
-  }));
+    });
+    const near = stones.map((_, i) =>
+      [-1, 0, 1].some((y) =>
+        [-1, 0, 1].some((x) => stones[((Math.floor(i / cells) + y + cells) % cells) * cells + (((i % cells) + x + cells) % cells)]),
+      ),
+    );
+    return { cells, stones, near };
+  });
+  const rowStarts = Float64Array.from({ length: 9 }, (_, row) => hash(row, 21, 9));
+  const bedTones = Float64Array.from({ length: 5 }, (_, n) => (hash(n, 1, 5) - 0.5) * 0.26);
   for (let y = 0; y < size; y++) {
     if (y % 8 === 0) yield;
     for (let x = 0; x < size; x++) {
@@ -125,8 +139,8 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
       const bedV = (v + wobble) * 5,
         bed = Math.floor(bedV),
         inBed = fract(bedV),
-        toneOf = (n: number) => (hash(((n % 5) + 5) % 5, 1, 5) - 0.5) * 0.26,
-        bedTone = toneOf(bed) + (toneOf(bed + 1) - toneOf(bed)) * smooth(0.72, 1, inBed),
+        tone0 = bedTones[((bed % 5) + 5) % 5],
+        bedTone = tone0 + (bedTones[(((bed + 1) % 5) + 5) % 5] - tone0) * smooth(0.72, 1, inBed),
         parting = smooth(0.1, 0, Math.abs(inBed - 0.9)) * smooth(0.45, 0.75, noise8(u * 8 + 3, v * 8 + 1));
       // Crumbled earth: clods of every size falling out of the face, thick in
       // some places and none in others, and dark where one came away.
@@ -139,9 +153,10 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
       let stone = 0,
         stoneTone = 0,
         seat = 0;
-      for (const { cells, stones } of beds) {
+      for (const { cells, stones, near } of beds) {
         const gx = u * cells,
           gy = v * cells;
+        if (!near[Math.floor(gy) * cells + Math.floor(gx)]) continue;
         for (let cy = Math.floor(gy) - 1; cy <= Math.floor(gy) + 1; cy++)
           for (let cx = Math.floor(gx) - 1; cx <= Math.floor(gx) + 1; cx++) {
             const s = stones[((cy + cells) % cells) * cells + ((cx + cells) % cells)];
@@ -167,7 +182,7 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
       // each row of them starting elsewhere; most have crumbled away.
       const spit = v * 9 + (coarse - 0.5) * 0.9,
         row = Math.floor(spit),
-        cutU = u * 9 + hash(row, 21, 9) * 9 + (middle - 0.5) * 0.45 + fract(spit) * 0.3,
+        cutU = u * 9 + rowStarts[((row % 9) + 9) % 9] * 9 + (middle - 0.5) * 0.45 + fract(spit) * 0.3,
         inCut = fract(cutU),
         kept = smooth(0.5, 0.72, noise9(u * 9 + 2, v * 9 + 5)),
         scoop = (inCut * 0.35 + smooth(0.12, 0, inCut) * 0.35 * smooth(0.02, 0.2, fract(spit))) * kept,
@@ -203,8 +218,15 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
       const i = (y * size + x) * 4;
       if (stone > 0.05) {
         const s = 0.5 + stoneTone * 0.2 + (grain - 0.5) * 0.16 + (fine - 0.5) * 0.12 + stone * 0.1;
-        diffuse.set([s * 240, s * 230, s * 214, 255], i);
-      } else diffuse.set([tone * 255, tone * 235, tone * 202, 255], i);
+        diffuse[i] = s * 240;
+        diffuse[i + 1] = s * 230;
+        diffuse[i + 2] = s * 214;
+      } else {
+        diffuse[i] = tone * 255;
+        diffuse[i + 1] = tone * 235;
+        diffuse[i + 2] = tone * 202;
+      }
+      diffuse[i + 3] = 255;
       height[y * size + x] =
         stone * 1.1 -
         (stone > 0.05 ? 0 : seat * 0.3) +
@@ -219,16 +241,5 @@ export function* cutEarthPixelsWork(size = cutEarthSize): Work<{ diffuse: Uint8A
       shine[y * size + x] = stone > 0.05 ? 36 + stone * 20 : 14 + (1 - coarse) * 20 + root * 20;
     }
   }
-  const at = (x: number, y: number) => height[((y + size) % size) * size + ((x + size) % size)];
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const dx = (at(x - 1, y) - at(x + 1, y)) * 4,
-        dy = (at(x, y - 1) - at(x, y + 1)) * 4;
-      const length = Math.hypot(dx, dy, 1);
-      normal.set(
-        [((dx / length) * 0.5 + 0.5) * 255, ((dy / length) * 0.5 + 0.5) * 255, ((1 / length) * 0.5 + 0.5) * 255, shine[y * size + x]],
-        (y * size + x) * 4,
-      );
-    }
-  return { diffuse, normal };
+  return { diffuse, normal: reliefNormals(height, size, 4, shine) };
 }

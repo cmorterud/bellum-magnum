@@ -10,6 +10,9 @@ import { Renderer } from "./rendering";
 
 it("keeps procedural surfaces periodic across negative world coordinates with valid normal maps", () => {
   for (const x of [-8, -3.4, -0.001, 0, 1.6, 7.9]) expect(lookNoise(x, 2.4, 8)).toBeCloseTo(lookNoise(x + 8, 2.4, 8), 10);
+  // A tile's own table holds what the untiled noise works out, and its two sides may differ.
+  for (const x of [0, 0.3, 6.9]) expect(lookNoise(x, 3.4, 8, 5)).toBe(lookNoise(x, 3.4));
+  expect(lookNoise(2.3, -1.6, 8, 5)).toBeCloseTo(lookNoise(2.3, 3.4, 8, 5), 10);
   for (const kind of ["mud", "wood"] as const) {
     const a = surfacePixels(kind, 32),
       b = surfacePixels(kind, 32);

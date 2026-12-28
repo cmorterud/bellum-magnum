@@ -1,3 +1,4 @@
+import { reliefNormals } from "./engine/render/relief-normals";
 import { coastDistance, type MapDefinition } from "./map";
 import { lookNoise } from "./battlefield-look";
 
@@ -96,8 +97,7 @@ export function coastalFoam(map: MapDefinition): CoastMesh {
   return foam;
 }
 export function coastalWaterNormals(size = 256) {
-  const pixels = new Uint8Array(size * size * 4),
-    heights = new Float32Array(size * size);
+  const heights = new Float32Array(size * size);
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
       const u = x / size,
@@ -107,13 +107,5 @@ export function coastalWaterNormals(size = 256) {
         Math.sin((u * 3 - v * 5) * Math.PI * 2) * 0.18 +
         lookNoise(u * 16, v * 16, 16) * 0.08;
     }
-  const at = (x: number, y: number) => heights[((y + size) % size) * size + ((x + size) % size)];
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const dx = (at(x - 1, y) - at(x + 1, y)) * 0.6,
-        dy = (at(x, y - 1) - at(x, y + 1)) * 0.6,
-        len = Math.hypot(dx, dy, 1);
-      pixels.set([((dx / len) * 0.5 + 0.5) * 255, ((dy / len) * 0.5 + 0.5) * 255, ((1 / len) * 0.5 + 0.5) * 255, 255], (y * size + x) * 4);
-    }
-  return pixels;
+  return reliefNormals(heights, size, 0.6);
 }

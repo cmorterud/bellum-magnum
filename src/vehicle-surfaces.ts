@@ -6,6 +6,8 @@
 // Channels, all linear 0..1: r paint shade (0.5 = as painted), g chipped
 // paint (0.3+ primer, 0.7+ bare steel), b rust runs, a 1 - oil and grease.
 // Render-only and pure: no simulation state, no RNG.
+import { reliefNormals } from "./engine/render/relief-normals";
+
 export const vehiclePlateSize = 512;
 /** Metres one plate tile covers. */
 export const vehiclePlateTile = 1.6;
@@ -79,7 +81,6 @@ export function vehiclePlateTexel(u: number, v: number) {
 /** The plate's detail (channels above) and normal maps, RGBA8 linear. */
 export function vehiclePlatePixels(size = vehiclePlateSize) {
   const detail = new Uint8Array(size * size * 4),
-    normal = new Uint8Array(size * size * 4),
     heights = new Float32Array(size * size),
     sources = new Float32Array(size * size),
     streaks = new Float32Array(size * size);
@@ -106,20 +107,7 @@ export function vehiclePlatePixels(size = vehiclePlateSize) {
         if (pass) detail[at * 4 + 2] = Math.round(clamp01(Math.max(sources[at], run * streaks[at])) * 255);
       }
   }
-  const strength = (1.6 * size) / 512;
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const h = (i: number, j: number) => heights[((j + size) % size) * size + ((i + size) % size)];
-      const dx = (h(x + 1, y) - h(x - 1, y)) * strength,
-        dy = (h(x, y + 1) - h(x, y - 1)) * strength,
-        len = Math.hypot(dx, dy, 1),
-        at = (y * size + x) * 4;
-      normal[at] = Math.round(128 - (dx / len) * 127);
-      normal[at + 1] = Math.round(128 - (dy / len) * 127);
-      normal[at + 2] = Math.round(128 + 127 / len);
-      normal[at + 3] = 255;
-    }
-  return { detail, normal };
+  return { detail, normal: reliefNormals(heights, size, (1.6 * size) / 512, undefined, true) };
 }
 
 /**
