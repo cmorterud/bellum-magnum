@@ -4,7 +4,7 @@
 // Locally, `npm run test:timings` runs the whole suite and rewrites the
 // committed tools/test-timings.json (only a fallback now). CI keeps the
 // numbers fresh by itself: every test shard writes a Vitest JSON report, and
-// ci.yml's "test-timings" job runs
+// ci.yml's "checks-passed" job runs
 //
 //   node tools/test-timings.mjs --files <vitest list> --base <timings used> --out <file> <report>...
 //

@@ -23,7 +23,6 @@ const production = {
   GITHUB_EVENT_NAME: "schedule",
   BUILD_RESULT: "success",
   TEST_RESULT: "success",
-  TIMINGS_RESULT: "success",
   COOP_RESULT: "success",
   PLAYABLE_RESULT: "success",
   RENDER_RESULT: "success",
@@ -45,14 +44,14 @@ const pr = {
 
 test("a deploy needs every check to pass", () => {
   assert.ok(passes(production));
-  for (const check of ["BUILD", "TEST", "TIMINGS", "COOP", "PLAYABLE", "RENDER"])
+  for (const check of ["BUILD", "TEST", "COOP", "PLAYABLE", "RENDER"])
     for (const result of ["failure", "skipped", "cancelled"])
       assert.ok(!passes({ ...production, [`${check}_RESULT`]: result }), `${check} ${result}`);
 });
 
 test("a PR needs its short list, and the maps only with the label", () => {
   assert.ok(passes(pr));
-  for (const check of ["BUILD", "TEST", "TIMINGS", "QUICK_PLAY", "SPEED"])
+  for (const check of ["BUILD", "TEST", "QUICK_PLAY", "SPEED"])
     for (const result of ["failure", "skipped", "cancelled"])
       assert.ok(!passes({ ...pr, [`${check}_RESULT`]: result }), `${check} ${result}`);
   assert.ok(!passes({ ...pr, RENDER_MAPS: "true" }));
@@ -67,4 +66,13 @@ test("a PR's quick battle never stands in for a deploy's play checks", () => {
     record.slice(0, record.indexOf("uses:")),
     /needs\.playable\.result == 'success' && needs\.coop-browser\.result == 'success'/,
   );
+});
+
+test("nothing passes before the shards are shown to have run every test file", () => {
+  const job = workflow.slice(workflow.indexOf("  checks-passed:")),
+    guard = job.indexOf("node tools/test-timings.mjs --files");
+  assert.ok(guard > 0 && guard < job.indexOf("- name: Name the source tree that passed"));
+  const step = job.slice(job.lastIndexOf("\n      - ", guard), guard);
+  assert.match(step, /if: needs\.tests\.result == 'success'\n/);
+  assert.doesNotMatch(step, /continue-on-error/);
 });
