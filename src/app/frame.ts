@@ -7,6 +7,7 @@ import type { Soldier } from "../sim-types";
 import { angleDelta } from "../ai/senses";
 import { coopState } from "./coop-state";
 import { recordFlight } from "../missions/brief";
+import { battleStartTick } from "./soldier";
 import { crewOf, planeOf } from "../missions/dawn/state";
 import { missionScript } from "../missions/scripts";
 import { airshipKit } from "../render/map-models";
@@ -693,7 +694,8 @@ function runFrame(now: number) {
       }
       simWorker?.flush();
       if (!coopMode) game.navigationDeadline = Infinity;
-      renderer.afterwards?.run(dt * 1000);
+      // Not in the first half second, which has enough to do.
+      if (game.tick > battleStartTick + 15) renderer.afterwards?.run(dt * 1000);
       // After a long frame, catch up over the next frames instead of
       // running a burst of ticks that makes the next frame long too. A
       // machine that can't keep up runs slower rather than spiralling.
