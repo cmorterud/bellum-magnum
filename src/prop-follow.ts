@@ -1,4 +1,4 @@
-import { backdropBoxMesh } from "./backdrop";
+import { addBoxes, emptyBoxMesh, packedBoxes } from "./backdrop";
 import {
   footingPatches,
   placeSettled,
@@ -44,15 +44,16 @@ export class PropFollow {
       else groups.set(key, [item]);
     }
     for (const [key, list] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
-      const mesh = backdropBoxMesh(list.flatMap((item) => item.boxes));
+      const boxes = emptyBoxMesh();
       const props: Placed[] = [];
       let start = 0;
       for (const item of list) {
-        const count = backdropBoxMesh(item.boxes).positions.length / 3;
+        const count = addBoxes(boxes, item.boxes) - start;
         props.push({ footing: propFooting(item, ground), start, count, state: "still" });
         start += count;
       }
-      const chunk = this.chunks.length;
+      const mesh = packedBoxes(boxes),
+        chunk = this.chunks.length;
       this.chunks.push({
         key,
         base: { positions: mesh.positions.slice(), normals: mesh.normals.slice() },

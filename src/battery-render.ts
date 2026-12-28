@@ -6,6 +6,7 @@
 // A gun is two meshes shared by all eight guns (carriage and barrel), so the
 // batteries cost 16 draw calls; shells in flight are streaks in the pooled
 // battle effects, drawn as the simulation's own falling shells are.
+import type { Work } from "./engine/sliced-work";
 import type { RenderScene } from "./render/scene";
 import * as pc from "playcanvas";
 import { drawTogether } from "./engine/render/drawn-together";
@@ -286,6 +287,16 @@ export class BatteryView {
         .flatMap((g) => g.root.findComponents("render") as pc.RenderComponent[]);
       if (guns.length) drawTogether(this.app, this.root, guns);
     }
+  }
+
+  /** What the first frame would make, a piece at a time. */
+  *ready(g: RenderScene): Work {
+    if (!g.artillery.enabled || g.map.sky || this.map === g.map) return;
+    batteryGuns(g.map);
+    yield "field guns";
+    this.build(g.map);
+    yield "field guns";
+    g.drawRules.batteryShots(this.plan);
   }
 
   reset() {

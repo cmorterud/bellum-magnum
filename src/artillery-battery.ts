@@ -12,8 +12,9 @@
 // lopsided arc of a howitzer shell rather than a thrown ball's.
 import { artilleryRules, nextAmbientShell, shellDrop, shellStart } from "./artillery";
 import { navalRules } from "./naval-gunfire";
-import { backdropHeight, backdropScenery } from "./backdrop";
-import { verdunBackdropScenery, verdunDeadZoneTrees } from "./verdun-backdrop";
+import { backdropHeight } from "./backdrop";
+import { fieldScenery } from "./field-scenery";
+import { verdunDeadZoneTrees } from "./verdun-backdrop";
 import { gasShellOffsets, gasShellTarget, gasStrikeRules } from "./gas";
 import { upcomingBarrageShells } from "./zero-hour";
 import { upcomingOpeningShells } from "./opening-shelling";
@@ -79,9 +80,8 @@ export interface BatteryGun {
 // The far scenery a gun must not stand in.
 function obstacles(map: MapDefinition): { x: number; z: number; r: number }[] {
   if (!map.backdrop) return [];
-  const boxes: { x: number; z: number; w: number; d: number }[] = dressed(map, "verdun-backdrop")
-    ? [...verdunBackdropScenery(map).boxes, ...verdunDeadZoneTrees(map).map((t) => ({ ...t, d: t.w }))]
-    : backdropScenery(map).boxes;
+  const boxes: { x: number; z: number; w: number; d: number }[] = [...fieldScenery(map).boxes];
+  if (dressed(map, "verdun-backdrop")) boxes.push(...verdunDeadZoneTrees(map).map((t) => ({ ...t, d: t.w })));
   return boxes.map((b) => ({ x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2 }));
 }
 

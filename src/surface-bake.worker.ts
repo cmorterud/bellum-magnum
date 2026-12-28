@@ -2,6 +2,7 @@
 // the main thread (src/surface-bake.ts). Several run at once.
 // A texture drawn before, on this browser and by this code, is read back instead.
 import { buildPiece } from "./built-pieces";
+import { farCrownArrays } from "./foliage";
 import type { FieldSurvey, PatchJob } from "./field-survey";
 import { churnOf, groundSurfacePixels } from "./ground-surface";
 import { GroundShaper } from "./ground-work";
@@ -74,6 +75,7 @@ function answer(message: Exclude<BakeRequest, { type: "ground" | "keep" | "ahead
     return message.keep ? keeping(ofField(`pieces-${fingerprint(message)}`), build) : build();
   }
   if (message.type === "sky") return hang(message);
+  if (message.type === "crowns") return keeping(ofField(`crowns-${fingerprint(message)}`), () => farCrownArrays(message.boxes));
   if (message.type === "hands")
     return keeping(`hands-${fingerprint(message)}`, () => message.poses.map(([side, pose]) => viewHandGeometry(side, pose)));
   return bake(message.kind);

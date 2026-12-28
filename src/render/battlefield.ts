@@ -16,7 +16,8 @@ import { coastalFoam, coastalWaterNormals, coastalRules } from "../coastal-scene
 import { boundaryWireGeometry } from "../boundary-wire";
 import { brazierSites } from "../atmosphere";
 import { dressingShare, fieldDressing, kits } from "../field-dressing";
-import { farCrowns, isFarCrown } from "../foliage";
+import { farWoods } from "./far-woods";
+import { isFarCrown } from "../foliage";
 import { bakedTextures, foliageMaterial, modelAtlas } from "./materials";
 import { nearCascades } from "../detail-budget";
 import { craterPonds, isGroundWire, noMansLandDebris } from "../no-mans-land";
@@ -25,8 +26,8 @@ import { clearOfMebus, germanLineParts } from "../german-line";
 import { PropFollow } from "../prop-follow";
 import { asOneProp, groupProps, propFooting } from "../prop-settle";
 import { dugoutBoxes, dugouts, paradosBags, scalingLadders, signboards, trenchProps, type RevetmentStyle } from "../trench-dressing";
-import { backdropBoxMesh, backdropGround, backdropLife, backdropScenery } from "../backdrop";
-import { verdunBackdropScenery, verdunDeadZoneTrees } from "../verdun-backdrop";
+import { backdropBoxMesh, backdropGround, backdropLife } from "../backdrop";
+import { verdunDeadZoneTrees } from "../verdun-backdrop";
 import { villageGardenProps } from "../village-outdoors";
 import { canalWaterGeometry } from "../canal-geometry";
 import { JoinedMeshes } from "../engine/render/joined-meshes";
@@ -63,7 +64,7 @@ import { flagDroop } from "../wind";
 import { onUnlessOff } from "../visual-switches";
 import { hillHeight, playArea, trenchGround, groundHeight, terrainPatchSize, type MapDefinition, type Box, swingClosed } from "../map";
 import type { Soldier } from "../sim-types";
-import { dressed, mapTraits } from "../map-traits";
+import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { prepareFall } from "./casualties";
 import { askForPieces, awaitPiece } from "./relight";
@@ -194,18 +195,18 @@ export function* buildMapSteps(self: Renderer): Work {
     yield "flood";
   }
   if (map.boundary) {
-    self.buildBoundaryWire();
+    yield* self.buildBoundaryWire();
     yield "boundary";
   }
   if (map.backdrop) {
-    self.buildBackdrop();
+    yield* self.buildBackdrop();
     yield "backdrop";
     if (map.woodland) {
       self.buildDeadZoneForest();
       yield "forest";
     }
     if (map.terrain?.trenchLines?.length) {
-      self.buildTrenchDressing();
+      yield* self.buildTrenchDressing();
       yield "trench dressing";
     }
     if (trenchGround(map) || map.noMansLand) {
@@ -307,7 +308,7 @@ function* layGround(self: Renderer, baker?: SurfaceBaker): Work {
       self.rebuildTerrainPatch(key);
       yield "terrain";
     }
-  while (self.terrainBlocks?.flush(4)) yield "terrain";
+  while (self.terrainBlocks?.flush(1)) yield "terrain";
 }
 
 export function* buildTrenchTerrain(self: Renderer): Work {
@@ -534,32 +535,36 @@ const cellSize = () => (onUnlessOff("meshcells") ? meshCellRules.size : Infinity
 
 // Distant land, the continuing front and its silhouettes as static
 // meshes, plus a few animated entities that Low quality leaves out.
-export function buildBackdrop(self: Renderer) {
+export function* buildBackdrop(self: Renderer): Work {
   const device = self.app.graphicsDevice,
     root = self.joint("backdrop", self.mapRoot);
   const ground = backdropGround(self.map),
     land = new pc.Mesh(device);
+  yield "backdrop";
   land.setPositions(ground.positions);
   land.setNormals(ground.normals);
   land.setUvs(0, ground.uvs!);
   land.setVertexStream(pc.SEMANTIC_TANGENT, vertexTangents(ground.positions, ground.normals, ground.tangentUvs!, ground.indices), 4);
   land.setColors(ground.colors);
   land.setIndices(ground.indices);
+  yield "backdrop";
   land.update(pc.PRIMITIVE_TRIANGLES);
+  yield "backdrop";
   const soil = self.surfaceMaterial("mud", "#ffffff");
   soil.diffuseVertexColor = true;
   soil.update();
-  const scenery = dressed(self.map, "verdun-backdrop") ? verdunBackdropScenery(self.map) : backdropScenery(self.map);
-  // Far woods in leaf; Low keeps their solid shapes.
-  const leafy = self.quality === "low" ? [] : scenery.boxes.filter(isFarCrown);
+  yield "backdrop";
+  const { scenery, leafy, crowns } = yield* farWoods(self);
   const solids = backdropBoxMesh(leafy.length ? scenery.boxes.filter((b) => !isFarCrown(b)) : scenery.boxes),
     shapes = new pc.Mesh(device);
+  yield "backdrop";
   if (solids.indices.length) {
     shapes.setPositions(solids.positions);
     shapes.setNormals(solids.normals);
     shapes.setColors(solids.colors);
     shapes.update(pc.PRIMITIVE_TRIANGLES);
   }
+  yield "backdrop";
   const painted = self.paintedMaterial();
   const wires = new pc.Mesh(device),
     wireLines = new Float32Array(scenery.lines);
@@ -578,15 +583,17 @@ export function buildBackdrop(self: Renderer) {
     ...(wireLines.length ? [new pc.MeshInstance(wires, self.wireMaterial("#2b2824"), root)] : []),
   ];
   // castShadows: false on the component: its default (on) would overwrite each instance's own flag.
-  if (leafy.length) {
-    const data = farCrowns(leafy),
-      leaves = new pc.Mesh(device);
-    leaves.setPositions(data.positions);
-    leaves.setNormals(data.normals);
-    leaves.setUvs(0, data.uvs);
-    leaves.setColors(data.colors);
+  if (crowns) {
+    yield "backdrop";
+    const leaves = new pc.Mesh(device);
+    leaves.setPositions(crowns.positions);
+    leaves.setNormals(crowns.normals);
+    leaves.setUvs(0, crowns.uvs);
+    leaves.setColors(crowns.colors);
     leaves.update(pc.PRIMITIVE_TRIANGLES);
-    instances.push(...cells(leaves, data, foliageMaterial(self)));
+    yield "backdrop";
+    instances.push(...cells(leaves, crowns, foliageMaterial(self)));
+    yield "backdrop";
   }
   root.addComponent("render", { meshInstances: instances, castShadows: false });
   const life = self.joint("backdrop life", root);
@@ -918,7 +925,7 @@ export function buildFieldDressing(self: Renderer) {
   }
 }
 
-export function buildTrenchDressing(self: Renderer) {
+export function* buildTrenchDressing(self: Renderer): Work {
   const device = self.app.graphicsDevice,
     root = self.joint("trench dressing", self.mapRoot);
   const props = trenchProps(self.map, brazierSites(self.map));
@@ -927,20 +934,20 @@ export function buildTrenchDressing(self: Renderer) {
   const ground = (x: number, z: number) => groundHeight(x, z, self.map);
   const german = germanLineParts(self.map),
     gallipoli = gallipoliDressingParts(self.map);
-  self.propFollow = new PropFollow(
-    [
-      ...groupProps(paradosBags(self.map).filter(clearOfMebus(self.map))),
-      ...groupProps(props.boxes),
-      ...groupProps(scalingLadders(self.map)),
-      ...groupProps(german.loose),
-      ...groupProps(gallipoli.loose),
-      // The litter between the lines goes with the ground it lies on, too.
-      ...groupProps(trenchGround(self.map) || self.map.noMansLand ? noMansLandDebris(self.map) : []),
-      ...groupProps([...dugouts(self.map).flatMap((d, i) => asOneProp(dugoutBoxes(d), i)), ...german.fixed, ...gallipoli.fixed], true),
-    ],
-    ground,
-    terrainPatchSize,
-  );
+  yield "trench dressing";
+  const pieces = [
+    ...groupProps(paradosBags(self.map).filter(clearOfMebus(self.map))),
+    ...groupProps(props.boxes),
+    ...groupProps(scalingLadders(self.map)),
+    ...groupProps(german.loose),
+    ...groupProps(gallipoli.loose),
+    // The litter between the lines goes with the ground it lies on, too.
+    ...groupProps(trenchGround(self.map) || self.map.noMansLand ? noMansLandDebris(self.map) : []),
+    ...groupProps([...dugouts(self.map).flatMap((d, i) => asOneProp(dugoutBoxes(d), i)), ...german.fixed, ...gallipoli.fixed], true),
+  ];
+  yield "trench dressing";
+  self.propFollow = new PropFollow(pieces, ground, terrainPatchSize);
+  yield "trench dressing";
   self.propMeshes = new JoinedMeshes(device, self.propFollow.chunks);
   const dressing = self.propMeshes.meshes.map((mesh) => {
     const instance = new pc.MeshInstance(mesh, self.paintedMaterial(), root);
@@ -1024,6 +1031,7 @@ export function buildTrenchDressing(self: Renderer) {
       .map(([m]) => m as pc.MeshInstance),
   ];
   root.addComponent("render", { meshInstances: instances });
+  yield "trench dressing";
   // A lone piece follows the ground under `foot` (or the wall it hangs on) and goes with it.
   const piece = (entity: pc.Entity, foot: { x: number; z: number }, fixed = false) => {
     const footing = propFooting({ boxes: [{ x: foot.x, y: 0, z: foot.z, w: 0.3, h: 0.1, d: 0.3, color: "#000000" }], fixed }, ground);
@@ -1115,9 +1123,10 @@ export function buildTrenchDressing(self: Renderer) {
 }
 
 // One mesh of pickets and one of line wires for the whole boundary belt.
-export function buildBoundaryWire(self: Renderer) {
+export function* buildBoundaryWire(self: Renderer): Work {
   const wire = boundaryWireGeometry(self.map);
   if (!wire.lines.length) return;
+  yield "boundary";
   const device = self.app.graphicsDevice,
     root = self.joint("boundary wire", self.mapRoot);
   const pickets = new pc.Mesh(device);
@@ -1129,6 +1138,7 @@ export function buildBoundaryWire(self: Renderer) {
   strands.setPositions(wire.lines);
   strands.setNormals(new Float32Array(wire.lines.length).map((_, i) => (i % 3 === 1 ? 1 : 0)));
   strands.update(pc.PRIMITIVE_LINES);
+  yield "boundary";
   const posts = new pc.MeshInstance(pickets, self.material("#3a332a"), root);
   const strand = self.wireMaterial("#2b2824"),
     // Every two corners a strand, in order.
@@ -1573,7 +1583,11 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   else yield* falls;
   self.batchGroup = -1;
   // Stand-ins left over or rebuilt change the batch; otherwise it is current.
-  if (built || kept.size < standInCount || !standIns) self.app.batcher!.generate([...self.actorBatches, ...self.weaponBatches]);
+  if (built || kept.size < standInCount || !standIns)
+    for (const group of [...self.actorBatches, ...self.weaponBatches].sort((a, b) => a - b)) {
+      self.app.batcher!.generate([group]);
+      yield "soldiers";
+    }
   self.boundSoldiers();
   // The player's own hands, a pose at a time so the page stays live.
   for (const [side, pose] of viewHandMeshes) {

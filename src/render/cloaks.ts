@@ -382,7 +382,7 @@ export class CloakView {
 }
 
 /** A cloth's two tiles: from the worker when it baked them, else drawn here. */
-function installCloakCloth(self: Renderer, cloth: CloakCloth) {
+export function installCloakCloth(self: Renderer, cloth: CloakCloth) {
   if (self.textures.has(`cloak-${cloth}-diffuse`)) return;
   const baker = self.surfaceBaker?.live ? self.surfaceBaker : undefined,
     data = baker ? undefined : cloakClothPixels(cloth);

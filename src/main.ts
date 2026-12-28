@@ -369,6 +369,7 @@ try {
     // first of the enemy's to fall stops the picture while it is made.
     const { x, y, z } = standIn.players[0];
     for (const p of new Map(standIn.players.map((q) => [q.inventory?.primary?.id, q])).values()) dropOnDeath(standIn, { ...p, x, y, z });
+    yield "soldiers";
     gasScreen.prepare(standIn, standIn.players[0]);
     performance.mark("load:stand-ins");
     yield "soldiers";

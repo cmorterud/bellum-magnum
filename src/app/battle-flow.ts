@@ -273,6 +273,7 @@ export function* makeBattleAhead(): Work {
   openAudio();
   yield "soldiers";
   yield* renderer.resetSteps(battle);
+  yield "soldiers";
   // Drawn once from his eyes: what a first frame has to make is made now.
   renderer.draw(battle, 1, 0);
   ahead = { game: battle, made };

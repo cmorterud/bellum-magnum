@@ -350,8 +350,26 @@ export const isFarCrown = (b: BackdropBox) => {
   const [r, g, blue] = linear(b.color);
   return g >= r && g > blue;
 };
+/** The crowns as a worker sends them. */
+export interface FarCrowns {
+  positions: Float32Array;
+  normals: Float32Array;
+  uvs: Float32Array;
+  colors: Float32Array;
+  indices: Uint32Array;
+}
+export function farCrownArrays(boxes: readonly BackdropBox[]): FarCrowns {
+  const { positions, normals, uvs, colors, indices } = farCrowns(boxes);
+  return {
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    uvs: Float32Array.from(uvs),
+    colors: Float32Array.from(colors),
+    indices: Uint32Array.from(indices),
+  };
+}
 /** Leaf crowns in place of those shapes, all in one mesh. */
-export function farCrowns(boxes: BackdropBox[]): FoliageGeometry {
+export function farCrowns(boxes: readonly BackdropBox[]): FoliageGeometry {
   const out: FoliageGeometry = { positions: [], normals: [], uvs: [], indices: [], colors: [] };
   for (const [i, b] of boxes.entries()) {
     const fir = b.shape === "spire",

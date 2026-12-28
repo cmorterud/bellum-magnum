@@ -781,11 +781,22 @@ const bagShape = (() => {
   }
   return { vertices, indices };
 })();
-export function backdropBoxMesh(boxes: BackdropBox[]): BackdropMesh {
-  const positions: number[] = [],
-    normals: number[] = [],
-    colors: number[] = [],
-    indices: number[] = [];
+/** A mesh of boxes still being added to. */
+export type BoxMesh = Record<"positions" | "normals" | "colors" | "indices", number[]>;
+export const emptyBoxMesh = (): BoxMesh => ({ positions: [], normals: [], colors: [], indices: [] });
+export function backdropBoxMesh(boxes: readonly BackdropBox[]): BackdropMesh {
+  const mesh = emptyBoxMesh();
+  addBoxes(mesh, boxes);
+  return packedBoxes(mesh);
+}
+export const packedBoxes = ({ positions, normals, colors, indices }: BoxMesh): BackdropMesh => ({
+  positions: new Float32Array(positions),
+  normals: new Float32Array(normals),
+  colors: new Float32Array(colors),
+  indices: new Uint32Array(indices),
+});
+/** Adds the boxes to the end of `mesh`, and tells how many corners it then has. */
+export function addBoxes({ positions, normals, colors, indices }: BoxMesh, boxes: readonly BackdropBox[]) {
   const faces = [
     [
       [1, 0, 0],
@@ -884,12 +895,7 @@ export function backdropBoxMesh(boxes: BackdropBox[]): BackdropMesh {
       indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
     }
   }
-  return {
-    positions: new Float32Array(positions),
-    normals: new Float32Array(normals),
-    colors: new Float32Array(colors),
-    indices: new Uint32Array(indices),
-  };
+  return positions.length / 3;
 }
 
 // Kite balloons tethered behind each line, and smoke rising from distant fires.
