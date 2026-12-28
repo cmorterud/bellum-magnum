@@ -287,7 +287,7 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   if (e.phase === "stage" && e.stage === "car") return { text: "CAR COMING · GET IN", good: true };
   if (e.phase === "stage" && e.stage === "home") return { text: "GO · DRIVE TO THE RAILHEAD", good: true };
   if (e.phase === "caught") return { text: "ENGINE CAR GONE", good: true };
-  if (e.phase === "ride" || e.phase === "horse") return rideNotice(g, e);
+  if (e.phase === "ride" || e.phase === "horse" || e.phase === "stand") return rideNotice(g, e);
   if (e.phase === "lost" && g.mission?.ride) return { text: `WELL BLOWN UP · ${e.label.toUpperCase()}`, good: false };
   if (e.phase === "lost") return { text: "THEY CUT THE WHEEL FREE · TIE IT AGAIN", good: false };
   if (e.phase === "stage" && e.stage === "wheel") return { text: "GO DOWN TO THE CONTROL CAR · TAKE THE WHEEL", good: true };

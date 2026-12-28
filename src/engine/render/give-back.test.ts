@@ -21,3 +21,18 @@ it("destroys a buffer and its copy on the page", () => {
   destroyBuffer(buffer);
   expect(copy.byteLength).toBe(0);
 });
+
+it("leaves the graphics memory count where it was, whether or not a buffer reached the card", () => {
+  const device = multiDrawDevice(),
+    count = (device as unknown as { _vram: { vb: number; ib: number } })._vram,
+    format = new pc.VertexFormat(device, [{ semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 }]),
+    before = { ...count };
+  for (const sent of [false, true]) {
+    const buffers = [new pc.VertexBuffer(device, format, 10), new pc.IndexBuffer(device, pc.INDEXFORMAT_UINT16, 12)];
+    for (const buffer of buffers) {
+      if (sent) buffer.unlock();
+      destroyBuffer(buffer);
+    }
+    expect(count).toEqual(before);
+  }
+});

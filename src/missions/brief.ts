@@ -64,7 +64,7 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     name: "The Last Charge",
     line: "Ride with a hundred horses. Jump the trenches. Save the wells.",
     intention:
-      "Ride in the front line of a cavalry charge at Beersheba. Gallop over a kilometre of open ground and jump the trenches. Then stop the machine guns, and save the wells before the enemy blows them up.",
+      "Ride in the front line of a cavalry charge at Beersheba. Gallop over a kilometre of open ground and jump the trenches. Then stop the machine guns, save the wells before the enemy blows them up, and hold them until help comes.",
     method:
       "W goes faster, one press at a time, and S slows down. The horse turns where you look. Hold fire to use your sabre. Jump over trenches, and spur him on with Shift. Stay with the line: our own shells land ahead of it. If your horse is hit, another one comes for you. Use the interact key to get on or off.",
     veteran: "On Hard there are more machine guns, and less time to save the wells.",

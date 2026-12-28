@@ -8,9 +8,10 @@ import { Game } from "../simulation";
 import "./all";
 import { chargeBeatRules } from "./charge-beats";
 import { chargeSetting } from "./charge";
-import { forParty } from "./crew";
+import { bringOn, enemies, forParty } from "./crew";
 import { CoopRoom } from "../coop/room";
 import { coopSetup } from "../coop/protocol";
+import { burning, standRules } from "./charge-stand";
 import { finish, resumeOf } from "./flow";
 import { paceRules, resting, stepPace } from "./pacing";
 import { missionMap, missionOf, missionScript, supportsMission } from "./scripts";
@@ -166,7 +167,7 @@ describe("starting again from the last big step", () => {
     for (const step of missionScript("charge").steps!) {
       const g = again(step.id, [0, 1]),
         m = g.mission!;
-      expect(m.stage).toBe(step.id === "guns" ? "split" : step.id);
+      expect(m.stage).toBe(step.id === "guns" ? "split" : step.id.replace("-2", ""));
       expect(m.seed).toBe(before.seed);
       for (let i = 0; i < 60; i++) g.stepPlayers(new Map([0, 1].map((id) => [id, idle()])));
       expect(m.result).toBeUndefined();
@@ -197,6 +198,67 @@ describe("starting again from the last big step", () => {
     for (let i = 0; i < 20; i++) room.step(1000 + i * 17);
     const seen = structuredClone(room.snapshot()).mission!;
     expect(seen).toMatchObject({ step: "wells", stage: "wells", seed: 7, before: { spent: 3000, goes: 2 } });
+  });
+});
+
+describe("the last stand at the wells", () => {
+  const begun = () => {
+    const g = new Game(
+      new WorldCollision(map),
+      true,
+      14400,
+      99,
+      {},
+      {
+        map,
+        humanPlayerIds: [0],
+        humanTeam: "blue",
+        missionFrom: { step: "stand-2", seed: 7, spent: 0, goes: 1 },
+      },
+    );
+    // Nobody can hurt him, so that only the wells decide it.
+    const run = (seconds: number, until = () => false) => {
+      for (let i = 0; i < seconds * 30 && !g.mission!.result && !until(); i++) {
+        g.players[0].hp = 100;
+        g.players[0].protectedUntil = g.tick + 60;
+        g.stepPlayers(new Map([[0, idle()]]));
+      }
+    };
+    return { g, m: g.mission!, run };
+  };
+  const lit = (m: ReturnType<typeof begun>["m"]) => burning(m) !== undefined;
+  it("lights a well nobody keeps, and loses it unless the fuse is cut", () => {
+    const { g, m, run } = begun();
+    const man = (seconds: number) => {
+      const w = m.goals.find((q) => q.open && !q.reach)!;
+      const p = bringOn(g, m, { x: w.x - 2.4, y: w.y, z: w.z }, { kind: "storm", goal: { x: w.x - 2.4, y: w.y, z: w.z } })!;
+      run(seconds, () => {
+        p.hp = 100;
+        return lit(m);
+      });
+    };
+    man(8);
+    expect(lit(m)).toBe(true);
+    const goal = m.goals.find((q) => q.open && q.reach > 0)!;
+    expect(goal.mark).toBe("CUT THE FUSE");
+    goal.done = true;
+    missionScript("charge").done(g, m, goal, g.players[0]);
+    expect(lit(m)).toBe(false);
+    expect(goal).toMatchObject({ open: true, done: false, reach: 0, mark: "HOLD" });
+    man(8);
+    expect(lit(m)).toBe(true);
+    run(30);
+    expect(m.result).toBe("failed");
+    expect(resumeOf(m)?.step).toBe("stand-2");
+  });
+  it("is won when the column comes, and then they run", () => {
+    const { g, m, run } = begun();
+    run(10);
+    expect(enemies(g).filter((p) => p.hp > 0).length).toBeGreaterThan(2);
+    m.since = g.tick - standRules.seconds.regular * 30;
+    run(1);
+    expect(m.result).toBe("won");
+    for (const p of enemies(g)) if (p.hp > 0) expect(m.roles[p.id].kind).toBe("run");
   });
 });
 

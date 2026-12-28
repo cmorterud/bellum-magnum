@@ -19,12 +19,12 @@ export const chargeBeatRules = {
 const R = chargeBeatRules;
 
 /** Out of the middle of the town, or from behind the houses at its north or south end. */
-const waysIn = (s: ChargeSetting) => [
+export const waysIn = (s: ChargeSetting) => [
   { x: s.town.x + 2, z: s.town.z },
   { x: s.town.x + 2, z: s.town.z - s.half * 0.88 },
   { x: s.town.x + 2, z: s.town.z + s.half * 0.88 },
 ];
-const row = (g: Pick<Game, "map">, from: { x: number; z: number }, k: number, yaw: number): Post => {
+export const row = (g: Pick<Game, "map">, from: { x: number; z: number }, k: number, yaw: number): Post => {
   const x = from.x - (k % 2) * 1.8,
     z = from.z + (k - 2) * 1.9;
   return { x, z, y: groundHeight(x, z, g.map), yaw };
