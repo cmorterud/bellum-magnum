@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { give, type Span, take } from "./spans";
+import { sortByPlace, type StillPart, stillPartRules } from "./still-parts";
 
 // Scenery that stands still cast its shadows as one draw for each 32 m block of
 // ground and each cell of scenery, in every cascade: about 135 of the 250 to
@@ -15,11 +16,14 @@ import { give, type Span, take } from "./spans";
 // ground does. The near cascade is 50 m across and its shadows come in at a
 // slant, so it took in 17 blocks of ground of 32 m, most of each out of its
 // reach: three triangles in five of these shadows were ground (2026-12-28).
+// Houses and trench works are sorted into such parts here (still-parts.ts).
 
 export const stillCasterRules = {
   // Corners (3 MB) and triangle corners (2 MB) in one buffer; a larger shape gets its own.
   vertices: 262144,
   indices: 524288,
+  // Triangle corners of a sorted shape, out of reach, that are drawn all the same when that joins two stretches.
+  bridge: 192,
 };
 
 export type StillShape = {
@@ -33,11 +37,16 @@ export type StillShape = {
   divide(parts: readonly StillPart[]): void;
   remove(): void;
 };
-export type StillPart = { count: number; box: pc.BoundingBox };
-export type StillLook = { cull: number; cascades: number; layers: readonly number[] };
+export type StillLook = {
+  cull: number;
+  cascades: number;
+  layers: readonly number[];
+  /** Sorted into parts by place, for a shape that does not say its own. */
+  sorted?: boolean;
+};
 
 type Commands = { add(i: number, count: number, instances: number, from: number): void; update(count: number): void };
-type Slot = { page: Page; vertices: Span; indices: Span; count: number; box: pc.BoundingBox; parts: readonly StillPart[] };
+type Slot = { page: Page; vertices: Span; indices: Span; count: number; box: pc.BoundingBox; parts: readonly StillPart[]; sorted: boolean };
 type Page = {
   look: StillLook;
   instance: pc.MeshInstance;
@@ -55,7 +64,7 @@ export class StillCasters {
   private node = new pc.GraphNode("still shadows");
   constructor(
     private app: pc.AppBase,
-    private rules = stillCasterRules,
+    private rules: { vertices: number; indices: number; bridge?: number } = stillCasterRules,
   ) {}
 
   get size() {
@@ -75,6 +84,7 @@ export class StillCasters {
         if (!vertices || !indices.length) return drop();
         slot ??= this.room(look, vertices, indices.length);
         slot.parts = [];
+        slot.sorted = !!look.sorted;
         place(slot, 0, positions, box);
         write(slot, indices, count);
       },
@@ -110,7 +120,7 @@ export class StillCasters {
       give(page.freeVertices, v);
       return undefined;
     }
-    const slot = { page, vertices: v, indices: i, count: 0, box: new pc.BoundingBox(), parts: [] },
+    const slot = { page, vertices: v, indices: i, count: 0, box: new pc.BoundingBox(), parts: [], sorted: false },
       at = page.slots.findIndex((s) => s.indices.from > i.from);
     page.slots.splice(at < 0 ? page.slots.length : at, 0, slot);
     return slot;
@@ -160,7 +170,7 @@ export class StillCasters {
     instance.receiveShadow = false;
     instance.shadowCascadeMask = look.cascades;
     (instance as unknown as { _updateAabb: boolean })._updateAabb = false;
-    instance.isVisibleFunc = (camera: pc.Camera) => reaches(page, camera);
+    instance.isVisibleFunc = (camera: pc.Camera) => reaches(page, camera, this.rules.bridge ?? 0);
     for (const id of look.layers) this.app.scene.layers.getLayerById(id)?.addShadowCasters([instance]);
     this.pages.push(page);
     return page;
@@ -179,12 +189,13 @@ function write(slot: Slot, indices: ArrayLike<number>, count: number) {
     at = slot.indices.from;
   slot.count = count;
   for (let i = 0; i < count; i++) page.triangles[at + i] = indices[i] + vertices.from;
+  if (slot.sorted) slot.parts = count < stillPartRules.least ? [] : sortByPlace(page.corners, page.triangles, at, count);
   if (count) page.instance.mesh!.indexBuffer[0].unlock(at * 4, count * 4);
 }
 
 // Asked as a shadow camera, already aimed for this frame, picks its casters.
 // The camera is then as deep as the picked shapes' boxes, as when each cast alone.
-function reaches({ instance, slots }: Page, camera: pc.Camera) {
+function reaches({ instance, slots }: Page, camera: pc.Camera, bridge: number) {
   let most = 0;
   for (const { parts } of slots) most += parts.length || 1;
   const commands = (instance as unknown as { setMultiDraw(c: { camera: pc.Camera }, most: number): Commands }).setMultiDraw(
@@ -205,7 +216,7 @@ function reaches({ instance, slots }: Page, camera: pc.Camera) {
     }
     to = first + count;
   };
-  for (const { box, count, indices, parts } of slots) {
+  for (const { box, count, indices, parts, sorted } of slots) {
     if (!count || !frustum.containsAabb(box)) continue;
     if (any) reach.add(box);
     else reach.copy(box);
@@ -214,9 +225,15 @@ function reaches({ instance, slots }: Page, camera: pc.Camera) {
       take(indices.from, count);
       continue;
     }
-    let first = indices.from;
+    let first = indices.from,
+      skipped = 0;
     for (const part of parts) {
-      if (part.count && frustum.containsAabb(part.box)) take(first, part.count);
+      if (part.count && frustum.containsAabb(part.box)) {
+        // Only between two parts of one shape: what lies between shapes may be nobody's.
+        const over = first - skipped === to && to > from && sorted && skipped <= bridge ? skipped : 0;
+        take(first - over, part.count + over);
+        skipped = 0;
+      } else skipped += part.count;
       first += part.count;
     }
   }

@@ -5,7 +5,7 @@ import { cameraOver, drawnBy, multiDrawDevice, stillCasters } from "./still-cast
 
 const look = { cull: pc.CULLFACE_NONE, cascades: 255, layers: [pc.LAYERID_WORLD] };
 
-function world(rules = { vertices: 12, indices: 12 }) {
+function world(rules: { vertices: number; indices: number; bridge?: number } = { vertices: 12, indices: 12 }) {
   const device = multiDrawDevice(),
     scene = new pc.Scene(device),
     layer = new pc.Layer({ id: pc.LAYERID_WORLD });
@@ -109,4 +109,54 @@ test("other cascades, faces and full buffers get a draw of their own", () => {
   expect(made).toHaveLength(5);
   expect(made.map((m) => m.shadowCascadeMask)).toEqual([255, 255, 1, 255, 255]);
   expect(made.map((m) => first(drawnBy(m, cameraOver(9)).corners).length)).toEqual([4, 1, 1, 1, 9]);
+});
+
+test("a shape sorted by place leaves out what stands out of reach, and draws every triangle once", () => {
+  const { layer, casters } = world({ vertices: 6000, indices: 6000 }),
+    // Eight heaps of 100 triangles 10 m apart, dealt out like cards.
+    xs = Array.from({ length: 800 }, (_, i) => (i % 8) * 10 + 1),
+    positions = Float32Array.from(xs.flatMap((x, i) => [x, i, 0, x + 1, i, 0, x, i, 1])),
+    list = Uint16Array.from({ length: 2400 }, (_, i) => i),
+    box = new pc.BoundingBox(new pc.Vec3(20, 400, 0), new pc.Vec3(52, 400, 1)),
+    shape = casters.add({ ...look, sorted: true });
+  shape.set(positions, list, box);
+  const [caster] = stillCasters(layer),
+    all = drawnBy(caster, cameraOver(100)),
+    near = drawnBy(caster, cameraOver(25)),
+    byHeight = (corners: number[][]) => [...corners].sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
+  expect(all.stretches).toBe(1);
+  expect(byHeight(all.corners)).toEqual(byHeight(Array.from(list, (i) => [...positions.subarray(i * 3, i * 3 + 3)])));
+  expect(near.stretches).toBe(1);
+  expect(new Set(first(near.corners))).toEqual(new Set([1, 11, 21]));
+  expect(near.corners).toHaveLength(900);
+  // It gives up some triangles, in the order it first had them.
+  shape.trim(list, 1800);
+  expect(first(drawnBy(caster, cameraOver(25)).corners)).toHaveLength(225);
+  expect(first(drawnBy(caster, cameraOver(100)).corners)).toHaveLength(600);
+});
+
+test("a few triangles out of reach are drawn to join two stretches, never those between two shapes", () => {
+  const { layer, casters } = world({ vertices: 6000, indices: 6000, bridge: 6 }),
+    // Heaps side by side, and what an odd shape between them leaves free.
+    heaps = (...counts: number[]) => {
+      const strips = counts.map((count, i) => strip(i * 10 + 1, count)),
+        n = counts.reduce((a, b) => a + b, 0);
+      return [
+        Float32Array.from(strips.flatMap(([p]) => [...p])),
+        Uint16Array.from({ length: n * 3 }, (_, i) => i),
+        new pc.BoundingBox(new pc.Vec3(0, 0, 0), new pc.Vec3(99, 1, 1)),
+      ] as const;
+    },
+    add = (...counts: number[]) => casters.add({ ...look, sorted: true }).set(...heaps(...counts)),
+    // Sees all but the second heap.
+    camera = { id: 1, frustum: { containsAabb: (b: pc.BoundingBox) => Math.abs(b.center.x - 11.5) > 1 } } as unknown as pc.Camera;
+  add(300, 2, 300);
+  add(300, 3, 300);
+  const drawn = drawnBy(stillCasters(layer)[0], camera);
+  expect(first(drawn.corners)).toHaveLength(1202);
+  expect(drawn.stretches).toBe(2);
+  casters.add(look).set(...strip(11));
+  casters.add(look).set(...strip(5));
+  // The one out of reach is a shape of its own.
+  expect(drawnBy(stillCasters(layer)[0], camera).stretches).toBe(3);
 });

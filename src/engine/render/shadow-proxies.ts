@@ -218,7 +218,7 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
         else box.add(mi.aabb);
       });
       // Both faces, so a material that drew either side still casts.
-      const shape = casters.add({ cull: pc.CULLFACE_NONE, cascades: mask, layers: [...group.layers] });
+      const shape = casters.add({ cull: pc.CULLFACE_NONE, cascades: mask, layers: [...group.layers], sorted: true });
       shape.set(positions, indices, box, k);
       for (const { mi } of parts) mi.castShadow = false;
       made.push({ shape, indices, mask, sources: merged });
