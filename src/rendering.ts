@@ -5,6 +5,7 @@ import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { installSkipUnseenLight } from "./engine/render/skip-unseen-light";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
+import type { JoinedMeshes } from "./engine/render/joined-meshes";
 import { skipFirstBatch } from "./engine/render/batch-ids";
 import { installBufferPages } from "./engine/render/buffer-pages";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
@@ -679,7 +680,7 @@ export class Renderer {
   // one mesh per chunk, and the lone pieces (lanterns, embers, signboards) that
   // move with the ground under them or go.
   propFollow?: PropFollow;
-  propMeshes: { mesh: pc.Mesh; instance: pc.MeshInstance }[] = [];
+  propMeshes?: JoinedMeshes;
   propPieces: { entity: pc.Entity; footing: Footing; y: number; gone?: boolean }[] = [];
   propStrands: {
     mesh: pc.Mesh;

@@ -29,6 +29,7 @@ import { backdropBoxMesh, backdropGround, backdropLife, backdropScenery } from "
 import { verdunBackdropScenery, verdunDeadZoneTrees } from "../verdun-backdrop";
 import { villageGardenProps } from "../village-outdoors";
 import { canalWaterGeometry } from "../canal-geometry";
+import { JoinedMeshes } from "../engine/render/joined-meshes";
 import { meshCellRules, meshCells } from "../engine/render/mesh-cells";
 import { SceneryBatches } from "../engine/render/scenery-batches";
 import { settledRules } from "../settled-casualties";
@@ -489,7 +490,7 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.relightQueue = [];
   self.groundDecor = [];
   self.propFollow = undefined;
-  self.propMeshes = [];
+  self.propMeshes = undefined;
   self.propPieces = [];
   self.propStrands = [];
   for (const mesh of self.waterMeshes) mesh.destroy();
@@ -940,16 +941,11 @@ export function buildTrenchDressing(self: Renderer) {
     ground,
     terrainPatchSize,
   );
-  self.propMeshes = self.propFollow.chunks.map((chunk) => {
-    const mesh = new pc.Mesh(device);
-    mesh.setPositions(chunk.positions);
-    mesh.setNormals(chunk.normals);
-    mesh.setColors(chunk.colors);
-    mesh.setIndices(chunk.indices);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
+  self.propMeshes = new JoinedMeshes(device, self.propFollow.chunks);
+  const dressing = self.propMeshes.meshes.map((mesh) => {
     const instance = new pc.MeshInstance(mesh, self.paintedMaterial(), root);
     instance.castShadow = true;
-    return { mesh, instance };
+    return instance;
   });
   const cable = new pc.Mesh(device),
     cableLines = new Float32Array(props.cable);
@@ -1019,7 +1015,7 @@ export function buildTrenchDressing(self: Renderer) {
   cableInstance.castShadow = waterInstance.castShadow = false;
   // Short lines (Gallipoli's) may have no cable or sump water: leave empty meshes out.
   const instances = [
-    ...self.propMeshes.map((p) => p.instance),
+    ...dressing,
     ...[
       [cableInstance, cableLines.length],
       [waterInstance, wi.length],
