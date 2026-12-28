@@ -1701,7 +1701,7 @@ function routeHeading(g: Game, t: Tank, goal: Vec): number | undefined {
     // stall of its own (Ypres capture the flag, 2 to 5 of them in ten
     // minutes). It gets what room the tick has left, never less than
     // floorChecksPerTick, and goes on next tick as it does anyway.
-    const room = Math.floor((botWorkRules.ceiling - g.scheduler.usedAll(g.tick)) / botWorkRules.unitsPerTankCheck);
+    const room = Math.floor((botWorkRules.ceiling * g.scheduler.pace - g.scheduler.usedAll(g.tick)) / botWorkRules.unitsPerTankCheck);
     const budget =
       route || tankPlans(g.tanks).routed.has(t.id)
         ? Math.min(routeRules.checksPerTick, Math.max(routeRules.floorChecksPerTick, room))

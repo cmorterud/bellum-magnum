@@ -147,6 +147,11 @@ const inputState = (stepTicks: StepTicks) => ({
   fair: new FairPlayStats(),
 });
 
+// Each tick's share for the bots here (BotScheduler.pace). At 0.3, steps over their time
+// fell from 12% to 7% on Mons and 7% to 4% on Gallipoli, and 0.15 did no better (Node with no
+// optimizing compiler, 2026-12-28). At a quarter bots still passed every progress battle.
+const roomPace = 0.25;
+
 export class CoopRoom {
   readonly game: Game;
   // The seats this room has: a squad's four, or a public battle's (src/coop/protocol.ts roomSeats).
@@ -244,6 +249,7 @@ export class CoopRoom {
     this.game.navigationChecks = coopNavigationChecks;
     this.game.navigationSteps = coopNavigationSteps;
     this.game.navigationRestart = false;
+    this.game.scheduler.pace = roomPace;
     this.game.hitHistory = new HitHistory();
     warmTankRoutes(this.game);
     if (mapTraits(map).practice) this.drill = new RoomDrill(this.game);
