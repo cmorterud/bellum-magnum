@@ -15,6 +15,7 @@ import type { CoverCard } from "../loading-cover";
 import { sitePage, sitePath, type SitePage } from "../visit";
 import { ChoiceStore, deployQuery } from "./choices";
 import { calmMotion, html, type Page, whenIdle } from "./dom";
+import { firstVisit } from "../first-visit";
 import { coverCard } from "./card";
 import { firstCover } from "./first-cover";
 import { launch, prefetchGame } from "./launch";
@@ -116,6 +117,7 @@ export function startSite(params: URLSearchParams) {
     returning: record.battles > 0 || saveStore.get(saveKeys.loadout) !== null,
     deploy() {
       const c = choices.now;
+      firstVisit.play(record);
       site.play(deployQuery(c, params), {
         ...coverCard("Now loading", c.field, c.mode, c.side, c.size),
         first: firstCover(saveStore, c.field, c.mode, c.side),
