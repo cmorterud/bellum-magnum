@@ -14,7 +14,8 @@ import { isBattleRoom } from "./coop/squads";
 import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
 import { publicAsset } from "./public-assets";
-import { migrateSave } from "./save-store";
+import { welcomeNewcomer } from "./newcomer";
+import { migrateSave, saveStore } from "./save-store";
 import { coverPicture, fieldById, modeOf } from "./site/catalogue";
 import { coverCard } from "./site/card";
 import { startSite } from "./site/site";
@@ -28,6 +29,8 @@ countVisit();
 pads.start();
 
 const params = new URLSearchParams(location.search);
+// Before the website or the battle reads the choices.
+welcomeNewcomer(saveStore, params);
 // A battle lives at the site's root, whichever page its link was made from.
 if (isGameVisit(params) && location.pathname !== import.meta.env.BASE_URL)
   history.replaceState(history.state, "", import.meta.env.BASE_URL + location.search);
