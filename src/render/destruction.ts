@@ -52,7 +52,16 @@ import type { V3 } from "../engine/vec";
 import type { Box, MapDefinition } from "../map";
 import type { Renderer } from "../rendering";
 import { canWait } from "./piece-work";
-import { isArchitecture, litBuilding, onlyLightChanged, pieceMeshKey, pieceShape, pieceSignature, relightSoon } from "./relight";
+import {
+  standingHeight,
+  isArchitecture,
+  litBuilding,
+  onlyLightChanged,
+  pieceMeshKey,
+  pieceShape,
+  pieceSignature,
+  relightSoon,
+} from "./relight";
 import { swingOpenAngle, type FallingTree } from "./shared";
 
 export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = false) {
@@ -538,7 +547,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
   const previousBatch = self.batchGroup;
   self.batchGroup = batch ?? self.worldBatch(self.coverBatch, b.x, b.z);
   const root = self.joint(object.id, self.mapRoot);
-  const h = b.h * (object.stage === 1 && !b.architecture ? 0.6 : 1),
+  const h = standingHeight(object),
     base = b.baseY ?? 0;
   // A piece of the airship that the mission can let fall looks like the rest of her.
   if (self.map.zeppelin && object.maxHp >= shipsOwn) {

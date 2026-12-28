@@ -141,7 +141,8 @@ export function weaponPicture(kind: WeaponKind, id: string, width = 520, height 
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * pixelRatio);
   canvas.height = Math.round(height * pixelRatio);
-  const ctx = canvas.getContext("2d");
+  // Read back at once: a canvas on the graphics card would stop the page for each.
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return undefined;
   // One scale for every weapon; shrink only what would not fit.
   const scale = Math.min(width / metresAcross, (width * 0.94) / (maxX - minX), (height * 0.9) / (maxY - minY)) * pixelRatio;

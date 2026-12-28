@@ -252,6 +252,15 @@ for (const entry of maps) {
         ["Until the button", 0, load.ready],
         ["Click to moving", load.clicked, load.moving],
       ];
+      // What the longest freezes were busy with, and every one after the click.
+      const worst = new Set([...before.toSorted((a, b) => b[1] - a[1]).slice(0, 6), ...after]);
+      for (const [at, ms] of [...worst].sort((a, b) => a[0] - b[0])) {
+        const { self, total } = busiest(profile, at + shift, at + ms + shift),
+          names = (list, least) => list.filter(([, spent]) => spent > ms * least).map(([name, spent]) => `${name} ${spent.toFixed(0)}`);
+        say(
+          `  ${ms.toFixed(0)} ms at ${seconds(at)}: ${names(total, 0.15).slice(0, 22).join(", ")} | self: ${names(self, 0.06).join(", ")}`,
+        );
+      }
       if (visit > 1) continue;
       for (const [name, from, to] of spans) {
         const { idle, self, total } = busiest(profile, from + shift, to + shift);

@@ -3,6 +3,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { Work } from "../engine/sliced-work";
 import { aboutShip, applyVoyage, readyVoyage } from "./airship-voyage";
 import { burnable, burningHidden, drawBurning, readyBurning } from "./airship-burning";
 import { drawJobs, hangCars, jobsHidden, readyJobs } from "./airship-jobs";
@@ -23,7 +24,7 @@ import { zeppelinInterior } from "../zeppelin-interior";
 import { fallRules, raidFlak, raidRounds, sisterFireSites } from "../zeppelin-raid";
 import { hullRadius } from "../zeppelin-map";
 import { coplanarInsets, everywhereMask, hullFills, hullLampLight, underSkinMask, underZeppelinSkin } from "../zeppelin-light";
-import { backdropBoxMesh } from "../backdrop";
+import { addBoxes, emptyBoxMesh, packedBoxes } from "../backdrop";
 import { lookNoise } from "../battlefield-look";
 import { battlePerformance } from "../engine/battle-performance";
 import * as pc from "playcanvas";
@@ -99,7 +100,7 @@ function dopedLinen(self: Renderer, tint: string) {
 // The airship outside its walkways: doped-linen skin over the main rings,
 // tail fins, the gondolas under bow and stern and an engine and propeller
 // behind each engine car. Presentation only; nothing here collides.
-export function buildZeppelin(self: Renderer) {
+export function* buildZeppelin(self: Renderer): Work {
   const layout = self.map.zeppelin!,
     { axis } = layout.hull,
     previous = self.batchGroup,
@@ -112,15 +113,21 @@ export function buildZeppelin(self: Renderer) {
   // The 1917 height climbers' paint: clear-doped linen along the top,
   // black dope over the sides and underside against the searchlights.
   shell("airship skin, clear doped", "zeppelin:skin-top", () => upperSkin(layout), "fabric", "#c3c2b8");
+  yield "zeppelin";
   shell("airship skin, black doped", "zeppelin:skin-under", () => lowerSkin(layout), "fabric", "#232425");
+  yield "zeppelin";
   shell("airship ring bands", "zeppelin:rings", () => ringBands(layout), "iron", "#7d7f78");
+  yield "zeppelin";
   // Where she is to burn, the girders are what stays when the linen has gone.
   const burns = !!self.map.mission?.burns;
   shell("airship longitudinals", "zeppelin:longitudinals", () => longitudinals(layout), burns ? "iron" : "fabric", "#8e8d85");
+  yield "zeppelin";
   // Cruciform tail: fixed fins, with the rudders and elevators behind
   // them doped dark.
   shell("tail fins", "zeppelin:fins", () => tailSurfaces(layout).fins, "fabric", "#b4b2a8");
+  yield "zeppelin";
   shell("rudders and elevators", "zeppelin:controls", () => tailSurfaces(layout).controls, "fabric", "#2c2e30");
+  yield "zeppelin";
   // What the parts go on: the ship, or an engine car that the mission can tear off her.
   let hold = parent;
   const loose = burns ? hangCars(self) : undefined;
@@ -168,12 +175,14 @@ export function buildZeppelin(self: Renderer) {
         part("slung car strut", x, (roof + top) / 2, z, 0.12, top - roof, 0.12, "#3d413e");
       }
   }
+  yield "zeppelin";
   // A mullion every 90 cm above the control car's sides, with a lit strip under the roof.
   for (const z of [control.z0 - 0.08, control.z1 + 0.08]) {
     for (let x = control.x0 + 1; x < control.x1; x += 0.9) part("window frame", x, floor + 1.7, z, 0.06, 1.4, 0.06, "#2d302d");
     const lit = part("control car lamp strip", (control.x0 + control.x1) / 2 + 0.4, floor + 2.28, z * 0.94, 6, 0.08, 0.1, "#ffd59a");
     lit.render!.material = self.zeppelinGlow("#e8b678");
   }
+  yield "zeppelin";
   // The wheel, at the nose, turning as she is steered, and the instrument board before it.
   {
     const batched = self.batchGroup;
@@ -196,6 +205,7 @@ export function buildZeppelin(self: Renderer) {
   part("engine", stern.x0 - 0.95, floor + 0.75, 0, 1.5, 0.9, 1.5, "#4c504b");
   for (const z of [stern.z0 - 0.25, stern.z1 + 0.25]) part("radiator", stern.x0 + 1, floor + 1.2, z, 1.2, 0.9, 0.12, "#2a2c2a");
   propeller(stern.x0 - 1.9, floor + 1.1, 0);
+  yield "zeppelin";
   // Rails are bars on posts.
   for (const b of self.map.boxes) {
     if (!/^zep-(bow-)?rail-/.test(b.id ?? "")) continue;
@@ -241,11 +251,19 @@ export function buildZeppelin(self: Renderer) {
     lamp(x + 1.25, gallery + 2.4, x > 0 ? -1.4 : 1.4);
   }
   for (const x of [-30, 0, 30]) for (const z of [-3.5, 3.5]) lamp(x + z, 9.4, z);
+  yield "zeppelin";
   // Inside the hull (src/zeppelin-interior.ts): gas cells bulging between
   // the frames, the keel's girders, pipes, netting, bombs and bomb doors.
   const inside = zeppelinInterior(!burns),
-    struts = backdropBoxMesh(inside.boxes),
+    girderBoxes = emptyBoxMesh(),
     device = self.app.graphicsDevice;
+  for (let i = 0; i < inside.boxes.length; i += 400) {
+    yield "zeppelin";
+    addBoxes(girderBoxes, inside.boxes.slice(i, i + 400));
+  }
+  yield "zeppelin";
+  const struts = packedBoxes(girderBoxes);
+  yield "zeppelin";
   for (const [name, m] of [
     [
       "airship girders and fittings",
@@ -276,6 +294,7 @@ export function buildZeppelin(self: Renderer) {
     // The sun is left out under the skin, so nothing in here throws a shadow.
     e.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: true });
   }
+  yield "zeppelin";
   self.zeppelinExhausts = [];
   // Each walkable engine car carries its engine and propeller at its after end.
   for (const c of layout.engineCars) {
