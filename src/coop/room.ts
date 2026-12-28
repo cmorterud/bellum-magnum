@@ -49,8 +49,10 @@ import { roundHonours, RoundLedger, type RoundHonours } from "../round-honours";
 import { allowedRewind, FairPlayStats, fairPlayRules, StepBudget } from "./fair-play";
 
 const inputExpiresMs = 500;
-export const coopNavigationChecks = 64;
-export const coopNavigationSteps = 64;
+// Under shellfire the routes are redrawn without a pause, 10% of the work on Mons at 64 a tick
+// (2026-12-28). At half that a new breach is on the bots' map some ten seconds later.
+export const coopNavigationChecks = 32;
+export const coopNavigationSteps = 32;
 // Ticks of inputs kept waiting; the room counts it, like steadyPendingInputs,
 // in steps, of which there are two to a tick at 60 Hz.
 const maxPendingInputs = 8;
@@ -151,6 +153,10 @@ const inputState = (stepTicks: StepTicks) => ({
 // fell from 12% to 7% on Mons and 7% to 4% on Gallipoli, and 0.15 did no better (Node with no
 // optimizing compiler, 2026-12-28). At a quarter bots still passed every progress battle.
 const roomPace = 0.25;
+// In a big battle each bot plans every third tick, ten times a second, and carries its order
+// in between: 17% less work a step on Mons with 64 men. That room used all the processor time
+// its server gave it and was then stopped for a second at a time (2026-12-28).
+const roomThinking = { soldiers: 40, stride: 3 };
 
 export class CoopRoom {
   readonly game: Game;
@@ -244,12 +250,13 @@ export class CoopRoom {
     // each spike went straight onto players' round trip), so here a rebuild
     // runs to its end and the next catches up: 15 graphs, slices under 13 ms,
     // tick p95 22 -> 11 ms (2026-12-07). (Bots
-    // deciding every other tick here made a reloaded guest fall behind at the
-    // rematch in the browser test, so co-op keeps solo play's rule.)
+    // deciding every other tick once made a reloaded guest fall behind at the
+    // rematch in the browser test; now a big battle's do, see roomThinking.)
     this.game.navigationChecks = coopNavigationChecks;
     this.game.navigationSteps = coopNavigationSteps;
     this.game.navigationRestart = false;
     this.game.scheduler.pace = roomPace;
+    if (this.game.players.length >= roomThinking.soldiers) this.game.botThinkStride = roomThinking.stride;
     this.game.hitHistory = new HitHistory();
     warmTankRoutes(this.game);
     if (mapTraits(map).practice) this.drill = new RoomDrill(this.game);

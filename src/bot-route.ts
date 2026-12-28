@@ -6,15 +6,21 @@ import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 
 /** How long, in ticks, a bot of an online room walks on by a good route before it asks for a new one. */
-export const keepRouteTicks = 90;
+export const keepRouteTicks = 150;
+// Farther from it than this (metres), he has been moved off his route: a new life, a ride.
+const nearRoute = 20;
 const kept = new WeakMap<Soldier, { goal: Vec; path: Vec[]; until: number }>();
+
+/** A bot that got stuck on its route needs another one. */
+export const dropRoute = (p: Soldier) => void kept.delete(p);
 
 /**
  * A bot's way to a place it was sent to. It asks once a second, and in an online
  * room three in four of those searches were for the very goal it was already
  * walking to (Mons, 2026-12-28; 8% of the room's work). There it keeps its route
- * for a few seconds, as long as nothing else took it off that route, the goal
- * stands where it did and the next leg can still be walked.
+ * for a few seconds, as long as nothing else led it elsewhere, the goal stands
+ * where it did and the next leg can still be walked. Stopped by fire or a moment in
+ * cover (an empty path), it takes the same route up again.
  */
 export function routeTo(g: Game, p: Soldier, goal: Vec): Vec[] {
   const old = kept.get(p);
@@ -22,10 +28,11 @@ export function routeTo(g: Game, p: Soldier, goal: Vec): Vec[] {
     old &&
     g.scheduler.pace < 1 &&
     g.tick < old.until &&
-    p.path === old.path &&
+    (p.path === old.path || !p.path.length) &&
     old.path.length > 2 &&
     dist(goal, old.goal) < 1 &&
     Math.abs((goal.y ?? 0) - (old.goal.y ?? 0)) < 1 &&
+    dist(p, old.path[0]) < nearRoute &&
     walkSegment(p, old.path[0], g.map)
   )
     return old.path;

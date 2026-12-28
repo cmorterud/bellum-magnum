@@ -215,3 +215,21 @@ test("past the ceiling only a few overdue bots decide in one tick, the rest a ti
   // The worst such tick stays under a stall.
   expect(botWorkRules.ceiling + botWorkRules.overdueAtOnce * (botWorkRules.searchFloor + 200)).toBeLessThan(botWorkRules.stall);
 });
+
+test("a bot that plans every third tick carries its order for two, and one kept from deciding for longer decides at once", () => {
+  const s = new BotScheduler();
+  const decided: number[] = [];
+  for (let tick = 30; tick < 42; tick++)
+    if (s.thinksOn(tick, 1, 3)) {
+      decided.push(tick);
+      s.thoughtOn(tick, 1);
+    }
+  expect(
+    decided
+      .slice(1)
+      .map((t, i) => t - decided[i])
+      .slice(1),
+  ).toEqual([3, 3, 3]);
+  expect(s.thinksOn(50, 1, 3)).toBe(true);
+  expect(new BotScheduler().thinksOn(31, 1, 3)).toBe(true);
+});

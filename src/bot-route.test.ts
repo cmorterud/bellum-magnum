@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { keepRouteTicks, routeTo } from "./bot-route";
+import { dropRoute, keepRouteTicks, routeTo } from "./bot-route";
 import { gallipoliMap } from "./gallipoli-map";
 import { prepareNavigation } from "./navigation";
 import { Game } from "./simulation";
@@ -31,8 +31,17 @@ test("it asks again when its goal moves or something took it off its route", () 
   const first = p.path;
   expect(routeTo(g, p, { x: goal.x + 2, z: goal.z })).not.toBe(first);
   const second = (p.path = routeTo(g, p, goal));
-  p.path = [];
+  p.path = [{ x: p.x + 1, z: p.z }];
   expect(routeTo(g, p, goal)).not.toBe(second);
+});
+
+test("stopped for a moment it takes the same route up again, but not one it got stuck on", () => {
+  const { g, p, goal } = battle(0.25);
+  const first = p.path;
+  p.path = [];
+  expect(routeTo(g, p, goal)).toBe(first);
+  dropRoute(p);
+  expect(routeTo(g, p, goal)).not.toBe(first);
 });
 
 test("a solo battle asks every time, as before", () => {

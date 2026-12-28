@@ -39,3 +39,22 @@ it("keeps senses and aim drift repeatable", () => {
   expect(Math.hypot(w.yaw, w.pitch)).toBeLessThanOrEqual(1);
   expect(aimWander(5, 123)).toEqual(w);
 });
+
+it("tries another way when the last one left it in the same place, and keeps watching a bot that decides seldom", () => {
+  // A pocket: every way moves it a little, only straight back leads out.
+  const bot = { x: 0, z: 0 },
+    ways: string[] = [];
+  for (let tick = 0; tick < unstickRules.ticks * 12; tick += 9) {
+    const answer = unstickStep(bot, {
+      tick,
+      pressing: true,
+      watched: true,
+      wanders: false,
+      routeless: true,
+      toward: () => ({ x: 0, z: 10 }),
+      steps: () => true,
+    });
+    if (answer && !answer.carry) ways.push(Math.atan2(answer.x, answer.z).toFixed(1));
+  }
+  expect(new Set(ways).size).toBe(8);
+});
