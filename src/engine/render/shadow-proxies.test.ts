@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
 import * as pc from "playcanvas";
+import { fineFace } from "./fine-faces";
 import { installShadowProxies, mergeableCaster } from "./shadow-proxies";
 import { cameraOver, drawnBy, multiDrawDevice, stillCasters } from "./still-casters.fixture";
 
@@ -96,4 +97,24 @@ test("alpha-tested, blended and vertex-chunk materials keep their own casters", 
   const off = instance(plain);
   off.castShadow = false;
   expect(mergeableCaster(off)).toBe(false);
+});
+
+test("faces marked too fine to matter are drawn but cast nothing", () => {
+  const w = world();
+  installShadowProxies(w.app, w.batcher, { minBatches: 2, budgetMs: 1000 });
+  const positions = [0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0, 0, 6, 0, 0, 5, 1, 0],
+    mesh = new pc.Mesh(w.device);
+  mesh.setPositions(positions);
+  mesh.setNormals(positions.map((_, i) => (i % 3 === 2 ? 1 : 0)));
+  mesh.setColors([0, 1, 2, 3, 4, 5].flatMap((i) => [1, 1, 1, i < 3 ? 1 : fineFace]));
+  mesh.setIndices([3, 4, 5, 0, 1, 2]);
+  mesh.update(pc.PRIMITIVE_TRIANGLES);
+  for (const material of [new pc.StandardMaterial(), new pc.StandardMaterial()]) w.place(0, material).instance.mesh = mesh;
+  w.batcher.generate([w.group]);
+  w.batcher.updateAll();
+  const drawn = batches(w.batcher, w.group).map((b) => b.meshInstance);
+  expect(drawn.map((m) => m.mesh!.primitive[0].count)).toEqual([6, 6]);
+  const { corners } = drawnBy(stillCasters(w.layer)[0], cameraOver(100));
+  expect(corners).toHaveLength(6);
+  expect(Math.max(...corners.map((c) => c[0]))).toBeCloseTo(1);
 });

@@ -3,6 +3,8 @@ import type { SurfaceKind } from "./battlefield-look";
 import type { ArchitecturalTexture } from "./architecture-surfaces";
 import { holeChord } from "./wall-hole-shape";
 import { tornEdges } from "./broken-boards";
+import { fineFace } from "./engine/render/fine-faces";
+import { fineArea } from "./wall-faces";
 import { laySlates } from "./roof-slates";
 import { dressWall, signHeight } from "./town-fronts";
 import { cityFeature, cityPalettes, cityPieces } from "./city-dressing";
@@ -891,6 +893,8 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
       const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
         length = Math.hypot(...normal);
       const start = mesh.positions.length / 3,
+        // A flake or a pock on a wall: the wall casts for it.
+        fine = walling && (q.length === 4 ? length : length / 2) < fineArea,
         us = Math.hypot(...u) * 0.625,
         vs = Math.hypot(...v) * 0.625;
       for (const point of q) {
@@ -898,7 +902,7 @@ export function architectureGeometry(b: Box, stage: number, ends?: WallEnds): Ar
         mesh.normals.push(...normal.map((n) => n / length));
         const light =
           walling && piece.surface !== "wood" ? wallWeather(alongX ? b.x + point[0] : b.z + point[2], middle + point[1], middle + foot) : 1;
-        mesh.colors.push(...tint.map((c) => Math.min(1, c * light)), 1);
+        mesh.colors.push(...tint.map((c) => Math.min(1, c * light)), fine ? fineFace : 1);
       }
       if (laid || flake) {
         const up = Math.abs(normal[1]) / length > 0.7,
