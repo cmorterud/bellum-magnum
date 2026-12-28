@@ -731,15 +731,6 @@ try {
       ["marksman", "rifleman"],
     );
   }
-  // The third and fourth briefings build (slow on a CI runner) while the two
-  // play on, so they can join well inside the round.
-  // Without &join=1 the briefing waits for them to press Deploy, as the test does below.
-  const dropInvite = new URL(invite);
-  dropInvite.searchParams.delete("join");
-  const extra = dropIn
-    ? Promise.all([openBrowser(waiting[0], "Third", dropInvite), openBrowser(waiting[1], "Fourth", dropInvite)])
-    : undefined;
-  extra?.catch(() => {}); // Awaited below; this keeps an early failure from going unhandled.
   await key(first, "KeyW");
   await waitFor(
     "fresh input accepted after the round tick and sequence resets",
@@ -816,6 +807,17 @@ try {
       (await text(first, "#coop-rally"))?.includes("On me")
     );
   });
+  // The third and fourth briefings build (slow on a CI runner) while the two
+  // play on, so they can join well inside the round. Not before both beckons are
+  // seen: two pages building at once held the host's for most of a second, and a
+  // beckon that old is neither heard nor drawn (a failed deploy, 2026-12-28).
+  // Without &join=1 the briefing waits for them to press Deploy, as the test does below.
+  const dropInvite = new URL(invite);
+  dropInvite.searchParams.delete("join");
+  const extra = dropIn
+    ? Promise.all([openBrowser(waiting[0], "Third", dropInvite), openBrowser(waiting[1], "Fourth", dropInvite)])
+    : undefined;
+  extra?.catch(() => {}); // Awaited below; this keeps an early failure from going unhandled.
   await waitFor(
     "both regroup markers to expire",
     async () => !(await text(first, "#coop-rally")) && !(await text(second, "#coop-rally")),
