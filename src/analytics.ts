@@ -10,6 +10,7 @@
 //   finish/<map>/<mode>/<result>   a battle played to the end
 //   training/<lesson>              a training lesson started
 //   coop/join                      a co-op room joined
+//   first-visit/<step>             how far someone new gets (src/first-visit.ts)
 
 export type AnalyticsEnv = {
   code: string | undefined;

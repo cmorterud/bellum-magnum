@@ -11,6 +11,7 @@ import { battlePerformance } from "../engine/battle-performance";
 import { Game } from "../simulation";
 import { ListenedCollision } from "../collision-world";
 import { standToSeconds } from "../match-intro";
+import { firstVisit } from "../first-visit";
 import { stillNew } from "../newcomer";
 import { bestSplits } from "../training-trial";
 import { TallyReporter } from "../war-tally";
@@ -310,6 +311,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   battlefield.reset(game);
   combatFeedback.reset();
   firstBattle.begin(serviceCounts && !map.mission && stillNew(career));
+  firstVisit.begin(serviceCounts, career);
   roundLedger.reset();
   setOnlineHonours(undefined);
   tankHits.reset();

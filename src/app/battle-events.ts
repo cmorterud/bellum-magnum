@@ -23,6 +23,7 @@ import { coopState } from "./coop-state";
 import { takedownHeard } from "../battlefield";
 import { playThrust, playBladeHit } from "../melee-audio";
 import { blunt } from "../melee";
+import { firstVisit } from "../first-visit";
 import { calloutText } from "../squads";
 import { battleEnding } from "../battle-endings";
 import {
@@ -72,6 +73,7 @@ import { showResults } from "./results";
 export function handle(e: Event) {
   combatFeedback.event(game, e);
   firstBattle.event(game, e);
+  firstVisit.event(e, game.localPlayer);
   padPlay?.event(e);
   if (!coopMode && !training) roundLedger.event(game, e);
   // Team work for the service record: a downed comrade bandaged back into
