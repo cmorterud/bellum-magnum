@@ -32,7 +32,7 @@
 //                      automatic resolution steps as it does on a laptop
 //   --query shafts=1   extra page options (URL query) for every scenario, e.g. a feature switch
 //   --ab "minimap=0;hud=0"   play each scenario as shipped and with each variant, mirrored
-//                      (A B C A C B A), and add an A/B table. Switches: minimap=0|round, hud=0,
+//                      (A B C A C B A), and add an A/B table. Switches: minimap=0, hud=0,
 //                      visuals=0, blobs=0, clouds=0, heightfog=0, tonechunk=0, ssaoscale=1,
 //                      simworker=0 (simulation on the page thread), msaa=1, ssao=0, shadows=0,
 //                      cascades=1..3, pcf=1|3|5, shadowres=1024, pixels=50 (3D canvas at a fixed percent of CSS pixels),

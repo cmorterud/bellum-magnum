@@ -53,6 +53,7 @@ import { tankRules, toWorld } from "../tanks";
 import { flagStatus } from "../offensive";
 import { callScene } from "../phase-scenes";
 import { coopPilot } from "./coop-pilot";
+import type { Minimap } from "../minimap";
 
 /** Just off a wall's broad face: a charge set inside a wall is shielded by it and does nothing. */
 export const againstWall = (b: Box) => {
@@ -71,6 +72,7 @@ export interface ReviewHost extends RangePage {
   readonly combatFeedback: CombatFeedback;
   readonly firstBattle: { begin: (on: boolean) => void };
   readonly renderer: Renderer;
+  readonly minimap: Minimap;
   readonly training: TrainingSession | undefined;
   reviewManual: boolean;
   readonly keys: Set<string>;
@@ -98,6 +100,7 @@ export function installReviewHooks(host: ReviewHost) {
   if (host.renderReview)
     Object.assign(window, {
       sectorRenderReview: {
+        minimap: () => host.minimap.shown(performance.now()),
         playArea: () => host.map.playArea ?? { width: host.map.width, depth: host.map.depth },
         state: () => ({
           frames: host.reviewFrames,

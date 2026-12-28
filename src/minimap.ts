@@ -8,16 +8,27 @@ import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import { flagPosition } from "./ctf";
 import { flagStatus } from "./offensive";
-import { padlock } from "./offensive-hud";
 import { activeBarrage, attackSign } from "./zero-hour";
 import { fortLevel, fortLevels as levels, type FortLevel } from "./fort-plan";
-import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
+import { createTacticalRoutes, drawTacticalTerrain, paintTacticalRoutes } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import type { Team } from "./sim-types";
 import { aidPostsOpen } from "./aid-posts";
 import { allyMarks, drawAidMark, drawAllyDot, drawIronMark, drawSquadMark, fitCanvas } from "./ally-marks";
 import { armoured } from "./iron-rules";
 import { sidePosts } from "./artillery";
+import { cloudPatches } from "./gas";
+import {
+  flagKey,
+  flagStrength,
+  MarkPictures,
+  paintArrow,
+  paintFlag,
+  paintGas,
+  paintNorth,
+  paintSymbol,
+  type FlagLook,
+} from "./minimap-marks";
 
 // Heading-up minimap: the soldier stays in the middle with the arrow pointing
 // up, and the battlefield turns under them as they look around, so "ahead" on
@@ -27,13 +38,23 @@ import { sidePosts } from "./artillery";
 // always read upright.
 //
 // Position and markers follow the HUD's 20 Hz update; the turn itself follows
-// the view every frame (`turn`), so the map never lags the mouse.
+// the view every frame (`draw`), so the map never lags the mouse.
+//
+// All of it is one upright canvas. As some twenty page elements turning one way
+// and their letters the other, Chrome worked out their styles and painted the
+// page again every frame: 2 of Spring Offensive's 50 pictures a second on the
+// T4 (2026-12-28). The ground, the soldiers' dots and each mark are pictures
+// of their own, drawn only when they change and laid down turned.
 export const minimapRadius = 75;
 export const minimapRadiusFor = (map: Pick<MapDefinition, "fort" | "zeppelin">) => (map.fort || map.zeppelin ? 36 : minimapRadius);
 // How far out (as a share of the radius) a marker on the rim sits.
 const rimShare = 0.86;
-// The ally canvas's side as a share of the frame's: covers the corners at 45°.
+// The ally picture's side as a share of the frame's: covers the corners at 45°.
 const allyCanvasShare = 1.42;
+// A turn that moves nothing on the map by half a pixel is not drawn yet.
+const leastTurn = 0.004;
+// An open flag's ring grows and fades, over and over (as `objective-pulse` does in the stylesheet).
+const pulse = { every: 1600, grows: 0.9 };
 
 // Where a point sits in the minimap's (unturned) frame, in percent, with the
 // player in the middle. A point beyond the rim is pulled in along its bearing.
@@ -50,39 +71,20 @@ export function minimapPoint(centre: Vec, point: Vec, radius = minimapRadius) {
   return { left: 50 + (dx / (2 * radius)) * 100, top: 50 + (dz / (2 * radius)) * 100, edge };
 }
 
+type Mark = { x: number; y: number; rim: boolean };
+
 export class Minimap {
-  // A CPU-backed canvas (willReadFrequently): a GPU-accelerated one becomes its
-  // own composited layer, turned with the rotor over the 3D view, which costs
-  // the game canvas its own display layer on macOS (see .minimap-rotor).
-  private canvas = (() => {
-    const c = document.createElement("canvas");
-    c.getContext("2d", { willReadFrequently: true });
-    return c;
-  })();
-  // The rotor turns with the view around the minimap's middle; the plane is
-  // the whole battlefield inside it, slid so the player sits in the middle.
-  private rotor = document.createElement("div");
-  readonly plane = document.createElement("div");
-  private flags: HTMLElement[] = [];
-  // Capture the flag: each side's drop point, and each flag away from its stand.
-  private drops: HTMLElement[] = [];
-  private loose: HTMLElement[] = [];
-  // Friendly soldiers (src/ally-marks.ts): one CPU canvas over the plane,
-  // larger than the frame so its corners stay covered at any turn.
-  private allies = (() => {
-    const c = document.createElement("canvas");
-    c.className = "minimap-allies";
-    c.setAttribute("aria-hidden", "true");
-    c.getContext("2d", { willReadFrequently: true });
-    return c;
-  })();
+  private face = document.createElement("canvas");
+  // The whole battlefield with its roads and trenches, north up.
+  private relief = document.createElement("canvas");
+  private ground = document.createElement("canvas");
+  // Friendly soldiers (src/ally-marks.ts), larger than the frame so its corners stay covered at any turn.
+  private allies = document.createElement("canvas");
+  private pictures = new MarkPictures();
+  private routes?: SVGSVGElement;
   /** What the player's squad has pointed at (src/coop/squad-marks.ts), online. */
   marks: () => readonly { at: Vec; hostile: boolean }[] = () => [];
   private frameSize = 0;
-  private player = document.createElement("i");
-  private barrage = document.createElement("i");
-  private mine = document.createElement("i");
-  private north = document.createElement("small");
   private map?: MapDefinition;
   private viewer?: Team;
   private terrainRevision = -1;
@@ -92,36 +94,196 @@ export class Minimap {
   private centre: Vec = { x: 0, z: 0 };
   private heading = NaN;
   private radius = minimapRadius;
+  private alive = true;
+  // What stands on the map, in the frame's pixels from its middle, north up.
+  private flags: (Mark & { look: FlagLook })[] = [];
+  private symbols: (Mark & { text: string; size: number; colour: string; blinks: boolean })[] = [];
+  private gas: { x: number; z: number; radius: number }[] = [];
+  private danger?: { x: number; z: number; across: number };
+  private barrage?: { near: number; far: number; firing: boolean };
+  // Something on it changed since it was last drawn.
+  private stale = true;
+  private still = false;
 
   constructor(private frame: HTMLElement) {
-    this.rotor.className = "minimap-rotor";
-    this.plane.className = "minimap-plane";
-    this.player.className = "minimap-player";
-    this.player.setAttribute("aria-hidden", "true");
-    this.barrage.className = "minimap-barrage";
-    this.barrage.setAttribute("aria-hidden", "true");
-    this.mine.className = "minimap-mine";
-    this.mine.hidden = true;
-    this.mine.setAttribute("aria-hidden", "true");
-    this.north.className = "minimap-north";
-    this.north.textContent = "N";
-    this.north.title = "North";
+    this.face.className = "minimap-face";
+    this.face.setAttribute("aria-hidden", "true");
     addEventListener("resize", () => {
       this.frameSize = 0;
     });
+    // Its first context decides that the graphics chip draws it: it is laid down every frame.
+    this.allies.getContext?.("2d");
+    this.still = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   }
 
-  // Turn the map so the way the player looks (yaw 0 = north) points up.
-  turn(yaw: number) {
-    if (!Number.isFinite(yaw) || Math.abs(yaw - this.heading) < 0.002) return;
-    this.heading = yaw;
-    this.rotor.style.rotate = `${(-yaw).toFixed(4)}rad`;
-    this.turnLabels();
+  /** What it shows, for the page's own checks: they read it before the next frame has painted it. */
+  shown(now: number) {
+    this.draw(now);
+    return {
+      heading: this.heading,
+      centre: { ...this.centre },
+      radius: this.radius,
+      player: this.alive,
+      flags: this.flags.map((f) => ({ id: f.look.id, x: f.x, y: f.y })),
+      relief: this.relief,
+    };
   }
-  // Labels turn back against the rotor and stay upright.
-  private turnLabels() {
-    const turn = `${(this.heading || 0).toFixed(4)}rad`;
-    for (const label of [this.north, ...this.flags, ...this.drops, ...this.loose]) label.style.rotate = turn;
+
+  /** Draws it turned so the way the player looks (yaw 0 = north) points up; without a yaw it stays as it was turned. */
+  draw(now: number, yaw = this.heading) {
+    const pulsing = !this.still && (this.flags.some((f) => f.look.active) || this.symbols.some((s) => s.blinks));
+    if (Number.isFinite(yaw) && !(Math.abs(yaw - this.heading) < leastTurn)) this.heading = yaw;
+    else if (!this.stale && !pulsing) return;
+    this.stale = false;
+    this.paint(now);
+  }
+
+  private paint(now: number) {
+    const size = this.frameSize,
+      ctx = this.face.getContext?.("2d");
+    if (!ctx || !size || !this.map) return;
+    const scale = this.pictures.scale,
+      mid = size / 2,
+      metre = size / (2 * this.radius),
+      turn = -(this.heading || 0),
+      { width, depth } = playArea(this.map);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.fillStyle = "#182625";
+    ctx.fillRect(0, 0, size, size);
+    ctx.translate(mid, mid);
+    ctx.rotate(turn);
+    // In metres, from the middle of the battlefield.
+    ctx.save();
+    ctx.scale(metre, metre);
+    ctx.translate(-this.centre.x, -this.centre.z);
+    ctx.drawImage(this.ground, -width / 2, -depth / 2, width, depth);
+    for (const g of this.gas) this.pictures.lay(ctx, "gas", 40, g.x, g.z, (ink) => paintGas(ink, 40), g.radius / 40);
+    ctx.restore();
+    if (this.barrage) this.paintBarrage(ctx, this.barrage, metre, depth);
+    if (this.danger) this.paintDanger(ctx, this.danger, metre);
+    const reach = size * allyCanvasShare;
+    ctx.drawImage(this.allies, -reach / 2, -reach / 2, reach, reach);
+    // Letters and symbols stay upright: only their places turn.
+    ctx.rotate(-turn);
+    const c = Math.cos(turn),
+      s = Math.sin(turn),
+      at = (m: Mark) => ({ x: m.x * c - m.y * s, y: m.x * s + m.y * c });
+    // North sits on the rim, straight "up" the unturned map.
+    const north = at({ x: 0, y: -mid * rimShare, rim: true });
+    this.pictures.lay(ctx, "north", 8, north.x, north.y, paintNorth);
+    const wave = (now % pulse.every) / pulse.every,
+      swell = 1 - (1 - wave) ** 2;
+    for (const last of [false, true])
+      for (const flag of this.flags) {
+        const { look } = flag;
+        // The objectives lie over the others.
+        if (look.active !== last) continue;
+        const { x, y } = at(flag),
+          { alpha, size: large } = flagStrength(look);
+        ctx.globalAlpha = alpha;
+        this.pictures.lay(ctx, flagKey(look, this.pictures.shapes), 16, x, y, (ink) => paintFlag(ink, look), large);
+        if (!look.active) continue;
+        ctx.globalAlpha = this.still ? 0.5 : 0.9 * (1 - swell);
+        const grown = this.still ? 1 : 1 + pulse.grows * swell;
+        ctx.beginPath();
+        ctx.arc(x, y, 8.5 * grown, 0, Math.PI * 2);
+        ctx.lineWidth = 2 * grown;
+        ctx.strokeStyle = "#ede5c8";
+        ctx.stroke();
+      }
+    for (const mark of this.symbols) {
+      const { x, y } = at(mark),
+        beat = Math.abs(((now / 700) % 2) - 1);
+      ctx.globalAlpha = mark.blinks && !this.still ? 0.4 + 0.6 * beat : mark.rim ? 0.8 : 1;
+      this.pictures.lay(ctx, mark.text + mark.colour, 12, x, y, (ink) => paintSymbol(ink, mark.text, mark.size, mark.colour));
+    }
+    ctx.globalAlpha = 1;
+    if (this.alive) this.pictures.lay(ctx, "player", 12, 0, 0, paintArrow);
+  }
+
+  // Zero hour: the band the barrage is falling on, in bars (dashed while the guns lift).
+  private paintBarrage(ctx: CanvasRenderingContext2D, band: { near: number; far: number; firing: boolean }, metre: number, depth: number) {
+    const left = (Math.min(band.near, band.far) - this.centre.x) * metre,
+      width = Math.max(2, Math.abs(band.far - band.near) * metre),
+      top = Math.max(-this.frameSize, (-depth / 2 - this.centre.z) * metre),
+      bottom = Math.min(this.frameSize, (depth / 2 - this.centre.z) * metre);
+    const bar = band.firing ? 8 : 9;
+    if (band.firing) {
+      ctx.fillStyle = "rgba(240, 160, 80, 0.25)";
+      ctx.fillRect(left, top, width, bottom - top);
+    }
+    ctx.fillStyle = band.firing ? "rgba(240, 120, 60, 0.42)" : "rgba(240, 160, 80, 0.45)";
+    ctx.beginPath();
+    // Counted from the map's own edge, so the bars stay on the ground as he walks.
+    const from = (-depth / 2 - this.centre.z) * metre;
+    for (let y = from + Math.max(0, Math.floor((top - from) / bar)) * bar; y < bottom; y += bar)
+      ctx.rect(left, y, width, band.firing ? 4 : 3);
+    ctx.fill();
+  }
+
+  // The ground over the mine from the warning until it goes up, or a charge your side can work.
+  private paintDanger(ctx: CanvasRenderingContext2D, danger: { x: number; z: number; across: number }, metre: number) {
+    const x = (danger.x - this.centre.x) * metre,
+      y = (danger.z - this.centre.z) * metre;
+    ctx.beginPath();
+    if (danger.across) {
+      const r = Math.max(2, (danger.across * metre) / 2 - 1);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 90, 40, 0.38)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ffb347";
+      ctx.stroke();
+      return;
+    }
+    for (const [dx, dy] of [
+      [0, -6.4],
+      [6.4, 0],
+      [0, 6.4],
+      [-6.4, 0],
+    ])
+      ctx.lineTo(x + dx, y + dy);
+    ctx.fillStyle = "#ffb347";
+    ctx.fill();
+  }
+
+  // The frame's size only changes with the window; reading it every HUD update
+  // would force a layout, so it is read again only after a resize.
+  private fit() {
+    if (this.frameSize) return;
+    const size = this.frame.clientWidth;
+    if (!size) return;
+    const scale = Math.max(1, Math.min(2, globalThis.devicePixelRatio || 1));
+    this.frameSize = size;
+    this.face.width = this.face.height = Math.round(size * scale);
+    this.pictures.clear();
+    this.pictures.scale = this.face.width / size;
+    this.pictures.font = getComputedStyle(this.frame).fontFamily;
+    this.layGround();
+  }
+
+  // The relief with its roads and trench lines, as sharp as the frame shows them.
+  private layGround() {
+    if (!this.map || !this.frameSize || !this.relief.width) return;
+    const { width, depth } = playArea(this.map),
+      sharp = Math.min((this.frameSize * this.pictures.scale) / (2 * this.radius), 2048 / Math.max(width, depth)),
+      ctx = this.ground.getContext("2d");
+    if (!ctx) return;
+    this.ground.width = Math.round(width * sharp);
+    this.ground.height = Math.round(depth * sharp);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(this.relief, 0, 0, this.ground.width, this.ground.height);
+    if (this.routes) {
+      const lines = document.createElement("canvas");
+      lines.width = this.ground.width;
+      lines.height = this.ground.height;
+      const pen = lines.getContext("2d")!;
+      pen.scale(lines.width / width, lines.height / depth);
+      paintTacticalRoutes(pen, this.routes);
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(lines, 0, 0);
+    }
+    this.stale = true;
   }
 
   update(g: Game, showFlags: boolean) {
@@ -131,142 +293,97 @@ export class Minimap {
       this.viewer = viewerOf(g);
       this.terrainRevision = -1;
       this.nextDraw = 0;
-      const { width, depth } = playArea(map),
-        radius = (this.radius = minimapRadiusFor(map));
-      this.plane.style.width = `${(width / (2 * radius)) * 100}%`;
-      this.plane.style.height = `${(depth / (2 * radius)) * 100}%`;
-      const routes = createTacticalRoutes(map, this.viewer);
-      routes.classList.add("minimap-routes");
-      this.flags = g.sectors.map((sector) => {
-        const flag = document.createElement("b");
-        flag.className = "minimap-flag";
-        flag.textContent = sector.id;
-        return flag;
-      });
-      const marker = (cls: string, text: string) => {
-        const e = document.createElement("b");
-        e.className = cls;
-        e.textContent = text;
-        return e;
-      };
-      this.drops = g.ctf ? (["blue", "red"] as const).map((team) => marker(`minimap-drop ${hue(g, team)}`, "◆")) : [];
-      this.loose = g.ctf?.flags.map((f) => marker(`minimap-loose ${hue(g, f.team)}`, "⚑")) ?? [];
-      // A gas overlay already on the plane stays there.
-      const gas = Array.from(this.plane.children).filter((e) => e.classList.contains("gas-map"));
-      this.plane.replaceChildren(this.canvas, routes, ...gas, this.barrage, this.mine);
-      this.rotor.replaceChildren(this.plane, this.allies, this.north, ...this.flags, ...this.drops, ...this.loose);
-      this.frame.replaceChildren(this.rotor, this.player);
-      this.turnLabels();
+      this.radius = minimapRadiusFor(map);
+      this.routes = createTacticalRoutes(map, this.viewer) as SVGSVGElement;
+      this.frame.replaceChildren(this.face);
       this.frameSize = 0;
     }
+    this.fit();
     const revision = map.destruction?.revision ?? 0;
     // Consecutive impacts can change terrain each tick. Redraw at most once a second.
     // The default size shares the tactical map's cached relief.
     const level = map.fort ? fortLevel(g.localPlayer.y) : this.level;
     if (level !== this.level || (revision !== this.terrainRevision && tick >= this.nextDraw && (!map.fort || this.terrainRevision < 0))) {
       this.level = level;
-      drawTacticalTerrain(this.canvas, map, undefined, level);
+      drawTacticalTerrain(this.relief, map, undefined, level);
       this.terrainRevision = revision;
       this.nextDraw = tick + 30;
+      this.layGround();
     }
     const p = g.localPlayer;
     // A dead soldier's minimap stays where they fell until they redeploy.
     if (p.hp > 0) this.centre = { x: p.x, z: p.z };
-    this.player.hidden = p.hp <= 0;
-    const { width, depth } = playArea(map);
-    const radius = this.radius;
-    this.plane.style.left = `${50 + ((-width / 2 - this.centre.x) / (2 * radius)) * 100}%`;
-    this.plane.style.top = `${50 + ((-depth / 2 - this.centre.z) / (2 * radius)) * 100}%`;
-    const position = (marker: HTMLElement, point: Vec) => {
-      const at = minimapPoint(this.centre, point, radius);
-      marker.style.left = `${at.left}%`;
-      marker.style.top = `${at.top}%`;
-      marker.classList.toggle("rim", at.edge);
-    };
-    const shown = shownFlags(g);
-    this.flags.forEach((flag, i) => {
-      const sector = shown[i];
-      flag.hidden = !showFlags;
-      if (showFlags) {
-        position(flag, sector);
-        const f = g.ctf?.flags[i];
-        // A pickup point shows its team while its flag is on the stand.
-        flag.dataset.state = f
-          ? f.state === "home"
-            ? hue(g, f.team)
-            : "empty"
-          : sector.contested
-            ? "contested"
-            : sector.owner
-              ? hue(g, sector.owner)
-              : "neutral";
-        // An old report is drawn faded (src/flag-reports.ts).
-        if (map.fort && sector.y !== undefined) {
-          const off = sector.y - levels[level];
-          flag.dataset.level = Math.abs(off) < 1 ? "" : off > 0 ? "up" : "down";
-        }
-        flag.classList.toggle("old-report", reportAge(g, sector) !== undefined);
-        // Attack and defend: a flag outside the open phase is greyed with a padlock.
-        const status = flagStatus(g, i);
-        flag.classList.toggle("active", !!(g.offensive || g.orders) && status === "open");
-        if (flag.dataset.status !== status) {
-          flag.dataset.status = status;
-          flag.innerHTML = sector.id + (status === "open" ? "" : padlock);
-        }
-      }
-    });
-    this.drops.forEach((drop, i) => {
-      drop.hidden = !showFlags;
-      if (showFlags) position(drop, g.ctf!.drops[i ? "red" : "blue"]);
-    });
-    this.loose.forEach((marker, i) => {
-      const f = g.ctf!.flags[i],
-        at = f.state === "carried" || f.state === "dropped" ? flagPosition(g, f) : null;
-      marker.hidden = !showFlags || !at;
-      if (at && showFlags) {
-        position(marker, at);
-        marker.dataset.state = f.state;
-      }
-    });
+    this.alive = p.hp > 0;
+    this.pictures.shapes = !!this.frame.closest?.(".team-shapes");
+    this.placeMarks(g, showFlags);
+    this.gas = g.gas.clouds.flatMap((c) => cloudPatches(c, tick, playArea(map), map));
+    const moment = g.localPlayer && !mineMarked(g) ? momentOnMap(g, g.localPlayer.team) : undefined;
+    this.danger =
+      g.mine && mineMarked(g)
+        ? { x: g.mine.x, z: g.mine.z, across: mineLethal(map) * 2 }
+        : moment && { x: moment.x, z: moment.z, across: (moment.r ?? 0) * 2 };
+    const band = g.offensive && activeBarrage(g),
+      half = playArea(map).width / 2,
+      toward = g.offensive ? attackSign(g.offensive.attacker) : 1,
+      inside = (x: number) => Math.max(-half, Math.min(half, x * toward));
+    this.barrage = band ? { near: inside(band.near), far: inside(band.far), firing: band.firing } : undefined;
     this.drawAllies(g);
-    // North sits on the rim, straight "up" the unturned map.
-    position(this.north, { x: this.centre.x, z: this.centre.z - radius * 2 });
-    this.mine.hidden = !mineMarked(g);
-    if (g.mine && !this.mine.hidden) {
-      const across = mineLethal(map) * 2;
-      this.mine.style.left = `${(g.mine.x / width + 0.5) * 100}%`;
-      this.mine.style.top = `${(g.mine.z / depth + 0.5) * 100}%`;
-      this.mine.style.width = `${(across / width) * 100}%`;
-      this.mine.style.height = `${(across / depth) * 100}%`;
-    }
-    const moment = this.mine.hidden && g.localPlayer ? momentOnMap(g, g.localPlayer.team) : undefined;
-    if (moment) {
-      this.mine.hidden = false;
-      this.mine.style.left = `${(moment.x / width + 0.5) * 100}%`;
-      this.mine.style.top = `${(moment.z / depth + 0.5) * 100}%`;
-      this.mine.style.width = `${(((moment.r ?? 0) * 2) / width) * 100}%`;
-      this.mine.style.height = `${(((moment.r ?? 0) * 2) / depth) * 100}%`;
-    }
-    this.mine.classList.toggle("charge", !!moment && !moment.r);
-    const band = activeBarrage(g);
-    this.barrage.hidden = !band;
-    if (band && g.offensive) {
-      const d = attackSign(g.offensive.attacker);
-      const a = band.near * d,
-        b = band.far * d;
-      const left = (Math.min(a, b) / width + 0.5) * 100,
-        right = (Math.max(a, b) / width + 0.5) * 100;
-      this.barrage.style.left = `${Math.max(0, left)}%`;
-      this.barrage.style.width = `${Math.max(0.8, Math.min(100, right) - Math.max(0, left))}%`;
-      this.barrage.classList.toggle("waiting", !band.firing);
-    }
+    this.stale = true;
   }
+
+  private placeMarks(g: Game, showFlags: boolean) {
+    this.flags = [];
+    this.symbols = [];
+    if (!showFlags) return;
+    const place = (point: Vec): Mark => {
+      const at = minimapPoint(this.centre, point, this.radius);
+      return { x: ((at.left - 50) / 100) * this.frameSize, y: ((at.top - 50) / 100) * this.frameSize, rim: at.edge };
+    };
+    shownFlags(g).forEach((sector, i) => {
+      const at = place(sector),
+        f = g.ctf?.flags[i],
+        // Attack and defend: a flag outside the open phase is greyed with a padlock,
+        // and on the rim only those in play stay, so a far-off row doesn't pile up there.
+        status = flagStatus(g, i);
+      if (at.rim && status !== "open") return;
+      const off = g.map.fort && sector.y !== undefined ? sector.y - levels[this.level] : 0;
+      this.flags.push({
+        ...at,
+        look: {
+          id: sector.id,
+          // A pickup point shows its team while its flag is on the stand.
+          state: f
+            ? f.state === "home"
+              ? hue(g, f.team)
+              : "empty"
+            : sector.contested
+              ? "contested"
+              : sector.owner
+                ? hue(g, sector.owner)
+                : "neutral",
+          status,
+          active: !!(g.offensive || g.orders) && status === "open",
+          rim: at.rim,
+          // An old report is drawn faded (src/flag-reports.ts).
+          old: reportAge(g, sector) !== undefined,
+          level: Math.abs(off) < 1 ? "" : off > 0 ? "up" : "down",
+        },
+      });
+    });
+    // Capture the flag: each side's drop point, and each flag away from its stand.
+    const colour = (team: Team) => (hue(g, team) === "blue" ? "#69c5ef" : "#f38e7b");
+    for (const team of g.ctf ? (["blue", "red"] as const) : [])
+      this.symbols.push({ ...place(g.ctf!.drops[team]), text: "◆", size: 11, colour: colour(team), blinks: false });
+    for (const f of g.ctf?.flags ?? [])
+      if (f.state === "carried" || f.state === "dropped") {
+        const at = flagPosition(g, f);
+        if (at) this.symbols.push({ ...place(at), text: "⚑", size: 13, colour: colour(f.team), blinks: f.state === "dropped" });
+      }
+  }
+
   // Bots on your side as small blue dots within reach; people in a co-op
   // squad as green dots, waiting on the rim when they are farther off.
   private drawAllies(g: Game) {
-    // The frame's size only changes with the window; reading it every HUD
-    // update would force a layout, so it is read again only after a resize.
-    if (!this.frameSize) this.frameSize = this.frame.clientWidth;
     const size = this.frameSize * allyCanvasShare,
       ctx = fitCanvas(this.allies, size, size);
     if (!ctx) return;
