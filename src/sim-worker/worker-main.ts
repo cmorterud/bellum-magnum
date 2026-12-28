@@ -7,10 +7,12 @@ import { isCoopMap, type CoopMapId, type CoopMode } from "../coop/protocol";
 import { loadoutIds, type Loadout } from "../loadouts";
 import { prepareNavigation } from "../navigation";
 import { WorkerBattle } from "./battle";
-import type { PageMessage, WorkerMessage } from "./protocol";
+import { SoldierPacker } from "./packed-soldiers";
+import type { PageMessage, SimResult, WorkerMessage } from "./protocol";
 
-const scope = self as unknown as { postMessage(message: WorkerMessage): void };
-let battle: WorkerBattle | undefined;
+const scope = self as unknown as { postMessage(message: WorkerMessage, transfer?: Transferable[]): void };
+let battle: WorkerBattle | undefined,
+  packer = new SoldierPacker();
 // Messages that arrive while the battlefield loads wait for it.
 let loading: Promise<void> | undefined;
 // The battlefield laid out ahead of the start that will name it.
@@ -29,6 +31,11 @@ function checked(message: PageMessage): PageMessage | undefined {
       if (command.loadout !== undefined && !isKit(command.loadout)) delete command.loadout;
     }
   return message;
+}
+
+function report({ snapshot, ...result }: SimResult) {
+  const players = snapshot && packer.pack(snapshot.players);
+  scope.postMessage({ type: "result", ...result, snapshot: players && { ...snapshot!, players } }, players ? [players.at.buffer] : []);
 }
 
 /** Lays a battlefield out as a battle on it would, to tell what its ground is made from. */
@@ -72,6 +79,7 @@ export function handle(e: MessageEvent<PageMessage>) {
         prepared = undefined;
         const { map } = await (ready ?? loadCoopBattle(message.battle.map, message.battle.mode));
         battle = new WorkerBattle(message.battle, map);
+        packer = new SoldierPacker();
         scope.postMessage({ type: "ready", ok: true, ...battle.snapshot() });
       } catch (error) {
         scope.postMessage({ type: "ready", ok: false, reason: String(error) });
@@ -86,7 +94,7 @@ export function handle(e: MessageEvent<PageMessage>) {
       return;
     }
     try {
-      if (message.type === "step") scope.postMessage({ type: "result", ...battle.step(message.inputs) });
+      if (message.type === "step") report(battle.step(message.inputs));
       else battle.apply(message);
     } catch (error) {
       scope.postMessage({ type: "error", message: error instanceof Error ? (error.stack ?? error.message) : String(error) });
