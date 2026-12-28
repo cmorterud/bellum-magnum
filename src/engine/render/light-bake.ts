@@ -47,3 +47,30 @@ export function askForBakeShaders(host: Patience, device: pc.GraphicsDevice, sky
   bake(blank).destroy();
   blank.destroy();
 }
+
+/**
+ * Lets the scene's materials ask for the shaders they will have under a sky that is still being made.
+ * Returns how to take the blank one away again; nothing may be drawn with it.
+ */
+export function standInSky(app: pc.AppBase) {
+  const { scene, graphicsDevice: device } = app;
+  if (scene.skybox || scene.envAtlas) return () => {};
+  const blank = (cubemap: boolean) =>
+    new pc.Texture(device, {
+      name: "sky to come",
+      width: 4,
+      height: 4,
+      mipmaps: false,
+      cubemap,
+      // As the sky (render/sky-light.ts) and the engine's atlas of its light are kept.
+      ...(cubemap ? { format: pc.PIXELFORMAT_SRGBA8 } : { format: pc.PIXELFORMAT_RGBA8, type: pc.TEXTURETYPE_RGBP }),
+    });
+  const sky = (scene.skybox = blank(true)),
+    atlas = (scene.envAtlas = blank(false));
+  return () => {
+    if (scene.skybox === sky) scene.skybox = null as unknown as pc.Texture;
+    if (scene.envAtlas === atlas) scene.envAtlas = null as unknown as pc.Texture;
+    sky.destroy();
+    atlas.destroy();
+  };
+}
