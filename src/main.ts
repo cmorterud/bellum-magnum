@@ -334,7 +334,7 @@ try {
       humanPlayerIds: [0],
       humanTeam: playerSide(),
       ambientArtillery: false,
-      tanks: training ? training.id === "tank" : tanksOn,
+      tanks: training ? !!training.basic || training.id === "tank" : tanksOn,
       rain: !training && rainOn,
     });
     // One tank a side, so their tracks and hulls have their shaders too.

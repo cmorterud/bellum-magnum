@@ -113,7 +113,7 @@ Free, no install, no sign-in.</p>
 
 | Map | Size | Objective |
 | --- | --- | --- |
-| Training grounds | Basic training, timed course, free practice | A seven-minute first run with a sergeant, then ten stations covering movement, weapons, gas, artillery, destruction, tanks and squad combat |
+| Training grounds | Basic training, timed course, free practice | An eight-minute first run with a sergeant, then ten stations covering movement, weapons, gas, artillery, destruction, tanks and squad combat |
 | Ypres | 40v40, 50v50 in other modes | Frezenberg, August 1917. Britain attacks across the flooded Hanebeek, by the duckboard tracks or wading among the shell holes: one closed pillbox after another, then Frezenberg ridge, where one counterattack decides it. Also plays as seven-flag domination and capture the flag with three flags a side |
 | St Eloi Craters | 16v16 | Seven flooded mine craters in the dark, April 1916. You see about 15 m. The map shows only what your side last saw of each crater, so it can be wrong. Four flares a side, no artillery. Also plays as capture the flag |
 | Verdun sector | 40v40, 50v50 in other modes | Fleury and Thiaumont, June 1916. Germany attacks through shell-stripped woods, craters and communication trenches in four phases, to the gate of Fort Souville. Also plays as seven-flag domination and capture the flag with three flags a side |
@@ -131,7 +131,7 @@ Ypres, St Eloi Craters, Verdun sector, Spring Offensive and Mons also offer **ca
 
 ## Training grounds
 
-Open `?map=training`, or **New here? Basic training** on the home page. **Basic training** takes about seven minutes in one unbroken run: Sergeant Hobbs walks the camp with you, shows each move and beckons you after him. You slide, climb and crawl, shoot pop-up figures and a thirty-second mad minute, throw a grenade, charge with your section, call the guns down on a house, bandage a wounded man, and go over the top to take a flag. The keys to press stand at the bottom of the screen and light up as you press them, a mistake gets a word about that mistake, and the battle HUD appears a piece at a time. A report card at the end picks your kit and posts you to a first battle. The **timed course** of ten stations and **free practice** are the other two choices at the camp. [Training grounds](docs/TRAINING_GROUNDS.md) has the details.
+Open `?map=training`, or **New here? Basic training** on the home page. **Basic training** takes about eight minutes in one unbroken run: Sergeant Hobbs walks the camp with you, shows each move and beckons you after him. You slide, climb and crawl, shoot pop-up figures and a thirty-second mad minute, fire a Lewis gun, throw a grenade and smoke, charge with your section, call the guns down on a house, bandage a wounded man and then yourself, drive a tank and fire its gun, and go over the top to take a flag. The keys to press stand at the bottom of the screen and light up as you press them, a mistake gets a word about that mistake, and the battle HUD appears a piece at a time. A report card at the end picks your kit and posts you to a first battle. The **timed course** of ten stations and **free practice** are the other two choices at the camp. [Training grounds](docs/TRAINING_GROUNDS.md) has the details.
 
 ## Controls
 
