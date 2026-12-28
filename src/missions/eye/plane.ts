@@ -220,6 +220,8 @@ export function lookedAt(map: MapDefinition, eye: V3, yaw: number, pitch: number
  * ground he looks at while she carries him past it, so that his hand has only
  * the enemy's own steps to follow. (Turned with her instead, it is right for
  * the middle of her round alone; anyone beyond it slides off to the left.)
+ * It slips a little all the same, and sways on the air: a gun on a ring in an
+ * aeroplane, not a camera on rails.
  * Coming in low, what is close goes by too fast for that: there he looks out as he sits.
  */
 export function gunHolds(
@@ -228,10 +230,14 @@ export function gunHolds(
   own: Plane,
   eye: V3,
   look: { yaw: number; pitch: number },
+  seconds: number,
   riding?: Flat & { vx: number; vz: number },
 ): { yaw: number; pitch: number } {
-  const at = lookedAt(map, eye, look.yaw, look.pitch);
-  if (!at) return { yaw: 0, pitch: 0 };
+  const at = lookedAt(map, eye, look.yaw, look.pitch),
+    // Two slow swings that never fall in step, so it wanders and pulls to neither side.
+    swing = (over: number) => ((R.holds.sway * 2 * Math.PI) / over) * Math.cos((seconds * 2 * Math.PI) / over),
+    sway = { yaw: swing(R.holds.over), pitch: 0.6 * swing(R.holds.over * 0.63) };
+  if (!at) return sway;
   // The step of the search is coarse; the height of what it found is not.
   const up = eye.y - at.y,
     d = clamp(up / Math.tan(Math.max(0.02, -look.pitch)), 4, R.reach),
@@ -243,10 +249,12 @@ export function gunHolds(
     vz = (riding ? riding.vz * k : 0) - own.vz * 30,
     out = (x * vx + z * vz) / d,
     far = d * d + up * up,
-    held = e.way === "in" ? clamp((d - R.holds.near) / R.holds.near, 0, 1) : 1;
+    held = e.way === "in" ? clamp((d - R.holds.near) / R.holds.near, 0, 1) : 1,
+    // Only sideways: up and down it would lose the ground he looks at altogether.
+    round = held * (1 - R.holds.slips);
   return {
-    yaw: clamp((x * vz - z * vx) / (d * d), -R.holds.most, R.holds.most) * held + own.turn * 30 * (1 - held),
-    pitch: clamp((up * out - d * own.vy * 30) / far, -R.holds.most, R.holds.most) * held,
+    yaw: clamp((x * vz - z * vx) / (d * d), -R.holds.most, R.holds.most) * round + own.turn * 30 * (1 - round) + sway.yaw,
+    pitch: clamp((up * out - d * own.vy * 30) / far, -R.holds.most, R.holds.most) * held + sway.pitch,
   };
 }
 

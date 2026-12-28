@@ -44,6 +44,8 @@ export const hipFireRules = {
   movingSpeed: 1,
   crouched: 0.8,
   prone: 0.65,
+  // A machine gun on the ring of an aeroplane: the mount carries it, so it holds closer than from the hip.
+  ring: 0.6,
   // How far up the sights must be before a bot will squeeze the trigger.
   botReady: 0.95,
   // A masked bot also aims worse, not just from the hip: misted glass and
@@ -60,6 +62,7 @@ export const maskBlocksAim = (p: Pick<Soldier, "gasMask">) => !!p.gasMask?.worn;
 
 type Shooter = Pick<Soldier, "weapon" | "weaponId" | "aimMotion" | "command" | "vx" | "vz" | "crouched"> & {
   prone?: boolean;
+  aloft?: true;
   plate?: number;
   hp?: number;
 };
@@ -82,6 +85,7 @@ export function hipSpread(p: Shooter, tick: number, brace?: Brace) {
   // In plate the gun hangs from a sling and is fired on the walk (src/iron-rules.ts).
   if (armoured(p)) return Math.min(ironRules.cone, cone || ironRules.cone);
   if (p.weapon !== "machineGun") return cone;
+  if (p.aloft) return Math.max(cone * hipFireRules.ring, lmgAimedCone("rested", false) * (1 - hip));
   // The heavy gun never settles fully at the shoulder unless it rests on something.
   const held = Math.max(cone, lmgAimedCone(brace ?? (p.prone ? "prone" : undefined), p.crouched) * (1 - hip));
   return moving && !brace ? Math.max(held, hipFireRules.movingMachineGun) : held;

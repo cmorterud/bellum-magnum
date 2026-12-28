@@ -153,4 +153,16 @@ describe("hip fire", () => {
     shooter.gasMask = sealed(game.tick);
     expect(botSightsReady(shooter, game.tick + 6)).toBe(true);
   });
+
+  it("holds a machine gun closer on an aeroplane's ring than from the hip, and no other weapon", () => {
+    const { game, shooter } = duel();
+    Object.assign(shooter, { weapon: "machineGun", weaponId: undefined, vx: 0, vz: 0, aimMotion: undefined });
+    const hip = hipSpread(shooter, game.tick);
+    shooter.aloft = true;
+    expect(hipSpread(shooter, game.tick)).toBeCloseTo(hip * hipFireRules.ring);
+    shooter.weapon = "pistol";
+    const pistol = hipSpread(shooter, game.tick);
+    shooter.aloft = undefined;
+    expect(hipSpread(shooter, game.tick)).toBe(pistol);
+  });
 });
