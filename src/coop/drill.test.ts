@@ -142,4 +142,16 @@ describe("Basic training for a squad", () => {
     until("reload");
     expect(course.recruits.map((r) => r.report.hits > 0)).toEqual([true, true]);
   }, 60_000);
+  it("finds the slower one a Lewis when his friend took both off the bench", async () => {
+    const { room, step, course } = await squad([0, 1]);
+    for (let i = 0; i < 60 * 180 && course.beat.id !== "lewis"; i++) step();
+    // The second stands by while the first presses twice.
+    for (let i = 0; i < 60 * 12 && course.recruits[0].passedAt === undefined; i++) step((seat) => seat === 0);
+    expect(room.game.players[0].loadout).toBe("support");
+    room.game.weaponDrops.list = [];
+    for (let i = 0; i < 60 * 15 && course.beat.id === "lewis"; i++) step((seat) => seat === 1);
+    expect(course.beat.id).toBe("burst");
+    expect(course.recruits[1].report.skipped).toBe(0);
+    expect(room.game.weaponDrops.list.length).toBeLessThan(2);
+  }, 60_000);
 });

@@ -33,8 +33,8 @@ const madLeadIn = 3 * 30;
 // The machine gun lies on the bench behind the firing line, as on the timed course.
 const lewisBench = { x: 9, y: 0.55, z: 76 };
 /** Where each recruit's own Lewis lies: end to end along the bench, or in the middle for one alone. */
-const lewisAt = (b: BasicTraining) => {
-  const n = Math.max(0, b.recruits.indexOf(b.who));
+const lewisAt = (b: BasicTraining, who = b.who) => {
+  const n = Math.max(0, b.recruits.indexOf(who));
   if (b.recruits.length === 1) return lewisBench;
   return { ...lewisBench, x: lewisBench.x + (n % 2 ? 0.7 : -0.7), z: lewisBench.z + (n > 1 ? 0.2 : 0) };
 };
@@ -42,6 +42,19 @@ const middle = (points: readonly Vec[]) => ({
   x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
   z: points.reduce((sum, p) => sum + p.z, 0) / points.length,
 });
+/** Puts this recruit's Lewis on the bench, unless it is there or in his hands. */
+function layLewis(b: BasicTraining, g: Game) {
+  const p = b.me(g),
+    at = lewisAt(b),
+    on = (d: (typeof g.weaponDrops.list)[number], mark: Vec) => d.weapon.kind === "machineGun" && dist(middle(d.points), mark) < 0.5;
+  if (holdsLewis(b, g) || g.weaponDrops.list.some((d) => on(d, at))) return;
+  // One put down off the marks is nobody's, and would only be in the way.
+  g.weaponDrops.list = g.weaponDrops.list.filter((d) => b.recruits.some((r) => on(d, lewisAt(b, r))));
+  // Built as a gunner's own kit would carry it.
+  const gunner = { faction: p.faction } as typeof p;
+  equipLoadout(gunner, "support", "service");
+  layWeapon(g, { ...gunner.inventory!.primary }, at, Math.PI / 2, { team: p.team, faction: p.faction });
+}
 const lewisFigures = [0, 3, 5];
 const holdsLewis = (b: BasicTraining, g: Game) => b.me(g).loadout === "support";
 const issue = (b: BasicTraining, g: Game, kit: "rifleman" | "support") => {
@@ -285,18 +298,15 @@ export const rangeBeats: readonly BasicBeat[] = [
     hint: "Walk up to the marked bench and press {interact}. Any weapon on the ground is taken the same way.",
     marker: (b) => ({ at: lewisAt(b), label: "Lewis gun", height: 1.5 }),
     enter(b, g) {
-      const p = b.me(g);
       b.march(g, sergeantId, [{ x: 5.6, z: 73.6 }]);
-      // One for each of them.
-      const at = lewisAt(b);
-      if (holdsLewis(b, g) || g.weaponDrops.list.some((d) => dist(middle(d.points), at) < 0.5)) return;
-      // Built as a gunner's own kit would carry it.
-      const gunner = { faction: p.faction } as typeof p;
-      equipLoadout(gunner, "support", "service");
-      layWeapon(g, { ...gunner.inventory!.primary }, at, Math.PI / 2, { team: p.team, faction: p.faction });
+      layLewis(b, g);
     },
     tick(b, g) {
-      if (!holdsLewis(b, g)) return false;
+      if (!holdsLewis(b, g)) {
+        // A friend who pressed twice has taken his as well.
+        if (g.tick % 30 === 0) layLewis(b, g);
+        return false;
+      }
       // His rifle is cleared away, or a friend would pick that up instead.
       g.weaponDrops.list = g.weaponDrops.list.filter((d) => d.weapon.kind === "machineGun");
       return true;

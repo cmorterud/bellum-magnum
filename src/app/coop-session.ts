@@ -501,7 +501,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
             : "The next round starts when everyone is ready.";
   if (packet.kit) select.value = packet.kit;
   select.disabled = ready;
-  button.textContent = ready ? "Cancel ready" : "Ready for rematch";
+  button.textContent = ready ? "Cancel ready" : atCamp(packet.setup) ? "Ready to go again" : "Ready for rematch";
   button.disabled = false;
   button.onclick = () => {
     if (!ready) host.chosenLoadout = select.value as Loadout;
