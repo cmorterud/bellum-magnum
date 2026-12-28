@@ -1456,6 +1456,62 @@ describe("Eye in the Sky", () => {
     }
   });
 
+  it("gives a player who joins half way what the scripted man had, never a pilot's place", { timeout: 60_000 }, () => {
+    const from = (step: string, ids: number[]) => {
+      const g = new Game(
+        new WorldCollision(spring),
+        true,
+        30000,
+        9,
+        {},
+        {
+          map: spring,
+          humanPlayerIds: ids,
+          humanTeam: "blue",
+          missionFrom: { step, seed: 7, spent: 0, goes: 1 },
+        },
+      );
+      go(g, 30);
+      return g;
+    };
+    const go = (g: Game, n: number) => {
+      g.standTo = 0;
+      step(g, n);
+    };
+    for (const at of ["church", "attack"])
+      for (const seat of [1, 2, 3]) {
+        const g = from(at, [0]),
+          m = g.mission!,
+          was = { ...g.players[m.partner!] };
+        expect([m.tally.first, m.tally.captive].every((id) => id > 3)).toBe(true);
+        g.humanPlayerIds.push(seat);
+        go(g, 3);
+        const p = g.players[seat];
+        expect(m.partner).toBeUndefined();
+        expect(p.aloft).toBeUndefined();
+        expect(p.unarmed).toBeFalsy();
+        expect(dist(p, was)).toBeLessThan(3);
+        expect(g.players.filter((q) => q.id < 4 && !q.away)).toHaveLength(2);
+        // A third is put beside him on foot.
+        const third = [1, 2, 3].find((id) => id !== seat)!;
+        g.humanPlayerIds.push(third);
+        go(g, 3);
+        expect(g.players[third]).toMatchObject({ aloft: undefined, hp: 100 });
+        expect(dist(g.players[third], p)).toBeLessThan(8);
+        // The gunner goes: one of the two has the gun. Then one is left, and keeps his place.
+        g.humanPlayerIds.splice(0, 1);
+        go(g, 3);
+        const up = [seat, third].filter((id) => g.players[id].aloft);
+        expect(up).toHaveLength(1);
+        g.humanPlayerIds.splice(g.humanPlayerIds.indexOf(up[0]), 1);
+        go(g, 3);
+        const last = g.players[g.humanPlayerIds[0]];
+        expect(last.aloft).toBeUndefined();
+        expect(g.players[m.partner!].aloft).toBe(true);
+        expect(m.result).toBeUndefined();
+      }
+  });
+
   it("can be won by a scripted gunner and the man he covers", { timeout: 60_000 }, () => {
     const g = run(spring, [0], "recruit", false),
       gunner = missionObserver();
