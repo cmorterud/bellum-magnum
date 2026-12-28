@@ -32,7 +32,8 @@ const queries = {
   errors: `SELECT timestamp, ${shared}, blob11 AS message, blob12 AS location, blob13 AS stack, double6 AS at, double7 AS count, _sample_interval AS weight
     FROM field_reports WHERE index1 = 'error' AND ${where} ORDER BY timestamp DESC LIMIT 5000`,
   battles: `SELECT timestamp, ${shared}, double6 AS seconds, double7 AS frames, double8 AS h100, double9 AS h250, double10 AS h500,
-    double11 AS h1000, double12 AS worstMs, double13 AS p50, double14 AS p95, double15 AS p99, double16 AS pageReadyMs, _sample_interval AS weight
+    double11 AS h1000, double12 AS worstMs, double13 AS p50, double14 AS p95, double15 AS p99, double16 AS pageReadyMs,
+    double17 AS worstAt, double18 AS worstWorkMs, double19 AS worstDrawMs, _sample_interval AS weight
     FROM field_reports WHERE index1 = 'battle' AND ${where} ORDER BY timestamp DESC LIMIT 10000`,
   // What the Content Security Policy (worker/_headers) blocked: worker/csp-reports.ts.
   csp: `SELECT blob2 AS directive, blob3 AS blocked, blob4 AS page, blob5 AS sample, blob6 AS browser, SUM(_sample_interval) AS reports,
@@ -110,6 +111,24 @@ if (battles.length) {
   battleTable("By browser", (b) => `${b.browser} on ${b.os}`);
   battleTable("By build", (b) => b.build);
   battleTable("By platform", (b) => b.platform);
+}
+
+// Each battle that stood still for half a second: when, and whose doing it was.
+const frozen = battles.filter((b) => n(b.worstMs) > 500).sort((a, b) => n(b.worstMs) - n(a.worstMs));
+if (frozen.length) {
+  lines.push(
+    "## Longest freezes",
+    "",
+    "Game and drawing are the page's own time in that frame; the rest was the browser's or the graphics driver's. Builds before 2026-12-29 sent neither.",
+    "",
+    "| Freeze | Seconds into play | Game | Drawing | Battlefield | Mode | Quality | Browser | Build |",
+    "| ---: | ---: | ---: | ---: | --- | --- | --- | --- | --- |",
+  );
+  for (const b of frozen.slice(0, 20))
+    lines.push(
+      `| ${n(b.worstMs)} ms | ${n(b.worstAt)} | ${n(b.worstWorkMs)} ms | ${n(b.worstDrawMs)} ms | ${cell(b.map)}${n(b.coop) ? " (co-op)" : ""} | ${cell(b.mode)} | ${cell(b.quality)} | ${cell(`${b.browser} on ${b.os}`)} | ${cell(b.build)} |`,
+    );
+  lines.push("");
 }
 
 if (errors.length) {
