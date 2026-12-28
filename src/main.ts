@@ -282,7 +282,14 @@ try {
         // For a scenario that starts from a moment deep in a mission (tools/profile.mjs, "airship-fire").
         game: () => game,
         warmedUp: () => warmedUp,
-        perf: () => battlePerformance.summary(),
+        perf: () => {
+          // Counted when asked for, not while playing: a count walks the whole map, some 15 ms on the T4,
+          // and twice a second it cost the runs it was there to explain a frame each time.
+          const drawables = renderer!.drawables();
+          battlePerformance.gauge("drawables", drawables.total);
+          for (const [root, n] of Object.entries(drawables.roots)) battlePerformance.gauge(`drawables: ${root}`, n);
+          return battlePerformance.summary();
+        },
         audio: () =>
           audio
             ? {
@@ -316,11 +323,6 @@ try {
   // Copy the WebGL surface while its drawing buffer is still available.
   renderer.app.on("postrender", () => {
     battlePerformance.end("renderSubmit", renderStart);
-    if (renderStart !== undefined && reviewFrames % 30 === 0) {
-      const drawables = renderer.drawables();
-      battlePerformance.gauge("drawables", drawables.total);
-      for (const [root, n] of Object.entries(drawables.roots)) battlePerformance.gauge(`drawables: ${root}`, n);
-    }
     if (started) {
       setReviewFrames(reviewFrames + 1);
       recording?.frame(game, rawFrameMs, paused);

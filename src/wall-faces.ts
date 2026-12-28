@@ -1,15 +1,28 @@
 // Faces laid on a wall, wherever it runs: everything that is drawn by hand on
 // the walls of a house (src/broken-masonry.ts, src/town-fronts.ts) is placed
 // along the wall, up it and through it, and turned to the world here.
+import { fineFace } from "./engine/render/fine-faces";
 import type { ArchitectureMesh } from "./architecture-geometry";
 
 export type P3 = [number, number, number];
 export type RGB = [number, number, number];
+/** Square metres under which a face laid on a wall casts no shadow of its own. */
+export const fineArea = 0.06;
 /** Metres one architectural tile covers. */
 export const tile = 1.6;
 export const flat01 = (n: number) => Math.max(0, Math.min(1, n));
 export const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as RGB;
 export const shaded = (c: RGB, k: number) => c.map((v) => flat01(v * k)) as RGB;
+
+function areaOf(w: P3[]) {
+  let area = 0;
+  for (let i = 1; i + 1 < w.length; i++) {
+    const [ax, ay, az] = w[i].map((v, k) => v - w[0][k]),
+      [bx, by, bz] = w[i + 1].map((v, k) => v - w[0][k]);
+    area += Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
+  }
+  return area;
+}
 
 /** Gathers faces for one wall. Points are along it, up, and through it. */
 export class WallFaces {
@@ -29,13 +42,14 @@ export class WallFaces {
       a = w[1].map((v, i) => v - w[0][i]),
       b = w[2].map((v, i) => v - w[0][i]),
       cross = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+      alpha = areaOf(w) < fineArea ? fineFace : 1,
       front = cross[0] * out[0] + cross[1] * out[1] + cross[2] * out[2] > 0;
     w.forEach((p, i) => {
       const c = Array.isArray(color[0]) ? (color as RGB[])[i] : (color as RGB);
       m.positions.push(...p);
       m.normals.push(...out);
       m.uvs.push(...uv(points[i]));
-      m.colors.push(c[0], c[1], c[2], 1);
+      m.colors.push(c[0], c[1], c[2], alpha);
     });
     for (let i = 1; i + 1 < points.length; i++) m.indices.push(k, front ? k + i : k + i + 1, front ? k + i + 1 : k + i);
   }

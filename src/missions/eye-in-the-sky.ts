@@ -683,7 +683,7 @@ export const eyeInTheSky: MissionScript = {
         car = m.stage === "home" ? carOf(g) : undefined;
       if (!own || !m.eye) return undefined;
       const riding = car && { x: car.x, z: car.z, vx: Math.sin(car.yaw) * car.speed, vz: -Math.cos(car.yaw) * car.speed };
-      return gunHolds(g.map, m.eye, own, p, look, riding);
+      return gunHolds(g.map, m.eye, own, p, look, g.tick / 30, riding);
     },
     chip: (g) => {
       const m = g.mission!;

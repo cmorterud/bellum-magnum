@@ -21,7 +21,9 @@ export function missionPlayers(own?: (g: Game, p: Soldier) => Command | undefine
     const m = g.mission!;
     let st = states.get(p.id);
     if (!st) states.set(p.id, (st = fresh()));
-    if (p.hp <= 0 || off(p)) return c;
+    if (p.hp <= 0) return c;
+    // In the air there is nothing to do but ride, unless he has the gun of an aeroplane that is his to work.
+    if (off(p)) return (p.aloft && m.eye && own?.(g, p)) || c;
     if (p.downed) {
       c.interact = canStandAgain(g, p);
       return c;

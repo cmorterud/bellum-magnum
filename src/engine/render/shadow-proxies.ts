@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { cornersOf } from "./buffer-pages";
+import { fineFace } from "./fine-faces";
 import { indicesOf, keptBatchRules } from "./kept-batches";
 import { StillCasters, type StillShape } from "./still-casters";
 
@@ -20,6 +21,8 @@ import { StillCasters, type StillShape } from "./still-casters";
 // Left as they are: dynamic batches (soldiers), and any batch whose shadow
 // depends on its material: alpha-tested or blended surfaces, and vertex
 // shader chunks (wind sway moves the caster).
+//
+// Faces marked too fine to matter (fine-faces.ts) are left out.
 
 interface Batch {
   batchGroupId: number;
@@ -37,7 +40,7 @@ interface Batcher {
   removeGroup(id: number): void;
 }
 // A source, where its vertices start in the proxy, and how many indices it had.
-type Source = { mi: pc.MeshInstance; vertex: number; count: number };
+type Source = { mi: pc.MeshInstance; vertex: number; count: number; fine?: Uint8Array };
 type Proxy = { shape: StillShape; indices: Uint32Array; mask: number; sources: Source[] };
 
 export const shadowProxyRules = {
@@ -65,7 +68,9 @@ export function plainCaster(instance: pc.MeshInstance) {
 
 // World-space positions and indices of a static batch's mesh, read from the
 // buffers the batcher filled (it keeps their storage on the CPU).
-function trianglesOf(mesh: pc.Mesh): { positions: Float32Array; indices: ArrayLike<number>; first: number } | null {
+function trianglesOf(
+  mesh: pc.Mesh,
+): { positions: Float32Array; indices: ArrayLike<number>; first: number; fine: Uint8Array | undefined } | null {
   const vb = mesh.vertexBuffer,
     list = indicesOf(mesh),
     primitive = mesh.primitive?.[0];
@@ -83,7 +88,29 @@ function trianglesOf(mesh: pc.Mesh): { positions: Float32Array; indices: ArrayLi
     positions[i * 3 + 1] = source[j + 1];
     positions[i * 3 + 2] = source[j + 2];
   }
-  return { positions, indices: list.subarray(0, primitive.count), first };
+  return { positions, indices: list.subarray(0, primitive.count), first, fine: fineCorners(vb, first, size) };
+}
+
+// Which corners belong to fine faces, if any do.
+function fineCorners(vb: pc.VertexBuffer, first: number, size: number): Uint8Array | undefined {
+  const colour = vb.format.elements.find((e) => e.name === pc.SEMANTIC_COLOR);
+  if (!colour || colour.dataType !== pc.TYPE_FLOAT32 || colour.numComponents !== 4) return undefined;
+  const stride = colour.stride / 4,
+    source = new Float32Array(vb.lock() as ArrayBuffer);
+  let fine: Uint8Array | undefined;
+  for (let i = 0, j = colour.offset / 4 + first * stride + 3; i < size; i++, j += stride)
+    if (source[j] === fineFace) (fine ??= new Uint8Array(size))[i] = 1;
+  return fine;
+}
+
+// Copies a source's triangles that cast into `list` from `k` on; where it ended.
+function castingTriangles(from: ArrayLike<number>, count: number, first: number, source: Source, list: Uint32Array, k: number) {
+  const { fine, vertex } = source;
+  for (let n = 0; n < count; n += 3) {
+    if (fine?.[from[n] - first]) continue;
+    for (let c = 0; c < 3; c++) list[k++] = from[n + c] - first + vertex;
+  }
+  return k;
 }
 
 export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, rules = shadowProxyRules, casters = new StillCasters(app)) {
@@ -105,9 +132,8 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
     let k = 0;
     for (const s of left) {
       const { count } = s.mi.mesh!.primitive[0],
-        from = indicesOf(s.mi.mesh!)!,
-        move = s.vertex - cornersOf(s.mi.mesh!).from;
-      for (let n = 0; n < count; n++) list[k++] = from[n] + move;
+        from = indicesOf(s.mi.mesh!)!;
+      k = castingTriangles(from, count, cornersOf(s.mi.mesh!).from, s, list, k);
       s.count = count;
     }
     proxy.sources = left;
@@ -183,16 +209,17 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
       const box = new pc.BoundingBox();
       const merged: Source[] = [];
       parts.forEach(({ mi, t }, i) => {
-        merged.push({ mi, vertex: v, count: t!.indices.length });
+        const source = { mi, vertex: v, count: t!.indices.length, fine: t!.fine };
+        merged.push(source);
         positions.set(t!.positions, v * 3);
-        for (let n = 0; n < t!.indices.length; n++) indices[k++] = t!.indices[n] - t!.first + v;
+        k = castingTriangles(t!.indices, source.count, t!.first, source, indices, k);
         v += t!.positions.length / 3;
         if (i === 0) box.copy(mi.aabb);
         else box.add(mi.aabb);
       });
       // Both faces, so a material that drew either side still casts.
       const shape = casters.add({ cull: pc.CULLFACE_NONE, cascades: mask, layers: [...group.layers] });
-      shape.set(positions, indices, box);
+      shape.set(positions, indices, box, k);
       for (const { mi } of parts) mi.castShadow = false;
       made.push({ shape, indices, mask, sources: merged });
     }

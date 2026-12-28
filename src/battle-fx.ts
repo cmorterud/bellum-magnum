@@ -12,6 +12,7 @@ import { drawFlashAtlas, drawSmokeAtlas, flashFrames, hash, smokeFrames } from "
 import type { ImpactMaterial } from "./impact-surface";
 import type { V3 } from "./engine/vec";
 import { RoundWakes, trailRoom, wakeCap, writeStreaks, type Streak } from "./round-wakes";
+import { at as P, lin, type Particle, ParticlePool, stride } from "./particle-pool";
 import { sceneGlowOf } from "./engine/render/scene-glow";
 import { solidGlow } from "./engine/render/solid-glow";
 import { shellDustRules } from "./shell-dust";
@@ -177,7 +178,6 @@ export function earthTint(material: ImpactMaterial): [number, number, number] {
 
 // Wakes are seen by the day's light; the smoke material dims them after dark.
 const wakeLight = { x: 1, y: 0.985, z: 0.95 };
-const lin = (c: number) => Math.max(0, c) ** 2.2;
 
 export const battleFxLimits = {
   fire: 1100,
@@ -198,53 +198,6 @@ export const battleFxSettings = { shake: true };
 // Battle haze: smoke from guns and shells pools over a busy stretch of front.
 export const hazeRules = { cell: 16, decay: 70, threshold: 0.6, perShot: 0.015, rate: 0.5, holeLife: 90 };
 
-type Particle = {
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  age: number;
-  life: number;
-  size: number;
-  grow: number;
-  frame: number;
-  roll: number;
-  spin: number;
-  r: number;
-  g: number;
-  b: number;
-  // Colour it cools or settles to over its life.
-  r2: number;
-  g2: number;
-  b2: number;
-  // Exponent on the colour change: > 1 holds the first colour longer.
-  cool: number;
-  alpha: number;
-  fadeIn: number;
-  // Share of its life it stays at full strength before it thins; 0 thins from the start.
-  hold: number;
-  drag: number;
-  gravity: number;
-  wind: number;
-  // > 0: drawn along its velocity, this many seconds of travel long.
-  stretch: number;
-  width: number;
-  // Stops on the ground and lies there (clods), or dies on it (spray).
-  floor: 0 | 1 | 2;
-  resting: boolean;
-  // Seconds between dirt puffs left behind while it flies; 0 for none.
-  // trail: puff spacing in widths of flight; trailAt: distance flown since the last puff.
-  trail: number;
-  trailAt: number;
-  trailR: number;
-  trailG: number;
-  trailB: number;
-  // Fire only: how much of what is behind it a flame hides, 1 for a solid core, 0 for light alone.
-  solid: number;
-  kept: boolean; // still in the air when the pool is full: not given to a newer puff
-};
 type Burner = { at: V3; age: number; fire: number; smoke: number; carry: number; heavy: boolean; seed: number };
 type Shake = { at: V3; strength: number; age: number; fade: number; reach: number };
 type Hole = {
@@ -292,53 +245,18 @@ type Rut = {
   wet: boolean;
 };
 type HazeCell = { x: number; z: number; y: number; level: number; carry: number };
-const blank = (): Particle => ({
-  x: 0,
-  y: 0,
-  z: 0,
-  vx: 0,
-  vy: 0,
-  vz: 0,
-  age: 0,
-  life: 0,
-  size: 0,
-  grow: 0,
-  frame: 0,
-  roll: 0,
-  spin: 0,
-  r: 1,
-  g: 1,
-  b: 1,
-  r2: 1,
-  g2: 1,
-  b2: 1,
-  cool: 1,
-  alpha: 1,
-  fadeIn: 0.05,
-  hold: 0,
-  drag: 0,
-  gravity: 0,
-  wind: 0,
-  stretch: 0,
-  width: 0,
-  floor: 0,
-  resting: false,
-  trail: 0,
-  trailAt: 0,
-  trailR: 0,
-  trailG: 0,
-  trailB: 0,
-  solid: 0.85,
-  kept: false,
-});
-
 // Particle physics and emitters, with no GPU: writes quads into the two
 // FxQuads buffers it is handed. BattleFx wraps it in meshes.
 export class BattleFxCore {
-  readonly fire: Particle[] = [];
-  readonly smoke: Particle[] = [];
-  private nextFire = 0;
-  private nextSmoke = 0;
+  private readonly fires = new ParticlePool(battleFxLimits.fire, false);
+  private readonly smokes = new ParticlePool(battleFxLimits.smoke, true);
+  /** Copies of what is in the air, for the tests to look at. */
+  get fire() {
+    return this.fires.list();
+  }
+  get smoke() {
+    return this.smokes.list();
+  }
   // While a mine is being thrown up: a barrage goes through the whole smoke
   // pool in three seconds, which would wipe its column out of the sky.
   private keeping = false;
@@ -390,27 +308,7 @@ export class BattleFxCore {
     return this.options.quality === "low" ? 0.5 : this.options.quality === "medium" ? 0.75 : 1;
   }
   private add(pool: "fire" | "smoke", p: Partial<Particle>) {
-    const list = pool === "fire" ? this.fire : this.smoke,
-      cap = pool === "fire" ? battleFxLimits.fire : battleFxLimits.smoke;
-    let slot: Particle;
-    if (list.length < cap) list.push((slot = blank()));
-    else if (pool === "fire") {
-      slot = list[this.nextFire];
-      this.nextFire = (this.nextFire + 1) % cap;
-    } else {
-      for (let i = 0; i < cap && list[this.nextSmoke].kept && list[this.nextSmoke].age < list[this.nextSmoke].life; i++)
-        this.nextSmoke = (this.nextSmoke + 1) % cap;
-      slot = list[this.nextSmoke];
-      this.nextSmoke = (this.nextSmoke + 1) % cap;
-    }
-    Object.assign(slot, blank(), p);
-    slot.kept = this.keeping;
-    if (p.r2 === undefined) {
-      slot.r2 = slot.r;
-      slot.g2 = slot.g;
-      slot.b2 = slot.b;
-    }
-    return slot;
+    (pool === "fire" ? this.fires : this.smokes).add(p, this.keeping);
   }
   private count(n: number) {
     return Math.max(1, Math.round(n * this.density));
@@ -2471,8 +2369,9 @@ export class BattleFxCore {
     cell.level = Math.min(4, cell.level + amount);
   }
   private hazeLive() {
+    const { data, count } = this.smokes;
     let n = 0;
-    for (const p of this.smoke) if (p.wind === 0.95 && p.age < p.life) n++;
+    for (let o = 0; o < count * stride; o += stride) if (data[o + P.wind] === 0.95 && data[o + P.age] < data[o + P.life]) n++;
     return n;
   }
   private advanceHaze(dt: number) {
@@ -2549,65 +2448,8 @@ export class BattleFxCore {
     this.advanceHaze(dt);
     this.wakes.advance(dt, this.streaks, drift);
     this.shakes = this.shakes.filter((s) => s.age < 10 / s.fade);
-    for (const list of [this.fire, this.smoke])
-      for (const p of list) {
-        if (p.age >= p.life) continue;
-        p.age += dt;
-        // Still waiting out its delay (earthRain): unseen and held where it starts.
-        if (p.resting || p.age < 0) continue;
-        const slow = Math.exp(-p.drag * dt);
-        p.vx = p.vx * slow + drift.x * p.wind * (1 - slow);
-        p.vz = p.vz * slow + drift.z * p.wind * (1 - slow);
-        p.vy = p.vy * slow - p.gravity * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.z += p.vz * dt;
-        p.roll += p.spin * dt;
-        // A trail drops a puff each time its streak has flown `trail` widths,
-        // so fast and slow clods both leave an unbroken streak (puffs dropped
-        // on a clock left gaps at speed, a string of beads).
-        if (p.trail) {
-          p.trailAt += length3(p.vx, p.vy, p.vz) * dt;
-          if (p.trailAt >= p.trail * p.width) {
-            p.trailAt = 0;
-            this.add("smoke", {
-              x: p.x,
-              y: p.y,
-              z: p.z,
-              vx: p.vx * 0.1,
-              vy: p.vy * 0.1,
-              vz: p.vz * 0.1,
-              size: p.width * 1.25,
-              grow: p.width * 2.6,
-              life: 1.1 + (p.age % 0.6),
-              drag: 2,
-              wind: 0.6,
-              frame: smokeFrames.puff[Math.floor(p.age * 37) % 6],
-              roll: p.age * 9,
-              spin: 0.4,
-              r: p.trailR,
-              g: p.trailG,
-              b: p.trailB,
-              alpha: 0.6,
-              fadeIn: 0.05,
-            });
-          }
-        }
-        if (p.floor && p.vy < 0) {
-          const floor = this.ground(p.x, p.z);
-          if (p.y <= floor + p.size * 0.3) {
-            if (p.floor === 2) {
-              p.life = p.age;
-              continue;
-            }
-            p.y = floor + p.size * 0.3;
-            p.resting = true;
-            p.spin = 0;
-            // Lie a few seconds, then go.
-            p.life = Math.min(p.life, p.age + 3.5);
-          }
-        }
-      }
+    this.fly(this.fires, dt, drift);
+    this.fly(this.smokes, dt, drift);
     for (const b of this.burners) {
       b.age += dt;
       // Flames for a minute and a half, dying down; smoke for the match,
@@ -2668,49 +2510,77 @@ export class BattleFxCore {
     }
   }
 
+  private fly(pool: ParticlePool, dt: number, drift: { x: number; z: number }) {
+    const d = pool.data;
+    // Trails add to the pool on the way: those move with the rest.
+    for (let i = 0; i < pool.count; i++) {
+      const o = i * stride;
+      if (d[o + P.age] >= d[o + P.life]) continue;
+      d[o + P.age] += dt;
+      // Still waiting out its delay (earthRain): unseen and held where it starts.
+      if (d[o + P.resting] || d[o + P.age] < 0) continue;
+      const drag = d[o + P.drag],
+        slow = drag ? Math.exp(-drag * dt) : 1,
+        blown = d[o + P.wind] * (1 - slow);
+      const vx = (d[o + P.vx] = d[o + P.vx] * slow + drift.x * blown),
+        vz = (d[o + P.vz] = d[o + P.vz] * slow + drift.z * blown),
+        vy = (d[o + P.vy] = d[o + P.vy] * slow - d[o + P.gravity] * dt);
+      d[o + P.x] += vx * dt;
+      d[o + P.y] += vy * dt;
+      d[o + P.z] += vz * dt;
+      d[o + P.roll] += d[o + P.spin] * dt;
+      // A trail drops a puff each time its streak has flown `trail` widths,
+      // so fast and slow clods both leave an unbroken streak (puffs dropped
+      // on a clock left gaps at speed, a string of beads).
+      if (d[o + P.trail]) {
+        d[o + P.trailAt] += length3(vx, vy, vz) * dt;
+        if (d[o + P.trailAt] >= d[o + P.trail] * d[o + P.width]) {
+          d[o + P.trailAt] = 0;
+          const age = d[o + P.age],
+            width = d[o + P.width];
+          this.add("smoke", {
+            x: d[o + P.x],
+            y: d[o + P.y],
+            z: d[o + P.z],
+            vx: vx * 0.1,
+            vy: vy * 0.1,
+            vz: vz * 0.1,
+            size: width * 1.25,
+            grow: width * 2.6,
+            life: 1.1 + (age % 0.6),
+            drag: 2,
+            wind: 0.6,
+            frame: smokeFrames.puff[Math.floor(age * 37) % 6],
+            roll: age * 9,
+            spin: 0.4,
+            r: d[o + P.trailR],
+            g: d[o + P.trailG],
+            b: d[o + P.trailB],
+            alpha: 0.6,
+            fadeIn: 0.05,
+          });
+        }
+      }
+      if (d[o + P.floor] && d[o + P.vy] < 0) {
+        const floor = this.ground(d[o + P.x], d[o + P.z]) + d[o + P.size] * 0.3;
+        if (d[o + P.y] <= floor) {
+          if (d[o + P.floor] === 2) {
+            d[o + P.life] = d[o + P.age];
+            continue;
+          }
+          d[o + P.y] = floor;
+          d[o + P.resting] = 1;
+          d[o + P.spin] = 0;
+          // Lie a few seconds, then go.
+          d[o + P.life] = Math.min(d[o + P.life], d[o + P.age] + 3.5);
+        }
+      }
+    }
+  }
+
   // Writes every live particle and this frame's streaks into the two buffers.
   write(fire: FxQuads, smoke: FxQuads, eye: V3) {
-    const put = (q: FxQuads, p: Particle, additive: boolean) => {
-      if (p.age >= p.life || p.age < 0) return;
-      const t = p.age / p.life,
-        size = p.size + p.grow * Math.sqrt(t),
-        speed = p.stretch > 0 && !p.resting ? length3(p.vx, p.vy, p.vz) || 1 : 0;
-      if (!q.inView(p.x, p.y, p.z, speed ? Math.max(size, speed * p.stretch) + p.width : size)) return;
-      const thin = p.hold ? Math.min(1, (1 - t) / (1 - p.hold)) : (1 - t) * (1 - t * 0.3);
-      const fade = Math.min(1, t / Math.max(1e-3, p.fadeIn)) * thin;
-      const k = additive ? fade : 1,
-        a = additive ? Math.max(0.003, p.solid * fade) : p.alpha * fade;
-      // Colours are authored as they should look on screen; the output is
-      // gamma-corrected, so they go in linear.
-      const c = p.cool === 1 ? t : t ** p.cool;
-      const r = lin(p.r + (p.r2 - p.r) * c) * k,
-        g = lin(p.g + (p.g2 - p.g) * c) * k,
-        b = lin(p.b + (p.b2 - p.b) * c) * k;
-      if (speed) {
-        const length = Math.max(size, speed * p.stretch);
-        q.axial(
-          p.x - (p.vx / speed) * length,
-          p.y - (p.vy / speed) * length,
-          p.z - (p.vz / speed) * length,
-          p.vx,
-          p.vy,
-          p.vz,
-          length,
-          p.width,
-          p.frame,
-          r,
-          g,
-          b,
-          a,
-        );
-      } else {
-        // Smoke right at the eye would fill the screen; thin it there.
-        const d = length3(p.x - eye.x, p.y - eye.y, p.z - eye.z),
-          near = additive ? 1 : Math.min(1, Math.max(0, (d - size * 0.4) / (size * 0.8 + 0.5)), 1 - Math.max(0, d - 140) / 260);
-        q.sprite(p.x, p.y, p.z, size, size, p.roll, p.frame, r, g, b, a * near);
-      }
-    };
-    for (const p of this.fire) put(fire, p, true);
+    this.put(fire, this.fires, eye, true);
     for (const m of this.marks) {
       if (m.alpha <= 0 || !smoke.inView(m.x, m.y, m.z, reach(m) * 2)) continue;
       // Scorch and char darken in over a second as the smoke clears.
@@ -2805,9 +2675,75 @@ export class BattleFxCore {
       fire.sprite(s.x, s.y, s.z, s.size, s.size, 0, flashFrames.glow, s.k, s.k * 0.97, s.k * 0.9, 0.01);
       fire.sprite(s.x, s.y, s.z, s.size * 3.4, s.size * 0.28, 0, flashFrames.glow, s.k * 0.5, s.k * 0.48, s.k * 0.44, 0.01);
     }
-    for (const p of this.smoke) put(smoke, p, false);
+    this.put(smoke, this.smokes, eye, false);
     this.stats.peakFire = Math.max(this.stats.peakFire, fire.count);
     this.stats.peakSmoke = Math.max(this.stats.peakSmoke, smoke.count);
+  }
+
+  private put(q: FxQuads, pool: ParticlePool, eye: V3, additive: boolean) {
+    const d = pool.data;
+    for (let i = 0; i < pool.count; i++) {
+      const o = i * stride,
+        age = d[o + P.age],
+        life = d[o + P.life];
+      if (age >= life || age < 0) continue;
+      const t = age / life,
+        x = d[o + P.x],
+        y = d[o + P.y],
+        z = d[o + P.z],
+        vx = d[o + P.vx],
+        vy = d[o + P.vy],
+        vz = d[o + P.vz],
+        width = d[o + P.width],
+        stretch = d[o + P.stretch],
+        size = d[o + P.size] + d[o + P.grow] * Math.sqrt(t),
+        speed = stretch > 0 && !d[o + P.resting] ? length3(vx, vy, vz) || 1 : 0;
+      if (!q.inView(x, y, z, speed ? Math.max(size, speed * stretch) + width : size)) continue;
+      const hold = d[o + P.hold],
+        thin = hold ? Math.min(1, (1 - t) / (1 - hold)) : (1 - t) * (1 - t * 0.3);
+      const fade = Math.min(1, t / Math.max(1e-3, d[o + P.fadeIn])) * thin;
+      const k = additive ? fade : 1,
+        a = additive ? Math.max(0.003, d[o + P.solid] * fade) : d[o + P.alpha] * fade;
+      // Colours are authored as they should look on screen; the output is
+      // gamma-corrected, so they go in linear.
+      let r = d[o + P.linearR],
+        g = d[o + P.linearG],
+        b = d[o + P.linearB];
+      if (!d[o + P.plain]) {
+        const cool = d[o + P.cool],
+          c = cool === 1 ? t : t ** cool;
+        r = lin(d[o + P.r] + (d[o + P.r2] - d[o + P.r]) * c);
+        g = lin(d[o + P.g] + (d[o + P.g2] - d[o + P.g]) * c);
+        b = lin(d[o + P.b] + (d[o + P.b2] - d[o + P.b]) * c);
+      }
+      r *= k;
+      g *= k;
+      b *= k;
+      const frame = d[o + P.frame];
+      if (speed) {
+        const length = Math.max(size, speed * stretch);
+        q.axial(
+          x - (vx / speed) * length,
+          y - (vy / speed) * length,
+          z - (vz / speed) * length,
+          vx,
+          vy,
+          vz,
+          length,
+          width,
+          frame,
+          r,
+          g,
+          b,
+          a,
+        );
+      } else {
+        // Smoke right at the eye would fill the screen; thin it there.
+        const far = length3(x - eye.x, y - eye.y, z - eye.z),
+          near = additive ? 1 : Math.min(1, Math.max(0, (far - size * 0.4) / (size * 0.8 + 0.5)), 1 - Math.max(0, far - 140) / 260);
+        q.sprite(x, y, z, size, size, d[o + P.roll], frame, r, g, b, a * near);
+      }
+    }
   }
 
   private materialTint(material: ImpactMaterial): [number, number, number] {
@@ -2836,7 +2772,8 @@ export class BattleFxCore {
     }
   }
   clear() {
-    this.fire.length = this.smoke.length = 0;
+    this.fires.clear();
+    this.smokes.clear();
     this.burners.length = 0;
     this.timberCarry.clear();
     this.holes.length = 0;
@@ -2851,7 +2788,6 @@ export class BattleFxCore {
     this.wakes.clear();
     this.glints = [];
     this.lights.clear();
-    this.nextFire = this.nextSmoke = 0;
   }
 }
 

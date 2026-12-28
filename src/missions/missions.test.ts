@@ -1724,7 +1724,7 @@ describe("Eye in the Sky", () => {
     }
   });
 
-  it("keeps the gun on the ground the gunner looks at, all the way round", () => {
+  it("keeps the gun near the ground the gunner looks at, with a little drift, all the way round", () => {
     const g = run(spring),
       m = g.mission!;
     while (m.eye!.way !== "round" && g.tick < 3000) step(g, 1);
@@ -1754,7 +1754,9 @@ describe("Eye in the Sky", () => {
         look.pitch += by.pitch / 30;
         turned += own.turn;
       });
-      expect(worst).toBeLessThan(0.25);
+      // It slips a little, and never far.
+      expect(worst).toBeGreaterThan(0.03);
+      expect(worst).toBeLessThan(0.42);
       expect(withHer).toBeGreaterThan(0.8);
     }
   });
