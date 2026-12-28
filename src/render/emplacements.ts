@@ -12,6 +12,7 @@ import { fieldGunLoading } from "../view-reload";
 import { poseMounted, type MountedParts } from "./mounted-gun";
 import { mortarSpread, tubeElevation } from "../mortar";
 import { castAs, castingShape } from "../engine/render/shape-caster";
+import { drawTogether } from "../engine/render/drawn-together";
 import { isMortarWeapon, mortarFor } from "../mortar-stats";
 import { emplacedGunName, factionFor } from "../loadouts";
 import { fieldGunMeshes, fieldGunPaint, gunShapes } from "../field-gun-geometry";
@@ -167,7 +168,7 @@ export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel
   const shellScale = shell.getLocalScale().clone();
   round.setLocalScale(0, 0, 0);
   part("bore", "bore", dark, slide);
-  return {
+  const mesh: EmplacementMesh = {
     root,
     yaw,
     barrel,
@@ -178,6 +179,23 @@ export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel
     track: gunShapes[model].track,
     loading: { door, round, shell, shellScale, mouth },
   };
+  drawFieldGunTogether(self, mesh);
+  return mesh;
+}
+
+// One mesh a material for the whole gun. The round is brought out for it: a part
+// scaled to nothing as the meshes are joined would get a mesh of its own.
+function drawFieldGunTogether(self: Renderer, mesh: EmplacementMesh) {
+  const { batcher, graphicsDevice } = self.app;
+  if (!batcher || !graphicsDevice) return;
+  const { round, shell, shellScale } = mesh.loading!,
+    size = round.getLocalScale().clone(),
+    nose = shell.getLocalScale().clone();
+  round.setLocalScale(pc.Vec3.ONE);
+  shell.setLocalScale(shellScale);
+  mesh.together = drawTogether(self.app, mesh.root, mesh.root.findComponents("render") as pc.RenderComponent[]);
+  round.setLocalScale(size);
+  shell.setLocalScale(nose);
 }
 
 // Seen from the layer's seat the backs of the shield and carriage face
@@ -199,13 +217,19 @@ export function fieldGunViewMaterial(self: Renderer, material: pc.Material) {
 
 export function setFieldGunView(self: Renderer, mesh: EmplacementMesh, near: boolean) {
   if (mesh.near === near) return;
+  // As it is built it is seen from outside.
+  const first = mesh.near === undefined && !near;
   mesh.near = near;
+  if (first) return;
+  // Its layer sees it in other materials, a part at a time.
+  mesh.together?.apart();
   for (const render of mesh.root.findComponents("render") as pc.RenderComponent[])
     for (const instance of render.meshInstances) {
       const own = instance as pc.MeshInstance & { ownMaterial?: pc.Material };
       own.ownMaterial ??= instance.material ?? undefined;
       if (own.ownMaterial) instance.material = near ? self.fieldGunViewMaterial(own.ownMaterial) : own.ownMaterial;
     }
+  if (!near) drawFieldGunTogether(self, mesh);
 }
 
 // Painted steel: flat colour and a dull sheen. No normal map: the carriage's

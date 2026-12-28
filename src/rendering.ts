@@ -96,6 +96,7 @@ import { installDrawRuns } from "./engine/render/draw-runs";
 import { installMovingCasters } from "./engine/render/moving-casters";
 import { installShownParts } from "./engine/render/shown-parts";
 import { installSceneWalk } from "./engine/render/scene-walk";
+import { installTooSmall } from "./engine/render/too-small";
 import { installChangedSkinPalette } from "./engine/render/skin-palette";
 import { installShadowProxies, shadowProxyRules } from "./engine/render/shadow-proxies";
 import { StillCasters, stillCasterRules } from "./engine/render/still-casters";
@@ -731,6 +732,9 @@ export class Renderer {
     // Finding what moved leaves out the map's still pieces
     // (src/engine/render/scene-walk.ts); ?scenewalk=0 asks each of them.
     if (onUnlessOff("scenewalk")) installSceneWalk();
+    // Parts under a pixel and a half across are not drawn
+    // (src/engine/render/too-small.ts); ?toosmall=0 draws them.
+    if (onUnlessOff("toosmall")) installTooSmall(() => this.app.graphicsDevice.height);
     // Soldier batch palettes copy and upload only parts that moved
     // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
     if (onUnlessOff("skinpalette")) installChangedSkinPalette();
@@ -896,6 +900,7 @@ export class Renderer {
         fx: () => this.battle().core,
         ground: (x, z) => groundHeight(x, z, this.map),
         wet: () => groundMaterial(this.map) === "mud",
+        fold: (parts) => this.tintFolding?.fold(parts, true),
       },
     ));
   }
