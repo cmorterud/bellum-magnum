@@ -51,6 +51,7 @@ import { baseGroundHeight, invalidateCoverLookup, groundHeight, supportOver, ter
 import type { V3 } from "../engine/vec";
 import type { Box, MapDefinition } from "../map";
 import type { Renderer } from "../rendering";
+import { canWait } from "./piece-work";
 import { litBuilding, onlyLightChanged, pieceMeshKey, pieceShape, pieceSignature, relightSoon } from "./relight";
 import { swingOpenAngle, type FallingTree } from "./shared";
 
@@ -996,7 +997,8 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
   self.groundScatter?.invalidate(change.patches);
   // Pieces a structural collapse let go fall in view; anything else that
   // changes a moving piece (a shell, more damage) stops it moving.
-  const view = self.kitCollapseView;
+  const view = self.kitCollapseView,
+    now = new Set<string>();
   if (change.kind === "collapse" && self.map.buildings?.some((b) => b.kit))
     self.kitCollapse.letGo(
       change.objects.filter((o) => o.stage === 2).map((o) => o.id),
@@ -1008,6 +1010,7 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
         // Rebuilt in place below; still failing, it is lifted again next frame.
         view.release(o.id);
         self.objectStates.delete(o.id);
+        now.add(o.id);
       }
   if (change.kind === "landmark") landPieces(self, change);
   for (const changed of change.objects) {
@@ -1016,6 +1019,7 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
     // The whole building is lit again once the shelling pauses. Doing these
     // pieces now as well made one shell bake twenty or thirty in its own frame.
     if (onlyLightChanged(self, object)) relightSoon(self, object.original.architecture!.building);
+    else if (self.pieceWork && canWait(object) && !now.has(object.id)) self.pieceWork.waiting.add(object.id);
     else if (self.buildDestructible(object)) self.queueWorldBatch(self.worldBatch(self.coverBatch, object.original.x, object.original.z));
   }
   self.noteBreaches(change);

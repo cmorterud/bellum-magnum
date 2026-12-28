@@ -49,6 +49,7 @@ import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { drawRollingStock } from "./rolling-stock";
+import { catchUpWithShells } from "./shell-work";
 import { poseSlung } from "./club";
 import { fortKit, rideKit, raidKit } from "./map-models";
 import { drawSetPieces } from "./set-pieces";
@@ -93,29 +94,11 @@ export function draw(
   salutes?: Snapshot["salutes"],
   rallies?: Snapshot["rallies"],
 ) {
-  // Spread terrain rebuilds and presentation work over frames instead of
-  // doing every shell's work in the frame it lands.
-  // One heavy job a frame. The frame a shell lands already carries the
-  // crater's simulation, so it does neither; after that, terrain rebuilds and
-  // visual work (mesh uploads, casualty setup) take turns.
   self.setWindUniforms((self.drawTick(g, alpha) + 1) / 30);
   self.simSeconds = (self.drawTick(g, alpha) + 1) / 30;
   self.drawClouds();
   self.drawFreshCraters();
-  const impact = self.worldChanged;
-  self.worldChanged = false;
-  const terrainStart = battlePerformance.begin();
-  const rebuilt = impact || (self.visualTurn && self.visualWork.size) ? 0 : self.flushTerrainWork();
-  battlePerformance.end("terrainWork", terrainStart);
-  const visualStart = battlePerformance.begin();
-  const jobs = impact || rebuilt ? 0 : self.visualWork.flush();
-  battlePerformance.count("visualJobs", jobs);
-  battlePerformance.end("visualWork", visualStart);
-  const blockStart = battlePerformance.begin();
-  if (self.terrainBlocks?.step()) battlePerformance.end("terrainBlocks", blockStart);
-  self.visualTurn = rebuilt > 0;
-  self.relightWaited = impact || rebuilt || jobs || self.dirtyWorldBatches?.size ? self.relightWaited + 1 : 0;
-  self.flushWorldBatches();
+  catchUpWithShells(self);
   self.frameDt = dt;
   self.drawEmplacements(g, alpha);
   const batteryStart = battlePerformance.begin();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HudBeat } from "./hud-beat";
-import { MarkLayer, setText } from "./hud-text";
+import { MarkLayer, setText, shownNearSights } from "./hud-text";
 
 // Just enough of a page: children that know how to be rewritten.
 function page() {
@@ -64,6 +64,22 @@ describe("the HUD's writes", () => {
     layer.write(root, [mark("A", 1), "", mark("B", 3)]);
     expect(writes).toEqual(["built", "built", "moved"]);
     expect(html()).toEqual([mark("A", 1), mark("B", 3)]);
+  });
+
+  it("fades a mark as it nears the crosshair, and no other", () => {
+    // What the mask over the layer let through: 13% in the middle, 33% at two fifths out, all at the rim.
+    expect([0, 64, 160, 400].map((x) => +shownNearSights(x, 0).toFixed(2))).toEqual([0.13, 0.33, 1, 1]);
+    expect(shownNearSights(0, -48)).toBeCloseTo(0.33);
+    expect(shownNearSights(0, 120)).toBe(1);
+    const { root, writes, html } = page(),
+      layer = new MarkLayer(),
+      view = { width: 1000, height: 10 };
+    layer.write(root, [mark("A", 100), mark("B", 500)], view);
+    expect(html()).toEqual([mark("A", 100), mark("B", 500).replace("top:5px", "top:5px;filter:opacity(0.13)")]);
+    // Off to the side it is whole again, and was never built anew.
+    layer.write(root, [mark("A", 100), mark("B", 700)], view);
+    expect(html()[1]).toBe(mark("B", 700));
+    expect(writes).toEqual(["built", "built", "moved"]);
   });
 
   it("always ends on the marks it was given", () => {

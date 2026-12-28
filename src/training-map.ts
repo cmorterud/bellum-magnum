@@ -109,7 +109,7 @@ export const demolitionMarks = {
 // Basic training (src/basic-training.ts) runs over the same camp in one go.
 // Its own obstacles: a beam only a man sliding or stooping passes under, a
 // second run of low wire that leads back to the camp road, a row of sacks for
-// the section's charge, and the jump-off trench of the last assault.
+// the section's charge, a lane for the tank, and the jump-off trench of the last assault.
 export const basicMarks = {
   start: { x: -47.5, z: 80 },
   muster: { x: -44.6, z: 72.5 },
@@ -122,6 +122,8 @@ export const basicMarks = {
   sacks: [44.6, 46.4, 48.2, 50, 51.8].map((x) => ({ x, z: 4 })),
   observer: { x: 27, z: 20 },
   casualty: { x: 29, z: -8 },
+  // A short lane for the Mark IV, and what its side gun shoots at.
+  tank: { spawn: { x: 38, z: -17 }, bay: { x: 52, z: -17 }, target: { x: 62, z: -36 } },
   trench: { x: 41, z: -32.3, w: 14, d: 2.4, step: -34.1 },
 } as const;
 const boxes: Box[] = [],
@@ -298,7 +300,8 @@ trainingMap.terrain!.ramps.push({ x: -39, z: 48, w: 6, d: 3, low: -1.45, high: 0
   }
 }
 {
-  const { beam, wire, trench } = basicMarks;
+  const { beam, wire, tank, trench } = basicMarks;
+  add("basic-tank-target", tank.target.x, tank.target.z, 3.6, 2.4, 2.2, "sandbag");
   add("slide-beam", beam.x, beam.z, beam.w, 0.3, 0.3, "wood", beam.clear);
   for (const side of [-1, 1]) add(`slide-post-${side}`, beam.x + side * (beam.w / 2 + 0.1), beam.z, 0.2, 0.3, beam.clear + 0.3);
   add("basic-wire", wire.x, wire.z, wire.w, wire.d, 0.3, "wire", trainingWire.baseY);

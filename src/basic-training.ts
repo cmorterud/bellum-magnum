@@ -1,4 +1,4 @@
-// Basic training: the first seven minutes of the game, in one unbroken run.
+// Basic training: the first eight minutes of the game, in one unbroken run.
 //
 // A sergeant walks the camp with the recruit. He shows each move before he
 // asks for it, waits at the far end and beckons; the page shows one line of
@@ -11,7 +11,8 @@
 // and the live enemy, and judges the recruit by what the simulation reports.
 // The script it runs is src/basic-beats.ts. Nothing here touches the page.
 import { idle, type Command } from "./command";
-import { type BasicBeat, type BasicHudPart, type BasicKey, basicBeats } from "./basic-beats";
+import type { BasicBeat, BasicHudPart, BasicKey } from "./basic-beat";
+import { basicBeats } from "./basic-beats";
 import { basicRules, sergeantId } from "./basic-rules";
 import { botCommand } from "./bot-brain";
 import { updateDash } from "./dash";
@@ -21,6 +22,7 @@ import { blocked, dist, groundHeight } from "./map";
 import type { Event, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { strawDummyHp } from "./straw-dummy";
+import { tankRules } from "./tanks";
 import { basicMarks } from "./training-map";
 import { soldierHealth } from "./weapon-stats";
 
@@ -130,6 +132,7 @@ export class BasicTraining {
     this.put(g, p, basicMarks.start, 0.42);
     this.station(g, sergeantId, { x: basicMarks.muster.x + 0.4, z: basicMarks.muster.z });
     this.since = this.actSince = g.tick;
+    g.tanks.fillAt.blue = Infinity;
     g.commandOverride = (game, soldier) => this.command(game, soldier);
     this.beat.enter?.(this, g);
   }
@@ -360,7 +363,7 @@ export class BasicTraining {
         p.protectedUntil = g.tick + 60;
         this.beat.enter?.(this, g);
       }
-      if (e.type === "fire" && e.actor === 0) this.report.shots++;
+      if (e.type === "fire" && e.actor === 0 && !this.beat.unscored) this.report.shots++;
     }
     if (this.passedAt === undefined) {
       let passed = p.hp > 0 && beat.tick(this, g, input, events);
@@ -410,6 +413,9 @@ export class BasicTraining {
       if (id === sergeantId || !this.live) if (q.hp > 0 && !q.downed) q.hp = soldierHealth;
     }
     if (!this.live && p.hp > 0) p.hp = Math.max(p.hp, 35);
+    // The tank is his alone: no bot takes the empty seat, and nothing wrecks it.
+    g.tanks.fillAt.blue = Infinity;
+    for (const t of g.tanks.list) Object.assign(t, { hp: tankRules.hp }).cannon.ammo = tankRules.cannonAmmo;
     // The rifle never runs dry on the ranges.
     if (p.reserve < 20) p.reserve = 60;
   }

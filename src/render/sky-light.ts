@@ -424,8 +424,8 @@ export function applyLook(self: Renderer) {
 }
 
 export function* applyLookSteps(self: Renderer): Work {
-  self.applyLookLight();
-  yield* self.hangSkySteps();
+  applyLookLight(self);
+  yield* hangSkySteps(self);
 }
 
 /** The scene's own light and fog, at once. */

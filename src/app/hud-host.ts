@@ -24,7 +24,6 @@ import {
   killFeed,
   killNotice,
   minimap,
-  minimapGas,
   offensiveNotices,
   periscopeNotice,
   reinforcementNotice,
@@ -224,9 +223,6 @@ export const hudHost: HudHost = {
   },
   get minimap() {
     return minimap;
-  },
-  get minimapGas() {
-    return minimapGas;
   },
   get nextChargeBreath() {
     return nextChargeBreath;

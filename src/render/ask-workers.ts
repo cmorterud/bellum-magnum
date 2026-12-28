@@ -6,7 +6,7 @@ import type { Renderer } from "../rendering";
 import { battlefieldSurfaces, weaponBake, type SurfaceBaker } from "../surface-bake";
 import { weaponSurfaces, weaponSurfaceSizes } from "../weapon-surfaces";
 import { foliageMaterial, installModelAtlas, installVehiclePlate } from "./materials";
-import { askForSky, type SkyFaces } from "./sky-light";
+import { applyLookLight, askForSky, type SkyFaces } from "./sky-light";
 import { askForHands } from "./view-arms";
 
 /** Starts them on everything they can make, the longest and first needed ahead. Returns the sky, to be hung at the end. */
@@ -31,6 +31,6 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   installVehiclePlate(self);
   askForHands(baker);
   // It is lit from where the look puts the sun.
-  self.applyLookLight();
+  applyLookLight(self);
   return askForSky(self, baker);
 }

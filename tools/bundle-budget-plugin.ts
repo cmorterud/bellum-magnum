@@ -28,8 +28,9 @@ import { dirname } from "node:path";
  * Patrol, the drains of Lights Out, the vote for the next map, squad entry and the others' ranks (5 KB on both sides, 6 KB later),
  * with room for the last day's changes. */
 export const bundleBudgets = {
-  /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike. */
-  bootKb: 83,
+  /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike.
+   * Up from 83 for what the loading screen tells a newcomer: his goal and the six keys. */
+  bootKb: 84,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from

@@ -776,7 +776,9 @@ function runFrame(now: number) {
     sceneOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
     // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.
-    if (!battleSidebar.hidden && game.localPlayer.hp > 0) minimap.turn(autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
+    // Where he fell, it stays as it was turned.
+    if (!battleSidebar.hidden)
+      minimap.draw(now, game.localPlayer.hp <= 0 ? undefined : autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
     hudBeat?.draw(now);
     spreadRing.draw(now);
     hitMark.draw(drawTick, calm);

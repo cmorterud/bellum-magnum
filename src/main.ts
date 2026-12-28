@@ -36,7 +36,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { dropOnDeath } from "./weapon-drops";
 import { runSliced, WorkCancelled } from "./engine/sliced-work";
-import { combatFeedback, firstBattle, gasScreen } from "./app/page-shell";
+import { combatFeedback, firstBattle, gasScreen, minimap } from "./app/page-shell";
 import {
   renderReview,
   coopReview,
@@ -135,6 +135,7 @@ try {
     },
     combatFeedback,
     firstBattle,
+    minimap,
     get renderer() {
       return renderer;
     },
@@ -349,7 +350,7 @@ try {
       humanPlayerIds: [0],
       humanTeam: playerSide(),
       ambientArtillery: false,
-      tanks: training ? training.id === "tank" : tanksOn,
+      tanks: training ? !!training.basic || training.id === "tank" : tanksOn,
       rain: !training && rainOn,
     });
     // One tank a side, so their tracks and hulls have their shaders too.

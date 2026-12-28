@@ -12,7 +12,7 @@ import { Game } from "../simulation";
 import { ListenedCollision } from "../collision-world";
 import type { Work } from "../engine/sliced-work";
 import { standToSeconds } from "../match-intro";
-import { stillNew } from "../first-battle";
+import { stillNew } from "../newcomer";
 import { bestSplits } from "../training-trial";
 import { TallyReporter } from "../war-tally";
 import { soldierIdentity } from "../soldier-record";
@@ -225,7 +225,7 @@ const battleChoices = () => {
     humanPlayerIds: autoplay && !training && !map.mission ? [] : [0],
     humanTeam: playerSide(),
     ambientArtillery: training ? false : undefined,
-    tanks: training ? training.id === "tank" : tanksOn,
+    tanks: training ? !!training.basic || training.id === "tank" : tanksOn,
     rain: !training && rainOn,
     zeroHour: params.get("zerohour") !== "0",
     scenes: params.get("scenes") !== "0",

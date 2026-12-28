@@ -217,6 +217,15 @@ const stages = {
     query: "map=training",
     run: `r.basicTraining("assault", 20); callout(); valour(); r.advance(1);`,
   },
+  // In the tank, with its own panel beside the sergeant's prompt.
+  "basic-tank": {
+    query: "map=training",
+    run: `r.basicTraining("cannon", 320); r.advance(1);`,
+  },
+  "basic-drive": {
+    query: "map=training",
+    run: `r.basicTraining("drive", 320); r.advance(1);`,
+  },
   course: {
     query: "map=training",
     run: `r.training(4); callout(); r.advance(1);`,

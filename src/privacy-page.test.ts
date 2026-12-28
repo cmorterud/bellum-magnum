@@ -17,6 +17,7 @@ const described: Record<string, readonly string[]> = {
     "lastMap",
     "landingSound",
     "squadOpen",
+    "uncounted",
     "callsign",
   ],
   "<b>Your service record:</b>": ["career", "careerOpen", "carried"],
