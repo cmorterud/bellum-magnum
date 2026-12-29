@@ -3,7 +3,10 @@
 // and goes on. Fails on a script error or a control that does nothing.
 //
 //   node tools/phone-check.mjs [--upright]     an iPhone's screen and touches in Chromium
-//   node tools/phone-check.mjs --simulator     Safari on Apple's iPhone simulator (macOS with Xcode)
+//   node tools/phone-check.mjs --safari        Safari on a Mac, at a phone's size
+//   node tools/phone-check.mjs --simulator     Safari on Apple's iPhone simulator (macOS with Xcode): only as far
+//                                              as the loaded battle, for its graphics driver (SimMetalHost, which no
+//                                              real phone has) dies once the battle is drawn
 //
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
 // Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
@@ -14,11 +17,12 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const base = process.env.PHONE_URL ?? "http://127.0.0.1:4173",
   simulator = process.argv.includes("--simulator"),
+  mac = process.argv.includes("--safari"),
   upright = process.argv.includes("--upright"),
   out = "playtest-artifacts/phone";
 await mkdir(out, { recursive: true });
 const errors = [],
-  facts = { where: simulator ? "Safari on the iPhone simulator" : "Chromium with an iPhone's screen", upright };
+  facts = { where: simulator ? "Safari on the iPhone simulator" : mac ? "Safari on a Mac" : "Chromium with an iPhone's screen", upright };
 
 /** Chromium made to look like an iPhone, with what iPhones lack taken away. */
 async function emulated() {
@@ -66,8 +70,8 @@ async function emulated() {
 
 async function simulated() {
   const { launchSafari } = await import("./safari-page.mjs");
-  const browser = await launchSafari({ platformName: "iOS", "safari:useSimulator": true, "safari:deviceType": "iPhone" });
-  const page = await browser.newPage();
+  const browser = await launchSafari(mac ? {} : { platformName: "iOS", "safari:useSimulator": true, "safari:deviceType": "iPhone" });
+  const page = await browser.newPage(mac ? { viewport: { width: 852, height: 393 } } : {});
   page.on("pageerror", (e) => errors.push(e.message));
   // Safari's driver can put a finger down there but, on GitHub's busy Macs, not
   // lift it in time for a tap. So the page is told of each touch as events.
@@ -94,7 +98,7 @@ async function simulated() {
       { type, x, y, start },
     );
   return {
-    query: process.env.PHONE_QUERY ?? "",
+    query: process.env.PHONE_QUERY ?? (mac ? "&pixels=50&shadows=0" : ""),
     goto: (url) => page.goto(url),
     run: (fn, arg) => page.evaluate(fn, arg),
     async slide(from, to, holdMs) {
@@ -108,7 +112,7 @@ async function simulated() {
     memory() {
       const lines = execFileSync("ps", ["-axo", "pid=,comm="], { encoding: "utf8" })
         .split("\n")
-        .filter((l) => /CoreSimulator|simruntime/i.test(l) && /WebKit\.(WebContent|GPU)/.test(l));
+        .filter((l) => (mac || /CoreSimulator|simruntime/i.test(l)) && /WebKit\.(WebContent|GPU)/.test(l));
       const held = {};
       for (const line of lines) {
         const [, pid, name] = line.match(/^\s*(\d+)\s+(.*)$/) ?? [];
@@ -163,7 +167,7 @@ async function whyItDied() {
   );
 }
 
-const phone = await (simulator ? simulated() : emulated());
+const phone = await (simulator || mac ? simulated() : emulated());
 /** Asks the page something, again when a busy page let the first asking lapse. */
 const ask = async (fn, arg) => {
   for (let left = 5; ; left--) {
@@ -207,105 +211,104 @@ const must = (ok, what) => {
 };
 
 try {
-  await phone.goto(`${base}/?phone=1${phone.query}`);
-  await until("the phone's page", () => !!document.querySelector(".phone-go"), simulator ? 180_000 : 40_000);
-  facts.device = await phone.run(() => {
-    const gl = document.createElement("canvas").getContext("webgl2"),
-      told = gl?.getExtension("WEBGL_debug_renderer_info");
-    return {
-      agent: navigator.userAgent,
-      size: [innerWidth, innerHeight, devicePixelRatio],
-      graphics: gl ? String(gl.getParameter(told ? told.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : "no WebGL 2",
-      largest: gl?.getParameter(gl.MAX_TEXTURE_SIZE),
-      mouse: "requestPointerLock" in Element.prototype,
-      wholeScreen: "requestFullscreen" in Element.prototype,
-    };
-  });
-  console.log(JSON.stringify(facts.device));
-  await phone.shot("1-start");
-  // What the page hears of a touch, for when one goes astray.
-  await phone.run(() => {
-    window.__heard = [];
-    for (const type of ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "click"])
-      addEventListener(
-        type,
-        (e) => window.__heard.push(`${type} ${Math.round(e.clientX ?? 0)},${Math.round(e.clientY ?? 0)} ${e.target?.className ?? ""}`),
-        true,
-      );
-  });
-  const began = Date.now();
-  await tap(".phone-go");
-  await delay(3000);
-  facts.firstTap = await phone.run(() => ({
-    heard: window.__heard.slice(0, 12),
-    cover: !!document.querySelector(".loading-cover"),
-    page: document.body.innerText.slice(0, 300),
-  }));
-  console.log(JSON.stringify(facts.firstTap));
-  await until(
-    "the battle to load",
-    () => !!document.querySelector(".loading-cover.ready, .loading-cover.failed"),
-    simulator ? 600_000 : 240_000,
-  );
-  facts.loadSeconds = (Date.now() - began) / 1000;
-  facts.memoryLoaded = phone.memory();
-  must(!(await phone.run(() => !!document.querySelector(".loading-cover.failed"))), `loaded in ${facts.loadSeconds} s`);
-  await phone.shot("2-ready");
-  // Memory from here on, which is where a phone would give up.
-  const watch =
-    simulator && setInterval(() => console.log("memory", Math.round((Date.now() - began) / 1000), JSON.stringify(phone.memory())), 4000);
-  if (watch) watch.unref();
-  await tap(".cover-go");
-  await until("the way in", () => window.__matchState().started, 30_000);
-  await until("the touch controls", () => document.querySelector(".touch-play")?.hidden === false, 30_000);
-  await delay(2000);
-  await phone.shot("3-way-in");
-  const [w, h] = await phone.run(() => [innerWidth, innerHeight]);
-  await phone.slide([w * 0.6, h * 0.5], [w * 0.6, h * 0.5], 30);
-  await until(
-    "the battle",
-    () => !document.body.classList.contains("intro-on") && window.__matchState().tick > window.__matchState().standTo,
-  );
-  await delay(500);
-  await phone.shot("4-battle");
-  let was = await state();
-  // A shot first, while he is sure to be on his feet.
-  await tap('[data-press="fire"]', 150);
-  await delay(700);
-  let now = await state();
-  must(now.ammo !== was.ammo, `Fire fires (${was.ammo} -> ${now.ammo})`);
-  was = now;
-  await phone.slide([w * 0.6, h * 0.4], [w * 0.6 - 110, h * 0.4], 100);
-  await delay(400);
-  must((await state()).place !== was.place, "the right thumb turns the view");
-  was = await state();
-  await phone.slide([w * 0.2, h * 0.75], [w * 0.2, h * 0.75 - 80], 1600);
-  now = await state();
-  must(now.place !== was.place, "the left thumb walks");
-  must(!now.stick, "the stick goes when the thumb lifts");
-  await phone.shot("5-walked");
-  if (await middle('[data-press="aim"]')) {
-    await tap('[data-press="aim"]');
+  play: {
+    await phone.goto(`${base}/?phone=1${phone.query}`);
+    await until("the phone's page", () => !!document.querySelector(".phone-go"), simulator ? 180_000 : 40_000);
+    facts.device = await phone.run(() => {
+      const gl = document.createElement("canvas").getContext("webgl2"),
+        told = gl?.getExtension("WEBGL_debug_renderer_info");
+      return {
+        agent: navigator.userAgent,
+        size: [innerWidth, innerHeight, devicePixelRatio],
+        graphics: gl ? String(gl.getParameter(told ? told.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : "no WebGL 2",
+        largest: gl?.getParameter(gl.MAX_TEXTURE_SIZE),
+        mouse: "requestPointerLock" in Element.prototype,
+        wholeScreen: "requestFullscreen" in Element.prototype,
+      };
+    });
+    console.log(JSON.stringify(facts.device));
+    await phone.shot("1-start");
+    // What the page hears of a touch, for when one goes astray.
+    await phone.run(() => {
+      window.__heard = [];
+      for (const type of ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "click"])
+        addEventListener(
+          type,
+          (e) => window.__heard.push(`${type} ${Math.round(e.clientX ?? 0)},${Math.round(e.clientY ?? 0)} ${e.target?.className ?? ""}`),
+          true,
+        );
+    });
+    const began = Date.now();
+    await tap(".phone-go");
+    await delay(3000);
+    facts.firstTap = await phone.run(() => ({
+      heard: window.__heard.slice(0, 12),
+      cover: !!document.querySelector(".loading-cover"),
+      page: document.body.innerText.slice(0, 300),
+    }));
+    console.log(JSON.stringify(facts.firstTap));
+    await until(
+      "the battle to load",
+      () => !!document.querySelector(".loading-cover.ready, .loading-cover.failed"),
+      simulator ? 600_000 : 240_000,
+    );
+    facts.loadSeconds = (Date.now() - began) / 1000;
+    facts.memoryLoaded = phone.memory();
+    must(!(await phone.run(() => !!document.querySelector(".loading-cover.failed"))), `loaded in ${facts.loadSeconds} s`);
+    await phone.shot("2-ready");
+    if (simulator) break play;
+    await tap(".cover-go");
+    await until("the way in", () => window.__matchState().started, 30_000);
+    await until("the touch controls", () => document.querySelector(".touch-play")?.hidden === false, 30_000);
+    await delay(2000);
+    await phone.shot("3-way-in");
+    const [w, h] = await phone.run(() => [innerWidth, innerHeight]);
+    await phone.slide([w * 0.6, h * 0.5], [w * 0.6, h * 0.5], 30);
+    await until(
+      "the battle",
+      () => !document.body.classList.contains("intro-on") && window.__matchState().tick > window.__matchState().standTo,
+    );
+    await delay(500);
+    await phone.shot("4-battle");
+    let was = await state();
+    // A shot first, while he is sure to be on his feet.
+    await tap('[data-press="fire"]', 150);
     await delay(700);
-    // Shot meanwhile, he aims no more.
-    if (await middle('[data-press="aim"]')) must((await state()).aiming, "Aim aims");
-    await phone.shot("6-aim");
+    let now = await state();
+    must(now.ammo !== was.ammo, `Fire fires (${was.ammo} -> ${now.ammo})`);
+    was = now;
+    await phone.slide([w * 0.6, h * 0.4], [w * 0.6 - 110, h * 0.4], 100);
+    await delay(400);
+    must((await state()).place !== was.place, "the right thumb turns the view");
+    was = await state();
+    await phone.slide([w * 0.2, h * 0.75], [w * 0.2, h * 0.75 - 80], 1600);
+    now = await state();
+    must(now.place !== was.place, "the left thumb walks");
+    must(!now.stick, "the stick goes when the thumb lifts");
+    await phone.shot("5-walked");
+    if (await middle('[data-press="aim"]')) {
+      await tap('[data-press="aim"]');
+      await delay(700);
+      // Shot meanwhile, he aims no more.
+      if (await middle('[data-press="aim"]')) must((await state()).aiming, "Aim aims");
+      await phone.shot("6-aim");
+    }
+    await tap("[data-more]");
+    await delay(300);
+    await phone.shot("7-more");
+    await tap('[data-press="pause"]');
+    await delay(700);
+    must((await state()).paused, "Pause pauses");
+    await phone.shot("8-pause");
+    await tap("#primary");
+    await delay(mac ? 6000 : 1500);
+    now = await state();
+    must(!now.paused, "Resume goes on");
+    facts.rate = now.rate;
+    facts.graphicsMemoryMB = Math.round(now.vram / 1e6);
+    facts.worker = now.worker && !now.workerGaveOut;
+    facts.memoryPlaying = phone.memory();
   }
-  await tap("[data-more]");
-  await delay(300);
-  await phone.shot("7-more");
-  await tap('[data-press="pause"]');
-  await delay(700);
-  must((await state()).paused, "Pause pauses");
-  await phone.shot("8-pause");
-  await tap("#primary");
-  await delay(simulator ? 6000 : 1500);
-  now = await state();
-  must(!now.paused, "Resume goes on");
-  facts.rate = now.rate;
-  facts.graphicsMemoryMB = Math.round(now.vram / 1e6);
-  facts.worker = now.worker && !now.workerGaveOut;
-  facts.memoryPlaying = phone.memory();
 } catch (error) {
   errors.push(String(error));
   await phone.shot("failed").catch(() => {});

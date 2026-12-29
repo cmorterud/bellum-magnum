@@ -1,6 +1,7 @@
-# Plays the phone version (?phone=1) by touch in Safari on Apple's iPhone
-# simulator: tools/phone-check.mjs. It says whether the battle loads and
-# answers there, and what memory it holds; never how fast a real phone is.
+# The phone version (?phone=1), tools/phone-check.mjs: played by touch in Safari
+# on a Mac at a phone's size, and loaded in Safari on Apple's iPhone simulator,
+# whose own graphics driver dies when the battle is played. Neither says how fast
+# a real phone is.
 #
 # It runs on pull requests from this repository with the `phone` label and by
 # hand on any branch.
@@ -25,10 +26,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # What the address asks for beside: each its own iPhone.
-        query: [""]
+        phone: ["--safari", "--simulator"]
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,9 +39,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: sudo safaridriver --enable
       - name: Start an iPhone
+        if: matrix.phone == '--simulator'
         run: |
-          sudo safaridriver --enable
           sudo mdutil -a -i off
           xcrun simctl list runtimes
           # The oldest iOS there: the newest keeps these small Macs busy with its own work for minutes.
@@ -49,13 +50,13 @@ jobs:
           xcrun simctl list devices available | grep -B8 "$phone"
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
+          # A phone just started keeps the Mac busy.
+          sleep 100
       - name: Play
         run: |
           npx vite preview --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
-          sleep 120
-          uptime
-          ps -Aro %cpu,comm | head -15
-          PHONE_QUERY='${{ matrix.query }}' node tools/phone-check.mjs --simulator
+          sleep 3
+          node tools/phone-check.mjs ${{ matrix.phone }}
       # Small copies in the log too, for a reader who cannot open artifacts.
       - name: Pictures
         if: always()
