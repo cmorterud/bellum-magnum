@@ -12,7 +12,7 @@ export const sawmill = {
   modes: ["ctf"],
   artillery: false,
   place: 7,
-  publicTurn: 6,
+  publicTurn: 7,
   pin: { sheet: "west", lon: 7.07, lat: 48.01, dx: 40, dy: 44, label: "above", place: "The Vosges" },
   ribbon: { name: "Vosges 1915", stripes: ["#2f4a35", "#e2dccb", "#2f4a35"] },
   traits: sawmillTraits,
