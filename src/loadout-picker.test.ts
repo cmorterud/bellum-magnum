@@ -5,6 +5,7 @@ import { WorldCollision } from "./collision-world";
 import { issuedKits, kitDetail } from "./loadout-picker";
 import { weaponTriangles } from "./kit-render";
 import { weaponStats } from "./weapon-stats";
+import { byClass } from "./soldier-classes";
 import { mortarRules } from "./mortar-stats";
 import { factionFor, type Loadout } from "./loadouts";
 
@@ -87,4 +88,13 @@ test("every hand weapon on offer has a model to draw", () => {
         expect(weaponTriangles(kit.primary.kind, kit.primary.id).length, `${m.id} ${faction} ${loadout}`).toBeGreaterThan(50);
       }
     }
+});
+
+test("the menu shows five classes and puts every kit inside one", () => {
+  const classes = byClass(issuedKits(map("trenches"), "british"));
+  expect(classes.map((c) => c.id)).toEqual(["rifleman", "sniper", "gunner", "medic", "sapper"]);
+  expect(classes.flatMap((c) => c.kits).sort()).toEqual([...issuedKits(map("trenches"), "british")].sort());
+  expect(classes.find((c) => c.id === "gunner")!.kits).toEqual(["support", "emplacement", "mortar"]);
+  // No light machine gun at Gallipoli: the gunner has the other two.
+  expect(byClass(issuedKits(map("gallipoli"), "anzac")).find((c) => c.id === "gunner")!.kits).toEqual(["emplacement", "mortar"]);
 });

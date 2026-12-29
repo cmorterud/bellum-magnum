@@ -1,4 +1,6 @@
-// The briefing's loadout screen: every kit the map's army issues, side by side,
+// The briefing's loadout screen: the classes the map's army has, side by side,
+// each with one reason to pick it. A class with more than one gun (a gunner's
+// light, heavy and mortar) lists them once it is picked. Under them the kit,
 // with the weapon drawn from its game model, the numbers the game plays by
 // (src/weapon-stats.ts), and what else the soldier carries. Replaces the old
 // kit dropdown; it keeps the dropdown's small interface (value, disabled,
@@ -12,7 +14,7 @@ import { weaponProfile, equippedStats, type WeaponKind } from "./weapons";
 import { roleLabels, soldierHealth, tankHits, weaponStats, weaponTicksPerSecond, type WeaponStats } from "./weapon-stats";
 import { mortarFor, mortarRules, mortarExplosionProfile } from "./mortar-stats";
 import { issuedKits } from "./issued-kits";
-import { classOfLoadout, classRules, grenadesFor, type SoldierClass } from "./soldier-classes";
+import { byClass, classOfLoadout, classRules, grenadesFor, type SoldierClass } from "./soldier-classes";
 import { rifleGrenadeRules } from "./rifle-grenade";
 export { issuedKits };
 import { gasMap } from "./gas";
@@ -476,8 +478,12 @@ export function detailMarkup(kit: KitDetail, faction: FactionId) {
       .join("")}</ul></section></div>`;
 }
 
-// Number keys pick a kit while the briefing shows it (the death card's own
-// number keys only work in battle, with the briefing hidden).
+// Two classes carry the same rifle as the rifleman: their tool says more on their card.
+const classEmblems: Partial<Record<SoldierClass, Item["icon"]>> = { medic: "dressing", sapper: "cutters" };
+
+// Number keys pick a class while the briefing shows it, and the same key again
+// its next gun (the death card's own number keys only work in battle, with the
+// briefing hidden).
 let activePicker: LoadoutPicker | undefined;
 if (typeof window !== "undefined")
   window.addEventListener("keydown", (event) => {
@@ -491,11 +497,7 @@ if (typeof window !== "undefined")
       target?.closest("input:not([type=radio]):not([type=checkbox]):not([type=range]), select, textarea, dialog")
     )
       return;
-    const index = Number(event.key) - 1;
-    const kit = Number.isInteger(index) ? picker.options[index] : undefined;
-    if (!kit || kit.disabled) return;
-    event.preventDefault();
-    picker.choose(kit.value);
+    if (picker.chooseClass(Number(event.key) - 1)) event.preventDefault();
   });
 
 export interface LoadoutPickerOptions {
@@ -519,6 +521,8 @@ export class LoadoutPicker {
   private current: Loadout = "rifleman";
   private tanksOn: boolean;
   private details = new Map<Loadout, KitDetail>();
+  /** The gun he last took in each class: coming back to the class brings it back. */
+  private lastIn = new Map<SoldierClass, Loadout>();
   constructor(private setup: LoadoutPickerOptions) {
     this.faction = setup.faction ?? factionFor(setup.map, "blue");
     this.tanksOn = setup.tanksOn;
@@ -537,11 +541,18 @@ export class LoadoutPicker {
       id = setup.id ?? "loadout";
     this.kits = (setup.kits ?? issuedKits(setup.map, this.faction)).filter((kit) => issuedKits(setup.map, this.faction).includes(kit));
     el.innerHTML = `<div class="loadout-head"><h2 id="${id}-title" class="step-head">${setup.heading ? escape(setup.heading) : `<span class="step" aria-hidden="true"></span> Choose your kit`}</h2><small>${escape(factions[this.faction].name)} · ${escape(setup.caption)}</small></div>
-      <div class="loadout-body"><div class="kit-list" role="radiogroup" aria-label="Kit">${this.kits.map((kit, i) => this.tile(kit, i)).join("")}</div>
+      <div class="loadout-body"><div class="class-list" role="radiogroup" aria-label="Class">${byClass(this.kits)
+        .map((c, i) => this.card(c.id, c.kits, i))
+        .join("")}</div>
+      <div class="kit-list" role="radiogroup" aria-label="Gun">${this.kits.map((kit) => this.tile(kit)).join("")}</div>
       <article class="kit-detail" aria-live="polite"></article></div>`;
     for (const input of Array.from(el.querySelectorAll<HTMLInputElement>('input[name="loadout"]')))
       input.addEventListener("change", () => {
         if (input.checked) this.pick(input.value as Loadout, true);
+      });
+    for (const input of this.classInputs())
+      input.addEventListener("change", () => {
+        if (input.checked) this.pick(this.gunFor(input.value as SoldierClass), true);
       });
     this.setTanks(this.tanksOn);
     if (this.disabled) this.disabled = true;
@@ -557,21 +568,41 @@ export class LoadoutPicker {
     this.pick(kept ? keep : "rifleman", !kept);
     this.fillThumbnails();
   }
-  /** Pick a kit as the player would, telling onchange. */
-  choose(id: Loadout) {
-    if (this.input(id)?.disabled) return;
-    this.pick(id, true);
-    this.input(id)?.focus({ preventScroll: true });
+  /** Pick the nth class as the player would, telling onchange; the class he has gives its next gun. */
+  chooseClass(index: number) {
+    const picked = byClass(this.kits)[index];
+    if (!picked) return false;
+    const open = picked.kits.filter((kit) => !this.input(kit)?.disabled);
+    const id = classOfLoadout[this.current] === picked.id ? open[(open.indexOf(this.current) + 1) % open.length] : this.gunFor(picked.id);
+    if (id !== this.current) this.pick(id, true);
+    this.classInputs()
+      .find((input) => input.checked)
+      ?.focus({ preventScroll: true });
+    return true;
+  }
+  /** What a class starts with: the gun he last had in it, or its first that can be taken. */
+  private gunFor(cls: SoldierClass): Loadout {
+    const open = this.kits.filter((kit) => classOfLoadout[kit] === cls && !this.input(kit)?.disabled),
+      last = this.lastIn.get(cls);
+    return last && open.includes(last) ? last : (open[0] ?? "rifleman");
+  }
+  private classInputs() {
+    return Array.from(this.element.querySelectorAll<HTMLInputElement>('input[name="soldier-class"]'));
   }
   private detail(id: Loadout) {
     let d = this.details.get(id);
     if (!d) this.details.set(id, (d = kitDetail(this.setup.map, id, this.tanksOn, this.faction, this.setup.kit ?? kitFor(this.setup.map))));
     return d;
   }
-  private tile(id: Loadout, index: number) {
+  private card(id: SoldierClass, kits: Loadout[], index: number) {
+    const { name, role } = classRules[id],
+      emblem = classEmblems[id];
+    return `<label class="class-card" data-class="${id}"><input type="radio" name="soldier-class" value="${id}"><span class="kit-index">${index + 1}</span><span class="class-art"${emblem ? "" : ` data-thumb="${kits[0]}"`}>${emblem ? itemIcon(emblem) : ""}</span><span class="class-name">${name}</span><span class="class-role">${role}</span>${kits.length > 1 ? `<span class="class-guns">${kits.length} guns</span>` : ""}</label>`;
+  }
+  private tile(id: Loadout) {
     const d = this.detail(id);
     const weapon = d.carried?.name ?? d.primary.id;
-    return `<label class="kit-tile" data-kit="${id}" data-class="${classOfLoadout[id]}"><input type="radio" name="loadout" value="${id}"><span class="kit-index">${index + 1}</span><span class="kit-thumb" data-thumb="${id}">${d.carried ? itemIcon(d.carried.kind) : ""}</span><span class="kit-name">${d.name}</span><span class="kit-weapon">${escape(weapon)}</span><span class="kit-lock"></span></label>`;
+    return `<label class="kit-tile" data-kit="${id}" data-class="${classOfLoadout[id]}"><input type="radio" name="loadout" value="${id}"><span class="kit-thumb" data-thumb="${id}">${d.carried ? itemIcon(d.carried.kind) : ""}</span><span class="kit-name">${d.name}</span><span class="kit-weapon">${escape(weapon)}</span><span class="kit-lock"></span></label>`;
   }
   // Weapon thumbnails draw one per idle moment, so the briefing never stalls.
   private fillThumbnails() {
@@ -580,8 +611,8 @@ export class LoadoutPicker {
     const next = () => {
       const id = queue.shift();
       if (!id) return;
-      const slot = this.element.querySelector(`[data-thumb="${id}"]`);
-      if (slot && !slot.innerHTML) slot.innerHTML = picture(this.detail(id).primary, "thumb");
+      for (const slot of Array.from(this.element.querySelectorAll(`[data-thumb="${id}"]`)))
+        if (!slot.innerHTML) slot.innerHTML = picture(this.detail(id).primary, "thumb");
       idle(next);
     };
     idle(next);
@@ -596,6 +627,17 @@ export class LoadoutPicker {
     this.input(id)!.checked = true;
     for (const tile of Array.from(this.element.querySelectorAll<HTMLElement>(".kit-tile")))
       tile.classList.toggle("selected", tile.dataset.kit === id);
+    const cls = classOfLoadout[id];
+    this.lastIn.set(cls, id);
+    for (const input of this.classInputs()) {
+      input.checked = input.value === cls;
+      input.closest(".class-card")!.classList.toggle("selected", input.checked);
+    }
+    // Only the guns of the class he has, and none to choose from where there is one.
+    const guns = this.kits.filter((kit) => classOfLoadout[kit] === cls);
+    for (const tile of Array.from(this.element.querySelectorAll<HTMLElement>(".kit-tile")))
+      tile.hidden = !guns.includes(tile.dataset.kit as Loadout);
+    this.element.querySelector<HTMLElement>(".kit-list")!.hidden = guns.length < 2;
     this.element.querySelector(".kit-detail")!.innerHTML = detailMarkup(this.detail(id), this.faction);
     this.element.dispatchEvent(new CustomEvent("kitchange", { bubbles: true, detail: this.detail(id) }));
     if (fromUser) this.onchange?.(new Event("change"));
@@ -613,10 +655,7 @@ export class LoadoutPicker {
     this.element.classList.toggle("disabled", off);
     for (const input of Array.from(this.element.querySelectorAll<HTMLInputElement>('input[name="loadout"]')))
       input.disabled = off || (input.value === "antiTank" && !this.tanksOn);
-  }
-  /** The kits on offer, with whether each can be taken. */
-  get options(): { value: Loadout; name: string; disabled: boolean }[] {
-    return this.kits.map((id) => ({ value: id, name: this.detail(id).name, disabled: !!this.input(id)?.disabled }));
+    for (const input of this.classInputs()) input.disabled = off;
   }
   get selected(): KitDetail {
     return this.detail(this.current);
