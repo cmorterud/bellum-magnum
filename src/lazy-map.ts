@@ -75,6 +75,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   mission: 0,
   spawn: 0,
   respawnSpots: 0,
+  firstLook: 0,
   coveredWays: 0,
   observationPosts: 0,
   landmarks: 0,

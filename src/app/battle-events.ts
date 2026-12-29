@@ -58,6 +58,8 @@ import {
   setPreferredFirstPerson,
   setChuteView,
   setMineTrembled,
+  setYaw,
+  setPitch,
   setTankHit,
   setDamageUntil,
   gasAudio,
@@ -110,6 +112,11 @@ export function handle(e: Event) {
   if ((e.type === "death" || e.type === "respawn") && e.actor === game.localPlayerId) {
     crouchInput.reset();
     sprintInput.reset();
+    const look = e.type === "respawn" ? firstBattle.lookBack(game) : undefined;
+    if (look !== undefined) {
+      setYaw((game.localPlayer.yaw = look));
+      setPitch(0);
+    }
   }
   // His own hits, gathered into one beat for the next picture. One felt as it
   // arrived from the room has had its puff: only the round's streak ends here.
