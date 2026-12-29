@@ -1,4 +1,5 @@
 // The page's fixed parts: the HUD's markup, the notices over it and the views drawn into it.
+import { novelLook } from "../art-look";
 import { HudBeat } from "./hud-beat";
 import { HitMark } from "./hit-mark";
 import { SpreadRing } from "./spread-ring";
@@ -30,6 +31,10 @@ import { ScopeSight } from "./scope-sight";
 import { FieldGlassesView } from "./field-glasses-view";
 
 export const root = document.querySelector<HTMLDivElement>("#ui")!;
+if (novelLook()) {
+  document.documentElement.classList.add("novel");
+  void import("../novel.css");
+}
 // The static about article leaves the page before the HUD replaces the loading card.
 takeAboutGame();
 root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav><section class="hud-news"></section></div><div class="hint">TAB · SCORES<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit"></div><div class="hud-under"><div class="hud-feedback"><div id="tank-hit"></div></div><div class="hud-prompts"><div id="capture"></div></div></div><footer><div id="health"></div><div class="hud-foot"><div class="controls">WASD MOVE　 SHIFT RUN　 RMB AIM　 LMB SHOOT　 R RELOAD</div></div><div class="hud-corner"><div id="ammo"></div></div></footer><div id="suppression"></div><div id="charge-vignette"></div><div id="death-veil"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;

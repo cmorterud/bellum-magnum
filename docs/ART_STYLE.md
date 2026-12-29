@@ -61,4 +61,6 @@ The land's colour tells the war: straw in 1914, the life gone from it by 1917, a
 - `src/engine/render/temporal-aa.ts`: finds the keylines and settles them, on Medium and High.
 - Low prints in each material, without keylines or grain.
 
+`?style=novel` is a trial of a third look, a serious graphic novel, and nothing in the game links to it (`src/engine/render/novel-look.ts`). It changes what is drawn as well as how: buildings lean and stand taller, but only in the picture (bullets and men still meet the straight ones), men are top-heavy (`src/render/novel-soldier.ts`), the page is ink and paper with red as its one strong colour and blue kept for the player's side, and the battle screen is lettered in IM Fell Double Pica (`src/novel.css`).
+
 `?style=natural` keeps the scene's own colours, to compare, and `?style=0` to `?style=100` prints at that strength. On a review page, `sectorRenderReview.style("natural")` or `style(0.25)` switches live. Compare speed with `npm run profile -- --ab "style=natural"`.

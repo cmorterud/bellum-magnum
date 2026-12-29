@@ -78,7 +78,7 @@ export function temporalAaSource(t = temporalAa) {
   return `
 #include "sampleCatmullRomPS"
 #include "screenDepthPS"
-${comicLook() ? comicEdgeGLSL : printEdgeGLSL}
+${comicLook() ? comicEdgeGLSL() : printEdgeGLSL}
 ${sceneGlowGLSL}
 uniform sampler2D sourceTexture;
 uniform sampler2D historyTexture;

@@ -87,7 +87,7 @@ export function artStrength(
 ): number {
   if (asked === "natural") return 0;
   // The comic look is all or nothing (src/engine/render/comic-look.ts).
-  if (asked ? asked === "comic" : comicLook()) return 1;
+  if (asked ? asked === "comic" || asked === "novel" : comicLook()) return 1;
   const percent = asked ? Number(asked) : Number.NaN;
   return Number.isNaN(percent) ? chosen : Math.min(1, Math.max(0, percent / 100));
 }

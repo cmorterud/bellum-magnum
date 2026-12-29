@@ -5,7 +5,7 @@
 // the colour and amount come from here, so one atlas serves every map.
 // Render-only: nothing here touches the simulation.
 import type { MapDefinition } from "./map";
-import { comicLook } from "./art-look";
+import { comicLook, novelLook } from "./art-look";
 import { mudLook } from "./uniform-mud";
 
 export interface ModelWear {
@@ -43,7 +43,7 @@ export function modelWear(map: Pick<MapDefinition, "id">): ModelWear {
 }
 
 /** How light the print makes cloth. Inked as a comic, a man is lighter: he has an outline to stand clear by. */
-const clothLight = comicLook() ? 1.25 : 0.88;
+const clothLight = novelLook() ? 1.7 : comicLook() ? 1.25 : 0.88;
 
 /** The poster's dye for cloth, for every shader that draws some: uniforms here, cloaks in cloak-shader.ts. */
 export const printClothPS = `uniform float wearPrint;
