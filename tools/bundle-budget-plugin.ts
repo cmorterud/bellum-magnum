@@ -78,8 +78,9 @@ export const bundleBudgets = {
    * Up from 1442 for the statue on the church tower, sculpted (src/gilded-virgin.ts), and the piles of stone the tower leaves,
    * 2 KB. Up from 1444 for what a page needs to follow the course a squad's room runs (src/coop/drill.ts), 1 KB,
    * and from 1446 for controllers the browser doesn't know (src/engine/gamepad.ts) and their button names, 1.5 KB.
-   * Up from 1448 for a co-op squad's jobs (src/squad-job.ts): their rules, the bots that guard the gun, and what is shown, 5 KB. */
-  ownCodeKb: 1454,
+   * Up from 1448 for a co-op squad's jobs (src/squad-job.ts): their rules, the bots that guard the gun, and what is shown, 5 KB,
+   * and from 1454 for the shaders of the comic look on trial (src/engine/render/comic-look.ts), 2 KB. */
+  ownCodeKb: 1456,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
