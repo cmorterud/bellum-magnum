@@ -272,7 +272,7 @@ export function sameErrors(rows: ErrorRow[]): ErrorRow[] {
 
 export type Level = "good" | "quiet" | "look" | "bad" | "unknown";
 export interface Check {
-  id: "loads" | "lag" | "online" | "errors" | "plan" | "servers";
+  id: "records" | "loads" | "lag" | "online" | "errors" | "plan" | "servers";
   level: Level;
   text: string;
 }
@@ -294,6 +294,8 @@ export interface HealthReply {
   errors: ErrorRow[] | null;
   plan: PlanUse | null;
   servers: ServerHours | null;
+  /** Cloudflare refuses some of the questions: what it said, and when the oldest answer still shown came. */
+  refused: { why: string; oldest: number | null } | null;
   checks: Check[];
 }
 
@@ -301,8 +303,19 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 const unknown = (id: Check["id"], what: string): Check => ({ id, level: "unknown", text: `${what} can't be read just now.` });
 
 /** What went well and what did not in the last 24 hours, and what online play has used this month. What can't be read never counts as fine. */
-export function healthChecks(r: Pick<HealthReply, "loads" | "maps" | "errors" | "plan" | "servers">): Check[] {
+export function healthChecks(
+  r: Pick<HealthReply, "loads" | "maps" | "errors" | "plan" | "servers"> & Partial<Pick<HealthReply, "refused">>,
+  nowMs = 0,
+): Check[] {
   const checks: Check[] = [];
+  if (r.refused) {
+    const { why, oldest } = r.refused;
+    checks.push({
+      id: "records",
+      level: "unknown",
+      text: `Cloudflare refuses some questions about the records just now. ${oldest === null ? "" : `Some of what is shown is ${plural(Math.max(1, Math.round((nowMs - oldest) / 60_000)), "minute")} old. `}The page asks again by itself. It said: ${why}`,
+    });
+  }
   if (!r.loads) checks.push(unknown("loads", "How games load"));
   else if (!r.loads.presses) checks.push({ id: "loads", level: "quiet", text: "Nobody has pressed Play in the last 24 hours." });
   else {
