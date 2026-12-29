@@ -1,11 +1,11 @@
-name: Dedicated server trial
+name: Battle server timing
 
-# Puts the trial server up (worker/trial, docs/ROOM_TRIAL.md) and times battles
-# on it in turn with the live rooms, from the same machine. By hand only, and
-# only with a token kept in the room-trial environment: without one it stops at
-# the first step and nothing is made or charged. It never touches the live game.
+# Puts up a copy of the battle servers' Worker (worker/battles,
+# docs/BATTLE_SERVERS.md) that only this run can open, and times battles on it,
+# in turn with the live rooms if asked, from the same machine. By hand only.
+# The battles players are in are never touched.
 
-run-name: "Dedicated server trial · ${{ inputs.maps }} · ${{ inputs.times }} × ${{ inputs.seconds }} s"
+run-name: "Battle server timing · ${{ inputs.maps }} · ${{ inputs.times }} × ${{ inputs.seconds }} s · ${{ inputs.from }}"
 
 on:
   workflow_dispatch:
@@ -19,9 +19,22 @@ on:
         type: number
         default: 5
       seconds:
-        description: Seconds to play each (at most 180)
+        description: Seconds to play each (at most 600)
         type: number
         default: 60
+      from:
+        description: Which game the copy runs
+        type: choice
+        options: [release, main]
+        default: release
+      live:
+        description: Play each battle on the live rooms too (they refuse another version than the release)
+        type: boolean
+        default: true
+      redeploy:
+        description: Deploy the copy again a minute into the first battle, to see that the battle goes on
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,7 +45,7 @@ concurrency:
 
 jobs:
   trial:
-    name: Time the trial server beside the live rooms
+    name: Time battles on servers of their own
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment:
@@ -41,12 +54,12 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Require the trial's token
+      - name: Require the token
         env:
           TOKEN: ${{ secrets.ROOM_TRIAL_TOKEN }}
         run: |
           if [ -z "$TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error title=The trial isn't set up::Add the secret ROOM_TRIAL_TOKEN to the room-trial environment. See docs/ROOM_TRIAL.md."
+            echo "::error title=Battle servers aren't set up::Add the secret ROOM_TRIAL_TOKEN to the room-trial environment. See docs/BATTLE_SERVERS.md."
             exit 1
           fi
       # What is live now, not main: a room refuses players of another version.
@@ -57,15 +70,15 @@ jobs:
         run: echo "tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
-          ref: ${{ steps.live.outputs.tag }}
+          ref: ${{ inputs.from == 'main' && github.sha || steps.live.outputs.tag }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
       - run: npm ci
-      - run: npm run trial:build
-      - name: Put the trial server up
+      - run: npm run battles:build
+      - name: Put the copy up
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.ROOM_TRIAL_TOKEN }}
         run: |
@@ -73,11 +86,15 @@ jobs:
           key=$(openssl rand -hex 24)
           echo "::add-mask::$key"
           (umask 077; printf '{"TRIAL_KEY":"%s"}' "$key" > "$RUNNER_TEMP/trial-secrets.json")
-          trap 'rm -f "$RUNNER_TEMP/trial-secrets.json"' EXIT
+          # The same Worker under another name, with an address of its own and its own count of servers.
+          sed -e 's/"name": "bellum-magnum-battles"/"name": "bellum-magnum-battles-timing"/' -e 's/"workers_dev": false/"workers_dev": true/' \
+            worker/battles/wrangler.jsonc > worker/battles/timing.jsonc
+          grep -q '"bellum-magnum-battles-timing"' worker/battles/timing.jsonc
           export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/trial-deploy.ndjson"
-          npx wrangler deploy --config worker/trial/wrangler.jsonc --secrets-file "$RUNNER_TEMP/trial-secrets.json"
+          npx wrangler deploy --config worker/battles/timing.jsonc --var "BUILD:$(git rev-parse --short=7 HEAD)" --var COOP_SQUADS:on --var COOP_TICK_RATE:60 \
+            --secrets-file "$RUNNER_TEMP/trial-secrets.json"
           url=$(jq -r 'select(.type == "deploy") | .targets[] | select(startswith("https://"))' "$WRANGLER_OUTPUT_FILE_PATH" | head -1)
-          [ -n "$url" ] || { echo "::error::Wrangler gave no address for the trial server."; exit 1; }
+          [ -n "$url" ] || { echo "::error::Wrangler gave no address for the copy."; exit 1; }
           { echo "COOP_TRIAL_URL=$url"; echo "COOP_TRIAL_KEY=$key"; } >> "$GITHUB_ENV"
       # Cloudflare takes some minutes to have a new image ready to start.
       - name: Wait until a battle can start there
@@ -89,16 +106,26 @@ jobs:
             echo "Not yet ($status)."
             sleep 15
           done
-          echo "::error::The trial server didn't start within ten minutes."
+          echo "::error::The copy didn't start within ten minutes."
           exit 1
       - name: Time them in turn
         env:
-          COOP_URL: ${{ vars.VITE_COOP_URL || 'https://bellummagnum.com' }}
+          LIVE_URL: ${{ inputs.live && (vars.VITE_COOP_URL || 'https://bellummagnum.com') || '' }}
+          REDEPLOY: ${{ inputs.redeploy }}
+          CLOUDFLARE_API_TOKEN: ${{ inputs.redeploy && secrets.ROOM_TRIAL_TOKEN || '' }}
           MAPS: ${{ inputs.maps }}
           TIMES_ASKED: ${{ inputs.times }}
           SECONDS_ASKED: ${{ inputs.seconds }}
         run: |
           set -o pipefail
           npx esbuild tools/coop-line.ts --bundle --platform=node --format=esm --target=node22 --outfile=playtest-artifacts/coop-line.mjs
+          if [ -n "$LIVE_URL" ]; then export COOP_URL="$LIVE_URL"; else export COOP_URL="$COOP_TRIAL_URL"; fi
+          if [ "$REDEPLOY" = true ]; then
+            (sleep 60; npx wrangler deploy --config worker/battles/timing.jsonc --keep-vars --secrets-file "$RUNNER_TEMP/trial-secrets.json" > "$RUNNER_TEMP/again.log" 2>&1 && echo "Deployed again at $(date -u +%T)." || tail -20 "$RUNNER_TEMP/again.log") &
+          fi
           times=${TIMES_ASKED%%.*} seconds=${SECONDS_ASKED%%.*}
-          node playtest-artifacts/coop-line.mjs --maps "$MAPS" --seconds $(( seconds > 180 ? 180 : seconds )) --times $(( times > 10 ? 10 : times )) | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Started at $(date -u +%T)."
+          node playtest-artifacts/coop-line.mjs --maps "$MAPS" --seconds $(( seconds > 600 ? 600 : seconds )) --times $(( times > 10 ? 10 : times )) | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Forget the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/trial-secrets.json"

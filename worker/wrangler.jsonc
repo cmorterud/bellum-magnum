@@ -54,6 +54,8 @@
   // Their address is the Worker's secret OWNER_EMAIL, never written here;
   // Cloudflare only delivers to an address verified in the account.
   "send_email": [{ "name": "OWNER_MAIL", "allowed_sender_addresses": ["alerts@bellummagnum.com"] }],
+  // Battles on servers of their own (worker/battles, docs/BATTLE_SERVERS.md).
+  "services": [{ "binding": "BATTLES", "service": "bellum-magnum-battles", "entrypoint": "Battles" }],
   "durable_objects": {
     "bindings": [
       { "name": "COOP_ROOMS", "class_name": "FortVauxRoom" },

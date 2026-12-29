@@ -215,7 +215,7 @@ TypeScript, [PlayCanvas](https://playcanvas.com/) for rendering, Ammo for collis
 - [COMBAT_FEEDBACK.md](docs/COMBAT_FEEDBACK.md): hit directions, death reports, the brief killer view, map markers and assist rules.
 - [HOUSE_KIT.md](docs/HOUSE_KIT.md): reusable one-, two- and three-story destructible buildings, with floor plans.
 - [CI_PIPELINE.md](docs/CI_PIPELINE.md), [RENDER_REVIEW.md](docs/RENDER_REVIEW.md) and [DEPLOY.md](docs/DEPLOY.md): checks and deployment.
-- [ROOM_TRIAL.md](docs/ROOM_TRIAL.md): a trial of dedicated servers for online battles, not in use.
+- [BATTLE_SERVERS.md](docs/BATTLE_SERVERS.md): online battles on servers of their own, what limits their cost, and how to switch them off.
 - [docs/archive](docs/archive/README.md): November 2026 development logs and early proposals, kept for history. They describe the game as it was.
 
 ## Status

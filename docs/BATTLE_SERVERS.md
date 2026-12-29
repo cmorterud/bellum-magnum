@@ -1,0 +1,66 @@
+# Battle servers
+
+Online battles can run on a server of their own: one Cloudflare Container a room, with a whole processor. Rooms in the live Worker share a machine with other people's programs, and now and then one runs late: players see "Connection uneven". The owner decided on 2026-12-29 to release online play on containers.
+
+Whether players' battles use them is the Actions variable `COOP_SERVERS` (`on` or `off`) from the next deploy. Unset means what `.github/workflows/ci.yml` says beside its name.
+
+## How a battle finds its server
+
+- The live Worker (`worker/battle-place.ts`) checks the player as before, then asks the battle servers' Worker, `bellum-magnum-battles` (`worker/battles/door.ts`), for the room.
+- One Durable Object a room (`worker/battles/battle-server.ts`) starts the container, passes the players' sockets to it, looks at it every 30 seconds, and stops it a minute or so after the last player has gone.
+- The container (`worker/battles/Dockerfile`, `server.capnp`, `inside.ts`) runs the game's own room, `FortVauxRoom`, in workerd, Cloudflare's runtime. It can't reach the internet. What the room tells the squad list, the War Office, the statistics and the error watch goes through `links.ts` and `room-links.ts`, where a room can speak only for itself.
+
+**The live Worker keeps the room itself, as before,** when servers are off, when the limits below are reached, when the servers are of another build than the page, or when one isn't up within 10 seconds. Players notice nothing but an occasional late battle. A room that starts in one place stays there while anyone is in it.
+
+It is a Worker of its own because containers need a wider key than the live site's deploy key.
+
+## What it may cost
+
+A server has one processor and 1 GiB of memory. Memory is charged by the size asked for, 0.9 cents an hour, and processor time as it is used, 7 cents for an hour of a busy one. A two-player battle uses about a quarter: about 3 cents an hour in all. The $5 a month plan includes 25 GiB-hours and 375 processor-minutes, about 25 hours of such battles. Data sent costs 2.5 cents a GB after the first TB.
+
+Cloudflare's spending limits don't cover containers, and with this kind (`durable_object` scheduling) it takes no limit on how many run at once. `worker/battles/server-book.ts` keeps both down:
+
+| Variable | Default | What it limits |
+|---|---|---|
+| `COOP_MAX_SERVERS` | 10 | Servers at once |
+| `COOP_SERVER_HOURS` | 100 | Hours of servers in a calendar month (UTC). Battles already running are played out. |
+
+A hundred hours with every processor fully busy would come to about $8 above the plan, plus data past the first TB. Past either limit, new battles run in the live Worker.
+
+## Deploying
+
+Every production deploy updates the servers beside the site (`battles` in `ci.yml`), with the secret `ROOM_TRIAL_TOKEN` of the `room-trial` environment. It never holds the site up. **If that token has ended, or the deploy fails**, the run shows a warning, the servers stay on the old build, and new battles run in the live Worker until it is put right. A deploy doesn't end a battle that is running.
+
+The token is an account API token made from **Edit Cloudflare Workers**, with **Workers Containers** edit added. It has to create Workers, so it can't be limited to one: it reaches the live game's Worker too. Only the branch `main` may use the environment.
+
+## Timing it
+
+The workflow **Battle server timing** puts up a copy only it can open and plays battles there, in turn with the live rooms if asked. "Late" is the share of snapshots more than 80 ms behind, for two players with no page (`tools/coop-line.ts`). **Co-op profile (live)** with way `line` times what players get.
+
+Before containers, with a room's processor held to a share on a development machine (Spring Offensive, Ypres and Mons, three 60-second battles each):
+
+| Room's processor | Late, mean | Late, worst battle |
+|---|---|---|
+| One whole processor | 0% | 0% |
+| Half | 5% | 14% |
+| A quarter | 54% | 95% |
+| Live rooms, same day (Spring Offensive and Ypres, six each) | 28% | 77% |
+
+Cloudflare's documentation promises neither that a container's processor is always free nor that it runs near its Durable Object, so it has to be timed.
+
+## On a development machine
+
+With Docker running:
+
+```sh
+npm run battles:build
+npx wrangler dev --local -c worker/wrangler.jsonc -c worker/battles/wrangler.jsonc --port 8820 --var COOP_ORIGIN:http://127.0.0.1:8820
+```
+
+`COOP_URL=http://127.0.0.1:8820` with `tools/coop-line.ts` then plays on a server. `docker ps` shows one container a battle, with a helper beside each.
+
+Two traps. A socket that passes through a Durable Object doesn't count as use of the container: without the look every 30 seconds, Cloudflare stopped it mid-battle when its inactivity timeout ran out. And the object itself is put away between two looks, so what it must remember goes in storage.
+
+## Taking it down
+
+Set `COOP_SERVERS` to `off` and deploy; after that nothing is charged. To remove it for good, take the `BATTLES` service out of `worker/wrangler.jsonc` and the `battles` job out of `ci.yml`, deploy, then `npx wrangler delete --config worker/battles/wrangler.jsonc`, `npx wrangler containers list` and `npx wrangler containers delete <id>`. Delete the token and the `room-trial` environment. The free plan is under **Workers & Pages → Plans**.

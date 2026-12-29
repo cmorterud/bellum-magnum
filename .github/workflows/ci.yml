@@ -765,6 +765,56 @@ jobs:
   # One Cloudflare deploy ships the game files and the co-op Worker together
   # (the Worker serves the site as static assets at bellummagnum.com), so the
   # site and co-op server are always the same version.
+  # Online battles on servers of their own (docs/BATTLE_SERVERS.md), beside the
+  # deploy below and never in its way: until this build's are up, or if they
+  # don't come up, the live Worker keeps new battles itself.
+  battles:
+    name: Deploy the battle servers
+    needs: [settings, checks-passed]
+    if: >-
+      ${{ !cancelled() && inputs.production && needs.settings.result == 'success' && needs.checks-passed.result == 'success' && github.event_name != 'pull_request' &&
+          github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    concurrency:
+      group: battle-servers
+      queue: max
+    permissions:
+      contents: read
+    environment:
+      name: room-trial
+      deployment: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.ROOM_TRIAL_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # As for the live Worker (publish, below).
+      COOP_SQUADS: ${{ vars.COOP_SQUADS || 'on' }}
+      COOP_TICK_RATE: ${{ vars.COOP_TICK_RATE || '60' }}
+      # Servers at once, and hours of them a month; empty = the defaults (worker/battles/server-book.ts).
+      COOP_MAX_SERVERS: ${{ vars.COOP_MAX_SERVERS || '' }}
+      COOP_SERVER_HOURS: ${{ vars.COOP_SERVER_HOURS || '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run battles:build
+      - name: Deploy the battle servers
+        run: |
+          for attempt in 1 2 3; do
+            if npx wrangler deploy --config worker/battles/wrangler.jsonc --var "BUILD:${GITHUB_SHA:0:7}" \
+                 --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
+                 --var "COOP_MAX_SERVERS:$COOP_MAX_SERVERS" --var "COOP_SERVER_HOURS:$COOP_SERVER_HOURS"; then exit 0; fi
+            sleep $((attempt * 10))
+          done
+          echo "::warning title=Battle servers not updated::Online battles stay on the live Worker until a deploy updates them. Has ROOM_TRIAL_TOKEN ended? See docs/BATTLE_SERVERS.md."
+          exit 1
+
   publish:
     name: Deploy to Cloudflare
     needs: [settings, checks-passed]
@@ -806,6 +856,8 @@ jobs:
       COOP_TICK_RATE: ${{ vars.COOP_TICK_RATE || '60' }}
       # Co-op rooms that may run a round at once (src/coop/room-cap.ts); empty = the default.
       COOP_MAX_ROOMS: ${{ vars.COOP_MAX_ROOMS || '' }}
+      # Battles on servers of their own: "on" or "off" (docs/BATTLE_SERVERS.md).
+      COOP_SERVERS: ${{ vars.COOP_SERVERS || 'off' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -897,12 +949,16 @@ jobs:
             for attempt in 1 2 3; do
               if npx wrangler deploy --config worker/wrangler.jsonc --assets "$1" \
                    --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
-                   --var "BUILD:${BUILD:0:7}" \
+                   --var "BUILD:${BUILD:0:7}" --var "COOP_SERVERS:$COOP_SERVERS" \
                    "${caps[@]}" "${secrets[@]}"; then return 0; fi
               echo "::warning::wrangler deploy failed (attempt $attempt); retrying."
               sleep $((attempt * 20))
             done
-            return 1
+            # The one thing here that another Worker can spoil: without it, rooms stay in this one.
+            grep -q '"binding": "BATTLES"' worker/wrangler.jsonc || return 1
+            echo "::warning title=Deploying without battle servers::Online battles stay on the live Worker. See docs/BATTLE_SERVERS.md."
+            sed -i '/"binding": "BATTLES"/d' worker/wrangler.jsonc
+            deploy "$1"
           }
           # The live site with the new files added, then, once they are
           # everywhere, the new site (filesFirst in tools/pages-preview.mjs).

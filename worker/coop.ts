@@ -76,6 +76,7 @@ export { SquadLobby } from "./squad-lobby";
 import type { SquadLobby } from "./squad-lobby";
 import type { LobbyEnv } from "./squad-lobby";
 import { goOnline } from "./go-online";
+import type { BattlePlaceEnv } from "./battle-place";
 import { maxPending, RoomSockets } from "./room-sockets";
 import { PlayerClock } from "./player-clock";
 import { steadyTimer, type SteadyTimer } from "./steady-timer";
@@ -85,7 +86,7 @@ import { holdSeat, nextHeldChange, reseat, seatBesideHeld, shownSeats, stillHeld
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
-export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FaultsEnv, PlayingEnv, VisitsEnv, HealthEnv {
+export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FaultsEnv, PlayingEnv, VisitsEnv, HealthEnv, BattlePlaceEnv {
   COOP_ROOMS: DurableObjectNamespace<FortVauxRoom>;
   COOP_TEST_SECONDS?: string;
   // "30" runs rounds at 30 steps a second instead of 60 (src/engine/tick.ts StepTicks).
@@ -273,6 +274,11 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.lobbySockets(Date.now()).flatMap(({ state }) => ("seat" in state && state.setup ? [state.setup] : []))[0] ??
       null
     );
+  }
+
+  /** Whether anyone is here, or has a seat kept for them. */
+  async inUse(): Promise<boolean> {
+    return !!this.room || this.sockets.all().length > 0 || (await this.heldSeats(Date.now())).length > 0;
   }
 
   async fetch(request: Request) {

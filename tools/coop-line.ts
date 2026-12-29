@@ -5,7 +5,7 @@
 // (.github/workflows/coop-profile.yml, "line").
 //   COOP_URL=https://bellummagnum.com node <bundle> --maps gallipoli,ypres --seconds 90 [--players 2] [--times 5]
 // COOP_TRIAL_URL and COOP_TRIAL_KEY time a second server in turn with the first,
-// battle for battle (docs/ROOM_TRIAL.md).
+// battle for battle (docs/BATTLE_SERVERS.md).
 import * as side from "./coop-sim-side";
 import { newSquadRoom } from "../src/coop/squads";
 
