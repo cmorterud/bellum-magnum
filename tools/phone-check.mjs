@@ -107,15 +107,7 @@ async function simulated() {
       await delay(holdMs);
       await touch("pointerup", to, from);
     },
-    async shot(name) {
-      await page.screenshot({ path: `${out}/${name}.png` });
-      // The Mac's own screen has the battle in it, where the runner allows a picture of it.
-      if (mac) {
-        try {
-          execFileSync("screencapture", ["-x", `${out}/${name}-screen.png`], { timeout: 10_000 });
-        } catch {}
-      }
-    },
+    shot: (name) => page.screenshot({ path: `${out}/${name}.png` }),
     /** What each of Safari's processes holds, in MB, as iOS itself counts it. */
     memory() {
       const lines = execFileSync("ps", ["-axo", "pid=,comm="], { encoding: "utf8" })
@@ -278,37 +270,25 @@ try {
     );
     await delay(500);
     await phone.shot("4-battle");
-    // Safari's own pictures leave out what the graphics card drew, so look at the drawing itself.
-    facts.drawn = await phone.run(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => {
-            const game = document.querySelector("#game"),
-              box = game.getBoundingClientRect(),
-              gl = game.getContext("webgl2");
-            const told = {
-              size: [game.width, game.height],
-              box: [box.x, box.y, box.width, box.height],
-              page: [innerWidth, innerHeight, devicePixelRatio],
-              shown: [getComputedStyle(game).display, getComputedStyle(game).visibility, getComputedStyle(game).opacity],
-              lost: gl?.isContextLost(),
-              colours: 0,
-            };
-            if (!game.width || !game.height) return done(told);
-            const small = document.createElement("canvas");
-            small.width = 48;
-            small.height = 24;
-            const ink = small.getContext("2d");
-            ink.drawImage(game, 0, 0, 48, 24);
-            const seen = new Set(),
-              { data } = ink.getImageData(0, 0, 48, 24);
-            for (let i = 0; i < data.length; i += 4) seen.add(`${data[i] >> 4},${data[i + 1] >> 4},${data[i + 2] >> 4}`);
-            done({ ...told, colours: seen.size, picture: small.toDataURL("image/png") });
-          }),
-        ),
-    );
-    console.log(JSON.stringify(facts.drawn));
-    must(facts.drawn.colours > 8, `the battle is drawn (${facts.drawn.colours} colours at ${facts.drawn.size.join(" x ")})`);
+    // Safari on GitHub's Macs can't copy from or show any canvas, even an empty one
+    // (2026-12-29: ordinary battles are as blank there), so only Chromium answers for the picture.
+    if (!mac) {
+      facts.colours = await phone.run(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => {
+              const small = document.createElement("canvas"),
+                ink = small.getContext("2d"),
+                seen = new Set();
+              ink.drawImage(document.querySelector("#game"), 0, 0, 48, 24);
+              const { data } = ink.getImageData(0, 0, 48, 24);
+              for (let i = 0; i < data.length; i += 4) seen.add(`${data[i] >> 4},${data[i + 1] >> 4},${data[i + 2] >> 4}`);
+              done(seen.size);
+            }),
+          ),
+      );
+      must(facts.colours > 8, `the battle is drawn (${facts.colours} colours)`);
+    }
     let was = await state();
     // A shot first, while he is sure to be on his feet.
     await tap('[data-press="fire"]', 150);

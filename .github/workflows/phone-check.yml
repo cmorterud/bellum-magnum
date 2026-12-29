@@ -1,7 +1,8 @@
 # The phone version (?phone=1), tools/phone-check.mjs: played by touch in Safari
 # on a Mac at a phone's size, and loaded in Safari on Apple's iPhone simulator,
-# whose own graphics driver dies when the battle is played. Neither says how fast
-# a real phone is.
+# whose own graphics driver dies when the battle is played. Safari on these Macs
+# draws no canvas at all, any page's, so this proves the controls and not the
+# picture. Neither says how fast a real phone is.
 #
 # It runs on pull requests from this repository with the `phone` label and by
 # hand on any branch.
@@ -26,8 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phone: ["--safari"]
-        query: [""]
+        phone: ["--safari", "--simulator"]
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -57,7 +57,7 @@ jobs:
         run: |
           npx vite preview --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
           sleep 3
-          PHONE_QUERY='${{ matrix.query }}' node tools/safari-probe.mjs
+          node tools/phone-check.mjs ${{ matrix.phone }}
       # Small copies in the log too, for a reader who cannot open artifacts.
       - name: Pictures
         if: always()
