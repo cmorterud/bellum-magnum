@@ -40,3 +40,11 @@ export function routeTo(g: Game, p: Soldier, goal: Vec): Vec[] {
   kept.set(p, { goal: { ...goal }, path, until: g.tick + keepRouteTicks });
   return path;
 }
+
+/**
+ * The ways a village move asks for (src/village-tactics.ts). Its own are kept as
+ * routeTo keeps them: a man stopped by fire had his whole way to the same post
+ * searched again each time he got up.
+ */
+export const villageRoute = (g: Game, p: Soldier) => (from: Vec, to: Vec) =>
+  from === p ? routeTo(g, p, to) : pathfind(from, to, g.map, true, wayCost(g, p));

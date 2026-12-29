@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dropRoute, keepRouteTicks, routeTo } from "./bot-route";
+import { dropRoute, keepRouteTicks, routeTo, villageRoute } from "./bot-route";
 import { gallipoliMap } from "./gallipoli-map";
 import { prepareNavigation } from "./navigation";
 import { Game } from "./simulation";
@@ -47,4 +47,12 @@ test("stopped for a moment it takes the same route up again, but not one it got 
 test("a solo battle asks every time, as before", () => {
   const { g, p, goal } = battle(1);
   expect(routeTo(g, p, goal)).not.toBe(p.path);
+});
+
+test("a village move keeps its own way to a post, and searches afresh from anywhere else", () => {
+  const { g, p, goal } = battle(0.25);
+  const first = p.path;
+  p.path = [];
+  expect(villageRoute(g, p)(p, goal)).toBe(first);
+  expect(villageRoute(g, p)({ x: p.x, z: p.z }, goal)).not.toBe(first);
 });

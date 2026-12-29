@@ -60,7 +60,7 @@ import { musterPart, waitForWhistle } from "./muster";
 import { breachVault, dist, groundHeight, mantleLanding, walkSegment, walkWork } from "./map";
 import { botMeleeIntent } from "./melee";
 import { pathfind } from "./navigation";
-import { routeTo } from "./bot-route";
+import { routeTo, villageRoute } from "./bot-route";
 import { searchWork } from "./engine/nav/search";
 import { sightLimit } from "./night";
 import { objectiveOpen } from "./offensive";
@@ -386,7 +386,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
         // He has his window, or his place in the flag's line, and the way to it.
       } else if (forming?.there) p.path = [];
       else if (way.length) p.path = way;
-      else if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)));
+      else if (usesVillageTactics(g.map)) planVillageMove(g, p, villageRoute(g, p));
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, wayCost(g, p));
       // A mission's field may have no flags to go to.
     } else if (!g.sectors.length) p.path = [];
@@ -403,7 +403,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       ranks.sort((a, b) => Number(b.open) - Number(a.open) || a.weight - b.weight);
       const current = ranks.find((rank) => rank.i === p.objective)!;
       if (!current.open || ranks[0].weight + 12 < current.weight) p.objective = ranks[0].i;
-      if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, wayCost(g, p)));
+      if (usesVillageTactics(g.map)) planVillageMove(g, p, villageRoute(g, p));
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, wayCost(g, p));
     }
   }
