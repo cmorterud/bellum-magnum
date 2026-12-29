@@ -6,7 +6,6 @@
 import "./site.css";
 import { publicAsset } from "../public-assets";
 import { inertOthers, wrapTab } from "../engine/ui/focus-trap";
-import { thisVisit } from "../this-visit";
 import { bindPhoneNotice, phoneNoticeHTML, touchVisit } from "../device-gate";
 import { LandingSoundscape } from "../landing-sound";
 import { countPage } from "../analytics";
@@ -27,6 +26,7 @@ import { homePage } from "./home";
 import { coopPage } from "./coop-page";
 import { missionsPage } from "./missions-page";
 import { pvpPage } from "./pvp-page";
+import { thisVisit } from "../this-visit";
 
 /** What the pages share. */
 export interface Site {
