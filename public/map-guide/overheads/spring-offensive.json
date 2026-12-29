@@ -1,24 +1,24 @@
 {
  "map": "spring-offensive",
- "commit": "9f61a98",
- "rendered": "2026-12-28",
+ "commit": "a57532e",
+ "rendered": "2026-12-29",
  "images": [
   {
    "file": "spring-offensive.jpg",
-   "ground": "1mv6078",
+   "ground": "1ipr8vs",
    "modes": [
     "default",
-    "domination",
-    "ctf"
+    "orders"
    ],
    "width": 1321,
    "height": 900
   },
   {
-   "file": "spring-offensive.orders.jpg",
-   "ground": "1ipr8vs",
+   "file": "spring-offensive.domination.jpg",
+   "ground": "1mv6078",
    "modes": [
-    "orders"
+    "domination",
+    "ctf"
    ],
    "width": 1321,
    "height": 900
