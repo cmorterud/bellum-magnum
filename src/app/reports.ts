@@ -8,6 +8,7 @@ import { pads } from "../pads";
 import { saveKeys, saveStore } from "../save-store";
 import { PlayingBeacon, playingPath } from "../playing-now";
 import { VisitMinutes } from "../visit-minutes";
+import { BattleNotebook } from "../battle-notes";
 import { thisVisit } from "../this-visit";
 import { battleMode, coopEndpoint, coopMode } from "./params";
 import { drill, training, editorPatches, map, gameMode, teamSize } from "./page-map";
@@ -105,19 +106,31 @@ thisVisit.place = () => ({
 });
 thisVisit.gameReports = fieldReports.enabled;
 fieldReports.heard = (message) => thisVisit.step("error", message);
+/** What he does in each battle; training's exercises are not one. */
+export const battleNotes = thisVisit.enabled && !training ? new BattleNotebook((text, n) => thisVisit.step("notes", text, n)) : undefined;
 export const visitMinutes = new VisitMinutes(
-  (n, workMs) =>
+  (n, workMs) => {
     thisVisit.step(
       "minute",
       `work ${workMs.toFixed(1)}, picture ${Math.round(100 * (renderer?.app.graphicsDevice.maxPixelRatio ?? 1))}%`,
       n,
-    ),
+    );
+    battleNotes?.tell();
+  },
   (at) => {
     if (pads.active) thisVisit.touch();
     return thisVisit.touchedSince(at);
   },
 );
-addEventListener("pagehide", () => visitMinutes.end(performance.now()));
+// Captured, so that they go out before the visit says that he left.
+addEventListener(
+  "pagehide",
+  () => {
+    visitMinutes.end(performance.now());
+    battleNotes?.tell();
+  },
+  { capture: true },
+);
 /** The battle is over: how it went, for his visit. */
 export function visitBattleEnds(result: "won" | "lost" | "draw", { kills, deaths }: { kills: number; deaths: number }) {
   visitMinutes.end(performance.now());

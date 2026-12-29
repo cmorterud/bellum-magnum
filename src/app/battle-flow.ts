@@ -122,6 +122,7 @@ import {
   fieldReports,
   playingBeacon,
   visitMinutes,
+  battleNotes,
 } from "./reports";
 import { resumeFor } from "./mission-resume";
 import { introWanted, introShort, beginIntro } from "./intro";
@@ -411,6 +412,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   fieldReports.beginBattle();
   playingBeacon.begin();
   visitMinutes.begin(performance.now());
+  battleNotes?.begin(game);
   setDamageUntil(0);
   hitFeel.reset();
   setArtilleryNotice("");

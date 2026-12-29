@@ -1,5 +1,6 @@
 import { mapCards } from "../src/maps/cards";
 import { saveKeys } from "../src/save-store";
+import { tellingSeconds } from "./battle-stories";
 import { patientSeconds } from "./health-report";
 
 // The owner's page at /health: how many people play, what happens in their
@@ -75,8 +76,8 @@ input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; acce
   .checks li { padding: 6px 0; gap: 10px; }
   .top .checks li { border: 0; }
   .mark { width: 20px; height: 20px; font-size: 13px; line-height: 20px; }
-  .board { flex: 1; display: grid; gap: 12px; grid-template: "people visits runs" auto "play errors releases" auto "play errors phone" 1fr; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .people { grid-area: people; } .play { grid-area: play; } .phone { grid-area: phone; } .runs { grid-area: runs; } .releases { grid-area: releases; }
+  .board { flex: 1; display: grid; gap: 12px; grid-template: "people visits runs" auto "does errors play" auto "does errors releases" auto "does errors phone" 1fr; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .people { grid-area: people; } .play { grid-area: play; } .phone { grid-area: phone; } .runs { grid-area: runs; } .releases { grid-area: releases; } .does { grid-area: does; }
   .board section { padding: 12px 16px; background: var(--panel); border-radius: 6px; }
   .board h2 { font-size: 17px; margin: 0 0 4px; }
   .board h3 { font-size: 15px; }
@@ -104,7 +105,7 @@ input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; acce
 }
 /* Room for a fourth column. */
 @media (min-width: 1500px) {
-  .board { grid-template: "people visits runs errors" auto "play visits releases errors" auto "play visits phone errors" 1fr; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .board { grid-template: "people visits runs errors" auto "does visits play errors" auto "does visits releases errors" auto "does visits phone errors" 1fr; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 [hidden] { display: none !important; }`;
 
@@ -190,6 +191,7 @@ const did = {
   failed: (e) => "Did not open: " + e.text,
   minute: (e) => "Playing: " + Math.round(e.n[0]) + " frames a second" + (e.n[4] ? ", " + plural(e.n[4], "freeze") + " (longest " + secs(e.n[2] / 1000) + ")" : "") + (e.n[6] >= 0 ? ", connection uneven " + Math.round(e.n[6]) + "% of the time" + (e.n[5] > 0 ? ", ping " + Math.round(e.n[5]) + " ms" : "") : "") + (e.text ? " (" + e.text + ")" : ""),
   end: (e) => "Battle " + ({ won: "won", lost: "lost", draw: "drawn" }[e.text] ?? "over") + ": " + plural(e.n[0], "kill") + ", " + plural(e.n[1], "death"),
+  notes: (e) => (e.story ?? []).join(" "),
   error: (e) => "Error: " + e.text,
   left: (e) => "Left" + (e.n[0] ? ", " + secs(e.n[0] / 1000) + " into loading" : ""),
 };
@@ -245,6 +247,10 @@ function show(r) {
   el("maps").hidden = !r.maps?.length;
   el("nomaps").textContent = !r.maps ? cannot : r.maps.length ? "" : "Nobody has played since this began counting.";
   el("maprows").replaceChildren(...(r.maps ?? []).map((m) => put("tr", "", ...[place(m.map), m.minutes, Math.round(m.fps), pct(m.frozen, m.minutes), m.online ? Math.round(m.uneven / m.online) + "%" : "–", m.pings ? Math.round(m.ping / m.pings) + " ms" : "–"].map((t) => make("td", t)))));
+  const b = r.battles;
+  el("dids").hidden = !b?.battles;
+  el("nodids").textContent = !b ? cannot : b.battles ? "In " + plural(b.battles, "battle") + " of ${tellingSeconds} seconds or more in the last 7 days." : "No battle has been noted yet.";
+  el("didrows").replaceChildren(...(b?.did ?? []).filter((d) => d.of).map((d) => put("tr", "", ...[d.what, d.times + " of " + d.of, d.by == null ? "" : secs(d.by)].map((t) => make("td", t)))));
   const errors = r.errors && [...r.errors].sort((a, b) => b.last - a.last);
   fill("errors", (errors ?? []).filter((e) => e.kind !== "csp").map(error), errors ? "No errors in the last 7 days." : cannot);
   const blocked = (errors ?? []).filter((e) => e.kind === "csp");
@@ -343,6 +349,11 @@ export function healthPage(): Response {
 <h2>How it runs, by map</h2>
 <p id="nomaps"></p>
 <div class="wide" id="maps"><table><thead><tr><th>Last 7 days</th><th>Minutes played</th><th>Frames a second</th><th>Minutes with a freeze</th><th>Online uneven</th><th>Ping</th></tr></thead><tbody id="maprows"></tbody></table></div>
+</section>
+<section class="does">
+<h2>What players do in a battle</h2>
+<p id="nodids"></p>
+<div class="wide" id="dids"><table><thead><tr><th>They did this</th><th>Battles</th><th>Half had by</th></tr></thead><tbody id="didrows"></tbody></table></div>
 </section>
 <section class="errors">
 <h2>Errors</h2>

@@ -5,7 +5,7 @@ import { watchLoading } from "./loading-steps";
 import { visitId } from "./playing-now";
 import { saveKeys, saveStore, type SaveKey, type SaveStore } from "./save-store";
 import { gameMaps, isGameVisit } from "./visit";
-import { type phoneSteps, visitPath, visitProblem, type VisitEvent, type VisitPlace, type VisitStep } from "./visit-events";
+import { type phoneSteps, textRoom, visitPath, visitProblem, type VisitEvent, type VisitPlace, type VisitStep } from "./visit-events";
 
 // What happens in one visit, for the owner's private health page
 // (worker/health.ts): the page opened, Play pressed, how the loading went,
@@ -114,7 +114,7 @@ export class Visits {
         ...{ v: 1, visit: this.visit(), step, build: this.build, gpu: "", quality: "" },
         ...placeOf(this.going ?? new URLSearchParams(globalThis.location?.search ?? "")),
         ...this.place(),
-        ...{ ago: 0, since: -1, load: this.loading?.id ?? 0, text: scrub(text, 160), n: n.map((x) => Math.round(x * 10) / 10) },
+        ...{ ago: 0, since: -1, load: this.loading?.id ?? 0, text: scrub(text, textRoom(step)), n: n.map((x) => Math.round(x * 10) / 10) },
       };
       const kept = step === "here" ? saveKeys.lastHere : step === "minute" ? saveKeys.lastPlayed : undefined;
       if (kept) event.since = this.sinceLast(kept);

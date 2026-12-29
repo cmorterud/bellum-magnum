@@ -69,7 +69,7 @@ import { padPlay } from "./controls";
 import { hitFeel } from "./hit-feel";
 import { wakeId } from "../round-wakes";
 import { teamworkThisMatch, lives, recordSeed, matchSerial, careerRank, ownName, setWoundedThisMatch } from "./soldier";
-import { fieldReports, visitBattleEnds } from "./reports";
+import { battleNotes, fieldReports, visitBattleEnds } from "./reports";
 import { showCoopDebrief } from "./coop-page";
 import { showResults } from "./results";
 import { hearDrill } from "./training-page";
@@ -78,6 +78,7 @@ export function handle(e: Event) {
   combatFeedback.event(game, e);
   firstBattle.event(game, e);
   firstVisit.event(e, game.localPlayer);
+  battleNotes?.event(game, e);
   padPlay?.event(e);
   if (!coopMode && !training) roundLedger.event(game, e);
   // Team work for the service record: a downed comrade bandaged back into

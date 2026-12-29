@@ -213,6 +213,20 @@ describe("the page", () => {
     expect(servers).toEqual({ hours: 3, limit: 100 });
     expect(checks.find((c) => c.id === "servers")?.level).toBe("good");
   });
+  it("tells each battle once, by its latest note", () => {
+    const note = (at: number, seconds: number): EventRow =>
+      ({
+        ...load("notes", at, 0, { text: '{"cls":"medic","now":"dead","last":[[9,"died","gas"]]}' }),
+        ...{ build: "", mode: "", gpu: "", quality: "", n0: 7, n1: seconds, n2: 5, n3: 0, n4: 0, n5: 1, n6: 0, n7: 0 },
+      }) as EventRow;
+    const left = { ...note(600, 0), step: "left", text: "" };
+    const [visit] = visitList([left, note(600, 90), note(540, 30)], now);
+    expect(visit.state).toBe("gone");
+    expect(visit.events.map((e) => e.step)).toEqual(["notes", "left"]);
+    expect(visit.events[0].story!.join(" ")).toMatch(
+      /^In 1:30 of battle as a medic: 5 shots.*died to gas at 0:09, and was waiting to come back\.$/,
+    );
+  });
   it("is quiet when nobody has played yet", async () => {
     const env = { ANALYTICS_SQL: { query: async () => ({ data: [], rows: 0, statistics: {} }) } } as unknown as HealthEnv;
     const { checks, people, phones } = await healthReport(env, now * 1000, now - 3600);
