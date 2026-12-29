@@ -118,9 +118,11 @@ const rows = fromLogs ? await logRows() : await engineRows();
 
 // Fair play lines (worker/coop.ts logFairPlay: reports, votes, flags) get their own table.
 const fairPlay = rows.filter((r) => r.kind === "fairPlay");
+// Where each battle's server ran and where its players came in (worker/battles/server-place.ts).
+const servers = rows.filter((r) => r.kind === "server");
 const rooms = new Map();
 for (const row of rows) {
-  if (row.kind === "fairPlay") continue;
+  if (row.kind === "fairPlay" || row.kind === "server") continue;
   const list = rooms.get(row.room) ?? [];
   list.push(row);
   rooms.set(row.room, list);
@@ -153,6 +155,24 @@ for (const [id, list] of [...rooms].sort((a, b) => String(b[1].at(-1).timestamp)
     const flags = [slowMinute(r) ? "slow" : "", n(r.bufferedMax) > 64 * 1024 ? "backed up" : ""].filter(Boolean).join(", ");
     lines.push(
       `| ${String(r.timestamp).slice(11, 19)} | ${r.kind} | ${n(r.tick)} | ${n(r.players)} | ${n(r.pingMax)} | ${n(r.tps).toFixed(1)} (${n(r.tpsMin).toFixed(1)}) | ${n(r.kbOut).toFixed(0)} | ${kb(r.bufferedMax)} | ${flags} |`,
+    );
+  }
+  lines.push("");
+}
+if (servers.length) {
+  lines.push(
+    `## Battle servers (${servers.length})`,
+    "",
+    "Where Cloudflare ran each battle's server, the data centers its players came in through (the first is who it was started for), and their round trips at the last look.",
+    "",
+    "| UTC, stopped | Map | Server | Players came in at | Round trips, ms |",
+    "|---|---|---|---|---|",
+  );
+  for (const r of servers) {
+    const { server, entries, pings } = JSON.parse(r.line);
+    const place = [server?.location, server?.region, server?.country].filter(Boolean).join(", ");
+    lines.push(
+      `| ${String(r.timestamp).slice(0, 19)} | ${r.map || "lobby"} | ${place || "unknown"} | ${entries.join(", ")} | ${pings.join(", ")} |`,
     );
   }
   lines.push("");

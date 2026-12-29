@@ -29,12 +29,17 @@ export async function placeRoom(
 }
 
 const playerHeader = "X-Player-Address";
-/** The request with the player's address where it survives being passed on. */
+/** The Cloudflare data centre a player came in through, as its airport's code ("DTW"): where they are, very roughly. */
+export const entryHeader = "X-Player-Entry";
+/** The request with the player's address, and the way they came in, where they survive being passed on. */
 export function playerAddress(request: Request): Request {
   const passed = new Request(request);
   passed.headers.delete(playerHeader);
   const address = request.headers.get("CF-Connecting-IP");
   if (address) passed.headers.set(playerHeader, address);
+  passed.headers.delete(entryHeader);
+  const entry = (request as { cf?: { colo?: unknown } }).cf?.colo;
+  if (typeof entry === "string") passed.headers.set(entryHeader, entry);
   return passed;
 }
 /** And as the room reads it. */
