@@ -35,8 +35,9 @@ export const bundleBudgets = {
    * game is, or a battle that never opens would go unheard.
    * Up from 89 for finding out whether this is a basic computer (src/basic-computer.ts), 0.3 KB: the page shows the battle it starts with;
    * and for the door to the phone version (src/phone-visit.ts), 0.2 KB, whose page and controls are fetched only on ?phone=1.
-   * Up from 90: the two and the loading steps (src/loading-steps.ts) each fitted alone, and came to 90.1 KB together on main. */
-  bootKb: 91,
+   * Up from 90: the two and the loading steps (src/loading-steps.ts) each fitted alone, and came to 90.1 KB together on main.
+   * Up from 91: what players do in a battle (PR 1169) filled it, and it came to 91.1 KB under the longer addresses of a PR's preview. */
+  bootKb: 92,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from

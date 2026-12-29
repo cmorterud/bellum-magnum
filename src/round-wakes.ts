@@ -35,7 +35,7 @@ export type Streak = {
 // radians its dark edge adds. The player's own is by far the plainest: he
 // sees it from behind, as little but its head.
 export const roundRules = {
-  own: { width: 0.06, minAngle: 0.0075, head: 2.2, rim: 0.006 },
+  own: { width: 0.05, minAngle: 0.006, head: 2.1, rim: 0.0045 },
   tracer: { width: 0.05, minAngle: 0.004, head: 1.8, rim: 0.0035 },
   ball: { width: 0.03, minAngle: 0.0032, head: 1.6, rim: 0.0035 },
   snap: { width: 0.045, minAngle: 0.0032, head: 1.6, rim: 0.0035 },
