@@ -881,7 +881,7 @@ function* build() {
       // The balance: with squads coming round behind each flag Germany won 20 of 24
       // bot matches at equal levels (16 of 24 before them), some three minutes sooner,
       // even with its men coming back 10 m farther off for the second and third flags of a
-      // lane. So it has less time than it had, 460 s and 280 (2026-12-29).
+      // lane. So it has less time than it had, 510 s and 360 (2026-12-29).
       phases: [
         { flags: ["G", "H", "I"], spawn: { blue: { x: -62, z: 0 }, red: { x: 92, z: 0 } } },
         { flags: ["D", "E", "F"], spawn: { blue: { x: -80, z: 0 }, red: { x: 60, z: 0 } } },
@@ -893,7 +893,7 @@ function* build() {
         { name: "South", flags: ["I", "F", "C"] },
       ],
       pool: { perSoldier: 5.5, perPhase: 3 },
-      clock: { start: 460, perPhase: 280 },
+      clock: { start: 420, perPhase: 260 },
       // 25 s of shelling, then a barrage lifting 8 m every 3 s in front of
       // each phase. The British reserves wait 14 m back from it.
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14 },
