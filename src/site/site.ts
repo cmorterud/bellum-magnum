@@ -26,6 +26,7 @@ import { homePage } from "./home";
 import { coopPage } from "./coop-page";
 import { missionsPage } from "./missions-page";
 import { pvpPage } from "./pvp-page";
+import { thisVisit } from "../this-visit";
 
 /** What the pages share. */
 export interface Site {
@@ -133,6 +134,7 @@ export function startSite(params: URLSearchParams) {
     },
     play(query, card) {
       if (touchVisit.notice) {
+        thisVisit.phone("play", query);
         // The link it offers to send opens this battlefield on the computer.
         const map = query.get("map"),
           mode = query.get("mode");
@@ -227,6 +229,11 @@ export function startSite(params: URLSearchParams) {
     );
   if (document.readyState === "complete") later();
   else addEventListener("load", later, { once: true });
+  if (touchVisit.notice) {
+    thisVisit.phone("told");
+    // The link for his computer, from the warning on the page or the one on Play (src/device-gate.ts).
+    root.addEventListener("click", (e) => (e.target as Element).closest("[data-send-link], #phone-notice-link") && thisVisit.phone("link"));
+  }
   if (import.meta.env.DEV || navigator.webdriver) Object.assign(window, { __site: { choices } });
   return site;
 }

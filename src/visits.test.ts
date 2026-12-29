@@ -89,6 +89,19 @@ describe("visits", () => {
     expect([roughly(20), roughly(90_000), roughly(300_000)]).toEqual([300, 90_000, 345_600]);
   });
 
+  it("tells of a Play tap on a phone, which stays on the site", () => {
+    const { visits, sent } = visit();
+    visits.touch();
+    visits.phone("told");
+    visits.phone("play", new URLSearchParams("map=verdun&mode=ctf&play=1"));
+    visits.step("left");
+    expect(sent).toMatchObject([
+      { step: "phone", text: "told", kind: "site" },
+      { step: "phone", text: "play", map: "verdun", load: 0 },
+      { step: "left", kind: "site", map: "" },
+    ]);
+  });
+
   it("knows where an address leads", () => {
     const of = (query: string) => placeOf(new URLSearchParams(query));
     expect(of("")).toEqual({ kind: "site", map: "", mode: "" });

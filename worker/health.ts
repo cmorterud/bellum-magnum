@@ -82,11 +82,17 @@ export async function healthReport(env: HealthEnv, nowMs: number, midnight: numb
     day: people?.[0]?.[`${what}_day`] ?? 0,
     week: people?.[0]?.[`${what}_week`] ?? 0,
   });
+  const phones = (window: "day" | "week") => ({
+    all: people?.[0]?.[`phones_${window}`] ?? 0,
+    wanted: people?.[0]?.[`wanted_${window}`] ?? 0,
+    links: people?.[0]?.[`links_${window}`] ?? 0,
+  });
   const parts = {
     at: nowMs,
     build: env.BUILD ?? "",
     now: playing,
     people: people && { played: count("played"), opened: count("opened") },
+    phones: people && { day: phones("day"), week: phones("week") },
     days: days && days.map((d) => ({ at: midnight + d.slot * 86_400, people: d.people })),
     hours: hours && hours.map((h) => ({ at: h.slot * 3600, people: h.people })),
     visits: events && visitList(events, now),

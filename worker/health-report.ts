@@ -195,7 +195,7 @@ export function visitList(rows: EventRow[], now: number): Visit[] {
         known = (key: "gpu" | "quality" | "map") => [...events].reverse().find((e) => e[key])?.[key] ?? "";
       const quiet = now - last.at > quietSeconds;
       const state =
-        last.step === "left" || (quiet && last.step !== "here" && last.step !== "screen" && last.step !== "end")
+        last.step === "left" || (quiet && last.step !== "here" && last.step !== "phone" && last.step !== "screen" && last.step !== "end")
           ? "gone"
           : now - last.at > 30 * 60
             ? "gone"
@@ -260,6 +260,8 @@ export interface HealthReply {
   build: string;
   now: PlayingReply | null;
   people: Record<"played" | "opened", Record<"hour" | "day" | "week", number>> | null;
+  /** Visits on a phone or tablet, told that the game needs a computer: all, those that tapped Play or took the link, and those that took the link. */
+  phones: Record<"day" | "week", { all: number; wanted: number; links: number }> | null;
   /** Days since the reader's 13 days ago, and hours up to this one, that had anybody. */
   days: { at: number; people: number }[] | null;
   hours: { at: number; people: number }[] | null;

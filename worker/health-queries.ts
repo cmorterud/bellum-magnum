@@ -17,6 +17,14 @@ const day = 86_400;
 const people = (step: string, start: string, end = "") =>
   `COUNT(DISTINCT CASE WHEN blob1 = '${step}' AND double1 >= ${start} AND double2 < ${start}${end} THEN index1 END)`;
 
+/** Visits on a phone or tablet: all, those that wanted to play, and those that took the link for a computer. */
+const phones = (window: "day" | "week") =>
+  Object.entries({ phones: "", wanted: " AND blob8 IN ('play', 'link')", links: " AND blob8 = 'link'" })
+    .map(
+      ([name, only]) => `COUNT(DISTINCT CASE WHEN blob1 = 'phone' AND double1 >= $${window}${only} THEN index1 END) AS ${name}_${window}`,
+    )
+    .join(", ");
+
 /** `now` and `midnight` in seconds; midnight is the reader's. */
 export function healthQueries(now: number, midnight: number) {
   const since = { hour: now - 3600, day: now - day, week: now - 7 * day };
@@ -26,7 +34,7 @@ export function healthQueries(now: number, midnight: number) {
     people: {
       query: `SELECT ${(["hour", "day", "week"] as const)
         .flatMap((w) => [`${people("minute", `$${w}`)} AS played_${w}`, `${people("here", `$${w}`)} AS opened_${w}`])
-        .join(", ")} FROM ${visits} WHERE timestamp >= $from AND blob1 IN ('minute', 'here')`,
+        .join(", ")}, ${phones("day")}, ${phones("week")} FROM ${visits} WHERE timestamp >= $from AND blob1 IN ('minute', 'here', 'phone')`,
       params: { ...since, from: iso(since.week) },
     },
     days: {
