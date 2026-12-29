@@ -102,6 +102,14 @@ describe("visits", () => {
     ]);
   });
 
+  it("lets the game have its last word before the page says that it closes", () => {
+    const { visits, sent } = visit();
+    visits.touch();
+    visits.lastWord = () => visits.step("notes", "{}");
+    visits.leave();
+    expect(steps(sent)).toEqual(["notes", "left"]);
+  });
+
   it("knows where an address leads", () => {
     const of = (query: string) => placeOf(new URLSearchParams(query));
     expect(of("")).toEqual({ kind: "site", map: "", mode: "" });

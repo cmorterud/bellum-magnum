@@ -122,15 +122,10 @@ export const visitMinutes = new VisitMinutes(
     return thisVisit.touchedSince(at);
   },
 );
-// Captured, so that they go out before the visit says that he left.
-addEventListener(
-  "pagehide",
-  () => {
-    visitMinutes.end(performance.now());
-    battleNotes?.tell();
-  },
-  { capture: true },
-);
+thisVisit.lastWord = () => {
+  visitMinutes.end(performance.now());
+  battleNotes?.tell();
+};
 /** The battle is over: how it went, for his visit. */
 export function visitBattleEnds(result: "won" | "lost" | "draw", { kills, deaths }: { kills: number; deaths: number }) {
   visitMinutes.end(performance.now());

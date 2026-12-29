@@ -52,6 +52,8 @@ const mostWaiting = 20;
 export class Visits {
   /** The game says better than the address where it is (src/app/reports.ts). */
   place: () => Partial<VisitPlace> = () => ({});
+  /** What the game has still to say when the page closes. */
+  lastWord = () => {};
   /** The game reports its own errors from here on. */
   gameReports = false;
   /** When somebody last touched a key, the mouse or a controller. */
@@ -184,6 +186,7 @@ export class Visits {
 
   /** The page is closing. */
   leave() {
+    this.lastWord();
     this.step("left", this.loading?.stage ?? "", this.loading ? [this.clock.now() - this.loading.from] : []);
   }
 
