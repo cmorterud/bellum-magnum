@@ -37,4 +37,9 @@ The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX
 
 A Play press that never opened a battle and a "page crashed" report can be the same event seen twice, so don't add them up.
 
-The share of the free allowance is an estimate: Durable Object requests counted by Cloudflare, plus 180 for each minute a player spends online (60 inputs a second, 20 messages to a request).
+## What online play costs
+
+Two checks count the calendar month (UTC), with the prices in `worker/plan-use.ts`:
+
+- **The $5 plan.** An estimate: Durable Object requests counted by Cloudflare, plus 180 for each minute a player spends online (60 inputs a second, 20 messages to a request), of the million included. A further million costs 15 cents. Rooms' time in memory is counted too, but players use up the requests long before it. Battles on servers of their own are counted as if they ran in the live Worker, so the real share may be lower. Cloudflare's billing month can begin on another day.
+- **Battle servers.** The hours `worker/battles/server-book.ts` holds against our own limit ([BATTLE_SERVERS.md](BATTLE_SERVERS.md#what-it-may-cost)).

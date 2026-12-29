@@ -300,12 +300,11 @@ export class SurfaceBaker {
   get blunt() {
     return this.live && this.plainly.size > 0;
   }
-  /** Has what stands in one colour drawn, once the battle is on: one at a time, with as long a rest after each, for the battle needs the machine more. */
-  async sharpen() {
+  /** Has what stands in one colour drawn, once the battle is on, after these other jobs: one at a time, with as long a rest after each, for the battle needs the machine more. */
+  async sharpen(first: readonly (() => Promise<unknown>)[] = []) {
     // What he holds in his hands first.
     const kinds = [...this.plainly].sort((a, b) => Number(isWeaponBake(b)) - Number(isWeaponBake(a)));
-    for (const kind of kinds) {
-      const began = performance.now();
+    const draw = (kind: BakeKind) => {
       this.ask({
         message: { type: "bake", kind },
         done: (set) => {
@@ -313,7 +312,11 @@ export class SurfaceBaker {
           this.arrived(kind, set as GroundSet);
         },
       });
-      await this.until(() => !this.plainly.has(kind));
+      return this.until(() => !this.plainly.has(kind));
+    };
+    for (const job of [...first, ...kinds.map((kind) => () => draw(kind))]) {
+      const began = performance.now();
+      await job();
       if (!this.live) return;
       const took = performance.now() - began;
       await new Promise((done) => setTimeout(done, took));

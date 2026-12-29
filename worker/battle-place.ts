@@ -1,10 +1,13 @@
 import type { Env } from "./coop";
+import type { ServerHours } from "./plan-use";
 
 /** Where a room is: on its server, kept by the live Worker for now, or not open yet. */
 export type Place = "server" | "away" | "nowhere";
 export interface BattleServers {
   place(room: string, build: string, start: boolean): Promise<Place>;
   fetch(request: Request): Promise<Response>;
+  /** How long servers have run this month, for the owner's page. */
+  hours(): Promise<ServerHours>;
 }
 
 // Online battles run on servers of their own (docs/BATTLE_SERVERS.md). The
