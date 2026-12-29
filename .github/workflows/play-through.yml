@@ -8,6 +8,9 @@ name: Play everything (nightly)
 #             Worker, whose screens must agree, into a second round
 # The numbers and problems are on the run page; the pictures, one a minute, are
 # in the artifacts. It gates nothing: the playable check does that, in minutes.
+#   newcomer  tools/first-battle.mjs: a new player's first battle by keys and
+#             mouse, on a PR that changes it or by hand on a branch. Before a
+#             deploy ci.yml runs it, and there it gates
 # By hand, name the battles: "zeppelin:mission,trenches" (tools/play-list.mjs).
 
 run-name: >-
@@ -27,7 +30,7 @@ on:
         description: Who plays
         type: choice
         default: both
-        options: [both, solo, together]
+        options: [both, solo, together, newcomer]
       browser:
         description: The solo player's browser
         type: choice
@@ -43,6 +46,7 @@ on:
     paths:
       - '.github/workflows/play-through.yml'
       - 'tools/play-*.mjs'
+      - 'tools/first-battle.mjs'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.battles }}-${{ inputs.players }}-${{ inputs.browser }}
@@ -74,8 +78,8 @@ jobs:
           PLAYERS: ${{ inputs.players || 'both' }}
         run: |
           solo='[]'; together='[]'
-          if [ "$PLAYERS" != together ]; then solo=$(node tools/play-list.mjs "$BATTLES" 6); fi
-          if [ "$PLAYERS" != solo ]; then together=$(node tools/play-list.mjs "$BATTLES" 5); fi
+          if [ "$PLAYERS" = both ] || [ "$PLAYERS" = solo ]; then solo=$(node tools/play-list.mjs "$BATTLES" 6); fi
+          if [ "$PLAYERS" = both ] || [ "$PLAYERS" = together ]; then together=$(node tools/play-list.mjs "$BATTLES" 5); fi
           echo "solo=$solo" >> "$GITHUB_OUTPUT"
           echo "together=$together" >> "$GITHUB_OUTPUT"
       - run: npx vite build
@@ -151,3 +155,43 @@ jobs:
       matrix:
         battles: ${{ fromJson(needs.plan.outputs.together) }}
     steps: *player
+
+  newcomer:
+    name: A new player's first battle
+    needs: plan
+    if: github.event_name == 'pull_request' || inputs.players == 'newcomer'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: play-build
+          path: dist
+      - name: Play
+        env:
+          PLAY_BROWSER: chrome
+          BROWSER_GPU: "1"
+          BROWSER_LOG: "1"
+          DEBUG: pw:browser
+        run: node tools/first-battle.mjs playtest-artifacts/first-battle 2> browser.log
+      - name: What the browser said as the graphics card was lost
+        if: always()
+        run: grep -v "CONSOLE\|CVDisplayLink\|glGetProgramiv" browser.log | grep -B 25 -A 3 "exited unexpectedly" | cut -c 1-600 || true
+      - name: Summary
+        if: always()
+        run: cat playtest-artifacts/first-battle/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: first-battle
+          path: playtest-artifacts/first-battle/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -52,7 +52,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 | Change | Run |
 | --- | --- |
 | Anything | `npm run build`, `npx biome ci .`, `npm run check:deps`, and the test files next to what you changed |
-| The HUD, menus, minimap, training or controls | Search `tools/render-review.mjs` and `tools/briefing-review.mjs` for the class, id or text you changed, then `REVIEW_FAST=1 node tools/render-review.mjs <map>:ground` on a build |
+| The HUD, menus, minimap, training or controls | Search `tools/render-review.mjs`, `tools/briefing-review.mjs` and `tools/first-battle.mjs` for the class, id or text you changed, then `REVIEW_FAST=1 node tools/render-review.mjs <map>:ground` on a build |
 | A map's size, layout or flags | The above for that map, and `node tools/run-battlefield-audits.mjs maps` |
 | Rules, movement or bots | `npx vitest run src/bot-progress-1.test.ts src/coop` |
 | Co-op or the Worker | `npm run check:coop`, and `npm run sim:coop -- --maps fort-vaux` |

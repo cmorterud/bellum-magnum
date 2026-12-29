@@ -494,6 +494,49 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # A stranger's first battle, played with the keys and the mouse from the
+  # website to the next battle: a class picked, a fight, artillery called, a
+  # death, back as another class, the results (Cody, 2026-12-29). Pictures of
+  # each step are in the artifact. tools/first-battle.mjs. On a Mac, whose
+  # graphics chip keeps the eight-minute battle at real time.
+  first-battle:
+    name: First battle check
+    needs: [prior, build]
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.playable-run == '' &&
+          !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Download the production build
+        uses: actions/download-artifact@v8
+        with:
+          name: production-build
+          path: dist
+      - name: Play a new player's first battle
+        env:
+          PLAY_BROWSER: chrome
+          BROWSER_GPU: "1"
+        run: node tools/first-battle.mjs playtest-artifacts/first-battle
+      - name: Summary
+        if: always()
+        run: cat playtest-artifacts/first-battle/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: first-battle
+          path: playtest-artifacts/first-battle/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # A PR's one look at the game being played: the build, deployed into and
   # fought past the whistle in Chrome. On Linux, whose software renderer takes
   # 2 to 3.5 min: a Mac's graphics chip needs 45 s, but only five Macs run at
@@ -628,7 +671,7 @@ jobs:
 
   checks-passed:
     if: always()
-    needs: [prior, build, tests, coop-browser, playable, quick-play, drawing, render, speed]
+    needs: [prior, build, tests, coop-browser, playable, first-battle, quick-play, drawing, render, speed]
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -644,6 +687,7 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           COOP_RESULT: ${{ needs.coop-browser.result }}
           PLAYABLE_RESULT: ${{ needs.playable.result }}
+          FIRST_BATTLE_RESULT: ${{ needs.first-battle.result }}
           QUICK_PLAY_RESULT: ${{ needs.quick-play.result }}
           TEST_RESULT: ${{ needs.tests.result }}
           RENDER_MAPS: ${{ needs.prior.outputs.render-maps }}
@@ -655,12 +699,12 @@ jobs:
         run: |
           test "$BUILD_RESULT" = success
           # Nothing deploys unless this source was played in Chrome, Firefox and
-          # Safari and in both co-op browser rounds: here, or in an earlier run
+          # Safari, through a new player's first battle and in both co-op browser rounds: here, or in an earlier run
           # of the same source tree. A PR deploys nothing and owes only the
           # battle in Chrome.
           # Only a confirmed build-only deploy goes without: the live tests play it afterwards.
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_PLAYABLE_RUN" ]; then test "$PLAYABLE_RESULT" = skipped; test "$COOP_RESULT" = skipped
-          else test "$PLAYABLE_RESULT" = success; test "$COOP_RESULT" = success; fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_PLAYABLE_RUN" ]; then test "$PLAYABLE_RESULT" = skipped; test "$FIRST_BATTLE_RESULT" = skipped; test "$COOP_RESULT" = skipped
+          else test "$PLAYABLE_RESULT" = success; test "$FIRST_BATTLE_RESULT" = success; test "$COOP_RESULT" = success; fi
           # Tests: passed here, or skipped because an earlier run passed this
           # exact source tree, or skipped on purpose by a confirmed Deploy now.
           if [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_RUN" ]; then test "$TEST_RESULT" = skipped
@@ -745,7 +789,7 @@ jobs:
           retention-days: 14
           overwrite: true
       - name: Record that this source tree was played in every browser and in co-op
-        if: steps.tree.outcome == 'success' && needs.playable.result == 'success' && needs.coop-browser.result == 'success'
+        if: steps.tree.outcome == 'success' && needs.playable.result == 'success' && needs.first-battle.result == 'success' && needs.coop-browser.result == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: playable-tree-${{ steps.tree.outputs.tree }}

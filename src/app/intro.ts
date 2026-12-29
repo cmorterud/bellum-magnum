@@ -28,6 +28,7 @@ import {
   preferredFirstPerson,
 } from "./battle-state";
 import { career, lives } from "./soldier";
+import { glasses } from "./glasses";
 
 // The match intro (src/match-intro.ts): the title card, the flight along the
 // objectives, the drop into your soldier's eyes and the count to the whistle.
@@ -155,6 +156,9 @@ if (import.meta.env.DEV || navigator.webdriver)
       vram: renderer ? Object.values(renderer.app.graphicsDevice._vram).reduce((sum, bytes) => sum + bytes, 0) : 0,
     }),
   });
+// The check that plays a first battle (tools/first-battle.mjs) also needs to see where it is going:
+// the battle itself, to read, and where the player looks.
+if (navigator.webdriver) Object.assign(window, { __battle: () => (started ? { game, yaw, pitch, glasses } : undefined) });
 if (import.meta.env.DEV)
   Object.assign(window, {
     __matchTick: () => (started ? game.tick : -1),
