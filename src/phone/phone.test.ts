@@ -1,11 +1,13 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { phoneAsked, phoneFov, phoneVisit } from "../phone-visit";
 import { lightBattle } from "../light-battle";
 import { lostBattle, phoneQuery } from "./start";
+import { takeWholeScreen } from "./whole-screen";
 import { promptNames, push, thumbRules, turnFor } from "./thumbs";
 
 afterEach(() => {
   phoneVisit.on = false;
+  vi.unstubAllGlobals();
 });
 
 it("opens only for ?phone, whatever else the address asks for", () => {
@@ -66,4 +68,20 @@ it("knows which button a prompt asks for", () => {
   expect(promptNames("100\nHOLD USE · HEAL (ONCE)", "USE")).toBe(true);
   expect(promptNames("JUMP · CLIMB", "USE")).toBe(false);
   expect(promptNames("HOUSE · TAKEN", "USE")).toBe(false);
+});
+
+it("takes the whole screen sideways on Android, and never on an iPhone", async () => {
+  const lock = vi.fn(async () => {}),
+    requestFullscreen = vi.fn(async () => {}),
+    page = (fullscreenElement: unknown = null) =>
+      ({ fullscreenEnabled: true, fullscreenElement, documentElement: { requestFullscreen } }) as unknown as Document;
+  vi.stubGlobal("screen", { orientation: { lock } });
+  vi.stubGlobal("navigator", { standalone: false });
+  takeWholeScreen(page());
+  expect(requestFullscreen).not.toHaveBeenCalled();
+  vi.stubGlobal("navigator", {});
+  takeWholeScreen(page({}));
+  expect(requestFullscreen).not.toHaveBeenCalled();
+  takeWholeScreen(page());
+  await vi.waitFor(() => expect(lock).toHaveBeenCalledWith("landscape"));
 });

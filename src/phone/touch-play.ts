@@ -9,6 +9,7 @@ import type { gasMap } from "../gas";
 import type { setsUpKit } from "../emplacements";
 import type { inputNames } from "../input-names";
 import { promptNames, push, thumbRules, turnFor } from "./thumbs";
+import { takeWholeScreen } from "./whole-screen";
 import "./touch-play.css";
 
 type Press = ControlAction | "fire" | "aim" | "pause" | "swap";
@@ -215,6 +216,8 @@ export class TouchPlay {
     this.touches.delete(e.pointerId);
     // Safari lets sound start only as a finger lifts.
     if (whole) this.host.wake();
+    // A thumb from the edge is Android's way back, which leaves the whole screen first.
+    if (whole) takeWholeScreen();
     if (t.kind === "walk") {
       this.stick.hidden = true;
       this.walkTo(0, 0);

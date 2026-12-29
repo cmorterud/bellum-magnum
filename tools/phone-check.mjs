@@ -3,6 +3,8 @@
 // and goes on. Fails on a script error or a control that does nothing.
 //
 //   node tools/phone-check.mjs [--upright]     an iPhone's screen and touches in Chromium
+//   node tools/phone-check.mjs --android [--upright]   the same with an Android phone's
+//   node tools/phone-check.mjs --emulator      Chrome on a running Android emulator (or a phone on a cable)
 //   node tools/phone-check.mjs --safari        Safari on a Mac, at a phone's size
 //   node tools/phone-check.mjs --simulator     Safari on Apple's iPhone simulator (macOS with Xcode): only as far
 //                                              as the loaded battle, for its graphics driver (SimMetalHost, which no
@@ -17,21 +19,48 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const base = process.env.PHONE_URL ?? "http://127.0.0.1:4173",
   simulator = process.argv.includes("--simulator"),
+  android = process.argv.includes("--android"),
+  emulator = process.argv.includes("--emulator"),
   mac = process.argv.includes("--safari"),
   upright = process.argv.includes("--upright"),
   out = "playtest-artifacts/phone";
 await mkdir(out, { recursive: true });
 const errors = [],
-  facts = { where: simulator ? "Safari on the iPhone simulator" : mac ? "Safari on a Mac" : "Chromium with an iPhone's screen", upright };
+  facts = {
+    where: simulator
+      ? "Safari on the iPhone simulator"
+      : mac
+        ? "Safari on a Mac"
+        : emulator
+          ? "Chrome on an Android emulator"
+          : `Chromium with an ${android ? "Android phone" : "iPhone"}'s screen`,
+    upright,
+  };
 
-/** Chromium made to look like an iPhone, with what iPhones lack taken away. */
+/** Android's own Chrome, driven over the cable (adb). The page comes through it too, so that it counts as local. */
+async function onAndroid() {
+  const { _android } = await import("playwright-core");
+  const [device] = await _android.devices();
+  if (!device) throw Error("No Android device: adb devices lists none");
+  execFileSync("adb", ["reverse", `tcp:${new URL(base).port}`, `tcp:${new URL(base).port}`]);
+  device.setDefaultTimeout(120_000);
+  facts.android = (await device.shell("getprop ro.build.version.release")).toString().trim();
+  const context = await device.launchBrowser();
+  context.setDefaultTimeout(120_000);
+  return touched(context, context.pages()[0] ?? (await context.newPage()), async () => {
+    await context.close();
+    await device.close();
+  });
+}
+
+/** Chromium made to look like a phone; for an iPhone, with what those lack taken away. */
 async function emulated() {
   const { launchBrowser } = await import("./browser-launch.mjs"),
     { devices } = await import("playwright-core");
   const browser = await launchBrowser("chromium", {
     args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"],
   });
-  const { userAgent } = devices["iPhone 15"];
+  const { userAgent } = devices[android ? "Pixel 7" : "iPhone 15"];
   const [width, height] = upright ? [393, 852] : [852, 393];
   const context = await browser.newContext({
     viewport: { width, height },
@@ -41,12 +70,18 @@ async function emulated() {
     hasTouch: true,
   });
   const page = await context.newPage();
-  await page.addInitScript(() => {
-    delete Element.prototype.requestPointerLock;
-    delete Document.prototype.exitPointerLock;
-    delete Element.prototype.requestFullscreen;
-    delete window.requestIdleCallback;
-  });
+  if (!android)
+    await page.addInitScript(() => {
+      delete Element.prototype.requestPointerLock;
+      delete Document.prototype.exitPointerLock;
+      delete Element.prototype.requestFullscreen;
+      delete window.requestIdleCallback;
+    });
+  return touched(context, page, () => browser.close());
+}
+
+/** A Chromium page under two thumbs. */
+async function touched(context, page, close) {
   page.on("pageerror", (e) => errors.push(e.message));
   const touch = await context.newCDPSession(page);
   const send = (type, points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
@@ -64,7 +99,7 @@ async function emulated() {
     },
     shot: (name) => page.screenshot({ path: `${out}/${name}.png` }),
     memory: () => undefined,
-    close: () => browser.close(),
+    close,
   };
 }
 
@@ -167,7 +202,25 @@ async function whyItDied() {
   );
 }
 
-const phone = await (simulator || mac ? simulated() : emulated());
+/** What Android says about a page that died: who ended it, and the memory there was. */
+async function whyAndroidEndedIt() {
+  const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 1e8, timeout: 60_000 });
+  const log = adb("logcat", "-d");
+  await writeFile(`${out}/logcat.txt`, log);
+  const telling =
+    /lowmemorykiller|lmkd|am_kill|Killing|died|FATAL|F DEBUG|ANR in|Out ?Of ?Memory|chromium.*(ERROR|FATAL)|cr_ChildProcess|GPU process/i;
+  console.log(
+    `LOG\n${log
+      .split("\n")
+      .filter((l) => telling.test(l))
+      .slice(-60)
+      .map((l) => l.slice(0, 300))
+      .join("\n")}`,
+  );
+  console.log(adb("shell", "head -5 /proc/meminfo; dumpsys meminfo | grep -iE 'chrome|Used RAM|Free RAM' | head -20"));
+}
+
+const phone = await (simulator || mac ? simulated() : emulator ? onAndroid() : emulated());
 /** Asks the page something, again when a busy page let the first asking lapse. */
 const ask = async (fn, arg) => {
   for (let left = 5; ; left--) {
@@ -213,7 +266,7 @@ const must = (ok, what) => {
 try {
   play: {
     await phone.goto(`${base}/?phone=1${phone.query}`);
-    await until("the phone's page", () => !!document.querySelector(".phone-go"), simulator ? 180_000 : 40_000);
+    await until("the phone's page", () => !!document.querySelector(".phone-go"), simulator || emulator ? 180_000 : 40_000);
     facts.device = await phone.run(() => {
       const gl = document.createElement("canvas").getContext("webgl2"),
         told = gl?.getExtension("WEBGL_debug_renderer_info");
@@ -250,7 +303,7 @@ try {
     await until(
       "the battle to load",
       () => !!document.querySelector(".loading-cover.ready, .loading-cover.failed"),
-      simulator ? 600_000 : 240_000,
+      simulator || emulator ? 600_000 : 240_000,
     );
     facts.loadSeconds = (Date.now() - began) / 1000;
     facts.memoryLoaded = phone.memory();
@@ -262,7 +315,8 @@ try {
     await until("the touch controls", () => document.querySelector(".touch-play")?.hidden === false, 30_000);
     await delay(2000);
     await phone.shot("3-way-in");
-    const [w, h] = await phone.run(() => [innerWidth, innerHeight]);
+    facts.wholeScreen = await phone.run(() => ({ on: !!document.fullscreenElement, size: [innerWidth, innerHeight] }));
+    const [w, h] = facts.wholeScreen.size;
     await phone.slide([w * 0.6, h * 0.5], [w * 0.6, h * 0.5], 30);
     await until(
       "the battle",
@@ -331,7 +385,7 @@ try {
 } catch (error) {
   errors.push(String(error));
   await phone.shot("failed").catch(() => {});
-  if (simulator) await whyItDied().catch((e) => console.log(String(e).slice(0, 500)));
+  if (simulator || emulator) await (simulator ? whyItDied() : whyAndroidEndedIt()).catch((e) => console.log(String(e).slice(0, 500)));
   facts.cover = await phone.run(() => document.querySelector(".loading-cover")?.textContent ?? "").catch(() => "");
 }
 await phone.close();
