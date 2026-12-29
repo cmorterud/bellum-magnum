@@ -326,7 +326,9 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   const squad = g.tactics ? squadOf(g, p) : undefined;
   botGuns(g, p, squad, c);
   c.flare = botFlareTarget(g, p) ?? undefined;
-  c.reload = p.ammo < 1 || (p.ammo < (p.weapon === "serviceRifle" ? 2 : 15) && p.target < 0);
+  // A self-loader is topped up at a third: ten rounds are never fifteen.
+  const topUp = p.weapon === "serviceRifle" ? 2 : p.weapon === "rifle" ? Math.min(15, weaponProfile(p).magazine / 3) : 15;
+  c.reload = p.ammo < 1 || (p.ammo < topUp && p.target < 0);
   c.yaw = p.yaw;
   c.pitch = p.pitch;
   if (stormSmoke(g, p, squad, c) || waveSmoke(g, p, c)) return c;

@@ -29,6 +29,7 @@ export const bulletSpeedScale = infantryMuzzleVelocity / 744;
 
 export type WeaponRole =
   | "rifle"
+  | "semiAuto"
   | "carbine"
   | "scoped"
   | "periscope"
@@ -41,6 +42,7 @@ export type WeaponRole =
   | "submachineGun";
 export const roleLabels: Record<WeaponRole, string> = {
   rifle: "Bolt-action rifle",
+  semiAuto: "Semi-automatic rifle",
   carbine: "Bolt-action carbine",
   scoped: "Scoped rifle",
   periscope: "Periscope rifle",
@@ -96,6 +98,10 @@ export interface WeaponStats {
 
 // A rifle chest hit leaves a full-health soldier standing; the head still kills (#31).
 const rifleDamage = { head: 150, chest: 85, stomach: 65, arms: 35, legs: 40 };
+// The Assault rifles: a shot for every pull of the trigger, so three to the chest
+// up close and four across a field (Cody, 2026-12-29).
+const semiAutoDamage = { head: 100, chest: 40, stomach: 36, arms: 22, legs: 25 };
+const semiAutoFalloff = { start: 40, end: 80, minimum: 0.7 };
 const scopedDamage = { head: 150, chest: 120, stomach: 80, arms: 45, legs: 50 };
 const machineGunDamage = { head: 70, chest: 38, stomach: 34, arms: 20, legs: 22 };
 const pistolFalloff = { start: 25, end: 50, minimum: 0.6 };
@@ -150,6 +156,58 @@ export const weaponStats: WeaponStats[] = [
     damage: { head: 46, chest: 26, stomach: 23, arms: 15, legs: 16 },
     falloff: { start: 14, end: 40, minimum: 0.4 },
     summary: "Thirty-two rounds as fast as you can hold them down, and handy from the hip. Fades past fifteen metres.",
+  },
+  // The Assault class's self-loading rifles. All three were real, and rarer
+  // than the game has them (Cody, 2026-12-29: fun first).
+  {
+    id: "farquhar-hill",
+    name: "Farquhar-Hill",
+    faction: "british",
+    alsoIssuedTo: ["anzac"],
+    approximate: "Britain ordered these in 1918 and the war ended before they were made.",
+    role: "semiAuto",
+    round: ".303 British",
+    historical: { muzzleVelocity: 732, note: "A self-loading rifle fed from a 19-round drum under the action." },
+    roundsPerMinute: 138,
+    magazine: 19,
+    reserve: 76,
+    reloadSeconds: 2.8,
+    damage: semiAutoDamage,
+    falloff: semiAutoFalloff,
+    summary: "Nineteen rounds in the drum: the most shots before a reload, and the longest reload.",
+  },
+  {
+    id: "mondragon",
+    name: "Mondragón FSK 15",
+    faction: "german",
+    alsoIssuedTo: ["ottoman"],
+    approximate: "Germany gave these to its airmen; mud stopped them in the trenches.",
+    role: "semiAuto",
+    round: "7×57 mm",
+    historical: { muzzleVelocity: 760, note: "A Mexican design built in Switzerland, gas-worked, with a 10-round box." },
+    roundsPerMinute: 150,
+    magazine: 10,
+    reserve: 80,
+    reloadSeconds: 1.9,
+    damage: semiAutoDamage,
+    falloff: semiAutoFalloff,
+    summary: "Ten quick rounds and a quick reload. Hits as hard as the others, and reaches as far.",
+  },
+  {
+    id: "winchester-1907",
+    name: "Winchester 1907",
+    faction: "french",
+    approximate: "France bought a few thousand, mostly for its airmen. Its own RSC 1917 held only five rounds.",
+    role: "semiAuto",
+    round: ".351 Winchester",
+    historical: { muzzleVelocity: 570, note: "An American hunting rifle: a short, heavy self-loader with a 10-round box." },
+    roundsPerMinute: 164,
+    magazine: 10,
+    reserve: 80,
+    reloadSeconds: 1.8,
+    damage: semiAutoDamage,
+    falloff: { start: 30, end: 65, minimum: 0.7 },
+    summary: "The fastest of the self-loaders, and the first to fade at range.",
   },
   {
     id: "smle",

@@ -13,6 +13,8 @@ import { weaponStats } from "./weapon-stats";
 export const classHintRules = {
   /** Shot from farther off than this, he wants a telescope (metres). */
   far: 70,
+  /** Shot from nearer than this, he wants a quicker rifle. */
+  near: 15,
   /** So many of his side lying wounded this near want a medic. */
   wounded: 3,
   woundedReach: 30,
@@ -49,6 +51,7 @@ export function answersTo({ report, byTank, wounded }: DeathScene): ClassHint[] 
     hints.push({ kit: "mortar", why: "Drop bombs on that machine gun." });
   if (wounded >= classHintRules.wounded) hints.push({ kit: "medic", why: "Friends near you need help." });
   if (report.kind === "bullet" && metres > classHintRules.far) hints.push({ kit: "marksman", why: "Shoot back from far away." });
+  if (report.kind === "bullet" && metres > 0 && metres < classHintRules.near) hints.push({ kit: "assault", why: "Shoot faster up close." });
   return hints;
 }
 

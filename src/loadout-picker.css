@@ -111,6 +111,7 @@
 
 /* Each class has its own colour (src/soldier-classes.ts). */
 .loadout-screen [data-class="rifleman"] { --class: #8a9a6a; }
+.loadout-screen [data-class="assault"] { --class: #c08a3e; }
 .loadout-screen [data-class="sniper"] { --class: #b09a5e; }
 .loadout-screen [data-class="gunner"] { --class: #8a7a9a; }
 .loadout-screen [data-class="medic"] { --class: #b3564a; }

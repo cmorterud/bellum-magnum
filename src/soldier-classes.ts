@@ -1,11 +1,11 @@
-// The five classes a soldier can fight as. Each kit (src/loadouts.ts Loadout)
+// The six classes a soldier can fight as. Each kit (src/loadouts.ts Loadout)
 // belongs to one class; a class is the role, what it carries besides its gun,
 // and how it looks across a field (src/class-kit-look.ts). The kit ids stay
 // as they were: they go over the co-op wire and into saved settings.
 import type { Loadout } from "./loadouts";
 
-export type SoldierClass = "rifleman" | "sniper" | "gunner" | "medic" | "sapper";
-export const soldierClassIds: readonly SoldierClass[] = ["rifleman", "sniper", "gunner", "medic", "sapper"];
+export type SoldierClass = "rifleman" | "assault" | "sniper" | "gunner" | "medic" | "sapper";
+export const soldierClassIds: readonly SoldierClass[] = ["rifleman", "assault", "sniper", "gunner", "medic", "sapper"];
 
 export const classOfLoadout: Record<Loadout, SoldierClass> = {
   rifleman: "rifleman",
@@ -17,6 +17,7 @@ export const classOfLoadout: Record<Loadout, SoldierClass> = {
   antiTank: "sapper",
   medic: "medic",
   sapper: "sapper",
+  assault: "assault",
 };
 export const classOf = (p: { loadout?: Loadout }): SoldierClass => classOfLoadout[p.loadout ?? "rifleman"] ?? "rifleman";
 
@@ -28,8 +29,10 @@ export interface ClassRules {
   grenades: number;
 }
 export const classRules: Record<SoldierClass, ClassRules> = {
-  // The assault man: the most bombs, to clear a bay.
+  // The most bombs, to clear a bay.
   rifleman: { name: "Rifleman", role: "Good at everything. Start here", grenades: 4 },
+  // A self-loading rifle: quick shots, three to a kill.
+  assault: { name: "Assault", role: "Shoots fast up close", grenades: 3 },
   // Hangs back; one bomb for a man who gets too close.
   sniper: { name: "Sniper", role: "Kills from far away", grenades: 1 },
   gunner: { name: "Gunner", role: "Holds a flag with lots of bullets", grenades: 2 },
