@@ -93,7 +93,7 @@ export function applyPostFinish(app: pc.AppBase, frame: pc.CameraFrame, finish: 
   // The compose pass rebuilds its shader when these chunks change.
   const comic = comicLook();
   if (comic) chunks.set("composeCasPS", comicPatchChunk);
-  chunks.set("composeDeclarationsPS", (comic ? comicComposeGLSL() : printComposeGLSL) + shader.declarations);
+  chunks.set("composeDeclarationsPS", (comic ? comicComposeGLSL : printComposeGLSL) + shader.declarations);
   chunks.set("composeMainEndPS", (comic ? comicComposeEnd : printComposeEnd) + shader.end);
   if (finish.grain > 0 && !ticking.has(app)) {
     ticking.add(app);

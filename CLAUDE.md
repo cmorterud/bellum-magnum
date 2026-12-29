@@ -26,7 +26,6 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Fun and immersion come before strict history. Don't tune bot matches to exact parity; avoid lopsided results.
 - Every soldier wears a trench cloak, cut and dyed for his army (`src/cloak-look.ts`). It takes the place of his pack.
 - Soldiers walk, run, stop and turn from recordings of real people (`src/render/recorded-motion.ts`), which Cody chose over the drawn movement on film. Only add recordings whose licence allows a public game and a public repository, and credit them in the README.
-- The HUD is never opaque; anything on it that has to be is small and out of the way (Cody, 29 December 2026).
 - Lettering looks like memorial capitals, not military stencils.
 - The Training Grounds' time trial is the shoot house: a short run, room to room past pop-up figures, after the first level of Call of Duty 4 but never a ship. The ten exercises have no clock.
 - Every battle starts in the inked comic look (`src/engine/render/comic-look.ts`; Cody, 29 December 2026): outlines, flat light, each map's own inks. The lithograph poster it took over from stays in the game, one setting away: never delete it. It is printed from the same inks at half strength (full looked "deep fried"). [docs/ART_STYLE.md](docs/ART_STYLE.md) says how, and what a new map or model needs.

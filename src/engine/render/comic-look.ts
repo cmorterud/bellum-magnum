@@ -1,6 +1,5 @@
 import type * as pc from "playcanvas";
 import { smokeVeilGLSL } from "./smoke-veil";
-import { novelLambert, novelRules, novelWarp } from "./novel-look";
 import { deviceChunks } from "./shader-chunks";
 
 // The look every battle starts with (Cody, 29 December 2026): drawn like an
@@ -43,9 +42,7 @@ export const comicRules = {
 export const comicChoice = { on: false };
 const styleAsked = () => (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("style"));
 /** Whether the battle is drawn as a comic: the address decides, else the player. One look for as long as the page is open. */
-export const comicLook = () => (styleAsked() ? styleAsked() === "comic" || novelLook() : comicChoice.on);
-/** The trial of a graphic novel, which starts from the comic (novel-look.ts). */
-export const novelLook = () => styleAsked() === "novel";
+export const comicLook = () => (styleAsked() ? styleAsked() === "comic" : comicChoice.on);
 
 const f = (n: number) => n.toFixed(4);
 
@@ -60,9 +57,7 @@ float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
 export function installComicLight(device: pc.GraphicsDevice) {
   const chunks = deviceChunks(device);
   if (!chunks) return;
-  chunks.set("lightDiffuseLambertPS", novelLook() ? novelLambert : lambert);
-  const transform = novelLook() && chunks.get("transformVS");
-  if (transform) chunks.set("transformVS", novelWarp(transform));
+  chunks.set("lightDiffuseLambertPS", lambert);
   const light = chunks.get("lightFunctionLightPS");
   if (light) chunks.set("lightFunctionLightPS", light.replace("dAtten *= shadow;", "dAtten *= smoothstep(0.4, 0.6, shadow);"));
   // Glints go but for the strongest, which are one flat patch.
@@ -109,7 +104,7 @@ vec3 applyCas(vec3 color, vec2 uv, float sharpness) {
 `;
 
 /** Takes the place of print-look's edges, by the same name and arguments. */
-export const comicEdgeGLSL = () => `
+export const comicEdgeGLSL = `
 uniform vec4 bmPrintLens;
 uniform vec3 bmPrintRight;
 uniform vec3 bmPrintUp;
@@ -122,7 +117,7 @@ float bmPrintEdge(vec2 uv, out bool broken) {
   ivec2 size = textureSize(uSceneDepthMap, 0), p = ivec2(uv * vec2(size));
   float depth = bmPrintDepth(p, size);
   // Lines thin out with distance, so far things aren't all ink.
-  int w = max(1, int(float(size.y) / mix(${novelLook() ? "270.0, 640.0" : "480.0, 1000.0"}, smoothstep(6.0, 40.0, depth)) + 0.5));
+  int w = max(1, int(float(size.y) / mix(480.0, 1000.0, smoothstep(6.0, 40.0, depth)) + 0.5));
   float l = bmPrintDepth(p - ivec2(w, 0), size), r = bmPrintDepth(p + ivec2(w, 0), size);
   float d = bmPrintDepth(p - ivec2(0, w), size), u = bmPrintDepth(p + ivec2(0, w), size);
   vec2 h = 1.0 - depth / vec2(l, r), v = 1.0 - depth / vec2(d, u);
@@ -178,22 +173,9 @@ float bmPrintEdge(vec2 uv, out bool broken) {
 `;
 
 /** Takes the place of print-look's page in the compose pass. */
-const novelPage = () => `
-  // One strong colour; the rest is ink, wash and paper.
-  float ruddy = smoothstep(0.5, 0.8, lead) * smoothstep(0.3, 0.55, sat) * (1.0 - far);
-  float lum = dot(c, bmLumaWeights);
-  lum = clamp((lum - 0.06) * 1.22, 0.0, 1.0);
-  vec3 wash = mix(mix(bmInks[0], bmInks[1], 0.35), mix(bmInks[5], bmInks[2], 0.3), smoothstep(0.05, 0.85, lum));
-  wash = mix(vec3(lum), wash * lum / max(dot(wash, bmLumaWeights), 0.05), 0.85);
-  vec3 one = mix(vec3(0.62, 0.13, 0.07), vec3(0.93, 0.42, 0.2), smoothstep(0.2, 0.75, lum));
-  // Whose side a thing is on stays plain to see.
-  float side = smoothstep(0.35, 0.5, sat) * smoothstep(0.02, 0.1, g.b - g.r) * smoothstep(0.25, 0.4, hi) * (1.0 - far);
-  c = mix(mix(wash, one, ruddy * 0.75), g, side);
-  c = mix(bmInks[0] * 0.55, c, open ? 1.0 : mix(smoothstep(${f(novelRules.black[0])}, ${f(novelRules.black[1])}, lum), 1.0, far));
-`;
-export const comicComposeGLSL = () => `
+export const comicComposeGLSL = `
 uniform highp sampler2D uSceneDepthMap;
-${comicEdgeGLSL()}
+${comicEdgeGLSL}
 ${smokeVeilGLSL}
 vec3 bmComicPage(vec3 g, vec2 uv, float edge) {
   ivec2 size = textureSize(uSceneDepthMap, 0), p = ivec2(uv * vec2(size));
@@ -219,7 +201,7 @@ vec3 bmComicPage(vec3 g, vec2 uv, float edge) {
   // The inks give the hue; how light a thing is stays its own.
   float inked = dot(ink, bmLumaWeights);
   vec3 c = mix(inked, l, 0.6) + (ink - inked) * ${f(comicRules.chroma)} + (g - luma) * mix(${f(comicRules.own[0])}, ${f(comicRules.own[1])}, far);
-${novelLook() ? novelPage() : ""}  float blue = smoothstep(0.62, 0.8, sat) * step(g.r, g.b) * smoothstep(0.52, 0.7, hi) * (1.0 - far);
+  float blue = smoothstep(0.62, 0.8, sat) * step(g.r, g.b) * smoothstep(0.52, 0.7, hi) * (1.0 - far);
   float hot = smoothstep(0.5, 0.75, sat) * step(g.b, g.r) * smoothstep(0.55, 0.8, hi);
   c = mix(c, g, max(blue, hot));
   bool broken;

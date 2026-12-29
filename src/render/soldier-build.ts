@@ -4,8 +4,6 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
-import { novelLook } from "../art-look";
-import { drawnByNovel, novelPart } from "./novel-soldier";
 import { basicComputer } from "../basic-computer";
 import { profileOf } from "../graphics-quality";
 import { nearCascades, soldierPartCastsShadow } from "../detail-budget";
@@ -98,7 +96,6 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
   const hips = self.joint("hips", body);
   const upper = self.joint("upper body", body, 0, 0.08);
   const faction = factions[p.faction ?? (p.team === "blue" ? "trainingBlue" : "trainingRed")];
-  const novel = novelLook();
   const refined = isKitFaction(p.faction),
     look = soldierLookFor(p.id);
   const shirt = faction.shirt,
@@ -133,9 +130,6 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       "ammunition pouch": "pouch",
       helmet: p.faction === "french" ? "adrian" : p.faction === "british" ? "brodie" : "stahlhelm",
     };
-    if (novel && refined) {
-      [w, h, d, y] = novelPart(name, w, h, d, y);
-    }
     // The head and all it wears (helmet, hat, face, gas mask) are drawn at
     // life size: the whole group shrinks about the middle of the head.
     if (headParents.has(parent) && y > 0.55) {
@@ -280,7 +274,6 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       ...faceParts(look, p.faction),
     ]) {
       if (self.cloaksOn && underCloak(kit)) continue;
-      if (novel && !drawnByNovel(kit)) continue;
       const e = part(
         kit.name,
         ...kit.at,

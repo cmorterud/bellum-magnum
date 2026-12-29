@@ -1,4 +1,4 @@
-import { comicChoice, comicLook, novelLook } from "./engine/render/comic-look";
+import { comicChoice, comicLook } from "./engine/render/comic-look";
 import { chosenLook } from "./look-choice";
 
 // Which of the game's two looks this page draws: the comic, which everyone
@@ -14,4 +14,4 @@ export function addressWithoutLook(href: string) {
   url.searchParams.delete("style");
   return url.href;
 }
-export { comicLook, novelLook };
+export { comicLook };
