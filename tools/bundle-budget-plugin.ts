@@ -45,8 +45,9 @@ export const bundleBudgets = {
    * Up from 2290 for the engine changes that load a battle sooner (src/engine/render/late-upload.ts).
    * Up from 2296, reached to within 0.2 KB, for the turrets of Gallipoli's ships, below.
    * Up from 2298 for the church tower's statue and stones, below.
-   * Up from 2300 for Basic training with a friend, below, and from 2302 for squad jobs. */
-  battleKb: 2309,
+   * Up from 2300 for Basic training with a friend, below, and from 2302 for squad jobs.
+   * Up from 2309 for the same visit events as the website's, and each minute of play (src/visit-minutes.ts). */
+  battleKb: 2313,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
