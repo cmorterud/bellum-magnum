@@ -30,6 +30,7 @@ import { outOfReinforcements } from "../reinforcement-hud";
 import { reinforcementsLeft } from "../reinforcements";
 import { personalPoints } from "../scoreboard";
 import { pads } from "../pads";
+import { slowBattle } from "../slow-watch";
 import { phoneVisit } from "../phone-visit";
 import type { Soldier, Team } from "../sim-types";
 import type { Game } from "../simulation";
@@ -421,6 +422,7 @@ export function pausePage(host: PauseHost) {
           ? '<div class="pause-online"><p class="pause-live" data-live="soldier" role="status"></p><p class="pause-link"></p></div>'
           : ""
       }</div>
+      ${slowBattle.html}
       ${tabs
         .map(
           (id) =>

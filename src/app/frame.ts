@@ -88,6 +88,7 @@ import {
 import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from "./params";
 import { drill, training } from "./page-map";
 import { foundTooSlow } from "../basic-computer";
+import { watchSlowBattle } from "./slow-battle";
 import { qualityChoice, autoQualityStored, autoQuality, saveQuality, setAutoQualityStored } from "./graphics-choice";
 import {
   paused,
@@ -583,6 +584,7 @@ function runFrame(now: number) {
   fieldReports.frame(rawFrameMs, inBattle, spent);
   playingBeacon.frame(inBattle, now);
   if (inBattle) battleNotes?.look(game, glasses);
+  watchSlowBattle(rawFrameMs, inBattle);
   visitMinutes.frame(rawFrameMs, inBattle, now, coopState.client?.connection(now), spent.work + spent.draw);
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
   renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs, pacer.slowed);
