@@ -270,6 +270,25 @@ try {
     );
     await delay(500);
     await phone.shot("4-battle");
+    // Safari's own pictures leave out what the graphics card drew, so look at the drawing itself.
+    facts.drawn = await phone.run(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => {
+            const from = document.querySelector("#game"),
+              small = document.createElement("canvas");
+            small.width = 48;
+            small.height = 24;
+            const ink = small.getContext("2d");
+            ink.drawImage(from, 0, 0, 48, 24);
+            const seen = new Set(),
+              { data } = ink.getImageData(0, 0, 48, 24);
+            for (let i = 0; i < data.length; i += 4) seen.add(`${data[i] >> 4},${data[i + 1] >> 4},${data[i + 2] >> 4}`);
+            done({ size: [from.width, from.height], colours: seen.size, picture: small.toDataURL("image/png") });
+          }),
+        ),
+    );
+    must(facts.drawn.colours > 8, `the battle is drawn (${facts.drawn.colours} colours at ${facts.drawn.size.join(" x ")})`);
     let was = await state();
     // A shot first, while he is sure to be on his feet.
     await tap('[data-press="fire"]', 150);
