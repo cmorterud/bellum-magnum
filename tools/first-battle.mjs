@@ -1,0 +1,494 @@
+// Plays a stranger's first battle, before every full release: the website as
+// someone new finds it, a class picked, a battle fought with the keys and the
+// mouse, artillery called, a death, coming back as another class, the final
+// whistle, the results and the next battle. A picture is taken at each step,
+// and the first step that doesn't happen fails the check.
+//
+// The playable check stops five seconds after the whistle and the nightly
+// play-through is led by the game's own bot, so nothing pressed the keys a
+// player presses. Here every action is a real key, click or mouse movement.
+// The one thing the check reads from inside is where to look (window.__battle,
+// src/app/intro.ts), as a player's eyes would tell him.
+//
+//   node tools/first-battle.mjs [outDir]     on a build (npm run build)
+//   PLAY_BROWSER=chrome|chromium             Chrome only: Safari's driver can't hold the mouse
+//   BROWSER_GPU=1                            on a Mac: it needs a graphics chip to keep real time
+//   FIRST_BATTLE_WINDOW=480x300              a smaller window in battle, where there is none
+//   FIRST_BATTLE_PATIENCE=20                 how many times slower than real time is still fine
+import { spawn } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { glArgs } from "./browser-gl.mjs";
+import { launchBrowser } from "./browser-launch.mjs";
+import { closeBrowser, watchForFreeze } from "./frozen-page.mjs";
+
+const outDir = process.argv[2] ?? "playtest-artifacts/first-battle";
+const port = Number(process.env.PLAY_PORT ?? 4183);
+const browserName = process.env.PLAY_BROWSER ?? "chromium";
+const patience = Number(process.env.FIRST_BATTLE_PATIENCE ?? 3);
+const [width, height] = (process.env.FIRST_BATTLE_WINDOW ?? "1280x720").split("x").map(Number);
+const origin = `http://127.0.0.1:${port}/`;
+const loadLimitMs = 180_000;
+// Seconds of battle each part may take. All of it fits in the battle's eight minutes.
+const limits = { walk: 30, fight: 90, guns: 150, die: 60, comeBack: 12 };
+/** How far the view turns for a pixel of mouse travel (src/app/input.ts). */
+const turnPerPixel = { eyes: 0.002, sights: 0.0013, glasses: 0.0008 };
+
+const preview = spawn(
+  process.execPath,
+  ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--base", "/"],
+  { stdio: "ignore" },
+);
+const answers = () =>
+  fetch(origin)
+    .then((r) => r.ok)
+    .catch(() => false);
+for (let tries = 0; !(await answers()); tries++) {
+  if (tries > 120) throw Error("The production preview never answered");
+  await delay(500);
+}
+
+/** In the page: what the player sees, as numbers. */
+function eyes() {
+  const state = window.__matchState?.(),
+    battle = window.__battle?.();
+  if (!state?.started || !battle) return undefined;
+  const { game, yaw, pitch, glasses } = battle,
+    p = game.localPlayer,
+    height = (q) => (q.prone ? 0.4 : q.downed ? 0.45 : q.crouched ? 1.1 : 1.65),
+    far = (q) => Math.hypot(q.x - p.x, q.z - p.z);
+  const to = (at, y) => {
+    const turn = Math.atan2(at.x - p.x, p.z - at.z) - yaw;
+    return {
+      turn: Math.atan2(Math.sin(turn), Math.cos(turn)),
+      up: Math.atan2(y - p.y - height(p), far(at)) - pitch,
+      metres: far(at),
+    };
+  };
+  const eye = { x: p.x, y: p.y + height(p), z: p.z };
+  const enemy = game.players
+    .filter((q) => q.team !== p.team && q.hp > 0 && !q.downed && q.tank === undefined && far(q) < 110)
+    .sort((a, b) => far(a) - far(b))
+    .find((q) => game.collision.ray(eye, { x: q.x, y: q.y + height(q) - 0.35, z: q.z }) > 0.99);
+  const flag = game.sectors.filter((s) => s.owner !== p.team).sort((a, b) => far(a) - far(b))[0];
+  const banner = document.getElementById("artillery-banner"),
+    mission = game.artillery.missions.find((m) => m.actor === p.id);
+  return {
+    ...state,
+    alive: p.hp > 0,
+    downed: !!p.downed,
+    x: p.x,
+    z: p.z,
+    pitch,
+    kit: p.loadout,
+    ammo: p.ammo,
+    reserve: p.reserve,
+    kills: p.kills,
+    deaths: p.deaths,
+    captures: p.captures,
+    enemy: enemy && to(enemy, enemy.y + height(enemy) - 0.35),
+    flag: flag && to(flag, p.y + height(p)),
+    glasses,
+    gunsReady: game.tick >= game.artillery.readyAt[p.team] && !game.artillery.missions.some((m) => m.team === p.team),
+    mission: mission && { id: mission.id, shells: mission.launched },
+    banner: banner && !banner.hidden ? banner.textContent : "",
+    deathCard: document.querySelector(".death-card")?.textContent ?? "",
+  };
+}
+
+const problems = [],
+  notes = [],
+  steps = [],
+  log = [];
+const started = Date.now();
+let page;
+
+/** One thing a new player does. It throws when it doesn't happen; the picture shows the screen just after. */
+async function step(name, run) {
+  const from = Date.now(),
+    file = `${String(steps.length + 1).padStart(2, "0")}-${name.toLowerCase().replace(/[^a-z]+/g, "-")}.jpg`,
+    entry = { name, picture: file, ok: false };
+  steps.push(entry);
+  try {
+    entry.said = (await run()) ?? "";
+    entry.ok = true;
+  } finally {
+    entry.seconds = Math.round((Date.now() - from) / 1000);
+    await page.screenshot({ type: "jpeg", quality: 80, path: join(outDir, file) }).catch(() => (entry.picture = ""));
+    console.log(`${entry.ok ? "ok  " : "FAIL"} ${name} (${entry.seconds} s) ${entry.said ?? ""}`);
+  }
+}
+
+/** The player's hands: which keys and buttons are down, and where the mouse has got to. */
+const hands = {
+  keys: new Set(),
+  aiming: false,
+  mouse: { x: width / 2, y: height / 2 },
+  async hold(...wanted) {
+    for (const key of [...this.keys])
+      if (!wanted.includes(key)) {
+        this.keys.delete(key);
+        await page.keyboard.up(key);
+      }
+    for (const key of wanted)
+      if (!this.keys.has(key)) {
+        this.keys.add(key);
+        await page.keyboard.down(key);
+      }
+  },
+  async aim(on) {
+    if (on === this.aiming) return;
+    this.aiming = on;
+    await (on ? page.mouse.down({ button: "right" }) : page.mouse.up({ button: "right" }));
+  },
+  async rest() {
+    await this.hold();
+    await this.aim(false);
+  },
+  /** Turns the view; the page has the mouse, so it only counts how far it moved. */
+  async look(turn, up, perPixel) {
+    this.mouse.x += turn / perPixel;
+    this.mouse.y -= up / perPixel;
+    await page.mouse.move(this.mouse.x, this.mouse.y);
+  },
+  async shoot() {
+    await page.mouse.down();
+    await delay(40);
+    await page.mouse.up();
+  },
+};
+
+const see = () => page.evaluate(eyes);
+
+/** Walks to the nearest flag that isn't his, round what is in the way. */
+const walker = { x: 0, z: 0, tick: 0, side: "KeyA", aside: 0 };
+async function walk(now) {
+  await hands.aim(false);
+  if (!now.flag || now.flag.metres < 5) return hands.hold();
+  await hands.look(now.flag.turn, -now.pitch, turnPerPixel.eyes);
+  if (now.tick - walker.tick > 40) {
+    if (Math.hypot(now.x - walker.x, now.z - walker.z) < 1.2 && hands.keys.has("KeyW")) {
+      // Over it if it is low, or else along it.
+      await page.keyboard.press("Space");
+      walker.side = walker.side === "KeyA" ? "KeyD" : "KeyA";
+      walker.aside = now.tick + 45;
+    }
+    Object.assign(walker, { x: now.x, z: now.z, tick: now.tick });
+  }
+  await hands.hold("KeyW", "ShiftLeft", ...(now.tick < walker.aside ? [walker.side] : []));
+}
+
+const tally = { shots: 0, reloads: 0, ammo: undefined };
+/** Shoots whoever he sees, and otherwise goes for the flag. */
+async function fight(now) {
+  if (now.ammo < tally.ammo) tally.shots += tally.ammo - now.ammo;
+  if (now.ammo > tally.ammo) tally.reloads++;
+  tally.ammo = now.ammo;
+  if (now.ammo === 0 && now.reserve > 0) await page.keyboard.press("KeyR");
+  if (!now.enemy) return walk(now);
+  await hands.hold();
+  await hands.aim(true);
+  const { turn, up, metres } = now.enemy;
+  await hands.look(turn, up, turnPerPixel.sights);
+  // A man is half a metre wide.
+  if (Math.hypot(turn, up) < 0.35 / Math.max(3, metres) + 0.004 && now.ammo > 0) await hands.shoot();
+}
+
+/**
+ * Plays on until `done` says something about what he sees, and returns it.
+ * `seconds` are of battle; a clock that stands still is a failure of its own.
+ */
+async function until(what, seconds, done, act = fight) {
+  let now = await see();
+  const from = now?.tick ?? 0,
+    began = Date.now();
+  let moved = Date.now(),
+    tick = from;
+  for (;;) {
+    if (!now) throw Error(`the page left the battle for ${page.url()}`);
+    const answer = await done(now);
+    if (answer) return answer;
+    if (now.phase === "ended") throw Error(`the battle was over before ${what}`);
+    if (now.paused) throw Error(`the battle paused by itself before ${what}`);
+    if (now.tick !== tick) [tick, moved] = [now.tick, Date.now()];
+    if (Date.now() - moved > 45_000) throw Error(`the clock stopped at tick ${now.tick} before ${what}`);
+    if ((now.tick - from) / 30 > seconds) return undefined;
+    if (Date.now() - began > seconds * 1000 * patience + 60_000)
+      throw Error(`too slow here: ${what} not reached in ${seconds} s x ${patience}`);
+    // On the ground he does what the screen says: hold E to give up. Dead, he waits.
+    if (now.downed) {
+      await hands.aim(false);
+      await hands.hold("KeyE");
+    } else if (!now.alive || now.phase !== "playing") await hands.rest();
+    else await act(now);
+    await delay(60);
+    now = await see();
+  }
+}
+const must = (value, message) => {
+  if (!value) throw Error(message);
+  return value;
+};
+
+/** From the click that starts a battle to the whistle, skipping the way in as most players do. */
+async function toTheWhistle() {
+  const from = Date.now();
+  let skipped = false;
+  for (;;) {
+    const now = await see().catch(() => undefined);
+    // The battle just fought still stands there until the next one is made.
+    if (now && now.phase === "playing" && now.tick > 0) {
+      if (now.paused) throw Error("the battle opened paused");
+      if (!skipped) {
+        skipped = true;
+        await page.keyboard.press("KeyK");
+      }
+      if (now.tick > now.standTo + 15) return now;
+    }
+    if (Date.now() - from > loadLimitMs * Math.max(1, patience / 3))
+      throw Error(`no whistle after ${Math.round((Date.now() - from) / 1000)} s`);
+    // A browser that kept the mouse at the click offers one button when the battle is ready.
+    const go = page.getByRole("button", { name: /^Start battle/i });
+    if (!now && (await go.isEnabled({ timeout: 200 }).catch(() => false))) await go.click({ timeout: 5000 }).catch(() => {});
+    await delay(200);
+  }
+}
+
+/** Raises the glasses, puts the circle on open ground and clicks, a little to each side until the guns take it. */
+async function callGuns() {
+  await hands.rest();
+  await page.keyboard.press("KeyQ");
+  await delay(500);
+  for (const [aside, down] of [
+    [0, 0.04],
+    [0, 0.07],
+    [0, 0.015],
+    [0.25, 0.04],
+    [-0.25, 0.04],
+    [0.5, 0.05],
+    [-0.5, 0.05],
+  ]) {
+    const now = await see();
+    if (!now?.alive || !now.glasses) return undefined;
+    await hands.look((now.flag?.turn ?? 0) + aside, -down - now.pitch, turnPerPixel.glasses);
+    await delay(250);
+    await hands.shoot();
+    for (let i = 0; i < 6; i++) {
+      await delay(150);
+      const after = await see();
+      if (after?.mission) return after;
+    }
+  }
+  await page.keyboard.press("KeyQ");
+  return undefined;
+}
+
+async function play() {
+  await step("The website", async () => {
+    await page.goto(origin, { timeout: loadLimitMs });
+    await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
+    const button = await page.textContent("#hero-deploy");
+    must(/^Play now/.test(button), `someone new is offered "${button}", not "Play now"`);
+    return button;
+  });
+  await step("Pick a class", async () => {
+    await page.click(".solo-door");
+    // The battle a stranger is offered, by its shorter rules: at most eight minutes, artillery included.
+    await page.click('.mode-tiles .tile[data-value="domination"]');
+    await page.click('.size-tiles .tile[data-value="16"]');
+    await page.click('.class-card[data-class="assault"]', { timeout: loadLimitMs });
+    const shown = await page.textContent(".kit-detail h3");
+    must(shown === "Assault", `picked Assault, and the page shows ${shown}`);
+    return page.textContent(".strip-what");
+  });
+  await step("Into the battle", async () => {
+    await page.click("#solo-deploy");
+    if (process.env.FIRST_BATTLE_WINDOW) await page.setViewportSize({ width, height });
+    const now = await toTheWhistle();
+    must(now.kit === "assault", `picked Assault, and came as ${now.kit}`);
+    must(now.worker, "the battle did not run in its worker");
+    tally.ammo = now.ammo;
+    return `${now.duration / 30} s to play`;
+  });
+  await step("Walk", async () => {
+    const { x, z } = await see();
+    const now = must(
+      await until("he had walked 10 m", limits.walk, (now) => Math.hypot(now.x - x, now.z - z) > 10 && now, walk),
+      "he pressed W and got nowhere",
+    );
+    return `${Math.round(now.flag?.metres ?? 0)} m to the flag`;
+  });
+  let deaths = 0;
+  await step("Fight", async () => {
+    await until("his first kill", limits.fight, (now) => now.kills > 0 && tally.shots > 0 && now);
+    // Whether he hits is luck, and dying first is no fault; a gun that never fires is.
+    if (!tally.shots)
+      must(await until("his first shot", limits.fight, () => tally.shots > 0), "he saw nobody to shoot, or his gun never fired");
+    const now = await see();
+    return `${tally.shots} shots, ${now.kills} kills`;
+  });
+  await step("Call artillery", async () => {
+    let prompted = "";
+    const called = await until("he had called the guns", limits.guns, async (now) => {
+      if (/CALL ARTILLERY/.test(now.banner)) prompted ||= now.banner;
+      if (!now.alive || now.downed || !now.gunsReady || (now.enemy && now.enemy.metres < 25)) return undefined;
+      return callGuns();
+    });
+    must(called, `the guns never took his call in ${limits.guns} s`);
+    if (!prompted) notes.push("The prompt to call artillery wasn't seen before he called it.");
+    const { banner } = must(
+      await until(
+        "the screen said so",
+        5,
+        (now) => /COMING|LANDING/.test(now.banner) && now,
+        () => hands.rest(),
+      ),
+      "he called the guns and the screen said nothing",
+    );
+    return banner;
+  });
+  await step("The shells land", async () => {
+    const { mission } = await see();
+    must(
+      await until(
+        "the shells fell",
+        15,
+        (now) => (!now.mission || now.mission.id !== mission?.id || now.mission.shells >= 6) && now,
+        async (now) => {
+          if (now.glasses) return hands.rest();
+          await fight(now);
+        },
+      ),
+      "the shells never fell",
+    );
+  });
+  await step("Die", async () => {
+    if ((await see()).glasses) await page.keyboard.press("KeyQ");
+    // He may have fallen already; only a death from here on is watched. He runs at them without firing.
+    const back = must(
+      await until("he was on his feet", 15, (now) => now.alive && !now.downed && now),
+      "he never came back from an earlier death",
+    );
+    deaths = back.deaths;
+    let fell = await until("he fell", limits.die, (now) => !now.alive && now.deaths > deaths && now, walk);
+    if (!fell) {
+      notes.push("Nobody shot him, so he used Start over from base.");
+      await hands.rest();
+      await page.keyboard.press("Escape");
+      await page.click("#redeploy", { timeout: 15_000 });
+      fell = must(
+        await until(
+          "he fell",
+          10,
+          (now) => !now.alive && now.deaths > deaths && now,
+          () => hands.rest(),
+        ),
+        "he never died",
+      );
+    }
+    await hands.rest();
+    must(
+      await until(
+        "the card came up",
+        5,
+        (now) => now.deathCard,
+        () => hands.rest(),
+      ),
+      "he died and no card said how",
+    );
+    return (await see()).deathCard.slice(0, 120);
+  });
+  await step("Change class", async () => {
+    await page.keyboard.press("Escape");
+    await page.click("#pause-tab-kit", { timeout: 15_000 });
+    await page.click('#pause-panel-kit .class-card[data-class="rifleman"]', { timeout: 15_000 });
+    must((await page.textContent("#pause-panel-kit .kit-detail h3")) === "Rifleman", "the pause page didn't take Rifleman");
+  });
+  await step("Come back", async () => {
+    await page.click("#primary");
+    await page.waitForFunction(() => window.__matchState().paused === false, undefined, { timeout: 15_000 });
+    const now = must(await until("he came back", limits.comeBack, (now) => now.alive && now), `he was not back in ${limits.comeBack} s`);
+    must(now.kit === "rifleman", `he chose Rifleman and came back as ${now.kit}`);
+    tally.ammo = now.ammo;
+    must(
+      await until(
+        "he had walked again",
+        limits.walk,
+        (after) => (Math.hypot(after.x - now.x, after.z - now.z) > 5 || !after.alive) && after,
+        walk,
+      ),
+      "he came back and could not move",
+    );
+  });
+  await step("The end of the battle", async () => {
+    const { duration, tick } = await see();
+    const now = must(await until("the end", (duration - tick) / 30 + 30, (now) => now.phase === "ended" && now), "the battle never ended");
+    await hands.rest();
+    await page.waitForSelector("#primary:not([disabled])", { timeout: 60_000 });
+    const result = await page.textContent("#menu h1");
+    must(/^(Victory|Defeat|Draw)$/.test(result), `the results say "${result}"`);
+    must(await page.$(".honours, .round-honours"), "the results show no honours");
+    return `${result} after ${Math.round(now.tick / 30)} s: ${now.kills} kills, ${now.deaths} deaths, ${now.captures} flags, ${tally.shots} shots, ${tally.reloads} reloads`;
+  });
+  await step("The next battle", async () => {
+    const button = await page.textContent("#primary");
+    must(/^(Next:|Play again)/.test(button.trim()), `the main button says "${button}"`);
+    await page.click("#primary");
+    const now = await toTheWhistle();
+    must(
+      await until(
+        "he had walked in it",
+        limits.walk,
+        (after) => (Math.hypot(after.x - now.x, after.z - now.z) > 5 || !after.alive) && after,
+        walk,
+      ),
+      "he could not move in it",
+    );
+    must((await see()).worker, "the second battle did not run in its worker");
+    return button.trim();
+  });
+}
+
+await mkdir(outDir, { recursive: true });
+const browser = await launchBrowser(browserName, { args: [...glArgs(), "--mute-audio", ...(process.env.CI ? [] : ["--no-sandbox"])] });
+try {
+  // A fresh browser: nothing stored, nobody who has played before.
+  page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await watchForFreeze(page, 60_000 * Math.max(1, patience / 3));
+  page.on("pageerror", (e) => problems.push(`page error: ${e.stack?.slice(0, 1200) ?? e.message}`));
+  page.on("crash", () => problems.push("the page crashed"));
+  page.on("console", (m) => {
+    const text = m.text().slice(0, 1200);
+    log.push(`${m.type()}: ${text}`);
+    if (m.type() === "error" && !/GL Driver|WebGL|favicon|Failed to load resource/i.test(text)) problems.push(`console: ${text}`);
+  });
+  await play();
+  if ((await see())?.workerGaveOut) problems.push("the simulation worker gave out");
+} catch (error) {
+  problems.unshift(`${steps.at(-1)?.name}: ${error instanceof Error ? error.message.split("\n").slice(0, 4).join(" ") : error}`);
+  log.push(`last seen ${JSON.stringify(await see().catch(() => undefined))}`);
+} finally {
+  await closeBrowser(browser);
+  preview.kill();
+}
+
+const minutes = ((Date.now() - started) / 60_000).toFixed(1);
+const summary = [
+  `### A new player's first battle: ${problems.length ? "failed" : "passed"} in ${minutes} min`,
+  "",
+  "| Step | | Seconds | |",
+  "| --- | --- | --- | --- |",
+  ...steps.map((s) => `| ${s.name} | ${s.ok ? "✓" : "✗"} | ${s.seconds} | ${(s.said ?? "").replace(/\s+/g, " ").replaceAll("|", "/")} |`),
+  "",
+  ...[...new Set(problems)].map((p) => `- **${p}**`),
+  ...notes.map((n) => `- ${n}`),
+  "",
+].join("\n");
+await writeFile(join(outDir, "summary.md"), summary);
+await writeFile(join(outDir, "first-battle.json"), JSON.stringify({ steps, problems, notes, log: log.slice(-60) }, null, 2));
+console.log(summary);
+if (problems.length) {
+  console.error(`::error title=A new player's first battle::${problems[0].split("\n")[0]}`);
+  process.exit(1);
+}

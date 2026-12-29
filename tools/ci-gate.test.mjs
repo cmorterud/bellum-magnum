@@ -25,6 +25,7 @@ const production = {
   TEST_RESULT: "success",
   COOP_RESULT: "success",
   PLAYABLE_RESULT: "success",
+  FIRST_BATTLE_RESULT: "success",
   RENDER_RESULT: "success",
   QUICK_PLAY_RESULT: "skipped",
   SPEED_RESULT: "skipped",
@@ -38,6 +39,7 @@ const pr = {
   RENDER_MAPS: "false",
   COOP_RESULT: "skipped",
   PLAYABLE_RESULT: "skipped",
+  FIRST_BATTLE_RESULT: "skipped",
   RENDER_RESULT: "skipped",
   QUICK_PLAY_RESULT: "success",
   SPEED_RESULT: "success",
@@ -46,7 +48,7 @@ const pr = {
 
 test("a deploy needs every check to pass", () => {
   assert.ok(passes(production));
-  for (const check of ["BUILD", "TEST", "COOP", "PLAYABLE", "RENDER"])
+  for (const check of ["BUILD", "TEST", "COOP", "PLAYABLE", "FIRST_BATTLE", "RENDER"])
     for (const result of ["failure", "skipped", "cancelled"])
       assert.ok(!passes({ ...production, [`${check}_RESULT`]: result }), `${check} ${result}`);
 });
@@ -66,7 +68,7 @@ test("a PR's quick battle never stands in for a deploy's play checks", () => {
   const record = workflow.slice(workflow.indexOf("- name: Record that this source tree was played"));
   assert.match(
     record.slice(0, record.indexOf("uses:")),
-    /needs\.playable\.result == 'success' && needs\.coop-browser\.result == 'success'/,
+    /needs\.playable\.result == 'success' && needs\.first-battle\.result == 'success' && needs\.coop-browser\.result == 'success'/,
   );
 });
 
