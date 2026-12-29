@@ -1,4 +1,5 @@
 import type * as pc from "playcanvas";
+import { comicComposeEnd, comicComposeGLSL, comicLook, comicPatchChunk } from "./comic-look";
 import { printComposeEnd, printComposeGLSL } from "./print-look";
 import { deviceChunks } from "./shader-chunks";
 
@@ -90,8 +91,10 @@ export function applyPostFinish(app: pc.AppBase, frame: pc.CameraFrame, finish: 
   if (!chunks) return;
   const shader = finishShader(finish);
   // The compose pass rebuilds its shader when these chunks change.
-  chunks.set("composeDeclarationsPS", printComposeGLSL + shader.declarations);
-  chunks.set("composeMainEndPS", printComposeEnd + shader.end);
+  const comic = comicLook();
+  if (comic) chunks.set("composeCasPS", comicPatchChunk);
+  chunks.set("composeDeclarationsPS", (comic ? comicComposeGLSL : printComposeGLSL) + shader.declarations);
+  chunks.set("composeMainEndPS", (comic ? comicComposeEnd : printComposeEnd) + shader.end);
   if (finish.grain > 0 && !ticking.has(app)) {
     ticking.add(app);
     const time = device.scope.resolve("uFinishTime");

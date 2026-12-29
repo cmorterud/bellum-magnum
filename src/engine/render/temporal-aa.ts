@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { comicEdgeGLSL, comicLook } from "./comic-look";
 import { printEdgeGLSL } from "./print-look";
 import { sceneGlowGLSL, sceneGlowOf } from "./scene-glow";
 import { deviceChunks } from "./shader-chunks";
@@ -77,7 +78,7 @@ export function temporalAaSource(t = temporalAa) {
   return `
 #include "sampleCatmullRomPS"
 #include "screenDepthPS"
-${printEdgeGLSL}
+${comicLook() ? comicEdgeGLSL : printEdgeGLSL}
 ${sceneGlowGLSL}
 uniform sampler2D sourceTexture;
 uniform sampler2D historyTexture;
