@@ -33,7 +33,7 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 
 `worker/visits.ts` checks each event and writes it to the Analytics Engine dataset `visits`, kept three months, with the browser and system family and no address or country. `worker/health.ts` reads it back, with the field reports and room statistics, through the Worker's Analytics SQL binding (`ANALYTICS_SQL` in `worker/wrangler.jsonc`), which needs no token. The questions are in `worker/health-queries.ts` and the rules for "fine", "look" and "wrong" in `worker/health-report.ts`. What can't be read is shown as unknown, never as fine. Answers are kept for 30 seconds.
 
-The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type.
+The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type. It also answers about half the time from a copy with rows missing, and doesn't say so, so `worker/health.ts` asks every question three to seven times and takes the answer given most often, never an empty one while there is another.
 
 A Play press that never opened a battle and a "page crashed" report can be the same event seen twice, so don't add them up.
 
