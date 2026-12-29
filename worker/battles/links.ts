@@ -24,11 +24,17 @@ const object = (name: LinkName) => ({ getByName: () => methods(name) });
 // A lost statistic is fine, and the room doesn't wait for one.
 const dataset = (name: LinkName) => methods(name, (work) => void work.catch(() => undefined));
 
-/** The room's bindings, as it would find them in the live Worker. */
-export function linkedEnv(env: Partial<Env>): Env {
+/** The room's bindings, as it would find them in the live Worker. battleSoon runs as a battle is about to begin. */
+export function linkedEnv(env: Partial<Env>, battleSoon: () => void): Env {
+  const lobby = methods("SQUAD_LOBBY"),
+    // Every battle asks for its run first (worker/coop.ts, launch).
+    claimRun = (...args: unknown[]) => {
+      battleSoon();
+      return lobby.claimRun(...args);
+    };
   return {
     ...env,
-    SQUAD_LOBBY: object("SQUAD_LOBBY"),
+    SQUAD_LOBBY: { getByName: () => ({ ...lobby, claimRun }) },
     WAR_OFFICE: object("WAR_OFFICE"),
     ERROR_WATCH: object("ERROR_WATCH"),
     COOP_STATS: dataset("COOP_STATS"),
