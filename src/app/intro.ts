@@ -6,6 +6,7 @@ import { playWhistle, playChargeYell } from "../charge-audio";
 import { eyeHeightOf } from "../crouch";
 import { flareRules } from "../flares";
 import { mapTraits } from "../map-traits";
+import { phoneVisit } from "../phone-visit";
 import { el } from "./page-shell";
 import { params, renderReview, autoplay, demo, coopMode } from "./params";
 import { trainingPack, map } from "./page-map";
@@ -83,7 +84,7 @@ export function beginIntro() {
     `<div class="intro-label" aria-hidden="true"></div>` +
     `<div class="intro-orders"><small>${plan.attacking === false ? "YOUR ORDERS · DEFEND" : "YOUR ORDERS"}</small><span>${introText(plan.orders)}</span></div>` +
     `<div class="intro-count" aria-live="polite"></div>` +
-    `<div class="intro-skip">ANY KEY · SKIP</div>`;
+    `<div class="intro-skip">${phoneVisit.on ? "TAP TO SKIP" : "ANY KEY · SKIP"}</div>`;
   // Fort Vaux: the plan inks itself in.
   if (plan.signature.plan) root.insertAdjacentHTML("beforeend", fortPlanSVG(game.map, game.sectors, game.localPlayer.team));
   // Night: a star shell over no man's land as the camera crosses it. It is

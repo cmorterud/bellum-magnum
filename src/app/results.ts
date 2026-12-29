@@ -18,6 +18,7 @@ import type { Game } from "../simulation";
 import { fieldById, fieldPreview, fields } from "../site/catalogue";
 import { casualtyReturn } from "../soldier-record";
 import { ownThenEnemy } from "../team-colors";
+import { phoneVisit } from "../phone-visit";
 import { headquartersLink, start } from "./battle-flow";
 import { game, roundLedger, setPaused } from "./battle-state";
 import { battlefieldChoices, difficulty } from "./kit-choice";
@@ -89,7 +90,8 @@ const otherMaps = () =>
 
 function offeredNext(won: boolean) {
   const field = fieldById(map.id);
-  if (training || !field) return undefined;
+  // A phone plays its one small battle again.
+  if (training || !field || phoneVisit.on) return undefined;
   return nextBattle({ fields, field, won, difficulty, log: career.log });
 }
 

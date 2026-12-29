@@ -52,6 +52,8 @@ export interface PadHost {
   deployStep(by: 1 | -1): boolean;
   /** Building between waves: how many works there are to choose from. */
   readonly works: number;
+  /** This action's key is down. */
+  held(action: ControlAction): boolean;
   /** Enter has something to do: a training step to pass, or the wave to call. */
   readonly next: boolean;
   /** The weapon, or in an aeroplane the seat, that he isn't in now. */
@@ -88,7 +90,7 @@ export class PadPlay implements PadPlayer {
   }
   /** Prompts name the controller's buttons while it is in use, by the present layout. */
   nameButtons() {
-    if (!pads.active) inputNames.pad = undefined;
+    if (!pads.active) inputNames.pad = inputNames.touch;
     else {
       const { bindings, pad: own } = this.host.settings;
       const names = shownPadNames(own, pads.id),
@@ -176,7 +178,7 @@ export class PadPlay implements PadPlayer {
     this.host.turn(push.x * rate, -push.y * rate * r.climb * (own.invertY ? -1 : 1));
   }
   /** An enemy he can see stands close by the crosshair. Looked for a few times a second. */
-  private nearEnemy(now: number): boolean {
+  nearEnemy(now: number): boolean {
     if (now < this.slow.until) return this.slow.on;
     const { game: g, look } = this.host,
       p = g.localPlayer,

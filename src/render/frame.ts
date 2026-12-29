@@ -3,6 +3,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { phoneFov } from "../phone-visit";
 import { drawAidPosts } from "./aid-posts";
 import { floodSurface } from "../standing-water";
 import { shownFlags } from "../flag-reports";
@@ -604,9 +605,10 @@ export function draw(
       : 70 +
         ((!gun && scoped(p) ? scopeFov : !gun && periscopeRaised(p) ? periscopeRules.fov : 50) - 70) *
           (gun ? Number(p.command.aim) : aimBlend(p, self.drawTick(g, alpha)));
+  const eyeFov = phoneFov(bareFov, self.camera.camera!.aspectRatio);
   // Field glasses follow their own raise, so the zoom arrives with the lenses.
-  if (self.glasses > 0 && firstPerson) self.camera.camera!.fov = bareFov + (glassesFov - bareFov) * self.glasses;
-  else self.camera.camera!.fov += (bareFov - self.camera.camera!.fov) * (1 - Math.exp(-16 * dt));
+  if (self.glasses > 0 && firstPerson) self.camera.camera!.fov = eyeFov + (glassesFov - eyeFov) * self.glasses;
+  else self.camera.camera!.fov += (eyeFov - self.camera.camera!.fov) * (1 - Math.exp(-16 * dt));
   self.camera.camera!.nearClip = firstPerson || (dying && (self.deathFrame?.lift ?? 1) < 0.5) ? 0.04 : 0.08;
   self.applyMatchLight(g, alpha);
   applyDusk(self, g, alpha, dt);

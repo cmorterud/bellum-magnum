@@ -102,7 +102,10 @@ export class ArtilleryMap {
   }
   setShortcut(key: string) {
     this.shortcut = key;
-    this.closeButton.textContent = `${key} / ${inputNames.pad ? aimName() : "RIGHT CLICK"} · ${this.targeting ? "CANCEL" : "CLOSE"}`;
+    const does = this.targeting ? "CANCEL" : "CLOSE";
+    // On a phone the button itself is what he taps (src/phone/).
+    const touched = inputNames.pad && inputNames.pad === inputNames.touch;
+    this.closeButton.textContent = touched ? does : `${key} / ${inputNames.pad ? aimName() : "RIGHT CLICK"} · ${does}`;
     if (this.open) this.describeKeys();
   }
   // The three things you can do with the map open, spelled out in key caps.
