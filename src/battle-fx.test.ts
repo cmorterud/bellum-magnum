@@ -156,7 +156,7 @@ it("burns a knocked-out tank: flames that die down, smoke that lasts", () => {
   expect(c.burners).toHaveLength(1);
 });
 
-it("draws tracers with a halo, shells with a body, and lets near misses snap past", () => {
+it("draws rounds hot in a dark rim, and shells with a body", () => {
   const c = core();
   c.streaks.push(
     { x: 0, y: 1, z: 0, dx: 1, dy: 0, dz: 0, length: 5, kind: "tracer" },
@@ -165,10 +165,10 @@ it("draws tracers with a halo, shells with a body, and lets near misses snap pas
     { x: 0, y: 30, z: 0, dx: 0, dy: -1, dz: 0, length: 3, kind: "shell" },
   );
   const drawn = write(c);
-  // Two ribbons, a halo and a head to a tracer; a glint each for the ball
-  // round and the near miss; a glowing base and its shimmer for the shell.
-  expect(drawn.fire).toBe(8);
-  expect(drawn.smoke).toBe(3);
+  // A streak, a head of three squares and its heart to each round, all but the
+  // heart rimmed; a glowing base, its shimmer and a dark body for the shell.
+  expect(drawn.fire).toBe(3 * 5 + 2);
+  expect(drawn.smoke).toBe(3 * 4 + 1);
 });
 
 it("blows a fireball and a dust ring off a field gun and leaves smoke hanging over the battery", () => {

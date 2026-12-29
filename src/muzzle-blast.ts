@@ -485,7 +485,7 @@ export function drawSmokeAtlas(ctx: CanvasRenderingContext2D, size: number) {
 }
 
 // Machine-gun belts and pans were loaded with a tracer every few rounds; the
-// rest fly unseen but for a faint streak. Rifles and pistols fire ball only.
+// rest show as a smaller amber streak. Rifles and pistols fire ball only.
 export const tracerEvery = 4;
 export function tracerRound(projectile: { id: number; weapon?: WeaponKind }) {
   return projectile.weapon === "machineGun" && projectile.id % tracerEvery === 0;

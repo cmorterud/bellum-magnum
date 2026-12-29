@@ -2093,12 +2093,9 @@ export class Renderer {
   blastMarks(at: V3, kind: BlastKind, seed: number) {
     return blastMarks(this, at, kind, seed);
   }
-  // Period phosphorus tracers burn a warm red-orange for both sides; ball
-  // rounds show only as a faint grey streak.
   // Rounds in flight, written as streaks into the pooled battle effects:
-  // machine-gun tracers burn red-orange with a soft halo; every other round
-  // is a pale streak with a glint at its head, kept visible at any range
-  // (roundRules in battle-fx.ts), that snaps past the eye on a near miss.
+  // machine-gun tracers burn red-orange, every other round amber, the
+  // player's own largest of all (roundRules in round-wakes.ts).
   // Nothing is created per round.
   drawProjectiles(g: RenderScene, alpha: number) {
     return drawProjectiles(this, g, alpha);

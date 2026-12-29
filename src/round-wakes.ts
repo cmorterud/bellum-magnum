@@ -1,5 +1,5 @@
 // Rounds and shells in flight, and the wake each leaves in the air: a pale
-// thread behind a bullet, an ember line and a ribbon of smoke behind a
+// thread behind a bullet (plainer behind the player's own), an ember line and a ribbon of smoke behind a
 // tracer, a churned grey trail behind a shell. A wake is one straight ribbon
 // worked out from where its round is, how fast it goes and how long ago each
 // point of the line was passed, so it costs one quad a round, no particles,
@@ -8,7 +8,7 @@ import type { FxQuads } from "./engine/render/fx-quads";
 import type { V3 } from "./engine/vec";
 import { flashFrames, smokeFrames } from "./muzzle-blast";
 
-export type StreakKind = "tracer" | "ball" | "snap" | "shell" | "shot";
+export type StreakKind = "tracer" | "own" | "ball" | "snap" | "shell" | "shot";
 // A streak drawn this frame only: a round or shell in flight.
 // `width` thickens it (a far shell is drawn wider so it stays a visible speck).
 export type Streak = {
@@ -27,10 +27,19 @@ export type Streak = {
   flown?: number;
 };
 
-// How a ball (non-tracer) round shows in flight: a 2.5 cm streak close up,
-// widened with distance so it never falls under minAngle radians across
-// (about 2 px at 1080p), with a hot glint at the head.
-export const roundRules = { width: 0.025, minAngle: 0.0022, alpha: 0.85, head: 2.2, glow: [0.95, 0.7, 0.36] as const };
+// How rounds show in flight: a hot orange streak and head in a thin dark rim.
+// The rim is what shows against a pale sky, the fire against dark ground. A
+// streak is `width` metres across close up and never under `minAngle` radians
+// (0.0013 is a pixel at 1080p), so every shot can be followed to where it
+// lands; `head` is how many times wider its bright point is, and `rim` the
+// radians its dark edge adds. The player's own is by far the plainest: he
+// sees it from behind, as little but its head.
+export const roundRules = {
+  own: { width: 0.06, minAngle: 0.0075, head: 2.2, rim: 0.006 },
+  tracer: { width: 0.05, minAngle: 0.004, head: 1.8, rim: 0.0035 },
+  ball: { width: 0.03, minAngle: 0.0032, head: 1.6, rim: 0.0035 },
+  snap: { width: 0.045, minAngle: 0.0032, head: 1.6, rim: 0.0035 },
+};
 
 export interface WakeLook {
   /** Seconds the air stays marked behind the round. */
@@ -45,7 +54,8 @@ export interface WakeLook {
   minAngle: number;
 }
 export const wakeLooks: Record<StreakKind, WakeLook> = {
-  ball: { life: 0.24, from: 0.03, to: 0.1, alpha: 0.2, shade: 0.93, minAngle: 0.0014 },
+  own: { life: 0.45, from: 0.05, to: 0.16, alpha: 0.5, shade: 0.97, minAngle: 0.0022 },
+  ball: { life: 0.3, from: 0.04, to: 0.13, alpha: 0.3, shade: 0.93, minAngle: 0.0016 },
   snap: { life: 0.36, from: 0.04, to: 0.18, alpha: 0.34, shade: 0.95, minAngle: 0.0014 },
   tracer: { life: 0.85, from: 0.06, to: 0.3, alpha: 0.26, shade: 0.84, minAngle: 0.0018 },
   shot: { life: 1.3, from: 0.22, to: 1.3, alpha: 0.62, shade: 0.84, minAngle: 0.003 },
@@ -220,23 +230,33 @@ export class RoundWakes {
   }
 }
 
-const hot = { x: 1, y: lin(0.82), z: lin(0.45) },
-  orange = { x: 1, y: lin(0.42), z: lin(0.1) };
+const orange = { x: 1, y: lin(0.42), z: lin(0.1) },
+  // Dim enough to stay orange: the glow material brightens it several times.
+  ember = { x: 0.18, y: 0.055, z: 0 },
+  heart = { x: 0.3, y: 0.17, z: 0.01 },
+  ink = { x: lin(0.16), y: lin(0.12), z: lin(0.1) };
 
 /** Draws this frame's rounds and shells into the fire and smoke quads. */
 export function writeStreaks(streaks: readonly Streak[], fire: FxQuads, smoke: FxQuads, eye: V3) {
   for (const s of streaks) {
     const d = distance(s, eye);
-    if (s.kind === "tracer") {
-      // Burning phosphorus: a white-hot core in an orange sheath that both
-      // die away behind it, and a small fierce head rather than a big halo.
-      const core = Math.max(s.width ?? 0.07, d * 0.0024),
+    if (s.kind !== "shell" && s.kind !== "shot") {
+      const look = roundRules[s.kind],
+        w = Math.max(s.width ?? look.width, d * look.minAngle),
+        head = w * look.head,
         tail = behind(s, s.length);
-      fire.glowRibbon(tail, s, core * 0.8, core * 3.4, flashFrames.glow, orange, 0.75);
-      fire.glowRibbon(behind(s, s.length * 0.6), s, core * 0.4, core * 1.3, flashFrames.glow, hot, 1);
-      fire.sprite(s.x, s.y, s.z, core * 5.5, core * 5.5, 0, flashFrames.glow, 0.5, lin(0.42) * 0.5, lin(0.12) * 0.5, 0.35);
-      fire.sprite(s.x, s.y, s.z, core * 2.4, core * 2.4, 0, flashFrames.spark, 1, lin(0.92), lin(0.7), 1);
-    } else if (s.kind === "shell" || s.kind === "shot") {
+      const lit = flashFrames.spark,
+        dark = smokeFrames.thread,
+        edge = d * look.rim;
+      if (smoke.ribbon(tail, s, w * 0.3 + edge, w + edge, dark, ink, 0, 0.9)) smoke.flat(dark);
+      if (fire.glowRibbon(tail, s, w * 0.3, w, lit, ember, 1)) fire.flat(lit);
+      // Three squares, each turned a little from the last, make a round enough point.
+      for (const roll of [0, Math.PI / 6, Math.PI / 3]) {
+        if (smoke.sprite(s.x, s.y, s.z, head + edge, head + edge, roll, dark, ink.x, ink.y, ink.z, 0.9)) smoke.flat(dark);
+        if (fire.sprite(s.x, s.y, s.z, head, head, roll, lit, ember.x, ember.y, ember.z, 1)) fire.flat(lit);
+      }
+      if (fire.sprite(s.x, s.y, s.z, head * 0.4, head * 0.4, 0, lit, heart.x, heart.y, heart.z, 1)) fire.flat(lit);
+    } else {
       // A dark shell body ahead of a hot shimmer: the shape of a shell
       // blurred along its flight, warm enough to pick out against the sky.
       const w = s.width ?? 1,
@@ -261,17 +281,6 @@ export function writeStreaks(streaks: readonly Streak[], fire: FxQuads, smoke: F
         shot ? lin(0.4) : lin(0.18),
         shot ? 1 : 0.5,
       );
-    } else {
-      // A ball round: a bright copper streak with a glint at its head, never
-      // thinner on screen than roundRules.minAngle, so every shot can be
-      // followed out to where it lands, even end-on from the shooter's eye.
-      const snap = s.kind === "snap",
-        w = Math.max(snap ? 0.045 : roundRules.width, d * roundRules.minAngle);
-      const tint = { x: lin(1), y: lin(0.9), z: lin(0.68) };
-      smoke.ribbon(behind(s, s.length), s, w * 0.5, w, smokeFrames.thread, tint, 0, roundRules.alpha);
-      const head = w * roundRules.head,
-        [r, g, b] = roundRules.glow;
-      fire.sprite(s.x, s.y, s.z, head, head, 0, flashFrames.spark, lin(r), lin(g), lin(b), 0.7);
     }
   }
 }

@@ -76,6 +76,8 @@ export function installComicLight(device: pc.GraphicsDevice) {
 
 // In place of the engine's sharpening, whose uniforms and place it takes: of
 // the four quarters round a pixel, the mean of the one that varies least.
+// A wire or a rifle against the sky is no texture: what stands out sharply stays.
+// Nor is fire, however small: a bullet is only a few pixels.
 export const comicPatchChunk = `
 #ifdef CAS
 uniform float sharpness;
@@ -96,7 +98,7 @@ vec3 applyCas(vec3 color, vec2 uv, float sharpness) {
     float s = (spread.r + spread.g + spread.b) / (dot(sum, sum) + 1e-4);
     if (s < least) { least = s; best = sum; }
   }
-  // A wire or a rifle against the sky is no texture: what stands out sharply stays.
+  if (color.r - color.b > 0.6) return color;
   float was = dot(color, vec3(0.3, 0.59, 0.11)), now = dot(best, vec3(0.3, 0.59, 0.11));
   return mix(best, color, smoothstep(0.25, 0.45, abs(was - now) / max(max(was, now), 1e-3)));
 }
@@ -172,12 +174,17 @@ float bmPrintEdge(vec2 uv, out bool broken) {
 }
 `;
 
-/** Takes the place of print-look's page in the compose pass. */
+/**
+ * Takes the place of print-look's page in the compose pass. `fire` is how far red stands over blue
+ * in the scene's own light: a bright sky's glow pales a bullet crossing it, so its finished colour won't tell.
+ * Clouds are put in flat steps; elsewhere the light already comes so. The inks give the hue; how light a
+ * thing is stays its own.
+ */
 export const comicComposeGLSL = `
 uniform highp sampler2D uSceneDepthMap;
 ${comicEdgeGLSL}
 ${smokeVeilGLSL}
-vec3 bmComicPage(vec3 g, vec2 uv, float edge) {
+vec3 bmComicPage(vec3 g, vec2 uv, float edge, float fire) {
   ivec2 size = textureSize(uSceneDepthMap, 0), p = ivec2(uv * vec2(size));
   float aspect = float(size.x) / float(size.y);
   float depth = bmPrintDepth(p, size);
@@ -187,7 +194,6 @@ vec3 bmComicPage(vec3 g, vec2 uv, float edge) {
   float luma = dot(g, bmLumaWeights);
   float hi = max(g.r, max(g.g, g.b)), lo = min(g.r, min(g.g, g.b));
   float sat = (hi - lo) / max(hi, 0.05);
-  // Clouds in flat steps; elsewhere the light already comes in steps.
   float t = luma * 11.0;
   float l = open ? mix(luma, (floor(t) + smoothstep(0.35, 0.65, fract(t))) / 11.0, 0.85) : luma;
   l = pow(l, 0.88);
@@ -198,12 +204,11 @@ vec3 bmComicPage(vec3 g, vec2 uv, float edge) {
   vec3 ink = mix(bmInks[0], mid, smoothstep(0.02, 0.34, l));
   ink = mix(ink, light, smoothstep(0.3, 0.66, l));
   ink = mix(ink, bmInks[5], smoothstep(0.66, 0.96, l));
-  // The inks give the hue; how light a thing is stays its own.
   float inked = dot(ink, bmLumaWeights);
   vec3 c = mix(inked, l, 0.6) + (ink - inked) * ${f(comicRules.chroma)} + (g - luma) * mix(${f(comicRules.own[0])}, ${f(comicRules.own[1])}, far);
   float blue = smoothstep(0.62, 0.8, sat) * step(g.r, g.b) * smoothstep(0.52, 0.7, hi) * (1.0 - far);
   float hot = smoothstep(0.5, 0.75, sat) * step(g.b, g.r) * smoothstep(0.55, 0.8, hi);
-  c = mix(c, g, max(blue, hot));
+  c = mix(c, g, max(max(blue, hot), smoothstep(0.6, 0.95, fire)));
   bool broken;
   if (bmPrintLens.w < 0.5) edge = bmPrintEdge(uv, broken);
   edge = smoothstep(0.2, 0.65, edge) * (1.0 - 0.9 * far) * clear.x;
@@ -212,5 +217,5 @@ vec3 bmComicPage(vec3 g, vec2 uv, float edge) {
 }
 `;
 export const comicComposeEnd = `
-result = pow(max(bmComicPage(pow(clamp(result, 0.0, 1.0), vec3(1.0 / 2.2)), uv, scene.a), vec3(0.0)), vec3(2.2));
+result = pow(max(bmComicPage(pow(clamp(result, 0.0, 1.0), vec3(1.0 / 2.2)), uv, scene.a, scene.r - scene.b), vec3(0.0)), vec3(2.2));
 `;
