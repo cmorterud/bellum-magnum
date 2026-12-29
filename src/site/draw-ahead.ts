@@ -3,6 +3,7 @@
 // (src/kept-pictures.ts), so the battle that follows only reads it. The page
 // itself only lays out that battlefield, in short slices.
 import { basicComputer } from "../basic-computer";
+import { chosenLook } from "../look-choice";
 import { makeProgramsAhead } from "../programs-ahead";
 import { saveKeys, saveStore } from "../save-store";
 import { coopMode } from "./catalogue";
@@ -43,8 +44,8 @@ function draw({ now: { field, mode } }: ChoiceStore) {
     low = chosen === "auto" ? basicComputer.on : /^(auto:)?low$/.test(chosen),
     fine = !low && !/^(auto:)?medium$/.test(chosen);
   try {
-    // The list holds what the higher levels draw with: at Low nothing would use them.
-    if (!low) hire(makeProgramsAhead(field.id, true));
+    // The list holds what the higher levels draw the comic look with: at Low, or for the poster, nothing would use them.
+    if (!low && chosenLook() === "comic") hire(makeProgramsAhead(field.id, true));
     const artists = Array.from({ length: of }, (_, share) => {
       const artist = hire(new Worker(new URL("../surface-bake.worker.ts", import.meta.url), { type: "module" }));
       artist.postMessage({ type: "ahead", fine, share, of });

@@ -1,3 +1,4 @@
+import { comicLook } from "./art-look";
 import {
   calmMotion,
   controlLabels,
@@ -346,8 +347,10 @@ export class ControlsPanel {
       ["battleVolume", "Battle sounds"],
       ["ambienceVolume", "Ambience (weather, wind, the distant front)"],
       ["musicVolume", "Music"],
-      ["posterLook", "Lithograph poster look"],
+      ["posterLook", "Poster strength"],
     ] as const) {
+      // Only the poster has a strength to choose.
+      if (key === "posterLook" && comicLook()) continue;
       const level = document.createElement("label");
       level.className = "look-speed";
       const range = document.createElement("input");

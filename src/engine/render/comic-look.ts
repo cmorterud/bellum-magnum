@@ -2,8 +2,9 @@ import type * as pc from "playcanvas";
 import { smokeVeilGLSL } from "./smoke-veil";
 import { deviceChunks } from "./shader-chunks";
 
-// A trial look, off for players: `?style=comic` on the page's address draws the
-// battle like an inked comic, to compare with the poster print (print-look.ts).
+// The look every battle starts with (Cody, 29 December 2026): drawn like an
+// inked comic. The lithograph poster (print-look.ts) is the other, one setting
+// away (src/art-look.ts); `?style=comic` and `?style=poster` ask for either.
 //
 // - The sun's light falls in two flat steps and shadows have a hard edge,
 //   in each material.
@@ -14,8 +15,9 @@ import { deviceChunks } from "./shader-chunks";
 // - The scene's own inks (PrintInks), as the poster uses them, with more of a
 //   thing's own colour. Signals and fire keep all of theirs.
 //
-// It is chosen as the page loads and changes the shaders' own text, so without
-// it nothing compiles or costs any different. Medium and High only.
+// It is chosen as the page loads and changes the shaders' own text, so neither
+// look costs the other anything. Outlines and patches are Medium's and High's;
+// Low has the flat light and the inks.
 
 export const comicRules = {
   /** Sizes to step a colour texture down. */
@@ -36,7 +38,11 @@ export const comicRules = {
   steep: 0.72,
 };
 
-export const comicLook = () => typeof location !== "undefined" && new URLSearchParams(location.search).get("style") === "comic";
+/** The look the game asks for; src/art-look.ts sets it before anything draws. */
+export const comicChoice = { on: false };
+const styleAsked = () => (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("style"));
+/** Whether the battle is drawn as a comic: the address decides, else the player. One look for as long as the page is open. */
+export const comicLook = () => (styleAsked() ? styleAsked() === "comic" : comicChoice.on);
 
 const f = (n: number) => n.toFixed(4);
 

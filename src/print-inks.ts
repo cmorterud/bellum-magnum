@@ -1,7 +1,7 @@
 import type { MapDefinition } from "./map";
 import { hexColor } from "./map-look";
 import type { PrintInks } from "./engine/render/print-look";
-import { comicLook } from "./engine/render/comic-look";
+import { comicLook } from "./art-look";
 import { printStrength } from "./print-strength";
 
 // The art style: every battlefield is a plate from one portfolio of war
@@ -87,7 +87,7 @@ export function artStrength(
 ): number {
   if (asked === "natural") return 0;
   // The comic look is all or nothing (src/engine/render/comic-look.ts).
-  if (comicLook()) return 1;
+  if (asked ? asked === "comic" : comicLook()) return 1;
   const percent = asked ? Number(asked) : Number.NaN;
   return Number.isNaN(percent) ? chosen : Math.min(1, Math.max(0, percent / 100));
 }

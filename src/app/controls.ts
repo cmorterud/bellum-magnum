@@ -1,4 +1,5 @@
 // Keys, settings and the control hints.
+import { comicLook } from "../art-look";
 import { deathSequenceEnabled } from "../death-sequence";
 import { calmMotion, saveControls, keyLabel, type ControlAction, ownKeys } from "../controls";
 import { battleFxSettings } from "../battle-fx";
@@ -40,7 +41,7 @@ function applyAccessibility() {
   root.classList.toggle("hud-large", settings.hudScale > 1);
   root.classList.toggle("team-shapes", settings.teamShapes);
   soundCues.enabled = settings.soundCues;
-  if (settings.posterLook !== appliedLook) printSettings.strength = appliedLook = settings.posterLook;
+  if (settings.posterLook !== appliedLook && !comicLook()) printSettings.strength = appliedLook = settings.posterLook;
   audio?.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   if (!soundCues.enabled) soundCues.reset();
 }
