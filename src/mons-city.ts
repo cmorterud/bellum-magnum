@@ -9,9 +9,13 @@ import { buildShells } from "./shell-house";
 // the water). Cody, 2026-12-24: a city map that "emphasizes building to
 // building fighting". Blocks of brick houses stand round courtyards, cut by
 // three long streets and four cross streets, so that a squad may take the
-// street, the yards behind it, or go through the houses themselves. About one
-// house in three can be fought through (src/row-house.ts), always two side by
-// side with a hole between them; the rest close the block (src/shell-house.ts).
+// street, the yards behind it, or go through the houses themselves. About forty
+// houses, those between the canal and the town hall, can be fought through
+// (src/row-house.ts), always two side by side with a hole between them; the
+// rest close the block (src/shell-house.ts). The outer rows and the streets
+// behind the town hall were open too until 2026-12-29: men hardly fought there,
+// and every way through them made a bot's search for his own longer. An online
+// battle here took more of the server than on any other map.
 
 type Add = (id: string, x: number, z: number, w: number, d: number, h: number, kind?: Box["kind"], extra?: Partial<Box>) => Box;
 
@@ -73,6 +77,9 @@ export function* buildCity(map: MapDefinition, add: Add, bank: number) {
   // A street front of `count` houses facing `turns`: a pair you can enter and
   // shells for the rest, the pair at the row's start or its end.
   const front = (id: string, x: number, z: number, count: number, turns: 0 | 1 | 2 | 3, pairFirst: boolean, enterable = 2) => {
+    const signs = names();
+    // Shut up from end to end.
+    if (!enterable) return void buildShells(map, { id, x, z, baseY: bank, count, turns, variant: shop });
     const shells = count - enterable,
       total = rowLength(enterable) + (shells ? rowLength(shells) : 0),
       along = (t: number) => (turns % 2 ? { x, z: z + t } : { x: x + t, z });
@@ -84,16 +91,23 @@ export function* buildCity(map: MapDefinition, add: Add, bank: number) {
       count: enterable,
       turns,
       variant: shop,
-      signs: names(),
+      signs,
     });
     if (shells)
       buildShells(map, { id, ...along(-sign * (total / 2 - rowLength(shells) / 2)), baseY: bank, count: shells, turns, variant: shop + 1 });
   };
   // A block: a row on the street to its north and to its south, and a house
   // closing each side with an alley either end of it into the yard.
-  const block = (id: string, x: number, z: number, count: number, sides: readonly ("east" | "west")[] = ["east", "west"]) => {
-    front(`${id}-n`, x, z - rowOffset, count, 0, shop % 2 === 0);
-    front(`${id}-s`, x, z + rowOffset, count, 2, shop % 2 === 0);
+  const block = (
+    id: string,
+    x: number,
+    z: number,
+    count: number,
+    sides: readonly ("east" | "west")[] = ["east", "west"],
+    shut: readonly ("n" | "s")[] = [],
+  ) => {
+    front(`${id}-n`, x, z - rowOffset, count, 0, shop % 2 === 0, shut.includes("n") ? 0 : 2);
+    front(`${id}-s`, x, z + rowOffset, count, 2, shop % 2 === 0, shut.includes("s") ? 0 : 2);
     const half = (rowLength(2) + (count > 2 ? rowLength(count - 2) : 0)) / 2 - rowHouseRules.depth / 2;
     for (const side of sides)
       buildShells(map, {
@@ -106,30 +120,45 @@ export function* buildCity(map: MapDefinition, add: Add, bank: number) {
         variant: shop,
       });
   };
-  const C = cityColumns,
+  const both = ["east", "west"] as const,
+    C = cityColumns,
     [r0, r1, r2, r3] = cityRows;
   yield "map";
   block("quay-1", C.quay, r1, 3, ["east"]);
   block("quay-2", C.quay, r2, 3, ["east"]);
-  block("quay-3", C.quay, r3, 3, ["east"]);
+  block("quay-3", C.quay, r3, 3, ["east"], ["s"]);
   yield "map";
   block("rue-1", C.middle, r1, 4);
-  block("rue-3", C.middle, r3, 4);
+  block("rue-3", C.middle, r3, 4, both, ["s"]);
   front("brewery-row", C.middle, r0 + rowOffset, 4, 2, true);
   front("church-row", C.middle, r2 + rowOffset, 4, 2, false);
   yield "map";
-  block("clerc-0", C.market, r0, 4);
+  block("clerc-0", C.market, r0, 4, both, ["n"]);
   block("clerc-1", C.market, r1, 4);
   block("clerc-2", C.market, r2, 4);
   front("market-row", C.market, r3 + rowOffset, 4, 2, true);
   yield "map";
-  block("place-s", C.square, r3, 6);
+  block("place-s", C.square, r3, 6, both, ["s"]);
   front("place-nw", -92, -22.4, 4, 1, true);
   front("place-sw", -92, 22.4, 4, 1, false);
-  block("west-0", C.west, r0, 2, ["west"]);
-  block("west-1", C.west, r1, 2, []);
-  block("west-2", C.west, r2, 2, []);
-  block("west-3", C.west, r3, 2, ["west"]);
+  block("west-0", C.west, r0, 2, ["west"], ["n", "s"]);
+  block("west-1", C.west, r1, 2, [], ["n", "s"]);
+  block("west-2", C.west, r2, 2, [], ["n", "s"]);
+  block("west-3", C.west, r3, 2, ["west"], ["n", "s"]);
+
+  // The long streets end at a house and a yard wall either side of it, not at
+  // the wire: nothing lay down there but a dead end for bots to look into.
+  yield "map";
+  for (const [i, [x, z, count, gap]] of [
+    [49.5, 71.5, 1, 11.6],
+    [8.75, 71.5, 1, 13.1],
+    [-32.75, 71.5, 1, 13.1],
+    [10.35, -71.5, 2, 16.3],
+  ].entries()) {
+    buildShells(map, { id: `street-end-${i}`, x, z, baseY: bank, count, turns: z > 0 ? 0 : 2, variant: i * 3 });
+    const side = (gap - rowLength(count)) / 2;
+    for (const s of [-1, 1]) add(`street-end-wall-${i}-${s}`, x + (s * (gap - side)) / 2, z, side, 0.4, 2.6, "masonry", { maxHp: 200 });
+  }
 
   // D: the brewery. A brewing hall with a gallery over the vats.
   yield "map";
@@ -400,7 +429,7 @@ export function* buildCity(map: MapDefinition, add: Add, bank: number) {
       { feature: "workbench", x: 3.2, z: 0.2, w: 1.5, d: 1.8, h: 1 },
     ],
   });
-  buildRow(map, { id: "quay-0", x: 74, z: -69.6, baseY: bank, count: 2, turns: 1, variant: 2 });
+  buildShells(map, { id: "quay-0", x: 74, z: -69.6, baseY: bank, count: 2, turns: 1, variant: 2 });
   for (const [i, x] of [56.6, 66.8].entries())
     add(`goods-van-${i}`, x, -52, 7.4, 2.6, 3, "wood", {
       landmark: "railway-bridge",
