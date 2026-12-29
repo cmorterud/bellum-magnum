@@ -11,10 +11,10 @@ run-name: >-
       format('🚀 Production · {0}', github.sha) }}
 
 on:
-  # Every three hours while many threads merge at once (until 2026-12-29), then
-  # nightly. GitHub often starts these an hour or more late.
+  # Nightly, 12:17 AM in Detroit in winter. GitHub often starts these an hour or
+  # more late, once ten hours; start one by hand for what should be live sooner.
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 5 * * *"
   # "Run workflow" on main runs every check and publishes, at any time.
   # Tick "Deploy now" and the confirmation to skip the map renders. Tick "build
   # only" as well to ship as soon as the game compiles, as in a live playtest:
