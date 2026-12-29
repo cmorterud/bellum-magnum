@@ -6,6 +6,7 @@
 import "./site.css";
 import { publicAsset } from "../public-assets";
 import { inertOthers, wrapTab } from "../engine/ui/focus-trap";
+import { thisVisit } from "../this-visit";
 import { bindPhoneNotice, phoneNoticeHTML, touchVisit } from "../device-gate";
 import { LandingSoundscape } from "../landing-sound";
 import { countPage } from "../analytics";
@@ -126,6 +127,7 @@ export function startSite(params: URLSearchParams) {
     },
     play(query, card) {
       if (touchVisit.notice) {
+        thisVisit.phone(query);
         // The link it offers to send opens this battlefield on the computer.
         const map = query.get("map"),
           mode = query.get("mode");

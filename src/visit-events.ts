@@ -6,6 +6,7 @@ export const visitSteps = [
   "here", // The page is open and somebody is at it.
   "press", // Play pressed: the loading cover is up.
   "link", // The same, from a link or a refresh.
+  "phone", // Play tapped where there is no mouse: he is told it needs a computer.
   "loading", // Still loading; the text says at what.
   "ready", // Loaded, and waiting for a click.
   "battle", // The battle is on screen.

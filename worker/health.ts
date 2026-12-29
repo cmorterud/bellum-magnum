@@ -87,6 +87,7 @@ export async function healthReport(env: HealthEnv, nowMs: number, midnight: numb
     build: env.BUILD ?? "",
     now: playing,
     people: people && { played: count("played"), opened: count("opened") },
+    phones: people && { day: people[0]?.phones_day ?? 0, week: people[0]?.phones_week ?? 0 },
     days: days && days.map((d) => ({ at: midnight + d.slot * 86_400, people: d.people })),
     hours: hours && hours.map((h) => ({ at: h.slot * 3600, people: h.people })),
     visits: events && visitList(events, now),

@@ -139,6 +139,7 @@ const did = {
   here: (e) => "Opened " + (e.text || "the site"),
   press: (e) => "Pressed Play: " + place(e.map),
   link: (e) => "Opened from a link or a refresh: " + place(e.map),
+  phone: (e) => "Tapped Play on a phone or tablet: " + (place(e.map) || "a battle") + ". Told it needs a computer",
   loading: (e) => "Still loading after " + secs(e.n[0] / 1000) + (e.text ? " (" + e.text + ")" : ""),
   ready: (e) => "Loaded in " + secs(e.n[0] / 1000) + ", waiting for a click",
   battle: (e) => "Battle opened, " + secs(e.n[0] / 1000) + " to load",
@@ -192,6 +193,8 @@ function show(r) {
     : "Of " + plural(l.presses, "Play press", "Play presses") + " in the last 24 hours, " + l.opened + " opened the game" +
       (l.median != null ? ". Half took " + secs(l.median) + " or less, and the slowest " + secs(l.slowest.waited) + " (" + (place(l.slowest.map) || "unknown map") + ", " + device(l.slowest) + ")" : "") + "." +
       (l.changedMind ? " " + plural(l.changedMind, "person", "people") + " left within ${patientSeconds} seconds." : "") + (l.loading ? " " + l.loading + " loading now." : "");
+  el("phones").hidden = !r.phones?.week;
+  if (r.phones) el("phones").textContent = plural(r.phones.week, "visitor") + " tapped Play on a phone or tablet in the last 7 days, " + r.phones.day + " of them in the last 24 hours, and saw that the game needs a computer. They are not in the numbers above.";
   fill("bad", l ? l.bad.map(load) : [], l?.presses ? "None of them went on forever." : "");
   fill("visits", (r.visits ?? []).map(visit), r.visits ? "No visits in the last 6 hours." : cannot);
   el("maps").hidden = !r.maps?.length;
@@ -272,6 +275,7 @@ export function healthPage(): Response {
 
 <h2>Pressing Play</h2>
 <p id="loads"></p>
+<p id="phones" hidden></p>
 <ul class="list" id="bad"></ul>
 
 <h2>Visits</h2>

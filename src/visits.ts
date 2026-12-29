@@ -90,6 +90,14 @@ export class Visits {
     this.going = query;
   }
 
+  /** Play tapped on a phone, which stays on the site: it needs a computer. */
+  phone(query: URLSearchParams) {
+    const before = this.going;
+    this.going = query;
+    this.step("phone");
+    this.going = before;
+  }
+
   /** One thing that happened. Never throws. */
   step(step: VisitStep, text = "", n: number[] = []) {
     if (!this.send) return;
