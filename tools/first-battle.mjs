@@ -93,6 +93,7 @@ function eyes() {
     gunsReady: game.tick >= game.artillery.readyAt[p.team] && !game.artillery.missions.some((m) => m.team === p.team),
     mission: mission && { id: mission.id, shells: mission.launched },
     banner: banner && !banner.hidden ? banner.textContent : "",
+    notice: document.querySelector(".lost-graphics")?.textContent.trim().slice(0, 80),
     deathCard: document.querySelector(".death-card")?.textContent ?? "",
   };
 }
@@ -186,7 +187,8 @@ async function fight(now) {
   if (now.ammo > tally.ammo) tally.reloads++;
   tally.ammo = now.ammo;
   if (now.ammo === 0 && now.reserve > 0) await page.keyboard.press("KeyR");
-  if (!now.enemy) return walk(now);
+  // Nobody in sight, or nothing left to fire: on to the flag.
+  if (!now.enemy || !(now.ammo || now.reserve)) return walk(now);
   await hands.hold();
   await hands.aim(true);
   const { turn, up, metres } = now.enemy;
@@ -484,7 +486,16 @@ try {
     document.addEventListener("pointerlockchange", () => say(document.pointerLockElement ? "has the mouse" : "let the mouse go"), true);
     document.addEventListener("pointerlockerror", () => say("was refused the mouse"), true);
     document.addEventListener("visibilitychange", () => say(`is ${document.visibilityState}`), true);
-    addEventListener("blur", () => say("lost focus"), true);
+    addEventListener("blur", (e) => e.target === window && say("lost focus"), true);
+    addEventListener("webglcontextlost", () => say("lost the graphics card"), true);
+    addEventListener("webglcontextrestored", () => say("has the graphics card back"), true);
+    // Whether the game let the mouse go, and where, or the browser took it.
+    const letGo = document.exitPointerLock;
+    document.exitPointerLock = function () {
+      if (document.pointerLockElement)
+        say(`is letting the mouse go itself: ${Error().stack?.split("\n").slice(2, 6).join(" <").replace(/\s+/g, " ")}`);
+      return letGo.call(this);
+    };
     addEventListener("keydown", (e) => !e.repeat && /Escape|Enter|Tab/.test(e.code) && say(`heard ${e.code}`), true);
     // A picture that stood still while the battle went on: what he sees is then late, whatever the clock says.
     let last;
