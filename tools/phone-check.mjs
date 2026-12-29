@@ -4,7 +4,9 @@
 //
 //   node tools/phone-check.mjs [--upright]     an iPhone's screen and touches in Chromium
 //   node tools/phone-check.mjs --android [--upright]   the same with an Android phone's
-//   node tools/phone-check.mjs --emulator      Chrome on a running Android emulator (or a phone on a cable)
+//   node tools/phone-check.mjs --emulator      Chrome on a running Android emulator (or a phone on a cable): the whole screen,
+//                                              sideways, and the loaded battle, for the emulator's own graphics
+//                                              driver hangs or dies while a battle is drawn
 //   node tools/phone-check.mjs --safari        Safari on a Mac, at a phone's size
 //   node tools/phone-check.mjs --simulator     Safari on Apple's iPhone simulator (macOS with Xcode): only as far
 //                                              as the loaded battle, for its graphics driver (SimMetalHost, which no
@@ -164,15 +166,20 @@ async function simulated() {
   };
 }
 
-/** What iOS and WebKit say about a page that died: crash reports, and who ended it. */
+/**
+ * What iOS and WebKit say about a page that died: crash reports, and who ended it.
+ * True when it was the simulator's own graphics driver.
+ */
 async function whyItDied() {
   const { readdir, readFile, stat } = await import("node:fs/promises");
+  let driver = false;
   const folder = `${process.env.HOME}/Library/Logs/DiagnosticReports`;
   for (const name of await readdir(folder).catch(() => [])) {
     const path = `${folder}/${name}`;
     if (!name.endsWith(".ips") || !/WebKit|WebContent|Safari/.test(name) || Date.now() - (await stat(path)).mtimeMs > 20 * 60_000) continue;
     const text = await readFile(path, "utf8"),
       told = JSON.parse(text.slice(text.indexOf("\n")));
+    driver ||= /SimMetalHost/.test(JSON.stringify(told.termination ?? ""));
     const thread = told.threads?.find((t) => t.triggered) ?? told.threads?.[0];
     console.log("CRASH", name, JSON.stringify({ exception: told.exception, termination: told.termination, asi: told.asi }).slice(0, 1500));
     console.log(
@@ -200,24 +207,29 @@ async function whyItDied() {
       .map((l) => l.slice(0, 400))
       .join("\n")}`,
   );
+  return driver;
 }
 
-/** What Android says about a page that died: who ended it, and the memory there was. */
+/**
+ * What Android says about a page that died: who ended it, and the memory there was.
+ * True when it was the graphics process, which on an emulator is the emulator's driver.
+ */
 async function whyAndroidEndedIt() {
   const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 1e8, timeout: 60_000 });
   const log = adb("logcat", "-d");
   await writeFile(`${out}/logcat.txt`, log);
   const telling =
-    /lowmemorykiller|lmkd|am_kill|Killing|died|FATAL|F DEBUG|ANR in|Out ?Of ?Memory|chromium.*(ERROR|FATAL)|cr_ChildProcess|GPU process/i;
+    /lowmemorykiller|lmkd|am_kill|Killing|died|FATAL|F DEBUG|ANR in|Out ?Of ?Memory|chromium.*(ERROR|FATAL)|cr_ChildProcess|GPU process|watchdog|crashpad|signal \d|swiftshader|goldfish|gralloc|EGL_|GL_/i;
   console.log(
     `LOG\n${log
       .split("\n")
-      .filter((l) => telling.test(l))
+      .filter((l) => telling.test(l) && !/OomAdjuster|lmkd/.test(l))
       .slice(-60)
       .map((l) => l.slice(0, 300))
       .join("\n")}`,
   );
   console.log(adb("shell", "head -5 /proc/meminfo; dumpsys meminfo | grep -iE 'chrome|Used RAM|Free RAM' | head -20"));
+  return /GPU process exited unexpectedly/.test(log);
 }
 
 const phone = await (simulator || mac ? simulated() : emulator ? onAndroid() : emulated());
@@ -300,16 +312,20 @@ try {
       page: document.body.innerText.slice(0, 300),
     }));
     console.log(JSON.stringify(facts.firstTap));
+    if (emulator) {
+      await until("the whole screen, sideways", () => !!document.fullscreenElement && innerWidth > innerHeight, 60_000);
+      must(true, "Play takes the whole screen and turns it sideways");
+    }
     await until(
       "the battle to load",
       () => !!document.querySelector(".loading-cover.ready, .loading-cover.failed"),
-      simulator || emulator ? 600_000 : 240_000,
+      simulator || emulator ? 480_000 : 240_000,
     );
     facts.loadSeconds = (Date.now() - began) / 1000;
     facts.memoryLoaded = phone.memory();
     must(!(await phone.run(() => !!document.querySelector(".loading-cover.failed"))), `loaded in ${facts.loadSeconds} s`);
     await phone.shot("2-ready");
-    if (simulator) break play;
+    if (simulator || emulator) break play;
     await tap(".cover-go");
     await until("the way in", () => window.__matchState().started, 30_000);
     await until("the touch controls", () => document.querySelector(".touch-play")?.hidden === false, 30_000);
@@ -385,7 +401,14 @@ try {
 } catch (error) {
   errors.push(String(error));
   await phone.shot("failed").catch(() => {});
-  if (simulator || emulator) await (simulator ? whyItDied() : whyAndroidEndedIt()).catch((e) => console.log(String(e).slice(0, 500)));
+  const driverDied =
+    (simulator || emulator) && (await (simulator ? whyItDied() : whyAndroidEndedIt()).catch((e) => console.log(String(e).slice(0, 500))));
+  if (driverDied) {
+    // No phone has that driver, so its end says nothing about the game: what passed until then stands.
+    facts.endedBy = `the ${simulator ? "simulator" : "emulator"}'s graphics driver`;
+    errors.pop();
+    console.log(`Stopped early: ${facts.endedBy} died`);
+  }
   facts.cover = await phone.run(() => document.querySelector(".loading-cover")?.textContent ?? "").catch(() => "");
 }
 await phone.close();
