@@ -65,7 +65,8 @@ import { shiftClocks } from "./shift-clocks";
 import { advanceScenes, readyScenes, sceneCommand, sceneHolds } from "./phase-scenes";
 import { lullCommand } from "./lull";
 import type { MomentState } from "./moment-plan";
-import { advanceJob, jobWork, workJob, type SquadJob } from "./squad-job";
+import { advanceJob, workJob } from "./squad-job";
+import { jobWork, ledBy, type SquadJob } from "./job-state";
 import { advanceMoment, createMoment, workMoment } from "./moments";
 import { advanceMine, createMine, type MineState } from "./mine";
 import { advanceStrafes } from "./strafing-run";
@@ -639,7 +640,7 @@ export class Game {
   }
   // The skill settings a soldier of this side fights with.
   settingsOf(team: Team): BotSettings {
-    return this.sideSettings?.[team] ?? this.botSettings;
+    return ledBy(this, team, this.sideSettings?.[team] ?? this.botSettings);
   }
   emit(e: EventInput) {
     this.events.push({ ...e, id: ++this.sequence, tick: this.tick } as Event);

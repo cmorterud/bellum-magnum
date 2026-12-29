@@ -275,7 +275,10 @@ export interface OffensivePlan {
   ambush?: true;
   // Each side's big gun, which a co-op squad may be sent to blow up (src/squad-job.ts):
   // which of siegeGuns it is, and where the bomb goes.
-  guns?: Record<"blue" | "red", Vec & { gun: number }>;
+  guns?: Partial<Record<"blue" | "red", Vec & { gun: number }>>;
+  // Where such a squad may be sent for an enemy officer or a cut-off patrol (src/job-men.ts):
+  // whichever of them lie behind the enemy's line at the time.
+  jobPlaces?: Vec[];
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };

@@ -105,6 +105,21 @@ const tellCloses = () => {
   };
 };
 
+/**
+ * In the page, before its own code: while `__resting`, a frame a second. Pages already in the muster draw
+ * as fast as they can, and Chrome's graphics process then left the one still loading waiting for a single
+ * WebGL answer for minutes: 13 of 16 fourth pages on GitHub's Macs, none of 15 while the others rested
+ * (2026-12-29). Players have a graphics card each.
+ */
+const restWhenAsked = () => {
+  const frame = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (draw) => frame((now) => (window.__resting ? setTimeout(() => draw(performance.now()), 1000) : draw(now)));
+};
+const rest = (page, resting) =>
+  page.evaluate((on) => {
+    window.__resting = on;
+  }, resting);
+
 /** Megabytes the machine has moved out of its memory: a Mac with 7 GB can't hold four copies of the largest battles. */
 function swappedMB() {
   if (process.platform !== "darwin") return 0;
@@ -183,6 +198,7 @@ async function play(battle, index, playerCount) {
       pages.push(page);
       await watchForFreeze(page);
       await page.addInitScript(tellCloses);
+      await page.addInitScript(restWhenAsked);
       const who = `player ${i + 1}`;
       page.on("pageerror", (e) => problems.push(`${who}: ${e.stack?.slice(0, 1000) ?? e.message}`));
       page.on("crash", () => problems.push(`${who}: the page crashed`));
@@ -204,6 +220,7 @@ async function play(battle, index, playerCount) {
         timeout: loadLimitMs,
       });
       clearTimeout(slow);
+      await rest(page, true);
       if (Date.now() - asked > slowLoadMs) console.log(`     ${label}: ${who} got in after ${Math.round((Date.now() - asked) / 1000)} s`);
     }
     const socketsAtMuster = pages.map((page) => page.sockets);
@@ -214,6 +231,7 @@ async function play(battle, index, playerCount) {
         await page.waitForSelector("#primary:not([disabled])", { timeout: 60_000 });
         await page.evaluate(() => document.querySelector("#primary").click());
       }
+      await Promise.all(pages.map((page) => rest(page, false)));
       const asked = Date.now();
       let views;
       let saidAt = asked;

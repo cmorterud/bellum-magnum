@@ -274,7 +274,7 @@ export function nextAmbientShell(g: Game): { tick: number; target: Vec; team: Te
   const pick = ambientPick(g, copy);
   return pick && !quietGuns(g, pick.team) ? { tick: state.nextAt, ...pick } : null;
 }
-const quietGuns = (g: Game, team: Team) => !!g.job?.silent && g.job.team !== team;
+const quietGuns = (g: Game, team: Team) => g.job?.prize?.kind === "guns" && g.job.team !== team;
 function advanceAmbient(g: Game) {
   const state = g.artillery.ambient;
   if (g.phase !== "playing" || !g.artillery.enabled || !state.enabled || g.tick < state.nextAt) return;

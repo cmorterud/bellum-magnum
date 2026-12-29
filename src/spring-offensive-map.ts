@@ -1,3 +1,4 @@
+import { springPlaces } from "./job-places";
 import { groundHeight, type Box, type MapDefinition, type TrenchLine, type WireSegment } from "./map";
 import { seatCover } from "./seat-cover";
 import type { Vec } from "./engine/vec";
@@ -839,6 +840,7 @@ function* build() {
       // a line on a man near an open flag instead of twelve, and flanking was as common.
       teamSize: 40,
       lull: true,
+      jobPlaces: springPlaces,
       // How far back the British come up sets the balance: in bot matches Germany
       // won 0 of 3 with them 10 m nearer and 4 of 4 with them 10 m further back,
       // and 2 of 4 here (2026-12-25).

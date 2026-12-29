@@ -1,3 +1,4 @@
+import { ypresPlaces } from "./job-places";
 import { mineMoment } from "./mine-moment";
 import type { MomentPlan } from "./moment-plan";
 import { buildFarmFront, farmDrainage } from "./farm-front";
@@ -818,6 +819,7 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
     sectors: [...frontFlags.filter((s) => s.home === "red"), flagAt("E", "E", "red"), flagAt("F", "F", "red"), flagAt("G", "G", "red")],
     offensive: {
       ...ypresAttack,
+      jobPlaces: ypresPlaces,
       // Domination and capture the flag play the seven flags across the field.
       even: () => trenchMap,
     },

@@ -92,8 +92,8 @@ import { readParty, type Party } from "./party-id";
 // 124: the church tower's belfry and what it leaves (src/spring-offensive-map.ts): boxes both ends walk on.
 // 125: Ypres's flood ends at its banks, which no shell digs through (src/standing-water.ts): who wades, and where.
 // 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
-// 127: squad jobs (src/squad-job.ts): Snapshot.job and "job" events, and the German howitzer on Spring Offensive's attack.
-export const coopProtocol = 127;
+// 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
+export const coopProtocol = 128;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

@@ -1,3 +1,4 @@
+import { mapShowsEnemy } from "./job-state";
 import { playerSquad } from "./player-squads";
 import type { Game } from "./simulation";
 
@@ -6,26 +7,30 @@ import type { Game } from "./simulation";
 // other people in a co-op squad as larger white diamonds, so a teammate stands
 // out from the bots around them. White and a shape of its own rather than a
 // hue: green read almost the same as the enemy's red to red-green colour-blind
-// players. Enemies never show. Both maps paint these onto one small
+// players. Enemies show only while a co-op squad
+// has brought back a lost patrol (src/job-men.ts), as small red squares. Both maps paint these onto one small
 // 2D canvas each at the HUD's 20 Hz rather than one element per soldier, so
 // 64 allies cost one cheap repaint, not 64 layout boxes.
 export const allyColour = "#64bdd6";
 export const enemyColour = "#e2705c";
 export const teammateColour = "#ffffff";
 
-export type AllyMark = { x: number; z: number; y?: number; human: boolean; id: number; section?: boolean };
+export type AllyMark = { x: number; z: number; y?: number; human: boolean; id: number; section?: boolean; hostile?: true };
 
 // Living soldiers on the local player's side, the local player left out;
 // squadmates (co-op seats in the player's squad, src/player-squads.ts) come
 // last so they draw on top; other players in a public battle mark as allies.
 export function allyMarks(
-  g: Pick<Game, "players" | "localPlayerId" | "humanPlayerIds" | "localPlayer"> & Partial<Pick<Game, "sections">>,
+  g: Pick<Game, "players" | "localPlayerId" | "humanPlayerIds" | "localPlayer"> & Partial<Pick<Game, "sections" | "job">>,
 ): AllyMark[] {
   const team = g.localPlayer?.team,
     bots: AllyMark[] = [],
     people: AllyMark[] = [];
   if (!team) return bots;
   const own = new Set(g.sections?.[g.localPlayerId]?.men.map((m) => m.id));
+  if (mapShowsEnemy(g))
+    for (const p of g.players)
+      if (p.team !== team && p.hp > 0 && !p.away) bots.push({ x: p.x, z: p.z, y: p.y, human: false, id: p.id, hostile: true });
   for (const p of g.players) {
     if (p.id === g.localPlayerId || p.team !== team || p.hp <= 0) continue;
     const mark = {
@@ -60,9 +65,18 @@ export function fitCanvas(canvas: HTMLCanvasElement, width: number, height: numb
 }
 
 // One mark: bots a small blue dot, people a larger white diamond with a dark rim.
-export function drawAllyDot(ctx: CanvasRenderingContext2D, x: number, y: number, human: boolean, size = 1, section = false) {
+export function drawAllyDot(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  human: boolean,
+  size = 1,
+  section = false,
+  hostile = false,
+) {
   ctx.beginPath();
-  if (human) {
+  if (hostile) ctx.rect(x - 2.2 * size, y - 2.2 * size, 4.4 * size, 4.4 * size);
+  else if (human) {
     const r = 4.4 * size;
     ctx.moveTo(x, y - r);
     ctx.lineTo(x + r, y);
@@ -70,7 +84,7 @@ export function drawAllyDot(ctx: CanvasRenderingContext2D, x: number, y: number,
     ctx.lineTo(x - r, y);
     ctx.closePath();
   } else ctx.arc(x, y, (section ? 2.9 : 2.1) * size, 0, Math.PI * 2);
-  ctx.fillStyle = human ? teammateColour : allyColour;
+  ctx.fillStyle = hostile ? enemyColour : human ? teammateColour : allyColour;
   ctx.fill();
   ctx.lineWidth = human || section ? 1.4 : 0.9;
   // Your own section's dots are larger, rimmed in white.

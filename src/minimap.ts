@@ -462,7 +462,7 @@ export class Minimap {
       } else if (distance > reach) continue;
       // A man on another floor of a fort is drawn faint.
       ctx.globalAlpha = g.map.fort && a.y !== undefined && fortLevel(a.y) !== this.level ? 0.35 : 1;
-      drawAllyDot(ctx, mid + dx * scale, mid + dz * scale, a.human, this.frameSize < 150 ? 0.85 : 1, a.section);
+      drawAllyDot(ctx, mid + dx * scale, mid + dz * scale, a.human, this.frameSize < 150 ? 0.85 : 1, a.section, a.hostile);
     }
     ctx.globalAlpha = 1;
     // What the squad has pointed at, on the rim when it is farther off.

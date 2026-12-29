@@ -47,9 +47,10 @@ export const bundleBudgets = {
    * Up from 2296, reached to within 0.2 KB, for the turrets of Gallipoli's ships, below.
    * Up from 2298 for the church tower's statue and stones, below.
    * Up from 2300 for Basic training with a friend, below, and from 2302 for squad jobs.
-   * Up from 2309 for the same visit events as the website's, and each minute of play (src/visit-minutes.ts),
-   * and from 2313 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 1 KB. */
-  battleKb: 2315,
+   * Up from 2309 for the same visit events as the website's, and each minute of play (src/visit-minutes.ts).
+   * Up from 2313 for a squad's jobs about men, below,
+   * and from 2320 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB. */
+  battleKb: 2324,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -81,9 +82,11 @@ export const bundleBudgets = {
    * 2 KB. Up from 1444 for what a page needs to follow the course a squad's room runs (src/coop/drill.ts), 1 KB,
    * and from 1446 for controllers the browser doesn't know (src/engine/gamepad.ts) and their button names, 1.5 KB.
    * Up from 1448 for a co-op squad's jobs (src/squad-job.ts): their rules, the bots that guard the gun, and what is shown, 5 KB.
-   * Up from 1454 for the same, 0.6 KB, and from 1456 for scenery that can be laid on Ypres's bent front
-   * (src/ypres-bend-point.ts), 3 KB. */
-  ownCodeKb: 1460,
+   * Up from 1454 for the same, 0.6 KB.
+   * Up from 1456 for the jobs about an officer and a lost patrol (src/job-men.ts), which the page and the solo battle's worker
+   * both hold, with the walking they share with the stand-in players: 9 KB in all.
+   * Up from 1467 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB. */
+  ownCodeKb: 1470,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

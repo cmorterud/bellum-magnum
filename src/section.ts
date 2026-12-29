@@ -22,6 +22,7 @@ import { armoured } from "./iron-rules";
 import { eyeHeightOf } from "./crouch";
 import { viewDirection } from "./player-view";
 import { sectionOf, type Section, type SectionOrder, type Veteran } from "./section-roster";
+import { inPatrol } from "./job-state";
 import { soldierName, spareName } from "./soldier-names";
 import { botSmokeAvailable, lobSmoke } from "./smoke";
 import type { Command } from "./command";
@@ -116,6 +117,7 @@ function free(g: Game, q: Soldier) {
     standing(q) &&
     !armoured(q) &&
     !g.humanPlayerIds.includes(q.id) &&
+    !inPatrol(g, q.id) &&
     q.assaultId === null &&
     q.tank === undefined &&
     q.sidecar === undefined &&
