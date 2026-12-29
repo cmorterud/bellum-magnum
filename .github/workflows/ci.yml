@@ -857,7 +857,7 @@ jobs:
       # Co-op rooms that may run a round at once (src/coop/room-cap.ts); empty = the default.
       COOP_MAX_ROOMS: ${{ vars.COOP_MAX_ROOMS || '' }}
       # Battles on servers of their own: "on" or "off" (docs/BATTLE_SERVERS.md).
-      COOP_SERVERS: ${{ vars.COOP_SERVERS || 'off' }}
+      COOP_SERVERS: ${{ vars.COOP_SERVERS || 'on' }}
     steps:
       - uses: actions/checkout@v7
         with:
