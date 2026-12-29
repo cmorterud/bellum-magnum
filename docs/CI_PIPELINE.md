@@ -3,7 +3,7 @@
 One pipeline definition, `.github/workflows/ci.yml`, shows up as two workflows in the Actions list:
 
 - **PR checks** runs it for pull requests (and manual runs on any branch, which deploy nothing).
-- **Production deploy** (`.github/workflows/production.yml`) calls the same file with `production: true` every three hours (nightly from 2026-12-29), and by hand at any time. Merging deploys nothing by itself: a deploy ships everything merged since the last one. Every run there is a production deployment, and its graph shows the whole path. Its jobs are named `Pipeline / <job>`.
+- **Production deploy** (`.github/workflows/production.yml`) calls the same file with `production: true` every night, and by hand at any time. Merging deploys nothing by itself: a deploy ships everything merged since the last one. Every run there is a production deployment, and its graph shows the whole path. Its jobs are named `Pipeline / <job>`.
 
 The required check for merging is `checks-passed` (named `pr-ready` before 2026-12-06), from PR checks.
 

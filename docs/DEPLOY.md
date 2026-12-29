@@ -1,6 +1,6 @@
 # Production deploy runbook
 
-Production is the **Production deploy** workflow (`.github/workflows/production.yml`), which runs the pipeline in `ci.yml` every three hours (nightly from 2026-12-29) and by hand. See [CI_PIPELINE.md](CI_PIPELINE.md) for the jobs. This page lists the settings that live outside the repository: the one-time steps, and what to do when something drifts.
+Production is the **Production deploy** workflow (`.github/workflows/production.yml`), which runs the pipeline in `ci.yml` every night and by hand. See [CI_PIPELINE.md](CI_PIPELINE.md) for the jobs. This page lists the settings that live outside the repository: the one-time steps, and what to do when something drifts.
 
 The game is hosted on Cloudflare: one Worker, `sector-control-coop`, serves the built site as static assets at `https://bellummagnum.com/` and runs the co-op rooms, the War Office tally and the Training leaderboard on the same origin. Each production run ships both with `wrangler deploy --assets ...`, so the site and co-op server are the same version. It deploys twice: first the live pages with the new build's files beside them, then, once those files have answered for two minutes, the new pages. Cloudflare's locations take a deploy one after another, and a new page answered by one location could otherwise ask another for a file it doesn't have yet. The Worker is configured in code: `worker/wrangler.jsonc` (name, Durable Objects and migrations, logs). Change it there, never in the Cloudflare dashboard, because each deploy overwrites dashboard edits.
 
