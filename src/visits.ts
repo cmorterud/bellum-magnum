@@ -4,7 +4,7 @@ import { watchCover, type CoverNews } from "./loading-cover";
 import { visitId } from "./playing-now";
 import { saveKeys, saveStore, type SaveKey, type SaveStore } from "./save-store";
 import { gameMaps, isGameVisit } from "./visit";
-import { visitPath, visitProblem, type VisitEvent, type VisitPlace, type VisitStep } from "./visit-events";
+import { type phoneSteps, visitPath, visitProblem, type VisitEvent, type VisitPlace, type VisitStep } from "./visit-events";
 
 // What happens in one visit, for the owner's private health page
 // (worker/health.ts): the page opened, Play pressed, how the loading went,
@@ -90,11 +90,11 @@ export class Visits {
     this.going = query;
   }
 
-  /** Play tapped on a phone, which stays on the site: it needs a computer. */
-  phone(query: URLSearchParams) {
+  /** On a phone, which stays on the site; `query` is the battle he tapped Play for. */
+  phone(what: (typeof phoneSteps)[number], query?: URLSearchParams) {
     const before = this.going;
-    this.going = query;
-    this.step("phone");
+    this.going = query ?? before;
+    this.step("phone", what);
     this.going = before;
   }
 

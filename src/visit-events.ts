@@ -6,7 +6,7 @@ export const visitSteps = [
   "here", // The page is open and somebody is at it.
   "press", // Play pressed: the loading cover is up.
   "link", // The same, from a link or a refresh.
-  "phone", // Play tapped where there is no mouse: he is told it needs a computer.
+  "phone", // No mouse here: he is told it needs a computer (phoneSteps).
   "loading", // Still loading; the text says at what.
   "ready", // Loaded, and waiting for a click.
   "battle", // The battle is on screen.
@@ -17,6 +17,8 @@ export const visitSteps = [
   "error", // A script error: a number (onPage) when no field report tells of it too.
   "left", // The page is closed.
 ] as const;
+/** What a "phone" says: he saw the notice, tapped Play all the same, or took the link for his computer. */
+export const phoneSteps = ["told", "play", "link"] as const;
 export type VisitStep = (typeof visitSteps)[number];
 export const visitKinds = ["site", "alone", "practice", "coop", "public"] as const;
 export type VisitKind = (typeof visitKinds)[number];

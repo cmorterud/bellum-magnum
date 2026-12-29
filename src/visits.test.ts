@@ -92,10 +92,12 @@ describe("visits", () => {
   it("tells of a Play tap on a phone, which stays on the site", () => {
     const { visits, sent } = visit();
     visits.touch();
-    visits.phone(new URLSearchParams("map=verdun&mode=ctf&play=1"));
+    visits.phone("told");
+    visits.phone("play", new URLSearchParams("map=verdun&mode=ctf&play=1"));
     visits.step("left");
     expect(sent).toMatchObject([
-      { step: "phone", map: "verdun", load: 0 },
+      { step: "phone", text: "told", kind: "site" },
+      { step: "phone", text: "play", map: "verdun", load: 0 },
       { step: "left", kind: "site", map: "" },
     ]);
   });
