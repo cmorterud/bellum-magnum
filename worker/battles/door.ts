@@ -1,0 +1,36 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { roomPattern } from "../../src/coop/protocol";
+import { placeRoom, playerAddress, type BattleServers } from "../battle-place";
+import type { BattlesEnv } from "./env";
+export { BattleServer } from "./battle-server";
+export { RoomLinks } from "./room-links";
+export { ServerBook } from "./server-book";
+
+/** What the live Worker calls (worker/battle-place.ts). It has already checked who is asking. */
+export class Battles extends WorkerEntrypoint<BattlesEnv> {
+  place(room: string, build: string, start: boolean) {
+    return this.env.SERVERS.getByName(room).place(room, build, start);
+  }
+
+  fetch(request: Request) {
+    const room = new URL(request.url).pathname.split("/")[2] ?? "";
+    return this.env.SERVERS.getByName(room).fetch(request);
+  }
+}
+
+// The way in for the timing test alone (.github/workflows/room-trial.yml), on
+// a copy of this Worker. Only whoever holds the key gets in; with none set,
+// as on the one players use, nobody.
+export default {
+  async fetch(request, env, ctx) {
+    const room = new URL(request.url).pathname.match(/^\/coop\/([^/]+)(\/stats)?$/)?.[1];
+    if (!env.TRIAL_KEY || request.headers.get("X-Trial-Key") !== env.TRIAL_KEY) return new Response("Not found", { status: 404 });
+    if (!room || !roomPattern.test(room)) return new Response("Room not found", { status: 404 });
+    const battles = (ctx.exports as unknown as { Battles: BattleServers }).Battles;
+    if ((await placeRoom(battles, room, env.BUILD ?? "", async () => false)) !== "server")
+      return new Response("No server", { status: 503 });
+    const passed = playerAddress(request);
+    passed.headers.delete("X-Trial-Key");
+    return battles.fetch(passed);
+  },
+} satisfies ExportedHandler<BattlesEnv>;

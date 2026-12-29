@@ -6,6 +6,7 @@
 //
 //   node tools/full-battle.mjs [--maps spring-offensive,trenches,verdun] [--players 32]
 //     [--seconds 240]  each battle cut to this (30 to 480); without it they run as players get them, intro included
+//     [--servers]      the battle runs in a container, as live ones do (Docker, and npm run battles:build first; no memory readings)
 //     [--calm]         nobody leaves, drops out or reloads
 //     [--no-memory]    leaves out the readings of the server's memory, which hold it up for a moment
 //     [--processes 8] [--out playtest-artifacts/full-battle]
@@ -30,6 +31,7 @@ const maps = flag("maps", "spring-offensive,trenches,verdun").split(",");
 const count = Number(flag("players", "32"));
 const seconds = flag("seconds") && Number(flag("seconds"));
 const calm = argv.includes("--calm");
+const servers = argv.includes("--servers");
 const out = resolve(flag("out", "playtest-artifacts/full-battle"));
 const port = Number(flag("port", "8787"));
 const inspector = port + 1000;
@@ -55,10 +57,13 @@ bundle("tools/full-battle-players.ts", "players.mjs");
 
 // ---- the server ----
 const store = mkdtempSync(join(tmpdir(), "full-battle-"));
+// Wrangler gives --var to the first Worker alone; the second reads this file.
+const serverVars = "worker/battles/.dev.vars";
+if (servers) writeFileSync(serverVars, seconds ? `COOP_TEST_SECONDS=${seconds}\n` : "");
 const server = spawn(
   process.execPath,
   // biome-ignore format: a command line reads best as one
-  ["node_modules/wrangler/bin/wrangler.js", "dev", "--local", "--config", "worker/wrangler.jsonc", "--ip", "127.0.0.1", "--port", String(port),
+  ["node_modules/wrangler/bin/wrangler.js", "dev", "--local", "--config", "worker/wrangler.jsonc", ...(servers ? ["--config", "worker/battles/wrangler.jsonc"] : []), "--ip", "127.0.0.1", "--port", String(port),
     "--inspector-port", String(inspector), "--persist-to", store, ...(seconds ? ["--var", `COOP_TEST_SECONDS:${seconds}`] : [])],
   { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } },
 );
@@ -74,6 +79,7 @@ const stop = () => {
     /* already gone */
   }
   rmSync(store, { recursive: true, force: true });
+  if (servers) rmSync(serverVars, { force: true });
 };
 for (const signal of ["SIGINT", "SIGTERM"])
   process.on(signal, () => {

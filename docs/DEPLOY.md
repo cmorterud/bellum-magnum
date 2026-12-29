@@ -20,6 +20,9 @@ The first job of every production run (**Check production settings**, in `build`
 | `COOP_SQUADS` | variable | no | `off` closes open co-op squads (anyone's `?coop=sq-…` rooms) while the private test rooms keep working. Unset means open. See [COOP_TEST.md](COOP_TEST.md#open-squads). |
 | `COOP_TICK_RATE` | variable | no | `30` puts co-op rooms and public battles back to 30 steps a second from the next deploy. Unset means 60 (players on foot, rounds and grenades move 60 times a second; bots, vehicles and guns 30). Pages follow whatever rate the room says it runs at. |
 | `COOP_MAX_ROOMS` | variable | no | How many open squads and public battles may run a round at once, across the game (default 1,000, also the most it can be; one address may lead 2). A squad over the cap is told the front is full. Cost is held down by Cloudflare: the free plan stops at its daily allowance, and on the paid plan **Billing → Spend limits** stops usage at an amount you choose, with some delay. Players then read that online play may be full for today, and solo keeps working. Set a lower number here to stop sooner. |
+| `COOP_SERVERS` | variable | no | `on` runs online battles on servers of their own from the next deploy, `off` in the live Worker. [BATTLE_SERVERS.md](BATTLE_SERVERS.md) has this and the next three. |
+| `COOP_MAX_SERVERS`, `COOP_SERVER_HOURS` | variables | no | How many battle servers may run at once (default 10), and for how many hours a month in all (default 100). Past either, battles run in the live Worker. |
+| `ROOM_TRIAL_TOKEN` | room-trial environment secret | for battle servers | The key that deploys them. Without a working one the site still deploys, with a warning, and battles run in the live Worker. |
 
 Variables, `CLOUDFLARE_ACCOUNT_ID` and `COOP_STATS_TOKEN` live under the repository's **Settings → Secrets and variables → Actions**. PR runs leave every `VITE_` value empty and deploy nothing.
 

@@ -1,0 +1,43 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Online battles on servers of their own: one Cloudflare Container a room
+  // (docs/BATTLE_SERVERS.md). The live Worker (worker/wrangler.jsonc) reaches it
+  // as BATTLES, and keeps rooms itself whenever this one can't. It is a Worker
+  // of its own because the live one's deploy key may touch nothing else.
+  "name": "bellum-magnum-battles",
+  "main": "./door.ts",
+  "compatibility_date": "2026-11-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "containers": [
+    {
+      "class_name": "BattleServer",
+      // battle-server.ts chooses the size as it starts one. Cloudflare takes no
+      // limit on how many run at once here, and its spending limits leave
+      // containers out: server-book.ts holds both down.
+      "scheduling_policy": "durable_object",
+      "images": { "battle": { "dockerfile": "./Dockerfile" } }
+    }
+  ],
+  // What a room tells the rest of the game (room-links.ts).
+  "analytics_engine_datasets": [
+    { "binding": "COOP_STATS", "dataset": "coop_room_stats" },
+    { "binding": "FIELD_REPORTS", "dataset": "field_reports" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "SERVERS", "class_name": "BattleServer" },
+      { "name": "SERVER_BOOK", "class_name": "ServerBook" },
+      { "name": "SQUAD_LOBBY", "class_name": "SquadLobby", "script_name": "sector-control-coop" },
+      { "name": "WAR_OFFICE", "class_name": "WarOffice", "script_name": "sector-control-coop" },
+      { "name": "ERROR_WATCH", "class_name": "ErrorWatch", "script_name": "sector-control-coop" }
+    ],
+    // As for the live Worker's rooms: a deploy must not end a battle.
+    "code_update_strategy": { "mode": "deferred", "max_delay": 86400 }
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["BattleServer"] },
+    { "tag": "v2", "new_sqlite_classes": ["ServerBook"] }
+  ]
+}

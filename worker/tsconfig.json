@@ -4,5 +4,5 @@
     "lib": ["ES2022", "DOM"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["./coop.ts", "./leaderboard.ts", "./access.ts", "./squad-lobby.ts", "./trial/door.ts"]
+  "include": ["./coop.ts", "./leaderboard.ts", "./access.ts", "./squad-lobby.ts", "./battles/door.ts", "./battles/inside.ts"]
 }

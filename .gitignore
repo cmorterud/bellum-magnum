@@ -6,4 +6,6 @@ playtest-artifacts/
 dist-profile/
 profiles/
 dist-load/
-worker/trial/build/
+worker/battles/build/
+worker/battles/timing.jsonc
+worker/battles/.dev.vars

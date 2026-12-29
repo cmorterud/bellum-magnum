@@ -3,6 +3,7 @@ import { isBattleRoom, isSquadRoom } from "../src/coop/squads";
 import { RateLimit } from "../src/war-tally";
 import { liveRoom, roomAllowed, squadsOpen } from "./access";
 import { askAgain } from "./ask-again";
+import { findRoom } from "./battle-place";
 import type { Env } from "./coop";
 import { callerAddress, overLimit } from "./limits";
 import { requestOrigin } from "./origins";
@@ -27,7 +28,7 @@ export async function roomRequest(request: Request, env: Env): Promise<Response>
     // pipeline's private rooms aside: its profile run polls them).
     if (!liveRoom(env, statsRoom) && (await overLimit(env.COOP_STATS_LIMIT, `stats:${callerAddress(request)}`)))
       return new Response("Too many lookups from this address. Wait a minute.", { status: 429 });
-    return env.COOP_ROOMS.getByName(statsRoom).fetch(request);
+    return (await findRoom(env, statsRoom, false)).fetch(request);
   }
   const [, room, setup] = url.pathname.match(/^\/coop\/([^/]+)(\/setup)?$/) ?? [];
   if (!room || !roomPattern.test(room)) return new Response("Room not found", { status: 404 });
@@ -44,10 +45,10 @@ export async function roomRequest(request: Request, env: Env): Promise<Response>
     if ((await overLimit(env.COOP_JOIN_LIMIT, `join:${address}`)) || !squadJoins.take(address, Date.now()))
       return new Response("Too many squad connections from this address. Try again in a few minutes.", { status: 429 });
   }
-  if (!setup) return env.COOP_ROOMS.getByName(room).fetch(request);
+  if (!setup) return (await findRoom(env, room, true)).fetch(request);
   // What the room is fighting, so an invite page opened without it (or on
   // another battlefield or side) can follow before anyone picks a kit.
-  const answer = await askAgain(async () => env.COOP_ROOMS.getByName(room).currentSetup(), "Room setup");
+  const answer = await askAgain(async () => (await findRoom(env, room, false)).currentSetup(), "Room setup");
   return Response.json(
     { setup: answer },
     { headers: { "Access-Control-Allow-Origin": origin!, "Cache-Control": "no-store", Vary: "Origin" } },
