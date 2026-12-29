@@ -208,7 +208,7 @@ function show(r) {
   el("blockedbox").hidden = !blocked.length;
   el("blocked").replaceChildren(...blocked.map(error));
 }
-let asking = false;
+let asking = false, missed = false;
 async function look() {
   if (asking || document.hidden) return;
   asking = true;
@@ -218,8 +218,11 @@ async function look() {
     if (!reply.ok) throw Error("down");
     show(await reply.json());
     el("problem").hidden = true;
+    missed = false;
   } catch (e) {
     console.error(e);
+    // A phone cuts off what was on its way when the page was put aside: ask once more before saying so.
+    if (!missed) { missed = true; setTimeout(look, 2000); return; }
     el("problem").hidden = false;
     if (!latest) el("verdict").textContent = "Can't tell";
   } finally { asking = false; }
