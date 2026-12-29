@@ -43,35 +43,54 @@ export function readInputSupport(): InputSupport {
 // player asks to try anyway.
 export const touchVisit = { notice: false };
 
+const cannotPlay = "You can't play this on a phone or tablet";
+const needs = "Bellum Magnum needs a computer with a keyboard and mouse, or a controller.";
+
+/** The first thing on every page of the website on a phone, before anything says Play. */
+export function phoneBannerHTML(canShare: boolean): string {
+  return `<div class="phone-banner" role="note">
+  <b>${cannotPlay}</b>
+  <p>${needs}</p>
+  <button type="button" class="s-button" data-send-link>${canShare ? "Send the link to my computer" : "Copy the link for later"}</button>
+  <p class="device-gate-status" role="status"></p>
+</div>`;
+}
+
+export function bindPhoneBanner(banner: HTMLElement) {
+  const status = banner.querySelector<HTMLElement>(".device-gate-status")!;
+  banner.querySelector<HTMLButtonElement>("[data-send-link]")!.onclick = () => void sendLink(status);
+}
+
 export function phoneNoticeHTML(canShare: boolean): string {
   return `<div class="phone-notice" role="note">
-  <div><b>Play this on a computer</b>
-  <p>Bellum Magnum needs a keyboard and mouse, or a controller. Send yourself the link and open it on a computer.</p>
+  <div><b>${cannotPlay}</b>
+  <p>${needs} Send yourself the link and open it there.</p>
   <p class="device-gate-status" id="phone-notice-status" role="status"></p></div>
   <div class="phone-notice-actions"><button type="button" id="phone-notice-link">${canShare ? "Share link" : "Copy link"} <span>→</span></button>
   <button type="button" class="device-gate-anyway" id="phone-notice-anyway">Try anyway</button></div>
 </div>`;
 }
 
+/** Shares this page's address, or copies it, or at worst writes it out in `status`. */
+async function sendLink(status: HTMLElement) {
+  const url = location.href.split("#")[0];
+  try {
+    if (typeof navigator.share === "function") {
+      await navigator.share({ title: "Bellum Magnum", url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    status.textContent = "Link copied. Open it on your computer.";
+  } catch (error) {
+    if ((error as Error)?.name === "AbortError") return;
+    status.textContent = url;
+  }
+}
+
 /** Wires the notice's buttons in `root`; resolves when the player chooses to load the battle anyway. */
 export function bindPhoneNotice(root: ParentNode): Promise<void> {
-  const canShare = typeof navigator.share === "function";
   const status = root.querySelector<HTMLElement>("#phone-notice-status")!;
-  const share = async () => {
-    const url = location.href.split("#")[0];
-    try {
-      if (canShare) {
-        await navigator.share({ title: "Bellum Magnum", url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      status.textContent = "Link copied. Open it on your computer.";
-    } catch (error) {
-      if ((error as Error)?.name === "AbortError") return;
-      status.textContent = url;
-    }
-  };
-  root.querySelector<HTMLButtonElement>("#phone-notice-link")!.onclick = share;
+  root.querySelector<HTMLButtonElement>("#phone-notice-link")!.onclick = () => void sendLink(status);
   return new Promise((resolve) => {
     root.querySelector<HTMLButtonElement>("#phone-notice-anyway")!.onclick = () => resolve();
   });

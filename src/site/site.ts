@@ -6,7 +6,7 @@
 import "./site.css";
 import { publicAsset } from "../public-assets";
 import { inertOthers, wrapTab } from "../engine/ui/focus-trap";
-import { bindPhoneNotice, phoneNoticeHTML, touchVisit } from "../device-gate";
+import { bindPhoneBanner, bindPhoneNotice, phoneBannerHTML, phoneNoticeHTML, touchVisit } from "../device-gate";
 import { LandingSoundscape } from "../landing-sound";
 import { countPage } from "../analytics";
 import { loadRecord, nameIsStored, saveRecord, settleOpenBattle, type ServiceRecord } from "../career";
@@ -88,6 +88,13 @@ export function startSite(params: URLSearchParams) {
   const main = root.querySelector<HTMLElement>("main")!,
     nav = root.querySelector<HTMLElement>(".site-nav")!,
     play = root.querySelector<HTMLButtonElement>(".nav-play")!;
+  // A phone can't play, and is told so before anything else, on every page.
+  if (touchVisit.notice) {
+    const banner = html(phoneBannerHTML(typeof navigator.share === "function"));
+    bindPhoneBanner(banner);
+    main.before(banner);
+    root.classList.add("phone-visit");
+  }
   const sound = new LandingSoundscape(!navigator.webdriver);
   play.before(sound.button("nav-sound"));
   sound.listen(root);
