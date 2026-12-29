@@ -69,6 +69,11 @@ export const coveredRules = {
   // stopped for every enemy in sight stood still half the time, and one in
   // three ever arrived.
   fightWithin: 14,
+  // Coming out they run for the flag the same way, until this near it, metres,
+  // or for this long: its defenders look the other way, and the reserves
+  // coming up from behind do not.
+  rushTo: 16,
+  rushTicks: 15 * 30,
 };
 
 export interface Drill {
@@ -85,7 +90,7 @@ export interface Drill {
   passed: Map<number, number>;
   // When the first of them came to the end of a covered way, and once they go in.
   gathering?: number;
-  gone?: boolean;
+  gone?: number;
 }
 // The stretch of covered way that takes a squad from `centre` round `flag`.
 export function coveredApproach(ways: readonly (readonly Vec[])[], centre: Vec, flag: Vec): Vec[] | undefined {
@@ -195,7 +200,7 @@ export function flankPoint(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): Ve
 // Whether a squad at the end of its covered way goes in: enough of it is up, or
 // the first there has waited long enough.
 function gathered(g: AiWorld, drill: Drill) {
-  if (drill.gone) return true;
+  if (drill.gone !== undefined) return true;
   drill.gathering ??= g.tick;
   const end = drill.way[drill.way.length - 1];
   let living = 0,
@@ -206,18 +211,24 @@ function gathered(g: AiWorld, drill: Drill) {
     living++;
     if (Math.hypot(q.x - end.x, q.z - end.z) <= coveredRules.gatherWithin) up++;
   }
-  drill.gone = up >= living * coveredRules.gather || g.tick - drill.gathering >= coveredRules.gatherTicks;
-  return drill.gone;
+  if (up < living * coveredRules.gather && g.tick - drill.gathering < coveredRules.gatherTicks) return false;
+  drill.gone = g.tick;
+  return true;
 }
 // Whether he has come to the end of the covered way and waits there for the rest.
 export function flankWaits(p: AiSoldier, s: AiSquad | undefined): boolean {
   const drill = s && drills.get(s);
-  return !!drill && drill.gathering !== undefined && !drill.gone && drill.party.has(p.id) && drill.passed.get(p.id) === drill.way.length;
+  return !!drill && drill.gathering !== undefined && drill.gone === undefined && drill.party.has(p.id) && drill.passed.get(p.id) === drill.way.length;
 }
-// Whether he is on his way round by a covered way, and has not come out yet.
-export function goingRound(p: AiSoldier, s: AiSquad | undefined): boolean {
+// Whether he is on his way round by a covered way, or running in from the end of it.
+export function goingRound(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): boolean {
   const drill = s && drills.get(s);
-  return drill?.kind === "coveredWay" && drill.flag === p.objective && drill.party.has(p.id) && !drill.done.has(p.id);
+  if (drill?.kind !== "coveredWay" || drill.flag !== p.objective || !drill.party.has(p.id)) return false;
+  if (!drill.done.has(p.id)) return true;
+  const flag = g.sectors[drill.flag];
+  return (
+    drill.gone !== undefined && g.tick - drill.gone < coveredRules.rushTicks && Math.hypot(p.x - flag.x, p.z - flag.z) > coveredRules.rushTo
+  );
 }
 // A flanker with no way to the point goes in with the rest.
 export function flankUnreachable(p: AiSoldier, s: AiSquad | undefined) {

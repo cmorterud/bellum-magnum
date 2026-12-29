@@ -319,7 +319,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   if (escape) return escape;
   const charge = chargeCommand(g, p);
   if (charge) return charge;
-  const coverReaction = goingOver(g, p) || goingRound(p, g.tactics && squadOf(g, p)) ? null : reactionCoverCommand(g, p);
+  const coverReaction = goingOver(g, p) || goingRound(g, p, g.tactics && squadOf(g, p)) ? null : reactionCoverCommand(g, p);
   if (coverReaction) return coverReaction;
   const duck = suppressionCommand(g, p);
   if (duck) return braceCommand(g, p, duck);
@@ -352,7 +352,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   const raid = part?.goal ?? ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p) ?? momentGoal(g, p);
   const station = raid ? undefined : firingPosition(g, p),
     over = !raid && goingOver(g, p),
-    hidden = !raid && !station && !over && goingRound(p, squad);
+    hidden = !raid && !station && !over && goingRound(g, p, squad);
   if (g.tick >= p.nextThink && p.assaultId === null) {
     p.nextThink = g.tick + 30;
     const ordered = station || raid ? undefined : (calledFlag(g, p) ?? waveFlag(g, p) ?? squadObjective(g, p));

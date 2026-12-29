@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { battlefields } from "../battlefields";
 import { battleModes } from "../battle-modes";
 import { commandHive, type Mission } from "./commander";
-import { coveredRules, flankPoint, flankUnderWay, flankWaits, leadSection, sectionRules, squadDrill } from "./section";
+import { coveredRules, flankPoint, flankUnderWay, flankWaits, goingRound, leadSection, sectionRules, squadDrill } from "./section";
 import { reportSighting } from "./picture";
 import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";
@@ -147,6 +147,13 @@ test("the share of attacking squads the plan names goes round by the covered way
   g.tick++;
   expect(flankPoint(g, p, sent[0])).toBeNull();
   expect(flankWaits(p, sent[0])).toBe(false);
+  // Then he runs for the flag, past men farther off, until he is on it or the rush is spent.
+  expect(goingRound(g, p, sent[0])).toBe(true);
+  Object.assign(p, { x: flag.x, z: flag.z });
+  expect(goingRound(g, p, sent[0])).toBe(false);
+  Object.assign(p, way.at(-1));
+  g.tick += coveredRules.rushTicks;
+  expect(goingRound(g, p, sent[0])).toBe(false);
   // With the squad up beside him, they go at once.
   for (const id of sent[1].members) Object.assign(g.players[id], way.at(-1), { objective: index });
   expect(flankPoint(g, g.players[sent[1].members[0]], sent[1])).toBeNull();

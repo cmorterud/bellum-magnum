@@ -880,7 +880,7 @@ function* build() {
       jobPlaces: springPlaces,
       // The balance: with squads coming round behind each flag Germany won 20 of 24
       // bot matches at equal levels (16 of 24 before them), some three minutes sooner,
-      // even with its men back 10 m farther off for the second and third flags of a
+      // even with its men coming back 10 m farther off for the second and third flags of a
       // lane. So it has less time than it had, 460 s and 280 (2026-12-29).
       phases: [
         { flags: ["G", "H", "I"], spawn: { blue: { x: -62, z: 0 }, red: { x: 92, z: 0 } } },
