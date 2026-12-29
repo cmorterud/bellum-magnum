@@ -86,7 +86,7 @@ it("keeps bots firing only within their own engagement range, not the round's re
   expect(botLongRange.reach).toBeLessThan(projectileRange / 4);
 });
 
-it("draws every ball round at least a couple of pixels wide, even end-on and far away", () => {
+it.each(["ball", "own", "tracer", "snap"] as const)("draws every %s round pixels wide, even end-on and far away", (kind) => {
   const eye = { x: 0, y: 2, z: 0 };
   for (const [z, dz] of [
     [-200, -1],
@@ -94,18 +94,31 @@ it("draws every ball round at least a couple of pixels wide, even end-on and far
     [-150, 0],
   ] as const) {
     const c = new BattleFxCore(() => 0, { quality: "high", night: false, earth: earthTint("earth") });
-    c.streaks.push({ x: 0, y: 2, z, dx: dz ? 0 : 1, dy: 0, dz, length: 3, kind: "ball" });
+    c.streaks.push({ x: 0, y: 2, z, dx: dz ? 0 : 1, dy: 0, dz, length: 3, kind });
     const fire = new FxQuads(battleFxLimits.fire + 600),
       smoke = new FxQuads(battleFxLimits.smoke + 300);
     fire.begin([eye.x, eye.y, eye.z], [1, 0, 0], [0, 1, 0]);
     smoke.begin([eye.x, eye.y, eye.z], [1, 0, 0], [0, 1, 0]);
     c.write(fire, smoke, eye);
-    // A streak, which has no width to show when it comes straight at the eye, and a glint at its head.
-    expect(smoke.end()).toBe(dz ? 0 : 1);
-    expect(fire.end()).toBe(1);
-    // The glint is a camera-facing sprite: it shows even when the streak is seen end-on.
-    const p = fire.positions,
-      width = Math.hypot(p[3] - p[0], p[4] - p[1], p[5] - p[2]);
-    expect(width / Math.abs(z)).toBeGreaterThanOrEqual(roundRules.minAngle * roundRules.head * 0.99);
+    // A streak, which has no width to show when it comes straight at the eye, and a head of a few squares.
+    const streak = dz ? 0 : 1;
+    expect(smoke.end()).toBe(streak + 3);
+    expect(fire.end()).toBe(streak + 4);
+    // The head is a camera-facing sprite: it shows even when the streak is seen end-on, inside its dark rim.
+    const width = ({ positions: p }: FxQuads) =>
+      Math.hypot(p[streak * 12 + 3] - p[streak * 12], p[streak * 12 + 4] - p[streak * 12 + 1], p[streak * 12 + 5] - p[streak * 12 + 2]) /
+      Math.abs(z);
+    const { minAngle, head, rim } = roundRules[kind];
+    expect(width(fire)).toBeGreaterThanOrEqual(minAngle * head * 0.99);
+    expect(width(smoke)).toBeGreaterThanOrEqual((minAngle * head + rim) * 0.99);
+    // Filled from edge to edge: a soft picture this small would fade to nothing.
+    expect(new Set([0, 2, 4, 6].map((i) => fire.uvs[streak * 8 + i])).size).toBe(1);
+  }
+});
+
+it("draws the player's own rounds plainest of all", () => {
+  for (const kind of ["ball", "tracer", "snap"] as const) {
+    expect(roundRules.own.minAngle * roundRules.own.head).toBeGreaterThan(1.5 * roundRules[kind].minAngle * roundRules[kind].head);
+    expect(roundRules.own.rim).toBeGreaterThan(roundRules[kind].rim);
   }
 });

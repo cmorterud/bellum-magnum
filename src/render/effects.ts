@@ -32,7 +32,7 @@ import { eyeHeightOf } from "../crouch";
 import { WeaponFx } from "../weapon-fx";
 import { blastKind, blastMarkRules, type BlastKind } from "../battle-fx";
 import { shellStreak } from "../shell-streak";
-import { wakeId } from "../round-wakes";
+import { roundRules, wakeId } from "../round-wakes";
 import { fieldGunMuzzle, tankGunMuzzle, tracerEvery, tracerRound } from "../muzzle-blast";
 import { heatRules } from "../weapon-heat";
 import { firstPersonView, barrelEnd, viewDirection } from "../player-view";
@@ -281,6 +281,8 @@ export function blastMarks(self: Renderer, at: V3, kind: BlastKind, seed: number
   if (blastMarkRules.hardGround.has(groundMaterial(self.map)) && Math.abs(at.y - ground) < 0.6)
     core.mark({ x: at.x, y: ground + 0.02, z: at.z }, { x: 0, y: 1, z: 0 }, "scorch", size * 1.2, seed + 9.1);
 }
+/** Metres of glowing streak behind the player's own rounds. */
+const ownStreak = 14;
 export function drawProjectiles(self: Renderer, g: RenderScene, alpha: number) {
   if (!g.projectiles.length) return;
   const core = self.battle().core,
@@ -303,13 +305,19 @@ export function drawProjectiles(self: Renderer, g: RenderScene, alpha: number) {
       along = ex * dx + ey * dy + ez * dz;
     const back = Math.max(-speed / 30, Math.min(0, along));
     const miss = Math.hypot(ex - dx * back, ey - dy * back, ez - dz * back);
-    const snap = !lit && p.actor !== self.localPlayerId && miss < 2.2 && along < 0;
+    const own = p.actor === self.localPlayerId;
+    const snap = !lit && !own && miss < 2.2 && along < 0;
     // A far ball round is drawn longer, up to one tick's flight, so its
     // motion reads at a distance as well as its streak.
     const far = Math.hypot(ex, ey, ez);
-    const length = Math.max(0.12, Math.min(lit ? 9 : snap ? 5 : Math.min(speed / 30, 3 + far * 0.04), travelled));
-    // The player's own wake starts clear of his sights.
-    const flown = Math.max(0, travelled - (p.actor === self.localPlayerId ? 4 : 0));
+    // The player's own streak is long, for he sees it from behind; it and its
+    // wake start clear of his sights.
+    const flown = Math.max(0, travelled - (own ? 4 : 0));
+    if (own && !flown) continue;
+    const length = Math.max(
+      0.12,
+      own ? Math.min(ownStreak, flown) : Math.min(lit ? 9 : snap ? 5 : Math.min(speed / 30, 3 + far * 0.04), travelled),
+    );
     core.streaks.push({
       x,
       y,
@@ -318,7 +326,8 @@ export function drawProjectiles(self: Renderer, g: RenderScene, alpha: number) {
       dy,
       dz,
       length,
-      kind: lit ? "tracer" : snap ? "snap" : "ball",
+      ...(lit && own ? { width: Math.max(roundRules.own.width, far * roundRules.own.minAngle) } : {}),
+      kind: lit ? "tracer" : own ? "own" : snap ? "snap" : "ball",
       id: wakeId.round(p.id),
       speed,
       flown,

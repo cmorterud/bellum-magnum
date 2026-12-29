@@ -310,6 +310,19 @@ export class FxQuads {
     this.colors[q * 16 + 3] = this.colors[q * 16 + 15] = a;
     return true;
   }
+  /**
+   * Fills the quad just written with the middle of its atlas cell, edge to edge. A few pixels
+   * across, a soft-edged picture shrinks away to nothing; this stays as bright as it was asked for.
+   */
+  flat(frame: number) {
+    const o = (this.count - 1) * 8,
+      u = ((frame % this.columns) + 0.5) / this.columns,
+      v = ((Math.floor(frame / this.columns) % this.rows) + 0.5) / this.rows;
+    for (let i = 0; i < 8; i += 2) {
+      this.uvs[o + i] = u;
+      this.uvs[o + i + 1] = v;
+    }
+  }
   /** A ribbon of light: what fades is its colour as well as how much it covers. */
   glowRibbon(tail: Point, head: Point, tailWidth: number, headWidth: number, frame: number, tint: Point, solid: number, tailGlow = 0) {
     if (!this.ribbon(tail, head, tailWidth, headWidth, frame, tint, solid * tailGlow, solid)) return false;

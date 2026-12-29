@@ -26,7 +26,8 @@ import { deviceChunks } from "./shader-chunks";
 //   nearer than `viewModelDepth` take their history from the same screen spot.
 // - More of the current frame the faster a pixel moves on screen: turning
 //   stays sharp, holding still converges to the smoothest edges.
-// - Luma-weighted blend so a muzzle flash or shell burst (HDR, many times
+// - Fire, bullets above all, shows whole in the frame it is drawn in.
+// - Luma-weighted blend so what is left of a muzzle flash or shell burst (HDR, many times
 //   brighter than the scene) cannot leave a bright trail or flicker.
 // - The alpha channel carries the keylines of a printed scene (print-look.ts),
 //   found from the same jittered depth and settled the same way. Where no edge
@@ -55,6 +56,12 @@ export const temporalAa = {
   // afresh; off an edge, this share of what a passing shape left goes each frame.
   jumpPixels: 48,
   edgeFade: 0.8,
+  // Fire is taken at once from the first of these to the second (how far red
+  // stands over blue in the scene's own light, which no lit surface reaches).
+  // A bullet is in one place for one frame: blended like the rest, it was a
+  // few hundredths of itself and nobody saw it. So is what lies right beside
+  // it, or a round would lose its dark rim.
+  hot: [0.6, 0.95],
   // Neighbourhood standard deviations the history may sit from the mean.
   clipSigma: 1.25,
   // Extra contrast-adaptive sharpening on top of the finish's (post-finish.ts)
@@ -126,9 +133,12 @@ void main() {
   vec3 current = toYCoCg(source.rgb);
   vec3 m1 = vec3(0.0);
   vec3 m2 = vec3(0.0);
+  float hot = 0.0;
   for (float x = -1.0; x <= 1.0; ++x) {
     for (float y = -1.0; y <= 1.0; ++y) {
-      vec3 s = toYCoCg(bmGlowOn(texture2D(sourceTexture, uv0 + vec2(x, y) / textureSize).rgb, lit, air));
+      vec3 raw = texture2D(sourceTexture, uv0 + vec2(x, y) / textureSize).rgb;
+      hot = max(hot, raw.r - raw.b);
+      vec3 s = toYCoCg(bmGlowOn(raw, lit, air));
       m1 += s;
       m2 += s * s;
     }
@@ -162,6 +172,7 @@ void main() {
   float blend = mix(${f(t.stillBlend)}, ${f(t.movingBlend)}, clamp(pixels / ${f(t.fastPixels)}, 0.0, 1.0));
   // What was there before a burst is too dark now: kept, it left dark specks in the grass.
   float fresh = max(blend, bmGlowRise * clamp(lit.r * 8.0, 0.0, 1.0));
+  fresh = max(fresh, smoothstep(${f(t.hot[0])}, ${f(t.hot[1])}, hot));
   float wCurrent = fresh / (1.0 + current.x);
   float wHistory = (1.0 - fresh) / (1.0 + history.x);
   vec3 resolved = (current * wCurrent + history * wHistory) / (wCurrent + wHistory);
