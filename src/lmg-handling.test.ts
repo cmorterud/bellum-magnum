@@ -57,8 +57,10 @@ it("slows a gunner carrying the gun, most of all with the sights up", () => {
 });
 
 it("lets a rifleman out-shoot a held light machine gun at range, and a braced one out-shoot the rifleman", () => {
-  const smle = weaponStats.find((w) => w.name === "SMLE Mk III")!;
-  const rifle = duel(smle, { label: "standing" }, 60, 200).seconds;
+  // A bot's rifle, which needs two hits to the chest: a player's kills with the first (Cody, 2026-12-29).
+  const smle = weaponStats.find((w) => w.name === "SMLE Mk III")!,
+    botSmle = { ...smle, damage: { ...smle.damage, chest: smle.botChest! } };
+  const rifle = duel(botSmle, { label: "standing" }, 60, 200).seconds;
   for (const name of ["Lewis Mk I", "MG 08/15", "Chauchat"]) {
     const w = weaponStats.find((s) => s.name === name)!;
     expect(duel(w, { label: "standing" }, 60, 200).seconds).toBeGreaterThan(rifle * 1.5);

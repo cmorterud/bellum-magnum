@@ -9,7 +9,6 @@ import { missionHurt } from "../missions/crew";
 import { armoured, strikePlate } from "../iron-rules";
 import { isFieldGun, rayShields } from "../field-guns";
 import { dismount, emplacementView, type Emplacement } from "../emplacements";
-import { chestHit } from "../rifle-trial";
 import { damageAt, type HitZone } from "../weapon-stats";
 import { rememberWound, reportDeath, type DamageDetails, type Wound } from "../combat-history";
 import { recordHit } from "../hit-reaction";
@@ -585,8 +584,7 @@ export function projectileDamage(g: Game, shot: Projectile, at: V3, victim: Sold
   const distance = shot.origin ? Math.hypot(at.x - shot.origin.x, at.y - shot.origin.y, at.z - shot.origin.z) : 0;
   shot.zone = zone;
   if (!stats) return shot.damage ?? 25;
-  const usual = damageAt(stats, zone, distance);
-  return (zone === "chest" ? chestHit(g, usual, shot, stats.role, distance) : usual) * (shot.penetrated ? timberPassDamage : 1);
+  return damageAt(stats, zone, distance, !g.humanPlayerIds.includes(shot.actor)) * (shot.penetrated ? timberPassDamage : 1);
 }
 
 export function impact(g: Game, shot: Projectile, at: V3, victim?: Soldier, from = at) {

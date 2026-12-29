@@ -199,7 +199,7 @@ const descriptions: Record<Loadout, { name: string; tagline: string; description
   rifleman: {
     name: "Rifleman",
     tagline: "Good at everything. Start here",
-    description: "Take the flags. The rifle kills with one head shot or two body shots. Use the bayonet and grenades up close.",
+    description: "Take the flags. The rifle kills with one shot to the head or chest. Use the bayonet and grenades up close.",
   },
   assault: {
     name: "Assault",

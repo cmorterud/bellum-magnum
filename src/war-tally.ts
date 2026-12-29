@@ -190,7 +190,7 @@ export interface ReportEnv {
   search: string;
   webdriver: boolean;
 }
-const reviewParams = ["autoplay", "demo", "playtest", "renderReview", "coopReview", "perf", "rifles", "coop"];
+const reviewParams = ["autoplay", "demo", "playtest", "renderReview", "coopReview", "perf", "coop"];
 export function reportingAllowed(env: ReportEnv): boolean {
   if (!env.endpoint || env.webdriver) return false;
   if (env.hostname === "localhost" || env.hostname === "127.0.0.1" || env.hostname === "[::1]") return false;

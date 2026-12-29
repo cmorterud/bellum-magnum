@@ -105,9 +105,11 @@ it("follows the damage design rules", () => {
     expect(w.damage.legs).toBeLessThan(w.damage.stomach);
     expect(w.damage.stomach).toBeLessThanOrEqual(w.damage.chest);
     if (w.role === "rifle" || w.role === "carbine" || w.role === "periscope") {
-      // A rifle, carbine or periscope rifle kills with one hit to the head and two to the chest or stomach.
+      // A player's rifle, carbine or periscope rifle kills with one hit to the head or chest and two to the stomach.
       expect(shotsToKill(w, "head")).toBe(1);
-      expect(shotsToKill(w, "chest")).toBe(2);
+      expect(shotsToKill(w, "chest")).toBe(1);
+      // A bot's leaves a man at full health standing.
+      expect(damageAt(w, "chest", 0, true)).toBe(85);
       expect(shotsToKill(w, "stomach")).toBe(2);
     } else if (w.role === "antiTank") {
       // Every anti-tank weapon goes through tank plate. Armour-piercing
@@ -117,7 +119,8 @@ it("follows the damage design rules", () => {
       if (w.magazine === 1) for (const z of ["head", "chest", "stomach"] as const) expect(shotsToKill(w, z)).toBe(1);
       else {
         expect(shotsToKill(w, "head")).toBe(1);
-        expect(shotsToKill(w, "chest")).toBe(2);
+        expect(shotsToKill(w, "chest")).toBe(1);
+        expect(damageAt(w, "chest", 0, true)).toBe(85);
       }
     } else if (w.role === "scoped") {
       // A scoped rifle still kills with any hit to the head or chest.
@@ -125,11 +128,11 @@ it("follows the damage design rules", () => {
       expect(shotsToKill(w, "chest")).toBe(1);
       expect(shotsToKill(w, "stomach")).toBe(2);
     } else if (w.role === "semiAuto") {
-      // Three to the chest up close, four across a field, and quicker about it than a bolt-action's two (Cody, 2026-12-29).
+      // Three to the chest up close, four across a field, and quicker about it than a bot's bolt-action, which needs two (Cody, 2026-12-29).
       expect(shotsToKill(w, "chest")).toBe(3);
       expect(shotsToKill(w, "chest", 100)).toBe(4);
       expect(shotsToKill(w, "head")).toBe(1);
-      expect(timeToKill(w, "chest")).toBeLessThan(timeToKill(weaponStats.find((r) => r.id === "smle")!, "chest"));
+      expect(timeToKill(w, "chest")).toBeLessThan(shotInterval(weaponStats.find((r) => r.id === "smle")!) / weaponTicksPerSecond);
     } else if (w.role === "shotgun") {
       // The whole load in a man's chest or stomach kills him up close, and nowhere near it across open ground.
       expect(shotsToKill(w, "chest")).toBe(1);
@@ -148,7 +151,8 @@ it("derives hits and time to kill, and game velocity, from the stats", () => {
   expect(timeToKill(lewis, "chest")).toBeCloseTo(((3 - 1) * 60) / 450, 6);
   const smle = weaponStats.find((w) => w.id === "smle")!;
   expect(timeToKill(smle, "head")).toBe(0);
-  expect(timeToKill(smle, "chest")).toBe(shotInterval(smle) / weaponTicksPerSecond);
+  expect(timeToKill(smle, "chest")).toBe(0);
+  expect(timeToKill(smle, "stomach")).toBe(shotInterval(smle) / weaponTicksPerSecond);
   expect(gameMuzzleVelocity(weaponStats.find((w) => w.id === "smle")!)).toBe(288);
   const fastest = [...weaponStats].sort((a, b) => gameMuzzleVelocity(b) - gameMuzzleVelocity(a))[0];
   expect(fastest.faction).toBe("german");
@@ -253,7 +257,7 @@ it.each([
 });
 
 it.each(weaponStats.filter((w) => w.role === "rifle" || w.role === "carbine"))(
-  "takes two $name chest rounds or one head round to kill a full-health soldier",
+  "kills with one $name round to the chest from a player and two from a bot, or one to the head from either",
   (w) => {
     const hit = (g: Game, shooterId: number, team: (typeof g.players)[0]["team"], y: number) => {
       g.projectiles.push({
@@ -274,17 +278,25 @@ it.each(weaponStats.filter((w) => w.role === "rifle" || w.role === "carbine"))(
       });
       g.step(idle());
     };
-    const chest = weaponRange();
-    Object.assign(chest.target, { x: 0, z: 0, yaw: 0 });
-    hit(chest.g, chest.shooter.id, chest.shooter.team, 1.3);
-    expect(chest.target.hp).toBeGreaterThan(0);
-    expect(chest.target.hp).toBe(soldierHealth - w.damage.chest);
-    hit(chest.g, chest.shooter.id, chest.shooter.team, 1.3);
-    expect(chest.target.hp).toBe(0);
-    const head = weaponRange();
-    Object.assign(head.target, { x: 0, z: 0, yaw: 0 });
-    hit(head.g, head.shooter.id, head.shooter.team, 1.7);
-    expect(head.target.hp).toBe(0);
+    for (const byBot of [false, true]) {
+      const range = () => {
+        const { g, shooter, target } = weaponRange();
+        // The first soldier is the player; without him in the seat he is a bot.
+        if (byBot) g.humanPlayerIds.length = 0;
+        Object.assign(target, { x: 0, z: 0, yaw: 0 });
+        return { target, fire: (y: number) => hit(g, shooter.id, shooter.team, y) };
+      };
+      const chest = range();
+      chest.fire(1.3);
+      if (byBot) {
+        expect(chest.target.hp).toBe(soldierHealth - w.botChest!);
+        chest.fire(1.3);
+      }
+      expect(chest.target.hp).toBe(0);
+      const head = range();
+      head.fire(1.7);
+      expect(head.target.hp).toBe(0);
+    }
   },
 );
 
@@ -318,17 +330,18 @@ it("makes each carbine its rifle worked faster, with the same hit up close and l
     expect(carbine.round).toBe(rifle.round);
     expect(carbine.magazine).toBe(rifle.magazine);
     expect(carbine.damage).toEqual(rifle.damage);
-    // Quicker between shots, so two chest hits land sooner in a corridor.
+    // Quicker between shots, so two hits to the stomach land sooner in a corridor.
     expect(shotInterval(carbine)).toBeLessThan(shotInterval(rifle));
-    expect(timeToKill(carbine, "chest", 5)).toBeLessThan(timeToKill(rifle, "chest", 5) - 0.15);
-    expect(timeToKill(carbine, "chest", 5)).toBeLessThan(0.9);
+    expect(timeToKill(carbine, "stomach", 5)).toBeLessThan(timeToKill(rifle, "stomach", 5) - 0.15);
+    expect(timeToKill(carbine, "stomach", 5)).toBeLessThan(0.9);
     // The short barrel keeps the infantry velocity but, past a room's length, gives up damage.
     expect(gameMuzzleVelocity(carbine)).toBe(gameMuzzleVelocity(rifle));
     for (const zone of hitZones) {
       expect(damageAt(carbine, zone.id, 20)).toBe(rifle.damage[zone.id]);
       expect(damageAt(carbine, zone.id, 70)).toBeLessThan(damageAt(rifle, zone.id, 70));
     }
-    // It still takes two chest hits at any range, never three.
+    // One chest hit kills across a room, and it never takes more than two.
+    expect(shotsToKill(carbine, "chest", 40)).toBe(1);
     expect(shotsToKill(carbine, "chest", 200)).toBe(2);
     expect(shotsToKill(carbine, "head", 200)).toBe(1);
   }

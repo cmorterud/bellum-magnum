@@ -10,7 +10,6 @@ import type { Loadout } from "../loadouts";
 import type { Flare } from "../flares";
 import type { StepTicks } from "../engine/tick";
 import type { MissionResume } from "../missions/types";
-import type { RifleRule } from "../rifle-trial";
 import type { BotSettings, Event, Team } from "../sim-types";
 import type { PackedSoldiers } from "./packed-soldiers";
 
@@ -36,8 +35,6 @@ export type SimBattle = {
   closingTicks?: number;
   missionFrom?: MissionResume;
   wounds?: boolean;
-  /** ?rifles=: a trial of what a rifle's chest hit does. */
-  rifles?: RifleRule;
   loadout: Loadout;
   /** ?tank=1: the player begins in command of their side's tank. */
   tank: boolean;
