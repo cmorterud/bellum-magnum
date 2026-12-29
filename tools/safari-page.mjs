@@ -243,7 +243,8 @@ export async function launchSafari(wanted = {}) {
   let log = "";
   for (const s of [driver.stdout, driver.stderr]) s.on("data", (c) => (log = (log + c).slice(-2000)));
   const endpoint = `http://127.0.0.1:${port}`;
-  const until = Date.now() + 30_000;
+  // A Mac that has just started a simulator is slow to start anything else.
+  const until = Date.now() + (wanted["safari:useSimulator"] ? 150_000 : 30_000);
   for (;;) {
     try {
       if ((await fetch(`${endpoint}/status`)).ok) break;
