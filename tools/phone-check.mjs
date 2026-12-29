@@ -126,16 +126,26 @@ async function simulated() {
 }
 
 const phone = await (simulator ? simulated() : emulated());
+/** Asks the page something, again when a busy page let the first asking lapse. */
+const ask = async (fn, arg) => {
+  for (let left = 5; ; left--) {
+    try {
+      return await phone.run(fn, arg);
+    } catch (error) {
+      if (!left || error?.name !== "TimeoutError") throw error;
+    }
+  }
+};
 const until = async (what, fn, ms = 120_000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    if (await phone.run(fn)) return;
+    if (await ask(fn)) return;
     await delay(300);
   }
   throw Error(`Timed out: ${what}`);
 };
 const middle = (selector) =>
-  phone.run((s) => {
+  ask((s) => {
     const r = document.querySelector(s)?.getBoundingClientRect();
     return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null;
   }, selector);
@@ -145,7 +155,7 @@ const tap = async (selector, holdMs = 60) => {
   await phone.slide(at, at, holdMs);
 };
 const state = () =>
-  phone.run(() => ({
+  ask(() => ({
     ...window.__matchState(),
     ammo: document.querySelector("#ammo strong")?.textContent ?? "",
     rate: document.querySelector(".touch-rate")?.textContent ?? "",

@@ -38,8 +38,9 @@ jobs:
         run: |
           sudo safaridriver --enable
           xcrun simctl list runtimes
-          phone=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl list devices available | grep "$phone"
+          # The oldest iOS there: the newest keeps these small Macs busy with its own work for minutes.
+          phone=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl list devices available | grep -B8 "$phone"
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
       - name: Play
