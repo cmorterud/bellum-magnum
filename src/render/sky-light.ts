@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { basicComputer } from "../basic-computer";
 import { screenDevice, setScreenSamples } from "../engine/render/screen-samples";
 import { missionAircraft, strafeAircraft } from "../strafe-planes";
 import type { RenderScene } from "./scene";
@@ -721,7 +722,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   if (self.atmosphere) self.atmosphere.root.enabled = quality !== "low" && !self.eased;
   self.rainView?.setQuality(quality);
   self.heatView?.setQuality(quality);
-  const profile = profileOf(quality, self.eased),
+  const profile = profileOf(quality, self.eased, basicComputer.on),
     light = self.sun.light!,
     look = self.look;
   light.numCascades = numberSwitch("cascades", profile.cascades, 1, 3);
@@ -739,15 +740,17 @@ export function setQuality(self: Renderer, quality: Quality) {
   // High draws the canvas at the screen's pixel ratio, with the scene's
   // scale stepped by frame times (src/engine/render/dynamic-resolution.ts).
   const ratio =
-    (quality === "high" || phoneVisit.on) && dynamicResolutionEnabled() && typeof window !== "undefined"
-      ? pixelRatioFor(window.devicePixelRatio)
-      : 1;
+      (quality === "high" || phoneVisit.on) && dynamicResolutionEnabled() && typeof window !== "undefined"
+        ? pixelRatioFor(window.devicePixelRatio)
+        : 1,
+    least = dynamicResolutionEnabled() ? (profile.leastPixels ?? 1) : 1;
   // ?pixels=50: the canvas at that percent of CSS pixels, fixed (profiling:
   // does the GPU's time follow the pixel count or the geometry?).
   const pixels = numberSwitch("pixels", 0, 10, 300);
-  self.dynamicResolution = ratio > 1 && !pixels ? new DynamicResolution(ratio, undefined, frameCost(self.app)) : undefined;
+  self.dynamicResolution =
+    (ratio > 1 || least < 1) && !pixels ? new DynamicResolution(ratio, undefined, frameCost(self.app), least) : undefined;
   self.setPixelRatio(pixels ? pixels / 100 : (self.dynamicResolution?.pixelRatio ?? profile.pixelRatio ?? 1));
-  setScreenSamples(screenDevice(self.app), profile.postProcessing && !hasSwitch("canvasmsaa") ? 1 : 4);
+  setScreenSamples(screenDevice(self.app), profile.postProcessing && !hasSwitch("canvasmsaa") ? 1 : (profile.canvasSamples ?? 4));
   if (!profile.postProcessing) {
     self.frame?.destroy();
     self.frame = undefined;

@@ -17,6 +17,12 @@ export interface QualityProfile {
   cascades: number;
   shadowDistance: number;
   shadowResolution: number;
+  // The canvas's own multisampling, where there is no post-processing (4 unless said).
+  canvasSamples?: number;
+  // The canvas may go down to this share of the page's pixels across while frames are late.
+  leastPixels?: number;
+  // The only cascade is drawn once in this many frames, sooner when the view leaves it.
+  shadowEvery?: number;
 }
 export const qualityProfiles: Record<Quality, QualityProfile> = {
   low: { postProcessing: false, ssao: false, samples: 1, cascades: 1, shadowDistance: 55, shadowResolution: 1024 },
@@ -45,9 +51,20 @@ export const easedProfile: EasedProfile = {
   shadowResolution: qualityProfiles.low.shadowResolution,
   pixelRatio: 0.75,
 };
-/** What a level is drawn with; `eased` only counts at Medium. */
-export const profileOf = (quality: Quality, eased = false): QualityProfile & { pixelRatio?: number } =>
-  eased && quality === "medium" ? easedProfile : qualityProfiles[quality];
+// Low on a basic computer (src/basic-computer.ts). Two of them ran Spring
+// Offensive's smallest battle at 22 and 31 fps (2026-12-29). Low drew all its
+// shadows again every frame, a third of all triangles, where High draws its far
+// ones every other time; and four samples a pixel at the page's full size.
+export const basicProfile: QualityProfile = {
+  ...qualityProfiles.low,
+  shadowDistance: 40,
+  shadowEvery: 2,
+  canvasSamples: 2,
+  leastPixels: 0.7,
+};
+/** What a level is drawn with; `eased` only counts at Medium, `basic` at Low. */
+export const profileOf = (quality: Quality, eased = false, basic = false): QualityProfile & { pixelRatio?: number } =>
+  eased && quality === "medium" ? easedProfile : basic && quality === "low" ? basicProfile : qualityProfiles[quality];
 
 export const qualityStorageKey = saveKeys.quality;
 export function parseQuality(value: string | null | undefined): QualityChoice | undefined {

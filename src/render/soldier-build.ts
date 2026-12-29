@@ -4,6 +4,8 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { basicComputer } from "../basic-computer";
+import { profileOf } from "../graphics-quality";
 import { nearCascades, soldierPartCastsShadow } from "../detail-budget";
 import { mudLook } from "../uniform-mud";
 import { maskKindFor } from "../gas-mask-look";
@@ -1262,15 +1264,17 @@ export function mergeRigidParts(self: Renderer, root: pc.Entity, keep: Set<pc.Gr
 // Far cascades are fitted on a sphere `shadowCascadeReuse.margin` larger
 // than their slice (the engine asks the camera for the slice's corners only
 // to fit cascades), so they can be reused for a while as the view turns.
-function widenFarCascades(camera: pc.Camera) {
-  const tagged = camera as pc.Camera & { cascadeWidened?: boolean };
+// `first`: the nearest one is reused too.
+function widenFarCascades(camera: pc.Camera, first: boolean) {
+  const tagged = camera as pc.Camera & { cascadeWidened?: boolean; reusesFirst?: boolean };
+  tagged.reusesFirst = first;
   if (tagged.cascadeWidened) return;
   tagged.cascadeWidened = true;
   const corners = camera.getFrustumCorners.bind(camera);
   const centre = new pc.Vec3();
   camera.getFrustumCorners = (near = camera.nearClip, far = camera.farClip) => {
     const points = corners(near, far);
-    if (near <= camera.nearClip) return points;
+    if (near <= camera.nearClip && !tagged.reusesFirst) return points;
     centre.set(0, 0, 0);
     for (let i = 0; i < 8; i++) centre.add(points[i]);
     centre.mulScalar(1 / 8);
@@ -1287,12 +1291,14 @@ const sliceCorners = Array.from({ length: 8 }, () => new pc.Vec3());
 export function scheduleShadowCascades(self: Renderer) {
   const light = self.sun?.light;
   const camera = self.camera?.camera?.camera;
-  if (!light?.castShadows || light.numCascades < 2 || !self.camera || !camera) {
+  // One cascade alone is drawn every frame, but on a basic computer.
+  const alone = light?.numCascades === 1 ? profileOf(self.quality, self.eased, basicComputer.on).shadowEvery : undefined;
+  if (!light?.castShadows || (light.numCascades < 2 && !alone) || !self.camera || !camera) {
     if (light?.shadowUpdateOverrides) light.shadowUpdateOverrides = null;
     self.cascadeViews.length = 0;
     return;
   }
-  widenFarCascades(camera);
+  widenFarCascades(camera, !!alone);
   const overrides = (light.shadowUpdateOverrides ??= []);
   const engineLight = (light as unknown as { _light?: { _shadowCascadeDistances?: number[] } })._light;
   const distances = engineLight?._shadowCascadeDistances;
@@ -1301,11 +1307,13 @@ export function scheduleShadowCascades(self: Renderer) {
   if (self.frameDt > 0 && self.frameDt < 0.1) self.smoothFrameDt += (self.frameDt - self.smoothFrameDt) * 0.05;
   const every = shadowCascadeEvery(self.smoothFrameDt);
   for (let cascade = 0; cascade < light.numCascades; cascade++) {
-    let due = cascade === 0 || !distances || shadowCascadeDue(cascade, self.drawCount, every);
+    let due = alone
+      ? !distances || self.drawCount % alone === 0
+      : cascade === 0 || !distances || shadowCascadeDue(cascade, self.drawCount, every);
     let sphere: ReturnType<typeof cornerSphere> | undefined;
-    if (cascade > 0 && distances) {
+    if ((cascade > 0 || alone) && distances) {
       // The slice as the engine will fit it this frame, unwidened.
-      const near = distances[cascade - 1],
+      const near = cascade ? distances[cascade - 1] : camera.nearClip,
         far = distances[cascade];
       const points = (pc.Camera.prototype.getFrustumCorners as (n: number, f: number) => pc.Vec3[]).call(camera, near, far);
       for (let i = 0; i < 8; i++) world.transformPoint(points[i], sliceCorners[i]);

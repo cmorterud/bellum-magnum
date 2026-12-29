@@ -15,7 +15,7 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 | `ready` | Loaded, and waiting for a click. The first of this and the next row says when each step was done, in seconds, and the longest the page stood still if over a second (`src/loading-steps.ts`) |
 | `battle`, `screen` | The battle, or a lobby or briefing, is on screen, with how long it took |
 | `failed` | The cover says what went wrong |
-| `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`) |
+| `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`). "work 7.1, picture 70%": the page's own milliseconds in a frame, and the canvas's width as a share of the page's; the rest of a slow frame is the graphics chip's |
 | `end` | The battle's result, kills and deaths |
 | `error` | A script error |
 | `left` | The page was closed, and how far into a loading |
@@ -33,7 +33,7 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 
 `worker/visits.ts` checks each event and writes it to the Analytics Engine dataset `visits`, kept three months, with the browser and system family and no address or country. `worker/health.ts` reads it back, with the field reports and room statistics, through the Worker's Analytics SQL binding (`ANALYTICS_SQL` in `worker/wrangler.jsonc`), which needs no token. The questions are in `worker/health-queries.ts` and the rules for "fine", "look" and "wrong" in `worker/health-report.ts`. What can't be read is shown as unknown, never as fine. Answers are kept for 30 seconds.
 
-The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type.
+The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type. It also answers about half the time from a copy with rows missing, and doesn't say so, so `worker/health.ts` asks every question three to seven times and takes the answer given most often, never an empty one while there is another.
 
 A Play press that never opened a battle and a "page crashed" report can be the same event seen twice, so don't add them up.
 

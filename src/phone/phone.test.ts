@@ -82,6 +82,7 @@ it("takes the whole screen sideways on Android, and never on an iPhone", async (
   vi.stubGlobal("navigator", {});
   takeWholeScreen(page({}));
   expect(requestFullscreen).not.toHaveBeenCalled();
+  expect(() => takeWholeScreen({ fullscreenEnabled: true, documentElement: {} } as unknown as Document)).not.toThrow();
   takeWholeScreen(page());
   await vi.waitFor(() => expect(lock).toHaveBeenCalledWith("landscape"));
 });

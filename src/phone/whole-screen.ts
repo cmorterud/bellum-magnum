@@ -4,8 +4,10 @@ export function takeWholeScreen(doc: Document = document) {
   const apple = "standalone" in navigator;
   if (apple || doc.fullscreenElement || !doc.fullscreenEnabled) return;
   const sideways = () => (screen.orientation as { lock?(way: string): Promise<void> } | undefined)?.lock?.("landscape");
-  doc.documentElement
-    .requestFullscreen({ navigationUI: "hide" })
-    .then(sideways)
+  const whole = doc.documentElement as { requestFullscreen?: Element["requestFullscreen"] };
+  // Some browsers say they can and lack the call: Play must go on without it.
+  whole
+    .requestFullscreen?.({ navigationUI: "hide" })
+    ?.then(sideways)
     .catch(() => {});
 }

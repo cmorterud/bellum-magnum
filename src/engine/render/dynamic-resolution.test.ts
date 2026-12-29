@@ -25,6 +25,15 @@ describe("dynamic resolution", () => {
     expect(d.scale).toBe(1);
   });
 
+  it("may start under 1x on a computer that can't keep up, and comes back to 1x when it can", () => {
+    const slow = new DynamicResolution(1, rules, undefined, 0.7);
+    expect(slow.pixelRatio).toBeCloseTo(0.7);
+    expect(run(slow, 40, 10)).toEqual([]);
+    const quick = new DynamicResolution(1, rules, undefined, 0.7);
+    run(quick, 1000 / 60, rules.keepWindows * rules.steps + 2);
+    expect(quick.pixelRatio).toBe(1);
+  });
+
   it("caps the pixel ratio at 2", () => {
     expect(pixelRatioFor(3)).toBe(2);
     expect(pixelRatioFor(0)).toBe(1);

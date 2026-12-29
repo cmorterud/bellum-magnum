@@ -48,6 +48,36 @@ export async function healthRequest(request: Request, env: HealthEnv, allowed = 
   return Response.json(kept.reply, { headers });
 }
 
+// Cloudflare's database answers about half the time from a copy that lacks rows,
+// or has none, or counts too many, and doesn't say so (measured 2026-12-29:
+// 36 Play presses in 9 of 20 answers, 0 to 11 in the others). So each question
+// is asked a few times, and more often while the answers differ.
+const tries = 3,
+  moreTries = 4;
+/** How much is in an answer, to tell two apart. Averages and the approximate "last" are left out, as they waver by themselves. */
+const amount = (rows: Record<string, unknown>[]) =>
+  Math.round(
+    rows.reduce(
+      (sum, row) =>
+        sum + Object.entries(row).reduce((s, [key, v]) => s + (typeof v === "number" && key !== "last" && key !== "fps" ? v : 0), 0),
+      0,
+    ),
+  );
+/** The answer given most often, an empty one only when there is no other; of two as common, the fuller. */
+export function likeliest<T extends Record<string, unknown>>(answers: T[][]): T[] | undefined {
+  const kinds = new Map<string, { rows: T[]; amount: number; times: number }>();
+  for (const rows of answers) {
+    const much = amount(rows),
+      key = `${rows.length}:${much}`,
+      kind = kinds.get(key);
+    if (kind) kind.times++;
+    else kinds.set(key, { rows, amount: much, times: 1 });
+  }
+  return [...kinds.values()].sort(
+    (a, b) => Number(b.amount > 0) - Number(a.amount > 0) || b.times - a.times || b.rows.length - a.rows.length || b.amount - a.amount,
+  )[0]?.rows;
+}
+
 type Slot = { slot: number; people: number };
 const list = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v ?? 0]));
 
@@ -56,13 +86,22 @@ export async function healthReport(env: HealthEnv, nowMs: number, midnight: numb
   const now = Math.round(nowMs / 1000),
     asks = healthQueries(now, midnight);
   const ask = async <T>({ query, params }: Ask): Promise<T[] | null> => {
-    try {
-      const { data } = await env.ANALYTICS_SQL!.query<Record<string, unknown>>({ query, params });
-      return data.map(list) as T[];
-    } catch (error) {
-      console.warn(`health: ${String(error).slice(0, 300)}`);
-      return null;
-    }
+    const answers: Record<string, unknown>[][] = [];
+    const again = (times: number) =>
+      Promise.all(
+        Array.from({ length: times }, async () => {
+          try {
+            answers.push((await env.ANALYTICS_SQL!.query<Record<string, unknown>>({ query, params })).data.map(list));
+          } catch (error) {
+            console.warn(`health: ${String(error).slice(0, 300)}`);
+          }
+        }),
+      );
+    await again(tries);
+    const sizes = new Set(answers.map(amount));
+    // None at all is a fault that asking again won't mend.
+    if (answers.length && (answers.length < tries || sizes.size > 1 || sizes.has(0))) await again(moreTries);
+    return (likeliest(answers) as T[] | undefined) ?? null;
   };
   const [playing, people, days, hours, events, loadRows, maps, errors, pageErrors, blocked, rooms, objects] = await Promise.all([
     Promise.resolve()
