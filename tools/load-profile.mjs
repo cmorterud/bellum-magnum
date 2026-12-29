@@ -245,7 +245,7 @@ for (const entry of maps) {
         source: `{ const late = (window.__late = []); let last = 0; const frame = (now) => {
           if (last && now - last > 50) late.push([Math.round(now - last), Math.round(last)]); last = now; requestAnimationFrame(frame); }; requestAnimationFrame(frame); }`,
       });
-      await page.send("Page.navigate", { url: `${base}?map=${map}` });
+      await page.send("Page.navigate", { url: `${base}?map=${map}${option("--query") ? `&${option("--query")}` : ""}` });
       await delay(readingMs);
       const late = await page.evaluate("window.__late");
       say(
