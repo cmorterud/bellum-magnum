@@ -315,6 +315,16 @@ Each of the five big maps has one thing on it that a soldier can bring down for 
 
 The rules are `src/moments.ts` and a map's own moment is `MapDefinition.moment` (`src/moment-plan.ts`). The new ground is worked out from the plan alone (`src/moment-ground.ts`) and opens one 8 m patch a tick, so online pages dig it for themselves. The mines and their craters are `src/mine.ts`, `src/mine-moment.ts` and `src/mine-shape.ts`. There are no great moments in the missions. On a review page, `sectorRenderReview.moment(seconds)` lights one.
 
+## Ypres with a bent front (on trial)
+
+A new layout of Ypres, for Cody to try before it takes the straight one's place: open `?map=trenches&trial=1`, alone. No menu, map vote or room offers it, and its battles go on no record.
+
+- **The front is an S.** The Germans hold a nose pushed west at Potsdam and the British one pushed east at Stump Wood, each 26 m forward. No man's land is 64 m wide at the noses and 90 m at the hinge between them, and each nose can be raked and rushed from its flank.
+- **The mine lies at the hinge**, under the German post at the culvert. The attack takes the crater first, then comes up in its bowl between the two halves of the German front: Vampir next, then the back of the nose at Potsdam, then Ypres's own last three flags. Bots fire the mine about 85 seconds in, or 45 seconds later than that with a player on their side. In domination, whoever holds the crater may deploy behind his own lip of it.
+- **Two ways out under cover on each side.** A roofed gallery runs from the front trench to the head of a sap 29 m short of the mine, and the sap, chest deep, leads back to that side's own nose. A second gallery comes up by the duckboards over the flood.
+
+The layout is `src/ypres-bend.ts`: a rule that carries every point of the straight field onto the bent one, and what is dug besides. `src/ypres-bend-map.ts` is the battle fought on it.
+
 ## St Eloi Craters
 
 Choose **St Eloi Craters** in the start menu or open `?map=st-eloi`. April 1916, south of Ypres, at night: Britain against Imperial Germany, 16 a side on 160 by 112 m. Mines have blown seven craters across the line. Each is a flag: a high lip to climb, broken down in two places, and water in the bottom round a hump of mud. There is no trench between the sides, only one at each end. In capture the flag the flags stand in the dugouts in front of each trench.

@@ -2,6 +2,7 @@ import { groundHeight, type Box, type Depression, type MapDefinition, type WireS
 import type { Vec } from "./engine/vec";
 import type { TankModel } from "./tanks";
 import { craterPonds } from "./no-mans-land";
+import { bendPoint } from "./ypres-bend-point";
 
 // Ypres's no man's land, filled (Cody, 2026-12-07: "a signature map"). The
 // Frezenberg ground in August 1917 after a month of rain and shelling: shell
@@ -54,6 +55,17 @@ export const ypresLanes = {
   ],
   avenue: { from: { x: 40, z: 58 }, to: { x: -20, z: 66 }, spacing: 4, offset: 2.6 },
 };
+const bendLane = <T extends { from: Vec; to: Vec }>(l: T): T => ({ ...l, from: bendPoint(l.from), to: bendPoint(l.to) });
+/** The same ways on the bent front (src/ypres-bend.ts). */
+export const bentLanes: typeof ypresLanes = {
+  railway: bendLane(ypresLanes.railway),
+  road: bendLane(ypresLanes.road),
+  spurs: ypresLanes.spurs.map((l) => ({ ...bendLane(l), hole: bendPoint(l.hole) })),
+  avenue: bendLane(ypresLanes.avenue),
+};
+/** What lies across the field, on the straight front or the bent one. */
+const laid = (bent: boolean) =>
+  bent ? { lanes: bentLanes, derelicts: ypresDerelicts.map(bendPoint) } : { lanes: ypresLanes, derelicts: ypresDerelicts };
 // Distance from a point to a lane's centre line, and how far along it (0..1).
 export function laneDistance(lane: { from: Vec; to: Vec }, x: number, z: number) {
   const dx = lane.to.x - lane.from.x,
@@ -98,8 +110,14 @@ const reared = (d: Derelict) => d.pitch > 0.3;
 
 // The terrain half: craters, scars and the drowned stream, cut into the
 // ground with the rest of the relief. `keep` lists places to leave whole.
-export function ypresFieldTerrain(keep: Keep[]): YpresField {
-  const r = ypresFieldRules;
+// `bend` lays it on the bent front, clear of that front's own diggings.
+export function ypresFieldTerrain(
+  keep: Keep[],
+  bend?: { point: <T extends Vec>(p: T) => T; clear: (x: number, z: number, radius: number) => boolean },
+): YpresField {
+  const r = ypresFieldRules,
+    { lanes, derelicts } = laid(!!bend),
+    place = (x: number, z: number): Vec => (bend ? bend.point({ x, z }) : { x, z });
   const craters: YpresField["craters"] = [];
   // Shells fell on the lanes too, but none landed square on the sunken road's
   // bed or the embankment's crest: each stays one way across.
@@ -112,23 +130,23 @@ export function ypresFieldTerrain(keep: Keep[]): YpresField {
   };
   keep = [
     ...keep,
-    ...along(ypresLanes.road, 3).map((p) => ({ ...p, r: 1.5 })),
-    ...along(ypresLanes.railway, 3).map((p) => ({ ...p, r: 0.8 })),
-    ...ypresLanes.spurs.flatMap((l) => along(l, 3).map((p) => ({ ...p, r: 1.5 }))),
+    ...along(lanes.road, 3).map((p) => ({ ...p, r: 1.5 })),
+    ...along(lanes.railway, 3).map((p) => ({ ...p, r: 0.8 })),
+    ...lanes.spurs.flatMap((l) => along(l, 3).map((p) => ({ ...p, r: 1.5 }))),
   ];
   // Each derelict sits in the crater it bogged in.
-  for (const d of ypresDerelicts) craters.push({ x: d.x + (reared(d) ? -4 : 1.5), z: d.z, radius: 5.2, depth: reared(d) ? 1.25 : 1 });
-  for (const l of ypresLanes.spurs) craters.push({ ...l.hole, radius: 3.6, depth: 1.2 });
+  for (const d of derelicts) craters.push({ x: d.x + (reared(d) ? -4 : 1.5), z: d.z, radius: 5.2, depth: reared(d) ? 1.25 : 1 });
+  for (const l of lanes.spurs) craters.push({ ...l.hole, radius: 3.6, depth: 1.2 });
   const clear = (x: number, z: number, radius: number) =>
+    (!bend || bend.clear(x, z, radius)) &&
     !keep.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + radius) &&
     // Overlapping is the look; one crater swallowing another is not.
     !craters.some((c) => Math.hypot(x - c.x, z - c.z) < (c.radius + radius) * 0.62);
-  for (let i = 0; craters.length < r.craters + ypresDerelicts.length + ypresLanes.spurs.length && i < 2000; i++) {
+  for (let i = 0; craters.length < r.craters + derelicts.length + lanes.spurs.length && i < 2000; i++) {
     // Thicker toward the middle, where the barrages fell on both sides' lines
     // and on the attacks between them.
     const u = hash(i * 3.1) * 2 - 1,
-      x = Math.sign(u) * Math.abs(u) ** 1.35 * r.halfWidth * 0.94;
-    const z = (hash(i * 7.7) * 2 - 1) * r.halfDepth;
+      { x, z } = place(Math.sign(u) * Math.abs(u) ** 1.35 * r.halfWidth * 0.94, (hash(i * 7.7) * 2 - 1) * r.halfDepth);
     const radius = 2.3 + hash(i * 1.9) ** 1.6 * 2.6;
     if (!clear(x, z, radius)) continue;
     // Deep enough that a man crouching in the bottom is out of sight of
@@ -137,9 +155,9 @@ export function ypresFieldTerrain(keep: Keep[]): YpresField {
   }
   const scars: Depression[] = [];
   for (let i = 0; scars.length < r.scars && i < 3000; i++) {
-    const x = (hash(i * 4.3 + 11) * 2 - 1) * r.halfWidth,
-      z = (hash(i * 6.1 + 5) * 2 - 1) * r.halfDepth;
+    const { x, z } = place((hash(i * 4.3 + 11) * 2 - 1) * r.halfWidth, (hash(i * 6.1 + 5) * 2 - 1) * r.halfDepth);
     const radius = 1 + hash(i * 2.7) * 1.6;
+    if (bend && !bend.clear(x, z, radius)) continue;
     if (keep.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + radius)) continue;
     if (craters.some((c) => Math.hypot(x - c.x, z - c.z) < c.radius * 0.7)) continue;
     const squash = 0.7 + hash(i * 8.9) * 0.5;
@@ -157,8 +175,8 @@ export function ypresFieldTerrain(keep: Keep[]): YpresField {
   // The Hanebeek: a drowned ditch wandering north to south a little on the
   // German side of the middle, a chain of long hollows that hold water.
   for (let z = -r.halfDepth + 4, i = 0; z <= r.halfDepth - 4; z += 7.5, i++) {
-    const x = 5 + Math.sin(z * 0.045 + 0.6) * 6 + Math.sin(z * 0.13) * 1.5;
-    const ahead = 5 + Math.sin((z + 7.5) * 0.045 + 0.6) * 6 + Math.sin((z + 7.5) * 0.13) * 1.5;
+    const { x } = place(5 + Math.sin(z * 0.045 + 0.6) * 6 + Math.sin(z * 0.13) * 1.5, z);
+    const ahead = place(5 + Math.sin((z + 7.5) * 0.045 + 0.6) * 6 + Math.sin((z + 7.5) * 0.13) * 1.5, z + 7.5).x;
     if (keep.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + 1)) continue;
     scars.push({
       x,
@@ -173,7 +191,7 @@ export function ypresFieldTerrain(keep: Keep[]): YpresField {
   }
   // The sunken road: a cart track worn a metre below the fields, its bed a
   // chain of long hollows (as the Hanebeek is) that shallow out at each end.
-  const road = ypresLanes.road;
+  const road = lanes.road;
   const sink = (lane: { from: Vec; to: Vec }, phase: number) => {
     const bed = along(lane, 3.5),
       heading = Math.atan2(lane.to.z - lane.from.z, lane.to.x - lane.from.x);
@@ -192,14 +210,16 @@ export function ypresFieldTerrain(keep: Keep[]): YpresField {
     });
   };
   sink(road, 90);
-  ypresLanes.spurs.forEach((l, i) => sink(l, 110 + i * 10));
-  return { craters, scars, derelicts: ypresDerelicts };
+  lanes.spurs.forEach((l, i) => sink(l, 110 + i * 10));
+  return { craters, scars, derelicts };
 }
 
 // The standing half, laid on the cut ground: shattered trees and stumps, old
 // tangles of wire, and the colliders for the derelict hulls.
 export function ypresFieldStanding(map: MapDefinition): { boxes: Box[]; wire: WireSegment[] } {
   const r = ypresFieldRules,
+    { lanes, derelicts } = laid(!!map.layoutBend),
+    place = (x: number, z: number): Vec => (map.layoutBend ? bendPoint({ x, z }) : { x, z }),
     boxes: Box[] = [],
     wire: WireSegment[] = [];
   const ponds = craterPonds(map);
@@ -227,7 +247,7 @@ export function ypresFieldStanding(map: MapDefinition): { boxes: Box[]; wire: Wi
   };
   // Derelicts: one solid box per hull, its render hidden (src/rendering.ts
   // draws the tank itself), resting on the bottom of its shell hole.
-  ypresDerelicts.forEach((d, i) => {
+  derelicts.forEach((d, i) => {
     if (reared(d)) {
       // Three blocks stepping up with the hull, each solid down to the mud.
       const at = groundHeight(d.x, d.z, map) - d.sink;
@@ -244,7 +264,7 @@ export function ypresFieldStanding(map: MapDefinition): { boxes: Box[]; wire: Wi
   // The avenue of the old Frezenberg road crosses no man's land on a slant;
   // every few metres a trunk still stands, stripped to a bare pole against the
   // sky: the road's one line across the field, seen from either trench. Hedge stumps lie scattered across the rest.
-  const av = ypresLanes.avenue,
+  const av = lanes.avenue,
     avLength = Math.hypot(av.to.x - av.from.x, av.to.z - av.from.z);
   const across = { x: -(av.to.z - av.from.z) / avLength, z: (av.to.x - av.from.x) / avLength };
   const trunks = Math.floor(avLength / av.spacing) + 1;
@@ -261,7 +281,7 @@ export function ypresFieldStanding(map: MapDefinition): { boxes: Box[]; wire: Wi
           x: av.from.x + (av.to.x - av.from.x) * t + across.x * side * av.offset,
           z: av.from.z + (av.to.z - av.from.z) * t + across.z * side * av.offset,
         }
-      : { x: (hash(i * 5.5) * 2 - 1) * r.halfWidth, z: (hash(i * 3.9) * 2 - 1) * r.halfDepth };
+      : place((hash(i * 5.5) * 2 - 1) * r.halfWidth, (hash(i * 3.9) * 2 - 1) * r.halfDepth);
     const x = p.x + (onRoad ? (hash(i * 7.3) - 0.5) * 0.8 : 0),
       z = p.z + (onRoad ? (hash(i * 1.1) - 0.5) * 0.8 : 0);
     // The avenue's trunks mostly still stand, no thicker than the rest: they
@@ -291,7 +311,7 @@ export function ypresFieldStanding(map: MapDefinition): { boxes: Box[]; wire: Wi
   // The railway on its embankment: sleepers along the crest, the rails torn
   // up and twisted away except where a length still lies across them, and
   // the stumps of the telegraph poles beside the line.
-  const rail = ypresLanes.railway,
+  const rail = lanes.railway,
     railLength = Math.hypot(rail.to.x - rail.from.x, rail.to.z - rail.from.z);
   for (let d = 4, i = 0; d <= railLength - 4; d += 1.6, i++) {
     const x = rail.from.x + ((rail.to.x - rail.from.x) * d) / railLength,
@@ -332,8 +352,7 @@ export function ypresFieldStanding(map: MapDefinition): { boxes: Box[]; wire: Wi
   // Wire from earlier attacks, long since cut by shellfire: low tangles that
   // catch the eye and the rain but no longer stop anyone.
   for (let i = 0, made = 0; made < r.tangles && i < 300; i++) {
-    const x = (hash(i * 9.7 + 3) * 2 - 1) * (r.halfWidth - 4),
-      z = (hash(i * 2.3 + 7) * 2 - 1) * r.halfDepth;
+    const { x, z } = place((hash(i * 9.7 + 3) * 2 - 1) * (r.halfWidth - 4), (hash(i * 2.3 + 7) * 2 - 1) * r.halfDepth);
     if (taken(x, z, 3, 4) || wet(x, z, 0.5)) continue;
     made++;
     wire.push({ id: `old-wire-${i}`, team: x < 0 ? "blue" : "red", x, z, w: 3, d: 4, broken: true });

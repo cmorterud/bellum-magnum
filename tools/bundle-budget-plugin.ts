@@ -78,8 +78,9 @@ export const bundleBudgets = {
    * Up from 1442 for the statue on the church tower, sculpted (src/gilded-virgin.ts), and the piles of stone the tower leaves,
    * 2 KB. Up from 1444 for what a page needs to follow the course a squad's room runs (src/coop/drill.ts), 1 KB,
    * and from 1446 for controllers the browser doesn't know (src/engine/gamepad.ts) and their button names, 1.5 KB.
-   * Up from 1448 for a co-op squad's jobs (src/squad-job.ts): their rules, the bots that guard the gun, and what is shown, 5 KB. */
-  ownCodeKb: 1454,
+   * Up from 1448 for a co-op squad's jobs (src/squad-job.ts): their rules, the bots that guard the gun, and what is shown, 5 KB.
+   * Up from 1454 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB. */
+  ownCodeKb: 1458,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
@@ -102,8 +103,9 @@ export const bundleBudgets = {
    * Up from 385 for the models of Gallipoli's ships (src/fleet-mesh.ts), 5 KB, fetched with that battlefield alone.
    * Up from 392 for the course's steps with a friend at each one, 2 KB, fetched with the Training Grounds alone.
    * Up from 395 for the shoot house and the camp's own models (src/render/training-kit.ts), 29 KB, fetched with the
-   * Training Grounds alone. The camp's old model came out of every battle to join them. */
-  laterKb: 426,
+   * Training Grounds alone. The camp's old model came out of every battle to join them.
+   * Up from 426 for the bent Ypres on trial (src/ypres-bend.ts), 5 KB, fetched by its private link alone. */
+  laterKb: 429,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */

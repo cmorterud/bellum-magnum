@@ -85,7 +85,7 @@ export function cutHanebeek(map: MapDefinition, flood: Flood, dry: { x: number; 
     for (let col = 0; col < roll.columns; col++) {
       const x = roll.originX + col * roll.spacing,
         z = roll.originZ + row * roll.spacing;
-      if (x < -39 || x > 35) continue;
+      if (x < -39 || x > (map.layoutBend ? 39 : 35)) continue;
       const near =
         trackDistance(flood, x, z) < 4 ||
         Math.abs(insideFlood(flood, x, z)) < 4.5 ||
@@ -95,7 +95,7 @@ export function cutHanebeek(map: MapDefinition, flood: Flood, dry: { x: number; 
   let lastX = NaN,
     lastZ = NaN;
   for (let iz = -rows; iz <= rows; iz++)
-    for (let ix = Math.round(-39 / terrainResolution); ix <= Math.round(34 / terrainResolution); ix++) {
+    for (let ix = Math.round(-39 / terrainResolution); ix <= Math.round((map.layoutBend ? 38 : 34) / terrainResolution); ix++) {
       const x = ix * terrainResolution,
         z = iz * terrainResolution,
         at = (iz - grid.originZ) * grid.columns + ix - grid.originX,

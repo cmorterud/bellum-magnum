@@ -16,6 +16,8 @@ import type { PackedSoldiers } from "./packed-soldiers";
 /** The Game constructor's arguments a solo page uses, as plain data. */
 export type SimBattle = {
   map: CoopMapId;
+  /** On its new layout, not yet given to players (src/trial-maps.ts). */
+  trial?: boolean;
   mode: CoopMode;
   bots: boolean;
   durationTicks: number;
@@ -52,7 +54,7 @@ export type SimInput = { command: Command; bot?: boolean };
 
 export type PageMessage =
   /** The battlefield a start will name: laid out, with its routes, while the page is still building it. */
-  | { type: "prepare"; map: CoopMapId; mode: CoopMode }
+  | { type: "prepare"; map: CoopMapId; mode: CoopMode; trial?: boolean }
   /** No battle: only what its ground is made from, for the website's workers (src/site/draw-ahead.ts). */
   | { type: "survey"; map: CoopMapId; mode: CoopMode }
   | { type: "start"; battle: SimBattle }
