@@ -566,7 +566,7 @@ export function animateSoldier(
     design = weaponDesign(p);
   rig.arms[0].shoulder.setLocalPosition(-0.27, 0.41, -0.12);
   const shoulderTarget =
-    (p.weapon === "serviceRifle" || p.weapon === "machineGun" || p.weapon === "shotgun" || p.weapon === "smg") &&
+    (p.weapon === "serviceRifle" || p.weapon === "rifle" || p.weapon === "machineGun" || p.weapon === "shotgun" || p.weapon === "smg") &&
     !p.reloadAt &&
     !p.mantle &&
     !p.melee &&
@@ -887,7 +887,7 @@ export function animateSoldier(
       if (design.family === "luger")
         (rig.bolt.findByName("Luger toggle front link") as pc.Entity).setLocalEulerAngles(-80 * Math.max(kick, rack), 0, 0);
     }
-  } else if ((design?.kind === "machineGun" || design?.kind === "smg") && loading) {
+  } else if ((design?.kind === "machineGun" || design?.kind === "smg" || design?.kind === "rifle") && loading) {
     const rack = Math.sin(Math.PI * clamp01((loading.progress - 0.74) / 0.2));
     rig.bolt.setLocalPosition(origin[0], origin[1], origin[2] + rack * design.travel);
   } else if (design) {

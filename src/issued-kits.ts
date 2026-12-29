@@ -17,6 +17,8 @@ export function issuedKits(map: Pick<MapDefinition, "id" | "artillery" | "era">,
   const marksman = !scopedAtPerches(map);
   return [
     "rifleman",
+    // The self-loading rifle, on every front whatever its year, as the MP 18 is.
+    ...(f.semiAuto ? ["assault" as const] : []),
     ...(marksman ? ["marksman" as const] : []),
     ...(f.periscope ? ["periscope" as const] : []),
     ...(lightMachineGuns(map, faction) ? ["support" as const] : []),

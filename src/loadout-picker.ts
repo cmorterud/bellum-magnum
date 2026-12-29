@@ -176,6 +176,7 @@ const signatures: Record<SoldierClass, string[]> = {
     "Four grenades, the most of any class",
     "Bayonet charge while running",
   ],
+  assault: ["A shot for every click: three chest hits kill, four from far away", "Three grenades", "No bayonet and no rifle grenades"],
   sniper: [
     "Anyone you wound is marked for your whole side for six seconds",
     "Steel shield: put it down, lie behind it and fire through the slot",
@@ -199,6 +200,11 @@ const descriptions: Record<Loadout, { name: string; tagline: string; description
     name: "Rifleman",
     tagline: "Good at everything. Start here",
     description: "Take the flags. The rifle kills with one head shot or two body shots. Use the bayonet and grenades up close.",
+  },
+  assault: {
+    name: "Assault",
+    tagline: "Shoots fast up close",
+    description: "Click as fast as you like: no bolt to work. Three hits to the chest kill. Get close, where a Rifleman is too slow.",
   },
   marksman: {
     name: "Sniper",

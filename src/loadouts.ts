@@ -4,7 +4,8 @@ import { weaponProfile, type WeaponKind } from "./weapons";
 import { issuedTo, weaponStats, type WeaponRole } from "./weapon-stats";
 import { mapTraits } from "./map-traits";
 export type FactionId = "british" | "german" | "french" | "anzac" | "ottoman" | "trainingBlue" | "trainingRed";
-export type Loadout = "rifleman" | "marksman" | "periscope" | "support" | "emplacement" | "antiTank" | "mortar" | "medic" | "sapper";
+export type Loadout =
+  "rifleman" | "marksman" | "periscope" | "support" | "emplacement" | "antiTank" | "mortar" | "medic" | "sapper" | "assault";
 export const loadoutIds: Loadout[] = [
   "rifleman",
   "marksman",
@@ -15,6 +16,7 @@ export const loadoutIds: Loadout[] = [
   "mortar",
   "medic",
   "sapper",
+  "assault",
 ];
 export type WeaponSlot = "primary" | "sidearm";
 export interface WeaponState {
@@ -32,6 +34,7 @@ function factionWeapons(faction: FactionId) {
   // have no light machine gun and no anti-tank kit (no tanks before 1916).
   return {
     rifle: name("rifle"),
+    semiAuto: find("semiAuto"),
     carbine: find("carbine"),
     scoped: name("scoped"),
     periscope: find("periscope"),
@@ -55,6 +58,7 @@ export const factions = {
     trousers: "#4d5853",
     helmet: "#586c68",
     rifle: "AR-01",
+    semiAuto: undefined,
     carbine: undefined,
     scoped: "Scoped training rifle",
     periscope: undefined,
@@ -68,6 +72,7 @@ export const factions = {
     trousers: "#62594b",
     helmet: "#796d57",
     rifle: "AR-01",
+    semiAuto: undefined,
     carbine: undefined,
     scoped: "Scoped training rifle",
     periscope: undefined,
@@ -96,8 +101,9 @@ export function factionFor(map: { id: string }, team: "blue" | "red"): FactionId
 // rosterWeapon), gunners who set up an emplaced gun, marksmen with scoped
 // rifles, where tanks fight, the anti-tank kit, and on maps with artillery,
 // a trench mortar or two (src/bot-mortar.ts), stretcher bearers (src/medic.ts) and
-// sappers with wire cutters and charges (src/sapper.ts).
-export const rosterShares = { emplacement: 0.06, marksman: 0.06, antiTank: 0.06, mortar: 0.04, medic: 0.04, sapper: 0.04 };
+// sappers with wire cutters and charges (src/sapper.ts), and a few assault men
+// with self-loading rifles.
+export const rosterShares = { emplacement: 0.06, marksman: 0.06, antiTank: 0.06, mortar: 0.04, medic: 0.04, sapper: 0.04, assault: 0.06 };
 const rosterCache = new Map<string, Loadout[]>();
 export function rosterRoles(size: number, tanks = false, mortars = false): Loadout[] {
   const key = `${size}:${tanks}:${mortars}`;
@@ -115,6 +121,7 @@ export function rosterRoles(size: number, tanks = false, mortars = false): Loado
     ["medic", count(rosterShares.medic, 10), 0.55],
     // Where tanks fight the anti-tank kit is the sapper (src/soldier-classes.ts).
     ["sapper", tanks ? 0 : count(rosterShares.sapper, 10), 0.3],
+    ["assault", count(rosterShares.assault, 12), 0.4],
   ];
   for (const [role, n, phase] of spread)
     for (let i = 0; i < n; i++) {
@@ -167,10 +174,15 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service")
   // An army without a light machine gun (Gallipoli, 1915) sends Support out
   // with the service rifle.
   const gunner = loadout === "support" && !!f.support && kit !== "1914";
+  const semiAuto = loadout === "assault" ? f.semiAuto : undefined;
   p.inventory = {
     primary: make(
-      gunner ? "machineGun" : trainer && loadout === "rifleman" ? "rifle" : "serviceRifle",
-      gunner ? f.support! : loadout === "marksman" ? f.scoped : (periscope ?? antiTank ?? riflemanWeapon(p.faction ?? "british", kit)),
+      gunner ? "machineGun" : semiAuto || (trainer && loadout === "rifleman") ? "rifle" : "serviceRifle",
+      gunner
+        ? f.support!
+        : loadout === "marksman"
+          ? f.scoped
+          : (semiAuto ?? periscope ?? antiTank ?? riflemanWeapon(p.faction ?? "british", kit)),
     ),
     sidearm: make("pistol", f.pistol),
   };

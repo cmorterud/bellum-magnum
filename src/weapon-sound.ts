@@ -1,6 +1,6 @@
 import { weaponDesign } from "./weapon-design";
 const designFor = (id?: string) =>
-  (["serviceRifle", "machineGun", "pistol", "shotgun", "smg"] as const)
+  (["serviceRifle", "machineGun", "pistol", "shotgun", "smg", "rifle"] as const)
     .map((weapon) => weaponDesign({ weapon, weaponId: id }))
     .find(Boolean);
 // Mounted guns have no handheld design: the Vickers barks, the MG 08 is the

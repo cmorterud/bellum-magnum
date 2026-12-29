@@ -609,7 +609,8 @@ export function villageSteering(
 export function screenCrossing(g: Game, p: Soldier, c: Command, objective: Vec) {
   if (
     !g.map.terrain ||
-    p.weapon !== "serviceRifle" ||
+    // Riflemen and assault men: both have a hand for the canister.
+    (p.weapon !== "serviceRifle" && p.weapon !== "rifle") ||
     p.id % 8 !== 0 ||
     !botSmokeAvailable(g, p) ||
     p.reloadAt ||

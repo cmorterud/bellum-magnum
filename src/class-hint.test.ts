@@ -48,6 +48,7 @@ it("suggests the mortar for a machine gun, the medic among the wounded and the s
   expect(first(rifle, 20, classHintRules.wounded)).toBe("medic");
   expect(first(rifle, classHintRules.far + 1)).toBe("marksman");
   expect(first(rifle, 40)).toBeUndefined();
+  expect(first(rifle, classHintRules.near - 1)).toBe("assault");
 });
 
 it("says each only a couple of times a battle, and leaves a newcomer his advice unless a tank did it", () => {

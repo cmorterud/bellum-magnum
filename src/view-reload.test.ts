@@ -14,6 +14,7 @@ const kinds: Record<string, WeaponKind> = {
   machineGun: "machineGun",
   shotgun: "shotgun",
   submachineGun: "smg",
+  semiAuto: "rifle",
 };
 const trainers = (["machineGun", "pistol", "rifle"] as const).map((weapon) => ({ weaponId: `training ${weapon}`, weapon }));
 const carried = weaponStats
