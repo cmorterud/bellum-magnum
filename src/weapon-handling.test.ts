@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { switchWeapon, equipLoadout } from "./loadouts";
 import { switchPose, visualWeapon } from "./weapon-handling";
 import { mechanicalVoice, shotVoice } from "./weapon-sound";

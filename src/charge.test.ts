@@ -5,7 +5,7 @@ import { WorldCollision } from "./collision-world";
 import type { Event, Soldier } from "./sim-types";
 import { idle } from "./command";
 import { testYard, dist, type MapDefinition } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import {
   advanceCharges,
   blowWhistle,

@@ -3,7 +3,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { testYard, groundHeight, type MapDefinition } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { dropCenter, dropFrame, dropShape, nearestDrop, weaponDropRules, advanceWeaponDrops, wakeWeaponDrops } from "./weapon-drops";
 import { scoped } from "./loadouts";
 import { carriesAntiTank } from "./anti-tank";

@@ -5,7 +5,7 @@ import type { Projectile } from "./sim-types";
 import { idle, type Command } from "./command";
 import { CrouchToggle, eyeHeightOf, hitCentres, proneAmount, proneRules } from "./crouch";
 import { groundHeight, testYard, moveOnMap, type MapDefinition } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { HitHistory } from "./lag-compensation";
 import { decodeSoldier, soldierSnapshot } from "./coop/soldier-snapshot";
 import { readClientMessage } from "./coop/protocol";
@@ -207,12 +207,12 @@ describe("bots going to ground", () => {
     // No man's land on the trench front: open ground with nothing between.
     const g = scene(trenchMap, []),
       p = g.players[0];
-    Object.assign(p, { x: 0, z: 2, y: groundHeight(0, 2, trenchMap) });
+    Object.assign(p, { x: 0, z: 26, y: groundHeight(0, 26, trenchMap) });
     p.combatReaction = {
       kind: "blast",
       tick: g.tick,
       strength: 0.9,
-      from: { x: 5, y: groundHeight(5, 2, trenchMap) + 0.3, z: 2 },
+      from: { x: 5, y: groundHeight(5, 26, trenchMap) + 0.3, z: 26 },
       pauseUntil: g.tick + 3,
       braceUntil: g.tick + 20,
     };

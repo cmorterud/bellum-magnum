@@ -90,7 +90,10 @@ export function cutHanebeek(map: MapDefinition, flood: Flood, dry: { x: number; 
         trackDistance(flood, x, z) < 4 ||
         Math.abs(insideFlood(flood, x, z)) < 4.5 ||
         dry.some((p) => Math.hypot(x - p.x, z - p.z) < R.culvert + 4);
-      if (near) roll.values[row * roll.columns + col] += Math.max(0, dryAt - baseGroundHeight(x, z, bare));
+      if (!near) continue;
+      // Not the floor of a trench that a track leads out from: it stood up as a ridge on the bank.
+      const lies = baseGroundHeight(x, z, bare);
+      if (lies > 1.2) roll.values[row * roll.columns + col] += Math.max(0, dryAt - lies);
     }
   let lastX = NaN,
     lastZ = NaN;

@@ -7,7 +7,7 @@ import { WorldCollision } from "../src/collision-world";
 import { groundHeight } from "../src/map";
 import { artilleryExplosionProfile } from "../src/destruction";
 import { battlePerformance } from "../src/engine/battle-performance";
-import { trenchMap } from "../src/trench-map";
+import { trenchMap } from "../src/ypres-map";
 import { verdunMap } from "../src/verdun-map";
 import { villageMap } from "../src/village-map";
 import { fortVauxMap } from "../src/fort-vaux-map";

@@ -9,7 +9,7 @@ import { mineRim, mineShape, mineTiles } from "./mine-shape";
 import { mineLine, mineMarked, mineTremble } from "./mine-view";
 import { nightRaidMap } from "./night-map";
 import { Game } from "./simulation";
-import { trenchMap, ypresMap } from "./trench-map";
+import { trenchMap, ypresMap } from "./ypres-map";
 import type { Event } from "./sim-types";
 
 const battle = (map: MapDefinition, teamSize = 6) =>

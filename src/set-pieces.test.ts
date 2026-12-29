@@ -11,7 +11,7 @@ import { siegeGunRules, siegeHeard, siegeMuzzle, siegeReports, siegeShotAt, type
 import { skylineAt, skylineMesh } from "./skylines";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { statueFall, statueRules } from "./statue-fall";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 
 const triangles = (sheets: ArchitectureMesh[]) => sheets.reduce((n, m) => n + m.indices.length / 3, 0);

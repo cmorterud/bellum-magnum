@@ -10,7 +10,7 @@ import { forgetTerrainNormals, terrainNormals } from "./terrain-shading";
 import { gallipoliMap } from "./gallipoli-map";
 import { sawmillMap } from "./sawmill-map";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap } from "./village-map";
 

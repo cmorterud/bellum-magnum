@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { clothGeometry, clothScraps } from "./atmosphere";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 const sub = (a: number[], b: number[]) => a.map((v, i) => v - b[i]);
 const dot = (a: number[], b: number[]) => a.reduce((n, v, i) => n + v * b[i], 0);

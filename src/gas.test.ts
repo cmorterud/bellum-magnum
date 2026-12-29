@@ -21,7 +21,7 @@ import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import type { Event as GameEvent } from "./sim-types";
 import { idle, type Command } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 
 const place = (g: Game, x: number, z: number, id = 0) => Object.assign(g.players[id], { x, z, y: groundHeight(x, z, g.map), vx: 0, vz: 0 });

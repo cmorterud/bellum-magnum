@@ -9,7 +9,7 @@ import { dominationMap, phaseSpawn } from "./offensive";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap } from "./sawmill-map";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 
 const patchFor = (map: MapDefinition, mode: ModePatch): Partial<Record<MapDefinition["id"], LayoutPatch>> => ({
   [map.id]: { version: 1, map: map.id, modes: { [patchMode(map)]: mode } },

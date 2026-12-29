@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { brazierSites, clothScraps, mistBanks } from "./atmosphere";
 import { mapLooks } from "./map-look";
 import { beyondPlayArea, groundHeight, hillHeight, inBoundaryWire } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 
 const atmosphere = mapLooks.trenches.atmosphere!;

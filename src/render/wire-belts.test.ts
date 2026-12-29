@@ -4,7 +4,7 @@ import { WorldCollision } from "../collision-world";
 import { grenadeExplosionProfile } from "../destruction";
 import { groundHeight } from "../map";
 import { Game } from "../simulation";
-import { trenchMap } from "../trench-map";
+import { trenchMap } from "../ypres-map";
 import { WireBelts } from "./wire-belts";
 
 function scene() {

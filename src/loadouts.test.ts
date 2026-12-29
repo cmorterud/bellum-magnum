@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { equipLoadout, switchWeapon, scoped } from "./loadouts";
 const make = () => new Game(new WorldCollision(trenchMap), false, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false });
 test("weapon switching preserves ammo and bolt cooldown, cancels loading without free ammunition", () => {

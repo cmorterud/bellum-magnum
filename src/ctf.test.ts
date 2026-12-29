@@ -7,7 +7,7 @@ import { pathfind } from "./navigation";
 import type { Event } from "./sim-types";
 import { idle, type Command } from "./command";
 import { blocked, dist, groundHeight } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { stEloiMap } from "./st-eloi-map";
 import { classicTrenchMap } from "./classic-trench-map";
 import { verdunMap } from "./verdun-map";

@@ -5,7 +5,7 @@ import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
-import { trenchMap } from "../src/trench-map";
+import { trenchMap } from "../src/ypres-map";
 import { verdunMap } from "../src/verdun-map";
 import { springOffensiveMap } from "../src/spring-offensive-map";
 import { gallipoliMap } from "../src/gallipoli-map";

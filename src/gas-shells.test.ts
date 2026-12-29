@@ -6,7 +6,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Event as GameEvent } from "./sim-types";
 import { idle } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 it("delivers a gas strike by shells: launched, whistling in, bursting into the cloud without a blast", () => {
   const g = new Game(new WorldCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 3 });

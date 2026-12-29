@@ -7,7 +7,7 @@ import { meleeRules } from "./melee";
 import { sawmillMap } from "./sawmill-map";
 import { railheadMap } from "./railhead-map";
 import { Game } from "./simulation";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { zeppelinMap } from "./zeppelin-map";
 import { armWith, layWeapon } from "./weapon-drops";
 

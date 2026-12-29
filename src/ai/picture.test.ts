@@ -16,7 +16,7 @@ import { botCommand } from "../bot-brain";
 import { WorldCollision } from "../collision-world";
 import type { Event, Soldier } from "../sim-types";
 import { idle } from "../command";
-import { trenchMap } from "../trench-map";
+import { trenchMap } from "../ypres-map";
 import { verdunMap } from "../verdun-map";
 
 const hive = (map = verdunMap, teamSize = 6) =>

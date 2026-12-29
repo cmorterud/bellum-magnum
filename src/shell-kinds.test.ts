@@ -6,7 +6,7 @@ import { artilleryRules, requestArtillery } from "./artillery";
 import { groundHeight, testYard, type MapDefinition } from "./map";
 import { smokeShellRules } from "./shell-kinds";
 import { mapCalls } from "./artillery-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 // Smoke shells (src/shell-kinds.ts).
 const open: MapDefinition = {

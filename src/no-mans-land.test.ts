@@ -6,14 +6,14 @@ import { craterPonds, inCraterPond, noMansLandDebris, wireSegmentGeometry } from
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap } from "./village-map";
 
 const game = () => new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
 // The old, shell-cut wire in the middle of the field no longer belongs to a front.
 const belts = trenchMap.wireBelts!.filter((b) => !b.broken);
-const gaps = { blue: [-43, 45, -1], red: [-37, 41, -1] };
+const gaps = { blue: [-43, 41, -1], red: [-39, 41, 1] };
 
 it("lays a belt in front of each front line, with gaps at the defenders' flags and the centre", () => {
   for (const team of ["blue", "red"] as const) {

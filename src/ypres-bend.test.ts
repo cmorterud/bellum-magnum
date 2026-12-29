@@ -1,20 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { loadCoopBattle } from "./coop/maps";
-import type { CoopMapId, CoopMode } from "./coop/protocol";
-import { loadRoomBattle } from "./coop/room-battle";
 import { bodyBlocked, dist, groundHeight, walkSegment } from "./map";
 import { ctfMap, ctfLayout } from "./ctf";
 import { dominationMap } from "./offensive";
-import { everyField } from "./battlefields";
 import { mineReach } from "./mine-shape";
 import { pathfind, prepareNavigation } from "./navigation";
 import { insideFlood } from "./standing-water";
 import { ypresFront, ypresWiden } from "./ypres-layout";
 import { dugWays, sapRules, ypresBend } from "./ypres-bend";
 import { bendPoint, bentFronts, hinge, line } from "./ypres-bend-point";
-import { loadTrial } from "./trial-maps";
-import { ypresBendMap as map } from "./ypres-bend-map";
-import { ypresMap } from "./trench-map";
+import { ypresMap as map } from "./ypres-map";
+import { straightYpres } from "./trench-map";
+import { nightRaidMap } from "./night-map";
+import { everyField } from "./battlefields";
 
 const bank = 2.4,
   ways = dugWays(bank);
@@ -39,10 +36,11 @@ describe("the bent front", () => {
       }
     }
   });
-  it("leaves today's Ypres alone", () => {
-    expect(ypresMap.layoutBend).toBeUndefined();
-    expect(ypresMap.offensive!.phases[0].flags).toEqual(["D"]);
-    expect(ypresMap.boxes.some((b) => b.id?.startsWith("gallery-"))).toBe(false);
+  it("leaves the straight front to Lights Out", () => {
+    expect(straightYpres.layoutBend).toBeUndefined();
+    expect(nightRaidMap.layoutBend).toBeUndefined();
+    expect(everyField.find((f) => f.id === "trenches")).toBe(map);
+    expect(straightYpres.boxes.some((b) => b.id?.startsWith("gallery-"))).toBe(false);
   });
   it("keeps the flood out of every trench, sap and gallery", () => {
     for (const r of [...ways.floors, ...ways.platforms, ...ways.ramps])
@@ -92,22 +90,4 @@ it("gives capture the flag and domination their whole field", () => {
   expect(even.sectors).toHaveLength(7);
   expect(ctfLayout(even)!.pickups).toHaveLength(6);
   expect(even.deployments!.map((d) => d.team)).toEqual(["blue", "red"]);
-});
-
-describe("on trial", () => {
-  it("is played only by a page that asks for it, never by a room", async () => {
-    const laid = async (id: CoopMapId, mode: CoopMode, trial?: boolean) => (await loadCoopBattle(id, mode, trial)).map;
-    for (const mode of ["map", "domination", "ctf"] as const) {
-      expect((await laid("trenches", mode, true)).layoutBend).toBe(true);
-      expect((await laid("trenches", mode)).layoutBend).toBeUndefined();
-      expect((await loadRoomBattle("trenches", mode)).map.layoutBend).toBeUndefined();
-    }
-    expect(ypresMap.layoutBend).toBeUndefined();
-    // Nor is it another battlefield for a menu or the map vote to list.
-    expect(everyField).not.toContain(map);
-    // A map with nothing on trial is played as it is.
-    expect(loadTrial("verdun")).toBeUndefined();
-    expect(loadTrial("toString")).toBeUndefined();
-    expect((await laid("verdun", "map", true)).id).toBe("verdun");
-  });
 });

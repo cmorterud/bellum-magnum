@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { burstRadius, lightAt, nightLamps, nightRules, sightLimit, tapeBoxes, wireLanes } from "./night";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 import { nightRaidMap } from "./night-map";
-import { trenchMap } from "./trench-map";
+import { straightYpres as trenchMap } from "./trench-map";
 import { groundHeight, inWire, trenchGround } from "./map";
 import { mapLooks } from "./map-look";
 import { Game } from "./simulation";

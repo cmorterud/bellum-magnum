@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dustPoints, siegeMarks } from "./fort-marks";
 import { fortThumps, thumpShake } from "./fort-siege";
 import { fortVauxMap, fortVaultHeight, inFortRect } from "./fort-vaux-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 describe("Fort Vaux under siege (polish E6)", () => {
   it("thumps on a fixed timetable, every 8 to 20 seconds", () => {

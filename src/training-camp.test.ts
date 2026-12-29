@@ -9,7 +9,7 @@ import { campStores } from "./camp-stores";
 import { Joinery } from "./joinery";
 import { trainingMap, trainingStations, trainingRoutes } from "./training-map";
 import { rearFigures } from "./rear-figures";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 const camp = trainingCamp(trainingMap);
 const triangles = (m: { indices: number[] }) => m.indices.length / 3;

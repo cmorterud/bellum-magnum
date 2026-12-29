@@ -3,7 +3,7 @@ import { Entity, calculateNormals, calculateTangents } from "playcanvas";
 import { lookNoise, surfacePixels, dustPixels, overcastPixels } from "./battlefield-look";
 import { terrainGeometry } from "./terrain-geometry";
 import { runtimeMap, grenadeExplosionProfile } from "./destruction";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { Renderer } from "./rendering";

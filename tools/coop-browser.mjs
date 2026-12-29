@@ -708,10 +708,10 @@ try {
     assert.equal(view.seat, seat);
     // Fresh scores. Flags held from the start can score once on a slow
     // runner before this read: on Ypres attack and defend Germany holds all
-    // five objectives (C to G) at the whistle.
+    // six objectives (K and C to G) at the whistle.
     for (const team of ["blue", "red"])
       assert.ok(
-        view.scores[team] <= 5 && view.scores[team] < Math.max(6, results[0].scores[team] + 1),
+        view.scores[team] <= 6 && view.scores[team] < Math.max(7, results[0].scores[team] + 1),
         `the rematch starts with fresh scores (${JSON.stringify(view.scores)} at tick ${view.tick}, last round ${JSON.stringify(results[0].scores)})`,
       );
     // The battlefield starts fresh. On a slow runner the first shells of the

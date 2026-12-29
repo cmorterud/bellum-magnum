@@ -3,7 +3,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { closestNode, finishedNavigation, graph, pathfind, reachesNode } from "./navigation";
 import { beyondPlayArea, blocked, dist, groundElevation, groundHeight, walkSegment, walkWork, type MapDefinition } from "./map";
-import { trenchMap, ypresMap } from "./trench-map";
+import { trenchMap, ypresMap } from "./ypres-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { nightRaidMap } from "./night-map";
 import { villageMap, villageOffensiveMap } from "./village-map";

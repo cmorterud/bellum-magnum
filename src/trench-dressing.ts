@@ -74,7 +74,7 @@ export function paradosBags(map: MapDefinition): BackdropBox[] {
       const jitter = (hash(k * 2.9) - 0.5) * 0.1,
         tall = 0.18 + hash(k * 3.7) * 0.06;
       bags.push({ x: x + jitter, y: top - 0.03, z, w: 0.34, h: tall + 0.03, d: 0.56, yaw, shape: "bag", color: tint(k) });
-      if (hash(k * 1.7) < 0.6)
+      if (hash(k * 1.7) < 0.6 && groundHeight(x + s.rear * 0.04 - jitter, z + 0.26, map) >= top - 0.05)
         bags.push({
           x: x + s.rear * 0.04 - jitter,
           y: top + tall - 0.05,

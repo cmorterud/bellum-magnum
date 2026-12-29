@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { botSettingsFor, botLongAim, botLongRange, botReach, botEngagementCap, lineReach } from "./bot-settings";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { openness } from "./open-ground";
 import type { Box, MapDefinition } from "./map";

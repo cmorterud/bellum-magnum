@@ -4,7 +4,7 @@ import { defaultBotSettings } from "./bot-settings";
 import { botCommand } from "./bot-brain";
 import { idle } from "./command";
 import { testYard } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { PlaytestLog } from "./playtest";
 
 // botCommand is called here without stepping the match, so the sights are

@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { verdunMap } from "./verdun-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { baseGroundHeight, playArea } from "./map";
 import { cloudExposure, cloudPatches, gasPoolRules, gasPools, gasShellOffsets, gasShellTarget, type GasCloud } from "./gas";
 

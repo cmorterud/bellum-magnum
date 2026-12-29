@@ -5,7 +5,7 @@ import { dist, testYard, type MapDefinition } from "./map";
 import { orderFor, sectionPart, sectionRules, sectionSize } from "./section";
 import { sectionOf } from "./section-roster";
 import { Game } from "./simulation";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import type { Event, Soldier } from "./sim-types";
 
 // Open ground, his side at his back and nobody to fight.

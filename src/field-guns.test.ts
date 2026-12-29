@@ -3,7 +3,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle, type Command } from "./command";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { verdunOffensiveMap } from "./verdun-map";
 import { deployTank, tankRules, toWorld } from "./tanks";
@@ -255,7 +255,8 @@ describe("field guns", () => {
     tank.state = "stalled";
     tank.until = Infinity;
     const events: Event[] = [];
-    for (let i = 0; i < 30 * 40 && (tank.state as string) !== "wreck"; i++) {
+    // The third shell in two trials of three. In the third the layer lost sight of it and took 49 s.
+    for (let i = 0; i < 30 * 60 && (tank.state as string) !== "wreck"; i++) {
       g.step(idle());
       events.push(...g.events);
     }

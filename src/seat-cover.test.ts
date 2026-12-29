@@ -6,7 +6,7 @@ import { groundHeight, hillHeight, type Box, type MapDefinition } from "./map";
 import { groundWire, isGroundWire, wireSegmentGeometry } from "./no-mans-land";
 import { lowestUnder, seatCover, seatRules, standsOnGround } from "./seat-cover";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap } from "./village-map";
 

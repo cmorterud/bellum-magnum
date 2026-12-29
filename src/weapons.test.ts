@@ -3,7 +3,7 @@ import { raiseSights } from "./test-sights";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { testYard } from "./map";
 import { rosterWeapon } from "./weapons";
 import { semiAutoIntent } from "./awareness";

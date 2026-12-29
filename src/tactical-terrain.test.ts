@@ -3,7 +3,7 @@ import { cachedRelief, prepareRelief, tacticalRelief } from "./tactical-terrain"
 import { testYard } from "./map";
 import { finish } from "./engine/sliced-work";
 import { gallipoliMap } from "./gallipoli-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { artilleryExplosionProfile, runtimeMap, deformExplosion, grenadeExplosionProfile } from "./destruction";
 test("terrain overlay samples the battlefield and reflects excavation", () => {
   const map = runtimeMap(trenchMap),

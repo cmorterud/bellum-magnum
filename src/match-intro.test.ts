@@ -6,7 +6,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { groundHeight, playArea, type MapDefinition } from "./map";
 import { verdunMap } from "./verdun-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { fortVauxMap } from "./fort-vaux-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { gallipoliMap } from "./gallipoli-map";

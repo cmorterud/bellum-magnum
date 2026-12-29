@@ -58,7 +58,4 @@ export const renderReview = autoplay && params.has("playtest") && params.has("re
 export const duration = Number(params.get("duration") ?? 480);
 // The battlefield you last deployed to opens the next visit (main.ts start()).
 const lastMap = saveStore.get(saveKeys.lastMap);
-// &trial=1: a battlefield's new layout, for the owner to try before it takes the
-// old one's place (src/trial-maps.ts). Alone only, and off the record.
-export const trialAsked = !coopMode && params.has("trial");
 export const requestedMap = params.get("map") ?? (params.has("mode") ? null : lastMap);

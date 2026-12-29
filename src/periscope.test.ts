@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { groundHeight, hillHeight } from "./map";
 import { eyeHeightOf } from "./crouch";
 import { Game } from "./simulation";

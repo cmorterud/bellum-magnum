@@ -5,7 +5,7 @@ import { idle } from "./command";
 import { groundHeight, testYard, type MapDefinition } from "./map";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 import { buried, concuss, concussionStrength, inTrench, recoverShock, shellShockRules } from "./shell-shock";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { hillHeight } from "./map";
 import { botAimOffset } from "./bot-aim";
 

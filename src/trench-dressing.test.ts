@@ -13,7 +13,7 @@ import {
   trenchProps,
   trenchStretches,
 } from "./trench-dressing";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 

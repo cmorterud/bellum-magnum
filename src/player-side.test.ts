@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { factionFor } from "./loadouts";
 import type { MapDefinition } from "./map";

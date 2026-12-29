@@ -10,10 +10,12 @@ import { floodBanks, floodDepth, floodSurface, mineBlown, trackDistance } from "
 import { RainView } from "./rain-view";
 import { Renderer } from "./rendering";
 import { Game } from "./simulation";
-import { trenchMap, ypresMap } from "./trench-map";
+import { trenchMap, ypresMap } from "./ypres-map";
 import { pondHolds, rainPace, weatherRules, type RainPond } from "./weather";
-import { hanebeek, hanebeekRules } from "./ypres-flood";
+import { hanebeekRules } from "./ypres-flood";
 
+// The stream as it lies on the bent front (src/ypres-bend.ts).
+const hanebeek = trenchMap.flood!;
 const depthAt = (x: number, z: number) => floodDepth(x, z, trenchMap);
 
 test("the Hanebeek lies right across no man's land, and nobody is out of his depth in it", () => {
@@ -21,7 +23,8 @@ test("the Hanebeek lies right across no man's land, and nobody is out of his dep
     cells = 0;
   for (let z = -78; z <= 78; z++) {
     const { west, east } = floodBanks(hanebeek, z);
-    expect(east - west).toBeGreaterThan(19);
+    // Narrowest round the noses.
+    expect(east - west).toBeGreaterThan(15);
     expect(east - west).toBeLessThan(35);
     // Every way over but a track, a mud bar or the culvert has water in it.
     let row = 0;

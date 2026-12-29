@@ -5,7 +5,7 @@ import { counterattackRules } from "./counterattack";
 import { OffensiveNotices } from "./offensive-hud";
 import { Game } from "./simulation";
 import type { Event } from "./sim-types";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 import { groundHeight } from "./map";
 
 vi.setConfig({ testTimeout: 60000 });

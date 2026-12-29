@@ -6,7 +6,7 @@ import { artilleryReach, artilleryRules, callRadius, observerPost, requestArtill
 import { groundHeight, testYard, type MapDefinition } from "./map";
 import { observationPosts, opRules, postAt } from "./observation-posts";
 import { botArtilleryTarget } from "./bot-guns";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { botObserverRules, observerBotCommand, observerGoal } from "./bot-observer";

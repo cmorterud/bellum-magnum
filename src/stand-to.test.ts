@@ -3,7 +3,7 @@ import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import type { MapDefinition } from "./map";
 

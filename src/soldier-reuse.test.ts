@@ -4,7 +4,7 @@ import { Renderer, standInKit } from "./rendering";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { fortVauxMap } from "./fort-vaux-map";
 import { zeppelinMap } from "./zeppelin-map";
@@ -109,7 +109,7 @@ it("poses a reused warm-up soldier exactly like a freshly built one", () => {
 // A weapon change swaps only the carried weapon (Renderer.swapWeapon): the
 // soldier then poses exactly like one built with that weapon from the start.
 it("poses a soldier whose weapon was swapped exactly like one built with it", () => {
-  const g = new Game(new WorldCollision(trenchMap), false),
+  const g = new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap }),
     p = g.players[0];
   const stub = (r: Harness) =>
     Object.assign(r, { app: Object.assign(r.app, { batcher: { generate: () => {} } }), weaponBatches: [7], actorBatches: [3] });
