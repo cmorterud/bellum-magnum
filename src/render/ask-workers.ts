@@ -6,7 +6,7 @@ import { weaponSurfaces, weaponSurfaceSizes } from "../weapon-surfaces";
 import { foliageMaterial, installModelAtlas, installVehiclePlate, settleBakedSurfaces } from "./materials";
 import { applyLookLight, askForSky, hangSkySteps, type SkyFaces } from "./sky-light";
 import { askForPieces } from "./relight";
-import { askForHands } from "./view-arms";
+import { askForHands, lateHands } from "./view-arms";
 import { askForWoods } from "./far-woods";
 import { basicComputer } from "../basic-computer";
 import { plainSurface } from "../plain-surfaces";
@@ -33,7 +33,7 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   // The soldiers and the shaders wait for the sky and his hands, and only the cover for the textures.
   // The sky is lit from where the look puts the sun.
   applyLookLight(self);
-  const asked = { sky: askForSky(self, baker), hands: askForHands(baker) };
+  const asked = { sky: askForSky(self, baker), hands: askForHands(baker, !!baker.plain) };
   baker.want([
     ...(map.terrain ? (["ground-atlas", "cut-earth"] as const) : []),
     ...(map.terrain && self.look.ground ? (["ground-layers"] as const) : []),
@@ -76,12 +76,13 @@ function* hangSky(self: Renderer, asked?: Asked): Work {
 }
 function* settle(self: Renderer): Work {
   yield* settleBakedSurfaces(self);
-  const baker = self.surfaceBaker;
-  if (baker?.blunt && self.afterwards) {
+  const baker = self.surfaceBaker,
+    hands = baker?.live ? lateHands(self, baker) : [];
+  if (baker && (baker.blunt || hands.length) && self.afterwards) {
     self.afterwards.set(
       "textures",
       (function* () {
-        void baker.sharpen().then(() => (self.surfaceBaker = undefined));
+        void baker.sharpen(hands).then(() => (self.surfaceBaker = undefined));
       })(),
     );
     return;
