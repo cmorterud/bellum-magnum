@@ -3,21 +3,36 @@
 // offered one job behind the enemy's lines. The attack goes on without it, so
 // it's a choice: help with the next flag, or gamble on the job.
 //
-// The first job is his big gun (OffensivePlan.guns). One of the squad holds
+// There are three. His big gun (OffensivePlan.guns): one of the squad holds
 // Interact to set a bomb on it, they keep his men off until it goes up, and then
-// one of those who were there has to get back to a flag their side holds. If one
-// does, the enemy has no artillery until the next flag falls. If nobody does, or
-// time runs out, he charges.
+// one of those who were there has to get back to a flag their side holds. His
+// officer, to take at his post and walk home. A patrol of ours that is cut off, to
+// find and bring home (src/job-men.ts). Done, each wins something until the next
+// flag falls: the enemy has no artillery, or fights worse without his officer, or
+// all his men show on the squad's maps. If it fails, he charges.
 //
 // Only a squad that fights on one side is offered any: the losing side has to be
 // all bots (src/coop/room.ts). The bots' part is in src/bot-job.ts.
 import type { Command } from "./command";
+import { artilleryRules, layMission } from "./artillery";
 import { chargeAt } from "./counterattack";
 import { dominationRules } from "./domination";
-import type { V3, Vec } from "./engine/vec";
-import { lullNow, stung } from "./lull";
 import { dist, groundHeight } from "./map";
-import { layMission, artilleryRules } from "./artillery";
+import { advanceMen, clearMen, found, menPlaces, sendMen } from "./job-men";
+import {
+  jobGun,
+  jobHomes,
+  jobRules,
+  jobWork,
+  jobWorking,
+  otherSide as other,
+  squadOnSide as players,
+  workTicks,
+  type JobFailure,
+  type JobKind,
+  type SquadJob,
+} from "./job-state";
+import { lullNow, stung } from "./lull";
 import { laneSpawn, lanesInUse, objectiveOpen, teamSpawn, type OffensiveState } from "./offensive";
 import { flagsFallen } from "./offensive-lanes";
 import { gunChargeProfile } from "./orders";
@@ -26,95 +41,15 @@ import type { Soldier, Team } from "./sim-types";
 import type { Game } from "./simulation";
 import { earnValour } from "./valour";
 
-export const jobRules = {
-  // The offer stands through the quiet and this long after it.
-  offer: 8 * 30,
-  // From the end of one job, or an offer let go by, to the next offer.
-  apart: 150 * 30,
-  // None is offered with less than this left on the attack's clock,
-  left: 180 * 30,
-  // or while the enemy comes back this near his gun.
-  spawnClear: 26,
-  // To set the bomb, and then to get home.
-  raidTicks: 240 * 30,
-  homeTicks: 120 * 30,
-  // One man at the gun: to set the bomb, and to stop it.
-  setTicks: 4 * 30,
-  stopTicks: 8 * 30,
-  fuseTicks: 16 * 30,
-  // Stopped, the squad has at least this long to set another.
-  againTicks: 25 * 30,
-  // He may let go this long without starting again.
-  graceTicks: 12,
-  reach: 2.6,
-  // The blast throws his men into confusion: for this long they miss the raiders further off than this, unless shot at.
-  dazed: { ticks: 20 * 30, near: 10 },
-  // Whoever has been this near the gun, and lived, has to get home.
-  there: 30,
-  // Home is a flag this far from the gun at least.
-  homeFrom: 60,
-  // A silence lasts this long even when the next flag falls sooner.
-  silentTicks: 90 * 30,
-  // He puts up a new gun once no player is this near.
-  unseen: 70,
-  // His charge after a job that failed: how long he tries, from how far off, and how often.
-  charge: { ticks: 45 * 30, within: 60, times: 2 },
-};
-
-export type JobStage = "none" | "offered" | "go" | "lit" | "home";
-/** Why a job failed: nobody set the bomb in time, or nobody came home. */
-export type JobFailure = "late" | "lost";
-export interface SquadJob {
-  // The squad's side.
-  team: Team;
-  stage: JobStage;
-  // When the stage runs out, and when the raid does (a bomb that is stopped goes back to it).
-  until: number;
-  raidUntil: number;
-  // No offer before this.
-  readyAt: number;
-  // The player who has just asked for the job.
-  asked?: number;
-  // A man setting the bomb or stopping it: who, how far he is, and when he last worked.
-  work?: { by: number; ticks: number; at: number };
-  // Who set it.
-  by: number;
-  // Players who have been at the gun and are not home, those who are, and how many set out for home.
-  out: number[];
-  home: number[];
-  sent: number;
-  // The enemy's guns are silent: until this at least, and until a flag falls.
-  silent?: { least: number; fell: boolean };
-  // How many flags had fallen when last looked.
-  fallen: number;
-  // Guns blown up, as MapDefinition.siegeGuns counts them, and when.
-  blown: { gun: number; at: number }[];
-  // The enemy's answer to a job that failed.
-  charge?: { flag: number; until: number; left: number };
-}
-export type JobEvent =
-  | { type: "job"; phase: "offered" | "passed" | "back" }
-  | { type: "job"; phase: "taken" | "set" | "stopped" | "home"; actor: number }
-  | { type: "job"; phase: "blown"; actor: number; at: V3 }
-  | { type: "job"; phase: "won" }
-  | { type: "job"; phase: "done"; home: number; sent: number }
-  | { type: "job"; phase: "failed"; why: JobFailure; flag: string };
-
-const other = (t: Team): Team => (t === "blue" ? "red" : "blue");
-
 /** A squad's jobs for this battle, where its battlefield plans any. */
 export function createJob(g: Pick<Game, "map" | "offensive">, team: Team): SquadJob | undefined {
-  if (!g.map.offensive?.guns || !g.offensive || g.map.hold) return undefined;
-  return { team, stage: "none", until: 0, raidUntil: 0, readyAt: 0, by: -1, out: [], home: [], sent: 0, fallen: 0, blown: [] };
+  const plan = g.map.offensive;
+  if (!(plan?.guns || plan?.jobPlaces?.length) || !g.offensive || g.map.hold) return undefined;
+  return {
+    ...{ team, kind: "guns", stage: "none", until: 0, raidUntil: 0, readyAt: 0, by: -1 },
+    ...{ out: [], home: [], sent: 0, men: [], fallen: 0, blown: [] },
+  } as SquadJob;
 }
-
-type Jobbed = Pick<Game, "map" | "job">;
-/** The gun the job is about, and where the bomb goes. */
-export const jobGun = (g: Jobbed) => g.map.offensive!.guns![other(g.job!.team)];
-/** Whether a side's guns are silent. */
-export const gunsSilent = (g: Pick<Game, "job">, team: Team) => !!g.job?.silent && g.job.team !== team;
-/** The squad is on its way there, or waiting for the bomb to go off. */
-export const jobRunning = (g: Pick<Game, "job">) => g.job?.stage === "go" || g.job?.stage === "lit";
 
 /** Whether the blast lets a raider slip by one of the enemy's bots. */
 export const slipsBy = (g: Game, p: Soldier, raider: Soldier, distance: number) =>
@@ -125,34 +60,7 @@ export const slipsBy = (g: Game, p: Soldier, raider: Soldier, distance: number) 
   g.tick - g.job.blown.at(-1)!.at < jobRules.dazed.ticks &&
   !stung(g, p);
 
-const players = (g: Pick<Game, "players" | "humanPlayerIds">, team: Team) =>
-  g.humanPlayerIds.map((id) => g.players[id]).filter((p) => p?.team === team);
-
-/** Where the squad is safe: flags its side holds away from the gun, or its own return point. */
-export function jobHomes(g: Pick<Game, "map" | "job" | "sectors" | "offensive">): Vec[] {
-  const { team } = g.job!,
-    gun = jobGun(g),
-    flags = g.sectors.filter((s) => s.owner === team && !s.contested && dist(s, gun) >= jobRules.homeFrom);
-  return flags.length ? flags : [teamSpawn(g, team)];
-}
-export const nearestHome = (g: Pick<Game, "map" | "job" | "sectors" | "offensive">, p: Vec): Vec =>
-  jobHomes(g).reduce((a, b) => (dist(p, b) < dist(p, a) ? b : a));
-
-/** What a man can do to the gun where he stands: set the bomb, or stop it. */
-export function jobWork(g: Game, p: Soldier): "set" | "stop" | undefined {
-  const job = g.job;
-  if (!job || !jobRunning(g) || g.phase !== "playing" || p.hp <= 0 || p.downed || p.mantle || p.melee) return undefined;
-  if (p.tank !== undefined || p.sidecar !== undefined || p.mountedGun !== undefined) return undefined;
-  const at = jobGun(g);
-  if (dist(p, at) > jobRules.reach || Math.abs(p.y - groundHeight(at.x, at.z, g.map)) > 1.5) return undefined;
-  if (p.team !== job.team) return job.stage === "lit" ? "stop" : undefined;
-  return job.stage === "go" && g.humanPlayerIds.includes(p.id) ? "set" : undefined;
-}
-export const jobWorking = (g: Pick<Game, "job" | "tick">) => {
-  const w = g.job?.work;
-  return w && g.tick - w.at <= jobRules.graceTicks ? w : undefined;
-};
-/** A man holding Interact at the gun sets the bomb or stops it. Whether that is what he is busy with. */
+/** A man holding Interact at the gun or the officer is at work on it. Whether that is what he is busy with. */
 export function workJob(g: Game, p: Soldier, c: Command): boolean {
   const job = g.job,
     work = job && c.interact ? jobWork(g, p) : undefined;
@@ -166,8 +74,11 @@ export function workJob(g: Game, p: Soldier, c: Command): boolean {
   c.x = c.z = 0;
   c.fire = c.aim = c.sprint = c.grenade = false;
   p.protectedUntil = 0;
-  if (job.work!.ticks < (work === "set" ? jobRules.setTicks : jobRules.stopTicks)) return true;
+  if (job.work!.ticks < workTicks(work)) return true;
   job.work = undefined;
+  if (work === "take") found(g, job, p);
+  if (work === "free") fail(g, job, "freed");
+  if (work === "take" || work === "free") return true;
   if (work === "set") Object.assign(job, { stage: "lit", until: g.tick + jobRules.fuseTicks, by: p.id });
   else Object.assign(job, { stage: "go", until: Math.max(job.raidUntil, g.tick + jobRules.againTicks) });
   g.emit({ type: "job", phase: work === "set" ? "set" : "stopped", actor: p.id });
@@ -205,8 +116,11 @@ export function advanceJob(g: Game) {
   hush(g, job, fell);
   answer(g, job);
   if (job.stage === "none") {
-    if (o.lull?.at === g.tick && mayOffer(g, job, o)) {
-      Object.assign(job, { stage: "offered", until: o.lull.until + jobRules.offer, asked: undefined, out: [], home: [], sent: 0, by: -1 });
+    if (job.men.length) clearMen(g, job);
+    const next = o.lull?.at === g.tick && !job.men.length ? pickJob(g, job, o) : undefined;
+    if (next) {
+      Object.assign(job, { ...next, stage: "offered", until: o.lull!.until + jobRules.offer });
+      Object.assign(job, { asked: undefined, out: [], home: [], sent: 0, by: -1 });
       g.emit({ type: "job", phase: "offered" });
     }
   } else if (job.stage === "offered") {
@@ -215,10 +129,15 @@ export function advanceJob(g: Game) {
       const until = g.tick + jobRules.raidTicks;
       g.emit({ type: "job", phase: "taken", actor: job.asked });
       Object.assign(job, { stage: "go", until, raidUntil: until, asked: undefined });
+      if (job.kind !== "guns") sendMen(g, job);
     } else if (g.tick >= job.until) {
       rest(g, job);
       g.emit({ type: "job", phase: "passed" });
     }
+  } else if (job.kind !== "guns") {
+    const end = advanceMen(g, job);
+    if (end === "home") menHome(g, job);
+    else if (end) fail(g, job, end);
   } else if (job.stage === "home") goHome(g, job);
   else {
     const gun = jobGun(g);
@@ -230,17 +149,26 @@ export function advanceJob(g: Game) {
   }
 }
 
-function mayOffer(g: Game, job: SquadJob, o: OffensiveState) {
-  if (g.tick < job.readyAt || job.silent || job.charge || job.blown.length || o.deadline - g.tick < jobRules.left) return false;
-  if (!players(g, job.team).length) return false;
+// A job that can be done now, and not the last one again if there is another.
+function pickJob(g: Game, job: SquadJob, o: OffensiveState): Pick<SquadJob, "kind" | "at"> | undefined {
+  if (g.tick < job.readyAt || job.prize || job.charge || job.blown.length || o.deadline - g.tick < jobRules.left) return undefined;
+  if (!players(g, job.team).length) return undefined;
   // Not into the men who are coming back beside it.
   const enemy = other(job.team),
-    gun = jobGun(g),
-    back = o.lanes ? lanesInUse(o.lanes, enemy === o.defender).map((l) => laneSpawn(g, enemy, l)) : [teamSpawn(g, enemy)];
-  return back.every((at) => dist(at, gun) >= jobRules.spawnClear);
+    back = o.lanes ? lanesInUse(o.lanes, enemy === o.defender).map((l) => laneSpawn(g, enemy, l)) : [teamSpawn(g, enemy)],
+    kinds: JobKind[] = [];
+  const gun = g.map.offensive!.guns?.[enemy];
+  if (gun && back.every((at) => dist(at, gun) >= jobRules.spawnClear)) kinds.push("guns");
+  const places = menPlaces(g, job, back);
+  if (places.length) kinds.push("officer", "patrol");
+  const fresh = kinds.filter((k) => k !== job.last),
+    from = fresh.length ? fresh : kinds;
+  if (!from.length) return undefined;
+  const kind = from[Math.floor(g.random() * from.length)];
+  return { kind, at: kind === "guns" ? undefined : places[Math.floor(g.random() * places.length)] };
 }
 function rest(g: Game, job: SquadJob) {
-  Object.assign(job, { stage: "none", readyAt: g.tick + jobRules.apart, work: undefined, asked: undefined });
+  Object.assign(job, { stage: "none", last: job.kind, readyAt: g.tick + jobRules.apart, work: undefined, asked: undefined });
 }
 
 // The dead, and those who have left the battle, are out of it.
@@ -275,8 +203,7 @@ function goHome(g: Game, job: SquadJob) {
     g.emit({ type: "job", phase: "home", actor: id });
     if (job.home.length > 1) continue;
     // One is enough for it to count.
-    job.silent = { least: g.tick + jobRules.silentTicks, fell: false };
-    g.emit({ type: "job", phase: "won" });
+    win(g, job);
   }
   if (job.out.length && g.tick < job.until) return;
   if (!job.home.length) return fail(g, job, "lost");
@@ -284,17 +211,32 @@ function goHome(g: Game, job: SquadJob) {
   rest(g, job);
 }
 
-// No artillery for the enemy while his guns are silent, and then a new gun where the old one stood.
+function win(g: Game, job: SquadJob) {
+  job.prize = { kind: job.kind, least: g.tick + jobRules.prizeTicks, fell: false };
+  g.emit({ type: "job", phase: "won" });
+}
+// The first of them is home, and the squad has won; the others may still come.
+function menHome(g: Game, job: SquadJob) {
+  if (job.home.length === 1 && job.men.some((m) => m.home === g.tick)) win(g, job);
+  if (job.men.some((m) => m.home === undefined) && g.tick < job.until) return;
+  if (job.kind === "patrol") g.emit({ type: "job", phase: "done", home: job.home.length, sent: job.sent });
+  rest(g, job);
+}
+
+// What the squad has won, until the next flag falls: his guns are silent, or he has nobody to
+// lead a charge (Game.settingsOf has the rest). And then a new gun where the old one stood.
 function hush(g: Game, job: SquadJob, fell: boolean) {
-  const enemy = other(job.team);
-  if (job.silent) {
-    job.silent.fell ||= fell;
-    if (!job.silent.fell || g.tick < job.silent.least) {
-      g.artillery.readyAt[enemy] = Math.max(g.artillery.readyAt[enemy], g.tick + artilleryRules.initialDelay);
+  const enemy = other(job.team),
+    prize = job.prize;
+  if (prize) {
+    prize.fell ||= fell;
+    if (!prize.fell || g.tick < prize.least) {
+      if (prize.kind === "guns") g.artillery.readyAt[enemy] = Math.max(g.artillery.readyAt[enemy], g.tick + artilleryRules.initialDelay);
+      if (prize.kind === "officer") g.charges.readyAt[enemy] = Math.max(g.charges.readyAt[enemy], g.tick + 60);
       return;
     }
-    job.silent = undefined;
-    g.emit({ type: "job", phase: "back" });
+    job.prize = undefined;
+    g.emit({ type: "job", phase: "back", kind: prize.kind });
   }
   if (job.blown.length && job.stage === "none" && !players(g, job.team).some((p) => p.hp > 0 && dist(p, jobGun(g)) < jobRules.unseen))
     job.blown = [];

@@ -1,3 +1,4 @@
+import { gallipoliPlaces } from "./job-places";
 import { nekSlides, slideWay } from "./gallipoli-slide";
 import { groundHeight, hillHeight, type Box, type MapDefinition, type TrenchLine } from "./map";
 import { seatCover } from "./seat-cover";
@@ -460,6 +461,7 @@ const gallipoli = onceWork(function* () {
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
       lull: true,
+      jobPlaces: gallipoliPlaces,
       // August 1915 in order: the foothills, Lone Pine and Quinn's Post as the
       // diversion, the Nek and Baby 700, then the summit. The fight swings
       // south and centre, then north, then up.

@@ -14,6 +14,7 @@ import { dismount } from "./emplacements";
 import { dist } from "./engine/vec";
 import { switchWeapon } from "./loadouts";
 import { cancelMelee } from "./melee";
+import { isPrisoner } from "./prisoner";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { layDown } from "./weapon-drops";
@@ -217,7 +218,9 @@ const ease = (value: number) => {
 /** What a man's arms do at the end: hands up, a fist in the air, or his rifle held over his head. */
 export type CloseGesture =
   { kind: "surrender"; lift: number } | { kind: "salute"; lift: number; punch: number } | { kind: "aloft"; lift: number; punch: number };
-export function closeGesture(g: Standing & Pick<Game, "players">, p: Soldier, tick: number): CloseGesture | undefined {
+export function closeGesture(g: Standing & Pick<Game, "players" | "job">, p: Soldier, tick: number): CloseGesture | undefined {
+  // The officer a co-op squad has taken (src/job-men.ts).
+  if (isPrisoner(g, p)) return { kind: "surrender", lift: 1 };
   if (g.phase === "playing" || !g.close) return undefined;
   const beaten = givenUp(g, p, tick);
   if (beaten !== undefined) return { kind: "surrender", lift: ease((tick - beaten) / (12 + share(p.id, 5) * 14)) };

@@ -30,7 +30,10 @@ export class SpotPin {
       edge = offScreen(at, innerWidth, innerHeight, inset)
         ? edgePoint(bearingTo(renderer.camera.getPosition(), renderer.camera.forward, this.spot), innerWidth, innerHeight, inset)
         : undefined,
-      { x, y } = edge ?? at;
+      // Its line stays on the screen: a letter is about 7 px wide.
+      half = mark.text.length * 3.7 + 12,
+      x = Math.max(half, Math.min(innerWidth - half, (edge ?? at).x)),
+      { y } = edge ?? at;
     if (this.label.textContent !== mark.text) this.label.textContent = mark.text;
     this.root.classList.toggle("edge", !!edge);
     this.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${edge ? "-50%" : "-100%"})`;
