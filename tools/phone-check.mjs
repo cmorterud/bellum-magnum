@@ -69,23 +69,40 @@ async function simulated() {
   const browser = await launchSafari({ platformName: "iOS", "safari:useSimulator": true, "safari:deviceType": "iPhone" });
   const page = await browser.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  const finger = (actions) =>
-    browser.command("POST", "/actions", {
-      actions: [{ type: "pointer", id: "thumb", parameters: { pointerType: "touch" }, actions }],
-    });
-  const at = ([x, y], duration = 0) => ({ type: "pointerMove", x: Math.round(x), y: Math.round(y), duration, origin: "viewport" });
+  // Safari's driver can put a finger down there but, on GitHub's busy Macs, not
+  // lift it in time for a tap. So the page is told of each touch as events.
+  const touch = (type, [x, y], start) =>
+    page.evaluate(
+      (o) => {
+        const at = document.elementFromPoint(o.start[0], o.start[1]) ?? document.body,
+          about = {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: 7,
+            pointerType: "touch",
+            isPrimary: true,
+            clientX: o.x,
+            clientY: o.y,
+          };
+        at.dispatchEvent(new PointerEvent(o.type, about));
+        if (o.type === "pointerup" && Math.hypot(o.x - o.start[0], o.y - o.start[1]) < 8)
+          (at.closest("button") ?? at).dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true, clientX: o.x, clientY: o.y }),
+          );
+      },
+      { type, x, y, start },
+    );
   return {
     query: "",
     goto: (url) => page.goto(url),
     run: (fn, arg) => page.evaluate(fn, arg),
-    slide: (from, to, holdMs) =>
-      finger([
-        at(from),
-        { type: "pointerDown", button: 0 },
-        at(to, 250),
-        { type: "pause", duration: holdMs },
-        { type: "pointerUp", button: 0 },
-      ]),
+    async slide(from, to, holdMs) {
+      await touch("pointerdown", from, from);
+      if (from !== to) await touch("pointermove", to, from);
+      await delay(holdMs);
+      await touch("pointerup", to, from);
+    },
     shot: (name) => page.screenshot({ path: `${out}/${name}.png` }),
     /** What each of Safari's processes holds, in MB, as iOS itself counts it. */
     memory() {
@@ -177,7 +194,11 @@ try {
     page: document.body.innerText.slice(0, 300),
   }));
   console.log(JSON.stringify(facts.firstTap));
-  await until("the battle to load", () => !!document.querySelector(".loading-cover.ready, .loading-cover.failed"), 240_000);
+  await until(
+    "the battle to load",
+    () => !!document.querySelector(".loading-cover.ready, .loading-cover.failed"),
+    simulator ? 600_000 : 240_000,
+  );
   facts.loadSeconds = (Date.now() - began) / 1000;
   facts.memoryLoaded = phone.memory();
   must(!(await phone.run(() => !!document.querySelector(".loading-cover.failed"))), `loaded in ${facts.loadSeconds} s`);

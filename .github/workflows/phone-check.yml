@@ -37,6 +37,7 @@ jobs:
       - name: Start an iPhone
         run: |
           sudo safaridriver --enable
+          xcrun simctl list runtimes
           phone=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl list devices available | grep "$phone"
           xcrun simctl boot "$phone"
@@ -44,13 +45,9 @@ jobs:
       - name: Play
         run: |
           npx vite preview --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
-          # A phone just started keeps the Mac busy for minutes; play once it is done.
-          for i in $(seq 40); do
-            busy=$(sysctl -n vm.loadavg | awk '{print int($2)}')
-            [ "$busy" -lt 12 ] && break
-            sleep 6
-          done
+          sleep 60
           uptime
+          ps -Aro %cpu,comm | head -15
           node tools/phone-check.mjs --simulator
       # Small copies in the log too, for a reader who cannot open artifacts.
       - name: Pictures
