@@ -45,7 +45,10 @@ async function onAndroid() {
   execFileSync("adb", ["reverse", `tcp:${new URL(base).port}`, `tcp:${new URL(base).port}`]);
   device.setDefaultTimeout(120_000);
   facts.android = (await device.shell("getprop ro.build.version.release")).toString().trim();
-  const context = await device.launchBrowser();
+  const context = await device.launchBrowser({
+    // Software drawing keeps Chrome's graphics process busy for longer than its watchdog allows.
+    args: ["--disable-gpu-watchdog", "--disable-gpu-process-crash-limit"],
+  });
   context.setDefaultTimeout(120_000);
   return touched(context, context.pages()[0] ?? (await context.newPage()), async () => {
     await context.close();
@@ -208,11 +211,11 @@ async function whyAndroidEndedIt() {
   const log = adb("logcat", "-d");
   await writeFile(`${out}/logcat.txt`, log);
   const telling =
-    /lowmemorykiller|lmkd|am_kill|Killing|died|FATAL|F DEBUG|ANR in|Out ?Of ?Memory|chromium.*(ERROR|FATAL)|cr_ChildProcess|GPU process/i;
+    /lowmemorykiller|lmkd|am_kill|Killing|died|FATAL|F DEBUG|ANR in|Out ?Of ?Memory|chromium.*(ERROR|FATAL)|cr_ChildProcess|GPU process|watchdog|crashpad|signal \d|swiftshader|goldfish|gralloc|EGL_|GL_/i;
   console.log(
     `LOG\n${log
       .split("\n")
-      .filter((l) => telling.test(l))
+      .filter((l) => telling.test(l) && !/OomAdjuster|lmkd/.test(l))
       .slice(-60)
       .map((l) => l.slice(0, 300))
       .join("\n")}`,
