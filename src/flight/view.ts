@@ -13,7 +13,7 @@ import type { AirState, MissionState, Plane } from "../missions/types";
 import type { Event } from "../sim-types";
 import { puffPixels } from "../zeppelin-raid-view";
 import type { MountedParts } from "../render/mounted-gun";
-import { balloonBody, brisfit, brisfitBody, propeller, scoutBody } from "./aircraft";
+import { balloonBody, brisfit, brisfitBody, propeller, propellerBlur, scoutBody } from "./aircraft";
 import { CrewView, Trail, type Tracer } from "./crew-view";
 import { cloudDepth, cloudsOf } from "./clouds";
 import { aerodrome, frontAt, landHeight, landSize, parkedAt, petrol, scatter, villages } from "./land";
@@ -25,7 +25,17 @@ import { Shape, tint } from "./shape";
 import { SquadronView } from "./squadron-view";
 
 const deg = 180 / Math.PI;
-type Machine = { root: pc.Entity; prop: pc.Entity; blur: pc.Entity; side: Plane["side"]; crew?: CrewView };
+/** Metres: past this the wings are drawn plain. */
+const wingsPlainFrom = 60;
+type Machine = {
+  root: pc.Entity;
+  /** Whether her shadow is drawn. */
+  shades: (on: boolean) => void;
+  prop: pc.Entity;
+  blur: pc.Entity;
+  side: Plane["side"];
+  crew?: CrewView;
+};
 const mirror = (v: number, half: number) => {
   const w = half * 2;
   let k = (((v + half) % (w * 2)) + w * 2) % (w * 2);
@@ -133,10 +143,7 @@ export class FlightView {
     yield "balloons";
     // Three more of the squadron's machines on the grass.
     for (let i = 0; i < 3; i++) {
-      const e = this.place(
-          "parked",
-          this.shape("brisfit", () => brisfitBody()),
-        ),
+      const e = this.place("parked", this.body("brisfit", false)),
         x = aerodrome.x - 130 + i * 48,
         z = aerodrome.z + 158;
       e.setPosition(x, landHeight(x, z) + 1.72, z);
@@ -150,16 +157,17 @@ export class FlightView {
       p.setLocalEulerAngles(0, 0, 70 + i * 40);
     }
     yield "aeroplanes";
+    this.body("brisfit");
+    yield "aeroplanes";
     for (const kind of ["albatros", "triplane", "black", "brother"] as const) {
-      this.shape(kind, () => scoutBody(kind));
+      this.body(kind);
+      yield "aeroplanes";
+      this.body(kind, false);
       yield "aeroplanes";
     }
     // The enemy's own on their airfield, as many as two crews find there.
     this.parked = Array.from({ length: patrolRules.field.planes + patrolRules.pair.parked }, (_, i) => {
-      const e = this.place(
-          "parked scout",
-          this.shape("albatros", () => scoutBody("albatros")),
-        ),
+      const e = this.place("parked scout", this.body("albatros", false)),
         q = parkedAt(i);
       e.setPosition(q.x, q.y, q.z);
       e.setEulerAngles(6, -q.yaw * deg, 0);
@@ -340,6 +348,33 @@ export class FlightView {
   }
 
   // ---- The machines ---------------------------------------------------------
+  private body(kind: NonNullable<Plane["kind"]>, fine = true) {
+    return this.shape(fine ? kind : `plain ${kind}`, () => (kind === "brisfit" ? brisfitBody(undefined, fine) : scoutBody(kind, fine)));
+  }
+  /** Ribs and stitches only for a machine near enough to see them on. */
+  private near(e: pc.Entity, kind: NonNullable<Plane["kind"]>, eye: pc.Vec3) {
+    const drawn = e.render!.meshInstances[0],
+      mesh = this.body(kind, e.getPosition().distance(eye) < wingsPlainFrom);
+    if (drawn.mesh !== mesh) drawn.mesh = mesh;
+  }
+  /** Lets `shape` cast a shadow where `e` is, and be seen nowhere. Destroying `e` ends it. */
+  private shadow(e: pc.Entity, shape: pc.Mesh) {
+    const world = this.app.scene.layers.getLayerById(pc.LAYERID_WORLD)!,
+      caster = new pc.MeshInstance(shape, this.solid, e);
+    caster.castShadow = true;
+    let on = false;
+    const show = (shown: boolean) => {
+      if (on === shown) return;
+      on = shown;
+      if (on) world.addShadowCasters([caster]);
+      else world.removeShadowCasters([caster]);
+    };
+    e.once("destroy", () => {
+      show(false);
+      caster.destroy();
+    });
+    return show;
+  }
   private machine(p: Plane): Machine {
     const own = p.side === "ours",
       kind = p.kind ?? "albatros";
@@ -347,10 +382,10 @@ export class FlightView {
     if (m?.side === p.side) return m;
     // One of the squadron's that players have taken over, or given back, is made up again with what shows of her crew.
     m?.root.destroy();
-    const root = this.place(
-      kind,
-      this.shape(kind, () => (kind === "brisfit" ? brisfitBody() : scoutBody(kind))),
-    );
+    const root = this.place(kind, this.body(kind));
+    // Nobody sees a rib in a shadow: the plain wings cast it, near or far.
+    root.render!.castShadows = false;
+    const shades = this.shadow(root, this.body(kind, false));
     const at = kind === "brisfit" ? brisfit.prop : { x: 0, y: 0.02, z: kind === "triplane" || kind === "brother" ? -2.9 : -3.25 };
     const prop = this.place(
       "propeller",
@@ -358,20 +393,9 @@ export class FlightView {
       root,
     );
     prop.setLocalPosition(at.x, at.y, at.z);
-    const blur = this.place(
-      "propeller blur",
-      this.shape("blur", () => {
-        const s = new Shape();
-        s.disc([0, 0, 0], [0, 0, 1], 1.46, tint("#8a7a5c"), 28);
-        for (let i = 0; i < s.colors.length; i += 4) s.colors[i + 3] = i === 0 ? 0.02 : 0.17;
-        return s;
-      }),
-      root,
-      false,
-      this.blurMaterial(),
-    );
+    const blur = this.place("propeller blur", this.shape("blur", propellerBlur), root, false, this.blurMaterial());
     blur.setLocalPosition(at.x, at.y, at.z);
-    m = { root, prop, blur, side: p.side };
+    m = { root, shades, prop, blur, side: p.side };
     if (p.side === "friends") this.squadron.crew(p, root);
     if (own)
       m.crew = new CrewView(
@@ -587,11 +611,13 @@ export class FlightView {
       pose = poseAt(p, tick),
       c = q.crew && m.air!.crews.find((k) => k.id === p.id);
     q.root.enabled = !c?.wreck;
+    q.shades(!c?.wreck);
     if (c?.wreck) {
       q.crew?.leave();
       return;
     }
     q.root.setPosition(pose.x, pose.y, pose.z);
+    this.near(q.root, p.kind ?? "albatros", o.camera.getPosition());
     q.root.setRotation(attitude(pose, this.turn));
     const swung = c && m.stage === "takeoff" ? patrolSeconds(m, tick) - rails.swing : 1,
       engine = c ? (c.hp <= 0 || swung < 0 || c.engine === "dead" ? 0 : 0.25 + c.throttle * 0.75) : p.down !== undefined ? 0.15 : 1,

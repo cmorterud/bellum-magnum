@@ -125,8 +125,9 @@ export const bundleBudgets = {
    * Up from 395 for the shoot house and the camp's own models (src/render/training-kit.ts), 29 KB, fetched with the
    * Training Grounds alone. The camp's old model came out of every battle to join them.
    * Up from 426 for the bent Ypres while it was on trial (src/ypres-bend.ts), 5 KB; every battle holds it now,
-   * and from 429 for the phone version's page and touch controls (src/phone/), 4 KB, fetched on ?phone=1 alone. */
-  laterKb: 434,
+   * and from 429 for the phone version's page and touch controls (src/phone/), 4 KB, fetched on ?phone=1 alone.
+   * Up from 434 for aeroplanes with real wings, 6 KB: the overhead ones' shapes are fetched after a battle has begun. */
+  laterKb: 437,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */
