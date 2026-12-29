@@ -183,7 +183,7 @@ jobs:
           DEBUG: pw:browser
         run: node tools/first-battle.mjs playtest-artifacts/first-battle 2> browser.log
       - name: What the browser and the graphics driver said
-        if: failure()
+        if: always()
         run: |
           grep -v "CONSOLE" browser.log | grep -i "gpu\|exit_code\|crash\|metal\|memory\|error" | tail -60 || true
           for dir in ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports; do

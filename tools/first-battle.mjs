@@ -506,7 +506,7 @@ try {
   page.on("console", (m) => {
     const text = m.text().slice(0, 1200);
     log.push(`${m.type()}: ${text}`);
-    if (/the picture stood still/.test(text)) notes.push(`${steps.at(-1)?.name}: ${text.replace("[first battle] ", "")}`);
+    if (/the picture stood still|the graphics card/.test(text)) notes.push(`${steps.at(-1)?.name}: ${text.replace("[first battle] ", "")}`);
     if (m.type() === "error" && !/GL Driver|WebGL|favicon|Failed to load resource/i.test(text)) problems.push(`console: ${text}`);
   });
   // Why a battle paused, or the mouse was let go: only the page can say.
