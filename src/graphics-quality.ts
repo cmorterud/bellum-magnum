@@ -70,6 +70,11 @@ export class AutoQuality {
   static readonly hitchShare = 0.08;
   // Throttling builds up, so a level must pass this many windows in a row.
   static readonly passes = 6;
+  // Still under about 36 fps at the lowest level: no graphics level helps, only
+  // a smaller battle (src/basic-computer.ts). A screen at 60 Hz gives 33 ms
+  // when it misses every other picture. Good laptops here settle at 22.
+  static readonly tooSlowMs = 28;
+  tooSlow = false;
   quality: Quality = "high";
   done = false;
   private frames: number[] = [];
@@ -88,6 +93,7 @@ export class AutoQuality {
     this.frames = [];
     this.elapsed = 0;
     if (this.quality === "low") {
+      this.tooSlow = median > AutoQuality.tooSlowMs;
       this.done = true;
       return null;
     }

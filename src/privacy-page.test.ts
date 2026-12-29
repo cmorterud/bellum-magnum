@@ -17,6 +17,7 @@ const described: Record<string, readonly string[]> = {
     "lastMap",
     "landingSound",
     "squadOpen",
+    "chip",
     "uncounted",
     "callsign",
   ],
