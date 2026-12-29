@@ -27,10 +27,12 @@ import { squadQuery } from "./launch";
 import { battleRowHTML, playersNow, type Front } from "./online";
 import type { Site } from "./site";
 
-const kits = (["rifleman", "marksman", "support", "medic", "sapper", "emplacement", "mortar", "antiTank"] as Loadout[]).map((id) => ({
-  id,
-  ...kitNames[id],
-}));
+const kits = (["rifleman", "assault", "marksman", "support", "medic", "sapper", "emplacement", "mortar", "antiTank"] as Loadout[]).map(
+  (id) => ({
+    id,
+    ...kitNames[id],
+  }),
+);
 
 const rules: { clip: string; title: string; text: string }[] = [
   {

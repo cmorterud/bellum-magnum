@@ -37,8 +37,9 @@ export const bundleBudgets = {
    * and for the door to the phone version (src/phone-visit.ts), 0.2 KB, whose page and controls are fetched only on ?phone=1.
    * Up from 90: the two and the loading steps (src/loading-steps.ts) each fitted alone, and came to 90.1 KB together on main.
    * Up from 91: what players do in a battle (PR 1169) filled it, and it came to 91.1 KB under the longer addresses of a PR's preview;
-   * and for the five classes on the PvP page, with their guns inside them (src/soldier-classes.ts), 0.6 KB. */
-  bootKb: 92,
+   * and for the five classes on the PvP page, with their guns inside them (src/soldier-classes.ts), 0.6 KB.
+   * Up from 92 for the Assault class and its three rifles, 1.2 KB: the site reads the same table of weapons as the battle. */
+  bootKb: 93,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from
@@ -62,9 +63,9 @@ export const bundleBudgets = {
    * Up from 2331, which main had reached to within 0.1 KB, for a field gun that turns with the mouse (src/gun-look.ts), 0.2 KB,
    * and from 2332 for weak computers that begin on plain surfaces (src/plain-surfaces.ts), 2 KB, which spares them half of the wait,
    * and from 2334 for what a player does in a battle (src/battle-notes.ts), 1 KB: it counts from the first moment.
-   * Up from 2335 for the class a death card suggests (src/class-hint.ts), 0.6 KB: it is wanted the moment he falls,
-   * and from 2336, which main had all but reached, for the trial of deadlier rifles (src/rifle-trial.ts), 0.4 KB, which goes once Cody has decided. */
-  battleKb: 2337,
+   * Up from 2335 for the class a death card suggests (src/class-hint.ts), 0.6 KB: it is wanted the moment he falls.
+   * Up from 2336 for the Assault class: three rifles with their models, reloads and voices, 3 KB. */
+  battleKb: 2340,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -106,8 +107,9 @@ export const bundleBudgets = {
    * Up from 1475 for the setting that chooses the look (src/look-choice.ts), 0.4 KB,
    * and from 1476 for weak computers that begin on plain surfaces (src/plain-surfaces.ts), 2 KB,
    * and from 1478 for what a player does in a battle (src/battle-notes.ts), 1 KB,
-   * and from 1479 for the class a death card suggests (src/class-hint.ts), 0.6 KB; it came to 1480.1 KB on GitHub. */
-  ownCodeKb: 1481,
+   * and from 1479 for the class a death card suggests (src/class-hint.ts), 0.6 KB; it came to 1480.1 KB on GitHub.
+   * Up from 1481 for the Assault class: three rifles with their models, reloads and voices, 3 KB. */
+  ownCodeKb: 1485,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

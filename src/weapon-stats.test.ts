@@ -43,10 +43,10 @@ it("gives every Armory faction a rifle, scoped rifle, pistol, both machine-gun v
         .sort(),
     ).toEqual(
       f === "anzac"
-        ? ["emplaced", "periscope", "pistol", "rifle", "scoped"]
+        ? ["emplaced", "periscope", "pistol", "rifle", "scoped", "semiAuto"]
         : gallipoli
-          ? ["emplaced", "pistol", "rifle", "scoped"]
-          : ["antiTank", ...carbine, "emplaced", "machineGun", "pistol", "rifle", "scoped"],
+          ? ["emplaced", "pistol", "rifle", "scoped", "semiAuto"]
+          : ["antiTank", ...carbine, "emplaced", "machineGun", "pistol", "rifle", "scoped", "semiAuto"],
     );
   }
   expect(new Set(weaponStats.map((w) => w.id)).size).toBe(weaponStats.length);
@@ -124,6 +124,12 @@ it("follows the damage design rules", () => {
       expect(shotsToKill(w, "head")).toBe(1);
       expect(shotsToKill(w, "chest")).toBe(1);
       expect(shotsToKill(w, "stomach")).toBe(2);
+    } else if (w.role === "semiAuto") {
+      // Three to the chest up close, four across a field, and quicker about it than a bolt-action's two (Cody, 2026-12-29).
+      expect(shotsToKill(w, "chest")).toBe(3);
+      expect(shotsToKill(w, "chest", 100)).toBe(4);
+      expect(shotsToKill(w, "head")).toBe(1);
+      expect(timeToKill(w, "chest")).toBeLessThan(timeToKill(weaponStats.find((r) => r.id === "smle")!, "chest"));
     } else if (w.role === "shotgun") {
       // The whole load in a man's chest or stomach kills him up close, and nowhere near it across open ground.
       expect(shotsToKill(w, "chest")).toBe(1);
@@ -151,7 +157,7 @@ it("derives hits and time to kill, and game velocity, from the stats", () => {
 it("gives every infantry-carried weapon one muzzle velocity, with slower pistols", () => {
   const carried = weaponStats.filter((w) => w.role !== "pistol" && w.role !== "emplaced");
   expect(new Set(carried.map((w) => w.role))).toEqual(
-    new Set(["rifle", "carbine", "scoped", "periscope", "machineGun", "antiTank", "shotgun", "submachineGun"]),
+    new Set(["rifle", "semiAuto", "carbine", "scoped", "periscope", "machineGun", "antiTank", "shotgun", "submachineGun"]),
   );
   for (const w of carried) expect(gameMuzzleVelocity(w)).toBe(infantryMuzzleVelocity);
   for (const w of weaponStats.filter((w) => w.role === "pistol")) expect(gameMuzzleVelocity(w)).toBeLessThan(infantryMuzzleVelocity);
@@ -182,7 +188,9 @@ it.each(weaponStats.filter((w) => w.role !== "emplaced"))("uses the $name Armory
           ? "support"
           : w.role === "antiTank"
             ? "antiTank"
-            : "rifleman",
+            : w.role === "semiAuto"
+              ? "assault"
+              : "rifleman",
     w.role === "carbine" ? "carbine" : "service",
   );
   // The close-quarters weapons are found, not issued.

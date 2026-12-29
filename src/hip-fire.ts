@@ -19,6 +19,8 @@ export const hipFireRules = {
   spread: {
     rifle: 0.04,
     carbine: 0.03,
+    // Steadier than the bolt-action, looser than a pistol.
+    semiAuto: 0.035,
     // The long guns with glass or a frame on them are for aiming.
     scoped: 0.075,
     // The frame is long and the shooter holds it from below.

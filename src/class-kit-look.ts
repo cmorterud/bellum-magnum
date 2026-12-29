@@ -66,6 +66,25 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
       },
       chestStrap("grenade bag strap", 0.17, [-0.22, 0.02], 0.05, "#9a8f66", 0.006),
     ];
+  if (cls === "assault")
+    // The storm trooper: a sack of bombs slung under each arm, straps crossed
+    // on the chest, and rows of loaded magazines across it. Nothing on his back.
+    return [
+      ...[-1, 1].map(
+        (side): KitPart => ({
+          name: "bomb sack",
+          at: [side * 0.27, 0.04, -0.02],
+          size: [0.13, 0.25, 0.23],
+          tint: hessian[side < 0 ? 0 : 1],
+          shape: "soft",
+        }),
+      ),
+      chestStrap("bomb sack strap", 0.17, [-0.22, 0.05], 0.05, "#c9b98a", 0.006),
+      chestStrap("bomb sack strap", -0.17, [0.22, 0.05], 0.05, "#c9b98a", 0.008),
+      ...[-0.1, 0, 0.1].map(
+        (x): KitPart => ({ name: "magazine pouch", at: [x, 0.13, -0.205], size: [0.085, 0.13, 0.05], tint: leather, shape: "pouch" }),
+      ),
+    ];
   if (cls === "gunner")
     // A steel box of belted or panned rounds on the right hip and the leather
     // case of spare parts and the barrel tool on the left.

@@ -50,11 +50,13 @@ test("100-soldier roster: riflemen are the clear majority beside every other rol
       expect(count("medic")).toBe(2);
       expect(count("sapper")).toBe(tanks ? 0 : 2);
       // The player's slot on blue takes a rifle.
-      expect(count("rifleman")).toBe(tanks ? 33 : 34);
-      // 70% carry the plain service rifle with tanks and mortars both on (Cody
+      expect(count("rifleman")).toBe(tanks ? 30 : 31);
+      expect(count("assault")).toBe(3);
+      // 70% carry a rifle with tanks and mortars both on (Cody
       // agreed 2 mortars per 50, 2026-11-26): riflemen and the stretcher
-      // bearers and sappers, who carry the same rifle (src/medic.ts, src/sapper.ts).
-      expect((count("rifleman") + count("medic") + count("sapper")) / list.length).toBeGreaterThanOrEqual(0.7);
+      // bearers and sappers, who carry the same rifle (src/medic.ts, src/sapper.ts),
+      // and the assault men with their self-loaders (Cody asked for the class, 2026-12-29).
+      expect((count("rifleman") + count("medic") + count("sapper") + count("assault")) / list.length).toBeGreaterThanOrEqual(0.7);
     }
   }
 });
