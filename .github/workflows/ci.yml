@@ -912,7 +912,9 @@ jobs:
           fi
           deploy playtest-artifacts/pages-site
       # Cloudflare takes some seconds to have the new files everywhere. The live
-      # tests start once every one of them answers with this build's bytes.
+      # tests start once every one of them answers with this build's bytes, or at
+      # once if Cloudflare's bot detection refuses this machine: the solo live
+      # test reads them all again from another.
       - name: Wait until the new files are live
         if: steps.context.outputs.publish == 'true'
         env:
@@ -921,7 +923,7 @@ jobs:
           EXPECTED_PR_NUMBER: ""
           EXPECTED_CI_RUN: ${{ steps.context.outputs.run }}
           EXPECTED_CI_ATTEMPT: ${{ steps.context.outputs.attempt }}
-        run: node tools/pages-preview.mjs verify
+        run: node tools/pages-preview.mjs verify-deployed
       - name: Check the live Worker refuses strangers
         if: steps.context.outputs.publish == 'true'
         env:

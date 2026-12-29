@@ -12,7 +12,7 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 | `press`, `link` | The loading cover went up: by a click on Play, or from a link or a refresh |
 | `phone` | On a phone or tablet with no mouse: he was `told` that the game needs a computer, tapped `play`, or took the `link` for his computer. No loading begins, so these are apart from the Play presses |
 | `loading` | Still loading after 10, 20, 30 and 60 seconds, then every minute for 15 minutes, with what the cover says |
-| `ready` | Loaded, and waiting for a click |
+| `ready` | Loaded, and waiting for a click. The first of this and the next row says when each step was done, in seconds, and the longest the page stood still if over a second (`src/loading-steps.ts`) |
 | `battle`, `screen` | The battle, or a lobby or briefing, is on screen, with how long it took |
 | `failed` | The cover says what went wrong |
 | `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`) |

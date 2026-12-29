@@ -1,6 +1,7 @@
 import { beaconSender, fieldReportsAllowed, scrub } from "./field-reports";
 import { isBattleRoom } from "./coop/squads";
 import { watchCover, type CoverNews } from "./loading-cover";
+import { watchLoading } from "./loading-steps";
 import { visitId } from "./playing-now";
 import { saveKeys, saveStore, type SaveKey, type SaveStore } from "./save-store";
 import { gameMaps, isGameVisit } from "./visit";
@@ -58,7 +59,14 @@ export class Visits {
   private human = false;
   private waiting: { event: VisitEvent; at: number }[] = [];
   private going?: URLSearchParams;
-  private loading?: { id: number; from: number; stage: string; readyMs?: number; timer?: ReturnType<typeof setTimeout> };
+  private loading?: {
+    id: number;
+    from: number;
+    stage: string;
+    readyMs?: number;
+    steps?: ReturnType<typeof watchLoading>;
+    timer?: ReturnType<typeof setTimeout>;
+  };
 
   constructor(
     private send: ((body: string) => void) | undefined,
@@ -129,7 +137,7 @@ export class Visits {
     const now = this.clock.now();
     if (news.what === "up") {
       if (this.loading) return;
-      this.loading = { id: Math.round(this.clock.date() / 1000), from: now, stage: "Fetching the game" };
+      this.loading = { id: Math.round(this.clock.date() / 1000), from: now, stage: "Fetching the game", steps: watchLoading() };
       this.step(now - this.touchedAt < 1000 ? "press" : "link");
       this.stillLoading(0);
       return;
@@ -146,11 +154,18 @@ export class Visits {
     if (news.what === "ready") {
       // The wait for his click is not the game's.
       loading.readyMs = waited[0];
-      this.step("ready", "", waited);
+      this.step("ready", this.steps(loading), waited);
       return;
     }
-    this.step(news.what === "battle" ? "battle" : "screen", "", [loading.readyMs ?? waited[0]]);
+    this.step(news.what === "battle" ? "battle" : "screen", this.steps(loading), [loading.readyMs ?? waited[0]]);
     this.loading = undefined;
+  }
+
+  /** Where the time went, told once. */
+  private steps(loading: NonNullable<Visits["loading"]>) {
+    const { steps } = loading;
+    loading.steps = undefined;
+    return steps?.end() ?? "";
   }
 
   private stillLoading(i: number) {
