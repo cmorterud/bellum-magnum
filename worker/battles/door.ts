@@ -23,12 +23,16 @@ export class Battles extends WorkerEntrypoint<BattlesEnv> {
 // as on the one players use, nobody.
 export default {
   async fetch(request, env, ctx) {
-    const room = new URL(request.url).pathname.match(/^\/coop\/([^/]+)(\/stats)?$/)?.[1];
+    const { pathname } = new URL(request.url),
+      room = pathname.match(/^\/coop\/([^/]+)(\/stats)?$/)?.[1];
     if (!env.TRIAL_KEY || request.headers.get("X-Trial-Key") !== env.TRIAL_KEY) return new Response("Not found", { status: 404 });
     if (!room || !roomPattern.test(room)) return new Response("Room not found", { status: 404 });
     const battles = (ctx.exports as unknown as { Battles: BattleServers }).Battles;
     if ((await placeRoom(battles, room, env.BUILD ?? "", async () => false)) !== "server")
       return new Response("No server", { status: 503 });
+    // The live Worker answers this before it asks for a server (worker/room-request.ts).
+    if (!pathname.endsWith("/stats") && request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
+      return new Response("Expected WebSocket", { status: 426 });
     const passed = playerAddress(request);
     passed.headers.delete("X-Trial-Key");
     return battles.fetch(passed);
