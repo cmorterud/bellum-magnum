@@ -51,7 +51,7 @@ export const ypresBendMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypre
     // Under the German post at the culvert, which is the first thing the
     // British have to take. Only they can fire it, and they do as the whistles
     // go (it opens before zero hour), a player's side a little later so that he can.
-    ...ypresMine(trenchMap, hinge, "attacker", { opens: -20, prompt: { alone: 2, player: 20 } }),
+    ...ypresMine(trenchMap, hinge, "attacker", { opens: -20, prompt: { alone: 2, player: 40 } }),
     nests: trenchMap.pillboxes!.map((b) => pillboxNest(b, b.id, b.facing, "red")),
     sectors: [
       flagAt("K", "K", "red"),
