@@ -198,6 +198,23 @@ async function fight(now) {
 }
 
 /**
+ * Something else on the computer took the window's focus (a message from
+ * macOS): the battle is meant to pause, and he presses Resume. A pause for any
+ * other reason is a failure.
+ */
+async function resumeAfterLostFocus(what) {
+  await delay(500);
+  const lost = await page.evaluate(() => performance.now() - (window.__lostFocus ?? -Infinity) < 3000);
+  if (!lost || ++resumes > 3) throw Error(`the battle paused by itself before ${what}`);
+  notes.push(`${steps.at(-1).name}: the window lost its focus, so the battle paused and he resumed it.`);
+  await hands.rest();
+  await page.bringToFront();
+  await page.click("#primary", { timeout: 15_000 });
+  await page.waitForFunction(() => window.__matchState().paused === false, undefined, { timeout: 15_000 });
+}
+let resumes = 0;
+
+/**
  * Plays on until `done` says something about what he sees, and returns it.
  * `seconds` are of battle; a clock that stands still is a failure of its own.
  */
@@ -212,7 +229,12 @@ async function until(what, seconds, done, act = fight) {
     const answer = await done(now);
     if (answer) return answer;
     if (now.phase === "ended") throw Error(`the battle was over before ${what}`);
-    if (now.paused) throw Error(`the battle paused by itself before ${what}`);
+    if (now.paused) {
+      await resumeAfterLostFocus(what);
+      moved = Date.now();
+      now = await see();
+      continue;
+    }
     if (now.tick !== tick) [tick, moved] = [now.tick, Date.now()];
     if (Date.now() - moved > 45_000) throw Error(`the clock stopped at tick ${now.tick} before ${what}`);
     if ((now.tick - from) / 30 > seconds) return undefined;
@@ -486,7 +508,15 @@ try {
     document.addEventListener("pointerlockchange", () => say(document.pointerLockElement ? "has the mouse" : "let the mouse go"), true);
     document.addEventListener("pointerlockerror", () => say("was refused the mouse"), true);
     document.addEventListener("visibilitychange", () => say(`is ${document.visibilityState}`), true);
-    addEventListener("blur", (e) => e.target === window && say("lost focus"), true);
+    addEventListener(
+      "blur",
+      (e) => {
+        if (e.target !== window) return;
+        window.__lostFocus = performance.now();
+        say("lost focus");
+      },
+      true,
+    );
     addEventListener("webglcontextlost", () => say("lost the graphics card"), true);
     addEventListener("webglcontextrestored", () => say("has the graphics card back"), true);
     // Whether the game let the mouse go, and where, or the browser took it.
