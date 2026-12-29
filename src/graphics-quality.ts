@@ -21,6 +21,8 @@ export interface QualityProfile {
   canvasSamples?: number;
   // The canvas may go down to this share of the page's pixels across while frames are late.
   leastPixels?: number;
+  // And to this while it is under 20 frames a second even so.
+  lastPixels?: number;
   // The only cascade is drawn once in this many frames, sooner when the view leaves it.
   shadowEvery?: number;
 }
@@ -61,6 +63,7 @@ export const basicProfile: QualityProfile = {
   shadowEvery: 2,
   canvasSamples: 2,
   leastPixels: 0.7,
+  lastPixels: 0.5,
 };
 /** What a level is drawn with; `eased` only counts at Medium, `basic` at Low. */
 export const profileOf = (quality: Quality, eased = false, basic = false): QualityProfile & { pixelRatio?: number } =>

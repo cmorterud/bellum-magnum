@@ -18,6 +18,8 @@ import { propDetailDiffusePS, propDetailPixels, propDetailSize } from "../engine
 import { vehiclePlatePixels, vehiclePlateSize, vehicleUv1, vehicleWearChunk } from "../vehicle-surfaces";
 import { flagCloth } from "../flag";
 import { cutEarthPixelsWork, cutEarthSize } from "../cut-earth";
+import { dullSurface, plainLight } from "../engine/render/plain-light";
+import { plainGroundPS } from "../plain-ground";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "../environment-surface";
 import { finish, type Work } from "../engine/sliced-work";
 import { bakeSurface, battlefieldSurfaces, surfaceSize, weaponBake, type BakeKind, type SurfaceSet } from "../surface-bake";
@@ -213,9 +215,18 @@ function buildSurfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalT
     m.setParameter("groundLayerMap", self.textures.get("ground-layers") ?? earthDiffuse);
     self.setEarthDetailRange(m);
     m.setParameter("cloud_map", self.cloudTexture());
-    setMaterialChunk(m, "diffusePS", earthDiffusePS);
-    setMaterialChunk(m, "glossPS", earthGlossPS);
-    setMaterialChunk(m, "normalMapPS", earthNormalPS);
+    setMaterialChunk(m, "diffusePS", plainLight.on ? plainGroundPS : earthDiffusePS);
+    if (!plainLight.on) {
+      setMaterialChunk(m, "glossPS", earthGlossPS);
+      setMaterialChunk(m, "normalMapPS", earthNormalPS);
+    }
+  }
+  // On a basic computer walls and ground have no relief and no shine: glass keeps its own.
+  if (plainLight.on && kind !== "glass") {
+    m.normalMap = null;
+    m.glossMap = null;
+    m.gloss *= 0.3;
+    dullSurface(self.app.graphicsDevice, m);
   }
   m.update();
   return m;
@@ -278,7 +289,7 @@ export function propDetailTexture(self: Renderer) {
 // Grain, grime and rain streaks faded in within a few metres (src/engine/render/prop-detail.ts),
 // on a flat or vertex-coloured material with no diffuse map.
 export function layPropDetail(self: Renderer, m: pc.StandardMaterial) {
-  if (!self.app.graphicsDevice) return;
+  if (!self.app.graphicsDevice || plainLight.on) return;
   m.setParameter("prop_detail", propDetailTexture(self));
   setMaterialChunk(m, "diffusePS", propDetailDiffusePS);
 }

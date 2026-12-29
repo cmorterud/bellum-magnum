@@ -173,6 +173,7 @@ import {
 import { askWorkers, hangPictures } from "./render/ask-workers";
 import { airshipKit, fortKit } from "./render/map-models";
 import {
+  lightenBasicComputer,
   buildNight,
   billboards,
   beginBillboards,
@@ -810,6 +811,7 @@ export class Renderer {
     // One grade and tone curve on every level (src/engine/render/tone-curve.ts), installed
     // before anything compiles; its uniforms follow the look every frame.
     if (visualSwitch("tonechunk")) installToneCurve(this.app.graphicsDevice as pc.GraphicsDevice);
+    lightenBasicComputer(this.app.graphicsDevice, quality);
     this.app.on("update", () => this.applyTone());
     // Height fog with sun glow (src/height-fog.ts): its camera uniforms are
     // set after the frame's camera has moved.

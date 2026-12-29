@@ -16,6 +16,7 @@
 //   --rounds 5         times the whole list of variants is gone through
 //   --ratio 1,2        canvas pixels per CSS pixel
 //   --size 1600x900    browser window size
+//   --quality high     graphics level; "basic" is Low as a basic computer has it (src/basic-computer.ts)
 //   --only bloom,ssao  variants by name (always with "as shipped")
 //   --heaviest 8       also leave out, one at a time, the groups with the most triangles
 //   --query "a=b;a=c"  extra page options; each part between semicolons is a battle of its own
@@ -49,7 +50,9 @@ const maps = option("--map", "verdun").split(","),
   rounds = Number(option("--rounds", 5)),
   ratios = option("--ratio", "1,2").split(",").map(Number),
   [width, height] = option("--size", "1600x900").split("x").map(Number),
-  only = option("--only")?.split(",");
+  only = option("--only")?.split(","),
+  quality = option("--quality", "high"),
+  level = quality === "basic" ? "low&chip=basic" : quality;
 
 // Each variant changes the held picture (`r` is the Renderer, `hide` leaves
 // groups out of the scene, src/gpu-hide.ts) and returns nothing; the page puts
@@ -71,10 +74,10 @@ const variants = {
   transparent: "hide(['transparent'])",
   sky: "hide(['sky'])",
   scene: "hide(['all'])",
-  ssao: "r.frame.ssao.type='none';r.frame.update()",
-  shafts: "r.frame.volumetricFog.enabled=false;r.frame.update()",
-  bloom: "r.frame.bloom.intensity=0;r.frame.update()",
-  post: "r.frame.ssao.type='none';r.frame.volumetricFog.enabled=false;r.frame.bloom.intensity=0;r.frame.update()",
+  ssao: "frame.ssao.type='none';frame.update()",
+  shafts: "frame.volumetricFog.enabled=false;frame.update()",
+  bloom: "frame.bloom.intensity=0;frame.update()",
+  post: "frame.ssao.type='none';frame.volumetricFog.enabled=false;frame.bloom.intensity=0;frame.update()",
   // These two add to the picture: shell shock at its strongest, and the same with its blur at full size.
   shock: "view.set('tool',{blur:4,saturate:.3,contrast:.75})",
   "shock-whole": "view.halfFrom=Infinity;view.set('tool',{blur:4,saturate:.3,contrast:.75})",
@@ -163,7 +166,7 @@ try {
   )) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Math.max(...ratios) });
     page.on("pageerror", (e) => console.log("page error:", e.message));
-    const query = `map=${map}&autoplay&profile&quality=high&view=first&duration=600&record=1&pace=0&dynres=0&${extra}`;
+    const query = `map=${map}&autoplay&profile&quality=${level}&view=first&duration=600&record=1&pace=0&dynres=0&${extra}`;
     await page.goto(`http://127.0.0.1:${server.address().port}${sitePath}?${query}`);
     await page.waitForFunction(() => document.querySelector("#primary")?.disabled === false && window.sectorProfile?.warmedUp(), null, {
       timeout: 300_000,
@@ -273,7 +276,8 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
     drawn();
     return { ms: (performance.now() - start) / count, sent: (sent - start) / count };
   };
-  const { frame } = r,
+  // Low has no post-processing, and nothing there to leave out.
+  const frame = r.frame ?? { ssao: {}, volumetricFog: {}, bloom: {}, update() {} },
     sun = r.sun.light.light ?? r.sun.light._light,
     world = app.scene.layers.layerList.filter((l) => l.opaqueSortMode === 2);
   // Alpha-tested draws after the solid ones; the engine puts them first.
@@ -306,11 +310,11 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
     frame.update();
   };
   const apply = Object.fromEntries(
-    names.map((n) => [n, new Function("r", "hide", "sun", "leavesLast", "stillShadows", "pc1", "view", variants[n])]),
+    names.map((n) => [n, new Function("r", "hide", "sun", "leavesLast", "stillShadows", "pc1", "view", "frame", variants[n])]),
   );
   window.__keepDrawing = async (name, ms) => {
     restore();
-    apply[name](r, hide, sun, leavesLast, stillShadows, 5, view);
+    apply[name](r, hide, sun, leavesLast, stillShadows, 5, view, frame);
     let n = 0;
     for (const end = performance.now() + ms; performance.now() < end; n += 2) {
       measure(2);
@@ -329,7 +333,7 @@ async function holdAndMeasure({ variants, names, draws, rounds, ratios }) {
     for (let round = 0; round <= rounds; round++)
       for (const name of round % 2 ? names : names.toReversed()) {
         restore();
-        apply[name](r, hide, sun, leavesLast, stillShadows, 5, view);
+        apply[name](r, hide, sun, leavesLast, stillShadows, 5, view, frame);
         measure(4);
         const cost = measure(round ? draws : 4);
         if (round) {
