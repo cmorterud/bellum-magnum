@@ -527,8 +527,7 @@ export function hud(host: HudHost, now: number) {
     const other = field.shell === "ap" ? "HE" : "AP";
     staged.ammo =
       `<small>${spec.name} · ${Math.ceil(gun.hp)} HEALTH</small><strong>${loaded}<em> ${field.shell === "ap" ? "FOR TANKS" : "FOR SOLDIERS"} NEXT</em></strong>` +
-      `<small>${state}</small>` +
-      `<small>${keyLabel(host.settings.bindings.reload)} · LOAD ${other}　 ${useKey} · STAND UP</small>`;
+      `<small>${state}</small><small>${keyLabel(host.settings.bindings.reload)} · LOAD ${other}　 ${useKey} · STAND UP</small>`;
   } else if (gun) {
     const loading = gun.reloadAt
       ? `RELOADING · ${((gun.reloadAt - host.game.tick) / 30).toFixed(1)}s`

@@ -70,11 +70,9 @@ export function layFieldGun(
   ticks = 1,
   rate: { yaw: number; pitch: number } = fieldGunRules.playerRate,
 ) {
-  const want = fieldGunAim(yaw, pitch),
-    tip = rate.pitch * ticks;
   return {
-    yaw: turnToward(gun.yaw, want.yaw, rate.yaw * ticks),
-    pitch: gun.pitch + Math.max(-tip, Math.min(tip, want.pitch - gun.pitch)),
+    yaw: turnToward(gun.yaw, yaw, rate.yaw * ticks),
+    pitch: turnToward(gun.pitch, fieldGunAim(yaw, pitch).pitch, rate.pitch * ticks),
   };
 }
 

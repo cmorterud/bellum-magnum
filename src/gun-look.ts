@@ -24,8 +24,7 @@ export function gunLook(gun: Emplacement, mouse: Look, soldier: Look, playsItsel
   if (playsItself) return { yaw: soldier.yaw, pitch: soldier.pitch };
   const look = gunAim(gun, mouse.yaw, mouse.pitch);
   if (!gun.field) return look;
-  const ahead = angleDelta(gun.yaw, look.yaw);
-  return Math.abs(ahead) > fieldGunLead ? { ...look, yaw: gun.yaw + Math.sign(ahead) * fieldGunLead } : look;
+  return { ...look, yaw: gun.yaw + Math.max(-fieldGunLead, Math.min(fieldGunLead, angleDelta(gun.yaw, look.yaw))) };
 }
 
 /** The page's own copy of the field gun its player lays, turned on every frame at the pace the battle turns it. */
@@ -43,9 +42,8 @@ export class FieldGunLay {
   /** A snapshot's copy of the gun trails the page's: puts the page's back. */
   keep(gun: Emplacement) {
     if (this.lay?.owner !== gun.owner) return;
-    gun.yaw = this.lay.yaw;
-    gun.pitch = this.lay.pitch;
-    gun.seat = fieldGunSeat(gun);
+    const { yaw, pitch } = this.lay;
+    Object.assign(gun, { yaw, pitch, seat: fieldGunSeat({ at: gun.at, yaw }) });
   }
   leave() {
     this.lay = undefined;
@@ -58,7 +56,7 @@ export class FieldGunLay {
  * mortar's tube turned in a tick is what widens its ring.
  */
 export function layForDrawing(gun: Emplacement, yaw: number, pitch: number, field: FieldGunLay, now: number): () => void {
-  const was = { yaw: gun.yaw, pitch: gun.pitch, seat: gun.seat };
+  const was = { ...gun };
   if (gun.field) field.turn(gun, yaw, pitch, now);
   else Object.assign(gun, gunAim(gun, yaw, pitch));
   return () => void Object.assign(gun, was);

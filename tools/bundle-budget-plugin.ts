@@ -56,8 +56,9 @@ export const bundleBudgets = {
    * Up from 2325, which main had reached to within 0.3 KB, for where a loading's time went (src/loading-steps.ts),
    * 0.2 KB: it watches from the first moment, so it can't be fetched later.
    * Up from 2326 for the comic look on trial (src/engine/render/comic-look.ts), 4 KB,
-   * and from 2330 for squads that come round behind a flag together (src/ai/section.ts), 1 KB. */
-  battleKb: 2331,
+   * and from 2330 for squads that come round behind a flag together (src/ai/section.ts), 1 KB.
+   * Up from 2331, which main had reached to within 0.1 KB, for a field gun that turns with the mouse (src/gun-look.ts), 0.2 KB. */
+  battleKb: 2332,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
