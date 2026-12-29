@@ -34,6 +34,16 @@ export const fieldNotes: readonly string[] = [
 ];
 const noteSeconds = 6;
 
+/** What becomes of a loading, for whoever keeps count (src/visits.ts). */
+export type CoverNews =
+  | { what: "up" | "ready" | "battle" | "screen" }
+  /** What is being done now, or what went wrong. */
+  | { what: "stage" | "failed"; text: string };
+let tell: (news: CoverNews) => void = () => {};
+export const watchCover = (listener: typeof tell) => {
+  tell = listener;
+};
+
 let cover: HTMLElement | undefined,
   notes = 0;
 // Deploy takes the mouse, so say how to get it back.
@@ -77,6 +87,7 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
     held();
     next();
     notes = window.setInterval(next, noteSeconds * 1000);
+    tell({ what: "up" });
   }
   part("eyebrow")!.textContent = card.eyebrow;
   part("name")!.textContent = card.name;
@@ -132,7 +143,10 @@ export function coverProgress(done: number, stage?: string) {
   cover.dataset.done = String(now);
   part("bar")!.style.transform = `scaleX(${now.toFixed(3)})`;
   const line = part("stage")!;
-  if (stage && line.textContent !== stage) line.textContent = stage;
+  if (stage && line.textContent !== stage) {
+    line.textContent = stage;
+    tell({ what: "stage", text: stage });
+  }
 }
 
 /**
@@ -140,6 +154,11 @@ export function coverProgress(done: number, stage?: string) {
  * shared deploy link): one button starts it, and gives the battle the mouse.
  */
 export function coverReady(label: string, go: () => void) {
+  if (part("go")) tell({ what: "ready" });
+  offer(label, go);
+}
+
+function offer(label: string, go: () => void) {
   const button = part<HTMLButtonElement>("go");
   if (!button) return go();
   coverProgress(1, "Ready");
@@ -153,10 +172,11 @@ export function coverReady(label: string, go: () => void) {
 /** Something went wrong before the battle: say so, with a way on. */
 export function coverFailed(message: string, retry: () => void = () => location.reload()) {
   if (!cover) return;
+  tell({ what: "failed", text: message });
   if (document.pointerLockElement) document.exitPointerLock();
   cover.classList.add("failed");
   part("stage")!.textContent = message;
-  coverReady("Try again", retry);
+  offer("Try again", retry);
   part("stage")!.textContent = message;
 }
 
@@ -167,12 +187,15 @@ export function coverFailed(message: string, retry: () => void = () => location.
  */
 export function liftCoverToScreen() {
   if (document.pointerLockElement) document.exitPointerLock();
-  liftCover();
+  lift("screen");
 }
 
 /** Lifts the cover off the battle. */
-export function liftCover() {
+export const liftCover = () => lift("battle");
+
+function lift(onto: "battle" | "screen") {
   if (!cover) return;
+  tell({ what: onto });
   const going = cover;
   cover = undefined;
   clearInterval(notes);

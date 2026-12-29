@@ -115,4 +115,4 @@ Run it by hand with **Only say what it would do** to test it.
 
 ## Who is playing now
 
-The owner's private page at `/playing` counts people in a battle at this moment, alone or online: [PLAYING_NOW.md](PLAYING_NOW.md).
+The owner's private page at `/playing` counts people in a battle at this moment, alone or online: [PLAYING_NOW.md](PLAYING_NOW.md). The one at `/health` shows how many people play, how the game loads and runs for them, and every error: [HEALTH.md](HEALTH.md).

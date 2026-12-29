@@ -27,20 +27,27 @@
   // (Workers Logs keeps days). tools/coop-rooms.mjs reads them back.
   // Players' script errors and per-battle smoothness (worker/field-reports.ts),
   // kept three months. tools/field-reports.mjs reads them back.
+  // What happens in each visit (worker/visits.ts), kept as long.
   "analytics_engine_datasets": [
     { "binding": "COOP_STATS", "dataset": "coop_room_stats" },
-    { "binding": "FIELD_REPORTS", "dataset": "field_reports" }
+    { "binding": "FIELD_REPORTS", "dataset": "field_reports" },
+    { "binding": "VISITS", "dataset": "visits" }
   ],
+  // Lets the owner's private page (worker/health.ts) read those datasets back
+  // with SQL. It needs no token: Cloudflare gives the Worker its own account's.
+  "analytics": { "binding": "ANALYTICS_SQL" },
   // Per-address limits that hold across the Worker's copies in a Cloudflare
   // location (worker/limits.ts). Joins: opening a co-op room's socket or
   // asking the matchmaker; a page reconnecting through a bad link stays well
   // under it. Stats: /coop/<room>/stats lookups, which wake the room.
   // Playing: a page saying once a minute that it is in a battle.
+  // Visits: what a page says about its loading and each minute of play.
   // namespace_id is any number unique in the Cloudflare account.
   "ratelimits": [
     { "name": "COOP_JOIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
     { "name": "COOP_STATS_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
-    { "name": "PLAYING_LIMIT", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
+    { "name": "PLAYING_LIMIT", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } },
+    { "name": "VISITS_LIMIT", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } }
   ],
   // Tells the owner when someone joins an online battle (worker/join-mail.ts)
   // and when players or the server meet a new error (worker/error-watch.ts).

@@ -1,0 +1,343 @@
+import { pattern } from "../src/error-pattern";
+import type { PlayingReply } from "../src/playing-now";
+
+// Turns what was recorded (worker/health-queries.ts) into what the owner's
+// page shows: each visit's story, how each loading ended, and a verdict.
+// Pure, so the rules are tested without Cloudflare.
+
+export interface EventRow {
+  visit: string;
+  step: string;
+  build: string;
+  kind: string;
+  map: string;
+  mode: string;
+  browser: string;
+  os: string;
+  text: string;
+  gpu: string;
+  quality: string;
+  at: number;
+  n0: number;
+  n1: number;
+  n2: number;
+  n3: number;
+  n4: number;
+  n5: number;
+  n6: number;
+  n7: number;
+}
+export interface LoadRow {
+  visit: string;
+  load: number;
+  step: string;
+  kind: string;
+  map: string;
+  browser: string;
+  os: string;
+  text: string;
+  at: number;
+  waited: number;
+}
+export interface MapRow {
+  map: string;
+  minutes: number;
+  visits: number;
+  fps: number;
+  hitches: number;
+  freezes: number;
+  frozen: number;
+  online: number;
+  uneven: number;
+  pings: number;
+  ping: number;
+  day_minutes: number;
+  day_frozen: number;
+  day_online: number;
+  day_uneven: number;
+}
+export interface ErrorRow {
+  kind: string;
+  message: string;
+  place: string;
+  build: string;
+  map: string;
+  browser: string;
+  os: string;
+  reports: number;
+  today: number;
+  /** Seconds since 1970. */
+  last: number;
+}
+
+/** A page still at it says so at least this often: once a minute, and a little for the road. */
+const quietSeconds = 150;
+/** Giving up sooner than this says nothing about the loading. */
+export const patientSeconds = 15;
+/** A loading that takes this long has gone wrong, whether or not it ends. */
+export const longLoadSeconds = 60;
+
+export type LoadEnd = "opened" | "loading" | "failed" | "closed" | "silent";
+export interface Load {
+  at: number;
+  end: LoadEnd;
+  /** Seconds from the press to the battle, or for as long as we know he waited. */
+  waited: number;
+  stage: string;
+  kind: string;
+  map: string;
+  browser: string;
+  os: string;
+  visit: string;
+}
+
+/** How each Play press ended, newest first. */
+export function loadList(rows: LoadRow[], now: number): Load[] {
+  const loads = new Map<string, LoadRow[]>();
+  for (const row of rows) {
+    const key = `${row.visit}:${row.load}`;
+    (loads.get(key) ?? loads.set(key, []).get(key)!).push(row);
+  }
+  return [...loads.values()]
+    .map((steps): Load => {
+      steps.sort((a, b) => a.at - b.at || a.waited - b.waited);
+      const last = steps.at(-1)!,
+        of = (...names: string[]) => steps.find((s) => names.includes(s.step));
+      const opened = of("battle", "screen") ?? of("ready"),
+        failed = of("failed"),
+        left = of("left"),
+        quiet = now - last.at > quietSeconds;
+      const end: LoadEnd = opened ? "opened" : failed ? "failed" : left ? "closed" : quiet ? "silent" : "loading";
+      const longest = Math.max(...steps.map((s) => s.waited)) / 1000;
+      return {
+        at: last.load,
+        end,
+        waited: opened ? (of("ready") ?? opened).waited / 1000 : end === "loading" ? Math.max(longest, now - last.load) : longest,
+        stage: (failed ?? [...steps].reverse().find((s) => s.text))?.text ?? "",
+        kind: last.kind,
+        map: last.map,
+        browser: last.browser,
+        os: last.os,
+        visit: last.visit,
+      };
+    })
+    .sort((a, b) => b.at - a.at);
+}
+
+/** Whether this is the loading that goes on for ever, or as good as. */
+export const loadIsBad = (l: Load) =>
+  l.end === "failed" ||
+  l.end === "silent" ||
+  (l.end === "closed" && l.waited >= patientSeconds) ||
+  (l.end === "loading" && l.waited >= longLoadSeconds);
+
+export interface LoadSummary {
+  presses: number;
+  opened: number;
+  /** Closed within a few seconds: a change of mind, not a fault. */
+  changedMind: number;
+  loading: number;
+  median: number | null;
+  slowest: Load | null;
+  bad: Load[];
+}
+export function loadSummary(loads: Load[]): LoadSummary {
+  const opened = loads.filter((l) => l.end === "opened").sort((a, b) => a.waited - b.waited),
+    bad = loads.filter(loadIsBad);
+  return {
+    presses: loads.length,
+    opened: opened.length,
+    changedMind: loads.filter((l) => l.end === "closed" && !loadIsBad(l)).length,
+    loading: loads.filter((l) => l.end === "loading" && !loadIsBad(l)).length,
+    median: opened.length ? opened[Math.floor((opened.length - 1) / 2)].waited : null,
+    slowest: opened.at(-1) ?? null,
+    bad: bad.slice(0, 20),
+  };
+}
+
+export interface Visit {
+  id: string;
+  from: number;
+  seen: number;
+  state: "playing" | "loading" | "here" | "gone";
+  kind: string;
+  map: string;
+  browser: string;
+  os: string;
+  gpu: string;
+  quality: string;
+  build: string;
+  minutes: number;
+  fps: number | null;
+  freezes: number;
+  worstMs: number;
+  ping: number | null;
+  uneven: number | null;
+  errors: number;
+  events: { at: number; step: string; text: string; map: string; kind: string; n: number[] }[];
+}
+const mostVisits = 25,
+  mostStory = 60;
+const mean = (of: number[]) => (of.length ? of.reduce((a, b) => a + b, 0) / of.length : null);
+
+/** One entry a visit, the latest heard from first, each with what happened in it. */
+export function visitList(rows: EventRow[], now: number): Visit[] {
+  const visits = new Map<string, EventRow[]>();
+  for (const row of rows) (visits.get(row.visit) ?? visits.set(row.visit, []).get(row.visit)!).push(row);
+  return [...visits]
+    .map(([id, events]): Visit => {
+      // A page's last minute and its goodbye go out in the same second.
+      events.sort((a, b) => a.at - b.at || Number(a.step === "left") - Number(b.step === "left"));
+      const last = events.at(-1)!,
+        minutes = events.filter((e) => e.step === "minute"),
+        online = minutes.filter((e) => e.n6 >= 0),
+        pings = minutes.filter((e) => e.n5 > 0),
+        known = (key: "gpu" | "quality" | "map") => [...events].reverse().find((e) => e[key])?.[key] ?? "";
+      const quiet = now - last.at > quietSeconds;
+      const state =
+        last.step === "left" || (quiet && last.step !== "here" && last.step !== "screen" && last.step !== "end")
+          ? "gone"
+          : now - last.at > 30 * 60
+            ? "gone"
+            : ["minute", "battle"].includes(last.step)
+              ? "playing"
+              : ["press", "link", "loading", "ready"].includes(last.step)
+                ? "loading"
+                : "here";
+      return {
+        id,
+        from: events[0].at,
+        seen: last.at,
+        state,
+        kind: last.kind,
+        map: known("map"),
+        browser: last.browser,
+        os: last.os,
+        gpu: known("gpu"),
+        quality: known("quality"),
+        build: last.build,
+        minutes: minutes.length,
+        fps: mean(minutes.map((e) => e.n0)),
+        freezes: minutes.reduce((sum, e) => sum + e.n4, 0),
+        worstMs: Math.max(0, ...minutes.map((e) => e.n2)),
+        ping: mean(pings.map((e) => e.n5)),
+        uneven: mean(online.map((e) => e.n6)),
+        errors: events.filter((e) => e.step === "error" || e.step === "failed").length,
+        events: events.slice(-mostStory).map((e) => ({
+          at: e.at,
+          step: e.step,
+          text: e.text,
+          map: e.map,
+          kind: e.kind,
+          n: [e.n0, e.n1, e.n2, e.n3, e.n4, e.n5, e.n6, e.n7],
+        })),
+      };
+    })
+    .sort((a, b) => b.seen - a.seen)
+    .slice(0, mostVisits);
+}
+
+/** The same error under other line numbers and shortened names is one problem; the latest report speaks for it. */
+export function sameErrors(rows: ErrorRow[]): ErrorRow[] {
+  const problems = new Map<string, ErrorRow>();
+  for (const row of [...rows].sort((a, b) => b.last - a.last)) {
+    const key = pattern(row.kind, row.message, row.place),
+      known = problems.get(key);
+    problems.set(key, known ? { ...known, reports: known.reports + row.reports, today: known.today + row.today } : row);
+  }
+  return [...problems.values()];
+}
+
+export type Level = "good" | "quiet" | "look" | "bad" | "unknown";
+export interface Check {
+  id: "loads" | "lag" | "online" | "errors" | "allowance";
+  level: Level;
+  text: string;
+}
+export interface HealthReply {
+  at: number;
+  /** The build the server runs, "" when it doesn't say. */
+  build: string;
+  now: PlayingReply | null;
+  people: Record<"played" | "opened", Record<"hour" | "day" | "week", number>> | null;
+  /** Days since the reader's 13 days ago, and hours up to this one, that had anybody. */
+  days: { at: number; people: number }[] | null;
+  hours: { at: number; people: number }[] | null;
+  visits: Visit[] | null;
+  loads: LoadSummary | null;
+  maps: MapRow[] | null;
+  errors: ErrorRow[] | null;
+  allowance: { used: number; of: number } | null;
+  checks: Check[];
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+const unknown = (id: Check["id"], what: string): Check => ({ id, level: "unknown", text: `${what} can't be read just now.` });
+
+/** Requests to Durable Objects the free plan gives a day, and about what a player online uses of them in a minute (60 inputs a second, 20 to a request). */
+export const freeRequests = 100_000;
+export const requestsPerPlayerMinute = 180;
+
+/** What went well and what did not in the last 24 hours. What can't be read never counts as fine. */
+export function healthChecks(r: Pick<HealthReply, "loads" | "maps" | "errors" | "allowance">): Check[] {
+  const checks: Check[] = [];
+  if (!r.loads) checks.push(unknown("loads", "How games load"));
+  else if (!r.loads.presses) checks.push({ id: "loads", level: "quiet", text: "Nobody has pressed Play in the last 24 hours." });
+  else {
+    const { presses, bad } = r.loads;
+    checks.push({
+      id: "loads",
+      level: !bad.length ? "good" : bad.length >= 2 && bad.length / presses >= 0.2 ? "bad" : "look",
+      text: bad.length
+        ? `${bad.length} of ${plural(presses, "Play press", "Play presses")} never opened a battle.`
+        : `Every Play press opened the game (${presses}).`,
+    });
+  }
+  const sum = (key: "day_minutes" | "day_frozen" | "day_online" | "day_uneven") => r.maps!.reduce((n, m) => n + m[key], 0);
+  if (!r.maps) checks.push(unknown("lag", "How smoothly it runs"), unknown("online", "Online play"));
+  else {
+    const minutes = sum("day_minutes"),
+      frozen = sum("day_frozen"),
+      online = sum("day_online"),
+      uneven = online ? sum("day_uneven") / online : 0;
+    checks.push(
+      minutes
+        ? {
+            id: "lag",
+            level: frozen / minutes > 0.1 ? "bad" : frozen / minutes > 0.03 ? "look" : "good",
+            text: frozen
+              ? `The game froze for a second or more in ${frozen} of ${plural(minutes, "minute")} played.`
+              : `No freezes in ${plural(minutes, "minute")} played.`,
+          }
+        : { id: "lag", level: "quiet", text: "Nobody has played in the last 24 hours." },
+      online
+        ? {
+            id: "online",
+            level: uneven > 20 ? "bad" : uneven > 5 ? "look" : "good",
+            text: `Online play felt uneven ${Math.round(uneven)}% of the time (${plural(online, "minute")}).`,
+          }
+        : { id: "online", level: "quiet", text: "Nobody has played online in the last 24 hours." },
+    );
+  }
+  if (!r.errors) checks.push(unknown("errors", "Error reports"));
+  else {
+    const today = r.errors.filter((e) => e.today > 0 && e.kind !== "csp"),
+      reports = today.reduce((n, e) => n + e.today, 0),
+      worst = today.filter((e) => e.kind === "lost" || e.kind === "server").reduce((n, e) => n + e.today, 0);
+    checks.push({
+      id: "errors",
+      level: worst >= 3 || reports >= 10 ? "bad" : reports ? "look" : "good",
+      text: reports ? `${plural(reports, "error report")}, ${plural(today.length, "different problem")}.` : "No errors reported.",
+    });
+  }
+  if (!r.allowance) checks.push(unknown("allowance", "Online play's daily allowance"));
+  else {
+    const share = r.allowance.used / r.allowance.of;
+    checks.push({
+      id: "allowance",
+      level: share > 0.9 ? "bad" : share > 0.6 ? "look" : "good",
+      text: `Online play has used about ${Math.round(share * 100)}% of today's free server allowance.`,
+    });
+  }
+  return checks;
+}

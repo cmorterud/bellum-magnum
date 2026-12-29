@@ -1,0 +1,109 @@
+import { healthPage } from "./health-page";
+import { healthQueries, type Ask } from "./health-queries";
+import {
+  freeRequests,
+  healthChecks,
+  loadList,
+  loadSummary,
+  requestsPerPlayerMinute,
+  sameErrors,
+  visitList,
+  type ErrorRow,
+  type EventRow,
+  type HealthReply,
+  type LoadRow,
+  type MapRow,
+} from "./health-report";
+import { ownerAllowed } from "./owner-only";
+import type { PlayingEnv } from "./playing-now";
+
+// The owner's page at /health and its numbers at /health/data, opened with the
+// same private link as /playing (worker/owner-only.ts, docs/HEALTH.md).
+export interface HealthEnv extends Pick<PlayingEnv, "PLAYING_NOW"> {
+  ANALYTICS_SQL?: AnalyticsSQLBinding;
+  BUILD?: string;
+}
+const keepMs = 30_000;
+const kept = new Map<number, { at: number; reply: Promise<HealthReply> }>();
+
+export async function healthRequest(request: Request, env: HealthEnv, allowed = ownerAllowed): Promise<Response | null> {
+  const url = new URL(request.url);
+  const data = url.pathname === "/health/data";
+  if (!data && url.pathname !== "/health" && url.pathname !== "/health/") return null;
+  if (!(await allowed(request))) return new Response("This page is private.", { status: 403, headers: { "Cache-Control": "no-store" } });
+  if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
+  if (!data) return healthPage();
+  const now = Date.now(),
+    asked = Math.round(Number(url.searchParams.get("since")) / 1000),
+    midnight = asked > now / 1000 - 26 * 3600 && asked <= now / 1000 ? asked : Math.round(now / 1000) - 86_400;
+  let known = kept.get(midnight);
+  if (!known || now - known.at > keepMs) {
+    kept.clear();
+    known = { at: now, reply: healthReport(env, now, midnight) };
+    kept.set(midnight, known);
+  }
+  return Response.json(await known.reply, { headers: { "Cache-Control": "no-store" } });
+}
+
+type Slot = { slot: number; people: number };
+const list = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v ?? 0]));
+
+/** Each part on its own: one that can't be read is null and the rest still shows. */
+export async function healthReport(env: HealthEnv, nowMs: number, midnight: number): Promise<HealthReply> {
+  const now = Math.round(nowMs / 1000),
+    asks = healthQueries(now, midnight);
+  const ask = async <T>({ query, params }: Ask): Promise<T[] | null> => {
+    try {
+      const { data } = await env.ANALYTICS_SQL!.query<Record<string, unknown>>({ query, params });
+      return data.map(list) as T[];
+    } catch (error) {
+      console.warn(`health: ${String(error).slice(0, 300)}`);
+      return null;
+    }
+  };
+  const [playing, people, days, hours, events, loadRows, maps, errors, pageErrors, blocked, rooms, objects] = await Promise.all([
+    Promise.resolve()
+      .then(() => env.PLAYING_NOW.getByName("now").report(midnight * 1000))
+      .catch(() => null),
+    ask<Record<string, number>>(asks.people),
+    ask<Slot>(asks.days),
+    ask<Slot>(asks.hours),
+    ask<EventRow>(asks.events),
+    ask<LoadRow>(asks.loads),
+    ask<MapRow>(asks.maps),
+    ask<ErrorRow>(asks.errors),
+    ask<ErrorRow>(asks.pageErrors),
+    ask<ErrorRow & { directive: string; source: string }>(asks.blocked),
+    ask<{ player_minutes: number }>(asks.rooms),
+    ask<{ requests: number }>(asks.objects),
+  ]);
+  const count = (what: "played" | "opened") => ({
+    hour: people?.[0]?.[`${what}_hour`] ?? 0,
+    day: people?.[0]?.[`${what}_day`] ?? 0,
+    week: people?.[0]?.[`${what}_week`] ?? 0,
+  });
+  const parts = {
+    at: nowMs,
+    build: env.BUILD ?? "",
+    now: playing,
+    people: people && { played: count("played"), opened: count("opened") },
+    days: days && days.map((d) => ({ at: midnight + d.slot * 86_400, people: d.people })),
+    hours: hours && hours.map((h) => ({ at: h.slot * 3600, people: h.people })),
+    visits: events && visitList(events, now),
+    loads: loadRows && loadSummary(loadList(loadRows, now)),
+    maps,
+    errors: errors &&
+      pageErrors &&
+      blocked && [
+        ...sameErrors(errors),
+        ...pageErrors,
+        ...blocked.map(({ directive, source, ...row }) => ({ ...row, build: "", map: "", message: `${directive} blocked ${source}` })),
+      ],
+    allowance: rooms &&
+      objects && {
+        used: Math.round((rooms[0]?.player_minutes ?? 0) * requestsPerPlayerMinute + (objects[0]?.requests ?? 0)),
+        of: freeRequests,
+      },
+  };
+  return { ...parts, checks: healthChecks(parts) };
+}

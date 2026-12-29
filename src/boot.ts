@@ -21,12 +21,14 @@ import { coverCard } from "./site/card";
 import { ChoiceStore } from "./site/choices";
 import { firstCover } from "./site/first-cover";
 import { startSite } from "./site/site";
+import { thisVisit } from "./this-visit";
 import { deploysItself, isGameVisit } from "./visit";
 
 // Before anything reads the browser's storage: bring older entries up to date.
 migrateSave();
 showBuildVersion();
 countVisit();
+thisVisit.install();
 // A game controller works on every page, the website included.
 pads.start();
 

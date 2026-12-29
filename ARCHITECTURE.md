@@ -311,5 +311,8 @@ Worker (`src/field-reports.ts`, `worker/field-reports.ts`), with crashed pages
 (`src/open-pages.ts`) and the server's errors (`worker/server-faults.ts`); see
 docs/ANALYTICS.md. Who is in a battle now, for the owner's private page, goes
 through `src/playing-now.ts` and `worker/playing-now.ts` (docs/PLAYING_NOW.md).
+What happens in each visit, from the Play press to the last minute, goes
+through `src/visits.ts` and `worker/visits.ts` to the owner's health page
+(`worker/health.ts`, docs/HEALTH.md).
 Every build checks the game's gzipped download against
 budgets (`tools/bundle-budget-plugin.ts`; see docs/CI_PIPELINE.md).

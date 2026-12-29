@@ -4,8 +4,11 @@ import { OpenPages } from "../open-pages";
 import { FieldReporter, fieldReportsAllowed, beaconSender, platformOf } from "../field-reports";
 import { buildVersionLabel } from "../build-version";
 import { countEvent, eventName } from "../analytics";
+import { pads } from "../pads";
 import { saveKeys, saveStore } from "../save-store";
 import { PlayingBeacon, playingPath } from "../playing-now";
+import { VisitMinutes } from "../visit-minutes";
+import { thisVisit } from "../this-visit";
 import { battleMode, coopEndpoint, coopMode } from "./params";
 import { drill, training, editorPatches, map, gameMode, teamSize } from "./page-map";
 import { activeQuality } from "./graphics-choice";
@@ -92,6 +95,29 @@ export const playingBeacon = new PlayingBeacon(
   }),
 );
 addEventListener("pagehide", () => playingBeacon.leave());
+// The visit's events (src/visits.ts), which the page began before the game's code was here.
+thisVisit.place = () => ({
+  kind: battleMode ? "public" : coopMode ? "coop" : training ? "practice" : "alone",
+  map: map.id,
+  mode: drill ? "training-squad" : training ? `training-${training.id}` : gameMode,
+  gpu: deviceGpu(),
+  quality: String(activeQuality()).slice(0, 32),
+});
+thisVisit.gameReports = fieldReports.enabled;
+fieldReports.heard = (message) => thisVisit.step("error", message);
+export const visitMinutes = new VisitMinutes(
+  (n) => thisVisit.step("minute", "", n),
+  (at) => {
+    if (pads.active) thisVisit.touch();
+    return thisVisit.touchedSince(at);
+  },
+);
+addEventListener("pagehide", () => visitMinutes.end(performance.now()));
+/** The battle is over: how it went, for his visit. */
+export function visitBattleEnds(result: "won" | "lost" | "draw", { kills, deaths }: { kills: number; deaths: number }) {
+  visitMinutes.end(performance.now());
+  thisVisit.step("end", result, [kills, deaths]);
+}
 // Play counts (src/analytics.ts): each deployed battle, and each training
 // lesson once per visit, since lessons restart on every retry.
 const countedLessons = new Set<string>();

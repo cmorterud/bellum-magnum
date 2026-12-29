@@ -30,8 +30,10 @@ import { dirname } from "node:path";
 export const bundleBudgets = {
   /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike.
    * Up from 83 for what the loading screen tells a newcomer: his goal and the six keys.
-   * Up from 84, which main had reached to the last tenth: the name of one more file to fetch took it over. */
-  bootKb: 85,
+   * Up from 84, which main had reached to the last tenth: the name of one more file to fetch took it over.
+   * Up from 85 for what each visit says about its loading (src/visits.ts): it has to be there before the
+   * game is, or a battle that never opens would go unheard. */
+  bootKb: 89,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from
@@ -43,8 +45,9 @@ export const bundleBudgets = {
    * Up from 2290 for the engine changes that load a battle sooner (src/engine/render/late-upload.ts).
    * Up from 2296, reached to within 0.2 KB, for the turrets of Gallipoli's ships, below.
    * Up from 2298 for the church tower's statue and stones, below.
-   * Up from 2300 for Basic training with a friend, below, and from 2302 for squad jobs. */
-  battleKb: 2309,
+   * Up from 2300 for Basic training with a friend, below, and from 2302 for squad jobs.
+   * Up from 2309 for the same visit events as the website's, and each minute of play (src/visit-minutes.ts). */
+  battleKb: 2313,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan

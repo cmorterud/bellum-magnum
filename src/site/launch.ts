@@ -6,6 +6,7 @@ import { raiseCover, coverFailed, type CoverCard } from "../loading-cover";
 import { coopMode, type Field, type ModeId, type Side } from "./catalogue";
 import type { Difficulty } from "../sim-types";
 import { squadLink } from "../coop/squads";
+import { thisVisit } from "../this-visit";
 import { stopDrawing } from "./draw-ahead";
 
 export const squadQuery = (
@@ -28,6 +29,7 @@ export const launching = () => leaving;
 export function launch(query: URLSearchParams, card: CoverCard, putAway: () => void) {
   if (leaving) return;
   leaving = true;
+  thisVisit.goingTo(query);
   raiseCover(card);
   stopDrawing();
   // The click that deploys may also take the mouse, so the battle starts with
