@@ -23,6 +23,7 @@ import { botAimOffset } from "./bot-aim";
 import { botEngagementCap } from "./bot-settings";
 import { pathfind } from "./navigation";
 import { slideTowards } from "./timber-slides";
+import { ridesWithLeader, waitsForParty } from "./section-ride";
 import type { Soldier } from "./sim-types";
 import type { Command } from "./command";
 import { gunAt, rideOf, seatAt, sidecarRules, type SeatName, type Sidecar } from "./sidecar";
@@ -167,7 +168,9 @@ export function driveGoal(g: Game, b: Sidecar): { at: Vec; stop: number; why: st
   const aboard = (Object.values(b.seats) as number[]).map((id) => g.players[id]);
   const carrier = aboard.find((q) => carriedFlag(g, q));
   if (carrier) return { at: ctf.drops[b.team], stop: botSidecarRules.homeOff, why: "Running the flag home" };
-  if (b.solo) return chase(g, b);
+  // With a player behind him he raids, unless our own flag is out.
+  const led = b.solo && b.seats.driver !== undefined && ridesWithLeader(g, g.players[b.seats.driver]);
+  if (b.solo && !(led && ctf.flags.every((f) => f.team !== b.team || f.state === "home"))) return chase(g, b);
   const fetch = teamCarrier(g, b.team);
   // One who comes home by a slide (src/timber-slides.ts) is met where it ends.
   const slide = fetch && (fetch.slide?.id ?? slideTowards(g.map, fetch, ctf.drops[b.team]));
@@ -292,21 +295,33 @@ export function sidecarBotCommand(g: Game, p: Soldier, c: Command): Command {
   const { bike: b, seat } = ride;
   if (b.seats.driver !== undefined || seat === "driver") waiting.delete(p);
   else if (!waiting.has(p)) waiting.set(p, g.tick);
-  const goal = driveGoal(g, b);
+  const goal = driveGoal(g, b),
+    led = ridesWithLeader(g, p);
   if (seat === "driver") {
     c.fire = false;
     c.interact = false;
+    // His player has got out, or wants him elsewhere: he pulls up (src/section-ride.ts lets him off).
+    if (led === false || (led && waitsForParty(g, p))) {
+      c.drive = { throttle: Math.abs(b.speed) > 0.4 ? -Math.sign(b.speed) : 0, turn: 0 };
+      p.mode = led ? "Waiting for the section" : "Pulling up";
+      return c;
+    }
     if (!goal) {
       c.drive = { throttle: 0, turn: 0 };
       return c;
     }
     p.mode = goal.why;
     steer(g, p, b, c, goal);
-    if (b.solo && doneChasing(g, p, b, goal)) c.interact = !p.commandInteractHeld;
+    if (b.solo && !led && doneChasing(g, p, b, goal)) c.interact = !p.commandInteractHeld;
     return c;
   }
   // Passengers shoot from the car (a carrier's hands are full of flag).
   if (!carriedFlag(g, p)) riderGunnery(g, p, b, seat, c);
+  // One of a player's men gets in and out with him (src/section-ride.ts).
+  if (led !== undefined) {
+    c.interact = false;
+    return c;
+  }
   // Passengers. A carrier gets off once the machine has stopped by his stand;
   // a raider once it has stopped at the drop-off.
   const stopped = Math.abs(b.speed) < 1;

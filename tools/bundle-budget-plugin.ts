@@ -64,8 +64,9 @@ export const bundleBudgets = {
    * and from 2332 for weak computers that begin on plain surfaces (src/plain-surfaces.ts), 2 KB, which spares them half of the wait,
    * and from 2334 for what a player does in a battle (src/battle-notes.ts), 1 KB: it counts from the first moment.
    * Up from 2335 for the class a death card suggests (src/class-hint.ts), 0.6 KB: it is wanted the moment he falls.
-   * Up from 2336 for the Assault class: three rifles with their models, reloads and voices, 3 KB. */
-  battleKb: 2340,
+   * Up from 2336 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
+   * Up from 2340 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides. */
+  battleKb: 2342,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -108,8 +109,9 @@ export const bundleBudgets = {
    * and from 1476 for weak computers that begin on plain surfaces (src/plain-surfaces.ts), 2 KB,
    * and from 1478 for what a player does in a battle (src/battle-notes.ts), 1 KB,
    * and from 1479 for the class a death card suggests (src/class-hint.ts), 0.6 KB; it came to 1480.1 KB on GitHub.
-   * Up from 1481 for the Assault class: three rifles with their models, reloads and voices, 3 KB. */
-  ownCodeKb: 1485,
+   * Up from 1481 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
+   * Up from 1485 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides. */
+  ownCodeKb: 1487,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

@@ -18,11 +18,10 @@ import { mapTraits } from "./map-traits";
 import { routesJoin } from "./navigation";
 import { objectiveOpen } from "./offensive";
 import { crossingTo, frontTrench } from "./over-the-top";
-import { armoured } from "./iron-rules";
 import { eyeHeightOf } from "./crouch";
 import { viewDirection } from "./player-view";
 import { sectionOf, type Section, type SectionOrder, type Veteran } from "./section-roster";
-import { inPatrol } from "./job-state";
+import { advanceRide, free, rideGoal, rideParty, standing } from "./section-ride";
 import { soldierName, spareName } from "./soldier-names";
 import { botSmokeAvailable, lobSmoke } from "./smoke";
 import type { Command } from "./command";
@@ -73,6 +72,8 @@ type Mind = {
   lent: Set<number>;
   /** Men with a parapet between them and their place, going over the top to it. */
   over: Set<number>;
+  /** The car or motorcycle he is on, as last seen. */
+  riding?: number;
 };
 const minds = new WeakMap<Game, Map<number, Mind>>();
 function mindOf(g: Game, leader: number) {
@@ -109,23 +110,6 @@ export function sectionSize(g: Pick<Game, "players" | "humanPlayerIds" | "map" |
     }
   const men = leaders ? Math.min(sectionRules.men, Math.floor((bots * sectionRules.share) / leaders)) : 0;
   return men >= 2 ? men : 0;
-}
-
-const standing = (p: Soldier | undefined): p is Soldier => !!p && p.hp > 0 && !p.downed;
-function free(g: Game, q: Soldier) {
-  return (
-    standing(q) &&
-    !armoured(q) &&
-    !g.humanPlayerIds.includes(q.id) &&
-    !inPatrol(g, q.id) &&
-    q.assaultId === null &&
-    q.tank === undefined &&
-    q.sidecar === undefined &&
-    q.mountedGun === undefined &&
-    q.loadout !== "emplacement" &&
-    q.loadout !== "mortar" &&
-    !carriedFlag(g, q)
-  );
 }
 
 function recruit(g: Game, leader: Soldier, section: Section) {
@@ -188,6 +172,12 @@ export function advanceSections(g: Game) {
     if (!p) continue;
     const mind = mindOf(g, id);
     if (standing(p)) follow(g, p, mind);
+    if (g.sidecars.list.length && g.sections[id]) {
+      advanceRide(g, p, g.sections[id]);
+      // He has got into a car, or out of one: his men look up at once.
+      if (mind.riding !== p.sidecar) for (const m of g.sections[id].men) g.players[m.id].nextThink = 0;
+      mind.riding = p.sidecar;
+    }
     if (g.tick % 10 !== id % 10) continue;
     const size = sectionSize(g, p.team);
     let section = g.sections[id];
@@ -226,7 +216,8 @@ function follow(g: Game, p: Soldier, mind: Mind) {
     mind.trail.length = Math.min(mind.trail.length, 8);
   }
   if (Math.hypot(p.vx, p.vz) > 1) mind.heading = Math.atan2(p.vx, -p.vz);
-  if (c.x || c.z || c.fire || c.aim || Math.abs(angleDelta(mind.yaw, p.yaw)) > 0.02) mind.activeAt = g.tick;
+  if (c.x || c.z || c.fire || c.aim || c.drive?.throttle || c.drive?.turn || Math.abs(angleDelta(mind.yaw, p.yaw)) > 0.02)
+    mind.activeAt = g.tick;
   mind.yaw = p.yaw;
 }
 
@@ -252,7 +243,7 @@ function muster(g: Game, p: Soldier, section: Section, mind: Mind, size: number)
 // Down, he is fetched at once, fight or no fight; pinned, one of them puts
 // smoke between him and whoever is doing it.
 function lookAfter(g: Game, p: Soldier, section: Section, mind: Mind) {
-  const men = section.men.map((m) => g.players[m.id]).filter((q) => standing(q) && q.mountedGun === undefined);
+  const men = section.men.map((m) => g.players[m.id]).filter((q) => standing(q) && q.mountedGun === undefined && q.sidecar === undefined);
   const nearest = (able: (q: Soldier) => boolean) => men.filter(able).sort((a, b) => dist(a, p) - dist(b, p))[0];
   if (p.downed && p.hp > 0 && p.downed.rescuer === undefined) {
     const q = nearest((m) => m.rescueOf === undefined && !m.tending && dist(m, p) < rescueRangeOf(m) && Math.abs(m.y - p.y) < 3);
@@ -395,13 +386,15 @@ export function sectionPart(g: Game, p: Soldier): Part | undefined {
 }
 function placeOf(g: Game, p: Soldier): Part | undefined {
   const mine = sectionOf(g, p.id);
-  if (!mine || carriedFlag(g, p) || p.downed) return undefined;
+  if (!mine || carriedFlag(g, p) || p.downed || p.sidecar !== undefined) return undefined;
   const leader = g.players[mine.leader],
     { order } = mine.section,
     i = mine.place,
     mind = mindOf(g, leader.id);
   if (g.tick < (mind.unreachable.get(p.id) ?? -Infinity)) return undefined;
   if (order.kind === "form") {
+    const seat = rideGoal(g, p, rideParty(g, leader, mine.section));
+    if (seat) return { goal: seat, press: true, facing: leader.yaw, low: false };
     const d = dist(p, leader);
     if (!standing(leader) || g.tick - mind.activeAt > sectionRules.idleTicks || leader.tank !== undefined || d > sectionRules.far)
       return undefined;
@@ -456,7 +449,8 @@ export function sectionRouted(g: Game, p: Soldier) {
 /** The last word on a section man's tick: smoke for his leader, his gun, and which way he watches. */
 export function sectionBotCommand(g: Game, p: Soldier, c: Command): Command {
   const mine = sectionOf(g, p.id);
-  if (!mine) return c;
+  // In a car he has his seat to see to (src/bot-sidecar.ts).
+  if (!mine || p.sidecar !== undefined) return c;
   const smoke = mindOf(g, mine.leader).smoke;
   if (smoke?.by === p.id && botSmokeAvailable(g, p) && !p.mantle && g.tick >= p.throwUntil) {
     p.mode = "Smoke for the leader";
