@@ -1,0 +1,1 @@
+import{n as e,r as t}from"./save-store-oaA2fG_v.js";var n={comic:`Comic`,poster:`Poster`},r=()=>t.get(e.look)===`poster`?`poster`:`comic`,i=n=>t.set(e.look,n);export{r as n,i as r,n as t};
