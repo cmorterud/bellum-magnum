@@ -249,6 +249,8 @@ export class FieldReporter {
   private battleContext?: FieldContext;
   private pageReadyMs = 0;
   private battleStartedAt = 0;
+  /** Told of each error that is sent. */
+  heard: (message: string) => void = () => {};
   constructor(
     private send: Send | undefined,
     private context: () => FieldContext,
@@ -300,6 +302,7 @@ export class FieldReporter {
         count: this.errorCounts.get(signature)!,
       };
       this.post(report);
+      this.heard(message);
     } catch {
       /* reporting must never break the game */
     }

@@ -1,0 +1,76 @@
+// What the owner's health page asks of the Analytics Engine datasets, through
+// the Worker's SQL binding (docs/HEALTH.md). COUNT, SUM and AVG already allow
+// for sampling; MAX and MIN are refused on these tables, so
+// APPROX_MAX, and both arms of a CASE must be one type (0.0 beside a double).
+// Column order: worker/visits.ts visitPoint, worker/field-reports.ts dataPoint.
+const visits = "events.analyticsEngine.visits";
+const reports = "events.analyticsEngine.field_reports";
+
+export type Ask = { query: string; params: Record<string, string | number> };
+export const recentHours = 6;
+export const mostEvents = 700;
+export const mostLoadRows = 1000;
+
+const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
+const day = 86_400;
+/** Somebody is counted at the first thing he did since `start`: his browser's last time was before it. */
+const people = (step: string, start: string, end = "") =>
+  `COUNT(DISTINCT CASE WHEN blob1 = '${step}' AND double1 >= ${start} AND double2 < ${start}${end} THEN index1 END)`;
+
+/** `now` and `midnight` in seconds; midnight is the reader's. */
+export function healthQueries(now: number, midnight: number) {
+  const since = { hour: now - 3600, day: now - day, week: now - 7 * day };
+  const dayOf = `FLOOR((double1 - ${midnight}) / 86400)`,
+    hourOf = "FLOOR(double1 / 3600)";
+  return {
+    people: {
+      query: `SELECT ${(["hour", "day", "week"] as const)
+        .flatMap((w) => [`${people("minute", `$${w}`)} AS played_${w}`, `${people("here", `$${w}`)} AS opened_${w}`])
+        .join(", ")} FROM ${visits} WHERE timestamp >= $from AND blob1 IN ('minute', 'here')`,
+      params: { ...since, from: iso(since.week) },
+    },
+    days: {
+      query: `SELECT ${dayOf} AS slot, COUNT(DISTINCT index1) AS people FROM ${visits} WHERE timestamp >= $from AND blob1 = 'minute' AND double2 < ${midnight} + ${dayOf} * 86400 GROUP BY slot ORDER BY slot LIMIT 20`,
+      params: { from: iso(midnight - 13 * day) },
+    },
+    hours: {
+      query: `SELECT ${hourOf} AS slot, COUNT(DISTINCT index1) AS people FROM ${visits} WHERE timestamp >= $from AND blob1 = 'minute' AND double2 < ${hourOf} * 3600 GROUP BY slot ORDER BY slot LIMIT 30`,
+      params: { from: iso((Math.floor(now / 3600) - 23) * 3600) },
+    },
+    events: {
+      query: `SELECT index1 AS visit, blob1 AS step, blob2 AS build, blob3 AS kind, blob4 AS map, blob5 AS mode, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, blob10 AS quality, double1 AS at, double5 AS n0, double6 AS n1, double7 AS n2, double8 AS n3, double9 AS n4, double10 AS n5, double11 AS n6, double12 AS n7 FROM ${visits} WHERE timestamp >= $from ORDER BY timestamp DESC LIMIT ${mostEvents}`,
+      params: { from: iso(now - recentHours * 3600) },
+    },
+    loads: {
+      query: `SELECT index1 AS visit, double3 AS load, blob1 AS step, blob3 AS kind, blob4 AS map, blob6 AS browser, blob7 AS os, blob8 AS text, double1 AS at, double5 AS waited FROM ${visits} WHERE timestamp >= $from AND double3 > 0 AND blob1 IN ('press', 'link', 'loading', 'ready', 'battle', 'screen', 'failed', 'left') ORDER BY timestamp DESC LIMIT ${mostLoadRows}`,
+      params: { from: iso(since.day) },
+    },
+    maps: {
+      query: `SELECT blob4 AS map, COUNT(*) AS minutes, COUNT(DISTINCT index1) AS visits, AVG(double5) AS fps, SUM(double8) AS hitches, SUM(double9) AS freezes, SUM(CASE WHEN double9 > 0 THEN 1 ELSE 0 END) AS frozen, SUM(CASE WHEN double11 >= 0 THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN double11 >= 0 THEN double11 ELSE 0.0 END) AS uneven, SUM(CASE WHEN double10 > 0 THEN 1 ELSE 0 END) AS pings, SUM(CASE WHEN double10 > 0 THEN double10 ELSE 0.0 END) AS ping, SUM(CASE WHEN double1 >= ${since.day} THEN 1 ELSE 0 END) AS day_minutes, SUM(CASE WHEN double1 >= ${since.day} AND double9 > 0 THEN 1 ELSE 0 END) AS day_frozen, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN 1 ELSE 0 END) AS day_online, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN double11 ELSE 0.0 END) AS day_uneven FROM ${visits} WHERE timestamp >= $from AND blob1 = 'minute' GROUP BY map ORDER BY minutes DESC LIMIT 40`,
+      params: { from: iso(since.week) },
+    },
+    // Errors, crashed pages, server errors: one line a message.
+    errors: {
+      query: `SELECT index1 AS kind, blob11 AS message, argMax(blob12, timestamp) AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob8, timestamp) AS browser, argMax(blob9, timestamp) AS os, COUNT(*) AS reports, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${reports} WHERE timestamp >= $from AND index1 IN ('error', 'lost', 'server') GROUP BY kind, message ORDER BY last DESC LIMIT 100`,
+      params: { from: iso(since.week) },
+    },
+    // Before the game's own code is there to report, and loadings that say they failed.
+    pageErrors: {
+      query: `SELECT blob1 AS kind, blob8 AS message, '' AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob6, timestamp) AS browser, argMax(blob7, timestamp) AS os, COUNT(*) AS reports, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${visits} WHERE timestamp >= $from AND (blob1 = 'failed' OR (blob1 = 'error' AND double5 = 1)) GROUP BY kind, message ORDER BY last DESC LIMIT 50`,
+      params: { from: iso(since.week) },
+    },
+    blocked: {
+      query: `SELECT 'csp' AS kind, blob2 AS directive, blob3 AS source, argMax(blob4, timestamp) AS place, argMax(blob6, timestamp) AS browser, argMax(blob7, timestamp) AS os, COUNT(*) AS reports, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${reports} WHERE timestamp >= $from AND index1 = 'csp' GROUP BY directive, source ORDER BY last DESC LIMIT 30`,
+      params: { from: iso(since.week) },
+    },
+    // What online play has used of the free plan's day, which begins at midnight UTC.
+    rooms: {
+      query: `SELECT SUM(double3) AS player_minutes FROM events.analyticsEngine.coop_room_stats WHERE timestamp >= $from AND blob1 = 'minute'`,
+      params: { from: iso(Math.floor(now / day) * day) },
+    },
+    objects: {
+      query: `SELECT COUNT(*) AS requests FROM events.durableObjectsInvocations WHERE timestamp >= $from`,
+      params: { from: iso(Math.floor(now / day) * day) },
+    },
+  } satisfies Record<string, Ask>;
+}

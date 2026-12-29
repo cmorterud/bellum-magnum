@@ -1,0 +1,191 @@
+import { describe, expect, it, vi } from "vitest";
+import { minuteNumbers, type VisitEvent } from "../src/visit-events";
+import { healthReport, healthRequest, type HealthEnv } from "./health";
+import { healthQueries } from "./health-queries";
+import { healthChecks, loadIsBad, loadList, loadSummary, sameErrors, visitList, type EventRow, type LoadRow } from "./health-report";
+import { visitPoint, visitRequest, type VisitsEnv } from "./visits";
+
+vi.mock("cloudflare:workers", () => ({ DurableObject: class {} }));
+
+const now = 1_800_000_000;
+const event = (more: Partial<VisitEvent> = {}): VisitEvent => ({
+  v: 1,
+  visit: "0123456789abcdef",
+  step: "minute",
+  kind: "alone",
+  map: "verdun",
+  mode: "offensive",
+  build: "abc1234",
+  gpu: "",
+  quality: "high",
+  ago: 0,
+  since: -1,
+  load: 0,
+  text: "",
+  n: [],
+  ...more,
+});
+const post = (body: string, headers = {}) =>
+  new Request("https://bellummagnum.com/visit", { method: "POST", body, headers: { Origin: "https://bellummagnum.com", ...headers } });
+
+describe("/visit", () => {
+  const kept: AnalyticsEngineDataPoint[] = [];
+  const env = {
+    COOP_ORIGIN: "https://bellummagnum.com",
+    VISITS: { writeDataPoint: (p: AnalyticsEngineDataPoint) => void kept.push(p) },
+  } as VisitsEnv;
+  it("keeps a good event and refuses the rest", async () => {
+    expect((await visitRequest(post(JSON.stringify(event())), env))!.status).toBe(204);
+    expect(kept).toHaveLength(1);
+    expect((await visitRequest(post(JSON.stringify(event({ map: "<b>" }))), env))!.status).toBe(422);
+    expect((await visitRequest(post("{"), env))!.status).toBe(400);
+    expect((await visitRequest(post("x".repeat(3000)), env))!.status).toBe(413);
+    expect((await visitRequest(post("{}", { Origin: "https://elsewhere.example" }), env))!.status).toBe(403);
+    expect(kept).toHaveLength(1);
+    expect(await visitRequest(new Request("https://bellummagnum.com/other"), env)).toBeNull();
+  });
+  it("puts each value where the questions look for it", () => {
+    const n = minuteNumbers.map((_, i) => i + 1);
+    const point = visitPoint(event({ ago: 5, since: 300, load: 7, n }), "chrome", "windows", now * 1000);
+    expect(point.doubles).toEqual([now - 5, now - 305, 7, 5, ...n]);
+    expect(point.blobs!.length).toBeLessThanOrEqual(20);
+    const { maps, events } = healthQueries(now, now - 3600);
+    const double = (name: (typeof minuteNumbers)[number]) => `double${5 + minuteNumbers.indexOf(name)}`;
+    expect(maps.query).toContain(`AVG(${double("fps")}) AS fps`);
+    expect(maps.query).toContain(`SUM(${double("freezes")}) AS freezes`);
+    expect(maps.query).toContain(`THEN ${double("unevenPct")} ELSE 0.0 END) AS uneven`);
+    expect(maps.query).toContain(`THEN ${double("ping")} ELSE 0.0 END) AS ping`);
+    expect(events.query).toContain("double5 AS n0");
+  });
+});
+
+const load = (step: string, at: number, waited = 0, more: Partial<LoadRow> = {}): LoadRow => ({
+  visit: "a",
+  load: now - 600,
+  step,
+  kind: "alone",
+  map: "verdun",
+  browser: "safari",
+  os: "ios",
+  text: "",
+  at: now - 600 + at,
+  waited: waited * 1000,
+  ...more,
+});
+
+describe("loads", () => {
+  const end = (...rows: LoadRow[]) => loadList(rows, now)[0];
+  it("tells how each Play press ended", () => {
+    expect(end(load("press", 0), load("battle", 9, 9))).toMatchObject({ end: "opened", waited: 9 });
+    expect(end(load("link", 0), load("ready", 4, 4), load("battle", 60, 4))).toMatchObject({ end: "opened", waited: 4 });
+    expect(end(load("press", 0), load("loading", 30, 30, { text: "Waiting for the soldiers" }), load("left", 42, 42))).toMatchObject({
+      end: "closed",
+      waited: 42,
+      stage: "Waiting for the soldiers",
+    });
+    expect(end(load("press", 0), load("loading", 30, 30))).toMatchObject({ end: "silent", waited: 30 });
+    expect(end(load("press", 0), load("loading", 540, 540))).toMatchObject({ end: "loading", waited: 600 });
+    expect(end(load("press", 0), load("failed", 5, 5, { text: "No connection" }), load("left", 9, 9))).toMatchObject({
+      end: "failed",
+      stage: "No connection",
+    });
+  });
+  it("doesn't blame the game for a change of mind", () => {
+    expect(loadIsBad(end(load("press", 0), load("left", 3, 3)))).toBe(false);
+    expect(loadIsBad(end(load("press", 0), load("left", 40, 40)))).toBe(true);
+    const all = loadSummary(loadList([load("press", 0), load("left", 3, 3), load("press", 0, 0, { load: now - 50, at: now - 50 })], now));
+    expect(all).toMatchObject({ presses: 2, opened: 0, changedMind: 1, loading: 1, bad: [], median: null });
+  });
+});
+
+const row = (step: string, at: number, more: Partial<EventRow> = {}): EventRow => ({
+  ...{
+    visit: "a",
+    step,
+    build: "abc1234",
+    kind: "alone",
+    map: "verdun",
+    mode: "",
+    browser: "safari",
+    os: "ios",
+    text: "",
+    gpu: "",
+    quality: "",
+  },
+  ...{ at: now + at, n0: 0, n1: 0, n2: 0, n3: 0, n4: 0, n5: -1, n6: -1, n7: -1 },
+  ...more,
+});
+
+it("tells each visit's story in order and whether it is still going", () => {
+  const visits = visitList(
+    [
+      row("minute", -20, { n0: 60, n4: 1, n2: 1200, n5: 40, n6: 10 }),
+      row("battle", -90),
+      row("press", -100),
+      row("left", -400, { visit: "b" }),
+      row("minute", -400, { visit: "b", n0: 30 }),
+      row("minute", -500, { visit: "c" }),
+      row("loading", -20, { visit: "d" }),
+    ],
+    now,
+  );
+  expect(visits.map((v) => [v.id, v.state])).toEqual([
+    ["a", "playing"],
+    ["d", "loading"],
+    ["b", "gone"],
+    ["c", "gone"],
+  ]);
+  expect(visits[0].events.map((e) => e.step)).toEqual(["press", "battle", "minute"]);
+  expect(visits[0]).toMatchObject({ fps: 60, freezes: 1, worstMs: 1200, ping: 40, uneven: 10 });
+  expect(visits[2].events.at(-1)!.step).toBe("left");
+  expect(visits[2].uneven).toBeNull();
+});
+
+it("counts the same error once, whatever build it came from", () => {
+  const error = { kind: "error", build: "", map: "", browser: "", os: "", reports: 2, today: 1 };
+  const rows = [
+    { ...error, message: "[frame] TypeError: ab.topSlope", place: "x@main-BKq9Bhu5.js:6:68616", last: 5 },
+    { ...error, message: "TypeError: c.topSlope", place: "y@main-BgckR7I5.js:7:11", last: 9 },
+    { ...error, message: "RangeError", place: "main-BgckR7I5.js:7:11", last: 7 },
+  ];
+  expect(sameErrors(rows).map((e) => [e.last, e.reports, e.today])).toEqual([
+    [9, 4, 2],
+    [7, 2, 1],
+  ]);
+});
+
+describe("the page", () => {
+  const ask = (path: string, env: Partial<HealthEnv>, allowed = true) =>
+    healthRequest(new Request(`https://bellummagnum.com${path}`), env as HealthEnv, async () => allowed);
+  it("is private", async () => {
+    for (const path of ["/health", "/health/", "/health/data"]) expect((await ask(path, {}, false))!.status).toBe(403);
+    expect((await healthRequest(new Request("https://bellummagnum.com/health?key=guess"), {} as HealthEnv))!.status).toBe(403);
+    expect(await ask("/healthy", {})).toBeNull();
+    const page = (await ask("/health", {}))!;
+    expect(page.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+    // The script runs: a mistake in its string shows only in a browser otherwise.
+    const script = (await page.text()).match(/<script nonce="[^"]+">([\s\S]*)<\/script>/)![1];
+    expect(() => new Function(script)).not.toThrow();
+  });
+  it("never calls it fine when the records can't be read", async () => {
+    const reply = await healthReport({} as HealthEnv, now * 1000, now - 3600);
+    expect(reply).toMatchObject({ now: null, people: null, loads: null, maps: null, errors: null });
+    expect(new Set(reply.checks.map((c) => c.level))).toEqual(new Set(["unknown"]));
+  });
+  it("is quiet when nobody has played yet", async () => {
+    const env = { ANALYTICS_SQL: { query: async () => ({ data: [], rows: 0, statistics: {} }) } } as unknown as HealthEnv;
+    const { checks, people } = await healthReport(env, now * 1000, now - 3600);
+    expect(people!.played).toEqual({ hour: 0, day: 0, week: 0 });
+    expect(checks.map((c) => c.level)).toEqual(["quiet", "quiet", "quiet", "good", "good"]);
+  });
+  it("raises the alarm when Play presses never open a battle", () => {
+    const rows = [1, 2, 3].flatMap((i) => [load("press", 0, 0, { visit: `v${i}` }), load("left", 50, 50, { visit: `v${i}` })]);
+    const [check] = healthChecks({
+      loads: loadSummary(loadList(rows, now)),
+      maps: [],
+      errors: [],
+      allowance: { used: 95_000, of: 100_000 },
+    });
+    expect(check).toMatchObject({ level: "bad", text: "3 of 3 Play presses never opened a battle." });
+  });
+});

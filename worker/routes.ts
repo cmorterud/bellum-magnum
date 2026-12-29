@@ -1,11 +1,13 @@
 import type { Env } from "./coop";
 import { cspReportRequest } from "./csp-reports";
 import { fieldReportRequest } from "./field-reports";
+import { healthRequest } from "./health";
 import { leaderboardRequest } from "./leaderboard";
 import { playingRequest } from "./playing-now";
 import { roomRequest } from "./room-request";
 import { keepFault } from "./server-faults";
 import { lobbyRequest } from "./squad-lobby";
+import { visitRequest } from "./visits";
 import { warOfficeRequest } from "./war-office";
 
 /** Every address the Worker answers itself; the site's files never reach it. */
@@ -17,6 +19,8 @@ export async function answer(request: Request, env: Env, ctx?: ExecutionContext)
       (await warOfficeRequest(request, env)) ??
       (await fieldReportRequest(request, env, later)) ??
       (await playingRequest(request, env)) ??
+      (await visitRequest(request, env)) ??
+      (await healthRequest(request, env)) ??
       (await cspReportRequest(request, env)) ??
       (await lobbyRequest(request, env)) ??
       (await roomRequest(request, env))

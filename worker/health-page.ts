@@ -1,0 +1,313 @@
+import { mapCards } from "../src/maps/cards";
+import { saveKeys } from "../src/save-store";
+import { patientSeconds } from "./health-report";
+
+// The owner's page at /health: how many people play, what happens in their
+// visits, how the game loads and runs for them, and every error reported.
+// Served by the Worker like /playing, so nobody gets even the page without
+// the private link (worker/health.ts). docs/HEALTH.md says what each part means.
+const names = Object.fromEntries(mapCards.map((card) => [card.id, card.name]));
+/** When the game first sent visits (src/visits.ts): an empty day before it says nothing. */
+const began = Date.UTC(2026, 11, 29);
+const repository = "cmorterud/bellum-magnum";
+
+const style = `
+:root { color-scheme: dark; --bg: #202c2c; --panel: #152424; --line: #d3dfd333; --text: #edf0e7; --muted: #b8c4c0; --gold: #efd07b; --bar: #338ced; --good: #0aac23; --look: #fbb315; --bad: #dc3c3d; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 Inter, Arial, sans-serif; overflow-wrap: anywhere; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 18px 64px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+a { color: var(--gold); }
+h1 { font-size: 17px; font-weight: 600; color: var(--muted); margin: 0; }
+h2 { font-size: 22px; margin: 44px 0 6px; }
+h3 { font-size: 17px; margin: 26px 0 4px; }
+p { margin: 0; color: var(--muted); }
+p + p { margin-top: 10px; }
+#verdict { font-size: clamp(28px, 7.5vw, 42px); line-height: 1.15; font-weight: 700; margin: 8px 0 14px; }
+#problem { margin: 14px 0; padding: 12px 14px; background: var(--panel); color: var(--text); }
+ul { list-style: none; margin: 0; padding: 0; }
+.checks li { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.mark { flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; background: #5c6b68; color: #fff; font: 700 15px/24px Arial, sans-serif; text-align: center; }
+.mark.good { background: var(--good); color: #041006; } .mark.look { background: var(--look); color: #1c1300; } .mark.bad { background: var(--bad); }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-top: 12px; background: var(--line); border-block: 1px solid var(--line); }
+.tiles div { background: var(--bg); padding: 12px 8px 12px 12px; }
+.tiles b { display: block; font-size: 34px; line-height: 1.1; }
+.tiles span { display: block; color: var(--muted); font-size: 15px; line-height: 1.35; }
+@media (max-width: 460px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; margin-top: 24px; }
+.head h3 { margin: 0; }
+.pick button { min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.pick button[aria-pressed=true] { color: var(--text); border-color: var(--gold); }
+#read { min-height: 1.5em; color: var(--text); }
+.bars { position: relative; display: flex; align-items: stretch; height: 150px; margin-top: 6px; border-bottom: 1px solid var(--muted); background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat; }
+.bars button { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; border: 0; background: none; cursor: pointer; }
+.bars i { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--bar); }
+.bars button:hover i, .bars button[aria-pressed=true] i { background: #7db8f7; }
+.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 15px; }
+.wide { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+#updated { flex: none; }
+th, td { white-space: nowrap; text-align: right; padding: 9px 0 9px 14px; font-weight: 400; border-top: 1px solid var(--line); overflow-wrap: normal; }
+th { white-space: normal; color: var(--muted); font-size: 15px; border: 0; vertical-align: bottom; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+.list > li { border-top: 1px solid var(--line); padding: 12px 0; }
+.list small, details small { display: block; color: var(--muted); font-size: 15px; }
+.tag { display: inline-block; padding: 0 8px; border-radius: 3px; background: var(--panel); color: var(--text); font-size: 15px; }
+.tag.playing { background: var(--gold); color: #1d1705; } .tag.bad { background: var(--bad); color: #fff; }
+summary { cursor: pointer; }
+.list > li > details > summary { list-style-position: outside; margin-left: 18px; }
+.story { margin: 8px 0 4px 18px; padding-left: 14px; border-left: 2px solid var(--line); }
+.story li { display: flex; gap: 12px; padding: 3px 0; font-size: 16px; }
+.story time { flex: none; width: 5.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.table summary { color: var(--muted); padding: 10px 0; }
+label { display: block; padding: 8px 0; color: var(--text); }
+input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; accent-color: var(--gold); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+[hidden] { display: none !important; }`;
+
+// Runs in the browser. Everything reported goes in as text, never as HTML:
+// anyone who can reach the site can send a report.
+const script = `
+const names = ${JSON.stringify(names).replaceAll("<", "\\u003c")};
+const kinds = { site: "on the site", alone: "alone", practice: "training", coop: "co-op", public: "public battle" };
+const browsers = { chrome: "Chrome", safari: "Safari", firefox: "Firefox", edge: "Edge", opera: "Opera", samsung: "Samsung Internet" };
+const systems = { ios: "iPhone or iPad", android: "Android", mac: "Mac", windows: "Windows", linux: "Linux", chromeos: "Chromebook" };
+const el = (id) => document.getElementById(id);
+const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const put = (tag, cls, ...inside) => { const e = make(tag, null, cls); e.append(...inside); return e; };
+const fill = (id, rows, none) => el(id).replaceChildren(...(rows.length ? rows : [make("p", none)]));
+const place = (id) => names[id] ?? (id || "");
+const device = (r) => [browsers[r.browser] ?? r.browser, systems[r.os] ?? r.os].filter((s) => s && s !== "other").join(" on ") || "Unknown browser";
+const plural = (n, one, many) => n.toLocaleString() + " " + (n === 1 ? one : many ?? one + "s");
+const secs = (s) => s < 10 ? Math.round(s * 10) / 10 + " s" : s < 120 ? Math.round(s) + " s" : Math.round(s / 60) + " min";
+const clock = (s) => new Date(s * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const ago = (s) => s < 60 ? "just now" : s < 3600 ? plural(Math.floor(s / 60), "minute") + " ago" : s < 172800 ? plural(Math.floor(s / 3600), "hour") + " ago" : Math.floor(s / 86400) + " days ago";
+const cannot = "This can't be read just now.";
+const marks = { good: ["✓", "Fine"], quiet: ["–", "Nothing to judge"], look: ["!", "Look at this"], bad: ["✕", "Wrong"], unknown: ["?", "Unknown"] };
+function mark(level) {
+  const m = make("span", marks[level][0], "mark " + level);
+  m.setAttribute("role", "img");
+  m.setAttribute("aria-label", marks[level][1]);
+  return m;
+}
+let latest, span = "days", chosen;
+const slots = () => {
+  const out = [];
+  if (span === "days") {
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i);
+      out.push({ at: d.getTime() / 1000, name: d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }), width: 86400 });
+    }
+  } else {
+    const hour = Math.floor(latest.at / 3600000);
+    for (let i = 23; i >= 0; i--) out.push({ at: (hour - i) * 3600, name: clock((hour - i) * 3600) + " to " + clock((hour - i + 1) * 3600), width: 3600 });
+  }
+  // Half a slot of give: the clocks change twice a year.
+  return out.map((s) => ({ ...s, people: (latest[span] ?? []).find((k) => Math.abs(k.at - s.at) < s.width / 2)?.people ?? 0 }));
+};
+function chart() {
+  for (const b of document.querySelectorAll("[data-span]")) b.setAttribute("aria-pressed", b.dataset.span === span);
+  el("chart").hidden = !latest[span];
+  if (!latest[span]) { el("read").textContent = cannot; return; }
+  const all = slots(), most = Math.max(1, ...all.map((s) => s.people));
+  const say = (i) => { el("read").textContent = all[i] ? all[i].name + ": " + plural(all[i].people, "person", "people") : "Tallest: " + plural(Math.max(...all.map((s) => s.people)), "person", "people"); };
+  el("bars").replaceChildren(...all.map((s, i) => {
+    const b = make("button"), bar = make("i");
+    b.type = "button";
+    b.setAttribute("aria-label", s.name + ": " + plural(s.people, "person", "people"));
+    b.setAttribute("aria-pressed", chosen === i);
+    bar.style.height = s.people ? Math.max(3, (100 * s.people) / most) + "%" : "0";
+    b.append(bar);
+    b.onpointerenter = () => say(i);
+    b.onpointerleave = () => say(chosen);
+    b.onfocus = () => say(i);
+    b.onclick = () => { chosen = chosen === i ? undefined : i; for (const [j, o] of [...el("bars").children].entries()) o.setAttribute("aria-pressed", chosen === j); say(chosen ?? i); };
+    return b;
+  }));
+  say(chosen);
+  el("first").textContent = span === "days" ? all[0].name : "24 hours ago";
+  el("final").textContent = span === "days" ? "Today" : "Now";
+  el("slots").replaceChildren(...[...all].reverse().map((s) => put("tr", "", make("td", s.name), make("td", s.people))));
+}
+const ends = { failed: "Failed", closed: "Gave up", silent: "Went silent", loading: "Still loading", opened: "Opened" };
+const load = (l) => {
+  const waited = l.end === "silent" ? "no word after " + secs(l.waited) : l.end === "failed" ? "after " + secs(l.waited) : l.end === "closed" ? "closed the page after " + secs(l.waited) : secs(l.waited) + " so far";
+  return put("li", "", make("span", ends[l.end], "tag bad"), " " + (place(l.map) || "Unknown map") + ", " + (kinds[l.kind] ?? l.kind) + ": " + waited,
+    make("small", device(l) + ", " + ago(latest.at / 1000 - l.at) + (l.stage ? ". Last said: " + l.stage : "")));
+};
+const did = {
+  here: (e) => "Opened " + (e.text || "the site"),
+  press: (e) => "Pressed Play: " + place(e.map),
+  link: (e) => "Opened from a link or a refresh: " + place(e.map),
+  loading: (e) => "Still loading after " + secs(e.n[0] / 1000) + (e.text ? " (" + e.text + ")" : ""),
+  ready: (e) => "Loaded in " + secs(e.n[0] / 1000) + ", waiting for a click",
+  battle: (e) => "Battle opened, " + secs(e.n[0] / 1000) + " to load",
+  screen: (e) => "Lobby or briefing opened, " + secs(e.n[0] / 1000) + " to load",
+  failed: (e) => "Did not open: " + e.text,
+  minute: (e) => "Playing: " + Math.round(e.n[0]) + " frames a second" + (e.n[4] ? ", " + plural(e.n[4], "freeze") + " (longest " + secs(e.n[2] / 1000) + ")" : "") + (e.n[6] >= 0 ? ", connection uneven " + Math.round(e.n[6]) + "% of the time" + (e.n[5] > 0 ? ", ping " + Math.round(e.n[5]) + " ms" : "") : ""),
+  end: (e) => "Battle " + ({ won: "won", lost: "lost", draw: "drawn" }[e.text] ?? "over") + ": " + plural(e.n[0], "kill") + ", " + plural(e.n[1], "death"),
+  error: (e) => "Error: " + e.text,
+  left: (e) => "Left" + (e.n[0] ? ", " + secs(e.n[0] / 1000) + " into loading" : ""),
+};
+const states = { playing: "Playing", loading: "Loading", here: "On the site", gone: "Left" };
+const openVisits = new Set();
+function visit(v) {
+  const d = make("details"), s = make("summary");
+  d.open = openVisits.has(v.id);
+  d.ontoggle = () => (d.open ? openVisits.add(v.id) : openVisits.delete(v.id));
+  s.append(make("span", states[v.state], "tag " + v.state), " " + (v.map ? place(v.map) + ", " : "") + (kinds[v.kind] ?? v.kind));
+  const how = [];
+  if (v.fps != null) how.push(Math.round(v.fps) + " frames a second");
+  if (v.minutes) how.push(v.freezes ? plural(v.freezes, "freeze") : "no freezes");
+  if (v.uneven != null) how.push("uneven " + Math.round(v.uneven) + "%");
+  if (v.ping != null) how.push("ping " + Math.round(v.ping) + " ms");
+  if (v.errors) how.push(plural(v.errors, "error"));
+  s.append(make("small", device(v) + ", " + clock(v.from) + " to " + clock(v.seen)));
+  if (how.length) s.append(make("small", how.join(", ")));
+  d.append(s, put("ul", "story", ...v.events.map((e) => put("li", "", make("time", clock(e.at)), make("span", (did[e.step] ?? (() => e.step))(e))))));
+  const machine = [v.gpu, v.quality && "quality " + v.quality, v.build && "version " + v.build].filter(Boolean).join(", ");
+  if (machine) d.append(make("small", machine));
+  return put("li", "", d);
+}
+const sorts = { error: "In the game", lost: "Page crashed", server: "Server", failed: "Did not open", csp: "Blocked by the site's own rules" };
+const old = (e) => e.build && latest.build && !e.build.startsWith(latest.build) && !latest.build.startsWith(e.build);
+const error = (e) => put("li", "", make("span", sorts[e.kind] ?? e.kind, "tag"), " " + e.message,
+  make("small", plural(e.reports, "report") + " this week, " + e.today + " in the last day, latest " + ago(latest.at / 1000 - e.last)),
+  make("small", [place(e.map), e.kind === "server" ? "" : device(e), e.place, old(e) ? "last seen in an older version" : ""].filter(Boolean).join(", ")));
+const pct = (part, all) => all ? Math.round((100 * part) / all) + "%" : "–";
+function show(r) {
+  latest = r;
+  const worst = ["bad", "look", "unknown"].find((l) => r.checks.some((c) => c.level === l));
+  el("verdict").textContent = { bad: "Something is wrong", look: "Worth a look", unknown: "Some of this can't be read" }[worst] ?? (r.checks.some((c) => c.id === "loads" && c.level === "quiet") ? "Quiet, nothing wrong" : "All is well");
+  el("checks").replaceChildren(...r.checks.map((c) => put("li", "", mark(c.level), make("span", c.text))));
+  el("updated").textContent = "Updated " + clock(r.at / 1000);
+  const p = r.people, tile = (n, a, b) => put("div", "", make("b", n ?? "?"), make("span", a), make("span", b));
+  el("tiles").replaceChildren(
+    tile(r.now?.now.length, "playing now", ""),
+    ...[["hour", "last hour"], ["day", "last 24 hours"], ["week", "last 7 days"]].map(([k, name]) => tile(p?.played[k], "played, " + name, p ? p.opened[k] + " opened the site" : "")));
+  el("began").hidden = r.at > ${began + 14 * 86_400_000};
+  chart();
+  const l = r.loads;
+  el("loads").textContent = !l ? cannot : !l.presses ? "Nobody has pressed Play in the last 24 hours."
+    : "Of " + plural(l.presses, "Play press", "Play presses") + " in the last 24 hours, " + l.opened + " opened the game" +
+      (l.median != null ? ". Half took " + secs(l.median) + " or less, and the slowest " + secs(l.slowest.waited) + " (" + (place(l.slowest.map) || "unknown map") + ", " + device(l.slowest) + ")" : "") + "." +
+      (l.changedMind ? " " + plural(l.changedMind, "person", "people") + " left within ${patientSeconds} seconds." : "") + (l.loading ? " " + l.loading + " loading now." : "");
+  fill("bad", l ? l.bad.map(load) : [], l?.presses ? "None of them went on forever." : "");
+  fill("visits", (r.visits ?? []).map(visit), r.visits ? "No visits in the last 6 hours." : cannot);
+  el("maps").hidden = !r.maps?.length;
+  el("nomaps").textContent = !r.maps ? cannot : r.maps.length ? "" : "Nobody has played since this began counting.";
+  el("maprows").replaceChildren(...(r.maps ?? []).map((m) => put("tr", "", ...[place(m.map), m.minutes, Math.round(m.fps), pct(m.frozen, m.minutes), m.online ? Math.round(m.uneven / m.online) + "%" : "–", m.pings ? Math.round(m.ping / m.pings) + " ms" : "–"].map((t) => make("td", t)))));
+  const errors = r.errors && [...r.errors].sort((a, b) => b.last - a.last);
+  fill("errors", (errors ?? []).filter((e) => e.kind !== "csp").map(error), errors ? "No errors in the last 7 days." : cannot);
+  const blocked = (errors ?? []).filter((e) => e.kind === "csp");
+  el("blockedbox").hidden = !blocked.length;
+  el("blocked").replaceChildren(...blocked.map(error));
+}
+let asking = false;
+async function look() {
+  if (asking || document.hidden) return;
+  asking = true;
+  try {
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    const reply = await fetch("/health/data" + location.search + "&since=" + midnight.getTime(), { cache: "no-store" });
+    if (!reply.ok) throw Error("down");
+    show(await reply.json());
+    el("problem").hidden = true;
+  } catch (e) {
+    console.error(e);
+    el("problem").hidden = false;
+    if (!latest) el("verdict").textContent = "Can't tell";
+  } finally { asking = false; }
+}
+async function github() {
+  if (document.hidden) return;
+  try {
+    const get = async (path) => { const r = await fetch("https://api.github.com/repos/${repository}/" + path); if (!r.ok) throw Error(r.status); return r.json(); };
+    const [runs, issues] = await Promise.all([get("actions/workflows/production.yml/runs?branch=main&per_page=6"), get("issues?state=open&creator=" + encodeURIComponent("github-actions[bot]") + "&per_page=10")]);
+    const link = (text, href) => { const a = make("a", text); a.href = /^https:[/][/]github[.]com[/]/.test(href) ? href : "https://github.com/${repository}"; a.rel = "noreferrer"; return a; };
+    const done = runs.workflow_runs.find((w) => w.status === "completed" && !["cancelled", "skipped"].includes(w.conclusion));
+    const rows = [];
+    if (done) rows.push(put("li", "", mark(done.conclusion === "success" ? "good" : "bad"), put("span", "", link(done.conclusion === "success" ? "The last release went out" : "The last release failed, so the old version is still live", done.html_url), " " + ago((Date.now() - Date.parse(done.updated_at)) / 1000))));
+    for (const i of issues.filter((i) => !i.pull_request)) rows.push(put("li", "", mark("look"), link(i.title, i.html_url)));
+    fill("github", rows, "Nothing to report.");
+  } catch { fill("github", [], "GitHub can't be read just now."); }
+}
+for (const b of document.querySelectorAll("[data-span]")) b.onclick = () => { span = b.dataset.span; chosen = undefined; if (latest) chart(); };
+el("playing").href = "/playing" + location.search;
+const mine = el("mine"), key = ${JSON.stringify(saveKeys.uncounted)};
+try {
+  mine.checked = localStorage.getItem(key) === "1";
+  mine.onchange = () => (mine.checked ? localStorage.setItem(key, "1") : localStorage.removeItem(key));
+} catch { mine.disabled = true; }
+look(); github();
+setInterval(look, 30000); setInterval(github, 600000);
+document.addEventListener("visibilitychange", look);`;
+
+export function healthPage(): Response {
+  const nonce = crypto.randomUUID();
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Game health</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style nonce="${nonce}">${style}</style>
+</head>
+<body>
+<main>
+<header><h1>Game health, last 24 hours</h1><p id="updated"></p></header>
+<div id="verdict" aria-live="polite">Reading…</div>
+<p id="problem" hidden>The numbers can't be reached. What is shown may be old.</p>
+<ul class="checks" id="checks"></ul>
+
+<h2>People</h2>
+<div class="tiles" id="tiles"></div>
+<div class="head"><h3>People who played</h3><div class="pick"><button type="button" data-span="days">14 days</button><button type="button" data-span="hours">24 hours</button></div></div>
+<p id="began" hidden>Counting began on ${new Date(began).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}. Nothing is known about the days before.</p>
+<p id="read"></p>
+<div id="chart"><div class="bars" id="bars"></div><div class="ends"><span id="first"></span><span id="final"></span></div>
+<details class="table"><summary>Show as a table</summary><table><thead><tr><th>When</th><th>People</th></tr></thead><tbody id="slots"></tbody></table></details></div>
+
+<h2>Pressing Play</h2>
+<p id="loads"></p>
+<ul class="list" id="bad"></ul>
+
+<h2>Visits</h2>
+<p>The latest 25 of the last 6 hours. Open one to see what happened in it.</p>
+<ul class="list" id="visits"></ul>
+
+<h2>How it runs, by map</h2>
+<p id="nomaps"></p>
+<div class="wide" id="maps"><table><thead><tr><th>Last 7 days</th><th>Minutes played</th><th>Frames a second</th><th>Minutes with a freeze</th><th>Online uneven</th><th>Ping</th></tr></thead><tbody id="maprows"></tbody></table></div>
+
+<h2>Errors</h2>
+<p>Everything reported in the last 7 days, newest first.</p>
+<ul class="list" id="errors"></ul>
+<details class="table" id="blockedbox" hidden><summary>Scripts and files the site's own rules blocked, often browser extensions</summary><ul class="list" id="blocked"></ul></details>
+
+<h2>Releases and checks</h2>
+<ul class="checks" id="github"></ul>
+
+<h2>How this counts</h2>
+<label><input type="checkbox" id="mine"> Leave this browser out, so my own play isn't counted</label>
+<p>A page says nothing until someone touches a key, the mouse or the screen, which keeps search engines and AI crawlers out. "Played" means at least ten seconds in a battle or in training with somebody at the controls.</p>
+<p>One browser counts as one person, so someone who plays on a phone and a laptop counts twice, and private windows count each time. A visit is a random number that goes when the tab closes. Nothing links it to the next one.</p>
+<p>Someone who opens a shared link and leaves without touching anything is not counted, even if the game never loaded for them. New events take up to a few minutes to show.</p>
+<p><a id="playing" href="/playing">Who is playing now</a></p>
+</main>
+<script nonce="${nonce}">${script}</script>
+</body>
+</html>`;
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self' https://api.github.com; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    },
+  });
+}

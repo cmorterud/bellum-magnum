@@ -62,6 +62,10 @@ export const saveKeys = {
   keptSeat: "bellum-magnum.kept-seat",
   // The game's pages on screen now, so the next visit can tell that one crashed (src/open-pages.ts).
   openPages: "bellum-magnum.open-pages",
+  // When somebody last opened the site and last played here, in seconds: how
+  // people are counted without an id (src/visits.ts).
+  lastHere: "bellum-magnum.last-here",
+  lastPlayed: "bellum-magnum.last-played",
   saveVersion: saveVersionKey,
 } as const;
 /** The browser's store of textures the game has drawn (src/kept-pictures.ts): files, not a localStorage key. */

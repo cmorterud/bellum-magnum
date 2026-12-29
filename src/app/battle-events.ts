@@ -67,7 +67,7 @@ import { padPlay } from "./controls";
 import { hitFeel } from "./hit-feel";
 import { wakeId } from "../round-wakes";
 import { teamworkThisMatch, lives, recordSeed, matchSerial, careerRank, ownName, setWoundedThisMatch } from "./soldier";
-import { fieldReports } from "./reports";
+import { fieldReports, visitBattleEnds } from "./reports";
 import { showCoopDebrief } from "./coop-page";
 import { showResults } from "./results";
 import { hearDrill } from "./training-page";
@@ -398,6 +398,7 @@ export function handle(e: Event) {
   }
   if (e.type === "end") {
     fieldReports.endBattle();
+    visitBattleEnds(e.winner === "draw" ? "draw" : e.winner === game.localPlayer.team ? "won" : "lost", game.localPlayer);
     // Heard already where the battle played out on the field (src/app/battle-close.ts).
     if (!game.close) {
       sound(440, 0.6);

@@ -1,0 +1,130 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VisitMinutes, type Link } from "./visit-minutes";
+import { placeOf, roughly, Visits } from "./visits";
+import { visitProblem, type VisitEvent } from "./visit-events";
+
+function visit() {
+  const sent: VisitEvent[] = [],
+    kept = new Map<string, string>();
+  const time = { now: 0 };
+  const store = { get: (k: string) => kept.get(k) ?? null, set: (k: string, v: string) => void kept.set(k, v) };
+  const visits = new Visits(
+    (body) => {
+      const event = JSON.parse(body);
+      expect(visitProblem(event)).toBeNull();
+      sent.push(event);
+    },
+    "abc1234",
+    store as never,
+    () => "0123456789abcdef",
+    { now: () => time.now, date: () => 1_800_000_000_000 + time.now },
+  );
+  const wait = (ms: number) => {
+    for (const end = time.now + ms; time.now < end; ) {
+      time.now += 1000;
+      vi.advanceTimersByTime(1000);
+    }
+  };
+  return { visits, sent, kept, wait };
+}
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+const steps = (sent: VisitEvent[]) => sent.map((e) => e.step);
+
+describe("visits", () => {
+  it("says nothing until somebody touches the page, then says how long ago it was", () => {
+    const { visits, sent, wait } = visit();
+    visits.step("here", "/");
+    wait(12_000);
+    expect(sent).toEqual([]);
+    visits.touch();
+    expect(sent).toMatchObject([{ step: "here", ago: 12, text: "/", kind: "site" }]);
+  });
+
+  it("tells of a loading that never ends", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    visits.cover({ what: "up" });
+    visits.cover({ what: "stage", text: "Digging the trenches" });
+    wait(130_000);
+    visits.leave();
+    expect(steps(sent)).toEqual(["press", "loading", "loading", "loading", "loading", "loading", "left"]);
+    expect(sent[1]).toMatchObject({ text: "Digging the trenches", n: [10_000], load: 1_800_000_000 });
+    expect(sent.at(-1)).toMatchObject({ text: "Digging the trenches", n: [130_000], load: 1_800_000_000 });
+  });
+
+  it("measures a loading up to the battle, without the wait for a click", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    wait(5000);
+    visits.cover({ what: "up" });
+    wait(4000);
+    visits.cover({ what: "ready" });
+    wait(60_000);
+    visits.cover({ what: "battle" });
+    wait(60_000);
+    visits.leave();
+    expect(steps(sent)).toEqual(["link", "ready", "battle", "left"]);
+    expect(sent[2].n).toEqual([4000]);
+    expect(sent[3]).toMatchObject({ load: 0, n: [] });
+  });
+
+  it("says that it failed", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    visits.cover({ what: "up" });
+    wait(3000);
+    visits.cover({ what: "failed", text: "No connection" });
+    wait(60_000);
+    expect(steps(sent)).toEqual(["press", "failed"]);
+  });
+
+  it("says roughly how long ago this browser last played", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    visits.step("minute");
+    wait(3 * 3600_000 + 5000);
+    visits.step("minute");
+    expect(sent.map((e) => e.since)).toEqual([-1, 4 * 3600]);
+    expect([roughly(20), roughly(90_000), roughly(300_000)]).toEqual([300, 90_000, 345_600]);
+  });
+
+  it("knows where an address leads", () => {
+    const of = (query: string) => placeOf(new URLSearchParams(query));
+    expect(of("")).toEqual({ kind: "site", map: "", mode: "" });
+    expect(of("map=verdun&mode=ctf&play=1")).toEqual({ kind: "alone", map: "verdun", mode: "ctf" });
+    expect(of("map=training").kind).toBe("practice");
+    expect(of("map=verdun&coop=secret-room").kind).toBe("coop");
+    expect(JSON.stringify(of("map=verdun&coop=secret-room"))).not.toContain("secret");
+  });
+});
+
+describe("minutes of play", () => {
+  const play = (touched: boolean, link?: Link, ms = 20) => {
+    const sent: number[][] = [];
+    const minutes = new VisitMinutes(
+      (n) => sent.push(n),
+      () => touched,
+    );
+    minutes.begin(0);
+    for (let t = 0; t < 70_000; t += ms) minutes.frame(ms, true, t, link);
+    return { sent, minutes };
+  };
+  it("sends the first after ten seconds and then one a minute", () => {
+    const { sent, minutes } = play(true);
+    expect(sent).toHaveLength(2);
+    expect(sent[0][0]).toBeCloseTo(50);
+    expect(sent[0].slice(3)).toEqual([0, 0, -1, -1, -1]);
+    minutes.frame(1500, true, 70_000);
+    for (let i = 0; i < 300; i++) minutes.frame(20, true, 70_000);
+    minutes.end(80_000);
+    expect(sent[2][2]).toBe(1500);
+    expect(sent[2][4]).toBe(1);
+  });
+  it("leaves out a battle nobody is at", () => expect(play(false).sent).toEqual([]));
+  it("measures an uneven connection, but not while the page itself stood still", () => {
+    const link = { latencyMs: 40, jitterMs: 120, silentMs: 300, pageHeld: false };
+    expect(play(true, link).sent[0].slice(5)).toEqual([40, 100, 300]);
+    expect(play(true, { ...link, pageHeld: true }).sent[0].slice(5)).toEqual([-1, -1, -1]);
+  });
+});

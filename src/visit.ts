@@ -35,7 +35,7 @@ export const gameParams = [
   "loadTrace",
 ] as const;
 /** Battlefields with a screen of their own: the guided course. */
-const gameMaps = ["training"];
+export const gameMaps = ["training"];
 const invitePattern = /^sq-[a-km-np-z2-9]{12}$/;
 
 /** An invite to a squad that has yet to pick a kit: the website's co-op page greets it. */

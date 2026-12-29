@@ -64,6 +64,8 @@ import type { BoardEnv } from "./leaderboard";
 import type { WarOfficeEnv } from "./war-office";
 import { RoomFaults, type FaultsEnv } from "./server-faults";
 import { answer } from "./routes";
+import type { HealthEnv } from "./health";
+import type { VisitsEnv } from "./visits";
 import type { PlayingEnv } from "./playing-now";
 import { countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "../src/war-tally";
 export { TrainingBoard } from "./leaderboard";
@@ -83,7 +85,7 @@ import { holdSeat, nextHeldChange, reseat, seatBesideHeld, shownSeats, stillHeld
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
-export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FaultsEnv, PlayingEnv {
+export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FaultsEnv, PlayingEnv, VisitsEnv, HealthEnv {
   COOP_ROOMS: DurableObjectNamespace<FortVauxRoom>;
   COOP_TEST_SECONDS?: string;
   // "30" runs rounds at 30 steps a second instead of 60 (src/engine/tick.ts StepTicks).

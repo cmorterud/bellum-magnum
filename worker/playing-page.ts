@@ -30,6 +30,7 @@ th, td { text-align: left; padding: 10px 0; font-weight: 400; }
 th { color: var(--muted); font-size: 15px; }
 td + td, th + th { text-align: right; width: 5.5em; }
 #problem { margin-top: 18px; padding: 12px 14px; background: var(--panel); color: var(--text); }
+a { color: var(--gold); }
 [hidden] { display: none !important; }`;
 
 // Runs in the browser. Everything from the server goes in as text, never as HTML.
@@ -81,6 +82,7 @@ async function look() {
     asking = false;
   }
 }
+el("health").href = "/health" + location.search;
 const mine = el("mine"), key = ${JSON.stringify(saveKeys.uncounted)};
 try {
   mine.checked = localStorage.getItem(key) === "1";
@@ -117,6 +119,7 @@ export function playingPage(): Response {
 <h2>How this counts</h2>
 <p><label><input type="checkbox" id="mine"> Leave this browser out, so my own play isn't counted or emailed to me</label></p>
 <p>Someone who pauses or closes the game drops off within ${Math.ceil(stillPlayingMs / 60_000)} minutes. A second tab or a later visit counts as another person. Training counts as people, not battles.</p>
+<p><a id="health" href="/health">How the game is doing</a></p>
 </main>
 <script nonce="${nonce}">${script}</script>
 </body>

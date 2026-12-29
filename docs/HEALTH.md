@@ -1,0 +1,39 @@
+# Game health
+
+The owner's private page at `https://bellummagnum.com/health?key=…`, opened with the same key as [the page of who is playing now](PLAYING_NOW.md). It answers three questions: how many people play, what happens in their visits and how the game loads and runs for them, and which errors were reported.
+
+## What a page reports
+
+`src/visits.ts` sends one event at a time to `POST /visit`; `src/visit-events.ts` holds its shape.
+
+| Event | When |
+| --- | --- |
+| `here` | The site is open and somebody touched it |
+| `press`, `link` | The loading cover went up: by a click on Play, or from a link or a refresh |
+| `loading` | Still loading after 10, 20, 30 and 60 seconds, then every minute for 15 minutes, with what the cover says |
+| `ready` | Loaded, and waiting for a click |
+| `battle`, `screen` | The battle, or a lobby or briefing, is on screen, with how long it took |
+| `failed` | The cover says what went wrong |
+| `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`) |
+| `end` | The battle's result, kills and deaths |
+| `error` | A script error |
+| `left` | The page was closed, and how far into a loading |
+
+`src/loading-cover.ts` tells of every loading, so a new way into a battle is covered as long as it raises the cover.
+
+## Who counts
+
+- Nothing is sent until the page gets a real key press, pointer movement or touch, which leaves out search engines and AI crawlers. Localhost, previews, automated browsers and browsers their owner left out never report ([ANALYTICS.md](ANALYTICS.md)).
+- Somebody "played" when a `minute` was sent. It is only sent when somebody touched the controls in that minute.
+- A visit is a random number kept until the tab closes. To count people over a day or a week without an id, the browser keeps when it last played, and each `minute` says roughly how long ago that was (to 5 minutes, an hour or a day). A person is counted in a period when his last time was before it began. One browser is one person.
+- A visitor who opens a link and leaves without touching anything is not counted, even if the game never opened.
+
+## Where it goes
+
+`worker/visits.ts` checks each event and writes it to the Analytics Engine dataset `visits`, kept three months, with the browser and system family and no address or country. `worker/health.ts` reads it back, with the field reports and room statistics, through the Worker's Analytics SQL binding (`ANALYTICS_SQL` in `worker/wrangler.jsonc`), which needs no token. The questions are in `worker/health-queries.ts` and the rules for "fine", "look" and "wrong" in `worker/health-report.ts`. What can't be read is shown as unknown, never as fine. Answers are kept for 30 seconds.
+
+The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type.
+
+A Play press that never opened a battle and a "page crashed" report can be the same event seen twice, so don't add them up.
+
+The share of the free allowance is an estimate: Durable Object requests counted by Cloudflare, plus 180 for each minute a player spends online (60 inputs a second, 20 messages to a request).
