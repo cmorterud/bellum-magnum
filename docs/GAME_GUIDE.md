@@ -384,7 +384,7 @@ A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one p
 
 ### Burn the Airship
 
-**The way in** (`src/missions/airship-ride.ts`). Each player lies on the wing of a French two-seater for about 32 seconds, up out of the cloud and along the airship's side. Nothing can hurt him there, and he can shoot at the men on her back, who shoot at the aeroplanes. Jump drops him to the top deck as his machine skims over it; two and a half seconds later he is off anyway. The mission's clock starts when everyone is down. The first time it plays in full. After that Interact skips it, if everyone still flying holds it.
+**The way in** (`src/missions/airship-ride.ts`). Each player lies on the wing of a French two-seater for about 32 seconds, up out of the cloud and along the airship's side. Both his hands hold the wing's edge until he fires (`src/render/wing-hands.ts`); then his gun is up, and he takes hold again two and a half seconds after his last shot. Nothing can hurt him there, and he can shoot at the men on her back, who shoot at the aeroplanes. Jump drops him to the top deck as his machine skims over it; two and a half seconds later he is off anyway. The mission's clock starts when everyone is down. The first time it plays in full. After that Interact skips it, if everyone still flying holds it.
 
 No two runs are the same (`src/missions/airship-deal.ts`). The match's seed deals where the crew stand (twenty places, five in each part of the ship), which of two engine cars has to go, and two of four lesser jobs with where they are. Men sent after the party come out of any of five of the crew's spaces, at least 16 m off.
 
