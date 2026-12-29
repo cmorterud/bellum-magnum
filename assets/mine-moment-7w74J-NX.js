@@ -1,1 +1,0 @@
-import{Xn as e,Zn as t}from"./worker-main-HRg-F8Yv.js";function n(n,r,i){let{fells:a,...o}=i;return{mine:{x:r.x,z:r.z},moment:{light:4,cut:3,fuse:20.1,drop:0,fall:{kind:`mine`,...a?{fells:a}:{}},leaves:[],danger:{a:{...r},b:{...r},r:e(n)+t.crest,when:`bang`},middle:{x:r.x,y:n.terrain.bankHeight,z:r.z},...o}}}export{n as t};
