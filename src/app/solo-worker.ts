@@ -2,7 +2,7 @@
 import { resumeFor } from "./mission-resume";
 import { isCoopMap } from "../coop/protocol";
 import { battlePerformance } from "../engine/battle-performance";
-import { coopMode, params, renderReview, autoplay, bots, duration } from "./params";
+import { coopMode, params, renderReview, autoplay, bots, duration, rifleRule } from "./params";
 import { map, training, editorPatches, pageCoopMode, teamSize } from "./page-map";
 import {
   simWorker,
@@ -83,6 +83,7 @@ export function startSimWorker() {
       durationTicks: Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
       seed: battleSeed,
       botSettings: { difficulty },
+      rifles: rifleRule,
       teamSize,
       humanPlayerIds: autoplay && !map.mission ? [] : [0],
       humanTeam: playerSide(),
