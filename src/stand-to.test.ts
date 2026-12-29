@@ -3,6 +3,7 @@ import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
+import { BatteryPlan, batteryGuns } from "./artillery-battery";
 import { trenchMap } from "./ypres-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import type { MapDefinition } from "./map";
@@ -46,6 +47,28 @@ it("ends a stand to early without stretching the match", () => {
   for (let i = 0; i < 60; i++) g.step(idle());
   expect(g.standingTo).toBe(false);
   expect(g.duration - g.tick).toBe(game(trenchMap).duration);
+});
+
+// Players step 60 times a second, so the key that skips the intro lands on a
+// half tick as often as not. The stray shell due next then belonged to gun
+// 1.5 of the battery, and every frame failed until it had fallen.
+it("keeps every clock on a whole tick when the intro is skipped on the half", () => {
+  const g = new Game(new WorldCollision(trenchMap), true, 1800, 12345, undefined, { map: trenchMap, standTo: 450, teamSize: 4 });
+  g.tick = 30.5;
+  g.shortenStandTo(60);
+  expect(g.standTo).toBe(91);
+  expect([g.duration, g.artillery.ambient.nextAt, g.artillery.readyAt.blue].filter((at) => at % 1)).toEqual([]);
+  const shots = new BatteryPlan().update(g);
+  expect(shots.length).toBeGreaterThan(0);
+  for (const shot of shots) expect(batteryGuns(g.map)[shot.gun]).toBeDefined();
+});
+
+it("brings a zero hour forward by whole ticks too", () => {
+  const g = game(springOffensiveMap, 300);
+  g.tick = 30.5;
+  g.shortenStandTo(60);
+  expect(g.offensive!.zeroHour!.at).toBe(91);
+  expect(g.duration % 1).toBe(0);
 });
 
 it("leaves a zero hour opening to its own bombardment", () => {

@@ -463,6 +463,15 @@ try {
     log.push(`${m.type()}: ${text}`);
     if (m.type() === "error" && !/GL Driver|WebGL|favicon|Failed to load resource/i.test(text)) problems.push(`console: ${text}`);
   });
+  // Why a battle paused, or the mouse was let go: only the page can say.
+  await page.addInitScript(() => {
+    const say = (what) => console.info(`[first battle] ${what} at tick ${window.__matchState?.().tick}`);
+    document.addEventListener("pointerlockchange", () => say(document.pointerLockElement ? "has the mouse" : "let the mouse go"), true);
+    document.addEventListener("pointerlockerror", () => say("was refused the mouse"), true);
+    document.addEventListener("visibilitychange", () => say(`is ${document.visibilityState}`), true);
+    addEventListener("blur", () => say("lost focus"), true);
+    addEventListener("keydown", (e) => !e.repeat && /Escape|Enter|Tab/.test(e.code) && say(`heard ${e.code}`), true);
+  });
   await play();
   if ((await see())?.workerGaveOut) problems.push("the simulation worker gave out");
 } catch (error) {
@@ -489,6 +498,8 @@ await writeFile(join(outDir, "summary.md"), summary);
 await writeFile(join(outDir, "first-battle.json"), JSON.stringify({ steps, problems, notes, log: log.slice(-60) }, null, 2));
 console.log(summary);
 if (problems.length) {
+  // The pictures and the rest are in the artifact; what the page said last is worth having in the log too.
+  console.log(log.slice(-25).join("\n"));
   console.error(`::error title=A new player's first battle::${problems[0].split("\n")[0]}`);
   process.exit(1);
 }

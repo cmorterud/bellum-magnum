@@ -576,7 +576,8 @@ export class Game {
   /** Ends the stand to, or the wait for zero hour, early: the match starts `left` ticks from now. */
   shortenStandTo(left: number) {
     hastenZeroHour(this, left);
-    const cut = this.standTo - Math.max(this.tick, 0) - Math.max(0, Math.round(left));
+    // Whole ticks only: a key pressed on the half tick left every clock on a half.
+    const cut = this.standTo - Math.max(Math.ceil(this.tick), 0) - Math.max(0, Math.round(left));
     if (cut <= 0) return;
     this.standTo -= cut;
     this.shiftClocks(-cut);

@@ -229,7 +229,8 @@ export function createZeroHour(g: Pick<Game, "map" | "artillery" | "seed">, atta
 export function hastenZeroHour(g: Game, left: number) {
   const z = g.offensive?.zeroHour;
   if (!z || z.whistled) return;
-  const cut = z.at - Math.max(g.tick, 0) - Math.max(0, Math.round(left));
+  // Whole ticks only, as in Game.shortenStandTo.
+  const cut = z.at - Math.max(Math.ceil(g.tick), 0) - Math.max(0, Math.round(left));
   if (cut <= 0) return;
   for (const b of z.barrages) {
     // The bombardment stops short; whatever follows it moves up whole.
