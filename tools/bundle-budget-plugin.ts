@@ -95,8 +95,9 @@ export const bundleBudgets = {
    * Up from 1467 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB,
    * and from 1470 for what a battle asks of a phone: its view held upright, its prompts, no mouse, 0.5 KB.
    * And from 1471 for the shaders of the comic look on trial (src/engine/render/comic-look.ts), 3 KB,
-   * and from 1474 for squads that come round behind a flag together (src/ai/section.ts), 1 KB on both sides. */
-  ownCodeKb: 1475,
+   * and from 1474 for squads that come round behind a flag together (src/ai/section.ts), 1 KB on both sides.
+   * Up from 1475 for the setting that chooses the look (src/look-choice.ts), 0.4 KB. */
+  ownCodeKb: 1476,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

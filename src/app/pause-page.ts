@@ -2,6 +2,7 @@
 // rail that is always in view, and tabs for the battle so far, the squad or
 // the players, the kit and the settings. Online the battle runs on behind it,
 // so the page keeps itself up to date and says how your soldier is doing.
+import { comicLook } from "../art-look";
 import { agoText, reportAge, shownFlags } from "../flag-reports";
 import { coopState } from "./coop-state";
 import { addMatchOptions, bindMusic, bindSettings, graphicsHTML, musicHTML, type BriefingHost } from "./briefing";
@@ -239,7 +240,7 @@ const sliders = [
   ["battleVolume", "Guns and explosions", 0, 1, 0.01],
   ["ambienceVolume", "Weather and distant front", 0, 1, 0.01],
   ["lookSpeed", phoneVisit.on ? "Look speed" : "Mouse look speed", lookSpeedRange.min, lookSpeedRange.max, lookSpeedRange.step],
-  ["posterLook", "Poster look", 0, 1, 0.01],
+  ["posterLook", "Poster strength", 0, 1, 0.01],
 ] as const;
 const switches = [
   ["toggleAim", "Click once to aim, again to lower"],
@@ -290,7 +291,7 @@ function settingsHTML(host: PauseHost) {
       ${slider(sliders[2], settings)}${check(switches[0], settings)}${check(switches[1], settings)}${check(switches[2], settings)}</section>
     <section><h2 class="pause-head">Picture</h2>
       ${graphicsHTML(briefing)}
-      ${slider(sliders[3], settings)}
+      ${comicLook() ? "" : slider(sliders[3], settings)}
       <label class="pause-select">HUD text size <select id="pause-hud-scale">${hudScales
         .map((s) => `<option value="${s}"${s === settings.hudScale ? " selected" : ""}>${s === 1 ? "Standard" : percent(s)}</option>`)
         .join("")}</select></label></section>

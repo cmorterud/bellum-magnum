@@ -1,5 +1,4 @@
 // The battlefield and mode this page plays, laid out before anything reads it.
-import { comicLook } from "../engine/render/comic-look";
 import { basicComputer } from "../basic-computer";
 import { fieldById, lightSize } from "../site/catalogue";
 import { factions, factionFor } from "../loadouts";
@@ -120,7 +119,8 @@ await basicComputer.known;
 const field = fieldById(chosenMap.id),
   usualTeamSize = basicComputer.on && field ? lightSize(field) : undefined;
 export const teamSize = coopMode ? coopTeamSize(map) : resolveTeamSize(map, requestedTeamSize ?? usualTeamSize);
+const asked = params.get("style");
+const lookAsked = asked === "comic" || asked === "poster" ? `?style=${asked}` : "";
 // Off to the website: its home, or the page of what was being played.
 export const headquarters = () =>
-  import.meta.env.BASE_URL +
-  (phoneVisit.on ? "?phone=1" : (battleMode ? "pvp/" : coopMode ? "co-op/" : "") + (comicLook() ? "?style=comic" : ""));
+  import.meta.env.BASE_URL + (phoneVisit.on ? "?phone=1" : (battleMode ? "pvp/" : coopMode ? "co-op/" : "") + lookAsked);

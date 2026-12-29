@@ -9,6 +9,7 @@ const described: Record<string, readonly string[]> = {
   "<b>Settings:</b>": [
     "controls",
     "quality",
+    "look",
     "difficulty",
     "loadout",
     "side",

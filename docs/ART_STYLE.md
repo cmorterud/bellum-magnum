@@ -1,8 +1,15 @@
 # Art style
 
+The game has two looks, printed from the same inks. Every battle starts in the **comic** (Cody, 29 December 2026): ink outlines, sunlight in two flat steps with hard shadows, and texture washed out into patches (`src/engine/render/comic-look.ts`). Low has the flat light and the inks without the outlines. The **poster** below is the player's to choose under *Look* in the settings, and stays in the game. The page draws one of them for as long as it is open, since the shaders are written for it. Judge new art in both: `?style=comic` and `?style=poster` ask for either. How the comic differs:
+
+- Only what is 8 cm across or more is outlined, and only steep faces take a line along a fold: grass came out as black specks and craters as loose wire.
+- Cloth is lighter (`clothLight` in `src/model-wear.ts`), as a man has his outline to stand clear by.
+
+## The poster
+
 Every battlefield is a plate from one portfolio of war posters: 1910s lithographs, printed in a few flat inks with crayon grain and a dark keyline. Cody chose it on 22 December 2026, and asked above all that the maps belong together.
 
-The print is laid over the scene's own picture at half strength (`printStrength` in `src/print-strength.ts`), and each player can move it with the *Lithograph poster look* slider on the pause page (Settings) or in Controls. At full strength it went out for a day and a player called it "deep fried": harsh colour, black creases and speckle. Cody had it halved on 23 December 2026, so judge inks and models at half.
+The print is laid over the scene's own picture at half strength (`printStrength` in `src/print-strength.ts`), and each player can move it with the *Poster strength* slider on the pause page (Settings) or in Controls. At full strength it went out for a day and a player called it "deep fried": harsh colour, black creases and speckle. Cody had it halved on 23 December 2026, so judge inks and models at half.
 
 The next day the website's clips still looked fried, so the print itself went gentler too (`printRules` in `src/engine/render/print-look.ts`): the scene keeps most of its own light and shade (`tone`), the inks are less strong (`chroma`), the steps blend into each other with little grain, keylines are thinner and none is drawn on what stands in the fog. Sharpening went down with it. The usual causes of a fried picture are those five: contrast, strong colour, speckle, black lines and sharpening. Check a new plate for each, and keep its `light` ink off bright yellow-green.
 
@@ -53,7 +60,5 @@ The land's colour tells the war: straw in 1914, the life gone from it by 1917, a
 - `src/print-inks.ts`: each map's inks, and the switch.
 - `src/engine/render/temporal-aa.ts`: finds the keylines and settles them, on Medium and High.
 - Low prints in each material, without keylines or grain.
-
-`?style=comic` draws the battle as an inked comic instead (`src/engine/render/comic-look.ts`): a trial to compare, on Medium and High only. The website and the menus carry it from one battle to the next.
 
 `?style=natural` keeps the scene's own colours, to compare, and `?style=0` to `?style=100` prints at that strength. On a review page, `sectorRenderReview.style("natural")` or `style(0.25)` switches live. Compare speed with `npm run profile -- --ab "style=natural"`.

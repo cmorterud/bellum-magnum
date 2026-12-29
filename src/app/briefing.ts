@@ -1,3 +1,5 @@
+import { addressWithoutLook, comicLook } from "../art-look";
+import { artLooks, saveLook, type ArtLook } from "../look-choice";
 import { missionBriefs } from "../missions/brief";
 import { coopState } from "./coop-state";
 import type { MapDefinition } from "../map";
@@ -249,7 +251,13 @@ export function addMatchOptions(host: BriefingHost, select: LoadoutPicker) {
 
 /** The picture settings, on the briefing and the pause page. */
 export const graphicsHTML = (host: BriefingHost) =>
-  `<label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>`;
+  `<label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><label>Look <select id="look">${Object.entries(
+    artLooks,
+  )
+    .map(([look, name]) => `<option value="${look}">${name}</option>`)
+    .join(
+      "",
+    )}</select></label><button type="button" class="secondary" id="look-now" hidden>${host.started && !host.coopMode ? "Restart battle to see it" : "Load again to see it"}</button>`;
 /** Overall volume, the picture and the way to Controls. */
 export function bindSettings(host: BriefingHost) {
   host.el("controls-settings").onclick = () => host.controlsPanel.show(host.el("controls-settings"));
@@ -268,6 +276,15 @@ export function bindSettings(host: BriefingHost) {
     host.saveQuality(host.qualityChoice);
     host.renderer?.setQuality(host.activeQuality());
   };
+  const look = host.el("look") as HTMLSelectElement,
+    now = host.el("look-now"),
+    drawn: ArtLook = comicLook() ? "comic" : "poster";
+  look.value = drawn;
+  look.onchange = () => {
+    saveLook(look.value as ArtLook);
+    now.hidden = look.value === drawn;
+  };
+  now.onclick = () => location.replace(addressWithoutLook(location.href));
   host.el("camera-reactions").onchange = (e) => (host.cameraReactions = (e.target as HTMLInputElement).checked);
 }
 

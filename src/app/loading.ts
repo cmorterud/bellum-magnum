@@ -1,6 +1,7 @@
 // While the battlefield is built: the stages shown, the phone notice and the way in.
 import { coverProgress, coverReady } from "../loading-cover";
 import { paintHudSample } from "../hud-sample";
+import { comicLook } from "../art-look";
 import { weaponPictures } from "../kit-render";
 import { phoneNoticeHTML, bindPhoneNotice } from "../device-gate";
 import { pads } from "../pads";
@@ -87,8 +88,8 @@ export const coveredSliceMs = 34,
 const trainingWarmUpMs = 6000;
 /** How the battlefield is built behind the cover. The driver begins on its shaders beside it, now that the page has its own graphics: the page would wait behind them for that. */
 export function coveredBuild(map: string) {
-  // (The list holds what the levels above Low draw with.)
-  if (!drawingOff && !renderReview && activeQuality() !== "low") makeProgramsAhead(map);
+  // (The list holds what the levels above Low draw the comic look with.)
+  if (!drawingOff && !renderReview && activeQuality() !== "low" && comicLook()) makeProgramsAhead(map);
   return { budgetMs: coveredSliceMs };
 }
 let undrawn = false;

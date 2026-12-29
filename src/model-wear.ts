@@ -5,7 +5,7 @@
 // the colour and amount come from here, so one atlas serves every map.
 // Render-only: nothing here touches the simulation.
 import type { MapDefinition } from "./map";
-import { comicLook } from "./engine/render/comic-look";
+import { comicLook } from "./art-look";
 import { mudLook } from "./uniform-mud";
 
 export interface ModelWear {
