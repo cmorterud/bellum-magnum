@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { phoneNoticeHTML, needsDesktopNotice, type InputSupport } from "./device-gate";
+import { phoneBannerHTML, phoneNoticeHTML, needsDesktopNotice, type InputSupport } from "./device-gate";
 
 const none = new URLSearchParams();
 const desktop: InputSupport = { finePointer: true, coarsePointer: false, touchPoints: 0, pointerLock: true };
@@ -27,9 +27,15 @@ it("is skipped with ?desktop and in automated runs", () => {
 
 it("keeps the PC notice on the phone briefing, with share or copy and try anyway", () => {
   const html = phoneNoticeHTML(false);
-  expect(html).toContain("Play this on a computer");
-  expect(html).toContain("needs a keyboard and mouse");
+  expect(html).toContain("can't play this on a phone or tablet");
+  expect(html).toContain("needs a computer with a keyboard and mouse");
   expect(html).toContain("Copy link");
   expect(html).toContain("Try anyway");
   expect(phoneNoticeHTML(true)).toContain("Share link");
+});
+
+it("opens the website on a phone with the same warning, and a link to send", () => {
+  expect(phoneBannerHTML(true)).toContain("can't play this on a phone or tablet");
+  expect(phoneBannerHTML(true)).toContain("Send the link");
+  expect(phoneBannerHTML(false)).toContain("Copy the link");
 });

@@ -257,11 +257,25 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
 .site .site-footer a { display: inline; margin: 0; padding: 0; background: none; font-size: 14px; letter-spacing: 0; text-transform: none; text-decoration: none; color: #d8d2c1; }
 .site .site-footer a:hover { color: #fff; text-decoration: underline; }
 
+/* A phone's visit: the warning opens every page, and takes the place of the first Play. */
+.phone-banner { padding: 92px var(--gutter) 28px; background: var(--brass); color: #1b1509; }
+.phone-banner b { display: block; max-width: 18ch; font-family: Cinzel, Georgia, serif; font-size: clamp(32px, 8.4vw, 56px); font-weight: 700; line-height: 1.08; }
+.phone-banner p { max-width: 44ch; margin: 14px 0 0; font-size: 18px; font-weight: 600; line-height: 1.45; }
+.phone-banner .s-button { min-height: 56px; margin-top: 20px; background: #142222; font-size: 15px; letter-spacing: .04em; text-transform: none; }
+.phone-banner .s-button:hover:not(:disabled) { background: #233939; }
+.phone-banner .device-gate-status { margin-top: 12px; color: inherit; font-size: 16px; }
+.phone-banner .device-gate-status:empty { display: none; }
+.phone-visit :is(.nav-play, .home-hero .hero-go) { display: none; }
+.phone-visit .site-nav { background: #0d1717; }
+.phone-visit .s-hero { min-height: 0; padding-top: 40px; }
+
 /* A phone's Deploy. */
 .site-dialog { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 18px; }
 .dialog-scrim { position: absolute; inset: 0; background: #050909cc; }
 .dialog-card { position: relative; width: min(560px, 100%); padding: 18px; background: #142222; box-shadow: 0 30px 80px #000c; text-align: center; }
 .dialog-card .phone-notice { margin: 0 0 8px; text-align: left; }
+.dialog-card .phone-notice b { font-family: Cinzel, Georgia, serif; font-size: 26px; line-height: 1.15; letter-spacing: 0; text-transform: none; }
+.dialog-card .phone-notice p { font-size: 16px; }
 
 /* Pages change places with a short cross-fade; the bar stays put. */
 .site-nav { view-transition-name: site-nav; }
