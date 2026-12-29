@@ -48,8 +48,9 @@ export const bundleBudgets = {
    * Up from 2298 for the church tower's statue and stones, below.
    * Up from 2300 for Basic training with a friend, below, and from 2302 for squad jobs.
    * Up from 2309 for the same visit events as the website's, and each minute of play (src/visit-minutes.ts).
-   * Up from 2313 for a squad's jobs about men, below. */
-  battleKb: 2320,
+   * Up from 2313 for a squad's jobs about men, below,
+   * and from 2320, which that filled, for how bots look for a way through a town (wayPull in src/house-fighting.ts), 0.2 KB. */
+  battleKb: 2322,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
