@@ -44,7 +44,7 @@ function showClose() {
   root.className = `battle-close ${result.toLowerCase()}`;
   root.innerHTML =
     `<div class="battle-close-card" role="status"><strong>${result}</strong><span>${introText(battleReason(game))}</span></div>` +
-    (coopMode ? "" : `<div class="battle-close-skip"><b>${inputNames.pad ? "↓" : "ENTER"}</b> Results</div>`);
+    (coopMode ? "" : `<div class="battle-close-skip"><b>${inputNames.pad?.next ?? (inputNames.pad ? "↓" : "ENTER")}</b> Results</div>`);
   document.body.classList.add("battle-over");
   const ending = battleEnding(map, game.winner);
   if (ending?.call) later(2600, () => audio?.bugle(ending.call!));

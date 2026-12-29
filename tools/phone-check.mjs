@@ -1,0 +1,228 @@
+// Plays the phone version (?phone=1, src/phone/) by touch: opens its page,
+// loads the battle, skips the way in, walks, looks round, aims, fires, pauses
+// and goes on. Fails on a script error or a control that does nothing.
+//
+//   node tools/phone-check.mjs [--upright]     an iPhone's screen and touches in Chromium
+//   node tools/phone-check.mjs --simulator     Safari on Apple's iPhone simulator (macOS with Xcode)
+//
+// Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
+// Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
+// a real phone is: the simulator uses the Mac's own chips.
+import { execFileSync } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
+
+const base = process.env.PHONE_URL ?? "http://127.0.0.1:4173",
+  simulator = process.argv.includes("--simulator"),
+  upright = process.argv.includes("--upright"),
+  out = "playtest-artifacts/phone";
+await mkdir(out, { recursive: true });
+const errors = [],
+  facts = { where: simulator ? "Safari on the iPhone simulator" : "Chromium with an iPhone's screen", upright };
+
+/** Chromium made to look like an iPhone, with what iPhones lack taken away. */
+async function emulated() {
+  const { launchBrowser } = await import("./browser-launch.mjs"),
+    { devices } = await import("playwright-core");
+  const browser = await launchBrowser("chromium", {
+    args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox"],
+  });
+  const { userAgent } = devices["iPhone 15"];
+  const [width, height] = upright ? [393, 852] : [852, 393];
+  const context = await browser.newContext({
+    viewport: { width, height },
+    userAgent,
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    delete Element.prototype.requestPointerLock;
+    delete Document.prototype.exitPointerLock;
+    delete Element.prototype.requestFullscreen;
+    delete window.requestIdleCallback;
+  });
+  page.on("pageerror", (e) => errors.push(e.message));
+  const touch = await context.newCDPSession(page);
+  const send = (type, points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  return {
+    // A software picture is slow: a quarter of the pixels leaves time for the controls.
+    query: "&pixels=25&shadows=0",
+    goto: (url) => page.goto(url),
+    run: (fn, arg) => page.evaluate(fn, arg),
+    async slide(from, to, holdMs) {
+      await send("touchStart", [from]);
+      for (let i = 1; i <= 8; i++)
+        await send("touchMove", [[from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]]);
+      await delay(holdMs);
+      await send("touchEnd", []);
+    },
+    shot: (name) => page.screenshot({ path: `${out}/${name}.png` }),
+    memory: () => undefined,
+    close: () => browser.close(),
+  };
+}
+
+async function simulated() {
+  const { launchSafari } = await import("./safari-page.mjs");
+  const browser = await launchSafari({ platformName: "iOS", "safari:useSimulator": true, "safari:deviceType": "iPhone" });
+  const page = await browser.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  const finger = (actions) =>
+    browser.command("POST", "/actions", {
+      actions: [{ type: "pointer", id: "thumb", parameters: { pointerType: "touch" }, actions }],
+    });
+  const at = ([x, y], duration = 0) => ({ type: "pointerMove", x: Math.round(x), y: Math.round(y), duration, origin: "viewport" });
+  return {
+    query: "",
+    goto: (url) => page.goto(url),
+    run: (fn, arg) => page.evaluate(fn, arg),
+    slide: (from, to, holdMs) =>
+      finger([
+        at(from),
+        { type: "pointerDown", button: 0 },
+        at(to, 250),
+        { type: "pause", duration: holdMs },
+        { type: "pointerUp", button: 0 },
+      ]),
+    shot: (name) => page.screenshot({ path: `${out}/${name}.png` }),
+    /** What each of Safari's processes holds, in MB, as iOS itself counts it. */
+    memory() {
+      const lines = execFileSync("ps", ["-axo", "pid=,comm="], { encoding: "utf8" })
+        .split("\n")
+        .filter((l) => /CoreSimulator|simruntime/i.test(l) && /WebKit\.(WebContent|GPU)/.test(l));
+      const held = {};
+      for (const line of lines) {
+        const [, pid, name] = line.match(/^\s*(\d+)\s+(.*)$/) ?? [];
+        try {
+          const told = execFileSync("footprint", [pid], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+          held[`${name.split("/").at(-1)} ${pid}`] = told.match(/Footprint:\s*([^\n(]+)/i)?.[1].trim() ?? "?";
+        } catch {
+          held[`${name.split("/").at(-1)} ${pid}`] = "?";
+        }
+      }
+      return held;
+    },
+    close: () => browser.close(),
+  };
+}
+
+const phone = await (simulator ? simulated() : emulated());
+const until = async (what, fn, ms = 120_000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await phone.run(fn)) return;
+    await delay(300);
+  }
+  throw Error(`Timed out: ${what}`);
+};
+const middle = (selector) =>
+  phone.run((s) => {
+    const r = document.querySelector(s)?.getBoundingClientRect();
+    return r?.width ? [r.x + r.width / 2, r.y + r.height / 2] : null;
+  }, selector);
+const tap = async (selector, holdMs = 60) => {
+  const at = await middle(selector);
+  if (!at) throw Error(`Nothing to tap at ${selector}`);
+  await phone.slide(at, at, holdMs);
+};
+const state = () =>
+  phone.run(() => ({
+    ...window.__matchState(),
+    ammo: document.querySelector("#ammo strong")?.textContent ?? "",
+    rate: document.querySelector(".touch-rate")?.textContent ?? "",
+    stick: !document.querySelector(".touch-stick").hidden,
+    aiming: !!document.querySelector('[data-press="aim"].lit'),
+    place: document.querySelector("#labels")?.textContent.replace(/\s+/g, " ") ?? "",
+  }));
+const must = (ok, what) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) errors.push(what);
+};
+
+try {
+  await phone.goto(`${base}/?phone=1${phone.query}`);
+  await until("the phone's page", () => !!document.querySelector(".phone-go"), 40_000);
+  facts.device = await phone.run(() => {
+    const gl = document.createElement("canvas").getContext("webgl2"),
+      told = gl?.getExtension("WEBGL_debug_renderer_info");
+    return {
+      agent: navigator.userAgent,
+      size: [innerWidth, innerHeight, devicePixelRatio],
+      graphics: gl ? String(gl.getParameter(told ? told.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : "no WebGL 2",
+      largest: gl?.getParameter(gl.MAX_TEXTURE_SIZE),
+      mouse: "requestPointerLock" in Element.prototype,
+      wholeScreen: "requestFullscreen" in Element.prototype,
+    };
+  });
+  console.log(JSON.stringify(facts.device));
+  await phone.shot("1-start");
+  const began = Date.now();
+  await tap(".phone-go");
+  await until("the battle to load", () => !!document.querySelector(".loading-cover.ready, .loading-cover.failed"), 240_000);
+  facts.loadSeconds = (Date.now() - began) / 1000;
+  facts.memoryLoaded = phone.memory();
+  must(!(await phone.run(() => !!document.querySelector(".loading-cover.failed"))), `loaded in ${facts.loadSeconds} s`);
+  await phone.shot("2-ready");
+  await tap(".cover-go");
+  await until("the way in", () => window.__matchState().started, 30_000);
+  await until("the touch controls", () => document.querySelector(".touch-play")?.hidden === false, 30_000);
+  await delay(2000);
+  await phone.shot("3-way-in");
+  const [w, h] = await phone.run(() => [innerWidth, innerHeight]);
+  await phone.slide([w * 0.6, h * 0.5], [w * 0.6, h * 0.5], 30);
+  await until(
+    "the battle",
+    () => !document.body.classList.contains("intro-on") && window.__matchState().tick > window.__matchState().standTo,
+  );
+  await delay(500);
+  await phone.shot("4-battle");
+  let was = await state();
+  // A shot first, while he is sure to be on his feet.
+  await tap('[data-press="fire"]', 150);
+  await delay(700);
+  let now = await state();
+  must(now.ammo !== was.ammo, `Fire fires (${was.ammo} -> ${now.ammo})`);
+  was = now;
+  await phone.slide([w * 0.6, h * 0.4], [w * 0.6 - 110, h * 0.4], 100);
+  await delay(400);
+  must((await state()).place !== was.place, "the right thumb turns the view");
+  was = await state();
+  await phone.slide([w * 0.2, h * 0.75], [w * 0.2, h * 0.75 - 80], 1600);
+  now = await state();
+  must(now.place !== was.place, "the left thumb walks");
+  must(!now.stick, "the stick goes when the thumb lifts");
+  await phone.shot("5-walked");
+  if (await middle('[data-press="aim"]')) {
+    await tap('[data-press="aim"]');
+    await delay(700);
+    // Shot meanwhile, he aims no more.
+    if (await middle('[data-press="aim"]')) must((await state()).aiming, "Aim aims");
+    await phone.shot("6-aim");
+  }
+  await tap("[data-more]");
+  await delay(300);
+  await phone.shot("7-more");
+  await tap('[data-press="pause"]');
+  await delay(700);
+  must((await state()).paused, "Pause pauses");
+  await phone.shot("8-pause");
+  await tap("#primary");
+  await delay(simulator ? 6000 : 1500);
+  now = await state();
+  must(!now.paused, "Resume goes on");
+  facts.rate = now.rate;
+  facts.graphicsMemoryMB = Math.round(now.vram / 1e6);
+  facts.worker = now.worker && !now.workerGaveOut;
+  facts.memoryPlaying = phone.memory();
+} catch (error) {
+  errors.push(String(error));
+  await phone.shot("failed").catch(() => {});
+  facts.cover = await phone.run(() => document.querySelector(".loading-cover")?.textContent ?? "").catch(() => "");
+}
+await phone.close();
+facts.errors = errors;
+await writeFile(`${out}/phone.json`, JSON.stringify(facts, null, 2));
+console.log(JSON.stringify(facts, null, 2));
+process.exitCode = errors.length ? 1 : 0;

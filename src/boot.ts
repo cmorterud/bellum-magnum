@@ -13,13 +13,15 @@ import { coverFailed, raiseCover } from "./loading-cover";
 import { isBattleRoom } from "./coop/squads";
 import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
+import { phoneAsked, phoneVisit } from "./phone-visit";
 import { publicAsset } from "./public-assets";
 import { welcomeNewcomer } from "./newcomer";
-import { migrateSave, saveStore } from "./save-store";
+import { migrateSave, saveKeys, saveStore } from "./save-store";
 import { coverPicture, fieldById, modeOf } from "./site/catalogue";
 import { coverCard } from "./site/card";
 import { ChoiceStore } from "./site/choices";
 import { firstCover } from "./site/first-cover";
+import { launch } from "./site/launch";
 import { startSite } from "./site/site";
 import { thisVisit } from "./this-visit";
 import { deploysItself, isGameVisit } from "./visit";
@@ -38,10 +40,17 @@ welcomeNewcomer(saveStore, params);
 // A battle lives at the site's root, whichever page its link was made from.
 if (isGameVisit(params) && location.pathname !== import.meta.env.BASE_URL)
   history.replaceState(history.state, "", import.meta.env.BASE_URL + location.search);
-touchVisit.notice = needsDesktopNotice(readInputSupport(), params);
-// A phone sent a battle's address looks around the website instead: it can't
+phoneVisit.on = phoneAsked(params);
+touchVisit.notice = !phoneVisit.on && needsDesktopNotice(readInputSupport(), params);
+// The phone version being tried out has a page of its own, for a battle's address too. Any other
+// phone sent a battle's address looks around the website instead: it can't
 // play, and building a battlefield can exhaust its memory.
-if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
+if (phoneVisit.on) {
+  document.querySelector("#ui .boot-loading")?.remove();
+  void import("./phone/start").then(({ openPhone }) =>
+    openPhone(params, { launch, coverCard, fieldById, openPages: saveStore.json(saveKeys.openPages) }),
+  );
+} else if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
   const field = fieldById(params.get("map"));
   if (deploysItself(params) && field) {
     const mode = modeOf(field, params.get("mode") ?? undefined).id,

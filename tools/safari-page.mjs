@@ -236,8 +236,8 @@ class SafariBrowser {
   }
 }
 
-/** Starts safaridriver and a Safari session. */
-export async function launchSafari() {
+/** Starts safaridriver and a Safari session; `wanted` asks for more, such as an iPhone's simulator. */
+export async function launchSafari(wanted = {}) {
   const port = 4440 + Math.floor(Math.random() * 400);
   const driver = spawn("safaridriver", ["--port", String(port)], { stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
@@ -263,7 +263,7 @@ export async function launchSafari() {
     const res = await fetch(`${endpoint}/session`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: "safari" } } }),
+      body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: "safari", ...wanted } } }),
     });
     const json = await res.json();
     if (res.ok && json.value?.sessionId) return new SafariBrowser(driver, endpoint, json.value.sessionId);

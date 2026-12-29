@@ -14,6 +14,7 @@ bring its own maps, weapons and art. The plan and its order:
 | Netcode: playout clock, rewind for shooter-favoured hits, delta snapshots, input and room limits | `src/net/` | `src/net/`, engine |
 | Rendering (PlayCanvas): the `Renderer` in `src/rendering.ts` and its systems | `src/render/` | game (not yet a reusable layer) |
 | Website: home, co-op and PvP pages | `src/site/` | light game data; the game itself only by `import()` |
+| Phone version, on `?phone=1` only: its page and touch controls, fetched by `import()` and handed what they need | `src/phone/` | types from everywhere; `src/phone-visit.ts` says whether it is on |
 | Game: maps, kits, weapons, HUD, co-op rules | `src/` root | everything |
 
 Files still in the `src/` root are game code until they move into a layer.

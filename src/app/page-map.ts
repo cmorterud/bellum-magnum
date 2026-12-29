@@ -16,6 +16,7 @@ import { dominationMap } from "../offensive";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
 import { publicAsset } from "../public-assets";
+import { phoneVisit } from "../phone-visit";
 import type { GameMode } from "../ctf-hud";
 import { resolveTeamSize } from "../combat-rules";
 import { coopMode, requestedMap, params, battleMode } from "./params";
@@ -113,4 +114,4 @@ training?.startBasic();
 const requestedTeamSize = !coopMode && params.has("teamSize") ? Number(params.get("teamSize")) : undefined;
 export const teamSize = coopMode ? coopTeamSize(map) : resolveTeamSize(map, requestedTeamSize);
 // Off to the website: its home, or the page of what was being played.
-export const headquarters = () => import.meta.env.BASE_URL + (battleMode ? "pvp/" : coopMode ? "co-op/" : "");
+export const headquarters = () => import.meta.env.BASE_URL + (phoneVisit.on ? "?phone=1" : battleMode ? "pvp/" : coopMode ? "co-op/" : "");
