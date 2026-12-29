@@ -27,15 +27,23 @@ it("is skipped with ?desktop and in automated runs", () => {
 
 it("keeps the PC notice on the phone briefing, with share or copy and try anyway", () => {
   const html = phoneNoticeHTML(false);
-  expect(html).toContain("can't play this on a phone or tablet");
-  expect(html).toContain("needs a computer with a keyboard and mouse");
+  expect(html).toContain("Play this on a desktop or laptop");
+  expect(html).toContain("made for a keyboard and mouse");
   expect(html).toContain("Copy link");
   expect(html).toContain("Try anyway");
   expect(phoneNoticeHTML(true)).toContain("Share link");
+  expect(phoneNoticeHTML(true, true)).toContain("?phone=1");
+  expect(phoneNoticeHTML(true, true)).not.toContain("Try anyway");
 });
 
 it("opens the website on a phone with the same warning, and a link to send", () => {
-  expect(phoneBannerHTML(true)).toContain("can't play this on a phone or tablet");
-  expect(phoneBannerHTML(true)).toContain("Send the link");
-  expect(phoneBannerHTML(false)).toContain("Copy the link");
+  expect(phoneBannerHTML(true, true)).toContain("Play this on a desktop or laptop");
+  expect(phoneBannerHTML(true, true)).toContain("Send the link");
+  expect(phoneBannerHTML(false, true)).toContain("Copy the link");
+});
+
+it("offers the phone version below the warning, only where there is touch", () => {
+  const html = phoneBannerHTML(true, true);
+  expect(html.indexOf("?phone=1")).toBeGreaterThan(html.indexOf("Send the link"));
+  expect(phoneBannerHTML(true, false)).not.toContain("?phone=1");
 });

@@ -17,8 +17,8 @@ export const visitSteps = [
   "error", // A script error: a number (onPage) when no field report tells of it too.
   "left", // The page is closed.
 ] as const;
-/** What a "phone" says: he saw the notice, tapped Play all the same, or took the link for his computer. */
-export const phoneSteps = ["told", "play", "link"] as const;
+/** What a "phone" says: he saw the notice, tapped Play all the same, took the link for his computer, or opened the phone version. */
+export const phoneSteps = ["told", "play", "link", "try"] as const;
 export type VisitStep = (typeof visitSteps)[number];
 export const visitKinds = ["site", "alone", "practice", "coop", "public"] as const;
 export type VisitKind = (typeof visitKinds)[number];

@@ -128,6 +128,7 @@ export async function healthReport(env: HealthEnv, nowMs: number, midnight: numb
     all: people?.[0]?.[`phones_${window}`] ?? 0,
     wanted: people?.[0]?.[`wanted_${window}`] ?? 0,
     links: people?.[0]?.[`links_${window}`] ?? 0,
+    tried: people?.[0]?.[`tried_${window}`] ?? 0,
   });
   const parts = {
     at: nowMs,

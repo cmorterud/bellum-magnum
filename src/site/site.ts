@@ -7,7 +7,7 @@ import "./site.css";
 import { basicComputer } from "../basic-computer";
 import { publicAsset } from "../public-assets";
 import { inertOthers, wrapTab } from "../engine/ui/focus-trap";
-import { bindPhoneBanner, bindPhoneNotice, phoneBannerHTML, phoneNoticeHTML, touchVisit } from "../device-gate";
+import { bindPhoneBanner, bindPhoneNotice, phoneBannerHTML, phoneNoticeHTML, readInputSupport, touchVisit } from "../device-gate";
 import { LandingSoundscape } from "../landing-sound";
 import { countPage } from "../analytics";
 import { loadRecord, nameIsStored, saveRecord, settleOpenBattle, type ServiceRecord } from "../career";
@@ -94,9 +94,9 @@ export function startSite(params: URLSearchParams) {
   const main = root.querySelector<HTMLElement>("main")!,
     nav = root.querySelector<HTMLElement>(".site-nav")!,
     play = root.querySelector<HTMLButtonElement>(".nav-play")!;
-  // A phone can't play, and is told so before anything else, on every page.
+  // A phone is told to play on a computer before anything else, on every page.
   if (touchVisit.notice) {
-    const banner = html(phoneBannerHTML(typeof navigator.share === "function"));
+    const banner = html(phoneBannerHTML(typeof navigator.share === "function", hasTouch()));
     bindPhoneBanner(banner);
     main.before(banner);
     root.classList.add("phone-visit");
@@ -237,16 +237,22 @@ export function startSite(params: URLSearchParams) {
   if (touchVisit.notice) {
     thisVisit.phone("told");
     // The link for his computer, from the warning on the page or the one on Play (src/device-gate.ts).
-    root.addEventListener("click", (e) => (e.target as Element).closest("[data-send-link], #phone-notice-link") && thisVisit.phone("link"));
+    root.addEventListener("click", (e) => {
+      const at = e.target as Element;
+      if (at.closest("[data-send-link], #phone-notice-link")) thisVisit.phone("link");
+      else if (at.closest(".phone-try")) thisVisit.phone("try");
+    });
   }
   if (import.meta.env.DEV || navigator.webdriver) Object.assign(window, { __site: { choices } });
   return site;
 }
 
+const hasTouch = () => readInputSupport().touchPoints > 0;
+
 /** A phone's Deploy: this needs a computer, with the link to take there. */
 function phoneDialog(root: HTMLElement, anyway: () => void) {
   const dialog = html(`<div class="site-dialog" role="dialog" aria-modal="true" aria-label="Play on a computer">
-    <div class="dialog-scrim" data-close></div><div class="dialog-card">${phoneNoticeHTML(typeof navigator.share === "function")}<button type="button" class="s-text" data-close>Keep looking around</button></div></div>`);
+    <div class="dialog-scrim" data-close></div><div class="dialog-card">${phoneNoticeHTML(typeof navigator.share === "function", hasTouch())}<button type="button" class="s-text" data-close>Keep looking around</button></div></div>`);
   root.append(dialog);
   const restore = inertOthers(root, dialog);
   const before = document.activeElement as HTMLElement | null;

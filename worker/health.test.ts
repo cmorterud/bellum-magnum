@@ -207,7 +207,7 @@ describe("the page", () => {
   it("is quiet when nobody has played yet", async () => {
     const env = { ANALYTICS_SQL: { query: async () => ({ data: [], rows: 0, statistics: {} }) } } as unknown as HealthEnv;
     const { checks, people, phones } = await healthReport(env, now * 1000, now - 3600);
-    expect(phones!.week).toEqual({ all: 0, wanted: 0, links: 0 });
+    expect(phones!.week).toEqual({ all: 0, wanted: 0, links: 0, tried: 0 });
     expect(people!.played).toEqual({ hour: 0, day: 0, week: 0 });
     expect(checks.map((c) => c.level)).toEqual(["quiet", "quiet", "quiet", "good", "good"]);
   });

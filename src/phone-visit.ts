@@ -1,7 +1,6 @@
-// Playing on a phone, which is being tried out: only the address
-// ?phone=1 opens it (src/phone/), and nothing on the site links there. Every
-// other visit from a phone is still told that the game needs a computer
-// (src/device-gate.ts), and a computer's visit never loads any of it.
+// Playing on a phone: the address ?phone=1 opens it (src/phone/). The website
+// tells every phone to play on a computer and offers this below, smaller
+// (src/device-gate.ts). A computer's visit never loads any of it.
 export const phoneVisit = { on: false };
 
 export const phoneAsked = (params: URLSearchParams) => params.has("phone");

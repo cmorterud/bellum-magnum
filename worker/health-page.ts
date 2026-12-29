@@ -139,7 +139,7 @@ const did = {
   here: (e) => "Opened " + (e.text || "the site"),
   press: (e) => "Pressed Play: " + place(e.map),
   link: (e) => "Opened from a link or a refresh: " + place(e.map),
-  phone: (e) => ({ play: "Tapped Play on a phone or tablet: " + (place(e.map) || "a battle"), link: "Took the link for a computer" })[e.text] ?? "Told that the game needs a computer",
+  phone: (e) => ({ play: "Tapped Play on a phone or tablet: " + (place(e.map) || "a battle"), link: "Took the link for a computer", try: "Opened the phone version" })[e.text] ?? "Told that the game needs a computer",
   loading: (e) => "Still loading after " + secs(e.n[0] / 1000) + (e.text ? " (" + e.text + ")" : ""),
   ready: (e) => "Loaded in " + secs(e.n[0] / 1000) + ", waiting for a click" + (e.text ? " (" + e.text + ")" : ""),
   battle: (e) => "Battle opened, " + secs(e.n[0] / 1000) + " to load" + (e.text ? " (" + e.text + ")" : ""),
@@ -195,7 +195,7 @@ function show(r) {
       (l.changedMind ? " " + plural(l.changedMind, "person", "people") + " left within ${patientSeconds} seconds." : "") + (l.loading ? " " + l.loading + " loading now." : "");
   el("phones").replaceChildren(...(!r.phones ? [make("p", cannot)] : [["day", "In the last 24 hours, "], ["week", "In the last 7 days, "]].map(([k, when]) => {
     const n = r.phones[k];
-    return make("p", when + (n.all ? plural(n.all, "visitor") + " came on a phone or tablet and " + (n.all === 1 ? "was" : "were") + " told the game needs a computer. " + (n.wanted ? n.wanted + " of them wanted to play" + (n.links ? ", and " + n.links + " took the link for a computer." : ".") : "None tapped Play or took the link.") : "nobody came on a phone or tablet."));
+    return make("p", when + (n.all ? plural(n.all, "visitor") + " came on a phone or tablet and " + (n.all === 1 ? "was" : "were") + " told the game needs a computer. " + (n.wanted ? n.wanted + " of them wanted to play" + (n.links ? ", " + n.links + " took the link for a computer" : "") + (n.tried ? ", " + n.tried + " opened the phone version" : "") + "." : "None tapped Play or took the link.") : "nobody came on a phone or tablet."));
   })));
   fill("bad", l ? l.bad.map(load) : [], l?.presses ? "None of them went on forever." : "");
   fill("visits", (r.visits ?? []).map(visit), r.visits ? "No visits in the last 6 hours." : cannot);
