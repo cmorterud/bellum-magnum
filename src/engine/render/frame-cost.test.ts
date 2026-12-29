@@ -51,6 +51,17 @@ describe("what a picture costs the graphics chip", () => {
     expect(cost.ask()).toBeUndefined();
   });
 
+  it("times a few pictures at a glance, whoever rests meanwhile", () => {
+    const { state, cost, draw } = chip(140);
+    expect(cost.glance()).toBeUndefined();
+    draw(5);
+    cost.rest();
+    draw(50);
+    expect(state.made).toBe(rules.pictures);
+    expect(cost.glance()).toBeCloseTo(140);
+    expect(new FrameCost({}, null).glance()).toBeUndefined();
+  });
+
   it("leaves out times the browser says are broken", () => {
     const { state, cost, draw } = chip(12);
     cost.ask();
