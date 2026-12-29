@@ -1,3 +1,4 @@
+import { attached, listingClaim, type Claim, type Pending } from "./claim";
 import { closeRules } from "../src/battle-close";
 import { DurableObject } from "cloudflare:workers";
 import type { AccessEnv } from "./access";
@@ -45,7 +46,6 @@ import {
 import type { Loadout } from "../src/loadouts";
 import { resumeOf } from "../src/missions/flow";
 import type { MissionResume } from "../src/missions/types";
-import type { PlayerLook } from "../src/player-look";
 import { Ballot, ballotRules, battleChoices, squadChoices } from "../src/coop/ballot";
 import { battleSeatCount, newSeats, seatsEverybody } from "../src/coop/battle-seats";
 import { PartySeats } from "../src/coop/party";
@@ -103,41 +103,11 @@ export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, Faults
   // them only days). Read with tools/coop-rooms.mjs or the Co-op rooms workflow.
   COOP_STATS?: AnalyticsEngineDataset;
 }
-// name: the room's own name, kept on each socket so a room woken from
-// hibernation still knows it (only open squads keep one); listed: this
-// player chose "Open squad".
-// ready: mustering for the first round, this player is ready; left: they
-// pressed Leave, so their seat isn't held for them.
-type Claim = {
-  seat: Seat;
-  kit: Loadout;
-  lobbyUntil: number;
-  token: string;
-  setup: CoopSetup;
-  // How the player looks to the others (src/player-look.ts).
-  look?: PlayerLook;
-  name?: string;
-  listed?: true;
-  ready?: true;
-  left?: true;
-  // The leader moved the squad: this page is about to load the next battlefield.
-  moving?: true;
-  // A short hash of the player's address with the room's name
-  // (src/coop/fair-play.ts addressKey): a public battle keeps a player its
-  // players voted out from coming straight back, and one address can't call
-  // votes faster by taking another seat.
-  address?: string;
-  // A short hash of the player's address alone, the same in every room: the
-  // squad lobby counts how many running rooms one address leads (src/net/room-cap.ts).
-  runner?: string;
-};
 // A player gone this long from a round has a bot fight for them until they are
 // back; their seat stays theirs the whole minute (reconnectMs).
 const standInMs = 5_000;
 // Tries at building a round before the squad hears it failed.
 const launchAttempts = 3;
-type Pending = { joinBy: number; lobbyUntil: number; name?: string; address?: string; runner?: string };
-type Connection = Claim | Pending;
 // history: the next state for this player carries the round's destruction so
 // far; slack: how many more queued bytes that large message may leave behind;
 // profileUntil: the player is recording a profile, so gets the room's stats.
@@ -171,7 +141,6 @@ const profileHoldMs = 3_000;
 // The stats endpoint keeps five minutes of one-second windows; the log gets a line a minute.
 const keptWindows = 300,
   logEveryWindows = 60;
-const attached = (socket: WebSocket): Connection | null => socket.deserializeAttachment();
 // A new connection must send its join within this. A busy page (a slow
 // machine still building the battlefield and drawing its first frames) can
 // hold the socket's open event for several seconds before the join goes out,
@@ -199,11 +168,6 @@ const maxQueuedBytes = 512 * 1024;
 // The next snapshot they get carries every copy and the events they missed.
 const skipQueuedBytes = 48 * 1024;
 const maxMissedEvents = 4_000;
-
-// The listing fields a new seat carries: the room's name and the player's choice.
-function listingClaim(state: { name?: string }, message: Join): Pick<Claim, "name" | "listed"> {
-  return { ...(state.name ? { name: state.name } : {}), ...(message.listed ? { listed: true as const } : {}) };
-}
 
 export default { fetch: answer } satisfies ExportedHandler<Env>;
 
@@ -379,7 +343,8 @@ export class FortVauxRoom extends DurableObject<Env> {
         this.settleVote(now);
       }
     } else if (input?.type === "leave") this.release(seat);
-    else if (input?.type !== "ready") this.reject(socket, "Invalid input for the squad.");
+    // "ready" and "start" can still be on their way as the battle begins.
+    else if (input?.type !== "ready" && input?.type !== "start") this.reject(socket, "Invalid input for the squad.");
     this.reportListing(now);
   }
 
@@ -653,6 +618,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         "start",
       );
       if (started === true) {
+        this.letLatecomersIn();
         // Seats held for reloading players end with the muster; they drop in.
         void this.ctx.storage.delete("held");
         return;
@@ -821,6 +787,21 @@ export class FortVauxRoom extends DurableObject<Env> {
         this.publishRematch();
         this.scheduleRematchExpiry();
       }
+    }
+  }
+
+  // Whoever took a seat in the lobby while the battle was being built.
+  private letLatecomersIn() {
+    const now = Date.now(),
+      { room, sessions } = this;
+    if (!room || !sessions) return;
+    for (const socket of this.sockets.all()) {
+      const claim = attached(socket);
+      if (socket.readyState !== WebSocket.OPEN || !claim || !("seat" in claim) || !claim.token || claim.left || sessions[claim.seat])
+        continue;
+      sessions[claim.seat] = { claim, rate: new InputRate(now), socket, history: true };
+      room.join(claim.seat, claim.kit, claim.look);
+      room.markActive(claim.seat, now);
     }
   }
 
