@@ -1724,6 +1724,8 @@ b.behind, span.behind { color: #e0907e; }
 .hud-compact #artillery-banner.with-key kbd { grid-row: auto; padding: 3px 6px; font-size: 18px; }
 /* Under other news it would reach the crosshair: it waits, and the key in the strip glows. */
 .hud-compact .hud-news > :not(:empty, [hidden]) ~ #artillery-banner.with-key { display: none; }
+/* Third in line it waits as well: its own display above outranks the rule for all news (.hud-news > :nth-child(n + 3)). */
+.hud-news > :not(:empty, [hidden]) ~ :not(:empty, [hidden]) ~ #artillery-banner.with-key { display: none; }
 /* The banner has gone and the guns still wait: their key in the strip keeps glowing. */
 .controls .call-guns { font-size: 14px; line-height: 1; color: #ffe08a; }
 .controls .call-guns kbd { display: inline-block; min-width: 1.5em; margin-right: 3px; padding: 2px 6px; box-sizing: border-box; border-radius: 4px; background: #f3d16a; color: #1b2412; font: inherit; font-weight: 800; letter-spacing: 0; text-align: center; animation: call-guns 1.6s ease-in-out infinite; }

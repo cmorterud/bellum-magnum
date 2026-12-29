@@ -121,6 +121,12 @@ const stages = {
       r.advance(1);
       if (!document.querySelector("#ui").textContent.includes("BLOW UP THEIR BIG GUN")) throw Error("No squad job on offer");`,
   },
+  // The same news with the guns ready as well: whether their banner is still up after "call-guns" hangs on the clock, so it is put up here.
+  "squad-job-guns": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `const guns = document.querySelector("#artillery-banner"); guns.className = "banner-ready with-key"; guns.hidden = false;
+      guns.innerHTML = "<kbd>Q</kbd><strong>CALL ARTILLERY</strong><small>RAISE YOUR GLASSES, AIM, CLICK</small>";`,
+  },
   // The most a co-op player hears at once; a solo page has the columns but not the co-op lines.
   "attack-coop": {
     query: "map=spring-offensive&teamSize=8",
