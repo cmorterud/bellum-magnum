@@ -1,0 +1,23 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // A trial, apart from the live game: each battle's room on a server of its
+  // own, to time against the live rooms (docs/ROOM_TRIAL.md). Nothing in the
+  // game links here. Needs the Workers Paid plan.
+  "name": "bellum-magnum-room-trial",
+  "main": "./door.ts",
+  "compatibility_date": "2026-11-30",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "class_name": "BattleServer",
+      // door.ts chooses the size as it starts one. Cloudflare takes no limit on
+      // how many run at once here: the run's own key is what holds the cost down.
+      "scheduling_policy": "durable_object",
+      "images": { "battle": { "dockerfile": "./Dockerfile" } }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "BATTLES", "class_name": "BattleServer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BattleServer"] }]
+}
