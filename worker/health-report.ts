@@ -260,8 +260,8 @@ export interface HealthReply {
   build: string;
   now: PlayingReply | null;
   people: Record<"played" | "opened", Record<"hour" | "day" | "week", number>> | null;
-  /** Visits on a phone or tablet, told that the game needs a computer: all, those that tapped Play or took the link, and those that took the link. */
-  phones: Record<"day" | "week", { all: number; wanted: number; links: number }> | null;
+  /** Visits on a phone or tablet, told that the game needs a computer: all, those that tapped Play, took the link or opened the phone version, and those that did the last two. */
+  phones: Record<"day" | "week", { all: number; wanted: number; links: number; tried: number }> | null;
   /** Days since the reader's 13 days ago, and hours up to this one, that had anybody. */
   days: { at: number; people: number }[] | null;
   hours: { at: number; people: number }[] | null;

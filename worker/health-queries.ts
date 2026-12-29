@@ -17,9 +17,9 @@ const day = 86_400;
 const people = (step: string, start: string, end = "") =>
   `COUNT(DISTINCT CASE WHEN blob1 = '${step}' AND double1 >= ${start} AND double2 < ${start}${end} THEN index1 END)`;
 
-/** Visits on a phone or tablet: all, those that wanted to play, and those that took the link for a computer. */
+/** Visits on a phone or tablet: all, those that wanted to play, those that took the link for a computer, and those that opened the phone version. */
 const phones = (window: "day" | "week") =>
-  Object.entries({ phones: "", wanted: " AND blob8 IN ('play', 'link')", links: " AND blob8 = 'link'" })
+  Object.entries({ phones: "", wanted: " AND blob8 IN ('play', 'link', 'try')", links: " AND blob8 = 'link'", tried: " AND blob8 = 'try'" })
     .map(
       ([name, only]) => `COUNT(DISTINCT CASE WHEN blob1 = 'phone' AND double1 >= $${window}${only} THEN index1 END) AS ${name}_${window}`,
     )

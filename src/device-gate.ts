@@ -43,15 +43,19 @@ export function readInputSupport(): InputSupport {
 // player asks to try anyway.
 export const touchVisit = { notice: false };
 
-const cannotPlay = "You can't play this on a phone or tablet";
-const needs = "Bellum Magnum needs a computer with a keyboard and mouse, or a controller.";
+const onComputer = "Play this on a desktop or laptop";
+const needs = "Bellum Magnum is made for a keyboard and mouse, or a controller.";
+/** The small battle with touch controls (src/phone/), offered below the warning and never in its place. */
+export const phoneVersion = `${import.meta.env.BASE_URL}?phone=1`;
+const tryIt = `<a class="phone-try" href="${phoneVersion}">Try the phone version</a>`;
 
 /** The first thing on every page of the website on a phone, before anything says Play. */
-export function phoneBannerHTML(canShare: boolean): string {
+export function phoneBannerHTML(canShare: boolean, touch: boolean): string {
   return `<div class="phone-banner" role="note">
-  <b>${cannotPlay}</b>
+  <b>${onComputer}</b>
   <p>${needs}</p>
   <button type="button" class="s-button" data-send-link>${canShare ? "Send the link to my computer" : "Copy the link for later"}</button>
+  ${touch ? `${tryIt}<p class="phone-try-note">One small battle with touch controls. They are clumsy.</p>` : ""}
   <p class="device-gate-status" role="status"></p>
 </div>`;
 }
@@ -61,13 +65,14 @@ export function bindPhoneBanner(banner: HTMLElement) {
   banner.querySelector<HTMLButtonElement>("[data-send-link]")!.onclick = () => void sendLink(status);
 }
 
-export function phoneNoticeHTML(canShare: boolean): string {
+/** `touch`: offers the phone version. Otherwise the battle itself, for whoever has a controller. */
+export function phoneNoticeHTML(canShare: boolean, touch = false): string {
   return `<div class="phone-notice" role="note">
-  <div><b>${cannotPlay}</b>
+  <div><b>${onComputer}</b>
   <p>${needs} Send yourself the link and open it there.</p>
   <p class="device-gate-status" id="phone-notice-status" role="status"></p></div>
   <div class="phone-notice-actions"><button type="button" id="phone-notice-link">${canShare ? "Share link" : "Copy link"} <span>→</span></button>
-  <button type="button" class="device-gate-anyway" id="phone-notice-anyway">Try anyway</button></div>
+  ${touch ? tryIt : `<button type="button" class="device-gate-anyway" id="phone-notice-anyway">Try anyway</button>`}</div>
 </div>`;
 }
 
@@ -92,6 +97,7 @@ export function bindPhoneNotice(root: ParentNode): Promise<void> {
   const status = root.querySelector<HTMLElement>("#phone-notice-status")!;
   root.querySelector<HTMLButtonElement>("#phone-notice-link")!.onclick = () => void sendLink(status);
   return new Promise((resolve) => {
-    root.querySelector<HTMLButtonElement>("#phone-notice-anyway")!.onclick = () => resolve();
+    const anyway = root.querySelector<HTMLButtonElement>("#phone-notice-anyway");
+    if (anyway) anyway.onclick = () => resolve();
   });
 }
