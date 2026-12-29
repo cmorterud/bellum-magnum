@@ -1,5 +1,6 @@
 import type * as pc from "playcanvas";
 import { smokeVeilGLSL } from "./smoke-veil";
+import { sunHiddenGLSL } from "./sun-hidden";
 import { deviceChunks } from "./shader-chunks";
 
 // The look every battle starts with (Cody, 29 December 2026): drawn like an
@@ -184,6 +185,7 @@ export const comicComposeGLSL = `
 uniform highp sampler2D uSceneDepthMap;
 ${comicEdgeGLSL}
 ${smokeVeilGLSL}
+${sunHiddenGLSL}
 vec3 bmComicPage(vec3 g, vec2 uv, float edge, float fire) {
   ivec2 size = textureSize(uSceneDepthMap, 0), p = ivec2(uv * vec2(size));
   float aspect = float(size.x) / float(size.y);
@@ -212,7 +214,7 @@ vec3 bmComicPage(vec3 g, vec2 uv, float edge, float fire) {
   bool broken;
   if (bmPrintLens.w < 0.5) edge = bmPrintEdge(uv, broken);
   edge = smoothstep(0.2, 0.65, edge) * (1.0 - 0.9 * far) * clear.x;
-  if (open && bmPrintSun.w > 0.5) c = mix(c, bmPrintDisc(c, uv, aspect, 0.0), clear.y);
+  if (open && bmPrintSun.w > 0.5) c = mix(c, bmPrintDisc(c, uv, aspect, 0.0), clear.y * (1.0 - bmSunHidden(uv, (uv * 2.0 - 1.0) * vec2(aspect, 1.0) * bmPrintLens.z)));
   return mix(c, bmInks[0] * 0.7, edge * ${f(comicRules.line)});
 }
 `;
