@@ -1,5 +1,6 @@
 import { groundHeight, type Box, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
+import { hinge } from "./ypres-bend-point";
 import { layoutOf } from "./ypres-layout";
 import type { Destructible } from "./destruction";
 import { buildKitHouse, kitBay, type KitPlan } from "./house-kit";
@@ -20,7 +21,7 @@ export function buildLandmarks(map: MapDefinition): {
 } {
   const parts: Box[] = [],
     landmarks: Landmark[] = [];
-  const { gap, widen, widened } = layoutOf(map);
+  const { gap, widen, widened, bent } = layoutOf(map);
   // Keep complete soldier-width clearance around every existing low trench lane.
   const place = (b: Box, low = false): Box | undefined => {
     const ys: number[] = [];
@@ -100,7 +101,7 @@ export function buildLandmarks(map: MapDefinition): {
   // flag they name: shifted with the lines rather than stretched into the
   // middle of no man's land (src/ypres-layout.ts).
   // The old copse out past the British wire stays as cover in no man's land.
-  const wood = { x: -13 - (gap * 3) / 4, z: 46 };
+  const wood = bent({ x: -13 - (gap * 3) / 4, z: 46 });
   for (const [i, [dx, dz]] of [
     [-3, -3],
     [0, -4],
@@ -189,7 +190,7 @@ export function buildLandmarks(map: MapDefinition): {
   // The sandbagged field gun out in no man's land, the wreck of an old
   // emplacement (once called Beck House; Beck House now stands where it
   // stood, behind the German line).
-  const pit = { x: 9 + gap, z: -35 };
+  const pit = bent({ x: 9 + gap, z: -35 });
   for (const [i, [x, z, w, d]] of [
     [-3, 0, 0.7, 2.4],
     [-2, -2.6, 2, 0.7],
@@ -314,7 +315,7 @@ export function buildLandmarks(map: MapDefinition): {
   // C and D: the German front trench's two bays, each marked by its pillbox.
   // Potsdam and Vampir were strongpoints on this stretch of the German line.
   const potsdam = map.layoutRear
-    ? closed("C", "C", near({ x: 55, z: -25 }, 1))
+    ? closed("C", "C", near(map.layoutBend ? { x: 32, z: -38 } : { x: 55, z: -25 }, 1))
     : gap
       ? crumbled("C", "C", grid(31, 37, -46, -24), true)
       : null;
@@ -443,7 +444,7 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
     // The flag stands in the farmyard on the house's south side: its ring
     // takes in the ruin's south rooms and the yard, open to the sky.
     landmarks.push({ id: "E", name: "Beck House", kind: "farmhouse", radius: 7, x: beck.x, z: beck.z - beck.d / 2 - 3.5 });
-    pillbox("E", "E", near({ x: beck.x - 12, z: beck.z - 3 }, 1));
+    pillbox("E", "E", near({ x: beck.x - 12, z: beck.z - 3 }, map.layoutBend ? 5 : 1));
   }
 
   // F: Borry Farm. Two pillboxes stand in the farmyard, the flag between and behind them.
@@ -647,7 +648,7 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
   // K: the middle of no man's land, where the drowned Hanebeek ran under the
   // old road: the brick abutments of its culvert, both still standing waist
   // high, and the rubble of the arch between them.
-  const brook = { x: 8.5, z: -4 };
+  const brook = map.layoutBend ? hinge : { x: 8.5, z: -4 };
   for (const [i, [dx, dz, w, d, h, kind]] of (
     [
       [-3.2, 0, 1.2, 3.6, 1.2, "masonry"],

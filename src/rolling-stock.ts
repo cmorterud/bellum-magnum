@@ -226,8 +226,10 @@ function meet(g: Game, p: Soldier, track: RollingTrack, parts: { box: Box }[], d
     else if (track.crushes) return runDown(g, p, b);
   }
 }
+/** What the death card calls it. */
+export const wagonDeath = "Run down by a wagon";
 function runDown(g: Game, p: Soldier, b: Box) {
-  const cause = { kind: "collapse", weapon: "Run down by a wagon", from: { x: b.x, y: p.y + 1, z: b.z } } as const;
+  const cause = { kind: "collapse", weapon: wagonDeath, from: { x: b.x, y: p.y + 1, z: b.z } } as const;
   g.damage(p, 1000, -1, null, cause);
   // Nobody is left bleeding between the rails.
   if (p.hp > 0) g.damage(p, 1000, -1, null, cause);

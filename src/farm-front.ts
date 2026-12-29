@@ -13,7 +13,7 @@ export const farmDrainage: Depression[] = [
 ];
 export function buildFarmFront(map: MapDefinition): { parts: Box[]; farm: FarmFront } {
   const parts: Box[] = [];
-  const { widen, widened } = layoutOf(map);
+  const { widened } = layoutOf(map);
   const place = (
     id: string,
     x: number,
@@ -63,7 +63,7 @@ export function buildFarmFront(map: MapDefinition): { parts: Box[]; farm: FarmFr
     ["west", -55, -49],
     ["east", 55, 43],
   ] as const) {
-    const cx = widen(ax);
+    const cx = widened({ x: ax, z: cz }).x;
     for (let i = 0; i < 7; i++)
       place(
         `${group}-crate-${i}`,
@@ -94,7 +94,7 @@ export function buildFarmFront(map: MapDefinition): { parts: Box[]; farm: FarmFr
     ["west-reserve", -34, 22],
     ["east-reserve", 34, -28],
   ] as const) {
-    const cx = widen(ax);
+    const cx = widened({ x: ax, z: cz }).x;
     for (let i = 0; i < 5; i++) {
       const z = cz + (i - 2) * 3.3;
       place(`${group}-post-${i}`, cx, z, 0.16, 0.16, 0.9, "wood", "fence");

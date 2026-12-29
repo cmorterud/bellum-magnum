@@ -33,6 +33,7 @@ export const gameParams = [
   "hud",
   "minimap",
   "loadTrace",
+  "trial",
 ] as const;
 /** Battlefields with a screen of their own: the guided course. */
 export const gameMaps = ["training"];

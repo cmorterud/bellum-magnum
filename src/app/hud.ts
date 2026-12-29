@@ -83,6 +83,7 @@ import { flagStatus, laneDeploy } from "../offensive";
 import { bearingTo, clearOfOthers, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
 import { ordersFlagNote, ordersPrompt } from "../orders-hud";
+import { finalPhase } from "../reinforcements";
 import { type ReinforcementNotices, outOfReinforcements, reinforcementTally } from "../reinforcement-hud";
 import type { Spectator } from "../spectate";
 import { shownName } from "../soldier-names";
@@ -335,7 +336,7 @@ export function hud(host: HudHost, now: number) {
   host.root.classList.toggle("out-of-bounds", outside);
   host.offensiveNotices.tick(host.game, now);
   const attackNotice = host.paused ? "" : host.offensiveNotices.text(now);
-  const tally = practice ? "" : reinforcementTally(host.game),
+  const tally = practice || (plain && !finalPhase(host.game)) ? "" : reinforcementTally(host.game),
     notice = host.paused ? "" : attackNotice || host.reinforcementNotices.text(now);
   if (host.reinforcementTallyBox.innerHTML !== tally) host.reinforcementTallyBox.innerHTML = tally;
   if (host.reinforcementNotice.textContent !== notice) host.reinforcementNotice.textContent = notice;
@@ -664,7 +665,8 @@ export function hud(host: HudHost, now: number) {
         peekUntil: buttons.ammoPeekUntil,
       }),
   );
-  host.firstBattleView.show(clearHUD && !staged.capture ? firstStepHTML(host.firstBattle.step(host.game), host.settings) : "");
+  const firstStep = host.firstBattle.step(host.game);
+  host.firstBattleView.show(clearHUD && !staged.capture ? firstStepHTML(firstStep, host.settings) : "");
   const artilleryReady = !plain && p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
   host.updateControlHints(
     p.horse
@@ -787,7 +789,9 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
     const status = flagStatus(g, i),
       old = oldReport(g, s),
       tone = s.contested ? "contested" : s.owner ? hue(g, s.owner) : "";
-    const verb = objectiveVerb(g, g.sectors[i]);
+    // Someone new has the flag his line names marked like an objective.
+    const { goal } = host.firstBattle;
+    const verb = objectiveVerb(g, g.sectors[i]) ?? (goal?.flag.id === s.id ? (goal.defend ? "DEFEND" : "TAKE") : undefined);
     if (verb) {
       const edge = offScreen(v, width, height, edgeInset)
         ? clearOfOthers(edgePoint(bearingTo(eye, forward, s), width, height, edgeInset), pinned, width, edgeInset)

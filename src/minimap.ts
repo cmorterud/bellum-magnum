@@ -34,7 +34,7 @@ import {
 // Heading-up minimap: the soldier stays in the middle with the arrow pointing
 // up, and the battlefield turns under them as they look around, so "ahead" on
 // the minimap is ahead on screen. It shows the ground within `minimapRadius`
-// metres (closer inside a fort or an airship, `minimapRadiusFor`); flags and drop points beyond that wait on the rim in their real
+// metres (closer in a fort, an airship or a small yard, `minimapRadiusFor`); flags and drop points beyond that wait on the rim in their real
 // direction. Letters, symbols and the N mark turn back the other way, so they
 // always read upright.
 //
@@ -47,7 +47,13 @@ import {
 // T4 (2026-12-28). The ground, the soldiers' dots and each mark are pictures
 // of their own, drawn only when they change and laid down turned.
 export const minimapRadius = 75;
-export const minimapRadiusFor = (map: Pick<MapDefinition, "fort" | "zeppelin">) => (map.fort || map.zeppelin ? 36 : minimapRadius);
+const closeRadius = 36;
+/** A field no wider than this is shown as close as a fort: at the usual reach Railhead's yard was a stamp in the middle of a dark frame. */
+const smallField = 60;
+export const minimapRadiusFor = (map: Pick<MapDefinition, "fort" | "zeppelin" | "playArea">) =>
+  map.fort || map.zeppelin || (map.playArea && Math.max(map.playArea.width, map.playArea.depth) <= smallField)
+    ? closeRadius
+    : minimapRadius;
 // How far out (as a share of the radius) a marker on the rim sits.
 const rimShare = 0.86;
 // The ally picture's side as a share of the frame's: covers the corners at 45°.

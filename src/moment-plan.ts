@@ -22,6 +22,11 @@ export interface MomentPlan {
   redCharge?: Vec;
   /** Seconds of fighting before anybody can. */
   opens: number;
+  /**
+   * How soon bots light it where it opens the way and isn't kept for a crisis: seconds
+   * from when it can be lit, with no player on their side or with one, who gets the first chance.
+   */
+  prompt?: { alone: number; player: number };
   /** Seconds a man holds Interact to light it, and an enemy to put it out. */
   light: number;
   cut: number;

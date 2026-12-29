@@ -75,6 +75,8 @@ export const dominationWaves = {
   leanSeconds: 3,
   formUp: 30,
 };
+// How far along a bent front the parapet beside a launch point still counts, in metres.
+const bentReach = 4;
 export const createAssaultState = (): AssaultState => ({
   enabled: true,
   readyAt: { blue: 18 * 30, red: 29 * 30 },
@@ -136,6 +138,11 @@ export function advanceAssaults(g: Game) {
     const opposing = g.map.terrain.trenchLines?.find((l) => l.team === enemy && l.role === "front");
     if (!front || !opposing) continue;
     const edge = (line: typeof front, sign: number) => sign * (Math.min(...line.sections.map((p) => sign * p.x)) - 7);
+    // A front that bends (MapDefinition.layoutBend) is only as far forward as the trench by that z.
+    const edgeBy = (line: typeof front, sign: number, z: number) =>
+      g.map.layoutBend
+        ? edge({ ...line, sections: line.sections.filter((s) => Math.abs(s.z - z) < s.length / 2 + bentReach) }, sign)
+        : edge(line, sign);
     const active = g.assaults.missions.filter((m) => m.team === team);
     // Attacking in attack and defend the whole side goes over, wave after
     // wave from every launch point, once the whistles blow at zero hour.
@@ -156,7 +163,7 @@ export function advanceAssaults(g: Game) {
         p.team === team &&
         p.hp > 0 &&
         !g.humanPlayerIds.includes(p.id) &&
-        (p.assaultId !== null || p.forwardPost || side * (p.x - edge(front, side)) < 0),
+        (p.assaultId !== null || p.forwardPost || side * (p.x - edgeBy(front, side, p.z)) < 0),
     );
     if (
       g.tick < g.assaults.readyAt[team] ||
@@ -337,8 +344,8 @@ export function advanceAssaults(g: Game) {
         startedAt: g.tick,
         expiresAt: g.tick + (wave ? assaultWaves.seconds : surge ? dominationWaves.seconds : g.map.homesHeld ? 80 : 45) * 30,
         launch,
-        departure: { x: edge(front, side), z: launch.z },
-        approach: { x: edge(opposing, -side), z: target.z },
+        departure: { x: edgeBy(front, side, launch.z), z: launch.z },
+        approach: { x: edgeBy(opposing, -side, target.z), z: target.z },
         route: [{ x: first.x, z: first.z }, { x: last.x, z: last.z }, target],
         progress: {},
         waitUntil: {},
