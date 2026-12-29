@@ -54,8 +54,9 @@ export const bundleBudgets = {
    * and from 2324 for a phone's battle, below.
    * Up from 2325, which main had reached to within 0.3 KB, for where a loading's time went (src/loading-steps.ts),
    * 0.2 KB: it watches from the first moment, so it can't be fetched later.
-   * Up from 2326 for squads that come round behind a flag together (src/ai/section.ts), 1 KB. */
-  battleKb: 2327,
+   * Up from 2326 for the comic look on trial (src/engine/render/comic-look.ts), 4 KB,
+   * and from 2330 for squads that come round behind a flag together (src/ai/section.ts), 1 KB. */
+  battleKb: 2331,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -91,8 +92,9 @@ export const bundleBudgets = {
    * Up from 1456 for the jobs about an officer and a lost patrol (src/job-men.ts), which the page and the solo battle's worker
    * both hold, with the walking they share with the stand-in players: 9 KB in all.
    * Up from 1467 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB,
-   * and from 1470 for what a battle asks of a phone: its view held upright, its prompts, no mouse, 0.5 KB. */
-  ownCodeKb: 1471,
+   * and from 1470 for what a battle asks of a phone: its view held upright, its prompts, no mouse, 0.5 KB.
+   * And from 1471 for the shaders of the comic look on trial (src/engine/render/comic-look.ts), 3 KB. */
+  ownCodeKb: 1474,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

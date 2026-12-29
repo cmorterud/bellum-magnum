@@ -1,4 +1,5 @@
 import type * as pc from "playcanvas";
+import { comicLook, installComicLight } from "./comic-look";
 import { restEye } from "./eye-adaptation";
 import { printInksGLSL, printMaterialGLSL } from "./print-look";
 import { deviceChunks } from "./shader-chunks";
@@ -118,6 +119,7 @@ export function installToneCurve(device: pc.GraphicsDevice) {
   if (!chunks) return false;
   chunks.set("tonemappingNeutralPS", toneMapChunk);
   chunks.set("composeMainStartPS", readEye);
+  if (comicLook()) installComicLight(device);
   restEye(device);
   return true;
 }

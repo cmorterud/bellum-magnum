@@ -5,6 +5,7 @@ import type { launch } from "../site/launch";
 import type { coverCard } from "../site/card";
 import type { fieldById } from "../site/catalogue";
 import type { lightBattle } from "../light-battle";
+import { takeWholeScreen } from "./whole-screen";
 import "./start.css";
 
 /** What the website's own code lends this page. Handed over, not imported: shared, it would leave the website in smaller, worse packed files. */
@@ -73,8 +74,7 @@ export function openPhone(params: URLSearchParams, { launch, coverCard, fieldByI
     </div>`;
   document.body.append(page);
   page.querySelector<HTMLButtonElement>(".phone-go")!.onclick = () => {
-    // Android goes full screen; an iPhone's browser has no way to.
-    void document.documentElement.requestFullscreen?.({ navigationUI: "hide" })?.catch(() => {});
+    takeWholeScreen();
     launch(query, { ...coverCard("Now loading", field), first: { goal: "Stand by a flag to take it.", keys: thumbs } }, () =>
       page.remove(),
     );
