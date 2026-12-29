@@ -9,6 +9,7 @@ import { coopState } from "./coop-state";
 import { battleSidebar, el, minimap } from "./page-shell";
 import { coopMode, autoJoin, drawingOff, renderReview } from "./params";
 import { game, renderer, started, setLeavingForMap } from "./battle-state";
+import { activeQuality } from "./graphics-choice";
 import { runSliced, WorkCancelled } from "../engine/sliced-work";
 import { training } from "./page-map";
 import { start } from "./battle-flow";
@@ -86,7 +87,8 @@ export const coveredSliceMs = 34,
 const trainingWarmUpMs = 6000;
 /** How the battlefield is built behind the cover. The driver begins on its shaders beside it, now that the page has its own graphics: the page would wait behind them for that. */
 export function coveredBuild(map: string) {
-  if (!drawingOff && !renderReview) makeProgramsAhead(map);
+  // (The list holds what the levels above Low draw with.)
+  if (!drawingOff && !renderReview && activeQuality() !== "low") makeProgramsAhead(map);
   return { budgetMs: coveredSliceMs };
 }
 let undrawn = false;

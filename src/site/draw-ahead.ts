@@ -2,6 +2,7 @@
 // shape the ground of the one picked, and put it all in the browser's store
 // (src/kept-pictures.ts), so the battle that follows only reads it. The page
 // itself only lays out that battlefield, in short slices.
+import { basicComputer } from "../basic-computer";
 import { makeProgramsAhead } from "../programs-ahead";
 import { saveKeys, saveStore } from "../save-store";
 import { coopMode } from "./catalogue";
@@ -34,9 +35,12 @@ export function drawAhead(choices: ChoiceStore) {
 function draw({ now: { field, mode } }: ChoiceStore) {
   stopDrawing();
   const of = Math.min(3, navigator.hardwareConcurrency >> 1),
-    fine = !["low", "medium"].includes(saveStore.get(saveKeys.quality) ?? "");
+    chosen = saveStore.get(saveKeys.quality) ?? "auto",
+    low = chosen === "auto" ? basicComputer.on : /^(auto:)?low$/.test(chosen),
+    fine = !low && !/^(auto:)?medium$/.test(chosen);
   try {
-    hire(makeProgramsAhead(field.id, true));
+    // The list holds what the higher levels draw with: at Low nothing would use them.
+    if (!low) hire(makeProgramsAhead(field.id, true));
     const artists = Array.from({ length: of }, (_, share) => {
       const artist = hire(new Worker(new URL("../surface-bake.worker.ts", import.meta.url), { type: "module" }));
       artist.postMessage({ type: "ahead", fine, share, of });

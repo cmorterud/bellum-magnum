@@ -14,6 +14,7 @@ import { isBattleRoom } from "./coop/squads";
 import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
 import { publicAsset } from "./public-assets";
+import { findBasicComputer } from "./basic-computer";
 import { welcomeNewcomer } from "./newcomer";
 import { migrateSave, saveStore } from "./save-store";
 import { coverPicture, fieldById, modeOf } from "./site/catalogue";
@@ -39,6 +40,7 @@ welcomeNewcomer(saveStore, params);
 if (isGameVisit(params) && location.pathname !== import.meta.env.BASE_URL)
   history.replaceState(history.state, "", import.meta.env.BASE_URL + location.search);
 touchVisit.notice = needsDesktopNotice(readInputSupport(), params);
+if (!touchVisit.notice) findBasicComputer(params);
 // A phone sent a battle's address looks around the website instead: it can't
 // play, and building a battlefield can exhaust its memory.
 if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
