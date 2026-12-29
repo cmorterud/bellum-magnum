@@ -51,8 +51,10 @@ export const bundleBudgets = {
    * Up from 2309 for the same visit events as the website's, and each minute of play (src/visit-minutes.ts).
    * Up from 2313 for a squad's jobs about men, below,
    * and from 2320 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB,
-   * and from 2324 for a phone's battle, below. */
-  battleKb: 2325,
+   * and from 2324 for a phone's battle, below.
+   * Up from 2325, which main had reached to within 0.3 KB, for where a loading's time went (src/loading-steps.ts),
+   * 0.2 KB: it watches from the first moment, so it can't be fetched later. */
+  battleKb: 2326,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
