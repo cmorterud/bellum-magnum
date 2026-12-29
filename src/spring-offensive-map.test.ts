@@ -106,10 +106,46 @@ it("hides a walking man in every covered way, and lets him out of it on the way"
         const at = { x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n };
         // The bank stands 1.5 m or more above his boots on at least one side everywhere,
         // the other being, at most, a way out.
-        const bank = Math.max(...[-4, 4].map((dz) => groundHeight(at.x, at.z + dz, map))) - groundHeight(at.x, at.z, map);
+        // (A way that goes on along a trench turns with it.)
+        const sides = [3, 4, 6].flatMap((r) =>
+          [
+            [0, -r],
+            [0, r],
+            [-r, 0],
+            [r, 0],
+            [r, r],
+            [r, -r],
+            [-r, r],
+            [-r, -r],
+          ].map(([dx, dz]) => groundHeight(at.x + dx, at.z + dz, map)),
+        );
+        // At the very end of one he stands at the foot of the slope out.
+        if (i === way.length - 1 && dist(at, b) <= 4) continue;
+        const bank = Math.max(...sides) - groundHeight(at.x, at.z, map);
         expect(bank, JSON.stringify(at)).toBeGreaterThan(1.4);
       }
     }
+  // Out beside or behind each flag, and from there nearly straight to it: a lip
+  // of bank across the foot of a slope once sent them 125 m round.
+  for (const [id, x, z] of [
+    ["G", 31, -77],
+    ["H", 24, 32],
+    ["I", 22, 32],
+    ["D", -22, -75],
+    ["E", -11, 36],
+    ["F", -14, 35.5],
+    ["F", -12, 78],
+    ["A", -89, -58],
+    ["C", -92, 76],
+  ] as const) {
+    const flag = springOffensiveMap.sectors.find((s) => s.id === id)!;
+    const path = pathfind({ x, z }, flag, map);
+    expect(path.length, id).toBeGreaterThan(0);
+    const walk = path.reduce((n, p, i) => n + dist(i ? path[i - 1] : { x, z }, p), 0);
+    expect(walk, id).toBeLessThan(dist({ x, z }, flag) + 28);
+    // Never on the side the attack comes from.
+    expect(x, id).toBeLessThan(flag.x + 1);
+  }
   // Bots find their way from the German line into each, and on to the flag it goes round.
   for (const [k, id] of [
     [0, "D"],

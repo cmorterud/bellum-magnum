@@ -71,25 +71,45 @@ const sites = {
 };
 const lineEnd = halfPlayZ + 12; // lines run on into the dead zone, closed by sandbags at the boundary
 // Covered ways (src/covered-ways.ts), east to west: cuts deep enough to hide a
-// walking man, each leading an attack round behind a flag. The north hollow
-// passes the quarry and the brickworks; the hollow road comes in between the
-// village and the windmill; the old railway cutting leaves the sunken lane and
-// runs behind the windmill into the battle-zone trench.
+// walking man, each leading an attack round behind the flags of its lane. The
+// north hollow passes the quarry and the brickworks and comes into the
+// battle-zone trench; the hollow road passes the hill and the sunken lane and
+// comes out between the village and the windmill, behind both; the old railway
+// cutting leaves the sunken lane and runs behind the windmill into the
+// battle-zone trench. From that trench the north and south ways go on by the
+// communication trenches to a slope up beside the keep and the railhead.
 const coveredFloor = bankHeight - 1.7;
 const northHollow: Vec[] = [
   { x: 80, z: -76 },
   { x: 20, z: -77 },
   { x: -28, z: -75 },
   { x: -50, z: -68 },
+  { x: -71, z: -72 },
 ];
 const hollowRoad: Vec[] = [
-  { x: 58, z: 30 },
+  { x: 78, z: 30 },
   { x: 32, z: 30 },
   { x: 12, z: 34 },
+  { x: -10, z: 36 },
+  { x: -24, z: 34 },
 ];
 const oldCutting: Vec[] = [
   { x: 44, z: 78 },
   { x: -66, z: 78 },
+];
+// On from there, along trenches that are dug anyway.
+const toKeep: Vec[] = [
+  { x: -74.5, z: -72 },
+  { x: -74.5, z: -66 },
+  { x: -71, z: -66 },
+  { x: -71, z: -62 },
+  { x: -89, z: -62 },
+  { x: -89, z: -58 },
+];
+const toRailhead: Vec[] = [
+  { x: -73, z: 78 },
+  { x: -73, z: 76 },
+  { x: -92, z: 76 },
 ];
 const lineSpecs: LineSpec[] = (() => {
   const { quarry, hill, lane } = sites;
@@ -579,11 +599,13 @@ function* build() {
       });
     cut(northHollow, 4);
     end(northHollow[0], 1, 4);
-    end(northHollow.at(-1)!, -1, 4);
     for (const [x, z] of [
       [58, -76.5],
+      // Behind the quarry, then behind the brickworks.
+      [31, -77],
       [6, -76.5],
       [-22, -75],
+      [-54, -69],
     ])
       out(x, z, 1, 2);
     cut(hollowRoad, 4);
@@ -591,14 +613,28 @@ function* build() {
     end(hollowRoad.at(-1)!, -1, 4);
     out(26, 31, -1, 2);
     out(20, 32.5, 1, 2);
+    // Into the orchard behind the village, and behind the windmill.
+    out(-11, 36, -1, 2);
+    out(-14, 35.5, 1, 2);
     cut(oldCutting, 5);
-    // Out of the sunken lane's floor, and down into the battle-zone trench.
+    // Out of the sunken lane's floor.
     ramp(46, 78, 4, 5, coveredFloor, 1.2, 1);
-    const trench = fit(lineOf("blue", 1)!, 78);
-    const wall = trench.x + lineOf("blue", 1)!.floor!.half;
-    dig((wall + oldCutting[1].x) / 2, 78, oldCutting[1].x - wall + 1, 5, coveredFloor);
-    ramp(wall + 1.5, 78, 3, 5, 0, coveredFloor, 1);
-    for (const x of [16, -18, -48]) out(x, 78, -1, 2.5);
+    // Down into the battle-zone trench.
+    const intoTrench = (from: Vec, w: number) => {
+      const wall = fit(lineOf("blue", 1)!, from.z).x + lineOf("blue", 1)!.floor!.half;
+      dig((wall + from.x) / 2, from.z, from.x - wall + 1, w, coveredFloor);
+      ramp(wall + 1.5, from.z, 3, w, 0, coveredFloor, 1);
+    };
+    intoTrench(northHollow.at(-1)!, 4);
+    intoTrench(oldCutting[1], 5);
+    // And up out of the communication trenches beyond it: into the keep's own
+    // floor, and beside the railhead.
+    terrain.ramps.push({ x: -89, z: -54, w: 3, d: 7, low: 0, high: 1.2, direction: 1, axis: "z" });
+    dig(-89, -53, 3, 7, 1.2);
+    terrain.ramps.push({ x: -92, z: 71, w: 4, d: 8, low: 0, high: bankHeight, direction: -1, axis: "z" });
+    // 2 m off the middle, not 2.5: a lip of bank half a metre thick stood
+    // across the foot of each, and nobody could walk out (until 2026-12-29).
+    for (const x of [16, -18, -48]) out(x, 78, -1, 2);
   }
 
   // Bake the dug rectangles, then the firing steps on top of them.
@@ -840,14 +876,15 @@ function* build() {
       // a line on a man near an open flag instead of twelve, and flanking was as common.
       teamSize: 40,
       lull: true,
+      goRound: 2,
       jobPlaces: springPlaces,
       // How far back the British come up sets the balance: in bot matches Germany
       // won 0 of 3 with them 10 m nearer and 4 of 4 with them 10 m further back,
       // and 2 of 4 here (2026-12-25).
       phases: [
         { flags: ["G", "H", "I"], spawn: { blue: { x: -62, z: 0 }, red: { x: 92, z: 0 } } },
-        { flags: ["D", "E", "F"], spawn: { blue: { x: -80, z: 0 }, red: { x: 50, z: 0 } } },
-        { flags: ["A", "B", "C"], spawn: { blue: { x: -134, z: 0 }, red: { x: -46, z: 0 } } },
+        { flags: ["D", "E", "F"], spawn: { blue: { x: -80, z: 0 }, red: { x: 60, z: 0 } } },
+        { flags: ["A", "B", "C"], spawn: { blue: { x: -134, z: 0 }, red: { x: -34, z: 0 } } },
       ],
       lanes: [
         { name: "North", flags: ["G", "D", "A"] },
@@ -872,7 +909,7 @@ function* build() {
     vegetation,
     terrain,
     sectors,
-    coveredWays: [northHollow, hollowRoad, oldCutting],
+    coveredWays: [[...northHollow, ...toKeep], hollowRoad, [...oldCutting, ...toRailhead]],
     streets: [
       {
         points: [
