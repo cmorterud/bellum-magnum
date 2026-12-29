@@ -34,7 +34,7 @@ import { enterHoldRun } from "../hold-best";
 import { scoreboardTable, personalPoints } from "../scoreboard";
 import { battleEnding, type BattleEnding } from "../battle-endings";
 import { browserStorage, renderReview, params, coopMode, demo, battleMode } from "./params";
-import { training, trainingPack, map, editorPatches, chosenMap } from "./page-map";
+import { training, trainingPack, map, offRecord, chosenMap } from "./page-map";
 import { game, preferredFirstPerson, started } from "./battle-state";
 
 // The men of his section who lived through his last battle (src/section-veterans.ts).
@@ -75,7 +75,7 @@ export const ownName = () => (isNameSeed(reviewName) ? reviewName : renderReview
 export const firstSoldier = () => soldierIdentity(map, playerSide(), recordSeed + matchSerial, 0, careerRank(), ownName());
 // Battles that go on the record: single-player battles a person fights, not
 // training, co-op, demos or captures.
-export const careerCounts = !training && !coopMode && !demo && !params.has("playtest") && !editorPatches;
+export const careerCounts = !training && !coopMode && !demo && !params.has("playtest") && !offRecord;
 // Co-op battles go on the service record too, but never advance The War.
 export const serviceCounts = careerCounts || (coopMode && !trainingPack && !demo && !params.has("playtest"));
 export const careerRank = () => (careerCounts ? rankFor(career.merit) : undefined);

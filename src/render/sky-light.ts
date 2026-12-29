@@ -24,6 +24,7 @@ import { backdropBoxMesh, backdropHeight, backdropLife, distantFlares, distantFl
 import { ResolvedDepthCameraFrame } from "../camera-frame-depth";
 import { applyPostFinish, postFinishEnabled, postFinishFor } from "../engine/render/post-finish";
 import { frameCost } from "../engine/render/frame-cost";
+import { phoneVisit } from "../phone-visit";
 import { DynamicResolution, dynamicResolutionEnabled, pixelRatioFor } from "../engine/render/dynamic-resolution";
 import { temporalAa, temporalAaEnabled } from "../engine/render/temporal-aa";
 import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
@@ -738,7 +739,9 @@ export function setQuality(self: Renderer, quality: Quality) {
   // High draws the canvas at the screen's pixel ratio, with the scene's
   // scale stepped by frame times (src/engine/render/dynamic-resolution.ts).
   const ratio =
-    quality === "high" && dynamicResolutionEnabled() && typeof window !== "undefined" ? pixelRatioFor(window.devicePixelRatio) : 1;
+    (quality === "high" || phoneVisit.on) && dynamicResolutionEnabled() && typeof window !== "undefined"
+      ? pixelRatioFor(window.devicePixelRatio)
+      : 1;
   // ?pixels=50: the canvas at that percent of CSS pixels, fixed (profiling:
   // does the GPU's time follow the pixel count or the geometry?).
   const pixels = numberSwitch("pixels", 0, 10, 300);

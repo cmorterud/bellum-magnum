@@ -102,7 +102,10 @@ export class ArtilleryMap {
   }
   setShortcut(key: string) {
     this.shortcut = key;
-    this.closeButton.textContent = `${key} / ${inputNames.pad ? aimName() : "RIGHT CLICK"} · ${this.targeting ? "CANCEL" : "CLOSE"}`;
+    const does = this.targeting ? "CANCEL" : "CLOSE";
+    // On a phone the button itself is what he taps (src/phone/).
+    const touched = inputNames.pad && inputNames.pad === inputNames.touch;
+    this.closeButton.textContent = touched ? does : `${key} / ${inputNames.pad ? aimName() : "RIGHT CLICK"} · ${does}`;
     if (this.open) this.describeKeys();
   }
   // The three things you can do with the map open, spelled out in key caps.
@@ -494,7 +497,7 @@ export class ArtilleryMap {
     for (const a of allyMarks(g)) {
       const x = at(a.x, area.width, width),
         y = at(a.z, area.depth, height);
-      drawAllyDot(ctx, x, y, a.human, a.human ? 1.15 : 1.45, a.section);
+      drawAllyDot(ctx, x, y, a.human, a.human ? 1.15 : 1.45, a.section, a.hostile);
       if (a.human) {
         ctx.lineWidth = 3;
         ctx.strokeStyle = "#0d1a1c";

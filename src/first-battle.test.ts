@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { angleDelta } from "./awareness";
 import { firstStepHTML } from "./app/first-battle-view";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { freshControls } from "./controls";
 import { FirstBattle, firstBattleRules } from "./first-battle";
 import { battlefields } from "./battlefields";
+import { groundHeight } from "./map";
+import { facingYaw } from "./match-intro";
 import { Game } from "./simulation";
 
 const field = battlefields.find((m) => m.id === "spring-offensive")!;
@@ -23,9 +26,11 @@ describe("what a newcomer is told to do next", () => {
     expect(help.step(g)).toEqual({ do: "move" });
     p.x -= firstBattleRules.walked + 1;
     expect(help.step(g)).toMatchObject({ do: "wait" });
+    expect(help.goal).toBeUndefined();
     g.tick = g.offensive!.zeroHour!.at;
     const step = help.step(g);
     expect(step).toMatchObject({ do: "go", defend: false });
+    expect(help.goal).toBe(step);
     expect(firstStepHTML(step, freshControls())).toMatch(/^TAKE FLAG <b>[GHI]<\/b> · \d+ m <kbd>Shift<\/kbd> RUN$/);
   });
 
@@ -55,9 +60,38 @@ describe("what a newcomer is told to do next", () => {
     expect(help.step(g)).toBeUndefined();
     const taken = { id: 2, tick: g.tick, type: "capture", sector: "G", team: p.team } as const;
     help.event(g, taken);
+    // Not at once, where a flag falls in seconds.
+    expect(help.plain(g)).toBe(true);
+    g.tick += firstBattleRules.plainLeastTicks;
     expect(help.plain(g)).toBe(false);
     help.event(g, taken);
     p.x += 40;
+    expect(help.step(g)).toMatchObject({ do: "go" });
+    g.tick += firstBattleRules.leastTicks;
     expect(help.step(g)).toBeUndefined();
+    expect(help.goal).toBeUndefined();
+  });
+  it("starts him on Railhead looking at the flag he is sent to, with nothing in his way", () => {
+    const map = battlefields.find((m) => m.id === "railhead")!;
+    for (const humanTeam of ["blue", "red"] as const) {
+      const g = new Game(new WorldCollision(map), true, 9000, 5, undefined, { map, teamSize: 6, humanTeam }),
+        p = g.localPlayer,
+        help = new FirstBattle();
+      help.begin(true);
+      const yaw = facingYaw(g, p.team, p);
+      help.step(g);
+      for (let walked = 0; walked <= firstBattleRules.walked; walked++) {
+        p.x += Math.sin(yaw);
+        p.z -= Math.cos(yaw);
+        help.step(g);
+      }
+      expect(help.goal?.flag.id).toBe(humanTeam === "blue" ? "E" : "A");
+      const { flag } = help.goal!,
+        start = g.map.spawn[humanTeam],
+        y = groundHeight(start.x, start.z, g.map) + 1.5;
+      expect(g.collision.ray({ ...start, y }, { x: flag.x, y, z: flag.z })).toBeGreaterThan(0.99);
+      // Back from the dead he looks at it again.
+      expect(Math.abs(angleDelta(help.lookBack(g)!, Math.atan2(flag.x - p.x, p.z - flag.z)))).toBeLessThan(0.01);
+    }
   });
 });

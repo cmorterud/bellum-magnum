@@ -50,6 +50,11 @@ const worlds = new WeakMap<MapDefinition, NavWorld>();
 export function navWorld(map: MapDefinition): NavWorld {
   let world = worlds.get(map);
   if (world) return world;
+  // How far west and east a canal's water reaches: most steps through a town are nowhere near it.
+  const { points = [], width = 0 } = map.canal ?? {},
+    xs = points.map((p) => p.x),
+    west = Math.min(...xs) - width / 2 - 1,
+    east = Math.max(...xs) + width / 2 + 1;
   world = {
     get revision() {
       return map.destruction?.revision ?? 0;
@@ -80,6 +85,7 @@ export function navWorld(map: MapDefinition): NavWorld {
       ? (u, v) => {
           const x = (u.x + v.x) / 2,
             z = (u.z + v.z) / 2;
+          if (x < west || x > east) return 0;
           // The canal's baked field first: off the water no ground height is needed
           // (it was a fifth of all bot time at Nimy, for edges nowhere near the canal).
           return canalDepthInto(x, z, map) > -0.5 && swimmingAt(x, z, groundHeight(x, z, map), map)
@@ -280,7 +286,8 @@ export function pathfind(
   deferred = false,
   extra?: (a: Vec, b: Vec) => number,
   limit = Infinity,
+  pull = 1,
 ): Vec[] {
-  return routes.pathfind(a, b, navWorld(map), deferred, extra, limit);
+  return routes.pathfind(a, b, navWorld(map), deferred, extra, limit, pull);
 }
 export const searchRoom = () => routes.searchRoom(botWorkRules);

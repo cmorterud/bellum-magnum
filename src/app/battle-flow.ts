@@ -5,6 +5,7 @@ import type { ArtilleryBanner } from "../artillery-prompt";
 import { buttons } from "./buttons";
 import { closePause, pausePage } from "./pause-page";
 import { pads } from "../pads";
+import { phoneVisit } from "../phone-visit";
 import type { TrainingArrival } from "../training";
 import { saveStore, saveKeys } from "../save-store";
 import { settleOpenBattle, saveRecord } from "../career";
@@ -219,9 +220,9 @@ export function resume(fromEscape = false) {
   mixer.volume(audioVolume);
   mixer.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   mixer.resume();
-  // A controller plays without the mouse; a click on the battlefield still takes it.
-  if (demo || fromEscape || pads.active) {
-    setMouseCaptureNeeded(!demo && !(pads.active && document.pointerLockElement === renderer.canvas));
+  // A controller plays without the mouse; a click on the battlefield still takes it. A phone has none to take.
+  if (demo || fromEscape || pads.active || phoneVisit.on) {
+    setMouseCaptureNeeded(!demo && !phoneVisit.on && !(pads.active && document.pointerLockElement === renderer.canvas));
     unpause();
     return;
   }

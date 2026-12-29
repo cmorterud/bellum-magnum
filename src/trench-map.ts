@@ -1,3 +1,4 @@
+import { ypresPlaces } from "./job-places";
 import { mineMoment } from "./mine-moment";
 import type { MomentPlan } from "./moment-plan";
 import { buildFarmFront, farmDrainage } from "./farm-front";
@@ -10,6 +11,7 @@ import { vegetationFor } from "./vegetation";
 import {
   groundHeight,
   type MapDefinition,
+  type OffensivePlan,
   type Ramp,
   type TerrainRect,
   type Box,
@@ -22,16 +24,22 @@ import { buildTrenchRelief, buildTrenchElevation } from "./terrain-relief";
 import { cutHanebeek, hanebeek } from "./ypres-flood";
 import { pillboxNest } from "./pillbox";
 import { stretchOf, widenBy, widenedBy, ypresFront, ypresRear, ypresWiden } from "./ypres-layout";
-import { laneDistance, ypresFieldRules, ypresFieldStanding, ypresFieldTerrain, ypresLanes } from "./ypres-field";
+import type { YpresBend } from "./ypres-bend";
+import { hinge } from "./ypres-bend-point";
+import { laneDistance, ypresFieldRules, ypresFieldStanding, ypresFieldTerrain, bentLanes, ypresLanes } from "./ypres-field";
 
 // Ypres, built with its lines `gap` metres further out than the coordinates
 // below were authored in, and `rear` metres more ground behind each side's
 // lines (src/ypres-layout.ts).
 // Yields between its long steps, so the page can build it in slices (src/lazy-map.ts).
-export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> {
+// `bend` carries it all onto the bent front (src/ypres-bend.ts).
+export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Work<MapDefinition> {
   const widen = widenBy(gap),
-    widened = widenedBy(gap);
+    straight = widenedBy(gap),
+    bent = bend ? bend.point : <T extends Vec>(p: T): T => p,
+    widened = <T extends Vec>(p: T): T => bent(straight(p));
   const bankHeight = 2.4;
+  const ways = bend?.dugWays(bankHeight);
   const spawnDistance = widen(60),
     rearCoverDistance = widen(55);
   // The fought-over area. A dead zone of open ground rings it out to the terrain
@@ -112,13 +120,14 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     },
   ];
   // Widened to the 90 m no man's land (src/ypres-layout.ts).
-  for (const line of trenchLines) line.sections = line.sections.map(widened);
+  for (const line of trenchLines) line.sections = bend && line.role === "front" ? bend.fronts[line.team] : line.sections.map(straight);
   const communicationRoutes: CommunicationRoute[] = [];
   const branchRoutes: CommunicationRoute[] = [];
   const shelterBays: (Vec & { team: "blue" | "red" })[] = [];
   for (const line of trenchLines) {
     const side = line.team === "blue" ? -1 : 1;
     const counts = line.team === "blue" ? [8, 8, 4, 8, 8, 7, 7] : [7, 7, 6, 6, 6, 6, 6, 6];
+    if (bend) counts.splice(0, 8, ...line.sections.map((s) => (s.length >= 14 ? 8 : s.length >= 12 ? 6 : 4)));
     line.sections.forEach((section, i) => {
       const { x, z, length } = section;
       floors.push({
@@ -178,7 +187,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
   // Wire belts 5 m in front of each front line's parapet, following its zigzag
   // in 4 m segments. Gaps face the defenders' own flags and the centre, where
   // assaults close in; shells and grenades cut more.
-  const beltGaps = { blue: [-43, 45, -1], red: [-37, 41, -1] };
+  const beltGaps = bend?.gaps ?? { blue: [-43, 45, -1], red: [-37, 41, -1] };
   const wireBelts: WireSegment[] = [];
   for (const line of trenchLines) {
     if (line.role !== "front") continue;
@@ -186,7 +195,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     for (const s of line.sections) {
       const x = s.x - side * 9.5;
       for (let z = s.z - s.length / 2 + 2; z <= s.z + s.length / 2 - 2; z += 4)
-        if (!beltGaps[line.team].some((gap) => Math.abs(z - gap) < 4))
+        if (!beltGaps[line.team].some((gap) => Math.abs(z - gap) < 4) && !(bend && ways && bend.nearWays(ways, x, z, 2)))
           wireBelts.push({ id: `belt-${line.team}-${z}`, team: line.team, x, z, w: 3, d: 4 });
     }
   }
@@ -218,7 +227,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     const side = team === "blue" ? -1 : 1;
     const front = trenchLines.find((l) => l.team === team && l.role === "front")!;
     const rear = trenchLines.find((l) => l.team === team && l.role === "rear")!;
-    for (const z of team === "blue" ? [-43, -1, 45] : [-45, -1, 41]) {
+    for (const z of (bend?.saps ?? { blue: [-43, -1, 45], red: [-45, -1, 41] })[team]) {
       const near = (line: TrenchLine) => line.sections.find((s) => Math.abs(s.z - z) < s.length / 2)!.x;
       const f = near(front),
         r = near(rear),
@@ -286,6 +295,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       { x: 63, z: -56, w: 6, d: 4, low: 0, high: bankHeight, direction: -1 },
       ...[-65, 59].map((z) => ({ x: 82, z, w: 6, d: 3, low: 0, high: bankHeight, direction: 1 as const })),
     );
+  if (bend) ramps.push(...bend.ramps(bankHeight));
   // Alternate rear connections form short loops around retained earth islands.
   // Recessed bays sit behind the rear line, reached through a two-turn neck.
   const carveRoute = (team: "blue" | "red", points: Vec[]) => {
@@ -355,6 +365,13 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     floors.push({ ...bay, w: 4, d: 4 });
     shelterBays.push(bay);
   }
+  // The bent front's galleries and saps (src/ypres-bend.ts).
+  if (ways) {
+    floors.push(...ways.floors);
+    platforms.push(...ways.platforms);
+    ramps.push(...ways.ramps);
+    branchRoutes.push(...ways.routes);
+  }
   // Light rear-line screens sit away from entry ramps and can be blown apart.
   for (const side of [-1, 1])
     cover.push({
@@ -370,8 +387,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
   // Sparse, low remnants leave the central crossing exposed. No objective fortresses.
   for (const side of [-1, 1] as const) {
     cover.push({
-      x: widen(side * 4),
-      z: side * 28,
+      ...widened({ x: side * 4, z: side * 28 }),
       w: 3.2,
       d: 0.8,
       h: 0.65,
@@ -379,8 +395,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       kind: "sandbag",
     });
     cover.push({
-      x: widen(side * 4),
-      z: side * 58,
+      ...widened({ x: side * 4, z: side * 58 }),
       w: 6,
       d: 0.7,
       h: 0.65,
@@ -389,8 +404,8 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     });
   }
   // Hollows authored across the old no man's land widen with it.
-  function stretched<T extends { x: number; radiusX: number }>(d: T): T {
-    return { ...d, x: widen(d.x), radiusX: Math.abs(d.x) < ypresFront ? d.radiusX * stretchOf(gap) : d.radiusX };
+  function stretched<T extends Vec & { radiusX: number }>(d: T): T {
+    return { ...widened(d), radiusX: Math.abs(d.x) < ypresFront ? d.radiusX * stretchOf(gap) : d.radiusX };
   }
   const inside = (x: number, z: number, r: Vec & { w: number; d: number }) => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
   const heights = new Float32Array(columns * rows).fill(bankHeight);
@@ -445,6 +460,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     backdrop: true,
     ...(gap ? { layoutWiden: gap } : {}),
     ...(rear ? { layoutRear: rear } : {}),
+    ...(bend ? { layoutBend: true as const } : {}),
     wireBelts,
     navSpacing: 4,
     scoring: "domination",
@@ -457,7 +473,9 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       { id: "B", x: -21, z: 45, home: "blue" as const },
       { id: "C", x: 22, z: -37, home: "red" as const },
       { id: "D", x: 23, z: 41, home: "red" as const },
-    ].map(widened),
+    ]
+      .map(widened)
+      .map((s) => ({ ...s, ...bend?.flags[s.id] })),
     boxes: cover,
     terrain: {
       bankHeight,
@@ -501,12 +519,15 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
   // the derelicts' shell holes (src/ypres-field.ts). The classic layout keeps
   // its six craters.
   const field = gap
-    ? ypresFieldTerrain([
-        ...trenchMap.terrain!.craters.map((c) => ({ x: c.x, z: c.z, r: c.radius })),
-        { x: -13 - (gap * 3) / 4, z: 46, r: 7.5 },
-        { x: 9 + gap, z: -35, r: 6 },
-        ...cover.map((b) => ({ x: b.x, z: b.z, r: Math.max(b.w, b.d) / 2 + 2 })),
-      ])
+    ? ypresFieldTerrain(
+        [
+          ...trenchMap.terrain!.craters.map((c) => ({ x: c.x, z: c.z, r: c.radius })),
+          { ...bent({ x: -13 - (gap * 3) / 4, z: 46 }), r: 7.5 },
+          { ...bent({ x: 9 + gap, z: -35 }), r: 6 },
+          ...cover.map((b) => ({ x: b.x, z: b.z, r: Math.max(b.w, b.d) / 2 + 2 })),
+        ],
+        bend && ways && { point: bend.point, clear: (x, z, r) => bend.insideFronts(x, z) > r - 3 && !bend.nearWays(ways, x, z, r + 1) },
+      )
     : undefined;
   if (field) trenchMap.terrain!.craters.push(...field.craters);
   trenchMap.terrain!.shellScars = [
@@ -547,15 +568,21 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     [...trenchMap.terrain!.shellScars, ...trenchMap.terrain!.depressions!],
     16 + gap,
     field ? 1.3 : undefined,
+    bend?.insideFronts,
   );
   yield "map";
-  trenchMap.terrain!.elevation = buildTrenchElevation(trenchMap, 30 + gap, rear ? ypresRise : undefined, rear ? depthPlots : []);
+  trenchMap.terrain!.elevation = buildTrenchElevation(
+    trenchMap,
+    30 + gap,
+    rear ? (bend ? bentRise : ypresRise) : undefined,
+    rear ? [...depthPlots, ...(bend?.plots ?? [])] : [],
+  );
 
   // The Hanebeek floods the middle of the wider no man's land (src/ypres-flood.ts).
   if (rear) {
     yield "map";
-    trenchMap.flood = hanebeek;
-    cutHanebeek(trenchMap, hanebeek, [{ x: 8.5, z: -4 }]);
+    trenchMap.flood = bend ? bend.flood(hanebeek) : hanebeek;
+    cutHanebeek(trenchMap, trenchMap.flood, [bend ? hinge : { x: 8.5, z: -4 }]);
     // The old remnants in the middle go down with the ground that was cut from under them.
     for (const b of cover)
       if (Math.abs(b.x) < 16 + gap) b.baseY = Math.min(...[-0.5, 0, 0.5].map((side) => groundHeight(b.x + side * b.w, b.z, trenchMap)));
@@ -601,6 +628,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       kind: "sandbag",
     });
 
+  if (bend && ways) trenchMap.boxes.push(...bend.galleryRoofs(ways, bankHeight));
   yield "map";
   const landmarkLayout = buildLandmarks(trenchMap);
   trenchMap.landmarks = landmarkLayout.landmarks;
@@ -650,19 +678,21 @@ export const frezenbergRise = (x: number, z: number) => villageRise(x, z) + vill
 // The railway embankment across no man's land (src/ypres-field.ts
 // ypresLanes) stands proud of the mud, a bank a man can shelter behind from
 // fire down its length.
-export const railwayRise = (x: number, z: number) => {
-  const r = ypresLanes.railway,
-    { distance, t, length } = laneDistance(r, x, z);
+const embankment = (r: typeof ypresLanes.railway) => (x: number, z: number) => {
+  const { distance, t, length } = laneDistance(r, x, z);
   // The embankment rises out of the ground at its ends rather than stopping in a wall.
   const ends = smoothStep((t * length) / 6) * smoothStep(((1 - t) * length) / 6);
   return r.height * smoothStep((r.top + r.slope - distance) / r.slope) * ends;
 };
+export const railwayRise = embankment(ypresLanes.railway);
+const bentRailway = embankment(bentLanes.railway);
+const bentRise = (x: number, z: number) => frezenbergRise(x, z) + bentRailway(x, z);
 export const ypresRise = (x: number, z: number) => frezenbergRise(x, z) + railwayRise(x, z);
 
 // Ypres as played: no man's land about 90 m across, and the German rear
 // reaching back to Frezenberg.
-const ypres = onceWork(function* () {
-  const trenchMap: MapDefinition = { ...(yield* buildTrenchMapWork(ypresWiden, ypresRear)) };
+export const layYpres = function* (bend?: YpresBend) {
+  const trenchMap: MapDefinition = { ...(yield* buildTrenchMapWork(ypresWiden, ypresRear, bend)) };
   // The front-trench flags the layout is built round (Plum Farm, Stump Wood,
   // Potsdam, Vampir): attack and defend opens on the German pair.
   const frontFlags = trenchMap.sectors.map((s) => ({ ...s }));
@@ -688,7 +718,7 @@ const ypres = onceWork(function* () {
   trenchMap.homesHeld = true;
   // Dug under the Hanebeek culvert: the middle flag becomes the crater. Each side
   // has an exploder in its own front trench, and may fire it (src/moments.ts).
-  Object.assign(trenchMap, ypresMine(trenchMap, { x: 8.5, z: -4 }, "either"));
+  Object.assign(trenchMap, ypresMine(trenchMap, bend ? hinge : { x: 8.5, z: -4 }, "either"));
   // The field's stumps and old wire were laid round the front-trench flags:
   // clear them from the new flags' rings.
   const ringClear = (b: { id?: string; x: number; z: number }) =>
@@ -696,8 +726,9 @@ const ypres = onceWork(function* () {
   trenchMap.boxes = trenchMap.boxes.filter(ringClear);
   trenchMap.wireBelts = trenchMap.wireBelts?.filter(ringClear);
   return { trenchMap, frontFlags, flagAt };
-});
-const ypresMine = (map: MapDefinition, at: { x: number; z: number }, by: MomentPlan["by"]) =>
+};
+const ypres = onceWork(() => layYpres());
+export const ypresMine = (map: MapDefinition, at: { x: number; z: number }, by: MomentPlan["by"], more: Partial<MomentPlan> = {}) =>
   mineMoment(map, at, {
     id: "ypres-mine",
     by,
@@ -711,11 +742,51 @@ const ypresMine = (map: MapDefinition, at: { x: number; z: number }, by: MomentP
       done: "THE MINE IS UP",
       weapon: "Mine",
     },
+    ...more,
   });
 // Built on first use (src/lazy-map.ts).
 export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, function* () {
   return (yield* ypres()).trenchMap;
 });
+// The attack in depth, one strongpoint after another.
+export const ypresAttack: OffensivePlan = {
+  attacker: "blue",
+  // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
+  // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
+  teamSize: 40,
+  lull: true,
+  // One strongpoint at a time (2026-12-24): with both flags of a trench to
+  // hold at once, and everyone back in 5 s, Britain opened the first line in
+  // 2 of 8 trials. The British come up behind the flag they are after; the
+  // Germans come back from the second line and Frezenberg, more of them
+  // toward the other end, with further to run. How far is what the defender
+  // line (stand) is balanced on: with them back along the middle of the line
+  // Britain won 0 of 24 bot matches at 40 a side, with them right out at one
+  // end 20 of 24, and 4 m farther out than here 12 of 24
+  // (2026-12-25). With the quiet after each flag that became 7 of 10, and as here 6 of 13 (2026-12-28).
+  phases: [
+    { flags: ["D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 114, z: -20, half: 45 } } },
+    { flags: ["C"], spawn: { blue: { x: 11, z: -34, half: 26 }, red: { x: 114, z: 20, half: 45 } } },
+    { flags: ["E"], spawn: { blue: { x: 57, z: -34, half: 26 }, red: { x: 118, z: 31, half: 30 } } },
+    { flags: ["F"], spawn: { blue: { x: 57, z: 34, half: 26 }, red: { x: 118, z: -31, half: 30 } } },
+    // The last stand: Frezenberg's garrison counterattacks the moment the
+    // British reach the ruined church.
+    { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 122, z: -39, half: 25 } }, counterattack: { seconds: 40 } },
+  ],
+  waves: true,
+  stand: true,
+  pool: { perSoldier: 6, perPhase: 2 },
+  clock: { start: 510, perPhase: 270 },
+  // Germany had no tanks in Flanders in 1917, and here its one tank parked
+  // beside Potsdam and killed more than half the men sent at that flag
+  // (all-bot matches, 2026-12-22). Britain's still lead the attack.
+  defenderTanks: false,
+  // Third Ypres opened with the heaviest British bombardment of the war and
+  // a creeping barrage the infantry leaned into. Played as the defender it
+  // was overwhelming at full weight (Cody, 2026-12-13): 60% of the shells,
+  // each lethal to 4 m rather than 5.25 m, and a 35 s box. Bot audits 2-2.
+  zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14, box: 35, rate: 0.6, shellDamage: 180 },
+};
 // Ypres as it opens by default: attack and defend (?mode=domination for the
 // seven flags, ?mode=ctf for the raids). Frezenberg, 31 July 1917: Britain
 // goes over from its own lines behind a creeping barrage and fights its way
@@ -747,42 +818,8 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
     nests: trenchMap.pillboxes!.map((b) => pillboxNest(b, b.id, b.facing, "red")),
     sectors: [...frontFlags.filter((s) => s.home === "red"), flagAt("E", "E", "red"), flagAt("F", "F", "red"), flagAt("G", "G", "red")],
     offensive: {
-      attacker: "blue",
-      // 40 rather than 50 (Cody, 2026-12-23): in bot matches a man near an open
-      // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
-      teamSize: 40,
-      lull: true,
-      // One strongpoint at a time (2026-12-24): with both flags of a trench to
-      // hold at once, and everyone back in 5 s, Britain opened the first line in
-      // 2 of 8 trials. The British come up behind the flag they are after; the
-      // Germans come back from the second line and Frezenberg, more of them
-      // toward the other end, with further to run. How far is what the defender
-      // line (stand) is balanced on: with them back along the middle of the line
-      // Britain won 0 of 24 bot matches at 40 a side, with them right out at one
-      // end 20 of 24, and 4 m farther out than here 12 of 24
-      // (2026-12-25). With the quiet after each flag that became 7 of 10, and as here 6 of 13 (2026-12-28).
-      phases: [
-        { flags: ["D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 114, z: -20, half: 45 } } },
-        { flags: ["C"], spawn: { blue: { x: 11, z: -34, half: 26 }, red: { x: 114, z: 20, half: 45 } } },
-        { flags: ["E"], spawn: { blue: { x: 57, z: -34, half: 26 }, red: { x: 118, z: 31, half: 30 } } },
-        { flags: ["F"], spawn: { blue: { x: 57, z: 34, half: 26 }, red: { x: 118, z: -31, half: 30 } } },
-        // The last stand: Frezenberg's garrison counterattacks the moment the
-        // British reach the ruined church.
-        { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 122, z: -39, half: 25 } }, counterattack: { seconds: 40 } },
-      ],
-      waves: true,
-      stand: true,
-      pool: { perSoldier: 6, perPhase: 2 },
-      clock: { start: 510, perPhase: 270 },
-      // Germany had no tanks in Flanders in 1917, and here its one tank parked
-      // beside Potsdam and killed more than half the men sent at that flag
-      // (all-bot matches, 2026-12-22). Britain's still lead the attack.
-      defenderTanks: false,
-      // Third Ypres opened with the heaviest British bombardment of the war and
-      // a creeping barrage the infantry leaned into. Played as the defender it
-      // was overwhelming at full weight (Cody, 2026-12-13): 60% of the shells,
-      // each lethal to 4 m rather than 5.25 m, and a 35 s box. Bot audits 2-2.
-      zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14, box: 35, rate: 0.6, shellDamage: 180 },
+      ...ypresAttack,
+      jobPlaces: ypresPlaces,
       // Domination and capture the flag play the seven flags across the field.
       even: () => trenchMap,
     },

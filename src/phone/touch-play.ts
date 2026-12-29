@@ -1,0 +1,308 @@
+// The battle played by touch. The left thumb walks from wherever it lands, the
+// right one looks round, and buttons on the glass press the keys and mouse
+// buttons of what they do, as a game controller's do (src/app/pad-play.ts), so
+// the page's own rules hold for them too. Only ever loaded on ?phone=1.
+import type { buttons as Buttons } from "../app/buttons";
+import type { PadHost, PadPlay } from "../app/pad-play";
+import type { ControlAction } from "../controls";
+import type { gasMap } from "../gas";
+import type { setsUpKit } from "../emplacements";
+import type { inputNames } from "../input-names";
+import { promptNames, push, thumbRules, turnFor } from "./thumbs";
+import "./touch-play.css";
+
+type Press = ControlAction | "fire" | "aim" | "pause" | "swap";
+/** What the battle's code lends these controls. Handed over, not imported: shared, it would leave the game in smaller, worse packed files. */
+export interface TouchTools {
+  buttons: typeof Buttons;
+  inputNames: typeof inputNames;
+  setsUpKit: typeof setsUpKit;
+  gasMap: typeof gasMap;
+}
+interface Button {
+  id: Press;
+  name: string;
+  /** Only while this holds. */
+  when?: (host: PadHost, tools: TouchTools) => boolean;
+}
+const main: readonly Button[] = [
+  { id: "fire", name: "FIRE" },
+  { id: "aim", name: "AIM" },
+  { id: "reload", name: "RELOAD" },
+  { id: "mantle", name: "JUMP" },
+  { id: "crouch", name: "CROUCH" },
+  { id: "melee", name: "STAB" },
+  { id: "grenade", name: "BOMB" },
+  { id: "interact", name: "USE" },
+];
+const more: readonly Button[] = [
+  { id: "swap", name: "SWAP GUN" },
+  { id: "prone", name: "LIE DOWN" },
+  { id: "smoke", name: "SMOKE" },
+  { id: "whistle", name: "WHISTLE" },
+  { id: "order", name: "ORDER" },
+  { id: "emplace", name: "SET UP", when: (h, { setsUpKit }) => setsUpKit(h.game.localPlayer) },
+  { id: "mask", name: "MASK", when: (h, { gasMap }) => gasMap(h.game.map) },
+  { id: "glasses", name: "CALL GUNS", when: (h) => h.game.artillery.enabled },
+  { id: "tactical", name: "MAP" },
+  { id: "scoreboard", name: "SCORES" },
+];
+/** Down for as long as the thumb is; the others are pressed once. */
+const heldDown: readonly Press[] = ["fire", "interact"];
+
+interface Touch {
+  kind: "walk" | "look" | "button";
+  x: number;
+  y: number;
+  fromX: number;
+  fromY: number;
+  since: number;
+  far: number;
+  button?: Button;
+}
+
+export class TouchPlay {
+  private readonly layer = document.createElement("div");
+  private readonly touches = new Map<number, Touch>();
+  private readonly shown = new Map<Press, HTMLElement>();
+  private readonly stick: HTMLElement;
+  private readonly rate: HTMLElement;
+  private wasPlaying = false;
+  private frames = { count: 0, since: 0 };
+  private checked = 0;
+
+  constructor(
+    private readonly host: PadHost,
+    private readonly walk: Pick<PadPlay, "move" | "sprinting" | "nameButtons" | "nearEnemy">,
+    private readonly tools: TouchTools,
+  ) {
+    const face = (b: Button) => `<button type="button" tabindex="-1" class="touch-button" data-press="${b.id}">${b.name}</button>`;
+    this.layer.className = "touch-play";
+    this.layer.hidden = true;
+    this.layer.innerHTML = `<div class="touch-stick" hidden><i></i></div>
+      <div class="touch-main">${main.map(face).join("")}</div>
+      <div class="touch-top"><button type="button" tabindex="-1" class="touch-button" data-press="pause">PAUSE</button><button type="button" tabindex="-1" class="touch-button" data-more aria-expanded="false">MORE</button><span class="touch-rate"></span></div>
+      <div class="touch-more" hidden>${more.map(face).join("")}</div>`;
+    document.body.append(this.layer);
+    this.stick = this.layer.querySelector(".touch-stick")!;
+    this.rate = this.layer.querySelector(".touch-rate")!;
+    for (const el of Array.from(this.layer.querySelectorAll<HTMLElement>("[data-press]"))) this.shown.set(el.dataset.press as Press, el);
+    this.nameButtons();
+    // Without this the browser follows each touch with a mouse click of its own, and swipes and zooms the page.
+    this.layer.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+    this.layer.addEventListener("pointerdown", (e) => this.down(e));
+    this.layer.addEventListener("pointermove", (e) => this.moved(e));
+    for (const type of ["pointerup", "pointercancel"] as const) this.layer.addEventListener(type, (e) => this.up(e, type === "pointerup"));
+    const loop = (now: number) => {
+      requestAnimationFrame(loop);
+      this.frame(now);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  /** Prompts name the buttons on the glass. */
+  private nameButtons() {
+    const { bindings } = this.host.settings,
+      keys = new Map<string, string>();
+    for (const b of [...main, ...more])
+      if (b.id === "swap") for (const slot of ["primary", "sidearm"] as const) keys.set(bindings[slot], b.name);
+      else if (b.id in bindings) keys.set(bindings[b.id as ControlAction], b.name);
+    for (const way of ["forward", "backward", "left", "right"] as const) keys.set(bindings[way], "LEFT THUMB");
+    keys.set(bindings.sprint, "PUSH FURTHER");
+    this.tools.inputNames.touch = {
+      keys,
+      fire: "FIRE",
+      aim: "AIM",
+      pause: "PAUSE",
+      call: "NEXT",
+      ownGun: "",
+      again: "SWAP GUN",
+      look: "RIGHT THUMB",
+      next: "TAP",
+    };
+    this.walk.nameButtons();
+  }
+
+  private frame(now: number) {
+    const playing = this.host.playing;
+    if (playing !== this.wasPlaying) {
+      this.wasPlaying = playing;
+      this.layer.hidden = !playing;
+      this.letGo();
+      this.frames = { count: 0, since: now };
+    }
+    if (!playing) return;
+    this.frames.count++;
+    if (now - this.frames.since >= 1000) {
+      this.rate.textContent = `${Math.round((this.frames.count * 1000) / (now - this.frames.since))} FPS`;
+      this.frames = { count: 0, since: now };
+    }
+    if (now - this.checked < 150) return;
+    this.checked = now;
+    const p = this.host.game.localPlayer;
+    this.layer.classList.toggle("map-open", this.host.map.open);
+    this.layer.classList.toggle("down", p.hp <= 0);
+    if (p.hp <= 0 && this.tools.buttons.aim) this.aim(false);
+    this.light("aim", this.tools.buttons.aim);
+    // A button the game is asking for lights up.
+    const asked = promptText();
+    for (const b of main) if (b.id !== "fire" && b.id !== "aim") this.light(b.id, promptNames(asked, b.name));
+    // Giving up is there for him to find, not to be asked for.
+    if (/HOLD USE · GIVE UP/.test(asked)) this.light("interact", false);
+    // Dressing his own wound is what a newcomer most needs that button for.
+    const use = /HOLD USE · HEAL/.test(asked) ? "HEAL" : "USE",
+      face = this.shown.get("interact")!;
+    if (face.textContent !== use) face.textContent = use;
+    this.layer.classList.toggle("reading", this.host.held("scoreboard"));
+    for (const b of more) if (b.when) this.shown.get(b.id)!.hidden = !b.when(this.host, this.tools);
+  }
+  private light(id: Press, on: boolean) {
+    this.shown.get(id)!.classList.toggle("lit", on);
+  }
+
+  private down(e: PointerEvent) {
+    this.host.wake();
+    try {
+      // The thumb may slide off the button it pressed, or off the glass.
+      this.layer.setPointerCapture(e.pointerId);
+    } catch {
+      /* a scripted touch has none to take */
+    }
+    const el = (e.target as Element).closest<HTMLElement>(".touch-button"),
+      at = { x: e.clientX, y: e.clientY, fromX: e.clientX, fromY: e.clientY, since: e.timeStamp, far: 0 };
+    if (el && "more" in el.dataset) return this.openMore();
+    if (el) {
+      const id = el.dataset.press as Press,
+        button = [...main, ...more].find((b) => b.id === id) ?? { id, name: "" };
+      this.touches.set(e.pointerId, { kind: "button", button, ...at });
+      el.classList.add("pressed");
+      this.press(id);
+      return;
+    }
+    this.openMore(false);
+    if (this.host.held("scoreboard")) this.key("scoreboard", false);
+    const walking = e.clientX < innerWidth * 0.42 && ![...this.touches.values()].some((t) => t.kind === "walk");
+    this.touches.set(e.pointerId, { kind: walking ? "walk" : "look", ...at });
+    if (!walking) return;
+    this.stick.hidden = false;
+    this.stick.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    this.walkTo(0, 0);
+  }
+  private moved(e: PointerEvent) {
+    const t = this.touches.get(e.pointerId);
+    if (!t) return;
+    const dx = e.clientX - t.x,
+      dy = e.clientY - t.y;
+    t.x = e.clientX;
+    t.y = e.clientY;
+    t.far = Math.max(t.far, Math.hypot(t.x - t.fromX, t.y - t.fromY));
+    if (t.kind === "walk") return this.walkTo(t.x - t.fromX, t.y - t.fromY);
+    // The thumb on Fire or Aim goes on turning the view, once it clearly slides.
+    if (t.kind === "button" && ((t.button!.id !== "fire" && t.button!.id !== "aim") || t.far < 8)) return;
+    const { settings } = this.host;
+    const by = turnFor(dx, dy, {
+      aiming: this.tools.buttons.aim,
+      scoped: this.host.scoped,
+      steady: this.walk.nearEnemy(performance.now()),
+      speed: settings.lookSpeed,
+      invert: settings.invertY,
+    });
+    this.host.turn(by.yaw, by.pitch);
+  }
+  private up(e: PointerEvent, whole: boolean) {
+    const t = this.touches.get(e.pointerId);
+    if (!t) return;
+    this.touches.delete(e.pointerId);
+    // Safari lets sound start only as a finger lifts.
+    if (whole) this.host.wake();
+    if (t.kind === "walk") {
+      this.stick.hidden = true;
+      this.walkTo(0, 0);
+    } else if (t.kind === "button") {
+      const { id } = t.button!;
+      this.shown.get(id)!.classList.remove("pressed");
+      if (heldDown.includes(id)) this.let(id);
+    }
+    if (whole && t.kind !== "button" && e.timeStamp - t.since < thumbRules.tap.ms && t.far < thumbRules.tap.px) this.tapped();
+  }
+  /** A tap on the battle itself: past the way in, on to the results, or on to the next comrade while he waits. */
+  private tapped() {
+    if (this.host.next) {
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "Enter", bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent("keyup", { code: "Enter", bubbles: true }));
+    } else if (document.body.classList.contains("intro-on") || this.host.game.localPlayer.hp <= 0) {
+      this.mouse(0, true);
+      this.mouse(0, false);
+    }
+  }
+
+  private walkTo(dx: number, dy: number) {
+    const to = push(dx, dy);
+    this.walk.move.x = to.x;
+    this.walk.move.z = to.z;
+    this.walk.sprinting = to.run && !this.tools.buttons.aim;
+    this.stick.classList.toggle("run", this.walk.sprinting);
+    const far = Math.hypot(dx, dy) || 1,
+      k = Math.min(1, thumbRules.reach / far);
+    this.stick.querySelector("i")!.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+  }
+  private press(id: Press) {
+    if (id === "fire") this.mouse(0, true);
+    else if (id === "aim") this.aim(!this.tools.buttons.aim);
+    else if (id === "pause") this.tap("Escape");
+    else if (id === "swap") this.key(this.host.other, true);
+    else this.key(id, id !== "scoreboard" || !this.host.held("scoreboard"));
+    if (id === "swap") this.key(this.host.other, false);
+    else if (id !== "fire" && id !== "aim" && id !== "pause" && id !== "scoreboard" && !heldDown.includes(id)) this.key(id, false);
+    if (more.some((b) => b.id === id)) this.openMore(false);
+  }
+  private let(id: Press) {
+    if (id === "fire") this.mouse(0, false);
+    else this.key(id as ControlAction, false);
+  }
+  /** Aim stays up until pressed again, whichever way the setting for the mouse stands. */
+  private aim(up: boolean) {
+    if (this.host.settings.toggleAim) {
+      this.mouse(2, true);
+      this.mouse(2, false);
+    } else this.mouse(2, up);
+    if (up) this.walk.sprinting = false;
+  }
+  private openMore(open = this.layer.querySelector<HTMLElement>(".touch-more")!.hidden) {
+    this.layer.querySelector<HTMLElement>(".touch-more")!.hidden = !open;
+    this.layer.querySelector("[data-more]")!.setAttribute("aria-expanded", String(open));
+  }
+  /** Every thumb off the glass: a pause, a call, the end of the battle. */
+  private letGo() {
+    for (const t of this.touches.values())
+      if (t.button) {
+        this.shown.get(t.button.id)!.classList.remove("pressed");
+        if (heldDown.includes(t.button.id)) this.let(t.button.id);
+      }
+    this.touches.clear();
+    this.stick.hidden = true;
+    this.walkTo(0, 0);
+    this.openMore(false);
+  }
+
+  private key(action: ControlAction, down: boolean) {
+    this.code(this.host.settings.bindings[action], down);
+  }
+  private tap(code: string) {
+    this.code(code, true);
+    this.code(code, false);
+  }
+  private code(code: string, down: boolean) {
+    window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code, bubbles: true, cancelable: true }));
+  }
+  private mouse(button: 0 | 2, down: boolean) {
+    this.host.canvas.dispatchEvent(new MouseEvent(down ? "mousedown" : "mouseup", { button, bubbles: true, cancelable: true }));
+  }
+}
+
+/** The lines on screen that may ask for a button, hidden ones too. */
+const promptText = () =>
+  Array.from(
+    document.querySelectorAll("#capture small, #health small, #capture p, .hud-news > *, .hud-prompts > :not(#capture)"),
+    (el) => el.textContent,
+  ).join("\n");

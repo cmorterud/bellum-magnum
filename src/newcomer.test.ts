@@ -65,6 +65,7 @@ describe("a first battle", () => {
     const first = firstCover(browser(), field, "default", "red")!;
     expect(first.goal).toContain("attacks");
     expect(firstCover(browser(), field, "default", "blue")!.goal).toContain("defends");
+    expect(firstCover(browser(), fields.find((f) => f.id === "railhead")!, "default", "blue")!.goal).toContain("Run to a flag");
     const { bindings } = freshControls();
     expect(first.keys).toBe(firstKeys);
     expect(first.keys.filter(([key]) => !key.includes("click")).map(([key]) => key.toUpperCase())).toEqual(

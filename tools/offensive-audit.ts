@@ -12,12 +12,14 @@ import { gallipoliMap } from "../src/gallipoli-map";
 import { supportsTanks } from "../src/tanks";
 import { verdunOffensiveMap } from "../src/verdun-map";
 import { ypresMap } from "../src/trench-map";
+import { ypresBendMap } from "../src/ypres-bend-map";
 import { villageOffensiveMap } from "../src/village-map";
 const maps = {
   "spring-offensive": springOffensiveMap,
   gallipoli: gallipoliMap,
   verdun: verdunOffensiveMap,
   trenches: ypresMap,
+  "trenches-trial": ypresBendMap,
   village: villageOffensiveMap,
 };
 const [id = "spring-offensive", seedText = "12345", sizeText] = process.argv.slice(2);

@@ -25,6 +25,10 @@ const side = mapId === "fort-vaux" ? "blue" : "red";
 // On Ypres the reload starts about 40 s in and passed 50 s on slow runners
 // (2026-12-22, two branches): a 90 s round was over before the guest was back.
 const roundSeconds = mapId === "fort-vaux" ? 105 : 150;
+// The round's clock stands still while a phase falls: 18 s of lull and up to
+// 9 s of scene each (src/lull.ts, src/phase-scenes.ts). Ypres lost one here on
+// 2026-12-29, and the round ended 27 s after its time.
+const phasePauses = 60;
 const returnSeconds = mapId === "fort-vaux" ? 60 : 100;
 const match = new URL(base, frontend);
 match.search = new URLSearchParams({ coop: room, map: mapId, coopReview: "smoke", quality: "low" });
@@ -605,7 +609,7 @@ try {
       const views = await Promise.all([state(first), state(second)]);
       return views.every((view) => view?.phase === "ended") && views;
     },
-    (roundSeconds + 10) * 1000,
+    (roundSeconds + 10 + phasePauses) * 1000,
   );
   assert.equal(results[0].tick, results[1].tick);
   // The room counts the round's honours once: both debriefs read the same podium.
@@ -912,7 +916,7 @@ try {
         const views = await Promise.all([state(first), state(second)]);
         return views.every((view) => view?.round === 2 && view.phase === "ended");
       },
-      (roundSeconds + 30) * 1000,
+      (roundSeconds + 30 + phasePauses) * 1000,
     );
     await waitFor("both rematch screens to list the squad", async () => {
       const [host, guest] = await Promise.all([text(first, "#coop-roster"), text(second, "#coop-roster")]);

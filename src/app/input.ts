@@ -17,8 +17,11 @@ import { saveStore } from "../save-store";
 import { frontLineRules } from "../hud-preset";
 import { kickTarget } from "../kick";
 import { pads } from "../pads";
+import { gasMap } from "../gas";
+import { inputNames } from "../input-names";
 import { scoped } from "../loadouts";
-import { PadPlay } from "./pad-play";
+import { type PadHost, PadPlay } from "./pad-play";
+import { phoneVisit } from "../phone-visit";
 import { el, mortarMap } from "./page-shell";
 import { flownIn } from "../missions/brief";
 import { crewOf } from "../missions/dawn/state";
@@ -504,90 +507,92 @@ window.addEventListener("blur", () => {
     pause();
   }
 });
-setPadPlay(
-  new PadPlay({
-    settings,
-    get game() {
-      return game;
-    },
-    get canvas() {
-      return renderer.canvas;
-    },
-    get playing() {
-      return started && !paused && !trainingDebriefOpen && game.phase !== "ended";
-    },
-    get look() {
-      return { yaw, pitch };
-    },
-    get glasses() {
-      return glasses;
-    },
-    get inScope() {
-      return inScope;
-    },
-    get scoped() {
-      return scoped(game.localPlayer);
-    },
-    map: tacticalMap,
-    callKey: mapCallKey,
-    get voting() {
-      return !!coopState.client && coopState.vote?.mine === null;
-    },
-    deployStep(by) {
-      if (game.localPlayer.hp > 0) return false;
-      const options = deployOptions(hudHost, game.localPlayer);
-      if (options.length < 2) return false;
-      const at = options.findIndex((o) => o.id === deployPick.choice);
-      deployPick.choice = options[(Math.max(0, at) + by + options.length) % options.length].id;
-      return true;
-    },
-    get works() {
-      return buildChoices(game).length;
-    },
-    get next() {
-      return !!shownCourse() || !!training?.shoot || game.hold?.phase === "build" || (!coopMode && !!closingNow(game));
-    },
-    get other() {
-      const p = game.localPlayer,
-        crew = crewOf(game.mission, p.id);
-      if (crew) return crew.pilot === p.id ? "sidearm" : "primary";
-      return p.equippedSlot === "sidearm" || p.slung ? "primary" : "sidearm";
-    },
-    get again() {
-      const p = game.localPlayer,
-        m = game.mission;
-      if (!m || p.hp <= 0 || p.aloft || (p.equippedSlot === "sidearm" && !p.burdened)) return false;
-      return (!!m.eye && m.partner !== undefined) || (!!p.club && !p.slung);
-    },
-    get silent() {
-      return !!audio?.heldBack;
-    },
-    sayPressKey() {
-      setCallout("NO SOUND YET · PRESS ANY KEY OR CLICK ONCE");
-      setCalloutUntil(performance.now() + 400);
-    },
-    turn(across, up) {
-      // The map works in pixels of mouse travel, 0.002 of a turn each.
-      const laid = mortarMap.drag(game, yaw, across / 0.002, -up / 0.002, 1);
-      if (laid !== undefined) {
-        setYaw(laid);
-        return;
-      }
-      setChuteLook(performance.now());
-      if (shownCourse() && across) setLookedAt(performance.now());
-      setYaw(yaw + across);
-      setPitch(Math.max(-1.1, Math.min(1.1, pitch + up)));
-    },
-    pause,
-    holdMouse() {
-      // Refused, it only waits for a click (mouseCaptureFailed); asked without a press behind it, it always is.
-      if (navigator.userActivation?.isActive && mouseCaptureNeeded && document.pointerLockElement !== renderer.canvas) captureMouse();
-    },
-    wake: () => audio?.wake(),
-    handsChanged() {
-      updateControlHints();
-      updateBriefControls();
-      tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
-    },
-  }),
-);
+const hands: PadHost = {
+  settings,
+  get game() {
+    return game;
+  },
+  get canvas() {
+    return renderer.canvas;
+  },
+  get playing() {
+    return started && !paused && !trainingDebriefOpen && game.phase !== "ended";
+  },
+  get look() {
+    return { yaw, pitch };
+  },
+  get glasses() {
+    return glasses;
+  },
+  get inScope() {
+    return inScope;
+  },
+  get scoped() {
+    return scoped(game.localPlayer);
+  },
+  map: tacticalMap,
+  callKey: mapCallKey,
+  get voting() {
+    return !!coopState.client && coopState.vote?.mine === null;
+  },
+  deployStep(by) {
+    if (game.localPlayer.hp > 0) return false;
+    const options = deployOptions(hudHost, game.localPlayer);
+    if (options.length < 2) return false;
+    const at = options.findIndex((o) => o.id === deployPick.choice);
+    deployPick.choice = options[(Math.max(0, at) + by + options.length) % options.length].id;
+    return true;
+  },
+  held,
+  get works() {
+    return buildChoices(game).length;
+  },
+  get next() {
+    return !!shownCourse() || !!training?.shoot || game.hold?.phase === "build" || (!coopMode && !!closingNow(game));
+  },
+  get other() {
+    const p = game.localPlayer,
+      crew = crewOf(game.mission, p.id);
+    if (crew) return crew.pilot === p.id ? "sidearm" : "primary";
+    return p.equippedSlot === "sidearm" || p.slung ? "primary" : "sidearm";
+  },
+  get again() {
+    const p = game.localPlayer,
+      m = game.mission;
+    if (!m || p.hp <= 0 || p.aloft || (p.equippedSlot === "sidearm" && !p.burdened)) return false;
+    return (!!m.eye && m.partner !== undefined) || (!!p.club && !p.slung);
+  },
+  get silent() {
+    return !!audio?.heldBack;
+  },
+  sayPressKey() {
+    setCallout("NO SOUND YET · PRESS ANY KEY OR CLICK ONCE");
+    setCalloutUntil(performance.now() + 400);
+  },
+  turn(across, up) {
+    // The map works in pixels of mouse travel, 0.002 of a turn each.
+    const laid = mortarMap.drag(game, yaw, across / 0.002, -up / 0.002, 1);
+    if (laid !== undefined) {
+      setYaw(laid);
+      return;
+    }
+    setChuteLook(performance.now());
+    if (shownCourse() && across) setLookedAt(performance.now());
+    setYaw(yaw + across);
+    setPitch(Math.max(-1.1, Math.min(1.1, pitch + up)));
+  },
+  pause,
+  holdMouse() {
+    // Refused, it only waits for a click (mouseCaptureFailed); asked without a press behind it, it always is.
+    if (navigator.userActivation?.isActive && mouseCaptureNeeded && document.pointerLockElement !== renderer.canvas) captureMouse();
+  },
+  wake: () => audio?.wake(),
+  handsChanged() {
+    updateControlHints();
+    updateBriefControls();
+    tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
+  },
+};
+setPadPlay(new PadPlay(hands));
+if (phoneVisit.on)
+  void import("../phone/touch-play").then(({ TouchPlay }) => new TouchPlay(hands, padPlay!, { buttons, inputNames, setsUpKit, gasMap }));

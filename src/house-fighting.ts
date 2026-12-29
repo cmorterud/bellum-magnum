@@ -17,6 +17,8 @@ export const houseRules = {
   // Each metre of street costs him this much more than a metre indoors, and a yard this much.
   street: 1.6,
   yard: 0.35,
+  // How hard a goal draws the search for a way to it (wayPull).
+  pull: 2.5,
   // The alleys and back doors round a yard count with it, this much wider and deeper.
   round: { w: 10, d: 18 },
   // A pair clears a house; no more go in at once.
@@ -67,6 +69,15 @@ export function wayCost(g: Game, p: Soldier) {
   const street = (a: Vec, b: Vec) => dist(a, b) * houseRules.street * streetOpenness(g.map, (a.x + b.x) / 2, (a.z + b.z) / 2);
   return danger ? (a: Vec, b: Vec) => street(a, b) + danger(a, b) : street;
 }
+
+/**
+ * How hard his goal draws a soldier's search for a way through a town
+ * (searchGraph). Nearly every metre there costs him more than its length, so a
+ * search for the very cheapest way opened four times the nodes it does on open
+ * ground: a fifth of an online battle's work at Mons. This opens half as many, for
+ * ways that cost him 1% more (1,400 ways out of two battles, 2026-12-29).
+ */
+export const wayPull = (map: { id: string }) => (houseToHouse(map) ? houseRules.pull : 1);
 
 const asked = new WeakMap<Soldier, number>();
 /** The house a soldier should clear now: where his squad last saw an enemy, if two men are not at it already. */

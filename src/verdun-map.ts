@@ -1,3 +1,4 @@
+import { verdunPlaces } from "./job-places";
 import { mineMoment } from "./mine-moment";
 import { groundHeight, hillHeight, type MapDefinition, type Box, type WireSegment } from "./map";
 import { seatCover } from "./seat-cover";
@@ -691,6 +692,8 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
       lull: true,
+      jobPlaces: verdunPlaces,
+      guns: { red: { x: 94, z: 7.2, gun: 0 } },
       phases: [
         { flags: ["A", "B"], spawn: { red: { x: 63, z: 0 }, blue: { x: -120, z: 0 } } },
         { flags: ["C", "D"], spawn: { red: { x: 14, z: 0 }, blue: { x: -140, z: 0 } } },

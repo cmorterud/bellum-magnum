@@ -13,9 +13,9 @@ const scene = () =>
   new Game(new WorldCollision(villageMap), false, 3600, 12345, undefined, { map: villageMap, humanPlayerIds: [], ambientArtillery: false });
 const top = (b: Box) => (b.baseY ?? 0) + b.h;
 
-it("is a city: sixty-odd buildings to fight through, a third of the ground built on, and light enough to play", () => {
+it("is a city: some forty houses to fight through between the canal and the town hall, a third of the ground built on, and light enough to play", () => {
   const houses = villageMap.buildings!.filter((b) => b.kit!.plan === "row-house");
-  expect(houses.length).toBeGreaterThanOrEqual(55);
+  expect(houses.length).toBeGreaterThanOrEqual(36);
   // Every one of them has a street door and a yard door, and an upstairs.
   for (const h of houses) {
     expect(h.kit!.entrances.length, h.id).toBeGreaterThanOrEqual(2);
@@ -24,7 +24,7 @@ it("is a city: sixty-odd buildings to fight through, a third of the ground built
   const shells = villageMap.boxes.filter((b) => b.id!.startsWith("shell-") && b.id!.endsWith("-front")).length;
   const built = (villageMap.buildings!.reduce((a, b) => a + b.w * b.d, 0) + shells * 63) / (213 * 158);
   expect(built).toBeGreaterThan(0.26);
-  expect(villageMap.boxes.length).toBeLessThan(7500);
+  expect(villageMap.boxes.length).toBeLessThan(5200);
   expect(new Set(villageMap.boxes.map((b) => b.id)).size).toBe(villageMap.boxes.length);
 });
 it("stands every flag back from the water inside its own hall, with more than one way in", () => {

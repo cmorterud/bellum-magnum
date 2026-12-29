@@ -11,8 +11,8 @@ import { deviceChunks } from "./shader-chunks";
 //   last pass takes, of four patches round a pixel, the one most of one colour.
 // - Ink lines round shapes and along their folds, found from the depth and
 //   settled by temporal anti-aliasing like the poster's keylines.
-// - One cool run of colours from ink to paper, with some of a thing's own
-//   colour. Signals and fire keep all of theirs.
+// - The scene's own inks (PrintInks), as the poster uses them, with more of a
+//   thing's own colour. Signals and fire keep all of theirs.
 //
 // It is chosen as the page loads and changes the shaders' own text, so without
 // it nothing compiles or costs any different. Medium and High only.
@@ -29,20 +29,16 @@ export const comicRules = {
   /** Metres: what is thinner takes no outline. */
   thin: 0.08,
   /** How much of a thing's own colour is left, near and in the fog. */
-  own: [0.62, 0.3],
-  /** Dark to light, sRGB. */
-  inks: [
-    [0.055, 0.075, 0.115],
-    [0.2, 0.26, 0.345],
-    [0.46, 0.535, 0.61],
-    [0.9, 0.925, 0.925],
-  ],
+  own: [0.7, 0.35],
+  /** How strong the inks' own colours are. */
+  chroma: 0.62,
+  /** Only faces steeper than this take a line along a fold: how far up they look, at most. */
+  steep: 0.72,
 };
 
 export const comicLook = () => typeof location !== "undefined" && new URLSearchParams(location.search).get("style") === "comic";
 
 const f = (n: number) => n.toFixed(4);
-const v3 = (c: number[]) => `vec3(${c.map(f).join(", ")})`;
 
 const lambert = `
 float getLightDiffuse(vec3 worldNormal, vec3 viewDir, vec3 lightDirNorm) {
@@ -104,6 +100,9 @@ vec3 applyCas(vec3 color, vec2 uv, float sharpness) {
 /** Takes the place of print-look's edges, by the same name and arguments. */
 export const comicEdgeGLSL = `
 uniform vec4 bmPrintLens;
+uniform vec3 bmPrintRight;
+uniform vec3 bmPrintUp;
+uniform vec3 bmPrintAhead;
 float bmPrintDepth(ivec2 p, ivec2 size) {
   float d = texelFetch(uSceneDepthMap, clamp(p, ivec2(0), size - 1), 0).r;
   return bmPrintLens.x * bmPrintLens.y / (bmPrintLens.y - d * (bmPrintLens.y - bmPrintLens.x));
@@ -128,6 +127,16 @@ float bmPrintEdge(vec2 uv, out bool broken) {
   // A blade's tip has the blade below it, but nothing on either hand.
   vec3 gone = smoothstep(vec3(0.03), vec3(0.07), 1.0 - depth / max(vec3(inX, inY, min(left, right)), vec3(depth)));
   rim *= (1.0 - gone.xy) * (1.0 - gone.z);
+  // Ground seen edge-on falls away fast without a break, and goes on doing so: only a jump is an outline.
+  vec2 off = vec2(h.x > h.y ? l : r, v.x > v.y ? d : u), on = vec2(h.x > h.y ? left : right, v.x > v.y ? below : above);
+  vec2 slope = max(1.0 / off - 1.0 / on, vec2(1e-6)) * float(w) / float(reach - w);
+  rim *= smoothstep(vec2(1.5), vec2(3.0), (1.0 / vec2(depth) - 1.0 / off) / slope);
+  // And the shape must run on in one piece: a leaf lying just over the ground has the ground beside it, not itself.
+  int half1 = max(reach / 2, w + 1);
+  float midX = bmPrintDepth(p + ivec2(h.x > h.y ? half1 : -half1, 0), size), midY = bmPrintDepth(p + ivec2(0, v.x > v.y ? half1 : -half1), size);
+  vec2 part = float(half1) / float(reach) * (depth / vec2(inX, inY) - 1.0);
+  vec2 torn = abs(depth / vec2(midX, midY) - 1.0 - part) / max(1.0 - depth / off, vec2(1e-4));
+  rim *= 1.0 - smoothstep(vec2(0.25), vec2(0.5), torn);
   float line = max(rim.x, rim.y) * (1.0 - smoothstep(${f(comicRules.lineFade[0])}, ${f(comicRules.lineFade[1])}, depth));
   // On a flat surface 1/depth is a straight line across the screen. Where it
   // bends, two faces meet: by how much, whatever the distance.
@@ -135,8 +144,22 @@ float bmPrintEdge(vec2 uv, out bool broken) {
   vec2 bend = abs(vec2(depth / l + depth / r, depth / d + depth / u) - 2.0) / metre;
   // The same must hold a few centimetres out, or it is only grass before the ground.
   vec2 wide = abs(vec2(depth / left + depth / right, depth / below + depth / above) - 2.0) / metre * float(w) / float(reach);
+  // Each face must also run on as it began: a leaf on the ground bends the same way for one pixel only.
+  vec4 near4 = depth / vec4(l, r, d, u) - 1.0, far4 = (depth / vec4(left, right, below, above) - 1.0) * float(w) / float(reach);
+  vec4 stray = abs(near4 - far4);
+  bend *= 1.0 - smoothstep(vec2(0.25), vec2(0.5), (stray.xz + stray.yw) / max(bend * metre, vec2(1e-5)));
   bend = min(bend, wide) * (1.0 - smoothstep(vec2(5.0), vec2(9.0), bend));
   float fold = smoothstep(0.7, 1.3, max(bend.x, bend.y)) * (1.0 - gone.z) * (1.0 - smoothstep(${f(comicRules.foldFade[0])}, ${f(comicRules.foldFade[1])}, depth));
+  // Open ground folds everywhere and is not drawn so: one of the two faces must be steep.
+  if (fold > 0.0) {
+    vec2 a = 2.0 * bmPrintLens.z / vec2(size.y) * float(w), m = (uv * 2.0 - 1.0) * vec2(float(size.x) / float(size.y), 1.0) * bmPrintLens.z;
+    vec3 here = vec3(m, 1.0) * depth, toR = vec3(m.x + a.x, m.y, 1.0) * r - here, toL = vec3(m.x - a.x, m.y, 1.0) * l - here;
+    vec3 toU = vec3(m.x, m.y + a.y, 1.0) * u - here, toD = vec3(m.x, m.y - a.y, 1.0) * d - here;
+    vec3 sky = vec3(bmPrintRight.y, bmPrintUp.y, bmPrintAhead.y);
+    float up = min(min(abs(dot(normalize(cross(toR, toU)), sky)), abs(dot(normalize(cross(toL, toD)), sky))),
+      min(abs(dot(normalize(cross(toR, toD)), sky)), abs(dot(normalize(cross(toL, toU)), sky))));
+    fold *= 1.0 - smoothstep(${f(comicRules.steep - 0.08)}, ${f(comicRules.steep)}, up);
+  }
   float front = min(min(l, r), min(d, u)), back = max(max(l, r), max(d, u));
   broken = max(back, depth) > min(front, depth) * 1.02;
   return max(line, fold * 0.6);
@@ -161,18 +184,25 @@ vec3 bmComicPage(vec3 g, vec2 uv, float edge) {
   // Clouds in flat steps; elsewhere the light already comes in steps.
   float t = luma * 11.0;
   float l = open ? mix(luma, (floor(t) + smoothstep(0.35, 0.65, fract(t))) / 11.0, 0.85) : luma;
-  l = pow(l, 0.86);
-  vec3 ink = mix(${v3(comicRules.inks[0])}, ${v3(comicRules.inks[1])}, smoothstep(0.0, 0.3, l));
-  ink = mix(ink, ${v3(comicRules.inks[2])}, smoothstep(0.26, 0.6, l));
-  ink = mix(ink, ${v3(comicRules.inks[3])}, smoothstep(0.58, 0.95, l));
-  vec3 c = ink + (g - luma) * mix(${f(comicRules.own[0])}, ${f(comicRules.own[1])}, far);
+  l = pow(l, 0.88);
+  float lead = (g.r - g.g) / max(g.r - g.b, 0.02) * step(g.b, g.r) * step(g.g, g.r);
+  float warm = smoothstep(0.55, 0.75, lead) * smoothstep(0.18, 0.4, sat) * (1.0 - far);
+  vec3 mid = mix(mix(bmInks[1], bmInks[4] * 0.85, warm), bmInks[3] * 0.72, far);
+  vec3 light = mix(mix(bmInks[2], mix(bmInks[4], bmInks[2], 0.35), warm), bmInks[3], far);
+  vec3 ink = mix(bmInks[0], mid, smoothstep(0.02, 0.34, l));
+  ink = mix(ink, light, smoothstep(0.3, 0.66, l));
+  ink = mix(ink, bmInks[5], smoothstep(0.66, 0.96, l));
+  // The inks give the hue; how light a thing is stays its own.
+  float inked = dot(ink, bmLumaWeights);
+  vec3 c = mix(inked, l, 0.6) + (ink - inked) * ${f(comicRules.chroma)} + (g - luma) * mix(${f(comicRules.own[0])}, ${f(comicRules.own[1])}, far);
   float blue = smoothstep(0.62, 0.8, sat) * step(g.r, g.b) * smoothstep(0.52, 0.7, hi) * (1.0 - far);
   float hot = smoothstep(0.5, 0.75, sat) * step(g.b, g.r) * smoothstep(0.55, 0.8, hi);
   c = mix(c, g, max(blue, hot));
   bool broken;
   if (bmPrintLens.w < 0.5) edge = bmPrintEdge(uv, broken);
-  edge = smoothstep(0.2, 0.65, edge) * (1.0 - far) * clear.x;
-  return mix(c, ${v3(comicRules.inks[0])}, edge * ${f(comicRules.line)});
+  edge = smoothstep(0.2, 0.65, edge) * (1.0 - 0.9 * far) * clear.x;
+  if (open && bmPrintSun.w > 0.5) c = mix(c, bmPrintDisc(c, uv, aspect, 0.0), clear.y);
+  return mix(c, bmInks[0] * 0.7, edge * ${f(comicRules.line)});
 }
 `;
 export const comicComposeEnd = `

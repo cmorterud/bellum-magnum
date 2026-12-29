@@ -185,7 +185,7 @@ export class MortarMap {
     }
     for (const a of allyMarks(g)) {
       const { x, y } = at(a);
-      drawAllyDot(ctx, x, y, a.human, 1.4, a.section);
+      drawAllyDot(ctx, x, y, a.human, 1.4, a.section, a.hostile);
     }
     // The tube.
     ctx.beginPath();

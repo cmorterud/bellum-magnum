@@ -108,6 +108,7 @@ import {
   coveredHud,
   escapeText,
 } from "./app/loading";
+import { watchGraphics } from "./app/lost-graphics";
 import { handle } from "./app/battle-events";
 import { hud } from "./app/hud-host";
 import "./app/coop-host";
@@ -247,6 +248,7 @@ try {
   await Promise.all([physics, loadMapModels(map)]);
   performance.mark("load:files");
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });
+  watchGraphics(building.app.graphicsDevice);
   const builtQuality = activeQuality();
   if (behindCover && deployed && !coopMode && !coopSmoke && !drawingOff && !renderReview) building.afterwards = new Afterwards();
   if (rainOn && supportsRain(map) && !coopMode && !training) building.expectRain(true);

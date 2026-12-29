@@ -7,7 +7,8 @@ import type { Vec } from "./engine/vec";
 import { blocked, dist, groundHeight } from "./map";
 import { routesJoin } from "./navigation";
 import { dominationMap } from "./offensive";
-import { askJob, createJob, gunsSilent, jobGun, jobHomes, jobRules, jobWork, workJob } from "./squad-job";
+import { gunsSilent, jobGun, jobHomes, jobRules, jobWork } from "./job-state";
+import { askJob, createJob, workJob } from "./squad-job";
 import type { Event, Team } from "./sim-types";
 import { Game } from "./simulation";
 import { springOffensiveMap } from "./spring-offensive-map";
@@ -85,7 +86,7 @@ describe.each(["red", "blue"] as const)("a %s squad", (team) => {
     expect(phases().at(-1)).toBe("done");
     expect(job.stage).toBe("none");
     // Quiet until the next flag falls, and for a minute and a half at least; then he has a new gun.
-    g.tick = job.silent!.least + 10;
+    g.tick = job.prize!.least + 10;
     step(1);
     expect(gunsSilent(g, enemy)).toBe(true);
     const o = g.offensive!,
@@ -106,7 +107,7 @@ describe.each(["red", "blue"] as const)("a %s squad", (team) => {
     expect(phases().slice(-2)).toEqual(["blown", "failed"]);
     expect(seen.filter((e) => e.type === "job").at(-1)).toMatchObject({ why: "lost" });
     expect(g.offensive!.lanes!.some((l) => l.flags.some((i) => i === job.charge!.flag))).toBe(true);
-    expect(job.silent).toBeUndefined();
+    expect(job.prize).toBeUndefined();
 
     const late = battle(team);
     late.fall();
@@ -180,7 +181,7 @@ test("silent guns drop no stray shells", () => {
     if (nextAmbientShell(g)?.team === "blue") blue = seed;
   }
   expect(blue).toBeGreaterThan(0);
-  job.silent = { least: g.tick + 999, fell: false };
+  job.prize = { kind: "guns", least: g.tick + 999, fell: false };
   expect(nextAmbientShell(g)).toBeNull();
 });
 

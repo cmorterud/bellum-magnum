@@ -1,4 +1,6 @@
 import type { MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
+import { bendPoint } from "./ypres-bend-point";
 
 // Ypres's no man's land is about 90 m across (Cody, 2026-12-07; it was about
 // 45 m). The layout is still authored in the old, narrower coordinates and
@@ -31,7 +33,10 @@ export const stretchOf = (gap: number) => (ypresFront + gap) / ypresFront;
 // The live Ypres layout's own widening.
 export const widen = widenBy(ypresWiden);
 // A map's own widening, for modules handed the map.
-export const layoutOf = (map: Pick<MapDefinition, "layoutWiden">) => {
-  const gap = map.layoutWiden ?? 0;
-  return { gap, widen: widenBy(gap), widened: widenedBy(gap) };
+export const layoutOf = (map: Pick<MapDefinition, "layoutWiden" | "layoutBend">) => {
+  const gap = map.layoutWiden ?? 0,
+    straight = widenedBy(gap),
+    // From the straight front onto the bent one, where the map has it.
+    bent = map.layoutBend ? bendPoint : <T extends Vec>(p: T): T => p;
+  return { gap, widen: widenBy(gap), widened: <T extends Vec>(p: T): T => bent(straight(p)), bent };
 };
