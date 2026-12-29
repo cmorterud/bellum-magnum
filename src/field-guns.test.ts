@@ -255,7 +255,8 @@ describe("field guns", () => {
     tank.state = "stalled";
     tank.until = Infinity;
     const events: Event[] = [];
-    for (let i = 0; i < 30 * 40 && (tank.state as string) !== "wreck"; i++) {
+    // Usually the third or fourth shell. One gunner in three rests for half a minute between.
+    for (let i = 0; i < 30 * 60 && (tank.state as string) !== "wreck"; i++) {
       g.step(idle());
       events.push(...g.events);
     }
