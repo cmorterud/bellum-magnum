@@ -143,7 +143,7 @@ export function weaponBars(w: CarriedWeapon): Stat[] {
     {
       label: "Damage",
       value: `${w.damage}`,
-      note: `${hits === 1 ? "One chest hit kills" : `${hits} chest hits to kill`}${head === 1 && hits > 1 ? " · head shots kill" : ""}`,
+      note: `${hits === 1 ? `One chest ${w.stats && w.stats.damage.stomach >= soldierHealth ? "or stomach " : ""}hit kills` : `${hits} chest hits to kill`}${head === 1 && hits > 1 ? " · head shots kill" : ""}`,
       score: clamp01(w.damage / best.damage),
     },
     {
@@ -210,7 +210,7 @@ const descriptions: Record<Loadout, { name: string; tagline: string; description
     name: "Sniper",
     tagline: "Kills from far away",
     description:
-      "Stay back and use the scope. One hit to the chest or head kills, and anyone you wound is marked for your side. The rifle is slow to reload.",
+      "Stay back and use the scope. One hit to the head, chest or stomach kills, and anyone you wound is marked for your side. The rifle is slow to reload.",
   },
   periscope: {
     name: "Periscope sniper",
