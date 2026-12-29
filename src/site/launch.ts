@@ -18,7 +18,7 @@ export const squadQuery = (
   // Raised for strangers: on the open squads list whatever this browser chose last.
   if (o.anyone) query.set("anyone", "1");
   if (extra?.has("quality")) query.set("quality", extra.get("quality")!);
-  for (const key of ["netprofile", "render"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
+  for (const key of ["netprofile", "render", "style"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
   return query;
 };
 
