@@ -337,14 +337,18 @@ async function play() {
     });
     must(called, `the guns never took his call in ${limits.guns} s`);
     if (!prompted) notes.push("The prompt to call artillery wasn't seen before he called it.");
+    const said = [];
     const { banner } = must(
       await until(
         "the screen said so",
         5,
-        (now) => /COMING|LANDING/.test(now.banner) && now,
+        (now) => {
+          said.push(`${now.tick}/${now.frames}: ${now.banner || "nothing"}`);
+          return /COMING|LANDING/.test(now.banner) && now;
+        },
         () => hands.rest(),
       ),
-      "he called the guns and the screen said nothing",
+      `he called the guns and the screen said nothing (tick/frame: ${said.join(", ")})`,
     );
     return banner;
   });
@@ -461,6 +465,7 @@ try {
   page.on("console", (m) => {
     const text = m.text().slice(0, 1200);
     log.push(`${m.type()}: ${text}`);
+    if (/the picture stood still/.test(text)) notes.push(`${steps.at(-1)?.name}: ${text.replace("[first battle] ", "")}`);
     if (m.type() === "error" && !/GL Driver|WebGL|favicon|Failed to load resource/i.test(text)) problems.push(`console: ${text}`);
   });
   // Why a battle paused, or the mouse was let go: only the page can say.
@@ -471,6 +476,15 @@ try {
     document.addEventListener("visibilitychange", () => say(`is ${document.visibilityState}`), true);
     addEventListener("blur", () => say("lost focus"), true);
     addEventListener("keydown", (e) => !e.repeat && /Escape|Enter|Tab/.test(e.code) && say(`heard ${e.code}`), true);
+    // A picture that stood still while the battle went on: what he sees is then late, whatever the clock says.
+    let last;
+    const draw = (now) => {
+      const state = window.__matchState?.();
+      if (last && state?.phase === "playing" && now - last > 1000) say(`the picture stood still for ${((now - last) / 1000).toFixed(1)} s`);
+      last = now;
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
   });
   await play();
   if ((await see())?.workerGaveOut) problems.push("the simulation worker gave out");
