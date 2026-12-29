@@ -13,7 +13,7 @@ The owner has a private link, `https://bellummagnum.com/playing?key=…`, that s
 
 ## Emails
 
-`worker/join-mail.ts` writes to the owner when someone who wasn't online before joins a co-op or public battle, at most once every 15 minutes, from `alerts@bellummagnum.com`. The email says the map and how many people are playing, nothing about who. To stop them, delete the `OWNER_EMAIL` secret.
+`worker/join-mail.ts` writes to the owner when someone who wasn't online before joins a co-op or public battle, at most once every 15 minutes, from `alerts@bellummagnum.com`. The email says the map and how many people are playing, nothing about who. To stop them, delete the `OWNER_EMAIL` secret; that also stops the emails about new errors ([ANALYTICS.md](ANALYTICS.md#alerts)).
 
 To start them, open **Workers & Pages → sector-control-coop → Settings → Variables and Secrets** in the [Cloudflare dashboard](https://dash.cloudflare.com), add a **Secret** named `OWNER_EMAIL` with the address to write to, and deploy it. Later deploys keep it. The address must be a verified destination under Email Routing, as the one `contact@bellummagnum.com` forwards to is. Saving it restarts running co-op rooms once.
 

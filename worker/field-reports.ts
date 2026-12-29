@@ -1,5 +1,6 @@
 import { originAllowed, requestOrigin } from "./origins";
 import { hitchBands, maxReportBytes, reportProblem, type FieldReport } from "../src/field-reports";
+import { tellWatch, type ErrorWatchEnv, type Later } from "./trouble";
 import { RateLimit } from "../src/war-tally";
 
 // POST /field-report: a player's browser reports a script error or how
@@ -7,7 +8,7 @@ import { RateLimit } from "../src/war-tally";
 // Analytics Engine data point, kept three months; tools/field-reports.mjs
 // reads them back. No address or identifier is stored: the country and the
 // browser family come from Cloudflare's request data, and that is all.
-export interface FieldReportsEnv {
+export interface FieldReportsEnv extends ErrorWatchEnv {
   FIELD_REPORTS?: AnalyticsEngineDataset;
   COOP_ORIGIN?: string;
 }
@@ -75,7 +76,7 @@ export function dataPoint(report: FieldReport, browser: string, os: string, coun
 }
 
 /** Handles /field-report; returns null for any other path. */
-export async function fieldReportRequest(request: Request, env: FieldReportsEnv): Promise<Response | null> {
+export async function fieldReportRequest(request: Request, env: FieldReportsEnv, later: Later = () => {}): Promise<Response | null> {
   const url = new URL(request.url);
   if (url.pathname !== "/field-report") return null;
   const origin = requestOrigin(request) ?? "";
@@ -108,10 +109,17 @@ export async function fieldReportRequest(request: Request, env: FieldReportsEnv)
   if (problem) return new Response(problem, { status: 422, headers });
   const ua = request.headers.get("User-Agent") ?? "";
   const country = String((request as { cf?: { country?: unknown } }).cf?.country ?? "");
+  const point = dataPoint(report as FieldReport, browserFamily(ua), osFamily(ua), country.slice(0, 2));
   try {
-    env.FIELD_REPORTS?.writeDataPoint(dataPoint(report as FieldReport, browserFamily(ua), osFamily(ua), country.slice(0, 2)));
+    env.FIELD_REPORTS?.writeDataPoint(point);
   } catch {
     return new Response("Not kept", { status: 503, headers });
+  }
+  const { kind, context } = report as FieldReport;
+  if (kind !== "battle") {
+    const [message, location, stack] = (point.blobs ?? []).slice(10).map(String);
+    const browser = `${browserFamily(ua)} on ${osFamily(ua)}`;
+    tellWatch(env, { kind, message, location, stack, map: context.map, browser, build: context.build }, later);
   }
   return new Response(null, { status: 204, headers });
 }

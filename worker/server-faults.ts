@@ -1,4 +1,5 @@
 import type { FieldReportsEnv } from "./field-reports";
+import { tellWatch, type Later } from "./trouble";
 import { scrub, scrubStack } from "../src/field-reports";
 
 // What went wrong on the server, kept three months beside the players' field
@@ -11,7 +12,13 @@ export interface FaultsEnv extends FieldReportsEnv {
 }
 
 /** Keeps one server error. Never throws. Blob and double order as an error report's (worker/field-reports.ts dataPoint). */
-export function keepFault(env: FaultsEnv, where: string, error: unknown, room: { map?: string; tick?: number } = {}) {
+export function keepFault(
+  env: FaultsEnv,
+  where: string,
+  error: unknown,
+  room: { map?: string; tick?: number } = {},
+  later: Later = () => {},
+) {
   try {
     const err = error instanceof Error ? error : undefined;
     const message = scrub(`[${where}] ${err ? `${err.name}: ${err.message}` : String(error)}`, 300);
@@ -22,6 +29,11 @@ export function keepFault(env: FaultsEnv, where: string, error: unknown, room: {
       blobs: ["server", env.BUILD ?? "", "server", room.map ?? "", "", "", "", "", "", "", message, at.slice(0, 160), stack],
       doubles: [0, 0, 0, 0, 0, room.tick ?? 0, 1],
     });
+    tellWatch(
+      env,
+      { kind: "server", message, location: at.slice(0, 160), stack, map: room.map ?? "", browser: "", build: env.BUILD ?? "" },
+      later,
+    );
   } catch {
     /* a lost report is fine */
   }
@@ -43,13 +55,14 @@ export class RoomFaults {
   constructor(
     private env: FaultsEnv,
     private storage: Pick<DurableObjectStorage, "get" | "put" | "delete">,
+    private later?: Later,
   ) {}
 
   keep(where: string, error: unknown, room?: { map?: string; tick?: number }) {
     const key = `${where}: ${String(error).slice(0, 120)}`;
     if (this.kept.has(key) || this.kept.size >= mostKept) return;
     this.kept.add(key);
-    keepFault(this.env, where, error, room);
+    keepFault(this.env, where, error, room, this.later);
   }
 
   battleBegins(map: string, now = Date.now()) {

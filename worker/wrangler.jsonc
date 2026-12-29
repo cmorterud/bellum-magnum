@@ -42,7 +42,8 @@
     { "name": "COOP_STATS_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
     { "name": "PLAYING_LIMIT", "namespace_id": "1003", "simple": { "limit": 30, "period": 60 } }
   ],
-  // Tells the owner when someone joins an online battle (worker/join-mail.ts).
+  // Tells the owner when someone joins an online battle (worker/join-mail.ts)
+  // and when players or the server meet a new error (worker/error-watch.ts).
   // Their address is the Worker's secret OWNER_EMAIL, never written here;
   // Cloudflare only delivers to an address verified in the account.
   "send_email": [{ "name": "OWNER_MAIL", "allowed_sender_addresses": ["alerts@bellummagnum.com"] }],
@@ -52,7 +53,8 @@
       { "name": "TRAINING_BOARD", "class_name": "TrainingBoard" },
       { "name": "WAR_OFFICE", "class_name": "WarOffice" },
       { "name": "SQUAD_LOBBY", "class_name": "SquadLobby" },
-      { "name": "PLAYING_NOW", "class_name": "PlayingNow" }
+      { "name": "PLAYING_NOW", "class_name": "PlayingNow" },
+      { "name": "ERROR_WATCH", "class_name": "ErrorWatch" }
     ],
     // A deploy must not end a battle in progress. A co-op room ticks 30
     // times a second while a round runs, so it never hibernates mid-match;
@@ -67,6 +69,7 @@
     { "tag": "v2", "new_sqlite_classes": ["TrainingBoard"] },
     { "tag": "v3", "new_sqlite_classes": ["WarOffice"] },
     { "tag": "v4", "new_sqlite_classes": ["SquadLobby"] },
-    { "tag": "v5", "new_sqlite_classes": ["PlayingNow"] }
+    { "tag": "v5", "new_sqlite_classes": ["PlayingNow"] },
+    { "tag": "v6", "new_sqlite_classes": ["ErrorWatch"] }
   ]
 }

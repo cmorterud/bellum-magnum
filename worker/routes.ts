@@ -9,12 +9,13 @@ import { lobbyRequest } from "./squad-lobby";
 import { warOfficeRequest } from "./war-office";
 
 /** Every address the Worker answers itself; the site's files never reach it. */
-export async function answer(request: Request, env: Env): Promise<Response> {
+export async function answer(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+  const later = (work: Promise<unknown>) => ctx?.waitUntil(work);
   try {
     return (
       (await leaderboardRequest(request, env)) ??
       (await warOfficeRequest(request, env)) ??
-      (await fieldReportRequest(request, env)) ??
+      (await fieldReportRequest(request, env, later)) ??
       (await playingRequest(request, env)) ??
       (await cspReportRequest(request, env)) ??
       (await lobbyRequest(request, env)) ??
@@ -22,7 +23,7 @@ export async function answer(request: Request, env: Env): Promise<Response> {
     );
   } catch (error) {
     // The first word of the address only: a co-op room's name is its key.
-    keepFault(env, `request /${new URL(request.url).pathname.split("/")[1]}`, error);
+    keepFault(env, `request /${new URL(request.url).pathname.split("/")[1]}`, error, {}, later);
     throw error;
   }
 }

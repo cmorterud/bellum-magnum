@@ -69,6 +69,7 @@ import { countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "../src/war-
 export { TrainingBoard } from "./leaderboard";
 export { WarOffice } from "./war-office";
 export { PlayingNow } from "./playing-now";
+export { ErrorWatch } from "./error-watch";
 export { SquadLobby } from "./squad-lobby";
 import type { SquadLobby } from "./squad-lobby";
 import type { LobbyEnv } from "./squad-lobby";
@@ -212,7 +213,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     },
     closed: (socket, code) => this.webSocketClose(socket, code).catch((error) => this.countError("close", error)),
   });
-  private readonly faults = new RoomFaults(this.env, this.ctx.storage);
+  private readonly faults = new RoomFaults(this.env, this.ctx.storage, (work) => this.ctx.waitUntil(work));
   private room?: CoopRoom;
   private stats = new RoomStatsWindow(Date.now());
   // Since this room object last started (Cloudflare may restart it when idle).
