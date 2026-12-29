@@ -12,13 +12,13 @@ import { gallipoliMap } from "./gallipoli-map";
 // as walked. Every check kept through a barrage must still give the answer a
 // fresh walk gives, and the graph must be the one a rebuild from nothing gives.
 for (const [name, map, ticks, seed] of [
-  ["Spring Offensive", springOffensiveMap, 1200, 2],
+  ["Spring Offensive", springOffensiveMap, 1200, 5],
   ["Gallipoli", gallipoliMap, 1500, 3],
 ] as const)
   test(`${name}: walk checks kept through the shelling match walking them now`, () => {
     // The seed only picks a match that leaves enough remembered nearest answers
     // to check, over the 50 this needs to mean anything. Any change to the
-    // ground or the bots moves the count: seeds 1 to 6 on Gallipoli give 26 to 111.
+    // ground or the bots moves the count: seeds 1 to 6 on Gallipoli give 26 to 111, 1 to 8 on Spring 23 to 126.
     const g = new Game(new WorldCollision(map), true, 2000, seed, undefined, { map, teamSize: 12, humanPlayerIds: [] });
     let checked = 0,
       nearest = 0,
