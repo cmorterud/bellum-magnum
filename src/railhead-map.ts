@@ -62,6 +62,10 @@ const sectors: MapDefinition["sectors"] = [
   { id: "E", name: "Coal stage", x: -15, z: 12, home: "blue" },
 ];
 
+// The ration store stands right in front of the spawn. Each side looks past it
+// down its own end to its home flag, the nearest one, with a clear run to it.
+const firstLook = { blue: { x: -15, z: 12 }, red: { x: 15, z: -12 } };
+
 type Piece = {
   id: string;
   x: number;
@@ -252,6 +256,7 @@ const railhead = onceWork(function* () {
     playArea: { width: railheadRules.yard, depth: railheadRules.yard },
     spawn,
     respawnSpots,
+    firstLook,
     sectors,
     ctfLayout,
     // Fine waypoints through every wagon gap and round each stack.

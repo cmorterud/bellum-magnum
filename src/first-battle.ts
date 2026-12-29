@@ -23,8 +23,12 @@ export const firstBattleRules = {
   shootHoldTicks: 60,
   /** Another flag must be this much nearer before the line turns to it. */
   switchMetres: 15,
-  /** The help ends with this many flags taken. */
+  /** The help ends with this many flags taken, */
   flags: 2,
+  /** but no sooner than this after his first steps: on a small field two flags fall in half a minute. */
+  leastTicks: 90 * 30,
+  /** Nor does the rest of the HUD come in sooner than this. */
+  plainLeastTicks: 40 * 30,
 };
 
 /** What to do next. `keys` names the actions whose keys the line shows. */
@@ -35,8 +39,12 @@ export class FirstBattle {
   private on = false;
   /** For the whole battle, also once the line has left the screen: the death card gives advice. */
   learning = false;
-  private from?: { x: number; z: number };
-  private walked = false;
+  /** The flag his line is about now, for its marker in the world. */
+  goal?: { flag: Sector; defend: boolean };
+  private last?: { x: number; z: number };
+  private metres = 0;
+  /** When he had found the keys. */
+  private walkedAt = Infinity;
   private hit = false;
   private flags = 0;
   private enemySeen = -Infinity;
@@ -45,16 +53,18 @@ export class FirstBattle {
 
   begin(on: boolean) {
     this.on = this.learning = on;
-    this.from = undefined;
-    this.walked = this.hit = false;
-    this.flags = 0;
+    this.last = this.goal = undefined;
+    this.walkedAt = Infinity;
+    this.hit = false;
+    this.metres = this.flags = 0;
     this.enemySeen = this.looked = -Infinity;
     this.target = undefined;
   }
 
   /** Whether the HUD keeps to what a first battle needs. */
   plain(g: Pick<Game, "tick">) {
-    return this.on && this.flags === 0 && g.tick < firstBattleRules.plainTicks;
+    const r = firstBattleRules;
+    return this.on && g.tick < r.plainTicks && (this.flags === 0 || g.tick - this.walkedAt < r.plainLeastTicks);
   }
 
   event(g: Game, e: Event) {
@@ -63,17 +73,32 @@ export class FirstBattle {
     if (e.type === "damage" && e.source === p.id && e.actor !== p.id) this.hit = true;
     if (e.type === "capture" && e.team === p.team && p.hp > 0) {
       const flag = g.sectors.find((s) => s.id === e.sector);
-      if (flag && flagContains(g, p, flag) && ++this.flags >= firstBattleRules.flags) this.on = false;
+      if (flag && flagContains(g, p, flag)) this.flags++;
     }
   }
 
   /** The one thing to do now, or nothing while the battle speaks for itself. */
   step(g: Game): FirstStep | undefined {
+    const step = this.next(g);
+    if (step?.do === "move") {
+      const flag = this.toFlags(g) ? this.flagFor(g, g.localPlayer) : undefined;
+      this.goal = flag && { flag, defend: flag.owner === g.localPlayer.team };
+    } else if (step?.do !== "shoot") this.goal = step?.do === "go" ? step : undefined;
+    return step;
+  }
+
+  private next(g: Game): FirstStep | undefined {
+    const r = firstBattleRules;
+    if (this.flags >= r.flags && g.tick - this.walkedAt >= r.leastTicks) this.on = false;
     const p = g.localPlayer;
     if (!this.on || g.phase !== "playing" || p.hp <= 0 || p.downed || p.tank !== undefined || p.mountedGun !== undefined) return;
-    this.from ??= { x: p.x, z: p.z };
-    this.walked ||= dist(p, this.from) > firstBattleRules.walked;
-    if (!this.walked) return { do: "move" };
+    // The way he has walked, not how far he got: a wall in front of him doesn't count against him.
+    if (this.walkedAt === Infinity) {
+      if (this.last) this.metres += dist(p, this.last);
+      this.last = { x: p.x, z: p.z };
+      if (this.metres <= r.walked) return { do: "move" };
+      this.walkedAt = g.tick;
+    }
     if (!this.hit) {
       if (g.tick - this.looked >= firstBattleRules.lookTicks) {
         this.looked = g.tick;
@@ -81,7 +106,7 @@ export class FirstBattle {
       }
       if (g.tick - this.enemySeen < firstBattleRules.shootHoldTicks) return { do: "shoot" };
     }
-    if (g.scoring === "eliminations" || g.ctf || g.mission) return;
+    if (!this.toFlags(g)) return;
     const flag = this.flagFor(g, p);
     // On the flag its own prompt says to stay (src/app/hud.ts).
     if (!flag || flagContains(g, p, flag)) return;
@@ -89,6 +114,16 @@ export class FirstBattle {
     if (o?.zeroHour && o.attacker === p.team && g.tick < o.zeroHour.at) return { do: "wait", flag };
     return { do: "go", flag, metres: Math.max(5, Math.round(dist(p, flag) / 5) * 5), defend: flag.owner === p.team };
   }
+
+  /** Which way to look as he comes back: to the flag he is to go to. He fell looking anywhere, and may come back facing a wall. */
+  lookBack(g: Game): number | undefined {
+    if (!this.learning || !this.toFlags(g)) return;
+    const p = g.localPlayer,
+      flag = this.flagFor(g, p);
+    return flag && Math.atan2(flag.x - p.x, p.z - flag.z);
+  }
+
+  private toFlags = (g: Game) => g.scoring !== "eliminations" && !g.ctf && !g.mission;
 
   // The nearest open flag to take, or to hold where his side has them all; and
   // the same one until it is done with, so the line doesn't waver between two.

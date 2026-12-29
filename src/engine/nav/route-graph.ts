@@ -562,6 +562,8 @@ export function pathfind(
   // No route longer than this (in metres, with any extra cost) is wanted:
   // the search stops as soon as none can exist.
   limit = Infinity,
+  // How hard the goal draws the search on (searchGraph): above 1 a quicker search for a route a little dearer.
+  pull = 1,
 ): Vec[] {
   const straight = (to: Vec) => world.walk(a, to) && !world.barred?.(a, to);
   if (straight(b)) return [{ ...b }];
@@ -583,7 +585,7 @@ export function pathfind(
   // gets what room the tick has left, and never less than the search floor.
   const cap = deferred ? Math.min(world.budget.searchNodes, searchRoom(world.budget)) : Infinity;
   const opened = searchWork.expanded;
-  const found = searchGraph(nodes, edges, start, goal, own && extra ? (u, v) => own(u, v) + extra(u, v) : (own ?? extra), limit, cap);
+  const found = searchGraph(nodes, edges, start, goal, own && extra ? (u, v) => own(u, v) + extra(u, v) : (own ?? extra), limit, cap, pull);
   if (deferred) spendSearchRoom(searchWork.expanded - opened);
   if (!found) return [];
   const route: Vec[] = found.map((i) => nodes[i]);

@@ -639,7 +639,7 @@ export type Event = { id: number; tick: number } & (
   | import("./offensive").OffensiveEvent
   | import("./hold-line").HoldEvent
   | import("./orders").OrdersEvent
-  | import("./squad-job").JobEvent
+  | import("./job-state").JobEvent
   | import("./hold-works").WorkEvent
   | import("./barricades").BarricadeEvent
   | import("./fort-lamps").LampEvent

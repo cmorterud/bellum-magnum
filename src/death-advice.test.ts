@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { DamageKind } from "./combat-history";
 import { deathAdvice } from "./death-advice";
+import { wagonDeath } from "./rolling-stock";
 
 const keys = { crouch: "C", prone: "X", mask: "M", melee: "V", smoke: "F" };
 const kinds: DamageKind[] = ["bullet", "melee", "grenade", "artillery", "flame", "burn", "collapse", "fall", "gas"];
@@ -20,4 +21,9 @@ it("tells a far shot, a near one and a machine gun apart", () => {
   expect(shot("Gewehr 98", 30)).toContain("cover to cover");
   expect(shot("Gewehr 98", 6)).toContain("close");
   expect(shot("Vickers", 80)).toContain("smoke");
+});
+
+it("blames the wagon, not a building, for a man run down", () => {
+  expect(deathAdvice({ kind: "collapse", weapon: wagonDeath }, keys)).toContain("rails");
+  expect(deathAdvice({ kind: "collapse", weapon: "Falling masonry" }, keys)).toContain("buildings");
 });

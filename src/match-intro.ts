@@ -315,10 +315,12 @@ export function planIntro(
 
 /**
  * Which way the soldier faces when the intro hands over: towards the nearest
- * objective his side doesn't hold, or else the enemy's lines, never a wall.
+ * objective his side doesn't hold, or else the enemy's lines, never a wall:
+ * where one stands in the way the map says where to look (firstLook).
  */
 export function facingYaw(g: Pick<Game, "map" | "offensive" | "orders" | "sectors" | "ctf" | "mission">, team: Team, at: Vec) {
   const wanted =
+    (g.ctf ? undefined : g.map.firstLook?.[team]) ??
     objectives(g, team)
       .filter((s) => s.side !== "ours")
       .sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0] ??

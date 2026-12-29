@@ -3,7 +3,7 @@ import { resumeFor } from "./mission-resume";
 import { isCoopMap } from "../coop/protocol";
 import { battlePerformance } from "../engine/battle-performance";
 import { coopMode, params, renderReview, autoplay, bots, duration } from "./params";
-import { map, training, editorPatches, pageCoopMode, teamSize } from "./page-map";
+import { map, training, editorPatches, pageCoopMode, teamSize, trial } from "./page-map";
 import {
   simWorker,
   setSimWorker,
@@ -52,7 +52,7 @@ let early: import("../sim-worker/client").SimWorkerClient | undefined;
 if (simWorkers && isCoopMap(map.id))
   try {
     early = new simWorkers.SimWorkerClient();
-    early.prepare(map.id, pageCoopMode);
+    early.prepare(map.id, pageCoopMode, trial);
   } catch {
     // startSimWorker tries again, and says so.
   }
@@ -79,6 +79,7 @@ export function startSimWorker() {
     .start({
       map: map.id,
       mode: pageCoopMode,
+      trial,
       bots,
       durationTicks: Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
       seed: battleSeed,

@@ -275,7 +275,10 @@ export interface OffensivePlan {
   ambush?: true;
   // Each side's big gun, which a co-op squad may be sent to blow up (src/squad-job.ts):
   // which of siegeGuns it is, and where the bomb goes.
-  guns?: Record<"blue" | "red", Vec & { gun: number }>;
+  guns?: Partial<Record<"blue" | "red", Vec & { gun: number }>>;
+  // Where such a squad may be sent for an enemy officer or a cut-off patrol (src/job-men.ts):
+  // whichever of them lie behind the enemy's line at the time.
+  jobPlaces?: Vec[];
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };
@@ -348,7 +351,8 @@ export interface MapDefinition {
   reinforcementsPerSoldier?: number;
   // Forward deployment points. While a side holds the named home flag, its
   // soldiers may deploy here instead of at the main spawn (src/deployment.ts).
-  deployments?: { sector: string; x: number; z: number }[];
+  // With `team`, for whichever side holds the flag, each at its own place.
+  deployments?: { sector: string; x: number; z: number; team?: "blue" | "red"; width?: number }[];
   // Where each side's tank arrives, when not beside its infantry spawn (src/tanks.ts).
   tankDepot?: Record<"blue" | "red", Vec>;
   // Capture the flag pickups and drop points, for maps not listed in src/ctf.ts.
@@ -461,6 +465,8 @@ export interface MapDefinition {
   layoutWiden?: number;
   // Ypres: metres of ground added behind each side's lines (src/ypres-layout.ts).
   layoutRear?: number;
+  // Ypres with the bent front (src/ypres-bend.ts).
+  layoutBend?: true;
   // Domination starts with each side holding its own (home) flags instead of
   // all flags neutral: on Ypres the home flags stand deep in each side's
   // rear, and the match is fought for the middle and the other side's depth.
@@ -498,6 +504,9 @@ export interface MapDefinition {
   // Places a side may come back at instead of its one spawn: the one furthest
   // from the enemy is used (src/respawn-spots.ts).
   respawnSpots?: Record<"blue" | "red", Vec[]>;
+  // Where a side looks as the battle opens, when what it would look at is
+  // behind a wall (src/match-intro.ts facingYaw).
+  firstLook?: Record<"blue" | "red", Vec>;
   // Observation posts named by hand (src/observation-posts.ts finds them otherwise).
   observationPosts?: (Vec & { team: "blue" | "red"; name?: string })[];
   landmarks?: Landmark[];

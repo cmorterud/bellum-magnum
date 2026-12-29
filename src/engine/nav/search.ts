@@ -113,6 +113,10 @@ export function searchGraph(
   // searchWork.cut and answers with the route to the opened node nearest the
   // goal (nothing when that is the start).
   maxExpanded = Infinity,
+  // How hard the goal draws the search on. At 1 the route is the cheapest there
+  // is. Above it far fewer nodes are opened, for a route at most this many times
+  // dearer: worth it where most of the way costs more than its length.
+  pull = 1,
 ): number[] | undefined {
   prepare(nodes.length);
   const g = generation,
@@ -127,7 +131,7 @@ export function searchGraph(
     cost[v] = Infinity;
     came[v] = -1;
     sequence[v] = -1;
-    heuristic[v] = dist(nodes[v], target);
+    heuristic[v] = dist(nodes[v], target) * pull;
   };
   touch(start);
   cost[start] = 0;

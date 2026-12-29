@@ -19,7 +19,7 @@ import { patrolRules } from "./dawn/rules";
 import { carAt, wagonsLeft } from "./dawn/state";
 import { bombFall } from "./dawn/targets";
 import "./all";
-import { missionMap } from "./scripts";
+import { missionMap, missionScript } from "./scripts";
 
 const field = missionMap(flandersSkyMap);
 /** Seeds whose flight has the train for its second job, with the red triplane leading the enemy, and the airfield. */
@@ -344,6 +344,60 @@ describe("the squadron", () => {
     g.mission!.planes = g.mission!.planes!.filter((p) => p.side !== "theirs");
     step();
     expect(seatsOf(g).mark).toBeUndefined();
+  });
+  it("keeps the gun on what the gunner is after while she turns, with a little drift, and goes round with her under empty sky", () => {
+    const g = patrol([0, 1]);
+    const step = () => g.stepPlayers(new Map([0, 1].map((id) => [id, byItself(g, id)])));
+    step();
+    const m = g.mission!,
+      she = own(g),
+      { sky } = air(g),
+      gun = (look: { yaw: number; pitch: number }) => missionScript("dawn-patrol").view!.gun!(g, g.players[1], look)!;
+    // High over the front in a hard turn to the right, with one enemy behind her and nothing else about.
+    m.planes = [she];
+    air(g).balloons = [];
+    Object.assign(she, { x: 0, y: 900, z: 0, yaw: 0, turn: 0.6 / 30, vx: 0, vy: 0, vz: -45 / 30 });
+    Object.assign(g.players[1], { x: 0, y: 900, z: 1.5 });
+    expect(inCloud(sky, she)).toBe(false);
+    const back = { yaw: Math.PI, pitch: 0.05 };
+    expect(gun(back).yaw).toBeCloseTo(0.6, 5);
+    m.planes.push({ ...she, id: 99, side: "theirs", kind: "albatros", x: 0, y: 900 + 1.65, z: 180, turn: 0, vz: 0 });
+    // On him the turn is all but gone; well to the side of him it is all there.
+    expect(Math.abs(gun(back).yaw)).toBeLessThan(0.1);
+    expect(gun({ yaw: Math.PI - 0.8, pitch: 0.05 }).yaw).toBeCloseTo(0.6, 5);
+    // One abeam goes by, and the gun goes with him: 45 m/s at 150 m.
+    Object.assign(m.planes[1], { x: 150, z: 1.5 });
+    she.turn = 0;
+    expect(gun({ yaw: Math.PI / 2, pitch: 0 }).yaw).toBeGreaterThan(0.24);
+    expect(gun({ yaw: Math.PI / 2, pitch: 0 }).yaw).toBeLessThan(0.31);
+    // The man who flies her has no such gun.
+    expect(missionScript("dawn-patrol").view!.gun!(g, g.players[0], back)).toBeUndefined();
+  });
+  it("holds the ground he looks at as she goes over it", () => {
+    const g = patrol([0, 1]);
+    g.stepPlayers(new Map([0, 1].map((id) => [id, byItself(g, id)])));
+    const m = g.mission!,
+      she = own(g),
+      p = g.players[1],
+      at = { x: 120, y: landHeight(120, 0), z: 0 },
+      look = { yaw: 0, pitch: 0 };
+    m.planes = [she];
+    air(g).balloons = [];
+    Object.assign(she, { x: 0, y: at.y + 110, z: 60, yaw: 0, turn: 0, vx: 0, vy: 0, vz: -45 / 30 });
+    const way = () => toward({ x: p.x, y: p.y + 1.65, z: p.z }, at);
+    Object.assign(p, { x: she.x, y: she.y, z: she.z });
+    Object.assign(look, way());
+    const first = look.yaw;
+    // Nobody touches the mouse for two seconds.
+    for (let i = 0; i < 60; i++) {
+      const by = missionScript("dawn-patrol").view!.gun!(g, p, look)!;
+      look.yaw += by.yaw / 30;
+      look.pitch += by.pitch / 30;
+      she.z = p.z += she.vz;
+    }
+    expect(way().yaw - first).toBeGreaterThan(0.6);
+    expect(Math.abs(look.yaw - way().yaw)).toBeLessThan(0.15);
+    expect(Math.abs(look.pitch - way().pitch)).toBeLessThan(0.08);
   });
   it("leaves a balloon up once her winch is smashed", () => {
     const g = patrol();

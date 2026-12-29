@@ -3,7 +3,7 @@
 // for a few minutes and times every snapshot. What is uneven here is the room or
 // the road from it; what is uneven only on a page is the page
 // (.github/workflows/coop-profile.yml, "line").
-//   COOP_URL=https://bellummagnum.com node <bundle> --maps gallipoli,ypres --seconds 90 [--players 2]
+//   COOP_URL=https://bellummagnum.com node <bundle> --maps gallipoli,ypres --seconds 90 [--players 2] [--times 5]
 import * as side from "./coop-sim-side";
 import { newSquadRoom } from "../src/coop/squads";
 
@@ -182,5 +182,7 @@ console.log(
   "| Map | Player | Snapshots/s | Gap ms p50/p95/p99/max | Gaps > 100 ms | Jitter ms p50/p95/p99/max | Time over 80 ms | Input round trip ms | This process late, max ms | Errors |",
 );
 console.log("|---|---|---|---|---|---|---|---|---|---|");
-for (const map of flag("maps", "gallipoli").split(",")) await play(map);
+// One room says little: the same code is steady in one and seconds late in the next, by
+// which machine it lands on. Each time round is a new room.
+for (let time = 0; time < Number(flag("times", "1")); time++) for (const map of flag("maps", "gallipoli").split(",")) await play(map);
 process.exit(0);

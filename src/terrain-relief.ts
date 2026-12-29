@@ -161,6 +161,8 @@ export function buildTrenchRelief(
   // The deepest a cell may be cut, metres. Ypres's crater field goes deeper
   // than the shallow hollows elsewhere, deep enough to hide a crouching man.
   maxCut = 0.85,
+  // Metres of field left at a point before the parapets' own ground, where the lines don't run straight.
+  room?: (x: number, z: number) => number,
 ): TerrainRelief {
   const patches: Record<string, true> = {};
   const originX = -half / terrainResolution,
@@ -216,6 +218,7 @@ export function buildTrenchRelief(
         onBank[at] ||= baseGroundHeight(x, z, authored) - hillHeight(x, z, authored) < map.terrain!.bankHeight - 0.01 ? 1 : 2;
         if (onBank[at] === 1) continue;
         let protection = smooth((half - 1 - Math.abs(x)) / 3);
+        if (room) protection = Math.min(protection, smooth(room(x, z) / 3));
         for (const box of boxesAt(x, z)) {
           const distance = Math.hypot(Math.max(0, Math.abs(x - box.x) - box.w / 2), Math.max(0, Math.abs(z - box.z) - box.d / 2));
           protection = Math.min(protection, smooth((distance - 0.75) / 1.5));
