@@ -38,6 +38,7 @@ import { Playout, bridgeTicks } from "./playout";
 import { walkStep, walkingFreely, type Movement } from "./prediction";
 import type { NetProbe } from "./net-profile";
 import { decodeSoldier, type LocalSoldierSnapshot, type SoldierSnapshot } from "./soldier-snapshot";
+import { unanswered } from "./squads";
 import { riderPitch } from "../sidecar";
 import { lmgBrace } from "../lmg-handling";
 
@@ -267,8 +268,7 @@ const maxQueuedTicks = 20;
 const pingEveryTicks = 15;
 const retryIntervalMs = 1_000;
 const handshakeMs = 5_000;
-// A newcomer whose first connection drops or goes unanswered keeps trying this
-// long: a room just started on a freshly deployed Worker can miss the first one.
+// How long a newcomer keeps trying: a room on a fresh deploy can miss its first try.
 const firstJoinMs = 20_000;
 // No snapshot for this long means the connection is gone.
 const snapshotTimeoutMs = 5_000;
@@ -661,7 +661,7 @@ export class CoopClient {
     }
     const remaining = this.retryUntil - Date.now();
     if (remaining <= 0) {
-      this.fail(newcomer ? "The connection to the squad closed." : "Could not reconnect within a minute.");
+      this.fail(newcomer ? unanswered.join : unanswered.rejoin);
       return;
     }
     this.retryTimer = setTimeout(() => this.connect(), Math.min(retryIntervalMs, remaining));

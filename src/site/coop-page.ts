@@ -1,7 +1,7 @@
 // The co-op page: raise a squad or join one, on a page of its own. The four
 // places of a squad lead it, the way the muster shows them before a battle.
 import { publicAsset } from "../public-assets";
-import { isSquadRoom, newSquadRoom, squadCode } from "../coop/squads";
+import { isSquadRoom, listedCount, newSquadRoom, squadCode } from "../coop/squads";
 import { squadInvite } from "../visit";
 import { armyName, coopSize, forces, sideIn, fieldById, fields, kitNames, modeOf, squadPlaces } from "./catalogue";
 import { difficultyTiles, fieldRail, kitScreen, modeTiles, sideTiles, step } from "./controls";
@@ -142,10 +142,10 @@ function openSquads(site: Site, stops: Stops, count: HTMLElement | null) {
             ? "Looking for open squads…"
             : "The live list isn't shown here."
           : now.state === "unreachable"
-            ? "The list isn't loading right now. You can still make a squad and send the link."
+            ? "The list isn't loading: online play may be full for today. You can still play solo."
             : "No open squads right now. Make one above and turn on “Let anyone join”.";
       if (count && now.state === "live")
-        count.textContent = now.squads.length ? `Join one of ${now.squads.length} open squads` : "See open squads";
+        count.textContent = now.squads.length ? `Join one of ${listedCount(now.squads.length)} open squads` : "See open squads";
     }),
   );
   list.addEventListener("click", async (e) => {

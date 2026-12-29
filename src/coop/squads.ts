@@ -80,6 +80,19 @@ export const squadListingMs = 150_000;
 // A listed room reports any change at once, and at least this often.
 export const squadHeartbeatMs = 60_000;
 export const squadListSize = 12;
+/**
+ * What a player reads when online play doesn't answer. Cloudflare refuses a
+ * room without a reason the page can see, whether the day's allowance or a
+ * spending limit is used up or the network is down, so each says both what it
+ * may be and what still works.
+ */
+export const unanswered = {
+  join: "Online play isn't answering. It may be full for today, or your connection dropped. Solo play still works.",
+  rejoin: "Online play stopped answering for a minute. It may be full for today, or your connection dropped. Solo play still works.",
+  match: "Online play isn't answering. It may be full for today. Try again later, or play solo now.",
+};
+/** A count off the list, which shows only the first few: "12+" when there may be more. */
+export const listedCount = (n: number) => (n >= squadListSize ? `${squadListSize}+` : `${n}`);
 const phases: readonly SquadPhase[] = ["waiting", "playing", "ended"];
 
 /** Squads worth showing, best first: free seats, then waiting to start, then the fullest. */

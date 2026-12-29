@@ -2,13 +2,19 @@
 //
 // A running room ticks 30 times a second and never hibernates, so each one
 // spends Durable Object time for as long as its round lasts. Room names are
-// made by the page, so without a cap one script could open room after room
-// and use up the day's allowance, taking co-op down for everyone
-// (security review, 2026-12-20). The squad lobby keeps the list (worker/squad-lobby.ts);
-// this file holds the rules, free of Cloudflare imports so the tests run them.
+// made by the page, so one script could open room after room and use up the
+// day's allowance, taking co-op down for everyone (security review,
+// 2026-12-20): the limit per address is what stands in its way. The squad
+// lobby keeps the list (worker/squad-lobby.ts); this file holds the rules,
+// free of Cloudflare imports so the tests run them.
 
-/** Rooms running a round at once, across the whole game, unless COOP_MAX_ROOMS says otherwise. */
-export const defaultMaxRooms = 24;
+/**
+ * Rooms running a round at once, across the whole game, unless COOP_MAX_ROOMS
+ * says otherwise. Cody's decision (2026-12-29): Cloudflare's allowance and its
+ * spending limits hold the cost down, not this number. It is only the most the
+ * lobby's one list is meant to hold.
+ */
+export const defaultMaxRooms = 1000;
 /** Rooms one address may lead at once: a few friends behind one router still fit. */
 export const maxRoomsPerAddress = 2;
 /** A running room renews its place this often... */
@@ -19,10 +25,10 @@ export const runExpiryMs = 3 * 60_000;
 export type RunRow = { room: string; runner: string; updated: number };
 export type RunVerdict = "ok" | "full" | "address";
 
-/** COOP_MAX_ROOMS as a whole number from 1 to 1000, else the default. */
+/** COOP_MAX_ROOMS as a whole number up to the default, else the default. */
 export function maxRooms(setting: string | undefined): number {
   const n = Number(setting);
-  return Number.isInteger(n) && n >= 1 && n <= 1000 ? n : defaultMaxRooms;
+  return Number.isInteger(n) && n >= 1 && n <= defaultMaxRooms ? n : defaultMaxRooms;
 }
 
 /**
