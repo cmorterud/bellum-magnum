@@ -351,7 +351,8 @@ export interface MapDefinition {
   reinforcementsPerSoldier?: number;
   // Forward deployment points. While a side holds the named home flag, its
   // soldiers may deploy here instead of at the main spawn (src/deployment.ts).
-  deployments?: { sector: string; x: number; z: number }[];
+  // With `team`, for whichever side holds the flag, each at its own place.
+  deployments?: { sector: string; x: number; z: number; team?: "blue" | "red"; width?: number }[];
   // Where each side's tank arrives, when not beside its infantry spawn (src/tanks.ts).
   tankDepot?: Record<"blue" | "red", Vec>;
   // Capture the flag pickups and drop points, for maps not listed in src/ctf.ts.
@@ -464,6 +465,8 @@ export interface MapDefinition {
   layoutWiden?: number;
   // Ypres: metres of ground added behind each side's lines (src/ypres-layout.ts).
   layoutRear?: number;
+  // Ypres with the bent front (src/ypres-bend.ts).
+  layoutBend?: true;
   // Domination starts with each side holding its own (home) flags instead of
   // all flags neutral: on Ypres the home flags stand deep in each side's
   // rear, and the match is fought for the middle and the other side's depth.

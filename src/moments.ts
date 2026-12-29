@@ -283,7 +283,8 @@ export function momentGoal(g: Game, p: Soldier): Vec | undefined {
   if (work === "light") {
     const { patience, leisure, pressed } = momentRules,
       whose = g.humanPlayerIds.some((id) => g.players[id]?.team === p.team) ? "player" : "alone";
-    if (g.tick < m.opens + patience[whose]) return undefined;
+    const prompt = plan.prompt && plan.prompt[whose] * 30;
+    if (g.tick < m.opens + (prompt ?? patience[whose])) return undefined;
     let about = 0,
       ours = 0;
     for (const q of g.players) {
@@ -293,7 +294,7 @@ export function momentGoal(g: Game, p: Soldier): Vec | undefined {
       else if (away < plan.danger.r) ours++;
     }
     // Nor under more of his own than he can bear.
-    if ((about < pressed.men && !p.bagging && g.tick < m.opens + leisure[whose]) || ours > pressed.ours) return undefined;
+    if ((about < pressed.men && !p.bagging && g.tick < m.opens + (prompt ?? leisure[whose])) || ours > pressed.ours) return undefined;
     // The fuse burns: only who can be there in time runs for it.
   } else if (mine > ((m.at - g.tick) / 30 - plan.cut) * 4) return undefined;
   let nearer = 0;

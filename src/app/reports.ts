@@ -10,7 +10,7 @@ import { PlayingBeacon, playingPath } from "../playing-now";
 import { VisitMinutes } from "../visit-minutes";
 import { thisVisit } from "../this-visit";
 import { battleMode, coopEndpoint, coopMode } from "./params";
-import { drill, training, editorPatches, map, gameMode, teamSize } from "./page-map";
+import { drill, training, editorPatches, map, gameMode, offRecord, teamSize, trial } from "./page-map";
 import { activeQuality } from "./graphics-choice";
 import { renderer } from "./battle-state";
 
@@ -20,7 +20,7 @@ export const warOffice = new TallyClient(coopEndpoint);
 export const tallyReports =
   !training &&
   !coopMode &&
-  !editorPatches &&
+  !offRecord &&
   reportingAllowed({
     endpoint: coopEndpoint,
     hostname: location.hostname,
@@ -67,7 +67,7 @@ export const fieldReports = new FieldReporter(reporting ? beaconSender(coopEndpo
   build: (buildVersionLabel() || "dev").slice(0, 64),
   platform: platformOf(location.hostname, document.referrer),
   map: map.id.slice(0, 64),
-  mode: (drill ? "training-squad" : training ? `training-${training.id}` : gameMode).slice(0, 64),
+  mode: (drill ? "training-squad" : training ? `training-${training.id}` : trial ? `${gameMode}-trial` : gameMode).slice(0, 64),
   quality: String(activeQuality()).slice(0, 64),
   gpu: deviceGpu(),
   coop: coopMode,
@@ -122,6 +122,7 @@ export function visitBattleEnds(result: "won" | "lost" | "draw", { kills, deaths
 // lesson once per visit, since lessons restart on every retry.
 const countedLessons = new Set<string>();
 export function countStart() {
+  if (trial) return;
   if (training) {
     const lesson = training.basic ? "basic" : training.id;
     if (!countedLessons.has(lesson)) countEvent(eventName("training", lesson));
