@@ -98,6 +98,40 @@ describe("dynamic resolution", () => {
     expect(d.level).toBe(1);
   });
 
+  it("takes one step more on a computer that crawls, until it no longer does", () => {
+    const basic = () => {
+      const d = new DynamicResolution(1.5, undefined, undefined, 0.7, 0.5);
+      // The menu shows it a 60 Hz display.
+      run(d, 1000 / 60, 1, false);
+      return d;
+    };
+    const spells = (d: DynamicResolution, ms: number, seconds: number) => {
+      for (let t = 0; t < seconds * 1000; t += ms) d.frame(ms, true);
+    };
+    const slow = basic();
+    spells(slow, 40, 30);
+    expect(slow.pixelRatio).toBeCloseTo(0.7);
+    // A freeze or two among fair frames is no crawl.
+    for (let i = 0; i < 6; i++) {
+      slow.frame(1400, true);
+      spells(slow, 40, 4);
+    }
+    expect(slow.pixelRatio).toBeCloseTo(0.7);
+    // Over a quarter of a second too, which the steps above take for stalls.
+    for (const ms of [170, 400]) {
+      const d = basic();
+      spells(d, ms, 9);
+      expect(d.pixelRatio).toBeCloseTo(0.5);
+      spells(d, 40, 20);
+      expect(d.pixelRatio).toBeCloseTo(0.5);
+      spells(d, 1000 / 60, 9);
+      expect(d.pixelRatio).toBeGreaterThan(0.69);
+    }
+    const able = new DynamicResolution(1.5);
+    spells(able, 170, 30);
+    expect(able.pixelRatio).toBe(1);
+  });
+
   describe("where the graphics chip can be timed", () => {
     const timed = (cost: (pixels: number) => number) => {
       let asked = 0;

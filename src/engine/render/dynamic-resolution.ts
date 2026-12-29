@@ -61,6 +61,16 @@ export const dynamicResolutionRules = {
   fitsAgain: 0.8,
   // Too much: asked again after this long (ms).
   askAgainMs: 10000,
+  // Frames this long (ms) at the lowest step, for so many spells of this many ms
+  // in a row: under 20 a second a coarser picture is better than a slower one
+  // (`lastRatio`). It stays until frames are this short, when the lowest step
+  // would do as well. Spells are timed, as 45 frames take ten seconds there, and
+  // one frame counts for no more than `crawlMostMs`, so a freeze is not a crawl.
+  crawlMs: 50,
+  crawlSpellMs: 4000,
+  crawlSpells: 2,
+  crawlMostMs: 500,
+  walkMs: 22,
 };
 
 export const displayRates = [240, 165, 144, 120, 100, 90, 75, 60, 50, 30];
@@ -91,6 +101,11 @@ export class DynamicResolution {
   private clock = 0;
   private barredUntil = new Map<number, number>();
   private barMs: number;
+  // Below the lowest step, for how many spells frames crawled (or no longer do), and the spell so far.
+  private crawling = false;
+  private crawls = 0;
+  private spellMs = 0;
+  private spellFrames = 0;
   // Steps that had to be dropped.
   private dropped = new Set<number>();
   constructor(
@@ -98,14 +113,16 @@ export class DynamicResolution {
     private rules = dynamicResolutionRules,
     private gauge?: CostGauge,
     /** The pixel ratio of the lowest step: under 1 on a computer that can't keep up at 1. */
-    least = 1,
+    private least = 1,
+    /** The pixel ratio for a computer that crawls even at `least`. */
+    private lastRatio = least,
   ) {
     this.maxRatio = Math.max(1, maxRatio);
     this.floor = Math.min(1, least) / this.maxRatio;
     this.barMs = rules.barMs;
   }
   get scale() {
-    return this.scaleAt(this.level);
+    return this.crawling ? this.lastRatio / this.maxRatio : this.scaleAt(this.level);
   }
   private scaleAt(level: number) {
     return this.floor >= 1 ? 1 : this.floor + ((1 - this.floor) * level) / this.rules.steps;
@@ -121,6 +138,10 @@ export class DynamicResolution {
   get pixelRatio() {
     return this.scale * this.maxRatio;
   }
+  // On the last step of all, where edges aren't smoothed either.
+  get last() {
+    return this.crawling;
+  }
   // Whether the picture could still be coarser or sharper.
   get room() {
     return { less: this.level > 0, more: this.floor < 1 && this.level < this.rules.steps };
@@ -128,11 +149,29 @@ export class DynamicResolution {
   get refresh() {
     return this.refreshMs;
   }
+  // Whether this frame ends a spell that begins or ends the crawl.
+  private crawl(ms: number, active: boolean) {
+    if (this.lastRatio >= this.least || this.level > 0 || !active || !(ms > 0)) {
+      this.crawls = this.spellMs = this.spellFrames = 0;
+      return false;
+    }
+    this.spellMs += Math.min(ms, this.rules.crawlMostMs);
+    this.spellFrames++;
+    if (this.spellMs < this.rules.crawlSpellMs) return false;
+    const mean = this.spellMs / this.spellFrames;
+    this.spellMs = this.spellFrames = 0;
+    this.crawls = (this.crawling ? mean < this.rules.walkMs : mean > this.rules.crawlMs) ? this.crawls + 1 : 0;
+    if (this.crawls < this.rules.crawlSpells) return false;
+    this.crawling = !this.crawling;
+    this.crawls = 0;
+    return true;
+  }
   // One frame's interval. Returns the new scale when it changes. Frames while
   // inactive (menus, pause, review) only teach the refresh interval. `pacedMs`
   // is the interval frames are held to, if they are, and `slowed` whether that
   // is slower than the pace aims for.
   frame(ms: number, active: boolean, pacedMs?: number, slowed = false): number | undefined {
+    if (this.crawl(ms, active)) return this.scale;
     if (!(ms > 0) || ms > 250) return undefined;
     this.clock += ms;
     this.samples.push(ms);
@@ -152,6 +191,7 @@ export class DynamicResolution {
     const budget = pacedMs ?? Math.max(this.refreshMs, 1000 / this.rules.targetFps),
       missAt = pacedMs ? this.rules.pacedMissAt : this.rules.missAt,
       before = this.level;
+    if (this.crawling) return undefined;
     if (mean > budget * missAt && this.level > 0) {
       const drop = mean > budget * this.rules.bigMissAt ? 2 : 1;
       this.barredUntil.set(this.level, this.clock + this.barMs);

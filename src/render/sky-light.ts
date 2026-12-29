@@ -5,6 +5,7 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { basicComputer } from "../basic-computer";
+import { installPlainLight } from "../engine/render/plain-light";
 import { screenDevice, setScreenSamples } from "../engine/render/screen-samples";
 import { missionAircraft, strafeAircraft } from "../strafe-planes";
 import type { RenderScene } from "./scene";
@@ -714,6 +715,11 @@ export function setEarthDetailRange(self: Renderer, m: pc.StandardMaterial) {
   m.setParameter("groundLayers", ground.layers);
 }
 
+/** Cheaper ground and light on a basic computer that starts at Low; ?plain=0 keeps the full ones. Before anything compiles. */
+export function lightenBasicComputer(device: pc.GraphicsDevice, quality: Quality) {
+  if (basicComputer.on && quality === "low" && onUnlessOff("plain")) installPlainLight(device);
+}
+
 // Applies a graphics quality level: shadow cascades, and on Medium and High
 // post-processing (tone mapping, grade, vignette and ambient occlusion).
 export function setQuality(self: Renderer, quality: Quality) {
@@ -749,7 +755,9 @@ export function setQuality(self: Renderer, quality: Quality) {
   // does the GPU's time follow the pixel count or the geometry?).
   const pixels = numberSwitch("pixels", 0, 10, 300);
   self.dynamicResolution =
-    (ratio > 1 || least < 1) && !pixels ? new DynamicResolution(ratio, undefined, frameCost(self.app), least) : undefined;
+    (ratio > 1 || least < 1) && !pixels
+      ? new DynamicResolution(ratio, undefined, frameCost(self.app), least, profile.lastPixels)
+      : undefined;
   self.setPixelRatio(pixels ? pixels / 100 : (self.dynamicResolution?.pixelRatio ?? profile.pixelRatio ?? 1));
   setScreenSamples(screenDevice(self.app), profile.postProcessing && !hasSwitch("canvasmsaa") ? 1 : (profile.canvasSamples ?? 4));
   if (!profile.postProcessing) {
@@ -817,7 +825,13 @@ export function resolutionFrame(self: Renderer, ms: number, active: boolean, pac
   if (self.dynamicResolution?.frame(ms, active, pacedMs, slowed) === undefined) return;
   // Resizing the canvas waits for everything queued before it, and clears a
   // frame already drawn: do it at the start of a quiet frame.
-  const resize = () => self.dynamicResolution && self.setPixelRatio(self.dynamicResolution.pixelRatio);
+  const resize = () => {
+    const now = self.dynamicResolution;
+    if (!now) return;
+    if (basicComputer.on && !self.frame)
+      setScreenSamples(screenDevice(self.app), now.last ? 1 : (profileOf(self.quality, self.eased, true).canvasSamples ?? 4));
+    self.setPixelRatio(now.pixelRatio);
+  };
   if (self.quiet) self.quiet.later(resize);
   else resize();
 }
