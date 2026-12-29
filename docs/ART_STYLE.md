@@ -54,6 +54,6 @@ The land's colour tells the war: straw in 1914, the life gone from it by 1917, a
 - `src/engine/render/temporal-aa.ts`: finds the keylines and settles them, on Medium and High.
 - Low prints in each material, without keylines or grain.
 
-`?style=comic` draws the battle as an inked comic instead (`src/engine/render/comic-look.ts`): a trial to compare, on Medium and High only.
+`?style=comic` draws the battle as an inked comic instead (`src/engine/render/comic-look.ts`): a trial to compare, on Medium and High only. The website and the menus carry it from one battle to the next.
 
 `?style=natural` keeps the scene's own colours, to compare, and `?style=0` to `?style=100` prints at that strength. On a review page, `sectorRenderReview.style("natural")` or `style(0.25)` switches live. Compare speed with `npm run profile -- --ab "style=natural"`.

@@ -77,5 +77,7 @@ describe("what the visitor picks", () => {
     expect(deployQuery(choices.now, new URLSearchParams("quality=low&rain=0&bots=0")).toString()).toBe(
       "map=verdun&mode=ctf&teamSize=25&quality=low&rain=0&play=1",
     );
+    // A look on trial (docs/ART_STYLE.md) goes on into the battle.
+    expect(deployQuery(open("map=verdun").now, new URLSearchParams("style=comic")).get("style")).toBe("comic");
   });
 });

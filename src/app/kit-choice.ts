@@ -46,6 +46,7 @@ export function battlefieldChoices() {
   const choices = everyField.map((battlefield) => {
     if (battlefield.id === map.id) return battlefieldCard(battlefield);
     const query = new URLSearchParams({ map: battlefield.id, view: preferredFirstPerson ? "first" : "third" });
+    if (params.has("style")) query.set("style", params.get("style")!);
     // A co-op room's briefing offers every battlefield co-op plays, in the same room.
     if (coopMode) {
       if (!coopMapFor(battlefield.id)) return "";
