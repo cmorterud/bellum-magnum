@@ -42,6 +42,10 @@ export class QuietMoment {
   get waiting() {
     return !!this.resize || this.shaders.size > 0;
   }
+  /** Programs the driver is still at. */
+  get programs() {
+    return this.shaders.size;
+  }
   // Runs once, at the next quiet moment; a newer resize replaces an older one.
   later(resize: () => void) {
     this.resize = resize;

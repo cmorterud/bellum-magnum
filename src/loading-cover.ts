@@ -45,7 +45,37 @@ export const watchCover = (listener: typeof tell) => {
 };
 
 let cover: HTMLElement | undefined,
-  notes = 0;
+  notes = 0,
+  counting = 0;
+
+// The bar goes to what is done, then creeps on through a long step, so it never
+// looks stuck. The browser moves it by itself, even while the page is busy.
+const barRules = { arriveMs: 400, creepMs: 80_000, creepTo: 0.99 };
+let from = 0,
+  to = 0,
+  since = 0;
+function barAt(ms: number) {
+  if (ms < barRules.arriveMs) return from + ((to - from) * ms) / barRules.arriveMs;
+  return to + Math.max(0, barRules.creepTo - to) * Math.min(1, (ms - barRules.arriveMs) / barRules.creepMs);
+}
+const barNow = () => barAt(performance.now() - since);
+function moveBar(done: number) {
+  from = barNow();
+  to = done;
+  since = performance.now();
+  cover!.dataset.done = done.toFixed(3);
+  const { arriveMs, creepMs, creepTo } = barRules,
+    duration = arriveMs + creepMs,
+    at = (share: number, offset: number) => ({ transform: `scaleX(${share.toFixed(4)})`, offset });
+  const bar = part("bar")!;
+  for (const old of bar.getAnimations?.() ?? []) old.cancel();
+  bar.animate?.([at(from, 0), at(to, arriveMs / duration), at(Math.max(to, creepTo), 1)], { duration, fill: "forwards" });
+  count();
+}
+function count() {
+  const percent = part("percent");
+  if (percent) percent.textContent = `${Math.floor(barNow() * 100 + 0.001)}%`;
+}
 // Deploy takes the mouse, so say how to get it back.
 const held = () => cover?.classList.toggle("held", !!document.pointerLockElement);
 const part = <T extends HTMLElement>(name: string) => cover?.querySelector<T>(`[data-cover="${name}"]`) ?? undefined;
@@ -64,7 +94,7 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
         <div class="cover-name" data-cover="name"></div>
         <ul class="cover-facts" data-cover="facts"></ul>
         <div class="cover-foot">
-          <div class="cover-progress"><div class="cover-bar" aria-hidden="true"><i data-cover="bar"></i></div><div class="cover-stage" data-cover="stage">Loading</div></div>
+          <div class="cover-progress"><div class="cover-bar" aria-hidden="true"><i data-cover="bar"></i></div><div class="cover-stage"><span data-cover="stage">Loading</span><span data-cover="detail" aria-hidden="true"></span><b data-cover="percent" aria-hidden="true"></b></div></div>
           <button type="button" class="cover-go" data-cover="go" hidden></button>
           <p class="cover-note" data-cover="note" aria-live="off"></p>
           <div class="cover-first" data-cover="first" hidden></div>
@@ -87,6 +117,9 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
     held();
     next();
     notes = window.setInterval(next, noteSeconds * 1000);
+    from = to = 0;
+    moveBar(0);
+    counting = window.setInterval(count, 100);
     tell({ what: "up" });
   }
   part("eyebrow")!.textContent = card.eyebrow;
@@ -135,13 +168,11 @@ function showPicture(frame: HTMLElement, { picture, large }: CoverCard) {
   );
 }
 
-/** How far along the loading is, 0 to 1 (it never runs backwards), and what is being done. */
-export function coverProgress(done: number, stage?: string) {
+/** How far along the loading is, 0 to 1 (it never runs backwards), what is being done, and how much of that ("12 of 40"). */
+export function coverProgress(done: number, stage?: string, detail = "") {
   if (!cover) return;
-  const before = Number(cover.dataset.done ?? 0),
-    now = Math.max(before, Math.min(1, done));
-  cover.dataset.done = String(now);
-  part("bar")!.style.transform = `scaleX(${now.toFixed(3)})`;
+  if (Math.min(1, done) > Math.max(to, barNow())) moveBar(Math.min(1, done));
+  part("detail")!.textContent = detail;
   const line = part("stage")!;
   if (stage && line.textContent !== stage) {
     line.textContent = stage;
@@ -199,6 +230,7 @@ function lift(onto: "battle" | "screen") {
   const going = cover;
   cover = undefined;
   clearInterval(notes);
+  clearInterval(counting);
   document.removeEventListener("pointerlockchange", held);
   going.classList.add("lifting");
   const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
