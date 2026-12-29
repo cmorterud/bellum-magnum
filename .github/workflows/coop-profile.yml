@@ -42,6 +42,14 @@ on:
         type: choice
         default: pages
         options: [pages, line]
+      times:
+        description: With the bare line, how many rooms to time, one after another (at most 10)
+        type: number
+        default: 1
+      beside:
+        description: With the bare line, a second battlefield to time in turn with the first, to compare
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -69,12 +77,14 @@ jobs:
       - name: Two players stand in an invite-only squad
         env:
           COOP_URL: ${{ vars.VITE_COOP_URL || 'https://bellummagnum.com' }}
-          LINE_MAPS: ${{ inputs.map || 'fort-vaux' }}
+          LINE_MAPS: ${{ inputs.map || 'fort-vaux' }}${{ inputs.beside && format(',{0}', inputs.beside) || '' }}
+          TIMES_ASKED: ${{ inputs.times || 1 }}
           SECONDS_ASKED: ${{ inputs.seconds || 180 }}
         run: |
           set -o pipefail
           npx esbuild tools/coop-line.ts --bundle --platform=node --format=esm --target=node22 --outfile=playtest-artifacts/coop-line.mjs
-          node playtest-artifacts/coop-line.mjs --maps "${LINE_MAPS}" --seconds "${SECONDS_ASKED%%.*}" | tee -a "$GITHUB_STEP_SUMMARY"
+          times=${TIMES_ASKED%%.*}
+          node playtest-artifacts/coop-line.mjs --maps "${LINE_MAPS}" --seconds "${SECONDS_ASKED%%.*}" --times $(( times > 10 ? 10 : times )) | tee -a "$GITHUB_STEP_SUMMARY"
 
   profile:
     name: Profile a live co-op match
