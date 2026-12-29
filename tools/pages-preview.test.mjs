@@ -21,6 +21,8 @@ import {
   resolveContext,
   filesFirst,
   settleFiles,
+  verifyDeployed,
+  verifyWithRetry,
   stageSite,
   writeRef,
   reportPreview,
@@ -569,6 +571,30 @@ test("new files count as everywhere only after answering at every look for two m
   const never = async () => Promise.reject(Error("offline"));
   assert.equal(await settleFiles(["https://example.com/assets/a.js"], { fetcher: never, wait, now }), false);
   assert.equal(time, 360000);
+});
+
+test("a deploy whose machine Cloudflare refuses leaves the check to the live test, and hides nothing else", async () => {
+  const wait = async () => {};
+  const failing = (status, calls) => async () => {
+    calls.push(status);
+    const base = "https://example.com/";
+    return readPublishedManifest(base, {}, async () => new Response("", { status }));
+  };
+  const refused = [],
+    missing = [];
+  await verifyDeployed({ check: failing(403, refused), wait });
+  assert.equal(refused.length, 6);
+  await assert.rejects(verifyWithRetry({ check: failing(403, []), wait }), /refused this machine/);
+  await assert.rejects(verifyDeployed({ check: failing(404, missing), wait }), /HTTP 404/);
+  assert.equal(missing.length, 36);
+  let time = 0;
+  const settled = settleFiles(["https://example.com/assets/a.wasm"], {
+    fetcher: async () => new Response("", { status: 403 }),
+    wait: async (ms) => (time += ms),
+    now: () => time,
+  });
+  assert.equal(await settled, true);
+  assert.equal(time, 120000);
 });
 
 test("a replaced build keeps only its own hashed bundle files, for one deployment", () => {
