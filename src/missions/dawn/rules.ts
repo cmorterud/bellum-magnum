@@ -12,6 +12,11 @@ export const patrolRules = {
   vickers: { every: 3, rounds: 600, damage: 7, spread: 0.004 },
   // The Lewis on its ring: every round where the sights are, but for the shake of the machine.
   lewis: { damage: 9, reserve: 1100, spread: 0.005 },
+  // How fast the gun may come round by itself to stay on what the observer looks at (radians a second): all of that
+  // for what is this near his sights (radians) and this near him (metres), less and less of it out to the second of
+  // the two. So much of the drift that turning with her would give is left in, and the air sways the gun by so much
+  // (radians), over so many seconds. The ground under his sights is looked for in steps of so many metres.
+  holds: { most: 1.3, cone: [0.22, 0.5], reach: [420, 600], slips: 0.1, sway: 0.007, over: 5.3, step: 12 } as const,
   bombs: 10,
   bombEvery: 14,
   bombReach: 17,
