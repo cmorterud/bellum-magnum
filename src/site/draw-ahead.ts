@@ -24,7 +24,7 @@ const hire = (worker: Worker) => {
 export async function drawAhead(choices: ChoiceStore) {
   const { deviceMemory, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
   if ((navigator.hardwareConcurrency ?? 2) < 2 || (deviceMemory ?? 8) < 4 || connection?.saveData || typeof caches === "undefined") return;
-  // Not known yet, a basic computer was given the higher levels' programs, which only kept its driver from the battle's own.
+  // Not known yet, a basic computer would be given the higher levels' programs, which only keep its driver from the battle's own.
   await basicComputer.known;
   if (opening) return;
   draw(choices);
@@ -44,8 +44,8 @@ function draw({ now: { field, mode } }: ChoiceStore) {
     low = chosen === "auto" ? basicComputer.on : /^(auto:)?low$/.test(chosen),
     fine = !low && !/^(auto:)?medium$/.test(chosen);
   try {
-    // The list holds what the higher levels draw the comic look with: at Low, or for the poster, nothing would use them.
-    if (!low && chosenLook() === "comic") hire(makeProgramsAhead(field.id, true));
+    // The list holds what the comic look is drawn with: for the poster, nothing would use them.
+    if (chosenLook() === "comic") hire(makeProgramsAhead(field.id, low ? "low" : "", true));
     const artists = Array.from({ length: of }, (_, share) => {
       const artist = hire(new Worker(new URL("../surface-bake.worker.ts", import.meta.url), { type: "module" }));
       artist.postMessage({ type: "ahead", fine, share, of });

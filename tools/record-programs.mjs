@@ -14,7 +14,7 @@ import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { preview } from "vite";
-import { listPrograms, programsOf } from "../src/program-list.ts";
+import { listed, listPrograms, programsOf } from "../src/program-list.ts";
 import { CDP } from "./cdp.mjs";
 import { launchChrome } from "./chrome-launch.mjs";
 import { programWatcher } from "./program-watcher.mjs";
@@ -49,14 +49,15 @@ const { chrome, port, profile } = await launchChrome(process.env.CHROME_PATH ?? 
   "about:blank",
 ]);
 
-async function record(map) {
+/** What a battlefield asks for at a graphics level. A laptop with built-in graphics starts at Low, whose programs are its own. */
+async function record(map, quality) {
   const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json(),
     socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((done) => socket.addEventListener("open", done, { once: true }));
   const page = new CDP(socket);
   await page.send("Page.enable");
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: programWatcher + ";" + drawNothing });
-  await page.send("Page.navigate", { url: `${base}?map=${map}&play=1` });
+  await page.send("Page.navigate", { url: `${base}?map=${map}&play=1&quality=${quality}` });
   const until = Date.now() + 180_000;
   while (!(await page.evaluate("!!document.querySelector('.cover-go:not([hidden])')").catch(() => false))) {
     if (Date.now() > until) throw Error(`${map}: the start button never came`);
@@ -70,15 +71,19 @@ async function record(map) {
 try {
   const before = JSON.parse(await readFile(file, "utf8")),
     seen = {};
-  for (const map of every.toSorted((a, b) => first(a) - first(b))) {
-    if (asked.length && !asked.includes(map) && before.maps[map]) seen[map] = programsOf(before, map);
-    else {
-      seen[map] = await record(map);
-      const known = new Set(before.maps[map] ? programsOf(before, map).map((program) => JSON.stringify(Object.values(program))) : []),
-        fresh = seen[map].filter(({ vertex, fragment, attributes }) => !known.has(JSON.stringify([vertex, fragment, attributes]))).length;
-      console.log(`${map}: ${seen[map].length} programs, ${fresh} of them new`);
+  for (const quality of ["high", "low"])
+    for (const map of every.toSorted((a, b) => first(a) - first(b))) {
+      const name = listed(map, quality);
+      if (asked.length && !asked.includes(map) && before.maps[name]) seen[name] = programsOf(before, name);
+      else {
+        seen[name] = await record(map, quality);
+        const known = new Set(before.maps[name] ? programsOf(before, name).map((program) => JSON.stringify(Object.values(program))) : []),
+          fresh = seen[name].filter(
+            ({ vertex, fragment, attributes }) => !known.has(JSON.stringify([vertex, fragment, attributes])),
+          ).length;
+        console.log(`${name}: ${seen[name].length} programs, ${fresh} of them new`);
+      }
     }
-  }
   // A line of the list on each line of the file, so that a search or a change shows only its own.
   const { lines, programs, maps } = listPrograms(seen),
     rows = (list) => `[\n${list.map((row) => JSON.stringify(row)).join(",\n")}\n]`;
