@@ -17,7 +17,7 @@ export async function rows(sql, env = process.env, ask = once) {
   return /\bGROUP BY\b/i.test(sql) ? likeliest(answers) : together(answers);
 }
 
-/** What comes up most often, the larger of two as common. */
+/** What comes up most often; of two as common, the one with the larger `size`. */
 function usual(values, size) {
   const times = new Map();
   for (const v of values) times.set(v, (times.get(v) ?? 0) + 1);
@@ -30,7 +30,7 @@ export function likeliest(answers) {
   return JSON.parse(usual(full, (text) => text.length) ?? "[]");
 }
 
-/** Single reports: every one that any answer holds, as many times as most of the answers that hold it say. Newest first. */
+/** Single reports: every one that any answer holds, as many times as most of the answers that hold it say, or fewer. Newest first. */
 export function together(answers) {
   const found = new Map();
   for (const answer of answers) {
@@ -42,7 +42,7 @@ export function together(answers) {
     for (const [key, times] of here) found.set(key, [...(found.get(key) ?? []), times]);
   }
   return [...found]
-    .flatMap(([key, times]) => Array.from({ length: usual(times, Number) }, () => JSON.parse(key)))
+    .flatMap(([key, times]) => Array.from({ length: usual(times, (n) => -n) }, () => JSON.parse(key)))
     .sort((a, b) => String(b.timestamp ?? "").localeCompare(String(a.timestamp ?? "")));
 }
 

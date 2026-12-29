@@ -11,6 +11,8 @@ test("reports missing from some answers are all found, and none is counted twice
   // b came in twice within a second; one copy of the database holds everything double.
   const answers = [[], [b, b, a], [a], [b, b, b, b, a, a, c, c], [b, b, a, c], [c]];
   assert.deepEqual(together(answers), [b, b, a, c]);
+  // Found as often once as twice: once.
+  assert.deepEqual(together([[a, a], [a]]), [a]);
   let asked = 0;
   const found = await rows("SELECT timestamp FROM field_reports", {}, async () => answers[asked++] ?? []);
   assert.equal(asked, 10);
