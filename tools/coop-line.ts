@@ -3,7 +3,7 @@
 // for a few minutes and times every snapshot. What is uneven here is the room or
 // the road from it; what is uneven only on a page is the page
 // (.github/workflows/coop-profile.yml, "line").
-//   COOP_URL=https://bellummagnum.com node <bundle> --maps gallipoli,ypres --seconds 90 [--players 2] [--times 5]
+//   COOP_URL=https://bellummagnum.com node <bundle> --maps gallipoli,ypres --seconds 90 [--players 2] [--times 5] [--loading 4]
 // COOP_TRIAL_URL and COOP_TRIAL_KEY time a second server in turn with the first,
 // battle for battle (docs/BATTLE_SERVERS.md).
 import * as side from "./coop-sim-side";
@@ -23,7 +23,8 @@ const live = process.env.COOP_URL ?? "https://bellummagnum.com",
     return { Origin: origin.replace(/^ws/, "http"), ...key };
   },
   seconds = Number(flag("seconds", "90")),
-  players = Number(flag("players", "2"));
+  players = Number(flag("players", "2")),
+  loading = Number(flag("loading", "4"));
 
 // Node has a sessionStorage of its own by now, one for the whole process: with it
 // both players would hold the same seat and put each other out for ever.
@@ -70,6 +71,9 @@ async function play(map: string, base: string) {
     ownLate = Math.max(ownLate, now - last - 5);
     last = now;
   }, 5);
+  // As a page does as it opens (src/boot.ts), and the time it then takes to load the battlefield.
+  await fetch(new URL(`${url.pathname}/soon`, base), { method: "POST", headers: headersFor(base) }).catch(() => undefined);
+  await delay(loading * 1000);
   const began = performance.now();
   const crew = Array.from({ length: players }, () => ({
     arrivals: [] as Arrival[],
@@ -79,11 +83,13 @@ async function play(map: string, base: string) {
   }));
   const clients: InstanceType<typeof side.CoopClient>[] = [];
   for (const one of crew) {
+    const asked = performance.now(),
+      mark = (label: string) => void one.marks.push(`${label} after ${((performance.now() - asked) / 1000).toFixed(1)} s`);
     const client = new side.CoopClient(
       url,
       "rifleman",
       {
-        waiting: () => {},
+        waiting: () => mark("seated"),
         state: () => {},
         rematch: () => {},
         reconnecting: () => one.errors.push("connection lost"),
@@ -99,7 +105,7 @@ async function play(map: string, base: string) {
       },
       shown: () => {},
       input: () => {},
-      mark: (label) => void one.marks.push(`${label} at ${((performance.now() - began) / 1000).toFixed(1)} s`),
+      mark,
     };
     clients.push(client);
     await delay(1500);

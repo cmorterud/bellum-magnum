@@ -58,6 +58,11 @@ if (phoneVisit.on) {
   if (deploysItself(params) && field) {
     const mode = modeOf(field, params.get("mode") ?? undefined).id,
       room = params.get("coop");
+    // A new battle's server takes seconds to start (docs/BATTLE_SERVERS.md): it does so while this page loads.
+    if (room && import.meta.env.VITE_COOP_URL && !params.has("coopReview"))
+      void fetch(new URL(`/coop/${encodeURIComponent(room)}/soon`, import.meta.env.VITE_COOP_URL), { method: "POST" }).catch(
+        () => undefined,
+      );
     raiseCover(
       room
         ? coverCard(isBattleRoom(room) ? "Joining the battle at" : "Joining your friends at", field)
