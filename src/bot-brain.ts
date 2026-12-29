@@ -51,6 +51,7 @@ import { goingOver, waitInLine, waveFlag, wavePlace, wavePoint, waveRules, waveS
 import { calledFlag } from "./ai/call";
 import { lullCommand, spares } from "./lull";
 import { slipsBy } from "./squad-job";
+import { jobManCommand, shieldedBy } from "./job-men";
 import { justBack } from "./safe-spawn";
 import { mapTraits } from "./map-traits";
 import { heldFire } from "./ai/stand";
@@ -177,7 +178,7 @@ export function botCommand(g: Game, p: Soldier): Command {
   searchWork.room = botWorkRules.ceiling * g.scheduler.pace - g.scheduler.usedAll(g.tick);
   searchWork.floor = botWorkRules.decisionFloor;
   try {
-    return lullCommand(g, p, jobBotCommand(g, p, pickBotCommand(g, p)));
+    return lullCommand(g, p, jobManCommand(g, p) ?? jobBotCommand(g, p, pickBotCommand(g, p)));
   } finally {
     searchWork.room = Infinity;
     searchWork.floor = Infinity;
@@ -446,7 +447,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       const d = dist(q, p);
       // At night an unlit soldier is only seen close up (src/night.ts).
       if (d >= Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q))) return false;
-      if (holdsFire(p, d) || heldFire(g, p, d) || spares(g, p, d) || slipsBy(g, p, q, d)) return false;
+      if (holdsFire(p, d) || heldFire(g, p, d) || spares(g, p, d) || slipsBy(g, p, q, d) || shieldedBy(g, p, q, d)) return false;
       if (d > botEngagementCap && q.id !== p.target && ++farLooks > farLookRules.perLook) return false;
       return sightClear(g, p, q);
     };

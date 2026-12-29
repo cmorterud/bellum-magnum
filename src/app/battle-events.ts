@@ -273,10 +273,10 @@ export function handle(e: Event) {
       window.setTimeout(() => audio && playWhistle(audio, null, 0.08, e.phase === "next"), e.phase === "next" ? 900 : 0);
     if (e.phase === "laid" || e.phase === "pulled") sound(e.team === game.localPlayer.team ? 660 : 300, 0.5, 0.05);
   }
-  // A squad's job (src/squad-job.ts): the field telephone brings it, a short call at the bomb, and our whistle when it is done.
+  // A squad's job (src/squad-job.ts): the field telephone brings it, a short call at the bomb or when the men are found, and our whistle when it is done.
   if (e.type === "job") {
     if (e.phase === "offered") audio?.fieldTelephone("ready", 0.05);
-    if (e.phase === "set" || e.phase === "stopped") sound(e.phase === "set" ? 660 : 300, 0.5, 0.05);
+    if (e.phase === "set" || e.phase === "stopped" || e.phase === "found") sound(e.phase === "stopped" ? 300 : 660, 0.5, 0.05);
     if (e.phase === "won" && audio) playWhistle(audio, null, 0.08, true);
   }
   if (e.type === "whistle" && audio && dist(listener, e.at) < 120) {
