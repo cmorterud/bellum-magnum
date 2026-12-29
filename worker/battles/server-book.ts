@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { ServerHours } from "../plan-use";
 import type { BattlesEnv } from "./env";
 
 /** Servers that may run at once, and the hours of them in a month, unless the deploy says otherwise. */
@@ -30,7 +31,8 @@ export class ServerBook extends DurableObject<BattlesEnv> {
     sql.exec(`DELETE FROM servers WHERE updated < ?`, now - serverExpiryMs);
     const others = sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM servers WHERE room <> ?`, room).one().n;
     if (others >= limit(this.env.COOP_MAX_SERVERS, defaultServers)) return false;
-    if (this.monthMs(now) >= limit(this.env.COOP_SERVER_HOURS, defaultHours) * 3_600_000) return false;
+    const month = this.hours(now);
+    if (month.hours >= month.limit) return false;
     sql.exec(`INSERT INTO servers (room, updated) VALUES (?, ?) ON CONFLICT (room) DO UPDATE SET updated = excluded.updated`, room, now);
     return true;
   }
@@ -48,7 +50,9 @@ export class ServerBook extends DurableObject<BattlesEnv> {
       sql.exec(`INSERT INTO servers (room, updated) VALUES (?, ?) ON CONFLICT (room) DO UPDATE SET updated = excluded.updated`, room, now);
   }
 
-  private monthMs(now: number) {
-    return this.ctx.storage.sql.exec<{ ms: number }>(`SELECT ms FROM months WHERE month = ?`, monthOf(now)).toArray()[0]?.ms ?? 0;
+  /** How long servers have run this month, and the most they may. */
+  hours(now = Date.now()): ServerHours {
+    const ms = this.ctx.storage.sql.exec<{ ms: number }>(`SELECT ms FROM months WHERE month = ?`, monthOf(now)).toArray()[0]?.ms ?? 0;
+    return { hours: ms / 3_600_000, limit: limit(this.env.COOP_SERVER_HOURS, defaultHours) };
   }
 }

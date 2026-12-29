@@ -16,6 +16,7 @@ function world(answers: { look?: Place; start?: Place; here?: boolean; env?: Par
       sent.push(request);
       return Response.json({ map: "trenches" });
     },
+    hours: async () => ({ hours: 0, limit: 100 }),
   };
   const here = { inUse: async () => !!answers.here, fetch: vi.fn(), currentSetup: async () => null };
   const env = { BATTLES: battles, BUILD: "abc1234", COOP_ROOMS: { getByName: () => here }, ...answers.env } as unknown as Env;

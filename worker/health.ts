@@ -1,11 +1,10 @@
+import type { BattlePlaceEnv } from "./battle-place";
 import { healthPage } from "./health-page";
 import { healthQueries, type Ask } from "./health-queries";
 import {
-  freeRequests,
   healthChecks,
   loadList,
   loadSummary,
-  requestsPerPlayerMinute,
   sameErrors,
   visitList,
   type ErrorRow,
@@ -19,7 +18,7 @@ import type { PlayingEnv } from "./playing-now";
 
 // The owner's page at /health and its numbers at /health/data, opened with the
 // same private link as /playing (worker/owner-only.ts, docs/HEALTH.md).
-export interface HealthEnv extends Pick<PlayingEnv, "PLAYING_NOW"> {
+export interface HealthEnv extends Pick<PlayingEnv, "PLAYING_NOW">, Pick<BattlePlaceEnv, "BATTLES"> {
   ANALYTICS_SQL?: AnalyticsSQLBinding;
   BUILD?: string;
 }
@@ -103,7 +102,7 @@ export async function healthReport(env: HealthEnv, nowMs: number, midnight: numb
     if (answers.length && (answers.length < tries || sizes.size > 1 || sizes.has(0))) await again(moreTries);
     return (likeliest(answers) as T[] | undefined) ?? null;
   };
-  const [playing, people, days, hours, events, loadRows, maps, errors, pageErrors, blocked, rooms, objects] = await Promise.all([
+  const [playing, people, days, hours, events, loadRows, maps, errors, pageErrors, blocked, rooms, objects, servers] = await Promise.all([
     Promise.resolve()
       .then(() => env.PLAYING_NOW.getByName("now").report(midnight * 1000))
       .catch(() => null),
@@ -116,8 +115,11 @@ export async function healthReport(env: HealthEnv, nowMs: number, midnight: numb
     ask<ErrorRow>(asks.errors),
     ask<ErrorRow>(asks.pageErrors),
     ask<ErrorRow & { directive: string; source: string }>(asks.blocked),
-    ask<{ player_minutes: number }>(asks.rooms),
+    ask<{ player_minutes: number; room_minutes: number }>(asks.rooms),
     ask<{ requests: number }>(asks.objects),
+    Promise.resolve()
+      .then(() => env.BATTLES!.hours())
+      .catch(() => null),
   ]);
   const count = (what: "played" | "opened") => ({
     hour: people?.[0]?.[`${what}_hour`] ?? 0,
@@ -148,11 +150,13 @@ export async function healthReport(env: HealthEnv, nowMs: number, midnight: numb
         ...pageErrors,
         ...blocked.map(({ directive, source, ...row }) => ({ ...row, build: "", map: "", message: `${directive} blocked ${source}` })),
       ],
-    allowance: rooms &&
+    plan: rooms &&
       objects && {
-        used: Math.round((rooms[0]?.player_minutes ?? 0) * requestsPerPlayerMinute + (objects[0]?.requests ?? 0)),
-        of: freeRequests,
+        requests: objects[0]?.requests ?? 0,
+        playerMinutes: rooms[0]?.player_minutes ?? 0,
+        roomMinutes: rooms[0]?.room_minutes ?? 0,
       },
+    servers,
   };
   return { ...parts, checks: healthChecks(parts) };
 }

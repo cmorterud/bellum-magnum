@@ -1,3 +1,5 @@
+import { monthStart } from "./plan-use";
+
 // What the owner's health page asks of the Analytics Engine datasets, through
 // the Worker's SQL binding (docs/HEALTH.md). COUNT, SUM and AVG already allow
 // for sampling; MAX and MIN are refused on these tables, so
@@ -71,14 +73,14 @@ export function healthQueries(now: number, midnight: number) {
       query: `SELECT 'csp' AS kind, blob2 AS directive, blob3 AS source, argMax(blob4, timestamp) AS place, argMax(blob6, timestamp) AS browser, argMax(blob7, timestamp) AS os, COUNT(*) AS reports, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${reports} WHERE timestamp >= $from AND index1 = 'csp' GROUP BY directive, source ORDER BY last DESC LIMIT 30`,
       params: { from: iso(since.week) },
     },
-    // What online play has used of the free plan's day, which begins at midnight UTC.
+    // What online play has used of the month's plan (worker/plan-use.ts). A room leaves one line a minute.
     rooms: {
-      query: `SELECT SUM(double3) AS player_minutes FROM events.analyticsEngine.coop_room_stats WHERE timestamp >= $from AND blob1 = 'minute'`,
-      params: { from: iso(Math.floor(now / day) * day) },
+      query: `SELECT SUM(double3) AS player_minutes, COUNT(*) AS room_minutes FROM events.analyticsEngine.coop_room_stats WHERE timestamp >= $from AND blob1 = 'minute'`,
+      params: { from: iso(monthStart(now)) },
     },
     objects: {
       query: `SELECT COUNT(*) AS requests FROM events.durableObjectsInvocations WHERE timestamp >= $from`,
-      params: { from: iso(Math.floor(now / day) * day) },
+      params: { from: iso(monthStart(now)) },
     },
   } satisfies Record<string, Ask>;
 }
