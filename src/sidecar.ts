@@ -424,7 +424,7 @@ export function board(g: Game, b: Sidecar, p: Soldier, seat: SeatName) {
 }
 
 // Off by the nearest clear side: each over his own side, the gunner over the tail.
-function exitPoint(g: Game, b: Sidecar, seat: SeatName): V3 {
+export function exitPoint(g: Game, b: Sidecar, seat: SeatName): V3 {
   const r = rulesOf(b),
     rear = b.solo ? -r.back : seatPlaces.gunner.f;
   const sides: [number, number][] =

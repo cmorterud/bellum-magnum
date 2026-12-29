@@ -26,6 +26,7 @@ import { captureSpeed } from "../combat-rules";
 import { canDropEmptyFlame, flameRules, nearestFlame } from "../flamethrower";
 import { nearestDrop } from "../weapon-drops";
 import { nearSlide } from "../timber-slides";
+import { comingAboard } from "../section-ride";
 import { machineLabel, nearbySidecar, rideOf, rulesOf, seatLabel } from "../sidecar";
 import { scoped, type Loadout } from "../loadouts";
 import { kitName } from "../loadout-picker";
@@ -618,7 +619,8 @@ export function hud(host: HudHost, now: number) {
     else if (seat === "gunner")
       staged.ammo = `${head}<strong>${bike.gun.ammo}<em> / ${bike.gun.reserve}</em></strong><small>${bike.gun.reloadAt ? "RELOADING" : "HOLD TO FIRE"}　 ${useKey} · GET OFF</small>`;
     else staged.ammo += `${head}<small>${useKey} · GET OFF</small>`;
-    staged.capture = "";
+    const coming = comingAboard(host.game, p);
+    staged.capture = coming ? `<small><b>${coming === 1 ? "ONE" : "TWO"} OF YOUR MEN GETTING IN</b></small>` : "";
   } else if (p.hp > 0 && !gun && !nearby && !ground && host.game.sidecars.list.length) {
     const near = nearbySidecar(host.game, p);
     if (near) {
