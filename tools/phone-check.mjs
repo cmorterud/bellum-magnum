@@ -94,7 +94,7 @@ async function simulated() {
       { type, x, y, start },
     );
   return {
-    query: "",
+    query: process.env.PHONE_QUERY ?? "",
     goto: (url) => page.goto(url),
     run: (fn, arg) => page.evaluate(fn, arg),
     async slide(from, to, holdMs) {
@@ -123,6 +123,44 @@ async function simulated() {
     },
     close: () => browser.close(),
   };
+}
+
+/** What iOS and WebKit say about a page that died: crash reports, and who ended it. */
+async function whyItDied() {
+  const { readdir, readFile, stat } = await import("node:fs/promises");
+  const folder = `${process.env.HOME}/Library/Logs/DiagnosticReports`;
+  for (const name of await readdir(folder).catch(() => [])) {
+    const path = `${folder}/${name}`;
+    if (!name.endsWith(".ips") || !/WebKit|WebContent|Safari/.test(name) || Date.now() - (await stat(path)).mtimeMs > 20 * 60_000) continue;
+    const text = await readFile(path, "utf8"),
+      told = JSON.parse(text.slice(text.indexOf("\n")));
+    const thread = told.threads?.find((t) => t.triggered) ?? told.threads?.[0];
+    console.log("CRASH", name, JSON.stringify({ exception: told.exception, termination: told.termination, asi: told.asi }).slice(0, 1500));
+    console.log(
+      (thread?.frames ?? [])
+        .slice(0, 25)
+        .map((f) => `  ${told.usedImages?.[f.imageIndex]?.name} ${f.symbol ?? f.imageOffset}`)
+        .join("\n"),
+    );
+  }
+  const about =
+    '(process CONTAINS "Safari" OR process CONTAINS "WebKit") AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "memory limit" OR eventMessage CONTAINS[c] "unresponsive" OR eventMessage CONTAINS[c] "context lost")';
+  const log = execFileSync(
+    "xcrun",
+    ["simctl", "spawn", "booted", "log", "show", "--last", "4m", "--style", "compact", "--predicate", about],
+    {
+      encoding: "utf8",
+      maxBuffer: 1e8,
+      timeout: 90_000,
+    },
+  );
+  console.log(
+    `LOG\n${log
+      .split("\n")
+      .slice(-60)
+      .map((l) => l.slice(0, 400))
+      .join("\n")}`,
+  );
 }
 
 const phone = await (simulator ? simulated() : emulated());
@@ -213,6 +251,10 @@ try {
   facts.memoryLoaded = phone.memory();
   must(!(await phone.run(() => !!document.querySelector(".loading-cover.failed"))), `loaded in ${facts.loadSeconds} s`);
   await phone.shot("2-ready");
+  // Memory from here on, which is where a phone would give up.
+  const watch =
+    simulator && setInterval(() => console.log("memory", Math.round((Date.now() - began) / 1000), JSON.stringify(phone.memory())), 4000);
+  if (watch) watch.unref();
   await tap(".cover-go");
   await until("the way in", () => window.__matchState().started, 30_000);
   await until("the touch controls", () => document.querySelector(".touch-play")?.hidden === false, 30_000);
@@ -267,6 +309,7 @@ try {
 } catch (error) {
   errors.push(String(error));
   await phone.shot("failed").catch(() => {});
+  if (simulator) await whyItDied().catch((e) => console.log(String(e).slice(0, 500)));
   facts.cover = await phone.run(() => document.querySelector(".loading-cover")?.textContent ?? "").catch(() => "");
 }
 await phone.close();
