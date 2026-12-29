@@ -320,7 +320,8 @@ export const setPieces = [
     file: "ypres.jpg",
     map: "trenches",
     size: [640, 400],
-    warm: 300,
+    // Just after a shell in the distance: its flash looks like the sun through the smoke.
+    warm: 306,
     setup: async (review) => {
       await review("flood(360)");
       return {};
