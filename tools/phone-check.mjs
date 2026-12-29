@@ -158,8 +158,25 @@ try {
   });
   console.log(JSON.stringify(facts.device));
   await phone.shot("1-start");
+  // What the page hears of a touch, for when one goes astray.
+  await phone.run(() => {
+    window.__heard = [];
+    for (const type of ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "click"])
+      addEventListener(
+        type,
+        (e) => window.__heard.push(`${type} ${Math.round(e.clientX ?? 0)},${Math.round(e.clientY ?? 0)} ${e.target?.className ?? ""}`),
+        true,
+      );
+  });
   const began = Date.now();
   await tap(".phone-go");
+  await delay(3000);
+  facts.firstTap = await phone.run(() => ({
+    heard: window.__heard.slice(0, 12),
+    cover: !!document.querySelector(".loading-cover"),
+    page: document.body.innerText.slice(0, 300),
+  }));
+  console.log(JSON.stringify(facts.firstTap));
   await until("the battle to load", () => !!document.querySelector(".loading-cover.ready, .loading-cover.failed"), 240_000);
   facts.loadSeconds = (Date.now() - began) / 1000;
   facts.memoryLoaded = phone.memory();

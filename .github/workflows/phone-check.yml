@@ -44,9 +44,23 @@ jobs:
       - name: Play
         run: |
           npx vite preview --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
-          sleep 3
+          # A phone just started keeps the Mac busy for minutes; play once it is done.
+          for i in $(seq 40); do
+            busy=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            [ "$busy" -lt 12 ] && break
+            sleep 6
+          done
           uptime
           node tools/phone-check.mjs --simulator
+      # Small copies in the log too, for a reader who cannot open artifacts.
+      - name: Pictures
+        if: always()
+        run: |
+          cd playtest-artifacts/phone
+          for f in *.png; do
+            sips -Z 480 -s format jpeg -s formatOptions 45 "$f" --out small.jpg > /dev/null
+            echo "PICTURE $f $(base64 -i small.jpg | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
