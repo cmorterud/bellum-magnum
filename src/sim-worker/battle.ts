@@ -11,6 +11,7 @@ import { localSoldierSnapshot, soldierSnapshot } from "../coop/soldier-snapshot"
 import type { MapDefinition } from "../map";
 import { playsItself } from "../missions/director";
 import { prepareNavigation } from "../navigation";
+import { tryRifles } from "../rifle-trial";
 import type { Event } from "../sim-types";
 import { Game } from "../simulation";
 import { takeCommand, warmTankRoutes } from "../tanks";
@@ -44,6 +45,7 @@ export class WorkerBattle {
       wounds: b.wounds,
       stepTicks: b.stepTicks,
     });
+    tryRifles(this.game, b.rifles);
     this.game.closingTicks = b.closingTicks ?? 0;
     this.game.selectLoadout(this.game.localPlayer, b.loadout);
     if (b.bots) {
