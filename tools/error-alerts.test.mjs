@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { code, parseTold, pattern, plan, rules } from "./error-alerts.mjs";
+import { alarmRules, pattern } from "../src/error-pattern.ts";
+import { code, parseTold, plan, rules } from "./error-alerts.mjs";
 
 const now = Date.parse("2026-12-29T12:00:00Z");
 const row = (message, over = {}) => ({
@@ -46,8 +47,8 @@ test("a known error is told only when it jumps", () => {
 
 test("one crashed page or cut-off room is no alarm, three are", () => {
   const lost = (n) => many(n, "The page closed without warning (battle)", { kind: "lost", location: "", stack: "" });
-  assert.equal(plan(undefined, lost(rules.newCrash - 1), [], now).action, "none");
-  assert.match(plan(undefined, lost(rules.newCrash), [], now).body, /Crashed pages, 3 reports/);
+  assert.equal(plan(undefined, lost(alarmRules.newCrash - 1), [], now).action, "none");
+  assert.match(plan(undefined, lost(alarmRules.newCrash), [], now).body, /Crashed pages, 3 reports/);
   assert.equal(plan(undefined, [row("[room] The room stopped in the middle of a battle", { kind: "server" })], [], now).action, "none");
 });
 

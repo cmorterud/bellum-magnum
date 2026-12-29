@@ -11,20 +11,14 @@
 //
 // The repository is public and anyone can send the server a made-up report, so
 // report text only appears as code, short, without addresses.
-import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { jumpAt, newsAt, pattern, unlinked } from "../src/error-pattern.ts";
 import { rows } from "./analytics-engine.mjs";
 
 export const title = "Players are hitting errors";
 const marker = "<!-- error-alerts -->";
 const day = 24 * 3600e3;
 export const rules = {
-  /** Reports in a day before a pattern counts as new. Crashed pages and cut-off rooms can be a power cut or Cloudflare moving a room: one alone says little. */
-  newError: 1,
-  newCrash: 3,
-  /** A known error is told again from this many a day, at this many times its usual. */
-  jumpFrom: 5,
-  jumpTimes: 3,
   /** The issue closes after this long without any of its errors. */
   quietMs: 3 * day,
   historyDays: 30,
@@ -32,19 +26,6 @@ export const rules = {
   shown: 10,
   remembered: 150,
 };
-
-/** The same error in every build: no numbers, build hashes or shortened names. */
-export function pattern(kind, message, location) {
-  const plain = String(message ?? "")
-    .replace(/^\[frame\] /, "")
-    .replace(/(?<![\w$.])[\w$]{1,3}(?=[.[(])/g, "_")
-    .replace(/\d+/g, "#");
-  const file = String(location ?? "")
-    .replace(/^.*@/, "")
-    .replace(/:\d+(:\d+)?$/, "")
-    .replace(/-[\w-]{8}(?=\.\w+$)/, "");
-  return createHash("sha256").update(`${kind}|${plain}|${file}`).digest("hex").slice(0, 12);
-}
 
 const count = (row) => Math.max(1, Number(row.weight) || 1);
 // Cloudflare writes "2026-12-28 19:29:29", in UTC.
@@ -79,26 +60,21 @@ export function usual(history) {
   return a;
 }
 
-const uncertain = (g) => g.kind === "lost" || /stopped in the middle of a battle/.test(g.message);
-
 /** Which patterns to tell of, and why. `told` holds the most reports a day each was told at. */
 export function alerts(groups, before, told) {
   return groups.flatMap((g) => {
     const known = told[g.id],
       daily = before.get(g.id);
-    if (known === undefined && daily === undefined)
-      return g.reports >= (uncertain(g) ? rules.newCrash : rules.newError) ? [{ ...g, why: "new" }] : [];
-    const bar = Math.max(rules.jumpFrom, rules.jumpTimes * Math.max(daily ?? 0, known?.reports ?? 0));
+    if (known === undefined && daily === undefined) return g.reports >= newsAt(g.kind, g.message) ? [{ ...g, why: "new" }] : [];
+    const bar = jumpAt(Math.max(daily ?? 0, known?.reports ?? 0));
     return g.reports >= bar ? [{ ...g, why: "jump" }] : [];
   });
 }
 
 /** Report text as code: nothing in it can be a link, a mention or markup. */
 export function code(text, max = 160) {
-  const plain = String(text ?? "")
-    .replace(/\b[a-z][\w+.-]*:\/\/\S*/gi, "(address)")
-    .replace(/\S+@\S+\.[a-z]{2,}\b(?!:\d)/gi, "(address)")
-    .replace(/[`|<>\r\n\p{Cc}]+/gu, " ")
+  const plain = unlinked(text, max * 2)
+    .replace(/[`|<>]+/g, " ")
     .trim()
     .slice(0, max);
   return `\`${plain || "(none)"}\``;

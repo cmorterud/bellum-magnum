@@ -42,7 +42,11 @@ jobs:
           sparse-checkout: |
             tools/error-alerts.mjs
             tools/analytics-engine.mjs
+            src/error-pattern.ts
           sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
       - name: Look for new errors
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

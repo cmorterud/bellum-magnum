@@ -104,6 +104,11 @@ and 3 times its usual number. A crashed page or a cut-off room needs 3 in a day.
 More trouble comes as comments, and the issue closes after 3 days without any of it.
 The issue is public: report text shows only as short code, without addresses.
 
+The Worker also **emails** the owner within a few minutes (`worker/error-watch.ts`),
+by the same rules (`src/error-pattern.ts`), at most once every 15 minutes and 12
+times a day. It needs the Worker's secret `OWNER_EMAIL`
+([PLAYING_NOW.md](PLAYING_NOW.md#emails)); without it nothing is sent.
+
 GitHub starts scheduled runs when it has room, hours apart at times, so the
 check also runs after PR checks, production deploys and a few other workflows.
 Run it by hand with **Only say what it would do** to test it.
