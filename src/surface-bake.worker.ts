@@ -23,7 +23,7 @@ function draw(kind: BakeKind): GroundSet {
   return kind === "ground-atlas" ? { ...groundSurfacePixels(field!.map), churn: churnOf(field!.map) } : bakeSurface(kind);
 }
 
-async function bake(kind: BakeKind): Promise<GroundSet> {
+async function bake(kind: BakeKind, keptOnly = false): Promise<GroundSet | undefined> {
   const name = nameOf(kind),
     found = await kept.take(name);
   if (found) {
@@ -32,6 +32,7 @@ async function bake(kind: BakeKind): Promise<GroundSet> {
     const [columns, rows] = new Uint32Array(size.slice().buffer);
     return { diffuse, normal, gloss, churn: { columns, rows, values: new Float32Array(values.slice().buffer) } };
   }
+  if (keptOnly) return undefined;
   const { diffuse, normal, gloss, churn } = draw(kind),
     bytes = (v: Uint32Array | Float32Array) => new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
   kept.keep(name, [diffuse, normal, gloss, ...(churn ? [bytes(new Uint32Array([churn.columns, churn.rows])), bytes(churn.values)] : [])]);
@@ -78,7 +79,7 @@ function answer(message: Exclude<BakeRequest, { type: "ground" | "keep" | "ahead
   if (message.type === "crowns") return keeping(ofField(`crowns-${fingerprint(message)}`), () => farCrownArrays(message.boxes));
   if (message.type === "hands")
     return keeping(`hands-${fingerprint(message)}`, () => message.poses.map(([side, pose]) => packMesh(viewHandGeometry(side, pose))));
-  return bake(message.kind);
+  return bake(message.kind, message.kept);
 }
 
 /** Kept open while the visitor reads: the first one starts the graphics driver, 0.3 s that the battle would wait for. */

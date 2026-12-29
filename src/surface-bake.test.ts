@@ -70,6 +70,54 @@ describe("surface bake", () => {
     // Nothing is baked twice.
     expect(ports.flatMap((p) => p.sent)).toHaveLength(3);
   });
+  it("begins in plain colours where it may, and draws them one at a time once the battle is on", async () => {
+    vi.useFakeTimers();
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 1),
+      wood = { ...blank(), width: 2, height: 1 },
+      steel = { ...blank(), width: 1, height: 1 },
+      leaves = blank(),
+      kept = blank();
+    const one = new Uint8Array([1, 2, 3, 255]);
+    baker.plain = (kind) => (kind === "foliage" ? undefined : { diffuse: one, normal: one, gloss: one });
+    baker.fill(wood, "wood", "diffuse");
+    baker.fill(steel, weaponBake("steel", 64), "diffuse");
+    baker.fill(kept, "brick", "diffuse");
+    baker.fill(leaves, "foliage", "diffuse");
+    expect(ports[0].sent[0]).toEqual({ type: "bake", kind: "wood", kept: true });
+    ports[0].answer(undefined);
+    ports[0].answer(undefined);
+    // Drawn on an earlier visit: sharp from the start.
+    ports[0].answer(set(5));
+    expect(kept._levels[0]).toEqual(set(5).diffuse);
+    expect(wood._levels[0]).toEqual(new Uint8Array([...one, ...one]));
+    // The leaves are worth the wait, and all it waits for.
+    let settled = false;
+    const settling = runSliced(baker.settle()).then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(settled).toBe(false);
+    ports[0].answer(set(6));
+    await vi.advanceTimersByTimeAsync(100);
+    await settling;
+    expect(baker.blunt).toBe(true);
+    const sent = ports[0].sent.length,
+      sharpening = baker.sharpen();
+    expect(ports[0].sent.slice(sent)).toEqual([{ type: "bake", kind: "weapon-steel-64" }]);
+    await vi.advanceTimersByTimeAsync(300);
+    ports[0].answer(set(7));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(steel._levels[0]).toEqual(set(7).diffuse);
+    // It rests as long as that took.
+    expect(ports[0].sent).toHaveLength(sent + 1);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(ports[0].sent.at(-1)).toEqual({ type: "bake", kind: "wood" });
+    ports[0].answer(set(8));
+    await vi.advanceTimersByTimeAsync(500);
+    await sharpening;
+    expect(wood._levels[0]).toEqual(set(8).diffuse);
+    expect(ports[0].sent.at(-1)).toEqual({ type: "keep" });
+    vi.useRealTimers();
+  });
   it("sends no picture while the graphics driver is busy, and all of them once it is free", async () => {
     const { ports, start } = workers();
     const baker = new SurfaceBaker(start, 1),

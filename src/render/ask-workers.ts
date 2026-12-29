@@ -8,6 +8,8 @@ import { applyLookLight, askForSky, hangSkySteps, type SkyFaces } from "./sky-li
 import { askForPieces } from "./relight";
 import { askForHands } from "./view-arms";
 import { askForWoods } from "./far-woods";
+import { basicComputer } from "../basic-computer";
+import { plainSurface } from "../plain-surfaces";
 import { runSliced, type Work } from "../engine/sliced-work";
 import { installCloakCloth } from "./cloaks";
 import { cloakArmyFor, cloakLooks } from "../cloak-look";
@@ -19,7 +21,11 @@ type Asked = { sky: SkyFaces; hands: Promise<void> };
 export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): Asked {
   const { map } = self;
   baker.survey(map);
-  if (self.afterwards) baker.driverBusy = () => !!self.quiet?.waiting;
+  if (self.afterwards) {
+    baker.driverBusy = () => !!self.quiet?.waiting;
+    // A Chromebook's visitor left after 41 s of loading (2026-12-29), most of it one worker drawing these.
+    if (basicComputer.on) baker.plain = plainSurface;
+  }
   // The page comes to the buildings first, and stood idle for them (2.4 s on Spring Offensive).
   if (map.destruction) askForPieces(self, baker);
   // Soon wanted, and quickly made.
@@ -70,6 +76,16 @@ function* hangSky(self: Renderer, asked?: Asked): Work {
 }
 function* settle(self: Renderer): Work {
   yield* settleBakedSurfaces(self);
-  self.surfaceBaker?.finish();
+  const baker = self.surfaceBaker;
+  if (baker?.blunt && self.afterwards) {
+    self.afterwards.set(
+      "textures",
+      (function* () {
+        void baker.sharpen().then(() => (self.surfaceBaker = undefined));
+      })(),
+    );
+    return;
+  }
+  baker?.finish();
   self.surfaceBaker = undefined;
 }
