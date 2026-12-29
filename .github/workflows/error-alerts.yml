@@ -1,0 +1,55 @@
+name: Error alerts
+
+# Opens an issue, which GitHub emails to the owner, when players or the server
+# meet a new error or one far more often than usual (tools/error-alerts.mjs).
+#
+# GitHub starts scheduled runs when it has room: one asked for every half hour
+# came four times a day (December 2026). So this also runs after the workflows
+# that run most, which covers a busy day and every deploy.
+#
+# Token: COOP_STATS_TOKEN, which can only read analytics (field-reports.yml).
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_run:
+    workflows: [PR checks, Production deploy, GPU runner sweep, README media]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only say what it would do
+        type: boolean
+        default: false
+
+# One at a time, so two runs don't both open an issue. One may wait.
+concurrency:
+  group: error-alerts
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Always main's own copy: a run after a pull request's checks holds none of its code.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/error-alerts.mjs
+            tools/analytics-engine.mjs
+          sparse-checkout-cone-mode: false
+      - name: Look for new errors
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.COOP_STATS_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          node tools/error-alerts.mjs "${args[@]}"

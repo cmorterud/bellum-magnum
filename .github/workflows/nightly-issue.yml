@@ -10,6 +10,7 @@ on:
       - Battlefield audits
       - Co-op profile (live)
       - Co-op simulated match (nightly)
+      - Error alerts
       - Field reports
       - GPU profile
       - GPU runner sweep

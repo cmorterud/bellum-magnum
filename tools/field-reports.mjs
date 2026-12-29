@@ -11,6 +11,7 @@
 // report; --out also saves every row as JSON.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { rows } from "./analytics-engine.mjs";
 
 const argv = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -21,8 +22,6 @@ const hours = Math.min(24 * 92, Math.max(1, Number(option("hours", "168")) || 16
 const build = option("build", "");
 const out = option("out", "");
 if (build && !/^[A-Za-z0-9.+-]{1,64}$/.test(build)) throw new Error("--build takes letters, digits, dots and dashes");
-const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
-if (!account || !token) throw new Error("Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (Account Analytics: Read)");
 
 // Blob and double order: worker/field-reports.ts dataPoint.
 const shared = `blob2 AS build, blob3 AS platform, blob4 AS map, blob5 AS mode, blob6 AS quality, blob7 AS gpu,
@@ -35,31 +34,23 @@ const queries = {
     double11 AS h1000, double12 AS worstMs, double13 AS p50, double14 AS p95, double15 AS p99, double16 AS pageReadyMs,
     double17 AS worstAt, double18 AS worstWorkMs, double19 AS worstDrawMs, _sample_interval AS weight
     FROM field_reports WHERE index1 = 'battle' AND ${where} ORDER BY timestamp DESC LIMIT 10000`,
+  // Pages that crashed (src/open-pages.ts) and the server's own errors (worker/server-faults.ts).
+  lost: `SELECT timestamp, ${shared}, blob11 AS message, double6 AS at, _sample_interval AS weight
+    FROM field_reports WHERE index1 = 'lost' AND ${where} ORDER BY timestamp DESC LIMIT 5000`,
+  server: `SELECT timestamp, blob2 AS build, blob4 AS map, blob11 AS message, blob12 AS location, blob13 AS stack, double6 AS tick
+    FROM field_reports WHERE index1 = 'server' AND ${where} ORDER BY timestamp DESC LIMIT 5000`,
   // What the Content Security Policy (worker/_headers) blocked: worker/csp-reports.ts.
   csp: `SELECT blob2 AS directive, blob3 AS blocked, blob4 AS page, blob5 AS sample, blob6 AS browser, SUM(_sample_interval) AS reports,
     MAX(timestamp) AS last FROM field_reports WHERE index1 = 'csp' AND timestamp > NOW() - INTERVAL '${hours}' HOUR
     GROUP BY directive, blocked, page, sample, browser ORDER BY reports DESC LIMIT 200`,
 };
 
-async function rows(sql) {
-  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/analytics_engine/sql`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-    body: sql,
-  });
-  const text = await response.text();
-  if (!response.ok) {
-    // A dataset nobody has written to yet does not exist.
-    if (/unknown table|does not exist/i.test(text)) return [];
-    throw new Error(`Analytics Engine SQL API ${response.status}: ${text.slice(0, 400)}`);
-  }
-  return JSON.parse(text).data ?? [];
-}
-
 const n = (v) => Number(v) || 0;
 const errors = await rows(queries.errors);
 const battles = await rows(queries.battles);
 const csp = await rows(queries.csp);
+const lost = await rows(queries.lost);
+const server = await rows(queries.server);
 const median = (values) => {
   const s = values.filter(Number.isFinite).sort((a, b) => a - b);
   return s.length ? s[Math.floor((s.length - 1) / 2)] : 0;
@@ -101,7 +92,10 @@ function battleTable(title, key) {
   lines.push("");
 }
 
-lines.push(`${battles.length} battle summaries, ${errors.length} error reports.`, "");
+lines.push(
+  `${battles.length} battle summaries, ${errors.length} error reports, ${lost.length} crashed pages, ${server.length} server errors.`,
+  "",
+);
 if (battles.length) {
   const ready = battles.map((b) => n(b.pageReadyMs)).filter((v) => v > 0);
   lines.push(`Page open to first frame: median ${Math.round(median(ready) / 100) / 10} s over ${ready.length} pages.`, "");
@@ -158,6 +152,29 @@ if (errors.length) {
     lines.push("```", `${g.e.message}`, g.e.stack || "(no stack)", "```", "");
 }
 
+if (lost.length) {
+  lines.push(
+    "## Crashed pages",
+    "",
+    "Pages that were on screen and went without a word: a crashed tab, one closed while it hung, or a power cut. Reported on the next visit.",
+    "",
+    "| Reported | What | Seconds in | Battlefield | Mode | Quality | GPU | Browser | Build |",
+    "| --- | --- | ---: | --- | --- | --- | --- | --- | --- |",
+  );
+  for (const p of lost.slice(0, 40))
+    lines.push(
+      `| ${cell(p.timestamp)} | ${cell(p.message)} | ${n(p.at) < 0 ? "-" : n(p.at)} | ${cell(p.map)}${n(p.coop) ? " (co-op)" : ""} | ${cell(p.mode)} | ${cell(p.quality)} | ${cell(p.gpu)} | ${cell(`${p.browser} on ${p.os}`)} | ${cell(p.build)} |`,
+    );
+  lines.push("");
+}
+if (server.length) {
+  lines.push("## Server errors", "", "| When | Message | Where | Battlefield | Tick | Build |", "| --- | --- | --- | --- | ---: | --- |");
+  for (const e of server.slice(0, 40))
+    lines.push(`| ${cell(e.timestamp)} | ${cell(e.message)} | ${cell(e.location)} | ${cell(e.map)} | ${n(e.tick)} | ${cell(e.build)} |`);
+  lines.push("", "Stacks of the latest:", "");
+  for (const e of server.slice(0, 5)) lines.push("```", `${e.message}`, e.stack || "(no stack)", "```", "");
+}
+
 // Browser-written text (samples, paths): shown as table cells only, never followed.
 if (csp.length) {
   lines.push(
@@ -181,4 +198,6 @@ if (out) {
   writeFileSync(join(out, "errors.json"), JSON.stringify(errors, null, 1));
   writeFileSync(join(out, "battles.json"), JSON.stringify(battles, null, 1));
   writeFileSync(join(out, "csp.json"), JSON.stringify(csp, null, 1));
+  writeFileSync(join(out, "lost.json"), JSON.stringify(lost, null, 1));
+  writeFileSync(join(out, "server.json"), JSON.stringify(server, null, 1));
 }

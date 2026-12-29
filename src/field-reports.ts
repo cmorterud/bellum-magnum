@@ -1,4 +1,5 @@
-// Field reports: what real players' browsers hit. Script errors, and a
+// Field reports: what real players' browsers hit. Script errors, pages that
+// crashed (told by the next visit, src/open-pages.ts), and a
 // summary of how smoothly each battle ran (hitches over 100 ms, frame time
 // percentiles), go to the Worker (worker/field-reports.ts), which keeps them
 // in Workers Analytics Engine for three months. `npm run field-reports` (or
@@ -65,7 +66,18 @@ export interface BattleReport {
   pageReadyMs: number;
 }
 
-export type FieldReport = ErrorReport | BattleReport;
+/** A page that crashed or was closed while it hung, reported by the next one (src/open-pages.ts). */
+export interface LostReport {
+  kind: "lost";
+  context: FieldContext;
+  /** Whether it was still getting ready or in a battle. */
+  stage: "loading" | "ready" | "battle";
+  /** Seconds into the battle when it was last heard from, or -1. */
+  seconds: number;
+}
+export const lostStages: readonly string[] = ["loading", "ready", "battle"] satisfies LostReport["stage"][];
+
+export type FieldReport = ErrorReport | BattleReport | LostReport;
 
 const text = (v: unknown, max: number) => typeof v === "string" && v.length <= max;
 const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
@@ -106,6 +118,11 @@ export function reportProblem(r: unknown): string | null {
     // A page opened before these were sent leaves them out.
     for (const key of ["worstAt", "worstWorkMs", "worstDrawMs"] as const)
       if (x[key] !== undefined && !num(x[key], 0, 3_600_000)) return `Bad ${key}`;
+    return null;
+  }
+  if (x.kind === "lost") {
+    if (!lostStages.includes(x.stage as string)) return "Bad stage";
+    if (!num(x.seconds, -1, 86_400)) return "Bad seconds";
     return null;
   }
   return "Unknown kind";
@@ -299,6 +316,18 @@ export class FieldReporter {
     } catch {
       this.meter = undefined;
     }
+  }
+
+  /** An earlier page of this browser went without a word. */
+  lost(lost: Omit<LostReport, "kind">) {
+    if (this.send) this.post({ kind: "lost", ...lost });
+  }
+
+  /** What this page is doing now, for the note it leaves (src/open-pages.ts). */
+  doing(): Pick<LostReport, "stage" | "seconds"> & { context: FieldContext } {
+    if (!this.meter) return { stage: this.pageReadyMs ? "ready" : "loading", seconds: -1, context: this.context() };
+    const seconds = Math.min(86_400, Math.round((this.clock() - this.battleStartedAt) / 1000));
+    return { stage: "battle", seconds, context: this.battleContext ?? this.context() };
   }
 
   /** How long the page took to draw its first frame (ms since it was opened); kept from the first call. */

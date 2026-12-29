@@ -28,6 +28,7 @@ const described: Record<string, readonly string[]> = {
   "<b>Public battle removals:</b>": ["removedFrom"],
   "<b>Map editor drafts</b>": ["editorDraft"],
   "a co-op reconnect token": ["keptSeat"],
+  "<b>Open pages:</b>": ["openPages"],
   "": ["saveVersion"],
 };
 
