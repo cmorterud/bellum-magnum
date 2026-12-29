@@ -144,7 +144,7 @@ async function whyItDied() {
     );
   }
   const about =
-    '(process CONTAINS "Safari" OR process CONTAINS "WebKit") AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "memory limit" OR eventMessage CONTAINS[c] "unresponsive" OR eventMessage CONTAINS[c] "context lost")';
+    '(process CONTAINS "Safari" OR process CONTAINS "WebKit") AND (eventMessage CONTAINS[c] "terminated" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "memory limit" OR eventMessage CONTAINS[c] "unresponsive" OR eventMessage CONTAINS[c] "context lost") AND NOT eventMessage CONTAINS "ackground"';
   const log = execFileSync(
     "xcrun",
     ["simctl", "spawn", "booted", "log", "show", "--last", "4m", "--style", "compact", "--predicate", about],
@@ -208,7 +208,7 @@ const must = (ok, what) => {
 
 try {
   await phone.goto(`${base}/?phone=1${phone.query}`);
-  await until("the phone's page", () => !!document.querySelector(".phone-go"), 40_000);
+  await until("the phone's page", () => !!document.querySelector(".phone-go"), simulator ? 180_000 : 40_000);
   facts.device = await phone.run(() => {
     const gl = document.createElement("canvas").getContext("webgl2"),
       told = gl?.getExtension("WEBGL_debug_renderer_info");

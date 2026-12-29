@@ -269,7 +269,7 @@ export async function launchSafari(wanted = {}) {
     const json = await res.json();
     if (res.ok && json.value?.sessionId) return new SafariBrowser(driver, endpoint, json.value.sessionId);
     const why = JSON.stringify(json.value).slice(0, 500);
-    if (attempt === 3) {
+    if (attempt === (wanted["safari:useSimulator"] ? 8 : 3)) {
       driver.kill();
       throw Error(`Safari would not start a session in ${attempt} tries: ${why}\n${log}`);
     }

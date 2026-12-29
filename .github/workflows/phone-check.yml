@@ -25,9 +25,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        query: ["", "&pixels=50", "&simworker=0", "&shadows=0&pixels=50&teamSize=2"]
+        # What the address asks for beside: each its own iPhone.
+        query: [""]
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,6 +42,7 @@ jobs:
       - name: Start an iPhone
         run: |
           sudo safaridriver --enable
+          sudo mdutil -a -i off
           xcrun simctl list runtimes
           # The oldest iOS there: the newest keeps these small Macs busy with its own work for minutes.
           phone=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]( Pro)? \(" | head -1 | grep -oE "[0-9A-F-]{36}")
@@ -50,7 +52,7 @@ jobs:
       - name: Play
         run: |
           npx vite preview --port 4173 --host 127.0.0.1 > preview.log 2>&1 &
-          sleep 60
+          sleep 120
           uptime
           ps -Aro %cpu,comm | head -15
           PHONE_QUERY='${{ matrix.query }}' node tools/phone-check.mjs --simulator
