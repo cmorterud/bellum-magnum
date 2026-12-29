@@ -57,6 +57,11 @@
 .pause-fine { margin: 16px 0 0; font-size: 13px; color: #aebcb5; }
 .pause-fine a { color: #eadcae; }
 
+/* For a battle at about 5 frames a second (src/slow-help.ts). */
+.pause-slow { flex: none; padding: 12px 28px; background: #4a2a1ccc; border-left: 3px solid #e7a46b; color: #ffe3cc; }
+.pause-slow h2 { margin: 0 0 4px; font-size: 16px; }
+.pause-slow p { max-width: 90ch; margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+
 .pause-orders { padding: 12px 16px; background: #1f302e; border-left: 3px solid #f3d49a; }
 .pause-orders small { font-size: 12px; color: #d9cb9b; }
 .pause-orders p { margin: 3px 0 0; font-size: 17px; line-height: 1.4; }
