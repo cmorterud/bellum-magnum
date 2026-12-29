@@ -2,9 +2,23 @@
 // field itself, your side in blue and theirs in red, with no man's land between.
 import { rankNames } from "../career";
 import { unanswered } from "../coop/squads";
+import { touchVisit } from "../device-gate";
+import { lightBattle } from "../light-battle";
 import type { Loadout } from "../loadouts";
 import { publicAsset } from "../public-assets";
-import { armyName, fieldById, fieldInfo, fieldPreview, kitNames, publicRotation, publicSeats } from "./catalogue";
+import { saveKeys, saveStore } from "../save-store";
+import {
+  armyName,
+  type Field,
+  fieldById,
+  fieldInfo,
+  fieldPreview,
+  forces,
+  kitNames,
+  lightSize,
+  publicRotation,
+  publicSeats,
+} from "./catalogue";
 import { kitChips, step } from "./controls";
 import { faqHTML, playInView } from "./coop-page";
 import { escapeHTML, html, type Page, Stops } from "./dom";
@@ -43,6 +57,28 @@ const questions: [string, string][] = [
   ["Do I need an account?", "No. Your rank is saved in this browser."],
 ];
 
+/** Into a public battle; a basic computer is offered the light one first, until he has chosen to go online all the same. */
+async function join(site: Site, room: string, field: Field) {
+  const go = () =>
+      site.play(squadQuery({ room, field, side: "blue", mode: "default" }, site.params), coverCard("Joining the battle at", field)),
+    small = fieldById(lightBattle.map)!;
+  // A phone hears that it needs a computer instead.
+  if (!site.choices.now.light || touchVisit.notice || field === small || saveStore.get(saveKeys.onlineAnyway)) return go();
+  const offer = await import("./light-offer").catch(() => undefined);
+  if (!offer) return go();
+  offer.offerLight(
+    `${small.name} · ${forces(small.modes[0], lightSize(small))}`,
+    () => {
+      site.choices.set({ field: small.id });
+      site.deploy();
+    },
+    () => {
+      saveStore.set(saveKeys.onlineAnyway, "1");
+      go();
+    },
+  );
+}
+
 function hero(site: Site, stops: Stops) {
   const box = html(`<section class="s-hero pvp-hero">
     <div class="lines" aria-hidden="true"><div class="line ours"><video muted playsinline loop preload="none" poster="${publicAsset("clips/zerohour.jpg")}" data-src="${publicAsset("clips/zerohour.mp4")}"></video></div><div class="line theirs"><video muted playsinline loop preload="none" poster="${publicAsset("clips/gas.jpg")}" data-src="${publicAsset("clips/gas.mp4")}"></video></div><i class="wire"></i></div>
@@ -70,7 +106,7 @@ function hero(site: Site, stops: Stops) {
     try {
       const { room, field } = await site.online.quickMatch();
       if (!box.isConnected) return;
-      site.play(squadQuery({ room, field, side: "blue", mode: "default" }, site.params), coverCard("Joining the battle at", field));
+      await join(site, room, field);
     } catch {
       say.textContent = unanswered.match;
     }
@@ -107,10 +143,7 @@ function battles(site: Site, stops: Stops) {
       battle = front?.battles.find((b) => b.room === room),
       field = fieldById(battle?.map);
     if (!battle || !field) return;
-    site.play(
-      squadQuery({ room: battle.room, field, side: "blue", mode: "default" }, site.params),
-      coverCard("Joining the battle at", field),
-    );
+    void join(site, battle.room, field);
   });
   return box;
 }
