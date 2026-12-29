@@ -8,7 +8,7 @@ import { idle } from "./command";
 import { finalPhase, finalPhaseTicks, lowThreshold, reinforcementRules } from "./reinforcements";
 import { ReinforcementNotices, outOfReinforcements, reinforcementCountdown, reinforcementTally } from "./reinforcement-hud";
 import { Spectator } from "./spectate";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { trainingMap } from "./training-map";
 import { fortVauxMap } from "./fort-vaux-map";
 import { dominationMap } from "./offensive";

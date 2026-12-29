@@ -4,7 +4,7 @@ import { artilleryRules, requestArtillery } from "./artillery";
 import { botArtilleryTarget } from "./bot-guns";
 import { sightLimit } from "./night";
 import { nightRaidMap } from "./night-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
 import { rifleHeight } from "./combat-rules";

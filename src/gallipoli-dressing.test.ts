@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dugoutParts, gallipoliDressingBoxes, gallipoliDugouts, gallipoliDumps, gallipoliPaths, monashCentre } from "./gallipoli-dressing";
 import { gallipoliMap } from "./gallipoli-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { dist, groundHeight } from "./map";
 import { groundField } from "./ground-surface";
 

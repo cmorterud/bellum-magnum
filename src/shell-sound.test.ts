@@ -9,7 +9,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 vi.setConfig({ testTimeout: 120000 });
 

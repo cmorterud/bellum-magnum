@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { terrainGeometry, TerrainGeometryCache } from "./terrain-geometry";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { groundHeight, testYard } from "./map";
 import { runtimeMap, artilleryExplosionProfile } from "./destruction";

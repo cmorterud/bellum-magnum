@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { equipLoadout, factions, kitFor, riflemanWeapon, switchWeapon } from "./loadouts";
 import { fortVauxMap } from "./fort-vaux-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import {
   armoryFactions,
   issuedTo,

@@ -6,7 +6,7 @@ import { nightRaidMap } from "./night-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { paradosBags, revetmentStyle } from "./trench-dressing";
 import { revetmentMaps, revetmentSize } from "./revetment-surfaces";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 
 it("dresses only the German side of Ypres in concrete", () => {

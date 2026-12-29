@@ -10,7 +10,7 @@ import { railheadMap } from "./railhead-map";
 import { stEloiMap } from "./st-eloi-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { trainingMap } from "./training-map";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 import { verdunOffensiveMap } from "./verdun-map";
 import { villageOffensiveMap } from "./village-map";
 import { zeppelinMap } from "./zeppelin-map";

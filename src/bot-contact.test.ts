@@ -187,7 +187,7 @@ describe("unstick", () => {
   });
 
   it("steps a routeless defender off toward a firing step still far away, and leaves one at its step alone", async () => {
-    const { trenchMap } = await import("./trench-map");
+    const { trenchMap } = await import("./ypres-map");
     const { firingPosition } = await import("./combat-rules");
     const g = new Game(new WorldCollision(trenchMap), true, 1800, 12345, undefined, {
       map: trenchMap,

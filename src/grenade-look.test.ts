@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { groundHeight } from "./map";
 import { factionGrenade, grenadeLook } from "./grenade-look";
 import { Game } from "./simulation";

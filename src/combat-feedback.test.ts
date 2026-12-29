@@ -7,7 +7,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { testYard } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { fortVauxMap } from "./fort-vaux-map";
 
 const scene = () =>

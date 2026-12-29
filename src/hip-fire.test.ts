@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { aimBlend } from "./weapon-handling";
 import { botSightsReady, hipFireRules, hipSpread, maskBlocksAim, movementSpread } from "./hip-fire";
 import { gasRules } from "./gas";

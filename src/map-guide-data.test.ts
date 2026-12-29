@@ -6,7 +6,7 @@ import { overheadFrame } from "./map-overhead";
 import { nightRaidMap } from "./night-map";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap } from "./sawmill-map";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 
 const publicFile = (path: string) => new URL(`../public/${path}`, import.meta.url);
 type Overheads = { images: { file: string; ground: string; modes: string[] }[] };

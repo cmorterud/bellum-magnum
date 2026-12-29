@@ -7,7 +7,7 @@ import { battleModes } from "./battle-modes";
 import { standToSeconds } from "./stand-to";
 import { openingEnd, openingRules, upcomingOpeningShells } from "./opening-shelling";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { artilleryRules } from "./artillery";
 import type { MapDefinition } from "./map";
 

@@ -8,7 +8,7 @@ import * as pc from "playcanvas";
 import { exposedEarth } from "./battlefield-look";
 import { earthPixels, earthDiffusePS, earthNormalPS, earthGlossPS, earthDetailRange } from "./environment-surface";
 import { trenchRoots } from "./battlefield-dressing";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { villageMap } from "./village-map";
 import { groundHeight, terrainCut, testYard } from "./map";
 import { terrainGeometry } from "./terrain-geometry";

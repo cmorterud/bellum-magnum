@@ -73,7 +73,7 @@ On Ypres a line was too strong until the ground behind it changed: Britain won 1
 
 A man with a place to keep, in a flag's line or in a wave or storm still forming, doesn't run from shells once he is within 14 m of it: he goes on to it, lies low there, and shoots only at an enemy within 14 m, until 4 seconds after the last burst near him. A man still on his way takes shelter as before, so shells behind a line hold up the men who come to fill it. A man who has gone over runs on through them. This is what lets the guns open the way: a line that lies low isn't shooting.
 
-Attackers' wins in bot matches at 40 a side, equal levels, everyone back after 5 seconds, with waves that go in under their shells (2026-12-25): Verdun 14 of 24, Gallipoli 13 of 21, Mons 11 of 24, Ypres 12 of 24.
+Attackers' wins in bot matches at 40 a side, equal levels, everyone back after 5 seconds, with waves that go in under their shells (2026-12-25): Verdun 14 of 24, Gallipoli 13 of 21, Mons 11 of 24, Ypres 12 of 24. Ypres was still two straight lines then.
 
 A player's whistle calls on the same brain: `answerCall` (`src/ai/call.ts`) picks the men the side can spare, and `sendCalled` keeps them on the flag they were taken to. `src/muster.ts` forms them up.
 

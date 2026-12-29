@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { duckboardTracks, floatingAt, floatingDebris, pillboxScars, trackSurface, worldTrackBoxes } from "./ypres-dressing";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { dist, groundHeight } from "./map";
 import { rainPonds, rainAtlasPixels } from "./weather";
@@ -25,9 +25,10 @@ describe("Ypres dressing (polish E4)", () => {
   });
   it("lets rain splash on the slats", () => {
     const tracks = duckboardTracks(trenchMap),
-      top = trackSurface(tracks),
-      s = tracks[0];
-    expect(top(s.x, s.z)).toBeGreaterThan(groundHeight(s.x, s.z, trenchMap));
+      top = trackSurface(tracks);
+    // About one length in six has sunk into the mud.
+    const proud = tracks.filter((s) => (top(s.x, s.z) ?? 0) > groundHeight(s.x, s.z, trenchMap));
+    expect(proud.length).toBeGreaterThan(tracks.length * 0.75);
     expect(top(0, -70)).toBeUndefined();
   });
   it("scars pillbox concrete within the piece and more once damaged", () => {

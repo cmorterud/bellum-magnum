@@ -3,7 +3,7 @@ import { battlefields } from "./battlefields";
 import { CombatFeedback } from "./combat-feedback";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { gallipoliMap } from "./gallipoli-map";
 import {
   casualtyNote,

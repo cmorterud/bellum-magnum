@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { calculateNormals } from "playcanvas";
 import { terrainGeometry } from "./terrain-geometry";
 import { terrainNormals, invalidateTerrainNormals } from "./terrain-shading";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { testYard, groundHeight, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";

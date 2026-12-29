@@ -8,7 +8,10 @@ import type { Vec } from "./engine/vec";
 /** x and z by turns, in metres. */
 const at = (...xz: number[]): Vec[] => Array.from({ length: xz.length / 2 }, (_, i) => ({ x: xz[2 * i], z: xz[2 * i + 1] }));
 
-export const ypresPlaces = at(...[46, -56, 48, -72, 50, 18, 50, 66, 62, -40, 82, -25, 88, -58], ...[88, 22, 88, 60, 108, -26, 112, 24]);
+export const ypresPlaces = at(
+  ...[36, -16, 42, 2, 46, -56, 48, -72, 50, 18, 50, 66, 62, -40, 82, -25, 88, -58],
+  ...[88, 22, 88, 60, 108, -26, 112, 24],
+);
 export const verdunPlaces = at(
   ...[-144, 28, -142, -49, -120, 48, -114, 0, -108, -56, -96, 6, -74, 46],
   ...[-58, 48, -28, -50, -26, -25, -26, 52, 0, -27, 0, 44, 24, -56, 36, 42],

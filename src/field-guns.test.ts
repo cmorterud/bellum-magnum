@@ -3,7 +3,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle, type Command } from "./command";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { verdunOffensiveMap } from "./verdun-map";
 import { deployTank, tankRules, toWorld } from "./tanks";

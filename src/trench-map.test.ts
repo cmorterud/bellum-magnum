@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { widen } from "./ypres-layout";
 import { blocked, dist, groundHeight, groundElevation, moveOnMap, walkSegment } from "./map";
-import { railwayRise, trenchMap } from "./trench-map";
+import { bentRailwayRise as railwayRise } from "./trench-map";
+import { trenchMap } from "./ypres-map";
+import { dugWays } from "./ypres-bend";
+import { bendPoint } from "./ypres-bend-point";
 import { Game } from "./simulation";
 import { resolveTeamSize, firingPosition, rifleHeight, projectileRange } from "./combat-rules";
 import { botSettingsFor, botReach } from "./bot-settings";
@@ -55,8 +58,9 @@ describe("trench prototype", () => {
     expect(resolveTeamSize(trenchMap, 0)).toBe(1);
     for (const team of ["blue", "red"]) {
       const posts = game.map.terrain!.firingPositions!.filter((p) => p.team === team);
-      expect(posts).toHaveLength(50);
-      expect(new Set(posts.map((p) => `${p.x},${p.z}`)).size).toBe(50);
+      // One each at the least: the bent front is longer than the straight one was.
+      expect(posts.length).toBeGreaterThanOrEqual(50);
+      expect(new Set(posts.map((p) => `${p.x},${p.z}`)).size).toBe(posts.length);
       for (let i = 0; i < posts.length; i++) for (let j = 0; j < i; j++) expect(dist(posts[i], posts[j])).toBeGreaterThanOrEqual(1);
     }
   });
@@ -133,15 +137,15 @@ describe("trench prototype", () => {
       map = game.map;
     const fronts = map.terrain!.trenchLines!.filter((l) => l.role === "front");
     expect(fronts).toHaveLength(2);
-    expect(fronts[0].sections).toHaveLength(7);
-    expect(fronts[1].sections).toHaveLength(8);
+    for (const front of fronts) expect(front.sections).toHaveLength(10);
     expect(new Set(fronts.flatMap((l) => l.sections.map((s) => s.length))).size).toBeGreaterThan(3);
     expect(fronts[1].sections).not.toEqual(fronts[0].sections.map((s) => ({ ...s, x: -s.x })));
     for (const route of map.terrain!.communicationRoutes!) {
       const a = route.points[0],
         b = route.points.at(-1)!;
       expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(16);
-      expect(Math.abs(a.x - b.x)).toBeLessThanOrEqual(20);
+      // Those to the noses of the bend are the long ones.
+      expect(Math.abs(a.x - b.x)).toBeLessThanOrEqual(43);
       for (let i = 1; i < route.points.length; i++) {
         const a = route.points[i - 1],
           b = route.points[i],
@@ -184,25 +188,28 @@ describe("trench prototype", () => {
     for (const station of map.terrain!.firingPositions!) {
       const side = station.team === "blue" ? -1 : 1;
       const floor = { x: station.x + side * 2, z: station.z };
+      const bank = station.x - side * 1.6;
+      // So far out from the middle, where the front bends (src/ypres-bend.ts).
+      const out = (x: number) => bendPoint({ x: side * widen(x), z: station.z }).x;
       expect(groundHeight(floor.x, floor.z, map)).toBe(0);
       const stopped = moveOnMap(floor, { x: -side * 14, z: 0 }, map);
       // Setbacks can now drop into their adjacent elbow, but the front bank stays sealed.
       expect(groundHeight(stopped.x, stopped.z, map)).toBeLessThan(1.2);
-      expect(Math.abs(stopped.x)).toBeGreaterThanOrEqual(widen(17.8));
-      expect(walkSegment(floor, { x: side * widen(10), z: station.z }, map)).toBe(false);
-      expect(groundHeight(side * widen(18.5), station.z, map) - groundElevation(side * widen(18.5), station.z, map)).toBeCloseTo(2.4);
+      expect(side * stopped.x).toBeGreaterThanOrEqual(side * station.x - 1);
+      expect(walkSegment(floor, { x: out(10), z: station.z }, map)).toBe(false);
+      expect(groundHeight(bank, station.z, map) - groundElevation(bank, station.z, map)).toBeCloseTo(2.4);
       for (const height of [0.6, 1.1, 1.6, 1.98])
         expect(game.collision.ray({ x: 0, y: 2.5, z: station.z }, { ...floor, y: height })).toBeLessThan(1);
       // A standing enemy's chest out on the level of the field (hollows out
       // there are meant to hide him). Only a shattered tree, a landmark's
       // ruin or the railway embankment (src/ypres-field.ts ypresLanes) in no
       // man's land may be in the way, never the parapet.
-      const out = side * widen(14),
+      const field = out(14),
         seen = game.collision.ray(
           { ...station, y: 2.5 },
-          { x: out, y: Math.max(2.4, groundHeight(out, station.z, map)) + 1.25, z: station.z },
+          { x: field, y: Math.max(2.4, groundHeight(field, station.z, map)) + 1.25, z: station.z },
         ),
-        hit = station.x + (out - station.x) * seen;
+        hit = station.x + (field - station.x) * seen;
       if (seen < 1)
         expect(
           railwayRise(hit, station.z) > 0.2 ||
@@ -215,9 +222,12 @@ describe("trench prototype", () => {
     expect(
       // Except those up to the ground between the German trenches: two to the
       // pillboxes there, and where the support trench's wall is broken down.
+      // The galleries and saps have their own ways up (src/ypres-bend.ts).
       map
         .terrain!.ramps.filter((r) => r.high === 2.4 && !map.pillboxes?.some((b) => Math.hypot(b.x - r.x, b.z - r.z) < 12))
-        .every((r) => Math.abs(r.x) > widen(40) || (r.x > widen(36) && r.direction === -1)),
+        .every(
+          (r) => dugWays(2.4).ramps.some((w) => dist(w, r) < 0.1) || Math.abs(r.x) > widen(40) || (r.x > widen(36) && r.direction === -1),
+        ),
     ).toBe(true);
     const entry = map.terrain!.ramps.find((r) => r.high === 2.4 && r.z === -1)!;
     expect(groundHeight(entry.x, entry.z, map)).toBeCloseTo(1.2);
@@ -281,7 +291,11 @@ describe("trench prototype", () => {
           expect(blocked(p.x, p.z, 0.44, game.map)).toBe(false);
           // Intact parapets keep teams inside. Blasts can open real passages;
           // after excavation the shared-height and collision checks above apply.
-          if (!game.map.destruction!.craters.length) expect(p.team === "blue" ? p.x < -widen(17.8) : p.x > widen(17.8)).toBe(true);
+          const side = p.team === "blue" ? -1 : 1,
+            parapet = bendPoint({ x: side * widen(17.8), z: p.z }).x;
+          // Beyond them only down in a gallery or its sap.
+          if (!game.map.destruction!.craters.length && side * p.x <= side * parapet)
+            expect(groundHeight(p.x, p.z, game.map), `${p.team} ${p.x},${p.z}`).toBeLessThan(1.3);
         }
     }
     expect(maxProjectiles).toBeLessThan(1000);

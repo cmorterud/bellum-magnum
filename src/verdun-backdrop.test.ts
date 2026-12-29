@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { backdropBoxMesh, backdropHeight, backdropLife, backdropRelief } from "./backdrop";
 import { beyondPlayArea, groundHeight } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunBackdropScenery, verdunDeadZoneTrees, verdunLandmarks } from "./verdun-backdrop";
 import { verdunMap } from "./verdun-map";
 

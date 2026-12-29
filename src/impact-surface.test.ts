@@ -4,7 +4,7 @@ import { runtimeMap } from "./destruction";
 import { groundHeight } from "./map";
 import { craterPonds } from "./no-mans-land";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { villageMap } from "./village-map";
 import { boxMaterial, groundMaterial, impactDebris, impactStyles, impactSurface, struckBox } from "./impact-surface";
 

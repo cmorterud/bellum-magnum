@@ -22,8 +22,7 @@ import { publicAsset } from "../public-assets";
 import { phoneVisit } from "../phone-visit";
 import type { GameMode } from "../ctf-hud";
 import { resolveTeamSize } from "../combat-rules";
-import { loadTrial } from "../trial-maps";
-import { coopMode, requestedMap, params, battleMode, trialAsked } from "./params";
+import { coopMode, requestedMap, params, battleMode } from "./params";
 
 export const teamName = (team: "blue" | "red") => factions[factionFor(map, team)].name;
 // Co-op plays on every map; the room's first player picks it.
@@ -31,13 +30,9 @@ export const coopMapFor = (id: unknown) => (isCoopMap(id) ? everyField.find((bat
 const defaultCoopMap = fortVauxMap;
 // A first visit lands on the Spring Offensive (Cody, 2026-12-07): the biggest
 // battle, with the zero hour barrage and the match intro over it.
-const offeredMap = coopMode
+export const chosenMap = coopMode
   ? (coopMapFor(requestedMap) ?? defaultCoopMap)
   : (everyField.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
-// ...or its layout on trial, which no menu, vote or room offers (?map=trenches&trial=1).
-const onTrial = trialAsked ? await loadTrial(offeredMap.id) : undefined;
-export const trial = !!onTrial;
-export const chosenMap = onTrial ?? offeredMap;
 // Lay the battlefield out in short slices before anything reads it, so the
 // loading cover boot.ts or the website raised stays live meanwhile.
 coverProgress(0.12, "Reading the map");
@@ -83,8 +78,6 @@ export const pageCoopMode: CoopMode = ctfMode
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
 export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
-/** Fought on a layout players don't have: it counts for nothing. */
-export const offRecord = trial || !!editorPatches;
 export const map = (() => {
   if (!editorPatches) return withLayoutPatch(laidOut);
   try {

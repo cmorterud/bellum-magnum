@@ -8,7 +8,7 @@ import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { pathfind, prepareNavigation } from "./navigation";
 import { deploymentPoints } from "./deployment";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { ctfLayout, ctfMap } from "./ctf";
 import { supportsTanks } from "./tanks";

@@ -7,7 +7,7 @@ import type { Vec } from "./engine/vec";
 import { pathfind } from "./navigation";
 import { Game } from "./simulation";
 import { reportContact, squadOf } from "./squads";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { planVillageMove } from "./village-tactics";
 import { villageMap } from "./village-map";
 

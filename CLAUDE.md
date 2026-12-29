@@ -11,7 +11,8 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Mustard gas is only an alternate artillery strike, with the same salvo as high explosive.
 - Blue is the player's own side and red the enemy, whichever army. Colours come from `src/team-colors.ts`.
 - Every mode uses the whole map, at the same size and depth. Domination and capture-the-flag flags spread across the full depth.
-- Attack/defend: every flag of a phase must fall before the next phase opens. On Spring Offensive and Mons each lane advances on its own instead (`src/offensive-lanes.ts`), so those two are not "two waves shooting at each other"; Ypres and Verdun keep that fight.
+- Attack/defend: every flag of a phase must fall before the next phase opens. On Spring Offensive and Mons each lane advances on its own instead (`src/offensive-lanes.ts`), so those two are not "two waves shooting at each other"; Verdun keeps that fight.
+- Ypres has a bent front (`src/ypres-bend.ts`): a German nose, a British nose, and the mine's crater between them as the first flag. It took the straight front's place because that was "two trenches facing each other". Only Lights Out keeps the straight ground.
 - Hold the Line is switched off for players but kept in the game: `holdOffered` in `src/hold-offered.ts`. Keep its tests passing, and don't list it in menus or docs for players.
 - Everyone comes back 5 seconds after falling: both sides, bots too, on every map and in every mode (`redeployTicks`). Balance an attack with where each side comes back, then the attacker's men and time, never with a longer wait.
 - Each big map has one great moment that a soldier brings about (`src/moments.ts`), after the falling skyscraper in Siege of Shanghai: large, seen by everybody, and it changes how the map plays.

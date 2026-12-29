@@ -2,7 +2,7 @@ import type { BoxGrid } from "./box-grid";
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { classicTrenchMap } from "./classic-trench-map";
 import { artilleryExplosionProfile } from "./destruction";
 import { blocked, groundHeight, type MapDefinition } from "./map";

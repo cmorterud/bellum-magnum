@@ -9,7 +9,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { sightLimit } from "./night";
 import { dominationMap } from "./offensive";
 import { Game } from "./simulation";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 const { cistern: low, gallery, roof } = fortLevels;
 const match = (map = fortVauxMap) => new Game(new WorldCollision(map), false, 9000, 7, undefined, { map, humanPlayerIds: [0] });

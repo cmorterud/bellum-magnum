@@ -7,7 +7,7 @@ import { pathfind, prepareNavigation } from "../navigation";
 import { idle } from "../command";
 import { searchWork } from "../engine/nav/search";
 import { springOffensiveMap } from "../spring-offensive-map";
-import { trenchMap } from "../trench-map";
+import { trenchMap } from "../ypres-map";
 
 test("a periodic job falls due once a period for every id, the ids spread over the ticks", () => {
   for (const period of [1, 3, 6, 15, 30]) {

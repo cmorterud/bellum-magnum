@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { groundHeight, hillHeight, testYard } from "./map";
 import { rearFigures, rearPose, rearRules, rearVisible } from "./rear-figures";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 
 test("trench maps get rear sentries on their own firing steps and a ration party; others get none", () => {

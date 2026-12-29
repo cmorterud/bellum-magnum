@@ -1,7 +1,7 @@
 import { lullRules } from "./lull";
 import { describe, expect, it, vi } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
-import { trenchMap, ypresMap } from "./trench-map";
+import { trenchMap, ypresMap } from "./ypres-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { verdunOffensiveMap } from "./verdun-map";
 import { villageOffensiveMap } from "./village-map";

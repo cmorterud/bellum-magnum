@@ -13,7 +13,7 @@ async function playAfter(prepare: "whole" | "sliced") {
     ...(await import("./bot-brain")),
     ...(await import("./command")),
   };
-  const { trenchMap } = await import("./trench-map");
+  const { trenchMap } = await import("./ypres-map");
   const { runSliced } = await import("./engine/sliced-work");
   const { battlePerformance } = await import("./engine/battle-performance");
   if (prepare === "whole") sim.prepareNavigation(trenchMap);

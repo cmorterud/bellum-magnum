@@ -6,7 +6,7 @@ import { bendPoint, bentFronts, line } from "./ypres-bend-point";
 
 // What the bent Ypres (src/ypres-bend-point.ts) has of its own: its front
 // trenches, the galleries and saps dug under no man's land, and the flood laid
-// between them. Only its trial fetches this: everybody's Ypres is the straight one.
+// between them. src/ypres-map.ts is the battle fought on it; Lights Out keeps the straight front.
 
 /** Metres of open ground between a point and the nearer front line, less the parapet's own. */
 function insideFronts(x: number, z: number) {
@@ -21,7 +21,9 @@ function bendFlood(flood: Flood): Flood {
     const { west, east } = floodBanks(flood, z);
     banks.push({ z, west: bendPoint({ x: west, z }).x, east: bendPoint({ x: east, z }).x });
   }
-  return { ...flood, banks, tracks: flood.tracks.map((t) => t.map(bendPoint)) };
+  // Each track's ends stand a metre in from where they fall, or one would start in the trench's edge.
+  const ends = (p: Vec, i: number, all: Vec[]) => (i && i < all.length - 1 ? p : { x: p.x - Math.sign(p.x), z: p.z });
+  return { ...flood, banks, tracks: flood.tracks.map((t) => t.map(bendPoint).map(ends)) };
 }
 
 // The front trenches, drawn for the bend: short bays stepping out along each

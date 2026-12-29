@@ -7,7 +7,7 @@ import { idle } from "./command";
 import { advanceArtillery, ambientArtilleryRules, artilleryRules } from "./artillery";
 import { ambientArtilleryExplosionProfile, artilleryExplosionProfile } from "./destruction";
 import { testYard, dist } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { Renderer } from "./rendering";
 import { blastLooks } from "./battle-fx";
 import { PlaytestLog } from "./playtest";

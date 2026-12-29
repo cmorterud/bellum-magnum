@@ -23,7 +23,7 @@ import { armouryHeight, outOfReach } from "./map-armoury";
 import { groundHeight, type MapDefinition } from "./map";
 import { layoutChecks } from "./map-rules";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 import { fieldGunSites } from "./field-guns";
 import { WorldCollision } from "./collision-world";
 

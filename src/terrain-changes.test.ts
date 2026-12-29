@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { artilleryExplosionProfile, deformExplosion, grenadeExplosionProfile, runtimeMap } from "./destruction";
 import { patchRelief, tacticalRelief } from "./tactical-terrain";
 import { nearTerrainChange, terrainChangesSince } from "./terrain-changes";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 test("each terrain revision logs the area it cut", () => {
   const map = runtimeMap(trenchMap),

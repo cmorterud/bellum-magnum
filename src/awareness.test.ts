@@ -1,5 +1,5 @@
 import { targetRules } from "./ai/targets";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { it, expect } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";

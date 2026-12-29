@@ -3,7 +3,7 @@ import { idle } from "./command";
 import { WorldCollision } from "./collision-world";
 import { fortVauxMap } from "./fort-vaux-map";
 import { testYard, type MapDefinition } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { zeppelinMap } from "./zeppelin-map";
 import { Game } from "./simulation";
 import { strafePlane, strafeRules } from "./strafe-path";

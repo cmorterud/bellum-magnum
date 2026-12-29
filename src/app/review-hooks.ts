@@ -1466,7 +1466,7 @@ export function installReviewHooks(host: ReviewHost) {
           // "no-mans-land" looks from the centre over a crater pond to Blue's wire belt.
           // Authored on the old 45 m layout; layoutOf carries them to Ypres's wider one.
           // The boundary views also step back over Ypres's rear (map.layoutRear), where the west wire now stands.
-          const { widen: wideX } = layoutOf(host.map),
+          const { widen: wideX, widened } = layoutOf(host.map),
             rearX = host.map.layoutRear ?? 0,
             trenchDetails: Record<string, [number, number, number, number]> = Object.fromEntries(
               Object.entries({
@@ -1477,7 +1477,9 @@ export function installReviewHooks(host: ReviewHost) {
                 "flooded-crater": [-12, 29, -7, 34],
               }).map(([k, [x, z, tx, tz]]) => {
                 const back = k.startsWith("boundary-") ? rearX : 0;
-                return [k, [wideX(x) - back, z, wideX(tx) - back, tz]];
+                // Between the lines and in them they move with Ypres's bent front.
+                const lie = (x: number, z: number) => (back ? wideX(x) - back : widened({ x, z }).x);
+                return [k, [lie(x, z), z, lie(tx, tz), tz]];
               }),
             );
           // Along a rear trench to its first dugout, and in front of the first signboard.

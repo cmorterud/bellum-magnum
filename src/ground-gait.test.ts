@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { easeShape, flatShape, gaitShape, groundGait, groundGaitRules } from "./ground-gait";
 import { footCycle, updateFootContact } from "./foot-placement";
 import { modelScene } from "../tools/model-scene";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight, testYard, type MapDefinition } from "./map";
 import { duckboards, intactBoard } from "./duckboards";

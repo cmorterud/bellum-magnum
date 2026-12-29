@@ -120,7 +120,7 @@ export const bundleBudgets = {
    * Up from 392 for the course's steps with a friend at each one, 2 KB, fetched with the Training Grounds alone.
    * Up from 395 for the shoot house and the camp's own models (src/render/training-kit.ts), 29 KB, fetched with the
    * Training Grounds alone. The camp's old model came out of every battle to join them.
-   * Up from 426 for the bent Ypres on trial (src/ypres-bend.ts), 5 KB, fetched by its private link alone,
+   * Up from 426 for the bent Ypres while it was on trial (src/ypres-bend.ts), 5 KB; every battle holds it now,
    * and from 429 for the phone version's page and touch controls (src/phone/), 4 KB, fetched on ?phone=1 alone. */
   laterKb: 434,
 };

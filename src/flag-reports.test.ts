@@ -7,7 +7,7 @@ import { flareTargetReason, requestFlare } from "./flares";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
 import { stEloiMap } from "./st-eloi-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 const match = (map = stEloiMap) => new Game(new WorldCollision(map), true, 14400, 5, undefined, { map, teamSize: 4 });
 const far = (g: Game) => g.players.forEach((p) => Object.assign(p, { x: p.team === "blue" ? -76 : 76, z: 50, hp: 100 }));

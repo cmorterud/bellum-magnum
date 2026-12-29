@@ -3,7 +3,7 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { enemyAhead, hue, ownThenEnemy, shownState, shownTeam } from "./team-colors";
 import { scoreboardTable } from "./scoreboard";

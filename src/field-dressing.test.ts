@@ -4,7 +4,7 @@ import { groundHeight } from "./map";
 import { runtimeMap } from "./destruction";
 import { villageRoad } from "./ground-surface";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap } from "./village-map";
 

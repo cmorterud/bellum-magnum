@@ -8,7 +8,7 @@ import { nestOwner } from "./map-armoury";
 import { pathfind, prepareNavigation } from "./navigation";
 import { pillboxRules, pillboxWays } from "./pillbox";
 import { Game } from "./simulation";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 
 vi.setConfig({ testTimeout: 60000 });
 

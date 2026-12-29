@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { calculateNormals, Entity } from "playcanvas";
 import { Game } from "../src/simulation";
 import { WorldCollision } from "../src/collision-world";
-import { trenchMap } from "../src/trench-map";
+import { trenchMap } from "../src/ypres-map";
 import { groundHeight } from "../src/map";
 import { artilleryExplosionProfile } from "../src/destruction";
 import { terrainGeometry, TerrainGeometryCache } from "../src/terrain-geometry";

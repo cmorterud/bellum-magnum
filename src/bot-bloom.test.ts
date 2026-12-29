@@ -4,7 +4,7 @@ import { botAimOffset } from "./bot-aim";
 import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 function duel(aimError = 0.02) {
   const world = new WorldCollision(trenchMap);

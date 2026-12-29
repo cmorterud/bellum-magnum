@@ -4,7 +4,7 @@ import { idle, type Command } from "./command";
 import { putOnPlate } from "./iron-trooper";
 import { kickRules, kickTarget } from "./kick";
 import { dist, groundHeight, testYard, type MapDefinition } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { meleeReach, takedownTarget } from "./melee";
 import { Game } from "./simulation";
 import type { Event } from "./sim-types";

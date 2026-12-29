@@ -92,8 +92,9 @@ import { readParty, type Party } from "./party-id";
 // 125: Ypres's flood ends at its banks, which no shell digs through (src/standing-water.ts): who wades, and where.
 // 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
 // 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
+// 131: Ypres on a bent front (src/ypres-bend.ts): the ground and boxes both ends walk on, and its flags.
 // 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round.
-export const coopProtocol = 130;
+export const coopProtocol = 131;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

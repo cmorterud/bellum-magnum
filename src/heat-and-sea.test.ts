@@ -11,7 +11,7 @@ import {
   shimmerCount,
 } from "./heat-and-sea";
 import { gallipoliMap } from "./gallipoli-map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { groundHeight } from "./map";
 import { coastalRules } from "./coastal-scenery";
 import { shoreX } from "./gallipoli-terrain";

@@ -1,5 +1,5 @@
 import { verdunOffensiveMap } from "./verdun-map";
-import { ypresMap } from "./trench-map";
+import { ypresMap } from "./ypres-map";
 import { villageOffensiveMap } from "./village-map";
 
 import { ctfMap } from "./ctf";
@@ -343,13 +343,14 @@ describe("the box barrage at Ypres", () => {
       expect(o.phase).toBe(phase + 1);
       return z.barrages.filter((b) => b.phase === phase + 1).map((b) => b.kind);
     };
-    // Vampir, then Potsdam in the same trench, then Beck House on the line behind.
+    // The crater, then Vampir on the front trench, Potsdam along it, and Beck House on the line behind.
     expect(next()).toEqual(["bombard", "box"]);
     const [guns, box] = z.barrages.slice(-2);
     expect(guns.end).toBe(o.lull!.until);
     expect(box.start).toBeGreaterThanOrEqual(guns.end);
     // Without the quiet the second bay is boxed at once, and a creep walks onto the strongpoints.
     g.lulls = false;
+    expect(next()).toEqual(["box"]);
     expect(next()).toEqual(["creep", "box"]);
   });
 });

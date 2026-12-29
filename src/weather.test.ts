@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";

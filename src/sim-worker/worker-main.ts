@@ -16,7 +16,7 @@ let battle: WorkerBattle | undefined,
 // Messages that arrive while the battlefield loads wait for it.
 let loading: Promise<void> | undefined;
 // The battlefield laid out ahead of the start that will name it.
-let prepared: { map: CoopMapId; mode: CoopMode; trial: boolean; laidOut: ReturnType<typeof loadCoopBattle> } | undefined;
+let prepared: { map: CoopMapId; mode: CoopMode; laidOut: ReturnType<typeof loadCoopBattle> } | undefined;
 
 // Only this game's page talks to the worker, but what names a map, a kit or
 // a weapon slot is still checked before it picks code or a property to use.
@@ -55,9 +55,9 @@ export function handle(e: MessageEvent<PageMessage>) {
     return;
   }
   if (message.type === "prepare") {
-    const { map, mode, trial = false } = message,
-      laidOut = loadCoopBattle(map, mode, trial);
-    prepared = { map, mode, trial, laidOut };
+    const { map, mode } = message,
+      laidOut = loadCoopBattle(map, mode);
+    prepared = { map, mode, laidOut };
     laidOut.then(
       ({ map }) => prepareNavigation(map),
       // The start asks again, and says what is wrong.
@@ -74,11 +74,10 @@ export function handle(e: MessageEvent<PageMessage>) {
     scope.postMessage({ type: "building" });
     loading = (async () => {
       try {
-        const { map: id, mode, trial = false } = message.battle,
-          ready = prepared?.map === id && prepared.mode === mode && prepared.trial === trial ? prepared.laidOut : undefined;
+        const ready = prepared?.map === message.battle.map && prepared.mode === message.battle.mode ? prepared.laidOut : undefined;
         // Once only: a second battle starts from fresh ground.
         prepared = undefined;
-        const { map } = await (ready ?? loadCoopBattle(id, mode, trial));
+        const { map } = await (ready ?? loadCoopBattle(message.battle.map, message.battle.mode));
         battle = new WorkerBattle(message.battle, map);
         packer = new SoldierPacker();
         scope.postMessage({ type: "ready", ok: true, ...battle.snapshot() });

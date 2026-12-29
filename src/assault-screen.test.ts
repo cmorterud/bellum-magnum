@@ -6,7 +6,7 @@ import { Game } from "./simulation";
 import { advanceTactics, squadRules } from "./squads";
 import { tankChoice } from "./tank-hud";
 import { advanceTanks, fieldsTanks } from "./tanks";
-import { trenchMap, ypresMap } from "./trench-map";
+import { trenchMap, ypresMap } from "./ypres-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 
 const battle = () =>
@@ -58,12 +58,14 @@ function openTogether(g: Game, ids: string[]) {
 
 it("brings the German garrison back to the second line once the front trench is lost", () => {
   const g = fullBattle();
+  // They fight for the crater first, out in front, and man the trench when Vampir is next.
+  g.offensive!.phase = 1;
   const garrison = g.players.filter((p) => p.team === "red" && firingPosition(g, p));
   expect(garrison.length).toBeGreaterThan(20);
   // Potsdam is in the front trench too: they hold it until that has gone as well.
-  g.offensive!.phase = 1;
-  expect(garrison.some((p) => firingPosition(g, p))).toBe(true);
   g.offensive!.phase = 2;
+  expect(garrison.some((p) => firingPosition(g, p))).toBe(true);
+  g.offensive!.phase = 3;
   for (const p of garrison) expect(firingPosition(g, p)).toBeUndefined();
 });
 

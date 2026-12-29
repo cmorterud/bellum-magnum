@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { boundaryWireGeometry, boundaryWireLayout } from "./boundary-wire";
 import { beyondPlayArea, groundHeight, testYard, playArea } from "./map";
-import { trenchMap } from "./trench-map";
+import { trenchMap } from "./ypres-map";
 
 const wire = boundaryWireGeometry(trenchMap);
 
