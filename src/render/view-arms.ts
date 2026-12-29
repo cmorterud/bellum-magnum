@@ -46,17 +46,31 @@ function onSurface(mesh: ViewMesh | PackedMesh, surface: ModelSurface) {
 const handsMade = new Map<string, PackedMesh>();
 export const viewHandMesh = (self: Renderer, side: HandSide, pose: ViewHandPose) =>
   self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(handsMade.get(side + pose) ?? viewHandGeometry(side, pose), "skin"));
-/** Starts them there: each is some 80 ms of the page's time. Done when they have come. */
-export async function askForHands(baker: SurfaceBaker) {
-  const asked: Promise<void>[] = [];
-  for (let i = 0; i < viewHandMeshes.length; i += 4) {
-    const poses = viewHandMeshes.slice(i, i + 4);
-    asked.push(
-      baker.make<PackedMesh[]>({ type: "hands", poses }).then((made) => made?.forEach((mesh, j) => handsMade.set(poses[j].join(""), mesh))),
-    );
-  }
+type Poses = typeof viewHandMeshes;
+const askFor = (baker: SurfaceBaker, poses: Poses) =>
+  baker.make<PackedMesh[]>({ type: "hands", poses }).then((made) => made?.forEach((mesh, j) => handsMade.set(poses[j].join(""), mesh)));
+// On a weak computer, those that come once the battle is on. A hand keeps its pose until then.
+const late = new Set<string>();
+export const handIsLate = (side: HandSide, pose: ViewHandPose) => late.has(side + pose);
+/** Starts them there: each is some 80 ms of the page's time. Done when they have come, or, `sparing`, the two that hold a rifle. */
+export async function askForHands(baker: SurfaceBaker, sparing = false) {
+  const asked: Promise<void>[] = [],
+    poses = sparing ? viewHandMeshes.filter(([, pose]) => pose === "cradle" || pose === "trigger") : viewHandMeshes;
+  if (sparing) for (const hand of viewHandMeshes) if (!poses.includes(hand)) late.add(hand.join(""));
+  for (let i = 0; i < poses.length; i += 4) asked.push(askFor(baker, poses.slice(i, i + 4)));
   await Promise.all(asked);
 }
+/** The rest, a job each. */
+export const lateHands = (self: Renderer, baker: SurfaceBaker) =>
+  viewHandMeshes
+    .filter(([side, pose]) => handIsLate(side, pose))
+    .map(([side, pose]) => async () => {
+      await askFor(baker, [[side, pose]]);
+      // Without a worker it stays away: made on the page, it would hold the battle up.
+      if (!handsMade.has(side + pose)) return;
+      viewHandMesh(self, side, pose);
+      late.delete(side + pose);
+    });
 
 const grips = new Map<string, { wrist: pc.Vec3; turn: pc.Quat }>();
 function gripOf(side: HandSide, pose: ViewHandPose) {
@@ -132,6 +146,7 @@ export function fitViewArms(
  * frame that rolls: a lifted bolt turns in the fingers, not the whole arm.
  */
 export function setViewHand(self: Renderer, hand: ViewHand, pose: ViewHandPose, dt: number, unroll = 0) {
+  if (handIsLate(hand.side, pose)) pose = hand.pose;
   if (pose !== hand.pose) {
     hand.pose = pose;
     hand.skin.render!.meshInstances[0].mesh = viewHandMesh(self, hand.side, pose);
