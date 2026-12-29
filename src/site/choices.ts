@@ -3,10 +3,11 @@
 // controls that show it and nothing else: no page load, no battlefield built.
 // Everything the game remembers between visits is kept under the game's own
 // keys (src/save-store.ts), so the two always agree.
+import { lightBattle } from "../light-battle";
 import { loadoutIds, type Loadout } from "../loadouts";
 import { saveKeys, saveStore } from "../save-store";
 import type { Difficulty } from "../sim-types";
-import { fieldById, fields, firstVisitField, modeOf, onlySide, sizeIn, type Field, type ModeId, type Side } from "./catalogue";
+import { fieldById, fields, firstVisitField, lightSize, modeOf, onlySide, sizeIn, type Field, type ModeId, type Side } from "./catalogue";
 
 export interface Choices {
   field: Field;
@@ -19,6 +20,8 @@ export interface Choices {
   rain: boolean;
   /** A raised squad shows on the open squads list. */
   open: boolean;
+  /** On a basic computer (src/basic-computer.ts): the smallest battles, until he picks a size. */
+  light: boolean;
 }
 export type Changed = keyof Choices;
 const difficulties: readonly Difficulty[] = ["recruit", "regular", "veteran"];
@@ -59,7 +62,16 @@ export class ChoiceStore {
       tanks: params.has("tanks") ? params.get("tanks") !== "0" : store.flag(saveKeys.tanks, true),
       rain: params.has("rain") ? params.get("rain") !== "0" : store.flag(saveKeys.rain, true),
       open: store.get(saveKeys.squadOpen) !== "0",
+      light: false,
     };
+    this.untouched = !params.has("map") && !params.has("mode") && store.get(saveKeys.lastMap) === null;
+  }
+  /** Nobody has picked a battlefield here, now or before. */
+  private untouched: boolean;
+
+  /** This is a basic computer: smaller battles, and the lightest battlefield for somebody's first. */
+  lighten() {
+    this.set({ light: true, ...(this.untouched && { field: lightBattle.map }) });
   }
 
   /** Hears every change until the returned function is called. */
@@ -69,6 +81,7 @@ export class ChoiceStore {
   }
 
   set(next: Partial<Omit<Choices, "field">> & { field?: string }) {
+    if (next.field ?? next.mode ?? next.size) this.untouched = false;
     const before = { ...this.now },
       { field: id, ...rest } = next;
     const field = id === undefined ? undefined : fieldById(id);
@@ -86,7 +99,7 @@ export class ChoiceStore {
       this.picked.set(now.field.id, { ...this.picked.get(now.field.id), size });
     }
     // Until the visitor picks a size, each mode brings its own.
-    now.size = this.picked.get(now.field.id)?.size ?? sizeIn(now.field, now.mode);
+    now.size = this.picked.get(now.field.id)?.size ?? (now.light ? lightSize(now.field) : sizeIn(now.field, now.mode));
     // A mode played from one side only has it; the side picked for the others comes back with them.
     if (!rest.side) now.side = onlySide(now.field, now.mode) ?? this.sideAt(now.field);
     if (rest.mode) this.picked.set(now.field.id, { ...this.picked.get(now.field.id), mode: now.mode });
@@ -119,9 +132,10 @@ export class ChoiceStore {
 export function deployQuery(c: Choices, extra?: URLSearchParams) {
   const query = new URLSearchParams({ map: c.field.id });
   if (c.mode !== "default") query.set("mode", c.mode);
-  if (c.size !== sizeIn(c.field, c.mode) && c.mode !== "mission") query.set("teamSize", String(c.size));
+  // On a basic computer an address without a size means the smallest, so there it always says.
+  if ((c.light || c.size !== sizeIn(c.field, c.mode)) && c.mode !== "mission") query.set("teamSize", String(c.size));
   // Settings an address can carry through the website to the battle.
-  for (const key of ["quality", "view", "tanks", "rain"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
+  for (const key of ["quality", "view", "tanks", "rain", "chip"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
   query.set("play", "1");
   return query;
 }

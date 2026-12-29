@@ -120,6 +120,8 @@ export const onlySide = (field: Field, mode: ModeId): Side | undefined =>
 /** Soldiers a side a mode starts with. */
 export const sizeIn = (field: Field, mode: ModeId) =>
   mode === "default" ? field.size : ((mode === "orders" ? field.ordersSize : field.otherSize) ?? field.size);
+/** Soldiers a side any mode starts with on a basic computer (src/basic-computer.ts): the smallest battle offered. */
+export const lightSize = (field: Field) => Math.min(...field.sizes);
 /** What each size is called, by where it stands among the battlefield's sizes. */
 export function sizeName(field: Field, size: number, mode: ModeId = "default") {
   if (size === sizeIn(field, mode) && size === Math.max(...field.sizes)) return "Full battle";

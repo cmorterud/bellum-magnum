@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { phoneAsked, phoneFov, phoneVisit } from "../phone-visit";
+import { lightBattle } from "../light-battle";
 import { lostBattle, phoneQuery } from "./start";
 import { promptNames, push, thumbRules, turnFor } from "./thumbs";
 
@@ -21,14 +22,14 @@ it("leaves the camera alone but on a phone held upright", () => {
 });
 
 it("starts the small battle, and lets the address ask for another", () => {
-  expect(Object.fromEntries(phoneQuery(new URLSearchParams("phone")))).toEqual({
+  expect(Object.fromEntries(phoneQuery(new URLSearchParams("phone"), lightBattle))).toEqual({
     map: "railhead",
     difficulty: "recruit",
     quality: "low",
     phone: "1",
     play: "1",
   });
-  expect(phoneQuery(new URLSearchParams("phone&map=trenches&teamSize=8")).toString()).toContain("map=trenches");
+  expect(phoneQuery(new URLSearchParams("phone&map=trenches&teamSize=8"), lightBattle).toString()).toContain("map=trenches");
 });
 
 it("says so when the last battle was closed by the browser", () => {

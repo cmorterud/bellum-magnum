@@ -8,6 +8,7 @@ import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
 import { countVisit } from "./analytics";
 import { showBuildVersion } from "./build-version";
+import { lightBattle } from "./light-battle";
 import { needsDesktopNotice, readInputSupport, touchVisit } from "./device-gate";
 import { coverFailed, raiseCover } from "./loading-cover";
 import { isBattleRoom } from "./coop/squads";
@@ -15,6 +16,7 @@ import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
 import { phoneAsked, phoneVisit } from "./phone-visit";
 import { publicAsset } from "./public-assets";
+import { findBasicComputer } from "./basic-computer";
 import { welcomeNewcomer } from "./newcomer";
 import { migrateSave, saveKeys, saveStore } from "./save-store";
 import { coverPicture, fieldById, modeOf } from "./site/catalogue";
@@ -42,13 +44,14 @@ if (isGameVisit(params) && location.pathname !== import.meta.env.BASE_URL)
   history.replaceState(history.state, "", import.meta.env.BASE_URL + location.search);
 phoneVisit.on = phoneAsked(params);
 touchVisit.notice = !phoneVisit.on && needsDesktopNotice(readInputSupport(), params);
+if (!touchVisit.notice && !phoneVisit.on) findBasicComputer(params);
 // The phone version being tried out has a page of its own, for a battle's address too. Any other
 // phone sent a battle's address looks around the website instead: it can't
 // play, and building a battlefield can exhaust its memory.
 if (phoneVisit.on) {
   document.querySelector("#ui .boot-loading")?.remove();
   void import("./phone/start").then(({ openPhone }) =>
-    openPhone(params, { launch, coverCard, fieldById, openPages: saveStore.json(saveKeys.openPages) }),
+    openPhone(params, { launch, coverCard, fieldById, lightBattle, openPages: saveStore.json(saveKeys.openPages) }),
   );
 } else if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
   const field = fieldById(params.get("map"));

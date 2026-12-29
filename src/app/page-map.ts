@@ -1,4 +1,6 @@
 // The battlefield and mode this page plays, laid out before anything reads it.
+import { basicComputer } from "../basic-computer";
+import { fieldById, lightSize } from "../site/catalogue";
 import { factions, factionFor } from "../loadouts";
 import { isCoopMap, type CoopMode, coopMapRevision, coopTeamSize } from "../coop/protocol";
 import { everyField } from "../battlefields";
@@ -112,6 +114,10 @@ export const drill = coopMode && !!trainingPack;
 export const training = drill ? undefined : trainingPack && new trainingPack.TrainingSession();
 training?.startBasic();
 const requestedTeamSize = !coopMode && params.has("teamSize") ? Number(params.get("teamSize")) : undefined;
-export const teamSize = coopMode ? coopTeamSize(map) : resolveTeamSize(map, requestedTeamSize);
+// An address that names no size (a shared link, the next battle) is a small battle on a basic computer.
+await basicComputer.known;
+const field = fieldById(chosenMap.id),
+  usualTeamSize = basicComputer.on && field ? lightSize(field) : undefined;
+export const teamSize = coopMode ? coopTeamSize(map) : resolveTeamSize(map, requestedTeamSize ?? usualTeamSize);
 // Off to the website: its home, or the page of what was being played.
 export const headquarters = () => import.meta.env.BASE_URL + (phoneVisit.on ? "?phone=1" : battleMode ? "pvp/" : coopMode ? "co-op/" : "");

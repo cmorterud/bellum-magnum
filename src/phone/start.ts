@@ -4,6 +4,7 @@
 import type { launch } from "../site/launch";
 import type { coverCard } from "../site/card";
 import type { fieldById } from "../site/catalogue";
+import type { lightBattle } from "../light-battle";
 import "./start.css";
 
 /** What the website's own code lends this page. Handed over, not imported: shared, it would leave the website in smaller, worse packed files. */
@@ -11,15 +12,14 @@ export interface PhoneTools {
   launch: typeof launch;
   coverCard: typeof coverCard;
   fieldById: typeof fieldById;
+  lightBattle: typeof lightBattle;
   /** The notes of pages the browser closed (src/open-pages.ts). */
   openPages: unknown;
 }
 
-/** One small map, the easy bots and the lightest picture. */
-export const phoneBattle = { map: "railhead", difficulty: "recruit", quality: "low" } as const;
 /** What the address asks for beside goes through to the battle: another map, a switch for a test. */
-export const phoneQuery = (params: URLSearchParams) => {
-  const query = new URLSearchParams({ ...phoneBattle });
+export const phoneQuery = (params: URLSearchParams, light: typeof lightBattle) => {
+  const query = new URLSearchParams({ ...light });
   for (const [key, value] of params) query.set(key, value);
   query.set("phone", "1");
   query.set("play", "1");
@@ -48,7 +48,7 @@ function fillGaps() {
   doc.exitPointerLock ??= () => {};
 }
 
-export function openPhone(params: URLSearchParams, { launch, coverCard, fieldById, openPages }: PhoneTools) {
+export function openPhone(params: URLSearchParams, { launch, coverCard, fieldById, lightBattle, openPages }: PhoneTools) {
   fillGaps();
   document
     .querySelector('meta[name="viewport"]')
@@ -57,8 +57,8 @@ export function openPhone(params: URLSearchParams, { launch, coverCard, fieldByI
   // Two fingers on the battle are two thumbs, never a zoom.
   for (const type of ["gesturestart", "dblclick"]) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
   document.querySelector(".static-article")?.remove();
-  const query = phoneQuery(params),
-    field = fieldById(query.get("map")) ?? fieldById(phoneBattle.map)!;
+  const query = phoneQuery(params, lightBattle),
+    field = fieldById(query.get("map")) ?? fieldById(lightBattle.map)!;
   query.set("map", field.id);
   const lost = lostBattle(openPages),
     page = document.createElement("main");

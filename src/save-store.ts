@@ -32,6 +32,8 @@ export const saveKeys = {
   lastMap: "bellum-last-map",
   landingSound: "bellum-landing-sound",
   squadOpen: "bellum-magnum.squad-open",
+  // Whether the graphics chip is a basic one, "basic" or "able" (src/basic-computer.ts).
+  chip: "bellum-magnum.chip",
   // The owner's own browser, left out of who is playing now (worker/playing-page.ts sets it).
   uncounted: "bellum-magnum.uncounted",
   // The Training board name players once typed; boards now use the record's

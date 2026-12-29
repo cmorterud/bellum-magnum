@@ -33,7 +33,8 @@ export const bundleBudgets = {
    * Up from 84, which main had reached to the last tenth: the name of one more file to fetch took it over.
    * Up from 85 for what each visit says about its loading (src/visits.ts): it has to be there before the
    * game is, or a battle that never opens would go unheard.
-   * Up from 89 for the door to the phone version (src/phone-visit.ts), 0.2 KB; its page and controls are fetched only on ?phone=1. */
+   * Up from 89 for finding out whether this is a basic computer (src/basic-computer.ts), 0.3 KB: the page shows the battle it starts with;
+   * and for the door to the phone version (src/phone-visit.ts), 0.2 KB, whose page and controls are fetched only on ?phone=1. */
   bootKb: 90,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
@@ -81,7 +82,7 @@ export const bundleBudgets = {
    * 2 KB. Up from 1444 for what a page needs to follow the course a squad's room runs (src/coop/drill.ts), 1 KB,
    * and from 1446 for controllers the browser doesn't know (src/engine/gamepad.ts) and their button names, 1.5 KB.
    * Up from 1448 for a co-op squad's jobs (src/squad-job.ts): their rules, the bots that guard the gun, and what is shown, 5 KB.
-   * Up from 1454 for what a battle asks of a phone (src/phone-visit.ts): its view held upright, its prompts, no mouse, 0.5 KB. */
+   * Up from 1454 for the same, 0.6 KB, and for what a battle asks of a phone: its view held upright, its prompts, no mouse, 0.5 KB. */
   ownCodeKb: 1456,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
