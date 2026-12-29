@@ -501,6 +501,9 @@ export interface MapDefinition {
   // Places a side may come back at instead of its one spawn: the one furthest
   // from the enemy is used (src/respawn-spots.ts).
   respawnSpots?: Record<"blue" | "red", Vec[]>;
+  // Where a side looks as the battle opens, when what it would look at is
+  // behind a wall (src/match-intro.ts facingYaw).
+  firstLook?: Record<"blue" | "red", Vec>;
   // Observation posts named by hand (src/observation-posts.ts finds them otherwise).
   observationPosts?: (Vec & { team: "blue" | "red"; name?: string })[];
   landmarks?: Landmark[];

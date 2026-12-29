@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { minimapPoint, minimapRadius } from "./minimap";
+import { minimapPoint, minimapRadius, minimapRadiusFor } from "./minimap";
 import { dulled, flagKey, flagStrength, type FlagLook } from "./minimap-marks";
 
 describe("heading-up minimap", () => {
@@ -10,6 +10,10 @@ describe("heading-up minimap", () => {
     expect(ahead.left).toBeCloseTo(50);
     expect(ahead.top).toBeCloseTo(25);
     expect(ahead.edge).toBe(false);
+  });
+  it("comes closer on a small field", () => {
+    expect(minimapRadiusFor({ playArea: { width: 44, depth: 44 } })).toBeLessThan(minimapRadius);
+    expect(minimapRadiusFor({ playArea: { width: 160, depth: 120 } })).toBe(minimapRadius);
   });
   it("holds distant flags on the rim along their bearing", () => {
     const far = minimapPoint({ x: 0, z: 0 }, { x: 300, z: 300 });

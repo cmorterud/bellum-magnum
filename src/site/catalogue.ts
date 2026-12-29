@@ -46,10 +46,11 @@ const attack: FieldMode = {
   name: "Attack and defend",
   brief: "One side attacks the flags. The other defends them.",
 };
+export const holdBrief = "Hold more flags than the enemy.";
 const hold = (id: ModeId): FieldMode => ({
   id,
   name: "Domination",
-  brief: "Hold more flags than the enemy.",
+  brief: holdBrief,
 });
 const flags = (id: ModeId): FieldMode => ({
   id,

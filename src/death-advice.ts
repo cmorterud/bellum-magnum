@@ -2,6 +2,7 @@
 // about it next time. It goes by how he died, never by what he can't have
 // known. Shown while FirstBattle.learning (src/first-battle.ts).
 import type { DeathReport } from "./combat-history";
+import { wagonDeath } from "./rolling-stock";
 import { weaponStats } from "./weapon-stats";
 
 export interface AdviceKeys {
@@ -36,6 +37,7 @@ export function deathAdvice(r: Pick<DeathReport, "kind" | "weapon" | "distance">
     case "burn":
       return "Fire only reaches a few steps. Back away and shoot.";
     case "collapse":
+      if (r.weapon === wagonDeath) return "Wagons roll after an engine whistles. Stay off the rails.";
       return "Shelled buildings fall down. Don't stay inside one.";
     case "fall":
       return "Long drops kill. Look for a ladder or a slope.";
