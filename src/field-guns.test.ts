@@ -255,7 +255,7 @@ describe("field guns", () => {
     tank.state = "stalled";
     tank.until = Infinity;
     const events: Event[] = [];
-    // Usually the third or fourth shell. One gunner in three rests for half a minute between.
+    // The third shell in two trials of three. In the third the layer lost sight of it and took 49 s.
     for (let i = 0; i < 30 * 60 && (tank.state as string) !== "wreck"; i++) {
       g.step(idle());
       events.push(...g.events);
