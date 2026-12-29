@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { minuteNumbers, type VisitEvent } from "../src/visit-events";
-import { healthReport, healthRequest, type HealthEnv } from "./health";
+import { healthReport, healthRequest, likeliest, type HealthEnv } from "./health";
 import { healthQueries } from "./health-queries";
 import { healthChecks, loadIsBad, loadList, loadSummary, sameErrors, visitList, type EventRow, type LoadRow } from "./health-report";
 import { visitPoint, visitRequest, type VisitsEnv } from "./visits";
@@ -186,6 +186,23 @@ describe("the page", () => {
     expect((await ask(path, env))!.status).toBe(200);
     expect(asks).toBe(before);
     vi.useRealTimers();
+  });
+  it("takes the usual answer when the database gives some with rows missing or counted twice", async () => {
+    const answer = (...n: number[]) => n.map((minutes) => ({ map: "verdun", minutes, fps: minutes / 3 }));
+    expect(likeliest([answer(), answer(5), answer(5, 3), answer(5, 3), answer()])).toEqual(answer(5, 3));
+    expect(likeliest([answer(), answer(), answer(), answer(4)])).toEqual(answer(4));
+    expect(likeliest([answer(12), answer(33), answer(33), answer(60)])).toEqual(answer(33));
+    // One row of nothing but zeros is an empty answer too.
+    expect(likeliest([answer(0), answer(0), answer(7)])).toEqual(answer(7));
+    expect(likeliest([answer(), answer()])).toEqual([]);
+    expect(likeliest([])).toBeUndefined();
+    let asks = 0;
+    const query = async ({ query }: { query: string }) => {
+      const data = query.includes("double3 > 0") && ++asks > 3 ? [load("press", 0), load("battle", 9, 9)] : [];
+      return { data, rows: data.length, statistics: {} };
+    };
+    const env = { ANALYTICS_SQL: { query } } as unknown as HealthEnv;
+    expect((await healthReport(env, now * 1000, now - 3600)).loads).toMatchObject({ presses: 1, opened: 1 });
   });
   it("is quiet when nobody has played yet", async () => {
     const env = { ANALYTICS_SQL: { query: async () => ({ data: [], rows: 0, statistics: {} }) } } as unknown as HealthEnv;
