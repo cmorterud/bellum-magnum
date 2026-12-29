@@ -86,8 +86,8 @@ export interface WeaponStats {
   reserve: number;
   reloadSeconds: number;
   damage: Record<HitZone, number>;
-  // What a hit to the chest does when a bot fires it, where that is less than a player's.
-  botChest?: number;
+  // What a hit does when a bot fires it, for the zones where that is less than a player's.
+  botDamage?: Partial<Record<HitZone, number>>;
   // Pistols and carbines lose damage past this range (metres).
   falloff?: { start: number; end: number; minimum: number };
   summary: string;
@@ -106,8 +106,11 @@ const rifleDamage = { head: 150, chest: 120, stomach: 65, arms: 35, legs: 40 };
 // up close and four across a field (Cody, 2026-12-29).
 const semiAutoDamage = { head: 100, chest: 40, stomach: 36, arms: 22, legs: 25 };
 const semiAutoFalloff = { start: 40, end: 80, minimum: 0.7 };
-const botRifleChest = 85;
-const scopedDamage = { head: 150, chest: 120, stomach: 80, arms: 45, legs: 50 };
+const botRifleDamage = { chest: 85 };
+// A sniper's rifle also kills with one hit to the stomach when a player fires it, which
+// sets it apart from the plain rifle (Cody, 2026-12-29). A bot's still needs two there.
+const scopedDamage = { head: 150, chest: 120, stomach: 110, arms: 45, legs: 50 };
+const botScopedDamage = { stomach: 80 };
 const machineGunDamage = { head: 70, chest: 38, stomach: 34, arms: 20, legs: 22 };
 const pistolFalloff = { start: 25, end: 50, minimum: 0.6 };
 // A short barrel: full damage across any room or corridor, less across open ground.
@@ -227,7 +230,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 2.2,
     damage: rifleDamage,
-    botChest: botRifleChest,
+    botDamage: botRifleDamage,
     summary: "Twice the magazine of its rivals, at the cost of a longer reload.",
   },
   {
@@ -243,7 +246,8 @@ export const weaponStats: WeaponStats[] = [
     reserve: 40,
     reloadSeconds: 2.4,
     damage: scopedDamage,
-    summary: "Slow to cycle; any hit to the chest or head kills.",
+    botDamage: botScopedDamage,
+    summary: "Slow to cycle; any hit to the head, chest or stomach kills.",
   },
   // Gallipoli, May 1915: Lance Corporal William Beech of the 2nd Battalion
   // built the first at Anzac, an SMLE clamped in a wooden frame with a box
@@ -265,7 +269,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 40,
     reloadSeconds: 3.2,
     damage: rifleDamage,
-    botChest: botRifleChest,
+    botDamage: botRifleDamage,
     summary: "Fires over the parapet with your head below it. A slow, loose aim, and the top mirror can be shot away.",
   },
   {
@@ -314,7 +318,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: { ...rifleDamage, stomach: 70 },
-    botChest: botRifleChest,
+    botDamage: botRifleDamage,
     summary: "Fastest bullet and the hardest stomach hit; five rounds a clip.",
   },
   {
@@ -329,7 +333,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: { ...rifleDamage, stomach: 70 },
-    botChest: botRifleChest,
+    botDamage: botRifleDamage,
     falloff: carbineFalloff,
     summary: "Short and quick to work in corridors; loses damage across open ground.",
   },
@@ -345,6 +349,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 40,
     reloadSeconds: 1.8,
     damage: scopedDamage,
+    botDamage: botScopedDamage,
     summary: "Flattest shot of the marksman rifles.",
   },
   {
@@ -392,7 +397,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: rifleDamage,
-    botChest: botRifleChest,
+    botDamage: botRifleDamage,
     summary: "Standard French rifle; the slowest rifle bullet.",
   },
   {
@@ -407,7 +412,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: rifleDamage,
-    botChest: botRifleChest,
+    botDamage: botRifleDamage,
     falloff: carbineFalloff,
     summary: "Short and quick to work in corridors; loses damage across open ground.",
   },
@@ -423,6 +428,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 40,
     reloadSeconds: 3,
     damage: scopedDamage,
+    botDamage: botScopedDamage,
     summary: "Eight rounds, but a slow round-by-round reload.",
   },
   {
@@ -538,7 +544,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: rifleDamage,
-    botChest: botRifleChest,
+    botDamage: botRifleDamage,
     summary: "A quick five-round clip and a quick reload.",
   },
   {
@@ -557,6 +563,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 40,
     reloadSeconds: 1.8,
     damage: scopedDamage,
+    botDamage: botScopedDamage,
     summary: "Five rounds a clip and a flat shot down the gullies.",
   },
   {
@@ -610,7 +617,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 50,
     reloadSeconds: 2.2,
     damage: rifleDamage,
-    botChest: botRifleChest,
+    botDamage: botRifleDamage,
     armour: { hull: 16, slit: 1.6, crew: 0.08, crewDamage: 25 },
     summary: "A service rifle loaded with steel-cored rounds: many hits wear a tank down, and the vision slits are its weak spot.",
   },
@@ -649,7 +656,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 50,
     reloadSeconds: 1.6,
     damage: rifleDamage,
-    botChest: botRifleChest,
+    botDamage: botRifleDamage,
     armour: { hull: 16, slit: 1.6, crew: 0.08, crewDamage: 25 },
     summary: "The service rifle with steel-cored rounds: many hits wear a tank down, and the vision slits are its weak spot.",
   },
@@ -671,7 +678,7 @@ export const gameRateOfFire = (w: WeaponStats) => (60 * weaponTicksPerSecond) / 
 
 export function damageAt(w: WeaponStats, zone: HitZone, distance = 0, byBot = false) {
   const falloff = w.falloff,
-    full = (byBot && zone === "chest" && w.botChest) || w.damage[zone];
+    full = (byBot && w.botDamage?.[zone]) || w.damage[zone];
   if (!falloff || distance <= falloff.start) return full;
   const progress = Math.min(1, (distance - falloff.start) / (falloff.end - falloff.start));
   return full * (1 - progress * (1 - falloff.minimum));

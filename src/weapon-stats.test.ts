@@ -123,10 +123,12 @@ it("follows the damage design rules", () => {
         expect(damageAt(w, "chest", 0, true)).toBe(85);
       }
     } else if (w.role === "scoped") {
-      // A scoped rifle still kills with any hit to the head or chest.
-      expect(shotsToKill(w, "head")).toBe(1);
-      expect(shotsToKill(w, "chest")).toBe(1);
-      expect(shotsToKill(w, "stomach")).toBe(2);
+      // A player's scoped rifle kills with any hit to the head, chest or stomach (Cody, 2026-12-29).
+      for (const z of ["head", "chest", "stomach"] as const) expect(shotsToKill(w, z, 300)).toBe(1);
+      for (const z of ["arms", "legs"] as const) expect(shotsToKill(w, z)).toBeGreaterThan(1);
+      // A bot's leaves a man hit in the stomach standing, and still kills through the chest.
+      expect(damageAt(w, "stomach", 0, true)).toBe(80);
+      expect(damageAt(w, "chest", 0, true)).toBeGreaterThanOrEqual(soldierHealth);
     } else if (w.role === "semiAuto") {
       // Three to the chest up close, four across a field, and quicker about it than a bot's bolt-action, which needs two (Cody, 2026-12-29).
       expect(shotsToKill(w, "chest")).toBe(3);
@@ -289,13 +291,49 @@ it.each(weaponStats.filter((w) => w.role === "rifle" || w.role === "carbine"))(
       const chest = range();
       chest.fire(1.3);
       if (byBot) {
-        expect(chest.target.hp).toBe(soldierHealth - w.botChest!);
+        expect(chest.target.hp).toBe(soldierHealth - w.botDamage!.chest!);
         chest.fire(1.3);
       }
       expect(chest.target.hp).toBe(0);
       const head = range();
       head.fire(1.7);
       expect(head.target.hp).toBe(0);
+    }
+  },
+);
+
+it.each(weaponStats.filter((w) => w.role === "scoped"))(
+  "kills with one $name round to the stomach from a player and two from a bot",
+  (w) => {
+    for (const byBot of [false, true]) {
+      const { g, shooter, target } = weaponRange();
+      if (byBot) g.humanPlayerIds.length = 0;
+      Object.assign(target, { x: 0, z: 0, yaw: 0 });
+      const fire = () => {
+        g.projectiles.push({
+          actor: shooter.id,
+          team: shooter.team,
+          id: g.projectiles.length + 1,
+          weapon: "serviceRifle",
+          weaponId: w.name,
+          x: 0,
+          y: 1.08,
+          z: 1,
+          vx: 0,
+          vy: 0,
+          vz: -192,
+          remaining: 60,
+          bornAt: 0,
+          origin: { x: 0, y: 1.08, z: 12 },
+        });
+        g.step(idle());
+      };
+      fire();
+      if (byBot) {
+        expect(target.hp).toBe(soldierHealth - 80);
+        fire();
+      }
+      expect(target.hp).toBe(0);
     }
   },
 );
