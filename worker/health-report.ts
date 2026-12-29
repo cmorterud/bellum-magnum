@@ -1,4 +1,5 @@
 import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
+import { battleStory, type BattleSummary } from "./battle-stories";
 import { pattern } from "../src/error-pattern";
 import type { PlayingReply } from "../src/playing-now";
 
@@ -175,7 +176,7 @@ export interface Visit {
   ping: number | null;
   uneven: number | null;
   errors: number;
-  events: { at: number; step: string; text: string; map: string; kind: string; n: number[] }[];
+  events: { at: number; step: string; text: string; map: string; kind: string; n: number[]; story?: string[] }[];
 }
 const mostVisits = 25,
   mostStory = 60;
@@ -187,9 +188,14 @@ export function visitList(rows: EventRow[], now: number): Visit[] {
   for (const row of rows) (visits.get(row.visit) ?? visits.set(row.visit, []).get(row.visit)!).push(row);
   return [...visits]
     .map(([id, events]): Visit => {
-      // A page's last minute and its goodbye go out in the same second.
-      events.sort((a, b) => a.at - b.at || Number(a.step === "left") - Number(b.step === "left"));
-      const last = events.at(-1)!,
+      // A page's last minute, its notes and its goodbye go out in the same second.
+      const late = (e: EventRow) => ["notes", "left"].indexOf(e.step);
+      events.sort((a, b) => a.at - b.at || late(a) - late(b));
+      // Each note of a battle holds what the ones before it did.
+      const notes = new Map(events.filter((e) => e.step === "notes").map((e) => [e.n0, e]));
+      events = events.filter((e) => e.step !== "notes" || notes.get(e.n0) === e);
+      // Where he is now, notes aside: they go with something else.
+      const last = events.filter((e) => e.step !== "notes").at(-1) ?? events.at(-1)!,
         minutes = events.filter((e) => e.step === "minute"),
         online = minutes.filter((e) => e.n6 >= 0),
         pings = minutes.filter((e) => e.n5 > 0),
@@ -231,6 +237,21 @@ export function visitList(rows: EventRow[], now: number): Visit[] {
           map: e.map,
           kind: e.kind,
           n: [e.n0, e.n1, e.n2, e.n3, e.n4, e.n5, e.n6, e.n7],
+          ...(e.step === "notes"
+            ? {
+                text: "",
+                story: battleStory({
+                  text: e.text,
+                  seconds: e.n1,
+                  shots: e.n2,
+                  hits: e.n3,
+                  kills: e.n4,
+                  deaths: e.n5,
+                  flags: e.n6,
+                  calls: e.n7,
+                }),
+              }
+            : {}),
         })),
       };
     })
@@ -269,6 +290,7 @@ export interface HealthReply {
   visits: Visit[] | null;
   loads: LoadSummary | null;
   maps: MapRow[] | null;
+  battles: BattleSummary | null;
   errors: ErrorRow[] | null;
   plan: PlanUse | null;
   servers: ServerHours | null;

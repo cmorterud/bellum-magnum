@@ -5,7 +5,7 @@ import { watchLoading } from "./loading-steps";
 import { visitId } from "./playing-now";
 import { saveKeys, saveStore, type SaveKey, type SaveStore } from "./save-store";
 import { gameMaps, isGameVisit } from "./visit";
-import { type phoneSteps, visitPath, visitProblem, type VisitEvent, type VisitPlace, type VisitStep } from "./visit-events";
+import { type phoneSteps, textRoom, visitPath, visitProblem, type VisitEvent, type VisitPlace, type VisitStep } from "./visit-events";
 
 // What happens in one visit, for the owner's private health page
 // (worker/health.ts): the page opened, Play pressed, how the loading went,
@@ -52,6 +52,8 @@ const mostWaiting = 20;
 export class Visits {
   /** The game says better than the address where it is (src/app/reports.ts). */
   place: () => Partial<VisitPlace> = () => ({});
+  /** What the game has still to say when the page closes. */
+  lastWord = () => {};
   /** The game reports its own errors from here on. */
   gameReports = false;
   /** When somebody last touched a key, the mouse or a controller. */
@@ -114,7 +116,7 @@ export class Visits {
         ...{ v: 1, visit: this.visit(), step, build: this.build, gpu: "", quality: "" },
         ...placeOf(this.going ?? new URLSearchParams(globalThis.location?.search ?? "")),
         ...this.place(),
-        ...{ ago: 0, since: -1, load: this.loading?.id ?? 0, text: scrub(text, 160), n: n.map((x) => Math.round(x * 10) / 10) },
+        ...{ ago: 0, since: -1, load: this.loading?.id ?? 0, text: scrub(text, textRoom(step)), n: n.map((x) => Math.round(x * 10) / 10) },
       };
       const kept = step === "here" ? saveKeys.lastHere : step === "minute" ? saveKeys.lastPlayed : undefined;
       if (kept) event.since = this.sinceLast(kept);
@@ -184,6 +186,7 @@ export class Visits {
 
   /** The page is closing. */
   leave() {
+    this.lastWord();
     this.step("left", this.loading?.stage ?? "", this.loading ? [this.clock.now() - this.loading.from] : []);
   }
 

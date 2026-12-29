@@ -1,3 +1,4 @@
+import { battleSummary, type BattleRow } from "./battle-stories";
 import type { BattlePlaceEnv } from "./battle-place";
 import { healthPage } from "./health-page";
 import { healthQueries, type Ask } from "./health-queries";
@@ -102,25 +103,27 @@ export async function healthReport(env: HealthEnv, nowMs: number, midnight: numb
     if (answers.length && (answers.length < tries || sizes.size > 1 || sizes.has(0))) await again(moreTries);
     return (likeliest(answers) as T[] | undefined) ?? null;
   };
-  const [playing, people, days, hours, events, loadRows, maps, errors, pageErrors, blocked, rooms, objects, servers] = await Promise.all([
-    Promise.resolve()
-      .then(() => env.PLAYING_NOW.getByName("now").report(midnight * 1000))
-      .catch(() => null),
-    ask<Record<string, number>>(asks.people),
-    ask<Slot>(asks.days),
-    ask<Slot>(asks.hours),
-    ask<EventRow>(asks.events),
-    ask<LoadRow>(asks.loads),
-    ask<MapRow>(asks.maps),
-    ask<ErrorRow>(asks.errors),
-    ask<ErrorRow>(asks.pageErrors),
-    ask<ErrorRow & { directive: string; source: string }>(asks.blocked),
-    ask<{ player_minutes: number; room_minutes: number }>(asks.rooms),
-    ask<{ requests: number }>(asks.objects),
-    Promise.resolve()
-      .then(() => env.BATTLES!.hours())
-      .catch(() => null),
-  ]);
+  const [playing, people, days, hours, events, loadRows, maps, battles, errors, pageErrors, blocked, rooms, objects, servers] =
+    await Promise.all([
+      Promise.resolve()
+        .then(() => env.PLAYING_NOW.getByName("now").report(midnight * 1000))
+        .catch(() => null),
+      ask<Record<string, number>>(asks.people),
+      ask<Slot>(asks.days),
+      ask<Slot>(asks.hours),
+      ask<EventRow>(asks.events),
+      ask<LoadRow>(asks.loads),
+      ask<MapRow>(asks.maps),
+      ask<BattleRow & Record<string, unknown>>(asks.battles),
+      ask<ErrorRow>(asks.errors),
+      ask<ErrorRow>(asks.pageErrors),
+      ask<ErrorRow & { directive: string; source: string }>(asks.blocked),
+      ask<{ player_minutes: number; room_minutes: number }>(asks.rooms),
+      ask<{ requests: number }>(asks.objects),
+      Promise.resolve()
+        .then(() => env.BATTLES!.hours())
+        .catch(() => null),
+    ]);
   const count = (what: "played" | "opened") => ({
     hour: people?.[0]?.[`${what}_hour`] ?? 0,
     day: people?.[0]?.[`${what}_day`] ?? 0,
@@ -143,6 +146,7 @@ export async function healthReport(env: HealthEnv, nowMs: number, midnight: numb
     visits: events && visitList(events, now),
     loads: loadRows && loadSummary(loadList(loadRows, now)),
     maps,
+    battles: battles && battleSummary(battles),
     errors: errors &&
       pageErrors &&
       blocked && [

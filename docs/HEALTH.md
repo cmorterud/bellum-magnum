@@ -17,6 +17,7 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 | `failed` | The cover says what went wrong |
 | `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`). "work 7.1, picture 70%": the page's own milliseconds in a frame, and the canvas's width as a share of the page's; the rest of a slow frame is the graphics chip's |
 | `end` | The battle's result, kills and deaths |
+| `notes` | What the player did in the battle so far (`src/battle-notes.ts`): with each `minute`, when the battle ends and when the page closes. Each holds all of the battle, so the latest is the one to read, and one who quits or crashes leaves it behind |
 | `error` | A script error |
 | `left` | The page was closed, and how far into a loading |
 
@@ -36,6 +37,10 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type. It also answers about half the time from a copy with rows missing, and doesn't say so, so `worker/health.ts` asks every question three to seven times and takes the answer given most often, never an empty one while there is another.
 
 A Play press that never opened a battle and a "page crashed" report can be the same event seen twice, so don't add them up.
+
+## What players do in a battle
+
+Each visit's story has a few sentences for each battle: shots, hits, kills, deaths and what killed him, flags, his first kill and flag, what he used, whether he called artillery while it was ready, and the last things before he left. "What players do in a battle" adds up the battles of the last week of 20 seconds or more. Artillery counts only battles in which it was ready for 10 seconds. Training is left out. `worker/battle-stories.ts` writes both.
 
 ## What online play costs
 

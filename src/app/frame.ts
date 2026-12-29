@@ -137,7 +137,7 @@ import {
 } from "./battle-state";
 import { sound, battlefield, scored, skyPlanes, updateSoundCues, markEar, coopRallyVoices, coopSaluteVoices } from "./sounds";
 import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
-import { tallyReporter, fieldReports, playingBeacon, visitMinutes } from "./reports";
+import { tallyReporter, fieldReports, playingBeacon, visitMinutes, battleNotes } from "./reports";
 import { hitFeel } from "./hit-feel";
 import {
   placeRecruit,
@@ -582,6 +582,7 @@ function runFrame(now: number) {
   // The time since the last frame began went on that one.
   fieldReports.frame(rawFrameMs, inBattle, spent);
   playingBeacon.frame(inBattle, now);
+  if (inBattle) battleNotes?.look(game, glasses);
   visitMinutes.frame(rawFrameMs, inBattle, now, coopState.client?.connection(now), spent.work + spent.draw);
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
   renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs, pacer.slowed);

@@ -14,6 +14,7 @@ export const visitSteps = [
   "failed", // The cover says that it went wrong.
   "minute", // A minute of play with somebody at the controls (minuteNumbers).
   "end", // The battle is over: kills and deaths.
+  "notes", // What he did in the battle so far (BattleNotes, battleNumbers); the latest of a battle holds it all.
   "error", // A script error: a number (onPage) when no field report tells of it too.
   "left", // The page is closed.
 ] as const;
@@ -25,6 +26,45 @@ export type VisitKind = (typeof visitKinds)[number];
 
 /** What a "minute" carries, in order; ping, uneven and gap are -1 when playing alone. */
 export const minuteNumbers = ["fps", "p95Ms", "worstMs", "hitches", "freezes", "ping", "unevenPct", "gapMs"] as const;
+
+/** What a battle's "notes" carry, in order: which battle of the visit, how far into it he is, and what he did. */
+export const battleNumbers = ["battle", "seconds", "shots", "hits", "kills", "deaths", "flags", "calls"] as const;
+/** What he used; how often. */
+export const battleGear = [
+  "grenade",
+  "smoke",
+  "glasses",
+  "blade",
+  "rescue",
+  "redeploy",
+  "tank",
+  "car",
+  "gun",
+  "mortar",
+  "fieldGun",
+] as const;
+export type BattleGear = (typeof battleGear)[number];
+/** Seconds into the battle, what happened, and for a death what of. */
+export type BattleMoment = [number, "died" | "back" | "kill" | "flag" | "called", string?];
+/** The text of a "notes", as JSON (src/battle-notes.ts). */
+export interface BattleNotes {
+  /** His class. */
+  cls: string;
+  /** Seconds in which he could have called artillery. */
+  ready: number;
+  /** Metres he moved. */
+  walked: number;
+  /** Seconds to his first kill and first flag, -1 for none. */
+  kill: number;
+  flag: number;
+  /** What killed him, and how often. */
+  by: Record<string, number>;
+  gear: Partial<Record<BattleGear, number>>;
+  /** The last things that happened. */
+  last: BattleMoment[];
+  /** How he is now: on his feet, wounded on the ground, dead, or the battle is over. */
+  now: "up" | "down" | "dead" | "over";
+}
 
 export interface VisitPlace {
   kind: VisitKind;
@@ -48,7 +88,9 @@ export interface VisitEvent extends VisitPlace {
   n: number[];
 }
 
-export const maxVisitBytes = 1024;
+export const maxVisitBytes = 2048;
+/** The longest text of an event. */
+export const textRoom = (step: unknown) => (step === "notes" ? 800 : 160);
 
 const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 /** Why the Worker refuses an event, or null when it may be kept. */
@@ -64,7 +106,7 @@ export function visitProblem(e: unknown): string | null {
     ["build", 64],
     ["gpu", 160],
     ["quality", 32],
-    ["text", 160],
+    ["text", textRoom(x.step)],
   ] as const)
     if (typeof x[key] !== "string" || x[key].length > most) return `Bad ${key}`;
   if (!num(x.ago, 0, 3600)) return "Bad ago";
