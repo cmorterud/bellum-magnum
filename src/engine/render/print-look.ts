@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { smokeVeilGLSL } from "./smoke-veil";
+import { skyToCompare, sunHiddenGLSL } from "./sun-hidden";
 
 // The scene printed like a lithograph: a few flat inks laid in steps, crayon
 // grain where one ink gives way to the next, and a dark keyline round every
@@ -186,6 +187,7 @@ uniform vec3 bmPrintEye;
 uniform vec3 bmPrintRight;
 uniform vec3 bmPrintUp;
 uniform vec3 bmPrintAhead;
+${sunHiddenGLSL}
 // Crayon grain, -0.5 to 0.5, that lies on the world.
 float bmPrintGrain(vec2 uv, float aspect, float depth) {
   vec2 lens = (uv * 2.0 - 1.0) * vec2(aspect, 1.0) * bmPrintLens.z;
@@ -211,7 +213,7 @@ vec3 bmPrintPage(vec3 g, vec2 uv, float edge) {
   vec2 clear = 1.0 - bmVeil(vec3((uv * 2.0 - 1.0) * vec2(aspect, 1.0) * bmPrintLens.z, -1.0) * depth);
   grain *= clear.y;
   vec3 c = bmPrintInk(g, (open ? 1.0 : bmPrintFar(depth)) * clear.y, grain);
-  if (open && bmPrintSun.w > 0.5) c = mix(c, bmPrintDisc(c, uv, aspect, grain), clear.y);
+  if (open && bmPrintSun.w > 0.5) c = mix(c, bmPrintDisc(c, uv, aspect, grain), clear.y * (1.0 - bmSunHidden(uv, (uv * 2.0 - 1.0) * vec2(aspect, 1.0) * bmPrintLens.z)));
   bool broken;
   // A settled line is spread over the pixels it wandered between: ink it full.
   if (bmPrintLens.w < 0.5) edge = bmPrintEdge(uv, broken);
@@ -286,6 +288,8 @@ export interface PrintState {
   settled?: boolean;
   /** Towards the sun; none where the sky has none to show. */
   sun?: pc.Vec3;
+  /** The sky as it is drawn, to tell where smoke covers the sun. */
+  sky?: pc.Texture | null;
 }
 
 const flat = new Float32Array(21),
@@ -296,6 +300,7 @@ const triple = (v: pc.Vec3) => [v.x, v.y, v.z];
 export function applyPrint(device: pc.GraphicsDevice, s: PrintState) {
   const scope = device.scope,
     inks = s.inks;
+  scope.resolve("bmSky").setValue(skyToCompare(device, s.sky));
   if (!inks) {
     scope.resolve("bmPrint").setValue([0, 1, 0, 1]);
     scope.resolve("bmGrain").setValue(grainTexture(device));
