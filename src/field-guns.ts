@@ -2,7 +2,7 @@
 // side's quick-firing field gun (src/field-gun-stats.ts), laid over open
 // sights. Any soldier walks up to the layer's seat and presses Interact to
 // man one, whichever side dug it in (a gun overrun is turned on its owners).
-// The handwheels traverse and elevate it slowly; the trigger fires the round
+// It turns and tips after the layer's look; the trigger fires the round
 // in the breech, armour-piercing or high explosive, and the crew reloads.
 // A second soldier of the gun's side at the loader's place reloads it faster.
 // The shield stops rifle and machine-gun rounds from the front.
@@ -11,7 +11,7 @@
 // negative owner, so Interact, the seat, the co-op snapshot and the blast
 // damage all come from the mounted-gun code; its shells fly with the tanks'
 // (src/tanks.ts advanceShells). Only on tank maps with tanks switched on.
-import { angleDelta, turnToward } from "./awareness";
+import { turnToward } from "./awareness";
 import type { Emplacement } from "./emplacements";
 import { bodyBlocked, groundHeight } from "./map";
 import type { Vec, V3 } from "./engine/vec";
@@ -58,21 +58,23 @@ export function loaderPlace(gun: Pick<Emplacement, "at" | "yaw">): V3 {
   return { ...sideOffset(gun.at, gun.yaw, -back, side), y: gun.at.y };
 }
 
-// Where the handwheels can lay the gun for a look: within its arc and
-// elevation limits. layFieldGun turns it there at the handwheels' pace.
-export function fieldGunAim(gun: Pick<Emplacement, "baseYaw">, yaw: number, pitch: number) {
-  const arc = angleDelta(gun.baseYaw, yaw);
-  return {
-    yaw: gun.baseYaw + Math.max(-fieldGunRules.traverse, Math.min(fieldGunRules.traverse, arc)),
-    pitch: Math.max(fieldGunRules.pitchMin, Math.min(fieldGunRules.pitchMax, pitch)),
-  };
+// Where the gun can be laid for a look: any way round, within its elevation
+// limits. layFieldGun turns it there, at a player's pace unless told otherwise.
+export function fieldGunAim(yaw: number, pitch: number) {
+  return { yaw, pitch: Math.max(fieldGunRules.pitchMin, Math.min(fieldGunRules.pitchMax, pitch)) };
 }
-export function layFieldGun(gun: Pick<Emplacement, "baseYaw" | "yaw" | "pitch">, yaw: number, pitch: number, ticks = 1) {
-  const want = fieldGunAim(gun, yaw, pitch);
+export function layFieldGun(
+  gun: Pick<Emplacement, "yaw" | "pitch">,
+  yaw: number,
+  pitch: number,
+  ticks = 1,
+  rate: { yaw: number; pitch: number } = fieldGunRules.playerRate,
+) {
+  const want = fieldGunAim(yaw, pitch),
+    tip = rate.pitch * ticks;
   return {
-    yaw: turnToward(gun.yaw, want.yaw, fieldGunRules.traverseRate * ticks),
-    pitch:
-      gun.pitch + Math.max(-fieldGunRules.elevationRate * ticks, Math.min(fieldGunRules.elevationRate * ticks, want.pitch - gun.pitch)),
+    yaw: turnToward(gun.yaw, want.yaw, rate.yaw * ticks),
+    pitch: gun.pitch + Math.max(-tip, Math.min(tip, want.pitch - gun.pitch)),
   };
 }
 
@@ -301,10 +303,11 @@ function startReload(g: Game, gun: FieldGun, actor?: number) {
   if (actor !== undefined) g.emit({ type: "emplacement", actor, phase: "reload", owner: gun.owner });
 }
 
-// The layer at work: no walking; the mouse turns the handwheels.
+// The layer at work: no walking; the gun turns after his look.
 export function operateFieldGun(g: Game, p: Soldier, gun: FieldGun, c: Command) {
   Object.assign(c, { x: 0, z: 0, sprint: false, crouch: true });
-  ({ yaw: gun.yaw, pitch: gun.pitch } = layFieldGun(gun, c.yaw, c.pitch));
+  const rate = g.humanPlayerIds.includes(p.id) ? fieldGunRules.playerRate : fieldGunRules.botRate;
+  ({ yaw: gun.yaw, pitch: gun.pitch } = layFieldGun(gun, c.yaw, c.pitch, 1, rate));
   gun.seat = fieldGunSeat(gun);
   Object.assign(p, gun.seat, {
     yaw: gun.yaw,

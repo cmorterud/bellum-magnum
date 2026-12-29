@@ -9,7 +9,8 @@ import { verdunOffensiveMap } from "./verdun-map";
 import { deployTank, tankRules, toWorld } from "./tanks";
 import { fieldGunArmour, fieldGunRules, fieldGunSpecs } from "./field-gun-stats";
 import { fieldGunSeat, fieldGunSites, fieldGunView, fieldGuns, loaderPlace, rayShields, type FieldGun } from "./field-guns";
-import { groundHeight } from "./map";
+import { bodyBlocked, groundHeight } from "./map";
+import { botFieldGunRules } from "./bot-field-gun";
 import { mountedGun, nearbyGun } from "./emplacements";
 
 function scene(map = ypresMap, tanks = true) {
@@ -76,7 +77,7 @@ describe("field guns", () => {
     expect(fieldGunSites(ypresMap, (p, q) => new WorldCollision(ypresMap).ray(p, q))).toHaveLength(4);
   });
 
-  it("is manned with Interact at the seat, and the handwheels turn it slowly within its arc", () => {
+  it("is manned with Interact at the seat, and a bot's crew turns it slowly", () => {
     const g = scene();
     const gun = [...fieldGuns(g)][0];
     const p = man(g, gun);
@@ -85,15 +86,40 @@ describe("field guns", () => {
     // Asked for a quarter turn, it gets the handwheels' pace a tick.
     commands.set(p.id, { yaw: gun.baseYaw + 1.5, pitch: 0.5 });
     run(g, 1);
-    expect(gun.yaw - gun.baseYaw).toBeCloseTo(fieldGunRules.traverseRate, 5);
+    expect(gun.yaw - gun.baseYaw).toBeCloseTo(fieldGunRules.botRate.yaw, 5);
     run(g, 200);
-    expect(gun.yaw - gun.baseYaw).toBeCloseTo(fieldGunRules.traverse, 5);
+    expect(gun.yaw - gun.baseYaw).toBeCloseTo(1.5, 5);
     expect(gun.pitch).toBeCloseTo(fieldGunRules.pitchMax, 5);
     // The layer goes round with the trail.
     expect(p.x).toBeCloseTo(fieldGunSeat(gun).x, 5);
     commands.set(p.id, { interact: true });
     run(g, 1);
     expect(gun.operator).toBeUndefined();
+  });
+
+  it("turns right round for a player in a second and a half, with clear level ground for him all the way", () => {
+    for (const map of [ypresMap, springOffensiveMap]) {
+      const g = scene(map);
+      const order = (command: Partial<Command>, ticks = 1) => {
+        for (let i = 0; i < ticks; i++) g.step({ ...idle(), ...command });
+      };
+      for (const gun of fieldGuns(g)) {
+        const p = g.players[0];
+        Object.assign(p, gun.seat, { vx: 0, vz: 0, team: gun.team });
+        order({ yaw: gun.yaw, interact: true });
+        expect(gun.operator).toBe(0);
+        order({ yaw: gun.baseYaw + Math.PI - 0.01 }, 46);
+        expect(Math.cos(gun.yaw - gun.baseYaw - Math.PI)).toBeGreaterThan(0.999);
+        order({ yaw: gun.yaw, interact: true });
+        expect(gun.operator).toBeUndefined();
+        order({});
+        for (let a = 0; a < 24; a++) {
+          const seat = fieldGunSeat({ at: gun.at, yaw: (a / 24) * Math.PI * 2 });
+          expect(bodyBlocked(seat.x, seat.z, seat.y, 0.3, map, 1.42)).toBe(false);
+          expect(Math.abs(groundHeight(seat.x, seat.z, map) - seat.y)).toBeLessThan(botFieldGunRules.seatLevel);
+        }
+      }
+    }
   });
 
   it("can be turned on its owners by an enemy who reaches the seat", () => {

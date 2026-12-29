@@ -112,6 +112,12 @@ export function fieldGunPost(g: Game, p: Soldier): Vec | undefined {
   return gun ? { x: gun.seat.x, z: gun.seat.z } : undefined;
 }
 
+// Held to the arc the gun was dug in to cover.
+function withinArc(gun: FieldGun, yaw: number, pitch: number) {
+  const arc = Math.max(-fieldGunRules.traverse, Math.min(fieldGunRules.traverse, angleDelta(gun.baseYaw, yaw)));
+  return fieldGunAim(gun.baseYaw + arc, pitch);
+}
+
 type Lay = { yaw: number; pitch: number; shell: FieldGunShell; tank?: Tank };
 
 // What the layer should lay on from his sight: an enemy tank in the arc and
@@ -155,7 +161,7 @@ export function fieldGunBotCommand(g: Game, p: Soldier, c: Command): Command {
       want.yaw += error.yaw;
       want.pitch += error.pitch * 0.5;
     }
-    const laid = want ? fieldGunAim(gun, want.yaw, want.pitch) : { yaw: gun.baseYaw, pitch: 0 };
+    const laid = want ? withinArc(gun, want.yaw, want.pitch) : { yaw: gun.baseYaw, pitch: 0 };
     const out: Command = {
       ...c,
       x: 0,

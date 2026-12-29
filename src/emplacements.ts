@@ -276,7 +276,7 @@ export function emplacementCommand(g: Game, p: Soldier, c: Command, interactPres
  * page lays its own gun with this at once instead of waiting for the server.
  */
 export function gunAim(gun: Pick<Emplacement, "baseYaw" | "mortar" | "field" | "turns">, yaw: number, pitch: number) {
-  if (gun.field) return fieldGunAim(gun, yaw, pitch);
+  if (gun.field) return fieldGunAim(yaw, pitch);
   if (gun.turns) return { yaw, pitch: Math.max(emplacementRules.pitchMin, Math.min(emplacementRules.pitchMax, pitch)) };
   const arc = angleDelta(gun.baseYaw, yaw);
   return {

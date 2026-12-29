@@ -52,7 +52,7 @@ import { flightKit } from "../render/map-models";
 import { missionAircraft, strafeAircraft, strafeRoar } from "../strafe-planes";
 import { masked } from "../gas";
 import { placementFor, mountedGun } from "../emplacements";
-import { gunLook, layForDrawing } from "../gun-look";
+import { FieldGunLay, gunLook, layForDrawing, type Look } from "../gun-look";
 import { scoped } from "../loadouts";
 import { sighted } from "../player-view";
 import { periscopeRaised } from "../periscope";
@@ -464,6 +464,17 @@ export function stepSimulation() {
     start({ x: game.localPlayer.x, z: game.localPlayer.z, yaw, pitch });
   }
 }
+const fieldGunLay = new FieldGunLay();
+let satAt: number | undefined;
+/** The look at a gun. Sitting down at a field gun it starts from where the gun points, not from the walk up to it. */
+function lookAtGun(gun: ReturnType<typeof mountedGun>, soldier: Look) {
+  const sat = gun?.owner !== satAt;
+  satAt = gun?.owner;
+  if (!gun) return;
+  const look = gunLook(gun, { yaw, pitch }, soldier, (autoplay && !reviewManual) || (sat && !!gun.field));
+  setYaw(look.yaw);
+  setPitch(look.pitch);
+}
 // After a tick, on the page or in the worker: the view follows what the
 // soldier became, and the tick's events are heard and shown.
 export function settleTick() {
@@ -478,11 +489,8 @@ export function settleTick() {
   // is thrown away.
   // At a gun or mortar too, held within its arc (src/gun-look.ts).
   const crewed = mountedGun(game, player);
-  if (crewed) {
-    const look = gunLook(crewed, { yaw, pitch }, player, autoplay && !reviewManual);
-    setYaw(look.yaw);
-    setPitch(look.pitch);
-  } else if (player.mantle) setYaw(mantleLook(player.mantle, yaw));
+  lookAtGun(crewed, player);
+  if (!crewed && player.mantle) setYaw(mantleLook(player.mantle, yaw));
   if (player.hp <= 0 || player.downed) buttons.placingGun = buttons.markingStrafe = false;
   if (buttons.building && !canOpenBuilding(game, player)) openBuilding(false);
   const eventStart = battlePerformance.begin();
@@ -761,7 +769,7 @@ function runFrame(now: number) {
     // Solo, the gun he works follows the mouse on every frame, not only when a tick lays it. Online, predict does it.
     const own = game.localPlayer,
       crewed = coopState.client || (autoplay && !reviewManual) || own.hp <= 0 || own.downed ? undefined : mountedGun(game, own),
-      layBack = crewed && layForDrawing(crewed, yaw, pitch);
+      layBack = crewed && layForDrawing(crewed, yaw, pitch, fieldGunLay, now);
     renderer.deathView = combatFeedback.camera(game, drawTick, weaponAim(game.localPlayer));
     introCamera(drawTick);
     sceneCamera(drawTick);
@@ -781,11 +789,10 @@ function runFrame(now: number) {
     layBack?.();
     drawScope(drawTick, now);
     drawGlasses(dt);
-    // At a field gun the look is where the handwheels have got the gun to.
-    const laidGun = coopState.client ? mountedGun(game, game.localPlayer) : undefined;
-    if (laidGun?.field) {
-      setYaw(laidGun.yaw);
-      setPitch(laidGun.pitch);
+    // Online no tick settles here, so the look at a field gun is held near it now.
+    if (coopState.client) {
+      const laidGun = mountedGun(game, game.localPlayer);
+      lookAtGun(laidGun?.field ? laidGun : undefined, laidGun ?? game.localPlayer);
     }
     updateTrainingMarker();
     updateDeathScreen(now);

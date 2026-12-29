@@ -8,9 +8,8 @@ import type { MapDefinition } from "../map";
 import { type JobNotices, jobPrompt } from "../job-view";
 import { isSniper } from "../loophole-plate";
 import type { ControlSettings } from "../controls";
-import { fieldGunRules, fieldGunSpecs } from "../field-gun-stats";
+import { fieldGunSpecs } from "../field-gun-stats";
 import { loadingFor } from "../field-guns";
-import { angleDelta } from "../awareness";
 import { emplacementRules, emplacementWeapon, kitOwns, mountedGun, nearbyGun, setsUpKit } from "../emplacements";
 import { flightTicks, mortarAim, mortarSpread, mortarTargetBlocked } from "../mortar";
 import { mortarRules } from "../mortar-stats";
@@ -525,11 +524,10 @@ export function hud(host: HudHost, now: number) {
     const state = gun.reloadAt
       ? `LOADING ${field.shell.toUpperCase()} · ${((gun.reloadAt - host.game.tick) / 30).toFixed(1)}s${field.assisted ? " · FRIEND HELPING" : ""}`
       : `${loaded} LOADED · ${fireName()} FIRE`;
-    const traverse = 50 + (angleDelta(gun.baseYaw, gun.yaw) / fieldGunRules.traverse) * 50;
     const other = field.shell === "ap" ? "HE" : "AP";
     staged.ammo =
       `<small>${spec.name} · ${Math.ceil(gun.hp)} HEALTH</small><strong>${loaded}<em> ${field.shell === "ap" ? "FOR TANKS" : "FOR SOLDIERS"} NEXT</em></strong>` +
-      `<small>${state}</small><div class="gun-traverse" aria-label="Gun traverse"><i style="left:${traverse}%"></i></div>` +
+      `<small>${state}</small>` +
       `<small>${keyLabel(host.settings.bindings.reload)} · LOAD ${other}　 ${useKey} · STAND UP</small>`;
   } else if (gun) {
     const loading = gun.reloadAt
