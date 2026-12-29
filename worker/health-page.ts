@@ -145,7 +145,7 @@ const did = {
   battle: (e) => "Battle opened, " + secs(e.n[0] / 1000) + " to load" + (e.text ? " (" + e.text + ")" : ""),
   screen: (e) => "Lobby or briefing opened, " + secs(e.n[0] / 1000) + " to load",
   failed: (e) => "Did not open: " + e.text,
-  minute: (e) => "Playing: " + Math.round(e.n[0]) + " frames a second" + (e.n[4] ? ", " + plural(e.n[4], "freeze") + " (longest " + secs(e.n[2] / 1000) + ")" : "") + (e.n[6] >= 0 ? ", connection uneven " + Math.round(e.n[6]) + "% of the time" + (e.n[5] > 0 ? ", ping " + Math.round(e.n[5]) + " ms" : "") : ""),
+  minute: (e) => "Playing: " + Math.round(e.n[0]) + " frames a second" + (e.n[4] ? ", " + plural(e.n[4], "freeze") + " (longest " + secs(e.n[2] / 1000) + ")" : "") + (e.n[6] >= 0 ? ", connection uneven " + Math.round(e.n[6]) + "% of the time" + (e.n[5] > 0 ? ", ping " + Math.round(e.n[5]) + " ms" : "") : "") + (e.text ? " (" + e.text + ")" : ""),
   end: (e) => "Battle " + ({ won: "won", lost: "lost", draw: "drawn" }[e.text] ?? "over") + ": " + plural(e.n[0], "kill") + ", " + plural(e.n[1], "death"),
   error: (e) => "Error: " + e.text,
   left: (e) => "Left" + (e.n[0] ? ", " + secs(e.n[0] / 1000) + " into loading" : ""),

@@ -15,7 +15,7 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 | `ready` | Loaded, and waiting for a click. The first of this and the next row says when each step was done, in seconds, and the longest the page stood still if over a second (`src/loading-steps.ts`) |
 | `battle`, `screen` | The battle, or a lobby or briefing, is on screen, with how long it took |
 | `failed` | The cover says what went wrong |
-| `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`) |
+| `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`). "work 7.1, picture 70%": the page's own milliseconds in a frame, and the canvas's width as a share of the page's; the rest of a slow frame is the graphics chip's |
 | `end` | The battle's result, kills and deaths |
 | `error` | A script error |
 | `left` | The page was closed, and how far into a loading |

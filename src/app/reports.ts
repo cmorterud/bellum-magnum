@@ -106,7 +106,12 @@ thisVisit.place = () => ({
 thisVisit.gameReports = fieldReports.enabled;
 fieldReports.heard = (message) => thisVisit.step("error", message);
 export const visitMinutes = new VisitMinutes(
-  (n) => thisVisit.step("minute", "", n),
+  (n, workMs) =>
+    thisVisit.step(
+      "minute",
+      `work ${workMs.toFixed(1)}, picture ${Math.round(100 * (renderer?.app.graphicsDevice.maxPixelRatio ?? 1))}%`,
+      n,
+    ),
   (at) => {
     if (pads.active) thisVisit.touch();
     return thisVisit.touchedSince(at);

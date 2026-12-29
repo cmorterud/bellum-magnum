@@ -19,8 +19,10 @@ export class VisitMinutes {
   private from = 0;
   private due = firstMs;
   private link = { ms: 0, late: 0, gap: 0, ping: -1 };
+  private workMs = 0;
   constructor(
-    private send: (n: number[]) => void,
+    /** `workMs`: what the page itself spent on a frame, on average. The rest of a slow one is the graphics chip's. */
+    private send: (n: number[], workMs: number) => void,
     /** Whether anybody has touched the controls since then: a battle left running is nobody's. */
     private touchedSince: (at: number) => boolean,
   ) {}
@@ -30,9 +32,10 @@ export class VisitMinutes {
     this.reset(now);
   }
 
-  frame(ms: number, playing: boolean, now: number, link?: Link) {
+  frame(ms: number, playing: boolean, now: number, link?: Link, workMs = 0) {
     if (!playing) return;
     this.meter.add(ms);
+    this.workMs += workMs;
     // A page that stood still says nothing about the connection.
     if (link && !link.pageHeld && ms < 250) {
       this.link.ms += ms;
@@ -56,7 +59,7 @@ export class VisitMinutes {
     const { meter, link } = this;
     if (this.touchedSince(this.from)) {
       const online = link.ms > 0;
-      this.send([
+      const numbers = [
         (1000 * meter.frames) / meter.playedMs,
         meter.percentile(0.95),
         meter.worstMs,
@@ -65,13 +68,15 @@ export class VisitMinutes {
         online ? link.ping : -1,
         online ? (100 * link.late) / link.ms : -1,
         online ? link.gap : -1,
-      ]);
+      ];
+      this.send(numbers, this.workMs / meter.frames);
     }
     this.reset(now);
   }
 
   private reset(now: number) {
     this.meter = new HitchMeter();
+    this.workMs = 0;
     this.link = { ms: 0, late: 0, gap: 0, ping: -1 };
     this.from = now;
   }

@@ -114,18 +114,23 @@ describe("visits", () => {
 
 describe("minutes of play", () => {
   const play = (touched: boolean, link?: Link, ms = 20) => {
-    const sent: number[][] = [];
+    const sent: number[][] = [],
+      work: number[] = [];
     const minutes = new VisitMinutes(
-      (n) => sent.push(n),
+      (n, workMs) => {
+        sent.push(n);
+        work.push(workMs);
+      },
       () => touched,
     );
     minutes.begin(0);
-    for (let t = 0; t < 70_000; t += ms) minutes.frame(ms, true, t, link);
-    return { sent, minutes };
+    for (let t = 0; t < 70_000; t += ms) minutes.frame(ms, true, t, link, 7);
+    return { sent, minutes, work };
   };
   it("sends the first after ten seconds and then one a minute", () => {
-    const { sent, minutes } = play(true);
+    const { sent, minutes, work } = play(true);
     expect(sent).toHaveLength(2);
+    expect(work).toEqual([7, 7]);
     expect(sent[0][0]).toBeCloseTo(50);
     expect(sent[0].slice(3)).toEqual([0, 0, -1, -1, -1]);
     minutes.frame(1500, true, 70_000);
