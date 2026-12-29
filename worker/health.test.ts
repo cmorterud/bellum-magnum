@@ -172,6 +172,21 @@ describe("the page", () => {
     expect(reply).toMatchObject({ now: null, people: null, loads: null, maps: null, errors: null });
     expect(new Set(reply.checks.map((c) => c.level))).toEqual(new Set(["unknown"]));
   });
+  it("answers although an earlier request was closed before its numbers came", async () => {
+    vi.useFakeTimers({ now: now * 1000 });
+    let asks = 0;
+    const never = { ANALYTICS_SQL: { query: () => (asks++, new Promise(() => {})) } } as unknown as HealthEnv;
+    const env = { ANALYTICS_SQL: { query: async () => (asks++, { data: [], rows: 0, statistics: {} }) } } as unknown as HealthEnv;
+    const path = `/health/data?since=${(now - 3600) * 1000}`;
+    void ask(path, never);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect((await ask(path, env))!.status).toBe(200);
+    // And that answer is kept for the next one.
+    const before = asks;
+    expect((await ask(path, env))!.status).toBe(200);
+    expect(asks).toBe(before);
+    vi.useRealTimers();
+  });
   it("is quiet when nobody has played yet", async () => {
     const env = { ANALYTICS_SQL: { query: async () => ({ data: [], rows: 0, statistics: {} }) } } as unknown as HealthEnv;
     const { checks, people, phones } = await healthReport(env, now * 1000, now - 3600);

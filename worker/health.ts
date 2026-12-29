@@ -24,7 +24,9 @@ export interface HealthEnv extends Pick<PlayingEnv, "PLAYING_NOW"> {
   BUILD?: string;
 }
 const keepMs = 30_000;
-const kept = new Map<number, { at: number; reply: Promise<HealthReply> }>();
+// Only a finished answer is kept: Cloudflare lets no request wait for another's
+// work, which never ends when the page that asked is closed first.
+let kept: { midnight: number; reply: HealthReply } | undefined;
 
 export async function healthRequest(request: Request, env: HealthEnv, allowed = ownerAllowed): Promise<Response | null> {
   const url = new URL(request.url);
@@ -33,16 +35,17 @@ export async function healthRequest(request: Request, env: HealthEnv, allowed = 
   if (!(await allowed(request))) return new Response("This page is private.", { status: 403, headers: { "Cache-Control": "no-store" } });
   if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
   if (!data) return healthPage();
+  const headers = { "Cache-Control": "no-store" };
   const now = Date.now(),
     asked = Math.round(Number(url.searchParams.get("since")) / 1000),
     midnight = asked > now / 1000 - 26 * 3600 && asked <= now / 1000 ? asked : Math.round(now / 1000) - 86_400;
-  let known = kept.get(midnight);
-  if (!known || now - known.at > keepMs) {
-    kept.clear();
-    known = { at: now, reply: healthReport(env, now, midnight) };
-    kept.set(midnight, known);
+  if (kept?.midnight !== midnight || now - kept.reply.at > keepMs) {
+    const reply = await healthReport(env, now, midnight);
+    // Another request may have finished a later one meanwhile: either will do.
+    kept = { midnight, reply };
+    return Response.json(reply, { headers });
   }
-  return Response.json(await known.reply, { headers: { "Cache-Control": "no-store" } });
+  return Response.json(kept.reply, { headers });
 }
 
 type Slot = { slot: number; people: number };
