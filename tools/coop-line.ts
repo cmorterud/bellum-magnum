@@ -4,6 +4,8 @@
 // the road from it; what is uneven only on a page is the page
 // (.github/workflows/coop-profile.yml, "line").
 //   COOP_URL=https://bellummagnum.com node <bundle> --maps gallipoli,ypres --seconds 90 [--players 2] [--times 5]
+// COOP_TRIAL_URL and COOP_TRIAL_KEY time a second server in turn with the first,
+// battle for battle (docs/ROOM_TRIAL.md).
 import * as side from "./coop-sim-side";
 import { newSquadRoom } from "../src/coop/squads";
 
@@ -12,7 +14,14 @@ const flag = (name: string, fallback: string) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : fallback;
 };
-const base = process.env.COOP_URL ?? "https://bellummagnum.com",
+const live = process.env.COOP_URL ?? "https://bellummagnum.com",
+  trial = process.env.COOP_TRIAL_URL,
+  // Only the trial's own server is ever sent its key.
+  headersFor = (address: string | URL): Record<string, string> => {
+    const { origin, host } = new URL(address);
+    const key: Record<string, string> = trial && host === new URL(trial).host ? { "X-Trial-Key": process.env.COOP_TRIAL_KEY ?? "" } : {};
+    return { Origin: origin.replace(/^ws/, "http"), ...key };
+  },
   seconds = Number(flag("seconds", "90")),
   players = Number(flag("players", "2"));
 
@@ -25,7 +34,7 @@ const refusals: string[] = [];
 const Plain = globalThis.WebSocket;
 globalThis.WebSocket = class extends Plain {
   constructor(url: string | URL) {
-    super(url, { headers: { Origin: new URL(base).origin } } as never);
+    super(url, { headers: headersFor(url) } as never);
     // Why a door stays shut, which a page is never told.
     this.addEventListener("close", ({ code, reason }) => refusals.push(`closed ${code} ${reason}`));
     this.addEventListener("error", (event) => {
@@ -43,7 +52,8 @@ const spread = (values: number[]) => {
 const delay = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 type Arrival = { at: number; tick: number; gap: number; jitter: number; latency?: number };
-async function play(map: string) {
+async function play(map: string, base: string) {
+  const server = base === trial ? "trial" : "live";
   const setup = side.coopSetup(
       map as Parameters<typeof side.coopSetup>[0],
       side.battleSetup(map as Parameters<typeof side.battleSetup>[0]).tanks,
@@ -111,7 +121,7 @@ async function play(map: string) {
   for (const one of crew) one.arrivals.length = 0;
   // The room's own account of the same seconds: its clock is not this one's.
   await delay(seconds * 1000);
-  const stats = await fetch(new URL(`${url.pathname}/stats`, base))
+  const stats = await fetch(new URL(`${url.pathname}/stats`, base), { headers: headersFor(base) })
     .then((r) => r.json() as Promise<{ windows?: import("../src/coop/protocol").RoomStats[]; now: string }>)
     .catch(() => undefined);
   clearInterval(input);
@@ -120,7 +130,7 @@ async function play(map: string) {
   for (const [i, { arrivals, errors, marks }] of crew.entries()) {
     const uneven = arrivals.filter((a) => a.jitter > 80).length;
     console.log(
-      `| ${map} | ${i + 1} | ${(arrivals.length / seconds).toFixed(1)} | ${spread(arrivals.map((a) => a.gap))} | ${arrivals.filter((a) => a.gap > 100).length} | ${spread(arrivals.map((a) => a.jitter))} | ${((100 * uneven) / Math.max(1, arrivals.length)).toFixed(1)}% | ${spread(arrivals.flatMap((a) => (a.latency === undefined ? [] : [a.latency])))} | ${Math.round(ownLate)} | ${errors.join("; ")} |`,
+      `| ${server} | ${map} | ${i + 1} | ${(arrivals.length / seconds).toFixed(1)} | ${spread(arrivals.map((a) => a.gap))} | ${arrivals.filter((a) => a.gap > 100).length} | ${spread(arrivals.map((a) => a.jitter))} | ${((100 * uneven) / Math.max(1, arrivals.length)).toFixed(1)}% | ${spread(arrivals.flatMap((a) => (a.latency === undefined ? [] : [a.latency])))} | ${Math.round(ownLate)} | ${errors.join("; ")} |`,
     );
     if (errors.length || marks.length) console.error(`${map}, player ${i + 1}: ${marks.slice(0, 12).join(", ")}`);
     const start = arrivals[0]?.at ?? 0;
@@ -154,7 +164,7 @@ async function play(map: string) {
   const by = (half: boolean) => spread(seen.filter((a) => Number.isInteger(a.tick) !== half).map((a) => a.gap));
   console.error(`${map}, gap before a whole tick's snapshot ${by(false)}, before a half tick's ${by(true)}`);
   if (refusals.length) {
-    const status = await fetch(url.href.replace(/^ws/, "http"), { headers: { Origin: new URL(base).origin } }).then((r) => r.status);
+    const status = await fetch(url.href.replace(/^ws/, "http"), { headers: headersFor(base) }).then((r) => r.status);
     console.error(`${map}, refused: ${refusals.splice(0).slice(0, 6).join(" | ")}; the room's door says ${status} (426 is healthy)`);
   }
   // How late each snapshot is against the soonest of them all, for ten seconds.
@@ -177,12 +187,13 @@ async function play(map: string) {
     );
 }
 
-console.log(`# The line to ${new URL(base).host}, with no page\n`);
+console.log(`# The line to ${new URL(live).host}${trial ? ", in turn with the trial server" : ""}, with no page\n`);
 console.log(
-  "| Map | Player | Snapshots/s | Gap ms p50/p95/p99/max | Gaps > 100 ms | Jitter ms p50/p95/p99/max | Time over 80 ms | Input round trip ms | This process late, max ms | Errors |",
+  "| Server | Map | Player | Snapshots/s | Gap ms p50/p95/p99/max | Gaps > 100 ms | Jitter ms p50/p95/p99/max | Time over 80 ms | Input round trip ms | This process late, max ms | Errors |",
 );
-console.log("|---|---|---|---|---|---|---|---|---|---|");
+console.log("|---|---|---|---|---|---|---|---|---|---|---|");
 // One room says little: the same code is steady in one and seconds late in the next, by
 // which machine it lands on. Each time round is a new room.
-for (let time = 0; time < Number(flag("times", "1")); time++) for (const map of flag("maps", "gallipoli").split(",")) await play(map);
+for (let time = 0; time < Number(flag("times", "1")); time++)
+  for (const map of flag("maps", "gallipoli").split(",")) for (const base of trial ? [live, trial] : [live]) await play(map, base);
 process.exit(0);
