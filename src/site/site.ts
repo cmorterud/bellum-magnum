@@ -4,6 +4,7 @@
 // swapped in place and the choices are shared (src/site/choices.ts). No
 // battlefield is built and no game code runs until Deploy (src/site/launch.ts).
 import "./site.css";
+import { basicComputer } from "../basic-computer";
 import { publicAsset } from "../public-assets";
 import { inertOthers, wrapTab } from "../engine/ui/focus-trap";
 import { bindPhoneBanner, bindPhoneNotice, phoneBannerHTML, phoneNoticeHTML, touchVisit } from "../device-gate";
@@ -58,6 +59,10 @@ export function startSite(params: URLSearchParams) {
   // The address's choices are taken once; a battlefield picked later is not in it.
   const choices = new ChoiceStore(params),
     online = new OnlineFront();
+  // Known at once from the second visit on.
+  const lighten = () => basicComputer.on && !choices.now.light && choices.lighten();
+  lighten();
+  void basicComputer.known.then(lighten);
   let record = loadRecord(saveStore);
   // A new soldier gets his drawn name kept now, and a battle left unfinished goes on the record.
   if (!nameIsStored(saveStore)) saveRecord(record, saveStore);

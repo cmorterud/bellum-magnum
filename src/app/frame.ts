@@ -87,6 +87,7 @@ import {
 } from "./page-shell";
 import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from "./params";
 import { drill, training } from "./page-map";
+import { foundTooSlow } from "../basic-computer";
 import { qualityChoice, autoQualityStored, autoQuality, saveQuality, setAutoQualityStored } from "./graphics-choice";
 import {
   paused,
@@ -573,6 +574,7 @@ function runFrame(now: number) {
     if (autoQuality.done) {
       saveQuality("auto:" + autoQuality.quality);
       setAutoQualityStored(true);
+      if (autoQuality.tooSlow) foundTooSlow();
     }
   }
   const dt = frameSeconds(now, last);
