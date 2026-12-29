@@ -7,7 +7,7 @@ import { coopState } from "./coop-state";
 import { coverUp } from "../loading-cover";
 import { wrapTab } from "../engine/ui/focus-trap";
 import { canDropEmptyFlame } from "../flamethrower";
-import { deployOptions, deployPick } from "./hud";
+import { classHint, deployOptions, deployPick } from "./hud";
 import { glassesRules } from "../field-glasses";
 import { callIndex, mapCallKey } from "../artillery-map";
 import { canOpenBuilding, buildChoices } from "./hold-view";
@@ -59,7 +59,7 @@ import {
 import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
 import { ownName, veterans } from "./soldier";
 import { nameOnly } from "../soldier-name";
-import { chosenLoadout } from "./kit-choice";
+import { chooseKit, chosenLoadout } from "./kit-choice";
 import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, pickGlassesCall, glassesCall } from "./glasses";
 import { inScope } from "./scope";
 import { openBuilding, holdOwnGun, pressValour, spendValourOn, strafeOrder, placeWork } from "./valour-hold";
@@ -236,6 +236,11 @@ window.addEventListener("keydown", (e) => {
       if (!e.repeat && options[n]) deployPick.choice = options[n].id;
       return;
     }
+  }
+  // And the use key takes the class his death card suggests.
+  if (game.localPlayer.hp <= 0 && !tacticalMap.open && isKey("interact", e.code)) {
+    const hint = classHint(hudHost, game.localPlayer);
+    if (hint && !e.repeat) return chooseKit(hint.kit);
   }
   if (mouseCaptureNeeded && e.isTrusted && !e.repeat && Object.values(settings.bindings).includes(e.code)) captureMouse();
   keys.add(e.code);

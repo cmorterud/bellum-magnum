@@ -154,6 +154,21 @@ const stages = {
     run: `r.newcomer(); p.protectedUntil = 0; r.kill(p.id, { x: p.x + 60, y: p.y + 2, z: p.z }, "bullet", foe.id, 1000); r.advance(120);
       if (!document.querySelector(".next-time")?.textContent) throw Error("No advice for a newcomer who died");`,
   },
+  // Killed by a tank: the class that answers one, taken with one key.
+  "tank-death": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `callout(); p.protectedUntil = 0; foe.tank = 0; r.kill(p.id, { x: p.x + 60, y: p.y + 2, z: p.z }, "bullet", foe.id, 1000); r.advance(120); foe.tank = undefined;
+      const card = () => document.querySelector(".death-card").textContent;
+      if (!card().includes("Come back as Anti-tank")) throw Error("No class suggested after a tank: " + card());`,
+  },
+  "tank-death-taken": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `r.advance(60); p.protectedUntil = 0; foe.tank = 0; r.kill(p.id, { x: p.x + 60, y: p.y + 2, z: p.z }, "bullet", foe.id, 1000); r.advance(60); foe.tank = undefined;
+      for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyE", bubbles: true }));
+      r.advance(1);
+      const card = document.querySelector(".death-card").textContent;
+      if (!card.includes("BACK AS ANTI-TANK") || card.includes("Come back as")) throw Error("The suggested class was not taken: " + card);`,
+  },
   // Changing Orders at the gun: the longest strip, the bomb's banner and its prompt.
   orders: {
     query: "map=spring-offensive&mode=orders&teamSize=8",

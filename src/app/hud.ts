@@ -29,6 +29,8 @@ import { nearSlide } from "../timber-slides";
 import { machineLabel, nearbySidecar, rideOf, rulesOf, seatLabel } from "../sidecar";
 import { scoped, type Loadout } from "../loadouts";
 import { kitName } from "../loadout-picker";
+import { ClassHints } from "../class-hint";
+import { phoneVisit } from "../phone-visit";
 import { keyLabel, type ControlAction } from "../controls";
 import type { HintSituation } from "../control-hints";
 import { sighted } from "../player-view";
@@ -290,7 +292,9 @@ export function hud(host: HudHost, now: number) {
     ? host.combatFeedback.parts(
         host.game,
         host.renderer.deathView?.yaw ?? weaponAim(p).yaw,
-        p.hp <= 0 && !host.game.mission ? nextTime(host, p) + deploymentChoice(host, p) + nextKitLine(host, p) : "",
+        p.hp <= 0 && !host.game.mission
+          ? (classHintLine(host, p) || nextTime(host, p)) + deploymentChoice(host, p) + nextKitLine(host, p)
+          : "",
         p.hp <= 0 && host.lives.length ? casualtyNote(host.lives.at(-1)!) : "",
         // His advice takes the place of the score with his killer.
         !host.firstBattle.learning,
@@ -820,13 +824,27 @@ function nextTime(host: HudHost, p: Soldier) {
 // The death card names the kit the next life brings and where to change it.
 export function nextKitLine(host: HudHost, p: Soldier) {
   if (host.training || host.drill || outOfReinforcements(host.game, p)) return "";
-  const next = host.coopMode ? host.chosenLoadout : (p.pendingLoadout ?? host.chosenLoadout);
+  const next = nextKit(host, p);
   // Once a battle, on the second death: the help there is for hearing where fire comes from.
   const sounds =
     p.deaths === 2 && !host.settings.soundCues && !host.firstBattle.learning
       ? `<small class="deploy-heading next-kit">CAN'T TELL WHERE SHOTS COME FROM? <kbd>${pauseName()}</kbd> CONTROLS · SHOW SOUNDS ON SCREEN</small>`
       : "";
-  return `<small class="deploy-heading next-kit"><kbd>${pauseName()}</kbd> CHANGE CLASS (${kitName(next).toUpperCase()})</small>${sounds}`;
+  return `<small class="deploy-heading next-kit">BACK AS ${kitName(next).toUpperCase()} · <kbd>${pauseName()}</kbd> TO CHANGE</small>${sounds}`;
+}
+const nextKit = (host: HudHost, p: Soldier) => (host.coopMode ? host.chosenLoadout : (p.pendingLoadout ?? host.chosenLoadout));
+
+// The class that answers what just killed him, taken with one key (src/class-hint.ts).
+const classHints = new ClassHints();
+export function classHint(host: HudHost, p: Soldier) {
+  if (host.training || host.drill || host.game.mission || p.hp > 0 || outOfReinforcements(host.game, p)) return undefined;
+  return classHints.of(host.game, p, nextKit(host, p), host.firstBattle.learning);
+}
+function classHintLine(host: HudHost, p: Soldier) {
+  const hint = classHint(host, p);
+  // A phone has no key for it.
+  if (!hint || phoneVisit.on) return "";
+  return `<p class="next-time class-hint"><kbd>${keyLabel(host.settings.bindings.interact)}</kbd>Come back as <b>${kitName(hint.kit)}</b>. ${hint.why}</p>`;
 }
 
 // Where a dead player may come back: the rear lines, each home flag their side

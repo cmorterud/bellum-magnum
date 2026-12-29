@@ -3,6 +3,7 @@
 // the same frame and does nothing else.
 import type { LoadoutPicker as Picker } from "../loadout-picker";
 import type { Loadout } from "../loadouts";
+import { byClass, classOfLoadout, classRules } from "../soldier-classes";
 import { difficultyHints, difficultyNames } from "../coop/squads";
 import { holdBest } from "../hold-best";
 import type { Difficulty } from "../sim-types";
@@ -257,16 +258,42 @@ export function kitScreen(choices: ChoiceStore, stops: Stops) {
   return slot;
 }
 
-/** The kits as plain chips, for a page that doesn't know the army yet. */
+/** The classes as plain chips, and the guns of the one picked, for a page that doesn't know the army yet. */
 export function kitChips(choices: ChoiceStore, stops: Stops, kits: readonly { id: Loadout; name: string; tagline: string }[]) {
-  const t = tiles({
-    name: "kit-chip",
+  const box = html(`<div class="class-chips"></div>`),
+    offered = byClass(kits.map((k) => k.id));
+  const kitNow = () => (kits.some((k) => k.id === choices.now.kit) ? choices.now.kit : "rifleman");
+  const gunsNow = () => offered.find((c) => c.kits.includes(kitNow()))!.kits;
+  const classes = tiles({
+    name: "class-chip",
     label: "Class",
     className: "kit-chips",
-    options: () => kits.map((k) => ({ value: k.id, markup: `<b>${escapeHTML(k.name)}</b><small>${escapeHTML(k.tagline)}</small>` })),
-    chosen: () => (kits.some((k) => k.id === choices.now.kit) ? choices.now.kit : "rifleman"),
+    options: () =>
+      offered.map((c) => ({
+        value: c.id,
+        markup: `<b>${escapeHTML(classRules[c.id].name)}</b><small>${escapeHTML(classRules[c.id].role)}</small>`,
+      })),
+    chosen: () => classOfLoadout[kitNow()],
+    pick: (id) => choices.set({ kit: offered.find((c) => c.id === id)!.kits[0] }),
+  });
+  const guns = tiles({
+    name: "kit-chip",
+    label: "Gun",
+    className: "kit-chips",
+    options: () =>
+      kits
+        .filter((k) => gunsNow().includes(k.id))
+        .map((k) => ({ value: k.id, markup: `<b>${escapeHTML(k.name)}</b><small>${escapeHTML(k.tagline)}</small>` })),
+    chosen: kitNow,
     pick: (kit) => choices.set({ kit }),
   });
-  stops.add(choices.listen((changed) => any(changed, "kit") && t.paint()));
-  return t.element;
+  const paint = () => {
+    classes.paint();
+    guns.paint();
+    guns.element.hidden = gunsNow().length < 2;
+  };
+  paint();
+  box.append(classes.element, guns.element);
+  stops.add(choices.listen((changed) => any(changed, "kit") && paint()));
+  return box;
 }
