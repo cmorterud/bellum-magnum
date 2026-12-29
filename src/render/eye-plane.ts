@@ -3,12 +3,12 @@
 // the smoke when she is hit, and the one that has come down between the lines.
 import * as pc from "playcanvas";
 import type { BattleFxCore } from "../battle-fx";
-import { airman, brisfit, brisfitBody, brisfitElevator, brisfitRudder, propeller } from "../flight/aircraft";
+import { airman, brisfit, brisfitBody, brisfitElevator, brisfitRudder, propeller, propellerBlur } from "../flight/aircraft";
 import { gunnerEye } from "../flight/ring-gun";
 import { attitude } from "../flight/pose";
 import { RingGunView } from "../flight/ring-gun-view";
 import { bomb } from "../flight/scenery";
-import { Shape, tint } from "../flight/shape";
+import type { Shape } from "../flight/shape";
 import type { MissionState, Plane } from "../missions/types";
 
 type Look = { yaw: number; pitch: number };
@@ -79,18 +79,7 @@ export class EyePlaneView {
       this.hang(name, make, at, e, glow ? this.glow : this.solid);
     this.prop = on("propeller", () => propeller(), brisfit.prop);
     this.prop.enabled = false;
-    this.blur = this.hang(
-      "propeller blur",
-      () => {
-        const disc = new Shape();
-        disc.disc([0, 0, 0], [0, 0, 1], 1.46, tint("#8a7a5c"), 28);
-        for (let i = 0; i < disc.colors.length; i += 4) disc.colors[i + 3] = i === 0 ? 0.02 : 0.17;
-        return disc;
-      },
-      brisfit.prop,
-      this.body,
-      this.blurred,
-    );
+    this.blur = this.hang("propeller blur", propellerBlur, brisfit.prop, this.body, this.blurred);
     this.rudder = on("rudder", brisfitRudder, brisfit.rudder);
     this.elevator = on("elevator", () => brisfitElevator(), brisfit.elevator);
     on("pilot", () => airman(), brisfit.pilotEye);

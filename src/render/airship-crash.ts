@@ -61,7 +61,8 @@ export function drawCrash(self: Renderer, g: RenderScene, tick: number, dt: numb
     core = self.battle().core;
   machine.body.setLocalPosition(at.x, at.y, at.z);
   machine.body.setLocalRotation(lieOf(at));
-  if (!open) machine.prop.setLocalEulerAngles(0, 0, (tick * 197) % 360);
+  machine.blur.enabled = !open;
+  machine.prop.enabled = open;
   // On the first frame after it struck: once, however the ticks fall.
   if (open && seen.get(self) === false) core.skyBurst({ x: 16.4, y: 3.5, z: -8 }, 311);
   seen.set(self, open);

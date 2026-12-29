@@ -2,6 +2,7 @@
 // players sit in, seen from the inside as much as from outside, and the German
 // scouts. Nose toward -z, up +y, right +x, the middle of the wings near zero.
 import { Shape, tint, type P3, type Tint } from "./shape";
+import { crossOn, roundelOn, treads, wing, type Wing } from "./wing";
 
 /** Where the crew's eyes are, and what hangs on its own hinge. */
 export const brisfit = {
@@ -28,62 +29,6 @@ const olive = "#5b5943",
   dark = "#1c1b19",
   leather = "#4a382b";
 
-// A wing with cloth sagging between its ribs: upper side one colour, underside another.
-function wing(
-  s: Shape,
-  w: { x0: number; x1: number; y: number; z: number; chord: number; rise?: number; tip?: number; top: Tint; under: Tint; rib?: number },
-) {
-  const bay = w.rib ?? 0.36,
-    n = Math.max(2, Math.round((w.x1 - w.x0) / bay)),
-    rise = w.rise ?? 0;
-  const profile = [0, 0.06, 0.2, 0.42, 0.7, 1],
-    camber = [0.012, 0.062, 0.092, 0.086, 0.052, 0.006],
-    belly = [-0.012, -0.022, -0.012, 0.002, 0.004, -0.004];
-  // Rounded tips: the leading and trailing edges draw together over the last of the span.
-  const edge = (x: number) => {
-    const out = w.tip ?? 0.9,
-      near = Math.min(Math.abs(x - (w.tip === 0 ? 1e9 : w.x0)), Math.abs(w.x1 - x));
-    const far = Math.max(Math.abs(w.x0), Math.abs(w.x1)) - Math.abs(x),
-      t = Math.min(1, Math.max(0, (Math.min(near + 99, far) + 0.02) / out));
-    return Math.sqrt(1 - (1 - t) ** 2);
-  };
-  const at = (x: number, k: number, over: boolean): P3 => {
-    const e = edge(x),
-      mid = 0.42,
-      f = mid + (profile[k] - mid) * (0.35 + 0.65 * e);
-    return [x, w.y + Math.abs(x) * rise + (over ? camber[k] : belly[k]) * w.chord * (0.4 + 0.6 * e), w.z + f * w.chord];
-  };
-  for (let i = 0; i < n * 2; i++) {
-    const a = w.x0 + ((w.x1 - w.x0) * i) / (n * 2),
-      b = w.x0 + ((w.x1 - w.x0) * (i + 1)) / (n * 2);
-    // Light on the tape over each rib, a little darker where the cloth dips.
-    const light = (over: Tint, x: number): Tint => {
-      const at = (((x - w.x0) / (w.x1 - w.x0)) * n) % 1,
-        k = at < 0.04 || at > 0.96 ? 1.1 : 0.94;
-      return [over[0] * k, over[1] * k, over[2] * k];
-    };
-    for (let k = 0; k + 1 < profile.length; k++) {
-      for (const [over, color] of [
-        [true, w.top],
-        [false, w.under],
-      ] as const) {
-        const p = [at(a, k, over), at(b, k, over), at(b, k + 1, over), at(a, k + 1, over)] as const,
-          slope = (p[3][1] - p[0][1]) / Math.max(0.01, p[3][2] - p[0][2]);
-        const lean = (((a + b) / 2 - w.x0) / (w.x1 - w.x0)) * n,
-          roll = (lean % 1 < 0.5 ? -1 : 1) * 0.05;
-        const normal: P3 = over ? [roll, 1, -slope] : [roll, -1, slope];
-        const l = Math.hypot(...normal),
-          m: P3 = [normal[0] / l, normal[1] / l, normal[2] / l];
-        const i0 = s.vertex(p[0], m, light(color, a));
-        s.vertex(p[1], m, light(color, b));
-        s.vertex(p[2], m, light(color, b));
-        s.vertex(p[3], m, light(color, a));
-        if (over) s.indices.push(i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2);
-        else s.indices.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
-      }
-    }
-  }
-}
 /** Whose machine she is: the cloth from above and below, and the rings of her roundels from the outside in. */
 export interface Livery {
   top: string;
@@ -138,8 +83,62 @@ function hoop(z: number, y: number, w: number, h: number, square = 0.5, sides = 
 }
 const wire = (s: Shape, a: P3, b: P3) => s.tube(a, b, 0.007, tint("#8d8f8c"), 3);
 const strut = (s: Shape, a: P3, b: P3, r = 0.032) => s.tube(a, b, r, tint(wood), 6);
+const between = (a: P3, b: P3, k: number): P3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+/** A strut between the wings seen from near by: steel shoes at its ends, and bound with cord so that it won't splinter. */
+function wingStrut(s: Shape, a: P3, b: P3, fine: boolean, r = 0.032) {
+  strut(s, a, b, r);
+  if (!fine) return;
+  for (const [from, to] of [
+    [0, 0.055],
+    [0.945, 1],
+  ])
+    s.tube(between(a, b, from), between(a, b, to), r * 1.3, tint("#55585a"), 7, r * 1.3);
+  for (const k of [0.33, 0.66]) s.tube(between(a, b, k), between(a, b, k + 0.03), r * 1.12, tint("#b7a57c"), 7, r * 1.12);
+}
+/** A bracing wire with the turnbuckle that tightens it. */
+function braced(s: Shape, a: P3, b: P3, fine: boolean) {
+  wire(s, a, b);
+  if (fine) s.tube(between(a, b, 0.07), between(a, b, 0.12), 0.015, tint("#a58a4e"), 5, 0.015);
+}
 
-export function brisfitBody(livery: Livery = british) {
+/** What the pilot has before him: too small to be seen from another machine. */
+function cockpit(s: Shape) {
+  // His dashboard: a wooden board with the dials let into it, and switches under them.
+  s.box(0, 0.36, brisfit.dash - 0.03, 0.84, 0.34, 0.03, tint("#4a3c30"));
+  for (const d of brisfit.dials) {
+    s.tube([d.x, d.y, brisfit.dash - 0.02], [d.x, d.y, brisfit.dash + 0.012], d.r + 0.012, tint("#b08a45"), 18);
+    s.disc([d.x, d.y, brisfit.dash + 0.008], [0, 0, 1], d.r, tint("#141312"), 18);
+    for (let i = 0; i < 10; i++) {
+      const t = Math.PI * (1.25 - (i / 9) * 1.5);
+      s.box(d.x + Math.cos(t) * d.r * 0.8, d.y + Math.sin(t) * d.r * 0.8, brisfit.dash + 0.012, 0.008, 0.008, 0.002, tint("#e8dfc4"));
+    }
+  }
+  for (const x of [-0.12, -0.04, 0.05, 0.14])
+    s.tube([x, 0.27, brisfit.dash], [x, 0.285, brisfit.dash + 0.035], 0.009, tint("#c2a25a"), 6, 0.012, true);
+  // Compass on a shelf, the stick with its spade grip, rudder bar, throttle quadrant.
+  s.tube([0, 0.2, 0.0], [0, 0.26, 0.0], 0.06, tint("#8a6b34"), 12, 0.06, true);
+  s.tube([0, -0.42, 0.28], [0, 0.02, 0.24], 0.014, tint(dark), 6);
+  s.tube([-0.05, 0.06, 0.24], [0.05, 0.06, 0.24], 0.014, tint(dark), 6);
+  s.box(-0.36, 0.14, 0.16, 0.04, 0.09, 0.14, tint("#806030"));
+  s.tube([-0.33, 0.18, 0.16], [-0.31, 0.27, 0.1], 0.009, tint("#c2a25a"), 5, 0.014, true);
+  // Windscreen frame, and the ring and bead he sights by.
+  for (const side of [-1, 1]) s.tube([side * 0.17, 0.74, -0.26], [side * 0.14, 0.9, -0.18], 0.0035, tint(dark), 4);
+  s.tube([-0.14, 0.9, -0.18], [0.14, 0.9, -0.18], 0.0035, tint(dark), 4);
+  s.tube([0, 0.74, -1.05], [0, 0.89, -1.05], 0.007, tint(dark), 4);
+  for (const [r, n] of [
+    [0.075, 20],
+    [0.03, 12],
+  ] as const)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2,
+        b = ((i + 1) / n) * Math.PI * 2;
+      s.tube([Math.cos(a) * r, 0.96 + Math.sin(a) * r, -1.05], [Math.cos(b) * r, 0.96 + Math.sin(b) * r, -1.05], 0.0045, tint(dark), 4);
+    }
+  s.tube([0, 0.7, -1.9], [0, 0.945, -1.9], 0.006, tint(dark), 4);
+  s.ball([0, 0.955, -1.9], 0.013, 0.013, 0.013, tint(dark), 6, 4);
+}
+/** `fine` for whoever sits in her or flies beside her; without it her wings are plainer, for farther off. */
+export function brisfitBody(livery: Livery = british, fine = true) {
   const s = new Shape(),
     skin = tint(livery.top),
     pale = tint(livery.under),
@@ -220,60 +219,35 @@ export function brisfitBody(livery: Livery = british) {
   s.loft([hump(-1.42, 0.16), hump(-0.9, 0.24), hump(-0.22, 0.3), hump(-0.1, 0.3)], skin, false);
   s.loft([hump(1.0, 0.2), hump(1.12, 0.22)], skin, false);
   s.loft([hump(2.08, 0.16), hump(2.5, 0.16), hump(3.3, 0.08), hump(4.2, 0.02)], skin, false);
-  // His dashboard: a wooden board with the dials let into it, and switches under them.
-  s.box(0, 0.36, brisfit.dash - 0.03, 0.84, 0.34, 0.03, tint("#4a3c30"));
-  for (const d of brisfit.dials) {
-    s.tube([d.x, d.y, brisfit.dash - 0.02], [d.x, d.y, brisfit.dash + 0.012], d.r + 0.012, tint("#b08a45"), 18);
-    s.disc([d.x, d.y, brisfit.dash + 0.008], [0, 0, 1], d.r, tint("#141312"), 18);
-    for (let i = 0; i < 10; i++) {
-      const t = Math.PI * (1.25 - (i / 9) * 1.5);
-      s.box(d.x + Math.cos(t) * d.r * 0.8, d.y + Math.sin(t) * d.r * 0.8, brisfit.dash + 0.012, 0.008, 0.008, 0.002, tint("#e8dfc4"));
-    }
-  }
-  for (const x of [-0.12, -0.04, 0.05, 0.14])
-    s.tube([x, 0.27, brisfit.dash], [x, 0.285, brisfit.dash + 0.035], 0.009, tint("#c2a25a"), 6, 0.012, true);
-  // Compass on a shelf, the stick with its spade grip, rudder bar, throttle quadrant.
-  s.tube([0, 0.2, 0.0], [0, 0.26, 0.0], 0.06, tint("#8a6b34"), 12, 0.06, true);
-  s.tube([0, -0.42, 0.28], [0, 0.02, 0.24], 0.014, tint(dark), 6);
-  s.tube([-0.05, 0.06, 0.24], [0.05, 0.06, 0.24], 0.014, tint(dark), 6);
-  s.box(-0.36, 0.14, 0.16, 0.04, 0.09, 0.14, tint("#806030"));
-  s.tube([-0.33, 0.18, 0.16], [-0.31, 0.27, 0.1], 0.009, tint("#c2a25a"), 5, 0.014, true);
-  // Windscreen frame, and the ring and bead he sights by.
-  for (const side of [-1, 1]) s.tube([side * 0.17, 0.74, -0.26], [side * 0.14, 0.9, -0.18], 0.0035, tint(dark), 4);
-  s.tube([-0.14, 0.9, -0.18], [0.14, 0.9, -0.18], 0.0035, tint(dark), 4);
-  s.tube([0, 0.74, -1.05], [0, 0.89, -1.05], 0.007, tint(dark), 4);
-  for (const [r, n] of [
-    [0.075, 20],
-    [0.03, 12],
-  ] as const)
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2,
-        b = ((i + 1) / n) * Math.PI * 2;
-      s.tube([Math.cos(a) * r, 0.96 + Math.sin(a) * r, -1.05], [Math.cos(b) * r, 0.96 + Math.sin(b) * r, -1.05], 0.0045, tint(dark), 4);
-    }
-  s.tube([0, 0.7, -1.9], [0, 0.945, -1.9], 0.006, tint(dark), 4);
-  s.ball([0, 0.955, -1.9], 0.013, 0.013, 0.013, tint(dark), 6, 4);
+  if (fine) cockpit(s);
   // Wings: the upper high enough for him to see out under it, the lower hung clear below the body.
   const top = 1.78,
     low = -0.92,
     chord = 1.68,
     z1 = -1.98,
     z2 = -1.5;
-  wing(s, { x0: -5.95, x1: 5.95, y: top, z: z1, chord, rise: 0.03, top: skin, under: pale });
-  wing(s, { x0: -5.95, x1: 5.95, y: low, z: z2, chord, rise: 0.03, top: skin, under: pale });
+  const both = { x0: -5.95, x1: 5.95, chord, rise: 0.03, top: skin, under: pale, aileron: [3.1, 5.3], rib: fine ? 0.29 : 0.4 } as const,
+    upper: Wing = { ...both, y: top, z: z1, sewn: "under" },
+    lower: Wing = { ...both, y: low, z: z2, sewn: "top" };
+  wing(s, upper, fine);
+  wing(s, lower, fine);
+  if (fine) treads(s, lower, 0.5, 0.92);
   for (const side of [-1, 1]) {
     for (const x of [2.45, 4.75]) {
       const u = top + x * 0.03,
         l = low + x * 0.03 + 0.1;
-      strut(s, [side * x, l, z2 + 0.2], [side * x, u, z1 + 0.22]);
-      strut(s, [side * x, l, z2 + 1.18], [side * x, u, z1 + 1.2]);
+      wingStrut(s, [side * x, l, z2 + 0.2], [side * x, u, z1 + 0.22], fine);
+      wingStrut(s, [side * x, l, z2 + 1.18], [side * x, u, z1 + 1.2], fine);
       wire(s, [side * x, l, z2 + 0.2], [side * x, u, z1 + 1.2]);
       const inner = x === 2.45 ? 0.45 : 2.45;
       for (const dz of [0.21, 1.19]) {
-        wire(s, [side * inner, low + inner * 0.03 + 0.1, z2 + dz], [side * x, u, z1 + dz]);
-        wire(s, [side * inner, top + inner * 0.03, z1 + dz], [side * x, l, z2 + dz]);
+        braced(s, [side * inner, low + inner * 0.03 + 0.1, z2 + dz], [side * x, u, z1 + dz], fine);
+        braced(s, [side * x, l, z2 + dz], [side * inner, top + inner * 0.03, z1 + dz], fine);
       }
     }
+    // From one aileron to the other.
+    const horn = 3.1 + 2.2 * 0.36;
+    wire(s, [side * horn, low + horn * 0.03 + 0.16, z2 + 0.77 * chord], [side * horn, top + horn * 0.03 - 0.13, z1 + 0.77 * chord]);
     // Centre section struts, body to upper wing and lower wing to body.
     strut(s, [side * 0.42, 0.42, -1.55], [side * 0.62, top, z1 + 0.22], 0.026);
     strut(s, [side * 0.42, 0.42, -0.62], [side * 0.62, top, z1 + 1.2], 0.026);
@@ -285,11 +259,15 @@ export function brisfitBody(livery: Livery = british) {
     s.tube([side * 0.75, -1.42, -1.5], [side * 0.87, -1.42, -1.5], 0.34, tint("#2b2927"), 18, 0.34, true);
     s.tube([side * 0.74, -1.42, -1.5], [side * 0.88, -1.42, -1.5], 0.24, tint(linen, 0.8), 18, 0.24, true);
     // Tailplane, with its wire bracing.
-    wing(s, { x0: side > 0 ? 0.05 : -1.95, x1: side > 0 ? 1.95 : -0.05, y: 0.36, z: 3.28, chord: 0.78, top: skin, under: pale, tip: 0.7 });
+    wing(
+      s,
+      { x0: side > 0 ? 0.05 : -1.95, x1: side > 0 ? 1.95 : -0.05, y: 0.36, z: 3.28, chord: 0.78, top: skin, under: pale, tip: 0.7 },
+      fine,
+    );
     wire(s, [side * 1.4, 0.38, 3.7], [0, 1.05, 4.0]);
     wire(s, [side * 1.4, 0.36, 3.7], [side * 0.05, 0.02, 4.0]);
-    roundel(s, [side * 4.55, top + 4.55 * 0.03 + 0.165, z1 + 0.74], [0, 1, 0], 0.6);
-    roundel(s, [side * 4.55, low + 4.55 * 0.03 - 0.03, z2 + 0.74], [0, -1, 0], 0.6);
+    roundelOn(s, upper, side * 4.55, z1 + 0.74, 0.6, livery.rings, true, fine);
+    roundelOn(s, lower, side * 4.55, z2 + 0.74, 0.6, livery.rings, false, fine);
     const b = back(2.85);
     roundel(s, [side * (b.w + 0.012), b.y, 2.85], [side, 0, 0], 0.23);
   }
@@ -352,31 +330,60 @@ export function brisfitElevator(livery: Livery = british) {
     });
   return s;
 }
+/** Two blades glued up from planks, twisted towards the hub, with brass over their tips. */
 export function propeller(r = 1.45) {
-  const s = new Shape();
-  for (const side of [-1, 1])
-    for (let i = 0; i < 6; i++) {
-      const a = 0.12 + ((r - 0.12) * i) / 6,
-        b = 0.12 + ((r - 0.12) * (i + 1)) / 6,
-        w = 0.07 + 0.05 * Math.sin((i / 6) * Math.PI),
-        w2 = 0.07 + 0.05 * Math.sin(((i + 1) / 6) * Math.PI) * (i === 5 ? 0 : 1);
-      const t = 0.05;
-      s.quad(
-        [side * a, w * side, -t],
-        [side * b, w2 * side, -t * 0.5],
-        [side * b, -w2 * side, t * 0.5],
-        [side * a, -w * side, t],
-        tint("#4f3118"),
-      );
-      s.quad(
-        [side * a, -w * side, t],
-        [side * b, -w2 * side, t * 0.5],
-        [side * b, w2 * side, -t * 0.5],
-        [side * a, w * side, -t],
-        tint("#5f3d20"),
-      );
+  const s = new Shape(),
+    n = 12;
+  for (const side of [-1, 1]) {
+    // Across a blade at `k` of its length: front edge, thick of the front, back edge, thick of the back.
+    const cut = (k: number): P3[] => {
+      const x = side * (0.1 + (r - 0.1) * k),
+        w = 0.055 + 0.07 * Math.sin(Math.PI * Math.min(1, k * 0.86 + 0.06)),
+        end = k > 0.9 ? Math.sqrt(Math.max(0.02, 1 - ((k - 0.9) / 0.1) ** 2)) : 1,
+        a = 0.85 - k * 0.6,
+        thick = 0.03 - k * 0.019;
+      const at = (u: number, v: number): P3 => [x, (u * Math.cos(a) + v * Math.sin(a)) * side, -u * Math.sin(a) + v * Math.cos(a)];
+      return [at(w * end, 0), at(0, -thick), at(-w * end, 0), at(0, thick * 0.4)];
+    };
+    for (let i = 0; i < n; i++) {
+      const a = cut(i / n),
+        b = cut((i + 1) / n);
+      for (let j = 0; j < 4; j++)
+        s.quad(a[j], b[j], b[(j + 1) % 4], a[(j + 1) % 4], tint(i > 9 ? "#a98442" : ["#7a5230", "#5f3d20", "#4f3118", "#6b4527"][j]));
     }
+  }
   s.tube([0, 0, -0.12], [0, 0, 0.1], 0.12, tint("#4a4d4e"), 12, 0.14, true);
+  return s;
+}
+/** What is left to see of it when it turns. */
+export function propellerBlur() {
+  const s = new Shape();
+  // Thin at the hub and gone at the rim, with a glint going round it where the blades have just been.
+  const sides = 28,
+    paint = tint("#8a7a5c"),
+    rings = [
+      [0.12, 0.03],
+      [0.85, 0.11],
+      [1.28, 0.13],
+      [1.47, 0],
+    ];
+  const first = rings.map(([r]) => {
+    const from = s.positions.length / 3;
+    for (let i = 0; i <= sides; i++) {
+      const t = (i / sides) * Math.PI * 2;
+      s.vertex([Math.cos(t) * r, Math.sin(t) * r, 0], [0, 0, 1], paint);
+    }
+    return from;
+  });
+  rings.forEach(([, alpha], k) => {
+    for (let i = 0; i <= sides; i++) s.colors[(first[k] + i) * 4 + 3] = alpha * (1 + 0.45 * Math.cos((i / sides) * Math.PI * 4));
+    if (!k) return;
+    for (let i = 0; i < sides; i++) {
+      const a = first[k - 1] + i,
+        b = first[k] + i;
+      s.indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  });
   return s;
 }
 /** Leather helmet, goggles, muffler and shoulders, looking toward -z; his eyes at the middle of it. */
@@ -528,7 +535,7 @@ const paint = {
   brother: { body: "#23588f", nose: "#d9a92c", top: "#23588f", under: "#6f9cc0", tail: "#d9a92c" },
 };
 /** Albatros D.V and Fokker Dr.I, in the paint of whoever flies it. */
-export function scoutBody(kind: keyof typeof paint) {
+export function scoutBody(kind: keyof typeof paint, fine = true) {
   const s = new Shape(),
     look = paint[kind],
     three = kind === "triplane" || kind === "brother";
@@ -552,20 +559,22 @@ export function scoutBody(kind: keyof typeof paint) {
     s.tube([-0.12, 0.52, -2.3], [-0.12, 0.52, -0.7], 0.05, tint("#2b2c2c"), 8);
     s.tube([0.12, 0.52, -2.3], [0.12, 0.52, -0.7], 0.05, tint("#2b2c2c"), 8);
     s.box(0, 0.6, -1.9, 0.2, 0.24, 0.9, tint("#3a3b3a"));
-    wing(s, { x0: -4.5, x1: 4.5, y: 1.0, z: -1.9, chord: 1.5, rise: 0.01, top, under });
-    wing(s, { x0: -4.35, x1: 4.35, y: -0.62, z: -1.55, chord: 0.95, rise: 0.03, top, under });
+    const upper: Wing = { x0: -4.5, x1: 4.5, y: 1.0, z: -1.9, chord: 1.5, rise: 0.01, top, under, aileron: [2.5, 4.1], wired: true },
+      lower: Wing = { x0: -4.35, x1: 4.35, y: -0.62, z: -1.55, chord: 0.95, rise: 0.03, top, under, wired: true };
+    wing(s, upper, fine);
+    wing(s, lower, fine);
     for (const side of [-1, 1]) {
-      strut(s, [side * 3.3, -0.45, -1.2], [side * 3.3, 1.05, -1.6], 0.035);
-      strut(s, [side * 3.3, -0.45, -1.2], [side * 3.3, 1.05, -0.75], 0.035);
-      wire(s, [side * 0.4, -0.5, -1.2], [side * 3.3, 1.0, -1.5]);
-      wire(s, [side * 0.4, 0.95, -1.4], [side * 3.3, -0.45, -1.2]);
+      wingStrut(s, [side * 3.3, -0.45, -1.2], [side * 3.3, 1.05, -1.6], fine, 0.035);
+      wingStrut(s, [side * 3.3, -0.45, -1.2], [side * 3.3, 1.05, -0.75], fine, 0.035);
+      braced(s, [side * 0.4, -0.5, -1.2], [side * 3.3, 1.0, -1.5], fine);
+      braced(s, [side * 0.4, 0.95, -1.4], [side * 3.3, -0.45, -1.2], fine);
       strut(s, [side * 0.35, 0.4, -1.7], [side * 0.5, 1.0, -1.6], 0.026);
       strut(s, [side * 0.35, 0.4, -0.8], [side * 0.5, 1.0, -0.7], 0.026);
-      cross(s, [side * 3.7, 1.0 + 0.037 + 0.14, -1.18], "y", 1, 0.5);
-      cross(s, [side * 3.5, -0.62 + 0.1 - 0.02, -1.1], "y", -1, 0.38);
+      crossOn(s, upper, side * 3.7, -1.18, 0.5, true, fine);
+      crossOn(s, lower, side * 3.5, -1.1, 0.38, false, fine);
       cross(s, [side * 0.27, 0.06, 1.7], "x", side, 0.3);
     }
-    wing(s, { x0: -1.6, x1: 1.6, y: 0.16, z: 2.9, chord: 1.15, top, under, tip: 1.2 });
+    wing(s, { x0: -1.6, x1: 1.6, y: 0.16, z: 2.9, chord: 1.15, top, under, tip: 1.2, wired: true }, fine);
   } else {
     const red = tint(look.body),
       pale = tint(look.under);
@@ -583,22 +592,26 @@ export function scoutBody(kind: keyof typeof paint) {
       const t = (i / 9) * Math.PI * 2;
       s.tube([Math.cos(t) * 0.1, Math.sin(t) * 0.1, -2.72], [Math.cos(t) * 0.38, Math.sin(t) * 0.38, -2.72], 0.05, tint("#5b5e5e"), 6);
     }
-    for (const [y, z, half] of [
-      [1.12, -2.3, 3.6],
-      [0.32, -2.0, 3.2],
-      [-0.48, -1.75, 2.9],
-    ] as const)
-      wing(s, { x0: -half, x1: half, y, z, chord: 1.0, top: red, under: pale, rib: 0.3, tip: 0.5 });
+    const wings = (
+      [
+        [1.12, -2.3, 3.6],
+        [0.32, -2.0, 3.2],
+        [-0.48, -1.75, 2.9],
+      ] as const
+    ).map(([y, z, half]): Wing => ({ x0: -half, x1: half, y, z, chord: 1.0, top: red, under: pale, rib: 0.3, tip: 0.5, wired: true }));
+    // Only the top one has ailerons.
+    wings[0].aileron = [2.2, 3.3];
+    for (const w of wings) wing(s, w, fine);
     for (const side of [-1, 1]) {
       s.box(side * 2.5, 0.35, -1.55, 0.04, 1.6, 0.2, tint(kind === "brother" ? "#173a5e" : "#5c1512"));
-      cross(s, [side * 2.85, 1.12 + 0.105, -1.85], "y", 1, 0.42);
-      cross(s, [side * 2.3, -0.48 - 0.02, -1.35], "y", -1, 0.38);
+      crossOn(s, wings[0], side * 2.85, -1.85, 0.42, true, fine);
+      crossOn(s, wings[2], side * 2.3, -1.35, 0.38, false, fine);
       cross(s, [side * 0.27, 0.05, 1.2], "x", side, 0.27);
       strut(s, [side * 0.35, 0.42, -1.8], [side * 0.55, 1.12, -1.9], 0.025);
     }
     s.tube([-0.14, 0.5, -2.2], [-0.14, 0.5, -0.9], 0.045, tint("#1f2020"), 8);
     s.tube([0.14, 0.5, -2.2], [0.14, 0.5, -0.9], 0.045, tint("#1f2020"), 8);
-    wing(s, { x0: -1.35, x1: 1.35, y: 0.18, z: 2.3, chord: 0.95, top: red, under: pale, tip: 1 });
+    wing(s, { x0: -1.35, x1: 1.35, y: 0.18, z: 2.3, chord: 0.95, top: red, under: pale, tip: 1, wired: true }, fine);
   }
   // Fin and rudder, undercarriage, and the man in it.
   const white = tint(look.tail),

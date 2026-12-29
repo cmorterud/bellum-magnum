@@ -2,8 +2,11 @@ import { describe, expect, test } from "vitest";
 import { beershebaMap } from "./beersheba-map";
 import { battlefields } from "./battlefields";
 import { groundHeight } from "./map";
-import { aircraftAt, aircraftDrone, mapAircraft, RatPack, ratRules, type Aircraft } from "./sky-life";
-import { airframeParts, basisFor, BoxWriter, ratParts, skyLifeCaps } from "./sky-life-view";
+import { aircraftAt, aircraftDrone, fighters, mapAircraft, RatPack, ratRules, type Aircraft } from "./sky-life";
+import { basisFor, BoxWriter } from "./sky-boxes";
+import { ratParts, skyLifeCaps } from "./sky-life-view";
+import { finish } from "./engine/sliced-work";
+import { airframe } from "./sky-plane-shape";
 
 const map = (id: string) => [...battlefields, beershebaMap].find((m) => m.id === id)!;
 const sweep = (id: string, from: number, to: number, step = 1) => {
@@ -115,9 +118,9 @@ describe("drawing", () => {
     }
   });
   test("boxes are written whole and the cap holds", () => {
-    const cap = ratParts.length + 10,
+    const cap = ratParts.length + 1,
       w = new BoxWriter(cap),
-      parts = airframeParts(mapAircraft.trenches!.types[0]);
+      parts = [...ratParts];
     w.begin();
     w.model(ratParts, { x: 0, y: 0, z: 0 }, basisFor(0, 0, 0), 1);
     expect(w.count).toBe(ratParts.length);
@@ -130,8 +133,15 @@ describe("drawing", () => {
     expect(Math.min(...xs)).toBeCloseTo(ratParts[0].c[2] - ratParts[0].s[2] / 2, 5);
     expect(Math.max(...xs)).toBeCloseTo(ratParts[0].c[2] + ratParts[0].s[2] / 2, 5);
   });
-  test("every airframe fits the frame budget", () => {
-    const types = new Set(Object.values(mapAircraft).flatMap((p) => p!.types));
-    for (const type of types) expect(airframeParts(type).length * skyLifeCaps.aircraft, type.name).toBeLessThan(skyLifeCaps.boxes / 3);
+  test("every aeroplane overhead is a whole, light one", () => {
+    const types = new Set([...Object.values(mapAircraft).flatMap((p) => p!.types), ...Object.values(fighters)]);
+    for (const type of types) {
+      const s = finish(airframe(type)),
+        xs = s.positions.filter((_, i) => i % 3 === 0);
+      expect(s.indices.length / 3, type.name).toBeLessThan(9000);
+      expect(s.positions.every(Number.isFinite), type.name).toBe(true);
+      expect(Math.max(...s.indices), type.name).toBeLessThan(s.positions.length / 3);
+      expect(Math.max(...xs), type.name).toBeCloseTo(-Math.min(...xs), 5);
+    }
   });
 });
