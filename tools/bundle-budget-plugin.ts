@@ -62,8 +62,9 @@ export const bundleBudgets = {
    * Up from 2331, which main had reached to within 0.1 KB, for a field gun that turns with the mouse (src/gun-look.ts), 0.2 KB,
    * and from 2332 for weak computers that begin on plain surfaces (src/plain-surfaces.ts), 2 KB, which spares them half of the wait,
    * and from 2334 for what a player does in a battle (src/battle-notes.ts), 1 KB: it counts from the first moment.
-   * Up from 2335 for the class a death card suggests (src/class-hint.ts), 0.6 KB: it is wanted the moment he falls. */
-  battleKb: 2336,
+   * Up from 2335 for the class a death card suggests (src/class-hint.ts), 0.6 KB: it is wanted the moment he falls,
+   * and from 2336, which main had all but reached, for the trial of deadlier rifles (src/rifle-trial.ts), 0.4 KB, which goes once Cody has decided. */
+  battleKb: 2337,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
