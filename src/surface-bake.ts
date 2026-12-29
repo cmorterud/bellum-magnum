@@ -118,7 +118,8 @@ export const everyPicture = (fine: boolean): BakeKind[] => {
 export type BakeRequest =
   /** The battlefield, before the first job about its ground. */
   | FieldSurvey
-  | { type: "bake"; kind: BakeKind }
+  /** `kept`: only if it is in the store; else the answer is undefined. */
+  | { type: "bake"; kind: BakeKind; kept?: boolean }
   | { type: "sky"; look: MapLook; sun: [number, number, number]; scales: readonly { size: number; scale: number }[] }
   /** The player's own hands (src/view-hand.ts). */
   | { type: "hands"; poses: readonly (readonly [HandSide, ViewHandPose])[] }
@@ -138,6 +139,7 @@ export type GroundSet = SurfaceSet & {
   churn?: ChurnGrid;
 };
 export type BakeAnswer =
+  | undefined
   | GroundSet
   | GroundPatch[]
   /** The six faces of each sky asked for. */
@@ -163,6 +165,11 @@ export const bakeHands = (threads = globalThis.navigator?.hardwareConcurrency ??
 /** Pieces of buildings made in one job. */
 const piecesAJob = 40;
 
+/** The texture's size in one colour. */
+function allOver(texture: Filled, [r, g, b, a]: Uint8Array) {
+  const { width, height } = texture as unknown as pc.Texture;
+  return new Uint8Array(new Uint32Array(width * height).fill(((a << 24) | (b << 16) | (g << 8) | r) >>> 0).buffer);
+}
 const givePixels = (texture: Filled, pixels: Uint8Array) => {
   (texture as unknown as { _levels: unknown[] })._levels[0] = pixels;
 };
@@ -199,6 +206,10 @@ export class SurfaceBaker {
   private building = new Set<string>();
   private waiters: (() => void)[] = [];
   private held: Filled[] = [];
+  /** What stands in one colour until `sharpen` has it drawn. */
+  private plainly = new Set<BakeKind>();
+  /** On a computer too weak to draw them all before a battle: the colour a texture may begin in, or undefined for one worth the wait. */
+  plain?: (kind: BakeKind) => SurfaceSet | undefined;
   /** The graphics driver is at the shaders: a picture sent now holds the page up until it is done with them. */
   driverBusy = () => false;
   private field?: FieldSurvey;
@@ -264,17 +275,53 @@ export class SurfaceBaker {
     for (const kind of kinds) {
       if (this.asked.has(kind)) continue;
       this.asked.add(kind);
+      const plain = this.plain?.(kind);
       this.ask({
-        message: { type: "bake", kind },
+        message: plain ? { type: "bake", kind, kept: true } : { type: "bake", kind },
         done: (set) => {
-          this.baked.set(kind, set as SurfaceSet);
-          for (const { texture, channel } of this.owed.get(kind) ?? []) this.lay(texture, (set as SurfaceSet)[channel]);
-          this.owed.delete(kind);
-          const { churn } = set as { churn?: ChurnGrid };
-          if (churn && this.surveyed) layChurn(this.surveyed, churn);
+          if (set) return this.arrived(kind, set as GroundSet);
+          this.plainly.add(kind);
+          for (const { texture, channel } of this.owed.get(kind) ?? []) this.lay(texture, allOver(texture, plain![channel]));
         },
       });
     }
+  }
+  private arrived(kind: BakeKind, set: GroundSet) {
+    this.baked.set(kind, set);
+    for (const { texture, channel } of this.owed.get(kind) ?? []) this.lay(texture, set[channel]);
+    this.owed.delete(kind);
+    if (set.churn && this.surveyed) layChurn(this.surveyed, set.churn);
+  }
+  /** Jobs the workers have still to do. */
+  get jobsLeft() {
+    return this.queue.length + this.hands.filter(({ job }) => job).length;
+  }
+  /** Something stands in one colour. */
+  get blunt() {
+    return this.live && this.plainly.size > 0;
+  }
+  /** Has what stands in one colour drawn, once the battle is on, after these other jobs: one at a time, with as long a rest after each, for the battle needs the machine more. */
+  async sharpen(first: readonly (() => Promise<unknown>)[] = []) {
+    // What he holds in his hands first.
+    const kinds = [...this.plainly].sort((a, b) => Number(isWeaponBake(b)) - Number(isWeaponBake(a)));
+    const draw = (kind: BakeKind) => {
+      this.ask({
+        message: { type: "bake", kind },
+        done: (set) => {
+          this.plainly.delete(kind);
+          this.arrived(kind, set as GroundSet);
+        },
+      });
+      return this.until(() => !this.plainly.has(kind));
+    };
+    for (const job of [...first, ...kinds.map((kind) => () => draw(kind))]) {
+      const began = performance.now();
+      await job();
+      if (!this.live) return;
+      const took = performance.now() - began;
+      await new Promise((done) => setTimeout(done, took));
+    }
+    if (this.live) this.finish();
   }
   /** The battlefield whose ground is to be shaped and painted; false when it can't be handed over. */
   survey(map: MapDefinition) {
@@ -356,17 +403,19 @@ export class SurfaceBaker {
     this.want([kind]);
     const set = this.baked.get(kind);
     if (set) return this.lay(texture, set[channel]);
+    if (this.plainly.has(kind)) this.lay(texture, allOver(texture, this.plain!(kind)![channel]));
     this.owed.set(kind, [...(this.owed.get(kind) ?? []), { texture, channel }]);
   }
   /** The end of the build: waits for every pixel owed. The page bakes what lost workers never sent. */
   *settle(bake: (kind: BakeKind) => SurfaceSet = bakeSurface): Work {
-    if (this.live) yield this.until(() => !this.owed.size && !this.unanswered.size);
+    if (this.live) yield this.until(() => [...this.owed.keys()].every((kind) => this.plainly.has(kind)) && !this.unanswered.size);
     for (const [kind, textures] of this.owed) {
+      if (this.live && this.plainly.has(kind)) continue;
+      this.owed.delete(kind);
       const set = bake(kind);
       for (const { texture, channel } of textures) layPixels(texture, set[channel]);
       yield "surfaces";
     }
-    this.owed.clear();
     const until = performance.now() + longestHold;
     while (this.held.length && this.driverBusy() && performance.now() < until) yield new Promise((done) => setTimeout(done, 10));
     for (const texture of this.held.splice(0)) {

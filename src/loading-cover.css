@@ -19,9 +19,15 @@
 .cover-facts li + li::before { content: "·"; margin-right: 22px; color: var(--warm); }
 .cover-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 32px; align-items: end; margin-top: clamp(14px, 2.4vh, 26px); }
 .cover-progress { grid-column: 1 / -1; }
-.cover-bar { height: 6px; overflow: hidden; border: 1px solid var(--ink); }
-.cover-bar i { display: block; height: 100%; background: var(--warm); transform: scaleX(0); transform-origin: left; transition: transform .5s ease; }
-.cover-stage { margin-top: 10px; font-size: 12px; letter-spacing: .06em; color: #4a5260; }
+.cover-bar { height: 12px; overflow: hidden; border: 1px solid var(--ink); }
+.cover-bar i { display: block; height: 100%; background: var(--warm); transform: scaleX(0); transform-origin: left; }
+.cover-bar { position: relative; }
+.cover-bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(244, 233, 207, .75), transparent) no-repeat 0 / 22% 100%; animation: cover-sheen 1.8s linear infinite; }
+.loading-cover:is(.ready, .failed) .cover-bar::after { display: none; }
+@keyframes cover-sheen { from { transform: translateX(-22%); } to { transform: translateX(100%); } }
+.cover-stage { display: flex; gap: 12px; align-items: baseline; margin-top: 10px; font-size: 14px; letter-spacing: .04em; color: #4a5260; font-variant-numeric: tabular-nums; }
+.cover-stage b { margin-left: auto; font-size: 18px; color: var(--ink); }
+.loading-cover.failed .cover-stage b { display: none; }
 .loading-cover .cover-go { width: auto; min-width: 280px; margin: 0; padding: 20px 32px; background: var(--warm); color: #fbf3e2; text-align: center; font: 800 15px/1.2 Inter, Arial, sans-serif; letter-spacing: .2em; text-transform: uppercase; }
 .loading-cover .cover-go:hover { background: #7f2f1b; }
 .loading-cover .cover-go:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
@@ -39,8 +45,7 @@
 .cover-mouse { grid-column: 1 / -1; margin: 0; font-size: 12px; color: #4a5260; visibility: hidden; }
 .loading-cover.held .cover-mouse { visibility: visible; }
 .loading-cover.failed .cover-stage { font-size: 15px; font-weight: 700; color: var(--warm); }
-.loading-cover:is(.ready, .failed) .cover-bar i { transition: none; }
 @media (max-width: 700px) { .cover-foot { grid-template-columns: 1fr; } .cover-back { grid-column: 1; } .cover-go { width: 100%; } }
-@media (prefers-reduced-motion: reduce) { .loading-cover, .cover-picture, .cover-note.fresh { animation: none; } .loading-cover.lifting, .cover-picture::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .loading-cover, .cover-picture, .cover-note.fresh, .cover-bar::after { animation: none; } .loading-cover.lifting, .cover-picture::after { transition: none; } }
 /* What the battle's text and panels are drawn with, shown once before it (src/hud-sample.ts): over the cover, or it is not painted. */
 .hud-sample { position: fixed; inset: 0; z-index: 61; overflow: hidden; opacity: .01; pointer-events: none; color: #eee8d7; }

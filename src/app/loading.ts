@@ -46,7 +46,7 @@ const stagesSeen = new Set<string>();
 export function showPreparing(stage: string | undefined) {
   if (stage) stagesSeen.add(stage);
   const doing = preparingStages[stage ?? ""];
-  coverProgress(0.3 + (0.5 * Math.min(stagesSeen.size, 18)) / 18, doing && `${doing[0].toUpperCase()}${doing.slice(1)}`);
+  coverProgress(0.15 + (0.3 * Math.min(stagesSeen.size, 18)) / 18, doing && `${doing[0].toUpperCase()}${doing.slice(1)}`);
   const primary = document.getElementById("primary") as HTMLButtonElement | null;
   if (!primary?.dataset.label) return;
   const text = `Loading the map · ${preparingStages[stage ?? ""] ?? "loading"}…`;

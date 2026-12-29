@@ -20,6 +20,7 @@ import { defaultBindings, keyLabel, keyName } from "./controls";
 import { supportsTanks, deployTank } from "./tanks";
 import { tankBrief } from "./tank-hud";
 import { touchVisit } from "./device-gate";
+import { WarmShare } from "./app/warm-share";
 import { coverUp, liftCoverToScreen, coverProgress } from "./loading-cover";
 import physicsFile from "ammojs-typed/ammo.wasm.wasm?url";
 import { loadPhysics } from "./physics";
@@ -407,11 +408,10 @@ try {
     });
   };
   if (behindCover && (deployed || battleMode)) {
-    coverProgress(0.82, "Adding the soldiers");
-    const waiting = window.setInterval(
-        () => coverProgress(Math.min(0.97, 0.82 + (0.15 * (performance.now() - warmFrom)) / coveredWarmUpMs)),
-        250,
-      ),
+    const share = new WarmShare(),
+      tellShare = () =>
+        coverProgress(...share.now({ surfaces: renderer.surfaceBaker?.jobsLeft ?? 0, shaders: renderer.quiet?.programs ?? 0, warmedUp })),
+      waiting = window.setInterval(tellShare, 100),
       warmFrom = performance.now();
     // A slow graphics card is not kept waiting for ever: the rest compiles in the battle.
     const patience = async () => {
@@ -420,9 +420,9 @@ try {
     };
     await Promise.race([runWarmUp(), patience()]);
     await renderer.pictures;
-    clearInterval(waiting);
     // The stand-ins leave at the end of the frame that drew them last.
     if (warmedUp) await coveredFrame();
+    clearInterval(waiting);
     coverWaited = !warmedUp;
     performance.mark("load:shaders");
     if (warmedUp && !renderReview) {

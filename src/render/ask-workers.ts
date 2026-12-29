@@ -6,8 +6,10 @@ import { weaponSurfaces, weaponSurfaceSizes } from "../weapon-surfaces";
 import { foliageMaterial, installModelAtlas, installVehiclePlate, settleBakedSurfaces } from "./materials";
 import { applyLookLight, askForSky, hangSkySteps, type SkyFaces } from "./sky-light";
 import { askForPieces } from "./relight";
-import { askForHands } from "./view-arms";
+import { askForHands, lateHands } from "./view-arms";
 import { askForWoods } from "./far-woods";
+import { basicComputer } from "../basic-computer";
+import { plainSurface } from "../plain-surfaces";
 import { runSliced, type Work } from "../engine/sliced-work";
 import { installCloakCloth } from "./cloaks";
 import { cloakArmyFor, cloakLooks } from "../cloak-look";
@@ -19,7 +21,11 @@ type Asked = { sky: SkyFaces; hands: Promise<void> };
 export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): Asked {
   const { map } = self;
   baker.survey(map);
-  if (self.afterwards) baker.driverBusy = () => !!self.quiet?.waiting;
+  if (self.afterwards) {
+    baker.driverBusy = () => !!self.quiet?.waiting;
+    // A Chromebook's visitor left after 41 s of loading (2026-12-29), most of it one worker drawing these.
+    if (basicComputer.on) baker.plain = plainSurface;
+  }
   // The page comes to the buildings first, and stood idle for them (2.4 s on Spring Offensive).
   if (map.destruction) askForPieces(self, baker);
   // Soon wanted, and quickly made.
@@ -27,7 +33,7 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   // The soldiers and the shaders wait for the sky and his hands, and only the cover for the textures.
   // The sky is lit from where the look puts the sun.
   applyLookLight(self);
-  const asked = { sky: askForSky(self, baker), hands: askForHands(baker) };
+  const asked = { sky: askForSky(self, baker), hands: askForHands(baker, !!baker.plain) };
   baker.want([
     ...(map.terrain ? (["ground-atlas", "cut-earth"] as const) : []),
     ...(map.terrain && self.look.ground ? (["ground-layers"] as const) : []),
@@ -70,6 +76,17 @@ function* hangSky(self: Renderer, asked?: Asked): Work {
 }
 function* settle(self: Renderer): Work {
   yield* settleBakedSurfaces(self);
-  self.surfaceBaker?.finish();
+  const baker = self.surfaceBaker,
+    hands = baker?.live ? lateHands(self, baker) : [];
+  if (baker && (baker.blunt || hands.length) && self.afterwards) {
+    self.afterwards.set(
+      "textures",
+      (function* () {
+        void baker.sharpen(hands).then(() => (self.surfaceBaker = undefined));
+      })(),
+    );
+    return;
+  }
+  baker?.finish();
   self.surfaceBaker = undefined;
 }

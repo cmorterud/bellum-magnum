@@ -10,7 +10,7 @@ import { nightField } from "../night";
 import { moonlitWater } from "./night-look";
 import { trenchClub } from "../close-quarters";
 import type { RenderScene } from "./scene";
-import { viewHandMesh, viewHandMeshes } from "./view-arms";
+import { handIsLate, viewHandMesh, viewHandMeshes } from "./view-arms";
 import { publicAsset } from "../public-assets";
 import { coastalFoam, coastalWaterNormals, coastalRules } from "../coastal-scenery";
 import { boundaryWireGeometry } from "../boundary-wire";
@@ -1599,6 +1599,7 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   if (self.lit) yield self.lit;
   // The player's own hands, a pose at a time so the page stays live.
   for (const [side, pose] of viewHandMeshes) {
+    if (handIsLate(side, pose)) continue;
     const key = self.kitMeshes?.size;
     viewHandMesh(self, side, pose);
     if (self.kitMeshes?.size !== key) yield "soldiers";

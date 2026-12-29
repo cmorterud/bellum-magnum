@@ -126,7 +126,10 @@ async function play(map: string, base: string) {
   // The room's own account of the same seconds: its clock is not this one's.
   await delay(seconds * 1000);
   const stats = await fetch(new URL(`${url.pathname}/stats`, base), { headers: headersFor(base) })
-    .then((r) => r.json() as Promise<{ windows?: import("../src/coop/protocol").RoomStats[]; now: string }>)
+    .then(
+      (r) =>
+        r.json() as Promise<{ windows?: import("../src/coop/protocol").RoomStats[]; now: string; server?: Record<string, string | null> }>,
+    )
     .catch(() => undefined);
   clearInterval(start);
   clearInterval(input);
@@ -183,6 +186,7 @@ async function play(map: string, base: string) {
       .map((l) => Math.round(l - soonest))
       .join(" ")}`,
   );
+  console.error(`${map}, ran ${stats?.server ? `on a server in ${Object.values(stats.server).join(", ")}` : "in the live Worker"}`);
   if (stats?.windows)
     console.error(
       `${map}, the room's own seconds (ms:steps/most at once/longest gap/looks past the timer/most it hid/most put forward): ${stats.windows

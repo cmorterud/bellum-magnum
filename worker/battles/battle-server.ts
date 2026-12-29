@@ -1,8 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import type { Place } from "../battle-place";
+import { entryHeader, type Place } from "../battle-place";
 import type { BattlesEnv } from "./env";
 import { linksHost } from "./links";
 import type { LinksProps, RoomLinks } from "./room-links";
+import { cameIn, looked, whereaboutsPoint, type ServerLook, type Whereabouts } from "./server-place";
 
 const port = 8080,
   // A page gives a first join twenty seconds (src/coop/client.ts): a server
@@ -46,7 +47,9 @@ export class BattleServer extends DurableObject<BattlesEnv> {
   }
 
   async fetch(request: Request) {
-    const { pathname } = new URL(request.url);
+    const { pathname } = new URL(request.url),
+      entry = request.headers.get(entryHeader);
+    if (entry && request.headers.has("Upgrade")) await this.note((seen) => cameIn(seen, entry));
     return this.ctx.container!.getTcpPort(port).fetch(new Request(`http://server${pathname}`, request));
   }
 
@@ -57,7 +60,9 @@ export class BattleServer extends DurableObject<BattlesEnv> {
     let used = true;
     try {
       const answer = await this.ctx.container.getTcpPort(port).fetch(`http://server/used/${room}`, { signal: AbortSignal.timeout(5_000) });
-      used = ((await answer.json()) as { used: boolean }).used;
+      const look = (await answer.json()) as Pick<ServerLook, "used"> & Partial<ServerLook>;
+      used = look.used;
+      await this.note((seen) => looked(seen, look));
     } catch (error) {
       // One slow answer ends no battle; a server that never answers again is of no use to anyone.
       console.warn("Battle server didn't answer", error);
@@ -130,7 +135,13 @@ export class BattleServer extends DurableObject<BattlesEnv> {
     await this.book().ran(room, now - since, done);
   }
 
+  private async note(change: (seen: Whereabouts) => Whereabouts) {
+    await this.ctx.storage.put("seen", change((await this.ctx.storage.get<Whereabouts>("seen")) ?? {}));
+  }
+
   private async stopped(room: string) {
+    const seen = await this.ctx.storage.get<Whereabouts>("seen");
+    if (seen?.server) this.env.COOP_STATS?.writeDataPoint(whereaboutsPoint(this.ctx.id.toString(), seen));
     await this.account(room, true);
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();

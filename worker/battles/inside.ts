@@ -1,6 +1,7 @@
 import { addressedRequest } from "../battle-place";
 import { FortVauxRoom as Room, type Env } from "../coop";
 import { linkedEnv } from "./links";
+import { serverPlace, type RoomStatus, type ServerLook, type ServerPlaceEnv } from "./server-place";
 import { endWarmUp, warmUp } from "./warm-up";
 
 /** The game's own room, with its bindings a request away. */
@@ -19,9 +20,14 @@ export default {
       ctx.waitUntil(warmUp());
       return new Response("ready");
     }
-    const room = env.COOP_ROOMS.getByName(name);
-    if (kind === "used") return Response.json({ used: await room.inUse() });
+    const room = env.COOP_ROOMS.getByName(name),
+      stats = async () => ({ ...((await (await room.fetch("http://room/stats")).json()) as RoomStatus), server: serverPlace(env) });
+    if (kind === "used") {
+      const { map, pings, server } = await stats();
+      return Response.json({ used: await room.inUse(), map, pings, server } satisfies ServerLook);
+    }
+    if (ask === "stats") return Response.json(await stats(), { headers: { "Cache-Control": "no-store" } });
     if (ask === "setup") return Response.json(await room.currentSetup());
     return room.fetch(addressedRequest(request));
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env & ServerPlaceEnv>;

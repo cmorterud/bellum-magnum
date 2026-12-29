@@ -58,8 +58,9 @@ export const bundleBudgets = {
    * Up from 2326 for the comic look on trial (src/engine/render/comic-look.ts), 4 KB,
    * and from 2330 for squads that come round behind a flag together (src/ai/section.ts), 1 KB.
    * Up from 2331, which main had reached to within 0.1 KB, for a field gun that turns with the mouse (src/gun-look.ts), 0.2 KB,
-   * and from 2332 for the graphic novel on trial (src/engine/render/novel-look.ts), 1 KB. */
-  battleKb: 2333,
+   * and from 2332 for weak computers that begin on plain surfaces (src/plain-surfaces.ts), 2 KB, which spares them half of the wait,
+   * and from 2334 for the graphic novel on trial (src/engine/render/novel-look.ts), 1 KB. */
+  battleKb: 2335,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -99,8 +100,9 @@ export const bundleBudgets = {
    * And from 1471 for the shaders of the comic look on trial (src/engine/render/comic-look.ts), 3 KB,
    * and from 1474 for squads that come round behind a flag together (src/ai/section.ts), 1 KB on both sides.
    * Up from 1475 for the setting that chooses the look (src/look-choice.ts), 0.4 KB,
-   * and from 1476 for the graphic novel on trial (src/engine/render/novel-look.ts), 1 KB. */
-  ownCodeKb: 1477,
+   * and from 1476 for weak computers that begin on plain surfaces (src/plain-surfaces.ts), 2 KB,
+   * and from 1478 for the graphic novel on trial (src/engine/render/novel-look.ts), 1 KB. */
+  ownCodeKb: 1479,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
