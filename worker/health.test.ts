@@ -57,6 +57,13 @@ describe("/visit", () => {
     expect(maps.query).toContain(`THEN ${double("ping")} ELSE 0.0 END) AS ping`);
     expect(events.query).toContain("double5 AS n0");
   });
+  // Cloudflare refuses the whole question then: "column `battle` not found".
+  it("never sorts a grouped answer by a plain column under another name", () => {
+    for (const [name, { query }] of Object.entries(healthQueries(now, now - 3600))) {
+      const sorted = query.includes(" GROUP BY ") && /ORDER BY (\w+)/.exec(query)?.[1];
+      if (sorted) expect(query, name).not.toMatch(new RegExp(`\\b(blob|double|index)\\d+ AS ${sorted}\\b`));
+    }
+  });
 });
 
 const load = (step: string, at: number, waited = 0, more: Partial<LoadRow> = {}): LoadRow => ({
