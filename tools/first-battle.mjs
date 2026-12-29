@@ -330,27 +330,37 @@ async function play() {
   });
   await step("Call artillery", async () => {
     let prompted = "";
+    const { tick } = await see();
     const called = await until("he had called the guns", limits.guns, async (now) => {
       if (/CALL ARTILLERY/.test(now.banner)) prompted ||= now.banner;
-      if (!now.alive || now.downed || !now.gunsReady || (now.enemy && now.enemy.metres < 25)) return undefined;
+      if (!now.alive || now.downed || !now.gunsReady || /GET DOWN/.test(now.banner) || (now.enemy && now.enemy.metres < 25))
+        return undefined;
+      // The game tells a newcomer about the guns once he has killed somebody; he gives it a moment to.
+      if (!prompted && now.tick - tick < 10 * 30) return undefined;
       return callGuns();
     });
     must(called, `the guns never took his call in ${limits.guns} s`);
     if (!prompted) notes.push("The prompt to call artillery wasn't seen before he called it.");
-    const said = [];
-    const { banner } = must(
+    // Shells falling on him come first on the screen, for as long as they fall; his own call is said after them.
+    const said = new Set();
+    const told = must(
       await until(
         "the screen said so",
-        5,
+        12,
         (now) => {
-          said.push(`${now.tick}/${now.frames}: ${now.banner || "nothing"}`);
-          return /COMING|LANDING/.test(now.banner) && now;
+          said.add(now.banner || "nothing");
+          return (/COMING|LANDING/.test(now.banner) || !now.alive || now.downed) && now;
         },
         () => hands.rest(),
       ),
-      `he called the guns and the screen said nothing (tick/frame: ${said.join(", ")})`,
+      `he called the guns and the screen said only: ${[...said].join(", ")}`,
     );
-    return banner;
+    if (/COMING|LANDING/.test(told.banner)) return told.banner;
+    must(
+      [...said].some((words) => /GET DOWN/.test(words)),
+      `he called the guns, and fell before the screen said so: ${[...said].join(", ")}`,
+    );
+    notes.push("The enemy's shells hit him before the screen could speak of his own.");
   });
   await step("The shells land", async () => {
     const { mission } = await see();
