@@ -13,7 +13,7 @@ export const railhead = {
   modes: ["domination", "ctf"],
   artillery: false,
   place: 8,
-  publicTurn: 8,
+  publicTurn: 7,
   pin: { sheet: "west", lon: 2.85, lat: 50.1, dx: 52, dy: 18, label: "right", place: "Bapaume" },
   ribbon: { name: "Bapaume railhead 1918", stripes: ["#3d3a36", "#b0612f", "#3d3a36"] },
   traits: railheadTraits,
