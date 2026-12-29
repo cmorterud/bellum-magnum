@@ -60,6 +60,8 @@ export const saveKeys = {
   removedFrom: "bellum-magnum.removed-from",
   // The seat of an online tab that was just closed, for a minute (src/coop/kept-seat.ts).
   keptSeat: "bellum-magnum.kept-seat",
+  // The game's pages on screen now, so the next visit can tell that one crashed (src/open-pages.ts).
+  openPages: "bellum-magnum.open-pages",
   saveVersion: saveVersionKey,
 } as const;
 /** The browser's store of textures the game has drawn (src/kept-pictures.ts): files, not a localStorage key. */

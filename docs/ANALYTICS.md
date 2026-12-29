@@ -69,7 +69,17 @@ three months).
   whistle or when the page closes. Frames of play only (not paused, tab
   visible): hitches over 100, 250, 500 and 1000 ms, worst frame, median/p95/p99
   frame time, and how long the page took to draw its first frame.
-- **Context** on both: build, platform (site, crazygames, itch), map, mode,
+- **Crashed pages**: a page the browser kills (out of memory, a crashed tab)
+  can't report itself. While it is on screen it keeps a small note in the
+  browser and renews it every 10 s; closing or hiding the page removes the note
+  (`src/open-pages.ts`). The next visit reports a note nobody renews: loading,
+  ready or in battle, and how far in.
+  A tab closed while it hung counts too, and so does a power cut.
+- **Server errors** (`worker/server-faults.ts`): what a co-op room or the Worker
+  failed with, each once a room, with its stack, battlefield and build. A room
+  Cloudflare ends mid-battle (memory, processor time, a move to another machine)
+  is noticed when its players come back to it.
+- **Context** on all the browser's reports: build, platform (site, crazygames, itch), map, mode,
   quality, GPU name, co-op or solo, soldiers a side, screen scale, CPU cores
   and memory band. The Worker adds the browser and OS family and the country.
   No address, identifier or full User-Agent is kept.
@@ -83,6 +93,20 @@ hours and an optional build) or locally:
 The report groups battles by battlefield, quality, GPU, browser, build and
 platform (hitches a minute, share of battles with a 1 s freeze, p95/p99), and
 lists errors by how many pages hit them, with stacks for the top five.
+
+### Alerts
+
+**Error alerts** (`tools/error-alerts.mjs`) looks at the last day's errors, crashed
+pages and server errors and opens one GitHub issue, "Players are hitting
+errors", assigned to the repository's owner so that GitHub emails them. It tells
+of an error not seen in the past 30 days, or one with at least 5 reports in a day
+and 3 times its usual number. A crashed page or a cut-off room needs 3 in a day.
+More trouble comes as comments, and the issue closes after 3 days without any of it.
+The issue is public: report text shows only as short code, without addresses.
+
+GitHub starts scheduled runs when it has room, hours apart at times, so the
+check also runs after PR checks, production deploys and a few other workflows.
+Run it by hand with **Only say what it would do** to test it.
 
 ## Who is playing now
 

@@ -879,6 +879,9 @@ jobs:
       # every live co-op room with Cloudflare's default 5-minute update.
       - name: Deploy the site and co-op Worker
         if: steps.context.outputs.publish == 'true'
+        env:
+          # Named in the server errors it keeps (worker/server-faults.ts).
+          BUILD: ${{ steps.context.outputs.head }}
         run: |
           caps=()
           if [ -n "$COOP_MAX_ROOMS" ]; then caps=(--var "COOP_MAX_ROOMS:$COOP_MAX_ROOMS"); fi
@@ -891,6 +894,7 @@ jobs:
           for attempt in 1 2 3; do
             if npx wrangler deploy --config worker/wrangler.jsonc --assets playtest-artifacts/pages-site \
                  --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
+                 --var "BUILD:${BUILD:0:7}" \
                  "${caps[@]}" "${secrets[@]}"; then exit 0; fi
             echo "::warning::wrangler deploy failed (attempt $attempt); retrying."
             sleep $((attempt * 20))

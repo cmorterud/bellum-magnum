@@ -60,30 +60,29 @@ import {
   type ReportReason,
   type VoteOutcome,
 } from "../src/coop/fair-play";
-import { leaderboardRequest, type BoardEnv } from "./leaderboard";
-import { warOfficeRequest, type WarOfficeEnv } from "./war-office";
-import { fieldReportRequest, type FieldReportsEnv } from "./field-reports";
-import { playingRequest, type PlayingEnv } from "./playing-now";
+import type { BoardEnv } from "./leaderboard";
+import type { WarOfficeEnv } from "./war-office";
+import { RoomFaults, type FaultsEnv } from "./server-faults";
+import { answer } from "./routes";
+import type { PlayingEnv } from "./playing-now";
 import { countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "../src/war-tally";
 export { TrainingBoard } from "./leaderboard";
 export { WarOffice } from "./war-office";
 export { PlayingNow } from "./playing-now";
 export { SquadLobby } from "./squad-lobby";
 import type { SquadLobby } from "./squad-lobby";
-import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
-import { roomRequest } from "./room-request";
+import type { LobbyEnv } from "./squad-lobby";
 import { goOnline } from "./go-online";
 import { maxPending, RoomSockets } from "./room-sockets";
 import { PlayerClock } from "./player-clock";
 import { steadyTimer, type SteadyTimer } from "./steady-timer";
 import { battleEnds } from "./battle-ends";
 import { fairPlayPoint, statsPoint } from "./room-points";
-import { cspReportRequest } from "./csp-reports";
 import { holdSeat, nextHeldChange, reseat, seatBesideHeld, shownSeats, stillHeld, type HeldSeat } from "./held-seats";
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
-export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsEnv, PlayingEnv {
+export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FaultsEnv, PlayingEnv {
   COOP_ROOMS: DurableObjectNamespace<FortVauxRoom>;
   COOP_TEST_SECONDS?: string;
   // "30" runs rounds at 30 steps a second instead of 60 (src/engine/tick.ts StepTicks).
@@ -202,23 +201,7 @@ function listingClaim(state: { name?: string }, message: Join): Pick<Claim, "nam
   return { ...(state.name ? { name: state.name } : {}), ...(message.listed ? { listed: true as const } : {}) };
 }
 
-export default {
-  async fetch(request: Request, env: Env) {
-    const board = await leaderboardRequest(request, env);
-    if (board) return board;
-    const tally = await warOfficeRequest(request, env);
-    if (tally) return tally;
-    const report = await fieldReportRequest(request, env);
-    if (report) return report;
-    const playing = await playingRequest(request, env);
-    if (playing) return playing;
-    const csp = await cspReportRequest(request, env);
-    if (csp) return csp;
-    const squads = await lobbyRequest(request, env);
-    if (squads) return squads;
-    return roomRequest(request, env);
-  },
-} satisfies ExportedHandler<Env>;
+export default { fetch: answer } satisfies ExportedHandler<Env>;
 
 export class FortVauxRoom extends DurableObject<Env> {
   private readonly sockets = new RoomSockets(this.ctx, {
@@ -229,6 +212,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     },
     closed: (socket, code) => this.webSocketClose(socket, code).catch((error) => this.countError("close", error)),
   });
+  private readonly faults = new RoomFaults(this.env, this.ctx.storage);
   private room?: CoopRoom;
   private stats = new RoomStatsWindow(Date.now());
   // Since this room object last started (Cloudflare may restart it when idle).
@@ -290,6 +274,7 @@ export class FortVauxRoom extends DurableObject<Env> {
 
   async fetch(request: Request) {
     if (new URL(request.url).pathname.endsWith("/stats")) return Response.json(this.report(), { headers: { "Cache-Control": "no-store" } });
+    void this.faults.lookBack();
     const room = new URL(request.url).pathname.match(/^\/coop\/([^/]+)$/)?.[1];
     if (room && (isSquadRoom(room) || isBattleRoom(room))) this.name = room;
     const ip = request.headers.get("CF-Connecting-IP");
@@ -1238,6 +1223,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.round++;
     this.totals.rounds++;
     this.room = room;
+    this.faults.battleBegins(map.id);
     dropOtherMaps(this.maps, map);
     this.startedAt = Date.now();
     for (const player of this.players()) {
@@ -1287,6 +1273,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   // The round is over: the timer stops and the squad's lobby opens, or a
   // public battle names its next battlefield.
   private roundEnded(room: CoopRoom) {
+    this.faults.battleEnds();
     this.timer?.stop();
     this.timer = undefined;
     const from = resumeOf(room.game.mission);
@@ -1563,6 +1550,7 @@ export class FortVauxRoom extends DurableObject<Env> {
 
   private countError(where: string, error: unknown) {
     console.error(`Co-op room ${where} failed`, error);
+    this.faults.keep(where, error, { map: this.room?.setup.map, tick: this.room?.game.tick });
     const key = `${where}: ${String(error).slice(0, 120)}`;
     this.totals.errors[key] = (this.totals.errors[key] ?? 0) + 1;
   }
@@ -1780,6 +1768,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   }
 
   private stop(message?: string) {
+    this.faults.battleEnds();
     this.endRun();
     this.sendTally();
     this.timer?.stop();

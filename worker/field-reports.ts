@@ -47,6 +47,13 @@ export function dataPoint(report: FieldReport, browser: string, os: string, coun
       blobs: [...shared, report.message, report.where, report.stack],
       doubles: [...machine, report.at, report.count],
     };
+  // Laid out as an error is, so one question reads both.
+  if (report.kind === "lost")
+    return {
+      indexes: [report.kind],
+      blobs: [...shared, `The page closed without warning (${report.stage})`, "", ""],
+      doubles: [...machine, report.seconds, 1],
+    };
   return {
     indexes: [report.kind],
     blobs: shared,

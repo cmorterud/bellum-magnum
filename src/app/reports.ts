@@ -1,5 +1,6 @@
 // What a page sends home: play counts, the War Office tally and field reports.
 import { TallyClient, reportingAllowed, boardAllowed, type TallyReporter, type TallyCounts } from "../war-tally";
+import { OpenPages } from "../open-pages";
 import { FieldReporter, fieldReportsAllowed, beaconSender, platformOf } from "../field-reports";
 import { buildVersionLabel } from "../build-version";
 import { countEvent, eventName } from "../analytics";
@@ -74,6 +75,13 @@ export const fieldReports = new FieldReporter(reporting ? beaconSender(coopEndpo
 }));
 fieldReports.install(window);
 addEventListener("pagehide", () => fieldReports.endBattle());
+if (reporting) {
+  new OpenPages(
+    (lost) => fieldReports.lost(lost),
+    () => fieldReports.doing(),
+    saveStore,
+  ).install();
+}
 // Who is playing now (src/playing-now.ts), for the owner's private page.
 export const playingBeacon = new PlayingBeacon(
   reporting && !editorPatches && !saveStore.flag(saveKeys.uncounted, false) ? beaconSender(coopEndpoint!, playingPath) : undefined,
