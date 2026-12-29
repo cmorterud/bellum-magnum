@@ -1,0 +1,1 @@
+var e={pad:void 0,touch:void 0},t=()=>e.pad?.fire??`LMB`,n=()=>e.pad?.aim??`RMB`,r=()=>e.pad?.pause??`ESC`,i=()=>e.pad?.look??(e.pad?`R STICK`:`MOUSE`),a=()=>e.pad?.next??(e.pad?`D-PAD ▼`:`ENTER`),o=()=>e.pad?.fire??`CLICK`,s=()=>e.pad?.ownGun??``,c={yes:`HOLD D-PAD ▲`,no:`HOLD D-PAD ▼`};export{i as a,c,e as i,r as l,o as n,a as o,t as r,s,n as t};

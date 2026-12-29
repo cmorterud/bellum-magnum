@@ -1,0 +1,1 @@
+var e={on:!1},t=e=>e.has(`phone`),n=Math.PI/180;function r(t,r){return!e.on||r>=1?t:2*Math.atan(Math.tan(t*n/2)*1.45)/n}export{r as n,e as r,t};
