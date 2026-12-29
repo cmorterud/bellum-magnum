@@ -110,7 +110,7 @@ const stages = {
   "squad-job": {
     query: "map=spring-offensive&teamSize=8",
     run: `kill(2); valour(); assist(); callout();
-      g.job = { team: p.team, stage: "offered", until: g.tick + 600, raidUntil: 0, readyAt: 0, by: -1, out: [], home: [], sent: 0, fallen: 0, blown: [], silent: { least: g.tick + 900, fell: false } };
+      g.job = { team: p.team, kind: "guns", men: [], stage: "offered", until: g.tick + 600, raidUntil: 0, readyAt: 0, by: -1, out: [], home: [], sent: 0, fallen: 0, blown: [], prize: { kind: "guns", least: g.tick + 900, fell: false } };
       r.tell({ type: "offensive", phase: "taken", taken: 1, next: 0, flags: ["G"], lane: { name: "North", opens: "D" }, added: { seconds: 90, reinforcements: 40 } });
       r.advance(1);
       if (!document.querySelector("#ui").textContent.includes("BLOW UP THEIR BIG GUN")) throw Error("No squad job on offer");`,

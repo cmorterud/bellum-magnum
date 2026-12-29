@@ -1,3 +1,4 @@
+import { ypresPlaces } from "./job-places";
 import { mineMoment } from "./mine-moment";
 import type { MomentPlan } from "./moment-plan";
 import { buildFarmFront, farmDrainage } from "./farm-front";
@@ -752,6 +753,7 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       // flag had about a quarter fewer enemies with a line on him (docs/MATCH_ANALYTICS.md).
       teamSize: 40,
       lull: true,
+      jobPlaces: ypresPlaces,
       // One strongpoint at a time (2026-12-24): with both flags of a trench to
       // hold at once, and everyone back in 5 s, Britain opened the first line in
       // 2 of 8 trials. The British come up behind the flag they are after; the

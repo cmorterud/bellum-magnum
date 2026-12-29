@@ -1,0 +1,27 @@
+// Where a co-op squad may be sent for an enemy officer or a patrol of its own
+// that is cut off (src/job-men.ts), on a big battlefield: sheltered places a
+// man can walk to from every flag, all over the field, since either side may have
+// any of it. Which of them lie behind the enemy's line at the time, the job works
+// out itself. src/job-places.test.ts checks them.
+import type { Vec } from "./engine/vec";
+
+/** x and z by turns, in metres. */
+const at = (...xz: number[]): Vec[] => Array.from({ length: xz.length / 2 }, (_, i) => ({ x: xz[2 * i], z: xz[2 * i + 1] }));
+
+export const ypresPlaces = at(...[46, -56, 48, -72, 50, 18, 50, 66, 62, -40, 82, -25, 88, -58], ...[88, 22, 88, 60, 108, -26, 112, 24]);
+export const verdunPlaces = at(
+  ...[-144, 28, -142, -49, -120, 48, -114, 0, -108, -56, -96, 6, -74, 46],
+  ...[-58, 48, -28, -50, -26, -25, -26, 52, 0, -27, 0, 44, 24, -56, 36, 42],
+  ...[46, -30, 62, 4, 70, 34, 78, 50],
+);
+export const gallipoliPlaces = at(
+  ...[-76, -26, -68, 44, -28, 62, -24, -16, -20, 24, -18, -64, -8, 60, 0, 30],
+  ...[12, -62, 12, 58, 20, -20, 26, 50, 34, -28, 56, 22, 58, -22, 58, 58],
+  ...[60, -64, 84, -50, 84, 50, 88, 22],
+);
+export const springPlaces = at(
+  ...[-122, -70, -122, 10, -118, 54, -98, 14, -74, 26, -72, 78, -70, -46],
+  ...[-42, -70, -40, -18, -38, 12, -24, 78, -20, 6, -6, -26, 4, -74, 8, 22],
+  ...[18, 34, 30, 78, 36, 70, 38, -24, 40, 18, 48, 30, 64, -76, 78, -20],
+  ...[98, -40, 100, 44],
+);
