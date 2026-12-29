@@ -368,6 +368,9 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     self.drawMantleHands(rig, p, tick);
     return;
   }
+  // On an aeroplane's wing he holds on, his gun away until he wants it (src/render/wing-hands.ts).
+  const wing = self.wingHands?.(rig, p, tick, holdFree);
+  if (wing?.on) return;
   if (rig.supportRest) {
     rig.supportHand.setLocalPosition(rig.supportRest.at);
     rig.supportHand.setLocalRotation(rig.supportRest.rotation);
@@ -378,6 +381,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   const lift = gesture?.lift ?? 0;
   rig.ads = aimBlend(p, tick) * (1 - lift);
   const change = switchPose(p, tick);
+  if (wing) change.lower = Math.max(change.lower, wing.lower);
   const charge = chargePresentation(p, tick, source.phase, source.motion);
   const throwing = throwPresentation(p, tick);
   const loading = reloadMotion(p, tick);
@@ -396,6 +400,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     y: target.y + (hip.y - target.y) * sprint,
     z: target.z + (hip.z - target.z) * sprint,
   };
+  if (wing) position.y += wing.over;
   // A clip reload keeps the rifle at the hip, lifted a little and canted so
   // the open bolt and the guides face the eye, instead of dropping it below
   // the frame where the clip work can't be seen.

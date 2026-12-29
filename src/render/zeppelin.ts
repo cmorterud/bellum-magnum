@@ -12,6 +12,7 @@ import { hearFire } from "./airship-fire-sound";
 import { drawCrash, tears } from "./airship-crash";
 import { drawRake, hearRake } from "./airship-rake";
 import { drawRide, readyRide } from "./airship-ride";
+import { wingHands } from "./wing-hands";
 import { hearRide } from "./airship-ride-sound";
 import { chuteOpens, drawParachute } from "./parachute";
 import type { BattleAudio } from "../battle-audio";
@@ -319,6 +320,7 @@ export function* buildZeppelin(self: Renderer): Work {
     onLoose(-1);
     readyJobs(self, loose);
     readyRide(self);
+    self.wingHands = (rig, p, tick, holdFree) => wingHands(self, rig, p, tick, holdFree);
   }
   self.batchGroup = previous;
   if (burns) readyBurning(self);
