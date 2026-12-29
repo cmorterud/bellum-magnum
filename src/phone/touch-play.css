@@ -77,3 +77,6 @@
   .phone-play .pause-title p, .phone-play .pause-title .eyebrow { display: none; }
   .phone-play .pause-tabs { flex-flow: row wrap; }
 }
+
+/* A phone's 100vh reaches under Safari's own bars, which would put the middle of the picture, where he shoots, below the cross. */
+.phone-play #game { height: 100dvh; }

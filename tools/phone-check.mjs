@@ -98,7 +98,7 @@ async function simulated() {
       { type, x, y, start },
     );
   return {
-    query: process.env.PHONE_QUERY ?? (mac ? "&pixels=50&shadows=0" : ""),
+    query: process.env.PHONE_QUERY || (mac ? "&pixels=50&shadows=0" : ""),
     goto: (url) => page.goto(url),
     run: (fn, arg) => page.evaluate(fn, arg),
     async slide(from, to, holdMs) {
@@ -270,6 +270,25 @@ try {
     );
     await delay(500);
     await phone.shot("4-battle");
+    // Safari on GitHub's Macs can't copy from or show any canvas, even an empty one
+    // (2026-12-29: ordinary battles are as blank there), so only Chromium answers for the picture.
+    if (!mac) {
+      facts.colours = await phone.run(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => {
+              const small = document.createElement("canvas"),
+                ink = small.getContext("2d"),
+                seen = new Set();
+              ink.drawImage(document.querySelector("#game"), 0, 0, 48, 24);
+              const { data } = ink.getImageData(0, 0, 48, 24);
+              for (let i = 0; i < data.length; i += 4) seen.add(`${data[i] >> 4},${data[i + 1] >> 4},${data[i + 2] >> 4}`);
+              done(seen.size);
+            }),
+          ),
+      );
+      must(facts.colours > 8, `the battle is drawn (${facts.colours} colours)`);
+    }
     let was = await state();
     // A shot first, while he is sure to be on his feet.
     await tap('[data-press="fire"]', 150);
