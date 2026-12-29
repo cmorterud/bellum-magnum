@@ -10,6 +10,8 @@ import type { ViewHandPose } from "../view-hand";
 
 /** Puts a hand on a point of the view, off the gun (src/render/first-person.ts, handed in so that this file is fetched with the airship). */
 export type HoldFree = (self: Renderer, rig: FirstPersonRig, index: 0 | 1, pose: ViewHandPose, at: pc.Vec3, rotation: pc.Quat) => void;
+/** What the renderer keeps once the airship is fetched: whether his hands are on the wing, how far the gun is lowered, and how much higher it is held. */
+export type WingHands = (rig: FirstPersonRig, p: Soldier, tick: number, holdFree: HoldFree) => { on: boolean; lower: number; over: number };
 
 // Ticks after his last shot before he takes hold again, and seconds to get the gun up and to put it away.
 const letGo = 75,

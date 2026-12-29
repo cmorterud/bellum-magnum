@@ -394,12 +394,7 @@ export class Renderer {
   eyePlane?: import("./render/eye-plane").EyePlaneView;
   chargeView?: ChargeView;
   /** His hands on the aeroplane's wing, on the way in to the airship (src/render/wing-hands.ts). */
-  wingHands?: (
-    rig: FirstPersonRig,
-    p: Soldier,
-    tick: number,
-    holdFree: import("./render/wing-hands").HoldFree,
-  ) => { on: boolean; lower: number; over: number };
+  wingHands?: import("./render/wing-hands").WingHands;
   raidRoundsBuffer: RaidRound[] = [];
   raidFlakSeen = -1;
   raidBurstShown = false;
