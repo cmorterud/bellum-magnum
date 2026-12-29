@@ -241,7 +241,7 @@ export function joinCoop(host: CoopSessionHost) {
         // At a gun the mouse keeps its own look, held within the gun's arc.
         // Taking the server's (a round trip old) on every snapshot threw away
         // each move made since and the gun jerked back.
-        if (gun?.field) client.keepLay(gun);
+        if (gun?.field) client.fieldGun.keep(gun);
         if (gun) ({ yaw: host.yaw, pitch: host.pitch } = gunAim(gun, host.yaw, host.pitch));
         else if (p.mantle) host.yaw = mantleLook(p.mantle, host.yaw);
         if (p.hp <= 0) buttons.placingGun = buttons.markingStrafe = false;

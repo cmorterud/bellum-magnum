@@ -2,8 +2,8 @@ import type { ReportReason } from "./fair-play";
 import { placeRollingStock } from "../rolling-stock";
 import { replayDestruction, type DestructionChange } from "../destruction";
 import type { Loadout } from "../loadouts";
-import { gunAim, mountedGun, type Emplacement } from "../emplacements";
-import { fieldGunSeat, layFieldGun } from "../field-guns";
+import { gunAim, mountedGun } from "../emplacements";
+import { FieldGunLay } from "../gun-look";
 import type { Game } from "../simulation";
 import { mantleLook } from "../movement";
 import type { Soldier } from "../sim-types";
@@ -847,15 +847,8 @@ export class CoopClient {
     };
   }
 
-  // Where the page last laid a field gun it mans (see predict).
-  private lay?: { owner: number; yaw: number; pitch: number; at: number };
-  /** A snapshot's copy of a manned field gun trails the page's: keep the page's. */
-  keepLay(gun: Emplacement) {
-    if (this.lay?.owner !== gun.owner) return;
-    gun.yaw = this.lay.yaw;
-    gun.pitch = this.lay.pitch;
-    gun.seat = fieldGunSeat(gun);
-  }
+  /** The page's own copy of a field gun its player mans (see predict). */
+  readonly fieldGun = new FieldGunLay();
   /**
    * The player's own soldier as this frame should draw it: the shown
    * snapshot's copy walked on through every input the server hadn't taken
@@ -873,19 +866,14 @@ export class CoopClient {
     // server's copy trails it by the round trip. In a tank the eye and the
     // aim point follow the mouse while the hull goes as the server drives it.
     const gun = base.hp > 0 && !base.downed ? mountedGun(game, base) : undefined;
-    // A field gun's handwheels turn it slowly: the page turns its own copy
-    // at the same pace from where it last laid it, as the server will.
+    // A field gun takes a moment over a big swing: the page turns its own
+    // copy at the same pace the server will.
     if (gun?.field) {
       this.predicted = undefined;
-      const last = this.lay?.owner === gun.owner ? this.lay : { yaw: gun.yaw, pitch: gun.pitch, at: now };
-      const ticks = Math.max(0, Math.min(4, ((now - last.at) * coopTickRate) / 1000));
-      const laid = layFieldGun({ baseYaw: gun.baseYaw, yaw: last.yaw, pitch: last.pitch }, yaw, pitch, ticks);
-      this.lay = { owner: gun.owner, ...laid, at: now };
-      Object.assign(gun, laid);
-      gun.seat = fieldGunSeat(gun);
+      const laid = this.fieldGun.turn(gun, yaw, pitch, now);
       return { ...base, ...gun.seat, ...laid, command: { ...base.command, firstPerson } };
     }
-    this.lay = undefined;
+    this.fieldGun.leave();
     if (gun) {
       this.predicted = undefined;
       const aim = gunAim(gun, yaw, pitch);

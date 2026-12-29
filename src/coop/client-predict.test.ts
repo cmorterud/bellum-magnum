@@ -1,3 +1,5 @@
+import { fieldGuns } from "../field-guns";
+import { fieldGunRules } from "../field-gun-stats";
 import { groundHeight } from "../map";
 import { afterEach, expect, it, vi } from "vitest";
 import { battlefields } from "../battlefields";
@@ -250,4 +252,42 @@ it("lays a mounted machine gun and a tank's aim with the mouse at once, within t
   p.mountedGun = undefined;
   p.tank = 0;
   expect(client.predict(game, 2.5, 0.2, true)).toMatchObject({ yaw: 2.5, pitch: 0.2 });
+});
+
+it("turns a field gun after the mouse at the pace the server will, without losing a flick", async () => {
+  vi.stubGlobal("WebSocket", FakeSocket);
+  const setup = coopSetup("spring-offensive", false, false);
+  const map = battlefields.find((b) => b.id === setup.map)!;
+  const game = new Game(new WorldCollision(map), true, 14400, 12345, undefined, { map, humanPlayerIds: coopSeats, tanks: true });
+  game.localPlayerId = 1;
+  const client = new CoopClient(
+    new URL("wss://example.test/coop/t"),
+    "rifleman",
+    {
+      waiting() {},
+      rematch() {},
+      reconnecting() {},
+      error(message) {
+        throw new Error(message);
+      },
+      state() {},
+    },
+    map,
+    setup,
+  );
+  // No sockets here: a dug-in gun of the map's own, as a snapshot leaves it.
+  const gun = [...fieldGuns(game)][0],
+    was = gun.yaw;
+  game.localPlayer.mountedGun = gun.owner;
+  const at = (frame: number, look: number) => client.predict(game, look, 0, true, 1, (frame * 1000) / 60)!.yaw - was;
+  expect(at(0, was)).toBeCloseTo(0);
+  // The mouse is flicked a radian aside and held there; each snapshot brings the gun back a round trip old.
+  let turned = 0;
+  for (let frame = 1; frame <= 40; frame++) {
+    turned = at(frame, was + 1);
+    expect(turned).toBeLessThanOrEqual((fieldGunRules.playerRate.yaw * frame) / 2 + 1e-9);
+    gun.yaw = was;
+    client.fieldGun.keep(gun);
+  }
+  expect(turned).toBeCloseTo(1);
 });

@@ -70,13 +70,14 @@ export const fieldGunModelOf = (name: string): FieldGunModel | undefined =>
   Object.values(fieldGunSpecs).find((s) => s.name === name)?.model;
 
 export const fieldGunRules = {
-  // Either side of where the trail was dug in. The on-carriage traverse of
-  // these guns was a few degrees; the crew's shifting of the trail is folded
-  // into a wider arc turned slowly by the handwheels.
+  // How far either side of where the trail was dug in a bot's crew lays it.
+  // A player swings the whole gun round, trail and all, as far as he likes.
   traverse: 0.62,
-  // Radians a tick the handwheels turn the gun (about 17° and 7° a second).
-  traverseRate: 0.3 / 30,
-  elevationRate: 0.12 / 30,
+  // Radians a tick the gun turns and tips. A player's gun keeps up with his
+  // mouse, and only a big swing shows its weight (120° and 60° a second). Bots
+  // keep the slow handwheels their battles were balanced with (17° and 7°).
+  playerRate: { yaw: (120 * Math.PI) / 180 / 30, pitch: (60 * Math.PI) / 180 / 30 },
+  botRate: { yaw: 0.3 / 30, pitch: 0.12 / 30 },
   pitchMin: -0.1,
   pitchMax: 0.24,
   // A second soldier of the gun's side standing at the loader's place behind
