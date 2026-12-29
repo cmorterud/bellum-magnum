@@ -277,6 +277,12 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
 .dialog-card .phone-notice b { font-family: Cinzel, Georgia, serif; font-size: 26px; line-height: 1.15; letter-spacing: 0; text-transform: none; }
 .dialog-card .phone-notice p { font-size: 16px; }
 
+#light-offer { width: min(560px, 92vw); margin: auto; padding: 24px 18px; border: 0; background: #142222; color: var(--bone); text-align: center; }
+#light-offer::backdrop { background: #050909cc; }
+#light-offer h2 { margin: 0 0 8px; font: 400 28px/1.15 Cinzel, Georgia, serif; }
+#light-offer p { margin: 0; font-size: 16px; }
+#light-offer .hero-go { justify-content: center; }
+
 /* Pages change places with a short cross-fade; the bar stays put. */
 .site-nav { view-transition-name: site-nav; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
