@@ -21,6 +21,14 @@
 // Circle round a point: angle in radians, 0 looking north (-z).
 const orbit = (cx, cz, radius, angle) => ({ x: cx - Math.sin(angle) * radius, z: cz + Math.cos(angle) * radius });
 
+/** A camera `back` metres short of a point and `side` to its right, for a player facing `yaw`. */
+const from = (yaw, back, side) => ({
+  x: -Math.sin(yaw) * back + Math.cos(yaw) * side,
+  z: Math.cos(yaw) * back + Math.sin(yaw) * side,
+});
+/** The soldier the review's stretcher party carries (`stretcher` in src/app/review-hooks.ts). */
+const carried = 6;
+
 export const setPieces = [
   {
     // The README's hero: a British barrage walks onto the German line at Ypres,
@@ -78,7 +86,7 @@ export const setPieces = [
     shot: () => ({ x: -27, y: 7.5, z: -30, tx: 4, ty: 1, tz: -12, fov: 58 }),
   },
   {
-    // Rain at Ypres: soldiers slog along a flooded trench under a downpour.
+    // Rain at Ypres: a squad knee-deep in the flooded valley, the ruined abbey behind them.
     name: "rain",
     file: "rain.gif",
     map: "trenches",
@@ -91,9 +99,14 @@ export const setPieces = [
     warm: 300,
     setup: async (review) => {
       await review("flood(360)");
-      return {};
+      await review("stand(-3,-25,-2.297,0)");
+      const squad = await review("lineup('blue',5,6)");
+      // The player himself waits out of the picture.
+      await review("stand(-3,-60,0,0)");
+      return { id: squad[2].id };
     },
-    shot: () => ({ x: -4, y: 4.5, z: 5, tx: 2, ty: 0.3, tz: -2, fov: 55, follow: { soldier: 3, fixed: true } }),
+    // From in front of them; a cut post stands just off to the right.
+    shot: (t, { id }) => ({ ...from(-2.297, 3.2, -3.4), y: 1.5, tx: 0, ty: 1.1, tz: 0, fov: 50, follow: { soldier: id, fixed: true } }),
   },
   {
     // Zero hour on the Spring Offensive: the last seconds of the bombardment,
@@ -177,12 +190,12 @@ export const setPieces = [
     shot: () => ({ x: -61.4, y: 1.5, z: 6.4, tx: -50, ty: 1.2, tz: 5.6, fov: 52 }),
   },
   {
-    // Ypres: stretcher bearers carry a wounded man back across the line.
+    // Verdun: stretcher bearers carry a wounded man back over open ground.
     name: "wounded",
     file: "wounded.gif",
     clipOnly: true,
-    map: "trenches",
-    query: { rain: "0" },
+    map: "verdun",
+    query: { zerohour: "0" },
     size: [480, 270],
     clipSize: [960, 540],
     crf: 23,
@@ -191,18 +204,12 @@ export const setPieces = [
     ticks: 2,
     warm: 300,
     setup: async (review) => {
-      await review("stand(-3,-25,-2.297)");
+      await review("stand(-34,8,-2.2)");
       await review("stretcher(6)");
-      return { x: await review("local().x"), z: await review("local().z"), h: await review("local().yaw") };
+      return {};
     },
-    // Low and close behind the player, as the party carries the man away to the right.
-    shot: (t, { x, z, h }) => {
-      const ax = Math.sin(h),
-        az = -Math.cos(h),
-        cx = Math.cos(h),
-        cz = Math.sin(h);
-      return { x: x - cx * 0.8, y: 1.35, z: z - cz * 0.8, tx: x + ax * 6 + cx * 1.6, ty: 0.85, tz: z + az * 6 + cz * 1.6, fov: 42 };
-    },
+    // Walks beside the party, on the wounded man.
+    shot: () => ({ ...from(-2.2, 4, 1.5), y: 1.3, tx: 0, ty: 0.9, tz: 0, fov: 42, follow: { soldier: carried } }),
   },
   {
     // Spring Offensive: the German A7V grinds west up the tank lane.
@@ -267,14 +274,15 @@ export const setPieces = [
     gop: 4,
     poster: 16,
     setup: async (review) => {
-      await review("stand(-3,-25,-2.297,0)");
+      // Dry ground behind the British line: the valley is flooded.
+      await review("stand(-55,20,1.2,0)");
       const [soldier] = await review(`lineup('${team}',1,6,['rifleman'])`);
       await review("stand(-3,-60,0,0)");
       return { id: soldier.id };
     },
     // Round the soldier once in 48 frames, a little above eye level.
     shot: (t, { id }) => {
-      const a = (t * Math.PI * 2 * 47) / 48 + 0.35;
+      const a = (t * Math.PI * 2 * 47) / 48 + 0.78;
       return { x: -Math.sin(a) * 3.1, y: 1.5, z: Math.cos(a) * 3.1, tx: 0, ty: 1.0, tz: 0, fov: 36, follow: { soldier: id } };
     },
   })),
@@ -330,35 +338,19 @@ export const setPieces = [
     shot: () => ({ x: -70, y: 6, z: 30, tx: -120, ty: 0, tz: -4, fov: 55 }),
   },
   {
-    // Stretcher bearers carrying a wounded man back across the trench line.
+    // Stretcher bearers carrying a wounded man back over the open ground at Verdun.
     name: "social-stretcher",
     social: true,
     file: "stretcher.jpg",
-    map: "trenches",
-    query: { rain: "0" },
+    map: "verdun",
+    query: { zerohour: "0" },
     size: [640, 400],
     warm: 300,
     setup: async (review) => {
-      // Out in the open, where the trench walls do not hide the party.
-      await review("stand(-3,-25,-2.297)");
+      await review("stand(-34,8,-2.2)");
       await review("stretcher(5)");
-      return { x: await review("local().x"), z: await review("local().z"), h: await review("local().yaw") };
+      return {};
     },
-    // Low and close, off to the right of the party five metres ahead of the player.
-    shot: (t, { x, z, h }) => {
-      const ax = Math.sin(h),
-        az = -Math.cos(h),
-        cx = Math.cos(h),
-        cz = Math.sin(h);
-      return {
-        x: x + ax * 0.8 + cx * 1.8,
-        y: 1.2,
-        z: z + az * 0.8 + cz * 1.8,
-        tx: x + ax * 5 - cx * 0.3,
-        ty: 0.8,
-        tz: z + az * 5 - cz * 0.3,
-        fov: 58,
-      };
-    },
+    shot: () => ({ ...from(-2.2, 3.2, 1.2), y: 1.2, tx: 0, ty: 0.9, tz: 0, fov: 50, follow: { soldier: carried } }),
   },
 ];
