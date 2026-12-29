@@ -629,6 +629,15 @@ export function expectedCI(env = process.env) {
   };
 }
 
+/** Cloudflare's bot detection now and then refuses a GitHub machine every file that is not a plain asset. It says nothing about the site. */
+function refusal(response, path) {
+  const error = Error(
+    `Cloudflare refused this machine ${path} (HTTP 403, cf-mitigated: ${response.headers.get("cf-mitigated") ?? "none"})`,
+  );
+  error.refused = true;
+  return error;
+}
+
 export async function readPublishedManifest(base, expected = {}, fetcher = fetch) {
   const url = new URL(base);
   if (
@@ -646,6 +655,7 @@ export async function readPublishedManifest(base, expected = {}, fetcher = fetch
   if (expected.run !== undefined) revisionURL.searchParams.set("run", expected.run);
   if (expected.attempt !== undefined) revisionURL.searchParams.set("attempt", expected.attempt);
   const response = await fetcher(revisionURL, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+  if (response.status === 403) throw refusal(response, "revision.json");
   if (!response.ok) throw Error(`Published revision HTTP ${response.status}`);
   const manifest = await response.json();
   validateBuild(manifest, { ...manifest, ...expected });
@@ -720,6 +730,7 @@ export async function verifyPublished(base, head, pr, fetcher = fetch, build = {
   const manifest = await readPublishedManifest(base, { repository: repositoryName(), head, pr, ...build }, fetcher);
   for (const [path, hash] of Object.entries(manifest.files)) {
     const asset = await fetcher(new URL(path, url), { cache: "no-store", signal: AbortSignal.timeout(30000) });
+    if (asset.status === 403) throw refusal(asset, path);
     if (!asset.ok) throw Error(`Published asset missing or stale: ${path}`);
     const bytes = Buffer.from(await asset.arrayBuffer());
     if (digest(bytes) !== hash && digest(withoutEdgeInjection(path, bytes)) !== hash)
@@ -730,22 +741,42 @@ export async function verifyPublished(base, head, pr, fetcher = fetch, build = {
 
 // Cloudflare took over a minute to put a new site on every edge on 2026-12-25,
 // and answered from the old and the new by turns until then. Three minutes.
-async function verifyWithRetry() {
+export async function verifyWithRetry({ check = verifyLive, wait = delay } = {}) {
+  let refused = 0;
   for (let attempt = 0; ; attempt++) {
     try {
-      await verifyPublished(
-        process.env.REVIEW_BASE_URL,
-        process.env.EXPECTED_HEAD_SHA,
-        Number(process.env.EXPECTED_PR_NUMBER),
-        fetch,
-        expectedCI(),
-      );
-      return;
+      return await check();
     } catch (error) {
-      if (attempt === 35) throw error;
+      refused = error.refused ? refused + 1 : 0;
+      // A machine that is refused for half a minute stays refused.
+      if (attempt === 35 || refused === 6) throw error;
       console.log(`Waiting for Pages CDN: ${error.message}`);
-      await delay(5000);
+      await wait(5000);
     }
+  }
+}
+
+function verifyLive() {
+  return verifyPublished(
+    process.env.REVIEW_BASE_URL,
+    process.env.EXPECTED_HEAD_SHA,
+    Number(process.env.EXPECTED_PR_NUMBER),
+    fetch,
+    expectedCI(),
+  );
+}
+
+/**
+ * The deploy job's own look. Refused by Cloudflare's bot detection it can't
+ * tell, and leaves it to the solo live test, which reads every file again from
+ * another machine and fails if it can't. Anything else wrong still fails here.
+ */
+export async function verifyDeployed(options) {
+  try {
+    await verifyWithRetry(options);
+  } catch (error) {
+    if (!error.refused) throw error;
+    console.log(`::warning::${error.message}. The solo live test checks every file from another machine.`);
   }
 }
 
@@ -757,7 +788,8 @@ export async function settleFiles(urls, { fetcher = fetch, wait = delay, now = D
     const there = await Promise.all(
       urls.map((url) =>
         fetcher(url, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(30000) }).then(
-          (r) => r.ok,
+          // 403: this machine is refused, not the file missing (refusal above).
+          (r) => r.ok || r.status === 403,
           () => false,
         ),
       ),
@@ -909,7 +941,8 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     stage: stageSite,
     "stage-production": () => stageSite({ previews: false }),
     "await-files": awaitNewFiles,
-    verify: verifyWithRetry,
+    verify: () => verifyWithRetry(),
+    "verify-deployed": () => verifyDeployed(),
     "verify-cleanup": verifyCleanup,
     overtaken: reportOvertaken,
     report: () => reportPreview(),
@@ -917,7 +950,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   };
   if (!commands[command])
     throw Error(
-      "Expected stamp, resolve, resolve-current, stage, stage-production, await-files, verify, verify-cleanup, overtaken, report or report-batch",
+      "Expected stamp, resolve, resolve-current, stage, stage-production, await-files, verify, verify-deployed, verify-cleanup, overtaken, report or report-batch",
     );
   await commands[command]();
 }
