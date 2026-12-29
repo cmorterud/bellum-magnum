@@ -23,7 +23,7 @@ export interface CoverCard {
 /** Field notes to read while the battlefield is laid out, one at a time. */
 export const fieldNotes: readonly string[] = [
   "Left-click to shoot, right-click to aim. Hold Shift to run.",
-  "ARTILLERY READY? Press N, aim, and click to call the guns.",
+  "CALL ARTILLERY: press Q to raise your glasses, aim, and click.",
   "Hear a shell coming? Get in a trench, or press X to lie flat.",
   "Down? Crawl to a friend. They can save you.",
   "Hear the gong? That's gas. Press M for your mask.",

@@ -44,6 +44,9 @@ describe("what a newcomer is told to do next", () => {
     expect(help.step(g)).toEqual({ do: "shoot" });
     help.event(g, { id: 1, tick: 1, type: "damage", actor: foe.id, source: p.id, amount: 40, kind: "bullet" });
     expect(help.step(g)?.do).not.toBe("shoot");
+    expect(help.fought).toBe(false);
+    help.event(g, { id: 2, tick: 2, type: "death", actor: foe.id, killer: p.id });
+    expect(help.fought).toBe(true);
   });
 
   it("is quiet on the flag, shows the whole HUD after the first and leaves after the second", () => {

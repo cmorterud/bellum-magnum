@@ -69,6 +69,30 @@ describe("artillery prompt", () => {
     g.tick = artilleryRules.initialDelay;
     expect(watch.update(g, p, 0, true)).toBe(false);
   });
+  it("waits while he is new to the battle, then stays up longer for him", () => {
+    const g = scene(),
+      p = g.players[0],
+      watch = new ArtilleryReadyWatch();
+    g.tick = artilleryRules.initialDelay;
+    expect(watch.update(g, p, 1000, true, true)).toBe(false);
+    expect(watch.update(g, p, 2000, false, true)).toBe(true);
+    expect(watch.until).toBe(2000 + artilleryPromptRules.newcomerMs);
+  });
+  it("comes back once if the guns are not called, and not after he raised his glasses", () => {
+    const g = scene(),
+      p = g.players[0],
+      { readyMs, remindMs } = artilleryPromptRules;
+    g.tick = artilleryRules.initialDelay;
+    for (const looked of [false, true]) {
+      const watch = new ArtilleryReadyWatch();
+      expect(watch.update(g, p, 0)).toBe(true);
+      if (looked) watch.answer();
+      expect(watch.update(g, p, remindMs)).toBe(false);
+      expect(watch.until).toBe(looked ? 0 : remindMs + readyMs);
+      watch.update(g, p, remindMs * 3);
+      expect(watch.until).toBe(looked ? 0 : remindMs + readyMs);
+    }
+  });
   it("follows your own mission from the call to the shells landing", () => {
     const g = scene(),
       p = g.players[0];
@@ -99,7 +123,8 @@ describe("artillery prompt", () => {
     expect(strikeBanner(g, g.players[0])).toMatchObject({ tone: "ally", title: "TEAMMATE CALLED ARTILLERY" });
   });
   it("names the key", () => {
-    expect(readyBanner("Q").detail).toBe("PRESS Q, AIM, CLICK");
+    expect(readyBanner("Q")).toMatchObject({ key: "Q", detail: "RAISE YOUR GLASSES, AIM, CLICK" });
+    expect(readyBanner("N", true)).toMatchObject({ key: "N", detail: "OPEN THE MAP, PICK A SPOT, CLICK" });
   });
   it("tells a man under an enemy strike to get down once its first shell lands, and where it fell", () => {
     const g = scene(open, undefined, true),

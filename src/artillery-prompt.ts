@@ -31,13 +31,19 @@ export interface ArtilleryBanner {
   tone: "ready" | "mission" | "ally" | "danger";
   title: string;
   detail: string;
+  /** The key that answers it, drawn as a key beside the words. */
+  key?: string;
   /** Danger: which way the shell fell, turned right from where he looks (radians). */
   bearing?: number;
 }
 
 export const artilleryPromptRules = {
   /** How long the ready banner stays up. */
-  readyMs: 4200,
+  readyMs: 8000,
+  /** For someone new, who has never called it. */
+  newcomerMs: 20_000,
+  /** Still not called this long after the banner went up: it comes back once, without the bell. */
+  remindMs: 22_000,
   /** Never raise it again sooner than this, so respawning does not repeat it at once. */
   readyGapMs: 25_000,
 };
@@ -50,21 +56,33 @@ export const artilleryPromptRules = {
 export class ArtilleryReadyWatch {
   private wasReady = false;
   private lastShown = -Infinity;
+  private remindAt = Infinity;
   until = 0;
   reset() {
     this.wasReady = false;
     this.lastShown = -Infinity;
-    this.until = 0;
+    this.answer();
   }
-  /** True on the frame the ready banner should go up. */
-  update(g: Game, p: Soldier, now: number, quiet = false): boolean {
-    const ready = g.phase === "playing" && p.hp > 0 && !p.downed && artilleryReadiness(g, p).ready;
+  /** He has his glasses or the map up: he knows. */
+  answer() {
+    this.until = 0;
+    this.remindAt = Infinity;
+  }
+  /** True on the frame the ready banner should go up with its bell. While `quiet` it waits, and goes up afterwards. */
+  update(g: Game, p: Soldier, now: number, quiet = false, learning = false): boolean {
+    const r = artilleryPromptRules;
+    const ready = !quiet && g.phase === "playing" && p.hp > 0 && !p.downed && artilleryReadiness(g, p).ready;
     const rising = ready && !this.wasReady;
     this.wasReady = ready;
-    if (!ready) this.until = 0;
-    if (!rising || quiet || now - this.lastShown < artilleryPromptRules.readyGapMs) return false;
+    if (!ready) this.answer();
+    if (ready && now >= this.remindAt) {
+      this.until = now + r.readyMs;
+      this.remindAt = Infinity;
+    }
+    if (!rising || now - this.lastShown < r.readyGapMs) return false;
     this.lastShown = now;
-    this.until = now + artilleryPromptRules.readyMs;
+    this.until = now + (learning ? r.newcomerMs : r.readyMs);
+    this.remindAt = now + (learning ? r.newcomerMs : 0) + r.remindMs;
     return true;
   }
 }
@@ -118,11 +136,13 @@ function missionBanner(g: Game, p: Soldier, m: FireMission): ArtilleryBanner {
       };
 }
 
-export function readyBanner(glassesKey: string): ArtilleryBanner {
+/** `onMap`: in a tank or a car there are no glasses to raise, and the map calls it. */
+export function readyBanner(key: string, onMap = false): ArtilleryBanner {
   return {
     tone: "ready",
-    title: "ARTILLERY READY",
-    detail: `PRESS ${glassesKey}, AIM, ${clickName()}`,
+    title: "CALL ARTILLERY",
+    detail: `${onMap ? "OPEN THE MAP, PICK A SPOT" : "RAISE YOUR GLASSES, AIM"}, ${clickName()}`,
+    key,
   };
 }
 

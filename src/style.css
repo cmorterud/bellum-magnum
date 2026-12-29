@@ -478,6 +478,7 @@ em {
   padding: 10px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
   column-gap: 14px;
 }
@@ -1710,6 +1711,24 @@ b.behind, span.behind { color: #e0907e; }
 #artillery-banner[hidden] { display: none; }
 #artillery-banner strong { font-size: 17px; }
 #artillery-banner small { font-size: 11px; letter-spacing: 0.08em; color: #e9dfb8; }
+/* The guns are his: the key to press, as a key, and what it does. */
+#artillery-banner.with-key { display: grid; grid-template-columns: auto auto; column-gap: 16px; align-items: center; padding: 10px 24px 10px 14px; background: #1b2412c7; text-align: left; }
+#artillery-banner.with-key[hidden] { display: none; }
+#artillery-banner.with-key kbd { grid-row: span 2; min-width: 1.7em; padding: 6px 8px; box-sizing: border-box; border-radius: 6px; background: #f3d16a; color: #1b2412; font: inherit; font-size: 30px; font-weight: 800; line-height: 1.1; letter-spacing: 0; text-align: center; text-shadow: none; box-shadow: 0 4px 0 #9b7f2c; }
+#artillery-banner.with-key strong { align-self: end; font-size: 24px; line-height: 1.1; }
+#artillery-banner.with-key small { align-self: start; font-size: 14px; }
+/* No room above the crosshair for the second line: the key and its name say enough. */
+.hud-compact #artillery-banner.with-key { padding: 5px 16px 8px 10px; column-gap: 12px; }
+.hud-compact #artillery-banner.with-key strong { align-self: center; font-size: 17px; }
+.hud-compact #artillery-banner.with-key small { display: none; }
+.hud-compact #artillery-banner.with-key kbd { grid-row: auto; padding: 3px 6px; font-size: 18px; }
+/* Under other news it would reach the crosshair: it waits, and the key in the strip glows. */
+.hud-compact .hud-news > :not(:empty, [hidden]) ~ #artillery-banner.with-key { display: none; }
+/* The banner has gone and the guns still wait: their key in the strip keeps glowing. */
+.controls .call-guns { font-size: 14px; line-height: 1; color: #ffe08a; }
+.controls .call-guns kbd { display: inline-block; min-width: 1.5em; margin-right: 3px; padding: 2px 6px; box-sizing: border-box; border-radius: 4px; background: #f3d16a; color: #1b2412; font: inherit; font-weight: 800; letter-spacing: 0; text-align: center; animation: call-guns 1.6s ease-in-out infinite; }
+@keyframes call-guns { 50% { box-shadow: 0 0 12px 3px #f3d16acc; } }
+@media (prefers-reduced-motion: reduce) { .controls .call-guns kbd { animation: none; } }
 #artillery-banner.banner-ready { animation: artillery-banner-in 0.35s ease-out, artillery-banner-pulse 1.1s ease-in-out 0.35s 3; }
 #artillery-banner.banner-ally { border-color: #9fc9cf; color: #dff1f2; background: #15222bd9; }
 /* A strike has opened on him: red, and an arrow to where the first shell fell. */
