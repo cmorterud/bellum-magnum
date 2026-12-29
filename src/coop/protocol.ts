@@ -93,6 +93,7 @@ import { readParty, type Party } from "./party-id";
 // 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
 // 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
 // 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round.
+// 130: Spring Offensive's covered ways go on and have new slopes out (src/spring-offensive-map.ts): the ground both ends walk on.
 export const coopProtocol = 130;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
