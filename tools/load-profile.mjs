@@ -29,7 +29,7 @@ import { platform, tmpdir } from "node:os";
 import { gzipSync } from "node:zlib";
 import { extname, join, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { programsOf } from "../src/program-list.ts";
+import { listed as nameAt, programsOf } from "../src/program-list.ts";
 import { CDP } from "./cdp.mjs";
 import { programWatcher } from "./program-watcher.mjs";
 
@@ -317,7 +317,10 @@ for (const entry of maps) {
             .join(", ")}`,
         );
       const asked = JSON.parse(await page.evaluate("JSON.stringify(window.__programs)")),
-        fresh = asked.filter((program) => !listed.has(nameOf(map, program))).length;
+        // At whichever graphics level the page turned out to be.
+        fresh = Math.min(
+          ...["high", "low"].map((quality) => asked.filter((program) => !listed.has(nameOf(nameAt(map, quality), program))).length),
+        );
       say(`Programs: ${asked.length}, ${fresh} of them not in src/program-list.json (npm run programs)`);
       const strange = new Set(
         asked.flatMap(({ vertex, fragment }) => `${vertex}\n${fragment}`.split("\n")).filter((line) => !knownLines.has(line)),

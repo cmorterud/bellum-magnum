@@ -12,7 +12,7 @@ export interface ProgramList {
   lines: string[];
   /** Vertex text, fragment text, and where each attribute goes. */
   programs: [vertex: Runs, fragment: Runs, attributes: Record<string, number>][];
-  /** Which of them each battlefield draws with, in the order it asks. */
+  /** Which of them each battlefield draws with, in the order it asks: at the higher graphics levels, and as "low:…" at Low. */
   maps: Record<string, number[]>;
 }
 
@@ -22,14 +22,19 @@ export interface ProgramText {
   attributes: Record<string, number>;
 }
 
-/** A battlefield's programs, or for one the list doesn't know, the first one's: most are everybody's. */
+const low = "low:";
+/** The list's name for a battlefield at a graphics level. */
+export const listed = (map: string, quality: string) => (quality === "low" ? low + map : map);
+
+/** A battlefield's programs, or for one the list doesn't know, the first one's at that level: most are everybody's. */
 export function programsOf({ lines, programs, maps }: ProgramList, map: string): ProgramText[] {
   const text = (runs: Runs) => {
     const out: string[] = [];
     for (let i = 0; i < runs.length; i += 2) out.push(...lines.slice(runs[i], runs[i] + runs[i + 1]));
     return out.join("\n");
   };
-  return (maps[map] ?? Object.values(maps)[0] ?? []).map((i) => {
+  const alike = Object.keys(maps).find((name) => name.startsWith(low) === map.startsWith(low)) ?? "";
+  return (maps[map] ?? maps[alike] ?? []).map((i) => {
     const [vertex, fragment, attributes] = programs[i];
     return { vertex: text(vertex), fragment: text(fragment), attributes };
   });
