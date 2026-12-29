@@ -8,9 +8,9 @@ const gores = 12,
   rings = 5,
   radius = 2.7,
   height = 1.5,
-  // How far over his boots the rim hangs, and where the lines meet at his shoulders.
+  // How far over his boots the rim hangs, and where the lines meet at the back of his neck.
   rim = 6.2,
-  harness = 1.45;
+  harness = 1.5;
 export const chuteOpens = { at: 26, over: 10 };
 
 export function canopyGeometry() {
@@ -45,10 +45,10 @@ export function canopyGeometry() {
         indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
       }
     }
-    // A line from each seam down to his shoulders, as a thin crossed ribbon.
+    // A line from each seam down to the harness between his shoulders, as a thin crossed ribbon.
     const a = (g / gores) * Math.PI * 2,
       top = at(rings, a, 0),
-      side = Math.cos(a) < 0 ? -0.42 : 0.42;
+      side = Math.cos(a) < 0 ? -0.07 : 0.07;
     for (const [dx, dz] of [
       [0.006, 0],
       [0, 0.006],
@@ -67,7 +67,7 @@ export function canopyGeometry() {
   return { positions, normals, uvs, indices, colors };
 }
 
-/** How long his canopy has been on its way, in the ticks drawParachute counts: streaming behind him until the cord is pulled. */
+/** How long his canopy has been on its way, in the ticks drawParachute counts: packed on his back until the cord is pulled. */
 export const canopySince = (tick: number, jumped: number, cord: number | undefined) =>
   cord === undefined ? Math.min(tick - jumped, chuteOpens.at - 1) : Math.max(0, tick - cord) + chuteOpens.at - 4;
 
@@ -105,7 +105,9 @@ export function drawParachute(self: Renderer, id: number, at: { x: number; y: nu
   }
   const open = Math.max(0, Math.min(1, (since - chuteOpens.at) / chuteOpens.over)),
     wide = 0.08 + 0.92 * open * (1 + 0.18 * Math.sin(open * Math.PI));
+  // Squashed flat while it is packed it showed as a disc under his boots.
+  e.enabled = since >= chuteOpens.at;
   e.setPosition(at.x, at.y, at.z);
-  e.setLocalScale(wide, since < chuteOpens.at ? 0.001 : 1, wide);
+  e.setLocalScale(wide, 1, wide);
   e.setEulerAngles(Math.sin(since / 27 + id) * 3.5, id * 40, Math.cos(since / 33 + id) * 3.5);
 }
