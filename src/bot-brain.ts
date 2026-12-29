@@ -44,7 +44,7 @@ import { sectionOf } from "./section-roster";
 import { maskedBotAim } from "./hip-fire";
 import { moraleBotCommand } from "./ai/morale";
 import { reportSighting } from "./ai/picture";
-import { flankPoint, flankUnreachable } from "./ai/section";
+import { coveredRules, flankPoint, flankUnreachable, flankWaits, goingRound } from "./ai/section";
 import { hiveSoldier, rememberTarget, scoredTarget } from "./ai/targets";
 import { storming, stormPoint, stormSmoke } from "./ai/storm";
 import { goingOver, waitInLine, waveFlag, wavePlace, wavePoint, waveRules, waveSmoke } from "./ai/wave";
@@ -318,7 +318,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   if (escape) return escape;
   const charge = chargeCommand(g, p);
   if (charge) return charge;
-  const coverReaction = goingOver(g, p) ? null : reactionCoverCommand(g, p);
+  const coverReaction = goingOver(g, p) || goingRound(g, p, g.tactics && squadOf(g, p)) ? null : reactionCoverCommand(g, p);
   if (coverReaction) return coverReaction;
   const duck = suppressionCommand(g, p);
   if (duck) return braceCommand(g, p, duck);
@@ -350,7 +350,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     observer = (part ?? ctfRaid ?? hunt ?? gunPost) ? undefined : observerGoal(g, p);
   const raid = part?.goal ?? ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p) ?? momentGoal(g, p);
   const station = raid ? undefined : firingPosition(g, p),
-    over = !raid && goingOver(g, p);
+    over = !raid && goingOver(g, p),
+    hidden = !raid && !station && !over && goingRound(g, p, squad);
   if (g.tick >= p.nextThink && p.assaultId === null) {
     p.nextThink = g.tick + 30;
     const ordered = station || raid ? undefined : (calledFlag(g, p) ?? waveFlag(g, p) ?? squadObjective(g, p));
@@ -379,12 +380,14 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       // A place in the line, or a run, in place of any post he had picked.
       if (run || (forming && wavePlace(g, p))) p.villagePlan = null;
       const round = g.ctf || forming || run || ambush ? null : flankPoint(g, p, squad);
-      const goal = forming && !forming.there ? forming.at : (run ?? round);
+      // At the end of a covered way he waits for the rest of his squad.
+      const waits = !!round && flankWaits(p, squad);
+      const goal = forming && !forming.there ? forming.at : (run ?? (waits ? null : round));
       const way = goal ? routeTo(g, p, goal) : [];
-      if (round && !way.length) flankUnreachable(p, squad);
+      if (round && !waits && !way.length) flankUnreachable(p, squad);
       if (ambush || planStandMove(g, p, wayFor(g, p))) {
         // He has his window, or his place in the flag's line, and the way to it.
-      } else if (forming?.there) p.path = [];
+      } else if (forming?.there || waits) p.path = [];
       else if (way.length) p.path = way;
       else if (usesVillageTactics(g.map)) planVillageMove(g, p, villageRoute(g, p));
       else p.path = wayFor(g, p)(p, g.sectors[p.objective]);
@@ -508,6 +511,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   }
   // Going over with a wave he runs on past men he can see, until one is close.
   if (over && target && dist(p, target) > waveRules.fightWithin) target = undefined;
+  // So does a man on a covered way, who would give the squad away.
+  if (hidden && target && dist(p, target) > coveredRules.fightWithin) target = undefined;
   p.awareness.confidence = clamp(p.awareness.confidence + (target && p.awareness.visible ? 1 / 30 : -1 / 20), 0, 1);
   if (startLoneCharge(g, p, target)) return chargeCommand(g, p) ?? c;
   if (botMeleeIntent(g, p, target, c)) return c;
@@ -540,6 +545,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     if (
       g.tactics &&
       !over &&
+      !hidden &&
       !formUp(g, p, c) &&
       !stackAtDoor(g, p, c) &&
       !overwatchHold(g, p, c, !!target, (at) => villageCover(g, p, at, true)) &&
@@ -576,7 +582,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     }
   // A short lapse of attention mid-fight is not a cue to set off along the
   // route again: the enemy is still there, so keep the same footing on him.
-  const lost = !target && !station && g.tick < p.distractedUntil ? soldierById(g, p.distractedFrom) : undefined,
+  const lost = !target && !station && !hidden && g.tick < p.distractedUntil ? soldierById(g, p.distractedFrom) : undefined,
     lapsed = lost && lost.hp > 0 ? lost : undefined;
   let holding = false;
   if (lapsed) {

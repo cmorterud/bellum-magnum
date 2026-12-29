@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { battlefields } from "../battlefields";
 import { battleModes } from "../battle-modes";
 import { commandHive, type Mission } from "./commander";
-import { flankPoint, flankUnderWay, leadSection, sectionRules, squadDrill } from "./section";
+import { coveredRules, flankPoint, flankUnderWay, flankWaits, goingRound, leadSection, sectionRules, squadDrill } from "./section";
 import { reportSighting } from "./picture";
 import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";
@@ -111,7 +111,7 @@ test("a flag nobody is believed to hold is simply walked onto", () => {
   expect(squadsOf(g, "blue").some((s) => squadDrill(s))).toBe(false);
 });
 
-test("one attacking squad in four goes round by the covered way, past the flag and back to it", () => {
+test("the share of attacking squads the plan names goes round by the covered way, past the flag and back to it, together", () => {
   const spring = battlefields.find((m) => m.id === "spring-offensive")!;
   const g = new Game(new WorldCollision(spring), true, 9000, 7, undefined, {
     map: spring,
@@ -127,8 +127,7 @@ test("one attacking squad in four goes round by the covered way, past the flag a
     leadSection(g, s, { kind: "assault", flag: index } as Mission, centre);
     return squadDrill(s)?.kind === "coveredWay";
   });
-  expect(sent.length).toBeGreaterThan(0);
-  expect(sent.length).toBeLessThanOrEqual(Math.ceil(squads.length / 3));
+  expect(sent).toEqual(squads.filter((s) => s.id % spring.offensive!.goRound! === 0));
   const way = squadDrill(sent[0])!.way;
   // In at the near end, out beyond the flag.
   expect(way[0].x).toBeCloseTo(centre.x, 0);
@@ -140,7 +139,29 @@ test("one attacking squad in four goes round by the covered way, past the flag a
     expect(flankPoint(g, p, sent[0])).toEqual(at);
     Object.assign(p, at);
   }
+  // Alone at the end of it, he waits for the others, though not for ever.
+  expect(flankPoint(g, p, sent[0])).toEqual(way.at(-1));
+  expect(flankWaits(p, sent[0])).toBe(true);
+  g.tick += coveredRules.gatherTicks - 1;
+  expect(flankPoint(g, p, sent[0])).toEqual(way.at(-1));
+  g.tick++;
   expect(flankPoint(g, p, sent[0])).toBeNull();
+  expect(flankWaits(p, sent[0])).toBe(false);
+  // Then he runs for the flag, past men farther off, until he is on it or the rush is spent.
+  expect(goingRound(g, p, sent[0])).toBe(true);
+  Object.assign(p, { x: flag.x, z: flag.z });
+  expect(goingRound(g, p, sent[0])).toBe(false);
+  Object.assign(p, way.at(-1));
+  g.tick += coveredRules.rushTicks;
+  expect(goingRound(g, p, sent[0])).toBe(false);
+  // With the squad up beside him, they go at once.
+  for (const id of sent[1].members) Object.assign(g.players[id], way.at(-1), { objective: index });
+  expect(flankPoint(g, g.players[sent[1].members[0]], sent[1])).toBeNull();
+  // One who fell sets out along the way again.
+  p.hp = 0;
+  leadSection(g, sent[0], { kind: "assault", flag: index } as Mission, centre);
+  Object.assign(p, centre, { hp: 100 });
+  expect(flankPoint(g, p, sent[0])).not.toBeNull();
   // The defence never does.
   const home = squadsOf(g, "blue")[0];
   leadSection(g, home, { kind: "assault", flag: index } as Mission, centre);

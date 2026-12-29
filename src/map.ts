@@ -273,6 +273,9 @@ export interface OffensivePlan {
   // With lanes: some of a fallen flag's defenders lie in wait in the houses on
   // the way to the next (src/ambush.ts).
   ambush?: true;
+  // With covered ways: one attacking squad in this many goes round by them
+  // (src/ai/section.ts). Left out, one in four.
+  goRound?: number;
   // Each side's big gun, which a co-op squad may be sent to blow up (src/squad-job.ts):
   // which of siegeGuns it is, and where the bomb goes.
   guns?: Partial<Record<"blue" | "red", Vec & { gun: number }>>;
