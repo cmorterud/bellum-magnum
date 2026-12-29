@@ -67,9 +67,12 @@ export function openPhone(params: URLSearchParams, { launch, coverCard, fieldByI
   page.innerHTML = `<div class="phone-start-body">
       <p class="phone-eyebrow">Phone version · early test</p>
       <h1>Bellum Magnum</h1>
-      <p>A short battle against easy bots.</p>
+      <div class="phone-computer" role="note">
+        <strong>Play this on a desktop or laptop</strong>
+        <p>The game is made for a mouse and keyboard. Touch controls are clumsy, and this is only a small taste of it. For the real thing, open bellummagnum.com on a computer.</p>
+      </div>
       ${lost ? `<p class="phone-lost" role="status">${lost}</p>` : ""}
-      <button type="button" class="phone-go">Play</button>
+      <button type="button" class="phone-go">Try it here</button>
       <p class="phone-turn">Turn your phone sideways to see more.</p>
     </div>`;
   document.body.append(page);
