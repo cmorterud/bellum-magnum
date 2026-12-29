@@ -16,7 +16,8 @@
 //   FIRST_BATTLE_WINDOW=480x300              a smaller window in battle, where there is none
 //   FIRST_BATTLE_PATIENCE=20                 how many times slower than real time is still fine
 import { spawn } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { once } from "node:events";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { glArgs } from "./browser-gl.mjs";
@@ -103,7 +104,8 @@ const problems = [],
   steps = [],
   log = [];
 const started = Date.now();
-let page;
+let page,
+  cardLost = false;
 
 /** One thing a new player does. It throws when it doesn't happen; the picture shows the screen just after. */
 async function step(name, run) {
@@ -506,6 +508,7 @@ try {
   page.on("console", (m) => {
     const text = m.text().slice(0, 1200);
     log.push(`${m.type()}: ${text}`);
+    cardLost ||= /lost the graphics card/.test(text);
     if (/the picture stood still|the graphics card/.test(text)) notes.push(`${steps.at(-1)?.name}: ${text.replace("[first battle] ", "")}`);
     if (m.type() === "error" && !/GL Driver|WebGL|favicon|Failed to load resource/i.test(text)) problems.push(`console: ${text}`);
   });
@@ -579,6 +582,19 @@ await writeFile(join(outDir, "summary.md"), summary);
 await writeFile(join(outDir, "first-battle.json"), JSON.stringify({ steps, problems, notes, log: log.slice(-60) }, null, 2));
 console.log(summary);
 if (problems.length) {
+  // Chrome's graphics process stops by itself on GitHub's virtual Macs in about one run in five, and
+  // twice in two minutes is where Chrome gives no card back. He starts over, once.
+  if (cardLost && !process.env.FIRST_BATTLE_AGAIN) {
+    console.log("The graphics card was lost in this battle: once more from the start.");
+    await delay(2000);
+    const again = spawn(process.execPath, [process.argv[1], join(outDir, "again")], {
+      stdio: "inherit",
+      env: { ...process.env, FIRST_BATTLE_AGAIN: "1" },
+    });
+    const [code] = await once(again, "exit");
+    await appendFile(join(outDir, "summary.md"), `\n${await readFile(join(outDir, "again", "summary.md"), "utf8").catch(() => "")}`);
+    process.exit(code ?? 1);
+  }
   // The pictures and the rest are in the artifact; what the page said last is worth having in the log too.
   console.log(log.slice(-25).join("\n"));
   console.error(`::error title=A new player's first battle::${problems[0].split("\n")[0]}`);
