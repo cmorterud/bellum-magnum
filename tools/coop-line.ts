@@ -104,7 +104,11 @@ async function play(map: string, base: string) {
     clients.push(client);
     await delay(1500);
   }
-  clients[0].startNow();
+  // Asked until it begins: a server still starting hears nothing yet.
+  const start = setInterval(() => {
+    if (clients.some((c) => c.round > 0)) clearInterval(start);
+    else for (const client of clients) client.startNow();
+  }, 500);
   let stepped = Math.floor(((performance.now() - began) * 60) / 1000);
   const input = setInterval(() => {
     // As a page does it: 60 a second by the clock, whatever the interval keeps to.
@@ -124,6 +128,7 @@ async function play(map: string, base: string) {
   const stats = await fetch(new URL(`${url.pathname}/stats`, base), { headers: headersFor(base) })
     .then((r) => r.json() as Promise<{ windows?: import("../src/coop/protocol").RoomStats[]; now: string }>)
     .catch(() => undefined);
+  clearInterval(start);
   clearInterval(input);
   clearInterval(own);
   for (const client of clients) client.leave();
