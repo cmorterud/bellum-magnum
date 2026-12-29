@@ -11,6 +11,7 @@ import { promisify } from "node:util";
 export const stateBranch = "pages-content";
 const contextFile = "playtest-artifacts/pages-context.json";
 const siteDir = "playtest-artifacts/pages-site";
+const firstDir = "playtest-artifacts/pages-first";
 const incomingDir = "playtest-artifacts/pages-incoming";
 const coverageIncoming = "playtest-artifacts/pages-coverage/coverage.json";
 export const coverageBadgePath = "badges/coverage.json";
@@ -130,6 +131,19 @@ export function replaceBuild(existing, incoming, pr, previousAssets = []) {
   }
   if (!next.has("index.html")) throw Error("Publish production from main before creating previews");
   return next;
+}
+
+// What goes up before a new production build: the site as it is live, plus the new
+// build's own files. Cloudflare's locations take a deploy one after another, over
+// a minute or two, and a visitor given the new page by one can ask another, still on
+// the old build, for a file that one never had (404s on 2026-12-29). With the
+// files everywhere first, whichever location answers has what the page names.
+export function filesFirst(live, next) {
+  if (!live.has("index.html")) return null;
+  return new Map([
+    ...[...live].filter(([path]) => !path.startsWith("pr-preview/")),
+    ...[...next].filter(([path]) => path.startsWith("assets/")),
+  ]);
 }
 
 // The README's coverage badge reads this shields.io endpoint from production.
@@ -452,6 +466,30 @@ async function downloadBuild(entry, dir, repository) {
   });
 }
 
+async function readBytes(file) {
+  if (!file.bytes) {
+    const blob = await api(`git/blobs/${file.sha}`);
+    if (blob.encoding !== "base64") throw Error("Unsupported Git blob encoding");
+    file.bytes = Buffer.from(blob.content, "base64");
+  }
+  if (gitHash(file.bytes) !== file.sha) throw Error("Git content hash mismatch");
+}
+
+async function stageFilesFirst(live, next) {
+  await rm(firstDir, { recursive: true, force: true });
+  const first = filesFirst(live, next);
+  if (!first) return;
+  // Most files are the same in both builds: read those once.
+  const read = new Map([...next.values()].map((file) => [file.sha, file]));
+  for (const [path, entry] of first) {
+    const file = read.get(entry.sha) ?? entry;
+    await readBytes(file);
+    await mkdir(join(firstDir, path, ".."), { recursive: true });
+    await writeFile(join(firstDir, path), file.bytes);
+  }
+  await staticFiles(firstDir);
+}
+
 export async function stageSite({ download = downloadBuild, previews = true } = {}) {
   const context = JSON.parse(await readFile(contextFile, "utf8"));
   const previous = await readState();
@@ -502,12 +540,7 @@ export async function stageSite({ download = downloadBuild, previews = true } = 
   await mkdir(siteDir, { recursive: true });
   const known = new Set([...previous.files.values()].map((f) => f.sha));
   for (const [path, file] of files) {
-    if (!file.bytes) {
-      const blob = await api(`git/blobs/${file.sha}`);
-      if (blob.encoding !== "base64") throw Error("Unsupported Git blob encoding");
-      file.bytes = Buffer.from(blob.content, "base64");
-    }
-    if (gitHash(file.bytes) !== file.sha) throw Error("Git content hash mismatch");
+    await readBytes(file);
     if (!known.has(file.sha)) {
       const blob = await api("git/blobs", { method: "POST", body: { content: file.bytes.toString("base64"), encoding: "base64" } });
       if (blob.sha !== file.sha) throw Error("Git upload hash mismatch");
@@ -516,6 +549,7 @@ export async function stageSite({ download = downloadBuild, previews = true } = 
     await mkdir(join(siteDir, path, ".."), { recursive: true });
     await writeFile(join(siteDir, path), file.bytes);
   }
+  if (!previews) await stageFilesFirst(previous.files, files);
   // Reapply the aggregate budget after combining multiple independent previews.
   await staticFiles(siteDir);
   const tree = await api("git/trees", {
@@ -715,6 +749,36 @@ async function verifyWithRetry() {
   }
 }
 
+/** Ends once every file has answered at every look for `quiet` ms; after `longest` it gives up, as the page itself retries. */
+export async function settleFiles(urls, { fetcher = fetch, wait = delay, now = Date.now, quiet = 120000, longest = 360000 } = {}) {
+  const began = now();
+  let since = began;
+  for (;;) {
+    const there = await Promise.all(
+      urls.map((url) =>
+        fetcher(url, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(30000) }).then(
+          (r) => r.ok,
+          () => false,
+        ),
+      ),
+    );
+    const missing = there.filter((ok) => !ok).length;
+    if (missing) {
+      console.log(`${missing} of ${urls.length} new files are not everywhere yet`);
+      since = now();
+    } else if (now() - since >= quiet) return true;
+    if (now() - began >= longest) return false;
+    await wait(5000);
+  }
+}
+
+async function awaitNewFiles() {
+  const files = [...(await staticFiles(incomingDir)).keys()].filter((path) => path.startsWith("assets/"));
+  const settled = await settleFiles(files.map((path) => new URL(path, process.env.REVIEW_BASE_URL)));
+  if (settled) console.log(`All ${files.length} files of the new build have answered for two minutes`);
+  else console.log("::warning::Some files of the new build still go missing; the page goes up anyway and waits for them itself.");
+}
+
 // After a failed live test: did a newer run deploy while it played? Deploys take
 // turns but the live tests after them don't, so in a burst of merges the site can
 // change under a test. The newer run plays its own tests on what is live now.
@@ -844,6 +908,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     "resolve-current": () => resolveCurrentRun(),
     stage: stageSite,
     "stage-production": () => stageSite({ previews: false }),
+    "await-files": awaitNewFiles,
     verify: verifyWithRetry,
     "verify-cleanup": verifyCleanup,
     overtaken: reportOvertaken,
@@ -852,7 +917,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   };
   if (!commands[command])
     throw Error(
-      "Expected stamp, resolve, resolve-current, stage, stage-production, verify, verify-cleanup, overtaken, report or report-batch",
+      "Expected stamp, resolve, resolve-current, stage, stage-production, await-files, verify, verify-cleanup, overtaken, report or report-batch",
     );
   await commands[command]();
 }

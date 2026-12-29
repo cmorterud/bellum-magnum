@@ -863,6 +863,7 @@ jobs:
           node tools/pages-preview.mjs stage-production
           # Hashed build files never change, so browsers may keep them a year.
           cp worker/_headers playtest-artifacts/pages-site/_headers
+          [ ! -d playtest-artifacts/pages-first ] || cp worker/_headers playtest-artifacts/pages-first/_headers
       - name: Install dependencies
         if: steps.context.outputs.publish == 'true'
         run: npm ci
@@ -882,6 +883,7 @@ jobs:
         env:
           # Named in the server errors it keeps (worker/server-faults.ts).
           BUILD: ${{ steps.context.outputs.head }}
+          REVIEW_BASE_URL: ${{ steps.context.outputs.url }}
         run: |
           caps=()
           if [ -n "$COOP_MAX_ROOMS" ]; then caps=(--var "COOP_MAX_ROOMS:$COOP_MAX_ROOMS"); fi
@@ -891,15 +893,24 @@ jobs:
             secrets=(--secrets-file "$RUNNER_TEMP/coop-secrets.json")
           fi
           trap 'rm -f "$RUNNER_TEMP/coop-secrets.json"' EXIT
-          for attempt in 1 2 3; do
-            if npx wrangler deploy --config worker/wrangler.jsonc --assets playtest-artifacts/pages-site \
-                 --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
-                 --var "BUILD:${BUILD:0:7}" \
-                 "${caps[@]}" "${secrets[@]}"; then exit 0; fi
-            echo "::warning::wrangler deploy failed (attempt $attempt); retrying."
-            sleep $((attempt * 20))
-          done
-          exit 1
+          deploy() {
+            for attempt in 1 2 3; do
+              if npx wrangler deploy --config worker/wrangler.jsonc --assets "$1" \
+                   --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" --var "COOP_TICK_RATE:$COOP_TICK_RATE" \
+                   --var "BUILD:${BUILD:0:7}" \
+                   "${caps[@]}" "${secrets[@]}"; then return 0; fi
+              echo "::warning::wrangler deploy failed (attempt $attempt); retrying."
+              sleep $((attempt * 20))
+            done
+            return 1
+          }
+          # The live site with the new files added, then, once they are
+          # everywhere, the new site (filesFirst in tools/pages-preview.mjs).
+          if [ -d playtest-artifacts/pages-first ]; then
+            deploy playtest-artifacts/pages-first
+            node tools/pages-preview.mjs await-files
+          fi
+          deploy playtest-artifacts/pages-site
       # Cloudflare takes some seconds to have the new files everywhere. The live
       # tests start once every one of them answers with this build's bytes.
       - name: Wait until the new files are live

@@ -19,6 +19,8 @@ import {
   readPublishedManifest,
   awaitPublishedManifest,
   resolveContext,
+  filesFirst,
+  settleFiles,
   stageSite,
   writeRef,
   reportPreview,
@@ -511,7 +513,12 @@ test("production deploys the site and co-op Worker in one Cloudflare deploy, the
     workflow.slice(workflow.indexOf(`\n  ${name}:\n`), workflow.indexOf("\n\n  ", workflow.indexOf(`\n  ${name}:\n`) + 3));
   const publish = job("publish");
   // The staged site is the Worker's static assets: one deploy ships both.
-  assert.match(publish, /wrangler deploy --config worker\/wrangler\.jsonc --assets playtest-artifacts\/pages-site \\\n *--old-asset-ttl/);
+  assert.match(publish, /wrangler deploy --config worker\/wrangler\.jsonc --assets "\$1" \\\n *--old-asset-ttl/);
+  // The new build's files go up first, beside the live pages; the new pages once those are everywhere.
+  assert.match(
+    publish,
+    /deploy playtest-artifacts\/pages-first\n *node tools\/pages-preview\.mjs await-files\n *fi\n *deploy playtest-artifacts\/pages-site\n/,
+  );
   // The deploy key may only change this Worker: naming the domain fails the
   // deploy, and without a domain wrangler opens workers.dev unless told not to.
   assert.doesNotMatch(publish, /--domain /);
@@ -526,6 +533,42 @@ test("production deploys the site and co-op Worker in one Cloudflare deploy, the
   assert.match(job("release"), /needs: \[publish, live-check, live-coop\]/);
   // The old address's forwarding page lives in the cmorterud.github.io repo now.
   assert.doesNotMatch(workflow, /\n  old-address:/);
+});
+
+test("a new build's files go up beside the live pages first", () => {
+  const live = new Map([
+    ["index.html", "live page"],
+    ["revision.json", "live revision"],
+    ["assets/main-old.js", "old"],
+    ["pr-preview/pr-7/index.html", "preview"],
+  ]);
+  const next = new Map([
+    ["index.html", "new page"],
+    ["revision.json", "new revision"],
+    ["assets/main-new.js", "new"],
+  ]);
+  assert.deepEqual(Object.fromEntries(filesFirst(live, next)), {
+    "index.html": "live page",
+    "revision.json": "live revision",
+    "assets/main-old.js": "old",
+    "assets/main-new.js": "new",
+  });
+  // The very first publication has no live page to keep.
+  assert.equal(filesFirst(new Map(), next), null);
+});
+
+test("new files count as everywhere only after answering at every look for two minutes", async () => {
+  let time = 0;
+  const wait = async (ms) => void (time += ms);
+  const now = () => time;
+  // Missing until 40 s, and once more at 100 s, when an old location answers.
+  const fetcher = async () => ({ ok: time >= 40000 && time !== 100000 });
+  assert.equal(await settleFiles(["https://example.com/assets/a.js"], { fetcher, wait, now }), true);
+  assert.equal(time, 220000);
+  time = 0;
+  const never = async () => Promise.reject(Error("offline"));
+  assert.equal(await settleFiles(["https://example.com/assets/a.js"], { fetcher: never, wait, now }), false);
+  assert.equal(time, 360000);
 });
 
 test("a replaced build keeps only its own hashed bundle files, for one deployment", () => {
@@ -691,6 +734,8 @@ test("a production publication carries its coverage badge, or keeps the live one
         process.env.GITHUB_STEP_SUMMARY = join(root, "summary.md");
         await mkdir("playtest-artifacts/pages-incoming", { recursive: true });
         await writeFile("playtest-artifacts/pages-incoming/index.html", '<script src="/assets/main.js"></script>');
+        await mkdir("playtest-artifacts/pages-incoming/assets");
+        await writeFile("playtest-artifacts/pages-incoming/assets/main.js", "new script");
         const files = await staticFiles("playtest-artifacts/pages-incoming");
         const build = {
           ...manifest(),
@@ -739,6 +784,13 @@ test("a production publication carries its coverage badge, or keeps the live one
         const published = JSON.parse(await readFile(`playtest-artifacts/pages-site/${coverageBadgePath}`, "utf8"));
         assert.equal(published.message, withBadge ? "64.2%" : "50%");
         assert.equal(await readFile("playtest-artifacts/pages-site/pr-preview/pr-7/index.html", "utf8"), "preview");
+        // Production's own staging: the live page beside the new build's files, and no previews.
+        await stageSite({ previews: false });
+        const first = await staticFiles("playtest-artifacts/pages-first");
+        assert.deepEqual([...first.keys()].sort(), ["assets/main.js", coverageBadgePath, "index.html"]);
+        assert.equal(String(first.get("index.html").bytes), "old production");
+        assert.deepEqual(first.get(coverageBadgePath).bytes, oldBadge);
+        assert.match(await readFile("playtest-artifacts/pages-site/index.html", "utf8"), /main\.js/);
       } finally {
         globalThis.fetch = oldFetch;
         process.chdir(cwd);
