@@ -47,6 +47,8 @@ export class FirstBattle {
   private walkedAt = Infinity;
   private hit = false;
   private flags = 0;
+  /** He has killed somebody: he can shoot, and has an ear for something more. */
+  fought = false;
   private enemySeen = -Infinity;
   private looked = -Infinity;
   private target?: string;
@@ -55,7 +57,7 @@ export class FirstBattle {
     this.on = this.learning = on;
     this.last = this.goal = undefined;
     this.walkedAt = Infinity;
-    this.hit = false;
+    this.hit = this.fought = false;
     this.metres = this.flags = 0;
     this.enemySeen = this.looked = -Infinity;
     this.target = undefined;
@@ -71,6 +73,7 @@ export class FirstBattle {
     if (!this.on) return;
     const p = g.localPlayer;
     if (e.type === "damage" && e.source === p.id && e.actor !== p.id) this.hit = true;
+    if (e.type === "death" && e.killer === p.id && e.actor !== p.id) this.fought = true;
     if (e.type === "capture" && e.team === p.team && p.hp > 0) {
       const flag = g.sectors.find((s) => s.id === e.sector);
       if (flag && flagContains(g, p, flag)) this.flags++;

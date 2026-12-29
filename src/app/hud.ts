@@ -114,6 +114,8 @@ export interface HudHost {
   readonly artilleryNotice: string;
   readonly artilleryNoticeUntil: number;
   readonly artilleryWatch: ArtilleryReadyWatch;
+  /** His field glasses are up. */
+  readonly glasses: boolean;
   readonly valourView: ValourView;
   readonly audio: BattleAudio | undefined;
   readonly battleSidebar: HTMLElement;
@@ -437,9 +439,13 @@ export function hud(host: HudHost, now: number) {
         ? `MAP${host.game.map.night && !raid ? ` · ${flaresLeft === undefined ? "FLARE" : `FLARES ${flaresLeft}`}${flaresLeft === 0 ? "" : ` · ${flareIn ? flareIn + "s" : "READY"}`}` : ""}`
         : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${gunsHeld ? "NOT READY" : readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
     }</small>`;
-  if (!host.paused && host.artilleryWatch.update(host.game, p, now, practice || plain)) host.audio?.fieldTelephone("ready");
-  // Opening the map answers the prompt; it does not come back on closing.
-  if (host.tacticalMap.open) host.artilleryWatch.until = 0;
+  // Someone new hears of the guns once he has killed somebody. At a mounted gun neither key works, so it waits until he gets off.
+  const { fought, learning } = host.firstBattle,
+    toCall = !(plain && !fought) && p.mountedGun === undefined;
+  if (!host.paused && host.artilleryWatch.update(host.game, p, now, practice || !toCall, learning)) host.audio?.fieldTelephone("ready");
+  // Opening the map or raising the glasses answers the prompt; it does not come back afterwards.
+  if (host.tacticalMap.open || host.glasses) host.artilleryWatch.answer();
+  const onMap = p.tank !== undefined || !!rideOf(host.game, p);
   host.showArtilleryBanner(
     !playing || host.tacticalMap.open || p.hp <= 0
       ? null
@@ -453,7 +459,7 @@ export function hud(host: HudHost, now: number) {
               }
             : null) ??
           (now < host.artilleryWatch.until
-            ? readyBanner(keyLabel(host.settings.bindings.glasses))
+            ? readyBanner(keyLabel(host.settings.bindings[onMap ? "tactical" : "glasses"]), onMap)
             : host.valourView.banner(host.game, p, keyLabel(host.settings.bindings.valour), now))),
   );
   const maskLine = gasMap(host.game.map) ? gasStatus(host.game, p, keyLabel(host.settings.bindings.mask)) : "";
@@ -668,7 +674,7 @@ export function hud(host: HudHost, now: number) {
   );
   const firstStep = host.firstBattle.step(host.game);
   host.firstBattleView.show(clearHUD && !staged.capture ? firstStepHTML(firstStep, host.settings) : "");
-  const artilleryReady = !plain && p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
+  const artilleryReady = toCall && p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
   host.updateControlHints(
     p.horse
       ? { kind: "horse" }

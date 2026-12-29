@@ -100,6 +100,12 @@ const stages = {
       kill(1); assist(); callout(); r.advance(1);
       if (!document.querySelector("#ui").textContent.includes("HEAL AND DIG IN")) throw Error("No countdown in the quiet after a flag");`,
   },
+  // The guns ready to call, for someone new who has killed somebody: the banner, his next step and the strip.
+  "call-guns": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `r.newcomer(); r.advance(2); kill(1); assist(); callout(); g.artillery.missions = []; g.artillery.readyAt[p.team] = 0; r.advance(2);
+      if (!document.querySelector("#artillery-banner:not([hidden]) kbd") || !document.querySelector(".controls .call-guns")) throw Error("No prompt to call the guns");`,
+  },
   attack: {
     query: "map=spring-offensive&teamSize=8",
     run: `drop(); kill(3); valour(); assist(); callout();

@@ -8,6 +8,8 @@ import { aimName, fireName, inputNames, lookName, pauseName } from "./input-name
 export interface ControlHint {
   text: string;
   context?: boolean;
+  /** The guns are his to call: the key is drawn as a key, and glows. */
+  call?: string;
 }
 export type HintSituation =
   | {
@@ -36,13 +38,14 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
     aims = aimName();
   const special = (text: string): ControlHint => ({ text, context: true });
   const plain = (text: string): ControlHint => ({ text });
+  const call = (action: ControlAction): ControlHint => ({ ...special(`${key(action)} CALL ARTILLERY`), call: key(action) });
   if (s.kind === "tank")
     return [
       special(`${move} DRIVE`),
       special(`${fires} MACHINE GUNS`),
       special(`${aims} MAIN GUN`),
       special(`${key("interact")} GET OUT`),
-      s.artillery ? special(`${key("tactical")} CALL ARTILLERY`) : plain(`${key("tactical")} MAP`),
+      s.artillery ? call("tactical") : plain(`${key("tactical")} MAP`),
     ];
   if (s.kind === "horse")
     return [
@@ -87,7 +90,7 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
   if (s.gas) context.push(special(`${key("mask")} GAS MASK`));
   // The battery has reloaded: the glasses key leads the bar until used.
   if (s.overhead) context.push(special(`${inputNames.pad?.again ?? key("primary")} GO TO THE PLANE'S GUN`));
-  if (s.artillery) context.push(special(`${key("glasses")} CALL ARTILLERY`), special(`${key("tactical")} MAP`));
+  if (s.artillery) context.push(call("glasses"), special(`${key("tactical")} MAP`));
   const kit = s.mortar ? "MORTAR" : "GUN";
   if (s.emplacement === "preview") context.push(special(`${fires} SET UP ${kit}`), special(`${key("emplace")} CANCEL`));
   else if (s.emplacement === "carry") context.push(special(`${key("emplace")} SET UP ${s.mortar ? "MORTAR" : "MACHINE GUN"}`));

@@ -66,6 +66,7 @@ import {
   setSpectateStep,
   tankHit,
 } from "./battle-state";
+import { glasses } from "./glasses";
 import { held, tacticalMap, updateControlHints } from "./controls";
 import { lives, noteOpenBattle, table } from "./soldier";
 import { chosenLoadout } from "./kit-choice";
@@ -104,6 +105,9 @@ export const hudHost: HudHost = {
   },
   get artilleryNoticeUntil() {
     return artilleryNoticeUntil;
+  },
+  get glasses() {
+    return glasses;
   },
   get artilleryWatch() {
     return artilleryWatch;

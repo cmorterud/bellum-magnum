@@ -88,9 +88,15 @@ export function updateControlHints(situation = hintSituation) {
   // One span per hint so a wrapping bar never splits a key from its action.
   // Controls for the current kit or vehicle lead the bar in bold.
   document.querySelector(".controls")!.replaceChildren(
-    ...hints.map(({ text, context }) => {
+    ...hints.map(({ text, context, call }) => {
       const span = document.createElement(context ? "b" : "span");
       span.textContent = text;
+      if (call) {
+        const cap = document.createElement("kbd");
+        cap.textContent = call;
+        span.className = "call-guns";
+        span.replaceChildren(cap, text.slice(call.length));
+      }
       return span;
     }),
   );

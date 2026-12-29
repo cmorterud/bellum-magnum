@@ -133,7 +133,7 @@ export let nextChargeBreath = 0;
 export const setNextChargeBreath = (value: typeof nextChargeBreath) => (nextChargeBreath = value);
 let shownBannerKey = "";
 export function showArtilleryBanner(banner: ArtilleryBanner | null) {
-  const key = banner ? `${banner.tone}|${banner.title}|${banner.detail}` : "";
+  const key = banner ? `${banner.tone}|${banner.title}|${banner.detail}|${banner.key ?? ""}` : "";
   const box = el("artillery-banner");
   if (banner?.bearing !== undefined) box.style.setProperty("--bearing", `${banner.bearing.toFixed(2)}rad`);
   if (key === shownBannerKey) return;
@@ -153,6 +153,12 @@ export function showArtilleryBanner(banner: ArtilleryBanner | null) {
   title.textContent = banner.title;
   detail.textContent = banner.detail;
   box.replaceChildren(title, detail);
+  if (banner.key) {
+    box.classList.add("with-key");
+    const key = document.createElement("kbd");
+    key.textContent = banner.key;
+    box.prepend(key);
+  }
 }
 export function clear() {
   keys.clear();
