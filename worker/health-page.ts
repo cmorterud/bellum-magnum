@@ -63,6 +63,49 @@ summary { cursor: pointer; }
 label { display: block; padding: 8px 0; color: var(--text); }
 input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; accent-color: var(--gold); }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* A laptop or a desktop: side by side, about one screen, and the long lists scroll by themselves. */
+@media (min-width: 1000px) {
+  body { font-size: 15px; line-height: 1.45; }
+  main { max-width: 2200px; padding: 16px 24px 40px; }
+  .screen { display: flex; flex-direction: column; min-height: calc(100vh - 32px); }
+  .top { display: grid; grid-template-columns: minmax(200px, 1fr) 3fr; gap: 0 24px; align-items: start; margin: 6px 0 14px; }
+  #verdict { font-size: 28px; margin: 6px 0 0; }
+  #problem { grid-column: 1 / -1; grid-row: 2; margin: 8px 0 0; }
+  .top .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 0 24px; }
+  .checks li { padding: 6px 0; gap: 10px; }
+  .top .checks li { border: 0; }
+  .mark { width: 20px; height: 20px; font-size: 13px; line-height: 20px; }
+  .board { flex: 1; display: grid; gap: 12px; grid-template: "people visits runs" auto "play errors releases" auto "play errors phone" 1fr; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .people { grid-area: people; } .play { grid-area: play; } .phone { grid-area: phone; } .runs { grid-area: runs; } .releases { grid-area: releases; }
+  .board section { padding: 12px 16px; background: var(--panel); border-radius: 6px; }
+  .board h2 { font-size: 17px; margin: 0 0 4px; }
+  .board h3 { font-size: 15px; }
+  #bad { margin-top: 6px; }
+  /* As tall as their neighbours, whatever is in them. */
+  .visits, .errors { display: flex; flex-direction: column; min-height: 220px; }
+  .visits { grid-area: visits; } .errors { grid-area: errors; }
+  .scroll { flex: 1 1 0; height: 0; margin-top: 6px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5c6b68 transparent; }
+  .tiles { margin-top: 6px; }
+  .tiles div { background: var(--panel); padding: 8px 6px 8px 10px; }
+  .tiles div:first-child { padding-left: 0; }
+  .tiles b { font-size: 26px; }
+  .tiles span, th, .ends, .list small, details small, .tag { font-size: 13px; }
+  .head { margin-top: 8px; }
+  .pick button { min-height: 32px; padding: 0 8px; }
+  .bars { height: 90px; }
+  th, td { padding: 5px 0 5px 8px; }
+  .board .tag:not(.playing, .bad) { background: var(--bg); }
+  .list > li { padding: 8px 0; }
+  .table summary { padding: 6px 0; }
+  .story li { font-size: 14px; }
+  .about { columns: 3; column-gap: 32px; margin-top: 28px; }
+  .about h2 { margin: 0 0 6px; font-size: 17px; }
+  .about p { break-inside: avoid; }
+}
+/* Room for a fourth column. */
+@media (min-width: 1500px) {
+  .board { grid-template: "people visits runs errors" auto "play visits releases errors" auto "play visits phone errors" 1fr; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 [hidden] { display: none !important; }`;
 
 // Runs in the browser. Everything reported goes in as text, never as HTML:
@@ -265,11 +308,15 @@ export function healthPage(): Response {
 </head>
 <body>
 <main>
+<div class="screen">
 <header><h1>Game health, last 24 hours</h1><p id="updated"></p></header>
+<div class="top">
 <div id="verdict" aria-live="polite">Reading…</div>
 <p id="problem" hidden>The numbers can't be reached. What is shown may be old.</p>
 <ul class="checks" id="checks"></ul>
-
+</div>
+<div class="board">
+<section class="people">
 <h2>People</h2>
 <div class="tiles" id="tiles"></div>
 <div class="head"><h3>People who played</h3><div class="pick"><button type="button" data-span="days">14 days</button><button type="button" data-span="hours">24 hours</button></div></div>
@@ -277,36 +324,46 @@ export function healthPage(): Response {
 <p id="read"></p>
 <div id="chart"><div class="bars" id="bars"></div><div class="ends"><span id="first"></span><span id="final"></span></div>
 <details class="table"><summary>Show as a table</summary><table><thead><tr><th>When</th><th>People</th></tr></thead><tbody id="slots"></tbody></table></details></div>
-
+</section>
+<section class="play">
 <h2>Pressing Play</h2>
 <p id="loads"></p>
 <ul class="list" id="bad"></ul>
-
+</section>
+<section class="phone">
 <h2>On a phone</h2>
 <div id="phones"></div>
-
+</section>
+<section class="visits">
 <h2>Visits</h2>
 <p>The latest 25 of the last 6 hours. Open one to see what happened in it.</p>
-<ul class="list" id="visits"></ul>
-
+<div class="scroll" tabindex="0" role="region" aria-label="Visits"><ul class="list" id="visits"></ul></div>
+</section>
+<section class="runs">
 <h2>How it runs, by map</h2>
 <p id="nomaps"></p>
 <div class="wide" id="maps"><table><thead><tr><th>Last 7 days</th><th>Minutes played</th><th>Frames a second</th><th>Minutes with a freeze</th><th>Online uneven</th><th>Ping</th></tr></thead><tbody id="maprows"></tbody></table></div>
-
+</section>
+<section class="errors">
 <h2>Errors</h2>
 <p>Everything reported in the last 7 days, newest first.</p>
-<ul class="list" id="errors"></ul>
-<details class="table" id="blockedbox" hidden><summary>Scripts and files the site's own rules blocked, often browser extensions</summary><ul class="list" id="blocked"></ul></details>
-
+<div class="scroll" tabindex="0" role="region" aria-label="Errors"><ul class="list" id="errors"></ul>
+<details class="table" id="blockedbox" hidden><summary>Scripts and files the site's own rules blocked, often browser extensions</summary><ul class="list" id="blocked"></ul></details></div>
+</section>
+<section class="releases">
 <h2>Releases and checks</h2>
 <ul class="checks" id="github"></ul>
-
+</section>
+</div>
+</div>
+<div class="about">
 <h2>How this counts</h2>
 <label><input type="checkbox" id="mine"> Leave this browser out, so my own play isn't counted</label>
 <p>A page says nothing until someone touches a key, the mouse or the screen, which keeps search engines and AI crawlers out. "Played" means at least ten seconds in a battle or in training with somebody at the controls.</p>
 <p>One browser counts as one person, so someone who plays on a phone and a laptop counts twice, and private windows count each time. A visit is a random number that goes when the tab closes. Nothing links it to the next one.</p>
 <p>Someone who opens a shared link and leaves without touching anything is not counted, even if the game never loaded for them. New events take up to a few minutes to show.</p>
 <p><a id="playing" href="/playing">Who is playing now</a></p>
+</div>
 </main>
 <script nonce="${nonce}">${script}</script>
 </body>
