@@ -1,1 +1,0 @@
-function e(e=document){`standalone`in navigator||e.fullscreenElement||!e.fullscreenEnabled||e.documentElement.requestFullscreen({navigationUI:`hide`}).then(()=>screen.orientation?.lock?.(`landscape`)).catch(()=>{})}export{e as t};
