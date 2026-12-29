@@ -5,6 +5,7 @@
 // method of the same name that calls each.
 import type { Soldier } from "../sim-types";
 import { checkEmplacementSupport } from "../emplacements";
+import { navigationSteps } from "../bot-aim";
 import { battlePerformance } from "../engine/battle-performance";
 import { igniteFromChange } from "../timber-fire";
 import { insideCrushZone, kitCrushZone, kitFall } from "../kit-fall";
@@ -63,6 +64,16 @@ export function structuralFailure(g: Game, change: DestructionChange) {
   }
 }
 
+// A bot checks his next step once for each change to the battlefield
+// (safeBotDestination, src/bot-aim.ts). One that comes nowhere near that step
+// leaves the answer as it was: on Spring Offensive every shell and every
+// settling crater set all 64 men walking theirs through again, an eighth of
+// an online room's work.
+function keepCheckedStep(p: Soldier, revision: number) {
+  const checked = navigationSteps.get(p);
+  if (checked?.revision === revision - 1) checked.revision = revision;
+}
+
 export function applyDestruction(g: Game, actor: number, change: DestructionChange) {
   strainMoment(g, actor, change);
   igniteFromChange(g.fires, g.map, change, g.tick);
@@ -71,6 +82,7 @@ export function applyDestruction(g: Game, actor: number, change: DestructionChan
     // not change walkability. Preserve a graph pending a local rebuild instead
     // of discarding all its directed checks on the next path request.
     carryUnchangedWalking(g.map, change.revision);
+    for (const p of g.players) keepCheckedStep(p, change.revision);
     g.collision.updateWorld?.(change);
     g.emit({ type: "destruction", actor, change });
     return;
@@ -85,6 +97,8 @@ export function applyDestruction(g: Game, actor: number, change: DestructionChan
   g.collision.updateWorld?.(change);
   checkEmplacementSupport(g);
   for (const p of g.players) {
+    const step = p.path[0];
+    if (step && cells && !navigationSegmentTouches(p, step, cells)) keepCheckedStep(p, change.revision);
     let previous: Vec = p;
     // A crater settling (src/destruction.ts) only eases the bowl the blast
     // just cut, and that blast already sent the soldiers over it to plan
