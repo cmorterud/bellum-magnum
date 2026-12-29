@@ -22,21 +22,25 @@ export const classOf = (p: { loadout?: Loadout }): SoldierClass => classOfLoadou
 
 export interface ClassRules {
   name: string;
-  /** One line: what the class is for. */
+  /** The one big reason to pick it, on its card in the menu. */
   role: string;
   /** Hand grenades each life. */
   grenades: number;
 }
 export const classRules: Record<SoldierClass, ClassRules> = {
   // The assault man: the most bombs, to clear a bay.
-  rifleman: { name: "Rifleman", role: "Good at everything", grenades: 4 },
+  rifleman: { name: "Rifleman", role: "Good at everything. Start here", grenades: 4 },
   // Hangs back; one bomb for a man who gets too close.
   sniper: { name: "Sniper", role: "Kills from far away", grenades: 1 },
   gunner: { name: "Gunner", role: "Holds a flag with lots of bullets", grenades: 2 },
   // The stretcher bearer (src/medic.ts): his work is the wounded.
   medic: { name: "Medic", role: "Heals and saves friends", grenades: 1 },
-  sapper: { name: "Engineer", role: "Cuts wire and blows up walls", grenades: 2 },
+  sapper: { name: "Engineer", role: "Blows up walls, wire and tanks", grenades: 2 },
 };
+
+/** The kits on offer under their classes, in the order the menu shows the classes. A class with nothing on offer is left out. */
+export const byClass = (kits: readonly Loadout[]) =>
+  soldierClassIds.map((id) => ({ id, kits: kits.filter((kit) => classOfLoadout[kit] === id) })).filter((c) => c.kits.length > 0);
 
 /** Hand grenades a soldier starts a life with (the mortar man carries one: the tube does the rest). */
 export const grenadesFor = (loadout: Loadout | undefined) =>
