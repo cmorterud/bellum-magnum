@@ -105,8 +105,8 @@ export const bundleBudgets = {
    * Up from 1475 for the setting that chooses the look (src/look-choice.ts), 0.4 KB,
    * and from 1476 for weak computers that begin on plain surfaces (src/plain-surfaces.ts), 2 KB,
    * and from 1478 for what a player does in a battle (src/battle-notes.ts), 1 KB,
-   * and from 1479 for the class a death card suggests (src/class-hint.ts), 0.6 KB. */
-  ownCodeKb: 1480,
+   * and from 1479 for the class a death card suggests (src/class-hint.ts), 0.6 KB; it came to 1480.1 KB on GitHub. */
+  ownCodeKb: 1481,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
