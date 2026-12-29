@@ -12,11 +12,14 @@ import { lmgAimedCone, lmgRules, type Brace } from "./lmg-rules";
 
 export const hipFireRules = {
   // Half-angle of the hip-fire cone in radians, by weapon role. A bolt-action
-  // rifle from the hip lands anywhere within about 1.8 m of the aim point at
-  // 30 m; the short carbine and the pistols are handier.
+  // rifle fired from the hip on the walk lands within about 1.8 m of the aim
+  // point at 30 m, and standing still within 0.85 m (Cody, 2026-12-29: a third
+  // tighter than it was, since newcomers fire from the hip and thought the
+  // gun was broken). The short carbine and the pistols are handier.
   spread: {
-    rifle: 0.06,
-    carbine: 0.045,
+    rifle: 0.04,
+    carbine: 0.03,
+    // The long guns with glass or a frame on them are for aiming.
     scoped: 0.075,
     // The frame is long and the shooter holds it from below.
     periscope: 0.08,
@@ -29,7 +32,7 @@ export const hipFireRules = {
     antiTank: 0.07,
   } satisfies Partial<Record<WeaponRole, number>>,
   // The generic weapons outside the faction armory.
-  generic: { rifle: 0.045, serviceRifle: 0.06, pistol: 0.03, machineGun: 0.05, shotgun: 0.012, smg: 0.03, club: 0 },
+  generic: { rifle: 0.03, serviceRifle: 0.04, pistol: 0.03, machineGun: 0.05, shotgun: 0.012, smg: 0.03, club: 0 },
   // A light machine gun walks off target while its gunner moves, raised or
   // not, and wanders even with the sights up unless it is braced
   // (src/lmg-handling.ts).
