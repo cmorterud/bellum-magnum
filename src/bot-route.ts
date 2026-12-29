@@ -1,5 +1,5 @@
 import type { Vec } from "./engine/vec";
-import { wayCost } from "./house-fighting";
+import { wayCost, wayPull } from "./house-fighting";
 import { dist, walkSegment } from "./map";
 import { pathfind } from "./navigation";
 import type { Soldier } from "./sim-types";
@@ -13,6 +13,10 @@ const kept = new WeakMap<Soldier, { goal: Vec; path: Vec[]; until: number }>();
 
 /** A bot that got stuck on its route needs another one. */
 export const dropRoute = (p: Soldier) => void kept.delete(p);
+
+/** The way from one place to another as this soldier would go: clear of danger, and in a town mostly off the street. */
+export const wayFor = (g: Game, p: Soldier) => (from: Vec, to: Vec) =>
+  pathfind(from, to, g.map, true, wayCost(g, p), Infinity, wayPull(g.map));
 
 /**
  * A bot's way to a place it was sent to. It asks once a second, and in an online
@@ -36,7 +40,7 @@ export function routeTo(g: Game, p: Soldier, goal: Vec): Vec[] {
     walkSegment(p, old.path[0], g.map)
   )
     return old.path;
-  const path = pathfind(p, goal, g.map, true, wayCost(g, p));
+  const path = wayFor(g, p)(p, goal);
   kept.set(p, { goal: { ...goal }, path, until: g.tick + keepRouteTicks });
   return path;
 }
@@ -46,5 +50,4 @@ export function routeTo(g: Game, p: Soldier, goal: Vec): Vec[] {
  * routeTo keeps them: a man stopped by fire had his whole way to the same post
  * searched again each time he got up.
  */
-export const villageRoute = (g: Game, p: Soldier) => (from: Vec, to: Vec) =>
-  from === p ? routeTo(g, p, to) : pathfind(from, to, g.map, true, wayCost(g, p));
+export const villageRoute = (g: Game, p: Soldier) => (from: Vec, to: Vec) => (from === p ? routeTo(g, p, to) : wayFor(g, p)(from, to));

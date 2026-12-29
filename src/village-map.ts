@@ -1,3 +1,4 @@
+import { monsPlaces } from "./job-places";
 import { groundHeight, type Box, type Canal, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
@@ -410,6 +411,7 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       site("station", "H", "blue"),
     ],
     offensive: {
+      jobPlaces: monsPlaces,
       attacker: "red",
       // 40 rather than 50 (Cody, 2026-12-23): in bot matches about six enemies had
       // a line on a man near an open flag instead of nine, and flanking was as common.

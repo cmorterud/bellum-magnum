@@ -29,6 +29,7 @@ import { outOfReinforcements } from "../reinforcement-hud";
 import { reinforcementsLeft } from "../reinforcements";
 import { personalPoints } from "../scoreboard";
 import { pads } from "../pads";
+import { phoneVisit } from "../phone-visit";
 import type { Soldier, Team } from "../sim-types";
 import type { Game } from "../simulation";
 import { hue, ownThenEnemy, viewerOf } from "../team-colors";
@@ -237,12 +238,12 @@ export function playersHTML(g: Game, mine: number, humans: readonly number[], li
 const sliders = [
   ["battleVolume", "Guns and explosions", 0, 1, 0.01],
   ["ambienceVolume", "Weather and distant front", 0, 1, 0.01],
-  ["lookSpeed", "Mouse look speed", lookSpeedRange.min, lookSpeedRange.max, lookSpeedRange.step],
+  ["lookSpeed", phoneVisit.on ? "Look speed" : "Mouse look speed", lookSpeedRange.min, lookSpeedRange.max, lookSpeedRange.step],
   ["posterLook", "Poster look", 0, 1, 0.01],
 ] as const;
 const switches = [
   ["toggleAim", "Click once to aim, again to lower"],
-  ["invertY", "Invert mouse up and down"],
+  ["invertY", phoneVisit.on ? "Swap up and down" : "Invert mouse up and down"],
   ["toggleSprint", "Press once to keep sprinting"],
   ["soundCues", "Show sounds on screen"],
 ] as const;
@@ -285,7 +286,7 @@ function settingsHTML(host: PauseHost) {
     <section><h2 class="pause-head">Sound</h2>
       <label class="pause-slider">Overall volume<input id="volume" type="range" min="0" max="100" value="${Math.round(briefing.audioVolume * 100)}"><output id="volume-level">${percent(briefing.audioVolume)}</output></label>
       ${slider(sliders[0], settings)}${slider(sliders[1], settings)}${check(switches[3], settings)}</section>
-    <section><h2 class="pause-head">Mouse and movement</h2>
+    <section><h2 class="pause-head">${phoneVisit.on ? "Looking around" : "Mouse and movement"}</h2>
       ${slider(sliders[2], settings)}${check(switches[0], settings)}${check(switches[1], settings)}${check(switches[2], settings)}</section>
     <section><h2 class="pause-head">Picture</h2>
       ${graphicsHTML(briefing)}

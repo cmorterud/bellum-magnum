@@ -218,7 +218,13 @@ function gathered(g: AiWorld, drill: Drill) {
 // Whether he has come to the end of the covered way and waits there for the rest.
 export function flankWaits(p: AiSoldier, s: AiSquad | undefined): boolean {
   const drill = s && drills.get(s);
-  return !!drill && drill.gathering !== undefined && drill.gone === undefined && drill.party.has(p.id) && drill.passed.get(p.id) === drill.way.length;
+  return (
+    !!drill &&
+    drill.gathering !== undefined &&
+    drill.gone === undefined &&
+    drill.party.has(p.id) &&
+    drill.passed.get(p.id) === drill.way.length
+  );
 }
 // Whether he is on his way round by a covered way, or running in from the end of it.
 export function goingRound(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): boolean {

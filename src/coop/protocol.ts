@@ -85,15 +85,15 @@ import { readParty, type Party } from "./party-id";
 // 122: no two Dawn Patrols alike: AirState.raid, .parked, .petrol and .ace (src/missions/dawn/airfield.ts, ace.ts), clouds that hide
 // a plane (src/flight/clouds.ts), and that mission's steps to start again from.
 // 122: two drains under the wire in Lights Out (src/missions/raid-ground.ts): ground and boxes both ends walk on.
-// 122: each player's look (PlayerLook, src/player-look.ts) in the claim, "ready" and the lobby; the vote for the next
-// battlefield (src/coop/ballot.ts); and a squad that enters a public battle as one party (src/coop/party.ts).
+// 122: each player's look (src/player-look.ts), the vote for the next battlefield (src/coop/ballot.ts), parties (src/coop/party.ts).
 // 123: a decided battle plays out on the field before it is over (src/battle-close.ts): phase "ending" and
 // Snapshot.close, with players still walking until "ended".
 // 124: the church tower's belfry and what it leaves (src/spring-offensive-map.ts): boxes both ends walk on.
 // 125: Ypres's flood ends at its banks, which no shell digs through (src/standing-water.ts): who wades, and where.
 // 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
 // 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
-export const coopProtocol = 128;
+// 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round.
+export const coopProtocol = 130;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

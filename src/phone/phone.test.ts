@@ -1,0 +1,69 @@
+import { afterEach, expect, it } from "vitest";
+import { phoneAsked, phoneFov, phoneVisit } from "../phone-visit";
+import { lightBattle } from "../light-battle";
+import { lostBattle, phoneQuery } from "./start";
+import { promptNames, push, thumbRules, turnFor } from "./thumbs";
+
+afterEach(() => {
+  phoneVisit.on = false;
+});
+
+it("opens only for ?phone, whatever else the address asks for", () => {
+  expect(phoneAsked(new URLSearchParams("phone=1"))).toBe(true);
+  expect(phoneAsked(new URLSearchParams("map=verdun&play=1&desktop"))).toBe(false);
+});
+
+it("leaves the camera alone but on a phone held upright", () => {
+  expect(phoneFov(70, 0.46)).toBe(70);
+  phoneVisit.on = true;
+  expect(phoneFov(70, 2.16)).toBe(70);
+  expect(phoneFov(70, 0.46)).toBeGreaterThan(85);
+  expect(phoneFov(70, 0.46)).toBeLessThan(95);
+});
+
+it("starts the small battle, and lets the address ask for another", () => {
+  expect(Object.fromEntries(phoneQuery(new URLSearchParams("phone"), lightBattle))).toEqual({
+    map: "railhead",
+    difficulty: "recruit",
+    quality: "low",
+    phone: "1",
+    play: "1",
+  });
+  expect(phoneQuery(new URLSearchParams("phone&map=trenches&teamSize=8"), lightBattle).toString()).toContain("map=trenches");
+});
+
+it("says so when the last battle was closed by the browser", () => {
+  expect(lostBattle(undefined)).toBe("");
+  expect(lostBattle({})).toBe("");
+  expect(lostBattle({ a: { stage: "loading", seconds: -1 } })).toContain("while the battle was loading");
+  expect(lostBattle({ a: { stage: "battle", seconds: 41.6 } })).toContain("42 seconds into the battle");
+});
+
+it("walks where the left thumb pushes, and runs when it is pushed well forward", () => {
+  const { reach } = thumbRules;
+  expect(push(3, -3)).toEqual({ x: 0, z: 0, run: false });
+  const ahead = push(0, -reach);
+  expect(ahead.z).toBeCloseTo(1);
+  expect(ahead.run).toBe(false);
+  expect(push(0, -reach * 1.4)).toMatchObject({ z: 1, run: true });
+  expect(push(0, reach * 1.4).run).toBe(false);
+  const aside = push(reach * 2, -reach * 2);
+  expect(Math.hypot(aside.x, aside.z)).toBeCloseTo(1);
+});
+
+it("turns the view with the right thumb, finer in the sights", () => {
+  const hip = { aiming: false, scoped: false, steady: false, speed: 1, invert: false };
+  const free = turnFor(100, -50, hip);
+  expect(free.yaw).toBeGreaterThan(0);
+  expect(free.pitch).toBeGreaterThan(0);
+  expect(turnFor(100, 0, { ...hip, aiming: true }).yaw).toBeLessThan(free.yaw);
+  expect(turnFor(100, 0, { ...hip, aiming: true, scoped: true }).yaw).toBeLessThan(turnFor(100, 0, { ...hip, aiming: true }).yaw);
+  expect(turnFor(0, -50, { ...hip, invert: true }).pitch).toBeLessThan(0);
+});
+
+it("knows which button a prompt asks for", () => {
+  expect(promptNames("USE · TAKE CLUB", "USE")).toBe(true);
+  expect(promptNames("100\nHOLD USE · HEAL (ONCE)", "USE")).toBe(true);
+  expect(promptNames("JUMP · CLIMB", "USE")).toBe(false);
+  expect(promptNames("HOUSE · TAKEN", "USE")).toBe(false);
+});

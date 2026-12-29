@@ -33,7 +33,8 @@ export const bundleBudgets = {
    * Up from 84, which main had reached to the last tenth: the name of one more file to fetch took it over.
    * Up from 85 for what each visit says about its loading (src/visits.ts): it has to be there before the
    * game is, or a battle that never opens would go unheard.
-   * Up from 89 for finding out whether this is a basic computer (src/basic-computer.ts), 0.3 KB: the page shows the battle it starts with. */
+   * Up from 89 for finding out whether this is a basic computer (src/basic-computer.ts), 0.3 KB: the page shows the battle it starts with;
+   * and for the door to the phone version (src/phone-visit.ts), 0.2 KB, whose page and controls are fetched only on ?phone=1. */
   bootKb: 90,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
@@ -49,8 +50,9 @@ export const bundleBudgets = {
    * Up from 2300 for Basic training with a friend, below, and from 2302 for squad jobs.
    * Up from 2309 for the same visit events as the website's, and each minute of play (src/visit-minutes.ts).
    * Up from 2313 for a squad's jobs about men, below,
-   * and from 2320 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB. */
-  battleKb: 2324,
+   * and from 2320 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB,
+   * and from 2324 for a phone's battle, below. */
+  battleKb: 2325,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -85,8 +87,9 @@ export const bundleBudgets = {
    * Up from 1454 for the same, 0.6 KB.
    * Up from 1456 for the jobs about an officer and a lost patrol (src/job-men.ts), which the page and the solo battle's worker
    * both hold, with the walking they share with the stand-in players: 9 KB in all.
-   * Up from 1467 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB. */
-  ownCodeKb: 1470,
+   * Up from 1467 for scenery that can be laid on Ypres's bent front (src/ypres-bend-point.ts), 3 KB,
+   * and from 1470 for what a battle asks of a phone: its view held upright, its prompts, no mouse, 0.5 KB. */
+  ownCodeKb: 1471,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
@@ -110,8 +113,9 @@ export const bundleBudgets = {
    * Up from 392 for the course's steps with a friend at each one, 2 KB, fetched with the Training Grounds alone.
    * Up from 395 for the shoot house and the camp's own models (src/render/training-kit.ts), 29 KB, fetched with the
    * Training Grounds alone. The camp's old model came out of every battle to join them.
-   * Up from 426 for the bent Ypres on trial (src/ypres-bend.ts), 5 KB, fetched by its private link alone. */
-  laterKb: 429,
+   * Up from 426 for the bent Ypres on trial (src/ypres-bend.ts), 5 KB, fetched by its private link alone,
+   * and from 429 for the phone version's page and touch controls (src/phone/), 4 KB, fetched on ?phone=1 alone. */
+  laterKb: 434,
 };
 
 /** What Deploy fetches beyond the boot entry, by the end of the module's path. */
