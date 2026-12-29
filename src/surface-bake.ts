@@ -292,6 +292,10 @@ export class SurfaceBaker {
     this.owed.delete(kind);
     if (set.churn && this.surveyed) layChurn(this.surveyed, set.churn);
   }
+  /** Jobs the workers have still to do. */
+  get jobsLeft() {
+    return this.queue.length + this.hands.filter(({ job }) => job).length;
+  }
   /** Something stands in one colour. */
   get blunt() {
     return this.live && this.plainly.size > 0;
