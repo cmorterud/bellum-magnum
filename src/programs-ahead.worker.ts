@@ -4,9 +4,12 @@ import listURL from "./program-list.json?url";
 
 /** How many the driver is given at a time while the page builds the map. */
 const atOnce = 4;
-/** While someone reads the website: milliseconds between two, and how long the driver has before one is let go of. */
+/** While someone reads the website: milliseconds between two, how long the driver has before one is let go of, and
+ * how many it may be behind. What it has been given it finishes, though the worker is stopped, and a battle opened
+ * meanwhile waits for all of it: two laptops stood still for 39 and 65 s (2026-12-29). */
 const pauseMs = 60;
 const ripeMs = 500;
+const behindGently = 2;
 /** The engine switches these on, and the browser's name for a program may go by them. */
 const extensions =
   "EXT_color_buffer_float EXT_color_buffer_half_float OES_texture_float_linear EXT_float_blend WEBGL_blend_func_extended OES_draw_buffers_indexed EXT_texture_filter_anisotropic WEBGL_provoking_vertex WEBGL_multi_draw";
@@ -51,6 +54,7 @@ self.onmessage = async ({ data: { map, gently } }: MessageEvent<{ map: string; g
         // The driver goes on with a program that says it is done, and letting go of it, or asking the context
         // to finish, holds up every page until it is: the website stuttered. So each gets time to ripen.
         await rest(pauseMs);
+        while (making.length >= behindGently && !settled(making.at(-behindGently)!)) await rest(pauseMs);
         while (making.length > ripeMs / pauseMs) gl.deleteProgram(making.shift()!);
       }
     }

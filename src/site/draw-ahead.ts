@@ -12,6 +12,7 @@ import { whenIdle } from "./dom";
 /** Milliseconds a new pick stands before its ground is begun. */
 const settleMs = 1500;
 let workers: Worker[] = [];
+let opening = false;
 const hire = (worker: Worker) => {
   worker.onerror = () => worker.terminate();
   workers.push(worker);
@@ -19,9 +20,12 @@ const hire = (worker: Worker) => {
 };
 
 /** Begins, on up to half of the machine and never on a connection or a machine that is short of room. */
-export function drawAhead(choices: ChoiceStore) {
+export async function drawAhead(choices: ChoiceStore) {
   const { deviceMemory, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
   if ((navigator.hardwareConcurrency ?? 2) < 2 || (deviceMemory ?? 8) < 4 || connection?.saveData || typeof caches === "undefined") return;
+  // Not known yet, a basic computer was given the higher levels' programs, which only kept its driver from the battle's own.
+  await basicComputer.known;
+  if (opening) return;
   draw(choices);
   let settling = 0;
   choices.listen((changed) => {
@@ -33,7 +37,7 @@ export function drawAhead(choices: ChoiceStore) {
 }
 
 function draw({ now: { field, mode } }: ChoiceStore) {
-  stopDrawing();
+  letGo();
   const of = Math.min(3, navigator.hardwareConcurrency >> 1),
     chosen = saveStore.get(saveKeys.quality) ?? "auto",
     low = chosen === "auto" ? basicComputer.on : /^(auto:)?low$/.test(chosen),
@@ -73,6 +77,10 @@ function draw({ now: { field, mode } }: ChoiceStore) {
 
 /** A battle is opening: its own workers take over. */
 export function stopDrawing() {
+  opening = true;
+  letGo();
+}
+function letGo() {
   for (const worker of workers) worker.terminate();
   workers = [];
 }

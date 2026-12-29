@@ -229,7 +229,7 @@ export function startSite(params: URLSearchParams) {
       () =>
         void loadKitScreen()
           .catch(() => {})
-          .then(() => !touchVisit.notice && whenIdle(() => (prefetchGame(), drawAhead(choices)), 4000)),
+          .then(() => !touchVisit.notice && whenIdle(() => (prefetchGame(), void drawAhead(choices)), 4000)),
       2500,
     );
   if (document.readyState === "complete") later();
