@@ -21,7 +21,7 @@ import { crossingTo, frontTrench } from "./over-the-top";
 import { eyeHeightOf } from "./crouch";
 import { viewDirection } from "./player-view";
 import { sectionOf, type Section, type SectionOrder, type Veteran } from "./section-roster";
-import { advanceRide, free, rideGoal, rideParty, standing } from "./section-ride";
+import { advanceAlong, advanceRide, alongGoal, alongUnroutable, free, rideGoal, rideParty, standing } from "./section-ride";
 import { soldierName, spareName } from "./soldier-names";
 import { botSmokeAvailable, lobSmoke } from "./smoke";
 import type { Command } from "./command";
@@ -167,6 +167,7 @@ export function advanceSections(g: Game) {
       mind.lent.clear();
       mind.called = undefined;
     }
+  if (g.sidecars.list.length) advanceAlong(g);
   for (const id of g.humanPlayerIds) {
     const p = g.players[id];
     if (!p) continue;
@@ -379,10 +380,16 @@ function beside(g: Game, at: Vec, yaw: number, side: number, back: number): Vec 
 /** What his section has this bot doing, or undefined to fight on as he would. */
 export function sectionPart(g: Game, p: Soldier): Part | undefined {
   const part = placeOf(g, p);
-  if (!part) return undefined;
+  if (!part) return ridePart(g, p);
   const mind = mindOf(g, sectionOf(g, p.id)!.leader);
   if (!mind.over.has(p.id)) return part;
   return { ...part, ...crossingTo(g.map, p, part.goal), press: true };
+}
+// In nobody's section, he may still ride along with players who have none.
+function ridePart(g: Game, p: Soldier): Part | undefined {
+  if (!g.sidecars.list.length || !free(g, p) || sectionOf(g, p.id)) return undefined;
+  const goal = alongGoal(g, p);
+  return goal && { goal, press: true, facing: p.yaw, low: false };
 }
 function placeOf(g: Game, p: Soldier): Part | undefined {
   const mine = sectionOf(g, p.id);
@@ -428,7 +435,7 @@ function nearestMan(g: Game, section: Section, at: Vec) {
 /** No route to where he was sent: over the top to it where there are trenches, or he fights on his own for a while. */
 export function sectionUnroutable(g: Game, p: Soldier) {
   const mine = sectionOf(g, p.id);
-  if (!mine) return;
+  if (!mine) return alongUnroutable(g, p);
   const mind = mindOf(g, mine.leader);
   if (frontTrench(g.map, p.team) && !mind.over.has(p.id)) {
     mind.over.add(p.id);
