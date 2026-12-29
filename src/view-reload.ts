@@ -166,6 +166,42 @@ const chauchat: ViewReloadPlan = {
   ],
 };
 
+// The self-loading rifles: rolled over, the box or the drum pulled out below,
+// a full one pushed up, and the bolt let go. `reach` is how low the magazine is held.
+const selfLoader = (reach: number): ViewReloadPlan => ({
+  hold: [
+    { t: 0 },
+    { t: 0.13, at: [-0.11, 0.09, -0.08], turn: [6, 2, 62] },
+    { t: 0.7, at: [-0.12, 0.1, -0.08], turn: [7, 2, 66] },
+    { t: 0.82, at: [-0.05, 0.06, -0.05], turn: [4, 3, 14] },
+    { t: 0.92, at: [-0.05, 0.06, -0.05], turn: [4, 3, 14] },
+    { t: 1 },
+  ],
+  magazine: [
+    { t: 0 },
+    { t: 0.16 },
+    { t: 0.24, at: [0.01, -0.09, 0.01], turn: [-10, 0, 0] },
+    { t: 0.39, at: [0.14, -0.5, 0.2], turn: [-35, 0, 20] },
+    { t: 0.42, at: [0.14, -0.5, 0.2], turn: [-35, 0, 20] },
+    { t: 0.6, at: [0, -0.09, 0], turn: [-8, 0, 0] },
+    { t: 0.68 },
+    { t: 1 },
+  ],
+  right: [
+    { t: 0, on: "home" },
+    { t: 0.14, on: "magazine", at: [0.01, -reach, 0.03], pose: "grip" },
+    { t: 0.7, on: "magazine", at: [0.01, -reach, 0.03], pose: "grip" },
+    { t: 0.81, on: "bolt", pose: "pinch" },
+    { t: 0.94, on: "bolt", pose: "pinch" },
+    { t: 1, on: "home" },
+  ],
+  left: home,
+  knocks: [
+    { t: 0.68, size: 1 },
+    { t: 0.94, size: 0.8 },
+  ],
+});
+
 // The MP 18: the left hand pulls the snail drum off its neck and pushes a full one on.
 const mp18: ViewReloadPlan = {
   hold: [
@@ -409,6 +445,9 @@ const plans: Record<string, ViewReloadPlan> = {
   mg08,
   chauchat,
   mp18,
+  farquhar: selfLoader(0.09),
+  mondragon: selfLoader(0.06),
+  winchester: selfLoader(0.06),
   luger: boxPistol(0.5),
   ruby: boxPistol(0.2),
   c96,

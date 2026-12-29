@@ -71,7 +71,9 @@ const kindOf = (role: WeaponStats["role"]): WeaponKind =>
         ? "shotgun"
         : role === "submachineGun"
           ? "smg"
-          : "serviceRifle";
+          : role === "semiAuto"
+            ? "rifle"
+            : "serviceRifle";
 const factionProfiles = new Map(
   weaponStats.map((stats) => {
     const kind = kindOf(stats.role);

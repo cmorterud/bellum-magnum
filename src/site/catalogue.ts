@@ -156,6 +156,7 @@ export const asKitMap = (field: Field) => field as unknown as MapDefinition;
 /** Each kit's name and calling, as the kit screen (a larger download) names them. */
 export const kitNames: Record<Loadout, { name: string; tagline: string }> = {
   rifleman: { name: "Rifleman", tagline: "Good at everything. Start here" },
+  assault: { name: "Assault", tagline: "Shoots fast up close" },
   marksman: { name: "Sniper", tagline: "Kills from far away" },
   periscope: { name: "Periscope sniper", tagline: "Shoots over the trench, unseen" },
   support: { name: "Machine gunner", tagline: "Pins the enemy down" },

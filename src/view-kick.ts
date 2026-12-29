@@ -82,7 +82,7 @@ export function actionRock(p: Shooter, tick: number) {
 
 /** How far back an automatic's bolt is just after a round, 0..1: its handle runs with it. */
 export function boltStroke(p: Pick<Shooter, "weapon" | "hp" | "lastShotAt" | "reloadAt">, tick: number) {
-  if ((p.weapon !== "machineGun" && p.weapon !== "smg") || p.hp <= 0 || p.reloadAt) return 0;
+  if ((p.weapon !== "machineGun" && p.weapon !== "smg" && p.weapon !== "rifle") || p.hp <= 0 || p.reloadAt) return 0;
   const t = (tick - p.lastShotAt) / (0.085 * 30);
   return t <= 0 || t >= 1 ? 0 : t < 0.4 ? Math.sin((t / 0.4) * (Math.PI / 2)) : Math.cos(((t - 0.4) / 0.6) * (Math.PI / 2));
 }

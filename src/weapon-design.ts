@@ -610,6 +610,76 @@ function mp18(): WeaponDesign {
     0.82,
   );
 }
+// The Assault class's self-loading rifles, each its own outline: Britain's
+// Farquhar-Hill hangs on a round drum, the Mondragon is long and slim with its
+// gas tube under a bare barrel, the Winchester short and deep-bodied.
+function selfLoader(family: "farquhar" | "mondragon" | "winchester"): WeaponDesign {
+  const farquhar = family === "farquhar",
+    winchester = family === "winchester";
+  const muzzle = farquhar ? -0.74 : winchester ? -0.58 : -0.76;
+  const parts: RiflePart[] = [
+    winchester
+      ? stock(0.52, 0.1, 0.17, 0.28)
+      : part("wooden stock", "stock", [0, -0.05, farquhar ? 0.12 : 0.07], [0.1, farquhar ? 0.82 : 0.94, 0.165], "walnut", [90, 0, 0]),
+    box("receiver", [0, winchester ? 0.01 : 0.022, 0.03], [winchester ? 0.066 : 0.058, winchester ? 0.125 : 0.08, winchester ? 0.32 : 0.3]),
+    round("receiver bridge", [0, winchester ? 0.05 : 0.045, 0.03], [0.06, winchester ? 0.3 : 0.28, 0.056]),
+    round("barrel", [0, 0.028, (muzzle - 0.1) / 2], [0.034, Math.abs(muzzle) - 0.1, 0.034]),
+    round("muzzle crown", [0, 0.028, muzzle + 0.015], [0.04, 0.03, 0.04], "edge"),
+    box("ejection port", [0.029, 0.052, 0.0], [0.008, 0.02, 0.09], "dark"),
+    guard(),
+    ...(winchester ? [] : [part("rear sling loop", "sling", [0.02, -0.12, 0.38], [0.009, 0.04, 0.055])]),
+    part("buttplate", "buttplate", [0, -0.09, 0.54], [0.1, 0.015, 0.165], "steel", [90, 0, 0]),
+  ];
+  if (farquhar) {
+    // The barrel runs in a long wooden hand-guard, its spring cylinder beneath.
+    parts.push(part("Farquhar long handguard", "handguard", [0, 0.034, -0.3], [0.064, 0.34, 0.046], "walnut", [90, 0, 0]));
+    parts.push(round("Farquhar fore-end", [0, -0.012, -0.37], [0.07, 0.3, 0.076], "walnut"));
+    parts.push(round("Farquhar spring tube", [0, -0.018, -0.585], [0.03, 0.15, 0.03]));
+    parts.push(...band(-0.51, [[0.074, -0.054, 0.056]]));
+    parts.push(box("Farquhar drum saddle", [0, -0.05, -0.045], [0.05, 0.05, 0.12]));
+  } else if (winchester) {
+    // A stubby fore-end over the heavy sliding weight, and the plunger that cocks it.
+    parts.push(round("Winchester fore-end", [0, -0.012, -0.25], [0.08, 0.27, 0.1], "walnut"));
+    parts.push(round("Winchester fore-end tip", [0, -0.012, -0.392], [0.07, 0.02, 0.084]));
+    parts.push(round("Winchester plunger", [0, -0.022, -0.425], [0.026, 0.05, 0.026], "edge"));
+    parts.push(box("Winchester magazine well", [0, -0.058, -0.05], [0.05, 0.03, 0.09]));
+  } else {
+    parts.push(part("Mondragon handguard", "handguard", [0, 0.034, -0.25], [0.056, 0.24, 0.04], "walnut", [90, 0, 0]));
+    parts.push(round("Mondragon gas tube", [0, -0.02, -0.5], [0.022, 0.32, 0.022]));
+    parts.push(box("Mondragon gas block", [0, 0.002, -0.62], [0.034, 0.066, 0.05]));
+    parts.push(...band(-0.38, [[0.066, -0.07, 0.054]]));
+    parts.push(box("Mondragon magazine well", [0, -0.09, -0.03], [0.05, 0.03, 0.095]));
+  }
+  return slim(
+    {
+      family,
+      kind: "rifle",
+      parts,
+      actionParts: [
+        part("bolt handle", "steel", [0.014, 0, 0], [0.012, 0.038, 0.012], "steel", [0, 0, -90]),
+        part("bolt knob", "knob", [0.036, 0, 0], [0.024, 0.024, 0.024], "edge"),
+      ],
+      magazine: farquhar
+        ? // The clockwork drum, lying across the rifle.
+          part("weapon magazine", "band", [0, -0.128, -0.045], [0.15, 0.085, 0.15], "steel", [0, 0, 90])
+        : box("weapon magazine", [0, winchester ? -0.12 : -0.145, winchester ? -0.05 : -0.03], [0.038, 0.12, 0.078]),
+      reload: "box",
+      muzzle,
+      front: muzzle + 0.05,
+      rear: -0.1,
+      // Low enough that the notch stands on the receiver.
+      sight: 0.095,
+      feed: [0, -0.2, -0.04],
+      grip: [-0.03, -0.055, winchester ? -0.24 : -0.26],
+      actionOrigin: [0.034, 0.05, 0.03],
+      boltGrip: [0.036, 0, 0],
+      lift: 0,
+      travel: 0.09,
+      soundPitch: farquhar ? 1.05 : winchester ? 0.88 : 1.14,
+    },
+    0.8,
+  );
+}
 // A trench club: a turned handle, an iron-bound head and rows of hobnails.
 // The fist closes at z 0.2, the head points down -z.
 function club(): WeaponDesign {
@@ -647,6 +717,9 @@ function club(): WeaponDesign {
 const designs = {
   trenchGun: trenchGun(),
   mp18: mp18(),
+  farquhar: selfLoader("farquhar"),
+  mondragon: selfLoader("mondragon"),
+  winchester: selfLoader("winchester"),
   club: club(),
   smle: rifle("smle"),
   periscope: periscopeRifle(),
@@ -687,6 +760,9 @@ const ids: Record<string, keyof typeof designs> = {
   "Tankgewehr M1918": "tankgewehr",
   "Trench gun": "trenchGun",
   "MP 18": "mp18",
+  "Farquhar-Hill": "farquhar",
+  "Mondragón FSK 15": "mondragon",
+  "Winchester 1907": "winchester",
   "Trench club": "club",
   P08: "luger",
   "P08 Luger": "luger",

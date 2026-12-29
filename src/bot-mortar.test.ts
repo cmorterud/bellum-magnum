@@ -33,8 +33,10 @@ describe("mortar bots", () => {
     for (const tanks of [false, true]) {
       const roles = rosterRoles(50, tanks, true);
       expect(roles.filter((r) => r === "mortar")).toHaveLength(2);
-      // Riflemen, stretcher bearers and sappers carry the plain service rifle (src/medic.ts, src/sapper.ts).
-      expect(roles.filter((r) => r === "rifleman" || r === "medic" || r === "sapper").length / 50).toBeGreaterThanOrEqual(0.7);
+      // Riflemen, stretcher bearers and sappers carry the plain service rifle, assault men a self-loader.
+      expect(
+        roles.filter((r) => r === "rifleman" || r === "medic" || r === "sapper" || r === "assault").length / 50,
+      ).toBeGreaterThanOrEqual(0.7);
       expect(roles[0]).toBe("rifleman");
     }
     expect(rosterRoles(50, false, false)).not.toContain("mortar");

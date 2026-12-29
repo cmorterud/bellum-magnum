@@ -43,6 +43,11 @@ export const shotVoices = {
   berthierCarbine: rifle({ body: 560, bright: 0.8, decay: 0.012, gain: 1 }),
   mauser: rifle({ weight: 0.95, body: 650, thump: 140, bright: 0.7, crack: 0.95, tail: 0.5 }),
   tankgewehr: rifle({ weight: 1.75, crack: 1, body: 330, thump: 85, bright: 0.7, decay: 0.018, tail: 1.2, ring: 410, gain: 1 }),
+  // The self-loaders: a rifle's crack with the action running behind it, and
+  // the Winchester's fat, slow .351 without the crack.
+  farquhar: rifle({ body: 630, thump: 140, bright: 0.6, tail: 0.5, mech: [[0.045, 1800, 0.55]] }),
+  mondragon: rifle({ weight: 0.95, body: 700, thump: 145, bright: 0.72, crack: 0.95, tail: 0.5, mech: [[0.04, 2600, 0.5]] }),
+  winchester: rifle({ weight: 0.9, crack: 0.45, body: 480, thump: 125, bright: 0.45, tail: 0.5, mech: [[0.035, 1500, 0.65]] }),
   machineGun: mg({}),
   lewis: mg({
     body: 640,
@@ -174,6 +179,9 @@ const weaponIds: Record<string, ShotKey> = {
   P08: "luger",
   "P08 Luger": "luger",
   "Mauser C96": "c96",
+  "Farquhar-Hill": "farquhar",
+  "Mondragón FSK 15": "mondragon",
+  "Winchester 1907": "winchester",
   "Trench gun": "trenchGun",
   "MP 18": "mp18",
   Ruby: "ruby",
