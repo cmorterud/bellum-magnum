@@ -202,6 +202,24 @@ async function whyItDied() {
   );
 }
 
+/** What Android says about a page that died: who ended it, and the memory there was. */
+async function whyAndroidEndedIt() {
+  const adb = (...args) => execFileSync("adb", args, { encoding: "utf8", maxBuffer: 1e8, timeout: 60_000 });
+  const log = adb("logcat", "-d");
+  await writeFile(`${out}/logcat.txt`, log);
+  const telling =
+    /lowmemorykiller|lmkd|am_kill|Killing|died|FATAL|F DEBUG|ANR in|Out ?Of ?Memory|chromium.*(ERROR|FATAL)|cr_ChildProcess|GPU process/i;
+  console.log(
+    `LOG\n${log
+      .split("\n")
+      .filter((l) => telling.test(l))
+      .slice(-60)
+      .map((l) => l.slice(0, 300))
+      .join("\n")}`,
+  );
+  console.log(adb("shell", "head -5 /proc/meminfo; dumpsys meminfo | grep -iE 'chrome|Used RAM|Free RAM' | head -20"));
+}
+
 const phone = await (simulator || mac ? simulated() : emulator ? onAndroid() : emulated());
 /** Asks the page something, again when a busy page let the first asking lapse. */
 const ask = async (fn, arg) => {
@@ -367,7 +385,7 @@ try {
 } catch (error) {
   errors.push(String(error));
   await phone.shot("failed").catch(() => {});
-  if (simulator) await whyItDied().catch((e) => console.log(String(e).slice(0, 500)));
+  if (simulator || emulator) await (simulator ? whyItDied() : whyAndroidEndedIt()).catch((e) => console.log(String(e).slice(0, 500)));
   facts.cover = await phone.run(() => document.querySelector(".loading-cover")?.textContent ?? "").catch(() => "");
 }
 await phone.close();
