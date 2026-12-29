@@ -10,6 +10,8 @@ Whether players' battles use them is the Actions variable `COOP_SERVERS` (`on` o
 - One Durable Object a room (`worker/battles/battle-server.ts`) starts the container, passes the players' sockets to it, looks at it every 30 seconds, and stops it a minute or so after the last player has gone.
 - The container (`worker/battles/Dockerfile`, `server.capnp`, `inside.ts`) runs the game's own room, `FortVauxRoom`, in workerd, Cloudflare's runtime. It can't reach the internet. What the room tells the squad list, the War Office, the statistics and the error watch goes through `links.ts` and `room-links.ts`, where a room can speak only for itself.
 
+A new server takes some seconds to start, so a page that joins by itself (Play online, a squad's next battlefield) asks for it as it opens (`POST /coop/<room>/soon`, from `src/boot.ts`), and the server starts while the page loads the battlefield. If nobody comes, it stops within about a minute.
+
 A new server plays a battle against itself for a few seconds while the first players join (`warm-up.ts`), and stops as theirs begins. Until the runtime has compiled the code used most, battles run late: held to 0.6 of a processor on a development machine, a battle's first 15 seconds were late 19% of the time without it and 3% with it (Spring Offensive and Ypres, two battles each).
 
 **The live Worker keeps the room itself, as before,** when servers are off, when the limits below are reached, when the servers are of another build than the page, or when one isn't up within 10 seconds. Players notice nothing but an occasional late battle. A room that starts in one place stays there while anyone is in it.

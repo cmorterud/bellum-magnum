@@ -14,7 +14,7 @@ import { requestOrigin } from "./origins";
 const squadJoins = new RateLimit(60, 10 * 60_000);
 
 /** The Worker's /coop/<room> addresses: joining a room, asking what it is fighting, and how it is keeping up. */
-export async function roomRequest(request: Request, env: Env): Promise<Response> {
+export async function roomRequest(request: Request, env: Env, later: (work: Promise<unknown>) => void = () => {}): Promise<Response> {
   const url = new URL(request.url);
   // GET /coop/<room>/stats: how the room is keeping up. Knowing the room's
   // name is the key, as it is for joining; it shows timings and counts only.
@@ -30,12 +30,12 @@ export async function roomRequest(request: Request, env: Env): Promise<Response>
       return new Response("Too many lookups from this address. Wait a minute.", { status: 429 });
     return (await findRoom(env, statsRoom, false)).fetch(request);
   }
-  const [, room, setup] = url.pathname.match(/^\/coop\/([^/]+)(\/setup)?$/) ?? [];
+  const [, room, ask] = url.pathname.match(/^\/coop\/([^/]+)(?:\/(setup|soon))?$/) ?? [];
   if (!room || !roomPattern.test(room)) return new Response("Room not found", { status: 404 });
-  if (!setup && request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+  if (!ask && request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
     return new Response("WebSocket required", { status: 426 });
   }
-  if (setup && request.method !== "GET") return new Response("Method not allowed", { status: 405 });
+  if (ask && request.method !== (ask === "soon" ? "POST" : "GET")) return new Response("Method not allowed", { status: 405 });
   const origin = requestOrigin(request);
   if (!roomAllowed(env, room, origin, url.hostname)) return new Response("Room unavailable", { status: 403 });
   if (env.COOP_ORIGIN && !liveRoom(env, room)) {
@@ -45,7 +45,13 @@ export async function roomRequest(request: Request, env: Env): Promise<Response>
     if ((await overLimit(env.COOP_JOIN_LIMIT, `join:${address}`)) || !squadJoins.take(address, Date.now()))
       return new Response("Too many squad connections from this address. Try again in a few minutes.", { status: 429 });
   }
-  if (!setup) return (await findRoom(env, room, true)).fetch(request);
+  if (!ask) return (await findRoom(env, room, true)).fetch(request);
+  // A page that joins by itself says so as it opens (src/boot.ts): a new battle's
+  // server starts while the page loads the battlefield, not after.
+  if (ask === "soon") {
+    later(findRoom(env, room, true));
+    return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin! } });
+  }
   // What the room is fighting, so an invite page opened without it (or on
   // another battlefield or side) can follow before anyone picks a kit.
   const answer = await askAgain(async () => (await findRoom(env, room, false)).currentSetup(), "Room setup");

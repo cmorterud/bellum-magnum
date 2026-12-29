@@ -23,7 +23,7 @@ export async function answer(request: Request, env: Env, ctx?: ExecutionContext)
       (await healthRequest(request, env)) ??
       (await cspReportRequest(request, env)) ??
       (await lobbyRequest(request, env)) ??
-      (await roomRequest(request, env))
+      (await roomRequest(request, env, later))
     );
   } catch (error) {
     // The first word of the address only: a co-op room's name is its key.
