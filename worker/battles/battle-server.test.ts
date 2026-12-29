@@ -45,6 +45,7 @@ describe("the count of battle servers", () => {
   it("starts none past the month's hours, until the next month", () => {
     const b = book({ COOP_SERVER_HOURS: "1" });
     b.ran("a", hour, true, now);
+    expect(b.hours(now)).toEqual({ hours: 1, limit: 1 });
     expect(b.claim("b", now)).toBe(false);
     expect(b.claim("b", Date.UTC(2027, 0, 1))).toBe(true);
   });

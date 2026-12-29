@@ -204,12 +204,21 @@ describe("the page", () => {
     const env = { ANALYTICS_SQL: { query } } as unknown as HealthEnv;
     expect((await healthReport(env, now * 1000, now - 3600)).loads).toMatchObject({ presses: 1, opened: 1 });
   });
+  it("asks the battle servers for their hours", async () => {
+    const env = {
+      ANALYTICS_SQL: { query: async () => ({ data: [], rows: 0, statistics: {} }) },
+      BATTLES: { hours: async () => ({ hours: 3, limit: 100 }) },
+    } as unknown as HealthEnv;
+    const { servers, checks } = await healthReport(env, now * 1000, now - 3600);
+    expect(servers).toEqual({ hours: 3, limit: 100 });
+    expect(checks.find((c) => c.id === "servers")?.level).toBe("good");
+  });
   it("is quiet when nobody has played yet", async () => {
     const env = { ANALYTICS_SQL: { query: async () => ({ data: [], rows: 0, statistics: {} }) } } as unknown as HealthEnv;
     const { checks, people, phones } = await healthReport(env, now * 1000, now - 3600);
     expect(phones!.week).toEqual({ all: 0, wanted: 0, links: 0, tried: 0 });
     expect(people!.played).toEqual({ hour: 0, day: 0, week: 0 });
-    expect(checks.map((c) => c.level)).toEqual(["quiet", "quiet", "quiet", "good", "good"]);
+    expect(checks.map((c) => c.level)).toEqual(["quiet", "quiet", "quiet", "good", "good", "unknown"]);
   });
   it("raises the alarm when Play presses never open a battle", () => {
     const rows = [1, 2, 3].flatMap((i) => [load("press", 0, 0, { visit: `v${i}` }), load("left", 50, 50, { visit: `v${i}` })]);
@@ -217,7 +226,8 @@ describe("the page", () => {
       loads: loadSummary(loadList(rows, now)),
       maps: [],
       errors: [],
-      allowance: { used: 95_000, of: 100_000 },
+      plan: null,
+      servers: null,
     });
     expect(check).toMatchObject({ level: "bad", text: "3 of 3 Play presses never opened a battle." });
   });

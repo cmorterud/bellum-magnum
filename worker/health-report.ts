@@ -1,3 +1,4 @@
+import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
 import { pattern } from "../src/error-pattern";
 import type { PlayingReply } from "../src/playing-now";
 
@@ -250,7 +251,7 @@ export function sameErrors(rows: ErrorRow[]): ErrorRow[] {
 
 export type Level = "good" | "quiet" | "look" | "bad" | "unknown";
 export interface Check {
-  id: "loads" | "lag" | "online" | "errors" | "allowance";
+  id: "loads" | "lag" | "online" | "errors" | "plan" | "servers";
   level: Level;
   text: string;
 }
@@ -269,19 +270,16 @@ export interface HealthReply {
   loads: LoadSummary | null;
   maps: MapRow[] | null;
   errors: ErrorRow[] | null;
-  allowance: { used: number; of: number } | null;
+  plan: PlanUse | null;
+  servers: ServerHours | null;
   checks: Check[];
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 const unknown = (id: Check["id"], what: string): Check => ({ id, level: "unknown", text: `${what} can't be read just now.` });
 
-/** Requests to Durable Objects the free plan gives a day, and about what a player online uses of them in a minute (60 inputs a second, 20 to a request). */
-export const freeRequests = 100_000;
-export const requestsPerPlayerMinute = 180;
-
-/** What went well and what did not in the last 24 hours. What can't be read never counts as fine. */
-export function healthChecks(r: Pick<HealthReply, "loads" | "maps" | "errors" | "allowance">): Check[] {
+/** What went well and what did not in the last 24 hours, and what online play has used this month. What can't be read never counts as fine. */
+export function healthChecks(r: Pick<HealthReply, "loads" | "maps" | "errors" | "plan" | "servers">): Check[] {
   const checks: Check[] = [];
   if (!r.loads) checks.push(unknown("loads", "How games load"));
   else if (!r.loads.presses) checks.push({ id: "loads", level: "quiet", text: "Nobody has pressed Play in the last 24 hours." });
@@ -332,14 +330,9 @@ export function healthChecks(r: Pick<HealthReply, "loads" | "maps" | "errors" | 
       text: reports ? `${plural(reports, "error report")}, ${plural(today.length, "different problem")}.` : "No errors reported.",
     });
   }
-  if (!r.allowance) checks.push(unknown("allowance", "Online play's daily allowance"));
-  else {
-    const share = r.allowance.used / r.allowance.of;
-    checks.push({
-      id: "allowance",
-      level: share > 0.9 ? "bad" : share > 0.6 ? "look" : "good",
-      text: `Online play has used about ${Math.round(share * 100)}% of today's free server allowance.`,
-    });
-  }
+  checks.push(
+    r.plan ? { id: "plan", ...planCheck(r.plan) } : unknown("plan", "What online play has used of the Cloudflare plan"),
+    r.servers ? { id: "servers", ...serverCheck(r.servers) } : unknown("servers", "The battle servers' hours"),
+  );
   return checks;
 }
