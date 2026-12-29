@@ -574,7 +574,7 @@ function runFrame(now: number) {
   // The time since the last frame began went on that one.
   fieldReports.frame(rawFrameMs, inBattle, spent);
   playingBeacon.frame(inBattle, now);
-  visitMinutes.frame(rawFrameMs, inBattle, now, coopState.client?.connection(now));
+  visitMinutes.frame(rawFrameMs, inBattle, now, coopState.client?.connection(now), spent.work + spent.draw);
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
   renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs, pacer.slowed);
   if (started && !paused && !renderReview && measuringQuality()) {

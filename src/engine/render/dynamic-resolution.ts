@@ -4,6 +4,7 @@
 //
 // - the lowest step is pixel ratio 1: exactly the old canvas, every pass
 //   included, so it never costs more than before;
+//   (On a basic computer it may be less: `least`, src/graphics-quality.ts.)
 // - it climbs a step while frames keep up with the display (or 60 fps on a
 //   faster one), and drops as soon as they don't. A step that had to be
 //   dropped is barred for a while, doubling each time, so it doesn't see-saw
@@ -81,7 +82,7 @@ export interface CostGauge {
 }
 
 export class DynamicResolution {
-  // Lowest scale: pixel ratio 1 as a share of the screen's ratio.
+  // Lowest scale: pixel ratio 1 (or `least`) as a share of the screen's ratio.
   readonly floor: number;
   level = 0;
   private samples: number[] = [];
@@ -96,9 +97,11 @@ export class DynamicResolution {
     private maxRatio: number,
     private rules = dynamicResolutionRules,
     private gauge?: CostGauge,
+    /** The pixel ratio of the lowest step: under 1 on a computer that can't keep up at 1. */
+    least = 1,
   ) {
     this.maxRatio = Math.max(1, maxRatio);
-    this.floor = 1 / this.maxRatio;
+    this.floor = Math.min(1, least) / this.maxRatio;
     this.barMs = rules.barMs;
   }
   get scale() {
@@ -114,7 +117,7 @@ export class DynamicResolution {
     const larger = (this.scaleAt(step) / this.scale) ** 2;
     return ms === null || ms * larger <= budget * (this.dropped.has(step) ? this.rules.fitsAgain : this.rules.fits);
   }
-  // The canvas pixel ratio for the current step: 1 up to the screen's ratio.
+  // The canvas pixel ratio for the current step: `least` up to the screen's ratio.
   get pixelRatio() {
     return this.scale * this.maxRatio;
   }

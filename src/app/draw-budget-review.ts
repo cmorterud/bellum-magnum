@@ -73,7 +73,8 @@ export const drawBudgetReview = (page: ReviewPage) => ({
   draw: () => {
     page.renderer.scheduleShadowCascades = () => {
       const light = page.renderer.sun?.light;
-      if (light?.castShadows && light.numCascades > 1) light.shadowUpdateOverrides = Array(light.numCascades).fill(1);
+      if (light?.castShadows && (light.numCascades > 1 || light.shadowUpdateOverrides))
+        light.shadowUpdateOverrides = Array(light.numCascades).fill(1);
     };
     page.renderer.draw(page.game, 1, 1 / 30, false);
   },
