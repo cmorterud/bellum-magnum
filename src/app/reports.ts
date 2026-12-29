@@ -13,7 +13,9 @@ import { thisVisit } from "../this-visit";
 import { battleMode, coopEndpoint, coopMode } from "./params";
 import { drill, training, editorPatches, map, gameMode, teamSize } from "./page-map";
 import { activeQuality } from "./graphics-choice";
-import { renderer } from "./battle-state";
+import { renderer, simWorker } from "./battle-state";
+import { frameCost } from "../engine/render/frame-cost";
+import { machineSays, machineText } from "../visit-machine";
 
 // The War Office tally of the whole war (src/war-tally.ts) lives on the co-op Worker.
 export const warOffice = new TallyClient(coopEndpoint);
@@ -108,13 +110,26 @@ thisVisit.gameReports = fieldReports.enabled;
 fieldReports.heard = (message) => thisVisit.step("error", message);
 /** What he does in each battle; training's exercises are not one. */
 export const battleNotes = thisVisit.enabled && !training ? new BattleNotebook((text, n) => thisVisit.step("notes", text, n)) : undefined;
+let battleSpent = { by: simWorker, ms: 0, at: 0 };
+/** What the last minute asked of this machine (src/visit-machine.ts). */
+function machineMinute(workMs: number) {
+  const device = renderer?.app.graphicsDevice,
+    now = performance.now(),
+    ms = simWorker?.spentMs ?? 0,
+    before = battleSpent;
+  battleSpent = { by: simWorker, ms, at: now };
+  return machineText({
+    workMs,
+    picture: device?.maxPixelRatio ?? 1,
+    chipMs: renderer && frameCost(renderer.app).glance(),
+    battle: simWorker && before.by === simWorker && before.at ? (ms - before.ms) / (now - before.at) : undefined,
+    graphics: device ? Object.values(device._vram).reduce((sum, bytes) => sum + bytes, 0) : 0,
+    ...machineSays(),
+  });
+}
 export const visitMinutes = new VisitMinutes(
   (n, workMs) => {
-    thisVisit.step(
-      "minute",
-      `work ${workMs.toFixed(1)}, picture ${Math.round(100 * (renderer?.app.graphicsDevice.maxPixelRatio ?? 1))}%`,
-      n,
-    );
+    thisVisit.step("minute", machineMinute(workMs), n);
     battleNotes?.tell();
   },
   (at) => {
@@ -122,6 +137,12 @@ export const visitMinutes = new VisitMinutes(
     return thisVisit.touchedSince(at);
   },
 );
+/** A battle starts: so does its first minute. */
+export function beginMinutes(now: number) {
+  // What came before was the loading.
+  machineMinute(0);
+  visitMinutes.begin(now);
+}
 thisVisit.lastWord = () => {
   visitMinutes.end(performance.now());
   battleNotes?.tell();

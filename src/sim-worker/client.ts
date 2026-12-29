@@ -28,6 +28,8 @@ export class SimWorkerClient {
   private ready?: (value: { snapshot: Snapshot; local: LocalSoldierSnapshot } | string) => void;
   /** Steps sent and not yet come back. */
   inFlight = 0;
+  /** Milliseconds the worker has spent on the battle so far. */
+  spentMs = 0;
   /** How far each input steps the battle. */
   stepTicks: StepTicks = 1;
   failed?: string;
@@ -49,6 +51,7 @@ export class SimWorkerClient {
         // The last of a battle already left behind.
         if (this.ready) return;
         this.inFlight -= message.events.length;
+        this.spentMs += message.ms;
         const { snapshot } = message;
         this.results.push({ ...message, snapshot: snapshot && { ...snapshot, players: this.soldiers.unpack(snapshot.players) } });
         this.playout.arrive(message.tick);

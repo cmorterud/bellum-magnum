@@ -24,6 +24,9 @@ export class FrameCost {
   private asked = false;
   private open = false;
   private seen = 0;
+  // A few pictures timed for `glance`, whoever else asks and rests meanwhile.
+  private glances = 0;
+  private glanced: number[] = [];
   constructor(
     private device: Device,
     private timer: Timer | null,
@@ -42,13 +45,29 @@ export class FrameCost {
     this.times = [];
     this.seen = 0;
   }
+  /** Middle time in ms of the pictures timed since the last glance, undefined if there were none; and has the next few timed. */
+  glance() {
+    const seen = this.glanced.sort((a, b) => a - b),
+      middle = seen[seen.length >> 1];
+    this.glanced = [];
+    this.glances = this.timer ? frameCostRules.pictures : 0;
+    return middle;
+  }
+  private get wanted() {
+    return this.asked && this.times.length + this.waiting.length < frameCostRules.pictures;
+  }
+  private keep(ms: number) {
+    if (this.asked) this.times.push(ms);
+    if (this.glanced.length < frameCostRules.pictures) this.glanced.push(ms);
+  }
   begin() {
     const { gl, gpuProfiler } = this.device;
     if (!gl || !this.timer || gpuProfiler?.enabled) return;
     this.collect(gl, this.timer);
-    if (!this.asked || this.times.length + this.waiting.length >= frameCostRules.pictures) return;
+    if (!this.wanted && !this.glances) return;
     const query = gl.createQuery();
     if (!query) return;
+    if (this.glances) this.glances--;
     gl.beginQuery(this.timer.TIME_ELAPSED_EXT, query);
     this.waiting.push(query);
     this.open = true;
@@ -67,7 +86,7 @@ export class FrameCost {
     const broken = gl.getParameter(timer.GPU_DISJOINT_EXT);
     while (this.waiting.length && (broken || gl.getQueryParameter(this.waiting[0], gl.QUERY_RESULT_AVAILABLE))) {
       const query = this.waiting.shift()!;
-      if (!broken && this.asked) this.times.push(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6);
+      if (!broken) this.keep(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6);
       gl.deleteQuery(query);
     }
   }
