@@ -16,6 +16,10 @@ A new server plays a battle against itself for a few seconds while the first pla
 
 It is a Worker of its own because containers need a wider key than the live site's deploy key.
 
+## Where servers run
+
+Cloudflare picks the place. It usually keeps a room's Durable Object near whoever asked for it first, but doesn't promise that the container runs beside it. So each server leaves a line in `coop_room_stats` when it stops: its data center, the ones its players came in through, and their round trips (`server-place.ts`). The **Co-op rooms (history)** workflow lists them under "Battle servers", and a battle's `/stats` says where it runs. Nothing finer than a data center is kept.
+
 ## What it may cost
 
 A server has one processor and 1 GiB of memory. Memory is charged by the size asked for, 0.9 cents an hour, and processor time as it is used, 7 cents for an hour of a busy one. A two-player battle uses about a quarter: about 3 cents an hour in all. The $5 a month plan includes 25 GiB-hours and 375 processor-minutes, about 25 hours of such battles. Data sent costs 2.5 cents a GB after the first TB.

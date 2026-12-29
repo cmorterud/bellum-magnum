@@ -26,5 +26,9 @@ const game :Workerd.Worker = (
     (name = "BUILD", fromEnvironment = "BUILD"),
     (name = "COOP_SQUADS", fromEnvironment = "COOP_SQUADS"),
     (name = "COOP_TICK_RATE", fromEnvironment = "COOP_TICK_RATE"),
+    # Where Cloudflare started the container; it sets these itself.
+    (name = "CLOUDFLARE_LOCATION", fromEnvironment = "CLOUDFLARE_LOCATION"),
+    (name = "CLOUDFLARE_REGION", fromEnvironment = "CLOUDFLARE_REGION"),
+    (name = "CLOUDFLARE_COUNTRY_A2", fromEnvironment = "CLOUDFLARE_COUNTRY_A2"),
   ],
 );

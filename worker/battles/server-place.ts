@@ -1,0 +1,33 @@
+// Where a battle's server ran and where its players came in, to see whether
+// Cloudflare puts servers near them: it promises neither that a container runs
+// near its Durable Object nor near anybody. Data centres only, never an address.
+export type ServerPlaceEnv = { CLOUDFLARE_LOCATION?: string; CLOUDFLARE_REGION?: string; CLOUDFLARE_COUNTRY_A2?: string };
+export const serverPlace = (env: ServerPlaceEnv) => ({
+  location: env.CLOUDFLARE_LOCATION ?? null,
+  region: env.CLOUDFLARE_REGION ?? null,
+  country: env.CLOUDFLARE_COUNTRY_A2 ?? null,
+});
+export type RoomStatus = { map: string | null; pings: (number | null)[] };
+/** What a look at the server answers (battle-server.ts, alarm). */
+export type ServerLook = RoomStatus & { used: boolean; server: ReturnType<typeof serverPlace> };
+
+/** What is remembered of a battle until its server stops. entries: the first is the player it was started for. */
+export type Whereabouts = { entries?: string[]; map?: string; pings?: number[]; server?: ServerLook["server"] };
+const mostEntries = 32;
+export const cameIn = (seen: Whereabouts, entry: string): Whereabouts =>
+  (seen.entries?.length ?? 0) < mostEntries ? { ...seen, entries: [...(seen.entries ?? []), entry] } : seen;
+/** The last look that found players measured is the one that counts. A server started before a deploy may tell less. */
+export function looked(seen: Whereabouts, { map, pings = [], server }: Partial<ServerLook>): Whereabouts {
+  const measured = pings.filter((ping) => ping !== null);
+  return { ...seen, ...(server ? { server } : {}), ...(map ? { map } : {}), ...(measured.length ? { pings: measured } : {}) };
+}
+
+/** One line a server in coop_room_stats, laid out as the room's own (worker/room-points.ts). */
+export function whereaboutsPoint(room: string, seen: Whereabouts): AnalyticsEngineDataPoint {
+  const pings = seen.pings ?? [];
+  return {
+    indexes: [room.slice(0, 16)],
+    blobs: ["server", seen.map ?? "", "", JSON.stringify({ server: seen.server, entries: seen.entries ?? [], pings })],
+    doubles: [0, 0, seen.entries?.length ?? 0, Math.max(0, ...pings)],
+  };
+}
