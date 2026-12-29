@@ -88,12 +88,11 @@ import { readParty, type Party } from "./party-id";
 // 122: each player's look (src/player-look.ts), the vote for the next battlefield (src/coop/ballot.ts), parties (src/coop/party.ts).
 // 123: a decided battle plays out on the field before it is over (src/battle-close.ts): phase "ending" and
 // Snapshot.close, with players still walking until "ended".
-// 124: the church tower's belfry and what it leaves (src/spring-offensive-map.ts): boxes both ends walk on.
+// 124: the church tower's belfry and what it leaves (src/spring-offensive-map.ts): boxes both ends walk on. 130: that map's covered ways.
 // 125: Ypres's flood ends at its banks, which no shell digs through (src/standing-water.ts): who wades, and where.
 // 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
 // 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
 // 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round.
-// 130: Spring Offensive's covered ways go on and have new slopes out (src/spring-offensive-map.ts): the ground both ends walk on.
 export const coopProtocol = 130;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
