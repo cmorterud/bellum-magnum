@@ -489,7 +489,14 @@ async function play() {
 }
 
 await mkdir(outDir, { recursive: true });
-const browser = await launchBrowser(browserName, { args: [...glArgs(), "--mute-audio", ...(process.env.CI ? [] : ["--no-sandbox"])] });
+const browser = await launchBrowser(browserName, {
+  args: [
+    ...glArgs(),
+    "--mute-audio",
+    ...(process.env.BROWSER_LOG ? ["--enable-logging=stderr"] : []),
+    ...(process.env.CI ? [] : ["--no-sandbox"]),
+  ],
+});
 try {
   // A fresh browser: nothing stored, nobody who has played before.
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -517,7 +524,16 @@ try {
       },
       true,
     );
-    addEventListener("webglcontextlost", () => say("lost the graphics card"), true);
+    addEventListener(
+      "webglcontextlost",
+      () => {
+        const g = window.__battle?.()?.game;
+        say(
+          `lost the graphics card (${JSON.stringify({ moment: g?.moment, craters: g?.craters?.length, vram: window.__matchState?.().vram })})`,
+        );
+      },
+      true,
+    );
     addEventListener("webglcontextrestored", () => say("has the graphics card back"), true);
     // Whether the game let the mouse go, and where, or the browser took it.
     const letGo = document.exitPointerLock;

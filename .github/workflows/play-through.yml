@@ -179,7 +179,22 @@ jobs:
         env:
           PLAY_BROWSER: chrome
           BROWSER_GPU: "1"
-        run: node tools/first-battle.mjs playtest-artifacts/first-battle
+          BROWSER_LOG: "1"
+          DEBUG: pw:browser
+        run: node tools/first-battle.mjs playtest-artifacts/first-battle 2> browser.log
+      - name: What the browser and the graphics driver said
+        if: failure()
+        run: |
+          grep -v "CONSOLE" browser.log | grep -i "gpu\|exit_code\|crash\|metal\|memory\|error" | tail -60 || true
+          for dir in ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports; do
+            ls -lt "$dir" 2>/dev/null | head -8
+            for report in $(ls -t "$dir"/*.ips 2>/dev/null | head -3); do
+              echo "== $report"
+              head -c 6000 "$report"
+              echo
+            done
+          done
+          vm_stat | head -12
       - name: Summary
         if: always()
         run: cat playtest-artifacts/first-battle/summary.md >> "$GITHUB_STEP_SUMMARY" || true
