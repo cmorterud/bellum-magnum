@@ -384,7 +384,8 @@ try {
     const result = { host: value(host, "You"), guestSeenByHost: value(host, ownName.source), guest: value(guest, "You") };
     return Object.values(result).every(Number.isFinite) && result;
   };
-  const pings = await waitFor("both players' latency in the corner", latencies, 10_000);
+  // A second and more each way on two slow runners at once (2026-12-29), so half a minute.
+  const pings = await waitFor("both players' latency in the corner", latencies, 30_000);
   assert.ok(pings.guest > 2 * guestLag.baseMs, `guest latency ${pings.guest} ms includes the simulated lag`);
   assert.ok(pings.guestSeenByHost > 2 * guestLag.baseMs, "the host sees the guest's latency");
   // On a big battlefield a shared CI runner's simulation load (32 a side in the
@@ -868,7 +869,19 @@ try {
     const before = (await state(first)).players[2];
     await key(third, "KeyW");
     try {
-      await waitFor("the host sees the third player move", async () => moved(before, (await state(first)).players[2]) > 0.65);
+      // Four browsers share the machine by now, and the third has only just joined.
+      await waitFor("the host sees the third player move", async () => moved(before, (await state(first)).players[2]) > 0.65, 60_000);
+    } catch (error) {
+      const seat = (view) => ({ tick: view?.tick, ...view?.players?.[2] });
+      console.log(
+        "The third player stood",
+        before,
+        "then on the host",
+        seat(await state(first)),
+        "and on their own page",
+        seat(await state(third)),
+      );
+      throw error;
     } finally {
       await key(third, "KeyW", "keyup");
     }
