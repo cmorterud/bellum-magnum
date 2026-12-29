@@ -264,5 +264,6 @@ describe("field guns", () => {
     expect(g.players[gun.operator!].loadout).toBe("rifleman");
     expect(events.some((e) => e.type === "fieldGun" && e.phase === "fire" && e.shell === "ap")).toBe(true);
     expect(tank.state).toBe("wreck");
-  });
+    // Up to a minute of battle: 3 to 5 s on GitHub's machines.
+  }, 30_000);
 });
