@@ -59,7 +59,7 @@
         Keep this page true to the code. What it describes lives in:
           browser storage: src/save-store.ts (saveKeys, savedPictures), src/coop/client.ts (reconnect token), src/war-tally.ts (backoff)
           play counts: src/analytics.ts, docs/ANALYTICS.md
-          field reports: src/field-reports.ts, worker/field-reports.ts
+          field reports: src/field-reports.ts, src/open-pages.ts, worker/field-reports.ts, worker/server-faults.ts
           who is playing now: src/playing-now.ts, worker/playing-now.ts
           Training board: src/training-leaderboard.ts, worker/leaderboard.ts
           War Office tally: src/war-tally.ts, worker/war-office.ts
@@ -68,7 +68,7 @@
       -->
       <article id="privacy">
         <h1>Privacy and contact</h1>
-        <p class="byline">Last updated 28 December 2026</p>
+        <p class="byline">Last updated 29 December 2026</p>
 
         <p class="lede">Bellum Magnum is a free game you play in your browser. There are no accounts, no sign-in, no advertising and no tracking cookies. This page says what the game keeps, what it counts, and how to get in touch.</p>
 
@@ -87,6 +87,7 @@
           <li><b>Training:</b> lessons finished and your best course times, plus a random id that keeps one row per browser on the Training board.</li>
           <li><b>Public battle removals:</b> battles whose players voted you out, and when that ends.</li>
           <li><b>Map editor drafts</b>, if you use the editor.</li>
+          <li><b>Open pages:</b> while the game is on screen, a note of what it is doing (the battlefield, the mode, your graphics settings and graphics card, how far into the battle). It is deleted when you close or leave the page. If the page crashes, the note is still there on your next visit, and the game sends it as a field report (below) and deletes it.</li>
           <li><b>Drawn textures:</b> the surfaces of the battlefields (brick, soil, leaves) and the shape of the ground and houses of the last few you played, which your browser works out itself, so the next battle opens sooner. They take up to about 300 MB, are the same for everybody and say nothing about you.</li>
         </ul>
         <p>For the length of a visit the game also keeps a co-op reconnect token (so a dropped connection can take your seat back) a note to stop calling an unreachable server for a while, and a random number that counts your visit once (see "Who is playing now" below). These go when you close the tab, except that the token is kept for one more minute, so that opening the invite again gives you your seat back.</p>
@@ -95,14 +96,14 @@
         <h2 id="counts">What is counted</h2>
         <p>The public site counts visits with <a href="https://www.goatcounter.com" rel="noopener">GoatCounter</a>, a privacy-friendly counter that sets no cookies and stores no identifier in your browser. It records page views, the site that sent you, and events such as a battle started, a battle finished and its result, a Training lesson, a co-op room joined, or how far a first battle got (began, first shot, first flag, results). GoatCounter's own handling is described in <a href="https://www.goatcounter.com/help/privacy" rel="noopener">its privacy policy</a>.</p>
         <p>Cloudflare, which serves the site, also measures how fast its pages load with <a href="https://developers.cloudflare.com/web-analytics/" rel="noopener">Cloudflare Web Analytics</a>, and says it doesn't track people from one site to another.</p>
-        <p>The game also sends <b>field reports</b> to its own server: script errors (cut to a short message and file names), and after a battle of at least 20 seconds a summary of how smoothly it ran. A report carries the battlefield and mode, graphics settings, the graphics card name, core count, screen scale, and a browser and system family such as "firefox" and "windows". Cloudflare adds the country. No address, identifier or cookie is stored with it. Reports are kept for three months.</p>
+        <p>The game also sends <b>field reports</b> to its own server: script errors (cut to a short message and file names), a page that crashed (sent on your next visit, with how far into the battle it was), and after a battle of at least 20 seconds a summary of how smoothly it ran. A report carries the battlefield and mode, graphics settings, the graphics card name, core count, screen scale, and a browser and system family such as "firefox" and "windows". Cloudflare adds the country. No address, identifier or cookie is stored with it. Reports are kept for three months.</p>
         <p><b>Who is playing now:</b> while you are in a battle or in training, the game tells its own server about once a minute, and once more when you close the page. It sends the map, the mode, whether you are alone, training, in co-op or in a public battle, and two random numbers: one for this visit, so that several battles count as one person, and one for the battle. Nothing in it says who you are, and no address is stored with it. Only whoever runs the game can see the count, and it is deleted after two days.</p>
         <p>The <b>War Office</b> board on the front page adds every battle's totals (casualties, flags taken and so on) to one shared tally for the whole war. Only the numbers are sent, nothing that says who sent them.</p>
 
         <h2 id="online">Co-op, public battles and the Training board</h2>
         <p>Online play runs on Cloudflare Workers. Like any web server, Cloudflare sees your IP address when your browser connects. The game uses it only for rate limits (so one address can't flood a room or a board), held in memory and not saved.</p>
         <ul>
-          <li><b>Co-op and public battles:</b> the server receives your inputs, your chosen kit and your votes while you play, and which players came into a public battle together, and other players in the battle see your soldier with his made-up name (the generated one in your service record, without its number), his rank, and the earned kit and ribbons he wears. The server keeps these only while you are in the room. Rooms record technical statistics (tick rate, ping, bandwidth, player count, battlefield) for three months to keep matches smooth. These name a room by a short internal id, never a private room's code or any player's name.</li>
+          <li><b>Co-op and public battles:</b> the server receives your inputs, your chosen kit and your votes while you play, and which players came into a public battle together, and other players in the battle see your soldier with his made-up name (the generated one in your service record, without its number), his rank, and the earned kit and ribbons he wears. The server keeps these only while you are in the room. Rooms record technical statistics (tick rate, ping, bandwidth, player count, battlefield) and the server's own errors for three months to keep matches smooth. These name a room by a short internal id, never a private room's code or any player's name.</li>
           <li><b>Reports and vote-kicks in public battles:</b> a report or vote records the seat involved, the reason and that seat's match numbers, kept with the room statistics. If players vote someone out, the room stores a short one-way hash of that player's IP address and the room's name for 30 minutes, so they can't rejoin that battle straight away. The address itself is not stored.</li>
           <li><b>Training board:</b> if you post a course time, the board keeps your browser's random id, your generated soldier name, the time and the date. It also keeps a one-way hash of your IP address to limit how often one address can post.</li>
         </ul>
