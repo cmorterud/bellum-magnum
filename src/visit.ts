@@ -24,7 +24,6 @@ export const gameParams = [
   "zerohour",
   "intro",
   "factions",
-  "rifles",
   "record",
   "tank",
   "simworker",

@@ -10,7 +10,6 @@ import type { TrainingArrival } from "../training";
 import { saveStore, saveKeys } from "../save-store";
 import { settleOpenBattle, saveRecord } from "../career";
 import { battlePerformance } from "../engine/battle-performance";
-import { tryRifles } from "../rifle-trial";
 import { Game } from "../simulation";
 import { ListenedCollision } from "../collision-world";
 import type { Work } from "../engine/sliced-work";
@@ -40,7 +39,7 @@ import {
   offensiveNotices,
   valourView,
 } from "./page-shell";
-import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview, rifleRule } from "./params";
+import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview } from "./params";
 import { training, map, teamSize, headquarters } from "./page-map";
 import {
   keys,
@@ -268,7 +267,6 @@ function newBattle() {
     battleLevel(),
     { map, ...battleChoices() },
   );
-  tryRifles(battle, rifleRule);
   battle.selectLoadout(battle.localPlayer, chosenLoadout);
   // Reviews and exercises end as soon as they are decided.
   if (!training && !renderReview) battle.closingTicks = closeRules.ticks;

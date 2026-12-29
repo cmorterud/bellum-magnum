@@ -5,7 +5,6 @@ import { readParty } from "../coop/party-id";
 import { isBattleRoom, isSquadRoom } from "../coop/squads";
 import { battlePerformance } from "../engine/battle-performance";
 import { factionOverride, parseFactionOverride } from "../loadouts";
-import { parseRifleRule } from "../rifle-trial";
 
 export const params = new URLSearchParams(location.search);
 // The browser's storage through the save store (src/save-store.ts): never throws.
@@ -55,8 +54,6 @@ export const drawingOff = coopMode && params.get("render") === "0";
 export const perfAlwaysOn = battlePerformance.enabled;
 // ?factions=anzac,ottoman (or =gallipoli) dresses both sides of any map in other armies.
 if (!coopMode) Object.assign(factionOverride, parseFactionOverride(params.get("factions")));
-// ?rifles=one (or near, mine): a battle against bots under a trial rule for the rifles (src/rifle-trial.ts).
-export const rifleRule = coopMode ? undefined : parseRifleRule(params.get("rifles"));
 export const renderReview = autoplay && params.has("playtest") && params.has("renderReview");
 export const duration = Number(params.get("duration") ?? 480);
 // The battlefield you last deployed to opens the next visit (main.ts start()).

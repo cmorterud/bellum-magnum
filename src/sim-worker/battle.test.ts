@@ -6,7 +6,6 @@ import { idle } from "../command";
 import { prepareNavigation } from "../navigation";
 import { loadCoopBattle } from "../coop/maps";
 import { coopMapRevision } from "../coop/protocol";
-import { rifleTrial } from "../rifle-trial";
 import { Game } from "../simulation";
 import { WorkerBattle } from "./battle";
 import { applySimResult } from "./client";
@@ -54,12 +53,6 @@ describe("solo battle in a worker", () => {
     const page = battlefields.find((m) => m.id === "railhead")!;
     const { map } = await loadCoopBattle("railhead", "map");
     expect(coopMapRevision(map)).toBe(coopMapRevision(page));
-  });
-
-  it("carries a rifle trial into the battle it runs", async () => {
-    const { map } = await loadCoopBattle(battle.map, battle.mode);
-    expect(rifleTrial(new WorkerBattle({ ...battle, rifles: "one" }, map).game)).toBe("one");
-    expect(rifleTrial(new WorkerBattle(battle, map).game)).toBeUndefined();
   });
 
   it("keeps the page's copy in step with the battle it runs", async () => {

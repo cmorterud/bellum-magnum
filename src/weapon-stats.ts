@@ -86,6 +86,8 @@ export interface WeaponStats {
   reserve: number;
   reloadSeconds: number;
   damage: Record<HitZone, number>;
+  // What a hit to the chest does when a bot fires it, where that is less than a player's.
+  botChest?: number;
   // Pistols and carbines lose damage past this range (metres).
   falloff?: { start: number; end: number; minimum: number };
   summary: string;
@@ -96,12 +98,15 @@ export interface WeaponStats {
   armour?: { hull: number; slit: number; crew: number; crewDamage: number };
 }
 
-// A rifle chest hit leaves a full-health soldier standing; the head still kills (#31).
-const rifleDamage = { head: 150, chest: 85, stomach: 65, arms: 35, legs: 40 };
+// A bolt-action rifle's chest hit kills when a player fires it (Cody, 2026-12-29).
+// A bot's leaves a man at full health standing (#31), since most of what hits a
+// player is a bot's rifle; the head kills from anyone.
+const rifleDamage = { head: 150, chest: 120, stomach: 65, arms: 35, legs: 40 };
 // The Assault rifles: a shot for every pull of the trigger, so three to the chest
 // up close and four across a field (Cody, 2026-12-29).
 const semiAutoDamage = { head: 100, chest: 40, stomach: 36, arms: 22, legs: 25 };
 const semiAutoFalloff = { start: 40, end: 80, minimum: 0.7 };
+const botRifleChest = 85;
 const scopedDamage = { head: 150, chest: 120, stomach: 80, arms: 45, legs: 50 };
 const machineGunDamage = { head: 70, chest: 38, stomach: 34, arms: 20, legs: 22 };
 const pistolFalloff = { start: 25, end: 50, minimum: 0.6 };
@@ -222,6 +227,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 2.2,
     damage: rifleDamage,
+    botChest: botRifleChest,
     summary: "Twice the magazine of its rivals, at the cost of a longer reload.",
   },
   {
@@ -259,6 +265,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 40,
     reloadSeconds: 3.2,
     damage: rifleDamage,
+    botChest: botRifleChest,
     summary: "Fires over the parapet with your head below it. A slow, loose aim, and the top mirror can be shot away.",
   },
   {
@@ -307,6 +314,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: { ...rifleDamage, stomach: 70 },
+    botChest: botRifleChest,
     summary: "Fastest bullet and the hardest stomach hit; five rounds a clip.",
   },
   {
@@ -321,6 +329,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: { ...rifleDamage, stomach: 70 },
+    botChest: botRifleChest,
     falloff: carbineFalloff,
     summary: "Short and quick to work in corridors; loses damage across open ground.",
   },
@@ -383,6 +392,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: rifleDamage,
+    botChest: botRifleChest,
     summary: "Standard French rifle; the slowest rifle bullet.",
   },
   {
@@ -397,6 +407,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: rifleDamage,
+    botChest: botRifleChest,
     falloff: carbineFalloff,
     summary: "Short and quick to work in corridors; loses damage across open ground.",
   },
@@ -527,6 +538,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 60,
     reloadSeconds: 1.6,
     damage: rifleDamage,
+    botChest: botRifleChest,
     summary: "A quick five-round clip and a quick reload.",
   },
   {
@@ -598,6 +610,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 50,
     reloadSeconds: 2.2,
     damage: rifleDamage,
+    botChest: botRifleChest,
     armour: { hull: 16, slit: 1.6, crew: 0.08, crewDamage: 25 },
     summary: "A service rifle loaded with steel-cored rounds: many hits wear a tank down, and the vision slits are its weak spot.",
   },
@@ -636,6 +649,7 @@ export const weaponStats: WeaponStats[] = [
     reserve: 50,
     reloadSeconds: 1.6,
     damage: rifleDamage,
+    botChest: botRifleChest,
     armour: { hull: 16, slit: 1.6, crew: 0.08, crewDamage: 25 },
     summary: "The service rifle with steel-cored rounds: many hits wear a tank down, and the vision slits are its weak spot.",
   },
@@ -655,11 +669,12 @@ export const shotInterval = (w: WeaponStats) => Math.round((60 * weaponTicksPerS
 export const reloadDuration = (w: WeaponStats) => Math.round(w.reloadSeconds * weaponTicksPerSecond);
 export const gameRateOfFire = (w: WeaponStats) => (60 * weaponTicksPerSecond) / shotInterval(w);
 
-export function damageAt(w: WeaponStats, zone: HitZone, distance = 0) {
-  const falloff = w.falloff;
-  if (!falloff || distance <= falloff.start) return w.damage[zone];
+export function damageAt(w: WeaponStats, zone: HitZone, distance = 0, byBot = false) {
+  const falloff = w.falloff,
+    full = (byBot && zone === "chest" && w.botChest) || w.damage[zone];
+  if (!falloff || distance <= falloff.start) return full;
   const progress = Math.min(1, (distance - falloff.start) / (falloff.end - falloff.start));
-  return w.damage[zone] * (1 - progress * (1 - falloff.minimum));
+  return full * (1 - progress * (1 - falloff.minimum));
 }
 
 // Times begin with the first hit; reloads are included if the magazine runs dry.

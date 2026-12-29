@@ -21,7 +21,6 @@ import { rankedName } from "../ranked-name";
 import { jobLine } from "../job-view";
 import { kitName } from "../loadout-picker";
 import { factionFor, factions } from "../loadouts";
-import { rifleRules, rifleTrial } from "../rifle-trial";
 import { flagStatus, flagsTaken } from "../offensive";
 import { ordersLine } from "../orders-hud";
 import { objectiveVerb } from "../objective-markers";
@@ -171,7 +170,7 @@ export function scoreLineHTML(g: Game, training?: TrainingSession) {
 
 export function battleHTML(g: Game, table: string) {
   const rows = objectiveRows(g);
-  return `<div class="pause-orders"><small>Your orders</small><p>${escape(battleOrders(g))}</p>${rifleTrial(g) ? `<p>Rifle trial: ${escape(rifleRules[rifleTrial(g)!].toLowerCase())}.</p>` : ""}</div>
+  return `<div class="pause-orders"><small>Your orders</small><p>${escape(battleOrders(g))}</p></div>
     ${
       rows.length
         ? `<ul class="pause-flags" aria-label="${g.mission ? "Jobs" : "Flags"}">${rows

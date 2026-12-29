@@ -20,7 +20,7 @@ export type AnalyticsEnv = {
 };
 
 const siteCode = /^[a-z0-9-]{2,50}$/;
-const reviewParams = ["autoplay", "demo", "playtest", "renderReview", "coopReview", "perf", "rifles"];
+const reviewParams = ["autoplay", "demo", "playtest", "renderReview", "coopReview", "perf"];
 
 /** The GoatCounter count endpoint, or undefined when nothing should be sent. */
 export function countEndpoint(env: AnalyticsEnv): string | undefined {
