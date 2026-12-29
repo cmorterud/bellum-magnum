@@ -28,6 +28,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Lettering looks like memorial capitals, not military stencils.
 - The Training Grounds' time trial is the shoot house: a short run, room to room past pop-up figures, after the first level of Call of Duty 4 but never a ship. The ten exercises have no clock.
 - Every map is printed as a 1910s lithograph poster, from one set of inks, laid on at half strength (full looked "deep fried"). [docs/ART_STYLE.md](docs/ART_STYLE.md) says how, and what a new map or model needs.
+- Our own limit on battles at once is only the most the lobby can hold (1,000). Cloudflare's allowance and spending limits hold the cost down, and players are told plainly when online play is refused.
 - Freezes and hitches are the worst thing for the game. No long job runs on the page or in one server tick: slice it (`src/engine/sliced-work.ts`) or move it to a worker.
 
 ## Code rules

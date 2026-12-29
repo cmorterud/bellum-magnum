@@ -3,6 +3,7 @@ import { testYard } from "../map";
 import { CoopClient } from "./client";
 import { loadCoopMap } from "./maps";
 import { allCopies, coopSetup, encodeState } from "./protocol";
+import { unanswered } from "./squads";
 import { CoopRoom } from "./room";
 
 // The page's socket, played by the test.
@@ -85,7 +86,7 @@ it("tries again when the first connection goes unanswered", () => {
 it("gives up with a message when no connection holds", () => {
   const callbacks = join();
   vi.advanceTimersByTime(30_000);
-  expect(callbacks.error).toHaveBeenCalledExactlyOnceWith("The connection to the squad closed.", undefined);
+  expect(callbacks.error).toHaveBeenCalledExactlyOnceWith(unanswered.join, undefined);
   const tried = FakeSocket.all.length;
   vi.advanceTimersByTime(30_000);
   expect(FakeSocket.all).toHaveLength(tried);

@@ -1,6 +1,7 @@
 // The PvP page: public battles with players on both sides. Its title is the
 // field itself, your side in blue and theirs in red, with no man's land between.
 import { rankNames } from "../career";
+import { unanswered } from "../coop/squads";
 import type { Loadout } from "../loadouts";
 import { publicAsset } from "../public-assets";
 import { armyName, fieldById, fieldInfo, fieldPreview, kitNames, publicRotation, publicSeats } from "./catalogue";
@@ -71,7 +72,7 @@ function hero(site: Site, stops: Stops) {
       if (!box.isConnected) return;
       site.play(squadQuery({ room, field, side: "blue", mode: "default" }, site.params), coverCard("Joining the battle at", field));
     } catch {
-      say.textContent = "No battle found. Try again in a moment, or play solo.";
+      say.textContent = unanswered.match;
     }
     label.textContent = "Quick match";
     button.disabled = false;
@@ -97,7 +98,7 @@ function battles(site: Site, stops: Stops) {
             ? "Looking for battles…"
             : "The live list isn't shown here."
           : now.state === "unreachable"
-            ? "The list isn't loading right now. Try Quick match."
+            ? "The list isn't loading: online play may be full for today. You can still play solo."
             : "No battles right now. Press Quick match to start one.";
     }),
   );
