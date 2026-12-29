@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { comicComposeGLSL } from "./comic-look";
 import { printComposeGLSL } from "./print-look";
 import { nearestVeils, smokeVeil } from "./smoke-veil";
 
@@ -7,6 +8,10 @@ const cloud = (x: number) => ({ x, y: 0, z: 0, radius: 6, height: 3, density: 1 
 it("draws no keyline, sun or far ink through smoke", () => {
   expect(printComposeGLSL).toContain("edge *= clear.x;");
   expect(printComposeGLSL).toContain("bmPrintFar(depth)) * clear.y");
+});
+
+it("draws no sun over a shell's smoke, in either look", () => {
+  for (const page of [printComposeGLSL, comicComposeGLSL]) expect(page).toMatch(/bmPrintDisc\(.*clear\.y \* \(1\.0 - bmSunHidden\(/);
 });
 
 it("keeps the clouds nearest the eye when more hang than the shaders take", () => {

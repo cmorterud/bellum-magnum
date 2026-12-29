@@ -634,6 +634,7 @@ export function applyTone(self: Renderer) {
     fog: { start: fog.start, end: fog.end },
     camera: self.camera.camera!,
     sun: self.map.fort ? undefined : self.sun.up,
+    sky: self.app.scene.skybox,
   });
 }
 
