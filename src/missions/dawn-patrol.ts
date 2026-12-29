@@ -7,6 +7,7 @@
 // (src/missions/dawn/seats.ts). The flying is src/flight/model.ts.
 import { angleDelta } from "../awareness";
 import { idle, type Command } from "../command";
+import { eyeHeightOf } from "../crouch";
 import type { V3 } from "../engine/vec";
 import { aerodrome, airGuns, balloonSites, landHeight, foeField, onAerodrome, railhead } from "../flight/land";
 import { heading, toward } from "../flight/model";
@@ -18,6 +19,7 @@ import { onDifficulty } from "./crew";
 import { aceCount, isAce } from "./dawn/ace";
 import { lineUp, runField } from "./dawn/airfield";
 import { crewBySelf } from "./dawn/by-self";
+import { gunHolds } from "./dawn/gun";
 import { runFire } from "./dawn/fire";
 import { callScouts, flyFoes, groundFire } from "./dawn/foes";
 import { flyCrew, regroup, wear } from "./dawn/crews";
@@ -465,4 +467,5 @@ export const dawnPatrol: MissionScript = {
     // Whoever else is down on the roll stands by: there are no flags up here to send him to.
     return (m.crewmen?.includes(p.id) && crewBySelf(g, p)) || { ...idle(), yaw: p.yaw };
   },
+  view: { gun: (g, p, look) => gunHolds(g.mission!, p.id, { x: p.x, y: p.y + eyeHeightOf(), z: p.z }, look, g.tick / 30) },
 };

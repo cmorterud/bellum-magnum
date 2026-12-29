@@ -445,7 +445,7 @@ The take-off and the crossing run on rails (`src/missions/dawn/squadron.ts`): th
 
 The pilot looks where he wants to go, and the machine banks and pulls round after his look (`src/flight/model.ts`). W and S move the throttle, A and D are the rudder, and the view key puts the camera behind her. Below about 70 km/h she stalls and drops her nose. With the engine more than a third open she won't be flown into the ground; with it shut she will, so that she can be landed. Touching down banked, nose down or too fast breaks her.
 
-The observer's Lewis hangs on its ring mount in front of him, under a ring sight set for 200 m. The mission fires from the muzzle he sees and draws his hands on the grips (`src/flight/ring-gun.ts`), and in co-op both guns are judged against the machines as the shooter's own screen showed them.
+The observer's Lewis hangs on its ring mount in front of him, under a ring sight set for 200 m. The mission fires from the muzzle he sees and draws his hands on the grips (`src/flight/ring-gun.ts`), and in co-op both guns are judged against the machines as the shooter's own screen showed them. The gun stays on a plane, a balloon or the ground under his sights while the pilot turns (`src/missions/dawn/gun.ts`), but for a little drift, so he has only the enemy's own flying to follow. With only sky in front of him he goes round with the machine.
 
 The gunner can point an enemy out with 4: the pilot sees which one it is and which way to turn. A balloon takes more than one pass of the pilot's gun, so the gunner's is wanted too. Once one burns, the crews haul the others down among the machine guns; a smashed winch (rounds or a bomb) leaves its balloon up. The balloon crews jump by parachute.
 

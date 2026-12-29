@@ -42,6 +42,20 @@ export function gunnerEye(p: Turned, look: Look): V3 {
     e = brisfit.gunnerEye;
   return { x: e.x + Math.sin(rel) * out, y: e.y, z: e.z - Math.cos(rel) * out };
 }
+/** How fast something at `to` from his eye goes by, and up or down, when it moves so beside him: radians a second. */
+export function passing(to: V3, v: V3): Look {
+  const flat = Math.max(1, Math.hypot(to.x, to.z)),
+    out = (to.x * v.x + to.z * v.z) / flat;
+  return { yaw: (to.x * v.z - to.z * v.x) / (flat * flat), pitch: (flat * v.y - to.y * out) / (flat * flat + to.y * to.y) };
+}
+/**
+ * The air sways a gun on its ring by so much (radians), over so many seconds; how fast it goes just now. Two slow
+ * swings that never fall in step, so it wanders and pulls to neither side.
+ */
+export function airSway(seconds: number, { sway, over }: { sway: number; over: number }): Look {
+  const swing = (t: number) => ((sway * 2 * Math.PI) / t) * Math.cos((seconds * 2 * Math.PI) / t);
+  return { yaw: swing(over), pitch: 0.6 * swing(over * 0.63) };
+}
 /** The way along the wing to the engine: his eye there, from the gun at 0 to beside it at 1. */
 export function wingEye(out: number): V3 {
   const k = out * out * (3 - 2 * out),
