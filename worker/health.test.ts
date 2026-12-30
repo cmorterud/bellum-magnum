@@ -290,6 +290,19 @@ describe("the page", () => {
     expect(servers).toEqual({ hours: 3, limit: 100 });
     expect(checks.find((c) => c.id === "servers")?.level).toBe("good");
   });
+  it("shows the graphics chip's name, also of a visit from when the driver was kept", () => {
+    const row = { ...load("minute", now), gpu: "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)" };
+    expect(visitList([row as unknown as EventRow], now)[0].gpu).toBe("NVIDIA GeForce RTX 4060");
+  });
+  it("keeps the chip's name and not its driver", () => {
+    const point = visitPoint(
+      event({ gpu: "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)" }),
+      "safari",
+      "mac",
+      now * 1000,
+    );
+    expect(point.blobs![8]).toBe("Apple M3");
+  });
   it("tells each battle once, by its latest note", () => {
     const note = (at: number, seconds: number): EventRow =>
       ({
