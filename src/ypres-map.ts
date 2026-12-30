@@ -1,19 +1,22 @@
 import { lazyMap, mapWork, onceWork } from "./lazy-map";
 import type { MapDefinition, OffensivePlan } from "./map";
-import { ypresPlaces } from "./job-places";
+import { longYpresPlaces, ypresPlaces } from "./job-places";
 import { pillboxNest } from "./pillbox";
 import { layYpres, ypresMine } from "./trench-map";
 import { ypresBend } from "./ypres-bend";
+import type { Work } from "./engine/sliced-work";
 import { bendPoint, hinge } from "./ypres-bend-point";
+import { longYpresRear } from "./ypres-layout";
 
 // Ypres as every battle there is fought. Its front bends in an S round the mine
 // (src/ypres-bend.ts), which took the straight one's place on 2026-12-29 (Cody:
 // "Go ahead and replace old Ypres with new Ypres"). Built on first use (src/lazy-map.ts).
 const bent = onceWork(() => layYpres(ypresBend));
+// The same front with 40 m more behind each side's lines, on trial (src/wide-flags.ts).
+const long = onceWork(() => layYpres(ypresBend, longYpresRear));
 
-/** Domination and capture the flag, the seven flags across the field. */
-export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, function* () {
-  const ground = (yield* bent()).trenchMap;
+function* evenField(laid: typeof bent): Work<MapDefinition> {
+  const ground = (yield* laid()).trenchMap;
   const village = (id: string, as: string, team: "blue" | "red") => {
     const l = ground.landmarks!.find((m) => m.id === id)!;
     return { id: as, team, name: l.name, x: l.x, z: l.z };
@@ -41,7 +44,10 @@ export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" 
       },
     },
   };
-});
+}
+/** Domination and capture the flag, the seven flags across the field. */
+export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, () => evenField(bent));
+const longTrenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, () => evenField(long));
 
 // The attack in depth, one strongpoint after another.
 const attack: Omit<OffensivePlan, "even"> = {
@@ -83,6 +89,17 @@ const attack: Omit<OffensivePlan, "even"> = {
   // each lethal to 4 m rather than 5.25 m, and a 35 s box. Bot audits 2-2.
   zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14, box: 35, rate: 0.6, shellDamage: 180 },
 };
+// On the longer field each side comes back as far from the flag being fought for as it does
+// today: with the farms and the village further on, further on itself. At Frezenberg the
+// Germans come back 11 m further out toward the north end: as near as today's they held it
+// to the last man in 4 battles of 5 (2026-12-30).
+const longPhases: OffensivePlan["phases"] = [
+  ...attack.phases.slice(0, 3),
+  { flags: ["E"], spawn: { blue: { x: 72, z: -34, half: 26 }, red: { x: 142, z: 31, half: 30 } } },
+  { flags: ["F"], spawn: { blue: { x: 72, z: 34, half: 26 }, red: { x: 142, z: -31, half: 30 } } },
+  { flags: ["G"], spawn: { blue: { x: 118, z: -1 }, red: { x: 162, z: -50, half: 20 } }, counterattack: { seconds: 40 } },
+];
+
 // Ypres as it opens by default: attack and defend (?mode=domination for the
 // seven flags, ?mode=ctf for the raids). Frezenberg, August 1917: Britain goes
 // over behind a creeping barrage and fights its way east in depth, one
@@ -92,9 +109,9 @@ const attack: Omit<OffensivePlan, "even"> = {
 // own flags A and B are not in play: the attack is fought only for ground it
 // can take. The guns are allowed in closer to the German support trench than
 // elsewhere (zeroHour.spawnClearance), or the bombardment would have nowhere to fall.
-export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, function* () {
-  const { trenchMap: ground, frontFlags, flagAt } = yield* bent();
-  yield* mapWork(trenchMap);
+function* attackField(laid: typeof bent, evenMap: MapDefinition, plan: Partial<OffensivePlan> = {}): Work<MapDefinition> {
+  const { trenchMap: ground, frontFlags, flagAt } = yield* laid();
+  yield* mapWork(evenMap);
   return {
     ...ground,
     // The attack sets its own owners and raids (src/offensive.ts).
@@ -115,7 +132,13 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
     offensive: {
       ...attack,
       jobPlaces: ypresPlaces,
-      even: () => trenchMap,
+      even: () => evenMap,
+      ...plan,
     },
   };
-});
+}
+export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, () => attackField(bent, trenchMap));
+/** 336 m from end to end instead of 256: the farms and the village stand further behind the lines (src/ypres-layout.ts). */
+export const longYpresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, () =>
+  attackField(long, longTrenchMap, { phases: longPhases, jobPlaces: longYpresPlaces }),
+);

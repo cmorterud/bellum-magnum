@@ -3,6 +3,7 @@ import { hillHeight, type MapDefinition } from "./map";
 import { coastalRules } from "./coastal-scenery";
 import { fleetSmoke } from "./fleet";
 import { dressed } from "./map-traits";
+import { deeperBy } from "./ypres-layout";
 
 // Presentation only: the land beyond a map's terrain edge, out to the horizon.
 // Nothing here collides, navigates or simulates. A ring of rolling ground meets
@@ -436,7 +437,9 @@ export function continuingFront(
 // Every solid silhouette: parapets, wire pickets, end caps, woods, ruins and poles.
 function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: number[]) {
   const ground = (x: number, z: number) => backdropHeight(map, x, z),
-    hx = map.width / 2;
+    hx = map.width / 2,
+    // The longer Ypres (src/ypres-layout.ts) reaches over where this stood.
+    out = deeperBy(map.layoutRear).villages;
   // Shattered woods: splintered, leaning trunks with a few broken limbs.
   const wood = (cx: number, cz: number, count: number, spread: number, seed: number) => {
     for (let i = 0; i < count; i++) {
@@ -460,11 +463,11 @@ function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: num
         });
     }
   };
-  wood(-150, -95, 34, 70, 11);
-  wood(165, 120, 30, 60, 23);
+  wood(-150 - out, -95, 34, 70, 11);
+  wood(165 + out, 120, 30, 60, 23);
   wood(-40, -190, 26, 80, 37);
   wood(55, 200, 24, 70, 41);
-  wood(205, -15, 20, 40, 53);
+  wood(205 + out, -15, 20, 40, 53);
   // A shelled village behind Blue: roofless shells and the stump of a church spire.
   const stone = (x: number, z: number, w: number, d: number, h: number, yaw: number, seed: number) => {
     const y = ground(x, z) - 0.2,
@@ -495,7 +498,7 @@ function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: num
   };
   for (let i = 0; i < 9; i++)
     stone(
-      -175 + (hash(i * 2.1) - 0.5) * 50,
+      -175 - out + (hash(i * 2.1) - 0.5) * 50,
       50 + (hash(i * 3.3) - 0.5) * 60,
       6 + hash(i) * 4,
       5 + hash(i * 1.7) * 3,
@@ -504,25 +507,25 @@ function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: num
       i * 13,
     );
   // The church: a roofless nave and a shell-broken tower with a jagged crown.
-  stone(-161, 78, 13, 6, 6, 0, 91);
-  const churchY = ground(-152, 78) - 0.2;
+  stone(-161 - out, 78, 13, 6, 6, 0, 91);
+  const churchY = ground(-152 - out, 78) - 0.2;
   boxes.push(
-    { x: -152, y: churchY, z: 78, w: 3.2, h: 10.5, d: 3.2, color: "#615c54" },
-    { x: -152.7, y: churchY + 10.5, z: 77.4, w: 1.4, h: 2.6, d: 1.6, color: "#58534c" },
-    { x: -151.3, y: churchY + 10.5, z: 78.8, w: 1.1, h: 1.5, d: 1.2, lean: 0.2, color: "#58534c" },
+    { x: -152 - out, y: churchY, z: 78, w: 3.2, h: 10.5, d: 3.2, color: "#615c54" },
+    { x: -152.7 - out, y: churchY + 10.5, z: 77.4, w: 1.4, h: 2.6, d: 1.6, color: "#58534c" },
+    { x: -151.3 - out, y: churchY + 10.5, z: 78.8, w: 1.1, h: 1.5, d: 1.2, lean: 0.2, color: "#58534c" },
   );
   // A ruined château and a windmill skeleton behind Red.
-  stone(188, -60, 30, 10, 9, 0.08, 101);
-  stone(205, -51, 9, 8, 6, 0.08, 113);
-  const chateauY = ground(172, -61) - 0.2;
+  stone(188 + out, -60, 30, 10, 9, 0.08, 101);
+  stone(205 + out, -51, 9, 8, 6, 0.08, 113);
+  const chateauY = ground(172 + out, -61) - 0.2;
   boxes.push(
-    { x: 172, y: chateauY, z: -61, w: 6, h: 12.5, d: 6, color: "#625c52" },
-    { x: 172.8, y: chateauY + 12.5, z: -60.4, w: 2.4, h: 1.8, d: 2.6, color: "#58534b" },
+    { x: 172 + out, y: chateauY, z: -61, w: 6, h: 12.5, d: 6, color: "#625c52" },
+    { x: 172.8 + out, y: chateauY + 12.5, z: -60.4, w: 2.4, h: 1.8, d: 2.6, color: "#58534b" },
   );
-  const millY = ground(160, 95);
-  boxes.push({ x: 160, y: millY - 0.2, z: 95, w: 4, h: 11, d: 4, color: "#55504a" });
+  const millY = ground(160 + out, 95);
+  boxes.push({ x: 160 + out, y: millY - 0.2, z: 95, w: 4, h: 11, d: 4, color: "#55504a" });
   for (let i = 0; i < 4; i++)
-    boxes.push({ x: 160, y: millY + 6, z: 92.6, w: 0.35, h: 9, d: 0.2, yaw: 0, lean: (i * Math.PI) / 2 + 0.4, color: "#3b342c" });
+    boxes.push({ x: 160 + out, y: millY + 6, z: 92.6, w: 0.35, h: 9, d: 0.2, yaw: 0, lean: (i * Math.PI) / 2 + 0.4, color: "#3b342c" });
   // Telegraph poles carrying wires back along both rear roads.
   for (const side of [-1, 1]) {
     let previous: number[] | null = null;

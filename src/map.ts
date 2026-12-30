@@ -547,7 +547,7 @@ export interface MapDefinition {
     rectangles: TerrainRect[];
     ramps: Ramp[];
     lining: (Vec & { w: number; d: number })[];
-    craters: (Vec & { radius: number; depth?: number })[];
+    craters: (Vec & { radius: number; depth?: number /** No clods drawn round it: a far hole, on a field with plenty. */; bare?: true })[];
     depressions?: Depression[];
     shellScars?: Depression[];
     elevation?: TerrainElevation;

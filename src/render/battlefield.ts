@@ -345,7 +345,7 @@ export function* buildTrenchTerrain(self: Renderer): Work {
       depth: crater.depth ?? 0.6,
     };
     self.batchGroup = self.boardBatch;
-    for (const clod of scarRubble(scar)) {
+    for (const clod of crater.bare ? [] : scarRubble(scar)) {
       const part = self.cube(
         "crater rubble",
         clod.x,

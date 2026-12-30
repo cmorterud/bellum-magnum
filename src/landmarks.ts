@@ -1,7 +1,7 @@
 import { groundHeight, type Box, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { hinge } from "./ypres-bend-point";
-import { layoutOf } from "./ypres-layout";
+import { deeperBy, layoutOf } from "./ypres-layout";
 import type { Destructible } from "./destruction";
 import { buildKitHouse, kitBay, type KitPlan } from "./house-kit";
 import { bakery, cottage } from "./house-kit-plans";
@@ -408,6 +408,8 @@ const near = (c: Vec, reach: number, step = 1) => {
 // the summer of 1917; the map puts them on the German support line.
 export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, pillbox: Pillbox): Landmark[] {
   const landmarks: Landmark[] = [];
+  // On the longer Ypres it all stands further back.
+  const { farms, villages } = deeperBy(map.layoutRear);
   const kitHouse = (
     flag: string,
     id: string,
@@ -439,7 +441,7 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
   };
 
   // E: Beck House.
-  const beck = kitHouse("E", "ypres-beck-house", "Beck House", cottage, 1, { x: 80, z: -37 }, "flanders-brick", 41, []);
+  const beck = kitHouse("E", "ypres-beck-house", "Beck House", cottage, 1, { x: 80 + farms, z: -37 }, "flanders-brick", 41, []);
   if (beck) {
     // The flag stands in the farmyard on the house's south side: its ring
     // takes in the ruin's south rooms and the yard, open to the sky.
@@ -449,7 +451,7 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
 
   // F: Borry Farm. Two pillboxes stand in the farmyard, the flag between and behind them.
   {
-    const c = { x: 84, z: 46 };
+    const c = { x: 84 + farms, z: 46 };
     pillbox("F", "F0", near({ x: c.x - 3, z: c.z - 4 }, 2));
     pillbox("F", "F1", near({ x: c.x - 3, z: c.z + 4 }, 1));
     // The farmyard's brick walls, broken to stumps with wide gaps.
@@ -468,11 +470,11 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
   }
 
   // G: Frezenberg, round its square.
-  const square = { x: 110, z: 0 };
+  const square = { x: 110 + villages, z: 0 };
   const clear = [square];
   // The church west of the square's south side: the tower stump facing the
   // British line, the roofless nave running east behind it.
-  const tower = { x: 102, z: -13 };
+  const tower = { x: 102 + villages, z: -13 };
   for (const [i, [dx, dz, w, d, h]] of [
     [-1.3, -1.3, 1.3, 1.3, 12],
     [1.3, -1.3, 1.3, 1.3, 9.6],
@@ -521,9 +523,9 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
       });
     }
   }
-  kitHouse("G", "ypres-frezenberg-cottage", "Frezenberg cottage", cottage, 0, { x: 103, z: 13 }, "flanders-brick", 53, clear);
-  kitHouse("G", "ypres-frezenberg-bakery", "Frezenberg bakery", bakery, 2, { x: 116, z: 13 }, "flanders-brick-dark", 59, clear);
-  kitHouse("G", "ypres-frezenberg-north", "Frezenberg farm", cottage, 3, { x: 111, z: -29 }, "flanders-brick-dark", 61, clear);
+  kitHouse("G", "ypres-frezenberg-cottage", "Frezenberg cottage", cottage, 0, { x: 103 + villages, z: 13 }, "flanders-brick", 53, clear);
+  kitHouse("G", "ypres-frezenberg-bakery", "Frezenberg bakery", bakery, 2, { x: 116 + villages, z: 13 }, "flanders-brick-dark", 59, clear);
+  kitHouse("G", "ypres-frezenberg-north", "Frezenberg farm", cottage, 3, { x: 111 + villages, z: -29 }, "flanders-brick-dark", 61, clear);
   // Square cover: the well, a cart and a sandbagged post.
   for (const [i, [dx, dz, w, d, h, kind]] of (
     [
@@ -537,8 +539,8 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
   }
   landmarks.push({ id: "G", name: "Frezenberg", kind: "farmhouse", radius: 10, ...square });
   // Two pillboxes on the brow of the rise either side of the village: the last line.
-  pillbox("G", "G0", near({ x: 101, z: -21 }, 3));
-  pillbox("G", "G1", near({ x: 101, z: 0 }, 3));
+  pillbox("G", "G0", near({ x: 101 + villages, z: -21 }, 3));
+  pillbox("G", "G1", near({ x: 101 + villages, z: 0 }, 3));
 
   // Behind the British line, the same depth turned about the centre (every
   // mode uses the whole field, Cody 2026-12-08): a farm and a cluster on the
@@ -549,7 +551,17 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
   //   J Mill Cottages: the stump of a brick tower mill beside a cottage.
   //   H Wieltje: the village round its square, the brewery chimney standing
   //     15 m over it.
-  const cross = kitHouse("I", "ypres-cross-roads-farm", "Cross Roads Farm", cottage, 3, { x: -80, z: 37 }, "flanders-brick-dark", 43, []);
+  const cross = kitHouse(
+    "I",
+    "ypres-cross-roads-farm",
+    "Cross Roads Farm",
+    cottage,
+    3,
+    { x: -80 - farms, z: 37 },
+    "flanders-brick-dark",
+    43,
+    [],
+  );
   if (cross) {
     landmarks.push({ id: "I", name: "Cross Roads Farm", kind: "farmhouse", radius: 7, x: cross.x, z: cross.z + cross.d / 2 + 3.5 });
     // Laid in courses of single bags, as the trenches' own walls are.
@@ -576,7 +588,7 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
       }
     }
   }
-  const mill = { x: -84, z: -46 };
+  const mill = { x: -84 - farms, z: -46 };
   const millSite = near(mill, 4).find((c) =>
     [
       [0, 0],
@@ -609,14 +621,22 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
       });
       if (pier) parts.push(pier);
     }
-    kitHouse("J", "ypres-mill-cottage", "Mill Cottages", cottage, 0, { x: millSite.x + 5, z: millSite.z + 5 }, "flanders-brick", 47, [
-      millSite,
-    ]);
+    kitHouse(
+      "J",
+      "ypres-mill-cottage",
+      "Mill Cottages",
+      cottage,
+      0,
+      { x: millSite.x + 5, z: millSite.z + (farms ? 9 : 5) },
+      "flanders-brick",
+      47,
+      [millSite],
+    );
     landmarks.push({ id: "J", name: "Mill Cottages", kind: "farmhouse", radius: 7, ...millSite });
   }
-  const wieltje = { x: -110, z: 0 };
+  const wieltje = { x: -110 - villages, z: 0 };
   const wClear = [wieltje];
-  const chimney = { x: -102, z: 13 };
+  const chimney = { x: -102 - villages, z: 13 };
   for (const [i, [dx, dz, w, d, h]] of [
     [0, 0, 1.7, 1.7, 15],
     [-1.6, 0, 1.4, 3.2, 2.6],
@@ -630,9 +650,9 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
     );
     if (part) parts.push(part);
   }
-  kitHouse("H", "ypres-wieltje-cottage", "Wieltje cottage", cottage, 2, { x: -103, z: -13 }, "flanders-brick-dark", 67, wClear);
-  kitHouse("H", "ypres-wieltje-inn", "Wieltje inn", bakery, 0, { x: -116, z: -13 }, "flanders-brick", 71, wClear);
-  kitHouse("H", "ypres-wieltje-south", "Wieltje farm", cottage, 1, { x: -111, z: 29 }, "flanders-brick", 73, wClear);
+  kitHouse("H", "ypres-wieltje-cottage", "Wieltje cottage", cottage, 2, { x: -103 - villages, z: -13 }, "flanders-brick-dark", 67, wClear);
+  kitHouse("H", "ypres-wieltje-inn", "Wieltje inn", bakery, 0, { x: -116 - villages, z: -13 }, "flanders-brick", 71, wClear);
+  kitHouse("H", "ypres-wieltje-south", "Wieltje farm", cottage, 1, { x: -111 - villages, z: 29 }, "flanders-brick", 73, wClear);
   for (const [i, [dx, dz, w, d, h, kind]] of (
     [
       [-3, 3, 1.4, 1.4, 0.9, "masonry"],

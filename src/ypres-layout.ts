@@ -22,6 +22,16 @@ export const ypresWiden = 24;
 // House and Borry Farm, then Frezenberg on its rise. Authored coordinates
 // behind the lines are not moved; the play area simply reaches further back.
 export const ypresRear = 24;
+// The longer Ypres, on trial (src/wide-flags.ts): 40 m more behind each side's
+// lines. The front, the trenches and all between them stay where they are; the
+// strongpoints stand 24 m further back from the support trench and the villages
+// 40 m, so that every line taken is a fresh piece of ground to cross.
+export const longYpresRear = 64;
+/** How much further back than authored the strongpoints, the field railway and the villages stand, metres. */
+export const deeperBy = (rear = ypresRear) => {
+  const extra = Math.max(0, rear - ypresRear);
+  return { farms: extra * 0.6, railway: extra * 0.75, villages: extra };
+};
 export const widenBy = (gap: number) => (x: number) =>
   Math.abs(x) <= ypresFront ? (x * (ypresFront + gap)) / ypresFront : x + Math.sign(x) * gap;
 export const widenedBy = (gap: number) => {
