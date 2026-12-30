@@ -1,5 +1,7 @@
-// Spring Offensive with its flags farther apart, on the same field: about 66 m
-// between neighbours instead of 40 to 55 (src/maps/spring-offensive/layout.ts).
+// Spring Offensive with its flags farther apart, on a longer field: 352 m from
+// end to end instead of 288, and over 60 m between neighbouring flags instead of
+// 40 to 55 (src/maps/spring-offensive/layout.ts). The attack also starts at the
+// back of its own first line and goes up through the trenches.
 //
 // On trial, and off for players until Cody has walked round it (2026-12-30). A
 // solo page with ?wideflags=1 plays it, in any mode; nothing in the game links

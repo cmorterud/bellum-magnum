@@ -24,15 +24,13 @@ import { today, wide, type SpringLayout } from "./maps/spring-offensive/layout";
 // attack and defend and its nine flags, domination with ten. Where those stand,
 // and what goes with them, is src/maps/spring-offensive/layout.ts.
 //
-// The fought-over 288 x 176 m area sits inside a 16 m dead zone like Verdun's.
+// The fought-over area, 288 x 176 m today, sits inside a 16 m dead zone like Verdun's.
 // Terrain patches are 8 m and start at whole multiples of 8, so both half
 // extents stay multiples of 8.
-const playWidth = 288,
-  playDepth = 176,
+const playDepth = 176,
   deadZone = 16,
   bankHeight = 2.4;
-const width = playWidth + deadZone * 2,
-  depth = playDepth + deadZone * 2;
+const depth = playDepth + deadZone * 2;
 const halfPlayZ = playDepth / 2;
 type Team = "blue" | "red";
 const sideOf = (team: Team) => (team === "blue" ? -1 : 1);
@@ -61,7 +59,7 @@ const lineEnd = halfPlayZ + 12; // lines run on into the dead zone, closed by sa
 // The covered ways (src/covered-ways.ts) are cuts deep enough to hide a walking
 // man, each leading an attack round behind the flags of its lane.
 const coveredFloor = bankHeight - 1.7;
-const linesOf = ({ tankLane, postGaps, outpostGaps }: SpringLayout): LineSpec[] => {
+const linesOf = ({ along, tankLane, postGaps, outpostGaps }: SpringLayout): LineSpec[] => {
   const crossings: [number, number][] = [[tankLane.z0, tankLane.z1]];
   return [
     // The British front line west of the village: four posts that face every
@@ -69,7 +67,7 @@ const linesOf = ({ tankLane, postGaps, outpostGaps }: SpringLayout): LineSpec[] 
     // in facing lines.
     {
       team: "blue",
-      x: -38,
+      x: along(-38),
       role: "front",
       floor: { offset: 1, half: 2.5 },
       step: true,
@@ -82,7 +80,7 @@ const linesOf = ({ tankLane, postGaps, outpostGaps }: SpringLayout): LineSpec[] 
     // The battle-zone trench, a wider floor with its own firing step.
     {
       team: "blue",
-      x: -72,
+      x: along(-72),
       role: "rear",
       floor: { offset: 0.5, half: 1.5 },
       step: true,
@@ -94,7 +92,7 @@ const linesOf = ({ tankLane, postGaps, outpostGaps }: SpringLayout): LineSpec[] 
     // The rear switch line, a plain 2 m trench with dugouts.
     {
       team: "blue",
-      x: -110,
+      x: along(-110),
       role: "rear",
       floor: { offset: 0, half: 1 },
       step: false,
@@ -107,7 +105,7 @@ const linesOf = ({ tankLane, postGaps, outpostGaps }: SpringLayout): LineSpec[] 
     // three redoubts stand and across the tank lane.
     {
       team: "blue",
-      x: 38,
+      x: along(38),
       role: "front",
       floor: { offset: 1, half: 2 },
       step: true,
@@ -119,7 +117,7 @@ const linesOf = ({ tankLane, postGaps, outpostGaps }: SpringLayout): LineSpec[] 
     // Germany's jump-off trench, almost unbroken, and the support line behind it.
     {
       team: "red",
-      x: 100,
+      x: along(100),
       role: "front",
       floor: { offset: 1, half: 2 },
       step: true,
@@ -130,7 +128,7 @@ const linesOf = ({ tankLane, postGaps, outpostGaps }: SpringLayout): LineSpec[] 
     },
     {
       team: "red",
-      x: 126,
+      x: along(126),
       role: "rear",
       floor: { offset: 0, half: 1 },
       step: false,
@@ -179,8 +177,9 @@ function lineSections(spec: LineSpec) {
 // phases of three flags (src/offensive.ts).
 // Yields between its long steps, so the page can build it in slices (src/lazy-map.ts).
 function* build(layout: SpringLayout) {
-  const { sites, tankLane, northHollow, hollowRoad, oldCutting, toKeep, toRailhead } = layout,
-    lineSpecs = linesOf(layout);
+  const { playWidth, along, sites, tankLane, northHollow, hollowRoad, oldCutting, toKeep, toRailhead } = layout,
+    lineSpecs = linesOf(layout),
+    width = playWidth + deadZone * 2;
   const heights = new Float32Array(width * depth).fill(bankHeight);
   const terrain: NonNullable<MapDefinition["terrain"]> = {
     bankHeight,
@@ -414,6 +413,8 @@ function* build(layout: SpringLayout) {
     { id: "J", name: "Field kitchen", ...kitchen, home: "red" },
   ];
 
+  // Where the railway leaves the field.
+  const railEnd = along(-140);
   // Every place kept clear of scattered trees, craters and cover.
   const places = [...sectors, shellDump, kitchen];
 
@@ -434,12 +435,12 @@ function* build(layout: SpringLayout) {
   // C: Railway cutting. The line from the British railhead runs east in a
   // shallow cutting; a derailed wagon and the stores stand at its east end.
   {
-    const { z } = flag("C");
-    dig(-111, z, 58, 6, 1.3);
-    ramp(-80, z, 4, 6, 1.3, bankHeight, 1);
-    // Inside the cutting's west end (it is dug from x -140), so the British
+    const { x, z } = railhead;
+    dig((railEnd + x + 6) / 2, z, x + 6 - railEnd, 6, 1.3);
+    ramp(x + 8, z, 4, 6, 1.3, bankHeight, 1);
+    // Inside the cutting's west end, so the British
     // spawn ground beside it has a way down and back up.
-    ramp(-138, z, 4, 6, 1.3, bankHeight, -1);
+    ramp(railEnd + 2, z, 4, 6, 1.3, bankHeight, -1);
   }
   // H: Hill Redoubt. A square ring trench around a ruined blockhouse, open in
   // the middle of each face so soldiers can walk in over the top, on a chalk
@@ -551,7 +552,7 @@ function* build(layout: SpringLayout) {
     }
     // 2 m off the middle, not 2.5: a lip of bank half a metre thick stood
     // across the foot of each, and nobody could walk out (until 2026-12-29).
-    for (const x of [16, -18, -48]) out(x, oldCutting[0].z, -1, 2);
+    for (const x of [16, -18, along(-48)]) out(x, oldCutting[0].z, -1, 2);
   }
 
   // Bake the dug rectangles, then the firing steps on top of them.
@@ -779,7 +780,7 @@ function* build(layout: SpringLayout) {
     defaultTeamSize: 64,
     maxTeamSize: 64,
     navigationPoints: [],
-    spawn: { blue: { x: -60, z: 0 }, red: { x: 80, z: 0 } },
+    spawn: { blue: { x: along(-60), z: 0 }, red: { x: along(80), z: 0 } },
     // Attack and defend by default; domination and capture the flag are played
     // on the same ground (src/offensive.ts, src/ctf.ts). 21 March 1918 opened with Bruchmüller's short, crushing
     // bombardment and a Feuerwalze the storm troops followed in. Germany forms
@@ -801,18 +802,18 @@ function* build(layout: SpringLayout) {
       // bot matches at equal levels (16 of 24 before them), some three minutes sooner,
       // even with its men coming back 10 m farther off for the second and third flags of a
       // lane. So it has less time than it had, 510 s and 360 (2026-12-29).
-      phases: [
-        { flags: ["G", "H", "I"], spawn: { blue: { x: -62, z: 0 }, red: { x: 92, z: 0 } } },
-        { flags: ["D", "E", "F"], spawn: { blue: { x: -80, z: 0 }, red: { x: 60, z: 0 } } },
-        { flags: ["A", "B", "C"], spawn: { blue: { x: -134, z: 0 }, red: { x: -34, z: 0 } } },
-      ],
+      ...(layout.formUp && { formUp: layout.formUp }),
+      phases: (["GHI", "DEF", "ABC"] as const).map((flags, i) => {
+        const { blue, red } = layout.phaseSpawns[i];
+        return { flags: [...flags], spawn: { blue: { x: blue, z: 0 }, red: { x: red, z: 0 } } };
+      }),
       lanes: [
         { name: "North", flags: ["G", "D", "A"] },
         { name: "Centre", flags: ["H", "E", "B"] },
         { name: "South", flags: ["I", "F", "C"] },
       ],
       pool: { perSoldier: 5.5, perPhase: 3 },
-      clock: { start: 420, perPhase: 260 },
+      clock: layout.clock,
       // 25 s of shelling, then a barrage lifting 8 m every 3 s in front of
       // each phase. The British reserves wait 14 m back from it.
       zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14 },
@@ -824,7 +825,7 @@ function* build(layout: SpringLayout) {
       ],
     },
     // The Mark IV and the A7V come up the open plain to the south, on the tank lane.
-    tankDepot: { blue: { x: -130, z: laneMiddle }, red: { x: 130, z: laneMiddle } },
+    tankDepot: { blue: { x: along(-130), z: laneMiddle }, red: { x: along(130), z: laneMiddle } },
     boxes,
     vegetation,
     terrain,
@@ -833,10 +834,10 @@ function* build(layout: SpringLayout) {
     streets: [
       {
         points: [
-          { x: -60, z: -3 },
+          { x: along(-60), z: -3 },
           { x: -20, z: -2 },
           { x: 20, z: 2 },
-          { x: 60, z: 3 },
+          { x: along(60), z: 3 },
         ],
         width: 5,
       },
@@ -1091,8 +1092,11 @@ function* build(layout: SpringLayout) {
     // side of the field.
     const lm = { landmark: "C" };
     for (const side of [-1, 1])
-      add(`rail-${side < 0 ? "north" : "south"}`, -109, z + side * 0.72, 50, 0.12, 0.14, "concrete", { ...lm, walkable: true });
-    add("rail-buffer", -134.6, z, 0.6, 2.2, 1.1, "wood", { ...lm, farmProp: "timber" });
+      add(`rail-${side < 0 ? "north" : "south"}`, (railEnd + x + 10) / 2, z + side * 0.72, x - 2 - railEnd, 0.12, 0.14, "concrete", {
+        ...lm,
+        walkable: true,
+      });
+    add("rail-buffer", railEnd + 5.4, z, 0.6, 2.2, 1.1, "wood", { ...lm, farmProp: "timber" });
     const tx = x - 9,
       tz = z - 8;
     add("water-tower-west", tx - 0.8, tz, 1.4, 3, 5, "masonry", lm);
@@ -1370,9 +1374,9 @@ function* build(layout: SpringLayout) {
   }
   // The old cutting's sleepers, stacked where the pioneers left them.
   for (const [i, [x, dz]] of [
-    [30, 1.7],
+    [along(30), 1.7],
     [-4, 1.7],
-    [-34, -1.7],
+    [along(-34), -1.7],
   ].entries())
     add(`cutting-sleepers-${i}`, x, oldCutting[0].z + dz, 2.4, 1, 0.8, "wood", { farmProp: "timber" });
   // The lane's cart, a wayside shrine and stores in the cut.
@@ -1424,16 +1428,16 @@ function* build(layout: SpringLayout) {
   for (const team of ["blue", "red"] as const) {
     const s = sideOf(team),
       back = team === "red" ? 16 : 0;
-    for (const z of [-66, 62 + 12, 14]) add(`${team}-bunker-${z}`, s * (122 + back), z, 8, 3, 1.8, "bunker");
-    add(`${team}-screen-0`, s * (118 + back), -14, 0.25, 2.5, 1.2, "wood");
-    add(`${team}-screen-1`, s * (120 + back), 26, 2.5, 0.25, 1.2, "wood");
+    for (const z of [-66, 62 + 12, 14]) add(`${team}-bunker-${z}`, along(s * (122 + back)), z, 8, 3, 1.8, "bunker");
+    add(`${team}-screen-0`, along(s * (118 + back)), -14, 0.25, 2.5, 1.2, "wood");
+    add(`${team}-screen-1`, along(s * (120 + back)), 26, 2.5, 0.25, 1.2, "wood");
   }
   assaultWorks();
   // Scraps of cover across no-man's land: shallow scrapes and broken pickets.
   yield "map";
-  for (let i = 0; i < 22; i++) {
-    const x = -26 + (i % 6) * 10 + (i % 2) * 3,
-      z = -80 + Math.floor(i / 6) * 44 + ((i * 7) % 11);
+  for (let i = 0; i < layout.scraps.length * 22; i++) {
+    const x = layout.scraps[Math.floor(i / 22)] + ((i % 22) % 6) * 10 + (i % 2) * 3,
+      z = -80 + Math.floor((i % 22) / 6) * 44 + ((i * 7) % 11);
     if (places.some((f) => Math.hypot(f.x - x, f.z - z) < 13)) continue;
     if (villageFootprints.some((f) => Math.abs(f.x - x) < f.w / 2 + 3 && Math.abs(f.z - z) < f.d / 2 + 3)) continue;
     if ([...terrain.rectangles, ...terrain.ramps].some((q) => Math.abs(q.x - x) < q.w / 2 + 2 && Math.abs(q.z - z) < q.d / 2 + 1)) continue;
@@ -1453,8 +1457,8 @@ function* build(layout: SpringLayout) {
     !terrain.rectangles.some((q) => Math.abs(q.x - x) < q.w / 2 + r + 1.5 && Math.abs(q.z - z) < q.d / 2 + r + 1.5) &&
     !terrain.ramps.some((q) => Math.abs(q.x - x) < q.w / 2 + r + 1.5 && Math.abs(q.z - z) < q.d / 2 + r + 1.5);
   yield "map";
-  for (let tries = 0, placed = 0; placed < 64 && tries < 900; tries++) {
-    const x = (rand() * 2 - 1) * (tries % 3 ? 33 : 62),
+  for (let tries = 0, placed = 0; placed < layout.scars.count && tries < 900; tries++) {
+    const x = (rand() * 2 - 1) * (tries % 3 ? layout.scars.near : layout.scars.far),
       z = (rand() * 2 - 1) * (halfPlayZ - 6);
     const r = 2 + rand() * 1.8;
     if (Math.abs(z - laneMiddle) < 6 && rand() < 0.6) continue;
@@ -1619,8 +1623,9 @@ function* build(layout: SpringLayout) {
   }
   yield "map";
   map.wireBelts = wireBelts;
+  if (layout.fieldGuns) map.fieldGuns = layout.fieldGuns;
   seatCover(map);
-  map.noMansLand = { width: 84, scarPonds: true };
+  map.noMansLand = { width: along(42) * 2, scarPonds: true };
 
   // Fine waypoints through the flag works and the village to the coarse field graph.
   yield "map";
@@ -1648,7 +1653,8 @@ function* build(layout: SpringLayout) {
   // the wagons stand across that row: two lanes let soldiers walk round them and
   // out by the east ramp instead of being stranded at the west end.
   yield "map";
-  for (let x = -138; x <= -82; x += 2) for (const z of [flag("C").z - 1.6, flag("C").z + 1.6]) map.navigationPoints!.push({ x, z });
+  for (let x = railEnd + 2; x <= railhead.x + 6; x += 2)
+    for (const z of [flag("C").z - 1.6, flag("C").z + 1.6]) map.navigationPoints!.push({ x, z });
 
   // Capture the flag: each side has one flag deep in its rear and two well
   // forward, its drop at the front between those two, and its spawn at the far
@@ -1680,7 +1686,7 @@ function* build(layout: SpringLayout) {
       blue: { name: "Front trench", ...floorNear(front, 2) },
       red: { name: "Hill Redoubt", x: hill.x, z: hill.z },
     },
-    spawn: { blue: { x: -128, z: 0 }, red: { x: 138, z: 0 } },
+    spawn: { blue: { x: along(-128), z: 0 }, red: { x: along(138), z: 0 } },
   };
 
   // A gun is raided from the far side of the field it fires over; its own men
@@ -1689,7 +1695,7 @@ function* build(layout: SpringLayout) {
     kind: "raid",
     sites: {
       blue: { flag: "A", spawn: layout.gunRaid },
-      red: { flag: "F", spawn: { red: { x: 134, z: -44, half: 24 }, blue: { x: 48, z: 20, half: 34 } } },
+      red: { flag: "F", spawn: { red: { x: along(134), z: -44, half: 24 }, blue: { x: howitzer.x - 67, z: 20, half: 34 } } },
     },
   };
   map.ctfLayout = ctf;
@@ -1699,7 +1705,7 @@ function* build(layout: SpringLayout) {
   map.ordersLayout = {
     teamSize: 24,
     sectors: [
-      { id: "A", name: "Railway gun", x: -124, z: railhead.z + 5, home: "blue" },
+      { id: "A", name: "Railway gun", x: railhead.x - 36, z: railhead.z + 5, home: "blue" },
       { id: "B", name: "Brigade HQ", ...hq, home: "blue" },
       { id: "C", name: "Ruined village", x: 0, z: 0 },
       { id: "D", name: "Windmill crossroads", ...windmill },
@@ -1715,8 +1721,8 @@ function* build(layout: SpringLayout) {
         kind: "defend",
         sites: {
           blue: {
-            blue: { flag: "B", spawn: { blue: { x: -132, z: 3, half: 24 }, red: { x: -36, z: -6, half: 40 } } },
-            red: { flag: "B", spawn: { red: { x: -54, z: -6, half: 34 }, blue: { x: -130, z: 42, half: 24 } } },
+            blue: { flag: "B", spawn: { blue: { x: along(-132), z: 3, half: 24 }, red: { x: hq.x + 54, z: -6, half: 40 } } },
+            red: { flag: "B", spawn: { red: { x: hq.x + 36, z: -6, half: 34 }, blue: { x: along(-130), z: 42, half: 24 } } },
           },
           red: {
             red: { flag: "E", spawn: layout.dumpDefence },
@@ -1732,13 +1738,13 @@ function* build(layout: SpringLayout) {
   // Britain and Germany start about as far from the six flags between them. A
   // half metre here decides who takes the first ones: that much further west,
   // Germany won four bot matches in four; that much further east, Britain did.
-  even = { ...ground, sectors: domination, spawn: { blue: { x: -62.5, z: 0 }, red: { x: 89.5, z: 0 } } };
+  even = { ...ground, sectors: domination, spawn: { blue: { x: layout.evenSpawns[0], z: 0 }, red: { x: layout.evenSpawns[1], z: 0 } } };
   // The attack has Germany's howitzer too, for a co-op squad to raid
   // (src/squad-job.ts); the other modes are laid out without it above.
   const heavy = map.ordersLayout.siegeGuns;
   map.siegeGuns = [...map.siegeGuns!, ...heavy];
   map.boxes = [...boxes, ...siegeGunBoxes(heavy, map, 1)];
-  map.offensive!.guns = { blue: { gun: 0, x: -124, z: railhead.z + 2.2 }, red: { gun: 1, x: howitzer.x, z: howitzer.z - 2.3 } };
+  map.offensive!.guns = { blue: { gun: 0, x: railhead.x - 36, z: railhead.z + 2.2 }, red: { gun: 1, x: howitzer.x, z: howitzer.z - 2.3 } };
   return { map, village, ctf };
 }
 

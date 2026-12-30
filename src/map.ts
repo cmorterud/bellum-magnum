@@ -245,7 +245,10 @@ export interface KitRuntime {
   fallen: Record<string, number[]>;
 }
 /** Where a side comes back in a phase: along its whole front, or only `half` metres either side of here. */
-export type PhaseSpawn = Vec & { half?: number };
+export type PhaseSpawn = Vec & {
+  half?: number /** Down in the trench there, on a map whose sides come back on open ground. */;
+  trench?: true;
+};
 
 export interface OffensivePlan {
   attacker: "blue" | "red";
@@ -259,6 +262,8 @@ export interface OffensivePlan {
   // `counterattack`: the defender's one rush at the attack as it first reaches
   // the phase's flags (src/counterattack.ts), and how long its men keep coming.
   phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", PhaseSpawn>>; counterattack?: { seconds: number } }[];
+  /** Where the attack stands as the battle starts, until the whistle, when not at its first phase's spawn. */
+  formUp?: PhaseSpawn;
   // The attack goes over together (src/ai/wave.ts), after a quiet when a flag has fallen (src/lull.ts).
   waves?: true;
   lull?: true;
