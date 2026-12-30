@@ -4,7 +4,7 @@
 // reach of a living gunner gets a magazine of reserve back for the weapon in
 // his hands, and now and then a grenade (or rifle grenade). A man fed by two
 // gunners at once is fed once.
-import { grenadesCarried, reserveCarried, rifleGrenadesCarried, supplyReach } from "./class-mastery";
+import { grenadesCarried, reserveCarried, rifleGrenadesCarried, suppliesCarried, supplyReach } from "./class-mastery";
 import { dist } from "./map";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
@@ -17,6 +17,8 @@ export const ammoBoxRules = {
   everyTicks: 3 * 30,
   // A grenade every 30 s.
   grenadeTicks: 30 * 30,
+  // Something for an engineer to build with every 15 s.
+  supplyTicks: 15 * 30,
 };
 
 export const isGunner = (p: Pick<Soldier, "loadout">) => classOf(p) === "gunner";
@@ -58,7 +60,13 @@ export function topUp(g: Pick<Game, "tick">, q: Soldier) {
     }
     if (grenade) q.grenadeResupplyAt = g.tick + ammoBoxRules.grenadeTicks;
   }
-  return { rounds, grenade };
+  let supplies: true | undefined;
+  if (g.tick >= (q.nextSupply ?? 0) && (q.supplies ?? 0) < suppliesCarried(q)) {
+    q.supplies = (q.supplies ?? 0) + 1;
+    q.nextSupply = g.tick + ammoBoxRules.supplyTicks;
+    supplies = true;
+  }
+  return { rounds, grenade, supplies };
 }
 
 export function updateAmmoBoxes(g: Game) {
@@ -67,7 +75,8 @@ export function updateAmmoBoxes(g: Game) {
     if (!fit(q) || q.weapon === "flamethrower") continue;
     const gunner = boxInReach(g, q);
     if (!gunner) continue;
-    const { rounds, grenade } = topUp(g, q);
-    if (rounds || grenade) g.emit({ type: "resupplied", actor: q.id, by: gunner.id, rounds, grenade });
+    const { rounds, grenade, supplies } = topUp(g, q);
+    if (rounds || grenade || supplies)
+      g.emit({ type: "resupplied", actor: q.id, by: gunner.id, rounds, grenade, ...(supplies ? { supplies } : {}) });
   }
 }

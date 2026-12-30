@@ -11,7 +11,6 @@ import { drawBudgetReview } from "./draw-budget-review";
 import { lightMoment } from "../moments";
 import { printSettings } from "../print-inks";
 import { printStrength } from "../print-strength";
-import { build, workSite, type WorkKind } from "../hold-works";
 import { dist } from "../engine/vec";
 import { putDown } from "../downed";
 import { putOnPlate } from "../iron-trooper";
@@ -19,6 +18,7 @@ import { coopState } from "./coop-state";
 import { buttons } from "./buttons";
 import { layPlate } from "../loophole-plate";
 import type { MapDefinition } from "../map";
+import { engineerReview, holdReview } from "./works-review";
 import { gunRange, type Arms, type RangePage } from "./gun-range";
 import type { CombatFeedback } from "../combat-feedback";
 import type { Renderer } from "../rendering";
@@ -682,41 +682,9 @@ export function installReviewHooks(host: ReviewHost) {
           host.showTrainingDebrief(host.training);
         },
         shootHouse: shootHouseReview(host),
+        engineer: engineerReview(host),
         drawBudget: drawBudgetReview(host),
-        // Hold the Line: the player stood before his flag, something built ahead of him, a wave called.
-        hold: {
-          stand(ahead = 4, side = 0) {
-            const g = host.game,
-              p = g.localPlayer,
-              o = g.offensive!,
-              flag = g.sectors[o.phases[o.phase][0]],
-              on = Math.sign(g.map.spawn[o.attacker].x - g.map.spawn[o.defender].x);
-            const x = flag.x + on * ahead,
-              z = flag.z + side;
-            Object.assign(p, { x, z, y: groundHeight(x, z, g.map), hp: 100, vx: 0, vz: 0, path: [] });
-            host.yaw = (on * Math.PI) / 2;
-            host.pitch = -0.08;
-          },
-          build(kind: WorkKind, ahead = 3, side = 0) {
-            const p = host.game.localPlayer,
-              on = Math.sign(Math.sin(host.yaw));
-            const order = { kind, x: p.x + on * ahead, z: p.z + side, yaw: (on * Math.PI) / 2 };
-            return build(host.game, p, order) || workSite(host.game, p, order).reason;
-          },
-          wave(n: number) {
-            Object.assign(host.game.hold!, { wave: n, phase: "build", until: host.game.tick + 1 });
-          },
-          // The run over: every wave beaten, or the last line lost.
-          end(won = false) {
-            const g = host.game,
-              o = g.offensive!;
-            if (won) Object.assign(g.hold!, { wave: g.hold!.waves });
-            else o.phase = o.phases.length;
-            g.phase = "ended";
-            g.winner = won ? o.defender : o.attacker;
-            host.handle({ id: -1, tick: g.tick, type: "end", winner: g.winner });
-          },
-        },
+        hold: holdReview(host),
         advance: host.advanceReview,
         // One shot at one man, by parts of a tick (tools/gun-film.mjs).
         range: gunRange(host, () => (window as unknown as { sectorRenderReview: { arms: Arms } }).sectorRenderReview.arms),

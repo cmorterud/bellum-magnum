@@ -557,27 +557,30 @@ export function pathfind(
   b: Vec,
   world: NavWorld,
   deferred = false,
-  // Optional extra cost per edge, never negative, such as a danger map.
-  extra?: (a: Vec, b: Vec) => number,
+  // Optional extra cost per edge, never negative, such as a danger map. `bars` says
+  // where a straight line, walkable as it is, crosses enough of it to look for a way round.
+  extra?: ((a: Vec, b: Vec) => number) & { bars?: (a: Vec, b: Vec) => boolean },
   // No route longer than this (in metres, with any extra cost) is wanted:
   // the search stops as soon as none can exist.
   limit = Infinity,
   // How hard the goal draws the search on (searchGraph): above 1 a quicker search for a route a little dearer.
   pull = 1,
 ): Vec[] {
-  const straight = (to: Vec) => world.walk(a, to) && !world.barred?.(a, to);
+  const straight = (to: Vec) => world.walk(a, to) && !world.barred?.(a, to) && !extra?.bars?.(a, to);
   if (straight(b)) return [{ ...b }];
+  // With no way round to be found, a barred line is still a way.
+  const through = (): Vec[] => (extra?.bars?.(a, b) && world.walk(a, b) && !world.barred?.(a, b) ? [{ ...b }] : []);
   const available = deferred ? finishedGraph(world) : graph(world);
-  if (!available) return [];
+  if (!available) return through();
   const { nodes, edges } = available;
   const closest = (p: Vec) => rememberedClosest(available, world, p);
   const start = closest(a),
     goal = closest(b);
-  if (start === undefined || goal === undefined) return [];
+  if (start === undefined || goal === undefined) return through();
   // Different components can never connect: skip a search that would visit
   // every node it can reach before failing.
   const component = navigationComponents(available);
-  if (component[start] !== component[goal]) return [];
+  if (component[start] !== component[goal]) return through();
   const own = world.edgeCost;
   // Bots' searches (the deferred ones) open at most budget.searchNodes nodes.
   // One cut short leads toward the goal as far as it got, and the walker asks
@@ -587,7 +590,7 @@ export function pathfind(
   const opened = searchWork.expanded;
   const found = searchGraph(nodes, edges, start, goal, own && extra ? (u, v) => own(u, v) + extra(u, v) : (own ?? extra), limit, cap, pull);
   if (deferred) spendSearchRoom(searchWork.expanded - opened);
-  if (!found) return [];
+  if (!found) return through();
   const route: Vec[] = found.map((i) => nodes[i]);
   if (!searchWork.cut) route.push({ ...b });
   // Do not walk back to a nearby lattice anchor when the next one is clear.

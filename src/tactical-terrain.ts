@@ -116,6 +116,7 @@ export function drawTacticalTerrain(
   map: MapDefinition,
   size = map.fort || map.zeppelin ? 720 : reliefSize,
   level: FortLevel = "gallery",
+  viewer?: Team,
 ) {
   // Zeppelin floor plan: the hull from above, the keel's rooms and corridor
   // filled in, the top walk over them in a lighter wash, the gallery as the
@@ -235,6 +236,31 @@ export function drawTacticalTerrain(
       Math.max(1, b.w * sx),
       Math.max(1, b.d * sz),
     );
+  }
+  drawWire(ctx, map, viewer, sx, sz);
+}
+// Wire that stands as a dark line with barbs across it, and a bright mark in each gap this side's engineers cut.
+function drawWire(ctx: CanvasRenderingContext2D, map: MapDefinition, viewer: Team | undefined, sx: number, sz: number) {
+  const { wire: cut, gaps } = map.destruction ?? {},
+    area = playArea(map);
+  for (const b of map.wireBelts ?? []) {
+    const x = (b.x + area.width / 2) * sx,
+      z = (b.z + area.depth / 2) * sz,
+      w = b.w * sx,
+      d = b.d * sz;
+    if (!cut?.[b.id]) {
+      ctx.fillStyle = "#2b2824";
+      if (b.w > b.d) {
+        ctx.fillRect(x - w / 2, z - 0.5, w, 1);
+        for (const at of [-0.25, 0.25]) ctx.fillRect(x + at * w - 0.5, z - 1.5, 1, 3);
+      } else {
+        ctx.fillRect(x - 0.5, z - d / 2, 1, d);
+        for (const at of [-0.25, 0.25]) ctx.fillRect(x - 1.5, z + at * d - 0.5, 3, 1);
+      }
+    } else if (viewer && gaps?.[b.id] === viewer) {
+      ctx.fillStyle = "#fff1b7";
+      ctx.fillRect(x - 2, z - 2, 4, 4);
+    }
   }
 }
 

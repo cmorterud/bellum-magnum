@@ -3,6 +3,7 @@ import type { Vec, V3 } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 import { mapTraits } from "./map-traits";
+import { withWire } from "./wire-cost";
 import { dangerCost, squadContact, squadOf } from "./squads";
 
 // How bots fight through a town (maps with the `houseToHouse` trait). Streets
@@ -63,7 +64,8 @@ export function streetOpenness(map: MapDefinition, x: number, z: number) {
 }
 
 /** What a soldier's way costs him beyond its length: danger, and in a town the open street. */
-export function wayCost(g: Game, p: Soldier) {
+export const wayCost = (g: Game, p: Soldier) => withWire(g.map, p.team, openCost(g, p));
+function openCost(g: Game, p: Soldier) {
   const danger = dangerCost(g, p.team);
   if (!houseToHouse(g.map) || p.teamIndex % houseRules.streetMan === 0) return danger;
   const street = (a: Vec, b: Vec) => dist(a, b) * houseRules.street * streetOpenness(g.map, (a.x + b.x) / 2, (a.z + b.z) / 2);

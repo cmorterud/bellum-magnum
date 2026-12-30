@@ -1,10 +1,11 @@
-// Building in Hold the Line on the page (src/hold-works.ts): the stores and
-// what they buy along the bottom, the shape on the ground where it would go,
-// and why it can't.
+// Building on the page, in Hold the Line (src/hold-works.ts) and by an engineer
+// in any battle (src/engineer-works.ts): the stores and what they buy along the
+// bottom, the shape on the ground where it would go, and why it can't.
 import type { V3 } from "../engine/vec";
 import type { Placement } from "../emplacements";
 import { groundHeight } from "../map";
 import { canBuild, storesOf, workKinds, workRules, workSite, type WorkKind, type WorkOrder, type WorkSite } from "../hold-works";
+import { buildsHere, engineerKinds, engineerRules, engineerSite, type EngineerKind, suppliesOf } from "../engineer-works";
 import type { Renderer } from "../rendering";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
@@ -19,7 +20,7 @@ const names: Record<WorkKind, string> = {
 };
 const uses: Record<WorkKind, string> = {
   sandbags: "COVER YOU CAN SHOOT OVER",
-  wire: "SLOWS THE ENEMY DOWN",
+  wire: "SLOWS AND CUTS THE ENEMY",
   machineGun: "YOU OR A FRIEND CAN FIRE IT",
   mortar: "YOU OR A FRIEND CAN FIRE IT",
   aidPost: "HEALS YOU AND GIVES AMMO",
@@ -27,9 +28,19 @@ const uses: Record<WorkKind, string> = {
 export const workName = (kind: WorkKind) => names[kind];
 
 export const canOpenBuilding = (g: Game, p: Soldier) =>
-  g.hold?.phase === "build" && g.phase === "playing" && p.hp > 0 && !p.downed && p.mountedGun === undefined;
+  (g.hold ? g.hold.phase === "build" : buildsHere(g, p)) &&
+  g.phase === "playing" &&
+  p.hp > 0 &&
+  !p.downed &&
+  p.mountedGun === undefined &&
+  p.tank === undefined &&
+  p.sidecar === undefined &&
+  !p.aloft;
 /** The kinds there are here, in the order of their number keys. */
-export const buildChoices = (g: Game) => workKinds.filter((k) => canBuild(g, k));
+export const buildChoices = (g: Game): readonly WorkKind[] => (g.hold ? workKinds.filter((k) => canBuild(g, k)) : engineerKinds);
+export const siteOf = (g: Game, p: Soldier, order: WorkOrder): WorkSite => (g.hold ? workSite : engineerSite)(g, p, order);
+const costOf = (g: Game, kind: WorkKind) => (g.hold ? workRules.cost[kind] : engineerRules.cost[kind as EngineerKind]);
+const leftOf = (g: Game, p: Soldier) => (g.hold ? storesOf(g, p.id) : suppliesOf(p));
 
 /** Where he is looking to build: the ground his eye falls on, within reach. */
 export function buildOrder(p: Soldier, kind: WorkKind, yaw: number, pitch: number): WorkOrder {
@@ -65,8 +76,9 @@ export class HoldView {
     keys: { build: string; ownGun: boolean },
   ): Placement | undefined {
     const p = g.localPlayer,
-      open = show && canOpenBuilding(g, p);
-    const site = open && kind ? workSite(g, p, buildOrder(p, kind, yaw, pitch)) : undefined;
+      // An engineer's supplies are on his weapon card until he builds.
+      open = show && canOpenBuilding(g, p) && (!!g.hold || !!kind);
+    const site = open && kind && !p.working ? siteOf(g, p, buildOrder(p, kind, yaw, pitch)) : undefined;
     this.bar.hidden = !open;
     this.parent.classList.toggle("building", open);
     if (open) {
@@ -84,16 +96,16 @@ export class HoldView {
 }
 
 function barHTML(g: Game, p: Soldier, kind: WorkKind | undefined, site: WorkSite | undefined, keys: { build: string; ownGun: boolean }) {
-  const stores = storesOf(g, p.id),
-    h = g.hold!;
-  const ready = h.ready.includes(p.id),
-    waiting = g.humanPlayerIds.length > 1 ? ` ${h.ready.length}/${g.humanPlayerIds.length}` : "";
-  const call = `<span><b>${nextName()}</b> ${ready ? "NOT YET" : "START THE WAVE"}${waiting}</span>`;
+  const stores = leftOf(g, p),
+    h = g.hold;
+  const ready = h?.ready.includes(p.id),
+    waiting = h && g.humanPlayerIds.length > 1 ? ` ${h.ready.length}/${g.humanPlayerIds.length}` : "";
+  const call = h ? `<span><b>${nextName()}</b> ${ready ? "NOT YET" : "START THE WAVE"}${waiting}</span>` : "";
   if (!kind) return `<p class="hold-line"><span class="stores">SUPPLIES ${stores}</span><span><b>${keys.build}</b> BUILD</span>${call}</p>`;
   const chips = buildChoices(g)
     .map(
       (k, i) =>
-        `<span class="work${k === kind ? " chosen" : ""}${stores < workRules.cost[k] ? " dear" : ""}"><b>${i + 1}</b> ${names[k]}<small>${workRules.cost[k]}</small></span>`,
+        `<span class="work${k === kind ? " chosen" : ""}${stores < costOf(g, k) ? " dear" : ""}"><b>${inputNames.touch ? "" : i + 1}</b> ${names[k]}<small>${costOf(g, k)}</small></span>`,
     )
     .join("");
   const own = keys.ownGun

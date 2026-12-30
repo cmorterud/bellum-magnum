@@ -2,8 +2,8 @@
 import { gunnerOffered } from "../gunner-turn";
 import { valourReason } from "../valour";
 import { buttons } from "./buttons";
-import { type WorkKind, workSite } from "../hold-works";
-import { type HoldView, buildOrder } from "./hold-view";
+import type { WorkKind } from "../hold-works";
+import { type HoldView, buildChoices, buildOrder, siteOf } from "./hold-view";
 import { setsUpKit } from "../emplacements";
 import { nightfall } from "../hold-waves";
 import { keyLabel } from "../controls";
@@ -26,13 +26,14 @@ export function pressValour() {
   setArtilleryNotice(reason.toUpperCase());
   setArtilleryNoticeUntil(performance.now() + 1800);
 }
-// Hold the Line: what he builds between waves (src/app/hold-view.ts).
+// What he builds between waves in Hold the Line, or as an engineer (src/app/hold-view.ts).
 export let lastBuilt: WorkKind = "sandbags",
   // The gun about to be set up, drawn where it would stand from the next frame.
   holdGhost: ReturnType<HoldView["draw"]>;
 export const holdOwnGun = () => setsUpKit(game.localPlayer) && !game.localPlayer.emplacementLost;
 export function openBuilding(open: boolean) {
   if (buttons.building) lastBuilt = buttons.building;
+  if (!buildChoices(game).includes(lastBuilt)) lastBuilt = "sandbags";
   buttons.building = open ? lastBuilt : undefined;
   if (!open) return;
   buttons.fire = buttons.aim = buttons.triggerDown = buttons.placingGun = false;
@@ -40,12 +41,12 @@ export function openBuilding(open: boolean) {
 }
 export function placeWork() {
   const order = buildOrder(game.localPlayer, buttons.building!, yaw, pitch);
-  if (!workSite(game, game.localPlayer, order).reason) buttons.pendingBuild = order;
+  if (!siteOf(game, game.localPlayer, order).reason) buttons.pendingBuild = order;
   else audio?.fieldTelephone("ready", 0.02);
 }
 export function drawHold() {
   if (game.hold) nightfall(game);
-  holdGhost = holdView.draw(renderer, game, !!game.hold && !paused && !tacticalMap.open && !glasses, buttons.building, yaw, pitch, {
+  holdGhost = holdView.draw(renderer, game, !paused && !tacticalMap.open && !glasses, buttons.building, yaw, pitch, {
     build: keyLabel(settings.bindings.emplace),
     ownGun: holdOwnGun(),
   });

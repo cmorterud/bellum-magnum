@@ -295,6 +295,13 @@ const stages = {
     query: "map=zeppelin&mode=mission",
     run: `g.mission.tally.ride = -1e5; r.advance(3); kill(3); callout(); p.hp = 20; p.downed = { since: g.tick, bleedUntil: g.tick + 600, wound: { kind: "bullet", weapon: "Rifle", source: -1, tick: g.tick, damage: 85 }, team: null, giveUp: 0 }; r.advance(1);`,
   },
+  // An engineer about to build, with his supplies and the ghost of a sandbag wall before him.
+  engineer: {
+    query: "map=spring-offensive&teamSize=8",
+    run: `kill(2); valour(); assist(); callout(); r.engineer.stand(p.x, p.z, 0);
+      if (!document.querySelector("#ammo").textContent.includes("SUPPLIES")) throw Error("No supplies shown to an engineer");
+      r.engineer.stand(p.x, p.z, 0, "sandbags");`,
+  },
   // The aeroplane's gun earned: its prompt in the guns' place (src/app/valour-view.ts). Last of this battle's: he stays up there.
   "plane-gun": {
     query: "map=spring-offensive&teamSize=8",

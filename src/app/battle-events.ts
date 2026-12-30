@@ -95,7 +95,7 @@ export function handle(e: Event) {
   if (e.type === "resupplied" && e.actor === game.localPlayerId) {
     setResupplyNoticeUntil(performance.now() + 2500);
     setResupplyNoticeText(
-      `${e.grenade ? (e.rounds ? "AMMO AND A GRENADE" : "A GRENADE") : "AMMO"} FROM ${shownName(game, game.players[e.by]).toUpperCase()}`,
+      `${[e.rounds && "AMMO", e.grenade && "A GRENADE", e.supplies && "SUPPLIES"].filter(Boolean).join(" AND ")} FROM ${shownName(game, game.players[e.by]).toUpperCase()}`,
     );
   }
   if (e.type === "periscope" && e.owner === 0) {
