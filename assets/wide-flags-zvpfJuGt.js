@@ -1,0 +1,1 @@
+import{springOffensiveMap as e,wideSpringOffensiveMap as t}from"./spring-offensive-map-DAdZSz_Z.js";const n=n=>n===e?t:void 0;export{n as wideFlagsOf};
