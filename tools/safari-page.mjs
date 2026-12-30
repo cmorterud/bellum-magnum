@@ -267,7 +267,13 @@ export async function launchSafari(wanted = {}) {
       body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: "safari", ...wanted } } }),
     });
     const json = await res.json();
-    if (res.ok && json.value?.sessionId) return new SafariBrowser(driver, endpoint, json.value.sessionId);
+    if (res.ok && json.value?.sessionId) {
+      const browser = new SafariBrowser(driver, endpoint, json.value.sessionId);
+      // A script gets 30 s unless told otherwise, which every map's fingerprint in one call
+      // (tools/browser-units.mjs) all but filled: a slow Mac failed a release on it. Now a little less than command() waits.
+      await browser.command("POST", "/timeouts", { script: 110_000 });
+      return browser;
+    }
     const why = JSON.stringify(json.value).slice(0, 500);
     if (attempt === (wanted["safari:useSimulator"] ? 8 : 3)) {
       driver.kill();
