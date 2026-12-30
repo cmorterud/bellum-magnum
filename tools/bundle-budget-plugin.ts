@@ -68,7 +68,9 @@ export const bundleBudgets = {
    * Up from 2336 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
    * Up from 2340 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides.
    * Up from 2342 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB: chosen before anything is drawn.
-   * Up from 2344 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
+   * Up from 2344 for the maps and modes offered on the results (src/app/next-battle-view.ts), under 1 KB:
+   * they have to be there when a battle ends, even if a release has replaced the files meanwhile,
+   * and for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
    * Up from 2346 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7 KB on both sides: flying her was only in the
    * mission's download before. She herself still comes later. */
   battleKb: 2354,
@@ -118,8 +120,8 @@ export const bundleBudgets = {
    * Up from 1485 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides,
    * and from 1487 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB.
    * Up from 1489 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
-   * Up from 1490 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7 KB on both sides. */
-  ownCodeKb: 1497,
+   * Up from 1490 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7.3 KB on both sides. */
+  ownCodeKb: 1498,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
