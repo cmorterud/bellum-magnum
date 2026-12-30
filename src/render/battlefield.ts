@@ -21,7 +21,9 @@ import { isFarCrown } from "../foliage";
 import { bakedTextures, foliageMaterial, modelAtlas } from "./materials";
 import { nearCascades } from "../detail-budget";
 import { craterPonds, isGroundWire, noMansLandDebris } from "../no-mans-land";
-import { WireBelts } from "./wire-belts";
+import { prepareClouds } from "./sky-light";
+import { soldierWork } from "./soldier-build";
+import { layWire, WireBelts, type LaidSegment } from "./wire-belts";
 import { clearOfMebus, germanLineParts } from "../german-line";
 import { PropFollow } from "../prop-follow";
 import { asOneProp, groupProps, propFooting } from "../prop-settle";
@@ -197,6 +199,7 @@ export function* buildMapSteps(self: Renderer): Work {
     yield "flood";
   }
   if (map.boundary) {
+    yield "boundary";
     yield* self.buildBoundaryWire();
     yield "boundary";
   }
@@ -212,7 +215,7 @@ export function* buildMapSteps(self: Renderer): Work {
       yield "trench dressing";
     }
     if (trenchGround(map) || map.noMansLand) {
-      self.buildNoMansLand();
+      yield* self.buildNoMansLand();
       yield "no man's land";
     }
     buildSetPieces(self);
@@ -360,7 +363,7 @@ export function* buildTrenchTerrain(self: Renderer): Work {
     yield "craters";
   }
   self.worldParent = self.mapRoot;
-  self.buildGroundDressing();
+  yield* self.buildGroundDressing();
   yield "ground dressing";
   self.batchGroup = self.boardBatch;
   for (const prop of battlefieldProps(self.map)) {
@@ -546,12 +549,14 @@ export function* buildBackdrop(self: Renderer): Work {
   land.setPositions(ground.positions);
   land.setNormals(ground.normals);
   land.setUvs(0, ground.uvs!);
+  yield "backdrop";
   land.setVertexStream(pc.SEMANTIC_TANGENT, vertexTangents(ground.positions, ground.normals, ground.tangentUvs!, ground.indices), 4);
   land.setColors(ground.colors);
   land.setIndices(ground.indices);
   yield "backdrop";
   land.update(pc.PRIMITIVE_TRIANGLES);
   yield "backdrop";
+  yield* prepareClouds(self);
   const soil = self.surfaceMaterial("mud", "#ffffff");
   soil.diffuseVertexColor = true;
   soil.update();
@@ -598,6 +603,7 @@ export function* buildBackdrop(self: Renderer): Work {
     instances.push(...cells(leaves, crowns, foliageMaterial(self)));
     yield "backdrop";
   }
+  yield "backdrop";
   root.addComponent("render", { meshInstances: instances, castShadows: false });
   const life = self.joint("backdrop life", root);
   const shape = (
@@ -805,7 +811,7 @@ export function revetmentMaterial(self: Renderer, style: Exclude<RevetmentStyle,
 }
 
 // Standing water in old craters, then the wire belts.
-export function buildNoMansLand(self: Renderer) {
+export function* buildNoMansLand(self: Renderer): Work {
   self.dryPonds = undefined;
   const device = self.app.graphicsDevice,
     root = self.joint("no-man's land", self.mapRoot);
@@ -838,19 +844,23 @@ export function buildNoMansLand(self: Renderer) {
     self.dryPonds.visible = !self.raining;
   }
   if (instances.length) root.addComponent("render", { meshInstances: instances, castShadows: false });
-  self.buildWireBelts();
+  yield "no man's land";
+  buildWireBelts(self, undefined, yield* layWire(self.map));
 }
 
 // `near` is where a blast landed: only the segments it cut, and those within
 // 10 m, are laid again on the cratered ground.
-export function buildWireBelts(self: Renderer, near?: { x: number; z: number }) {
+export function buildWireBelts(self: Renderer, near?: { x: number; z: number }, laid?: LaidSegment[]) {
   if (!self.map.wireBelts?.length) return;
   if (near && self.wireBelts?.relay(self.map, near)) return;
   self.wireBelts?.root.destroy();
-  self.wireBelts = new WireBelts(self.map, self.app.graphicsDevice, self.joint("wire belts", self.mapRoot), {
-    posts: self.paintedMaterial(),
-    strands: self.wireMaterial("#2b2824"),
-  });
+  self.wireBelts = new WireBelts(
+    self.map,
+    self.app.graphicsDevice,
+    self.joint("wire belts", self.mapRoot),
+    { posts: self.paintedMaterial(), strands: self.wireMaterial("#2b2824") },
+    laid,
+  );
 }
 
 // Crater ponds and trench sumps use the same muted water as the old puddles.
@@ -938,18 +948,22 @@ export function* buildTrenchDressing(self: Renderer): Work {
   const german = germanLineParts(self.map),
     gallipoli = gallipoliDressingParts(self.map);
   yield "trench dressing";
+  const bags = groupProps(paradosBags(self.map).filter(clearOfMebus(self.map)));
+  yield "trench dressing";
+  // The litter between the lines goes with the ground it lies on, too.
+  const litter = groupProps(trenchGround(self.map) || self.map.noMansLand ? noMansLandDebris(self.map) : []);
+  yield "trench dressing";
   const pieces = [
-    ...groupProps(paradosBags(self.map).filter(clearOfMebus(self.map))),
+    ...bags,
     ...groupProps(props.boxes),
     ...groupProps(scalingLadders(self.map)),
     ...groupProps(german.loose),
     ...groupProps(gallipoli.loose),
-    // The litter between the lines goes with the ground it lies on, too.
-    ...groupProps(trenchGround(self.map) || self.map.noMansLand ? noMansLandDebris(self.map) : []),
+    ...litter,
     ...groupProps([...dugouts(self.map).flatMap((d, i) => asOneProp(dugoutBoxes(d), i)), ...german.fixed, ...gallipoli.fixed], true),
   ];
   yield "trench dressing";
-  self.propFollow = new PropFollow(pieces, ground, terrainPatchSize);
+  self.propFollow = yield* PropFollow.laid(pieces, ground, terrainPatchSize);
   yield "trench dressing";
   self.propMeshes = new JoinedMeshes(device, self.propFollow.chunks);
   const dressing = self.propMeshes.meshes.map((mesh) => {
@@ -957,6 +971,7 @@ export function* buildTrenchDressing(self: Renderer): Work {
     instance.castShadow = true;
     return instance;
   });
+  yield "trench dressing";
   const cable = new pc.Mesh(device),
     cableLines = new Float32Array(props.cable);
   if (cableLines.length) {
@@ -1060,6 +1075,7 @@ export function* buildTrenchDressing(self: Renderer): Work {
       .render!.material = self.glowMaterial("#ffcf7a");
   if (typeof document === "undefined") return;
   for (const sign of signboards(self.map)) {
+    yield "trench dressing";
     const post = { x: sign.x, z: sign.z - 0.55 };
     piece(
       self.cube("signboard post", sign.x + sign.facing * 0.02, sign.y - 0.9, sign.z - 0.55, 0.08, 1.9, 0.08, "#4a3c2b", false, root),
@@ -1355,9 +1371,10 @@ export function buildLogs(
   });
 }
 
-export function buildGroundDressing(self: Renderer) {
+export function* buildGroundDressing(self: Renderer): Work {
   self.batchGroup = self.boardBatch;
   for (const [i, b] of groundRubble(self.map).entries()) {
+    if (i % 24 === 0) yield "ground dressing";
     const root = self.joint("worn-route rubble", self.mapRoot);
     self.worldParent = root;
     const part = self.cube("earth and stone", b.x, b.y + b.h / 2, b.z, b.w, b.h, b.d, i % 3 ? "#6f6551" : "#8a7b61");
@@ -1574,10 +1591,12 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   const standInCount = standIns ? standIns.kits.length : 0;
   for (const p of g.players) {
     const reuse = kept.get(p.id);
-    if (reuse) self.reuseSoldier(p, reuse.root, reuse.rig);
-    else {
+    if (reuse) {
+      self.reuseSoldier(p, reuse.root, reuse.rig);
+      if (p.id % 8 === 7) yield "soldiers";
+    } else {
       self.batchGroup = self.actorBatchFor(p.id);
-      self.createSoldier(p);
+      yield* soldierWork(self, p);
       built++;
       yield "soldiers";
     }
@@ -1595,6 +1614,7 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
       yield "soldiers";
     }
   self.boundSoldiers();
+  yield "soldiers";
   // The sky, and his own hands. The textures may come later: only the cover waits for them (src/main.ts).
   if (self.lit) yield self.lit;
   // The player's own hands, a pose at a time so the page stays live.
@@ -1675,5 +1695,6 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
       if (!self.map.fort) flag.setLocalEulerAngles(0, self.downwindYaw, 0);
     } else self.cube("beacon", 0, 1, 0, 0.25, 2, 0.25, "#d4c699", false, ring);
     self.rings.push(ring);
+    yield "soldiers";
   }
 }

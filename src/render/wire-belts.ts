@@ -3,6 +3,7 @@
 // segments it touched. Making both meshes again took 14 to 22 ms in a frame
 // already busy with the blast.
 import * as pc from "playcanvas";
+import { finish, type Work } from "../engine/sliced-work";
 import { backdropBoxMesh } from "../backdrop";
 import type { MapDefinition, WireSegment } from "../map";
 import { groundWire, wireSegmentGeometry } from "../no-mans-land";
@@ -22,6 +23,18 @@ interface Slot {
 }
 type Streams = Partial<Record<string, ArrayLike<number>>>;
 
+/** Every segment as it lies now, worked out a few at a time. */
+export function* layWire(map: MapDefinition): Work<LaidSegment[]> {
+  const laid: LaidSegment[] = [];
+  for (const [n, segment] of groundWire(map).entries()) {
+    const cut = isCut(map, segment);
+    laid.push({ cut, ...wireSegmentGeometry(map, segment, n, cut) });
+    if (n % 6 === 5) yield "no man's land";
+  }
+  return laid;
+}
+export type LaidSegment = { cut: boolean } & ReturnType<typeof wireSegmentGeometry>;
+
 export class WireBelts {
   private slots: Slot[] = [];
   private posts: pc.Mesh;
@@ -32,11 +45,8 @@ export class WireBelts {
     device: pc.GraphicsDevice,
     readonly root: pc.Entity,
     materials: { posts: pc.Material; strands: pc.Material },
+    built: LaidSegment[] = finish(layWire(map)),
   ) {
-    const built = groundWire(map).map((segment, n) => {
-      const cut = isCut(map, segment);
-      return { cut, ...wireSegmentGeometry(map, segment, n, cut) };
-    });
     let post = 0,
       strand = 0;
     for (const { cut, boxes, lines } of built) {

@@ -1,3 +1,4 @@
+import { finish, type Work } from "./engine/sliced-work";
 import { addBoxes, emptyBoxMesh, packedBoxes } from "./backdrop";
 import {
   footingPatches,
@@ -34,6 +35,15 @@ export class PropFollow {
   private byPatch = new Map<string, { chunk: number; prop: number }[]>();
   private dirty = new Set<string>();
   constructor(items: PropItem[], ground: Ground, patchSize: number, chunkSize = propChunkSize) {
+    finish(this.add(items, ground, patchSize, chunkSize));
+  }
+  /** The same with the page live meanwhile. */
+  static *laid(items: PropItem[], ground: Ground, patchSize: number): Work<PropFollow> {
+    const follow = new PropFollow([], ground, patchSize);
+    yield* follow.add(items, ground, patchSize, propChunkSize);
+    return follow;
+  }
+  private *add(items: PropItem[], ground: Ground, patchSize: number, chunkSize: number): Work {
     const groups = new Map<string, PropItem[]>();
     for (const item of items) {
       if (!item.boxes.length) continue;
@@ -44,6 +54,7 @@ export class PropFollow {
       else groups.set(key, [item]);
     }
     for (const [key, list] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
+      yield "props";
       const boxes = emptyBoxMesh();
       const props: Placed[] = [];
       let start = 0;

@@ -6,7 +6,6 @@
 // a renderer still sees every call go through it.
 import { basicComputer } from "../basic-computer";
 import { profileOf } from "../graphics-quality";
-import { nearCascades, soldierPartCastsShadow } from "../detail-budget";
 import { mudLook } from "../uniform-mud";
 import { maskKindFor } from "../gas-mask-look";
 import {
@@ -30,6 +29,8 @@ import {
 } from "../soldier-kit";
 import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
 import { bayonetMount, weaponDesign, type WeaponDesign } from "../weapon-design";
+import { finish, type Work } from "../engine/sliced-work";
+import { settleSoldierShadows } from "./soldier-shadows";
 import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
 import { classKitLook } from "../class-kit-look";
@@ -88,8 +89,20 @@ export function easeLocalHandover(self: Renderer, source: string, at: V3, reset:
   return out;
 }
 
-export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
+export const createSoldier = (self: Renderer, p: Soldier, worn = classOf(p)) => finish(soldierWork(self, p, worn));
+
+/** The same in a few steps, for a page that must stay live. */
+export function* soldierWork(self: Renderer, p: Soldier, worn = classOf(p)): Work {
   const root = self.joint(`soldier-${p.id}`, self.app.root);
+  try {
+    yield* buildSoldier(self, p, root, worn);
+  } finally {
+    // Stopped half way, he is nobody's yet.
+    if (!self.people.includes(root)) root.destroy();
+  }
+}
+
+function* buildSoldier(self: Renderer, p: Soldier, root: pc.Entity, worn: ReturnType<typeof classOf>): Work {
   root.setPosition(p.x, p.y, p.z);
   root.setEulerAngles(0, (-p.yaw * 180) / Math.PI, 0);
   const body = self.joint("body", root, 0, 0.94);
@@ -287,6 +300,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       if (kit.small) e.tags.add("far-omit");
     }
   }
+  yield "soldiers";
   part("web belt", 0, 0.025, 0, 0.56, 0.075, 0.38, equipment, upper, "disc");
   for (const side of [-1, 1]) {
     if (refined) part("webbing strap", side * 0.15, 0.275, -0.105, 0.04, 0.42, 0.14, "#8b8061", upper, "strap");
@@ -356,6 +370,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       part("sleeve cuff", 0, -armLengths.forearm + 0.062, 0, fit.forearm[0] * 0.95, 0.06, fit.forearm[1] * 0.95, shirt, elbow, "pouch");
     return { shoulder, elbow };
   });
+  yield "soldiers";
   const heldGrenade = self.joint("held grenade", arms[1].elbow, 0, -armLengths.forearm - 0.055, -0.025);
   part("held grenade body", 0, 0, 0, 0.07, 0.11, 0.07, "#3e4236", heldGrenade, "limb");
   heldGrenade.setLocalScale(0, 0, 0);
@@ -372,7 +387,9 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
   const spare = sidearm && spareWeapon(self.buildWeapon(sidearm, upper, arms, part, refined, skin));
   self.batchGroup = previousGroup;
   if (p.unarmed) for (const component of heldGrenade.findComponents("render")) component.entity.removeComponent("render");
+  yield "soldiers";
   if (self.app.graphicsDevice) self.mergeSoldierKit(upper, p, refined ? look : undefined, worn);
+  yield "soldiers";
   // The gas mask, each army's own (src/gas-mask-look.ts): a joint of its
   // own, scaled away while it is not worn, so masking never rebuilds the
   // soldier's batched kit.
@@ -486,15 +503,6 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
   }
   settleSoldierShadows(root);
   if (spare) setAside(spare);
-}
-
-// Full rigs cast into the near shadow cascades only, and their small kit
-// casts none (src/detail-budget.ts). Run on the parts before they batch.
-export function settleSoldierShadows(root: pc.Entity) {
-  for (const render of root.findComponents("render") as pc.RenderComponent[]) {
-    render.shadowCascadeMask = nearCascades;
-    if (!soldierPartCastsShadow(render.entity.name)) render.castShadows = false;
-  }
 }
 
 // A weapon built for a soldier and set aside, scaled away, while he holds

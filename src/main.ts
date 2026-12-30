@@ -18,6 +18,7 @@ import { nameControlHTML } from "./name-picker";
 import { soldierTitle, operationOrderHead, orderHeadings } from "./soldier-record";
 import { defaultBindings, keyLabel, keyName } from "./controls";
 import { supportsTanks, deployTank } from "./tanks";
+import { prepareFieldGunSites } from "./app/field-gun-sites";
 import { tankBrief } from "./tank-hud";
 import { touchVisit } from "./device-gate";
 import { WarmShare } from "./app/warm-share";
@@ -348,11 +349,9 @@ try {
   renderer.drive();
   if (building.afterwards) drawNothingCovered();
   requestAnimationFrame(frame);
-  // Build the bot navigation graph, then compile the match's shaders on a
-  // stand-in deployment, so the first frames of the battle don't stall on them.
-  // Behind the cover the battle waits for both. On a briefing they run in short
-  // slices while it is read, and Begin, or a click on another map card, stops
-  // them; a match deployed first builds what it still needs itself.
+  // The bots' routes, then the match's shaders on a stand-in deployment, so the battle's first frames don't stall on them.
+  // Behind the cover the battle waits for both. On a briefing they run in short slices while it is read, and Begin, or a
+  // click on another map card, stops them; a match deployed first builds what it still needs itself.
   let coverWaited = false;
   const briefingOver = () => started || leavingForMap || coverWaited;
   const warmUp = function* () {
@@ -360,6 +359,7 @@ try {
     yield* prepareRelief(map);
     performance.mark("load:routes");
     if (renderReview || coopSmoke) return;
+    if (tanksOn) yield* prepareFieldGunSites(map);
     const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, {
       map,
       teamSize: training ? training.teamSize : teamSize,
