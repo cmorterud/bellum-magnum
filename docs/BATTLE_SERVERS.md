@@ -30,10 +30,10 @@ Cloudflare's spending limits don't cover containers, and with this kind (`durabl
 
 | Variable | Default | What it limits |
 |---|---|---|
-| `COOP_MAX_SERVERS` | 10 | Servers at once |
-| `COOP_SERVER_HOURS` | 100 | Hours of servers in a calendar month (UTC). Battles already running are played out. |
+| `COOP_MAX_SERVERS` | 50 | Servers at once |
+| `COOP_SERVER_HOURS` | 300 | Hours of servers in a calendar month (UTC). Battles already running are played out. |
 
-A room can keep only one of its processors busy. A hundred hours of that would come to about $8 above the plan, plus data past the first TB. Past either limit, new battles run in the live Worker.
+A room can keep only one of its processors busy. Three hundred hours of that would come to about $24 above the plan. Data comes on top: a full battle sends some 6 to 15 GB an hour, so 300 hours of nothing but full ones would add about $20 to $90. The owner chose both limits on 2026-12-30. Past either limit, new battles run in the live Worker.
 
 ## Deploying
 
