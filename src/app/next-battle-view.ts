@@ -8,6 +8,7 @@ import { type NextBattle, nextBattles, nextDifficulty } from "../next-battle";
 import { autoMoveKey, phoneMaps, phoneVisit, straightOn } from "../phone-visit";
 import { saveKeys, saveStore } from "../save-store";
 import { type FieldMode, fieldById, fieldPreview, fields, missionPicture, modeOf } from "../site/catalogue";
+import { trialKeys } from "../trial-keys";
 import { start } from "./battle-flow";
 import { padPlay } from "./controls";
 import { difficulty } from "./kit-choice";
@@ -60,9 +61,9 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
     if (level() !== difficulty) saveStore.set(saveKeys.difficulty, level());
     const query = new URLSearchParams({ map: pick.field.id, play: "1" });
     if (pick.mode.id !== "default") query.set("mode", pick.mode.id);
-    // The size he picked for this battlefield, and the look the address asked for, stay.
+    // The size he picked for this battlefield, and the look and trials the address asked for, stay.
     if (kind === "mode" && !pick.mode.mission && params.has("teamSize")) query.set("teamSize", params.get("teamSize")!);
-    if (params.has("style")) query.set("style", params.get("style")!);
+    for (const key of ["style", ...trialKeys]) if (params.has(key)) query.set(key, params.get(key)!);
     // The way in is through the phone's own page (src/phone/start.ts), which gives it the rest.
     if (phoneVisit.on) for (const key of ["phone", straightOn]) query.set(key, "1");
     if (padPlay?.autoMove) query.set(autoMoveKey, "1");
