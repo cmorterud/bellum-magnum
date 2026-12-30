@@ -102,8 +102,8 @@ export function drawNothingCovered() {
   if (renderer.quiet) renderer.quiet.holding = true;
   undrawn = true;
 }
-/** One frame drawn behind the cover, and every shader it asked for made ready. */
-export async function coveredFrame() {
+/** One frame drawn behind the cover, and every shader it asked for made ready, if the driver has them within `patienceMs`. */
+export async function coveredFrame(patienceMs = 5000) {
   // A hidden tab gets no frames.
   if (document.hidden) return;
   renderer.app.renderNextFrame = true;
@@ -113,7 +113,7 @@ export async function coveredFrame() {
     setTimeout(done, 5000);
   });
   // One the driver never finishes compiles in the battle.
-  const until = performance.now() + 5000;
+  const until = performance.now() + patienceMs;
   if (renderer.quiet)
     await runSliced(renderer.quiet.settle(), { budgetMs: coveredSliceMs, cancelled: () => performance.now() > until }).catch((error) => {
       if (!(error instanceof WorkCancelled)) throw error;
