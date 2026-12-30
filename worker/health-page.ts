@@ -285,7 +285,7 @@ function show(r) {
   el("nolinks").textContent = !r.links ? cannot : r.links.length ? "" : "Nobody has come by a named link yet. Post bellummagnum.com/?from=ig-40-soldiers with a clip, with a name of its own for each clip and site.";
   const t = r.tests;
   el("tests").textContent = "Our own test runs are left out of everything here. " + (!t ? "How many there were can't be read." : t.visits ? plural(t.visits, "visit") + " in the last 24 hours " + (t.visits === 1 ? "was a test" : "were tests") + ", of which " + t.pressed + " pressed Play and " + t.played + " played." : "There were none in the last 24 hours.");
-  el("linkrows").replaceChildren(...(r.links ?? []).map((l) => put("tr", "", ...[l.link, l.visits, l.phones, l.played, l.minutes < 100 ? l.minutes + " min" : Math.round(l.minutes / 60) + " h"].map((t) => make("td", t)))));
+  el("linkrows").replaceChildren(...(r.links ?? []).map((l) => put("tr", "", ...[l.link === "friend" ? "A friend's invite" : l.link, l.visits, l.phones, l.played, l.minutes < 100 ? l.minutes + " min" : Math.round(l.minutes / 60) + " h"].map((t) => make("td", t)))));
   const b = r.battles;
   el("dids").hidden = !b?.battles;
   el("nodids").textContent = !b ? cannot : b.battles ? "In " + plural(b.battles, "battle") + " of ${tellingSeconds} seconds or more in the last 7 days." : "No battle has been noted yet.";

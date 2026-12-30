@@ -46,7 +46,7 @@ export function musterHTML(statusId: string, battle = false) {
   return `<section class="muster${battle ? " battle" : ""}" id="coop-muster" aria-label="Lobby">
     <header class="muster-head"><div class="muster-title"><div class="eyebrow">${battle ? "PVP BATTLE" : "CO-OP SQUAD"}</div><h2>${battle ? "Next battle" : "Lobby"}</h2></div>
       <div class="muster-code" id="muster-code"></div>
-      <div class="muster-share"><button type="button" class="secondary" id="muster-invite">Copy invite link</button>
+      <div class="muster-share"><button type="button" class="secondary" id="muster-invite">Invite a friend</button>
         <input id="muster-invite-url" type="text" aria-label="Squad invite link" readonly hidden><span id="muster-invite-status" role="status"></span></div>
       <label class="muster-listed"><input type="checkbox" id="muster-listed"> <span>Let anyone join</span></label>
     </header>

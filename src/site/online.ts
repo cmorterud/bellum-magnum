@@ -174,7 +174,21 @@ export const squadsNow = (front: Front) =>
   front.squads.length
     ? `${listedCount(front.squads.length)} open squad${front.squads.length === 1 ? "" : "s"} now`
     : "Send a link and play";
-export function playersNow(front: Front) {
+/** The people somebody could fight beside or against this minute: those in battles and squads with a place free. */
+export function company(front: Pick<Front, "squads" | "battles" | "state">): { people: number; page: "pvp" | "co-op" } {
+  const count = (rooms: { players: number }[]) => rooms.reduce((sum, r) => sum + r.players, 0);
+  const fighting = front.state === "live" ? count(front.battles.filter((b) => b.players < b.seats)) : 0,
+    squads = front.state === "live" ? count(front.squads.filter((s) => s.players < squadPlaces)) : 0;
+  return { people: fighting + squads, page: fighting || !squads ? "pvp" : "co-op" };
+}
+const people = (n: number) => (n === 1 ? "1 person is" : `${n} people are`);
+/** "2 people are playing online now." Nothing while nobody is. */
+export function onlineNow(front: Pick<Front, "squads" | "battles" | "state">) {
+  const { people: n } = company(front);
+  return n ? `${people(n)} playing online now.` : "";
+}
+/** The public battles' own count, for their door and their button. */
+export function playersNow(front: Pick<Front, "battles">, nobody: string) {
   const players = front.battles.reduce((sum, b) => sum + b.players, 0);
-  return players ? `${players} player${players === 1 ? "" : "s"} playing now` : "One click and you're in";
+  return players ? `${players} player${players === 1 ? "" : "s"} in battle now` : nobody;
 }

@@ -2,6 +2,7 @@
 // (src/sim-worker/sim.worker.ts), or straight in a test. It builds the same
 // Game the page would, steps it on the page's inputs and hands back what the
 // page draws from (src/coop/client.ts applyCoopSnapshot).
+import { autoWalk } from "../auto-walk";
 import { skipClose } from "../battle-close";
 import { skipScene } from "../phase-scenes";
 import { botCommand } from "../bot-brain";
@@ -75,11 +76,13 @@ export class WorkerBattle {
         events.push([]);
         continue;
       }
-      const { command: own, bot } = input,
+      const { command: own, bot, walks } = input,
         command =
           bot && g.localPlayer.hp > 0
             ? { ...(playsItself(g, g.localPlayer) ?? botCommand(g, g.localPlayer)), firstPerson: own.firstPerson, redeploy: own.redeploy }
-            : own;
+            : walks
+              ? autoWalk(g, g.localPlayer, own)
+              : own;
       if (g.tick + g.stepTicks === Math.ceil(g.tick + 0.25)) this.before = posesOf(g);
       g.step(command);
       if (g.tick === 1 && this.battle.tank) takeCommand(g, g.localPlayer);

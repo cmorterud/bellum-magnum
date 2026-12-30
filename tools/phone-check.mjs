@@ -12,6 +12,7 @@
 //                                              as the loaded battle, for its graphics driver (SimMetalHost, which no
 //                                              real phone has) dies once the battle is drawn
 //
+// --auto tries the "Auto move" switch instead (&automove=1, src/auto-walk.ts): he goes by himself until it is off.
 // --map fort-vaux (or sawmill) picks that battle on the first page; without it, Railhead.
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
 // Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
@@ -273,6 +274,7 @@ const state = () =>
     aiming: !!document.querySelector('[data-press="aim"].lit'),
     place: document.querySelector("#labels")?.textContent.replace(/\s+/g, " ") ?? "",
     yaw: window.__battle()?.yaw,
+    walking: Math.hypot(window.__battle()?.game.localPlayer.vx, window.__battle()?.game.localPlayer.vz) > 1,
   }));
 const must = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -281,7 +283,7 @@ const must = (ok, what) => {
 
 try {
   play: {
-    await phone.goto(`${base}/?phone=1${phone.query}`);
+    await phone.goto(`${base}/?phone=1${phone.query}${process.argv.includes("--auto") ? "&automove=1" : ""}`);
     await until("the phone's page", () => !!document.querySelector(".phone-go"), simulator || emulator ? 180_000 : 40_000);
     facts.device = await phone.run(() => {
       const gl = document.createElement("canvas").getContext("webgl2"),
@@ -370,6 +372,21 @@ try {
       must(facts.colours > 8, `the battle is drawn (${facts.colours} colours)`);
     }
     let was = await state();
+    if (process.argv.includes("--auto")) {
+      await until("him to set off by himself", () => {
+        const p = window.__battle().game.localPlayer;
+        window.__from ??= { x: p.x, z: p.z };
+        return Math.hypot(p.x - window.__from.x, p.z - window.__from.z) > 5;
+      });
+      must(true, "he walks with no thumb on the stick");
+      await phone.shot("5-auto");
+      await tap("[data-auto]");
+      await delay(1500);
+      was = await state();
+      await delay(1500);
+      must((await state()).walking === false && was.walking === false, "switched off, he stands");
+      break play;
+    }
     // A shot first, while he is sure to be on his feet.
     await tap('[data-press="fire"]', 150);
     await delay(700);

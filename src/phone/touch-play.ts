@@ -9,7 +9,7 @@ import type { gasMap } from "../gas";
 import type { setsUpKit } from "../emplacements";
 import type { inputNames } from "../input-names";
 import type { planMantle } from "../movement";
-import { ClimbAhead, dragged, promptNames, push, thumbRules, turnFor } from "./thumbs";
+import { ClimbAhead, comeRound, dragged, followRules, promptNames, push, thumbRules, turnFor } from "./thumbs";
 import { takeWholeScreen } from "./whole-screen";
 import "./touch-play.css";
 
@@ -21,6 +21,8 @@ export interface TouchTools {
   setsUpKit: typeof setsUpKit;
   gasMap: typeof gasMap;
   planMantle: typeof planMantle;
+  /** Give him the switch for walking by himself, already on. */
+  autoMove: boolean;
 }
 interface Button {
   id: Press;
@@ -73,13 +75,18 @@ export class TouchPlay {
   private wasPlaying = false;
   private frames = { count: 0, since: 0 };
   private checked = 0;
+  /** The switch, and when a thumb last walked, and last turned the view or pressed a button. */
+  private auto = false;
+  private walkedAt = -Infinity;
+  private busyAt = -Infinity;
+  private drawn = 0;
   /** Where he stood when last looked at. */
   private stood = { x: 0, z: 0 };
   private readonly climb = new ClimbAhead();
 
   constructor(
     private readonly host: PadHost,
-    private readonly walk: Pick<PadPlay, "move" | "sprinting" | "nameButtons" | "nearEnemy">,
+    private readonly walk: Pick<PadPlay, "move" | "sprinting" | "walksItself" | "nameButtons" | "nearEnemy">,
     private readonly tools: TouchTools,
   ) {
     const face = (b: Button) => `<button type="button" tabindex="-1" class="touch-button" data-press="${b.id}">${b.name}</button>`;
@@ -88,8 +95,10 @@ export class TouchPlay {
     this.layer.innerHTML = `<div class="touch-stick" hidden><i></i></div>
       <div class="touch-main">${main.map(face).join("")}</div>
       <div class="touch-top"><button type="button" tabindex="-1" class="touch-button" data-press="pause">PAUSE</button><button type="button" tabindex="-1" class="touch-button" data-more aria-expanded="false">MORE</button><span class="touch-rate"></span></div>
+      ${tools.autoMove ? `<button type="button" tabindex="-1" class="touch-button touch-auto" data-auto aria-pressed="true">AUTO MOVE</button>` : ""}
       <div class="touch-more" hidden>${more.map(face).join("")}</div>`;
     document.body.append(this.layer);
+    this.auto = tools.autoMove;
     this.stick = this.layer.querySelector(".touch-stick")!;
     this.rate = this.layer.querySelector(".touch-rate")!;
     for (const el of Array.from(this.layer.querySelectorAll<HTMLElement>("[data-press]"))) this.shown.set(el.dataset.press as Press, el);
@@ -137,7 +146,11 @@ export class TouchPlay {
       this.letGo();
       this.frames = { count: 0, since: now };
     }
-    if (!playing) return;
+    if (!playing) {
+      this.walk.walksItself = false;
+      return;
+    }
+    this.walkItself(now);
     this.frames.count++;
     if (now - this.frames.since >= 1000) {
       this.rate.textContent = `${Math.round((this.frames.count * 1000) / (now - this.frames.since))} FPS`;
@@ -172,6 +185,21 @@ export class TouchPlay {
     this.layer.classList.toggle("reading", this.host.held("scoreboard"));
     for (const b of more) if (b.when) this.shown.get(b.id)!.hidden = !b.when(this.host, this.tools);
   }
+  /** With the switch on and no thumb on the stick he goes by himself, and the view comes round to where he goes while it is left alone. */
+  private walkItself(now: number) {
+    const seconds = Math.min(0.1, (now - this.drawn) / 1000),
+      p = this.host.game.localPlayer;
+    this.drawn = now;
+    if (!this.auto) return void (this.walk.walksItself = false);
+    for (const t of this.touches.values())
+      if (t.kind === "walk") this.walkedAt = now;
+      else this.busyAt = now;
+    this.walk.walksItself = now - this.walkedAt > 350 && !this.host.map.open;
+    if (!this.walk.walksItself || now - this.busyAt < followRules.quiet || p.hp <= 0 || p.downed || p.mantle) return;
+    if (this.tools.buttons.aim || Math.hypot(p.vx, p.vz) < 1.5 || this.walk.nearEnemy(now)) return;
+    const { look } = this.host;
+    this.host.turn(comeRound(Math.atan2(p.vx, -p.vz) - look.yaw, seconds), -look.pitch * Math.min(1, seconds * 1.5));
+  }
   /** Whether what he is pushed against can be climbed. Lying down, or with something on, he stays as he is. */
   private ledgeAhead() {
     const { game, look } = this.host,
@@ -203,6 +231,11 @@ export class TouchPlay {
     const el = (e.target as Element).closest<HTMLElement>(".touch-button"),
       at = { x: e.clientX, y: e.clientY, fromX: e.clientX, fromY: e.clientY, since: e.timeStamp, far: 0 };
     if (el && "more" in el.dataset) return this.openMore();
+    if (el && "auto" in el.dataset) {
+      this.auto = !this.auto;
+      el.setAttribute("aria-pressed", String(this.auto));
+      return;
+    }
     if (el) {
       const id = el.dataset.press as Press,
         button = [...main, ...more].find((b) => b.id === id) ?? { id, name: "" };

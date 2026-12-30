@@ -76,6 +76,8 @@ export class PadPlay implements PadPlayer {
   /** Walking, as the keys give it: right and forward, up to 1 together. */
   readonly move = { x: 0, z: 0 };
   sprinting = false;
+  /** The soldier walks by himself for now (src/auto-walk.ts): a phone's switch, while no thumb is on the stick. */
+  walksItself = false;
   private readonly presses = new PadPresses((action, begins) => this.act(action, begins));
   private slow = { until: 0, on: false };
   private shotFelt = 0;

@@ -1,5 +1,6 @@
 // Makes a battlefield's programs with a graphics context of its own (src/programs-ahead.ts).
 import { programsOf, type ProgramList, type ProgramText } from "./program-list";
+import { chipOf, fitted } from "./program-fit";
 import listURL from "./program-list.json?url";
 
 /** How many the driver is given at a time while the page builds the map. */
@@ -46,6 +47,7 @@ self.onmessage = async ({ data }: MessageEvent<{ map: string; gently: boolean } 
     for (const name of extensions.split(" ")) gl.getExtension(name);
     const parallel = gl.getExtension("KHR_parallel_shader_compile"),
       list = (await (await fetch(listURL)).json()) as ProgramList,
+      chip = chipOf(gl, navigator.userAgent),
       making: WebGLProgram[] = [];
     const settled = (program: WebGLProgram) => gl.getProgramParameter(program, parallel ? parallel.COMPLETION_STATUS_KHR : gl.LINK_STATUS);
     const finish = async (left: number) => {
@@ -55,7 +57,7 @@ self.onmessage = async ({ data }: MessageEvent<{ map: string; gently: boolean } 
       }
     };
     for (const text of programsOf(list, map)) {
-      making.push(begin(gl, text));
+      making.push(begin(gl, fitted(text, chip)));
       if (!gently || hurried) await finish(parallel ? atOnce - 1 : 0);
       else {
         // The driver goes on with a program that says it is done, and letting go of it, or asking the context

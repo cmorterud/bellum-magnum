@@ -274,12 +274,12 @@ import {
   buildWeapon,
   reuseSoldier,
   mergeRigidParts,
-  scheduleShadowCascades,
   boundSoldiers,
   mergeSoldierKit,
   castTorsos,
   wetKit,
 } from "./render/soldier-build";
+import { scheduleShadowCascades } from "./render/shadow-schedule";
 import {
   poseArm,
   alignGripHand,

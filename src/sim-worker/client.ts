@@ -89,8 +89,8 @@ export class SimWorkerClient {
     ready?.(value);
   }
   /** One step's input, sent with the frame's others by flush(). */
-  input(command: Command, bot: boolean) {
-    this.inputs.push(bot ? { command, bot } : { command });
+  input(command: Command, bot: boolean, walks = false) {
+    this.inputs.push(bot ? { command, bot } : walks ? { command, walks } : { command });
   }
   flush() {
     if (!this.inputs.length) return;

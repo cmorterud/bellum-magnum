@@ -13,6 +13,7 @@ import { missionScript } from "../missions/scripts";
 import { airshipKit } from "../render/map-models";
 import { playsItself } from "../missions/director";
 import { shownName } from "../soldier-names";
+import { autoWalk } from "../auto-walk";
 import { botCommand } from "../bot-brain";
 import { idle } from "../command";
 import { introRules } from "../match-intro";
@@ -140,7 +141,7 @@ import {
   setUiTime,
 } from "./battle-state";
 import { sound, battlefield, scored, skyPlanes, updateSoundCues, markEar, coopRallyVoices, coopSaluteVoices } from "./sounds";
-import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held } from "./controls";
+import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held, padPlay } from "./controls";
 import { tallyReporter, fieldReports, playingBeacon, visitMinutes, battleNotes } from "./reports";
 import { hitFeel } from "./hit-feel";
 import {
@@ -419,6 +420,7 @@ export function stepSimulation() {
   if (game.localPlayer.hp <= 0) input.deploy = deployPick.choice;
   // The fight is over: he walks and looks about, and his weapon stays down.
   if (closingNow(game)) input = handsDown(input);
+  const walks = !coopMode && !!padPlay?.walksItself && !introHolds() && !sceneShown() && !closingNow(game);
   if (coopMode) {
     const fired = coopState.client?.input(
       input,
@@ -448,12 +450,12 @@ export function stepSimulation() {
     return;
   }
   if (simWorker) {
-    simWorker.input(input, botDriven && !introHolds());
+    simWorker.input(input, botDriven && !introHolds(), walks);
     return;
   }
   renderer.remember(game);
   const simStart = battlePerformance.begin();
-  game.step(input);
+  game.step(walks ? autoWalk(game, game.localPlayer, input) : input);
   // ?tank=1: begin in command of your side's tank.
   if (game.tick === 1 && params.get("tank") === "1" && !autoplay) takeCommand(game, game.localPlayer);
   const finaleWasPassed = training?.finalePassed;

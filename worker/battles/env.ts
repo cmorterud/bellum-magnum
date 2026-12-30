@@ -20,6 +20,8 @@ export interface BattlesEnv {
   // Servers at once, and server hours a month (server-book.ts).
   COOP_MAX_SERVERS?: string;
   COOP_SERVER_HOURS?: string;
+  // Processors a server may use (battle-server.ts), to time another number.
+  COOP_SERVER_CPUS?: string;
   // Local tests only, as in worker/coop.ts: battles cut to this.
   COOP_TEST_SECONDS?: string;
   // Timing tests only (.github/workflows/room-trial.yml): opens the door to whoever holds it.
