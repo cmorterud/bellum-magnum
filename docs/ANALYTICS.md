@@ -92,8 +92,9 @@ three months).
   browsers or review URLs), except co-op pages do report. `?reports=0` turns
   it off for a page.
 
-Read them with the **Field reports** workflow (weekly, or Run workflow with
-hours and an optional build) or locally:
+Read them on the owner's private health page ([HEALTH.md](HEALTH.md)) or locally. Never from a
+workflow: this repository is public, so its runs and artifacts can be read by anyone
+(Cody, 2026-12-30):
 `CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... npm run field-reports -- --hours 168`.
 The report groups battles by battlefield, quality, GPU, browser, build and
 platform (hitches a minute, share of battles with a 1 s freeze, p95/p99), and

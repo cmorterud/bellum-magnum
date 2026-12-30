@@ -7,7 +7,7 @@ name: Error alerts
 # came four times a day (December 2026). So this also runs after the workflows
 # that run most, which covers a busy day and every deploy.
 #
-# Token: COOP_STATS_TOKEN, which can only read analytics (field-reports.yml).
+# Token: COOP_STATS_TOKEN, which can only read analytics (docs/DEPLOY.md).
 on:
   schedule:
     - cron: "11,41 * * * *"
