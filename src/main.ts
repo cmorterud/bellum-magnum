@@ -428,8 +428,10 @@ try {
     if (warmedUp && !renderReview) {
       await runSliced(makeBattleAhead(), { budgetMs: coveredSliceMs });
       performance.mark("load:battle");
-      // What his eyes meet first asks for a few shaders more, and those for one more frame. A slow card draws it in the battle.
-      for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting) && performance.now() - warmFrom < coveredWarmUpMs; i++) await coveredFrame();
+      // What his eyes meet first asks for a few shaders more, and those for one more frame. A slow driver has them
+      // for the battle: a Chromebook's kept its button 7 s for them (2026-12-30).
+      for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting) && performance.now() - warmFrom < coveredWarmUpMs; i++)
+        await coveredFrame(600);
       await coveredHud();
     }
     performance.mark("load:ready");
