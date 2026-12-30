@@ -87,3 +87,25 @@ export function togetherSummary(results) {
     "",
   ].join("\n");
 }
+
+/** The seconds of processor time the processes of one group have used, from `ps -A -o pgid=,time=`. */
+export function groupSeconds(listing, group) {
+  let total = 0;
+  for (const line of listing.split("\n")) {
+    const [pgid, time] = line.trim().split(/\s+/);
+    if (Number(pgid) !== group || !time) continue;
+    // 0:01.23 on a Mac, 00:00:01 or 1-00:00:01 on Linux.
+    const [clock, days = 0] = time.split("-").reverse();
+    total += Number(days) * 86400 + clock.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
+  }
+  return total;
+}
+
+/** A silent Worker that hardly used the processor was kept from it by the machine; a busy one had a job that held up the room. */
+export const heldByMachine = ({ seconds, used }) => used < seconds / 2;
+
+/**
+ * Whether a page dropped its connection because the machine kept the Worker from running. The page gives up after
+ * 5 s without a word (src/coop/client.ts), and up to 5 s later when it is busy itself.
+ */
+export const excused = ({ at }, silences) => silences.some((s) => heldByMachine(s) && at >= s.at && at <= s.at + s.seconds * 1000 + 6000);

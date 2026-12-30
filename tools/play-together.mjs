@@ -9,7 +9,7 @@
 //   node tools/play-together.mjs [outDir]         on a build (npm run build)
 //   PLAY_BATTLES=zeppelin:mission,trenches        default: all of them (tools/play-list.mjs)
 //   PLAY_SECONDS=150 PLAY_ROUNDS=2 PLAY_PLAYERS=4 BROWSER_GPU=1 (a Mac)
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir, totalmem } from "node:os";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ import { launchBrowser } from "./browser-launch.mjs";
 import { busyThreads } from "./busy-threads.mjs";
 import { closeBrowser, FrozenPage, watchForFreeze } from "./frozen-page.mjs";
 import { everyBattle, nameOf, pick } from "./play-list.mjs";
-import { apart, togetherSummary } from "./play-through-report.mjs";
+import { apart, excused, groupSeconds, heldByMachine, togetherSummary } from "./play-through-report.mjs";
 
 const outDir = process.argv[2] ?? "playtest-artifacts/play-together";
 const seconds = Number(process.env.PLAY_SECONDS ?? 150);
@@ -68,16 +68,23 @@ for (let tries = 0; !((await answers(site, 200)) && (await answers("http://127.0
 }
 
 // Asks the Worker for its hello once a second. A Worker that doesn't answer for seconds drops everybody's
-// connection at once: that is this machine's doing, or a job in the room that holds everything up.
+// connection at once: that is this machine's doing, or a job in the room that holds everything up. The
+// processor time it used meanwhile tells which.
 const silences = [];
+const workerSeconds = () =>
+  new Promise((done) => execFile("ps", ["-A", "-o", "pgid=,time="], (_, listing) => done(groupSeconds(listing ?? "", servers[1].pid))));
 let answeredAt = Date.now();
+let usedThen = await workerSeconds();
 const heartbeat = setInterval(async () => {
-  const asked = Date.now();
-  if (asked - answeredAt > 60_000) return;
+  if (Date.now() - answeredAt > 60_000) return;
   if (!(await answers("http://127.0.0.1:8787/coop/hello", 426))) return;
-  const silent = Date.now() - Math.max(answeredAt, asked - 1000);
-  answeredAt = Date.now();
-  if (silent > 3000) silences.push({ at: answeredAt - silent, seconds: Math.round(silent / 1000) });
+  const [from, now] = [answeredAt, Date.now()];
+  // Several asks made in one silence are answered together: the first to come back tells it.
+  answeredAt = now;
+  const before = usedThen;
+  usedThen = await workerSeconds();
+  const silent = (now - from) / 1000;
+  if (silent > 3) silences.push({ at: from, seconds: Math.round(silent), used: Math.round((usedThen - before) * 10) / 10 });
 }, 1000);
 heartbeat.unref();
 
@@ -224,6 +231,7 @@ async function play(battle, index, playerCount) {
       if (Date.now() - asked > slowLoadMs) console.log(`     ${label}: ${who} got in after ${Math.round((Date.now() - asked) / 1000)} s`);
     }
     const socketsAtMuster = pages.map((page) => page.sockets);
+    const musteredAt = Date.now();
     let last = 0;
     for (let round = 1; round <= rounds; round++) {
       // Everyone readies up, the leader last.
@@ -319,18 +327,21 @@ async function play(battle, index, playerCount) {
       if (views.some((v) => v.phase !== "ended")) break;
       await shoot(`${round}-end`);
     }
-    pages.forEach((page, i) => {
-      if (page.sockets > socketsAtMuster[i])
-        problems.push(`player ${i + 1} lost the connection ${page.sockets - socketsAtMuster[i]} times`);
-    });
     const closes = await Promise.all(pages.map((page) => page.evaluate(() => window.__closed).catch(orFrozen([]))));
+    pages.forEach((page, i) => {
+      const lost = page.sockets - socketsAtMuster[i];
+      const unexplained = lost - closes[i].filter((close) => close.at > musteredAt && excused(close, silences)).length;
+      if (lost > 0 && unexplained > 0) problems.push(`player ${i + 1} lost the connection ${unexplained} times`);
+    });
     for (const [i, all] of closes.entries())
       for (const { at, lasted, code, reason, byPage } of all.slice(0, 6))
         console.log(
           `     player ${i + 1}'s connection closed ${Math.round((at - opened) / 1000)} s in, after ${Math.round(lasted / 1000)} s: ${code} ${reason} ${byPage ? `by the page, ${byPage}` : ""}`,
         );
-    for (const { at, seconds: silent } of silences.filter((s) => s.at > opened))
-      console.log(`     the Worker did not answer for ${silent} s, ${Math.round((at - opened) / 1000)} s in`);
+    for (const silence of silences.filter((s) => s.at > opened))
+      console.log(
+        `     the Worker did not answer for ${silence.seconds} s, ${Math.round((silence.at - opened) / 1000)} s in, and used ${silence.used} s of processor time: ${heldByMachine(silence) ? "the machine kept it waiting" : "a job held it up"}`,
+      );
   } catch (error) {
     if (!(error instanceof FrozenPage))
       for (const [i, page] of pages.entries())

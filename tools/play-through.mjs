@@ -106,6 +106,12 @@ async function play(battle) {
     const opened = Date.now();
     await page.goto(`${origin}?${search}`, { timeout: loadLimitMs });
     const state = () => page.evaluate(() => window.__matchState?.());
+    // Pictures are for someone to look over. Chrome on GitHub's Macs now and then can't take one of a battle that
+    // plays on ("Unable to capture screenshot", 2026-12-29); a page that has really stopped fails the clock's check.
+    const shoot = (file) =>
+      page
+        .screenshot({ type: "jpeg", quality: 70, path: join(outDir, file) })
+        .catch((error) => console.log(`     no picture ${file}: ${error.message.split("\n")[0]}`));
     for (let round = 1; round <= battle.rounds; round++) {
       const from = round === 1 ? opened : Date.now();
       // The next round starts where a player starts it: on the closing page, with this battlefield picked.
@@ -157,7 +163,7 @@ async function play(battle) {
         // A picture a minute, for someone to look over.
         if (Date.now() - began > shots * 60_000) {
           shots++;
-          await page.screenshot({ type: "jpeg", quality: 70, path: join(outDir, `${label.replace(":", "-")}-${round}-${shots}.jpg`) });
+          await shoot(`${label.replace(":", "-")}-${round}-${shots}.jpg`);
         }
       }
       const took = (Date.now() - began) / 1000;
@@ -177,7 +183,7 @@ async function play(battle) {
       else if (!now.worker) problems.push("the battle ran on the page, not in its worker");
       if (now.phase !== "ended") break;
       await page.waitForSelector("#primary:not([disabled])", { timeout: 60_000 });
-      await page.screenshot({ type: "jpeg", quality: 70, path: join(outDir, `${label.replace(":", "-")}-${round}-end.jpg`) });
+      await shoot(`${label.replace(":", "-")}-${round}-end.jpg`);
       result.end = await memory();
     }
   } catch (error) {
