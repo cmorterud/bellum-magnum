@@ -113,3 +113,53 @@ test("they leave the wheel to another player close by, and never board a car on 
   run(other.g, 3, { drive: { throttle: 1, turn: 0 } });
   expect(mates(other.g, other.bike)).toEqual([]);
 });
+
+// Two players on a side of eight have no section: the bots about them ride along.
+function pair() {
+  const v = valley(),
+    friend = v.men[3];
+  v.g.humanPlayerIds.push(friend.id);
+  const both = (ticks: number, mine: Partial<Command> = {}, until = () => false) => {
+    for (let i = 0; i < ticks && !until(); i++)
+      v.g.stepPlayers(new Map([0, friend.id].map((id) => [id, { ...idle(), yaw: v.g.players[id].yaw, ...(id ? {} : mine) }])));
+  };
+  both(12);
+  return { ...v, friend, both, bots: () => mates(v.g, v.bike).filter((s) => v.bike.seats[s] !== friend.id) };
+}
+
+test("two players who share a small side have bots ride along, and out again after them", () => {
+  const { g, p, bike, friend, both, bots } = pair();
+  expect(g.sections[0]?.men ?? []).toHaveLength(0);
+  board(g, bike, p, "driver");
+  board(g, bike, friend, "gunner");
+  both(150, {}, () => bots().length > 0);
+  expect(bots()).toEqual(["pillion"]);
+  both(60, { drive: { throttle: 1, turn: 0 } });
+  expect(bots()).toEqual(["pillion"]);
+  both(90, { drive: { throttle: -1, turn: 0 } }, () => bike.speed < 0.4);
+  leave(g, p);
+  both(45);
+  // One player is still aboard, so he stays, and may take the wheel once nobody else wants it.
+  expect(bots().length).toBeGreaterThan(0);
+  leave(g, friend);
+  // By the shed he may set off on a raid of his own later; first he gets out.
+  both(60, {}, () => bots().length === 0);
+  expect(bots()).toEqual([]);
+});
+
+test("a seat is kept for a player on foot by the car, and filled once he goes off", () => {
+  const { g, p, bike, friend, both, bots } = pair();
+  board(g, bike, p, "driver");
+  both(150);
+  // The gun is his.
+  expect(bots()).toEqual(["pillion"]);
+  Object.assign(friend, { x: friend.x - 25, z: friend.z });
+  g.players
+    .filter((q) => q.hp > 0 && q.team === p.team && q.sidecar === undefined && q !== friend)
+    .forEach((q, i) => {
+      const at = toWorld(bike, 0, -2.5 - i);
+      Object.assign(q, { ...at, y: groundHeight(at.x, at.z, g.map) });
+    });
+  both(150, {}, () => bots().length === 2);
+  expect(bots().sort()).toEqual(["gunner", "pillion"]);
+});

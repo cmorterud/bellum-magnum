@@ -25,6 +25,8 @@ function counter(settings: Partial<PlayingEnv> = {}) {
   const storage = {
     get: async (key: string) => kept.get(key),
     put: async (key: string, value: unknown) => void kept.set(key, value),
+    list: async ({ prefix }: { prefix: string }) => new Map([...kept].filter(([key]) => key.startsWith(prefix))),
+    delete: async (keys: string[]) => keys.forEach((key) => kept.delete(key)),
     sql: { exec },
     getAlarm: async () => alarm,
     setAlarm: async (at: number) => void (alarm = at),
@@ -200,4 +202,13 @@ it("knows the owner by the key in the link", async () => {
   expect(await allowed("?key=the-owners-key")).toBe(true);
   for (const query of ["", "?key=", "?key=another-key", `?key=${hash}`, `?key=${"x".repeat(5000)}`])
     expect(await allowed(query)).toBe(false);
+});
+
+it("keeps the health page's answers for a day", async () => {
+  const day = 24 * 60 * 60_000;
+  const { now, start } = counter();
+  await now.keepHealth({ name: "maps", rows: [{ map: "verdun" }], at: day });
+  await now.keepHealth({ name: "loads", rows: null, at: 0, refused: { at: 1.5 * day, times: 2, why: "429" } });
+  expect((await start().healthKept(1.5 * day)).map((k) => k.name)).toEqual(["maps", "loads"]);
+  expect((await now.healthKept(2 * day)).map((k) => k.name)).toEqual(["loads"]);
 });
