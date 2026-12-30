@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { battlesOf, deal, nameOf, pick } from "./play-list.mjs";
-import { apart, growth, summary } from "./play-through-report.mjs";
+import { apart, excused, groupSeconds, growth, summary } from "./play-through-report.mjs";
 
 const cards = [
   { id: "ypres", modes: ["attack", "hold", "ctf"] },
@@ -42,4 +42,17 @@ test("the summary names what failed", () => {
   const text = summary([{ label: "saw:default", browser: "chrome", problems: ["the clock stopped"], rounds: [] }]);
   assert.match(text, /1 with problems/);
   assert.match(text, /the clock stopped/);
+});
+
+test("adds up the processor time of one group, as a Mac and as Linux print it", () => {
+  assert.equal(groupSeconds("  42   0:01.50\n   7   9:00.00\n  42   1:02.25\n", 42), 63.75);
+  assert.equal(groupSeconds("   42 00:01:05\n   42 1-00:00:01\n", 42), 86466);
+});
+
+test("a connection lost is the machine's doing only while the Worker stood still without working", () => {
+  const silence = { at: 10_000, seconds: 6, used: 0.4 };
+  assert.equal(excused({ at: 15_500 }, [silence]), true);
+  assert.equal(excused({ at: 15_500 }, [{ ...silence, used: 5.8 }]), false);
+  assert.equal(excused({ at: 40_000 }, [silence]), false);
+  assert.equal(excused({ at: 15_500 }, []), false);
 });
