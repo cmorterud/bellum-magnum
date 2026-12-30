@@ -35,7 +35,7 @@ import { applyPrint } from "../engine/render/print-look";
 import { askForBakeShaders, bakeSkyLightSteps } from "../engine/render/light-bake";
 import { applyToneState, installContrast } from "../engine/render/tone-curve";
 import { printInksFor, printSettings } from "../print-inks";
-import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture } from "../cloud-layer";
+import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture, paintClouds } from "../cloud-layer";
 import { applyHeightFog, heightFogFor } from "../height-fog";
 import { hasSwitch, numberSwitch, onUnlessOff, ssaoScaleFor } from "../visual-switches";
 import { groundLayerUniforms } from "../ground-layers";
@@ -645,15 +645,20 @@ export function cloudCover(self: Renderer) {
 }
 
 // The cloud noise, shared by the sheet and the ground's shade.
-export function cloudTexture(self: Renderer) {
+export function cloudTexture(self: Renderer, pixels?: Uint8Array) {
   if (!self.cloudMap) {
     const device = self.app.graphicsDevice as pc.GraphicsDevice;
-    self.cloudMap = bakeCloudTexture(device, self.cloudCover());
+    self.cloudMap = bakeCloudTexture(device, self.cloudCover(), pixels);
     // No shade until the sheet first draws.
     device.scope.resolve("cloud_shadow").setValue(new Float32Array(4));
     device.scope.resolve("cloud_sun").setValue(new Float32Array(3));
   }
   return self.cloudMap;
+}
+
+/** Its noise painted in slices, before the first thing that asks for it. */
+export function* prepareClouds(self: Renderer): Work {
+  if (!self.cloudMap) cloudTexture(self, yield* paintClouds(undefined, self.cloudCover()));
 }
 
 export function clouds(self: Renderer) {

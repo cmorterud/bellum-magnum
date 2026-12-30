@@ -1,5 +1,6 @@
 import { visualSwitch } from "./visual-switches";
 import * as pc from "playcanvas";
+import { finish, type Work } from "./engine/sliced-work";
 import type { MapLook } from "./map-look";
 
 // Drifting clouds and their shadows (visual upgrades idea 7).
@@ -25,7 +26,9 @@ export const cloudCoverFor = (look: MapLook, night: boolean, sky: boolean) =>
   night || sky ? 0 : Math.max(0, Math.min(1, look.sky.clouds));
 
 // Tiling fractal noise (value noise on a wrapping lattice), alpha = cloud.
-export function cloudPixels(size = 256, cover = 0.6) {
+export const cloudPixels = (size = 256, cover = 0.6) => finish(paintClouds(size, cover));
+/** The same a few rows at a time. */
+export function* paintClouds(size = 256, cover = 0.6): Work<Uint8Array> {
   const data = new Uint8Array(size * size * 4);
   const hash = (x: number, y: number, p: number) => {
     const v = Math.sin((((x % p) + p) % p) * 127.1 + (((y % p) + p) % p) * 311.7) * 43758.5453;
@@ -47,7 +50,8 @@ export function cloudPixels(size = 256, cover = 0.6) {
     return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
   };
   const threshold = 1 - cover * 0.75;
-  for (let y = 0; y < size; y++)
+  for (let y = 0; y < size; y++) {
+    if (y % 16 === 0) yield "clouds";
     for (let x = 0; x < size; x++) {
       const u = x / size,
         v = y / size;
@@ -55,11 +59,12 @@ export function cloudPixels(size = 256, cover = 0.6) {
       const a = Math.max(0, Math.min(1, (n - threshold) / 0.22));
       data.set([255, 255, 255, Math.round(a * 255)], (y * size + x) * 4);
     }
+  }
   return data;
 }
 
-export function cloudTexture(device: pc.GraphicsDevice, cover: number) {
-  const size = 256;
+const size = 256;
+export function cloudTexture(device: pc.GraphicsDevice, cover: number, pixels = cloudPixels(size, cover)) {
   const texture = new pc.Texture(device, {
     name: "cloud layer",
     width: size,
@@ -71,7 +76,7 @@ export function cloudTexture(device: pc.GraphicsDevice, cover: number) {
     minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
     magFilter: pc.FILTER_LINEAR,
   });
-  (texture.lock() as Uint8Array).set(cloudPixels(size, cover));
+  (texture.lock() as Uint8Array).set(pixels);
   texture.unlock();
   return texture;
 }

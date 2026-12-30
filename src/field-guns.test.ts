@@ -8,7 +8,16 @@ import { springOffensiveMap } from "./spring-offensive-map";
 import { verdunOffensiveMap } from "./verdun-map";
 import { deployTank, tankRules, toWorld } from "./tanks";
 import { fieldGunArmour, fieldGunRules, fieldGunSpecs } from "./field-gun-stats";
-import { fieldGunSeat, fieldGunSites, fieldGunView, fieldGuns, loaderPlace, rayShields, type FieldGun } from "./field-guns";
+import {
+  fieldGunSeat,
+  fieldGunSites,
+  findFieldGunSites,
+  fieldGunView,
+  fieldGuns,
+  loaderPlace,
+  rayShields,
+  type FieldGun,
+} from "./field-guns";
 import { bodyBlocked, groundHeight } from "./map";
 import { botFieldGunRules } from "./bot-field-gun";
 import { mountedGun, nearbyGun } from "./emplacements";
@@ -75,6 +84,16 @@ describe("field guns", () => {
     const b = [...fieldGuns(scene())].map((g) => ({ x: g.at.x, z: g.at.z }));
     expect(a).toEqual(b);
     expect(fieldGunSites(ypresMap, (p, q) => new WorldCollision(ypresMap).ray(p, q))).toHaveLength(4);
+  });
+  it("are looked for once a map, a little at a time, however many battles are fought on it", () => {
+    const map = { ...ypresMap },
+      world = new WorldCollision(map),
+      steps = [...findFieldGunSites(map, (p, q) => world.ray(p, q), map)];
+    expect(steps.length).toBeGreaterThan(20);
+    const unasked = () => {
+      throw Error("looked again");
+    };
+    expect(fieldGunSites({ ...map }, unasked, map)).toEqual(fieldGunSites(ypresMap, (p, q) => world.ray(p, q)));
   });
 
   it("is manned with Interact at the seat, and a bot's crew turns it slowly", () => {

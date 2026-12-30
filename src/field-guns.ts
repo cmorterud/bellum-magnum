@@ -12,6 +12,7 @@
 // damage all come from the mounted-gun code; its shells fly with the tanks'
 // (src/tanks.ts advanceShells). Only on tank maps with tanks switched on.
 import { turnToward } from "./awareness";
+import { finish, type Work } from "./engine/sliced-work";
 import type { Emplacement } from "./emplacements";
 import { bodyBlocked, groundHeight } from "./map";
 import type { Vec, V3 } from "./engine/vec";
@@ -127,13 +128,17 @@ const plannedSites: Record<string, { team: Team; x: number; z: number }[]> = {
 // a long open field of fire toward the enemy, near each planned point (or,
 // on a map without a plan, a third of the way in from either flank, a
 // little forward of each side's spawn). Found from the map alone.
-export function fieldGunSites(map: Game["map"], ray: Game["collision"]["ray"]): FieldGunSite[] {
-  const cached = siteCache.get(map);
+export function fieldGunSites(map: Game["map"], ray: Game["collision"]["ray"], source: object = map): FieldGunSite[] {
+  return finish(findFieldGunSites(map, ray, source));
+}
+/** The same a point at a time, for a page that must stay live. Kept by `source`, the map every battle on it is copied from. */
+export function* findFieldGunSites(map: Game["map"], ray: Game["collision"]["ray"], source: object = map): Work<FieldGunSite[]> {
+  const cached = siteCache.get(source);
   if (cached) return cached;
   // Placed in the map editor: exactly where the designer put them.
   if (map.fieldGuns) {
     const placed = map.fieldGuns.map((f) => ({ x: f.x, y: groundHeight(f.x, f.z, map), z: f.z, yaw: f.yaw, team: f.team }));
-    siteCache.set(map, placed);
+    siteCache.set(source, placed);
     return placed;
   }
   const sites: FieldGunSite[] = [];
@@ -155,7 +160,8 @@ export function fieldGunSites(map: Game["map"], ray: Game["collision"]["ray"]): 
     const enemy = map.spawn[point.team === "blue" ? "red" : "blue"];
     const yaw = enemy.x > point.x ? Math.PI / 2 : -Math.PI / 2;
     let best: (FieldGunSite & { score: number }) | undefined;
-    for (let dx = -16; dx <= 16; dx += 2)
+    for (let dx = -16; dx <= 16; dx += 2) {
+      yield "field guns";
       for (let dz = -16; dz <= 16; dz += 2) {
         const x = point.x + dx,
           z = point.z + dz;
@@ -171,9 +177,10 @@ export function fieldGunSites(map: Game["map"], ray: Game["collision"]["ray"]): 
         const score = Math.min(lane, 90) - away;
         if (!best || score > best.score) best = { x, y, z, yaw, team: point.team, score };
       }
+    }
     if (best) sites.push({ x: best.x, y: best.y, z: best.z, yaw: best.yaw, team: best.team });
   }
-  siteCache.set(map, sites);
+  siteCache.set(source, sites);
   return sites;
 }
 
@@ -259,9 +266,9 @@ export function createFieldGun(g: Pick<Game, "map" | "tick">, site: FieldGunSite
 }
 
 // `ray`: the map's own collision (the same in every client and the tests).
-export function placeFieldGuns(g: Game, ray: Game["collision"]["ray"]) {
+export function placeFieldGuns(g: Game, ray: Game["collision"]["ray"], source: object = g.map) {
   if (!fieldGunsOn(g)) return;
-  fieldGunSites(g.map, ray).forEach((site, i) => {
+  fieldGunSites(g.map, ray, source).forEach((site, i) => {
     const gun = createFieldGun(g, site, i);
     g.emplacements.set(gun.owner, gun);
   });

@@ -376,7 +376,7 @@ export class Game {
     this.assaults.enabled = (options.assaults ?? true) && trenchGround(this.map) && this.map.scoring !== "ctf";
     this.collision.setMap?.(this.map);
     this.grenadeCollision = new WorldCollision(this.map);
-    placeFieldGuns(this, (a, b) => this.grenadeCollision.ray(a, b));
+    placeFieldGuns(this, (a, b) => this.grenadeCollision.ray(a, b), options.map);
     this.scoring = this.map.scoring ?? "sectors";
     this.scoreLimit =
       this.scoring === "ctf"

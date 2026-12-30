@@ -66,6 +66,8 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   }
   self.skyLife();
   yield* batteries(self).ready(g);
+  yield "field guns";
+  self.drawEmplacements(g);
   yield "first drawing";
   self.draw(g, 1, 0, false);
   yield "first drawing";
