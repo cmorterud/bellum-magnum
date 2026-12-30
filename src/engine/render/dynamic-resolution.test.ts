@@ -127,6 +127,18 @@ describe("dynamic resolution", () => {
       spells(d, 1000 / 60, 9);
       expect(d.pixelRatio).toBeGreaterThan(0.69);
     }
+    // Shadows go only where the coarser picture was not enough, and come back with the finer one.
+    const slowest = basic();
+    spells(slowest, 170, 9);
+    expect([slowest.last, slowest.shadeless]).toEqual([true, false]);
+    spells(slowest, 45, 30);
+    expect(slowest.shadeless).toBe(false);
+    spells(slowest, 60, 13);
+    expect([slowest.last, slowest.shadeless]).toEqual([true, true]);
+    spells(slowest, 40, 20);
+    expect(slowest.shadeless).toBe(true);
+    spells(slowest, 1000 / 60, 9);
+    expect([slowest.last, slowest.shadeless]).toEqual([false, false]);
     const able = new DynamicResolution(1.5);
     spells(able, 170, 30);
     expect(able.pixelRatio).toBe(1);
