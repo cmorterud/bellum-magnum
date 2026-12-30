@@ -2,6 +2,7 @@ import { chipName } from "./chip-name";
 import { browserFamily, osFamily } from "./field-reports";
 import { callerAddress, overLimit } from "./limits";
 import { originAllowed, requestOrigin } from "./origins";
+import { isTestRun } from "../src/test-run";
 import { maxVisitBytes, visitPath, visitProblem, type VisitEvent } from "../src/visit-events";
 import { RateLimit } from "../src/war-tally";
 
@@ -53,6 +54,8 @@ export async function visitRequest(request: Request, env: VisitsEnv): Promise<Re
   const problem = visitProblem(event);
   if (problem) return new Response(problem, { status: 422, headers });
   const ua = request.headers.get("User-Agent") ?? "";
+  // Our own tests get a yes and leave nothing.
+  if (isTestRun(ua, (event as VisitEvent).build)) return new Response(null, { status: 204, headers });
   try {
     env.VISITS?.writeDataPoint(visitPoint(event as VisitEvent, browserFamily(ua), osFamily(ua), Date.now()));
   } catch {

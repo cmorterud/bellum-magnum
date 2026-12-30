@@ -229,6 +229,7 @@ export function openVisit(endpoint: string | undefined, build: string): Visits {
       pathname: location.pathname,
       search: location.search,
       webdriver: navigator.webdriver === true,
+      build,
     }) &&
     !new URLSearchParams(location.search).has("draft") &&
     !saveStore.flag(saveKeys.uncounted, false);

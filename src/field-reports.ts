@@ -10,6 +10,8 @@
 // machine it was. Error text is cut to file names (never full URLs) and a
 // few hundred characters. Nothing here throws into the game or waits on it.
 
+import { isTestBuild } from "./test-run";
+
 /** Frames longer than these (ms) count as a hitch in that band. */
 export const hitchBands = [100, 250, 500, 1000] as const;
 export const maxErrorReports = 5;
@@ -205,8 +207,9 @@ export function fieldReportsAllowed(env: {
   pathname: string;
   search: string;
   webdriver: boolean;
+  build: string;
 }): boolean {
-  if (!env.endpoint || env.webdriver) return false;
+  if (!env.endpoint || env.webdriver || isTestBuild(env.build)) return false;
   if (env.hostname === "localhost" || env.hostname === "127.0.0.1" || env.hostname === "[::1]") return false;
   if (env.pathname.includes("/pr-preview/")) return false;
   const params = new URLSearchParams(env.search);
