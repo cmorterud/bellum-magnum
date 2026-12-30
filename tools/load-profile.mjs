@@ -193,6 +193,26 @@ const list = JSON.parse(await readFile(join(root, "src/program-list.json"), "utf
   listedFor = (chip) =>
     new Set(Object.keys(list.maps).flatMap((map) => programsOf(list, map).map((program) => nameOf(map, fitted(program, chip)))));
 const knownLines = new Set(list.lines);
+/** The lines and attributes of a program that the nearest one on the list has not, and the other way round. */
+function apartFrom(program, map, chip) {
+  const linesOf = ({ vertex, fragment, attributes }) => [
+    ...vertex.split("\n").map((line) => `v ${line}`),
+    ...fragment.split("\n").map((line) => `f ${line}`),
+    `attributes ${JSON.stringify(attributes)}`,
+  ];
+  const mine = linesOf(program);
+  const gaps = ["high", "low"]
+    .flatMap((quality) => programsOf(list, nameAt(map, quality)))
+    .map((known) => {
+      const theirs = linesOf(fitted(known, chip));
+      return [
+        ...mine.filter((line) => !theirs.includes(line)).map((line) => `+${line}`),
+        ...theirs.filter((line) => !mine.includes(line)).map((line) => `-${line}`),
+      ];
+    })
+    .sort((a, b) => a.length - b.length);
+  return gaps[0].slice(0, 12).join(" | ") || "the same lines in another order or number";
+}
 const results = [];
 for (const entry of maps) {
   const [, slowly, way, map] = /^(slow-)?(read-|quick-|read\d+-)?(.+)$/.exec(entry),
@@ -343,7 +363,8 @@ for (const entry of maps) {
             .join(", ")}`,
         );
       const asked = JSON.parse(await page.evaluate("JSON.stringify(window.__shown().__programs)")),
-        listed = listedFor(await page.evaluate(`(${chipOf})(document.createElement("canvas").getContext("webgl2"), navigator.userAgent)`)),
+        chip = await page.evaluate(`(${chipOf})(document.createElement("canvas").getContext("webgl2"), navigator.userAgent)`),
+        listed = listedFor(chip),
         // At whichever graphics level the page turned out to be.
         fresh = Math.min(
           ...["high", "low"].map((quality) => asked.filter((program) => !listed.has(nameOf(nameAt(map, quality), program))).length),
@@ -353,6 +374,10 @@ for (const entry of maps) {
         asked.flatMap(({ vertex, fragment }) => `${vertex}\n${fragment}`.split("\n")).filter((line) => !knownLines.has(line)),
       );
       if (strange.size) say(`  Lines it lacks: ${[...strange].slice(0, 8).join(" | ")}`);
+      const stray = asked.find((program) => !["high", "low"].some((quality) => listed.has(nameOf(nameAt(map, quality), program))));
+      if (stray) {
+        say(`  The chip: ${JSON.stringify(chip)}. The first of them, against the nearest on the list: ${apartFrom(stray, map, chip)}`);
+      }
       if (!profile) continue;
       if (option("--out")) await writeFile(`${option("--out")}-${entry}-${visit}.cpuprofile`, JSON.stringify(profile));
       // The profile's clock is not the page's: both ended together, near enough.
