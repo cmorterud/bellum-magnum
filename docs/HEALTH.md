@@ -44,6 +44,8 @@ Cloudflare limits how often an account may ask, without saying how often. On 29 
 
 The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type. It also answers about half the time from a copy with rows missing, and doesn't say so, so `worker/health-kept.ts` asks every question three to seven times and takes the answer given most often, never an empty one while there is another.
 
+Events show up to a minute or more after they happen, so a loading counts as long only once the page has said so itself, after 60 seconds. On 29 December 2026 an iPhone's battle that opened after 17 seconds stood there as "72 s so far", because only its word at 10 seconds had arrived.
+
 A Play press that never opened a battle and a "page crashed" report can be the same event seen twice, so don't add them up.
 
 ## What players do in a battle

@@ -121,11 +121,21 @@ describe("loads", () => {
       stage: "Waiting for the soldiers",
     });
     expect(end(load("press", 0), load("loading", 30, 30))).toMatchObject({ end: "silent", waited: 30 });
-    expect(end(load("press", 0), load("loading", 540, 540))).toMatchObject({ end: "loading", waited: 600 });
+    expect(end(load("press", 0), load("loading", 540, 540))).toMatchObject({ end: "loading", waited: 540 });
     expect(end(load("press", 0), load("failed", 5, 5, { text: "No connection" }), load("left", 9, 9))).toMatchObject({
       end: "failed",
       stage: "No connection",
     });
+  });
+  it("doesn't call a loading long when its news is only late", () => {
+    // Opened after 17 s, but 72 s after the press only the word at 10 s had come.
+    const at = (seconds: number, ...said: number[]) =>
+      loadList([load("press", 0), ...said.map((s) => load("loading", s, s))], now - 600 + seconds)[0];
+    expect(at(72, 10)).toMatchObject({ end: "loading", waited: 10 });
+    expect(loadIsBad(at(72, 10))).toBe(false);
+    expect(loadIsBad(at(75, 10, 20, 30, 60))).toBe(true);
+    expect(loadIsBad(at(75, 10, 20, 30, 59.99))).toBe(true);
+    expect(at(200, 10).end).toBe("silent");
   });
   it("doesn't blame the game for a change of mind", () => {
     expect(loadIsBad(end(load("press", 0), load("left", 3, 3)))).toBe(false);
