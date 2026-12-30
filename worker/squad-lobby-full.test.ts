@@ -74,3 +74,23 @@ it("keeps a place for each player it sends while his page loads, and gives it up
   expect((await front.match(now)).room).not.toBe(first);
   expect((await front.match(now + comingMs)).room).toBe(first);
 });
+
+it("sends a player to a battle on his side of the ocean, and across it rather than to an empty one", async () => {
+  const front = await lobby(),
+    now = Date.now();
+  const report = (room: string, players: number) =>
+    front.reportBattle(room, { room, map: "verdun", players, seats: 32, phase: "playing" }, Date.now());
+  const { room: european } = await front.match(now, [], 1, "EU");
+  report(european, 20);
+  // The only one with people in it.
+  expect((await front.match(now, [], 1, "NA")).room).toBe(european);
+  const { room: american } = await front.match(now, [european], 1, "NA");
+  report(american, 1);
+  // A room's reports don't lose its place.
+  report(american, 2);
+  report(european, 21);
+  expect((await front.match(now, [], 1, "NA")).room).toBe(american);
+  expect((await front.match(now, [], 1, "EU")).room).toBe(european);
+  // Unknown: the fullest, as ever.
+  expect((await front.match(now)).room).toBe(european);
+});
