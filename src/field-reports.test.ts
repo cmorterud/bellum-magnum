@@ -115,10 +115,19 @@ describe("field reports", () => {
   });
 
   it("only reports from the live site and portals", () => {
-    const live = { endpoint: "https://bellummagnum.com", hostname: "bellummagnum.com", pathname: "/", search: "", webdriver: false };
+    const live = {
+      endpoint: "https://bellummagnum.com",
+      hostname: "bellummagnum.com",
+      pathname: "/",
+      search: "",
+      webdriver: false,
+      build: "abc1234",
+    };
     expect(fieldReportsAllowed(live)).toBe(true);
     expect(fieldReportsAllowed({ ...live, search: "?coop=sq-abc" })).toBe(true);
     expect(fieldReportsAllowed({ ...live, webdriver: true })).toBe(false);
+    expect(fieldReportsAllowed({ ...live, build: "abc1234+ · local" })).toBe(false);
+    expect(fieldReportsAllowed({ ...live, build: "abc1234 · PR 12" })).toBe(false);
     expect(fieldReportsAllowed({ ...live, hostname: "127.0.0.1" })).toBe(false);
     expect(fieldReportsAllowed({ ...live, pathname: "/pr-preview/pr-12/" })).toBe(false);
     expect(fieldReportsAllowed({ ...live, search: "?playtest" })).toBe(false);

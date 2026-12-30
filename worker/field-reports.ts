@@ -1,6 +1,7 @@
 import { chipName } from "./chip-name";
 import { originAllowed, requestOrigin } from "./origins";
 import { hitchBands, maxReportBytes, reportProblem, type FieldReport } from "../src/field-reports";
+import { isTestRun } from "../src/test-run";
 import { tellWatch, type ErrorWatchEnv, type Later } from "./trouble";
 import { RateLimit } from "../src/war-tally";
 
@@ -109,6 +110,8 @@ export async function fieldReportRequest(request: Request, env: FieldReportsEnv,
   const problem = reportProblem(report);
   if (problem) return new Response(problem, { status: 422, headers });
   const ua = request.headers.get("User-Agent") ?? "";
+  // Our own tests get a yes and leave nothing.
+  if (isTestRun(ua, (report as FieldReport).context.build)) return new Response(null, { status: 204, headers });
   const country = String((request as { cf?: { country?: unknown } }).cf?.country ?? "");
   const point = dataPoint(report as FieldReport, browserFamily(ua), osFamily(ua), country.slice(0, 2));
   try {

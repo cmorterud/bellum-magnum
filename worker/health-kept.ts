@@ -34,6 +34,7 @@ const servesMs: Record<HealthQuestion, number> = {
   errors: 5 * minute,
   pageErrors: 5 * minute,
   days: 15 * minute,
+  tests: 15 * minute,
   blocked: 15 * minute,
   rooms: 15 * minute,
   objects: 15 * minute,

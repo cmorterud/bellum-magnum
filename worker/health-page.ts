@@ -262,6 +262,8 @@ function show(r) {
   el("maprows").replaceChildren(...(r.maps ?? []).map((m) => put("tr", "", ...[place(m.map), m.minutes, Math.round(m.fps), pct(m.frozen, m.minutes), m.online ? Math.round(m.uneven / m.online) + "%" : "–", m.pings ? Math.round(m.ping / m.pings) + " ms" : "–"].map((t) => make("td", t)))));
   el("links").hidden = !r.links?.length;
   el("nolinks").textContent = !r.links ? cannot : r.links.length ? "" : "Nobody has come by a named link yet. Post bellummagnum.com/?from=ig-40-soldiers with a clip, with a name of its own for each clip and site.";
+  const t = r.tests;
+  el("tests").textContent = "Our own test runs are left out of everything here. " + (!t ? "How many there were can't be read." : t.visits ? plural(t.visits, "visit") + " in the last 24 hours " + (t.visits === 1 ? "was a test" : "were tests") + ", of which " + t.pressed + " pressed Play and " + t.played + " played." : "There were none in the last 24 hours.");
   el("linkrows").replaceChildren(...(r.links ?? []).map((l) => put("tr", "", ...[l.link, l.visits, l.phones, l.played, l.minutes < 100 ? l.minutes + " min" : Math.round(l.minutes / 60) + " h"].map((t) => make("td", t)))));
   const b = r.battles;
   el("dids").hidden = !b?.battles;
@@ -394,6 +396,7 @@ export function healthPage(): Response {
 <label><input type="checkbox" id="mine"> Leave this browser out, so my own play isn't counted</label>
 <p>A page says nothing until someone touches a key, the mouse or the screen, which keeps search engines and AI crawlers out. "Played" means at least ten seconds in a battle or in training with somebody at the controls.</p>
 <p>One browser counts as one person, so someone who plays on a phone and a laptop counts twice, and private windows count each time. A visit is a random number that goes when the tab closes. Nothing links it to the next one: each browser only says roughly how long ago it last played, which is how new players and those who came back are told apart.</p>
+<p id="tests"></p>
 <p>Someone who opens a shared link and leaves without touching anything is not counted, even if the game never loaded for them. New events take up to a few minutes to show.</p>
 <p><a id="playing" href="/playing">Who is playing now</a></p>
 </div>
