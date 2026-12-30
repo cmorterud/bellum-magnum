@@ -19,7 +19,8 @@ export const madeFrom = (query: URLSearchParams, store: Pick<SaveStore, "get"> =
 
 /**
  * Whether this visitor's computer has the room: a second battle's worth of work beside
- * the page he reads. A weak one, or a connection that counts its bytes, waits for Play.
+ * the page he reads. One with few cores, or a connection that counts its bytes, waits for Play. A slow graphics chip
+ * gains the most and draws both smoothly, a few shaders at a time, but shares the computer's memory: it needs 8 GB.
  */
 export function roomToBuild(
   { hardwareConcurrency, deviceMemory, connection, webdriver }: Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } },
@@ -29,7 +30,7 @@ export function roomToBuild(
   if (params.get("ahead") === "0") return false;
   // The checks that press Play mean the page they opened, unless they ask for this (tools/ahead-check.mjs).
   if (params.has("ahead")) return true;
-  return !webdriver && !basic && (hardwareConcurrency ?? 2) >= 4 && (deviceMemory ?? 8) >= 4 && !connection?.saveData;
+  return !webdriver && (hardwareConcurrency ?? 2) >= 4 && (deviceMemory ?? 8) >= (basic ? 8 : 4) && !connection?.saveData;
 }
 
 let frame: HTMLIFrameElement | undefined,
