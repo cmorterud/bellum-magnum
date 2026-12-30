@@ -47,7 +47,7 @@ on:
         description: Processors each server on the copy may use
         type: choice
         options: ["1", "2", "4"]
-        default: "1"
+        default: "2"
       redeploy:
         description: Deploy the copy again a minute into the first battle, to see that the battle goes on
         type: boolean
