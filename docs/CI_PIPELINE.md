@@ -86,16 +86,24 @@ Secrets, variables and the one-time Cloudflare and GitHub setup are in [DEPLOY.m
 - Re-running only a failed `publish`, `live-check`, `live-coop` or `release` job retries it with the same build.
 - Don't edit `pages-content` by hand. Each publication rewrites it.
 
-## Game download budget
+## Game download limits
 
 Every `vite build` (local and CI) prints the gzipped size of what a visit
-downloads and fails past the budgets in `tools/bundle-budget-plugin.ts`:
-the website; a battle, with the workers it starts; the game's own code in that
-(everything but PlayCanvas and the physics engine); and what is fetched only
-when it is needed. Training, the co-op missions and the review hooks are in the
+downloads and fails past the limits in `tools/bundle-budget-plugin.ts`. Each
+is a wait that a visitor would notice, not the size of the last build:
+
+| Download | Limit | What it means |
+| --- | ---: | --- |
+| The website | 195 KB | one second on a slow phone connection (1.6 Mbit/s) |
+| A battle, with the website and the workers it starts | 3052 KB | two and a half seconds on an ordinary phone connection (10 Mbit/s) |
+| All that is fetched only when it is needed | 1221 KB | one second on the same |
+
+Ordinary changes never come near them. Training, the co-op missions and the review hooks are in the
 last group (`src/loads-later.test.ts` keeps them there). The build job's run
 page shows the sizes and the biggest chunks. PlayCanvas and the physics engine are chunks
 of their own, named by content, so after a deploy returning players fetch
 only the game's own code again (assets are cached a year, `worker/_headers`).
-To raise a budget, change it in the same PR and say why; `BUNDLE_BUDGET=off`
-skips the check for a one-off build.
+A build that fails has made visitors wait: fetch the new code when it is
+needed, or find what came in by mistake. Don't raise a limit to fit a build;
+only a different idea of how long a visitor will wait changes it.
+`BUNDLE_BUDGET=off` skips the check for a one-off build.
