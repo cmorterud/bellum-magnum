@@ -1,7 +1,7 @@
 import type { MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { openness } from "./open-ground";
-import { type BotSettings, type Difficulty, difficultyProfiles } from "./sim-types";
+import { type BotSettings, type Difficulty, type Team, difficultyProfiles } from "./sim-types";
 
 // How far bots pick and fire at a target, whatever the round could reach:
 // they stay intelligent but not deadly at range. Through woods, streets and
@@ -59,6 +59,31 @@ export function botSettingsFor(map: MapDefinition, difficulty: Difficulty = "reg
     shotNotice: profile.shotNotice,
     coverSense: profile.coverSense,
   };
+}
+/** The enemy in a newcomer's first battles on a close map (src/green-enemy.ts): slower to fire and wider of the mark than Easy. */
+export const greenRules = { reaction: 1.5, aim: 1.63 };
+export const greener = (s: BotSettings): BotSettings => ({
+  ...s,
+  reactionTicks: Math.round(s.reactionTicks * greenRules.reaction),
+  reactionJitterTicks: Math.round(s.reactionJitterTicks * greenRules.reaction),
+  aimError: s.aimError * greenRules.aim,
+});
+/** Each side's own skill, where it has one: a difficulty of its own, a greener enemy, or neither (undefined: both share `shared`). */
+export function sideSettingsFor(
+  map: MapDefinition,
+  shared: BotSettings,
+  asked: Partial<BotSettings> | undefined,
+  options: { sideDifficulty?: Partial<Record<Team, Difficulty>>; greenSide?: Team },
+): Partial<Record<Team, BotSettings>> | undefined {
+  const { sideDifficulty, greenSide } = options;
+  if (!sideDifficulty && !greenSide) return undefined;
+  const sides: Partial<Record<Team, BotSettings>> = {};
+  for (const team of ["blue", "red"] as const) {
+    const difficulty = sideDifficulty?.[team];
+    if (difficulty) sides[team] = { ...botSettingsFor(map, difficulty), ...asked, difficulty };
+    if (team === greenSide) sides[team] = greener(sides[team] ?? shared);
+  }
+  return sides;
 }
 export const defaultBotSettings: BotSettings = {
   awareness: true,

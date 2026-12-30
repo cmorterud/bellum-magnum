@@ -33,6 +33,7 @@ export class WorkerBattle {
       teamSize: b.teamSize,
       humanPlayerIds: b.humanPlayerIds,
       humanTeam: b.humanTeam,
+      greenSide: b.greenSide,
       ambientArtillery: b.ambientArtillery,
       tanks: b.tanks,
       rain: b.rain,

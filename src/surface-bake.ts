@@ -120,7 +120,7 @@ export type BakeRequest =
   | FieldSurvey
   /** `kept`: only if it is in the store; else the answer is undefined. */
   | { type: "bake"; kind: BakeKind; kept?: boolean }
-  | { type: "sky"; look: MapLook; sun: [number, number, number]; scales: readonly { size: number; scale: number }[] }
+  | { type: "sky"; look: MapLook; sun: [number, number, number]; scales: readonly { size: number; scale: number; core?: number }[] }
   /** The player's own hands (src/view-hand.ts). */
   | { type: "hands"; poses: readonly (readonly [HandSide, ViewHandPose])[] }
   /** The woods beyond the battlefield, in leaf (src/foliage.ts). */

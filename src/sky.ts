@@ -59,7 +59,9 @@ const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[
 
 // The sky seen in one direction, as sRGB 0-1. At the horizon it is exactly
 // the look's horizon (fog) colour, apart from the sun's glow.
-export function skyColor(look: MapLook, dir: Vec3, sun: Vec3): Vec3 {
+// `core` is how much of the sun's own soft disc is painted: none where the
+// print draws it flat (src/engine/render/print-look.ts), or two show.
+export function skyColor(look: MapLook, dir: Vec3, sun: Vec3, core = 1): Vec3 {
   const zenith = hexColor(look.sky.zenith),
     horizon = hexColor(look.sky.horizon),
     ground = hexColor(look.sky.ground);
@@ -107,7 +109,10 @@ export function skyColor(look: MapLook, dir: Vec3, sun: Vec3): Vec3 {
   // A broad warm glow round the sun and a soft disc, both dimmed by cloud.
   const glow = hexColor(look.sky.glow),
     clear = 1 - cloud * 0.85;
-  const halo = Math.pow(facing, 6) * 0.35 * (0.4 + 0.6 * clear) + Math.pow(facing, 400) * 0.9 * clear;
+  // Where the print draws the disc, the sky brightens round it instead, so that the print's flat steps ring the
+  // sun and not the bright horizon under it, which looked like a second sun setting.
+  const near = core * Math.pow(facing, 400) * 0.9 + (1 - core) * Math.pow(facing, 45) * 0.3,
+    halo = Math.pow(facing, 6) * 0.35 * (0.4 + 0.6 * clear) + near * clear;
   const lit = (i: number) => Math.min(1, c[i] + (glow[i] - c[i] * 0.4) * halo);
   return [lit(0), lit(1), lit(2)];
 }
@@ -117,12 +122,12 @@ const toSrgb = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.
 
 // Six RGBA8 sRGB faces for a sky cubemap. scale multiplies linear radiance,
 // so one sky can be stored dimmer and brought back by the scene's intensity.
-export function skyCubemapFaces(look: MapLook, sun: Vec3, size = 256, scale = 1): Uint8Array[] {
-  return finish(skyCubemapFacesWork(look, sun, size, scale));
+export function skyCubemapFaces(look: MapLook, sun: Vec3, size = 256, scale = 1, core = 1): Uint8Array[] {
+  return finish(skyCubemapFacesWork(look, sun, size, scale, 32, core));
 }
 // The same faces as a job that yields every `rows` rows (32 by default; a
 // mid-match rebake yields more often, to spread itself over frames).
-export function* skyCubemapFacesWork(look: MapLook, sun: Vec3, size = 256, scale = 1, rows = 32): Work<Uint8Array[]> {
+export function* skyCubemapFacesWork(look: MapLook, sun: Vec3, size = 256, scale = 1, rows = 32, core = 1): Work<Uint8Array[]> {
   const faces: Uint8Array[] = [];
   for (let face = 0; face < 6; face++) {
     const data = new Uint8Array(size * size * 4);
@@ -131,7 +136,7 @@ export function* skyCubemapFacesWork(look: MapLook, sun: Vec3, size = 256, scale
       for (let i = 0; i < size; i++) {
         // PlayCanvas samples cubemaps with x mirrored; mirror here to match.
         const d = cubeDirection(face, ((i + 0.5) / size) * 2 - 1, ((j + 0.5) / size) * 2 - 1);
-        const c = skyColor(look, [-d[0], d[1], d[2]], sun);
+        const c = skyColor(look, [-d[0], d[1], d[2]], sun, core);
         const o = (j * size + i) * 4;
         for (let k = 0; k < 3; k++) data[o + k] = Math.round(Math.min(1, toSrgb(toLinear(c[k]) * scale)) * 255);
         data[o + 3] = 255;

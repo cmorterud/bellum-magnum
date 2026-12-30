@@ -16,7 +16,7 @@ The next day the website's clips still looked fried, so the print itself went ge
 ## What every map shares
 
 - **Seven inks.** A blue-black key (`#1b222e`) and a warm paper (`#f4e9cf`) are the same on every map, which is most of what makes them a set. Land, light, sky, warm and disc belong to the place.
-- **One flat sun or moon** with a pale ring, wherever the sky shows it.
+- **One flat sun or moon** with a pale ring, wherever the sky shows it. The painted sky only brightens round it (`core` in `src/sky.ts`), so there is never a second one behind it.
 - **Colour kept for meaning.** Own-side blue, enemy red (`src/team-colors.ts`) and fire are the only strong colours, and they pass through unprinted. A test keeps every ink away from them.
 - **Men stand clear of the land.** Cloth prints a shade darker than the ground and in its army's own hue: field grey as slate blue, horizon blue as teal, khaki as olive.
 - **Bursts light the land.** By day a shell lights, for half a second, the ground, trees, smoke and men round it, white and then orange (`src/burst-light.ts`), on Medium and High; night maps have real lights for it. It brightens what is there by a share, so each keeps its own ink.

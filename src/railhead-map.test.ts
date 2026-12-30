@@ -89,6 +89,19 @@ it("walks from both spawns to every flag", () => {
     }
 });
 
+it("leaves the straight way from a player's start to his home flag open", () => {
+  for (const team of ["blue", "red"] as const) {
+    const options = { map: railheadMap, humanPlayerIds: [0], humanTeam: team };
+    const p = new Game(new WorldCollision(railheadMap), true, 3600, 12345, undefined, options).localPlayer,
+      flag = railheadMap.sectors.find((s) => s.home === team)!,
+      far = Math.hypot(flag.x - p.x, flag.z - p.z);
+    for (let at = 0; at < far; at += 0.2) {
+      const share = at / far;
+      expect(blocked(p.x + (flag.x - p.x) * share, p.z + (flag.z - p.z) * share, 0.4, railheadMap), `${team} at ${at} m`).toBe(false);
+    }
+  }
+});
+
 it("keeps the yard closed: the walls stop a soldier at the edge", () => {
   const g = scene(),
     p = g.players[0];

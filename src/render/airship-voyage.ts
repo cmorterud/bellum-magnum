@@ -10,6 +10,7 @@ import type { Renderer } from "../rendering";
 import type { RenderScene } from "./scene";
 import { burningPitch } from "./airship-burning";
 import { jobTrim, ramOf } from "./airship-jobs";
+import { skyTurn } from "./sky-turn";
 
 interface VoyageView {
   wheel: pc.Entity;
@@ -25,6 +26,8 @@ interface VoyageView {
   /** When she was last drawn, ms. */
   drawn: number;
   world: pc.Quat;
+  /** The same turn as the engine wants it for the sky: it turns the eye's line, not the sky (src/render/sky-turn.ts). */
+  sky: pc.Quat;
   base: pc.Quat;
   chests: { root: pc.Entity; track: RollingTrack; offset: number; z: number }[];
 }
@@ -61,13 +64,14 @@ export function readyVoyage(self: Renderer, wheel: pc.Entity) {
     over: 0,
     drawn: 0,
     world: new pc.Quat(),
+    sky: new pc.Quat(),
     base: new pc.Quat().setFromEulerAngles(90 - self.look.sun.elevation, self.look.sun.azimuth, 0),
     chests: buildChests(self),
   };
   views.set(self, view);
   // The sky's turn is part of every shader that shows it, so it is asked for
   // before any is compiled rather than when she first steers.
-  self.app.scene.skyboxRotation = turnOf(0.01, 0, 0, view.world);
+  self.app.scene.skyboxRotation = skyTurn(turnOf(0.01, 0, 0, view.world), view.sky);
 }
 
 /** Where a point of the raid's sky is, with the world turned about her. */
@@ -97,7 +101,7 @@ export function applyVoyage(self: Renderer, g: RenderScene, tick: number, dt: nu
   const falling = ended && bound > 0 && !g.mission ? Math.min(1, view.over / down.seconds) : 0,
     pitch = g.mission ? burningPitch(self, g, dt) + trim.pitch : falling * falling * down.pitch;
   turnOf(view.course * voyageRules.turn + 0.01, roll + trim.roll, pitch, view.world);
-  self.app.scene.skyboxRotation = view.world;
+  self.app.scene.skyboxRotation = skyTurn(view.world, view.sky);
   self.sun.setRotation(new pc.Quat().mul2(view.world, view.base));
   raid.setRotation(view.world);
   raid.setLocalPosition(0, -trim.lift, 0);

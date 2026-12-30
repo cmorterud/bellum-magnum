@@ -11,6 +11,7 @@
 // report; --out also saves every row as JSON.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { chipName } from "../worker/chip-name.ts";
 import { rows } from "./analytics-engine.mjs";
 
 const argv = process.argv.slice(2);
@@ -51,6 +52,8 @@ const battles = await rows(queries.battles);
 const csp = await rows(queries.csp);
 const lost = await rows(queries.lost);
 const server = await rows(queries.server);
+// Rows from before 2026-12-30 hold the driver too.
+for (const row of [...errors, ...battles, ...lost]) row.gpu = chipName(row.gpu ?? "");
 const median = (values) => {
   const s = values.filter(Number.isFinite).sort((a, b) => a - b);
   return s.length ? s[Math.floor((s.length - 1) / 2)] : 0;
