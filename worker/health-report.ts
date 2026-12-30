@@ -123,7 +123,9 @@ export function loadList(rows: LoadRow[], now: number): Load[] {
       return {
         at: last.load,
         end,
-        waited: opened ? (of("ready") ?? opened).waited / 1000 : end === "loading" ? Math.max(longest, now - last.load) : longest,
+        // Only what the page itself said: events show up to a minute or more late,
+        // so silence since the press may be a battle that opened long ago.
+        waited: opened ? (of("ready") ?? opened).waited / 1000 : longest,
         stage: (failed ?? [...steps].reverse().find((s) => s.text))?.text ?? "",
         kind: last.kind,
         map: last.map,
@@ -140,7 +142,7 @@ export const loadIsBad = (l: Load) =>
   l.end === "failed" ||
   l.end === "silent" ||
   (l.end === "closed" && l.waited >= patientSeconds) ||
-  (l.end === "loading" && l.waited >= longLoadSeconds);
+  (l.end === "loading" && Math.round(l.waited) >= longLoadSeconds);
 
 export interface LoadSummary {
   presses: number;

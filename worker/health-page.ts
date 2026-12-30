@@ -193,7 +193,7 @@ function chart() {
 }
 const ends = { failed: "Failed", closed: "Gave up", silent: "Went silent", loading: "Still loading", opened: "Opened" };
 const load = (l) => {
-  const waited = l.end === "silent" ? "no word after " + secs(l.waited) : l.end === "failed" ? "after " + secs(l.waited) : l.end === "closed" ? "closed the page after " + secs(l.waited) : secs(l.waited) + " so far";
+  const waited = l.end === "silent" ? "no word after " + secs(l.waited) : l.end === "failed" ? "after " + secs(l.waited) : l.end === "closed" ? "closed the page after " + secs(l.waited) : secs(l.waited) + " when last heard";
   return put("li", "", make("span", ends[l.end], "tag bad"), " " + (place(l.map) || "Unknown map") + ", " + (kinds[l.kind] ?? l.kind) + ": " + waited,
     make("small", device(l) + ", " + ago(latest.at / 1000 - l.at) + (l.stage ? ". Last said: " + l.stage : "")));
 };
@@ -271,7 +271,7 @@ function show(r) {
   el("loads").textContent = !l ? cannot : !l.presses ? "Nobody has pressed Play in the last 24 hours."
     : "Of " + plural(l.presses, "Play press", "Play presses") + " in the last 24 hours, " + l.opened + " opened the game" +
       (l.median != null ? ". Half took " + secs(l.median) + " or less, and the slowest " + secs(l.slowest.waited) + " (" + (place(l.slowest.map) || "unknown map") + ", " + device(l.slowest) + ")" : "") + "." +
-      (l.changedMind ? " " + plural(l.changedMind, "person", "people") + " left within ${patientSeconds} seconds." : "") + (l.loading ? " " + l.loading + " loading now." : "");
+      (l.changedMind ? " " + plural(l.changedMind, "person", "people") + " left within ${patientSeconds} seconds." : "") + (l.loading ? " " + l.loading + (l.loading === 1 ? " was" : " were") + " loading when last heard." : "");
   el("phones").replaceChildren(...(!r.phones ? [make("p", cannot)] : [["day", "In the last 24 hours, "], ["week", "In the last 7 days, "]].map(([k, when]) => {
     const n = r.phones[k];
     return make("p", when + (n.all ? plural(n.all, "visitor") + " came on a phone or tablet and " + (n.all === 1 ? "was" : "were") + " told the game needs a computer. " + (n.wanted ? n.wanted + " of them wanted to play" + (n.links ? ", " + n.links + " took the link for a computer" : "") + (n.tried ? ", " + n.tried + " opened the phone version" : "") + "." : "None tapped Play or took the link.") : "nobody came on a phone or tablet."));
