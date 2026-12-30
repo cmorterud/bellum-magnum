@@ -179,7 +179,7 @@ it.each(rates)("draws the walking player smoothly at 120 frames a second and eas
 
 it.each(rates)("keeps predicting a player who sprints off a trench edge, without pulling them back (step %s)", async (rate) => {
   // East along z = -30 the ground falls away into a trench about 1.3 s on.
-  const { drawn, fell, floor } = await walk(rate, { x: -84, z: -30, shove: false });
+  const { drawn, fell, floor } = await walk(rate, { x: -108, z: -30, shove: false });
   expect(fell).toBe(true);
   // Before, the page stopped walking the soldier for the whole fall and drew
   // the server's copy, a round trip and a playout behind: undefined here, and

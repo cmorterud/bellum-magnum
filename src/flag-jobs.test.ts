@@ -16,9 +16,8 @@ import { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { advanceTanks } from "./tanks";
-import { wideFlagsOf } from "./wide-flags";
 
-const jobsOnly = { gunCars: false, wideFlags: false, flagJobs: true };
+const jobsOnly = { wideFlags: false, flagJobs: true };
 const trial = withTrials(springOffensiveMap, jobsOnly);
 let g: Game;
 const flag = (id: string) => g.sectors.findIndex((s) => s.id === id);
@@ -75,11 +74,8 @@ it("is off for players, and only where a map lays it out", () => {
   expect(["G", "D", "A", "H", "E", "B"].some((id) => ringShut(g, flag(id)))).toBe(false);
 });
 
-it.each([
-  ["today's field", springOffensiveMap],
-  ["the wider one", wideFlagsOf(springOffensiveMap)!],
-])("has a place for each job on %s", (_, field) => {
-  const map = withTrials(field, jobsOnly),
+it("has a place for each job", () => {
+  const map = withTrials(springOffensiveMap, jobsOnly),
     pieces = map.boxes.filter((b) => b.id?.startsWith("flagjob-")),
     others = map.boxes.filter((b) => !b.id?.startsWith("flagjob-"));
   expect(pieces).toHaveLength(6);
@@ -165,7 +161,8 @@ describe("bringing up the tank", () => {
     expect(tankJobGoal(g, "red")!.x).toBeGreaterThan(block(0).x);
     openAt("F");
     const goal = tankJobGoal(g, "red")!;
-    expect(dist(goal, g.sectors[flag("F")])).toBeLessThan(12);
+    // On the road past the windmill, which stands some 20 m off it.
+    expect(dist(goal, g.sectors[flag("F")])).toBeLessThan(22);
     expect(tankWantsEscort(g, tank())).toBe(true);
     const [p] = men("red");
     put(p, { x: tank().x + 5, z: tank().z });
@@ -247,7 +244,7 @@ describe("bots", () => {
   });
   it("show a player what they do, and with which key", () => {
     const [me, bot] = men("red");
-    put(me, { x: 70, z: 60 });
+    put(me, { x: 105, z: 60 });
     put(bot, beside(0));
     expect(flagJobTask(g, flag("I"))).toBe("CLEAR THE ROAD");
     expect(flagJobMark(g, "E")!.text).toMatch(/^CLEAR THE ROAD · \d+ m$/);

@@ -2,8 +2,9 @@ import { expect, test } from "vitest";
 import { gunCarRules } from "./bot-gun-car";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { gunCarsOffered, takesGunCars, withGunCars } from "./gun-cars";
-import { dist, groundHeight } from "./map";
+import { loadCoopBattle } from "./coop/maps";
+import { takesGunCars, withGunCars } from "./gun-cars";
+import { dist } from "./map";
 import { dominationMap } from "./offensive";
 import { carGround, shedAt } from "./sidecar";
 import { Game } from "./simulation";
@@ -21,14 +22,12 @@ const battle = (humanPlayerIds: number[] = []) =>
     zeroHour: false,
   });
 
-test("players get no gun car while it is on trial, and the battlefield they play is as it was", () => {
-  expect(gunCarsOffered).toBe(false);
-  expect(springOffensiveMap.motorcycles).toBeUndefined();
-  expect(field.terrain!.ramps.length).toBe(springOffensiveMap.terrain!.ramps.length + 2);
-  // The slopes are the trial's alone.
-  expect(groundHeight(52.4, 62, field)).toBeLessThan(groundHeight(52.4, 62, springOffensiveMap) - 0.3);
-  // Only the attack has them.
-  expect(takesGunCars(springOffensiveMap)).toBe(true);
+test("the attack has a gun car a side, the same in a room as on a solo page, and no other mode has", async () => {
+  const room = async (mode: "map" | "domination" | "ctf") => (await loadCoopBattle("spring-offensive", mode)).map.motorcycles;
+  expect(field.motorcycles!.map((m) => m.team)).toEqual(sides);
+  expect(await room("map")).toEqual(field.motorcycles);
+  expect(await room("domination")).toBeUndefined();
+  expect(await room("ctf")).toBeUndefined();
   expect(takesGunCars(dominationMap(springOffensiveMap))).toBe(false);
 });
 

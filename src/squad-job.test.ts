@@ -55,7 +55,7 @@ function raid(team: Team) {
   askJob(b.g, b.g.players[0]);
   b.clear();
   b.put(0, jobGun(b.g));
-  b.put(2, { x: jobGun(b.g).x, z: jobGun(b.g).z + (team === "red" ? 22 : -22) });
+  b.put(2, { x: jobGun(b.g).x, z: jobGun(b.g).z - 22 });
   b.step(jobRules.setTicks + 2, { 0: { interact: true } });
   return b;
 }
@@ -63,7 +63,7 @@ function raid(team: Team) {
 describe.each(["red", "blue"] as const)("a %s squad", (team) => {
   it("brings nobody home by flying over a flag in the aeroplane, nor joins the raid by flying over the gun", () => {
     const { g, job, step, put } = raid(team);
-    put(0, { x: jobGun(g).x, z: jobGun(g).z + (team === "red" ? 27 : -27) });
+    put(0, { x: jobGun(g).x, z: jobGun(g).z - 27 });
     step(jobRules.fuseTicks + 1);
     expect(job.stage).toBe("home");
     const flier = g.players[0];
@@ -88,7 +88,7 @@ describe.each(["red", "blue"] as const)("a %s squad", (team) => {
     expect([...job.out].sort()).toEqual([0, 2]);
     const away = jobHomes(g)[0];
     // Off to a safe distance, but not home.
-    put(0, { x: jobGun(g).x, z: jobGun(g).z + (team === "red" ? 27 : -27) });
+    put(0, { x: jobGun(g).x, z: jobGun(g).z - 27 });
     step(jobRules.fuseTicks + 1);
     expect(job).toMatchObject({ stage: "home", sent: 2, blown: [{ gun: jobGun(g).gun }] });
     expect(gunsSilent(g, team === "red" ? "blue" : "red")).toBe(false);

@@ -17,7 +17,7 @@ import { ordersMap, supportsOrders } from "../orders";
 import { dominationMap } from "../offensive";
 import { withTrials } from "../battle-trials";
 import { flagJobsOffered, takesFlagJobs } from "../flag-jobs";
-import { gunCarsOffered, takesGunCars } from "../gun-cars";
+import { withGunCars } from "../gun-cars";
 import { wideFlagsOffered, wideFlagsOf } from "../wide-flags";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
@@ -37,7 +37,7 @@ const defaultCoopMap = fortVauxMap;
 const usualMap = coopMode
   ? (coopMapFor(requestedMap) ?? defaultCoopMap)
   : (everyField.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
-// Flags farther apart, on trial: ?wideflags=1 in a solo battle (src/wide-flags.ts).
+// A longer Ypres, on trial: ?wideflags=1 in a solo battle (src/wide-flags.ts).
 const wideField =
   !coopMode && !params.has("draft") && (wideFlagsOffered || params.get("wideflags") === "1") ? wideFlagsOf(usualMap) : undefined;
 export const chosenMap = wideField ?? usualMap;
@@ -86,16 +86,14 @@ export const pageCoopMode: CoopMode = ctfMode
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
 export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
-// On trial in a solo battle: ?guncars=1 has a machine-gun car a side (src/gun-cars.ts), ?flagjobs=1 a job at
-// each flag of a lane (src/flag-jobs.ts).
+// On trial in a solo battle: ?flagjobs=1 has a job at each flag of a lane (src/flag-jobs.ts).
 const tries = (name: TrialKey, offered: boolean) => !coopMode && !editorPatches && (offered || params.get(name) === "1");
 export const trials = {
-  gunCars: tries("guncars", gunCarsOffered) && takesGunCars(laidOut),
   wideFlags: !!wideField,
   flagJobs: tries("flagjobs", flagJobsOffered) && takesFlagJobs(laidOut),
 };
 export const map = (() => {
-  if (!editorPatches) return withTrials(withLayoutPatch(laidOut), trials);
+  if (!editorPatches) return withTrials(withLayoutPatch(withGunCars(laidOut)), trials);
   try {
     return withLayoutPatch(laidOut, editorPatches);
   } catch (e) {

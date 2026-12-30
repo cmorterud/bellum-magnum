@@ -28,7 +28,7 @@ export interface MapTraits {
   mortars?: false;
   /** Rain can fall (src/weather.ts). */
   rain?: true;
-  /** Where a machine-gun car a side stands on the attack, while that is on trial (src/gun-cars.ts). */
+  /** Where a machine-gun car a side stands on the attack (src/gun-cars.ts). */
   gunCars?: import("./gun-cars").GunCarPlan;
   /** Jobs to do at its flags in place of standing in the ring, while that is on trial (src/flag-jobs.ts). */
   flagJobs?: (map: MapDefinition) => import("./flag-job-state").FlagJobsPlan;

@@ -287,8 +287,6 @@ export interface OffensivePlan {
   // Where such a squad may be sent for an enemy officer or a cut-off patrol (src/job-men.ts):
   // whichever of them lie behind the enemy's line at the time.
   jobPlaces?: Vec[];
-  /** Where the machine-gun cars on trial stand, when not where the map's traits say (src/gun-cars.ts). */
-  gunCars?: import("./gun-cars").GunCarPlan;
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };
