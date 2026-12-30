@@ -1,6 +1,6 @@
 # Battle servers
 
-Online battles can run on a server of their own: one Cloudflare Container a room, with a whole processor. Rooms in the live Worker share a machine with other people's programs, and now and then one runs late: players see "Connection uneven". The owner decided on 2026-12-29 to release online play on containers.
+Online battles can run on a server of their own: one Cloudflare Container a room, with processors of its own. Rooms in the live Worker share a machine with other people's programs, and now and then one runs late: players see "Connection uneven". The owner decided on 2026-12-29 to release online play on containers.
 
 Whether players' battles use them is the Actions variable `COOP_SERVERS` (`on` or `off`) from the next deploy. Unset means what `.github/workflows/ci.yml` says beside its name.
 
@@ -24,7 +24,7 @@ Cloudflare picks the place. It usually keeps a room's Durable Object near whoeve
 
 ## What it may cost
 
-A server has one processor and 1 GiB of memory. Memory is charged by the size asked for, 0.9 cents an hour, and processor time as it is used, 7 cents for an hour of a busy one. A two-player battle uses about a quarter: about 3 cents an hour in all. The $5 a month plan includes 25 GiB-hours and 375 processor-minutes, about 25 hours of such battles. Data sent costs 2.5 cents a GB after the first TB.
+A server may use two processors and has 1 GiB of memory. Memory is charged by the size asked for, 0.9 cents an hour, and processor time as it is used, 7 cents for an hour of a busy one. A two-player battle uses about a quarter: about 3 cents an hour in all. The $5 a month plan includes 25 GiB-hours and 375 processor-minutes, about 25 hours of such battles. Data sent costs 2.5 cents a GB after the first TB.
 
 Cloudflare's spending limits don't cover containers, and with this kind (`durable_object` scheduling) it takes no limit on how many run at once. `worker/battles/server-book.ts` keeps both down:
 
@@ -33,7 +33,7 @@ Cloudflare's spending limits don't cover containers, and with this kind (`durabl
 | `COOP_MAX_SERVERS` | 10 | Servers at once |
 | `COOP_SERVER_HOURS` | 100 | Hours of servers in a calendar month (UTC). Battles already running are played out. |
 
-A hundred hours with every processor fully busy would come to about $8 above the plan, plus data past the first TB. Past either limit, new battles run in the live Worker.
+A room can keep only one of its processors busy. A hundred hours of that would come to about $8 above the plan, plus data past the first TB. Past either limit, new battles run in the live Worker.
 
 ## Deploying
 
@@ -55,6 +55,15 @@ Before containers, with a room's processor held to a share on a development mach
 | Half | 5% | 14% |
 | A quarter | 54% | 95% |
 | Live rooms, same day (Spring Offensive and Ypres, six each) | 28% | 77% |
+
+On Cloudflare, three full battles of 32 players at once, 60 seconds each (Spring Offensive and Ypres, night of 30 December 2026). A full battle takes about two thirds of a development machine's processor:
+
+| Processors a server | Battles | Steps a second (60 are due) | Late, mean | Late, worst battle |
+|---|---|---|---|---|
+| One | 18 | 56.4 to 60.0 | 24% | 99.8% |
+| Two | 12 | 60.0 | 0.1% | 0.2% |
+
+With one, it depended on the city: San Jose and Los Angeles were slow, Dallas kept up. In a plain Worker one such battle at a time was 9 to 12% late.
 
 Cloudflare's documentation promises neither that a container's processor is always free nor that it runs near its Durable Object, so it has to be timed.
 

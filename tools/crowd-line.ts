@@ -58,7 +58,7 @@ class Walker {
     });
     socket.addEventListener("close", ({ code, reason }) => {
       if (this.left) return;
-      if (open) this.worst ||= `closed ${code} ${reason}`;
+      if (open) this.worst = `cut off after ${Math.round((performance.now() - this.began) / 1000)} s: ${code} ${reason}`;
       else void this.refused(tries);
     });
     // Its close says the same.

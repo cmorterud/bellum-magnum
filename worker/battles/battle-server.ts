@@ -18,9 +18,10 @@ const port = 8080,
   idleStopMs = 5 * 60_000,
   // Looks in a row that found nobody before it is stopped.
   emptyLooks = 2,
-  // A whole processor: at half of one a room ran late. Processor time is charged
-  // as used and memory by the size asked for, so it is memory that is kept small.
-  size = { vcpu: 1, memoryMib: 1024, diskMb: 2000 };
+  // Two processors, though a room keeps only one busy: with one, full battles
+  // ran late in some cities (docs/BATTLE_SERVERS.md). Processor time is charged as
+  // used and memory by the size asked for, so it is memory that is kept small.
+  size = { vcpu: 2, memoryMib: 1024, diskMb: 2000 };
 
 /** One room's server: starts it, hands the players' sockets on to it, and stops it when they have gone. */
 export class BattleServer extends DurableObject<BattlesEnv> {
