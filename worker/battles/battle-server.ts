@@ -89,7 +89,8 @@ export class BattleServer extends DurableObject<BattlesEnv> {
         // Set, so that the room knows it isn't a local test one.
         COOP_ORIGIN = COOP_TEST_SECONDS ? "" : "https://bellummagnum.com",
         env = { BUILD: build, COOP_SQUADS, COOP_TICK_RATE, COOP_ORIGIN, COOP_TEST_SECONDS };
-      container.start({ image: container.images.battle, instance: size, enableInternet: false, env });
+      const vcpu = Number(this.env.COOP_SERVER_CPUS) || size.vcpu;
+      container.start({ image: container.images.battle, instance: { ...size, vcpu }, enableInternet: false, env });
       await this.ctx.storage.put({ room, since: Date.now(), empty: 0 });
       await this.ctx.storage.setAlarm(Date.now() + lookEveryMs);
       await container.setInactivityTimeout(idleStopMs);
