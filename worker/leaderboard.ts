@@ -1,6 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { boardName } from "../src/soldier-name";
 import { originAllowed, requestOrigin } from "./origins";
+import { addressKey } from "../src/coop/fair-play";
+import { ownSecret } from "./player-codes";
 import {
   leaderboardSize,
   submissionProblem,
@@ -18,6 +20,10 @@ export interface BoardEnv {
 const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"]);
 const perPlayerMs = 20_000;
 const perAddressPerHour = 30;
+const hour = 3_600_000;
+// Courses whose boards nobody opens any more. They hold codes made without a
+// key (worker/player-codes.ts), which this one has them clear once.
+const oldCourses = ["2026-12-05"];
 
 function cors(origin: string) {
   return {
@@ -49,13 +55,9 @@ export async function leaderboardRequest(request: Request, env: BoardEnv): Promi
   return out;
 }
 
-async function addressKey(request: Request) {
-  const ip = request.headers.get("CF-Connecting-IP") ?? "local";
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sector-control-board:" + ip));
-  return btoa(String.fromCharCode(...new Uint8Array(hash).slice(0, 12)));
-}
-
 export class TrainingBoard extends DurableObject<BoardEnv> {
+  private readonly secret: string;
+
   constructor(ctx: DurableObjectState, env: BoardEnv) {
     super(ctx, env);
     ctx.storage.sql.exec(
@@ -63,6 +65,34 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
     );
     ctx.storage.sql.exec(`CREATE INDEX IF NOT EXISTS runs_ticks ON runs (ticks)`);
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS posts (address TEXT NOT NULL, at INTEGER NOT NULL)`);
+    const { value, fresh } = ownSecret(ctx.storage.sql);
+    this.secret = value;
+    // The old boards this one has still to clear.
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS uncleared (course TEXT PRIMARY KEY)`);
+    if (fresh) {
+      ctx.storage.sql.exec(`DELETE FROM posts`);
+      for (const course of oldCourses) ctx.storage.sql.exec(`INSERT INTO uncleared (course) VALUES (?)`, course);
+      void ctx.storage.setAlarm(Date.now());
+    }
+  }
+
+  async alarm(): Promise<void> {
+    await this.tidy(Date.now());
+  }
+  /** Opening an old board makes its key, which clears its codes: nothing is left for its alarm to do. */
+  async cleared(): Promise<void> {
+    this.ctx.storage.sql.exec(`DELETE FROM uncleared`);
+    await this.ctx.storage.deleteAlarm();
+  }
+  /** Deletes each address's code an hour after its post, when the limit no longer needs it. */
+  async tidy(now: number): Promise<void> {
+    for (const { course } of this.ctx.storage.sql.exec<{ course: string }>(`SELECT course FROM uncleared`).toArray()) {
+      await this.env.TRAINING_BOARD.getByName(course).cleared();
+      this.ctx.storage.sql.exec(`DELETE FROM uncleared WHERE course = ?`, course);
+    }
+    this.ctx.storage.sql.exec(`DELETE FROM posts WHERE at <= ?`, now - hour);
+    const { at } = this.ctx.storage.sql.exec<{ at: number | null }>(`SELECT MIN(at) AS at FROM posts`).one();
+    if (at !== null) await this.ctx.storage.setAlarm(at + hour);
   }
   private board(player?: string): BoardReply {
     const entries = this.ctx.storage.sql
@@ -97,8 +127,8 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
     if (problem) return new Response(problem, { status: 422 });
     const name = boardName(entry.nameSeed);
     const now = Date.now(),
-      address = await addressKey(request);
-    this.ctx.storage.sql.exec(`DELETE FROM posts WHERE at < ?`, now - 3_600_000);
+      address = await addressKey(request.headers.get("CF-Connecting-IP") ?? "local", "training-board", this.secret);
+    this.ctx.storage.sql.exec(`DELETE FROM posts WHERE at < ?`, now - hour);
     const recent = this.ctx.storage.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM posts WHERE address = ?`, address).one().n;
     if (recent >= perAddressPerHour) return new Response("Too many runs from this connection; try again later", { status: 429 });
     const previous = this.ctx.storage.sql
@@ -106,6 +136,7 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
       .toArray()[0];
     if (previous && now - previous.posted < perPlayerMs) return new Response("Wait a moment before sending another run", { status: 429 });
     this.ctx.storage.sql.exec(`INSERT INTO posts (address, at) VALUES (?, ?)`, address, now);
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(now + hour);
     if (!previous || entry.ticks < previous.ticks) {
       this.ctx.storage.sql.exec(
         `INSERT OR REPLACE INTO runs (player, name, ticks, splits, at, posted) VALUES (?, ?, ?, ?, ?, ?)`,

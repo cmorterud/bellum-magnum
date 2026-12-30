@@ -24,7 +24,7 @@ async function lobby() {
     const rows = db.prepare(query).all(...values);
     return { toArray: () => rows.map((row) => ({ ...row })) };
   };
-  return new SquadLobby({ storage: { sql: { exec } } } as never, {} as never);
+  return new SquadLobby({ storage: { sql: { exec }, setAlarm: async () => {} } } as never, {} as never);
 }
 
 it("holds as many battles as may run, keeps the list short and fills the fullest with a free seat", async () => {

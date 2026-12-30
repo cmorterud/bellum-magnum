@@ -142,11 +142,11 @@
 
         <h2 id="address">Your IP address</h2>
         <p>Every website you visit can see your IP address. Cloudflare and GoatCounter receive it when your browser connects to them. Cloudflare also works out your country from it, which is the country in the error and performance reports.</p>
-        <p>The game's server uses your IP address to stop one connection from sending too much. It doesn't save the address itself. In three cases it saves a scrambled code made from it:</p>
+        <p>The game's server uses your IP address to stop one connection from sending too much. It doesn't save the address itself. In three cases it saves a code made from it with a secret key. Without that key, the code can't be turned back into your address:</p>
         <ul>
-          <li><b>Online battles:</b> while you are connected, and while the battle runs, to limit how many battles one connection can start.</li>
-          <li><b>Training board:</b> when you post a time, to limit how often one connection can post. The code is deleted the next time anyone posts, once it is over an hour old.</li>
-          <li><b>Votes to remove a player:</b> if you are voted out of a public battle, to keep you out of it for 30 minutes. The code can stay in that battle's storage after that, but it no longer blocks you.</li>
+          <li><b>Online battles:</b> while you are connected and the battle runs, to limit how many battles one connection can start. It is deleted within a few minutes of the battle ending and you leaving.</li>
+          <li><b>Training board:</b> when you post a time, to limit how often one connection can post. The code is deleted after an hour.</li>
+          <li><b>Votes to remove a player:</b> if you are voted out of a public battle, to keep you out of it for 30 minutes. The code is then deleted.</li>
         </ul>
 
         <h2 id="public">What anyone can read on GitHub</h2>

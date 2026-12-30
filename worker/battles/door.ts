@@ -1,6 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { roomPattern } from "../../src/coop/protocol";
-import { placeRoom, playerAddress, type BattleServers } from "../battle-place";
+import { placeRoom, playerEntry, type BattleServers } from "../battle-place";
 import type { BattlesEnv } from "./env";
 export { BattleServer } from "./battle-server";
 export { RoomLinks } from "./room-links";
@@ -37,7 +37,7 @@ export default {
     // The live Worker answers this before it asks for a server (worker/room-request.ts).
     if (!pathname.endsWith("/stats") && request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response("Expected WebSocket", { status: 426 });
-    const passed = playerAddress(request);
+    const passed = playerEntry(request);
     passed.headers.delete("X-Trial-Key");
     return battles.fetch(passed);
   },

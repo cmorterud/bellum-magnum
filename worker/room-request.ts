@@ -7,6 +7,7 @@ import { findRoom } from "./battle-place";
 import type { Env } from "./coop";
 import { callerAddress, overLimit } from "./limits";
 import { requestOrigin } from "./origins";
+import { withPlayerCodes } from "./player-codes";
 
 // One address may open this many squad connections (joins, rejoins and
 // setup lookups) in ten minutes: plenty for a few people behind one router
@@ -45,7 +46,7 @@ export async function roomRequest(request: Request, env: Env, later: (work: Prom
     if ((await overLimit(env.COOP_JOIN_LIMIT, `join:${address}`)) || !squadJoins.take(address, Date.now()))
       return new Response("Too many squad connections from this address. Try again in a few minutes.", { status: 429 });
   }
-  if (!ask) return (await findRoom(env, room, true)).fetch(request);
+  if (!ask) return (await findRoom(env, room, true)).fetch(await withPlayerCodes(request, env, room));
   // A page that joins by itself says so as it opens (src/boot.ts): a new battle's
   // server starts while the page loads the battlefield, not after.
   if (ask === "soon") {

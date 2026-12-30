@@ -318,7 +318,7 @@ it("removes a player its battle votes out and keeps their address out of the roo
     expect(removed).toMatchObject({ removed: true });
     expect(c.socket.closed).toBeTruthy();
     expect(object.room!.game.humanPlayerIds).not.toContain(c.seat);
-    expect(store.get("removed")).toEqual([["cccc", expect.any(Number)]]);
+    expect(store.get("bans")).toEqual([["cccc", expect.any(Number)]]);
     // Back from the same address: kept out. Another address takes the seat.
     const again = await join("cccc");
     expect(messages(again.socket).find((m) => m.type === "error")).toMatchObject({ removed: true });

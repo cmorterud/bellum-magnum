@@ -51,15 +51,7 @@ import { battleSeatCount, newSeats, seatsEverybody } from "../src/coop/battle-se
 import { PartySeats } from "../src/coop/party";
 import type { Party } from "../src/coop/party-id";
 import { stepsPerSecond } from "../src/engine/tick";
-import {
-  addressKey,
-  fairPlayFlagLabels,
-  RemovedList,
-  reportReasonLabels,
-  VoteKick,
-  type ReportReason,
-  type VoteOutcome,
-} from "../src/coop/fair-play";
+import { fairPlayFlagLabels, RemovedList, reportReasonLabels, VoteKick, type ReportReason, type VoteOutcome } from "../src/coop/fair-play";
 import type { BoardEnv } from "./leaderboard";
 import type { WarOfficeEnv } from "./war-office";
 import { RoomFaults, type FaultsEnv } from "./server-faults";
@@ -83,6 +75,7 @@ import { maxPending, RoomSockets } from "./room-sockets";
 import { PlayerClock } from "./player-clock";
 import { steadyTimer, type SteadyTimer } from "./steady-timer";
 import { battleEnds } from "./battle-ends";
+import { codesOf } from "./player-codes";
 import { fairPlayPoint, statsPoint } from "./room-points";
 import { holdSeat, nextHeldChange, reseat, seatBesideHeld, shownSeats, stillHeld, type HeldSeat } from "./held-seats";
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
@@ -262,9 +255,6 @@ export class FortVauxRoom extends DurableObject<Env> {
     void this.faults.lookBack();
     const room = new URL(request.url).pathname.match(/^\/coop\/([^/]+)$/)?.[1];
     if (room && (isSquadRoom(room) || isBattleRoom(room))) this.name = room;
-    const ip = request.headers.get("CF-Connecting-IP");
-    const address = room && isBattleRoom(room) && ip ? await addressKey(ip, room) : undefined;
-    const runner = ip ? await addressKey(ip, "coop-runner") : undefined;
     const [client, server] = Object.values(new WebSocketPair());
     const now = Date.now();
     const lobby = this.lobbySockets(now);
@@ -284,8 +274,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         joinBy: now + joinTimeoutMs,
         lobbyUntil,
         ...(this.name ? { name: this.name } : {}),
-        ...(address ? { address } : {}),
-        ...(runner ? { runner } : {}),
+        ...codesOf(request),
       } satisfies Pending);
       await this.scheduleLobbyAlarm(now);
     }
@@ -680,6 +669,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   }
 
   async alarm() {
+    await this.endBans(Date.now());
     // A held seat whose player didn't come back opens up again.
     await this.musterChanged(Date.now());
     await this.scheduleLobbyAlarm(Date.now());
@@ -1163,7 +1153,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     const heartbeat = !this.room && this.listingState(now) ? now + squadHeartbeatMs : Infinity;
     // A held seat's expiry, so the muster can go on without that player.
     const held = this.room ? Infinity : nextHeldChange(await this.heldSeats(now), now);
-    const at = Math.min(next, heartbeat, held);
+    const at = Math.min(next, heartbeat, held, (await this.removedList()).next(now));
     if (Number.isFinite(at)) await this.ctx.storage.setAlarm(at);
     else await this.ctx.storage.deleteAlarm();
   }
@@ -1441,8 +1431,22 @@ export class FortVauxRoom extends DurableObject<Env> {
   }
 
   private async removedList() {
-    this.removed ??= new RemovedList((await this.ctx.storage.get<[string, number][]>("removed")) ?? []);
+    this.removed ??= new RemovedList((await this.ctx.storage.get<[string, number][]>("bans")) ?? []);
     return this.removed;
+  }
+
+  /** Forgets the players whose ban is over. */
+  private async endBans(now: number) {
+    const bans = (await this.ctx.storage.get<[string, number][]>("bans")) ?? [],
+      left = bans.filter(([, until]) => until > now);
+    if (left.length === bans.length) return;
+    if (left.length) await this.ctx.storage.put("bans", left);
+    else await this.ctx.storage.delete("bans");
+  }
+
+  /** Bans from before the codes had a key (worker/old-codes.ts): over long ago, and never deleted. */
+  async clearOldBans(): Promise<void> {
+    await this.ctx.storage.delete("removed");
   }
 
   private notifyAll(message: string, except?: Seat) {
@@ -1491,7 +1495,8 @@ export class FortVauxRoom extends DurableObject<Env> {
       const removed = this.removed ?? new RemovedList();
       this.removed = removed;
       removed.add(session.claim.address, now);
-      void this.ctx.storage.put("removed", removed.entries(now));
+      void this.ctx.storage.put("bans", removed.entries(now));
+      void this.scheduleLobbyAlarm(now);
     }
     if (session?.socket)
       this.send(session.socket, {

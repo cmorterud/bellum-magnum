@@ -50,6 +50,7 @@ type Inner = {
   webSocketMessage(socket: unknown, data: string): Promise<void>;
   webSocketClose(socket: unknown, code?: number): Promise<void>;
   alarm(): Promise<void>;
+  clearOldBans(): Promise<void>;
   roundEnded(room: CoopRoom): void;
   tryRematch(now: number): void;
 };
@@ -77,8 +78,8 @@ export async function testRoom(name: string, env: Record<string, unknown> = {}) 
     store,
     held: () => (store.get("held") ?? []) as HeldSeat[],
     /** Another page opens the room and joins it; extra goes into its join message. */
-    async join(setup: CoopSetup, extra: Record<string, unknown> = {}, kit: Loadout = "rifleman") {
-      const socket = new FakeSocket({ joinBy: Date.now() + 20_000, lobbyUntil: Date.now() + 900_000, name });
+    async join(setup: CoopSetup, extra: Record<string, unknown> = {}, kit: Loadout = "rifleman", codes: { address?: string } = {}) {
+      const socket = new FakeSocket({ joinBy: Date.now() + 20_000, lobbyUntil: Date.now() + 900_000, name, ...codes });
       sockets.push(socket);
       const { map } = await loadRoomBattle(setup.map, setup.mode);
       await inner.webSocketMessage(

@@ -23,12 +23,12 @@ export type Claim = {
   left?: true;
   // The leader moved the squad: this page is about to load the next battlefield.
   moving?: true;
-  // A short hash of the player's address with the room's name
-  // (src/coop/fair-play.ts addressKey): a public battle keeps a player its
+  // A short code made from the player's address and the room's name with a
+  // secret key (worker/player-codes.ts): a public battle keeps a player its
   // players voted out from coming straight back, and one address can't call
   // votes faster by taking another seat.
   address?: string;
-  // A short hash of the player's address alone, the same in every room: the
+  // A code made from the player's address alone, the same in every room: the
   // squad lobby counts how many running rooms one address leads (src/net/room-cap.ts).
   runner?: string;
 };
