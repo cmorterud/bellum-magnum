@@ -2,7 +2,7 @@ import { type Release, releaseCheck } from "./release-watch";
 import { isTestMachine } from "../src/test-run";
 import { chipName } from "./chip-name";
 import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
-import { battleStory, type BattleSummary } from "./battle-stories";
+import { battleStory, type BattleSummary, type MapBattles } from "./battle-stories";
 import { pattern } from "../src/error-pattern";
 import { inBackground } from "../src/visit-events";
 import type { PlayingReply } from "../src/playing-now";
@@ -350,6 +350,8 @@ export interface HealthReply {
   loads: LoadSummary | null;
   maps: MapRow[] | null;
   battles: BattleSummary | null;
+  /** The same week of battles, map by map. */
+  battleMaps: MapBattles[] | null;
   errors: ErrorRow[] | null;
   plan: PlanUse | null;
   servers: ServerHours | null;
