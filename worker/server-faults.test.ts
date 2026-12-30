@@ -23,7 +23,7 @@ it("keeps each error once, laid out as a browser's error is", () => {
   const blobs = points[0].blobs!;
   expect([blobs[1], blobs[3], blobs[10]]).toEqual(["abc1234", "ypres", "[tick] TypeError: no such flag"]);
   const browsers = dataPoint(
-    { kind: "error", context: {} as FieldContext, message: "m", where: "w", stack: "s", at: 0, count: 1 },
+    { kind: "error", context: { gpu: "" } as FieldContext, message: "m", where: "w", stack: "s", at: 0, count: 1 },
     ...(["b", "o", "c"] as const),
   );
   expect(blobs).toHaveLength(browsers.blobs!.length);

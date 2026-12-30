@@ -1,3 +1,4 @@
+import { chipName } from "./chip-name";
 import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
 import { battleStory, type BattleSummary } from "./battle-stories";
 import { pattern } from "../src/error-pattern";
@@ -220,7 +221,8 @@ export function visitList(rows: EventRow[], now: number): Visit[] {
         map: known("map"),
         browser: last.browser,
         os: last.os,
-        gpu: known("gpu"),
+        // Rows from before 2026-12-30 hold the driver too.
+        gpu: chipName(known("gpu")),
         quality: known("quality"),
         build: last.build,
         minutes: minutes.length,

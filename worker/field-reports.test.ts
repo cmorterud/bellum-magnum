@@ -8,7 +8,7 @@ const context: FieldContext = {
   map: "ypres",
   mode: "offensive",
   quality: "high",
-  gpu: "Apple M3",
+  gpu: "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
   coop: true,
   teamSize: 16,
   dpr: 2,

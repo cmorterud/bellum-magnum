@@ -1,3 +1,4 @@
+import { chipName } from "./chip-name";
 import { originAllowed, requestOrigin } from "./origins";
 import { hitchBands, maxReportBytes, reportProblem, type FieldReport } from "../src/field-reports";
 import { tellWatch, type ErrorWatchEnv, type Later } from "./trouble";
@@ -40,7 +41,7 @@ export function osFamily(ua: string): string {
 /** The Analytics Engine row for a checked report. Blob and double order is read by tools/field-reports.mjs. */
 export function dataPoint(report: FieldReport, browser: string, os: string, country: string): AnalyticsEngineDataPoint {
   const c = report.context;
-  const shared = [report.kind, c.build, c.platform, c.map, c.mode, c.quality, c.gpu, browser, os, country];
+  const shared = [report.kind, c.build, c.platform, c.map, c.mode, c.quality, chipName(c.gpu), browser, os, country];
   const machine = [c.coop ? 1 : 0, c.teamSize, c.dpr, c.cores, c.memory];
   if (report.kind === "error")
     return {
