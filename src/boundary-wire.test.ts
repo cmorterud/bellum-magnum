@@ -55,7 +55,7 @@ it("winds every picket face outward and stays within its vertex budget", () => {
     const n = [0, 1, 2].map((j) => normals[indices[i] * 3 + j]);
     expect(cross[0] * n[0] + cross[1] * n[1] + cross[2] * n[2]).toBeGreaterThan(0);
   }
-  // Ypres runs 256 m front to back with its German rear (2026-12-08).
-  expect(positions.length / 3).toBeLessThan(18_000);
-  expect(wire.lines.length / 3).toBeLessThan(140_000);
+  // Ypres runs 336 m front to back since 2026-12-30.
+  expect(positions.length / 3).toBeLessThan(22_000);
+  expect(wire.lines.length / 3).toBeLessThan(170_000);
 });
