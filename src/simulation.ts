@@ -140,6 +140,9 @@ import { fire, playerCamera, sightsRestOn, advanceProjectiles, attackOrigin, dam
 import { markSniperHit } from "./sniper-marks";
 import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
 import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
+import { ringShut, type FlagJobsState } from "./flag-job-state";
+import { advanceFlagJobs, createFlagJobs, workFlagJob } from "./flag-jobs";
+import { nearestFlags } from "./flag-order";
 import { structuralFailure, applyDestruction } from "./sim/destruction";
 import { shapedSoldier } from "./sim/soldier-shape";
 import { updateAmmoBoxes } from "./ammo-box";
@@ -149,16 +152,6 @@ import { botWantsPlate, isSniper, layPlate } from "./loophole-plate";
 const aiHooks = new WeakMap<Game, AiHooks>();
 const localPlayerIds = [0] as const;
 export type EventInput = Event extends infer E ? (E extends Event ? Omit<E, "id" | "tick"> : never) : never;
-// A team's flags from its own spawn outward. Aboard the airship each side's
-// soldiers start on flags in this order, so the team at the other end is
-// sent soldier for soldier to the same places, turned about.
-function nearestFlags(map: MapDefinition, team: Team) {
-  const s = map.spawn[team];
-  return map.sectors
-    .map((f, i) => ({ i, d: dist(f, s) }))
-    .sort((a, b) => a.d - b.d || a.i - b.i)
-    .map((f) => f.i);
-}
 export class Game {
   // Optional scenario director; ordinary matches always use the same bot AI.
   commandOverride?: (game: Game, soldier: Soldier) => Command | undefined;
@@ -247,6 +240,7 @@ export class Game {
   gunnerSequence = 0;
   mine?: MineState; // under this field (src/mine.ts)
   job?: SquadJob; // a co-op squad's raid (src/squad-job.ts)
+  flagJobs?: FlagJobsState; // jobs that take flags (src/flag-jobs.ts)
   moment?: MomentState; // the battlefield's great moment (src/moments.ts)
   // Each player's section of bots, by his id (src/section.ts).
   sections: Record<number, Section> = {};
@@ -548,6 +542,7 @@ export class Game {
     this.reinforcements = createReinforcements(this);
     this.mine = createMine(this);
     this.moment = createMoment(this);
+    this.flagJobs = createFlagJobs(this);
     readyScenes(this, options.scenes !== false);
     this.lulls = options.lulls !== false;
     if (options.standTo && options.standTo > 0 && !this.offensive?.zeroHour) {
@@ -606,6 +601,7 @@ export class Game {
       ...(this.mine ? { mine: this.mine } : {}),
       ...(this.job ? { job: this.job } : {}),
       ...(this.moment ? { moment: this.moment } : {}),
+      ...(this.flagJobs ? { flagJobs: this.flagJobs } : {}),
       sections: this.sections,
       bursts: this.bursts,
       flames: this.flames,
@@ -1015,7 +1011,8 @@ export class Game {
         rescuing = true;
       } else if (updateTending(this, p, c)) rescuing = true;
       else if (this.mission && workGoal(this, p, c)) rescuing = true;
-      else if (workGun(this, p, c) || workJob(this, p, c) || workBarricade(this, p, c) || workMoment(this, p, c)) rescuing = true;
+      else if (workGun(this, p, c) || workFlagJob(this, p, c) || workJob(this, p, c) || workBarricade(this, p, c) || workMoment(this, p, c))
+        rescuing = true;
       // Dropping the empty kit consumes this press, even beside another interactable.
       const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this, p);
       if (droppedFlame) dropFlame(this, p);
@@ -1182,10 +1179,11 @@ export class Game {
     advanceFlares(this);
     advanceMine(this);
     advanceMoment(this);
+    advanceFlagJobs(this);
     advanceCtf(this);
     for (const s of this.scoring !== "eliminations" && this.scoring !== "ctf" && !sceneHolds(this) ? this.sectors : []) {
       // Attack and defend: a flag outside the open phase is locked.
-      if (!objectiveOpen(this, s) || (this.orders && !orderCaptures(this))) {
+      if (!objectiveOpen(this, s) || ringShut(this, this.sectors.indexOf(s)) || (this.orders && !orderCaptures(this))) {
         s.contested = false;
         continue;
       }

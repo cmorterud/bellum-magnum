@@ -166,10 +166,10 @@ export function laneSpawn(g: Pick<Game, "map" | "offensive" | "players">, team: 
   const back = team === g.offensive!.attacker ? -1 : 1,
     last = lane.flags.length - 1,
     step = laneStep(lane);
-  const place = (n: number): Vec => ({
-    x: phaseSpawn(g.map, n, team).x,
-    z: g.map.sectors.find((s) => s.id === g.map.offensive!.lanes!.find((l) => l.name === lane.name)!.flags[n])!.z,
-  });
+  const place = (n: number): Vec => {
+    const flag = g.map.offensive!.lanes!.find((l) => l.name === lane.name)!.flags[n];
+    return g.map.flagJobs?.spawns?.[flag]?.[team] ?? { x: phaseSpawn(g.map, n, team).x, z: g.map.sectors.find((s) => s.id === flag)!.z };
+  };
   const at = place(step),
     other = Math.max(0, Math.min(last, step + back));
   const hot = g.players.some((q) => q.team !== team && q.hp > 0 && !q.aloft && Math.hypot(q.x - at.x, q.z - at.z) < laneRules.spawnClear);

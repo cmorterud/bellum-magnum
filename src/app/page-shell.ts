@@ -11,6 +11,7 @@ import { CtfAnnouncer } from "../ctf-hud";
 import { FirstBattle } from "../first-battle";
 import { FirstBattleView } from "./first-battle-view";
 import { KillerPin } from "./killer-pin";
+import { FlagJobPin } from "./flag-job-pin";
 import { JobPin } from "./job-pin";
 import { MomentPin } from "./moment-pin";
 import { ValourView } from "./valour-view";
@@ -80,7 +81,8 @@ spectateLabel.setAttribute("role", "status");
 // Where the round that killed you came from.
 export const killerPin = new KillerPin(el("hud"));
 export const momentPin = new MomentPin(el("hud")),
-  jobPin = new JobPin(el("hud"));
+  jobPin = new JobPin(el("hud")),
+  flagJobPin = new FlagJobPin(el("hud"));
 export const valourView = new ValourView(columns);
 export const sectionView = new SectionView(el("hud"));
 export const aidPostView = new AidPostView(el("hud"));

@@ -87,6 +87,7 @@ import { type GasScreen, gasNotice, gasStatus } from "../gas-ui";
 import { flagStatus, laneDeploy } from "../offensive";
 import { bearingTo, clearOfOthers, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
+import { flagJobPrompt, flagJobRingNote, flagJobTask } from "../flag-jobs-view";
 import { ordersFlagNote, ordersPrompt } from "../orders-hud";
 import { finalPhase } from "../reinforcements";
 import { type ReinforcementNotices, outOfReinforcements, reinforcementTally } from "../reinforcement-hud";
@@ -639,7 +640,7 @@ export function hud(host: HudHost, now: number) {
   const mission =
     host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.mantle)) : "";
   if (mission) staged.capture = mission;
-  const bomb = ordersPrompt(host.game, p, useKey) || jobPrompt(host.game, p, useKey);
+  const bomb = ordersPrompt(host.game, p, useKey) || flagJobPrompt(host.game, p, useKey) || jobPrompt(host.game, p, useKey);
   if (bomb) staged.capture = bomb;
   staged.health += dressingHint(host.game, p, useKey);
   if (host.game.mission?.ride) {
@@ -772,7 +773,7 @@ function oldReport(g: Game, s: Sector) {
 
 // What to do on the flag he stands on.
 function flagPrompt(g: Game, p: Soldier, s: Sector) {
-  const order = ordersFlagNote(g, p, s.id);
+  const order = ordersFlagNote(g, p, s.id) ?? flagJobRingNote(g, p, s.id);
   if (order) return order;
   const shut = offensiveFlagNote(g, s);
   if (shut) return `FLAG ${s.id} · ${shut}`;
@@ -804,11 +805,12 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
     const { goal } = host.firstBattle;
     const verb = objectiveVerb(g, g.sectors[i]) ?? (goal?.flag.id === s.id ? (goal.defend ? "DEFEND" : "TAKE") : undefined);
     if (verb) {
+      const job = flagJobTask(g, i);
       const edge = offScreen(v, width, height, edgeInset)
         ? clearOfOthers(edgePoint(bearingTo(eye, forward, s), width, height, edgeInset), pinned, width, edgeInset)
         : undefined;
       const at = edge ?? v;
-      return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : ""}${range}m</small></div>`;
+      return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : job ? `${job} · ` : ""}${range}m</small></div>`;
     }
     if (v.z <= 0) return "";
     return `<div class="objective ${tone} ${status}${old ? " old-report" : ""}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${status === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${status === "open" ? "" : padlock}${s.contested ? " · !" : ""}${status === "open" ? `<small>${range}m</small>` : ""}${old ? `<small>${old.slice(3)}</small>` : ""}</div>`;

@@ -1,7 +1,8 @@
 // Offline all-bot attack and defend matches. Bundle with esbuild for Node:
 //   npx esbuild tools/offensive-audit.ts --bundle --platform=node --format=esm --outfile=<out>.mjs
-//   node <out>.mjs <map> <seed> [teamSize] [cars]
+//   node <out>.mjs <map> <seed> [teamSize] [cars] [jobs]
 // With `cars`, each side has its machine-gun car (src/gun-cars.ts), and what the cars did.
+// With `jobs`, the flags that have a job fall to it (src/flag-jobs.ts), and how each one went.
 // Prints the winner, how many phases fell and when, and what each side lost.
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
@@ -14,7 +15,7 @@ import { supportsTanks } from "../src/tanks";
 import { verdunOffensiveMap } from "../src/verdun-map";
 import { ypresMap } from "../src/ypres-map";
 import { villageOffensiveMap } from "../src/village-map";
-import { withGunCars } from "../src/gun-cars";
+import { withTrials } from "../src/battle-trials";
 const maps = {
   "spring-offensive": springOffensiveMap,
   gallipoli: gallipoliMap,
@@ -22,10 +23,10 @@ const maps = {
   trenches: ypresMap,
   village: villageOffensiveMap,
 };
-const [id = "spring-offensive", seedText = "12345", sizeText, withCars] = process.argv.slice(2);
+const [id = "spring-offensive", seedText = "12345", sizeText, ...tries] = process.argv.slice(2);
 const laidOut = maps[id as keyof typeof maps];
 if (!laidOut) throw Error(`Unknown map ${id}; one of ${Object.keys(maps).join(", ")}`);
-const map = withCars === "cars" ? withGunCars(laidOut) : laidOut;
+const map = withTrials(laidOut, { gunCars: tries.includes("cars"), flagJobs: tries.includes("jobs") });
 const seed = Number(seedText);
 const g = new Game(
   new WorldCollision(map),
@@ -46,7 +47,8 @@ const deaths = { blue: 0, red: 0 },
   phases: number[] = [];
 let captures = 0,
   most = 0;
-const log: string[] = [];
+const log: string[] = [],
+  jobs: string[] = [];
 const side = () => ({ wrecks: 0, ranDown: 0, carKills: 0, crewDeaths: 0, boarded: 0, metres: 0, driving: 0, covering: 0, stuck: 0 });
 const cars = { blue: side(), red: side() };
 let slowest = 0;
@@ -78,6 +80,7 @@ while (g.phase === "playing") {
       if (e.phase === "board") cars[e.team].boarded++;
     }
     if (e.type === "offensive" && e.phase === "taken") phases.push(Math.round(g.tick / 30));
+    if (e.type === "flagJob") jobs.push(`${Math.round(g.tick / 30)}s ${e.flag} ${e.phase}`);
     if (e.type === "capture") {
       captures++;
       log.push(`${Math.round(g.tick / 30)}s ${e.sector}:${e.team}`);
@@ -105,6 +108,7 @@ console.log(
     remaining: g.reinforcements.remaining,
     owners: g.sectors.map((s) => s.id + ":" + (s.owner ?? "-")).join(" "),
     log: log.join(", "),
+    ...(jobs.length ? { jobs: jobs.join(", ") } : {}),
     slowestTickMs: Math.round(slowest),
     ...(g.sidecars.sequence
       ? {

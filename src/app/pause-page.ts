@@ -23,6 +23,7 @@ import { jobLine } from "../job-view";
 import { kitName } from "../loadout-picker";
 import { factionFor, factions } from "../loadouts";
 import { flagStatus, flagsTaken } from "../offensive";
+import { flagJobLine, flagJobTask } from "../flag-jobs-view";
 import { ordersLine } from "../orders-hud";
 import { objectiveVerb } from "../objective-markers";
 import { playerSquad } from "../player-squads";
@@ -92,7 +93,7 @@ export function battleOrders(g: Game): string {
       open = g.sectors.filter((s) => flagStatus(g, s) === "open").map((s) => s.name ?? s.id);
     const job = `${viewerOf(g) === g.offensive.attacker ? "take" : "defend"} ${list(open)}.`;
     return g.offensive.lanes
-      ? `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${job} ${jobLine(g)}`.trim()
+      ? `${flagsTaken(g.offensive)} of ${g.sectors.length} flags taken: ${job} ${flagJobLine(g)} ${jobLine(g)}`.replace(/ +/g, " ").trim()
       : `Part ${phase} of ${phases}: ${job}`;
   }
   if (g.orders) return ordersLine(g);
@@ -101,6 +102,7 @@ export function battleOrders(g: Game): string {
   return "Beat the enemy in the trenches. Every kill counts.";
 }
 
+const sentence = (s: string) => `${s[0]}${s.slice(1).toLowerCase()}`;
 type Row = { id: string; name: string; note: string; tone: string };
 /** Every flag or job of the battle and how it stands. */
 export function objectiveRows(g: Game): Row[] {
@@ -137,11 +139,13 @@ export function objectiveRows(g: Game): Row[] {
             : `${held} · opens later`
           : status === "taken"
             ? "Taken for good"
-            : verb
-              ? `${held} · ${verb[0]}${verb.slice(1).toLowerCase()}`
-              : age === undefined
-                ? held
-                : `${held} · seen ${agoText(age)}`,
+            : flagJobTask(g, i)
+              ? `${held} · ${sentence(flagJobTask(g, i)!)}`
+              : verb
+                ? `${held} · ${sentence(verb)}`
+                : age === undefined
+                  ? held
+                  : `${held} · seen ${agoText(age)}`,
       tone: `${s.contested && status === "open" ? "contested" : s.owner ? hue(g, s.owner) : "neutral"}${status === "open" ? "" : " shut"}`,
     };
   });
