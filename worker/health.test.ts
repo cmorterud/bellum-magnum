@@ -8,6 +8,8 @@ import {
   loadIsBad,
   loadList,
   loadSummary,
+  type MapRow,
+  mapPaces,
   sameErrors,
   visitList,
   withoutTests,
@@ -71,11 +73,14 @@ describe("/visit", () => {
   it("puts each value where the questions look for it", () => {
     const n = minuteNumbers.map((_, i) => i + 1);
     const point = visitPoint(event({ ago: 5, since: 300, load: 7, n }), "chrome", "windows", now * 1000);
-    expect(point.doubles).toEqual([now - 5, now - 305, 7, 5, ...n]);
+    expect(point.doubles).toEqual([now - 5, now - 305, 7, 5, ...n, 0]);
+    // Its place doesn't move when an event has fewer numbers.
+    expect(visitPoint(event({ n: [60], played: 10 }), "chrome", "windows", now * 1000).doubles![12]).toBe(10);
     expect(point.blobs!.length).toBeLessThanOrEqual(20);
     const { maps, events } = healthQueries(now, now - 3600);
     const double = (name: (typeof minuteNumbers)[number]) => `double${5 + minuteNumbers.indexOf(name)}`;
-    expect(maps.query).toContain(`AVG(${double("fps")}) AS fps`);
+    expect(maps.query).toContain(`THEN ${double("fps")} * double13 ELSE ${double("fps")} * 60.0 END) AS pictures`);
+    expect(events.query).toContain("double13 AS played");
     expect(maps.query).toContain(`SUM(${double("freezes")}) AS freezes`);
     expect(maps.query).toContain(`THEN ${double("unevenPct")} ELSE 0.0 END) AS uneven`);
     expect(maps.query).toContain(`THEN ${double("ping")} ELSE 0.0 END) AS ping`);
@@ -210,6 +215,18 @@ it("tells each visit's story in order and whether it is still going", () => {
   expect(visits[0]).toMatchObject({ fps: 60, freezes: 1, worstMs: 1200, ping: 40, uneven: 10 });
   expect(visits[2].events.at(-1)!.step).toBe("left");
   expect(visits[2].uneven).toBeNull();
+});
+
+it("weighs a visit's and a map's pace by the time played", () => {
+  // An RTX 4060 (30 December 2026): one freeze in the first ten seconds, then a minute at 60.
+  const minutes = [row("minute", -80, { n0: 35.6, played: 10 }), row("minute", -20, { n0: 59.8, played: 60 })];
+  expect(visitList(minutes, now)[0].fps).toBeCloseTo(56.3, 1);
+  // A page from before doesn't say.
+  expect(visitList([row("minute", -80, { n0: 30 }), row("minute", -20, { n0: 60 })], now)[0].fps).toBe(45);
+  expect(visitList([row("battle", -80)], now)[0].fps).toBeNull();
+  const of = { map: "verdun", fps: 48 } as MapRow;
+  expect(mapPaces([{ ...of, pictures: 4200, seconds: 70 }, of])!.map((m) => m.fps)).toEqual([60, 48]);
+  expect(mapPaces(null)).toBeNull();
 });
 
 it("counts the same error once, whatever build it came from", () => {

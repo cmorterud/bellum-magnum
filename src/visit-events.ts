@@ -90,6 +90,8 @@ export interface VisitEvent extends VisitPlace {
   load: number;
   text: string;
   n: number[];
+  /** "minute": the seconds it covers, 10 for a battle's first and fewer for a last one; pages from before 2026-12-31 don't say. */
+  played?: number;
 }
 
 /** Ends the text of a "loading" when the page is out of sight. */
@@ -117,6 +119,7 @@ export function visitProblem(e: unknown): string | null {
   ] as const)
     if (typeof x[key] !== "string" || x[key].length > most) return `Bad ${key}`;
   if (x.from !== undefined && (typeof x.from !== "string" || !fromPattern.test(x.from))) return "Bad from";
+  if (x.played !== undefined && !num(x.played, 0, 3600)) return "Bad played";
   if (!num(x.ago, 0, 3600)) return "Bad ago";
   if (!num(x.since, -1, 1e9)) return "Bad since";
   if (!num(x.load, 0, 1e11)) return "Bad load";

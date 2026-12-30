@@ -61,7 +61,7 @@ export function healthQueries(now: number, midnight: number, build = "") {
       params: { from: iso((Math.floor(now / 3600) - 23) * 3600) },
     },
     events: {
-      query: `SELECT index1 AS visit, blob1 AS step, blob2 AS build, blob3 AS kind, blob4 AS map, blob5 AS mode, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, blob10 AS quality, double1 AS at, double5 AS n0, double6 AS n1, double7 AS n2, double8 AS n3, double9 AS n4, double10 AS n5, double11 AS n6, double12 AS n7 FROM ${visits} WHERE timestamp >= $from AND ${released} ORDER BY timestamp DESC LIMIT ${mostEvents}`,
+      query: `SELECT index1 AS visit, blob1 AS step, blob2 AS build, blob3 AS kind, blob4 AS map, blob5 AS mode, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, blob10 AS quality, double1 AS at, double5 AS n0, double6 AS n1, double7 AS n2, double8 AS n3, double9 AS n4, double10 AS n5, double11 AS n6, double12 AS n7, double13 AS played FROM ${visits} WHERE timestamp >= $from AND ${released} ORDER BY timestamp DESC LIMIT ${mostEvents}`,
       params: { from: iso(now - recentHours * 3600) },
     },
     loads: {
@@ -73,8 +73,9 @@ export function healthQueries(now: number, midnight: number, build = "") {
       query: `SELECT index1 AS visit, double3 AS load, COUNT(*) AS events FROM ${visits} WHERE timestamp >= $from AND ${released} AND double3 > 0 AND (blob1 IN ('minute', 'notes', 'end') OR (blob1 = 'left' AND blob8 = '')) GROUP BY visit, load ORDER BY events DESC LIMIT ${mostLoadRows}`,
       params: { from: iso(since.day) },
     },
+    // A row covers a minute, but for a battle's first and last ones; those from before double13 count as whole.
     maps: {
-      query: `SELECT blob4 AS map, COUNT(*) AS minutes, COUNT(DISTINCT index1) AS visits, AVG(double5) AS fps, SUM(double8) AS hitches, SUM(double9) AS freezes, SUM(CASE WHEN double9 > 0 THEN 1 ELSE 0 END) AS frozen, SUM(CASE WHEN double11 >= 0 THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN double11 >= 0 THEN double11 ELSE 0.0 END) AS uneven, SUM(CASE WHEN double10 > 0 THEN 1 ELSE 0 END) AS pings, SUM(CASE WHEN double10 > 0 THEN double10 ELSE 0.0 END) AS ping, SUM(CASE WHEN double1 >= ${since.day} THEN 1 ELSE 0 END) AS day_minutes, SUM(CASE WHEN double1 >= ${since.day} AND double9 > 0 THEN 1 ELSE 0 END) AS day_frozen, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN 1 ELSE 0 END) AS day_online, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN double11 ELSE 0.0 END) AS day_uneven FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'minute' GROUP BY map ORDER BY minutes DESC LIMIT 40`,
+      query: `SELECT blob4 AS map, COUNT(*) AS minutes, COUNT(DISTINCT index1) AS visits, SUM(CASE WHEN double13 > 0 THEN double5 * double13 ELSE double5 * 60.0 END) AS pictures, SUM(CASE WHEN double13 > 0 THEN double13 ELSE 60.0 END) AS seconds, SUM(double8) AS hitches, SUM(double9) AS freezes, SUM(CASE WHEN double9 > 0 THEN 1 ELSE 0 END) AS frozen, SUM(CASE WHEN double11 >= 0 THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN double11 >= 0 THEN double11 ELSE 0.0 END) AS uneven, SUM(CASE WHEN double10 > 0 THEN 1 ELSE 0 END) AS pings, SUM(CASE WHEN double10 > 0 THEN double10 ELSE 0.0 END) AS ping, SUM(CASE WHEN double1 >= ${since.day} THEN 1 ELSE 0 END) AS day_minutes, SUM(CASE WHEN double1 >= ${since.day} AND double9 > 0 THEN 1 ELSE 0 END) AS day_frozen, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN 1 ELSE 0 END) AS day_online, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN double11 ELSE 0.0 END) AS day_uneven FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'minute' GROUP BY map ORDER BY minutes DESC LIMIT 40`,
       params: { from: iso(since.week) },
     },
     // How much of the last day was our own tests, which the rest leaves out.
