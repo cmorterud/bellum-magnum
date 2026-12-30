@@ -50,10 +50,10 @@ describe("the count of battle servers", () => {
     expect(b.claim("b", Date.UTC(2027, 0, 1))).toBe(true);
   });
 
-  it("allows ten servers and a hundred hours unless told otherwise", () => {
+  it("allows fifty servers and three hundred hours unless told otherwise", () => {
     const b = book({ COOP_MAX_SERVERS: "", COOP_SERVER_HOURS: "" });
-    expect(Array.from({ length: 11 }, (_, i) => b.claim(`r${i}`, now)).filter(Boolean)).toHaveLength(10);
-    b.ran("r0", 100 * hour, true, now);
+    expect(Array.from({ length: 51 }, (_, i) => b.claim(`r${i}`, now)).filter(Boolean)).toHaveLength(50);
+    b.ran("r0", 300 * hour, true, now);
     expect(b.claim("r0", now)).toBe(false);
   });
 });
