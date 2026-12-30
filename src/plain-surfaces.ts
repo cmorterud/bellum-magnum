@@ -1,5 +1,5 @@
 // What a battlefield's surfaces look like from afar: each texture's average, to
-// stand in on a weak computer until the texture itself is drawn
+// stand in on a weak computer or a phone until the texture itself is drawn
 // (`plain`, src/surface-bake.ts).
 // The ground and the leaves are left out: a battle is not worth seeing without them.
 import type { BakeKind, SurfaceSet } from "./surface-bake";

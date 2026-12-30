@@ -680,6 +680,8 @@ function rideRoles(g: Game, team: Team, free: Soldier[], previous: Map<number, C
         q = id === undefined ? undefined : g.players[id];
       if (q && free.includes(q) && !carriedFlag(g, q)) keep(q, seat);
     }
+    // With players aboard, who gets in is settled there (src/section-ride.ts), players first.
+    if (seatNames.some((seat) => b.seats[seat] !== undefined && g.humanPlayerIds.includes(b.seats[seat]!))) continue;
     // The car raids; the motorcycle waits for our own flag to be carried off, and goes after it.
     const target = ctf.flags.some((f) => (b.solo ? f.team === team && f.state === "carried" : f.team !== team && f.state === "home"));
     // A car still at home when a comrade has the flag goes out to bring him in: one man, to drive.

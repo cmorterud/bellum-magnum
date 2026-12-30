@@ -9,6 +9,7 @@ import { askForPieces } from "./relight";
 import { askForHands, lateHands } from "./view-arms";
 import { askForWoods } from "./far-woods";
 import { basicComputer } from "../basic-computer";
+import { phoneVisit } from "../phone-visit";
 import { plainSurface } from "../plain-surfaces";
 import { runSliced, type Work } from "../engine/sliced-work";
 import { installCloakCloth } from "./cloaks";
@@ -24,7 +25,8 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   if (self.afterwards) {
     baker.driverBusy = () => !!self.quiet?.waiting;
     // A Chromebook's visitor left after 41 s of loading (2026-12-29), most of it one worker drawing these.
-    if (basicComputer.on) baker.plain = plainSurface;
+    // A phone is as slow: 26 s on two of the first (2026-12-29), 18 of them for these.
+    if (basicComputer.on || phoneVisit.on) baker.plain = plainSurface;
   }
   // The page comes to the buildings first, and stood idle for them (2.4 s on Spring Offensive).
   if (map.destruction) askForPieces(self, baker);

@@ -680,6 +680,37 @@ it("rides a Sawmill motorcycle in co-op: board, drive, and both screens see the 
   expect(client.ctf?.flags.length).toBe(room.game.ctf?.flags.length);
 });
 
+it("gives two players on Sawmill Valley a bot in the seat they leave free", async () => {
+  const { loadCoopMap } = await import("./maps");
+  const { board } = await import("../sidecar");
+  const map = await loadCoopMap("sawmill");
+  const room = new CoopRoom(["rifleman", "rifleman"], 480, coopSetup("sawmill", false, false), map),
+    g = room.game;
+  let now = 0,
+    sequence = 0;
+  const steps = (n: number, until = () => false) => {
+    for (let i = 0; i < n && !until(); i++) {
+      for (const seat of [0, 1])
+        room.input(seat, { type: "input", sequence: sequence + 1, command: { ...idle(), yaw: g.players[squadSeats[seat]].yaw } }, now);
+      sequence++;
+      room.step((now += 33));
+    }
+  };
+  steps(10, () => g.sidecars.list.length > 0);
+  const bike = g.sidecars.list.find((b) => b.team === g.players[0].team && !b.solo)!;
+  const [a, b] = [0, 1].map((s) => g.players[squadSeats[s]]);
+  board(g, bike, a, "driver");
+  board(g, bike, b, "gunner");
+  // A comrade by the car, wherever the start put them.
+  const mate = g.players.find((q) => q.team === a.team && !g.humanPlayerIds.includes(q.id))!;
+  const at = { x: bike.x - 1, z: bike.z - 3.5 };
+  Object.assign(mate, { ...at, y: groundHeight(at.x, at.z, map) });
+  steps(240, () => bike.seats.pillion !== undefined);
+  expect(bike.seats.pillion).toBeDefined();
+  expect(g.humanPlayerIds).not.toContain(bike.seats.pillion);
+  expect([bike.seats.driver, bike.seats.gunner]).toEqual([a.id, b.id]);
+});
+
 it("splits a squad between the two sides: Players 2 and 4 fight the leader, every side still full", () => {
   const setup = coopSetup("fort-vaux", false, false, "blue", "regular", "map", true);
   expect(setup.versus).toBe(true);

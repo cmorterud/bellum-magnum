@@ -89,3 +89,5 @@ export function healthQueries(now: number, midnight: number) {
     },
   } satisfies Record<string, Ask>;
 }
+
+export type HealthQuestion = keyof ReturnType<typeof healthQueries>;

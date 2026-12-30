@@ -38,8 +38,9 @@ export const bundleBudgets = {
    * Up from 90: the two and the loading steps (src/loading-steps.ts) each fitted alone, and came to 90.1 KB together on main.
    * Up from 91: what players do in a battle (PR 1169) filled it, and it came to 91.1 KB under the longer addresses of a PR's preview;
    * and for the five classes on the PvP page, with their guns inside them (src/soldier-classes.ts), 0.6 KB.
-   * Up from 92 for the Assault class and its three rifles, 1.2 KB: the site reads the same table of weapons as the battle. */
-  bootKb: 93,
+   * Up from 92 for the Assault class and its three rifles, 1.2 KB: the site reads the same table of weapons as the battle.
+   * Up from 93, which main filled to the last 0.1 KB: the names of the files the aeroplane's gun is fetched from came to 93.1. */
+  bootKb: 94,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from
@@ -67,9 +68,10 @@ export const bundleBudgets = {
    * Up from 2336 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
    * Up from 2340 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides.
    * Up from 2342 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB: chosen before anything is drawn.
-   * Up from 2344 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7 KB on both sides: flying her was only in the
+   * Up from 2344 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
+   * Up from 2346 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7 KB on both sides: flying her was only in the
    * mission's download before. She herself still comes later. */
-  battleKb: 2352,
+  battleKb: 2354,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -115,8 +117,9 @@ export const bundleBudgets = {
    * Up from 1481 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
    * Up from 1485 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides,
    * and from 1487 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB.
-   * Up from 1489 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7 KB on both sides. */
-  ownCodeKb: 1496,
+   * Up from 1489 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
+   * Up from 1490 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7 KB on both sides. */
+  ownCodeKb: 1497,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
