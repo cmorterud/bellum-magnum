@@ -8,7 +8,7 @@ import type { Difficulty } from "../sim-types";
 import { squadLink } from "../coop/squads";
 import { thisVisit } from "../this-visit";
 import { showAhead } from "./battle-ahead";
-import { stopDrawing } from "./draw-ahead";
+import { hurryPrograms, stopDrawing } from "./draw-ahead";
 
 export const squadQuery = (
   o: { room: string; field: Field; side: Side; mode: ModeId; difficulty?: Difficulty; versus?: boolean; anyone?: boolean },
@@ -36,13 +36,14 @@ function openedAt(query: URLSearchParams) {
 export function launch(query: URLSearchParams, card: CoverCard, putAway: () => void) {
   if (leaving) return;
   leaving = true;
-  stopDrawing();
   if (showAhead(query)) {
+    hurryPrograms();
     thisVisit.hush();
     putAway();
     openedAt(query);
     return;
   }
+  stopDrawing();
   thisVisit.goingTo(query);
   raiseCover(card);
   // The click that deploys may also take the mouse, so the battle starts with

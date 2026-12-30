@@ -43,14 +43,15 @@ test("it is done once every worker has said so, and not for a map picked since",
   onDrawnAhead(done);
   await drawAhead(choices);
   const finish = () => {
-    const [programs, ...rest] = FakeWorker.all.splice(0),
-      artists = rest.filter((worker) => worker.sent[0]?.type === "ahead"),
-      surveyor = rest.find((worker) => worker.sent[0]?.type === "survey")!;
+    const workers = FakeWorker.all.splice(0),
+      artists = workers.filter((worker) => worker.sent[0]?.type === "ahead"),
+      surveyor = workers.find((worker) => worker.sent[0]?.type === "survey")!;
     expect(artists).toHaveLength(3);
     surveyor.says({ type: "surveyed", field: {}, patches: [] });
-    for (const artist of artists) artist.says("drawn");
-    expect(drawnAhead()).toBe(false);
-    programs.says("made");
+    for (const artist of artists) {
+      expect(drawnAhead()).toBe(false);
+      artist.says("drawn");
+    }
     expect(drawnAhead()).toBe(true);
   };
   finish();

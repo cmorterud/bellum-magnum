@@ -56,7 +56,7 @@ function build(query: URLSearchParams) {
 }
 
 /**
- * Begins once the visitor has moved, scrolled or pressed something and all the battle needs is drawn (src/site/draw-ahead.ts):
+ * Begins once the visitor has moved, scrolled or pressed something and every picture the battle needs is drawn (src/site/draw-ahead.ts):
  * sooner, the two would only slow each other down, and Play pressed early would open the battle later than without this.
  * `query` is what Play would open now, if it would open a battle.
  */

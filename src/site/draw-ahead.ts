@@ -14,10 +14,12 @@ import { whenIdle } from "./dom";
 const settleMs = 1500;
 let workers: Worker[] = [];
 let opening = false;
-/** Still at it, for the battlefield picked now; undefined before the first is begun. */
+let programs: Worker | undefined;
+/** Still drawing, for the battlefield picked now; undefined before the first is begun. The driver's programs are not
+ * waited for: they take longest, and go on beside the battle being built. */
 let atWork: Set<Worker> | undefined;
 let heard: (() => void) | undefined;
-/** Everything for the battlefield picked is drawn: nothing at work would be lost, or slowed, by going on to the battle itself. */
+/** Every picture for the battlefield picked is drawn: nothing at work would be lost, or slowed, by going on to the battle itself. */
 export const drawnAhead = () => atWork?.size === 0;
 /** Calls this each time that comes true. */
 export function onDrawnAhead(hear: () => void) {
@@ -26,12 +28,6 @@ export function onDrawnAhead(hear: () => void) {
 const hire = (worker: Worker) => {
   worker.onerror = () => worker.terminate();
   workers.push(worker);
-  atWork?.add(worker);
-  // The surveyor's news is another's.
-  worker.addEventListener("message", ({ data }) => {
-    if ((data !== "drawn" && data !== "made") || !atWork?.delete(worker) || atWork.size) return;
-    heard?.();
-  });
   return worker;
 };
 
@@ -55,23 +51,25 @@ export async function drawAhead(choices: ChoiceStore) {
 
 function draw({ now: { field, mode } }: ChoiceStore) {
   letGo();
-  atWork = new Set();
+  const drawing = (atWork = new Set<Worker>());
   const of = Math.min(3, navigator.hardwareConcurrency >> 1),
     chosen = saveStore.get(saveKeys.quality) ?? "auto",
     low = chosen === "auto" ? basicComputer.on : /^(auto:)?low$/.test(chosen),
     fine = !low && !/^(auto:)?medium$/.test(chosen);
   try {
     // The list holds what the comic look is drawn with: for the poster, nothing would use them.
-    if (chosenLook() === "comic") hire(makeProgramsAhead(field.id, low ? "low" : "", true));
+    if (chosenLook() === "comic") programs = hire(makeProgramsAhead(field.id, low ? "low" : "", true));
     const artists = Array.from({ length: of }, (_, share) => {
       const artist = hire(new Worker(new URL("../surface-bake.worker.ts", import.meta.url), { type: "module" }));
+      drawing.add(artist);
+      artist.addEventListener("message", ({ data }) => {
+        if (data === "drawn" && drawing.delete(artist) && !drawing.size && drawing === atWork) heard?.();
+      });
       artist.postMessage({ type: "ahead", fine, share, of });
       return artist;
     });
     // The worker that will run the battle lays the battlefield out, and says what its ground is made from.
     const surveyor = hire(new Worker(new URL("../sim-worker/sim.worker.ts", import.meta.url), { type: "module" }));
-    // Whoever has nothing to wait for but the others' answers.
-    atWork.delete(surveyor);
     surveyor.onmessage = ({ data: { type, field, patches } }) => {
       surveyor.terminate();
       if (type === "surveyed")
@@ -95,6 +93,12 @@ function draw({ now: { field, mode } }: ChoiceStore) {
   );
 }
 
+/** The battle built behind the website is opening: whatever programs are still to be made, it waits for. */
+export function hurryPrograms() {
+  opening = true;
+  programs?.postMessage("hurry");
+}
+
 /** A battle is opening: its own workers take over. */
 export function stopDrawing() {
   opening = true;
@@ -103,4 +107,5 @@ export function stopDrawing() {
 function letGo() {
   for (const worker of workers) worker.terminate();
   workers = [];
+  programs = undefined;
 }
