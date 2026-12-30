@@ -39,8 +39,10 @@ export const bundleBudgets = {
    * Up from 91: what players do in a battle (PR 1169) filled it, and it came to 91.1 KB under the longer addresses of a PR's preview;
    * and for the five classes on the PvP page, with their guns inside them (src/soldier-classes.ts), 0.6 KB.
    * Up from 92 for the Assault class and its three rifles, 1.2 KB: the site reads the same table of weapons as the battle.
-   * Up from 93, which main filled to the last 0.1 KB: the names of the files the aeroplane's gun is fetched from came to 93.1. */
-  bootKb: 94,
+   * Up from 93, which main filled to the last 0.1 KB: the names of the files the aeroplane's gun is fetched from came to 93.1.
+   * Up from 94, which the links that tell clips apart (src/visits.ts) filled: one more saved key and the name of the file
+   * the question after a battle is fetched from came to 94.1 under a preview's longer addresses. */
+  bootKb: 95,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker.
    * Up from 2130 for the cavalry charge's rules, which the bots' worker and the page both hold.
    * Up from 2138 for the raid of Lights Out: its ground, the gong and the notices are the page's. Down from
