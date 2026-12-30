@@ -13,7 +13,7 @@ import type { RenderScene } from "./scene";
 import { batteries } from "./frame";
 import { standInSky } from "../engine/render/light-bake";
 import { warmGunnerPlane } from "./gunner-plane";
-import type { PendingShader } from "../engine/render/quiet-moment";
+import { allDrawn, type PendingShader } from "../engine/render/quiet-moment";
 import { ShaderShare } from "../engine/render/shader-share";
 import { groundToFallOn } from "./shaped-ground";
 import { standInKit } from "./shared";
@@ -189,6 +189,8 @@ function* drawInParts(self: Renderer): Work {
       // None comes while the tab is hidden, or the browser has taken the graphics card away.
       setTimeout(done, 1000);
     });
+    // Asked about the next programs before it is through with these, the card would hold the page up.
+    yield allDrawn(self.app.graphicsDevice, () => behind.on);
   }
 }
 

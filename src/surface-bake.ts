@@ -97,15 +97,15 @@ export const battlefieldSurfaces = (fort: boolean): BakedSurface[] => [
   ...architecturalTextures.filter((kind) => fort || kind !== "fort-stone"),
 ];
 
-/** What the site has drawn while the visitor reads: all that most battlefields share, the longest first. */
+/** What the site has drawn while the visitor reads: all that most battlefields share. The leaves first, the one no battle begins without (src/plain-surfaces.ts), then the longest. */
 export const everyPicture = (fine: boolean): BakeKind[] => {
   const sizes = weaponSurfaceSizes(fine ? "high" : "low");
   return [
+    "foliage",
     "cut-earth",
     "model-atlas",
     ...weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])),
     "vehicle-plate",
-    "foliage",
     "ground-layers",
     ...battlefieldSurfaces(false),
     "prop-detail",
@@ -132,7 +132,7 @@ export type BakeRequest =
   | { type: "keep" }
   /** On the site, before any battle: draw this share of `everyPicture` for the store. */
   | { type: "ahead"; fine: boolean; share: number; of: number }
-  /** After that: this share of a battlefield's ground, then stop. */
+  /** Between two of those: this share of a battlefield's ground. It answers "drawn", draws the rest and stops. */
   | { type: "field-ahead"; field: FieldSurvey; patches: readonly PatchJob[]; share: number; of: number };
 export type GroundSet = SurfaceSet & {
   /** With the ground's own soil: what it was painted from. */
@@ -210,10 +210,14 @@ export class SurfaceBaker {
   private held: Filled[] = [];
   /** What stands in one colour until `sharpen` has it drawn. */
   private plainly = new Set<BakeKind>();
-  /** On a computer too weak to draw them all before a battle: the colour a texture may begin in, or undefined for one worth the wait. */
+  /** The machine has room to draw beside a battle: `sharpen` goes at it with two hands and no rests. */
+  brisk = false;
+  /** When they are not all to be drawn before a battle: the colour a texture may begin in, or undefined for one worth the wait. */
   plain?: (kind: BakeKind) => SurfaceSet | undefined;
   /** The graphics driver is at the shaders: a picture sent now holds the page up until it is done with them. */
   driverBusy = () => false;
+  /** Comes true once the graphics card has drawn all it was given: a picture sent before that holds the page up until then. */
+  cardFree: () => Promise<unknown> = () => Promise.resolve();
   private field?: FieldSurvey;
   private silence?: ReturnType<typeof setTimeout>;
   constructor(
@@ -311,27 +315,32 @@ export class SurfaceBaker {
   get blunt() {
     return this.live && this.plainly.size > 0;
   }
-  /** Has what stands in one colour drawn, once the battle is on, after these other jobs: one at a time, with as long a rest after each, for the battle needs the machine more. */
+  /** Has what stands in one colour drawn, once the battle is on, after these other jobs: unless `brisk`, one at a time, with as long a rest after each, for the battle needs the machine more. */
   async sharpen(first: readonly (() => Promise<unknown>)[] = []) {
     // What he holds in his hands first.
     const kinds = [...this.plainly].sort((a, b) => Number(isWeaponBake(b)) - Number(isWeaponBake(a)));
     const draw = (kind: BakeKind) => {
       this.ask({
         message: { type: "bake", kind },
-        done: (set) => {
+        done: async (set) => {
+          await this.cardFree();
           this.plainly.delete(kind);
           this.arrived(kind, set as GroundSet);
+          this.wake();
         },
       });
       return this.until(() => !this.plainly.has(kind));
     };
-    for (const job of [...first, ...kinds.map((kind) => () => draw(kind))]) {
-      const began = performance.now();
-      await job();
-      if (!this.live) return;
-      const took = performance.now() - began;
-      await new Promise((done) => setTimeout(done, took));
-    }
+    const jobs = [...first, ...kinds.map((kind) => () => draw(kind))],
+      goThrough = async () => {
+        for (let job = jobs.shift(); job && this.live; job = jobs.shift()) {
+          const began = performance.now();
+          await job();
+          const took = performance.now() - began;
+          if (!this.brisk) await new Promise((done) => setTimeout(done, took));
+        }
+      };
+    await Promise.all(this.brisk ? [goThrough(), goThrough()] : [goThrough()]);
     if (this.live) this.finish();
   }
   /** The battlefield whose ground is to be shaped and painted; false when it can't be handed over. */

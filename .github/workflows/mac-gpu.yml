@@ -8,12 +8,16 @@
 # It runs on pull requests from this repository with the `mac-gpu` label (a
 # line "mac-gpu: --map verdun --only bloom,ssao" in the description passes
 # options) and by hand on any branch.
+#
+# Options that begin with "load" time the way into a battle instead
+# (tools/load-profile.mjs), on a Mac that has never drawn the game:
+# "load --map read-railhead,quick-railhead --query ahead=1".
 name: Mac graphics cost
 on:
   workflow_dispatch:
     inputs:
       options:
-        description: Options for tools/gpu-frame-cost.mjs, e.g. --map verdun,spring-offensive
+        description: Options for tools/gpu-frame-cost.mjs, e.g. --map verdun,spring-offensive; or load and options for tools/load-profile.mjs
         default: ""
   pull_request:
     types: [labeled, synchronize, reopened]
@@ -51,5 +55,10 @@ jobs:
           ok='^[A-Za-z0-9 =;,.&_-]*$'
           if ! [[ "$OPTIONS" =~ $ok ]]; then echo "Options hold characters this workflow does not pass on"; exit 1; fi
           read -r -a args <<< "$OPTIONS"
+          if [ "${args[0]:-}" = load ]; then
+            node tools/load-profile.mjs --headless-gpu --no-cpu "${args[@]:1}" | tee cost.md
+            cat cost.md >> "$GITHUB_STEP_SUMMARY"
+            exit
+          fi
           node tools/gpu-frame-cost.mjs ${args[@]+"${args[@]}"} | tee cost.md
           cat cost.md >> "$GITHUB_STEP_SUMMARY"

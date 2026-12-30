@@ -117,6 +117,15 @@ export class QuietMoment {
   }
 }
 
+/** Settles once the graphics card has done everything queued so far, or once nobody has time to wait (`patient`). */
+export async function allDrawn(device: pc.GraphicsDevice, patient = () => true, longestMs = 20_000) {
+  const fence = glFence(device);
+  if (!fence) return;
+  for (const until = performance.now() + longestMs; !fence.passed() && patient() && performance.now() < until; )
+    await new Promise((done) => setTimeout(done, 16));
+  fence.drop();
+}
+
 // A WebGL fence behind everything queued so far.
 export function glFence(device: pc.GraphicsDevice): Fence | undefined {
   const gl = (device as unknown as { gl?: WebGL2RenderingContext }).gl;

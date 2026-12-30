@@ -15,7 +15,7 @@
 //                     presses it after 2.5 s, "read6-spring-offensive" after 6. "slow-" before any of these, or before a map, puts
 //                     the visitor on a 10 Mbit/s connection
 //   --headless        software drawing: the page's own work only
-//   --headless-gpu    no window, on the graphics card (a cloud GPU)
+//   --headless-gpu    no window, on the graphics card (a cloud GPU, or a GitHub Mac's)
 //   --no-build        keep dist-load/ as it is
 //   --visits 2        1 leaves out the second visit
 //   --query "a=1&b"   extra page options
@@ -113,7 +113,12 @@ const base = `http://127.0.0.1:${server.address().port}${sitePath}`;
 const graphics = flag("--headless")
   ? ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
   : flag("--headless-gpu")
-    ? ["--headless=new", "--use-angle=vulkan", "--enable-features=Vulkan", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
+    ? [
+        "--headless=new",
+        ...(platform() === "darwin" ? ["--use-angle=metal"] : ["--use-angle=vulkan", "--enable-features=Vulkan"]),
+        "--ignore-gpu-blocklist",
+        "--enable-gpu-rasterization",
+      ]
     : ["--ignore-gpu-blocklist"];
 const chromePath =
   process.env.CHROME_PATH ??
@@ -291,7 +296,11 @@ for (const entry of maps) {
       }
       await until("window.__shown().__load?.ready", 400_000);
       if (!(await page.evaluate("window.__shown().__load.clicked"))) await press("window.__middleOf('.cover-go', 'clicked')");
-      await until("window.__shown().__load.moving", 120_000);
+      // Without the mouse the browser may leave the battle standing: how long it took to get there still counts.
+      await until("window.__shown().__load.moving", platform() === "darwin" ? 15_000 : 120_000).catch((error) => {
+        if (platform() !== "darwin") throw error;
+        say(`\n${entry}: the battle did not begin to move`);
+      });
       await delay(flag("--headless") ? 500 : 5000);
       const { profile } = flag("--no-cpu") ? {} : await page.send("Profiler.stop", {}, 300_000);
       const load = await page.evaluate(
