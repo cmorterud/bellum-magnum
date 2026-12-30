@@ -130,6 +130,8 @@ test("the picture of a battle is close to the truth", () => {
     for (const b of side.beliefs.values()) {
       const q = g.players.find((p) => p.id === b.enemy)!;
       expect(q.team).not.toBe(team);
+      // A wound by a shell places the man who called for it where the shell fell.
+      if (b.kind === "shot") continue;
       if (q.hp > 0 && g.tick - b.tick < pictureRules.freshTicks) errors.push(Math.hypot(b.x - q.x, b.z - q.z));
     }
     // A fresh belief is where the enemy was a moment ago: within a few seconds' walk.

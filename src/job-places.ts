@@ -9,11 +9,6 @@ import type { Vec } from "./engine/vec";
 const at = (...xz: number[]): Vec[] => Array.from({ length: xz.length / 2 }, (_, i) => ({ x: xz[2 * i], z: xz[2 * i + 1] }));
 
 export const ypresPlaces = at(
-  ...[36, -16, 42, 2, 46, -56, 48, -72, 50, 18, 50, 66, 62, -40, 82, -25, 88, -58],
-  ...[88, 22, 88, 60, 108, -26, 112, 24],
-);
-// Its farms and village further back (src/ypres-map.ts longYpresMap).
-export const longYpresPlaces = at(
   ...[36, -16, 42, 2, 46, -56, 48, -72, 50, 18, 50, 66, 62, -40, 82, -25, 90, -58],
   ...[96, 22, 90, 62, 112, -58, 118, 20, 128, 60, 148, -26, 152, 24],
 );

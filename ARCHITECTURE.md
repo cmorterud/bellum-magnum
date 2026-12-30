@@ -139,11 +139,9 @@ In its attack each side has a machine-gun car (`src/gun-cars.ts`; bots drive it 
 `src/bot-gun-car.ts`). Eye in the Sky flies over the same field, so a change to the
 layout moves its places too (`src/missions/eye/ground.ts`).
 
-A longer Ypres is on trial and off for players (`src/wide-flags.ts`,
-`?map=trenches&wideflags=1`): `longYpresMap`, the front as it is, with the farms and
-the village further behind it (`src/ypres-layout.ts` `deeperBy`, `src/ypres-rear.ts`).
-
-What a solo page tries, `src/battle-trials.ts` names for the page and its worker.
+How far back Ypres runs is `ypresRear` in `src/ypres-layout.ts`; `deeperBy` moves the
+farms and villages with it and `src/ypres-rear.ts` fills the ground between. Lights Out
+keeps the shorter, straight ground (`straightYpres`).
 
 The flags of Spring Offensive's south lane fall to a job in place of standing in
 the ring: clear the road, bring up the tank, blow up the railway gun
@@ -153,8 +151,8 @@ them by `src/bot-flag-jobs.ts`, and `src/flag-jobs-view.ts` words them).
 Jobs for the other two lanes are on trial and off for players
 (`?map=spring-offensive&alljobs=1`, laid out in `src/maps/spring-offensive/flag-jobs.ts`):
 what is carried is `src/flag-loads.ts`, drawn by `src/flag-load-view.ts`, and
-`... everylane` plays them in the audit. To give them to everybody: drop the switch in
-`src/battle-trials.ts`, and raise `coopProtocol`, for `Snapshot.flagJobs` carries more.
+`... everylane` plays them in the audit. To give them to everybody: drop the switch
+(`allJobs`, `src/trial-keys.ts`), and raise `coopProtocol`, for `Snapshot.flagJobs` carries more.
 
 ### The soldier record
 

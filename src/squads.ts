@@ -696,8 +696,14 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
       made = rifleGrenadeElevation(aimRange, target.y + 0.3 - (p.y + eyeHeightOf(p))) ?? elevation;
     const near = rifleGrenadeRules.botMinRange / 2 / (rifleGrenadeRules.speed * Math.cos(made));
     // The bomb has width: a doorway's edge just beside its path would throw it back at him.
-    for (const side of [-0.3, 0, 0.3]) {
-      const beside = { x: muzzle.x + Math.cos(madeYaw) * side, y: muzzle.y, z: muzzle.z + Math.sin(madeYaw) * side };
+    // Nor does it clear a wall by a hand's breadth: one in Fort Vaux sprang back off the top.
+    for (const [side, up] of [
+      [-0.3, 0],
+      [0, 0],
+      [0.3, 0],
+      [0, -0.35],
+    ]) {
+      const beside = { x: muzzle.x + Math.cos(madeYaw) * side, y: muzzle.y + up, z: muzzle.z + Math.sin(madeYaw) * side };
       if (!arcClear(g, beside, aim, madeYaw, made, rifleGrenadeRules.speed, near)) return false;
     }
     c.grenade = true;

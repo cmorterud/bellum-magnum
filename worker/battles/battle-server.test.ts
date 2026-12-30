@@ -103,7 +103,7 @@ function server({ claim = true, answers = true, used = true, far = 0, env: more 
     blockConcurrencyWhile: (run: () => Promise<unknown>) => run(),
   };
   const books = { claim: async () => claim, ran: async (_room: string, _ms: number, done: boolean) => void state.ran.push(done) };
-  const env = { BUILD: "abc1234", SERVER_BOOK: { getByName: () => books }, ...more };
+  const env = { BUILD: "abc1234", COOP_SERVER_TRIES: "1", SERVER_BOOK: { getByName: () => books }, ...more };
   const asleep = () => new BattleServer(ctx as never, env as never);
   return { state, container, asleep, kept };
 }

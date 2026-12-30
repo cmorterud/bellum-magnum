@@ -15,10 +15,8 @@ import { supportsMission, loadMission, missionOf, missionMap } from "../missions
 import { withLayoutPatch } from "../map-layout-patch";
 import { ordersMap, supportsOrders } from "../orders";
 import { dominationMap } from "../offensive";
-import type { BattleTrials } from "../battle-trials";
 import { withFlagJobs } from "../flag-jobs";
 import { withGunCars } from "../gun-cars";
-import { wideFlagsOffered, wideFlagsOf } from "../wide-flags";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
 import { publicAsset } from "../public-assets";
@@ -33,13 +31,9 @@ export const coopMapFor = (id: unknown) => (isCoopMap(id) ? everyField.find((bat
 const defaultCoopMap = fortVauxMap;
 // A first visit lands on the Spring Offensive (Cody, 2026-12-07): the biggest
 // battle, with the zero hour barrage and the match intro over it.
-const usualMap = coopMode
+export const chosenMap = coopMode
   ? (coopMapFor(requestedMap) ?? defaultCoopMap)
   : (everyField.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
-// A longer Ypres, on trial: ?wideflags=1 in a solo battle (src/wide-flags.ts).
-const wideField =
-  !coopMode && !params.has("draft") && (wideFlagsOffered || params.get("wideflags") === "1") ? wideFlagsOf(usualMap) : undefined;
-export const chosenMap = wideField ?? usualMap;
 // Lay the battlefield out in short slices before anything reads it, so the
 // loading cover boot.ts or the website raised stays live meanwhile.
 coverProgress(0.12, "Reading the map");
@@ -85,13 +79,10 @@ export const pageCoopMode: CoopMode = ctfMode
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
 export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
-export const trials: BattleTrials = {
-  wideFlags: !!wideField,
-  // On trial in a solo battle: ?alljobs=1 has a job at the other two lanes' flags too (src/flag-jobs.ts).
-  allJobs: !coopMode && params.get("alljobs") === "1",
-};
+// On trial in a solo battle: ?alljobs=1 has a job at the other two lanes' flags too (src/flag-jobs.ts).
+export const allJobs = !coopMode && params.get("alljobs") === "1";
 export const map = (() => {
-  if (!editorPatches) return withLayoutPatch(withFlagJobs(withGunCars(laidOut), trials.allJobs));
+  if (!editorPatches) return withLayoutPatch(withFlagJobs(withGunCars(laidOut), allJobs));
   try {
     return withLayoutPatch(laidOut, editorPatches);
   } catch (e) {

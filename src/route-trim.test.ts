@@ -5,7 +5,7 @@ import { walkWork } from "./map";
 import { Game } from "./simulation";
 import { firingPosition } from "./combat-rules";
 import { WorldCollision } from "./collision-world";
-import { pathfind, routeTrimReach, prepareNavigation } from "./navigation";
+import { pathfind, routeTrimReach, routesJoin, prepareNavigation } from "./navigation";
 import { teamSpawn } from "./offensive";
 
 const mode = (map: string, id: string) => battleModes(battlefields.find((m) => m.id === map)!).find((m) => m.id === id)!.map;
@@ -42,20 +42,20 @@ test("trimming a long route's first anchors costs a bounded number of ground sam
   expect(routeTrimReach).toBeLessThanOrEqual(40);
 });
 
-test("an attacker left on the home side when his side deploys across still gets a launch point", () => {
+test("an attacker left on the home side once the first flag is won walks after the rest", () => {
   const map = mode("trenches", "default");
   const g = new Game(new WorldCollision(map), true, 900, 1, undefined, { map, humanPlayerIds: [], zeroHour: false });
   const o = g.offensive!,
     sign = o.attacker === "blue" ? 1 : -1;
-  // The last phase puts the attackers' spawn across no man's land.
-  o.phase = o.phases.length - 1;
-  expect(sign * teamSpawn(g, o.attacker).x).toBeGreaterThan(0);
   const p = g.players.find((q) => q.team === o.attacker)!;
   Object.assign(p, { x: -sign * 62, z: 10 });
-  const station = firingPosition(g, p);
-  expect(station).toBeDefined();
-  expect(sign * station!.x).toBeLessThan(0);
-  // A man already across has none: he fights along the enemy trench.
-  Object.assign(p, { x: sign * 60, z: 10 });
+  // For the first flag the side goes over from its front trench.
+  expect(sign * firingPosition(g, p)!.x).toBeLessThan(0);
+  // The last phase puts the attackers' spawn across no man's land. Too few to go over by
+  // themselves, men who waited on the steps stood there for the rest of the battle (2026-12-30).
+  o.phase = o.phases.length - 1;
+  expect(sign * teamSpawn(g, o.attacker).x).toBeGreaterThan(0);
   expect(firingPosition(g, p)).toBeUndefined();
+  // There is a way across for him, through the galleries.
+  expect(routesJoin(p, [g.sectors[o.phases[o.phase][0]]], g.map)).toBe(true);
 });

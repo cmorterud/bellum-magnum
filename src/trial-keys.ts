@@ -1,5 +1,8 @@
 /**
- * What an address asks to try (src/battle-trials.ts). Every link from the website into a battle, and from
- * one battle to the next, carries these on: a trial that Play drops is never seen.
+ * What an address asks to try: things players do not have yet, for a solo battle.
+ * Every link from the website into a battle, and from one battle to the next, carries these on: a trial that Play drops is never seen.
  */
-export const trialKeys = ["wideflags", "alljobs"] as const;
+export const trialKeys: readonly string[] = [
+  // A job for every flag of Spring Offensive, not the south lane's alone (src/maps/spring-offensive/flag-jobs.ts).
+  "alljobs",
+];
