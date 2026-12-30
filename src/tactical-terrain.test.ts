@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { cachedRelief, prepareRelief, tacticalRelief } from "./tactical-terrain";
-import { groundHeight, testYard } from "./map";
+import { testYard } from "./map";
 import { finish } from "./engine/sliced-work";
 import { gallipoliMap } from "./gallipoli-map";
 import { trenchMap } from "./ypres-map";
@@ -11,7 +11,7 @@ test("terrain overlay samples the battlefield and reflects excavation", () => {
   const flat = tacticalRelief(testYard, 80);
   expect(new Set(before.pixels).size).toBeGreaterThan(new Set(flat.pixels).size);
   // Dug in a dry field, on a point of the 4.2 m sample grid (Ypres is 336 m long): a crater can fall between samples.
-  deformExplosion(map, { x: 111.3, y: groundHeight(111.3, 23.2, map), z: 23.2 }, grenadeExplosionProfile, () => 1);
+  deformExplosion(map, { x: 84, y: 3, z: 46.3 }, grenadeExplosionProfile, () => 1);
   expect(tacticalRelief(map, 80).pixels).not.toEqual(before.pixels);
 });
 
