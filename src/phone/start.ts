@@ -3,7 +3,7 @@
 // phone that ran out of memory is told so instead of trying again for ever.
 import type { launch } from "../site/launch";
 import type { coverCard } from "../site/card";
-import type { fieldById } from "../site/catalogue";
+import type { Field, fieldById, fieldPreview, lightSize, modeOf } from "../site/catalogue";
 import type { lightBattle } from "../light-battle";
 import { takeWholeScreen } from "./whole-screen";
 import "./start.css";
@@ -13,7 +13,12 @@ export interface PhoneTools {
   launch: typeof launch;
   coverCard: typeof coverCard;
   fieldById: typeof fieldById;
+  fieldPreview: typeof fieldPreview;
+  lightSize: typeof lightSize;
+  modeOf: typeof modeOf;
   lightBattle: typeof lightBattle;
+  phoneMaps: readonly string[];
+  straightOn: string;
   /** The notes of pages the browser closed (src/open-pages.ts). */
   openPages: unknown;
 }
@@ -49,7 +54,8 @@ function fillGaps() {
   doc.exitPointerLock ??= () => {};
 }
 
-export function openPhone(params: URLSearchParams, { launch, coverCard, fieldById, lightBattle, openPages }: PhoneTools) {
+export function openPhone(params: URLSearchParams, tools: PhoneTools) {
+  const { launch, coverCard, fieldById, fieldPreview, lightSize, modeOf, lightBattle, phoneMaps, straightOn, openPages } = tools;
   fillGaps();
   document
     .querySelector('meta[name="viewport"]')
@@ -59,27 +65,62 @@ export function openPhone(params: URLSearchParams, { launch, coverCard, fieldByI
   for (const type of ["gesturestart", "dblclick"]) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
   document.querySelector(".static-article")?.remove();
   const query = phoneQuery(params, lightBattle),
-    field = fieldById(query.get("map")) ?? fieldById(lightBattle.map)!;
-  query.set("map", field.id);
-  const lost = lostBattle(openPages),
-    page = document.createElement("main");
+    lightest = fieldById(lightBattle.map)!,
+    lost = lostBattle(openPages),
+    fields = phoneMaps.map((id) => fieldById(id)!),
+    size = (f: Field) => Number(params.get("teamSize")) || lightSize(f);
+  let field = fieldById(query.get("map")) ?? lightest;
+  query.delete(straightOn);
+  const play = (putAway: () => void) => {
+    query.set("map", field.id);
+    query.set("teamSize", String(size(field)));
+    const mode = modeOf(field, query.get("mode") ?? undefined),
+      goal = mode.name === "Capture the flag" ? mode.brief : "Stand by a flag to take it.";
+    launch(query, { ...coverCard("Now loading", field), first: { goal, keys: thumbs } }, putAway);
+  };
+  // Picked on the results of the last battle. A battle the browser closed stops here instead.
+  if (params.has(straightOn) && !lost) {
+    params.delete(straightOn);
+    history.replaceState(history.state, "", `?${params}`);
+    return play(() => {});
+  }
+  // A battle that was too much for this phone gives way to the lightest.
+  const lighter = lost && field !== lightest ? ` ${lightest.name} needs the least, so it is picked below.` : "";
+  if (lighter) {
+    field = lightest;
+    query.delete("mode");
+  }
+  const page = document.createElement("main");
   page.className = "phone-start";
-  page.innerHTML = `<div class="phone-start-body">
+  page.innerHTML = `<div class="phone-start-body"><div>
       <p class="phone-eyebrow">Phone version · early test</p>
       <h1>Bellum Magnum</h1>
       <div class="phone-computer" role="note">
         <strong>Play this on a desktop or laptop</strong>
         <p>The game is made for a mouse and keyboard. Touch controls are clumsy, and this is only a small taste of it. For the real thing, open bellummagnum.com on a computer.</p>
       </div>
-      ${lost ? `<p class="phone-lost" role="status">${lost}</p>` : ""}
+      </div><div>
+      ${lost ? `<p class="phone-lost" role="status">${lost}${lighter}</p>` : ""}
+      <div class="phone-maps" role="group" aria-label="Map">${fields
+        .map(
+          (f) =>
+            `<button type="button" data-map="${f.id}" aria-pressed="${f === field}"><img src="${fieldPreview(f)}" alt="" width="320" height="180"><strong>${f.name}</strong><small>${f.modes[0].name}</small></button>`,
+        )
+        .join("")}</div>
       <button type="button" class="phone-go">Try it here</button>
       <p class="phone-turn">Turn your phone sideways to see more.</p>
-    </div>`;
+    </div></div>`;
   document.body.append(page);
   page.querySelector<HTMLButtonElement>(".phone-go")!.onclick = () => {
     takeWholeScreen();
-    launch(query, { ...coverCard("Now loading", field), first: { goal: "Stand by a flag to take it.", keys: thumbs } }, () =>
-      page.remove(),
-    );
+    play(() => page.remove());
   };
+  const cards = Array.from(page.querySelectorAll<HTMLButtonElement>("[data-map]"));
+  for (const card of cards)
+    card.onclick = () => {
+      field = fieldById(card.dataset.map)!;
+      // The address's mode was for its own battlefield.
+      query.delete("mode");
+      for (const c of cards) c.setAttribute("aria-pressed", String(c === card));
+    };
 }

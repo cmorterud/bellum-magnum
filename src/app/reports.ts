@@ -3,6 +3,7 @@ import { TallyClient, reportingAllowed, boardAllowed, type TallyReporter, type T
 import { OpenPages } from "../open-pages";
 import { FieldReporter, fieldReportsAllowed, beaconSender, platformOf } from "../field-reports";
 import { buildVersionLabel } from "../build-version";
+import { isTestBuild } from "../test-run";
 import { countEvent, eventName } from "../analytics";
 import { pads } from "../pads";
 import { saveKeys, saveStore } from "../save-store";
@@ -24,6 +25,7 @@ export const tallyReports =
   !training &&
   !coopMode &&
   !editorPatches &&
+  !isTestBuild(buildVersionLabel()) &&
   reportingAllowed({
     endpoint: coopEndpoint,
     hostname: location.hostname,
@@ -65,6 +67,7 @@ const reporting = fieldReportsAllowed({
   pathname: location.pathname,
   search: location.search,
   webdriver: navigator.webdriver === true,
+  build: buildVersionLabel(),
 });
 export const fieldReports = new FieldReporter(reporting ? beaconSender(coopEndpoint!) : undefined, () => ({
   build: (buildVersionLabel() || "dev").slice(0, 64),

@@ -3,7 +3,17 @@ import { minuteNumbers, type VisitEvent } from "../src/visit-events";
 import { healthReport, healthRequest, type HealthEnv } from "./health";
 import { likeliest, type Kept, type Shelf } from "./health-kept";
 import { healthQueries } from "./health-queries";
-import { healthChecks, loadIsBad, loadList, loadSummary, sameErrors, visitList, type EventRow, type LoadRow } from "./health-report";
+import {
+  healthChecks,
+  loadIsBad,
+  loadList,
+  loadSummary,
+  sameErrors,
+  visitList,
+  withoutTests,
+  type EventRow,
+  type LoadRow,
+} from "./health-report";
 import { visitPoint, visitRequest, type VisitsEnv } from "./visits";
 
 vi.mock("cloudflare:workers", () => ({ DurableObject: class {} }));
@@ -44,6 +54,19 @@ describe("/visit", () => {
     expect((await visitRequest(post("{}", { Origin: "https://elsewhere.example" }), env))!.status).toBe(403);
     expect(kept).toHaveLength(1);
     expect(await visitRequest(new Request("https://bellummagnum.com/other"), env)).toBeNull();
+  });
+  it("leaves nothing of our own tests, and no trace of them in the numbers", async () => {
+    const before = kept.length;
+    expect((await visitRequest(post(JSON.stringify(event({ build: "abc1234+ · local" }))), env))!.status).toBe(204);
+    expect((await visitRequest(post(JSON.stringify(event()), { "User-Agent": "X11; Linux HeadlessChrome/140" }), env))!.status).toBe(204);
+    expect(kept).toHaveLength(before);
+    const asks = healthQueries(now, now - 3600);
+    for (const name of ["people", "days", "hours", "events", "loads", "maps", "links", "battles", "errors", "pageErrors"] as const)
+      expect(asks[name].query, name).toContain("blob2 NOT LIKE '% local'");
+    // Only the later row names the chip.
+    const test = { visit: "t", os: "linux", gpu: "" },
+      windows = { visit: "w", os: "windows", gpu: "SwiftShader Device (0x0000C0DE)" };
+    expect(withoutTests([test, { ...test, gpu: "SwiftShader Device (0x0000C0DE)" }, windows])).toEqual([windows]);
   });
   it("puts each value where the questions look for it", () => {
     const n = minuteNumbers.map((_, i) => i + 1);
@@ -262,9 +285,9 @@ describe("the page", () => {
         for (let t = from; t < to; t += minute / 2) await healthReport(env, start + t, now - 3600, memory);
         return db.asks - before;
       };
-      // Three tries of each of the 13 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
-      expect(await during(0, 30 * minute)).toBe(5 * 39);
-      expect(await during(30 * minute, 60 * minute)).toBe(2 * 39);
+      // Three tries of each of the 14 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
+      expect(await during(0, 30 * minute)).toBe(5 * 42);
+      expect(await during(30 * minute, 60 * minute)).toBe(2 * 42);
     });
     it("shares the answers between copies of the Worker, and does without when the store fails", async () => {
       const { db, env } = database(),

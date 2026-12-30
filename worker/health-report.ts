@@ -1,3 +1,4 @@
+import { isTestMachine } from "../src/test-run";
 import { chipName } from "./chip-name";
 import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
 import { battleStory, type BattleSummary } from "./battle-stories";
@@ -42,6 +43,7 @@ export interface LoadRow {
   text: string;
   at: number;
   waited: number;
+  gpu?: string;
 }
 export interface MapRow {
   map: string;
@@ -96,6 +98,11 @@ export interface Load {
 }
 
 /** How each Play press ended, newest first. */
+/** The rows without the visits of our own test machines, which only some of their rows give away. */
+export function withoutTests<T extends { visit: string; os: string; gpu?: string }>(rows: T[]): T[] {
+  const tests = new Set(rows.filter((r) => isTestMachine(r.os, r.gpu ?? "")).map((r) => r.visit));
+  return rows.filter((r) => !tests.has(r.visit));
+}
 export function loadList(rows: LoadRow[], now: number): Load[] {
   const loads = new Map<string, LoadRow[]>();
   for (const row of rows) {
@@ -297,6 +304,8 @@ export interface HealthReply {
   phones: Record<"day" | "week", { all: number; wanted: number; links: number; tried: number }> | null;
   /** What each link brought in the last linkDays, the busiest first. */
   links: LinkRow[] | null;
+  /** Visits of the last 24 hours that were our own tests, left out of all the rest: all, those that played and those that pressed Play. */
+  tests: { visits: number; played: number; pressed: number } | null;
   /** `fresh`: those who had never played before. Days since the reader's 13 days ago, and hours up to this one, that had anybody. */
   days: { at: number; people: number; fresh: number }[] | null;
   hours: { at: number; people: number }[] | null;

@@ -5,7 +5,7 @@ import "../next-battle.css";
 import { countEvent, eventName } from "../analytics";
 import { basicComputer } from "../basic-computer";
 import { type NextBattle, nextBattles, nextDifficulty } from "../next-battle";
-import { phoneVisit } from "../phone-visit";
+import { phoneMaps, phoneVisit, straightOn } from "../phone-visit";
 import { saveKeys, saveStore } from "../save-store";
 import { type FieldMode, fieldById, fieldPreview, fields, missionPicture, modeOf } from "../site/catalogue";
 import { start } from "./battle-flow";
@@ -17,13 +17,22 @@ import { career } from "./soldier";
 
 const picture = ({ field, mode }: NextBattle) => (mode.mission ? missionPicture(mode.mission.id) : fieldPreview(field));
 
-/** The offer for the battle just fought; nothing in training, or on a phone, which plays its one small battle again. */
+/** The offer for the battle just fought; nothing in training. A phone is offered its own few battlefields. */
 export function offerNext(won: boolean, result: string, again = "Play again") {
   const here = fieldById(map.id);
-  if (training || !here || phoneVisit.on) return { html: "", label: again, go: () => start(), bind() {} };
+  if (training || !here) return { html: "", label: again, go: () => start(), bind() {} };
   const fought = modeOf(here, pageCoopMode),
-    offers = nextBattles({ fields, field: here, mode: fought, won, log: career.log, basic: basicComputer.on });
+    offers = nextBattles({
+      fields: phoneVisit.on ? fields.filter((f) => phoneMaps.includes(f.id)) : fields,
+      field: here,
+      mode: fought,
+      won,
+      log: career.log,
+      basic: basicComputer.on,
+    });
   let pick = offers[0];
+  /** How good the bots are in the battle picked; a phone's stay easy. */
+  const level = () => (phoneVisit.on ? difficulty : nextDifficulty(difficulty, won, pick.field === here));
 
   const label = () =>
     pick.field !== here
@@ -37,9 +46,7 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
       : `<b>Mode</b>${pick.field.modes
           .map((m) => `<button type="button" data-mode="${m.id}" aria-pressed="${m === pick.mode}">${m.name}</button>`)
           .join("")}`;
-  const about = () =>
-    pick.mode.brief +
-    (nextDifficulty(difficulty, won, pick.field === here) !== difficulty ? " You beat the easy bots, so this one is on Normal." : "");
+  const about = () => pick.mode.brief + (level() !== difficulty ? " You beat the easy bots, so this one is on Normal." : "");
   const card = (o: NextBattle) =>
     `<button type="button" class="next-card" data-field="${o.field.id}" aria-pressed="${o === pick}">` +
     `<img src="${picture(o)}" alt="" width="320" height="180">` +
@@ -49,13 +56,14 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
     const kind = pick.field !== here ? "map" : pick.mode !== fought ? "mode" : "again";
     countEvent(eventName("next", result, kind));
     if (kind === "again") return start();
-    const level = nextDifficulty(difficulty, won, pick.field === here);
-    if (level !== difficulty) saveStore.set(saveKeys.difficulty, level);
+    if (level() !== difficulty) saveStore.set(saveKeys.difficulty, level());
     const query = new URLSearchParams({ map: pick.field.id, play: "1" });
     if (pick.mode.id !== "default") query.set("mode", pick.mode.id);
     // The size he picked for this battlefield, and the look the address asked for, stay.
     if (kind === "mode" && !pick.mode.mission && params.has("teamSize")) query.set("teamSize", params.get("teamSize")!);
     if (params.has("style")) query.set("style", params.get("style")!);
+    // The way in is through the phone's own page (src/phone/start.ts), which gives it the rest.
+    if (phoneVisit.on) for (const key of ["phone", straightOn]) query.set(key, "1");
     page.leaveFor(query, "Now loading");
   };
 

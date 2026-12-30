@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { phoneAsked, phoneFov, phoneVisit } from "../phone-visit";
+import { phoneAsked, phoneFov, phoneMaps, phoneVisit } from "../phone-visit";
+import { fieldById, lightSize } from "../site/catalogue";
+import { nextBattles } from "../next-battle";
 import { lightBattle } from "../light-battle";
 import { lostBattle, phoneQuery } from "./start";
 import { takeWholeScreen } from "./whole-screen";
@@ -32,6 +34,22 @@ it("starts the small battle, and lets the address ask for another", () => {
     play: "1",
   });
   expect(phoneQuery(new URLSearchParams("phone&map=trenches&teamSize=8"), lightBattle).toString()).toContain("map=trenches");
+});
+
+it("offers three small battles, the lightest first, and never a big one", () => {
+  expect(phoneMaps[0]).toBe(lightBattle.map);
+  expect(phoneMaps).toHaveLength(3);
+  for (const id of phoneMaps) expect(lightSize(fieldById(id)!)).toBeLessThanOrEqual(8);
+});
+
+it("offers the phone's other battles after each of them", () => {
+  const fields = phoneMaps.map((id) => fieldById(id)!);
+  for (const field of fields)
+    for (const won of [true, false]) {
+      const offers = nextBattles({ fields, field, mode: field.modes[0], won, log: [{ map: field.id }] });
+      expect(offers.map((o) => o.field.id).sort()).toEqual([...phoneMaps].sort());
+      expect(offers[0].field === field).toBe(!won);
+    }
 });
 
 it("says so when the last battle was closed by the browser", () => {

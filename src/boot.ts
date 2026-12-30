@@ -14,12 +14,12 @@ import { coverFailed, raiseCover } from "./loading-cover";
 import { isBattleRoom } from "./coop/squads";
 import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
-import { phoneAsked, phoneVisit } from "./phone-visit";
+import { phoneAsked, phoneMaps, phoneVisit, straightOn } from "./phone-visit";
 import { publicAsset } from "./public-assets";
 import { findBasicComputer } from "./basic-computer";
 import { welcomeNewcomer } from "./newcomer";
 import { migrateSave, saveKeys, saveStore } from "./save-store";
-import { coverPicture, fieldById, modeOf } from "./site/catalogue";
+import { coverPicture, fieldById, fieldPreview, lightSize, modeOf } from "./site/catalogue";
 import { coverCard } from "./site/card";
 import { ChoiceStore } from "./site/choices";
 import { firstCover } from "./site/first-cover";
@@ -51,7 +51,18 @@ if (!touchVisit.notice && !phoneVisit.on) findBasicComputer(params);
 if (phoneVisit.on) {
   document.querySelector("#ui .boot-loading")?.remove();
   void import("./phone/start").then(({ openPhone }) =>
-    openPhone(params, { launch, coverCard, fieldById, lightBattle, openPages: saveStore.json(saveKeys.openPages) }),
+    openPhone(params, {
+      launch,
+      coverCard,
+      fieldById,
+      fieldPreview,
+      lightSize,
+      modeOf,
+      lightBattle,
+      phoneMaps,
+      straightOn,
+      openPages: saveStore.json(saveKeys.openPages),
+    }),
   );
 } else if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
   const field = fieldById(params.get("map"));
