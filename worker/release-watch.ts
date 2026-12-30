@@ -19,6 +19,8 @@ export const releaseRules = {
   luck: 0.002,
   /** The week before was never quite free of trouble, even where its records say so. */
   floor: 0.03,
+  /** Without a battle for this long, he has a loading that is stuck; the page says so at 30 s. */
+  patientMs: 29_000,
   /** Pictures a second in a visit that ran badly. */
   slowFps: 25,
 };
@@ -62,8 +64,8 @@ export function nextLook(release: Release, played: number): number | undefined {
 }
 
 export const visitsQuery = (now: number): Ask => ({
-  // Loading steps say how long he has waited (double5), minutes the pictures a second.
-  query: `SELECT index1 AS visit, argMax(blob2, timestamp) AS build, argMin(double1, timestamp) AS began, SUM(CASE WHEN blob1 IN ('press', 'link') THEN 1 ELSE 0 END) AS pressed, SUM(CASE WHEN blob1 IN ('battle', 'screen') THEN 1 ELSE 0 END) AS opened, SUM(CASE WHEN blob1 = 'failed' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN blob1 = 'loading' AND double5 >= 60 THEN 1 ELSE 0 END) AS stuck, SUM(CASE WHEN blob1 = 'error' THEN 1 ELSE 0 END) AS errors, SUM(CASE WHEN blob1 = 'minute' THEN 1 ELSE 0 END) AS minutes, SUM(CASE WHEN blob1 = 'minute' THEN double5 ELSE 0.0 END) AS frames, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} GROUP BY visit ORDER BY told DESC LIMIT 5000`,
+  // Loading steps and leaving say how long he has waited, ms (double5), minutes the pictures a second.
+  query: `SELECT index1 AS visit, argMax(blob2, timestamp) AS build, argMin(double1, timestamp) AS began, SUM(CASE WHEN blob1 IN ('press', 'link') THEN 1 ELSE 0 END) AS pressed, SUM(CASE WHEN blob1 IN ('ready', 'battle', 'screen') THEN 1 ELSE 0 END) AS opened, SUM(CASE WHEN blob1 = 'failed' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN blob1 IN ('loading', 'left') AND double3 > 0 AND double5 >= ${releaseRules.patientMs} THEN 1 ELSE 0 END) AS stuck, SUM(CASE WHEN blob1 = 'error' THEN 1 ELSE 0 END) AS errors, SUM(CASE WHEN blob1 = 'minute' THEN 1 ELSE 0 END) AS minutes, SUM(CASE WHEN blob1 = 'minute' THEN double5 ELSE 0.0 END) AS frames, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} GROUP BY visit ORDER BY told DESC LIMIT 5000`,
   params: { from: new Date(now - week).toISOString() },
 });
 type VisitRow = Record<string, unknown> & { build: string; began: number; frames: number };

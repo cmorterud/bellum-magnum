@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compare, heardOf, luckOf, type Release, releaseCheck, type VisitSum } from "./release-watch";
+import { compare, heardOf, luckOf, type Release, releaseCheck, type VisitSum, visitsQuery } from "./release-watch";
 
 const minute = 60_000,
   live = 1_800_000_000_000;
@@ -44,6 +44,10 @@ it("takes a going back for a release, but not the last copies of the one before"
   expect(second).toMatchObject({ build: "new1234", before: "old1234" });
   expect(heardOf(second, "old1234", live + 62 * minute)).toBe(second);
   expect(heardOf(second, "old1234", live + 90 * minute)).toMatchObject({ build: "old1234", since: live + 90 * minute });
+});
+
+it("asks about waits in milliseconds, as the page tells them", () => {
+  expect(visitsQuery(live).query).toContain("double5 >= 29000");
 });
 
 it("has a line for the health page", () => {
