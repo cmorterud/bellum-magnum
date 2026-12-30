@@ -48,8 +48,9 @@ export type SimBattle = {
 /**
  * One step's input. bot: an autoplaying soldier, whose bot decides in the
  * worker (where the battle is) and keeps the page's view and redeploy.
+ * walks: the player's own command, with the walking filled in there (src/auto-walk.ts).
  */
-export type SimInput = { command: Command; bot?: boolean };
+export type SimInput = { command: Command; bot?: boolean; walks?: boolean };
 
 export type PageMessage =
   /** The battlefield a start will name: laid out, with its routes, while the page is still building it. */

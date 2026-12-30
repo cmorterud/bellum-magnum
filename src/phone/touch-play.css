@@ -25,6 +25,8 @@
 
 .touch-top { position: absolute; top: var(--in-top); right: var(--in-right); display: flex; flex-flow: row-reverse wrap; justify-content: flex-start; gap: 6px; width: 140px; }
 .touch-top .touch-button { width: 66px; height: 44px; border-radius: 8px; font-size: 12px; }
+.touch-auto { position: absolute; top: var(--in-top); left: calc(var(--in-left) + 104px); width: 62px; height: 44px; border-radius: 8px; font-size: 12px; }
+.touch-auto[aria-pressed="true"] { border-color: #f3d49a; background: #8a5a1cd9; }
 .touch-rate { flex-basis: 100%; color: #edf0e7; font: 600 11px/1.2 Inter, Arial, sans-serif; text-align: right; text-shadow: 0 1px 2px #000; }
 .touch-more { position: absolute; top: calc(var(--in-top) + 50px); right: var(--in-right); display: grid; grid-template-columns: repeat(3, 92px); gap: 6px; padding: 8px; background: #142222e6; }
 .touch-more .touch-button { width: 92px; height: 48px; border-radius: 8px; font-size: 12px; }

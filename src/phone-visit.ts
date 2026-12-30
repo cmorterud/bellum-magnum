@@ -10,6 +10,10 @@ export const straightOn = "next";
 
 export const phoneAsked = (params: URLSearchParams) => params.has("phone");
 
+/** In the address: the phone's battle has the "Auto move" switch, a trial Cody plays before anyone is offered it (2026-12-30). */
+export const autoMoveKey = "automove";
+export const autoMoveAsked = (params: URLSearchParams) => params.has(autoMoveKey);
+
 const degrees = Math.PI / 180;
 /**
  * The camera's angle, up and down, on a phone. Held upright, the usual one
