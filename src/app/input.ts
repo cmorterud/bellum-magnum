@@ -479,6 +479,7 @@ window.addEventListener("mouseup", (e) => {
 });
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("pointerlockchange", () => {
+  netProfile?.mark(document.pointerLockElement ? "mouse taken" : "mouse let go");
   if (document.pointerLockElement === renderer?.canvas) {
     // The mouse can arrive late, after the battle it was asked for has ended:
     // a debrief or a squad's lobby needs the pointer, so it goes straight back.
