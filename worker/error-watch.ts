@@ -1,5 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { jumpAt, newsAt, pattern, unlinked, type TroubleKind } from "../src/error-pattern";
+import { answer } from "./health-kept";
+import { compare, heardOf, nextLook, type Release, releaseLetter, visitsQuery, visitSums } from "./release-watch";
 import type { ErrorWatchEnv, Trouble } from "./trouble";
 
 // Emails the owner within minutes of an error nobody had met before, or one
@@ -32,7 +34,13 @@ type Known = Trouble & {
   /** Waits for the next email, and why. */
   news?: "new" | "jump";
 };
-type Kept = { known: Record<string, Known>; mailed: number[] };
+type Kept = {
+  known: Record<string, Known>;
+  mailed: number[];
+  /** When the next email of errors goes; the one alarm also serves the release watch. */
+  mailAt?: number;
+  release?: Release;
+};
 
 export class ErrorWatch extends DurableObject<ErrorWatchEnv> {
   private kept: Kept = { known: {}, mailed: [] };
@@ -59,23 +67,84 @@ export class ErrorWatch extends DurableObject<ErrorWatchEnv> {
     if (k.reports >= (k.told ? jumpAt(k.told) : newsAt(k.kind, k.message))) {
       k.news ??= k.told ? "jump" : "new";
       k.told = k.reports;
-      if ((await this.ctx.storage.getAlarm()) === null)
-        await this.ctx.storage.setAlarm(Math.max(now + watchRules.gatherMs, (this.kept.mailed.at(-1) ?? 0) + watchRules.everyMs));
+      this.kept.mailAt ??= Math.max(now + watchRules.gatherMs, (this.kept.mailed.at(-1) ?? 0) + watchRules.everyMs);
+      await this.wake();
     }
     await this.save();
   }
 
+  /** The release that runs now (worker/release-watch.ts). */
+  async release(build: string, now = Date.now()): Promise<void> {
+    const release = heardOf(this.kept.release, build, now);
+    if (release === this.kept.release) return;
+    this.kept.release = release;
+    await this.wake();
+    await this.save();
+  }
+
+  /** For the owner's health page. */
+  async watched(): Promise<Release | null> {
+    return this.kept.release ?? null;
+  }
+
   async alarm(): Promise<void> {
-    await this.tell(Date.now());
+    await this.ring(Date.now());
+  }
+
+  async ring(now: number): Promise<void> {
+    // Without a time: news from before the alarm had two uses.
+    if ((this.kept.mailAt ?? 0) <= now) await this.tell(now);
+    if ((this.kept.release?.due ?? Infinity) <= now) await this.look(now);
+    await this.wake();
+  }
+
+  /** Sets the one alarm to whichever comes first. */
+  private async wake() {
+    const at = Math.min(this.kept.mailAt ?? Infinity, this.kept.release?.due ?? Infinity);
+    if (at < Infinity && (await this.ctx.storage.getAlarm()) !== at) await this.ctx.storage.setAlarm(at);
+  }
+
+  /** How the release does with players beside the week before it, and an email when it is clearly worse. */
+  private async look(now: number) {
+    const release = this.kept.release!,
+      to = this.env.OWNER_EMAIL?.trim();
+    release.looks++;
+    // Kept first: a look that fails must not come round again at once.
+    release.due = nextLook(release, 0);
+    await this.save();
+    if (!to || !this.env.OWNER_MAIL || !this.env.ANALYTICS_SQL) return;
+    try {
+      const got = await answer(this.env.ANALYTICS_SQL, visitsQuery(now));
+      if ("why" in got) throw Error(got.why);
+      const { played, findings } = compare(release, visitSums(got.rows as Parameters<typeof visitSums>[0]));
+      release.due = nextLook(release, played);
+      release.last = { at: now, played, findings };
+      // Numbers only, for whoever reads the Worker's log.
+      console.log(JSON.stringify({ releaseWatch: release.build, look: release.looks, played, findings }));
+      if (findings.some((f) => f.worse && !release.told.includes(f.id))) {
+        await this.env.OWNER_MAIL.send({
+          ...{ from: { email: "alerts@bellummagnum.com", name: "Bellum Magnum" }, to },
+          ...releaseLetter(release, findings),
+        });
+        release.told = findings.filter((f) => f.worse || release.told.includes(f.id)).map((f) => f.id);
+      }
+    } catch (error) {
+      // An email that failed has its look already; its code only, since the message may name the address.
+      const code = (error as { code?: unknown } | null)?.code;
+      if (release.last?.at !== now) release.last = { at: now, why: String(code ?? error).slice(0, 200) };
+      console.warn("Release not looked at", code ?? "");
+    }
+    await this.save();
   }
 
   async tell(now: number): Promise<void> {
+    delete this.kept.mailAt;
     const news = Object.values(this.kept.known).filter((k) => k.news);
     const to = this.env.OWNER_EMAIL?.trim();
     if (!news.length || !to || !this.env.OWNER_MAIL) return;
     const mailed = this.kept.mailed.filter((at) => now - at < day);
     if (mailed.length >= watchRules.mailsADay) {
-      await this.ctx.storage.setAlarm(mailed[0] + day);
+      this.kept.mailAt = mailed[0] + day;
       return;
     }
     // Counted before it is sent: a mail service that fails is asked again as seldom.
@@ -86,7 +155,7 @@ export class ErrorWatch extends DurableObject<ErrorWatchEnv> {
     } catch (error) {
       // The code only: the message may name the address.
       console.warn("Error email not sent", (error as { code?: unknown } | null)?.code ?? "");
-      await this.ctx.storage.setAlarm(now + watchRules.everyMs);
+      this.kept.mailAt = now + watchRules.everyMs;
     }
     await this.save();
   }

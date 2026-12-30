@@ -20,7 +20,7 @@ export async function answer(request: Request, env: Env, ctx?: ExecutionContext)
       (await warOfficeRequest(request, env)) ??
       (await fieldReportRequest(request, env, later)) ??
       (await playingRequest(request, env)) ??
-      (await visitRequest(request, env)) ??
+      (await visitRequest(request, env, later)) ??
       (await surveyRequest(request, env)) ??
       (await healthRequest(request, env)) ??
       (await cspReportRequest(request, env)) ??

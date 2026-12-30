@@ -1,3 +1,4 @@
+import { type Release, releaseCheck } from "./release-watch";
 import { isTestMachine } from "../src/test-run";
 import { chipName } from "./chip-name";
 import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
@@ -284,7 +285,7 @@ export function sameErrors(rows: ErrorRow[]): ErrorRow[] {
 
 export type Level = "good" | "quiet" | "look" | "bad" | "unknown";
 export interface Check {
-  id: "records" | "loads" | "lag" | "online" | "errors" | "plan" | "servers";
+  id: "records" | "loads" | "lag" | "online" | "errors" | "plan" | "servers" | "release";
   level: Level;
   text: string;
 }
@@ -318,6 +319,8 @@ export interface HealthReply {
   errors: ErrorRow[] | null;
   plan: PlanUse | null;
   servers: ServerHours | null;
+  /** How the latest release does with players; undefined when it can't be read. */
+  release?: Release | null;
   /** What players answered after a battle, the latest first. */
   answers: { count: number; latest: KeptAnswer[] } | null;
   /** Cloudflare refuses some of the questions: what it said, and when the oldest answer still shown came. */
@@ -330,7 +333,7 @@ const unknown = (id: Check["id"], what: string): Check => ({ id, level: "unknown
 
 /** What went well and what did not in the last 24 hours, and what online play has used this month. What can't be read never counts as fine. */
 export function healthChecks(
-  r: Pick<HealthReply, "loads" | "maps" | "errors" | "plan" | "servers"> & Partial<Pick<HealthReply, "refused">>,
+  r: Pick<HealthReply, "loads" | "maps" | "errors" | "plan" | "servers"> & Partial<Pick<HealthReply, "refused" | "release">>,
   nowMs = 0,
 ): Check[] {
   const checks: Check[] = [];
@@ -342,6 +345,7 @@ export function healthChecks(
       text: `Cloudflare refuses some questions about the records just now. ${oldest === null ? "" : `Some of what is shown is ${plural(Math.max(1, Math.round((nowMs - oldest) / 60_000)), "minute")} old. `}The page asks again by itself. It said: ${why}`,
     });
   }
+  if (r.release !== undefined) checks.push({ id: "release", ...releaseCheck(r.release) });
   if (!r.loads) checks.push(unknown("loads", "How games load"));
   else if (!r.loads.presses) checks.push({ id: "loads", level: "quiet", text: "Nobody has pressed Play in the last 24 hours." });
   else {

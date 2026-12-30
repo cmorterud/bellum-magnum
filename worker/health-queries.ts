@@ -5,7 +5,7 @@ import { monthStart } from "./plan-use";
 // for sampling; MAX and MIN are refused on these tables, so
 // APPROX_MAX, and both arms of a CASE must be one type (0.0 beside a double).
 // Column order: worker/visits.ts visitPoint, worker/field-reports.ts dataPoint.
-const visits = "events.analyticsEngine.visits";
+export const visits = "events.analyticsEngine.visits";
 const reports = "events.analyticsEngine.field_reports";
 
 // Our own tests (src/test-run.ts), from before the Worker turned them away or
@@ -13,7 +13,7 @@ const reports = "events.analyticsEngine.field_reports";
 // chip, so the lists of events leave a test machine's whole visit out later
 // (withoutTests in worker/health-report.ts).
 const released = "blob2 NOT LIKE '% local'";
-const players = `${released} AND (blob7 != 'linux' OR blob9 NOT LIKE '%SwiftShader%')`;
+export const players = `${released} AND (blob7 != 'linux' OR blob9 NOT LIKE '%SwiftShader%')`;
 
 export type Ask = { query: string; params: Record<string, string | number> };
 export const recentHours = 6;

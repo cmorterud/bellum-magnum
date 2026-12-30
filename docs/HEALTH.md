@@ -48,6 +48,10 @@ Events show up to a minute or more after they happen, so a loading counts as lon
 
 A Play press that never opened a battle and a "page crashed" report can be the same event seen twice, so don't add them up.
 
+## After a release
+
+The first visit after a release starts `worker/release-watch.ts`, kept by the same object as the error emails (`worker/error-watch.ts`). It looks after 15, 30, 45 and 60 minutes, then every two hours for up to a day while fewer than 30 visits have played. Each look holds the visits that began since the release against those of the week before: how many pressed Play and got no battle, met a script error, or played below 25 pictures a second. One clearly worse, by at least three visits and more than luck explains, is emailed to the owner, once for each thing. The page has a line with the latest look. With few players it can only see a release that is badly broken; the live check after each release looks at the rest. The way back is in [DEPLOY.md](DEPLOY.md).
+
 ## What players do in a battle
 
 Each visit's story has a few sentences for each battle: shots, hits, kills, deaths and what killed him, flags, his first kill and flag, what he used, whether he called artillery while it was ready, and the last things before he left. "What players do in a battle" adds up the battles of the last week of 20 seconds or more. Artillery counts only battles in which it was ready for 10 seconds. Training is left out. `worker/battle-stories.ts` writes both.
