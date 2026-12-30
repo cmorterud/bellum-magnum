@@ -76,6 +76,9 @@ three months).
   browser and renews it every 10 s; closing or hiding the page removes the note
   (`src/open-pages.ts`). The next visit reports a note nobody renews: loading,
   ready or in battle, and how far in.
+  The page also marks in IndexedDB that it was left (`src/left-marks.ts`), because
+  Chrome can take a minute to write the note's removal to disk, and a phone may end
+  Chrome sooner: that used to be reported as a crash.
   A tab closed while it hung counts too, and so does a power cut.
 - **Server errors** (`worker/server-faults.ts`): what a co-op room or the Worker
   failed with, each once a room, with its stack, battlefield and build. A room

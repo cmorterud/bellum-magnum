@@ -112,7 +112,8 @@ export function letter(news: readonly Known[]): { subject: string; text: string 
     [
       `${k.news === "jump" ? "Much more often than before" : "New"}: ${unlinked(k.message, 200)}`,
       `${place[k.kind]}, ${k.reports} time${k.reports === 1 ? "" : "s"} in the last day.`,
-      `Battlefield: ${unlinked(k.map, 40) || "none"}. Browser: ${unlinked(k.browser, 40) || "none"}. Build: ${unlinked(k.build, 40) || "unknown"}.`,
+      // Only the last of them: the others may be another battlefield, browser and build.
+      `${k.reports > 1 ? "The latest one was on battlefield" : "Battlefield:"} ${unlinked(k.map, 40) || "none"}, browser: ${unlinked(k.browser, 40) || "none"}, build: ${unlinked(k.build, 40) || "unknown"}.`,
       ...k.stack
         .split("\n")
         .slice(0, 6)

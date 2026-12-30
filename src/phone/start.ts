@@ -19,7 +19,7 @@ export interface PhoneTools {
   lightBattle: typeof lightBattle;
   phoneMaps: readonly string[];
   straightOn: string;
-  /** The notes of pages the browser closed (src/open-pages.ts). */
+  /** The notes of pages the browser closed (src/open-pages.ts crashedPages). */
   openPages: unknown;
 }
 

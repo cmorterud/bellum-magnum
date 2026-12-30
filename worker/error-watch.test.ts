@@ -87,7 +87,7 @@ it("tells again only when it spreads, and not within a quarter of an hour", asyn
 });
 
 it("waits for three crashed pages", async () => {
-  const { start, state } = await watch();
+  const { start, sent, state, ring } = await watch();
   const w = await start();
   const lost = trouble("The page closed without warning (battle)", { kind: "lost", location: "", stack: "" });
   await w.note(lost, noon);
@@ -95,6 +95,8 @@ it("waits for three crashed pages", async () => {
   expect(state.alarm).toBeNull();
   await w.note(lost, noon);
   expect(state.alarm).not.toBeNull();
+  await ring(w);
+  expect(sent[0].text).toContain("3 times in the last day.\nThe latest one was on battlefield ");
 });
 
 it("tries again when the mail fails, and never sends more than a day's share", async () => {
