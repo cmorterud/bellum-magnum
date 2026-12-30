@@ -21,15 +21,17 @@ export const ypresWiden = 24;
 // ground to win beyond the German support trench: the strongpoints at Beck
 // House and Borry Farm, then Frezenberg on its rise. Authored coordinates
 // behind the lines are not moved; the play area simply reaches further back.
-export const ypresRear = 24;
-// The longer Ypres, on trial (src/wide-flags.ts): 40 m more behind each side's
-// lines. The front, the trenches and all between them stay where they are; the
-// strongpoints stand 24 m further back from the support trench and the villages
-// 40 m, so that every line taken is a fresh piece of ground to cross.
-export const longYpresRear = 64;
+// Only the straight ground of Lights Out is still this short.
+export const straightRear = 24;
+// Every battle has 40 m more behind each side's lines (Cody, 2026-12-30: "make
+// the longer Ypres default"): 336 m from end to end, where it was 256. The front,
+// the trenches and all between them stayed where they were; the strongpoints stand
+// 24 m further back from the support trench and the villages 40 m, so that every
+// line taken is a fresh piece of ground to cross.
+export const ypresRear = 64;
 /** How much further back than authored the strongpoints, the field railway and the villages stand, metres. */
-export const deeperBy = (rear = ypresRear) => {
-  const extra = Math.max(0, rear - ypresRear);
+export const deeperBy = (rear = straightRear) => {
+  const extra = Math.max(0, rear - straightRear);
   return { farms: extra * 0.6, railway: extra * 0.75, villages: extra };
 };
 export const widenBy = (gap: number) => (x: number) =>

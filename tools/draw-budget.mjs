@@ -6,7 +6,7 @@
 //   npm run check:drawing -- verdun --groups          and what the triangles are spent on
 //   npm run check:drawing -- verdun --write           sets the limit from what is drawn now
 //   npm run check:drawing -- --dist <dir>             another build
-//   npm run check:drawing -- trenches --with wideflags=1   a layout on trial, against today's limit
+//   npm run check:drawing -- verdun --with rain=1   with a setting of its address, against today's limit
 //
 // The player stands at each flag with everybody round him and looks four ways
 // (src/app/draw-budget-review.ts), at High, every shadow drawn afresh. The most

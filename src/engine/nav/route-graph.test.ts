@@ -71,4 +71,13 @@ describe("route graph on a world the engine knows nothing about", () => {
     expect(routesJoin({ x: -5, z: -15 }, [{ x: 5, z: -15 }], world)).toBe(false);
     expect(pathfind({ x: -5, z: -15 }, { x: -5, z: 15 }, world).at(-1)).toEqual({ x: -5, z: 15 });
   });
+  it("comes to a spot in a doorway from either side, whichever its nearest node is on", () => {
+    const { world } = wallWorld(40),
+      door = { x: 0, z: -15 };
+    for (const x of [-5, 5]) {
+      expect(routesJoin({ x, z: 15 }, [door], world)).toBe(true);
+      expect(pathfind({ x: x * 3, z: 15 }, door, world).at(-1)).toEqual(door);
+    }
+    expect(routesJoin({ x: -5, z: -15 }, [{ x: 5, z: -15 }], world)).toBe(false);
+  });
 });

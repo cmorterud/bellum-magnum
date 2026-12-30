@@ -87,6 +87,10 @@ export function firingPosition(g: Game, p: Soldier): Vec | undefined {
   // files up to the launch points along its front trench instead, ready to
   // go over in waves at the whistle (src/assault.ts).
   if (g.offensive?.attacker === p.team && positions?.length) {
+    // Nobody goes over from there once the first flags are won (src/assault.ts): the last
+    // few, too few for a wave of their own, stood on the steps to the end of the battle, a
+    // fifth of the side (2026-12-30). They walk after the rest.
+    if (g.offensive.phase > 0) return undefined;
     // Men already across fight along the enemy trench to the next flag. A man
     // still on the home side when the side starts deploying across (he
     // spawned a moment before the phase fell) goes to a launch point like any

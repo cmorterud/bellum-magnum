@@ -34,17 +34,14 @@ export const loadCoopMap = (id: CoopMapId) => {
  * The battlefield laid out for a co-op mode, and the mode it really plays:
  * capture the flag only where the map lays it out, domination only where it
  * differs from the map's own mode (src/ctf-hud.ts modeChoice offers the same).
- * `trial` may put another layout of it in its place (src/wide-flags.ts); no room has one.
  */
-type Trial = (map: MapDefinition) => MapDefinition | undefined;
-export async function loadCoopBattle(id: CoopMapId, mode: CoopMode, trial?: Trial): Promise<{ map: MapDefinition; mode: CoopMode }> {
+export async function loadCoopBattle(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinition; mode: CoopMode }> {
   const { withLayoutPatch } = await import("../map-layout-patch");
-  const battle = await laidOut(id, mode, trial);
+  const battle = await laidOut(id, mode);
   return { ...battle, map: withLayoutPatch(battle.map) };
 }
-async function laidOut(id: CoopMapId, mode: CoopMode, trial?: Trial): Promise<{ map: MapDefinition; mode: CoopMode }> {
-  const usual = await loadCoopMap(id),
-    base = trial?.(usual) ?? usual;
+async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinition; mode: CoopMode }> {
+  const base = await loadCoopMap(id);
   // Built before a mode is laid out on it. A copy of an unbuilt map keeps its fields in another
   // order, and the room then refused every page as a different version (coopMapRevision).
   void base.width;

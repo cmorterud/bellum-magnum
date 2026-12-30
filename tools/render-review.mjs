@@ -473,7 +473,7 @@ try {
     // Walk out through the boundary wire: the warning must appear and count down,
     // and staying out must end in the boundary salvo rather than a soldier's kill.
     // The west wire starts at the play area's edge, read from the loaded map:
-    // Ypres -128 (layoutRear 24, PR 343), Verdun -152 (verdunRear 48, PR 359).
+    // Ypres -168 (layoutRear 64), Verdun -152 (verdunRear 48, PR 359).
     const edge = await client.evaluate(`-window.sectorRenderReview.playArea().width/2`);
     if (!(edge < -100)) throw Error("Unexpected play area edge " + edge);
     report.boundary = await client.evaluate(`(()=>{

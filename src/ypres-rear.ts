@@ -1,8 +1,8 @@
 import { groundHeight, type Box, type Depression, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 
-// The ground behind each side's lines on the longer Ypres (src/ypres-layout.ts
-// longYpresRear), between the support trench, the strongpoints and the village.
+// The ground behind each side's lines on Ypres (src/ypres-layout.ts
+// ypresRear), between the support trench, the strongpoints and the village.
 // Open fields would be 80 m of nothing to a man with a rifle in front of him, so
 // they are what the rest of the salient was: shell holes, a sunken road that runs
 // up toward the village, ditches across the way, and the stumps and walls of what

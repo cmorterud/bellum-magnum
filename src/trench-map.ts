@@ -20,7 +20,7 @@ import {
 import type { Vec } from "./engine/vec";
 import { buildTrenchRelief, buildTrenchElevation } from "./terrain-relief";
 import { cutHanebeek, hanebeek } from "./ypres-flood";
-import { deeperBy, stretchOf, widenBy, widenedBy, ypresFront, ypresRear, ypresWiden } from "./ypres-layout";
+import { deeperBy, stretchOf, widenBy, widenedBy, straightRear, ypresFront, ypresWiden } from "./ypres-layout";
 import type { YpresBend } from "./ypres-bend";
 import { rearGround, rearStanding } from "./ypres-rear";
 import { hinge } from "./ypres-bend-point";
@@ -529,7 +529,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0, bend?: YpresBend): Wo
     : undefined;
   if (field) trenchMap.terrain!.craters.push(...field.craters);
   // The ground won back there on the longer Ypres is shelled too.
-  const behind = rear > ypresRear ? rearGround(plotsOf(rear)) : undefined;
+  const behind = rear > straightRear ? rearGround(plotsOf(rear)) : undefined;
   if (behind) trenchMap.terrain!.craters.push(...behind.craters);
   trenchMap.terrain!.shellScars = [
     ...trenchMap.terrain!.craters.map((crater, i) => ({
@@ -701,7 +701,7 @@ const riseOf = (rear: number, bend: boolean) => {
 
 // Ypres as played: no man's land about 90 m across, and the German rear
 // reaching back to Frezenberg.
-export const layYpres = function* (bend?: YpresBend, rear = ypresRear) {
+export const layYpres = function* (bend?: YpresBend, rear = straightRear) {
   const trenchMap: MapDefinition = { ...(yield* buildTrenchMapWork(ypresWiden, rear, bend)) };
   // The front-trench flags the layout is built round (Plum Farm, Stump Wood,
   // Potsdam, Vampir): attack and defend opens on the German pair.

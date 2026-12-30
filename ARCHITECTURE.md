@@ -139,11 +139,9 @@ In its attack each side has a machine-gun car (`src/gun-cars.ts`; bots drive it 
 `src/bot-gun-car.ts`). Eye in the Sky flies over the same field, so a change to the
 layout moves its places too (`src/missions/eye/ground.ts`).
 
-A longer Ypres is on trial and off for players (`src/wide-flags.ts`,
-`?map=trenches&wideflags=1`): `longYpresMap`, the front as it is, with the farms and
-the village further behind it (`src/ypres-layout.ts` `deeperBy`, `src/ypres-rear.ts`).
-
-What a solo page tries, `src/battle-trials.ts` names for the page and its worker.
+How far back Ypres runs is `ypresRear` in `src/ypres-layout.ts`; `deeperBy` moves the
+farms and villages with it and `src/ypres-rear.ts` fills the ground between. Lights Out
+keeps the shorter, straight ground (`straightYpres`).
 
 The flags of Spring Offensive's south lane fall to a job in place of standing in
 the ring: clear the road, bring up the tank, blow up the railway gun
