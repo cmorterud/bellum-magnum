@@ -2,8 +2,8 @@
 // crashed (told by the next visit, src/open-pages.ts), and a
 // summary of how smoothly each battle ran (hitches over 100 ms, frame time
 // percentiles), go to the Worker (worker/field-reports.ts), which keeps them
-// in Workers Analytics Engine for three months. `npm run field-reports` (or
-// the "Field reports" workflow) reads them back.
+// in Workers Analytics Engine for three months. `npm run field-reports` reads
+// them back, and so does the owner's private health page (worker/health.ts).
 //
 // Nothing personal is sent: no identifiers, no addresses, no cookies, no
 // stored ids. The GPU name, core count and screen scale say what kind of

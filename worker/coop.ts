@@ -112,7 +112,7 @@ export interface Env
   COOP_TEST_REMATCH_SECONDS?: string;
   // Workers Analytics Engine dataset coop_room_stats: every room's
   // per-minute and round-end stats, kept three months (Workers Logs keeps
-  // them only days). Read with tools/coop-rooms.mjs or the Co-op rooms workflow.
+  // them only days). Read with tools/coop-rooms.mjs.
   COOP_STATS?: AnalyticsEngineDataset;
 }
 // A player gone this long from a round has a bot fight for them until they are

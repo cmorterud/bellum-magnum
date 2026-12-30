@@ -52,7 +52,7 @@ describe("privacy page", () => {
     expect(html).toContain("a random number for each page you left");
   });
 
-  it("tells of blocked content and of the copies anyone can read", () => {
+  it("tells of blocked content and of the error notes anyone can read", () => {
     expect(html).toContain("<b>Blocked content:</b>");
     expect(html).toContain('id="public"');
   });

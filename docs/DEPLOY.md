@@ -11,8 +11,8 @@ The first job of every production run (**Check production settings**, in `build`
 | Name | Kind | Required | What it is |
 |---|---|---|---|
 | `CLOUDFLARE_API_TOKEN` | production environment secret | yes | Cloudflare account API token limited to **Specified Workers → `sector-control-coop`**, role **Editor**. It lets `wrangler deploy` publish the site and Worker and set its secret, and reaches nothing else in the account. |
-| `CLOUDFLARE_ACCOUNT_ID` | secret | yes | The Account ID shown on the Cloudflare **Workers & Pages** overview. A repository secret: the read-only history workflows need it too. |
-| `COOP_STATS_TOKEN` | secret | for the history workflows | A Cloudflare API token with only **Account → Account Analytics → Read**, for **Co-op rooms (history)** and **Field reports**. It can't change anything, so it stays a repository secret. |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | yes | The Account ID shown on the Cloudflare **Workers & Pages** overview. A repository secret: the **Error alerts** workflow needs it too. |
+| `COOP_STATS_TOKEN` | secret | for **Error alerts** | A Cloudflare API token with only **Account → Account Analytics → Read**, for **Error alerts** and for reading reports on your own computer. It can't change anything, so it stays a repository secret. |
 | `COOP_TEST_ROOM` | production environment secret | no | An optional private co-op room only its holders can open, even with `COOP_SQUADS` off: at least 24 letters, digits, `-` or `_` (for example `openssl rand -hex 16`). The live co-op test and the co-op profile don't use it: they raise their own invite-only squad like players. Delete it if you don't use it. |
 | `VITE_COOP_URL` | variable | no | Where the game opens co-op rooms. Defaults to `https://bellummagnum.com` (the same Worker that serves the site). Leave it unset unless the Worker moves. |
 | `VITE_GOATCOUNTER_CODE` | variable | no | GoatCounter code for play counts ([ANALYTICS.md](ANALYTICS.md)). Without it the site counts nothing. |
@@ -33,7 +33,7 @@ The deploy token can replace the live site, so it lives in the **production** en
 1. **Settings → Environments → production** (it exists after the first deploy). Under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`.
 2. In the same page, under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` (same value) and, if you use it, `COOP_TEST_ROOM`.
 3. **Settings → Secrets and variables → Actions**: delete the repository copies of `CLOUDFLARE_API_TOKEN` and `COOP_TEST_ROOM`.
-4. Create `COOP_STATS_TOKEN` (table above) for the history workflows, which no longer fall back to the deploy token.
+4. Create `COOP_STATS_TOKEN` (table above) for **Error alerts**, which doesn't fall back to the deploy token.
 
 While the repository copy still exists, each production run warns "Deploy token readable by every branch".
 

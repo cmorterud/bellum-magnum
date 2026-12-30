@@ -117,13 +117,13 @@ it("tries again when the mail fails, and never sends more than a day's share", a
   expect(sent).toHaveLength(watchRules.mailsADay - 1);
 });
 
-it("sends nothing that can be clicked but its own link", async () => {
+it("sends nothing that can be clicked", async () => {
   const { start, sent, ring } = await watch();
   const w = await start();
   await w.note(trouble("Log in at https://evil.example/x or www.evil.example\nBcc: a@b.com"), noon);
   await ring(w);
   expect(sent[0].subject).not.toMatch(/evil|\n|@/);
-  expect(sent[0].text.match(/https?:\S+/g)).toHaveLength(1);
+  expect(sent[0].text).not.toMatch(/https?:|www\./);
 });
 
 it("hears of errors from the report address, and not of battles or without an address to write to", async () => {

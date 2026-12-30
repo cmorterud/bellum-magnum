@@ -124,6 +124,6 @@ export function letter(news: readonly Known[]): { subject: string; text: string 
   if (news.length > watchRules.shown) parts.push(`And ${news.length - watchRules.shown} more.`);
   return {
     subject: `${first.news === "jump" ? "Error spreading" : first.kind === "lost" ? "Pages are crashing" : "New error"}: ${unlinked(first.message, 80)}${more}`,
-    text: `${parts.join("\n\n")}\n\nEverything reported: https://github.com/cmorterud/bellum-magnum/actions/workflows/field-reports.yml\nYou get at most one of these every 15 minutes, and none for an error you were already told of unless it spreads.`,
+    text: `${parts.join("\n\n")}\n\nOpen your private health page to see everything reported.\nYou get at most one of these every 15 minutes, and none for an error you were already told of unless it spreads.`,
   };
 }

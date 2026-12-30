@@ -101,7 +101,7 @@ export function formatAlerts(list) {
       ...(stack.length ? [...stack.map((line) => `- ${code(line)}`), ""] : []),
     ];
   });
-  if (list.length > rules.shown) lines.push(`And ${list.length - rules.shown} more, in the Field reports workflow.`, "");
+  if (list.length > rules.shown) lines.push(`And ${list.length - rules.shown} more, on the private health page.`, "");
   return lines.join("\n");
 }
 
@@ -118,7 +118,7 @@ export function parseTold(body = "") {
 }
 
 const formatBody = (first, told) => `${marker}
-Errors that players or the server met for the first time, or far more often than usual. New ones are added as comments. The issue closes by itself when none of them has happened for three days. For everything that was reported, run [Field reports](../actions/workflows/field-reports.yml).
+Errors that players or the server met for the first time, or far more often than usual. New ones are added as comments. The issue closes by itself when none of them has happened for three days. Everything that was reported is on the owner's private health page.
 
 ${first}
 <!-- told ${JSON.stringify(told)} -->
@@ -146,7 +146,7 @@ export function plan(issue, recent, history, now) {
   );
   const text = formatAlerts(list);
   if (!open) return list.length ? { action: "open", body: formatBody(text, kept) } : { action: "none" };
-  const first = issue.body.replace(/^[\s\S]*?field-reports\.yml\)\.\n\n/, "").replace(/\n<!-- told [\s\S]*$/, "");
+  const first = issue.body.replace(/^[\s\S]*?(?:field-reports\.yml\)|private health page)\.\n\n/, "").replace(/\n<!-- told [\s\S]*$/, "");
   const body = formatBody(first, kept);
   if (list.length) return { action: "comment", number: issue.number, body, comment: text };
   const mine = Object.values(kept).filter((t) => t.open);

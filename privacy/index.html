@@ -30,7 +30,7 @@
           visits: src/visits.ts, src/visit-events.ts, src/battle-notes.ts, worker/visits.ts
           blocked content: worker/csp-reports.ts, worker/_headers
           kept errors: worker/error-watch.ts
-          public copies on GitHub: .github/workflows/field-reports.yml, coop-rooms.yml and error-alerts.yml
+          public copies on GitHub: .github/workflows/error-alerts.yml, tools/error-alerts.mjs
           who is playing now: src/playing-now.ts, worker/playing-now.ts, worker/join-mail.ts
           question after a battle: src/survey.ts, worker/survey.ts
           Training board: src/training-leaderboard.ts, worker/leaderboard.ts
@@ -51,7 +51,7 @@
           <li>Your settings and progress are saved in your own browser. You can delete them at any time.</li>
           <li>The game sends reports to its server about how it is used and how well it runs. They don't include your name, your email address or your IP address (the number that identifies your internet connection).</li>
           <li>Online, other players see a made-up soldier name, never your real one.</li>
-          <li>The game is an open project, so some reports about errors and performance can be read by anyone. They don't say who you are.</li>
+          <li>The game is an open project, so short notes about errors are posted where anyone can read them. They don't say who you are.</li>
         </ul>
 
         <h2 id="contact">Contact</h2>
@@ -109,7 +109,7 @@
           <li>your type of browser and system, and your country.</li>
         </ul>
         <p id="blocked"><b>Blocked content:</b> for safety, this site only lets your browser load things from a short list of places. If your browser blocks something else, such as a script added by a browser extension, it sends the server a short report. The report has the page you were on, what was blocked and where it came from, sometimes the first few letters of the blocked code, and your type of browser and system.</p>
-        <p><b>Kept for:</b> three months on the game's server. A short note of each kind of error can be kept for longer, so that the developer is told about it only once. <b>Who can see it:</b> anyone, because <a href="#public">copies are put on GitHub</a>.</p>
+        <p><b>Kept for:</b> three months on the game's server. A short note of each kind of error can be kept for longer, so that the developer is told about it only once. <b>Who can see it:</b> only the developer, except for <a href="#public">short notes about errors</a>, which are public.</p>
 
         <h3 id="survey">What you write to us</h3>
         <p>After a battle you play alone, the game may ask, "What would make this better?" You don't have to answer. If you press Send, the server keeps your answer with the map, the mode, the result, the game's version and the hour. It isn't linked to your visit.</p>
@@ -133,7 +133,7 @@
         <h3>What the server keeps</h3>
         <ul>
           <li><b>While you play:</b> your controls, class, votes and soldier, and which players joined together. If you lose connection, your place is held for up to a minute.</li>
-          <li><b>For three months:</b> how well each online battle ran, such as the number of players, connection delay and errors, and which Cloudflare data centers it used. This has no player names or private invite codes. <a href="#public">Copies can be put on GitHub</a>.</li>
+          <li><b>For three months:</b> how well each online battle ran, such as the number of players, connection delay and errors, and which Cloudflare data centers it used. This has no player names or private invite codes.</li>
           <li><b>Reports and votes in public battles:</b> if a player is reported, voted on, or noticed by the game's automatic checks, the server records the player's number in that battle, the reason, and their shots, hits and kills. These are kept with the battle's records above.</li>
         </ul>
 
@@ -150,12 +150,13 @@
         </ul>
 
         <h2 id="public">What anyone can read on GitHub</h2>
-        <p>The game's code and the tools that check it are public on GitHub. Those tools copy some records there, where anyone can read them:</p>
+        <p>The game's code is public on GitHub, and so is its list of problems to fix. When players or the server run into a new error, or one that happens much more often than usual, a short note is posted there. It has:</p>
         <ul>
-          <li>error, crash, blocked content and performance reports, with the details listed under <a href="#reports">Errors and performance</a>;</li>
-          <li>records of how online battles ran, including reports and votes.</li>
+          <li>the error message and where in the game's code it happened;</li>
+          <li>how many times it was reported in the last day;</li>
+          <li>the maps, the types of browser and system, and the versions of the game it happened on.</li>
         </ul>
-        <p>GitHub deletes these copies about three months after they are made. Short summaries of errors posted as GitHub issues have no end date. The record of your visit and your written answers are not copied there.</p>
+        <p>These notes leave out your country, graphics card and IP address. They have no end date. The other reports described on this page are not posted there.</p>
 
         <h2 id="others">Playing on another site</h2>
         <p>If you play {{site.name}} on a site such as CrazyGames or itch.io, that site has its own privacy policy. It covers what that site collects.</p>

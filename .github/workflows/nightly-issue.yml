@@ -11,7 +11,6 @@ on:
       - Co-op profile (live)
       - Co-op simulated match (nightly)
       - Error alerts
-      - Field reports
       - GPU profile
       - GPU runner sweep
       - Play everything (nightly)
