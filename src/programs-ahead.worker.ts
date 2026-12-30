@@ -58,10 +58,8 @@ self.onmessage = async ({ data: { map, gently } }: MessageEvent<{ map: string; g
         while (making.length > ripeMs / pauseMs) gl.deleteProgram(making.shift()!);
       }
     }
-    console.warn(`TEMP programs ahead given at ${Math.round(performance.now())}`);
     if (gently) await rest(ripeMs);
     await finish(0);
   }
-  console.warn(`TEMP programs ahead done at ${Math.round(performance.now())}`);
   self.close();
 };
