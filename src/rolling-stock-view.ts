@@ -18,10 +18,13 @@ export function rollingLine(g: Pick<Game, "map" | "tick" | "localPlayer" | "phas
     const at = rollingAt(track, g.tick),
       lane = rollingLane(g.map, track.id);
     if (!lane || !(at.moving || at.whistled)) continue;
-    const inside = p.x > lane.x0 - beside && p.x < lane.x1 + beside && p.z > lane.z0 - 1 && p.z < lane.z1 + 1,
-      onRails = inside && p.y < groundHeight(p.x, p.z, g.map) + 0.3;
+    // Not up on the footbridge or a wagon.
+    const low = p.y < groundHeight(p.x, p.z, g.map) + 0.3,
+      inside = p.x > lane.x0 - beside && p.x < lane.x1 + beside && p.z > lane.z0 - 1 && p.z < lane.z1 + 1,
+      onRails = inside && low;
     if (onRails) return at.moving ? "ON THE RAILS · GET CLEAR" : `ON THE RAILS · GET CLEAR · ${Math.ceil(at.next / 30)}`;
-    if (at.whistled && Math.abs(p.x - (lane.x0 + lane.x1) / 2) < 7) return `${track.name.toUpperCase()} · WAGONS MOVING`;
+    // While they roll as well as before: stepping in front of one is what kills.
+    if (low && Math.abs(p.x - (lane.x0 + lane.x1) / 2) < 7) return "WAGONS MOVING · KEEP OFF THE RAILS";
   }
 }
 

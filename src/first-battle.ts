@@ -3,6 +3,7 @@
 // back to what he needs for it. Everything here reads the battle and changes
 // none of it. The view is src/app/first-battle-view.ts.
 import { angleDelta } from "./awareness";
+import { carriedFlag, flagPosition } from "./ctf";
 import { flagContains } from "./domination";
 import { targetable } from "./downed";
 import { dist } from "./engine/vec";
@@ -36,6 +37,7 @@ export const firstBattleRules = {
 export type FirstStep =
   | { do: "move" }
   | { do: "shoot" }
+  | { do: "steal"; id: string; metres: number }
   | { do: "wait"; flag: Sector }
   | { do: "go"; flag: Sector; metres: number; defend: boolean; stair?: Way["stair"] };
 
@@ -67,6 +69,19 @@ export class FirstBattle {
     this.target = undefined;
   }
 
+  /** The nearest enemy flag nobody holds, where the battle is for flags carried home. */
+  private flagToSteal(g: Game) {
+    const p = g.localPlayer;
+    if (!g.ctf || g.mission || carriedFlag(g, p)) return;
+    let best: { id: string; at: { x: number; z: number }; metres: number } | undefined;
+    for (const f of g.ctf.flags) {
+      const at = f.team !== p.team && (f.state === "home" || f.state === "dropped") ? flagPosition(g, f) : undefined,
+        metres = at ? dist(p, at) : Infinity;
+      if (at && metres < (best?.metres ?? Infinity)) best = { id: f.id, at, metres };
+    }
+    return best;
+  }
+
   /** Whether the HUD keeps to what a first battle needs. */
   plain(g: Pick<Game, "tick">) {
     const r = firstBattleRules;
@@ -78,6 +93,8 @@ export class FirstBattle {
     const p = g.localPlayer;
     if (e.type === "damage" && e.source === p.id && e.actor !== p.id) this.hit = true;
     if (e.type === "death" && e.killer === p.id && e.actor !== p.id) this.fought = true;
+    // Picking the enemy's flag up is learning it; from there his own prompt sends him home (src/ctf-hud.ts).
+    if (e.type === "flag" && e.action === "take" && e.actor === p.id) this.flags++;
     if (e.type === "capture" && e.team === p.team && p.hp > 0) {
       const flag = g.sectors.find((s) => s.id === e.sector);
       if (flag && flagContains(g, p, flag)) this.flags++;
@@ -113,6 +130,8 @@ export class FirstBattle {
       }
       if (g.tick - this.enemySeen < firstBattleRules.shootHoldTicks) return { do: "shoot" };
     }
+    const steal = this.flagToSteal(g);
+    if (steal) return { do: "steal", id: steal.id, metres: Math.max(5, Math.round(steal.metres / 5) * 5) };
     if (!this.toFlags(g)) return;
     const flag = this.flagFor(g, p);
     // On the flag its own prompt says to stay (src/app/hud.ts).
@@ -125,7 +144,10 @@ export class FirstBattle {
 
   /** Which way to look as he comes back: to the flag he is to go to, or the stair that leads to it. He fell looking anywhere, and may come back facing a wall. */
   lookBack(g: Game): number | undefined {
-    if (!this.learning || !this.toFlags(g)) return;
+    if (!this.learning) return;
+    const steal = this.flagToSteal(g);
+    if (steal) return Math.atan2(steal.at.x - g.localPlayer.x, g.localPlayer.z - steal.at.z);
+    if (!this.toFlags(g)) return;
     const p = g.localPlayer,
       flag = this.flagFor(g, p);
     if (!flag) return;
