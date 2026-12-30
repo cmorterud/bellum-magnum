@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { keepAnswerMs, type Kept } from "./health-kept";
 import { joinMail, type JoinMailEnv } from "./join-mail";
 import { callerAddress, overLimit } from "./limits";
 import { originAllowed, requestOrigin } from "./origins";
@@ -158,6 +159,17 @@ export class PlayingNow extends DurableObject<PlayingEnv> {
         this.battles.delete(battle);
         this.ctx.storage.sql.exec(`DELETE FROM battles WHERE battle = ?`, battle);
       }
+  }
+
+  /** The health page's last answers (worker/health-kept.ts), so that every copy of the Worker shares them. */
+  async healthKept(now = Date.now()): Promise<Kept[]> {
+    const all = await this.ctx.storage.list<Kept>({ prefix: "health " });
+    const old = [...all].filter(([, k]) => Math.max(k.at, k.refused?.at ?? 0) <= now - keepAnswerMs).map(([key]) => key);
+    if (old.length) await this.ctx.storage.delete(old);
+    return [...all.values()].filter((k) => !old.includes(`health ${k.name}`));
+  }
+  async keepHealth(kept: Kept): Promise<void> {
+    await this.ctx.storage.put(`health ${kept.name}`, kept);
   }
 
   /** `since`: when the reader's day began. */

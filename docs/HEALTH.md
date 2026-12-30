@@ -32,9 +32,11 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 
 ## Where it goes
 
-`worker/visits.ts` checks each event and writes it to the Analytics Engine dataset `visits`, kept three months, with the browser and system family and no address or country. `worker/health.ts` reads it back, with the field reports and room statistics, through the Worker's Analytics SQL binding (`ANALYTICS_SQL` in `worker/wrangler.jsonc`), which needs no token. The questions are in `worker/health-queries.ts` and the rules for "fine", "look" and "wrong" in `worker/health-report.ts`. What can't be read is shown as unknown, never as fine. Answers are kept for 30 seconds.
+`worker/visits.ts` checks each event and writes it to the Analytics Engine dataset `visits`, kept three months, with the browser and system family and no address or country. `worker/health.ts` reads it back, with the field reports and room statistics, through the Worker's Analytics SQL binding (`ANALYTICS_SQL` in `worker/wrangler.jsonc`), which needs no token. The questions are in `worker/health-queries.ts` and the rules for "fine", "look" and "wrong" in `worker/health-report.ts`. What can't be read is shown as unknown, never as fine.
 
-The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type. It also answers about half the time from a copy with rows missing, and doesn't say so, so `worker/health.ts` asks every question three to seven times and takes the answer given most often, never an empty one while there is another.
+Cloudflare limits how often an account may ask, without saying how often. On 29 December 2026 one open page asked everything three to seven times every 30 seconds, and in the evening every question was refused. So `worker/health-kept.ts` asks each question only as often as its answer changes, from every minute (visits) to every 15 (the month's use), and all copies of the Worker share the answers through the `PlayingNow` object. After a refusal it waits, 1 minute at first and up to 15, and the page shows the last good answers, how old they are and what Cloudflare said. The records themselves are written another way and don't depend on it.
+
+The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type. It also answers about half the time from a copy with rows missing, and doesn't say so, so `worker/health-kept.ts` asks every question three to seven times and takes the answer given most often, never an empty one while there is another.
 
 A Play press that never opened a battle and a "page crashed" report can be the same event seen twice, so don't add them up.
 

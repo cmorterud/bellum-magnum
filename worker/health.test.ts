@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { minuteNumbers, type VisitEvent } from "../src/visit-events";
-import { healthReport, healthRequest, likeliest, type HealthEnv } from "./health";
+import { healthReport, healthRequest, type HealthEnv } from "./health";
+import { likeliest, type Kept, type Shelf } from "./health-kept";
 import { healthQueries } from "./health-queries";
 import { healthChecks, loadIsBad, loadList, loadSummary, sameErrors, visitList, type EventRow, type LoadRow } from "./health-report";
 import { visitPoint, visitRequest, type VisitsEnv } from "./visits";
@@ -210,6 +211,75 @@ describe("the page", () => {
     };
     const env = { ANALYTICS_SQL: { query } } as unknown as HealthEnv;
     expect((await healthReport(env, now * 1000, now - 3600)).loads).toMatchObject({ presses: 1, opened: 1 });
+  });
+  describe("when Cloudflare refuses questions", () => {
+    const minute = 60_000,
+      start = now * 1000;
+    function database() {
+      const db = { asks: 0, refuses: false };
+      const query = async ({ query }: { query: string }) => {
+        db.asks++;
+        if (db.refuses) throw new Error("rate limiter budget depleted");
+        const data = query.includes("double3 > 0") ? [load("press", 0), load("battle", 9, 9)] : [{ people: 1 }];
+        return { data, rows: data.length, statistics: {} };
+      };
+      return { db, env: { ANALYTICS_SQL: { query } } as unknown as HealthEnv };
+    }
+    it("asks each question no more often than its answer changes", async () => {
+      const { db, env } = database(),
+        memory = new Map<string, Kept>();
+      // An hour of a page that looks every 30 seconds.
+      for (let t = 0; t < 60 * minute; t += minute / 2) await healthReport(env, start + t, now - 3600, memory);
+      // Within what Cloudflare's other analytics API allows in five minutes: 300.
+      expect(db.asks / 12).toBeLessThan(100);
+    });
+    it("shows the last good answers and says how old they are and why", async () => {
+      const { db, env } = database(),
+        memory = new Map<string, Kept>();
+      expect((await healthReport(env, start, now - 3600, memory)).refused).toBeNull();
+      db.refuses = true;
+      const reply = await healthReport(env, start + 20 * minute, now - 3600, memory);
+      expect(reply.loads).toMatchObject({ presses: 1, opened: 1 });
+      expect(reply.refused).toEqual({ why: "Error: rate limiter budget depleted", oldest: start });
+      const said = reply.checks.find((c) => c.id === "records")!;
+      expect(said).toMatchObject({ level: "unknown" });
+      expect(said.text).toContain("20 minutes old");
+      db.refuses = false;
+      expect((await healthReport(env, start + 22 * minute, now - 3600, memory)).refused).toBeNull();
+    });
+    it("asks less and less while it is refused", async () => {
+      const { db, env } = database(),
+        memory = new Map<string, Kept>();
+      db.refuses = true;
+      const during = async (from: number, to: number) => {
+        const before = db.asks;
+        for (let t = from; t < to; t += minute / 2) await healthReport(env, start + t, now - 3600, memory);
+        return db.asks - before;
+      };
+      // Three tries of each of the 12 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
+      expect(await during(0, 30 * minute)).toBe(5 * 36);
+      expect(await during(30 * minute, 60 * minute)).toBe(2 * 36);
+    });
+    it("shares the answers between copies of the Worker, and does without when the store fails", async () => {
+      const { db, env } = database(),
+        store = new Map<string, Kept>();
+      const shelf: Shelf = { healthKept: async () => [...store.values()], keepHealth: async (k) => void store.set(k.name, k) };
+      const shared = { ...env, PLAYING_NOW: { getByName: () => ({ ...shelf, report: async () => null }) } } as unknown as HealthEnv;
+      await healthReport(shared, start, now - 3600);
+      const before = db.asks;
+      expect((await healthReport(shared, start + 1000, now - 3600)).loads).toMatchObject({ presses: 1 });
+      expect(db.asks).toBe(before);
+      const broken = {
+        ...env,
+        PLAYING_NOW: {
+          getByName: () => ({
+            healthKept: () => Promise.reject(new Error("old code")),
+            keepHealth: () => Promise.reject(new Error("old code")),
+          }),
+        },
+      };
+      expect((await healthReport(broken as unknown as HealthEnv, start, now - 3600)).loads).toMatchObject({ presses: 1 });
+    });
   });
   it("asks the battle servers for their hours", async () => {
     const env = {
