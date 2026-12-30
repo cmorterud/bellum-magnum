@@ -365,7 +365,13 @@ export type ClosestFound = { at: Vec; i: number | undefined; revision?: number; 
 export const closestMemoSize = 4096;
 export const closestMemo = new WeakMap<
   object,
-  { revision: number; found: Map<string, ClosestFound>; unfinished?: Map<string, ClosestProgress> }
+  {
+    revision: number;
+    found: Map<string, ClosestFound>;
+    unfinished?: Map<string, ClosestProgress>;
+    // Answers of nodeAmong, kept while the world stays as it is.
+    among?: Map<string, number | undefined>;
+  }
 >();
 // A lookup from a spot no node can be walked to from is the dearest thing a
 // bot does (every candidate from the spot and from sixteen spots round it,
@@ -438,6 +444,7 @@ export function carryClosestMemo(graph: object | undefined, revision: number, bo
   const memo = graph && closestMemo.get(graph);
   if (!memo || memo.revision !== revision - 1) return;
   memo.revision = revision;
+  memo.among = undefined;
   if (!bounds) {
     memo.found.clear();
     return;
@@ -516,6 +523,32 @@ export function rememberedClosest(available: NavigationGraph, world: NavWorld, p
   answers.set(key, found);
   return found.i;
 }
+// The nearest node of one component that can be walked to from `p`. A spot in a
+// doorway can step out either way, and its nearest node may be in a room that has
+// been cut off: Ypres's Borry Farm flag stands at a pillbox door, and once shells
+// had shut the pillbox no route led to the flag from the open field beside it.
+function nodeAmong(available: NavigationGraph, world: NavWorld, p: Vec, component: ArrayLike<number>, wanted: number): number | undefined {
+  const memo = closestMemo.get(available),
+    key = wanted + "@" + p.x.toFixed(2) + "," + p.z.toFixed(2) + "," + (p.y === undefined ? "" : p.y.toFixed(2)),
+    among = memo && (memo.among ??= new Map());
+  if (among?.has(key)) return among.get(key);
+  const found = nearestCandidates(available.nodes, p).find((c) => component[c.i] === wanted && world.walk(p, available.nodes[c.i]))?.i;
+  if (among && among.size >= closestMemoSize) among.clear();
+  among?.set(key, found);
+  return found;
+}
+// The nodes a route from `a` to `b` runs between, or undefined where none does.
+function routeEnds(available: NavigationGraph, world: NavWorld, a: Vec, b: Vec): { start: number; goal: number } | undefined {
+  const start = rememberedClosest(available, world, a),
+    goal = rememberedClosest(available, world, b);
+  if (start === undefined || goal === undefined) return undefined;
+  // Different components can never connect: skip a search that would visit
+  // every node it can reach before failing.
+  const component = navigationComponents(available);
+  if (component[start] === component[goal]) return { start, goal };
+  const beside = nodeAmong(available, world, b, component, component[start]);
+  return beside === undefined ? undefined : { start, goal: beside };
+}
 // The last finished graph, or for an unchanged world the shared one (built on
 // demand); undefined while a changed world's first rebuild runs.
 function finishedGraph(world: NavWorld) {
@@ -527,13 +560,7 @@ function finishedGraph(world: NavWorld) {
 export function routesJoin(a: Vec, goals: readonly Vec[], world: NavWorld): boolean | undefined {
   const available = finishedGraph(world);
   if (!available) return undefined;
-  const from = rememberedClosest(available, world, a);
-  if (from === undefined) return false;
-  const component = navigationComponents(available);
-  return goals.some((b) => {
-    const to = rememberedClosest(available, world, b);
-    return to !== undefined && component[to] === component[from];
-  });
+  return goals.some((b) => routeEnds(available, world, a, b) !== undefined);
 }
 // Whether the node routes from `a` start at can be walked to from `a` itself,
 // rather than only from a clear spot beside it (closestNode's later stages).
@@ -573,14 +600,9 @@ export function pathfind(
   const available = deferred ? finishedGraph(world) : graph(world);
   if (!available) return through();
   const { nodes, edges } = available;
-  const closest = (p: Vec) => rememberedClosest(available, world, p);
-  const start = closest(a),
-    goal = closest(b);
-  if (start === undefined || goal === undefined) return through();
-  // Different components can never connect: skip a search that would visit
-  // every node it can reach before failing.
-  const component = navigationComponents(available);
-  if (component[start] !== component[goal]) return through();
+  const ends = routeEnds(available, world, a, b);
+  if (!ends) return through();
+  const { start, goal } = ends;
   const own = world.edgeCost;
   // Bots' searches (the deferred ones) open at most budget.searchNodes nodes.
   // One cut short leads toward the goal as far as it got, and the walker asks

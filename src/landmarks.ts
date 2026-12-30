@@ -446,7 +446,8 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
     // The flag stands in the farmyard on the house's south side: its ring
     // takes in the ruin's south rooms and the yard, open to the sky.
     landmarks.push({ id: "E", name: "Beck House", kind: "farmhouse", radius: 7, x: beck.x, z: beck.z - beck.d / 2 - 3.5 });
-    pillbox("E", "E", near({ x: beck.x - 12, z: beck.z - 3 }, map.layoutBend ? 5 : 1));
+    // Far enough out for its door, at the back, to open on the yard and not on the house.
+    pillbox("E", "E", farms ? near({ x: beck.x - 15, z: beck.z - 3 }, 2) : near({ x: beck.x - 12, z: beck.z - 3 }, map.layoutBend ? 5 : 1));
   }
 
   // F: Borry Farm. Two pillboxes stand in the farmyard, the flag between and behind them.

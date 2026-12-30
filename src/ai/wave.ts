@@ -48,6 +48,9 @@ export const waveRules = {
   // or the first of them has waited this long and at least `few` are with him.
   waitTicks: 22 * 30,
   few: 6,
+  // After twice that wait it goes with this many. A big push that wanted 12 stood 11 strong in
+  // Borry Farm's trench for twenty minutes, its other places kept for men who never came (2026-12-30).
+  atLast: 3,
   // The run lasts until he is this near the flag, or this long.
   close: 15,
   goTicks: 22 * 30,
@@ -259,9 +262,10 @@ function formUp(
     if (g.tick >= until - waveRules.lullGuns && ready.length) prepared(g, team, wave);
     return wave;
   }
-  const long = wave.waiting >= 0 && g.tick - wave.waiting >= rule.waitTicks;
+  const waited = wave.waiting >= 0 ? g.tick - wave.waiting : 0,
+    few = waited >= 2 * rule.waitTicks ? waveRules.atLast : waited >= rule.waitTicks ? rule.few : Infinity;
   // The first after a lull goes with whoever is up.
-  const enough = until >= 0 ? ready.length > 0 : ready.length >= living * rule.share || (long && ready.length >= rule.few);
+  const enough = until >= 0 ? ready.length > 0 : ready.length >= living * rule.share || ready.length >= few;
   if (!enough || (!flag.contested && !prepared(g, team, wave))) return wave;
   sendWave(g, team, waves, wave, ready);
   return undefined;
