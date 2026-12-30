@@ -1,1 +1,0 @@
-import{longYpresMap as e,ypresMap as t}from"./ypres-map-BLThJkEZ.js";const n=n=>n===t?e:void 0;export{n as wideFlagsOf};
