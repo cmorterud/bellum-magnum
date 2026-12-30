@@ -5,7 +5,7 @@ import { nextBattles } from "../next-battle";
 import { lightBattle } from "../light-battle";
 import { lostBattle, phoneQuery } from "./start";
 import { takeWholeScreen } from "./whole-screen";
-import { ClimbAhead, dragged, promptNames, push, thumbRules, turnFor } from "./thumbs";
+import { ClimbAhead, comeRound, dragged, followRules, promptNames, push, thumbRules, turnFor } from "./thumbs";
 
 afterEach(() => {
   phoneVisit.on = false;
@@ -108,6 +108,14 @@ it("climbs what he is pushed against, once, and only when it stops him", () => {
   expect(climb.step(later + ms - 1, 1, 3, ledge)).toBe(false);
   expect(climb.step(later + ms, 1, 0, ledge)).toBe(false);
   expect(climb.step(later + 2 * ms, 1, 0, () => false)).toBe(false);
+});
+
+it("brings the view round to where he walks, the short way and without a jump", () => {
+  expect(comeRound(followRules.free * 0.9, 1)).toBe(0);
+  expect(comeRound(3, 1 / 60)).toBeCloseTo(followRules.most / 60);
+  expect(comeRound(Math.PI * 2 - 1, 1 / 60)).toBeLessThan(0);
+  // A slow frame doesn't carry it past.
+  expect(comeRound(0.2, 5)).toBeCloseTo(0.2 - followRules.free);
 });
 
 it("turns the view with the right thumb, finer in the sights", () => {

@@ -22,11 +22,11 @@ import { planMantle } from "../movement";
 import { inputNames } from "../input-names";
 import { scoped } from "../loadouts";
 import { type PadHost, PadPlay } from "./pad-play";
-import { phoneVisit } from "../phone-visit";
+import { autoMoveAsked, phoneVisit } from "../phone-visit";
 import { el, mortarMap } from "./page-shell";
 import { flownIn } from "../missions/brief";
 import { crewOf } from "../missions/dawn/state";
-import { coopMode, demo } from "./params";
+import { coopMode, demo, params } from "./params";
 import { training } from "./page-map";
 import { shownCourse } from "./training-page";
 import {
@@ -580,5 +580,6 @@ const hands: PadHost = {
 setPadPlay(new PadPlay(hands));
 if (phoneVisit.on)
   void import("../phone/touch-play").then(
-    ({ TouchPlay }) => new TouchPlay(hands, padPlay!, { buttons, inputNames, setsUpKit, gasMap, planMantle }),
+    ({ TouchPlay }) =>
+      new TouchPlay(hands, padPlay!, { buttons, inputNames, setsUpKit, gasMap, planMantle, autoMove: autoMoveAsked(params) }),
   );
