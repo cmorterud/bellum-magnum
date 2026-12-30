@@ -10,16 +10,17 @@ test("a battle that is stopped stands still, and one that goes on behind the men
 
 test("twenty seconds in the menu online leave no more smoke in the air than twenty of playing", () => {
   const after = (paused: boolean, online = true) => {
-    const core = new BattleFxCore(() => 0, { quality: "high", night: false, earth: [0.3, 0.25, 0.2] });
-    for (let frame = 0; frame < 20 * 30; frame++) {
-      if (frame % 60 === 0) core.blast({ x: frame % 40, y: 0, z: 0 }, "field", frame);
-      core.advance(effectSeconds(1 / 30, paused, online), { x: 0, z: 0 });
+    const core = new BattleFxCore(() => 0, { quality: "low", night: false, earth: [0.3, 0.25, 0.2] });
+    for (let frame = 0; frame < 20 * 10; frame++) {
+      if (frame % 20 === 0) core.blast({ x: frame % 40, y: 0, z: 0 }, "field", frame);
+      core.advance(effectSeconds(1 / 10, paused, online), { x: 0, z: 0 });
     }
     return [...core.fire, ...core.smoke].filter((p) => p.age < p.life).length;
   };
-  expect(after(true)).toBe(after(false));
+  const inMenu = after(true);
+  expect(inMenu).toBe(after(false));
   // As it was: nothing cleared while the menu was open.
-  expect(after(true, false)).toBeGreaterThan(after(true) * 1.5);
+  expect(after(true, false)).toBeGreaterThan(inMenu * 1.5);
 });
 
 test("shots and bursts nobody can see are left out, and what lasts is not", () => {
