@@ -851,7 +851,7 @@ export function* buildNoMansLand(self: Renderer): Work {
 // `near` is where a blast landed: only the segments it cut, and those within
 // 10 m, are laid again on the cratered ground.
 export function buildWireBelts(self: Renderer, near?: { x: number; z: number }, laid?: LaidSegment[]) {
-  if (!hasWire(self.map)) return;
+  if (near ? !self.map.wireBelts?.length : !hasWire(self.map)) return;
   if (near && self.wireBelts?.relay(self.map, near)) return;
   self.wireBelts?.root.destroy();
   self.wireBelts = new WireBelts(

@@ -325,13 +325,17 @@ window.addEventListener("keydown", (e) => {
     if (buttons.building && /^Digit[1-9]$/.test(e.code)) {
       const kinds = buildChoices(game),
         n = Number(e.code.slice(5)) - 1;
-      if (kinds[n]) buttons.building = kinds[n];
-      else if (n === kinds.length && holdOwnGun()) {
+      if (kinds[n]) {
+        buttons.building = kinds[n];
+        return;
+      }
+      if (n === kinds.length && holdOwnGun()) {
         openBuilding(false);
         if (game.emplacements.has(player.id)) buttons.kitCommand = "pack";
         else buttons.placingGun = true;
+        return;
       }
-      return;
+      // A number that chooses nothing here keeps its own meaning, such as the aeroplane's gun.
     }
   }
   if (
