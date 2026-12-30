@@ -65,6 +65,9 @@
 .phone-play .first-step { padding: 5px 10px; font-size: 12px; letter-spacing: .03em; }
 .phone-play .first-step kbd { font-size: 11px; }
 .phone-play .hud-news { width: 300px; }
+/* What stands over the flag straight ahead needs the room: the opening card has told him his name, and the strip says what to do. */
+.phone-play .identity-notice, .phone-play .objective.active .verb { display: none; }
+.phone-play .objective.active .pin { width: 26px; height: 26px; }
 .phone-play .death-card { left: calc(var(--in-left) + 110px); bottom: var(--in-bottom); }
 
 /* Small phones held sideways: all of it closer in, and the lines in the middle clear of Bomb and Use. */

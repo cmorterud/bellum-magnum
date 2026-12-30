@@ -45,6 +45,41 @@ export interface Inset {
   bottom: number;
   left: number;
 }
+/** A phone, or a window about as small. */
+const small = (width: number, height: number) => Math.min(width, height) < 600;
+
+/**
+ * The part of the screen a flag's marker may stand in. `seen`: inside it the marker stays over the flag itself.
+ * `edge`: where it is pinned with an arrow once the flag is outside. The large screen's margins left a phone
+ * no room at all, so there every marker was pinned to one spot in the middle, wherever its flag was.
+ */
+export function markerRoom(width: number, height: number, touch = false): { seen: Inset; edge: Inset } {
+  // The right edge stops short of the minimap and the kill feed.
+  const roomy = { top: 232, right: 280, bottom: 200, left: 70 };
+  if (!small(width, height)) return { seen: roomy, edge: roomy };
+  if (height > width) {
+    const seen = { top: 210, right: 40, bottom: touch ? 330 : 200, left: 40 };
+    return { seen, edge: seen };
+  }
+  // Below the strip of flags; pinned, also clear of the line under the sights and of the buttons round the right thumb.
+  const seen = { top: 0.37 * height, right: 40, bottom: 0.26 * height, left: 40 };
+  return { seen, edge: { ...seen, right: touch ? 330 : 90, bottom: 0.44 * height } };
+}
+
+/** How far round the middle of the screen marks fade, so that none hides what he aims at. */
+export function sightsRoom(width: number, height: number) {
+  const k = small(width, height) ? Math.min(width, height) / 800 : 1;
+  return { x: 160 * k, y: 120 * k };
+}
+
+/** The marker of the flag he is sent to, lifted over the sights instead of fading there, when he looks straight at it. */
+export function aboveSights<P extends { x: number; y: number }>(at: P, width: number, height: number): P {
+  const room = sightsRoom(width, height),
+    dx = (at.x - width / 2) / room.x,
+    dy = (at.y - height / 2) / room.y;
+  if (Math.abs(dx) >= 1 || dy > 0.1 || dy < -1) return at;
+  return { ...at, y: Math.min(at.y, height / 2 - 0.85 * room.y * Math.sqrt(1 - dx * dx)) };
+}
 export function edgePoint(bearing: number, width: number, height: number, inset: Inset) {
   const left = inset.left,
     right = width - inset.right,
