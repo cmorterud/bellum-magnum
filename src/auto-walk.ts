@@ -20,6 +20,7 @@ import { mindTheWagons } from "./rolling-stock";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { smokeBlocks } from "./smoke";
+import { wayTo } from "./stairways";
 
 export const autoWalkRules = {
   /** Ticks between looks round for a new goal, or a new way to the same one. */
@@ -95,7 +96,7 @@ export function autoGoal(g: Game, p: Soldier, now = ""): Goal | undefined {
     .map((s) => ({
       s,
       wanted: s.owner !== p.team || s.contested,
-      away: dist(p, s) - (s.contested ? r.contested : 0) - (now === `flag${s.id}` ? r.switchMetres : 0),
+      away: wayTo(g.map, p, s).metres - (s.contested ? r.contested : 0) - (now === `flag${s.id}` ? r.switchMetres : 0),
     }))
     .sort((a, b) => Number(b.wanted) - Number(a.wanted) || a.away - b.away);
   return flags[0] && { at: flags[0].s, key: `flag${flags[0].s.id}`, arrive: r.arrive };

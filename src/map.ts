@@ -526,6 +526,8 @@ export interface MapDefinition {
   woodland?: Woodland;
   // `draw`: metres nearer than it is that bots count this flag while the other side holds it.
   sectors: (Vec & { id: string; name?: string; home?: "blue" | "red"; draw?: number })[];
+  // The stairs between its floors, where flags stand on more than one (src/stairways.ts).
+  stairways?: import("./stairways").Stairway[];
   boxes: Box[];
   vegetation?: Box[];
   destruction?: DestructionState;

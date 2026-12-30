@@ -11,7 +11,9 @@ export function firstStepHTML(step: FirstStep | undefined, settings: Pick<Contro
   if (step.do === "move") return `${key(moveLabel(settings))} MOVE ${run} RUN`;
   if (step.do === "shoot") return `ENEMY! ${key(aimName())} AIM ${key(fireName())} SHOOT`;
   if (step.do === "wait") return `WHEN THE WHISTLE BLOWS, RUN TO FLAG <b>${step.flag.id}</b>`;
-  return `${step.defend ? "DEFEND" : "TAKE"} FLAG <b>${step.flag.id}</b> · ${step.metres} m ${run} RUN`;
+  // With the stairs to tell of, the line has no room left on a phone for the key.
+  const stair = step.stair ? ` ${step.stair.up ? "UP" : "DOWN"} THE STAIRS` : "";
+  return `${step.defend ? "DEFEND" : "TAKE"} FLAG <b>${step.flag.id}</b>${stair} · ${step.metres} m${stair ? "" : ` ${run} RUN`}`;
 }
 
 export class FirstBattleView {

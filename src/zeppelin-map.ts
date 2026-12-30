@@ -10,8 +10,10 @@ import {
   undersideAnchors,
   undersideLevel,
   undersidePlan,
+  undersideStairs,
 } from "./zeppelin-underside";
-import type { Vec } from "./engine/vec";
+import type { V3, Vec } from "./engine/vec";
+import type { Stairway } from "./stairways";
 
 // Zeppelin: an 8v8 Domination map aboard a German naval airship drifting above
 // the clouds at dusk. Three lanes run its length one above another: the keel
@@ -520,6 +522,8 @@ const spaces: Volume[] = [
   volume(bombBay, keel, atriumCeiling),
   volume(outerOf(bayTower), bayTower.base - floorThickness, deckUnderside),
   volume(outerOf(gunTower), gunTower.base - floorThickness, deckUnderside),
+  // The gun tower's door, through the gallery's side wall. The bay tower's opens inside the bay.
+  volume({ x0: -23, x1: -23 + landingDepth, z0: gunTower.interior.z1, z1: galleryWalk.z0 }, gallery, gallery + 2.3),
   ...bombDoors.map((r) => volume(r, -3, keel)),
 ];
 
@@ -709,6 +713,19 @@ const looseCrates = [
   { id: id.replace("zep-", "zep-bow-"), slide: -slide },
 ]);
 
+// The stairs of the stern half, a step off each end. A tower winds, so its walk is longer than it looks.
+const sternStairways: Stairway[] = [
+  { foot: { x: -50.4, z: 1.6, y: keel }, head: { x: -50.4, z: 2.6, y: gallery }, metres: 14 },
+  { foot: { x: -50.4, z: 2.6, y: gallery }, head: { x: -58, z: 1.6, y: top }, metres: 20 },
+  { foot: { x: -9, z: -1.6, y: gallery }, head: { x: -3.6, z: -3.1, y: top }, metres: 20 },
+  { foot: { x: -22, z: -1.6, y: gallery }, head: { x: -16.6, z: -3.1, y: top }, metres: 20 },
+  { foot: { x: bayStair.foot - 0.7, z: 3.9, y: keel }, head: { x: -0.5, z: 3.9, y: gallery } },
+  { foot: { x: -35.2, z: 3.3, y: keel }, head: { x: -26.4, z: 3.3, y: gallery } },
+  { foot: { x: -24.8, z: -3.3, y: keel }, head: { x: -33.6, z: -3.3, y: gallery } },
+  { foot: { x: sternHatch.x0 - 0.6, z: 1.1, y: undersideLevel }, head: { x: sternHatch.x1 + 0.6, z: 1.1, y: keel } },
+];
+const turnEnd = (p: V3): V3 => ({ x: -p.x, z: -p.z, y: p.y });
+
 export const zeppelinMap: MapDefinition = {
   id: "zeppelin",
   name: "Zeppelin",
@@ -757,6 +774,12 @@ export const zeppelinMap: MapDefinition = {
     every: listing.every,
     move: 1.8,
   })),
+  stairways: [
+    ...sternStairways,
+    ...sternStairways.map((s) => ({ ...s, foot: turnEnd(s.foot), head: turnEnd(s.head) })),
+    // Down outside from two of the engine cars.
+    ...undersideStairs.map((x) => ({ foot: { x: x + 8.1, z: 9.1, y: undersideLevel }, head: { x: x - 0.5, z: 9.1, y: keel } })),
+  ],
   sectors: flags,
   navigationPoints: shipAnchors(),
   buildings: [],
