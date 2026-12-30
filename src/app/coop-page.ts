@@ -23,6 +23,7 @@ import { fieldById } from "../site/catalogue";
 import { raiseCover } from "../loading-cover";
 import { coverCard } from "../site/card";
 import { missionReturn } from "./mission-view";
+import { playsAnyway } from "../device-gate";
 import { ownThenEnemy } from "../team-colors";
 import { factions, factionFor } from "../loadouts";
 import { mapTraits } from "../map-traits";
@@ -126,6 +127,8 @@ export function openCoopSetup(mapId: string, side: "blue" | "red", message: stri
 export function leaveFor(query: URLSearchParams, eyebrow: string, replace = false) {
   const field = fieldById(query.get("map"));
   if (field) raiseCover(coverCard(eyebrow, field));
+  // Or the next page would tell him once more that he needs a computer.
+  if (params.has(playsAnyway)) query.set(playsAnyway, "1");
   const go = () => (replace ? location.replace(`?${query}`) : location.assign(`?${query}`));
   requestAnimationFrame(() => setTimeout(go));
 }

@@ -7,7 +7,16 @@ import "./site.css";
 import { basicComputer } from "../basic-computer";
 import { publicAsset } from "../public-assets";
 import { inertOthers, wrapTab } from "../engine/ui/focus-trap";
-import { bindPhoneBanner, bindPhoneNotice, phoneBannerHTML, phoneNoticeHTML, readInputSupport, touchVisit } from "../device-gate";
+import {
+  bindPhoneBanner,
+  bindPhoneNotice,
+  phoneBannerHTML,
+  phoneNoticeHTML,
+  playsAnyway,
+  readInputSupport,
+  touchVisit,
+  windowsComputer,
+} from "../device-gate";
 import { LandingSoundscape } from "../landing-sound";
 import { countPage } from "../analytics";
 import { loadRecord, nameIsStored, saveRecord, settleOpenBattle, type ServiceRecord } from "../career";
@@ -93,6 +102,7 @@ export function startSite(params: URLSearchParams) {
       <a href="${base}map-guide/" target="_blank" rel="noopener">Map guide</a><a href="https://github.com/cmorterud/bellum-magnum" rel="noopener">Source on GitHub</a><a href="${base}privacy/">Privacy and contact</a>
     </div>
   </div>`);
+  let foundMouse = false;
   const main = root.querySelector<HTMLElement>("main")!,
     nav = root.querySelector<HTMLElement>(".site-nav")!,
     play = root.querySelector<HTMLButtonElement>(".nav-play")!;
@@ -102,6 +112,17 @@ export function startSite(params: URLSearchParams) {
     bindPhoneBanner(banner);
     main.before(banner);
     root.classList.add("phone-visit");
+    // He has a mouse after all: the browser didn't say so, or he has just plugged it in.
+    const mouse = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || !readInputSupport().pointerLock) return;
+      root.removeEventListener("pointermove", mouse);
+      if (!touchVisit.notice) return;
+      touchVisit.notice = false;
+      foundMouse = true;
+      banner.remove();
+      root.classList.remove("phone-visit");
+    };
+    root.addEventListener("pointermove", mouse);
   }
   const sound = new LandingSoundscape(!navigator.webdriver);
   play.before(sound.button("nav-sound"));
@@ -158,9 +179,11 @@ export function startSite(params: URLSearchParams) {
           history.replaceState(history.state, "", `${base}?${new URLSearchParams({ map, ...(mode ? { mode } : {}) })}`);
         return phoneDialog(root, () => {
           touchVisit.notice = false;
+          query.set(playsAnyway, "1");
           launch(query, card, putAway);
         });
       }
+      if (foundMouse) query.set(playsAnyway, "1");
       launch(query, card, putAway);
     },
     go(to, hash) {
@@ -272,7 +295,7 @@ const hasTouch = () => readInputSupport().touchPoints > 0;
 /** A phone's Deploy: this needs a computer, with the link to take there. */
 function phoneDialog(root: HTMLElement, anyway: () => void) {
   const dialog = html(`<div class="site-dialog" role="dialog" aria-modal="true" aria-label="Play on a computer">
-    <div class="dialog-scrim" data-close></div><div class="dialog-card">${phoneNoticeHTML(typeof navigator.share === "function", hasTouch())}<button type="button" class="s-text" data-close>Keep looking around</button></div></div>`);
+    <div class="dialog-scrim" data-close></div><div class="dialog-card">${phoneNoticeHTML(typeof navigator.share === "function", hasTouch(), !hasTouch() || windowsComputer(navigator.userAgent))}<button type="button" class="s-text" data-close>Keep looking around</button></div></div>`);
   root.append(dialog);
   const restore = inertOthers(root, dialog);
   const before = document.activeElement as HTMLElement | null;
