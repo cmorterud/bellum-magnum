@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { battlefields } from "./battlefields";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { issuedKits, kitDetail } from "./loadout-picker";
+import { issuedKits, kitDetail, takesKeys } from "./loadout-picker";
 import { weaponTriangles } from "./kit-render";
 import { weaponStats } from "./weapon-stats";
 import { byClass } from "./soldier-classes";
@@ -107,4 +107,13 @@ test("the menu shows six classes and puts every kit inside one", () => {
   expect(classes.find((c) => c.id === "gunner")!.kits).toEqual(["support", "emplacement", "mortar"]);
   // No light machine gun at Gallipoli: the gunner has the other two.
   expect(byClass(issuedKits(map("gallipoli"), "anzac")).find((c) => c.id === "gunner")!.kits).toEqual(["emplacement", "mortar"]);
+});
+
+test("a key pressed by touch or a controller comes from the window, and is no error", () => {
+  // As in a browser, where the window has no closest().
+  expect(takesKeys(new EventTarget())).toBe(false);
+  expect(takesKeys(null)).toBe(false);
+  const inside = (found: unknown) => Object.assign(new EventTarget(), { closest: () => found });
+  expect(takesKeys(inside({}))).toBe(true);
+  expect(takesKeys(inside(null))).toBe(false);
 });
