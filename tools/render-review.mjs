@@ -161,7 +161,8 @@ function overviewColors(png) {
   }
   return { width, height, quantizedColors: colors.size };
 }
-async function until(fn, ms = 45000) {
+// How long something may take is patience with the machine: only what never happens runs it out.
+async function until(fn, ms = 120_000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     try {
@@ -313,14 +314,14 @@ try {
       destination = base + "?" + query;
       await client.send("Page.navigate", { url: destination });
       // Loading the game to its menu takes 15-20 s on a fast machine with
-      // software WebGL and two to three times that on a CI runner, so the
-      // usual 45 s wait is too tight here. A failed start still throws at once.
+      // software WebGL and two to three times that on a CI runner, and one
+      // that was slower still ran out of 120 s twice (2026-12-28). A failed start still throws at once.
       await until(
         () =>
           client.evaluate(
             `(()=>{if(location.href!==${jsLiteral(destination)}||document.readyState!=='complete'||!document.body)return false;if(document.body.innerText.includes('Unable to initialize'))throw Error(document.body.innerText);return document.querySelector('#menu')?.classList.contains('hidden')===false&&document.querySelector('#primary')?.textContent.trim().startsWith(${jsLiteral(map === "training" ? "Start training" : "Play")});})()`,
           ),
-        120000,
+        300_000,
       );
       if (!published) break;
       // The page under test must be the published build, not a cached predecessor.
@@ -453,7 +454,7 @@ try {
         client.evaluate(
           `(async()=>{const a=[...document.querySelectorAll('.playtest a')].find(a=>a.download.endsWith('.json')&&!a.download.endsWith('.perf.json'));if(!a)return null;const l=await(await fetch(a.href)).json();return {startedAt:l.startedAt,summary:l.summary,performance:l.performance,presentation:l.presentation,lastSample:l.samples.at(-1),events:l.events.filter(e=>['artilleryImpact','destruction','capture','death'].includes(e.type))};})()`,
         ),
-      75000,
+      180_000,
     );
     await screenshot(mode === "overview" ? "overview-battle" : "third-person");
     await writeFile(join(out, mode + "-playtest.json"), JSON.stringify(log, null, 2));

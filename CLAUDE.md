@@ -69,7 +69,8 @@ Run the failing tests again while you fix them, not the whole suite; CI runs it 
 ## Pull requests
 
 - One change to a PR, from a branch off the latest `main`. Merge `main` in only when there is a conflict.
-- PR checks stay short: build, tests, speed, one battle in Chrome and the drawing budget. The other browsers, co-op rounds and map checks run only before a deploy, so run what the table above names yourself. Add the `render-maps` label when how a map looks matters.
+- PR checks stay short: build, tests, speed, one battle in Chrome, the HUD overlap check and the drawing budget. The other browsers, co-op rounds and map checks run only before a deploy, so run what the table above names yourself. Add the `render-maps` label when how a map looks matters.
+- A test that can stop a merge or a release gives the same answer every time for the same code (Cody, 2026-12-30). It never depends on luck or on the machine's speed: a wait's limit is patience, minutes long, and a battle it plays goes by a held clock (`tools/held-clock.mjs`). A test that passes on a second try is broken: fix it.
 - Merging deploys nothing. **Production deploy** ships main every night or by hand, and keeps every strict check. If it fails, fix it before other work: nothing ships until it passes.
 - Never skip a test or loosen a limit to get a PR through without saying why in the PR.
 - In a container, Chrome needs `CHROME_PATH` pointing at a wrapper that adds `--no-sandbox`. Headless software rendering tests behaviour, never frame rate.

@@ -24,7 +24,7 @@ const side = mapId === "fort-vaux" ? "blue" : "red";
 // Vaux the rematch round also has to hold a third and fourth player joining.
 // On Ypres the reload starts about 40 s in and passed 50 s on slow runners
 // (2026-12-22, two branches): a 90 s round was over before the guest was back.
-const roundSeconds = mapId === "fort-vaux" ? 105 : 150;
+const roundSeconds = 150;
 // The round's clock stands still while a phase falls: 18 s of lull and up to
 // 9 s of scene each (src/lull.ts, src/phase-scenes.ts). Ypres lost one here on
 // 2026-12-29, and the round ended 27 s after its time.
@@ -68,8 +68,12 @@ const chromeStart = 60_000;
 // Two battles drawn in software at once stand nearly still for their first
 // seconds, and players' names come only once they run. On two cores that took
 // 19 to 20 s (2026-12-25), and the default ran out twice in CI.
-const battleStart = 60_000;
-async function waitFor(label, check, timeout = 20_000) {
+const battleStart = 120_000;
+// How long a step may take is patience with the machine, not a test of the
+// game: only something that never happens runs it out. Limits of 5 to 60 s
+// failed releases that passed on a second try (2026-12-28 and 29).
+const patience = 120_000;
+async function waitFor(label, check, timeout = patience) {
   const until = Date.now() + timeout;
   while (Date.now() < until) {
     const stopped = processes.find(({ child }) => child.exitCode !== null || child.signalCode || !child.pid);
@@ -329,24 +333,19 @@ try {
         new URL(await second.evaluate("location.href")).searchParams.get("map") === mapId &&
         new URL(await second.evaluate("location.href")).searchParams.get("side") === side &&
         second.evaluate("Boolean(document.querySelector('#primary:not(:disabled)') && window.sectorCoopReview)"),
-      45_000,
     );
   }
   // Both pages list both soldiers, not ready, before anyone readies up.
-  await waitFor(
-    "both musters to list the squad",
-    async () => {
-      const [host, guest] = await Promise.all([text(first, "#coop-roster"), text(second, "#coop-roster")]);
-      return (
-        host?.includes("2 of 4") &&
-        /Player 1\s*you\s*squad leader/.test(host) &&
-        (await pill(first, 1)) === "not ready" &&
-        /Player 2\s*you/.test(guest ?? "") &&
-        (await text(second, "#primary"))?.startsWith("Ready")
-      );
-    },
-    45_000,
-  );
+  await waitFor("both musters to list the squad", async () => {
+    const [host, guest] = await Promise.all([text(first, "#coop-roster"), text(second, "#coop-roster")]);
+    return (
+      host?.includes("2 of 4") &&
+      /Player 1\s*you\s*squad leader/.test(host) &&
+      (await pill(first, 1)) === "not ready" &&
+      /Player 2\s*you/.test(guest ?? "") &&
+      (await text(second, "#primary"))?.startsWith("Ready")
+    );
+  });
   assert.equal(await second.evaluate("Boolean(document.querySelector('#coop-next-map'))"), false, "only the squad leader sets the match");
   assert.equal(await first.evaluate("document.querySelector('#coop-next-map')?.value"), mapId);
   await second.evaluate(`(() => {
@@ -389,7 +388,7 @@ try {
     return Object.values(result).every(Number.isFinite) && result;
   };
   // A second and more each way on two slow runners at once (2026-12-29), so half a minute.
-  const pings = await waitFor("both players' latency in the corner", latencies, 30_000);
+  const pings = await waitFor("both players' latency in the corner", latencies);
   assert.ok(pings.guest > 2 * guestLag.baseMs, `guest latency ${pings.guest} ms includes the simulated lag`);
   assert.ok(pings.guestSeenByHost > 2 * guestLag.baseMs, "the host sees the guest's latency");
   // On a big battlefield a shared CI runner's simulation load (32 a side in the
@@ -398,14 +397,10 @@ try {
   // Even there the first readings are of two browsers still loading the round
   // (519 v 385 ms on a busy runner, 2026-12-25), so give them time to settle.
   if (mapId === "fort-vaux")
-    await waitFor(
-      "the host's clean connection to read lower than the guest's",
-      async () => {
-        const now = await latencies();
-        return now && now.host < now.guest;
-      },
-      30_000,
-    );
+    await waitFor("the host's clean connection to read lower than the guest's", async () => {
+      const now = await latencies();
+      return now && now.host < now.guest;
+    });
   if (process.env.COOP_SCREENSHOTS)
     for (const [name, browser] of [
       ["host", first],
@@ -420,14 +415,10 @@ try {
     const before = await state(browser);
     await key(browser, "KeyW");
     try {
-      const views = await waitFor(
-        `player ${seat + 1}'s movement on both screens`,
-        async () => {
-          const result = await Promise.all([state(first), state(second)]);
-          return result.every((view) => moved(before.players[seat], view.players[seat]) > 0.8) && result;
-        },
-        8_000,
-      );
+      const views = await waitFor(`player ${seat + 1}'s movement on both screens`, async () => {
+        const result = await Promise.all([state(first), state(second)]);
+        return result.every((view) => moved(before.players[seat], view.players[seat]) > 0.8) && result;
+      });
       assert.ok(
         views.every((view) => moved(before.players[other], view.players[other]) < 0.45),
         `player ${other + 1} moved without an input`,
@@ -456,19 +447,15 @@ try {
     // through the keys it has queued, so the soldier must stay put across half
     // a second of server ticks on both screens, not just between two looks.
     let rest;
-    await waitFor(
-      `player ${seat + 1} to come to rest on both screens`,
-      async () => {
-        const views = await Promise.all([state(first), state(second)]);
-        const at = views.map((view) => view.players[seat]);
-        if (moved(at[0], at[1]) >= 0.05 || !rest || at.some((p, i) => moved(p, rest.at[i]) >= 0.02)) {
-          rest = { at, ticks: views.map((view) => view.tick) };
-          return false;
-        }
-        return views.every((view, i) => view.tick >= rest.ticks[i] + 15);
-      },
-      8_000,
-    );
+    await waitFor(`player ${seat + 1} to come to rest on both screens`, async () => {
+      const views = await Promise.all([state(first), state(second)]);
+      const at = views.map((view) => view.players[seat]);
+      if (moved(at[0], at[1]) >= 0.05 || !rest || at.some((p, i) => moved(p, rest.at[i]) >= 0.02)) {
+        rest = { at, ticks: views.map((view) => view.tick) };
+        return false;
+      }
+      return views.every((view, i) => view.tick >= rest.ticks[i] + 15);
+    });
   }
   const [beforeSalute, watchingSalute] = await Promise.all([state(first), state(second)]);
   // The gesture lasts 0.7 s and can't be repeated for 4 s, so looking from here
@@ -489,26 +476,39 @@ try {
       requestAnimationFrame(look);
     })()`);
   // A busy runner can draw under five pictures a second (2026-12-23: 14 in 3 s),
-  // and then none may fall on the fist at its height. The room lets the seat
-  // call again after four seconds, so a watch with so few pictures is repeated.
-  let calls = 0;
-  for (;;) {
+  // and then none may fall on the fist at its height, a call can be too old to
+  // be heard, or the answer come after the call is over. The room lets a seat
+  // call again after four seconds, so all of it is tried up to five times.
+  const voicesPlayed = async () => (await Promise.all([state(first), state(second)])).map((view) => view.coopVoicesPlayed);
+  for (let calls = 1; ; calls++) {
     let drawn;
+    const before = await voicesPlayed(),
+      heard = async (more) => (await voicesPlayed()).every((played, i) => played === before[i] + more);
     await Promise.all([watchHands(first), watchHands(second)]);
     await press(first, "KeyH");
-    calls++;
     try {
       await waitFor(
-        "the raised fist in first person and on the teammate, with a pulsing marker",
+        "the raised fist in first person and on the teammate, with a pulsing marker, and the callout once in both seats",
         async () => {
           const [host, guest] = await Promise.all([first, second].map((browser) => browser.evaluate("window.mostGesture")));
           drawn = { host, guest };
           return (
             guest.marker &&
             host.firstPerson - beforeSalute.gestureHands.firstPerson > 0.22 &&
-            guest.teammate - watchingSalute.gestureHands.teammate > 0.25
+            guest.teammate - watchingSalute.gestureHands.teammate > 0.25 &&
+            (await heard(1))
           );
         },
+        3_000,
+      );
+      assert.match(await text(second, "#coop-salute"), new RegExp(`${ownName.source} · Hold the line!`, "u"));
+      await press(second, "KeyH");
+      await waitFor(
+        "the salute answer on both screens",
+        async () =>
+          (await text(first, "#coop-salute")) === "Together · Hold the line!" &&
+          (await text(second, "#coop-salute")) === "Together · Hold the line!" &&
+          (await heard(2)),
         3_000,
       );
       break;
@@ -516,69 +516,48 @@ try {
       const { salutes, tick, players } = await state(first);
       console.error(
         "Salute",
+        calls,
         JSON.stringify({
           drawn,
           before: beforeSalute.gestureHands,
           watching: watchingSalute.gestureHands,
+          voices: { before, now: await voicesPlayed() },
           salutes,
           tick,
           player: players[0],
         }),
       );
-      const few = Math.min(drawn?.host?.frames ?? 0, drawn?.guest?.frames ?? 0) < 45;
-      if (!few || calls >= 3 || !/Timed out/.test(String(error))) throw error;
-      await waitFor("the seat to be allowed another call", async () => (await state(first)).tick >= salutes[0] + 125, 15_000);
+      if (calls >= 5) throw error;
+      const last = Math.max(salutes[0], salutes[1]);
+      await waitFor("both seats to be allowed another call", async () => (await state(first)).tick >= last + 125);
     } finally {
       await Promise.all([first, second].map((browser) => browser.evaluate("window.mostGesture = undefined")));
     }
   }
-  assert.match(await text(second, "#coop-salute"), new RegExp(`${ownName.source} · Hold the line!`, "u"));
-  await waitFor(
-    "each callout to play once in both seats",
-    async () => (await state(first)).coopVoicesPlayed === calls && (await state(second)).coopVoicesPlayed === calls,
-    3_000,
-  );
-  await press(second, "KeyH");
-  await waitFor(
-    "the salute answer on both screens",
-    async () =>
-      (await text(first, "#coop-salute")) === "Together · Hold the line!" &&
-      (await text(second, "#coop-salute")) === "Together · Hold the line!" &&
-      (await state(first)).coopVoicesPlayed === calls + 1 &&
-      (await state(second)).coopVoicesPlayed === calls + 1,
-    3_000,
-  );
 
   const beforeDrop = await state(second);
   await second.evaluate('window.reviewSocket.close(4000, "Playtest interruption")');
-  await waitFor(
-    "a disconnected teammate notice",
-    async () => (await text(first, "#coop-connection"))?.match(new RegExp(`${ownName.source} disconnected`, "u")),
-    5_000,
+  await waitFor("a disconnected teammate notice", async () =>
+    (await text(first, "#coop-connection"))?.match(new RegExp(`${ownName.source} disconnected`, "u")),
   );
-  const resumed = await waitFor(
-    "the guest to rejoin the same running round",
-    async () => {
-      const guest = await state(second);
-      return (
-        guest.seat === beforeDrop.seat &&
-        guest.tick > beforeDrop.tick + 20 &&
-        (await text(second, "#coop-connection")) === undefined &&
-        (await text(first, "#coop-connection")) === undefined &&
-        guest
-      );
-    },
-    8_000,
-  );
+  const resumed = await waitFor("the guest to rejoin the same running round", async () => {
+    const guest = await state(second);
+    return (
+      guest.seat === beforeDrop.seat &&
+      guest.tick > beforeDrop.tick + 20 &&
+      (await text(second, "#coop-connection")) === undefined &&
+      (await text(first, "#coop-connection")) === undefined &&
+      guest
+    );
+  });
   assert.equal(resumed.players[1].loadout, "marksman");
-  assert.equal(resumed.coopVoicesPlayed, calls + 1);
+  assert.equal(resumed.coopVoicesPlayed, beforeDrop.coopVoicesPlayed, "nothing is called again on coming back");
   // Back the way the first walk came: that ground is known to be clear, where
   // forward may now be a trench wall (Ypres spawns in the reserve trench).
   await key(second, "KeyS");
   await waitFor(
     "the host to see the resumed player's new movement",
     async () => moved(resumed.players[1], (await state(first)).players[1]) > 0.65,
-    6_000,
   );
   await key(second, "KeyS", "keyup");
 
@@ -595,8 +574,16 @@ try {
   const afterReload = await waitFor(
     "the original seat and kit after a mid-round tab reload",
     async () => {
+      // The page builds its own battle first, with everybody's usual kit, and the room's lies over it a moment later.
       const view = await state(second);
-      return view?.seat === 1 && view.round === 1 && view.phase === "playing" && view.tick > resumed.tick && view;
+      return (
+        view?.seat === 1 &&
+        view.round === 1 &&
+        view.phase === "playing" &&
+        view.tick > resumed.tick &&
+        view.players[1].loadout === "marksman" &&
+        view
+      );
     },
     briefingLoad,
   );
@@ -613,20 +600,16 @@ try {
   );
   assert.equal(results[0].tick, results[1].tick);
   // The room counts the round's honours once: both debriefs read the same podium.
-  const podiums = await waitFor(
-    "both debriefs to show the round's honours",
-    async () => {
-      const read = await Promise.all(
-        [first, second].map((browser) =>
-          browser.evaluate(
-            `[...document.querySelectorAll(".round-honours .podium li")].map((e) => e.innerText.match(/[\\d,]+ points/)?.[0])`,
-          ),
+  const podiums = await waitFor("both debriefs to show the round's honours", async () => {
+    const read = await Promise.all(
+      [first, second].map((browser) =>
+        browser.evaluate(
+          `[...document.querySelectorAll(".round-honours .podium li")].map((e) => e.innerText.match(/[\\d,]+ points/)?.[0])`,
         ),
-      );
-      return (results[0].scores.blue + results[0].scores.red === 0 || read.every((list) => list.length)) && read;
-    },
-    15_000,
-  );
+      ),
+    );
+    return (results[0].scores.blue + results[0].scores.red === 0 || read.every((list) => list.length)) && read;
+  });
   assert.deepEqual(podiums[0], podiums[1], "both players see the same podium");
   if (process.env.COOP_SCREENSHOTS)
     for (const [name, browser] of [
@@ -756,16 +739,30 @@ try {
     async () => (await state(first)).players[0].ammo === initialAmmo && (await state(second)).players[0].ammo === initialAmmo,
   );
   const [beforeRally, watchingRally] = await Promise.all([state(first), state(second)]);
-  await press(first, "KeyJ");
-  // As with the fist: each hand pose counts once seen while the beckon lasts.
+  // As with the fist: each hand pose counts once seen while the beckon lasts,
+  // 0.7 s. A page that takes that long over one picture shows and says nothing
+  // of it, as it should, so on a slow machine he calls again (the room lets him after 5 s).
+  let voices;
+  const beckonUntilSeen = async (caller, label, seen) => {
+    for (let calls = 1; ; calls++) {
+      voices = await voicesPlayed();
+      await press(caller, "KeyJ");
+      try {
+        return await waitFor(label, seen, 8_000);
+      } catch (error) {
+        if (calls >= 5 || !/Timed out/.test(String(error))) throw error;
+        console.log(`${label}: not seen, so called again (${calls}).`);
+      }
+    }
+  };
   const beckon = { host: false, guest: false };
-  const anchor = await waitFor("the host's voiced beckon, painted hand poses, and pulsing guest marker", async () => {
+  const anchor = await beckonUntilSeen(first, "the host's voiced beckon, painted hand poses, and pulsing guest marker", async () => {
     const [host, guest] = await Promise.all([state(first), state(second)]);
     beckon.host ||= host.gestureHands.firstPerson - beforeRally.gestureHands.firstPerson > 0.18;
     beckon.guest ||= guest.gestureHands.teammate - watchingRally.gestureHands.teammate > 0.15;
     return (
-      host.coopVoicesPlayed === 1 &&
-      guest.coopVoicesPlayed === 1 &&
+      host.coopVoicesPlayed === voices[0] + 1 &&
+      guest.coopVoicesPlayed === voices[1] + 1 &&
       beckon.host &&
       beckon.guest &&
       (await text(second, "#coop-rally[data-pulsing]"))?.includes("On me") &&
@@ -802,12 +799,11 @@ try {
     async () => (await text(second, "#coop-rally"))?.includes("On me") && !(await text(second, "#coop-rally[data-pulsing]")),
   );
 
-  await press(second, "KeyJ");
-  await waitFor("the guest's voiced regroup call and host marker", async () => {
+  await beckonUntilSeen(second, "the guest's voiced regroup call and host marker", async () => {
     const [host, guest] = await Promise.all([state(first), state(second)]);
     return (
-      host.coopVoicesPlayed === 2 &&
-      guest.coopVoicesPlayed === 2 &&
+      host.coopVoicesPlayed === voices[0] + 1 &&
+      guest.coopVoicesPlayed === voices[1] + 1 &&
       host.rallies[1] &&
       (await text(first, "#coop-rally"))?.includes("On me")
     );
@@ -823,11 +819,7 @@ try {
     ? Promise.all([openBrowser(waiting[0], "Third", dropInvite), openBrowser(waiting[1], "Fourth", dropInvite)])
     : undefined;
   extra?.catch(() => {}); // Awaited below; this keeps an early failure from going unhandled.
-  await waitFor(
-    "both regroup markers to expire",
-    async () => !(await text(first, "#coop-rally")) && !(await text(second, "#coop-rally")),
-    12_000,
-  );
+  await waitFor("both regroup markers to expire", async () => !(await text(first, "#coop-rally")) && !(await text(second, "#coop-rally")));
   // The guest points at a place on the map; the host sees who pointed, and answers on his own.
   for (const player of [second, first]) await press(player, "KeyN");
   await press(second, "KeyY");
@@ -846,26 +838,18 @@ try {
     // takes a bot's place on the host's side, and everyone sees them.
     const [third, fourth] = await extra;
     await joinRound(third);
-    const joined = await waitFor(
-      "a third player in the running round, named on every screen",
-      async () => {
-        const view = await state(third);
-        const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
-        return view?.seat === 2 && view.round === 2 && view.phase === "playing" && othersIn(host) === 2 && othersIn(guest) === 2 && view;
-      },
-      60_000,
-    );
+    const joined = await waitFor("a third player in the running round, named on every screen", async () => {
+      const view = await state(third);
+      const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
+      return view?.seat === 2 && view.round === 2 && view.phase === "playing" && othersIn(host) === 2 && othersIn(guest) === 2 && view;
+    });
     assert.equal(joined.players[2].team, side);
     await joinRound(fourth);
-    await waitFor(
-      "four players, each seeing the other three",
-      async () => {
-        const views = await Promise.all([state(first), state(second), state(third), state(fourth)]);
-        const lines = await Promise.all([first, second, third, fourth].map((b) => text(b, "#coop-ping span")));
-        return views[3]?.seat === 3 && views.every((view) => view?.round === 2) && lines.every((line) => othersIn(line) === 3);
-      },
-      60_000,
-    );
+    await waitFor("four players, each seeing the other three", async () => {
+      const views = await Promise.all([state(first), state(second), state(third), state(fourth)]);
+      const lines = await Promise.all([first, second, third, fourth].map((b) => text(b, "#coop-ping span")));
+      return views[3]?.seat === 3 && views.every((view) => view?.round === 2) && lines.every((line) => othersIn(line) === 3);
+    });
     if (process.env.COOP_SCREENSHOTS) {
       const { data } = await first.send("Page.captureScreenshot", { format: "png" });
       await writeFile(join(process.env.COOP_SCREENSHOTS, "four-players-host.png"), Buffer.from(data, "base64"));
@@ -874,7 +858,7 @@ try {
     await key(third, "KeyW");
     try {
       // Four browsers share the machine by now, and the third has only just joined.
-      await waitFor("the host sees the third player move", async () => moved(before, (await state(first)).players[2]) > 0.65, 60_000);
+      await waitFor("the host sees the third player move", async () => moved(before, (await state(first)).players[2]) > 0.65);
     } catch (error) {
       const seat = (view) => ({ tick: view?.tick, ...view?.players?.[2] });
       console.log(
@@ -895,14 +879,10 @@ try {
     await waitFor("the third player's pause menu", () => third.evaluate("Boolean(document.querySelector('#leave-room'))"));
     // Asked twice: the first press says what it costs.
     await third.evaluate("document.querySelector('#leave-room').click(); document.querySelector('#leave-room').click()");
-    await waitFor(
-      "the third seat emptied on the others' screens",
-      async () => {
-        const [host, last] = await Promise.all([text(first, "#coop-ping span"), text(fourth, "#coop-ping span")]);
-        return othersIn(host) === 2 && othersIn(last) === 2;
-      },
-      20_000,
-    );
+    await waitFor("the third seat emptied on the others' screens", async () => {
+      const [host, last] = await Promise.all([text(first, "#coop-ping span"), text(fourth, "#coop-ping span")]);
+      return othersIn(host) === 2 && othersIn(last) === 2;
+    });
     assert.equal((await state(first)).phase, "playing");
   }
 

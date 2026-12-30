@@ -81,7 +81,7 @@ try {
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(url);
-      await page.waitForFunction(() => window.units, null, { timeout: 60_000 });
+      await page.waitForFunction(() => window.units, null, { timeout: 180_000 });
       const got = await page.evaluate(
         async (packets) => ({
           mapRevisions: await window.units.mapRevisions(),
