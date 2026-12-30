@@ -81,14 +81,16 @@ export class QuietMoment {
     const start = this.now();
     for (const shader of this.shaders) if (this.finish(shader) && this.now() - start > this.rules.shaderBudgetMs) break;
   }
-  // Every program still waiting, one a step, while nothing is being drawn (behind the loading cover).
-  *settle(): Work {
-    while (this.shaders.size) {
+  // Every program still waiting, or the next `most`, one a step, while nothing is being drawn (behind the loading cover).
+  *settle(most = Infinity): Work {
+    let left = most;
+    while (this.shaders.size && left > 0) {
       let some = false;
       for (const shader of this.shaders)
         if (this.finish(shader)) {
           some = true;
           yield;
+          if (--left <= 0) return;
         }
       // The driver is still at the rest.
       if (!some) yield new Promise((done) => setTimeout(done, 4));

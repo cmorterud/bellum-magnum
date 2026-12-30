@@ -1,6 +1,6 @@
 // Shader warm-up: everything a battle draws, drawn once before it begins.
 import * as pc from "playcanvas";
-import type { Work } from "../engine/sliced-work";
+import { behind, type Work } from "../engine/sliced-work";
 import { foundWeapon } from "../close-quarters";
 import { rehearseFall } from "../ragdoll";
 import type { Renderer } from "../rendering";
@@ -162,6 +162,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   try {
     if (!asked) {
       yield* gatherShaders(self);
+      yield* drawInParts(self);
       yield* self.quiet!.settle();
       asked = true;
       self.app.renderNextFrame = true;
@@ -171,6 +172,24 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     if (!asked) clear();
   }
   self.app.once("frameend", clear);
+}
+
+/** Programs drawn with for the first time in one frame, behind a page somebody reads. */
+const newAFrame = 4;
+/**
+ * A driver finishes a program at its first draw, whatever it said before. All of them in one frame held the website
+ * up for 1.5 s on a computer's very first visit (T4, 2026-12-30), so a few join in with each until Play is pressed.
+ */
+function* drawInParts(self: Renderer): Work {
+  while (behind.on && self.quiet!.programs && !document.hidden) {
+    yield* self.quiet!.settle(newAFrame);
+    self.app.renderNextFrame = true;
+    yield new Promise<void>((done) => {
+      self.app.once("frameend", () => done());
+      // None comes while the tab is hidden, or the browser has taken the graphics card away.
+      setTimeout(done, 1000);
+    });
+  }
 }
 
 // A second camera that draws everything on the map, wherever it stands, as the battle will, onto a scrap of a picture.
