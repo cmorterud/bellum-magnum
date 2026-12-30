@@ -1,11 +1,11 @@
 {
  "map": "railhead",
- "commit": "1619ba1",
- "rendered": "2026-12-29",
+ "commit": "18bc34f",
+ "rendered": "2026-12-30",
  "images": [
   {
    "file": "railhead.jpg",
-   "ground": "1wy98tj",
+   "ground": "1p3x15",
    "modes": [
     "default",
     "ctf"
