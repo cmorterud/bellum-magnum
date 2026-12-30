@@ -5,7 +5,7 @@ import { nextBattles } from "../next-battle";
 import { lightBattle } from "../light-battle";
 import { lostBattle, phoneQuery } from "./start";
 import { takeWholeScreen } from "./whole-screen";
-import { promptNames, push, thumbRules, turnFor } from "./thumbs";
+import { ClimbAhead, dragged, promptNames, push, thumbRules, turnFor } from "./thumbs";
 
 afterEach(() => {
   phoneVisit.on = false;
@@ -69,6 +69,45 @@ it("walks where the left thumb pushes, and runs when it is pushed well forward",
   expect(push(0, reach * 1.4).run).toBe(false);
   const aside = push(reach * 2, -reach * 2);
   expect(Math.hypot(aside.x, aside.z)).toBeCloseTo(1);
+});
+
+it("keeps him running while the thumb wavers at the edge", () => {
+  const { reach } = thumbRules;
+  expect(push(0, -reach * 1.1).run).toBe(false);
+  expect(push(0, -reach * 1.1, true).run).toBe(true);
+  expect(push(reach * 0.9, -reach * 0.8, true).run).toBe(true);
+  expect(push(0, -reach * 0.8, true).run).toBe(false);
+  expect(push(reach * 1.3, 0, true).run).toBe(false);
+});
+
+it("brings the stick along behind a thumb that slides far", () => {
+  const { reach, leash, runAt } = thumbRules,
+    middle = { x: 100, y: 300 };
+  // Running is within the leash, or he could never run.
+  expect(leash).toBeGreaterThan(runAt);
+  expect(dragged(middle, { x: 100 + reach, y: 300 })).toBe(middle);
+  const after = dragged(middle, { x: 300, y: 300 });
+  expect(after).toEqual({ x: 300 - reach * leash, y: 300 });
+  // From there, turning back takes no longer than setting off did.
+  expect(push(300 - 2 * reach * leash - after.x, 0).x).toBeCloseTo(-1);
+});
+
+it("climbs what he is pushed against, once, and only when it stops him", () => {
+  const climb = new ClimbAhead(),
+    { ms, rest } = thumbRules.climbing,
+    ledge = vi.fn(() => true);
+  expect(climb.step(0, 1, 4.5, ledge)).toBe(false);
+  expect(climb.step(0, 0.3, 0, ledge)).toBe(false);
+  expect(ledge).not.toHaveBeenCalled();
+  expect(climb.step(100, 1, 0, ledge)).toBe(false);
+  expect(climb.step(100 + ms, 1, 0, ledge)).toBe(true);
+  expect(climb.step(200 + ms, 1, 0, ledge)).toBe(false);
+  const later = 100 + ms + rest;
+  expect(climb.step(later, 1, 0, ledge)).toBe(false);
+  // Off the wall for a moment, it begins again.
+  expect(climb.step(later + ms - 1, 1, 3, ledge)).toBe(false);
+  expect(climb.step(later + ms, 1, 0, ledge)).toBe(false);
+  expect(climb.step(later + 2 * ms, 1, 0, () => false)).toBe(false);
 });
 
 it("turns the view with the right thumb, finer in the sights", () => {

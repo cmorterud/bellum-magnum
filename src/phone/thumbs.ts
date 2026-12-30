@@ -8,6 +8,10 @@ export const thumbRules = {
   dead: 0.16,
   /** Pushed this far past a full push, and mostly forward, he runs. */
   runAt: 1.25,
+  /** Running, he goes on until the thumb is back inside this, so that a thumb on the edge doesn't make him stutter. */
+  runKeep: 0.95,
+  /** The stick's middle comes along behind a thumb pushed further than this, so that turning back is always as short. */
+  leash: 1.45,
   /** Radians the view turns for each CSS pixel the right thumb slides, from the hip. */
   look: 0.0058,
   climb: 0.8,
@@ -17,6 +21,8 @@ export const thumbRules = {
   steady: 0.6,
   /** A touch shorter and stiller than this is a tap. */
   tap: { ms: 260, px: 12 },
+  /** Pushed on against a ledge for `ms`, slower than `speed` metres a second, he climbs it; not again for `rest` ms. */
+  climbing: { push: 0.75, speed: 0.8, ms: 250, rest: 900 },
 } as const;
 
 export interface Push {
@@ -25,13 +31,41 @@ export interface Push {
   z: number;
   run: boolean;
 }
-/** What the left thumb asks for, `dx` and `dy` pixels from where it landed. */
-export function push(dx: number, dy: number, r = thumbRules): Push {
+/** What the left thumb asks for, `dx` and `dy` pixels from the stick's middle. */
+export function push(dx: number, dy: number, running = false, r = thumbRules): Push {
   const far = Math.hypot(dx, dy) / r.reach;
   if (far <= r.dead) return { x: 0, z: 0, run: false };
   const strength = Math.min(1, (far - r.dead) / (1 - r.dead)),
     unit = strength / (far * r.reach);
-  return { x: dx * unit, z: -dy * unit || 0, run: far >= r.runAt && -dy > Math.abs(dx) };
+  return { x: dx * unit, z: -dy * unit || 0, run: far >= (running ? r.runKeep : r.runAt) && -dy > Math.abs(dx) * (running ? 0.6 : 1) };
+}
+
+/** Where the stick's middle goes as the thumb moves: it stays, until the thumb drags it along. */
+export function dragged(middle: { x: number; y: number }, thumb: { x: number; y: number }, r = thumbRules) {
+  const dx = thumb.x - middle.x,
+    dy = thumb.y - middle.y,
+    far = Math.hypot(dx, dy),
+    most = r.reach * r.leash;
+  return far <= most ? middle : { x: thumb.x - (dx * most) / far, y: thumb.y - (dy * most) / far };
+}
+
+/** Climbs what he is pushed against, so that the thumb needn't leave the view for Jump. */
+export class ClimbAhead {
+  private since: number | undefined;
+  private next = 0;
+  /** Asked a few times a second; true once for each climb. `ledge` is only looked for when he is stopped. */
+  step(now: number, strength: number, speed: number, ledge: () => boolean): boolean {
+    const r = thumbRules.climbing;
+    if (now < this.next || strength < r.push || speed > r.speed || !ledge()) {
+      this.since = undefined;
+      return false;
+    }
+    this.since ??= now;
+    if (now - this.since < r.ms) return false;
+    this.since = undefined;
+    this.next = now + r.rest;
+    return true;
+  }
 }
 
 /** How far the view turns for a slide of the right thumb. */

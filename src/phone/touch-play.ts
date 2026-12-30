@@ -8,7 +8,8 @@ import type { ControlAction } from "../controls";
 import type { gasMap } from "../gas";
 import type { setsUpKit } from "../emplacements";
 import type { inputNames } from "../input-names";
-import { promptNames, push, thumbRules, turnFor } from "./thumbs";
+import type { planMantle } from "../movement";
+import { ClimbAhead, dragged, promptNames, push, thumbRules, turnFor } from "./thumbs";
 import { takeWholeScreen } from "./whole-screen";
 import "./touch-play.css";
 
@@ -19,6 +20,7 @@ export interface TouchTools {
   inputNames: typeof inputNames;
   setsUpKit: typeof setsUpKit;
   gasMap: typeof gasMap;
+  planMantle: typeof planMantle;
 }
 interface Button {
   id: Press;
@@ -35,9 +37,9 @@ const main: readonly Button[] = [
   { id: "melee", name: "STAB" },
   { id: "grenade", name: "BOMB" },
   { id: "interact", name: "USE" },
+  { id: "swap", name: "SWAP" },
 ];
 const more: readonly Button[] = [
-  { id: "swap", name: "SWAP GUN" },
   { id: "prone", name: "LIE DOWN" },
   { id: "smoke", name: "SMOKE" },
   { id: "whistle", name: "WHISTLE" },
@@ -71,6 +73,9 @@ export class TouchPlay {
   private wasPlaying = false;
   private frames = { count: 0, since: 0 };
   private checked = 0;
+  /** Where he stood when last looked at. */
+  private stood = { x: 0, z: 0 };
+  private readonly climb = new ClimbAhead();
 
   constructor(
     private readonly host: PadHost,
@@ -117,7 +122,7 @@ export class TouchPlay {
       pause: "PAUSE",
       call: "NEXT",
       ownGun: "",
-      again: "SWAP GUN",
+      again: "SWAP",
       look: "RIGHT THUMB",
       next: "TAP",
     };
@@ -139,8 +144,11 @@ export class TouchPlay {
       this.frames = { count: 0, since: now };
     }
     if (now - this.checked < 150) return;
+    const p = this.host.game.localPlayer,
+      // His own speed figure is the one he wants, also against a wall.
+      speed = (Math.hypot(p.x - this.stood.x, p.z - this.stood.z) * 1000) / (now - this.checked);
     this.checked = now;
-    const p = this.host.game.localPlayer;
+    this.stood = { x: p.x, z: p.z };
     this.layer.classList.toggle("map-open", this.host.map.open);
     this.layer.classList.toggle("down", p.hp <= 0);
     if (p.hp <= 0 && this.tools.buttons.aim) this.aim(false);
@@ -157,8 +165,28 @@ export class TouchPlay {
     const use = riding ? "GET OFF" : /HOLD USE · HEAL/.test(asked) ? "HEAL" : "USE",
       face = this.shown.get("interact")!;
     if (face.textContent !== use) face.textContent = use;
+    // Down stays down until pressed again, so the buttons say so.
+    this.light("crouch", p.hp > 0 && p.crouched && !p.prone);
+    this.light("prone", p.hp > 0 && !!p.prone);
+    if (this.climb.step(now, Math.hypot(this.walk.move.x, this.walk.move.z), speed, () => this.ledgeAhead())) this.press("mantle");
     this.layer.classList.toggle("reading", this.host.held("scoreboard"));
     for (const b of more) if (b.when) this.shown.get(b.id)!.hidden = !b.when(this.host, this.tools);
+  }
+  /** Whether what he is pushed against can be climbed. Lying down, or with something on, he stays as he is. */
+  private ledgeAhead() {
+    const { game, look } = this.host,
+      p = game.localPlayer,
+      { x, z } = this.walk.move;
+    if (p.hp <= 0 || p.downed || p.prone || p.mantle || p.hop || p.fall || p.mountedGun !== undefined || p.sidecar !== undefined)
+      return false;
+    // Aiming over a wall, he means to stay behind it.
+    if (this.tools.buttons.aim || this.host.map.open) return false;
+    const way = {
+      ...game.localPlayer.command,
+      x: x * Math.cos(look.yaw) + z * Math.sin(look.yaw),
+      z: x * Math.sin(look.yaw) - z * Math.cos(look.yaw),
+    };
+    return !!this.tools.planMantle(game, p, way);
   }
   private light(id: Press, on: boolean) {
     this.shown.get(id)!.classList.toggle("lit", on);
@@ -189,7 +217,7 @@ export class TouchPlay {
     this.touches.set(e.pointerId, { kind: walking ? "walk" : "look", ...at });
     if (!walking) return;
     this.stick.hidden = false;
-    this.stick.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    this.place(e.clientX, e.clientY);
     this.walkTo(0, 0);
   }
   private moved(e: PointerEvent) {
@@ -200,7 +228,13 @@ export class TouchPlay {
     t.x = e.clientX;
     t.y = e.clientY;
     t.far = Math.max(t.far, Math.hypot(t.x - t.fromX, t.y - t.fromY));
-    if (t.kind === "walk") return this.walkTo(t.x - t.fromX, t.y - t.fromY);
+    if (t.kind === "walk") {
+      const middle = dragged({ x: t.fromX, y: t.fromY }, t);
+      t.fromX = middle.x;
+      t.fromY = middle.y;
+      this.place(middle.x, middle.y);
+      return this.walkTo(t.x - t.fromX, t.y - t.fromY);
+    }
     // The thumb on Fire or Aim goes on turning the view, once it clearly slides.
     if (t.kind === "button" && ((t.button!.id !== "fire" && t.button!.id !== "aim") || t.far < 8)) return;
     const { settings } = this.host;
@@ -242,8 +276,11 @@ export class TouchPlay {
     }
   }
 
+  private place(x: number, y: number) {
+    this.stick.style.transform = `translate(${x}px, ${y}px)`;
+  }
   private walkTo(dx: number, dy: number) {
-    const to = push(dx, dy);
+    const to = push(dx, dy, this.walk.sprinting);
     this.walk.move.x = to.x;
     this.walk.move.z = to.z;
     this.walk.sprinting = to.run && !this.tools.buttons.aim;
