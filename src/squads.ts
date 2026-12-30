@@ -696,12 +696,13 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
       made = rifleGrenadeElevation(aimRange, target.y + 0.3 - (p.y + eyeHeightOf(p))) ?? elevation;
     const near = rifleGrenadeRules.botMinRange / 2 / (rifleGrenadeRules.speed * Math.cos(made));
     // The bomb has width: a doorway's edge just beside its path would throw it back at him.
+    // And a man running up Fort Vaux's stairs is a step on and a step higher when it leaves, nearer the ceiling.
     for (const side of [-0.3, 0, 0.3]) {
-      const beside = { x: muzzle.x + Math.cos(madeYaw) * side, y: muzzle.y, z: muzzle.z + Math.sin(madeYaw) * side };
+      const beside = { x: muzzle.x + Math.cos(madeYaw) * side, y: muzzle.y, z: muzzle.z + Math.sin(madeYaw) * side },
+        stepped = { x: beside.x + p.vx / 30, y: beside.y + 0.25, z: beside.z + p.vz / 30 };
       if (!arcClear(g, beside, aim, madeYaw, made, rifleGrenadeRules.speed, near)) return false;
+      if (Math.hypot(p.vx, p.vz) > 1 && !arcClear(g, stepped, aim, madeYaw, made, rifleGrenadeRules.speed, near)) return false;
     }
-    // He stands to it. One running up Fort Vaux's stairs was a step higher by the time it left, and hit the ceiling.
-    c.x = c.z = 0;
     c.grenade = true;
     c.aim = true;
     c.smoke = c.fire = c.reload = false;

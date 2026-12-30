@@ -66,20 +66,21 @@ const attack: Omit<OffensivePlan, "even"> = {
     { flags: ["K"], spawn: { blue: { x: -50, z: -1 }, red: { x: 66, z: 0, half: 45 } } },
     { flags: ["D"], spawn: { blue: { x: 0, z: 0, half: 14 }, red: { x: 114, z: -20, half: 45 } } },
     { flags: ["C"], spawn: { blue: { x: 45, z: 2, half: 13 }, red: { x: 114, z: 31, half: 30 } } },
-    { flags: ["E"], spawn: { blue: { x: 72, z: -34, half: 26 }, red: { x: 142, z: 31, half: 30 } } },
-    { flags: ["F"], spawn: { blue: { x: 72, z: 34, half: 26 }, red: { x: 142, z: -31, half: 30 } } },
+    { flags: ["E"], spawn: { blue: { x: 72, z: -34, half: 26 }, red: { x: 126, z: 31, half: 30 } } },
+    { flags: ["F"], spawn: { blue: { x: 72, z: 34, half: 26 }, red: { x: 126, z: -31, half: 30 } } },
     // The last stand: Frezenberg's garrison counterattacks the moment the
     // British reach the ruined church. They come back well out toward the north
-    // end: 11 m nearer, they held it to the last man in 4 battles of 5 (2026-12-30).
-    { flags: ["G"], spawn: { blue: { x: 118, z: -1 }, red: { x: 162, z: -50, half: 20 } }, counterattack: { seconds: 40 } },
+    // end: a few metres nearer (z -39), they held it to the last man in 4 battles of 5; as many
+    // farther (z -46), and nobody was there in time to hold it at all (2026-12-30).
+    { flags: ["G"], spawn: { blue: { x: 118, z: -1 }, red: { x: 161, z: -44, half: 24 } }, counterattack: { seconds: 40 } },
   ],
   waves: true,
   stand: true,
   // Fewer men and less time than the 640 and 31 minutes it had: a stuck attack went
   // on for half an hour (Cody, 2026-12-30: "got really bogged down near the end, I
   // would consider maybe lowering the amount of reinforcements").
-  pool: { perSoldier: 5, perPhase: 0.75 },
-  clock: { start: 510, perPhase: 150 },
+  pool: { perSoldier: 4, perPhase: 0.6 },
+  clock: { start: 510, perPhase: 120 },
   // Germany had no tanks in Flanders in 1917, and here its one tank parked
   // beside Potsdam and killed more than half the men sent at that flag
   // (all-bot matches, 2026-12-22). Britain's still lead the attack.
