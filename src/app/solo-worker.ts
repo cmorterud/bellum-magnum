@@ -121,7 +121,7 @@ function checkSimWorker(now: number) {
   if (!trouble || !simWorker) return;
   console.error(`Simulation worker gave out (${trouble}); the battle starts again on the page`);
   fieldReports.error(Error(`Simulation worker: ${trouble}`.slice(0, 300)), "sim-worker");
-  setSimWorkerBroken(true);
+  setSimWorkerBroken(trouble);
   spawnRoutes.checked = true;
   simWorker.dispose();
   setSimWorker(undefined);

@@ -248,7 +248,7 @@ async function play(engineName, mapId) {
     if (ahead && last?.started && !last.framed) problems.push("the battle built behind the website was not the one played");
     if (last?.phase && last.phase !== "playing") problems.push(`the battle ended at once (${last.phase})`);
     if (!page.url().includes(`map=${mapId}`)) problems.push(`the page left the battlefield for ${page.url()}`);
-    if (last?.workerGaveOut) problems.push("the simulation worker gave out and the battle restarted on the page");
+    if (last?.workerGaveOut) problems.push(`the simulation worker gave out and the battle restarted on the page (${last.workerGaveOut})`);
     // Chrome and Safari must run the default path: Safari's worker is what froze on 2026-12-19.
     else if ((chromiumLike || engineName === "safari") && last?.started && !last.worker)
       problems.push("the battle did not run in the simulation worker, the default path");
