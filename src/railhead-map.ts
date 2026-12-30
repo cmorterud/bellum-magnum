@@ -127,7 +127,8 @@ const westHalf: Piece[] = [
   { id: "water-crane", x: 0, z: 16, w: 0.7, d: 0.7, h: 4.2, kind: "container" },
   // The coal stage (E): a sandbag bay, coal-bin crates and a barrel stand.
   { id: "coal-bags", x: -11.6, z: 12, w: 0.8, d: 3.2, h: 1.15, kind: "sandbag" },
-  { id: "coal-bags-south", x: -15.5, z: 7.8, w: 3.2, d: 0.8, h: 1.1, kind: "sandbag" },
+  // Set to the inner corner: across the way from the spawn it stopped a newcomer 5 m short of his first flag.
+  { id: "coal-bags-south", x: -13.2, z: 7.8, w: 3.2, d: 0.8, h: 1.1, kind: "sandbag" },
   { id: "coal-bin", x: -18.6, z: 15.4, w: 2, d: 2, h: 2.1, kind: "wood", farmProp: "crate", maxHp: 160 },
   { id: "coal-barrels", x: -19.6, z: 9.4, w: 1.4, d: 1.4, h: 1.1, kind: "wood", farmProp: "barrels" },
   { id: "coal-crate", x: -13.8, z: 18.6, w: 1.4, d: 1.2, h: 1.2, kind: "wood", farmProp: "crate" },

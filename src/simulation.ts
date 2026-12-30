@@ -129,7 +129,7 @@ import { advanceSoldierStride, afoot, burdenedCommand, canJump, fallStep, hopSte
 import { advanceNavigation, navigationChecksPerTick } from "./navigation";
 import { WorldCollision } from "./collision-world";
 import { botCommand, carryCommand, largeBattleTeamSize } from "./bot-brain";
-import { botSettingsFor } from "./bot-settings";
+import { botSettingsFor, sideSettingsFor } from "./bot-settings";
 import { capture, resolveTeamSize } from "./combat-rules";
 import { mapTraits } from "./map-traits";
 import type { AiHooks } from "./ai/world";
@@ -272,6 +272,7 @@ export class Game {
   // A side given its own difficulty (options.sideDifficulty) reads its skill
   // settings from here; unset, both sides share botSettings as before.
   sideSettings?: Partial<Record<Team, BotSettings>>;
+  readonly greenSide?: Team;
   readonly teamSize: number;
   // Co-op rooms (src/coop/room.ts) add and remove seats as people join and leave.
   readonly humanPlayerIds: number[];
@@ -346,6 +347,8 @@ export class Game {
       // matches of tools/difficulty-ladder.ts. Reaction, aim, grenades, squad
       // memory, overwatch and hearing follow the side; the rest stay shared.
       sideDifficulty?: Partial<Record<Team, Difficulty>>;
+      // A side slower and wilder than its difficulty: the enemy in a newcomer's first battles (src/green-enemy.ts).
+      greenSide?: Team;
       // Half a tick: players, rounds and grenades step at 60 Hz (halfStep).
       stepTicks?: StepTicks;
     } = {},
@@ -390,18 +393,8 @@ export class Game {
       ...botSettingsFor(this.map, botSettings?.difficulty),
       ...botSettings,
     };
-    if (options.sideDifficulty) {
-      this.sideSettings = {};
-      for (const team of ["blue", "red"] as const) {
-        const level = options.sideDifficulty?.[team];
-        if (level)
-          this.sideSettings[team] = {
-            ...botSettingsFor(this.map, level ?? this.botSettings.difficulty),
-            ...botSettings,
-            difficulty: level,
-          };
-      }
-    }
+    this.greenSide = options.greenSide;
+    this.sideSettings = sideSettingsFor(this.map, this.botSettings, botSettings, options);
     this.teamSize = bots ? resolveTeamSize(this.map, options.teamSize) : 1;
     this.botThinkStride = this.teamSize >= largeBattleTeamSize ? 2 : 1;
     // MapDefinition.homesHeld: each side starts in possession of its own flags.

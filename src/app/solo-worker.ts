@@ -86,6 +86,7 @@ export function startSimWorker() {
       teamSize,
       humanPlayerIds: autoplay && !map.mission ? [] : [0],
       humanTeam: playerSide(),
+      greenSide: game.greenSide,
       tanks: tanksOn,
       rain: rainOn,
       zeroHour: params.get("zerohour") !== "0",

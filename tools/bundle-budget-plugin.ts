@@ -116,8 +116,9 @@ export const bundleBudgets = {
    * Up from 1481 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
    * Up from 1485 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides,
    * and from 1487 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB.
-   * Up from 1489 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB. */
-  ownCodeKb: 1490,
+   * Up from 1489 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB,
+   * and from 1490 for the greener enemy of a newcomer's first battles (src/green-enemy.ts), 0.3 KB on both sides. */
+  ownCodeKb: 1491,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

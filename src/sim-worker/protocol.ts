@@ -24,6 +24,7 @@ export type SimBattle = {
   teamSize: number;
   humanPlayerIds: readonly number[];
   humanTeam: Team;
+  greenSide?: Team;
   ambientArtillery?: boolean;
   tanks: boolean;
   rain: boolean;
