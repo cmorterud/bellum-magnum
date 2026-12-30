@@ -196,6 +196,26 @@ describe("a week of battles", () => {
     expect(told[0].notes.by).toEqual({ wagon: 1 });
     expect(battleStory(row(told[0])).join(" ")).toContain("Killed by a moving wagon.");
   });
+  it("tells a page that stopped without a word from one that was closed or put away", () => {
+    const { event, book, told } = battle();
+    event({ type: "flag", action: "take", team: "red", flag: "B", actor: 3 } as never);
+    book.tell();
+    book.tell(false, "away");
+    book.tell(false, "closed");
+    expect(told.map((t) => t.notes.page)).toEqual(["open", "away", "closed"]);
+    expect(told[0].notes.took).toBe(1);
+    const stories = told.map((t) => battleStory(row(t)).join(" "));
+    expect(stories[0]).toContain("The page stopped without a word");
+    expect(stories[0]).toContain("Picked up the enemy's flag once.");
+    expect(stories[1]).toContain("another app or tab");
+    expect(stories[2]).toContain("Closed the page");
+    const [map] = battlesByMap([
+      { ...notes({ page: "open" }), map: "railhead" },
+      { ...notes({ page: "away" }), map: "railhead" },
+      { ...notes({ page: "open", now: "over" }), map: "railhead" },
+    ]);
+    expect(map).toMatchObject({ battles: 3, stayed: 1, stopped: 1, away: 1 });
+  });
   it("makes nothing of a made-up note", () => {
     for (const text of ["", "{", "null", "[1]", '"x"']) expect(readNotes(text)).toBeNull();
     const odd = readNotes(
