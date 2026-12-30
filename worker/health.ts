@@ -123,7 +123,7 @@ export async function healthReport(
     days: days && days.map((d) => ({ at: midnight + d.slot * 86_400, people: d.people, fresh: d.fresh ?? 0 })),
     hours: hours && hours.map((h) => ({ at: h.slot * 3600, people: h.people })),
     visits: events && visitList(withoutTests(events), asOf("events")),
-    loads: loadRows && loadSummary(loadList(withoutTests(loadRows), asOf("loads"))),
+    loads: loadRows && loadSummary(loadList(withoutTests(loadRows), asOf("loads"), rows<{ visit: string; load: number }>("played") ?? [])),
     maps,
     links,
     tests: tests && (tests[0] ?? { visits: 0, played: 0, pressed: 0 }),

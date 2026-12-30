@@ -11,7 +11,7 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 | `here` | The site is open and somebody touched it |
 | `press`, `link` | The loading cover went up: by a click on Play, or from a link or a refresh |
 | `phone` | On a phone or tablet with no mouse: he was `told` that the game needs a computer, tapped `play`, took the `link` for his computer, or went to `try` the phone version. No loading begins here, so these are apart from the Play presses |
-| `loading` | Still loading after 10, 20, 30 and 60 seconds, then every minute for 15 minutes, with what the cover says |
+| `loading` | Still loading after 10, 20, 30 and 60 seconds, then every minute for 15 minutes, with what the cover says. Also when the page goes out of sight, which the text ends with, and when it comes back |
 | `ready` | Loaded, and waiting for a click. The first of this and the next row says when each step was done, in seconds, and the longest the page stood still if over a second (`src/loading-steps.ts`) |
 | `battle`, `screen` | The battle, or a lobby or briefing, is on screen, with how long it took |
 | `failed` | The cover says what went wrong |
@@ -43,6 +43,10 @@ A link posted with a clip carries a name: `https://bellummagnum.com/?from=ig-40-
 Cloudflare limits how often an account may ask, without saying how often. On 29 December 2026 one open page asked everything three to seven times every 30 seconds, and in the evening every question was refused. So `worker/health-kept.ts` asks each question only as often as its answer changes, from every minute (visits) to every 15 (the month's use), and all copies of the Worker share the answers through the `PlayingNow` object. After a refusal it waits, 1 minute at first and up to 15, and the page shows the last good answers, how old they are and what Cloudflare said. The records themselves are written another way and don't depend on it.
 
 The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type. It also answers about half the time from a copy with rows missing, and doesn't say so, so `worker/health-kept.ts` asks every question three to seven times and takes the answer given most often, never an empty one while there is another.
+
+About one event in twenty never arrives, and nobody is told. So a battle's `minute`, `notes`, `end` and `left` name the loading they came from, and any of them says that it opened. "Went silent" is what is left: no word for two and a half minutes, not even that the page closed or went out of sight. The page may have crashed or hung, the phone may have lost its connection, or the last words got lost. A page that crashed in sight is also reported by the next visit from that browser, under Errors.
+
+A Play press that opens another page ends one loading and begins the next. The two count as one.
 
 Events show up to a minute or more after they happen, so a loading counts as long only once the page has said so itself, after 60 seconds. On 29 December 2026 an iPhone's battle that opened after 17 seconds stood there as "72 s so far", because only its word at 10 seconds had arrived.
 

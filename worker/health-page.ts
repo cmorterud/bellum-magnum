@@ -3,6 +3,7 @@ import { saveKeys } from "../src/save-store";
 import { surveyQuestion } from "../src/survey";
 import { tellingSeconds } from "./battle-stories";
 import { linkDays } from "./health-queries";
+import { inBackground } from "../src/visit-events";
 import { patientSeconds } from "./health-report";
 
 // The owner's page at /health: how many people play, what happens in their
@@ -193,7 +194,7 @@ function chart() {
 }
 const ends = { failed: "Failed", closed: "Gave up", silent: "Went silent", loading: "Still loading", opened: "Opened" };
 const load = (l) => {
-  const waited = l.end === "silent" ? "no word after " + secs(l.waited) : l.end === "failed" ? "after " + secs(l.waited) : l.end === "closed" ? "closed the page after " + secs(l.waited) : secs(l.waited) + " when last heard";
+  const waited = l.end === "silent" ? "no word after " + secs(l.waited) : l.end === "failed" ? "after " + secs(l.waited) : l.end === "closed" ? (l.stage.endsWith("${inBackground}") ? "went to another tab or app after " : "closed the page after ") + secs(l.waited) : secs(l.waited) + " when last heard";
   return put("li", "", make("span", ends[l.end], "tag bad"), " " + (place(l.map) || "Unknown map") + ", " + (kinds[l.kind] ?? l.kind) + ": " + waited,
     make("small", device(l) + ", " + ago(latest.at / 1000 - l.at) + (l.stage ? ". Last said: " + l.stage : "")));
 };
