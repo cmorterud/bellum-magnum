@@ -10,6 +10,8 @@ const reports = "events.analyticsEngine.field_reports";
 
 export type Ask = { query: string; params: Record<string, string | number> };
 export const recentHours = 6;
+/** How far back links are counted: a clip is watched for weeks. */
+export const linkDays = 30;
 export const mostEvents = 1200;
 export const mostLoadRows = 1000;
 
@@ -40,7 +42,7 @@ export function healthQueries(now: number, midnight: number) {
       params: { ...since, from: iso(since.week) },
     },
     days: {
-      query: `SELECT ${dayOf} AS slot, COUNT(DISTINCT index1) AS people FROM ${visits} WHERE timestamp >= $from AND blob1 = 'minute' AND double2 < ${midnight} + ${dayOf} * 86400 GROUP BY slot ORDER BY slot LIMIT 20`,
+      query: `SELECT ${dayOf} AS slot, COUNT(DISTINCT index1) AS people, COUNT(DISTINCT CASE WHEN double2 = 0 THEN index1 END) AS fresh FROM ${visits} WHERE timestamp >= $from AND blob1 = 'minute' AND double2 < ${midnight} + ${dayOf} * 86400 GROUP BY slot ORDER BY slot LIMIT 20`,
       params: { from: iso(midnight - 13 * day) },
     },
     hours: {
@@ -58,6 +60,11 @@ export function healthQueries(now: number, midnight: number) {
     maps: {
       query: `SELECT blob4 AS map, COUNT(*) AS minutes, COUNT(DISTINCT index1) AS visits, AVG(double5) AS fps, SUM(double8) AS hitches, SUM(double9) AS freezes, SUM(CASE WHEN double9 > 0 THEN 1 ELSE 0 END) AS frozen, SUM(CASE WHEN double11 >= 0 THEN 1 ELSE 0 END) AS online, SUM(CASE WHEN double11 >= 0 THEN double11 ELSE 0.0 END) AS uneven, SUM(CASE WHEN double10 > 0 THEN 1 ELSE 0 END) AS pings, SUM(CASE WHEN double10 > 0 THEN double10 ELSE 0.0 END) AS ping, SUM(CASE WHEN double1 >= ${since.day} THEN 1 ELSE 0 END) AS day_minutes, SUM(CASE WHEN double1 >= ${since.day} AND double9 > 0 THEN 1 ELSE 0 END) AS day_frozen, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN 1 ELSE 0 END) AS day_online, SUM(CASE WHEN double1 >= ${since.day} AND double11 >= 0 THEN double11 ELSE 0.0 END) AS day_uneven FROM ${visits} WHERE timestamp >= $from AND blob1 = 'minute' GROUP BY map ORDER BY minutes DESC LIMIT 40`,
       params: { from: iso(since.week) },
+    },
+    // Visits by the link that brought them (src/came-from.ts), and what came of them.
+    links: {
+      query: `SELECT blob11 AS link, COUNT(DISTINCT index1) AS visits, COUNT(DISTINCT CASE WHEN blob1 = 'phone' THEN index1 END) AS phones, COUNT(DISTINCT CASE WHEN blob1 = 'minute' THEN index1 END) AS played, SUM(CASE WHEN blob1 = 'minute' THEN 1 ELSE 0 END) AS minutes FROM ${visits} WHERE timestamp >= $from AND blob1 IN ('here', 'phone', 'minute') AND blob11 != '' GROUP BY link ORDER BY visits DESC LIMIT 20`,
+      params: { from: iso(now - linkDays * day) },
     },
     // The latest note of each battle (src/battle-notes.ts), which holds all of it. Sorted by a total: the database refuses to sort by `battle`, a plain column under another name.
     battles: {
