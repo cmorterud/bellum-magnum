@@ -15,6 +15,7 @@ import { coverFailed, raiseCover } from "./loading-cover";
 import { isBattleRoom } from "./coop/squads";
 import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
+import { gameMissing } from "./newer-page";
 import { crashedPages } from "./open-pages";
 import { phoneAsked, phoneMaps, phoneVisit, straightOn } from "./phone-visit";
 import { publicAsset } from "./public-assets";
@@ -103,8 +104,7 @@ if (ahead.misplaced) {
     });
   import("./main").catch((error: unknown) => {
     giveUpAhead();
-    console.error(error);
-    coverFailed("The game's files didn't arrive. Check your connection and try again.");
+    if (!ahead.waiting) void gameMissing(error, coverFailed);
   });
 } else {
   document.querySelector("#ui .boot-loading")?.remove();

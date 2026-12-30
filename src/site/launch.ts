@@ -5,6 +5,7 @@
 import { raiseCover, coverFailed, type CoverCard } from "../loading-cover";
 import { coopMode, type Field, type ModeId, type Side } from "./catalogue";
 import type { Difficulty } from "../sim-types";
+import { gameMissing } from "../newer-page";
 import { squadLink } from "../coop/squads";
 import { thisVisit } from "../this-visit";
 import { showAhead } from "./battle-ahead";
@@ -60,10 +61,7 @@ export function launch(query: URLSearchParams, card: CoverCard, putAway: () => v
     requestAnimationFrame(() => {
       putAway();
       openedAt(query);
-      import("../main").catch((error: unknown) => {
-        console.error(error);
-        coverFailed("The game's files didn't arrive. Check your connection and try again.");
-      });
+      import("../main").catch((error: unknown) => gameMissing(error, coverFailed));
     }),
   );
 }

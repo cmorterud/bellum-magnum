@@ -21,7 +21,8 @@ import { supportsTanks, deployTank } from "./tanks";
 import { prepareFieldGunSites } from "./app/field-gun-sites";
 import { tankBrief } from "./tank-hud";
 import { touchVisit } from "./device-gate";
-import { giveUpAhead } from "./ahead";
+import { ahead, giveUpAhead } from "./ahead";
+import { openNewerPage } from "./newer-page";
 import { WarmShare } from "./app/warm-share";
 import { coverUp, liftCoverToScreen, coverProgress } from "./loading-cover";
 import physicsFile from "ammojs-typed/ammo.wasm.wasm?url";
@@ -433,12 +434,15 @@ try {
   } else beginOnBriefing(runWarmUp);
 } catch (error) {
   giveUpAhead();
-  liftCoverToScreen();
-  menu(
-    "Unable to initialize",
-    "Bellum Magnum needs a desktop browser with WebGL 2, a keyboard and a mouse. " + escapeText(String(error)),
-    "Reload",
-    () => location.reload(),
-  );
+  // A map's own files go with an old release too.
+  if (!ahead.waiting && !(await openNewerPage(import.meta.env.BASE_URL))) {
+    liftCoverToScreen();
+    menu(
+      "Unable to initialize",
+      "Bellum Magnum needs a desktop browser with WebGL 2, a keyboard and a mouse. " + escapeText(String(error)),
+      "Reload",
+      () => location.reload(),
+    );
+  }
   console.error(error);
 }
