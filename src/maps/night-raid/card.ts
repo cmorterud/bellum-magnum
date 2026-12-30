@@ -9,6 +9,7 @@ export const nightRaid = {
   description: "Slip into the German trench at night. Cut the wire, take the plans, bring everyone home.",
   size: 50,
   sizes: [12, 25, 50],
+  weight: "heavy",
   modes: ["mission"],
   place: 12,
   pin: { sheet: "west", lon: 2.885, lat: 50.851, dx: -48, dy: -66, label: "left", place: "The Ypres salient" },

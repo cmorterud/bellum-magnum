@@ -4,6 +4,7 @@ import { isBasicChip } from "./graphics-chips";
 import { AutoQuality } from "./graphics-quality";
 import { lightBattle } from "./light-battle";
 import { SaveStore, saveKeys } from "./save-store";
+import { lighterField } from "./site/heavy-warning";
 import { fieldById, fields, lightSize, sizeIn } from "./site/catalogue";
 import { ChoiceStore, deployQuery } from "./site/choices";
 
@@ -140,5 +141,13 @@ describe("where a basic computer starts", () => {
       choices.lighten();
       expect(choices.now.field.id).toBe("verdun");
     }
+  });
+
+  it("is offered another light battlefield in place of a heavy one than the last he played", () => {
+    expect(lighterField(null).id).toBe(lightBattle.map);
+    expect(lighterField("verdun").id).toBe(lightBattle.map);
+    const other = lighterField(lightBattle.map);
+    expect(other).toMatchObject({ weight: "light" });
+    expect(other.id).not.toBe(lightBattle.map);
   });
 });

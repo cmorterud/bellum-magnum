@@ -10,6 +10,7 @@ export const village = {
   size: 40,
   otherSize: 50,
   sizes: [12, 25, 40, 50],
+  weight: "heavy",
   modes: ["attack", "hold", "domination", "ctf"],
   attacker: "red",
   gas: false,

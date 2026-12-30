@@ -141,7 +141,8 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
     // The spade worn high on the back, blade up, over the pack: a sapper's outline.
     {
       name: "entrenching spade blade",
-      at: [0.06, 0.62, 0.3],
+      // No higher, or it would be drawn with the head: shrunk to its scale and pulled in to the neck.
+      at: [0.06, 0.55, 0.3],
       size: [0.2, 0.24, 0.03],
       tint: steel,
       shape: "pouch",

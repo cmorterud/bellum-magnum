@@ -3,6 +3,7 @@
 // button on the bar below starts the pick.
 import "../next-battle.css";
 import { countEvent, eventName } from "../analytics";
+import { basicComputer } from "../basic-computer";
 import { type NextBattle, nextBattles, nextDifficulty } from "../next-battle";
 import { phoneVisit } from "../phone-visit";
 import { saveKeys, saveStore } from "../save-store";
@@ -21,7 +22,7 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
   const here = fieldById(map.id);
   if (training || !here || phoneVisit.on) return { html: "", label: again, go: () => start(), bind() {} };
   const fought = modeOf(here, pageCoopMode),
-    offers = nextBattles({ fields, field: here, mode: fought, won, log: career.log });
+    offers = nextBattles({ fields, field: here, mode: fought, won, log: career.log, basic: basicComputer.on });
   let pick = offers[0];
 
   const label = () =>

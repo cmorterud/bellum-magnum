@@ -41,4 +41,15 @@ describe("the battles offered after a battle", () => {
     expect(nextDifficulty("recruit", false, false)).toBe("recruit");
     expect(nextDifficulty("veteran", true, false)).toBe("veteran");
   });
+
+  it("are light ones on a weak computer, and one of them first after a heavy one, won or lost", () => {
+    for (const f of fields)
+      for (const mode of f.modes)
+        for (const won of [true, false]) {
+          const offers = nextBattles({ fields, field: f, mode, won, log: [{ map: f.id }], basic: true });
+          expect(new Set(offers.map((o) => o.field)).size).toBe(4);
+          for (const o of offers) if (o.field !== f) expect(o.field.weight, o.field.id).toBe("light");
+          expect(offers[0].field === f).toBe(!won && f.weight !== "heavy");
+        }
+  });
 });

@@ -123,8 +123,9 @@ export const bundleBudgets = {
    * and from 1487 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB.
    * Up from 1489 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
    * Up from 1490 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7.3 KB on both sides.
-   * Up from 1498 for comrades who step aside and a jumper's pose (src/render/make-way.ts, jumper-pose.ts), 1 KB. */
-  ownCodeKb: 1499,
+   * Up from 1498 for comrades who step aside and a jumper's pose (src/render/make-way.ts, jumper-pose.ts), 1 KB.
+   * Up from 1499, which main filled to the last 0.2 KB, for which maps are light and which heavy on a weak computer (src/maps/map-card.ts), 0.3 KB. */
+  ownCodeKb: 1500,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

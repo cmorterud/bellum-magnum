@@ -15,6 +15,9 @@ export const headRules = {
   neck: { from: 0.5, to: 0.57 },
   // Collar and shoulder kit this far out from the neck stays with the chest.
   collar: { from: 0.12, to: 0.16, below: 0.6 },
+  // So does what stands off his back this far behind the neck, however high: a rolled stretcher, a
+  // spade. Every helmet and hat ends short of it.
+  back: 0.245,
   // How far a neck goes from square on to the chest.
   yaw: 72,
   down: 42,
@@ -145,6 +148,7 @@ vec3 headSpin(vec4 q, vec3 v) {
 vec3 headTurned(vec3 p) {
   float w = smoothstep(${f(headRules.neck.from)}, ${f(headRules.neck.to)}, p.y);
   if (p.y < ${f(headRules.collar.below)}) w *= 1.0 - smoothstep(${f(headRules.collar.from)}, ${f(headRules.collar.to)}, length(p.xz));
+  if (p.z > ${f(headRules.back)}) w = 0.0;
   #ifdef INSTANCING
     vec4 turn = vec4(instance_line1.w, instance_line2.w, instance_line3.w, 0.0);
     turn.w = sqrt(max(0.0, 1.0 - dot(turn.xyz, turn.xyz)));
