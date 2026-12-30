@@ -1,0 +1,1 @@
+import{longYpresMap as e,ypresMap as t}from"./ypres-map-BPMvvI7V.js";import{springOffensiveMap as n,wideSpringOffensiveMap as r}from"./spring-offensive-map-BNzF-uaN.js";const i=i=>i===n?r:i===t?e:void 0;export{i as wideFlagsOf};
