@@ -91,15 +91,17 @@ const trainingWarmUpMs = 6000;
 export function coveredBuild(map: string) {
   // (The list holds what the comic look is drawn with.) Not at Low: a computer that needs it has no processor to
   // spare beside the build, and its button came 0.4 to 1.0 s later for it.
+  // Behind the website they are made already (src/site/draw-ahead.ts).
   const quality = activeQuality();
-  if (!drawingOff && !renderReview && quality !== "low" && comicLook()) makeProgramsAhead(map, quality, ahead.waiting);
+  if (!drawingOff && !renderReview && quality !== "low" && comicLook() && !ahead.waiting) makeProgramsAhead(map, quality);
   return { budgetMs: coveredSliceMs };
 }
+// The player waits from here on: the rest of the machine joins in.
+if (ahead.waiting) void ahead.played.then(() => renderer?.surfaceBaker?.hasten());
 let undrawn = false;
 /** Nothing shows through the cover: until the battle, only the frames `coveredFrame` asks for are drawn. */
 export function drawNothingCovered() {
   renderer.app.autoRender = false;
-  if (ahead.waiting) void ahead.played.then(() => renderer.surfaceBaker?.hasten());
   renderer.gathersShaders = !!renderer.quiet;
   if (renderer.quiet) renderer.quiet.holding = true;
   undrawn = true;

@@ -7,7 +7,7 @@ import { aheadFrame } from "../ahead";
 import { basicComputer } from "../basic-computer";
 import { type SaveKey, saveKeys, type SaveStore, saveStore } from "../save-store";
 import type { ChoiceStore } from "./choices";
-import { stopDrawing } from "./draw-ahead";
+import { drawnAhead, onDrawnAhead } from "./draw-ahead";
 
 /** How long a new pick stands before its battle is begun, ms. */
 const settleMs = 1500;
@@ -55,29 +55,33 @@ function build(query: URLSearchParams) {
   document.body.append(frame);
 }
 
-/** Begins once the visitor has moved, scrolled or pressed something. `query` is what Play would open now, if it would open a battle. */
+/**
+ * Begins once the visitor has moved, scrolled or pressed something and all the battle needs is drawn (src/site/draw-ahead.ts):
+ * sooner, the two would only slow each other down, and Play pressed early would open the battle later than without this.
+ * `query` is what Play would open now, if it would open a battle.
+ */
 export async function buildAhead(choices: ChoiceStore, query: () => URLSearchParams | undefined, params: URLSearchParams) {
   await basicComputer.known;
   if (!roomToBuild(navigator, basicComputer.on, params)) return;
   const signs = ["pointermove", "pointerdown", "wheel", "keydown"] as const;
+  let here = false;
   const begin = () => {
-    for (const sign of signs) removeEventListener(sign, begin);
-    const again = () => {
-      const now = query();
-      if (!now || (frame?.isConnected && madeFrom(now) === built)) return;
-      // It draws all it needs itself.
-      stopDrawing();
-      build(now);
-    };
-    again();
-    choices.listen(() => {
-      const now = query();
-      if (now && madeFrom(now) === built) return;
-      drop();
-      waiting = window.setTimeout(again, settleMs);
-    });
+    const now = here && drawnAhead() ? query() : undefined;
+    if (now && !(frame?.isConnected && madeFrom(now) === built)) build(now);
   };
-  for (const sign of signs) addEventListener(sign, begin, { passive: true });
+  const arrived = () => {
+    for (const sign of signs) removeEventListener(sign, arrived);
+    here = true;
+    begin();
+  };
+  for (const sign of signs) addEventListener(sign, arrived, { passive: true });
+  onDrawnAhead(begin);
+  choices.listen(() => {
+    const now = query();
+    if (now && madeFrom(now) === built) return;
+    drop();
+    waiting = window.setTimeout(begin, settleMs);
+  });
 }
 
 /** Shows the battle built for this address, if there is one. */

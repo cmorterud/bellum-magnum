@@ -61,5 +61,6 @@ self.onmessage = async ({ data: { map, gently } }: MessageEvent<{ map: string; g
     if (gently) await rest(ripeMs);
     await finish(0);
   }
+  self.postMessage("made");
   self.close();
 };

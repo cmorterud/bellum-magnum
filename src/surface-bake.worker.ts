@@ -132,6 +132,8 @@ async function attend(message: BakeRequest) {
   if (message.type === "field-ahead") {
     await drawing;
     await shapeAhead(message);
+    // The website goes on to the battle itself (src/site/draw-ahead.ts).
+    self.postMessage("drawn");
     self.close();
     return;
   }
