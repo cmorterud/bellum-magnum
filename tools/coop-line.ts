@@ -78,7 +78,8 @@ async function hops(url: URL, base: string) {
       const { said, ms } = await time(at, { "X-Trial-Hop": to });
       found.push(`${to}${to === "edge" ? ` ${said}` : ""} ${ms}`);
     }
-    return found.join(", ");
+    const tried = await fetch(at, { headers: { ...headersFor(base), "X-Trial-Hop": "tried" } });
+    return `${found.join(", ")}; servers tried, from the object: ${await tried.text()}`;
   } catch (error) {
     return `not timed: ${error}`;
   }

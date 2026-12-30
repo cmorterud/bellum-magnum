@@ -15,9 +15,10 @@ export class FortVauxRoom extends Room {
 export default {
   async fetch(request, env, ctx) {
     const [, kind, name, ask] = new URL(request.url).pathname.split("/");
-    if (kind === "ready") {
+    if (kind === "ready") return new Response(env.CLOUDFLARE_LOCATION || "somewhere");
+    if (kind === "warm") {
       ctx.waitUntil(warmUp());
-      return new Response("ready");
+      return new Response("warming");
     }
     const room = env.COOP_ROOMS.getByName(name),
       stats = async () => ({ ...((await (await room.fetch("http://room/stats")).json()) as RoomStatus), server: serverPlace(env) });

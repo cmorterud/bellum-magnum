@@ -11,8 +11,15 @@ export type RoomStatus = { map: string | null; pings: (number | null)[] };
 /** What a look at the server answers (battle-server.ts, alarm). */
 export type ServerLook = RoomStatus & { used: boolean; server: ReturnType<typeof serverPlace> };
 
-/** What is remembered of a battle until its server stops. entries: the first is the player it was started for. object: where the Durable Object is that every player's line passes through. */
-export type Whereabouts = { object?: string; entries?: string[]; map?: string; pings?: number[]; server?: ServerLook["server"] };
+/** What is remembered of a battle until its server stops. tried: the places it could have run in, and how far each was from its object. entries: the first is the player it was started for. object: where the Durable Object is that every player's line passes through. */
+export type Whereabouts = {
+  object?: string;
+  tried?: string[];
+  entries?: string[];
+  map?: string;
+  pings?: number[];
+  server?: ServerLook["server"];
+};
 /** The data centre this code runs in, which a Durable Object isn't told. */
 export async function dataCentre(): Promise<string> {
   try {
@@ -36,7 +43,12 @@ export function whereaboutsPoint(room: string, seen: Whereabouts): AnalyticsEngi
   const pings = seen.pings ?? [];
   return {
     indexes: [room.slice(0, 16)],
-    blobs: ["server", seen.map ?? "", "", JSON.stringify({ server: seen.server, object: seen.object, entries: seen.entries ?? [], pings })],
+    blobs: [
+      "server",
+      seen.map ?? "",
+      "",
+      JSON.stringify({ server: seen.server, object: seen.object, tried: seen.tried, entries: seen.entries ?? [], pings }),
+    ],
     doubles: [0, 0, seen.entries?.length ?? 0, Math.max(0, ...pings)],
   };
 }

@@ -17,8 +17,9 @@ export class TimingRoom extends Room {
 }
 
 /** How far a battle's line has gone by each step of its way, timed from outside (tools/coop-line.ts). */
-async function hop(request: Request, room: string, to: string, battles: BattleServers) {
+async function hop(request: Request, room: string, to: string, battles: BattleServers, env: BattlesEnv) {
   if (to === "edge") return new Response(String((request as { cf?: { colo?: unknown } }).cf?.colo ?? ""));
+  if (to === "tried") return new Response((await env.SERVERS.getByName(room).tried()).join("; "));
   if (to === "object") return new Response(await battles.place(room, "", false));
   return battles.fetch(new Request(`http://battles/coop/${room}/setup`));
 }
@@ -27,7 +28,13 @@ export default {
   async fetch(request, env, ctx) {
     const to = request.headers.get("X-Trial-Hop");
     if (to && env.TRIAL_KEY && request.headers.get("X-Trial-Key") === env.TRIAL_KEY)
-      return hop(request, new URL(request.url).pathname.split("/")[2], to, (ctx.exports as unknown as { Battles: BattleServers }).Battles);
+      return hop(
+        request,
+        new URL(request.url).pathname.split("/")[2],
+        to,
+        (ctx.exports as unknown as { Battles: BattleServers }).Battles,
+        env,
+      );
     if (request.headers.get("X-Trial-Place") !== "worker") return door.fetch!(request, env, ctx);
     if (!env.TRIAL_KEY || request.headers.get("X-Trial-Key") !== env.TRIAL_KEY) return new Response("Not found", { status: 404 });
     const passed = playerEntry(request);
