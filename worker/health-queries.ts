@@ -36,8 +36,10 @@ const phones = (window: "day" | "week") =>
     )
     .join(", ");
 
-/** `now` and `midnight` in seconds; midnight is the reader's. */
-export function healthQueries(now: number, midnight: number) {
+/** `now` and `midnight` in seconds; midnight is the reader's. `build`: the release that is live. */
+export function healthQueries(now: number, midnight: number, build = "") {
+  const live = /^[0-9a-f]{7}/.exec(build)?.[0],
+    current = live ? `SUM(CASE WHEN blob2 LIKE '${live}%' THEN 1 ELSE 0 END) AS current` : "0 AS current";
   const since = { hour: now - 3600, day: now - day, week: now - 7 * day };
   const dayOf = `FLOOR((double1 - ${midnight}) / 86400)`,
     hourOf = "FLOOR(double1 / 3600)";
@@ -92,12 +94,12 @@ export function healthQueries(now: number, midnight: number) {
     },
     // Errors, crashed pages, server errors: one line a message.
     errors: {
-      query: `SELECT index1 AS kind, blob11 AS message, argMax(blob12, timestamp) AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob8, timestamp) AS browser, argMax(blob9, timestamp) AS os, COUNT(*) AS reports, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${reports} WHERE timestamp >= $from AND ${released} AND (blob9 != 'linux' OR blob7 NOT LIKE '%SwiftShader%') AND index1 IN ('error', 'lost', 'server') GROUP BY kind, message ORDER BY last DESC LIMIT 100`,
+      query: `SELECT index1 AS kind, blob11 AS message, argMax(blob12, timestamp) AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob8, timestamp) AS browser, argMax(blob9, timestamp) AS os, COUNT(*) AS reports, ${current}, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${reports} WHERE timestamp >= $from AND ${released} AND (blob9 != 'linux' OR blob7 NOT LIKE '%SwiftShader%') AND index1 IN ('error', 'lost', 'server') GROUP BY kind, message ORDER BY last DESC LIMIT 100`,
       params: { from: iso(since.week) },
     },
     // Before the game's own code is there to report, and loadings that say they failed.
     pageErrors: {
-      query: `SELECT blob1 AS kind, blob8 AS message, '' AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob6, timestamp) AS browser, argMax(blob7, timestamp) AS os, COUNT(*) AS reports, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${visits} WHERE timestamp >= $from AND ${players} AND (blob1 = 'failed' OR (blob1 = 'error' AND double5 = 1)) GROUP BY kind, message ORDER BY last DESC LIMIT 50`,
+      query: `SELECT blob1 AS kind, blob8 AS message, '' AS place, argMax(blob2, timestamp) AS build, argMax(blob4, timestamp) AS map, argMax(blob6, timestamp) AS browser, argMax(blob7, timestamp) AS os, COUNT(*) AS reports, ${current}, SUM(CASE WHEN timestamp >= NOW() - INTERVAL '1' DAY THEN 1 ELSE 0 END) AS today, APPROX_MAX(toUnixTimestamp(timestamp)) AS last FROM ${visits} WHERE timestamp >= $from AND ${players} AND (blob1 = 'failed' OR (blob1 = 'error' AND double5 = 1)) GROUP BY kind, message ORDER BY last DESC LIMIT 50`,
       params: { from: iso(since.week) },
     },
     blocked: {

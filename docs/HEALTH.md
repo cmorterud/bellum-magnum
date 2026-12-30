@@ -44,7 +44,7 @@ Cloudflare limits how often an account may ask, without saying how often. On 29 
 
 The binding is in beta. `MAX` and `MIN` are refused on these tables (use `APPROX_MAX`), and both arms of a `CASE` must be the same type. It also answers about half the time from a copy with rows missing, and doesn't say so, so `worker/health-kept.ts` asks every question three to seven times and takes the answer given most often, never an empty one while there is another.
 
-About one event in twenty never arrives, and nobody is told. So a battle's `minute`, `notes`, `end` and `left` name the loading they came from, and any of them says that it opened. "Went silent" is what is left: no word for two and a half minutes, not even that the page closed or went out of sight. The page may have crashed or hung, the phone may have lost its connection, or the last words got lost. A page that crashed in sight is also reported by the next visit from that browser, under Errors.
+About one event in twenty never arrives, and nobody is told. So a battle's `minute`, `notes`, `end` and `left` name the loading they came from, and any of them says that it opened. "Went silent" is what is left: no word for two and a half minutes, not even that the page closed or went out of sight. The page may have crashed or hung, the phone may have lost its connection, or the last words got lost. A page that crashed in sight is also reported by the next visit from that browser, under Errors: the time there is when the report came, and the version is the one that crashed. Such reports from before release 2dd24665 (30 December 2026) may be false (`src/left-marks.ts`).
 
 A Play press that opens another page ends one loading and begins the next. The two count as one.
 

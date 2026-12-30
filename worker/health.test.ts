@@ -225,6 +225,19 @@ it("counts the same error once, whatever build it came from", () => {
   ]);
 });
 
+it("counts the reports that come from the release that is live", () => {
+  const ask = (build?: string) => healthQueries(now, now - 3600, build).errors.query;
+  expect(ask("5bda14d")).toContain("SUM(CASE WHEN blob2 LIKE '5bda14d%' THEN 1 ELSE 0 END) AS current");
+  for (const none of [undefined, "", "' OR 1"]) expect(ask(none)).toContain("0 AS current");
+  const row = { kind: "lost", message: "The page closed", place: "", build: "124d243", map: "", browser: "", os: "", reports: 2, today: 1 };
+  expect(
+    sameErrors([
+      { ...row, last: 1, current: 1 },
+      { ...row, last: 2, current: 2 },
+    ])[0].current,
+  ).toBe(3);
+});
+
 describe("the page", () => {
   const ask = (path: string, env: Partial<HealthEnv>, allowed = true) =>
     healthRequest(new Request(`https://bellummagnum.com${path}`), env as HealthEnv, async () => allowed);

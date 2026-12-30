@@ -82,7 +82,7 @@ export async function healthReport(
     Promise.resolve()
       .then(() => env.ERROR_WATCH!.getByName("errors").watched())
       .catch(() => undefined),
-    answers(env.ANALYTICS_SQL, healthQueries(now, midnight), midnight, nowMs, memory, env.PLAYING_NOW?.getByName("now")),
+    answers(env.ANALYTICS_SQL, healthQueries(now, midnight, env.BUILD), midnight, nowMs, memory, env.PLAYING_NOW?.getByName("now")),
   ]);
   const rows = <T>(question: HealthQuestion) => told[question].rows as T[] | null;
   /** When an answer came: a loading in an old one hasn't gone on ever since. */
