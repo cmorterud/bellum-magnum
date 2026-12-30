@@ -61,7 +61,10 @@ export function wireSegmentGeometry(map: MapDefinition, s: WireSegment, n: numbe
   const boxes: BackdropBox[] = [],
     lines: number[] = [];
   if (Math.min(s.w, s.d) < 1) return fenceGeometry(map, s);
-  const ground = (x: number, z: number) => groundHeight(x, z, map);
+  // Along z below; one laid along x (an engineer's) is worked out turned, and turned back.
+  const turned = s.w > s.d;
+  if (turned) s = { ...s, x: s.z, z: s.x, w: s.d, d: s.w };
+  const ground = (x: number, z: number) => (turned ? groundHeight(z, x, map) : groundHeight(x, z, map));
   const line = (a: number[], b: number[]) => lines.push(...a, ...b);
   {
     const z0 = s.z - s.d / 2,
@@ -94,7 +97,7 @@ export function wireSegmentGeometry(map: MapDefinition, s: WireSegment, n: numbe
         };
         line(p(0), p(1));
       }
-      return { boxes, lines };
+      return turned ? turnBack(boxes, lines) : { boxes, lines };
     }
     for (const [r, x] of rows.entries()) {
       const posts: number[][] = [];
@@ -130,8 +133,13 @@ export function wireSegmentGeometry(map: MapDefinition, s: WireSegment, n: numbe
       previous = point;
     }
   }
-  return { boxes, lines };
+  return turned ? turnBack(boxes, lines) : { boxes, lines };
 }
+
+const turnBack = (boxes: BackdropBox[], lines: number[]) => ({
+  boxes: boxes.map((b) => ({ ...b, x: b.z, z: b.x })),
+  lines: lines.map((v, i) => (i % 3 === 0 ? lines[i + 2] : i % 3 === 2 ? lines[i - 2] : v)),
+});
 
 // `radius` is how far the water reaches in its narrowest direction (footstep
 // splashes use it). `edge` is the drawn outline: one radius per direction,

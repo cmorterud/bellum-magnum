@@ -38,7 +38,7 @@ export const classRules: Record<SoldierClass, ClassRules> = {
   gunner: { name: "Gunner", role: "Holds a flag with lots of bullets", grenades: 2 },
   // The stretcher bearer (src/medic.ts): his work is the wounded.
   medic: { name: "Medic", role: "Heals and saves friends", grenades: 1 },
-  sapper: { name: "Engineer", role: "Blows up walls, wire and tanks", grenades: 2 },
+  sapper: { name: "Engineer", role: "Builds cover, cuts wire, blows up walls", grenades: 2 },
 };
 
 /** The kits on offer under their classes, in the order the menu shows the classes. A class with nothing on offer is left out. */

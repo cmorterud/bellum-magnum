@@ -308,10 +308,18 @@ window.addEventListener("keydown", (e) => {
   }
   const player = game.localPlayer;
   if (isKey("interact", e.code) && !e.repeat) buttons.pendingInteract = true;
-  // Between waves in Hold the Line the same key opens the stores, and numbers choose.
+  // Between waves in Hold the Line, and for an engineer, the same key opens the stores, and numbers choose.
   if (canOpenBuilding(game, player)) {
     if (isKey("emplace", e.code)) {
-      if (!e.repeat) openBuilding(!buttons.building);
+      if (e.repeat) return;
+      // A phone has no number keys: the button goes through what there is, then away.
+      const kinds = buildChoices(game),
+        next = inputNames.touch && buttons.building && kinds[kinds.indexOf(buttons.building) + 1];
+      if (next) buttons.building = next;
+      else {
+        openBuilding(!buttons.building);
+        if (inputNames.touch && buttons.building) buttons.building = kinds[0];
+      }
       return;
     }
     if (buttons.building && /^Digit[1-9]$/.test(e.code)) {
@@ -586,5 +594,12 @@ setPadPlay(new PadPlay(hands));
 if (phoneVisit.on)
   void import("../phone/touch-play").then(
     ({ TouchPlay }) =>
-      new TouchPlay(hands, padPlay!, { buttons, inputNames, setsUpKit, gasMap, planMantle, autoMove: autoMoveAsked(params) }),
+      new TouchPlay(hands, padPlay!, {
+        buttons,
+        inputNames,
+        setsUpKit: (p) => setsUpKit(p) || canOpenBuilding(game, game.localPlayer),
+        gasMap,
+        planMantle,
+        autoMove: autoMoveAsked(params),
+      }),
   );

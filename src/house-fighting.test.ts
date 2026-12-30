@@ -7,7 +7,7 @@ import type { Vec } from "./engine/vec";
 import { pathfind } from "./navigation";
 import { Game } from "./simulation";
 import { reportContact, squadOf } from "./squads";
-import { trenchMap } from "./ypres-map";
+import { railheadMap } from "./railhead-map";
 import { planVillageMove } from "./village-tactics";
 import { villageMap } from "./village-map";
 
@@ -44,9 +44,9 @@ it("sends most men through the houses and yards and leaves one in four to the st
     covered = pathfind(from, to, g.map, false, wayCost(g, soldier(5)));
   expect(covered.length).toBeGreaterThan(0);
   expect(inStreet(covered)).toBeLessThan(inStreet(straight) * 0.85);
-  // Other battlefields keep their routes.
-  const ypres = battle(trenchMap);
-  expect(wayCost(ypres, ypres.players[5])).toBeUndefined();
+  // Other battlefields keep their routes: Railhead has no streets like these, and no wire.
+  const railhead = battle(railheadMap);
+  expect(wayCost(railhead, railhead.players[5])).toBeUndefined();
 });
 
 it("sends two men of a squad into the house where an enemy was seen, and no more", () => {

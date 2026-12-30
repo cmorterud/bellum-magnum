@@ -5,7 +5,9 @@
 import * as pc from "playcanvas";
 import { finish, type Work } from "../engine/sliced-work";
 import { backdropBoxMesh } from "../backdrop";
-import type { MapDefinition, WireSegment } from "../map";
+import { engineerRules, worksOffered } from "../engineer-works";
+import { siteRules } from "../field-works";
+import { groundHeight, type MapDefinition, type WireSegment } from "../map";
 import { groundWire, wireSegmentGeometry } from "../no-mans-land";
 
 // A cut segment is laid with 3 broken stakes and a tangle of 18 strands.
@@ -15,25 +17,34 @@ const cutBoxes = 3,
   boxIndices = 36;
 // Ground under a segment can sink this far before its mesh would be culled wrongly.
 const sink = 8;
+// Places kept for what engineers lay (src/engineer-works.ts), so that new wire
+// writes one of them: all that can stand at once, and some for the cut lengths between.
+const spares = engineerRules.most.wire * 2 + 8;
 
 interface Slot {
+  // The length that lies here; a spare place waits without one.
+  id?: string;
+  spare?: true;
   cut: boolean;
   posts: { first: number; room: number };
   strands: { first: number; room: number };
 }
 type Streams = Partial<Record<string, ArrayLike<number>>>;
 
+/** Whether there is wire here, or an engineer may lay some. */
+export const hasWire = (map: MapDefinition) => !!map.wireBelts?.length || worksOffered(map);
+
 /** Every segment as it lies now, worked out a few at a time. */
 export function* layWire(map: MapDefinition): Work<LaidSegment[]> {
   const laid: LaidSegment[] = [];
   for (const [n, segment] of groundWire(map).entries()) {
     const cut = isCut(map, segment);
-    laid.push({ cut, ...wireSegmentGeometry(map, segment, n, cut) });
+    laid.push({ id: segment.id, cut, ...wireSegmentGeometry(map, segment, n, cut) });
     if (n % 6 === 5) yield "no man's land";
   }
   return laid;
 }
-export type LaidSegment = { cut: boolean } & ReturnType<typeof wireSegmentGeometry>;
+export type LaidSegment = { id: string; cut: boolean } & ReturnType<typeof wireSegmentGeometry>;
 
 export class WireBelts {
   private slots: Slot[] = [];
@@ -49,15 +60,18 @@ export class WireBelts {
   ) {
     let post = 0,
       strand = 0;
-    for (const { cut, boxes, lines } of built) {
-      const slot = {
-        cut,
-        posts: { first: post, room: Math.max(boxes.length, cutBoxes) * boxVertices },
-        strands: { first: strand, room: Math.max(lines.length / 3, cutLineVertices) },
-      };
-      this.slots.push(slot);
-      post += slot.posts.room;
-      strand += slot.strands.room;
+    const place = (slot: Pick<Slot, "id" | "cut" | "spare">, boxes: number, lineVertices: number) => {
+      const posts = { first: post, room: Math.max(boxes, cutBoxes) * boxVertices },
+        strands = { first: strand, room: Math.max(lineVertices, cutLineVertices) };
+      this.slots.push({ ...slot, posts, strands });
+      post += posts.room;
+      strand += strands.room;
+    };
+    for (const { id, cut, boxes, lines } of built) place({ id, cut }, boxes.length, lines.length / 3);
+    if (worksOffered(map)) {
+      const { boxes, lines } = wireSegmentGeometry(map, { id: "", team: "blue", x: 0, z: 0, ...siteRules.wire }, 0, false);
+      // The coil has a turn more or less by where it starts.
+      for (let i = 0; i < spares; i++) place({ cut: false, spare: true }, boxes.length, lines.length / 3 + 4);
     }
     this.posts = new pc.Mesh(device);
     this.strands = new pc.Mesh(device);
@@ -77,6 +91,12 @@ export class WireBelts {
     const low = new pc.Vec3(Infinity, Infinity, Infinity),
       high = new pc.Vec3(-Infinity, -Infinity, -Infinity);
     built.forEach((segment, i) => this.lay(this.slots[i], segment, low, high));
+    // With none yet, somewhere the warm-up sees it.
+    if (!built.length) {
+      const at = new pc.Vec3(0, groundHeight(0, 0, map), 0);
+      low.copy(at);
+      high.copy(at);
+    }
     low.y -= sink;
     for (const mesh of [this.posts, this.strands]) {
       const box = new pc.BoundingBox();
@@ -91,14 +111,24 @@ export class WireBelts {
   }
 
   /** Lays the newly cut segments again, and those a blast at `near` moved the ground under.
-   * False when the map has other belts than these: new wire needs new meshes. */
+   * False when there is no place for some of the map's wire: then it needs new meshes. */
   relay(map: MapDefinition, near: { x: number; z: number }) {
     const belts = groundWire(map);
-    if (belts.length !== this.slots.length) return false;
-    for (const [n, segment] of belts.entries()) {
-      const slot = this.slots[n],
-        cut = isCut(map, segment);
-      if (slot.cut === cut && Math.hypot(segment.x - near.x, segment.z - near.z) >= 10) continue;
+    const places = new Map(this.slots.map((slot, n) => [slot.id, n]));
+    for (const segment of belts) {
+      const cut = isCut(map, segment);
+      let n = places.get(segment.id);
+      const added = n === undefined;
+      if (n === undefined) {
+        // An engineer's, cut long ago, gave its place to another.
+        if (cut) continue;
+        n = this.freeSlot();
+        if (n < 0) return false;
+        this.slots[n].id = segment.id;
+        this.grow(map, segment);
+      }
+      const slot = this.slots[n];
+      if (!added && slot.cut === cut && Math.hypot(segment.x - near.x, segment.z - near.z) >= 10) continue;
       slot.cut = cut;
       this.lay(slot, wireSegmentGeometry(map, segment, n, cut));
       for (const [mesh, { first, room }] of [
@@ -112,6 +142,32 @@ export class WireBelts {
       }
     }
     return true;
+  }
+
+  /** A place nothing lies in, or else the longest cut of those engineers laid. */
+  private freeSlot() {
+    const empty = this.slots.findIndex((s) => s.spare && !s.id);
+    if (empty >= 0) return empty;
+    const from = this.next;
+    for (let i = 0; i < this.slots.length; i++) {
+      const n = (from + i) % this.slots.length;
+      if (!this.slots[n].spare || !this.slots[n].cut) continue;
+      this.next = n + 1;
+      return n;
+    }
+    return -1;
+  }
+  private next = 0;
+
+  /** The meshes reach over this length too. */
+  private grow(map: MapDefinition, s: WireSegment) {
+    const y = groundHeight(s.x, s.z, map),
+      box = new pc.BoundingBox(new pc.Vec3(s.x, y - 2, s.z), new pc.Vec3(s.w / 2 + 1, sink, s.d / 2 + 1));
+    for (const mesh of [this.posts, this.strands]) {
+      const all = mesh.aabb.clone();
+      all.add(box);
+      mesh.aabb = all;
+    }
   }
 
   private lay(slot: Slot, geometry: ReturnType<typeof wireSegmentGeometry>, low?: pc.Vec3, high?: pc.Vec3) {

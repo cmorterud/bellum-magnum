@@ -165,6 +165,6 @@ export const kitNames: Record<Loadout, { name: string; tagline: string }> = {
   emplacement: { name: "Heavy gunner", tagline: "Sets up a big gun and holds a flag" },
   mortar: { name: "Trench mortar", tagline: "Drops bombs into the next trench" },
   medic: { name: "Medic", tagline: "Heals and saves friends" },
-  sapper: { name: "Engineer", tagline: "Cuts wire and blows up walls" },
+  sapper: { name: "Engineer", tagline: "Builds cover, cuts wire, blows up walls" },
   antiTank: { name: "Anti-tank", tagline: "Stops tanks" },
 };

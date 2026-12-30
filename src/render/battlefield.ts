@@ -23,7 +23,7 @@ import { nearCascades } from "../detail-budget";
 import { craterPonds, isGroundWire, noMansLandDebris } from "../no-mans-land";
 import { prepareClouds } from "./sky-light";
 import { soldierWork } from "./soldier-build";
-import { layWire, WireBelts, type LaidSegment } from "./wire-belts";
+import { hasWire, layWire, WireBelts, type LaidSegment } from "./wire-belts";
 import { clearOfMebus, germanLineParts } from "../german-line";
 import { PropFollow } from "../prop-follow";
 import { asOneProp, groupProps, propFooting } from "../prop-settle";
@@ -851,7 +851,7 @@ export function* buildNoMansLand(self: Renderer): Work {
 // `near` is where a blast landed: only the segments it cut, and those within
 // 10 m, are laid again on the cratered ground.
 export function buildWireBelts(self: Renderer, near?: { x: number; z: number }, laid?: LaidSegment[]) {
-  if (!self.map.wireBelts?.length) return;
+  if (!hasWire(self.map)) return;
   if (near && self.wireBelts?.relay(self.map, near)) return;
   self.wireBelts?.root.destroy();
   self.wireBelts = new WireBelts(

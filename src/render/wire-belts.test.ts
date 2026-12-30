@@ -73,8 +73,22 @@ test("cut wire is laid again in its own place, exactly as if all the wire had be
         return shapes;
       });
     expect(drawn(belts)).toEqual(drawn(build(g.map)));
-    // New wire is not in these meshes: they must be made again.
-    expect(belts.relay({ ...g.map, wireBelts: [...g.map.wireBelts!, { ...target, id: "new" }] }, target)).toBe(false);
+    // What an engineer lays goes into a place kept for it, along z or along x.
+    const lies = groundHeight(4, 0, g.map),
+      laid = ["a", "b"].map((id, i) => ({ id, team: "blue" as const, x: 4 + i * 6, z: 0, w: 3 + i, d: 4 - i }));
+    g.map.wireBelts = [...g.map.wireBelts!, ...laid];
+    const wiredBefore = drawn(belts).map((shapes) => shapes.length);
+    expect(belts.relay(g.map, laid[0])).toBe(true);
+    expect(drawn(belts).every((shapes, i) => shapes.length > wiredBefore[i] + 20)).toBe(true);
+    for (const m of meshes(belts)) expect(m.aabb.containsPoint(new pc.Vec3(4, lies, 0))).toBe(true);
+    // Cut, they give their places up: a battle's worth of wire never needs new meshes.
+    for (let i = 0; i < 60; i++) {
+      const next = { id: `more-${i}`, team: "red" as const, x: 4, z: 0, w: 3, d: 4 };
+      g.map.wireBelts = [...g.map.wireBelts!, next];
+      expect(belts.relay(g.map, next)).toBe(true);
+      g.map.destruction!.wire![next.id] = true;
+      expect(belts.relay(g.map, next)).toBe(true);
+    }
   } finally {
     destroy();
   }

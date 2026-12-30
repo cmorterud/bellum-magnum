@@ -163,6 +163,9 @@ const local = [
   "rifleGrenades",
   // Holding Interact at wire or beside a hurt man, for the progress bar (src/downed-hud.ts).
   "wireCut",
+  // What an engineer has to build with, and what he is building (src/engineer-works.ts).
+  "supplies",
+  "working",
   "bagging",
   // Whether this life's loophole plate is down (src/loophole-plate.ts).
   "plateLaid",
