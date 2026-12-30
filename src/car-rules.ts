@@ -136,6 +136,8 @@ export interface MapMotorcycle extends Vec {
   yaw: number;
   /** A motorcycle for two, not a patrol car. */
   solo?: boolean;
+  /** On an attack: where it stands in each phase (src/gun-cars.ts), instead of here all along. */
+  posts?: (Vec & { yaw: number })[];
 }
 export interface Sidecar extends V3 {
   /** A motorcycle for two, not a patrol car. */

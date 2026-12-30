@@ -5,6 +5,7 @@
 import { loadCoopBattle } from "../coop/maps";
 import { isCoopMap, type CoopMapId, type CoopMode } from "../coop/protocol";
 import { loadoutIds, type Loadout } from "../loadouts";
+import { withGunCars } from "../gun-cars";
 import { prepareNavigation } from "../navigation";
 import { WorkerBattle } from "./battle";
 import { SoldierPacker } from "./packed-soldiers";
@@ -16,7 +17,7 @@ let battle: WorkerBattle | undefined,
 // Messages that arrive while the battlefield loads wait for it.
 let loading: Promise<void> | undefined;
 // The battlefield laid out ahead of the start that will name it.
-let prepared: { map: CoopMapId; mode: CoopMode; laidOut: ReturnType<typeof loadCoopBattle> } | undefined;
+let prepared: { map: CoopMapId; mode: CoopMode; gunCars: boolean; laidOut: ReturnType<typeof loadCoopBattle> } | undefined;
 
 // Only this game's page talks to the worker, but what names a map, a kit or
 // a weapon slot is still checked before it picks code or a property to use.
@@ -38,6 +39,11 @@ function report({ snapshot, ...result }: SimResult) {
   scope.postMessage({ type: "result", ...result, snapshot: players && { ...snapshot!, players } }, players ? [players.at.buffer] : []);
 }
 
+async function layOut(id: CoopMapId, mode: CoopMode, gunCars = false) {
+  const battle = await loadCoopBattle(id, mode);
+  return gunCars ? { ...battle, map: withGunCars(battle.map) } : battle;
+}
+
 /** Lays a battlefield out as a battle on it would, to tell what its ground is made from. */
 async function survey(id: CoopMapId, mode: CoopMode) {
   const [{ map }, { surveyField, patchJobs }, { terrainPatchKeys }] = await Promise.all([
@@ -55,9 +61,9 @@ export function handle(e: MessageEvent<PageMessage>) {
     return;
   }
   if (message.type === "prepare") {
-    const { map, mode } = message,
-      laidOut = loadCoopBattle(map, mode);
-    prepared = { map, mode, laidOut };
+    const { map, mode, gunCars = false } = message,
+      laidOut = layOut(map, mode, gunCars);
+    prepared = { map, mode, gunCars, laidOut };
     laidOut.then(
       ({ map }) => prepareNavigation(map),
       // The start asks again, and says what is wrong.
@@ -74,10 +80,11 @@ export function handle(e: MessageEvent<PageMessage>) {
     scope.postMessage({ type: "building" });
     loading = (async () => {
       try {
-        const ready = prepared?.map === message.battle.map && prepared.mode === message.battle.mode ? prepared.laidOut : undefined;
+        const { map: id, mode, gunCars = false } = message.battle,
+          ready = prepared?.map === id && prepared.mode === mode && prepared.gunCars === gunCars ? prepared.laidOut : undefined;
         // Once only: a second battle starts from fresh ground.
         prepared = undefined;
-        const { map } = await (ready ?? loadCoopBattle(message.battle.map, message.battle.mode));
+        const { map } = await (ready ?? layOut(id, mode, gunCars));
         battle = new WorkerBattle(message.battle, map);
         packer = new SoldierPacker();
         scope.postMessage({ type: "ready", ok: true, ...battle.snapshot() });

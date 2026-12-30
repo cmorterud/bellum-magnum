@@ -134,6 +134,10 @@ weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...), and the conta
 turns out to be game-agnostic, move it into `src/ai/` and add what it reads to
 `AiWorld`.
 
+A machine-gun car a side on Spring Offensive's attack is on trial and off for
+players (`src/gun-cars.ts`; bots drive it by `src/bot-gun-car.ts`). A solo page
+with `?guncars=1` plays it, and `tools/offensive-audit.ts ... cars` measures it.
+
 ### The soldier record
 
 `Soldier` is one flat record (snapshots, the renderer and the bots all read it

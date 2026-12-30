@@ -97,6 +97,7 @@ import { trenchClub } from "./close-quarters";
 import { dominationRules, dominationScoreLimit, flagOccupant } from "./domination";
 import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ctf";
 import { crewGuns } from "./hold-men";
+import { advanceGunCars, crewCarOnRespawn } from "./bot-gun-car";
 import { build } from "./hold-works";
 import { advanceHold, callWave, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
 import {
@@ -896,6 +897,7 @@ export class Game {
         advanceSections,
         advanceIron,
         crewGuns,
+        advanceGunCars,
       ])
         plan(this);
     advanceGunners(this);
@@ -917,6 +919,7 @@ export class Game {
           const meleeHeld = p.meleeHeld;
           this.respawn(p);
           crewOnRespawn(this, p);
+          crewCarOnRespawn(this, p);
           if (playerControlled) {
             p.triggerHeld = held;
             p.meleeHeld = meleeHeld;

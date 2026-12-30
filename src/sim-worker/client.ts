@@ -70,8 +70,8 @@ export class SimWorkerClient {
     };
   }
   /** Lets the worker lay out the battlefield ahead of start(). */
-  prepare(map: SimBattle["map"], mode: SimBattle["mode"]) {
-    this.post({ type: "prepare", map, mode });
+  prepare(map: SimBattle["map"], mode: SimBattle["mode"], gunCars = false) {
+    this.post({ type: "prepare", map, mode, gunCars });
   }
   /** The battle's starting state, or why the worker can't run it. */
   start(battle: SimBattle): Promise<{ snapshot: Snapshot; local: LocalSoldierSnapshot } | string> {
