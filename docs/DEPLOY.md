@@ -56,4 +56,14 @@ While the repository copy still exists, each production run warns "Deploy token 
 - **The live co-op test fails but the solo test passes.** Read its log: a refusal message such as a game version mismatch or an unavailable room is printed in full, with the squad's name hidden. A wrong `COOP_ORIGIN` shows up as the room being unavailable. With `COOP_SQUADS` off the test is skipped with a notice, since nobody can raise a squad.
 - **"The zone … does not exist on your account" in Deploy the site and co-op Worker.** The deploy names the custom domain again (`--domain`, or a route in `worker/wrangler.jsonc`), which the token may not touch. The new version is already live by then; only the domain step and the live tests are missing. Take the domain out of the deploy (step 5).
 - **Stamp release fails.** The site and Worker are already live, so players are unaffected. The next production run stamps a release whose notes include this commit.
-- **Rolling back.** Revert the bad commit on `main`, then run **Production deploy** by hand. It deploys the matching site and Worker together. For an instant rollback, **Workers & Pages → sector-control-coop → Deployments** can roll back to the previous version (site files included).
+- **A release broke the site.** Go back, below.
+
+## Going back
+
+**Actions → Go back to an earlier release → Run workflow** puts the release before the live one back in about three minutes: the website, the live Worker and the battle servers, together. Leave the box blank, or name an older release by its commit (the one in the game's corner, at least 7 letters). **Only rehearse** does everything but change what is live.
+
+- **It tests nothing first.** The release was tested when it went out. Its own live tests play it afterwards.
+- **Running battles go on.** Rooms keep the code they started on, as in any deploy. Pages still open on the version you left keep their files for a day; their next online battle asks them to refresh.
+- **The nightly release then waits.** So does one that had begun before you went back. Mend `main`, then start **Production deploy** by hand: that ends the wait.
+- **Storage stays.** Durable Object classes added since that release stay as empty shells, so nothing they hold is lost, and return with the next release (`tools/go-back.mjs`). A release that *removed* or renamed a class can't be undone this way, and the run says so before it changes anything. What players saved in their browsers is read by both versions as long as a change to it only adds (`src/save-store.ts`): an older version can't undo a migration.
+- **Don't use Cloudflare's own rollback** (**Deployments**): it leaves the battle servers behind, and refuses once a class was added.
