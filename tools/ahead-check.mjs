@@ -193,6 +193,20 @@ const cases = {
     await press(page);
     await runs(page, "railhead", false);
   },
+  /** The frame's page never comes either, and holds the browser's own error page. */
+  async refused(page) {
+    let tried = false;
+    await page.route("**/*", (route) => {
+      const request = route.request();
+      if (request.resourceType() !== "document" || request.frame() === page.mainFrame()) return route.continue();
+      tried = true;
+      return route.abort();
+    });
+    await read(page, async () => tried);
+    await delay(1000);
+    await press(page);
+    await runs(page, "railhead", false);
+  },
   async back(page) {
     await read(page, built(page));
     await press(page);

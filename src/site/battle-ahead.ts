@@ -87,19 +87,18 @@ export async function buildAhead(choices: ChoiceStore, query: () => URLSearchPar
 /** Shows the battle built for this address, if there is one. */
 export function showAhead(query: URLSearchParams): boolean {
   clearTimeout(waiting);
-  const inside = frame?.isConnected ? frame.contentWindow : undefined;
-  if (!frame || !inside?.battleAhead || built !== madeFrom(query)) {
-    drop();
-    return false;
-  }
-  frame.inert = false;
-  inside.focus();
   try {
-    inside.battleAhead.go();
+    // A page that never came is the browser's own word on it, another site's to this one: only to ask it anything throws.
+    const inside = frame?.isConnected && built === madeFrom(query) ? frame.contentWindow : undefined;
+    if (frame && inside?.battleAhead) {
+      frame.inert = false;
+      inside.focus();
+      inside.battleAhead.go();
+      return true;
+    }
   } catch (error) {
-    console.error(error);
-    drop();
-    return false;
+    console.warn("The battle is built afresh", error);
   }
-  return true;
+  drop();
+  return false;
 }
