@@ -52,7 +52,7 @@ on:
         description: Servers started for a battle, of which the nearest is kept
         type: choice
         options: ["1", "2", "3", "4"]
-        default: "1"
+        default: "4"
       redeploy:
         description: Deploy the copy again a minute into the first battle, to see that the battle goes on
         type: boolean
