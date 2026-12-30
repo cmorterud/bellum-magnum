@@ -8,20 +8,21 @@
 .touch-button.pressed { background: #c8ba8ad9; color: #142323; text-shadow: none; }
 .touch-button.lit { border-color: #f3d49a; background: #8a5a1cd9; }
 /* A thumb that lands just beside a button means the button. */
-.touch-main .touch-button::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+.touch-main .touch-button::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
 
-/* Round the right thumb: Fire under it, the rest within its reach. */
+/* Fire and Aim at the right edge, the rest in a row along the bottom: the middle
+   of the right side is clear glass for the thumb that turns the view. */
 .touch-main .touch-button { position: absolute; right: calc(var(--in-right) + var(--x)); bottom: calc(var(--in-bottom) + var(--y)); width: var(--d); height: var(--d); }
-.touch-main [data-press="fire"] { --x: 62px; --y: 52px; --d: 88px; border-color: #fff; background: #9c3d24b3; font-size: 16px; }
-.touch-main [data-press="aim"] { --x: 0px; --y: 118px; --d: 66px; font-size: 14px; }
-.touch-main [data-press="reload"] { --x: 0px; --y: 0px; --d: 58px; }
-.touch-main [data-press="mantle"] { --x: 156px; --y: 0px; --d: 60px; font-size: 12px; }
-.touch-main [data-press="crouch"] { --x: 160px; --y: 70px; --d: 58px; }
-.touch-main [data-press="melee"] { --x: 72px; --y: 150px; --d: 54px; }
-.touch-main [data-press="grenade"] { --x: 134px; --y: 138px; --d: 54px; }
-.touch-main [data-press="interact"] { --x: 226px; --y: 22px; --d: 58px; font-size: 13px; }
+.touch-main [data-press="fire"] { --x: 4px; --y: 62px; --d: 84px; border-color: #fff; background: #9c3d24b3; font-size: 16px; }
+.touch-main [data-press="aim"] { --x: 14px; --y: 156px; --d: 64px; font-size: 14px; }
+.touch-main [data-press="reload"] { --x: 0px; --y: 0px; --d: 52px; font-size: 10px; }
+.touch-main [data-press="mantle"] { --x: 58px; --y: 0px; --d: 52px; font-size: 11px; }
+.touch-main [data-press="crouch"] { --x: 116px; --y: 0px; --d: 52px; font-size: 10px; }
+.touch-main [data-press="melee"] { --x: 174px; --y: 0px; --d: 50px; }
+.touch-main [data-press="grenade"] { --x: 98px; --y: 62px; --d: 50px; }
+.touch-main [data-press="interact"] { --x: 230px; --y: 0px; --d: 52px; font-size: 13px; }
 .touch-main [data-press="interact"]:not(.lit) { opacity: .45; }
-.touch-main [data-press="swap"] { --x: 4px; --y: 198px; --d: 54px; font-size: 12px; }
+.touch-main [data-press="swap"] { --x: 21px; --y: 230px; --d: 50px; font-size: 12px; }
 
 .touch-top { position: absolute; top: var(--in-top); right: var(--in-right); display: flex; flex-flow: row-reverse wrap; justify-content: flex-start; gap: 6px; width: 140px; }
 .touch-top .touch-button { width: 66px; height: 44px; border-radius: 8px; font-size: 12px; }
@@ -60,17 +61,25 @@
 .phone-play .hud-news { width: 300px; }
 .phone-play .death-card { left: calc(var(--in-left) + 110px); bottom: var(--in-bottom); }
 
+/* Small phones held sideways: Swap clear of Pause, Use clear of the rounds left. */
+@media (orientation: landscape) and (max-height: 365px) {
+  .touch-main [data-press="swap"] { --x: 90px; --y: 160px; }
+}
+@media (orientation: landscape) and (max-width: 790px) {
+  .touch-main [data-press="interact"] { --x: 156px; --y: 62px; }
+}
+
 /* Held upright: the thumbs have the bottom of the glass, so the figures go above them. */
 @media (orientation: portrait) {
-  .phone-play #hud > footer { bottom: 276px; transform: translateX(-50%); }
-  .phone-play .hud-under { bottom: 336px; width: calc(100vw - 40px); }
+  .phone-play #hud > footer { bottom: 298px; transform: translateX(-50%); }
+  .phone-play .hud-under { bottom: 358px; width: calc(100vw - 40px); }
   .phone-play #hud > header { top: calc(var(--in-top) + 52px); left: 0; right: 0; }
   .phone-play .battle-sidebar { top: var(--in-top); }
   .phone-play .hud-news { width: calc(100vw - 32px); }
   .phone-play #kill-feed > :nth-child(n + 3) { display: none; }
   .phone-play .match { width: 100%; padding-top: 116px; }
-  .phone-play .touch-main [data-press="interact"] { --x: 0px; --y: 196px; }
-  .phone-play .touch-main [data-press="swap"] { --x: 78px; --y: 207px; }
+  .phone-play .touch-main [data-press="interact"] { --x: 98px; --y: 178px; }
+  .phone-play .touch-main [data-press="melee"] { --x: 98px; --y: 120px; }
   .phone-play .death-card { left: 16px; right: 16px; bottom: 40px; width: auto; }
   .touch-more { grid-template-columns: repeat(2, 92px); }
 }

@@ -274,6 +274,8 @@ const state = () =>
     aiming: !!document.querySelector('[data-press="aim"].lit'),
     place: document.querySelector("#labels")?.textContent.replace(/\s+/g, " ") ?? "",
     yaw: window.__battle()?.yaw,
+    throwing: !!window.__battle()?.game.localPlayer.throwAction,
+    bombs: window.__battle()?.game.localPlayer.grenades,
     walking: Math.hypot(window.__battle()?.game.localPlayer.vx, window.__battle()?.game.localPlayer.vz) > 1,
   }));
 const must = (ok, what) => {
@@ -402,6 +404,15 @@ try {
     must(now.place !== was.place, "the left thumb walks");
     must(!now.stick, "the stick goes when the thumb lifts");
     await phone.shot("5-walked");
+    const bomb = await middle('[data-press="grenade"]');
+    if (bomb) {
+      was = await state();
+      await phone.slide(bomb, [bomb[0] - 90, bomb[1] - 20], 100);
+      await delay(400);
+      now = await state();
+      must(now.yaw !== was.yaw, "a thumb that lands on a button and slides turns the view");
+      must(!now.throwing && now.bombs === was.bombs, "and doesn't press it");
+    }
     if (await middle('[data-press="aim"]')) {
       was = await state();
       await tap('[data-press="swap"]');

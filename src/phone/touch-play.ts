@@ -54,6 +54,8 @@ const more: readonly Button[] = [
 ];
 /** Down for as long as the thumb is; the others are pressed once. */
 const heldDown: readonly Press[] = ["fire", "interact"];
+/** Pressed as the thumb lands. The others wait for it to lift without having slid: the view is turned from there too, and a thumb that only came to look must not throw a grenade. */
+const atOnce: readonly Press[] = ["fire", "aim"];
 
 interface Touch {
   kind: "walk" | "look" | "button";
@@ -64,6 +66,8 @@ interface Touch {
   since: number;
   far: number;
   button?: Button;
+  /** The button has been pressed. */
+  done?: boolean;
 }
 
 export class TouchPlay {
@@ -151,6 +155,11 @@ export class TouchPlay {
       return;
     }
     this.walkItself(now);
+    for (const t of this.touches.values())
+      if (t.button?.id === "interact" && !t.done && t.far < thumbRules.slid && now - t.since > thumbRules.hold) {
+        t.done = true;
+        this.press("interact");
+      }
     this.frames.count++;
     if (now - this.frames.since >= 1000) {
       this.rate.textContent = `${Math.round((this.frames.count * 1000) / (now - this.frames.since))} FPS`;
@@ -239,9 +248,10 @@ export class TouchPlay {
     if (el) {
       const id = el.dataset.press as Press,
         button = [...main, ...more].find((b) => b.id === id) ?? { id, name: "" };
-      this.touches.set(e.pointerId, { kind: "button", button, ...at });
+      const done = atOnce.includes(id);
+      this.touches.set(e.pointerId, { kind: "button", button, done, ...at });
       el.classList.add("pressed");
-      this.press(id);
+      if (done) this.press(id);
       return;
     }
     this.openMore(false);
@@ -268,8 +278,11 @@ export class TouchPlay {
       this.place(middle.x, middle.y);
       return this.walkTo(t.x - t.fromX, t.y - t.fromY);
     }
-    // The thumb on Fire or Aim goes on turning the view, once it clearly slides.
-    if (t.kind === "button" && ((t.button!.id !== "fire" && t.button!.id !== "aim") || t.far < 8)) return;
+    // The thumb on a button turns the view as well, once it clearly slides.
+    if (t.kind === "button") {
+      if (t.far < thumbRules.slid) return;
+      if (!t.done) this.shown.get(t.button!.id)!.classList.remove("pressed");
+    }
     const { settings } = this.host;
     const by = turnFor(dx, dy, {
       aiming: this.tools.buttons.aim,
@@ -294,7 +307,11 @@ export class TouchPlay {
     } else if (t.kind === "button") {
       const { id } = t.button!;
       this.shown.get(id)!.classList.remove("pressed");
-      if (heldDown.includes(id)) this.let(id);
+      if (!t.done && whole && t.far < thumbRules.slid) {
+        this.press(id);
+        t.done = true;
+      }
+      if (t.done && heldDown.includes(id)) this.let(id);
     }
     if (whole && t.kind !== "button" && e.timeStamp - t.since < thumbRules.tap.ms && t.far < thumbRules.tap.px) this.tapped();
   }
@@ -353,7 +370,7 @@ export class TouchPlay {
     for (const t of this.touches.values())
       if (t.button) {
         this.shown.get(t.button.id)!.classList.remove("pressed");
-        if (heldDown.includes(t.button.id)) this.let(t.button.id);
+        if (t.done && heldDown.includes(t.button.id)) this.let(t.button.id);
       }
     this.touches.clear();
     this.stick.hidden = true;
