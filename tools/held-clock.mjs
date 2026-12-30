@@ -5,7 +5,8 @@
 // takes longer over the battle and changes nothing in it.
 import { setTimeout as delay } from "node:timers/promises";
 
-const frameMs = 1000 / 30;
+// Fifteen pictures a second: at thirty a release's slowest Mac took 19 minutes over the battle (2026-12-30).
+const frameMs = 1000 / 15;
 
 /** Before the page's own scripts: nothing in a battle may depend on how fast this machine is, or on chance. */
 function settle(chance) {

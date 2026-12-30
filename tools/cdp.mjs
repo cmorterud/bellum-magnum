@@ -28,7 +28,7 @@ export class CDP {
 
   // Most calls answer in well under a minute. A screenshot waits for a fresh
   // software-rendered frame, which on the biggest maps can take longer.
-  send(method, params = {}, timeout = 60_000) {
+  send(method, params = {}, timeout = 120_000) {
     return new Promise((resolve, reject) => {
       const id = ++this.sequence;
       const timer = setTimeout(() => {
