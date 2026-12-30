@@ -2,6 +2,7 @@
 // draws as a few painted meshes: the Training Grounds' depot and the Railhead
 // goods yard. A map asks for one on its card (traits.dressing); a new kit is a
 // row in `fetched`.
+import type { Work } from "../engine/sliced-work";
 import type * as pc from "playcanvas";
 import type { ArchitectureMesh, ArchitectureSurface } from "../architecture-geometry";
 import type { Box, MapDefinition } from "../map";
@@ -11,7 +12,7 @@ import type { RollingModel } from "./rolling-stock";
 
 export interface YardKit {
   /** A kit with much to make hands it over in steps. */
-  build(self: Renderer, material: (surface: ArchitectureSurface) => pc.Material): Generator<string> | void;
+  build(self: Renderer, material: (surface: ArchitectureSurface) => pc.Material): Work | void;
   /** Solid boxes the kit's own mesh stands for, so they are not drawn again. */
   drawsBox?(box: Pick<Box, "kind" | "id">): boolean;
   /** The model of a box the yard has its own look for, about the box's foot, for as long as the box stands. */
