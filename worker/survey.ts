@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { callerAddress, overLimit } from "./limits";
 import { originAllowed, requestOrigin } from "./origins";
 import { cleanAnswer, maxSurveyBytes, type SurveyAnswer, surveyPath, surveyProblem } from "../src/survey";
+import { isTestRun } from "../src/test-run";
 import { RateLimit } from "../src/war-tally";
 
 // POST /survey: what a player typed after a battle (src/survey.ts), kept three
@@ -48,6 +49,9 @@ export async function surveyRequest(request: Request, env: SurveyEnv): Promise<R
   }
   const problem = surveyProblem(answer);
   if (problem) return new Response(problem, { status: 422, headers });
+  // Our own tests get a yes and leave nothing.
+  if (isTestRun(request.headers.get("User-Agent") ?? "", (answer as SurveyAnswer).build))
+    return new Response(null, { status: 204, headers });
   try {
     if (!(await env.PLAYER_ANSWERS!.getByName("answers").keep(answer as SurveyAnswer)))
       return new Response("Enough answers for today", { status: 429, headers });

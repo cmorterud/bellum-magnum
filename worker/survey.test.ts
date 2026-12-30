@@ -61,6 +61,11 @@ describe("answers to the one question", () => {
     expect(statuses).toEqual([204, 204, 204, 204, 204, 429]);
     expect((await post({}, answer))!.status).toBe(503);
   });
+  it("keeps nothing from our own tests", async () => {
+    const { env, kept } = object();
+    for (const build of ["dev", "df7b4f2+ · local"]) expect((await post(env, { ...answer, build }))!.status).toBe(204);
+    expect(kept.size).toBe(0);
+  });
   it("stops at the day's limit without losing an earlier answer", async () => {
     const { answers } = object();
     for (let i = 0; i < answerRules.aDay; i++) expect(await answers.keep({ ...answer, text: `Answer no ${i}` }, noon)).toBe(true);
