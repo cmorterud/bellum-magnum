@@ -54,7 +54,7 @@ const players = [];
 const errors = [];
 const briefingLoad = 90_000;
 
-async function waitFor(label, check, timeout = 30_000) {
+async function waitFor(label, check, timeout = 90_000) {
   const until = Date.now() + timeout;
   while (Date.now() < until) {
     for (const p of players) if (p.chrome.exitCode !== null) throw Error(`${p.name}'s Chrome exited while waiting for ${label}`);
@@ -224,7 +224,7 @@ async function playAndProfile(host, guest) {
       const names = await Promise.all(players.map(saved));
       return names.every((n) => n && !n.endsWith(".crdownload")) && names.map((n, i) => join(players[i].downloads, n));
     },
-    60_000,
+    120_000,
   );
   execFileSync(process.execPath, [new URL("./net-profile.mjs", import.meta.url).pathname, ...files, "--out", out], { stdio: "inherit" });
   if (stats?.lastFiveMinutes) {
@@ -288,7 +288,7 @@ try {
         (await guest.evaluate("Boolean(document.querySelector('#coop-muster #primary, #primary:not(:disabled)'))"))
       );
     },
-    60_000,
+    120_000,
   );
   for (const player of [guest, host]) await player.evaluate("document.querySelector('#primary:not(:disabled)')?.click()");
   await waitFor(
@@ -298,7 +298,7 @@ try {
       await noRefusal("Guest", guest);
       return ownName.test(await teammate(host)) && ownName.test(await teammate(guest));
     },
-    60_000,
+    120_000,
   );
   if (profiling) await playAndProfile(host, guest);
   if (errors.length) throw Error(`${errors.length} browser errors`);

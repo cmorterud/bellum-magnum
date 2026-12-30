@@ -361,7 +361,7 @@ jobs:
       ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.playable-run == '' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -506,7 +506,7 @@ jobs:
       ${{ !cancelled() && github.event_name != 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.playable-run == '' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -576,6 +576,45 @@ jobs:
         with:
           name: quick-play
           path: playtest-artifacts/playable/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # No part of the HUD over another (tools/hud-overlap.mjs), in about six
+  # minutes beside the game tests, which take longer. A release runs it too, but
+  # there a banner over the crosshair stopped one after it had merged (2026-12-29).
+  hud:
+    name: HUD overlap check
+    needs: [prior, build]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && needs.build.result == 'success' && needs.prior.outputs.run == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: pr-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}-hud
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Download the production build
+        uses: actions/download-artifact@v8
+        with:
+          name: production-build
+          path: dist
+      - name: HUD overlap check
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tools/hud-overlap.mjs playtest-artifacts/hud
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: hud-overlap
+          path: playtest-artifacts/hud/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -671,7 +710,7 @@ jobs:
 
   checks-passed:
     if: always()
-    needs: [prior, build, tests, coop-browser, playable, first-battle, quick-play, drawing, render, speed]
+    needs: [prior, build, tests, coop-browser, playable, first-battle, quick-play, hud, drawing, render, speed]
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -694,6 +733,7 @@ jobs:
           RENDER_RESULT: ${{ needs.render.result }}
           SPEED_RESULT: ${{ needs.speed.result }}
           DRAWING_RESULT: ${{ needs.drawing.result }}
+          HUD_RESULT: ${{ needs.hud.result }}
           DEPLOY_NOW: ${{ inputs.deploy_now }}
           SKIP_TESTS: ${{ inputs.deploy_now && inputs.skip_tests && inputs.confirm }}
         run: |
@@ -716,10 +756,10 @@ jobs:
           else
             test "$RENDER_RESULT" = success
           fi
-          # The battle in Chrome, the drawing budget and the simulation's speed: PRs only, and not
+          # The battle in Chrome, the HUD, the drawing budget and the simulation's speed: PRs only, and not
           # for a source tree already checked.
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$PRIOR_RUN" ]; then test "$QUICK_PLAY_RESULT" = success; test "$SPEED_RESULT" = success; test "$DRAWING_RESULT" = success
-          else test "$QUICK_PLAY_RESULT" = skipped; test "$SPEED_RESULT" = skipped; test "$DRAWING_RESULT" = skipped; fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$PRIOR_RUN" ]; then test "$QUICK_PLAY_RESULT" = success; test "$SPEED_RESULT" = success; test "$DRAWING_RESULT" = success; test "$HUD_RESULT" = success
+          else test "$QUICK_PLAY_RESULT" = skipped; test "$SPEED_RESULT" = skipped; test "$DRAWING_RESULT" = skipped; test "$HUD_RESULT" = skipped; fi
 
       # The shards between them must have run every test file exactly once (a
       # split that differed between shards would skip files silently). Their

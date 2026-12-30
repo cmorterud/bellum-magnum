@@ -47,6 +47,7 @@ on:
       - '.github/workflows/play-through.yml'
       - 'tools/play-*.mjs'
       - 'tools/first-battle.mjs'
+      - 'tools/held-clock.mjs'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.battles }}-${{ inputs.players }}-${{ inputs.browser }}
@@ -157,11 +158,18 @@ jobs:
     steps: *player
 
   newcomer:
-    name: A new player's first battle
+    name: A new player's first battle (${{ matrix.battle }})
     needs: plan
     if: github.event_name == 'pull_request' || inputs.players == 'newcomer'
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        # The game's own battle, twice by hand (both must report the same number), and others, for a check that
+        # must pass whatever happens in one (tools/first-battle.mjs, FIRST_BATTLE_CHANCE).
+        battle: ${{ fromJson(github.event_name == 'pull_request' && '["0"]' || '["0", "0 again", "1", "2", "3", "4"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -181,7 +189,8 @@ jobs:
           BROWSER_GPU: "1"
           BROWSER_LOG: "1"
           DEBUG: pw:browser
-        run: node tools/first-battle.mjs playtest-artifacts/first-battle 2> browser.log
+          BATTLE: ${{ matrix.battle }}
+        run: FIRST_BATTLE_CHANCE="${BATTLE%% *}" node tools/first-battle.mjs playtest-artifacts/first-battle 2> browser.log
       - name: What the browser said as the graphics card was lost
         if: always()
         run: grep -v "CONSOLE\|CVDisplayLink\|glGetProgramiv" browser.log | grep -B 25 -A 3 "exited unexpectedly" | cut -c 1-600 || true
@@ -191,7 +200,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: first-battle
+          name: first-battle-${{ strategy.job-index }}
           path: playtest-artifacts/first-battle/
           if-no-files-found: ignore
           retention-days: 14

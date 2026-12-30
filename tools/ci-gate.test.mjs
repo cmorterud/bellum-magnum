@@ -30,6 +30,7 @@ const production = {
   QUICK_PLAY_RESULT: "skipped",
   SPEED_RESULT: "skipped",
   DRAWING_RESULT: "skipped",
+  HUD_RESULT: "skipped",
   DEPLOY_NOW: "false",
   SKIP_TESTS: "false",
 };
@@ -44,6 +45,7 @@ const pr = {
   QUICK_PLAY_RESULT: "success",
   SPEED_RESULT: "success",
   DRAWING_RESULT: "success",
+  HUD_RESULT: "success",
 };
 
 test("a deploy needs every check to pass", () => {
@@ -55,7 +57,7 @@ test("a deploy needs every check to pass", () => {
 
 test("a PR needs its short list, and the maps only with the label", () => {
   assert.ok(passes(pr));
-  for (const check of ["BUILD", "TEST", "QUICK_PLAY", "SPEED", "DRAWING"])
+  for (const check of ["BUILD", "TEST", "QUICK_PLAY", "SPEED", "DRAWING", "HUD"])
     for (const result of ["failure", "skipped", "cancelled"])
       assert.ok(!passes({ ...pr, [`${check}_RESULT`]: result }), `${check} ${result}`);
   assert.ok(!passes({ ...pr, RENDER_MAPS: "true" }));
