@@ -30,6 +30,7 @@ import { gzipSync } from "node:zlib";
 import { extname, join, resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { listed as nameAt, programsOf } from "../src/program-list.ts";
+import { chipOf, fitted } from "../src/program-fit.ts";
 import { CDP } from "./cdp.mjs";
 import { programWatcher } from "./program-watcher.mjs";
 
@@ -188,7 +189,9 @@ function busiest(profile, from, to) {
 const seconds = (ms) => (ms / 1000).toFixed(2);
 const list = JSON.parse(await readFile(join(root, "src/program-list.json"), "utf8")),
   nameOf = (map, { vertex, fragment, attributes }) => JSON.stringify([map, vertex, fragment, attributes]),
-  listed = new Set(Object.keys(list.maps).flatMap((map) => programsOf(list, map).map((program) => nameOf(map, program))));
+  // As the website has them made for the chip this browser draws with.
+  listedFor = (chip) =>
+    new Set(Object.keys(list.maps).flatMap((map) => programsOf(list, map).map((program) => nameOf(map, fitted(program, chip)))));
 const knownLines = new Set(list.lines);
 const results = [];
 for (const entry of maps) {
@@ -340,6 +343,7 @@ for (const entry of maps) {
             .join(", ")}`,
         );
       const asked = JSON.parse(await page.evaluate("JSON.stringify(window.__shown().__programs)")),
+        listed = listedFor(await page.evaluate(`(${chipOf})(document.createElement("canvas").getContext("webgl2"), navigator.userAgent)`)),
         // At whichever graphics level the page turned out to be.
         fresh = Math.min(
           ...["high", "low"].map((quality) => asked.filter((program) => !listed.has(nameOf(nameAt(map, quality), program))).length),
