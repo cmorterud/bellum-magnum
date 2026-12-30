@@ -221,12 +221,16 @@ describe("removed players", () => {
     expect(back.has("abc", 1000)).toBe(true);
     expect(back.has("abc", fairPlayRules.removedMs)).toBe(false);
     expect(back.has(undefined, 0)).toBe(false);
+    expect(new RemovedList(list.entries(1000)).next(1000)).toBe(fairPlayRules.removedMs);
+    expect(new RemovedList().next(0)).toBe(Infinity);
   });
 
   it("hashes an address with the room, never keeping it as it is", async () => {
-    const key = await addressKey("203.0.113.9", "pb-abcdefghjkmn");
+    const key = await addressKey("203.0.113.9", "pb-abcdefghjkmn", "secret");
+    expect(key).toBe(await addressKey("203.0.113.9", "pb-abcdefghjkmn", "secret"));
+    expect(key).not.toBe(await addressKey("203.0.113.9", "pb-abcdefghjkmn", "another"));
     expect(key).toMatch(/^[0-9a-f]{16}$/);
-    expect(key).not.toBe(await addressKey("203.0.113.9", "pb-bcdefghjkmnp"));
+    expect(key).not.toBe(await addressKey("203.0.113.9", "pb-bcdefghjkmnp", "secret"));
   });
 
   it("sends a removed browser's Play button to another battle", () => {

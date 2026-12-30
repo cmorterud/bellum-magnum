@@ -32,7 +32,7 @@ export function maxRooms(setting: string | undefined): number {
 }
 
 /**
- * Whether `room`, led by `runner` (a hash of the leading player's address),
+ * Whether `room`, led by `runner` (a code for the leading player's address),
  * may start a round, given the rooms running now. A room already running
  * always may (a rematch, a renewal).
  */

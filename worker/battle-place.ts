@@ -31,25 +31,14 @@ export async function placeRoom(
   return (await openHere()) ? "away" : battles.place(room, build, true);
 }
 
-const playerHeader = "X-Player-Address";
 /** The Cloudflare data centre a player came in through, as its airport's code ("DTW"): where they are, very roughly. */
 export const entryHeader = "X-Player-Entry";
-/** The request with the player's address, and the way they came in, where they survive being passed on. */
-export function playerAddress(request: Request): Request {
+/** The request with the way the player came in, where it survives being passed on. */
+export function playerEntry(request: Request): Request {
   const passed = new Request(request);
-  passed.headers.delete(playerHeader);
-  const address = request.headers.get("CF-Connecting-IP");
-  if (address) passed.headers.set(playerHeader, address);
   passed.headers.delete(entryHeader);
   const entry = (request as { cf?: { colo?: unknown } }).cf?.colo;
   if (typeof entry === "string") passed.headers.set(entryHeader, entry);
-  return passed;
-}
-/** And as the room reads it. */
-export function addressedRequest(request: Request): Request {
-  const passed = new Request(request);
-  const address = passed.headers.get(playerHeader);
-  if (address) passed.headers.set("CF-Connecting-IP", address);
   return passed;
 }
 
@@ -72,7 +61,7 @@ export async function findRoom(env: Env, room: string, join: boolean): Promise<R
     return here;
   }
   return {
-    fetch: (request) => battles.fetch(playerAddress(request)),
+    fetch: (request) => battles.fetch(playerEntry(request)),
     currentSetup: async () => (await battles.fetch(new Request(`http://battles/coop/${room}/setup`))).json(),
   };
 }

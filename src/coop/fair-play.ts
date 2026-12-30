@@ -312,15 +312,22 @@ export class RemovedList {
     return true;
   }
 
+  /** When the next entry runs out, Infinity for none. */
+  next(now: number) {
+    return Math.min(...[...this.until.values()].filter((at) => at > now));
+  }
+
   /** What to keep in storage: the entries still running. */
   entries(now: number): [string, number][] {
     return [...this.until].filter(([, at]) => at > now);
   }
 }
 
-/** A short hash of a player's address and the room, so neither is stored or logged as it is. */
-export async function addressKey(address: string, room: string) {
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${room}\n${address}`)));
+/** A short code for a player's address in a room. Without the secret it can't be traced back to the address (worker/player-codes.ts). */
+export async function addressKey(address: string, room: string, secret: string) {
+  const text = new TextEncoder(),
+    key = await crypto.subtle.importKey("raw", text.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, text.encode(`${room}\n${address}`)));
   return [...bytes.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 

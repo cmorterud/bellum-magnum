@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { addressedRequest, findRoom, placeRoom, playerAddress, type BattleServers, type Place } from "./battle-place";
+import { findRoom, placeRoom, type BattleServers, type Place } from "./battle-place";
 import type { Env } from "./coop";
 
 const room = "sq-abcdefghjkmn";
@@ -62,14 +62,5 @@ describe("where an online battle runs", () => {
   it("asks a server what it is fighting", async () => {
     const { env } = world({ look: "server" });
     expect(await (await findRoom(env, room, false)).currentSetup()).toEqual({ map: "trenches" });
-  });
-
-  it("tells the room the player's own address, and believes nobody else's word for it", () => {
-    const passed = playerAddress(
-      new Request("https://x/coop/r", { headers: { "CF-Connecting-IP": "192.0.2.1", "X-Player-Address": "192.0.2.9" } }),
-    );
-    expect(addressedRequest(passed).headers.get("CF-Connecting-IP")).toBe("192.0.2.1");
-    const forged = playerAddress(new Request("https://x/coop/r", { headers: { "X-Player-Address": "192.0.2.9" } }));
-    expect(addressedRequest(forged).headers.get("CF-Connecting-IP")).toBeNull();
   });
 });

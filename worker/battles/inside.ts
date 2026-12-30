@@ -1,4 +1,3 @@
-import { addressedRequest } from "../battle-place";
 import { FortVauxRoom as Room, type Env } from "../coop";
 import { linkedEnv } from "./links";
 import { serverPlace, type RoomStatus, type ServerLook, type ServerPlaceEnv } from "./server-place";
@@ -28,6 +27,6 @@ export default {
     }
     if (ask === "stats") return Response.json(await stats(), { headers: { "Cache-Control": "no-store" } });
     if (ask === "setup") return Response.json(await room.currentSetup());
-    return room.fetch(addressedRequest(request));
+    return room.fetch(request);
   },
 } satisfies ExportedHandler<Env & ServerPlaceEnv>;

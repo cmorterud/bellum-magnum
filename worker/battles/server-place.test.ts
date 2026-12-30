@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { entryHeader, playerAddress } from "../battle-place";
+import { entryHeader, playerEntry } from "../battle-place";
 import { cameIn, looked, serverPlace, whereaboutsPoint, type Whereabouts } from "./server-place";
 
 const server = serverPlace({ CLOUDFLARE_LOCATION: "ord", CLOUDFLARE_REGION: "ENAM", CLOUDFLARE_COUNTRY_A2: "US" });
@@ -24,6 +24,6 @@ it("keeps no more than a full battle's arrivals", () => {
 
 it("takes the way a player came in from Cloudflare alone", () => {
   const forged = new Request("https://x/coop/r", { headers: { [entryHeader]: "LHR" } });
-  expect(playerAddress(forged).headers.get(entryHeader)).toBeNull();
-  expect(playerAddress(Object.assign(forged, { cf: { colo: "DTW" } })).headers.get(entryHeader)).toBe("DTW");
+  expect(playerEntry(forged).headers.get(entryHeader)).toBeNull();
+  expect(playerEntry(Object.assign(forged, { cf: { colo: "DTW" } })).headers.get(entryHeader)).toBe("DTW");
 });
