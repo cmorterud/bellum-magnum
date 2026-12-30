@@ -204,7 +204,7 @@ async function play(engineName, mapId) {
           log.push("clicked Start battle");
           await page.mouse.click(...inside);
         }
-        const go = page.getByRole("button", { name: /^Start battle/i });
+        const go = page.getByRole("button", { name: /^Start (battle|training)/i });
         if (await go.isEnabled({ timeout: 1000 }).catch(() => false)) {
           log.push("clicked Start battle");
           await go.click({ timeout: 5000 }).catch(() => {});
