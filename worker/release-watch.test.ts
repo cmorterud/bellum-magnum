@@ -27,6 +27,9 @@ describe("a release beside the week before", () => {
     expect(worse([...before, ...visits(3, { opened: 0, failed: 1, minutes: 0 })])).toEqual(["loads"]);
     expect(worse([...before, ...visits(2, { opened: 0, failed: 1, minutes: 0 })])).toEqual([]);
   });
+  it("takes minutes played as a battle that opened, whatever word of it got lost", () => {
+    expect(worse([...visits(100, old), ...visits(9, { opened: 0, stuck: 1 })])).toEqual([]);
+  });
   it("keeps quiet about what was as common before", () => {
     const before = [...visits(80, old), ...visits(20, { ...old, fps: 15, errors: 1 })];
     expect(worse([...before, ...visits(16), ...visits(5, { fps: 15, errors: 1 })])).toEqual([]);

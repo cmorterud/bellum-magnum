@@ -94,7 +94,8 @@ const measures: Measure[] = [
   {
     ...{ id: "loads", says: "pressed Play and got no battle" },
     of: (v) => v.pressed > 0,
-    bad: (v) => !v.opened && (v.failed > 0 || v.stuck > 0),
+    // Minutes played tell of a battle whose own word that it opened got lost.
+    bad: (v) => !v.opened && !v.minutes && (v.failed > 0 || v.stuck > 0),
   },
   { id: "errors", says: "met a script error", of: () => true, bad: (v) => v.errors > 0 },
   {
