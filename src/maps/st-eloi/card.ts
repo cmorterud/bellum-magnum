@@ -9,6 +9,7 @@ export const stEloi = {
   description: "Seven craters in the dark. Your map only shows what your side last saw. Few flares, no artillery.",
   size: 16,
   sizes: [8, 12, 16],
+  weight: "light",
   modes: ["domination", "ctf"],
   artillery: false,
   place: 6,

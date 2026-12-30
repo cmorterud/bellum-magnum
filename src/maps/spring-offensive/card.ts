@@ -11,6 +11,7 @@ export const springOffensive = {
   otherSize: 64,
   ordersSize: 24,
   sizes: [16, 24, 32, 40, 64],
+  weight: "heavy",
   modes: ["attack", "hold", "domination", "orders", "ctf", "mission"],
   attacker: "red",
   place: 1,
