@@ -47,7 +47,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Anything stored in the browser goes through `src/save-store.ts`, and [the privacy page](privacy/index.html) must stay true.
 - Every blast digs the ground, so nothing may assume the ground stays where the map put it.
 - Every map has a limit on what a frame may draw (`tools/draw-budget.json`), checked on every PR. Something new that goes over is made cheaper before it merges; raise a limit only with a reason, in the same PR ([docs/CI_PIPELINE.md](docs/CI_PIPELINE.md#drawing-budget)).
-- Raise a download budget in `tools/bundle-budget-plugin.ts` only with a reason, in the same PR.
+- The download limits (`tools/bundle-budget-plugin.ts`) are waits a visitor would notice, with room for ordinary changes (Cody, 2026-12-30). Never raise one to fit a build: fetch the new code when it is needed.
 
 ## Before you push
 
