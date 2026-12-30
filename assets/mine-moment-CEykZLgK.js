@@ -1,0 +1,1 @@
+import{dr as e,ur as t}from"./worker-main-m5LrhwbN.js";function n(n,r,i){let{fells:a,...o}=i;return{mine:{x:r.x,z:r.z},moment:{light:4,cut:3,fuse:20.1,drop:0,fall:{kind:`mine`,...a?{fells:a}:{}},leaves:[],danger:{a:{...r},b:{...r},r:t(n)+e.crest,when:`bang`},middle:{x:r.x,y:n.terrain.bankHeight,z:r.z},...o}}}export{n as t};
