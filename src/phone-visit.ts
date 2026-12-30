@@ -10,7 +10,7 @@ export const straightOn = "next";
 
 export const phoneAsked = (params: URLSearchParams) => params.has("phone");
 
-/** In the address: the phone's battle has the "Auto move" switch, a trial Cody plays before anyone is offered it (2026-12-30). */
+/** In the address: the "Auto move" switch starts on, as he left it in the battle before. Otherwise it starts off (Cody, 2026-12-30). */
 export const autoMoveKey = "automove";
 export const autoMoveAsked = (params: URLSearchParams) => params.has(autoMoveKey);
 

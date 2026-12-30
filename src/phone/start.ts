@@ -36,6 +36,7 @@ const thumbs = [
   ["Left thumb", "Walk. Push further to run"],
   ["Right thumb", "Look around"],
   ["Fire, Aim", "Buttons on the right"],
+  ["Auto move", "Tap it and he walks to the flags himself"],
 ] as const;
 
 type Lost = { stage?: string; seconds?: number };

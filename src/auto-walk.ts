@@ -1,5 +1,6 @@
 // "Auto move" on a phone (src/phone/touch-play.ts): the soldier goes by himself
 // to where his side needs him, and the player only looks, aims and shoots.
+// Off until he switches it on, and the screen says so while it is on (Cody, 2026-12-30).
 // It fills in the walking of the player's own command and nothing else: where
 // he looks and when he fires stay his. The bots' brain is not asked, for it
 // stops, hides and hunts by what a bot sees, and a player could not tell why.

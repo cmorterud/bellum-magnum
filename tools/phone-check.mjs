@@ -12,7 +12,7 @@
 //                                              as the loaded battle, for its graphics driver (SimMetalHost, which no
 //                                              real phone has) dies once the battle is drawn
 //
-// --auto tries the "Auto move" switch instead (&automove=1, src/auto-walk.ts): he goes by himself until it is off.
+// --auto tries the "Auto move" switch instead (src/auto-walk.ts): it starts off, and he goes by himself while it is on.
 // --map fort-vaux (or sawmill) picks that battle on the first page; without it, Railhead.
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
 // Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
@@ -274,6 +274,8 @@ const state = () =>
     aiming: !!document.querySelector('[data-press="aim"].lit'),
     place: document.querySelector("#labels")?.textContent.replace(/\s+/g, " ") ?? "",
     yaw: window.__battle()?.yaw,
+    throwing: !!window.__battle()?.game.localPlayer.throwAction,
+    bombs: window.__battle()?.game.localPlayer.grenades,
     walking: Math.hypot(window.__battle()?.game.localPlayer.vx, window.__battle()?.game.localPlayer.vz) > 1,
   }));
 const must = (ok, what) => {
@@ -283,7 +285,7 @@ const must = (ok, what) => {
 
 try {
   play: {
-    await phone.goto(`${base}/?phone=1${phone.query}${process.argv.includes("--auto") ? "&automove=1" : ""}`);
+    await phone.goto(`${base}/?phone=1${phone.query}`);
     await until("the phone's page", () => !!document.querySelector(".phone-go"), simulator || emulator ? 180_000 : 40_000);
     facts.device = await phone.run(() => {
       const gl = document.createElement("canvas").getContext("webgl2"),
@@ -373,6 +375,12 @@ try {
     }
     let was = await state();
     if (process.argv.includes("--auto")) {
+      const signed = () => phone.run(() => document.querySelector(".touch-auto-on").checkVisibility());
+      await delay(1500);
+      was = await state();
+      must(!was.walking && !(await signed()), "Auto move starts off");
+      await tap("[data-auto]");
+      must(await signed(), "switched on, the screen says so");
       await until("him to set off by himself", () => {
         const p = window.__battle().game.localPlayer;
         window.__from ??= { x: p.x, z: p.z };
@@ -393,7 +401,8 @@ try {
     let now = await state();
     must(now.ammo !== was.ammo, `Fire fires (${was.ammo} -> ${now.ammo})`);
     was = now;
-    await phone.slide([w * 0.6, h * 0.4], [w * 0.6 - 110, h * 0.4], 100);
+    // From where the right thumb rests, which no button may cover.
+    await phone.slide([w - 100, h - 100], [w - 210, h - 100], 100);
     await delay(400);
     must((await state()).yaw !== was.yaw, "the right thumb turns the view");
     was = await state();
@@ -402,6 +411,15 @@ try {
     must(now.place !== was.place, "the left thumb walks");
     must(!now.stick, "the stick goes when the thumb lifts");
     await phone.shot("5-walked");
+    const bomb = await middle('[data-press="grenade"]');
+    if (bomb) {
+      was = await state();
+      await phone.slide(bomb, [bomb[0] - 90, bomb[1] - 20], 100);
+      await delay(400);
+      now = await state();
+      must(now.yaw !== was.yaw, "a thumb that lands on a button and slides turns the view");
+      must(!now.throwing && now.bombs === was.bombs, "and doesn't press it");
+    }
     if (await middle('[data-press="aim"]')) {
       was = await state();
       await tap('[data-press="swap"]');

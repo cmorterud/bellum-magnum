@@ -8,25 +8,32 @@
 .touch-button.pressed { background: #c8ba8ad9; color: #142323; text-shadow: none; }
 .touch-button.lit { border-color: #f3d49a; background: #8a5a1cd9; }
 /* A thumb that lands just beside a button means the button. */
-.touch-main .touch-button::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+.touch-main .touch-button::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
 
-/* Round the right thumb: Fire under it, the rest within its reach. */
-.touch-main .touch-button { position: absolute; right: calc(var(--in-right) + var(--x)); bottom: calc(var(--in-bottom) + var(--y)); width: var(--d); height: var(--d); }
-.touch-main [data-press="fire"] { --x: 62px; --y: 52px; --d: 88px; border-color: #fff; background: #9c3d24b3; font-size: 16px; }
-.touch-main [data-press="aim"] { --x: 0px; --y: 118px; --d: 66px; font-size: 14px; }
-.touch-main [data-press="reload"] { --x: 0px; --y: 0px; --d: 58px; }
-.touch-main [data-press="mantle"] { --x: 156px; --y: 0px; --d: 60px; font-size: 12px; }
-.touch-main [data-press="crouch"] { --x: 160px; --y: 70px; --d: 58px; }
-.touch-main [data-press="melee"] { --x: 72px; --y: 150px; --d: 54px; }
-.touch-main [data-press="grenade"] { --x: 134px; --y: 138px; --d: 54px; }
-.touch-main [data-press="interact"] { --x: 226px; --y: 22px; --d: 58px; font-size: 13px; }
+/* The lower right corner is clear glass, where the thumb rests and turns the view
+   without reaching past anything (Cody, 2026-12-30). The buttons stand round it on
+   the far side, Fire and Aim nearest. --x and --y are a button's middle, from that corner. */
+.touch-main .touch-button { position: absolute; right: calc(var(--in-right) + (var(--x) - var(--d) / 2) * var(--k, 1)); bottom: calc(var(--in-bottom) + (var(--y) - var(--d) / 2) * var(--k, 1)); width: calc(var(--d) * var(--k, 1)); height: calc(var(--d) * var(--k, 1)); }
+.touch-main [data-press="fire"] { --x: 214px; --y: 125px; --d: 84px; border-color: #fff; background: #9c3d24b3; font-size: 16px; }
+.touch-main [data-press="aim"] { --x: 156px; --y: 196px; --d: 64px; font-size: 14px; }
+.touch-main [data-press="reload"] { --x: 92px; --y: 208px; --d: 52px; font-size: 10px; }
+.touch-main [data-press="swap"] { --x: 32px; --y: 196px; --d: 50px; font-size: 12px; }
+.touch-main [data-press="crouch"] { --x: 182px; --y: 26px; --d: 52px; font-size: 10px; }
+.touch-main [data-press="mantle"] { --x: 240px; --y: 28px; --d: 52px; font-size: 11px; }
+.touch-main [data-press="melee"] { --x: 226px; --y: 208px; --d: 50px; }
+.touch-main [data-press="grenade"] { --x: 290px; --y: 92px; --d: 50px; }
+.touch-main [data-press="interact"] { --x: 292px; --y: 150px; --d: 52px; font-size: 13px; }
 .touch-main [data-press="interact"]:not(.lit) { opacity: .45; }
-.touch-main [data-press="swap"] { --x: 4px; --y: 198px; --d: 54px; font-size: 12px; }
 
 .touch-top { position: absolute; top: var(--in-top); right: var(--in-right); display: flex; flex-flow: row-reverse wrap; justify-content: flex-start; gap: 6px; width: 140px; }
 .touch-top .touch-button { width: 66px; height: 44px; border-radius: 8px; font-size: 12px; }
 .touch-auto { position: absolute; top: var(--in-top); left: calc(var(--in-left) + 104px); width: 62px; height: 44px; border-radius: 8px; font-size: 12px; }
 .touch-auto[aria-pressed="true"] { border-color: #f3d49a; background: #8a5a1cd9; }
+.touch-auto b { display: block; }
+/* The stick he isn't holding, gold, and what it is for. A thumb goes through it. */
+.touch-auto-on { position: absolute; left: calc(var(--in-left) + 14px); bottom: calc(var(--in-bottom) + 10px); display: grid; justify-items: center; width: 128px; color: #fff; font: 600 11px/1.3 Inter, Arial, sans-serif; text-align: center; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.touch-auto-on i { box-sizing: border-box; width: 72px; height: 72px; margin-bottom: 5px; border: 2px dashed #f3d49a; border-radius: 50%; background: radial-gradient(#f3d49acc 0 15px, #1422224d 16px); }
+.touch-auto-on b { color: #f3d49a; font-size: 13px; }
 .touch-rate { flex-basis: 100%; color: #edf0e7; font: 600 11px/1.2 Inter, Arial, sans-serif; text-align: right; text-shadow: 0 1px 2px #000; }
 .touch-more { position: absolute; top: calc(var(--in-top) + 50px); right: var(--in-right); display: grid; grid-template-columns: repeat(3, 92px); gap: 6px; padding: 8px; background: #142222e6; }
 .touch-more .touch-button { width: 92px; height: 48px; border-radius: 8px; font-size: 12px; }
@@ -37,7 +44,7 @@
 .touch-stick i { position: absolute; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: #edf0e7b3; }
 
 /* The way in, the wait to come back and the open map take the whole glass. */
-.intro-on .touch-play > *, .battle-over .touch-play > *, .touch-play.reading > *, .touch-play.down .touch-main { display: none; }
+.intro-on .touch-play > *, .battle-over .touch-play > *, .touch-play.reading > *, .touch-play.down :is(.touch-main, .touch-auto-on) { display: none; }
 .touch-play.map-open { pointer-events: none; }
 .touch-play.map-open > * { display: none; }
 
@@ -54,25 +61,51 @@
 .phone-play:has(.touch-play.reading) #hud { visibility: hidden; }
 .phone-play #ammo > small:not(:first-of-type) { display: none; }
 .phone-play footer strong { font-size: 24px; }
-.phone-play .hud-under { bottom: 62px; width: 300px; }
+.phone-play .hud-under { left: 42%; bottom: 62px; width: 300px; }
 .phone-play .first-step { padding: 5px 10px; font-size: 12px; letter-spacing: .03em; }
 .phone-play .first-step kbd { font-size: 11px; }
 .phone-play .hud-news { width: 300px; }
 .phone-play .death-card { left: calc(var(--in-left) + 110px); bottom: var(--in-bottom); }
 
+/* Small phones held sideways: all of it closer in, and the lines in the middle clear of Bomb and Use. */
+@media (orientation: landscape) and (max-width: 790px) {
+  .touch-main { --k: .88; }
+  .touch-main :is([data-press="crouch"], [data-press="reload"]) { font-size: 9px; }
+  .touch-auto-on { left: 6px; width: 112px; }
+  .touch-main [data-press="grenade"] { --x: 282px; --y: 190px; }
+  .touch-main [data-press="interact"] { --x: 286px; --y: 132px; }
+  .phone-play #hud > footer { transform: translateX(-68%); }
+  .phone-play .hud-under { left: 38%; width: 230px; }
+}
+
 /* Held upright: the thumbs have the bottom of the glass, so the figures go above them. */
 @media (orientation: portrait) {
-  .phone-play #hud > footer { bottom: 276px; transform: translateX(-50%); }
-  .phone-play .hud-under { bottom: 336px; width: calc(100vw - 40px); }
+  .phone-play #hud > footer { bottom: 312px; transform: translateX(-50%); }
+  .phone-play .hud-under { left: 50%; bottom: 372px; width: calc(100vw - 40px); }
   .phone-play #hud > header { top: calc(var(--in-top) + 52px); left: 0; right: 0; }
   .phone-play .battle-sidebar { top: var(--in-top); }
   .phone-play .hud-news { width: calc(100vw - 32px); }
   .phone-play #kill-feed > :nth-child(n + 3) { display: none; }
   .phone-play .match { width: 100%; padding-top: 116px; }
-  .phone-play .touch-main [data-press="interact"] { --x: 0px; --y: 196px; }
-  .phone-play .touch-main [data-press="swap"] { --x: 78px; --y: 207px; }
   .phone-play .death-card { left: 16px; right: 16px; bottom: 40px; width: auto; }
+  .touch-auto-on { left: 4px; width: 106px; }
+  .touch-main [data-press="fire"] { --x: 189px; --y: 173px; }
+  .touch-main [data-press="aim"] { --x: 111px; --y: 211px; }
+  .touch-main [data-press="reload"] { --x: 28px; --y: 186px; }
+  .touch-main [data-press="swap"] { --x: 36px; --y: 248px; }
+  .touch-main [data-press="crouch"] { --x: 168px; --y: 26px; }
+  .touch-main [data-press="interact"] { --x: 226px; --y: 26px; }
+  .touch-main [data-press="mantle"] { --x: 174px; --y: 256px; }
+  .touch-main [data-press="grenade"] { --x: 232px; --y: 238px; }
+  .touch-main [data-press="melee"] { --x: 106px; --y: 274px; }
   .touch-more { grid-template-columns: repeat(2, 92px); }
+}
+
+@media (orientation: portrait) and (max-height: 720px) {
+  .touch-main { --k: .84; }
+  .touch-main :is([data-press="crouch"], [data-press="reload"]) { font-size: 9px; }
+  .phone-play #hud > footer { bottom: 276px; }
+  .phone-play .hud-under { bottom: 322px; }
 }
 
 /* The pause page and the results, for a thumb. */
