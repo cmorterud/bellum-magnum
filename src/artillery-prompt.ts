@@ -33,6 +33,8 @@ export interface ArtilleryBanner {
   detail: string;
   /** The key that answers it, drawn as a key beside the words. */
   key?: string;
+  /** Stands over the news of the battle, not in its turn below it. */
+  first?: boolean;
   /** Danger: which way the shell fell, turned right from where he looks (radians). */
   bearing?: number;
 }

@@ -3,13 +3,16 @@
 // view: the enemies he has marked, which they see through the fog; his own men
 // and the guns shooting at him; where a bomb would fall, and where he sent her.
 import { players } from "../missions/crew";
-import { bombFrom, seenFromAbove } from "../missions/eye/plane";
+import { bombFrom } from "../gunship";
+import { seenFromAbove } from "../missions/eye/plane";
 import { eyeRules } from "../missions/eye/rules";
+import { overheadOf, turnOf } from "../gunner-turn";
 import { groundHeight } from "../map";
 import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-markers";
 import { shownName } from "../soldier-names";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
+import { pickedOut } from "./gunner-seat";
 
 type V3 = { x: number; y: number; z: number };
 type Project = (v: V3) => V3;
@@ -64,6 +67,19 @@ export function eyePins(g: Game, p: Soldier): Pin[] {
   return pins;
 }
 
+/** At the gun in a battle: the enemies he has picked out, and where he has sent her. */
+function turnPins(g: Game, p: Soldier, look: { yaw: number; pitch: number }): Pin[] {
+  const { course } = turnOf(g, p.id)!,
+    pins: Pin[] = pickedOut(g, p, look).map((q) => ({
+      at: { x: q.x, y: q.y + (q.prone || q.downed ? 0.9 : 2.1), z: q.z },
+      kind: "enemy",
+      text: "",
+    }));
+  if (course.until !== undefined && course.until > g.tick && course.way === "round")
+    pins.push({ at: { ...course.at, y: groundHeight(course.at.x, course.at.z, g.map) + 0.5 }, kind: "place", text: "CIRCLING HERE" });
+  return pins;
+}
+
 const inset: Inset = { top: 150, right: 40, bottom: 150, left: 40 };
 export class EyeHud {
   private pins: { root: HTMLElement; text: HTMLElement; said: string; kind: string }[] = [];
@@ -79,7 +95,7 @@ export class EyeHud {
     o: { project: Project; eye: V3; forward: V3; look: { yaw: number; pitch: number }; plane?: V3 & { yaw: number }; show: boolean },
   ) {
     const m = g.mission,
-      pins = o.show && m?.eye && p.hp > 0 ? eyePins(g, p) : [];
+      pins = !o.show || p.hp <= 0 ? [] : m?.eye ? eyePins(g, p) : turnOf(g, p.id) ? turnPins(g, p, o.look) : [];
     let n = 0;
     for (const pin of pins) {
       let at = o.project(pin.at),
@@ -110,11 +126,11 @@ export class EyeHud {
   // Where a bomb let go now would fall, as wide as it is dangerous to his own men.
   private drawRing(g: Game, p: Soldier, o: Parameters<EyeHud["draw"]>[2]) {
     const m = g.mission,
-      own = m?.planes?.find((q) => q.side === "ours"),
-      armed = o.show && !!p.aloft && !!own && !!m?.eye && !m.result && m.tally.bombs > 0 && m.eye.way !== "away" && m.eye.way !== "in";
+      over = overheadOf(g, p.id),
+      armed = o.show && !!p.aloft && !!over && (!m || (!!m.eye && !m.result)) && over.bombs > 0 && over.way !== "away" && over.way !== "in";
     this.ring.hidden = !armed;
     if (!armed) return;
-    const { at } = bombFrom(g.map, { ...own!, ...o.plane }, o.look.yaw, o.look.pitch),
+    const { at } = bombFrom(g.map, { ...over!.plane, ...o.plane }, o.look.yaw, o.look.pitch),
       r = eyeRules.ownReach,
       c = o.project(at),
       s = { x: Math.cos(o.look.yaw) * r, z: Math.sin(o.look.yaw) * r },
@@ -127,10 +143,13 @@ export class EyeHud {
     }
     const wide = Math.max(12, 2 * Math.abs(side.x - c.x)),
       high = Math.max(6, Math.abs(far.y - back.y)),
-      taken = g.players[m.tally.captive ?? -1],
-      men = [...players(g).filter((q) => !q.aloft), ...(taken ? [taken] : [])].some(
-        (q) => q.hp > 0 && Math.hypot(q.x - at.x, q.z - at.z) < r + 1,
-      );
+      taken = g.players[m?.tally.captive ?? -1],
+      // In a battle his bombs spare his own side, as every grenade does.
+      men =
+        !!m &&
+        [...players(g).filter((q) => !q.aloft), ...(taken ? [taken] : [])].some(
+          (q) => q.hp > 0 && Math.hypot(q.x - at.x, q.z - at.z) < r + 1,
+        );
     this.ring.classList.toggle("ours", men);
     this.ring.classList.toggle(
       "on",

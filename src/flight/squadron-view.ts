@@ -9,7 +9,8 @@ import { patrolSeconds } from "../missions/dawn/squadron";
 import { crewPlanes, planeOf } from "../missions/dawn/state";
 import { rails } from "../missions/dawn/rules";
 import type { AirState, MissionState, Plane } from "../missions/types";
-import { airman, brisfit, ringGun, ringMount } from "./aircraft";
+import { airman, ringGun, ringMount } from "./aircraft";
+import { brisfit } from "./brisfit";
 import { balloonSites, landHeight } from "./land";
 import { Shape, tint } from "./shape";
 

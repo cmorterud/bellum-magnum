@@ -62,10 +62,11 @@ export const projectileRange = 450;
 export const projectileCeiling = 120;
 // A round past the battlefield's edge, or climbing above anything it could
 // strike, flies on unseen; drop it so long reach costs nothing there.
-export function spentRound(map: MapDefinition, shot: { x: number; y: number; z: number; vy: number }) {
+// One fired in from outside, off an aeroplane that goes round the edge of a small map, is still on its way.
+export function spentRound(map: MapDefinition, shot: { x: number; y: number; z: number; vx: number; vy: number; vz: number }) {
   return (
-    Math.abs(shot.x) > map.width / 2 + 2 ||
-    Math.abs(shot.z) > map.depth / 2 + 2 ||
+    (Math.abs(shot.x) > map.width / 2 + 2 && shot.x * shot.vx >= 0) ||
+    (Math.abs(shot.z) > map.depth / 2 + 2 && shot.z * shot.vz >= 0) ||
     (shot.y > (map.sky?.ceiling ?? projectileCeiling) && shot.vy >= 0)
   );
 }

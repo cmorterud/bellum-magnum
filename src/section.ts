@@ -403,7 +403,13 @@ function placeOf(g: Game, p: Soldier): Part | undefined {
     const seat = rideGoal(g, p, rideParty(g, leader, mine.section));
     if (seat) return { goal: seat, press: true, facing: leader.yaw, low: false };
     const d = dist(p, leader);
-    if (!standing(leader) || g.tick - mind.activeAt > sectionRules.idleTicks || leader.tank !== undefined || d > sectionRules.far)
+    if (
+      !standing(leader) ||
+      g.tick - mind.activeAt > sectionRules.idleTicks ||
+      leader.tank !== undefined ||
+      leader.aloft ||
+      d > sectionRules.far
+    )
       return undefined;
     const place = wedge[i % wedge.length];
     const slot = beside(g, leader, mind.heading, place.side, place.back) ?? mind.trail[Math.min(i + 1, mind.trail.length - 1)] ?? spot(p);

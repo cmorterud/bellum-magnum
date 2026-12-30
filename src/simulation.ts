@@ -60,7 +60,7 @@ import type { Burst } from "./night";
 import { advanceSections, callVeterans, giveOrder } from "./section";
 import { takeName } from "./soldier-name";
 import type { Section } from "./section-roster";
-import type { Strafe } from "./strafe-path";
+import { advanceGunners, flyGunner, rideHalf, wireTurn, type GunnerTurn } from "./gunner-turn";
 import { shiftClocks } from "./shift-clocks";
 import { advanceScenes, readyScenes, sceneCommand, sceneHolds } from "./phase-scenes";
 import { lullCommand } from "./lull";
@@ -69,7 +69,6 @@ import { advanceJob, workJob } from "./squad-job";
 import { jobWork, ledBy, type SquadJob } from "./job-state";
 import { advanceMoment, createMoment, workMoment } from "./moments";
 import { advanceMine, createMine, type MineState } from "./mine";
-import { advanceStrafes } from "./strafing-run";
 import { earnValour, observeValour, spendValour } from "./valour";
 import { advanceFlares, createFlareState, requestFlare } from "./flares";
 import { recoverRecoil } from "./recoil";
@@ -241,9 +240,9 @@ export class Game {
   grenades: Grenade[] = [];
   artillery = createArtilleryState();
   flares!: ReturnType<typeof createFlareState>;
-  // Fighters called with valour (src/strafing-run.ts).
-  strafes: Strafe[] = [];
-  strafeSequence = 0;
+  // Players at the gun of an aeroplane (src/gunner-turn.ts).
+  gunners: GunnerTurn[] = [];
+  gunnerSequence = 0;
   mine?: MineState; // under this field (src/mine.ts)
   job?: SquadJob; // a co-op squad's raid (src/squad-job.ts)
   moment?: MomentState; // the battlefield's great moment (src/moments.ts)
@@ -601,7 +600,7 @@ export class Game {
       grenadeSequence: this.grenadeSequence,
       artillery: this.artillery,
       flareState: this.flares,
-      strafes: this.strafes,
+      gunners: this.gunners.map(wireTurn),
       ...(this.mine ? { mine: this.mine } : {}),
       ...(this.job ? { job: this.job } : {}),
       ...(this.moment ? { moment: this.moment } : {}),
@@ -719,7 +718,7 @@ export class Game {
         continue;
       }
       // In an aeroplane he goes along with it; his gun and bombs wait for the whole tick.
-      if (this.mission && rideAlong(this, p, input)) this.halfStepped.add(id);
+      if (this.mission ? rideAlong(this, p, input) : rideHalf(this, p)) this.halfStepped.add(id);
       // Busy hands (a dressing, the wire, a mission's work) and a half-buried man are the whole tick's.
       if (
         !afoot(p) ||
@@ -899,6 +898,7 @@ export class Game {
         crewGuns,
       ])
         plan(this);
+    advanceGunners(this);
     // The side stepped second sees where the first has just gone and lost fewer
     // men for it (1707 to 1861 over 36 Railhead matches; 1837 to 1829 since,
     // 2026-12-24): they take it in turns.
@@ -960,7 +960,7 @@ export class Game {
         this.scheduler.thoughtOn(this.tick, p.id);
       }
       const c = p.command;
-      if (this.mission && carryPlayer(this, p, c)) continue;
+      if (this.mission ? carryPlayer(this, p, c) : flyGunner(this, p, c)) continue;
       // No sights to the eye through a gas mask's eyepieces. A tank's main
       // gun is laid from inside the hull and fired by the right button, so a
       // masked commander can still fire it.
@@ -1044,7 +1044,7 @@ export class Game {
       this.dt = this.stepTicks === 0.5 && playerControlled && !this.waited.has(p.id) ? 0.5 : 1;
       this.weaponStep(p, c, playerControlled, !droppedFlame && !switched);
       if (c.whistle) pressWhistle(this, p, c);
-      if (c.valour) spendValour(this, p, c.valour);
+      if (c.valour && spendValour(this, p)) continue;
       if (c.build && playerControlled) build(this, p, c.build);
       if (c.veterans) callVeterans(this, p, c.veterans);
       if (c.nameSeed !== undefined && playerControlled) takeName(this, p, c.nameSeed);
@@ -1172,7 +1172,6 @@ export class Game {
     advanceOpeningShelling(this);
     advanceArtillery(this);
     advanceFlares(this);
-    advanceStrafes(this);
     advanceMine(this);
     advanceMoment(this);
     advanceCtf(this);
@@ -1188,7 +1187,7 @@ export class Game {
         return this.offensive || this.orders?.kind === "defend" ? Math.min(1, n) : n;
       };
       const occupants = this.players.filter((p) =>
-          this.scoring === "domination" ? flagOccupant(this, p, s) : p.hp > 0 && !p.downed && !p.mantle && dist(p, s) <= 8,
+          this.scoring === "domination" ? flagOccupant(this, p, s) : p.hp > 0 && !p.downed && !p.mantle && !p.aloft && dist(p, s) <= 8,
         ),
         was = s.contested,
         owner = s.owner;

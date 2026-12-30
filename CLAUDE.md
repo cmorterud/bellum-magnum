@@ -18,6 +18,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Each big map has one great moment that a soldier brings about (`src/moments.ts`), after the falling skyscraper in Siege of Shanghai: large, seen by everybody, and it changes how the map plays.
 - Co-op squads get things nobody else can have, since only bots lose by them: optional jobs with something to win, something to lose, and a way home (`src/squad-job.ts`). Never in public battles or split squads.
 - The match intro keeps its length and shows every objective.
+- One score streak (Cody, 2026-12-29): a full bar buys a turn at the gun of an aeroplane over the battle, as in Eye in the Sky, against a clock, and a prompt says so (`src/gunner-turn.ts`). No other rewards for score. Artillery is not earned.
 - Each side can call artillery once a minute, with one strike in the air at a time.
 - Artillery opens the way for infantry: it pins and wounds more than it kills. Calling is one circle and one click, every shell lands inside the circle shown, and the first shell is the warning. No test shots and no other shell types than shells, smoke and gas.
 - Capture-the-flag carriers hold the flag in both hands: no weapon and no tank. They may ride home in the patrol car.

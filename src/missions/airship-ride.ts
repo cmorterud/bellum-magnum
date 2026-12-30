@@ -8,7 +8,8 @@ import type { V3 } from "../engine/vec";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { zeppelinLevels } from "../zeppelin-map";
-import { bringOn, gunAloft, onDifficulty, players } from "./crew";
+import { gunAloft } from "../gunship";
+import { bringOn, onDifficulty, players } from "./crew";
 import type { MissionState, MissionView, Post } from "./types";
 
 const { top } = zeppelinLevels;

@@ -2,7 +2,7 @@
 // (src/sky-plane-shape.ts) and a propeller among sky-life-view.ts's boxes.
 // Fetched once a battle has begun.
 import * as pc from "playcanvas";
-import { fighters, mapAircraft, type Aircraft, type AircraftType } from "./sky-life";
+import { fighters, mapAircraft, twoSeaters, type Aircraft, type AircraftType } from "./sky-life";
 import { basisFor, type BoxWriter, type Part } from "./sky-boxes";
 import { airframe, aircraftNose } from "./sky-plane-shape";
 import type { MapDefinition } from "./map";
@@ -24,7 +24,7 @@ export class SkyPlanes {
     private material: pc.Material,
     private most: number,
   ) {
-    const types = new Set([...(mapAircraft[map.id]?.types ?? []), ...Object.values(fighters)]);
+    const types = new Set([...(mapAircraft[map.id]?.types ?? []), ...Object.values(fighters), ...Object.values(twoSeaters)]);
     this.toMake = [...types].map((type) => ({ type, work: airframe(type) }));
   }
   /** One piece of one type to a frame, so that none of them holds a frame up. */

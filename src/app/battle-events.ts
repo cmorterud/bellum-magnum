@@ -15,7 +15,7 @@ import { burstSounds } from "../burst-sound";
 import { missionNotice } from "./mission-view";
 import { ironNotice } from "./iron-view";
 import { playPlate } from "../iron-audio";
-import { strafeNotice } from "./valour-view";
+import { gunnerNotice } from "./valour-view";
 import { mineHeard } from "../mine-view";
 import { whistleNotice } from "../charge";
 import { musterNotice } from "../muster";
@@ -215,9 +215,9 @@ export function handle(e: Event) {
     setCalloutUntil(performance.now() + 3200);
   }
   if (e.type === "iron" && audio && dist(listener, e.at) < 80) playPlate(audio, e.actor === game.localPlayerId ? null : e.at, e.phase);
-  const raked = strafeNotice(game, e, listener);
-  if (raked) {
-    setCallout(raked);
+  const overhead = gunnerNotice(game, e, listener);
+  if (overhead) {
+    setCallout(overhead);
     setCalloutUntil(performance.now() + 3000);
   }
   if (e.type === "mine" && e.phase === "warning") {

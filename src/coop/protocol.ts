@@ -93,7 +93,7 @@ import { readParty, type Party } from "./party-id";
 // 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
 // 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
 // 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round. 132: how a player's field gun turns (layFieldGun). 133: the Assault kit and its self-loading rifles.
-export const coopProtocol = 133;
+export const coopProtocol = 134;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -356,7 +356,7 @@ export type Snapshot = Pick<
   | "reinforcements"
   | "stretchers"
   | "flares"
-  | "strafes"
+  | "gunners"
   | "mine"
   | "job"
   | "moment"
@@ -910,6 +910,7 @@ const booleanKeys = [
   "order",
   "kick",
   "callWave",
+  "valour",
 ] as const;
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1046,15 +1047,6 @@ export function readClientMessage(
   if (source.deploy !== undefined) {
     if (typeof source.deploy !== "string" || !/^(mate:\d{1,2}|[A-Za-z0-9]{1,3})?$/.test(source.deploy)) return;
     command.deploy = source.deploy;
-  }
-  if (source.valour !== undefined) {
-    const order = source.valour;
-    if (!record(order) || (order.kind !== "trenchGun" && order.kind !== "strafe" && order.kind !== "iron")) return;
-    command.valour = { kind: order.kind };
-    if (order.kind === "strafe") {
-      if (!numberWithin(order.x, -2000, 2000) || !numberWithin(order.z, -2000, 2000) || !numberWithin(order.yaw, -100, 100)) return;
-      Object.assign(command.valour, { x: order.x, z: order.z, yaw: order.yaw });
-    }
   }
   if (source.build !== undefined) {
     const { build } = source;

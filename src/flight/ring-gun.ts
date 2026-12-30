@@ -3,7 +3,7 @@
 // draws the gun here, so a round leaves the barrel the gunner sees. Free of
 // the renderer.
 import type { V3 } from "../engine/vec";
-import { brisfit } from "./aircraft";
+import { brisfit } from "./brisfit";
 
 type Turned = { yaw: number; pitch: number; roll: number };
 type Look = { yaw: number; pitch: number };
