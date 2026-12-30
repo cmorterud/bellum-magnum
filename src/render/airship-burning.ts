@@ -184,13 +184,17 @@ export function readyBurning(self: Renderer) {
 /** Takes the ship herself off the screen, or puts her back: whatever stands still about the map is hers. */
 function hideShip(self: Renderer, view: Burning, keep: pc.Entity) {
   view.gone = true;
-  const batches = (self.app.batcher as unknown as { _batchList: { meshInstance: pc.MeshInstance | null }[] })._batchList;
+  const batches = (self.app.batcher as unknown as { _batchList: { batchGroupId: number; meshInstance: pc.MeshInstance | null }[] })
+    ._batchList;
   const hide = (mi: pc.MeshInstance | null) => {
     if (!mi?.visible) return;
     mi.visible = false;
     view.hidden.push(mi);
   };
-  for (const b of batches) hide(b.meshInstance);
+  // Not the men: whoever hangs under a parachute would be left a cloak with no arms or legs.
+  // The dead went with her.
+  for (const dead of self.casualties.splice(0)) self.releaseCasualty(dead);
+  for (const b of batches) if (!self.isActorBatch(b.batchGroupId)) hide(b.meshInstance);
   for (const render of self.mapRoot.findComponents("render") as pc.RenderComponent[]) {
     const e = render.entity;
     if (

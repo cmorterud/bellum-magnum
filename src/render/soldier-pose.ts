@@ -6,6 +6,7 @@
 // a renderer still sees every call go through it.
 import { clubSwing } from "../club-swing";
 import { poseKickingLeg } from "./boot";
+import { inTheAir, poseJumper } from "./jumper-pose";
 import { poseClub, workPump } from "./club";
 import { swingCover } from "./view-reload";
 import { coverAt, viewReloadPlan } from "../view-reload";
@@ -409,7 +410,7 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
     at = root.getPosition(),
     distance = at.distance(self.camera.getPosition());
   // A rider's boots go with the car: nothing to plant on the ground.
-  if (p.hp <= 0 || p.mantle || p.hop || p.fall || teleported || p.sidecar !== undefined || p.slide) {
+  if (p.hp <= 0 || p.mantle || p.hop || p.fall || inTheAir(p) || teleported || p.sidecar !== undefined || p.slide) {
     rig.feetActive = false;
     rig.feet = undefined;
     return;
@@ -583,7 +584,9 @@ export function animateSoldier(
   const distance = Math.hypot(dx, dz);
   // Animate actual travel, not requested velocity against a wall or a respawn jump.
   const moved =
-    p.hp > 0 && rig.alive && !p.mantle && !p.hop && !p.fall && distance < 2 && p.sidecar === undefined && !p.slide ? distance : 0;
+    p.hp > 0 && rig.alive && !p.mantle && !p.hop && !p.fall && !inTheAir(p) && distance < 2 && p.sidecar === undefined && !p.slide
+      ? distance
+      : 0;
   const speed = moved / Math.max(dt, 0.001);
   const blend = 1 - Math.exp(-12 * dt);
   const travelForward = speed > 0.05 ? (dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / Math.max(distance, 0.001) : 0;
@@ -1132,6 +1135,7 @@ export function animateSoldier(
   }
   if (gesture?.kind === "surrender") raiseHands(self, rig, p.id, gesture.lift);
   else if (gesture && gesture.kind !== "aloft") self.poseGestureWrist(rig, gesture);
+  if (inTheAir(p)) poseJumper(self, rig, p, tick);
 }
 
 /** Lays a hit's flinch over whatever shape he is in. */

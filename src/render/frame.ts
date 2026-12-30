@@ -10,6 +10,7 @@ import { shownFlags } from "../flag-reports";
 import { applyDusk } from "./sky-light";
 import { armoured } from "../iron-rules";
 import { poseIronPlate } from "./iron-plate";
+import { makeWay } from "./make-way";
 import { canopySince, drawParachute } from "./parachute";
 import type { RenderScene } from "./scene";
 import { drawScopeGlints } from "./effects";
@@ -198,6 +199,7 @@ export function draw(
     }
     if (p.id === g.localPlayerId)
       ({ x, y, z } = self.easeLocalHandover(predicted ? "predicted" : "server", { x, y, z }, teleported || p.hp <= 0, dt));
+    else if (g.localPlayer && !overview && !self.filmCamera) ({ x, z } = makeWay(self, g, predicted ?? g.localPlayer, p, { x, z }, dt));
     const rig = self.soldiers[p.id],
       tick = self.drawTick(g, alpha);
     if (p.chute !== undefined || self.parachutes.has(p.id))

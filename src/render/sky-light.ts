@@ -551,8 +551,9 @@ export const skyIntensity = 1.6;
 /** What a worker sends of a sky: the faces seen, and those that light the shade (skyScales). */
 export type SkyFaces = Promise<Uint8Array[][] | undefined>;
 const skyScales = (look: Renderer["look"]) => [
-  { size: 256, scale: 1 / skyIntensity },
-  { size: 64, scale: look.ambient / skyIntensity },
+  // The print draws the sun over the sky (applyTone), so none is painted on it.
+  { size: 256, scale: 1 / skyIntensity, core: printSettings.strength > 0 ? 0 : 1 },
+  { size: 64, scale: look.ambient / skyIntensity, core: 1 },
 ];
 /** Has a worker work out the sky while the battlefield is built under it. */
 export function askForSky(self: Renderer, baker: SurfaceBaker): SkyFaces {
@@ -589,8 +590,8 @@ export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number],
   let faces: Uint8Array[][] | undefined;
   if (made) yield made.then((done) => (faces = done));
   faces ??= [];
-  for (const { size, scale } of skyScales(self.look).slice(faces.length))
-    faces.push(yield* skyCubemapFacesWork(self.look, sun, size, scale, rows));
+  for (const { size, scale, core } of skyScales(self.look).slice(faces.length))
+    faces.push(yield* skyCubemapFacesWork(self.look, sun, size, scale, rows, core));
   const [skyFaces, lightingFaces] = faces;
   const lighting = cubemap("generated sky lighting", 64, lightingFaces);
   let atlas: pc.Texture;

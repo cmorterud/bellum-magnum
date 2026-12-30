@@ -67,8 +67,10 @@ export const bundleBudgets = {
    * Up from 2336 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
    * Up from 2340 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides.
    * Up from 2342 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB: chosen before anything is drawn.
-   * Up from 2344 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB. */
-  battleKb: 2346,
+   * Up from 2344 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
+   * Up from 2346 for comrades who step aside and a parachute jumper's own pose (src/render/make-way.ts, jumper-pose.ts), 1 KB:
+   * both are part of drawing any soldier. */
+  battleKb: 2347,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -114,8 +116,9 @@ export const bundleBudgets = {
    * Up from 1481 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
    * Up from 1485 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides,
    * and from 1487 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB.
-   * Up from 1489 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB. */
-  ownCodeKb: 1490,
+   * Up from 1489 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB,
+   * and from 1490 for comrades who step aside and a jumper's pose (src/render/make-way.ts, jumper-pose.ts), 1 KB. */
+  ownCodeKb: 1491,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards

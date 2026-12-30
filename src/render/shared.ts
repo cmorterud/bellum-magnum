@@ -216,6 +216,8 @@ export type SoldierRig = {
   facing?: number;
   standTurn?: StandTurn;
   strideDip?: number;
+  /** The tick his parachute was first seen open (src/render/jumper-pose.ts). */
+  canopyAt?: number;
   heading?: number;
   turnLean?: number;
   still?: boolean;
