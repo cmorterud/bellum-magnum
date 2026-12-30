@@ -44,7 +44,7 @@ async function hang(message: Extract<BakeRequest, { type: "sky" }>): Promise<Uin
   const name = ofField(`sky-${fingerprint(message)}`),
     found = await kept.take(name);
   if (found) return message.scales.map((_, i) => found.slice(i * 6, i * 6 + 6));
-  const skies = message.scales.map(({ size, scale }) => skyCubemapFaces(message.look, message.sun, size, scale));
+  const skies = message.scales.map(({ size, scale, core }) => skyCubemapFaces(message.look, message.sun, size, scale, core));
   kept.keep(name, skies.flat());
   return skies;
 }

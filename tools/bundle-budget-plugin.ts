@@ -72,8 +72,10 @@ export const bundleBudgets = {
    * they have to be there when a battle ends, even if a release has replaced the files meanwhile,
    * and for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
    * Up from 2346 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7 KB on both sides: flying her was only in the
-   * mission's download before. She herself still comes later. */
-  battleKb: 2354,
+   * mission's download before. She herself still comes later.
+   * Up from 2354 for comrades who step aside and a parachute jumper's own pose (src/render/make-way.ts, jumper-pose.ts), 1 KB:
+   * both are part of drawing any soldier. */
+  battleKb: 2355,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
@@ -120,8 +122,9 @@ export const bundleBudgets = {
    * Up from 1485 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides,
    * and from 1487 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB.
    * Up from 1489 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
-   * Up from 1490 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7.3 KB on both sides. */
-  ownCodeKb: 1498,
+   * Up from 1490 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7.3 KB on both sides.
+   * Up from 1498 for comrades who step aside and a jumper's pose (src/render/make-way.ts, jumper-pose.ts), 1 KB. */
+  ownCodeKb: 1499,
   /** All that is fetched only when it is needed. Up from 130 when Railhead's models,
    * and then the patrol car's and the slides', the Zeppelin's and Fort Vaux's, moved here out of
    * every other battle's download (src/render/map-models.ts), and from 165 when the duckboards
