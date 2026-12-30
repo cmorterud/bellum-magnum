@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { StillCasters } from "./still-casters";
 import { cameraOver, drawnBy, multiDrawDevice, stillCasters } from "./still-casters.fixture";
 import { patchStamp } from "./mesh-math";
+import { distantBlockRules } from "./distant-block";
 import { boxesGeometry, terrainBlockKey, terrainBlockRules, TerrainBlocks, type TerrainPatchArrays } from "./terrain-blocks";
 
 describe("terrain blocks", () => {
@@ -28,7 +29,7 @@ const patch = (quads: number, tangents = true): TerrainPatchArrays => {
     indices: Array.from({ length: quads * 6 }, (_, i) => Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6]),
   };
 };
-function ground() {
+function ground(thinned = false) {
   const device = multiDrawDevice(),
     scene = new pc.Scene(device),
     layer = new pc.Layer({ id: pc.LAYERID_WORLD });
@@ -41,7 +42,7 @@ function ground() {
       e.addComponent = ((_: string, options: object) => Object.assign(e, { render: { layers: [pc.LAYERID_WORLD], ...options } })) as never;
       return e;
     };
-  return { layer, device, blocks: new TerrainBlocks(device, entity, () => material, casters) };
+  return { layer, device, blocks: new TerrainBlocks(device, entity, () => material, casters, thinned) };
 }
 const blockOf = (blocks: TerrainBlocks) => blocks.blockOf("0,0")!;
 // Every corner drawn, triangle by triangle, with all that is known of it.
@@ -320,5 +321,80 @@ describe("boxes geometry", () => {
       const normal = new pc.Vec3(...box.normals.slice(box.indices[f * 6] * 3, box.indices[f * 6] * 3 + 3));
       expect(n.dot(normal)).toBeCloseTo(1);
     }
+  });
+});
+
+describe("ground seen from far off", () => {
+  // A patch of 8 m in the finest quads, `y` high.
+  const level = (y: number): TerrainPatchArrays => {
+    const at: number[] = [];
+    for (let x = 0; x < 8; x += 0.25)
+      for (let z = 0; z < 8; z += 0.25) at.push(x, y, z, x, y, z + 0.25, x + 0.25, y, z + 0.25, x + 0.25, y, z);
+    const n = at.length / 3;
+    return {
+      positions: at,
+      normals: at,
+      uvs: Array.from({ length: n * 2 }, () => 0),
+      colors: Array.from({ length: n * 4 }, () => y),
+      indices: Array.from({ length: n * 1.5 }, (_, i) => Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6]),
+    };
+  };
+  const near = { x: 4, z: 4 },
+    far = { x: 9 + distantBlockRules.from, z: 4 },
+    drawnMesh = (blocks: TerrainBlocks) => blockOf(blocks).entity.render!.meshInstances[0].mesh!;
+
+  it("draws fewer triangles there, of the same corners, and all of them again up close", () => {
+    const { blocks } = ground(true);
+    blocks.set("0,0", level(1));
+    blocks.flush();
+    blocks.lookFrom(near);
+    const all = drawnMesh(blocks).primitive[0].count;
+    blocks.lookFrom(far);
+    expect(drawnMesh(blocks).primitive[0].count).toBeLessThan(all / 10);
+    expect(drawnMesh(blocks).vertexBuffer).toBe(blockOf(blocks).mesh.vertexBuffer);
+    // Through a sight it is near again.
+    blocks.lookFrom(far, 0.3);
+    expect(drawnMesh(blocks).primitive[0].count).toBe(all);
+    blocks.destroy();
+  });
+  it("never draws old triangles after a shell: the ground in full until the new ones are made", () => {
+    const { blocks } = ground(true);
+    blocks.set("0,0", level(1));
+    blocks.set("1,0", level(1));
+    blocks.flush();
+    blocks.lookFrom(far);
+    const mesh = drawnMesh(blocks);
+    // More corners than before: the block gets new buffers.
+    const deeper = level(0.5);
+    blocks.set("0,0", {
+      ...deeper,
+      positions: [...(deeper.positions as number[]), 1, 0, 1, 1, 0, 2, 2, 0, 2],
+      normals: [...(deeper.normals as number[]), 1, 0, 1, 1, 0, 2, 2, 0, 2],
+      uvs: [...(deeper.uvs as number[]), 0, 0, 0, 0, 0, 0],
+      colors: [...(deeper.colors as number[]), 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    });
+    blocks.lookFrom(far);
+    expect(drawnMesh(blocks)).toBe(blockOf(blocks).mesh);
+    for (let i = 0; blocks.waiting; i++) {
+      expect(i).toBeLessThan(20);
+      blocks.step();
+      blocks.lookFrom(far);
+    }
+    expect(drawnMesh(blocks)).toBe(mesh);
+    expect(mesh.vertexBuffer).toBe(blockOf(blocks).mesh.vertexBuffer);
+    const index = mesh.indexBuffer[0]!,
+      memory = index.lock() as ArrayBuffer,
+      used = index.format === pc.INDEXFORMAT_UINT32 ? new Uint32Array(memory) : new Uint16Array(memory),
+      heights = new Float32Array(mesh.vertexBuffer.lock() as ArrayBuffer, 0, mesh.vertexBuffer.numVertices * 3);
+    expect(new Set([...used.subarray(0, mesh.primitive[0].count)].map((v) => heights[v * 3 + 1]))).toEqual(new Set([0.5, 1]));
+    blocks.destroy();
+  });
+  it("is left alone where the ground is not thinned", () => {
+    const { blocks } = ground();
+    blocks.set("0,0", level(1));
+    blocks.flush();
+    blocks.lookFrom(far);
+    expect(drawnMesh(blocks)).toBe(blockOf(blocks).mesh);
+    expect(blocks.waiting).toBe(false);
   });
 });

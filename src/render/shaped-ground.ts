@@ -2,8 +2,10 @@
 import { battlePerformance } from "../engine/battle-performance";
 import type { GroundPatch } from "../ground-work";
 import type { Renderer } from "../rendering";
+import { onUnlessOff } from "../visual-switches";
 import { terrainPatchSize } from "../map";
 import { giveBack } from "../engine/render/give-back";
+import { plainLight } from "../engine/render/plain-light";
 import { TerrainBlocks } from "../engine/render/terrain-blocks";
 
 function patchAt(self: Renderer, key: string) {
@@ -78,5 +80,7 @@ export function groundBlocks(self: Renderer) {
       return material;
     },
     self.stillCasters,
+    // `?farground=0` draws all of it at any distance, to compare.
+    plainLight.on && onUnlessOff("farground"),
   ));
 }
