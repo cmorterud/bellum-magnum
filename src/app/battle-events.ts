@@ -63,10 +63,12 @@ import {
   setTankHit,
   setDamageUntil,
   gasAudio,
+  last,
 } from "./battle-state";
 import { sound, battlefield, soundCues } from "./sounds";
 import { padPlay } from "./controls";
 import { hitFeel } from "./hit-feel";
+import { overUnseen } from "./battle-goes-on";
 import { wakeId } from "../round-wakes";
 import { teamworkThisMatch, lives, recordSeed, matchSerial, careerRank, ownName, setWoundedThisMatch } from "./soldier";
 import { battleNotes, fieldReports, visitBattleEnds } from "./reports";
@@ -126,7 +128,7 @@ export function handle(e: Event) {
   // His own hits, gathered into one beat for the next picture. One felt as it
   // arrived from the room has had its puff: only the round's streak ends here.
   if (hitFeel.event(e) && e.type === "impact") renderer.battle().core.wakes.end(wakeId.round(e.projectile), e.at);
-  else renderer.effect(e);
+  else if (!coopMode || !overUnseen(e.type, performance.now() - last)) renderer.effect(e);
   battlefield.event(game, e);
   if (e.type === "drill") hearDrill(e);
   if (soundCues.enabled) {
