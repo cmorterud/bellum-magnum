@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Privacy and contact · {{site.name}}</title>
-    <meta name="description" content="What {{site.name}} keeps in your browser, what it counts, what the co-op servers see, and how to reach whoever runs the game." />
+    <meta name="description" content="What {{site.name}} keeps in your browser, what it sends, what other players see, and how to contact the developer." />
     <!--seo:head-->
     <link rel="canonical" href="{{site.url}}privacy/" />
     <meta property="og:type" content="website" />
@@ -24,67 +24,144 @@
       <a class="back" href="../">← {{site.name}}</a>
       <!--
         Keep this page true to the code. What it describes lives in:
-          browser storage: src/save-store.ts (saveKeys, savedPictures), src/coop/client.ts (reconnect token), src/war-tally.ts (backoff)
+          browser storage: src/save-store.ts (saveKeys, savedPictures), src/left-marks.ts, src/kept-pictures.ts, src/coop/client.ts (reconnect token), src/came-from.ts, src/war-tally.ts (backoff)
           play counts: src/analytics.ts, docs/ANALYTICS.md
           field reports: src/field-reports.ts, src/open-pages.ts, worker/field-reports.ts, worker/server-faults.ts
-          who is playing now: src/playing-now.ts, worker/playing-now.ts
+          visits: src/visits.ts, src/visit-events.ts, src/battle-notes.ts, worker/visits.ts
+          blocked content: worker/csp-reports.ts, worker/_headers
+          kept errors: worker/error-watch.ts
+          public copies on GitHub: .github/workflows/field-reports.yml, coop-rooms.yml and error-alerts.yml
+          who is playing now: src/playing-now.ts, worker/playing-now.ts, worker/join-mail.ts
           question after a battle: src/survey.ts, worker/survey.ts
           Training board: src/training-leaderboard.ts, worker/leaderboard.ts
           War Office tally: src/war-tally.ts, worker/war-office.ts
-          co-op and public battles: worker/coop.ts, src/coop/fair-play.ts (addressKey, removedMs)
-        A change to any of them should change this page too.
+          co-op and public battles: worker/coop.ts, worker/claim.ts, worker/squad-lobby.ts, worker/room-points.ts, src/coop/fair-play.ts (addressKey, removedMs)
+        A change to any of them should change this page too. Write it for somebody who
+        knows nothing about the game or about computers: short sentences, no jargon.
       -->
       <article id="privacy">
         <h1>Privacy and contact</h1>
         <p class="byline">Last updated 30 December 2026</p>
 
-        <p class="lede">{{site.name}} is a free game you play in your browser. There are no accounts, no sign-in, no advertising and no tracking cookies. This page says what the game keeps, what it counts, and how to get in touch.</p>
+        <p class="lede">{{site.name}} is a free game you play in your browser. You don't need an account, and the game never asks for your name or email address.</p>
+
+        <h2 id="short">The short version</h2>
+        <ul>
+          <li>There are no ads, and the game sets no cookies.</li>
+          <li>Your settings and progress are saved in your own browser. You can delete them at any time.</li>
+          <li>The game sends reports to its server about how it is used and how well it runs. They don't include your name, your email address or your IP address (the number that identifies your internet connection).</li>
+          <li>Online, other players see a made-up soldier name, never your real one.</li>
+          <li>The game is an open project, so some reports about errors and performance can be read by anyone. They don't say who you are.</li>
+        </ul>
 
         <h2 id="contact">Contact</h2>
-        <p>Questions, bug reports, takedown or privacy requests: <a href="mailto:contact@bellummagnum.com">contact@bellummagnum.com</a>.</p>
-        <p>Bugs and ideas are also welcome as issues on <a href="https://github.com/cmorterud/bellum-magnum/issues" rel="noopener">GitHub</a>, where the game's source code lives.</p>
+        <p>For questions, bugs, or privacy and takedown requests, email <a href="mailto:contact@bellummagnum.com">contact@bellummagnum.com</a>. Your email address is then visible to the developer, the person who makes and runs the game.</p>
+        <p>You can also report bugs and suggest ideas on <a href="https://github.com/cmorterud/bellum-magnum/issues" rel="noopener">GitHub</a>, the website that holds the game's code. Anything you post there is public.</p>
 
-        <h2 id="browser">What stays in your browser</h2>
-        <p>The game saves a few things in your browser's own storage so you don't lose them between visits. They never leave your computer unless a section below says so.</p>
+        <h2 id="browser">What is saved in your browser</h2>
+        <p>These are saved on your own device, so they are still there on your next visit. They stay there unless this page says the game sends them.</p>
         <ul>
-          <li><b>Settings:</b> controls, graphics quality, the look of the picture, difficulty, chosen kit and side, the last battlefield, sound and similar choices, and whether your graphics card is a basic one that should start with smaller battles, and whether you chose to play online or on a big map on one anyway.</li>
-          <li><b>Your service record:</b> rank, merit, battles, ribbons and earned kit. It belongs to an anonymous soldier: a random id and a name picked from generated period names, never one you type.</li>
-          <li><b>Your section:</b> the made-up names, stripes and battle counts of up to five computer soldiers who lived through your last battle. In an online battle your browser sends them to the room, so the other players see those names too.</li>
-          <li><b>Hold the Line:</b> the most waves you have beaten on each battlefield.</li>
-          <li><b>Co-op missions:</b> your best time for each mission at each difficulty, where you robbed the dugout in Lights Out unseen, and that you have seen the flight to the airship, so you can skip it.</li>
-          <li><b>Training:</b> lessons finished and your best course times, plus a random id that keeps one row per browser on the Training board.</li>
-          <li><b>Public battle removals:</b> battles whose players voted you out, and when that ends.</li>
-          <li><b>Map editor drafts</b>, if you use the editor.</li>
-          <li><b>Open pages:</b> while the game is on screen, a note of what it is doing (the battlefield, the mode, your graphics settings and graphics card, how far into the battle). It is deleted when you close or leave the page, and a random number for that page is kept for about a week to say that you left it. If the page crashes, the note is still there on your next visit, and the game sends it as a field report (below) and deletes it.</li>
-          <li><b>Last visit:</b> when you last opened the site and when you last played, so that a day's players, and how many of them are new, can be counted without giving anybody an id (see "Visits" below).</li>
-          <li><b>The question after a battle:</b> how many times the game has asked you what would make it better, or that it should stop asking (see "What you write to us" below).</li>
-          <li><b>Drawn textures:</b> the surfaces of the battlefields (brick, soil, leaves) and the shape of the ground and houses of the last few you played, which your browser works out itself, so the next battle opens sooner. They take up to about 300 MB, are the same for everybody and say nothing about you.</li>
+          <li><b>Settings:</b> your controls, sound, graphics, difficulty, side, class and last map. Also whether your graphics card is a basic one, and whether you went on after a warning that a battle might run slowly.</li>
+          <li><b>Your service record:</b> your rank, points, battles, ribbons and unlocked gear. It has a random ID and a soldier name made up by the game.</li>
+          <li><b>Your section:</b> the made-up names, stripes and battle counts of up to five computer soldiers who survived your last battle. In an online battle they are sent to the server, and other players can see their names.</li>
+          <li><b>Hold the Line:</b> your best result on each map in this mode, if you have played it.</li>
+          <li><b>Co-op missions:</b> your best times, and which parts you have already seen or done.</li>
+          <li><b>Training:</b> the lessons you finished, your best times, and a random ID for the Training board.</li>
+          <li><b>Public battle removals:</b> any battle that players voted you out of, and when you can return.</li>
+          <li><b>Your place online:</b> a random code that gives you your place back if you lose connection. After you close the tab, it works for one more minute.</li>
+          <li><b>Map editor drafts</b>, if you use the map editor.</li>
+          <li><b>Crash check:</b> while the game is open, a note of the map, the mode, your graphics and how far you are into the battle. It is removed when you leave. If the game crashes, your next visit sends the note as an error report. The game also keeps a random number for each page you left, for a week or more, so that it doesn't mistake leaving for a crash.</li>
+          <li><b>Last visit:</b> when you last opened the site and when you last played.</li>
+          <li><b>The question after a battle:</b> how many times you have been asked for feedback, or that you don't want to be asked again.</li>
+          <li><b>Map graphics:</b> pictures and shapes your browser has already worked out, so that the next battle loads faster. They can take up about 300 MB and say nothing about you.</li>
         </ul>
-        <p>For the length of a visit the game also keeps a co-op reconnect token (so a dropped connection can take your seat back) a note to stop calling an unreachable server for a while, and a random number that counts your visit once (see "Who is playing now" and "Visits" below). These go when you close the tab, except that the token is kept for one more minute, so that opening the invite again gives you your seat back.</p>
-        <p>To delete all of it, clear this site's data in your browser's settings. That also resets your service record, because there is no copy anywhere else.</p>
+        <p>Until you close the tab, your browser also keeps a random number for this visit, the name of the link that brought you, and a note to wait if the server can't be reached.</p>
 
-        <h2 id="counts">What is counted</h2>
-        <p>The public site counts visits with <a href="https://www.goatcounter.com" rel="noopener">GoatCounter</a>, a privacy-friendly counter that sets no cookies and stores no identifier in your browser. It records page views, the site that sent you, and events such as a battle started, a battle finished and its result, whether you then played the same battle, another mode or another map, a Training lesson, a co-op room joined, or how far a first battle got (began, first shot, first flag, results). GoatCounter's own handling is described in <a href="https://www.goatcounter.com/help/privacy" rel="noopener">its privacy policy</a>.</p>
-        <p>Cloudflare, which serves the site, also measures how fast its pages load with <a href="https://developers.cloudflare.com/web-analytics/" rel="noopener">Cloudflare Web Analytics</a>, and says it doesn't track people from one site to another.</p>
-        <p>The game also sends <b>field reports</b> to its own server: script errors (cut to a short message and file names), a page that crashed (sent on your next visit, with how far into the battle it was), and after a battle of at least 20 seconds a summary of how smoothly it ran. A report carries the battlefield and mode, graphics settings, the graphics card's model name (the server drops the driver and its version), core count, screen scale, and a browser and system family such as "firefox" and "windows". Cloudflare adds the country. No address, identifier or cookie is stored with it. Reports are kept for three months.</p>
-        <p><b>Who is playing now:</b> while you are in a battle or in training, the game tells its own server about once a minute, and once more when you close the page. It sends the map, the mode, whether you are alone, training, in co-op or in a public battle, and two random numbers: one for this visit, so that several battles count as one person, and one for the battle. Nothing in it says who you are, and no address is stored with it. Only whoever runs the game can see the count, and it is deleted after two days.</p>
-        <p><b>Visits:</b> once you touch a key, the mouse or the screen, the page tells the game's own server what happens in your visit, so that a battle that never loads or runs badly gets noticed: the page opened, Play pressed, on a phone that you were told the game needs a computer and whether you tapped Play, took the link or opened the phone version, how long the loading took and what it was doing, each minute of play (frame rate, how long the game and your graphics card work on a frame, how sharp the picture is, how much memory the game uses, your computer's core count and rough memory size, freezes, and online the ping and how even the connection was), a battle's result with your kills and deaths, what you did in the battle (your class, shots, hits, kills, deaths and what killed you, flags taken, how far you moved, how long until your first kill and flag, whether you called artillery, and what you used, such as grenades, field glasses, tanks and guns, with the last few of these things before you left), a script error's short message, and the page closing. With it go the battlefield and mode, the game's version, graphics quality, the graphics card's model name (again without its driver), a browser and system family, the same random number for this visit, and, if the link you followed had a name in it (such as <code>?from=ig-40-soldiers</code>, which says which clip it was posted with), that name. The number and the name go when you close the tab. It also says roughly how long ago this browser was last here or last played, to the nearest five minutes, hour or day. Nothing in it says who you are, and no address or country is stored with it. Only whoever runs the game can see it, and it is kept for three months.</p>
-        <p id="survey"><b>What you write to us:</b> after a battle played alone the game may ask one question, "What would make this better?". Answering is optional. If you press Send, the game's server keeps your words with the battlefield, the mode, the result, the game's version and the hour, and nothing that says who you are: no address, no browser, and no number that links it to your visit. Email addresses, web links and long numbers are taken out before it is stored, but please don't write names or other personal details. Only whoever runs the game can read it, and it is deleted after three months, or sooner if you ask by email and can say what you wrote.</p>
-        <p>The <b>War Office</b> board on the front page adds every battle's totals (casualties, flags taken and so on) to one shared tally for the whole war. Only the numbers are sent, nothing that says who sent them.</p>
+        <h3 id="delete">How to delete it</h3>
+        <p>Clear the data for this site in your browser's settings. This also erases your rank and progress, and there is no other copy to restore them from.</p>
 
-        <h2 id="online">Co-op, public battles and the Training board</h2>
-        <p>Online play runs on Cloudflare Workers. Like any web server, Cloudflare sees your IP address when your browser connects. The game uses it only for rate limits (so one address can't flood a room or a board), held in memory and not saved.</p>
+        <h2 id="counts">What is sent when you visit and play</h2>
+        <p>These reports help the developer find problems and see what people play. None of them includes your name, email address or IP address.</p>
+
+        <h3>Your visit</h3>
+        <p>Once you press a key, move the mouse or touch the screen, the game starts sending a record of your visit to its server:</p>
         <ul>
-          <li><b>Co-op and public battles:</b> the server receives your inputs, your chosen kit and your votes while you play, and which players came into a public battle together, and other players in the battle see your soldier with his made-up name (the generated one in your service record, without its number), his rank, and the earned kit and ribbons he wears. The server keeps these only while you are in the room. Rooms record technical statistics (tick rate, ping, bandwidth, player count, battlefield, which Cloudflare data center the battle ran in and which ones its players connected through) and the server's own errors for three months to keep matches smooth. These name a room by a short internal id, never a private room's code or any player's name.</li>
-          <li><b>Reports and vote-kicks in public battles:</b> a report or vote records the seat involved, the reason and that seat's match numbers, kept with the room statistics. If players vote someone out, the room stores a short one-way hash of that player's IP address and the room's name for 30 minutes, so they can't rejoin that battle straight away. The address itself is not stored.</li>
-          <li><b>Training board:</b> if you post a course time, the board keeps your browser's random id, your generated soldier name, the time and the date. It also keeps a one-way hash of your IP address to limit how often one address can post.</li>
+          <li><b>What you did:</b> opening the site, pressing Play, the map and mode, when you left, and, on a phone, what you chose when told the game is made for a computer.</li>
+          <li><b>How your battle went:</b> your class, shots, kills, deaths, flags, distance moved, the equipment you used, the result, and the last few things that happened.</li>
+          <li><b>How well the game ran:</b> loading time, smoothness, freezes, memory use, connection quality and error messages.</li>
+          <li><b>Your device:</b> graphics settings, graphics card model, number of processor cores, rough memory size, and the type of browser and system, such as Firefox on Windows.</li>
+          <li><b>How you got here:</b> the name in the link you followed, if it had one. For example, <code>?from=ig-40-soldiers</code> says which video the link was posted with.</li>
+          <li><b>How long since your last visit:</b> a rough time, to tell new players from returning ones.</li>
+        </ul>
+        <p>A random number ties together the reports from one visit. You get a new number when you open the game in a new tab.</p>
+        <p><b>Kept for:</b> three months. <b>Who can see it:</b> only the developer.</p>
+
+        <h3>Who is playing now</h3>
+        <p>During a battle or training, the game tells its server about once a minute that someone is playing. It sends the map, the mode, whether you are alone or online, the random number for your visit and another for the battle. The developer may get an email that someone has joined an online battle. It gives the map and the number of players, not who they are.</p>
+        <p><b>Kept for:</b> two days. <b>Who can see it:</b> only the developer.</p>
+
+        <h3 id="reports">Errors and performance</h3>
+        <p>The game sends a report when something goes wrong, when it crashed on your last visit, and after a battle of 20 seconds or more. The report has:</p>
+        <ul>
+          <li>the error message, or how smoothly the battle ran;</li>
+          <li>the map, the mode, the size of the battle and the site you played on;</li>
+          <li>your graphics settings, graphics card model, number of processor cores, rough memory size and screen scale;</li>
+          <li>your type of browser and system, and your country.</li>
+        </ul>
+        <p id="blocked"><b>Blocked content:</b> for safety, this site only lets your browser load things from a short list of places. If your browser blocks something else, such as a script added by a browser extension, it sends the server a short report. The report has the page you were on, what was blocked and where it came from, sometimes the first few letters of the blocked code, and your type of browser and system.</p>
+        <p><b>Kept for:</b> three months on the game's server. A short note of each kind of error can be kept for longer, so that the developer is told about it only once. <b>Who can see it:</b> anyone, because <a href="#public">copies are put on GitHub</a>.</p>
+
+        <h3 id="survey">What you write to us</h3>
+        <p>After a battle you play alone, the game may ask, "What would make this better?" You don't have to answer. If you press Send, the server keeps your answer with the map, the mode, the result, the game's version and the hour. It isn't linked to your visit.</p>
+        <p>Email addresses, web links and long numbers are removed before your answer is saved. Please don't include names or other personal details.</p>
+        <p><b>Kept for:</b> three months. To have it deleted sooner, email us and tell us what you wrote. <b>Who can see it:</b> only the developer.</p>
+
+        <h3>Totals for all players</h3>
+        <p>The front page shows totals from everybody's battles, such as shells fired and soldiers lost. Your battles add to these numbers. Nothing is kept about who added what.</p>
+
+        <h3>Other companies that count visits</h3>
+        <ul>
+          <li><b>GoatCounter</b> counts page views, the site that sent you here, and steps such as starting or finishing a battle. It can also count browsers, systems, languages, screen sizes and countries. It sets no cookies. Read <a href="https://www.goatcounter.com/help/privacy" rel="noopener">GoatCounter's privacy page</a>.</li>
+          <li><b>Cloudflare</b> delivers this website and runs the game's server. It also measures how fast pages load, and browsers may tell it when a connection to the site fails. Read about <a href="https://www.cloudflare.com/web-analytics/" rel="noopener">Cloudflare Web Analytics</a>.</li>
         </ul>
 
-        <h2 id="others">Game portals</h2>
-        <p>If you play {{site.name}} on a game portal such as CrazyGames or itch.io, that site has its own privacy policy, which covers what it collects around the game.</p>
+        <h2 id="online">Playing online</h2>
 
-        <h2 id="changes">Changes</h2>
-        <p>If the game starts keeping something new, this page changes first. The full history of this page, like the rest of the game, is public on GitHub.</p>
+        <h3>What other players see</h3>
+        <p>They see your soldier, his made-up name and rank, and the gear and ribbons you have unlocked. They also see what you do in the battle. The site lists open battles and squads with the map and the number of players.</p>
+
+        <h3>What the server keeps</h3>
+        <ul>
+          <li><b>While you play:</b> your controls, class, votes and soldier, and which players joined together. If you lose connection, your place is held for up to a minute.</li>
+          <li><b>For three months:</b> how well each online battle ran, such as the number of players, connection delay and errors, and which Cloudflare data centers it used. This has no player names or private invite codes. <a href="#public">Copies can be put on GitHub</a>.</li>
+          <li><b>Reports and votes in public battles:</b> if a player is reported, voted on, or noticed by the game's automatic checks, the server records the player's number in that battle, the reason, and their shots, hits and kills. These are kept with the battle's records above.</li>
+        </ul>
+
+        <h3>The Training board</h3>
+        <p>If you post a time to the Training board, the server keeps your made-up soldier name, your times, the date and your browser's random ID. The best times are shown to everyone, but the ID is not. There is no set date for deleting them. To have yours removed, email us the soldier name and the time.</p>
+
+        <h2 id="address">Your IP address</h2>
+        <p>Every website you visit can see your IP address. Cloudflare and GoatCounter receive it when your browser connects to them. Cloudflare also works out your country from it, which is the country in the error and performance reports.</p>
+        <p>The game's server uses your IP address to stop one connection from sending too much. It doesn't save the address itself. In three cases it saves a scrambled code made from it:</p>
+        <ul>
+          <li><b>Online battles:</b> while you are connected, and while the battle runs, to limit how many battles one connection can start.</li>
+          <li><b>Training board:</b> when you post a time, to limit how often one connection can post. The code is deleted the next time anyone posts, once it is over an hour old.</li>
+          <li><b>Votes to remove a player:</b> if you are voted out of a public battle, to keep you out of it for 30 minutes. The code can stay in that battle's storage after that, but it no longer blocks you.</li>
+        </ul>
+
+        <h2 id="public">What anyone can read on GitHub</h2>
+        <p>The game's code and the tools that check it are public on GitHub. Those tools copy some records there, where anyone can read them:</p>
+        <ul>
+          <li>error, crash, blocked content and performance reports, with the details listed under <a href="#reports">Errors and performance</a>;</li>
+          <li>records of how online battles ran, including reports and votes.</li>
+        </ul>
+        <p>GitHub deletes these copies about three months after they are made. Short summaries of errors posted as GitHub issues have no end date. The record of your visit and your written answers are not copied there.</p>
+
+        <h2 id="others">Playing on another site</h2>
+        <p>If you play {{site.name}} on a site such as CrazyGames or itch.io, that site has its own privacy policy. It covers what that site collects.</p>
+
+        <h2 id="changes">Changes to this page</h2>
+        <p>When what the game keeps changes, this page is updated. You can see <a href="https://github.com/cmorterud/bellum-magnum/commits/main/privacy/index.html" rel="noopener">every past version on GitHub</a>.</p>
       </article>
     </main>
   </body>
