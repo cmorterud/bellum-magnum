@@ -67,7 +67,9 @@ export const bundleBudgets = {
    * Up from 2336 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
    * Up from 2340 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides.
    * Up from 2342 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB: chosen before anything is drawn.
-   * Up from 2344 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
+   * Up from 2344 for the maps and modes offered on the results (src/app/next-battle-view.ts), under 1 KB:
+   * they have to be there when a battle ends, even if a release has replaced the files meanwhile,
+   * and for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB.
    * Up from 2346 for comrades who step aside and a parachute jumper's own pose (src/render/make-way.ts, jumper-pose.ts), 1 KB:
    * both are part of drawing any soldier. */
   battleKb: 2347,
