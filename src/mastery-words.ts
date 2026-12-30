@@ -36,7 +36,7 @@ export const masteryWords: Record<MasteryId, { name: string; gain: string; cost:
   },
   bigCharge: {
     name: "Big charge",
-    gain: "One charge with a much bigger blast",
+    gain: "One charge that breaks far more wall and wire",
     cost: "1 charge instead of 2",
     deed: "Break walls 5 times with charges",
   },

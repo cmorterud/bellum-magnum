@@ -34,11 +34,14 @@ export const chargeExplosionProfile: ExplosionProfile = {
   label: "Bundled charge",
 };
 
-/** One charge in place of two (src/class-mastery.ts): it opens a wall wide and clears a dugout. */
+/**
+ * One charge in place of two (src/class-mastery.ts), for walls and wire. Against men it is no better than
+ * one of the two: at 9 m and 190 damage bots with it killed a quarter more a life than bots with two.
+ */
 export const bigChargeExplosionProfile: ExplosionProfile = {
   ...chargeExplosionProfile,
-  radius: 7.5,
-  damage: 160,
+  radius: 7,
+  damage: 140,
   structuralRadius: 8,
   structuralDamage: 420,
   craterRadius: 3.2,
