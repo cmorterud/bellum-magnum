@@ -58,7 +58,7 @@ The first visit after a release starts `worker/release-watch.ts`, kept by the sa
 
 ## What players do in a battle
 
-Each visit's story has a few sentences for each battle: shots, hits, kills, deaths and what killed him, flags, his first kill and flag, what he used, whether he called artillery while it was ready, and the last things before he left. "What players do in a battle" adds up the battles of the last week of 20 seconds or more. Artillery counts only battles in which it was ready for 10 seconds. Training is left out. `worker/battle-stories.ts` writes both.
+Each visit's story has a few sentences for each battle: shots, hits, kills, deaths and what killed him, flags, his first kill and flag, what he used, whether he called artillery while it was ready, and the last things before he left. "What players do in a battle" adds up the battles of the last week of 20 seconds or more. Artillery counts only battles in which it was ready for 10 seconds. Training is left out. "Map by map" says the same of each map on its own: how long battles lasted, who stayed to the end, how often players killed and died, what killed them, and the stories of the latest twelve who left early. `worker/battle-stories.ts` writes all three.
 
 ## What players say
 

@@ -89,7 +89,7 @@ export function healthQueries(now: number, midnight: number, build = "") {
     },
     // The latest note of each battle (src/battle-notes.ts), which holds all of it. Sorted by a total: the database refuses to sort by `battle`, a plain column under another name.
     battles: {
-      query: `SELECT index1 AS visit, double5 AS battle, argMax(blob8, timestamp) AS text, argMax(double6, timestamp) AS seconds, argMax(double7, timestamp) AS shots, argMax(double8, timestamp) AS hits, argMax(double9, timestamp) AS kills, argMax(double10, timestamp) AS deaths, argMax(double11, timestamp) AS flags, argMax(double12, timestamp) AS calls, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'notes' GROUP BY visit, battle ORDER BY told DESC LIMIT 500`,
+      query: `SELECT index1 AS visit, double5 AS battle, argMax(blob8, timestamp) AS text, argMax(double6, timestamp) AS seconds, argMax(double7, timestamp) AS shots, argMax(double8, timestamp) AS hits, argMax(double9, timestamp) AS kills, argMax(double10, timestamp) AS deaths, argMax(double11, timestamp) AS flags, argMax(double12, timestamp) AS calls, argMax(blob4, timestamp) AS map, argMax(blob7, timestamp) AS os, APPROX_MAX(timestamp) AS told FROM ${visits} WHERE timestamp >= $from AND ${players} AND blob1 = 'notes' GROUP BY visit, battle ORDER BY told DESC LIMIT 500`,
       params: { from: iso(since.week) },
     },
     // Errors, crashed pages, server errors: one line a message.

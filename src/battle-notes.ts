@@ -4,6 +4,7 @@
 // changes none of it. src/app/battle-notes.ts feeds it.
 import { artilleryReadiness } from "./artillery-prompt";
 import { mountedGun } from "./emplacements";
+import { wagonDeath } from "./rolling-stock";
 import type { Event, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { classOf } from "./soldier-classes";
@@ -73,7 +74,7 @@ export class BattleNotebook {
     else if (e.type === "death" && e.actor === me) {
       const { report } = e;
       if (report?.kind === "redeploy") return this.used("redeploy");
-      const cause = (report?.kind === "bullet" ? report.weapon : report?.kind) || "unknown";
+      const cause = (report?.kind === "bullet" ? report.weapon : report?.weapon === wagonDeath ? "wagon" : report?.kind) || "unknown";
       this.note(g, "died", cause.slice(0, 24));
       const known = Object.keys(this.by).length < mostCauses || cause.slice(0, 24) in this.by ? cause.slice(0, 24) : "other";
       this.by[known] = (this.by[known] ?? 0) + 1;

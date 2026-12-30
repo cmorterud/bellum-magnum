@@ -1,4 +1,4 @@
-import { battleSummary, type BattleRow } from "./battle-stories";
+import { battlesByMap, battleSummary, type BattleRow } from "./battle-stories";
 import type { BattlePlaceEnv } from "./battle-place";
 import { healthPage } from "./health-page";
 import { answers, type Kept } from "./health-kept";
@@ -128,6 +128,7 @@ export async function healthReport(
     links,
     tests: tests && (tests[0] ?? { visits: 0, played: 0, pressed: 0 }),
     battles: battles && battleSummary(battles),
+    battleMaps: battles && battlesByMap(battles),
     errors: errors &&
       pageErrors &&
       blocked && [
