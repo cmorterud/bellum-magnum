@@ -3,7 +3,7 @@ import { entryHeader, type Place } from "../battle-place";
 import type { BattlesEnv } from "./env";
 import { linksHost } from "./links";
 import type { LinksProps, RoomLinks } from "./room-links";
-import { cameIn, looked, whereaboutsPoint, type ServerLook, type Whereabouts } from "./server-place";
+import { cameIn, dataCentre, looked, whereaboutsPoint, type ServerLook, type Whereabouts } from "./server-place";
 
 const port = 8080,
   // A page gives a first join twenty seconds (src/coop/client.ts): a server
@@ -64,6 +64,7 @@ export class BattleServer extends DurableObject<BattlesEnv> {
       const look = (await answer.json()) as Pick<ServerLook, "used"> & Partial<ServerLook>;
       used = look.used;
       await this.note((seen) => looked(seen, look));
+      if (!(await this.ctx.storage.get("object"))) await this.ctx.storage.put("object", await dataCentre());
     } catch (error) {
       // One slow answer ends no battle; a server that never answers again is of no use to anyone.
       console.warn("Battle server didn't answer", error);
@@ -143,7 +144,8 @@ export class BattleServer extends DurableObject<BattlesEnv> {
 
   private async stopped(room: string) {
     const seen = await this.ctx.storage.get<Whereabouts>("seen");
-    if (seen?.server) this.env.COOP_STATS?.writeDataPoint(whereaboutsPoint(this.ctx.id.toString(), seen));
+    const object = await this.ctx.storage.get<string>("object");
+    if (seen?.server) this.env.COOP_STATS?.writeDataPoint(whereaboutsPoint(this.ctx.id.toString(), { ...seen, object }));
     await this.account(room, true);
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
