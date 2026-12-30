@@ -25,6 +25,7 @@ import {
   jobRules,
   jobWork,
   jobWorking,
+  onHisFeet,
   otherSide as other,
   squadOnSide as players,
   workTicks,
@@ -141,7 +142,7 @@ export function advanceJob(g: Game) {
   } else if (job.stage === "home") goHome(g, job);
   else {
     const gun = jobGun(g);
-    for (const p of players(g, job.team)) if (dist(p, gun) <= jobRules.there && !job.out.includes(p.id)) job.out.push(p.id);
+    for (const p of players(g, job.team)) if (!p.aloft && dist(p, gun) <= jobRules.there && !job.out.includes(p.id)) job.out.push(p.id);
     stillOut(g, job);
     if (g.tick < job.until) return;
     if (job.stage === "go") fail(g, job, "late");
@@ -196,7 +197,7 @@ function goHome(g: Game, job: SquadJob) {
   const homes = jobHomes(g);
   for (const id of [...job.out]) {
     const p = g.players[id];
-    if (p.downed || !homes.some((at) => dist(p, at) <= dominationRules.radius + 4)) continue;
+    if (!onHisFeet(p) || !homes.some((at) => dist(p, at) <= dominationRules.radius + 4)) continue;
     job.out = job.out.filter((q) => q !== id);
     job.home.push(id);
     earnValour(g, id, "job");

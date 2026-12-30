@@ -38,7 +38,9 @@ export function advanceCounterattack(g: Game) {
   }
   const flag = o.phases[o.phase].find((i) => {
     const s = g.sectors[i];
-    return g.players.some((p) => p.team === o.attacker && p.hp > 0 && dist(p, s) < dominationRules.radius + counterattackRules.reach);
+    return g.players.some(
+      (p) => p.team === o.attacker && p.hp > 0 && !p.aloft && dist(p, s) < dominationRules.radius + counterattackRules.reach,
+    );
   });
   if (flag === undefined) return;
   o.counterattack = {

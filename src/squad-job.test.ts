@@ -61,6 +61,26 @@ function raid(team: Team) {
 }
 
 describe.each(["red", "blue"] as const)("a %s squad", (team) => {
+  it("brings nobody home by flying over a flag in the aeroplane, nor joins the raid by flying over the gun", () => {
+    const { g, job, step, put } = raid(team);
+    put(0, { x: jobGun(g).x, z: jobGun(g).z + (team === "red" ? 27 : -27) });
+    step(jobRules.fuseTicks + 1);
+    expect(job.stage).toBe("home");
+    const flier = g.players[0];
+    flier.aloft = true;
+    put(0, jobHomes(g)[0]);
+    step(1);
+    expect(job.home).toEqual([]);
+    flier.aloft = undefined;
+    put(0, jobHomes(g)[0]);
+    step(1);
+    expect(job.home).toEqual([0]);
+    Object.assign(job, { stage: "go", kind: "guns", out: [], until: g.tick + 900 });
+    flier.aloft = true;
+    put(0, jobGun(g));
+    step(1);
+    expect(job.out).not.toContain(0);
+  });
   it("is offered the job when a flag falls, sets the bomb, gets home and silences the guns", () => {
     const { g, job, step, put, phases, kill } = raid(team);
     expect(phases()).toEqual(["offered", "taken", "set"]);

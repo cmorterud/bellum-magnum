@@ -172,7 +172,7 @@ export function laneSpawn(g: Pick<Game, "map" | "offensive" | "players">, team: 
   });
   const at = place(step),
     other = Math.max(0, Math.min(last, step + back));
-  const hot = g.players.some((q) => q.team !== team && q.hp > 0 && Math.hypot(q.x - at.x, q.z - at.z) < laneRules.spawnClear);
+  const hot = g.players.some((q) => q.team !== team && q.hp > 0 && !q.aloft && Math.hypot(q.x - at.x, q.z - at.z) < laneRules.spawnClear);
   if (!hot) return at;
   if (other !== step) return place(other);
   // The defence always has the rear of its last line to fall back on.
