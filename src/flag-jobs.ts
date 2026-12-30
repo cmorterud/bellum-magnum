@@ -7,11 +7,9 @@
 // Bots do all three and stop them too (src/bot-flag-jobs.ts); what a player
 // reads of it is src/flag-jobs-view.ts.
 //
-// On trial, and off for players until Cody has seen it (2026-12-30). A solo
-// page with ?flagjobs=1 plays it; nothing in the game links there. No online
-// room has it. To give it to everybody: set `flagJobsOffered`, lay it out in
-// co-op's rooms (src/coop/maps.ts), where a German squad's raid on the same
-// gun has to go (src/squad-job.ts), and raise coopProtocol.
+// Cody played the south lane's and gave it to everybody, solo and online
+// (2026-12-30). A German co-op squad's own raid on the railway gun went with
+// it (src/squad-job.ts).
 import type { Command } from "./command";
 import { scriptedHp, setCoverDamage, type DestructionChange } from "./destruction";
 import {
@@ -37,11 +35,10 @@ import { mapTraits } from "./map-traits";
 import { laneOpen } from "./offensive-lanes";
 import { gunChargeProfile, ordersRules } from "./orders";
 import { isSapper } from "./sapper";
+import { mendHull } from "./tanks";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { earnValour } from "./valour";
-
-export const flagJobsOffered: boolean = false;
 
 export const takesFlagJobs = (map: MapDefinition) => !!map.offensive?.lanes && !map.mission && !map.hold && !!mapTraits(map).flagJobs;
 
@@ -244,6 +241,7 @@ export function advanceFlagJobs(g: Game) {
       if (isKind(j, "road")) jobPlan(g, j).blocks.forEach((b) => dropPieces(g, b, [0, 1, 2], -1));
       continue;
     }
+    if (isKind(j, "tank")) mendTank(g, j);
     if (!laneOpen(o.lanes, j.flag)) continue;
     j.since ??= g.tick;
     if (!j.ring && g.tick - j.since >= flagJobRules.ringAfter) {
@@ -258,6 +256,15 @@ export function advanceFlagJobs(g: Game) {
       finish(g, j, by);
     }
   }
+}
+/** Men on foot beside the tank put right what is shot at, under fire too: walking with it is what keeps it going. */
+function mendTank(g: Game, j: FlagJob & { kind: "tank" }) {
+  const t = jobTank(g, jobPlan(g, j).goal);
+  const men = t ? onFootBy(g, t).length : 0;
+  if (!t || !men) return;
+  mendHull(g, t, flagJobRules.mend * Math.min(flagJobRules.menders, men), flagJobRules.rolls);
+  // With its driver hit, one of them climbs in soon.
+  if (t.driver === undefined) g.tanks.fillAt[t.team] = Math.min(g.tanks.fillAt[t.team], g.tick + flagJobRules.climbsIn);
 }
 function advanceTankJob(g: Game, j: FlagJob & { kind: "tank" }) {
   const { goal, waits } = jobPlan(g, j),

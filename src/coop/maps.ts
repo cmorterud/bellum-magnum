@@ -1,3 +1,4 @@
+import { withFlagJobs } from "../flag-jobs";
 import { withGunCars } from "../gun-cars";
 import type { MapDefinition } from "../map";
 import { mapTraits } from "../map-traits";
@@ -73,8 +74,8 @@ async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinit
     const { dominationMap } = await import("../offensive");
     return { map: dominationMap(base), mode };
   }
-  // An attack has its gun cars.
-  return { map: withGunCars(base), mode: "map" };
+  // An attack has its gun cars, and the jobs that take its flags.
+  return { map: withFlagJobs(withGunCars(base)), mode: "map" };
 }
 
 /** The battlefields fought on since this server started: what each was built from stays in memory for good. */

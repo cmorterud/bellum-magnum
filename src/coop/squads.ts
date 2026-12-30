@@ -237,17 +237,26 @@ export function battleTimeLabel(battle: BattleListing, now: number): string {
  * strangers gather in few battles instead of many empty ones. avoid: battles
  * whose players voted this one out (src/coop/fair-play.ts). players: how many
  * go in together; they want one side to have room for them all, which it is
- * sure to have only with nearly twice as many places free.
+ * sure to have only with nearly twice as many places free. continent: the
+ * player's own, "EU": a battle with people on it comes before one across an
+ * ocean, whose ping is three times as long, and that one before an empty one.
  */
 export function pickBattle(
-  rows: readonly (BattleListing & { updated: number })[],
+  rows: readonly (BattleListing & { updated: number; continent?: string | null })[],
   now: number,
   avoid: readonly string[] = [],
   players = 1,
+  continent?: string,
 ): BattleListing | undefined {
+  // Nobody knows where a squad that goes online together is, or a battle such a squad began.
+  const far = (b: { players: number; continent?: string | null }) =>
+    b.players === 0 ? 2 : Number(!!continent && !!b.continent && b.continent !== continent);
   return rows
     .filter((b) => now - b.updated < squadListingMs && b.seats - b.players >= 2 * players - 1 && !avoid.includes(b.room))
-    .sort((a, b) => Number(a.phase === "ended") - Number(b.phase === "ended") || b.players - a.players || b.updated - a.updated)[0];
+    .sort(
+      (a, b) =>
+        far(a) - far(b) || Number(a.phase === "ended") - Number(b.phase === "ended") || b.players - a.players || b.updated - a.updated,
+    )[0];
 }
 
 // A player voted out of a public battle (src/coop/fair-play.ts): the Play

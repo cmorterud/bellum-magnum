@@ -74,3 +74,5 @@ Two checks count the calendar month (UTC), with the prices in `worker/plan-use.t
 
 - **The $5 plan.** An estimate: Durable Object requests counted by Cloudflare, plus 180 for each minute a player spends online (60 inputs a second, 20 messages to a request), of the million included. A further million costs 15 cents. Rooms' time in memory is counted too, but players use up the requests long before it. Battles on servers of their own are counted as if they ran in the live Worker, so the real share may be lower. Cloudflare's billing month can begin on another day.
 - **Battle servers.** The hours `worker/battles/server-book.ts` holds against our own limit ([BATTLE_SERVERS.md](BATTLE_SERVERS.md#what-it-may-cost)).
+
+Under the table of maps, "Where online battles ran" lists the last week's battles on servers: where each ran, the data centers its players came in through, and their pings (`worker/battles/server-place.ts`). A battle shows up once its server has stopped, a minute or so after the last player left.

@@ -349,9 +349,9 @@ describe("the page", () => {
         for (let t = from; t < to; t += minute / 2) await healthReport(env, start + t, now - 3600, memory);
         return db.asks - before;
       };
-      // Three tries of each of the 15 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
-      expect(await during(0, 30 * minute)).toBe(5 * 45);
-      expect(await during(30 * minute, 60 * minute)).toBe(2 * 45);
+      // Three tries of each of the 16 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
+      expect(await during(0, 30 * minute)).toBe(5 * 48);
+      expect(await during(30 * minute, 60 * minute)).toBe(2 * 48);
     });
     it("shares the answers between copies of the Worker, and does without when the store fails", async () => {
       const { db, env } = database(),

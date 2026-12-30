@@ -52,6 +52,39 @@ const spread = (values: number[]) => {
 };
 const delay = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** Where the way's time goes, while the battle is on: to Cloudflare's edge and, on the timing copy, on to the server's Durable Object and to the server. */
+async function hops(url: URL, base: string) {
+  const time = async (address: URL, headers: Record<string, string> = {}) => {
+    const took: number[] = [];
+    let said = "";
+    for (let i = 0; i < 25; i++) {
+      const asked = performance.now();
+      said = await (await fetch(address, { headers: { ...headersFor(base), ...headers } })).text();
+      took.push(performance.now() - asked);
+      await delay(30);
+    }
+    // The first opens the connection.
+    const s = took.slice(1).sort((a, b) => a - b);
+    return { said, ms: `${s[0].toFixed(1)}/${s[s.length >> 1].toFixed(1)}` };
+  };
+  try {
+    if (base !== trial) {
+      const { said, ms } = await time(new URL("/cdn-cgi/trace", base));
+      return `edge ${/colo=(\w+)/.exec(said)?.[1]} ${ms}`;
+    }
+    const at = new URL(url.pathname, base),
+      found: string[] = [];
+    for (const to of ["edge", "object", "server"]) {
+      const { said, ms } = await time(at, { "X-Trial-Hop": to });
+      found.push(`${to}${to === "edge" ? ` ${said}` : ""} ${ms}`);
+    }
+    const tried = await fetch(at, { headers: { ...headersFor(base), "X-Trial-Hop": "tried" } });
+    return `${found.join(", ")}; servers tried, from the object: ${await tried.text()}`;
+  } catch (error) {
+    return `not timed: ${error}`;
+  }
+}
+
 type Arrival = { at: number; tick: number; gap: number; jitter: number; latency?: number };
 async function play(map: string, base: string) {
   const server = base === trial ? "trial" : "live";
@@ -137,6 +170,7 @@ async function play(map: string, base: string) {
         r.json() as Promise<{ windows?: import("../src/coop/protocol").RoomStats[]; now: string; server?: Record<string, string | null> }>,
     )
     .catch(() => undefined);
+  const way = await hops(url, base);
   clearInterval(start);
   clearInterval(input);
   clearInterval(own);
@@ -193,6 +227,7 @@ async function play(map: string, base: string) {
       .join(" ")}`,
   );
   console.error(`${map}, ran ${stats?.server ? `on a server in ${Object.values(stats.server).join(", ")}` : "in the live Worker"}`);
+  if (way) console.error(`${map}, round trips, soonest/median ms: ${way}`);
   if (stats?.windows)
     console.error(
       `${map}, the room's own seconds (ms:steps/most at once/longest gap/looks past the timer/most it hid/most put forward): ${stats.windows

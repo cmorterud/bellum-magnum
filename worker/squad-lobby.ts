@@ -87,10 +87,18 @@ async function battleRequest(request: Request, env: LobbyEnv): Promise<Response>
   try {
     // Battles whose players voted this one out (src/coop/squads.ts removedFromRooms).
     const avoid = (new URL(request.url).searchParams.get("avoid") ?? "").split(",").filter(isBattleRoom).slice(0, 3);
-    return new Response(JSON.stringify(await env.SQUAD_LOBBY.getByName("lobby").match(Date.now(), avoid)), { headers });
+    return new Response(JSON.stringify(await env.SQUAD_LOBBY.getByName("lobby").match(Date.now(), avoid, 1, continentOf(request))), {
+      headers,
+    });
   } catch {
     return new Response("Matchmaking unavailable", { status: 503, headers });
   }
+}
+
+/** The player's continent as Cloudflare tells it, "EU": enough to find a battle on this side of the ocean. */
+export function continentOf(request: Request): string | undefined {
+  const continent = (request as { cf?: { continent?: unknown } }).cf?.continent;
+  return typeof continent === "string" && /^[A-Z]{2}$/.test(continent) ? continent : undefined;
 }
 
 // A new public battle starts on one of the big fronts, a different one each day.
@@ -143,6 +151,12 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     // When the room said so, by its own clock: reports can overtake each other.
     try {
       ctx.storage.sql.exec(`ALTER TABLE battles ADD COLUMN said INTEGER`);
+    } catch {
+      /* already there */
+    }
+    // Where whoever began it is, and with him its server (since 2026-12-30).
+    try {
+      ctx.storage.sql.exec(`ALTER TABLE battles ADD COLUMN continent TEXT`);
     } catch {
       /* already there */
     }
@@ -234,7 +248,7 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
    * passed. Without that, a rush was sent to battles that were full by the time
    * the pages had loaded, and 36 of 100 players were turned away (2026-12-30).
    */
-  async match(now = Date.now(), avoid: readonly string[] = [], players = 1): Promise<BattleMatch> {
+  async match(now = Date.now(), avoid: readonly string[] = [], players = 1, continent?: string): Promise<BattleMatch> {
     const { sql } = this.ctx.storage;
     // Asked for first: others may be matched while a battlefield loads.
     const opening = openingBattles[Math.floor(now / 86_400_000) % openingBattles.length],
@@ -242,18 +256,21 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     sql.exec(`DELETE FROM battles WHERE updated < ?`, now - squadListingMs);
     const coming = this.coming(now);
     const rows = sql
-      .exec<BattleListing & { updated: number }>(`SELECT room, map, players, seats, phase, updated FROM battles`)
+      .exec<BattleListing & { updated: number; continent: string | null }>(
+        `SELECT room, map, players, seats, phase, updated, continent FROM battles`,
+      )
       .toArray()
       .map((row) => ({ ...row, players: row.players + (coming.get(row.room) ?? 0) }));
-    let battle: BattleMatch | undefined = pickBattle(rows, now, avoid, players);
+    let battle: BattleMatch | undefined = pickBattle(rows, now, avoid, players, continent);
     if (!battle) {
       battle = { room: newBattleRoom(), map: opening };
       sql.exec(
-        `INSERT INTO battles (room, map, players, seats, phase, updated) VALUES (?, ?, 0, ?, 'waiting', ?)`,
+        `INSERT INTO battles (room, map, players, seats, phase, updated, continent) VALUES (?, ?, 0, ?, 'waiting', ?, ?)`,
         battle.room,
         opening,
         seats,
         now,
+        continent ?? null,
       );
     }
     for (let i = 0; i < players; i++) sql.exec(`INSERT INTO coming (room, sent) VALUES (?, ?)`, battle.room, now);
@@ -278,7 +295,9 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
       Math.max(0, entry.players - (last?.players ?? 0)),
     );
     sql.exec(
-      `INSERT OR REPLACE INTO battles (room, map, players, seats, phase, ends, updated, said) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO battles (room, map, players, seats, phase, ends, updated, said) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (room) DO UPDATE SET map = excluded.map, players = excluded.players, seats = excluded.seats, phase = excluded.phase,
+       ends = excluded.ends, updated = excluded.updated, said = excluded.said`,
       entry.room,
       entry.map,
       entry.players,

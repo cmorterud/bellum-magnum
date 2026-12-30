@@ -15,6 +15,9 @@ vi.mock("cloudflare:workers", () => {
   return { DurableObject: Base, WorkerEntrypoint: Base };
 });
 
+// Where the object runs (server-place.ts dataCentre).
+vi.stubGlobal("fetch", async () => new Response("fl=1\ncolo=DTW\n"));
+
 const hour = 3_600_000,
   now = Date.UTC(2026, 11, 29, 12);
 function book(env: Partial<BattlesEnv> = {}) {
@@ -59,9 +62,9 @@ describe("the count of battle servers", () => {
 });
 
 /** One room's object and its container. asleep() puts the object away, as Cloudflare does between two looks. */
-function server({ claim = true, answers = true, used = true } = {}) {
+function server({ claim = true, answers = true, used = true, far = 0, env: more = {} as Record<string, unknown> } = {}) {
   const kept = new Map<string, unknown>(),
-    state = { used, answers, starts: 0, ran: [] as boolean[], alarm: undefined as number | undefined };
+    state = { used, answers, starts: 0, warmed: false, ran: [] as boolean[], alarm: undefined as number | undefined };
   const container = {
     running: false,
     images: { battle: "image" },
@@ -73,8 +76,10 @@ function server({ claim = true, answers = true, used = true } = {}) {
     setInactivityTimeout: vi.fn(async () => undefined),
     interceptOutboundHttp: async () => undefined,
     getTcpPort: () => ({
-      fetch: async () => {
-        if (!state.answers) throw Error("refused");
+      fetch: async (url: string) => {
+        if (!state.answers || !container.running) throw Error("refused");
+        if (far) await new Promise((done) => setTimeout(done, far));
+        if (url.endsWith("/warm")) state.warmed = true;
         return Response.json({ used: state.used });
       },
     }),
@@ -86,18 +91,21 @@ function server({ claim = true, answers = true, used = true } = {}) {
     },
     setAlarm: async (at: number) => void (state.alarm = at),
     deleteAlarm: async () => void (state.alarm = undefined),
+    delete: async (keys: string[]) => void keys.forEach((k) => kept.delete(k)),
     deleteAll: async () => kept.clear(),
   };
   const ctx = {
     container,
     storage,
     exports: { RoomLinks: () => ({}) },
+    waitUntil: () => undefined,
+    id: "0123456789abcdef",
     blockConcurrencyWhile: (run: () => Promise<unknown>) => run(),
   };
   const books = { claim: async () => claim, ran: async (_room: string, _ms: number, done: boolean) => void state.ran.push(done) };
-  const env = { BUILD: "abc1234", SERVER_BOOK: { getByName: () => books } };
+  const env = { BUILD: "abc1234", SERVER_BOOK: { getByName: () => books }, ...more };
   const asleep = () => new BattleServer(ctx as never, env as never);
-  return { state, container, asleep };
+  return { state, container, asleep, kept };
 }
 
 describe("one room's server", () => {
@@ -152,6 +160,74 @@ describe("one room's server", () => {
     expect(container.running).toBe(false);
     expect(state.alarm).toBeUndefined();
     expect(state.ran.at(-1)).toBe(true);
+  });
+});
+
+describe("a battle tried in three places", () => {
+  /** far: each one's round trip in ms, or null for one that never answers. */
+  const places = (...far: (number | null)[]) => {
+    const all: Record<string, ReturnType<typeof server>> = {},
+      objects: Record<string, BattleServer> = {},
+      env = { COOP_SERVER_TRIES: String(far.length), SERVERS: { getByName: (name: string) => (objects[name] ??= all[name].asleep()) } };
+    for (const [i, ms] of far.entries()) all[i ? `r~${i + 1}` : "r"] = server({ far: ms ?? 0, answers: ms !== null, env });
+    const start = async () => {
+      const place = env.SERVERS.getByName("r").place("r", "abc1234", true);
+      await vi.advanceTimersByTimeAsync(12_000);
+      return place;
+    };
+    return { all, at: env.SERVERS.getByName, start, running: () => Object.keys(all).filter((name) => all[name].container.running) };
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ now });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    return () => vi.useRealTimers();
+  });
+
+  it("keeps the nearest and stops the rest", async () => {
+    const { all, at, start, running } = places(40, 12, 30);
+    expect(await start()).toBe("server");
+    expect(running()).toEqual(["r~2"]);
+    expect(await at("r").at("r")).toBe("r~2");
+    expect(all["r~2"].state.warmed).toBe(true);
+    expect(all.r.state.ran).toEqual([true]);
+    // Whoever looks or joins later finds it there.
+    expect(await at("r").place("r", "abc1234", false)).toBe("server");
+  });
+
+  it("keeps its own when that is the nearest, or the only one that starts", async () => {
+    for (const far of [
+      [12, 40, 30],
+      [40, null, null],
+    ] as (number | null)[][]) {
+      const { at, start, running } = places(...far);
+      expect(await start()).toBe("server");
+      expect(running()).toEqual(["r"]);
+      expect(await at("r").at("r")).toBe("r");
+    }
+  });
+
+  it("goes to the live Worker when none starts", async () => {
+    const { start, running } = places(null, null, null);
+    expect(await start()).toBe("away");
+    expect(running()).toEqual([]);
+  });
+
+  it("remembers nothing once the battle is over, and can start again", async () => {
+    const { all, at, start, running } = places(40, 12, 30);
+    await start();
+    all["r~2"].state.used = false;
+    const look = async () => {
+      const looked = at("r~2").alarm();
+      await vi.advanceTimersByTimeAsync(100);
+      await looked;
+    };
+    await look();
+    expect(running()).toEqual(["r~2"]);
+    await look();
+    expect(running()).toEqual([]);
+    expect(Object.values(all).map(({ kept }) => kept.size)).toEqual([0, 0, 0]);
+    expect(await at("r").place("r", "abc1234", false)).toBe("nowhere");
+    expect(await start()).toBe("server");
   });
 });
 

@@ -107,6 +107,11 @@ export function siegeHeard(gun: Vec, ear: Vec) {
   return { delay: d / 340, level: 1 / (1 + (d / 55) ** 1.5) };
 }
 
+type Blown = { blown: { gun: number; at: number }[] };
+/** The guns gone up: in Changing Orders, for a flag (src/flag-jobs.ts), or by a co-op squad. */
+export const gunsBlown = (g: { orders?: Blown; flagJobs?: Blown; job?: Blown }) =>
+  [g.orders, g.flagJobs, g.job].flatMap((by) => by?.blown ?? []);
+
 /** Which guns this page has heard, by the tick of the shot. */
 const heard = new WeakMap<SiegeGun, number>();
 /** The reports of guns that have fired since this was last asked, for an ear. */

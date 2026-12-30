@@ -78,6 +78,7 @@ export function flagJobPrompt(g: Game, p: Soldier, key: string): string {
     if (!isKind(j, "tank") || p.team !== g.offensive!.attacker || p.tank !== undefined) continue;
     const { goal } = jobPlan(g, j),
       t = jobTank(g, goal);
+    if (t && dist(p, t) <= flagJobRules.escort && t.state === "immobilized") return `<small><b>STAY NEAR THE TANK TO MEND IT</b></small>`;
     if (t && dist(p, t) <= flagJobRules.escort)
       return `<small><b>STAY NEAR THE TANK</b> · ${Math.max(1, Math.round(dist(t, goal) - flagJobRules.there))} m TO GO</small>`;
   }
@@ -121,7 +122,12 @@ function markOf(g: Game, j: FlagJob, p: Soldier, key: string): Mark | undefined 
     if (!t || !attacks || p.tank !== undefined || dist(p, t) <= flagJobRules.escort) return undefined;
     return {
       at: { x: t.x, z: t.z },
-      text: onFootBy(g, t).length ? `WALK WITH THE TANK · ${metres(t)}` : `THE TANK NEEDS MEN BESIDE IT · ${metres(t)}`,
+      text:
+        t.state === "immobilized"
+          ? `STAND BY THE TANK TO MEND IT · ${metres(t)}`
+          : onFootBy(g, t).length
+            ? `WALK WITH THE TANK · ${metres(t)}`
+            : `THE TANK NEEDS MEN BESIDE IT · ${metres(t)}`,
     };
   }
   const { x, z } = g.sectors[j.flag],

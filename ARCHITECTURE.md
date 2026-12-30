@@ -143,12 +143,11 @@ How far back Ypres runs is `ypresRear` in `src/ypres-layout.ts`; `deeperBy` move
 farms and villages with it and `src/ypres-rear.ts` fills the ground between. Lights Out
 keeps the shorter, straight ground (`straightYpres`).
 
-On trial and off for players are jobs that take the flags of Spring Offensive's south
-lane in place of standing in the ring: clear the road, bring up the tank, blow up the railway gun
+The flags of Spring Offensive's south lane fall to a job in place of standing in
+the ring: clear the road, bring up the tank, blow up the railway gun
 (`src/flag-jobs.ts`, its state in `src/flag-job-state.ts`; bots do them and stop
-them by `src/bot-flag-jobs.ts`, and `src/flag-jobs-view.ts` words them). A solo
-page with `?flagjobs=1` plays it, and `... jobs` measures it. What a solo page
-tries, `src/battle-trials.ts` lays out on the page and in its worker alike.
+them by `src/bot-flag-jobs.ts`, and `src/flag-jobs-view.ts` words them).
+`tools/offensive-audit.ts` says how each went, and `... rings` plays without them.
 
 ### The soldier record
 

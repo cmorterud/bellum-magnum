@@ -92,7 +92,7 @@ The file contains:
 - Every snapshot's arrival time, server tick, size and JSON parse time, plus the jitter, playout delay and input round trip at that moment.
 - How long the game took to apply each snapshot, and how long it waited to be drawn.
 - Inputs sent each second, and inputs held back because the upload was backed up.
-- Marks for lost connections, resyncs, a hidden tab or lost focus.
+- Marks for lost connections, resyncs, a hidden tab or lost focus, the menu opening and closing, and the mouse being asked for, taken, let go or refused.
 - Once a second, the room's own numbers from the Worker: ticks run, ticks owed, catch-up bursts, timer gaps, snapshot size, each seat's inputs, folded inputs, input backlog and unsent socket bytes.
 
 Don't take the room's word for its own timing. A Worker's clock stands still while code runs, and while a timer waits it stops at the moment that timer is due, so a late timer reads as on time. On 2026-12-28 rooms up to a second behind reported a perfect 60 steps a second. `worker/steady-timer.ts` finds the true time from the players' inputs. What the snapshots' arrival says (jitter, snapshots a second) is the check. To time a live room with no browser in the way, run the "Co-op profile (live)" workflow with "way" set to `line` (`tools/coop-line.ts`).

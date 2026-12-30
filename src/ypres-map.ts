@@ -80,7 +80,7 @@ const attack: Omit<OffensivePlan, "even"> = {
   // on for half an hour (Cody, 2026-12-30: "got really bogged down near the end, I
   // would consider maybe lowering the amount of reinforcements").
   pool: { perSoldier: 4, perPhase: 0.6 },
-  clock: { start: 510, perPhase: 120 },
+  clock: { start: 450, perPhase: 80 },
   // Germany had no tanks in Flanders in 1917, and here its one tank parked
   // beside Potsdam and killed more than half the men sent at that flag
   // (all-bot matches, 2026-12-22). Britain's still lead the attack.

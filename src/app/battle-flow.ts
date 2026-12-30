@@ -29,6 +29,7 @@ import { factionFor } from "../loadouts";
 import { PlaytestRecorder } from "../playtest";
 import { liftCover } from "../loading-cover";
 import { coopState } from "./coop-state";
+import { netProfile } from "./coop-page";
 import { idle } from "../command";
 import {
   flagNotice,
@@ -197,6 +198,7 @@ export function clear() {
 export function unpause() {
   controlsPanel.close();
   closePause();
+  if (paused) netProfile?.mark("resumed");
   setPaused(false);
   setLast(performance.now());
   setAccumulator(0);
@@ -205,6 +207,7 @@ export function unpause() {
 // Phones and some embedded browsers have no Pointer Lock API at all.
 const pointerLockSupported = "requestPointerLock" in Element.prototype;
 export function mouseCaptureFailed() {
+  netProfile?.mark("mouse refused");
   setMouseCapturePending(false);
   if (trainingDebriefOpen) return;
   // Escape resumes immediately. A denied recapture must not pause it again;
@@ -220,6 +223,7 @@ export function mouseCaptureFailed() {
 export function captureMouse() {
   if (mouseCapturePending) return;
   setMouseCapturePending(true);
+  netProfile?.mark("mouse asked for");
   try {
     const request = renderer.canvas.requestPointerLock();
     if (request) void request.catch(mouseCaptureFailed);
@@ -452,6 +456,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
 }
 export function pause() {
   if (trainingDebriefOpen) return;
+  if (!paused) netProfile?.mark("menu opened");
   escapePause.paused(performance.now());
   setMouseCaptureNeeded(setMouseCapturePending(false));
   setPaused(true);

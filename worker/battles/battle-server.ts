@@ -3,7 +3,7 @@ import { entryHeader, type Place } from "../battle-place";
 import type { BattlesEnv } from "./env";
 import { linksHost } from "./links";
 import type { LinksProps, RoomLinks } from "./room-links";
-import { cameIn, looked, whereaboutsPoint, type ServerLook, type Whereabouts } from "./server-place";
+import { cameIn, dataCentre, looked, whereaboutsPoint, type ServerLook, type Whereabouts } from "./server-place";
 
 const port = 8080,
   // A page gives a first join twenty seconds (src/coop/client.ts): a server
@@ -15,7 +15,13 @@ const port = 8080,
   // A look at the server this often also keeps it running: sockets that only
   // pass through here don't count as use (Cloudflare's docs, "Previews").
   lookEveryMs = 30_000,
+  // Tried in more than one place, a battle waits this long for the others once
+  // one server is up, and not at all for one this near.
+  othersWithinMs = 1_000,
+  nearMs = 8,
   idleStopMs = 5 * 60_000,
+  // Servers started for one battle at the most.
+  mostTries = 4,
   // Looks in a row that found nobody before it is stopped.
   emptyLooks = 2,
   // Two processors, though a room keeps only one busy: with one, full battles
@@ -23,10 +29,22 @@ const port = 8080,
   // used and memory by the size asked for, so it is memory that is kept small.
   size = { vcpu: 2, memoryMib: 1024, diskMb: 2000 };
 
-/** One room's server: starts it, hands the players' sockets on to it, and stops it when they have gone. */
+/** A server that is up: where, and the round trip from its object, which every player's line makes on top of his way here. */
+type Up = { location: string; ms: number };
+
+/**
+ * One room's server: starts it, hands the players' sockets on to it, and stops it when they have gone.
+ *
+ * Cloudflare promises neither to run a server near its object nor to say where
+ * it will: from Los Angeles, one battle's ran in San Jose and the next one's in
+ * Dallas, 40 ms further (2026-12-30). So the room's own object can have a few
+ * others start one too (COOP_SERVER_TRIES), named after the room, and keeps the
+ * nearest. `at` in its storage is the name of the one that has the battle.
+ */
 export class BattleServer extends DurableObject<BattlesEnv> {
   // Everything else is in storage: this object is put away between two looks.
   private placing?: Promise<Place>;
+  private unwanted = false;
 
   constructor(ctx: DurableObjectState, env: BattlesEnv) {
     super(ctx, env);
@@ -37,7 +55,9 @@ export class BattleServer extends DurableObject<BattlesEnv> {
   /** Where the room is, starting a server for it if asked and allowed. */
   async place(room: string, build: string, start: boolean): Promise<Place> {
     if (this.placing) return this.placing;
-    if (this.ctx.container?.running) return "server";
+    const at = await this.at(room);
+    if (this.placing) return this.placing;
+    if (at === room ? this.runs() : await this.other(at).runs()) return "server";
     const awayUntil = (await this.ctx.storage.get<number>("awayUntil")) ?? 0;
     // Another player's ask may have started one meanwhile.
     if (this.placing) return this.placing;
@@ -45,6 +65,20 @@ export class BattleServer extends DurableObject<BattlesEnv> {
     if (!start) return "nowhere";
     this.placing = this.start(room, build).finally(() => (this.placing = undefined));
     return this.placing;
+  }
+
+  /** The name of the object whose server has the room's battle. */
+  async at(room: string) {
+    return (await this.ctx.storage.get<string>("at")) ?? room;
+  }
+
+  /** Where servers were tried for it, and how far each was, for the timing test. */
+  async tried() {
+    return (await this.ctx.storage.get<string[]>("tried")) ?? [];
+  }
+
+  runs() {
+    return !!this.ctx.container?.running;
   }
 
   async fetch(request: Request) {
@@ -57,13 +91,16 @@ export class BattleServer extends DurableObject<BattlesEnv> {
   async alarm() {
     const room = await this.ctx.storage.get<string>("room");
     if (!room) return;
-    if (!this.ctx.container?.running) return this.stopped(room);
+    // One started before this was written has no name.
+    const name = (await this.ctx.storage.get<string>("name")) ?? room;
+    if (!this.ctx.container?.running) return this.stopped(name);
     let used = true;
     try {
       const answer = await this.ctx.container.getTcpPort(port).fetch(`http://server/used/${room}`, { signal: AbortSignal.timeout(5_000) });
       const look = (await answer.json()) as Pick<ServerLook, "used"> & Partial<ServerLook>;
       used = look.used;
       await this.note((seen) => looked(seen, look));
+      if (!(await this.ctx.storage.get("object"))) await this.ctx.storage.put("object", await dataCentre());
     } catch (error) {
       // One slow answer ends no battle; a server that never answers again is of no use to anyone.
       console.warn("Battle server didn't answer", error);
@@ -73,51 +110,107 @@ export class BattleServer extends DurableObject<BattlesEnv> {
     await this.ctx.storage.put("empty", empty);
     if (empty >= emptyLooks) {
       await this.ctx.container.destroy();
-      return this.stopped(room);
+      return this.stopped(name);
     }
-    await this.account(room);
+    await this.account(name);
     await this.ctx.storage.setAlarm(Date.now() + lookEveryMs);
   }
 
+  /** Starts servers in as many places as the deploy says and keeps the nearest. */
   private async start(room: string, build: string): Promise<Place> {
-    const container = this.ctx.container;
+    // Between two deploys the page and this image can be of different builds.
+    if (!this.ctx.container || build !== (this.env.BUILD ?? "")) return this.away();
+    await this.ctx.storage.delete(["at", "tried"]);
+    const tries = Math.max(1, Math.min(mostTries, Math.floor(Number(this.env.COOP_SERVER_TRIES)) || 1)),
+      names = Array.from({ length: tries }, (_, i) => (i ? `${room}~${i + 1}` : room)),
+      up = await nearest(names.map((name) => (name === room ? this.open(room, name) : this.other(name).open(room, name))));
+    const tried = up.map((one) => (one ? `${one.location} ${one.ms} ms` : "none")),
+      best = up.reduce((b, one, i) => (one && (b < 0 || one.ms < up[b]!.ms) ? i : b), -1);
+    if (best >= 0) await this.ctx.storage.put({ at: names[best], tried });
+    // Nobody waits for the others to stop.
+    for (const [i, name] of names.entries())
+      if (i !== best) this.ctx.waitUntil((name === room ? this.close() : this.other(name).close()).catch(() => undefined));
+    if (best < 0) return this.away();
+    await (best ? this.other(names[best]).chosen(tried) : this.chosen(tried));
+    return "server";
+  }
+
+  /** Starts a server here, answering when it is up. name: this object's own. */
+  async open(room: string, name: string): Promise<Up | undefined> {
+    const container = this.ctx.container!;
+    this.unwanted = false;
     try {
-      // Between two deploys the page and this image can be of different builds.
-      if (!container || build !== (this.env.BUILD ?? "") || !(await this.book().claim(room))) return this.away();
+      if (!(await this.book().claim(name))) return undefined;
       const exports = this.ctx.exports as unknown as { RoomLinks: LoopbackServiceStub<RoomLinks> };
       await container.interceptOutboundHttp(linksHost, exports.RoomLinks({ props: { room } satisfies LinksProps }));
       const { COOP_SQUADS = "", COOP_TICK_RATE = "", COOP_TEST_SECONDS = "" } = this.env,
         // Set, so that the room knows it isn't a local test one.
         COOP_ORIGIN = COOP_TEST_SECONDS ? "" : "https://bellummagnum.com",
-        env = { BUILD: build, COOP_SQUADS, COOP_TICK_RATE, COOP_ORIGIN, COOP_TEST_SECONDS };
+        env = { BUILD: this.env.BUILD ?? "", COOP_SQUADS, COOP_TICK_RATE, COOP_ORIGIN, COOP_TEST_SECONDS };
       const vcpu = Number(this.env.COOP_SERVER_CPUS) || size.vcpu;
+      await this.ctx.storage.put({ room, name, since: Date.now(), empty: 0 });
+      if (this.unwanted) throw Error("Another is nearer");
       container.start({ image: container.images.battle, instance: { ...size, vcpu }, enableInternet: false, env });
-      await this.ctx.storage.put({ room, since: Date.now(), empty: 0 });
       await this.ctx.storage.setAlarm(Date.now() + lookEveryMs);
       await container.setInactivityTimeout(idleStopMs);
-      await this.ready(container);
-      return "server";
+      return await this.ready(container);
     } catch (error) {
-      console.error("Battle server didn't start", error);
-      await container?.destroy().catch(() => undefined);
-      await this.stopped(room).catch(() => undefined);
-      return this.away();
+      if (!this.unwanted) console.error("Battle server didn't start", error);
+      await container.destroy().catch(() => undefined);
+      await this.stopped(name).catch(() => undefined);
+      return undefined;
     }
   }
 
-  private async ready(container: Container) {
+  /** The battle is this one's: it has the time until the first player joins to warm up. */
+  async chosen(tried: string[]) {
+    await this.note((seen) => ({ ...seen, tried }));
+    this.ctx.waitUntil(this.ask("warm").catch(() => undefined));
+  }
+
+  /** Another was nearer. */
+  async close() {
+    this.unwanted = true;
+    const name = await this.ctx.storage.get<string>("name");
+    if (!name) return;
+    await this.ctx.container?.destroy().catch(() => undefined);
+    await this.stopped(name);
+  }
+
+  /** Its battle ended in another object's server: nothing is left to remember. */
+  async over(name: string) {
+    if (!this.placing && (await this.at("")) === name) await this.ctx.storage.deleteAll();
+  }
+
+  private async ask(what: string) {
+    const answer = await this.ctx.container!.getTcpPort(port).fetch(`http://server/${what}`, { signal: AbortSignal.timeout(2_000) });
+    if (!answer.ok) throw Error(`The server said ${answer.status}`);
+    return answer.text();
+  }
+
+  /** Waits until it answers, then times it. */
+  private async ready(container: Container): Promise<Up> {
     const until = Date.now() + startWithinMs;
     for (;;) {
       try {
-        const answer = await container.getTcpPort(port).fetch("http://server/ready", { signal: AbortSignal.timeout(2_000) });
-        await answer.body?.cancel();
-        if (answer.ok) return;
+        const location = await this.ask("ready");
+        let ms = Infinity;
+        for (let i = 0; i < 4; i++) {
+          const asked = Date.now();
+          await this.ask("ready");
+          ms = Math.min(ms, Date.now() - asked);
+        }
+        return { location, ms };
       } catch (error) {
         if (!container.running) throw error;
       }
       if (Date.now() > until) throw Error("Not up in time");
       await new Promise((done) => setTimeout(done, 100));
     }
+  }
+
+  private other(name: string) {
+    return this.env.SERVERS.getByName(name);
   }
 
   private async away(): Promise<Place> {
@@ -130,22 +223,44 @@ export class BattleServer extends DurableObject<BattlesEnv> {
   }
 
   /** Counts the time since the last count towards the month's. */
-  private async account(room: string, done = false) {
+  private async account(name: string, done = false) {
     const now = Date.now(),
       since = (await this.ctx.storage.get<number>("since")) ?? now;
     await this.ctx.storage.put("since", now);
-    await this.book().ran(room, now - since, done);
+    await this.book().ran(name, now - since, done);
   }
 
   private async note(change: (seen: Whereabouts) => Whereabouts) {
     await this.ctx.storage.put("seen", change((await this.ctx.storage.get<Whereabouts>("seen")) ?? {}));
   }
 
-  private async stopped(room: string) {
-    const seen = await this.ctx.storage.get<Whereabouts>("seen");
-    if (seen?.server) this.env.COOP_STATS?.writeDataPoint(whereaboutsPoint(this.ctx.id.toString(), seen));
-    await this.account(room, true);
+  private async stopped(name: string) {
+    const seen = await this.ctx.storage.get<Whereabouts>("seen"),
+      room = await this.ctx.storage.get<string>("room"),
+      object = await this.ctx.storage.get<string>("object");
+    if (seen?.server) this.env.COOP_STATS?.writeDataPoint(whereaboutsPoint(this.ctx.id.toString(), { ...seen, object }));
+    await this.account(name, true);
     await this.ctx.storage.deleteAlarm();
-    await this.ctx.storage.deleteAll();
+    // Not "at": the battle may go on in another object's server, or be about to.
+    if (!this.placing && (await this.at(name)) === name) await this.ctx.storage.deleteAll();
+    else await this.ctx.storage.delete(["room", "name", "since", "empty", "seen", "object"]);
+    if (room && room !== name) await this.other(room).over(name);
   }
+}
+
+/** What each came to: all of them, or those that are up soon after the first, or by the time one is near. */
+async function nearest(opening: Promise<Up | undefined>[]): Promise<(Up | undefined)[]> {
+  const up: (Up | undefined)[] = opening.map(() => undefined);
+  await new Promise<void>((done) => {
+    let left = opening.length;
+    for (const [i, one] of opening.entries())
+      void one
+        .catch(() => undefined)
+        .then((answer) => {
+          up[i] = answer;
+          if (!--left || (answer && answer.ms <= nearMs)) done();
+          else if (answer) setTimeout(done, othersWithinMs);
+        });
+  });
+  return up;
 }
