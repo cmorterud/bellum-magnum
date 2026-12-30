@@ -1,0 +1,4 @@
+function e(e,t,n){let r=document.createElement(`dialog`);r.id=`light-offer`,r.setAttribute(`aria-labelledby`,`light-offer-title`),r.innerHTML=`<h2 id="light-offer-title">${e.title}</h2>
+    <p>${e.text}</p>
+    <div class="hero-go"><button type="button" class="s-button deploy"><b>${e.light}</b><small>${e.small}</small></button>
+    <button type="button" class="s-text">${e.anyway}</button></div>`,r.onclose=()=>r.remove(),r.onclick=e=>{let i=e.target.closest(`button`),a=r.getBoundingClientRect(),o=e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom;if(!i)return void(o&&r.close());r.close(),i.classList.contains(`deploy`)?t():n()},document.getElementById(`site`).append(r),r.showModal()}export{e as offerLight};
