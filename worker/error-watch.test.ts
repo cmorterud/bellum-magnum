@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ErrorWatch, watchRules } from "./error-watch";
 import { fieldReportRequest } from "./field-reports";
 import type { Trouble } from "./trouble";
@@ -19,7 +19,7 @@ type Mail = { to: string; subject: string; text: string };
 async function watch() {
   const kept = new Map<string, unknown>(),
     sent: Mail[] = [];
-  const state = { alarm: null as number | null, broken: false };
+  const state = { alarm: null as number | null, broken: false, visits: [] as object[] };
   const ctx = {
     blockConcurrencyWhile: (run: () => Promise<unknown>) => run(),
     storage: {
@@ -37,6 +37,7 @@ async function watch() {
         sent.push(mail);
       },
     },
+    ANALYTICS_SQL: { query: async () => ({ data: state.visits }) },
   };
   const start = async () => {
     const w = new ErrorWatch(ctx as never, env as never);
@@ -48,7 +49,7 @@ async function watch() {
   const ring = async (w: ErrorWatch) => {
     const at = state.alarm!;
     state.alarm = null;
-    await w.tell(at);
+    await w.ring(at);
     return at;
   };
   return { start, sent, state, ring };
@@ -153,4 +154,71 @@ it("hears of errors from the report address, and not of battles or without an ad
     ["error", "TypeError: boom", "safari on mac"],
     ["lost", "The page closed without warning (battle)", "safari on mac"],
   ]);
+});
+
+describe("the release watch", () => {
+  const row = (build: string, at: number, more = {}) => ({
+    ...{ visit: "v", build, began: at / 1000, pressed: 1, opened: 1, failed: 0, stuck: 0, errors: 0, minutes: 2, frames: 120 },
+    ...more,
+  });
+  const many = (n: number, build: string, at: number, more = {}) => Array.from({ length: n }, () => row(build, at, more));
+  const before = many(100, "old1234", noon - 60 * minute);
+
+  it("looks four times in the first hour, then on while few have played, and stops after a day", async () => {
+    const { start, sent, state, ring } = await watch();
+    const w = await start();
+    state.visits = [...before, ...many(2, "new1234", noon + minute)];
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    await w.release("new1234", noon);
+    await w.release("new1234", noon + minute);
+    const looks: number[] = [];
+    while (state.alarm !== null) looks.push(((await ring(w)) - noon) / minute);
+    expect(looks.slice(0, 6)).toEqual([15, 30, 45, 60, 180, 300]);
+    expect(looks.at(-1)).toBeLessThanOrEqual(24 * 60);
+    expect(sent).toHaveLength(0);
+    expect(await w.watched()).toMatchObject({ build: "new1234", last: { played: 2 } });
+  });
+
+  it("emails once when Play stops working, also after a restart, and stops once enough have played", async () => {
+    const { start, sent, state, ring } = await watch();
+    const w = await start();
+    await w.release("new1234", noon);
+    state.visits = [
+      ...before,
+      ...many(8, "new1234", noon + minute, { opened: 0, stuck: 1, minutes: 0 }),
+      ...many(40, "new1234", noon + minute),
+    ];
+    await ring(w);
+    expect(sent.map((m) => m.subject)).toEqual(["The latest release may be worse for players: 8 of 48 pressed Play and got no battle"]);
+    expect(sent[0].text).toContain("0 of 100");
+    expect(sent[0].text).not.toMatch(/https?:|www\./);
+    const again = await start();
+    for (let i = 0; i < 3; i++) await ring(again);
+    expect(sent).toHaveLength(1);
+    expect(state.alarm).toBeNull();
+  });
+
+  it("leaves the emails about errors their own time", async () => {
+    const { start, sent, state, ring } = await watch();
+    const w = await start();
+    state.visits = before;
+    await w.release("new1234", noon);
+    await w.note(trouble("TypeError: boom"), noon + minute);
+    expect(state.alarm).toBe(noon + minute + watchRules.gatherMs);
+    await ring(w);
+    expect(sent).toHaveLength(1);
+    expect(state.alarm).toBe(noon + 15 * minute);
+  });
+
+  it("says so on the health page when the records can't be read", async () => {
+    const { start, sent, state, ring } = await watch();
+    const w = await start();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    state.visits = null as never;
+    await w.release("new1234", noon);
+    await ring(w);
+    expect(sent).toHaveLength(0);
+    expect(await w.watched()).toMatchObject({ last: { why: expect.any(String) } });
+    expect(state.alarm).toBe(noon + 30 * minute);
+  });
 });

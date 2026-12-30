@@ -58,6 +58,10 @@ While the repository copy still exists, each production run warns "Deploy token 
 - **Stamp release fails.** The site and Worker are already live, so players are unaffected. The next production run stamps a release whose notes include this commit.
 - **A release broke the site.** Go back, below.
 
+## After a release
+
+The live site tests play one battle from a direct link. `node tools/live-play.mjs` opens the website itself and presses Play, at once and after reading for a while (the battle is then built behind the website), and `PHONE_URL=https://bellummagnum.com node tools/phone-check.mjs --android` plays the phone version. Both only look at the live site. The Worker then watches how real players do for the first hour ([HEALTH.md](HEALTH.md#after-a-release)). When the site or Play is broken, go back first and mend `main` after.
+
 ## Going back
 
 **Actions → Go back to an earlier release → Run workflow** puts the release before the live one back in about three minutes: the website, the live Worker and the battle servers, together. Leave the box blank, or name an older release by its commit (the one in the game's corner, at least 7 letters). **Only rehearse** does everything but change what is live.

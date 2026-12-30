@@ -20,10 +20,15 @@ import {
 import { ownerAllowed } from "./owner-only";
 import type { PlayingEnv } from "./playing-now";
 import type { SurveyEnv } from "./survey";
+import type { ErrorWatchEnv } from "./trouble";
 
 // The owner's page at /health and its numbers at /health/data, opened with the
 // same private link as /playing (worker/owner-only.ts, docs/HEALTH.md).
-export interface HealthEnv extends Pick<PlayingEnv, "PLAYING_NOW">, Pick<BattlePlaceEnv, "BATTLES">, Pick<SurveyEnv, "PLAYER_ANSWERS"> {
+export interface HealthEnv
+  extends Pick<PlayingEnv, "PLAYING_NOW">,
+    Pick<BattlePlaceEnv, "BATTLES">,
+    Pick<SurveyEnv, "PLAYER_ANSWERS">,
+    Pick<ErrorWatchEnv, "ERROR_WATCH"> {
   ANALYTICS_SQL?: AnalyticsSQLBinding;
   BUILD?: string;
 }
@@ -64,7 +69,7 @@ export async function healthReport(
   memory = new Map<string, Kept>(),
 ): Promise<HealthReply> {
   const now = Math.round(nowMs / 1000);
-  const [playing, servers, said, told] = await Promise.all([
+  const [playing, servers, said, release, told] = await Promise.all([
     Promise.resolve()
       .then(() => env.PLAYING_NOW.getByName("now").report(midnight * 1000))
       .catch(() => null),
@@ -74,6 +79,9 @@ export async function healthReport(
     Promise.resolve()
       .then(() => env.PLAYER_ANSWERS!.getByName("answers").report())
       .catch(() => null),
+    Promise.resolve()
+      .then(() => env.ERROR_WATCH!.getByName("errors").watched())
+      .catch(() => undefined),
     answers(env.ANALYTICS_SQL, healthQueries(now, midnight), midnight, nowMs, memory, env.PLAYING_NOW?.getByName("now")),
   ]);
   const rows = <T>(question: HealthQuestion) => told[question].rows as T[] | null;
@@ -134,6 +142,7 @@ export async function healthReport(
         roomMinutes: rooms[0]?.room_minutes ?? 0,
       },
     servers,
+    release,
     answers: said,
     refused: refusals.length ? { why: refusals[0].refused!.why, oldest: old.length ? Math.min(...old.map((k) => k.at)) : null } : null,
   };
