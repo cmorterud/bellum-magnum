@@ -31,6 +31,18 @@ on:
         description: Play each battle on the live rooms too (they refuse another version than the release)
         type: boolean
         default: true
+      players:
+        description: 0 for squads of two, or full public battles of this many (at most 32), which never touch the live rooms
+        type: number
+        default: 0
+      battles:
+        description: With players, how many battles at once (at most 10)
+        type: number
+        default: 1
+      fallback:
+        description: With players, play each battle a second time in a plain Worker, as when no server is to be had
+        type: boolean
+        default: false
       redeploy:
         description: Deploy the copy again a minute into the first battle, to see that the battle goes on
         type: boolean
@@ -87,9 +99,7 @@ jobs:
           echo "::add-mask::$key"
           (umask 077; printf '{"TRIAL_KEY":"%s"}' "$key" > "$RUNNER_TEMP/trial-secrets.json")
           # The same Worker under another name, with an address of its own and its own count of servers.
-          sed -e 's/"name": "bellum-magnum-battles"/"name": "bellum-magnum-battles-timing"/' -e 's/"workers_dev": false/"workers_dev": true/' \
-            worker/battles/wrangler.jsonc > worker/battles/timing.jsonc
-          grep -q '"bellum-magnum-battles-timing"' worker/battles/timing.jsonc
+          node tools/battles-timing-config.mjs
           export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/trial-deploy.ndjson"
           npx wrangler deploy --config worker/battles/timing.jsonc --var "BUILD:$(git rev-parse --short=7 HEAD)" --var COOP_SQUADS:on --var COOP_TICK_RATE:60 \
             --secrets-file "$RUNNER_TEMP/trial-secrets.json"
@@ -115,9 +125,19 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ inputs.redeploy && secrets.ROOM_TRIAL_TOKEN || '' }}
           MAPS: ${{ inputs.maps }}
           TIMES_ASKED: ${{ inputs.times }}
+          PLAYERS_ASKED: ${{ inputs.players }}
+          BATTLES_ASKED: ${{ inputs.battles }}
+          FALLBACK: ${{ inputs.fallback }}
           SECONDS_ASKED: ${{ inputs.seconds }}
         run: |
           set -o pipefail
+          whole() { local n=${1%%.*}; echo $(( n > $2 ? $2 : n )); }
+          if [ "${PLAYERS_ASKED%%.*}" -gt 0 ]; then
+            npx esbuild tools/crowd-line.ts --bundle --platform=node --format=esm --target=node22 --outfile=playtest-artifacts/crowd-line.mjs
+            node playtest-artifacts/crowd-line.mjs --maps "$MAPS" --seconds "$(whole "$SECONDS_ASKED" 600)" --times "$(whole "$TIMES_ASKED" 10)" \
+              --players "$(whole "$PLAYERS_ASKED" 32)" --battles "$(whole "$BATTLES_ASKED" 10)" $([ "$FALLBACK" = true ] && echo --fallback) | tee -a "$GITHUB_STEP_SUMMARY"
+            exit
+          fi
           npx esbuild tools/coop-line.ts --bundle --platform=node --format=esm --target=node22 --outfile=playtest-artifacts/coop-line.mjs
           if [ -n "$LIVE_URL" ]; then export COOP_URL="$LIVE_URL"; else export COOP_URL="$COOP_TRIAL_URL"; fi
           if [ "$REDEPLOY" = true ]; then

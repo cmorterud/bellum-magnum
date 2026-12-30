@@ -169,4 +169,13 @@ describe("what a room may tell the rest of the game", () => {
     expect(await tell("COOP_ROOMS/getByName", "sq-other")).toBe(404);
     expect(said).toEqual([["sq-mine", null]]);
   });
+
+  it("tells it nothing from the copy that times battles", async () => {
+    const copy = new RoomLinks({ props: { room: "pb-mine" } } as never, { TRIAL_KEY: "key", SQUAD_LOBBY: links } as never);
+    const ask = async (path: string, ...args: unknown[]) =>
+      (await copy.fetch(new Request(`http://links.internal/${path}`, { method: "POST", body: JSON.stringify(args) }))).json();
+    expect(await ask("SQUAD_LOBBY/report", "pb-mine", null)).toEqual({});
+    expect(await ask("SQUAD_LOBBY/claimRun", "pb-mine", "address", 2)).toEqual({ value: "ok" });
+    expect(await ask("COOP_STATS/writeDataPoint", {})).toEqual({});
+  });
 });
