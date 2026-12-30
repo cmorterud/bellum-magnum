@@ -87,7 +87,7 @@ export function gunnerReason(g: Game, p: Soldier): string | null {
 
 const keeps = [
   ...(["x", "y", "z", "faction", "loadout", "weapon", "weaponId", "equippedSlot", "inventory", "ammo", "reserve"] as const),
-  ...(["barrel", "slung", "scavenged", "periscope"] as const),
+  ...(["barrel", "club", "slung", "scavenged", "periscope"] as const),
 ];
 
 export function callGunner(g: Game, p: Soldier) {
@@ -100,6 +100,7 @@ export function callGunner(g: Game, p: Soldier) {
       Math.max(-size / 2, Math.min(size / 2, foes.length ? foes.reduce((s, q) => s + q[k], 0) / foes.length : p[k])),
     at = { x: middle("x", width), z: middle("z", depth) },
     { radius, height, speed } = gunshipRules.round,
+    nextLife = p.pendingLoadout,
     // On her round already, over his own side of it.
     from = Math.atan2(p.z - at.z, p.x - at.x),
     x = at.x + Math.cos(from) * radius,
@@ -121,6 +122,8 @@ export function callGunner(g: Game, p: Soldier) {
   p.faction = "british";
   equipLoadout(p, "support");
   p.faction = kept.faction;
+  // The class he comes back as stays his own pick, also one he makes up there.
+  p.pendingLoadout = nextLife;
   Object.assign(p, {
     reserve: gunshipRules.rounds,
     barrel: { heat: 0, overheated: false },

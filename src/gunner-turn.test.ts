@@ -56,6 +56,22 @@ describe("a turn at the aeroplane's gun", () => {
     expect([me.ammo, me.reserve]).toEqual([3, 17]);
     expect(Math.abs(me.y)).toBeLessThan(0.3);
   });
+  test("his next life is the class he picked, before he went up or up there, and his trench club is still on him", () => {
+    const { g, me } = field();
+    run(g, 1);
+    g.selectLoadout(me, "sapper");
+    me.club = true;
+    up(g);
+    expect(me.pendingLoadout).toBe("sapper");
+    run(g, gunnerRules.seconds * 30 + 2);
+    expect([me.aloft, me.loadout, me.pendingLoadout, me.club]).toEqual([undefined, "rifleman", "sapper", true]);
+    me.valour = valourRules.cost;
+    up(g);
+    g.selectLoadout(me, "medic");
+    run(g, gunnerRules.seconds * 30 + 2);
+    g.respawn(me);
+    expect(me.loadout).toBe("medic");
+  });
   test("she goes round the enemy at her height, one smooth step after another", () => {
     const { g, me } = field();
     up(g);
