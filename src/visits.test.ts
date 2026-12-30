@@ -53,6 +53,26 @@ describe("visits", () => {
     expect(sent.at(-1)).toMatchObject({ text: "Digging the trenches", n: [130_000], load: 1_800_000_000 });
   });
 
+  it("a battle built behind the website speaks up at the press of Play, and the website then stops", () => {
+    const site = visit(),
+      frame = visit(),
+      page = { addEventListener: vi.fn(), location: { pathname: "/" } } as unknown as Window;
+    vi.stubGlobal("window", page);
+    site.visits.install(page);
+    site.visits.touch();
+    frame.wait(20_000);
+    expect(frame.sent).toEqual([]);
+    site.visits.hush();
+    frame.visits.installPressed();
+    frame.wait(1000);
+    frame.visits.cover({ what: "battle" });
+    site.visits.leave();
+    expect(steps(site.sent)).toEqual(["here"]);
+    expect(steps(frame.sent)).toEqual(["press", "battle"]);
+    expect(frame.sent[1].n).toEqual([1000]);
+    vi.unstubAllGlobals();
+  });
+
   it("measures a loading up to the battle, without the wait for a click", () => {
     const { visits, sent, wait } = visit();
     visits.touch();

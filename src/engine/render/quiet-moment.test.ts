@@ -146,6 +146,17 @@ describe("quiet moment", () => {
     expect(quiet.waiting).toBe(false);
   });
 
+  it("takes up a few at a time when asked to", () => {
+    const { queue, quiet } = setUp();
+    const shaders = [program(), program(), program()];
+    for (const shader of shaders) quiet.watch(shader);
+    queue.empty = true;
+    finish(quiet.settle(2));
+    expect(shaders.map(({ ready }) => ready)).toEqual([true, true, false]);
+    finish(quiet.settle(2));
+    expect(quiet.programs).toBe(0);
+  });
+
   it("makes no fence when nothing waits", () => {
     const { queue, frame } = setUp();
     for (let i = 0; i < 10; i++) frame();

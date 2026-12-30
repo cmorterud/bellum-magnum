@@ -199,7 +199,21 @@ export class Visits {
     this.step("left", this.loading?.stage ?? "", this.loading ? [this.clock.now() - this.loading.from] : []);
   }
 
-  install(page: Window = window) {
+  /** The battle in the website's frame (src/ahead.ts) speaks for this visit from here on. */
+  hush() {
+    this.send = undefined;
+  }
+  /** In that frame, at the press of Play: the website said the rest. */
+  installPressed() {
+    if (!this.send) return;
+    this.install(window, false);
+    this.touch();
+    this.cover({ what: "up" });
+    // So the record tells this loading from one that began at the press.
+    performance.mark("load:ahead");
+  }
+
+  install(page: Window = window, opened = true) {
     if (!this.send) return;
     const touch = (e: globalThis.Event) => e.isTrusted && this.touch();
     for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"])
@@ -212,7 +226,7 @@ export class Visits {
     page.addEventListener("unhandledrejection", (e) => {
       if (!this.gameReports) this.step("error", String(e.reason), onPage);
     });
-    this.step("here", page.location.pathname);
+    if (opened) this.step("here", page.location.pathname);
   }
 
   private post(event: VisitEvent) {

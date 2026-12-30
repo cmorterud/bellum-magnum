@@ -34,6 +34,14 @@ export function yieldToBrowser(): Promise<void> {
   });
 }
 
+/** Set while a page works behind another that somebody is reading: shorter slices, in the moments the browser has to spare. */
+export const behind = { on: false, budgetMs: 10 };
+const toSpare = (): Promise<void> =>
+  new Promise((done) => {
+    if (typeof requestIdleCallback === "function") requestIdleCallback(() => done(), { timeout: 60 });
+    else setTimeout(done, 8);
+  });
+
 export interface SliceOptions {
   // Milliseconds of work per slice before handing the thread back.
   budgetMs?: number;
@@ -55,7 +63,15 @@ export class WorkCancelled extends Error {
 }
 
 export async function runSliced<T>(work: Work<T>, options: SliceOptions = {}): Promise<T> {
-  const { budgetMs = 8, now = () => performance.now(), pause = yieldToBrowser, onSlice, onSlowStep, slowMs = 50, cancelled } = options;
+  const {
+    budgetMs = 8,
+    now = () => performance.now(),
+    pause = () => (behind.on ? toSpare() : yieldToBrowser()),
+    onSlice,
+    onSlowStep,
+    slowMs = 50,
+    cancelled,
+  } = options;
   let label: string | undefined;
   for (;;) {
     const sliceStart = now();
@@ -79,7 +95,7 @@ export async function runSliced<T>(work: Work<T>, options: SliceOptions = {}): P
         await step.value;
         break;
       }
-      if (now() - sliceStart >= budgetMs) break;
+      if (now() - sliceStart >= (behind.on ? Math.min(budgetMs, behind.budgetMs) : budgetMs)) break;
     }
     onSlice?.(label);
     await pause();

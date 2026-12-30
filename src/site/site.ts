@@ -18,6 +18,7 @@ import { ChoiceStore, deployQuery } from "./choices";
 import { calmMotion, html, type Page, whenIdle } from "./dom";
 import { firstVisit } from "../first-visit";
 import { coverCard } from "./card";
+import { buildAhead } from "./battle-ahead";
 import { drawAhead } from "./draw-ahead";
 import { firstCover } from "./first-cover";
 import { warnIfHeavy } from "./heavy-warning";
@@ -232,7 +233,16 @@ export function startSite(params: URLSearchParams) {
       () =>
         void loadKitScreen()
           .catch(() => {})
-          .then(() => !touchVisit.notice && whenIdle(() => (prefetchGame(), void drawAhead(choices)), 4000)),
+          .then(
+            () =>
+              !touchVisit.notice &&
+              whenIdle(() => {
+                prefetchGame();
+                void drawAhead(choices);
+                // Play means another battle, or a squad, on the other pages.
+                void buildAhead(choices, () => (here === "home" ? deployQuery(choices.now, params) : undefined), params);
+              }, 4000),
+          ),
       2500,
     );
   if (document.readyState === "complete") later();

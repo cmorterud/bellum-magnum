@@ -18,7 +18,7 @@ import { drawWeaponSurface, weaponSurfaces, weaponSurfaceSizes, type WeaponSurfa
 import { earthPixels } from "./environment-surface";
 import type { Crater } from "./destruction";
 import type { MapDefinition } from "./map";
-import type { Work } from "./engine/sliced-work";
+import { type Work, behind } from "./engine/sliced-work";
 import { layChurn, type ChurnGrid } from "./ground-surface";
 import type { MapLook } from "./map-look";
 import { revetmentMaps, type Finish } from "./revetment-surfaces";
@@ -161,7 +161,9 @@ interface Hand {
   job?: Job;
 }
 /** One thread stays with the page; more than four would only wait on memory. */
-export const bakeHands = (threads = globalThis.navigator?.hardwareConcurrency ?? 4) => Math.max(1, Math.min(4, threads - 1));
+export const bakeHands = (threads = globalThis.navigator?.hardwareConcurrency ?? 4) =>
+  // Behind a page somebody reads, at most half of the machine works, this page included.
+  Math.max(1, Math.min(4, behind.on ? (threads >> 1) - 1 : threads - 1));
 /** Pieces of buildings made in one job. */
 const piecesAJob = 40;
 
@@ -215,17 +217,26 @@ export class SurfaceBaker {
   private field?: FieldSurvey;
   private silence?: ReturnType<typeof setTimeout>;
   constructor(
-    start: (() => BakePort) | undefined = typeof Worker === "undefined"
+    private open: (() => BakePort) | undefined = typeof Worker === "undefined"
       ? undefined
       : () => new Worker(new URL("./surface-bake.worker.ts", import.meta.url), { type: "module" }),
     count = bakeHands(),
   ) {
-    if (!start) return;
+    this.hireUpTo(count);
+  }
+  private hireUpTo(count: number) {
+    if (!this.open) return;
     try {
-      for (let i = 0; i < count; i++) this.hands.push(this.hire(start()));
+      while (this.hands.length < count) this.hands.push(this.hire(this.open()));
     } catch {
       this.lose();
     }
+  }
+  /** The player waits now: as many hands as the machine has room for, if there is still work for them. */
+  hasten(count = bakeHands()) {
+    if (!this.live || !this.queue.length) return;
+    this.hireUpTo(count);
+    this.start();
   }
   /** Workers are at it: what is asked for comes by itself. */
   get live() {

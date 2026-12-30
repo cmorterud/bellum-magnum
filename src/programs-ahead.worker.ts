@@ -33,7 +33,14 @@ function begin(gl: WebGL2RenderingContext, { vertex, fragment, attributes }: Pro
 
 const rest = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-self.onmessage = async ({ data: { map, gently } }: MessageEvent<{ map: string; gently: boolean }>) => {
+/** The website is put away: the battle waits for these now. */
+let hurried = false;
+self.onmessage = async ({ data }: MessageEvent<{ map: string; gently: boolean } | "hurry">) => {
+  if (data === "hurry") {
+    hurried = true;
+    return;
+  }
+  const { map, gently } = data;
   const gl = new OffscreenCanvas(1, 1).getContext("webgl2", { powerPreference: "high-performance" });
   if (gl) {
     for (const name of extensions.split(" ")) gl.getExtension(name);
@@ -49,7 +56,7 @@ self.onmessage = async ({ data: { map, gently } }: MessageEvent<{ map: string; g
     };
     for (const text of programsOf(list, map)) {
       making.push(begin(gl, text));
-      if (!gently) await finish(parallel ? atOnce - 1 : 0);
+      if (!gently || hurried) await finish(parallel ? atOnce - 1 : 0);
       else {
         // The driver goes on with a program that says it is done, and letting go of it, or asking the context
         // to finish, holds up every page until it is: the website stuttered. So each gets time to ripen.
@@ -58,7 +65,7 @@ self.onmessage = async ({ data: { map, gently } }: MessageEvent<{ map: string; g
         while (making.length > ripeMs / pauseMs) gl.deleteProgram(making.shift()!);
       }
     }
-    if (gently) await rest(ripeMs);
+    if (gently && !hurried) await rest(ripeMs);
     await finish(0);
   }
   self.close();

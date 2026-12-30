@@ -15,6 +15,7 @@
 //   PLAYABLE_BROWSERS=chromium,firefox,webkit PLAYABLE_MAPS=sawmill,trenches
 //   PLAYABLE_BROWSERS=chrome,msedge,firefox (Windows) or safari,webkit (macOS)
 //   CHROME_PATH=/usr/bin/google-chrome uses that Chrome for chromium.
+//   PLAYABLE_AHEAD=1 presses Play once the battle is built behind the website (src/site/battle-ahead.ts).
 //   BROWSER_GPU=1 draws Chrome's battle on a Mac's graphics chip.
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -31,6 +32,7 @@ const browsers = (process.env.PLAYABLE_BROWSERS ?? "chromium").split(",").filter
 // warning. Windows' runners draw a frame every few seconds, so there only a
 // battle that stops says anything about the game.
 const slowIsFine = process.env.PLAYABLE_SLOW_IS_FINE === "1";
+const ahead = process.env.PLAYABLE_AHEAD === "1";
 const maps = (process.env.PLAYABLE_MAPS ?? "sawmill").split(",").filter(Boolean);
 // Seconds of battle that must pass after the whistle.
 const playSeconds = 5;
@@ -116,7 +118,7 @@ async function play(engineName, mapId) {
     page.on("crash", () => errors.push("the page crashed"));
     const warnings = [];
     const url = new URL(base, `http://127.0.0.1:${port}`);
-    url.search = new URLSearchParams({ map: mapId, quality: "low" }).toString();
+    url.search = new URLSearchParams({ map: mapId, quality: "low", ...(ahead ? { ahead: "1" } : {}) }).toString();
     await page.goto(url.href, { timeout: loadLimitMs });
     await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
     // Real clicks, as a player's: a click made in script is no user gesture,
@@ -133,6 +135,19 @@ async function play(engineName, mapId) {
     };
     for (let attempt = 0; ; attempt++) {
       await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
+      if (ahead) {
+        const by = Date.now() + loadLimitMs;
+        const built = () =>
+          page.evaluate(() => {
+            // A reader moves the mouse.
+            dispatchEvent(new PointerEvent("pointermove"));
+            return !!document.querySelector("iframe.battle-ahead")?.contentDocument?.querySelector(".cover-go:not([hidden])");
+          });
+        while (!(await built())) {
+          if (Date.now() > by) throw Error("the battle was never built behind the website");
+          await delay(500);
+        }
+      }
       await page.click("#hero-deploy");
       // The loading screen goes up with the click, and the battle's address follows.
       await page.waitForFunction(() => new URLSearchParams(location.search).has("play"), undefined, { timeout: 15_000 }).catch(() => {});
@@ -142,12 +157,24 @@ async function play(engineName, mapId) {
     // A navigation mid-poll (the page reloading itself) is noted and polled through, not thrown.
     const state = () =>
       page
-        .evaluate(() => window.__matchState?.())
+        .evaluate(() => {
+          const shown = document.querySelector("iframe.battle-ahead:not([inert])");
+          return { ...(shown ? shown.contentWindow : window).__matchState?.(), framed: !!shown };
+        })
         .catch((e) => {
           if (!/context was destroyed|navigat/i.test(e.message)) throw e;
           log.push(`navigated while polling: ${page.url()}`);
           return undefined;
         });
+    /** Where a button of the battle built ahead is on the screen. */
+    const buttonInFrame = (button) =>
+      page.evaluate((button) => {
+        const at = document
+          .querySelector("iframe.battle-ahead:not([inert])")
+          ?.contentDocument?.querySelector(button)
+          ?.getBoundingClientRect();
+        return at?.width ? [at.x + at.width / 2, at.y + at.height / 2] : undefined;
+      }, button);
     const until = Date.now() + battleLimitMs;
     let skipped = false;
     let polls = 0;
@@ -172,6 +199,11 @@ async function play(engineName, mapId) {
       // A browser that kept the mouse at the click (Safari, a page without focus)
       // gets one button on the loading screen once the battle is ready.
       if (!last?.started) {
+        const inside = ahead && (await buttonInFrame(".cover-go:not([hidden])"));
+        if (inside) {
+          log.push("clicked Start battle");
+          await page.mouse.click(...inside);
+        }
         const go = page.getByRole("button", { name: /^Start battle/i });
         if (await go.isEnabled({ timeout: 1000 }).catch(() => false)) {
           log.push("clicked Start battle");
@@ -182,6 +214,8 @@ async function play(engineName, mapId) {
       // click Resume (or the battlefield, when no menu is up), and so does this.
       if (last?.started && last.paused) {
         await page.bringToFront();
+        const inside = ahead && (await buttonInFrame("#primary"));
+        if (inside) await page.mouse.click(...inside);
         const resume = page.getByRole("button", { name: /^Resume/i });
         if (await resume.isEnabled({ timeout: 1000 }).catch(() => false)) await resume.click({ timeout: 5000 }).catch(() => {});
         else await page.mouse.click(battleWindow.width / 2, battleWindow.height / 2);
@@ -211,6 +245,7 @@ async function play(engineName, mapId) {
         `only ${((last.tick - whistle) / 30).toFixed(1)} s of battle after the whistle in ${battleLimitMs / 1000} s (${stopped ? "stopped" : "still running, too slowly"})`,
       );
     }
+    if (ahead && last?.started && !last.framed) problems.push("the battle built behind the website was not the one played");
     if (last?.phase && last.phase !== "playing") problems.push(`the battle ended at once (${last.phase})`);
     if (!page.url().includes(`map=${mapId}`)) problems.push(`the page left the battlefield for ${page.url()}`);
     if (last?.workerGaveOut) problems.push("the simulation worker gave out and the battle restarted on the page");
