@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { autoGoal, autoWalk } from "./auto-walk";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
@@ -80,4 +80,18 @@ it("brings a taken flag home", () => {
   expect(autoGoal(g, p)!.at).toMatchObject({ x: flag.home.x, z: flag.home.z });
   Object.assign(flag, { state: "carried", carrier: p.id });
   expect(autoGoal(g, p)!.at).toBe(g.ctf!.drops[p.team]);
+});
+
+it("hands the walking back for the rest of the battle when it fails", () => {
+  const { g, p } = phoneBattle(railheadMap, 6, false),
+    said = vi.spyOn(console, "error").mockImplementation(() => {}),
+    own = { ...idle(), fire: true },
+    broken = vi.fn(() => {
+      throw Error("no way");
+    });
+  expect(autoWalk(g, p, own, broken)).toBe(own);
+  expect(autoWalk(g, p, own, broken)).toBe(own);
+  expect(broken).toHaveBeenCalledTimes(1);
+  expect(said).toHaveBeenCalledTimes(1);
+  said.mockRestore();
 });

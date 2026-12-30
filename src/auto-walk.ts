@@ -126,8 +126,20 @@ const busy = (p: Soldier, c: Command) =>
   p.tank !== undefined ||
   p.sidecar !== undefined;
 
-/** The player's command with the walking filled in. Asked at every step while his thumb is off the stick. */
-export function autoWalk(g: Game, p: Soldier, own: Command): Command {
+/** Battles whose walking failed: for the rest of them the player walks himself. */
+const failed = new WeakSet<Game>();
+/** The player's command with the walking filled in. Asked at every step while his thumb is off the stick. An error in here never costs him the battle. */
+export function autoWalk(g: Game, p: Soldier, own: Command, walk = walkOn): Command {
+  if (failed.has(g)) return own;
+  try {
+    return walk(g, p, own);
+  } catch (error) {
+    failed.add(g);
+    console.error("Auto move gave out; the player walks himself", error);
+    return own;
+  }
+}
+function walkOn(g: Game, p: Soldier, own: Command): Command {
   if (g.phase !== "playing" || g.mission || busy(p, own)) return own;
   const r = autoWalkRules;
   let w = walks.get(p);
