@@ -59,6 +59,8 @@ export interface MapTraits {
   cavalry?: true;
   /** Fought from aeroplanes over the country of src/flight/. */
   flight?: true;
+  /** So close that a newcomer falls again and again: the enemy is greener still in his first battles (src/green-enemy.ts). */
+  gentleStart?: true;
   /** Only capture the flag is fought here. */
   ctfOnly?: true;
   /** The match intro's landmark: the tallest box whose id starts with `boxes`. */
