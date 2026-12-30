@@ -19,7 +19,7 @@ let programs: Worker | undefined;
  * waited for: they take longest, and go on beside the battle being built. */
 let atWork: Set<Worker> | undefined;
 let heard: (() => void) | undefined;
-/** Every picture for the battlefield picked is drawn: nothing at work would be lost, or slowed, by going on to the battle itself. */
+/** What no battle begins without is drawn, for the battlefield picked: the battle itself may be gone on to. It draws the other pictures once it stands. */
 export const drawnAhead = () => atWork?.size === 0;
 /** Calls this each time that comes true. */
 export function onDrawnAhead(hear: () => void) {
@@ -45,7 +45,7 @@ export async function drawAhead(choices: ChoiceStore) {
     atWork = undefined;
     clearTimeout(settling);
     // Not once a battle is opening: its own workers are at it.
-    settling = window.setTimeout(() => workers.length && draw(choices), settleMs);
+    settling = window.setTimeout(() => !opening && draw(choices), settleMs);
   });
 }
 
@@ -91,6 +91,12 @@ function draw({ now: { field, mode } }: ChoiceStore) {
       /* the battle fetches and lays it out itself */
     },
   );
+}
+
+/** The battle is being built behind the website, with hands of its own for the pictures still to be drawn. */
+export function leavePictures() {
+  for (const worker of workers) if (worker !== programs) worker.terminate();
+  workers = programs ? [programs] : [];
 }
 
 /** The battle built behind the website is opening: whatever programs are still to be made, it waits for. */

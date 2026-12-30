@@ -85,20 +85,35 @@ function answer(message: Exclude<BakeRequest, { type: "ground" | "keep" | "ahead
 /** Kept open while the visitor reads: the first one starts the graphics driver, 0.3 s that the battle would wait for. */
 let card: unknown;
 
-/** Draws its share of what no battlefield does without, for the store alone. */
+type FieldAhead = Extract<BakeRequest, { type: "field-ahead" }>;
+/** The ground of the battlefield picked, once it is surveyed. */
+let ground: FieldAhead | undefined, surveyed: ((job: FieldAhead) => void) | undefined;
+
+/** Draws its share of what no battlefield does without, for the store alone, and the ground as soon as it can: no battle begins before that. */
 async function drawAhead({ fine, share, of }: Extract<BakeRequest, { type: "ahead" }>) {
   if (!share && typeof OffscreenCanvas !== "undefined") card = new OffscreenCanvas(1, 1).getContext("webgl2");
-  if (!(await kept.works())) return;
-  for (const [i, kind] of everyPicture(fine).entries()) {
+  const works = await kept.works();
+  let shaped = false;
+  const shape = async (job: FieldAhead) => {
+    shaped = true;
+    if (works) await shapeAhead(job);
+    // The website goes on to the battle itself (src/site/draw-ahead.ts).
+    self.postMessage("drawn");
+  };
+  for (const [i, kind] of works ? everyPicture(fine).entries() : []) {
     if (i % of !== share || (await kept.has(kind))) continue;
     await bake(kind);
     await kept.write();
+    // Whatever has come meanwhile is heard.
+    await new Promise((done) => setTimeout(done));
+    if (ground && !shaped) await shape(ground);
   }
+  if (!shaped) await shape(ground ?? (await new Promise((done) => (surveyed = done))));
+  self.close();
 }
 
 /** Its share of the ground of the battlefield the visitor has picked, for the store alone too. */
-async function shapeAhead({ field: given, patches, share, of }: Extract<BakeRequest, { type: "field-ahead" }>) {
-  if (!(await kept.works())) return;
+async function shapeAhead({ field: given, patches, share, of }: FieldAhead) {
   field = given;
   const jobs = [...(field.map.terrain ? [{ type: "bake", kind: "ground-atlas" } as const] : []), ...patches];
   for (const [i, job] of jobs.entries()) {
@@ -115,7 +130,6 @@ function handOver(value: unknown, buffers: Set<ArrayBuffer>) {
   else if (value && typeof value === "object") for (const part of Object.values(value)) handOver(part, buffers);
 }
 
-let drawing: Promise<void> | undefined;
 self.onmessage = (e: MessageEvent<BakeRequest>) => {
   // A failure in a promise never reaches the page, which would wait for its answer for ever: told, it draws this itself.
   attend(e.data).catch((error) => self.reportError(error));
@@ -126,15 +140,12 @@ async function attend(message: BakeRequest) {
     return;
   }
   if (message.type === "ahead") {
-    drawing = drawAhead(message);
+    await drawAhead(message);
     return;
   }
   if (message.type === "field-ahead") {
-    await drawing;
-    await shapeAhead(message);
-    // The website goes on to the battle itself (src/site/draw-ahead.ts).
-    self.postMessage("drawn");
-    self.close();
+    ground = message;
+    surveyed?.(message);
     return;
   }
   if (message.type === "keep") {

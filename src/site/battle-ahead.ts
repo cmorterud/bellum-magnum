@@ -7,7 +7,7 @@ import { aheadFrame } from "../ahead";
 import { basicComputer } from "../basic-computer";
 import { type SaveKey, saveKeys, type SaveStore, saveStore } from "../save-store";
 import type { ChoiceStore } from "./choices";
-import { drawnAhead, onDrawnAhead } from "./draw-ahead";
+import { drawnAhead, leavePictures, onDrawnAhead } from "./draw-ahead";
 
 /** How long a new pick stands before its battle is begun, ms. */
 const settleMs = 1500;
@@ -53,10 +53,11 @@ function build(query: URLSearchParams) {
   frame.allow = "fullscreen; autoplay; gamepad; clipboard-write";
   frame.src = `${import.meta.env.BASE_URL}?${query}`;
   document.body.append(frame);
+  leavePictures();
 }
 
 /**
- * Begins once the visitor has moved, scrolled or pressed something and every picture the battle needs is drawn (src/site/draw-ahead.ts):
+ * Begins once the visitor has moved, scrolled or pressed something and what no battle begins without is drawn (src/site/draw-ahead.ts):
  * sooner, the two would only slow each other down, and Play pressed early would open the battle later than without this.
  * `query` is what Play would open now, if it would open a battle.
  */

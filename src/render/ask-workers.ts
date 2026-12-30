@@ -11,6 +11,7 @@ import { askForWoods } from "./far-woods";
 import { basicComputer } from "../basic-computer";
 import { phoneVisit } from "../phone-visit";
 import { plainSurface } from "../plain-surfaces";
+import { allDrawn } from "../engine/render/quiet-moment";
 import { runSliced, type Work } from "../engine/sliced-work";
 import { installCloakCloth } from "./cloaks";
 import { cloakArmyFor, cloakLooks } from "../cloak-look";
@@ -22,11 +23,16 @@ type Asked = { sky: SkyFaces; hands: Promise<void> };
 export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality): Asked {
   const { map } = self;
   baker.survey(map);
+  let sparing = false;
   if (self.afterwards) {
     baker.driverBusy = () => !!self.quiet?.waiting;
+    baker.cardFree = () => allDrawn(self.app.graphicsDevice);
     // A Chromebook's visitor left after 41 s of loading (2026-12-29), most of it one worker drawing these.
     // A phone is as slow: 26 s on two of the first (2026-12-29), 18 of them for these.
-    if (basicComputer.on || phoneVisit.on) baker.plain = plainSurface;
+    // A good computer waits 3 s for them when Play is pressed at once, and has them all soon after it is over the top.
+    sparing = basicComputer.on || phoneVisit.on;
+    baker.brisk = !sparing;
+    baker.plain = plainSurface;
   }
   // The page comes to the buildings first, and stood idle for them (2.4 s on Spring Offensive).
   if (map.destruction) askForPieces(self, baker);
@@ -35,7 +41,7 @@ export function askWorkers(self: Renderer, baker: SurfaceBaker, quality: Quality
   // The soldiers and the shaders wait for the sky and his hands, and only the cover for the textures.
   // The sky is lit from where the look puts the sun.
   applyLookLight(self);
-  const asked = { sky: askForSky(self, baker), hands: askForHands(baker, !!baker.plain) };
+  const asked = { sky: askForSky(self, baker), hands: askForHands(baker, sparing) };
   baker.want([
     ...(map.terrain ? (["ground-atlas", "cut-earth"] as const) : []),
     ...(map.terrain && self.look.ground ? (["ground-layers"] as const) : []),

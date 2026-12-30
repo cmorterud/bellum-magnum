@@ -128,6 +128,25 @@ describe("surface bake", () => {
     expect(ports[0].sent.at(-1)).toEqual({ type: "keep" });
     vi.useRealTimers();
   });
+  it("draws them two at a time, without a rest, where the machine has room", async () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 2),
+      one = new Uint8Array([1, 2, 3, 255]);
+    baker.plain = () => ({ diffuse: one, normal: one, gloss: one });
+    baker.brisk = true;
+    for (const kind of ["wood", "brick", "slate"] as const) baker.fill(blank(), kind, "diffuse");
+    for (const port of [ports[0], ports[1], ports[0]]) port.answer(undefined);
+    const sharpening = baker.sharpen(),
+      drawn = () => ports.map(({ sent }) => sent.filter((job) => job.type === "bake" && !job.kept).length);
+    expect(drawn()).toEqual([1, 1]);
+    ports[0].answer(set(1));
+    await new Promise((done) => setTimeout(done));
+    expect(drawn()).toEqual([2, 1]);
+    ports[1].answer(set(2));
+    ports[0].answer(set(3));
+    await sharpening;
+    expect(baker.blunt).toBe(false);
+  });
   it("sends no picture while the graphics driver is busy, and all of them once it is free", async () => {
     const { ports, start } = workers();
     const baker = new SurfaceBaker(start, 1),
