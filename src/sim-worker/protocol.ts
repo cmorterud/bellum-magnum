@@ -2,6 +2,7 @@
 // simulation (?simworker). The page draws a copy of the battle fed from the
 // worker's snapshots, the way a co-op page draws the server's
 // (src/coop/client.ts applyCoopSnapshot).
+import type { MasteryId } from "../class-mastery";
 import type { Command } from "../command";
 import type { CoopMapId, CoopMode, Snapshot } from "../coop/protocol";
 import type { LocalSoldierSnapshot, SoldierSnapshot } from "../coop/soldier-snapshot";
@@ -39,6 +40,7 @@ export type SimBattle = {
   missionFrom?: MissionResume;
   wounds?: boolean;
   loadout: Loadout;
+  masteries: MasteryId[];
   /** ?tank=1: the player begins in command of their side's tank. */
   tank: boolean;
   /** Milliseconds of navigation rebuild each batch of ticks may spend. */
@@ -61,7 +63,7 @@ export type PageMessage =
   | { type: "survey"; map: CoopMapId; mode: CoopMode }
   | { type: "start"; battle: SimBattle }
   | { type: "step"; inputs: SimInput[] }
-  | { type: "loadout"; kit: Loadout }
+  | { type: "loadout"; kit: Loadout; masteries: MasteryId[] }
   | { type: "shortenStandTo"; ticks: number }
   | { type: "skipScene" }
   | { type: "skipClose" }

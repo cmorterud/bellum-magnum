@@ -609,7 +609,7 @@ export function draw(
     : p.hp <= 0
       ? 70 - 15 * (deathView?.zoom ?? 0)
       : 70 +
-        ((!gun && scoped(p) ? scopeFov : !gun && periscopeRaised(p) ? periscopeRules.fov : 50) - 70) *
+        ((!gun && scoped(p) ? scopeFov(p) : !gun && periscopeRaised(p) ? periscopeRules.fov : 50) - 70) *
           (gun ? Number(p.command.aim) : aimBlend(p, self.drawTick(g, alpha)));
   const eyeFov = phoneFov(bareFov, self.camera.camera!.aspectRatio);
   // Field glasses follow their own raise, so the zoom arrives with the lenses.

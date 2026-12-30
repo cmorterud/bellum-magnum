@@ -367,7 +367,7 @@ export function drawScopeGlints(self: Renderer, g: RenderScene, alpha: number) {
     // A scope laid on the shoulder, or an observer's field glasses at his eyes.
     const glasses = !!q.command.observing;
     if (q.id === self.localPlayerId || q.hp <= 0 || q.downed || q.tank !== undefined) continue;
-    if (!glasses && (!scoped(q) || aimBlend(q, g.tick) < 0.6)) continue;
+    if (!glasses && (!scoped(q) || q.mastery === "lightScope" || aimBlend(q, g.tick) < 0.6)) continue;
     // From the simulation, not the body: a far soldier is drawn as a stand-in.
     const was = self.previous[q.id] ?? q,
       at = { x: was.x + (q.x - was.x) * alpha, y: was.y + (q.y - was.y) * alpha, z: was.z + (q.z - was.z) * alpha },

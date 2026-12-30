@@ -86,7 +86,7 @@ export function gunnerReason(g: Game, p: Soldier): string | null {
 }
 
 const keeps = [
-  ...(["x", "y", "z", "faction", "loadout", "weapon", "weaponId", "equippedSlot", "inventory", "ammo", "reserve"] as const),
+  ...(["x", "y", "z", "faction", "loadout", "mastery", "weapon", "weaponId", "equippedSlot", "inventory", "ammo", "reserve"] as const),
   ...(["barrel", "club", "slung", "scavenged", "periscope"] as const),
 ];
 

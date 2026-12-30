@@ -120,3 +120,22 @@
 .kit-signature { margin: 10px 0 0; padding: 0 0 0 16px; font-size: 13px; line-height: 1.45; color: #d8d5bf; }
 .kit-signature li { margin: 2px 0; }
 .kit-tile.selected { border-left-color: #f3d49a; }
+
+/* What the class can be made into (src/class-mastery.ts): what it gives in green, what it takes in red. */
+.mastery[hidden] { display: none; }
+.mastery h3 { margin: 0 0 7px; font-size: 14px; color: #f4f2e6; }
+.loadout-screen .mastery h3 small { display: inline; margin-left: 8px; font-size: 12px; font-weight: 400; color: #aab8b1; }
+.mastery > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 6px; }
+.mastery-card { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; margin: 0; padding: 10px 13px 11px; background: #172626; border: 1px solid #b5b39a33; font-size: 13px; line-height: 1.35; color: #c4d0ca; cursor: pointer; }
+.mastery-card:not(.locked):hover { background: #1f3332; }
+.mastery-card input { position: absolute; opacity: 0; pointer-events: none; }
+.mastery-card:has(input:focus-visible) { outline: 2px solid #f3d49a; outline-offset: 2px; }
+.mastery-card.selected { background: linear-gradient(90deg, #c8ba8a26, #c8ba8a08); border-color: #f3d49a; }
+.mastery-card.locked { cursor: default; }
+.mastery-card b { font-size: 15px; color: #edf0e7; }
+.mastery-gain { color: #a9d08e; }
+.mastery-gain::before { content: "+ "; }
+.mastery-cost { color: #eba08f; }
+.mastery-cost::before { content: "− "; }
+.mastery-deed { color: #e8c776; }
+.mastery-bar { display: block; height: 5px; margin-top: 3px; background: linear-gradient(90deg, #f3d49a calc(var(--done) * 100%), #ffffff1c 0); }

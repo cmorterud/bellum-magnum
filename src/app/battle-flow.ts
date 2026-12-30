@@ -118,7 +118,7 @@ import {
   setBattleStartTick,
   setOpenBattleNoted,
 } from "./soldier";
-import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
+import { difficulty, tanksOn, rainOn, chosenLoadout, chosenMasteries } from "./kit-choice";
 import {
   tallyReporter,
   setTallyReporter,
@@ -278,6 +278,7 @@ function newBattle() {
     battleLevel(),
     { map, ...battleChoices() },
   );
+  battle.selectMasteries(battle.localPlayer, chosenMasteries);
   battle.selectLoadout(battle.localPlayer, chosenLoadout);
   // Reviews and exercises end as soon as they are decided.
   if (!training && !renderReview) battle.closingTicks = closeRules.ticks;
@@ -285,7 +286,7 @@ function newBattle() {
 }
 // The battle made while the loading cover is still up, and what it was made with.
 let ahead: { game: Game; made: string } | undefined;
-const madeWith = () => JSON.stringify([battleChoices(), battleLevel(), chosenLoadout]);
+const madeWith = () => JSON.stringify([battleChoices(), battleLevel(), chosenLoadout, chosenMasteries]);
 /**
  * Behind the loading cover: makes the battle the start button will open, on
  * the page and in its worker, so the click has little left to do but lift the

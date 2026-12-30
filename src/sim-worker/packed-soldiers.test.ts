@@ -50,6 +50,7 @@ it("brings a whole battle across as it is, in a small part of the size", async (
     zeroHour: false,
     standTo: 0,
     loadout: "rifleman",
+    masteries: [],
     tank: false,
     navigationMs: 3,
     stepTicks: 1,

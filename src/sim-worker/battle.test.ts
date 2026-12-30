@@ -26,6 +26,7 @@ const battle: SimBattle = {
   zeroHour: true,
   standTo: 0,
   loadout: "rifleman",
+  masteries: [],
   tank: false,
   navigationMs: Infinity,
   stepTicks: 1,

@@ -24,6 +24,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Capture-the-flag carriers hold the flag in both hands: no weapon and no tank. They may ride home in the patrol car.
 - In the cavalry charge the horse is a weapon: any part of him that touches an enemy kills. The sabre only reaches further.
 - In somebody's first three solo battles on Railhead at Easy, the enemy reacts slower and misses more (`src/green-enemy.ts`; Cody, 2026-12-29), and nothing stands across the straight way from a side's start to its first flag there.
+- Class mastery (Cody, 2026-12-30): each class has choices that swap one thing for another, earned by the class's own work, never by score, and one carried at a time (`src/class-mastery.ts`). None may be simply better: play it against the standard kit with bots before it ships. Bots, missions and training keep the standard kit.
 - Assault carries a semi-automatic rifle that needs three hits to the chest (Cody, 2026-12-29). Rifleman stays the class a player starts with.
 - A player's bolt-action rifle kills with one hit to the chest; a bot's needs two (`botDamage` in `src/weapon-stats.ts`; Cody, 2026-12-29). A player's scoped rifle also kills with one hit to the stomach, so that the sniper stands out; a bot's needs two there.
 - All infantry-carried weapons share one muzzle velocity; pistols are slower.

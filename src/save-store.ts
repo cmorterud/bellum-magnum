@@ -49,6 +49,8 @@ export const saveKeys = {
   career: "sector-control-career",
   // The men of the player's section who lived through the last battle.
   section: "bellum-magnum.section",
+  // Class choices: deeds done, and which are picked (src/mastery-record.ts).
+  mastery: "bellum-magnum.mastery",
   careerOpen: "sector-control-career-open",
   // The most waves beaten in Hold the Line, by battlefield.
   holdBest: "bellum-magnum.hold-best",

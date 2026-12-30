@@ -46,6 +46,7 @@ import { advanceArmoury, createArmoury, layOutArmoury, type ArmouryState } from 
 import { createWeaponDrops, advanceWeaponDrops, pickUpWeapon, wakeWeaponDrops, type WeaponDropState } from "./weapon-drops";
 import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames, evadeFlame, type FlameState } from "./flamethrower";
 import { advancePeriscope } from "./periscope";
+import type { MasteryId } from "./class-mastery";
 import { lightMachineGuns, switchWeapon, factionFor, type Loadout } from "./loadouts";
 import { BotScheduler, botWorkRules } from "./ai/scheduler";
 import { observeStands } from "./ai/stand";
@@ -134,7 +135,7 @@ import { capture, resolveTeamSize } from "./combat-rules";
 import { mapTraits } from "./map-traits";
 import type { AiHooks } from "./ai/world";
 import { gameAiHooks } from "./ai-hooks";
-import { selectLoadout, respawn, redeploy, finishDowned, evacuate } from "./sim/spawning";
+import { selectLoadout, selectMasteries, respawn, redeploy, finishDowned, evacuate } from "./sim/spawning";
 import { fire, playerCamera, sightsRestOn, advanceProjectiles, attackOrigin, damage, projectileDamage, impact } from "./sim/gunfire";
 import { markSniperHit } from "./sniper-marks";
 import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
@@ -645,6 +646,9 @@ export class Game {
   selectLoadout(p: Soldier, loadout: Loadout) {
     return selectLoadout(this, p, loadout);
   }
+  selectMasteries(p: Soldier, picked: readonly MasteryId[]) {
+    return selectMasteries(this, p, picked);
+  }
   respawn(p: Soldier) {
     return respawn(this, p);
   }
@@ -910,6 +914,7 @@ export class Game {
       const input = playerControlled ? commandFor(p.id) : undefined;
       // A kit change counts dead, downed or alive: it waits for the next life
       // (a co-op player picks theirs on the pause menu while they wait).
+      if (input?.masteries) this.selectMasteries(p, input.masteries);
       if (input?.loadout) this.selectLoadout(p, input.loadout);
       if (input?.callWave) callWave(this, p);
       if (p.hp <= 0 || p.downed) fallOffSlide(this, p);

@@ -34,6 +34,7 @@ import type { TankEvent } from "./tanks";
 import type { VillagePlan } from "./village-tactics";
 import type { BarrelHeat } from "./weapon-heat";
 import type { HitZone } from "./weapon-stats";
+import type { MasteryId } from "./class-mastery";
 import type { WeaponKind } from "./weapons";
 
 export type Team = "blue" | "red";
@@ -45,6 +46,9 @@ export interface SoldierIdentity {
   faction?: FactionId;
   loadout?: Loadout;
   pendingLoadout?: Loadout;
+  // What his player has picked for each class, and the one this life carries (src/class-mastery.ts).
+  masteries?: MasteryId[];
+  mastery?: MasteryId;
   // Unarmed model for the scripted Training Grounds instructor.
   unarmed?: boolean;
   // A Training Grounds straw sack on its frame (src/training.ts): drawn as a
@@ -714,6 +718,8 @@ export interface Grenade extends V3 {
   // a sapper's bundled charge (src/sapper.ts),
   // or a raider's empty tin, which only makes a noise (src/missions/raider.ts).
   kind?: "smoke" | "rifle" | "charge" | "tin";
+  // The engineer's one big charge (src/class-mastery.ts).
+  big?: true;
   id: number;
   actor: number;
   team: Team;

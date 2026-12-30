@@ -47,6 +47,8 @@ const identityAndBody = {
   teamIndex: sendAsIs,
   faction: sendAsIs,
   loadout: sendAsIs,
+  // His choice for his class: the charge he throws, the scope at his eye (src/class-mastery.ts).
+  mastery: orNothing("mastery"),
   unarmed: sendAsIs,
   x: sendAsIs,
   y: sendAsIs,
@@ -154,6 +156,8 @@ export type SoldierSnapshot = Pick<Soldier, Steady> & Partial<Pick<Soldier, Pass
 const local = [
   "command",
   "inventory",
+  // What the room has of his picks, so the page sends them until they agree.
+  "masteries",
   "reserve",
   "grenades",
   "rifleGrenades",

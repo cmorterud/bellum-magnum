@@ -34,6 +34,24 @@ export const chargeExplosionProfile: ExplosionProfile = {
   label: "Bundled charge",
 };
 
+/**
+ * One charge in place of two (src/class-mastery.ts), for walls and wire. Against men it is no better than
+ * one of the two: at 9 m and 190 damage bots with it killed a quarter more a life than bots with two.
+ */
+export const bigChargeExplosionProfile: ExplosionProfile = {
+  ...chargeExplosionProfile,
+  radius: 7,
+  damage: 140,
+  structuralRadius: 8,
+  structuralDamage: 420,
+  craterRadius: 3.2,
+  craterDepth: 1.1,
+  terrainReach: 4.8,
+  bankDepth: 1.7,
+  wireReach: 5.5,
+  label: "Big charge",
+};
+
 export const isSapper = (p: Pick<Soldier, "loadout">) => classOf(p) === "sapper";
 
 /** A sapper always has them; a raiding party (src/missions/) carries a pair each. */

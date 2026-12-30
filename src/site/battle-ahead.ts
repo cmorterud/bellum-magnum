@@ -12,7 +12,19 @@ import { drawnAhead, leavePictures, onDrawnAhead } from "./draw-ahead";
 /** How long a new pick stands before its battle is begun, ms. */
 const settleMs = 1500;
 /** What a battle reads from the browser besides its address: another answer is another battle. */
-const readAtStart = ["controls", "quality", "look", "difficulty", "loadout", "side", "tanks", "rain", "career", "missions"] as const;
+const readAtStart = [
+  "controls",
+  "quality",
+  "look",
+  "difficulty",
+  "loadout",
+  "side",
+  "tanks",
+  "rain",
+  "career",
+  "missions",
+  "mastery",
+] as const;
 /** Everything the battle at `query` is made from. */
 export const madeFrom = (query: URLSearchParams, store: Pick<SaveStore, "get"> = saveStore) =>
   JSON.stringify([query.toString(), ...readAtStart.map((key) => store.get(saveKeys[key] as SaveKey))]);
