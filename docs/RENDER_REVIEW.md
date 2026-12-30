@@ -74,6 +74,8 @@ Under SwiftShader a 640×360 frame takes about three seconds, so a piece takes t
 
 `tools/media-stamps.json` keeps two hashes for each picture and clip: `own`, its battlefield's layout, light and traits with its camera and staging, and `look`, the drawing code, models and engine every battlefield shares. `node tools/media-stamps.mjs stale --look` lists what is out of date. Code that changes only sound, bots, the HUD or the network counts as no change. `npm run previews` and `npm run media` stamp what they write; commit the stamps with the files.
 
+`docs/media/site/` holds four 1280x800 stills (the `site-…` pieces) that Cody's own website (codymorterud.com) copies from `main` each time it deploys, so they are retaken and stamped like the clips. Keep their file names: the website looks for them.
+
 The README's screenshots are the website's own loading screens and a clip's poster, so they change with them. Show no other kind of picture there: nothing would retake it, and `tools/media-stamps.test.mjs` fails.
 
 Before anything is published, `tools/media-check.mjs` turns away a file that is blank, cut short, still or too big, and leaves the old one where nobody could tell the difference. The rest go into a pull request. The workflow starts every check on it, reports `checks-passed` itself once they are green (GitHub ignores checks started by name), and merges; the next deploy publishes it. The run waits for a deploy in progress before it films. If a film or a check fails, the site keeps the old files, the run shows red, and the nightly failure issue lists it. Creating the pull request needs **Settings › Actions › General › Allow GitHub Actions to create and approve pull requests**.

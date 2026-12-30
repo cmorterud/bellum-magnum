@@ -19,7 +19,7 @@ import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, writeFile, mkdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { resolve, join, extname, sep } from "node:path";
+import { resolve, join, extname, sep, dirname } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchChrome } from "./chrome-launch.mjs";
 import { CDP } from "./cdp.mjs";
@@ -244,6 +244,7 @@ async function film(piece) {
   const file = join(out, piece.file),
     w = Math.round(width * scale),
     gifWidth = Math.round(piece.size[0] * scale);
+  await mkdir(dirname(file), { recursive: true });
   if (frames > 1) {
     const fps = (piece.fps ?? 15) / step;
     const filter = `fps=${fps},scale=${gifWidth}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=${piece.colors ?? 160}:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle`;

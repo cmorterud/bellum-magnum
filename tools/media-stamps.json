@@ -33,6 +33,10 @@
     "gas": { "own": "41deecfea414", "look": "898944254efa" },
     "rain": { "own": "7d31a3537bb0", "look": "898944254efa" },
     "sidecar": { "own": "8d184fc75435", "look": "898944254efa" },
+    "site-gallipoli": { "own": "27e094fcc0e9", "look": "e9185a7cfdba" },
+    "site-spring-offensive": { "own": "65b91874363a", "look": "e9185a7cfdba" },
+    "site-verdun": { "own": "868ccc23874b", "look": "e9185a7cfdba" },
+    "site-zerohour": { "own": "02a1ee3bac9b", "look": "e9185a7cfdba" },
     "spring": { "own": "938c296d1927", "look": "898944254efa" },
     "tanks": { "own": "e087ade4aa5e", "look": "898944254efa" },
     "wounded": { "own": "f02da94c8190", "look": "898944254efa" },
@@ -44,6 +48,10 @@
     "gameplay": { "own": "124247bf8fca", "look": "898944254efa" },
     "rain": { "own": "7d31a3537bb0", "look": "898944254efa" },
     "sidecar": { "own": "8d184fc75435", "look": "898944254efa" },
+    "site-gallipoli": { "own": "27e094fcc0e9", "look": "e9185a7cfdba" },
+    "site-spring-offensive": { "own": "65b91874363a", "look": "e9185a7cfdba" },
+    "site-verdun": { "own": "868ccc23874b", "look": "e9185a7cfdba" },
+    "site-zerohour": { "own": "02a1ee3bac9b", "look": "e9185a7cfdba" },
     "spring": { "own": "938c296d1927", "look": "898944254efa" },
     "zerohour": { "own": "a6a9850163d7", "look": "898944254efa" }
   }
