@@ -47,7 +47,9 @@ The workflow **Battle server timing** puts up a copy only it can open and plays 
 
 ## Where a server runs
 
-Cloudflare chooses, and lets us say neither where nor near whom. From Los Angeles on 30 December 2026 some battles ran in San Jose, others in Seattle or Dallas, whose servers are 30 to 40 ms further from the battle's Durable Object. So a battle can be tried in several places at once: the variable `COOP_SERVER_TRIES` (at most 4) says how many servers start for it. The nearest to its object is kept, and the others stop within a second or so. They count towards the limits for as long as they run. "Battle server timing" has the same choice as `tries`.
+Cloudflare chooses, and lets us say neither where nor near whom. From Los Angeles on 30 December 2026 some battles ran in San Jose, others in Seattle or Dallas, whose servers are 30 to 40 ms further from the battle's Durable Object. So four servers start for each battle, the nearest to its object is kept, and the others stop within a second or so. Nobody waits for the others once one is within 8 ms. They count towards the limits for as long as they run. The variable `COOP_SERVER_TRIES` sets a lower number, and "Battle server timing" has the same choice as `tries`.
+
+Twenty battles from Portland and Seattle that evening, whose objects were in Los Angeles or San Jose: 17 got a server within 3 ms of the object, where the median ping in the game was 43 to 65 ms. In the other three all that started were in Dallas or Seattle, at 71 to 97 ms. In at least six of the 17, the first server asked for was 13 to 36 ms away. Players were seated after 3 to 8 seconds, against 3 to 14 with one server an hour or so before.
 
 With **players** set, it plays full public battles of up to 32 instead (`tools/crowd-line.ts`), several at once if asked, and with **fallback** each one again in a plain Worker, as players get it when no server is to be had. The copy tells the live game nothing, so these battles never show in its lists or counts.
 

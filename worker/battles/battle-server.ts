@@ -20,7 +20,8 @@ const port = 8080,
   othersWithinMs = 1_000,
   nearMs = 8,
   idleStopMs = 5 * 60_000,
-  // Servers started for one battle at the most.
+  // Servers started for one battle, unless the deploy says fewer. With four, 17 of
+  // 20 had one within 3 ms of the object (2026-12-30, docs/BATTLE_SERVERS.md).
   mostTries = 4,
   // Looks in a row that found nobody before it is stopped.
   emptyLooks = 2,
@@ -37,7 +38,7 @@ type Up = { location: string; ms: number };
  *
  * Cloudflare promises neither to run a server near its object nor to say where
  * it will: from Los Angeles, one battle's ran in San Jose and the next one's in
- * Dallas, 40 ms further (2026-12-30). So the room's own object can have a few
+ * Dallas, 40 ms further (2026-12-30). So the room's own object has a few
  * others start one too (COOP_SERVER_TRIES), named after the room, and keeps the
  * nearest. `at` in its storage is the name of the one that has the battle.
  */
@@ -121,7 +122,7 @@ export class BattleServer extends DurableObject<BattlesEnv> {
     // Between two deploys the page and this image can be of different builds.
     if (!this.ctx.container || build !== (this.env.BUILD ?? "")) return this.away();
     await this.ctx.storage.delete(["at", "tried"]);
-    const tries = Math.max(1, Math.min(mostTries, Math.floor(Number(this.env.COOP_SERVER_TRIES)) || 1)),
+    const tries = Math.max(1, Math.min(mostTries, Math.floor(Number(this.env.COOP_SERVER_TRIES)) || mostTries)),
       names = Array.from({ length: tries }, (_, i) => (i ? `${room}~${i + 1}` : room)),
       up = await nearest(names.map((name) => (name === room ? this.open(room, name) : this.other(name).open(room, name))));
     const tried = up.map((one) => (one ? `${one.location} ${one.ms} ms` : "none")),
