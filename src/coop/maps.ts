@@ -34,15 +34,26 @@ export const loadCoopMap = (id: CoopMapId) => {
  * The battlefield laid out for a co-op mode, and the mode it really plays:
  * capture the flag only where the map lays it out, domination only where it
  * differs from the map's own mode (src/ctf-hud.ts modeChoice offers the same).
- * `trial` may put another layout of it in its place (src/wide-flags.ts); no room has one.
+ * `trial` may put another layout of it in its place (src/wide-flags.ts), and `allJobs`
+ * gives every flag a job (src/flag-jobs.ts); no room has either.
  */
 type Trial = (map: MapDefinition) => MapDefinition | undefined;
-export async function loadCoopBattle(id: CoopMapId, mode: CoopMode, trial?: Trial): Promise<{ map: MapDefinition; mode: CoopMode }> {
+export async function loadCoopBattle(
+  id: CoopMapId,
+  mode: CoopMode,
+  trial?: Trial,
+  allJobs = false,
+): Promise<{ map: MapDefinition; mode: CoopMode }> {
   const { withLayoutPatch } = await import("../map-layout-patch");
-  const battle = await laidOut(id, mode, trial);
+  const battle = await laidOut(id, mode, trial, allJobs);
   return { ...battle, map: withLayoutPatch(battle.map) };
 }
-async function laidOut(id: CoopMapId, mode: CoopMode, trial?: Trial): Promise<{ map: MapDefinition; mode: CoopMode }> {
+async function laidOut(
+  id: CoopMapId,
+  mode: CoopMode,
+  trial: Trial | undefined,
+  allJobs: boolean,
+): Promise<{ map: MapDefinition; mode: CoopMode }> {
   const usual = await loadCoopMap(id),
     base = trial?.(usual) ?? usual;
   // Built before a mode is laid out on it. A copy of an unbuilt map keeps its fields in another
@@ -78,7 +89,7 @@ async function laidOut(id: CoopMapId, mode: CoopMode, trial?: Trial): Promise<{ 
     return { map: dominationMap(base), mode };
   }
   // An attack has its gun cars, and the jobs that take its flags.
-  return { map: withFlagJobs(withGunCars(base)), mode: "map" };
+  return { map: withFlagJobs(withGunCars(base), allJobs), mode: "map" };
 }
 
 /** The battlefields fought on since this server started: what each was built from stays in memory for good. */

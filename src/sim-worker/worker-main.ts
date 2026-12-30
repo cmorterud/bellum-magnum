@@ -40,7 +40,7 @@ function report({ snapshot, ...result }: SimResult) {
 }
 
 async function layOut(id: CoopMapId, mode: CoopMode, trials?: BattleTrials) {
-  return loadCoopBattle(id, mode, trials?.wideFlags ? (await import("../wide-flags")).wideFlagsOf : undefined);
+  return loadCoopBattle(id, mode, trials?.wideFlags ? (await import("../wide-flags")).wideFlagsOf : undefined, !!trials?.allJobs);
 }
 
 /** Lays a battlefield out as a battle on it would, to tell what its ground is made from. */

@@ -1,3 +1,4 @@
+import { flagLoads } from "../flag-load-view";
 import { viewDistanceScale } from "../detail-budget";
 // The per-frame draw: the Renderer's draw().
 //
@@ -141,6 +142,7 @@ export function draw(
   const carriers = self.flagCarriers;
   carriers.clear();
   for (const f of g.ctf?.flags ?? []) if (f.state === "carried" && f.carrier !== null) carriers.add(f.carrier);
+  for (const j of g.flagJobs?.jobs ?? []) if (!j.done && j.load?.by !== undefined) carriers.add(j.load.by);
   self.gaitFlood = g.rain ? floodAt(self.drawTick(g, alpha) + 1 - g.rainSince) : undefined;
   for (const soldier of g.players) {
     let p = soldier.id === g.localPlayerId ? (predicted ?? soldier) : soldier;
@@ -351,7 +353,7 @@ export function draw(
           : false;
       if (visible.downed) jolt(rig, struckMen.jolt(p.id, tick));
       showRifle(rig, p.mountedGun === undefined && !grounded && !(gesture?.kind === "surrender" && gesture.lift > 0.15));
-      if (carriers.has(p.id) && !visible.downed) self.poseFlagCarry(rig);
+      if (carriers.has(p.id) && !visible.downed) self.poseFlagCarry(rig, p.id);
       else if (p.sidecar !== undefined) self.poseCarHands(g, p, rig);
       else if (visible.slung && !grounded && !visible.tending && !visible.mantle && proneAmount(visible, tick) === 0)
         poseSlung(self, rig, visible, tick);
@@ -440,6 +442,7 @@ export function draw(
   }
   self.objectiveTerrainRevision = objectiveRevision;
   self.ctfMarkers.draw(g, overview);
+  flagLoads(self).draw(g, overview);
   drawAidPosts(self, g);
   const p = predicted ?? g.localPlayer,
     watched =
@@ -636,6 +639,7 @@ export function draw(
   if (self.firstPersonRig && (self.glasses > 0.5 || seated || riding)) self.firstPersonRig.root.enabled = false;
   if (self.firstPersonRig && self.filmCamera && !overview) self.firstPersonRig.root.enabled = false;
   self.ctfMarkers.placeView(g, self.viewStaffFrame(), self.firstPersonRig?.flagBob);
+  flagLoads(self).placeView(self.viewStaffFrame(), self.firstPersonRig?.flagBob);
   const film = overview ? null : self.filmCamera;
   if (film) {
     self.camera.camera!.projection = pc.PROJECTION_PERSPECTIVE;

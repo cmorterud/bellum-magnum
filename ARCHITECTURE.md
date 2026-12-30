@@ -150,6 +150,11 @@ the ring: clear the road, bring up the tank, blow up the railway gun
 (`src/flag-jobs.ts`, its state in `src/flag-job-state.ts`; bots do them and stop
 them by `src/bot-flag-jobs.ts`, and `src/flag-jobs-view.ts` words them).
 `tools/offensive-audit.ts` says how each went, and `... rings` plays without them.
+Jobs for the other two lanes are on trial and off for players
+(`?map=spring-offensive&alljobs=1`, laid out in `src/maps/spring-offensive/flag-jobs.ts`):
+what is carried is `src/flag-loads.ts`, drawn by `src/flag-load-view.ts`, and
+`... everylane` plays them in the audit. To give them to everybody: drop the switch in
+`src/battle-trials.ts`, and raise `coopProtocol`, for `Snapshot.flagJobs` carries more.
 
 ### The soldier record
 

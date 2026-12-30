@@ -84,6 +84,7 @@ import { periscopeRaised } from "../periscope";
 import { mantleLanding, dist, groundHeight, beyondPlayArea } from "../map";
 import { boundaryCountdown } from "../boundary";
 import { carriedFlag } from "../ctf";
+import { flagLoad } from "../flag-job-state";
 import { type CtfAnnouncer, ctfDeployLine, ctfLabels, ctfPrompt, ctfStrip } from "../ctf-hud";
 import { gasMap } from "../gas";
 import { type GasScreen, gasNotice, gasStatus } from "../gas-ui";
@@ -258,6 +259,7 @@ export function hud(host: HudHost, now: number) {
     p.tank === undefined &&
     p.mountedGun === undefined &&
     !(host.game.ctf && carriedFlag(host.game, p)) &&
+    !flagLoad(host.game, p) &&
     meleeReady(host.game, p)
       ? meleeReach(host.game, p)
       : undefined;
@@ -334,7 +336,7 @@ export function hud(host: HudHost, now: number) {
   if (host.killNotice.textContent !== confirmation) host.killNotice.textContent = confirmation;
   const flagLine = clearHUD && host.game.ctf ? host.ctfAnnouncer.notice(host.game) : "";
   if (host.flagNotice.innerHTML !== flagLine) host.flagNotice.innerHTML = flagLine;
-  host.root.classList.toggle("flag-carrier", !!host.game.ctf && p.hp > 0 && !!carriedFlag(host.game, p));
+  host.root.classList.toggle("flag-carrier", p.hp > 0 && ((!!host.game.ctf && !!carriedFlag(host.game, p)) || !!flagLoad(host.game, p)));
   const countdown = boundaryCountdown(host.game, p),
     outside = !host.paused && p.hp > 0 && countdown !== null && beyondPlayArea(p.x, p.z, host.game.map) > 0,
     boundaryText = outside ? `TURN BACK · ${countdown || "SHELLS COMING"}` : "";
@@ -684,7 +686,7 @@ export function hud(host: HudHost, now: number) {
   );
   const firstStep = host.firstBattle.step(host.game);
   host.firstBattleView.show(clearHUD && !staged.capture ? firstStepHTML(firstStep, host.settings) : "");
-  const artilleryReady = toCall && p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
+  const artilleryReady = toCall && !flagLoad(host.game, p) && p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
   host.updateControlHints(
     p.horse
       ? { kind: "horse" }
@@ -763,6 +765,7 @@ export function hud(host: HudHost, now: number) {
 function weaponState(g: Game, p: Soldier) {
   const wait = (until: number) => `${((until - g.tick) / 30).toFixed(1)}s`;
   if (g.ctf && p.hp > 0 && carriedFlag(g, p)) return "CARRYING THE FLAG";
+  if (p.hp > 0 && flagLoad(g, p)) return "BOTH HANDS FULL";
   if (p.melee) return p.melee.kind === "charge" ? "BAYONET CHARGE" : "STRIKING";
   if (p.reloadAt) return `RELOADING · ${wait(p.reloadAt)}`;
   if (p.weapon === "serviceRifle" && g.tick < p.nextShot) return `NEXT SHOT · ${wait(p.nextShot)}`;

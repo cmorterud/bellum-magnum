@@ -29,6 +29,24 @@ export const flagJobRules = {
   menders: 4,
   rolls: 0.5,
   climbsIn: 3 * 30,
+  // The phone cable: one man's work, and how long the enemy's guns then get no calls.
+  cable: 20 * 30,
+  silence: 90 * 30,
+  // A house is taken once the attack alone has stood in it this long in all.
+  house: 4 * 30,
+  // Something to carry: picked up from this near, set down this near its end, and let lie this
+  // long before whoever put it down can take it up again. Left alone it goes back where it was.
+  take: 1.7,
+  home: 3.2,
+  lie: 45,
+  lost: 40 * 30,
+  // The enemy standing by the maps with nobody of the attack this near has them back in this long.
+  back: 2 * 30,
+  beside: 2.5,
+  // How near the kiln's explosives a man lights the fuse, or puts it out.
+  fuse: 3,
+  // What it takes off the pillbox: engineers' charges, a gun's shell, one of a barrage's or a mortar's, and a grenade.
+  breach: { reach: 2.6, charge: 0.5, shell: 0.34, barrage: 0.12, grenade: 0.07 },
 };
 
 export interface RoadBlock extends Vec {
@@ -37,10 +55,22 @@ export interface RoadBlock extends Vec {
   width: number;
   depth: number;
 }
+export interface House extends Vec {
+  name: string;
+  width: number;
+  depth: number;
+  /** Where men stand in its rooms: clear floor that can be walked to. */
+  rooms: Vec[];
+}
 export type FlagJobPlan = { flag: string } & (
   | { kind: "road"; blocks: RoadBlock[] }
   | { kind: "tank" /** Where it stands until the road is clear, and where it is wanted. */; waits: Vec; goal: Vec }
   | { kind: "gun" /** Which of siegeGuns. */; gun: number }
+  | { kind: "cable"; blocks: RoadBlock[] }
+  | { kind: "houses"; houses: House[] }
+  | { kind: "maps"; from: Vec; to: Vec }
+  | { kind: "kiln"; from: Vec; to: Vec /** The boxes it brings down. */; falls: string[] }
+  | { kind: "pillbox"; at: Vec; width: number; depth: number /** Its boxes: nothing else brings them down. */; falls: string[] }
 );
 export interface FlagJobsPlan {
   jobs: FlagJobPlan[];
@@ -48,6 +78,8 @@ export interface FlagJobsPlan {
   flags?: Record<string, Partial<Vec & { name: string }>>;
   /** Where a side comes back to while such a flag is fought over, when not straight behind it. */
   spawns?: Record<string, Partial<Record<Team, Vec>>>;
+  /** The attack's time, where the jobs need another. */
+  clock?: { start: number; perPhase: number };
 }
 
 export interface FlagJob {
@@ -65,6 +97,12 @@ export interface FlagJob {
   by: number[];
   /** Each barricade: ticks of work done, and how many hands this tick. */
   blocks?: { work: number; tick: number; hands: number }[];
+  /** Each house: ticks the attack has stood in it alone. */
+  houses?: number[];
+  /** What is to be carried: where it is, whose hands it is in, and whether it is at its end. */
+  load?: { at: V3; by?: number; home?: true; since: number; from?: number; back: number };
+  /** How much of the pillbox is broken, of 1. */
+  broken?: number;
   /** A man setting the bomb or stopping it, and the bomb once set. */
   work?: { by: number; ticks: number; at: number };
   charge?: { by: number; at: number };
@@ -75,7 +113,7 @@ export interface FlagJobsState {
 }
 export type FlagJobEvent = {
   type: "flagJob";
-  phase: "begun" | "cleared" | "set" | "stopped" | "blown" | "done" | "ring";
+  phase: "begun" | "cleared" | "set" | "stopped" | "blown" | "done" | "ring" | "taken" | "dropped" | "back" | "home";
   kind: FlagJob["kind"];
   flag: string;
   actor: number;
@@ -107,7 +145,31 @@ export const ringShut = (g: JobsOf, flag: number) => {
 
 export const blockGap = (b: RoadBlock, p: Vec) =>
   Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.depth / 2), Math.max(0, Math.abs(p.z - b.z) - b.width / 2));
-export const blockShut = (j: FlagJob, n: number) => j.blocks![n].work < flagJobRules.road;
+/** One man's work on one of its barricades, or on what lies over the cable. */
+export const blockWork = (j: FlagJob) => (j.kind === "cable" ? flagJobRules.cable : flagJobRules.road);
+export const blockShut = (j: FlagJob, n: number) => j.blocks![n].work < blockWork(j);
+export const isDig = (j: FlagJob): j is FlagJob & { kind: "road" | "cable" } => j.kind === "road" || j.kind === "cable";
+export const isLoad = (j: FlagJob): j is FlagJob & { kind: "maps" | "kiln" } => j.kind === "maps" || j.kind === "kiln";
+/** There is a bomb to set or to stop: under the gun, or at the kiln once the explosives are there. */
+export const isBomb = (j: FlagJob): j is FlagJob & { kind: "gun" | "kiln" } => j.kind === "gun" || (j.kind === "kiln" && !!j.load?.home);
+/** What this man carries for a flag, with both hands. */
+export const flagLoad = (g: Pick<Game, "flagJobs">, p: Pick<Soldier, "id">) => g.flagJobs?.jobs.find((j) => !j.done && j.load?.by === p.id);
+export const houseTaken = (j: FlagJob, n: number) => j.houses![n] >= flagJobRules.house;
+export const inHouse = (g: Pick<Game, "map">, h: House, p: Soldier) =>
+  p.hp > 0 &&
+  !p.downed &&
+  p.tank === undefined &&
+  Math.abs(p.x - h.x) < h.width / 2 &&
+  Math.abs(p.z - h.z) < h.depth / 2 &&
+  p.y > groundHeight(h.x, h.z, g.map) - 1;
+/** Whether a player of the attack is near enough to do it, and has not had his half minute yet. */
+export const playersTurn = { near: 60, patience: 30 * 30 };
+export const leftToPlayer = (g: Game, job: FlagJob, at: Vec) =>
+  g.tick - (job.since ?? g.tick) < playersTurn.patience &&
+  g.humanPlayerIds.some((id) => {
+    const p = g.players[id];
+    return p?.team === g.offensive!.attacker && p.hp > 0 && dist(p, at) < playersTurn.near;
+  });
 
 export type FlagWork = "clear" | "set" | "stop";
 /** What this man can do with his hands here, and at which barricade. */
@@ -116,17 +178,21 @@ export function flagWork(g: JobsOf, p: Soldier): { job: FlagJob; work: FlagWork;
     return undefined;
   const attacks = p.team === g.offensive!.attacker;
   for (const job of openJobs(g)) {
-    if (isKind(job, "road") && attacks) {
+    if (isDig(job) && attacks) {
       const { blocks } = jobPlan(g, job),
         block = blocks.findIndex(
           (b, n) => blockShut(job, n) && blockGap(b, p) <= flagJobRules.reach && Math.abs(p.y - groundHeight(p.x, p.z, g.map)) < 1,
         );
       if (block >= 0) return { job, work: "clear", block };
     }
-    if (isKind(job, "gun") && attacks === !job.charge && flagOccupant(g as Game, p, g.sectors[job.flag]))
-      return { job, work: attacks ? "set" : "stop" };
+    if (isBomb(job) && attacks === !job.charge && atBombPlace(g, job, p)) return { job, work: attacks ? "set" : "stop" };
   }
   return undefined;
+}
+function atBombPlace(g: JobsOf, job: FlagJob, p: Soldier) {
+  if (!isKind(job, "kiln")) return !!flagOccupant(g as Game, p, g.sectors[job.flag]);
+  const { at } = job.load!;
+  return dist(p, at) < flagJobRules.fuse && Math.abs(p.y - at.y) < 1.5;
 }
 /** The man at the bomb now, if any. */
 export const atBomb = (g: Pick<Game, "tick" | "players">, j: FlagJob) =>

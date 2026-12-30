@@ -1713,8 +1713,8 @@ export class Renderer {
   // carrier's own weapon slung across his back. The left hand is the one
   // built on the weapon: it is borrowed for the staff and given back at the
   // next pose.
-  poseFlagCarry(rig: SoldierRig) {
-    return poseFlagCarry(this, rig);
+  poseFlagCarry(rig: SoldierRig, id: number) {
+    return poseFlagCarry(this, rig, id);
   }
   // Driving the patrol car or working its gun (src/sidecar-render.ts
   // handHolds): the rifle slung as a flag carrier's is, both hands on the
