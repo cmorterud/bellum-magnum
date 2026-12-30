@@ -5,6 +5,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { gunnerOffered, gunnerRules, overheadOf, turnOf } from "./gunner-turn";
 import { gunshipRules } from "./gunship";
 import { groundHeight, testYard, type MapDefinition } from "./map";
+import { concuss } from "./shell-shock";
 import type { Event } from "./sim-types";
 import { Game } from "./simulation";
 import { valourRules } from "./valour";
@@ -144,6 +145,15 @@ describe("a turn at the aeroplane's gun", () => {
     gone.g.humanPlayerIds.length = 0;
     run(gone.g, 1);
     expect([gone.g.gunners.length, gone.me.aloft]).toEqual([0, undefined]);
+  });
+  test("a great blast on the ground under him leaves him be", () => {
+    const { g, me } = field();
+    up(g);
+    concuss(g, me, 1, false);
+    expect([me.shock ?? 0, me.concussion ?? 0, me.buriedUntil ?? 0, me.prone]).toEqual([0, 0, 0, false]);
+    const ground = field();
+    concuss(ground.g, ground.me, 1, false);
+    expect(ground.me.concussion).toBe(1);
   });
   test("between whole ticks he goes along with her", () => {
     const { g, me } = field(0.5);

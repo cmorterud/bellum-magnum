@@ -53,7 +53,7 @@ export function concussionStrength(profile: Pick<ExplosionProfile, "radius">, di
 }
 
 export function concuss(g: Game, p: Soldier, strength: number, sheltered: boolean) {
-  if (strength < shellShockRules.floor || p.hp <= 0) return;
+  if (strength < shellShockRules.floor || p.hp <= 0 || (p.aloft && !g.mission)) return;
   p.shock = Math.min(1, (p.shock ?? 0) + strength * shellShockRules.build);
   // The strongest blast of the moment is the one the page shows.
   if (g.tick !== p.concussedAt || strength > (p.concussion ?? 0)) {
