@@ -45,6 +45,10 @@ The token is an account API token made from **Edit Cloudflare Workers**, with **
 
 The workflow **Battle server timing** puts up a copy only it can open and plays battles there, in turn with the live rooms if asked. "Late" is the share of snapshots more than 80 ms behind, for two players with no page (`tools/coop-line.ts`). **Co-op profile (live)** with way `line` times what players get. On the copy, `line` also says how long a round trip takes to Cloudflare's edge, on to the battle's Durable Object and on to its server, which is where a ping goes.
 
+## Where a server runs
+
+Cloudflare chooses, and lets us say neither where nor near whom. From Los Angeles on 30 December 2026 some battles ran in San Jose, others in Seattle or Dallas, whose servers are 30 to 40 ms further from the battle's Durable Object. So a battle can be tried in several places at once: the variable `COOP_SERVER_TRIES` (at most 4) says how many servers start for it. The nearest to its object is kept, and the others stop within a second or so. They count towards the limits for as long as they run. "Battle server timing" has the same choice as `tries`.
+
 With **players** set, it plays full public battles of up to 32 instead (`tools/crowd-line.ts`), several at once if asked, and with **fallback** each one again in a plain Worker, as players get it when no server is to be had. The copy tells the live game nothing, so these battles never show in its lists or counts.
 
 Before containers, with a room's processor held to a share on a development machine (Spring Offensive, Ypres and Mons, three 60-second battles each):

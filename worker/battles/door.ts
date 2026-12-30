@@ -16,9 +16,11 @@ export class Battles extends WorkerEntrypoint<BattlesEnv> {
     return this.env.SERVER_BOOK.getByName("book").hours();
   }
 
-  fetch(request: Request) {
-    const room = new URL(request.url).pathname.split("/")[2] ?? "";
-    return this.env.SERVERS.getByName(room).fetch(request);
+  async fetch(request: Request) {
+    const room = new URL(request.url).pathname.split("/")[2] ?? "",
+      { SERVERS } = this.env;
+    // Straight to the object whose server it is: a player's line then passes through no other.
+    return SERVERS.getByName(await SERVERS.getByName(room).at(room)).fetch(request);
   }
 }
 
