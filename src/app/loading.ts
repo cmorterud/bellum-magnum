@@ -92,7 +92,7 @@ export function coveredBuild(map: string) {
   // (The list holds what the comic look is drawn with.) Not at Low: a computer that needs it has no processor to
   // spare beside the build, and its button came 0.4 to 1.0 s later for it.
   const quality = activeQuality();
-  if (!drawingOff && !renderReview && quality !== "low" && comicLook()) makeProgramsAhead(map, quality);
+  if (!drawingOff && !renderReview && quality !== "low" && comicLook()) makeProgramsAhead(map, quality, ahead.waiting);
   return { budgetMs: coveredSliceMs };
 }
 let undrawn = false;
