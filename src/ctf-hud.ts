@@ -2,6 +2,7 @@
 // score, labels over stands, carriers and dropped flags, the carrier's own
 // prompt, announcer lines and kill-feed entries. Strings only, so it reads
 // game state without touching the DOM.
+import { aboveSights } from "./objective-markers";
 import { factionFor, factions } from "./loadouts";
 import { shownName } from "./soldier-names";
 import { carriedFlag, ctfOnly, ctfRules, flagPosition, supportsCtf, type CtfEvent, type CtfFlag } from "./ctf";
@@ -106,10 +107,16 @@ export function ctfDeployLine(g: Game) {
 
 // Screen labels: stands with a flag on them, your drop point, every carrier and
 // every dropped flag. A carried flag stands out over any trench line.
-export function ctfLabels(g: Game, project: (p: V3) => { x: number; y: number; z: number }, viewer: Soldier) {
+export function ctfLabels(
+  g: Game,
+  project: (p: V3) => { x: number; y: number; z: number },
+  viewer: Soldier,
+  view?: { width: number; height: number },
+) {
   const ctf = g.ctf!;
-  const label = (at: V3, height: number, cls: string, text: string, aria: string) => {
-    const v = project({ x: at.x, y: at.y + height, z: at.z });
+  const label = (at: V3, height: number, cls: string, text: string, aria: string, wanted = false) => {
+    let v = project({ x: at.x, y: at.y + height, z: at.z });
+    if (wanted && view) v = aboveSights(v, view.width, view.height);
     return v.z > 0
       ? `<div class="objective ctf-label ${cls}" aria-label="${escape(aria)}" style="left:${v.x}px;top:${v.y}px">${text}<small>${Math.round(dist(viewer, at))}m</small></div>`
       : "";
@@ -126,9 +133,11 @@ export function ctfLabels(g: Game, project: (p: V3) => { x: number; y: number; z
         label(
           at,
           flagLabelHeight.home,
-          `${hue(g, f.team)} home`,
+          `${hue(g, f.team)} home${ours ? "" : " wanted"}`,
           `${ours ? "GUARD" : "TAKE"} <b>⚑ ${f.id}</b>`,
           `${ours ? "Your" : "Enemy"} flag ${f.id}`,
+          // The one to go for stays in sight when he looks straight at it, across the whole valley.
+          !ours,
         ),
       );
     else if (f.state === "dropped")

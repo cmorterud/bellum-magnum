@@ -1417,6 +1417,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .ctf-label { padding: 2px 6px; border: 1px solid currentColor; background: #142323b8; font-size: 11px; letter-spacing: .08em; line-height: 1.25; }
 .ctf-label b { font-size: 14px; letter-spacing: 0; }
 .ctf-label small { display: block; }
+.ctf-label.wanted { opacity: .95; }
 .ctf-label.carried { font-size: 12px; border-width: 2px; }
 .ctf-label.carried b { font-size: 16px; }
 .mode-tag.ctf-mode { font-size: 13px; letter-spacing: .06em; border-bottom: 2px solid #e9c46a; }

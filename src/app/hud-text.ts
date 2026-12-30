@@ -1,3 +1,5 @@
+import { sightsRoom } from "../objective-markers";
+
 // Writes the HUD only where it changed. Setting even the same text replaces
 // the text node, and Chrome lays out and paints that part of the page again.
 export function setText(el: { textContent: string | null }, text: string) {
@@ -16,8 +18,8 @@ const place = / style="([^"]*)"/;
 // hides what he aims at. The middle of a mark decides for all of it. This was
 // one mask over the whole layer, for which Chrome drew two more pictures the
 // size of the screen every frame, marks or none (2026-12-28).
-export function shownNearSights(dx: number, dy: number) {
-  const out = Math.hypot(dx / 160, dy / 120);
+export function shownNearSights(dx: number, dy: number, room = { x: 160, y: 120 }) {
+  const out = Math.hypot(dx / room.x, dy / room.y);
   if (out >= 1) return 1;
   return out < 0.4 ? 0.13 + out * 0.5 : 0.33 + ((out - 0.4) / 0.6) * 0.67;
 }
@@ -25,7 +27,7 @@ const fades = (at: string, view: { width: number; height: number }) => {
   const x = /(?:^|;)left:(-?[\d.]+)px/.exec(at),
     y = /(?:^|;)top:(-?[\d.]+)px/.exec(at);
   if (!x || !y) return at;
-  const shown = shownNearSights(+x[1] - view.width / 2, +y[1] - view.height / 2);
+  const shown = shownNearSights(+x[1] - view.width / 2, +y[1] - view.height / 2, sightsRoom(view.width, view.height));
   return shown < 1 ? `${at};filter:opacity(${shown.toFixed(2)})` : at;
 };
 

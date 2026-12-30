@@ -801,7 +801,10 @@ export function fortPlanSVG(
     sectors
       .flatMap((s) => {
         const level = fortLevel(s.y ?? fortLevels.gallery);
-        return level === "gallery" ? [] : [label(s.x, s.z + 9.6, `${s.name ?? s.id}, ${level === "roof" ? "on the roof" : "below"}`)];
+        const name = s.name ?? s.id;
+        if (level === "gallery") return [];
+        // A flag on the roof stands over a room with a name of its own: a line lower.
+        return [level === "roof" ? label(s.x, s.z + 12.4, `${name} (roof)`) : label(s.x, s.z + 9.6, `${name} (below)`)];
       })
       .join("");
   const flags = sectors

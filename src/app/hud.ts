@@ -87,7 +87,7 @@ import { type CtfAnnouncer, ctfDeployLine, ctfLabels, ctfPrompt, ctfStrip } from
 import { gasMap } from "../gas";
 import { type GasScreen, gasNotice, gasStatus } from "../gas-ui";
 import { flagStatus, laneDeploy } from "../offensive";
-import { bearingTo, clearOfOthers, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
+import { aboveSights, bearingTo, clearOfOthers, edgePoint, markerRoom, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
 import { ordersFlagNote, ordersPrompt } from "../orders-hud";
 import { finalPhase } from "../reinforcements";
@@ -742,7 +742,7 @@ export function hud(host: HudHost, now: number) {
         innerHeight,
       )
     : host.game.ctf
-      ? ctfLabels(host.game, (v) => host.renderer.project(v), p)
+      ? ctfLabels(host.game, (v) => host.renderer.project(v), p, { width: innerWidth, height: innerHeight })
       : host.game.scoring === "eliminations" ||
           host.drill ||
           (host.training && (!host.training.combat || (!host.training.free && host.training.nextGoal === "capture")))
@@ -787,12 +787,11 @@ function flagPrompt(g: Game, p: Soldier, s: Sector) {
 // Floating flag labels. On attack and defend the open phase's flags are the
 // objectives: a large marker with what to do there, pinned to the screen edge
 // with an arrow when off screen; locked and taken flags stay small and faint.
-// The right edge stops short of the minimap and the kill feed.
-const edgeInset = { top: 232, right: 280, bottom: 200, left: 70 };
 function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
   const g = host.game,
     width = innerWidth,
-    height = innerHeight;
+    height = innerHeight,
+    room = markerRoom(width, height, phoneVisit.on);
   const camera = host.renderer.camera,
     eye = camera.getPosition(),
     forward = camera.forward;
@@ -808,10 +807,11 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
     const { goal } = host.firstBattle;
     const verb = objectiveVerb(g, g.sectors[i]) ?? (goal?.flag.id === s.id ? (goal.defend ? "DEFEND" : "TAKE") : undefined);
     if (verb) {
-      const edge = offScreen(v, width, height, edgeInset)
-        ? clearOfOthers(edgePoint(bearingTo(eye, forward, s), width, height, edgeInset), pinned, width, edgeInset)
+      const edge = offScreen(v, width, height, room.seen)
+        ? clearOfOthers(edgePoint(bearingTo(eye, forward, s), width, height, room.edge), pinned, width, room.edge)
         : undefined;
-      const at = edge ?? v;
+      const lifted = !edge && (phoneVisit.on || goal?.flag.id === s.id) ? aboveSights(v, width, height) : v,
+        at = edge ?? (lifted === v ? v : clearOfOthers(lifted, pinned, width, room.edge));
       return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : ""}${range}m</small></div>`;
     }
     if (v.z <= 0) return "";
