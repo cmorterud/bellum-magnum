@@ -74,6 +74,8 @@ export interface ErrorRow {
   os: string;
   reports: number;
   today: number;
+  /** Of `reports`, those from the release that is live; the site's own rules (csp) don't say. */
+  current?: number;
   /** Seconds since 1970. */
   last: number;
 }
@@ -300,7 +302,17 @@ export function sameErrors(rows: ErrorRow[]): ErrorRow[] {
   for (const row of [...rows].sort((a, b) => b.last - a.last)) {
     const key = pattern(row.kind, row.message, row.place),
       known = problems.get(key);
-    problems.set(key, known ? { ...known, reports: known.reports + row.reports, today: known.today + row.today } : row);
+    problems.set(
+      key,
+      known
+        ? {
+            ...known,
+            reports: known.reports + row.reports,
+            today: known.today + row.today,
+            current: (known.current ?? 0) + (row.current ?? 0),
+          }
+        : row,
+    );
   }
   return [...problems.values()];
 }
