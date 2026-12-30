@@ -38,12 +38,16 @@ export interface BlastLook {
   surgePuffs: number;
   linger: number; // seconds the smoke hangs and drifts
   lingerPuffs: number;
+  haze: number; // how much it adds to the haze over that stretch of field
   sparks: number;
   // 0 = the ground's own colour, 1 = black smoke.
   soot: number;
   shake: number;
 }
 
+// Artillery's smoke clears soon and adds no haze: strikes on one flag come a
+// minute or less apart, and with half a minute of smoke each and haze for two
+// more they hid it for most of a battle (Cody, 2026-12-30).
 export const blastLooks: Record<BlastKind, BlastLook> = {
   grenade: {
     flash: 3.2,
@@ -59,6 +63,7 @@ export const blastLooks: Record<BlastKind, BlastLook> = {
     surgePuffs: 8,
     linger: 9,
     lingerPuffs: 2,
+    haze: 0.45,
     sparks: 8,
     soot: 0.65,
     shake: 0.35,
@@ -75,8 +80,9 @@ export const blastLooks: Record<BlastKind, BlastLook> = {
     clods: 14,
     surge: 5,
     surgePuffs: 11,
-    linger: 16,
+    linger: 10,
     lingerPuffs: 4,
+    haze: 0.8,
     sparks: 10,
     soot: 0.55,
     shake: 0.55,
@@ -95,6 +101,7 @@ export const blastLooks: Record<BlastKind, BlastLook> = {
     surgePuffs: 10,
     linger: 12,
     lingerPuffs: 3,
+    haze: 0.6,
     sparks: 10,
     soot: 0.6,
     shake: 0.5,
@@ -111,8 +118,9 @@ export const blastLooks: Record<BlastKind, BlastLook> = {
     clods: 22,
     surge: 8,
     surgePuffs: 14,
-    linger: 26,
-    lingerPuffs: 6,
+    linger: 11,
+    lingerPuffs: 3,
+    haze: 0,
     sparks: 14,
     soot: 0.5,
     shake: 0.8,
@@ -130,8 +138,9 @@ export const blastLooks: Record<BlastKind, BlastLook> = {
     clods: 28,
     surge: 12,
     surgePuffs: 18,
-    linger: 40,
-    lingerPuffs: 8,
+    linger: 14,
+    lingerPuffs: 5,
+    haze: 0,
     sparks: 18,
     soot: 0.85,
     shake: 1,
@@ -571,7 +580,7 @@ export class BattleFxCore {
     this.splinters(at, L, s, seed);
     this.shockRing(at, L.flash * 1.2 * s);
     this.shake(at, L.shake * Math.min(1.4, s));
-    this.feedHaze(at, L.linger / 20);
+    if (L.haze) this.feedHaze(at, L.haze);
   }
 
   // The low cloud of dirt a shell leaves for about three seconds, filling the
@@ -2453,10 +2462,10 @@ export class BattleFxCore {
     this.fly(this.smokes, dt, drift);
     for (const b of this.burners) {
       b.age += dt;
-      // Flames for a minute and a half, dying down; smoke for the match,
-      // thinning after two minutes.
+      // Flames for a minute and a half, dying down; smoke thinning after a
+      // minute and out after two and a half, or a wreck by a flag smokes over it all battle.
       const flames = b.heavy ? 22 * Math.max(0, 1 - b.age / 90) : 0,
-        smoke = b.heavy ? (b.age < 120 ? 6 : 2.5) : b.age < 60 ? 2.5 : 0;
+        smoke = b.heavy ? (b.age < 60 ? 6 : b.age < 150 ? 2.5 : 0) : b.age < 60 ? 2.5 : 0;
       b.fire += flames * dt * this.density;
       b.smoke += smoke * dt * this.density;
       const r = () => hash(b.seed, (b.carry += 1));
