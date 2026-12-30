@@ -25,7 +25,7 @@ type Watched = Pick<Game, "localPlayer" | "localPlayerId" | "humanPlayerIds" | "
 
 /** Comrades worth watching, the first to look at first. */
 export function watchOrder(g: Watched, p: Soldier): Soldier[] {
-  const alive = g.players.filter((q) => q.team === p.team && q.id !== p.id && q.hp > 0);
+  const alive = g.players.filter((q) => q.team === p.team && q.id !== p.id && q.hp > 0 && !q.aloft);
   // A tank's crew can't be seen, and a wounded man only lies there.
   const fighting = alive.filter((q) => q.tank === undefined && !q.downed);
   const chosen = deployMate(p.deployAt),

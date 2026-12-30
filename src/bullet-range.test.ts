@@ -67,14 +67,16 @@ it.each(weaponStats.filter((w) => w.role !== "emplaced"))("gives the $name its f
 
 it("drops a round once it leaves the battlefield or climbs above anything it could strike", () => {
   const map = battlefields.find((m) => m.id === "trenches")!;
-  expect(spentRound(map, { x: 0, y: 2, z: 0, vy: 0 })).toBe(false);
-  expect(spentRound(map, { x: map.width / 2 + 3, y: 2, z: 0, vy: 0 })).toBe(true);
-  expect(spentRound(map, { x: 0, y: 2, z: -map.depth / 2 - 3, vy: 0 })).toBe(true);
-  expect(spentRound(map, { x: 0, y: 130, z: 0, vy: 50 })).toBe(true);
+  expect(spentRound(map, { x: 0, y: 2, z: 0, vx: 0, vy: 0, vz: 0 })).toBe(false);
+  expect(spentRound(map, { x: map.width / 2 + 3, y: 2, z: 0, vx: 9, vy: 0, vz: 0 })).toBe(true);
+  expect(spentRound(map, { x: 0, y: 2, z: -map.depth / 2 - 3, vx: 0, vy: 0, vz: -9 })).toBe(true);
+  expect(spentRound(map, { x: 0, y: 130, z: 0, vx: 0, vy: 50, vz: 0 })).toBe(true);
   // A round falling back through that height is still live.
-  expect(spentRound(map, { x: 0, y: 130, z: 0, vy: -50 })).toBe(false);
+  expect(spentRound(map, { x: 0, y: 130, z: 0, vx: 0, vy: -50, vz: 0 })).toBe(false);
   // Aeroplanes fight far above that over Flanders.
-  expect(spentRound(flandersSkyMap, { x: 0, y: 400, z: 0, vy: 50 })).toBe(false);
+  expect(spentRound(flandersSkyMap, { x: 0, y: 400, z: 0, vx: 0, vy: 50, vz: 0 })).toBe(false);
+  // Fired in from an aeroplane going round the edge of a small map, it is still on its way.
+  expect(spentRound(map, { x: map.width / 2 + 3, y: 20, z: 0, vx: -9, vy: -5, vz: 0 })).toBe(false);
 });
 
 it("keeps bots firing only within their own engagement range, not the round's reach", () => {

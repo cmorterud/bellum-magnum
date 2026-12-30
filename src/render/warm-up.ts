@@ -12,6 +12,7 @@ import { airshipKit } from "./map-models";
 import type { RenderScene } from "./scene";
 import { batteries } from "./frame";
 import { standInSky } from "../engine/render/light-bake";
+import { warmGunnerPlane } from "./gunner-plane";
 import type { PendingShader } from "../engine/render/quiet-moment";
 import { ShaderShare } from "../engine/render/shader-share";
 import { groundToFallOn } from "./shaped-ground";
@@ -84,6 +85,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   const ahead = self.camera.getPosition().clone().add(self.camera.forward.clone().mulScalar(warmAhead));
   const clearBreakage = warmBreakage(self, ahead);
   const clearGuns = warmGuns(self, g, self.camera.getPosition());
+  const clearPaint = warmGunnerPlane(self, ahead);
   const held = g.players.find((p) => p.weaponId && self.soldiers[p.id]);
   const clearWeapons = (self.droppedWeapons ??= new DroppedWeapons(self)).warm(
     [...(held ? [{ owner: held.id, weapon: { kind: held.weapon, id: held.weaponId! } }] : []), ...lying],
@@ -126,6 +128,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     drop();
     clearBreakage();
     clearGuns();
+    clearPaint();
     clearWeapons();
     clearScatter?.();
     if (clearMission) clearMission();

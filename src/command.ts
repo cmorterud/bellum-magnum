@@ -42,8 +42,8 @@ export interface Command {
   throwSpeed?: number;
   // Blow the whistle for a squad bayonet charge (src/charge.ts).
   whistle?: boolean;
-  // Spend valour (src/valour.ts): a trench gun, or a fighter along this line.
-  valour?: import("./valour").ValourOrder;
+  // Spend valour (src/valour.ts): up to the gun of the aeroplane.
+  valour?: boolean;
   // An order to his section, by what he looks at (src/section.ts).
   order?: boolean;
   // The boot, at an enemy at arm's length (src/kick.ts).
@@ -129,8 +129,9 @@ const pressKeys = [
   "order",
   "kick",
   "callWave",
+  "valour",
 ] as const;
-const orderKeys = ["artillery", "flare", "gasStrike", "loadout", "valour", "veterans", "build"] as const;
+const orderKeys = ["artillery", "flare", "gasStrike", "loadout", "veterans", "build"] as const;
 /** Two commands in one: how the player stands and looks now, and everything either pressed. */
 export function foldCommands(older: Command, newer: Command): Command {
   const command: Command = { ...newer };

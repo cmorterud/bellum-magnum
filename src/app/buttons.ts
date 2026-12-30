@@ -30,9 +30,8 @@ export const buttons = {
   building: undefined as WorkKind | undefined,
   pendingBuild: undefined as Command["build"],
   pendingCallWave: false,
-  // Laying the line for a strafing run (src/app/valour-view.ts).
-  markingStrafe: false,
-  pendingValour: undefined as Command["valour"],
+  // Asked for the aeroplane's gun (src/app/valour-hold.ts).
+  pendingValour: false,
   kitCommand: undefined as "deploy" | "pack" | undefined,
   // Co-op: inputs still to carry a kit change to the room (chooseKit).
   coopKitSends: 0,

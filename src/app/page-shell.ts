@@ -81,7 +81,7 @@ spectateLabel.setAttribute("role", "status");
 export const killerPin = new KillerPin(el("hud"));
 export const momentPin = new MomentPin(el("hud")),
   jobPin = new JobPin(el("hud"));
-export const valourView = new ValourView(el("hud"), columns);
+export const valourView = new ValourView(columns);
 export const sectionView = new SectionView(el("hud"));
 export const aidPostView = new AidPostView(el("hud"));
 export const mortarMap = new MortarMap(el("hud"));

@@ -60,7 +60,7 @@ const parts = [
   ".identity-notice",
   ".valour-pop",
   ".first-step",
-  ".strafe-tip",
+  ".gunner-clock",
   ".hold-build",
   "#training-lesson",
   "#training-action",
@@ -294,6 +294,19 @@ const stages = {
   "mission-down": {
     query: "map=zeppelin&mode=mission",
     run: `g.mission.tally.ride = -1e5; r.advance(3); kill(3); callout(); p.hp = 20; p.downed = { since: g.tick, bleedUntil: g.tick + 600, wound: { kind: "bullet", weapon: "Rifle", source: -1, tick: g.tick, damage: 85 }, team: null, giveUp: 0 }; r.advance(1);`,
+  },
+  // The aeroplane's gun earned: its prompt in the guns' place (src/app/valour-view.ts). Last of this battle's: he stays up there.
+  "plane-gun": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `r.newcomer(false); p.valour = 500; kill(2); assist(); callout(); r.advance(2);
+      const prompt = document.querySelector("#artillery-banner");
+      if (!prompt.textContent.includes("PLANE") || !prompt.offsetHeight) throw Error("No prompt to take the plane's gun");`,
+  },
+  // And up there, with the seconds running.
+  "at-the-gun": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `p.valour = 500; for (const type of ["keydown", "keyup"]) dispatchEvent(new KeyboardEvent(type, { code: "Digit3" })); r.advance(3); kill(2); assist(); callout(); r.advance(2);
+      if (!p.aloft) throw Error("Not up at the plane's gun");`,
   },
 };
 

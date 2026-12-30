@@ -45,6 +45,7 @@ import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { buildRollingStock } from "./rolling-stock";
 import { cavalryKit, fleetKit, flightKit, gunshipKit, fortKit, rideKit, raidKit } from "./map-models";
+import { dropGunnerPlane, paintOf } from "./gunner-plane";
 import { yardKit } from "./yard-kits";
 import { architectureMaterial } from "./destruction";
 import { buildSetPieces } from "./set-pieces";
@@ -247,8 +248,8 @@ export function* buildMapSteps(self: Renderer): Work {
     yield* self.flightView.build();
   }
   if (map.mission?.gunship && self.app.graphicsDevice) {
-    self.eyePlane = new (gunshipKit().EyePlaneView)(self.app, self.mapRoot);
-    yield "aeroplane";
+    self.eyePlane = new (gunshipKit().EyePlaneView)(self.app, self.mapRoot, paintOf(self));
+    yield* self.eyePlane.build();
   }
   if (mapTraits(map).cavalry && self.app.graphicsDevice) {
     self.chargeView = new (cavalryKit().ChargeView)(
@@ -510,8 +511,7 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.zeppelinRaid = undefined;
   self.chargeView?.destroy();
   self.chargeView = undefined;
-  self.eyePlane?.destroy();
-  self.eyePlane = undefined;
+  dropGunnerPlane(self);
   self.flightView?.destroy();
   self.flightView = undefined;
   self.zeppelinProps = [];

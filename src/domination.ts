@@ -44,7 +44,17 @@ export function flagContains(g: Game, p: Vec & { y: number }, s: Vec): boolean {
 }
 
 export function flagOccupant(g: Game, p: Soldier, s: Sector): boolean {
-  return p.hp > 0 && !p.downed && p.tank === undefined && !p.mantle && !p.hop && !p.fall && flagContains(g, p, s) && !isPrisoner(g, p);
+  return (
+    p.hp > 0 &&
+    !p.downed &&
+    !p.aloft &&
+    p.tank === undefined &&
+    !p.mantle &&
+    !p.hop &&
+    !p.fall &&
+    flagContains(g, p, s) &&
+    !isPrisoner(g, p)
+  );
 }
 
 const floorPost = (p: Soldier, s: Sector): Vec => ({
