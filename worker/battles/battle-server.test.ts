@@ -15,6 +15,9 @@ vi.mock("cloudflare:workers", () => {
   return { DurableObject: Base, WorkerEntrypoint: Base };
 });
 
+// Where the object runs (server-place.ts dataCentre).
+vi.stubGlobal("fetch", async () => new Response("fl=1\ncolo=DTW\n"));
+
 const hour = 3_600_000,
   now = Date.UTC(2026, 11, 29, 12);
 function book(env: Partial<BattlesEnv> = {}) {

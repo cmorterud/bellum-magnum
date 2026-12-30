@@ -294,6 +294,8 @@ function show(r) {
   el("maps").hidden = !r.maps?.length;
   el("nomaps").textContent = !r.maps ? cannot : r.maps.length ? "" : "Nobody has played since this began counting.";
   el("maprows").replaceChildren(...(r.maps ?? []).map((m) => put("tr", "", ...[place(m.map), m.minutes, Math.round(m.fps), pct(m.frozen, m.minutes), m.online ? Math.round(m.uneven / m.online) + "%" : "–", m.pings ? Math.round(m.ping / m.pings) + " ms" : "–"].map((t) => make("td", t)))));
+  el("places").hidden = !r.places?.length;
+  el("placerows").replaceChildren(...(r.places ?? []).map((s) => put("tr", "", ...[ago(latest.at / 1000 - s.at), place(s.map), [s.server.slice(0, 3).toUpperCase() || "?", s.object && s.object !== s.server.slice(0, 3).toUpperCase() ? "by way of " + s.object : ""].filter(Boolean).join(" "), s.entries.join(" ") || "–", s.pings.length ? s.pings.join(" ") + " ms" : "–"].map((t) => make("td", t)))));
   el("links").hidden = !r.links?.length;
   el("nolinks").textContent = !r.links ? cannot : r.links.length ? "" : "Nobody has come by a named link yet. Post bellummagnum.com/?from=ig-40-soldiers with a clip, with a name of its own for each clip and site.";
   const t = r.tests;
@@ -410,6 +412,7 @@ export function healthPage(): Response {
 <h2>How it runs, by map</h2>
 <p id="nomaps"></p>
 <div class="wide" id="maps"><table><thead><tr><th>Last 7 days</th><th>Minutes played</th><th>Frames a second</th><th>Minutes with a freeze</th><th>Online uneven</th><th>Ping</th></tr></thead><tbody id="maprows"></tbody></table></div>
+<details class="table" id="places" hidden><summary>Where online battles ran</summary><p>Each place is a Cloudflare data center, named by its nearest airport. The first player is who the server was started for. Pings are from the last look at the battle.</p><div class="wide"><table><thead><tr><th>Ended</th><th>Map</th><th>Server</th><th>Players came in at</th><th>Pings</th></tr></thead><tbody id="placerows"></tbody></table></div></details>
 </section>
 <section class="does">
 <h2>What players do in a battle</h2>

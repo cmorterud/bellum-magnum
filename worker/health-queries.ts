@@ -112,6 +112,11 @@ export function healthQueries(now: number, midnight: number, build = "") {
       query: `SELECT SUM(double3) AS player_minutes, COUNT(*) AS room_minutes FROM events.analyticsEngine.coop_room_stats WHERE timestamp >= $from AND blob1 = 'minute'`,
       params: { from: iso(monthStart(now)) },
     },
+    // Where each battle's server ran and where its players came in (worker/battles/server-place.ts).
+    places: {
+      query: `SELECT toUnixTimestamp(timestamp) AS at, blob2 AS map, blob4 AS line FROM events.analyticsEngine.coop_room_stats WHERE timestamp >= $from AND blob1 = 'server' ORDER BY timestamp DESC LIMIT 60`,
+      params: { from: iso(since.week) },
+    },
     objects: {
       query: `SELECT COUNT(*) AS requests FROM events.durableObjectsInvocations WHERE timestamp >= $from`,
       params: { from: iso(monthStart(now)) },

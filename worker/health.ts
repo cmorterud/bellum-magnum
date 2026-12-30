@@ -17,6 +17,8 @@ import {
   type LoadRow,
   type LinkRow,
   type MapRow,
+  type PlaceRow,
+  serverPlaces,
 } from "./health-report";
 import { ownerAllowed } from "./owner-only";
 import type { PlayingEnv } from "./playing-now";
@@ -101,6 +103,7 @@ export async function healthReport(
     pageErrors = rows<ErrorRow>("pageErrors"),
     blocked = rows<ErrorRow & { directive: string; source: string }>("blocked"),
     rooms = rows<{ player_minutes: number; room_minutes: number }>("rooms"),
+    places = rows<PlaceRow>("places"),
     objects = rows<{ requests: number }>("objects");
   const refusals = Object.values(told).filter((k) => k.refused),
     old = refusals.filter((k) => k.rows);
@@ -144,6 +147,7 @@ export async function healthReport(
         roomMinutes: rooms[0]?.room_minutes ?? 0,
       },
     servers,
+    places: places && serverPlaces(places),
     release,
     answers: said,
     refused: refusals.length ? { why: refusals[0].refused!.why, oldest: old.length ? Math.min(...old.map((k) => k.at)) : null } : null,

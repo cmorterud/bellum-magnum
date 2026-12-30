@@ -7,6 +7,7 @@ import { pattern } from "../src/error-pattern";
 import { inBackground } from "../src/visit-events";
 import type { PlayingReply } from "../src/playing-now";
 import type { KeptAnswer } from "./survey";
+import type { Whereabouts } from "./battles/server-place";
 
 // Turns what was recorded (worker/health-queries.ts) into what the owner's
 // page shows: each visit's story, how each loading ended, and a verdict.
@@ -83,6 +84,33 @@ export interface ErrorRow {
   current?: number;
   /** Seconds since 1970. */
   last: number;
+}
+
+export interface PlaceRow {
+  at: number;
+  map: string;
+  /** What worker/battles/server-place.ts wrote. */
+  line: string;
+}
+export interface ServerWhere {
+  at: number;
+  map: string;
+  /** Data centres, as airports' codes: the server's, that of the object its players' lines pass through, and where they came in (the first is who it was started for). */
+  server: string;
+  object: string;
+  entries: string[];
+  pings: number[];
+}
+/** The battles on servers of their own, the latest first. */
+export function serverPlaces(rows: PlaceRow[]): ServerWhere[] {
+  return rows.flatMap(({ at, map, line }) => {
+    try {
+      const { server, object, entries = [], pings = [] } = JSON.parse(line) as Whereabouts;
+      return [{ at, map, server: server?.location ?? "", object: object ?? "", entries, pings }];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /** A page still at it says so at least this often: once a minute, and a little for the road. */
@@ -370,6 +398,7 @@ export interface HealthReply {
   errors: ErrorRow[] | null;
   plan: PlanUse | null;
   servers: ServerHours | null;
+  places: ServerWhere[] | null;
   /** How the latest release does with players; undefined when it can't be read. */
   release?: Release | null;
   /** What players answered after a battle, the latest first. */
