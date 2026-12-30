@@ -137,6 +137,30 @@ describe("loads", () => {
     expect(loadIsBad(at(75, 10, 20, 30, 59.99))).toBe(true);
     expect(at(200, 10).end).toBe("silent");
   });
+  it("counts a battle as opened when he was heard playing it, though its own word got lost", () => {
+    const rows = [load("press", 0), load("loading", 10, 10), load("battle", 5, 5, { visit: "b" })];
+    expect(loadSummary(loadList(rows, now)).bad).toMatchObject([{ visit: "a", end: "silent" }]);
+    const all = loadSummary(loadList(rows, now, [{ visit: "a", load: now - 600 }]));
+    // How long it took isn't known, so it stays out of the usual time.
+    expect(all).toMatchObject({ presses: 2, opened: 2, median: 5, bad: [] });
+  });
+  it("takes a page put in the background for closed, unless it came back", () => {
+    const away = load("loading", 12, 12, { text: "Adding the soldiers (tab in the background)" });
+    expect(end(load("press", 0), away)).toMatchObject({ end: "closed", waited: 12 });
+    expect(end(load("press", 0), away, load("loading", 14, 14, { text: "Adding the soldiers" })).end).toBe("silent");
+    expect(end(load("press", 0), away, load("ready", 30, 30)).end).toBe("opened");
+  });
+  it("counts a press that opens another page once", () => {
+    const next = (at: number) => ({ load: now - 600 + at }),
+      press = [load("press", 0), load("left", 0.2, 0.2, { text: "Fetching the game" })];
+    expect(loadSummary(loadList([...press, load("link", 1, 0, next(1)), load("battle", 9, 8, next(1))], now))).toMatchObject({
+      presses: 1,
+      opened: 1,
+      changedMind: 0,
+    });
+    expect(loadSummary(loadList([...press, load("link", 90, 0, next(90)), load("battle", 99, 8, next(90))], now)).presses).toBe(2);
+    expect(loadSummary(loadList([...press, load("battle", 9, 8, { ...next(1), visit: "b" })], now)).presses).toBe(2);
+  });
   it("doesn't blame the game for a change of mind", () => {
     expect(loadIsBad(end(load("press", 0), load("left", 3, 3)))).toBe(false);
     expect(loadIsBad(end(load("press", 0), load("left", 40, 40)))).toBe(true);
@@ -295,9 +319,9 @@ describe("the page", () => {
         for (let t = from; t < to; t += minute / 2) await healthReport(env, start + t, now - 3600, memory);
         return db.asks - before;
       };
-      // Three tries of each of the 14 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
-      expect(await during(0, 30 * minute)).toBe(5 * 42);
-      expect(await during(30 * minute, 60 * minute)).toBe(2 * 42);
+      // Three tries of each of the 15 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
+      expect(await during(0, 30 * minute)).toBe(5 * 45);
+      expect(await during(30 * minute, 60 * minute)).toBe(2 * 45);
     });
     it("shares the answers between copies of the Worker, and does without when the store fails", async () => {
       const { db, env } = database(),

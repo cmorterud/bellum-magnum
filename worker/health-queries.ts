@@ -63,7 +63,12 @@ export function healthQueries(now: number, midnight: number) {
       params: { from: iso(now - recentHours * 3600) },
     },
     loads: {
-      query: `SELECT index1 AS visit, double3 AS load, blob1 AS step, blob3 AS kind, blob4 AS map, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, double1 AS at, double5 AS waited FROM ${visits} WHERE timestamp >= $from AND ${released} AND double3 > 0 AND blob1 IN ('press', 'link', 'loading', 'ready', 'battle', 'screen', 'failed', 'left') ORDER BY timestamp DESC LIMIT ${mostLoadRows}`,
+      query: `SELECT index1 AS visit, double3 AS load, blob1 AS step, blob3 AS kind, blob4 AS map, blob6 AS browser, blob7 AS os, blob8 AS text, blob9 AS gpu, double1 AS at, double5 AS waited FROM ${visits} WHERE timestamp >= $from AND ${released} AND double3 > 0 AND blob1 IN ('press', 'link', 'loading', 'ready', 'battle', 'screen', 'failed', 'left') AND (blob1 != 'left' OR blob8 != '') ORDER BY timestamp DESC LIMIT ${mostLoadRows}`,
+      params: { from: iso(since.day) },
+    },
+    // Loadings whose battle was played or left, whatever became of their own last word: about one in twenty gets lost.
+    played: {
+      query: `SELECT index1 AS visit, double3 AS load, COUNT(*) AS events FROM ${visits} WHERE timestamp >= $from AND ${released} AND double3 > 0 AND (blob1 IN ('minute', 'notes', 'end') OR (blob1 = 'left' AND blob8 = '')) GROUP BY visit, load ORDER BY events DESC LIMIT ${mostLoadRows}`,
       params: { from: iso(since.day) },
     },
     maps: {

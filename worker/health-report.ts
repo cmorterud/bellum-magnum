@@ -4,6 +4,7 @@ import { chipName } from "./chip-name";
 import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
 import { battleStory, type BattleSummary } from "./battle-stories";
 import { pattern } from "../src/error-pattern";
+import { inBackground } from "../src/visit-events";
 import type { PlayingReply } from "../src/playing-now";
 import type { KeptAnswer } from "./survey";
 
@@ -90,6 +91,8 @@ export interface Load {
   end: LoadEnd;
   /** Seconds from the press to the battle, or for as long as we know he waited. */
   waited: number;
+  /** The page said how long it took. */
+  timed: boolean;
   stage: string;
   kind: string;
   map: string;
@@ -104,29 +107,43 @@ export function withoutTests<T extends { visit: string; os: string; gpu?: string
   const tests = new Set(rows.filter((r) => isTestMachine(r.os, r.gpu ?? "")).map((r) => r.visit));
   return rows.filter((r) => !tests.has(r.visit));
 }
-export function loadList(rows: LoadRow[], now: number): Load[] {
+/** Of a Play press that opens another page: the new page's loading begins within this many seconds and is the one that counts. */
+const handOverSeconds = 5;
+/** `played`: loadings whose battle was heard from. */
+export function loadList(rows: LoadRow[], now: number, played: { visit: string; load: number }[] = []): Load[] {
+  const heard = new Set(played.map((p) => `${p.visit}:${p.load}`));
   const loads = new Map<string, LoadRow[]>();
   for (const row of rows) {
     const key = `${row.visit}:${row.load}`;
     (loads.get(key) ?? loads.set(key, []).get(key)!).push(row);
   }
-  return [...loads.values()]
+  const list = [...loads.values()]
     .map((steps): Load => {
       steps.sort((a, b) => a.at - b.at || a.waited - b.waited);
       const last = steps.at(-1)!,
         of = (...names: string[]) => steps.find((s) => names.includes(s.step));
-      const opened = of("battle", "screen") ?? of("ready"),
+      const told = of("battle", "screen") ?? of("ready"),
+        opened = !!told || heard.has(`${last.visit}:${last.load}`),
         failed = of("failed"),
         left = of("left"),
         quiet = now - last.at > quietSeconds;
-      const end: LoadEnd = opened ? "opened" : failed ? "failed" : left ? "closed" : quiet ? "silent" : "loading";
+      const end: LoadEnd = opened
+        ? "opened"
+        : failed
+          ? "failed"
+          : left || (quiet && last.text.endsWith(inBackground))
+            ? "closed"
+            : quiet
+              ? "silent"
+              : "loading";
       const longest = Math.max(...steps.map((s) => s.waited)) / 1000;
       return {
         at: last.load,
         end,
         // Only what the page itself said: events show up to a minute or more late,
         // so silence since the press may be a battle that opened long ago.
-        waited: opened ? (of("ready") ?? opened).waited / 1000 : longest,
+        waited: told ? (of("ready") ?? told).waited / 1000 : longest,
+        timed: !!told,
         stage: (failed ?? [...steps].reverse().find((s) => s.text))?.text ?? "",
         kind: last.kind,
         map: last.map,
@@ -136,6 +153,11 @@ export function loadList(rows: LoadRow[], now: number): Load[] {
       };
     })
     .sort((a, b) => b.at - a.at);
+  const handedOver = (l: Load) =>
+    l.end === "closed" &&
+    l.waited < handOverSeconds &&
+    list.some((next) => next !== l && next.visit === l.visit && next.at >= l.at && next.at <= l.at + l.waited + handOverSeconds);
+  return list.filter((l) => !handedOver(l));
 }
 
 /** Whether this is the loading that goes on for ever, or as good as. */
@@ -156,11 +178,11 @@ export interface LoadSummary {
   bad: Load[];
 }
 export function loadSummary(loads: Load[]): LoadSummary {
-  const opened = loads.filter((l) => l.end === "opened").sort((a, b) => a.waited - b.waited),
+  const opened = loads.filter((l) => l.end === "opened" && l.timed).sort((a, b) => a.waited - b.waited),
     bad = loads.filter(loadIsBad);
   return {
     presses: loads.length,
-    opened: opened.length,
+    opened: loads.filter((l) => l.end === "opened").length,
     changedMind: loads.filter((l) => l.end === "closed" && !loadIsBad(l)).length,
     loading: loads.filter((l) => l.end === "loading" && !loadIsBad(l)).length,
     median: opened.length ? opened[Math.floor((opened.length - 1) / 2)].waited : null,

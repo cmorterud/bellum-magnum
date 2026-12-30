@@ -86,11 +86,14 @@ export interface VisitEvent extends VisitPlace {
   since: number;
   /** The link that brought him (src/came-from.ts); pages from before 2026-12-30 don't say. */
   from?: string;
-  /** The loading it belongs to: when it began, in seconds since 1970; 0 for none. */
+  /** The loading it belongs to, or that its battle came from: when it began, in seconds since 1970; 0 for none. */
   load: number;
   text: string;
   n: number[];
 }
+
+/** Ends the text of a "loading" when the page is out of sight. */
+export const inBackground = " (tab in the background)";
 
 export const maxVisitBytes = 2048;
 /** The longest text of an event. */

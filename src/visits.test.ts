@@ -86,7 +86,40 @@ describe("visits", () => {
     visits.leave();
     expect(steps(sent)).toEqual(["link", "ready", "battle", "left"]);
     expect(sent[2].n).toEqual([4000]);
-    expect(sent[3]).toMatchObject({ load: 0, n: [] });
+    // Named, so that its battle counts as opened even if "ready" and "battle" got lost.
+    expect(sent[3]).toMatchObject({ load: sent[2].load, text: "", n: [] });
+  });
+
+  it("names the loading a battle came from, and not the next one", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    visits.cover({ what: "up" });
+    wait(4000);
+    visits.cover({ what: "battle" });
+    wait(10_000);
+    visits.step("minute");
+    visits.cover({ what: "up" });
+    visits.step("notes", "{}");
+    const [press, , minute, next, notes] = sent;
+    expect([minute.load, notes.load]).toEqual([press.load, press.load]);
+    expect(next.load).not.toBe(press.load);
+  });
+
+  it("says when a loading page goes out of sight, but not one that closes or has loaded", () => {
+    const { visits, sent, wait } = visit();
+    visits.touch();
+    visits.sight(true);
+    visits.cover({ what: "up" });
+    wait(3000);
+    visits.sight(true);
+    visits.sight(false);
+    expect(sent.slice(1)).toMatchObject([
+      { step: "loading", text: "Fetching the game (tab in the background)", n: [3000] },
+      { step: "loading", text: "Fetching the game" },
+    ]);
+    visits.leave();
+    visits.sight(true);
+    expect(steps(sent)).toEqual(["press", "loading", "loading", "left"]);
   });
 
   it("says that it failed", () => {

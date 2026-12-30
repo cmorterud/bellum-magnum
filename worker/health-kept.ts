@@ -27,6 +27,7 @@ const servesMs: Record<HealthQuestion, number> = {
   people: minute,
   events: minute,
   loads: minute,
+  played: minute,
   maps: 2 * minute,
   hours: 5 * minute,
   battles: 5 * minute,
