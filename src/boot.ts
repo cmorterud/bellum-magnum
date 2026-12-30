@@ -14,6 +14,7 @@ import { coverFailed, raiseCover } from "./loading-cover";
 import { isBattleRoom } from "./coop/squads";
 import { mapTraits } from "./map-traits";
 import { pads } from "./pads";
+import { crashedPages } from "./open-pages";
 import { phoneAsked, phoneMaps, phoneVisit, straightOn } from "./phone-visit";
 import { publicAsset } from "./public-assets";
 import { findBasicComputer } from "./basic-computer";
@@ -50,7 +51,7 @@ if (!touchVisit.notice && !phoneVisit.on) findBasicComputer(params);
 // play, and building a battlefield can exhaust its memory.
 if (phoneVisit.on) {
   document.querySelector("#ui .boot-loading")?.remove();
-  void import("./phone/start").then(({ openPhone }) =>
+  void Promise.all([import("./phone/start"), crashedPages(saveStore.json(saveKeys.openPages))]).then(([{ openPhone }, openPages]) =>
     openPhone(params, {
       launch,
       coverCard,
@@ -61,7 +62,7 @@ if (phoneVisit.on) {
       lightBattle,
       phoneMaps,
       straightOn,
-      openPages: saveStore.json(saveKeys.openPages),
+      openPages,
     }),
   );
 } else if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
