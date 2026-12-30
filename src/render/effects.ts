@@ -11,6 +11,7 @@ import type { RenderScene } from "./scene";
 import { profileOf } from "../graphics-quality";
 import { burstRadius } from "../night";
 import { deathStyle, deathStyleRules } from "../death-style";
+import { shadowless } from "./shadow-schedule";
 import { ContactBlobs, contactBlobRules } from "../engine/render/contact-blobs";
 import { debrisRules } from "../debris-field";
 import { earthRainStrength } from "../earth-rain";
@@ -71,7 +72,8 @@ export function drawContactBlobs(self: Renderer, g: RenderScene) {
   casters.length = 0;
   // Full soldiers cast real shadows in the near cascades up to the stand-in
   // switch; the blob grows in over the few metres before it.
-  const to = Math.min(self.standInDistance, profileOf(self.quality, self.eased, basicComputer.on).shadowDistance),
+  const shadows = shadowless(self) ? 0 : profileOf(self.quality, self.eased, basicComputer.on).shadowDistance,
+    to = Math.min(self.standInDistance, shadows),
     from = to - 5;
   for (const p of g.players) {
     if (p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined) continue;
@@ -99,12 +101,7 @@ export function drawContactBlobs(self: Renderer, g: RenderScene) {
   self.blobSun.x = -up.x;
   self.blobSun.y = -up.y;
   self.blobSun.z = -up.z;
-  self.contactBlobs.draw(
-    casters,
-    self.camera.getPosition(),
-    profileOf(self.quality, self.eased, basicComputer.on).shadowDistance,
-    self.blobSun,
-  );
+  self.contactBlobs.draw(casters, self.camera.getPosition(), shadows, self.blobSun);
 }
 
 // Hot light machine guns in other soldiers' hands shimmer and smoke too.
