@@ -5,12 +5,12 @@ import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
-import { trenchMap } from "../src/ypres-map";
+import { longYpresMap, trenchMap } from "../src/ypres-map";
 import { verdunMap } from "../src/verdun-map";
 import { stEloiMap } from "../src/st-eloi-map";
 import { ctfMap } from "../src/ctf";
 
-const maps = { trenches: trenchMap, verdun: verdunMap, "st-eloi": stEloiMap };
+const maps = { trenches: trenchMap, "trenches-long": longYpresMap, verdun: verdunMap, "st-eloi": stEloiMap };
 const [name = "trenches", ...seedArgs] = process.argv.slice(2);
 const seeds = seedArgs.length ? seedArgs.map(Number) : [12345, 6842, 91821];
 for (const seed of seeds) {

@@ -140,7 +140,10 @@ with `?guncars=1` plays it, and `tools/offensive-audit.ts ... cars` measures it.
 
 So is a longer Spring Offensive with its flags farther apart (`src/wide-flags.ts`,
 `?wideflags=1`, `tools/offensive-audit.ts ... wide`). Both fields are built by the
-same code from `src/maps/spring-offensive/layout.ts`.
+same code from `src/maps/spring-offensive/layout.ts`. The same address on Ypres
+(`?map=trenches&wideflags=1`) plays `longYpresMap`: the front as it is, with the
+farms and the village further behind it (`src/ypres-layout.ts` `deeperBy`,
+`src/ypres-rear.ts`).
 
 ### The soldier record
 

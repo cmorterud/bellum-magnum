@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { battleModes } from "./battle-modes";
 import { everyField } from "./battlefields";
 import { wideSpringOffensiveMap } from "./spring-offensive-map";
+import { longYpresMap } from "./ypres-map";
 import { blocked, dist, groundHeight } from "./map";
 import { routesJoin } from "./navigation";
 
-const fields = [...everyField, wideSpringOffensiveMap]
+const fields = [...everyField, wideSpringOffensiveMap, longYpresMap]
   .flatMap((f) => battleModes(f).slice(0, 1))
   .filter(({ map }) => map.offensive?.jobPlaces);
 

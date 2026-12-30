@@ -2,7 +2,7 @@
 //   npx esbuild tools/offensive-audit.ts --bundle --platform=node --format=esm --outfile=<out>.mjs
 //   node <out>.mjs <map> <seed> [teamSize] [cars] [wide]
 // With `cars`, each side has its machine-gun car (src/gun-cars.ts), and what the cars did.
-// With `wide`, Spring Offensive's flags stand farther apart (src/wide-flags.ts).
+// With `wide`, the longer Spring Offensive or Ypres (src/wide-flags.ts).
 // Prints the winner, how many phases fell and when, what each side lost, the seconds from coming
 // back to a man's first shot, and the enemies within 40 m of him.
 import { Game } from "../src/simulation";
