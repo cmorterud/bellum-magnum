@@ -491,18 +491,16 @@ const classEmblems: Partial<Record<SoldierClass, Item["icon"]>> = { medic: "dres
 // its next gun (the death card's own number keys only work in battle, with the
 // briefing hidden).
 let activePicker: LoadoutPicker | undefined;
+/** Whether a key goes into something of its own there. The keys that touch and controllers press come from the window, which is no element. */
+export const takesKeys = (target: EventTarget | null) =>
+  !!(target as Partial<Element> | null)?.closest?.(
+    "input:not([type=radio]):not([type=checkbox]):not([type=range]), select, textarea, dialog",
+  );
 if (typeof window !== "undefined")
   window.addEventListener("keydown", (event) => {
-    const picker = activePicker,
-      target = event.target as HTMLElement | null;
+    const picker = activePicker;
     if (!picker?.element.isConnected || picker.element.offsetParent === null || picker.disabled || document.pointerLockElement) return;
-    if (
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      target?.closest("input:not([type=radio]):not([type=checkbox]):not([type=range]), select, textarea, dialog")
-    )
-      return;
+    if (event.ctrlKey || event.metaKey || event.altKey || takesKeys(event.target)) return;
     if (picker.chooseClass(Number(event.key) - 1)) event.preventDefault();
   });
 
