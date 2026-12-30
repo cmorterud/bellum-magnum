@@ -5,7 +5,8 @@
 // The page only hands over each second picture; scaling, encoding and keeping
 // happen in a worker. It records nothing where that could slow the battle: on
 // phones and basic computers, where the browser can't encode on the graphics
-// chip, and for the rest of the visit once a battle runs below 45 frames a second.
+// chip, and in a battle that doesn't keep to 60 frames a second by itself. One
+// that slows down while it is recorded is the last of the visit.
 import soundURL from "../clip/clip-sound.worklet.ts?worker&url";
 import { basicComputer } from "../basic-computer";
 import type { BattleAudio } from "../battle-audio";
@@ -16,9 +17,12 @@ import type { Event } from "../sim-types";
 import type { Game } from "../simulation";
 import { params } from "./params";
 
-/** Off until a real computer has shown that it doesn't slow the battle: ?clips=1 turns it on, ?clips=soft without a graphics chip too. */
+/**
+ * Off until a real computer has shown that it doesn't slow the battle: ?clips=1 turns it on, ?clips=soft without a
+ * graphics chip too, however slowly the battle runs, and ?clips=copy the same without the encoding, to measure the two apart. */
 const asked = params.get("clips"),
-  offered = asked === "1" || asked === "soft";
+  forced = asked === "soft" || asked === "copy",
+  offered = asked === "1" || forced;
 
 /** What the browser can encode on the graphics chip, or undefined. */
 async function encoderConfig(): Promise<VideoEncoderConfig | undefined> {
@@ -28,7 +32,7 @@ async function encoderConfig(): Promise<VideoEncoderConfig | undefined> {
   const tries: VideoEncoderConfig[] = [
     { ...base, codec: "avc1.4d0028", avc: { format: "avc" }, hardwareAcceleration: "prefer-hardware", latencyMode: "realtime" },
   ];
-  if (asked === "soft")
+  if (forced)
     for (const codec of ["avc1.4d0028", "vp8"])
       tries.push({ ...base, codec, ...(codec === "vp8" ? {} : { avc: { format: "avc" as const } }), latencyMode: "realtime" });
   for (const config of tries) if ((await VideoEncoder.isConfigSupported(config).catch(() => undefined))?.supported) return config;
@@ -45,9 +49,12 @@ class ClipKeeper {
   /** Seconds of battle recorded, pauses left out. */
   private time = 0;
   private last?: number;
+  private recording = false;
   private nextPicture = 0;
   private waiting = 0;
   private recorded = false;
+  /** A battle slowed down while it was recorded: no other is, this visit. */
+  private slowed = false;
   private answer?: (from: FromClip) => void;
 
   /** A battle begins. The first one sets the recording up, out of the way of its opening. */
@@ -57,12 +64,12 @@ class ClipKeeper {
     mixer: BattleAudio,
     playing: () => boolean,
   ) {
-    if (this.stopped || phoneVisit.on || basicComputer.on) return;
+    if (this.stopped || this.slowed || phoneVisit.on || basicComputer.on) return;
     this.moments.reset();
     this.room = new RoomToRecord();
     this.time = this.nextPicture = 0;
     this.last = undefined;
-    this.recorded = false;
+    this.recording = this.recorded = false;
     this.tell({ do: "clear" });
     this.setUp ??= this.hire(mixer).then(
       () => void canvas.on("postrender", () => this.picture(source, playing())),
@@ -94,7 +101,7 @@ class ClipKeeper {
       /* the clip is silent */
     }
     this.worker = worker;
-    const start: ToClip = { do: "start", config, rate: context.sampleRate, sound: port, site: "bellummagnum.com" };
+    const start: ToClip = { do: "start", config, rate: context.sampleRate, sound: port, site: "bellummagnum.com", dry: asked === "copy" };
     worker.postMessage(start, port ? [port] : []);
   }
 
@@ -105,7 +112,7 @@ class ClipKeeper {
   /** Recording ends for this visit; what was kept goes. */
   private stop() {
     this.stopped = true;
-    this.recorded = false;
+    this.recording = this.recorded = false;
     this.sound?.port.postMessage({ on: false });
     this.sound?.disconnect();
     this.worker?.terminate();
@@ -116,20 +123,20 @@ class ClipKeeper {
   /** After each frame is drawn, while its picture can still be read. */
   private picture(source: HTMLCanvasElement, playing: boolean) {
     if (this.stopped || !this.worker) return;
-    if (!playing || document.hidden) {
-      if (this.last !== undefined) this.sound?.port.postMessage({ on: false });
-      this.last = undefined;
-      return;
-    }
     const now = performance.now(),
-      fresh = this.last === undefined;
-    if (fresh) this.sound?.port.postMessage({ on: true });
-    else {
-      const ms = now - this.last!;
-      this.time += ms / 1000;
-      if (!this.room.frame(ms) && asked !== "soft") return this.stop();
+      on = playing && !document.hidden,
+      ms = this.last === undefined ? 0 : now - this.last;
+    this.last = on ? now : undefined;
+    const before = this.room.state,
+      room = (on && this.room.frame(ms)) || forced;
+    if (before === "recording" && this.room.state === "none" && !forced) this.slowed = true;
+    const fresh = !this.recording;
+    if (this.recording !== (on && room)) {
+      this.recording = !this.recording;
+      this.sound?.port.postMessage({ on: this.recording });
     }
-    this.last = now;
+    if (!this.recording) return;
+    if (!fresh) this.time += ms / 1000;
     this.putAside(this.moments.due(this.time));
     // Half a frame early is on time: at 60 frames a second every second one is taken.
     if (!fresh && this.time < this.nextPicture - 0.008) return;
@@ -151,15 +158,17 @@ class ClipKeeper {
   }
 
   event(game: Game, e: Event) {
-    if (this.stopped || e.type !== "death" || e.killer !== game.localPlayerId || e.actor === e.killer) return;
+    if (!this.recording || e.type !== "death" || e.killer !== game.localPlayerId || e.actor === e.killer) return;
     if (game.players[e.actor]?.team !== game.localPlayer.team) this.moments.kill(this.time);
   }
 
-  /** What there is to save, now that the battle is stopped or over. */
-  get offer(): { best?: Moment } | undefined {
+  /** What there is to save, now that the battle is stopped or over. `last`: its last seconds were recorded too. */
+  get offer(): { best?: Moment; last: boolean } | undefined {
     if (this.stopped || !this.recorded) return undefined;
     this.putAside(this.moments.due(this.time, true));
-    return { best: this.moments.best };
+    const { best } = this.moments,
+      last = forced || this.room.state === "recording";
+    return best || last ? { best, last } : undefined;
   }
 
   async save(what: "best" | "last"): Promise<{ file: Blob; sound: boolean } | undefined> {

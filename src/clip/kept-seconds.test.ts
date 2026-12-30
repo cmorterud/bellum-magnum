@@ -54,15 +54,27 @@ describe("the best moment", () => {
 
 describe("room to record", () => {
   const spell = (room: RoomToRecord, fps: number, seconds: number) => {
-    let ok = true;
-    for (let i = 0; i < fps * seconds; i++) ok = room.frame(1000 / fps) && ok;
-    return ok;
+    let on = false;
+    for (let i = 0; i < fps * seconds; i++) on = room.frame(1000 / fps);
+    return on;
   };
-  it("stops on a computer that runs slowly, but not for a slow beginning or a page put aside", () => {
+  it("begins only once a battle has kept to 60 frames a second, whatever its opening was like", () => {
     const room = new RoomToRecord();
-    expect(spell(room, 20, 9)).toBe(true);
-    expect(spell(room, 60, 30)).toBe(true);
+    expect(spell(room, 30, 11)).toBe(false);
+    expect(spell(room, 60, 8)).toBe(false);
+    expect(spell(room, 60, 8)).toBe(true);
     expect(room.frame(60_000)).toBe(true);
-    expect(spell(room, 30, 25)).toBe(false);
+    expect(spell(room, 60, 60)).toBe(true);
+  });
+  it("leaves a battle alone that runs slower than that, for good", () => {
+    const room = new RoomToRecord();
+    expect(spell(room, 54, 25)).toBe(false);
+    expect(spell(room, 60, 60)).toBe(false);
+  });
+  it("ends within seconds once a recorded battle slows down", () => {
+    const room = new RoomToRecord();
+    expect(spell(room, 60, 30)).toBe(true);
+    expect(spell(room, 48, 8.5)).toBe(false);
+    expect(spell(room, 60, 60)).toBe(false);
   });
 });

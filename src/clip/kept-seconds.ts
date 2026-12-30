@@ -77,22 +77,30 @@ export class BestMoment {
   }
 }
 
-/** Stops the recording on a computer that has no room for it. */
-export const roomRules = { settleS: 10, spellS: 10, belowFps: 45, asideMs: 1000 };
+/**
+ * Whether a battle runs well enough to be recorded. Its opening is not judged;
+ * then, before anything is recorded, it is watched for a while. Only one that
+ * keeps to a full 60 frames a second is recorded, and no longer than it does.
+ */
+export const roomRules = { openingS: 10, spellS: 10, recordingSpellS: 4, toBeginFps: 57, toGoOnFps: 55, asideMs: 1000 };
 export class RoomToRecord {
   private seconds = 0;
   private frames = 0;
-  private settled = false;
-  /** One frame of a battle being played. False once a whole spell ran too slowly. */
+  state: "opening" | "watching" | "recording" | "none" = "opening";
+  /** One frame of a battle being played; says whether to record it. */
   frame(ms: number) {
     // A page put aside is not a slow one.
-    if (!(ms > 0) || ms > roomRules.asideMs) return true;
+    if (this.state === "none" || !(ms > 0) || ms > roomRules.asideMs) return this.state === "recording";
     this.seconds += ms / 1000;
     this.frames++;
-    if (this.seconds < (this.settled ? roomRules.spellS : roomRules.settleS)) return true;
-    const slow = this.settled && this.frames / this.seconds < roomRules.belowFps;
-    this.settled = true;
-    this.seconds = this.frames = 0;
-    return !slow;
+    const { state } = this,
+      spell = state === "opening" ? roomRules.openingS : state === "watching" ? roomRules.spellS : roomRules.recordingSpellS;
+    if (this.seconds >= spell) {
+      const fps = this.frames / this.seconds;
+      if (state === "opening") this.state = "watching";
+      else this.state = fps >= (state === "watching" ? roomRules.toBeginFps : roomRules.toGoOnFps) ? "recording" : "none";
+      this.seconds = this.frames = 0;
+    }
+    return this.state === "recording";
   }
 }

@@ -9,11 +9,11 @@ const button = (what: "best" | "last", text: string) => `<button type="button" c
 export function clipHTML(over: boolean) {
   const offer = clipKeeper.offer;
   if (!offer) return "";
-  const { best } = offer,
+  const { best, last } = offer,
     seconds = best && Math.max(1, Math.round(best.within)),
     told = best ? `Your best moment: ${best.kills} kills in ${seconds} second${seconds === 1 ? "" : "s"}` : "Save the last 15 seconds";
   const buttons = best
-    ? button("best", "Save that moment") + (over ? "" : button("last", "Save the last 15 seconds"))
+    ? button("best", "Save that moment") + (over || !last ? "" : button("last", "Save the last 15 seconds"))
     : button("last", "Save the clip");
   return (
     `<section class="save-clip" aria-labelledby="save-clip-title"><div><h2 id="save-clip-title">${told}</h2>` +

@@ -1,6 +1,7 @@
 // What the page, the clip's worker and the sound's listener say to each other.
 export type ToClip =
-  | { do: "start"; config: VideoEncoderConfig; rate: number; sound?: MessagePort; site: string }
+  /** `dry`: every step but the encoding, to measure what the rest costs. */
+  | { do: "start"; config: VideoEncoderConfig; rate: number; sound?: MessagePort; site: string; dry: boolean }
   /** `fresh`: the first after a pause, which begins with a whole picture. */
   | { do: "frame"; frame: VideoFrame; at: number; fresh: boolean }
   /** Puts these seconds aside before they are let go. */

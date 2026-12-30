@@ -21,7 +21,8 @@ let encoder: VideoEncoder | undefined,
   rate = 48_000,
   latest = 0,
   heardTo = 0,
-  lastWhole = -Infinity;
+  lastWhole = -Infinity,
+  dry = false;
 const { width, height, fps } = clipSize;
 const canvas = new OffscreenCanvas(width, height),
   draw = canvas.getContext("2d", { alpha: false })!;
@@ -70,7 +71,7 @@ function take(frame: VideoFrame, at: number, fresh: boolean) {
     const whole = fresh || at - lastWhole >= keepRules.keyEvery;
     if (whole) lastWhole = at;
     const picture = new VideoFrame(canvas, { timestamp: Math.round(at * 1e6), duration: Math.round(1e6 / fps) });
-    encoder.encode(picture, { keyFrame: whole });
+    if (!dry) encoder.encode(picture, { keyFrame: whole });
     picture.close();
   } finally {
     frame.close();
@@ -99,7 +100,7 @@ async function save(what: "best" | "last") {
 addEventListener("message", ({ data }: MessageEvent<ToClip>) => {
   if (data.do === "frame") take(data.frame, data.at, data.fresh);
   else if (data.do === "start") {
-    rate = data.rate;
+    ({ rate, dry } = data);
     sign = signed(data.site);
     if (data.sound) data.sound.onmessage = (e: MessageEvent<HeardSound>) => heard(e.data);
     start(data.config);
