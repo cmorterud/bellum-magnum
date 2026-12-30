@@ -315,6 +315,8 @@ export interface PauseHost {
   readonly reported: Set<number>;
   readonly report: (seat: number, reason: string) => boolean;
   readonly invite: () => string;
+  /** Saves what just happened as a video (clip-view.ts). */
+  readonly clip?: { html: () => string; bind: (page: ParentNode) => void };
   readonly table: () => string;
   readonly battlefields: () => string;
   readonly kitCaption: string;
@@ -389,7 +391,7 @@ export function pausePage(host: PauseHost) {
         action("restart", "Restart battle", "Lose this battle? Press again") +
         action("headquarters", "Leave battle", "Leave now? Press again");
   const panels: Partial<Record<PauseTab, () => string>> = {
-    battle: () => `<div data-live="battle">${battleHTML(g, host.table())}</div>`,
+    battle: () => `${host.clip?.html() ?? ""}<div data-live="battle">${battleHTML(g, host.table())}</div>`,
     camp: () => briefing.trainingPack!.trainingMenu(training!, true),
     squad: () => `${inviteHTML(host, "Your squad", "Send the link to a friend. They join you right away.")}<div data-live="squad"></div>`,
     players: () =>
@@ -436,6 +438,7 @@ export function pausePage(host: PauseHost) {
   current = { page, host };
   bindTabs(page, tab);
   bindActions(page, host);
+  host.clip?.bind(page);
   bindSettings(briefing);
   bindOwnSettings(page, host);
   if (training) {
