@@ -41,7 +41,7 @@ export function menPlaces(g: Game, job: Pick<SquadJob, "team" | "at">, back: Vec
     return home >= menRules.from && home <= menRules.to;
   });
 }
-const pick = (g: Game) => ({ map: g.map, sectors: g.sectors, offensive: g.offensive });
+const pick = (g: Game) => ({ tick: g.tick, map: g.map, sectors: g.sectors, offensive: g.offensive });
 
 /** The squad has said yes: the men are where it will find them. */
 export function sendMen(g: Game, job: SquadJob) {

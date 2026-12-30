@@ -147,17 +147,17 @@ it.each(fields)("hides a walking man in every covered way, and lets him out of i
           ["C", -92, 76],
         ]
       : [
-          ["G", 31, -42],
-          ["H", 22, -37],
-          ["H", 24, 32],
-          ["I", 22, 34],
+          ["G", 60, -42],
+          ["H", 50, -36],
+          ["H", 48, 28],
+          ["I", 40, 34],
           ["D", -20, -40],
           ["E", -24, -36],
           ["E", -11, 34],
           ["F", -15, 35],
           ["F", -12, 81],
-          ["A", -89, -58],
-          ["C", -92, 76],
+          ["A", -113, -58],
+          ["C", -116, 76],
         ];
   for (const [id, x, z] of outs) {
     const flag = map.sectors.find((s) => s.id === id)!;

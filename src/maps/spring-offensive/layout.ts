@@ -1,4 +1,5 @@
 import type { Vec } from "../../engine/vec";
+import type { PhaseSpawn } from "../../map";
 import { springPlaces, wideSpringPlaces } from "../../job-places";
 import type { GunCarPlan } from "../../gun-cars";
 import { wideSpringGunCars } from "./gun-cars";
@@ -8,14 +9,31 @@ import { wideSpringGunCars } from "./gun-cars";
 // (src/spring-offensive-map.ts builds the field from one of these).
 //
 // `today` is the field players fight on. `wide`, on trial (src/wide-flags.ts),
-// stands the outer lanes 20 m nearer the edges of the same field, and brings
-// the tank lane and the covered ways into the open ground that leaves between
-// the lanes.
+// stands the outer lanes 20 m nearer the edges, and brings the tank lane and the
+// covered ways into the open ground that leaves between the lanes. It is also
+// 64 m longer from front to back, with that much more ground between one row of
+// flags and the next: `along` says where a place on today's field lies on it.
 type Gap = [number, number];
 type Spread = Vec & { half: number };
 /** A way out of a covered way: at x, z on its middle, to the north (-1) or the south, its foot `off` metres out. */
 type WayOut = [x: number, z: number, direction: 1 | -1, off: number];
 export interface SpringLayout {
+  /** Metres from front to back: a multiple of 16. */
+  playWidth: number;
+  /** Where a place this far along today's field lies on this one. */
+  along: (x: number) => number;
+  /** Where each side comes back on the attack while each row of flags is fought over, west and east. */
+  phaseSpawns: { blue: number; red: number }[];
+  /** Where Germany stands until the whistle, when not at its first spawn. */
+  formUp?: PhaseSpawn;
+  clock: { start: number; perPhase: number };
+  /** Domination's two spawns. Half a metre decides who takes the first flags. */
+  evenSpawns: [number, number];
+  /** Where each batch of cover scraps between the lines begins, and how many shell holes lie how far from the middle. */
+  scraps: number[];
+  scars: { count: number; near: number; far: number };
+  /** Anti-tank guns, when not where src/field-guns.ts plans them. */
+  fieldGuns?: { team: "blue" | "red"; x: number; z: number; yaw: number }[];
   sites: Record<
     "keep" | "hq" | "railhead" | "brickworks" | "windmill" | "quarry" | "hill" | "lane" | "shellDump" | "kitchen" | "howitzer",
     Vec
@@ -61,6 +79,17 @@ const bank = 2.4;
 
 const todayLane = { z0: 57, z1: 67 };
 export const today: SpringLayout = {
+  playWidth: 288,
+  along: (x) => x,
+  phaseSpawns: [
+    { blue: -62, red: 92 },
+    { blue: -80, red: 60 },
+    { blue: -134, red: -34 },
+  ],
+  clock: { start: 420, perPhase: 260 },
+  evenSpawns: [-62.5, 89.5],
+  scraps: [-26],
+  scars: { count: 64, near: 33, far: 62 },
   sites: {
     keep: { x: -88, z: -44 },
     hq: { x: -90, z: -6 },
@@ -177,17 +206,66 @@ export const today: SpringLayout = {
   dumpAttack: { blue: { x: 78, z: -30, half: 34 }, red: { x: 133, z: 6, half: 24 } },
 };
 
+// The village stays; the redoubts move 30 m east of it and Germany's lines 32 m,
+// the British posts 12 m west and the battle zone and all behind it 24 m.
+const stretch: [from: number, to: number][] = [
+  [-144, -176],
+  [-126, -150],
+  [-66, -90],
+  [-38, -50],
+  [-26, -26],
+  [26, 26],
+  [36, 66],
+  [56, 86],
+  [78, 110],
+  [138, 170],
+  [144, 176],
+];
+const stretched = (x: number) => {
+  const i = Math.max(
+      1,
+      stretch.findIndex(([from]) => x <= from),
+    ),
+    [a, a2] = stretch[i - 1],
+    [b, b2] = stretch[i];
+  return a2 + ((x - a) * (b2 - a2)) / (b - a);
+};
+const moved = <T extends Vec>(p: T): T => ({ ...p, x: stretched(p.x) });
+
 export const wide: SpringLayout = {
+  playWidth: 352,
+  along: stretched,
+  phaseSpawns: [
+    { blue: -36, red: 124 },
+    { blue: -82, red: 62 },
+    { blue: -160, red: -58 },
+  ],
+  // The support trench, at the back of Germany's first line (Cody, 2026-12-30): its men go up through
+  // the trenches while the guns fire.
+  formUp: { x: 158, z: 0, trench: true },
+  // Dug in ahead of the British redoubts' rear, and between Germany's two trenches.
+  fieldGuns: [
+    { team: "blue", x: 58, z: -30, yaw: Math.PI / 2 },
+    { team: "blue", x: 58, z: 38, yaw: Math.PI / 2 },
+    { team: "red", x: 144, z: -28, yaw: -Math.PI / 2 },
+    { team: "red", x: 140, z: 38, yaw: -Math.PI / 2 },
+  ],
+  clock: { start: 420, perPhase: 260 },
+  evenSpawns: [-86.5, 121.5],
+  scraps: [-26, 34, -84],
+  scars: { count: 84, near: 45, far: 92 },
   sites: {
-    ...today.sites,
-    keep: { x: -88, z: -68 },
-    railhead: { x: -88, z: 66 },
+    hq: { x: -114, z: -6 },
+    hill: { x: 70, z: 0 },
+    howitzer: { x: 147, z: 24 },
+    keep: { x: -112, z: -68 },
+    railhead: { x: -112, z: 66 },
     brickworks: { x: -6, z: -67 },
     windmill: { x: 4, z: 66 },
-    quarry: { x: 46, z: -66 },
-    lane: { x: 48, z: 66 },
-    shellDump: { x: 113, z: -60 },
-    kitchen: { x: 113, z: 66 },
+    quarry: { x: 76, z: -66 },
+    lane: { x: 78, z: 66 },
+    shellDump: { x: 145, z: -60 },
+    kitchen: { x: 145, z: 66 },
   },
   tankLane: { z0: 42, z1: 52 },
   postGaps: [
@@ -212,18 +290,18 @@ export const wide: SpringLayout = {
     { x: -28, z: -38 },
     { x: -50, z: -36 },
     { x: -70, z: -38 },
-  ],
+  ].map(moved),
   hollowRoad: [
     { x: 78, z: 30 },
     { x: 32, z: 30 },
     { x: 12, z: 33 },
     { x: -10, z: 34 },
     { x: -24, z: 33 },
-  ],
+  ].map(moved),
   oldCutting: [
     { x: 44, z: 81 },
     { x: -66, z: 81 },
-  ],
+  ].map(moved),
   toKeep: [
     { x: -74.3, z: -38 },
     { x: -74.3, z: -46 },
@@ -231,30 +309,30 @@ export const wide: SpringLayout = {
     { x: -71.4, z: -54 },
     { x: -89, z: -54 },
     { x: -89, z: -58 },
-  ],
+  ].map(moved),
   toRailhead: [
     { x: -71, z: 81 },
     { x: -71, z: 76 },
     { x: -92, z: 76 },
-  ],
+  ].map(moved),
   northOuts: [
-    [58, -38.5, -1, 2],
+    [88, -38.6, -1, 2],
     // Behind the quarry and the hill, then behind the brickworks and the village.
-    [31, -39.5, -1, 2],
-    [22, -40, 1, 2],
+    [60, -39.1, -1, 2],
+    [50, -39.3, 1, 2],
     [-20, -38, -1, 2],
     [-24, -38, 1, 2],
-    [-54, -36.5, -1, 2],
+    [-76, -36.4, -1, 2],
   ],
   roadOuts: [
-    [26, 31, -1, 2],
-    [20, 32, 1, 2],
+    [48, 30.7, -1, 2],
+    [40, 31.2, 1, 2],
     [-11, 34, -1, 2],
     [-15, 33.5, 1, 2],
   ],
-  keepSlope: { ramp: { x: -89, z: -58, w: 3, d: 7, high: 1.2, direction: -1 }, floor: { x: -89, z: -59, w: 3, d: 7 } },
+  keepSlope: { ramp: { x: -113, z: -58, w: 3, d: 7, high: 1.2, direction: -1 }, floor: { x: -113, z: -59, w: 3, d: 7 } },
   // Into the railway cutting itself, beside the flag.
-  railheadSlope: { ramp: { x: -92, z: 72, w: 4, d: 7, high: 1.3, direction: -1 }, floor: { x: -92, z: 71, w: 4, d: 7 } },
+  railheadSlope: { ramp: { x: -116, z: 72, w: 4, d: 7, high: 1.3, direction: -1 }, floor: { x: -116, z: 71, w: 4, d: 7 } },
   railBarrels: 2.5,
   comms: {
     blue: [
@@ -276,16 +354,16 @@ export const wide: SpringLayout = {
   ],
   // Those that stood at the edges, where the flags are now, cover the way between lanes instead.
   copses: [
-    [-54, -54, 16],
-    [88, -56, 14],
-    [-126, -30, 10],
-    [66, 62, 10],
-    [-28, 61, 8],
+    [-74, -54, 16],
+    [112, -52, 14],
+    [-150, -30, 10],
+    [98, 62, 10],
+    [-34, 61, 8],
   ],
   jobPlaces: wideSpringPlaces,
   gunCars: wideSpringGunCars,
   ctfPosts: [-66, 64],
-  gunRaid: { blue: { x: -130, z: 28, half: 24 }, red: { x: -32, z: 48, half: 34 } },
-  dumpDefence: { red: { x: 135, z: -34, half: 24 }, blue: { x: 58, z: -44, half: 40 } },
-  dumpAttack: { blue: { x: 78, z: -48, half: 34 }, red: { x: 133, z: -20, half: 24 } },
+  gunRaid: { blue: { x: -156, z: 28, half: 24 }, red: { x: -56, z: 48, half: 34 } },
+  dumpDefence: { red: { x: 167, z: -34, half: 24 }, blue: { x: 90, z: -44, half: 40 } },
+  dumpAttack: { blue: { x: 110, z: -48, half: 34 }, red: { x: 165, z: -20, half: 24 } },
 };

@@ -126,7 +126,7 @@ const fronts = new WeakMap<MapDefinition, Map<string, SpawnFront>>();
 export function spawnFront(map: MapDefinition, team: Team, s: PhaseSpawn = map.spawn[team]): SpawnFront {
   let cache = fronts.get(map);
   if (!cache) fronts.set(map, (cache = new Map()));
-  const key = `${team}:${s.x},${s.z},${s.half ?? ""}`;
+  const key = `${team}:${s.x},${s.z},${s.half ?? ""}${s.trench ? "t" : ""}`;
   const known = cache.get(key);
   if (known) return known;
   const m = spawnFrontRules.edgeMargin;
@@ -148,7 +148,7 @@ export function spawnFront(map: MapDefinition, team: Team, s: PhaseSpawn = map.s
     z1 = s.z;
   while (z0 - 1 >= lo && land(z0 - 1)) z0--;
   while (z1 + 1 <= hi && land(z1 + 1)) z1++;
-  const trenches = spawnsInTrenches(map) ? spawnTrenches(map, team, s, s.half ? lo : -limit, s.half ? hi : limit) : [];
+  const trenches = s.trench || spawnsInTrenches(map) ? spawnTrenches(map, team, s, s.half ? lo : -limit, s.half ? hi : limit) : [];
   const front: SpawnFront = trenches.length
     ? { x: trenchStandX(trenches[0].line, s.z), z0: trenches[0].z0, z1: trenches[0].z1, trenches }
     : { x: s.x, z0, z1 };

@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
+import { botCommand } from "./bot-brain";
 import { gunCarRules } from "./bot-gun-car";
 import { WorldCollision } from "./collision-world";
 import { ctfMap } from "./ctf";
 import { withGunCars } from "./gun-cars";
-import { blocked, dist } from "./map";
+import { blocked, dist, groundHeight } from "./map";
 import { routesJoin } from "./navigation";
-import { dominationMap, phaseSpawn } from "./offensive";
+import { dominationMap, phaseSpawn, teamSpawn } from "./offensive";
 import { ordersMap } from "./orders";
 import { carGround, shedAt } from "./sidecar";
 import { Game } from "./simulation";
@@ -27,8 +28,8 @@ test("players keep today's flags while the others are on trial", () => {
   expect(Math.max(...gaps(springOffensiveMap))).toBeLessThan(56);
 });
 
-test("the same field, with every flag a good way from its neighbours and clear of the edge", () => {
-  expect(wide.playArea).toEqual(springOffensiveMap.playArea);
+test("a longer field, with every flag a good way from its neighbours and clear of the edge", () => {
+  expect(wide.playArea).toEqual({ ...springOffensiveMap.playArea, width: 352 });
   expect(wide.sectors.map((s) => [s.id, s.name])).toEqual(springOffensiveMap.sectors.map((s) => [s.id, s.name]));
   expect(Math.min(...gaps(wide))).toBeGreaterThan(60);
   for (const s of wide.sectors) expect(Math.abs(s.z), s.id).toBeLessThan(wide.playArea!.depth / 2 - 16);
@@ -66,4 +67,21 @@ test("the machine-gun cars on trial reach every flag from their posts here too",
         ).toBe(true);
     }
   }
+}, 120_000);
+
+test("the attack starts in the support trench, and is up at its jump-off trench by the whistle", () => {
+  const g = new Game(new WorldCollision(wide), true, 480 * 30, 3, undefined, { map: wide, teamSize: 20, humanPlayerIds: [], tanks: false }),
+    red = g.players.filter((p) => p.team === "red"),
+    { formUp, phases } = wide.offensive!,
+    first = phases[0].spawn!.red!.x;
+  for (const p of red) {
+    expect(Math.abs(p.x - formUp!.x), String(p.teamIndex)).toBeLessThan(6);
+    expect(groundHeight(p.x, p.z, wide), String(p.teamIndex)).toBeLessThan(1);
+  }
+  while (g.tick < g.offensive!.zeroHour!.at) g.step(botCommand(g, g.players[0]));
+  const up = red.filter((p) => p.hp > 0 && p.x < first + 12);
+  expect(up.length).toBeGreaterThan(red.length * 0.8);
+  // From then on they come back at their usual place.
+  g.step(botCommand(g, g.players[0]));
+  expect(teamSpawn(g, "red")).toEqual(phases[0].spawn!.red);
 }, 120_000);

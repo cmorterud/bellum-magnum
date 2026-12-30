@@ -160,14 +160,14 @@ export const squadOnSide = (g: Pick<Game, "players" | "humanPlayerIds">, team: T
 export const onHisFeet = (p: Soldier | undefined): p is Soldier => !!p && p.hp > 0 && !p.downed && !p.aloft;
 
 /** Where the squad is safe: flags its side holds away from the place, or its own return point. */
-export function jobHomes(g: Pick<Game, "map" | "job" | "sectors" | "offensive">, from = jobPlace(g)): Vec[] {
+export function jobHomes(g: Pick<Game, "map" | "job" | "sectors" | "offensive" | "tick">, from = jobPlace(g)): Vec[] {
   const { team, kind } = g.job!,
     flags = g.sectors.filter(
       (s) => s.owner === team && !s.contested && dist(s, from) >= (kind === "guns" ? jobRules.homeFrom : menRules.from),
     );
   return flags.length ? flags : [teamSpawn(g, team)];
 }
-export const nearestHome = (g: Pick<Game, "map" | "job" | "sectors" | "offensive">, p: Vec): Vec =>
+export const nearestHome = (g: Pick<Game, "map" | "job" | "sectors" | "offensive" | "tick">, p: Vec): Vec =>
   jobHomes(g).reduce((a, b) => (dist(p, b) < dist(p, a) ? b : a));
 
 /** What a man can do where he stands: set the bomb, stop it, take their officer or free him. */

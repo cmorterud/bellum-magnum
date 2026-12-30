@@ -150,11 +150,12 @@ export function flagStatus(g: Fought, s: Sector | number): "open" | "taken" | "l
 }
 
 // Where a side deploys now.
-export function teamSpawn(g: Pick<Game, "map" | "offensive"> & { orders?: OrdersState }, team: Team): PhaseSpawn {
+export function teamSpawn(g: Pick<Game, "map" | "offensive" | "tick"> & { orders?: OrdersState }, team: Team): PhaseSpawn {
   if (g.orders) return orderSpawn(g, team);
   const plan = g.map.offensive,
     o = g.offensive;
   if (!plan || !o) return g.map.spawn[team];
+  if (plan.formUp && team === plan.attacker && g.tick <= (o.zeroHour?.at ?? 0)) return plan.formUp;
   return phaseSpawn(g.map, o.phase, team);
 }
 // Where a lane's soldiers come back: behind its own front, or a step further
