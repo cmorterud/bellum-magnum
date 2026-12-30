@@ -7,6 +7,8 @@ import { buttons } from "./buttons";
 import type { MapDefinition } from "../map";
 import { type JobNotices, jobPrompt } from "../job-view";
 import { isSniper } from "../loophole-plate";
+import { suppliesOf } from "../engineer-works";
+import { canOpenBuilding } from "./hold-view";
 import type { ControlSettings } from "../controls";
 import { fieldGunSpecs } from "../field-gun-stats";
 import { loadingFor } from "../field-guns";
@@ -577,6 +579,8 @@ export function hud(host: HudHost, now: number) {
           : `${deployKey} · ${mortar ? `SET UP MORTAR · ${packed?.ammo ?? mortarRules.bombs} BOMBS` : "SET UP GUN"}`
     }</small>`;
   }
+  if (!gun && !buttons.building && canOpenBuilding(host.game, p) && !host.game.hold)
+    staged.ammo += `<small>SUPPLIES ${suppliesOf(p)}${suppliesOf(p) ? ` · ${deployKey} · BUILD` : " · MORE AFTER YOU DIE"}</small>`;
   const loading = !gun && !nearby && p.hp > 0 ? loadingFor(host.game, p) : undefined;
   if (loading) staged.capture = `<small>STAY HERE · YOU MAKE THIS GUN FIRE FASTER</small>`;
   const pickup = !gun && !nearby && !placement && p.hp > 0 && p.flameKit === undefined && nearestFlame(host.game, p);

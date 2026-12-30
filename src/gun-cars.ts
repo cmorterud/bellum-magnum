@@ -21,12 +21,13 @@ export interface GunCarPlan {
 }
 
 /** Whether this battlefield, as laid out, has a place for gun cars: only on the attack. */
-export const takesGunCars = (map: MapDefinition) => !!map.offensive && !map.mission && !map.hold && !!mapTraits(map).gunCars;
+export const takesGunCars = (map: MapDefinition) => !!map.offensive && !map.mission && !map.hold && !!planOf(map);
+const planOf = (map: MapDefinition) => map.offensive?.gunCars ?? mapTraits(map).gunCars;
 
 /** The same battlefield with its gun cars; one that takes none as it is. */
 export function withGunCars(map: MapDefinition): MapDefinition {
   if (!takesGunCars(map)) return map;
-  const { posts, slopes } = mapTraits(map).gunCars!,
+  const { posts, slopes } = planOf(map)!,
     out: MapDefinition = {
       ...map,
       motorcycles: (["blue", "red"] as const).map((team) => ({ team, ...posts[team][0], posts: posts[team] })),

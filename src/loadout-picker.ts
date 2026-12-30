@@ -26,7 +26,9 @@ import {
   smokesCarried,
   supplyReach,
   type MasteryId,
+  suppliesCarried,
 } from "./class-mastery";
+import { engineerRules, worksOffered } from "./engineer-works";
 import { deedsDone, isEarned, pickMastery, readMastery } from "./mastery-record";
 import { masteryWords } from "./mastery-words";
 import { byClass, classOfLoadout, classRules, type SoldierClass } from "./soldier-classes";
@@ -204,7 +206,8 @@ const signatures: Record<SoldierClass, string[]> = {
     "Medic bots run to downed friends from up to 60 m away",
   ],
   sapper: [
-    "Wire cutters: hold Use at barbed wire to cut through it in 2 s",
+    "Builds sandbags to shoot over, and barbed wire that slows and cuts the enemy",
+    "Wire cutters: hold Use at barbed wire to cut a gap in 2 s. It shows on your side's map",
     "Charges instead of grenades: they break walls and wire, and hurt tanks",
   ],
 };
@@ -253,8 +256,8 @@ const descriptions: Record<Loadout, { name: string; tagline: string; description
   },
   sapper: {
     name: "Engineer",
-    tagline: "Cuts wire and blows up walls",
-    description: "A sapper. Cut through barbed wire, and blow open walls and dugouts with big charges. Has a rifle too.",
+    tagline: "Builds cover, cuts wire, blows up walls",
+    description: "A sapper. Put up sandbags and barbed wire, cut the enemy's wire for your side, and blow open walls. Has a rifle too.",
   },
   antiTank: {
     name: "Anti-tank",
@@ -337,6 +340,16 @@ export function kitDetail(
         ]
       : []),
     ...(cls === "sapper" ? [{ name: "Wire cutters", icon: "cutters" as const, detail: "Hold Use at barbed wire to cut it in 2 s" }] : []),
+    ...(cls === "sapper" && worksOffered(map)
+      ? [
+          {
+            name: "Building supplies",
+            icon: "plate" as const,
+            count: suppliesCarried(soldier),
+            detail: `Set-up key: sandbags cost ${engineerRules.cost.sandbags}, barbed wire ${engineerRules.cost.wire}. An ammo box gives more`,
+          },
+        ]
+      : []),
     ...(gasMap(map) ? [{ name: "Gas mask", icon: "mask" as const, detail: "Put it on in gas. You can't aim down the sights in it" }] : []),
     ...(map.artillery !== false
       ? [

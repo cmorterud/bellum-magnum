@@ -99,7 +99,7 @@ import { dominationRules, dominationScoreLimit, flagOccupant } from "./dominatio
 import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ctf";
 import { crewGuns } from "./hold-men";
 import { advanceGunCars, crewCarOnRespawn } from "./bot-gun-car";
-import { build } from "./hold-works";
+import { fieldWork } from "./engineer-works";
 import { advanceHold, callWave, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
 import {
   advanceMission,
@@ -1050,7 +1050,7 @@ export class Game {
       this.weaponStep(p, c, playerControlled, !droppedFlame && !switched);
       if (c.whistle) pressWhistle(this, p, c);
       if (c.valour && spendValour(this, p)) continue;
-      if (c.build && playerControlled) build(this, p, c.build);
+      fieldWork(this, p, c, playerControlled);
       if (c.veterans) callVeterans(this, p, c.veterans);
       if (c.nameSeed !== undefined && playerControlled) takeName(this, p, c.nameSeed);
       if (c.order) giveOrder(this, p);

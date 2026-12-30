@@ -371,7 +371,7 @@ export class ArtilleryMap {
     const level = g.map.fort ? fortLevel(p.y) : undefined;
     if (revision !== this.terrainRevision || level !== this.level) {
       this.level = level;
-      drawTacticalTerrain(this.terrain, g.map, undefined, level);
+      drawTacticalTerrain(this.terrain, g.map, undefined, level, viewerOf(g));
       this.terrainRevision = revision;
     }
     if (callsMade(g.map)) {

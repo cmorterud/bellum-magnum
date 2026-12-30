@@ -28,6 +28,7 @@ import { flagOccupant } from "./domination";
 import { downedBotCommand, rescueBotCommand, dressBotCommand, targetable } from "./downed";
 import { medicBotCommand } from "./medic";
 import { barricadeBotCommand } from "./barricade-men";
+import { engineerBotCommand } from "./bot-engineer";
 import { sapperBotCommand } from "./sapper";
 import { clamp } from "./engine/vec";
 import { botFlareTarget } from "./flares";
@@ -162,6 +163,7 @@ export function carryCommand(c: Command, keepMoving = true): Command {
     equip: undefined,
     loadout: undefined,
     throwSpeed: undefined,
+    build: undefined,
   };
   // Arriving at the last point of its route, stand rather than step past it.
   if (!keepMoving) {
@@ -213,6 +215,7 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
         dressBotCommand(g, p) ??
         medicBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         sapperBotCommand(g, p, () => chooseBotCommand(g, p)) ??
+        engineerBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         barricadeBotCommand(g, p, () => chooseBotCommand(g, p)))) ??
     elbowRoom(
       g,

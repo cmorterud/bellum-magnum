@@ -138,6 +138,10 @@ A machine-gun car a side on Spring Offensive's attack is on trial and off for
 players (`src/gun-cars.ts`; bots drive it by `src/bot-gun-car.ts`). A solo page
 with `?guncars=1` plays it, and `tools/offensive-audit.ts ... cars` measures it.
 
+So is Spring Offensive with its flags farther apart (`src/wide-flags.ts`,
+`?wideflags=1`, `tools/offensive-audit.ts ... wide`). Both fields are built by the
+same code from `src/maps/spring-offensive/layout.ts`.
+
 So are jobs that take the flags of Spring Offensive's south lane in place of
 standing in the ring: clear the road, bring up the tank, blow up the railway gun
 (`src/flag-jobs.ts`, its state in `src/flag-job-state.ts`; bots do them and stop

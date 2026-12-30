@@ -70,7 +70,7 @@ function piecesOf(map: MapDefinition, block: RoadBlock): Box[] {
 /** The same battlefield with its jobs; one that has none as it is. */
 export function withFlagJobs(map: MapDefinition): MapDefinition {
   if (!takesFlagJobs(map)) return map;
-  const plan = mapTraits(map).flagJobs!;
+  const plan = mapTraits(map).flagJobs!(map);
   return {
     ...map,
     flagJobs: plan,

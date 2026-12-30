@@ -94,7 +94,8 @@ import { readParty, type Party } from "./party-id";
 // 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
 // 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
 // 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round. 132: how a player's field gun turns (layFieldGun). 133: the Assault kit and its self-loading rifles. 135: class choices (src/class-mastery.ts).
-export const coopProtocol = 135;
+// 136: engineers build in any battle (src/engineer-works.ts): Soldier.supplies and .working, DestructionChange.gapFor, and wire that cuts.
+export const coopProtocol = 136;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

@@ -131,7 +131,7 @@ export function callGunner(g: Game, p: Soldier) {
     throwAction: null,
     throwUntil: g.tick,
   });
-  p.dressing = p.tending = p.wireCut = p.bagging = undefined;
+  p.dressing = p.tending = p.wireCut = p.working = p.bagging = undefined;
   p.triggerHeld = p.triggerPressed = false;
   p.aloft = true;
   g.emit({ type: "gunner", phase: "up", actor: p.id, team: p.team });

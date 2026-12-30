@@ -140,6 +140,10 @@ export interface SoldierWeapons {
   plateLaid?: boolean;
   // A sapper cutting wire (src/sapper.ts): which length, and ticks cut so far.
   wireCut?: { id: string; ticks: number };
+  // An engineer's supplies this life, when an ammunition box may next add to them, and what he is putting up (src/engineer-works.ts).
+  supplies?: number;
+  nextSupply?: number;
+  working?: { kind: "sandbags" | "wire"; x: number; z: number; yaw: number; ticks: number };
   // Ticks so far at a sandbag wall, putting it up or pulling it down (src/barricades.ts),
   // or at a great moment's charge (src/moments.ts).
   bagging?: number;
@@ -613,7 +617,7 @@ export type Event = { id: number; tick: number } & (
   | { type: "death"; actor: number; report?: DeathReport; killer?: number; fate?: DownedFate }
   | DownedEvent
   // A gunner's ammunition box filled this man's pouches (src/ammo-box.ts).
-  | { type: "resupplied"; actor: number; by: number; rounds: number; grenade: boolean }
+  | { type: "resupplied"; actor: number; by: number; rounds: number; grenade: boolean; supplies?: true }
   // A sapper cut a length of wire (src/sapper.ts).
   | { type: "wireCut"; actor: number; wire: string }
   | StretcherEvent

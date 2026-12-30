@@ -152,6 +152,8 @@ export interface DestructionState {
   tick?: number;
   // Wire belt segments blown apart.
   wire?: Record<string, true>;
+  // Those of them cut by hand, and for which side (src/engineer-works.ts).
+  gaps?: Record<string, "blue" | "red">;
   // Canal swing spans swung shut (src/swing-bridge.ts).
   swings?: Record<string, true>;
   // The battlefield's great moment once it has happened, by its id (src/moments.ts).
@@ -250,6 +252,8 @@ export interface DestructionChange {
   patches: string[];
   // Wire belt segments this explosion cut.
   wire?: string[];
+  // The side whose man cut it by hand.
+  gapFor?: "blue" | "red";
   // Wire a soldier laid (src/hold-works.ts).
   laid?: WireSegment[];
   // Canal swing spans this change swung shut.
@@ -1204,14 +1208,14 @@ export function closeSwing(map: MapDefinition, id: string, at: Point): Destructi
 }
 // A tank rolling over wire belt segments flattens them, or a sapper cuts one
 // through ("cut"). Changes no collision.
-export function crushWire(map: MapDefinition, ids: string[], at: Point, kind: "tank" | "cut" = "tank"): DestructionChange | null {
+export function crushWire(map: MapDefinition, ids: string[], at: Point, gapFor?: "blue" | "red"): DestructionChange | null {
   const state = map.destruction;
   if (!state || !ids.length) return null;
-  for (const id of ids) (state.wire ??= {})[id] = true;
+  markCut(state, ids, gapFor);
   state.revision++;
   return {
     revision: state.revision,
-    kind,
+    kind: gapFor ? "cut" : "tank",
     geometry: false,
     at: { ...at },
     crater: null,
@@ -1219,7 +1223,14 @@ export function crushWire(map: MapDefinition, ids: string[], at: Point, kind: "t
     objects: [],
     patches: [],
     wire: [...ids],
+    ...(gapFor ? { gapFor } : {}),
   };
+}
+function markCut(state: DestructionState, ids: readonly string[], gapFor?: "blue" | "red") {
+  for (const id of ids) {
+    (state.wire ??= {})[id] = true;
+    if (gapFor) (state.gaps ??= {})[id] = gapFor;
+  }
 }
 
 /** A piece as it lies on the ground there now, or at the height it was given. */
@@ -1344,7 +1355,7 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
     replayCover(map, change, bounds);
   } else if (change.objects.length) replayCover(map, change);
   if (change.laid) layWire(map, change.laid);
-  for (const id of change.wire ?? []) (state.wire ??= {})[id] = true;
+  markCut(state, change.wire ?? [], change.gapFor);
   for (const id of change.swings ?? []) (state.swings ??= {})[id] = true;
   if (change.fell) (state.fell ??= {})[change.fell] = true;
   if (change.crater && !state.craters.some((c) => c.id === change.crater!.id)) state.craters.push({ ...change.crater });

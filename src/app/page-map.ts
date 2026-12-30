@@ -18,6 +18,7 @@ import { dominationMap } from "../offensive";
 import { withTrials } from "../battle-trials";
 import { flagJobsOffered, takesFlagJobs } from "../flag-jobs";
 import { gunCarsOffered, takesGunCars } from "../gun-cars";
+import { wideFlagsOffered, wideFlagsOf } from "../wide-flags";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
 import { publicAsset } from "../public-assets";
@@ -32,9 +33,13 @@ export const coopMapFor = (id: unknown) => (isCoopMap(id) ? everyField.find((bat
 const defaultCoopMap = fortVauxMap;
 // A first visit lands on the Spring Offensive (Cody, 2026-12-07): the biggest
 // battle, with the zero hour barrage and the match intro over it.
-export const chosenMap = coopMode
+const usualMap = coopMode
   ? (coopMapFor(requestedMap) ?? defaultCoopMap)
   : (everyField.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
+// Flags farther apart, on trial: ?wideflags=1 in a solo battle (src/wide-flags.ts).
+const wideField =
+  !coopMode && !params.has("draft") && (wideFlagsOffered || params.get("wideflags") === "1") ? wideFlagsOf(usualMap) : undefined;
+export const chosenMap = wideField ?? usualMap;
 // Lay the battlefield out in short slices before anything reads it, so the
 // loading cover boot.ts or the website raised stays live meanwhile.
 coverProgress(0.12, "Reading the map");
@@ -85,6 +90,7 @@ export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chos
 const tries = (name: string, offered: boolean) => !coopMode && !editorPatches && (offered || params.get(name) === "1");
 export const trials = {
   gunCars: tries("guncars", gunCarsOffered) && takesGunCars(laidOut),
+  wideFlags: !!wideField,
   flagJobs: tries("flagjobs", flagJobsOffered) && takesFlagJobs(laidOut),
 };
 export const map = (() => {

@@ -317,7 +317,7 @@ export class Minimap {
     const level = map.fort ? fortLevel(g.localPlayer.y) : this.level;
     if (level !== this.level || (revision !== this.terrainRevision && tick >= this.nextDraw && (!map.fort || this.terrainRevision < 0))) {
       this.level = level;
-      drawTacticalTerrain(this.relief, map, undefined, level);
+      drawTacticalTerrain(this.relief, map, undefined, level, this.viewer);
       this.terrainRevision = revision;
       this.nextDraw = tick + 30;
       this.layGround();

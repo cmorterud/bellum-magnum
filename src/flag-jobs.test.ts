@@ -8,15 +8,18 @@ import type { Vec } from "./engine/vec";
 import { flagJobRules, isKind, jobAt, jobPlan, ringShut, tankJobGoal, tankWantsEscort } from "./flag-job-state";
 import { advanceFlagJobs, blastRoad, flagJobsOffered, workFlagJob } from "./flag-jobs";
 import { flagJobMark, flagJobNews, flagJobPrompt, flagJobRingNote, flagJobTask } from "./flag-jobs-view";
-import { dist, groundHeight } from "./map";
+import { bodyBlocked, dist, groundHeight } from "./map";
+import { pathfind } from "./navigation";
 import { advanceOffensive, laneSpawn } from "./offensive";
 import { ordersRules } from "./orders";
 import { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { advanceTanks } from "./tanks";
+import { wideFlagsOf } from "./wide-flags";
 
-const trial = withTrials(springOffensiveMap, { gunCars: false, flagJobs: true });
+const jobsOnly = { gunCars: false, wideFlags: false, flagJobs: true };
+const trial = withTrials(springOffensiveMap, jobsOnly);
 let g: Game;
 const flag = (id: string) => g.sectors.findIndex((s) => s.id === id);
 const job = (id: string) => jobAt(g, flag(id))!;
@@ -66,10 +69,30 @@ it("is off for players, and only where a map lays it out", () => {
   expect(flagJobsOffered).toBe(false);
   expect(springOffensiveMap.flagJobs).toBeUndefined();
   expect(withTrials(springOffensiveMap, undefined)).toBe(springOffensiveMap);
-  expect(sameTrials(undefined, { gunCars: false, flagJobs: false })).toBe(true);
-  expect(sameTrials(undefined, { gunCars: false, flagJobs: true })).toBe(false);
+  expect(sameTrials(undefined, { ...jobsOnly, flagJobs: false })).toBe(true);
+  expect(sameTrials(undefined, jobsOnly)).toBe(false);
   // The other two lanes keep their rings.
   expect(["G", "D", "A", "H", "E", "B"].some((id) => ringShut(g, flag(id)))).toBe(false);
+});
+
+it.each([
+  ["today's field", springOffensiveMap],
+  ["the wider one", wideFlagsOf(springOffensiveMap)!],
+])("has a place for each job on %s", (_, field) => {
+  const map = withTrials(field, jobsOnly),
+    pieces = map.boxes.filter((b) => b.id?.startsWith("flagjob-")),
+    others = map.boxes.filter((b) => !b.id?.startsWith("flagjob-"));
+  expect(pieces).toHaveLength(6);
+  for (const a of pieces) {
+    expect(others.filter((b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2).map((b) => b.id)).toEqual(
+      [],
+    );
+    expect(dist(a, map.sectors.find((s) => s.id === "I")!)).toBeLessThan(28);
+  }
+  const c = map.sectors.find((s) => s.id === "C")!,
+    { x, z } = map.flagJobs!.spawns!.C.blue!;
+  expect(bodyBlocked(c.x, c.z, groundHeight(c.x, c.z, map), 0.4, map)).toBe(false);
+  for (const from of [-12, 0, 12]) expect(pathfind({ x, z: z + from }, c, map, true).length).toBeGreaterThan(0);
 });
 
 describe("clearing the road", () => {

@@ -73,9 +73,13 @@ export const rifleGrenadesCarried = (p: Kitted) =>
 export const reserveCarried = (p: Kitted & Pick<Soldier, "equippedSlot">, full: number) =>
   p.equippedSlot === "sidearm" ? full : Math.floor(full * (rulesOf(p).reserve ?? 1));
 
+/** What an engineer has to build with each life (src/engineer-works.ts). */
+export const suppliesCarried = (p: Kitted) => (classOfLoadout[p.loadout ?? "rifleman"] === "sapper" ? 4 : 0);
+
 /** Fills him up for a new life, all but the magazine. */
 export function supply(p: Soldier) {
   p.grenades = grenadesCarried(p);
   p.rifleGrenades = rifleGrenadesCarried(p);
   p.smokes = smokesCarried(p);
+  p.supplies = suppliesCarried(p) || undefined;
 }

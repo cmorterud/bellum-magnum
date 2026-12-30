@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { springOffensiveMap, springOffensiveCtf as ctf } from "./spring-offensive-map";
+import { springOffensiveMap, wideSpringOffensiveMap, springOffensiveCtf as ctf } from "./spring-offensive-map";
 import { dominationMap, flagStatus, teamSpawn } from "./offensive";
 import { blocked, dist, groundHeight, walkSegment } from "./map";
 import { Game } from "./simulation";
@@ -17,6 +17,12 @@ const springOffensiveCtf = ctf();
 // Most of these play domination (?mode=domination) on the same ground as
 // attack and defend, the default, which has its own tests at the end.
 const map = dominationMap(springOffensiveMap);
+
+// The field players fight on, and the one on trial with its flags farther apart (src/wide-flags.ts).
+const fields = [
+  ["as it is", springOffensiveMap],
+  ["with its flags farther apart", wideSpringOffensiveMap],
+] as const;
 
 // Building the navigation graph for a field this size takes a few seconds on a busy machine.
 vi.setConfig({ testTimeout: 60000 });
@@ -80,7 +86,7 @@ it("holds Britain's lines in depth and Germany's two, closed at the boundary and
   expect(map.wireBelts!.length).toBeGreaterThan(40);
 });
 
-it("keeps every communication trench and ramp walkable", () => {
+it.each(fields)("keeps every communication trench and ramp walkable, %s", (_, map) => {
   const routes = [...map.terrain!.communicationRoutes!, ...map.terrain!.branchRoutes!];
   expect(map.terrain!.communicationRoutes!.length).toBe(11);
   for (const r of routes) {
@@ -94,7 +100,7 @@ it("keeps every communication trench and ramp walkable", () => {
   }
 });
 
-it("hides a walking man in every covered way, and lets him out of it on the way", () => {
+it.each(fields)("hides a walking man in every covered way, and lets him out of it on the way, %s", (_, map) => {
   expect(map.coveredWays).toHaveLength(3);
   for (const way of map.coveredWays!)
     for (let i = 1; i < way.length; i++) {
@@ -127,18 +133,34 @@ it("hides a walking man in every covered way, and lets him out of it on the way"
     }
   // Out beside or behind each flag, and from there nearly straight to it: a lip
   // of bank across the foot of a slope once sent them 125 m round.
-  for (const [id, x, z] of [
-    ["G", 31, -77],
-    ["H", 24, 32],
-    ["I", 22, 32],
-    ["D", -22, -75],
-    ["E", -11, 36],
-    ["F", -14, 35.5],
-    ["F", -12, 78],
-    ["A", -89, -58],
-    ["C", -92, 76],
-  ] as const) {
-    const flag = springOffensiveMap.sectors.find((s) => s.id === id)!;
+  const outs: [string, number, number][] =
+    map === springOffensiveMap
+      ? [
+          ["G", 31, -77],
+          ["H", 24, 32],
+          ["I", 22, 32],
+          ["D", -22, -75],
+          ["E", -11, 36],
+          ["F", -14, 35.5],
+          ["F", -12, 78],
+          ["A", -89, -58],
+          ["C", -92, 76],
+        ]
+      : [
+          ["G", 31, -42],
+          ["H", 22, -37],
+          ["H", 24, 32],
+          ["I", 22, 34],
+          ["D", -20, -40],
+          ["E", -24, -36],
+          ["E", -11, 34],
+          ["F", -15, 35],
+          ["F", -12, 81],
+          ["A", -89, -58],
+          ["C", -92, 76],
+        ];
+  for (const [id, x, z] of outs) {
+    const flag = map.sectors.find((s) => s.id === id)!;
     const path = pathfind({ x, z }, flag, map);
     expect(path.length, id).toBeGreaterThan(0);
     const walk = path.reduce((n, p, i) => n + dist(i ? path[i - 1] : { x, z }, p), 0);
@@ -153,7 +175,7 @@ it("hides a walking man in every covered way, and lets him out of it on the way"
     [2, "C"],
   ] as const) {
     const way = map.coveredWays![k],
-      flag = springOffensiveMap.sectors.find((s) => s.id === id)!;
+      flag = map.sectors.find((s) => s.id === id)!;
     expect(pathfind({ x: 92, z: 0 }, way[0], map).length).toBeGreaterThan(0);
     expect(pathfind(way.at(-1)!, flag, map).length, id).toBeGreaterThan(0);
   }

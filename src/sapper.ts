@@ -8,6 +8,7 @@ import { crushWire, grenadeExplosionProfile, type ExplosionProfile } from "./des
 import type { WireSegment } from "./map";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
+import { gapCut } from "./engineer-works";
 import { classOf } from "./soldier-classes";
 
 export const sapperRules = {
@@ -96,8 +97,9 @@ export function updateWireCutting(g: Game, p: Soldier, c: Command): boolean {
   c.fire = c.aim = c.sprint = c.grenade = c.smoke = false;
   if (p.wireCut.ticks >= sapperRules.cutTicks) {
     p.wireCut = undefined;
-    const change = crushWire(g.map, [segment.id], { x: segment.x, y: p.y, z: segment.z }, "cut");
+    const change = crushWire(g.map, [segment.id], { x: segment.x, y: p.y, z: segment.z }, p.team);
     if (change) g.applyDestruction(p.id, change);
+    gapCut(g, p, segment.id);
     g.emit({ type: "wireCut", actor: p.id, wire: segment.id });
   }
   return true;

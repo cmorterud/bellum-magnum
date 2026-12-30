@@ -1,0 +1,15 @@
+// Spring Offensive with its flags farther apart, on the same field: about 66 m
+// between neighbours instead of 40 to 55 (src/maps/spring-offensive/layout.ts).
+//
+// On trial, and off for players until Cody has walked round it (2026-12-30). A
+// solo page with ?wideflags=1 plays it, in any mode; nothing in the game links
+// there. No online room has it. To give it to everybody: build
+// `springOffensiveMap` from the `wide` layout, drop the other one with this
+// file, and raise coopProtocol.
+import type { MapDefinition } from "./map";
+import { springOffensiveMap, wideSpringOffensiveMap } from "./spring-offensive-map";
+
+export const wideFlagsOffered: boolean = false;
+
+/** This battlefield with its flags farther apart, or undefined where there is no such thing to try. */
+export const wideFlagsOf = (map: MapDefinition) => (map === springOffensiveMap ? wideSpringOffensiveMap : undefined);

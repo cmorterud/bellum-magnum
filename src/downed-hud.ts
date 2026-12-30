@@ -6,7 +6,8 @@ import { isMedic, medicRules, patientInReach } from "./medic";
 import { sapperRules, wireInReach } from "./sapper";
 import { shownName } from "./soldier-names";
 import { partyOf } from "./stretcher";
-import { dist } from "./map";
+import { engineerRules, wireHurts } from "./engineer-works";
+import { dist, enemyWire } from "./map";
 import { momentPrompt } from "./moment-view";
 import { soldierHealth } from "./weapon-stats";
 import type { Game } from "./simulation";
@@ -68,6 +69,8 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   // A sapper at the wire (src/sapper.ts).
   if (p.wireCut) return `<small>CUTTING WIRE · KEEP HOLDING ${use}</small>${bar(p.wireCut.ticks / sapperRules.cutTicks)}`;
   if (wireInReach(g, p)) return `<small class="care-prompt">HOLD ${use} · CUT WIRE</small>`;
+  // An engineer at work (src/engineer-works.ts).
+  if (p.working) return `<small>BUILDING · STAND STILL</small>${bar(p.working.ticks / engineerRules.ticks[p.working.kind])}`;
   // The charge of the battlefield's great moment (src/moments.ts).
   const charge = momentPrompt(g, p, use);
   if (charge)
@@ -87,6 +90,7 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   if (patient) return `<small class="care-prompt">HOLD ${use} · HEAL ${shownName(g, patient).toUpperCase()}</small>`;
   const post = p.hp < soldierHealth ? aidPostAt(aidPostsOpen(g), p) : undefined;
   if (post) return `<small>AID POST · HEALING</small>${bar(p.hp / soldierHealth)}`;
+  if (wireHurts(g) && enemyWire(p.x, p.z, g.map, p.team)) return `<small class="care-prompt">WIRE CUTS YOU · FIND A GAP</small>`;
   return "";
 }
 

@@ -63,7 +63,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
 .list > li { border-top: 1px solid var(--line); padding: 12px 0; }
 .list small, details small { display: block; color: var(--muted); font-size: 15px; }
 .tag { display: inline-block; padding: 0 8px; border-radius: 3px; background: var(--panel); color: var(--text); font-size: 15px; }
-.tag.playing { background: var(--gold); color: #1d1705; } .tag.bad { background: var(--bad); color: #fff; }
+.tag.playing { background: var(--gold); color: #1d1705; } .tag.here, .tag.loading { background: var(--bar); color: #06121f; } .tag.bad { background: var(--bad); color: #fff; }
 summary { cursor: pointer; }
 .list > li > details > summary { list-style-position: outside; margin-left: 18px; }
 .story { margin: 8px 0 4px 18px; padding-left: 14px; border-left: 2px solid var(--line); }
@@ -106,7 +106,7 @@ input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; acce
   .pick button { min-height: 32px; padding: 0 8px; }
   .bars { height: 90px; }
   th, td { padding: 5px 0 5px 8px; }
-  .board .tag:not(.playing, .bad) { background: var(--bg); }
+  .board .tag:not(.playing, .here, .loading, .bad) { background: var(--bg); }
   .list > li { padding: 8px 0; }
   .table summary { padding: 6px 0; }
   .story li { font-size: 14px; }
@@ -235,10 +235,11 @@ function visit(v) {
   return put("li", "", d);
 }
 const sorts = { error: "In the game", lost: "Page crashed", server: "Server", failed: "Did not open", csp: "Blocked by the site's own rules" };
-const old = (e) => e.build && latest.build && !e.build.startsWith(latest.build) && !latest.build.startsWith(e.build);
+const fromNow = (e) => e.current == null || !e.build ? "" : e.current ? e.current + " from the current version" : "None from the current version";
 const error = (e) => put("li", "", make("span", sorts[e.kind] ?? e.kind, "tag"), " " + e.message,
   make("small", plural(e.reports, "report") + " this week, " + e.today + " in the last day, latest " + ago(latest.at / 1000 - e.last)),
-  make("small", [place(e.map), e.kind === "server" ? "" : device(e), e.place, old(e) ? "last seen in an older version" : ""].filter(Boolean).join(", ")));
+  make("small", [place(e.map), e.kind === "server" ? "" : device(e), e.place, ].filter(Boolean).join(", ")),
+  make("small", [fromNow(e), e.kind === "lost" ? "A crash is reported on the player's next visit, so it happened before that" : ""].filter(Boolean).join(". ")));
 const answer = (a) => {
   const b = make("button", "Delete");
   b.type = "button";

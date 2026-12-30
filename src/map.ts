@@ -282,6 +282,8 @@ export interface OffensivePlan {
   // Where such a squad may be sent for an enemy officer or a cut-off patrol (src/job-men.ts):
   // whichever of them lie behind the enemy's line at the time.
   jobPlaces?: Vec[];
+  /** Where the machine-gun cars on trial stand, when not where the map's traits say (src/gun-cars.ts). */
+  gunCars?: import("./gun-cars").GunCarPlan;
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };
@@ -1152,7 +1154,9 @@ export function inBoundaryWire(x: number, z: number, map: MapDefinition) {
 export type WireSegment = { id: string; team: "blue" | "red"; x: number; z: number; w: number; d: number; broken?: boolean };
 // Inside the boundary belt, or an intact segment of the enemy's belt.
 export function inWire(x: number, z: number, map: MapDefinition, team?: "blue" | "red") {
-  if (inBoundaryWire(x, z, map)) return true;
+  return inBoundaryWire(x, z, map) || enemyWire(x, z, map, team);
+}
+export function enemyWire(x: number, z: number, map: MapDefinition, team?: "blue" | "red") {
   const cut = map.destruction?.wire;
   return !!map.wireBelts?.some((b) => b.team !== team && !cut?.[b.id] && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2);
 }
