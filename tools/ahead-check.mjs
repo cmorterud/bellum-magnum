@@ -90,6 +90,9 @@ const cases = {
     if (sent.length) throw Error(`the battle sent something before Play: ${sent.join(", ")}`);
     const loud = await hidden(page).evaluate(() => window.__sounds ?? 0);
     if (loud) throw Error(`${loud} sounds were started before Play`);
+    // For whoever reads the log: how smoothly the website ran beside it. Not a limit, as a runner is as busy as it is.
+    const late = await page.evaluate(() => window.__late);
+    console.log(`     website frames over 0.1 s while it was built: ${late.map(([ms, at]) => `${ms} ms at ${at} s`).join(", ") || "none"}`);
     await press(page);
     await runs(page, "railhead", true);
     // He leaves: the website again, and not inside the battle's frame.
@@ -121,6 +124,15 @@ const cases = {
     await read(page, built(page));
     await press(page);
     await runs(page, "sawmill", true);
+  },
+  /** Another mode on the same map. */
+  async mode(page) {
+    await read(page, built(page));
+    await pick(page, "ctf");
+    await press(page);
+    await runs(page, "railhead", false);
+    const played = await page.mainFrame().evaluate(() => window.__battle().game.scoring);
+    if (played !== "ctf") throw Error(`picked capture the flag, got ${played}`);
   },
   /** The other side and a harder enemy are not in the address: the battle must have them all the same. */
   async sides(page) {
@@ -208,8 +220,16 @@ try {
       errors = [];
     page.on("pageerror", (error) => !/ahead-check/.test(error.message) && errors.push(error.message));
     page.on("request", (request) => request.method() !== "GET" && sent.push(request.url()));
-    // Every sound the page starts, counted.
+    // Every sound the page starts, counted, and every frame that came late.
     await page.addInitScript(() => {
+      window.__late = [];
+      let last = performance.now();
+      const frame = (now) => {
+        if (now - last > 100) window.__late.push([Math.round(now - last), (last / 1000).toFixed(1)]);
+        last = now;
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
       const start = AudioScheduledSourceNode.prototype.start;
       AudioScheduledSourceNode.prototype.start = function (...when) {
         window.__sounds = (window.__sounds ?? 0) + 1;
@@ -223,7 +243,8 @@ try {
     });
     let trouble;
     try {
-      await page.goto(home);
+      // The full picture once, as a good computer has it.
+      await page.goto(what === "ready" ? home.replace("quality=low", "quality=high") : home);
       await page.waitForSelector("#hero-deploy:not([disabled])");
       await play(page, { sent });
       if (errors.length) trouble = errors.join("; ");
