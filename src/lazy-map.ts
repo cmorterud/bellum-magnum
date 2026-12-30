@@ -67,6 +67,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   rollingStock: 0,
   mine: 0,
   moment: 0,
+  flagJobs: 0,
   captureTicks: 0,
   scoring: 0,
   offensive: 0,

@@ -13,7 +13,7 @@
 //                                              real phone has) dies once the battle is drawn
 //
 // --auto tries the "Auto move" switch instead (src/auto-walk.ts): it starts off, and he goes by himself while it is on.
-// --map fort-vaux (or sawmill) picks that battle on the first page; without it, Railhead.
+// --map fort-vaux (or zeppelin, sawmill) picks that battle on the first page; without it, Railhead.
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
 // Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
 // a real phone is: the simulator uses the Mac's own chips.

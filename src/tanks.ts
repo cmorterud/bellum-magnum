@@ -13,9 +13,10 @@
 // that stops bullets, and its crew bail out. Tanks also ditch in gaps too
 // wide to bridge, such as shell-widened trenches, and now and then stall.
 import { tankWaits } from "./lull";
+import { tankWantsEscort } from "./flag-job-state";
+import { tankObjective } from "./tank-objective";
 import { sceneHolds } from "./phase-scenes";
 import { smokeHides } from "./smoke";
-import { objectiveOpen } from "./offensive";
 import { angleDelta } from "./awareness";
 import { carriedFlag } from "./ctf";
 import { crushWire, damageVegetation, type DestructionChange, type ExplosionProfile } from "./destruction";
@@ -1518,22 +1519,6 @@ function clearAhead(g: Game, t: Tank, heading: number) {
   return true;
 }
 
-// A bot commander: make for the nearest flag not yet held, stop short of it,
-// and shoot whatever enemy it can see.
-export function tankObjective(g: Game, team: Team, from: Vec): Vec | undefined {
-  const ctf = g.scoring === "ctf";
-  const sectors = g.sectors.filter((s) => (ctf ? s.home !== team : (s.owner !== team || s.contested) && objectiveOpen(g, s)));
-  // A tank can't take a flag itself, so it goes where the fight is: an
-  // enemy-held or contested flag before a quiet neutral one its infantry
-  // may never come to (the Spring Offensive's rear flags behind the spawn).
-  const fought = ctf ? sectors : sectors.filter((s) => (s.owner && s.owner !== team) || s.contested);
-  const pick =
-    (fought.length ? fought : sectors.length ? sectors : g.sectors.filter((s) => s.home !== team)).sort(
-      (a, b) => dist(a, from) - dist(b, from),
-    )[0] ?? g.sectors[0];
-  return pick ? { x: pick.x, z: pick.z } : undefined;
-}
-
 export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
   const c = idle();
   c.yaw = p.yaw;
@@ -1592,7 +1577,7 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
   }
   const goal = bot.objective;
   if (!goal || !mobile(t)) return c;
-  if (tankWaits(g, t)) {
+  if (tankWaits(g, t) || tankWantsEscort(g, t)) {
     // Standing still on purpose is not being stuck.
     bot.best = undefined;
     bot.check = { x: t.x, z: t.z, tick: g.tick, yaw: t.yaw };

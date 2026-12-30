@@ -449,6 +449,8 @@ export interface MapDefinition {
   canal?: Canal;
   // The one great thing players can bring about here (src/moments.ts).
   moment?: MomentPlan;
+  // Jobs that take its flags (src/flag-jobs.ts).
+  flagJobs?: import("./flag-job-state").FlagJobsPlan;
   // The ground goes on past the laid-out terrain, over the same `terrain.hill`:
   // rounds fly over it and men and horses may cross it (src/beersheba-map.ts).
   open?: true;

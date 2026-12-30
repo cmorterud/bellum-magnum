@@ -1,8 +1,9 @@
 // Offline all-bot attack and defend matches. Bundle with esbuild for Node:
 //   npx esbuild tools/offensive-audit.ts --bundle --platform=node --format=esm --outfile=<out>.mjs
-//   node <out>.mjs <map> <seed> [teamSize] [cars] [wide]
+//   node <out>.mjs <map> <seed> [teamSize] [cars] [wide] [jobs]
 // With `cars`, each side has its machine-gun car (src/gun-cars.ts), and what the cars did.
 // With `wide`, Spring Offensive's flags stand farther apart (src/wide-flags.ts).
+// With `jobs`, the flags that have a job fall to it (src/flag-jobs.ts), and how each one went.
 // Prints the winner, how many phases fell and when, what each side lost, the seconds from coming
 // back to a man's first shot, and the enemies within 40 m of him.
 import { Game } from "../src/simulation";
@@ -16,7 +17,7 @@ import { supportsTanks } from "../src/tanks";
 import { verdunOffensiveMap } from "../src/verdun-map";
 import { ypresMap } from "../src/ypres-map";
 import { villageOffensiveMap } from "../src/village-map";
-import { withGunCars } from "../src/gun-cars";
+import { withTrials } from "../src/battle-trials";
 import { wideFlagsOf } from "../src/wide-flags";
 const maps = {
   "spring-offensive": springOffensiveMap,
@@ -29,7 +30,7 @@ const [id = "spring-offensive", seedText = "12345", sizeText, ...tries] = proces
 const usual = maps[id as keyof typeof maps];
 const laidOut = (tries.includes("wide") && wideFlagsOf(usual)) || usual;
 if (!laidOut) throw Error(`Unknown map ${id}; one of ${Object.keys(maps).join(", ")}`);
-const map = tries.includes("cars") ? withGunCars(laidOut) : laidOut;
+const map = withTrials(laidOut, { gunCars: tries.includes("cars"), wideFlags: false, flagJobs: tries.includes("jobs") });
 const seed = Number(seedText);
 const g = new Game(
   new WorldCollision(map),
@@ -50,7 +51,8 @@ const deaths = { blue: 0, red: 0 },
   phases: number[] = [];
 let captures = 0,
   most = 0;
-const log: string[] = [];
+const log: string[] = [],
+  jobs: string[] = [];
 const side = () => ({ wrecks: 0, ranDown: 0, carKills: 0, crewDeaths: 0, boarded: 0, metres: 0, driving: 0, covering: 0, stuck: 0 });
 const cars = { blue: side(), red: side() };
 let slowest = 0;
@@ -105,6 +107,7 @@ while (g.phase === "playing") {
       if (e.phase === "board") cars[e.team].boarded++;
     }
     if (e.type === "offensive" && e.phase === "taken") phases.push(Math.round(g.tick / 30));
+    if (e.type === "flagJob") jobs.push(`${Math.round(g.tick / 30)}s ${e.flag} ${e.phase}`);
     if (e.type === "capture") {
       captures++;
       log.push(`${Math.round(g.tick / 30)}s ${e.sector}:${e.team}`);
@@ -132,6 +135,7 @@ console.log(
     remaining: g.reinforcements.remaining,
     owners: g.sectors.map((s) => s.id + ":" + (s.owner ?? "-")).join(" "),
     log: log.join(", "),
+    ...(jobs.length ? { jobs: jobs.join(", ") } : {}),
     walkSeconds: Math.round((walks.reduce((n, s) => n + s, 0) / Math.max(1, walks.length)) * 10) / 10,
     enemiesNear: Math.round((near / Math.max(1, looks)) * 10) / 10,
     slowestTickMs: Math.round(slowest),

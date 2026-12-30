@@ -285,6 +285,9 @@ export function handle(e: Event) {
       window.setTimeout(() => audio && playWhistle(audio, null, 0.08, e.phase === "next"), e.phase === "next" ? 900 : 0);
     if (e.phase === "laid" || e.phase === "pulled") sound(e.team === game.localPlayer.team ? 660 : 300, 0.5, 0.05);
   }
+  // A flag's job (src/flag-jobs.ts): a short call as each step of it is done.
+  if (e.type === "flagJob" && ["begun", "cleared", "set", "stopped"].includes(e.phase))
+    sound(e.team === game.localPlayer.team ? 660 : 300, 0.5, 0.05);
   // A squad's job (src/squad-job.ts): the field telephone brings it, a short call at the bomb or when the men are found, and our whistle when it is done.
   if (e.type === "job") {
     if (e.phase === "offered") audio?.fieldTelephone("ready", 0.05);
