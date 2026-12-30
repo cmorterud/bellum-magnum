@@ -901,9 +901,19 @@ jobs:
         with:
           node-version: "26"
           cache: npm
-      - run: npm ci
-      - run: npm run battles:build
+      # After somebody put an earlier release back, a run they didn't start must
+      # not bring the newer one's servers (tools/go-back.mjs).
+      - name: See whether an earlier release was put back
+        id: back
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/pages-preview.mjs held
+      - if: steps.back.outputs.held != 'true'
+        run: npm ci
+      - if: steps.back.outputs.held != 'true'
+        run: npm run battles:build
       - name: Deploy the battle servers
+        if: steps.back.outputs.held != 'true'
         run: |
           for attempt in 1 2 3; do
             if npx wrangler deploy --config worker/battles/wrangler.jsonc --var "BUILD:${GITHUB_SHA:0:7}" \
