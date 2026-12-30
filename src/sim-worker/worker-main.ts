@@ -5,7 +5,7 @@
 import { loadCoopBattle } from "../coop/maps";
 import { isCoopMap, type CoopMapId, type CoopMode } from "../coop/protocol";
 import { loadoutIds, type Loadout } from "../loadouts";
-import { sameTrials, withTrials, type BattleTrials } from "../battle-trials";
+import { sameTrials, type BattleTrials } from "../battle-trials";
 import { prepareNavigation } from "../navigation";
 import { WorkerBattle } from "./battle";
 import { SoldierPacker } from "./packed-soldiers";
@@ -40,8 +40,7 @@ function report({ snapshot, ...result }: SimResult) {
 }
 
 async function layOut(id: CoopMapId, mode: CoopMode, trials?: BattleTrials) {
-  const battle = await loadCoopBattle(id, mode, trials?.wideFlags ? (await import("../wide-flags")).wideFlagsOf : undefined);
-  return { ...battle, map: withTrials(battle.map, trials) };
+  return loadCoopBattle(id, mode, trials?.wideFlags ? (await import("../wide-flags")).wideFlagsOf : undefined);
 }
 
 /** Lays a battlefield out as a battle on it would, to tell what its ground is made from. */

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { flagJobBotCommand, flagJobPart } from "./bot-flag-jobs";
-import { sameTrials, withTrials } from "./battle-trials";
+import { loadCoopBattle } from "./coop/maps";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { artilleryExplosionProfile } from "./destruction";
 import type { Vec } from "./engine/vec";
-import { flagJobRules, isKind, jobAt, jobPlan, ringShut, tankJobGoal, tankWantsEscort } from "./flag-job-state";
-import { advanceFlagJobs, blastRoad, flagJobsOffered, workFlagJob } from "./flag-jobs";
+import { flagJobRules, isKind, jobAt, jobPlan, ringShut, tankJobGoal, tankWantsEscort, type FlagJob } from "./flag-job-state";
+import { advanceFlagJobs, blastRoad, withFlagJobs, workFlagJob } from "./flag-jobs";
 import { flagJobMark, flagJobNews, flagJobPrompt, flagJobRingNote, flagJobTask } from "./flag-jobs-view";
 import { bodyBlocked, dist, groundHeight } from "./map";
 import { pathfind } from "./navigation";
@@ -15,10 +15,10 @@ import { ordersRules } from "./orders";
 import { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { advanceTanks } from "./tanks";
+import { advanceTanks, damageTank, tankRules } from "./tanks";
+import { fieldGunSites } from "./field-guns";
 
-const jobsOnly = { wideFlags: false, flagJobs: true };
-const trial = withTrials(springOffensiveMap, jobsOnly);
+const trial = withFlagJobs(springOffensiveMap);
 let g: Game;
 const flag = (id: string) => g.sectors.findIndex((s) => s.id === id);
 const job = (id: string) => jobAt(g, flag(id))!;
@@ -64,18 +64,16 @@ beforeEach(() => {
   work([], 1);
 });
 
-it("is off for players, and only where a map lays it out", () => {
-  expect(flagJobsOffered).toBe(false);
-  expect(springOffensiveMap.flagJobs).toBeUndefined();
-  expect(withTrials(springOffensiveMap, undefined)).toBe(springOffensiveMap);
-  expect(sameTrials(undefined, { ...jobsOnly, flagJobs: false })).toBe(true);
-  expect(sameTrials(undefined, jobsOnly)).toBe(false);
+it("is there on the attack, online as well, and in no other mode", async () => {
+  expect((await loadCoopBattle("spring-offensive", "map")).map.flagJobs!.jobs.map((j) => j.flag)).toEqual(["I", "F", "C"]);
+  for (const mode of ["domination", "ctf", "orders", "hold"] as const)
+    expect((await loadCoopBattle("spring-offensive", mode)).map.flagJobs).toBeUndefined();
   // The other two lanes keep their rings.
   expect(["G", "D", "A", "H", "E", "B"].some((id) => ringShut(g, flag(id)))).toBe(false);
 });
 
 it("has a place for each job", () => {
-  const map = withTrials(springOffensiveMap, jobsOnly),
+  const map = withFlagJobs(springOffensiveMap),
     pieces = map.boxes.filter((b) => b.id?.startsWith("flagjob-")),
     others = map.boxes.filter((b) => !b.id?.startsWith("flagjob-"));
   expect(pieces).toHaveLength(6);
@@ -158,7 +156,7 @@ describe("bringing up the tank", () => {
   const tank = () => g.tanks.list.find((t) => t.team === "red")!;
   it("waits behind the barricades, then for men on foot, and takes the flag when it is there with one", () => {
     expect(tankJobGoal(g, "blue")).toBeUndefined();
-    expect(tankJobGoal(g, "red")!.x).toBeGreaterThan(block(0).x);
+    expect(tankJobGoal(g, "red")!.x + tankRules.standoff).toBeGreaterThan(block(0).x);
     openAt("F");
     const goal = tankJobGoal(g, "red")!;
     // On the road past the windmill, which stands some 20 m off it.
@@ -174,6 +172,37 @@ describe("bringing up the tank", () => {
     work([], 1);
     expect(g.sectors[flag("F")].owner).toBe("red");
     expect(tankJobGoal(g, "red")).toBeUndefined();
+  });
+  it("is mended by the men beside it, under fire too, and rolls again", () => {
+    openAt("F");
+    const t = tank(),
+      [p, q] = men("red");
+    damageTank(g, t, 420, -1, "blue");
+    expect(t.state).toBe("immobilized");
+    expect(ringShut(g, flag("F"))).toBe(true);
+    work([], 30);
+    expect(t.hp).toBe(180);
+    put(p, { x: t.x + 5, z: t.z });
+    work([], 100);
+    const alone = t.hp - 180;
+    expect(alone).toBeCloseTo(100 * flagJobRules.mend);
+    put(q, { x: t.x - 5, z: t.z });
+    work([], 100);
+    expect(t.hp - 180 - alone).toBeCloseTo(2 * alone);
+    t.hp = 299.9;
+    work([], 1);
+    expect(t.state).toBe("mobile");
+  });
+  it("waits where no British field gun can see it", () => {
+    const { x, z } = jobPlan(g, job("F") as FlagJob & { kind: "tank" }).waits,
+      // A crew stops short of where it is sent.
+      at = { x: x + tankRules.standoff + 1, z },
+      guns = fieldGunSites(trial, (a, b) => g.collision.ray(a, b)).filter((s) => s.team === "blue");
+    expect(guns.length).toBeGreaterThan(0);
+    for (const gun of guns)
+      expect(
+        g.collision.ray({ ...gun, y: gun.y + 1.4 }, { ...at, y: groundHeight(at.x, at.z, trial) + tankRules.height / 2 }),
+      ).toBeLessThan(0.995);
   });
   it("is a flag like any other once the tank is lost", () => {
     openAt("F");

@@ -159,7 +159,9 @@ function pickJob(g: Game, job: SquadJob, o: OffensiveState): Pick<SquadJob, "kin
     back = o.lanes ? lanesInUse(o.lanes, enemy === o.defender).map((l) => laneSpawn(g, enemy, l)) : [teamSpawn(g, enemy)],
     kinds: JobKind[] = [];
   const gun = g.map.offensive!.guns?.[enemy];
-  if (gun && back.every((at) => dist(at, gun) >= jobRules.spawnClear)) kinds.push("guns");
+  // Not the gun that a flag falls with (src/flag-jobs.ts): that one is the whole side's job.
+  const flagged = g.map.flagJobs?.jobs.some((j) => j.kind === "gun" && j.gun === gun?.gun);
+  if (gun && !flagged && back.every((at) => dist(at, gun) >= jobRules.spawnClear)) kinds.push("guns");
   const places = menPlaces(g, job, back);
   if (places.length) kinds.push("officer", "patrol");
   const fresh = kinds.filter((k) => k !== job.last),

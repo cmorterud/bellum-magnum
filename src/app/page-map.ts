@@ -15,13 +15,12 @@ import { supportsMission, loadMission, missionOf, missionMap } from "../missions
 import { withLayoutPatch } from "../map-layout-patch";
 import { ordersMap, supportsOrders } from "../orders";
 import { dominationMap } from "../offensive";
-import { withTrials } from "../battle-trials";
-import { flagJobsOffered, takesFlagJobs } from "../flag-jobs";
+import type { BattleTrials } from "../battle-trials";
+import { withFlagJobs } from "../flag-jobs";
 import { withGunCars } from "../gun-cars";
 import { wideFlagsOffered, wideFlagsOf } from "../wide-flags";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
-import type { TrialKey } from "../trial-keys";
 import { publicAsset } from "../public-assets";
 import { phoneVisit } from "../phone-visit";
 import type { GameMode } from "../ctf-hud";
@@ -86,14 +85,9 @@ export const pageCoopMode: CoopMode = ctfMode
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
 export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
-// On trial in a solo battle: ?flagjobs=1 has a job at each flag of a lane (src/flag-jobs.ts).
-const tries = (name: TrialKey, offered: boolean) => !coopMode && !editorPatches && (offered || params.get(name) === "1");
-export const trials = {
-  wideFlags: !!wideField,
-  flagJobs: tries("flagjobs", flagJobsOffered) && takesFlagJobs(laidOut),
-};
+export const trials: BattleTrials = { wideFlags: !!wideField };
 export const map = (() => {
-  if (!editorPatches) return withTrials(withLayoutPatch(withGunCars(laidOut)), trials);
+  if (!editorPatches) return withLayoutPatch(withFlagJobs(withGunCars(laidOut)));
   try {
     return withLayoutPatch(laidOut, editorPatches);
   } catch (e) {

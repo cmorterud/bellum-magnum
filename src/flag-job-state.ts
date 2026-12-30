@@ -23,6 +23,12 @@ export const flagJobRules = {
   // The tank rolls with one of its own side on foot this near, and is there this near the crossroads.
   escort: 14,
   there: 13,
+  // Each man on foot beside it mends this much of its hull a tick, no more than so many of them,
+  // and one that can't move rolls again at this share of its strength.
+  mend: 0.12,
+  menders: 4,
+  rolls: 0.5,
+  climbsIn: 3 * 30,
 };
 
 export interface RoadBlock extends Vec {
@@ -126,10 +132,10 @@ export function flagWork(g: JobsOf, p: Soldier): { job: FlagJob; work: FlagWork;
 export const atBomb = (g: Pick<Game, "tick" | "players">, j: FlagJob) =>
   j.work && g.tick - j.work.at <= ordersRules.graceTicks && g.players[j.work.by].hp > 0 ? j.work : undefined;
 
-/** The attack's tank that the crossroads wait for. */
+/** The attack's tank that the crossroads wait for, whether or not it can move: its men can mend it. */
 export function jobTank(g: Pick<Game, "tanks" | "offensive">, goal: Vec): Tank | undefined {
   return g.tanks.list
-    .filter((t) => t.team === g.offensive!.attacker && t.state !== "wreck" && t.state !== "immobilized")
+    .filter((t) => t.team === g.offensive!.attacker && t.state !== "wreck")
     .sort((a, b) => dist(a, goal) - dist(b, goal))[0];
 }
 export const onFootBy = (g: Pick<Game, "players">, t: Tank) =>

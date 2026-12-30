@@ -34,7 +34,7 @@ import { pads } from "../pads";
 import { frameSeconds } from "../engine/frame-timing";
 import { keyLabel } from "../controls";
 import { whistleIn } from "../music-situation";
-import { siegeReports } from "../siege-guns";
+import { gunsBlown, siegeReports } from "../siege-guns";
 import { voyageLine } from "../airship-voyage";
 import { rollingLine, rollingSounds } from "../rolling-stock-view";
 import { dist } from "../map";
@@ -684,8 +684,7 @@ function runFrame(now: number) {
         renderer.battle().core.shake(renderer.camera.getPosition(), tremble * 0.32);
       }
       if (audio && game.phase === "playing" && game.artillery.enabled)
-        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, (game.orders ?? game.flagJobs ?? game.job)?.blown))
-          audio.siegeGun(delay, level);
+        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, gunsBlown(game))) audio.siegeGun(delay, level);
       if (game.phase !== "ended")
         for (const s of rollingSounds(game.map, wholeTick)) if (audio) playTrain(audio, { ...s, engine: !!s.track.crushes });
       // Sledges on the timber slides, the nearest few, half a second at a time.
