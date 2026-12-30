@@ -16,7 +16,7 @@ let battle: WorkerBattle | undefined,
 // Messages that arrive while the battlefield loads wait for it.
 let loading: Promise<void> | undefined;
 // The battlefield laid out ahead of the start that will name it.
-let prepared: { map: CoopMapId; mode: CoopMode; laidOut: ReturnType<typeof loadCoopBattle> } | undefined;
+let prepared: { map: CoopMapId; mode: CoopMode; allJobs: boolean; laidOut: ReturnType<typeof loadCoopBattle> } | undefined;
 
 // Only this game's page talks to the worker, but what names a map, a kit or
 // a weapon slot is still checked before it picks code or a property to use.
@@ -55,9 +55,9 @@ export function handle(e: MessageEvent<PageMessage>) {
     return;
   }
   if (message.type === "prepare") {
-    const { map, mode } = message,
-      laidOut = loadCoopBattle(map, mode);
-    prepared = { map, mode, laidOut };
+    const { map, mode, allJobs = false } = message,
+      laidOut = loadCoopBattle(map, mode, allJobs);
+    prepared = { map, mode, allJobs, laidOut };
     laidOut.then(
       ({ map }) => prepareNavigation(map),
       // The start asks again, and says what is wrong.
@@ -74,12 +74,12 @@ export function handle(e: MessageEvent<PageMessage>) {
     scope.postMessage({ type: "building" });
     loading = (async () => {
       try {
-        const { map: id, mode } = message.battle,
-          same = prepared?.map === id && prepared.mode === mode,
+        const { map: id, mode, allJobs = false } = message.battle,
+          same = prepared?.map === id && prepared.mode === mode && prepared.allJobs === allJobs,
           ready = same ? prepared!.laidOut : undefined;
         // Once only: a second battle starts from fresh ground.
         prepared = undefined;
-        const { map } = await (ready ?? loadCoopBattle(id, mode));
+        const { map } = await (ready ?? loadCoopBattle(id, mode, allJobs));
         battle = new WorkerBattle(message.battle, map);
         packer = new SoldierPacker();
         scope.postMessage({ type: "ready", ok: true, ...battle.snapshot() });

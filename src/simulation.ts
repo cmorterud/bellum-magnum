@@ -96,7 +96,7 @@ import {
 import { automaticWeapon, equippedStats, serviceRifleAction, rosterWeapon, weaponProfile } from "./weapons";
 import { trenchClub } from "./close-quarters";
 import { dominationRules, dominationScoreLimit, flagOccupant } from "./domination";
-import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ctf";
+import { advanceCtf, createCtf, ctfRules, type CtfState } from "./ctf";
 import { crewGuns } from "./hold-men";
 import { advanceGunCars, crewCarOnRespawn } from "./bot-gun-car";
 import { fieldWork } from "./engineer-works";
@@ -126,7 +126,7 @@ import { clamp, type V3 } from "./engine/vec";
 import { type Command, foldCommands, idle } from "./command";
 import type { StepTicks } from "./engine/tick";
 import type { BotSettings, CollisionWorld, Difficulty, Event, Grenade, Projectile, Sector, Soldier, Team } from "./sim-types";
-import { advanceSoldierStride, afoot, burdenedCommand, canJump, fallStep, hopStep, mantleStep, startClimb, startHop } from "./movement";
+import { advanceSoldierStride, afoot, canJump, fallStep, hopStep, mantleStep, startClimb, startHop } from "./movement";
 import { advanceNavigation, navigationChecksPerTick } from "./navigation";
 import { WorldCollision } from "./collision-world";
 import { botCommand, carryCommand, largeBattleTeamSize } from "./bot-brain";
@@ -140,6 +140,7 @@ import { fire, playerCamera, sightsRestOn, advanceProjectiles, attackOrigin, dam
 import { markSniperHit } from "./sniper-marks";
 import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
 import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
+import { bothHandsCommand } from "./both-hands";
 import { ringShut, type FlagJobsState } from "./flag-job-state";
 import { advanceFlagJobs, createFlagJobs, workFlagJob } from "./flag-jobs";
 import { nearestFlags } from "./flag-order";
@@ -744,8 +745,7 @@ export class Game {
       if (maskBlocksAim(p)) c.aim = false;
       if (p.slung) c.fire = c.aim = c.reload = false;
       ironCommand(p, c);
-      burdenedCommand(p, c);
-      ctfCommand(this, p, c);
+      bothHandsCommand(this, p, c);
       if (swimming(this.map, p)) c.fire = c.aim = c.sprint = c.crouch = c.prone = c.mantle = c.reload = false;
       p.command = c;
       this.weaponStep(p, c, true);
@@ -972,8 +972,7 @@ export class Game {
       // masked commander can still fire it.
       if (maskBlocksAim(p) && p.tank === undefined) c.aim = false;
       ironCommand(p, c);
-      burdenedCommand(p, c);
-      ctfCommand(this, p, c);
+      bothHandsCommand(this, p, c);
       if (this.mission) raiderCommand(this, p, c);
       // Swimming the canal: no weapon up, no stance but upright, no sprint.
       if (swimming(this.map, p)) {

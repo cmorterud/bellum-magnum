@@ -32,7 +32,7 @@ import {
 } from "../combat-rules";
 import type { Game } from "../simulation";
 import { rifleGrenadeRules } from "../rifle-grenade";
-import { blastRoad } from "../flag-jobs";
+import { blastRoad, strikePillbox } from "../flag-jobs";
 import { bigChargeExplosionProfile, chargeExplosionProfile, isSapper } from "../sapper";
 
 // Sweep the center and six points on the grenade shell, including during release.
@@ -272,6 +272,7 @@ export function explodeGrenade(g: Game, grenade: Grenade) {
 
 export function explode(g: Game, at: V3, actor: number, team: Team | null, profile: ExplosionProfile) {
   const hits: { target: number; damage: number }[] = [];
+  strikePillbox(g, at, actor, profile);
   blowOutLamps(g, at, profile.radius);
   // At night the flash shows the ground around it for a moment (src/night.ts).
   if (g.map.night) {

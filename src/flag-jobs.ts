@@ -11,25 +11,33 @@
 // (2026-12-30). A German co-op squad's own raid on the railway gun went with
 // it (src/squad-job.ts).
 import type { Command } from "./command";
-import { scriptedHp, setCoverDamage, type DestructionChange } from "./destruction";
+import { scriptedHp, type DestructionChange, type ExplosionProfile } from "./destruction";
 import {
   atBomb,
   blockGap,
   blockShut,
+  blockWork,
   flagJobRules,
   flagWork,
+  houseTaken,
+  inHouse,
+  isBomb,
+  isDig,
   isKind,
+  isLoad,
   jobPlan,
   jobTank,
   onFootBy,
   openJobs,
   type FlagJob,
-  type FlagJobEvent,
+  type FlagJobPlan,
   type FlagJobsState,
   type FlagWork,
   type RoadBlock,
 } from "./flag-job-state";
-import type { V3, Vec } from "./engine/vec";
+import { beginFlag, dropFlagPieces, tellFlag } from "./flag-job-steps";
+import { advanceLoad } from "./flag-loads";
+import type { Vec } from "./engine/vec";
 import { dist, groundHeight, type Box, type MapDefinition } from "./map";
 import { mapTraits } from "./map-traits";
 import { laneOpen } from "./offensive-lanes";
@@ -44,7 +52,7 @@ export const takesFlagJobs = (map: MapDefinition) => !!map.offensive?.lanes && !
 
 const thirds = 3;
 const pieceId = (block: RoadBlock, n: number) => `flagjob-${block.id}-${n}`;
-function piecesOf(map: MapDefinition, block: RoadBlock): Box[] {
+function piecesOf(map: MapDefinition, block: RoadBlock, kind: FlagJobPlan["kind"]): Box[] {
   const w = block.width / thirds;
   return Array.from({ length: thirds }, (_, n) => {
     const z = block.z + (n - 1) * w,
@@ -58,21 +66,35 @@ function piecesOf(map: MapDefinition, block: RoadBlock): Box[] {
       d: w,
       baseY,
       // A carter's wagon between two walls of bags. All stand too high for a tank to climb.
-      ...(n === 1 ? { kind: "wood", farmProp: "cart", h: 2.1 } : { kind: "sandbag", h: 2.1 }),
+      // The cable's junction lies under a low heap of them.
+      ...(kind === "cable"
+        ? { kind: "sandbag", h: 1.1 }
+        : n === 1
+          ? { kind: "wood", farmProp: "cart", h: 2.1 }
+          : { kind: "sandbag", h: 2.1 }),
       maxHp: scriptedHp,
     } as Box;
   });
 }
 
-/** The same battlefield with its jobs; one that has none as it is. */
-export function withFlagJobs(map: MapDefinition): MapDefinition {
+/** What only a job brings down. */
+const heldBy = (plan: { jobs: FlagJobPlan[] }) =>
+  new Set(plan.jobs.flatMap((j) => (j.kind === "kiln" || j.kind === "pillbox" ? j.falls : [])));
+
+/** The same battlefield with its jobs, on trial in every lane; one that has none as it is. */
+export function withFlagJobs(map: MapDefinition, everyLane = false): MapDefinition {
   if (!takesFlagJobs(map)) return map;
-  const plan = mapTraits(map).flagJobs!(map);
+  const plan = mapTraits(map).flagJobs!(map, everyLane),
+    held = heldBy(plan);
   return {
     ...map,
     flagJobs: plan,
+    offensive: plan.clock ? { ...map.offensive!, clock: plan.clock } : map.offensive,
     sectors: map.sectors.map((s) => ({ ...s, ...plan.flags?.[s.id] })),
-    boxes: [...map.boxes, ...plan.jobs.flatMap((j) => (j.kind === "road" ? j.blocks.flatMap((b) => piecesOf(map, b)) : []))],
+    boxes: [
+      ...map.boxes.map((b) => (b.id && held.has(b.id) ? { ...b, maxHp: scriptedHp } : b)),
+      ...plan.jobs.flatMap((j) => (j.kind === "road" || j.kind === "cable" ? j.blocks.flatMap((b) => piecesOf(map, b, j.kind)) : [])),
+    ],
   };
 }
 
@@ -85,26 +107,11 @@ export function createFlagJobs(g: Pick<Game, "map" | "sectors" | "offensive">): 
       flag: g.sectors.findIndex((s) => s.id === j.flag),
       kind: j.kind,
       by: [],
-      ...(j.kind === "road" ? { blocks: j.blocks.map(() => ({ work: 0, tick: -1, hands: 0 })) } : {}),
+      ...(j.kind === "road" || j.kind === "cable" ? { blocks: j.blocks.map(() => ({ work: 0, tick: -1, hands: 0 })) } : {}),
+      ...(j.kind === "houses" ? { houses: j.houses.map(() => 0) } : {}),
+      ...(j.kind === "pillbox" ? { broken: 0 } : {}),
     })),
   };
-}
-
-const tell = (g: Game, j: FlagJob, phase: FlagJobEvent["phase"], actor: number, at?: V3) =>
-  g.emit({
-    type: "flagJob",
-    phase,
-    kind: j.kind,
-    flag: g.sectors[j.flag].id,
-    actor,
-    team: actor < 0 ? g.offensive!.attacker : g.players[actor].team,
-    ...(at ? { at } : {}),
-  });
-function begin(g: Game, j: FlagJob, actor: number) {
-  if (!j.by.includes(actor)) j.by.push(actor);
-  if (j.begun) return;
-  j.begun = true;
-  tell(g, j, "begun", actor);
 }
 
 /** A man holding Interact at a job. Whether that is what he is busy with. */
@@ -128,61 +135,79 @@ function clearRoad(g: Game, p: Soldier, j: FlagJob, n: number): boolean {
   if (b.tick !== g.tick) Object.assign(b, { tick: g.tick, hands: 0 });
   if (b.hands >= flagJobRules.hands) return false;
   b.hands++;
-  begin(g, j, p.id);
+  beginFlag(g, j, p.id);
   wear(g, j, n, isSapper(p) ? flagJobRules.engineer : 1, p.id);
   return true;
 }
 /** Work done on a barricade: it goes a third at a time. */
 function wear(g: Game, j: FlagJob, n: number, ticks: number, actor: number) {
   const b = j.blocks![n],
-    plan = jobPlan(g, j as FlagJob & { kind: "road" }).blocks[n],
-    gone = (work: number) => Math.floor((work / flagJobRules.road) * thirds + 1e-9),
+    plan = jobPlan(g, j as FlagJob & { kind: "road" | "cable" }).blocks[n],
+    whole = blockWork(j),
+    gone = (work: number) => Math.floor((work / whole) * thirds + 1e-9),
     before = gone(b.work);
-  b.work = Math.min(flagJobRules.road, b.work + ticks);
+  b.work = Math.min(whole, b.work + ticks);
   const now = gone(b.work);
   if (now === before) return;
-  dropPieces(
+  dropBlock(
     g,
     plan,
     Array.from({ length: now - before }, (_, k) => before + k),
     actor,
   );
-  if (now === thirds) tell(g, j, "cleared", actor, { x: plan.x, y: groundHeight(plan.x, plan.z, g.map) + 1, z: plan.z });
+  if (now === thirds) tellFlag(g, j, "cleared", actor, { x: plan.x, y: groundHeight(plan.x, plan.z, g.map) + 1, z: plan.z });
 }
-function dropPieces(g: Game, plan: RoadBlock, which: number[], actor: number) {
-  const state = g.map.destruction!,
-    objects = which
-      .map((n) => state.objects[pieceId(plan, n)])
-      .filter((o) => o && o.stage < 2)
-      .map((o) => ({ id: o.id, hp: 0, stage: 2 }));
-  if (!objects.length) return;
-  for (const o of objects) setCoverDamage(g.map, state.objects[o.id], o);
-  state.revision++;
-  g.applyDestruction(actor, {
-    revision: state.revision,
-    kind: "barricade",
-    at: { x: plan.x, y: groundHeight(plan.x, plan.z, g.map), z: plan.z },
-    crater: null,
-    terrain: [],
-    objects,
-    patches: [],
-  });
-}
+const dropBlock = (g: Game, plan: RoadBlock, which: number[], actor: number) =>
+  dropFlagPieces(
+    g,
+    plan,
+    which.map((n) => pieceId(plan, n)),
+    actor,
+  );
 /** Something has struck a barricade: no shell wears it away. */
 export function strainRoad(g: Game, change: DestructionChange) {
   if (!g.flagJobs || change.kind === "barricade") return;
-  for (const o of change.objects) if (o.id.startsWith("flagjob-")) g.map.destruction!.objects[o.id].hp = o.hp = scriptedHp;
+  const held = heldBy(g.map.flagJobs!);
+  for (const o of change.objects)
+    if (o.id.startsWith("flagjob-") || held.has(o.id)) g.map.destruction!.objects[o.id].hp = o.hp = scriptedHp;
 }
 /** An engineer's charge blows up a barricade beside it at once. */
 export function blastRoad(g: Game, at: Vec, actor: number) {
   if (g.players[actor]?.team !== g.offensive?.attacker) return;
   for (const j of openJobs(g))
-    if (isKind(j, "road"))
+    if (isDig(j))
       jobPlan(g, j).blocks.forEach((b, n) => {
         if (!blockShut(j, n) || blockGap(b, at) > flagJobRules.blast) return;
-        begin(g, j, actor);
-        wear(g, j, n, flagJobRules.road, actor);
+        beginFlag(g, j, actor);
+        wear(g, j, n, blockWork(j), actor);
       });
+}
+
+/** A burst by the pillbox's walls breaks some of it, whoever of the attack made it. */
+export function strikePillbox(g: Game, at: Vec, actor: number, profile: ExplosionProfile) {
+  if (!g.flagJobs || g.players[actor]?.team !== g.offensive?.attacker) return;
+  const { breach } = flagJobRules;
+  for (const j of openJobs(g)) {
+    if (!isKind(j, "pillbox")) continue;
+    const plan = jobPlan(g, j),
+      gap = blockGap({ id: "", ...plan.at, width: plan.width, depth: plan.depth }, at);
+    if (gap > breach.reach) continue;
+    const heavy = profile.kind.startsWith("artillery") || profile.kind === "mortar";
+    const took = heavy
+      ? breach.barrage
+      : profile.structuralDamage > 200
+        ? breach.charge
+        : profile.kind === "grenade"
+          ? breach.grenade
+          : breach.shell;
+    beginFlag(g, j, actor);
+    const before = j.broken!;
+    j.broken = Math.min(1, before + took);
+    // It is seen to go: a third of it at a time, the roof last.
+    const { falls } = plan,
+      gone = (n: number) => Math.floor(n * 3 + 1e-9) * Math.ceil(falls.length / 3);
+    dropFlagPieces(g, plan.at, falls.slice(gone(before), gone(j.broken)), actor);
+  }
 }
 
 function workBomb(g: Game, p: Soldier, j: FlagJob, work: FlagWork): boolean {
@@ -192,7 +217,7 @@ function workBomb(g: Game, p: Soldier, j: FlagJob, work: FlagWork): boolean {
   if (!now) j.work = { by: p.id, ticks: 0, at: g.tick };
   j.work!.ticks++;
   j.work!.at = g.tick;
-  if (work === "set") begin(g, j, p.id);
+  if (work === "set") beginFlag(g, j, p.id);
   if (j.work!.ticks < (work === "set" ? ordersRules.layTicks : ordersRules.pullTicks)) return true;
   j.work = undefined;
   if (work === "set") j.charge = { by: p.id, at: g.tick + ordersRules.fuseTicks };
@@ -200,8 +225,21 @@ function workBomb(g: Game, p: Soldier, j: FlagJob, work: FlagWork): boolean {
     j.charge = undefined;
     p.captures++;
   }
-  tell(g, j, work === "set" ? "set" : "stopped", p.id);
+  tellFlag(g, j, work === "set" ? "set" : "stopped", p.id);
   return true;
+}
+function blow(g: Game, j: FlagJob & { kind: "gun" | "kiln" }) {
+  if (isKind(j, "gun")) blowGun(g, j);
+  else if (isKind(j, "kiln")) blowKiln(g, j);
+}
+function blowKiln(g: Game, j: FlagJob & { kind: "kiln" }) {
+  const { falls, to } = jobPlan(g, j),
+    by = j.charge!.by,
+    at = { ...to, y: groundHeight(to.x, to.z, g.map) + 1.6 };
+  j.charge = undefined;
+  g.explode({ ...at, y: at.y + 1 }, by, g.offensive!.attacker, { ...gunChargeProfile, label: "Kiln blown up" });
+  dropFlagPieces(g, to, falls, by);
+  tellFlag(g, j, "blown", by, at);
 }
 function blowGun(g: Game, j: FlagJob & { kind: "gun" }) {
   const n = jobPlan(g, j).gun,
@@ -212,7 +250,7 @@ function blowGun(g: Game, j: FlagJob & { kind: "gun" }) {
   j.charge = undefined;
   // From over the gun: its own bulk must not shield the men round it.
   g.explode({ ...at, y: at.y + 3 }, by, g.offensive!.attacker, gunChargeProfile);
-  tell(g, j, "blown", by, at);
+  tellFlag(g, j, "blown", by, at);
 }
 
 function finish(g: Game, j: FlagJob, by: number[]) {
@@ -225,7 +263,7 @@ function finish(g: Game, j: FlagJob, by: number[]) {
     g.players[id].captures++;
     earnValour(g, id, "capture");
   }
-  tell(g, j, "done", by.at(-1) ?? -1);
+  tellFlag(g, j, "done", by.at(-1) ?? -1);
   g.emit({ type: "capture", sector: s.id, team });
 }
 
@@ -238,7 +276,7 @@ export function advanceFlagJobs(g: Game) {
     // It fell to men in the ring, or the lane is long past it: the column's own men clear what is left.
     if (g.sectors[j.flag].owner === o.attacker) {
       j.done = g.tick;
-      if (isKind(j, "road")) jobPlan(g, j).blocks.forEach((b) => dropPieces(g, b, [0, 1, 2], -1));
+      if (isDig(j)) jobPlan(g, j).blocks.forEach((b) => dropBlock(g, b, [0, 1, 2], -1));
       continue;
     }
     if (isKind(j, "tank")) mendTank(g, j);
@@ -246,16 +284,43 @@ export function advanceFlagJobs(g: Game) {
     j.since ??= g.tick;
     if (!j.ring && g.tick - j.since >= flagJobRules.ringAfter) {
       j.ring = true;
-      tell(g, j, "ring", -1);
+      tellFlag(g, j, "ring", -1);
     }
-    if (isKind(j, "road") && j.blocks!.every((_, n) => !blockShut(j, n))) finish(g, j, j.by);
+    if (isDig(j) && j.blocks!.every((_, n) => !blockShut(j, n))) {
+      if (isKind(j, "cable")) silence(g);
+      finish(g, j, j.by);
+    } else if (isKind(j, "houses")) advanceHouses(g, j);
+    else if (isKind(j, "pillbox") && j.broken! >= 1) finish(g, j, j.by);
+    else if (isLoad(j) && advanceLoad(g, j) && isKind(j, "maps")) finish(g, j, j.by);
     else if (isKind(j, "tank")) advanceTankJob(g, j);
-    else if (isKind(j, "gun") && j.charge && g.tick >= j.charge.at) {
+    else if (isBomb(j) && j.charge && g.tick >= j.charge.at) {
       const { by } = j;
-      blowGun(g, j);
+      blow(g, j);
       finish(g, j, by);
     }
   }
+}
+/** With the cable cut nobody hears the enemy's calls for artillery for a while. */
+function silence(g: Game) {
+  const team = g.offensive!.attacker === "blue" ? "red" : "blue";
+  g.artillery.readyAt[team] = Math.max(g.artillery.readyAt[team], g.tick + flagJobRules.silence);
+}
+/** A house goes to the attack once its men have stood in it alone for a few seconds, and stays theirs. */
+function advanceHouses(g: Game, j: FlagJob & { kind: "houses" }) {
+  const { houses } = jobPlan(g, j),
+    ours = g.offensive!.attacker;
+  houses.forEach((h, n) => {
+    if (houseTaken(j, n)) return;
+    const inside = g.players.filter((p) => inHouse(g, h, p)),
+      men = inside.filter((p) => p.team === ours);
+    if (!men.length || men.length < inside.length) return;
+    for (const p of men) beginFlag(g, j, p.id);
+    j.houses![n]++;
+    if (!houseTaken(j, n)) return;
+    for (const p of men) g.players[p.id].captures++;
+    tellFlag(g, j, "cleared", men[0].id, { x: h.x, y: groundHeight(h.x, h.z, g.map) + 1, z: h.z });
+  });
+  if (houses.every((_, n) => houseTaken(j, n))) finish(g, j, j.by);
 }
 /** Men on foot beside the tank put right what is shot at, under fire too: walking with it is what keeps it going. */
 function mendTank(g: Game, j: FlagJob & { kind: "tank" }) {
@@ -273,13 +338,13 @@ function advanceTankJob(g: Game, j: FlagJob & { kind: "tank" }) {
     // No tank to bring: it is a flag like any other.
     if (!j.ring) {
       j.ring = true;
-      tell(g, j, "ring", -1);
+      tellFlag(g, j, "ring", -1);
     }
     return;
   }
   const men = onFootBy(g, t);
   if (!men.length) return;
-  if (!j.begun && dist(t, goal) < dist(waits, goal)) begin(g, j, men[0].id);
+  if (!j.begun && dist(t, goal) < dist(waits, goal)) beginFlag(g, j, men[0].id);
   if (dist(t, goal) <= flagJobRules.there)
     finish(
       g,

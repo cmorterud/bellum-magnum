@@ -1,9 +1,9 @@
 // Offline all-bot attack and defend matches. Bundle with esbuild for Node:
 //   npx esbuild tools/offensive-audit.ts --bundle --platform=node --format=esm --outfile=<out>.mjs
-//   node <out>.mjs <map> <seed> [teamSize] [rings]
+//   node <out>.mjs <map> <seed> [teamSize] [rings|everylane]
 // Spring Offensive has its machine-gun cars (src/gun-cars.ts), and what they did is said too.
 // The flags that have a job fall to it (src/flag-jobs.ts), and how each one went is said too;
-// with `rings`, every flag is taken by standing in its ring instead.
+// with `rings`, every flag is taken by standing in its ring instead, and with `everylane` the jobs on trial are there too.
 // Prints the winner, how many phases fell and when, what each side lost, the seconds from coming
 // back to a man's first shot, and the enemies within 40 m of him.
 import { Game } from "../src/simulation";
@@ -29,7 +29,7 @@ const maps = {
 const [id = "spring-offensive", seedText = "12345", sizeText, ...tries] = process.argv.slice(2);
 const laidOut = maps[id as keyof typeof maps];
 if (!laidOut) throw Error(`Unknown map ${id}; one of ${Object.keys(maps).join(", ")}`);
-const map = tries.includes("rings") ? withGunCars(laidOut) : withFlagJobs(withGunCars(laidOut));
+const map = tries.includes("rings") ? withGunCars(laidOut) : withFlagJobs(withGunCars(laidOut), tries.includes("everylane"));
 const seed = Number(seedText);
 const g = new Game(
   new WorldCollision(map),
@@ -132,6 +132,7 @@ console.log(
     most,
     deaths,
     remaining: g.reinforcements.remaining,
+    left: Math.round((o.deadline - g.tick) / 30),
     owners: g.sectors.map((s) => s.id + ":" + (s.owner ?? "-")).join(" "),
     log: log.join(", "),
     ...(jobs.length ? { jobs: jobs.join(", ") } : {}),

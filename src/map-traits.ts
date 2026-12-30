@@ -31,7 +31,7 @@ export interface MapTraits {
   /** Where a machine-gun car a side stands on the attack (src/gun-cars.ts). */
   gunCars?: import("./gun-cars").GunCarPlan;
   /** Jobs to do at its flags in place of standing in the ring, while that is on trial (src/flag-jobs.ts). */
-  flagJobs?: (map: MapDefinition) => import("./flag-job-state").FlagJobsPlan;
+  flagJobs?: (map: MapDefinition, everyLane?: boolean) => import("./flag-job-state").FlagJobsPlan;
   /** Morning fog that hides men (src/morning-fog.ts): where it starts and ends at the whistle and once it has lifted, metres, and how long it takes to lift. */
   fog?: { from: { start: number; end: number }; to: { start: number; end: number }; seconds: number };
   /** The gas shells are phosgene, not mustard (names and colour only). */

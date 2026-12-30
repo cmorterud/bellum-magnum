@@ -27,6 +27,7 @@ import { gripShift } from "../grip-shift";
 import { markPlacement, woundedPosture, type WoundMark } from "../hit-reaction";
 import { switchPose, aimBlend } from "../weapon-handling";
 import { bayonetMount, weaponDesign } from "../weapon-design";
+import { holdsLoad, loadGrip } from "../flag-load-view";
 import { bodyGrip, gripPoint, staffRotation, viewGrip } from "../flag-carry";
 import { factions, type FactionId } from "../loadouts";
 import { factionGrenade } from "../grenade-look";
@@ -747,10 +748,10 @@ export function showMud(self: Renderer, p: Soldier, rig: SoldierRig, dt: number,
 // carrier's own weapon slung across his back. The left hand is the one
 // built on the weapon: it is borrowed for the staff and given back at the
 // next pose.
-export function poseFlagCarry(self: Renderer, rig: SoldierRig) {
+export function poseFlagCarry(self: Renderer, rig: SoldierRig, id: number) {
   rig.rifle.setLocalPosition(0.05, 0.28, 0.24);
   rig.rifle.setLocalEulerAngles(72, 0, 28);
-  const hands = bodyGrip.hands.map((up) => new pc.Vec3(...gripPoint(bodyGrip, up)));
+  const hands = holdsLoad(self.activeGame, id) ? loadGrip.body : bodyGrip.hands.map((up) => new pc.Vec3(...gripPoint(bodyGrip, up)));
   self.poseArm(rig, 0, hands[0], supportUpperLength, supportForearmLength);
   self.poseArm(rig, 1, hands[1], armLengths.upper, armLengths.forearm);
   self.gripStaff(rig, rig.upper.getRotation().clone().mul(staffRotation(bodyGrip.along)));
@@ -861,13 +862,19 @@ export function drawFlagHands(self: Renderer, rig: FirstPersonRig, p: Soldier, t
   rig.flagBob = [bob, dip];
   const staff = rig.root.getRotation().clone().mul(staffRotation(viewGrip.along)),
     fist = staff.clone().mul(new pc.Quat().setFromEulerAngles(90, 0, 0));
+  const load = holdsLoad(self.activeGame, p.id);
   for (const i of [0, 1] as const) {
+    if (load) {
+      const at = loadGrip.view[i];
+      rig.arms[i].shoulder.setLocalPosition(loadGrip.shoulders[i]);
+      holdFree(self, rig, i, "fist", new pc.Vec3(at.x + bob, at.y + dip, at.z), rig.root.getRotation().clone());
+      continue;
+    }
     rig.arms[i].shoulder.setLocalPosition(...viewGrip.shoulders![i]);
     const [x, y, z] = gripPoint(viewGrip, viewGrip.hands[i]);
     holdFree(self, rig, i, "fist", new pc.Vec3(x + bob, y + dip, z), fist);
   }
   if (!rig.hands) self.gripStaff(rig, staff);
-  void p;
   void tick;
 }
 

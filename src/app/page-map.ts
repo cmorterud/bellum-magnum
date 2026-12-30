@@ -79,8 +79,10 @@ export const pageCoopMode: CoopMode = ctfMode
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
 export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
+// On trial in a solo battle: ?alljobs=1 has a job at the other two lanes' flags too (src/flag-jobs.ts).
+export const allJobs = !coopMode && params.get("alljobs") === "1";
 export const map = (() => {
-  if (!editorPatches) return withLayoutPatch(withFlagJobs(withGunCars(laidOut)));
+  if (!editorPatches) return withLayoutPatch(withFlagJobs(withGunCars(laidOut), allJobs));
   try {
     return withLayoutPatch(laidOut, editorPatches);
   } catch (e) {

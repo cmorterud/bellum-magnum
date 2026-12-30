@@ -738,6 +738,20 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
 
 // A throw that reaches the target at one of four elevations, lowest first,
 // checked against walls along the way.
+/** His next throw goes to this place on the ground, if there is a way for it. */
+export function throwAt(g: Game, p: Soldier, to: V3, c: Command): boolean {
+  if (p.grenades <= 0 || g.tick < p.nextGrenade || p.throwAction) return false;
+  const yaw = yawTo(p, to),
+    arc = throwArc(g, { x: p.x + Math.sin(yaw) * 0.55, y: p.y + 1.95, z: p.z - Math.cos(yaw) * 0.55 }, to, yaw);
+  if (!arc) return false;
+  c.grenade = true;
+  c.smoke = c.fire = c.reload = false;
+  c.yaw = yaw;
+  // Bot throws leave at pitch + 0.65 (see throwGrenade).
+  c.pitch = arc.elevation - 0.65;
+  c.throwSpeed = arc.speed;
+  return true;
+}
 function throwArc(g: Game, from: V3, to: V3, yaw: number) {
   const range = Math.hypot(to.x - from.x, to.z - from.z);
   const rise = to.y - from.y;
