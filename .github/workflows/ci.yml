@@ -433,7 +433,20 @@ jobs:
       # Chrome, Edge and Safari come with the runner images; the rest are Playwright's builds.
       - name: Install ${{ matrix.browser }}
         if: contains(fromJSON('["firefox","webkit"]'), matrix.browser)
-        run: npx playwright-core install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ matrix.browser }}
+        # Half a minute's work. One hung for its whole 45 minutes and held a release up (run 52698815270).
+        timeout-minutes: 13
+        shell: bash
+        env:
+          BROWSER: ${{ matrix.browser }}
+          DEPS: ${{ runner.os == 'Linux' && '--with-deps' || '' }}
+        run: |
+          for attempt in 1 2 3; do
+            if timeout -k 10 240 npx playwright-core install $DEPS "$BROWSER"; then exit 0; fi
+            echo "::warning::$BROWSER was not installed (attempt $attempt)."
+            # An apt left behind holds the lock the next one needs.
+            if [ -n "$DEPS" ]; then sudo pkill -9 apt-get || true; sudo dpkg --configure -a || true; fi
+          done
+          exit 1
       # Firefox finds no GL driver on a GPU-less Linux runner without Mesa's software one.
       - name: Install Mesa's software GL for Firefox
         if: matrix.browser == 'firefox' && runner.os == 'Linux'
