@@ -28,7 +28,7 @@ const maps = {
 const [id = "spring-offensive", seedText = "12345", sizeText, ...tries] = process.argv.slice(2);
 const laidOut = maps[id as keyof typeof maps];
 if (!laidOut) throw Error(`Unknown map ${id}; one of ${Object.keys(maps).join(", ")}`);
-const map = withTrials(withGunCars(laidOut), { wideFlags: false, flagJobs: tries.includes("jobs") });
+const map = withTrials(withGunCars(laidOut), { flagJobs: tries.includes("jobs") });
 const seed = Number(seedText);
 const g = new Game(
   new WorldCollision(map),

@@ -17,7 +17,7 @@ import type { Soldier } from "./sim-types";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { advanceTanks } from "./tanks";
 
-const jobsOnly = { wideFlags: false, flagJobs: true };
+const jobsOnly = { flagJobs: true };
 const trial = withTrials(springOffensiveMap, jobsOnly);
 let g: Game;
 const flag = (id: string) => g.sectors.findIndex((s) => s.id === id);

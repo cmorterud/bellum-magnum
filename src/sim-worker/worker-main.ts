@@ -40,7 +40,7 @@ function report({ snapshot, ...result }: SimResult) {
 }
 
 async function layOut(id: CoopMapId, mode: CoopMode, trials?: BattleTrials) {
-  const battle = await loadCoopBattle(id, mode, trials?.wideFlags ? (await import("../wide-flags")).wideFlagsOf : undefined);
+  const battle = await loadCoopBattle(id, mode);
   return { ...battle, map: withTrials(battle.map, trials) };
 }
 
