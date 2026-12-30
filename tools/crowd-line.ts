@@ -36,17 +36,43 @@ class Walker {
   readonly arrivals: { at: number; tick: number }[] = [];
   characters = 0;
   worst = "";
-  private readonly socket: WebSocket;
+  private socket!: WebSocket;
+  private left = false;
   private readonly began = performance.now();
   private readonly turn = Math.random() * 6;
   private round = 0;
   private sequence = 0;
-  constructor(url: URL, join: object, headers: Record<string, string>) {
-    this.socket = new WebSocket(url, { headers } as never);
-    this.socket.addEventListener("open", () => this.socket.send(JSON.stringify(join)));
-    this.socket.addEventListener("close", ({ code, reason }) => (this.worst ||= `closed ${code} ${reason}`));
-    this.socket.addEventListener("error", () => (this.worst ||= "no connection"));
-    this.socket.addEventListener("message", ({ data }) => this.heard(String(data)));
+  constructor(
+    private readonly url: URL,
+    private readonly join: object,
+    private readonly headers: Record<string, string>,
+  ) {
+    this.connect();
+  }
+  private connect(tries = 1) {
+    const socket = (this.socket = new WebSocket(this.url, { headers: this.headers } as never));
+    let open = false;
+    socket.addEventListener("open", () => {
+      open = true;
+      socket.send(JSON.stringify(this.join));
+    });
+    socket.addEventListener("close", ({ code, reason }) => {
+      if (this.left) return;
+      if (open) this.worst ||= `closed ${code} ${reason}`;
+      else void this.refused(tries);
+    });
+    // Its close says the same.
+    socket.addEventListener("error", () => {});
+    socket.addEventListener("message", ({ data }) => this.heard(String(data)));
+  }
+  /** Not let in: what the door says to a plain request, and another try, as the game's page makes. */
+  private async refused(tries: number) {
+    const answer = await fetch(this.url.href.replace(/^ws/, "http"), { headers: this.headers })
+      .then(async (r) => `${r.status} ${(await r.text()).slice(0, 80).replaceAll(/\s+/g, " ")}`)
+      .catch((error) => String(error));
+    this.worst = `not let in ${tries} time${tries > 1 ? "s" : ""}, then: ${answer}`;
+    await delay(1_000);
+    if (!this.left && tries < 10) this.connect(tries + 1);
   }
   private heard(text: string) {
     const now = performance.now();
@@ -91,6 +117,7 @@ class Walker {
     return { gaps, late };
   }
   leave() {
+    this.left = true;
     if (this.socket.readyState === WebSocket.OPEN) this.socket.send('{"type":"leave"}');
     this.socket.close();
   }
