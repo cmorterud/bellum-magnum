@@ -38,6 +38,8 @@ export const saveKeys = {
   chip: "bellum-magnum.chip",
   // Told that online battles may run slowly here, he went all the same (src/site/light-offer.ts).
   onlineAnyway: "bellum-magnum.online-anyway",
+  // Told that a big map may run slowly here, he played it all the same (src/site/heavy-warning.ts).
+  heavyAnyway: "bellum-magnum.heavy-anyway",
   // The owner's own browser, left out of who is playing now (worker/playing-page.ts sets it).
   uncounted: "bellum-magnum.uncounted",
   // The Training board name players once typed; boards now use the record's

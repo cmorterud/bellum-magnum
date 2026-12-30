@@ -43,6 +43,14 @@ export interface MapCard {
   drills?: readonly string[];
   /** The side that attacks in "attack"; the other one holds in "hold". */
   attacker?: "blue" | "red";
+  /**
+   * How it runs on a weak computer (src/basic-computer.ts), at the smallest size
+   * offered and Low graphics. Memory of the page and the graphics card, measured
+   * 2026-12-30: "light" ones hold 420 to 570 MB, "heavy" ones 1,170 to 1,360, and
+   * those in between (770 to 870) say nothing. A Chromebook with Intel UHD 600
+   * ran the Zeppelin at 18 to 30 frames a second and Spring Offensive at 8 to 15.
+   */
+  weight?: "light" | "heavy";
   /** What the kit screen asks of a map (src/loadout-picker.ts). */
   artillery?: false;
   gas?: false;

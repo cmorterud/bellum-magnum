@@ -22,6 +22,8 @@ export function nextBattles(o: {
   won: boolean;
   /** Newest first, the battle just fought included. */
   log: readonly Pick<LogEntry, "map">[];
+  /** On a weak computer (src/basic-computer.ts): only the light battlefields, and one of them first after a heavy one. */
+  basic?: boolean;
 }): NextBattle[] {
   const { field, mode, log } = o;
   // Never fought counts as longest ago; between equals, the bigger battle.
@@ -29,7 +31,7 @@ export function nextBattles(o: {
     const at = log.findIndex((l) => l.map === f.id);
     return at < 0 ? log.length : at;
   };
-  const others = o.fields.filter((f) => f !== field).sort((a, b) => ago(b) - ago(a));
+  const others = o.fields.filter((f) => f !== field && (!o.basic || f.weight === "light")).sort((a, b) => ago(b) - ago(a));
   const same = others.flatMap((f) => {
     const m = alike(f, mode);
     return m ? [{ field: f, mode: m }] : [];
@@ -38,7 +40,7 @@ export function nextBattles(o: {
   // A mode that only this map has is made up with other ways of fighting.
   const away = [...same.slice(0, 2), ...different].slice(0, 3),
     again = { field, mode };
-  return o.won ? [...away, again] : [again, ...away];
+  return o.won || (o.basic && field.weight === "heavy") ? [...away, again] : [again, ...away];
 }
 
 /** Whoever beats the easy bots meets the normal ones on the next battlefield. */

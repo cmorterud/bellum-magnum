@@ -5,7 +5,9 @@ import { LoadoutPicker } from "../loadout-picker";
 import { type Difficulty, difficulties } from "../sim-types";
 import { tankStorageKey } from "../tank-hud";
 import { rainStorageKey } from "../weather";
+import { basicComputer } from "../basic-computer";
 import { everyField } from "../battlefields";
+import { mapCard } from "../maps/cards";
 import { battlefieldCard } from "../battlefield-info";
 import { weaponPicture } from "../kit-render";
 import { buttons } from "./buttons";
@@ -54,7 +56,7 @@ export function battlefieldChoices() {
       query.set("coop", coopRoom!);
       for (const key of ["coopReview", "quality"]) if (params.has(key)) query.set(key, params.get(key)!);
     }
-    return battlefieldCard(battlefield, `?${query}`);
+    return battlefieldCard(battlefield, `?${query}`, basicComputer.on && mapCard(battlefield.id)?.weight === "heavy");
   });
   return `<nav class="map-choice" aria-label="Battlefield">${choices.join("")}</nav>`;
 }

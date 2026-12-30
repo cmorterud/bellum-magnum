@@ -18,12 +18,12 @@ export function teamSizeLine(map: Pick<MapDefinition, "id">) {
   if (mapTraits(map).practice || mapTraits(map).missionOnly || !card || !size) return "";
   return card.roster ? `${card.roster} ${size}v${size}. ` : `${size} a side. `;
 }
-export function battlefieldCard(map: Pick<MapDefinition, "id" | "name">, href?: string) {
+export function battlefieldCard(map: Pick<MapDefinition, "id" | "name">, href?: string, slow = false) {
   const info = battlefieldInfo[map.id];
   const roster = info.roster ? teamSizeLine(map) : "";
   // Maps that field tanks say so on their card, over the preview image.
   const tanks = mapTraits(map).tanks ? `<em class="tank-badge">TANKS</em>` : "";
-  const content = `${tanks}<img src="${publicAsset(`previews/${map.id}.jpg`)}" alt="${map.name} battlefield" width="320" height="180" loading="lazy"><strong>${map.name}</strong><small>${info.setting} · ${info.factions}</small><p>${roster}${info.description}</p>`;
+  const content = `${tanks}<img src="${publicAsset(`previews/${map.id}.jpg`)}" alt="${map.name} battlefield" width="320" height="180" loading="lazy"><strong>${map.name}</strong><small>${info.setting} · ${info.factions}</small><p>${slow ? "<b>May run slowly on this computer.</b> " : ""}${roster}${info.description}</p>`;
   return href
     ? `<a data-battlefield="${map.id}" href="${href}">${content}</a>`
     : `<span data-battlefield="${map.id}" aria-current="page">${content}</span>`;
