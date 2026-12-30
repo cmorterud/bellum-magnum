@@ -67,7 +67,9 @@ export const bundleBudgets = {
    * Up from 2336 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
    * Up from 2340 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides.
    * Up from 2342 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB: chosen before anything is drawn.
-   * Up from 2344 for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB. */
+   * Up from 2344 for the maps and modes offered on the results (src/app/next-battle-view.ts), under 1 KB:
+   * they have to be there when a battle ends, even if a release has replaced the files meanwhile,
+   * and for bots that ride along with players who share a side (src/section-ride.ts), 0.5 KB. */
   battleKb: 2346,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.

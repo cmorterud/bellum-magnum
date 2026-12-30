@@ -8,6 +8,7 @@
 //   visit                          one per page load (with the referrer)
 //   match/<map>/<mode>             a battle deployed from the briefing
 //   finish/<map>/<mode>/<result>   a battle played to the end
+//   next/<result>/<choice>         what he fights after it: again, mode or map
 //   training/<lesson>              a training lesson started
 //   coop/join                      a co-op room joined
 //   first-visit/<step>             how far someone new gets (src/first-visit.ts)

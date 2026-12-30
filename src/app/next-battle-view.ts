@@ -1,0 +1,99 @@
+// What to fight next, on the results of a battle played alone: four pictured
+// battles (src/next-battle.ts) and the modes of the one picked. The main
+// button on the bar below starts the pick.
+import "../next-battle.css";
+import { countEvent, eventName } from "../analytics";
+import { type NextBattle, nextBattles, nextDifficulty } from "../next-battle";
+import { phoneVisit } from "../phone-visit";
+import { saveKeys, saveStore } from "../save-store";
+import { type FieldMode, fieldById, fieldPreview, fields, missionPicture, modeOf } from "../site/catalogue";
+import { start } from "./battle-flow";
+import { difficulty } from "./kit-choice";
+import { page } from "./page";
+import { map, pageCoopMode, training } from "./page-map";
+import { params } from "./params";
+import { career } from "./soldier";
+
+const picture = ({ field, mode }: NextBattle) => (mode.mission ? missionPicture(mode.mission.id) : fieldPreview(field));
+
+/** The offer for the battle just fought; nothing in training, or on a phone, which plays its one small battle again. */
+export function offerNext(won: boolean, result: string, again = "Play again") {
+  const here = fieldById(map.id);
+  if (training || !here || phoneVisit.on) return { html: "", label: again, go: () => start(), bind() {} };
+  const fought = modeOf(here, pageCoopMode),
+    offers = nextBattles({ fields, field: here, mode: fought, won, log: career.log });
+  let pick = offers[0];
+
+  const label = () =>
+    pick.field !== here
+      ? `Next: ${(pick.mode.mission ? pick.mode : pick.field).name}`
+      : pick.mode === fought
+        ? again
+        : `Play ${pick.mode.name}`;
+  const modesHTML = () =>
+    pick.field.modes.length < 2
+      ? ""
+      : `<b>Mode</b>${pick.field.modes
+          .map((m) => `<button type="button" data-mode="${m.id}" aria-pressed="${m === pick.mode}">${m.name}</button>`)
+          .join("")}`;
+  const about = () =>
+    pick.mode.brief +
+    (nextDifficulty(difficulty, won, pick.field === here) !== difficulty ? " You beat the easy bots, so this one is on Normal." : "");
+  const card = (o: NextBattle) =>
+    `<button type="button" class="next-card" data-field="${o.field.id}" aria-pressed="${o === pick}">` +
+    `<img src="${picture(o)}" alt="" width="320" height="180">` +
+    `<strong>${o.field.name}</strong><small>${o.mode.name}</small>${o.field === here ? "<em>Play again</em>" : ""}</button>`;
+
+  const go = () => {
+    const kind = pick.field !== here ? "map" : pick.mode !== fought ? "mode" : "again";
+    countEvent(eventName("next", result, kind));
+    if (kind === "again") return start();
+    const level = nextDifficulty(difficulty, won, pick.field === here);
+    if (level !== difficulty) saveStore.set(saveKeys.difficulty, level);
+    const query = new URLSearchParams({ map: pick.field.id, play: "1" });
+    if (pick.mode.id !== "default") query.set("mode", pick.mode.id);
+    // The size he picked for this battlefield, and the look the address asked for, stay.
+    if (kind === "mode" && !pick.mode.mission && params.has("teamSize")) query.set("teamSize", params.get("teamSize")!);
+    if (params.has("style")) query.set("style", params.get("style")!);
+    page.leaveFor(query, "Now loading");
+  };
+
+  /** Once the page is up: a card picks the battlefield, a mode its mode. */
+  const bind = () => {
+    const box = document.getElementById("next-battle")!,
+      modes = box.querySelector<HTMLElement>(".next-modes")!,
+      cards = [...box.querySelectorAll<HTMLButtonElement>(".next-card")];
+    const tell = () => {
+      box.querySelector(".next-about")!.textContent = about();
+      document.getElementById("primary")!.firstChild!.textContent = `${label()} `;
+    };
+    const bindModes = () => {
+      const buttons = [...modes.querySelectorAll("button")];
+      for (const button of buttons)
+        button.onclick = () => {
+          pick.mode = pick.field.modes.find((m: FieldMode) => m.id === button.dataset.mode)!;
+          for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
+          const shown = cards[offers.indexOf(pick)];
+          shown.querySelector("small")!.textContent = pick.mode.name;
+          shown.querySelector("img")!.src = picture(pick);
+          tell();
+        };
+    };
+    cards.forEach((button, i) => {
+      button.onclick = () => {
+        pick = offers[i];
+        for (const b of cards) b.setAttribute("aria-pressed", String(b === button));
+        modes.innerHTML = modesHTML();
+        bindModes();
+        tell();
+      };
+    });
+    bindModes();
+  };
+
+  const html =
+    `<section class="next-battle" id="next-battle" aria-labelledby="next-battle-title"><h2 id="next-battle-title">Your next battle</h2>` +
+    `<div class="next-cards" role="group" aria-label="Map">${offers.map(card).join("")}</div>` +
+    `<div class="next-modes" role="group" aria-label="Mode">${modesHTML()}</div><p class="next-about" role="status">${about()}</p></section>`;
+  return { html, label: label(), go, bind };
+}
