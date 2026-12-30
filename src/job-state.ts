@@ -156,7 +156,8 @@ export const inPatrol = (g: Pick<Game, "job">, id: number) => g.job?.kind === "p
 
 export const squadOnSide = (g: Pick<Game, "players" | "humanPlayerIds">, team: Team) =>
   g.humanPlayerIds.map((id) => g.players[id]).filter((p) => p?.team === team);
-export const onHisFeet = (p: Soldier | undefined): p is Soldier => !!p && p.hp > 0 && !p.downed;
+/** Not in the aeroplane his score bought him (src/gunner-turn.ts): from up there he finds nobody and brings nobody home. */
+export const onHisFeet = (p: Soldier | undefined): p is Soldier => !!p && p.hp > 0 && !p.downed && !p.aloft;
 
 /** Where the squad is safe: flags its side holds away from the place, or its own return point. */
 export function jobHomes(g: Pick<Game, "map" | "job" | "sectors" | "offensive">, from = jobPlace(g)): Vec[] {

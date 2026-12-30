@@ -5,6 +5,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { gunnerOffered, gunnerRules, overheadOf, turnOf } from "./gunner-turn";
 import { gunshipRules } from "./gunship";
 import { groundHeight, testYard, type MapDefinition } from "./map";
+import { concuss } from "./shell-shock";
 import type { Event } from "./sim-types";
 import { Game } from "./simulation";
 import { valourRules } from "./valour";
@@ -55,6 +56,22 @@ describe("a turn at the aeroplane's gun", () => {
     expect({ x: me.x, z: me.z, weapon: me.weapon, weaponId: me.weaponId, loadout: me.loadout, faction: me.faction }).toEqual(before);
     expect([me.ammo, me.reserve]).toEqual([3, 17]);
     expect(Math.abs(me.y)).toBeLessThan(0.3);
+  });
+  test("his next life is the class he picked, before he went up or up there, and his trench club is still on him", () => {
+    const { g, me } = field();
+    run(g, 1);
+    g.selectLoadout(me, "sapper");
+    me.club = true;
+    up(g);
+    expect(me.pendingLoadout).toBe("sapper");
+    run(g, gunnerRules.seconds * 30 + 2);
+    expect([me.aloft, me.loadout, me.pendingLoadout, me.club]).toEqual([undefined, "rifleman", "sapper", true]);
+    me.valour = valourRules.cost;
+    up(g);
+    g.selectLoadout(me, "medic");
+    run(g, gunnerRules.seconds * 30 + 2);
+    g.respawn(me);
+    expect(me.loadout).toBe("medic");
   });
   test("she goes round the enemy at her height, one smooth step after another", () => {
     const { g, me } = field();
@@ -128,6 +145,15 @@ describe("a turn at the aeroplane's gun", () => {
     gone.g.humanPlayerIds.length = 0;
     run(gone.g, 1);
     expect([gone.g.gunners.length, gone.me.aloft]).toEqual([0, undefined]);
+  });
+  test("a great blast on the ground under him leaves him be", () => {
+    const { g, me } = field();
+    up(g);
+    concuss(g, me, 1, false);
+    expect([me.shock ?? 0, me.concussion ?? 0, me.buriedUntil ?? 0, me.prone]).toEqual([0, 0, 0, false]);
+    const ground = field();
+    concuss(ground.g, ground.me, 1, false);
+    expect(ground.me.concussion).toBe(1);
   });
   test("between whole ticks he goes along with her", () => {
     const { g, me } = field(0.5);
