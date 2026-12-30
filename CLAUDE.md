@@ -35,6 +35,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Every battle starts in the inked comic look (`src/engine/render/comic-look.ts`; Cody, 29 December 2026): outlines, flat light, each map's own inks. The lithograph poster it took over from stays in the game, one setting away: never delete it. It is printed from the same inks at half strength (full looked "deep fried"). [docs/ART_STYLE.md](docs/ART_STYLE.md) says how, and what a new map or model needs.
 - Our own limit on battles at once is only the most the lobby can hold (1,000). Cloudflare's allowance and spending limits hold the cost down, and players are told plainly when online play is refused.
 - Online battles run on a Cloudflare Container each (Cody, 2026-12-29), with our own limits on servers and hours, since Cloudflare's spending limits leave containers out. Whatever goes wrong with one, the live Worker takes the battle ([docs/BATTLE_SERVERS.md](docs/BATTLE_SERVERS.md)).
+- Phones are offered Railhead, Fort Vaux and Sawmill Valley at their smallest sizes (`phoneMaps` in `src/phone-visit.ts`; Cody, 2026-12-29), below the word that the game is made for a computer.
 - Freezes and hitches are the worst thing for the game. No long job runs on the page or in one server tick: slice it (`src/engine/sliced-work.ts`) or move it to a worker.
 
 ## Code rules
