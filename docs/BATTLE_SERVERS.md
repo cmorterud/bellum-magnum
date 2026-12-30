@@ -61,9 +61,9 @@ On Cloudflare, three full battles of 32 players at once, 60 seconds each (Spring
 | Processors a server | Battles | Steps a second (60 are due) | Late, mean | Late, worst battle |
 |---|---|---|---|---|
 | One | 18 | 56.4 to 60.0 | 24% | 99.8% |
-| Two | 12 | 60.0 | 0.1% | 0.2% |
+| Two | 23 | 58.9 to 60.0 | 0.4% | 5.9% |
 
-With one, it depended on the city: San Jose and Los Angeles were slow, Dallas kept up. In a plain Worker one such battle at a time was 9 to 12% late.
+It depends on the city: with one, San Jose and Los Angeles were slow and Dallas kept up; the worst with two was in San Jose. A 24th battle found no server within its ten seconds, right after a deploy; in the game the live Worker takes that one. In a plain Worker one such battle at a time was 9 to 12% late.
 
 Cloudflare's documentation promises neither that a container's processor is always free nor that it runs near its Durable Object, so it has to be timed.
 
