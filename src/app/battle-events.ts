@@ -71,6 +71,7 @@ import { wakeId } from "../round-wakes";
 import { teamworkThisMatch, lives, recordSeed, matchSerial, careerRank, ownName, setWoundedThisMatch } from "./soldier";
 import { battleNotes, fieldReports, visitBattleEnds } from "./reports";
 import { showCoopDebrief } from "./coop-page";
+import { clipKeeper } from "./clip-keeper";
 import { showResults } from "./results";
 import { hearDrill } from "./training-page";
 
@@ -80,6 +81,7 @@ export function handle(e: Event) {
   firstVisit.event(e, game.localPlayer);
   battleNotes?.event(game, e);
   padPlay?.event(e);
+  clipKeeper.event(game, e);
   if (!coopMode && !training) roundLedger.event(game, e);
   // Team work for the service record: a downed comrade bandaged back into
   // the fight, or a hurt one dressed on his feet by a stretcher bearer.

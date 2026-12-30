@@ -48,6 +48,7 @@ import { activeQuality } from "./graphics-choice";
 import { renderer, started, game, setPaused, onlineHonours } from "./battle-state";
 import { playerSide, pageVersus, serviceEntry, holdRunReport, keepSection, lives, table } from "./soldier";
 import { tanksOn, rainOn, difficulty, addLoadoutChoice, chosenLoadout } from "./kit-choice";
+import { bindClip, clipHTML } from "./clip-view";
 import { page } from "./page";
 import { passBasic } from "./training-page";
 import { shownName } from "../soldier-names";
@@ -148,6 +149,7 @@ export function showCoopDebrief() {
     "Ready to play again",
     () => {},
     musterHTML("coop-rematch-status", battleMode) +
+      clipHTML(true) +
       (told?.html ?? holdRunReport()) +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
       keepSection() +
@@ -156,6 +158,7 @@ export function showCoopDebrief() {
       table(),
   );
   openMuster();
+  bindClip();
 }
 // Basic training is over for the squad: how each did, then the lobby, where
 // the leader takes them all to a battle.

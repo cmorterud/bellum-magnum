@@ -19,11 +19,14 @@
 .next-battle .next-modes button[aria-pressed="true"] { background: #f3d49a; border-color: #f3d49a; color: #1c302e; font-weight: 700; }
 .next-about { min-height: 1.5em; margin: 10px 0 0; font-size: 15px; line-height: 1.5; }
 @media (max-width: 800px) { .next-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* And with whom (src/app/invite-view.ts). */
-.invite-friend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin: 24px 0; padding: 14px 18px; background: #142323; border-left: 3px solid #87bade; text-align: left; }
-.invite-friend h2 { margin: 0 0 4px; font-size: 20px; }
-.invite-friend p { margin: 0; font-size: 15px; }
-.invite-friend-go { display: flex; flex-wrap: wrap; gap: 10px; }
-.invite-friend button { width: auto; margin: 0; }
+/* A clip to keep (src/app/clip-view.ts), and whom to fight beside (src/app/invite-view.ts). */
+.invite-friend, .save-clip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin: 24px 0; padding: 14px 18px; background: #142323; border-left: 3px solid #87bade; text-align: left; }
+.invite-friend h2, .save-clip h2 { margin: 0 0 4px; font-size: 20px; }
+.invite-friend p, .save-clip p { margin: 0; font-size: 15px; }
+.invite-friend-go, .save-clip-go { display: flex; flex-wrap: wrap; gap: 10px; }
+.invite-friend button, .save-clip button { width: auto; margin: 0; }
 .invite-friend input { flex: 1 1 100%; box-sizing: border-box; padding: 8px 10px; background: #1a2a29; border: 1px solid #5d7169; color: #edf0e7; font: inherit; font-size: 13px; }
-.invite-friend [role="status"]:not(:empty) { flex-basis: 100%; font-size: 14px; color: #f3d49a; }
+.invite-friend [role="status"]:not(:empty), .save-clip [role="status"]:not(:empty) { flex-basis: 100%; font-size: 14px; color: #f3d49a; }
+.save-clip { border-left-color: #f3d49a; }
+.save-clip button:disabled { opacity: .6; }
+.save-clip [role="status"]:empty, .invite-friend [role="status"]:empty { display: none; }

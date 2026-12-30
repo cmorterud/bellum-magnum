@@ -67,6 +67,8 @@ const ambientKinds = new Set<SoundCue["kind"]>([
 export class BattleAudio {
   readonly context: AudioContext;
   readonly capture: MediaStreamAudioDestinationNode;
+  /** Everything the player hears, on its way to him: a clip listens here (src/app/clip-keeper.ts). */
+  readonly out: AudioNode;
   private world: BiquadFilterNode;
   private worldGain: GainNode;
   private bank?: SoundBank;
@@ -129,6 +131,7 @@ export class BattleAudio {
     this.men = new VoiceBank(c, { own: this.battle, rest: this.focus.rest });
     this.ambient.connect(this.focus.ambience).connect(this.world);
     limiter.connect(c.destination);
+    this.out = limiter;
     // An offline render (the listening-clip harness) has no stream to capture.
     this.capture =
       typeof (c as Partial<AudioContext>).createMediaStreamDestination === "function"

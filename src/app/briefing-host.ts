@@ -1,4 +1,5 @@
 // What the briefing reads and changes on the page.
+import { bindClip, clipHTML } from "./clip-view";
 import {
   saveSide as saveSideView,
   sideChoiceHTML as sideChoiceHTMLView,
@@ -127,6 +128,7 @@ export function pauseHost(): PauseHost {
       return true;
     },
     invite: () => inviteLink(coopRoomSetup),
+    clip: { html: () => clipHTML(false), bind: bindClip },
     table,
     battlefields: battlefieldChoices,
     kitCaption: "Changes apply on your next spawn",

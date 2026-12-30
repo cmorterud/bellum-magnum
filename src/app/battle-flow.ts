@@ -44,6 +44,7 @@ import {
   valourView,
 } from "./page-shell";
 import { takeLook } from "./gunner-seat";
+import { clipKeeper } from "./clip-keeper";
 import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview } from "./params";
 import { training, map, teamSize, headquarters } from "./page-map";
 import {
@@ -427,6 +428,7 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
   setPitch(game.localPlayer.pitch);
   battlePerformance.reset(operationStart);
   setStarted(true);
+  if (!training) clipKeeper.begin(renderer.app, renderer.canvas, mixer, () => started && !paused);
   fieldReports.beginBattle();
   playingBeacon.begin();
   beginMinutes(performance.now());
