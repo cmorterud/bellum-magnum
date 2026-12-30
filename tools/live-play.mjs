@@ -1,5 +1,5 @@
 // Opens the live site as a visitor does and presses Play: at once, and after
-// reading for a while, when the battle may have been built behind the website
+// reading for a while, when the battle has been built behind the website
 // (src/site/battle-ahead.ts). Either way a battle must run. For after a release;
 // tools/phone-check.mjs does the phone version with PHONE_URL.
 //
@@ -49,7 +49,8 @@ async function visit(reads) {
       if (r.status() >= 400 && new URL(r.url()).origin === new URL(site).origin)
         faults.push(`${r.status()} for ${new URL(r.url()).pathname}`);
     });
-    await page.goto(site, { timeout: patience });
+    // An automated browser gets no battle behind the website unless it asks for one.
+    await page.goto(reads ? new URL("?ahead=1", site).href : site, { timeout: patience });
     await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: patience });
     if (reads)
       for (const end = Date.now() + readingMs; Date.now() < end; await delay(2000)) {
@@ -83,6 +84,8 @@ for (const [name, reads] of Object.entries({ fresh: false, read: true })) {
   const { faults, ...facts } = await visit(reads);
   broken ||= !!facts.broken;
   console.log(`${facts.broken ? "FAIL" : "ok  "} ${name} ${JSON.stringify(facts)}`);
+  // It plays all the same, but the visitor waited as he would without it.
+  if (reads && !facts.broken && !facts.ahead) faults.push("the battle built behind the website was not the one played");
   for (const fault of new Set(faults)) console.log(`     ${fault}`);
 }
 process.exit(broken ? 1 : 0);
