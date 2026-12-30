@@ -10,6 +10,7 @@ no cookies, no stored identifiers, no consent banner needed. The code is in `src
 | page view of `/sector-control/` | each page load, with the referring site |
 | `match/<map>/<mode>` | a battle deployed from the briefing (every deploy, including "Deploy again") |
 | `finish/<map>/<mode>/<result>` | a battle played to the end (victory, defeat or draw) |
+| `next/<result>/<choice>` | what a lone player starts from the results: `again` (the same battle), `mode` (another mode on that map) or `map` (another map) |
 | `training/<lesson>` | a training lesson, once per visit |
 | `coop/join` | a co-op room joined |
 | `first-visit/1-play` … `6-second-battle` | how far someone new gets, each step once (`src/first-visit.ts`): pressed Play, the first solo battle began, fired a shot, took a flag, saw the results, began a second battle. The drop from one to the next is where visitors leave. |

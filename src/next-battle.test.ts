@@ -1,26 +1,44 @@
 import { describe, expect, it } from "vitest";
-import { nextBattle } from "./next-battle";
-import { fieldById, fields } from "./site/catalogue";
+import { alike, nextBattles, nextDifficulty } from "./next-battle";
+import { fieldById, fields, modeOf } from "./site/catalogue";
 
-const spring = fieldById("spring-offensive")!;
-const after = (won: boolean, log: string[] = [spring.id], difficulty: "recruit" | "regular" | "veteran" = "recruit") =>
-  nextBattle({ fields, field: spring, won, difficulty, log: log.map((map) => ({ map })) });
+const field = (id: string) => fieldById(id)!;
+const after = (won: boolean, id = "spring-offensive", mode = "default", log = [id]) =>
+  nextBattles({ fields, field: field(id), mode: modeOf(field(id), mode), won, log: log.map((map) => ({ map })) });
+const names = (offers: ReturnType<typeof after>) => offers.map((o) => `${o.field.id}/${o.mode.id}`);
 
-describe("the battle offered after a battle", () => {
-  it("is the same again after a defeat, no harder", () => {
-    expect(after(false)).toEqual({ field: spring, again: true, difficulty: "recruit" });
+describe("the battles offered after a battle", () => {
+  it("are the same again and three other battlefields, won or lost", () => {
+    for (const f of fields)
+      for (const mode of f.modes)
+        for (const won of [true, false]) {
+          const offers = after(won, f.id, mode.id);
+          expect(new Set(offers.map((o) => o.field)).size).toBe(4);
+          expect(offers[won ? 3 : 0]).toEqual({ field: f, mode });
+          for (const o of offers) expect(o.field.modes).toContain(o.mode);
+        }
   });
 
-  it("is an attack not fought yet after a win, on Normal once Easy is beaten", () => {
-    const next = after(true);
-    expect(next.field).toBe(fields.find((f) => f.attacker && f !== spring));
-    expect(next).toMatchObject({ again: false, difficulty: "regular" });
-    expect(after(true, [], "veteran").difficulty).toBe("veteran");
-    expect(after(true, [spring.id, next.field.id]).field).not.toBe(next.field);
+  it("keep the way of fighting on two of them, and change it on the third", () => {
+    const attack = modeOf(field("verdun"), "default");
+    const [first, second, third] = after(true);
+    expect(names([first, second])).toEqual(["verdun/default", "trenches/default"]);
+    expect(alike(third.field, attack)).toBeUndefined();
+    // The same mode goes by another id where it is the battlefield's own.
+    expect(names(after(true, "railhead", "default")).slice(0, 2)).toEqual(["spring-offensive/domination", "verdun/domination"]);
+    for (const o of after(true, "zeppelin", "mission").slice(0, 2)) expect(o.mode.mission).toBeTruthy();
   });
 
-  it("goes back to the one fought longest ago when he has seen them all", () => {
-    const attacks = fields.filter((f) => f.attacker && f !== spring).map((f) => f.id);
-    expect(after(true, [spring.id, ...attacks]).field.id).toBe(attacks.at(-1));
+  it("are the ones not fought yet, then those fought longest ago", () => {
+    expect(after(true, "spring-offensive", "default", ["spring-offensive", "verdun"])[0].field.id).toBe("trenches");
+    const all = ["spring-offensive", ...fields.map((f) => f.id).filter((id) => id !== "spring-offensive")];
+    expect(after(true, "spring-offensive", "default", all)[0].field.id).toBe("fort-vaux");
+  });
+
+  it("are on Normal once Easy is beaten, except the same battlefield", () => {
+    expect(nextDifficulty("recruit", true, false)).toBe("regular");
+    expect(nextDifficulty("recruit", true, true)).toBe("recruit");
+    expect(nextDifficulty("recruit", false, false)).toBe("recruit");
+    expect(nextDifficulty("veteran", true, false)).toBe("veteran");
   });
 });

@@ -1,0 +1,21 @@
+/* What to fight next, on the results (src/app/next-battle-view.ts). */
+.next-battle { margin: 24px 0; padding: 16px 18px 14px; background: #142323; border-left: 3px solid #f3d49a; }
+.next-battle h2 { margin: 0 0 12px; font-size: 22px; }
+.next-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.next-battle button { width: auto; margin: 0; letter-spacing: 0; text-transform: none; }
+.next-battle .next-card { position: relative; display: flex; flex-direction: column; padding: 0 0 10px; overflow: hidden; background: #1a2a29; border: 2px solid #3f524b; color: #edf0e7; text-align: left; }
+.next-card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-bottom: 8px; object-fit: cover; }
+.next-card strong, .next-card small { padding: 0 11px; }
+.next-card strong { font-size: 16px; }
+.next-card small { margin-top: 3px; font-size: 13px; color: #b9c8c1; }
+.next-card em { position: absolute; top: 8px; left: 8px; padding: 4px 8px; background: #101c1be6; color: #f3d49a; font-size: 12px; font-style: normal; font-weight: 700; }
+.next-battle .next-card:hover { border-color: #c8ba8a; }
+.next-battle .next-card[aria-pressed="true"] { border-color: #f3d49a; background: #33372a; }
+.next-modes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.next-modes:empty { display: none; }
+.next-modes b { margin-right: 4px; font-size: 14px; }
+.next-battle .next-modes button { padding: 9px 13px; background: #1a2a29; border: 1px solid #5d7169; color: #edf0e7; font-size: 14px; }
+.next-battle .next-modes button:hover { border-color: #c8ba8a; }
+.next-battle .next-modes button[aria-pressed="true"] { background: #f3d49a; border-color: #f3d49a; color: #1c302e; font-weight: 700; }
+.next-about { min-height: 1.5em; margin: 10px 0 0; font-size: 15px; line-height: 1.5; }
+@media (max-width: 800px) { .next-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

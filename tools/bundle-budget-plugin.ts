@@ -66,8 +66,10 @@ export const bundleBudgets = {
    * Up from 2335 for the class a death card suggests (src/class-hint.ts), 0.6 KB: it is wanted the moment he falls.
    * Up from 2336 for the Assault class: three rifles with their models, reloads and voices, 3 KB.
    * Up from 2340 for a section that rides in the car (src/section-ride.ts), 1 KB on both sides.
-   * Up from 2342 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB: chosen before anything is drawn. */
-  battleKb: 2344,
+   * Up from 2342 for the cheaper ground and light of a weak computer (src/plain-ground.ts), 2 KB: chosen before anything is drawn.
+   * Up from 2344, which main had all but reached, for the maps and modes offered on the results (src/app/next-battle-view.ts), under 1 KB:
+   * they have to be there when a battle ends, even if a release has replaced the files meanwhile. */
+  battleKb: 2346,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
