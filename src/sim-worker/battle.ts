@@ -85,6 +85,7 @@ export class WorkerBattle {
               ? autoWalk(g, g.localPlayer, own)
               : own;
       if (g.tick + g.stepTicks === Math.ceil(g.tick + 0.25)) this.before = posesOf(g);
+      g.screenTick = input.screen;
       g.step(command);
       if (g.tick === 1 && this.battle.tank) takeCommand(g, g.localPlayer);
       events.push(g.events);

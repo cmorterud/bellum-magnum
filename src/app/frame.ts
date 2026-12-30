@@ -219,6 +219,10 @@ function drawEye(tick: number) {
 let railed = false;
 let gunTurn = { yaw: 0, pitch: 0 };
 let gunClock = 0;
+// How far the gun has come round by itself since the last frame was drawn, and the tick that frame showed: a round
+// goes where the reticle was on it.
+let cameRound = { yaw: 0, pitch: 0 };
+let drawnTick: number | undefined;
 /** The gun of a man in the back seat, and his view with it, as it comes round by itself. */
 function bringGunRound(p: Soldier, own: { turn: number }, dt: number) {
   // By the battle's clock, not the screen's: where the battle falls behind, his view must not run on without her.
@@ -233,14 +237,17 @@ function bringGunRound(p: Soldier, own: { turn: number }, dt: number) {
       : gunComesRound(game, p, { yaw, pitch })) ?? { yaw: own.turn * 30, pitch: 0 },
     ease = 1 - Math.exp(-gone * 9);
   gunTurn = { yaw: gunTurn.yaw + (to.yaw - gunTurn.yaw) * ease, pitch: gunTurn.pitch + (to.pitch - gunTurn.pitch) * ease };
+  const from = pitch;
   setYaw(yaw + gunTurn.yaw * gone);
   setPitch(Math.max(-1.1, Math.min(1.1, pitch + gunTurn.pitch * gone)));
+  cameRound = { yaw: gunTurn.yaw * gone, pitch: pitch - from };
 }
 const takeGun = () => {
   gunTurn = { yaw: 0, pitch: 0 };
   gunClock = game.tick / 30;
 };
 function turnToWatch(p: Soldier, dt: number) {
+  cameRound = { yaw: 0, pitch: 0 };
   // In an aeroplane his seat comes round with it, and he sees out of it with his own eyes.
   if (p.aloft) {
     if (intro) return;
@@ -416,6 +423,12 @@ export function stepSimulation() {
       firstPerson: preferredFirstPerson && (!intro || t > intro.plan.length - introRules.drop * 0.35),
     });
   }
+  // At the gun over the field he fires by what he saw, not by what the next frame will show.
+  const overField = !botDriven && !coopState.pilot && !!game.localPlayer.aloft && !game.mission?.air;
+  if (overField) {
+    input.yaw -= cameRound.yaw;
+    input.pitch -= cameRound.pitch;
+  }
   input.redeploy = buttons.pendingRedeploy;
   buttons.pendingRedeploy = false;
   if (game.localPlayer.hp <= 0) input.deploy = deployPick.choice;
@@ -451,11 +464,12 @@ export function stepSimulation() {
     return;
   }
   if (simWorker) {
-    simWorker.input(input, botDriven && !introHolds(), walks);
+    simWorker.input(input, botDriven && !introHolds(), walks, overField ? drawnTick : undefined);
     return;
   }
   renderer.remember(game);
   const simStart = battlePerformance.begin();
+  game.screenTick = overField ? drawnTick : undefined;
   game.step(walks ? autoWalk(game, game.localPlayer, input) : input);
   // ?tank=1: begin in command of your side's tank.
   if (game.tick === 1 && params.get("tank") === "1" && !autoplay) takeCommand(game, game.localPlayer);
@@ -785,14 +799,15 @@ function runFrame(now: number) {
     renderer.soldierLead = coopState.client?.lead ?? 0;
     // The worker's soldier takes the mouse's look a frame late: this page's
     // copy turns with it now, where nothing but the mouse turns him.
-    if (simWorker && !autoplay) {
+    // In the back seat of an aeroplane his view comes round between ticks too, wherever the battle runs.
+    if ((simWorker || (!coopMode && game.localPlayer.aloft && !game.mission?.air)) && !autoplay) {
       const p = game.localPlayer;
       if (p.hp > 0 && !p.downed && !p.mantle && !p.melee && p.mountedGun === undefined && p.tank === undefined && p.sidecar === undefined) {
         p.yaw = yaw;
         p.pitch = Math.max(-1.1, Math.min(1.1, pitch));
       }
     }
-    const drawTick = renderer.drawTick(game, alpha);
+    const drawTick = (drawnTick = renderer.drawTick(game, alpha));
     renderer.cameraReaction = battlefield.state(drawTick, cameraReactions && !calm && !paused);
     const drawStart = battlePerformance.begin();
     // Solo, the gun he works follows the mouse on every frame, not only when a tick lays it. Online, predict does it.

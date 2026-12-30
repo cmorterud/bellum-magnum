@@ -9,7 +9,7 @@ import { grenadeGravity } from "./combat-rules";
 import type { Command } from "./command";
 import { eyeHeightOf } from "./crouch";
 import type { V3 } from "./engine/vec";
-import { aboard, airSway, gunnerEye, passing } from "./flight/ring-gun";
+import { aboard, airSway, gunnerEye, passing, ringGunRules } from "./flight/ring-gun";
 import { groundHeight, type MapDefinition } from "./map";
 import type { Plane } from "./missions/types";
 import type { Soldier } from "./sim-types";
@@ -151,10 +151,51 @@ export function steer(g: Game, own: Plane, e: Pick<Course, "floor">, course: num
 // ---- The gunner -------------------------------------------------------------
 
 /** Where he sits, for a man standing there to have his eye at the gun. */
-export function seatOf(own: Plane, look: { yaw: number; pitch: number }): V3 {
+export function seatOf(own: Pick<Plane, "x" | "y" | "z" | "yaw" | "pitch" | "roll">, look: { yaw: number; pitch: number }): V3 {
   const eye = aboard(own, gunnerEye(own, look));
   return { x: own.x + eye.x, y: own.y + eye.y - eyeHeightOf(), z: own.z + eye.z };
 }
+
+type Pose = Pick<Plane, "at" | "x" | "y" | "z" | "vx" | "vy" | "vz" | "yaw" | "pitch" | "roll" | "turn">;
+// Where she has just been, for each man at a gun: longer than any screen is let trail (maxRewindTicks in src/net/rewind.ts).
+const flown = new WeakMap<Soldier, { own: Plane; poses: Pose[] }>();
+const keptPoses = 20;
+function keepPose(p: Soldier, own: Plane) {
+  let kept = flown.get(p);
+  if (kept?.own !== own) flown.set(p, (kept = { own, poses: [] }));
+  if (kept.poses.at(-1)?.at === own.at) return;
+  const { at, x, y, z, vx, vy, vz, yaw, pitch, roll, turn } = own;
+  kept.poses.push({ at, x, y, z, vx, vy, vz, yaw, pitch, roll, turn });
+  if (kept.poses.length > keptPoses) kept.poses.shift();
+}
+/**
+ * His aeroplane as his screen showed her when he gave this tick's command.
+ * She has flown on since, by metres on a slow line, and by a tick or two even
+ * alone: what his sights rest on is judged from here, or every round would
+ * land that far along her way from his reticle.
+ */
+export function planeOnScreen(g: Pick<Game, "tick" | "viewLag" | "screenTick" | "humanPlayerIds">, p: Soldier): Pose | undefined {
+  // A bot at the gun aims from where he is.
+  const poses = p.aloft && g.humanPlayerIds.includes(p.id) ? flown.get(p)?.poses : undefined;
+  if (!poses?.length) return undefined;
+  const tick = g.screenTick ?? g.tick - (g.viewLag.get(p.id) ?? 0),
+    then = poses.find((q) => q.at >= tick) ?? poses[poses.length - 1],
+    on = clamp(tick - then.at, -1, 1);
+  return { ...then, x: then.x + then.vx * on, y: then.y + then.vy * on, z: then.z + then.vz * on, yaw: then.yaw + then.turn * on };
+}
+/** Where his eye was on his screen, and where the end of his barrel is now; nothing for a man at no such gun. */
+export function gunOnRing(g: Game, p: Soldier, look: Look): { eye: V3; muzzle: V3 } | undefined {
+  const shown = planeOnScreen(g, p);
+  if (!shown) return undefined;
+  const eye = seatOf(shown, look),
+    up = eyeHeightOf(p),
+    n = lineOf(look.yaw, look.pitch),
+    over = lineOf(look.yaw, look.pitch + Math.PI / 2),
+    out = ringGunRules.reach + ringGunRules.muzzle,
+    at = (k: "x" | "y" | "z") => p[k] + n[k] * out - over[k] * ringGunRules.below;
+  return { eye: { x: eye.x, y: eye.y + up, z: eye.z }, muzzle: { x: at("x"), y: at("y") + up, z: at("z") } };
+}
+
 /** Whether her own wings and pilot are in the way of his gun. */
 export const wingInTheWay = (own: { yaw: number; pitch: number }, look: { yaw: number; pitch: number }) =>
   Math.abs(angleDelta(own.yaw, look.yaw)) < 0.5 && look.pitch - own.pitch < 0.42;
@@ -219,18 +260,19 @@ export function gunHolds(
 /**
  * A bomb let go now: he throws it out toward where he looks, as far as his arm
  * and her way take it. `at` is where it comes down, if no roof is in the way.
+ * `shown`: where his screen had her as he let go, for it to fall in the ring he saw.
  */
-export function bombFrom(map: MapDefinition, own: Plane, yaw: number, pitch: number): { from: V3; v: V3; at: V3 } {
+export function bombFrom(map: MapDefinition, own: V3, yaw: number, pitch: number, shown: V3 = own): { from: V3; v: V3; at: V3 } {
   const from = { x: own.x, y: own.y - 1.6, z: own.z },
-    look = lookedAt(map, { x: own.x, y: own.y, z: own.z }, yaw, pitch) ?? {
-      x: own.x + Math.sin(yaw) * R.throws,
+    look = lookedAt(map, { x: shown.x, y: shown.y, z: shown.z }, yaw, pitch) ?? {
+      x: shown.x + Math.sin(yaw) * R.throws,
       y: 0,
-      z: own.z - Math.cos(yaw) * R.throws,
+      z: shown.z - Math.cos(yaw) * R.throws,
     },
-    far = Math.max(0.01, Math.hypot(look.x - from.x, look.z - from.z)),
+    far = Math.max(0.01, Math.hypot(look.x - shown.x, look.z - shown.z)),
     k = Math.min(1, R.throws / far),
-    x = from.x + (look.x - from.x) * k,
-    z = from.z + (look.z - from.z) * k,
+    x = shown.x + (look.x - shown.x) * k,
+    z = shown.z + (look.z - shown.z) * k,
     y = groundHeight(x, z, map),
     drop = Math.max(1, from.y - y),
     t = (-R.falls + Math.sqrt(R.falls ** 2 + 2 * grenadeGravity * drop)) / grenadeGravity;
@@ -239,7 +281,7 @@ export function bombFrom(map: MapDefinition, own: Plane, yaw: number, pitch: num
 
 /** Lets one go toward where he looks. The caller keeps the count of them. */
 export function dropBomb(g: Game, p: Soldier, own: Plane, c: Look) {
-  const { from, v } = bombFrom(g.map, own, c.yaw, c.pitch),
+  const { from, v } = bombFrom(g.map, own, c.yaw, c.pitch, planeOnScreen(g, p)),
     bomb = {
       id: ++g.grenadeSequence,
       actor: p.id,
@@ -317,6 +359,7 @@ export function askPilot(g: Game, e: Course, p: Soldier, own: Plane, c: Command)
 
 /** She carries him: where he sits this tick, and the ring takes most of the gun's kick. */
 export function sitAtGun(p: Soldier, own: Plane, look: Look) {
+  keepPose(p, own);
   Object.assign(p, seatOf(own, look));
   p.vx = p.vz = 0;
   p.crouched = p.prone = false;

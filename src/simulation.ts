@@ -229,6 +229,8 @@ export class Game {
   // server each player's screen is (src/lag-compensation.ts).
   hitHistory?: HitHistory;
   viewLag = new Map<number, number>();
+  /** Alone: the tick the player's screen was drawing when he gave this step's command (src/gunship.ts planeOnScreen). */
+  screenTick?: number;
   // Co-op only: players whose input for this tick hasn't arrived, who take no
   // step until it does (src/coop/room.ts).
   walkHeld = new Set<number>();
