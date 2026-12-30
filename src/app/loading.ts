@@ -99,6 +99,7 @@ let undrawn = false;
 /** Nothing shows through the cover: until the battle, only the frames `coveredFrame` asks for are drawn. */
 export function drawNothingCovered() {
   renderer.app.autoRender = false;
+  if (ahead.waiting) void ahead.played.then(() => renderer.surfaceBaker?.hasten());
   renderer.gathersShaders = !!renderer.quiet;
   if (renderer.quiet) renderer.quiet.holding = true;
   undrawn = true;

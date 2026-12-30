@@ -70,6 +70,16 @@ describe("surface bake", () => {
     // Nothing is baked twice.
     expect(ports.flatMap((p) => p.sent)).toHaveLength(3);
   });
+  it("takes on more workers once the player waits, and none when nothing is left to do", () => {
+    const { ports, start } = workers();
+    const baker = new SurfaceBaker(start, 1);
+    baker.want(["wood", "plaster", "brick"]);
+    expect(ports).toHaveLength(1);
+    baker.hasten(3);
+    expect(ports.map((p) => p.sent.length)).toEqual([1, 1, 1]);
+    baker.hasten(4);
+    expect(ports).toHaveLength(3);
+  });
   it("begins in plain colours where it may, and draws them one at a time once the battle is on", async () => {
     vi.useFakeTimers();
     const { ports, start } = workers();

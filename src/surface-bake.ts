@@ -217,17 +217,26 @@ export class SurfaceBaker {
   private field?: FieldSurvey;
   private silence?: ReturnType<typeof setTimeout>;
   constructor(
-    start: (() => BakePort) | undefined = typeof Worker === "undefined"
+    private open: (() => BakePort) | undefined = typeof Worker === "undefined"
       ? undefined
       : () => new Worker(new URL("./surface-bake.worker.ts", import.meta.url), { type: "module" }),
     count = bakeHands(),
   ) {
-    if (!start) return;
+    this.hireUpTo(count);
+  }
+  private hireUpTo(count: number) {
+    if (!this.open) return;
     try {
-      for (let i = 0; i < count; i++) this.hands.push(this.hire(start()));
+      while (this.hands.length < count) this.hands.push(this.hire(this.open()));
     } catch {
       this.lose();
     }
+  }
+  /** The player waits now: as many hands as the machine has room for, if there is still work for them. */
+  hasten(count = bakeHands()) {
+    if (!this.live || !this.queue.length) return;
+    this.hireUpTo(count);
+    this.start();
   }
   /** Workers are at it: what is asked for comes by itself. */
   get live() {
