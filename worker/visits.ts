@@ -24,7 +24,7 @@ export function visitPoint(e: VisitEvent, browser: string, os: string, nowMs: nu
   const at = Math.round(nowMs / 1000 - e.ago);
   return {
     indexes: [e.visit],
-    blobs: [e.step, e.build, e.kind, e.map, e.mode, browser, os, e.text, chipName(e.gpu), e.quality],
+    blobs: [e.step, e.build, e.kind, e.map, e.mode, browser, os, e.text, chipName(e.gpu), e.quality, e.from ?? ""],
     // When it happened; when this browser last did it, 0 for never.
     doubles: [at, e.since < 0 ? 0 : at - e.since, e.load, e.ago, ...e.n],
   };

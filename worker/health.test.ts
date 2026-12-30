@@ -58,6 +58,12 @@ describe("/visit", () => {
     expect(maps.query).toContain(`THEN ${double("ping")} ELSE 0.0 END) AS ping`);
     expect(events.query).toContain("double5 AS n0");
   });
+  it("keeps which link brought him, and still takes an open page that doesn't say", async () => {
+    expect(visitPoint(event({ from: "ig-40-soldiers" }), "chrome", "android", now * 1000).blobs![10]).toBe("ig-40-soldiers");
+    expect(visitPoint(event(), "chrome", "android", now * 1000).blobs![10]).toBe("");
+    expect(healthQueries(now, now - 3600).links.query).toContain("blob11 AS link");
+    expect((await visitRequest(post(JSON.stringify(event({ from: "<b>" }))), env))!.status).toBe(422);
+  });
   // Cloudflare refuses the whole question then: "column `battle` not found".
   it("never sorts a grouped answer by a plain column under another name", () => {
     for (const [name, { query }] of Object.entries(healthQueries(now, now - 3600))) {
@@ -256,9 +262,9 @@ describe("the page", () => {
         for (let t = from; t < to; t += minute / 2) await healthReport(env, start + t, now - 3600, memory);
         return db.asks - before;
       };
-      // Three tries of each of the 12 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
-      expect(await during(0, 30 * minute)).toBe(5 * 36);
-      expect(await during(30 * minute, 60 * minute)).toBe(2 * 36);
+      // Three tries of each of the 13 questions, at 0, 1, 3, 7, 15 and 30 minutes, then every 15.
+      expect(await during(0, 30 * minute)).toBe(5 * 39);
+      expect(await during(30 * minute, 60 * minute)).toBe(2 * 39);
     });
     it("shares the answers between copies of the Worker, and does without when the store fails", async () => {
       const { db, env } = database(),
@@ -280,6 +286,16 @@ describe("the page", () => {
       };
       expect((await healthReport(broken as unknown as HealthEnv, start, now - 3600)).loads).toMatchObject({ presses: 1 });
     });
+  });
+  it("tells new players of each day from those who came back, and what each link brought", async () => {
+    const link = { link: "ig-40-soldiers", visits: 9, phones: 7, played: 2, minutes: 31 };
+    const query = async ({ query }: { query: string }) => {
+      const data = query.includes(" AS fresh") ? [{ slot: 0, people: 5, fresh: 3 }] : query.includes(" AS link") ? [link] : [];
+      return { data, rows: data.length, statistics: {} };
+    };
+    const reply = await healthReport({ ANALYTICS_SQL: { query } } as unknown as HealthEnv, now * 1000, now - 3600);
+    expect(reply.days).toEqual([{ at: now - 3600, people: 5, fresh: 3 }]);
+    expect(reply.links).toEqual([link]);
   });
   it("asks the battle servers for their hours", async () => {
     const env = {
