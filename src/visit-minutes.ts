@@ -8,6 +8,21 @@ export interface Link {
   pageHeld: boolean;
 }
 
+/** The longest frame of a minute that froze for a second or more. */
+export interface Freeze {
+  ms: number;
+  /** Seconds of the battle played before it, pauses left out. */
+  at: number;
+  /** What the game's own frame took of it, and all that the page did meanwhile, where the browser tells. */
+  gameMs: number;
+  pageMs?: number;
+}
+/** As the health page shows it (docs/HEALTH.md). */
+export function freezeText({ ms, at, gameMs, pageMs }: Freeze) {
+  const s = (of: number) => `${(of / 1000).toFixed(1)} s`;
+  return `froze ${s(ms)} at ${at} s: game ${s(gameMs)}${pageMs === undefined ? "" : `, page ${s(pageMs)}`}`;
+}
+
 const firstMs = 10_000,
   everyMs = 60_000;
 /** Snapshots this uneven show the warning (src/coop/hud.ts linkQuality). */
@@ -20,21 +35,28 @@ export class VisitMinutes {
   private due = firstMs;
   private link = { ms: 0, late: 0, gap: 0, ping: -1 };
   private workMs = 0;
+  /** Played since the battle began, before this minute, ms. */
+  private before = 0;
+  private worstEnd = 0;
   constructor(
-    /** `workMs`: what the page itself spent on a frame, on average. The rest of a slow one is the graphics chip's. */
-    private send: (n: number[], workMs: number) => void,
+    /** `workMs`: what the page itself spent on a frame, on average. The rest of a slow one is the graphics chip's. `seconds`: how long was played. */
+    private send: (n: number[], workMs: number, seconds: number, freeze?: Freeze) => void,
     /** Whether anybody has touched the controls since then: a battle left running is nobody's. */
     private touchedSince: (at: number) => boolean,
+    private pageTasks?: { between(from: number, to: number): number | undefined },
   ) {}
 
   begin(now: number) {
     this.due = firstMs;
     this.reset(now);
+    this.before = 0;
   }
 
   frame(ms: number, playing: boolean, now: number, link?: Link, workMs = 0) {
     if (!playing) return;
-    this.meter.add(ms);
+    const { worstMs } = this.meter;
+    this.meter.add(ms, { work: workMs, draw: 0 });
+    if (this.meter.worstMs > worstMs) this.worstEnd = now;
     this.workMs += workMs;
     // A page that stood still says nothing about the connection.
     if (link && !link.pageHeld && ms < 250) {
@@ -69,12 +91,21 @@ export class VisitMinutes {
         online ? (100 * link.late) / link.ms : -1,
         online ? link.gap : -1,
       ];
-      this.send(numbers, this.workMs / meter.frames);
+      const freeze = meter.hitches.at(-1)
+        ? {
+            ms: meter.worstMs,
+            at: Math.round((this.before + meter.worst.at) / 1000),
+            gameMs: meter.worst.work,
+            pageMs: this.pageTasks?.between(this.worstEnd - meter.worstMs, this.worstEnd),
+          }
+        : undefined;
+      this.send(numbers, this.workMs / meter.frames, meter.playedMs / 1000, freeze);
     }
     this.reset(now);
   }
 
   private reset(now: number) {
+    this.before += this.meter.playedMs;
     this.meter = new HitchMeter();
     this.workMs = 0;
     this.link = { ms: 0, late: 0, gap: 0, ping: -1 };
