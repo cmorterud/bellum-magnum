@@ -700,6 +700,8 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
       const beside = { x: muzzle.x + Math.cos(madeYaw) * side, y: muzzle.y, z: muzzle.z + Math.sin(madeYaw) * side };
       if (!arcClear(g, beside, aim, madeYaw, made, rifleGrenadeRules.speed, near)) return false;
     }
+    // He stands to it. One running up Fort Vaux's stairs was a step higher by the time it left, and hit the ceiling.
+    c.x = c.z = 0;
     c.grenade = true;
     c.aim = true;
     c.smoke = c.fire = c.reload = false;
