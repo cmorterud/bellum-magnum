@@ -150,8 +150,11 @@ export class TouchPlay {
     for (const b of main) if (b.id !== "fire" && b.id !== "aim") this.light(b.id, promptNames(asked, b.name));
     // Giving up is there for him to find, not to be asked for.
     if (/HOLD USE · GIVE UP/.test(asked)) this.light("interact", false);
+    // The line that says how to get off is too long for a phone's screen.
+    const riding = p.hp > 0 && p.sidecar !== undefined;
+    if (riding) this.light("interact", true);
     // Dressing his own wound is what a newcomer most needs that button for.
-    const use = /HOLD USE · HEAL/.test(asked) ? "HEAL" : "USE",
+    const use = riding ? "GET OFF" : /HOLD USE · HEAL/.test(asked) ? "HEAL" : "USE",
       face = this.shown.get("interact")!;
     if (face.textContent !== use) face.textContent = use;
     this.layer.classList.toggle("reading", this.host.held("scoreboard"));

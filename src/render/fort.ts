@@ -99,6 +99,27 @@ export function fortStone(
   entity.render!.meshInstances = [new pc.MeshInstance(mesh, self.surfaceMaterial(surface, tint), entity)];
 }
 
+type Box = readonly [x: number, y: number, z: number, w: number, h: number, d: number];
+/** A lantern's iron: base, roof, hook, the rod it hangs by and the four bars round its glass. */
+const lanternIron = (rod: number): Box[] => [
+  [0, -0.6, 0, 0.2, 0.075, 0.2],
+  [0, -0.24, 0, 0.22, 0.1, 0.22],
+  [0, -0.1, 0, 0.046, 0.22, 0.05],
+  [0, rod / 2, 0, 0.022, rod, 0.022],
+  ...[-0.08, 0.08].flatMap((dx) => [-0.08, 0.08].map((dz): Box => [dx, -0.42, dz, 0.018, 0.36, 0.018])),
+];
+/** Boxes of one paint as one mesh. Each on its own, the twenty lanterns were half of what the fort asked of the graphics card. */
+function boxesAsOne(boxes: readonly Box[]) {
+  const unit = new pc.BoxGeometry(),
+    corners = unit.positions!.length / 3;
+  return {
+    positions: boxes.flatMap((b) => unit.positions!.map((v, i) => b[i % 3] + v * b[3 + (i % 3)])),
+    normals: boxes.flatMap(() => unit.normals!),
+    uvs: boxes.flatMap(() => unit.uvs!),
+    indices: boxes.flatMap((_, n) => unit.indices!.map((i) => i + n * corners)),
+  };
+}
+
 export function buildFort(self: Renderer) {
   const fort = self.map.fort!;
   self.fortLamps = [];
@@ -304,9 +325,6 @@ export function buildFort(self: Renderer) {
     const metal = metalOf;
     // The fixture hangs from its hook, so a thump overhead can swing it (polish E6).
     const hang = self.joint("lantern pivot", light, 0, 0.38, 0);
-    self.cube("lantern base", 0, -0.6, 0, 0.2, 0.075, 0.2, metal, false, hang);
-    self.cube("lantern roof", 0, -0.24, 0, 0.22, 0.1, 0.22, metal, false, hang);
-    self.cube("lantern hook", 0, -0.1, 0, 0.046, 0.22, 0.05, metal, false, hang);
     const glass = self.cube("lantern glass", 0, -0.42, 0, 0.14, 0.31, 0.14, tint, false, hang);
     let glow = self.materials.get(`fort lantern ${tint}`);
     if (!glow) {
@@ -329,9 +347,8 @@ export function buildFort(self: Renderer) {
     // The rod it hangs by, up to the slab or the vault.
     const room = [...fort.rooms, ...fort.lowRooms].find((r) => r.vault && Math.abs(r.y - at.y) < 3 && inFortRect(at, r)),
       over = (room ? fortVaultHeight((at.z - room.z0) / (room.z1 - room.z0)) : 2.85) - 2.42;
-    self.cube("lantern rod", 0, over / 2, 0, 0.022, over, 0.022, metal, false, hang);
-    for (const dx of [-0.08, 0.08])
-      for (const dz of [-0.08, 0.08]) self.cube("lantern frame", dx, -0.42, dz, 0.018, 0.36, 0.018, metal, false, hang);
+    const iron = self.modelMesh(`fort-lantern:${over.toFixed(3)}`, () => boxesAsOne(lanternIron(over)));
+    hang.addComponent("render", { meshInstances: [new pc.MeshInstance(iron, self.material(metal), hang)] });
   }
   // Daylight down the shafts and in at the breach.
   for (const stair of fort.stairs.filter((q) => q.base === gallery)) {
