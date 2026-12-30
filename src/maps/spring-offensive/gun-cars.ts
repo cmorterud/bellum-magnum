@@ -23,3 +23,25 @@ export const springGunCars: GunCarPlan = {
     { x: 52.4, z: 62, w: 4.6, d: 8, low: 1.2, high: 2.4, direction: 1 },
   ],
 };
+
+// The same with the flags farther apart (./layout.ts, `wide`): the tank lane is at
+// z 42 to 52 and clear of the sunken lane, so nothing needs a slope there. The north hollow lies between it and
+// the north flags: a dip across it, west of the village, lets a car over.
+export const wideSpringGunCars: GunCarPlan = {
+  posts: {
+    blue: [
+      { x: -58, z: 42, yaw: Math.PI / 2 },
+      { x: -84, z: 42, yaw: Math.PI / 2 },
+      { x: -128, z: 41, yaw: Math.PI / 2 },
+    ],
+    red: [
+      { x: 87, z: 43, yaw: -Math.PI / 2 },
+      { x: 62, z: 42, yaw: -Math.PI / 2 },
+      { x: -28, z: 43, yaw: -Math.PI / 2 },
+    ],
+  },
+  slopes: [
+    { x: -31, z: -32.3, w: 9, d: 7, low: 0.7, high: 2.4, direction: 1, axis: "z" },
+    { x: -31, z: -42.7, w: 9, d: 7, low: 0.7, high: 2.4, direction: -1, axis: "z" },
+  ],
+};

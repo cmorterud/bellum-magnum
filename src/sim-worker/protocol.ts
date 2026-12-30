@@ -14,12 +14,19 @@ import type { MissionResume } from "../missions/types";
 import type { BotSettings, Event, Team } from "../sim-types";
 import type { PackedSoldiers } from "./packed-soldiers";
 
+/** What a solo page tries that players do not have yet. */
+export interface BattleTrials {
+  /** A machine-gun car a side (src/gun-cars.ts). */
+  gunCars: boolean;
+  /** Flags farther apart (src/wide-flags.ts). */
+  wideFlags: boolean;
+}
+
 /** The Game constructor's arguments a solo page uses, as plain data. */
 export type SimBattle = {
   map: CoopMapId;
   mode: CoopMode;
-  /** A machine-gun car a side (src/gun-cars.ts). */
-  gunCars?: boolean;
+  trials?: BattleTrials;
   bots: boolean;
   durationTicks: number;
   seed: number;
@@ -58,7 +65,7 @@ export type SimInput = { command: Command; bot?: boolean; walks?: boolean };
 
 export type PageMessage =
   /** The battlefield a start will name: laid out, with its routes, while the page is still building it. */
-  | { type: "prepare"; map: CoopMapId; mode: CoopMode; gunCars?: boolean }
+  | { type: "prepare"; map: CoopMapId; mode: CoopMode; trials?: BattleTrials }
   /** No battle: only what its ground is made from, for the website's workers (src/site/draw-ahead.ts). */
   | { type: "survey"; map: CoopMapId; mode: CoopMode }
   | { type: "start"; battle: SimBattle }

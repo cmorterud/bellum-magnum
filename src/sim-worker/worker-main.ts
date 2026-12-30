@@ -9,7 +9,7 @@ import { withGunCars } from "../gun-cars";
 import { prepareNavigation } from "../navigation";
 import { WorkerBattle } from "./battle";
 import { SoldierPacker } from "./packed-soldiers";
-import type { PageMessage, SimResult, WorkerMessage } from "./protocol";
+import type { BattleTrials, PageMessage, SimResult, WorkerMessage } from "./protocol";
 
 const scope = self as unknown as { postMessage(message: WorkerMessage, transfer?: Transferable[]): void };
 let battle: WorkerBattle | undefined,
@@ -17,7 +17,7 @@ let battle: WorkerBattle | undefined,
 // Messages that arrive while the battlefield loads wait for it.
 let loading: Promise<void> | undefined;
 // The battlefield laid out ahead of the start that will name it.
-let prepared: { map: CoopMapId; mode: CoopMode; gunCars: boolean; laidOut: ReturnType<typeof loadCoopBattle> } | undefined;
+let prepared: { map: CoopMapId; mode: CoopMode; trials: BattleTrials | undefined; laidOut: ReturnType<typeof loadCoopBattle> } | undefined;
 
 // Only this game's page talks to the worker, but what names a map, a kit or
 // a weapon slot is still checked before it picks code or a property to use.
@@ -39,9 +39,9 @@ function report({ snapshot, ...result }: SimResult) {
   scope.postMessage({ type: "result", ...result, snapshot: players && { ...snapshot!, players } }, players ? [players.at.buffer] : []);
 }
 
-async function layOut(id: CoopMapId, mode: CoopMode, gunCars = false) {
-  const battle = await loadCoopBattle(id, mode);
-  return gunCars ? { ...battle, map: withGunCars(battle.map) } : battle;
+async function layOut(id: CoopMapId, mode: CoopMode, trials?: BattleTrials) {
+  const battle = await loadCoopBattle(id, mode, trials?.wideFlags ? (await import("../wide-flags")).wideFlagsOf : undefined);
+  return trials?.gunCars ? { ...battle, map: withGunCars(battle.map) } : battle;
 }
 
 /** Lays a battlefield out as a battle on it would, to tell what its ground is made from. */
@@ -61,9 +61,9 @@ export function handle(e: MessageEvent<PageMessage>) {
     return;
   }
   if (message.type === "prepare") {
-    const { map, mode, gunCars = false } = message,
-      laidOut = layOut(map, mode, gunCars);
-    prepared = { map, mode, gunCars, laidOut };
+    const { map, mode, trials } = message,
+      laidOut = layOut(map, mode, trials);
+    prepared = { map, mode, trials, laidOut };
     laidOut.then(
       ({ map }) => prepareNavigation(map),
       // The start asks again, and says what is wrong.
@@ -80,11 +80,16 @@ export function handle(e: MessageEvent<PageMessage>) {
     scope.postMessage({ type: "building" });
     loading = (async () => {
       try {
-        const { map: id, mode, gunCars = false } = message.battle,
-          ready = prepared?.map === id && prepared.mode === mode && prepared.gunCars === gunCars ? prepared.laidOut : undefined;
+        const { map: id, mode, trials } = message.battle,
+          same =
+            prepared?.map === id &&
+            prepared.mode === mode &&
+            prepared.trials?.gunCars === trials?.gunCars &&
+            prepared.trials?.wideFlags === trials?.wideFlags,
+          ready = same ? prepared!.laidOut : undefined;
         // Once only: a second battle starts from fresh ground.
         prepared = undefined;
-        const { map } = await (ready ?? layOut(id, mode, gunCars));
+        const { map } = await (ready ?? layOut(id, mode, trials));
         battle = new WorkerBattle(message.battle, map);
         packer = new SoldierPacker();
         scope.postMessage({ type: "ready", ok: true, ...battle.snapshot() });

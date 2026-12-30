@@ -138,6 +138,10 @@ A machine-gun car a side on Spring Offensive's attack is on trial and off for
 players (`src/gun-cars.ts`; bots drive it by `src/bot-gun-car.ts`). A solo page
 with `?guncars=1` plays it, and `tools/offensive-audit.ts ... cars` measures it.
 
+So is Spring Offensive with its flags farther apart (`src/wide-flags.ts`,
+`?wideflags=1`, `tools/offensive-audit.ts ... wide`). Both fields are built by the
+same code from `src/maps/spring-offensive/layout.ts`.
+
 ### The soldier record
 
 `Soldier` is one flat record (snapshots, the renderer and the bots all read it
