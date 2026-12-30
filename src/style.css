@@ -152,15 +152,11 @@ header {
   align-items: flex-start;
   text-shadow: 0 2px 8px #000;
 }
+/* The address, not the name: screenshots and clips of a battle then say where to play. */
 .brand {
-  font-size: 26px;
-  font-weight: 900;
-  letter-spacing: -2px;
-}
-.brand span {
-  font-size: 11px;
-  letter-spacing: 3px;
-  margin-left: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 .hint {
   text-align: right;
@@ -795,7 +791,7 @@ a.headquarters-link:hover { background: #3f5856; }
 @media (max-width: 900px) {
   .battle-sidebar { top: 18px; right: 18px; }
   .combat-notices { right: 18px; }
-  .brand span,
+  .brand,
   .controls,
   .hint {
     display: none;
@@ -976,7 +972,7 @@ a.headquarters-link:hover { background: #3f5856; }
 /* Online the players' connections are written above it, two lines with a full squad. */
 .hud-compact:has(#coop-ping:not([hidden])) .battle-sidebar { top: 40px; }
 .hud-compact #minimap { width: 116px; }
-.hud-compact :is(.brand span, .hint, .reinforcement-hint, .section-roster div, .controls span, .controls:not(:has(b)), .identity-notice > :not(strong), .flag-sector.locked, .flag-sector.taken) { display: none; }
+.hud-compact :is(.hint, .reinforcement-hint, .section-roster div, .controls span, .controls:not(:has(b)), .identity-notice > :not(strong), .flag-sector.locked, .flag-sector.taken) { display: none; }
 .hud-compact #ammo > small:nth-of-type(n + 4):not(.artillery-ready) { display: none; }
 .hud-compact #kill-feed > :nth-child(n + 3), .hud-compact .combat-notices > :not(:last-child) { display: none; }
 .hud-compact .hud-news > :nth-child(n + 2 of :not(:empty, [hidden])) { display: none; }
@@ -1882,7 +1878,7 @@ b.behind, span.behind { color: #e0907e; }
    (Controls; --hud-scale on #ui, set in src/app/controls.ts) enlarges the HUD's panels.
    zoom scales a panel with its own offsets; world-placed labels use scale so
    their projected positions stay put. */
-#hud > header .hint, #hud > header .brand span, #hud > footer #health, #hud > footer #ammo, #hud nav, .objective, .death-card, .assist-notice {
+#hud > header .hint, #hud > header .brand, #hud > footer #health, #hud > footer #ammo, #hud nav, .objective, .death-card, .assist-notice {
   text-shadow: 0 0 3px #000, 0 1px 2px #000;
 }
 #hud > header, #hud > footer, .hud-under, .battle-sidebar, .death-card, #coop-ping, #coop-recording {
