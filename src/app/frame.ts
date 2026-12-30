@@ -145,6 +145,7 @@ import { sound, battlefield, scored, skyPlanes, updateSoundCues, markEar, coopRa
 import { steer, keyOf, calm, deathcamAllowed, tacticalMap, held, padPlay } from "./controls";
 import { tallyReporter, fieldReports, playingBeacon, visitMinutes, battleNotes } from "./reports";
 import { hitFeel } from "./hit-feel";
+import { effectSeconds } from "./battle-goes-on";
 import {
   placeRecruit,
   shootHousePage,
@@ -824,7 +825,7 @@ function runFrame(now: number) {
       alpha,
       // A filmed set piece moves only when the review advances it, so its
       // frames don't depend on how long the software GPU took over the last.
-      paused || (renderer.filmCamera && !intro && (reviewManual || !sceneShown())) ? 0 : dt,
+      renderer.filmCamera && !intro && (reviewManual || !sceneShown()) ? 0 : effectSeconds(dt, paused, coopMode),
       !coopMode && params.has("overview"),
       !paused ? coopState.client?.predict(game, yaw, pitch, preferredFirstPerson, accumulator / stepSeconds(), now) : undefined,
       coopMode ? coopState.salutes : undefined,
