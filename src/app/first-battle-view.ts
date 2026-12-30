@@ -10,6 +10,7 @@ export function firstStepHTML(step: FirstStep | undefined, settings: Pick<Contro
   const run = key(keyLabel(settings.bindings.sprint));
   if (step.do === "move") return `${key(moveLabel(settings))} MOVE ${run} RUN`;
   if (step.do === "shoot") return `ENEMY! ${key(aimName())} AIM ${key(fireName())} SHOOT`;
+  if (step.do === "steal") return `TAKE THEIR FLAG <b>${step.id}</b> · ${step.metres} m ${run} RUN`;
   if (step.do === "wait") return `WHEN THE WHISTLE BLOWS, RUN TO FLAG <b>${step.flag.id}</b>`;
   // With the stairs to tell of, the line has no room left on a phone for the key.
   const stair = step.stair ? ` ${step.stair.up ? "UP" : "DOWN"} THE STAIRS` : "";

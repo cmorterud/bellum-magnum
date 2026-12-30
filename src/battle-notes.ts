@@ -37,6 +37,7 @@ export class BattleNotebook {
   private last: BattleMoment[] = [];
   private using?: Mount;
   private glasses = false;
+  private took = 0;
   private told = "";
 
   /** `send` takes the text and the numbers of src/visit-events.ts battleNumbers. */
@@ -63,6 +64,7 @@ export class BattleNotebook {
     this.last = [];
     this.using = undefined;
     this.glasses = false;
+    this.took = 0;
     this.told = "";
   }
 
@@ -86,6 +88,7 @@ export class BattleNotebook {
     else if (e.type === "smokeThrow" && e.actor === me) this.used("smoke");
     else if (e.type === "melee" && e.phase === "strike" && e.actor === me && e.damage) this.used("blade");
     else if (e.type === "revived" && e.rescuer === me) this.used("rescue");
+    else if (e.type === "flag" && e.action === "take" && e.actor === me) this.took++;
     else if (e.type === "end") {
       this.tell(true);
       this.game = undefined;
@@ -123,7 +126,7 @@ export class BattleNotebook {
   }
 
   /** What there is so far. Told again and again, so that a page that is closed or crashes leaves its last word; the reader takes the latest. */
-  tell(over = false) {
+  tell(over = false, page: NonNullable<BattleNotes["page"]> = "open") {
     const g = this.game;
     if (!g) return;
     const p = g.localPlayer,
@@ -138,6 +141,8 @@ export class BattleNotebook {
       gear: this.gear,
       last: this.last,
       now: over ? "over" : p.hp <= 0 ? "dead" : p.downed ? "down" : "up",
+      page,
+      ...(this.took ? { took: this.took } : {}),
     };
     const text = JSON.stringify(notes),
       { base } = this;

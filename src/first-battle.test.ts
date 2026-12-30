@@ -97,4 +97,21 @@ describe("what a newcomer is told to do next", () => {
       expect(Math.abs(angleDelta(help.lookBack(g)!, Math.atan2(flag.x - p.x, p.z - flag.z)))).toBeLessThan(0.01);
     }
   });
+  it("sends him for the enemy's flag in Sawmill Valley, and is quiet while he carries it", () => {
+    const map = battlefields.find((m) => m.id === "sawmill")!,
+      g = new Game(new WorldCollision(map), true, 9000, 5, undefined, { map, teamSize: 6, humanTeam: "blue" }),
+      p = g.localPlayer,
+      help = new FirstBattle();
+    help.begin(true);
+    for (const q of g.players) if (q.id !== p.id) Object.assign(q, { hp: 0, respawnAt: 1e9 });
+    help.step(g);
+    p.x += firstBattleRules.walked + 1;
+    const flag = g.ctf!.flags.find((f) => f.team === "red")!,
+      step = help.step(g);
+    expect(step).toMatchObject({ do: "steal", id: flag.id });
+    expect(firstStepHTML(step, freshControls())).toMatch(/^TAKE THEIR FLAG <b>\w<\/b> · \d+ m /);
+    expect(Math.abs(angleDelta(help.lookBack(g)!, Math.atan2(flag.home.x - p.x, p.z - flag.home.z)))).toBeLessThan(0.01);
+    Object.assign(flag, { state: "carried", carrier: p.id });
+    expect(help.step(g)).toBeUndefined();
+  });
 });

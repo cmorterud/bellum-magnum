@@ -52,6 +52,8 @@ export function readNotes(text: string): BattleNotes | null {
       .slice(-8)
       .map((m) => [count(m[0]), m[1], word(m[2])] as BattleMoment),
     now: (["down", "dead", "over"] as const).find((s) => s === x.now) ?? "up",
+    page: (["open", "away", "closed"] as const).find((s) => s === x.page),
+    took: count(x.took),
   };
 }
 
@@ -85,6 +87,12 @@ const used: Record<BattleGear, string> = {
   gun: "manned a machine gun",
   mortar: "manned a mortar",
   fieldGun: "manned a field gun",
+};
+// How a battle left before its end was left. Pages from before 31 December 2026 don't say.
+const parting = {
+  open: "The page stopped without a word: it crashed, or the phone or browser ended it.",
+  away: "Went to another app or tab, and didn't come back.",
+  closed: "Closed the page, or went on to another one.",
 };
 const happened = ([at, what, how]: BattleMoment) =>
   `${{ died: `died to ${cause(how || "unknown")}`, back: "came back", kill: "killed somebody", flag: "took a flag", called: "called artillery" }[what]} at ${clock(at)}`;
@@ -121,6 +129,7 @@ export function battleStory(row: BattleRow): string[] {
   if (by.length) lines.push(`Killed by ${list(by.map(([k, n]) => cause(k) + (n > 1 ? ` (${times(n)})` : "")))}.`);
   const gear = Object.entries(notes.gear).map(([k, n]) => used[k as BattleGear] + (n! > 1 ? ` ${times(n!)}` : ""));
   if (gear.length) lines.push(`${list(gear).replace(/^./, (c) => c.toUpperCase())}.`);
+  if (notes.took) lines.push(`Picked up the enemy's flag ${times(notes.took)}.`);
   if (row.calls) lines.push(`Called artillery ${times(row.calls)}.`);
   else if (notes.ready >= 10) lines.push(`Artillery was ready for ${clock(notes.ready)} and was never called.`);
   if (notes.now !== "over") {
@@ -130,6 +139,7 @@ export function battleStory(row: BattleRow): string[] {
       lines.push(
         `Last: ${notes.last.map(happened).join(", ")}${notes.now === "dead" ? ", and was waiting to come back" : notes.now === "down" ? ", and lay wounded" : ""}.`,
       );
+    if (notes.page) lines.push(parting[notes.page]);
   }
   return lines;
 }
@@ -150,6 +160,9 @@ export interface MapBattles {
   /** Half of them lasted at least this long, in seconds. */
   seconds: number;
   stayed: number;
+  /** Of the others: whose page stopped without a word, and who went to another app or tab. */
+  stopped: number;
+  away: number;
   /** Deaths and kills in ten minutes of battle. */
   deaths: number;
   kills: number;
@@ -187,6 +200,8 @@ export function battlesByMap(rows: BattleRow[]): MapBattles[] {
         phones: of.filter((b) => b.os === "android" || b.os === "ios").length,
         seconds: middle(of.map((b) => b.seconds))!,
         stayed: of.filter((b) => b.notes.now === "over").length,
+        stopped: of.filter((b) => b.notes.now !== "over" && b.notes.page === "open").length,
+        away: of.filter((b) => b.notes.now !== "over" && b.notes.page === "away").length,
         deaths: total("deaths"),
         kills: total("kills"),
         killed: killed.length,

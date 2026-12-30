@@ -67,6 +67,8 @@ export class Visits {
   place: () => Partial<VisitPlace> = () => ({});
   /** What the game has still to say when the page closes. */
   lastWord = () => {};
+  /** What it says when he goes to another tab or app (true), and when he is back. */
+  outOfSight: (hidden: boolean) => void = () => {};
   /** The game reports its own errors from here on. */
   gameReports = false;
   /** When somebody last touched a key, the mouse or a controller. */
@@ -220,6 +222,7 @@ export class Visits {
    * sight without letting it say so, and that is no crash.
    */
   sight(hidden: boolean) {
+    if (!this.closing) this.outOfSight(hidden);
     if (this.loading && this.loading.readyMs === undefined && !this.closing) this.sayLoading(hidden);
   }
 

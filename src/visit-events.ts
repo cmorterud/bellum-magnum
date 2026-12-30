@@ -66,6 +66,10 @@ export interface BattleNotes {
   last: BattleMoment[];
   /** How he is now: on his feet, wounded on the ground, dead, or the battle is over. */
   now: "up" | "down" | "dead" | "over";
+  /** Where the page is: still open, out of sight in another tab or app, or closed by him. The latest saying "open" means the page stopped without a word. */
+  page?: "open" | "away" | "closed";
+  /** Enemy flags he picked up, in capture the flag; `flags` counts those brought home. */
+  took?: number;
 }
 
 export interface VisitPlace {

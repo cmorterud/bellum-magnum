@@ -157,8 +157,9 @@ export function beginMinutes(now: number) {
 }
 thisVisit.lastWord = () => {
   visitMinutes.end(performance.now());
-  battleNotes?.tell();
+  battleNotes?.tell(false, "closed");
 };
+thisVisit.outOfSight = (hidden) => battleNotes?.tell(false, hidden ? "away" : "open");
 /** The battle is over: how it went, for his visit. */
 export function visitBattleEnds(result: "won" | "lost" | "draw", { kills, deaths }: { kills: number; deaths: number }) {
   visitMinutes.end(performance.now());

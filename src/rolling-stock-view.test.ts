@@ -14,7 +14,8 @@ it("tells a man on the rails to get off them, and nobody far away", () => {
   expect(line(go - 200, -7)).toBeUndefined();
   expect(line(go - 60, -7)).toBe("ON THE RAILS · GET CLEAR · 2");
   expect(line(go + 30, -7)).toBe("ON THE RAILS · GET CLEAR");
-  expect(line(go - 60, -11)).toBe("WEST SIDING · WAGONS MOVING");
+  expect(line(go - 60, -11)).toBe("WAGONS MOVING · KEEP OFF THE RAILS");
+  expect(line(go + 30, -11)).toBe("WAGONS MOVING · KEEP OFF THE RAILS");
   expect(line(go - 60, 16)).toBeUndefined();
   // Up on the footbridge he is in nobody's way.
   expect(line(go + 30, -7, railheadRules.ground + 3.75)).toBeUndefined();

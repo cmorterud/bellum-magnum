@@ -139,7 +139,7 @@ const plural = (n, one, many) => n.toLocaleString() + " " + (n === 1 ? one : man
 const fought = (m) => {
   const had = (n, by, what) => what + " in " + n + " of " + m.battles + (by == null ? "" : ", half by " + secs(by));
   const box = make("details"), title = make("summary", place(m.map) + ": " + plural(m.battles, "battle"));
-  title.append(make("small", "Half lasted " + secs(m.seconds) + " or more. " + m.stayed + " of " + m.battles + " stayed to the end. " + m.phones + " on a phone."));
+  title.append(make("small", "Half lasted " + secs(m.seconds) + " or more. " + m.stayed + " of " + m.battles + " stayed to the end. " + (m.stopped ? "For " + m.stopped + " the page stopped without a word. " : "") + (m.away ? m.away + " went to another app or tab. " : "") + m.phones + " on a phone."));
   box.append(title,
     make("p", m.kills + " kills and " + m.deaths + " deaths in ten minutes. " + had(m.killed, m.killBy, "A kill") + ". " + had(m.flagged, m.flagBy, "A flag") + "."),
     make("p", m.by.length ? "Killed by " + m.by.map(([k, n]) => k + " (" + n + ")").join(", ") + "." : "Nobody died."));
