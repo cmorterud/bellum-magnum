@@ -274,12 +274,13 @@ describe("Zeppelin bots", () => {
     const g = match(true, 6000);
     const lanes = { blue: new Set<string>(), red: new Set<string>() },
       firstAtB = { blue: Infinity, red: Infinity };
-    let falls = 0,
-      contested = false;
+    // Which sides have taken it. Whether two men meet on it in the same tick is luck.
+    const took = new Set<string>();
+    let falls = 0;
     while (g.phase === "playing") {
       g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
       for (const e of g.events) if (e.type === "death" && e.report?.kind === "fall") falls++;
-      contested ||= g.sectors[2].contested;
+      for (const e of g.events) if (e.type === "capture" && e.sector === "C") took.add(e.team);
       for (const p of g.players) {
         if (p.hp <= 0) continue;
         lanes[p.team].add(p.y > top - 1 ? "top" : p.y > gallery - 1 ? "gallery" : "keel");
@@ -287,7 +288,7 @@ describe("Zeppelin bots", () => {
       }
     }
     expect(falls).toBe(0);
-    expect(contested).toBe(true);
+    expect([...took].sort()).toEqual(["blue", "red"]);
     for (const team of ["blue", "red"] as const) expect([...lanes[team]].sort()).toEqual(["gallery", "keel", "top"]);
     // Both sides reach the bomb bay inside the first two minutes (whoever is
     // first, by a fight on the way, holds it a while).

@@ -397,6 +397,16 @@ const stairPoints = stairs.flatMap((s) => {
   return treads;
 });
 
+// A step off each end of a stair.
+const stairways = stairs.map((s) => {
+  const middle = s.axis === "x" ? (s.z0 + s.z1) / 2 : (s.x0 + s.x1) / 2,
+    at = (along: number, y: number) => (s.axis === "x" ? { x: along, z: middle, y } : { x: middle, z: along, y });
+  return {
+    foot: at(s.foot - s.dir * 0.6, s.base),
+    head: at(s.foot + s.dir * (s.steps * fortStep.run + 0.6), s.base === low ? gallery : fortLevels.roof),
+  };
+});
+
 export const fortVauxMap: MapDefinition = {
   id: "fort-vaux",
   name: "Fort Vaux",
@@ -407,6 +417,7 @@ export const fortVauxMap: MapDefinition = {
   maxTeamSize: 16,
   scoring: "domination",
   artillery: false,
+  stairways,
   fort: {
     levels: fortLevels,
     rooms,

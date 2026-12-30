@@ -27,6 +27,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   reinforcementsPerSoldier: 0,
   deployments: 0,
   tankDepot: 0,
+  stairways: 0,
   ctfLayout: 0,
   ctfCaptureLimit: 0,
   streams: 0,

@@ -66,6 +66,7 @@ import type { BotDebugView } from "../bot-debug";
 import { frontLineAmmoShown, frontLineFlagShown, quietHud } from "../hud-preset";
 import { flagContains } from "../domination";
 import type { Renderer } from "../rendering";
+import { floorsApart } from "../stairways";
 import type { Game } from "../simulation";
 import type { Sector, Soldier } from "../sim-types";
 import { trenchClub } from "../close-quarters";
@@ -785,6 +786,9 @@ function flagPrompt(g: Game, p: Soldier, s: Sector) {
   return s.owner === p.team ? `DEFEND FLAG ${s.id}` : `TAKING FLAG ${s.id} · STAY HERE`;
 }
 
+const stairWords = (stair: { up: boolean }, range: number) =>
+  range < 4 ? (stair.up ? "UP HERE" : "DOWN HERE") : `STAIRS ${stair.up ? "UP" : "DOWN"} · ${range}m`;
+
 // Floating flag labels. On attack and defend the open phase's flags are the
 // objectives: a large marker with what to do there, pinned to the screen edge
 // with an arrow when off screen; locked and taken flags stay small and faint.
@@ -798,26 +802,32 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
     forward = camera.forward;
   const pinned: { x: number; y: number }[] = [];
   return shownFlags(g).map((s, i) => {
-    const v = host.renderer.project({ x: s.x, y: (s.y ?? groundHeight(s.x, s.z, g.map)) + 4, z: s.z });
-    const range = Math.round(dist(p, s));
+    const { goal } = host.firstBattle,
+      // The stair that leads a newcomer to a flag on another floor carries the flag's marker until he is down it.
+      stair = goal?.flag.id === s.id ? goal.stair : undefined,
+      mark = stair ? { x: stair.x, y: stair.y + 1.8, z: stair.z } : { x: s.x, y: (s.y ?? groundHeight(s.x, s.z, g.map)) + 4, z: s.z };
+    const v = host.renderer.project(mark);
+    const range = Math.round(dist(p, stair ?? s)),
+      apart = floorsApart(g.map, p, s),
+      arrow = apart ? `${apart > 0 ? "▲" : "▼"} ` : "",
+      way = `${arrow}${range}m`;
     if (frontLine && !frontLineFlagShown(range)) return "";
     const status = flagStatus(g, i),
       old = oldReport(g, s),
       tone = s.contested ? "contested" : s.owner ? hue(g, s.owner) : "";
     // Someone new has the flag his line names marked like an objective.
-    const { goal } = host.firstBattle;
     const verb = objectiveVerb(g, g.sectors[i]) ?? (goal?.flag.id === s.id ? (goal.defend ? "DEFEND" : "TAKE") : undefined);
     if (verb) {
       const job = flagJobTask(g, i);
       const edge = offScreen(v, width, height, room.seen)
-        ? clearOfOthers(edgePoint(bearingTo(eye, forward, s), width, height, room.edge), pinned, width, room.edge)
+        ? clearOfOthers(edgePoint(bearingTo(eye, forward, mark), width, height, room.edge), pinned, width, room.edge)
         : undefined;
       const lifted = !edge && (phoneVisit.on || goal?.flag.id === s.id) ? aboveSights(v, width, height) : v,
         at = edge ?? (lifted === v ? v : clearOfOthers(lifted, pinned, width, room.edge));
-      return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : job ? `${job} · ` : ""}${range}m</small></div>`;
+      return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : job ? `${job} · ` : ""}${stair && !edge ? stairWords(stair, range) : way}</small></div>`;
     }
     if (v.z <= 0) return "";
-    return `<div class="objective ${tone} ${status}${old ? " old-report" : ""}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${status === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${status === "open" ? "" : padlock}${s.contested ? " · !" : ""}${status === "open" ? `<small>${range}m</small>` : ""}${old ? `<small>${old.slice(3)}</small>` : ""}</div>`;
+    return `<div class="objective ${tone} ${status}${old ? " old-report" : ""}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${status === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${status === "open" ? "" : padlock}${s.contested ? " · !" : ""}${status === "open" ? `<small>${way}</small>` : ""}${old ? `<small>${old.slice(3)}</small>` : ""}</div>`;
   });
 }
 
