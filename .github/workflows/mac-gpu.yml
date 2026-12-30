@@ -55,6 +55,13 @@ jobs:
           ok='^[A-Za-z0-9 =;,.&_-]*$'
           if ! [[ "$OPTIONS" =~ $ok ]]; then echo "Options hold characters this workflow does not pass on"; exit 1; fi
           read -r -a args <<< "$OPTIONS"
+          if [ "${args[0]:-}" = pause ]; then
+            sudo safaridriver --enable
+            system_profiler SPAudioDataType | head -40
+            npx vite build > /dev/null 2>&1
+            node tools/safari-pause.mjs "${args[1]:-railhead}"
+            exit
+          fi
           if [ "${args[0]:-}" = load ]; then
             node tools/load-profile.mjs --headless-gpu --no-cpu "${args[@]:1}" | tee cost.md
             cat cost.md >> "$GITHUB_STEP_SUMMARY"
