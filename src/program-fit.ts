@@ -1,8 +1,7 @@
 // The engine heads every program with what the visitor's graphics chip and
 // computer can do. The list (src/program-list.json) was recorded on Linux
-// with a chip that can do everything: elsewhere, and on every Mac, its
-// programs were nobody's, and the battle waited behind them for its own (7 s
-// on a GitHub Mac, 2026-12-30).
+// with a chip that can do everything: elsewhere, and on every Mac, none of its
+// programs was one the battle asks for (58 of 58 missed on a Mac, 2026-12-30).
 import type { ProgramText } from "./program-list";
 
 export interface Chip {
