@@ -40,7 +40,7 @@ const preparingStages: Record<string, string> = {
   atmosphere: "laying mist",
   night: "lighting flares",
   "map pieces": "raising cover",
-  batches: "finishing",
+  batches: "putting the map together",
   soldiers: "adding the soldiers",
 };
 const stagesSeen = new Set<string>();
@@ -167,7 +167,7 @@ export async function goOver() {
   };
   if (!ahead.waiting && (document.pointerLockElement === renderer.canvas || pads.active)) begin();
   else {
-    coverReady("Start battle", begin);
+    coverReady(training ? "Start training" : "Start battle", begin);
     // While they reach for the button. What is left then is done a little a frame (src/app/frame.ts).
     void renderer.afterwards?.runWhile(() => !started);
   }
