@@ -12,7 +12,7 @@ import { bakery, barn, cottage, manor, narrowTownhouse, tenement } from "./house
 import type { OrderPlan } from "./orders";
 import { siegeGunBoxes } from "./siege-guns";
 import { ruinKitHouse, type KitRuinOptions } from "./kit-ruin";
-import { today, wide, type SpringLayout } from "./maps/spring-offensive/layout";
+import { springLayout as layout, type SpringLayout } from "./maps/spring-offensive/layout";
 
 // Spring Offensive: the St. Quentin front on the morning of 21 March 1918,
 // authored for play rather than reconstructed. Britain (blue, west) holds its
@@ -24,7 +24,7 @@ import { today, wide, type SpringLayout } from "./maps/spring-offensive/layout";
 // attack and defend and its nine flags, domination with ten. Where those stand,
 // and what goes with them, is src/maps/spring-offensive/layout.ts.
 //
-// The fought-over area, 288 x 176 m today, sits inside a 16 m dead zone like Verdun's.
+// The fought-over area, 352 x 176 m, sits inside a 16 m dead zone like Verdun's.
 // Terrain patches are 8 m and start at whole multiples of 8, so both half
 // extents stay multiples of 8.
 const playDepth = 176,
@@ -176,7 +176,7 @@ function lineSections(spec: LineSpec) {
 // in attack and defend the assault runs west across the whole map in three
 // phases of three flags (src/offensive.ts).
 // Yields between its long steps, so the page can build it in slices (src/lazy-map.ts).
-function* build(layout: SpringLayout) {
+function* build() {
   const { playWidth, along, sites, tankLane, northHollow, hollowRoad, oldCutting, toKeep, toRailhead } = layout,
     lineSpecs = linesOf(layout),
     width = playWidth + deadZone * 2;
@@ -550,6 +550,7 @@ function* build(layout: SpringLayout) {
       terrain.ramps.push({ x: ramp.x, z: ramp.z, w: ramp.w, d: ramp.d, low: 0, high: ramp.high, direction: ramp.direction, axis: "z" });
       if (floor) dig(floor.x, floor.z, floor.w, floor.d, ramp.high);
     }
+    terrain.ramps.push(...layout.carDips);
     // 2 m off the middle, not 2.5: a lip of bank half a metre thick stood
     // across the foot of each, and nobody could walk out (until 2026-12-29).
     for (const x of [16, -18, along(-48)]) out(x, oldCutting[0].z, -1, 2);
@@ -797,12 +798,11 @@ function* build(layout: SpringLayout) {
       lull: true,
       goRound: 2,
       jobPlaces: layout.jobPlaces,
-      ...(layout.gunCars && { gunCars: layout.gunCars }),
       // The balance: with squads coming round behind each flag Germany won 20 of 24
       // bot matches at equal levels (16 of 24 before them), some three minutes sooner,
       // even with its men coming back 10 m farther off for the second and third flags of a
       // lane. So it has less time than it had, 510 s and 360 (2026-12-29).
-      ...(layout.formUp && { formUp: layout.formUp }),
+      formUp: layout.formUp,
       phases: (["GHI", "DEF", "ABC"] as const).map((flags, i) => {
         const { blue, red } = layout.phaseSpawns[i];
         return { flags: [...flags], spawn: { blue: { x: blue, z: 0 }, red: { x: red, z: 0 } } };
@@ -1623,7 +1623,7 @@ function* build(layout: SpringLayout) {
   }
   yield "map";
   map.wireBelts = wireBelts;
-  if (layout.fieldGuns) map.fieldGuns = layout.fieldGuns;
+  map.fieldGuns = layout.fieldGuns;
   seatCover(map);
   map.noMansLand = { width: along(42) * 2, scarPonds: true };
 
@@ -1751,14 +1751,9 @@ function* build(layout: SpringLayout) {
 // One battlefield for every mode: attack and defend by default, domination
 // and capture the flag on the same ground.
 // Laid out on first use (src/lazy-map.ts).
-const built = onceWork(() => build(today));
+const built = onceWork(build);
 export const springOffensiveMap: MapDefinition = lazyMap({ id: "spring-offensive", name: "Spring Offensive" }, function* () {
   return (yield* built()).map;
 });
 export const springOffensiveVillage = (): KitBuilt[] => finish(built()).village;
 export const springOffensiveCtf = () => finish(built()).ctf;
-// The same battlefield with its flags farther apart, on trial (src/wide-flags.ts).
-const builtWide = onceWork(() => build(wide));
-export const wideSpringOffensiveMap: MapDefinition = lazyMap({ id: "spring-offensive", name: "Spring Offensive" }, function* () {
-  return (yield* builtWide()).map;
-});

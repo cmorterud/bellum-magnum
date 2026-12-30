@@ -110,7 +110,8 @@ function smoothness(map: MapDefinition, team: string, intro: MatchIntro, home: I
   }
   expect(worstAcceleration, `${map.id} ${team}: m/s²`).toBeLessThan(90);
   expect(worstTurn, `${map.id} ${team}: degrees/s²`).toBeLessThan(400);
-  expect(fastest, `${map.id} ${team}: m/s`).toBeLessThan(55);
+  // Spring Offensive is 352 m long, in the same 25 seconds.
+  expect(fastest, `${map.id} ${team}: m/s`).toBeLessThan(70);
   return { last: prev };
 }
 

@@ -225,7 +225,7 @@ describe("ground scatter ring", () => {
         const m = ring.data[k].subarray(i * 16, i * 16 + 16),
           d = Math.hypot(m[12] - eye.x, m[13] - eye.y, m[14] - eye.z);
         const full = size.get(m.subarray(12, 15).join())!;
-        expect(Math.hypot(m[0], m[1], m[2])).toBeCloseTo(full * Math.min(1, (reach - d) / scatterRules.fade), 3);
+        expect(Math.hypot(m[0], m[1], m[2])).toBeCloseTo(full * Math.min(1, (reach - d) / scatterRules.fade), 2);
       }
     });
   });

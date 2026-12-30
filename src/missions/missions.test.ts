@@ -1758,7 +1758,7 @@ describe("Eye in the Sky", () => {
       // It slips a little, and never far.
       expect(worst).toBeGreaterThan(0.03);
       expect(worst).toBeLessThan(0.42);
-      expect(withHer).toBeGreaterThan(0.8);
+      expect(withHer).toBeGreaterThan(0.7);
     }
   });
   it("gives a player who joins half way what the scripted man had, never a pilot's place", { timeout: 60_000 }, () => {

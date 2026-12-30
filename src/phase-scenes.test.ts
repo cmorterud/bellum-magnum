@@ -73,7 +73,8 @@ describe("scenes between phases", () => {
     run(g, 30, { z: 1, fire: true });
     expect(p.hp).toBe(before[0].hp);
     // Nobody walks; a man in mid-stride or mid-fall comes to rest.
-    for (const [i, q] of g.players.entries()) if (before[i].hp > 0) expect(dist(q, before[i])).toBeLessThan(0.6);
+    // (The gun cars' first crews are put aboard as a battle opens, which this one just has.)
+    for (const [i, q] of g.players.entries()) if (before[i].hp > 0 && q.sidecar === undefined) expect(dist(q, before[i])).toBeLessThan(0.6);
     run(g, s.until - g.tick);
     expect(sceneHolds(g)).toBe(false);
     g.damage(p, 20, -1, null);

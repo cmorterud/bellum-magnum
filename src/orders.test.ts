@@ -145,7 +145,7 @@ describe("Changing Orders", () => {
       expect(g.sectors[g.orders!.flag]).toMatchObject({ id: "E", owner: won });
       const gun = g.sectors.find((s) => s.id === "F")!,
         next = g.sectors[g.orders!.flag];
-      expect(Math.hypot(gun.x - next.x, gun.z - next.z)).toBeLessThan(75);
+      expect(Math.hypot(gun.x - next.x, gun.z - next.z)).toBeLessThan(90);
     }
   });
 

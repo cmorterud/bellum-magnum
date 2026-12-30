@@ -1,6 +1,7 @@
 import * as pc from "playcanvas";
 import { stream } from "./moving-casters";
 import { plainCaster } from "./shadow-proxies";
+import { leaveOutPartUnder } from "./too-small";
 
 // A thing of many rigid parts that turn and slide on each other, such as a
 // tank's guns or a field gun, drawn as one mesh a material instead of one a
@@ -30,10 +31,19 @@ export function drawTogether(app: pc.AppBase, root: pc.Entity, renders: readonly
   for (const render of renders) render.batchGroupId = group.id;
   // Now rather than in the next frame, so it is part of what builds the thing.
   batcher.generate([group.id]);
-  const { _batchList } = batcher as unknown as { _batchList: { batchGroupId: number; meshInstance: pc.MeshInstance | null }[] },
+  const { _batchList } = batcher as unknown as {
+      _batchList: { batchGroupId: number; meshInstance: pc.MeshInstance | null; origMeshInstances: pc.MeshInstance[] }[];
+    },
     drawn = _batchList.flatMap((b) => (b.batchGroupId === group.id && b.meshInstance?.mesh ? [b.meshInstance as Drawn] : [])),
     caster = shareSkin(app, drawn) && shadowOf(app, drawn),
     layers = group.layers.flatMap((id) => app.scene.layers.getLayerById(id) ?? []);
+  // The breech lever of a gun across the field is no draw.
+  for (const { batchGroupId, meshInstance, origMeshInstances: parts } of _batchList) {
+    if (batchGroupId !== group.id || !meshInstance) continue;
+    const bounds = parts[0].aabb.clone();
+    for (const part of parts) bounds.add(part.aabb);
+    leaveOutPartUnder(meshInstance, root, bounds.halfExtents.length(), 3);
+  }
   if (caster) for (const layer of layers) layer.addShadowCasters([caster]);
 
   let together = true;

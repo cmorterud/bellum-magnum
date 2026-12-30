@@ -1,3 +1,4 @@
+import { withGunCars } from "../gun-cars";
 import type { MapDefinition } from "../map";
 import { mapTraits } from "../map-traits";
 import { forgetRoutes } from "../navigation";
@@ -75,7 +76,8 @@ async function laidOut(id: CoopMapId, mode: CoopMode, trial?: Trial): Promise<{ 
     const { dominationMap } = await import("../offensive");
     return { map: dominationMap(base), mode };
   }
-  return { map: base, mode: "map" };
+  // An attack has its gun cars.
+  return { map: withGunCars(base), mode: "map" };
 }
 
 /** The battlefields fought on since this server started: what each was built from stays in memory for good. */

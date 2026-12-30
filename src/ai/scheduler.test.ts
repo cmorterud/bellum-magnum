@@ -134,8 +134,8 @@ test("once a tick is past its ceiling, a bot carries its order longer before it 
 
 test("a bot's search takes only the room the tick has left, and never less than the floor", () => {
   prepareNavigation(springOffensiveMap);
-  const a = { x: -60, z: 0 },
-    b = { x: 60, z: 10 };
+  const a = { x: -66, z: 0 },
+    b = { x: 90, z: 10 };
   // A cost on every edge, as a danger map lays, makes the search spread wide.
   const danger = (u: { x: number; z: number }, v: { x: number; z: number }) => 4 * Math.hypot(u.x - v.x, u.z - v.z);
   const count = (room: number) => {

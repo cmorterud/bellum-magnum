@@ -1,8 +1,7 @@
 // Offline all-bot attack and defend matches. Bundle with esbuild for Node:
 //   npx esbuild tools/offensive-audit.ts --bundle --platform=node --format=esm --outfile=<out>.mjs
-//   node <out>.mjs <map> <seed> [teamSize] [cars] [wide] [jobs]
-// With `cars`, each side has its machine-gun car (src/gun-cars.ts), and what the cars did.
-// With `wide`, the longer Spring Offensive or Ypres (src/wide-flags.ts).
+//   node <out>.mjs <map> <seed> [teamSize] [jobs]
+// Spring Offensive has its machine-gun cars (src/gun-cars.ts), and what they did is said too.
 // With `jobs`, the flags that have a job fall to it (src/flag-jobs.ts), and how each one went.
 // Prints the winner, how many phases fell and when, what each side lost, the seconds from coming
 // back to a man's first shot, and the enemies within 40 m of him.
@@ -17,8 +16,8 @@ import { supportsTanks } from "../src/tanks";
 import { verdunOffensiveMap } from "../src/verdun-map";
 import { ypresMap } from "../src/ypres-map";
 import { villageOffensiveMap } from "../src/village-map";
+import { withGunCars } from "../src/gun-cars";
 import { withTrials } from "../src/battle-trials";
-import { wideFlagsOf } from "../src/wide-flags";
 const maps = {
   "spring-offensive": springOffensiveMap,
   gallipoli: gallipoliMap,
@@ -27,10 +26,9 @@ const maps = {
   village: villageOffensiveMap,
 };
 const [id = "spring-offensive", seedText = "12345", sizeText, ...tries] = process.argv.slice(2);
-const usual = maps[id as keyof typeof maps];
-const laidOut = (tries.includes("wide") && wideFlagsOf(usual)) || usual;
+const laidOut = maps[id as keyof typeof maps];
 if (!laidOut) throw Error(`Unknown map ${id}; one of ${Object.keys(maps).join(", ")}`);
-const map = withTrials(laidOut, { gunCars: tries.includes("cars"), wideFlags: false, flagJobs: tries.includes("jobs") });
+const map = withTrials(withGunCars(laidOut), { wideFlags: false, flagJobs: tries.includes("jobs") });
 const seed = Number(seedText);
 const g = new Game(
   new WorldCollision(map),

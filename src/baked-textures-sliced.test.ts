@@ -23,7 +23,7 @@ const recorded = {
   // Spring, Ypres and Verdun re-recorded when turf and setts moved into the shader (2026-12-22).
   // Spring re-recorded for one layout in every mode (whole and sliced agree).
   // Spring re-recorded again for its covered ways and posts (whole and sliced agree).
-  spring: "1c4e7d81e8c8ed679fa6e568b476a8cdbb578150f35be0d5fd8dacaee12954d1",
+  spring: "fca95bbcb810008bb2d31f7e4c6615e54916f066b42ee63800e97e587daf7922",
   // Ypres re-recorded when its trench at Potsdam was straightened (whole and sliced agree, 2026-12-24).
   trench: "2bc3d9d1b7ec59c9eb32aab90daf4f38afee58fd62ea6d5d14fc94ce7292b99e",
   // Verdun re-recorded with the living Souville woods (whole and sliced agree).

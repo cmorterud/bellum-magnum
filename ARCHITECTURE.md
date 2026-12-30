@@ -134,16 +134,14 @@ weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...), and the conta
 turns out to be game-agnostic, move it into `src/ai/` and add what it reads to
 `AiWorld`.
 
-A machine-gun car a side on Spring Offensive's attack is on trial and off for
-players (`src/gun-cars.ts`; bots drive it by `src/bot-gun-car.ts`). A solo page
-with `?guncars=1` plays it, and `tools/offensive-audit.ts ... cars` measures it.
+Spring Offensive is built from the numbers in `src/maps/spring-offensive/layout.ts`.
+In its attack each side has a machine-gun car (`src/gun-cars.ts`; bots drive it by
+`src/bot-gun-car.ts`). Eye in the Sky flies over the same field, so a change to the
+layout moves its places too (`src/missions/eye/ground.ts`).
 
-So is a longer Spring Offensive with its flags farther apart (`src/wide-flags.ts`,
-`?wideflags=1`, `tools/offensive-audit.ts ... wide`). Both fields are built by the
-same code from `src/maps/spring-offensive/layout.ts`. The same address on Ypres
-(`?map=trenches&wideflags=1`) plays `longYpresMap`: the front as it is, with the
-farms and the village further behind it (`src/ypres-layout.ts` `deeperBy`,
-`src/ypres-rear.ts`).
+A longer Ypres is on trial and off for players (`src/wide-flags.ts`,
+`?map=trenches&wideflags=1`): `longYpresMap`, the front as it is, with the farms and
+the village further behind it (`src/ypres-layout.ts` `deeperBy`, `src/ypres-rear.ts`).
 
 So are jobs that take the flags of Spring Offensive's south lane in place of
 standing in the ring: clear the road, bring up the tank, blow up the railway gun

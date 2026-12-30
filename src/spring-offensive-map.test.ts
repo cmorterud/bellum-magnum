@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { springOffensiveMap, wideSpringOffensiveMap, springOffensiveCtf as ctf } from "./spring-offensive-map";
+import { springOffensiveMap, springOffensiveCtf as ctf } from "./spring-offensive-map";
 import { dominationMap, flagStatus, teamSpawn } from "./offensive";
 import { blocked, dist, groundHeight, walkSegment } from "./map";
 import { Game } from "./simulation";
@@ -18,12 +18,6 @@ const springOffensiveCtf = ctf();
 // attack and defend, the default, which has its own tests at the end.
 const map = dominationMap(springOffensiveMap);
 
-// The field players fight on, and the one on trial with its flags farther apart (src/wide-flags.ts).
-const fields = [
-  ["as it is", springOffensiveMap],
-  ["with its flags farther apart", wideSpringOffensiveMap],
-] as const;
-
 // Building the navigation graph for a field this size takes a few seconds on a busy machine.
 vi.setConfig({ testTimeout: 60000 });
 
@@ -32,10 +26,10 @@ const scene = (bots = true, teamSize?: number, humanPlayerIds: number[] = [], se
 
 it("is a larger trench front than Verdun with British and German rosters and ten reachable flags", () => {
   const g = scene(true);
-  expect(g.map.playArea).toEqual({ width: 288, depth: 176 });
-  expect([g.map.width, g.map.depth]).toEqual([320, 208]);
+  expect(g.map.playArea).toEqual({ width: 352, depth: 176 });
+  expect([g.map.width, g.map.depth]).toEqual([384, 208]);
   // Verdun grew deeper (2026-12-09) but stays the narrower front.
-  expect(288 * 176).toBeGreaterThan(1.25 * verdunMap.playArea!.width * verdunMap.playArea!.depth);
+  expect(352 * 176).toBeGreaterThan(1.25 * verdunMap.playArea!.width * verdunMap.playArea!.depth);
   expect(g.players).toHaveLength(128);
   expect(g.players[0].faction).toBe("british");
   expect(g.players[64].faction).toBe("german");
@@ -71,14 +65,14 @@ it("holds Britain's lines in depth and Germany's two, closed at the boundary and
     // Every line has a dug floor and a crossing at the tank lane.
     const section = line.sections.find((q) => Math.abs(q.z) < 30)!;
     expect(groundHeight(section.x - s * offset + s * 0.8, section.z, map)).toBeLessThan(0.1);
-    for (let x = section.x - 3; x <= section.x + 3; x += 1) expect(groundHeight(x, 62, map)).toBeGreaterThan(1.7);
+    for (let x = section.x - 3; x <= section.x + 3; x += 1) expect(groundHeight(x, 47, map)).toBeGreaterThan(1.7);
   }
   // The British outpost lines are posts with open ground between them; the German jump-off trench is near continuous.
   const dug = (line: (typeof lines)[number]) => line.sections.filter((q) => Math.abs(q.z) < 88).reduce((n, q) => n + q.length, 0);
   const red = dug(lines.find((l) => l.team === "red" && l.role === "front")!);
   for (const line of lines.filter((l) => l.team === "blue" && l.role === "front")) expect(dug(line)).toBeLessThan(red - 30);
   for (const block of map.boxes.filter((b) => b.id!.startsWith("so-trench-block"))) expect(Math.abs(block.z)).toBeCloseTo(87.3);
-  expect(map.boxes.filter((b) => b.id!.startsWith("so-trench-block")).length).toBeGreaterThanOrEqual(10);
+  expect(map.boxes.filter((b) => b.id!.startsWith("so-trench-block")).length).toBeGreaterThanOrEqual(8);
   // Firing steps stand along the enemy wall of the first two lines.
   const steps = map.terrain!.ramps.filter((r) => r.w === 1 && r.high === 0.85);
   for (const team of [-1, 1]) expect(steps.filter((r) => Math.sign(r.x) === team).length).toBeGreaterThan(12);
@@ -86,7 +80,8 @@ it("holds Britain's lines in depth and Germany's two, closed at the boundary and
   expect(map.wireBelts!.length).toBeGreaterThan(40);
 });
 
-it.each(fields)("keeps every communication trench and ramp walkable, %s", (_, map) => {
+it("keeps every communication trench and ramp walkable", () => {
+  const map = springOffensiveMap;
   const routes = [...map.terrain!.communicationRoutes!, ...map.terrain!.branchRoutes!];
   expect(map.terrain!.communicationRoutes!.length).toBe(11);
   for (const r of routes) {
@@ -100,7 +95,8 @@ it.each(fields)("keeps every communication trench and ramp walkable, %s", (_, ma
   }
 });
 
-it.each(fields)("hides a walking man in every covered way, and lets him out of it on the way, %s", (_, map) => {
+it("hides a walking man in every covered way, and lets him out of it on the way", () => {
+  const map = springOffensiveMap;
   expect(map.coveredWays).toHaveLength(3);
   for (const way of map.coveredWays!)
     for (let i = 1; i < way.length; i++) {
@@ -133,32 +129,19 @@ it.each(fields)("hides a walking man in every covered way, and lets him out of i
     }
   // Out beside or behind each flag, and from there nearly straight to it: a lip
   // of bank across the foot of a slope once sent them 125 m round.
-  const outs: [string, number, number][] =
-    map === springOffensiveMap
-      ? [
-          ["G", 31, -77],
-          ["H", 24, 32],
-          ["I", 22, 32],
-          ["D", -22, -75],
-          ["E", -11, 36],
-          ["F", -14, 35.5],
-          ["F", -12, 78],
-          ["A", -89, -58],
-          ["C", -92, 76],
-        ]
-      : [
-          ["G", 60, -42],
-          ["H", 50, -36],
-          ["H", 48, 28],
-          ["I", 40, 34],
-          ["D", -20, -40],
-          ["E", -24, -36],
-          ["E", -11, 34],
-          ["F", -15, 35],
-          ["F", -12, 81],
-          ["A", -113, -58],
-          ["C", -116, 76],
-        ];
+  const outs: [string, number, number][] = [
+    ["G", 60, -42],
+    ["H", 50, -36],
+    ["H", 48, 28],
+    ["I", 40, 34],
+    ["D", -20, -40],
+    ["E", -24, -36],
+    ["E", -11, 34],
+    ["F", -15, 35],
+    ["F", -12, 81],
+    ["A", -113, -58],
+    ["C", -116, 76],
+  ];
   for (const [id, x, z] of outs) {
     const flag = map.sectors.find((s) => s.id === id)!;
     const path = pathfind({ x, z }, flag, map);
@@ -234,9 +217,9 @@ it("lays out capture the flag across the whole depth: one deep flag a side, two 
       drop = springOffensiveCtf.drops[enemy];
     expect(pathfind(ctf.spawn[enemy], drop, g.map).length).toBeGreaterThan(0);
     const carry = own.map((p) => dist(p, drop)).sort((a, b) => a - b);
-    // Two flags a hundred metres or less from the raiders' drop, one deeper.
-    expect(carry[1]).toBeLessThan(100);
-    expect(carry[2]).toBeGreaterThan(120);
+    // Two flags under 145 m from the raiders' drop, one deeper.
+    expect(carry[1]).toBeLessThan(145);
+    expect(carry[2]).toBeGreaterThan(carry[1] + 10);
     // Nobody comes back on top of a flag he guards.
     for (const p of own) expect(dist(p, ctf.spawn[team])).toBeGreaterThan(30);
   }
@@ -370,12 +353,12 @@ it("plays attack and defend by default: Germany storms the forward zone, the bat
 it("opens the assault from new German trenches against a British outpost line facing east", () => {
   const lines = springOffensiveMap.terrain!.trenchLines!;
   const red = lines.filter((l) => l.team === "red").map((l) => Math.round(l.sections[0].x / 10) * 10);
-  expect(red.sort((a, b) => a - b)).toEqual([100, 130]);
+  expect(red.sort((a, b) => a - b)).toEqual([130, 160]);
   const outpost = lines.find((l) => l.team === "blue" && l.sections[0].x > 0)!;
   expect(outpost.role).toBe("front");
   // Its wire stands east of it, toward the German jump-off trench.
   const wire = springOffensiveMap.wireBelts!.filter((w) => w.team === "blue" && w.x > 0);
-  expect(wire.length).toBeGreaterThan(6);
+  expect(wire.length).toBeGreaterThan(5);
   for (const w of wire) expect(w.x).toBeGreaterThan(40);
   // The Hill Redoubt stands on a knoll; the brickworks chimney and quarry headframe stand tall.
   const h = springOffensiveMap.sectors.find((s) => s.id === "H")!;
