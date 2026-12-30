@@ -7,6 +7,8 @@
 .touch-button { display: grid; place-items: center; box-sizing: border-box; margin: 0; padding: 2px; border: 2px solid #edf0e7a6; border-radius: 50%; background: #1422228c; color: #fff; font: 700 11px/1.1 Inter, Arial, sans-serif; letter-spacing: 0; text-align: center; text-transform: none; text-shadow: 0 1px 2px #000; touch-action: none; }
 .touch-button.pressed { background: #c8ba8ad9; color: #142323; text-shadow: none; }
 .touch-button.lit { border-color: #f3d49a; background: #8a5a1cd9; }
+/* A thumb that lands just beside a button means the button. */
+.touch-main .touch-button::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
 
 /* Round the right thumb: Fire under it, the rest within its reach. */
 .touch-main .touch-button { position: absolute; right: calc(var(--in-right) + var(--x)); bottom: calc(var(--in-bottom) + var(--y)); width: var(--d); height: var(--d); }
@@ -19,6 +21,7 @@
 .touch-main [data-press="grenade"] { --x: 134px; --y: 138px; --d: 54px; }
 .touch-main [data-press="interact"] { --x: 226px; --y: 22px; --d: 58px; font-size: 13px; }
 .touch-main [data-press="interact"]:not(.lit) { opacity: .45; }
+.touch-main [data-press="swap"] { --x: 4px; --y: 198px; --d: 54px; font-size: 12px; }
 
 .touch-top { position: absolute; top: var(--in-top); right: var(--in-right); display: flex; flex-flow: row-reverse wrap; justify-content: flex-start; gap: 6px; width: 140px; }
 .touch-top .touch-button { width: 66px; height: 44px; border-radius: 8px; font-size: 12px; }
@@ -50,6 +53,8 @@
 .phone-play #ammo > small:not(:first-of-type) { display: none; }
 .phone-play footer strong { font-size: 24px; }
 .phone-play .hud-under { bottom: 62px; width: 300px; }
+.phone-play .first-step { padding: 5px 10px; font-size: 12px; letter-spacing: .03em; }
+.phone-play .first-step kbd { font-size: 11px; }
 .phone-play .hud-news { width: 300px; }
 .phone-play .death-card { left: calc(var(--in-left) + 110px); bottom: var(--in-bottom); }
 
@@ -63,6 +68,7 @@
   .phone-play #kill-feed > :nth-child(n + 3) { display: none; }
   .phone-play .match { width: 100%; padding-top: 116px; }
   .phone-play .touch-main [data-press="interact"] { --x: 0px; --y: 196px; }
+  .phone-play .touch-main [data-press="swap"] { --x: 78px; --y: 207px; }
   .phone-play .death-card { left: 16px; right: 16px; bottom: 40px; width: auto; }
   .touch-more { grid-template-columns: repeat(2, 92px); }
 }

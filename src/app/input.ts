@@ -18,6 +18,7 @@ import { frontLineRules } from "../hud-preset";
 import { kickTarget } from "../kick";
 import { pads } from "../pads";
 import { gasMap } from "../gas";
+import { planMantle } from "../movement";
 import { inputNames } from "../input-names";
 import { scoped } from "../loadouts";
 import { type PadHost, PadPlay } from "./pad-play";
@@ -578,4 +579,6 @@ const hands: PadHost = {
 };
 setPadPlay(new PadPlay(hands));
 if (phoneVisit.on)
-  void import("../phone/touch-play").then(({ TouchPlay }) => new TouchPlay(hands, padPlay!, { buttons, inputNames, setsUpKit, gasMap }));
+  void import("../phone/touch-play").then(
+    ({ TouchPlay }) => new TouchPlay(hands, padPlay!, { buttons, inputNames, setsUpKit, gasMap, planMantle }),
+  );

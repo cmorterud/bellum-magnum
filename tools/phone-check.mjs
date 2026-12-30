@@ -1,5 +1,5 @@
 // Plays the phone version (?phone=1, src/phone/) by touch: opens its page,
-// loads the battle, skips the way in, walks, looks round, aims, fires, pauses
+// loads the battle, skips the way in, walks, looks round, changes guns, aims, fires, pauses
 // and goes on. Fails on a script error or a control that does nothing.
 //
 //   node tools/phone-check.mjs [--upright]     an iPhone's screen and touches in Chromium
@@ -267,6 +267,7 @@ const state = () =>
   ask(() => ({
     ...window.__matchState(),
     ammo: document.querySelector("#ammo strong")?.textContent ?? "",
+    weapon: document.querySelector("#ammo small")?.textContent ?? "",
     rate: document.querySelector(".touch-rate")?.textContent ?? "",
     stick: !document.querySelector(".touch-stick").hidden,
     aiming: !!document.querySelector('[data-press="aim"].lit'),
@@ -384,6 +385,15 @@ try {
     must(now.place !== was.place, "the left thumb walks");
     must(!now.stick, "the stick goes when the thumb lifts");
     await phone.shot("5-walked");
+    if (await middle('[data-press="aim"]')) {
+      was = await state();
+      await tap('[data-press="swap"]');
+      await delay(900);
+      now = await state();
+      if (await middle('[data-press="aim"]')) must(now.weapon !== was.weapon, `Swap draws the other gun (${was.weapon} -> ${now.weapon})`);
+      await tap('[data-press="swap"]');
+      await delay(900);
+    }
     if (await middle('[data-press="aim"]')) {
       await tap('[data-press="aim"]');
       await delay(700);
