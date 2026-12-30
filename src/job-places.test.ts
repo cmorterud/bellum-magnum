@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { battleModes } from "./battle-modes";
 import { everyField } from "./battlefields";
+import { wideSpringOffensiveMap } from "./spring-offensive-map";
 import { blocked, dist, groundHeight } from "./map";
 import { routesJoin } from "./navigation";
 
-const fields = everyField.flatMap((f) => battleModes(f).slice(0, 1)).filter(({ map }) => map.offensive?.jobPlaces);
+const fields = [...everyField, wideSpringOffensiveMap]
+  .flatMap((f) => battleModes(f).slice(0, 1))
+  .filter(({ map }) => map.offensive?.jobPlaces);
 
 describe.each(fields.map(({ map }) => [map.id, map] as const))("%s", (_, map) => {
   const { jobPlaces, guns } = map.offensive!;

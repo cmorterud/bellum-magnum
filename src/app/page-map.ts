@@ -15,6 +15,7 @@ import { supportsMission, loadMission, missionOf, missionMap } from "../missions
 import { withLayoutPatch } from "../map-layout-patch";
 import { ordersMap, supportsOrders } from "../orders";
 import { dominationMap } from "../offensive";
+import { wideFlagsOffered, wideFlagsOf } from "../wide-flags";
 import { gunCarsOffered, takesGunCars, withGunCars } from "../gun-cars";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
@@ -30,9 +31,13 @@ export const coopMapFor = (id: unknown) => (isCoopMap(id) ? everyField.find((bat
 const defaultCoopMap = fortVauxMap;
 // A first visit lands on the Spring Offensive (Cody, 2026-12-07): the biggest
 // battle, with the zero hour barrage and the match intro over it.
-export const chosenMap = coopMode
+const usualMap = coopMode
   ? (coopMapFor(requestedMap) ?? defaultCoopMap)
   : (everyField.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
+// Flags farther apart, on trial: ?wideflags=1 in a solo battle (src/wide-flags.ts).
+const wideField =
+  !coopMode && !params.has("draft") && (wideFlagsOffered || params.get("wideflags") === "1") ? wideFlagsOf(usualMap) : undefined;
+export const chosenMap = wideField ?? usualMap;
 // Lay the battlefield out in short slices before anything reads it, so the
 // loading cover boot.ts or the website raised stays live meanwhile.
 coverProgress(0.12, "Reading the map");
@@ -79,7 +84,9 @@ export const pageCoopMode: CoopMode = ctfMode
 // never in co-op, and never on the record.
 export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
 // A machine-gun car a side, on trial: ?guncars=1 in a solo battle (src/gun-cars.ts).
-export const gunCars = !coopMode && !editorPatches && (gunCarsOffered || params.get("guncars") === "1") && takesGunCars(laidOut);
+const gunCars = !coopMode && !editorPatches && (gunCarsOffered || params.get("guncars") === "1") && takesGunCars(laidOut);
+/** What this battle tries, for the worker that lays it out again. */
+export const trials = { gunCars, wideFlags: !!wideField };
 export const map = (() => {
   if (gunCars) return withGunCars(withLayoutPatch(laidOut));
   if (!editorPatches) return withLayoutPatch(laidOut);
