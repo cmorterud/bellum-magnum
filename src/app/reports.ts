@@ -80,6 +80,8 @@ export const fieldReports = new FieldReporter(reporting ? beaconSender(coopEndpo
   memory: Math.min(1024, (navigator as { deviceMemory?: number }).deviceMemory || 0),
 }));
 fieldReports.install(window);
+/** Where the question after a battle (src/survey.ts) is answered; nowhere in reviews and previews. */
+export const surveyEndpoint = reporting && !editorPatches ? coopEndpoint : undefined;
 addEventListener("pagehide", () => fieldReports.endBattle());
 if (reporting) {
   new OpenPages(

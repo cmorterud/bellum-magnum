@@ -44,6 +44,12 @@ A Play press that never opened a battle and a "page crashed" report can be the s
 
 Each visit's story has a few sentences for each battle: shots, hits, kills, deaths and what killed him, flags, his first kill and flag, what he used, whether he called artillery while it was ready, and the last things before he left. "What players do in a battle" adds up the battles of the last week of 20 seconds or more. Artillery counts only battles in which it was ready for 10 seconds. Training is left out. `worker/battle-stories.ts` writes both.
 
+## What players say
+
+After a battle played alone, the results ask one question, "What would make this better?" (`src/survey.ts`, a pilot). It is asked after three battles at most in a browser, and never again after an answer or "Don't ask again"; not in training, online or on a phone. `POST /survey` keeps the words, the battlefield, the mode, the result, the version and the hour in one Durable Object (`worker/survey.ts`, `PLAYER_ANSWERS`) for three months, with no id, address or browser. Email addresses, links and long numbers are taken out before anything is kept. "Delete" on the page removes an answer for good, for one that says who somebody is. How many were asked is counted in GoatCounter (`survey/shown`).
+
+To end the pilot, take the call to `askSurvey` out of `src/app/results.ts`.
+
 ## What online play costs
 
 Two checks count the calendar month (UTC), with the prices in `worker/plan-use.ts`:

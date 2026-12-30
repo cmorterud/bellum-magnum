@@ -1,5 +1,6 @@
 import { mapCards } from "../src/maps/cards";
 import { saveKeys } from "../src/save-store";
+import { surveyQuestion } from "../src/survey";
 import { tellingSeconds } from "./battle-stories";
 import { patientSeconds } from "./health-report";
 
@@ -61,6 +62,8 @@ summary { cursor: pointer; }
 .story li { display: flex; gap: 12px; padding: 3px 0; font-size: 16px; }
 .story time { flex: none; width: 5.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .table summary { color: var(--muted); padding: 10px 0; }
+.said li { display: flex; justify-content: space-between; gap: 16px; }
+.said button { flex: none; min-height: 44px; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
 label { display: block; padding: 8px 0; color: var(--text); }
 input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; accent-color: var(--gold); }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -99,6 +102,8 @@ input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; acce
   .list > li { padding: 8px 0; }
   .table summary { padding: 6px 0; }
   .story li { font-size: 14px; }
+  .said { margin-top: 28px; }
+  .said h2 { margin: 0 0 6px; font-size: 17px; }
   .about { columns: 3; column-gap: 32px; margin-top: 28px; }
   .about h2 { margin: 0 0 6px; font-size: 17px; }
   .about p { break-inside: avoid; }
@@ -220,6 +225,22 @@ const old = (e) => e.build && latest.build && !e.build.startsWith(latest.build) 
 const error = (e) => put("li", "", make("span", sorts[e.kind] ?? e.kind, "tag"), " " + e.message,
   make("small", plural(e.reports, "report") + " this week, " + e.today + " in the last day, latest " + ago(latest.at / 1000 - e.last)),
   make("small", [place(e.map), e.kind === "server" ? "" : device(e), e.place, old(e) ? "last seen in an older version" : ""].filter(Boolean).join(", ")));
+const answer = (a) => {
+  const b = make("button", "Delete");
+  b.type = "button";
+  b.setAttribute("aria-label", "Delete this answer: " + a.text);
+  b.onclick = async () => {
+    if (!confirm("Delete this answer for good?")) return;
+    b.disabled = true;
+    try {
+      const reply = await fetch("/health/forget-answer" + location.search + "&id=" + encodeURIComponent(a.id), { method: "POST" });
+      if (!reply.ok) throw Error(reply.status);
+      b.closest("li").remove();
+      look();
+    } catch { b.disabled = false; b.textContent = "Not deleted, try again"; }
+  };
+  return put("li", "", put("div", "", make("span", a.text), make("small", [place(a.map), a.mode, a.result, new Date(a.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric" }), a.build && "version " + a.build].filter(Boolean).join(", "))), b);
+};
 const pct = (part, all) => all ? Math.round((100 * part) / all) + "%" : "–";
 function show(r) {
   latest = r;
@@ -251,6 +272,8 @@ function show(r) {
   el("dids").hidden = !b?.battles;
   el("nodids").textContent = !b ? cannot : b.battles ? "In " + plural(b.battles, "battle") + " of ${tellingSeconds} seconds or more in the last 7 days." : "No battle has been noted yet.";
   el("didrows").replaceChildren(...(b?.did ?? []).filter((d) => d.of).map((d) => put("tr", "", ...[d.what, d.times + " of " + d.of, d.by == null ? "" : secs(d.by)].map((t) => make("td", t)))));
+  el("saidhow").textContent = !r.answers ? cannot : r.answers.count ? plural(r.answers.count, "answer") + " in the last three months to “${surveyQuestion}”" + (r.answers.count > r.answers.latest.length ? ". These are the latest " + r.answers.latest.length + "." : "") : "Nobody has answered “${surveyQuestion}” yet.";
+  el("said").replaceChildren(...(r.answers?.latest ?? []).map(answer));
   const errors = r.errors && [...r.errors].sort((a, b) => b.last - a.last);
   fill("errors", (errors ?? []).filter((e) => e.kind !== "csp").map(error), errors ? "No errors in the last 7 days." : cannot);
   const blocked = (errors ?? []).filter((e) => e.kind === "csp");
@@ -367,6 +390,11 @@ export function healthPage(): Response {
 </section>
 </div>
 </div>
+<section class="said">
+<h2>What players say</h2>
+<p id="saidhow"></p>
+<ul class="list" id="said"></ul>
+</section>
 <div class="about">
 <h2>How this counts</h2>
 <label><input type="checkbox" id="mine"> Leave this browser out, so my own play isn't counted</label>

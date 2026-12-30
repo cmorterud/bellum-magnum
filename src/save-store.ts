@@ -72,6 +72,8 @@ export const saveKeys = {
   // people are counted without an id (src/visits.ts).
   lastHere: "bellum-magnum.last-here",
   lastPlayed: "bellum-magnum.last-played",
+  // How often the question after a battle was asked here, or "done" (src/survey.ts).
+  survey: "bellum-magnum.survey",
   saveVersion: saveVersionKey,
 } as const;
 /** The browser's store of textures the game has drawn (src/kept-pictures.ts): files, not a localStorage key. */

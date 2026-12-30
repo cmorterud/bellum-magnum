@@ -1,0 +1,9 @@
+/* The one question on the results (src/app/survey-view.ts): one quiet line. */
+.survey { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -8px 0 24px; font-size: 14px; color: #b9c8c1; }
+.survey input { flex: 1 1 220px; min-width: 0; padding: 8px 10px; background: #142323; border: 1px solid #5d7169; color: #edf0e7; font: inherit; }
+.survey input::placeholder { color: #93a59d; }
+.survey button { width: auto; margin: 0; padding: 8px 13px; background: #1a2a29; border: 1px solid #5d7169; color: #edf0e7; font-size: 14px; letter-spacing: 0; text-transform: none; }
+.survey button:hover { border-color: #c8ba8a; }
+.survey .survey-no { padding: 8px 2px; background: none; border-color: transparent; color: #b9c8c1; text-decoration: underline; }
+.survey small { flex-basis: 100%; font-size: 13px; letter-spacing: 0; }
+.survey a { color: inherit; }
