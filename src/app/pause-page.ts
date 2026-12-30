@@ -5,6 +5,7 @@
 import { comicLook } from "../art-look";
 import { agoText, reportAge, shownFlags } from "../flag-reports";
 import { coopState } from "./coop-state";
+import { bindInvite } from "../friend-invite";
 import { addMatchOptions, bindMusic, bindSettings, graphicsHTML, musicHTML, type BriefingHost } from "./briefing";
 import { matchFigures } from "./hud";
 import { waveName } from "../hold-hud";
@@ -466,7 +467,7 @@ export function pausePage(host: PauseHost) {
     }
   }
   if (online) {
-    bindInvite(page, host);
+    bindPauseInvite(page, host);
     page.addEventListener("click", (e) => {
       const button = (e.target as Element).closest<HTMLButtonElement>(".report-button");
       if (!button || !host.report(Number(button.dataset.seat), button.dataset.reason ?? "")) return;
@@ -597,24 +598,14 @@ function bindActions(page: HTMLElement, host: PauseHost) {
 
 const inviteHTML = (host: PauseHost, title: string, about: string) =>
   `<div class="pause-invite"><div><h2 class="pause-head">${title}${host.kind === "squad" ? ` <small>${escape(squadCode(host.room ?? "") ?? "")}</small>` : ""}</h2><p>${about}</p></div>
-    <button type="button" id="pause-invite">Copy invite link</button><input id="pause-invite-url" type="text" aria-label="Invite link" readonly hidden><span id="pause-invite-status" role="status"></span></div>`;
-function bindInvite(page: HTMLElement, host: PauseHost) {
-  const field = page.querySelector<HTMLInputElement>("#pause-invite-url")!,
-    said = page.querySelector<HTMLElement>("#pause-invite-status")!;
-  page.querySelector<HTMLButtonElement>("#pause-invite")!.onclick = async () => {
-    field.value = host.invite();
-    try {
-      await navigator.clipboard.writeText(field.value);
-      field.hidden = true;
-      said.textContent = "Copied";
-    } catch {
-      field.hidden = false;
-      field.focus();
-      field.select();
-      said.textContent = "Copy the selected link";
-    }
-  };
-}
+    <button type="button" id="pause-invite">Invite a friend</button><input id="pause-invite-url" type="text" aria-label="Invite link" readonly hidden><span id="pause-invite-status" role="status"></span></div>`;
+const bindPauseInvite = (page: HTMLElement, host: PauseHost) =>
+  bindInvite({
+    button: page.querySelector<HTMLButtonElement>("#pause-invite")!,
+    field: page.querySelector<HTMLInputElement>("#pause-invite-url")!,
+    said: page.querySelector<HTMLElement>("#pause-invite-status")!,
+    link: host.invite,
+  });
 
 /** How long the battle stays in view after an arrow key moves the slider. */
 const lookMs = 900;

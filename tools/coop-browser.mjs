@@ -310,6 +310,8 @@ try {
       ["map", mapId],
       ["side", side],
       ["join", "1"],
+      // The health page counts who came through a friend (src/friend-invite.ts).
+      ["from", "friend"],
     ],
   );
   assert.equal(invite.hash, "");

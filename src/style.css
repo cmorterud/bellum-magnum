@@ -574,6 +574,10 @@ button span {
   background: #344947;
   color: #ddd;
 }
+/* Its pale words need a dark ground under the mouse too. */
+.secondary:hover {
+  background: #4b645e;
+}
 .other-maps { margin:18px 0; }
 /* The Armory link opens a page, so it is a link styled as a button. */
 a.armory-link,
@@ -1790,6 +1794,7 @@ b.behind, span.behind { color: #e0907e; }
 .muster-code small {display:block;font-size:11px;color:#7e918a;}
 .muster-share {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;}
 .muster-share input {width:260px;font-size:12px;}
+.muster-share .wanted {background:#ecd6a2;border-color:#ecd6a2;color:#1c302e;font-weight:700;}
 .muster-share [role=status] {font-size:12px;color:#aabbb5;}
 .muster-listed {display:flex;align-items:center;gap:6px;flex-basis:100%;font-size:13px;color:#cfdcd6;}
 .muster-listed:has(input:disabled) {color:#7e918a;}
