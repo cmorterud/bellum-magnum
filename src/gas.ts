@@ -431,7 +431,7 @@ export function advanceGas(g: Game, damage: Damage) {
   if (!gas.clouds.length || g.tick % gasRules.damageInterval) return;
   const seconds = gasRules.damageInterval / 30;
   for (const p of g.players) {
-    if (p.hp <= 0) continue;
+    if (p.hp <= 0 || p.aloft) continue;
     const cloud = cloudExposure(g, p);
     if (!cloud) continue;
     // Only an enemy's shell earns its caller credit; a cloud blown onto your

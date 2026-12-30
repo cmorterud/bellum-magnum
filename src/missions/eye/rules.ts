@@ -1,46 +1,22 @@
 // The numbers of Eye in the Sky (src/missions/eye-in-the-sky.ts).
+import { gunshipRules } from "../../gunship";
+
 export const eyeRules = {
-  // The two-seater's round: how wide, how high over the ground there and how fast (m/s).
-  round: { radius: 46, height: 28, speed: 17 },
-  // Pulled up out of the ground fire, and a low pass along the gunner's line.
-  high: { radius: 62, height: 52, speed: 18 },
-  pass: { height: 12, speed: 25, aside: 11, beyond: 34, seconds: 12, clear: 5 },
+  // How she flies, and what the gunner can do: as in a battle.
+  ...gunshipRules,
   past: { height: 9, speed: 25 },
   // Driven off with her engine alight: she makes for home till the fire is out.
   away: { height: 40, speed: 24, burns: 24, beats: 9, back: 60 },
   // Going home and coming back, no farther than this from the middle of the field.
   farthest: 175,
-  // How fast she turns (radians a second), how quickly she gets into it, and how far she leans for it.
-  turns: 0.8,
-  eases: 0.05,
-  leans: 0.85,
-  climbs: 7,
   // How fast the middle of the round follows the men on foot, a share a second, and for how long it stays
   // where the gunner sent it, or till they are this far from it.
   follows: 0.12,
   // And how fast while they ride home.
   chases: 0.9,
-  stays: 45 * 30,
   strays: 85,
-  // Where he can send her: this far off, and once in so many ticks.
-  reach: 190,
-  orders: 12,
-  // What he looks at his friends see: this near his line of sight, this far off, and for how long after.
-  marks: { cone: 0.13, reach: 170, ticks: 12 * 30 },
-  // How fast his gun may come round by itself to stay on what he looks at (radians a second), how near the car
-  // on its way home he looks for it to keep up with that, and what is too near to be held on the low flight in.
-  // He is not nailed to it, though: this much of the drift that turning with her would give is left in, and the
-  // air sways the gun by so much (radians), over so many seconds.
-  holds: { most: 1.3, car: 24, near: 35, slips: 0.1, sway: 0.007, over: 5.3 },
-  rounds: 1200,
-  kick: 0.45,
   bombs: 8,
-  bombEvery: 30,
-  // How fast a bomb leaves the rack, and how far to the side it can be thrown.
-  falls: 6,
-  throws: 30,
-  // A bomb this near one of his own men hurts him: he has been warned.
-  ownReach: 6.5,
+  // What a bomb near one of his own men takes off him (ownReach): he has been warned.
   ownHurt: 45,
   // What a machine gunner on the ground takes off the aeroplane a second, how far he can reach, and how
   // much more or less of it she gets low down and high up.

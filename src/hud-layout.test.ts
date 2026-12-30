@@ -24,7 +24,7 @@ it("keeps every passing message in a column, not at a place of its own on the sc
     ".periscope-notice",
     ".identity-notice",
     ".valour-pop",
-    ".strafe-tip",
+    ".gunner-clock",
     ".hold-build",
     ".spectate-label",
     ".coop-notice",

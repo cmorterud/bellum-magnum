@@ -5,7 +5,7 @@ import { ironCommand, ironRules, strikePlate } from "./iron-rules";
 import { ironOut, ironTrooperRules, putOnPlate } from "./iron-trooper";
 import { dist, testYard, type MapDefinition } from "./map";
 import { Game } from "./simulation";
-import { valourRules, valourTiers } from "./valour";
+import { valourRules } from "./valour";
 import type { Event } from "./sim-types";
 
 function field(options: { bots?: boolean; humans?: number[] } = {}) {
@@ -63,17 +63,8 @@ describe("the iron trooper", () => {
     ironCommand({ plate: 0, hp: 100 }, c);
     expect(c.sprint).toBe(true);
   });
-  test("bought with valour, one a side; beating one pays, and the next life has none", () => {
+  test("beating one pays, and the next life has none", () => {
     const { g, p, foe } = field();
-    const cost = valourTiers(g).find((t) => t.kind === "iron")!.cost;
-    p.valour = cost;
-    run(g, 1, { valour: { kind: "iron" } });
-    expect([p.weapon, p.plate, p.valour]).toEqual(["machineGun", ironRules.plate, 0]);
-    p.valour = cost;
-    run(g, 1, { valour: { kind: "iron" } });
-    expect(p.valour).toBe(cost);
-    expect(ironOut(g, p.team)).toBe(p);
-    p.valour = 0;
     putOnPlate(g, foe);
     foe.protectedUntil = 0;
     g.damage(foe, 1000, p.id, p.team, { kind: "artillery", weapon: "Shell" });

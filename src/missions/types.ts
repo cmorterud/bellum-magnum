@@ -2,6 +2,7 @@
 // battlefield that is already in the game (?mode=mission). A mission is a
 // plan (data, on the map as MapDefinition.mission), a state that goes to every
 // player's screen (Game.mission) and a script (src/missions/scripts.ts).
+import type { Course } from "../gunship";
 import type { V3 } from "../engine/vec";
 import type { Sky } from "../flight/clouds";
 import type { MapDefinition } from "../map";
@@ -154,24 +155,12 @@ export interface AirState {
   falling: (V3 & { id: number; vx: number; vy: number; vz: number })[];
 }
 /** What Eye in the Sky (src/missions/eye/plane.ts) keeps of the two-seater and its gunner. */
-export interface EyeState {
-  /** The middle of her round, and until when it stays where the gunner sent it; without that it follows the men on foot. */
-  at: { x: number; z: number };
-  until?: number;
-  /** On her way in, going round, along the gunner's line low down, up out of the ground fire, or driven off alight; and since when. */
-  way: "in" | "round" | "pass" | "high" | "away" | "past";
-  since: number;
+export interface EyeState extends Course {
   /** How far along her way in she is. */
   leg?: number;
-  line?: { x: number; z: number; yaw: number };
-  /** The highest thing on her way. */
-  floor?: number;
   /** Enemies the gunner has shown to the men on foot, and until when; and how many in all. */
   seen: [id: number, until: number][];
   marked: number;
-  /** The gunner's keys that are down, and when he may ask for something again. */
-  held: number;
-  orderAt: number;
   /** How often she has been driven off, and what is left of the fire, 1 to 0. */
   lost: number;
   fire: number;

@@ -19,7 +19,8 @@ import { airmanCommand, car, carOf, driveCommand, holdCar, railhead, riderComman
 import { bombTanks, host, hostCommand, layWays, parkTanks, readyHost, tanksComing } from "./eye/host";
 import { church, cleared, doors, lines, marchOf, on, others, pews, pits, roadHome, roadIn, watchOf, wreckOf } from "./eye/ground";
 import { eyeRules } from "./eye/rules";
-import { afoot, exposed, fly, flyPast, forFoot, gunHolds, nearMen, newEye, newPlane, observer, ours, rideGun } from "./eye/plane";
+import { gunHolds } from "../gunship";
+import { afoot, exposed, fly, flyPast, forFoot, nearMen, newEye, newPlane, observer, ours, rideGun } from "./eye/plane";
 import { finish, hearten, open, reached, recover } from "./flow";
 import { resting } from "./pacing";
 import { missionObserver, missionPlayers } from "./stand-in";

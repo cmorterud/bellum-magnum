@@ -7,7 +7,7 @@
 import { basicComputer } from "../basic-computer";
 import { installPlainLight } from "../engine/render/plain-light";
 import { screenDevice, setScreenSamples } from "../engine/render/screen-samples";
-import { missionAircraft, strafeAircraft } from "../strafe-planes";
+import { gunnerAircraft, missionAircraft } from "../battle-planes";
 import type { RenderScene } from "./scene";
 import { everywhereMask } from "../zeppelin-light";
 import { setNearShadowFilter } from "../engine/render/shadow-filter";
@@ -867,7 +867,11 @@ export function drawSkyLife(self: Renderer, g: RenderScene, alpha: number, dt: n
       self.skyLifeTime ?? tick / 30,
       { x: eye.x, y: eye.y, z: eye.z },
       soldiers,
-      missionAircraft(self.eyePlane ? undefined : g.mission?.planes, tick - 1, strafeAircraft(g.strafes, tick, g.map, self.strafePlanes)),
+      missionAircraft(
+        self.eyePlane ? undefined : g.mission?.planes,
+        tick - 1,
+        gunnerAircraft(g, tick - 1, self.eyePlane?.built ? self.localPlayerId : undefined, self.battlePlanes),
+      ),
     );
   }
   battlePerformance.end("skyLife", start);

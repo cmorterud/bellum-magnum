@@ -2,7 +2,8 @@
 // a French two-seater for each player and one more, which is hit on the way
 // and goes down burning. Built with the ship and gone once they have flown on.
 import * as pc from "playcanvas";
-import { airman, brisfit, brisfitBody, brisfitElevator, brisfitRudder, french, propeller, propellerBlur } from "../flight/aircraft";
+import { airman, brisfitBody, brisfitElevator, brisfitRudder, french, propeller, propellerBlur } from "../flight/aircraft";
+import { brisfit } from "../flight/brisfit";
 import type { Shape } from "../flight/shape";
 import { escort, machine, onMachine, rideRules, rideTime, type Flown } from "../missions/airship-ride";
 import type { Renderer } from "../rendering";

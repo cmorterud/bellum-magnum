@@ -134,7 +134,7 @@ export const controlLabels: Record<ControlAction, string> = {
   scoreboard: "Scoreboard",
   primary: "Primary weapon",
   sidearm: "Sidearm",
-  valour: "Spend valour: trench gun or strafing run",
+  valour: "Spend valour: the aeroplane's gun",
   order: "Order your section to what you look at (again: form on me)",
   interact: "Interact with equipment",
   emplace: "Set up / pack machine gun or mortar; sniper's loophole plate",

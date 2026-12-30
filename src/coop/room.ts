@@ -1,3 +1,4 @@
+import { wireTurn } from "../gunner-turn";
 import { recordShapes, type DestructionChange } from "../destruction";
 import { equipLoadout, kitFor, type Loadout } from "../loadouts";
 import { fortVauxMap } from "../fort-vaux-map";
@@ -106,6 +107,7 @@ const activePresses = [
   "order",
   "kick",
   "callWave",
+  "valour",
 ] as const;
 export function activeInput({ command: c, salute, rally, spot }: Input, view: { yaw: number; pitch: number }) {
   return (
@@ -115,7 +117,7 @@ export function activeInput({ command: c, salute, rally, spot }: Input, view: { 
     rally ||
     spot ||
     activePresses.some((key) => c[key]) ||
-    !!(c.equip || c.loadout || c.artillery || c.flare || c.gasStrike || c.valour || c.build || c.drive?.throttle || c.drive?.turn) ||
+    !!(c.equip || c.loadout || c.artillery || c.flare || c.gasStrike || c.build || c.drive?.throttle || c.drive?.turn) ||
     Math.abs(c.yaw - view.yaw) > 0.002 ||
     Math.abs(c.pitch - view.pitch) > 0.002
   );
@@ -704,7 +706,7 @@ export function battleSnapshot(
     stretchers: g.stretchers,
     emplacements: [...g.emplacements],
     flares: g.flares,
-    strafes: g.strafes,
+    gunners: g.gunners.map(wireTurn),
     ...(g.mine ? { mine: g.mine } : {}),
     ...(g.job ? { job: g.job } : {}),
     ...(g.moment ? { moment: g.moment } : {}),

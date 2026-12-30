@@ -15,7 +15,7 @@ import type { IronEvent } from "./iron-trooper";
 import type { MineEvent } from "./mine";
 import type { MomentEvent } from "./moment-plan";
 import type { DrillEvent } from "./basic-rules";
-import type { StrafeEvent } from "./strafing-run";
+import type { GunnerEvent } from "./gunner-turn";
 import type { SectionEvent } from "./section-roster";
 import type { DestructionChange } from "./destruction";
 import type { Downed, DownedEvent, DownedFate, Tending } from "./downed";
@@ -679,7 +679,7 @@ export type Event = { id: number; tick: number } & (
   | ValourEvent
   | IronEvent
   | { type: "kick"; phase: "start" | "strike"; actor: number; target: number | null; at: V3 }
-  | StrafeEvent
+  | GunnerEvent
   | MineEvent
   | MomentEvent
   | DrillEvent

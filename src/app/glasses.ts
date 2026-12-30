@@ -31,6 +31,7 @@ export function canRaiseGlasses() {
     p.hp > 0 &&
     !p.downed &&
     p.tank === undefined &&
+    !p.aloft &&
     p.mountedGun === undefined &&
     !rideOf(game, p) &&
     (game.artillery.enabled || !!game.map.night)
