@@ -107,6 +107,9 @@ async function seatsOn(map: string) {
   return seats;
 }
 
+/** A player sent to a battle has a place there this long, while his page loads. */
+export const comingMs = 60_000;
+
 export class SquadLobby extends DurableObject<LobbyEnv> {
   private readonly secret: string;
 
@@ -132,6 +135,14 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     // Battles list when their clock runs out since 2026-12-19 (the landing's battle list).
     try {
       ctx.storage.sql.exec(`ALTER TABLE battles ADD COLUMN ends INTEGER`);
+    } catch {
+      /* already there */
+    }
+    // Players sent to a battle whose page is still loading, for match below.
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS coming (room TEXT NOT NULL, sent INTEGER NOT NULL)`);
+    // When the room said so, by its own clock: reports can overtake each other.
+    try {
+      ctx.storage.sql.exec(`ALTER TABLE battles ADD COLUMN said INTEGER`);
     } catch {
       /* already there */
     }
@@ -209,44 +220,65 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     this.ctx.storage.sql.exec(`DELETE FROM running WHERE room = ?`, room);
   }
 
-  /**
-   * A public battle for one more player, or a squad going in together. Each
-   * answer counts them in at once, so several pressing Play together fill one battle (a new room
-   * included) before the room itself reports them.
-   */
-  async match(now = Date.now(), avoid: readonly string[] = [], players = 1): Promise<BattleMatch> {
-    this.ctx.storage.sql.exec(`DELETE FROM battles WHERE updated < ?`, now - squadListingMs);
-    const rows = this.ctx.storage.sql
-      .exec<BattleListing & { updated: number }>(`SELECT room, map, players, seats, phase, updated FROM battles`)
-      .toArray();
-    const found = pickBattle(rows, now, avoid, players);
-    if (found) {
-      this.ctx.storage.sql.exec(`UPDATE battles SET players = players + ? WHERE room = ?`, players, found.room);
-      return { room: found.room, map: found.map };
-    }
-    const map = openingBattles[Math.floor(now / 86_400_000) % openingBattles.length];
-    const room = newBattleRoom();
-    this.ctx.storage.sql.exec(
-      `INSERT INTO battles (room, map, players, seats, phase, updated) VALUES (?, ?, ?, ?, 'waiting', ?)`,
-      room,
-      map,
-      players,
-      await seatsOn(map),
-      now,
-    );
-    return { room, map };
+  /** How many players each battle still waits for. */
+  private coming(now: number): Map<string, number> {
+    const { sql } = this.ctx.storage;
+    sql.exec(`DELETE FROM coming WHERE sent <= ?`, now - comingMs);
+    const rows = sql.exec<{ room: string; n: number }>(`SELECT room, COUNT(*) AS n FROM coming GROUP BY room`).toArray();
+    return new Map(rows.map(({ room, n }) => [room, n]));
   }
 
-  /** A public battle's state; null takes it off (nobody left). */
-  reportBattle(room: string, listing: BattleListing | null): void {
+  /**
+   * A public battle for one more player, or a squad going in together. Whoever
+   * is sent to one keeps a place until the room reports him or a minute has
+   * passed. Without that, a rush was sent to battles that were full by the time
+   * the pages had loaded, and 36 of 100 players were turned away (2026-12-30).
+   */
+  async match(now = Date.now(), avoid: readonly string[] = [], players = 1): Promise<BattleMatch> {
+    const { sql } = this.ctx.storage;
+    // Asked for first: others may be matched while a battlefield loads.
+    const opening = openingBattles[Math.floor(now / 86_400_000) % openingBattles.length],
+      seats = await seatsOn(opening);
+    sql.exec(`DELETE FROM battles WHERE updated < ?`, now - squadListingMs);
+    const coming = this.coming(now);
+    const rows = sql
+      .exec<BattleListing & { updated: number }>(`SELECT room, map, players, seats, phase, updated FROM battles`)
+      .toArray()
+      .map((row) => ({ ...row, players: row.players + (coming.get(row.room) ?? 0) }));
+    let battle: BattleMatch | undefined = pickBattle(rows, now, avoid, players);
+    if (!battle) {
+      battle = { room: newBattleRoom(), map: opening };
+      sql.exec(
+        `INSERT INTO battles (room, map, players, seats, phase, updated) VALUES (?, ?, 0, ?, 'waiting', ?)`,
+        battle.room,
+        opening,
+        seats,
+        now,
+      );
+    }
+    for (let i = 0; i < players; i++) sql.exec(`INSERT INTO coming (room, sent) VALUES (?, ?)`, battle.room, now);
+    return { room: battle.room, map: battle.map };
+  }
+
+  /** A public battle's state as of `said`; null takes it off (nobody left). */
+  reportBattle(room: string, listing: BattleListing | null, said = Date.now()): void {
+    const { sql } = this.ctx.storage;
+    const last = sql.exec<{ players: number; said: number | null }>(`SELECT players, said FROM battles WHERE room = ?`, room).toArray()[0];
+    if (last?.said && said < last.said) return;
     if (!listing) {
-      this.ctx.storage.sql.exec(`DELETE FROM battles WHERE room = ?`, room);
+      sql.exec(`DELETE FROM battles WHERE room = ?`, room);
       return;
     }
     const entry = readBattleListing(listing);
     if (!entry || entry.room !== room) return;
-    this.ctx.storage.sql.exec(
-      `INSERT OR REPLACE INTO battles (room, map, players, seats, phase, ends, updated) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    // Those who have come in are counted by the room from now on.
+    sql.exec(
+      `DELETE FROM coming WHERE rowid IN (SELECT rowid FROM coming WHERE room = ? ORDER BY sent, rowid LIMIT ?)`,
+      room,
+      Math.max(0, entry.players - (last?.players ?? 0)),
+    );
+    sql.exec(
+      `INSERT OR REPLACE INTO battles (room, map, players, seats, phase, ends, updated, said) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       entry.room,
       entry.map,
       entry.players,
@@ -254,6 +286,7 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
       entry.phase,
       entry.ends ?? null,
       Date.now(),
+      said,
     );
   }
 
@@ -267,10 +300,12 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
       .toArray()
       .map(({ mission, ...row }) => (mission ? { ...row, mission: true as const } : row));
     this.ctx.storage.sql.exec(`DELETE FROM battles WHERE updated < ?`, now - squadListingMs);
+    const coming = this.coming(now);
     const battles = this.ctx.storage.sql
       .exec<BattleListing & { ends: number | null; updated: number }>(`SELECT room, map, players, seats, phase, ends, updated FROM battles`)
       .toArray()
-      .map(({ ends, ...row }) => (ends ? { ...row, ends } : row));
+      // One that is only now opening shows whom it waits for.
+      .map(({ ends, ...row }) => ({ ...row, players: row.players || (coming.get(row.room) ?? 0), ...(ends && { ends }) }));
     return { squads: openSquads(rows, coopSquadSeats, now), battles: openBattles(battles, now), at: now };
   }
 

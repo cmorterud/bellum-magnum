@@ -229,6 +229,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   // last player left while it slept still comes off the list).
   private listing?: string;
   private listingAt = 0;
+  private listingSaid = 0;
   private name?: string;
   // Public battles: the vote on removing a player, and addresses voted out
   // (kept in storage, so a room woken from hibernation still knows them).
@@ -1724,9 +1725,12 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.listingAt = now;
       const name = this.roomName();
       if (!name || !this.env.SQUAD_LOBBY) return;
+      // Reports can overtake each other, and several may fall in one millisecond.
+      const said = Math.max(now, this.listingSaid + 1);
+      this.listingSaid = said;
       try {
         this.ctx.waitUntil(
-          Promise.resolve(this.env.SQUAD_LOBBY.getByName("lobby").reportBattle(name, battle)).catch((error) =>
+          Promise.resolve(this.env.SQUAD_LOBBY.getByName("lobby").reportBattle(name, battle, said)).catch((error) =>
             console.warn("Battle report dropped", error),
           ),
         );
