@@ -115,6 +115,9 @@ export async function coveredFrame(patienceMs = 5000) {
   });
   // One the driver never finishes compiles in the battle.
   const until = performance.now() + patienceMs;
+  const told = performance.now(), tell = setInterval(() => console.warn(`TEMP settle ${Math.round(performance.now() - told)} ms: ${renderer.quiet?.programs}`), 500);
+  setTimeout(() => clearInterval(tell), 6000);
+  console.warn(`TEMP covered frame at ${Math.round(told)}: ${renderer.quiet?.programs} programs`);
   if (renderer.quiet)
     await runSliced(renderer.quiet.settle(), { budgetMs: coveredSliceMs, cancelled: () => performance.now() > until }).catch((error) => {
       if (!(error instanceof WorkCancelled)) throw error;
