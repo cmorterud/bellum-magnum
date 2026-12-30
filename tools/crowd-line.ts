@@ -57,7 +57,7 @@ class Walker {
       const tick = Number(/"tick":([\d.]+)/.exec(text)?.[1]);
       this.arrivals.push({ at: now, tick });
     } else if (text.startsWith('{"type":"waiting"')) this.seated ??= (now - this.began) / 1000;
-    else if (text.startsWith('{"type":"error"')) this.worst ||= JSON.parse(text).message;
+    else if (/^{"type":"(error|notice)"/.test(text)) this.worst ||= JSON.parse(text).message;
   }
   step(now: number) {
     if (!this.round || this.socket.readyState !== WebSocket.OPEN) return;

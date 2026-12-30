@@ -49,3 +49,28 @@ it("holds as many battles as may run, keeps the list short and fills the fullest
   front.endRun(roomName(5));
   expect(front.claimRun("sq-abcdefghjkmn", "somebody", now)).toBe("ok");
 });
+
+it("keeps a place for each player it sends while his page loads, and gives it up after a minute", async () => {
+  const { comingMs } = await import("./squad-lobby");
+  const front = await lobby(),
+    now = Date.now(),
+    sent = new Map<string, number>();
+  const battle = (room: string, players: number) => ({ room, map: "verdun" as const, players, seats: 32, phase: "playing" as const });
+  // Eighty press Play before anyone is in; the rooms report the first few as they come.
+  for (let i = 0; i < 80; i++) {
+    const { room } = await front.match(now);
+    sent.set(room, (sent.get(room) ?? 0) + 1);
+    if (i % 10 === 9) for (const [open, players] of sent) front.reportBattle(open, battle(open, Math.floor(players / 4)));
+  }
+  expect([...sent.values()]).toEqual([32, 32, 16]);
+  // An older word that arrives late changes nothing.
+  const [, second] = sent.keys();
+  front.reportBattle(second, battle(second, 9), now + 9_000);
+  front.reportBattle(second, battle(second, 2), now + 8_000);
+  expect(front.list().battles!.find((b) => b.room === second)?.players).toBe(9);
+  // All but one of the first battle's come in; that one's place is free again after a minute.
+  const [first] = sent.keys();
+  front.reportBattle(first, battle(first, 31));
+  expect((await front.match(now)).room).not.toBe(first);
+  expect((await front.match(now + comingMs)).room).toBe(first);
+});
