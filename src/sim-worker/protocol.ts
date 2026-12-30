@@ -10,17 +10,10 @@ import type { FieldSurvey, PatchJob } from "../field-survey";
 import type { Loadout } from "../loadouts";
 import type { Flare } from "../flares";
 import type { StepTicks } from "../engine/tick";
+import type { BattleTrials } from "../battle-trials";
 import type { MissionResume } from "../missions/types";
 import type { BotSettings, Event, Team } from "../sim-types";
 import type { PackedSoldiers } from "./packed-soldiers";
-
-/** What a solo page tries that players do not have yet. */
-export interface BattleTrials {
-  /** A machine-gun car a side (src/gun-cars.ts). */
-  gunCars: boolean;
-  /** Flags farther apart (src/wide-flags.ts). */
-  wideFlags: boolean;
-}
 
 /** The Game constructor's arguments a solo page uses, as plain data. */
 export type SimBattle = {

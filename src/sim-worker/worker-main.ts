@@ -5,11 +5,11 @@
 import { loadCoopBattle } from "../coop/maps";
 import { isCoopMap, type CoopMapId, type CoopMode } from "../coop/protocol";
 import { loadoutIds, type Loadout } from "../loadouts";
-import { withGunCars } from "../gun-cars";
+import { sameTrials, withTrials, type BattleTrials } from "../battle-trials";
 import { prepareNavigation } from "../navigation";
 import { WorkerBattle } from "./battle";
 import { SoldierPacker } from "./packed-soldiers";
-import type { BattleTrials, PageMessage, SimResult, WorkerMessage } from "./protocol";
+import type { PageMessage, SimResult, WorkerMessage } from "./protocol";
 
 const scope = self as unknown as { postMessage(message: WorkerMessage, transfer?: Transferable[]): void };
 let battle: WorkerBattle | undefined,
@@ -41,7 +41,7 @@ function report({ snapshot, ...result }: SimResult) {
 
 async function layOut(id: CoopMapId, mode: CoopMode, trials?: BattleTrials) {
   const battle = await loadCoopBattle(id, mode, trials?.wideFlags ? (await import("../wide-flags")).wideFlagsOf : undefined);
-  return trials?.gunCars ? { ...battle, map: withGunCars(battle.map) } : battle;
+  return { ...battle, map: withTrials(battle.map, trials) };
 }
 
 /** Lays a battlefield out as a battle on it would, to tell what its ground is made from. */
@@ -81,11 +81,7 @@ export function handle(e: MessageEvent<PageMessage>) {
     loading = (async () => {
       try {
         const { map: id, mode, trials } = message.battle,
-          same =
-            prepared?.map === id &&
-            prepared.mode === mode &&
-            prepared.trials?.gunCars === trials?.gunCars &&
-            prepared.trials?.wideFlags === trials?.wideFlags,
+          same = prepared?.map === id && prepared.mode === mode && sameTrials(prepared.trials, trials),
           ready = same ? prepared!.laidOut : undefined;
         // Once only: a second battle starts from fresh ground.
         prepared = undefined;

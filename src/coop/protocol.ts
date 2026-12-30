@@ -362,6 +362,7 @@ export type Snapshot = Pick<
   | "mine"
   | "job"
   | "moment"
+  | "flagJobs"
   | "sections"
   | "fires"
   | "offensive"

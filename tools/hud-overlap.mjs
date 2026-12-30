@@ -22,6 +22,10 @@ const sizes = [
   [1920, 1080],
 ];
 const scales = [1, 1.25, 1.5];
+// How long a battle may take to open: patience, not a test of speed. Two start
+// at a time on a software renderer, and on a slow machine Ypres has needed more
+// than the 150 s this once was.
+const openingMs = 480_000;
 
 // Every part of the HUD that says something. World markers (flag labels, names
 // over heads) move with the view and are left out.
@@ -395,11 +399,9 @@ async function check(query, names) {
   let at = query;
   try {
     await page.goto(`${url}?${query}&view=first&renderReview&autoplay&playtest&video=0&quality=low&zerohour=0&intro=0`);
-    await page.waitForSelector("#primary:not([disabled])", { state: "attached", timeout: 150_000 });
+    await page.waitForSelector("#primary:not([disabled])", { state: "attached", timeout: openingMs });
     await page.evaluate(() => document.querySelector("#primary").click());
-    // As patient as the load above: two battles start at a time on a software
-    // renderer, and Ypres then took 18 to 55 s to its first frame.
-    await page.waitForFunction(() => window.sectorRenderReview?.state().frames > 0, null, { timeout: 150_000 });
+    await page.waitForFunction(() => window.sectorRenderReview?.state().frames > 0, null, { timeout: openingMs });
     for (const name of names) {
       at = name;
       const { html, css } = await page.evaluate(async (code) => {
