@@ -2,7 +2,8 @@
 // worked by the hands of the player who has it (src/render/mounted-gun.ts).
 import * as pc from "playcanvas";
 import { poseMounted, type MountedParts } from "../render/mounted-gun";
-import { brisfit, gunFlash, ringDrum, ringFeet, ringGun, ringGunParts, ringHandle, ringLeg, ringMount } from "./aircraft";
+import { gunFlash, ringDrum, ringFeet, ringGun, ringGunParts, ringHandle, ringLeg, ringMount } from "./aircraft";
+import { brisfit } from "./brisfit";
 import { attitude, type Pose } from "./pose";
 import { gunnerEye, ringGunRules as R } from "./ring-gun";
 import type { Shape } from "./shape";

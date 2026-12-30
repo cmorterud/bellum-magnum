@@ -75,7 +75,7 @@ const bearing = (from: Vec, to: Vec) => Math.atan2(to.x - from.x, -(to.z - from.
 export function mortarTarget(g: Game, p: Soldier, from: Vec, baseYaw: number): { id: number; at: Vec } | undefined {
   const spotted = new Set<number>();
   for (const q of g.players) if (q.team === p.team && q.hp > 0 && q.target >= 0) spotted.add(q.target);
-  const enemies = g.players.filter((q) => q.team !== p.team && q.hp > 0 && q.tank === undefined);
+  const enemies = g.players.filter((q) => q.team !== p.team && q.hp > 0 && !q.aloft && q.tank === undefined);
   let best: { id: number; at: Vec; score: number } | undefined;
   for (const q of enemies) {
     if (!spotted.has(q.id) && q.mountedGun === undefined) continue;

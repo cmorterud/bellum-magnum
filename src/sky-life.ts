@@ -112,18 +112,9 @@ const eindecker: AircraftType = {
   high: 190,
 };
 
-const se5a: AircraftType = {
-  name: "S.E.5a",
-  kind: "scout",
-  marking: "roundel",
-  fabric: "#6a6442",
-  metal: "#8d8a7c",
-  speed: 55,
-  low: 120,
-  high: 190,
-};
-// Whose fighter comes when a side calls one (src/strafe-planes.ts).
-export const fighters = { cross: albatros, cocarde: nieuport, roundel: se5a };
+// A mission's enemy scouts, and whose two-seater a player is up in (src/battle-planes.ts).
+export const fighters = { cross: albatros };
+export const twoSeaters = { cross: halberstadt, roundel: re8 };
 
 // What flies over each map, from its setting. Night raid, the fort and the
 // Zeppelin have none: dark, underground, and already in the sky.

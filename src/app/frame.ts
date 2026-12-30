@@ -49,7 +49,9 @@ import { tankEngineVoice } from "../tank-audio";
 import { sidecarEngineVoice } from "../sidecar";
 import { aircraftDrone, aircraftAt } from "../sky-life";
 import { flightKit } from "../render/map-models";
-import { missionAircraft, strafeAircraft, strafeRoar } from "../strafe-planes";
+import { gunnerAircraft, missionAircraft, planeRoar } from "../battle-planes";
+import { overheadOf, turnOf } from "../gunner-turn";
+import { cutAway, firstLook, forgetMarks, gunComesRound, keepLook, takeLook } from "./gunner-seat";
 import { masked } from "../gas";
 import { placementFor, mountedGun } from "../emplacements";
 import { FieldGunLay, gunLook, layForDrawing, type Look } from "../gun-look";
@@ -84,6 +86,7 @@ import {
   spreadRing,
   hitMark,
   columns,
+  valourView,
 } from "./page-shell";
 import { autoplay, coopMode, params, renderReview, coopSmoke, battleMode } from "./params";
 import { drill, training } from "./page-map";
@@ -150,7 +153,7 @@ import {
 } from "./training-page";
 import { glasses, drawGlasses } from "./glasses";
 import { steadyScope, drawScope } from "./scope";
-import { openBuilding, holdGhost, drawValour, drawHold } from "./valour-hold";
+import { openBuilding, holdGhost, drawHold } from "./valour-hold";
 import { intro, introHolds, introCamera, introOverlay } from "./intro";
 import { drawClose } from "./battle-close";
 import { closingNow, handsDown } from "../battle-close";
@@ -195,10 +198,10 @@ const markHud = new MarkHud(el("hud"));
 let eyeHud: import("./eye-hud").EyeHud | undefined, eyeKit: Promise<unknown> | undefined;
 function drawEye(tick: number) {
   // Once more after such a battle, to take down what it put up.
-  if (!game.mission?.eye && !eyeHud) return;
   const p = game.localPlayer,
-    own = game.mission?.planes?.find((q) => q.side === "ours"),
-    late = own ? Math.max(-6, Math.min(6, tick - own.at)) : 0;
+    own = overheadOf(game, p.id)?.plane;
+  if (!own && !game.mission?.eye && !eyeHud) return;
+  const late = own ? Math.max(-6, Math.min(6, tick - own.at)) : 0;
   eyeKit ??= import("./eye-hud").then((kit) => (eyeHud = new kit.EyeHud(el("hud"))));
   if (!eyeHud) return;
   eyeHud.draw(game, p, {
@@ -222,7 +225,9 @@ function bringGunRound(p: Soldier, own: { turn: number }, dt: number) {
   gunClock = next;
   // His gun stays on what he looks at while she carries him past it. Eased, so a crest or a roof
   // between him and it never jerks his view.
-  const to = missionScript(game.mission!.id).view?.gun?.(game, p, { yaw, pitch }) ?? { yaw: own.turn * 30, pitch: 0 },
+  const to = (game.mission
+      ? missionScript(game.mission.id).view?.gun?.(game, p, { yaw, pitch })
+      : gunComesRound(game, p, { yaw, pitch })) ?? { yaw: own.turn * 30, pitch: 0 },
     ease = 1 - Math.exp(-gone * 9);
   gunTurn = { yaw: gunTurn.yaw + (to.yaw - gunTurn.yaw) * ease, pitch: gunTurn.pitch + (to.pitch - gunTurn.pitch) * ease };
   setYaw(yaw + gunTurn.yaw * gone);
@@ -236,6 +241,8 @@ function turnToWatch(p: Soldier, dt: number) {
   // In an aeroplane his seat comes round with it, and he sees out of it with his own eyes.
   if (p.aloft) {
     if (intro) return;
+    const turn = turnOf(game, p.id);
+    if (turn) keepLook({ yaw, pitch, first: preferredFirstPerson });
     if (!preferredFirstPerson) {
       setPreferredFirstPerson(true);
       setChuteView(true);
@@ -251,7 +258,7 @@ function turnToWatch(p: Soldier, dt: number) {
     }
     const air = game.mission?.air,
       crew = crewOf(game.mission, p.id),
-      own = air ? planeOf(game.mission!, crew) : game.mission?.planes?.find((q) => q.side === "ours");
+      own = air ? planeOf(game.mission!, crew) : overheadOf(game, p.id)?.plane;
     // Without a machine he looks about as he likes, from behind the other crew's.
     if (!own) return;
     if (air && crew) {
@@ -280,15 +287,31 @@ function turnToWatch(p: Soldier, dt: number) {
     }
     if (seated !== p.id) {
       // He takes his seat looking down over the side at his own men.
-      const man = game.players.find((q) => !q.aloft && q.team === p.team && q.hp > 0);
-      setYaw(man ? Math.atan2(man.x - p.x, p.z - man.z) : own.yaw + Math.PI / 2);
-      setPitch(man ? Math.max(-0.7, Math.min(-0.08, Math.atan2(man.y - p.y, Math.hypot(man.x - p.x, man.z - p.z)))) : -0.4);
+      const man = turn ? undefined : game.players.find((q) => !q.aloft && q.team === p.team && q.hp > 0),
+        first = turn && firstLook(game, p);
+      setYaw(first ? first.yaw : man ? Math.atan2(man.x - p.x, p.z - man.z) : own.yaw + Math.PI / 2);
+      setPitch(
+        first ? first.pitch : man ? Math.max(-0.7, Math.min(-0.08, Math.atan2(man.y - p.y, Math.hypot(man.x - p.x, man.z - p.z)))) : -0.4,
+      );
       takeGun();
+      if (turn) cutAway();
     } else {
       bringGunRound(p, own, dt);
     }
     setSeated(p.id);
     return;
+  }
+  // Down from a turn at the gun he has earned: he looks where he looked before it.
+  const before = takeLook();
+  if (before) {
+    if (p.hp > 0) {
+      setYaw(before.yaw);
+      setPitch(before.pitch);
+    }
+    setPreferredFirstPerson(before.first);
+    setChuteView(false);
+    forgetMarks();
+    cutAway();
   }
   // Down on her deck: back to the view he plays in.
   if (seated >= 0 && game.map.mission?.id === "airship") {
@@ -491,7 +514,7 @@ export function settleTick() {
   const crewed = mountedGun(game, player);
   lookAtGun(crewed, player);
   if (!crewed && player.mantle) setYaw(mantleLook(player.mantle, yaw));
-  if (player.hp <= 0 || player.downed) buttons.placingGun = buttons.markingStrafe = false;
+  if (player.hp <= 0 || player.downed) buttons.placingGun = false;
   if (buttons.building && !canOpenBuilding(game, player)) openBuilding(false);
   const eventStart = battlePerformance.begin();
   if (tallyReporter) {
@@ -712,10 +735,10 @@ function runFrame(now: number) {
           called = missionAircraft(
             game.mission?.planes?.filter((q) => q.side !== "wreck"),
             game.tick,
-            strafeAircraft(game.strafes, game.tick, game.map),
+            gunnerAircraft(game, game.tick),
           );
         const dive = called.length ? aircraftDrone(called, ear) : undefined;
-        audio?.aircraft(drone.level + (dive ? dive.level + strafeRoar(called, ear) : 0), dive?.pitch ?? drone.pitch);
+        audio?.aircraft(drone.level + (dive ? dive.level + planeRoar(called, ear) : 0), dive?.pitch ?? drone.pitch);
       }
       gasAudio.volume(audioVolume);
       gasAudio.update(game.localPlayer.hp > 0 && masked(game.localPlayer, game.tick), gasScreen.breath, gasScreen.kind);
@@ -801,7 +824,7 @@ function runFrame(now: number) {
     momentPin.draw(renderer, game, pins);
     jobPin.draw(renderer, game, pins);
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
-    drawValour(now);
+    valourView.draw(game, now);
     drawHold();
     drawFlight(drawTick, dt);
     ironView.draw(game, !paused, audio);

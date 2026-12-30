@@ -40,9 +40,11 @@ export function mateUnavailable(g: Game, p: Soldier, mate: Soldier | undefined):
     return "not in your squad";
   if (mate.hp <= 0 || mate.downed) return "down";
   if (g.map.sky) return "aboard";
+  if (mate.aloft) return "in the plane";
   if (mate.lastHit && g.tick - mate.lastHit.tick < squadSpawnRules.quietTicks) return "under fire";
   const near = squadSpawnRules.enemyClear ** 2;
-  if (g.players.some((q) => q.team !== mate.team && q.hp > 0 && (q.x - mate.x) ** 2 + (q.z - mate.z) ** 2 < near)) return "enemy close";
+  if (g.players.some((q) => q.team !== mate.team && q.hp > 0 && !q.aloft && (q.x - mate.x) ** 2 + (q.z - mate.z) ** 2 < near))
+    return "enemy close";
   return null;
 }
 

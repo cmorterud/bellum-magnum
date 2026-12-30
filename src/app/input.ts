@@ -62,7 +62,7 @@ import { nameOnly } from "../soldier-name";
 import { chooseKit, chosenLoadout } from "./kit-choice";
 import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, pickGlassesCall, glassesCall } from "./glasses";
 import { inScope } from "./scope";
-import { openBuilding, holdOwnGun, pressValour, spendValourOn, strafeOrder, placeWork } from "./valour-hold";
+import { openBuilding, holdOwnGun, pressValour, placeWork } from "./valour-hold";
 import { intro, skipIntro } from "./intro";
 import { closingNow } from "../battle-close";
 import { skipCloseShown } from "./battle-close";
@@ -87,7 +87,6 @@ export function command(): Command {
   c.sprint = (settings.toggleSprint ? sprintInput.active : held("sprint")) || !!padPlay?.sprinting;
   c.fire =
     !buttons.placingGun &&
-    !buttons.markingStrafe &&
     !buttons.building &&
     (buttons.fire ||
       (buttons.triggerDown &&
@@ -135,7 +134,7 @@ export function command(): Command {
   if (game.localPlayer.slung) clubInHand(c);
   c.whistle = buttons.whistle && !tacticalMap.open;
   c.valour = buttons.pendingValour;
-  buttons.pendingValour = undefined;
+  buttons.pendingValour = false;
   c.build = buttons.pendingBuild;
   c.callWave = buttons.pendingCallWave;
   buttons.pendingBuild = undefined;
@@ -254,15 +253,7 @@ window.addEventListener("keydown", (e) => {
     isKey("glasses", e.code) &&
     ((!game.artillery.enabled && !game.map.night) || (!!training && !training.free && !training.basic && !training.shoot));
   if ((isKey("tactical", e.code) || noGuns) && !e.repeat && game.localPlayer.mountedGun === undefined) {
-    buttons.fire =
-      buttons.aim =
-      buttons.grenade =
-      buttons.smoke =
-      buttons.mantle =
-      buttons.melee =
-      buttons.placingGun =
-      buttons.markingStrafe =
-        false;
+    buttons.fire = buttons.aim = buttons.grenade = buttons.smoke = buttons.mantle = buttons.melee = buttons.placingGun = false;
     // The map key only ever opens and closes the map; the glasses have their own key.
     if (glasses) lowerGlasses();
     tacticalMap.toggle();
@@ -285,15 +276,7 @@ window.addEventListener("keydown", (e) => {
   if (isKey("glasses", e.code) && !e.repeat) {
     if (glasses) lowerGlasses();
     else if (canRaiseGlasses()) {
-      buttons.fire =
-        buttons.aim =
-        buttons.grenade =
-        buttons.smoke =
-        buttons.mantle =
-        buttons.melee =
-        buttons.placingGun =
-        buttons.markingStrafe =
-          false;
+      buttons.fire = buttons.aim = buttons.grenade = buttons.smoke = buttons.mantle = buttons.melee = buttons.placingGun = false;
       tacticalMap.close();
       setGlasses(true);
     }
@@ -444,11 +427,6 @@ window.addEventListener("mousedown", (e) => {
   // Waiting to come back, the buttons choose which comrade you watch.
   if (!training && spectator.ready(game)) {
     if (e.button === 0 || e.button === 2) setSpectateStep(e.button === 0 ? 1 : -1);
-    return;
-  }
-  if (buttons.markingStrafe) {
-    if (e.button === 0) spendValourOn(strafeOrder());
-    if (e.button === 2) buttons.markingStrafe = false;
     return;
   }
   if (buttons.building) {

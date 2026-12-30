@@ -1,7 +1,8 @@
 // The iron trooper: a man in steel plate with a machine gun at his hip
-// (src/iron-rules.ts has what the plate stops). A player buys one with valour
-// (src/valour.ts). Where players are all on one side, the other side sends
-// one of its own at them now and then, and he comes straight on.
+// (src/iron-rules.ts has what the plate stops). Where players
+// are all on one side, the other side sends one of its own at them now and
+// then, and he comes straight on. Beating him earns valour (src/valour.ts).
+// (Players could buy the plate themselves until 2026-12-29.)
 //
 // He is slow, loud and seen by both sides wherever he is. A side has one out
 // at a time, on every battlefield whatever the year.
@@ -120,7 +121,9 @@ const able = (g: Game, q: Soldier) =>
 export function ironPart(g: Game, p: Soldier): { goal: Vec; press: true; over: boolean } | undefined {
   if (!armoured(p)) return undefined;
   const nearest = <T extends Vec>(of: T[]) => of.sort((a, b) => dist(a, p) - dist(b, p))[0] as T | undefined;
-  const man = nearest(g.humanPlayerIds.map((id) => g.players[id]).filter((q) => q && q.team !== p.team && q.hp > 0 && !q.downed));
+  const man = nearest(
+    g.humanPlayerIds.map((id) => g.players[id]).filter((q) => q && q.team !== p.team && q.hp > 0 && !q.downed && !q.aloft),
+  );
   const flag =
     g.scoring === "eliminations" || g.scoring === "ctf"
       ? undefined

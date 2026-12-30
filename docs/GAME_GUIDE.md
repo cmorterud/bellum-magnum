@@ -148,13 +148,13 @@ The rules are in `src/close-quarters.ts`; the spots are worked out from the grou
 
 ### Valour
 
-What you do in a battle earns **valour**, shown as a gold bar under your health: 50 for a kill, 25 more if you or he stood at a flag your side holds, 20 for an assist, 150 for taking ground or bringing home a flag, 100 for saving a comrade. It survives death, starts empty in every battle and has nothing to do with rank. Only players earn it. Press **3** (remappable as *Spend valour*) to spend it, or save for the next reward:
+What you do in a battle earns **valour**, shown as a gold bar under your health: 50 for a kill, 25 more if you or he stood at a flag your side holds, 20 for an assist, 150 for taking ground or bringing home a flag, 100 for saving a comrade. It survives death, starts empty in every battle and has nothing to do with rank. Only players earn it. Press **3** (remappable as *Spend valour*) to spend it when it is full.
 
-- **Trench gun, 300**: the pump shotgun with a full belt (6 + 30), for the rest of that life.
-- **Strafing run, 650**: **3** lays a 54 m line on the ground where you look, up to 120 m off, running away from you. Click to call it, right-click to cancel, **3** again to take a trench gun instead (or the iron trooper's plate, once you can pay for it). Three seconds later a fighter of your side comes over your shoulder and rakes it. Its rounds are ordinary rounds, so roofs and walls stop them and it never hurts your own side. Enemies near the line are warned. A side has one in the air at a time, and none can be called on the enemy's spawn. There is none inside Fort Vaux or on the Zeppelin, where the plate comes straight after the trench gun.
-- **Iron trooper, 1000**: steel plate and a machine gun fired from the hip, until the plate is shot away. **3** twice puts it on (once where no fighter flies).
+**The aeroplane's gun, 500**, is the one thing it buys: 30 seconds as the gunner of Eye in the Sky, over this battle. The full bar brings up a prompt (once more half a minute later, if you leave it), and **3** takes you up at once. The pilot starts you circling the enemies nearest you, and does what the mission's pilot does: **E** circles what you look at, **W** makes a low pass along your line of sight, **S** climbs. You have the Lewis gun with 1,200 rounds and four bombs (**G**), a clock counts the seconds, and enemies you look at are marked for you.
 
-The rules are in `src/valour.ts` and `src/strafing-run.ts`.
+Nobody can shoot you up there, and you can't take flags or earn valour either, so one turn never pays for the next. Afterwards you are back where you stood, with the weapons and rounds you had, and can't be hurt for three seconds. If an enemy stands on the spot or the ground is gone, you come back with your side instead. Each side has one aeroplane up at a time, and the enemies she circles are told to take cover. You can't go up while down, in a vehicle, at a mounted gun or with the flag, and there is no aeroplane under Fort Vaux's roof or aboard the Zeppelin.
+
+The rules are in `src/valour.ts` and `src/gunner-turn.ts`; how she flies is in `src/gunship.ts`, shared with Eye in the Sky.
 
 ### Iron troopers
 
