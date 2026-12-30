@@ -257,6 +257,11 @@ for (const entry of maps) {
       for (const end = Date.now() + readingMs; Date.now() < end; await delay(Math.min(250, Math.max(0, end - Date.now()))))
         await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 300 + (Date.now() % 200), y: 300 });
       const late = await page.evaluate("window.__late");
+      // Late frames come of the page's own long jobs, or of a browser that is busy elsewhere: which, says this.
+      const jobs = await page.evaluate("window.__load.long.map(([at, ms]) => [Math.round(at), Math.round(ms)])");
+      say(
+        `\n${entry}: jobs over 50 ms on the page before Play: ${jobs.map(([at, ms]) => `${ms} at ${(at / 1000).toFixed(1)}`).join(", ") || "none"}`,
+      );
       say(
         `\n${entry}: website frames over 50 ms before Play: ${late.map(([ms, at]) => `${ms} ms at ${(at / 1000).toFixed(1)}`).join(", ") || "none"}`,
       );
