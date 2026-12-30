@@ -47,6 +47,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 - Players step 60 times a second and bots 30. Never test `x === g.tick` for something a player does; his shot can fall on the half tick. New `Soldier`, `Command` or `Box` fields go in `src/sim/soldier-shape.ts`, `idle()` and `src/box-shape.ts`.
 - Anything stored in the browser goes through `src/save-store.ts`, and [the privacy page](privacy/index.html) must stay true.
 - This repository is public. What players' browsers report never goes into a workflow's log, summary or artifact (Cody, 2026-12-30); only **Error alerts** posts short error texts.
+- A player's address is never stored or logged, only a code made from it with a secret key (`worker/player-codes.ts`; Cody, 2026-12-30), and the code is deleted when its limit or ban ends.
 - Every blast digs the ground, so nothing may assume the ground stays where the map put it.
 - Every map has a limit on what a frame may draw (`tools/draw-budget.json`), checked on every PR. Something new that goes over is made cheaper before it merges; raise a limit only with a reason, in the same PR ([docs/CI_PIPELINE.md](docs/CI_PIPELINE.md#drawing-budget)).
 - The download limits (`tools/bundle-budget-plugin.ts`) are waits a visitor would notice, with room for ordinary changes (Cody, 2026-12-30). Never raise one to fit a build: fetch the new code when it is needed.
