@@ -21,6 +21,7 @@ import { supportsTanks, deployTank } from "./tanks";
 import { prepareFieldGunSites } from "./app/field-gun-sites";
 import { tankBrief } from "./tank-hud";
 import { touchVisit } from "./device-gate";
+import { giveUpAhead } from "./ahead";
 import { WarmShare } from "./app/warm-share";
 import { coverUp, liftCoverToScreen, coverProgress } from "./loading-cover";
 import physicsFile from "ammojs-typed/ammo.wasm.wasm?url";
@@ -103,10 +104,11 @@ import {
   coveredSliceMs,
   showPreparing,
   beginOnBriefing,
-  coveredWarmUpMs,
   goOver,
   drawNothingCovered,
   coveredFrame,
+  coveredView,
+  patience,
   coveredHud,
   escapeText,
 } from "./app/loading";
@@ -413,11 +415,6 @@ try {
         coverProgress(...share.now({ surfaces: renderer.surfaceBaker?.jobsLeft ?? 0, shaders: renderer.quiet?.programs ?? 0, warmedUp })),
       waiting = window.setInterval(tellShare, 100),
       warmFrom = performance.now();
-    // A slow graphics card is not kept waiting for ever: the rest compiles in the battle.
-    const patience = async () => {
-      await renderer.pictures;
-      await new Promise((done) => setTimeout(done, coveredWarmUpMs));
-    };
     await Promise.race([runWarmUp(), patience()]);
     await renderer.pictures;
     // The stand-ins leave at the end of the frame that drew them last.
@@ -428,16 +425,14 @@ try {
     if (warmedUp && !renderReview) {
       await runSliced(makeBattleAhead(), { budgetMs: coveredSliceMs });
       performance.mark("load:battle");
-      // What his eyes meet first asks for a few shaders more, and those for one more frame. A slow driver has them
-      // for the battle: a Chromebook's kept its button 7 s for them (2026-12-30).
-      for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting) && performance.now() - warmFrom < coveredWarmUpMs; i++)
-        await coveredFrame(600);
+      await coveredView(performance.now() - warmFrom);
       await coveredHud();
     }
     performance.mark("load:ready");
     await goOver();
   } else beginOnBriefing(runWarmUp);
 } catch (error) {
+  giveUpAhead();
   liftCoverToScreen();
   menu(
     "Unable to initialize",

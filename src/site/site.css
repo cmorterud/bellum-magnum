@@ -440,3 +440,17 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
 .despatch-go { margin-top: auto; align-self: flex-start; padding-top: 8px; color: #241d14; font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid #241d1466; }
 .despatch-go:hover, .despatch-go:focus-visible { border-bottom-color: #241d14; }
 
+/* The battle built while the page is read (src/site/battle-ahead.ts), shown at the press of Play. */
+iframe.battle-ahead {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  z-index: 60;
+}
+iframe.battle-ahead[inert] {
+  z-index: -1;
+  visibility: hidden;
+  pointer-events: none;
+}

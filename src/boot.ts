@@ -6,6 +6,7 @@ import "./style.css";
 import "./briefing.css";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
+import { ahead, giveUpAhead, waitForPlay } from "./ahead";
 import { countVisit } from "./analytics";
 import { showBuildVersion } from "./build-version";
 import { lightBattle } from "./light-battle";
@@ -31,10 +32,18 @@ import { deploysItself, isGameVisit } from "./visit";
 // Before anything reads the browser's storage: bring older entries up to date.
 migrateSave();
 showBuildVersion();
-countVisit();
-thisVisit.install();
-// A game controller works on every page, the website included.
-pads.start();
+if (ahead.misplaced) window.parent.location.replace(location.href);
+else if (ahead.waiting)
+  waitForPlay(() => {
+    thisVisit.installPressed();
+    pads.start();
+  });
+else {
+  countVisit();
+  thisVisit.install();
+  // A game controller works on every page, the website included.
+  pads.start();
+}
 
 const params = new URLSearchParams(location.search);
 // Before the website or the battle reads the choices.
@@ -48,7 +57,9 @@ if (!touchVisit.notice && !phoneVisit.on) findBasicComputer(params);
 // The phone version has a page of its own, for a battle's address too. Any other
 // phone sent a battle's address looks around the website instead: it can't
 // play, and building a battlefield can exhaust its memory.
-if (phoneVisit.on) {
+if (ahead.misplaced) {
+  // The whole tab is on its way there.
+} else if (phoneVisit.on) {
   document.querySelector("#ui .boot-loading")?.remove();
   void import("./phone/start").then(({ openPhone }) =>
     openPhone(params, {
@@ -90,6 +101,7 @@ if (phoneVisit.on) {
       large: coverPicture("training"),
     });
   import("./main").catch((error: unknown) => {
+    giveUpAhead();
     console.error(error);
     coverFailed("The game's files didn't arrive. Check your connection and try again.");
   });

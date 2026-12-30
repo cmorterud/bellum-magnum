@@ -1,4 +1,5 @@
 // What a page sends home: play counts, the War Office tally and field reports.
+import { ahead } from "../ahead";
 import { TallyClient, reportingAllowed, boardAllowed, type TallyReporter, type TallyCounts } from "../war-tally";
 import { OpenPages } from "../open-pages";
 import { FieldReporter, fieldReportsAllowed, beaconSender, platformOf } from "../field-reports";
@@ -87,11 +88,14 @@ fieldReports.install(window);
 export const surveyEndpoint = reporting && !editorPatches ? coopEndpoint : undefined;
 addEventListener("pagehide", () => fieldReports.endBattle());
 if (reporting) {
-  new OpenPages(
+  const pages = new OpenPages(
     (lost) => fieldReports.lost(lost),
     () => fieldReports.doing(),
     saveStore,
-  ).install();
+  );
+  // Behind the website, a battle nobody has opened yet is no page on screen.
+  if (ahead.waiting) void ahead.played.then(() => pages.install());
+  else pages.install();
 }
 // Who is playing now (src/playing-now.ts), for the owner's private page.
 export const playingBeacon = new PlayingBeacon(

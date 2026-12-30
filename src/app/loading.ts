@@ -1,4 +1,5 @@
 // While the battlefield is built: the stages shown, the phone notice and the way in.
+import { ahead } from "../ahead";
 import { coverProgress, coverReady } from "../loading-cover";
 import { paintHudSample } from "../hud-sample";
 import { comicLook } from "../art-look";
@@ -119,6 +120,20 @@ export async function coveredFrame(patienceMs = 5000) {
       if (!(error instanceof WorkCancelled)) throw error;
     });
 }
+/**
+ * What his eyes meet first, `spent` ms into the warm-up: it asks for a few shaders more, and those for one more frame. A
+ * slow driver has them for the battle: a Chromebook's kept its button 7 s for them (2026-12-30).
+ */
+export async function coveredView(spent: number) {
+  const until = ahead.waiting ? Infinity : performance.now() + coveredWarmUpMs - spent;
+  for (let i = 0; i < 2 && (!i || renderer.quiet?.waiting) && performance.now() < until; i++) await coveredFrame(600);
+}
+/** A slow graphics card is not kept waiting for ever: the rest compiles in the battle. Nobody waits before Play. */
+export async function patience() {
+  await renderer.pictures;
+  await ahead.played;
+  await new Promise((done) => setTimeout(done, coveredWarmUpMs));
+}
 /** The HUD's paint made ready behind the cover, with the minimap of the battle made ahead. */
 export const coveredHud = () =>
   paintHudSample(
@@ -147,7 +162,7 @@ export async function goOver() {
     undrawn = false;
     start();
   };
-  if (document.pointerLockElement === renderer.canvas || pads.active) begin();
+  if (!ahead.waiting && (document.pointerLockElement === renderer.canvas || pads.active)) begin();
   else {
     coverReady("Start battle", begin);
     // While they reach for the button. What is left then is done a little a frame (src/app/frame.ts).

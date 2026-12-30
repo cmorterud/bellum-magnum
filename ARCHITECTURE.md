@@ -204,6 +204,16 @@ battle's (`?map=…&play=1`, or `?coop=…&join=1`) and imports `src/main.ts`,
 which builds the battlefield, warms its shaders and starts the battle before
 the cover lifts. A refreshed battle link does the same from `src/boot.ts` and
 asks for one click. `?map=verdun` alone opens the website with it picked.
+
+On a computer with room to spare, the battle Play would open is **built while the
+visitor reads** (`src/site/battle-ahead.ts`): a hidden frame with the battle's own
+page, which works in short slices, stores, sends and plays nothing, and waits for
+Play (`src/ahead.ts`). Play then shows the frame. The frame is only ever a head
+start: another pick, a setting changed or any error in it takes it away, and Play
+opens the battle as above. A page opened from inside the shown frame moves to the
+whole tab (`src/boot.ts`). Automated browsers get it with `?ahead=1`, nobody with
+`?ahead=0`; `tools/ahead-check.mjs` presses Play in every state of it before a release.
+
 What `src/site/` imports from the game must stay light: `src/site/catalogue.ts`
 keeps its own small table of battlefields and kits, and its test checks it
 against the game's.

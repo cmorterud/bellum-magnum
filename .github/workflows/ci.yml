@@ -486,6 +486,21 @@ jobs:
           PLAYABLE_BROWSERS: chrome
           BROWSER_GPU: "1"
         run: node tools/playable-check.mjs playtest-artifacts/playable/chrome
+      # The battle built behind the website while it is read: pressed early, half way and late, after other
+      # picks and after it broke, and every way out of it. Whatever happens to it, Play must open a battle.
+      - name: Play a battle built behind the website
+        if: matrix.browser == 'safari'
+        env:
+          PLAYABLE_BROWSERS: safari,chrome
+          PLAYABLE_AHEAD: "1"
+          BROWSER_GPU: "1"
+        run: node tools/playable-check.mjs playtest-artifacts/playable/ahead
+      - name: Every way into and out of a battle built behind the website
+        if: matrix.browser == 'safari'
+        env:
+          AHEAD_BROWSER: chrome
+          BROWSER_GPU: "1"
+        run: node tools/ahead-check.mjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

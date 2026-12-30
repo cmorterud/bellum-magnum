@@ -122,18 +122,25 @@ const chromePath =
 // Runs in the page before its own code: when the button came, what froze.
 const watcher = `(() => {
   const w = (window.__load = { long: [], from: 0, ready: 0, clicked: 0, moving: 0 });
+  // A battle built behind the website (src/ahead.ts) is a frame with a clock of its own; Play is pressed outside it.
+  if (parent !== window) Object.defineProperty(w, "from", { enumerable: true, get: () =>
+    parent.__load?.from ? parent.__load.from + parent.performance.timeOrigin - performance.timeOrigin : 0 });
+  // The page the player is in: the frame, once it is shown.
+  window.__shown = () => { const f = document.querySelector("iframe.battle-ahead:not([inert])"); return f ? f.contentWindow : window; };
   new PerformanceObserver((l) => { for (const e of l.getEntries()) w.long.push([e.startTime, e.duration]); }).observe({ type: "longtask", buffered: true });
   // Where to press a button; notes when it is.
   window.__middleOf = (button, noted) => {
-    const go = document.querySelector(button), r = go.getBoundingClientRect();
-    go.addEventListener("pointerdown", () => (w[noted] = performance.now()));
+    const go = window.__shown().document.querySelector(button), r = go.getBoundingClientRect();
+    go.addEventListener("pointerdown", () => { const own = window.__shown(); own.__load[noted] = own.performance.now(); });
     return JSON.stringify([r.x + r.width / 2, r.y + r.height / 2]);
   };
   const look = () => {
     const now = performance.now(), go = document.querySelector(".cover-go");
     if (!w.ready && go && !go.hidden) w.ready = now;
+    // Built and waiting before Play was pressed: that press was the click.
+    if (w.from && w.ready && w.ready < w.from) w.ready = w.clicked = w.from;
     // The battle takes the mouse from the website's click where it can, and then waits for no other.
-    if (w.from && !w.ready && window.__matchState?.()?.tick > 0) w.ready = w.clicked = performance.getEntriesByName("load:ready")[0]?.startTime ?? now;
+    if (w.from && !w.ready && window.__matchState?.()?.tick > 0) w.ready = w.clicked = Math.max(w.from, performance.getEntriesByName("load:ready")[0]?.startTime ?? now);
     if (w.clicked && !w.moving) { if (window.__matchState?.()?.tick > 0) w.moving = now; }
     setTimeout(look, 4);
   };
@@ -246,7 +253,9 @@ for (const entry of maps) {
           if (last && now - last > 50) late.push([Math.round(now - last), Math.round(last)]); last = now; requestAnimationFrame(frame); }; requestAnimationFrame(frame); }`,
       });
       await page.send("Page.navigate", { url: `${base}?map=${map}${option("--query") ? `&${option("--query")}` : ""}` });
-      await delay(readingMs);
+      // A reader moves the mouse now and then.
+      for (const end = Date.now() + readingMs; Date.now() < end; await delay(Math.min(250, Math.max(0, end - Date.now()))))
+        await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 300 + (Date.now() % 200), y: 300 });
       const late = await page.evaluate("window.__late");
       say(
         `\n${entry}: website frames over 50 ms before Play: ${late.map(([ms, at]) => `${ms} ms at ${(at / 1000).toFixed(1)}`).join(", ") || "none"}`,
@@ -275,13 +284,13 @@ for (const entry of maps) {
         const query = new URLSearchParams(`map=${map}&play=1&loadTrace&${option("--query", "")}`);
         await page.send("Page.navigate", { url: `${base}?${query}` });
       }
-      await until("window.__load?.ready", 400_000);
-      if (!(await page.evaluate("window.__load.clicked"))) await press("window.__middleOf('.cover-go', 'clicked')");
-      await until("window.__load.moving", 120_000);
+      await until("window.__shown().__load?.ready", 400_000);
+      if (!(await page.evaluate("window.__shown().__load.clicked"))) await press("window.__middleOf('.cover-go', 'clicked')");
+      await until("window.__shown().__load.moving", 120_000);
       await delay(flag("--headless") ? 500 : 5000);
       const { profile } = flag("--no-cpu") ? {} : await page.send("Profiler.stop", {}, 300_000);
       const load = await page.evaluate(
-        "({...window.__load,origin:performance.timeOrigin,now:performance.now(),marks:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('load:')).map(m=>[m.name.slice(5),m.startTime])})",
+        "(({ __load, performance }) => ({...__load,origin:performance.timeOrigin,now:performance.now(),marks:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('load:')).map(m=>[m.name.slice(5),m.startTime])}))(window.__shown())",
       );
       const { from: began } = load,
         since = (at) => seconds(at - began);
@@ -316,7 +325,7 @@ for (const entry of maps) {
             .map(([stage, ms]) => `${stage} ${ms}`)
             .join(", ")}`,
         );
-      const asked = JSON.parse(await page.evaluate("JSON.stringify(window.__programs)")),
+      const asked = JSON.parse(await page.evaluate("JSON.stringify(window.__shown().__programs)")),
         // At whichever graphics level the page turned out to be.
         fresh = Math.min(
           ...["high", "low"].map((quality) => asked.filter((program) => !listed.has(nameOf(nameAt(map, quality), program))).length),

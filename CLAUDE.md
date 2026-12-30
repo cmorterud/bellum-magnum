@@ -63,6 +63,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 | A shader, or what a material is made with | `npm run programs`, which records the shaders made ahead for a first visit (`src/program-list.json`) |
 | Models, scenery, soldiers or shadows | `npm run check:drawing -- <map>` on a build (`--groups` says what the triangles go to) |
 | `tools/` | `npm run check:tools` and `npm run test:pages` |
+| The website, the way into a battle, or anything a battle does before it starts | `node tools/ahead-check.mjs` on a build: the battle built behind the website must stay silent, and Play must open one whatever happens to it |
 | Speed | A before and after on the same machine: `npm run bench:room`, or `npm run profile` on a real GPU |
 
 Run the failing tests again while you fix them, not the whole suite; CI runs it all.

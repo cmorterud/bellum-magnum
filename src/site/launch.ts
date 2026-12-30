@@ -7,6 +7,7 @@ import { coopMode, type Field, type ModeId, type Side } from "./catalogue";
 import type { Difficulty } from "../sim-types";
 import { squadLink } from "../coop/squads";
 import { thisVisit } from "../this-visit";
+import { showAhead } from "./battle-ahead";
 import { stopDrawing } from "./draw-ahead";
 
 export const squadQuery = (
@@ -25,13 +26,25 @@ export const squadQuery = (
 let leaving = false;
 export const launching = () => leaving;
 
+function openedAt(query: URLSearchParams) {
+  history.pushState({ game: true }, "", `${import.meta.env.BASE_URL}?${query}`);
+  // Back from a battle is the website again, opened afresh.
+  addEventListener("popstate", () => location.reload());
+}
+
 /** Puts the website away and opens the game at `query`. */
 export function launch(query: URLSearchParams, card: CoverCard, putAway: () => void) {
   if (leaving) return;
   leaving = true;
+  stopDrawing();
+  if (showAhead(query)) {
+    thisVisit.hush();
+    putAway();
+    openedAt(query);
+    return;
+  }
   thisVisit.goingTo(query);
   raiseCover(card);
-  stopDrawing();
   // The click that deploys may also take the mouse, so the battle starts with
   // it in hand however long the battlefield takes to build. Esc gives it back.
   try {
@@ -45,9 +58,7 @@ export function launch(query: URLSearchParams, card: CoverCard, putAway: () => v
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       putAway();
-      history.pushState({ game: true }, "", `${import.meta.env.BASE_URL}?${query}`);
-      // Back from a battle is the website again, opened afresh.
-      addEventListener("popstate", () => location.reload());
+      openedAt(query);
       import("../main").catch((error: unknown) => {
         console.error(error);
         coverFailed("The game's files didn't arrive. Check your connection and try again.");
