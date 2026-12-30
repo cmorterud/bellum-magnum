@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetReport, chunkInfos, vendorChunk, workerImports, type ChunkInfo } from "./bundle-budget-plugin";
+import { budgetReport, bundleBudgets, chunkInfos, vendorChunk, workerImports, type ChunkInfo } from "./bundle-budget-plugin";
 
 const chunk = (fileName: string, gzipKb: number, extra: Partial<ChunkInfo> = {}): ChunkInfo => ({
   fileName,
@@ -30,7 +30,7 @@ describe("bundle budget", () => {
     chunk("worker-i.js", 230, { dynamicImports: ["village-j.js"] }),
     chunk("village-j.js", 7),
   ];
-  const roomy = { bootKb: 10, battleKb: 2000, ownCodeKb: 1000, laterKb: 20 };
+  const roomy = { bootKb: 10, battleKb: 2000, laterKb: 20 };
 
   it("counts the website, a battle with its workers, and what is fetched later", () => {
     const r = budgetReport(chunks, "/repo/index.html", roomy);
@@ -55,6 +55,10 @@ describe("bundle budget", () => {
     expect(engine.kb).toBe(48.8);
     expect(r.battleKb).toBeGreaterThanOrEqual(engine.gzipKb);
     expect(r.ownCodeKb).toBeLessThan(1);
+  });
+
+  it("limits each download by the wait it is", () => {
+    expect(bundleBudgets).toEqual({ bootKb: 195, battleKb: 3052, laterKb: 1221 });
   });
 
   it("names what went over", () => {
