@@ -615,7 +615,7 @@ const summary = [
   "",
   ...[...new Set(problems)].map((p) => `- **${p}**`),
   ...notes.map((n) => `- ${n}`),
-  `- The battle as he saw it: ${sum.digest("hex").slice(0, 12)} in ${looks} looks. The same build gives the same number.`,
+  `- The battle as he saw it: ${sum.digest("hex").slice(0, 12)} in ${looks} looks. The same build gives the same number, unless its graphics card was lost.`,
   "",
 ].join("\n");
 await writeFile(join(outDir, "summary.md"), summary);
