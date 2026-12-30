@@ -9,6 +9,7 @@ import { holdHeadline } from "../hold-hud";
 import { factionFor, factions } from "../loadouts";
 import { offensiveSummary } from "../offensive-hud";
 import { ordersSummary } from "../orders-hud";
+import { phoneVisit } from "../phone-visit";
 import { roundHonours } from "../round-honours";
 import { honoursHTML } from "../round-honours-ui";
 import type { Game } from "../simulation";
@@ -22,7 +23,7 @@ import { missionReturn } from "./mission-view";
 import { offerNext } from "./next-battle-view";
 import { page } from "./page";
 import { gameMode, map, training } from "./page-map";
-import { setTallyAdded, tallyReporter } from "./reports";
+import { setTallyAdded, surveyEndpoint, tallyReporter } from "./reports";
 import { endingPassage, holdRunReport, keepSection, lives, serviceEntry, table } from "./soldier";
 
 export function showResults(winner: Game["winner"]) {
@@ -47,11 +48,13 @@ export function showResults(winner: Game["winner"]) {
       (told.from ? `<p><button class="secondary" id="mission-over">Start from the beginning</button></p>` : "") +
         told.html +
         next.html +
+        surveySlot +
         serviceEntry(result, undefined, told.win) +
         otherMaps() +
         table(),
     );
     next.bind();
+    askSurvey(result);
     document.getElementById("mission-over")?.addEventListener("click", () => {
       fromTheBeginning();
       start();
@@ -72,6 +75,7 @@ export function showResults(winner: Game["winner"]) {
     next.label,
     next.go,
     next.html +
+      surveySlot +
       holdRunReport() +
       (ending ? endingPassage(ending) : "") +
       (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
@@ -82,6 +86,16 @@ export function showResults(winner: Game["winner"]) {
       table(),
   );
   next.bind();
+  askSurvey(result);
+}
+
+const surveySlot = `<div id="survey"></div>`;
+/** The one question (src/survey.ts): not in training, nor on a phone, where the keyboard would cover it. */
+function askSurvey(result: string) {
+  const slot = document.getElementById("survey");
+  if (!slot || !surveyEndpoint || training || phoneVisit.on) return;
+  const battle = { map: map.id, mode: gameMode, result: result.toLowerCase() };
+  import("./survey-view").then((view) => view.askSurvey(slot, surveyEndpoint!, battle)).catch(() => {});
 }
 
 const otherMaps = () =>

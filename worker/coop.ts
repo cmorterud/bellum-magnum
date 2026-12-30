@@ -65,6 +65,7 @@ import type { WarOfficeEnv } from "./war-office";
 import { RoomFaults, type FaultsEnv } from "./server-faults";
 import { answer } from "./routes";
 import type { HealthEnv } from "./health";
+import type { SurveyEnv } from "./survey";
 import type { VisitsEnv } from "./visits";
 import type { PlayingEnv } from "./playing-now";
 import { countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "../src/war-tally";
@@ -72,6 +73,7 @@ export { TrainingBoard } from "./leaderboard";
 export { WarOffice } from "./war-office";
 export { PlayingNow } from "./playing-now";
 export { ErrorWatch } from "./error-watch";
+export { PlayerAnswers } from "./survey";
 export { SquadLobby } from "./squad-lobby";
 import type { SquadLobby } from "./squad-lobby";
 import type { LobbyEnv } from "./squad-lobby";
@@ -86,7 +88,17 @@ import { holdSeat, nextHeldChange, reseat, seatBesideHeld, shownSeats, stillHeld
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
-export interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FaultsEnv, PlayingEnv, VisitsEnv, HealthEnv, BattlePlaceEnv {
+export interface Env
+  extends BoardEnv,
+    WarOfficeEnv,
+    AccessEnv,
+    LobbyEnv,
+    FaultsEnv,
+    PlayingEnv,
+    VisitsEnv,
+    SurveyEnv,
+    HealthEnv,
+    BattlePlaceEnv {
   COOP_ROOMS: DurableObjectNamespace<FortVauxRoom>;
   COOP_TEST_SECONDS?: string;
   // "30" runs rounds at 30 steps a second instead of 60 (src/engine/tick.ts StepTicks).

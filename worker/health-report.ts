@@ -4,6 +4,7 @@ import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-u
 import { battleStory, type BattleSummary } from "./battle-stories";
 import { pattern } from "../src/error-pattern";
 import type { PlayingReply } from "../src/playing-now";
+import type { KeptAnswer } from "./survey";
 
 // Turns what was recorded (worker/health-queries.ts) into what the owner's
 // page shows: each visit's story, how each loading ended, and a verdict.
@@ -315,6 +316,8 @@ export interface HealthReply {
   errors: ErrorRow[] | null;
   plan: PlanUse | null;
   servers: ServerHours | null;
+  /** What players answered after a battle, the latest first. */
+  answers: { count: number; latest: KeptAnswer[] } | null;
   /** Cloudflare refuses some of the questions: what it said, and when the oldest answer still shown came. */
   refused: { why: string; oldest: number | null } | null;
   checks: Check[];

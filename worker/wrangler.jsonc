@@ -63,7 +63,8 @@
       { "name": "WAR_OFFICE", "class_name": "WarOffice" },
       { "name": "SQUAD_LOBBY", "class_name": "SquadLobby" },
       { "name": "PLAYING_NOW", "class_name": "PlayingNow" },
-      { "name": "ERROR_WATCH", "class_name": "ErrorWatch" }
+      { "name": "ERROR_WATCH", "class_name": "ErrorWatch" },
+      { "name": "PLAYER_ANSWERS", "class_name": "PlayerAnswers" }
     ],
     // A deploy must not end a battle in progress. A co-op room ticks 30
     // times a second while a round runs, so it never hibernates mid-match;
@@ -79,6 +80,7 @@
     { "tag": "v3", "new_sqlite_classes": ["WarOffice"] },
     { "tag": "v4", "new_sqlite_classes": ["SquadLobby"] },
     { "tag": "v5", "new_sqlite_classes": ["PlayingNow"] },
-    { "tag": "v6", "new_sqlite_classes": ["ErrorWatch"] }
+    { "tag": "v6", "new_sqlite_classes": ["ErrorWatch"] },
+    { "tag": "v7", "new_sqlite_classes": ["PlayerAnswers"] }
   ]
 }

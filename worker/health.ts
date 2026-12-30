@@ -19,10 +19,11 @@ import {
 } from "./health-report";
 import { ownerAllowed } from "./owner-only";
 import type { PlayingEnv } from "./playing-now";
+import type { SurveyEnv } from "./survey";
 
 // The owner's page at /health and its numbers at /health/data, opened with the
 // same private link as /playing (worker/owner-only.ts, docs/HEALTH.md).
-export interface HealthEnv extends Pick<PlayingEnv, "PLAYING_NOW">, Pick<BattlePlaceEnv, "BATTLES"> {
+export interface HealthEnv extends Pick<PlayingEnv, "PLAYING_NOW">, Pick<BattlePlaceEnv, "BATTLES">, Pick<SurveyEnv, "PLAYER_ANSWERS"> {
   ANALYTICS_SQL?: AnalyticsSQLBinding;
   BUILD?: string;
 }
@@ -32,12 +33,21 @@ const memory = new Map<string, Kept>();
 
 export async function healthRequest(request: Request, env: HealthEnv, allowed = ownerAllowed): Promise<Response | null> {
   const url = new URL(request.url);
-  const data = url.pathname === "/health/data";
-  if (!data && url.pathname !== "/health" && url.pathname !== "/health/") return null;
+  const data = url.pathname === "/health/data",
+    forget = url.pathname === "/health/forget-answer";
+  if (!data && !forget && url.pathname !== "/health" && url.pathname !== "/health/") return null;
   if (!(await allowed(request))) return new Response("This page is private.", { status: 403, headers: { "Cache-Control": "no-store" } });
-  if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
-  if (!data) return healthPage();
+  if (request.method !== (forget ? "POST" : "GET")) return new Response("Method not allowed", { status: 405 });
   const headers = { "Cache-Control": "no-store" };
+  if (forget) {
+    try {
+      await env.PLAYER_ANSWERS!.getByName("answers").forget(url.searchParams.get("id") ?? "");
+      return new Response(null, { status: 204, headers });
+    } catch {
+      return new Response("Not deleted", { status: 503, headers });
+    }
+  }
+  if (!data) return healthPage();
   const now = Date.now(),
     asked = Math.round(Number(url.searchParams.get("since")) / 1000),
     midnight = asked > now / 1000 - 26 * 3600 && asked <= now / 1000 ? asked : Math.round(now / 1000) - 86_400;
@@ -54,12 +64,15 @@ export async function healthReport(
   memory = new Map<string, Kept>(),
 ): Promise<HealthReply> {
   const now = Math.round(nowMs / 1000);
-  const [playing, servers, told] = await Promise.all([
+  const [playing, servers, said, told] = await Promise.all([
     Promise.resolve()
       .then(() => env.PLAYING_NOW.getByName("now").report(midnight * 1000))
       .catch(() => null),
     Promise.resolve()
       .then(() => env.BATTLES!.hours())
+      .catch(() => null),
+    Promise.resolve()
+      .then(() => env.PLAYER_ANSWERS!.getByName("answers").report())
       .catch(() => null),
     answers(env.ANALYTICS_SQL, healthQueries(now, midnight), midnight, nowMs, memory, env.PLAYING_NOW?.getByName("now")),
   ]);
@@ -121,6 +134,7 @@ export async function healthReport(
         roomMinutes: rooms[0]?.room_minutes ?? 0,
       },
     servers,
+    answers: said,
     refused: refusals.length ? { why: refusals[0].refused!.why, oldest: old.length ? Math.min(...old.map((k) => k.at)) : null } : null,
   };
   return { ...parts, checks: healthChecks(parts, nowMs) };

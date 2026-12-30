@@ -34,6 +34,7 @@ const described: Record<string, readonly string[]> = {
   "a co-op reconnect token": ["keptSeat"],
   "<b>Open pages:</b>": ["openPages"],
   "<b>Last visit:</b>": ["lastHere", "lastPlayed"],
+  "<b>The question after a battle:</b>": ["survey"],
   "": ["saveVersion"],
 };
 
