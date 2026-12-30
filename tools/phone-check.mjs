@@ -12,6 +12,7 @@
 //                                              as the loaded battle, for its graphics driver (SimMetalHost, which no
 //                                              real phone has) dies once the battle is drawn
 //
+// --map fort-vaux (or sawmill) picks that battle on the first page; without it, Railhead.
 // Needs a build served at PHONE_URL (default http://127.0.0.1:4173, `npm run preview`).
 // Pictures and phone.json go to playtest-artifacts/phone/. Neither says how fast
 // a real phone is: the simulator uses the Mac's own chips.
@@ -25,6 +26,7 @@ const base = process.env.PHONE_URL ?? "http://127.0.0.1:4173",
   emulator = process.argv.includes("--emulator"),
   mac = process.argv.includes("--safari"),
   upright = process.argv.includes("--upright"),
+  map = process.argv.includes("--map") ? process.argv[process.argv.indexOf("--map") + 1] : undefined,
   out = "playtest-artifacts/phone";
 await mkdir(out, { recursive: true });
 const errors = [],
@@ -269,6 +271,7 @@ const state = () =>
     stick: !document.querySelector(".touch-stick").hidden,
     aiming: !!document.querySelector('[data-press="aim"].lit'),
     place: document.querySelector("#labels")?.textContent.replace(/\s+/g, " ") ?? "",
+    yaw: window.__battle()?.yaw,
   }));
 const must = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -292,6 +295,11 @@ try {
       };
     });
     console.log(JSON.stringify(facts.device));
+    if (map) {
+      await tap(`[data-map="${map}"]`);
+      await delay(300);
+      must(await phone.run((id) => !!document.querySelector(`[data-map="${id}"][aria-pressed="true"]`), map), `${map} is picked`);
+    }
     await phone.shot("1-start");
     // What the page hears of a touch, for when one goes astray.
     await phone.run(() => {
@@ -304,6 +312,7 @@ try {
         );
     });
     const began = Date.now();
+    await phone.run(() => document.querySelector(".phone-go").scrollIntoView());
     await tap(".phone-go");
     await delay(3000);
     facts.firstTap = await phone.run(() => ({
@@ -368,7 +377,7 @@ try {
     was = now;
     await phone.slide([w * 0.6, h * 0.4], [w * 0.6 - 110, h * 0.4], 100);
     await delay(400);
-    must((await state()).place !== was.place, "the right thumb turns the view");
+    must((await state()).yaw !== was.yaw, "the right thumb turns the view");
     was = await state();
     await phone.slide([w * 0.2, h * 0.75], [w * 0.2, h * 0.75 - 80], 1600);
     now = await state();

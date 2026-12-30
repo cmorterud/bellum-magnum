@@ -55,7 +55,7 @@ export function phoneBannerHTML(canShare: boolean, touch: boolean): string {
   <b>${onComputer}</b>
   <p>${needs}</p>
   <button type="button" class="s-button" data-send-link>${canShare ? "Send the link to my computer" : "Copy the link for later"}</button>
-  ${touch ? `${tryIt}<p class="phone-try-note">One small battle with touch controls. They are clumsy.</p>` : ""}
+  ${touch ? `${tryIt}<p class="phone-try-note">Three small battles with touch controls. They are clumsy.</p>` : ""}
   <p class="device-gate-status" role="status"></p>
 </div>`;
 }
