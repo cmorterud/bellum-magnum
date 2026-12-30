@@ -4,11 +4,12 @@ import { afterEach, expect, test, vi } from "vitest";
 async function page(name: string, inert: boolean) {
   vi.resetModules();
   const frame = { inert, remove: vi.fn() },
-    heard = new Map<string, () => void>(),
+    heard = new Map<string, (event: object) => void>(),
     own: Record<string, unknown> = { name, parent: {}, frameElement: frame };
   vi.stubGlobal("window", own);
-  vi.stubGlobal("addEventListener", (type: string, hear: () => void) => heard.set(type, hear));
+  vi.stubGlobal("addEventListener", (type: string, hear: (event: object) => void) => heard.set(type, hear));
   vi.stubGlobal("removeEventListener", (type: string) => heard.delete(type));
+  vi.stubGlobal("location", { origin: "https://game.example" });
   vi.stubGlobal("document", { querySelector: () => null });
   const ahead = await import("./ahead"),
     { behind } = await import("./engine/sliced-work");
@@ -44,7 +45,7 @@ test("anything that goes wrong before Play takes the frame away, and never after
   for (const trouble of ["error", "unhandledrejection", "webglcontextlost"]) {
     const { waitForPlay, frame, heard, own } = await page("battle-ahead", true);
     waitForPlay(() => {});
-    heard.get(trouble)!();
+    heard.get(trouble)!({ target: own });
     expect(frame.remove).toHaveBeenCalledOnce();
     expect(own.battleAhead).toBeUndefined();
   }
@@ -53,4 +54,27 @@ test("anything that goes wrong before Play takes the frame away, and never after
   own.battleAhead!.go();
   giveUpAhead();
   expect(frame.remove).not.toHaveBeenCalled();
+});
+
+test("what an ad blocker stops or an extension breaks is no trouble of the battle's", async () => {
+  const { waitForPlay, frame, heard } = await page("battle-ahead", true);
+  waitForPlay(() => {});
+  const fail = heard.get("error")!;
+  fail({ target: { src: "https://static.cloudflareinsights.com/beacon.min.js" } });
+  fail({ filename: "chrome-extension://abc/content.js", message: "Uncaught TypeError" });
+  fail({ message: "Script error." });
+  expect(frame.remove).not.toHaveBeenCalled();
+  fail({ target: { src: "https://game.example/assets/main.js" } });
+  expect(frame.remove).toHaveBeenCalledOnce();
+});
+
+test.each([
+  { filename: "https://game.example/assets/main.js", message: "Uncaught TypeError" },
+  { filename: "blob:https://game.example/1234", message: "Uncaught TypeError" },
+  { target: { href: "https://game.example/assets/main.css" } },
+])("the game's own failure takes the frame away: %o", async (event) => {
+  const { waitForPlay, frame, heard } = await page("battle-ahead", true);
+  waitForPlay(() => {});
+  heard.get("error")!(event);
+  expect(frame.remove).toHaveBeenCalledOnce();
 });
