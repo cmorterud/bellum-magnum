@@ -3,6 +3,7 @@ import { everyField } from "./battlefields";
 import { loadRoomBattle } from "./coop/room-battle";
 import { isCoopMap } from "./coop/protocol";
 import { patchJobs, surveyField } from "./field-survey";
+import { withFlagJobs } from "./flag-jobs";
 import { fingerprint } from "./kept-pictures";
 import { withGunCars } from "./gun-cars";
 import { withLayoutPatch } from "./map-layout-patch";
@@ -13,7 +14,7 @@ it("surveys a battlefield alike on the website and in the battle", async () => {
   for (const field of everyField) {
     if (!isCoopMap(field.id)) continue;
     void field.width;
-    const page = withLayoutPatch(withGunCars(field)),
+    const page = withLayoutPatch(withFlagJobs(withGunCars(field))),
       { map: site, mode } = await loadRoomBattle(field.id, "map");
     if (mode !== "map") continue;
     expect(fingerprint(surveyField(site)), field.id).toBe(fingerprint(surveyField(page)));

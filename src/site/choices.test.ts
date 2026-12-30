@@ -80,8 +80,6 @@ describe("what the visitor picks", () => {
     // A look on trial (docs/ART_STYLE.md) goes on into the battle.
     expect(deployQuery(open("map=verdun").now, new URLSearchParams("style=comic")).get("style")).toBe("comic");
     // So does what a link asks to try: Play once dropped it, and gave the ordinary battle (2026-12-30).
-    expect(deployQuery(open("map=verdun").now, new URLSearchParams("wideflags=1&flagjobs=1")).toString()).toBe(
-      "map=verdun&wideflags=1&flagjobs=1&play=1",
-    );
+    expect(deployQuery(open("map=verdun").now, new URLSearchParams("wideflags=1")).toString()).toBe("map=verdun&wideflags=1&play=1");
   });
 });

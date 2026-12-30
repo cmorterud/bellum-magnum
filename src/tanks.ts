@@ -773,6 +773,15 @@ export function damageTank(g: Game, t: Tank, amount: number, actor: number, team
   }
 }
 
+/** Puts some of a hull right. One that can't move rolls again at this share of its strength. */
+export function mendHull(g: Game, t: Tank, amount: number, rolls: number) {
+  if (!alive(t)) return;
+  t.hp = Math.min(tankRules.hp, t.hp + amount);
+  if (t.state !== "immobilized" || t.hp < tankRules.hp * rolls) return;
+  t.state = "mobile";
+  g.emit({ type: "tank", tank: t.id, team: t.team, phase: "restarted", at: { x: t.x, y: t.y, z: t.z } });
+}
+
 // Blasts against the plates. Close and contact charges count for far more
 // than shells landing nearby.
 export function explosionOnTanks(g: Game, at: V3, actor: number, team: Team | null, profile: ExplosionProfile) {

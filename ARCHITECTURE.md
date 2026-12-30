@@ -143,12 +143,13 @@ A longer Ypres is on trial and off for players (`src/wide-flags.ts`,
 `?map=trenches&wideflags=1`): `longYpresMap`, the front as it is, with the farms and
 the village further behind it (`src/ypres-layout.ts` `deeperBy`, `src/ypres-rear.ts`).
 
-So are jobs that take the flags of Spring Offensive's south lane in place of
-standing in the ring: clear the road, bring up the tank, blow up the railway gun
+What a solo page tries, `src/battle-trials.ts` names for the page and its worker.
+
+The flags of Spring Offensive's south lane fall to a job in place of standing in
+the ring: clear the road, bring up the tank, blow up the railway gun
 (`src/flag-jobs.ts`, its state in `src/flag-job-state.ts`; bots do them and stop
-them by `src/bot-flag-jobs.ts`, and `src/flag-jobs-view.ts` words them). A solo
-page with `?flagjobs=1` plays it, and `... jobs` measures it. What a solo page
-tries, `src/battle-trials.ts` lays out on the page and in its worker alike.
+them by `src/bot-flag-jobs.ts`, and `src/flag-jobs-view.ts` words them).
+`tools/offensive-audit.ts` says how each went, and `... rings` plays without them.
 
 ### The soldier record
 

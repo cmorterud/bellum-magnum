@@ -11,6 +11,7 @@ import { gunsSilent, jobGun, jobHomes, jobRules, jobWork } from "./job-state";
 import { askJob, createJob, workJob } from "./squad-job";
 import type { Event, Team } from "./sim-types";
 import { Game } from "./simulation";
+import { withFlagJobs } from "./flag-jobs";
 import { springOffensiveMap } from "./spring-offensive-map";
 
 const field = springOffensiveMap;
@@ -251,4 +252,25 @@ test("the big gun stands only in the attack, not in the other modes", () => {
   expect(field.siegeGuns).toHaveLength(2);
   expect(dominationMap(field).siegeGuns).toHaveLength(1);
   expect(dominationMap(field).boxes.some((b) => b.id?.startsWith("siege-gun-1-"))).toBe(false);
+});
+
+it("never sends a squad to a gun that a flag falls with", () => {
+  const { flagJobs } = withFlagJobs(field);
+  for (const [team, guns] of [
+    ["red", false],
+    ["blue", true],
+  ] as const) {
+    const kinds = new Set<string>();
+    for (const turn of [0, 0.5, 0.9]) {
+      const b = battle(team);
+      b.g.map.flagJobs = flagJobs;
+      b.g.random = () => turn;
+      b.fall();
+      b.step(2);
+      expect(b.job.stage).toBe("offered");
+      kinds.add(b.job.kind);
+    }
+    expect(kinds.has("guns")).toBe(guns);
+    expect(kinds.size).toBeGreaterThan(1);
+  }
 });

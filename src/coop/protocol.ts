@@ -97,7 +97,8 @@ import { readParty, type Party } from "./party-id";
 // 136: engineers build in any battle (src/engineer-works.ts): Soldier.supplies and .working, DestructionChange.gapFor, and wire that cuts.
 // 137: the doors to Zeppelin's gun towers are open (src/zeppelin-map.ts): boxes both ends walk past.
 // 138: the longer Spring Offensive (src/maps/spring-offensive/layout.ts) and its gun cars (src/gun-cars.ts).
-export const coopProtocol = 138;
+// 139: jobs take the flags of Spring Offensive's south lane (src/flag-jobs.ts): barricades, Snapshot.flagJobs and "flagJob" events.
+export const coopProtocol = 139;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

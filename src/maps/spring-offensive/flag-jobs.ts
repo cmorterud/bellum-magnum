@@ -3,7 +3,8 @@ import type { MapDefinition } from "../../map";
 
 // The south lane (src/flag-jobs.ts), one road from Germany's line to Britain's
 // rear: the tank lane. Two barricades shut it either side of the sunken lane;
-// the A7V waits behind them, then goes to the windmill; and at the railhead the
+// the A7V waits close behind them, where the lane hides it from the British
+// field guns, then goes to the windmill; and at the railhead the
 // men blow up the railway gun. Everything is placed from the flags, the road
 // and the gun of whichever layout is played (layout.ts).
 export function springFlagJobs(map: MapDefinition): FlagJobsPlan {
@@ -23,7 +24,7 @@ export function springFlagJobs(map: MapDefinition): FlagJobsPlan {
           { id: "west", x: lane.x - 9, ...block },
         ],
       },
-      { flag: "F", kind: "tank", waits: { x: lane.x + 20, z: road }, goal: { x: windmill.x, z: road - 1 } },
+      { flag: "F", kind: "tank", waits: { x: lane.x + 10, z: road }, goal: { x: windmill.x, z: road - 1 } },
       { flag: "C", kind: "gun", gun: 0 },
     ],
     flags: { C: { name: "Railway gun", x: gun.x, z: gun.z + 5 } },
