@@ -14,6 +14,8 @@ export const thrownBombRules = {
   scale: 1.8,
   // Long ones need less.
   longScale: 1.35,
+  // One charge as heavy as two.
+  big: 1.35,
   // Metres flown between sparks from the fuse; slower than `still` (m/s) neither sparks nor smoke.
   sparkSpacing: 0.9,
   still: 1.2,
@@ -55,7 +57,10 @@ export function drawGrenades(self: Renderer, g: RenderScene, alpha: number) {
     if (!entity) {
       entity = self.joint("grenade", self.app.root);
       const { shape, model } = bombInFlight(g.map, grenade),
-        scale = shape === "stick" || shape === "charge" ? thrownBombRules.longScale : thrownBombRules.scale;
+        scale =
+          shape === "stick" || shape === "charge"
+            ? thrownBombRules.longScale * (grenade.big ? thrownBombRules.big : 1)
+            : thrownBombRules.scale;
       addBomb(self, entity, shape, model, scale);
       flights.set(entity, { model, shape, scale, last: new pc.Vec3(grenade.x, grenade.y, grenade.z), seed: grenade.id * 17.3 });
       self.grenades.set(grenade.id, entity);

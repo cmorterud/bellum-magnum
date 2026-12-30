@@ -24,6 +24,7 @@ import {
   sizeName,
   type Side,
 } from "./catalogue";
+import { saveKeys, saveStore } from "../save-store";
 import { escapeHTML, html, type Stops, whenIdle } from "./dom";
 
 const any = (changed: ReadonlySet<Changed>, ...keys: Changed[]) => keys.some((key) => changed.has(key));
@@ -233,6 +234,7 @@ export function kitScreen(choices: ChoiceStore, stops: Stops) {
     });
     const mine = picker;
     picker.onchange = () => mine === picker && choices.set({ kit: mine.value });
+    picker.element.addEventListener("masterychange", () => choices.set({ masteries: saveStore.get(saveKeys.mastery) ?? "" }));
     slot.replaceChildren(picker.element);
   };
   const soon = () => {

@@ -1,3 +1,4 @@
+import { readMasteries } from "../class-mastery";
 import { basicTeamSize } from "../basic-rules";
 import type { DrillState } from "./drill-view";
 import { holdOffered } from "../hold-offered";
@@ -92,8 +93,8 @@ import { readParty, type Party } from "./party-id";
 // 125: Ypres's flood ends at its banks, which no shell digs through (src/standing-water.ts). 131: its bent front (src/ypres-bend.ts).
 // 126: Basic training for a squad (src/coop/drill.ts): the Training Grounds as a room's map, Snapshot.drill and "drill" events.
 // 127, and 128 with an officer and a patrol: squad jobs (src/squad-job.ts, src/job-men.ts), Snapshot.job and "job" events; the howitzer on Spring.
-// 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round. 132: how a player's field gun turns (layFieldGun). 133: the Assault kit and its self-loading rifles.
-export const coopProtocol = 134;
+// 129: Mons's outer houses are shut and four of its streets end at a house (src/mons-city.ts): the walls both ends walk round. 132: how a player's field gun turns (layFieldGun). 133: the Assault kit and its self-loading rifles. 135: class choices (src/class-mastery.ts).
+export const coopProtocol = 135;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -454,6 +455,7 @@ export const cardKeys = [
   "teamIndex",
   "faction",
   "loadout",
+  "mastery",
   "unarmed",
   "weapon",
   "weaponId",
@@ -1024,6 +1026,7 @@ export function readClientMessage(
   }
   if (source.equip === "primary" || source.equip === "sidearm") command.equip = source.equip;
   if (typeof source.loadout === "string" && loadoutIds.includes(source.loadout as Loadout)) command.loadout = source.loadout as Loadout;
+  if (source.masteries !== undefined) command.masteries = readMasteries(source.masteries);
   // Fire missions, flares and gas shells called on the tactical map.
   for (const key of ["artillery", "flare", "gasStrike"] as const) {
     const target = source[key];

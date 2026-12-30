@@ -1680,6 +1680,7 @@ b.behind, span.behind { color: #e0907e; }
 @media (max-width: 560px) { .round-honours .podium {grid-template-columns:1fr;} }
 .service-entry ul {margin:6px 0; padding:0; list-style:none; font-size:13px; line-height:1.9;}
 .service-entry ul .ribbon {margin-right:6px;}
+.mastery-entry .mastery-bar {display:block; height:5px; max-width:260px; background:linear-gradient(90deg, #f3d49a calc(var(--done) * 100%), #ffffff1c 0);}
 .service-entry .promotion b {color:#f3d49a; font-size:15px;}
 .service-entry > p {margin:4px 0 0 !important; font-size:12px !important; color:#cfc6b0 !important;}
 

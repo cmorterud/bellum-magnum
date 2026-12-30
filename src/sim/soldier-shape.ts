@@ -12,6 +12,8 @@ const unset: Record<Exclude<Optional, SetAtOnce>, undefined> = {
   faction: undefined,
   loadout: undefined,
   pendingLoadout: undefined,
+  masteries: undefined,
+  mastery: undefined,
   unarmed: undefined,
   strawDummy: undefined,
   figureTarget: undefined,

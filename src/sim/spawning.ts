@@ -15,8 +15,16 @@ import { mortarMap } from "../mortar";
 import { dropFlame } from "../flamethrower";
 import { equipLoadout, kitFor, loadoutIds, factionFor, rosterLoadout, type Loadout } from "../loadouts";
 import { kitIssued, scopedAtPerches } from "../issued-kits";
-import { grenadesFor } from "../soldier-classes";
-import { firesRifleGrenades, rifleGrenadeRules } from "../rifle-grenade";
+import {
+  grenadesCarried,
+  masteryFor,
+  masteryOffered,
+  reserveCarried,
+  rifleGrenadesCarried,
+  smokesCarried,
+  supply,
+  type MasteryId,
+} from "../class-mastery";
 import { villageSpawn, usesVillageTactics } from "../village-tactics";
 import { freshAwareness } from "../awareness";
 import { smokeRules } from "../smoke";
@@ -36,7 +44,38 @@ export function selectLoadout(g: Game, p: Soldier, loadout: Loadout) {
   // The server's check too: a co-op page may only ask for a kit its army issues here.
   if (!loadoutIds.includes(loadout) || !kitIssued(g.map, p.faction ?? factionFor(g.map, p.team), loadout, g.tanks.enabled)) return;
   p.pendingLoadout = loadout;
-  if (g.tick === 0) equipLoadout(p, loadout, kitFor(g.map));
+  if (g.tick === 0) issue(g, p, loadout);
+}
+
+/** His kit in hand at once, with what goes with it. */
+export function issue(g: Game, p: Soldier, loadout: Loadout) {
+  equipLoadout(p, loadout, kitFor(g.map));
+  supply(p);
+}
+
+/** Nothing fired or thrown this life. */
+const untouched = (p: Soldier) =>
+  p.hp > 0 &&
+  p.lastShotAt < 0 &&
+  p.grenades === grenadesCarried(p) &&
+  p.smokes === smokesCarried(p) &&
+  (p.rifleGrenades ?? 0) === rifleGrenadesCarried(p);
+
+/**
+ * What his player has picked for each class (src/class-mastery.ts): it comes with the next life, as a
+ * kit does. Online the room hears it just after he is seated: then a life not begun has it at once.
+ */
+export function selectMasteries(g: Game, p: Soldier, picked: readonly MasteryId[]) {
+  const first = p.masteries === undefined;
+  p.masteries = masteryOffered(g.map) ? [...picked] : [];
+  if (g.tick > 0 && !(first && untouched(p) && p.weapon === p.inventory?.primary.kind)) return;
+  const loadout = p.loadout ?? "rifleman";
+  if (p.mastery === masteryFor(p.masteries, loadout)) return;
+  const full = weaponProfile(p);
+  p.mastery = masteryFor(p.masteries, loadout);
+  p.reserve = reserveCarried(p, full.reserve);
+  if (p.inventory) p.inventory[p.equippedSlot ?? "primary"].reserve = p.reserve;
+  supply(p);
 }
 
 // The gun he left standing in his last life. A mortar is lost with its bombs;
@@ -141,17 +180,14 @@ export function respawn(g: Game, p: Soldier) {
   p.groundUntil = 0;
   const profile = weaponProfile(p);
   p.ammo = profile.magazine;
-  p.reserve = profile.reserve;
+  p.reserve = reserveCarried(p, profile.reserve);
   if (p.inventory) Object.assign(p.inventory[p.equippedSlot ?? "primary"], { ammo: p.ammo, reserve: p.reserve });
-  // The mortarman's tube and bombs leave room for one grenade.
-  p.grenades = grenadesFor(p.loadout);
-  p.rifleGrenades = firesRifleGrenades(p) ? rifleGrenadeRules.perLife : 0;
+  supply(p);
   p.grenadeResupplyAt = 0;
   p.wireCut = undefined;
   p.bagging = undefined;
   p.plateLaid = false;
   p.marked = null;
-  p.smokes = smokeRules.perSpawn;
   p.botSmokeReadyAt = g.tick + smokeRules.botSpawnDelay;
   p.suppression = 0;
   p.combatReaction = p.combatCover = null;

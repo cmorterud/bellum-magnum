@@ -72,6 +72,7 @@ import { teamworkThisMatch, lives, recordSeed, matchSerial, careerRank, ownName,
 import { battleNotes, fieldReports, visitBattleEnds } from "./reports";
 import { showCoopDebrief } from "./coop-page";
 import { clipKeeper } from "./clip-keeper";
+import { countDeeds } from "./mastery-view";
 import { showResults } from "./results";
 import { hearDrill } from "./training-page";
 
@@ -87,6 +88,7 @@ export function handle(e: Event) {
   // the fight, or a hurt one dressed on his feet by a stretcher bearer.
   if (e.type === "revived" && e.rescuer === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.revives++;
   if (e.type === "dressed" && e.by === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.dressings++;
+  countDeeds(e);
   reinforcementNotices.event(game, e, performance.now());
   offensiveNotices.event(game, e, performance.now());
   jobNotices.event(game, e, performance.now());

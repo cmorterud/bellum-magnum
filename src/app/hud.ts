@@ -30,6 +30,8 @@ import { comingAboard } from "../section-ride";
 import { machineLabel, nearbySidecar, rideOf, rulesOf, seatLabel } from "../sidecar";
 import { scoped, type Loadout } from "../loadouts";
 import { kitName } from "../loadout-picker";
+import { masteryFor } from "../class-mastery";
+import { masteryWords } from "../mastery-words";
 import { ClassHints } from "../class-hint";
 import { phoneVisit } from "../phone-visit";
 import { keyLabel, type ControlAction } from "../controls";
@@ -832,13 +834,14 @@ function nextTime(host: HudHost, p: Soldier) {
 // The death card names the kit the next life brings and where to change it.
 export function nextKitLine(host: HudHost, p: Soldier) {
   if (host.training || host.drill || outOfReinforcements(host.game, p)) return "";
-  const next = nextKit(host, p);
+  const next = nextKit(host, p),
+    choice = masteryFor(p.masteries, next);
   // Once a battle, on the second death: the help there is for hearing where fire comes from.
   const sounds =
     p.deaths === 2 && !host.settings.soundCues && !host.firstBattle.learning
       ? `<small class="deploy-heading next-kit">CAN'T TELL WHERE SHOTS COME FROM? <kbd>${pauseName()}</kbd> CONTROLS · SHOW SOUNDS ON SCREEN</small>`
       : "";
-  return `<small class="deploy-heading next-kit">BACK AS ${kitName(next).toUpperCase()} · <kbd>${pauseName()}</kbd> TO CHANGE</small>${sounds}`;
+  return `<small class="deploy-heading next-kit">BACK AS ${(choice ? `${kitName(next)}, ${masteryWords[choice].name}` : kitName(next)).toUpperCase()} · <kbd>${pauseName()}</kbd> TO CHANGE</small>${sounds}`;
 }
 const nextKit = (host: HudHost, p: Soldier) => (host.coopMode ? host.chosenLoadout : (p.pendingLoadout ?? host.chosenLoadout));
 

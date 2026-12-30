@@ -1,6 +1,7 @@
 import type { ShellKind } from "./shell-kinds";
 import type { Vec } from "./engine/vec";
 import type { Veteran } from "./section-roster";
+import type { MasteryId } from "./class-mastery";
 import type { WeaponSlot, Loadout } from "./loadouts";
 
 export interface Command {
@@ -31,6 +32,8 @@ export interface Command {
   planning?: boolean;
   equip?: WeaponSlot;
   loadout?: Loadout;
+  /** What he has picked for each class, until the room has it (src/class-mastery.ts). */
+  masteries?: MasteryId[];
   interact?: boolean;
   deployGun?: boolean;
   packGun?: boolean;
@@ -92,6 +95,7 @@ export const idle = (): Command => ({
   planning: undefined,
   equip: undefined,
   loadout: undefined,
+  masteries: undefined,
   interact: undefined,
   deployGun: undefined,
   packGun: undefined,
@@ -131,7 +135,7 @@ const pressKeys = [
   "callWave",
   "valour",
 ] as const;
-const orderKeys = ["artillery", "flare", "gasStrike", "loadout", "veterans", "build"] as const;
+const orderKeys = ["artillery", "flare", "gasStrike", "loadout", "masteries", "veterans", "build"] as const;
 /** Two commands in one: how the player stands and looks now, and everything either pressed. */
 export function foldCommands(older: Command, newer: Command): Command {
   const command: Command = { ...newer };

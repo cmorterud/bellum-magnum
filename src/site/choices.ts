@@ -15,6 +15,8 @@ export interface Choices {
   side: Side;
   size: number;
   kit: Loadout;
+  /** Class choices picked here (src/mastery-record.ts keeps them): a change to them is another battle. */
+  masteries: string;
   difficulty: Difficulty;
   tanks: boolean;
   rain: boolean;
@@ -58,6 +60,7 @@ export class ChoiceStore {
         (side === "red" || side === "blue" ? side : this.sideAt(field)),
       size: sizeIn(field, modeOf(field, params.get("mode") ?? undefined).id),
       kit: stored(store.get(saveKeys.loadout), loadoutIds as Loadout[], "rifleman"),
+      masteries: store.get(saveKeys.mastery) ?? "",
       difficulty: stored(params.get("difficulty") ?? store.get(saveKeys.difficulty), difficulties, "regular"),
       tanks: params.has("tanks") ? params.get("tanks") !== "0" : store.flag(saveKeys.tanks, true),
       rain: params.has("rain") ? params.get("rain") !== "0" : store.flag(saveKeys.rain, true),

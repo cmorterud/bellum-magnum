@@ -17,7 +17,7 @@ import {
   setSimWorkerSpan,
 } from "./battle-state";
 import { playerSide } from "./soldier";
-import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
+import { difficulty, tanksOn, rainOn, chosenLoadout, chosenMasteries } from "./kit-choice";
 import { fieldReports } from "./reports";
 import { page } from "./page";
 import { spawnRoutes } from "../spawn-front";
@@ -96,6 +96,7 @@ export function startSimWorker() {
       closingTicks: game.closingTicks,
       missionFrom: map.mission && resumeFor(difficulty),
       loadout: chosenLoadout,
+      masteries: chosenMasteries,
       tank: params.get("tank") === "1" && !autoplay,
       navigationMs: navigationFrameMs,
       stepTicks: soloStepTicks,

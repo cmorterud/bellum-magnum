@@ -20,7 +20,9 @@ import { pads } from "../pads";
 import { gasMap } from "../gas";
 import { planMantle } from "../movement";
 import { inputNames } from "../input-names";
+import { masteryOffered, samePicks } from "../class-mastery";
 import { scoped } from "../loadouts";
+import { scopeZoom } from "../player-view";
 import { type PadHost, PadPlay } from "./pad-play";
 import { autoMoveAsked, phoneVisit } from "../phone-visit";
 import { el, mortarMap } from "./page-shell";
@@ -60,7 +62,7 @@ import {
 import { steer, held, padPlay, tacticalMap, controlsPanel, isKey, setPadPlay, updateControlHints, updateBriefControls } from "./controls";
 import { ownName, veterans } from "./soldier";
 import { nameOnly } from "../soldier-name";
-import { chooseKit, chosenLoadout } from "./kit-choice";
+import { chooseKit, chosenLoadout, chosenMasteries } from "./kit-choice";
 import { glasses, lowerGlasses, canRaiseGlasses, setGlasses, pickGlassesCall, glassesCall } from "./glasses";
 import { inScope } from "./scope";
 import { openBuilding, holdOwnGun, pressValour, placeWork } from "./valour-hold";
@@ -110,6 +112,8 @@ export function command(): Command {
     c.loadout = chosenLoadout;
     buttons.coopKitSends--;
   }
+  // The room hears his class choices until it has them: at the start, after a rejoin, and when he picks another.
+  if (coopMode && masteryOffered(game.map) && !samePicks(game.localPlayer.masteries, chosenMasteries)) c.masteries = chosenMasteries;
   buttons.fire = false;
   c.artillery = buttons.pendingArtillery;
   c.flare = buttons.pendingFlare;
@@ -391,7 +395,8 @@ window.addEventListener("mousemove", (e) => {
     return;
   }
   const sensitivity =
-    (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002) * settings.lookSpeed;
+    (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.002 / scopeZoom(game.localPlayer) : 0.0013) : 0.002) *
+    settings.lookSpeed;
   setChuteLook(performance.now());
   setYaw(yaw + e.movementX * sensitivity);
   if (shownCourse() && e.movementX) setLookedAt(performance.now());

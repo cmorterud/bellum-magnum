@@ -21,6 +21,7 @@ import { bindClip, clipHTML } from "./clip-view";
 import { offerInvite } from "./invite-view";
 import { battlefieldChoices } from "./kit-choice";
 import { fromTheBeginning, keepResume } from "./mission-resume";
+import { masteryReport } from "./mastery-view";
 import { missionReturn } from "./mission-view";
 import { offerNext } from "./next-battle-view";
 import { page } from "./page";
@@ -91,6 +92,7 @@ export function showResults(winner: Game["winner"]) {
       (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
       keepSection() +
       serviceEntry(result, ending?.honour) +
+      masteryReport() +
       otherMaps() +
       (lives.length ? casualtyReturn(game, lives) : "") +
       table(),

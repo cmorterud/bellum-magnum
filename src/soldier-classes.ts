@@ -49,6 +49,9 @@ export const byClass = (kits: readonly Loadout[]) =>
 export const grenadesFor = (loadout: Loadout | undefined) =>
   loadout === "mortar" ? 1 : classRules[classOfLoadout[loadout ?? "rifleman"]].grenades;
 
+/** Besides hand grenades: smoke for everybody, and the rifleman's rifle grenades. */
+export const standardSupply = { smokes: 1, rifleGrenades: 3 };
+
 // A sniper's hit marks the man he hit for his whole side: a diamond over him
 // on every friendly screen, and his own side's bots know where he is, for a
 // few seconds. Marked is a soldier field (`marked`) so co-op pages see it too.

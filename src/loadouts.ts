@@ -1,4 +1,5 @@
 import { beginWeaponChange, switchRules } from "./weapon-handling";
+import { masteryFor, reserveCarried } from "./class-mastery";
 import type { Soldier } from "./sim-types";
 import { weaponProfile, type WeaponKind } from "./weapons";
 import { issuedTo, weaponStats, type WeaponRole } from "./weapon-stats";
@@ -159,6 +160,7 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service")
   const trainer = kit === "trainer";
   p.loadout = loadout;
   p.pendingLoadout = loadout;
+  p.mastery = masteryFor(p.masteries, loadout);
   p.equippedSlot = "primary";
   p.scavenged = false;
   p.club = p.slung = undefined;
@@ -186,6 +188,7 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service")
     ),
     sidearm: make("pistol", f.pistol),
   };
+  p.inventory.primary.reserve = reserveCarried(p, p.inventory.primary.reserve);
   // The set-up kits leave only the pistol in hand.
   if (loadout === "emplacement" || loadout === "mortar") p.equippedSlot = "sidearm";
   const primary = p.inventory[p.equippedSlot];
