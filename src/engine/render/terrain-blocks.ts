@@ -1,3 +1,4 @@
+import { DistantBlock, distantBlockRules } from "./distant-block";
 import { destroyBuffer, giveBack } from "./give-back";
 import * as pc from "playcanvas";
 import { give, type Span, take } from "./spans";
@@ -120,11 +121,27 @@ class TerrainBlock {
   private rejoin = false;
   /** Its shadow still has the shape of the buffers before these. */
   owesShadow = false;
+  /** Its look from far off, where the ground has one. */
+  readonly distant?: DistantBlock;
   constructor(
     private device: pc.GraphicsDevice,
     readonly entity: pc.Entity,
+    distant = false,
   ) {
     this.mesh = new pc.Mesh(device);
+    if (distant) this.distant = new DistantBlock(device);
+  }
+  /** Brings its distant look up to date, some patches at a time in battle. */
+  thin(limit?: number) {
+    return this.distant!.make(this.mesh, this.parts, (key) => this.stretches.get(key)!.from, limit);
+  }
+  /** Draws its distant look, or all of it; also all of it while the other is not ready. */
+  show(far: boolean) {
+    const instance = this.entity.render?.meshInstances[0];
+    if (instance) instance.mesh = far && this.distant?.ready ? this.distant.mesh : this.mesh;
+  }
+  get far() {
+    return !!this.distant && this.entity.render?.meshInstances[0]?.mesh === this.distant.mesh;
   }
 
   /** Keeps a patch's new arrays for flush(). False when nothing about it changed. */
@@ -141,6 +158,8 @@ class TerrainBlock {
     if (old) drop(old);
     this.parts.set(key, patch);
     this.changed.add(key);
+    // Its old corners stay where they are, and drawn, until flush().
+    this.distant?.changed(key);
     this.rejoin ||= !joined;
     this.giveUp();
     return true;
@@ -358,6 +377,8 @@ export class TerrainBlocks {
     private material: () => pc.Material,
     // Casts the blocks' shadows for them, with the other still scenery's.
     private casters?: StillCasters,
+    // Fewer triangles far off, for a graphics chip that is slow with them.
+    private thinned = false,
   ) {}
   get size() {
     return this.blocks.size;
@@ -371,7 +392,7 @@ export class TerrainBlocks {
   set(patchKey: string, arrays: TerrainPatchArrays, own = false) {
     const key = terrainBlockKey(patchKey);
     let block = this.blocks.get(key);
-    if (!block) this.blocks.set(key, (block = new TerrainBlock(this.device, this.makeEntity(`terrain block ${key}`))));
+    if (!block) this.blocks.set(key, (block = new TerrainBlock(this.device, this.makeEntity(`terrain block ${key}`), this.thinned)));
     if (block.set(patchKey, arrays, own)) this.dirty.add(key);
   }
   // Updates blocks with a changed patch, up to `limit`. Returns how many.
@@ -382,6 +403,7 @@ export class TerrainBlocks {
       if (updated >= limit) break;
       this.update(key);
       this.castOwed();
+      if (this.thinned) this.blocks.get(key)!.thin();
       updated++;
     }
     return updated;
@@ -393,7 +415,7 @@ export class TerrainBlocks {
    */
   step() {
     if (this.castOwed()) return true;
-    if (!this.dirty.size) return false;
+    if (!this.dirty.size) return this.thinOne();
     for (const key of this.dirty) {
       if (this.update(key, true) !== "same") break;
     }
@@ -401,7 +423,25 @@ export class TerrainBlocks {
   }
   /** Whether step() has anything to do. */
   get waiting() {
-    return !!this.owing || this.dirty.size > 0;
+    return !!this.owing || this.dirty.size > 0 || !!this.unthinned();
+  }
+  private unthinned() {
+    if (this.thinned) for (const block of this.blocks.values()) if (!block.distant!.ready) return block;
+    return undefined;
+  }
+  private thinOne() {
+    const block = this.unthinned();
+    block?.thin(distantBlockRules.patches);
+    return !!block;
+  }
+  /** Draws each block as it should look from there. `scale`: how much nearer a glass or a sight brings things, less than 1. */
+  lookFrom({ x, z }: { x: number; z: number }, scale = 1) {
+    if (!this.thinned) return;
+    for (const block of this.blocks.values()) {
+      const { center, halfExtents } = block.mesh.aabb,
+        away = Math.hypot(Math.max(0, Math.abs(x - center.x) - halfExtents.x), Math.max(0, Math.abs(z - center.z) - halfExtents.z)) * scale;
+      block.show(away > distantBlockRules.from - (block.far ? distantBlockRules.back : 0));
+    }
   }
   private owing?: TerrainBlock;
   private castOwed() {
@@ -435,6 +475,8 @@ export class TerrainBlocks {
     for (const block of this.blocks.values()) {
       block.giveUp();
       block.shape?.remove();
+      block.show(false);
+      block.distant?.destroy();
       block.entity.destroy();
       block.mesh.destroy();
     }

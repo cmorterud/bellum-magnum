@@ -1,3 +1,4 @@
+import { viewDistanceScale } from "../detail-budget";
 // The per-frame draw: the Renderer's draw().
 //
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
@@ -132,6 +133,7 @@ export function draw(
   const eye = self.camera.getPosition(),
     look = self.camera.forward,
     zoomed = self.camera.camera!.fov < 45;
+  self.terrainBlocks?.lookFrom(eye, viewDistanceScale(self.camera.camera!.fov));
   const hands = handsOf(g, salutes, rallies);
   self.distantSoldiers?.begin();
   struckMen.begin(self.drawTick(g, alpha));
