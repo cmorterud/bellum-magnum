@@ -5,10 +5,11 @@ import "../next-battle.css";
 import { countEvent, eventName } from "../analytics";
 import { basicComputer } from "../basic-computer";
 import { type NextBattle, nextBattles, nextDifficulty } from "../next-battle";
-import { autoMoveAsked, autoMoveKey, phoneMaps, phoneVisit, straightOn } from "../phone-visit";
+import { autoMoveKey, phoneMaps, phoneVisit, straightOn } from "../phone-visit";
 import { saveKeys, saveStore } from "../save-store";
 import { type FieldMode, fieldById, fieldPreview, fields, missionPicture, modeOf } from "../site/catalogue";
 import { start } from "./battle-flow";
+import { padPlay } from "./controls";
 import { difficulty } from "./kit-choice";
 import { page } from "./page";
 import { map, pageCoopMode, training } from "./page-map";
@@ -64,7 +65,7 @@ export function offerNext(won: boolean, result: string, again = "Play again") {
     if (params.has("style")) query.set("style", params.get("style")!);
     // The way in is through the phone's own page (src/phone/start.ts), which gives it the rest.
     if (phoneVisit.on) for (const key of ["phone", straightOn]) query.set(key, "1");
-    if (autoMoveAsked(params)) query.set(autoMoveKey, "1");
+    if (padPlay?.autoMove) query.set(autoMoveKey, "1");
     page.leaveFor(query, "Now loading");
   };
 
