@@ -10,6 +10,7 @@ export const zeppelin = {
   roster: "Airship",
   size: 8,
   sizes: [5, 8],
+  weight: "light",
   modes: ["domination", "mission"],
   artillery: false,
   sky: true,

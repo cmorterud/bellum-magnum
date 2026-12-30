@@ -10,6 +10,7 @@ export const railhead = {
   roster: "Close quarters",
   size: 6,
   sizes: [6, 10],
+  weight: "light",
   modes: ["domination", "ctf"],
   artillery: false,
   place: 8,

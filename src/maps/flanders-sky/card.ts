@@ -9,6 +9,7 @@ export const flandersSky = {
   description: "Fly a two-seat plane, alone or with up to three friends. Burn the balloons, bomb a train or an airfield, then fly home.",
   size: 2,
   sizes: [2],
+  weight: "light",
   modes: ["mission"],
   artillery: false,
   gas: false,

@@ -33,6 +33,8 @@ export interface Field {
   otherSize?: number;
   ordersSize?: number;
   sizes: readonly number[];
+  /** How it runs on a weak computer (src/maps/map-card.ts). */
+  weight?: "light" | "heavy";
   /** What the kit screen asks of a map (src/loadout-picker.ts). */
   artillery?: false;
   gas?: false;

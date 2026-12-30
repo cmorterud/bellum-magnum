@@ -15,6 +15,7 @@ import { difficultyTiles, step } from "./controls";
 import { escapeHTML, html, type Page, Stops } from "./dom";
 import { squadQuery } from "./launch";
 import { coopEndpoint, type Front } from "./online";
+import { warnIfHeavy } from "./heavy-warning";
 import type { Site } from "./site";
 
 const base = import.meta.env.BASE_URL;
@@ -85,9 +86,11 @@ function missionCard(site: Site, stops: Stops, mission: Mission) {
   card
     .querySelector<HTMLButtonElement>("[data-alone]")!
     .addEventListener("click", () =>
-      site.play(
-        deployQuery({ ...site.choices.now, field, mode: mode.id, side: mode.mission.side }, site.params),
-        coverCard("Starting at", field, mode.id, mode.mission.side),
+      warnIfHeavy(site, field, () =>
+        site.play(
+          deployQuery({ ...site.choices.now, field, mode: mode.id, side: mode.mission.side }, site.params),
+          coverCard("Starting at", field, mode.id, mode.mission.side),
+        ),
       ),
     );
   return card;

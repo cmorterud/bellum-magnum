@@ -69,7 +69,13 @@ async function join(site: Site, room: string, field: Field) {
   const offer = await import("./light-offer").catch(() => undefined);
   if (!offer) return go();
   offer.offerLight(
-    `${small.name} · ${forces(small.modes[0], lightSize(small))}`,
+    {
+      title: "Online battles are big",
+      text: "They may run slowly on this computer. A small battle against bots runs much better.",
+      light: "Play a small battle",
+      small: `${small.name} · ${forces(small.modes[0], lightSize(small))}`,
+      anyway: "Play online anyway",
+    },
     () => {
       site.choices.set({ field: small.id });
       site.deploy();

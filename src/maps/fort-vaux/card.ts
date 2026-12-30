@@ -9,6 +9,7 @@ export const fortVaux = {
   description: "Fight from the roof, through lamp-lit tunnels, down to a dark cistern. Shoot out lamps. Block tunnels with sandbags.",
   size: 12,
   sizes: [6, 12, 16],
+  weight: "light",
   modes: ["attack", "domination"],
   attacker: "red",
   artillery: false,
