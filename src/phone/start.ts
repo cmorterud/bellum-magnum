@@ -85,8 +85,8 @@ export function openPhone(params: URLSearchParams, tools: PhoneTools) {
     history.replaceState(history.state, "", `?${params}`);
     return play(() => {});
   }
-  // A battle that was too much for this phone gives way to the lightest.
-  const lighter = lost && field !== lightest ? ` ${lightest.name} needs the least, so it is picked below.` : "";
+  // A battle that was too much for this phone gives way to the lightest, unless it needs no more than that itself.
+  const lighter = lost && !phoneMaps.slice(0, 2).includes(field.id) ? ` ${lightest.name} needs less, so it is picked below.` : "";
   if (lighter) {
     field = lightest;
     query.delete("mode");

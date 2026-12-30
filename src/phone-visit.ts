@@ -3,8 +3,8 @@
 // (src/device-gate.ts). A computer's visit never loads any of it.
 export const phoneVisit = { on: false };
 
-/** The battlefields a phone is offered, the lightest first; each at its smallest size. The big ones take more memory than phones give a page. */
-export const phoneMaps: readonly string[] = ["railhead", "fort-vaux", "sawmill"];
+/** The battlefields a phone is offered, the lightest first (the first two take the same memory); each at its smallest size. The big ones take more memory than phones give a page. */
+export const phoneMaps: readonly string[] = ["railhead", "zeppelin", "fort-vaux", "sawmill"];
 /** In the address of the battle picked on the results: it starts without the phone's page. Gone once it has, so that a reload stops there. */
 export const straightOn = "next";
 

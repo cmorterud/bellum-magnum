@@ -36,9 +36,9 @@ it("starts the small battle, and lets the address ask for another", () => {
   expect(phoneQuery(new URLSearchParams("phone&map=trenches&teamSize=8"), lightBattle).toString()).toContain("map=trenches");
 });
 
-it("offers three small battles, the lightest first, and never a big one", () => {
+it("offers a few small battles, the lightest first, and never a big one", () => {
   expect(phoneMaps[0]).toBe(lightBattle.map);
-  expect(phoneMaps).toHaveLength(3);
+  expect(phoneMaps).toHaveLength(4);
   for (const id of phoneMaps) expect(lightSize(fieldById(id)!)).toBeLessThanOrEqual(8);
 });
 
