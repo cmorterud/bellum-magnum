@@ -1,4 +1,4 @@
-import { battleSummary, type BattleRow } from "./battle-stories";
+import { battlesByMap, battleSummary, type BattleRow } from "./battle-stories";
 import type { BattlePlaceEnv } from "./battle-place";
 import { healthPage } from "./health-page";
 import { answers, type Kept } from "./health-kept";
@@ -7,6 +7,7 @@ import {
   healthChecks,
   loadList,
   loadSummary,
+  mapPaces,
   sameErrors,
   visitList,
   withoutTests,
@@ -92,7 +93,7 @@ export async function healthReport(
     hours = rows<Slot>("hours"),
     events = rows<EventRow>("events"),
     loadRows = rows<LoadRow>("loads"),
-    maps = rows<MapRow>("maps"),
+    maps = mapPaces(rows<MapRow>("maps")),
     links = rows<LinkRow>("links"),
     tests = rows<NonNullable<HealthReply["tests"]>>("tests"),
     battles = rows<BattleRow & Record<string, unknown>>("battles"),
@@ -128,6 +129,7 @@ export async function healthReport(
     links,
     tests: tests && (tests[0] ?? { visits: 0, played: 0, pressed: 0 }),
     battles: battles && battleSummary(battles),
+    battleMaps: battles && battlesByMap(battles),
     errors: errors &&
       pageErrors &&
       blocked && [

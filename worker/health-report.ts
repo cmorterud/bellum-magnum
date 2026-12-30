@@ -2,7 +2,7 @@ import { type Release, releaseCheck } from "./release-watch";
 import { isTestMachine } from "../src/test-run";
 import { chipName } from "./chip-name";
 import { planCheck, serverCheck, type PlanUse, type ServerHours } from "./plan-use";
-import { battleStory, type BattleSummary } from "./battle-stories";
+import { battleStory, type BattleSummary, type MapBattles } from "./battle-stories";
 import { pattern } from "../src/error-pattern";
 import { inBackground } from "../src/visit-events";
 import type { PlayingReply } from "../src/playing-now";
@@ -33,6 +33,8 @@ export interface EventRow {
   n5: number;
   n6: number;
   n7: number;
+  /** Seconds a "minute" covers, 0 where the page didn't say. */
+  played?: number;
 }
 export interface LoadRow {
   visit: string;
@@ -52,6 +54,9 @@ export interface MapRow {
   minutes: number;
   visits: number;
   fps: number;
+  /** What `fps` comes from (mapPaces): the database isn't asked to divide. An answer kept from before has none. */
+  pictures?: number;
+  seconds?: number;
   hitches: number;
   freezes: number;
   frozen: number;
@@ -218,6 +223,16 @@ const mostVisits = 25,
   mostStory = 60;
 const mean = (of: number[]) => (of.length ? of.reduce((a, b) => a + b, 0) / of.length : null);
 
+/** Pictures a second over all he played: a battle's first "minute" is only ten seconds, and one freeze in it is much of that. */
+function pace(minutes: EventRow[]) {
+  const seconds = (e: EventRow) => e.played || 60,
+    all = minutes.reduce((sum, e) => sum + seconds(e), 0);
+  return all ? minutes.reduce((sum, e) => sum + e.n0 * seconds(e), 0) / all : null;
+}
+
+/** Each map's pictures a second over all the time played there. */
+export const mapPaces = (maps: MapRow[] | null) => maps && maps.map((m) => (m.seconds ? { ...m, fps: m.pictures! / m.seconds } : m));
+
 /** One entry a visit, the latest heard from first, each with what happened in it. */
 export function visitList(rows: EventRow[], now: number): Visit[] {
   const visits = new Map<string, EventRow[]>();
@@ -261,7 +276,7 @@ export function visitList(rows: EventRow[], now: number): Visit[] {
         quality: known("quality"),
         build: last.build,
         minutes: minutes.length,
-        fps: mean(minutes.map((e) => e.n0)),
+        fps: pace(minutes),
         freezes: minutes.reduce((sum, e) => sum + e.n4, 0),
         worstMs: Math.max(0, ...minutes.map((e) => e.n2)),
         ping: mean(pings.map((e) => e.n5)),
@@ -350,6 +365,8 @@ export interface HealthReply {
   loads: LoadSummary | null;
   maps: MapRow[] | null;
   battles: BattleSummary | null;
+  /** The same week of battles, map by map. */
+  battleMaps: MapBattles[] | null;
   errors: ErrorRow[] | null;
   plan: PlanUse | null;
   servers: ServerHours | null;

@@ -38,6 +38,7 @@ import { columnBotCommand } from "./grey-columns";
 import { armoured } from "./iron-rules";
 import { holdBotCommand, holdPart } from "./hold-men";
 import { jobBotCommand, jobPart } from "./bot-job";
+import { flagJobBotCommand, flagJobPart } from "./bot-flag-jobs";
 import { ordersBotCommand, ordersPart } from "./bot-orders";
 import { ironBotCommand, ironPart } from "./iron-trooper";
 import { crewBotCommand, crewPart } from "./missions/crew";
@@ -222,7 +223,15 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
       unstick(
         g,
         p,
-        (sectionOf(g, p.id) ? sectionBotCommand : g.hold ? holdBotCommand : g.orders ? ordersBotCommand : columnBotCommand)(
+        (sectionOf(g, p.id)
+          ? sectionBotCommand
+          : g.hold
+            ? holdBotCommand
+            : g.orders
+              ? ordersBotCommand
+              : g.flagJobs
+                ? flagJobBotCommand
+                : columnBotCommand)(
           g,
           p,
           zeroHourBotCommand(
@@ -345,7 +354,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // A player's section goes where he sends it (src/section.ts), and men he has
   // whistled for come to him (src/muster.ts).
   const part =
-    (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p) ?? ordersPart(g, p) ?? jobPart(g, p))) ??
+    (g.mission ? crewPart(g, p) : (ironPart(g, p) ?? holdPart(g, p) ?? ordersPart(g, p) ?? jobPart(g, p) ?? flagJobPart(g, p))) ??
     sectionPart(g, p) ??
     musterPart(g, p);
   // Sent somewhere, he drops whatever position he had picked for himself.

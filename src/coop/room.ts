@@ -715,6 +715,7 @@ export function battleSnapshot(
     ...(g.mine ? { mine: g.mine } : {}),
     ...(g.job ? { job: g.job } : {}),
     ...(g.moment ? { moment: g.moment } : {}),
+    ...(g.flagJobs ? { flagJobs: g.flagJobs } : {}),
     sections: g.sections,
     fires: g.fires,
     offensive: g.offensive,

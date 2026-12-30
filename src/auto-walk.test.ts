@@ -8,6 +8,7 @@ import { prepareNavigation } from "./navigation";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap } from "./sawmill-map";
 import { Game } from "./simulation";
+import { zeppelinMap } from "./zeppelin-map";
 
 /** A phone's battle at 60 steps a second. */
 function phoneBattle(map: MapDefinition, teamSize: number, bots = true) {
@@ -21,6 +22,7 @@ function phoneBattle(map: MapDefinition, teamSize: number, bots = true) {
 for (const [map, size, least] of [
   [railheadMap, 6, 40],
   [fortVauxMap, 8, 45],
+  [zeppelinMap, 5, 60],
   [sawmillMap, 8, 250],
 ] as const)
   it(`walks ${map.id} for a player who never touches the stick`, { timeout: 60_000 }, () => {

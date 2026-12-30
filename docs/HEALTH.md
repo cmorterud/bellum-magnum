@@ -15,7 +15,7 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 | `ready` | Loaded, and waiting for a click. The first of this and the next row says when each step was done, in seconds, and the longest the page stood still if over a second (`src/loading-steps.ts`) |
 | `battle`, `screen` | The battle, or a lobby or briefing, is on screen, with how long it took |
 | `failed` | The cover says what went wrong |
-| `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`). With them, what it asked of the machine (`src/visit-machine.ts`), as "work 30.4, picture 70%, chip 141.3, battle 46%, memory 380+170 MB, 2 cores, 4 GB": the page's own milliseconds in a frame; the canvas's width as a share of the page's; the graphics chip's milliseconds in a picture, where the browser can tell; how much of the time the battle's worker was busy; the page's own objects and what it has given the graphics card; and the processor's cores and the memory, as roughly as the browser says them |
+| `minute` | After the first ten seconds of play and then each minute: frames a second, hitches, freezes, ping and how much of it the connection was uneven (`src/visit-minutes.ts`). With them, what it asked of the machine (`src/visit-machine.ts`), as "work 30.4, picture 70%, chip 141.3, battle 46%, memory 380+170 MB, 2 cores, 4 GB": the page's own milliseconds in a frame; the canvas's width as a share of the page's; the graphics chip's milliseconds in a picture, where the browser can tell; how much of the time the battle's worker was busy; the page's own objects and what it has given the graphics card; and the processor's cores and the memory, as roughly as the browser says them. A minute with a freeze of a second or more begins with the longest: "froze 3.1 s at 4 s: game 0.0 s, page 0.1 s" is 3.1 seconds, after 4 seconds of battle (pauses left out), of which the game's own frame took none and everything the page did 0.1 (`src/page-tasks.ts`; Chrome and Edge only). What is left was the browser, the graphics driver or the computer |
 | `end` | The battle's result, kills and deaths |
 | `notes` | What the player did in the battle so far (`src/battle-notes.ts`): with each `minute`, when the battle ends and when the page closes. Each holds all of the battle, so the latest is the one to read, and one who quits or crashes leaves it behind |
 | `error` | A script error |
@@ -31,6 +31,8 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 - A visit is a random number kept until the tab closes. To count people over a day or a week without an id, the browser keeps when it last played, and each `minute` says roughly how long ago that was (to 5 minutes, an hour or a day). A person is counted in a period when his last time was before it began. One browser is one person.
 - He is new when that `minute` says that the browser had never played. The rest came back. Counting began on 29 December 2026, so everybody looked new that day; private windows and a cleared browser look new each time.
 - A visitor who opens a link and leaves without touching anything is not counted, even if the game never opened.
+
+Frames a second, for a visit and for a map, are over all the time played: each `minute` says how many seconds it covers. A battle's first is only ten, and until 30 December 2026 it counted as much as a whole one, so one freeze at the start made a computer that ran at 60 look like 48.
 
 ## Which link brought them
 
@@ -58,7 +60,7 @@ The first visit after a release starts `worker/release-watch.ts`, kept by the sa
 
 ## What players do in a battle
 
-Each visit's story has a few sentences for each battle: shots, hits, kills, deaths and what killed him, flags, his first kill and flag, what he used, whether he called artillery while it was ready, and the last things before he left. "What players do in a battle" adds up the battles of the last week of 20 seconds or more. Artillery counts only battles in which it was ready for 10 seconds. Training is left out. `worker/battle-stories.ts` writes both.
+Each visit's story has a few sentences for each battle: shots, hits, kills, deaths and what killed him, flags, his first kill and flag, what he used, whether he called artillery while it was ready, and the last things before he left. "What players do in a battle" adds up the battles of the last week of 20 seconds or more. Artillery counts only battles in which it was ready for 10 seconds. Training is left out. "Map by map" says the same of each map on its own: how long battles lasted, who stayed to the end, how often players killed and died, what killed them, and the stories of the latest twelve who left early. `worker/battle-stories.ts` writes all three.
 
 ## What players say
 

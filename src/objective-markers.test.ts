@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { activeObjective, bearingTo, clearOfOthers, edgePoint, objectiveOrder, objectiveVerb, offScreen } from "./objective-markers";
+import {
+  aboveSights,
+  markerRoom,
+  sightsRoom,
+  activeObjective,
+  bearingTo,
+  clearOfOthers,
+  edgePoint,
+  objectiveOrder,
+  objectiveVerb,
+  offScreen,
+} from "./objective-markers";
 import type { OffensiveState } from "./offensive";
 import type { Sector, Team } from "./sim-types";
 
@@ -89,5 +100,39 @@ describe("markers pinned to the edge in the same direction", () => {
     const [a, b] = apart([0, Math.PI]);
     expect(a).toMatchObject({ x: 500, y: 100, angle: 0 });
     expect(b).toMatchObject({ y: 700, angle: Math.PI });
+  });
+});
+
+describe("markers on a phone's screen", () => {
+  const [w, h] = [852, 393];
+  it("stand over a flag in view, on every size of screen", () => {
+    for (const [wide, high] of [[w, h], [h, w], [667, 375], [360, 740], [1366, 657], [1920, 1080]]) // biome-ignore format: one line
+      for (const touch of [false, true]) {
+        const { seen, edge } = markerRoom(wide, high, touch);
+        for (const room of [seen, edge]) {
+          expect(wide - room.left - room.right, `${wide}x${high}`).toBeGreaterThan(150);
+          expect(high - room.top - room.bottom, `${wide}x${high}`).toBeGreaterThan(60);
+        }
+        expect(offScreen({ x: wide * 0.55, y: high * 0.45, z: 30 }, wide, high, seen), `${wide}x${high}`).toBe(false);
+      }
+  });
+  it("are pinned clear of the buttons round the right thumb", () => {
+    expect(edgePoint(Math.PI / 2, w, h, markerRoom(w, h, true).edge).x).toBeLessThan(w - 320);
+  });
+  it("lift the flag he is sent to over the sights when he looks straight at it", () => {
+    const at = aboveSights({ x: w / 2, y: h / 2 - 4, z: 200 }, w, h);
+    expect(at.y).toBeLessThan(h / 2 - 45);
+    expect(at.x).toBe(w / 2);
+    // It comes down again to its own place as he turns away, without a jump.
+    const room = sightsRoom(w, h);
+    let before = at.y;
+    for (let x = 0; x <= room.x; x += 1) {
+      const { y } = aboveSights({ x: w / 2 + x, y: h / 2 - 4, z: 200 }, w, h);
+      expect(y - before).toBeLessThan(10);
+      before = y;
+    }
+    expect(aboveSights({ x: w / 2 + room.x, y: h / 2 - 4, z: 1 }, w, h).y).toBe(h / 2 - 4);
+    // One well over the sights already stays.
+    expect(aboveSights({ x: w / 2, y: 20, z: 1 }, w, h).y).toBe(20);
   });
 });

@@ -4,7 +4,7 @@ import { callerAddress, overLimit } from "./limits";
 import { type ErrorWatchEnv, type Later, tellRelease } from "./trouble";
 import { originAllowed, requestOrigin } from "./origins";
 import { isTestRun } from "../src/test-run";
-import { maxVisitBytes, visitPath, visitProblem, type VisitEvent } from "../src/visit-events";
+import { maxVisitBytes, minuteNumbers, visitPath, visitProblem, type VisitEvent } from "../src/visit-events";
 import { RateLimit } from "../src/war-tally";
 
 // POST /visit: one thing that happened in a visit (src/visits.ts), kept three
@@ -27,8 +27,8 @@ export function visitPoint(e: VisitEvent, browser: string, os: string, nowMs: nu
   return {
     indexes: [e.visit],
     blobs: [e.step, e.build, e.kind, e.map, e.mode, browser, os, e.text, chipName(e.gpu), e.quality, e.from ?? ""],
-    // When it happened; when this browser last did it, 0 for never.
-    doubles: [at, e.since < 0 ? 0 : at - e.since, e.load, e.ago, ...e.n],
+    // When it happened; when this browser last did it, 0 for never. The last: seconds a "minute" covers, 0 for not said.
+    doubles: [at, e.since < 0 ? 0 : at - e.since, e.load, e.ago, ...minuteNumbers.map((_, i) => e.n[i] ?? 0), e.played ?? 0],
   };
 }
 

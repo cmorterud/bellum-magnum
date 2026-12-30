@@ -15,8 +15,10 @@ import { supportsMission, loadMission, missionOf, missionMap } from "../missions
 import { withLayoutPatch } from "../map-layout-patch";
 import { ordersMap, supportsOrders } from "../orders";
 import { dominationMap } from "../offensive";
+import { withTrials } from "../battle-trials";
+import { flagJobsOffered, takesFlagJobs } from "../flag-jobs";
+import { gunCarsOffered, takesGunCars } from "../gun-cars";
 import { wideFlagsOffered, wideFlagsOf } from "../wide-flags";
-import { gunCarsOffered, takesGunCars, withGunCars } from "../gun-cars";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
 import { publicAsset } from "../public-assets";
@@ -83,13 +85,16 @@ export const pageCoopMode: CoopMode = ctfMode
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
 export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
-// A machine-gun car a side, on trial: ?guncars=1 in a solo battle (src/gun-cars.ts).
-const gunCars = !coopMode && !editorPatches && (gunCarsOffered || params.get("guncars") === "1") && takesGunCars(laidOut);
-/** What this battle tries, for the worker that lays it out again. */
-export const trials = { gunCars, wideFlags: !!wideField };
+// On trial in a solo battle: ?guncars=1 has a machine-gun car a side (src/gun-cars.ts), ?flagjobs=1 a job at
+// each flag of a lane (src/flag-jobs.ts).
+const tries = (name: string, offered: boolean) => !coopMode && !editorPatches && (offered || params.get(name) === "1");
+export const trials = {
+  gunCars: tries("guncars", gunCarsOffered) && takesGunCars(laidOut),
+  wideFlags: !!wideField,
+  flagJobs: tries("flagjobs", flagJobsOffered) && takesFlagJobs(laidOut),
+};
 export const map = (() => {
-  if (gunCars) return withGunCars(withLayoutPatch(laidOut));
-  if (!editorPatches) return withLayoutPatch(laidOut);
+  if (!editorPatches) return withTrials(withLayoutPatch(laidOut), trials);
   try {
     return withLayoutPatch(laidOut, editorPatches);
   } catch (e) {

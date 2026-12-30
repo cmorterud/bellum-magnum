@@ -80,4 +80,5 @@ export type RenderScene = Pick<
   | "hold"
   | "offensive"
   | "orders"
+  | "flagJobs"
 > & { readonly drawRules: RenderHooks };

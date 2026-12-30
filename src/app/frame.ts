@@ -74,6 +74,7 @@ import {
   gasScreen,
   killerPin,
   jobPin,
+  flagJobPin,
   momentPin,
   ironView,
   sectionView,
@@ -668,7 +669,7 @@ function runFrame(now: number) {
         renderer.battle().core.shake(renderer.camera.getPosition(), tremble * 0.32);
       }
       if (audio && game.phase === "playing" && game.artillery.enabled)
-        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, (game.orders ?? game.job)?.blown))
+        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p, (game.orders ?? game.flagJobs ?? game.job)?.blown))
           audio.siegeGun(delay, level);
       if (game.phase !== "ended")
         for (const s of rollingSounds(game.map, wholeTick)) if (audio) playTrain(audio, { ...s, engine: !!s.track.crushes });
@@ -827,6 +828,7 @@ function runFrame(now: number) {
     const pins = !paused && !held("scoreboard") && !tacticalMap.open && !sceneShown();
     momentPin.draw(renderer, game, pins);
     jobPin.draw(renderer, game, pins);
+    flagJobPin.draw(renderer, game, pins, keyLabel(settings.bindings.interact));
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     valourView.draw(game, now);
     drawHold();

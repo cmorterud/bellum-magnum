@@ -4,6 +4,7 @@
 import { factionFor, factions } from "./loadouts";
 import { holdClock, holdCountdown, holdNotice, holdStrip, holdSummary } from "./hold-hud";
 import { ordersClock, ordersCountdown, ordersNotice, ordersStrip } from "./orders-hud";
+import { flagJobNews, flagJobNext } from "./flag-jobs-view";
 import { flagStatus, flagsTaken } from "./offensive";
 import { prizeNote } from "./job-view";
 import { lullLeft } from "./lull";
@@ -118,6 +119,8 @@ export class OffensiveNotices {
       };
       return;
     }
+    const job = flagJobNews(g, e);
+    if (job) this.notice = { text: job.text, until: now + job.ms, urgent: job.urgent };
     if (e.type !== "offensive" || !o) return;
     const attacking = g.players[0].team === o.attacker;
     if (e.phase === "retaken") {
@@ -144,7 +147,7 @@ export class OffensiveNotices {
         text: !next
           ? `${place} ${attacking ? "TAKEN" : "LOST"} · ${e.lane.name.toUpperCase()} LANE ${attacking ? "CLEARED" : "GONE"}`
           : attacking
-            ? `${place} TAKEN! · NOW ATTACK ${next}`
+            ? `${place} TAKEN! · NOW ${(e.lane.opens && flagJobNext(g, e.lane.opens)) ?? `ATTACK ${next}`}`
             : `${place} LOST · TAKE IT BACK OR DEFEND ${next}`,
         until: now + 6000,
         urgent: !attacking,

@@ -126,7 +126,7 @@ export class Visits {
   }
 
   /** One thing that happened. Never throws. */
-  step(step: VisitStep, text = "", n: number[] = []) {
+  step(step: VisitStep, text = "", n: number[] = [], played?: number) {
     if (!this.send) return;
     try {
       const event: VisitEvent = {
@@ -140,6 +140,7 @@ export class Visits {
           load: inBattle.includes(step) ? this.opened : (this.loading?.id ?? (step === "left" ? this.opened : 0)),
           text: scrub(text, textRoom(step)),
           n: n.map((x) => Math.round(x * 10) / 10),
+          ...(played === undefined ? {} : { played: Math.round(played * 10) / 10 }),
         },
       };
       const kept = step === "here" ? saveKeys.lastHere : step === "minute" ? saveKeys.lastPlayed : undefined;

@@ -9,7 +9,8 @@ import { countEvent, eventName } from "../analytics";
 import { pads } from "../pads";
 import { saveKeys, saveStore } from "../save-store";
 import { PlayingBeacon, playingPath } from "../playing-now";
-import { VisitMinutes } from "../visit-minutes";
+import { PageTasks } from "../page-tasks";
+import { freezeText, VisitMinutes } from "../visit-minutes";
 import { BattleNotebook } from "../battle-notes";
 import { thisVisit } from "../this-visit";
 import { battleMode, coopEndpoint, coopMode } from "./params";
@@ -137,14 +138,16 @@ function machineMinute(workMs: number) {
   });
 }
 export const visitMinutes = new VisitMinutes(
-  (n, workMs) => {
-    thisVisit.step("minute", machineMinute(workMs), n);
+  (n, workMs, seconds, freeze) => {
+    // The freeze first: a text too long for its room loses its end.
+    thisVisit.step("minute", [freeze && freezeText(freeze), machineMinute(workMs)].filter(Boolean).join(", "), n, seconds);
     battleNotes?.tell();
   },
   (at) => {
     if (pads.active) thisVisit.touch();
     return thisVisit.touchedSince(at);
   },
+  thisVisit.enabled ? new PageTasks() : undefined,
 );
 /** A battle starts: so does its first minute. */
 export function beginMinutes(now: number) {

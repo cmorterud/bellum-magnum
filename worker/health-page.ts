@@ -136,6 +136,17 @@ const fill = (id, rows, none) => el(id).replaceChildren(...(rows.length ? rows :
 const place = (id) => names[id] ?? (id || "");
 const device = (r) => [browsers[r.browser] ?? r.browser, systems[r.os] ?? r.os].filter((s) => s && s !== "other").join(" on ") || "Unknown browser";
 const plural = (n, one, many) => n.toLocaleString() + " " + (n === 1 ? one : many ?? one + "s");
+const fought = (m) => {
+  const had = (n, by, what) => what + " in " + n + " of " + m.battles + (by == null ? "" : ", half by " + secs(by));
+  const box = make("details"), title = make("summary", place(m.map) + ": " + plural(m.battles, "battle"));
+  title.append(make("small", "Half lasted " + secs(m.seconds) + " or more. " + m.stayed + " of " + m.battles + " stayed to the end. " + m.phones + " on a phone."));
+  box.append(title,
+    make("p", m.kills + " kills and " + m.deaths + " deaths in ten minutes. " + had(m.killed, m.killBy, "A kill") + ". " + had(m.flagged, m.flagBy, "A flag") + "."),
+    make("p", m.by.length ? "Killed by " + m.by.map(([k, n]) => k + " (" + n + ")").join(", ") + "." : "Nobody died."));
+  if (m.left.length) box.append(make("p", "Those who left before the end, the latest first:"));
+  for (const l of m.left) box.append(put("p", "", make("small", systems[l.os] ?? ""), l.story.join(" ")));
+  return put("li", "", box);
+};
 const secs = (s) => s < 10 ? Math.round(s * 10) / 10 + " s" : s < 120 ? Math.round(s) + " s" : Math.round(s / 60) + " min";
 const clock = (s) => new Date(s * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const ago = (s) => s < 60 ? "just now" : s < 3600 ? plural(Math.floor(s / 60), "minute") + " ago" : s < 172800 ? plural(Math.floor(s / 3600), "hour") + " ago" : Math.floor(s / 86400) + " days ago";
@@ -292,6 +303,7 @@ function show(r) {
   el("dids").hidden = !b?.battles;
   el("nodids").textContent = !b ? cannot : b.battles ? "In " + plural(b.battles, "battle") + " of ${tellingSeconds} seconds or more in the last 7 days." : "No battle has been noted yet.";
   el("didrows").replaceChildren(...(b?.did ?? []).filter((d) => d.of).map((d) => put("tr", "", ...[d.what, d.times + " of " + d.of, d.by == null ? "" : secs(d.by)].map((t) => make("td", t)))));
+  fill("fought", (r.battleMaps ?? []).map(fought), r.battleMaps ? "No battle has been noted yet." : cannot);
   el("saidhow").textContent = !r.answers ? cannot : r.answers.count ? plural(r.answers.count, "answer") + " in the last three months to “${surveyQuestion}”" + (r.answers.count > r.answers.latest.length ? ". These are the latest " + r.answers.latest.length + "." : "") : "Nobody has answered “${surveyQuestion}” yet.";
   el("said").replaceChildren(...(r.answers?.latest ?? []).map(answer));
   const errors = r.errors && [...r.errors].sort((a, b) => b.last - a.last);
@@ -403,6 +415,8 @@ export function healthPage(): Response {
 <h2>What players do in a battle</h2>
 <p id="nodids"></p>
 <div class="wide" id="dids"><table><thead><tr><th>They did this</th><th>Battles</th><th>Half had by</th></tr></thead><tbody id="didrows"></tbody></table></div>
+<h3>Map by map</h3>
+<ul class="list" id="fought"></ul>
 </section>
 <section class="errors">
 <h2>Errors</h2>

@@ -32,6 +32,7 @@ import {
 } from "../combat-rules";
 import type { Game } from "../simulation";
 import { rifleGrenadeRules } from "../rifle-grenade";
+import { blastRoad } from "../flag-jobs";
 import { bigChargeExplosionProfile, chargeExplosionProfile, isSapper } from "../sapper";
 
 // Sweep the center and six points on the grenade shell, including during release.
@@ -258,6 +259,7 @@ export function explodeGrenade(g: Game, grenade: Grenade) {
     grenade.team,
     charge || { ...grenadeExplosionProfile, label: grenade.kind === "rifle" ? "Rifle grenade" : grenadeLook(g.map, grenade.team).name },
   );
+  if (charge) blastRoad(g, at, grenade.actor);
   g.emit({
     type: "grenadeExplosion",
     actor: grenade.actor,
