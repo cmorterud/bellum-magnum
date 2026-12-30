@@ -1,4 +1,5 @@
 import { beaconSender, fieldReportsAllowed, scrub } from "./field-reports";
+import { cameFrom } from "./came-from";
 import { isBattleRoom } from "./coop/squads";
 import { watchCover, type CoverNews } from "./loading-cover";
 import { watchLoading } from "./loading-steps";
@@ -59,6 +60,7 @@ export class Visits {
   /** When somebody last touched a key, the mouse or a controller. */
   private touchedAt = -Infinity;
   private human = false;
+  private from = cameFrom();
   private waiting: { event: VisitEvent; at: number }[] = [];
   private going?: URLSearchParams;
   private loading?: {
@@ -116,7 +118,14 @@ export class Visits {
         ...{ v: 1, visit: this.visit(), step, build: this.build, gpu: "", quality: "" },
         ...placeOf(this.going ?? new URLSearchParams(globalThis.location?.search ?? "")),
         ...this.place(),
-        ...{ ago: 0, since: -1, load: this.loading?.id ?? 0, text: scrub(text, textRoom(step)), n: n.map((x) => Math.round(x * 10) / 10) },
+        ...{
+          from: this.from,
+          ago: 0,
+          since: -1,
+          load: this.loading?.id ?? 0,
+          text: scrub(text, textRoom(step)),
+          n: n.map((x) => Math.round(x * 10) / 10),
+        },
       };
       const kept = step === "here" ? saveKeys.lastHere : step === "minute" ? saveKeys.lastPlayed : undefined;
       if (kept) event.since = this.sinceLast(kept);

@@ -1,6 +1,8 @@
 // One thing that happened in a visit, as the page sends it (src/visits.ts) and
 // the Worker checks and keeps it (worker/visits.ts).
 
+import { fromPattern } from "./came-from";
+
 export const visitPath = "/visit";
 export const visitSteps = [
   "here", // The page is open and somebody is at it.
@@ -82,6 +84,8 @@ export interface VisitEvent extends VisitPlace {
   ago: number;
   /** "here" and "minute": seconds since this browser's last one, -1 when there was none. */
   since: number;
+  /** The link that brought him (src/came-from.ts); pages from before 2026-12-30 don't say. */
+  from?: string;
   /** The loading it belongs to: when it began, in seconds since 1970; 0 for none. */
   load: number;
   text: string;
@@ -109,6 +113,7 @@ export function visitProblem(e: unknown): string | null {
     ["text", textRoom(x.step)],
   ] as const)
     if (typeof x[key] !== "string" || x[key].length > most) return `Bad ${key}`;
+  if (x.from !== undefined && (typeof x.from !== "string" || !fromPattern.test(x.from))) return "Bad from";
   if (!num(x.ago, 0, 3600)) return "Bad ago";
   if (!num(x.since, -1, 1e9)) return "Bad since";
   if (!num(x.load, 0, 1e11)) return "Bad load";

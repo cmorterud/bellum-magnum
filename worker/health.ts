@@ -13,6 +13,7 @@ import {
   type EventRow,
   type HealthReply,
   type LoadRow,
+  type LinkRow,
   type MapRow,
 } from "./health-report";
 import { ownerAllowed } from "./owner-only";
@@ -78,11 +79,12 @@ export async function healthReport(
   /** When an answer came: a loading in an old one hasn't gone on ever since. */
   const asOf = (question: HealthQuestion) => Math.round(told[question].at / 1000);
   const people = rows<Record<string, number>>("people"),
-    days = rows<Slot>("days"),
+    days = rows<Slot & { fresh?: number }>("days"),
     hours = rows<Slot>("hours"),
     events = rows<EventRow>("events"),
     loadRows = rows<LoadRow>("loads"),
     maps = rows<MapRow>("maps"),
+    links = rows<LinkRow>("links"),
     battles = rows<BattleRow & Record<string, unknown>>("battles"),
     errors = rows<ErrorRow>("errors"),
     pageErrors = rows<ErrorRow>("pageErrors"),
@@ -108,11 +110,12 @@ export async function healthReport(
     now: playing,
     people: people && { played: count("played"), opened: count("opened") },
     phones: people && { day: phones("day"), week: phones("week") },
-    days: days && days.map((d) => ({ at: midnight + d.slot * 86_400, people: d.people })),
+    days: days && days.map((d) => ({ at: midnight + d.slot * 86_400, people: d.people, fresh: d.fresh ?? 0 })),
     hours: hours && hours.map((h) => ({ at: h.slot * 3600, people: h.people })),
     visits: events && visitList(events, asOf("events")),
     loads: loadRows && loadSummary(loadList(loadRows, asOf("loads"))),
     maps,
+    links,
     battles: battles && battleSummary(battles),
     errors: errors &&
       pageErrors &&

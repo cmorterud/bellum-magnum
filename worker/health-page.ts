@@ -2,6 +2,7 @@ import { mapCards } from "../src/maps/cards";
 import { saveKeys } from "../src/save-store";
 import { surveyQuestion } from "../src/survey";
 import { tellingSeconds } from "./battle-stories";
+import { linkDays } from "./health-queries";
 import { patientSeconds } from "./health-report";
 
 // The owner's page at /health: how many people play, what happens in their
@@ -14,7 +15,7 @@ const began = Date.UTC(2026, 11, 29);
 const repository = "cmorterud/bellum-magnum";
 
 const style = `
-:root { color-scheme: dark; --bg: #202c2c; --panel: #152424; --line: #d3dfd333; --text: #edf0e7; --muted: #b8c4c0; --gold: #efd07b; --bar: #338ced; --good: #0aac23; --look: #fbb315; --bad: #dc3c3d; }
+:root { color-scheme: dark; --bg: #202c2c; --panel: #152424; --line: #d3dfd333; --text: #edf0e7; --muted: #b8c4c0; --gold: #efd07b; --bar: #338ced; --new: #d95926; --good: #0aac23; --look: #fbb315; --bad: #dc3c3d; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 Inter, Arial, sans-serif; overflow-wrap: anywhere; }
 main { max-width: 760px; margin: 0 auto; padding: 24px 18px 64px; }
@@ -35,7 +36,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .tiles div { background: var(--bg); padding: 12px 8px 12px 12px; }
 .tiles b { display: block; font-size: 34px; line-height: 1.1; }
 .tiles span { display: block; color: var(--muted); font-size: 15px; line-height: 1.35; }
-@media (max-width: 460px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 460px) { .links th, .links td { padding-left: 8px; } .tiles { grid-template-columns: repeat(2, 1fr); } }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; margin-top: 24px; }
 .head h3 { margin: 0; }
 .pick button { min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; cursor: pointer; }
@@ -44,7 +45,13 @@ ul { list-style: none; margin: 0; padding: 0; }
 .bars { position: relative; display: flex; align-items: stretch; height: 150px; margin-top: 6px; border-bottom: 1px solid var(--muted); background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat; }
 .bars button { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; border: 0; background: none; cursor: pointer; }
 .bars i { display: block; width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--bar); }
-.bars button:hover i, .bars button[aria-pressed=true] i { background: #7db8f7; }
+.bars i.new { background: var(--new); }
+.bars i + i { margin-top: 2px; border-radius: 0; }
+.bars span { display: flex; flex-direction: column; width: 100%; max-width: 24px; }
+.key { display: flex; gap: 4px 16px; flex-wrap: wrap; color: var(--muted); font-size: 15px; }
+.key i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 2px; background: var(--bar); }
+.key i.new { background: var(--new); }
+.bars button:hover i, .bars button[aria-pressed=true] i { filter: brightness(1.3); }
 .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 15px; }
 .wide { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
@@ -79,8 +86,8 @@ input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; acce
   .checks li { padding: 6px 0; gap: 10px; }
   .top .checks li { border: 0; }
   .mark { width: 20px; height: 20px; font-size: 13px; line-height: 20px; }
-  .board { flex: 1; display: grid; gap: 12px; grid-template: "people visits runs" auto "does errors play" auto "does errors releases" auto "does errors phone" 1fr; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .people { grid-area: people; } .play { grid-area: play; } .phone { grid-area: phone; } .runs { grid-area: runs; } .releases { grid-area: releases; } .does { grid-area: does; }
+  .board { flex: 1; display: grid; gap: 12px; grid-template: "people visits runs" auto "does errors play" auto "does errors releases" auto "does errors links" auto "does errors phone" 1fr; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .people { grid-area: people; } .play { grid-area: play; } .phone { grid-area: phone; } .runs { grid-area: runs; } .releases { grid-area: releases; } .does { grid-area: does; } .links { grid-area: links; }
   .board section { padding: 12px 16px; background: var(--panel); border-radius: 6px; }
   .board h2 { font-size: 17px; margin: 0 0 4px; }
   .board h3 { font-size: 15px; }
@@ -110,7 +117,7 @@ input { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; acce
 }
 /* Room for a fourth column. */
 @media (min-width: 1500px) {
-  .board { grid-template: "people visits runs errors" auto "does visits play errors" auto "does visits releases errors" auto "does visits phone errors" 1fr; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .board { grid-template: "people visits runs errors" auto "does visits play errors" auto "does visits releases errors" auto "does visits links errors" auto "does visits phone errors" 1fr; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 [hidden] { display: none !important; }`;
 
@@ -152,20 +159,26 @@ const slots = () => {
     for (let i = 23; i >= 0; i--) out.push({ at: (hour - i) * 3600, name: clock((hour - i) * 3600) + " to " + clock((hour - i + 1) * 3600), width: 3600 });
   }
   // Half a slot of give: the clocks change twice a year.
-  return out.map((s) => ({ ...s, people: (latest[span] ?? []).find((k) => Math.abs(k.at - s.at) < s.width / 2)?.people ?? 0 }));
+  return out.map((s) => ({ ...s, people: 0, ...(({ at, ...found }) => found)((latest[span] ?? []).find((k) => Math.abs(k.at - s.at) < s.width / 2) ?? {}) }));
 };
 function chart() {
   for (const b of document.querySelectorAll("[data-span]")) b.setAttribute("aria-pressed", b.dataset.span === span);
   el("chart").hidden = !latest[span];
   if (!latest[span]) { el("read").textContent = cannot; return; }
   const all = slots(), most = Math.max(1, ...all.map((s) => s.people));
-  const say = (i) => { el("read").textContent = all[i] ? all[i].name + ": " + plural(all[i].people, "person", "people") : "Tallest: " + plural(Math.max(...all.map((s) => s.people)), "person", "people"); };
+  const split = (s) => s.fresh != null && s.people ? ", " + s.fresh + " new, " + (s.people - s.fresh) + " came back" : "";
+  el("key").hidden = span !== "days";
+  for (const th of document.querySelectorAll(".split")) th.hidden = span !== "days";
+  const say = (i) => { el("read").textContent = all[i] ? all[i].name + ": " + plural(all[i].people, "person", "people") + split(all[i]) : "Tallest: " + plural(Math.max(...all.map((s) => s.people)), "person", "people"); };
   el("bars").replaceChildren(...all.map((s, i) => {
-    const b = make("button"), bar = make("i");
+    const b = make("button"), bar = make("span");
     b.type = "button";
-    b.setAttribute("aria-label", s.name + ": " + plural(s.people, "person", "people"));
+    b.setAttribute("aria-label", s.name + ": " + plural(s.people, "person", "people") + split(s));
     b.setAttribute("aria-pressed", chosen === i);
     bar.style.height = s.people ? Math.max(3, (100 * s.people) / most) + "%" : "0";
+    // Those who came back stand at the bottom, so that they compare from day to day.
+    const fresh = s.fresh ?? 0, back = s.people - fresh;
+    for (const [n, cls] of [[fresh, "new"], [back, ""]]) if (n) { const part = make("i", null, cls); part.style.flex = n + " 0 0"; bar.append(part); }
     b.append(bar);
     b.onpointerenter = () => say(i);
     b.onpointerleave = () => say(chosen);
@@ -176,7 +189,7 @@ function chart() {
   say(chosen);
   el("first").textContent = span === "days" ? all[0].name : "24 hours ago";
   el("final").textContent = span === "days" ? "Today" : "Now";
-  el("slots").replaceChildren(...[...all].reverse().map((s) => put("tr", "", make("td", s.name), make("td", s.people))));
+  el("slots").replaceChildren(...[...all].reverse().map((s) => put("tr", "", ...[s.name, s.people, ...(span === "days" ? [s.fresh ?? 0, s.people - (s.fresh ?? 0)] : [])].map((t) => make("td", t)))));
 }
 const ends = { failed: "Failed", closed: "Gave up", silent: "Went silent", loading: "Still loading", opened: "Opened" };
 const load = (l) => {
@@ -268,6 +281,9 @@ function show(r) {
   el("maps").hidden = !r.maps?.length;
   el("nomaps").textContent = !r.maps ? cannot : r.maps.length ? "" : "Nobody has played since this began counting.";
   el("maprows").replaceChildren(...(r.maps ?? []).map((m) => put("tr", "", ...[place(m.map), m.minutes, Math.round(m.fps), pct(m.frozen, m.minutes), m.online ? Math.round(m.uneven / m.online) + "%" : "–", m.pings ? Math.round(m.ping / m.pings) + " ms" : "–"].map((t) => make("td", t)))));
+  el("links").hidden = !r.links?.length;
+  el("nolinks").textContent = !r.links ? cannot : r.links.length ? "" : "Nobody has come by a named link yet. Post bellummagnum.com/?from=ig-40-soldiers with a clip, with a name of its own for each clip and site.";
+  el("linkrows").replaceChildren(...(r.links ?? []).map((l) => put("tr", "", ...[l.link, l.visits, l.phones, l.played, l.minutes < 100 ? l.minutes + " min" : Math.round(l.minutes / 60) + " h"].map((t) => make("td", t)))));
   const b = r.battles;
   el("dids").hidden = !b?.battles;
   el("nodids").textContent = !b ? cannot : b.battles ? "In " + plural(b.battles, "battle") + " of ${tellingSeconds} seconds or more in the last 7 days." : "No battle has been noted yet.";
@@ -349,10 +365,11 @@ export function healthPage(): Response {
 <h2>People</h2>
 <div class="tiles" id="tiles"></div>
 <div class="head"><h3>People who played</h3><div class="pick"><button type="button" data-span="days">14 days</button><button type="button" data-span="hours">24 hours</button></div></div>
-<p id="began" hidden>Counting began on ${new Date(began).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}. Nothing is known about the days before.</p>
+<p id="began" hidden>Counting began on ${new Date(began).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}. Nothing is known about the days before, so everyone looked new that day.</p>
 <p id="read"></p>
+<p class="key" id="key"><span><i class="new"></i>New</span><span><i></i>Came back</span></p>
 <div id="chart"><div class="bars" id="bars"></div><div class="ends"><span id="first"></span><span id="final"></span></div>
-<details class="table"><summary>Show as a table</summary><table><thead><tr><th>When</th><th>People</th></tr></thead><tbody id="slots"></tbody></table></details></div>
+<details class="table"><summary>Show as a table</summary><table><thead><tr><th>When</th><th>People</th><th class="split">New</th><th class="split">Came back</th></tr></thead><tbody id="slots"></tbody></table></details></div>
 </section>
 <section class="play">
 <h2>Pressing Play</h2>
@@ -362,6 +379,11 @@ export function healthPage(): Response {
 <section class="phone">
 <h2>On a phone</h2>
 <div id="phones"></div>
+</section>
+<section class="links">
+<h2>Links that brought people</h2>
+<p id="nolinks"></p>
+<div class="wide" id="links"><table><thead><tr><th>Last ${linkDays} days</th><th>Visits</th><th>On a phone</th><th>Played</th><th>Time played</th></tr></thead><tbody id="linkrows"></tbody></table></div>
 </section>
 <section class="visits">
 <h2>Visits</h2>
@@ -399,7 +421,7 @@ export function healthPage(): Response {
 <h2>How this counts</h2>
 <label><input type="checkbox" id="mine"> Leave this browser out, so my own play isn't counted</label>
 <p>A page says nothing until someone touches a key, the mouse or the screen, which keeps search engines and AI crawlers out. "Played" means at least ten seconds in a battle or in training with somebody at the controls.</p>
-<p>One browser counts as one person, so someone who plays on a phone and a laptop counts twice, and private windows count each time. A visit is a random number that goes when the tab closes. Nothing links it to the next one.</p>
+<p>One browser counts as one person, so someone who plays on a phone and a laptop counts twice, and private windows count each time. A visit is a random number that goes when the tab closes. Nothing links it to the next one: each browser only says roughly how long ago it last played, which is how new players and those who came back are told apart.</p>
 <p>Someone who opens a shared link and leaves without touching anything is not counted, even if the game never loaded for them. New events take up to a few minutes to show.</p>
 <p><a id="playing" href="/playing">Who is playing now</a></p>
 </div>

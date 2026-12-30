@@ -279,6 +279,14 @@ export interface Check {
   level: Level;
   text: string;
 }
+export interface LinkRow {
+  link: string;
+  visits: number;
+  /** Of those, on a phone or tablet. */
+  phones: number;
+  played: number;
+  minutes: number;
+}
 export interface HealthReply {
   at: number;
   /** The build the server runs, "" when it doesn't say. */
@@ -287,8 +295,10 @@ export interface HealthReply {
   people: Record<"played" | "opened", Record<"hour" | "day" | "week", number>> | null;
   /** Visits on a phone or tablet, told that the game needs a computer: all, those that tapped Play, took the link or opened the phone version, and those that did the last two. */
   phones: Record<"day" | "week", { all: number; wanted: number; links: number; tried: number }> | null;
-  /** Days since the reader's 13 days ago, and hours up to this one, that had anybody. */
-  days: { at: number; people: number }[] | null;
+  /** What each link brought in the last linkDays, the busiest first. */
+  links: LinkRow[] | null;
+  /** `fresh`: those who had never played before. Days since the reader's 13 days ago, and hours up to this one, that had anybody. */
+  days: { at: number; people: number; fresh: number }[] | null;
   hours: { at: number; people: number }[] | null;
   visits: Visit[] | null;
   loads: LoadSummary | null;

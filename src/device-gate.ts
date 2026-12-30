@@ -2,6 +2,7 @@
 // tablets without a mouse get the briefing with a notice, and no battlefield
 // is built behind it: building a 50v50 battlefield can exhaust a phone's
 // memory, and there is no way to play once it does.
+import { cameFrom } from "./came-from";
 
 export interface InputSupport {
   /** Some connected pointer can hover and point precisely: a mouse or trackpad. */
@@ -78,7 +79,12 @@ export function phoneNoticeHTML(canShare: boolean, touch = false): string {
 
 /** Shares this page's address, or copies it, or at worst writes it out in `status`. */
 async function sendLink(status: HTMLElement) {
-  const url = location.href.split("#")[0];
+  // His computer's visit is the same link's.
+  const address = new URL(location.href),
+    from = cameFrom();
+  address.hash = "";
+  if (from) address.searchParams.set("from", from);
+  const url = address.href;
   try {
     if (typeof navigator.share === "function") {
       await navigator.share({ title: "Bellum Magnum", url });

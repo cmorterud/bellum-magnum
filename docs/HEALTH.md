@@ -28,7 +28,12 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 - Nothing is sent until the page gets a real key press, pointer movement or touch, which leaves out search engines and AI crawlers. Localhost, previews, automated browsers and browsers their owner left out never report ([ANALYTICS.md](ANALYTICS.md)).
 - Somebody "played" when a `minute` was sent. It is only sent when somebody touched the controls in that minute.
 - A visit is a random number kept until the tab closes. To count people over a day or a week without an id, the browser keeps when it last played, and each `minute` says roughly how long ago that was (to 5 minutes, an hour or a day). A person is counted in a period when his last time was before it began. One browser is one person.
+- He is new when that `minute` says that the browser had never played. The rest came back. Counting began on 29 December 2026, so everybody looked new that day; private windows and a cleared browser look new each time.
 - A visitor who opens a link and leaves without touching anything is not counted, even if the game never opened.
+
+## Which link brought them
+
+A link posted with a clip carries a name: `https://bellummagnum.com/?from=ig-40-soldiers`. Any name of small letters, digits and dashes works, up to 40 long, on every page of the site, and nothing has to be set up first. Use one for each clip and each site, such as `ig-40-soldiers` and `yt-40-soldiers`. `src/came-from.ts` keeps the name with the tab, every event of the visit carries it, and the link a phone sends to its owner's computer takes it along. The page shows the visits, how many were on a phone, how many played and for how long over the last 30 days. Someone who comes back later by typing the address is not counted to the link.
 
 ## Where it goes
 
