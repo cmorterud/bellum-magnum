@@ -1,0 +1,1 @@
+export{Sn as dominationMap}from"./worker-main-CgvXWo49.js";

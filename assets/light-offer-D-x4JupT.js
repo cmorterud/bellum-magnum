@@ -1,4 +1,0 @@
-function e(e,t,n){let r=document.createElement(`dialog`);r.id=`light-offer`,r.setAttribute(`aria-labelledby`,`light-offer-title`),r.innerHTML=`<h2 id="light-offer-title">Online battles are big</h2>
-    <p>They may run slowly on this computer. A small battle against bots runs much better.</p>
-    <div class="hero-go"><button type="button" class="s-button deploy"><b>Play a small battle</b><small></small></button>
-    <button type="button" class="s-text">Play online anyway</button></div>`,r.querySelector(`small`).textContent=e,r.onclose=()=>r.remove(),r.onclick=e=>{let i=e.target.closest(`button`),a=r.getBoundingClientRect(),o=e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom;if(!i)return void(o&&r.close());r.close(),i.classList.contains(`deploy`)?t():n()},document.getElementById(`site`).append(r),r.showModal()}export{e as offerLight};
