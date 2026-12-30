@@ -47,6 +47,7 @@ import { missionClock, missionLabels, missionPrompt, missionStrip } from "./miss
 import { plateBar } from "./iron-view";
 import { valourMeter, type ValourView } from "./valour-view";
 import { valourReady } from "../valour";
+import { turnOf } from "../gunner-turn";
 import type { ArtilleryMap } from "../artillery-map";
 import {
   type ArtilleryReadyWatch,
@@ -414,7 +415,7 @@ export function hud(host: HudHost, now: number) {
     if (!host.trainingAction.hidden) staged.trainingAction = host.trainingPack!.trainingPrompt(host.training, host.game, host.settings);
   }
   ["blue", "red", "clock"].forEach((id, i) => setText(host.el(id), score[i]));
-  staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}${quiet && p.hp >= 100 ? "" : `<small>HEALTH</small><strong>${Math.ceil(p.hp)}</strong><div class="bar"><i style="width:${p.hp}%"></i></div>`}${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>YOU CAN'T BE HURT YET</small>" : ""}${(quiet || plain) && !valourReady(host.game, p) && !host.valourView.earning(now) ? "" : valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
+  staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}${quiet && p.hp >= 100 ? "" : `<small>HEALTH</small><strong>${Math.ceil(p.hp)}</strong><div class="bar"><i style="width:${p.hp}%"></i></div>`}${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>YOU CAN'T BE HURT YET</small>" : ""}${(quiet || plain) && !valourReady(p) && !host.valourView.earning(now) ? "" : valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
   const busy = weaponState(host.game, p);
@@ -442,7 +443,7 @@ export function hud(host: HudHost, now: number) {
     }</small>`;
   // Someone new hears of the guns once he has killed somebody. At a mounted gun neither key works, so it waits until he gets off.
   const { fought, learning } = host.firstBattle,
-    toCall = !(plain && !fought) && p.mountedGun === undefined;
+    toCall = !(plain && !fought) && p.mountedGun === undefined && !p.aloft;
   if (!host.paused && host.artilleryWatch.update(host.game, p, now, practice || !toCall, learning)) host.audio?.fieldTelephone("ready");
   // Opening the map or raising the glasses answers the prompt; it does not come back afterwards.
   if (host.tacticalMap.open || host.glasses) host.artilleryWatch.answer();
@@ -459,9 +460,8 @@ export function hud(host: HudHost, now: number) {
                 detail: `${keyLabel(host.settings.bindings.whistle)} TO GO`,
               }
             : null) ??
-          (now < host.artilleryWatch.until
-            ? readyBanner(keyLabel(host.settings.bindings[onMap ? "tactical" : "glasses"]), onMap)
-            : host.valourView.banner(host.game, p, keyLabel(host.settings.bindings.valour), now))),
+          host.valourView.banner(host.game, p, keyLabel(host.settings.bindings.valour), now) ??
+          (now < host.artilleryWatch.until ? readyBanner(keyLabel(host.settings.bindings[onMap ? "tactical" : "glasses"]), onMap) : null)),
   );
   const maskLine = gasMap(host.game.map) ? gasStatus(host.game, p, keyLabel(host.settings.bindings.mask)) : "";
   if (maskLine) staged.ammo += `<small>${maskLine}</small>`;
@@ -680,8 +680,8 @@ export function hud(host: HudHost, now: number) {
   host.updateControlHints(
     p.horse
       ? { kind: "horse" }
-      : p.aloft && host.game.mission?.eye
-        ? { kind: "gunship", waiting: host.game.mission.stage === "in", alone: host.game.mission.partner !== undefined }
+      : p.aloft && (host.game.mission?.eye || turnOf(host.game, p.id))
+        ? { kind: "gunship", waiting: host.game.mission?.stage === "in", alone: host.game.mission?.partner !== undefined }
         : crewed
           ? { kind: "tank", artillery: artilleryReady }
           : gun

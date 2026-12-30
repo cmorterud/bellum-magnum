@@ -425,7 +425,7 @@ it("passes the tactical map's calls, the gas mask, tank driving and a kit change
     kick: true,
     veterans: [{ name: "T. Wilson", stripes: 2, battles: 3 }],
     nameSeed: 77,
-    valour: { kind: "strafe", x: 4, z: -9, yaw: 1.2 },
+    valour: true,
     drive: { throttle: 1, turn: -0.5 },
     loadout: "antiTank",
   };
@@ -441,9 +441,8 @@ it("passes the tactical map's calls, the gas mask, tank driving and a kit change
     { nameSeed: "Bad word" },
     { nameSeed: -1 },
     { veterans: [{ name: "Not on any roll", stripes: 2, battles: 3 }] },
-    { valour: { kind: "nuke" } },
-    { valour: "iron" },
     { valour: { kind: "strafe", x: 4 } },
+    { valour: "iron" },
     { drive: { throttle: 3, turn: 0 } },
     { drive: null },
   ])

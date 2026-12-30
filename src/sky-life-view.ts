@@ -65,7 +65,7 @@ export class SkyLifeView {
       () => undefined,
     );
   }
-  // `called`: fighters on a strafing run, drawn before the passers-by.
+  // `called`: those the battle flies itself (src/battle-planes.ts), drawn before the passers-by.
   draw(dt: number, seconds: number, eye: V3, soldiers: readonly V3[], called: readonly Aircraft[] = []) {
     const w = this.writer;
     w.begin();

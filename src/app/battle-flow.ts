@@ -29,6 +29,8 @@ import { liftCover } from "../loading-cover";
 import { coopState } from "./coop-state";
 import { idle } from "../command";
 import {
+  flagNotice,
+  reinforcementNotice,
   firstBattle,
   el,
   combatFeedback,
@@ -39,6 +41,7 @@ import {
   offensiveNotices,
   valourView,
 } from "./page-shell";
+import { takeLook } from "./gunner-seat";
 import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview } from "./params";
 import { training, map, teamSize, headquarters } from "./page-map";
 import {
@@ -142,6 +145,9 @@ export function showArtilleryBanner(banner: ArtilleryBanner | null) {
   shownBannerKey = key;
   box.hidden = !banner;
   if (!banner) return;
+  // The column shows its first two: men on their way back, or a job, must not hide what he has earned.
+  if (banner.first) reinforcementNotice.before(box);
+  else flagNotice.after(box);
   box.className = `banner-${banner.tone}`;
   if (fresh) {
     box.style.animation = "none";
@@ -177,7 +183,7 @@ export function clear() {
   buttons.pendingMask = false;
   buttons.pendingEquip = undefined;
   buttons.kitCommand = undefined;
-  buttons.placingGun = buttons.markingStrafe = buttons.pendingInteract = false;
+  buttons.placingGun = buttons.pendingValour = buttons.pendingInteract = false;
   buttons.building = undefined;
   buttons.pendingRedeploy = false;
   buttons.pendingSalute = false;
@@ -355,6 +361,8 @@ export function presentMatch(operationStart: number | undefined, walkingKeys: re
       : [soldierIdentity(map, game.localPlayer.team, recordSeed + (setMatchSerial(matchSerial + 1) - 1), 0, careerRank(), ownName())],
   );
   setSeated(-1);
+  // Nothing of a turn at the gun that the last battle's end cut short.
+  takeLook();
   if (chuteView) setPreferredFirstPerson(settings.firstPerson);
   setChuteView(false);
   beginIntro();

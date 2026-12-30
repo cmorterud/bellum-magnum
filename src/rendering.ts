@@ -406,7 +406,7 @@ export class Renderer {
   skyLifeKey = "";
   skyLifeSoldiers: { x: number; y: number; z: number }[] = [];
   skyLifeOn = true;
-  strafePlanes: Aircraft[] = [];
+  battlePlanes: Aircraft[] = [];
   // Room light through breaches (polish D8): each kit piece's baked-light
   // model key, meshes of superseded bakes (freed after the next batch
   // flush), buildings waiting to be baked again and when, and the pieces

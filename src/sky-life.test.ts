@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { beershebaMap } from "./beersheba-map";
 import { battlefields } from "./battlefields";
 import { groundHeight } from "./map";
-import { aircraftAt, aircraftDrone, fighters, mapAircraft, RatPack, ratRules, type Aircraft } from "./sky-life";
+import { aircraftAt, aircraftDrone, fighters, mapAircraft, RatPack, ratRules, twoSeaters, type Aircraft } from "./sky-life";
 import { basisFor, BoxWriter } from "./sky-boxes";
 import { ratParts, skyLifeCaps } from "./sky-life-view";
 import { finish } from "./engine/sliced-work";
@@ -134,7 +134,11 @@ describe("drawing", () => {
     expect(Math.max(...xs)).toBeCloseTo(ratParts[0].c[2] + ratParts[0].s[2] / 2, 5);
   });
   test("every aeroplane overhead is a whole, light one", () => {
-    const types = new Set([...Object.values(mapAircraft).flatMap((p) => p!.types), ...Object.values(fighters)]);
+    const types = new Set([
+      ...Object.values(mapAircraft).flatMap((p) => p!.types),
+      ...Object.values(fighters),
+      ...Object.values(twoSeaters),
+    ]);
     for (const type of types) {
       const s = finish(airframe(type)),
         xs = s.positions.filter((_, i) => i % 3 === 0);

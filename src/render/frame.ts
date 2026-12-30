@@ -21,6 +21,8 @@ import { foliageMaterial, vehicleMaterial } from "./materials";
 import { tankCamera } from "../tanks";
 import { mantleGlance } from "../view-weight";
 import { sceneNow } from "../phase-scenes";
+import { overheadOf } from "../gunner-turn";
+import { readyGunnerPlane } from "./gunner-plane";
 import { handsOf } from "./hands";
 import { drawFigureTarget, hidePracticeTargets } from "./practice-figures";
 import type { Snapshot } from "../coop/protocol";
@@ -503,7 +505,7 @@ export function draw(
     gaze = flight?.mouse ?? view,
     seated = !!flight?.look(self.camera, g.mission, p.id, gaze, self.drawTick(g, alpha), battleFxSettings.shake),
     // At the gun of the two-seater over the field.
-    aloft = !!p.aloft && !overview && self.eyePlane,
+    aloft = !!p.aloft && !overview && self.eyePlane?.built && self.eyePlane,
     // On a horse: from the saddle, or from behind him.
     charge = self.chargeView,
     riding =
@@ -522,7 +524,7 @@ export function draw(
         visual,
         view,
       );
-  if (aloft) aloft.look(self.camera, g.mission, view, self.drawTick(g, alpha), battleFxSettings.shake);
+  if (aloft) aloft.look(self.camera, overheadOf(g, p.id), view, self.drawTick(g, alpha), battleFxSettings.shake);
   // Lying wounded, the view lists to one side; going down, it nods to the
   // ground as the knees give and tips back as he lands.
   const list = lying && firstPerson && !watched ? -7 * downed : 0;
@@ -672,6 +674,8 @@ export function draw(
     const gunnery = p.hp > 0 && flight.rearGun;
     if (gunnery && self.firstPersonRig) drawGunnerHands(self, self.firstPersonRig, gunnery, dt);
   } else self.drawProjectiles(g, alpha);
+  for (const t of g.gunners) self.people[t.actor]?.setLocalScale(pc.Vec3.ZERO);
+  readyGunnerPlane(self, g);
   if (self.eyePlane) drawEyePlane(self, g, view, alpha, dt);
   if (charge) {
     for (const q of g.players)
@@ -837,12 +841,14 @@ export function drawGroundScatter(self: Renderer, overview: boolean) {
 
 // The two-seater over the field, her gunner's own hands on his gun when he is at this screen.
 function drawEyePlane(self: Renderer, g: RenderScene, view: { yaw: number; pitch: number }, alpha: number, dt: number) {
-  const man = g.players.find((q) => q.aloft && q.hp > 0),
+  const over = overheadOf(g, self.localPlayerId),
+    man = over && (g.mission ? g.players.find((q) => q.aloft && q.hp > 0) : g.players[self.localPlayerId]),
     tick = self.drawTick(g, alpha),
     own = man?.id === self.localPlayerId && !self.reviewCamera && !self.filmCamera;
   if (man) self.people[man.id].setLocalScale(pc.Vec3.ZERO);
   self.eyePlane!.draw({
-    mission: g.mission,
+    over,
+    down: g.mission?.planes?.find((q) => q.side === "wreck"),
     core: self.battle().core,
     tick,
     dt,
