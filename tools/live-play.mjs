@@ -5,12 +5,15 @@
 //
 //   node tools/live-play.mjs [site]          default https://bellummagnum.com/
 //   LIVE_CASES=fresh,read                    only these
+//   LIVE_SAVED=<file>                        begin with what an earlier run saved in the browser there, and save it again
+import { existsSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { glArgs } from "./browser-gl.mjs";
 import { launchBrowser } from "./browser-launch.mjs";
 
 const site = new URL(process.argv[2] ?? "https://bellummagnum.com/").href,
-  only = process.env.LIVE_CASES?.split(",");
+  only = process.env.LIVE_CASES?.split(","),
+  saved = process.env.LIVE_SAVED;
 // Patience with a machine that draws in software, no test of speed.
 const patience = 300_000,
   readingMs = 90_000;
@@ -35,7 +38,11 @@ async function visit(reads) {
   const browser = await launchBrowser(process.env.PLAY_BROWSER ?? "chromium", { args: glArgs() });
   const faults = [];
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 720 },
+      storageState: saved && existsSync(saved) ? saved : undefined,
+    });
+    const page = await context.newPage();
     page.on("pageerror", (e) => faults.push(`script error: ${e.message}`));
     page.on("crash", () => faults.push("the page crashed"));
     page.on("response", (r) => {
@@ -54,8 +61,10 @@ async function visit(reads) {
     await page.click("#hero-deploy");
     for (;;) {
       const now = await page.evaluate(battle).catch(() => ({}));
-      if (now.started && now.phase === "playing" && now.tick > 60)
+      if (now.started && now.phase === "playing" && now.tick > 60) {
+        if (saved) await context.storageState({ path: saved, indexedDB: true });
         return { seconds: Math.round((Date.now() - pressed) / 1000), ahead: now.ahead, tick: now.tick, worker: now.worker, faults };
+      }
       if (Date.now() - pressed > patience) throw Error(`no battle ${patience / 1000} s after Play: ${JSON.stringify(now).slice(0, 300)}`);
       if (!now.started) await start(page);
       await delay(500);

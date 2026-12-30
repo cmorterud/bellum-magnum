@@ -64,7 +64,7 @@ The live site tests play one battle from a direct link. `node tools/live-play.mj
 
 ## Going back
 
-**Actions → Go back to an earlier release → Run workflow** puts the release before the live one back in about three minutes: the website, the live Worker and the battle servers, together. Leave the box blank, or name an older release by its commit (the one in the game's corner, at least 7 letters). **Only rehearse** does everything but change what is live.
+**Actions → Go back to an earlier release → Run workflow** puts the release before the live one back in about three minutes: the website, the live Worker and the battle servers, together. Leave the box blank, or name an older release by its commit (the one in the game's corner, at least 7 letters). **Only rehearse** does everything but change what is live. When many pull requests are being checked it first waits for a free GitHub machine: 9 minutes in the first practice (30 December 2026), so the way back is one job and waits once.
 
 - **It tests nothing first.** The release was tested when it went out. Its own live tests play it afterwards.
 - **Running battles go on.** Rooms keep the code they started on, as in any deploy. Pages still open on the version you left keep their files for a day; their next online battle asks them to refresh.
