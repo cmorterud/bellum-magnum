@@ -74,8 +74,10 @@ export const bundleBudgets = {
    * Up from 2346 for a turn at the aeroplane's gun (src/gunship.ts, src/gunner-turn.ts), 7 KB on both sides: flying her was only in the
    * mission's download before. She herself still comes later.
    * Up from 2354 for comrades who step aside and a parachute jumper's own pose (src/render/make-way.ts, jumper-pose.ts), 1 KB:
-   * both are part of drawing any soldier. */
-  battleKb: 2355,
+   * both are part of drawing any soldier.
+   * Up from 2355, which main had filled to within 0.2 KB, for the way to the one question after a battle (src/app/results.ts), 0.3 KB:
+   * the question itself (src/app/survey-view.ts) is fetched once the results are up. */
+  battleKb: 2356,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads.
    * Up from 1235 for Fort Vaux on three levels: its rules (lamps, sandbag walls, the plan
