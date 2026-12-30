@@ -90,12 +90,14 @@ const attack: Omit<OffensivePlan, "even"> = {
   zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 3 }, spawnClearance: 14, box: 35, rate: 0.6, shellDamage: 180 },
 };
 // On the longer field each side comes back as far from the flag being fought for as it does
-// today: with the farms and the village further on, further on itself.
+// today: with the farms and the village further on, further on itself. At Frezenberg the
+// Germans come back 11 m further out toward the north end: as near as today's they held it
+// to the last man in 4 battles of 5 (2026-12-30).
 const longPhases: OffensivePlan["phases"] = [
   ...attack.phases.slice(0, 3),
   { flags: ["E"], spawn: { blue: { x: 72, z: -34, half: 26 }, red: { x: 142, z: 31, half: 30 } } },
   { flags: ["F"], spawn: { blue: { x: 72, z: 34, half: 26 }, red: { x: 142, z: -31, half: 30 } } },
-  { flags: ["G"], spawn: { blue: { x: 118, z: -1 }, red: { x: 160, z: -39, half: 25 } }, counterattack: { seconds: 40 } },
+  { flags: ["G"], spawn: { blue: { x: 118, z: -1 }, red: { x: 162, z: -50, half: 20 } }, counterattack: { seconds: 40 } },
 ];
 
 // Ypres as it opens by default: attack and defend (?mode=domination for the
