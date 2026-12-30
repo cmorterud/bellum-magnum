@@ -34,7 +34,7 @@ The owner's private page at `https://bellummagnum.com/health?key=…`, opened wi
 
 ## Which link brought them
 
-A link posted with a clip carries a name: `https://bellummagnum.com/?from=ig-40-soldiers`. Any name of small letters, digits and dashes works, up to 40 long, on every page of the site, and nothing has to be set up first. Use one for each clip and each site, such as `ig-40-soldiers` and `yt-40-soldiers`. `src/came-from.ts` keeps the name with the tab, every event of the visit carries it, and the link a phone sends to its owner's computer takes it along. The page shows the visits, how many were on a phone, how many played and for how long over the last 30 days. Someone who comes back later by typing the address is not counted to the link.
+A link posted with a clip carries a name: `https://bellummagnum.com/?from=ig-40-soldiers`. Any name of small letters, digits and dashes works, up to 40 long, on every page of the site, and nothing has to be set up first. Use one for each clip and each site, such as `ig-40-soldiers` and `yt-40-soldiers`. `src/came-from.ts` keeps the name with the tab, every event of the visit carries it, and the link a phone sends to its owner's computer takes it along. The page shows the visits, how many were on a phone, how many played and for how long over the last 30 days. Someone who comes back later by typing the address is not counted to the link. Every link a player sends with **Invite a friend** (`src/friend-invite.ts`) carries the name `friend`, shown as "A friend's invite", so don't give that name to a link of your own.
 
 ## Where it goes
 

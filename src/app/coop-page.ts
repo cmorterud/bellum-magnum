@@ -34,6 +34,7 @@ import { honoursHTML } from "../round-honours-ui";
 import { casualtyReturn } from "../soldier-record";
 import { isSquadRoom, newSquadRoom, squadLink } from "../coop/squads";
 import { saveStore } from "../save-store";
+import { bindInvite } from "../friend-invite";
 import { ctfOnly, supportsCtf } from "../ctf";
 import { supportsMission, missionOf } from "../missions/scripts";
 import { missionBriefs } from "../missions/brief";
@@ -220,22 +221,12 @@ export function bindMuster() {
   leave.textContent = homeSquad ? "Back to your squad" : battleMode ? "Leave battle" : "Leave squad";
   el("coop-muster").append(leave);
   leave.onclick = leaveRoom;
-  const copy = el("muster-invite") as HTMLButtonElement,
-    field = el("muster-invite-url") as HTMLInputElement,
-    said = el("muster-invite-status");
-  copy.onclick = async () => {
-    field.value = inviteLink(musterLast?.setup);
-    try {
-      await navigator.clipboard.writeText(field.value);
-      field.hidden = true;
-      said.textContent = "Invite link copied.";
-    } catch {
-      field.hidden = false;
-      field.focus();
-      field.select();
-      said.textContent = "Copy the selected link to share it.";
-    }
-  };
+  bindInvite({
+    button: el("muster-invite") as HTMLButtonElement,
+    field: el("muster-invite-url") as HTMLInputElement,
+    said: el("muster-invite-status"),
+    link: () => inviteLink(musterLast?.setup),
+  });
   const listed = el("muster-listed") as HTMLInputElement;
   listed.closest("label")!.hidden = !isSquadRoom(coopRoom!);
   listed.onchange = () => {

@@ -60,10 +60,14 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
 .s-hero .eyebrow { font-size: 14px; font-weight: 700; letter-spacing: .02em; color: var(--brass); }
 .hero-pitch { max-width: 60ch; margin: 22px 0 0; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.6; color: var(--bone); text-shadow: 0 1px 10px #000c; }
 .hero-go { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 28px; }
+.hero-online, .hero-quiet { margin: 14px 0 0; font-size: 15px; color: #d8d2c1; }
+.hero-online::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; background: #7fc98b; }
+:is(.hero-online, .hero-quiet) a { color: #fbf3e2; font-weight: 700; }
+.hero-quiet { max-width: 46ch; }
 .hero-say { min-height: 1.6em; margin: 12px 0 0; color: #f3d49a; }
 
-/* Home: three doors, one for each way to play. */
-.doors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+/* Home: three doors, one for each way to play, and solo the widest. */
+.doors { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 14px; }
 .door { --door: var(--red); position: relative; isolation: isolate; display: flex; min-height: 216px; overflow: hidden; text-decoration: none; background: #0d1717; border-top: 3px solid var(--door); box-shadow: 0 18px 44px #0008; }
 .coop-door { --door: var(--brass); }
 .pvp-door { border-image: linear-gradient(90deg, var(--blue) 50%, var(--foe) 50%) 1; }

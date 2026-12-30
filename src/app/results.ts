@@ -17,6 +17,7 @@ import { casualtyReturn } from "../soldier-record";
 import { ownThenEnemy } from "../team-colors";
 import { headquartersLink, start } from "./battle-flow";
 import { game, roundLedger, setPaused } from "./battle-state";
+import { offerInvite } from "./invite-view";
 import { battlefieldChoices } from "./kit-choice";
 import { fromTheBeginning, keepResume } from "./mission-resume";
 import { missionReturn } from "./mission-view";
@@ -36,6 +37,7 @@ export function showResults(winner: Game["winner"]) {
     tallyReporter.flush(performance.now());
     setTallyAdded({ ...tallyReporter.battle });
   }
+  const invite = offerInvite(result);
   if (game.mission) {
     const told = missionReturn(game);
     keepResume(game);
@@ -48,12 +50,14 @@ export function showResults(winner: Game["winner"]) {
       (told.from ? `<p><button class="secondary" id="mission-over">Start from the beginning</button></p>` : "") +
         told.html +
         next.html +
+        invite.html +
         surveySlot +
         serviceEntry(result, undefined, told.win) +
         otherMaps() +
         table(),
     );
     next.bind();
+    invite.bind();
     askSurvey(result);
     document.getElementById("mission-over")?.addEventListener("click", () => {
       fromTheBeginning();
@@ -75,6 +79,7 @@ export function showResults(winner: Game["winner"]) {
     next.label,
     next.go,
     next.html +
+      invite.html +
       surveySlot +
       holdRunReport() +
       (ending ? endingPassage(ending) : "") +
@@ -86,6 +91,7 @@ export function showResults(winner: Game["winner"]) {
       table(),
   );
   next.bind();
+  invite.bind();
   askSurvey(result);
 }
 
