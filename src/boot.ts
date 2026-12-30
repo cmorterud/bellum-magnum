@@ -47,6 +47,10 @@ else {
   pads.start();
 }
 
+// The safety copy of progress, once the page has what it needs to open (src/safe-copy.ts).
+if (!ahead.misplaced && !ahead.waiting)
+  addEventListener("load", () => setTimeout(() => void import("./safe-copy").then((copy) => copy.startSafeCopy()).catch(() => {}), 500));
+
 const params = new URLSearchParams(location.search);
 // Before the website or the battle reads the choices.
 welcomeNewcomer(saveStore, params);

@@ -41,6 +41,10 @@ Your own soldier wears his rank (src/personal-kit.ts, src/career-insignia.ts): B
 
 Class mastery (src/class-mastery.ts) is kept beside the record under a key of its own (`bellum-magnum.mastery`, src/mastery-record.ts): how many of its deeds each choice has, and which are picked. Unlike rank it changes what a soldier carries, always one thing for another. Deeds (src/mastery-deeds.ts) are written as they are done, so a battle left early keeps them. The server doesn't check that a choice was earned, since none is meant to be stronger; it only takes known ones, one for each class.
 
+## The safety copy
+
+Safari deletes what a page stored after a week of browsing without a visit. So the record and the class choices also go into a cookie that our own server sets (src/safe-copy.ts, worker/safe-copy.ts, `/safe-copy`): sent at the start of a visit and after each battle, and handed back to a browser whose storage was emptied. The server keeps nothing. A page asks before it first sends, so a fresh record never replaces an old copy, and a battle fought before the answer is added to what comes back. It works where the game and its server share an address (bellummagnum.com), and settings are not in it.
+
 ## Kit earned with rank
 
 Each step up the ladder earns one piece of period kit (src/kit-unlocks.ts). All of it is cosmetic: it is drawn on your own soldier only and never changes a weapon or a rule. Everything earned is worn; the record card's buttons take an item off or put it back on (`stowed` in the record).
