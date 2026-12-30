@@ -17,6 +17,8 @@ import type { PackedSoldiers } from "./packed-soldiers";
 export type SimBattle = {
   map: CoopMapId;
   mode: CoopMode;
+  /** A machine-gun car a side (src/gun-cars.ts). */
+  gunCars?: boolean;
   bots: boolean;
   durationTicks: number;
   seed: number;
@@ -54,7 +56,7 @@ export type SimInput = { command: Command; bot?: boolean; walks?: boolean };
 
 export type PageMessage =
   /** The battlefield a start will name: laid out, with its routes, while the page is still building it. */
-  | { type: "prepare"; map: CoopMapId; mode: CoopMode }
+  | { type: "prepare"; map: CoopMapId; mode: CoopMode; gunCars?: boolean }
   /** No battle: only what its ground is made from, for the website's workers (src/site/draw-ahead.ts). */
   | { type: "survey"; map: CoopMapId; mode: CoopMode }
   | { type: "start"; battle: SimBattle }

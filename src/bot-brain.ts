@@ -16,6 +16,7 @@ import { garrisonPost } from "./bot-garrison";
 import { nestBotCommand } from "./bot-nest";
 import { observerBotCommand, observerGoal, observerUnroutable } from "./bot-observer";
 import { botWorkRules, dueOn } from "./ai/scheduler";
+import { gunCarBotCommand } from "./bot-gun-car";
 import { sidecarBotCommand } from "./bot-sidecar";
 import { unstick } from "./bot-unstick";
 import { chargeCommand, startLoneCharge, charging, chargingOver, chargeRules } from "./charge";
@@ -193,6 +194,9 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
   if (p.downed) return downedBotCommand(chooseBotCommand(g, p));
   // In steel plate he comes straight on (src/iron-trooper.ts).
   if (armoured(p)) return ironBotCommand(g, p, () => chooseBotCommand(g, p));
+  // In a gun car on an attack he drives, fires or rides, and nothing else (src/bot-gun-car.ts).
+  const inCar = gunCarBotCommand(g, p);
+  if (inCar) return inCar;
   if (g.mission) return crewBotCommand(g, p, unstick(g, p, chooseBotCommand(g, p)));
   // At a field gun's sights the layer does nothing else (src/bot-field-gun.ts).
   if (p.mountedGun !== undefined && g.emplacements.get(p.mountedGun)?.field)

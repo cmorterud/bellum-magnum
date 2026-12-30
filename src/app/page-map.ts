@@ -15,6 +15,7 @@ import { supportsMission, loadMission, missionOf, missionMap } from "../missions
 import { withLayoutPatch } from "../map-layout-patch";
 import { ordersMap, supportsOrders } from "../orders";
 import { dominationMap } from "../offensive";
+import { gunCarsOffered, takesGunCars, withGunCars } from "../gun-cars";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
 import { publicAsset } from "../public-assets";
@@ -77,7 +78,10 @@ export const pageCoopMode: CoopMode = ctfMode
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
 export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
+// A machine-gun car a side, on trial: ?guncars=1 in a solo battle (src/gun-cars.ts).
+export const gunCars = !coopMode && !editorPatches && (gunCarsOffered || params.get("guncars") === "1") && takesGunCars(laidOut);
 export const map = (() => {
+  if (gunCars) return withGunCars(withLayoutPatch(laidOut));
   if (!editorPatches) return withLayoutPatch(laidOut);
   try {
     return withLayoutPatch(laidOut, editorPatches);
