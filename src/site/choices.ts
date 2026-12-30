@@ -8,6 +8,7 @@ import { loadoutIds, type Loadout } from "../loadouts";
 import { saveKeys, saveStore } from "../save-store";
 import type { Difficulty } from "../sim-types";
 import { fieldById, fields, firstVisitField, lightSize, modeOf, onlySide, sizeIn, type Field, type ModeId, type Side } from "./catalogue";
+import { trialKeys } from "../trial-keys";
 
 export interface Choices {
   field: Field;
@@ -138,7 +139,8 @@ export function deployQuery(c: Choices, extra?: URLSearchParams) {
   // On a basic computer an address without a size means the smallest, so there it always says.
   if ((c.light || c.size !== sizeIn(c.field, c.mode)) && c.mode !== "mission") query.set("teamSize", String(c.size));
   // Settings an address can carry through the website to the battle.
-  for (const key of ["quality", "view", "tanks", "rain", "chip", "style"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
+  for (const key of ["quality", "view", "tanks", "rain", "chip", "style", ...trialKeys])
+    if (extra?.has(key)) query.set(key, extra.get(key)!);
   query.set("play", "1");
   return query;
 }

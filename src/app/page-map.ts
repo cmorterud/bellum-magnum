@@ -21,6 +21,7 @@ import { gunCarsOffered, takesGunCars } from "../gun-cars";
 import { wideFlagsOffered, wideFlagsOf } from "../wide-flags";
 import { editorDraft } from "../map-editor-model";
 import { saveStore } from "../save-store";
+import type { TrialKey } from "../trial-keys";
 import { publicAsset } from "../public-assets";
 import { phoneVisit } from "../phone-visit";
 import type { GameMode } from "../ctf-hud";
@@ -87,7 +88,7 @@ export const pageCoopMode: CoopMode = ctfMode
 export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
 // On trial in a solo battle: ?guncars=1 has a machine-gun car a side (src/gun-cars.ts), ?flagjobs=1 a job at
 // each flag of a lane (src/flag-jobs.ts).
-const tries = (name: string, offered: boolean) => !coopMode && !editorPatches && (offered || params.get(name) === "1");
+const tries = (name: TrialKey, offered: boolean) => !coopMode && !editorPatches && (offered || params.get(name) === "1");
 export const trials = {
   gunCars: tries("guncars", gunCarsOffered) && takesGunCars(laidOut),
   wideFlags: !!wideField,
