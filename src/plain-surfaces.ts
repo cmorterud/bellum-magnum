@@ -9,6 +9,7 @@ const flat = "7f7ffe";
 /** Colour, normal and gloss. A normal left out is flat; six digits are opaque. */
 const averages: Partial<Record<string, string>> = {
   "cut-earth": "c1b29a|7f7ff618",
+  ballast: "544f46",
   "model-atlas": "b9b9b9e8|7878efef|353535ef",
   "weapon-walnut": "5d3b22|8080f276",
   "weapon-steel": "3b3a3b|8080fcad",

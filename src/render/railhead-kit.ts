@@ -3,16 +3,18 @@
 import * as pc from "playcanvas";
 import { railheadBackdrop, railheadSmokeColumns } from "../railhead-backdrop";
 import { railheadTrains } from "../railhead-trains";
-import { ballastBeds, ballastPixels, railheadDrawsBox, railheadYard } from "../railhead-yard";
+import { ballastBeds, railheadDrawsBox, railheadYard } from "../railhead-yard";
 import type { Renderer } from "../rendering";
 import type { CampMesh } from "../painted-builder";
+import type { Work } from "../engine/sliced-work";
 import { campSmokeRules } from "../camp-life";
+import { bakedTextures } from "./baked-textures";
 import type { YardKit } from "./yard-kits";
 
 // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,
 // and the town and railway outside its walls (src/railhead-backdrop.ts):
 // one more that casts no shadow, with the burning town's smoke.
-function* build(self: Renderer): Generator<string> {
+function* build(self: Renderer): Work {
   const upload = (data: CampMesh) => {
     const mesh = new pc.Mesh(self.app.graphicsDevice);
     mesh.setPositions(data.positions);
@@ -30,7 +32,8 @@ function* build(self: Renderer): Generator<string> {
   });
   yield "ballast";
   const stone = new pc.StandardMaterial();
-  stone.diffuseMap = self.texture("railway ballast", 512, 512, () => ballastPixels());
+  yield* bakedTextures(self, "ballast", 512, { diffuse: "railway ballast" });
+  stone.diffuseMap = self.textures.get("railway ballast")!;
   stone.diffuseMap.srgb = true;
   stone.gloss = 0.12;
   stone.update();

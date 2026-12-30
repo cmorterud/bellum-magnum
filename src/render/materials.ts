@@ -22,7 +22,7 @@ import { dullSurface, plainLight } from "../engine/render/plain-light";
 import { plainGroundPS } from "../plain-ground";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "../environment-surface";
 import { finish, type Work } from "../engine/sliced-work";
-import { bakeSurface, battlefieldSurfaces, surfaceSize, weaponBake, type BakeKind, type SurfaceSet } from "../surface-bake";
+import { bakeSurface, battlefieldSurfaces, surfaceSize, weaponBake } from "../surface-bake";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
 import { shadedFigureShapes } from "../figure-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
@@ -35,6 +35,7 @@ import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
 import * as pc from "playcanvas";
 import { airshipKit } from "./map-models";
 import { barkShapes, type ForestGeometry, forestGeometry, type ForestShape } from "../forest-geometry";
+import { bakedTextures, type BakedPixels } from "./baked-textures";
 import { setMaterialChunk } from "../engine/render/shader-chunks";
 import { pixelsPerMetre, wireOpacityPS, wireRules } from "../engine/render/wire-lines";
 import { centredSway, clothSway, flagDroop, rootedSway, swayKinds, windTransformVS, type SwayKind } from "../wind";
@@ -68,40 +69,10 @@ export function texture(self: Renderer, name: string, width: number, height: num
   return self.textures.get(name)!;
 }
 
-type BakedPixels = Partial<SurfaceSet>;
+export { bakedTextures };
+
 function* groundLayerWork(): Work<BakedPixels> {
   return { diffuse: yield* groundLayerPixelsWork() };
-}
-
-// The textures of one bake (src/surface-bake.ts). While a map is built behind
-// the loading cover they are made empty at once, and a worker's pixels fill
-// them before anything is drawn; otherwise the page bakes them here.
-export function* bakedTextures(
-  self: Renderer,
-  kind: BakeKind,
-  size: number | { width: number; height: number },
-  names: Partial<Record<keyof SurfaceSet, string>>,
-  bake: () => BakedPixels | Work<BakedPixels> = () => bakeSurface(kind),
-  repeat = true,
-): Work {
-  const channels = (Object.keys(names) as (keyof SurfaceSet)[]).filter((channel) => !self.textures.has(names[channel]!));
-  if (!channels.length) return;
-  const { width, height } = typeof size === "number" ? { width: size, height: size } : size;
-  if (self.surfaceBaker?.live) {
-    for (const channel of channels)
-      self.surfaceBaker.fill(
-        self.texture(names[channel]!, width, height, () => undefined, repeat),
-        kind,
-        channel,
-      );
-    return;
-  }
-  const made = bake(),
-    set = "next" in made ? yield* made : made;
-  for (const channel of channels) {
-    self.texture(names[channel]!, width, height, () => set[channel], repeat);
-    yield "surfaces";
-  }
 }
 
 // A surface's textures (and, for the ground, the shared earth tile), baked

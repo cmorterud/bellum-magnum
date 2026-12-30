@@ -5,6 +5,7 @@
 // Without a worker (tests, tools, old browsers) the renderer bakes on the page
 // as before: either way the pixels are the same.
 import { architecturalTextures, architecturePixels, architectureSize, type ArchitecturalTexture } from "./architecture-surfaces";
+import { ballastPixels } from "./ballast-surface";
 import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 import { cloakClothPixels } from "./cloak-cloth";
 import { modelSurfaceAtlas } from "./model-surfaces";
@@ -40,6 +41,7 @@ export type BakeKind =
   | "earth"
   | "chalk"
   | "cut-earth"
+  | "ballast"
   | "ground-layers"
   | "foliage"
   | "vehicle-plate"
@@ -80,6 +82,7 @@ export function bakeSurface(kind: BakeKind): SurfaceSet {
     const { detail, normal } = vehiclePlatePixels();
     return { diffuse: detail, normal, gloss: new Uint8Array(0) };
   }
+  if (kind === "ballast") return { diffuse: ballastPixels(), normal: new Uint8Array(0), gloss: new Uint8Array(0) };
   if (kind === "ground-layers") return { diffuse: groundLayerPixels(), normal: new Uint8Array(0), gloss: new Uint8Array(0) };
   if (kind === "foliage") return { diffuse: foliagePixels(), normal: new Uint8Array(0), gloss: new Uint8Array(0) };
   if (kind === "cut-earth") {
