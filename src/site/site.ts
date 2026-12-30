@@ -108,6 +108,12 @@ export function startSite(params: URLSearchParams) {
   sound.listen(root);
 
   let page: Page | undefined, here: SitePage | undefined;
+  const cameBack = () => {
+    record = loadRecord(saveStore);
+    choices.set({ masteries: saveStore.get(saveKeys.mastery) ?? "" });
+    if (here) draw(here);
+  };
+  addEventListener("progress-back", cameBack);
 
   const putAway = () => {
     page?.stop();
@@ -116,6 +122,7 @@ export function startSite(params: URLSearchParams) {
     root.remove();
     scroller.classList.remove("site-open");
     removeEventListener("popstate", travelled);
+    removeEventListener("progress-back", cameBack);
     removeEventListener("scroll", scrolled);
     scrollTo(0, 0);
   };
