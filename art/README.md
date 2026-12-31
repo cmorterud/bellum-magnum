@@ -4,7 +4,8 @@ Each model is a Python script that Blender runs without its window. Players don'
 
 | Script | What | In the game |
 | --- | --- | --- |
-| `smle.py` | The British rifle in the player's own hands | `src/render/blender-gun.ts` |
+| `smle.py`, `gewehr98.py`, `webley.py`... | Every gun in the player's own hands, a script each; `gun_parts.py`, `mauser.py` and `french.py` hold what they share | the table in `src/render/blender-guns.ts` |
+| `scope.py` | The marksmen's telescope, one for every rifle | `fitted` in the same table |
 | `mark_iv.py`, `mark_iv_wreck.py` | The British tank, whole and burst open | `src/render/blender-tank.ts` |
 | `patrol_car.py`, `patrol_car_wreck.py` | The patrol car with its Lewis gun, whole and blown up | `src/render/blender-car.ts` |
 
@@ -33,6 +34,12 @@ Each model is a Python script that Blender runs without its window. Players don'
 - A wreck starts from the whole vehicle's `build()`, then cuts, bends and drops pieces. So it has the same size and stands in the same place.
 - Paint that takes the player's blue must be a little greener than it is red (`#575a3e`): only greens are dyed.
 - Drop faces nobody can see (undersides, inside of the hull) before anything else.
+
+## A gun
+
+- Its parts by group: `body`, `bolt` (what the hand works), `magazine` (what comes off), `clip` and `rounds` (what the hand brings to a rifle, noses up), `loader` (what goes in along the gun: a revolver's six, a pistol's clip). The game moves them as it moved the old ones.
+- Real measures times 1.08, pistols 1.15, so that they fit the game's hands. The sights' line comes first: `SIGHT` in the script and `sight` in the table are the same number.
+- Say in the table what differs from `src/weapon-design.ts`: the height of the bore, the bolt's axis and knob, the trigger, where the left hand and the clip go. Then look at it at the hip, aimed and through the whole reload: `node tools/model-compare.mjs out.png gun:german,rifleman,primary,0.3,0.55`.
 
 What comes from elsewhere needs a licence that allows a public game and a public repository, and a credit in `public/models/README.md`.
 

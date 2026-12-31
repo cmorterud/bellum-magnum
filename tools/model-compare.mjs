@@ -81,9 +81,13 @@ async function side(query) {
       await settle();
     };
     await pose(false);
-    // The hands were made before the model came: once more, now that it is here.
-    await page.evaluate(() => window.sectorRenderReview.range.frame(0.001, 0));
-    await settle();
+    // The hands were made before the model came: wait for it to take its place.
+    if (query) {
+      const costs = () => page.evaluate(() => JSON.stringify(window.sectorRenderReview.range.cost())),
+        before = await costs();
+      for (let i = 0; i < 20 && (await costs()) === before; i++) await page.waitForTimeout(250);
+      await page.evaluate(() => window.sectorRenderReview.range.frame(0.001, 0));
+    }
     for (const aimed of [false, true]) {
       await pose(aimed);
       await shoot();

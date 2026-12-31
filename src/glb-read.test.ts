@@ -19,7 +19,7 @@ const reach = (values: ArrayLike<number>, axis: number) => {
 // The Blender trial's two models (?blender), as art/make.sh packs them.
 it("reads the rifle's moving parts apart", async () => {
   const parts = await readGlb(file("smle.glb"));
-  expect(new Set(parts.map((p) => p.group))).toEqual(new Set(["body", "bolt"]));
+  expect(new Set(parts.map((p) => p.group))).toEqual(new Set(["body", "bolt", "clip", "rounds"]));
   for (const p of parts) {
     const count = p.positions.length / 3;
     expect([p.normals.length / 3, p.uvs.length / 2, p.colors.length / 4]).toEqual([count, count, count]);
