@@ -535,6 +535,12 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
   }
 }
 
+export const steeringRules = {
+  // On his way to a post he stops running to fight an enemy within this,
+  fight: 22,
+  // unless he is under this much fire: then the post comes first.
+  pressed: 0.45,
+};
 export function villageSteering(
   g: Game,
   p: Soldier,
@@ -546,7 +552,11 @@ export function villageSteering(
   const plan = p.villagePlan;
   if (!plan) return;
   const relocating = walkLeft(p, plan.goal) > 1.4 && !holding;
-  if (relocating && targetDistance > 7) {
+  // An enemy this near is fought, not run past; and a man who isn't going
+  // anywhere keeps his rifle up. Four soldiers in ten with an enemy inside
+  // 25 m had it down, half of them standing still (Verdun, 2026-12-31).
+  const fights = targetDistance < steeringRules.fight && p.ammo > 0 && !p.reloadAt && p.suppression < steeringRules.pressed;
+  if (relocating && targetDistance > 7 && !fights && Math.hypot(c.x, c.z) > 0.1) {
     c.aim = false;
     c.sprint = dist(p, plan.goal) > 3 && p.suppression < 0.3;
     if (c.sprint) c.fire = false;
