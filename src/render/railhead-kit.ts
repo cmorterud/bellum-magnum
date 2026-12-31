@@ -3,12 +3,15 @@
 import * as pc from "playcanvas";
 import { railheadBackdrop, railheadSmokeColumns } from "../railhead-backdrop";
 import { railheadTrains } from "../railhead-trains";
-import { ballastBeds, railheadDrawsBox, railheadYard } from "../railhead-yard";
+import { ballastBeds, behindModels, railheadDrawsBox, railheadYard } from "../railhead-yard";
+import { joined, modelledTrains, modelledYard, railwayModel } from "../railway-models";
 import type { Renderer } from "../rendering";
 import type { CampMesh } from "../painted-builder";
 import type { Work } from "../engine/sliced-work";
 import { campSmokeRules } from "../camp-life";
 import { bakedTextures } from "./baked-textures";
+import { propModel } from "./blender-props";
+import type { RollingModel } from "./rolling-stock";
 import type { YardKit } from "./yard-kits";
 
 // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,
@@ -24,12 +27,23 @@ function* build(self: Renderer): Work {
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     return mesh;
   };
+  const { solid, fine } = yard(self);
+  yield "yard";
   const root = self.joint("railhead yard", self.mapRoot);
   root.addComponent("render", {
-    meshInstances: [new pc.MeshInstance(upload(railheadYard(self.map)), self.paintedMaterial(), root)],
+    meshInstances: [new pc.MeshInstance(upload(solid), self.paintedMaterial(), root)],
     castShadows: true,
     receiveShadows: true,
   });
+  if (fine) {
+    yield "fittings";
+    const fittings = self.joint("railhead yard fittings", self.mapRoot);
+    fittings.addComponent("render", {
+      meshInstances: [new pc.MeshInstance(upload(fine), self.paintedMaterial(), fittings)],
+      castShadows: false,
+      receiveShadows: true,
+    });
+  }
   yield "ballast";
   const stone = new pc.StandardMaterial();
   yield* bakedTextures(self, "ballast", 512, { diffuse: "railway ballast" });
@@ -58,4 +72,17 @@ function* build(self: Renderer): Work {
   };
 }
 
-export const railheadKit: YardKit = { build, drawsBox: railheadDrawsBox, rolls: railheadTrains };
+/** From the models made in Blender where they came, or the shapes made in code. */
+function yard(self: Renderer): { solid: CampMesh; fine?: CampMesh } {
+  const parts = propModel(railwayModel);
+  if (!parts) return { solid: railheadYard(self.map) };
+  const models = modelledYard(parts, self.map),
+    behind = behindModels();
+  return { solid: joined(models.solid, behind.solid), fine: joined(models.fine, behind.low) };
+}
+function trains(): RollingModel[] {
+  const parts = propModel(railwayModel);
+  return parts ? modelledTrains(parts).map(({ mesh, ...rest }) => ({ ...rest, mesh: mesh.solid, fine: mesh.fine })) : railheadTrains();
+}
+
+export const railheadKit: YardKit = { build, drawsBox: railheadDrawsBox, rolls: trains };

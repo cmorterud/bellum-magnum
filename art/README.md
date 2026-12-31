@@ -18,7 +18,8 @@ Each model is a Python script that Blender runs without its window. They go to p
 | `soldier_kit.py` (`kit_shapes.py`) | Soldiers' helmets, hats and kit, for every army and class | `src/soldier-kit-models.ts` puts them on, `src/blender-soldier.ts` loads them |
 | `sandbags.py` | Filled bags, pressed as cloth | `src/bag-walls.ts` stacks them into walls |
 | `trench.py` | Boards, stakes, iron, hurdles, concrete and duckboards, whole and broken | `src/trench-walls.ts` lays them against a trench's bank |
-| `props.py` | Logs, stumps, barrels and broken stone | `src/scenery-props.ts` stacks them, and nails crates from the trench's boards |
+| `props.py` | Logs, stumps, barrels, cartwheels and broken stone | `src/scenery-props.ts` stacks them, and nails crates and carts from the trench's boards |
+| `railway.py` | Railhead's goods yard: wagons, engines, rails, footbridge, cranes, sheds and walls | `src/railway-models.ts` stands each where the map has it, for `src/render/railhead-kit.ts` |
 | `trees.py` | Trunks a barrage broke off, and the boughs left on them | `src/shelled-trees.ts` takes the place of those of `src/forest-geometry.ts` |
 | `wall_breaks.py`, `timber_breaks.py` (with `breaks.py`) | A brick or timber bay of a house, whole or with a window or a door, broken in each of the ways made ahead | `src/preset-walls.ts`; the rules are `src/wall-presets.ts` |
 | `far_ruins.py`, `far_town.py`, `far_guns.py`, `far_balloons.py` (with `far_kit.py`) | What stands past the edge of a battlefield: shelled villages and woods, the edge of Mons, the gun batteries, kite balloons | `src/beyond-places.ts` says where, `src/beyond-models.ts` lays them, `src/render/beyond-models.ts` loads them |
@@ -62,6 +63,7 @@ Each model is a Python script that Blender runs without its window. They go to p
 - Its parts by group: `body`, `bolt` (what the hand works), `magazine` (what comes off), `clip` and `rounds` (what the hand brings to a rifle, noses up), `loader` (what goes in along the gun: a revolver's six, a pistol's clip, a shell). Two guns have more: `cover` (the MG 08/15's lid), and `link` and `block` (the Luger's toggle). The game moves them as it moved the old ones.
 - Real measures times 1.08, pistols 1.15, so that they fit the game's hands. The sights' line comes first: `SIGHT` in the script and `sight` in the table are the same number.
 - Say in the table what differs from `src/weapon-design.ts`: the height of the bore, the bolt's axis and knob, the trigger, where the left hand and the clip go. `fitted` hangs something more on a gun (a telescope, the periscope's frame), and `bayonet` fixes a blade at the muzzle. Then look at it at the hip, aimed and through the whole reload: `node tools/model-compare.mjs out.png gun:german,rifleman,primary,0.3,0.55`.
+- One pair of hands serves every gun, closed round each one's own shape. Say in `plans` (`tools/gun-holds.ts`) where they go on a new gun, then run `npm run holds`; run it again whenever a gun's shape or the hand changes. A test checks that palms and fingers touch.
 
 ## Scenery
 
@@ -73,6 +75,7 @@ There is a lot of it, so what it costs to draw comes first (`npm run check:drawi
 - Mark what needs no shadow of its own `fine`: a plain block or the earth behind casts for it.
 - Use a material the game has. Wood goes in the one of its posts and planks (`likeCube` in `src/render/materials.ts`), and draws together with them. That picture's grain runs up it: `along_grain()` in `sandbags.py` turns it for a piece laid along.
 - A plain patch of a texture still needs places that run both ways. All on one point, the light has no slope to go by and the face turns black.
+- One place's own pieces (`railway.py`) come in one file, fetched only there: `of` in `src/render/blender-props.ts`. Such a script says `MANY_PIECES = True`, which joins a group before its edges are smoothed, and may have `shades()` for its own shade and wear and `exported()` to leave out a side that is another's twin or mirror; the game lays that side again.
 - Battles wait up to 5 seconds for these models before they are laid out (`src/render/blender-props.ts`), then use the shapes made in code for good.
 
 ### Past the edge of the field

@@ -6,6 +6,7 @@ import type { ModelSurface } from "../model-surfaces";
 import { modelUV } from "../model-surfaces";
 import { armLengths } from "../weapons";
 import {
+  type Bend,
   viewGripFrame,
   viewHandGeometry,
   type HandSide,
@@ -16,6 +17,8 @@ import {
 } from "../view-hand";
 import { sleeveGeometry, wristGeometry, type SleeveCut } from "../view-sleeve";
 import { bendHand } from "../blender-hand";
+import { gunHold } from "../gun-holds";
+import { blenderGun } from "./blender-guns";
 import { handsInTime, handsModel } from "./held-models";
 import type { Renderer } from "../rendering";
 import type { SurfaceBaker } from "../surface-bake";
@@ -26,8 +29,17 @@ export interface ViewHand {
   /** What the hand holds: the weapon's own frame at the grip. The skin is its child. */
   frame: pc.Entity;
   skin: pc.Entity;
-  pose: ViewHandPose;
+  pose: ViewHandPose | OwnHold;
+  /** How it lies on the gun in it, if that gun has a hold of its own. */
+  own?: OwnHold;
   /** The wrist in the grip's frame, and the hand's turn there, easing between poses. */
+  wrist: pc.Vec3;
+  turn: pc.Quat;
+}
+
+/** A hand closed round one gun (src/gun-holds.ts), its wrist about that gun's grip point. */
+export interface OwnHold {
+  mesh: pc.Mesh;
   wrist: pc.Vec3;
   turn: pc.Quat;
 }
@@ -79,15 +91,44 @@ export const lateHands = (self: Renderer, baker: SurfaceBaker) =>
       late.delete(side + pose);
     });
 
+const turnOf = ({ x, y, z }: Pick<ViewGripFrame, "x" | "y" | "z">) => {
+  const turn = new pc.Mat4();
+  turn.data.set([...x, 0, ...y, 0, ...z, 0, 0, 0, 0, 1]);
+  return new pc.Quat().setFromMat4(turn);
+};
+const holdMesh = (self: Renderer, made: NonNullable<ReturnType<typeof handsModel>>, side: HandSide, file: string, bend: Bend) =>
+  self.modelMesh(`blender-hand-${side}-${file}`, () =>
+    onSurface(bendHand(made, side, side === "left" ? "cradle" : "trigger", bend), "skin"),
+  );
+/** Bends the hands to the guns a player carries before the battle: some 7 ms a hand, a stop after each. */
+export function* closeHands(self: Renderer, weapons: readonly (string | undefined)[]) {
+  const made = handsModel();
+  for (const file of new Set(weapons.map((weapon) => blenderGun(weapon)?.file)))
+    for (const side of ["left", "right"] as const) {
+      const hold = made && file && gunHold(file, side);
+      if (!hold) continue;
+      holdMesh(self, made, side, file, hold.bend);
+      yield "soldiers";
+    }
+}
+/** The hands made in Blender close round this gun: `at` is where the game has each of them hold it, in the gun's frame. */
+export function closeOnGun(self: Renderer, hands: readonly [ViewHand, ViewHand], file: string, at: readonly [pc.Vec3, pc.Vec3]) {
+  const made = handsModel();
+  if (!made) return;
+  hands.forEach((hand, i) => {
+    const hold = gunHold(file, hand.side);
+    if (!hold) return;
+    hand.own = { mesh: holdMesh(self, made, hand.side, file, hold.bend), wrist: new pc.Vec3(...hold.wrist).sub(at[i]), turn: turnOf(hold) };
+  });
+}
+
 const grips = new Map<string, { wrist: pc.Vec3; turn: pc.Quat }>();
 function gripOf(side: HandSide, pose: ViewHandPose) {
   const key = side + pose;
   let grip = grips.get(key);
   if (!grip) {
-    const { x, y, z, wrist }: ViewGripFrame = viewGripFrame(side, pose);
-    const turn = new pc.Mat4();
-    turn.data.set([...x, 0, ...y, 0, ...z, 0, 0, 0, 0, 1]);
-    grips.set(key, (grip = { wrist: new pc.Vec3(...wrist), turn: new pc.Quat().setFromMat4(turn) }));
+    const frame = viewGripFrame(side, pose);
+    grips.set(key, (grip = { wrist: new pc.Vec3(...frame.wrist), turn: turnOf(frame) }));
   }
   return grip;
 }
@@ -153,13 +194,13 @@ export function fitViewArms(
  * frames. `unroll` turns the hand back (degrees about the bore) against a grip
  * frame that rolls: a lifted bolt turns in the fingers, not the whole arm.
  */
-export function setViewHand(self: Renderer, hand: ViewHand, pose: ViewHandPose, dt: number, unroll = 0) {
-  if (handIsLate(hand.side, pose)) pose = hand.pose;
+export function setViewHand(self: Renderer, hand: ViewHand, pose: ViewHandPose | OwnHold, dt: number, unroll = 0) {
+  if (typeof pose === "string" && handIsLate(hand.side, pose)) pose = hand.pose;
   if (pose !== hand.pose) {
     hand.pose = pose;
-    hand.skin.render!.meshInstances[0].mesh = viewHandMesh(self, hand.side, pose);
+    hand.skin.render!.meshInstances[0].mesh = typeof pose === "string" ? viewHandMesh(self, hand.side, pose) : pose.mesh;
   }
-  const grip = { ...gripOf(hand.side, pose) },
+  const grip = typeof pose === "string" ? { ...gripOf(hand.side, pose) } : { wrist: pose.wrist, turn: pose.turn },
     k = 1 - Math.exp(-26 * dt);
   if (unroll) {
     const back = new pc.Quat().setFromEulerAngles(0, 0, -unroll);

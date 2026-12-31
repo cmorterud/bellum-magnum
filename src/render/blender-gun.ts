@@ -7,7 +7,7 @@ import type { FactionId } from "../loadouts";
 import { askForModel, blenderShown, modelHere } from "../model-files";
 import type { GlbPart } from "../glb-read";
 import type { Renderer } from "../rendering";
-import { type BlenderGun, blenderGun, gunFiles, type OwnGun } from "./blender-guns";
+import { type BlenderGun, blenderGun, gunFiles } from "./blender-guns";
 import { type GunSurface, joined, metalPeak, shifted, surfaceOf } from "./blender-join";
 import type { FirstPersonRig, SoldierRig } from "./shared";
 
@@ -116,7 +116,7 @@ export function fitBlenderGun(
     source,
     faction,
   }: { root: pc.Entity; rifle: pc.Entity; keep: Set<pc.GraphNode>; source: SoldierRig; faction?: FactionId },
-): OwnGun | undefined {
+): BlenderGun | undefined {
   if (!blenderShown("held")) return undefined;
   const found = gunFor(self, self.activeGame?.localPlayer?.weaponId, () => {
     // It came after the rig was made.

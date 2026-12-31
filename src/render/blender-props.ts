@@ -5,25 +5,31 @@
 import { bagModel } from "../bag-walls";
 import type { Work } from "../engine/sliced-work";
 import { inGoodTime } from "../in-good-time";
+import type { MapDefinition } from "../map";
+import { type Dressing, mapTraits } from "../map-traits";
 import { askForModel, blenderShown, modelHere } from "../model-files";
 import { type PropPart, propParts } from "../prop-parts";
+import { railwayModel } from "../railway-models";
 import { propsModel } from "../scenery-props";
 import { treesModel } from "../shelled-trees";
 import { trenchModel } from "../trench-walls";
 
-const props = [bagModel, trenchModel, propsModel, treesModel];
+const everywhere = [bagModel, trenchModel, propsModel, treesModel];
+/** What only one place shows is fetched only there. */
+const of: Partial<Record<Dressing, string>> = { "railhead-yard": railwayModel };
 
-/** Whether the battle that stands was laid out with them. */
-let inTime = false;
-export function* awaitPropModels(): Work {
+/** Those that the battle that stands was laid out with. */
+let inTime: ReadonlySet<string> = new Set();
+export function* awaitPropModels(map: Pick<MapDefinition, "id">): Work {
   if (!blenderShown("ground")) return;
+  const props = [...everywhere, ...(mapTraits(map).dressing ?? []).flatMap((place) => of[place] ?? [])];
   if (!props.every(modelHere)) yield inGoodTime(Promise.all(props.map(askForModel)));
-  inTime = props.every(modelHere);
+  inTime = new Set(props.filter(modelHere));
 }
 const sorted = new Map<string, ReadonlyMap<string, PropPart>>();
 /** A model's parts by name, if it is wanted and came in time. */
 export function propModel(name: string) {
-  const parts = inTime ? modelHere(name) : undefined;
+  const parts = inTime.has(name) ? modelHere(name) : undefined;
   if (parts && !sorted.has(name)) sorted.set(name, propParts(parts));
   return sorted.get(name);
 }

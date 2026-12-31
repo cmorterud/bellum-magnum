@@ -49,11 +49,12 @@ const thumbRoot: V = [-0.019, -0.008, -0.02],
 const fingerFlat: V = [1.04, 1.08, 1.18],
   thumbFlat: V = [1, 1.1, 1.3];
 
-// Degrees each finger bends at its three joints, and the way the thumb's
-// three bones point.
-interface Bend {
+/** Degrees each finger bends at its three joints, and the way the thumb's three bones point. */
+export interface Bend {
   fingers: readonly [V, V, V, V];
   thumb: readonly [V, V, V];
+  /** Degrees each finger leans to the little finger's side, if not as it does by itself. */
+  lean?: readonly [number, number, number, number];
   /** The way the thumbnail faces: away from the fingers, unless it lies along something. */
   nail?: V;
 }
@@ -195,15 +196,16 @@ export interface Skeleton {
   // Outward (back of the hand) direction of each digit's bones.
   backs: V[][];
 }
-export function skeleton(pose: ViewHandPose): Skeleton {
-  const bend = bends[pose],
+export const bendOf = (pose: ViewHandPose): Bend => bends[pose];
+export function skeleton(pose: ViewHandPose | Bend): Skeleton {
+  const bend = typeof pose === "string" ? bends[pose] : pose,
     digits: Bone[][] = [],
     backs: V[][] = [];
   fingerBones.forEach(({ knuckle, bones, radii, splay }, f) => {
     let at = knuckle,
       angle = 0;
     // Curled fingers close together; only an open hand spreads them.
-    const spread = ((splay * Math.PI) / 180) * (1 - 0.9 * clamp(bend.fingers[f][0] / 50));
+    const spread = ((bend.lean?.[f] ?? splay * (1 - 0.9 * clamp(bend.fingers[f][0] / 50))) * Math.PI) / 180;
     const chain: Bone[] = [],
       back: V[] = [];
     bones.forEach((length, i) => {

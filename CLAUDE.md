@@ -73,6 +73,7 @@ A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and
 | Co-op or the Worker | `npm run check:coop`, and `npm run sim:coop -- --maps fort-vaux` |
 | A map picture's or clip's camera or staging | Nothing to retake by hand: README media films it after the merge ([docs/RENDER_REVIEW.md](docs/RENDER_REVIEW.md#keeping-pictures-and-films-current)) |
 | A shader, or what a material is made with | `npm run programs`, which records the shaders made ahead for a first visit (`src/program-list.json`) |
+| The shape of a gun in the player's hands, or of the hand | `npm run holds`, which closes the hands round each gun again (`tools/gun-holds.ts`) |
 | Models, scenery, soldiers or shadows | `npm run check:drawing -- <map>` on a build (`--groups` says what the triangles go to) |
 | `tools/` | `npm run check:tools` and `npm run test:pages` |
 | The website, the way into a battle, or anything a battle does before it starts | `node tools/ahead-check.mjs` on a build: the battle built behind the website must stay silent, and Play must open one whatever happens to it |

@@ -18,7 +18,7 @@ import { viewReloadPlan } from "../view-reload";
 import { gatherMud, mudCover } from "../uniform-mud";
 import type { ViewHandPose } from "../view-hand";
 import { viewCopy } from "./view-copy";
-import { fitViewArms, leanToReach, reachViewArm, setViewHand } from "./view-arms";
+import { closeOnGun, fitViewArms, leanToReach, type OwnHold, reachViewArm, setViewHand } from "./view-arms";
 import { isKitFaction, looksFor } from "../soldier-kit";
 import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
 import { angleDelta } from "../awareness";
@@ -311,6 +311,11 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
     ),
   );
   const own = fitBlenderGun(self, { root, rifle, keep: keepView, source, faction });
+  if (own && hands)
+    closeOnGun(self, hands, own.file, [
+      supportHand.getLocalPosition(),
+      new pc.Vec3(...(own.trigger ?? source.design?.trigger ?? ([0, -0.03, 0.14] as const))),
+    ]);
   self.mergeRigidParts(rifle, keepView, true);
   // The last hand's breadth of barrel, which glows when it gets hot.
   const heatGlow = self.heatGlow(rifle, (source.design?.muzzle ?? -0.7) + 0.07, 0.042, 0.14);
@@ -636,7 +641,8 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   // On his back: out of view, not scaled away (keeps the meshes in their batches).
   if (slung) rig.rifle.setLocalPosition(0, -4, 0);
   const left = slung ? new pc.Vec3(-0.3, -0.62, -0.14) : rig.rifle.getLocalTransform().transformPoint(rig.supportHand.getLocalPosition());
-  if (rig.hands) setViewHand(self, rig.hands[0], working?.left.pose ?? (p.weapon === "flamethrower" ? "grip" : "cradle"), dt);
+  if (rig.hands)
+    setViewHand(self, rig.hands[0], working?.left.pose ?? rig.hands[0].own ?? (p.weapon === "flamethrower" ? "grip" : "cradle"), dt);
   if (working) leanToReach(rig, 0, left);
   reachViewArm(self, rig, 0, left);
   let right = rig.rifle
@@ -685,7 +691,9 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   if (rig.hands) {
     const cycling = boltMotion(p, tick),
       service = p.weapon === "serviceRifle";
-    const wanted: ViewHandPose = throwing?.held
+    // On the gun: closed round this one's own stock.
+    const own = club ? undefined : rig.hands[1].own;
+    const wanted: ViewHandPose | OwnHold = throwing?.held
       ? "grenade"
       : loading?.clip
         ? loading.clip.pressing
@@ -705,9 +713,9 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
                 : "fist"
               : cycling && !cycling.pump && !gesture
                 ? "pinch"
-                : gesture || sprint > 0.5 || change.active || p.melee
+                : gesture
                   ? "grip"
-                  : "trigger";
+                  : (own ?? (sprint > 0.5 || change.active || p.melee ? "grip" : "trigger"));
     setViewHand(
       self,
       rig.hands[1],

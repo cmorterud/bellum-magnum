@@ -145,6 +145,37 @@ function waterCrane(b: Builder, x: number, z: number, h: number, toward: 1 | -1)
   b.frustum([x, y0 + h - 0.05, z], [0, 1, 0], 0.08, 0.02, 0.2, 6, "#29322e");
 }
 
+// The shed roof beyond, falling away from the yard.
+function shedRoof(b: Builder, s: number) {
+  const h = railheadRules.wallHeight,
+    t = 1;
+  const out = s * (half + t),
+    far = s * (half + 9);
+  quad(
+    b,
+    [
+      [out, y0 + h + 0.12, -half - t],
+      [far, y0 + h - 1.2, -half - t],
+      [far, y0 + h - 1.2, half + t],
+      [out, y0 + h + 0.12, half + t],
+    ],
+    "#4a4b4c",
+    [s * (half + 4), y0, 0],
+  );
+  for (let z = -half; z < half; z += 0.9)
+    quad(
+      b,
+      [
+        [out, y0 + h + 0.13, z],
+        [far, y0 + h - 1.19, z],
+        [far, y0 + h - 1.19, z + 0.06],
+        [out, y0 + h + 0.13, z + 0.06],
+      ],
+      "#3b3c3d",
+      [s * (half + 4), y0, z],
+    );
+}
+
 // The yard walls. Behind each spawn a brick goods shed backs onto the yard;
 // north and south, a close-boarded fence with double gates where the sidings
 // run out. Every face stays on the yard side of its collider.
@@ -167,32 +198,7 @@ function walls(b: Builder) {
     }
     // Brick courses as faint bands.
     for (let y = 0.7; y < h; y += 0.45) b.box(x - s * 0.502, y0 + y, 0, 0.004, 0.02, half * 2, "#62362a");
-    // The shed roof beyond, falling away from the yard.
-    const out = s * (half + t),
-      far = s * (half + 9);
-    quad(
-      b,
-      [
-        [out, y0 + h + 0.12, -half - t],
-        [far, y0 + h - 1.2, -half - t],
-        [far, y0 + h - 1.2, half + t],
-        [out, y0 + h + 0.12, half + t],
-      ],
-      "#4a4b4c",
-      [s * (half + 4), y0, 0],
-    );
-    for (let z = -half; z < half; z += 0.9)
-      quad(
-        b,
-        [
-          [out, y0 + h + 0.13, z],
-          [far, y0 + h - 1.19, z],
-          [far, y0 + h - 1.19, z + 0.06],
-          [out, y0 + h + 0.13, z + 0.06],
-        ],
-        "#3b3c3d",
-        [s * (half + 4), y0, z],
-      );
+    shedRoof(b, s);
   }
   for (const s of [-1, 1]) {
     const z = s * (half + t / 2);
@@ -255,4 +261,24 @@ export function railheadYard(map: MapDefinition): CampMesh {
   walls(b);
   beyond(b);
   return b.mesh;
+}
+
+/**
+ * What goes with the models made in Blender (src/railway-models.ts), which
+ * bring the rest: the dark body behind the walls' faces and what shows over
+ * them, and apart from it what is too low to cast a shadow.
+ */
+export function behindModels(): { solid: CampMesh; low: CampMesh } {
+  const b = new Builder(),
+    low = new Builder(),
+    h = railheadRules.wallHeight;
+  for (const s of [-1, 1]) {
+    b.box(s * (half + 0.54), y0, 0, 0.98, h, half * 2 + 2, "#653627");
+    b.box(0, y0, s * (half + 0.54), half * 2 + 2, h - 0.15, 0.98, "#2f261e");
+    shedRoof(b, s);
+  }
+  beyond(b);
+  for (const x of railheadRules.sidings) ballast(low, x, 1.55, half, x, 2200);
+  lightRailway(low);
+  return { solid: b.mesh, low: low.mesh };
 }
