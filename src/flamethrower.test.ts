@@ -194,6 +194,7 @@ test("a man whose class has no pistol gets his own gun back when he drops the ki
   const { g, p, issuedPrimary } = field();
   delete p.inventory!.sidearm;
   p.ammo = 0;
+  g.step(idle());
   g.step({ ...idle(), interact: true });
   expect(p.flameKit).toBeUndefined();
   expect(p).toMatchObject({ weapon: issuedPrimary.kind, weaponId: issuedPrimary.id, ammo: 12, reserve: 39, equippedSlot: "primary" });

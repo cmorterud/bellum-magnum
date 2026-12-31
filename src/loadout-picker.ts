@@ -197,7 +197,7 @@ const signatures: Record<SoldierClass, string[]> = {
     "Grenade bag: four grenades, where everybody else has two",
     "No pistol and no bayonet",
   ],
-  sniper: ["Anyone you wound is marked for your whole side for six seconds", "A cloth cover makes your helmet harder to see"],
+  sniper: ["Anyone you wound is marked for your whole side for six seconds", "A cloth hood makes you harder to see"],
   gunner: ["Ammo box: friends within 8 m of you get ammo every 3 s, and a grenade every 30 s"],
   medic: [
     "Saves a downed friend in 1.5 s instead of 4, with 70 health instead of 30",
