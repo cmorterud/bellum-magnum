@@ -2,9 +2,9 @@ import { mapCards } from "../src/maps/cards";
 import { saveKeys } from "../src/save-store";
 import { stillPlayingMs } from "../src/playing-now";
 
-// The owner's page at /playing: who is in a battle now and today's count.
+// The owner's page at /health/playing: who is in a battle now and today's count.
 // Served by the Worker, not built with the site, so nobody gets even the
-// page without the private link (worker/playing-now.ts).
+// page without signing in (worker/owner-only.ts).
 const names = Object.fromEntries(mapCards.map((card) => [card.id, card.name]));
 
 const style = `
@@ -65,6 +65,13 @@ function show({ at, now, today, last }) {
     return row;
   }));
 }
+// The private link's key, when there is one, goes along with every question.
+const ask = (path, more, method = "GET") => fetch(path + "?" + new URLSearchParams([...new URLSearchParams(location.search), ...Object.entries(more)]), { method, cache: "no-store", redirect: "manual" }).then((reply) => {
+  // Sent to the sign-in page: the sign-in ran out, so go there.
+  if (reply.type === "opaqueredirect") location.reload();
+  if (!reply.ok) throw Error(reply.status);
+  return reply;
+});
 let asking = false;
 async function look() {
   if (asking || document.hidden) return;
@@ -72,8 +79,7 @@ async function look() {
   try {
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
-    const reply = await fetch("/playing/data" + location.search + "&since=" + midnight.getTime(), { cache: "no-store" });
-    if (!reply.ok) throw Error("down");
+    const reply = await ask("/health/playing/data", { since: midnight.getTime() });
     show(await reply.json());
     el("problem").hidden = true;
   } catch {

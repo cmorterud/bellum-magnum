@@ -25,8 +25,8 @@ import type { PlayingEnv } from "./playing-now";
 import type { SurveyEnv } from "./survey";
 import type { ErrorWatchEnv } from "./trouble";
 
-// The owner's page at /health and its numbers at /health/data, opened with the
-// same private link as /playing (worker/owner-only.ts, docs/HEALTH.md).
+// The owner's page at /health and its numbers at /health/data, for the
+// owner alone (worker/owner-only.ts, docs/HEALTH.md).
 export interface HealthEnv
   extends Pick<PlayingEnv, "PLAYING_NOW">,
     Pick<BattlePlaceEnv, "BATTLES">,
