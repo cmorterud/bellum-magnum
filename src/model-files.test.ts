@@ -15,6 +15,15 @@ const limits = {
 };
 const models: Record<string, keyof typeof limits> = {
   smle: "held",
+  gewehr98: "held",
+  webley: "held",
+  lewis: "held",
+  kar98az: "held",
+  mauser1903: "held",
+  berthier: "held",
+  berthier_carbine: "held",
+  lebel: "held",
+  tankgewehr: "held",
   mark_iv_wreck: "vehicle",
 };
 // The friend's church was not packed by art/pack.py.

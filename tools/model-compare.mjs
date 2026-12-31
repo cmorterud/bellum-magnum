@@ -1,6 +1,7 @@
 // Today's model beside the one made in Blender (art/), in the real game and
 // the comic look: `node tools/model-compare.mjs <out.png> <what> [dist]` on a build.
 //   gun:british,rifleman,primary       in the player's hands, at the hip and aimed
+//   gun:british,rifleman,primary,0.5   and halfway through a reload; as many moments as you like
 //   wreck:mark-iv                      the first such tank in the field, destroyed
 //   at:x,y,z,tx,ty,tz                  a camera, metres above the ground under each point
 // COMPARE_MAP picks the battlefield (spring-offensive), CHROME_PATH the browser.
@@ -56,6 +57,7 @@ async function side(query) {
       if (c !== battle && !battle.parentElement.isSameNode(c.parentElement)) c.parentElement.style.display = "none";
   });
   const shots = [],
+    cost = [],
     shoot = async () => {
       shots.push((await page.screenshot({ timeout: 120_000 })).toString("base64"));
       console.log(`${query ? "Blender" : "today"}: picture ${shots.length}`);
@@ -64,20 +66,33 @@ async function side(query) {
   /** Long enough for a model asked for by the last picture to come. */
   const settle = () => page.waitForTimeout(1200);
   if (kind === "gun") {
-    const [faction, kit, slot = "primary"] = rest.split(",");
-    for (const aimed of [null, false, true]) {
+    const [faction, kit, slot = "primary", ...loads] = rest.split(",");
+    const pose = async (aimed, load) => {
       await page.evaluate(
-        ([f, k, s, a]) => {
+        ([f, k, s, a, load]) => {
           const { range } = window.sectorRenderReview;
-          range.stand(f, k, s, a, { distance: 25, hp: 100, height: 1.25 });
+          if (!load || load.first) range.stand(f, k, s, a, { distance: 25, hp: 100, height: 1.25, still: true });
+          if (load) range.load(load.at);
           window.filmClock += 17;
-          range.frame(0.5, 0);
+          range.frame(load ? 0.001 : 0.5, 0);
         },
-        [faction, kit, slot, !!aimed],
+        [faction, kit, slot, aimed, load],
       );
       await settle();
-      if (aimed !== null) await shoot();
+    };
+    await pose(false);
+    // The hands were made before the model came: once more, now that it is here.
+    await page.evaluate(() => window.sectorRenderReview.range.frame(0.001, 0));
+    await settle();
+    for (const aimed of [false, true]) {
+      await pose(aimed);
+      await shoot();
     }
+    for (const [i, at] of loads.entries()) {
+      await pose(false, { at: Number(at), first: !i });
+      await shoot();
+    }
+    cost.push(await page.evaluate(() => window.sectorRenderReview.range.cost()));
   } else if (kind === "wreck") {
     await film({ x: 0, y: 3, z: 0, tx: 5, ty: 1, tz: 5, fov: 55 });
     await settle();
@@ -108,7 +123,7 @@ async function side(query) {
     await shoot();
   }
   await browser.close();
-  return shots;
+  return { shots, cost: cost[0] };
 }
 
 try {
@@ -116,9 +131,10 @@ try {
   const browser = await open(),
     page = await browser.newPage({ viewport: { width: 1932, height: 600 } });
   const cell = (png) => `<img src="data:image/png;base64,${png}">`;
+  const said = (c) => (c ? `<small>: ${c.triangles.toLocaleString("en")} triangles in ${c.draws} pieces</small>` : "");
   await page.setContent(
-    `<style>body{margin:0;display:grid;grid-template-columns:960px 960px;gap:12px;background:#fff;font:700 28px sans-serif;color:#222}img{width:960px;display:block}p{margin:10px 14px 0}</style>
-    <p>Today, made by code</p><p>Made in Blender</p>${today.map((png, i) => cell(png) + cell(blender[i])).join("")}`,
+    `<meta charset="utf-8"><style>body{margin:0;display:grid;grid-template-columns:960px 960px;gap:12px;background:#fff;font:700 28px sans-serif;color:#222}img{width:960px;display:block}p{margin:10px 14px 0}small{font-weight:400}</style>
+    <p>Today, made by code${said(today.cost)}</p><p>Made in Blender${said(blender.cost)}</p>${today.shots.map((png, i) => cell(png) + cell(blender.shots[i])).join("")}`,
   );
   await mkdir(dirname(resolve(out)), { recursive: true });
   await page.screenshot({ path: out, fullPage: true });

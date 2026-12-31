@@ -1,4 +1,5 @@
 """python look.py <in.blend> <out folder> [name ...]: quick pictures of a model."""
+import importlib
 import math
 import sys
 
@@ -46,6 +47,7 @@ views = {
     "action": ((-0.22, 0.30, 0.22), (0, 0.06, 0.04), 40),
     "right": ((0.34, 0.24, 0.30), (0, 0.05, 0.06), 42),
     "nose": ((-0.22, 0.24, -0.50), (0, 0.07, -0.63), 34),
+    "clip": ((0.03, 0.09, 0.16), (0, 0.035, 0), 45),
     "side": ((1.6, 0.05, -0.08), (0, 0.03, -0.08), 45),
 }
 if "wreck" in path:
@@ -56,9 +58,14 @@ if "wreck" in path:
                 n.inputs[6].default_value = (2.2, 2.2, 2.2, 1)
         b.inputs["Roughness"].default_value = 0.9
     views = {"left": ((-6.5, 3.4, -5.0), (0, 1.2, -0.2), 46), "right": ((6.2, 4.2, -4.6), (0, 1.2, -0.2), 46), "top": ((-2.6, 5.2, -3.4), (0, 1.9, -0.5), 46), "back": ((-6.0, 2.6, 5.6), (0, 1.2, 0.4), 46)}
+model = importlib.import_module(path.rsplit("/", 1)[-1].removesuffix(".blend"))
+views = {**views, **getattr(model, "VIEWS", {})}
 for name, (eye, at, lens) in views.items():
     if only and name not in only:
         continue
+    # The clip and its rounds only show while reloading, and have a picture of their own.
+    for ob in s.objects:
+        ob.hide_render = ob.type == "MESH" and (ob.name in ("clip", "rounds", "loader")) != (name == "clip")
     cam = bpy.data.objects.new(name, bpy.data.cameras.new(name))
     s.collection.objects.link(cam)
     cam.location = to_blender(eye)

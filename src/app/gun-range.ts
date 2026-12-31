@@ -1,10 +1,13 @@
 // A firing range for checking how a shot feels, frame by frame: one man stood
 // in front of the player, a weapon in the player's hands, and the page's clock
 // stepped by parts of a tick. Render reviews only (tools/gun-film.mjs).
+import type * as pc from "playcanvas";
 import { foundWeapon } from "../close-quarters";
 import { idle } from "../command";
 import { armWith } from "../weapon-drops";
 import { groundHeight } from "../map";
+import type { FirstPersonRig } from "../render/shared";
+import { weaponProfile } from "../weapons";
 import { equipLoadout, type FactionId, type Loadout } from "../loadouts";
 import type { Game } from "../simulation";
 import { buttons } from "./buttons";
@@ -15,6 +18,8 @@ export interface RangeTarget {
   /** Where on him the sights lie, metres above his feet. */
   height?: number;
   side?: number;
+  /** For stills: only the last few steps are drawn, which is most of the time a picture takes without a graphics card. */
+  still?: boolean;
 }
 export type Arms = (faction: FactionId, loadout: Loadout | "flame", slot: "primary" | "sidearm", aimed: boolean) => unknown;
 
@@ -25,6 +30,7 @@ export interface RangePage {
   pitch: number;
   stepSimulation: () => void;
   drawReview: (alpha: number, dt: number) => void;
+  readonly renderer: { firstPersonRig?: FirstPersonRig | null; camera: pc.Entity; app: pc.AppBase };
 }
 
 export function gunRange(page: RangePage, arms: () => Arms) {
@@ -94,13 +100,40 @@ export function gunRange(page: RangePage, arms: () => Arms) {
       g.commandOverride = (_, q) => ({ ...idle(), yaw: q.yaw });
       for (let i = 0; i < 24; i++) {
         page.stepSimulation();
-        page.drawReview(1, 1 / 30);
+        if (!target.still || i >= 20) page.drawReview(1, target.still ? 1 / 5 : 1 / 30);
       }
       drawn = 1;
       return { weapon: p.weaponId, man: man.id, tick: g.tick };
     },
     trigger(held: boolean) {
       buttons.fire = buttons.triggerDown = held;
+    },
+    /** Holds the player's reload at one moment, 0 to 1, from an empty magazine unless told what is left in it. */
+    load(progress: number, left = 0) {
+      const p = page.game.localPlayer;
+      buttons.aim = false;
+      p.ammo = left;
+      p.reserve = Math.max(p.reserve, 20);
+      p.reloadAt = page.game.tick + (1 - progress) * weaponProfile(p).reloadTicks;
+      for (let i = 0; i < 2; i++) page.drawReview(1, 1 / 4);
+    },
+    /** Puts the world away and leaves the gun, the hands and the light: a picture then takes a second, not ten. */
+    alone() {
+      const { app, camera } = page.renderer;
+      for (const node of app.root.children as pc.Entity[]) if (node !== camera && !node.findComponent("light")) node.enabled = false;
+    },
+    /** What the gun in the player's hands costs to draw, his arms left out. */
+    cost() {
+      const rig = page.renderer.firstPersonRig,
+        cost = { draws: 0, triangles: 0 };
+      for (const r of (rig?.rifle.findComponents("render") ?? []) as pc.RenderComponent[]) {
+        if (r.entity.path.includes("left hand grip")) continue;
+        for (const m of r.meshInstances) {
+          cost.draws++;
+          cost.triangles += (m.mesh!.primitive[0].count ?? 0) / 3;
+        }
+      }
+      return cost;
     },
     /** Moves the clock on by a share of a tick and draws it, as a fast display would. `turn`: radians to the right. */
     frame(share = 0.5, turn = 0) {

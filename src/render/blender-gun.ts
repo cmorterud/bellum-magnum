@@ -1,46 +1,20 @@
-// A trial (`?blender`): the British rifle in the player's own hands, modelled
-// in Blender (art/smle.py) in place of the one put together from the shapes in
-// src/rifle-geometry.ts. Only what the player holds changes. The rifle on the
+// The guns made in Blender (art/), in the player's own hands in place of the
+// ones put together from the shapes in src/rifle-geometry.ts. A trial, seen
+// only with `?blender`. Only what the player holds changes. The gun on the
 // soldier, the sights' line and every rule stay as they are.
 import * as pc from "playcanvas";
-import { askForModel, blenderAsked, modelHere } from "../model-files";
-import type { Renderer } from "../rendering";
-import type { V3 } from "../engine/vec";
 import type { FactionId } from "../loadouts";
+import { askForModel, blenderAsked, modelHere } from "../model-files";
+import type { GlbPart } from "../glb-read";
+import type { Renderer } from "../rendering";
+import { type BlenderGun, blenderGun, type OwnGun } from "./blender-guns";
 import type { FirstPersonRig, SoldierRig } from "./shared";
 
-/** Where this gun differs from the one the game's designs describe. */
-export interface OwnGun {
-  /** The line the bolt turns about, and how much higher the bore runs than the old one's. */
-  axis: V3;
-  knob: [number, number, number];
-  trigger: [number, number, number];
-  bore: number;
-  /** How much higher the left hand holds it. */
-  grip: V3;
-  /** The bayonet's rise from the old barrel to this one. */
-  rise: number;
-}
-interface Gun extends OwnGun {
-  file: string;
-  weapons: string[];
-}
-const guns: Gun[] = [
-  {
-    file: "smle",
-    weapons: ["SMLE Mk III"],
-    axis: { x: 0, y: 0.066, z: 0.13 },
-    knob: [0.058 - 0.036, 0 - 0.045, 0.0105],
-    trigger: [0, -0.008, 0.14],
-    bore: 0.066,
-    grip: { x: 0.004, y: 0.058, z: 0 },
-    rise: 0.041,
-  },
-];
+export type { OwnGun } from "./blender-guns";
 
 /** The gun for this weapon once it has come. Until then the player holds the usual one. */
 function gunFor(self: Renderer, weapon: string | undefined, again: () => void) {
-  const gun = guns.find((g) => weapon && g.weapons.includes(weapon));
+  const gun = blenderGun(weapon);
   if (!gun || !self.app.graphicsDevice) return undefined;
   const parts = modelHere(gun.file);
   if (parts) return { gun, parts };
@@ -65,6 +39,66 @@ function paintedMaterial(self: Renderer, tint: string) {
   return m;
 }
 
+/** The parts of one group as they hang under a joint that lies at `at` in the gun's frame (or lies in it as the matrix says). */
+function hang(self: Renderer, gun: BlenderGun, group: string, parts: GlbPart[], parent: pc.Entity, at?: pc.Mat4) {
+  const back = at?.clone().invert(),
+    across = at?.clone().transpose();
+  const instances = parts
+    .filter((part) => part.group === group)
+    .map((part) => {
+      const mesh = self.modelMesh(`${gun.file}:${group}:${part.material}`, () => {
+        if (!back || !across) return part;
+        const positions = new Float32Array(part.positions.length),
+          normals = new Float32Array(part.normals.length),
+          v = new pc.Vec3();
+        for (let i = 0; i < positions.length; i += 3) {
+          back.transformPoint(v.set(part.positions[i], part.positions[i + 1], part.positions[i + 2]), v);
+          positions.set([v.x, v.y, v.z], i);
+          across.transformVector(v.set(part.normals[i], part.normals[i + 1], part.normals[i + 2]), v).normalize();
+          normals.set([v.x, v.y, v.z], i);
+        }
+        return { ...part, positions, normals };
+      });
+      return new pc.MeshInstance(mesh, paintedMaterial(self, part.material));
+    });
+  if (!instances.length) return false;
+  if (parent.render) parent.render.meshInstances = instances;
+  else parent.addComponent("render", { meshInstances: instances });
+  parent.render!.castShadows = false;
+  parent.render!.batchGroupId = -1;
+  return true;
+}
+const clear = (joint: pc.Entity) => {
+  for (const child of [...joint.children] as pc.Entity[]) child.destroy();
+};
+
+/** Six rounds in a revolver's loader, a pistol's clip, a loose round: what goes in along the gun. */
+function hangLoader(self: Renderer, gun: BlenderGun, parts: GlbPart[], root: pc.Entity) {
+  clear(root);
+  for (const [group, name] of [
+    ["loader", "loader"],
+    ["rounds", "clip rounds"],
+  ]) {
+    const e = new pc.Entity(name);
+    if (hang(self, gun, group, parts, e)) root.addChild(e);
+    else e.destroy();
+  }
+}
+
+/** The clip a hand brings, or the one standing in the guides: the same names and frame as the one made in code. */
+function hangClip(self: Renderer, gun: BlenderGun, parts: GlbPart[], root: pc.Entity) {
+  if (!parts.some((p) => p.group === "rounds")) return;
+  clear(root);
+  for (const [group, name] of [
+    ["clip", "clip bridge"],
+    ["rounds", "brass cartridge"],
+  ]) {
+    const e = new pc.Entity(name);
+    root.addChild(e);
+    hang(self, gun, group, parts, e);
+  }
+}
+
 /** Puts the Blender gun in the view rig's place. Returns what the hands need to know, or undefined to leave the rig as it is. */
 export function fitBlenderGun(
   self: Renderer,
@@ -84,49 +118,46 @@ export function fitBlenderGun(
   if (!found) return undefined;
   const { gun, parts } = found;
   const bolt = rifle.findByName("bolt") as pc.Entity,
-    magazine = rifle.findByName("weapon magazine") as pc.Entity;
+    magazine = rifle.findByName("weapon magazine") as pc.Entity,
+    origin = source.design?.actionOrigin ?? [0, 0, 0];
   for (const child of [...rifle.children] as pc.Entity[]) {
     if (child.name.startsWith("bayonet ") && child.name !== "bayonet lug") {
-      child.translateLocal(0, gun.rise, 0);
+      child.translateLocal(0, gun.bore - 0.025, 0);
       continue;
     }
     if (!keep.has(child) && child.render) child.destroy();
   }
-  for (const child of [...bolt.children] as pc.Entity[]) child.destroy();
-  const at = { body: [0, 0, 0], bolt: source.design?.actionOrigin ?? [0, 0, 0], magazine: magazine.getLocalPosition().toArray() };
-  const size = magazine.getLocalScale().clone();
-  for (const part of parts) {
-    const group = part.group as keyof typeof at,
-      origin = at[group],
-      by = group === "magazine" ? [size.x, size.y, size.z] : [1, 1, 1];
-    const mesh = self.modelMesh(`${gun.file}:${group}:${part.material}`, () => ({
-      ...part,
-      positions: part.positions.map((v, i) => (v - origin[i % 3]) / by[i % 3]),
-      normals: part.normals.map((v, i) => v * by[i % 3]),
-      colors: part.colors,
-    }));
-    const instance = new pc.MeshInstance(mesh, paintedMaterial(self, part.material));
-    if (group === "magazine") {
-      magazine.render!.meshInstances = [instance];
-      continue;
-    }
-    const e = new pc.Entity(`blender ${group} ${part.material}`);
-    e.addComponent("render", { meshInstances: [instance], castShadows: false });
-    (group === "bolt" ? bolt : rifle).addChild(e);
+  for (const child of [...bolt.children] as pc.Entity[]) if (child !== magazine) child.destroy();
+  clear(magazine);
+  // The design places the magazine and turns it: the hand and the reload move it from there.
+  const joint = new pc.Mat4().setTranslate(...origin),
+    seat = magazine.getLocalTransform().clone();
+  if (magazine.parent === bolt) seat.mul2(joint, seat);
+  if (!hang(self, gun, "magazine", parts, magazine, seat)) magazine.render!.enabled = false;
+  hang(self, gun, "bolt", parts, bolt, joint);
+  const body = new pc.Entity("blender body");
+  hang(self, gun, "body", parts, body);
+  rifle.addChild(body);
+  for (const name of ["stripper clip", "seated clip"]) {
+    const clip = root.findByName(name) as pc.Entity | null;
+    if (clip) hangClip(self, gun, parts, clip);
   }
+  const loader = rifle.findByName("view loader") as pc.Entity | null;
+  if (loader) hangLoader(self, gun, parts, loader);
   const hand = rifle.findByName("left hand grip") as pc.Entity;
-  hand.translateLocal(gun.grip.x, gun.grip.y, gun.grip.z);
+  if (gun.grip) hand.translateLocal(gun.grip.x, gun.grip.y, gun.grip.z);
   return gun;
 }
 
 const spin = new pc.Vec3();
-/** The game turns a bolt about its handle's root. This one turns about its own middle, inside the receiver. */
+/** The game turns a bolt about its handle's root. This one turns about its own middle, inside the receiver (and a revolver about its own hinge). */
 export function turnOnAxis(rig: Pick<FirstPersonRig, "bolt" | "own">, origin: readonly [number, number, number]) {
-  const own = rig.own;
-  if (!own) return;
-  const ax = own.axis.x - origin[0],
-    ay = own.axis.y - origin[1];
-  rig.bolt.getLocalRotation().transformVector(spin.set(ax, ay, 0), spin);
+  const axis = rig.own?.axis;
+  if (!axis) return;
+  const ax = axis.x - origin[0],
+    ay = axis.y - origin[1],
+    az = axis.z - origin[2];
+  rig.bolt.getLocalRotation().transformVector(spin.set(ax, ay, az), spin);
   const at = rig.bolt.getLocalPosition();
-  rig.bolt.setLocalPosition(at.x + ax - spin.x, at.y + ay - spin.y, at.z);
+  rig.bolt.setLocalPosition(at.x + ax - spin.x, at.y + ay - spin.y, at.z + az - spin.z);
 }

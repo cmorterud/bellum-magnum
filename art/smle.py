@@ -4,6 +4,7 @@ expects them (0.1125 above the frame)."""
 import math
 
 import bpy
+from gun_parts import *
 from kit import *
 
 B = 0.066  # the bore's height
@@ -88,14 +89,6 @@ def nose():
     for side in (-1, 1):
         out.append(screw((side * 0.0243, B - 0.012, -0.632), side))
     return out
-
-
-def screw(at, side, r=0.0042, material="edge"):
-    profile = [(-0.003, r), (0.0004, r), (0.0011, r * 0.72)] if side > 0 else [(-0.0011, r * 0.72), (-0.0004, r), (0.003, r)]
-    s = turned("screw", profile, material, at=at, axis="x", sides=14)
-    slot = block("slot", (at[0] - 0.003 if side < 0 else at[0] + 0.0003, at[1] - 0.0006, at[2] - r), (at[0] - 0.0003 if side < 0 else at[0] + 0.003, at[1] + 0.0006, at[2] + r), "dark")
-    turn(slot, 25 + 40 * (at[2] % 1), "x", at)
-    return cut(s, slot)
 
 
 def bands():
@@ -271,7 +264,7 @@ def bolt():
 
 def build():
     return {
-        "body": furniture() + nose() + bands() + rear_sight() + action() + below(),
-        "magazine": magazine(),
+        "body": furniture() + nose() + bands() + rear_sight() + action() + below() + magazine(),
         "bolt": bolt(),
+        **clip("303", 0.0150),
     }

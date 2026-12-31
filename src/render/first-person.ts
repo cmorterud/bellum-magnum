@@ -336,7 +336,11 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   if (carriedClip) self.firstPersonRig.carriedClip = carriedClip;
   if (seated && seatedParts) {
     const feed = source.design!.feed;
-    self.firstPersonRig.seatedClip = { ...seatedParts, root: seated, at: new pc.Vec3(0, 0.1, feed[2] + 0.04) };
+    self.firstPersonRig.seatedClip = {
+      ...seatedParts,
+      root: seated,
+      at: own?.seat ? new pc.Vec3(own.seat.x, own.seat.y, own.seat.z) : new pc.Vec3(0, 0.1, feed[2] + 0.04),
+    };
   }
   root.enabled = false;
 }
@@ -391,6 +395,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   const sprint = source.sprint * (1 - charge.ready) * (throwing || loading ? 0 : 1);
   const hip = viewWeaponPosition(false, p.weapon),
     aimed = viewWeaponPosition(true, p.weapon, p.weaponId);
+  if (rig.own?.sight) aimed.y = -rig.own.sight;
   const target = {
     x: hip.x + (aimed.x - hip.x) * rig.ads,
     y: hip.y + (aimed.y - hip.y) * rig.ads,
@@ -549,7 +554,9 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   rig.rifle.rotateLocal(weight.pitch, weight.yaw, weight.roll);
   if (weight.eye) self.camera.translateLocal(0, weight.eye, 0);
   const eye = self.camera.getPosition();
-  const muzzle = rig.rifle.getWorldTransform().transformPoint(new pc.Vec3(0, rig.own?.bore ?? 0.025, barrelEnd(p.weapon, p.weaponId)));
+  const muzzle = rig.rifle
+    .getWorldTransform()
+    .transformPoint(new pc.Vec3(0, rig.own?.bore ?? 0.025, rig.own?.muzzle ?? barrelEnd(p.weapon, p.weaponId)));
   const along = rig.rifle.forward;
   self.fpMuzzle = { at: { x: muzzle.x, y: muzzle.y, z: muzzle.z }, dir: { x: along.x, y: along.y, z: along.z } };
   const hot = p.weapon === "pistol" ? 0 : p.barrel.heat;
@@ -944,7 +951,7 @@ export function showViewClips(self: Renderer, rig: FirstPersonRig, source: Soldi
     carried.bridge.setLocalScale(
       single
         ? pc.Vec3.ZERO
-        : packet
+        : packet && !rig.own
           ? new pc.Vec3(carried.bridgeScale.x, carried.bridgeScale.y * 3.2, carried.bridgeScale.z * 1.25)
           : carried.bridgeScale,
     );
