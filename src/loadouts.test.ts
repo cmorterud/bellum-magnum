@@ -54,7 +54,7 @@ test("100-soldier roster: riflemen are the clear majority beside every other rol
     for (const team of ["blue", "red"]) {
       const list = g.players.filter((p) => p.team === team);
       const count = (l: string) => list.filter((p) => p.loadout === l).length;
-      expect(count("support")).toBe(4);
+      expect(count("support")).toBe(3);
       expect(count("marksman")).toBe(3);
       expect(count("emplacement")).toBe(3);
       expect(count("antiTank")).toBe(tanks ? 3 : 0);
@@ -62,13 +62,13 @@ test("100-soldier roster: riflemen are the clear majority beside every other rol
       expect(count("medic")).toBe(2);
       expect(count("sapper")).toBe(tanks ? 1 : 2);
       // The player's slot on blue takes a rifle.
-      expect(count("rifleman")).toBe(tanks ? 29 : 31);
-      expect(count("assault")).toBe(3);
-      // 70% carry a rifle with tanks and mortars both on (Cody
+      expect(count("rifleman")).toBe(tanks ? 33 : 35);
+      // Only players carry a self-loading rifle (Cody, 2026-12-31).
+      expect(count("assault")).toBe(0);
+      // 70% carry a bolt-action rifle with tanks and mortars both on (Cody
       // agreed 2 mortars per 50, 2026-11-26): riflemen and the stretcher
-      // bearers and sappers, who carry the same rifle (src/medic.ts, src/sapper.ts),
-      // and the assault men with their self-loaders (Cody asked for the class, 2026-12-29).
-      expect((count("rifleman") + count("medic") + count("sapper") + count("assault")) / list.length).toBeGreaterThanOrEqual(0.7);
+      // bearers and sappers, who carry the same rifle (src/medic.ts, src/sapper.ts).
+      expect((count("rifleman") + count("medic") + count("sapper")) / list.length).toBeGreaterThanOrEqual(0.7);
     }
   }
 });

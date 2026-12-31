@@ -109,10 +109,18 @@ export function equippedStats(p: EquippedWeapon): WeaponStats | undefined {
   return factionProfile(p)?.stats;
 }
 
+/**
+ * The places in a side's roster that carry the light machine gun: one man in
+ * twenty, about what a platoon of 1918 had (Cody, 2026-12-31), and one in the
+ * small sides from twelve men up.
+ */
+export function gunnerSlots(teamSize: number): number[] {
+  const count = teamSize < 12 ? 0 : Math.max(1, Math.round(teamSize / 20));
+  return Array.from({ length: count }, (_, i) => Math.floor(((i + 0.5) * teamSize) / count));
+}
 export function rosterWeapon(index: number, teamSize: number, human: boolean, trenches = false, lightMachineGuns = true): WeaponKind {
   if (human || !lightMachineGuns) return trenches ? "serviceRifle" : "rifle";
-  const count = Math.floor(teamSize / 12);
-  for (let i = 0; i < count; i++) if (index === Math.floor(((i + 0.5) * teamSize) / count)) return "machineGun";
+  if (gunnerSlots(teamSize).includes(index)) return "machineGun";
   return trenches ? "serviceRifle" : "rifle";
 }
 

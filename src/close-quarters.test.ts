@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeQuartersRules, foundSpots, foundWeapon, slungWeapon } from "./close-quarters";
+import { closeQuartersRules, foundSpots, foundWeapon, slungClub } from "./close-quarters";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { bodyBlocked, testYard, type MapDefinition } from "./map";
@@ -52,11 +52,10 @@ describe("the weapons lying by the flags", () => {
     wait(g, 10);
     expect(waiting()).toBe(railheadMap.sectors.length);
   });
-  it("some of the bot dead had one slung", () => {
-    const found = Array.from({ length: 2000 }, (_, i) => slungWeapon(i % 40, i * 7)).filter(Boolean);
+  it("some of the bot dead had a club slung", () => {
+    const found = Array.from({ length: 2000 }, (_, i) => slungClub(i % 40, i * 7)).filter(Boolean);
     expect(found.length / 2000).toBeGreaterThan(closeQuartersRules.slung * 0.6);
     expect(found.length / 2000).toBeLessThan(closeQuartersRules.slung * 1.5);
-    expect(new Set(found).size).toBe(3);
   });
 });
 
