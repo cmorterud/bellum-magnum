@@ -55,7 +55,7 @@ test("a man down whose class has no pistol keeps his rifle and can't fire it", (
   p.hp = 50;
   hurt(g, p, 85, shooter.id, "red", rifle());
   expect(p.downed).toBeTruthy();
-  expect(p.weapon).toBe("serviceRifle");
+  expect(p.weapon).toBe("rifle");
   const command = { ...idle(), fire: true, aim: true };
   restrainDowned(g, p, command);
   expect(command).toMatchObject({ fire: false, aim: false });
